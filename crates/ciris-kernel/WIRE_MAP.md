@@ -420,19 +420,36 @@ person [G25].
 | `removes` | `identity:occurrence_revocation`: `occurrence_key_id` (equal to `sub`). `key:revocation`: the revoked key (its `sub`, equal to the signer). The content lane reads a key's own revocation only where `removes()` equals the signer (`content.rs` 503: kind `KeyEnd`, a member's signer, and `removes() == Some(signer)` or `concludes()`); with `removes` absent the revocation is not read | |
 | `concludes` | **D**: whether the eviction met the self roster's count | |
 
+Content notes:
+- Present a content or audience row only once its room resolves to exactly one founding row (`seat::group_of`); an
+  unresolved or rival room is no room and its rows wait (`content.rs` 164, 569-574; `audience.rs` 441).
+- To `content::answers` for member m, another member's removal is a `Head` (`parents`, `SeatAt` for m) and another
+  member's resignation is `Other`. A row is presented once: a reader's own `Content` row is `Content` alone, and is not
+  read as its acknowledgement in 0.5.0 (`content.rs` 271, 332, 539-541).
+- A takedown in force is the store's deletion duty over the bytes the hash binds at its scope; audience and content do
+  not read it.
+
 ### 7.7 `audience::AudienceRow` (audience)
 
 | Accessor | Wire source | Notes |
 |---|---|---|
 | `id`, `signer`, `names` | row id, `kid` [G1], `refs` | |
 | `family` | label -70002, the family id, respelled as its registry pattern, for every row (TEXT [G27]) | |
-| `scope` | payload `cohort_scope`; `addressed` where the row carries a signed `for_key_id` (TEXT [G3]); a row of a family placed by another row takes that row's placement | |
+| `scope` | `cohort_scope` where present; else `addressed` where a signed `for_key_id` names a recipient (TEXT [G3]); else the family's placement rule (`audience.rs` 88, 273). A row placed by another row is a follows row: give it the scope of the row `audience::followed_of` names; `audience::follow` checks it (`audience.rs` 426, 540, 594) | |
 | `room` | payload `community_id` or `family_id` [G4] | founding row id |
 | `named` | `sub` (the attested key), `subject_key_ids`, `for_key_id` | identity references |
 | `seat_act`, `obj`, `to` | as `SeatRow` (section 7.2) on a widening (`Offer`) or removal (`Unseat`) | |
 | `concluded` | **D** | |
 | `history_on_join` | payload `history_on_join` (`full`, `from_join`) | |
 | `follows` (audience) | the row a following family names, by that family's existing role: `custody:{kind}` its content, `stream:head` its stream; else under `refs.also.cites`: `ownership` the owner-binding it mirrors, `duty:{kind}` the permission it attaches to. A row with no such reference is `follows_not_named` (RULED [G34]) | row id |
+
+Audience notes:
+- The owner binding is an `ownership:*` row, placed by its own scope, and follows nothing. In 0.5.0
+  `audience::audiences` refuses it `follows_not_named` (`audience.rs` 578-614; `seat.rs` 3025-3033 recognises only
+  `self:delegates_to` with a purpose): ask `audience::place` for it, not `audiences`, until 0.5.1.
+- `history_on_join` changes no audience; in v62 `full` grants nothing further (`audience.rs` 467).
+- Which key record names a node: the key's live record (`key_end::live`); several live records that disagree on
+  `identity_type`: no node. Not decided by the code; a doc point with the Constitution.
 
 ### 7.8 `conferral::ConferralRow`
 
@@ -454,7 +471,7 @@ and the `ReceipterEnd` kind, not a row accessor.
 
 | Accessor | Wire source | Notes |
 |---|---|---|
-| `id`, `signer` | row id (object id for a bundle), `kid` [G1] | |
+| `id`, `signer` | row id (object id for a bundle), `kid` [G1] A bundle as a `StandingRow`: only `id()` and the causal past are read (`standing.rs` 422): any stable verified statement kid as signer; `head()` and `on()` `None`; the store's `Past` answers `in_past` over bundle ids through `prev` and `further_prev`. | |
 | `kind` | section 6.2 | **D** |
 | `head` | an act's `refs.head` (the bundle in force, an object id); a grant end's `refs.head` | object id |
 | `on` | an act: `refs.also.stands_on`. A receipt: its act under `refs.also.ack`. An acceptance: the owner binding it CARRIES in `refs.also.cites`: exactly one live owner binding of the grantee's key, at federation scope. Not held: the acceptance waits; withdrawn: it ends (TEXT [N7]). A re-binding: the binding it ends, `refs.target` (TEXT [G28]) | |
@@ -482,9 +499,16 @@ and the `ReceipterEnd` kind, not a row accessor.
 | `names` | a settler's other contested siblings, under `refs.also.cites` (PROVISIONAL [N8]) | object ids |
 | `recovery` | `charter.recovery_commitments`: holder to the commitment `[-16, SHA-256(["CEG-recovery/2", [key]])]`, not the key [G30]. The commitment is presented as an opaque key in a namespace of its own: it must never equal a holder, seat or statement key, because the root lane's owner map unions it with its holder (`root.rs` 264; the lower key is the class representative, 252). A recovery bundle's one statement is presented under the same string | |
 | `settles` | the sibling that stands, under `refs.target` (PROVISIONAL [N9]) | object id |
-| `recovers` | a recovery bundle (one statement, `iss` the holder, `kid` the recovery key): (the holder, by its identity reference `iss`; the key of the holder's new signing-key record under `refs.also.cites`) [G31] | |
+| `recovers` | a recovery bundle (one statement, `iss` the holder, `kid` the recovery key): (the holder, by its identity reference `iss`; the key of the holder's new signing-key record under `refs.also.cites`) [G31] A second recovery too: `recovers()` is (the key the predecessor seats the holder at, the new key). A recovery bundle's `recovery()` keys the recovering holder's entry by the NEW key it seats, with the holder's next commitment, never the one this recovery spent; its `holders` and `seats` are in the predecessor's order, the new key in that key's slot (`root.rs` 347-350, 531-542, 559-566, 634-638). | |
 | `iat` | `floor(asserted_at / 1000)` | seconds |
 | `statements` | each verified statement: (`kid` as an identity reference, its CWT `iat`). The holder it speaks for is resolved from `holders` and the key records under `refs.also.cites`: a holder's current key in the bundle in force, its first key being its identity's genesis key, a later one named by a recovery (`recovers`). A voice under a key a recovery retired is no voice; a holder is one voice across its keys [G1] | |
+| `rotates` | not presented in 0.5.0 (`None`): the rotation residual, fixed in 0.5.1 | |
+
+**`root::Revocation`** (a new row of the root lane). The holder key's OWN `key:revocation`, presented on every root-lane
+call as `Revocation { key, bound }`: `bound` is the bundle named among its `refs.trusted_through`, none where it names
+none. Where it states `revoked_after` at or before the `asserted_at` of a bundle it names, that name holds nothing good:
+no bound. Several bundles named: the newest where they are in one line; where two are not in one line, no bound. With
+none presented every holder is live (fail-open): a store presents them or holds the lineage.
 
 ### 7.11 `root::RootGrant`
 
@@ -493,13 +517,13 @@ and the `ReceipterEnd` kind, not a row accessor.
 | `id`, `names`, `signer` | row id (statement id for a `cosigns` row), `refs` plus `attached_head_digest`, `kid` [G1] | |
 | `is_grant` | family `trust:.job:.version`, dimension `trust:confers:v1`, row type `delegates_to` | |
 | `attached_head` | `trust:accepts` `attached_head_digest` | object id |
-| `cosigns` | the grant's row id, on a later statement over its payload | |
+| `cosigns` | the grant's row id, on a later statement over its payload The wire has no later statement: every statement signs the same bytes. Statements held before the reader took up a newer bundle of the lineage are the grant row's `signers()`; each later-held statement is its own lane row (not a grant; `cosigns()` the grant's id; its id the statement's id; signer its verified kid; `names` may be empty; its head is not read). Existence counts the issuance signers only (`root.rs` 1434-1452); resolution counts both among the holders in force at the reader (1519-1547). | |
 | `halts` | family `accord:invoke:constitutional:.halt_id` | |
 | `bundles` | `refs.head` and `refs.further_heads` | object ids |
 | `to` | `sub` | identity reference |
 | `scope` | the room the grant seats in. A store splits payload `scope[]`: the room token becomes `scope()`, resolved through `seat::group_of` to the founding row's id, spelled as the seat lane's `Obj::Row` id; the duty token becomes `duty()`, one Word (`root.rs` 1640-1650, `seat.rs` 1453). A grant whose room does not resolve (rival founding rows included) is not presented; a root seat's `false` is re-read when the grant or its room lands (`seat_rule_why` gives `Ok(false)`, not a wait). TEXT, CC 3.2 T7 [G32]; the room token's wire spelling is not yet stated | founding row id |
 | `signers` | the `kid` of every verified statement, each resolved to its holder as for `RootBundle::statements` [G1] | |
-| `duty` | the duty token of payload `scope[]` (the token that is not the room's), one Word; a grant with several duty tokens is one crate grant per token [G18] | |
+| `duty` | the duty token of payload `scope[]` (the token that is not the room's), one Word; a grant with several duty tokens is not presentable in 0.5.0 [G18] | |
 
 ### 7.12 `head::Entry`
 
@@ -572,7 +596,7 @@ add.
 |---|---|---|---|---|
 | `seat::Seats::new`, `for_reader`, `holders`, `roster`, `one`, `stands`, `tips_fold`; `seat_rule_why` (`seat.rs` 3067, 3074, 6663) | all of `o` (group:roster versions, widenings, removals, resignations, acceptances and the proposals they answer, conferrals and their acceptances, withdrawals, receipts, election rows); for each key in `K`, its key-lane rows (pass 1); with `rd`, every row `rd` signed or cosigned over `o` (H6, the kernel's ruling label); a root seat or recovery widening adds the root lane (`Root::in_force` row below) | pass 3 (`seat_rule_why` through `window::rule_why`) over pass 1's key view | `seat_rule_why` returns `Err(Wait(x))`: when `x` is held; `Held::lacks(id)` lists the unheld names of a waiting row (`held.rs` 665); `Ok(false)` with all held re-reads only when a new row of the selector set arrives (a root seat's `false` is re-read when its grant or room lands) | group:roster: 1, 2, r3-r7, 11-16; widening: r4, r7, 11-13, 15, 16; acceptance: r4, r7, r8-r10, 11-13, 15, 16; proposal: r4, r7, 11-13, 15, 16; removal: r6, 13; resignation: r5, r7; self:delegates_to: r4-r6, r8, r10; trust:confers: r8-r10; key:record: 13 only; **owner binding: none** |
 | the key view: `key_end::KeyReading`, `counts_by`, `counts_for`, `live`, `retained` (`key_end.rs` 222, 379, 477) | for each key in `K` (every signer and cosigner of the rows a count reads): every `key:record` (first, renewals, rotations, each by its resolved target), every `key:revocation`, the self-roster evictions; the seat rows whose signatures are judged; with `rd` its own rows; the receipts of every count (for `final_`) | pass 1; `final_` from pass 2 | a new key-lane row of a key in `K`; a statement with no covering record is not presented, and is re-asked when one lands (settled 2026-11-29) | key:record: 13 only (the seat set has no key-view case: the key-view set, next, is where these are pinned) |
-| `seat::Persons`, `person_at`, `person_keys`, `persons_of`, `nodes_of` (`seat.rs` 5060, 5089, 5110, 5311) | the counted row's concluded past, with each signer's self-roster rows (`identity:occurrence`, its revocation, the genesis key's records) and owner bindings for `nodes_of` | pass 1 and pass 3 | a new self-roster row or owner binding of a key in `K` | none in the seat set (the persons set is planned) |
+| `seat::Persons`, `person_at`, `person_keys`, `persons_of`, `nodes_of` (`seat.rs` 5060, 5089, 5110, 5311) | the counted row's concluded past, with each signer's self-roster rows (`identity:occurrence`, its revocation, the genesis key's records) and owner bindings for `nodes_of` | pass 1 and pass 3 | `person_at` `None`: `seat_rule_why` on the row; else the self-roster rows seating the key and its key records; two persons is final until an eviction | none in the seat set (the persons set is planned) |
 | `seat::Seats::owner`, `standing::answers` (`seat.rs` 3914; `standing.rs` 391) | every owner binding over the node (`ownership:…`, both statements), its re-bindings and withdrawals; for `standing::answers`, the bundle versions, the owners' acceptances (each citing its binding), the node's acts and deputy edges, the grant's end, receipts and key removals | pass 3 (an owner binding is an `Offer` of `owner`, `Conf::Own`); `standing::answers` reads a `Past` oracle the caller gives, over the ids it was handed | `Answer::Undecided` names the row to fetch | **none** (an owner binding removed changes no seat-set answer: a negative case to add) |
 | `window::rule_why`, `rule`, `outcome`, `unwithdrawn` (`window.rs` 582, 722) | the opener; every answer naming it and every withdrawal of an answer; every `window:held` and `window:landed` and the rows each landing cites; the rows at the opener's head the bases read (roster versions, duty seats); every row of the target after the opener | pass 3 (`window::rule_why` first) | `rule_why` gives `Some(Err(Wait(x)))` only where an opener that is an offer or unseat waits by the seat's rule | none in the seat set (the windows set is planned) |
 | `audience::place`, `audiences`, `carried` (`audience.rs` 399, 626, 490) | the row, every concluded row of its room naming it (the copy rule), the row a `follows` family's row follows; the room's roster as `Seats::roster` reads it (row above), the signer's person's keys (`person_keys`), `Joins` (the members at each row's own head) | not a conclusion rule: the caller gives `concluded()` per row from pass 3 | `Placed::Undecided` names the family; a new row naming a placed row | none in the seat set |
@@ -581,8 +605,8 @@ add.
 | consent: `in_force`, `peer_set`, `may_send`, `replication_set` (`consent.rs` 331, 360, 390, 410) | the principal's consent rows (grants, withdrawals, announcements) and the node's owner binding (`Seats::owner`) | `consent::conclude_rule` | a new consent row of the principal | none (the consent set is planned) |
 | `root::Root::in_force`, `grant_in_force`, `halt_in_force`; `RootReading` (`root.rs` 1301, 1519, 1550) | every held bundle of the lineage (every tip and join, in wire order), the revocations of holder keys, every root-lane row (grants, later statements over them, acceptance edges, halts); the reader (its anchor, its acknowledgement rows) | not a conclusion rule: `Root::new` reads the bundles and rows given | `RootReading::waits_on` names the lacking row (`root.rs` 589) | trust:confers: r8-r10; bundles: none (a bundle left out makes the grant resolve nowhere: the root set is planned) |
 | `trust_rows::edges_of`, `standing`, `read_licence` (`trust_rows.rs` 617, 804) | the licence row; the authority's record (versions, duty holders' seats) or a key authority's self roster; the license-seat chain; every acceptance edge on the walk (the reader's own, then each authority's onward edges, depth 5) with their withdrawals and ends | pass 3 over those rows (`Seats` is built on them) | a new edge or record version on the walk | none in the seat set |
-| `seat::election_closed` (`election.rs` 1077) | every concluded row of the election over the room: its opening and the end it cites, ballots, their withdrawals, declines, receipts, every seating, the roster at those heads | pass 3 | a new election row of the room | none (the election is shut in 0.5.0) |
-| `seat::act_in_force` (`seat.rs` 1642) | all of the act's room: the act, the actor's standing rows (its seat, its ends, the act's receipts), lifts and their counts, reconsiderations, releases, the act row's own outside voices (countersigns), the act's withdrawals | pass 3 | a new row of the room naming the act | none in the seat set |
+| `seat::election_closed` (`election.rs` 1077) | every concluded row of the election over the room: its opening and the end it cites, ballots, their withdrawals, declines, receipts, every seating, the roster at those heads  | pass 3 | any new row of the room's roster lane: an `Ack` of a seating of that election, an `ElectionOpen`, a withdrawal or unseat of `moderate`, any counted change over the room, the reader's own acks, key-lane rows and self-roster rows of the electorate's keys | none (the election is shut in 0.5.0) |
+| `seat::act_in_force` (`seat.rs` 1642) | all of the act's room: the act, the actor's standing rows (its seat, its ends, the act's receipts), lifts and their counts, reconsiderations, releases, the act row's own outside voices (countersigns), the act's withdrawals | pass 3 | for a one-officer affiliation's act: any new signature or cosign over the act's own id, an end of an overseer's `review` seat, any lift, release or reconsideration naming the act, any end of the signer's duty seat; otherwise a new row of the room naming the act | none in the seat set |
 
 ### 8.3 What each function reads beyond its rows
 
@@ -671,7 +695,7 @@ presents a wire row and the text leaves it to the reader.
 | G15 | a countersign | an eligible outside key's own voice on the act's row: a further statement over the act's payload (same payload, same row id) by the designated official or a review holder of the body `overseen_by` names. Present the act row with ALL its voices as `cosigners()`: do not strip the outside voice, and emit no separate view. The crate reads the countersign from the act's own signers; `SeatKind::Countersign` is removed (persist-gaps `da015c0`) | RULED: a countersign is a voice on the act's own row; the text's support, the policy row `affiliation_member_action`, whose voices travel on cosign. Native in the crate for 0.5.0 |
 | G16 | `standing::Kind::Removal` | a `membership:removal` whose `sub` is the key | TEXT: `member` equals `sub` |
 | G17 | scope `agent` | read from the seated key's `key:record` `identity_type` (contains `agent`); the widening itself carries no scope | TEXT (derivable): the record read is the one covering the admission's instant; checked twice |
-| G18 | a `scope[]` with several tokens | one crate row per token, sharing ONE fate: the same row id, so one withdrawal or unseat ends all of them, and they stand together as one seat | TEXT: one conferral row is one seat with several scopes. A founding record's seats are per duty (one per `duty_holders` entry) |
+| G18 | a `scope[]` with several tokens | the SEAT lane: one crate row per token, sharing ONE fate (the same row id, so one withdrawal or unseat ends all of them, and they stand together as one seat). The ROOT lane: a grant names one duty, and one with several duty tokens is not presentable in 0.5.0 (`root.rs` 220-226 keys grants by id; `graph.rs` 349-370 keeps the first row of a duplicate id) | TEXT for the seat lane: one conferral row is one seat with several scopes. A founding record's seats are per duty (one per `duty_holders` entry) |
 | G19 | `official`, `overseen_by` | members of the affiliation's record named in prose (CC 4.4.3.12); `official`'s member name is not stated | TEXT for the names (`overseen_by`, one group id; `declared_cohort`; `licence_classes`; `designated_officials`), RULED for the place: payload members of the community record beside `consensus_protocol`; checked twice |
 | G20 | `weights`, `need` of a weighted record | `weights` and `need` are payload members of the record | RULED: `weights` and `need`, whole numbers, payload members of the record beside `consensus_protocol`; checked twice |
 | G21 | a quarantine release's `of()` | the same holder's `supersedes` of its own withhold, the withhold under `refs.target`; only that holder releases. The crate reads it by `SeatRow::target` (persist-gaps `da015c0`) | TEXT (Part 8's quarantine fold); the earlier `also.cites` ruling is REVERSED, and this map's original reading restored |
