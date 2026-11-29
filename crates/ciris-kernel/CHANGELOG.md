@@ -113,8 +113,8 @@ breaks set it). A memo for it (the cut, or `out_of_force` per removal, kept by t
 **Planted breaks, stated honestly.** Every Python model check's planted breaks ran in `./check.sh` on this head and all were caught (630 of 630, over the 28 checks that plant breaks; TLC's 9 specs each with its plant caught; the Lean proofs' plant caught). The
 crate's 775 planted breaks (`tools/kernel_crate_plants.sh`) were NOT run to completion on this head before the tag:
 a full run is about a day on the build box. They run after the tag, and any plant not caught is reported and fixed in
-0.5.1. The PR title's `[plants: local]` is a routing marker (the planted breaks run locally on the build box, not in
-CI); it claims no result. Two new crate plants were each run alone and caught: "one_batch read as duty-only" (its unit test,
+0.5.1. In CI the planted breaks are a manual job (`crate.yml`): at 775 plants its six shards cannot finish, so the
+full run is local, on the build box. Two new crate plants were each run alone and caught: "one_batch read as duty-only" (its unit test,
 `seat::tests::one_keys_concurrent_lone_conferrals_are_one_batch`, fails with it) and "the gate memo kept without the
 row's past" (its order test, `seat::tests::the_gate_memo_answers_per_past_in_either_order`, fails with it, and nothing else does).
 

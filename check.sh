@@ -84,12 +84,18 @@ step "key_plane_model (writer's keys)"    keyplane  python3 -I models/key_plane/
 step "divergence list (counts)"           diverge   python3 -I tools/divergence_counts.py
 step "kernel_fixtures (fixtures current)"   fixtures  python3 -I tools/kernel_fixtures.py --check
 step "plants name text that is there"   targets   python3 -I tools/kernel_plants_targets.py
-step "ciris-kernel build (no_std)"         crate     bash tools/kernel_crate_build.sh
-step "ciris-kernel conformance"            conform   bash tools/kernel_conformance.sh
+# CI sets CHECK_SKIP_CRATE=1: there crate.yml's own jobs build the crate (host, no_std, wasm, the docs) and run its
+# tests and this conformance step, on runners of their own; here they would be built and run a second time.
+if [ "${CHECK_SKIP_CRATE:-}" = 1 ]; then
+  printf 'skip  %-34s        %s\n' "ciris-kernel build, conformance" "CHECK_SKIP_CRATE=1: run elsewhere (in CI, crate.yml's test and nostd jobs)"
+else
+  step "ciris-kernel build (no_std)"         crate     bash tools/kernel_crate_build.sh
+  step "ciris-kernel conformance"            conform   bash tools/kernel_conformance.sh
+fi
 # CI sets CHECK_SKIP_PLANTS=1: there the plants run as parallel jobs of crate.yml (tools/kernel_crate_plants.sh
 # says why), and this step would run them all again, one after another.
 if [ "${CHECK_SKIP_PLANTS:-}" = 1 ]; then
-  printf 'skip  %-34s        %s\n' "ciris-kernel plants" "CHECK_SKIP_PLANTS=1: run elsewhere (in CI, the plants jobs of crate.yml)"
+  printf 'skip  %-34s        %s\n' "ciris-kernel plants" "CHECK_SKIP_PLANTS=1: run elsewhere (the build box; crate.yml's plants jobs are manual)"
 else
   step "ciris-kernel plants"                 plants    bash tools/kernel_crate_plants.sh
 fi

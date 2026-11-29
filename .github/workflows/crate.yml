@@ -50,27 +50,16 @@ jobs:
       - run: cargo test --offline --release -p ciris-kernel
       - run: bash tools/kernel_conformance.sh
 
-  # The planted breaks, split over six runners. Each plant is a release rebuild and the whole test suite; run
-  # one after another (54 on 2026-11-22) they took 29 to 44 minutes inside each of two jobs, this workflow's
-  # test job and ci.yml's ./check.sh, and on the slower runners took the latter past its 75 minutes. The
-  # shards between them run every plant once (tools/kernel_crate_plants.sh, PLANTS_SHARD). A reviewer's
-  # ./check.sh still runs them all. Six shards since 2026-11-25: at about 120 plants a shard of four ran 34 to
-  # 36 minutes and one passed its 45. 2026-11-26: at about 160 plants, each near 100 s on a runner, a shard of
-  # six ran 41 minutes and was cancelled at its 45 with no plant run long (#48, shard 3): the limit is 70 (the
-  # job names, and so any required checks, are unchanged).
-  # Not on a draft pull request: six runners for half an hour on every push of work in progress held the
-  # organisation's shared runners (2026-11-26, six lanes open at once). A draft gets the tests, the lints, the
-  # builds and the fixtures; marking it ready for review runs the planted breaks, and main runs them on every
-  # push. Nothing merges without them: a draft cannot be merged.
+  # The planted breaks: MANUAL ONLY (workflow_dispatch). Each plant is a release rebuild of every test binary and
+  # the whole suite. At 54 plants (2026-11-22) they ran in this workflow on every push; at 160 (2026-11-26) a shard
+  # of six ran 41 minutes; at 775 (0.5.0) six shards cannot finish inside 70 minutes each, so on a push the job could
+  # only time out, holding six shared runners for seven hours and leaving main red. Until a plant names the one test
+  # binary that catches it (so a plant builds one binary, not 37: the 0.5.1 item), the full run is local, on the
+  # build box (tools/kernel_crate_plants.sh with PLANTS_SHARD), and the release notes state what ran. This job is
+  # kept for a deliberate run of the six shards from the Actions page.
   plants:
     name: plants (shard ${{ matrix.shard }} of 6)
-    # Skipped when the head commit message (a push) or the PR title (a pull request) carries `[plants: local]`: a
-    # routing marker, not a result. The planted breaks run locally on the build box, not here (775 plants overran six
-    # 70-minute shards; a full local run is about a day), and the PR states whether that run has completed and what it
-    # found. Any other push still runs them.
-    if: >-
-      (github.event_name != 'pull_request' || github.event.pull_request.draft == false) &&
-      !contains(github.event_name == 'pull_request' && github.event.pull_request.title || github.event.head_commit.message, '[plants: local]')
+    if: github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     timeout-minutes: 70
     strategy:
@@ -103,7 +92,7 @@ jobs:
       - run: git diff --exit-code -- crates/ciris-kernel/tests/fixtures
 
   nostd:
-    name: no_std and wasm builds
+    name: no_std and wasm builds, docs
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -114,6 +103,10 @@ jobs:
       - uses: Swatinem/rust-cache@v2
       - run: cargo build --offline --release -p ciris-kernel --target thumbv7em-none-eabihf
       - run: cargo build --offline --release -p ciris-kernel --target wasm32-unknown-unknown
+      - name: The docs build without warnings
+        run: cargo doc --offline --no-deps -p ciris-kernel
+        env:
+          RUSTDOCFLAGS: -D warnings
 
   msrv:
     name: minimum supported Rust version
@@ -125,8 +118,10 @@ jobs:
       - uses: Swatinem/rust-cache@v2
       - name: The MSRV stated in Cargo.toml is the one built here
         run: grep -qx "rust-version = \"$MSRV\"" crates/ciris-kernel/Cargo.toml
-      - run: cargo build --offline -p ciris-kernel
-      - run: cargo test --offline --release -p ciris-kernel
+      # the crate, its tests and its examples type-check at the MSRV (what `cargo test` compiled here before); the
+      # suite itself runs once, on stable, in the `test` job: a second release build and run here gave the same
+      # answer for some ten more runner minutes
+      - run: cargo check --offline -p ciris-kernel --tests --examples
 
   deny:
     name: cargo deny (persist's licence policy)
