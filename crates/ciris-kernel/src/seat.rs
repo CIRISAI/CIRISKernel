@@ -6791,7 +6791,25 @@ struct MembersAt<R: SeatRow> {
     // the rows the roster does not take for the reading in hand (the roster's own S'' void, for every reader, and the
     // reader's line): with `rvoid` and `rends`, what the election's close leaves out ([`election`]'s `taken`)
     untaken: RefCell<BTreeSet<<R as Row>::Id>>,
+    // the one authority gate's answer per row ([`authority_gate`]): a row's gate reads only its own past (a Seats
+    // built over it), so it is kept per row and per reading state (the void, the reader's ends, rivals and untaken
+    // rows, the merge tip, the re-count's heads, the held pairs). Without it a Seats build re-concludes every row of its set, each
+    // gated by a Seats build over its own past: exponential in the depth of a chain of gated offers
+    gates: RefCell<BTreeMap<GateKey<R>, bool>>,
 }
+
+/// The key of a kept gate answer: the row, the duty flag, and the reading state ([`MembersAt::gates`]).
+type GateKey<R> = (
+    <R as Row>::Id,
+    bool,
+    Vec<<R as Row>::Id>,
+    Vec<<R as Row>::Id>,
+    Vec<<R as Row>::Id>,
+    Vec<<R as Row>::Id>,
+    Option<<R as Row>::Id>,
+    Option<Vec<<R as Row>::Id>>,
+    Vec<(<R as Row>::Id, <R as Row>::Id)>,
+);
 
 /// Two concurrent founders' amendments a reader holds: their ids, the keys the two seat, and the room.
 type HeldPair<R> = (<R as Row>::Id, <R as Row>::Id, BTreeSet<<R as Row>::Key>, ObjOf<R>);
@@ -6824,7 +6842,25 @@ impl<R: SeatRow> Default for MembersAt<R> {
             recount_heads: RefCell::default(),
             rrivals: RefCell::default(),
             untaken: RefCell::default(),
+            gates: RefCell::default(),
         }
+    }
+}
+
+impl<R: SeatRow> MembersAt<R> {
+    /// The key a gate answer is kept under: `id`, `duty`, and every reading state a Seats build reads.
+    fn gate_key(&self, id: &R::Id, duty: bool) -> GateKey<R> {
+        (
+            id.clone(),
+            duty,
+            self.current_void().into_iter().collect(),
+            self.rends.borrow().iter().cloned().collect(),
+            self.rrivals.borrow().iter().cloned().collect(),
+            self.untaken.borrow().iter().cloned().collect(),
+            self.merge_tip.borrow().clone(),
+            self.recount_heads.borrow().clone(),
+            self.rpairs.borrow().iter().map(|h| (h.0.clone(), h.1.clone())).collect(),
+        )
     }
 }
 
@@ -8023,6 +8059,35 @@ fn authority_gate<R: SeatRow, S: CutSpec<R>>(
     cache: Option<&MembersAt<R>>,
     duty: bool,
 ) -> bool {
+    // one cache for the builds below this gate, so every row's gate is answered once ([`MembersAt::gates`])
+    let local;
+    let cache = match cache {
+        Some(c) => c,
+        None => {
+            local = MembersAt::<R>::default();
+            &local
+        }
+    };
+    let key = cache.gate_key(r.id(), duty);
+    if let Some(&g) = cache.gates.borrow().get(&key) {
+        return g;
+    }
+    let g = authority_gate_read(law, spec, r, p, by, cache, duty);
+    cache.gates.borrow_mut().insert(key, g);
+    g
+}
+
+/// [`authority_gate`]'s reading, with the cache its builds share.
+fn authority_gate_read<R: SeatRow, S: CutSpec<R>>(
+    law: &SeatLaw,
+    spec: &S,
+    r: &R,
+    p: &Past<'_, '_, R>,
+    by: &BTreeMap<&R::Id, &R>,
+    cache: &MembersAt<R>,
+    duty: bool,
+) -> bool {
+    let cache = Some(cache);
     if r.conf() == Some(Conf::Root) {
         return r.obj().is_some_and(|obj| root_seat(spec, r, &obj));
     }
