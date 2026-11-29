@@ -1737,10 +1737,7 @@ pub fn act_in_force<R: SeatRow, S: CutSpec<R>>(
             return false;
         }
     }
-    if r.seat_kind() == SeatKind::Slashing && r.family_param().is_none_or(|o| o.as_ref() != "proven_rogue") {
-        return false;
-    }
-    true
+    !(r.seat_kind() == SeatKind::Slashing && r.family_param().is_none_or(|o| o.as_ref() != "proven_rogue"))
 }
 
 /// The newest versions of `obj`'s record among `p`'s rows (its counted changes of scope `record`), or its founding
@@ -4810,10 +4807,7 @@ pub(crate) fn object_of<'r, R: SeatRow + 'r>(r: &'r R, get: &dyn Fn(&R::Id) -> O
             return Some(o);
         }
         let next = if r.seat_kind() == SeatKind::Withdraw { r.target() } else { r.of() };
-        match next.filter(|t| *t != r.id()).and_then(get) {
-            Some(n) => r = n,
-            None => return None,
-        }
+        r = next.filter(|t| *t != r.id()).and_then(get)?;
     }
     None
 }
