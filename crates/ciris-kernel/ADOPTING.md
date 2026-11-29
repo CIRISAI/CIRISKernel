@@ -681,9 +681,6 @@ a copy of the stolen key, that key can also end by its own revocation (an unseat
 it), at the key-end rule's cost. Ask at a row of the concluded set: the answer reads that row's own past, an eviction
 concurrent with the row by rule 4, and no instant.
 
-**A private room.** The signer of every row is the room key that signed; the voice is the person the persons map
-gives for the signing key. `to`, cosigners,
-members and voices are in one key space; the crate maps keys to persons by the self rosters it is given. Before presenting a row as its
 **The keys a row reaches** (persist). Over the concluded set, with no instant: `seat::person_keys(c, law, spec,
 person)` gives a person's live keys (named by its genesis key; the inverse of `persons_of`: a key of two persons,
 an agent's key and a key that revoked itself are none of its keys, and a person whose genesis key revoked itself
@@ -693,6 +690,13 @@ acceptance; a withdrawn or revoked binding, two live owners, or the node's own r
 re-binding ends the binding before it). Which keys are nodes is the key
 records': filter by `identity_type` `node`. The node set = audiences ∘ person_keys ∘ nodes_of: for each key of a
 row's audience (`audience::audiences`), its person's live keys, and for each of those the nodes it owns.
+
+**A voice and its room keys** (the Constitution's reading for 0.5.0). Private rooms: a voice is named by the
+identity reference of its first room key. For each statement of a counted row, the caller checks that the statement's
+room key is a live key of that voice's key roster, the first key included and the key-end cut applied, and presents
+only those statements, each as its voice. The proposing voice's key is read at the voice head the row names. A
+further voice names no head of its own, so an eviction concurrent with its statement is settled by the cut rule. The
+crate does not map a room key to its voice in 0.5.0.
 
 **A private room.** The signer of every row is the voice, not the room key that signed. `to`, cosigners,
 members and voices are in one key space, and the crate does not collapse keys. Before presenting a row as its
