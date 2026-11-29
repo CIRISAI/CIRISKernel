@@ -14,6 +14,14 @@ use std::collections::BTreeSet;
 /// election's fork never reads as the signing key (the verified key is `SeatRow::signing_key`, `dev` here).
 const IGNORED: [&str; 6] = ["consent", "device_label", "family", "family_key_id", "id", "name"];
 
+/// Keys no rule reads in one fixture, each with its reason: `of` on a room-content receipt
+/// (`conferral_content.json`, `conferral_content_worlds.json`) names the content row it receipts, which its `names`
+/// carry too (`conferral_content.receipt`). No rule reads `of`: a receipt keeps nothing, it is `Kind::Other` here,
+/// and only the model's planted break `receipt_keeps` reads it.
+/// (`of` is read where a rule reads it: a ballot's, a decline's or a seating's election, in `seat.json`.)
+const IGNORED_IN: [(&str, &[&str]); 2] =
+    [("conferral_content.json", &["of"]), ("conferral_content_worlds.json", &["of"])];
+
 /// Each fixture whose rows a crate rule reads, with the sources of the adapters that read them. (`tables.json`
 /// replays recorded verdicts, not its rows.)
 const FIXTURES: [(&str, &[&str]); 7] = [
@@ -48,6 +56,7 @@ fn every_row_key_is_read_by_an_adapter() {
         let unread: Vec<&String> = keys
             .iter()
             .filter(|k| !IGNORED.contains(&k.as_str()))
+            .filter(|k| !IGNORED_IN.iter().any(|(g, ks)| *g == f && ks.contains(&k.as_str())))
             .filter(|k| !readers.iter().any(|src| src.contains(&format!("\"{k}\""))))
             .collect();
         assert!(unread.is_empty(), "{f}: row keys no adapter reads: {unread:?}");

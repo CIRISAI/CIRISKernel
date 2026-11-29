@@ -998,7 +998,7 @@ plant "growth the reader holds is not read for the act" src/trust_rows.rs '    i
         if let Some(o) = authority_act_over(c, c.g.row(i)) {' '    if false {
         if let Some(o) = authority_act_over(c, c.g.row(i)) {'
 plant "a concurrent lone seat is not re-counted"       src/trust_rows.rs '|| (qr.licence_authority().is_none() && !recounted(seats, q, &o))' '|| false'
-plant "a holder's own lone conferrals regrow each other" src/seat.rs '                && !one_batch(c, law, q, x, o)' ''
+plant "a holder's own lone conferrals regrow each other" src/seat.rs '                && !one_batch(c, q, x)' ''
 plant "counted_recount_unread: a counted conferral from an old past not re-counted on growth" src/seat.rs '    count_met(&past, law, spec, Some(&local))
 }' '    true
 }'
@@ -1084,6 +1084,81 @@ plant "a one-officer body's own licence needs no countersign" src/trust_rows.rs 
 # retired at the one-target merge: "an out-of-force removal still ends" (the loss is read through Seats' holders, which drop a contested end; the skip is kept as a shortcut; check_trust_rows states it)
 # retired: "the lane's cut keeps a row the seat model voids" (masked by the reader's Seats voids, B12: check_trust_rows states it)
 plant "seat: the gate memo kept without the row's past (an order-dependent gate)" src/seat.rs '    let key = cache.gate_key(r.id(), duty, past);' '    let key = cache.gate_key(r.id(), duty, past.iter().take(0).cloned().collect());'
+plant "seat: one key's concurrent lone conferrals one batch only for a duty (one_batch read as duty-only, the reading before the ruling of 2026-11-29)" src/seat.rs 'pub(crate) fn one_batch<R: SeatRow>(c: &Concluded<'\''_, R>, q: usize, x: usize) -> bool {
+    let xr = c.g.row(x);
+    let off = if xr.seat_kind() == SeatKind::Accept {
+        match xr.of().and_then(|i| c.g.idx(i)) {
+            Some(i) => c.g.row(i),
+            None => return false,
+        }
+    } else {
+        xr
+    };
+    let lone = |r: &R| r.seat_kind() == SeatKind::Offer && matches!(r.conf(), Some(Conf::Own) | Some(Conf::Seat));
+    let qr = c.g.row(q);
+    lone(qr) && lone(off) && off.signer() == qr.signer()
+}
+
+/// The growth of `o`'\''s body the reader holds concurrent with row `q` (neither in the other'\''s past), none in `void`.
+pub(crate) fn concurrent_growth<R: SeatRow>(
+    c: &Concluded<'\''_, R>,
+    _law: &SeatLaw,
+    q: usize,
+    o: &ObjOf<R>,
+    void: &BTreeSet<usize>,
+) -> Vec<usize> {
+    growth_of(c, o)
+        .into_iter()
+        .filter(|&x| {
+            // (an acceptance of a void offer is void growth too: it completes nothing)
+            let xr = c.g.row(x);
+            let of_void = xr.of().and_then(|i| c.g.idx(i)).is_some_and(|i| void.contains(&i));
+            x != q
+                && !void.contains(&x)
+                && !of_void
+                && !behind_act(c, x, q)
+                && !c.g.ancestors(q).has(x)
+                && !c.g.ancestors(x).has(q)
+                && !one_batch(c, q, x)' 'pub(crate) fn one_batch<R: SeatRow>(c: &Concluded<'\''_, R>, law: &SeatLaw, q: usize, x: usize, o: &ObjOf<R>) -> bool {
+    let xr = c.g.row(x);
+    let off = if xr.seat_kind() == SeatKind::Accept {
+        match xr.of().and_then(|i| c.g.idx(i)) {
+            Some(i) => c.g.row(i),
+            None => return false,
+        }
+    } else {
+        xr
+    };
+    let lone = |r: &R| {
+        r.seat_kind() == SeatKind::Offer
+            && matches!(r.conf(), Some(Conf::Own) | Some(Conf::Seat))
+            && scope_class(c, law, o, r.scope().map(|w| w.as_ref())).as_deref() == Some("duty")
+    };
+    let qr = c.g.row(q);
+    lone(qr) && lone(off) && off.signer() == qr.signer()
+}
+
+/// The growth of `o`'\''s body the reader holds concurrent with row `q` (neither in the other'\''s past), none in `void`.
+pub(crate) fn concurrent_growth<R: SeatRow>(
+    c: &Concluded<'\''_, R>,
+    law: &SeatLaw,
+    q: usize,
+    o: &ObjOf<R>,
+    void: &BTreeSet<usize>,
+) -> Vec<usize> {
+    growth_of(c, o)
+        .into_iter()
+        .filter(|&x| {
+            // (an acceptance of a void offer is void growth too: it completes nothing)
+            let xr = c.g.row(x);
+            let of_void = xr.of().and_then(|i| c.g.idx(i)).is_some_and(|i| void.contains(&i));
+            x != q
+                && !void.contains(&x)
+                && !of_void
+                && !behind_act(c, x, q)
+                && !c.g.ancestors(q).has(x)
+                && !c.g.ancestors(x).has(q)
+                && !one_batch(c, law, q, x, o)'
 plant_run "a conformance run that never reports"          tests/trust.rs 'report("trust walk, TrustSet.lean worked world", n, 0);' 'let _ = ("trust walk, TrustSet.lean worked world", n, 0);'
 if [ "$n" -eq 1 ]; then
   echo "ciris-kernel plants: $caught of $total caught"

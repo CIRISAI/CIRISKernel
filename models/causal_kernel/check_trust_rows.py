@@ -46,7 +46,8 @@ Planted breaks, each of which must change a case's answer:
     whose bytes it no longer holds, but every row the model holds that a line covers it also holds as growth, so the
     held-growth rule (growth_held_unread) decides every case the model can build)
     termless_edge_walked     (d) an edge stating no term is walked
-    lone_batch_unread        (a), (b) a holder's own concurrent lone duty conferrals are re-counted against each other
+    lone_batch_unread        (a), (b) one key's concurrent lone conferrals are re-counted against each other
+    lone_batch_duty_only     (a) only duty conferrals are one batch (the reading before the ruling of 2026-11-29)
     end_scope_keyed          (d) an end cuts by the scope its target names, not by every standing its key loses
     one_end_at_a_time        (d) a key's loss is read with only the one end removed: a second end cancels the cut
     (retired at the one-target merge, each with no case the model can build that tells it apart:
@@ -424,8 +425,12 @@ CASES += [
     ("r77 an honest pre-growth edge the growth has in its past stands",
      [G1, A("e", "RD", "g", depth=1), A("f", "A", "K", on_behalf="g", names=("g",)),
       ST.offer("dc", "A", "C", "moderate", "g", "self", ("f",)), R_DCA, klic("l")], "RD", "l", KCH, OK),
-    ("r77 N2 the outsider holding dca: the concurrent lone license seat is re-counted, X's licence testimony",
-     [G1, R_DC, R_DCA, R_LS, R_LSA, A("e", "RD", "g"), glic("l", "g", "X") | {"names": ("lsa",)}], "RD", "l", None, NA),
+    # restated by the Constitution's batch ruling of 2026-11-29: A's lone duty conferral on C and its lone license
+    # conferral on X, concurrent, are one batch (one key's concurrent lone conferrals over one group), so the license
+    # seat is not re-counted against the duty seat's growth: the stated residual, until the room's next counted change
+    ("r77 N2 the outsider holding dca: A's concurrent lone duty and license conferrals are one batch, X's licence "
+     "honoured (the batch ruling's stated residual)",
+     [G1, R_DC, R_DCA, R_LS, R_LSA, A("e", "RD", "g"), glic("l", "g", "X") | {"names": ("lsa",)}], "RD", "l", None, OK),
     ("r77 N2 holding none of the growth: the residual",
      [G1, R_LS, R_LSA, A("e", "RD", "g"), glic("l", "g", "X") | {"names": ("lsa",)}], "RD", "l", None, OK),
     ("r77 N4c the outsider holding aob and its countersign: A's own licence counted over officers A and B",
@@ -758,7 +763,27 @@ SEATED_R99 = [
     ("r99 k3 at the seat: c2 stands (glo, built on syb from behind c2, is no change ahead of c2), syb and glo do not",
      [_R10L, _RDDE, _RC2, _RSYB, _GL0, GLA], [("A", "slash", "g", True), ("F", "duty", "g", False), ("X", "license", "g", False)]),
 ]
+# one key's concurrent lone conferrals are ONE batch (the Constitution's ruling of 2026-11-29): A, the lone holder at
+# g, confers license seats on X, Y and Z from g, each accepted, none in another's past: none is growth against the
+# others, so all stand; and two as well (the parity case: re-counted against each other, two fell and three stood)
+_LONE3 = [r for k in ("X", "Y", "Z") for r in (ST.offer("l" + k, "A", k, "license", "g", "self", ("g",)),
+                                               ST.accept("a" + k, k, "l" + k))]
+# the batch read directly at what the rule reads (concurrent_growth): no lone conferral of A's is growth against
+# another of A's, whatever seat it confers; a different signer's still is. (rows, the act asked, expected growth ids)
+_DCX = ST.offer("dX", "A", "C", "moderate", "g", "self", ("g",))      # A's lone duty conferral on C, from g
+GROWTH = [
+    ("one batch at the rule: A's lone license trio from g, none growth against lX", [G1] + _LONE3, "lX", []),
+    ("one batch at the rule: A's lone duty and license conferrals from g, neither growth against the license",
+     [G1, _DCX, ST.accept("dXa", "C", "dX")] + _LONE3[:2], "lX", []),
+    ("and neither against the duty", [G1, _DCX, ST.accept("dXa", "C", "dX")] + _LONE3[:2], "dX", []),
+    ("a counted act beside it (A and C's counted conferral on C) is still growth", [G1, _DCC] + _LONE3[:2], "lX",
+     ["dcc"]),
+]
 SEATED = SEATED_R99 + [
+    ("one batch: A's three concurrent lone license conferrals from g all stand", [G1] + _LONE3,
+     [("X", "license", "g", True), ("Y", "license", "g", True), ("Z", "license", "g", True)]),
+    ("one batch: and two (X and Y) stand as well", [G1] + _LONE3[:4],
+     [("X", "license", "g", True), ("Y", "license", "g", True)]),
     ("r97 seat B4 A and B seat D and E, and at g again F to I beside it: one batch at one head (as ruled), all seated",
      [_G10, _DDE2, _SYB], [("E", "duty", "g", True), ("F", "duty", "g", True), ("I", "duty", "g", True)]),
     ("r97 seat B6 the same voices at a LATER head are no batch: A and B seat D and E at rv (after g), and F to I at g "
@@ -857,7 +882,7 @@ PLANTS = ("edge_any_signer", "roster_unread", "duty_unread", "lock_unread", "quo
           "ends_unread", "cut_unread", "self_seat_ungated", "untimed_term_met", "instant_unread",
           "edge_term_unread", "amendment_as_cut",
           "instant_over_reader", "scope_unread", "termless_edge_walked",
-          "growth_held_unread", "lone_batch_unread", "end_scope_keyed", "still_holds_end_past",
+          "growth_held_unread", "lone_batch_unread", "lone_batch_duty_only", "end_scope_keyed", "still_holds_end_past",
           "one_end_at_a_time", "growth_ends_read", "counted_recount_unread", "behind_grows", "growth_ends_unread", "ahead_unread", "stale_line_ahead", "reader_void_unread", "ahead_changes_only",
           "end_cuts_counted_row", "own_licence_uncountersigned")
 
@@ -912,6 +937,11 @@ def misses(plant=None, every_order=False):
             want = tuple(w for *_, w in c[2])
             if got != {want}:
                 hit.append("%s: got %s, expected %s" % (c[0], sorted(got), want))
+        for name, rows, q, want in GROWTH:
+            S = arrive(rows)
+            got = sorted(c["id"] for c in ST.concurrent_growth(S, S.by[q], "g"))
+            if got != sorted(want):
+                hit.append("%s: growth %s, expected %s" % (name, got, sorted(want)))
         for name, r, want in REFUSALS:
             if TR.refusal(r) != want:
                 hit.append("refusal %s: got %s, expected %s" % (name, TR.refusal(r), want))

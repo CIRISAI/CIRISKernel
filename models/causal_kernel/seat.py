@@ -672,14 +672,20 @@ def _duty_scope(S, o, sc):
 
 
 def one_batch(S, q, c, o):
-    """A holder's own concurrent lone duty conferrals are one batch, as the tips fold reads them: growth row `c` (or
-    the offer it accepts) and act `q`, both a single key's own or conferred offer of a duty over `o` by the same key,
-    are not growth against each other (MUTATION lone_batch_unread)."""
+    """One key's concurrent lone conferrals over one group are ONE BATCH (the Constitution's ruling of 2026-11-29, the
+    duty ruling stated once): growth row `c` (or the offer it accepts) and act `q`, both a single key's own or
+    conferred offer over `o` by the same key, of any seat a lone key may confer (a duty, an officer seat, a license,
+    any non-roster seat), are no growth against each other; each is read at the head it names. Unchanged: growth from
+    another signer, a counted act, and the signer's own LATER row still re-count it; a row behind the reader's line
+    or a self-fork is void before any batching; a one-officer affiliation's outside countersign and the lone-offer
+    rule apply to each row. The stated residual: a lone holder's concurrent conferrals are not judged against each
+    other until the room's next counted change. MUTATION lone_batch_unread (no batch), lone_batch_duty_only (the
+    reading before the ruling: duty conferrals only)."""
     if "lone_batch_unread" in MUT:
         return False
     off = S.by.get(c.get("of")) if c["kind"] == "accept" else c
     lone = lambda x: x is not None and x["kind"] == "offer" and x.get("conf") in ("self", "seat") \
-        and _duty_scope(S, o, x.get("scope"))
+        and ("lone_batch_duty_only" not in MUT or _duty_scope(S, o, x.get("scope")))
     return lone(q) and lone(off) and off["signer"] == q["signer"]
 
 

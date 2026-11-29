@@ -48,6 +48,7 @@ use crate::layers::{Concluded, Past};
 use crate::line::{self, LineSpec};
 use crate::Row;
 use alloc::collections::{BTreeMap, BTreeSet};
+use alloc::rc::Rc;
 use alloc::string::String;
 use alloc::vec::Vec;
 use core::cell::RefCell;
@@ -1956,10 +1957,13 @@ pub(crate) fn growth_of<R: SeatRow>(c: &Concluded<'_, R>, o: &ObjOf<R>) -> Vec<u
         .collect()
 }
 
-/// A holder's own concurrent lone duty conferrals are one batch, as the tips fold reads them: growth row `x` (or the
-/// offer it accepts) and act `q`, both a single key's own or conferred offer of a duty over `o` by the same key, are
-/// not growth against each other.
-pub(crate) fn one_batch<R: SeatRow>(c: &Concluded<'_, R>, law: &SeatLaw, q: usize, x: usize, o: &ObjOf<R>) -> bool {
+/// One key's concurrent lone conferrals over one group are one batch, each read at the head it names (the
+/// Constitution's ruling, stated once for every seat a lone key may confer: a duty, an officer or license seat, any
+/// seat that is no roster seat): growth row `x` (or the offer it accepts) and act `q`, both a single key's own or
+/// conferred offer over `o` by the same key, are not growth against each other. So a verdict never turns on how many
+/// such rows there are, and the re-count does not nest once per row. Growth by another signer, a counted act, and the
+/// signers' own later row re-count it as before.
+pub(crate) fn one_batch<R: SeatRow>(c: &Concluded<'_, R>, q: usize, x: usize) -> bool {
     let xr = c.g.row(x);
     let off = if xr.seat_kind() == SeatKind::Accept {
         match xr.of().and_then(|i| c.g.idx(i)) {
@@ -1969,11 +1973,7 @@ pub(crate) fn one_batch<R: SeatRow>(c: &Concluded<'_, R>, law: &SeatLaw, q: usiz
     } else {
         xr
     };
-    let lone = |r: &R| {
-        r.seat_kind() == SeatKind::Offer
-            && matches!(r.conf(), Some(Conf::Own) | Some(Conf::Seat))
-            && scope_class(c, law, o, r.scope().map(|w| w.as_ref())).as_deref() == Some("duty")
-    };
+    let lone = |r: &R| r.seat_kind() == SeatKind::Offer && matches!(r.conf(), Some(Conf::Own) | Some(Conf::Seat));
     let qr = c.g.row(q);
     lone(qr) && lone(off) && off.signer() == qr.signer()
 }
@@ -1981,7 +1981,7 @@ pub(crate) fn one_batch<R: SeatRow>(c: &Concluded<'_, R>, law: &SeatLaw, q: usiz
 /// The growth of `o`'s body the reader holds concurrent with row `q` (neither in the other's past), none in `void`.
 pub(crate) fn concurrent_growth<R: SeatRow>(
     c: &Concluded<'_, R>,
-    law: &SeatLaw,
+    _law: &SeatLaw,
     q: usize,
     o: &ObjOf<R>,
     void: &BTreeSet<usize>,
@@ -1998,7 +1998,7 @@ pub(crate) fn concurrent_growth<R: SeatRow>(
                 && !behind_act(c, x, q)
                 && !c.g.ancestors(q).has(x)
                 && !c.g.ancestors(x).has(q)
-                && !one_batch(c, law, q, x, o)
+                && !one_batch(c, q, x)
         })
         .collect()
 }
@@ -2134,6 +2134,24 @@ pub(crate) fn recount_on_growth<R: SeatRow, S: CutSpec<R>>(
     void: &BTreeSet<usize>,
     other: Option<&dyn Fn(&[usize]) -> bool>,
 ) -> bool {
+    recount_on_growth_c(c, law, spec, q, o, void, other, None)
+}
+
+/// [`recount_on_growth`], its lone gate's answers kept in `cache`'s [`MembersAt::regates`]: a Seats build re-counts
+/// its conferrals, and each re-count's gate builds Seats over the grown rows, so without one memo for every level
+/// the builds are exponential in the depth of a chain of lone conferrals. Only that memo is shared: the re-count
+/// reads none of `cache`'s reading state, and its own builds keep their own [`MembersAt::gates`].
+#[allow(clippy::too_many_arguments)]
+fn recount_on_growth_c<R: SeatRow, S: CutSpec<R>>(
+    c: &Concluded<'_, R>,
+    law: &SeatLaw,
+    spec: &S,
+    q: usize,
+    o: &ObjOf<R>,
+    void: &BTreeSet<usize>,
+    other: Option<&dyn Fn(&[usize]) -> bool>,
+    cache: Option<&MembersAt<R>>,
+) -> bool {
     let g = &c.g;
     let r = g.row(q);
     let lone = r.seat_kind() == SeatKind::Offer && matches!(r.conf(), Some(Conf::Own) | Some(Conf::Seat));
@@ -2200,18 +2218,25 @@ pub(crate) fn recount_on_growth<R: SeatRow, S: CutSpec<R>>(
         return true;
     }
     // the grown rows, with `q` read last over them
+    // in id order, so the same rows always build the same graph whichever parent graph they are read from (the
+    // re-counts' gate memo is kept per row set, [`MembersAt::regates`])
     let mut rows = idx.clone();
+    rows.sort_by(|&a, &b| g.row(a).id().cmp(g.row(b).id()));
     rows.push(q);
     let sub = Graph::new(rows.iter().map(|&j| g.row(j)));
     let with = Concluded::with(sub, Some(rows.iter().map(|&j| c.concluded(j) || j == q).collect()));
     let last = with.g.len() - 1;
     let pp: Vec<usize> = with.cs().iter().copied().filter(|&j| j != last).collect();
     let past = Past::new(&with.g, last, &pp);
+    // a fresh reading state, carrying the re-counts' gate memo of the builds above
+    let mut local = MembersAt::<R>::default();
+    if let Some(c) = cache {
+        local.regates = Rc::clone(&c.regates);
+    }
     if lone {
-        return authority_gate_at(law, spec, &past);
+        return authority_gate_at_c(law, spec, &past, Some(&local));
     }
     // the count at the newest counted changes over `o` among the grown rows
-    let local = MembersAt::<R>::default();
     *local.recount_heads.borrow_mut() = Some(act_heads_over(&past, law, o));
     count_met(&past, law, spec, Some(&local))
 }
@@ -3218,6 +3243,9 @@ impl<'c, 'a, R: SeatRow, S: CutSpec<R>> Seats<'c, 'a, R, S> {
             cs.iter().copied().filter(|&j| f.iter().any(|&x| g.ancestors(j).has(x))).collect()
         };
         let mut regrown: BTreeSet<usize> = BTreeSet::new();
+        // one gate memo for the re-counts of this build and of every build below them
+        let local_g = MembersAt::<R>::default();
+        let regate = cache.unwrap_or(&local_g);
         for _ in 0..=cand.len() {
             let mut vn: BTreeSet<usize> = stale.clone();
             vn.extend(regrown.iter().copied());
@@ -3230,7 +3258,7 @@ impl<'c, 'a, R: SeatRow, S: CutSpec<R>> Seats<'c, 'a, R, S> {
                     .filter(|(i, o)| {
                         let mut v = vn.clone();
                         v.remove(i);
-                        !vn.contains(i) && !recount_on_growth(c, law, spec, *i, o, &v, None)
+                        !vn.contains(i) && !recount_on_growth_c(c, law, spec, *i, o, &v, None, Some(regate))
                     })
                     .map(|(i, _)| *i),
             );
@@ -6796,7 +6824,14 @@ struct MembersAt<R: SeatRow> {
     // rows, the merge tip, the re-count's heads, the held pairs). Without it a Seats build re-concludes every row of its set, each
     // gated by a Seats build over its own past: exponential in the depth of a chain of gated offers
     gates: RefCell<BTreeMap<GateKey<R>, bool>>,
+    // a re-count's lone gate ([`recount_on_growth`]) per (conferral, the grown rows it is read over): the reading is
+    // of a graph of exactly those rows under a fresh reading state, so the two name it. Shared (`Rc`) by every
+    // build below the one that made it, the re-counts' own fresh states included
+    regates: Rc<RefCell<BTreeMap<ReGateKey<R>, bool>>>,
 }
+
+/// The key of a kept re-count gate answer: the conferral and the sorted ids of the grown rows ([`MembersAt::regates`]).
+type ReGateKey<R> = (<R as Row>::Id, Vec<<R as Row>::Id>);
 
 /// The key of a kept gate answer: the row, the duty flag, its concluded past as read, and the reading state
 /// ([`MembersAt::gates`]).
@@ -6845,6 +6880,7 @@ impl<R: SeatRow> Default for MembersAt<R> {
             rrivals: RefCell::default(),
             untaken: RefCell::default(),
             gates: RefCell::default(),
+            regates: Rc::default(),
         }
     }
 }
@@ -8033,6 +8069,17 @@ fn room_key_ended<R: SeatRow, S: CutSpec<R>>(
 /// concluded over (a lone conferral re-counted over the grown body the reader holds, [`crate::trust_rows`]). True for
 /// a row the gate does not read (a founding row, a counted row).
 pub fn authority_gate_at<R: SeatRow, S: CutSpec<R>>(law: &SeatLaw, spec: &S, p: &Past<'_, '_, R>) -> bool {
+    authority_gate_at_c(law, spec, p, None)
+}
+
+/// [`authority_gate_at`] for a re-count, through `cache`: a fresh reading state carrying the re-counts' gate memo
+/// ([`MembersAt::regates`]), where the answer for this row over exactly these rows is kept.
+fn authority_gate_at_c<R: SeatRow, S: CutSpec<R>>(
+    law: &SeatLaw,
+    spec: &S,
+    p: &Past<'_, '_, R>,
+    cache: Option<&MembersAt<R>>,
+) -> bool {
     let r = p.row();
     if r.seat_kind() != SeatKind::Offer || !matches!(r.conf(), Some(Conf::Own) | Some(Conf::Seat) | Some(Conf::Root)) {
         return true;
@@ -8042,7 +8089,16 @@ pub fn authority_gate_at<R: SeatRow, S: CutSpec<R>>(law: &SeatLaw, spec: &S, p: 
         !founding(r) && community(&by, &o) && r.scope().is_some_and(|s| law.is_duty(s.as_ref(), &declared(&by, &o)))
     });
     let duty = duty_seat(law, &by, r) || own_duty;
-    authority_gate(law, spec, r, p, &by, None, duty)
+    let Some(cache) = cache else { return authority_gate(law, spec, r, p, &by, None, duty) };
+    let mut past: Vec<R::Id> = p.rows().map(|q| q.id().clone()).collect();
+    past.sort();
+    let key = (r.id().clone(), past);
+    if let Some(&g) = cache.regates.borrow().get(&key) {
+        return g;
+    }
+    let g = authority_gate(law, spec, r, p, &by, Some(cache), duty);
+    cache.regates.borrow_mut().insert(key, g);
+    g
 }
 
 /// THE ONE GATE (the r73 attack) on a single key's offer (`Conf::Own` or `Conf::Seat`, not a founding row) of a
@@ -8253,6 +8309,42 @@ mod tests {
         b.scope = Some("owner".into());
         b.obj = Some(Obj::Key(7));
         b
+    }
+
+    /// One key's concurrent lone conferrals are ONE batch (the Constitution's ruling of 2026-11-29), read where the
+    /// rule reads it: `concurrent_growth`. Key 1's lone license trio from the founding row: none is growth against
+    /// another; its lone duty and license conferrals: neither is growth against the other; key 2's lone conferral
+    /// beside them is still growth.
+    #[test]
+    fn one_keys_concurrent_lone_conferrals_are_one_batch() {
+        let law = SeatLaw::default();
+        let mut f = row(0, vec![], 1, SeatKind::Offer);
+        f.to = vec![1];
+        f.scope = Some("duty".into());
+        let lone = |id: u32, signer: u32, to: u32, scope: &str| {
+            let mut o = row(id, vec![0], signer, SeatKind::Offer);
+            o.to = vec![to];
+            o.scope = Some(scope.into());
+            o
+        };
+        let growth = |rows: &[T], q: u32| -> Vec<u32> {
+            let g = crate::graph::Graph::new(rows.iter());
+            let c = Concluded::with(g, Some(alloc::vec![true; rows.len()]));
+            let qi = c.g.idx(&q).unwrap();
+            let mut ids: Vec<u32> = concurrent_growth(&c, &law, qi, &Obj::Row(0), &BTreeSet::new())
+                .iter()
+                .map(|&x| c.g.row(x).id)
+                .collect();
+            ids.sort();
+            ids
+        };
+        let trio = [f.clone(), lone(10, 1, 2, "license"), lone(11, 1, 3, "license"), lone(12, 1, 4, "license")];
+        assert_eq!(growth(&trio, 10), Vec::<u32>::new(), "key 1's lone license trio is one batch");
+        let mixed = [f.clone(), lone(13, 1, 5, "duty"), lone(10, 1, 2, "license")];
+        assert_eq!(growth(&mixed, 10), Vec::<u32>::new(), "its duty conferral is no growth against its license one");
+        assert_eq!(growth(&mixed, 13), Vec::<u32>::new(), "nor its license conferral against its duty one");
+        let other = [f, lone(14, 2, 6, "license"), lone(10, 1, 2, "license")];
+        assert_eq!(growth(&other, 10), alloc::vec![14], "another key's lone conferral is still growth");
     }
 
     /// The one authority gate's kept answer is per row AND per past as read (windows-rows' read of fd0c6d5): one

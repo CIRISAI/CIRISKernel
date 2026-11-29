@@ -1208,7 +1208,8 @@ def main():
         refs = {}
         got = CD.root_answers(case)
         chains.append({"name": name, "rows": with_refs(rows, refs), "refs": refs,
-                       "bundles": [CR.benc(b) for b in bs] if bs is not None else None,
+                       # the bundles as the model reads them: every later bundle signed by the holders it adds
+                       "bundles": [CR.benc(b) for b in CR.resign(bs)] if bs is not None else None,
                        "grants": [CR.genc(g) for g in grants],
                        "reader": CR.renc(rd), "stands": [[k, sc, w] for (k, sc, _), w in zip(asks, got)]})
     reread = []
@@ -1217,8 +1218,8 @@ def main():
         refs = {}
         got = CD.reread_answers(case)
         reread.append({"name": name, "rows": with_refs([CD.ROOM, CD.RS, CD.RD1], refs), "refs": refs,
-                       "at": {"bundles": [CR.benc(b) for b in at[0]], "reader": CR.renc(at[1])},
-                       "now": {"bundles": [CR.benc(b) for b in now[0]], "reader": CR.renc(now[1])},
+                       "at": {"bundles": [CR.benc(b) for b in CR.resign(at[0])], "reader": CR.renc(at[1])},
+                       "now": {"bundles": [CR.benc(b) for b in CR.resign(now[0])], "reader": CR.renc(now[1])},
                        "grants": [CR.genc(CD.GA)], "stands": [[k, sc, w] for (k, sc, _), w in zip(asks, got)]})
     dump("root_chains.json", {"about": "check_delegation.py's root chains: the seat a root grant gives, and the "
                                        "onward gate read from the charter in force", "cases": chains,
