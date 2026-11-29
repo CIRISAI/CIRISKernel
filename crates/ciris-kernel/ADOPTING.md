@@ -253,6 +253,8 @@ the trust root this node reads (`CutSpec::trust_root`, a `root::RootReading`). O
 
 A root grant naming an owned key is accepted by its owner, and the crate does not read that acceptance in 0.5.0; such a grant seats nobody until 0.5.1. A store does not present the owner's acceptance as the key's own.
 
+A root grant naming a person is accepted under that person's genesis key in 0.5.0: the crate reads the root seat by the key that signed, so an acceptance signed by another live key of the person's roster seats nobody until 0.5.1. A person whose genesis key is lost or evicted from their roster cannot take a root seat in 0.5.0.
+
 **The moderator election** (C1 to C5, E1 to E3, F1 to F4; CHANGELOG). Present:
 - each ballot as `SeatKind::Ballot`, its `ranking()` best first (up to three), `of()` its election's id row: the
   room's founding row for the first election, then the seating of the one before; naming the end of the last

@@ -52,6 +52,12 @@ No stated instant decides a verdict, and the host clock decides none.
 
 **Stated residuals.** Each is a case. No rule can close them, because the rows do not show them.
 
+- **A limit of 0.5.0, not the rule: root seats.** A root grant to an owned key (an agent's or a node's) seats nobody,
+  and a root grant accepted under a key other than the grantee person's genesis key seats nobody: the crate reads the
+  root seat by the key that signed. This is contrary to CC 3.3.6.4 ("nothing is reserved to the genesis key"). Both
+  are fixed in 0.5.1, where the seat's holder is the key the grant names and its voice is read through the persons
+  map or the owner.
+
 - **One or two keys.** A self roster's evicted key is no voice of its own eviction. So a roster whose only live key
   is its genesis key cannot evict that key, and a two-key roster evicts only by the lone path, when the other key
   is silent through the window. A person with one key whose key is stolen and then revoked has no other device to
