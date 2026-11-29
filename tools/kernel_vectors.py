@@ -17,7 +17,8 @@ Each case is a model check's own case (models/causal_kernel/check_*.py), taken b
    check's stated expectation. Any difference fails the tool: the case is not emitted.
 
 The expected answers in the files are the model's, computed in step 3, never typed in. A case that cannot be written
-on the wire as it stands is not here (see the STOPPED list below); nothing in a case is adjusted to fit.
+on the wire as it stands is not here (the STOPPED list) or is replaced by the same situation in a shape that can (the
+REPLACED list, marked in the case's `source`); nothing in a case is adjusted to fit.
 """
 import importlib
 import itertools
@@ -68,13 +69,13 @@ REPLACED = [
     (7, "seat.duty.r7_no_revival", "check_duty_seats",
      "no revival: admitted again after its resignation, the key is a member and the old conferral does not seat it"),
 ]
-# Cases 3 to 10 and 13 of VECTORS.md are not emitted: no faithful wire form as they stand.
+# Cases 8 to 10 and 13 of VECTORS.md are not emitted (cases 3 to 7 are replaced, above).
 STOPPED = {
-    3: "a founding row of scope `duty` with no map (the older presentation): a group:roster first version has no scope",
-    4: "the same founding row of scope `duty`", 5: "the same", 6: "the same", 7: "the same",
     8: "a seat row of scope `holder` stands for the accord, whose roster is a genesis bundle (an object), and the "
-       "check concludes every row by fiat", 9: "the same", 10: "the same",
-    13: "a counted row of several room-key voices cannot name each voice's roster in its one refs.also.voice",
+       "check concludes every row by fiat; the replacement (ROOT_CASES) waits on a wire form for the root seat",
+    9: "the same", 10: "the same",
+    13: "a counted row of several room-key voices cannot name each voice's roster in its one refs.also.voice "
+        "(with the Constitution)",
 }
 # The crate test that replays the same model case, where one does.
 REPLAY = {
