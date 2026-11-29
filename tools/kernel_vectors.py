@@ -49,6 +49,9 @@ SEATS = [
     (12, "seat.agent.no_voice", "check_agent_seat",
      "three persons and an agent: one person and the agent sign an admission, one voice of three, and nothing is "
      "admitted"),
+    (13, "seat.private.removed_room_key_not_reseated", "check_room_keys",
+     "private: the room's count removes q, and an admission of the same room key with the removal in its past concludes "
+     "nothing"),
     (14, "seat.dissolved.concluded", "check_acts", "a concluded dissolution"),
     (15, "seat.readmit.voice", "check_readmit",
      "a re-admitted member is a voice: of six, X admitted by A, B, C and D (4 of 6) is seated"),
@@ -74,9 +77,6 @@ STOPPED = {
     8: "a seat row of scope `holder` stands for the accord, whose roster is a genesis bundle (an object), and the "
        "check concludes every row by fiat; the replacement (ROOT_CASES) waits on a wire form for the root seat",
     9: "the same", 10: "the same",
-    13: "waits on CC: a private room's founding record is signed by room keys, and a group:roster first version "
-        "carries no refs, so it cannot name its proposer's voice head (the 0.5.0 ruling's one refs.also.voice); the "
-        "model case gives no voice any key roster and no room key a person",
 }
 # The crate test that replays the same model case, where one does.
 REPLAY = {
@@ -84,6 +84,7 @@ REPLAY = {
     "check_agent_seat": "tests/seat.rs (kernel_fixtures.py writes check_agent_seat.py's cases into the seat fixture)",
     "check_readmit": "tests/seat.rs (kernel_fixtures.py writes check_readmit.py's cases into the seat fixture)",
     "check_acts": "tests/acts.rs::dissolved_replay (the acts fixture's `dissolved` list)",
+    "check_room_keys": "tests/seat.rs (kernel_fixtures.py writes check_room_keys.py's cases into the seat fixture)",
 }
 
 
@@ -105,6 +106,8 @@ def model_answer(M, module, case, rows):
         return M.answers(rows, case[2])
     if module == "check_agent_seat":
         return M.answers((case[0], rows) + tuple(case[2:]))
+    if module == "check_room_keys":
+        return M.answers(case[:2] + (rows,) + tuple(case[3:]))
     if module == "check_acts":
         return M.dissolved(rows)
     raise SystemExit("kernel_vectors: no answer function for %s" % module)
@@ -113,7 +116,7 @@ def model_answer(M, module, case, rows):
 def stated(M, module, case):
     if module in ("check_duty_seats", "check_readmit"):
         return [x for _, _, x in case[2]]
-    if module == "check_agent_seat":
+    if module in ("check_agent_seat", "check_room_keys"):
         return M.want(case)
     if module == "check_acts":
         return case[2]
@@ -334,12 +337,55 @@ def forward(module, case, rows):
             raise SystemExit("kernel_vectors: %s: no wire form written for this row (%s)" % (r["id"], r["kind"]))
 
     rec = {r["to"][0]: r["id"] for r in rows if r["kind"] == "offer" and r.get("scope") == "registered"}
+    private = found.get("membership") == "private"
+    persons = {}
+    if private:
+        # a private room: each room key is a one-key voice, named by its own (first) room key's identity reference;
+        # each voice's seat commitment names a distinct test person's identity reference, given in the case
+        room_keys = sorted(keys)
+        seed = {k: n for n, k in enumerate(room_keys, 1)}
+        recs = {}
+        for i, k in enumerate(room_keys):
+            persons[k] = "person." + k
+            recs[k] = "rec." + k
+            rec[k] = recs[k]
+            recs_row = {"row_type": "scores", "family": "key:record", "sub": ident(k), "authorship": "authored",
+                        "author": k,
+                        "payload": {"key": {"$cose_key": k}, "identity_type": {"$set": ["agent" if k in agents else "user"]},
+                                    "room": {"$group": gname}, "kem_xwing_pubkey": {"$xwing_pubkey": {"seed": seed[k]}},
+                                    "seat_commitment": {"$seat_commitment": {"room": gname, "room_key": k,
+                                                                             "person": persons[k],
+                                                                             "nonce": {"$fill": {"byte": 9, "len": 32}}}},
+                                    "asserted_at": ms(100 * (i + 1))}}
+            out_rows = dict([(recs[k], recs_row)] + list(out_rows.items()))
+            stmts.insert(i, {"of": recs[k], "key": k, "as": "room"})
+        for s_ in stmts:
+            s_["as"] = "room"
+        # every row a room key signs names, in refs.also.voice, the head of its proposing voice's key roster: at
+        # one-key voices, the voice's own key record. The founding record cites each founding key's record.
+        first = {}
+        for s_ in stmts:
+            first.setdefault(s_["of"], s_["key"])
+        for label, w in out_rows.items():
+            if w["family"] == "key:record":
+                continue
+            refs = w.setdefault("refs", {})
+            also = refs.setdefault("also", {})
+            also["voice"] = [ref(recs[first[label]])]
+            if label == gname:
+                also["cites"] = refset(recs[k] for k in found["to"])
     names = sorted(keys)
     key_list = []
     for n, k in enumerate(names, 1):
-        key_list.append({"name": k, "seed": n, "identity": k,
-                         "identity_type": ["agent"] if k in agents else ["user"], "kind": "genesis",
-                         "records": [rec[k]] if k in rec else "minter_supplies"})
+        kd = {"name": k, "seed": n, "identity": k,
+              "identity_type": ["agent"] if k in agents else ["user"], "kind": "room" if private else "genesis",
+              "records": [rec[k]] if k in rec else "minter_supplies"}
+        if private:
+            kd["room"] = gname
+        key_list.append(kd)
+    for n, k in enumerate(sorted(persons.values()), len(names) + 1):
+        key_list.append({"name": k, "seed": n, "identity": k, "identity_type": ["user"], "kind": "genesis",
+                         "records": "minter_supplies"})
     placement = {"groups": {gname: {"founding": {"group_kind": gkind, "first_members": sorted(found["to"]),
                                                   "founded_at": ms(1000), "nonce": {"$fill": {"byte": 7, "len": 32}}}}}}
     return {"keys": key_list, "placement": placement, "rows": out_rows, "statements": stmts,
@@ -397,7 +443,7 @@ def present(neutral, signer_pick=0):
     out = []
     group = {}
     for label, w in neutral["rows"].items():
-        if w["family"] == "group:roster" and w["row_type"] == "scores" and "refs" not in w:
+        if w["family"] == "group:roster" and w["row_type"] == "scores" and "head" not in (w.get("refs") or {}):
             group[w["payload"]["group"]["$group"]] = label
     gof = lambda p: group[p["group"]["$group"]]
     for label, w in neutral["rows"].items():
@@ -411,7 +457,7 @@ def present(neutral, signer_pick=0):
             signer, cos = w["author"], tuple(v for v in vs if v != w["author"])
         heads = tuple(x["label"] for x in [refs["head"]] + list(refs.get("further_heads", ()))) if "head" in refs else ()
         dim = w.get("dimension")
-        if w["family"] == "group:roster" and w["row_type"] == "scores" and "refs" not in w:
+        if w["family"] == "group:roster" and w["row_type"] == "scores" and "head" not in (w.get("refs") or {}):
             kw = {}
             if p.get("consensus_protocol"):
                 kw["consensus_protocol"] = p["consensus_protocol"]
@@ -491,6 +537,14 @@ def questions(module, case, gname, answer):
         return qs
     if module == "check_acts":
         return [{"fn": "seat::Seats::dissolved", "subject": {"obj": obj}, "expected": answer}]
+    if module == "check_room_keys":
+        concl, roster, stands = answer
+        qs = [{"fn": "layers::conclude", "subject": {"label": i, "id": "row"}, "expected": v}
+              for i, v in sorted(concl.items())]
+        qs.append({"fn": "seat::Seats::roster", "subject": {"obj": obj}, "expected": sorted(roster)})
+        qs += [{"fn": "seat::Seats::stands", "subject": {"key": k, "scope": s, "obj": obj}, "expected": a}
+               for (k, s, _), a in zip(case[5], stands)]
+        return qs
 
 
 def norm(a):
@@ -512,13 +566,47 @@ def replacement(M, case):
     return (case[0], ST.honest(rows)) + tuple(case[2:])
 
 
+def prose(c):
+    """The rules VECTORS.md states in prose and the schema cannot (Verify's minter refuses a case that breaks one)."""
+    seeds = [k["seed"] for k in c["keys"]]
+    assert len(seeds) == len(set(seeds)), "two keys share a seed"
+    kinds = {k["name"]: k["kind"] for k in c["keys"]}
+    seen = set()
+    for st in c["statements"]:
+        want = "self" if kinds[st["key"]] == "genesis" else kinds[st["key"]]
+        assert st["as"] == want, "%s: as %s for a %s key" % (st["of"], st["as"], kinds[st["key"]])
+        row = c["rows"].get(st["of"]) or c.get("objects", {}).get(st["of"])
+        if st["of"] not in seen:
+            for n in flat_refs(row.get("refs")):
+                assert n in seen, "%s names %s before its first statement" % (st["of"], n)
+            seen.add(st["of"])
+    for label, w in c["rows"].items():
+        assert (w["authorship"] == "authored") == ("author" in w), "%s: authored iff author" % label
+        if w["authorship"] == "authored":
+            assert any(st["of"] == label and st["key"] == w["author"] for st in c["statements"]), \
+                "%s: no statement by its author" % label
+        if "dimension" in w:
+            pat = w["family"].split(":")
+            leaf = w["dimension"].split(":")
+            if len(leaf) != len(pat):
+                leaf = leaf[:-1]                      # the trailing version, where the family names none
+            assert len(pat) == len(leaf) and all(a == b or a.startswith(".") for a, b in zip(pat, leaf)), \
+                "%s: the dimension does not resolve to the family" % label
+        for role in ("further_heads", "further_prev", "trusted_through"):
+            xs = [x["label"] for x in (w.get("refs") or {}).get(role, ())]
+            assert len(xs) == len(set(xs)), "%s: duplicate in %s" % (label, role)
+        for role, xs in (w.get("refs") or {}).get("also", {}).items():
+            ls = [x["label"] for x in xs]
+            assert len(ls) == len(set(ls)), "%s: duplicate in also.%s" % (label, role)
+
+
 def build_case(num, cid, module, name, replaces=False):
     M, case = model_case(module, name)
     old = None
     if replaces:
         old = model_answer(M, module, case, list(case[1]))
         case = replacement(M, case)
-    rows = list(case[1])
+    rows = list(case[2] if module == "check_room_keys" else case[1])
     on_case = model_answer(M, module, case, rows)
     want = old if replaces else stated(M, module, case)
     if not replaces and norm(on_case) != norm(want):
@@ -530,6 +618,7 @@ def build_case(num, cid, module, name, replaces=False):
         if norm(got) != norm(on_case):
             raise SystemExit("kernel_vectors: case %d (%s): the presented rows answer %r, the case's rows %r (pick %d)"
                              % (num, cid, norm(got), norm(on_case), pick))
+    prose(neutral)
     gname = next(iter(neutral["placement"]["groups"]))
     src = "models/causal_kernel/%s.py" % module
     label = ("replaces %d (older presentation, no wire form): %s; over check_duty_seats.py's F3 founding record"
