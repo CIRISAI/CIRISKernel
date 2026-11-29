@@ -240,7 +240,7 @@ and the shape of `refs`. One wire row can be read by several views; each view's 
 | `reconsideration:{grounds}` | `Reconsideration` | | | |
 | a countersign: an eligible outside key's further statement over the act's own payload (same row id) | no row of its own: the act row is presented with all its voices as `cosigners()`, the outside voice included, and the crate reads the countersign from them [G15] | | | |
 | `key:record` | `Offer`, scope `registered`, over `Obj::Key(the key)`; `agent_registration()` where `identity_type` contains `agent` | | | |
-| `key:revocation:v1` by the key itself | `Unseat` of its `registered` seat by the key itself (key-person `key_record_ended`) | | `KeyEnd` where it is one key of the member | |
+| `key:revocation` (no dimension) by the key itself | `Unseat` of its `registered` seat by the key itself (key-person `key_record_ended`) | | `KeyEnd` where it is one key of the member | |
 | `identity:occurrence` | `Offer` of the self roster's key seat (scope `key`, `to` the `occurrence_key_id`) [G5] | | | |
 | `identity:occurrence_revocation` (counted for a user self) | `Unseat` of that seat | `Open` (the eviction's window) **T** | `KeyEnd`, `removes()` the `occurrence_key_id` | |
 | a content family (`room_content` true: `chat:*` message, reaction, ...) | `Other` | | `Content` | `Other` |
@@ -370,6 +370,7 @@ person [G25].
 
 | Accessor | Wire source | Notes |
 |---|---|---|
+| (the three shapes of a `key:record` row) | read by its RESOLVED `refs.target`: no target, a first record; the target's key equals this record's key, a renewal (`succ_of` none); the target's key differs, a rotation (`succ_of` that key, `at_old`, the old key's signature among `sigs`). A record whose target is not held is not presented | |
 | `record().key` | `key:record` `sub` (the key's identity reference; the `key` member is the composite key whose thumbprint it is) | |
 | `record().from` | `asserted_at` | ms |
 | `record().until` | `valid_until` | ms |
@@ -378,7 +379,7 @@ person [G25].
 | `record().sigs` | the `kid` of every verified statement over the record's payload | |
 | `record().end` | **D** from `identity_type` (a set): contains `user` or `accord_holder`: must not state an end; contains `node` or `agent`: must, unless the record carries `room`; otherwise: may | |
 | `statement()` | `(asserted_at, the record that covers it)`; the cover is **D**: the key record of the statement's `kid` whose `asserted_at`..`valid_until` covers its `asserted_at`. No row names its cover [G26] | |
-| `revocation()` | `key:revocation:v1`: (`sub`, `revoked_after`) | |
+| `revocation()` | `key:revocation` (a family with no dimension): (`sub`, `revoked_after`) | |
 | `instant()` | payload `asserted_at` of any row, seat rows included | |
 | `roster_end()` (key-end-retained) | a concluded eviction of the key by the person's self roster, under that roster's own count rule (`identity:occurrence_revocation`); never a row the successor signs. It ends the key AS A KEY OF THAT PERSON: no voice or standing of the person, and persons(`kid`) no longer gives that person, so a statement with `iss` that person and `kid` the evicted key is a door refusal. It does not end the key's liveness (only its own revocation does). `effective_at` and `revoked_at` are documentary, read by no rule (RULED [G33]) | |
 | `cosigned_by()` (key-end-retained) | the `kid` of every further verified statement over the row's payload (as `SeatRow::cosigners`) | |
@@ -457,11 +458,11 @@ and the `ReceipterEnd` kind, not a row accessor.
 | `prev` | `refs.prev`, then `refs.further_prev` on a join | object ids. `genesis-refs` carries `further_prev` beside `prev` (`manifests/signed_object_v2.cddl`; CC 2.6.1.11) |
 | `holders` | payload `holders` (a set) | identity references |
 | `seats` | payload `serve_nodes` (a set) | identity references |
-| `charter` | payload `charter`, compared whole (its deterministic encoding) | |
+| `charter` | payload `charter`'s deterministic encoding WITHOUT `recovery_commitments` (those are `recovery`), compared whole. The crate compares `charter()` and `recovery()` separately (`root.rs` 565-566, 707-711, 1327), and the model's regime reads the charter alone | |
 | `duties` | `charter.scope` (a set of tokens) | |
 | `sub_delegation` | `"sub_delegation"` in `charter.scope` (CC 3.2: "the charter of the bundle the grant names carries `sub_delegation`"); the wire states it once for the charter, never per duty [G29] | |
 | `names` | a settler's other contested siblings, under `refs.also.cites` (PROVISIONAL [N8]) | object ids |
-| `recovery` | `charter.recovery_commitments`: holder to the commitment `[-16, SHA-256(["CEG-recovery/2", [key]])]`, not the key [G30] | |
+| `recovery` | `charter.recovery_commitments`: holder to the commitment `[-16, SHA-256(["CEG-recovery/2", [key]])]`, not the key [G30]. The commitment is presented as an opaque key in a namespace of its own: it must never equal a holder, seat or statement key, because the root lane's owner map unions it with its holder (`root.rs` 264; the lower key is the class representative, 252). A recovery bundle's one statement is presented under the same string | |
 | `settles` | the sibling that stands, under `refs.target` (PROVISIONAL [N9]) | object id |
 | `recovers` | a recovery bundle (one statement, `iss` the holder, `kid` the recovery key): (the holder, by its identity reference `iss`; the key of the holder's new signing-key record under `refs.also.cites`) [G31] | |
 | `iat` | `floor(asserted_at / 1000)` | seconds |
@@ -478,9 +479,9 @@ and the `ReceipterEnd` kind, not a row accessor.
 | `halts` | family `accord:invoke:constitutional:.halt_id` | |
 | `bundles` | `refs.head` and `refs.further_heads` | object ids |
 | `to` | `sub` | identity reference |
-| `scope` | the room the grant seats in: a token of the grant's payload `scope` naming the room's group id (TEXT, CC 3.2 T7 [G32]; the token's spelling is not yet stated) | founding row id |
+| `scope` | the room the grant seats in. A store splits payload `scope[]`: the room token becomes `scope()`, resolved through `seat::group_of` to the founding row's id, spelled as the seat lane's `Obj::Row` id; the duty token becomes `duty()`, one Word (`root.rs` 1640-1650, `seat.rs` 1453). A grant whose room does not resolve (rival founding rows included) is not presented; a root seat's `false` is re-read when the grant or its room lands (`seat_rule_why` gives `Ok(false)`, not a wait). TEXT, CC 3.2 T7 [G32]; the room token's wire spelling is not yet stated | founding row id |
 | `signers` | the `kid` of every verified statement, each resolved to its holder as for `RootBundle::statements` [G1] | |
-| `duty` | a token of payload `scope[]`; several tokens are one crate grant per token [G18] | |
+| `duty` | the duty token of payload `scope[]` (the token that is not the room's), one Word; a grant with several duty tokens is one crate grant per token [G18] | |
 
 ### 7.12 `head::Entry`
 
@@ -617,6 +618,6 @@ presents a wire row and the text leaves it to the reader.
 | G29 | `RootBundle::sub_delegation` | every duty of the charter where `charter.scope` holds `sub_delegation` | TEXT (derivable): `sub_delegation` in `charter.scope`, per charter; whether the grant must also carry it is not yet stated; checked twice |
 | G30 | `RootBundle::recovery` | the second element is the commitment digest, compared by equality, not the recovery key | TEXT: compared by equality, in constant time |
 | G31 | `RootBundle::recovers` | the new key is the key of the holder's new signing-key record cited under `refs.also.cites` | TEXT: the new key is the cited record that is not the `kid`'s |
-| G32 | `RootGrant::scope` | a token of the grant's `scope` naming the room | TEXT, and the guess was wrong: the room is a token of the grant's `scope` (CC 3.2 T7), not `community_id`; the token's spelling is not yet stated |
+| G32 | `RootGrant::scope` | the room token of the grant's `scope`, split from the duty token; resolved through `seat::group_of` to the founding row's id (the seat lane's `Obj::Row` id); a grant whose room does not resolve is not presented, and a root seat's `false` is re-read when the grant or its room lands | TEXT, and the guess was wrong: the room is a token of the grant's `scope` (CC 3.2 T7), not `community_id`; the token's wire spelling is not yet stated |
 | G33 | `KeyEndRow::roster_end` | a concluded eviction by the person's self roster, under its own count rule; never signed by the successor | RULED: it ends the key as a key of that person (no voice or standing; persons(`kid`) no longer gives that person, so `iss` = that person with that `kid` is a door refusal), not its liveness; `effective_at` and `revoked_at` are documentary; checked twice |
 | G34 | `AudienceRow::follows` | the family's existing role (`custody` its content, `stream:head` its stream), else `refs.also.cites` (`ownership` the binding, `duty` the permission) | RULED; no such reference is `follows_not_named`; checked twice |
