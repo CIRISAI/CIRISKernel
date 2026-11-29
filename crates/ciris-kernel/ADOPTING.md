@@ -336,6 +336,8 @@ any other arrival.
 that waits on X, X arrives and it concludes; and rows that conclude nothing with every row held.
 ## A window's table from its policy row
 
+**A defect of 0.5.0: a window's length is in seconds.** Every instant is POSIX milliseconds, but `window::spec_from_policy` returns `Spec::secs` as the table's bare SECONDS in the caller's instant type. A caller whose instants are milliseconds multiplies `Spec::secs` by its ticks per second (checked) immediately after `spec_from_policy`, in one place. Fixed in 0.5.1. Every other length (`head::Entry::length`, `key_end::well_formed`'s ceiling) is given by the caller in its own unit.
+
 `window::spec_from_policy(row, table, active, seat)` builds a `WindowSpec` from one row of the Constitution's
 `manifests/governance_policy.json` (`families`; policy pin 85750784), so a store never writes a window's table itself.
 The caller decodes the row into `window::PolicyRow` unchanged (the crate reads no JSON; `tests/policy_spec.rs` shows

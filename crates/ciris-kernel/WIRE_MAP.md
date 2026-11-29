@@ -37,6 +37,14 @@ Markers used below:
 | **NO WIRE FAMILY** | The crate reads a fact a signed row should carry, and no family, member or role carries it. Listed, with the Constitution's rulings, in [the findings](#the-no-wire-family-findings-ruled). |
 | **[Gn]** | A mapping the text did not state plainly, now cited TEXT, RULED, PROVISIONAL or kernel's choice. Listed in [the guessed mappings](#guessed-mappings). |
 
+## Lengths and units
+
+Every instant on the wire is POSIX milliseconds. In 0.5.0 `window::spec_from_policy` returns `Spec::secs` as the
+table's bare SECONDS, in the caller's instant type: a caller whose instants are milliseconds multiplies `Spec::secs`
+by its ticks per second (checked) immediately after `spec_from_policy`, in one place. This is a defect of 0.5.0,
+fixed in 0.5.1. Every other length (`head::Entry::length`, `key_end::well_formed`'s ceiling) is given by the caller
+in its own unit.
+
 ## 1. The statement and its three ids
 
 A row is one `COSE_Sign1` statement, or several over one payload (CC 2.6.1.1, 2.6.1.9).
@@ -147,10 +155,10 @@ Two members name a bundle outside `refs` and still belong in `names()`, because 
 past from `names()` alone:
 
 - `trust:accepts` payload `attached_head_digest` (a `hash-digest`, the bundle's object id). `RootGrant::attached_head`.
-- None other. An election's id and its counted set are named by `row-ref`: a ballot names its election's row (the
-  last seating, or the roster's first version) by `row-ref` (RULED [G12]), and the counted moderator set is read from
-  the seating's `refs`, `refs.also.cites` (TEXT [G13]: Part 8's `ballot:moderator_acceptance` rule; CC 3.1.3's
-  digest prose is the error). The election id is derived from the row, needing no preimage.
+- None other. An election is its opening row (`ballot:moderator_opening:v1`), and the election's id is that row's id:
+  a ballot, a decline and the seating name the opening under `refs.answers` (RULED [G12]), and the seating cites the
+  ballots, withdrawals and declines it counts under `refs.also.cites` (TEXT [G13]). The registry's `election id` and
+  `ballot set digest` members are the withdrawn close and are not presented (names ruled 2026-11-29; in the registry with the rc23 text; a store keeps the close shut until then).
 
 ## 4. Objects: rows, keys and groups
 
@@ -223,12 +231,14 @@ and the shape of `refs`. One wire row can be read by several views; each view's 
 | `withdraws`, counted (rule 0, or the holders' count) | `Unseat` of the target's seat (`to` the target's `sub`, scope and object the target's) [G10] | | `End` where it ends a member's seat | `Cut` |
 | `recants` of a content row | | | `Content`, `retracts()` the target | |
 | `supersedes` of a content row (an edit) | | | `Content`, `retracts()` `None` | |
-| `act:ack:v1`, one voice | `Ack`, `of()` each act under `refs.also.ack` (one crate row per act named) | | `Other` | `Ack` |
+| `act:ack:v1`, one voice | `Ack`, `of()` each act under `refs.also.ack` (one crate row per act named). An election's receipt names the seating under `refs.also.ack`, no head; its `of` is the seating; a key's receipts naming two seatings of one election make it no voice (names ruled 2026-11-29; in the registry with the rc23 text; a store keeps the close shut until then) | | `Other` | `Ack` |
 | `act:ack:v1`, counted (a body's receipt, `sub` the body's group id) | `Ack`, `Conf::Group`, `obj()` the body | | `Other` | `Ack` |
 | any row the reader signs over a room, naming `refs.head` | `Ack` with `room()` (the reader's acknowledgement) **D** [G11] | | `Ack` | `ReaderAck` |
-| `ballot:moderator:v1` | `Ballot` | `Answer` where a ranked window reads it | `Other` | `Answer` |
-| `ballot:moderator_acceptance:v1` (the winner's seating) | `Offer`, scope `moderate`, `Conf::Group`, policy `moderator_election` **D** | | `Head` | `Act` |
-| an election decline: `membership:decline:v1` answering the seating row that seats the decliner | `Decline`, `of()` that seating under `refs.answers`; no head, no target (TEXT [N1]) | | | |
+| `ballot:moderator_opening:v1` (a new leaf of the ballot family) | `ElectionOpen`: a counted row (no author) over the room, policy row `election_open`, statements by the room's members; `refs.head` and `refs.further_heads` the newest heads it is counted at; `refs.also.cites` exactly one row, the seat end it is of (`cites()`). The election's id is its row id (names ruled 2026-11-29; in the registry with the rc23 text; a store keeps the close shut until then) | | `Other` | `Act` |
+| `ballot:moderator:v1` | `Ballot`, `of()` the opening (`refs.answers`) (names ruled 2026-11-29; in the registry with the rc23 text; a store keeps the close shut until then) | `Answer` where a ranked window reads it | `Other` | `Answer` |
+| a ballot's withdrawal: a `withdraws` of the ballot (`refs.target`) | `Withdraw`, `target()` the ballot (names ruled 2026-11-29; in the registry with the rc23 text; a store keeps the close shut until then) | | `Other` | `Other` |
+| `ballot:moderator_acceptance:v1` (the winner's seating, the winner's own row) | `Offer`, scope `moderate`, `Conf::Group`, policy `moderator_election` **D**; `of()` the opening (`refs.answers`); it cites under `refs.also.cites` each ballot, withdrawal and decline it counts (read through `names()`) (names ruled 2026-11-29; in the registry with the rc23 text; a store keeps the close shut until then) | | `Head` | `Act` |
+| an election decline: `membership:decline:v1` by the key the count would seat, answering the opening | `Decline`, `of()` the opening under `refs.answers`; no head, no target (names ruled 2026-11-29; in the registry with the rc23 text; a store keeps the close shut until then) | | | |
 | `ballot:moderation_action` | `Other` | `Answer` (`says` `for` or `against`) | | `Answer` |
 | `objection:{state}` (`assent`, `raised`) | `Other` | `Answer`, `says` the state leaf | | `Answer` |
 | `window:held:v1` | `Other` | `Receipt` | | `Other` |
@@ -309,7 +319,7 @@ Present one standing per call: its own room's rows, and only the Removals counte
 | `consensus_protocol` | `group:roster` payload `consensus_protocol` | |
 | `cohort_subkind` | `group:roster` payload `cohort_subkind` | |
 | `group_kind` | `group:roster` payload `group_kind` | |
-| `official` | the record's `designated_officials` (role to key), a payload member of the community record beside `consensus_protocol` (RULED [G19]) | a key |
+| `official` | the record's `designated_officials` key where it has exactly one entry; with several, none in 0.5.0 (ruled: every listed key that is not an officer is eligible; the accessor returning a set is a 0.5.x item). A payload member of the community record beside `consensus_protocol` (RULED [G19]) | a key |
 | `overseen_by` | the record's payload member `overseen_by`, one group id, beside `consensus_protocol` (TEXT for the name, RULED for the place [G19]) | group id, resolved to its founding row [G4] |
 | `family_param` | the `dimension` segment at the family's `{name}` position | text |
 | `outcome` | `reconsideration:{grounds}` payload `outcome` (CC 4.5.5 prose; no CDDL rule); on `slashing:{outcome}`, the `{outcome}` segment | |
@@ -319,16 +329,16 @@ Present one standing per call: its own room's rows, and only the Removals counte
 | `admission_quorum_basis` | `group:roster` `cohort_subkind_payload.infrastructure_constraint.admission_quorum_basis` | |
 | `dissolves` | `group:roster` carries `dissolved_at` | |
 | `bundle` | **D**: the widening carries `refs.also.stands_on` naming the counted grant (RULED [N3]); the bundle is the grant's `refs.head` | the grant's row id, then the bundle's object id |
-| `role` | widening `role`; `group:roster` `members[].role` (`founder`) on a founders' amendment | |
+| `role` | widening `role`; on a founders' amendment, `founder`: a counted `group:roster` version, scope `record`, role `founder`, `to()` every key it names with that role (`seat.rs` 2786-2795) | |
 | `regime` | **D**: the protocol in force and the act's policy, as one value the store composes | |
 | `lifts` | payload `lifts` (present only as `true`) | |
-| `policy` | **T**: the act's policy row (`governance_policy_acts.tsv`, `act_of`, `policy_for`); `moderator_election` for a `ballot:moderator_acceptance` seating | |
+| `policy` | **T**: the act's policy row (`governance_policy_acts.tsv`, `act_of`, `policy_for`); `moderator_election` for a `ballot:moderator_acceptance` seating; `election_open` for an election's opening | |
 | `counted` | **T** | |
 | `over` | **T** | |
 | `need` | **T** for a count; on a record declaring `weighted:{rubric}`, the record's payload member `need` beside `consensus_protocol` (RULED [G20]) | a whole number |
-| `of` | `Accept` replying to a grant: `refs.answers`. `Ack`: one element of `refs.also.ack`. `Ballot`: its election's row, by `row-ref` (RULED [G12]). `Decline`: the offer it answers, `refs.answers` (TEXT [N1]). `Quarantine` release: none here; it names its withhold by `target()` (below). `TakedownNotice`: the establishing attestation whose content `content_sha256` binds, the copy at the scope the notice's duty is over (TEXT [G22]). `Reconsideration`: none here; it names its notice by `cites()` (below), its ruling in `outcome`. (A countersign has no `of()`: it is a voice on the act's own row [G15].) | row ids |
+| `of` | `Accept` replying to a grant: `refs.answers`. `Ack`: one element of `refs.also.ack`. `Ballot`, an election's `Decline`, the seating: the election's opening row (`ElectionOpen`), under `refs.answers` (names ruled 2026-11-29; in the registry with the rc23 text; a store keeps the close shut until then). Any other `Decline`: the offer it answers, `refs.answers` (TEXT [N1]). `Quarantine` release: none here; it names its withhold by `target()` (below). `TakedownNotice`: the establishing attestation whose content `content_sha256` binds, the copy at the scope the notice's duty is over (TEXT [G22]). `Reconsideration`: none here; it names its notice by `cites()` (below), its ruling in `outcome`. (A countersign has no `of()`: it is a voice on the act's own row [G15].) | row ids |
 | `target` | `withdraws` `refs.target`; a quarantine release (the same holder's `supersedes` of its own withhold): the withhold, `refs.target`; only that holder releases (TEXT [G21], Part 8's quarantine fold) | row id |
-| `cites` (persist-gaps) | `refs.also.cites`: a reconsideration's takedown notice (its ruling in `outcome`, RULED [G23]), a lift's act it lifts (TEXT [G24]); each EXACTLY ONE cite. A quarantine release is no citation (G21) | row ids |
+| `cites` (persist-gaps) | `refs.also.cites`: a reconsideration's takedown notice (its ruling in `outcome`, RULED [G23]), a lift's act it lifts (TEXT [G24]), an election's opening the seat end it is of (names ruled 2026-11-29); each EXACTLY ONE cite. A quarantine release is no citation (G21) | row ids |
 | `content` | a cosignature's content (default the row's own id). A lift names the act it lifts by `cites()` (below), not here | row id |
 | `duties` | `group:roster` `policy.duties` | |
 | `duty_holders` | `group:roster` `duty_holders` (first version only) | map duty to a set of identity references |
@@ -340,8 +350,8 @@ Present one standing per call: its own room's rows, and only the Removals counte
 | `licence_classes` | the community record's payload member `licence_classes`, each with `legal_weight`, beside `consensus_protocol` (TEXT for the name, RULED for the place [G19]) | |
 | `declared_cohort` | the community record's payload member `declared_cohort` beside `consensus_protocol` (TEXT for the name, RULED for the place [G19]) | |
 | `private_room` | founding `group:roster` `membership` is `private` | |
-| `merge` (roster-merge) | a later `group:roster` version naming two or more tips (`refs.head` and `refs.further_heads`) | |
-| `merge_members` (roster-merge) | that version's `members[].key` | |
+| `merge` (roster-merge) | `true` exactly for a `group:roster` version naming two or more heads (`refs.head` and `refs.further_heads`), scope `member`; a one-head later version is `merge()` false (`seat.rs` 6506-6627) | |
+| `merge_members` (roster-merge) | that version's member roster (`members[].key`), which must equal the fold of the tips | |
 | `merge_duties` (roster-merge) | none: a merge carries no duty seats; they are the fold of the conferral, withdrawal, resignation and election rows over the folded roster (RULED [N5]). The accessor is removed (merge-duties-n5) | |
 
 ### 7.3 `window::WindowRow`
@@ -546,7 +556,7 @@ builds. A row left out of the set is not an error the crate can see: the answer 
 | `content::answers` | the rows that bear on one member in one room: the roster heads (with their parents), the member's content rows, the ends of its seats, rows adding tips (`membership:keeps`), its key ends, the reader's acknowledgements | `Seat` (the member, what each version is to it); the `Past` oracle, asked only of these ids. An `Undecided` names the row to fetch |
 | `window::rule`, `window::outcome`, `unwithdrawn` | the opener; every answer naming it and every withdrawal of an answer; every receipt and landing and the rows each landing cites; the rows at the opener's head the counted bases read (roster heads, duty seats); any row of the target (a receipt with one in its past is no receipt) | `Tables` (the window specs); `SeatLaw`; for `outcome`, `cut_counts` (from `cut::Cut` over the same rows); the key view at the answers |
 | `seat::act_in_force` | (1) to (3) for the act's room: the act, the actor's standing rows (its seat, ends of it, the receipts of the act), lifts and their counts, reconsiderations, releases, countersigns (the act row's own outside voices) and the act's withdrawals | `SeatLaw` (the affiliation acts) |
-| `seat::election_closed` | every concluded row of the election over the room: ballots, their withdrawals, declines, receipts, every seating, the ends of the last holder's seat it reads, the roster at those heads | `SeatLaw` |
+| `seat::election_closed` | every concluded row of the election over the room: its opening and the seat end it cites, ballots, their withdrawals, declines, receipts, every seating, the ends of the last holder's seat it reads, the roster at those heads | `SeatLaw` |
 | `conferral::answers` | the rows that bear on one standing: its heads, the acts under it, its end if held, receipts, key removals, the grantee's re-acceptance, the receipter's end | `conferral::Standing` (who each key is to the standing, the reader's acknowledged heads, `deputy_depth`); the `Past` oracle over those ids |
 | `standing::answers` | the rows that bear on one node's duty under one root grant: the bundle versions, the node's bindings and re-bindings, the owners' acceptances of the grant, the node's acts and deputy edges, the grant's end if held, receipts, key removals | `conferral::Standing`; the `Past` oracle |
 | `head::purge`, `head::View` | the whole store as `head::Entry` rows (stubs included) | this node's own key, `now`, the `Reading` |
@@ -566,7 +576,7 @@ rulings.
 
 | # | Crate field | Ruling | Status |
 |---|---|---|---|
-| N1 | `SeatKind::Decline` | a decline is `membership:decline:v1` (the `membership-reply` dimension), answering the offer under `refs.answers`, with no head and no target, for an invitation and an election alike; an election's decline answers the seating row that seats the decliner. The store reads it as `Decline` where it answers an election seating, and as G8's withdrawal where it answers a proposal or a grant | TEXT |
+| N1 | `SeatKind::Decline` | a decline is `membership:decline:v1` (the `membership-reply` dimension), answering the offer under `refs.answers`, with no head and no target, for an invitation and an election alike; an election's decline is by the key the count would seat and answers the election's opening (names ruled 2026-11-29; in the registry with the rc23 text; a store keeps the close shut until then). The store reads it as `Decline` where it answers an opening, and as G8's withdrawal where it answers a proposal or a grant | TEXT |
 | N2 | `SeatRow::scope` on a `Withdraw` | a lay-down is a `withdraws` targeting the seating conferral, carrying the duty it ends as its scope | RULED (the payload member's name, and rule 0's admission of a signer's own withdrawal on a counted record, follow in the text); checked twice |
 | N3 | `SeatRow::bundle` | the recovery widening carries `refs.also.stands_on` naming the counted grant; the bundle is the grant's `refs.head`, so the field is **D** | RULED; checked twice |
 | N4 | `SeatRow::options` | an election's options are the roster it names; a poll's opening row and options have no family yet | RULED (election); open for polls; checked twice |
@@ -606,8 +616,8 @@ presents a wire row and the text leaves it to the reader.
 | G9 | `membership:resignation` | A PRESENTATION, not a wire field: the Constitution RULED that a resignation names no target (it ends the member's stay at the head it names). For 0.5.0 the store presents it as a `withdraws` whose `target()` is the member's OWN ACCEPTANCE of the stay that STANDS AT THE HEAD THE RESIGNATION NAMES (CC 2.4.1.1: "one's own acceptance is withdrawn by one's own signature"); for a founder, the founding record (N2). Never "the member's acceptance" by key alone. Where no stay of that member stands at the named head, the resignation concludes nothing: it never reaches back to an earlier stay. A member's own end is PERSON-LEVEL in the room (#224, F4: a concurrent own acceptance is no voice): a resignation naming one tip ends the stay on EVERY tip that seats that person, one presented withdrawal per stay (per acceptance), all under the resignation's row id. Across stays in SEQUENCE (left and returned), it ends the stay standing at the head it names and never reaches back to an earlier, already-ended stay. A store MUST NOT write a target into the row or read one from it | RULED (no target); the bridge accepted by the Constitution for 0.5.0; the native shape (the crate reading a target-less end of the stay at the named head) follows after the tag; checked twice |
 | G10 | a counted `withdraws` | an `Unseat` of the target's seat (the model's holders' withdrawal is `unseat ... duty_withdraw`) | TEXT (derivable): a counted `withdraws` ends what its target is; `Unseat` only where the target is a seat's conferral (a grant's end is `GrantEnd`; a roster version or a licence is retired, unseating nobody); the text's support: the family model's `withdraws` sentence |
 | G11 | the reader's acknowledgement | every row the reader signs naming a roster head is an `Ack` with `room()` that head's group | RULED (the heads ruling, H6), not yet in the text: the text states no row form for a reader's acknowledgement; checked twice |
-| G12 | an election's id row (`of()` of a ballot, a decline, a seating) | the ballot names its election's row by `row-ref` | RULED: the ballot names its election's row (the last seating, or the roster's first version) by `row-ref`; the id is derived; checked twice |
-| G13 | the set an election seating names | the counted moderator set is read from the seating's `refs` (`refs.also.cites`) | TEXT: Part 8's `ballot:moderator_acceptance` rule; CC 3.1.3's digest prose is the error; checked twice |
+| G12 | an election's id row (`of()` of a ballot, a decline, a seating) | the election's opening row (`ElectionOpen`), under `refs.answers` | RULED: the opening's row id is the election's id; the registry's `election id` member is the withdrawn close and is not presented (names ruled 2026-11-29; in the registry with the rc23 text; a store keeps the close shut until then) |
+| G13 | the set an election seating names | each ballot, withdrawal and decline it counts, under `refs.also.cites` | TEXT: Part 8's `ballot:moderator_acceptance` rule; the registry's `ballot set digest` is the withdrawn close and is not presented (names ruled 2026-11-29; in the registry with the rc23 text; a store keeps the close shut until then) |
 | G14 | `window:refused:v1` | a landing stating refused | TEXT: a `window:refused` row is a landing |
 | G15 | a countersign | an eligible outside key's own voice on the act's row: a further statement over the act's payload (same payload, same row id) by the designated official or a review holder of the body `overseen_by` names. Present the act row with ALL its voices as `cosigners()`: do not strip the outside voice, and emit no separate view. The crate reads the countersign from the act's own signers; `SeatKind::Countersign` is removed (persist-gaps `da015c0`) | RULED: a countersign is a voice on the act's own row; the text's support, the policy row `affiliation_member_action`, whose voices travel on cosign. Native in the crate for 0.5.0 |
 | G16 | `standing::Kind::Removal` | a `membership:removal` whose `sub` is the key | TEXT: `member` equals `sub` |
