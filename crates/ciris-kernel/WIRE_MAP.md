@@ -250,15 +250,23 @@ and the shape of `refs`. One wire row can be read by several views; each view's 
 
 | Wire row | `conferral::Kind` | `standing::Kind` |
 |---|---|---|
-| a roster version (`group:roster`, a counted widening or removal), a bundle, an owner-binding | `Head` | `Bundle` (a genesis bundle, by object id); `Binding` (an owner-binding) |
+| a roster version (`group:roster`, the version that covers a change), a bundle, an owner-binding | `Head` | `Bundle` (a genesis bundle, by object id); `Binding` (an owner-binding) |
 | a row signed in exercise of a standing, naming `refs.head` | `Act` | `Act` |
 | a `withdraws` of the offer or the acceptance; a `membership:removal` of the holder; a `membership:resignation` | `End` | `GrantEnd`: the counted `withdraws` of a `trust:confers` grant (`refs.target` the grant, `refs.head` the bundle) |
 | `act:ack:v1` | `Receipt` | `Receipt` |
-| a removal of a key (`membership:removal`, `sub` the key) | `Removal` | `Removal` [G16] |
+| a counted `membership:removal` of another member (`sub` the member) | `Removal` | `Removal` [G16] |
 | the grantee's own `membership:acceptance` again after its own withdrawal | `Accept` | |
 | a `membership:acceptance` replying to a grant (its author the owner of the key the grant names) | | `Acceptance` |
 | the body's end of the seat of the receipter an offer names (a removal of the `receipter` key) | `ReceipterEnd` **D** | |
 | anything else | `Other` | `Other` |
+
+A counted `membership:removal` is a `Removal` (of another member) or an `End` (of the standing's holder), never a
+`Head` (RULED). The `Head` is a different wire row: the `group:roster` version that covers the removal. The removal
+is a roster event that names the head it is counted over in `refs.head`; it is no version, and its `sub` is the
+member. The edge: between a removal and the version that covers it, a voice of the removed member is judged by the
+cut alone, and the stale-head rule does not move until the version is held.
+
+Present one standing per call: its own room's rows, and only the Removals counted under that room's roster. The crate does not scope a Removal by room: it cuts by the key alone over the rows presented (conferral.rs, key_cut), so a Removal from another room in the same call would cut that key's rows here.
 
 ### 6.3 The root lane
 

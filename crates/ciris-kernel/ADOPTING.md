@@ -746,6 +746,8 @@ names (`models/causal_kernel/roomkey.py`, `rule`).
 - The depth cap is `SeatLaw::depth`. A term is the caller's to check at the door; `stands_at` reads only the
   seating offer's own instants.
 
+Present one standing per call: its own room's rows, and only the Removals counted under that room's roster. The crate does not scope a Removal by room: it cuts by the key alone over the rows presented (conferral.rs, key_cut), so a Removal from another room in the same call would cut that key's rows here.
+
 **Receipts**, for `conferral::answers`. One wire receipt naming several acts is one row per act named, each
 with `of` that act, all under the wire row's own id (`tests/conferral_end.rs`,
 `one_receipt_naming_several_acts`).
