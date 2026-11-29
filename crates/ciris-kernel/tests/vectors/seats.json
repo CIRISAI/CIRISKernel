@@ -468,6 +468,2209 @@
    ]
   },
   {
+   "id": "seat.duty.r3_conferral_on_non_member",
+   "source": {
+    "check": "models/causal_kernel/check_duty_seats.py",
+    "case": "replaces 3 (older presentation, no wire form): a conferral on a key that is not a member seats nobody; over check_duty_seats.py's F3 founding record"
+   },
+   "keys": [
+    {
+     "name": "A",
+     "seed": 1,
+     "identity": "A",
+     "identity_type": [
+      "user"
+     ],
+     "kind": "genesis",
+     "records": "minter_supplies"
+    },
+    {
+     "name": "B",
+     "seed": 2,
+     "identity": "B",
+     "identity_type": [
+      "user"
+     ],
+     "kind": "genesis",
+     "records": "minter_supplies"
+    },
+    {
+     "name": "C",
+     "seed": 3,
+     "identity": "C",
+     "identity_type": [
+      "user"
+     ],
+     "kind": "genesis",
+     "records": "minter_supplies"
+    },
+    {
+     "name": "D",
+     "seed": 4,
+     "identity": "D",
+     "identity_type": [
+      "user"
+     ],
+     "kind": "genesis",
+     "records": "minter_supplies"
+    }
+   ],
+   "placement": {
+    "groups": {
+     "g": {
+      "founding": {
+       "group_kind": "community",
+       "first_members": [
+        "A",
+        "B",
+        "C"
+       ],
+       "founded_at": {
+        "$ms": 1000
+       },
+       "nonce": {
+        "$fill": {
+         "byte": 7,
+         "len": 32
+        }
+       }
+      }
+     }
+    }
+   },
+   "rows": {
+    "g": {
+     "row_type": "scores",
+     "family": "group:roster",
+     "sub": {
+      "$group": "g"
+     },
+     "authorship": "counted",
+     "payload": {
+      "group_kind": "community",
+      "group": {
+       "$group": "g"
+      },
+      "name": "g",
+      "version": 1,
+      "members": {
+       "$set": [
+        {
+         "key": {
+          "$identity": "A"
+         },
+         "joined_at": {
+          "$ms": 1000
+         }
+        },
+        {
+         "key": {
+          "$identity": "B"
+         },
+         "joined_at": {
+          "$ms": 1000
+         }
+        },
+        {
+         "key": {
+          "$identity": "C"
+         },
+         "joined_at": {
+          "$ms": 1000
+         }
+        }
+       ]
+      },
+      "founded_at": {
+       "$ms": 1000
+      },
+      "consensus_protocol": "majority",
+      "asserted_at": {
+       "$ms": 1000
+      },
+      "nonce": {
+       "$fill": {
+        "byte": 7,
+        "len": 32
+       }
+      },
+      "duty_holders": {
+       "moderate": {
+        "$set": [
+         {
+          "$identity": "A"
+         },
+         {
+          "$identity": "B"
+         }
+        ]
+       },
+       "review": {
+        "$set": [
+         {
+          "$identity": "A"
+         }
+        ]
+       }
+      }
+     }
+    },
+    "cd": {
+     "row_type": "delegates_to",
+     "family": "self:delegates_to",
+     "sub": {
+      "$identity": "D"
+     },
+     "authorship": "counted",
+     "payload": {
+      "scope": {
+       "$set": [
+        "moderate"
+       ]
+      },
+      "cohort_scope": "community",
+      "community_id": {
+       "$group": "g"
+      },
+      "asserted_at": {
+       "$ms": 2000
+      }
+     },
+     "refs": {
+      "head": {
+       "label": "g",
+       "id": "row"
+      }
+     }
+    },
+    "acc.cd": {
+     "row_type": "scores",
+     "family": "membership:.stage",
+     "dimension": "membership:acceptance:v1",
+     "sub": {
+      "$identity": "D"
+     },
+     "authorship": "authored",
+     "author": "D",
+     "payload": {
+      "asserted_at": {
+       "$ms": 3000
+      }
+     },
+     "refs": {
+      "answers": {
+       "label": "cd",
+       "id": "row"
+      }
+     }
+    }
+   },
+   "statements": [
+    {
+     "of": "g",
+     "key": "A",
+     "as": "self"
+    },
+    {
+     "of": "g",
+     "key": "B",
+     "as": "self"
+    },
+    {
+     "of": "g",
+     "key": "C",
+     "as": "self"
+    },
+    {
+     "of": "cd",
+     "key": "A",
+     "as": "self"
+    },
+    {
+     "of": "cd",
+     "key": "B",
+     "as": "self"
+    },
+    {
+     "of": "acc.cd",
+     "key": "D",
+     "as": "self"
+    }
+   ],
+   "reader": {
+    "identity": null
+   },
+   "questions": [
+    {
+     "fn": "seat::Seats::stands",
+     "subject": {
+      "key": "D",
+      "scope": "moderate",
+      "obj": {
+       "label": "g",
+       "id": "row"
+      }
+     },
+     "expected": false
+    },
+    {
+     "fn": "seat::Seats::stands",
+     "subject": {
+      "key": "D",
+      "scope": "duty",
+      "obj": {
+       "label": "g",
+       "id": "row"
+      }
+     },
+     "expected": false
+    },
+    {
+     "fn": "seat::Seats::stands",
+     "subject": {
+      "key": "D",
+      "scope": "member",
+      "obj": {
+       "label": "g",
+       "id": "row"
+      }
+     },
+     "expected": false
+    },
+    {
+     "fn": "seat::Seats::stands",
+     "subject": {
+      "key": "A",
+      "scope": "duty",
+      "obj": {
+       "label": "g",
+       "id": "row"
+      }
+     },
+     "expected": true
+    }
+   ]
+  },
+  {
+   "id": "seat.duty.r4_widening_after_conferral",
+   "source": {
+    "check": "models/causal_kernel/check_duty_seats.py",
+    "case": "replaces 4 (older presentation, no wire form): the widening lands after the conferral and its acceptance: the seat stands with no further row; over check_duty_seats.py's F3 founding record"
+   },
+   "keys": [
+    {
+     "name": "A",
+     "seed": 1,
+     "identity": "A",
+     "identity_type": [
+      "user"
+     ],
+     "kind": "genesis",
+     "records": "minter_supplies"
+    },
+    {
+     "name": "B",
+     "seed": 2,
+     "identity": "B",
+     "identity_type": [
+      "user"
+     ],
+     "kind": "genesis",
+     "records": "minter_supplies"
+    },
+    {
+     "name": "C",
+     "seed": 3,
+     "identity": "C",
+     "identity_type": [
+      "user"
+     ],
+     "kind": "genesis",
+     "records": "minter_supplies"
+    },
+    {
+     "name": "D",
+     "seed": 4,
+     "identity": "D",
+     "identity_type": [
+      "user"
+     ],
+     "kind": "genesis",
+     "records": "minter_supplies"
+    }
+   ],
+   "placement": {
+    "groups": {
+     "g": {
+      "founding": {
+       "group_kind": "community",
+       "first_members": [
+        "A",
+        "B",
+        "C"
+       ],
+       "founded_at": {
+        "$ms": 1000
+       },
+       "nonce": {
+        "$fill": {
+         "byte": 7,
+         "len": 32
+        }
+       }
+      }
+     }
+    }
+   },
+   "rows": {
+    "g": {
+     "row_type": "scores",
+     "family": "group:roster",
+     "sub": {
+      "$group": "g"
+     },
+     "authorship": "counted",
+     "payload": {
+      "group_kind": "community",
+      "group": {
+       "$group": "g"
+      },
+      "name": "g",
+      "version": 1,
+      "members": {
+       "$set": [
+        {
+         "key": {
+          "$identity": "A"
+         },
+         "joined_at": {
+          "$ms": 1000
+         }
+        },
+        {
+         "key": {
+          "$identity": "B"
+         },
+         "joined_at": {
+          "$ms": 1000
+         }
+        },
+        {
+         "key": {
+          "$identity": "C"
+         },
+         "joined_at": {
+          "$ms": 1000
+         }
+        }
+       ]
+      },
+      "founded_at": {
+       "$ms": 1000
+      },
+      "consensus_protocol": "majority",
+      "asserted_at": {
+       "$ms": 1000
+      },
+      "nonce": {
+       "$fill": {
+        "byte": 7,
+        "len": 32
+       }
+      },
+      "duty_holders": {
+       "moderate": {
+        "$set": [
+         {
+          "$identity": "A"
+         },
+         {
+          "$identity": "B"
+         }
+        ]
+       },
+       "review": {
+        "$set": [
+         {
+          "$identity": "A"
+         }
+        ]
+       }
+      }
+     }
+    },
+    "cd": {
+     "row_type": "delegates_to",
+     "family": "self:delegates_to",
+     "sub": {
+      "$identity": "D"
+     },
+     "authorship": "counted",
+     "payload": {
+      "scope": {
+       "$set": [
+        "moderate"
+       ]
+      },
+      "cohort_scope": "community",
+      "community_id": {
+       "$group": "g"
+      },
+      "asserted_at": {
+       "$ms": 2000
+      }
+     },
+     "refs": {
+      "head": {
+       "label": "g",
+       "id": "row"
+      }
+     }
+    },
+    "ad": {
+     "row_type": "scores",
+     "family": "membership:.stage",
+     "dimension": "membership:acceptance:v1",
+     "sub": {
+      "$identity": "D"
+     },
+     "authorship": "authored",
+     "author": "D",
+     "payload": {
+      "asserted_at": {
+       "$ms": 3000
+      }
+     },
+     "refs": {
+      "answers": {
+       "label": "cd",
+       "id": "row"
+      }
+     }
+    },
+    "prop.md": {
+     "row_type": "scores",
+     "family": "membership:.stage",
+     "dimension": "membership:proposal:v1",
+     "sub": {
+      "$identity": "D"
+     },
+     "authorship": "authored",
+     "author": "A",
+     "payload": {
+      "group_kind": "community",
+      "group": {
+       "$group": "g"
+      },
+      "subject_key_ids": {
+       "$set": [
+        {
+         "$identity": "D"
+        }
+       ]
+      },
+      "asserted_at": {
+       "$ms": 4000
+      },
+      "expires_at": {
+       "$ms": 2592004000
+      }
+     },
+     "refs": {
+      "head": {
+       "label": "cd",
+       "id": "row"
+      },
+      "also": {
+       "cites": [
+        {
+         "label": "ad",
+         "id": "row"
+        }
+       ]
+      }
+     }
+    },
+    "acc.md": {
+     "row_type": "scores",
+     "family": "membership:.stage",
+     "dimension": "membership:acceptance:v1",
+     "sub": {
+      "$identity": "D"
+     },
+     "authorship": "authored",
+     "author": "D",
+     "payload": {
+      "group_kind": "community",
+      "group": {
+       "$group": "g"
+      },
+      "asserted_at": {
+       "$ms": 5000
+      }
+     },
+     "refs": {
+      "answers": {
+       "label": "prop.md",
+       "id": "row"
+      }
+     }
+    },
+    "md": {
+     "row_type": "scores",
+     "family": "membership:.stage",
+     "dimension": "membership:widening:v1",
+     "sub": {
+      "$identity": "D"
+     },
+     "authorship": "counted",
+     "payload": {
+      "group_kind": "community",
+      "group": {
+       "$group": "g"
+      },
+      "member": {
+       "$identity": "D"
+      },
+      "joined_at": {
+       "$ms": 6000
+      },
+      "effective_at": {
+       "$ms": 6000
+      },
+      "asserted_at": {
+       "$ms": 6000
+      }
+     },
+     "refs": {
+      "head": {
+       "label": "cd",
+       "id": "row"
+      },
+      "also": {
+       "cites": [
+        {
+         "label": "acc.md",
+         "id": "row"
+        },
+        {
+         "label": "ad",
+         "id": "row"
+        }
+       ]
+      }
+     }
+    }
+   },
+   "statements": [
+    {
+     "of": "g",
+     "key": "A",
+     "as": "self"
+    },
+    {
+     "of": "g",
+     "key": "B",
+     "as": "self"
+    },
+    {
+     "of": "g",
+     "key": "C",
+     "as": "self"
+    },
+    {
+     "of": "cd",
+     "key": "A",
+     "as": "self"
+    },
+    {
+     "of": "cd",
+     "key": "B",
+     "as": "self"
+    },
+    {
+     "of": "ad",
+     "key": "D",
+     "as": "self"
+    },
+    {
+     "of": "prop.md",
+     "key": "A",
+     "as": "self"
+    },
+    {
+     "of": "acc.md",
+     "key": "D",
+     "as": "self"
+    },
+    {
+     "of": "md",
+     "key": "A",
+     "as": "self"
+    },
+    {
+     "of": "md",
+     "key": "B",
+     "as": "self"
+    }
+   ],
+   "reader": {
+    "identity": null
+   },
+   "questions": [
+    {
+     "fn": "seat::Seats::stands",
+     "subject": {
+      "key": "D",
+      "scope": "moderate",
+      "obj": {
+       "label": "g",
+       "id": "row"
+      }
+     },
+     "expected": true
+    },
+    {
+     "fn": "seat::Seats::stands",
+     "subject": {
+      "key": "D",
+      "scope": "duty",
+      "obj": {
+       "label": "g",
+       "id": "row"
+      }
+     },
+     "expected": true
+    },
+    {
+     "fn": "seat::Seats::stands",
+     "subject": {
+      "key": "D",
+      "scope": "member",
+      "obj": {
+       "label": "g",
+       "id": "row"
+      }
+     },
+     "expected": true
+    }
+   ]
+  },
+  {
+   "id": "seat.duty.r5_resignation_ends_duty_seats",
+   "source": {
+    "check": "models/causal_kernel/check_duty_seats.py",
+    "case": "replaces 5 (older presentation, no wire form): a member's resignation ends its duty seats, with no withdrawal of each offer; over check_duty_seats.py's F3 founding record"
+   },
+   "keys": [
+    {
+     "name": "A",
+     "seed": 1,
+     "identity": "A",
+     "identity_type": [
+      "user"
+     ],
+     "kind": "genesis",
+     "records": "minter_supplies"
+    },
+    {
+     "name": "B",
+     "seed": 2,
+     "identity": "B",
+     "identity_type": [
+      "user"
+     ],
+     "kind": "genesis",
+     "records": "minter_supplies"
+    },
+    {
+     "name": "C",
+     "seed": 3,
+     "identity": "C",
+     "identity_type": [
+      "user"
+     ],
+     "kind": "genesis",
+     "records": "minter_supplies"
+    },
+    {
+     "name": "D",
+     "seed": 4,
+     "identity": "D",
+     "identity_type": [
+      "user"
+     ],
+     "kind": "genesis",
+     "records": "minter_supplies"
+    }
+   ],
+   "placement": {
+    "groups": {
+     "g": {
+      "founding": {
+       "group_kind": "community",
+       "first_members": [
+        "A",
+        "B",
+        "C"
+       ],
+       "founded_at": {
+        "$ms": 1000
+       },
+       "nonce": {
+        "$fill": {
+         "byte": 7,
+         "len": 32
+        }
+       }
+      }
+     }
+    }
+   },
+   "rows": {
+    "g": {
+     "row_type": "scores",
+     "family": "group:roster",
+     "sub": {
+      "$group": "g"
+     },
+     "authorship": "counted",
+     "payload": {
+      "group_kind": "community",
+      "group": {
+       "$group": "g"
+      },
+      "name": "g",
+      "version": 1,
+      "members": {
+       "$set": [
+        {
+         "key": {
+          "$identity": "A"
+         },
+         "joined_at": {
+          "$ms": 1000
+         }
+        },
+        {
+         "key": {
+          "$identity": "B"
+         },
+         "joined_at": {
+          "$ms": 1000
+         }
+        },
+        {
+         "key": {
+          "$identity": "C"
+         },
+         "joined_at": {
+          "$ms": 1000
+         }
+        }
+       ]
+      },
+      "founded_at": {
+       "$ms": 1000
+      },
+      "consensus_protocol": "majority",
+      "asserted_at": {
+       "$ms": 1000
+      },
+      "nonce": {
+       "$fill": {
+        "byte": 7,
+        "len": 32
+       }
+      },
+      "duty_holders": {
+       "moderate": {
+        "$set": [
+         {
+          "$identity": "A"
+         },
+         {
+          "$identity": "B"
+         }
+        ]
+       },
+       "review": {
+        "$set": [
+         {
+          "$identity": "A"
+         }
+        ]
+       }
+      }
+     }
+    },
+    "prop.md": {
+     "row_type": "scores",
+     "family": "membership:.stage",
+     "dimension": "membership:proposal:v1",
+     "sub": {
+      "$identity": "D"
+     },
+     "authorship": "authored",
+     "author": "A",
+     "payload": {
+      "group_kind": "community",
+      "group": {
+       "$group": "g"
+      },
+      "subject_key_ids": {
+       "$set": [
+        {
+         "$identity": "D"
+        }
+       ]
+      },
+      "asserted_at": {
+       "$ms": 2000
+      },
+      "expires_at": {
+       "$ms": 2592002000
+      }
+     },
+     "refs": {
+      "head": {
+       "label": "g",
+       "id": "row"
+      }
+     }
+    },
+    "acc.md": {
+     "row_type": "scores",
+     "family": "membership:.stage",
+     "dimension": "membership:acceptance:v1",
+     "sub": {
+      "$identity": "D"
+     },
+     "authorship": "authored",
+     "author": "D",
+     "payload": {
+      "group_kind": "community",
+      "group": {
+       "$group": "g"
+      },
+      "asserted_at": {
+       "$ms": 3000
+      }
+     },
+     "refs": {
+      "answers": {
+       "label": "prop.md",
+       "id": "row"
+      }
+     }
+    },
+    "md": {
+     "row_type": "scores",
+     "family": "membership:.stage",
+     "dimension": "membership:widening:v1",
+     "sub": {
+      "$identity": "D"
+     },
+     "authorship": "counted",
+     "payload": {
+      "group_kind": "community",
+      "group": {
+       "$group": "g"
+      },
+      "member": {
+       "$identity": "D"
+      },
+      "joined_at": {
+       "$ms": 4000
+      },
+      "effective_at": {
+       "$ms": 4000
+      },
+      "asserted_at": {
+       "$ms": 4000
+      }
+     },
+     "refs": {
+      "head": {
+       "label": "g",
+       "id": "row"
+      },
+      "also": {
+       "cites": [
+        {
+         "label": "acc.md",
+         "id": "row"
+        }
+       ]
+      }
+     }
+    },
+    "cd": {
+     "row_type": "delegates_to",
+     "family": "self:delegates_to",
+     "sub": {
+      "$identity": "D"
+     },
+     "authorship": "counted",
+     "payload": {
+      "scope": {
+       "$set": [
+        "moderate"
+       ]
+      },
+      "cohort_scope": "community",
+      "community_id": {
+       "$group": "g"
+      },
+      "asserted_at": {
+       "$ms": 5000
+      }
+     },
+     "refs": {
+      "head": {
+       "label": "md",
+       "id": "row"
+      }
+     }
+    },
+    "acc.cd": {
+     "row_type": "scores",
+     "family": "membership:.stage",
+     "dimension": "membership:acceptance:v1",
+     "sub": {
+      "$identity": "D"
+     },
+     "authorship": "authored",
+     "author": "D",
+     "payload": {
+      "asserted_at": {
+       "$ms": 6000
+      }
+     },
+     "refs": {
+      "answers": {
+       "label": "cd",
+       "id": "row"
+      }
+     }
+    },
+    "cr": {
+     "row_type": "delegates_to",
+     "family": "self:delegates_to",
+     "sub": {
+      "$identity": "D"
+     },
+     "authorship": "counted",
+     "payload": {
+      "scope": {
+       "$set": [
+        "review"
+       ]
+      },
+      "cohort_scope": "community",
+      "community_id": {
+       "$group": "g"
+      },
+      "asserted_at": {
+       "$ms": 7000
+      }
+     },
+     "refs": {
+      "head": {
+       "label": "cd",
+       "id": "row"
+      }
+     }
+    },
+    "acc.cr": {
+     "row_type": "scores",
+     "family": "membership:.stage",
+     "dimension": "membership:acceptance:v1",
+     "sub": {
+      "$identity": "D"
+     },
+     "authorship": "authored",
+     "author": "D",
+     "payload": {
+      "asserted_at": {
+       "$ms": 8000
+      }
+     },
+     "refs": {
+      "answers": {
+       "label": "cr",
+       "id": "row"
+      }
+     }
+    },
+    "wd": {
+     "row_type": "scores",
+     "family": "membership:.stage",
+     "dimension": "membership:resignation:v1",
+     "sub": {
+      "$identity": "D"
+     },
+     "authorship": "authored",
+     "author": "D",
+     "payload": {
+      "group_kind": "community",
+      "group": {
+       "$group": "g"
+      },
+      "member": {
+       "$identity": "D"
+      },
+      "asserted_at": {
+       "$ms": 9000
+      }
+     },
+     "refs": {
+      "head": {
+       "label": "cr",
+       "id": "row"
+      }
+     }
+    }
+   },
+   "statements": [
+    {
+     "of": "g",
+     "key": "A",
+     "as": "self"
+    },
+    {
+     "of": "g",
+     "key": "B",
+     "as": "self"
+    },
+    {
+     "of": "g",
+     "key": "C",
+     "as": "self"
+    },
+    {
+     "of": "prop.md",
+     "key": "A",
+     "as": "self"
+    },
+    {
+     "of": "acc.md",
+     "key": "D",
+     "as": "self"
+    },
+    {
+     "of": "md",
+     "key": "A",
+     "as": "self"
+    },
+    {
+     "of": "md",
+     "key": "B",
+     "as": "self"
+    },
+    {
+     "of": "cd",
+     "key": "A",
+     "as": "self"
+    },
+    {
+     "of": "cd",
+     "key": "B",
+     "as": "self"
+    },
+    {
+     "of": "acc.cd",
+     "key": "D",
+     "as": "self"
+    },
+    {
+     "of": "cr",
+     "key": "A",
+     "as": "self"
+    },
+    {
+     "of": "cr",
+     "key": "B",
+     "as": "self"
+    },
+    {
+     "of": "acc.cr",
+     "key": "D",
+     "as": "self"
+    },
+    {
+     "of": "wd",
+     "key": "D",
+     "as": "self"
+    }
+   ],
+   "reader": {
+    "identity": null
+   },
+   "questions": [
+    {
+     "fn": "seat::Seats::stands",
+     "subject": {
+      "key": "D",
+      "scope": "moderate",
+      "obj": {
+       "label": "g",
+       "id": "row"
+      }
+     },
+     "expected": false
+    },
+    {
+     "fn": "seat::Seats::stands",
+     "subject": {
+      "key": "D",
+      "scope": "review",
+      "obj": {
+       "label": "g",
+       "id": "row"
+      }
+     },
+     "expected": false
+    },
+    {
+     "fn": "seat::Seats::stands",
+     "subject": {
+      "key": "D",
+      "scope": "duty",
+      "obj": {
+       "label": "g",
+       "id": "row"
+      }
+     },
+     "expected": false
+    },
+    {
+     "fn": "seat::Seats::stands",
+     "subject": {
+      "key": "D",
+      "scope": "member",
+      "obj": {
+       "label": "g",
+       "id": "row"
+      }
+     },
+     "expected": false
+    },
+    {
+     "fn": "seat::Seats::stands",
+     "subject": {
+      "key": "A",
+      "scope": "duty",
+      "obj": {
+       "label": "g",
+       "id": "row"
+      }
+     },
+     "expected": true
+    }
+   ]
+  },
+  {
+   "id": "seat.duty.r6_removal_ends_duty_seats",
+   "source": {
+    "check": "models/causal_kernel/check_duty_seats.py",
+    "case": "replaces 6 (older presentation, no wire form): a counted removal from the roster ends them; over check_duty_seats.py's F3 founding record"
+   },
+   "keys": [
+    {
+     "name": "A",
+     "seed": 1,
+     "identity": "A",
+     "identity_type": [
+      "user"
+     ],
+     "kind": "genesis",
+     "records": "minter_supplies"
+    },
+    {
+     "name": "B",
+     "seed": 2,
+     "identity": "B",
+     "identity_type": [
+      "user"
+     ],
+     "kind": "genesis",
+     "records": "minter_supplies"
+    },
+    {
+     "name": "C",
+     "seed": 3,
+     "identity": "C",
+     "identity_type": [
+      "user"
+     ],
+     "kind": "genesis",
+     "records": "minter_supplies"
+    },
+    {
+     "name": "D",
+     "seed": 4,
+     "identity": "D",
+     "identity_type": [
+      "user"
+     ],
+     "kind": "genesis",
+     "records": "minter_supplies"
+    }
+   ],
+   "placement": {
+    "groups": {
+     "g": {
+      "founding": {
+       "group_kind": "community",
+       "first_members": [
+        "A",
+        "B",
+        "C"
+       ],
+       "founded_at": {
+        "$ms": 1000
+       },
+       "nonce": {
+        "$fill": {
+         "byte": 7,
+         "len": 32
+        }
+       }
+      }
+     }
+    }
+   },
+   "rows": {
+    "g": {
+     "row_type": "scores",
+     "family": "group:roster",
+     "sub": {
+      "$group": "g"
+     },
+     "authorship": "counted",
+     "payload": {
+      "group_kind": "community",
+      "group": {
+       "$group": "g"
+      },
+      "name": "g",
+      "version": 1,
+      "members": {
+       "$set": [
+        {
+         "key": {
+          "$identity": "A"
+         },
+         "joined_at": {
+          "$ms": 1000
+         }
+        },
+        {
+         "key": {
+          "$identity": "B"
+         },
+         "joined_at": {
+          "$ms": 1000
+         }
+        },
+        {
+         "key": {
+          "$identity": "C"
+         },
+         "joined_at": {
+          "$ms": 1000
+         }
+        }
+       ]
+      },
+      "founded_at": {
+       "$ms": 1000
+      },
+      "consensus_protocol": "majority",
+      "asserted_at": {
+       "$ms": 1000
+      },
+      "nonce": {
+       "$fill": {
+        "byte": 7,
+        "len": 32
+       }
+      },
+      "duty_holders": {
+       "moderate": {
+        "$set": [
+         {
+          "$identity": "A"
+         },
+         {
+          "$identity": "B"
+         }
+        ]
+       },
+       "review": {
+        "$set": [
+         {
+          "$identity": "A"
+         }
+        ]
+       }
+      }
+     }
+    },
+    "prop.md": {
+     "row_type": "scores",
+     "family": "membership:.stage",
+     "dimension": "membership:proposal:v1",
+     "sub": {
+      "$identity": "D"
+     },
+     "authorship": "authored",
+     "author": "A",
+     "payload": {
+      "group_kind": "community",
+      "group": {
+       "$group": "g"
+      },
+      "subject_key_ids": {
+       "$set": [
+        {
+         "$identity": "D"
+        }
+       ]
+      },
+      "asserted_at": {
+       "$ms": 2000
+      },
+      "expires_at": {
+       "$ms": 2592002000
+      }
+     },
+     "refs": {
+      "head": {
+       "label": "g",
+       "id": "row"
+      }
+     }
+    },
+    "acc.md": {
+     "row_type": "scores",
+     "family": "membership:.stage",
+     "dimension": "membership:acceptance:v1",
+     "sub": {
+      "$identity": "D"
+     },
+     "authorship": "authored",
+     "author": "D",
+     "payload": {
+      "group_kind": "community",
+      "group": {
+       "$group": "g"
+      },
+      "asserted_at": {
+       "$ms": 3000
+      }
+     },
+     "refs": {
+      "answers": {
+       "label": "prop.md",
+       "id": "row"
+      }
+     }
+    },
+    "md": {
+     "row_type": "scores",
+     "family": "membership:.stage",
+     "dimension": "membership:widening:v1",
+     "sub": {
+      "$identity": "D"
+     },
+     "authorship": "counted",
+     "payload": {
+      "group_kind": "community",
+      "group": {
+       "$group": "g"
+      },
+      "member": {
+       "$identity": "D"
+      },
+      "joined_at": {
+       "$ms": 4000
+      },
+      "effective_at": {
+       "$ms": 4000
+      },
+      "asserted_at": {
+       "$ms": 4000
+      }
+     },
+     "refs": {
+      "head": {
+       "label": "g",
+       "id": "row"
+      },
+      "also": {
+       "cites": [
+        {
+         "label": "acc.md",
+         "id": "row"
+        }
+       ]
+      }
+     }
+    },
+    "cd": {
+     "row_type": "delegates_to",
+     "family": "self:delegates_to",
+     "sub": {
+      "$identity": "D"
+     },
+     "authorship": "counted",
+     "payload": {
+      "scope": {
+       "$set": [
+        "moderate"
+       ]
+      },
+      "cohort_scope": "community",
+      "community_id": {
+       "$group": "g"
+      },
+      "asserted_at": {
+       "$ms": 5000
+      }
+     },
+     "refs": {
+      "head": {
+       "label": "md",
+       "id": "row"
+      }
+     }
+    },
+    "acc.cd": {
+     "row_type": "scores",
+     "family": "membership:.stage",
+     "dimension": "membership:acceptance:v1",
+     "sub": {
+      "$identity": "D"
+     },
+     "authorship": "authored",
+     "author": "D",
+     "payload": {
+      "asserted_at": {
+       "$ms": 6000
+      }
+     },
+     "refs": {
+      "answers": {
+       "label": "cd",
+       "id": "row"
+      }
+     }
+    },
+    "xd": {
+     "row_type": "scores",
+     "family": "membership:.stage",
+     "dimension": "membership:removal:v1",
+     "sub": {
+      "$identity": "D"
+     },
+     "authorship": "counted",
+     "payload": {
+      "group_kind": "community",
+      "group": {
+       "$group": "g"
+      },
+      "member": {
+       "$identity": "D"
+      },
+      "removed_at": {
+       "$ms": 7000
+      },
+      "effective_at": {
+       "$ms": 7000
+      },
+      "asserted_at": {
+       "$ms": 7000
+      }
+     },
+     "refs": {
+      "head": {
+       "label": "cd",
+       "id": "row"
+      }
+     }
+    }
+   },
+   "statements": [
+    {
+     "of": "g",
+     "key": "A",
+     "as": "self"
+    },
+    {
+     "of": "g",
+     "key": "B",
+     "as": "self"
+    },
+    {
+     "of": "g",
+     "key": "C",
+     "as": "self"
+    },
+    {
+     "of": "prop.md",
+     "key": "A",
+     "as": "self"
+    },
+    {
+     "of": "acc.md",
+     "key": "D",
+     "as": "self"
+    },
+    {
+     "of": "md",
+     "key": "A",
+     "as": "self"
+    },
+    {
+     "of": "md",
+     "key": "B",
+     "as": "self"
+    },
+    {
+     "of": "cd",
+     "key": "A",
+     "as": "self"
+    },
+    {
+     "of": "cd",
+     "key": "B",
+     "as": "self"
+    },
+    {
+     "of": "acc.cd",
+     "key": "D",
+     "as": "self"
+    },
+    {
+     "of": "xd",
+     "key": "A",
+     "as": "self"
+    },
+    {
+     "of": "xd",
+     "key": "B",
+     "as": "self"
+    },
+    {
+     "of": "xd",
+     "key": "C",
+     "as": "self"
+    }
+   ],
+   "reader": {
+    "identity": null
+   },
+   "questions": [
+    {
+     "fn": "seat::Seats::stands",
+     "subject": {
+      "key": "D",
+      "scope": "moderate",
+      "obj": {
+       "label": "g",
+       "id": "row"
+      }
+     },
+     "expected": false
+    },
+    {
+     "fn": "seat::Seats::stands",
+     "subject": {
+      "key": "D",
+      "scope": "duty",
+      "obj": {
+       "label": "g",
+       "id": "row"
+      }
+     },
+     "expected": false
+    },
+    {
+     "fn": "seat::Seats::stands",
+     "subject": {
+      "key": "D",
+      "scope": "member",
+      "obj": {
+       "label": "g",
+       "id": "row"
+      }
+     },
+     "expected": false
+    }
+   ]
+  },
+  {
+   "id": "seat.duty.r7_no_revival",
+   "source": {
+    "check": "models/causal_kernel/check_duty_seats.py",
+    "case": "replaces 7 (older presentation, no wire form): no revival: admitted again after its resignation, the key is a member and the old conferral does not seat it; over check_duty_seats.py's F3 founding record"
+   },
+   "keys": [
+    {
+     "name": "A",
+     "seed": 1,
+     "identity": "A",
+     "identity_type": [
+      "user"
+     ],
+     "kind": "genesis",
+     "records": "minter_supplies"
+    },
+    {
+     "name": "B",
+     "seed": 2,
+     "identity": "B",
+     "identity_type": [
+      "user"
+     ],
+     "kind": "genesis",
+     "records": "minter_supplies"
+    },
+    {
+     "name": "C",
+     "seed": 3,
+     "identity": "C",
+     "identity_type": [
+      "user"
+     ],
+     "kind": "genesis",
+     "records": "minter_supplies"
+    },
+    {
+     "name": "D",
+     "seed": 4,
+     "identity": "D",
+     "identity_type": [
+      "user"
+     ],
+     "kind": "genesis",
+     "records": "minter_supplies"
+    }
+   ],
+   "placement": {
+    "groups": {
+     "g": {
+      "founding": {
+       "group_kind": "community",
+       "first_members": [
+        "A",
+        "B",
+        "C"
+       ],
+       "founded_at": {
+        "$ms": 1000
+       },
+       "nonce": {
+        "$fill": {
+         "byte": 7,
+         "len": 32
+        }
+       }
+      }
+     }
+    }
+   },
+   "rows": {
+    "g": {
+     "row_type": "scores",
+     "family": "group:roster",
+     "sub": {
+      "$group": "g"
+     },
+     "authorship": "counted",
+     "payload": {
+      "group_kind": "community",
+      "group": {
+       "$group": "g"
+      },
+      "name": "g",
+      "version": 1,
+      "members": {
+       "$set": [
+        {
+         "key": {
+          "$identity": "A"
+         },
+         "joined_at": {
+          "$ms": 1000
+         }
+        },
+        {
+         "key": {
+          "$identity": "B"
+         },
+         "joined_at": {
+          "$ms": 1000
+         }
+        },
+        {
+         "key": {
+          "$identity": "C"
+         },
+         "joined_at": {
+          "$ms": 1000
+         }
+        }
+       ]
+      },
+      "founded_at": {
+       "$ms": 1000
+      },
+      "consensus_protocol": "majority",
+      "asserted_at": {
+       "$ms": 1000
+      },
+      "nonce": {
+       "$fill": {
+        "byte": 7,
+        "len": 32
+       }
+      },
+      "duty_holders": {
+       "moderate": {
+        "$set": [
+         {
+          "$identity": "A"
+         },
+         {
+          "$identity": "B"
+         }
+        ]
+       },
+       "review": {
+        "$set": [
+         {
+          "$identity": "A"
+         }
+        ]
+       }
+      }
+     }
+    },
+    "prop.md": {
+     "row_type": "scores",
+     "family": "membership:.stage",
+     "dimension": "membership:proposal:v1",
+     "sub": {
+      "$identity": "D"
+     },
+     "authorship": "authored",
+     "author": "A",
+     "payload": {
+      "group_kind": "community",
+      "group": {
+       "$group": "g"
+      },
+      "subject_key_ids": {
+       "$set": [
+        {
+         "$identity": "D"
+        }
+       ]
+      },
+      "asserted_at": {
+       "$ms": 2000
+      },
+      "expires_at": {
+       "$ms": 2592002000
+      }
+     },
+     "refs": {
+      "head": {
+       "label": "g",
+       "id": "row"
+      }
+     }
+    },
+    "acc.md": {
+     "row_type": "scores",
+     "family": "membership:.stage",
+     "dimension": "membership:acceptance:v1",
+     "sub": {
+      "$identity": "D"
+     },
+     "authorship": "authored",
+     "author": "D",
+     "payload": {
+      "group_kind": "community",
+      "group": {
+       "$group": "g"
+      },
+      "asserted_at": {
+       "$ms": 3000
+      }
+     },
+     "refs": {
+      "answers": {
+       "label": "prop.md",
+       "id": "row"
+      }
+     }
+    },
+    "md": {
+     "row_type": "scores",
+     "family": "membership:.stage",
+     "dimension": "membership:widening:v1",
+     "sub": {
+      "$identity": "D"
+     },
+     "authorship": "counted",
+     "payload": {
+      "group_kind": "community",
+      "group": {
+       "$group": "g"
+      },
+      "member": {
+       "$identity": "D"
+      },
+      "joined_at": {
+       "$ms": 4000
+      },
+      "effective_at": {
+       "$ms": 4000
+      },
+      "asserted_at": {
+       "$ms": 4000
+      }
+     },
+     "refs": {
+      "head": {
+       "label": "g",
+       "id": "row"
+      },
+      "also": {
+       "cites": [
+        {
+         "label": "acc.md",
+         "id": "row"
+        }
+       ]
+      }
+     }
+    },
+    "cd": {
+     "row_type": "delegates_to",
+     "family": "self:delegates_to",
+     "sub": {
+      "$identity": "D"
+     },
+     "authorship": "counted",
+     "payload": {
+      "scope": {
+       "$set": [
+        "moderate"
+       ]
+      },
+      "cohort_scope": "community",
+      "community_id": {
+       "$group": "g"
+      },
+      "asserted_at": {
+       "$ms": 5000
+      }
+     },
+     "refs": {
+      "head": {
+       "label": "md",
+       "id": "row"
+      }
+     }
+    },
+    "acc.cd": {
+     "row_type": "scores",
+     "family": "membership:.stage",
+     "dimension": "membership:acceptance:v1",
+     "sub": {
+      "$identity": "D"
+     },
+     "authorship": "authored",
+     "author": "D",
+     "payload": {
+      "asserted_at": {
+       "$ms": 6000
+      }
+     },
+     "refs": {
+      "answers": {
+       "label": "cd",
+       "id": "row"
+      }
+     }
+    },
+    "wd": {
+     "row_type": "scores",
+     "family": "membership:.stage",
+     "dimension": "membership:resignation:v1",
+     "sub": {
+      "$identity": "D"
+     },
+     "authorship": "authored",
+     "author": "D",
+     "payload": {
+      "group_kind": "community",
+      "group": {
+       "$group": "g"
+      },
+      "member": {
+       "$identity": "D"
+      },
+      "asserted_at": {
+       "$ms": 7000
+      }
+     },
+     "refs": {
+      "head": {
+       "label": "cd",
+       "id": "row"
+      }
+     }
+    },
+    "prop.md2": {
+     "row_type": "scores",
+     "family": "membership:.stage",
+     "dimension": "membership:proposal:v1",
+     "sub": {
+      "$identity": "D"
+     },
+     "authorship": "authored",
+     "author": "A",
+     "payload": {
+      "group_kind": "community",
+      "group": {
+       "$group": "g"
+      },
+      "subject_key_ids": {
+       "$set": [
+        {
+         "$identity": "D"
+        }
+       ]
+      },
+      "asserted_at": {
+       "$ms": 8000
+      },
+      "expires_at": {
+       "$ms": 2592008000
+      }
+     },
+     "refs": {
+      "head": {
+       "label": "cd",
+       "id": "row"
+      },
+      "also": {
+       "cites": [
+        {
+         "label": "wd",
+         "id": "row"
+        }
+       ]
+      }
+     }
+    },
+    "acc.md2": {
+     "row_type": "scores",
+     "family": "membership:.stage",
+     "dimension": "membership:acceptance:v1",
+     "sub": {
+      "$identity": "D"
+     },
+     "authorship": "authored",
+     "author": "D",
+     "payload": {
+      "group_kind": "community",
+      "group": {
+       "$group": "g"
+      },
+      "asserted_at": {
+       "$ms": 9000
+      }
+     },
+     "refs": {
+      "answers": {
+       "label": "prop.md2",
+       "id": "row"
+      }
+     }
+    },
+    "md2": {
+     "row_type": "scores",
+     "family": "membership:.stage",
+     "dimension": "membership:widening:v1",
+     "sub": {
+      "$identity": "D"
+     },
+     "authorship": "counted",
+     "payload": {
+      "group_kind": "community",
+      "group": {
+       "$group": "g"
+      },
+      "member": {
+       "$identity": "D"
+      },
+      "joined_at": {
+       "$ms": 10000
+      },
+      "effective_at": {
+       "$ms": 10000
+      },
+      "asserted_at": {
+       "$ms": 10000
+      }
+     },
+     "refs": {
+      "head": {
+       "label": "cd",
+       "id": "row"
+      },
+      "also": {
+       "cites": [
+        {
+         "label": "acc.md2",
+         "id": "row"
+        },
+        {
+         "label": "wd",
+         "id": "row"
+        }
+       ]
+      }
+     }
+    }
+   },
+   "statements": [
+    {
+     "of": "g",
+     "key": "A",
+     "as": "self"
+    },
+    {
+     "of": "g",
+     "key": "B",
+     "as": "self"
+    },
+    {
+     "of": "g",
+     "key": "C",
+     "as": "self"
+    },
+    {
+     "of": "prop.md",
+     "key": "A",
+     "as": "self"
+    },
+    {
+     "of": "acc.md",
+     "key": "D",
+     "as": "self"
+    },
+    {
+     "of": "md",
+     "key": "A",
+     "as": "self"
+    },
+    {
+     "of": "md",
+     "key": "B",
+     "as": "self"
+    },
+    {
+     "of": "cd",
+     "key": "A",
+     "as": "self"
+    },
+    {
+     "of": "cd",
+     "key": "B",
+     "as": "self"
+    },
+    {
+     "of": "acc.cd",
+     "key": "D",
+     "as": "self"
+    },
+    {
+     "of": "wd",
+     "key": "D",
+     "as": "self"
+    },
+    {
+     "of": "prop.md2",
+     "key": "A",
+     "as": "self"
+    },
+    {
+     "of": "acc.md2",
+     "key": "D",
+     "as": "self"
+    },
+    {
+     "of": "md2",
+     "key": "A",
+     "as": "self"
+    },
+    {
+     "of": "md2",
+     "key": "B",
+     "as": "self"
+    }
+   ],
+   "reader": {
+    "identity": null
+   },
+   "questions": [
+    {
+     "fn": "seat::Seats::stands",
+     "subject": {
+      "key": "D",
+      "scope": "member",
+      "obj": {
+       "label": "g",
+       "id": "row"
+      }
+     },
+     "expected": true
+    },
+    {
+     "fn": "seat::Seats::stands",
+     "subject": {
+      "key": "D",
+      "scope": "moderate",
+      "obj": {
+       "label": "g",
+       "id": "row"
+      }
+     },
+     "expected": false
+    },
+    {
+     "fn": "seat::Seats::stands",
+     "subject": {
+      "key": "D",
+      "scope": "duty",
+      "obj": {
+       "label": "g",
+       "id": "row"
+      }
+     },
+     "expected": false
+    }
+   ]
+  },
+  {
    "id": "seat.agent.seated_no_member",
    "source": {
     "check": "models/causal_kernel/check_agent_seat.py",

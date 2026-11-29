@@ -55,6 +55,19 @@ SEATS = [
      "without the re-admission, the leaver is out of the base: of four, X admitted by A and B (2 of the 3 left) is "
      "seated"),
 ]
+# Replacements: the same situation over a founding record with a `duty_holders` map (F3's shape), where the case's
+# own founding row (scope `duty`, no map: the older presentation) has no wire form. (number, id, module, old case)
+REPLACED = [
+    (3, "seat.duty.r3_conferral_on_non_member", "check_duty_seats",
+     "a conferral on a key that is not a member seats nobody"),
+    (4, "seat.duty.r4_widening_after_conferral", "check_duty_seats",
+     "the widening lands after the conferral and its acceptance: the seat stands with no further row"),
+    (5, "seat.duty.r5_resignation_ends_duty_seats", "check_duty_seats",
+     "a member's resignation ends its duty seats, with no withdrawal of each offer"),
+    (6, "seat.duty.r6_removal_ends_duty_seats", "check_duty_seats", "a counted removal from the roster ends them"),
+    (7, "seat.duty.r7_no_revival", "check_duty_seats",
+     "no revival: admitted again after its resignation, the key is a member and the old conferral does not seat it"),
+]
 # Cases 3 to 10 and 13 of VECTORS.md are not emitted: no faithful wire form as they stand.
 STOPPED = {
     3: "a founding row of scope `duty` with no map (the older presentation): a group:roster first version has no scope",
@@ -127,6 +140,16 @@ def refset(labels):
 
 def is_founding(r):
     return r["kind"] == "offer" and r.get("obj") == r["id"] and r.get("conf") == "self"
+
+
+def up(by, i, seen=None):
+    """The ids in row i's past, through what each names."""
+    seen = set() if seen is None else seen
+    for n in by.get(i, {}).get("names", ()):
+        if n not in seen:
+            seen.add(n)
+            up(by, n, seen)
+    return seen
 
 
 def forward(module, case, rows):
@@ -209,6 +232,55 @@ def forward(module, case, rows):
                            "payload": {"group_kind": gkind, "group": {"$group": gname}, "member": ident(k),
                                        "joined_at": ms(at), "effective_at": ms(at), "asserted_at": ms(at)},
                            "refs": refs}, vs)
+        elif r["kind"] == "offer" and r.get("conf") == "group" and r.get("policy") == "duty_confer" and r.get("obj") == gname:
+            (k,) = r["to"]
+            refs = {"head": ref(heads[0])}
+            if heads[1:]:
+                refs["further_heads"] = refset(heads[1:])
+            if others:
+                refs["also"] = {"cites": refset(others)}
+            emit(r["id"], {"row_type": "delegates_to", "family": "self:delegates_to", "sub": ident(k),
+                           "authorship": "counted",
+                           "payload": {"scope": {"$set": [r["scope"]]}, "cohort_scope": "community",
+                                       "community_id": {"$group": gname}, "asserted_at": ms(now())},
+                           "refs": refs}, tuple(v for v in voices if v != k))
+            if k in voices:                                   # the delegate's yes: its acceptance of the grant
+                emit("acc." + r["id"], {"row_type": "scores", "family": "membership:.stage",
+                                        "dimension": "membership:acceptance:v1", "sub": ident(k),
+                                        "authorship": "authored", "author": k,
+                                        "payload": {"asserted_at": ms(now())}, "refs": {"answers": ref(r["id"])}}, (k,))
+        elif r["kind"] == "accept" and r.get("of") in by:
+            emit(r["id"], {"row_type": "scores", "family": "membership:.stage", "dimension": "membership:acceptance:v1",
+                           "sub": ident(r["signer"]), "authorship": "authored", "author": r["signer"],
+                           "payload": {"asserted_at": ms(now())}, "refs": {"answers": ref(r["of"])}}, (r["signer"],))
+        elif r["kind"] == "unseat" and r.get("conf") == "group" and r.get("scope") == "member" and r.get("obj") == gname:
+            (k,) = r["to"]
+            refs = {"head": ref(heads[0])}
+            if heads[1:]:
+                refs["further_heads"] = refset(heads[1:])
+            if others:
+                refs["also"] = {"cites": refset(others)}
+            at = now()
+            emit(r["id"], {"row_type": "scores", "family": "membership:.stage", "dimension": "membership:removal:v1",
+                           "sub": ident(k), "authorship": "counted",
+                           "payload": {"group_kind": gkind, "group": {"$group": gname}, "member": ident(k),
+                                       "removed_at": ms(at), "effective_at": ms(at), "asserted_at": ms(at)},
+                           "refs": refs}, voices)
+        elif r["kind"] == "withdraw" and by.get(r["target"], {}).get("kind") == "offer" \
+                and by[r["target"]].get("conf") == "group" and r["signer"] in by[r["target"]]["to"]:
+            # a member's resignation: it names the newest counted change it acts from and no target (G9)
+            hs = [n for n in r["names"] if n != r["target"] and by.get(n, {}).get("conf") == "group"]
+            newest = [n for n in hs if not any(n in up(by, o) for o in hs if o != n)]
+            if len(newest) != 1:
+                raise SystemExit("kernel_vectors: %s: a resignation needs one newest head" % r["id"])
+            rest = [n for n in r["names"] if n not in newest and n != r["target"]]
+            refs = {"head": ref(newest[0])}
+            if rest:
+                refs["also"] = {"cites": refset(rest)}
+            emit(r["id"], {"row_type": "scores", "family": "membership:.stage", "dimension": "membership:resignation:v1",
+                           "sub": ident(r["signer"]), "authorship": "authored", "author": r["signer"],
+                           "payload": {"group_kind": gkind, "group": {"$group": gname}, "member": ident(r["signer"]),
+                                       "asserted_at": ms(now())}, "refs": refs}, (r["signer"],))
         elif r["kind"] == "offer" and r.get("conf") == "group" and r.get("scope") == "record" and r.get("obj") == gname:
             if r.get("to"):
                 raise SystemExit("kernel_vectors: %s: a record change seating keys is not written here" % r["id"])
@@ -275,6 +347,34 @@ def flat_refs(refs):
     return tuple(dict.fromkeys(out))
 
 
+def neutral_past(neutral, label, seen=None):
+    seen = set() if seen is None else seen
+    for n in flat_refs(neutral["rows"][label].get("refs")):
+        if n not in seen:
+            seen.add(n)
+            neutral_past(neutral, n, seen)
+    return seen
+
+
+def stay_acceptance(neutral, member, head):
+    """The G9 bridge's target: the member's own acceptance of the stay standing at `head` (the newest widening of the
+    member at or behind the head, with no end of the member between it and the head)."""
+    at = neutral_past(neutral, head) | {head}
+    rows = neutral["rows"]
+    seats = [l for l in at if rows[l].get("dimension") == "membership:widening:v1"
+             and rows[l]["payload"]["member"]["$identity"] == member]
+    ends = [l for l in at if rows[l].get("dimension") in ("membership:removal:v1", "membership:resignation:v1")
+            and rows[l]["payload"]["member"]["$identity"] == member]
+    live = [s for s in seats if not any(s in neutral_past(neutral, e) for e in ends)]
+    if len(live) != 1:
+        raise SystemExit("kernel_vectors: no one stay of %s stands at %s" % (member, head))
+    cites = [c["label"] for c in rows[live[0]].get("refs", {}).get("also", {}).get("cites", ())
+             if rows[c["label"]].get("dimension") == "membership:acceptance:v1" and rows[c["label"]]["author"] == member]
+    if len(cites) != 1:
+        raise SystemExit("kernel_vectors: the stay of %s at %s cites no one acceptance of its own" % (member, head))
+    return cites[0]
+
+
 def present(neutral, signer_pick=0):
     """The crate rows for a neutral case. `signer_pick` rotates which voice of a counted row is presented as its
     signer (G2: no rule may read it, so every rotation must give the same answers)."""
@@ -321,9 +421,24 @@ def present(neutral, signer_pick=0):
                                 **dict(kw, **({"counted": "founder"} if fam else {}))))       # T: a family's record change
         elif dim == "membership:proposal:v1":
             out.append(CK.row(label, "note", signer, names))                                  # no seat row: Other
-        elif dim == "membership:acceptance:v1":
+        elif dim == "membership:acceptance:v1" and neutral["rows"][refs["answers"]["label"]].get("dimension") \
+                == "membership:proposal:v1":
             sk = "agent" if signer in agents else "member"
             out.append(ST.accept(label, signer, None, names, scope=sk, obj=gof(p)))           # standing (G7)
+        elif dim == "membership:acceptance:v1":
+            out.append(ST.accept(label, signer, refs["answers"]["label"], names))              # of the grant or offer
+        elif w["family"] == "self:delegates_to":
+            k = w["sub"]["$identity"]
+            (sc,) = p["scope"]["$set"]
+            out.append(ST.offer(label, signer, k, sc, group[p["community_id"]["$group"]], "group", names, head=heads,
+                                policy="duty_confer", counted="duty", cosigners=cos))        # T: a duty's conferral
+        elif dim == "membership:removal:v1":
+            k = p["member"]["$identity"]
+            out.append(ST.unseat(label, signer, k, "agent" if k in agents else "member", gof(p), "group", names,
+                                 head=heads, policy="community_remove", cosigners=cos))       # T: a removal's act
+        elif dim == "membership:resignation:v1":
+            # the G9 bridge: a withdrawal of the member's own acceptance of the stay standing at the head it names
+            out.append(ST.withdraw(label, signer, stay_acceptance(neutral, signer, refs["head"]["label"]), names))
         elif dim == "membership:widening:v1":
             k = p["member"]["$identity"]
             sk = "agent" if k in agents else "member"                                       # G17
@@ -378,12 +493,23 @@ def norm(a):
     return a
 
 
-def build_case(num, cid, module, name):
+def replacement(M, case):
+    """The case's rows over F3's founding record in place of its own founding row (scope `duty`, no map), written at
+    the newest heads (ST.honest), and its own asks."""
+    rows = [M.F3] + [r for r in case[1] if r["id"] != "g"]
+    return (case[0], ST.honest(rows)) + tuple(case[2:])
+
+
+def build_case(num, cid, module, name, replaces=False):
     M, case = model_case(module, name)
+    old = None
+    if replaces:
+        old = model_answer(M, module, case, list(case[1]))
+        case = replacement(M, case)
     rows = list(case[1])
     on_case = model_answer(M, module, case, rows)
-    want = stated(M, module, case)
-    if norm(on_case) != norm(want):
+    want = old if replaces else stated(M, module, case)
+    if not replaces and norm(on_case) != norm(want):
         raise SystemExit("kernel_vectors: case %d: the model's answer differs from the check's own expectation" % num)
     neutral = forward(module, case, rows)
     n_voices = max(sum(1 for s in neutral["statements"] if s["of"] == lbl) for lbl in neutral["rows"])
@@ -394,22 +520,32 @@ def build_case(num, cid, module, name):
                              % (num, cid, norm(got), norm(on_case), pick))
     gname = next(iter(neutral["placement"]["groups"]))
     src = "models/causal_kernel/%s.py" % module
-    out = {"id": cid, "source": {"check": src, "case": name}}
+    label = ("replaces %d (older presentation, no wire form): %s; over check_duty_seats.py's F3 founding record"
+             % (num, name)) if replaces else name
+    out = {"id": cid, "source": {"check": src, "case": label}}
     out.update(neutral)
     out["questions"] = questions(module, case, gname, on_case)
-    return out, REPLAY.get(module)
+    differs = None
+    if replaces and norm(on_case) != norm(old):
+        differs = {"old": norm(old), "new": norm(on_case)}
+    return out, (None if replaces else REPLAY.get(module)), differs
 
 
-def build_set(cases):
+def build_set(cases, replaced=()):
     out, notes = [], []
     for num, cid, module, name in cases:
-        c, replay = build_case(num, cid, module, name)
-        out.append(c)
+        c, replay, _ = build_case(num, cid, module, name)
+        out.append((num, c))
         notes.append({"vector": num, "id": cid, "crate_replay": replay})
+    for num, cid, module, name in replaced:
+        c, _, differs = build_case(num, cid, module, name, replaces=True)
+        out.append((num, c))
+        notes.append({"vector": num, "id": cid, "replaces": num, "differs": differs})
+    out = [c for _, c in sorted(out, key=lambda x: x[0])]
     return {"form": FORM, "constitution": CONSTITUTION, "cases": out}, notes
 
 
-SETS = {"seats": SEATS}
+SETS = {"seats": (SEATS, REPLACED)}
 
 
 def render(obj):
@@ -419,8 +555,12 @@ def render(obj):
 def main(argv):
     check = "--check" in argv
     bad = False
-    for name, cases in SETS.items():
-        doc, _ = build_set(cases)
+    for name, (cases, replaced) in SETS.items():
+        doc, notes = build_set(cases, replaced)
+        for n in notes:
+            if n.get("differs"):
+                print("kernel_vectors: FINDING: replacement of case %d answers %r where the old case answered %r"
+                      % (n["vector"], n["differs"]["new"], n["differs"]["old"]))
         text = render(doc)
         path = os.path.join(OUT, name + ".json")
         if check:

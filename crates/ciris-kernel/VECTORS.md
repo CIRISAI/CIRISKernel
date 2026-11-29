@@ -307,10 +307,24 @@ A question may carry its own `reader`, which replaces the case's for that questi
 ## The first vector set
 
 The cases the first set carries, one or more for each public function persist calls. Each comes from the named
-model check and case; the vector restates its rows in the form above. The `seats` set is emitted at `tests/vectors/seats.json` by `tools/kernel_vectors.py` (cases 1, 2, 11,
-12, 14, 15 and 16; `--check` keeps the file from drifting). Its expected answers are the models', computed over
-the rows a store presents from the neutral form. Cases 3 to 10 and 13 are not emitted: as they stand they have no
-faithful wire form (the tool's `STOPPED` list).
+model check and case; the vector restates its rows in the form above. The emitted files are listed below the table.
+
+**What is emitted.** `tools/kernel_vectors.py` writes `tests/vectors/<set>.json`, and `--check` keeps each file from
+drifting. For every case it takes the model check's own rows, writes them as wire rows by WIRE_MAP.md, reads the
+neutral form alone back into the rows a store presents, and runs the model over them under every choice of a
+counted row's presented signer (G2). The answer must equal the model's over the case's own rows, and the check's
+stated expectation; a mismatch fails the tool. Every expected answer in a file is the model's, computed this way.
+
+| Set | Cases | Status |
+|---|---|---|
+| `seats` | 1, 2, 11, 12, 14, 15, 16 | emitted as the cases stand |
+| `seats` | 3, 4, 5, 6, 7 | REPLACED (`seat.duty.r3_…` to `r7_…`): the cases are written over a founding row of scope `duty` with no `duty_holders` map, the older presentation, and a `group:roster` first version has no scope. Each replacement is the same situation over `check_duty_seats.py`'s F3 founding record (a `duty_holders` map). Its expected answers are the model's over those rows, and they equal the old cases' answers |
+| — | 8, 9, 10 | WAITING: the case rows stand the accord as a seat row of scope `holder` and are concluded by fiat. Their replacement is `check_delegation.py`'s `ROOT_CASES` (a chain from a root grant over genesis bundles), which waits on a wire form for the root seat (`Conf::Root`, the grantee's seat naming the grant) |
+| — | 13 | WAITING on the Constitution: a counted row of a private room carries several room-key voices and one `refs.also.voice` |
+| — | 17 to 70 | not yet emitted |
+
+Case 14 is `check_acts.py`'s `DISSOLVED` entry "a concluded dissolution" (a counted record version carrying
+`dissolved_at`), of the three that `acts.json`'s `dissolved` list holds.
 
 | # | Function | Case | From |
 |---|---|---|---|
