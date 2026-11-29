@@ -32,6 +32,7 @@ MODELS = os.path.join(ROOT, "models", "causal_kernel")
 OUT = os.path.join(ROOT, "crates", "ciris-kernel", "tests", "vectors")
 sys.dont_write_bytecode = True
 sys.path.insert(0, MODELS)
+sys.path.insert(0, os.path.join(ROOT, "models", "trust_root"))
 import seat as ST  # noqa: E402
 
 CK = ST.CK
@@ -632,6 +633,207 @@ def build_case(num, cid, module, name, replaces=False):
     return out, (None if replaces else REPLAY.get(module)), differs
 
 
+# ---- the root lane: cases 8 to 10, replaced by chains from a root grant (check_delegation.py's ROOT_CASES) -----------
+# A root grant to a PERSON, accepted under the person's GENESIS key (kid = iss = the grant's `to`): the crate's
+# root_seat compares the presented signer to the grant's key, so only this path seats in 0.5.0. No device-key case.
+def root_replacements():
+    M = importlib.import_module("check_delegation")
+    base = M.ROOT_CASES[0]
+    name0 = base[0]
+    unacc = [r if r["id"] != "rd1" else dict(r, cosigners=()) for r in base[3]]
+    chain, under, by = [], "rs", "uA"
+    for i in range(1, ST.DEPTH + 2):
+        k = "k%d" % i
+        chain.append(ST.offer("c%d" % i, by, k, "infra:detect", "room", "seat", (under,), under=under, sub=True,
+                              cosigners=(k,)))
+        by, under = k, "c%d" % i
+    depth_rows = [base[3][0], base[3][1]] + chain
+    kd, kn = "k%d" % ST.DEPTH, "k%d" % (ST.DEPTH + 1)
+    return M, [
+        (8, "seat.root.r8_grant_seats_grantee", "replaces 8 (a holder seat concluded by fiat, no wire form): the "
+         "counted grant seats its grantee; as check_delegation.py's ROOT_CASES %r" % name0, base),
+        (9, "seat.root.r9_hop_not_accepted", "replaces 9 (a holder seat concluded by fiat, no wire form): two consents, "
+         "a hop the delegate has not accepted; check_delegation.py's ROOT_CASES %r with rd1 unaccepted" % name0,
+         (base[0], base[1], base[2], unacc, [("uA", "infra", True), ("B", "infra:detect", False)])),
+        (10, "seat.root.r10_depth_cap", "replaces 10 (a holder seat concluded by fiat, no wire form): depth, the link "
+         "after the cap does not stand; a chain of %d hops under check_delegation.py's ROOT_CASES %r root seat"
+         % (ST.DEPTH + 1, name0),
+         (base[0], base[1], base[2], depth_rows, [(kd, "infra:detect", True), (kn, "infra:detect", False)])),
+    ]
+
+
+def root_forward(case, grants):
+    _n, bundles, rd, rows, asks = case[:5]
+    out_rows, objects, stmts, keys = {}, {}, [], {}
+    t = [0]
+
+    def now():
+        t[0] += 1000
+        return t[0]
+
+    def key(k, idt):
+        keys.setdefault(k, idt)
+
+    for b in bundles:
+        assert not b["prev"], "kernel_vectors: a later bundle is not written here"
+        ch = b["charter"]
+        scope = sorted(set(ch["duties"]) | {"infra:attest", "infra:serve"}
+                       | ({"sub_delegation"} if ch.get("sub_delegation") else set()))
+        if ch.get("sub_delegation") and set(ch["sub_delegation"]) != set(ch["duties"]):
+            raise SystemExit("kernel_vectors: a charter's sub_delegation for some duties only has no wire form (G29)")
+        for h in b["holders"]:
+            key(h, ["accord_holder"])
+            key(b["recovery"][h], ["accord_holder"])
+        for n in b["seats"]:
+            key(n, ["node"])
+        objects[b["id"]] = {"typ": "ceg-genesis-bundle/2", "author": None, "iat": b["iat"],
+                            "payload": {"version": b["version"] + 1, "asserted_at": ms(b["iat"] * 1000),
+                                        "family_key_id": b["family"],
+                                        "holders": iset(b["holders"]), "serve_nodes": iset(b["seats"]),
+                                        "charter": {"recovery_commitments": {"{identity:%s}" % h: {"$commitment": [b["recovery"][h]]}
+                                                                             for h in sorted(b["holders"])},
+                                                    "scope": {"$set": scope}}}}
+        for h, _iat in b["stmts"]:
+            stmts.append({"of": b["id"], "key": h, "as": "self"})
+    gname = None
+    for r in rows:
+        voices = (r["signer"],) + tuple(r.get("cosigners", ()))
+        if is_founding(r):
+            gname = r["id"]
+            for k in voices:
+                key(k, ["user"])
+            members = [{"key": ident(k), "joined_at": ms(1000)} for k in sorted(r["to"])]
+            out_rows[r["id"]] = {"row_type": "scores", "family": "group:roster", "sub": {"$group": r["id"]},
+                                 "authorship": "counted",
+                                 "payload": {"group_kind": "community", "group": {"$group": r["id"]}, "name": r["id"],
+                                             "version": 1, "members": {"$set": members}, "founded_at": ms(1000),
+                                             "nonce": {"$fill": {"byte": 7, "len": 32}},
+                                             "consensus_protocol": r.get("consensus_protocol", ST.DEFAULT_PROTOCOL),
+                                             "asserted_at": ms(now())}}
+            stmts += [{"of": r["id"], "key": k, "as": "self"} for k in voices]
+            for g in grants:                          # the grants, counted over the bundles, after the room exists
+                key(g["to"], list(g["identity"]))
+                out_rows[g["id"]] = {"row_type": "delegates_to", "family": "trust:.job:.version",
+                                     "dimension": "trust:confers:v1", "sub": ident(g["to"]), "authorship": "counted",
+                                     "payload": {"scope": {"$set": [g["duty"], "{group:%s}" % g["scope"]]},
+                                                 "asserted_at": ms(now())},
+                                     "refs": {"head": ref(g["bundle"], "object")}}
+                stmts += [{"of": g["id"], "key": h, "as": "self"} for h in g["signers"]]
+        elif r.get("conf") == "root":
+            g = next(x for x in grants if x["id"] == r["bundle"])
+            if r["signer"] != g["to"] or tuple(r["to"]) != (g["to"],):
+                raise SystemExit("kernel_vectors: a root seat not signed by its grantee has no 0.5.0 wire form")
+            # the grantee person's acceptance of the grant, under its genesis key (kid = iss = the grant's `to`)
+            out_rows[r["id"]] = {"row_type": "scores", "family": "membership:.stage",
+                                 "dimension": "membership:acceptance:v1", "sub": ident(g["to"]),
+                                 "authorship": "authored", "author": g["to"],
+                                 "payload": {"asserted_at": ms(now())}, "refs": {"answers": ref(g["id"])}}
+            stmts.append({"of": r["id"], "key": g["to"], "as": "self"})
+        elif r.get("conf") == "seat":
+            (k,) = r["to"]
+            key(r["signer"], ["user"]); key(k, ["user"])
+            sc = [r["scope"]] + (["sub_delegation"] if r.get("sub") else [])
+            out_rows[r["id"]] = {"row_type": "delegates_to", "family": "self:delegates_to", "sub": ident(k),
+                                 "authorship": "authored", "author": r["signer"],
+                                 "payload": {"scope": {"$set": sorted(sc)}, "cohort_scope": "community",
+                                             "community_id": {"$group": r["obj"]}, "asserted_at": ms(now())},
+                                 "refs": {"also": {"under": [ref(r["under"])]}}}
+            stmts.append({"of": r["id"], "key": r["signer"], "as": "self"})
+            if k in r.get("cosigners", ()):            # the delegate's second statement over the same payload
+                stmts.append({"of": r["id"], "key": k, "as": "self"})
+        else:
+            raise SystemExit("kernel_vectors: %s: no root-lane wire form written" % r["id"])
+    key_list = [{"name": k, "seed": n, "identity": k, "identity_type": keys[k], "kind": "genesis",
+                 "records": "minter_supplies"} for n, k in enumerate(sorted(keys), 1)]
+    reader = {"identity": None}
+    if rd is not None and rd.get("anchor"):
+        reader["anchor"] = {"bundle": ref(rd["anchor"], "object")}
+        if rd.get("acks"):
+            raise SystemExit("kernel_vectors: a reader's acknowledgements are not written here")
+    placement = {"groups": {gname: {"founding": {"group_kind": "community",
+                                                  "first_members": sorted(next(r for r in rows if is_founding(r))["to"]),
+                                                  "founded_at": ms(1000), "nonce": {"$fill": {"byte": 7, "len": 32}}}}}}
+    return {"keys": key_list, "placement": placement, "objects": objects, "rows": out_rows, "statements": stmts,
+            "reader": reader}
+
+
+def root_present(neutral, signer_pick=0):
+    import root as RT
+    voices = {}
+    for st in neutral["statements"]:
+        voices.setdefault(st["of"], []).append(st["key"])
+    idt = {k["name"]: tuple(k["identity_type"]) for k in neutral["keys"]}
+    bundles = []
+    for label, o in neutral["objects"].items():
+        p = o["payload"]
+        scope = set(p["charter"]["scope"]["$set"])
+        duties = tuple(sorted(scope - {"sub_delegation"}))
+        ch = {"duties": duties}
+        if "sub_delegation" in scope:
+            ch["sub_delegation"] = duties
+        rec = {k[len("{identity:"):-1]: v["$commitment"][0] for k, v in p["charter"]["recovery_commitments"].items()}
+        bundles.append(RT.bundle(label, p["family_key_id"], p["version"] - 1, tuple(x["$identity"] for x in p["holders"]["$set"]),
+                                 charter=ch, seats=tuple(x["$identity"] for x in p["serve_nodes"]["$set"]),
+                                 stmts=tuple((h, o["iat"]) for h in voices[label]), iat=o["iat"], recovery=rec))
+    grants, rows = [], []
+    for label, w in neutral["rows"].items():
+        p, refs = w["payload"], w.get("refs") or {}
+        vs = voices[label]
+        if w.get("dimension") == "trust:confers:v1":
+            toks = p["scope"]["$set"]
+            room = [x for x in toks if x.startswith("{group:")]
+            duty = [x for x in toks if not x.startswith("{group:")]
+            assert len(room) == 1 and len(duty) == 1
+            k = w["sub"]["$identity"]
+            grants.append(RT.grant(label, refs["head"]["label"], k, room[0][len("{group:"):-1], tuple(vs),
+                                   identity=idt[k], duty=duty[0]))
+        elif w["family"] == "group:roster":
+            i = signer_pick % len(vs)
+            to = tuple(m["key"]["$identity"] for m in p["members"]["$set"])
+            rows.append(ST.found(label, vs[i], to, {}, cosigners=tuple(vs[:i] + vs[i + 1:]),
+                                 consensus_protocol=p["consensus_protocol"]))
+        elif w.get("dimension") == "membership:acceptance:v1":
+            g = next(x for x in grants if x["id"] == refs["answers"]["label"])
+            # presented as the seat the grant gives: an Offer of the grant's duty over the grant's room, the grant as
+            # its bundle, for the grantee; its signer the statement's key (here the genesis key: kid = iss)
+            rows.append(ST.offer(label, vs[0], g["to"], g["duty"], g["scope"], "root", (), bundle=g["id"]))
+        elif w["family"] == "self:delegates_to":
+            k = w["sub"]["$identity"]
+            sc = p["scope"]["$set"]
+            duty = [x for x in sc if x != "sub_delegation"]
+            under = refs["also"]["under"][0]["label"]
+            rows.append(ST.offer(label, w["author"], k, duty[0], p["community_id"]["$group"], "seat", (under,),
+                                 under=under, sub="sub_delegation" in sc,
+                                 cosigners=tuple(v for v in vs if v != w["author"])))
+        else:
+            raise SystemExit("kernel_vectors: %s: no root-lane presentation" % label)
+    rd = neutral["reader"]
+    reader = RT.reader(anchor=rd["anchor"]["bundle"]["label"]) if "anchor" in rd else None
+    return bundles, reader, rows, grants
+
+
+def build_root_case(M, num, cid, label, case):
+    grants = list(case[5]) if len(case) > 5 else [M.GA]
+    on_case = M.root_answers(tuple(case[:5]) + (tuple(grants),))
+    neutral = root_forward(case, grants)
+    n_voices = max(len(v) for v in [[s_ for s_ in neutral["statements"] if s_["of"] == l] for l in neutral["rows"]])
+    for pick in range(n_voices):
+        bs, rd, rows, gs = root_present(neutral, pick)
+        got = M.root_answers((case[0], bs, rd, rows, case[4], tuple(gs)))
+        if got != on_case:
+            raise SystemExit("kernel_vectors: case %d (%s): the presented rows answer %r, the case's rows %r (pick %d)"
+                             % (num, cid, got, on_case, pick))
+    prose(neutral)
+    out = {"id": cid, "source": {"check": "models/causal_kernel/check_delegation.py", "case": label}}
+    out.update(neutral)
+    reader = neutral["reader"]
+    out["questions"] = [{"fn": "seat::Seats::stands", "subject": {"key": k, "scope": s, "obj": {"label": "room", "id": "row"}},
+                         "reader": reader, "expected": a} for (k, s, _), a in zip(case[4], on_case)]
+    want = [x for _, _, x in case[4]]
+    differs = None if on_case == want else {"expected": want, "model": on_case}
+    return out, differs
+
+
 def build_set(cases, replaced=()):
     out, notes = [], []
     for num, cid, module, name in cases:
@@ -642,6 +844,12 @@ def build_set(cases, replaced=()):
         c, _, differs = build_case(num, cid, module, name, replaces=True)
         out.append((num, c))
         notes.append({"vector": num, "id": cid, "replaces": num, "differs": differs})
+    if replaced:
+        M, roots = root_replacements()
+        for num, cid, label, case in roots:
+            c, differs = build_root_case(M, num, cid, label, case)
+            out.append((num, c))
+            notes.append({"vector": num, "id": cid, "replaces": num, "differs": differs})
     out = [c for _, c in sorted(out, key=lambda x: x[0])]
     return {"form": FORM, "constitution": CONSTITUTION, "cases": out}, notes
 
