@@ -281,7 +281,7 @@ signed both (CC 5.2). No member carries another member's signed row out. **prove
 `nothing_leaves`, `others_elsewhere_change_nothing`, `author_carries`, `same_room_unchanged`. The cost: a cut
 that names a row of another room waits until that row's signer carries it. What must not travel is proof of
 who said it or of who is in the room, which is section 7b. **measured** (`formal/derivation/placement_text.tsv` (parent repository)): no placement cell
-is empty. Of 189 families (the family model at the Constitution's `rc23` `bd4337d`, sha256 `9d49c2a7`, the final pin), 143
+is empty. Of 189 families (the family model at the Constitution's `rc23` `bd4337d`, sha256 `9d49c2a7`, the final pin; its formal run passed, 18 of 18; origin/rc23 is now at `e364439`, `bd4337d` plus a workflow-trigger change, nothing vendored changed), 143
 take the one default, the scope each row carries with the audience CC 5.2 gives it, and 46 are pinned by the CC
 table, four of them (custody, duty, ownership, stream:head) placed at the scope of the row they follow. None is
 left undecided. **run**

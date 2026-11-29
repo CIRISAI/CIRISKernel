@@ -368,7 +368,7 @@ it with the reference's own tables.
 | `window_secs`, `window_class` | `secs`; the class must give the same length; `0` is refused, `NoWindow`. A length the caller's instant type `T` cannot hold is refused (`window_secs`, `Unknown`): a refusal of the crate alone, as `window.py` has no instant type |
 | `at_window`, `landed_means`, `refused_means`, `family`, `cc_ref`, `model`, `status`, `note` | carried; no spec cell (`at_window` is the text's description; the two `_means` say what a leaf means for the row) |
 
-At policy pin 85750784 (CIRISConstitution 0e80f21) eight rows give a table: `default_content`, `default_standing`,
+At policy pin 85750784 (CIRISConstitution `rc23` `bd4337d`; the policy table is byte-identical to 0e80f21's) eight rows give a table: `default_content`, `default_standing`,
 `default_irreversible`, `community_invite`, `self_roster_add`, `self_roster_evict`, `moderation_action` and
 `moderation_overturn`. `accord_halt` is refused on its `local` concluder.
 

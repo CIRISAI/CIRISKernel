@@ -259,5 +259,10 @@ fn a_chain_of_lone_removals_is_read_in_time() {
     assert_eq!(sorted_ids(&q.roster(&obj_named(&rows, "g"))), ch.at("roster").strs());
     let secs = t.elapsed().as_secs_f64();
     eprintln!("  a chain of {} lone removals: {secs:.2} s", ch.at("n").i());
-    assert!(secs < 20.0, "{secs:.1} s for the chain");
+    // a wall-clock bound: it holds on an idle machine. The planted-break run (tools/kernel_crate_plants.sh) sets
+    // KERNEL_NO_TIME_BOUND, since it runs many copies at once, and a plant must be caught by a wrong answer, never
+    // by a slow machine
+    if std::env::var_os("KERNEL_NO_TIME_BOUND").is_none() {
+        assert!(secs < 20.0, "{secs:.1} s for the chain");
+    }
 }

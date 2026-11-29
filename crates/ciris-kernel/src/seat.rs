@@ -1842,7 +1842,7 @@ fn affiliation_path<R: SeatRow, S: CutSpec<R>>(p: &Past<'_, '_, R>, law: &SeatLa
     }
 }
 
-/// [`affiliation_path`] for row `i` of the set `seats` is built on, read over that row's own past.
+/// `affiliation_path` for row `i` of the set `seats` is built on, read over that row's own past.
 pub fn affiliation_path_at<R: SeatRow, S: CutSpec<R>>(seats: &Seats<'_, '_, R, S>, i: usize) -> bool {
     let c = seats.c();
     let g = &c.g;

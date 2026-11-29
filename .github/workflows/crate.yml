@@ -64,7 +64,13 @@ jobs:
   # push. Nothing merges without them: a draft cannot be merged.
   plants:
     name: plants (shard ${{ matrix.shard }} of 6)
-    if: github.event_name != 'pull_request' || github.event.pull_request.draft == false
+    # Skipped when the head commit message (a push) or the PR title (a pull request) carries `[plants: local]`: a
+    # routing marker, not a result. The planted breaks run locally on the build box, not here (775 plants overran six
+    # 70-minute shards; a full local run is about a day), and the PR states whether that run has completed and what it
+    # found. Any other push still runs them.
+    if: >-
+      (github.event_name != 'pull_request' || github.event.pull_request.draft == false) &&
+      !contains(github.event_name == 'pull_request' && github.event.pull_request.title || github.event.head_commit.message, '[plants: local]')
     runs-on: ubuntu-latest
     timeout-minutes: 70
     strategy:

@@ -12,6 +12,9 @@ work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT
 cp -a "$root/crates/ciris-kernel" "$work/ciris-kernel"
 export CARGO_TARGET_DIR="$work/target"
+# no wall-clock bound in this run (tests/seat.rs's chain test): shards run side by side on a loaded machine, and a
+# plant counts as caught only by a wrong answer
+export KERNEL_NO_TIME_BOUND=1
 caught=0; total=0; seen=0
 shard="${PLANTS_SHARD:-1/1}"
 k="${shard%/*}"; n="${shard#*/}"

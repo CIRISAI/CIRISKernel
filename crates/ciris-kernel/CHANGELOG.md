@@ -1,6 +1,133 @@
 # Changelog — ciris-kernel
 
-## Unreleased
+## [0.5.0]
+
+**What 0.5.0 is.** The kernel now decides who holds what over a room, and how a row counts, from rows alone.
+No stated instant decides a verdict, and the host clock decides none.
+
+- **The seat model.** Every seat is two consents. A seat ends by ancestry, never by an instant. Counted acts name the
+  newest counted changes in their own past (heads H1 to H8). Rule 5 holds on every counted act. Families,
+  infrastructure communities (M of N), affiliations with officers, and lone duty acts (quarantine, slashing,
+  takedown, reconsideration) are all read by one seat walk.
+- **Persons.** Every count is a count of persons. A person is named by its self roster's genesis key, and its other
+  live keys are its devices (`seat::Persons`). Officers are counted by person too.
+- **The key view.** Every count's voices step reads the key view first: a dead key is out, and only then are the
+  living keys mapped to persons (`CutSpec::key_view`, `key_end::counts_by`).
+- **Windows from the policy table.** A window's rule is read from the pinned governance policy table
+  (`window::spec_from_policy`). The table's cells decide the opener, the base, the count and the leaves.
+- **The consent peer set.** A `consent:replication:v1` grant moves the classes it names to one peer, and nothing else
+  (`consent::in_force`, `peer_set`, `may_send`, `replication_set`).
+- **The election close.** An election closes on rows. Its seating is read by C1 to C5 at the reader's line
+  (`seat::election_closed`).
+- **The wire map and 70 vectors.** `WIRE_MAP.md` maps every row-view field to its `ceg-row/2` source. `VECTORS.md`
+  states 70 neutral cases, each with its rows, its query and its expected answer, for Verify to mint.
+
+**BREAKING for adopters.** "Adopting 0.5.0 from 0.2.2" below lists every change. In brief:
+
+- New required trait methods: `SeatRow::word`, and `SeatRow::consensus_protocol` in practice (with `None`, no room
+  has a protocol). There are new traits: `Dated`, `TrustRow`, `RootBundle`, `RootGrant`, `RootView`, `StandingRow`,
+  `ConsentRow`, `AudienceRow`, `KeyView`.
+- Enum changes an exhaustive `match` must add. `SeatKind` gains `Decline` and the four lone-act kinds; there is no
+  `Countersign`, because a countersign is a voice on the act's own row. `Policy` and `RoomProtocol` lose
+  `SelfAdmit`, since open admission is cut for 1.0.
+- Struct changes: `SeatLaw` gains `acts`, `kinds` and `removal_floor`. `window::PolicyRow` gains the table's new
+  cells. `head::Entry` gains `at`.
+- Removed: `trust::honours`, `charter::read_licence`, `SeatRow::consent_one`, `SeatRow::merge_duties`.
+- Keys: `seat::registered_ends` takes `rotated`, so a retired key's registered self-unseat is no end (review-48's
+  r110, r114). `seat::Persons::over` takes the key view, so no person map silently misses a key-lane revocation
+  (r108); `key_end::none()` names the view for an adopter with no key lane. `consent::Reading` is required.
+- Owners come from concluded rows only (review-53's r116 K2 class): a holder's keys merge only through a concluded
+  recovery or a concluded rotation its old key signs. A row that concludes nothing (a junk `rotates` or
+  `recovers`) merges no keys, so it cannot capture another holder's seat.
+- The device-stolen remedy is the self roster's two one-target acts: its eviction of the stolen key, and its void
+  of the thief's rotation (removing the rotated-to key, citing the rotation). They may be signed together or in
+  either order.
+- Consent's withdrawer: any live device of the granting person may withdraw its grants (`consent::may_withdraw`),
+  and the end of a device key as the person's (an eviction, or a `registered` revocation concurrent with the
+  withdrawal) cuts a withdrawal standing on it.
+- Presentation rules that change answers with no error: the heads H1 to H8, the reader's line (`for_reader`), the act
+  binding, the closed protocol set, persons over keys, the key view, and real rows only.
+- A row cites by `cites()` exactly one row (a reconsideration its notice, a lift its act). A quarantine release names
+  its withhold by `target()`.
+
+**Stated residuals.** Each is a case. No rule can close them, because the rows do not show them.
+
+- **One or two keys.** A self roster's evicted key is no voice of its own eviction. So a roster whose only live key
+  is its genesis key cannot evict that key, and a two-key roster evicts only by the lone path, when the other key
+  is silent through the window. A person with one key whose key is stolen and then revoked has no other device to
+  withdraw with.
+- **The lone-add entrenchment** (CC 3.3.6.4, in the Constitution's words): "a holder of one key of three that adds a
+  key while one other is silent holds half the roster, and no count or lone path removes it".
+- **The unlinked-keys residual.** Two keys one person keeps unlinked, in no shared roster, are two persons to every
+  rule. Persons are read in the act's own past: a binding written alongside the act or after it does not make an
+  outside voice (an outside countersign included) the person's own.
+- **A fresh reader holding rivals waits.** One self roster per identity is read by the reader's line. A reader whose
+  line takes up neither rival founding, or both, reads no person through them and waits.
+- **The election close.** A holder that lays a seat down twice, once stale and once current, with the election
+  citing the stale one: a reader that acknowledged a head between them sees an empty seat until it acknowledges
+  the election's seating, and then it converges.
+- **One batch at one head** (counted acts). A reader at g, whose line holds only g or a change at g, reads the same
+  voices' duty conferrals at g as one batch until it acknowledges anything newer than g or holds any later row by the
+  signers.
+- **One key's concurrent lone conferrals** (the Constitution's batch ruling of 2026-11-29: one key's concurrent lone
+  conferrals over one group are one batch, for every seat a lone key may confer, none growth against another, each
+  read at the head it names). In the Constitution's words: "a lone holder's concurrent conferrals are not judged
+  against each other until the room's next counted change"; it is closed for a reader by that change once
+  acknowledged, and for every reader holding a later row of the signer at a newer head.
+- **A rotation beside a sibling (the trust root).** In the Constitution's words: "a routine rotation on one tip,
+  beside a sibling that keeps the old key, is read as a cut: the siblings are contested and readers stay at the fork
+  point, the holder under its old key, until a bundle names both; the fold of those tips names holders by key and
+  would seat neither of the rotated holder's keys". Fixed first in 0.5.1 (CIRISVerify #371).
+- **The FD1 split** (r103). The signer's own concurrent regrants, each naming one fork, settle nothing (the fold
+  fails closed). The next regrant naming both does.
+
+**Undecided cells.**
+
+- Family placement: 189 families, 143 on the default and 46 pinned by the table, 0 undecided. The pin is final:
+  CIRISConstitution `rc23` `bd4337d` (policy pin 85750784; `governance_policy.json` sha256 8014d6cb…ac29b;
+  `family_model.json` sha256 9d49c2a7d197cb95310165ca8052732c6c274b27e09e61da3d43dae6dce66bcc; the acts table at 50
+  rows). bd4337d's formal run passed, 18 of 18. origin/rc23 is now at e364439, bd4337d plus a workflow-trigger change;
+  nothing vendored changed.
+- The policy table (pin 85750784): four families carry `unstated` cells.
+  - `custodian_replace`, `affiliation_member_action` and `cosigned_act` have an unstated counted voice; the first
+    two also have an unstated `counted_at`.
+  - `poll` has an unstated opener, `opener_says` and answer words.
+  - The seat law (`tables::law_from_tables`) reads only a family's enact cell. So the three counted families take
+    their counts from the table: `custodian_replace` and `affiliation_member_action` at least 2 of 2, and
+    `cosigned_act` under the room's declared protocol. `poll` has no count (`NotACount`). The unstated voice cell is
+    not read there, and no fallback is stated. A count reads voices by person through `seat::Persons`, not from
+    this cell. `cosigned_act` and `affiliation_member_action` are read with the voices the Constitution's rulings
+    give (the body's deciding seats under its protocol; one officer and one eligible outside key), pending those
+    cells in the policy table; `custodian_replace` is held shut. The cells go into the table with the text after
+    the tag.
+  - `window::spec_from_policy` gives none of the four a window table. Each is refused by its kind (`not_a_window`:
+    cosigned and tally rows give no window table even with every cell stated), and also on its unstated cells. So
+    the unstated cells block nothing in the window path today. A poll is not in this tag, and the adopter holds it
+    shut.
+- Where the crate answers `Undecided`, re-ask once the row it names is held.
+
+**Cost.** A chain of lone removals is read in polynomial time but heavily: about 13 s for a chain of 32 in release
+(`tests/seat.rs`'s chain test; its wall-clock bound is skipped where `KERNEL_NO_TIME_BOUND` is set, as the planted
+breaks set it). A memo for it (the cut, or `out_of_force` per removal, kept by the row and its past) is a 0.5.1 item.
+
+**Planted breaks, stated honestly.** Every Python model check's planted breaks ran in `./check.sh` on this head and all were caught (630 of 630, over the 28 checks that plant breaks; TLC's 9 specs each with its plant caught; the Lean proofs' plant caught). The
+crate's 775 planted breaks (`tools/kernel_crate_plants.sh`) were NOT run to completion on this head before the tag:
+a full run is about a day on the build box. They run after the tag, and any plant not caught is reported and fixed in
+0.5.1. The PR title's `[plants: local]` is a routing marker (the planted breaks run locally on the build box, not in
+CI); it claims no result. Two new crate plants were each run alone and caught: "one_batch read as duty-only" (its unit test,
+`seat::tests::one_keys_concurrent_lone_conferrals_are_one_batch`, fails with it) and "the gate memo kept without the
+row's past" (its order test, `seat::tests::the_gate_memo_answers_per_past_in_either_order`, fails with it, and nothing else does).
+
+**Retired planted breaks**, each with its reason stated where it was:
+- `cut_keeps_voided` (`check_trust_rows.py`, and its crate twin): the lane's cut and the reader's Seats voids both
+  read `Seats.stale`, and either alone refuses E6 (both planted, E6 is honoured), so no case decides the judged
+  rows' void alone.
+- `registered_unconcluded_counted` (`check_key_view.py`, and its crate twin): the seat lane's revocation is the key's
+  lone act, and a lone unseat by the key of its own seat concludes on its word, so no unconcluded one is left to
+  count.
+
+### The changes in detail
+
 
 **A retired key's revocation and a revoked key's rotation** (review-48's r110 and r114). `seat::registered_ends` takes
 `rotated` (**BREAKING**): a registered self-unseat of a key of which a concluded rotation is held is no end (RK2), as a
