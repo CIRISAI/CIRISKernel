@@ -232,7 +232,7 @@ def forward(module, case, rows):
                     or (by[e]["kind"] == "unseat" and k in by[e].get("to", ())))]
                 last = [e for e in ends if not any(e in up(by, o) for o in ends if o != e)]
                 arefs = {"answers": ref(p)}
-                if last:
+                if last and found.get("membership") != "private":   # a private room has no returning member (ruled)
                     arefs["also"] = {"cites": refset(last)}
                 emit(a, {"row_type": "scores", "family": "membership:.stage", "dimension": "membership:acceptance:v1",
                          "sub": ident(k), "authorship": "authored", "author": k,
