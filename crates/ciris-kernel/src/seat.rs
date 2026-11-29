@@ -8255,6 +8255,42 @@ mod tests {
         b
     }
 
+    /// The one authority gate's kept answer is per row AND per past as read (windows-rows' read of fd0c6d5): one
+    /// cache serves readings over sub-sets where a row's past differs, so the answer must not depend on which
+    /// reading filled the cache first. A lone duty act by 1: over the full past (2 laid its duty down) 1 is the lone
+    /// holder and the gate passes; over the past without the lay-down 1 and 2 hold it and the gate refuses. Read in
+    /// both orders over one cache, each reading answers as a fresh one does.
+    #[test]
+    fn the_gate_memo_answers_per_past_in_either_order() {
+        let law = SeatLaw::default();
+        let mut f = row(0, vec![], 1, SeatKind::Offer);
+        f.to = vec![1, 2];
+        f.cosigners = vec![2];
+        f.scope = Some("duty".into());
+        let mut w = row(20, vec![0], 2, SeatKind::Withdraw);
+        w.target = Some(0);
+        let mut r = row(30, vec![0, 20], 1, SeatKind::Offer);
+        r.to = vec![3];
+        r.scope = Some("duty".into());
+        let rows = [f, w, r];
+        let g = crate::graph::Graph::new(rows.iter());
+        let ix = |id: u32| g.idx(&id).unwrap();
+        let mut full = vec![ix(0), ix(20)];
+        full.sort();
+        let sub = vec![ix(0)];
+        let gate = |anc: &[usize], cache: &MembersAt<T>| {
+            let p = Past::new(&g, ix(30), anc);
+            let by: BTreeMap<&u32, &T> = p.rows().map(|q| (q.id(), q)).collect();
+            authority_gate(&law, &NoCut, &rows[2], &p, &by, Some(cache), true)
+        };
+        let (a_full, a_sub) = (gate(&full, &MembersAt::default()), gate(&sub, &MembersAt::default()));
+        assert_ne!(a_full, a_sub, "the two pasts must answer differently for the test to bite");
+        let one = MembersAt::default();
+        assert_eq!((gate(&full, &one), gate(&sub, &one)), (a_full, a_sub), "full then sub over one cache");
+        let two = MembersAt::default();
+        assert_eq!((gate(&sub, &two), gate(&full, &two)), (a_sub, a_full), "sub then full over one cache");
+    }
+
     /// The one owner reading: one binding gives its owner; a re-binding (a binding with the earlier one in its
     /// past) moves the owner; two concurrent bindings are two owners, none (the consent cases in check_consent.py
     /// read the same rule through `seat.Seats.owner`).
