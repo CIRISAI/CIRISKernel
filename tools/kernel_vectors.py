@@ -39,6 +39,21 @@ CK = ST.CK
 FORM = "ciris-kernel-cases/1"
 CONSTITUTION = "CIRISConstitution rc23-next d5d42bf"
 DAY_MS = 86400000
+SUPPLIED_UNTIL_MS = 90 * DAY_MS          # a TEST CONSTANT (VECTORS.md): a node or agent key's record ends here
+PROPOSAL_MS = 30 * DAY_MS                 # a proposal's expires_at, after its own asserted_at
+NONCE = {"$fill": {"byte": 7, "len": 32}}
+
+
+def placement_of(rows):
+    """The placement's founding inputs, read from each first group:roster version's own payload (one source)."""
+    groups = {}
+    for w in rows.values():
+        if w["family"] == "group:roster" and w["row_type"] == "scores" and "head" not in (w.get("refs") or {}):
+            p = w["payload"]
+            groups[p["group"]["$group"]] = {"founding": {
+                "group_kind": p["group_kind"], "first_members": sorted(m["key"]["$identity"] for m in p["members"]["$set"]),
+                "founded_at": p["founded_at"], "nonce": p["nonce"]}}
+    return {"groups": groups}
 
 # ---- the cases of the "seats" set -------------------------------------------------------------------------------
 # (vector number, id, check module, case name)
@@ -184,7 +199,7 @@ def forward(module, case, rows):
              "members": {"$set": members}, "founded_at": ms(found_at),
              "consensus_protocol": found.get("consensus_protocol", ST.DEFAULT_PROTOCOL), "asserted_at": ms(at)}
         if version == 1:
-            p["nonce"] = {"$fill": {"byte": 7, "len": 32}}
+            p["nonce"] = NONCE
             dh = dict(r.get("duty_holders") or ())
             if dh:
                 p["duty_holders"] = {d: iset(ks) for d, ks in sorted(dh.items())}
@@ -226,7 +241,7 @@ def forward(module, case, rows):
                          "sub": ident(k), "authorship": "authored", "author": vs[0],
                          "payload": {"group_kind": gkind, "group": {"$group": gname},
                                      "subject_key_ids": iset([k]), "asserted_at": ms(now()),
-                                     "expires_at": ms(t[0] + 30 * DAY_MS)},
+                                     "expires_at": ms(t[0] + PROPOSAL_MS)},
                          "refs": dict(refs)}, (vs[0],))
                 # a returning member's acceptance cites the end of its own last stay (the ruling): its consent to a
                 # new stay follows its own end in what it signs
@@ -324,7 +339,7 @@ def forward(module, case, rows):
             emit(r["id"], {"row_type": "scores", "family": "key:record", "sub": ident(k), "authorship": "authored",
                            "author": k, "payload": dict({"key": {"$cose_key": k}, "identity_type": {"$set": idt},
                                                          "asserted_at": ms(now())},
-                                                        **({"valid_until": ms(90 * DAY_MS)} if "agent" in idt else {}))},
+                                                        **({"valid_until": ms(SUPPLIED_UNTIL_MS)} if "agent" in idt else {}))},
                  (k,))
         elif r["kind"] == "offer" and r.get("scope") == "owner" and r.get("conf") == "self":
             (owner,) = r["to"]
@@ -390,8 +405,7 @@ def forward(module, case, rows):
     for n, k in enumerate(sorted(persons.values()), len(names) + 1):
         key_list.append({"name": k, "seed": n, "identity": k, "identity_type": ["user"], "kind": "genesis",
                          "records": "minter_supplies"})
-    placement = {"groups": {gname: {"founding": {"group_kind": gkind, "first_members": sorted(found["to"]),
-                                                  "founded_at": ms(1000), "nonce": {"$fill": {"byte": 7, "len": 32}}}}}}
+    placement = placement_of(out_rows)
     return {"keys": key_list, "placement": placement, "rows": out_rows, "statements": stmts,
             "reader": {"identity": None}}
 
@@ -617,7 +631,7 @@ def covered(c):
     for k in kinds.values():
         if k["records"] == "minter_supplies":
             idt = set(k["identity_type"])
-            end = 90 * DAY_MS if (idt & {"node", "agent"} and k["kind"] != "room") else None
+            end = SUPPLIED_UNTIL_MS if (idt & {"node", "agent"} and k["kind"] != "room") else None
             if "supplied_until" in k:
                 end = k["supplied_until"]["$ms"]
             recs.setdefault(k["name"], []).append((0, end))
@@ -626,6 +640,20 @@ def covered(c):
         at = w["payload"]["asserted_at"]["$ms"]
         assert any(a <= at and (u is None or at < u) for a, u in recs.get(st["key"], ())), \
             "%s: %s signs at %d, outside every record of its key %r" % (st["of"], st["key"], at, recs.get(st["key"]))
+
+
+def founding_agrees(c):
+    """For every group: the placement's founding inputs equal its first group:roster version's members of the same
+    names, founded_at included; and every object's iat is floor(asserted_at / 1000)."""
+    firsts = placement_of(c["rows"])["groups"]
+    assert set(firsts) == set(c["placement"]["groups"]), "the placement's groups are not the first versions'"
+    for g, f in c["placement"]["groups"].items():
+        assert f == firsts[g], "group %s: the placement's founding inputs differ from its first version's" % g
+    for label, o in c.get("objects", {}).items():
+        assert o["iat"] == o["payload"]["asserted_at"]["$ms"] // 1000, "%s: iat is not floor(asserted_at / 1000)" % label
+    for label, w in c["rows"].items():
+        if w.get("dimension") == "membership:proposal:v1":
+            assert w["payload"]["expires_at"]["$ms"] == w["payload"]["asserted_at"]["$ms"] + PROPOSAL_MS
 
 
 def build_case(num, cid, module, name, replaces=False):
@@ -648,6 +676,7 @@ def build_case(num, cid, module, name, replaces=False):
                              % (num, cid, norm(got), norm(on_case), pick))
     prose(neutral)
     covered(neutral)
+    founding_agrees(neutral)
     gname = next(iter(neutral["placement"]["groups"]))
     src = "models/causal_kernel/%s.py" % module
     label = ("replaces %d (older presentation, no wire form): %s; over check_duty_seats.py's F3 founding record"
@@ -714,8 +743,9 @@ def root_forward(case, grants):
             key(b["recovery"][h], ["accord_holder"])
         for n in b["seats"]:
             key(n, ["node"])
-        objects[b["id"]] = {"typ": "ceg-genesis-bundle/2", "author": None, "iat": b["iat"],
-                            "payload": {"version": b["version"] + 1, "asserted_at": ms(b["iat"] * 1000),
+        at = b["iat"] * 1000
+        objects[b["id"]] = {"typ": "ceg-genesis-bundle/2", "author": None, "iat": at // 1000,
+                            "payload": {"version": b["version"] + 1, "asserted_at": ms(at),
                                         "family_key_id": b["family"],
                                         "holders": iset(b["holders"]), "serve_nodes": iset(b["seats"]),
                                         "charter": {"recovery_commitments": {"{identity:%s}" % h: {"$commitment": [b["recovery"][h]]}
@@ -730,14 +760,15 @@ def root_forward(case, grants):
             gname = r["id"]
             for k in voices:
                 key(k, ["user"])
-            members = [{"key": ident(k), "joined_at": ms(1000)} for k in sorted(r["to"])]
+            fat = now()
+            members = [{"key": ident(k), "joined_at": ms(fat)} for k in sorted(r["to"])]
             out_rows[r["id"]] = {"row_type": "scores", "family": "group:roster", "sub": {"$group": r["id"]},
                                  "authorship": "counted",
                                  "payload": {"group_kind": "community", "group": {"$group": r["id"]}, "name": r["id"],
-                                             "version": 1, "members": {"$set": members}, "founded_at": ms(1000),
-                                             "nonce": {"$fill": {"byte": 7, "len": 32}},
+                                             "version": 1, "members": {"$set": members}, "founded_at": ms(fat),
+                                             "nonce": NONCE,
                                              "consensus_protocol": r.get("consensus_protocol", ST.DEFAULT_PROTOCOL),
-                                             "asserted_at": ms(now())}}
+                                             "asserted_at": ms(fat)}}
             stmts += [{"of": r["id"], "key": k, "as": "self"} for k in voices]
             for g in grants:                          # the grants, counted over the bundles, after the room exists
                 key(g["to"], list(g["identity"]))
@@ -778,9 +809,7 @@ def root_forward(case, grants):
         reader["anchor"] = {"bundle": ref(rd["anchor"], "object")}
         if rd.get("acks"):
             raise SystemExit("kernel_vectors: a reader's acknowledgements are not written here")
-    placement = {"groups": {gname: {"founding": {"group_kind": "community",
-                                                  "first_members": sorted(next(r for r in rows if is_founding(r))["to"]),
-                                                  "founded_at": ms(1000), "nonce": {"$fill": {"byte": 7, "len": 32}}}}}}
+    placement = placement_of(out_rows)
     return {"keys": key_list, "placement": placement, "objects": objects, "rows": out_rows, "statements": stmts,
             "reader": reader}
 
@@ -853,6 +882,7 @@ def build_root_case(M, num, cid, label, case):
                              % (num, cid, got, on_case, pick))
     prose(neutral)
     covered(neutral)
+    founding_agrees(neutral)
     out = {"id": cid, "source": {"check": "models/causal_kernel/check_delegation.py", "case": label}}
     out.update(neutral)
     reader = neutral["reader"]
