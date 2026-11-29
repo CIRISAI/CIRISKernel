@@ -74,8 +74,9 @@ STOPPED = {
     8: "a seat row of scope `holder` stands for the accord, whose roster is a genesis bundle (an object), and the "
        "check concludes every row by fiat; the replacement (ROOT_CASES) waits on a wire form for the root seat",
     9: "the same", 10: "the same",
-    13: "a counted row of several room-key voices cannot name each voice's roster in its one refs.also.voice "
-        "(with the Constitution)",
+    13: "waits on CC: a private room's founding record is signed by room keys, and a group:roster first version "
+        "carries no refs, so it cannot name its proposer's voice head (the 0.5.0 ruling's one refs.also.voice); the "
+        "model case gives no voice any key roster and no room key a person",
 }
 # The crate test that replays the same model case, where one does.
 REPLAY = {
