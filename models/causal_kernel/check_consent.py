@@ -511,13 +511,14 @@ def run_case(name, rows, asks, plant=None, arrive_all=True):
 
 def readings(S, rows, reader):
     """The readings the crate takes from the caller (consent::Reading), as the model reads them, for every row and
-    key of a case: `voiced` [row, signer] where the key view counts the signer's signature on a concluded grant or
-    announcement; `persons` "key|row|0" the person map over the row's past, "key|row|1" with the row (seat.rep_of;
-    none left out); `owners`
+    key of a case: `voiced` [row, signer] where the key view counts the signer's signature on a concluded grant,
+    announcement or withdrawal (the person arm of may_withdraw reads the withdrawal's own signature); `persons`
+    "key|row|0" the person map over the row's past, "key|row|1" with the row (seat.rep_of; none left out); `owners`
     "key|row|0" over the row's past, "key|row|1" with the row, "key||1" over every held row (seat.Seats.owner; none
     left out)."""
     kv = C.key_view(S, reader)
-    voiced = sorted([q["id"], q["signer"]] for q in S.Cs if q["kind"] in ("grant", "announce") and kv(q["id"], q["signer"]))
+    voiced = sorted([q["id"], q["signer"]] for q in S.Cs
+                    if q["kind"] in ("grant", "announce") + C.ENDS and kv(q["id"], q["signer"]))
     keys = sorted({r["signer"] for r in rows} | {r["peer"] for r in rows if r.get("peer")}
                   | {k for r in rows for k in r.get("to", ())} | {k for r in rows for k in r.get("cosigners", ())})
     persons, owners = {}, {}
