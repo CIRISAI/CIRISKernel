@@ -540,6 +540,54 @@ past. It is, in general:
 Below, **beyond** marks what a function reads outside that set: a table, a closure, an instant, a view the store
 builds. A row left out of the set is not an error the crate can see: the answer is then the answer over fewer rows.
 
+### 8.1 Which rule concludes a row, and in what order (A6)
+
+One wire row can be read by several views (a counted removal is a seat row and may open a window; a key record is a
+key-lane row and a seat row). A store concludes in three passes, each over the rows it presents to that pass, and a
+row presented to two passes is concluded by each (read from the code: `tests/key_view.rs` 49-116 builds them so;
+`tests/seat.rs` 24-25; `tests/key_person.rs` 95):
+
+| Pass | Rows | Conclusion rule | Code |
+|---|---|---|---|
+| 1. The key lane | every `key:record`, `key:revocation`, self-roster row (`identity:occurrence`, its revocation), and every seat row whose signatures are judged, in ONE causal order | `key_end::conclude_rule_with_seat` (a first record, a renewal naming its own key's record, a rotation whose old-key instant the old record covers and with no self-unseat of the old key in its past; every other row concludes here, so the seat lane decides it): `layers::conclude(kept(rows), conclude_rule_with_seat, None)`; `key_end::conclude_rule` for a store with no seat lane | `key_end.rs` 113, 155; `tests/key_view.rs` 85, 142 |
+| 2. The counts final by acknowledgement | the seat rows, concluded with NO key view | the pass-3 rule with a spec whose `key_view` is `None`; then `seat::final_by_ack` over that result gives `KeyReading::final_` | `seat.rs` 6147; `tests/key_view.rs` 100-102 |
+| 3. The seat lane | the seat, window and content rows of the object | `window::rule_why` FIRST: `Some(..)` for a window row (an opener that is also an offer or an unseat is concluded by both the window's and the seat's rule inside it), `None` for any other row, which is then concluded by `seat::seat_rule_why` with the spec carrying the key view (`CutSpec::key_view` = a `KeyReading` over pass 1 with pass 2's `final_`) and the trust root (`CutSpec::trust_root`) where a root seat or a recovery widening is read; `seat::conclude` is the same with a members cache | `window.rs` 569-588; `seat.rs` 6648-6672, 6775; `tests/seat.rs` 24-25 |
+| (separately) consent | the consent rows (grants, withdrawals, announcements) | `consent::conclude_rule` (a grant when well formed; a withdrawal when it names a concluded grant; every other row concludes here and the caller's own rule decides it) | `consent.rs` 145 |
+
+Not decided by the code: which raw row goes to which pass (classification into a family is the caller's, section 6),
+and how a store merges the passes' conclusions for a row read by two. A row a pass does not read concludes there
+(`true`); a row concludes for the store only where every pass that reads it concludes it.
+
+### 8.2 Rows to present, per function (A7)
+
+Selectors are over (object `o`, the signer keys `K` of the rows selected, the reader `rd`, the family). "All of `o`"
+means every held row whose object, `group`, `community_id` or `family_id` is `o`, its founding versions and every
+later version, and every row they name, concurrent rows included. **Omission caught by** names the emitted vectors
+(`tests/vectors/seats.json`) whose answer changes when every presented row of that class is left out (measured:
+`tools/kernel_vectors.py`'s cases, each class removed in turn from the presented rows); "none" is a negative case to
+add.
+
+| Function (code) | (i) Rows to present | (ii) Concluded by | (iii) Re-ask when | Omission caught by |
+|---|---|---|---|---|
+| `seat::Seats::new`, `for_reader`, `holders`, `roster`, `one`, `stands`, `tips_fold`; `seat_rule_why` (`seat.rs` 3067, 3074, 6663) | all of `o` (group:roster versions, widenings, removals, resignations, acceptances and the proposals they answer, conferrals and their acceptances, withdrawals, receipts, election rows); for each key in `K`, its key-lane rows (pass 1); with `rd`, every row `rd` signed or cosigned over `o` (H6, the kernel's ruling label); a root seat or recovery widening adds the root lane (`Root::in_force` row below) | pass 3 (`seat_rule_why` through `window::rule_why`) over pass 1's key view | `seat_rule_why` returns `Err(Wait(x))`: when `x` is held; `Held::lacks(id)` lists the unheld names of a waiting row (`held.rs` 665); `Ok(false)` with all held re-reads only when a new row of the selector set arrives (a root seat's `false` is re-read when its grant or room lands) | group:roster: 1, 2, r3-r7, 11-16; widening: r4, r7, 11-13, 15, 16; acceptance: r4, r7, r8-r10, 11-13, 15, 16; proposal: r4, r7, 11-13, 15, 16; removal: r6, 13; resignation: r5, r7; self:delegates_to: r4-r6, r8, r10; trust:confers: r8-r10; key:record: 13 only; **owner binding: none** |
+| the key view: `key_end::KeyReading`, `counts_by`, `counts_for`, `live`, `retained` (`key_end.rs` 222, 379, 477) | for each key in `K` (every signer and cosigner of the rows a count reads): every `key:record` (first, renewals, rotations, each by its resolved target), every `key:revocation`, the self-roster evictions; the seat rows whose signatures are judged; with `rd` its own rows; the receipts of every count (for `final_`) | pass 1; `final_` from pass 2 | a new key-lane row of a key in `K`; a statement with no covering record is not presented, and is re-asked when one lands (WIRE_MAP H.2 of persist's list) | key:record: 13 only (the seat set has no key-view case: the key-view set, next, is where these are pinned) |
+| `seat::Persons`, `person_at`, `person_keys`, `persons_of`, `nodes_of` (`seat.rs` 5060, 5089, 5110, 5311) | the counted row's concluded past, with each signer's self-roster rows (`identity:occurrence`, its revocation, the genesis key's records) and owner bindings for `nodes_of` | pass 1 and pass 3 | a new self-roster row or owner binding of a key in `K` | none in the seat set (the persons set is planned) |
+| `seat::Seats::owner`, `standing::answers` (`seat.rs` 3914; `standing.rs` 391) | every owner binding over the node (`ownership:…`, both statements), its re-bindings and withdrawals; for `standing::answers`, the bundle versions, the owners' acceptances (each citing its binding), the node's acts and deputy edges, the grant's end, receipts and key removals | pass 3 (an owner binding is an `Offer` of `owner`, `Conf::Own`); `standing::answers` reads a `Past` oracle the caller gives, over the ids it was handed | `Answer::Undecided` names the row to fetch | **none** (an owner binding removed changes no seat-set answer: a negative case to add) |
+| `window::rule_why`, `rule`, `outcome`, `unwithdrawn` (`window.rs` 582, 722) | the opener; every answer naming it and every withdrawal of an answer; every `window:held` and `window:landed` and the rows each landing cites; the rows at the opener's head the bases read (roster versions, duty seats); every row of the target after the opener | pass 3 (`window::rule_why` first) | `rule_why` gives `Some(Err(Wait(x)))` only where an opener that is an offer or unseat waits by the seat's rule | none in the seat set (the windows set is planned) |
+| `audience::place`, `audiences`, `carried` (`audience.rs` 399, 626, 490) | the row, every concluded row of its room naming it (the copy rule), the row a `follows` family's row follows; the room's roster as `Seats::roster` reads it (row above), the signer's person's keys (`person_keys`), `Joins` (the members at each row's own head) | not a conclusion rule: the caller gives `concluded()` per row from pass 3 | `Placed::Undecided` names the family; a new row naming a placed row | none in the seat set |
+| `content::answers` (`content.rs` 562) | one member in one room: the roster versions (with their parents), the member's content rows, the ends of its seats, rows adding tips, its key ends, the reader's acknowledgements | not a conclusion rule: a `Past` oracle the caller gives | `Answer::Undecided` names the row to fetch | none in the seat set |
+| `conferral::answers` (`conferral.rs` 472) | ONE standing per call: its heads, the acts under it, its end, receipts, the Removals counted under that room's roster only, the grantee's re-acceptance, the receipter's end | not a conclusion rule: a `Past` oracle | `Answer::Undecided` names the row to fetch; `Refused` for two ends | none in the seat set |
+| consent: `in_force`, `peer_set`, `may_send`, `replication_set` (`consent.rs` 331, 360, 390, 410) | the principal's consent rows (grants, withdrawals, announcements) and the node's owner binding (`Seats::owner`) | `consent::conclude_rule` | a new consent row of the principal | none (the consent set is planned) |
+| `root::Root::in_force`, `grant_in_force`, `halt_in_force`; `RootReading` (`root.rs` 1301, 1519, 1550) | every held bundle of the lineage (every tip and join, in wire order), the revocations of holder keys, every root-lane row (grants, later statements over them, acceptance edges, halts); the reader (its anchor, its acknowledgement rows) | not a conclusion rule: `Root::new` reads the bundles and rows given | `RootReading::waits_on` names the lacking row (`root.rs` 589) | trust:confers: r8-r10; bundles: none (a bundle left out makes the grant resolve nowhere: the root set is planned) |
+| `trust_rows::edges_of`, `standing`, `read_licence` (`trust_rows.rs` 617, 804) | the licence row; the authority's record (versions, duty holders' seats) or a key authority's self roster; the license-seat chain; every acceptance edge on the walk (the reader's own, then each authority's onward edges, depth 5) with their withdrawals and ends | pass 3 over those rows (`Seats` is built on them) | a new edge or record version on the walk | none in the seat set |
+| `seat::election_closed` (`election.rs` 1077) | every concluded row of the election over the room: its opening and the end it cites, ballots, their withdrawals, declines, receipts, every seating, the roster at those heads | pass 3 | a new election row of the room | none (the election is shut in 0.5.0) |
+| `seat::act_in_force` (`seat.rs` 1642) | all of the act's room: the act, the actor's standing rows (its seat, its ends, the act's receipts), lifts and their counts, reconsiderations, releases, the act row's own outside voices (countersigns), the act's withdrawals | pass 3 | a new row of the room naming the act | none in the seat set |
+
+### 8.3 What each function reads beyond its rows
+
+The tables, closures, instants and views a function takes besides the rows (**beyond**), with the earlier
+selector wording; section 8.2 supersedes its row column.
+
 | Function | Rows to present | Beyond |
 |---|---|---|
 | `layers::kept`, `layers::conclude` (and so every `Concluded` below) | every held row the answer's set needs; a row naming a row not given waits | the family's rule |
