@@ -307,8 +307,10 @@ A question may carry its own `reader`, which replaces the case's for that questi
 ## The first vector set
 
 The cases the first set carries, one or more for each public function persist calls. Each comes from the named
-model check and case; the vector restates its rows in the form above. These are not emitted yet: that lane
-follows the merge of the lanes this map reads.
+model check and case; the vector restates its rows in the form above. The `seats` set is emitted at `tests/vectors/seats.json` by `tools/kernel_vectors.py` (cases 1, 2, 11,
+12, 14, 15 and 16; `--check` keeps the file from drifting). Its expected answers are the models', computed over
+the rows a store presents from the neutral form. Cases 3 to 10 and 13 are not emitted: as they stand they have no
+faithful wire form (the tool's `STOPPED` list).
 
 | # | Function | Case | From |
 |---|---|---|---|
