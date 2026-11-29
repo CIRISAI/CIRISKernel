@@ -4655,6 +4655,31 @@
     }
    },
    "rows": {
+    "rag": {
+     "row_type": "scores",
+     "family": "key:record",
+     "sub": {
+      "$identity": "AG"
+     },
+     "authorship": "authored",
+     "author": "AG",
+     "payload": {
+      "key": {
+       "$cose_key": "AG"
+      },
+      "identity_type": {
+       "$set": [
+        "agent"
+       ]
+      },
+      "asserted_at": {
+       "$ms": 1000
+      },
+      "valid_until": {
+       "$ms": 7776000000
+      }
+     }
+    },
     "g": {
      "row_type": "scores",
      "family": "group:roster",
@@ -4676,7 +4701,7 @@
           "$identity": "p1"
          },
          "joined_at": {
-          "$ms": 1000
+          "$ms": 2000
          }
         },
         {
@@ -4684,7 +4709,7 @@
           "$identity": "p2"
          },
          "joined_at": {
-          "$ms": 1000
+          "$ms": 2000
          }
         },
         {
@@ -4692,17 +4717,17 @@
           "$identity": "p3"
          },
          "joined_at": {
-          "$ms": 1000
+          "$ms": 2000
          }
         }
        ]
       },
       "founded_at": {
-       "$ms": 1000
+       "$ms": 2000
       },
       "consensus_protocol": "majority",
       "asserted_at": {
-       "$ms": 1000
+       "$ms": 2000
       },
       "nonce": {
        "$fill": {
@@ -4746,10 +4771,10 @@
        ]
       },
       "asserted_at": {
-       "$ms": 2000
+       "$ms": 3000
       },
       "expires_at": {
-       "$ms": 2592002000
+       "$ms": 2592003000
       }
      },
      "refs": {
@@ -4774,7 +4799,7 @@
        "$group": "g"
       },
       "asserted_at": {
-       "$ms": 3000
+       "$ms": 4000
       }
      },
      "refs": {
@@ -4801,13 +4826,13 @@
        "$identity": "AG"
       },
       "joined_at": {
-       "$ms": 4000
+       "$ms": 5000
       },
       "effective_at": {
-       "$ms": 4000
+       "$ms": 5000
       },
       "asserted_at": {
-       "$ms": 4000
+       "$ms": 5000
       }
      },
      "refs": {
@@ -4822,31 +4847,6 @@
          "id": "row"
         }
        ]
-      }
-     }
-    },
-    "rag": {
-     "row_type": "scores",
-     "family": "key:record",
-     "sub": {
-      "$identity": "AG"
-     },
-     "authorship": "authored",
-     "author": "AG",
-     "payload": {
-      "key": {
-       "$cose_key": "AG"
-      },
-      "identity_type": {
-       "$set": [
-        "agent"
-       ]
-      },
-      "asserted_at": {
-       "$ms": 5000
-      },
-      "valid_until": {
-       "$ms": 7776000000
       }
      }
     },
@@ -4971,6 +4971,11 @@
    },
    "statements": [
     {
+     "of": "rag",
+     "key": "AG",
+     "as": "self"
+    },
+    {
      "of": "g",
      "key": "p1",
      "as": "self"
@@ -5008,11 +5013,6 @@
     {
      "of": "ag",
      "key": "p3",
-     "as": "self"
-    },
-    {
-     "of": "rag",
-     "key": "AG",
      "as": "self"
     },
     {

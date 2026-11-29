@@ -197,6 +197,9 @@ def forward(module, case, rows):
         return p
 
     found_at = None
+    # a key's own record is minted before any row it signs: every statement's instant falls inside a record of its key
+    rows = [r for r in rows if r["kind"] == "offer" and r.get("scope") == "registered" and r.get("conf") == "self"] + \
+           [r for r in rows if not (r["kind"] == "offer" and r.get("scope") == "registered" and r.get("conf") == "self")]
     for r in rows:
         heads = tuple(r.get("head") or ())
         others = tuple(n for n in r.get("names", ()) if n not in heads)
@@ -601,6 +604,30 @@ def prose(c):
             assert len(ls) == len(set(ls)), "%s: duplicate in also.%s" % (label, role)
 
 
+def covered(c):
+    """Every statement's instant falls inside a record of its signing key, its own (a key:record row of the case) or the
+    minter's (asserted_at 0; valid_until 90 days for a node or agent key that is no room key, none otherwise)."""
+    kinds = {k["name"]: k for k in c["keys"]}
+    recs = {}
+    for label, w in c["rows"].items():
+        if w["family"] == "key:record":
+            p = w["payload"]
+            recs.setdefault(w["sub"]["$identity"], []).append(
+                (p["asserted_at"]["$ms"], p["valid_until"]["$ms"] if "valid_until" in p else None))
+    for k in kinds.values():
+        if k["records"] == "minter_supplies":
+            idt = set(k["identity_type"])
+            end = 90 * DAY_MS if (idt & {"node", "agent"} and k["kind"] != "room") else None
+            if "supplied_until" in k:
+                end = k["supplied_until"]["$ms"]
+            recs.setdefault(k["name"], []).append((0, end))
+    for st in c["statements"]:
+        w = c["rows"].get(st["of"]) or c.get("objects", {}).get(st["of"])
+        at = w["payload"]["asserted_at"]["$ms"]
+        assert any(a <= at and (u is None or at < u) for a, u in recs.get(st["key"], ())), \
+            "%s: %s signs at %d, outside every record of its key %r" % (st["of"], st["key"], at, recs.get(st["key"]))
+
+
 def build_case(num, cid, module, name, replaces=False):
     M, case = model_case(module, name)
     old = None
@@ -620,6 +647,7 @@ def build_case(num, cid, module, name, replaces=False):
             raise SystemExit("kernel_vectors: case %d (%s): the presented rows answer %r, the case's rows %r (pick %d)"
                              % (num, cid, norm(got), norm(on_case), pick))
     prose(neutral)
+    covered(neutral)
     gname = next(iter(neutral["placement"]["groups"]))
     src = "models/causal_kernel/%s.py" % module
     label = ("replaces %d (older presentation, no wire form): %s; over check_duty_seats.py's F3 founding record"
@@ -824,6 +852,7 @@ def build_root_case(M, num, cid, label, case):
             raise SystemExit("kernel_vectors: case %d (%s): the presented rows answer %r, the case's rows %r (pick %d)"
                              % (num, cid, got, on_case, pick))
     prose(neutral)
+    covered(neutral)
     out = {"id": cid, "source": {"check": "models/causal_kernel/check_delegation.py", "case": label}}
     out.update(neutral)
     reader = neutral["reader"]
