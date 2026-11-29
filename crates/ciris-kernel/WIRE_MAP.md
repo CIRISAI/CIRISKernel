@@ -406,8 +406,8 @@ person [G25].
 | `extends` | a `membership:keeps` row's one end under `refs.also.cites` | row id |
 | `seat` | **D**: what the roster version is to the member (`SeatAt`), from the version's `members` or the change's `member` | |
 | `parents` | a roster version's `refs.head` and `refs.further_heads` | row ids |
-| `room` | payload `community_id` or `family_id`, or a change's `group` [G4] | founding row id |
-| `removes` | `identity:occurrence_revocation` `occurrence_key_id` (equal to `sub`) | |
+| `room` | payload `community_id` or `family_id`; a roster change (a widening or removal) carries `group`: the room is that group resolved to the founding row's id, the id the seat lane presents as `Obj::Row` [G4] | founding row id |
+| `removes` | `identity:occurrence_revocation`: `occurrence_key_id` (equal to `sub`). `key:revocation`: the revoked key (its `sub`, equal to the signer). The content lane reads a key's own revocation only where `removes()` equals the signer (`content.rs` 503: kind `KeyEnd`, a member's signer, and `removes() == Some(signer)` or `concludes()`); with `removes` absent the revocation is not read | |
 | `concludes` | **D**: whether the eviction met the self roster's count | |
 
 ### 7.7 `audience::AudienceRow` (audience)
