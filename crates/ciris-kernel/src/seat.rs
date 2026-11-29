@@ -6798,10 +6798,12 @@ struct MembersAt<R: SeatRow> {
     gates: RefCell<BTreeMap<GateKey<R>, bool>>,
 }
 
-/// The key of a kept gate answer: the row, the duty flag, and the reading state ([`MembersAt::gates`]).
+/// The key of a kept gate answer: the row, the duty flag, its concluded past as read, and the reading state
+/// ([`MembersAt::gates`]).
 type GateKey<R> = (
     <R as Row>::Id,
     bool,
+    Vec<<R as Row>::Id>,
     Vec<<R as Row>::Id>,
     Vec<<R as Row>::Id>,
     Vec<<R as Row>::Id>,
@@ -6849,10 +6851,11 @@ impl<R: SeatRow> Default for MembersAt<R> {
 
 impl<R: SeatRow> MembersAt<R> {
     /// The key a gate answer is kept under: `id`, `duty`, and every reading state a Seats build reads.
-    fn gate_key(&self, id: &R::Id, duty: bool) -> GateKey<R> {
+    fn gate_key(&self, id: &R::Id, duty: bool, past: Vec<R::Id>) -> GateKey<R> {
         (
             id.clone(),
             duty,
+            past,
             self.current_void().into_iter().collect(),
             self.rends.borrow().iter().cloned().collect(),
             self.rrivals.borrow().iter().cloned().collect(),
@@ -8068,7 +8071,11 @@ fn authority_gate<R: SeatRow, S: CutSpec<R>>(
             &local
         }
     };
-    let key = cache.gate_key(r.id(), duty);
+    // the past as read: one cache serves sub-sets in which a row's concluded past differs (an election's rows less
+    // its seatings, a seating's own sub-set), and the gate's Seats are built over exactly that past
+    let mut past: Vec<R::Id> = p.rows().map(|q| q.id().clone()).collect();
+    past.sort();
+    let key = cache.gate_key(r.id(), duty, past);
     if let Some(&g) = cache.gates.borrow().get(&key) {
         return g;
     }
