@@ -212,6 +212,9 @@ def forward(module, case, rows):
         return p
 
     found_at = None
+    # a membership row is placed at its group (the family model: targeted_family | targeted_room, "at the group")
+    at_group = ({"cohort_scope": "family", "family_id": {"$group": gname}} if gkind == "family"
+                else {"cohort_scope": "community", "community_id": {"$group": gname}})
     # a key's own record is minted before any row it signs: every statement's instant falls inside a record of its key
     rows = [r for r in rows if r["kind"] == "offer" and r.get("scope") == "registered" and r.get("conf") == "self"] + \
            [r for r in rows if not (r["kind"] == "offer" and r.get("scope") == "registered" and r.get("conf") == "self")]
@@ -239,7 +242,7 @@ def forward(module, case, rows):
                 p, a = "prop." + r["id"], "acc." + r["id"]
                 emit(p, {"row_type": "scores", "family": "membership:.stage", "dimension": "membership:proposal:v1",
                          "sub": ident(k), "authorship": "authored", "author": vs[0],
-                         "payload": {"group_kind": gkind, "group": {"$group": gname},
+                         "payload": {"group_kind": gkind, "group": {"$group": gname}, **at_group,
                                      "subject_key_ids": iset([k]), "asserted_at": ms(now()),
                                      "expires_at": ms(t[0] + PROPOSAL_MS)},
                          "refs": dict(refs)}, (vs[0],))
@@ -255,7 +258,7 @@ def forward(module, case, rows):
                     arefs["also"] = {"cites": refset(last)}
                 emit(a, {"row_type": "scores", "family": "membership:.stage", "dimension": "membership:acceptance:v1",
                          "sub": ident(k), "authorship": "authored", "author": k,
-                         "payload": {"group_kind": gkind, "group": {"$group": gname}, "asserted_at": ms(now())},
+                         "payload": {"group_kind": gkind, "group": {"$group": gname}, **at_group, "asserted_at": ms(now())},
                          "refs": arefs}, (k,))
                 cites.append(a)
             if cites:
@@ -263,7 +266,7 @@ def forward(module, case, rows):
             at = now()
             emit(r["id"], {"row_type": "scores", "family": "membership:.stage", "dimension": "membership:widening:v1",
                            "sub": ident(k), "authorship": "counted",
-                           "payload": {"group_kind": gkind, "group": {"$group": gname}, "member": ident(k),
+                           "payload": {"group_kind": gkind, "group": {"$group": gname}, **at_group, "member": ident(k),
                                        "joined_at": ms(at), "effective_at": ms(at), "asserted_at": ms(at)},
                            "refs": refs}, vs)
         elif r["kind"] == "offer" and r.get("conf") == "group" and r.get("policy") == "duty_confer" and r.get("obj") == gname:
@@ -297,7 +300,7 @@ def forward(module, case, rows):
             at = now()
             emit(r["id"], {"row_type": "scores", "family": "membership:.stage", "dimension": "membership:removal:v1",
                            "sub": ident(k), "authorship": "counted",
-                           "payload": {"group_kind": gkind, "group": {"$group": gname}, "member": ident(k),
+                           "payload": {"group_kind": gkind, "group": {"$group": gname}, **at_group, "member": ident(k),
                                        "removed_at": ms(at), "effective_at": ms(at), "asserted_at": ms(at)},
                            "refs": refs}, voices)
         elif r["kind"] == "withdraw" and by.get(r["target"], {}).get("kind") == "offer" \
@@ -313,7 +316,7 @@ def forward(module, case, rows):
                 refs["also"] = {"cites": refset(rest)}
             emit(r["id"], {"row_type": "scores", "family": "membership:.stage", "dimension": "membership:resignation:v1",
                            "sub": ident(r["signer"]), "authorship": "authored", "author": r["signer"],
-                           "payload": {"group_kind": gkind, "group": {"$group": gname}, "member": ident(r["signer"]),
+                           "payload": {"group_kind": gkind, "group": {"$group": gname}, **at_group, "member": ident(r["signer"]),
                                        "asserted_at": ms(now())}, "refs": refs}, (r["signer"],))
         elif r["kind"] == "offer" and r.get("conf") == "group" and r.get("scope") == "record" and r.get("obj") == gname:
             if r.get("to"):
