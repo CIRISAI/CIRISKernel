@@ -203,10 +203,10 @@ and the shape of `refs`. One wire row can be read by several views; each view's 
 
 | Wire row | `SeatKind` | `WinKind` | `content::Kind` | `head::Kind` |
 |---|---|---|---|---|
-| `group:roster`, first version (no `refs`, carries `nonce`) | `Offer`, `Conf::Own`, the founding row | | `Head` | `Seat` |
-| `group:roster`, later version (`refs.head` the predecessor) | `Offer`, `Conf::Group`, scope `record` (a change of the record); with two or more heads, `merge()` | | `Head` | `Seat` |
+| `group:roster`, first version (no `refs`, carries `nonce`; a cosigned `scores` row) | `Offer`, `Conf::Own`, the founding row | | `Head` | `Seat` |
+| `group:roster`, later version (a cosigned `scores` row naming its predecessor under `refs.head`, never `target`, never `prev`; TEXT) | `Offer`, `Conf::Group`, scope `record` (a change of the record); with two or more heads, `merge()` | | `Head` | `Seat` |
 | `membership:proposal:v1` (authored, names the roster head) | `Other` (an invitation; the crate reads none) | | `Other` | `Other` |
-| `membership:acceptance:v1` answering a proposal | `Accept`, `of()` `None`: a standing acceptance the widening names [G7] | | `Other` | `Other` |
+| `membership:acceptance:v1` answering a proposal | `Accept`, `of()` `None`: a standing acceptance the widening names [G7]. A returning member's acceptance names the end of its own last stay (its resignation, or the removal) under `refs.also.cites`; `answers` stays the whole binding to the proposal, `cites` binds nothing, and a reply still names no head and no target. A returning member's acceptance without its end in its past is no consent to a new stay (RULED; a private room has no such case) | | `Other` | `Other` |
 | `membership:acceptance:v1` answering a grant (`self:delegates_to`, `trust:confers`) | `Accept`, `of()` the grant (`refs.answers`) | | `Other` | `Other` |
 | `membership:decline:v1` | `Withdraw` of the row it answers (a decline of an offer the key never consented to) [G8] | | `Other` | `Other` |
 | `membership:widening:v1` (counted) | `Offer`, `Conf::Group` | `Open` where its act's table row has a window **T** | `Head` | `Seat` or `Act` |

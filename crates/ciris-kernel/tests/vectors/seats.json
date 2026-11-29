@@ -980,14 +980,6 @@
       "head": {
        "label": "cd",
        "id": "row"
-      },
-      "also": {
-       "cites": [
-        {
-         "label": "ad",
-         "id": "row"
-        }
-       ]
       }
      }
     },
@@ -2469,14 +2461,6 @@
       "head": {
        "label": "cd",
        "id": "row"
-      },
-      "also": {
-       "cites": [
-        {
-         "label": "wd",
-         "id": "row"
-        }
-       ]
       }
      }
     },
@@ -2502,6 +2486,14 @@
       "answers": {
        "label": "prop.md2",
        "id": "row"
+      },
+      "also": {
+       "cites": [
+        {
+         "label": "wd",
+         "id": "row"
+        }
+       ]
       }
      }
     },
@@ -3996,14 +3988,6 @@
       "head": {
        "label": "g",
        "id": "row"
-      },
-      "also": {
-       "cites": [
-        {
-         "label": "wc",
-         "id": "row"
-        }
-       ]
       }
      }
     },
@@ -4029,6 +4013,14 @@
       "answers": {
        "label": "prop.ac",
        "id": "row"
+      },
+      "also": {
+       "cites": [
+        {
+         "label": "wc",
+         "id": "row"
+        }
+       ]
       }
      }
     },
@@ -4519,14 +4511,6 @@
       "head": {
        "label": "g",
        "id": "row"
-      },
-      "also": {
-       "cites": [
-        {
-         "label": "wc",
-         "id": "row"
-        }
-       ]
       }
      }
     },

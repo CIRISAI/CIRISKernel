@@ -219,11 +219,21 @@ def forward(module, case, rows):
                          "payload": {"group_kind": gkind, "group": {"$group": gname},
                                      "subject_key_ids": iset([k]), "asserted_at": ms(now()),
                                      "expires_at": ms(t[0] + 30 * DAY_MS)},
-                         "refs": dict(refs, **({"also": {"cites": refset(others)}} if others else {}))}, (vs[0],))
+                         "refs": dict(refs)}, (vs[0],))
+                # a returning member's acceptance cites the end of its own last stay (the ruling): its consent to a
+                # new stay follows its own end in what it signs
+                past = up(by, r["id"])
+                ends = [e for e in past if e in by and (
+                    (by[e]["kind"] == "withdraw" and by[e]["signer"] == k)
+                    or (by[e]["kind"] == "unseat" and k in by[e].get("to", ())))]
+                last = [e for e in ends if not any(e in up(by, o) for o in ends if o != e)]
+                arefs = {"answers": ref(p)}
+                if last:
+                    arefs["also"] = {"cites": refset(last)}
                 emit(a, {"row_type": "scores", "family": "membership:.stage", "dimension": "membership:acceptance:v1",
                          "sub": ident(k), "authorship": "authored", "author": k,
                          "payload": {"group_kind": gkind, "group": {"$group": gname}, "asserted_at": ms(now())},
-                         "refs": {"answers": ref(p)}}, (k,))
+                         "refs": arefs}, (k,))
                 cites.append(a)
             if cites:
                 refs["also"] = {"cites": refset(cites)}
