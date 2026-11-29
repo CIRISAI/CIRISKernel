@@ -17,24 +17,35 @@
 //! | [`derived`] | 5, 6 | the order on kinds, the slot, removal by causal past, reach, tally |
 //! | [`cut`] | 6 | the cut, by the well-founded fixed point |
 //! | [`conferral`] | CC 2.4.1.1, CC 4.5.5 | the end of a conferral: an act counted at its head, and in force |
+//! | [`consent`] | CC 3.3.7, CC 5.2 | the consent peer set: grants in force, a principal's peers, may a node send |
 //! | [`content`] | CC 2.4.1.1 | room content after a member's seat ends: the rows the end holds good |
+//! | [`audience`] | 7, CC 3.4.5.1, CC 5.2 | where a row is placed and who it is for (keys), family by family; the copy rule |
 //! | [`standing`] | CC 3.1.2.1 | one row under a root grant and an owner binding: the chain of names, per owner |
 //! | [`mod@line`] | 7, 8a | built on, and the reader's own acknowledged line |
 //! | [`seat`] | 5 (stands), 7 | the seat: two consents, the bounded walk, members at a head, tips wait |
-//! | [`window`] | 5 (window) | a window as rows: receipt, landing and recount |
+//! | [`window`] | 5 (window) | a window as rows: receipt, landing and recount; a window's table from its policy row |
+//! | [`tables`] | CC 4.5.13 | the seat law's table cells from the acts and policy tables |
 //! | [`head`] | 3, 3a | answers by head: receipts, one say, settled, missing; checkpoint and purge |
 //! | [`held`] | 3 | the two layers held across admissions: one row admitted at a time, only what it releases recomputed |
 //! | [`held_view`] | 3, 3a | the head layer held: `head::View` across admissions, only its dirty set recomputed; its checkpoint |
 //! | [`key_end`] | 5 (two notions of time) | a key's own end and the rows that lapse |
-//! | [`trust`] | 5 (stands), CC 4.4.3.34 | the reader's trust walk over acceptance edges |
+//! | [`trust`] | 5 (stands), CC 4.4.3.34 | the reader's trust walk over acceptance edges, and the charters it reads |
+//! | [`charter`] | CC 3.4.7, CC 4.4.3.12 | a community's charter: the licence classes its record in force declares |
+//! | [`trust_rows`] | CC 4.4.3.34 | the reader's walk from acceptance edge rows, and the issuer's standing |
 //! | [`ranked`] | 5 (the door's parameters) | the ranked count, with and without a declared order |
+//! | [`root`] | CC 3.2 (T6), CC 2.7.8 | the trust root's lineage: its count, the fold at tips, bundles in force, grants |
 #![no_std]
 #![forbid(unsafe_code)]
 #![warn(missing_docs)]
+// the row views are generic, so a tuple of their associated types reads as complex; each is named where it is built
+#![allow(clippy::type_complexity)]
 
 extern crate alloc;
 
+pub mod audience;
+pub mod charter;
 pub mod conferral;
+pub mod consent;
 pub mod content;
 pub mod cut;
 pub mod derived;
@@ -47,9 +58,12 @@ pub mod layers;
 pub mod line;
 pub mod ops;
 pub mod ranked;
+pub mod root;
 pub mod seat;
 pub mod standing;
+pub mod tables;
 pub mod trust;
+pub mod trust_rows;
 pub mod window;
 
 /// A signed row, as the kernel reads it: its digest, the digests it names, and the key that signed it.
@@ -66,6 +80,18 @@ pub trait Row {
     /// The key that signed it.
     fn signer(&self) -> &Self::Key;
 }
+
+/// What an answer waits on: the row it reads that the caller does not hold. An answer that is `Err(Wait(x))`
+/// concludes nothing yet and will not change until `x` arrives; hold the row and ask again when `x` is held. An
+/// answer that is `Ok(false)` concludes nothing with what it reads all held: no row's arrival changes it, so it is
+/// not re-asked. The conferral modules' `Answer::Undecided(x)` is the same notion. ADOPTING.md, "Re-asking".
+///
+/// A row kept by the fold reads only its concluded ancestors, and a later row is no row's ancestor (the
+/// locality theorem, [`held`]): the seat and window rules over a kept row wait only on what lies outside the fold,
+/// the trust root's rows (a stalled recovery's grant, the reader's anchor, a bundle the grant names). A row
+/// offered whose names are not all held waits on those names ([`held::Held::lacks`]).
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub struct Wait<I>(pub I);
 
 /// A row's signed instants, for the answers read **at a held row** (the `_at` forms: [`seat::Seats::holders_at`],
 /// [`key_end::live_at`], [`head::View::window_at`], ...). An answer read at a row takes its instant from that

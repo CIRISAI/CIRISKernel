@@ -59,6 +59,18 @@ Planted breaks, each of which must change a case's answer:
     scope_unread        a withdrawal's `scope` is not read: laying down one duty ends the founder's stay
     member_rule_duty_rooms_only  the membership rule reaches only rooms whose founding row seats duty holders
     unsigned_no_map     a founding row with no map seats a listed key that did not sign and accepts later
+    duty_gate_off       a members' admission count confers a duty (CIRISConstitution#241)
+    duty_gate_wrong_row the gate reads `counted` off the room's founding row, not the offer
+    lone_founder_unread a record one person signs with no map seats that person in no duty
+    lone_regrowth_unread a lone holder's conferral concurrent with the grown body's counted act is not re-counted (r81 B2)
+    counted_recount_unread a counted conferral from an old past is not re-counted against the held growth of its body
+    growth_any_body      a counted conferral is re-counted against any growth, not only its deciding body's
+    behind_grows         a row from behind the act (an old-head batch after a later row) is growth against it
+    ahead_changes_only   only the signers' later counted changes, not any row they signed, put their old-head row behind
+    own_duty_ungated    a single key's own offer of a duty concludes outside a duty room though it is no lone holder
+    gate_counted_any_duty  a count over one duty's holders passes the gate as the duty holders' count
+    head_any_row        a head of another object's line counts (H1: a head is a counted change of the row's own object)
+    declared_roster_kept  a record's declared duty naming a roster scope (`member`, `agent`) is read as a duty
 
 Not here: the count that confers or withdraws a duty seat (check_rosters.py, the duty instance); a count over a scope
 that is no duty; the term of a seat; an act done under a duty seat after it ends (conferral_end.py).
@@ -75,6 +87,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.dont_write_bytecode = True
 sys.path.insert(0, HERE)
 import seat as ST  # noqa: E402
+import election_worlds as EW  # noqa: E402
 import conferral_end as CE  # noqa: E402
 
 CK = ST.CK
@@ -120,6 +133,38 @@ CM = confer("cm", "A", "moderate", ("B", "C"), ("g",))                   # persi
 # a member-only room's members' count confers `moderate` (counted over `member`)
 MCD = lambda i, k, heads: ST.offer(i, "A", k, "moderate", OBJ, "group", tuple(heads), head=tuple(heads), policy="community_invite",
                                    counted="member", cosigners=("B", "C", k))   # A, B and C: D is no voice of its own seat
+DG = "CIRISConstitution#241: a duty is conferred by its holders, the founding record or an election: "
+# a room whose founding record names A its one moderator, and A has laid the duty down: no duty holder is left
+GV = [ST.found("g", "A", ("A", "B", "C"), {"moderate": ("A",)}, cosigners=("B", "C")),
+      ST.withdraw("la", "A", "g", ("g",), scope="moderate")]
+
+
+LF = ST.found("g", "A", ("A",), {})                                       # a record one person signs, no map
+LFR = dict(LF, duties=("review",))                                         # and declaring review
+
+
+RV54 = "CIRISConstitution#241, review of #54: "
+GA = ST.found("g", "A", ("A", "B", "C"), {"moderate": ("A",), "review": ("B", "C")}, cosigners=("B", "C"))
+MDA = admit("md", "D", ("A", "B", "C"), ("g",))
+HD = ST.found("h", "D", ("D",), {})                                        # a room D founds alone
+HD2 = ST.found("h", "D", ("D",), {}, names=("md",))                         # the same, after D's admission to g
+
+
+def gate_offer(signer, cosigners, names=("md",), head=("md",), **kw):
+    """A counted offer of moderate over g to D, by default the duty holders' count over g at md."""
+    kw = dict(dict(policy="duty_confer", counted="duty"), **kw)
+    return ST.offer("c1", signer, "D", "moderate", OBJ, "group", names, head=head, cosigners=tuple(cosigners), **kw)
+
+
+def ELECT(i, k, heads, voters=("B", "C"), ranking=None):
+    """An election (rule 2, check_election.py): ballots of `voters` ranking k first, naming the founding row as their
+    election, and k's own seating over them (the winner's acceptance; it names no head)."""
+    bs = [ST.R("b" + v + i, "ballot", v, tuple(heads), ranking=ranking or (k, "C"), of="g") for v in voters]
+    # the seating names its set and, beside it, the rows at `heads` (the end of the seat it reads the electorate at, F2)
+    return bs + [ST.offer(i, k, k, "moderate", OBJ, "group", tuple(b["id"] for b in bs) + tuple(heads),
+                          policy="moderator_election", of="g")]
+
+
 G1 = ST.offer("g", "A", ("A",), "duty", "@", "self")                     # a lone founder (scope duty, no map)
 MS1 = ST.offer("ms", "A", "A", "member", OBJ, "self", ("g",))            # and its own offer of `member` to itself
 # founding records: listed members A, B, C (where present), duty_holders {moderate: [A, B], review: [A]}
@@ -150,8 +195,9 @@ CASES = [
     ("the conferral and the widening as two tips of the founding row: the key is a member and its duty seat waits, as tips do",
      [G, confer("cd", "D", "moderate", ("A", "B"), ("g",)), admit("md", "D", ("A", "B"), ("g",))],
      [("D", "member", T), ("D", "moderate", F)], None),
-    ("a version naming both tips: the duty seat stands",
-     [G, confer("cd", "D", "moderate", ("A", "B"), ("g",)), admit("md", "D", ("A", "B"), ("g",)), admit("me", "E", ("A", "B"), ("cd", "md"))],
+    ("a version naming both tips, signed by A, B and D (the fold of the tips seats D: two of four is short; the ruling of "
+     "2026-11-27): the duty seat stands",
+     [G, confer("cd", "D", "moderate", ("A", "B"), ("g",)), admit("md", "D", ("A", "B"), ("g",)), admit("me", "E", ("A", "B", "D"), ("cd", "md"))],
      [("D", "member", T), ("D", "moderate", T), ("E", "member", T)], None),
     # ---- an end of the stay ---------------------------------------------------------------------------------------
     ("a member holding two duty seats", [G, MD, CD, CR], [("D", "moderate", T), ("D", "review", T), ("D", "duty", T)], None),
@@ -246,8 +292,10 @@ CASES = [
      [ST.found("g", "A", ("A", "B"), {"moderate": ("A", "Z")}, cosigners=("B",))],
      [("Z", "moderate", F), ("Z", "member", F), ("A", "moderate", T)], None),
     # ---- a founding row of scope duty, as before ---------------------------------------------------------------------
-    ("a lone founder of scope duty with its own offer of `member` to itself lays down its duty and stays a member",
-     [G1, MS1, ST.withdraw("wa", "A", "g", ("ms",))], [("A", "member", T), ("A", "duty", F)], None),
+    ("a lone founder of scope duty and its own offer of `member` to itself: that offer concludes nothing (a roster seat over "
+     "a community is placed by a counted row, the founding record or the key's own end; derived from CC 3.1.3.2 on "
+     "CIRISConstitution#224, RK2), so its withdrawal of the founding row ends its stay",
+     [G1, MS1, ST.withdraw("wa", "A", "g", ("ms",))], [("A", "member", F), ("A", "duty", F)], None),
     ("two founders of scope duty: an own offer of `member` stands only on its signer's founding seat, so it does not outlive that seat",
      [G2, ST.offer("ms", "A", "A", "member", OBJ, "self", ("g",)), ST.withdraw("wa", "A", "g", ("ms",))],
      [("A", "member", F), ("A", "duty", F), ("B", "member", T)], None),
@@ -260,30 +308,212 @@ CASES = [
     # ---- two tips -----------------------------------------------------------------------------------------------
     ("two tips: the holder is removed on one and another member is admitted on the other; the duty seat is out under the fold",
      [G, MD, CD, XD, admit("me", "E", ("A", "B", "C"), ("cd",))], [("D", "moderate", F), ("D", "member", F), ("E", "member", T), ("A", "moderate", T)], None),
-    ("two tips: a key admitted on one tip by the voice of a member the other tip removed is out of the folded roster, and so is the duty seat conferred on it there",
+    ("two tips: A and B remove C at the founding head and, on the other tip, confer moderate on D over C's admission of "
+     "D: the removal is self-forked (A and B signed the conferral it is behind; S'', the ruling of 2026-11-27), void in "
+     "the roster, and cuts nothing: C stays, D and its duty seat stand",
      [G, remove("xc", "C", ("A", "B"), ("g",)), admit("md", "D", ("B", "C"), ("g",)), confer("cd", "D", "moderate", ("A", "B"), ("md",))],
-     [("D", "member", F), ("D", "moderate", F), ("D", "duty", F), ("A", "moderate", T), ("C", "member", F)], None),
+     [("D", "member", T), ("D", "moderate", T), ("D", "duty", T), ("A", "moderate", T), ("C", "member", T)], None),
+    ("two tips, the removers on one only: in a room under quorum:2/4, A and E remove C at the founding head; C and B "
+     "admit D there, and B, the lone moderator, confers moderate on D over that admission: C's removal is no "
+     "self-fork (A and E signed nothing else), so the fold takes C out, D's admission meets no count on the voices the "
+     "fold seats (B alone), and D's duty seat falls with its member seat",
+     [ST.found("g", "A", ("A", "B", "C", "E"), {"moderate": ("B",)}, cosigners=("B", "C", "E"), consensus_protocol="quorum:2/4"),
+      ST.unseat("xc", "A", "C", "member", OBJ, "group", ("g",), head=("g",), policy="community_remove", cosigners=("E",)),
+      ST.offer("md", "C", "D", "member", OBJ, "group", ("g",), head=("g",), policy="cosigned_act", cosigners=("B", "D")),
+      confer("cd", "D", "moderate", ("B",), ("md",))],
+     [("D", "member", F), ("D", "moderate", F), ("C", "member", F)], None),
+    ("the same with C's removal at a newer head (A, E and F admitted at the founding head, C removed there): rule 5 "
+     "does not reach D's admission (C stood at its head), but the fold of the two tips still takes C out, D's "
+     "admission meets no count on the voices it seats, and D's duty seat falls with its member seat (since rule 5 "
+     "reads every counted act, the case above falls by rule 5 as well, and this one is the fold's)",
+     [ST.found("g", "A", ("A", "B", "C", "E"), {"moderate": ("B",)}, cosigners=("B", "C", "E"), consensus_protocol="quorum:2/4"),
+      ST.offer("af", "A", "F", "member", OBJ, "group", ("g",), head=("g",), policy="cosigned_act", cosigners=("E", "F")),
+      ST.unseat("xc", "A", "C", "member", OBJ, "group", ("af",), head=("af",), policy="community_remove", cosigners=("E",)),
+      ST.offer("md", "C", "D", "member", OBJ, "group", ("g",), head=("g",), policy="cosigned_act", cosigners=("B", "D")),
+      confer("cd", "D", "moderate", ("B",), ("md",))],
+     [("D", "member", F), ("D", "moderate", F), ("C", "member", F), ("F", "member", T)], None),
     # ---- what the rule does not reach -----------------------------------------------------------------------------
-    # ---- a room founded with members only: the rule reaches it too ----------------------------------------------------
-    ("a member-only founding: the members' count confers moderate on a key that is no member, and seats nobody",
-     [GM, MCD("cd", "D", ("g",))], [("D", "moderate", F), ("D", "member", F)], None),
-    ("the same conferral on a member seats it",
-     [GM, admit("md", "D", ("A", "B", "C"), ("g",)), MCD("cd", "D", ("md",))], [("D", "moderate", T), ("D", "member", T)], None),
-    ("that member resigns: its duty seat ends",
-     [GM, admit("md", "D", ("A", "B", "C"), ("g",)), MCD("cd", "D", ("md",)), ST.withdraw("wd", "D", "md", ("cd",))],
-     [("D", "moderate", F), ("D", "member", F)], None),
-    ("re-admitted after that, nothing revives",
-     [GM, admit("md", "D", ("A", "B", "C"), ("g",)), MCD("cd", "D", ("md",)), ST.withdraw("wd", "D", "md", ("cd",)),
-      admit("md2", "D", ("A", "B", "C"), ("cd",), ("wd",))], [("D", "moderate", F), ("D", "member", T)], None),
-    ("a member-only founding: a counted removal from the roster ends the member's moderate seat",
-     [GM, admit("md", "D", ("A", "B", "C"), ("g",)), MCD("cd", "D", ("md",)), remove("xd", "D", ("A", "B", "C"), ("cd",))],
-     [("D", "moderate", F), ("D", "member", F)], None),
+    # ---- CIRISConstitution#241: a duty is conferred by its holders, the founding record or an election -------------------
+    (DG + "a member-only founding, handed one (the text refuses it at the door: founding_duty_holders_unnamed): the "
+     "kernel seats the members and no duty, and a later members' count confers none",
+     [GM, admit("md", "D", ("A", "B", "C"), ("g",)), MCD("cd", "D", ("md",))], [("D", "moderate", F), ("D", "member", T), ("A", "duty", F)], None),
+    (DG + "a room whose holders have all left: the members' admission count confers nothing",
+     GV + [admit("md", "D", ("A", "B", "C"), ("la",)), MCD("cd", "D", ("md",))], [("D", "moderate", F), ("D", "member", T)], None),
+    (DG + "the same room: an election's seating seats a member of its electorate (B, a member when A laid the duty down)",
+     GV + ELECT("cd", "B", ("la",)), [("B", "moderate", T), ("B", "duty", T)], None),
+    (DG + "an election of a key that is no member seats nobody (C1: D, admitted after the vacancy, does not stand; a "
+     "duty seat stands only on a member)",
+     GV + [admit("md", "D", ("A", "B", "C"), ("la",))] + ELECT("cd", "D", ("md",)), [("D", "moderate", F), ("D", "member", T)], None),
+    (DG + "the elected member resigns: its duty seat ends",
+     GV + ELECT("cd", "B", ("la",)) + [ST.withdraw("wd", "B", "g", ("cd",))], [("B", "moderate", F), ("B", "member", F)], None),
+    (DG + "re-admitted after that, nothing revives",
+     GV + ELECT("cd", "B", ("la",)) + [ST.withdraw("wd", "B", "g", ("cd",)), admit("mb2", "B", ("A", "C"), ("wd",))],
+     [("B", "moderate", F), ("B", "member", T)], None),
+    (DG + "a counted removal from the roster ends the elected member's duty seat",
+     GV + ELECT("cd", "B", ("la",)) + [remove("xb", "B", ("A", "C"), ("cd",))], [("B", "moderate", F), ("B", "member", F)], None),
+    (DG + "a member-only founding, handed one: a founder's own offer of moderate seats nobody (a single key's own offer "
+     "of a duty concludes only from the lone person duty holder, and there is none)",
+     [GM, admit("md", "D", ("A", "B", "C"), ("g",)), ST.offer("cs", "A", "D", "moderate", OBJ, "self", ("md",), cosigners=("D",))],
+     [("D", "moderate", F), ("D", "member", T)], None),
+    (DG + "a member-only founding, handed one: an election seats a member, the one way a duty is placed there (its "
+     "vacancy is the founding row itself: it gives no duty seat)",
+     [GM] + ELECT("cd", "B", ("g",)), [("B", "moderate", T)], None),
+    (DG + "and that member's resignation ends it: a duty seat stands only on a member, in every room",
+     [GM] + ELECT("cd", "B", ("g",)) + [ST.withdraw("wd", "B", "g", ("cd",))], [("B", "moderate", F), ("B", "member", F)], None),
+    (DG + "a lone holder's own offer of a duty concludes, with the new holder's acceptance",
+     [G1, admit("md", "D", ("A",), ("g",)), ST.offer("cs", "A", "D", "moderate", OBJ, "self", ("md",), cosigners=("D",))],
+     [("D", "moderate", T)], None),
+    (DG + "a holder's own offer of a duty where it is not the lone holder concludes nothing",
+     [G, MD, ST.offer("cs", "A", "D", "moderate", OBJ, "self", ("md",), cosigners=("D",))], [("D", "moderate", F)], None),
+    # ---- a record one person signs, with no map (CIRISConstitution#241) ---------------------------------------------
+    (DG + "a lone founder, no list: a member, and the holder of moderate", [LF],
+     [("A", "member", T), ("A", "moderate", T), ("A", "duty", T), ("A", "review", F)], None),
+    (DG + "a lone founder whose record declares review: moderate and review, not slash", [LFR],
+     [("A", "moderate", T), ("A", "review", T), ("A", "slash", F)], None),
+    (DG + "the lone founder lays moderate down; B and C, admitted after, neither vote nor stand (C1): B's election "
+     "seats nobody",
+     [LF, ST.withdraw("la", "A", "g", ("g",), scope="moderate"), admit("mb", "B", ("A",), ("la",)),
+      admit("mc", "C", ("A", "B"), ("mb",))] + ELECT("ce", "B", ("mc",)),
+     [("A", "moderate", F), ("A", "member", T), ("B", "moderate", F)], None),
+    (DG + "A alone is that election's electorate, and its own ballot seats it again",
+     [LF, ST.withdraw("la", "A", "g", ("g",), scope="moderate"), admit("mb", "B", ("A",), ("la",))]
+     + ELECT("ca", "A", ("la",), voters=("A",), ranking=("A",)), [("A", "moderate", T), ("B", "moderate", F)], None),
+    (DG + "a lone founder's record naming a map: the map decides", [ST.found("g", "A", ("A",), {"review": ("A",)})],
+     [("A", "review", T), ("A", "moderate", F)], None),
+    (DG + "several signers and no map: members, no duty", [GM], [("A", "moderate", F), ("A", "member", T), ("A", "duty", F)], None),
+    # ---- the review of #54: the gate's room, count and policy; a record's declared duties ------------------------
+] + [(RV54 + n, rows, asks, None) for n, rows, asks in (
+    ("a count over another room confers no duty: D, admitted to g, founds h alone and confers moderate over g on "
+     "itself counted over h's duty holders", [GA, MDA, HD, gate_offer("D", ("D",), over="h", head=("h",), names=("md", "h"))],
+     [("D", "moderate", F), ("D", "member", T)]),
+    ("the same with h founded in the older presentation (scope duty)",
+     [GA, MDA, ST.offer("h", "D", ("D",), "duty", "@", "self"), gate_offer("D", ("D",), over="h", head=("h",), names=("md", "h"))],
+     [("D", "moderate", F)]),
+    ("the same count over h at a head of g's own line with h in its past (E's admission, citing h): still no duty "
+     "(the count is over the room it confers in)",
+     [GA, MDA, HD, admit("me", "E", ("A", "B", "C"), ("md",), ("h",)),
+      gate_offer("D", ("D",), over="h", head=("me",), names=("me",))], [("D", "moderate", F)]),
+    ("a count naming another room's founding row as its head confers no duty, whatever it is counted over: a count "
+     "names its own room's heads (h, founded by D after its admission, has g's rows in its past)",
+     [GA, MDA, HD2, gate_offer("A", ("B", "D"), head=("h",), names=("h",))], [("D", "moderate", F)]),
+    ("the same count at a head of g's line (D's admission): D holds moderate", [GA, MDA, HD2, gate_offer("A", ("B", "D"))],
+     [("D", "moderate", T)]),
+    # H8 (the heads ruling of 2026-11-26): no caller-synthesised heads. A row of no object, or a cosignature whose `of`
+    # is itself, is no head of a count, and a count naming one concludes nothing (before: read by the rows it names)
+    ("a version of g's roster as the head (a row of no object naming g's rows, as persist presented a ballot's head): "
+     "no head of a count (H8), and D holds nothing",
+     [GA, MDA, ST.R("v", "note", "A", ("md",)), gate_offer("A", ("B", "D"), head=("v",), names=("v",))], [("D", "moderate", F)]),
+    ("a merge head presented as a cosignature whose `of` is itself, naming g's rows: no head of a count (H8), and D "
+     "holds nothing", [GA, MDA, ST.R("v", "cosign", "A", ("md",), of="v"),
+                       gate_offer("A", ("B", "D"), head=("v",), names=("v",))], [("D", "moderate", F)]),
+    ("a version naming only h's founding row is no head of g: no duty",
+     [GA, MDA, HD2, ST.R("v", "note", "D", ("h",)), gate_offer("A", ("B", "D"), head=("v",), names=("v",))],
+     [("D", "moderate", F)]),
+    ("the duty holders' count over the room itself, two of the three: D holds moderate",
+     [GA, MDA, gate_offer("A", ("B", "D"))], [("D", "moderate", T)]),
+    ("a withdrawal of a duty counted over another room ends nothing: D's count over h of A's moderate over g",
+     [GA, MDA, HD, ST.unseat("u", "D", "A", "moderate", OBJ, "group", ("md", "h"), head=("h",), policy="duty_withdraw",
+                              counted="duty", over="h")], [("A", "moderate", T)]),
+    ("the same withdrawal at a head of g's own line with h in its past: it ends nothing still",
+     [GA, MDA, HD, admit("me", "E", ("A", "B", "C"), ("md",), ("h",)),
+      ST.unseat("u", "D", "A", "moderate", OBJ, "group", ("me",), head=("me",), policy="duty_withdraw",
+                counted="duty", over="h")], [("A", "moderate", T)]),
+    ("one duty's holders are not all of them: A, the only holder of moderate of three duty holders, confers alone "
+     "counted over `moderate`", [GA, MDA, gate_offer("A", ("D",), counted="moderate")], [("D", "moderate", F)]),
+    ("a policy that is not the duty count confers nothing: B alone, counted over the duty holders, under one_voice "
+     "(a stand-in of one voice)", [GA, MDA, gate_offer("B", ("D",), policy="one_voice")], [("D", "moderate", F)]),
+    ("a record's declared duties are never a roster scope: several signers declaring `member` a duty have no duty "
+     "holders, and the members' count confers no moderate",
+     [dict(GM, duties=("member",)), admit("md", "D", ("A", "B", "C"), ("g",)), MCD("mc", "D", ("md",))],
+     [("D", "moderate", F), ("A", "duty", F), ("D", "member", T)]),
+    ("a lone founder declaring `agent` holds no agent seat; its admission of B stands",
+     [dict(LF, duties=("agent",)), admit("mb", "B", ("A",), ("g",))], [("A", "agent", F), ("A", "moderate", T), ("B", "member", T)]),
+    ("a lone founder declaring `member` a duty: the room's admission is an admission still",
+     [dict(LF, duties=("member",)), admit("mb", "B", ("A",), ("g",))], [("B", "member", T), ("B", "duty", F)]),
+    ("the one-founder room reads a seat its holders place as a map-founded room does: the founder's own offer of "
+     "`author` to B, then its withdrawal of that offer, leaves B its seat (a seat the duty holders place ends by its "
+     "holder or a count; `author` is no duty, so B is no duty holder)",
+     [LF, admit("mb", "B", ("A",), ("g",)), ST.offer("au", "A", "B", "author", OBJ, "self", ("mb",), cosigners=("B",)),
+      ST.withdraw("wa", "A", "au", ("au",))], [("B", "author", T), ("B", "duty", F)]),
+    ("the same in a room whose record names A its one moderator", [ST.found("g", "A", ("A",), {"moderate": ("A",)}),
+      admit("mb", "B", ("A",), ("g",)), ST.offer("au", "A", "B", "author", OBJ, "self", ("mb",), cosigners=("B",)),
+      ST.withdraw("wa", "A", "au", ("au",))], [("B", "author", T), ("B", "duty", F)]),
+    ("the founder of a one-founder room holds moderate, so it removes an agent's key alone (changed from 0.4.0, where "
+     "it held no duty and the removal took the room's count)",
+     [LF, admit("mb", "B", ("A",), ("g",)), admit("mc", "C", ("A", "B"), ("mb",)),
+      ST.offer("ag", "A", "AG", "agent", OBJ, "group", ("mc",), head=("mc",), policy="community_invite", cosigners=("B", "C", "AG")),
+      ST.unseat("x", "A", "AG", "agent", OBJ, "group", ("ag",), head=("ag",), policy="community_remove")],
+     [("AG", "agent", F), ("A", "moderate", T)]),
+)] + [
     ("not reached: a seat the duty holders place that is no duty (a node's detector seat) stands on a key that is no member, and makes it no duty holder",
      [G, confer("cn", "N", "detect:list1", ("A", "B"), ("g",))], [("N", "detect:list1", T), ("N", "member", F), ("N", "duty", F)], None),
 ]
 PLANTS = ("duty_no_member", "duty_revives", "resign_keeps_duty", "member_cut_only", "duty_fold_unread", "holders_unread",
           "unsigned_seated", "scope_unread", "member_rule_duty_rooms_only",
-          "unsigned_no_map")
+          "unsigned_no_map", "duty_gate_off", "duty_gate_wrong_row", "own_duty_ungated", "lone_founder_unread",
+          "gate_counted_any_duty", "declared_roster_kept",
+          "head_any_row",         # (the heads ruling: `over` refused for every count, H2; a head is a counted change, H1)
+          "left_offer_stands")
+# the lone holder confers again on a key that accepted and then left (attacks.py's Hotel California): the first offer
+# was consumed by the acceptance, so it is no standing offer, and the conferrer need not (and, under rule (2), an end
+# of an ended seat being no end, cannot) withdraw it first (MUTATION left_offer_stands)
+_HG = ST.offer("g", "A", "A", "duty", "@", "self")
+_HK = ST.offer("mk", "A", "K", "member", OBJ, "group", ("g",), head=("g",), policy="community_invite", cosigners=("K",))
+_HO = [ST.offer("o1", "A", "K", "moderate", OBJ, "seat", ("mk",), under="g"), ST.accept("a1", "K", "o1"),
+       ST.withdraw("wd1", "K", "a1"), ST.offer("o2", "A", "K", "moderate", OBJ, "seat", ("wd1",), under="g"),
+       ST.accept("a2", "K", "o2")]
+CASES += [("the lone holder confers again on a key that accepted and left: the first offer was consumed, no standing "
+           "offer blocks the second, and K holds moderate again", [_HG, _HK] + _HO, [("K", "moderate", T), ("K", "member", T)],
+           None)]
+
+# r81 B2 (the r87 attack at the roster): A, the lone moderate holder, confers moderate on C (dc1), and A and C, the
+# grown body, confer a license on Y at dc1 (gy); A alone, from the old past, confers moderate on B (dc2), concurrent
+# with gy. Re-counted against gy, dc2 is no lone holder's act (the body is {A, C} there), so B holds nothing, and A
+# and B's withdrawal of C's duty resting on dc2 decides nothing (MUTATION lone_regrowth_unread)
+_BG = ST.found("g", "A", ("A", "B", "C"), {"moderate": ("A",)}, cosigners=("B", "C"))
+_BDC1, _BDA1 = ST.offer("dc1", "A", "C", "moderate", OBJ, "self", ("g",)), ST.accept("da1", "C", "dc1")
+_BGY = ST.offer("gy", "A", ("Y",), "license", OBJ, "group", ("da1",), head=("dc1",), cosigners=("C",), counted="duty")
+_BDC2, _BDA2 = ST.offer("dc2", "A", "B", "moderate", OBJ, "self", ("g",)), ST.accept("da2", "B", "dc2")
+_BWCU = ST.unseat("wcu", "A", "C", "moderate", OBJ, "group", ("da1", "da2", "gy"), head=("gy", "dc2"), cosigners=("B",),
+                  counted="duty", policy="duty_withdraw")
+CASES += [
+    ("r81 B2: A's later lone conferral dc2, concurrent with the grown body's counted act gy, is re-counted against it "
+     "and fails: B holds no moderate, and A and B's withdrawal of C's resting on it removes nobody",
+     [_BG, _BDC1, _BDA1, _BGY, _BDC2, _BDA2, _BWCU], [("A", "moderate", T), ("C", "moderate", T), ("B", "moderate", F)],
+     None),
+    ("r81 B2c with no gy: A's two lone conferrals are one batch, and A and B's withdrawal of C's duty stands",
+     [_BG, _BDC1, _BDA1, _BDC2, _BDA2, dict(_BWCU, names=("da1", "da2"), head=("dc1", "dc2"))],
+     [("A", "moderate", T), ("C", "moderate", F), ("B", "moderate", T)], None),
+]
+# the re-count on growth's counted arm (attack-r r95 f5 Q8, at the roster): A, B and C hold moderate; A, B and C seat D
+# and E concurrently (dde, counted, at g); A and B confer moderate on F from g (2 of 3, but 2 of 5 over the grown
+# body): re-counted at the newest changes it fails, and F holds nothing (MUTATION counted_recount_unread)
+_G3 = ST.found("g", "A", ("A", "B", "C", "D", "E", "F"), {"moderate": ("A", "B", "C")}, cosigners=("B", "C", "D", "E", "F"))
+_DDE = ST.offer("dde", "A", ("D", "E"), "moderate", OBJ, "group", ("g",), head=("g",), cosigners=("B", "C", "D", "E"),
+                counted="duty", policy="duty_confer")
+_DF = ST.offer("df", "A", "F", "moderate", OBJ, "group", ("g",), head=("g",), cosigners=("B", "F"), counted="duty",
+               policy="duty_confer")
+CASES += [
+    ("the re-count on growth, counted: A and B confer moderate on F from g, concurrent with the held counted seating of D "
+     "and E; over the grown body A and B are 2 of 5, so F holds nothing", [_G3, _DDE, _DF],
+     [("D", "moderate", T), ("E", "moderate", T), ("F", "moderate", F)], None),
+    ("and with dde in df's past (df names it), df is counted at the grown body as made: 2 of 5 refuses it at once",
+     [_G3, _DDE, dict(_DF, names=("dde",), head=("dde",))], [("F", "moderate", F)], None),
+    ("control: with no concurrent growth A and B (2 of 3) seat F", [_G3, _DF], [("F", "moderate", T)], None),
+]
+# the deciding body's growth only (the narrowing, check_acts and check_count_heads): A, the lone holder, confers
+# moderate on B and on C by two concurrent counted rows at g: the same deciding voice's conferrals of a duty are one
+# batch, no growth against each other, and both seat (MUTATION growth_any_body: re-counted against each other, both fail)
+_LG = ST.found("g", "A", ("A", "B", "C"), {"moderate": ("A",)}, cosigners=("B", "C"))
+_CB = ST.offer("cb", "A", "B", "moderate", OBJ, "group", ("g",), head=("g",), cosigners=("B",), counted="duty",
+               policy="duty_confer")
+_CC = ST.offer("cc", "A", "C", "moderate", OBJ, "group", ("g",), head=("g",), cosigners=("C",), counted="duty",
+               policy="duty_confer")
+CASES += [
+    ("the lone holder's two concurrent counted conferrals of moderate (B, C) are one batch: both seat",
+     [_LG, _CB, _CC], [("B", "moderate", T), ("C", "moderate", T)], None),
+]
+PLANTS += ("lone_regrowth_unread", "counted_recount_unread", "growth_any_body")
 
 
 @contextlib.contextmanager
@@ -311,7 +541,7 @@ def planted(plant):
 
 def answers(rows, asks, tab=None, plant=None, arrive=False):
     with table(tab), planted(plant):
-        S = CK.arrive(list(rows), RULE) if arrive else CK.concluded(CK.kept(list(rows)), RULE)
+        S = CK.arrive(EW.opened(list(rows)), RULE) if arrive else CK.concluded(CK.kept(list(EW.opened(rows))), RULE)
         Q = ST.Seats(S)
         return [Q.stands(k, s, OBJ) for k, s, _ in asks]
 
@@ -336,8 +566,81 @@ def deputy():
         else ["conferral_end deputy: %s" % got]
 
 
+# every counted row and every seat's end of these cases names the newest counted changes over the room in its own
+# past (H1, H4, the heads ruling of 2026-11-26): what a signer that holds its own past writes
+# (the review of #54's cases name a wrong head on purpose: only their seats' ends are rewritten)
+CASES = [(c[0], ST.honest(c[1], None if "review of #54" not in c[0] else {r["id"] for r in c[1] if r["kind"] == "withdraw"}))
+         + tuple(c[2:]) for c in CASES]
+
+
+# the Constitution's ruling on the batch (r98): A and B (2 of the 3 moderators) seat D and E at g (dde); A, B and C
+# then confer slash on A at dde (c2, a counted change after g, 3 of 5); later A and B seat F, G, H and I at g again
+# (syb, naming only g). (name, rows, reader, asks): a reader is read through its line (seat.reader_state)
+_R10 = ST.found("g", "A", tuple("ABCDEFGHIR"), {"moderate": ("A", "B", "C")}, cosigners=tuple("BCDEFGHIR"))
+_RDDE = ST.offer("dde", "A", ("D", "E"), "moderate", OBJ, "group", ("g",), head=("g",), cosigners=("B", "D", "E"),
+                 counted="duty", policy="duty_confer")
+_RC2 = ST.offer("c2", "A", "A", "slash", OBJ, "group", ("dde",), head=("dde",), cosigners=("B", "C"), counted="duty",
+                policy="duty_confer")
+_RSYB = ST.offer("syb", "A", ("F", "G", "H", "I"), "moderate", OBJ, "group", ("g",), head=("g",),
+                 cosigners=("B", "F", "G", "H", "I"), counted="duty", policy="duty_confer")
+READER_CASES = [
+    ("the batch, a reader past g: R took up c2 (its line has passed g), so syb at g is behind its line and void for it; "
+     "the grown body stands", [_R10, _RDDE, _RC2, CK.row("ak", "ack", "R", ("c2",), room=OBJ, head=("c2",)), _RSYB],
+     "R", [("D", "moderate", T), ("F", "moderate", F), ("I", "moderate", F)]),
+    ("the batch, a fresh reader holding c2 (A and B's own later row): syb at g lacks it and is re-counted from behind c2, "
+     "void; the grown body stands", [_R10, _RDDE, _RC2, _RSYB], None,
+     [("D", "moderate", T), ("A", "slash", T), ("F", "moderate", F), ("I", "moderate", F)]),
+    ("the batch, the residual: a fresh reader holding nothing later by A or B reads dde and syb at g as one batch "
+     "(the stated head-rule cost)", [_R10, _RDDE, _RSYB], None,
+     [("D", "moderate", T), ("F", "moderate", T), ("I", "moderate", T)]),
+]
+# attack-r's M3: A and B seat D and E at g (dde); A, B and D seat F at g (dff). D's conferral fails its re-count
+# against F's growth (2 of 4), so D holds nothing, and F's seat is read over that result: its re-count with D's seat
+# void reads A and B, 2 of the 3 at g, and F holds (the re-counts read to a fixed point agree: no seat on a voice the
+# reading does not seat)
+_M3G = ST.found("g", "A", tuple("ABCDEF"), {"moderate": ("A", "B", "C")}, cosigners=tuple("BCDEF"))
+_M3DDE = ST.offer("dde", "A", ("D", "E"), "moderate", OBJ, "group", ("g",), head=("g",), cosigners=("B", "D", "E"),
+                  counted="duty", policy="duty_confer")
+_M3DFF = ST.offer("dff", "A", "F", "moderate", OBJ, "group", ("g",), head=("g",), cosigners=("B", "D", "F"),
+                  counted="duty", policy="duty_confer")
+READER_CASES += [
+    ("M3: the re-counts agree: D's seat fails against F's growth, and F's is read over that result and holds on A and B",
+     [_M3G, _M3DDE, _M3DFF], None, [("D", "moderate", F), ("E", "moderate", F), ("F", "moderate", T)]),
+]
+READER_CASES += [
+    ("B10 (the Constitution's rule 2): A's later acknowledgement of dde, a row it signed naming a head newer than g, "
+     "makes A and B's late row at g their self-fork: F to I are not seated",
+     [_R10, _RDDE, CK.row("ka", "ack", "A", ("dde",), room=OBJ, head=("dde",)), _RSYB], None,
+     [("D", "moderate", T), ("F", "moderate", F), ("I", "moderate", F)]),
+    ("B11: and B's later post naming dde, the same", [_R10, _RDDE, CK.row("pb", "post", "B", ("dde",), room=OBJ), _RSYB],
+     None, [("D", "moderate", T), ("F", "moderate", F), ("I", "moderate", F)]),
+    ("B9 (the residual, as ruled): a reader that acknowledged only dde, a change AT g, reads syb at g as its sibling and "
+     "the batch as one, until it acknowledges anything newer than g",
+     [_R10, _RDDE, CK.row("ak", "ack", "R", ("dde",), room=OBJ, head=("dde",)), _RSYB], "R",
+     [("D", "moderate", T), ("F", "moderate", T), ("I", "moderate", T)]),
+]
+PLANTS += ("behind_grows", "ahead_changes_only")
+
+
+def reader_answers(rows, own, asks, plant=None, arrive=True):
+    with planted(plant):
+        S = CK.arrive(list(rows), RULE) if arrive else CK.concluded(CK.kept(list(rows)), RULE)
+        Q = ST.Seats(ST.reader_state(S, own) if own else S, own=own)
+        return [Q.stands(k, sc, OBJ) for k, sc, _ in asks]
+
+
 def main():
     problems, n_orders = [], 0
+    for name, rows, own, asks in READER_CASES:
+        want = [w for _, _, w in asks]
+        got = reader_answers(rows, own, asks, arrive=False)
+        if got != want:
+            problems.append("%s: got %s, expected %s" % (name, got, want))
+        for p in orders(rows):
+            n_orders += 1
+            if reader_answers([rows[0]] + list(p), own, asks) != got:
+                problems.append("%s: order %s differs" % (name, [r["id"] for r in p]))
+                break
     for name, rows, asks, tab in CASES:
         want = [w for _, _, w in asks]
         got = answers(rows, asks, tab)
@@ -352,6 +655,8 @@ def main():
     caught = 0
     for plant in PLANTS:
         hit = [name for name, rows, asks, tab in CASES if answers(rows, asks, tab, plant) != [w for _, _, w in asks]]
+        hit += [name for name, rows, own, asks in READER_CASES
+                if reader_answers(rows, own, asks, plant, arrive=False) != [w for _, _, w in asks]]
         caught += bool(hit)
         print("  plant %-18s %s" % (plant, "caught by %d cases, first: %s" % (len(hit), hit[0]) if hit else "NOT CAUGHT"))
         if not hit:

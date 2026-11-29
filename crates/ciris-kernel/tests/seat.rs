@@ -5,7 +5,7 @@
 mod common;
 use ciris_kernel::cut::{Cut, Status};
 use ciris_kernel::layers::{conclude, kept, Past};
-use ciris_kernel::seat::{self, members_at, seat_rule, Obj, Policy, Root, SeatLaw, Seats};
+use ciris_kernel::seat::{self, election_closed, members_at, seat_rule, Obj, Policy, Root, SeatLaw, Seats};
 use ciris_kernel::window::{self, Outcome, WindowSpec};
 use common::*;
 use std::collections::{BTreeMap, BTreeSet};
@@ -21,10 +21,16 @@ impl World {
         let spec = DictCut;
         match name {
             "window" => {
+                let why = window::rule_why(p, &|w| self.windows.get(w).cloned(), &self.law, &spec);
                 if let Some(v) = window::rule(p, &|w| self.windows.get(w).cloned(), &self.law, &spec) {
+                    // no window row of the fixtures reads past its concluded ancestors: none waits
+                    assert_eq!(why, Some(Ok(v)), "window::rule_why disagrees with window::rule");
                     return v;
                 }
-                seat_rule(p, &self.law, &spec, &|_| true)
+                assert_eq!(why, None);
+                let v = seat_rule(p, &self.law, &spec, &|_| true);
+                assert_eq!(ciris_kernel::seat::seat_rule_why(p, &self.law, &spec, &|_| true), Ok(v));
+                v
             }
             "route" => {
                 if matches!(r.kind.as_str(), "msg" | "ack") {
@@ -116,7 +122,13 @@ fn seat_scenarios() {
         }
         for (reader, rd) in a.at("readers").obj() {
             let own = if reader == "-" { None } else { Some(reader.clone()) };
-            let q = Seats::new(&c, &w.law, &spec, own.as_ref());
+            // a reader's roster is read over the rows as they conclude for it (the ruling of 2026-11-27); a reader with
+            // no row holds the rows too (the concurrent founders' amendments it holds, C2)
+            let (rc, rv) = ciris_kernel::seat::for_reader(&c, &w.law, &spec, own.as_ref());
+            let q = match &own {
+                Some(k) => Seats::for_reader(&rc, &w.law, &spec, k, &rv),
+                None => Seats::new(&rc, &w.law, &spec, None),
+            };
             let got: BTreeSet<J> = q
                 .recs()
                 .iter()
@@ -153,11 +165,35 @@ fn seat_scenarios() {
         }
         // the standing a scenario asks for by name (check_duty_seats.py's cases)
         if let Some(asks) = sc.get("stands") {
-            let q = Seats::new(&c, &w.law, &spec, None);
+            let (rc, _) = ciris_kernel::seat::for_reader(&c, &w.law, &spec, None);
+            let q = Seats::new(&rc, &w.law, &spec, None);
             for ask in asks.arr() {
                 let (k, s, o, want) = (ask.arr()[0].s(), ask.arr()[1].s(), ask.arr()[2].s(), ask.arr()[3].b());
                 let got = q.stands(&k.to_string(), s, &obj_named(&rows, o), None);
                 cmp(got == want, format!("{k} stands in {s} over {o}"));
+            }
+        }
+        // an election's close, asked by name (check_election.py's CLOSE_CASES)
+        if let Some(cl) = sc.get("closed") {
+            let (s, want) = (cl.arr()[0].s().to_string(), cl.arr()[1].b());
+            cmp(election_closed(&c, &w.law, &spec, &s, None) == want, format!("election closed by {s}"));
+        }
+        // whether an act is in force, asked by name (check_lone_acts.py's CASES)
+        if let Some(fs) = sc.get("in_force") {
+            for f in fs.arr() {
+                let f = f.arr();
+                let (a, want) = (f[0].s(), f[1].b());
+                let got = seat::act_in_force(&c, &w.law, &spec, &a.to_string(), None);
+                cmp(got == want, format!("{a} in force"));
+            }
+        }
+        // who is a founder at a row, asked by name (check_acts.py's FOUNDERS)
+        if let Some(fs) = sc.get("founder") {
+            for f in fs.arr() {
+                let f = f.arr();
+                let (k, o, at, want) = (f[0].s(), f[1].s(), f[2].s(), f[3].b());
+                let got = seat::is_founder(&c, &w.law, &spec, &k.to_string(), &obj_named(&rows, o), &at.to_string());
+                cmp(got == want, format!("{k} a founder of {o} at {at}"));
             }
         }
         for (pid, want) in a.at("windows").obj() {
@@ -223,5 +259,10 @@ fn a_chain_of_lone_removals_is_read_in_time() {
     assert_eq!(sorted_ids(&q.roster(&obj_named(&rows, "g"))), ch.at("roster").strs());
     let secs = t.elapsed().as_secs_f64();
     eprintln!("  a chain of {} lone removals: {secs:.2} s", ch.at("n").i());
-    assert!(secs < 20.0, "{secs:.1} s for the chain");
+    // a wall-clock bound: it holds on an idle machine. The planted-break run (tools/kernel_crate_plants.sh) sets
+    // KERNEL_NO_TIME_BOUND, since it runs many copies at once, and a plant must be caught by a wrong answer, never
+    // by a slow machine
+    if std::env::var_os("KERNEL_NO_TIME_BOUND").is_none() {
+        assert!(secs < 20.0, "{secs:.1} s for the chain");
+    }
 }

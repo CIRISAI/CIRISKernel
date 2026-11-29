@@ -70,5 +70,7 @@ jobs:
         run: ./check.sh
         env:
           CHECK_SKIP_PLANTS: 1
+          # crate.yml builds and tests the crate on its own runners (test, nostd): not a second time here
+          CHECK_SKIP_CRATE: 1
       - name: The working tree is unchanged by the run
         run: git diff --exit-code

@@ -2,44 +2,79 @@
 # "conformance " and the ": N cases" of each report line). tools/kernel_conformance.sh fails if a run on this
 # list did not report, or a run reported that is not on it: a new run is added here in the commit that adds it.
 TLC's reachable states of Door.tla, replayed through the crate's door
+a count over persons (check_key_person.py)
+a group referenced by id against check_acts.py
+a group's dissolution against check_acts.py
 a key's own end (check_key_end.py worlds)
+a key's person at a row (check_key_person.py)
+a person's keys and an owner's nodes (check_key_person.py)
+a signer's claim by what its rows name (the rule's cases and every order of seven rows)
 a view of a store with cycles of names, against what kept keeps
 a weighted count with a further voice
+act_of and policy_for against check_acts.py
+an infrastructure room's liveness against check_acts.py
+an infrastructure room's recovery widening against check_acts.py
+audience cases, the copy rule among them (audience.py)
+audience over the seat model's own persons (seat::Persons, person_keys)
 causal (check.py worlds)
+chains from a root grant, against check_delegation.py
+charter coverage against check_charter.py
 checkpoint and purge (check_purge.py replays)
 conclude over rows with cycles of names, against conclude over what kept keeps
 cut (check_cut.py worlds)
+family names that tie (audience.py)
 fold default (CC 3.5.1 rules and every order of six rows)
-a signer's claim by what its rows name (the rule's cases and every order of seven rows)
 group_count against the seat rule over the ballot's rows and the count it replaced
 head::View read through its indexes against the scanned one (purge.json histories)
+held_view::differential over purge.json histories (in order, reversed, shuffled; resumed)
+history_on_join words (audience.py)
 kernel_lib operators
 key_end::retained against the per-row reading of ended
+law_tables
 lazy closure against the eager closure
 line::settle against the settle it replaced
 line::versions (roster_fork worlds, every set to three versions, every reader)
 members at a head, count_members and seat::conclude against the rows
 one offer seating many: its consenting keys
+one row under a root grant and an owner binding (check_conferral_two.py case table, acc)
+one row under a root grant and an owner binding, one row not held (undecided, never a wrong bit)
+placement and audience of every family in every scope (audience.py)
+policy_spec
 recorded rules: other_rules
 recorded rules: rosters
 recorded rules: witnesses
 reexpress.py decisions over the operators
+room content after a seat ends (conferral_content.py case table)
+room content with no end held (counted where seated; in force unless retracted or cut)
+room content, folded row by row with changed
+room content, histories built row by row (conferral_content.py)
+room content, one row not held (undecided, never a wrong bit)
 seat, line, tips, window (attacks.py and window.py scenarios)
+seats derived from the seat row (audience.py)
+stalled recovery against the trust root, against check_root.py
+the Undecided path over a synthetic table (audience.py)
+the act-to-policy refusal against check_acts.py
+the consent peer set (check_consent.py case table)
+the consent peer set end to end (KeyReading, Persons, Seats::owner)
 the counts CC 3.3.4 and CC 4.4.3.6 state, on their own cases
 the cycle reading: a walk that passes no key twice, against the Lean walk
+the end of a conferral (conferral_end.py case table)
+the end of a conferral, one row not held (undecided, never a wrong bit)
+the end of a conferral: one receipt naming several acts, presented as one row per act
+the fold at tips: tips that differ in policy
+the follows rule (audience.py)
 the frontier's walk against the pairwise frontier; duplicate ids
+the key view (check_key_view.py)
+the opener's own withdrawal (check_key_person.py)
+the person line reads the key view (check_key_person.py)
+the protocol set against check_acts.py
+the roster merge against check_roster_merge.py
+the ruled election close (check_election_close.py)
+the trust root's lineage against check_root.py
+the trust walk from rows against check_trust_rows.py
+the wrap set against check_resignation.py
 trust walk against the Lean walk
 trust walk, TrustSet.lean worked world
 trust::reaches and derived::reach against the walks they replaced
-held_view::differential over purge.json histories (in order, reversed, shuffled; resumed)
-the end of a conferral (conferral_end.py case table)
-the end of a conferral, one row not held (undecided, never a wrong bit)
-room content after a seat ends (conferral_content.py case table)
-room content, one row not held (undecided, never a wrong bit)
-room content, histories built row by row (conferral_content.py)
-room content, folded row by row with changed
-room content with no end held (counted where seated; in force unless retracted)
-the fold at tips: self-admission, a head one key wrote, tips that differ in policy
-the end of a conferral: one receipt naming several acts, presented as one row per act
-one row under a root grant and an owner binding (check_conferral_two.py case table, acc)
-one row under a root grant and an owner binding, one row not held (undecided, never a wrong bit)
+waits on a named row, in the model's arrival orders, against check_root.py
+window_bound

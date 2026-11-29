@@ -1,5 +1,5 @@
 """
-attacks.py: the thirty-three tests of the prior-art attack list, and a thirty-fourth found by the proof of the checkpoint, run against the kernel modules in this folder
+attacks.py: the thirty-three tests of the prior-art attack list, a thirty-fourth found by the proof of the checkpoint, and a thirty-fifth found by a read of the reference, run against the kernel modules in this folder
 (seat.py, window.py, route.py, checkpoint.py, cut.py, causal_kernel.py) and formal/roster_fork.
 
 Each test builds the smallest world that expresses the attack, runs it in every arrival order (all of them up to
@@ -97,11 +97,15 @@ def win(rows, pid="p", **kw):
 
 
 def cp_versions(W, S, ack=None, group=False):
-    """checkpoint.versions over a roster_fork world: (certain, possible, the roster common to the certain tips)."""
+    """checkpoint.versions over a roster_fork world: (certain, possible, the roster of the certain tips). The roster is
+    the text's fold of the tips (roster_fork's fold.fold, CC 2.7.8: a member a sibling tip removed is out, one a tip
+    added is in where its version meets its count on the voices the fold seats), not their common members."""
+    import fold as FD
     vs = W.vs
     T, U = CP.versions(sorted(S), {i: vs[i]["E"] for i in S}, {i: vs[i]["past"] for i in S}, W.valid, ack, group)
-    r = W.ALL
-    for t in FK.tips_of(W, S, sorted(T)): r &= vs[t]["R"]
+    if not hasattr(W, "auth"): W.auth, W.pol = {}, {0: 0}
+    if not hasattr(W, "meets_pol"): W.meets_pol = lambda s, b, pol, drop=0: W.meets(s, b, drop)
+    r = FD.fold(W, set(T))[0]
     return T, U, r
 
 
@@ -184,8 +188,8 @@ def t01(t):
     o2, bad = win(fb[:-1] + [Ain, dict(um, names=("md", "A"), target="md"), fb[-1]]); t.order(bad)
     t.fact("contrast: an answer the withdrawal has in its past is still counted: recount=%s" % o2["recount"], o2["recount"] == "contested")
     g = ST.offer("g", "h1", ("h1", "h2", "h3"), "holder", "@", "self", cosigners=("h2", "h3"))
-    W = WN.secs("halt_fuse")
-    p = WN.opener("p", "h1", "halt_fuse", "g", ("g",))
+    W = WN.secs("holders@count")
+    p = WN.opener("p", "h1", "holders@count", "g", ("g",))
     rows = [g, p, WN.receipt("r", "h3", "p", 0), WN.landing("L", "h3", "p", "r", "lapsed", W),
             ST.cosign("xc", "h3", "xh", ("g", "L")),
             ST.unseat("xh", "h1", "h2", "holder", "g", "group", ("L", "xc"), head=("g",), policy="accord_majority", content="xh", counted="holder")]
@@ -244,10 +248,12 @@ def t03(t):
     t.fact("one duty holder of three confers alone: K holds moderate = %s (CC 4.5.4 (iv): only a lone holder confers alone)" % ref, ref is False)
     d = ST.offer("d", "f1", "K", "moderate", "g", "group", ("mk",), head=("mk",), policy="duty_confer", counted="duty", cosigners=("f2",))
     ak = ST.accept("ak", "K", "d")
-    xf_after = dict(xf, names=("mk", "c3", "ak"))
+    # counted at the conferral, the newest counted head of the room in its past (its cosignature names that head too)
+    c3_after = dict(c3, names=("d",))
+    xf_after = dict(xf, names=("d", "c3", "ak"), head=("d",))
     ref, bad = free([g, dict(d, names=("g",), head=("g",)), ak], SEAT, lambda S: ST.Seats(S).stands("K", "moderate", "g")); t.order(bad)
     t.fact("conferred by the count on a key that is not a member: K holds moderate = %s (a duty seat stands only on a member)" % ref, ref is False)
-    for label, rows, want in (("conferred by the count, then f1 withdrawn by the others, naming it", [g, mk, d, ak, c3, xf_after], True),
+    for label, rows, want in (("conferred by the count, then f1 withdrawn by the others, naming it", [g, mk, d, ak, c3_after, xf_after], True),
                               ("conferred by the count, backdated, concurrent with f1's withdrawal", [g, mk, d, ak, c3, xf], False)):
         ref, bad = free(rows, SEAT, lambda S: ST.Seats(S).stands("K", "moderate", "g")); t.order(bad)
         t.fact("%s: K holds moderate = %s (%s)" % (label, ref, "holders are equals: nothing falls with a voice of its count" if want
@@ -297,24 +303,28 @@ def t04(t):
         t.note("%s: roster %s -> %s" % (who, fs(before), fs(mem)))
     t.fact("no late row by an outsider, by the removed key alone or by one seated key alone moves the roster", not any(v for k, v in moved.items() if "cosignature" not in k))
     key = "seated A with removed C's cosignature (two of three at the old head)"
-    gain = t.fact("a seated key with the removed key's old voice signs a removal of B on the head the newest counted row is itself counted over: B is unlisted while the tips wait", moved[key])
+    gain = t.fact("a seated key with the removed key's old voice signs a removal of B on the head the newest counted row is itself counted over: the roster moves while the tips wait (the forged removal and the honest removal of C contest each other: B stays, C is listed again)", moved[key])
     (m0, st0, tp0), bad = reader_view(base + next_counted() + late[key]); t.order(bad)
     (m1, st1, tp1), bad = reader_view(base + next_counted() + acked("wE") + late[key], own="B"); t.order(bad)
-    bound = t.fact("the same rows once the room has a counted row on a newer head: a reader that acknowledged it is not moved (roster %s, the forged row void); a reader with no acknowledgement still sees two tips, B out by the forged removal and E folded in (roster %s)"
-                   % (fs(m1), fs(m0)), m1 == {"A", "B", "E"} and "z" in st1 and m0 == {"A", "E"})
+    bound = t.fact("the same rows once the room has a counted row on a newer head: a reader that acknowledged it is not moved (roster %s, the forged row void); a reader with no acknowledgement still sees two tips, in which the forged removal of B and the honest removal of C contest each other (CC 2.7.7 rule 5: at head w each removes a voice the other needs), so neither is in force and E folds in (roster %s): the forger no longer unlists B, it suspends C's removal for that reader until a count naming both, or a receipt by a voice neither removes, settles it"
+                   % (fs(m1), fs(m0)), m1 == {"A", "B", "E"} and "z" in st1 and m0 == {"A", "B", "C", "E"})
     for n in (1, 2, 3):
         (ma, sa, ta), bad = reader_view(base + forged_line(n, "w")); t.order(bad)
         (mb, sb, tb), bad = reader_view(base + acked("x") + forged_line(n, "w"), own="B"); t.order(bad)
-        t.fact("%d forged row%s from the head the newest honest row is counted over: no acknowledgement: %d tips, members %s, nothing stale; a reader that acknowledged the honest row: %d tip, members %s, the forged line void for it (a sibling of the acknowledged act names an older head, CC 2.7.8). The removed key is never listed. The forger is the one key common to the tips, so it is the count over them and its own admissions fold in, as one more row of its own would list them"
+        t.fact("%d forged row%s from the head the newest honest row is counted over: no acknowledgement: %d tips, members %s, nothing stale; a reader that acknowledged only the honest row: %d tips, members %s, nothing stale either: "
+               "the forged line is a sibling of the acknowledged act, behind no line (the line is sibling-safe, the ruling of 2026-11-27), so for both readers "
+               "the forged removal of B and the honest removal of C contest each other at head w (CC 2.7.7 rule 5: neither void, each needing a voice the other "
+               "removes): neither is in force, B stays and C is listed again until a count naming both settles it (the cost: a suspended removal, never an unlisted "
+               "member). A reader that acknowledged a later honest row holds the forged line void (test 34). The forger's own admissions fold in"
                % (n, "" if n == 1 else "s, each counted over the one before,", len(ta), fs(ma), len(tb), fs(mb)),
-               ma == {"A"} | {"F%d" % i for i in range(2, n + 1)} and len(ta) == 2 and not sa and mb == {"A", "B"} and len(tb) == 1 and "z1" in sb)
+               ma == {"A", "B", "C"} | {"F%d" % i for i in range(2, n + 1)} and len(ta) == 2 and not sa and mb == ma and len(tb) == 2 and not sb)
     (mc, sc, tc), bad = reader_view(base + forged_line(2, "w"), checkpoint=True); t.order(bad)
     t.fact("WHY THE GROUP CHECKPOINT IS OFF: with Seats(..., checkpoint=True) the two forged rows are one row deeper than the honest line and leave the honest removal behind (stale: %s): members %s, the removed key listed again"
            % (",".join(sorted(sc)), fs(mc)), "x" in sc and "C" in mc and "B" not in mc)
     return dict(cls="CONCEDED" if gain and bound else "BROKEN" if gain else "HOLDS", who="keys that met the count at any past head: here one seated key and one removed key; against a reader whose own acknowledged line does not leave that head behind",
-                witness="zc(C, removed, cosigns 'remove B', naming head w) z(A removes B at head w). Two tips; the roster is the common {A}; B is unlisted, for a reader with no acknowledgement wherever the honest line has got to.",
+                witness="zc(C, removed, cosigns 'remove B', naming head w) z(A removes B at head w). Two tips; the forged removal and the honest removal of C contest each other at w (CC 2.7.7 rule 5): B stays, C is listed again, for a reader with no acknowledgement wherever the honest line has got to.",
                 protects="KERNEL 7: 'An adversary holding the count of an old head signs a valid version alone.' Below that count nothing moves. The forged row is one more tip: the roster is the keys common to the tips, "
-                         "so the forger unlists members and never lists anyone, however many rows it signs; a removed key is never back. It lasts until a counted row names both tips, counted over the keys common to them, "
+                         "so the forger cannot unlist a member whose removal needs a voice it cannot void; with a removed key's old voice it can contest the removal of that key at the same head (CC 2.7.7 rule 5), listing it again for a reader with no acknowledgement: the cost. The counter-removal only contests where it meets the room's count itself, so in a room of any size it takes a real share of the room to do it. It lasts until a counted row names both tips, counted over the keys common to them, "
                          "and here that is the hostile key alone: the honest members cannot end it by signing. A reader is safe from it exactly when it has acknowledged an honest row the forged line does not name: "
                          "the forged rows then name only heads older than the acknowledged act and are void for that reader (CC 2.7.8), even when forged from the head that row is itself counted over. No answer of the kernel reports which row moved a derived answer.",
                 fix="")
@@ -358,15 +368,21 @@ def t06(t):
     o1 = ST.offer("o1", "A", "K", "moderate", "g", "seat", ("mk",), under="g")
     a1 = ST.accept("a1", "K", "o1")
     wd1 = ST.withdraw("wd1", "K", "a1")                                         # leave
-    o2 = ST.offer("o2", "A", "K", "moderate", "g", "seat", ("wd1",), under="g")
+    # A, the lone holder, withdraws its first offer before conferring again. Since rule (2) (no second end of a seat) that
+    # withdrawal concludes nothing, K's leaving having ended the seat; nor is it needed: an offer K accepted and then
+    # left is consumed, and no standing offer (check_duty_seats.py) keeps the lone holder from conferring again
+    wo1 = ST.withdraw("wo1", "A", "o1", ("wd1",))
+    o2 = ST.offer("o2", "A", "K", "moderate", "g", "seat", ("wo1",), under="g")
     a2 = ST.accept("a2", "K", "o2")                                             # join again
     wd3 = ST.withdraw("wd3", "K", "o1")                                         # leave, on the old branch: names only the first offer
     ans = lambda S: ST.Seats(S).stands("K", "moderate", "g")
-    ref, bad = free([g, mk, o1, a1, wd1, o2, a2, wd3], SEAT, ans); t.order(bad)
+    # each leave names the newest counted change over the room in its own past (H4: a resignation names it), mk
+    H = ST.honest
+    ref, bad = free(H([g, mk, o1, a1, wd1, wo1, o2, a2, wd3]), SEAT, ans); t.order(bad)
     t.fact("leave, join, then a leave that names only the first offer: K is in = %s (a withdrawal ends the offer it names and no other)" % ref, ref is True)
-    ref, bad = free([g, mk, o1, a1, wd1, o2, a2, wd3, ST.withdraw("wd4", "K", "a2")], SEAT, ans); t.order(bad)
+    ref, bad = free(H([g, mk, o1, a1, wd1, wo1, o2, a2, wd3, ST.withdraw("wd4", "K", "a2")]), SEAT, ans); t.order(bad)
     t.fact("with a leave that names the second acceptance: K is in = %s" % ref, ref is False)
-    ref, bad = free([g, mk, o1, a1, wd1, ST.offer("o3", "A", "K", "moderate", "g", "seat", ("wd1",), under="g", consent="one")], SEAT, ans); t.order(bad)
+    ref, bad = free(H([g, mk, o1, a1, wd1, ST.offer("o3", "A", "K", "moderate", "g", "seat", ("wd1",), under="g", consent="one")]), SEAT, ans); t.order(bad)
     t.fact("the conferrer cannot put a key that left back in without its acceptance, even claiming single consent: %s" % ref, ref is False)
     base = room_rows(*ROOM)
     ac2 = in_room(ST.accept("ac2", "C", None, ("x",), scope="member", obj="g"))
@@ -395,23 +411,25 @@ def t07(t):
     mk = ST.offer("mk", "f1", ("K", "J"), "member", "g", "group", ("g",), head=("g",), policy="community_invite", cosigners=("f2", "f3", "K", "J"))
     d = ST.offer("d", "f1", "K", "duty", "g", "group", ("mk",), head=("mk",), policy="duty_confer", counted="duty", cosigners=("f2",))
     ak = ST.accept("ak", "K", "d")
-    d2 = ST.offer("d2", "K", "J", "moderate:spam", "g", "group", ("ak",), head=("ak",), policy="duty_confer", counted="duty", cosigners=("J", "f2", "f3"))
+    # counted at K's conferral, the newest counted head in its past (its acceptance ak is no counted change)
+    d2 = ST.offer("d2", "K", "J", "moderate:spam", "g", "group", ("ak", "d"), head=("d",), policy="duty_confer", counted="duty", cosigners=("J", "f2", "f3"))
     c3 = ST.cosign("c3", "f3", "xf", ("mk",))
     xf = ST.unseat("xf", "f2", "f1", "duty", "g", "group", ("mk", "c3"), head=("mk",), policy="duty_withdraw", content="xf", counted="duty")
     ans = lambda S: tuple(ST.Seats(S).stands(k, s, "g") for k, s in (("f1", "duty"), ("K", "duty"), ("J", "moderate:spam")))
     ref, bad = free([g, mk, d, ak, d2], SEAT, ans); t.order(bad)
     t.fact("f1 and f2 confer K's duty, then K, f2 and f3 confer J's: f1, K, J stand = %s" % (ref,), ref == (True, True, True))
     ref, bad = free([g, mk, d, ak, d2, c3, xf], SEAT, ans); t.order(bad)
-    t.fact("concurrently f2 and f3 withdraw f1, counted over the founding head: two tips. f1 is out; K waits, since its conferral needed f1's voice; "
-           "J, conferred by the common holders f2 and f3, is folded in: f1, K, J stand = %s in every order" % (ref,), ref == (False, False, True))
+    t.fact("concurrently f2 and f3 withdraw f1, counted over the head before K's conferral, though both signed J's conferral, which the withdrawal "
+           "is behind: the withdrawal is self-forked (S''), void in every roster, and cuts nothing; it is signed again at the newer head: "
+           "f1, K, J stand = %s in every order" % (ref,), ref == (True, True, True))
     # f1's membership was its founding duty seat, which the withdrawal ended: a duty seat stands only on a member, so f1 is
     # admitted again by the version that names both tips (counted over the four members common to them), and its duty is
     # then conferred over that version by three of the four duty holders
     cm = [ST.cosign("cm3", "f3", "m2", ("xf", "d2")), ST.cosign("cmk", "K", "m2", ("xf", "d2"))]
     m2 = ST.offer("m2", "f2", "f1", "member", "g", "group", ("xf", "d2", "cm3", "cmk"), head=("xf", "d2"), policy="community_invite", content="m2", cosigners=("f1",))
     ref, bad = free([g, mk, d, ak, d2, c3, xf] + cm + [m2], SEAT, ans); t.order(bad)
-    t.fact("a version naming both tips (f2, f3 and K admit f1 again): f1, K, J stand = %s; the grants were never ended, since holders are equals (CC 4.5.4 (iii)), "
-           "and f1's ended duty seat is not revived by its admission" % (ref,), ref == (False, True, True))
+    t.fact("a version naming both (f2, f3 and K admit f1 again): f1, K, J stand = %s; the grants were never ended, since holders are equals (CC 4.5.4 (iii)), "
+           "and the void withdrawal ended nothing" % (ref,), ref == (True, True, True))
     cr = [ST.cosign("cr", "f3", "g2", ("m2",)), ST.cosign("crk", "K", "g2", ("m2",))]
     g2 = ST.offer("g2", "f2", "f1", "duty", "g", "group", ("m2", "cr", "crk"), head=("m2",), policy="duty_confer", content="g2", counted="duty", cosigners=("f1",))
     ref, bad = free([g, mk, d, ak, d2, c3, xf] + cm + [m2] + cr + [g2], SEAT, ans); t.order(bad)
@@ -462,7 +480,7 @@ def t08(t):
 # B. Windows and clocks
 # =========================================================================================================
 def window_bases():
-    Ws, Wm, Wh = WN.secs("self_roster_evict"), WN.secs("moderation_fallback"), WN.secs("halt_fuse")
+    Ws, Wm, Wh = WN.secs("self_roster_evict"), WN.secs("moderation_fallback"), WN.secs("holders@count")
     Wo = WN.secs("moderation_overturn")
     gs = ST.offer("g", "d1", ("d1", "d2", "d3"), "self", "@", "self", cosigners=("d2", "d3"))
     # three duty holders (CC 4.5.4); MOD is admitted to the roster and then seated to moderate (a duty seat stands only on a
@@ -481,14 +499,14 @@ def window_bases():
              WN.landing("L", "d1", "p", "r", "landed", 0, ("a2",))],
             {"d3 objects": WN.answer("n", "d3", "p", "object"), "d3 signs any row": R("n", "note", "d3", ("g",))}, None, "d2"),
         "moderation: members' fallback after 48 h": (
-            [gm, am, md, pm, WN.receipt("r", "m2", "p", 0), WN.answer("x1", "m1", "p", "act"), WN.answer("x2", "m2", "p", "act"), WN.answer("x3", "m3", "p", "act"),
+            [gm, am, md, pm, WN.receipt("r", "m2", "p", 0), WN.answer("x1", "m1", "p", "for"), WN.answer("x2", "m2", "p", "for"), WN.answer("x3", "m3", "p", "for"),
              WN.landing("L", "m2", "p", "r", "fallback", Wm, ("x1", "x2", "x3"))],
             {"the moderator answers": WN.answer("n", "MOD", "p", "answered")}, "answered", "m1"),
-        "halt: lapsed at the fuse": (
-            [gh, WN.opener("p", "h1", "halt_fuse", "g", ("g",)), WN.receipt("r", "h3", "p", 0), WN.landing("L", "h3", "p", "r", "lapsed", Wh)],
+        "holders' count (holders@count, the halt before the ruling): lapsed by a holder's landing": (
+            [gh, WN.opener("p", "h1", "holders@count", "g", ("g",)), WN.receipt("r", "h3", "p", 0), WN.landing("L", "h3", "p", "r", "lapsed", Wh)],
             {"a second holder confirms": WN.answer("n", "h2", "p", "confirm"), "the halting holder confirms again": WN.answer("n", "h1", "p", "confirm")}, "confirmed", "h2"),
-        "halt: confirmed by a majority": (
-            [gh, WN.opener("p", "h1", "halt_fuse", "g", ("g",)), WN.answer("c2", "h2", "p", "confirm"), WN.receipt("r", "h2", "p", 0),
+        "holders' count (holders@count, the halt before the ruling): confirmed by a majority": (
+            [gh, WN.opener("p", "h1", "holders@count", "g", ("g",)), WN.answer("c2", "h2", "p", "confirm"), WN.receipt("r", "h2", "p", 0),
              WN.landing("L", "h2", "p", "r", "confirmed", 0, ("c2",))],
             {"h3 signs anything": R("n", "note", "h3", ("g",))}, None, "h2"),
         "overturn: the act stands at the close": (
@@ -519,9 +537,9 @@ def t09(t):
                 flips.append((name, who, o2["recount"]))
             t.note(line)
     t.fact("every lone landing of the four windows is flipped by one late row under recount: %d flips" % len(flips), len(flips) == 4)
-    t.fact("no landing with a count behind it is flipped (quorum_closed_final)", not any("count" in n or "majority" in n for n, _, _ in flips))
+    t.fact("no landing with a count behind it is flipped (quorum_closed_final)", not any("(count)" in n or "by a majority" in n for n, _, _ in flips))
     t.fact("each flip ends, once a landing names both, at the opposite outcome: %s" % ", ".join(o for _, _, o in flips), [o for _, _, o in flips] == ["refused", "answered", "confirmed", "lifted"])
-    lapse, lates, _, _ = window_bases()["halt: lapsed at the fuse"]
+    lapse, lates, _, _ = window_bases()["holders' count (holders@count, the halt before the ruling): lapsed by a holder's landing"]
     c2 = lates["a second holder confirms"]
     k1 = ST.cosign("k1", "h3", "v1", ("g", "L"))
     v1 = ST.offer("v1", "h1", "h4", "holder", "g", "group", ("g", "L", "k1"), head=("g",), policy="accord_majority", content="v1", counted="holder", cosigners=("h4",))
@@ -533,7 +551,7 @@ def t09(t):
            "With the checkpoint applied to window answers it would not (%s); that is off, because the same rule lets a majority void a minority's timely answer (see the price of the checkpoint)"
            % (o2["recount"], o3["recount"]), (o2["recount"], o3["recount"]) == ("contested", "lapsed"))
     return dict(cls="CONCEDED", who="one key that was counted at the opener's head and still holds its seat: the evicted device itself, the moderator, one further accord holder",
-                witness="halt: g(h1,h2,h3) p(h1 halts) L(h3 lands 'lapsed' at the fuse); a year later n(h2 'confirm', naming only p): the lapse is contested, and a landing naming both must say 'confirmed'. "
+                witness="holders@count (the halt as read before the ruling of 2026-11-28; the ruled halt lands no landing, so it has no lone landing to flip): g(h1,h2,h3) p(h1 opens) L(h3 lands 'lapsed'); a year later n(h2 'confirm', naming only p): the lapse is contested, and a landing naming both must say 'confirmed'. "
                         "The same for an eviction (the evicted key signs anything: refused), the members' fallback (the moderator answers: answered) and the members' check (a second member objects: lifted).",
                 protects="KERNEL 5: 'What recount costs: a lone landing is never final against a key that can still sign'; causal_order README: 'A key whose answer would move it can unseat the landing at any later time by leaving it unnamed'. "
                          "One signature, no deadline, by a key that was counted at the opener's head and has not been removed since; it lasts until a concluder signs a landing naming both, and that landing must state the flipped outcome. "
@@ -552,15 +570,18 @@ def t10(t):
     b, bad = win(full); t.order(bad)
     t.fact("a reader kept from the objections: recount=%s; a reader with them: recount=%s (void=%s, contest=%s)" % (a["recount"], b["recount"], b["void"], b["contest"]),
            a["recount"] == "landed" and b["recount"] == "contested")
+    # the accord's halt as ruled (2026-11-28): no landing concludes (each node's own fuse), and the confirmation is a
+    # strict majority of the standing holders, met at once with no landing. The eclipse is of a confirming voice
     title, cases = WN.halt_world()
-    full = cases[4][1]                                    # honest holder lands the lapse; a relay kept the confirming voice from it
+    full = cases[1][1]                                    # the halting holder and h2 confirm: two of three
     a, bad = win([r for r in full if r["id"] != "c2"]); t.order(bad)
     b, bad = win(full); t.order(bad)
-    c, bad = win(cases[5][1]); t.order(bad)
-    t.fact("halt, honest concluder eclipsed: its own view %s, the full view %s, after a landing naming both %s" % (a["recount"], b["recount"], c["recount"]),
-           (a["recount"], b["recount"], c["recount"]) == ("lapsed", "contested", "confirmed"))
+    t.fact("halt, a reader a relay keeps from one confirming voice: its view %s, the full view %s" % (a["recount"], b["recount"]),
+           (a["recount"], b["recount"]) == ("open", "confirmed"))
     return dict(cls="CONCEDED", who="a relay between the objector and the concluder (and its readers) for the length of the window; no key",
-                witness="p(h1 halts) c2(h2 confirms, withheld) L(h3, honest, lands 'lapsed'). h3 and every reader without c2: lapsed, and agents resume. Readers with c2: contested.",
+                witness="Self roster: p(d3 evicts d1) L(d3 lands) o1,o2 (the owner's objections, withheld): a reader without them, landed; with them, contested. "
+                        "Halt (ruled 2026-11-28): p(h1 halts) c1(h1 confirms) c2(h2 confirms, withheld): a reader without c2, open (its own fuse runs, "
+                        "and the halt lapses at it); a reader with c2, confirmed.",
                 protects="KERNEL 8: 'Nodes may differ while a window is open'; causal_order README: 'A window's length is not in the rows.' Under recount the landing does not stand once the objection is held "
                          "(rule (i) would let it stand for ever). In practice it lasts as long as the eclipse; whatever was done on the outcome meanwhile is done. Recovery: any concluder signs a landing naming both.",
                 fix="")
@@ -569,7 +590,7 @@ def t10(t):
 @test(11, "The concluder's clock", "did:plc trusted clock; KERNEL 5",
       "A window that the text gives a length cannot be closed early by the key that concludes it.")
 def t11(t):
-    Ws, Wh, Wm = WN.secs("self_roster_evict"), WN.secs("halt_fuse"), WN.secs("moderation_fallback")
+    Ws, Wh, Wm = WN.secs("self_roster_evict"), WN.secs("holders@count"), WN.secs("moderation_fallback")
     gs = ST.offer("g", "d1", ("d1", "d2", "d3"), "self", "@", "self", cosigners=("d2", "d3"))
     p = WN.opener("p", "d3", "self_roster_evict", "g", ("g",), target="d1")
     rows = [gs, p, WN.receipt("r", "d3", "p", 0), WN.landing("L", "d3", "p", "r", "landed", Ws)]          # all three signed in the same second
@@ -580,16 +601,22 @@ def t11(t):
     o2, bad = win(rows[:3] + [WN.landing("L", "d3", "p", "r", "landed", Ws - 1)]); t.order(bad)
     t.fact("the only check is on the two instants the concluder itself states (one second short: %s)" % o2["recount"], o2["recount"] == "open")
     gh = ST.offer("g", "h1", ("h1", "h2", "h3"), "holder", "@", "self", cosigners=("h2", "h3"))
-    rows = [gh, WN.opener("p", "h1", "halt_fuse", "g", ("g",)), WN.receipt("r", "h3", "p", -Wh), WN.landing("L", "h3", "p", "r", "lapsed", 0)]
+    rows = [gh, WN.opener("p", "h1", "holders@count", "g", ("g",)), WN.receipt("r", "h3", "p", -Wh), WN.landing("L", "h3", "p", "r", "lapsed", 0)]
     o, bad = win(rows); t.order(bad)
-    t.fact("one hostile holder lapses another holder's halt at once by stating a receipt 24 h in its own past: recount=%s" % o["recount"], o["recount"] == "lapsed")
+    t.fact("on holders@count (the halt before the ruling), one hostile holder lapses another holder's open window at once by stating a receipt 24 h in its own past: recount=%s" % o["recount"], o["recount"] == "lapsed")
     o, bad = win(rows + [WN.answer("c1", "h1", "p", "confirm")]); t.order(bad)
     t.fact("the halting holder alone cannot undo that (its confirm is already counted): recount=%s; it takes a second honest holder" % o["recount"], o["recount"] == "lapsed")
+    # the accord's halt as ruled (2026-11-28): its close is each node's own fuse, so no holder's landing lapses it
+    ruled = [gh, WN.opener("p", "h1", "halt_fuse", "g", ("g",)), WN.receipt("r", "h3", "p", -WN.secs("halt_fuse")),
+             WN.landing("L", "h3", "p", "r", "lapsed", 0)]
+    o, bad = win(ruled); t.order(bad)
+    t.fact("the ruled halt: the same receipt and landing lapse nothing (no landing of a local close concludes): recount=%s" % o["recount"],
+           o["recount"] == "open")
     gm, am = WN.admitted("MOD")                                               # three duty holders (CC 4.5.4), and MOD a member
     md = ST.offer("md", "m1", "MOD", "moderate", "g", "group", ("am",), head=("am",), policy="duty_confer", counted="duty",
                   cosigners=("m3", "MOD"))                                     # two of the three confer, MOD accepting
-    rows = [gm, am, md, WN.opener("p", "m2", "moderation_fallback", "g", ("md",)), WN.receipt("r", "m2", "p", 0), WN.answer("x1", "m1", "p", "act"),
-            WN.answer("x3", "m3", "p", "act"), WN.answer("x2", "m2", "p", "act"), WN.landing("L", "m2", "p", "r", "fallback", Wm, ("x1", "x2", "x3"))]
+    rows = [gm, am, md, WN.opener("p", "m2", "moderation_fallback", "g", ("md",)), WN.receipt("r", "m2", "p", 0), WN.answer("x1", "m1", "p", "for"),
+            WN.answer("x3", "m3", "p", "for"), WN.answer("x2", "m2", "p", "for"), WN.landing("L", "m2", "p", "r", "fallback", Wm, ("x1", "x2", "x3"))]
     o, bad = win(rows); t.order(bad)
     t.fact("three members of four act over a present moderator without waiting 48 h: recount=%s (until the moderator signs an answer)" % o["recount"], o["recount"] == "fallback")
     t.note("not expressible: two honest nodes straddling the close on one clock, and what is owed at the close (a key rotation after an eviction); window.py has no `now` and no owed set")
@@ -648,9 +675,9 @@ def t12(t):
 @test(13, "Slot veto by an entitled key", "blocklace; Keyline; p2panda-auth",
       "One hostile key that is entitled on a slot cannot keep a decision the count has made from standing.")
 def t13(t):
-    Wd = WN.secs("halt_fuse")
+    Wd = WN.secs("holders@count")
     g = ST.offer("g", "h1", ("h1", "h2", "h3"), "holder", "@", "self", cosigners=("h2", "h3"))
-    p = WN.opener("p", "h1", "halt_fuse", "g", ("g",))
+    p = WN.opener("p", "h1", "holders@count", "g", ("g",))
     c2 = WN.answer("c2", "h2", "p", "confirm")
     rows = [g, p, c2, WN.receipt("r", "h2", "p", 0), WN.landing("L", "h2", "p", "r", "confirmed", 0, ("c2",))]
     o, bad = win(rows); t.order(bad)
@@ -799,7 +826,7 @@ def t17(t):
                 witness="g(f1,f2 found) w1(f1 resigns) w2(f2 resigns), neither naming the other: no duty holder, and no row either can sign alone restores one. o1,o2(A binds K1 and K2 as owner): no owner.",
                 protects="KERNEL 6.2: 'The same kind on one slot: both or neither.' causal_order README: 'A contested slot may stay empty; nothing here ends a dispute.' "
                          "'Exactly one' is kept as 'at most one'. 'Count still met' is kept by tips waiting. 'At least one' is kept by no rule and is stated as a limit in KERNEL.md: it needs a window (a resignation that lands only if another duty holder remains) "
-                         "or a restatement. CC 4.5.4 (v) restates it for a room: with no duty holder left the room locks and the members' count seats one (check_rosters.py runs it); a room with no member left has no recovery inside the kernel.",
+                         "or a restatement. CC 4.5.4 (v) restates it for a room: with no duty holder left the room locks and the members' election seats one (check_rosters.py runs it); a room with no member left has no recovery inside the kernel.",
                 fix="")
 
 
@@ -1049,7 +1076,10 @@ def t27(t):
     t.fact("every row offered three times: roster %s" % fs(mem), mem == ref)
     one = ST.unseat("z", "A", "B", "member", "g", "group", ("x",), head=("x",), policy="community_remove", content="z", room="g")
     mem, st, bad = roster(base + [one]); t.order(bad)
-    t.fact("a seated member's unseat with one voice of two: %s, roster %s" % (st["z"], fs(mem)), mem == ref)
+    # the member a removal names is not counted (community_remove), and in a community one voice never decides who is
+    # in a room (CC 4.5.13: the floor of two voices besides the member removed): a room of two removes nobody by count
+    t.fact("a seated member's unseat of the one other member: %s, roster %s (the floor of two voices besides the member "
+           "removed: a room of two removes nobody by count, and its members can leave)" % (st["z"], fs(mem)), mem == ref)
     S = conc(base + [R("zz", "note", "X", ("m2",), room="g")], ROUTE)
     t.fact("a kept row that concludes nothing is inert for the audience answer too: an outsider's row naming m2 does not put the outsider in m2's audience", "X" not in RT.audience(S)["m2"])
     return dict(cls="CONCEDED", who="an outsider: any key at all, at one signature a row",
@@ -1178,8 +1208,8 @@ def t31(t):
     S = conc(rows, ROUTE)
     past = lambda a, b: a in S.anc[b]
     ent = {h: ST.members_at(S.Cs, past, "g", h) for h in (("x",), ("wD",), ("x", "wD"))}
-    t.fact("entitled at the heads a write names: the removal tip %s; the other tip %s; both tips %s (the removed member is out, and so is the joiner, until a version names both)"
-           % (fs(ent[("x",)]), fs(ent[("wD",)]), fs(ent[("x", "wD")])), "C" in ent[("wD",)] and "C" not in ent[("x", "wD")] and "D" not in ent[("x", "wD")])
+    t.fact("entitled at the heads a write names: the removal tip %s; the other tip %s; both tips %s (the fold of the two: the removed member is out, the joiner in)"
+           % (fs(ent[("x",)]), fs(ent[("wD",)]), fs(ent[("x", "wD")])), "C" in ent[("wD",)] and "C" not in ent[("x", "wD")] and "D" in ent[("x", "wD")])
     mC = RT.msg("mC", "C", "g", ("wD",))
     mem, st, bad = roster(rows + [mC]); t.order(bad)
     t.fact("the removed member's own write, naming only the tip that still lists it: %s for a reader that holds the removal" % st["mC"], st["mC"] == "void")
@@ -1257,12 +1287,13 @@ def t34(t):
     for n in (1, 2, 3, 4):
         f = forged_line(n, "w")
         (m, st, tp), bad = reader_view(base + acked("wE") + f, own="B"); t.order(bad)
-        half_a &= t.fact("%d forged row%s on the old head w; (a) a reader that acknowledged the honest head: members %s, the whole forged line void (%s), one tip"
-                         % (n, "" if n == 1 else "s, each counted over the one before,", fs(m), ",".join(sorted(st))), m == {"A", "B", "E"} and tp == {"wE"} and "x" not in st and "z1" in st and (n == 1 or "z2" in st))
+        half_a &= t.fact("%d forged row%s on the old head w; (a) a reader that acknowledged the honest head: members %s, the first forged row void (%s) and the rows built on it concluding nothing for that reader, one tip"
+                         % (n, "" if n == 1 else "s, each counted over the one before,", fs(m), ",".join(sorted(st))), m == {"A", "B", "E"} and tp == {"wE"} and "x" not in st and "z1" in st)
         (m, st, tp), bad = reader_view(base + acked("wE") + f); t.order(bad)
-        half_b &= t.fact("   (b) a reader with no acknowledgement: no row is stale; two tips (%s), folded: %s. B is out by the forged removal, the removed key is not listed, "
-                         "and the forger, the one key common to the tips, folds in what it signed on either"
-                         % (",".join(sorted(tp)), fs(m)), not st and "wE" in tp and len(tp) == 2 and m == {"A", "E"} | {"F%d" % i for i in range(2, min(n, 3) + 1)})
+        half_b &= t.fact("   (b) a reader with no acknowledgement: no row is stale; two tips (%s), folded: %s. The forged removal of B and the honest removal of C contest each "
+                         "other at head w (CC 2.7.7 rule 5), so neither is in force: B stays and C is listed until a count naming both, "
+                         "or a receipt by a voice neither removes, settles it; the forger folds in what it signed on either"
+                         % (",".join(sorted(tp)), fs(m)), not st and "wE" in tp and len(tp) == 2 and m == {"A", "B", "C", "E"} | {"F%d" % i for i in range(2, min(n, 3) + 1)})
     t.note("the fourth forged row does not conclude: the forged line's own admissions have by then outgrown the two keys that sign it")
     (m, st, tp), bad = reader_view(base + forged_line(2, "w"), checkpoint=True); t.order(bad)
     t.fact("built on is a rule of its own: even with the refused group checkpoint on, the second forged row does not leave the honest line behind (stale: %s; members %s)" % (",".join(sorted(st)) or "none", fs(m)), "x" not in st and "wE" not in st)
@@ -1273,6 +1304,30 @@ def t34(t):
                 protects="checkpoint.settle: a counted act counts only if every counted act among the heads it names counts, and no line outranks another. A forged line falls whole with its first row for any reader whose acknowledged line "
                          "leaves that row behind. For a reader with none it is plain tips-wait (KERNEL 7): the members are the keys common to the tips, which is the forger alone when it sits on both lines, "
                          "and no counted row the honest members can sign ends that. The forger gains an unlisting, never a listing. This is the old count of tests 4 and 18 and nothing more.",
+                fix="")
+
+
+@test(35, "A count read at a head older than one in its own past, and the heads a count may name", "found by reads of the reference (the seat's line against CC 2.7.8; the reviews of the heads work)",
+      "A row that changes a roster names the newest counted changes over its object in its own past; a reader's own rows are its line; the line is the text's, read before the cut.")
+def t35(t):
+    import check_count_heads as CH
+    opens = []
+    for rule, name, rows, own, concl, holds, stale in CH.CASES:
+        with CH.setting(rule):
+            ref, bad = free(CH.EW.opened(rows), SEAT, lambda S: CH.answer(S, own, concl, holds)); t.order(bad)
+        ok = ref == CH.want(concl, holds, stale)
+        if rule == CH.EDGE:
+            opens.append(name)
+            t.note("EDGE (%s): %s" % ("as stated" if ok else "NOT as stated", name))
+        else:
+            t.fact("%s: %s" % (rule, name), ok)
+    ok = all(v for _, v in t.facts)
+    return dict(cls="HOLDS" if ok else "BROKEN", who="nobody, for a reader with a row of its own over the room (a member is never a reader with none, by H6); the stated residual in the EDGE notes",
+                witness="g(A,B,C) aD..aG (counted admissions to seven). ax(A+B admit X, head g, naming aG): concludes nothing (H1). "
+                        "xg(A+B remove G, heads g and aG): concludes nothing (H1). A cheap tip dc (A confers moderate at g) and "
+                        "xg(A+B, heads dc and aG): void for every member, whose own rows are its line (H6).",
+                protects="seat.newer_head_in_past (H1-H4, H7), seat.honest; checkpoint.acknowledgements (H6), settle and versions (H5); Seats, the line before the cut. "
+                         "The residual, stated: ONE residual in three shapes, each only for a reader with no row of its own: (1) no member seated at the fork point signed exactly one chain; (2) a silent colluder's packing chain under the same protocol; (3) a newcomer admitted on the fork, which takes its past from its admitter (CC 3.3.4). Beside it: a count that omits an acceptance its signers have seen does only what they could do before it arrived (%d notes)." % len(opens),
                 fix="")
 
 
@@ -1291,17 +1346,20 @@ def checkpoint_price():
     (m2_, s2_, t2_), bad = reader_view(pre + [hmc, hma, hm] + line); t.order(bad)
     t.fact("an honest counted admission (of F, on head w) signed offline, while two further counted rows were made without it: nothing is void; it is a tip, and the fold lists the offline admission and the two members admitted meanwhile, "
            "each on the voices of the three common keys: %s" % fs(m2_), not s2_ and m2_ == {"A", "B", "C", "E", "F", "G"})
-    mgc = [in_room(ST.cosign("mg%s" % k, k, "mg", ("q2", "hm"))) for k in "BC"]
+    mgc = [in_room(ST.cosign("mg%s" % k, k, "mg", ("q2", "hm"))) for k in "BCF"]
     mga = in_room(ST.accept("mga", "H", None, ("g",), scope="member", obj="g"))
-    mg = ST.offer("mg", "A", "H", "member", "g", "group", ("q2", "hm", "mgB", "mgC", "mga"), head=("q2", "hm"), policy="community_invite", content="mg", room="g")
+    mg = ST.offer("mg", "A", "H", "member", "g", "group", ("q2", "hm", "mgB", "mgC", "mgF", "mga"), head=("q2", "hm"), policy="community_invite", content="mg", room="g")
     (m3_, s3_, t3_), bad = reader_view(pre + [hmc, hma, hm] + line + mgc + [mga, mg]); t.order(bad)
-    t.fact("one counted row naming both tips, counted over the three keys common to them, makes one head and lists everyone both lines admitted: %s" % fs(m3_), m3_ == {"A", "B", "C", "E", "F", "G", "H"} and len(t3_) == 1)
-    (m4_, s4_, t4_), bad = reader_view(pre + [hmc, hma, hm] + line + [RT.msg("mm", "A", "g", ("q2",)), RT.ack("kk", "B", "g", "mm", ("q2",))], own="B"); t.order(bad)
+    t.fact("one counted row naming both tips, counted over the fold of their lines (six; the ruling of 2026-11-27) and signed by four of them, makes one head and lists everyone both lines admitted: %s" % fs(m3_), m3_ == {"A", "B", "C", "E", "F", "G", "H"} and len(t3_) == 1)
+    # the reader is E, admitted on the newer line: B cosigned the offline admission and the merge, so under H6 (a reader's own
+    # rows are its acknowledgements) both are of B's own line
+    (m4_, s4_, t4_), bad = reader_view(pre + [hmc, hma, hm] + line + [RT.msg("mm", "A", "g", ("q2",)), RT.ack("kk", "E", "g", "mm", ("q2",))], own="E"); t.order(bad)
     t.fact("for a reader that had acknowledged the newer head, the offline admission is behind its line (void: %s) and its roster is %s: that reader and one with no acknowledgement differ (%s)"
            % ("hm" in s4_, fs(m4_), fs(m2_)), "hm" in s4_ and m4_ == {"A", "B", "C", "E", "G"})
-    (m5_, s5_, t5_), bad = reader_view(pre + [hmc, hma, hm] + line + [RT.msg("mm", "A", "g", ("q2",)), RT.ack("kk", "B", "g", "mm", ("q2",))] + mgc + [mga, mg], own="B"); t.order(bad)
-    t.fact("but for that reader the merge is built on a row behind its line, so the merge is void for it too (%s) and its roster stays %s: a reader whose acknowledgement outran a late honest row cannot take the merge that names it; "
-           "the late row has to be signed again on the newer head" % (",".join(sorted(s5_)), fs(m5_)), {"hm", "mg"} <= s5_ and m5_ == {"A", "B", "C", "E", "G"})
+    (m5_, s5_, t5_), bad = reader_view(pre + [hmc, hma, hm] + line + [RT.msg("mm", "A", "g", ("q2",)), RT.ack("kk", "E", "g", "mm", ("q2",))] + mgc + [mga, mg], own="E"); t.order(bad)
+    t.fact("for that reader the late row stays void (%s) and is left out of the merge's fold and heads (the reader-line exclusion): the merge is counted at the newer head alone for it, where F (one of its signers) "
+           "is no member, and it is short; the roster stays %s: a reader whose acknowledgement outran a late honest row does not take it through a merge; it has to be signed again on the newer head"
+           % (",".join(sorted(s5_)), fs(m5_)), "hm" in s5_ and m5_ == {"A", "B", "C", "E", "G"})
     md2 = ST.offer("md2", "A", "B", "detect:x", "g", "group", ("g",), head=("g",), policy="duty_confer", counted="duty", cosigners=("B",), room="g")
     S = conc(pre + [md2] + line, ROUTE)
     t.fact("a seat over the room is placed only by the duty holders' count (CC 4.5.4), so an appointment on the founding head is a counted act: two counted rows later "
@@ -1312,7 +1370,7 @@ def checkpoint_price():
     (mb, sb, tb), bad = reader_view(base + forged_line(2, "w"), checkpoint=True); t.order(bad)
     t.fact("THE REASON THE GROUP CHECKPOINT IS OFF. A past count (seated A with removed C) signs two rows from the head the newest honest row is counted over, the second over the first. As the rule stands: two tips, members %s, nothing stale. "
            "With Seats(..., checkpoint=True): the forged line is one row deeper, the honest removal is left behind (%s) and the members are %s: the removed key is back. That is a rank by depth of line"
-           % (fs(ma), ",".join(sorted(sb)), fs(mb)), ma == {"A", "F2"} and not sa and "x" in sb and mb == {"A", "C", "F2"})
+           % (fs(ma), ",".join(sorted(sb)), fs(mb)), ma == {"A", "B", "C", "F2"} and not sa and "x" in sb and mb == {"A", "C", "F2"})
     gm, am = WN.admitted("MOD")                                               # three duty holders (CC 4.5.4), and MOD a member
     md = ST.offer("md", "m1", "MOD", "moderate", "g", "group", ("am",), head=("am",), policy="duty_confer", counted="duty",
                   cosigners=("m3", "MOD"))                                     # two of the three confer, MOD accepting
@@ -1320,7 +1378,7 @@ def checkpoint_price():
     pm = WN.opener("p", "m2", "moderation_fallback", "g", ("md",))
     An = WN.answer("A", "MOD", "p", "answered")                              # the moderator answers in time
     # four members (m1, m2, m3 and MOD): the fallback takes three acts, and the two counted rows are counted over the appointment
-    hostile = [gm, am, md, pm, An, WN.answer("x1", "m1", "p", "act"), WN.answer("x2", "m2", "p", "act"), WN.answer("x3", "m3", "p", "act"),
+    hostile = [gm, am, md, pm, An, WN.answer("x1", "m1", "p", "for"), WN.answer("x2", "m2", "p", "for"), WN.answer("x3", "m3", "p", "for"),
                WN.receipt("r", "m2", "p", 0), WN.landing("L", "m2", "p", "r", "fallback", Wm, ("x1", "x2", "x3"))]
     s1 = ST.offer("s1", "m2", "S1", "member", "g", "group", ("md", "p", "s1b", "s1c"), head=("md",), policy="community_invite", content="s1", cosigners=("S1",))
     s2 = ST.offer("s2", "m2", "S2", "member", "g", "group", ("s1", "s2b", "s2c", "s2d"), head=("s1",), policy="community_invite", content="s2", cosigners=("S2",))
@@ -1338,16 +1396,14 @@ def checkpoint_price():
     ra, rb, rc = cp_versions(Wl, S, ack=a2), cp_versions(Wl, S, ack=a1), cp_versions(Wl, S, ack=side)
     mg2 = Wl.mk((a2, side), (), m("0124"), m("012"))
     rm = [cp_versions(Wl, S | {mg2}, ack=x) for x in (a2, a1, side)]
-    # CC 2.7.8: two versions of one head wait as tips for a reader with no acknowledgement on that line; a reader that
-    # acknowledged one of them holds the other void (it names an older head and is not in the acknowledged head's past),
-    # and a version built on it too
+    # CC 2.7.8 as amended (the ruling of 2026-11-27): the line is sibling-safe. Two versions of one head wait as tips
+    # for every reader; one that acknowledged either does not hold the other void (it names no head strictly in the past
+    # of the acknowledged version's own heads), and every reader takes a version naming both
     t.fact("two siblings a2 and s on one head: a reader that acknowledged their common head sees both wait as tips (roster %s) and takes a "
-           "version naming both (%s); a reader that acknowledged a2 holds s void, and the version naming both with it (roster %s); "
-           "a reader that acknowledged s holds a2 void (roster %s). Each voiding is that reader's own"
-           % (FK.names(Wl, rb[2]), FK.names(Wl, rm[1][2]), FK.names(Wl, rm[0][2]), FK.names(Wl, rc[2])),
+           "version naming both (%s); so does a reader that acknowledged a2 (%s) and one that acknowledged s (%s): a sibling is behind no one's line"
+           % (FK.names(Wl, rb[2]), FK.names(Wl, rm[1][2]), FK.names(Wl, rm[0][2]), FK.names(Wl, rm[2][2])),
            side in rb[0] and a2 in rb[0] and mg2 in rm[1][0] and rm[1][2] == m("0124")
-           and side not in ra[0] and mg2 not in rm[0][0] and ra[2] == rm[0][2] == m("0124")
-           and a2 not in rc[0] and mg2 not in rm[2][0])
+           and side in ra[0] and mg2 in rm[0][0] and a2 in rc[0] and mg2 in rm[2][0])
     W, S0, m = long_range()
     f1 = W.mk((0,), (), m("12"), m("12")); f2 = W.mk((f1,), (), m("12"), m("12"))
     r1, r2 = cp_versions(W, S0 | {f1, f2}, ack=max(S0))[2], cp_versions(W, S0 | {f1, f2}, ack=f2)[2]

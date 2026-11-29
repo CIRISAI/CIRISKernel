@@ -1,6 +1,2129 @@
 # Changelog — ciris-kernel
 
-## Unreleased
+## [0.5.0]
+
+**What 0.5.0 is.** The kernel now decides who holds what over a room, and how a row counts, from rows alone.
+No stated instant decides a verdict, and the host clock decides none.
+
+- **The seat model.** Every seat is two consents. A seat ends by ancestry, never by an instant. Counted acts name the
+  newest counted changes in their own past (heads H1 to H8). Rule 5 holds on every counted act. Families,
+  infrastructure communities (M of N), affiliations with officers, and lone duty acts (quarantine, slashing,
+  takedown, reconsideration) are all read by one seat walk.
+- **Persons.** Every count is a count of persons. A person is named by its self roster's genesis key, and its other
+  live keys are its devices (`seat::Persons`). Officers are counted by person too.
+- **The key view.** Every count's voices step reads the key view first: a dead key is out, and only then are the
+  living keys mapped to persons (`CutSpec::key_view`, `key_end::counts_by`).
+- **Windows from the policy table.** A window's rule is read from the pinned governance policy table
+  (`window::spec_from_policy`). The table's cells decide the opener, the base, the count and the leaves.
+- **The consent peer set.** A `consent:replication:v1` grant moves the classes it names to one peer, and nothing else
+  (`consent::in_force`, `peer_set`, `may_send`, `replication_set`).
+- **The election close.** An election closes on rows. Its seating is read by C1 to C5 at the reader's line
+  (`seat::election_closed`).
+- **The wire map and 70 vectors.** `WIRE_MAP.md` maps every row-view field to its `ceg-row/2` source. `VECTORS.md`
+  states 70 neutral cases, each with its rows, its query and its expected answer, for Verify to mint.
+
+**BREAKING for adopters.** "Adopting 0.5.0 from 0.2.2" below lists every change. In brief:
+
+- New required trait methods: `SeatRow::word`, and `SeatRow::consensus_protocol` in practice (with `None`, no room
+  has a protocol). There are new traits: `Dated`, `TrustRow`, `RootBundle`, `RootGrant`, `RootView`, `StandingRow`,
+  `ConsentRow`, `AudienceRow`, `KeyView`.
+- Enum changes an exhaustive `match` must add. `SeatKind` gains `Decline` and the four lone-act kinds; there is no
+  `Countersign`, because a countersign is a voice on the act's own row. `Policy` and `RoomProtocol` lose
+  `SelfAdmit`, since open admission is cut for 1.0.
+- Struct changes: `SeatLaw` gains `acts`, `kinds` and `removal_floor`. `window::PolicyRow` gains the table's new
+  cells. `head::Entry` gains `at`.
+- Removed: `trust::honours`, `charter::read_licence`, `SeatRow::consent_one`, `SeatRow::merge_duties`.
+- Keys: `seat::registered_ends` takes `rotated`, so a retired key's registered self-unseat is no end (review-48's
+  r110, r114). `seat::Persons::over` takes the key view, so no person map silently misses a key-lane revocation
+  (r108); `key_end::none()` names the view for an adopter with no key lane. `consent::Reading` is required.
+- Owners come from concluded rows only (review-53's r116 K2 class): a holder's keys merge only through a concluded
+  recovery or a concluded rotation its old key signs. A row that concludes nothing (a junk `rotates` or
+  `recovers`) merges no keys, so it cannot capture another holder's seat.
+- The device-stolen remedy is the self roster's two one-target acts: its eviction of the stolen key, and its void
+  of the thief's rotation (removing the rotated-to key, citing the rotation). They may be signed together or in
+  either order.
+- Consent's withdrawer: any live device of the granting person may withdraw its grants (`consent::may_withdraw`),
+  and the end of a device key as the person's (an eviction, or a `registered` revocation concurrent with the
+  withdrawal) cuts a withdrawal standing on it.
+- Presentation rules that change answers with no error: the heads H1 to H8, the reader's line (`for_reader`), the act
+  binding, the closed protocol set, persons over keys, the key view, and real rows only.
+- A row cites by `cites()` exactly one row (a reconsideration its notice, a lift its act). A quarantine release names
+  its withhold by `target()`.
+
+**Stated residuals.** Each is a case. No rule can close them, because the rows do not show them.
+
+- **One or two keys.** A self roster's evicted key is no voice of its own eviction. So a roster whose only live key
+  is its genesis key cannot evict that key, and a two-key roster evicts only by the lone path, when the other key
+  is silent through the window. A person with one key whose key is stolen and then revoked has no other device to
+  withdraw with.
+- **The lone-add entrenchment** (CC 3.3.6.4, in the Constitution's words): "a holder of one key of three that adds a
+  key while one other is silent holds half the roster, and no count or lone path removes it".
+- **The unlinked-keys residual.** Two keys one person keeps unlinked, in no shared roster, are two persons to every
+  rule. Persons are read in the act's own past: a binding written alongside the act or after it does not make an
+  outside voice (an outside countersign included) the person's own.
+- **A fresh reader holding rivals waits.** One self roster per identity is read by the reader's line. A reader whose
+  line takes up neither rival founding, or both, reads no person through them and waits.
+- **The election close.** A holder that lays a seat down twice, once stale and once current, with the election
+  citing the stale one: a reader that acknowledged a head between them sees an empty seat until it acknowledges
+  the election's seating, and then it converges.
+- **One batch at one head** (counted acts). A reader at g, whose line holds only g or a change at g, reads the same
+  voices' duty conferrals at g as one batch until it acknowledges anything newer than g or holds any later row by the
+  signers.
+- **One key's concurrent lone conferrals** (the Constitution's batch ruling of 2026-11-29: one key's concurrent lone
+  conferrals over one group are one batch, for every seat a lone key may confer, none growth against another, each
+  read at the head it names). In the Constitution's words: "a lone holder's concurrent conferrals are not judged
+  against each other until the room's next counted change"; it is closed for a reader by that change once
+  acknowledged, and for every reader holding a later row of the signer at a newer head.
+- **A rotation beside a sibling (the trust root).** In the Constitution's words: "a routine rotation on one tip,
+  beside a sibling that keeps the old key, is read as a cut: the siblings are contested and readers stay at the fork
+  point, the holder under its old key, until a bundle names both; the fold of those tips names holders by key and
+  would seat neither of the rotated holder's keys". Fixed first in 0.5.1 (CIRISVerify #371).
+- **The FD1 split** (r103). The signer's own concurrent regrants, each naming one fork, settle nothing (the fold
+  fails closed). The next regrant naming both does.
+
+**Undecided cells.**
+
+- Family placement: 189 families, 143 on the default and 46 pinned by the table, 0 undecided. The pin is final:
+  CIRISConstitution `rc23` `bd4337d` (policy pin 85750784; `governance_policy.json` sha256 8014d6cb…ac29b;
+  `family_model.json` sha256 9d49c2a7d197cb95310165ca8052732c6c274b27e09e61da3d43dae6dce66bcc; the acts table at 50
+  rows). bd4337d's formal run passed, 18 of 18. origin/rc23 is now at e364439, bd4337d plus a workflow-trigger change;
+  nothing vendored changed.
+- The policy table (pin 85750784): four families carry `unstated` cells.
+  - `custodian_replace`, `affiliation_member_action` and `cosigned_act` have an unstated counted voice; the first
+    two also have an unstated `counted_at`.
+  - `poll` has an unstated opener, `opener_says` and answer words.
+  - The seat law (`tables::law_from_tables`) reads only a family's enact cell. So the three counted families take
+    their counts from the table: `custodian_replace` and `affiliation_member_action` at least 2 of 2, and
+    `cosigned_act` under the room's declared protocol. `poll` has no count (`NotACount`). The unstated voice cell is
+    not read there, and no fallback is stated. A count reads voices by person through `seat::Persons`, not from
+    this cell. `cosigned_act` and `affiliation_member_action` are read with the voices the Constitution's rulings
+    give (the body's deciding seats under its protocol; one officer and one eligible outside key), pending those
+    cells in the policy table; `custodian_replace` is held shut. The cells go into the table with the text after
+    the tag.
+  - `window::spec_from_policy` gives none of the four a window table. Each is refused by its kind (`not_a_window`:
+    cosigned and tally rows give no window table even with every cell stated), and also on its unstated cells. So
+    the unstated cells block nothing in the window path today. A poll is not in this tag, and the adopter holds it
+    shut.
+- Where the crate answers `Undecided`, re-ask once the row it names is held.
+
+**Cost.** A chain of lone removals is read in polynomial time but heavily: about 13 s for a chain of 32 in release
+(`tests/seat.rs`'s chain test; its wall-clock bound is skipped where `KERNEL_NO_TIME_BOUND` is set, as the planted
+breaks set it). A memo for it (the cut, or `out_of_force` per removal, kept by the row and its past) is a 0.5.1 item.
+
+**Planted breaks, stated honestly.** Every Python model check's planted breaks ran in `./check.sh` on this head and all were caught (630 of 630, over the 28 checks that plant breaks; TLC's 9 specs each with its plant caught; the Lean proofs' plant caught). The
+crate's 775 planted breaks (`tools/kernel_crate_plants.sh`) were NOT run to completion on this head before the tag:
+a full run is about a day on the build box. They run after the tag, and any plant not caught is reported and fixed in
+0.5.1. In CI the planted breaks are a manual job (`crate.yml`): at 775 plants its six shards cannot finish, so the
+full run is local, on the build box. Two new crate plants were each run alone and caught: "one_batch read as duty-only" (its unit test,
+`seat::tests::one_keys_concurrent_lone_conferrals_are_one_batch`, fails with it) and "the gate memo kept without the
+row's past" (its order test, `seat::tests::the_gate_memo_answers_per_past_in_either_order`, fails with it, and nothing else does).
+
+**Retired planted breaks**, each with its reason stated where it was:
+- `cut_keeps_voided` (`check_trust_rows.py`, and its crate twin): the lane's cut and the reader's Seats voids both
+  read `Seats.stale`, and either alone refuses E6 (both planted, E6 is honoured), so no case decides the judged
+  rows' void alone.
+- `registered_unconcluded_counted` (`check_key_view.py`, and its crate twin): the seat lane's revocation is the key's
+  lone act, and a lone unseat by the key of its own seat concludes on its word, so no unconcluded one is left to
+  count.
+
+### The changes in detail
+
+
+**A retired key's revocation and a revoked key's rotation** (review-48's r110 and r114). `seat::registered_ends` takes
+`rotated` (**BREAKING**): a registered self-unseat of a key of which a concluded rotation is held is no end (RK2), as a
+key-lane revocation was not; `key_end::key_ends` reads it so. The one `seat::own_row` keeps no registered scan of its
+own: its key-end cut is the caller's `ends_ok` (`key_end` passes `key_ends`; a reader with no key view,
+`seat::seat_lane_ends_ok`). A rotation with its key's own revocation in its past concludes nothing (TR2):
+`key_end::conclude_rule` reads the key-lane form, and the new `key_end::conclude_rule_with_seat` the seat lane's too.
+
+**The person map's key view is required** (review-48's r108). **BREAKING**: `seat::Persons::over` takes the key
+view as a fifth argument, so a caller can no longer build a person map that silently misses a key-lane revocation
+(r106 PG1). `key_end::none()` (`key_end::NoKeyLane`) is the named view for an adopter with no key lane, and gives up
+key-lane revocations; the seat counts pass their cut's key view, `none()` where the cut carries none.
+**The re-count on growth, one function (the DRY item; r81 B2 generalised; attack-r's r95, r97).**
+`seat::recount_on_growth` (both languages; `pub(crate)` in the crate) is the one re-count, read by the Seats build
+and by `trust_rows`' licence and edge path (`recounted`). The growth helpers move from `trust_rows` into `seat`
+(`body_change`, `growth_of`, `concurrent_growth`, `one_batch`, `with_growth`). An authority act concurrent with
+growth of its body the reader holds is re-counted over its own past with that growth, at the newest counted
+changes there:
+- a lone conferral by the one gate (B2's arm);
+- a counted conferral by its count, against the growth of its DECIDING body only: rows seating a key in the body
+  it is counted over, never a change of the record, and not the same deciding voices' duty conferrals at the
+  same heads, which are one batch;
+- an edge by its owner's authority set.
+Growth is seating changes and their acceptances; an end is no growth. An acceptance of a void offer, or of an offer
+in the act's own past, is no growth. The grown body reads the ends the reader holds. A conferral that fails seats
+nothing, and every row built on it is void with it. A change of the record, an election's seating and a lift are
+read by their own counts. **The batch, as the Constitution ruled (r98):** a row from behind the act (its heads in
+the act's own past, older than the act's: an acceptance of an offer in its past, or the same voices' new row at an
+old head after their own later row) is no growth against it and is itself the one re-counted; a reader whose line
+has passed the head reads such a row as behind its line. Rule 2 reads ANY held row the signers signed on the room after the head (a vote, an
+admission, an acknowledgement, a message naming a later head), not only their counted changes. **Stated residual
+(the Constitution's words):** a reader at g, whose line holds only g or a change AT g, reads the same voices' duty
+conferrals at g as one batch until it acknowledges anything newer than g or holds any later row by the signers (a
+row is behind an acknowledged change only where every head it names is strictly in the past of that change's own
+heads, so a sibling at g is not). Plants: `counted_recount_unread`, `growth_ends_read`, `growth_any_body`,
+`behind_grows`, `growth_ends_unread`, `batch_any_heads`, `lone_regrowth_unread`.
+
+**Parity of `spec_from_policy` (review-53).** `window::Why` is ordered by its word and the cell it names
+(`Why::word`, `Why::other`), so the crate's refusals are in `window.py`'s order, and `tests/policy_spec.rs` compares
+them as returned. Both languages refuse a fraction with a number missing or a zero denominator, and a floor of
+voices with no count, as `Unknown` on the rule; a ballot's words are exactly two, `for` and `against`. New
+`window::rule_bound_why`, as `window::rule_why` for the bound path.
+
+**The rulings of 2026-11-28.** The accord's halt: a table whose concluder is `local` concludes no receipt and no
+landing (each node's own fuse); the halt fires and is no confirming voice. A counted row at the window stays open
+(`at_window` is read for nothing). `moderation_action`'s `role_at` enact: a moderator's ballot `for` lands and
+`against` refuses at once; **an answer changes:** two clauses one holder's act resolves over one named scope, met at
+once with different outcomes, resolve nothing (a contested pair of moderator ballots), and the window runs on to the
+members' count. The default rows' opener is `member` (policy pin 85750784, CIRISConstitution 0e80f21: `data/` re-copied,
+`governance_policy.json` sha256 8014d6cb, `family_model.json` 9d49c2a7). **An answer changes:**
+`accord_halt`'s seat count is a strict majority (`Policy::Strict(1, 2)`, its cancel cell: the act bound to it is the
+halt's confirmation), not one voice (`law_from_tables`, and the model's `seat.POLICY`); the checks that read it as a
+stand-in of one voice read `one_voice` (`seat.POLICY`, a stand-in no act takes).
+
+**Policy pin 8ec76cce** (CIRISConstitution 67f7ec2; `data/governance_policy.json` sha256 f1b3f4b4..., and
+`data/family_model.json`). **BREAKING**: `window::PolicyRow` carries the new cells (`concluder`, `opener`,
+`opener_says`, `outcome_words`, `answer_words` as `window::Words`, `default_at_close`, `landed_means`,
+`refused_means`, `comparison` as `window::Comparison`, `stated_census`); `spec_from_policy` takes a fourth argument,
+`seat` (the seat of a count set of several, `self+key`), reads every new cell, gives the leaves `landed`/`refused` and
+the answer words `assent`/`raised` (or a ballot's `for`/`against`), and returns its refusals sorted, once each; a new
+`Why::Local`. `window::Families` takes the founding row's scope as a third argument. Four rows give a table:
+`community_invite`, both self roster rows, and `moderation_overturn` (the members less the author, `landed` the lift,
+`refused` the act standing); the default rows are refused on their `unstated` opener. The reference builds the self
+roster's lone paths from the row (`roster.window_from_table`), which adds the proposer's withdrawal it left out.
+**N5, ruled: a roster merge carries no duty seats; they fold.** A merge states its member roster (an infrastructure
+room's founders among them, holding member by their founder seats) and nothing else: `SeatRow::merge_duties` is
+removed (**BREAKING**). The duty seats after a merge, the founder and node seats among them, are the fold of the
+conferral, withdrawal, resignation and election rows in its past over the roster it states, read by the seat walk as
+any other: a duty conferred on one tip stands, one laid down on one tip is out, one on a member the merge drops falls
+with that member's seat. The merge is checked against the derived member roster only; the infrastructure word check
+reads the derived founders. Cases in `check_roster_merge.py`; plant `merge_ends_duties` in both languages.
+
+### Adopting 0.5.0 from 0.2.2
+
+For persist, which depends on `kernel-v0.2.2`. It covers every break from 0.2.2 to 0.5.0, the 0.3.0 and 0.4.0
+ones included, and the lanes merged for 0.5.0 (root-fold, roster-merge, audience, charter, persist-gaps,
+key-person, room-key-vectors, key-end-retained). A lane's name stands beside what it adds. The entries below it in
+this changelog give each change in full.
+
+**(1) The tag, the dependency and the MSRV.**
+
+```toml
+ciris-kernel = { git = "https://github.com/CIRISAI/CIRISKernel", tag = "kernel-v0.5.0", version = "0.5" }
+```
+
+`rust-version` stays 1.89 (persist pins 1.97.0). The crate stays `no_std`, `publish = false`, with no new
+dependency.
+
+**(2) Trait methods.** "Required" breaks the build until implemented; "defaulted" compiles, but the default is
+right only for a store that does not carry the field. [`WIRE_MAP.md`](WIRE_MAP.md) gives the wire source of each.
+
+| Trait | Required | Defaulted, new since 0.2.2 |
+|---|---|---|
+| `seat::SeatRow` | `word(s: &'static str) -> Self::Word` | `consensus_protocol` (MUST be implemented: with `None` no room has a protocol), `cohort_subkind`, `group_kind`, `protocol_entrenched`, `admission_quorum_basis`, `dissolves`, `bundle`, `role`, `regime`, `lifts`, `duty_holders`, `signing_key`, `private_room`; roster-merge: `merge`, `merge_members`; charter: `official`, `overseen_by`, `family_param`, `outcome`, `agent_registration`, `target_key`, `licence_classes`, `declared_cohort`. persist-gaps: `cites` (a reconsideration's notice, a lift's act: exactly one). **Removed:** `consent_one` (no flag waives an acceptance); `merge_duties` (N5: a roster merge carries no duty seats, they fold). |
+| `Dated` (new, `lib.rs`) | `type Instant`, `asserted_at` | `valid_until` |
+| `key_end::KeyEndRow` | | key-end-retained: `instant` (override it to give a seat row its signed instant), `roster_end`, `cosigned_by` |
+| `key_end::KeyView` (new, key-end-retained) | `counts` | |
+| `content::ContentRow` | | audience: `parents`, `room`, `removes`, `concludes` |
+| `audience::AudienceRow` (new, audience) | `type Id`, `type Key`, `id`, `family`, `scope`, `room`, `signer`, `named`, `names`, `concluded` | `seat_act`, `obj`, `to` (they replace the lane's earlier `seats`), `follows`, `history_on_join` |
+| `window::WindowRow` | | none new since 0.2.2 |
+| `trust_rows::TrustRow` (new, charter) | | `is_delegates_to`, `bears`, `accepts_dst`, `on_behalf`, `trust_classes`, `trust_depth`, `licence_authority`, `licence_class` |
+| `root::RootBundle` (new) | `type Id`, `type Key`, `type Word: AsRef<str>`, `id`, `family`, `version`, `prev`, `holders`, `seats`, `charter`, `duties`, `recovery`, `recovers`, `iat`, `statements` | `sub_delegation`, `names`, `settles` |
+| `root::RootGrant` (new) | `type Word: AsRef<str>`, `is_grant`, `bundles`, `to`, `scope`, `signers`, `duty` | `attached_head`, `cosigns`, `halts` |
+| `root::RootView` (new) | `recovery_grant` | `sub_delegation`; charter: `seat_grant` |
+| `standing::StandingRow` (new) | `type Id`, `type Key`, `id`, `kind`, `signer`, `head`, `on` | `owner`, `target`, `lifts`, `via`, `sub_delegation` |
+| `conferral::ConferralRow` | | `sub_delegation` |
+| `cut::CutSpec` | | `trust_root` (give one to judge a stalled recovery); key-end-retained: `key_view` (a store with key records MUST give one: with `None` every voice counts) |
+| `line::LineSpec` | | `acknowledges`; roster-merge: `own_heads_only` |
+| `held::HeldSpec`, `held_view::Encode` (new) | `well_formed`, `conclude`; `encode`, `decode` | `seeded`, `root`, `keys`, `can_carry` |
+
+**(3) Enum variants an exhaustive `match` must add.**
+
+| Enum | Change |
+|---|---|
+| `seat::Policy` | `StrictFloor`, `Recall`, `Protocol`, `Lift` added; `SelfAdmit` removed (open admission is cut for 1.0) |
+| `seat::SeatKind` | `Decline`; charter: `Quarantine`, `Slashing`, `TakedownNotice`, `Reconsideration` (no `Countersign`: a countersign is a voice among the act row's cosigners) |
+| `seat::Conf` | charter: `Root` (the seat a root grant gives) |
+| `seat::RoomProtocol` (new) | `FounderOnly`, `Unanimous`, `Majority`, `Quorum`, `Weighted` (`SelfAdmit` removed) |
+| `seat::CommunityKind`, `seat::Act`, `seat::ScopeClass` (new) | `#[non_exhaustive]` words (`word()`, `from_word()`): a `match` needs a wildcard arm. `CommunityKind` names `Community`, `Infrastructure`, `Family`, `SelfRoster`, `Accord`, `Affiliation`, `Body`, `Custody`; charter adds `ScopeClass::TrustEdge`, `ScopeClass::License` and `Act::Accept` |
+| `content::Kind` | audience: `Ack`, `KeyEnd` |
+| `content::Rule` | audience: `KeyRemoved` |
+| `conferral::Rule` | `Depth`, `NoSub` |
+| `standing::Nobody` (new module) | nine variants, `TwoOwners` among them |
+| `window::Base` | `Opener`, `Stated` |
+| `window::How` | `MoreAtLeast`, `MoreOfVoted` |
+| `audience::*`, `trust_rows::Unhonoured`, `held::Refused`, `held_view::{CheckpointError, DecodeError}`, `standing::{Answer, Kind}` | new enums |
+
+**(4) Struct literals.**
+
+| Struct | Change |
+|---|---|
+| `seat::SeatLaw` | new fields `acts: Option<Vec<ActRule>>` (the acts table; `None` binds no act to a policy), `kinds` (scope to `CommunityKind`), `removal_floor`. `community_floor` is removed (it existed only in 0.4.x and 0.5.0 drafts). Build with `..Default::default()` |
+| `window::WindowSpec` | new field `opener` (`None` unless the opener's signer holds another scope than the counted one). `opener_says` and `target_votes` are as in 0.2.2 |
+| `conferral::Standing` | new field `deputy_depth` (the cap, `conferral::DEPUTY_DEPTH`, 5) |
+| `trust::Accepts` | charter: `classes` is `Option<Vec<C>>` (`None`: `trust_classes` absent, every declared class) |
+| `head::Entry` | new field `at: Option<T>`; build with `Entry::new(..)` and `.with_at(t)` |
+| `layers::Past` | its fields are private |
+
+Removed functions (charter): `trust::honours`, `trust::EdgeIndex::honours` and `charter::read_licence` (with
+`Untrusted`). Whether a reader honours a licence is `trust_rows::read_licence`, read from rows; no caller supplies
+edges.
+
+**(5) Presentation rules that change answers.** An adapter that presents rows as 0.2.2 did gets other answers, with
+no error. Each rule has its entry below and its cases.
+
+- **Heads, H1 to H8** (the heads ruling of 2026-11-26). A count names exactly the newest counted changes over its
+  own object in its own past (H1); it is counted over its own object, and `over()` is not read (H2); every
+  roster-changing row names those heads, a lone removal, a resignation, a lift and an election's seating included
+  (H4); the line has no concurrency test (H5); a reader's own rows are its acknowledgements (H6); no head is
+  synthesised by the caller (H8). H3 is retired with open admission, H7 by the tips ruling.
+- **The reader's line and `for_reader`.** A reader's roster is built over the rows as they conclude for it:
+  `seat::for_reader` then `Seats::for_reader` (ADOPTING.md, "A reader's roster").
+- **The act binding.** `seat::act_of` and `seat::policy_for` give a counted row's act and the policies it may take
+  under `SeatLaw::acts`; a stated policy the act may not take concludes nothing.
+- **The closed protocol set.** `consensus_protocol` is a word of `seat::RoomProtocol::parse`; a word outside it,
+  `open:self_admit` included, names no protocol.
+- **Families.** A record with `group_kind` `family` is a family: founders in `duty_holders["founder"]`, no duty
+  seats, a demotion and a removal both counted as removals.
+- **Infrastructure communities, M of N.** Founded in scope `founder`, counted over the founders at the row's heads,
+  live while its active founders number at least M + 1; a founder joins only by a founders' amendment.
+- **Rule 5 on every counted act.** A voice of a key concurrent with a counted removal of that key is not in force
+  from the removal's head, on any counted act.
+- **Persons over keys** (key-person). Every count reads one voice and one member per person, through the self
+  rosters among its rows (`seat::Persons`). Present the signing key as signer, never a pre-collapsed person.
+- **The key view** (key-end-retained). Every count's voices step reads `CutSpec::key_view`: a voice counts by the
+  end rule (`key_end::counts_by`). The key view comes first (dead keys out), then persons (living keys mapped).
+- **Real rows only:** a seat is two consents (the joiner's own acceptance); a room key's seat is final in a private
+  room once ended; one target per counted end.
+
+**(6) What persist deletes, and the crate function that replaces it.**
+
+| Persist today | The crate |
+|---|---|
+| the door's gates that refuse for what another row says (KERNEL_SEAMS §2.2) | `layers::kept`, then `layers::conclude` with the family's rule: a row naming an unheld row waits |
+| `owner_of` | `seat::Seats::one("owner", key)`; a node's owner under a root grant: `standing::answers` |
+| `consensus::evaluate`, `eligible`, `counted` | `seat::members_at`, `seat::voices`, `seat::met`, `seat::persons_of`, `ranked::ranked` |
+| `trust_root_valid`, `check_federation` | `root::Root` (`in_force`, `grant`, `halt_in_force`), `trust_rows::read_licence`, `trust::reaches` |
+| `check_delegation_cycle_admission` | `trust::reaches` (a cycle visited once) and the seat walk's depth (`Seats::stands`) |
+| `is_roster_key_at`, `check_roster_act_fresh` | `seat::members_at` at the head the act names; `seat::person_at`; `window::rule`, `window::outcome` |
+| `self_roster::execute_due`, `cosign::execute_due`, the pending-row sweeps | `window::outcome` on this node's clock; `seat::voices` |
+| `held_head_verdict`'s fork refusal | `Seats::tips`, `tips_common`, `tips_fold`; `line::settle`, `line::void` |
+| the `withdraws_admission_rule` stamp, `stamp_entitles` | `seat::seat_rule` on the withdrawal, at every evaluation |
+| the roster-at-receipt reads | the members at the head a row names |
+| `purge_finalize`'s choice of rows | `head::purge` over `head::Entry` rows |
+| key liveness against `valid_until` | `key_end::counts_by` (counts), `key_end::live`, `ended`, `retained` (storage), `bytes_retained` (bytes) |
+| placement and audience checks | `audience::place`, `audience::audiences`, `audience::history_of` |
+| content after a member's end | `content::answers` |
+| a lone duty holder's act in force | `seat::act_in_force` |
+
+**(7) What stays persist's.** Bytes at rest, the codec and `RowId`, verification and the composite suite (the crate
+holds none), KEM and the key plane, replication and quotas, first-held stamping, the effect executor, SQL and
+paging, schema and migrations. Not in this tag, so the adopter holds these shut, or keeps only a causal fold; no
+fold decides a verdict from a stated instant or the host clock:
+- the fold default (CC 3.5.1, `precedence_winner`);
+- a proposal's stated end (`expires_at`) and a poll (CC 4.5.13, CC 6.1.9);
+- open admission (`open:self_admit`, cut for 1.0) and the `community_invite` window path;
+- `admission:unit` (CC 2.7.11);
+- classification of a raw row into a family, the table loader, transport and routing, effects and drafts.
+
+**(8) Finality.** Only `head::purge` over `head::Entry` rows says what may become a stub. No seat, content or window
+answer returns a "final" bit, so persist prunes nothing on its own judgement.
+
+**(9) The wire map, and how to call.** [`WIRE_MAP.md`](WIRE_MAP.md) maps each field to its `ceg-row/2` source,
+and [`VECTORS.md`](VECTORS.md) states the neutral cases its vectors are minted from. Present real rows: nothing
+synthesised, no head the store made up, no stored verdict carried in as a row field. Where an answer is
+`Undecided`, re-ask once the row it names is held.
+**The consent peer set** (new module `consent`; CC 3.3.7, CC 5.2; for CIRISEdge's attestation-plane replication). A
+`consent:replication:v1` grant is one signer's directed row to one peer naming the classes it moves, and it moves
+those and nothing else. `consent::in_force`, `peer_set`, `may_send` and `replication_set`, read at a held row, over a
+new `ConsentRow` trait (kind, peer, classes, `asserted_at`, `valid_until`, the grant a withdrawal names, a key's own
+revocation, an announcement), with `consent::conclude_rule` for the door (a grant's classes a sorted set; at
+federation scope only with both parties announced in its past; a withdrawal by the grant's signer, the peer it
+names, or the signer's owner read at the withdrawal, which the caller gives). The fold is the default fold per
+(signer, peer), causal first; a withdrawn or lapsed latest grant revives no earlier one. `consent::bilateral`: both
+directions in force. A withdrawal is a cut: it ends the grant at every
+row not in its own past, so a concurrent one ends it too. The term is half-open at the caller's instant (the caller's `now`:
+nodes agree on a term only at the same `now`). A grant's voice is **the key view** (`key_end::KeyView`, the end rule
+every count reads, from key-end-retained): its signer's signature counts only where the grant is in the past of each
+of the key's ends, taken up on the reader's line, or under a final count, so no stated instant helps a grant
+concurrent with a revocation or rotation (review-48's A1 to A3); every reading takes `kv` (`None`: no key lane). An
+`at` that is not held reads nothing in both languages; a grant with no `asserted_at` ranks below one with one. The node's principals are the node
+and its one owner, which the caller reads with **the one owner reading**, new `seat::Seats::owner(node)` (both
+languages): `Seats::one` of scope `owner` with the re-binding rule of `standing::answers` (a binding that has an
+earlier one in its past ends it); two owners is none. Consent reads the owner only through it (review-54's DRY
+audit); `nodes_of` (key-person) is its inverse. The reference is
+`models/causal_kernel/consent.py`, its cases `check_consent.py` (57 cases, 130 answers, every order of up to six
+rows, 19 planted breaks), the fixture `tests/fixtures/consent.json` and the test `tests/consent.rs`.
+
+**r97 and the withdrawers' rule** (review-48's r97; the Constitution on A3). `consent::Reading` is now REQUIRED
+(the key view, the person map, the one owner reading; no default counts every voice), and `tests/consent.rs`
+replays the case table end to end over `KeyReading`, `Persons` and `Seats::owner`. Who withdraws is ONE rule,
+`consent::may_withdraw`: the grant's signer as a person (another live device of the granting person), a named
+party (the peer, or a node the grant is for), or the owner of the grant's signer; an ownership's end cuts a
+withdrawal standing on it (F1, F3), and so does the end of a device key as the person's: an eviction or a
+`registered` revocation concurrent with it, and the key's own ends through the key view (r103 PE1, PR1;
+`Reading::person` gains `inclusive`). Stated residual (r103 FD1): the signer's own concurrent regrants that name
+neither settle nothing; the next regrant naming both does. r106 (K1r, PG1, U2): every key's ends are read through
+`key_end::key_ends`, one set for both revocation lanes (the key lane's ends and a concluded registered self-unseat),
+by the key view (every grant, announcement and withdrawal signature), own_row and the person map (`KeyView::revoked`);
+`tests/consent.rs` concludes every lane once, as the model's one state does. Announcements are read through the key view (AN4). `derived::fold_default`: a
+row beats every row something in its own past beat (CF1: a fork revives no beaten branch); a group where every row
+is so beaten has no winner. `key_end::counts_for` (merged from key-end-retained): a reader's own row counts toward
+its line only where the reader's key stands at it by the plain end rule (K1: a thief holding the reader's key cannot
+vouch for its own grant). A grant permits and never obliges.
+
+**The default fold is causal first** (the Constitution, reading CC 3.3.7 with CC 3.5.1). `derived::fold_default`:
+of one signer's rows of the top kind on one target, a row that has another in its causal past is later, whatever
+instant either states; the signed instant, then the lowest id, orders only rows concurrent with each other. **An
+answer changes** only where one row of a signer names (through any chain) another of the same kind on the same
+target and states an earlier instant: before, the earlier-named row won; now the row that names it does. No other
+caller of the fold is in the crate, and no fixture answer changes.
+
+**A key end is a cut** (the Constitution's ruling on r86 R1 and R2). `key_end::counts_for(c, i, k, reader, final_)`:
+a row of `k` stands against each of `k`'s ends where it is in the end's past, or on the reader's own line from before
+the reader held the end (taken up), or part of a count final by acknowledgement (`seat::final_by_ack`: n - t + 1
+clean receipts; a final act is not reopened by a later cut). `KeyReading` carries the reader and the final counts;
+`counts_by` is the reading with no reader. A revocation by a key of which any concluded rotation is held is no end;
+two rotations are a fork of the key (both ends, no successor). An eviction from the person's self roster ends the key
+as the person's, never its liveness (G33; read by the person map). The roster's counted removal of a rotated-to key
+citing the rotation voids it (r92 T3: no end, no successor, the rotated-to key's rows cut; the old key no voice of
+that count; `seat::self_roster_ends`, `SeatRow::rotates`, `KeyEndRow::roster_end` now the key a removal removes).
+Finality's clean test reads every voice of the count, cosign rows' signers too (r92 T2), and a withdrawal of the act. Finality
+counts only clean receipts (no end of a voice's key, no cut of the act in its past, its signer's key standing), and a
+final count protects only voices valid when cast (r89). A `declared` need is never final; a recall's t is read at
+its own base. Caller duty: an honest rotation
+or revocation names the key's last rows. The cost: a thief's vote a reader took up before holding the end stands for
+that reader, one in a final count for everyone; the remedy is a later count; readers may differ on a count not yet
+final. Cases in `check_key_view.py` (35); plants `retired_key_revokes`, `roster_end_unread`, `taken_up_unread`,
+`final_count_unread`, crate twins.
+
+**The key view: every seat count reads a key's end at its voices step.** `CutSpec::key_view` (defaulted None),
+`key_end::KeyView`, `key_end::KeyReading` and `key_end::counts_by` (new): `seat::voices_with`, the one place every
+seat count reads its voices, keeps the signer's and each cosigner's signature on the counted row, and each named
+cosign row's signer's, only where `counts_by` holds over one causal order of the key and seat lanes that the caller
+builds (`KeyEndRow::instant`, defaulted, a seat row's signed instant). A store with key records must supply it; with
+none every voice counts (a caller with no key lane). Cases in `check_key_view.py`, fixture `key_end_counts.json`
+(replayed by `tests/key_view.rs`); plants `key_view_unread`, `cosigner_key_unchecked`, crate twins. Every lane that
+counts a voter reads the same key view: a window's answers (`window`) and an election's ballots (`seat::election`) too
+(plants `window_key_view_unread`, `ballot_key_view_unread`). Merged with the key-person map at the voices step, the
+key view comes first (dead keys out), then persons (living keys mapped). The lift's objections, a lone removal's
+single-key receipts and the lone act itself read it too (r86: plants `lift_key_view_unread`,
+`receipt_key_view_unread`, `lone_key_view_unread`). A row stating no instant is judged by its past alone;
+`KeyEndRow::instant` defaults to a statement's instant only (the model reads every row's `at` through `key_end.instant`,
+as the test adapter does). The stub pin (K14): a stub keeping only its header, names, `at` and conclusion gives every
+`counts_by` answer.
+
+**An ended key's row counts by the end rule, never by a cite** (the Constitution's ruling: for counts, a removed or
+ended key's late vote cited by a friendly member stays cut; only content may be anchored by others' rows).
+`key_end::counts` (new): a statement of key `k` counts only where it is in the causal past of each of `k`'s own
+ends: a self-revocation (and its own instant before the `revoked_after` `k` stated) and a rotation naming `k`'s
+record (a rotated holder speaks under its new key). With no such end, a concluded statement counts: its instant
+inside its record is the holder's word, bounded below by its own past (the licence term's residual and caller
+duty). `retained` is for storage only and keeps every row a count reads, every rotation and revocation, and what a
+live row names; nothing counts by it. Before this, `retained` was the only reading the crate offered for an ended
+key's rows, and ADOPTING told persist to keep and so count a cited late row. The model's attestation score reads
+`counts` (K12: eight facts; plant `ended_vote_retained_by_cite`, crate twin). An expired key's in-time rows
+count, so their STUBS are kept for good (`retained`); their BYTES drop once settled (`bytes_retained`, new: what a
+live row names, rows of keys not ended, revocations and rotations), as the purge keeps a settled act's stub (K13;
+plant `stub_drops_counted`).
+**Re-ask on the row a wait names.** Every answer persist asks tells "waits on row X" from "concludes nothing",
+so a store holds a row and re-asks only when the named row arrives (ADOPTING.md, "Re-asking"). New, the old
+functions kept as wrappers: `ciris_kernel::Wait<I>`; `seat::seat_rule_why` and `window::rule_why`
+(`Result<bool, Wait<Id>>`); `seat::stalled_recovery_waits` (the grant a stalled widening names);
+`root::Root::grant_waits` and `RootView::waits_on` (the grant, the reader's anchor, or a bundle the grant names,
+where the root does not hold it; default none); `held::Held::lacks` (the ids a waiting row still lacks); and
+`seat::infra_live` with `seat::Liveness` (`Live`, or `Stalled { active, m }`). A kept row's fold reads are final
+(a later row is no row's ancestor), so the seat and window rules wait only on the trust root's rows. No answer
+changes. Cases: `check_root.py` WAITS (five, each in up to twelve arrival orders, with the contract checked over
+every order: a wait names only rows not held and holds until one of them is held; a true or false stays) and
+`check_acts.py` INFRA_LIVE (nine, every arrival order); plants `waits_names_nothing`, `waits_on_grant`,
+`waits_anchor_unread`, `lacks_first_only`, `live_at_m`, `live_at_founding`; replayed by `tests/root.rs`
+(`waits_replay`, every answer after every arrival) and `tests/acts.rs` (`infra_live_replay`), with
+`tests/held.rs` (`lacks_names_what_a_row_waits_on`).
+**A group referenced by id alone never picks between founding rows** (the Constitution's ruling): `SeatRow::group_id`
+(default none), `seat::group_of(rows, id) -> Result<Option<Obj>, Rivals<Id>>` (two or more founding rows held
+under the id: `Rivals`, concluding nothing) and `seat::group_at` (a reference naming a row of one chain resolves
+to it). The crate resolves no such reference itself; the caller calls it (ADOPTING.md). Seven cases in
+`check_acts.py` GROUP_OF (two founding records under one id; a trust edge by that id concludes nothing; a row at
+the head of one concludes on that chain), plant `group_first_founding`, replayed by `tests/acts.rs`
+(`group_of_replay`).
+**A window's table from its policy row.** `window::spec_from_policy(row, table, active)` builds a `WindowSpec` from
+one row of the governance policy table, decoded by the caller unchanged into `window::PolicyRow` (with `RuleCell`,
+`Cell`, `CountedCells`, `Stated`, and `PolicyTable` for `min_count` and `window_classes`; `Active` for the base
+`active`). Every cell is read; where one stops the row the answer is each `PolicyRefusal { cell, why }`. Six
+`two_path` rows give a table; the mirror, cosigned, ranked and tally rows are refused. `Clause` and `WindowSpec` now
+derive `PartialEq` and `Eq`. ADOPTING.md lists each cell; `tests/policy_spec.rs` replays `window.py`'s
+`spec_from_policy` (fixture `policy_spec.json`), and `check_policy_spec.py` compares it with the reference's tables. **The act binding for windows:** `window::rule_bound` and `window::outcome_bound` take an opener's table through
+the acts table where the law binds acts (`WindowRow::proposes`, `window::bound_family`, a `Families` closure);
+`window::rule` and `window::outcome` read the window name as before (fixture `window_bound.json`). **default_content
+above k** (the Constitution's ruling of 2026-11-27): the reference's enact is strictly more than 2/3 of the base, as
+the table's decider; it read at least 2/3 (six need five, three need three). **The seat law's table cells:** new module
+`tables`, `law_from_tables(acts, families, protocols)` gives `SeatLaw`'s `policy`, `acts` and `removal_floor` from the
+acts table's rows (`ActsRow`) and the policy table (`PolicyRow`, `ProtocolRow`), or every `LawRefusal`; `seat.py`'s
+`law_from_tables` is the same reading (fixture `law_tables.json`). For the integrator: rc23-next's acts table has
+rows the crate's words do not read yet (scope `license`, `trust_edge`; act `accept`; `quarantine`, `slash`, `takedown`
+on `affiliation`), added by the charter and persist-gaps lanes; once those merge, re-vendor the acts table and re-run
+`tools/kernel_fixtures.py` and `tests/policy_spec.rs`, so `law_from_tables` is checked against it.
+**A bundle's refusal name and its detail, from the token table** (the Constitution's `manifests/refusal_tokens.tsv`
+at rc23-next 0e80f21, CC 2.6.1.11). **BREAKING** within 0.5.0: `Root::counted` gives the refusal NAME;
+`Root::refusal` gives (name, detail), and `root::detail_of` maps a detail to its refusal. A malformed bundle is
+`genesis_bundle_malformed` with the detail `version_prev_mismatch`, `family_key_id_changed` (a family mismatch was
+`version_prev_mismatch`), `recovery_commitments_not_holders` or `recovery_changes_other_seat`; a recovery's
+statement that does not count is `genesis_bundle_count_unmet` with `recovery_commitment_mismatch` or
+`recovery_commitment_spent`. `further_prev_not_newest` is a detail of the malformed bundle too, as CIRISVerify returns
+it (the Constitution's commit after rc23-next 0e80f21; re-pin the table at the tag). `root.json` carries each bundle's
+refusal; plant `detail_as_name`.
+
+**A join revives nothing** (the Constitution's N1 ruling, review-53's r115): a later bundle, a join included, that
+seats a holder at a key RETIRED by a counted recovery or LEFT by a routine rotation (`RootBundle::rotates`, default
+none) on any branch it names is Invalid, `genesis_bundle_malformed` with the detail `holder_key_retired`; the holder
+comes back only under a new key. One carrying a recovery commitment spent on any branch concludes nothing,
+`genesis_bundle_count_unmet` with `recovery_commitment_spent`. Plants `retired_reseat_allowed`,
+`spent_on_branch_unread`. `check_verify_join.py` replays CIRISVerify's `genesis_join_v1.json` (pinned by sha256) as a
+differential, in `check.sh`: 41 of 46 cases agree, the other five of the wire alone.
+
+**Every later bundle is signed by each holder it adds, and each holder whose recovery commitment it changes** (CC
+2.6.1.11, "How a bundle is counted"; CIRISVerify enforces it). **An answer changes:** a later bundle adding a holder,
+or changing a holder's commitment, without that holder's statement concludes nothing, `genesis_bundle_count_unmet`;
+before, only a join needed them. `check_root.py`'s cases are re-signed mechanically (`resign`: each such holder signs
+the bundle under the least key the rule allows; the cases about a holder that does not sign are left `bare`); plant
+`added_signers_join_only`. **A predecessor not held** is the verdict Waiting, no longer `genesis_bundle_prev_not_valid`:
+`Root::counted` gives `waiting` (no token in the table) and `Root::waits_on` names the predecessors.
+
+**Owners from concluded rows only** (review-53's r116 K2, severe): a holder's keys are one voice only through a
+CONCLUDED recovery or a CONCLUDED rotation its old key signs, read over a bundle's own past while it is counted (and
+its own rotation where the old key signs it); afterwards, over every concluded bundle. A row that concludes nothing
+(a junk `rotates` or `recovers`) merges no keys, so it cannot make one holder's signature satisfy another's
+re-commitment and capture its seat. Cases K1, K2, K2', K2'' and K4 in `check_root.py`; plant `owner_any_row`, and a
+crate plant. **A bounded settler adds nobody** (the Constitution's ruling): it states nothing of its own and names
+which contested sibling stands, whose added holders consented by signing it, so the added-holder rule does not read
+it; it needs exactly its own count, a strict majority of the contested head's holders with a say there. A settler
+toward s0 by h3 alone, without X, settles; plant `settler_signs_for_added`, and a crate plant. `counted` requires
+every predecessor counted (so a retired or left key, read over a predecessor's line, comes only from counted rows). A
+rotation is read one way everywhere (K5): `rotates` counts only where its old key signs the bundle, for the owner map and
+for the keys left alike, so a majority's removal that declares a rotation without the old key's statement leaves no
+key, and the holder stays re-seatable. Case K5; plant `rotation_unsigned_leaves`, and a crate plant.
+
+**Who else signs a join; behind exactly; a thumbprint anchor matching two** (CIRISVerify's per-bundle read, the
+Constitution's readings 1 and 3), both languages. A join is counted only where, besides each predecessor's
+majority, a holder no named predecessor seats signs it under its own key, and a holder whose recovery commitment in
+the join differs from one a predecessor seating it carries signs it under a key some predecessor seats it at (not
+a retired one): after a recovery on one branch, the join carries the recovered holder's voice
+(`Root::join_signers`). A recovery is `recovery_behind_head` exactly where it is `behind` a bundle its holder signed:
+a sibling on the same predecessor is a fork, both valid. Under a thumbprint anchor, two first bundles matching the
+holders give neither (`Root::first`). **Answers change:** a join adding a holder, or changing a commitment, without
+that holder's voice concludes nothing (`check_root.py`'s settling bundle now carries h3's voice, the two-recoveries
+join h3b's); RJ0's recovery beside its holder's own b1 now concludes, a reader holding both lines is at b0 until a
+join names both, and that join (jx) settles them. Cases for retired and left keys; plants `join_signers_unread`,
+`recovery_behind_sibling`, `thumbs_pick_first`.
+
+**One target per counted end** (the Constitution's ruling on review-54's multi-target hole). A counted removal naming
+more than one target concludes nothing; the target is not counted over and is no voice, and the floor of two stands.
+Several removals are several rows, each judged alone at its head. The same for a recall (one holder), a duty
+withdrawal (one holder, one duty seat) and a demotion (one founder). Under `quorum:2/n` two voices remove any one
+member: that is the declared protocol.
+
+**Open admission cut** (Eric, for 1.0; the Constitution's rc23 at 76965eb, policy pin a304b485). **BREAKING**:
+`seat::Policy::SelfAdmit`, `seat::RoomProtocol::SelfAdmit`, `RoomProtocol::states` and `SeatLaw::community_floor` are
+removed. A public room is an ordinary invitation-only community anyone may read; membership comes only by
+`community_invite`, whose base is now `standing` (a vouch counts the full roster). A record declaring
+`open:self_admit` names no protocol (a word outside the set). With `unstated` gone from the sheet, the reading of
+`&` where a protocol states no rule has no user and is gone: a change of the record meets the protocol in force and
+`default_standing`, a family's under its founder_only part as before. A self-admission was the one head a single key
+wrote, so the heads rules' H3 (no read-through of an authored head) is retired with it. And no key admits itself under
+every count: a key an offer seats, a member re-seated in another role included, is no voice of it (both languages).
+**CC 2.7.7 rule 5 reads every counted act** (ruling B of the superseded-version read, persist's item 13 (b), R2:
+the Constitution reads rule 4 and the paragraph after it as about the removed key's rows, whatever the row does).
+A voice of a key concurrent with a counted removal of that key is not in force from the head the removal names, on
+any counted act over the group's voices (an admission, a conferral, a change of the record), not only on another
+removal. The removals are read first, as before (each needing a voice the other ends: contested, neither counts;
+one-sided: the dependent one falls); every other counted act is then read against the removals in force. Only a
+removal that counts, is not void for the reader (the cut, S'', the line) and is not itself contested takes a voice
+away; one that has the act in its past takes nothing (the voice counted before the end), nor does one at a newer
+head than the act's (the key stood at the act's head). An election's seating (C1 to C5) and a lift (its own base)
+are not read here. **An answer changes:** a counted act that needs the voice of a key removed concurrently, at or
+after the act's head, no longer stands. **The edge:** a counted act and a concurrent removal of a voice it needs do
+not both stand; the remedy is to sign the act again forward, by voices seated at the newer head. Cases in
+`check_count_heads.py` (rule 5, every act; among them the settled pair: a count naming both rows of a contested pair
+that removes one member judges an act counting on that member's voice like any removal, by its heads, and the
+contested rows never reach the act) and one in `check_duty_seats.py` (the fold's own case, now that rule 5
+reaches the old one); plants `contested_unseats_only` and `contested_takes_voice`, in both languages.
+
+**The lift's base: the persons at both heads** (the lift follow-up, after the head rules). A lift (a re-seating
+citing a moderator's lone removal of an agent's key) names the newest counted changes in its own past (H4, no
+exemption) and is counted over the persons seated at BOTH the removal's head and its own heads, the removal's
+author apart; the removed key still must have held its `agent` seat at the removal's head. **An answer changes:**
+a member admitted after the removal is no voice of the lift and not counted over, so a room that grows after a
+removal cannot pack its lift (a room of two that grew lifts nothing: its base is one person, under the floor of two;
+the room's own count can admit the key again); a member removed since is out of it, and one removed and re-admitted
+is in it. Seven cases in `check_agent_removal.py`; plants `lift_base_lift_head` and `lift_base_removal_head` in
+both languages.
+
+**One line across the models: the end of a conferral reads the sibling-safe line** (the ruling of 2026-11-27, ruling
+A of the superseded-bundle read, persist's item 13). `conferral::answers`'s `end_void.line` now voids an end for a
+reader only where the head the end names is strictly in the past of a head the acknowledged one extends, as the
+seat model's line does. An end at the head an acknowledged version directly extends is its sibling and stands.
+**An answer changes:** an end at G0, read by a reader that acknowledged G1 (G1 extending G0), was void for it and
+now stands (`conferral_two.json`: "(d) reader at the later"; `conferral_end.json`: `end_sibling_for_reader`; the
+strictly-behind case is now `end_old_fork_for_reader` with a third head). The TLA spec's end line drops its
+acknowledgement clause (its two heads have no strictly-behind end). Plants `line_not_sibling_safe` (the reference)
+and one in the crate.
+**One agent recognition** (both languages). An AI agent's key is recognised by its agent seat over any room or by its
+agent registration (a `registered` offer whose `agent_registration` says so), whatever scope it was admitted under,
+through one reading (`seat.agent_keys` / `registered_agents`; Rust: `registered_agents`, read by Seats' duty reading,
+the person map's agents and every count's base). A registered agent admitted as a member is no voice and in no
+count's base. Cases in `check_key_person.py`; plants `agent_by_seat_only` (and two crate plants).
+
+**The r75 attack's fixes** (review-58 on e9672d8), each a case and a plant, in both languages:
+- An agent's owner: the owner seat is held only by the owner's own signature (the seat walk's live owner seat, as
+  for a node's binding); the duty is TIED to the binding, which must be in the conferral's own past, so a new
+  binding (a sock owner) revives no old conferral and the end of the one it stands on ends it for good; an agent is
+  recognised by its agent registration (`SeatRow::agent_registration`, new, default `false`) or its agent seat, so
+  one admitted as a member still needs its owner.
+- No lone act lifts or reverses itself by its own target: the key withheld never releases its own withhold, and a
+  content's author never reconsiders its takedown.
+- `is_founder` reads at the newest counted changes in the row's own past, never at the heads it states.
+- Targets are the room's: a takedown's content row is of the room it acts in, and a marker's or verdict's key is
+  seated over the room at the act's heads.
+- The countersign: the overseers are read in the act's own past (the crate now as the model), and by the end rule
+  an overseer's lay-down or removal not having the countersign in its past cuts it.
+- A root grant's seat is re-read at the reader: held only while the grant resolves in the reader's root view now.
+- The lift at both heads (ported from the lift lane, 2f9b46f): counted over the members at both the act's head and
+  the lift's, so members admitted after the act cannot carry it.
+
+**Officers counted by person** (key-person merged; ruled on CIRISConstitution#224, as every count). An affiliation's
+officers are read through `seat::Persons`: two keys of one person in the roster are one officer, so a one-officer body
+stays one-officer whatever devices sign, and another key of the officer's own person on its act is the officer
+itself, no countersign (even where the record names that key its official). Edge (c) of item 8 is closed for keys a
+shared roster links; keys one person keeps unlinked are, as for every count, two persons.
+
+**G15 native, and exactly one cite (r98).** A countersign is the outside key's own voice on the act's row, not a
+separate row: `SeatKind::Countersign` is removed (**BREAKING**), and a one-officer affiliation's act is decided where
+an eligible outside voice (the designated official, or a review holder of `overseen_by`, read in the act's own past)
+is among its own signers, with no end of that voice's overseer seat concurrent with the act. An ineligible outside
+voice on the act refuses it. The decision and its countersign are one row, so a later withdrawal naming the act has
+both in its past. A reconsideration, a lift (and any row read by `cites`) names exactly one row: a row whose cites are
+not exactly one names nothing, and `act_in_force` reads the same one cite the act's own rule validated.
+
+**The Constitution's G23, G24: a reconsideration and a lift cite; G21: a release supersedes.** A reconsideration
+names its takedown notice, and a lift the act it lifts (a lone act, or a lone removal), by `SeatRow::cites()` (new,
+default none: the wire's `refs.also.cites`), replacing the provisional `of()` and a lift's `content()`. A quarantine
+release is no citation (G21 as re-ruled): it is the withholding holder's `supersedes` of its own withhold, named by
+`SeatRow::target()` (its key read from the withhold); only the holder that withheld releases it, and another holder's
+release concludes nothing (its routes are the members' lift or a review). A release is an END of its withhold, not a standing act: it is read by the one end reading (an end, once in a row's past, is never revived; an end concurrent with it cuts it, rule 4), not by the E rules a standing lone act is read by, so it stands after its author's later lay-down and a concurrent lay-down cuts it (review-58's n1). A takedown notice still names its content
+row by `of()`, and a reconsideration keeps its `outcome`.
+
+**r81 B2 at the roster (the r87 attack): a lone conferral concurrent with the grown body's counted act is re-counted
+in Seats.** A lone holder's own conferral of a duty, concurrent with a counted act of conf `group` over the room by the
+grown body (or the acceptance completing one, or the countersign deciding one), is re-counted over its own past with
+that growth and their pasts; where its signer is no more the lone holder there, it seats nothing, and every row built
+on it is void with it (so a withdrawal resting on it removes nobody). A holder's own concurrent lone conferrals stay
+one batch. The trust path may read this answer instead of its own re-count.
+
+**Item 8, ruled by the Constitution: a one-officer affiliation's every counted act but an admission needs the
+countersign.** While an affiliation has one officer, admitting a member is its only act that needs none. The four
+acts against a member, an officer's appointment or removal, a change of the record (the official, `overseen_by`, the
+protocol, the licence classes), a license seat's conferral or withdrawal, and a dissolution each conclude as a
+proposal: until a countersign naming it counts, it seats, cuts and declares nothing for the reader, and a later row's
+past reads the record without it. An officer's own lay-down needs none (the last one's dissolves the body). The
+countersigner of a change of the official is the official it replaces (read in the change's own past) or a review
+holder of `overseen_by`, so an official refusing its replacement is replaced only through the overseer. A countersign
+in the past of an act's heads is read at those heads, so an appointment decided there seats its officer. Edges, each
+a case: a one-officer body with no official and no `overseen_by` can admit and do nothing else; r75 c1 (the one
+officer appoints a sock officer and the two remove a member) is refused, the appointment itself being a proposal.
+`protocol_record`, `protocol_of` and `declared_count` take the law and the cut spec (a change's in-force reading asks
+for the officers). Two officer keys one person keeps unlinked, in no shared roster, are seen by no rule (as for every
+count); officers are counted by person (below). An onward trust edge (`delegates_to`) on behalf of
+a one-officer affiliation is its counted act too: a countersign may name it (`SeatRow::edge_body`, new, default
+`None`: the group a `delegates_to` row speaks for, or a `licensure` row's authority, so the body's own licence is such an act too), and `edges_of` walks it only where `seat::countersigned` (new, the
+one reading trust_rows takes) holds: countersigned, with no concurrent withdrawal of it by its signer (rule 4) and no
+overseer cut. An act naming no heads (an edge) has its officers read at the newest counted changes in its past.
+
+**A delegation chain from a root grant** (the cross-object rest 5; the lead's shape). The seat a root grant gives is
+an offer of `Conf::Root`, naming the grant (`SeatRow::bundle`), of the grant's duty, over the room the grant names,
+to and signed by the key the grant names. It stands while the grant resolves at the reader of the root view
+(`RootView::seat_grant`: its voices a strict majority of the holders in force, the scope in force carrying the duty):
+a grant the holders' growth has let lapse ends it, and a reader the grant does not resolve for holds none. With no
+root read it seats nothing. The onward gate of a chain from it reads the charter in force at that reader
+(`RootView::sub_delegation`) and is closed with no root read; the row's own `sub` mark is not read for such a chain
+(chains from any other seat keep it). **BREAKING**: `Conf::Root` (a new variant); `RootView::seat_grant` (new, with a
+default); `RootGrant::Word` must be `AsRef<str>`. The root seat is read by THE ONE authority gate
+(`authority_gate`, the charter lane's): a seat of a group's authority is its authority body's act, and the one
+other path is a resolving root grant whose scope carries the duty. Ten cases in `check_delegation.py`
+(ROOT_CASES; a declared duty among them, and the reader's monotone line: a grant on a bundle one reader's line holds
+void seats nothing for it and seats for a reader whose line holds the bundle), in a new fixture `root_chains.json` replayed by `tests/root.rs`; plants
+`root_gate_unread`, `root_seat_unchecked`, `root_seat_any_duty`, `root_through_lone_gate`, with crate twins.
+
+**A duty holder's lone acts against a key or content, and their ways back** (CC 4.5.4 (iii), CC 4.5.5, CC 3.1.9.2,
+CC 4.4.3.12; the Constitution's 2b, with its registered family names). Three acts: a quarantine marker
+(`quarantine:{state}`: `withhold`, or `release` naming the withhold it lifts) of a KEY and a slashing verdict
+(`slashing:{outcome}`: `proven_rogue` or `not_proven`) about a KEY, both under the `slash` duty (there is no
+quarantine duty); a takedown notice (`takedown_notice:{basis}`, the legal basis an opaque word) of a CONTENT row
+under `takedown`. The family parameter is the kind's suffix (`SeatRow::family_param`), never a separate field. In a community none
+is counted: each is one duty holder's signature at the newest counted changes in its past, and in force by the end
+rule (the lone removal's, read for the act's duty: the signer's standing live, or another holder's receipt keeping
+it). One way back for all three: the members' lift (`moderation_overturn`, an offer of scope `act` naming the act and
+the objections in the overturn window the act opens), counted over the members seated at both the act's head and the
+lift's, the author apart, a strict majority, floor two. A takedown has a second: a concluded `reconsideration:{grounds}`
+(grounds `new_evidence`, `procedural_error`, `quorum_compromise`) with the row member outcome `reversed` naming it, a
+`review` holder's lone act; `partial` and `upheld` fell no notice on one content row. The member a release, a notice
+and a reconsideration name their target by (`of`) is PROVISIONAL, read in one place. A withhold outranks a release whatever their instants:
+only a release that names it lifts it; the marker plane never withholds itself. A verdict fires only on a proven
+ground. In an affiliation each act is the body's, over its officers; with one officer it is decided only by a
+countersign naming it. New: `seat::act_in_force`, `seat::lone_act_duty`. **BREAKING**: `SeatKind::Quarantine`,
+`SeatKind::Slashing`, `SeatKind::TakedownNotice`, `SeatKind::Reconsideration` (new variants, the families);
+`SeatRow::family_param`, `SeatRow::outcome` (a reconsideration's), `SeatRow::target_key` (new, default `None`). The table's affiliation rows for the three acts are
+held in code (`PENDING_AFFILIATION_ACTS`) until rc23-next has them. 31 cases in `check_lone_acts.py`, in the `seat`
+fixture (`in_force`); eight plants, with crate twins.
+
+**An affiliation's officers** (CC 4.4.3.12, the Constitution's ruling on officers). An officer is a member whose seat
+carries `role: officer` (`seat::OFFICER`, a canonical member role): the founding record's signers it lists with that
+role (a `duty_holders` entry `officer`) are the first officers; after founding an officer is seated as a family's
+founder is, by an appointment carrying the role (or a promotion, an offer of scope `officer`), counted by the
+officers under the protocol, with the appointee's own acceptance. Taking the role away counts as a removal; an officer
+lays it down by its own withdrawal naming the scope. An affiliation's BODY for every counted act is its officers
+under its declared protocol (appointment, removal, record change, dissolution, license-seat conferral, an onward
+trust edge); members with role `member` or none are subjects and no voice (a charter granting a vote: a gap, none
+built). The one-seat rule of the countersign reads on officers. An affiliation with NO officer is DISSOLVED at that
+point, not locked, and has no election: every seat over it ends. One source of the body rule: `Seats::authority_body`
+and `Seats::protocol_body` (Python `seat.authority_body`, `seat.protocol_body`), read by `trust_rows`. **An answer
+changes:** an affiliation's appointed member is no voice of its record change, its edge or its licence; an
+affiliation founded with no officer is dissolved; the charter and trust-rows cases are restated over officers. Plants
+`officer_from_founders`, `affiliation_body_members`, `no_officer_locks`, with crate twins; six crate plants retargeted.
+
+**An agent's duty rests on its owner's signature** (CC 4.5.4, "An agent's key MAY hold a duty, by its own statement and
+its owner's signature"; the cross-object rest (2)). A duty seat of an agent's key (a key holding an `agent` seat over
+the room) stands only where the one live owner of that key (its `owner` seat over the key's own roster) signed the
+seating, by an owner-binding in the signed row's past: carried either way (the Constitution's answer), the owner
+cosigning the conferral row, or the owner cosigning the agent's own acceptance of it (a row that only cites the
+binding is no signature; plant `owner_acceptance_unread`), and only while that binding stands for the reader: the
+owner's revocation stops the seat (it has the binding in its past), and two owners are none (CC 3.2). **An answer
+changes:** a duty conferred on an agent with no owner's signature seats nothing. Five cases in `check_agent_seat.py`,
+and its worlds now carry the agent's owner-binding; plants `agent_duty_owner_unread` and `agent_owner_end_unread`,
+and two crate plants (no owner asked; two owners read as one).
+
+**The countersign of a one-seat affiliation's removal** (CC 4.4.3.12; the Constitution's
+formal/affiliation/Affiliation.lean, its `admitted` and `validCountersign`, as the reference). A removal of a member of
+an affiliation is no longer undecided. The deciding seats are its officers (below). The body's own signature is every
+voice a deciding seat, at least one. With ONE deciding seat the removal concludes as a PROPOSAL (CC 4.5.5's
+reconsideration path) and is in force only where a countersign naming it counts for the reader: a countersign row by
+the designated official or by a review holder of the overseeing body (its `review` seat over that body), both read in
+the removal's own past, outside the deciding seat. No window: it waits. The acting seat's withdrawal of the removal
+clears it (rule 4: a countersign with the withdrawal in its past concludes nothing; a withdrawal concurrent with the
+countersign counts at its own head and the countersign is out of force from there, so nothing is decided; a
+withdrawal with the countersign in its past is a new act and undoes no decision). With two or more seats the removal decides on two
+voices at least, the member removed apart (CC 4.5.13). "Outside the seat" is asked of keys: of persons once room-keys
+gives key to person (a TODO). **BREAKING**: `SeatKind::Countersign` (a new variant); `SeatRow::official` and
+`SeatRow::overseen_by` (new, default `None`; the record member `overseen_by`, the Constitution's ruled name: optional,
+one group id, the overseeing body's community_key_id, changed like any record member; absent, only the designated
+official countersigns); `seat::affiliation_removal` returns `bool` (the shape), no reason; `charter.json` has no `undecided`
+cases. 14 cases in `check_charter.py` (COUNTERSIGN), in the `seat` fixture; plants `countersign_unread`,
+`countersign_inside_seat`, `official_at_founding`, `overseers_unread`, `withdrawal_clears_unread`, `two_voices_unread`,
+with crate twins; `affiliation_removal_passes` and its crate twin retired with the undecided reading.
+
+**New: `seat::is_founder`** (persist's gap list). Who is a founder of a family or an infrastructure community at a
+row, by the reading a count uses: the `founder` seats over the object at the heads the row names, or for a row naming
+none at the newest counted changes over the object in its past (the founding row where there is none); persons only;
+read with every withdrawal in the row's past, so a key whose own leaving is there is no founder, and a family's founder
+role ends with any leaving. `false` for any other object and at the founding row itself (it has no past). Ten cases in
+`check_acts.py` (FOUNDERS), recorded in the `seat` fixture (`founder`); plants `founder_at_tips` and
+`founder_leavings_unread`, and a crate plant.
+
+**review-54's DRY audit on the trust walk** (both languages): the trust path reads the seat model's own functions where
+the copies disagreed on a verdict.
+- A counted row's discounted voice is re-counted by `seat::still_met` (new; `count_met` with voices voided, the read
+  `contested_out` already takes), so the count reads the seat model's voices path (`seat::voices`: its signatures and
+  the cosign rows it names, the persons counted, the agents apart). A licence's quorum and an edge's authority set read
+  `seat::voices` too.
+- Ends are read through `seat::ended_seats` (new; the owned form of the seat rule's `ends_of`), and an unseat the
+  reader's seats hold out of force or contested (`Seats::dropped`, new) ends nothing.
+- Answers that moved: a removal rule 5 holds contested out no longer cuts a conferral beside it; a voice given by a
+  cosign row is now a voice an end discounts.
+
+**The r87 attack on the trust walk** (both languages): for a COUNTED row an end discounts the ended key's voice and
+re-counts over the voices left, cutting the row only where the count then fails (as rule 5's contest drops voices); a
+single key's own row (its own offer, an edge, its licence) is cut as before. A backdated resignation no longer voids
+a counted act that holds without it. A one-officer affiliation's OWN licence (its quorum's) is a counted act of the
+body and needs the countersign: `seat::countersigned`, read over the reader's rows (C2c).
+
+**The r81 attack on the trust walk, closed** (both languages; every attack a case, each fix a plant):
+- A key's loss of a standing is read over the judged rows with EVERY end of its seats over the object taken out, and
+  every row that has one of them in its past: a second end of the same seat cannot cancel the first's cut, and a
+  later re-seat does not mask the cut of a vote concurrent with the end (a vote after the re-seat stands).
+- A lone conferral is batched only with the same signer's other lone conferrals, and re-counted against every other
+  growth or counted act of the body the reader holds and it does not have in its past.
+- What rests on a row this lane cuts is the seat model's to void (built on; a regrown lone conferral seats nothing,
+  `regrown_fails`): the lane's own wider built-on cut is retired.
+
+**The r80 attack on the trust walk, closed** (both languages; every attack a case, each fix a plant):
+- A holder's own concurrent lone duty conferrals are one batch, as the tips fold reads them: they are not growth
+  against each other, so neither voids the other, nor what is built on both (F4e, F4g).
+- An end is keyed by every STANDING its key loses by it, whatever scope its target names: a resignation ends the
+  duties a lone conferral gave, a withdrawn appointment the officer role it carried (F1, F2).
+- Whether the key still holds a standing is read over the JUDGED rows (the judged row's past, the ends the reader holds
+  and their pasts), not the end's own past: a seat gained beside a partial lay-down keeps the holder (F3).
+
+**The r77 attack on the trust walk, closed** (both languages; every attack a case, each fix a plant):
+- A licence's instant is bounded below by its OWN past alone: the reader's ends cut, and never set the lower bound
+  (an unrelated late-dated row no longer voids it).
+- Body growth is a counted change, not an end, and is read over the rows the reader HOLDS, as the tips fold re-counts
+  a lone duty conferral: an authority act (an edge, a license or officer seat, an own licence) concurrent with a
+  change of its body the reader holds is counted over the body at the newest changes the reader holds; an act the
+  growth has in its past stands. The reader's acknowledged line is kept beside it (an act behind it concludes nothing
+  for that reader). The residual narrows to a reader that holds none of the body's newer changes: it cannot know.
+- Ends are keyed by (key, object, SCOPE): an end cuts only rows whose standing rests on the scope it ends, and only
+  where the key holds that standing no more (a lay-down of `review` leaves the holder's `moderate` acts).
+- Every edge carries a term (CC 4.4.3.12): an edge stating none is not walked. Edge terms are read only at the
+  caller's `now`; with no `now` no edge is walked (never at the licence's own instant). `edges_of` and `standing`
+  take the reader's key. **Caller duty:** pass `now`.
+
+**The r73 attack on the trust walk, closed** (both languages; every attack a case in `check_trust_rows.py`, each fix a
+plant):
+- One gate (`seat.authority_gate`, the seat rule's `authority_gate`): a single key's offer (own or under a seat) of an
+  officer, license or duty seat over a group is an act of its authority body, concluded only where its signer alone
+  is that body, whether or not the founding row names holders. A locked or dissolved group signs nothing, and a
+  founding signer's own offer no longer revives it.
+- The end rule, one read for every path (the emitter, the quorum, the seat, the edge: `ended_for_reader`): an end
+  cuts every row of what it ends that is not in its past. A licence's or an edge's existence is judged over its own
+  past, every end there cutting the rows concurrent with it; then every end the reader holds (a key's eviction, an
+  unseat, a lay-down and so the lock, an edge's withdrawal, an amendment of the record) is read over the reader's rows.
+  A licence that stood and is cut so is `licensure_link_withdrawn` (`licensure_authority_locked` where the end locks
+  its community). An amendment of the record cuts nothing: a licence that fails only under a concurrent amendment is
+  judged under it, `licensure_delegator_not_authority`.
+- Terms: a licence under a term-bearing seat that states no instant meets no term (`Seats::stands_within`, new); a
+  licence stating an instant earlier than a row it cites is `licensure_instant_before_its_past`; an acceptance edge's
+  own term (`asserted_at`, `valid_until`) is read at the caller's instant or the licence's (`trust_rows::edges_of`
+  takes it). An edge or a license seat from before a lock stands until its term ends or it is withdrawn: a locked
+  group signs no NEW edge, confers no new seat and issues no licence of its own.
+- The gate reaches founding too: a founding record's first officers and holders are the founding signers' joint act
+  only, and give no key a lone path later.
+- **Named residual (the term):** within its term a licence's instant is its holder's word, bounded below by the
+  latest instant in its own past. So a holder whose term has run can sign a licence dated inside the term, as long as
+  nothing later-dated is in its past. **Caller duty beside it:** a node honours a licence under a term that has ended
+  by its own clock only where the licence is in the past of a row the node already held when the term ended, or of a
+  row by a key in its trust set that it held then. A licence first seen after the term's end with no such anchor is
+  not honoured (ADOPTING).
+
+**The reader's trust walk from rows, and the issuer's standing** (CC 4.4.3.34, CC 4.5.4, with the Constitution's
+rulings (a) to (d) of 2026-11-27; `trust_rows.py`, `check_trust_rows.py`; fixture `trust_rows.json`). Whether a reader
+honours a licence is read from rows alone: `trust_rows::read_licence` is the only public path, and no caller supplies
+edges. **BREAKING**: `trust::honours`, `trust::EdgeIndex::honours` and `charter::read_licence` (with `Untrusted`) are
+removed; `trust::reaches` and `EdgeIndex::reaches` stay as the walk. New: the module `trust_rows` (`TrustRow`,
+`edges_of`, `refusal`, `standing`, `read_licence`, `Unhonoured`, `BEARS`, `DEPTH_OUT_OF_RANGE`, `NOT_AUTHORITY`,
+`LINK_WITHDRAWN`), `seat::Act::Accept`, `seat::ScopeClass::TrustEdge`, `Seats::spec`.
+- An acceptance edge is a `delegates_to` row bearing `trust:accepts:v1`, with `trust_classes` and `trust_depth`, its
+  owner its signer or the authority it speaks for (`on_behalf`).
+- (a) An edge is its owner's where its signatures are the owner's authority set over the edge's own past: for a person,
+  the key or a live key of its roster; for a community, CC 4.5.4's `authority_set(C)`, counted as `duty_confer` (a
+  strict majority of all its live duty holders, never fewer than two where there are two or more, or a lone holder),
+  by the acts row `accept / trust_edge / community`, which the model holds in
+  `seat.PENDING_ACTS` until rc23-next has it.
+- (c) `trust_depth` absent reads as 0; 0 to 5 is admitted; any other is refused (`trust_accepts_depth_out_of_range`).
+- The four readings ruled: a community's own licence is counted under its DECLARED `consensus_protocol`
+  (`seat::declared_count`); there is no members' fallback, and a community with no live duty holder is locked
+  (CC 4.5.4 (v): no onward edge, no license seat conferred, its quorum's licence `licensure_authority_locked`); any
+  live key of a person's roster is the person; a license seat over a community is conferred and
+  withdrawn by its duty holders' count (`seat_confer` / `seat_withdraw` of scope `license`, `ScopeClass::License`,
+  rows held in `seat.PENDING_ACTS`), and its holder is no duty holder.
+- A locked community's quorum licence concludes nothing in the fold, its reason `licensure_authority_locked` (never a
+  refusal). A license seat conferred before the lock stands, and its holder keeps issuing while the seat's term (its
+  seating offer's own instants) covers the licence's; after it, testimony. New: `Seats::stands_at_instant`. An
+  affiliation is never locked; its license seat is its body's act under its declared protocol (`seat_confer` /
+  `seat_withdraw` / `license` / `affiliation` -> `cosigned_act`, held in `seat.PENDING_ACTS`; the body its officers once
+  that lands, its members until then).
+- On the officer body (`Seats::authority_body`, `Seats::protocol_body`): an affiliation's onward edge is its
+  officers' act under its declared protocol (`accept / trust_edge / affiliation -> cosigned_act`, held in
+  `seat.PENDING_ACTS`); a dissolved authority's own edges end with its record, so no walk hops through it; and a
+  licence whose authority is dissolved stands, its authority judged at issuance, and reads `lapsed` for every later
+  use (`Unhonoured::Lapsed`; CC 4.4.3.12, "What stands after dissolution"). The issuance judgement comes first, over
+  the licence's own past: one with no standing there stays testimony, and one of a class the record did not declare
+  then never stood and reads `licence_class_not_trusted`.
+- (b) A licence is the authority's act where, over its own past, its emitter's key is the authority, or holds a
+  `license` seat over it (a delegation chain resolving to it), or, for a community, the licence is cosigned by its
+  quorum under its declared protocol. Any other is testimony: `licensure_delegator_not_authority`.
+- (d) By ancestry: a withdrawal of a link in the issuance's past stops it; one concurrent with it holds it out of force
+  for a reader holding the withdrawal (`licensure_link_withdrawn`); one after it reaches nothing back. An edge is ended
+  by a withdrawal its owner's authority set signs; the reader's own removal of its edge revokes at once.
+
+**Charter coverage for licensing authorities** (CC 3.4.7; CC 4.4.3.12, 4.4.3.34, with the Constitution's answers of
+2026-11-27), both languages, with cases and planted breaks (`charter.py`, `check_charter.py`; fixture
+`charter.json`). Whether an authority's charter declares a class is read from rows, not asked of the caller.
+**BREAKING**: `trust::Accepts::classes` is `Option<Vec<C>>` (`None`: `trust_classes` absent); the
+walk's class bound is `Ord`. New: `trust::Charters` (per authority, the classes declared; `meet` intersects a charter
+supplied from elsewhere, such as the trust root's scope), `trust::Accepts::refusal` and `trust::CLASSES_MALFORMED`,
+the module `charter` (`declared`, `charters`, `CHARTER_KINDS`; each takes the caller's
+instant, `R: Dated`), `seat::affiliation_removal`, `SeatRow::licence_classes` ((class, legal_weight) pairs) and
+`SeatRow::declared_cohort` (defaults `None`), and `Seats::law`.
+- An affiliation is a community record whose `declared_cohort` is `affiliations` (`CommunityKind::Affiliation`).
+  Charter coverage reads `licence_classes` from any community record (a community, an infrastructure community, an
+  affiliation); a family's is none. Each class carries its `legal_weight`.
+- The charter is read over the rows the reader holds, never at a licence's own instant: a class a later amendment
+  drops stops matching every licence of it.
+- A version is a change of the record (the act `record_change`) that concludes under the record's protocol and counts
+  for the reader; a change below the protocol leaves the charter as it was. A version is the whole record: one
+  stating no classes declares none. Two version tips that differ declare the (class, legal_weight) pairs both list,
+  until a version names both.
+- An affiliation's acts are the acts table's (copied from the Constitution's `rc23-next` at `68eb8d1`): an
+  appointment of a member (`cosigned_act`, the appointee's acceptance the second consent), a change of its record,
+  its dissolution. A removal from an affiliation is undecided (`affiliation_remove_member_undecided`): the outside
+  countersign of CC 4.4.3.12 is not read, so the seat rule concludes nothing for it.
+- A dissolved group declares nothing (a concluded dissolution, or the lapse of its last seat); a record version's own
+  stated end (`dissolves_at`, read as `Dated::valid_until`) is read against the caller's instant where one is given.
+- `trust_classes` absent admits every declared class; a present list must be non-empty, sorted and name no class
+  twice, else the edge is refused at admission (`trust_accepts_classes_malformed`) and the walk reads it as no edge.
+- A licence of a class the charter does not declare is admitted as a row and honoured by no reader
+  (`licence_class_not_trusted`); a class the reader's walk does not reach is `authority_not_reached`.
+
+**The trust root's fork fold** (persist's item 15; CC 3.2 T6, CC 2.7.8), both languages: `root` (`models/trust_root`),
+with cases and planted breaks, replayed by `tests/root.rs` from `root.json`.
+- Rule 6 reaches every count at the head (the ruling of 2026-11-27): a double signer at a head has no say there for a
+  reader, for a grant resolving (`Root::no_say`) or a rule-3 bundle settling it; a halt (`RootGrant::halts`,
+  `Root::halt_in_force`) still halts; at a later head it counts as any holder.
+  It follows that a double signer has no say in a halt's confirmation count either (a count at that head); the
+  halt's own path is the Constitution's model and is not built here.
+- A reader's acknowledgements are rows with their own pasts (r76 q4; BREAKING: `Reader::after`, None for one
+  chain): each is judged over its own causal past, two concurrent rows (a person's two devices) each without the
+  other, and the line is drawn over their union; a row closes nothing on the line a row concurrent with it
+  settled onto. Two devices that disagree stall at the fork point (rules 5, 6 and 3 decide over what is held),
+  never by depth.
+- Considered and rejected (r78 q4): union voiding, a bundle behind ANY of the person's settled acknowledgements
+  void whatever their concurrency (`models/trust_root/proto_union_voiding.py`, `root.UNION_VOIDING`, off). It
+  decides by depth: one device at b2 and the other at the attacker's t (t1, t, one bundle deeper) puts the reader
+  on t, the attacker's key in force.
+- The bounded settler (the ruling on the genesis stall, r76 ST1; `RootBundle::settles`, defaulted;
+  `Root::bounded_settler`): a settler at a head that names one contested sibling there as the one that stands, and
+  states nothing of its own (its holders, seats, charter and recovery commitments are that sibling's), is counted over
+  the head's holders who have a say there, rule 6's double signers out of the base for this one count, by strict
+  majority of them. Each sibling it can choose was already signed by a strict majority, so the reduced base only
+  decides which majority-signed bundle stands, and a holder cannot be made a double signer against its will. A
+  settler stating anything else is counted over the full base, as any bundle is. Edges: every holder double-signed,
+  an empty base, nothing settles and the reader re-roots; the holders with a say split evenly, nothing settles; a
+  lone holder with a say settles alone, choosing only between majority-signed bundles. A settler is no head of its
+  own: the reader is at the sibling it names.
+- Settler equivocation (rule 6 read over settlers): a holder that signs two settlers at one head naming different
+  siblings has no say in settling that head; both its settler signatures count for nothing.
+- The fork-point residual (r81), stated: "At a fork point the honest line's removals are not yet in force, so the
+  holders it removed keep a say there. With one turncoat (a double signer of the bare-majority step), they can force
+  a split among those with a say, and hold a reader whose devices saw both sides at the fork point, where it reads
+  them as holders and they can halt it. The exit is re-rooting, or one of them signing the honest settler." A
+  bounded settler is closed by the reader's line exactly when the sibling it names is one that line holds void:
+  it rescues a stalled reader (whose line holds both sides) and never overturns a reader that already settled past
+  the contest.
+- The per-device cost (r82), stated: "The settler's protection is per device, not per person: if one of a person's
+  devices settled past a contest while another concurrently acknowledged the other side, the person is stalled at
+  the fork point, and a say-majority there (which can include holders the honest line removed, plus one of its own
+  signers turning) can decide it the other way, overturning the settled device."
+- The halt residual, stated: holders a later line removed can halt a reader that has not yet settled onto that line.
+- A root is the lineage of a genesis bundle (`RootBundle`, a signed object the store presents with its statements
+  checked). The first bundle is counted over every holder it lists, a later one over a strict majority of its
+  predecessor's live holders, a join (two predecessors) over those common to them. An iat that disagrees is Invalid
+  on its own; a key revoked with no bound leaves the live holders and unmakes nothing (the first bundle's count
+  stands); a statement after a key's bound does not count. A holder's own key recovery concludes on its recovery key
+  alone, changing only its own seat; a spent commitment concludes nothing, and two recoveries of one seat, neither
+  in the other's past, are contested (its causal form). Version and family are consistency checks, never ranked. S''
+  and T apply to a forked bundle as to a roster change.
+- Several tips' holders and seats are the guarded fold; tips whose charters differ (the whole charter, one value)
+  do not fold, and the holders and seats are those common to them until a bundle names both. Two joins of the same
+  tips under different charters are contested: neither stands, a reader keeps the tips they tried to join, and a
+  bundle naming every one settles them, counted over those tips' common holders. Two successors of one bundle, and
+  joins under one charter, fold as tips.
+- The bundles in force are per reader (`Reader`: its anchor, else `genesis_bundle_not_anchored`, and its
+  acknowledgements). A root grant (`RootGrant`, a row of the root's lane with the acceptance edges) exists where it
+  is counted at a strict majority over the live holders of the bundles it names, under charters carrying its duty,
+  naming the newest bundles in its signers' own past: the bundles named by rows in the grant's causal past (an
+  acceptance edge's attached_head_digest, an earlier grant's bundles). It resolves for a reader only while every voice
+  it holds (its issuance and the cosignatures of it held since, `RootGrant::cosigns`) is a strict majority of ALL
+  the holders in force at that reader (same key, live: a voice under a retired key is no voice; a recovered holder
+  cosigns again under its new key), and the scope in force there carries the duty. The cost: a grant lapses when its
+  voices stop being a strict majority of the holders in force, whether by signers leaving or holders being added,
+  and resolves again once enough present holders have cosigned it. `Root::sub_delegation` (and
+  `RootView::sub_delegation`) answers whether the charter in force carries sub_delegation for the grant's duty. The reader's
+  line is monotone: every bundle behind any bundle it acknowledged is void for it, an acknowledged one included,
+  and every bundle built on one, a join included.
+- A stalled recovery (`seat::recovery_verdict`) is judged against the root this node reads (`CutSpec::trust_root`,
+  default none: undecided, as before; `root::RootReading` is the kernel's view, the store supplying only each key's
+  identity type), by its six checks.
+- The costs, stated: a recovery concurrent with an amend that changes the charter leaves the recovering holder no
+  seat in force until a bundle names both tips (it gives a holder majority nothing it lacks: the same majority could
+  remove that holder by an amend). **The residual, stated:** "a holder's statement over a sibling bundle is not ordered against its grant, so it is not read; a grant on one tip is judged by the rows in its own past". It can matter only where that holder's voice is the
+  deciding one of an exact majority, and the statement over s2 and the grant on s1 are held evidence the other holders
+  can cite when they name both tips.
+
+**The lift's base: the persons at both heads** (the lift follow-up, after the head rules). A lift (a re-seating
+citing a moderator's lone removal of an agent's key) names the newest counted changes in its own past (H4, no
+exemption) and is counted over the persons seated at BOTH the removal's head and its own heads, the removal's
+author apart; the removed key still must have held its `agent` seat at the removal's head. **An answer changes:**
+a member admitted after the removal is no voice of the lift and not counted over, so a room that grows after a
+removal cannot pack its lift (a room of two that grew lifts nothing: its base is one person, under the floor of two;
+the room's own count can admit the key again); a member removed since is out of it, and one removed and re-admitted
+is in it. Seven cases in `check_agent_removal.py`; plants `lift_base_lift_head` and `lift_base_removal_head` in
+both languages.
+
+**One line across the models: the end of a conferral reads the sibling-safe line** (the ruling of 2026-11-27, ruling
+A of the superseded-bundle read, persist's item 13). `conferral::answers`'s `end_void.line` now voids an end for a
+reader only where the head the end names is strictly in the past of a head the acknowledged one extends, as the
+seat model's line does. An end at the head an acknowledged version directly extends is its sibling and stands.
+**An answer changes:** an end at G0, read by a reader that acknowledged G1 (G1 extending G0), was void for it and
+now stands (`conferral_two.json`: "(d) reader at the later"; `conferral_end.json`: `end_sibling_for_reader`; the
+strictly-behind case is now `end_old_fork_for_reader` with a third head). The TLA spec's end line drops its
+acknowledgement clause (its two heads have no strictly-behind end). Plants `line_not_sibling_safe` (the reference)
+and one in the crate.
+**The audience reads persons and owner bindings through the seat model** (review-54's DRY audit). The persons are
+the seat model's one function: `audience::PersonsOf` (`voice`: `seat::Persons::voice`; `keys`: `seat::person_keys`),
+Python `audience.Persons` / `persons_over` (`seat.rep_of`, `seat.person_keys`); the self row's audience, the copy
+rule's same person (c.3) and narrower read it. **BREAKING** within the release: the audience functions take a
+`&PersonsOf` for `person`. An owner binding is recognised by `seat::owner_binding(family, purpose)`, beside `Seats`,
+which stays family-blind (a store's adapter presents the binding as an offer of scope `owner` over the key). No
+answer moves; a key of two persons counts as no person (cases `self_row_of_a_key_of_no_person`,
+`key_of_no_person_carries_nothing`).
+
+**The family model pinned final at `rc23` `bd4337d`** (sha256 `9d49c2a7`): the Constitution's final commit. Every family
+row is as at `d5d42bf`; only the manifest's `_meta` differs, so only the pin moves.
+
+**The family model at `rc23-next` `d5d42bf`** (sha256 `94a6ac96`, provisional until `rc23`): all 189 placements are
+from the text: 143 on the default, 46 pinned, none undecided; custody, duty, ownership and stream:head carry
+`follows`. "Narrower" is over PERSONS (the Constitution's ruling): a row's audience is within the followed row's
+where every person it holds is one the followed row holds (a duty at self by a member whose own device is off the
+roster is within). `audience::place_in` places over another table, so the Undecided path stays tested over a
+synthetic one. A follows row names the row it follows by its family's reference (the ruling G34,
+`audience::FOLLOWS_REF`, `followed_of`): custody by `evidence_refs`, stream:head by its `sub`, ownership and duty by
+`refs.also.cites`: `cites` is the general role, so the followed row is the one cited row of the right family (an
+owner binding, `audience::OWNER_BINDING_FAMILIES`; a permission, `audience::PERMISSION_FAMILIES`, both derived from
+the confers cells), read from the row set; none gives `follows_not_named`, several of that family
+`follows_ambiguous`, and cited rows of other families are not read. **BREAKING** within the release:
+`AudienceRow::follows` is gone; `evidence`, `stream` and `cites` replace it, and `follow` takes why a row names
+none.
+
+**`follows`, ready for the next family model** (both languages; inert at the pinned d103e60, which has no such
+cell): a placement cell's `follows` marker (custody, duty and stream:head at the Constitution's 42eaa3f) is read by
+the generator (`Same`, or `Narrower` where the cell says "or narrower"), and a row of such a family is placed at the
+scope of the row it follows (`AudienceRow::follows`, a row it names): `audience::follow` keeps its own answer where
+its placement and audience are the followed row's (`Same`) or within its audience (`Narrower`), else refuses
+(`follows_not_named`, `follows_not_held`, `follows_unplaced`, `follows_mismatch`, `follows_wider`). Checked over
+answers stated directly at every pin (FOLLOW), and by cases that go live with the marker.
+
+**The audience after review r79** (both languages, cases from each finding, planted breaks and fixtures):
+- The copy rule is the Constitution's proposal c (`audience::carried`, the one place it is stated): carriage is of
+  rows; a room row is carried by a concluded room row of its room to that row's audience on the room's current
+  roster; nothing reaches a key off the roster (an offered key that never accepted gets the offer alone, a removed
+  key its removal alone); a self or addressed row is carried only by a concluded row of its own signer or person;
+  the carrier's signer is already in the row's audience; a key grant is never carried, and is served per its
+  placement, the content's scope, opened only by the key it names (CC 3.3.2): in a room the members see that a grant
+  exists and to which key, never the key.
+- `history_on_join` changes no audience: served is not readable. A later joiner is served the older room rows,
+  sealed by keys it lacks; `full` acts only on a kept stream, the caller's (`audience::history_of`). **BREAKING**:
+  `audience::Joins` keeps `history` and `at_head` only.
+- `named_within` is read against the members at the row's own head (`audience::Joins::at_head`), so a later
+  removal never unplaces an old row, and a row naming an outsider stays refused after the outsider joins. The
+  current roster is read only for who is owed.
+- The keys a seat row seats or removes are derived (`audience::seats_of`: an offer or unseat whose `obj` is its
+  room, its `to`). **BREAKING**: `AudienceRow::seats` is gone; `seat_act`, `obj` and `to` replace it.
+- Review r84: a key removal keeps every row in its past and every row of the member reachable along `prev` from
+  a row it names (`ContentRow::tips` on a key removal; the walk an end's tips take), so an honest revocation naming
+  its last trusted row keeps what lies behind it. A row any removal cuts stays cut, whatever a later removal names:
+  otherwise a thief still holding the key could revoke it again naming its forgeries and keep them (the monotone
+  choice). The walk stays in its room (a predecessor of another room is not read). Two residuals are stated, with
+  EDGE cases: a forgery the honest device had chained onto stands (name last trusted rows whose prev chains hold no
+  foreign row), and a removal that has another in its past inherits what that one names (never name, or build on,
+  the thief's revocation). A seat of a duty over the room
+  (`audience::DUTY_SEAT_FAMILIES`: the moderator's acceptance) seats only a member at the row's own head, never an
+  outsider.
+- Review r82, r83: only a ROOM seat family's offer or unseat seats keys within its audience
+  (`audience::SEAT_FAMILIES`: group:roster, membership, ballot:moderator_acceptance, derived by the generator from the
+  confers cells; the person-level families never do); the key grant exclusion reads the resolved family
+  (`audience::KEY_GRANT`); `person` is the person's current, concluded key roster (a contract, stated).
+- A key's own revocation that names nothing (the Constitution's ruling of review r82): the end rule stands, with
+  the caller duty (an honest revocation names the key's last trusted rows) and the residual (a thief can revoke
+  naming nothing and take the key's unnamed rows out for readers that had not taken them up). The only anchor is the
+  reader's own taken-up line. A content anchor by another key's reply was built and removed after review r83: it
+  cannot be told from a reply signed after the revocation, so one colluding or sock key revived every forged row,
+  a forged retraction included; its cases stay as regression cases (`anchor_*`), and a plant re-enables it.
+- An unknown `history_on_join` word is absent and falls through (the door refuses it), in `history_of`.
+- Family patterns that tie on a name refuse (`Refusal::FamilyAmbiguous`, `audience::family_in`); the generator
+  refuses to write a table with a tie.
+- A key removal (`content`) is read only where it is the key's own revocation or concludes under the person's own
+  key roster (`ContentRow::concludes`, the self-roster count), and it does not cut a row the reader took up before
+  it held the removal. A reader applies only the removals it holds: a caller places a key removal at commons, or in
+  every room the key sits in.
+
+**Audience and placement, family by family** (new module `audience`, both languages). The family model's placement
+cells (the Constitution's `manifests/family_model.json`, derived and pinned by `tools/family_placement.py` into
+`data/family_placement.json` and `audience::FAMILIES`; pinned at `rc23` `d103e60`, sha256 `f5a38b47`, final): 189 families, 143 on the default, 34 pinned by the CC table, 12 whose cell is not table data (the
+re-pin from `f73162c` added `regard:{subject_kind}` and stated ten families from the text: `act:ack`,
+`admission:unit`, `contribution`, `identity:occurrence`, `identity:occurrence_revocation`, `key:record`,
+`key:revocation`, `key_grant`, `location_proof`, `window`). `audience::place` gives a row's placement
+from the cohort scope it states and its audience as KEYS (the room's roster, the signer's own keys, the keys it
+names; everyone in the commons), or the refusal (`family_unknown`, `scope_unknown`, `placement_not_allowed`,
+`named_outside_audience`, `no_room`), or `Placed::Undecided` naming the family where its cell is not table data;
+`audience::audiences` applies the copy rule (CC 5.2). The keys a seat offer or unseat over the room seats or removes (`AudienceRow::seats`, its
+`to`) are always within its audience, ahead of `named_outside_audience`: a pending admission names its joiner, a
+removal its removed key; any other key off the roster is still refused. The roster is the roster as it stands (CC 5.2 as ruled: a member removed later is
+owed nothing further), less the members admitted after the row unless its `history_on_join` is `full`: the row's own
+(`AudienceRow::history_on_join`), else the room record's (`audience::Joins::history`), else `from_join` (CC 2.1, CC
+4.4.3.16); a member admitted concurrently with the row (neither in the other's past) is owed it. **BREAKING** within this release: `audience::place` and `audiences` take `&audience::Joins`. `check_audience.py` (945 generated answers, 43 cases, nine
+planted breaks), fixture `audience.json`, `tests/audience.rs`, seven crate plants.
+
+**Room content: receipts, the reader's line, key removals, rooms** (`content`, both languages, with cases, planted
+breaks and the run's `keys` histories). **BREAKING**: `content::Kind` has `Ack` and `KeyEnd`, and `content::Rule`
+has `KeyRemoved` (`"K.key_removed"`); an exhaustive match must add them.
+- A receipt of a content row is not read, the count's own included (`Kind::Other`): a choice, stated as one.
+- The reader's line is the head rules' line, monotone (`line::own_line_with`, sibling-safe as `line::behind`): the
+  roster versions, the ends and the rows adding tips are its counted acts; each acknowledgement (`Kind::Ack`)
+  takes up the acts in its past not void for the line its earlier ones drew, so acknowledging never un-voids. An
+  end behind the line ends nothing for that reader, a tips row behind it adds nothing. New:
+  `ContentRow::parents` (a head's own heads); `ContentRow::head` is read on a tips row.
+- A key removal (`Kind::KeyEnd`, `ContentRow::removes`) is the person's own key roster's act, signed by a key of
+  the member: it cuts the member's rows under that key outside its past, in every room, and voids no end. One the
+  room's count signs is not read: the room's count ends a seat in its room only.
+- `ContentRow::room`: each room is judged by its own rows. A content row naming a held row that is not a roster
+  version of its room has no seat (it was undecided).
+
+**The wrap set is replayed by the crate** (`tests/resignation.rs`, fixture `resignation.json`): who may read a room,
+`Seats::holders` over the fold of the tips less every member whose own end of its seat is held, with
+`Seats::roster` and `Seats::dissolved`, for `check_resignation.py`'s 8 cases and every one of its 152 sets of rows,
+in two rooms: a community whose members sit in scope `member` (the roster a store reads: there the roster is the
+wrap set and `Seats::dissolved` is the check's own reading, in every set) and an accord's holders (scope `holder`, no
+roster seat).
+Crate plant: a held withdrawal unread (the reference's `wrap_by_roster`: a resigner stays wrapped until a count cites
+it).
+
+**Counts are over persons: one voice and one member per person** (ruled on CIRISConstitution#224: "one voice
+however many live keys sign"). New: `seat::Persons`, the persons a count reads over a counted row's past, and
+`seat::persons_of`. A person is named by its self roster's genesis key (the founding record's signer). A key of
+exactly one self roster counts as its person, a key of none as itself. In a base, a key counts as that member,
+so a person seated by two keys is one member. As a voice it counts for nobody where:
+- it is a key of two persons, two rosters with different genesis keys (two rosters founded by one genesis key name
+  one person);
+- it revoked itself (its member seat stands);
+- its person's genesis key revoked itself (its devices then speak for no one).
+An AI agent's key is out before the map (CC 4.5.13: "an agent has no vote"): never its owner's voice whatever roster
+lists it, and no voice of its own, since no count's base holds an agent (a clause one holder's act resolves still reads
+an agent holder's act). The edge: a person who seats one of their own device keys as an agent loses that key as a
+voting key. Agent registration is not modelled apart from the agent seat. The base and the voices map to persons
+everywhere: the denominator, the numerator, the electorate and the floor of two (two keys of one person never meet
+it).
+Every count reads its base and its voices through it: the seat rule's count (the policy count, quorum, floor, the duty
+count, the recall), the fold at tips, the lift (the remover's devices are the remover), the count's receipt of a lone
+removal, the election's ballots and set (one ballot a person; two rankings say nothing; a member's device signs for
+it), and a window's answers and bases (each answer read as its signer's person before the opener's withdrawal, a duty
+holder's act and the moot are read). Voices are mapped first and then held to the voting base, so a device of an
+excluded target or a voided member is no voice. A count over a self roster's own keys (or a key object) reads keys.
+`GroupCount`'s contract states that its `voices` are persons. No existing answer changes. The reference:
+`seat.rep_of`, `seat.as_persons`, `seat.persons_of`, `seat.person_for`; `check_key_person.py`, 42 cases (the review
+r74's rows among them: a person seated by two keys, a revoked key and its devices, an agent's key, the lift's
+author's device, a window over a self roster) and ten planted breaks; the window, ballot and r74 rows are in the seat
+fixture; seven crate plants for it, four retargeted.
+
+**N7: an owner's acceptance cites its binding, checked** (0.5.0; ruled after the text was found, CC Part 3 "The
+owner's acceptance"). `standing::StandingRow::on` on an acceptance is the binding it cites (`refs.also.cites`); new
+`StandingRow::cites` (every cited row) and `StandingRow::node` (a binding's key), both defaulted. New
+`standing::owner_of`, the check: exactly one cited row, an owner binding its signer owns, of the grantee's key, live
+at the acceptance; not held, it waits naming it. One refusal, the text's `acceptance_other_binding`, replaces `acceptance_names_no_binding` and
+`not_the_owners_acceptance`. No
+existing answer changes. The reference: `owner_of` in `check_conferral_two.py`, seven cases and a planted break;
+`conferral_two.json` gains them; four crate plants (one retargeted).
+
+**Counts by person through one function; the keys a row reaches** (0.5.0; the review r78k, and persist). New:
+`seat::Persons::count`, the base and the voices by person with a named key set apart by person from both; every
+count reads it (the seat rule's count and lift, the fold and its lift, the count's receipt, the infrastructure
+quorum, the recall). The fold's lift and the count's receipt now take the author and the remover out by person
+(KP-B, KP-C), and the recall's holder is apart by person: a person whose device holds a duty is no voice of its
+recall (an answer moves only for a device-held duty). The opener's own withdrawal of a window reads its signer as the
+opener is read, a key of no person as itself, with no voter needed. New: `seat::person_keys(c, law, spec, person)`
+(a person's live keys, the inverse of `persons_of`) and `seat::nodes_of(c, law, spec, owner)` (the node keys whose
+one live owner-binding names the owner), over the concluded set with no instant. Changed (r95, G33): a genesis key its own self roster evicted is no voice of its person (the person
+is its identity; only a live key of its roster speaks for it), and its own rows read as a bare key's; a live device
+still votes as the person. The key a self roster evicts is no voice of its own eviction (the one-key
+residual cannot evict). One self roster per identity (r96 G1, ruled): a second founding of a self roster by an
+identity whose roster is in the row's past concludes nothing, and two foundings neither in the other's past are
+rivals no person is read through (a reader waits); a two-key roster evicts by the lone path when the other key is
+silent through the window (CC 4.5.13), and an objection within it refuses; a landed lone-path eviction ends the target's seat as a
+counted eviction does, a landed lone-path addition seats its consenting keys, and a landed window is a head of a
+later count (new defaulted `SeatRow::landing`, `SeatRow::evicts`, `SeatRow::adds`); one self roster per identity is read by the READER'S LINE (ruled): a reader's roster for an identity is the founding
+its line takes up, in the line's order (`seat::takes_up`: the earliest of the reader's own rows reaching a founding fix
+it; a later row over a rival takes up nothing), a rival and everything built on it conclude nothing for that reader, and
+neither or both taken up is a wait (new: `seat::for_reader` reads the reader's rivals); two concurrent landed lone
+evictions of each other are contested (r99 M1); a cited binding must carry its node (r99 A4). Changed: `seat::person_at`
+answers the person's identity key (`Obj::Key` of the genesis key), not the roster row, so two rosters of one genesis
+key, or a genesis key with two key records, are one person (the text's ruling G5). Together: the node set = audiences ∘
+person_keys ∘ nodes_of (ADOPTING.md). The reference: `seat.count_persons`, `seat.person_keys`, `seat.nodes_of`;
+`check_key_person.py`, 71 cases, 20 planted breaks; seat.json gains six scenarios (none moved), `key_person.json` its
+window, person-keys and nodes sections (`tests/key_person.rs`); ten crate plants, four retargeted.
+
+**A key's person at a row, with no instant** (0.5.0; the rule ruled on CIRISConstitution#224). New:
+`seat::person_at(c, at, law, spec, k)`, the person key `k` is at row `at` of a concluded set: the self roster (an
+object of kind `self`: a person's own key roster, or a voice's room keys in a private room) where, in the row's own
+past, `k` is the genesis key or was seated by a counted addition that landed (`self_roster_add`), no eviction of it
+has landed (`self_roster_evict`), an eviction concurrent with the row following rule 4 (it counts at its own head and
+is out of force from that head on); and the key's own revocation (an unseat of its `registered` seat by the key) is
+not in the row's past (`seat::key_record_ended`). `None` for none, or for several (two persons is none). The key
+record's stated end is the key's own instant on the key's own rows (`key_end`, the half-open end), not read here: no
+foreign clock. No existing answer changes. The reference: `seat.person_of`, `seat.evicted_from`,
+`seat.key_record_ended`; `check_key_person.py`, 18 cases in arrival orders, five planted breaks; fixture
+`key_person.json`, replayed as listed and reversed (`tests/key_person.rs`); five crate plants. `key_end::live(c, k,
+now)` is unchanged and still reads `now`; counts over persons do not read `person_at` yet.
+
+**The batch merge's rulings (2026-11-27)**, both languages, with cases and planted breaks:
+- Rule (2), no second end of a seat, reads only ends IN FORCE: a removal rule 5 holds contested out (or a lone
+  removal out of force) ended nothing, and does not block a later end (the settling count, S4).
+- A dissolution is a cut over every seat of its group for rule 5: a dissolution and a concurrent counted removal that
+  each undo the other are contested, and neither counts (FA6). A dissolution at a head after the removal reads the
+  removal in force.
+- The founders' amendment wait reads through the reader's rows (C2): for a reader holding two concurrent founders'
+  amendments, a founders' count whose own past holds only one of them reads the founders common to the two.
+  **BREAKING**: `seat::for_reader` takes `Option<&Key>`; build every roster over the rows it returns.
+- A lay-down (any withdrawal of a seat over a community) is a roster change under H4 and sits on the reader's line by
+  the newest counted changes it names: one behind the reader's line is no vacancy end for that reader (the election).
+- The election's electorate is the persons at every end of its vacancy, each end read over its own past: the
+  leavings come only from the seating's named set (C1, F1, F2); `members_at`'s read of every withdrawal in a
+  counting row's past is the roster's, not the election's.
+
+**The moderator election, rebuilt on C1 to C5** (CC 4.5.13; CC 4.5.4 (v) and rule 2; CIRISConstitution#241, with
+the rulings E1 to E3 and F1 to F4). The election is back in this tag. **BREAKING**: `SeatKind::Decline` (a new
+variant; an exhaustive match must add it). New: `seat::election_closed`. The presentation changes:
+- An election is named by its id row: the room's founding row, or a seating of the election before (closed, or
+  stood with its holder's seat ended: E3). A ballot (`SeatKind::Ballot`, `ranking()` best first) and a decline
+  (`SeatKind::Decline`) are a member's own rows, each naming its election by `of()`. The seating is a counted offer
+  of `moderate` under `Policy::Ranked`, signed by the winner (its acceptance), `to()` the winner, `of()` its
+  election, naming its set: the ballots, the voters' own withdrawals of them, the declines, the leavings it reads,
+  and the end or ends of the seat it reads the electorate at. **`options()` is not read**; the seating's heads are
+  placement only and are not read for the count. A receipt of a seating is a `SeatKind::Ack` whose `of()` is it.
+- C1, F2: the electorate (persons) and the candidates are read at the vacancy the seating names: the ends of the
+  id row's seat it names (the members at all of them); the founding row itself where it gives no seat. A member
+  admitted after the vacancy neither votes nor stands. Different vacancies are different sets. An end is in a set
+  only where a counted ballot of the set names it (a ballot names the end it votes on, beside the election's id):
+  an end no such ballot names (a backdated lay-down) is part of no set. Honest concurrent ends: the voters name what
+  they saw, and the union seating names both ends and reads the members at both.
+- F1: every input to the count comes from the set: a withdrawal or a leaving counts only where the seating names it,
+  so seatings over equal sets count alike (C4's "one seat" is sound). A named leaving strikes a key only in the
+  election's window: one in the past of the vacancy end the seating reads is settled there (a member removed or
+  gone and re-admitted before the vacancy votes and stands), and is no row of the set.
+- C2: a seating concludes only where no person holds a duty over the room in the seats over its whole past, and no
+  row of a later election is in its past.
+- C3, E3: an id row's standing is read in the naming row's past; once its holder's seat has ended, a seating that
+  stood and never closed names the next election, and a row of an election so superseded in its past concludes
+  nothing.
+- C4: CONTAINS replaces LARGER: a seating stands only where its set contains every other seating's set of its
+  election (equal sets one seat: the holder's withdrawal of either ends it, and an election named by either is one
+  election); sets not nested seat nobody until a seating over the union.
+- C5, E1: the causal close: a strict majority of the electorate, the winner and the departed apart, receipting one
+  seating that stood under C4 in each receipt's own past; one say per person read causally. One base per election
+  for a reader: the intersection of the members at every end any seating of the election names (C1 read
+  election-wide), over the rows held (each seating still counts its own electorate), less the departed and the
+  forkers. The union is a plant (`close_base_union`): a backdated second end then widens the base past an honest
+  close. The departed (left, or removed, not
+  seated again) are read over the rows held, for every group alike, and a departed key's receipt counts for
+  nothing, unless its leaving or removal holds that receipt: then the receipt counts and the key stays in the base
+  (an honest leaving after the close does not reopen it). With everyone but the winner gone the seating closes
+  itself. (ii), the rule and the backstop: where more than one group of an election meets its close over the rows
+  held, none is closed; nothing is picked by order.
+- The self-fork (replacing E2's "an equivocator reopens a close for all"): two rows by one key over ONE election,
+  neither in the other's past, are that key saying two things. The election's own rows only, authored by the key:
+  a ballot, a withdrawal of one, a decline, a receipt, a holder's own lay-down read as its vacancy (a counted
+  unseat, others' act too, never forks its signer), a seating (a seating is its signer's say, like a receipt: a
+  winner that receipts a rival has said two things). A row the key only cosigns is never part of a fork; rows in
+  two rooms, or of two elections, are never a fork. The fork is per verified signing key: `SeatRow::signing_key`
+  (new, default `None`) is the key whose signature verified the row, as checked by the door, never a value the row
+  states; a voice's rows through two room keys are two keys' rows, one say per voice reading its duplicate
+  ballots. With none, the signer is the key, so concurrent rows of one signer fork unless chained; a device label
+  in the row body is never read. With a seating a say, no two seatings of one election both close over the rows
+  held (the receipters are disjoint and both winners out), shown by the partition and a room of four. For a reader
+  holding both rows the key is no voice (and no candidate) and out of that election's close base, as a leaver; the
+  honest receipters keep their receipts, and a close that still holds a majority of the remaining base stands. It
+  reaches no count already determined: a seating counts only its named set, and a key whose two forked rows are
+  both in the set is no ballot there. It is not a roster rule: outside an election a fork is evidence and the
+  reader's line, with no automatic effect. The edge: a minimal close on an odd base can still fail (three of five
+  becomes two of four), and F3's cost then applies: it is rarer, not gone. There is no carve-out for an honest
+  self-fork (a device restored from an old backup): that key is out of that election.
+- No second end: an end of a seat that has any end of that seat in its own past is no end and concludes nothing,
+  whoever signed either: a holder's lay-down with a counted recall of the seat in its past, a counted recall with
+  the lay-down in its past, a second counted recall with the first, a second withdrawal. An end read so is a
+  withdrawal of a row seating the key (its own, or the conferrer's of the offer) or an unseat, with no seating of
+  the key in that scope after it in the row's past (a re-admitted member's second leaving is an end). A removal
+  of an agent's key is not read as an earlier end (a moderator's lone one may be lifted or fall out of force); the
+  cost: a second counted removal of an agent's key is not reached by (2). A row that ends several seats is no end
+  only where every seat it ends was already ended.
+  Plants `end_of_ended_seat` and `end_reseat_unread`, in both languages.
+- A lay-down is a roster change: with the head rules (`heads`) it names the newest heads and is held to H4, and a
+  lay-down behind a reader's line is no end for it; until then two cases wait on them (H2b and G3c with a reader
+  that acknowledged the newcomers, D for both). The stated residual, no-acknowledgement reader: a backdated
+  lay-down can shrink the close's base for a reader with no acknowledgement, and that reaches an honest close made
+  before the attack.
+- F3: a next election stands only while its id row stands, for the rows held: beating or un-standing a seating
+  takes with it every election named on it (a late superset of election 1's set beats its seating, and election 2,
+  named on it, falls).
+- Carried over: a ballot ranking a key outside the electorate, a leaver or more than three (`ELECTION_RANKS`) is
+  void, the whole ballot; a decline strikes its signer; the floor of two ballots; a tie for weakest seats nobody.
+- Removed: the LARGER reading (sizes by persons and rows), the seating's options, and the test that no holder
+  outside the election's seatings is live (C2 replaces it).
+- A seating names the newest counted changes over the room as its heads, for its place on a reader's line only:
+  a seating behind the reader's line does not stand for that reader and takes no part in C4 there (and an election
+  named on it falls with it, F3). The head rules (`heads`) will hold a seating to H4; the old-head removal reaching
+  an election (the third read's b5) is theirs, a case pending them.
+- Two concurrent seatings of election 1 not nested, each line opening a next election: where both are held neither
+  stands and both next elections fall (F3): nobody until a seating over the union.
+- Rule for clients: each election row a key signs builds on that key's earlier rows of that election; a row that
+  does not is the key saying two things, and the key is out of the election, a restored device included. Guidance
+  (not a rule): build every other row a key signs on that key's own tips.
+- The reference: `models/causal_kernel/check_election.py`, 111 cases, 22 of the close read directly
+  (`seat::election_closed`), 3 of the line, 4 pending the head rules, every one in arrival orders and in the `seat`
+  fixture; 41 planted breaks, each with a crate plant. The rule is `seat/election.rs`.
+
+**A member who left and was re-admitted counts** (CIRISConstitution#218, pin list: a re-admitted member counts).
+
+- `seat::left_in_past` read a key's own leaving and ignored a later admission, unlike `stay_ended_in_past`. So
+  a member who resigned and was re-admitted stood as a member, but was in no count's base and no voice of any
+  count, for ever. Now a key is out of a count by its leaving only while no seating of it in that scope after the
+  leaving is in the counted row's past: no offer seating the key that has the leaving in its own past. The test
+  is one function, `seated_after`, read by both `left_in_past` and `stay_ended_in_past` (the scope's own seat for
+  the one, the roster's seat for the other). No public name changes.
+- **Answers change** (0.4.0 answers), each where a member resigned and the room re-admitted it before the
+  counted row:
+  - the member's voice counts: of six, an admission signed by A, B, C (re-admitted) and D, 4 of 6, concludes;
+    before it read 3 of 5 and did not;
+  - the member is in the base: of four, an admission or removal signed by A and B alone, 2 of 4, does not
+    conclude; before it read 2 of 3 and did;
+  - a removal: of six, F removed by A, B, C and D concludes; before it did not.
+  The same holds for every count that reads `left_in_past`: `count_members`, `group_count` callers that subtract
+  it, and the duty counts.
+- Not changed: a re-admission beside the counted row (not in its past) is not read by it; a leaving after the
+  re-admission puts the key out again. A counted removal followed by re-admission was never affected, since the
+  removal acts through `members_at` at the head. A window's clause reads no leaving and was never affected.
+  Private rooms are not special-cased: room-key finality refuses the re-admission there.
+- The reference: `models/causal_kernel/check_readmit.py`, 10 hand-written cases in every arrival order, all in
+  the `seat` fixture, and one planted break. Two plants in the crate.
+
+**The recall, and ranked choice** (CC 4.5.13; CIRISConstitution#241, split out of the election's PR, which does not
+merge for this tag). Two public variants and a function are added. **BREAKING for an exhaustive match on
+`seat::Policy`.**
+
+- **The recall** is strictly more than two thirds, with a floor of two voices, over the roster less the holder
+  it recalls ("A recall is one row cosigned by more than two thirds of the standing roster ... The floor is two
+  voices"; #241 O5, C1).
+  - `Policy::StrictFloor(num, den, least)` is a plain threshold: strictly more than `num / den` of the base, and
+    never fewer than `least` voices. The member a removal names is a voice of it, as on any plain count.
+  - `Policy::Recall(num, den, least)` uses the same comparison and floor (`seat::met` delegates to StrictFloor).
+    It judges one holder: `count_of` counts it over the members less the key it removes, and that key is no
+    voice. The exclusion keys on the variant.
+  - The reference's table and the fixture law give `moderator_recall` as `Recall(2, 3, 2)`; the data's cell
+    reads `2/3`, read before as at least. An adopter's table must do the same.
+  - **Answers change** (holder A):
+    - one or two members: no recall is possible;
+    - three: both others recall;
+    - four: all three others recall, and two of three do not;
+    - five: three of four;
+    - six: four of five;
+    - seven: five of six.
+  - One case shows the two counts side by side: of three, B and C do not remove A under StrictFloor(2, 3, 2).
+  - `models/causal_kernel/check_recall.py` has 14 cases in every arrival order, in the `seat` fixture, with five
+    planted breaks. Five plants in the crate.
+- **Options holding no first choice are struck together**, in every round of every ranked count, before the
+  weakest is sought (#241 E1). `ranked::ranked`'s answers change:
+  - with a declared order no winner changes, only the rounds;
+  - with none, a count that seated nobody on a tie at zero now reaches a winner, with four or more options.
+  The `reexpress` fixture now holds 600 cases of four to six options beside its 480 of three, and no case of
+  three options moves. Over the new cases:
+  - with a declared order, the rounds change in 101 of 552;
+  - without one, the rounds change in 96 of 528, and 11 counts that seated nobody now seat someone.
+- **`ranked::runoff`** (new) is the runoff order: the one count repeated. The first is the count's winner, the
+  next is the winner of the same count over the same ballots with those ahead of it struck, and so on; a step
+  that ties ends the order there. Each step is `ranked`. Its reference is `reexpress.runoff`; the fixture
+  carries each case's order, and `tests/lib_ops.rs` replays it. The seat rule does not use it in this tag.
+- `models/causal_kernel/check_ranked.py` has eight hand-written cases and three planted breaks in `reexpress.py`.
+  There are three plants in the crate.
+
+**A moderator's lone removal: the four receipt items** (CIRISConstitution#218, pin list). New: one trait method,
+`SeatRow::lifts` (default `false`), additive. Answers change only for rows no case had before:
+- No cascade: a lone removal that is out of force ends no standing. A moderator's lone removal whose signer is an
+  agent removed in turn by a lone removal out of force stays in force. The acts are decided after the lone
+  removals of their signers' keys. Where two agent moderators remove each other at one head the two are decided
+  together, each an end of the other's standing (CC 2.7.7 rule 5: "Two cuts by keys of equal standing that undo
+  each other stay contested. A voice that the other cannot remove settles them"): each counts at its own head,
+  neither is in force, and both agents stay seated and keep their duty, until a person holding the duty
+  receipts one of them (or removes one), or the members' count does.
+- A count's own receipt: a `SeatKind::Ack` naming the removal with `Conf::Group`, counted over the persons at its
+  heads, keeps it in force where its count is met, beside a duty holder's receipt.
+- A receipt by a key removed at the same time is void: a duty holder's receipt keeps nothing where a counted
+  unseat of a seat that holder holds over the room does not have the receipt in its past (conferral's key_cut).
+- A count end that lifts receipts (`lifts()`, conferral's word), in CC 2.4.1.1's three cases: (i) a counted unseat
+  ending the moderator's standing may lift, and (iii) a conferrer ending its own offer (its withdrawal of an offer
+  that seats the moderator, counted or not) may lift; then every receipt but the count's own keeps nothing.
+  (ii) The holder's own end never lifts: the text refuses such a row at the door (`lifts_on_own_end`), and the
+  kernel, handed one, reads no lift. A moderator's lone removal lifts nothing.
+- A counted receipt that fails its count keeps nothing, and is not read as its signer's own receipt (confirmed).
+- Fixes from the review of #48: the count's receipt is a count over the persons of the removal's room, at heads
+  none older than the removal's, the remover no voice of it (before: any room, any head, any `counted` scope, so
+  a remover alone, or an agent, could keep its own removal). The acts are decided one strongly connected
+  component at a time, in rounds, against every act decided out of force before (before: an act outside a
+  mutual pair was decided with it, and only an act's own waits were left out). An ordered pair is not mutual
+  (its order is the review of #54's, below). A receipter's duty from a founding record is a seat a counted
+  unseat ends, as one from an offer.
+- Ruled: an agent's receipt is no receipt (CC 2.4.1.1: never the act's own signer's and never a node's; keeping
+  another's act in force is a voice). For every lone removal, a mutual pair's included, the receipts that keep it
+  are a person duty holder's other than the remover's, or the count's. One answer changes: an agent moderator's
+  receipt kept a lone removal and now keeps nothing. A lone removal of a receipter no longer orders anything,
+  since a receipter is a person and a lone removal removes only an agent.
+- Ruled (R5): the count's own receipt is over the persons of the room at the removal's head or later, the remover
+  apart in the base as in the voices (as the overturn and the lift). Four persons with the remover one: two of
+  the other three keep the removal; one does not.
+- Ruled: a ring of three or more concurrent lone removals, each undone by another, is read as the pair is (CC
+  2.7.7 rule 5 read for a set): all out of force, all seats kept, until a person's receipt or the count's
+  settles it.
+- Fixes from the review of #54. The count's receipt is read under one fixed rule, the members' check of one
+  member's act (the lift's own arithmetic): more than half of the persons of the room less the remover, never
+  fewer than two, whatever `policy()` or `need()` the row states. Before, the row's own policy was read, so one
+  person's ack under `accord_halt`, or the remover's or an agent's under a declared need of none, was the count's
+  receipt, which no lift lifts. Changed answer: each of those rows now keeps nothing.
+- No cascade through an earlier act: an act's verdict now waits for every lone removal that could end its
+  remover's standing, the ones in its past included (before, an act was decided before an earlier act in its
+  past, reading that act as an end, E4, before its own verdict was known). An ordered pair (y has x in its past,
+  and each removes the other's remover) is decided x first, without y, and y then reads x's verdict: x in force
+  ends y's standing; x out of force on its own (its remover lays the duty down) ends nothing, and y is in force.
+  Changed answers: in those two shapes the later act was out of force and is now in force.
+- Not built: the owner's statement on an agent's duty seat (CC 4.5.4).
+
+The reference: `seat.receipts_of`, `lifts_receipts` and the ordering in `out_of_force`; thirteen cases and six
+planted breaks in `check_removal_in_force.py`, each named for its row of the pin list. Six crate plants; the
+review of #54 adds thirteen cases, three planted breaks in the reference and three crate plants.
+
+**A duty is conferred by its holders, the founding record or an election** (CC 4.5.4; CIRISConstitution#241). This
+follows #48. **Answers of 0.4.0 change.** **Breaking:** one required trait method (`SeatRow::word`, below).
+- The gate, `seat::seat_rule`: a counted offer of a duty scope over a community concludes only where it is the duty
+  holders' count or an election's acceptance (`Policy::Ranked`). The duty holders' count is over all the duty
+  holders of the room it confers in: `SeatRow::counted` the duty holders' scope itself (`duty`; one duty's holders,
+  `moderate` say, are not all of them), under `duty_confer`, and `SeatRow::over` absent or the room. A members'
+  count under an admission-style policy (`community_invite`, counted `member`), a count under another policy
+  (`accord_halt`, one of n), and a count over another room (one a key founded alone, say) confer no duty, whether
+  or not a duty holder lives. A counted unseat of a duty scope over a community is likewise counted over that
+  room (`over` absent or the room).
+- The own-offer rule: a single key's own offer of a duty (`Conf::Own`, or one under its seat, `Conf::Seat`)
+  concludes only where its signer is the lone person duty holder, with the new holder's acceptance ("or by the
+  lone holder with the new holder's acceptance"), in every community, not only where the record seats duty
+  holders.
+- **The one-founder room** (CC 4.5.4: "A record one person signs MAY name none, and that person then holds every
+  declared duty"). A community's founding row (scope `member`) whose `to` is one key, signed by that key alone,
+  with no `duty_holders` map, seats that key as a member and as holder of `moderate` always, and of each duty its
+  record declares (`SeatRow::duties`), not the law's other named duties. Such a room is one where the duty rules
+  engage. A one-signer record with a map: the map decides, as before. Several signers and no map: members and no
+  duty, as before. The older presentation, a lone founder's row of scope `duty` with no map, still holds the
+  law's named duties through `holds["duty"]`; it is left as it is (three cases of `check_duty_seats.py`, two
+  tests of `attacks.py` and one world of `window.py` use it; seven scenarios of the seat fixture).
+- **Breaking:** `SeatRow::word(s: &'static str) -> Self::Word`, required, the caller's word for a scope the crate
+  names itself (only `moderate`, for the one-founder room's seat). For a `String` word:
+  `fn word(s: &'static str) -> String { s.into() }`; for a `&'a str` word: `fn word(s: &'static str) -> &'a str
+  { s }`.
+- **SUPERSEDED** by the heads ruling of 2026-11-26 (H1, H8, below): a version row is no head of a count, and a
+  count names the newest counted changes over its own object. The entry as it was: a counted row (offer or unseat,
+  `Conf::Group`) whose heads are not each of its own object's line concludes nothing: a head is of object `o`'s line where it is `o`'s founding row, a row whose `obj()` is `o`, a
+  withdrawal (`target()`), acceptance or receipt (`of()`) of such a row, or a row of no object of its own that
+  names one (a version of the roster, as persist's `consensus::ballot_rows` presents a ballot's head). A row
+  whose `obj()` is another object is of that object's line. No answer of a case changes.
+- A moderator's lone removal exists only over a community (CC 4.5.13: a room's moderator, an agent's key in
+  that room). Over any other object (a key's own roster) a moderator's unseat of an agent's key is an ordinary
+  counted unseat. The one test of a community, read by the duty gate, the duty-room rule, the one-founder rule
+  and lone removal: an object that names a held offer whose object is itself (a founding row), whatever its
+  scope.
+- `moderate` is always a declared duty of a community ("a duty every community's record declares", CC 4.5.4),
+  whatever `SeatLaw::duties` names: under a law that omits it, the one-founder room's founder still holds a
+  duty.
+- A record's declared duties (`SeatRow::duties`) are never a roster scope: an entry `member` or `agent` is
+  ignored (before, several signers declaring `member` made every member a duty holder, and a lone founder
+  declaring `agent` held an agent's seat).
+- `window::outcome`: a withdrawal that names a scope departs its signer (its later answers are a departed key's)
+  only where it ends the signer's stay as a member over the object, as `Seats` reads a stay's end: one naming a
+  duty (a founder laying it down) leaves its roster seat and its voice; the older presentation's founding seat of
+  scope `duty`, laid down by a withdrawal naming `duty`, ends the stay, and so departs it; one naming `member` of
+  an offer that seats no member (an `author` seat) ends no stay, and departs no one (before 0.5.0 it did).
+- Changed answers of 0.4.0, `check_duty_seats.py`: "the same conferral on a member seats it" (a member-only
+  room's members' count of moderate on D) seated D and now seats nobody; the member-only cases that rested on it
+  ("that member resigns", "re-admitted after that, nothing revives", "a counted removal from the roster ends the
+  member's moderate seat") are rebuilt on a room whose one founding moderator has laid the duty down, where an
+  election seats a member and the members' count seats none. One member-only case stays, stated as "handed
+  one". "A member-only founding, handed one: a founder's own offer of moderate seats a member" seated D and now
+  seats nobody (no lone holder there).
+- Changed answers of 0.4.0, the one-founder room. Its founder holds `moderate`, so it removes an agent's key
+  alone, at once (in 0.4.0 it held no duty there, and the removal took the room's count). Its own offer of a
+  seat the duty holders place (any scope but the roster's, `author` included, as in a room whose record names its
+  holders) concludes only while it is the lone person duty holder, and its withdrawal of such an offer no longer
+  ends the seat (the holders are equals: the seat ends by its holder or a count). `author` is no duty: its holder
+  is no duty holder. And the duty holders read off a room founded by one key with no map, in the seat fixture
+  (four scenarios of `check_removal_in_force.py`'s reviewer rows over the room `h`, and one of `attacks.py` over a
+  room `z`): that key now holds `moderate` there.
+- `check_agent_removal.py` world A: its moderator was conferred `moderate` by the members' count; it is now the
+  founding moderator's own count (`duty_confer`), the founder then laying its duty down. No answer of world A
+  changes.
+- `check_removal_in_force.py`: the two cases of a moderate seat hanging under another (Z's) were built on
+  members' counts. Inside a community the chain cannot arise (a seat conferred under one's own seat is the lone
+  person holder's, and an agent is none); they are removed, with the wait on the seats a standing hangs under
+  and its plant. CC 2.4.1.1 (iii), a conferrer ending its own offer, is reachable: in a room whose record seats
+  no duty holder, an elected moderator, then the lone person holder, confers `moderate` by its own offer, and its
+  withdrawal of that offer ends the seat. Its cases are rebuilt on that room.
+- `check_rosters.py`: the property "when no duty holder is left the members' count seats one (and one member
+  does not)" is now "when no duty holder is left an election seats one, and the members' admission count none
+  (and one ballot does not)".
+Plants: `duty_gate_off`, `duty_gate_wrong_row`, `own_duty_ungated`, `lone_founder_unread`, `duty_over_unread`,
+`gate_counted_any_duty`, `gate_policy_unread`, `declared_roster_kept`, `heads_any_object`, `lone_any_object` and
+`window_scope_roster_only` in the reference, each with a crate plant; and the crate's `SeatRow::word` read as
+another scope than `moderate`.
+
+**The act-to-policy binding, steps 1 and 2** (the Constitution's `governance_policy_acts.tsv`). Nothing refuses yet:
+no answer of any case changes.
+
+- The policy data moves to the Constitution's rc23 (commit `f1773bf`, table pin `8d58a472`; `data/README.md`). It
+  adds two rows, `duty_confer` and `duty_withdraw`, and changes the wording of `moderator_recall`'s base, a
+  `moderator_election` floor rule, and two `self_roster_*` `at_window` cells. No rule reads the changed cells, and
+  the fixture law is unchanged: `seat.py` already reads the two duty rows as the duty counts.
+- `data/governance_policy_acts.tsv` is new (rc23 at `dd358a3`): which policy rows each counted act may take. `seat.py` loads it
+  (`ACTS`), and the seat fixture's law carries it (`acts`). No rule reads it yet.
+- New, read by no rule yet: `seat::Act`, `seat::ScopeClass`, `seat::CommunityKind`, `seat::Choice` (each
+  `#[non_exhaustive]`, with `word()` and `from_word()`), `seat::ActRule`, `seat::kind_of`, `seat::act_of` and
+  `seat::policy_for`. `act_of` decides a counted row's act from its kind, scope and object:
+  - the lift: an offer naming a removal of the same seat; the table binds the agent's re-seating;
+  - an admission or a removal: of a roster seat;
+  - the holders' conferral or withdrawal of a detector seat: `detect:*` (CC 4.5.7);
+  - a conferral: another duty;
+  - a withdrawal or a recall: by `counted()`, the body the row counts (the duty holders, or the members).
+  An accord's rows are standing acts; a self roster's rows admit or remove a key. Any other scope is no act.
+  `policy_for(law, act, scope, kind)` is the store's query: the policy rows an act may take, and whether the row
+  chooses.
+- **The one act read from the stated policy**: an offer of a duty under the ranked count (`Policy::Ranked`) is the
+  election's seating (the election is answered by C1 to C5: see its entry above).
+- **BREAKING for an exhaustive struct literal of `SeatLaw`**: two new fields. `acts: Option<Vec<ActRule>>` is
+  `None` where a law binds no act to a policy: the behaviour before, with the binding left to the caller.
+  `kinds` maps a founding row's scope to an object's kind. The seat fixture's law carries `Some(acts)` and the
+  kinds. A literal with `..Default::default()` is unaffected.
+- Gap: the roster instances of `roster.py` (the `tables` fixture's `R:...` policy names) are not bound to acts
+  yet; their law carries `None`. The windows' specs stay the caller's.
+- The reference: `models/causal_kernel/check_acts.py`, with 23 cases and 15 queries, six planted breaks, and the
+  `acts` fixture, which `tests/acts.rs` replays. Seven plants in the crate. Every existing scenario of every
+  fixture is unchanged; the seat law gains `acts` and `kinds` only.
+
+**A deputy under two standings** (CIRISConstitution#218, in no issue). New: `StandingRow::via` (default `None`)
+and `StandingRow::sub_delegation` (default `false`), additive. `standing::answers` now judges a deputy's act:
+- It stands on its deputy edge (`via`), the node's own act that names the owner's acceptance; it names no
+  acceptance itself, and stands where its edges' root stands (or on no acceptance, for a cycle of edges).
+- Both records read it with its edges through conferral's own deputy walk (E6.depth, E6.no_sub, E6.upstream);
+  no second walk. It counts for the binding's owner where it and its edges count under the grant and under the
+  binding, and is in force likewise.
+- A re-binding of the node reaches the deputy's act as it reaches the edge: with the re-binding in its past it
+  does not count for the old owner (E4 under the binding); concurrent with it, it counts and is not in force
+  unless receipted under the binding by its owner. Because E6 passes both bits down, the act is in force only
+  where its edge is too: a receipt of the act alone does not keep it.
+- Two owners is none for the edge, and so for every act under it.
+- The module header's "Not read here: a deputy edge under such an act" is gone.
+- A root edge (an act standing directly on an acceptance, with no `via`) counts only where its signer is the
+  grant's grantee (`Role::Grantee` under the grant's `role`); another key's root-shaped act counts for nobody:
+  `Nobody::NotTheGrantee` (`"not_the_grantee"`), new. Without it a deputy skipped E6 by naming the acceptance
+  itself. This is also the check that the node's own acts are the grantee's.
+- A `via` naming a held row that is no act: `Nobody::EdgeNotAnAct` (`"edge_not_an_act"`), new (before: undecided on
+  a row already held). A chain longer than the deputy depth by more than one hop: `Nobody::TooDeep`
+  (`"too_deep"`), new; the walk to the root edge is at most `deputy_depth + 1` lookups in an index of the rows, so
+  `answers` is O(acts · deputy_depth · log rows) for this walk. A cycle of edges stands on no acceptance.
+- **Breaking:** `standing::Nobody` gains three variants.
+- The reference: conferral_end.py's deputy walk is bounded as the crate's is (it hung on a cycle of `via`) and an
+  edge not held is undecided there (it raised).
+The reference: `chain_answers` in `check_conferral_two.py`, with fifteen cases (`DEPUTY_CASES`, in the
+`conferral_two` fixture, read as listed and in reverse; the plants compare reasons as well as bits) and four
+planted breaks; four crate plants (142 after merging main). `tests/conferral_two.rs` now withholds any row, a deputy edge among them, and
+reads an undecided act as the fixture does.
+
+**The moderation windows land by signed rows; the fallback's vote is a ballot** (CIRISConstitution#221). One
+public enum gains a variant (`window::Base::Stated`: an exhaustive match breaks); five public functions; no name
+changes.
+
+- The ruling on #221: a member's vote on a moderation action where no moderator acts is a ballot of
+  `ballot:moderation_action` (dimension `ballot:moderation_action:v1`), `for` or `against`. A contrary voice is a
+  vote against. There is one ballot a person, folded as `ballot:moderator` is. The family is the caller's, so the
+  name is in the reference's table (`WINDOWS["moderation_fallback"]["ballot"]`) and the fixtures, not in crate
+  logic. The fallback's at-close clause reads `for` where it read `act`: **an answer changes** for a caller whose
+  table still says `act` (an `act` answer is then no ballot). The reference's cases, `attacks.py` and
+  `roomkey.py` now say `for`.
+- New: `window::unwithdrawn`, `window::own_withdrawals` and `window::ballot_words`. A ballot is an answer that a
+  `How::MoreOfVoted` clause reads (its value or its `against`). A ballot whose own signer withdrew it is no
+  ballot. The withdrawal is a seat withdrawal naming the ballot. Another key's withdrawal withdraws nothing. A
+  cosigner's withdrawal of the ballot does conclude (the seat rule reads every signer of the row it names); only
+  the match on the ballot's own signer (`own_withdrawals`) refuses it. A case and a plant in each language cover
+  it. The fold of what is left is `ops::one` per signer: agreeing ballots are
+  one, and disagreeing ones say nothing. This is the rule `ranked.rs` writes inline for `ballot:moderator`. A
+  withdrawal concurrent with a landing is recounted with it, as an answer is. **Answers change** only where a
+  ballot is withdrawn: no case before this one had such a withdrawal. Only a ballot is read so (ruled): an
+  objection or an approval its signer withdrew is still a voice.
+- One landing family for every window (ruling W1): the receipt is `window:held` and the landing `window:landed`,
+  which states the outcome. These are the caller's table entries. The crate reads a row's `WinKind`, never its
+  family, and checks none. No code here reads them.
+- Who signs (ruling W2): the fallback's landing by any member at the opener's head; the overturn's by any member
+  but the act's author. New: `window::author_apart`. Where every counted clause of a table is over
+  `Base::Others`, the opener's signer concludes no receipt and no landing of that window. **An answer changes:** an
+  overturn's receipt or landing by the act's author concluded before. No earlier case had one. New cases show that
+  a key with no seat at the head lands nothing.
+- `halt_fuse` is the holders' confirmation of a halt, a count (CC 4.2.1.1); the halted node's own fuse, on its own clock with no landing, is the node's and is not read here (ruling W3, as corrected). A met confirmation count gives `confirmed` with no
+  landing, and a concurrent `lapsed` landing does not undo it. The table's answers are unchanged, and it is
+  marked so in `window.py`, `window.rs` and ADOPTING.md. The name `halt_fuse` is a misnomer, kept for now: the
+  adversary table and the fixtures carry it.
+- `head::View::window(now)` is a per-node reading that decides nothing that counts (ruling W5). This is in its doc
+  comment only; the code is unchanged.
+- W4, the overturn's landing binding the objections it was counted over, was tried and is withdrawn. Two rows of
+  the adversary table break under it ("a majority's objections are not overridden by a landing"). Today's reading
+  stands: an objection concurrent with the landing is recounted with it, and one that names the landing counts
+  for nothing.
+- New: `window::Base::Stated(n)`, the base `active` above the base law's `k`: the caller's stated count, the
+  census's figure (CC 6.1.9), which the kernel takes and does not check. The voices are those of `Base::All`. The
+  size counted over is `n` where `n` is larger than the members at the head, and never smaller. With it,
+  `default_content`, `default_standing`, `default_irreversible` and `community_invite` are expressible above `k`
+  as the self roster's lone path, by the same shape. Only `default_content` has a table and cases: the reference
+  has `("stated", n)` and the spec `default_content@active` (a room of thirteen members counted over twenty), with
+  five cases, one of them on the clamp. The crate also has a unit test of the size computation past `u32::MAX`.
+- The count is read in `u128` on every target. New: `seat::met_wide`, which is `seat::met` over `u128` counts;
+  `met` calls it. A window's thresholds read the members, the voices and a stated `u64` through it, so no cast
+  truncates: a 32-bit target (wasm32, thumbv7em) reads a stated 2^32 as 2^32, not as 0. Two cases (a stated 2^32
+  and 2^32 + 13, thirteen members, nine approvals: open) and a plant on a 32-bit cast cover it. The unit test
+  that compares reading the scopes walked at once with reading each when asked now also draws clauses counted
+  over those who voted, stated bases (some past 32 bits) and withdrawals.
+- `window::author_apart` assumes that a table every counted clause of which is over `others` is a judgment of its
+  opener's signer. That holds for the members' check, where the act opens its own window. Nothing ties the opener
+  to an act. Two cases of a table built for it (`proposal@others`, whose opener proposes) show what the code gives:
+  the proposer concludes nothing, and another member lands it. ADOPTING states the assumption.
+- A table built to reach the path with no landing (`ballot@once`, a ballot count met at once) shows a ballot's
+  withdrawal read there too. No policy row's table has such a clause.
+- A withdrawn ballot stays withdrawn (ruling C2): a withdrawal of the withdrawal revives nothing, and the way back
+  is a new ballot. Two cases (a withdrawal of a withdrawal; a withdrawal and then a new ballot) and a plant in
+  each language cover it.
+- A poll is outside the kernel (a tally whose rule and close its own opening row states). ADOPTING.md says so.
+- OPEN: the door model (the Constitution's `door.py`, not in this repository).
+- The reference: `window.unwithdrawn`, `window.ballot_words` and `window.author_apart`; 31 new rows of
+  `window_adversary.tsv` (112 now, every earlier row unchanged); and `models/causal_kernel/check_window_rows.py`
+  (those rows in arrival orders, eleven planted breaks, the OPEN list). Eleven new crate plants in
+  `tools/kernel_crate_plants.sh`.
+**The heads of a count, and the reader's line** (the heads ruling of 2026-11-26, H1 to H8). The mesh is
+rebuilt fresh, so no old row has to keep concluding: many answers change, each listed here. Public API:
+`seat::is_election` and `line::LineSpec::acknowledges` (a default method) are new; `line::settle_with` and
+`line::void_with` take `never_behind` (the acts the line never holds behind); `cut::Cut::new_without` is new;
+`Seats::cut()` is the reader's cut where `own` is set.
+
+- **H1, the newest heads.** A count is read at the newest of the heads it names (`seat::counted_heads`: a named
+  head in another named head's past is dropped). Each must be a counted change over the row's own object, or
+  its founding row. They must be exactly the newest counted changes over that object in the row's own past
+  (`newer_head_in_past`). A counted change is what the reader's line reads as a counted act (an offer or
+  unseat with `Conf::Group` on the object, naming a head, of any scope), and no self-admission. Concurrent tips
+  are intersected. **Answers change:** a counted row now concludes nothing where
+  - it names a head older than a counted change in its own past;
+  - it names an old head beside the newest: the named heads must be an antichain, and a named head in another
+    named head's past is refused, not dropped (adding an older head would otherwise narrow the body counted over);
+  - it names a head that is no counted change: an acceptance, a withdrawal, a note, a version row.
+
+  Rows that were honest under the old rule are refused too: a counted change of any scope moves the head. A
+  duty withdrawal written at the head before the conferral it ends is one. Such rows are signed again at the
+  newer head.
+- **H2, no `over`.** A counted row is counted over its own object, and one stating another object (`over`)
+  concludes nothing. The duty-only checks of the field (`duty_over`, the duty gate's) and `on_object` are gone:
+  this rule and H1 cover them.
+- **H3, no read-through.** A self-admission is no head a count may name, and no counted change a count must
+  name. `counted_heads` no longer reads an authored head through. **Answers change:** a count naming a
+  self-admission concludes nothing.
+- **H4, no exemption.** Every row that changes a roster names the newest counted changes over its object in its
+  own past, or concludes nothing:
+  - a moderator's lone removal, whose signer must hold `moderate` at those heads, read with the withdrawals in the
+    removal's own past (its laying down there);
+  - a self-admission;
+  - a resignation or laying down: a withdrawal of a seat over a community, among the rows it names;
+  - the members' lift. It names the newest counted changes in its own past (the removal, as a rule) and cites the
+    removal. `lift_voices` no longer asks the lift to name the removal's head (the test `rem.head() == r.head()` is
+    gone). Its count is still taken over the members at the lift's own heads; the base is roster-kinds' follow-up.
+
+  **Answers change:** a lone removal at an old head, or after its signer laid `moderate` down, concludes
+  nothing (it concluded and was held out of force); a lift at the removal's head concludes nothing.
+- **H5, the text's line.** `line::settle`, `line::void` and `line::versions` have no test of concurrency, and
+  the line is read before the cut (`Seats`, `Cut::new_without`). **Answers change** on roster_fork's set-aside
+  worlds: more versions are void for a reader until they are signed again.
+- **H6, a reader's own rows are its acknowledgements.** `own_line` reads, besides explicit acknowledgements,
+  every concluded row the reader signed or cosigned over the object (`LineSpec::acknowledges`; `SeatLine` reads
+  the row's object, its room, or the object of the row its `of` or `target` names). Each acknowledges the
+  counted acts in its own past. **Answers change:** a member that wrote no acknowledgement holds a fork from an
+  old past void, behind its own admission.
+- **H7, narrow liveness** (retired by the tips ruling of 2026-11-27, below: the self-fork void subsumes it;
+  `acked_behind` and its plant are gone).
+- **H8, no caller-synthesised heads.** A row of no object, a note, or a cosignature naming itself is no head of a
+  count. A store presents its real rows (the founding record and its counted changes) and names the newest
+  counted changes. `examples/persist_paths.rs` presents a ballot so.
+- **An election's seating** (`seat::is_election`: an offer, `Conf::Group`, policy `Policy::Ranked`) is a roster
+  change. H4 applies: it names the newest counted changes over the room in its own past as its heads, or concludes
+  nothing. It sits on the reader's line by those heads, by the ordinary rule. Only H1's reading of the count at the
+  heads does not apply: its count is its election's (election2 fixes the electorate by the election's id and
+  vacancy). Every later counted row must name it. Ballots, their withdrawals, declines and receipts change no
+  roster and name no head.
+- **What a counted change is.** A roster-changing row that concludes under the policy the room's record binds to
+  its act, however many voices that policy needs (`seat::change`). Besides a `Conf::Group` offer or unseat naming a
+  head: a duty holder's own conferral of a duty over the room (`Conf::Own` or `Conf::Seat`, the lone holder's, on
+  one voice), and, with the acts table on, a self-admission concluded under the room's declared protocol. Each is a
+  head that later rows name, and counts read its seat (with (a)). H3 is unchanged: a one-key row under a policy it
+  states itself meets no bound policy. A seat placed by a row that is no counted change is read by no count until
+  a counted change has it in its past.
+- **A lone duty holder with an offer of a duty seat standing confers no other alone until that offer is accepted
+  or withdrawn** (`lone_offer_stands`). The offer is of any duty scope, to a key that has neither signed nor
+  accepted it, and no withdrawal ends it. It counts for the lone test only: the key offered holds nothing until it
+  accepts. Two holders at once are conferred by one row naming both. The lone-offer rule binds the honest line: A
+  cannot confer alone twice without forking its own line. The reader's line covers the fork for every reader that
+  acknowledged the first holder's seat. The two rows are the evidence a later count of the room can cite. Outside
+  an election a fork has no automatic effect.
+- **The fold at tips reads acceptances.** A tip's line holds the acceptances concluded after the tip that complete
+  an offer at it (`Seats::tips_fold`, `tips_common`), so a seat completed after a fork is not lost at the fold.
+- **Acceptances: a seat is two consents** (the ruling of 2026-11-26, (a), confirmed by the Constitution). A count
+  is taken of the members at the newest named heads, plus each seat placed by an offer in those heads' past whose
+  holder's own acceptance of it is in the counted row's own past, less every leaving or laying down in the row's
+  past. `members_at`, `members_in_scopes` and the standing `removal_in_force` reads at a lone removal's heads read
+  those acceptances with the heads' rows (`completing`). The bounds, each with a case:
+  1. the offer is in the heads' past (an offer outside it is not among the rows read, so no seat is created from
+     outside the heads);
+  2. the offer is not ended in the row's past: a withdrawal of it or of the acceptance, a counted removal of the
+     key with the offer in its past, the key's own end of its stay with the offer in its past;
+  3. in a private room, an acceptance by a key whose stay there ended completes nothing;
+  4. the acceptance is the key's own row, never a cosignature.
+
+  The withdrawals in a counted row's own past are read with its heads too (a withdrawal is no counted change, so
+  no head is read through). This replaces the lone removal's own subtraction of a laying down. A leaving ends the
+  one seat it withdraws: a second live seat of the key in that scope stands (`left_in_past`, `seated_otherwise`).
+  A duty laid down and taken up again by the holder's own acceptance of the same offer, in a lone removal's past,
+  is its standing there. **Answers change:** a newcomer whose acceptance a count has in its past is in the count's
+  base (three of five where it was three of four).
+- **T at the fork point** (the third attack; the Constitution: "where two changes at one fork point would each be
+  void by voices that signed both chains, the chain stands that the members seated at the fork point who signed only
+  one chain built on; where there are none, neither is void"). It replaces S''’s rescue and tie, under which the
+  longer side won where the same voices signed both (HC4: three keys erased an admission below the removal
+  threshold by writing two rows beside it; HC1, the honest form, lost the admission too). A self-forked change `q` is
+  void only where, of the members seated at its heads (its fork point), those who signed only the other side (the
+  rows without `q` in their past, after the fork point, on a line through a change `q` is behind) outnumber those
+  who signed only `q`'s side (`q` and the rows built on it). Equal, none on either side included: neither is void,
+  and the fold and the reader decide. Depth decides nothing. A key that signed both sides is in neither count; a
+  packed key, not seated at the fork point, is in none; a member that has since left still counts by what it signed
+  while seated. The beneficiary of a row is no evidence for its side: a key's own acceptance, and its yes on an offer
+  seating it, count it for neither. A merge of both lines is on neither side, and is not void for being built on a
+  void change: it reads its count without it, as any counting row does. **Answers change:** HC1, HC2 and HC4 keep the
+  admission (a tie); honest merges naming a cheap tip or a packing chain beside the newest head conclude (they were
+  cut by the closure); a room founded by one key whose founder admits alone from its founding head keeps the
+  admission (residual (1)); two concurrent invitations by the same four both stand ((1′), honest concurrency); the
+  cheap tip whose only other voices are the keys it seats is void, and the removal beside it concludes; the window
+  row whose closer is concurrent with the siblings keeps them (C, D and E signed only their side). Plants
+  `t_unread`, `fork_by_depth` (the S′ form) and `t_counts_beneficiary`, each with a crate plant; retired:
+  `rescue_unread`, `tie_unread`, `rescuer_signed_both`. Cases: HC1, HC2, HC4, HC6, the packed keys on a long fork, a
+  single-chain member that has since left, and the window's closers (wc).
+- **What T counts** (the fourth attack; the Constitution's reading of T in the text's terms). T's count was
+  stuffable: the siblings' beneficiaries counted for the siblings through a post or a cosignature on a withdrawal
+  (reopening the window once the lone holder had signed a later change), and a change citing an honest concurrent
+  post recruited its author. Now: (a) only counted changes count, through their counted voices (CC 2.7.7: a voice is
+  a signature a counted row counts); posts, acknowledgements, content and acceptances count for nothing. (b) Only
+  changes on a side: the competing line (the changes `q` is behind and those they name as heads, back to the fork
+  point) and the changes built on it; what a row cites is its author's choice, and a member is not recruited by
+  being named. (c) A member speaks for a chain only through a voice resting on a seat it held at the fork point (its
+  member voice in a member count; a duty voice only for a duty it held before the split), or one granted by the
+  other line's own non-forked change; a seat from the self-forked side, or from a sibling fork, is no standing.
+  **Answers change:** the window row whose closer A signs with B (whose moderate seat is the first conferral's) is
+  closed for every reader (moderate A, B and F; the siblings and the withdrawal void). Plants `t_counts_posts`,
+  `t_counts_sided_seat` and `t_strict_standing`, each with a crate plant; the crate's `t_counts_beneficiary` plant is
+  on the exclusion line itself. Cases: WT1 to WT4, RC0 to RC5, BN (a beneficiary that holds another duty at the fork
+  point), RC7 and its guard.
+- **Beside the residual, not part of it (RC7, the Constitution's ruling (i)).** "A counted change is void where every
+  voice that made it has gone on to build without it and the members who built only on the other line outnumber
+  those who built only on this one. Those voices could have removed what the change seated by their own count." What
+  is lost: there is no removal row, so nothing to lift or contest; the evidence is the abandoning keys' two
+  concurrent rows each. What is kinder: a void admission is no end of a stay, so in a private room the key it seated
+  is not barred by finality. Its guard: where not every voice built without the change (one of them built on it),
+  the change is not self-forked and stands.
+- **The residual, stated** (as of the tips ruling below). ONE residual, in three shapes, each only for a reader with
+  no row of its own over the room (a member is never such a reader, by H6):
+  1. no member seated at the fork point signed exactly one chain (a room founded by one key; every founder
+     colluding; a fork-point member that signed neither chain counts for neither): T is a tie, both chains are kept,
+     and only a reader's acknowledgement decides;
+  2. a silent colluder's packing chain under the same protocol (a fork whose voices never acknowledged the honest
+     line, so nothing is self-forked): the fold seats the chain's admissions, and a long enough chain outvotes;
+  3. a newcomer admitted on the fork, which acknowledges the fork and holds the honest rows behind its line: it takes
+     the group's past from its admitter (CC 3.3.4: "A node new to the group, or one with no acknowledged head of its
+     own, takes the group's past from a current member, who vouches for it under their own signature"). Read by
+     itself, such a newcomer holds the honest admissions behind its line and reads the fork's roster alone, not the
+     fold; on a fork S″ voids it reads the honest roster and its own seat is void.
+
+  Stated beside it, not part of it: a count that omits a newcomer's acceptance its signers have seen, and needs the
+  smaller base, concludes: it does nothing its signers could not do a moment before the acceptance arrived. And the
+  lone holder's window: a lone holder that forks at the head of its own first conferral is one key that said two
+  things; the sibling is behind no line until a reader acknowledges a change built on the first, and the two rows are
+  the evidence a later count can cite. The window is closed for a reader by any later counted change that reader has
+  acknowledged, and for every reader once the lone holder itself signs a later change; a change concurrent with the
+  siblings closes nothing (and the siblings are then read by T, like any self-fork).
+  "A sibling that meets its count is lawful" is weak where one key is the whole count (a lone holder, a room of one, a
+  self-admission): there siblings cost nothing to write; the lone-offer rule covers the honest line, the fork is
+  evidence, and the next counted change closes it.
+- Cases: `models/causal_kernel/check_count_heads.py`, rewritten: 69 cases by rule, 7 of them EDGE, on
+  acceptances, the lone offer, the self-fork and a room of one besides H1 to H8; three of roster versions; the line
+  read directly; 23 planted breaks. Attack 35 reads them; the fixtures carry them, each with
+  its reader. Existing cases rewritten so that every counted row and every seat's end names the newest counted
+  changes (`seat.honest`): `check_agent_removal`, `check_duty_seats` (the version and self-`of` heads now hold
+  nothing), `check_room_keys` (a merge is a counted change), `check_readmit`, `check_removal_in_force`, attack 6
+  and the checkpoint price. `check_removal_in_force`: five rows now conclude nothing with the roster unchanged
+  (their signer holds no `moderate` at the newest counted change they must name), listed in its `NOW_NOTHING`;
+  the two no-cascade rows that have x in their past and not the laying down that puts x out of force conclude
+  nothing (a row's standing is read from its own past), each with a sibling that has the laying down in its past
+  and is in force.
+  `check_room_keys` gains two acceptance cases (bounds 2 and 3). Crate: `tests/fold.rs` and `tests/policies.rs`
+  name counted heads, and a unit test of the line in `line.rs`. The generators of `tests/fast_paths.rs` (`ballot`,
+  `seat_world`) and `examples/persist_paths.rs` (`ballot`) present real rows: a founding record declaring a
+  `consensus_protocol`, every other seat a counted admission under it or under `community_invite` (signed by the
+  joiner, or completed by its own acceptance), and heads at the newest counted change, with no version rows;
+  `group_count`'s comparison takes its members and voices from the generator, not from the rows. A crate plant
+  for each rule above (`tools/kernel_crate_plants.sh`).
+
+**The tips of a count, the self-fork void, and a sibling-safe line** (the ruling of 2026-11-27, after the review of
+58b). The intersection of a count's heads and H7 are replaced.
+
+- **The fold, not the intersection.** The members at several heads are the fold of their lines (`Seats::tips_fold`,
+  the guarded fold of CC 2.7.8): `members_at` reads the seats over the union of the heads' pasts. One head reads its
+  own line as before. **Answers change:** a count naming two concurrent admissions is taken over both newcomers (five
+  of nine where it was five of seven); a merge row needs the newcomers' signatures.
+- **The self-fork void (S'').** A counted change in a counting row's past is void for that row where every counted
+  voice of it acknowledged, in that past, a counted change it is behind (`seat::void_changes`): it is no head of the
+  row, need not be named, and adds nothing to the row's members. A change built on a void one is void. **Rescue:**
+  the void does not reach a change that an honest continuation in the row's past extends, one with a counted voice
+  that is no forker, was a member at the change's heads, and was not seated by the fork. **Tie:** two chains that
+  would void each other, with no single-chain member on either side, are both kept. This is the ONLY automatic
+  effect of a key signing two things outside an election, and it voids a change, never a key.
+- **The regime of a protocol-change tip.** A tip that is itself a change of the record's protocol is read under its
+  NEW protocol, so tips on either side of the change are two regimes and wait (the text's wait rule): a fork packed
+  under the old protocol does not fold into a count under the new one.
+- **The reader-line exclusion.** When a reader reads a counting row, the changes void for that reader by its line
+  are left out of the row's fold and heads too. The reader's roster is read over the rows as they conclude for that
+  reader (`seat::for_reader`, `Seats::for_reader`): a count that stands for its reader and not for a reader with no
+  row is in that reader's roster, and one refused for it is not (CC 2.7.9: "A reader's own acknowledged head closes
+  older heads for that reader only"). A counted row the reader signed does not acknowledge the changes void for it
+  (a fork head it had to name).
+- **One line, sibling-safe** (CC 2.7.8 as amended). A counted change is behind an acknowledged change c only where
+  every head it names is strictly in the past of c's OWN heads, and it is not in c's past (`checkpoint.behind`,
+  `line::settle`, `line::versions`, `head::View::behind`, `purge.View.behind`). A sibling at c's own head is behind
+  no line. The same definition serves the reader's roster and the row's count. **Answers change:** a version or act
+  at the same head as an acknowledged one is no longer void for that reader; a fork at the head of the reader's
+  newest acknowledged change stands for it until it acknowledges a change built on that one. On roster_fork's rule
+  M worlds (every set of up to three versions, every reader: 330,909 answers), against the line that voids only
+  concurrent versions (the rule until 0.5.0): 116,420 answers differ; 116,020 hold FEWER versions void (siblings of
+  the acknowledged version now count: 62,605 with the same tip roster, 53,235 not listing a member the narrower
+  roster listed, as more tips wait, 580 listing a member a sibling admitted); 400 hold more void (versions written
+  behind: every head they extend strictly in the past of the acknowledged version's own heads), all 400 with the
+  same tip roster. Against the H5 line (no concurrency test, siblings void) 149,966 answers differ, every one
+  holding fewer void.
+- **A reader's roster reads S'' too** (the second review of 58b). The changes self-forked over the rows a reader
+  holds, as if one row had them all in its past (`roster_void`), cut nothing and seat nothing in its roster: a void
+  change neither adds nor removes members. **Answers change:** a self-forked removal at an old head no longer strips
+  the members it names for a reader with no row; a packing chain's keys are not listed. Plant `void_cuts_in_roster`.
+- **A self-fork is a row signed without the change in its past.** A voice of q forked against q where a row it
+  signed WITHOUT q in its past acknowledges a change q is behind; a merge naming both lines is no fork.
+- **The rescuer signed one chain only** (superseded by T at the fork point, above). A key that is a counted voice of
+  q's makers (or of their chain back to the fork point) did not rescue q. Plant `rescuer_signed_both`, retired.
+- **A founder's seating is a regime of its own.** A tip that changes the record's protocol OR its founder set (a
+  founder's seating) splits regimes, so concurrent founders' seatings wait at their common members; a rename or other
+  record change does not. Plant `regime_protocol_only`.
+- **The versions form folds.** The roster of several roster-version tips is the text's fold (roster_fork's
+  `fold.fold`), not their common members. On rule M's worlds, of the 53,235 answers that no longer listed a member
+  under the common-members form, 52,530 are a sibling tip's removal (the removal arm) and 705 were the common-members
+  form dropping a member a tip added in one regime; with the fold, those 705 list the member, and the class is the
+  removal arm alone (52,530 not listing a member, 2,035 listing one a tip added, 61,855 the same roster).
+- **The lone holder's window, stated.** A lone holder may add lone conferrals beside its first until the room's next
+  counted change; each is a row by one key that said two things at one head, and the two rows are the evidence a recall
+  cites (the members recall any duty holder, however seated, CC 4.5.13). The window is closed for a reader by any later
+  counted change that reader has acknowledged, and for every reader once the lone holder itself signs a later change;
+  a change concurrent with the siblings closes nothing.
+- **Acknowledging never un-voids** (CC 2.7.9; `checkpoint.own_line`, `line::own_line_with`). A row the reader signed
+  acknowledges the counted acts in its past that are not already void for the line its earlier rows (in its own past)
+  drew, nor void for the row itself. Naming a change as a head adopts nothing. Plant `ack_unvoids`.
+- Cases (`check_count_heads.py`): the round tables' rows (the H7 shapes, the strip, the room of one, the hostile
+  signer, honest siblings, packing, the tightened protocol, L' and its variants, S'' against itself, the silent
+  colluder for three readers). Plants: `self_fork_unread`, `rescue_unread`, `tie_unread`, `meet_tips`,
+  `regime_before_change`, `reader_exclusion_unread`, `ack_reads_void`, `line_not_sibling_safe`, each with a crate
+  plant. Retired: `ack_excuses_none` (H7) and `line_after_cut`.
+
+**The act-to-policy binding, step 3: the refusal, and the room's declared protocol** (the Constitution's
+`governance_policy_acts.tsv`).
+
+- **The refusal.** With a law that carries the acts table (`SeatLaw::acts` `Some`), a counted row is counted
+  under the policy its act may take, never one it states otherwise (`seat_rule`'s count and the fold at tips read
+  it through one function). The act comes from `act_of`.
+  - For a `fixed` act the row may state the one row or none, and is counted under that row.
+  - For a `row` act it must state one of the rows listed.
+  - A counted row over an object with a kind whose act has no row, or that states another policy, concludes
+    nothing.
+  - A law with `acts: None` leaves the binding to the caller, as before. The `tables` fixture's law is such a law:
+    the roster instances (`roster.py`'s `R:...` names) are not bound to acts yet.
+- **The room's declared protocol.**
+  - New: `SeatRow::consensus_protocol()` (default `None`), the protocol a community's founding record declares
+    (CC 3.3.4), read on the founding record only. New: `seat::protocol_of(get, obj)`, the one read of it, for the
+    refusal and the room-key rules. The door refuses a record that declares none, or one outside the protocol
+    table (`federation_community_consensus_protocol_violation`); handed one, the kernel concludes nothing under
+    `cosigned_act`.
+  - **BREAKING for an exhaustive match on `seat::Policy`**: `Policy::Protocol` is new. It is the policy table's
+    protocol rows (`cosigned_act`, `community_remove`, `wa_adjudication`, whose enact cell reads `protocol`),
+    counted under the founding record's protocol and never one a row states. Where the record declares none,
+    they conclude nothing.
+  - A counted admission or removal over a community therefore concludes only under `community_invite` (the
+    two-path) or the room's declared protocol. The protocol words are policy words of the law (`majority`,
+    `two_thirds`, `one`, `quorum` in the reference).
+  - The reference's communities declare `two_thirds` on their founding records (the builders' default). Before,
+    `seat.py` read `community_remove` as two thirds for every room.
+- **Answers change:**
+  - an admission or removal stating a policy its act may not take (`accord_halt`, say) concludes nothing;
+  - a removal is counted under the room's own protocol: of four under `majority`, three remove and two do not;
+  - a room whose record declares no protocol concludes no removal and no `cosigned_act` admission;
+  - a counted row of a scope that is no act (a seat no act names) concludes nothing.
+  `check_agent_removal.py`'s case of a non-member seat presents that seat as a detector seat (`detect:author`),
+  the one such seat the table binds. Its answers are unchanged. `check_duty_seats.py`'s `gate_policy_unread` and
+  the crate's "the duty gate reads no policy" are retired: with the table the refusal does that work first.
+- **An infrastructure community** (the acts table at rc23 `4c165f8`):
+  - New: `SeatRow::cohort_subkind()` (default `None`), on a community's founding record. `infrastructure` makes
+    the object `CommunityKind::Infrastructure` (new); any other value, or none, makes it a community.
+  - Its acts are the admission and removal of a founder's seat (`ScopeClass::Founder`) and of a node's seat
+    (`ScopeClass::Node`), each under the group's declared protocol, fixed.
+  - New: `seat::NODE` (`node`), a roster seat of its own. It is on the roster (`Seats::roster`), no voice, and
+    in no base, as an agent's seat is.
+  - A node's seat over a community is no act the table binds: it concludes nothing there. Whether a node's seat
+    needs its own consent is the room-key lane's rule.
+- Built in later steps: a change of a room's protocol and `SeatRow::regime()` (step 5), and the narrow gates
+  (step 4).
+- The reference: `check_acts.py`'s 16 refusal cases, each with the table and without, and four planted breaks in
+  `seat.py` (the binding, the stated policy, the protocol, the cohort_subkind). `tests/acts.rs` replays them.
+  Five plants in the crate.
+
+**The act-to-policy binding, step 4: the dispatch reads the act.** Where the law binds acts, the count is no longer
+told what act it is by the policy a row states.
+- The members' lift is told by its act (`act_of`: an offer naming a removal of the same seat), in the count and in
+  the fold at tips. With no acts table, or over an object with no kind, it is told by its policy, as before.
+- The duty gate reads the policy in force, not the stated one. A duty conferral stating no policy is counted under
+  its act's fixed row, `duty_confer`. **An answer changes**: before, the gate refused such a conferral.
+- The recall is told by its act: an unseat of a duty counted over the members (`counted()`, the body the row
+  counts), as against the duty holders' withdrawal. The exclusion of the recalled holder from its base and voices
+  keys on `Act::Recall`, and `Policy::Recall` is only the threshold the fixed `moderator_recall` row maps to.
+  Under the table the two always coincide, because the table fixes each act's policy: a duty holders' unseat
+  stating `moderator_recall`, or a members' unseat stating another policy, concludes nothing. So no planted break
+  can tell them apart; the keying matters for a law whose table maps the acts otherwise.
+- Unchanged, and the one exception: the election's seating is still told by `Policy::Ranked` (see step 3).
+- One case in `check_acts.py`, one planted break in `seat.py`, two in the crate. No other answer of any case
+  changes.
+
+**The act-to-policy binding, step 5: a change of the room's protocol, and the regime.**
+- **A change of the record** is the act `record_change`: a counted offer of scope `record` over a community
+  (`ScopeClass::Record`), counted under one of the table's listed paths. `cosigned_act` is the protocol in force
+  in its own past. A change that states `consensus_protocol` changes the room's protocol.
+- **The protocol in force** (`seat::protocol_of(p, obj)`, which now takes the row's past `p`): the newest change
+  in the row's own past, or the founding record's. A row that names the change, or has it in its past, is
+  counted under the new protocol; a row beside it is counted under the old one. Where the newest changes
+  disagree (two concurrent changes naming different protocols), no protocol is in force, and the row concludes
+  nothing under `cosigned_act` or `community_remove`. A seat outlasts a change of protocol (CC 4.5.4): no seat is
+  judged again under the new one. The notice `hard_case:community_consensus_protocol_change` is the caller's to
+  emit.
+- **The regime** (the reading: the room's protocol in force in the row's past; the act's policy is already fixed
+  by the table). A counted row's regime is the room's protocol in force in its past, once the binding reads it.
+  Each act's own policy is fixed by the table, so it is no part of the room's regime.
+  - Tips that differ in it wait at the fold: tips on either side of a change of protocol do not fold, and tips
+    of an admission and a conferral do.
+  - A stated `SeatRow::regime()` is a consistency check only: one other than the protocol in force concludes
+    nothing.
+  - With no acts table the stated regime is read as before.
+- **Answers change**: a removal or a `cosigned_act` admission naming a change is counted under the changed
+  protocol, and tips across a change wait.
+- The reference: `check_acts.py` has seven protocol-change cases, two tip cases, four planted breaks, and an act
+  case and a query for `record_change`; all are in the fixtures. Four plants in the crate.
+
+**The act-to-policy binding: the independent read's fixes.** Fresh mesh: answers change, and the cases are rewritten.
+
+- **The protocol set is closed** (the Constitution's `consensus_protocols.tsv`, copied into `data/` at rc23
+  3670faa). A room's protocol is one of `founder_only`, `unanimous`, `majority`, `quorum:{m}/{n}` (`1 <= m <= n`,
+  whole numbers of one to nine digits, no leading zero), `weighted:{rubric}` and `open:self_admit`: new
+  `seat::RoomProtocol` (`parse`, `body`) and `seat::PROTOCOL_KINDS`. A word outside the set is no protocol: a
+  protocol row counted under it concludes nothing, and a change of the record naming it (`accord_halt`, say)
+  concludes nothing. The law's policy map no longer reads a protocol word. `two_thirds` and `one` are no protocols.
+- **A quorum's number is the record's**: `quorum:{m}/{n}` counts `m` voices, read from the word; a weighted protocol
+  reads the weights and the threshold of the record that declares it (`SeatRow::weights`, `SeatRow::need` on that
+  record). A counted row's own `need()` is never read under the room's protocol (before, one key stating `need = 1`
+  admitted or removed under `quorum`).
+- **The body of a count under the protocol is the protocol's**: the members, or the founders for `founder_only`. A
+  protocol row whose `counted()` (default `member`) is another body concludes nothing. `founder_only` states no
+  removal, so a removal under it concludes nothing.
+- **The body of a recall and a withdrawal is the act's** (CC 4.5.4 (iv), 4.5.13): an unseat of a duty counted over
+  `duty` is the duty holders' withdrawal, one counted over `member` (or none) is the recall, and one counting any
+  other body (`agent`, one duty's holders) is no act, so it concludes nothing where the binding is on. Before,
+  three agents recalled a person moderator, and two of a duty's own holders withdrew it.
+- **`kind_of` is total over founding rows**: a founding row whose scope the kinds map does not name founds a
+  community (before, `club`, `founder` or `owner` gave no kind, and the binding was off in that room). `None` only
+  for an object with no founding row.
+- **A node's seat stands by scope and kind**: a counted seat of scope `node` over an infrastructure community
+  needs no acceptance. Every other seat needs the seated key's own. `SeatRow::consent_one` is removed (it waived
+  the acceptance for any offer): an adopter implementing it deletes the method.
+- **The election seats `moderate` alone**: a ranked offer of another duty is that duty's conferral (and concludes
+  nothing under the ranked policy, which the conferral's fixed row does not take). The reference's `act_of` answers
+  no act for a counted row with no scope, as the crate does (it raised).
+- **The protocol in force** (`seat::protocol_record`, new; `protocol_of` reads it): the order among changes of the
+  record is read over the concluded rows of the row's past alone. A change naming only a row that did not conclude
+  is concurrent with what that row names (before, the crate read the whole graph and the reference the concluded
+  rows: the read found a removal one concluded and the other refused). Two newest changes agree when they state
+  the same protocol with the same numbers.
+- **The roster instances' binding is a parameter** (`roster.Spec.bound`, False for the five; `seat.binding`):
+  importing `roster.py` no longer switches the binding off process-wide.
+- **An infrastructure community** (CC 3.1.3.2 and 3.2 read through, the Constitution's final correction; it
+  supersedes the P1 redo's computed M and the cap). The record states `quorum:{M}/{N}`, M an absolute count of founder
+  voices, at least 2 (`RoomProtocol::parse_in(w, true)`). Every count there is over the `founder` seats at the row's
+  heads (`counted()` `founder`; nodes in no base) and takes M voices. The record MUST be entrenched
+  (`consensus_protocol_entrenched`): a founding without the flag concludes nothing.
+  - **Founder seats are added only by a founders' amendment** (or the stalled recovery widening): a change of the
+    record that seats the new key (`to()` the key, `role()` `founder`), is signed by it, and is counted at the present
+    M. One that leaves the founders at or below the word's N keeps the word unchanged; one that would leave more
+    names a new word in the same version, N the founders it leaves and M its strict majority (9 to 10 gives 6/10). A
+    plain founder widening concludes nothing. The founding word states N = the founders the row seats.
+  - **No weakening**: an amendment whose M is below the present M, or that moves `admission_quorum_basis` away from
+    `founders` (`SeatRow::admission_quorum_basis`), concludes nothing; equal or stronger restatements conclude. (A
+    family's entrenchment refuses any change of the protocol: the two readings are kept apart, by kind, in
+    `entrenchment_allows`.) So the growth 2/3, 3/4, 3/5, 4/6 goes one founder at a time, each counted at the previous
+    M; 2/3 to 3/5 at three founders is refused, and no room stalls itself by a record change. No version names a word
+    whose M is below the present M, or is not its N's strict majority: a shrunk room does not restate downward (5/9
+    at six: 4/6 refused). A room that lost founders refills its own seats while it is live, under the word in force
+    (5/9 at six seats a seventh, an eighth and a ninth; a version naming 4/7 or 5/7 there is refused).
+  - **Live** while the active founders number at least M + 1; otherwise **stalled**: the founders' count then admits
+    and removes nothing (a founder, a node), and an amendment seating a founder, a widening by that count, is none.
+    3/4 is live only at four founders, as 2/3 at three.
+  - A founder's removal is an ordinary counted removal by M founders, and a resignation the founder's own; both leave
+    the word as it is (its N documentary, its M binding). A lawful removal may leave the room stalled (3/4 down to
+    three founders): the text's own consequence. 3/5 changed to 2/3 lowers M, refused stalled or live.
+  - **Concurrent founders' amendments** (CC 2.7.8's wait, ruled): two concurrent amendments are concurrent versions of
+    the record. Over a past holding both, no founders' count concludes (no removal, widening or node seating) until a
+    version names both: a founders' amendment signed by every key the two seated, restating `quorum:{M}/{N}` for the
+    founders it leaves (M not lowered), counted at the present M over the founders common to the two. The fold's
+    roster at such tips is the kernel's usual fold (it is the counts that wait). Below N, two concurrent seatings
+    each keep the word and together may exceed N: a reader holding both reads the founders common to them (pending
+    the head rules' reader-dependent conclusion); each line alone acts (the residual).
+  - An own offer of a `founder` seat over infrastructure seats nothing.
+  - **Recovery when stalled**: the one row admitted without the founders' count (`SeatRow::bundle()`) is UNDECIDED:
+    `seat::stalled_recovery` answers `stalled_recovery_needs_bundle`, with the checks listed for when the trust root's
+    fold is in the kernel.
+  - Not built: a key record that later adds `node` counted as a resignation; a founder's seat read at its seating
+    row (no key record is a seat row here).
+- **A removal under the room's protocol counts the other members** (the policy row `community_remove`: "the member
+  being removed is not counted"; the protocol sheet's removal rules for quorum and weighted are the admission rule over
+  the other members; `unanimous` reads its own): the key a removal names is neither counted over nor a voice, in every
+  group (an infrastructure founder's removal too). In a room of seven, four others removing E are four of six; in a
+  room of six, three others removing F are three of five, a strict majority (they were three of six). **Answers that
+  move**: a removal by two of four (A and B removing D) under `majority` now concludes (two of the three others), and
+  the cases are restated where they turned on it (the step-5 removals are read against a unanimous room; the community
+  contested pair is two of three on each side; `check_readmit.py`'s removal reads a room of five). F3's self-only
+  removal now follows from it. **The community floor applies to counted removals** (CC 4.5.13: "In a community the
+  floor is never fewer than two voices, so one voice never decides who is in a room, whatever the size"): a removal
+  takes two voices besides the member it removes, read from the policy table's `community_remove` floor cell (`2
+  voices` at pin 6b7471d6, rc23 8c75ae7, where the Constitution corrected the cell's `none`): new `SeatLaw::removal_floor`
+  (BREAKING, as `community_floor`), under any community protocol. So a room of two removes nobody by
+  count (the edge; its members can leave), and in a room of three two remove the third. A family has no floor, and an
+  infrastructure community's M is at least two.
+- **A change of the record meets the protocol in force and the standing default together** (Q1: the table's
+  `cosigned_act&default_standing`, fixed; policies joined by `&` are each met, the stricter decides). A row stating
+  another policy (`default_content`, say) is refused: the `default_*` rows are classes of content change (the table's
+  new `change` / `content` and `change` / `irreversible` rows), no choice for a record act. So a group weakens its
+  protocol only by meeting its present one: A, B and C of a unanimous room of four do not change it.
+- **No one-voice community protocol** (Q1, CC 4.5.13): a community's record may not declare `quorum:1/{n}`, nor a
+  weighted record one of whose weights reaches its threshold, at founding or in a change
+  (`seat::community_protocol`; `federation_community_consensus_protocol_violation`): nothing concludes under it.
+- **`founder_only` is no community protocol** (Q3): a community naming it concludes nothing. It is a family's.
+- **The family** (CC 3.3.4, 3.1.3.2, 4.5.12.5; the Constitution's family rulings and F1 to F5; the tables at rc23
+  2b509c8, policy pin d9f0d0a9). New `SeatRow::group_kind()` (default `None`, a community): a founding record of group
+  kind `family` founds a `CommunityKind::Family`, whatever its scope or `cohort_subkind`. A family is keyless: nothing
+  signs as it (its `family_key_id` is no voice).
+  - **Founders** are the members whose `founder` role stands at the row's heads, read as for any count: the founding
+    record's roles (its `duty_holders` entry `founder`, the signers it names) and roles conferred later, less
+    demotions and leavings. A member is admitted with the role, or promoted, by an offer of scope `founder` counted
+    as an admission, which seats nobody without that member's own acceptance (F1); one row admits a member with the
+    role (an admission of the member seat carrying `role: founder`, `SeatRow::role()`), seating both on acceptance. A demotion is an unseat of
+    `founder` counted as a removal; a founder lays its own role down by its own row (a withdrawal naming `founder`).
+    A resigned founder holds no authority.
+  - **Acts** (the table's family rows: admit, remove, record_change, dissolve, each under `cosigned_act`): every
+    protocol of the set, `founder_only` and `quorum:1/{n}` included, with no floor of two voices. Under `founder_only`
+    each act takes one active founder (`counted()` `founder`): an admission with the joiner's acceptance; a removal
+    (and a demotion) one other than the key it names, so two founders removing each other concurrently is CC 2.7.7
+    rule 5's contested pair (both are out); a change of the record, its protocol included. A removal naming only its
+    own signer, on that signature alone, concludes nothing (F3: the resignation is the leaving).
+  - **No duty seats** (F4): a family record carrying a duty map (any entry but `founder`) concludes nothing
+    (`duty_holders_on_family`), and no moderator arm applies (a lone founder holds no `moderate`).
+  - **No last-founder refusal**: a resignation is never refused, nor a removal that leaves members and no founder.
+    Under `founder_only` the family can then do nothing (its members can still leave, and it dissolves when the
+    last has); the way out is a founder promoting another before leaving (F2).
+- **The contested pair** (CC 2.7.7 rule 5; CC 2.6.1.9, 2.6.1.11; ruled): counted removals that each remove a voice the
+  other needs, concurrently, are both out of force, and every seat stays: a voice concurrent with its own removal is
+  no voice (`contested_out`, the well-founded fixed point over the end rule, carried into the readings of a line like
+  the lone removals out of force). Two family founders removing or demoting each other stay; four infrastructure
+  founders under 3 stay four. A stuck family is not reachable by two members acting in good faith at the same moment.
+  The one-sided case is no pair: of five under 3, f1, f2, f3 removing f4 and f1, f2, f5 removing f3, the second needs
+  nothing the first removes and stands, and the first falls. A contested pair of counted removals leaves the roster as
+  it was, and a later count that names both decides (pending the head rules' reading of a past holding both). It
+  governs every group (CC 2.7.7 is not scoped by kind; rules 4 and 5 together: "both in force" by the cut alone let
+  each cut remove the voice that made the other count). A removed key's concurrent voice counts at its own head and
+  is not in force from the removal's head on: a removal voids a voice of another only where that other counts from
+  the removal's heads on, so a pair at one head is contested, and at different heads the earlier stands (a case). A
+  moderator's lone removal is judged by the end rule and its receipts, not here. **Answers that change**: a
+  self roster's two keys evicting each other (the stolen-key stalemate) is a stalemate by rule 5 as well as by the
+  silence condition, until a key the thief cannot evict or the owner's recovery path settles it; and a forged
+  counter-removal by a seated key with a removed key's old voice, at the head of that key's removal, no longer
+  unlists the member it targets: the two removals contest each other, so for a reader with no acknowledgement the
+  removed key is listed again until a count naming both, or a receipt by a voice neither removes, settles it. That
+  suspension is the forgery's cost now (it was an unlisted honest member): the counter-removal only contests where it
+  meets the room's count itself, so in a room of any size it takes a real share of the room to do it. A reader that
+  acknowledged the honest head is not moved. Two agent moderators' lone removals of each other at one head are rule
+  5's pair too (CC 4.5.13), judged by the receipts' path: neither in force and both agent seats kept, for a reader
+  with an acknowledgement and one without; an agent's receipt is no receipt; a person's receipt settles it for the
+  one it receipts.
+- **A family founder's leaving ends its role** in a row with the leaving in its past, whatever head that row names;
+  `role: founder` is read only on a counted admission of the member seat in a family (and on an infrastructure
+  founders' amendment), never on an own or uncounted offer and never elsewhere (a row carrying it elsewhere
+  concludes nothing).
+- **Entrenchment** (F5, every group): new `SeatRow::protocol_entrenched()` (`consensus_protocol_entrenched`, an
+  `Option<bool>`: a change that states none leaves the flag as it is). Under `weighted` the weights and threshold
+  are the protocol: on an entrenched record restating either concludes nothing; where not entrenched, a restatement
+  is a protocol change counted under the weights in force. On an
+  entrenched record in force, a change of `consensus_protocol`, or of the flag, concludes nothing; every other
+  amendment (a rename, a role, metadata) concludes under the protocol; admission and removal are unaffected.
+- **Dissolution** (the act `dissolve`, family and community, with a record change's policy; read through the reader's
+  line once the head rules give it: a stale-head dissolution is void for a reader that acknowledged a later change,
+  pending): new
+  `SeatRow::dissolves()` (`dissolved_at`). A dissolution is counted at the newest heads in its own past; once it is
+  concluded every seat over the group ends and no row over it concludes (the text's `group_dissolved`).
+  `Seats::dissolved(o)` also answers a dissolution with no signer: every member has an end of their seat.
+- **Founders of an infrastructure community** (H5): the founding row's signers it seats (among its `to`), not every
+  signer: a cosigner it does not name is no founder and seated in nothing. **A weighted record weighing a key twice**
+  is refused at a change too (W1).
+- **`open:self_admit` governs admissions alone** (the read's N1, Q2): an offer of the member seat. A change of the
+  record is never counted as an admission under it (before, a non-member's own change of an open room's record to
+  `quorum:1/1` concluded, and then one member removed another). The set states no removal under it, so a removal
+  concludes nothing (before, two voices removed): an explicit exception, kept until Eric answers whether an open room
+  may remove anyone.
+- **The reading of `&`** (the Constitution's ruling): where the protocol in force states no rule for the act, read
+  from the protocol sheet (`RoomProtocol::states`, seat.py `protocol_states`: an admission by its `rule` cell, a
+  removal by its `removal_rule`, any other act by whether its count set is the members), the `cosigned_act` half of
+  an `&` is no condition, and the other policy governs alone, never with fewer voices than the community floor
+  (`SeatLaw::community_floor`, the policy table's `min_count.community`, two). So an open room changes its record
+  under `default_standing`: two thirds of its members, never fewer than two. BREAKING: `SeatLaw` gains the public
+  field `community_floor`; a struct literal without `..Default::default()` adds it.
+- **The body an act counts is the act's own** (the read's N2), never the row's `counted()`: the members for an
+  admission, a removal, the recall, the lift, the election and a change of the record; all the duty holders (`duty`)
+  for a duty's or a detector seat's conferral and withdrawal; an infrastructure community's founders; an accord's
+  holders; a self roster's own seat (a duty's conferral, withdrawal and recall keep their own gates: `duty`, the
+  members, over the room). A row counting another body, or over another object (`over()`), concludes nothing where
+  the binding is on (before, the one moderator alone admitted a key counting over
+  `moderate`, and an accord holder counted over a scope it had given itself).
+- **Weights** are compared as a set of pairs, and a record that weighs one key twice, or one key below zero, states
+  no weights (a weighted count under it, or a change to it, concludes nothing; the crate's `u64` weight cannot be
+  negative). An authored head (an outsider's own admission to an open room, read from a
+  stated `open:self_admit` count) is read with the binding off only, as the reference reads none.
+- **A change of the record names the record in force as its head** (Q4): it is a counted change, and the head rules
+  (H1) ask it; built with `heads` (a pending case in `check_acts.py` until then).
+- **The edge, stated** (ruled, P2): two concurrent changes of the protocol that disagree leave no protocol in force,
+  so removals wait until a change names both tips under the protocol the common members had (the text's wait rule,
+  CC 2.7.8, from the protocol side). No code.
+- The reference: `check_acts.py` has 40 act cases, 139 refusal cases, 16 stand cases, 3 dissolution cases, 2
+  undecided cases, 30 protocol words and 16 infrastructure words, the sheet's 18 answers, 57 planted breaks (42 new, one
+  retired);
+  four rows pending the head rules and `room-keys-fix` (A1: an old head's record change by removed members; A3 and
+  P1-3: one founder's own offer; Q4: a change not naming the record in force). `check_room_keys.py`'s two-key count and
+  `check_rosters.py`'s infrastructure instance (I1: the node in scope `node`, founding record `infrastructure`) are
+  restated. Crate tests `protocol_set_replay` and `the_recall_is_told_by_its_act` (a law mapping `moderator_recall`
+  to a plain threshold: the recall is told by its act). Fifty-one new plants in the crate, three retired (N read from the record, the cap, the recovery counted as a widening); those on changed text retargeted.
 
 **One of each** (no public name changes; the fixtures and conformance runs are unchanged).
 
@@ -24,6 +2147,116 @@ reached one, so no earlier fixture answer moves.
 - One test, `covers_at`, for a key's liveness, a row's own instant and a rotation's; `key_end`'s closed test is
   gone. Reference: `key_end.covers`; five boundary worlds (`check_key_end.BOUNDARY`, in the `key_end` fixture),
   attack K11, plant `end_closed`; one crate plant on the door.
+
+**The review of room-keys** (derived from CC 3.1.3.2, CC 3.2 and CC 4.5.13 on CIRISConstitution#224). Answers that
+change, each with a case in `check_room_keys.py` and a plant in each language:
+
+- F1: in a private room an ended stay in any roster seat bars every roster seat of that key (a room key is one
+  presence in one room), after a removal as after a resignation. Before, a removed member could be admitted as an
+  agent.
+- F2: a scope that holds `member` (`founder`) is a roster seat for finality. Before, it was read as `registered`.
+- F3: seats are compared by what they hold, not by name: a founder of scope `duty` admitted as a member too ends
+  both by one withdrawal. Before, the two were two presences.
+- F4: a key's own end of its stay voids its own consents that do not have the end in its past, a standing
+  acceptance given earlier included, in every room. Before, a re-admission concurrent with a resignation that named
+  the key's earlier standing acceptance seated it.
+- F5: a withdrawal of an offer the key never consented to is a decline, and no end of a stay (`seat::stay_end`;
+  a standing acceptance withdrawn before any offer named it, likewise). Before, declining an invitation, or an
+  unsigned listed founding member withdrawing the founding record, barred the key for ever in a private room. The
+  consent, and the offer that used a standing acceptance (of the same scope and object), are read from the
+  withdrawal's own concluded past only (N1, N2 of the re-read): an offer that concludes nothing, or an acceptance
+  written after the withdrawal, makes no decline an end. `stay_end` (crate-private) takes that past as an argument.
+- RK1: a roster seat over a community needs the key's own consent under every protocol: an offer waiving it
+  (`consent_one`) concludes nothing, except a node's seat over an infrastructure community (never a founder's).
+  A node's seat is scope `node`, a roster seat (`seat.ROSTER_SEATS`), seated with no signature of its own, no voice
+  and in no base. Until `kind_of` reads the founding record's `cohort_subkind` (the binding's batch), the call site
+  is marked: the reference reads `cohort_subkind` there, and the crate, with no accessor yet, takes a group that is
+  no community by its kind. `check_rosters.py`'s infrastructure node is seated in `node`; its plant now reads the
+  node's seat as a member's with consent let through.
+- RK2: over a group a member or agent seat is placed or removed only by a counted row, the founding record, the
+  key's own end, or (an agent's key) a moderator's lone removal: one key's own row (`Conf::Own`) or a row under a
+  seat (`Conf::Seat`) of such a seat concludes nothing, offer and unseat alike. A room of one still grows by its
+  member's counted proposal and the newcomer's acceptance (a case), and in a room of two the founder alone can no
+  longer remove the other (a count needs two voices and the removed member is a voice; the old `Conf::Own` route
+  allowed it), which is right under RK2 and the same edge as "no lift in a room of two" (a case); an
+  `open:self_admit` admission is a counted row
+  and is unchanged (`tests/policies.rs`). Whether a counted row meets the room's DECLARED protocol is the binding's
+  read (`act_of`), not this one.
+- R-a: a counted row concludes whole or not at all: in a private room an admission naming several keys, one of whose
+  stays has ended, concludes nothing for any of them (a case).
+- Existing answers that move: `check_duty_seats.py`'s two lone-founder cases with an own offer of `member` (`ms`
+  now concludes nothing; the first case's founder is no member after its withdrawal); `check_rosters.py`'s
+  Inv_JoinerConsented mutation worlds (an admission with `consent` `one` over a community concludes nothing) and
+  Inv_LeavingNotUndone, "leaving read as a withdrawal of the seat" (it now holds: the old standing acceptance is
+  void; `roster_expected.tsv` updated in all three instances). The crate tests that seated roster seats by
+  `Conf::Own` (`fast_paths.rs`'s ballot and seat world, `policies.rs`'s founders, `window.rs`'s and `seat.rs`'s
+  generated groups) now seat them by the founding record or the room's counted admission (`community_invite`); the
+  generators of `fast_paths.rs` are left as they were here, to be rewritten once on the `heads` lane.
+- Not changed: the unreachable arm "a non-counted unseat is final" is gone (every roster unseat over a community that
+  concludes is counted).
+
+**A removed room key is not seated again** (CIRISConstitution#224, the steward's decision of 2026-11-25: "a removed
+room key is not seated again. A person removed from a private room returns only under a new room key, by a new
+admission", of any end of the seat, a resignation included; CC 3.1.3.2: "a member admitted again makes a fresh one").
+
+- New: `SeatRow::private_room` (default false), the founding row's `membership` `private`. A founding row with no
+  `membership` reads public.
+- `SeatLaw::final_scopes` names `member` and `agent` as well as `registered` (the fixtures' law). A roster seat
+  named there is final over a private room only, by an end that stands: a counted unseat of that seat (its count
+  met over its own past, or not counted) with an offer seating the key in that scope in its past, or the key's own
+  end of its stay (its withdrawal of the offer, of its acceptance, or of the founding row). The one mechanism,
+  `revoked_before`, reads it; a scope that is no roster seat (`registered`) reads as before.
+- **Answers that change**, over a private room only: an offer that seats such a key again in that seat with the
+  end in its past concludes nothing (a re-admission after a counted removal of a person's or an agent's room key,
+  after a resignation, after a founder's end of its stay); an acceptance of an offer seating the key with the end
+  in its past concludes nothing (before, accepting the same offer again after withdrawing the acceptance re-seated
+  the key). No existing case of the reference or the fixtures has a private room, so no existing answer changes.
+- Unchanged: a public room's re-admission stands; a moderator's lone removal of an agent's key is never final (ruled
+  on #224: finality is of a counted end or the holder's own end): the members' lift restores the same key and
+  concludes, out of force the key is seated with no row, and a counted admission of the key under a lone removal in
+  force and not lifted seats it; a duty laid down may be conferred again (a duty seat is not the room key's seat in
+  the room: a reading).
+- A row concurrent with the end concludes (the rule is by past). Beside a counted removal it does not seat: the cut
+  voids it, a row naming both leaves the key out, and a later admission naming that row concludes nothing.
+- Not built: the move of a room from private to public (no seat row carries it; whether a voice seated before the
+  move keeps a final end is not stated); the voice's own key roster (#224: "a device key of a voice ended by the
+  voice's own count is final for that device key"; a voice is a key object with no founding row, so no seat row
+  says it is a private room's). The text's name for the refusal is `membership_room_key_ended`; the crate concludes
+  nothing and names no refusal. A room is private or public by its founding row (a rule: no record change moves
+  it), so no later version is read.
+- **A key's own end voids its own concurrent voices**, in every room (ruled on #224: the rule a removed key's
+  concurrent rows have, read for the key's own end). In `Seats`, a key's signature on an offer of a roster seat, or
+  its acceptance of one, that is concurrent with its own end of its stay in that room (neither in the other's past)
+  is no voice: the offer lacks that key's consent and seats nobody. The end is of one seat (the scope the withdrawal
+  names, else its target's): the key's voices on its other roster seats are untouched, as are other keys' rows. **Answers that
+  change**: a re-admission concurrent with the key's resignation concludes and seats nobody (before, it seated the
+  key, also after a row naming both); a second acceptance of the same offer concurrent with the withdrawal of the
+  first seats nobody (before, it seated: the key un-resigned by not naming its own withdrawal). The test is by past,
+  never by what a row names. No existing case of the reference or the fixtures moves (every room was compared).
+
+**A second seat row of one room key** (derived from CC 3.1.3.2 on CIRISConstitution#224). A second seat row of a key
+already seated is a second basis for the same seat: one key, one voice, no refusal (as built). An end is the key's end
+of its stay in that scope, not of a row: one resignation, like one counted removal, ends every seating of the key in
+that scope in the end's past (`Seats`; the duty-seat reading of a resignation, read for the roster seat's own scope).
+A seating concurrent with the key's own end is void by the rule above; one concurrent with a counted removal is cut,
+as before; in a private room the end is final. **Answers that change**: a key seated by two rows that withdraws one
+of them is out (before, the other kept it seated); a key that withdraws its acceptance and accepts the same offer
+again seats nothing, in every room (the offer is in the end's past), and returns by a new admission (a public room)
+or not at all under that key (a private room). A counted removal already cut every offer on the slot in its past. No
+existing case of the reference or the fixtures moves (every room was compared).
+
+**Two admissions of one person at once** (derived from CC 3.1.3.2 on CIRISConstitution#224, a residual): no answer
+changes. Two admissions under two room keys at concurrent heads both seat, and each key is a voice in the room's count.
+The kernel counts voices as presented; which keys are one person's is the binding, never a row, so the collapse is
+the caller's until the voice's own key roster is built (ADOPTING.md).
+
+A counted row concludes whole or not at all: in a private room an admission naming several keys, one of whose stays
+has ended, concludes nothing for any of them.
+
+The reference: `seat._revoked_before`, `seat.room_key_ended`, `seat.private_room` in `models/causal_kernel/seat.py`;
+`check_room_keys.py` has 58 cases and no OPEN row in every arrival order (up to six rows, else 41 orders) and twenty-one
+planted breaks; `roomkey.py` states the finding of re-admission under the same key for a public room and the refusal
+for the same room declared private. Twenty-three plants in `tools/kernel_crate_plants.sh`.
 
 ## [0.4.0]
 

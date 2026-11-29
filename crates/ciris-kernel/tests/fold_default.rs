@@ -81,6 +81,26 @@ fn cc_3_5_1_rules() {
         &[("A", "E", "a"), ("B", "E", "b")],
         "rule 4",
     );
+    // causal first: a row with an earlier one of its kind in its past wins, whatever instant either states; the
+    // instant orders rows concurrent with each other, and a row inherits what its past beat (r97 CF1, the
+    // reference consent.fold_default): s1 beats the concurrent s3 by instant, so s2, with s1 in its past, beats s3
+    let mut s2 = c("s2", "A", "supersedes", "E", 1);
+    s2.names = vec!["s1".into()];
+    t(winners(&[c("s1", "A", "supersedes", "E", 9), s2.clone()]), &[("A", "E", "s2")], "causal first");
+    t(
+        winners(&[c("s1", "A", "supersedes", "E", 9), s2, c("s3", "A", "supersedes", "E", 3)]),
+        &[("A", "E", "s2")],
+        "causal first, then the instant among the concurrent, inherited (CF1)",
+    );
+    // r97 CF1: a row beats every row something in its own past beat. g2 beat g3 by instant (concurrent), g4 names
+    // g2: g4 beats g3 too, though g3 states the later instant; without the inheritance g3 would revive
+    let mut g4 = c("g4", "A", "supersedes", "E", 3);
+    g4.names = vec!["g2".into()];
+    t(
+        winners(&[c("g3", "A", "supersedes", "E", 4), c("g2", "A", "supersedes", "E", 5), g4]),
+        &[("A", "E", "g4")],
+        "a fork revives no beaten branch",
+    );
     // every order of a mixed set gives one answer
     let rows = vec![
         c("1", "A", "supersedes", "E", 4),

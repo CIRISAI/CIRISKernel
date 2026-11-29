@@ -26,6 +26,7 @@ import time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
+import election_worlds as EW  # noqa: E402
 sys.dont_write_bytecode = True
 import roster as RS   # noqa: E402
 
@@ -63,6 +64,7 @@ def run(spec, worlds, pred, orders=True, windows=lambda rows: ()):
     n = n_orders = 0
     fails, order_bad = [], []
     for name, rows in worlds:
+        rows = EW.opened(rows)                         # a world holding an election, read with its opening
         n += 1
         S = RS.state(rows)
         w = pred(S, rows, name)
@@ -174,14 +176,18 @@ def check_keys(spec, inst):
     worlds = []
     for keep, l1, l2 in ((k1, k2, k3), (k2, k1, k3), (k3, k1, k2)):
         for first, second in ((l1, l2), (l2, l1)):
-            for stale in (False, True):
+            # (an opening "on the old head", naming E1 beside the founding head, is refused since an opening names the
+            # newest counted changes in its own past (H1, the review of 58b): only the honest opening is a world)
+            for stale in (False,):
                 g = RS.found(spec, (k1, k2, k3))
                 p1_ = RS.lone_open(spec, "p1", keep, "evict", (spec.obj,), first)
                 rows = [g, p1_, WN.receipt("r1", keep, "p1", 0), WN.landing("L1", keep, "p1", "r1", "landed", W), RS.effect(spec, "E1", keep, "L1", p1_)]
                 h = (spec.obj,) if stale else ("E1",)
                 p2_ = RS.lone_open(spec, "p2", keep, "evict", h, second, names=("E1",) if stale else ())
                 rows += [p2_, WN.receipt("r2", keep, "p2", 0), WN.landing("L2", keep, "p2", "r2", "landed", W), RS.effect(spec, "E2", keep, "L2", p2_)]
-                rows += [RS.add(spec, "a4", ("E1", "E2") if stale else ("E2",), k4, (keep, k4))]
+                # the re-widening names E2 alone: E1 is in E2's past (p2 names it), and the named heads are an
+                # antichain (H1: a head in another named head's past is refused)
+                rows += [RS.add(spec, "a4", ("E2",), k4, (keep, k4))]
                 worlds.append(("keep %s, evict %s then %s%s" % (keep, first, second, ", second on the old head" if stale else ""), rows, keep))
     def p2(S, rows, name):
         keep = next(x for n, _, x in worlds if n == name)
@@ -270,8 +276,14 @@ def check_keys(spec, inst):
             pt, WN.receipt("rq", k2, "q", 0), RS.speak(spec, "o", k1, (spec.obj,)), WN.landing("Lq", k2, "q", "rq", "landed", W), RS.effect(spec, "Eq", k2, "Lq", pt)]
     stal = lambda S, rows, n: "stalemate: roster %s" % sorted(RS.roster(S, spec)) if RS.roster(S, spec) == {k1, k2} else None
     b = run(spec, [("two keys, one stolen, both active", rows)], stal, windows=wins)
+    # The two-sided stalemate now holds twice over: by the silence condition, and by CC 2.7.7 rule 5 (two evictions
+    # that each remove the other's signer, concurrently, are contested: neither in force, seat.contested_out), until a
+    # key the thief cannot evict or the owner's recovery path settles it. So the silence plant is read on the
+    # one-sided world, where silence alone keeps the active key seated (a case, not a weaker plant).
+    one = [g2, pe, WN.receipt("r", k1, "p", 0), RS.speak(spec, "t", k2, (spec.obj,)), WN.landing("L", k1, "p", "r", "landed", W),
+           RS.effect(spec, "E", k1, "L", pe)]
     with mutated(windows={lone_ev: lambda w: dict(w, silent=None)}):
-        pl = run(spec, [("same", rows)], stal, orders=False)
+        pl = run(spec, [("one-sided: k1 evicts the active k2", one)], stal, orders=False)
     res.append(result(inst, "combined2_stolen: two keys, one stolen, is a stalemate", src, verdict_of(b, False), b,
                       "plant: no silence condition (the bound must vanish)", {"fails": [] if pl["fails"] else [("plant", "roster changes: no stalemate")]}))
     g3 = RS.found(spec, (k1, k2, k3))
@@ -452,7 +464,14 @@ def check_room(spec, inst, private):
     base = run(spec, worlds, c1)
     mw = [(n, [dict(r, consent="one") if r["kind"] == "offer" and r["id"] != r["obj"] else r for r in rows]) for n, rows in worlds]
     mw[2] = world("founding lists J (mutation: the founding row seats every listed key)", [ST.offer("g", "A", ("A", "B", "C", "J"), "member", "@", "self", cosigners=("B", "C", "J"))])
-    res.append(result(inst, "Inv_JoinerConsented", src, verdict_of(base), base, "no acceptance needed (consent='one')", run(spec, mw, c1, orders=False)))
+    # the plant: a row's consent='one' waives the acceptance (seat.py consent_one_waives; no flag waives it in the rule)
+    saved = set(ST.MUT)
+    ST.MUT.add("consent_one_waives")
+    try:
+        m = run(spec, mw, c1, orders=False)
+    finally:
+        ST.MUT.clear(); ST.MUT |= saved
+    res.append(result(inst, "Inv_JoinerConsented", src, verdict_of(base), base, "no acceptance needed (a row's consent='one' waives it)", m))
 
     # C2 Inv_DeclineTerminal and Inv_LeavingNotUndone
     dec = ST.withdraw("dec", "J", "ac")
@@ -479,9 +498,12 @@ def check_room(spec, inst, private):
                       "an acceptance with no `of` is not spent by the widening that used it (CC 3.1.3.2 admission (5))" if b["fails"] else ""))
     with mutated(params={"spent"}):
         b2 = run(spec, lw, c2)
+    # The plant that compared this with the kernel as it is ("spent off") is retired: since a key's own end voids its
+    # own consents that do not have it in their past (derived on CIRISConstitution#224, F4), the kernel without
+    # `spent` already holds here, so no break remains to catch; the property is run with the parameter as before.
     res.append(result(inst, "Inv_LeavingNotUndone, leaving read as a withdrawal of the seat, with the stated parameter", src,
                       verdict_of(b2, param="spent (CC 3.1.3.2 admission (5): 'P has not already seated K')"), b2,
-                      "plant: spent off (the kernel as it is)", b))
+                      None, None))
 
     # C3 Inv_NoSelfAdmission
     worlds = [world("X, not a member, offers itself a seat counted over the room", [g, RS.accept(spec, "ax", "X", ("g",)), RS.add(spec, "w", ("g",), "X", ("X",), names=("ax",))])]
@@ -521,20 +543,31 @@ def check_room(spec, inst, private):
         m = run(spec, worlds, c5, orders=False)
     res.append(result(inst, "Inv_ResignationEnabled", src, verdict_of(base), base, "a withdrawal concludes nothing", m))
 
-    # C6 no duty holder left: the members' count seats one; one member alone cannot
+    # C6 no duty holder left: the members' admission count confers no duty (CC 4.5.4: "The members' count that seats a
+    # holder is the election of rule 2"); an election's acceptance seats one; one ballot does not (CIRISConstitution#241)
+    B_ = P("B") if private else "B"
     def mod(id, signers, names=()):
-        return ST.offer(id, signers[0], P("B") if private else "B", "moderate", "g", "group", ("g",) + tuple(names), head=("g",),
+        return ST.offer(id, signers[0], B_, "moderate", "g", "group", ("g",) + tuple(names), head=("g",),
                         policy=spec.add, counted="member", cosigners=tuple(signers[1:]))
-    worlds = [world("the members' count seats B to moderate", [g, ST.accept("am", "B", None, ("g",), scope="moderate", obj="g"), mod("m", ("A", "C"), ("am",))]),
-              world("one member alone seats B to moderate", [g, ST.accept("am", "B", None, ("g",), scope="moderate", obj="g"), mod("m", ("A",), ("am",))])]
+    def elect(id, voters, names=()):
+        ballots = [ST.R("b" + v, "ballot", v, ("g",), ranking=(B_, P("C")), of="g") for v in voters]
+        return ballots + [ST.offer(id, B_, B_, "moderate", "g", "group", tuple(names) + tuple(b["id"] for b in ballots),
+                                   policy="moderator_election", of="g")]
+    am = ST.accept("am", "B", None, ("g",), scope="moderate", obj="g")
+    worlds = [world("an election seats B to moderate", [g, am] + elect("m", ("A", "C"), ("am",))),
+              world("one ballot does not", [g, am] + elect("m", ("A",), ("am",))),
+              world("the members' admission count does not", [g, am, mod("m", ("A", "C"), ("am",))])]
     def c6(S, rows, n):
-        has = (P("B") if private else "B") in ST.Seats(S).holders("moderate", "g")
-        if has != ("count" in n): return "moderate seat %s" % has
+        has = B_ in ST.Seats(S).holders("moderate", "g")
+        if has != ("election" in n): return "moderate seat %s" % has
     base = run(spec, worlds, c6)
-    with mutated(policy={spec.add: ("one", 1, 1)}, mut={"no_floor"}):
+    ST.MUT.add("duty_gate_off")                         # seat.py's own planted break: the gate removed
+    try:
         m = run(spec, worlds, c6, orders=False)
-    res.append(result(inst, "when no duty holder is left the members' count seats one (and one member does not)", "ruling in force; CC 4.5.4",
-                      verdict_of(base), base, "one voice seats", m))
+    finally:
+        ST.MUT.discard("duty_gate_off")
+    res.append(result(inst, "when no duty holder is left an election seats one, and the members' admission count none (and one ballot does not)",
+                      "ruling in force; CC 4.5.4; CIRISConstitution#241", verdict_of(base), base, "the members' count confers a duty", m))
 
     # C7 the reverse path of community_invite: a member's proposal and the joiner's yes land at the close unless a third objects
     lw = spec.lone["add"]
@@ -626,7 +659,7 @@ def check_accord(spec, inst):
     # A2 frozen after decimation, survivors keep fire
     hs = ("h1", "h2", "h3", "h4", "h5")
     g = RS.found(spec, hs, recovery={h: "r" + h for h in hs})
-    rows = [g, RS.accept(spec, "a6", "h6", ("A",)), RS.add(spec, "y", ("A",), "h6", ("h4", "h5"), names=("a6",)), WN.opener("fire", "h5", "halt_fuse", "A", ("A",))]
+    rows = [g, RS.accept(spec, "a6", "h6", ("A",)), RS.add(spec, "y", ("A",), "h6", ("h4", "h5"), names=("a6",)), WN.opener("fire", "h5", "holders@count", "A", ("A",))]
     def a2(S, rows, n):
         if "h6" in roster(S): return None
         return "frozen: roster %s; a survivor's fire concludes: %s" % (sorted(roster(S)), S.C.get("fire"))
@@ -654,24 +687,34 @@ def check_accord(spec, inst):
     with mutated(mut={"recovery_any_seat"}):
         m = run(spec, seize, a4, orders=False)
     res.append(result(inst, "recovery_keys_never_help_seizure", src, verdict_of(base), base, "a recovery version may change any seat", m))
-    # A5 the fuse: window.py's halt cases on the one rule
+    # A5 the fuse: window.py's halt cases on the one rule. The ruled halt (2026-11-28) lands no landing, so the
+    # mutation (the landing voids concurrent answers) is read on holders_world, the table the halt was read as before,
+    # whose landings it can break
     title, cases = WN.halt_world()
     bad, broken = [], 0
     for name, rows, prop, need in cases:
-        S1 = CK.concluded(CK.kept(rows), RS.rule)
-        S2 = CK.concluded(CK.kept(rows), WN.rule)
+        S1 = CK.concluded(CK.kept(EW.opened(rows)), RS.rule)
+        S2 = CK.concluded(CK.kept(EW.opened(rows)), WN.rule)
         o1, o2 = WN.outcomes(S1, "p"), WN.outcomes(S2, "p")
         if o1 != o2 or (need and not WN.holds(need, o1["recount"])): bad.append(name)
+    for name, rows, prop, need in WN.holders_world()[1]:
+        S1 = CK.concluded(CK.kept(rows), RS.rule)
+        o1 = WN.outcomes(S1, "p")
         if need and not WN.holds(need, o1["void"]): broken += 1
     base = {"worlds": len(cases), "orders": 0, "fails": [(b, "") for b in bad], "order_differs": []}
     res.append(result(inst, "the halt fuse (window.py halt cases): one holder fires, lapses unless a strict majority confirms", "CC 4.2.1.1; window.py",
                       verdict_of(base), base, "the landing voids concurrent answers", {"fails": [("void", "%d cases broken" % broken)] if broken else []}))
     # A6 the fire against a removal: lame duck, latch, and a removed holder
     x = RS.remove(spec, "x", ("A",), "h3", ("h1", "h2"))
-    f_conc = WN.opener("fc", "h3", "halt_fuse", "A", ("A",))
-    f_after = WN.opener("fa", "h3", "halt_fuse", "A", ("A",), names=("x",))
+    f_conc = WN.opener("fc", "h3", "holders@count", "A", ("A",))
+    f_after = WN.opener("fa", "h3", "holders@count", "A", ("A",), names=("x",))
     S = RS.state([g3] + x + [f_conc, f_after])
     plain = (S.C["fc"], S.C["fa"])
+    # the fire naming the removal on the old head is refused once an opening names the newest counted changes (H1 on
+    # the opener, the review of 58b); the plant reads it as before that rule
+    with seat_mut("window_opener_old_head"):
+        S_old = RS.state([g3] + x + [f_conc, f_after])
+        plain_old = (S_old.C["fc"], S_old.C["fa"])
     slot = lambda r: dict(r, on=(("seat", "h3", "holder", "A"),))
     S2 = RS.state([g3] + x + [slot(f_conc), slot(f_after)])
     cut2 = (CUT.Cut(S2).status(S2.by["fc"]), CUT.Cut(S2).status(S2.by["fa"]))
@@ -695,7 +738,7 @@ def check_accord(spec, inst):
     lb = {"worlds": 1, "orders": nord, "fails": [("latch", str(bad_l[:1]))] if bad_l else [], "order_differs": []}
     res.append(result(inst, "lame duck AND a removed holder no longer fires, with the latch on receipt (a reader-relative parameter that reads arrival order)",
                       "CC 4.2.1.1 'fires on receipt, latches'; CC 4.2.6 l.318", verdict_of(lb, param="latch_on_receipt (per node; NOT a function of the rows)"),
-                      lb, "plant: the plain mechanism (judged at the head the fire names)", {"fails": [("plain", "a removed holder's fire naming the removal concludes %s" % plain[1])] if plain[1] else []}))
+                      lb, "plant: the plain mechanism (judged at the head the fire names)", {"fails": [("plain", "a removed holder's fire naming the removal concludes %s (the opener read at its old head)" % plain_old[1])] if plain_old[1] else []}))
     res.append(result(inst, "lame duck (a holder named for removal fires until the decision) AND a removed holder no longer fires", "CC 4.2.6 'Removal cannot silence a firer'; CC 4.2.1.1 'fires on receipt, latches'",
                       "does NOT hold", base, None, None,
                       "the plain mechanism gives the lame duck and lets a removed holder fire for ever on an old head; putting the fire on the seat slot ends that but voids a latched fire; the text's rule is a latch at the node's receipt, which depends on arrival order by design"))
@@ -708,21 +751,30 @@ def check_accord(spec, inst):
 def check_infra(spec, inst):
     res = []
     src = "CC 3.2 'Infrastructure does not vote', T6, T7"
-    g = RS.found(spec, ("f1", "f2", "f3"), scope="founder")
+    g = RS.found(spec, ("f1", "f2", "f3"), scope="founder", cohort_subkind="infrastructure")
     members = lambda S: ST.Seats(S).holders("member", "I")
     founders = lambda S: ST.Seats(S).holders("founder", "I")
-    node = RS.add(spec, "n1", ("I",), "node1", ("f1", "f2"), consent="one")
+    nodes = lambda S: ST.Seats(S).holders("node", "I")
+    # a node's seat (scope `node`) over an infrastructure community needs no acceptance, by its scope and the kind
+    node = RS.add(spec, "n1", ("I",), "node1", ("f1", "f2"), scope="node")
     aj = RS.accept(spec, "aj", "J", ("I",), scope="member")
-    # I1 a node is seated with no acceptance and never votes
+    # I1 a node is seated with no acceptance and never votes: kind_of is total over founding rows (the binding's A5/A6),
+    # so this founding row, of scope `founder` with cohort_subkind `infrastructure`, is an infrastructure community
+    # (it held once the binding and room-keys-fix were merged; recorded "holds" in roster_expected.tsv)
     worlds = [("founders seat node1; node1 and f1 widen J", [g, node, aj, RS.add(spec, "w", ("n1",), "J", ("f1", "node1"), names=("aj",))])]
     def i1(S, rows, n):
-        if "node1" not in members(S): return "node not seated"
+        if "node1" not in nodes(S): return "node not seated"
         if "J" in members(S): return "a node's voice counted"
     base = run(spec, worlds, i1)
-    with mutated(spec_attr={("I", "counted"): "member"}):
-        m = run(spec, [(n, [dict(r, counted="member") if r.get("counted") == "founder" else r for r in rows]) for n, rows in worlds], i1, orders=False)
-    res.append(result(inst, "a node is seated without consent and is never counted", src, verdict_of(base, param="counted=founder, consent=one for nodes"),
-                      base, "the count is over every member", m))
+    # the node's seat is its own scope, in no count: the plant makes its signature a voice of the founders' count
+    saved = set(ST.MUT)
+    ST.MUT.add("agent_voice")
+    try:
+        m = run(spec, worlds, i1, orders=False)
+    finally:
+        ST.MUT.clear(); ST.MUT |= saved
+    res.append(result(inst, "a node is seated without consent and is never counted", src, verdict_of(base, param="counted=founder, a node's seat by scope and kind"),
+                      base, "a node's signature is a voice of the founders' count", m))
     # I2 no single founder admits
     worlds = [("f1 alone widens J", [g, aj, RS.add(spec, "w", ("I",), "J", ("f1",), names=("aj",))]),
               ("f1 and f2 widen J", [g, aj, RS.add(spec, "w", ("I",), "J", ("f1", "f2"), names=("aj",))])]
@@ -734,7 +786,8 @@ def check_infra(spec, inst):
     res.append(result(inst, "no single founder admits alone (quorum:2/3)", src, verdict_of(base), base, "quorum:1/N and no floor", m))
     # I3 T7: stalled at M active founders, non-admitting
     wd = ST.withdraw("wd3", "f3", "I")
-    worlds = [("f3 leaves; f1 and f2 widen J", [g, wd, aj, RS.add(spec, "w", ("wd3",), "J", ("f1", "f2"), names=("aj",))])]
+    # counted at the founding row, the newest counted head, with f3's leaving in its past (a head is a counted change)
+    worlds = [("f3 leaves; f1 and f2 widen J", [g, wd, aj, RS.add(spec, "w", ("I",), "J", ("f1", "f2"), names=("aj", "wd3"))])]
     def i3(S, rows, n):
         if "J" in members(S): return "a stalled roster admitted J"
     base = run(spec, worlds, i3)
@@ -903,10 +956,12 @@ def check_key_revocation(inst="a key (its registration, its owner, its revokers)
         if S.C["rv"]: return "the former owner's revocation concluded"
         if not registered(S) or status(S, "mc") != "counts": return "registered %s, the key's row concurrent with it %s" % (registered(S), status(S, "mc"))
     base = run(spec, W4, k4)
-    with seat_mut("owner_unread"):
-        m = run(spec, W4, k4, orders=False)
+    # The plant "the binding the revocation names is read, not whether it is live" (owner_unread) is retired at the
+    # batch merge: election2's rule (2), no second end of a seat, refuses the revocation itself, an end of the owner's
+    # seat with the binding's withdrawal (an end of that seat) in its past, so no break remains to catch here; every way
+    # of ending the binding is an end of the seat, so no world shows the plant.
     res.append(result(inst, "a former owner, whose binding was withdrawn in the revocation's past, revokes nothing", src,
-                      verdict_of(base), base, "the binding the revocation names is read, not whether it is live", m))
+                      verdict_of(base), base, None, None))
 
     # K5 two live owner-bindings naming different owners: steward-less (CC 3.2), and neither alone revokes (derived)
     W5 = []
@@ -973,7 +1028,8 @@ def check_leaving(spec, inst):
         got = "E" in RS.roster(S, spec)
         if got != want: return "E seated %s, want %s" % (got, want)
     base = run(spec, [(n, rows) for n, rows, _ in W], pl)
-    with seat_mut("leaving_unread"):
+    # (a leaving in the version's past is read two ways: subtracted, and read with the heads; both are unread here)
+    with seat_mut("leaving_unread", "ends_at_heads_unread"):
         m = run(spec, [(n, rows) for n, rows, _ in W], pl, orders=False)
     return [result(inst, "a key's leaving binds by the version's past: a version with it there does not count that key; one without it still does",
                    "KERNEL.md 6, 7; RosterHead.lean leaving_binds_by_past", verdict_of(base), base,
@@ -1020,7 +1076,9 @@ def check_duty(spec, inst):
     W = [("two holders: one withdraws the other alone", [found(("A", "B")), withdraw("x", ("A",), "B")], frozenset({"A", "B"}))]
     res.append(prop("where there are two holders, no duty seat is withdrawn on fewer than two voices", W, "no_duty_floor", "no floor of two voices"))
     W = [("A confers alone, then withdraws the offer", [found(("A",))] + adm("B", ("A",)) + lone("o", "A", "B") + [ST.withdraw("w", "A", "o", ("ao",))], frozenset({"A", "B"})),
-         ("A confers alone, then leaves", [found(("A",))] + adm("B", ("A",)) + lone("o", "A", "B") + [ST.withdraw("w", "A", "g", ("ao", "mB"))], frozenset({"B"}))]
+         # A's lone conferral `o` is a counted change (it concludes under the duty conferral the record binds, on one
+         # voice): A's leaving names it with the admission, the newest counted changes in its past (H4)
+         ("A confers alone, then leaves", [found(("A",))] + adm("B", ("A",)) + lone("o", "A", "B") + [ST.withdraw("w", "A", "g", ("o", "ao", "mB"))], frozenset({"B"}))]
     res.append(prop("holders are equals: the key that conferred a duty seat does not end it alone", W, "duty_ranked", "a conferrer's withdrawal ends what it conferred"))
     W = [("the room removes a duty holder from its roster", [found(("A", "B", "C"))] + RS.remove(spec, "x", ("g",), "C", ("A", "B")), frozenset({"A", "B"}))]
     res.append(prop("a removal from the roster ends the removed member's duty seats (a non-member holds no duty)", W, "member_cut_only",
@@ -1081,6 +1139,13 @@ def task(name):
 
 
 def main():
+    # the instances are not bound to acts (Spec.bound): the seat rule this file reads through seat.py directly reads
+    # them with the binding off, stated here and not by importing roster.py
+    with ST.binding(False):
+        return _main()
+
+
+def _main():
     t0 = time.time()
     print("== the five instances, read from the policy table")
     for name, s in RS.instances().items():

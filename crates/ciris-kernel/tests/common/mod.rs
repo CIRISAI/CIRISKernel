@@ -7,7 +7,7 @@ pub mod eager;
 use ciris_kernel::cut::CutSpec;
 use ciris_kernel::head::{Duty, Entry, Kind};
 use ciris_kernel::key_end::{EndRule, KeyEndRow, Record};
-use ciris_kernel::seat::{Conf, Obj, Reference, SeatKind, SeatRow};
+use ciris_kernel::seat::{is_identity_reference, Conf, Obj, Reference, SeatKind, SeatRow};
 use ciris_kernel::window::{WinKind, WindowRow};
 use ciris_kernel::Row;
 use std::collections::{BTreeMap, BTreeSet};
@@ -280,6 +280,7 @@ pub struct TRow {
     pub kind: String,
     pub to: Vec<String>,
     pub cosigners: Vec<String>,
+    pub identity: Vec<String>,
     pub subjects: Vec<String>,
     pub head: Vec<String>,
     pub options: Vec<String>,
@@ -287,16 +288,45 @@ pub struct TRow {
     pub duties: Vec<String>,
     /// A founding record's `duty_holders`: (duty, keys) pairs.
     pub duty_holders: Vec<(String, Vec<String>)>,
+    /// A roster merge's `duty_seats`: (duty, keys) pairs.
+    /// A roster merge's `members`.
+    pub merge_members: Vec<String>,
+    /// A record's `weights` (a weighted protocol's): (key, whole-number weight) pairs.
+    pub weights: Vec<(String, u64)>,
+    /// A community's record: its `licence_classes`, (class, legal_weight) pairs, where the row states them.
+    pub licence_classes: Option<Vec<(String, bool)>>,
     pub sigs: Vec<String>,
     pub obj: Option<Obj<String, String>>,
     pub over: Option<Obj<String, String>>,
     pub room: Option<Obj<String, String>>,
     pub scope: Option<String>,
     pub policy: Option<String>,
+    pub consensus_protocol: Option<String>,
+    pub regime: Option<String>,
+    pub cohort_subkind: Option<String>,
+    pub group_kind: Option<String>,
+    pub official: Option<String>,
+    pub family_param: Option<String>,
+    pub outcome: Option<String>,
+    pub overseen_by: Option<String>,
+    pub declared_cohort: Option<String>,
+    /// An acceptance edge row's `bears`, `dst`, `on_behalf` and `trust_classes`; a licence's `authority` and
+    /// `licence_class`. An object field written as a plain name (not a reference) is read as absent.
+    pub bears: Option<String>,
+    pub dst: Option<Obj<String, String>>,
+    pub on_behalf: Option<Obj<String, String>>,
+    pub trust_classes: Option<Vec<String>>,
+    pub authority: Option<Obj<String, String>>,
+    pub licence_class: Option<String>,
+    pub bundle: Option<String>,
+    pub group_id: Option<String>,
+    pub role: Option<String>,
+    pub admission_quorum_basis: Option<String>,
     pub counted: Option<String>,
     pub of: Option<String>,
     pub target: Option<String>,
     pub content: Option<String>,
+    pub cites: Vec<String>,
     pub under: Option<String>,
     pub window: Option<String>,
     pub says: Option<String>,
@@ -351,6 +381,14 @@ impl TRow {
                 x => panic!("{k}: {x:?}"),
             }
         };
+        // an object field a fixture may write as a plain name: read only where it is a reference
+        let ol = |k: &str| -> Option<Obj<String, String>> {
+            match m.get(k) {
+                Some(J::Arr(_)) => o(k),
+                Some(J::Str(t)) if is_identity_reference(t) => o(k),
+                _ => None,
+            }
+        };
         TRow {
             id: m["id"].s().to_string(),
             names: strs(&m, "names"),
@@ -358,6 +396,7 @@ impl TRow {
             kind: opt(&m, "kind").unwrap_or_default(),
             to: strs(&m, "to"),
             cosigners: strs(&m, "cosigners"),
+            identity: strs(&m, "identity"),
             subjects: strs(&m, "subjects"),
             head: strs(&m, "head"),
             options: strs(&m, "options"),
@@ -367,16 +406,50 @@ impl TRow {
                 .get("duty_holders")
                 .map(|x| x.arr().iter().map(|e| (e.arr()[0].s().to_string(), e.arr()[1].strs())).collect())
                 .unwrap_or_default(),
+            merge_members: strs(&m, "members"),
+            weights: m
+                .get("weights")
+                .filter(|x| matches!(x, J::Arr(_)))
+                .map(|x| x.arr().iter().map(|e| (e.arr()[0].s().to_string(), e.arr()[1].i() as u64)).collect())
+                .unwrap_or_default(),
+            licence_classes: m
+                .get("licence_classes")
+                .filter(|x| matches!(x, J::Arr(_)))
+                .map(|x| x.arr().iter().map(|e| (e.arr()[0].s().to_string(), e.arr()[1].b())).collect()),
             sigs: strs(&m, "sigs"),
             obj: o("obj"),
             over: o("over"),
             room: o("room"),
             scope: opt(&m, "scope"),
             policy: opt(&m, "policy"),
+            consensus_protocol: opt(&m, "consensus_protocol"),
+            regime: opt(&m, "regime"),
+            cohort_subkind: opt(&m, "cohort_subkind"),
+            group_kind: opt(&m, "group_kind"),
+            official: opt(&m, "official"),
+            family_param: m
+                .get("kind")
+                .and_then(|k| k.opt_s())
+                .and_then(|k| k.split_once(':').map(|(_, p)| p.to_string()))
+                .filter(|p| !p.is_empty()),
+            outcome: opt(&m, "outcome"),
+            overseen_by: opt(&m, "overseen_by"),
+            declared_cohort: opt(&m, "declared_cohort"),
+            bears: opt(&m, "bears"),
+            dst: ol("dst"),
+            on_behalf: ol("on_behalf"),
+            trust_classes: m.get("trust_classes").filter(|x| matches!(x, J::Arr(_))).map(|x| x.strs()),
+            authority: ol("authority"),
+            licence_class: opt(&m, "licence_class"),
+            bundle: opt(&m, "bundle"),
+            group_id: opt(&m, "group_id"),
+            role: opt(&m, "role"),
+            admission_quorum_basis: opt(&m, "admission_quorum_basis"),
             counted: opt(&m, "counted"),
             of: opt(&m, "of"),
             target: if m.get("target").is_some_and(|t| matches!(t, J::Str(_))) { opt(&m, "target") } else { None },
             content: opt(&m, "content"),
+            cites: strs(&m, "cites"),
             under: opt(&m, "under"),
             window: opt(&m, "window"),
             says: if m.get("says").is_some_and(|t| matches!(t, J::Str(_))) { opt(&m, "says") } else { None },
@@ -423,6 +496,9 @@ impl Row for TRow {
 
 impl SeatRow for TRow {
     type Word = String;
+    fn word(s: &'static str) -> String {
+        s.into()
+    }
     fn seat_kind(&self) -> SeatKind {
         match self.kind.as_str() {
             "offer" => SeatKind::Offer,
@@ -431,7 +507,16 @@ impl SeatRow for TRow {
             "unseat" => SeatKind::Unseat,
             "cosign" => SeatKind::Cosign,
             "ballot" => SeatKind::Ballot,
+            "decline" => SeatKind::Decline,
+            // the registered families: the kind before its parameter
+            k if k.split(':').next() == Some("quarantine") => SeatKind::Quarantine,
+            k if k.split(':').next() == Some("slashing") => SeatKind::Slashing,
+            k if k.split(':').next() == Some("takedown_notice") => SeatKind::TakedownNotice,
+            k if k.split(':').next() == Some("reconsideration") => SeatKind::Reconsideration,
+            k if k.starts_with("accord:invoke:constitutional:") => SeatKind::Halt,
+            "accord:lifecycle:confirmed" => SeatKind::HaltConfirmed,
             "ack" => SeatKind::Ack,
+            "election_open" => SeatKind::ElectionOpen,
             // an objection in a window is presented as a voice for the row it answers (seat::lift_voices)
             "answer" if self.says.as_deref() == Some("object") => SeatKind::Cosign,
             _ => SeatKind::Other,
@@ -446,10 +531,19 @@ impl SeatRow for TRow {
     fn obj(&self) -> Option<Obj<String, String>> {
         self.obj.clone()
     }
+    // the test's model of the verified signing key: `dev`, the room key whose signature the door checked
+    // (roomkey.by_dev); the row body's own `device_label` is never read
+    fn signing_key(&self) -> Option<&String> {
+        match self.m.get("dev") {
+            Some(J::Str(d)) => Some(d),
+            _ => None,
+        }
+    }
     fn conf(&self) -> Option<Conf> {
         match self.fs("conf") {
             Some("self") => Some(Conf::Own),
             Some("seat") => Some(Conf::Seat),
+            Some("root") => Some(Conf::Root),
             Some("group") => Some(Conf::Group),
             _ => None,
         }
@@ -457,14 +551,17 @@ impl SeatRow for TRow {
     fn under(&self) -> Option<&String> {
         self.under.as_ref()
     }
+    fn rotates(&self) -> Option<(&String, &String)> {
+        match (self.kind.as_str(), self.m.get("succ_of"), self.m.get("key")) {
+            ("rec", Some(J::Str(old)), Some(J::Str(new))) => Some((old, new)),
+            _ => None,
+        }
+    }
     fn cosigners(&self) -> &[String] {
         &self.cosigners
     }
     fn subjects(&self) -> &[String] {
         &self.subjects
-    }
-    fn consent_one(&self) -> bool {
-        self.fs("consent") == Some("one")
     }
     fn sub(&self) -> bool {
         self.f("sub").is_some_and(|x| x.b())
@@ -472,8 +569,66 @@ impl SeatRow for TRow {
     fn head(&self) -> &[String] {
         &self.head
     }
+    fn lifts(&self) -> bool {
+        self.f("lifts").is_some_and(|x| x.b())
+    }
     fn policy(&self) -> Option<&String> {
         self.policy.as_ref()
+    }
+    fn consensus_protocol(&self) -> Option<&String> {
+        self.consensus_protocol.as_ref()
+    }
+    fn cohort_subkind(&self) -> Option<&String> {
+        self.cohort_subkind.as_ref()
+    }
+    fn group_kind(&self) -> Option<&String> {
+        self.group_kind.as_ref()
+    }
+    fn official(&self) -> Option<&String> {
+        self.official.as_ref()
+    }
+    fn family_param(&self) -> Option<&String> {
+        self.family_param.as_ref()
+    }
+    fn outcome(&self) -> Option<&String> {
+        self.outcome.as_ref()
+    }
+    fn agent_registration(&self) -> bool {
+        self.identity.iter().any(|i| i == "agent")
+    }
+    fn edge_body(&self) -> Option<Obj<String, String>> {
+        match self.kind.as_str() {
+            "delegates_to" => self.on_behalf.clone(),
+            "licensure" => self.authority.clone(),
+            _ => None,
+        }
+    }
+    fn target_key(&self) -> Option<&String> {
+        self.target.as_ref()
+    }
+    fn overseen_by(&self) -> Option<&String> {
+        self.overseen_by.as_ref()
+    }
+    fn bundle(&self) -> Option<&String> {
+        self.bundle.as_ref()
+    }
+    fn group_id(&self) -> Option<&String> {
+        self.group_id.as_ref()
+    }
+    fn role(&self) -> Option<&String> {
+        self.role.as_ref()
+    }
+    fn admission_quorum_basis(&self) -> Option<&String> {
+        self.admission_quorum_basis.as_ref()
+    }
+    fn protocol_entrenched(&self) -> Option<bool> {
+        self.f("consensus_protocol_entrenched").map(|x| x.b())
+    }
+    fn dissolves(&self) -> bool {
+        self.f("dissolved_at").is_some()
+    }
+    fn regime(&self) -> Option<&String> {
+        self.regime.as_ref()
     }
     fn counted(&self) -> Option<&String> {
         self.counted.as_ref()
@@ -487,6 +642,9 @@ impl SeatRow for TRow {
     fn of(&self) -> Option<&String> {
         self.of.as_ref()
     }
+    fn cites(&self) -> &[String] {
+        &self.cites
+    }
     fn target(&self) -> Option<&String> {
         self.target.as_ref()
     }
@@ -496,8 +654,17 @@ impl SeatRow for TRow {
     fn duties(&self) -> &[String] {
         &self.duties
     }
+    fn weights(&self) -> &[(String, u64)] {
+        &self.weights
+    }
     fn duty_holders(&self) -> &[(String, Vec<String>)] {
         &self.duty_holders
+    }
+    fn merge(&self) -> bool {
+        self.m.get("merge").is_some_and(|x| matches!(x, J::Bool(true)))
+    }
+    fn merge_members(&self) -> &[String] {
+        &self.merge_members
     }
     fn options(&self) -> &[String] {
         &self.options
@@ -508,6 +675,71 @@ impl SeatRow for TRow {
     fn room(&self) -> Option<Obj<String, String>> {
         self.room.clone()
     }
+    fn private_room(&self) -> bool {
+        self.fs("membership") == Some("private")
+    }
+    fn licence_classes(&self) -> Option<&[(String, bool)]> {
+        self.licence_classes.as_deref()
+    }
+    fn declared_cohort(&self) -> Option<&String> {
+        self.declared_cohort.as_ref()
+    }
+    fn landing(&self) -> Option<(&String, &String)> {
+        if self.kind == "landing" {
+            self.of.as_ref().zip(self.says.as_ref())
+        } else {
+            None
+        }
+    }
+    fn evicts(&self) -> Option<&String> {
+        if self.kind == "open" && self.window.as_deref() == Some("self_roster_evict") {
+            self.target.as_ref()
+        } else {
+            None
+        }
+    }
+    fn adds(&self) -> Option<&[String]> {
+        (self.kind == "open" && self.window.as_deref() == Some("self_roster_add")).then_some(self.to.as_slice())
+    }
+}
+
+impl ciris_kernel::trust_rows::TrustRow for TRow {
+    fn is_delegates_to(&self) -> bool {
+        self.kind == "delegates_to"
+    }
+    fn bears(&self) -> Option<&String> {
+        self.bears.as_ref()
+    }
+    fn accepts_dst(&self) -> Option<Obj<String, String>> {
+        self.dst.clone()
+    }
+    fn on_behalf(&self) -> Option<Obj<String, String>> {
+        self.on_behalf.clone()
+    }
+    fn trust_classes(&self) -> Option<&[String]> {
+        self.trust_classes.as_deref()
+    }
+    fn trust_depth(&self) -> Option<i64> {
+        self.fi("trust_depth")
+    }
+    fn licence_authority(&self) -> Option<Obj<String, String>> {
+        self.authority.clone()
+    }
+    fn licence_class(&self) -> Option<&String> {
+        self.licence_class.as_ref()
+    }
+}
+
+/// A row's own stated instants: `asserted_at`, and its end (a record's `dissolves_at`, read by `charter` against the
+/// caller's instant; an offer's `expires_at`, a license seat's term, read by `trust_rows`).
+impl ciris_kernel::Dated for TRow {
+    type Instant = i64;
+    fn asserted_at(&self) -> Option<i64> {
+        self.fi("asserted_at")
+    }
+    fn valid_until(&self) -> Option<i64> {
+        self.fi("dissolves_at").or_else(|| self.fi("expires_at"))
+    }
 }
 
 impl WindowRow for TRow {
@@ -517,6 +749,14 @@ impl WindowRow for TRow {
             "open" => Some(WinKind::Open),
             // an act that names a window opens it (a moderator's lone removal of an agent's key)
             "unseat" if self.window.is_some() => Some(WinKind::Open),
+            // a duty holder's lone act opens the members' overturn window
+            k if self.window.is_some()
+                && matches!(k.split(':').next(), Some("quarantine" | "slashing" | "takedown_notice")) =>
+            {
+                Some(WinKind::Open)
+            }
+            // an offer that names a window opens it too (a stalled room's recovery widening, in the bound path's wait)
+            "offer" if self.window.is_some() => Some(WinKind::Open),
             "answer" => Some(WinKind::Answer),
             "receipt" => Some(WinKind::Receipt),
             "landing" => Some(WinKind::Landing),
@@ -532,6 +772,10 @@ impl WindowRow for TRow {
         } else {
             None
         }
+    }
+    fn proposes(&self) -> Option<(ciris_kernel::seat::Act, ciris_kernel::seat::ScopeClass)> {
+        let a = self.m.get("proposes")?.arr();
+        Some((ciris_kernel::seat::Act::from_word(a[0].s())?, ciris_kernel::seat::ScopeClass::from_word(a[1].s())?))
     }
     fn says(&self) -> Option<&String> {
         self.says.as_ref()
@@ -568,6 +812,15 @@ impl KeyEndRow for TRow {
             "att" | "edge" => Some((self.fi("at").unwrap(), self.cover())),
             _ => None,
         }
+    }
+    fn instant(&self) -> Option<i64> {
+        self.fi("at")
+    }
+    fn roster_end(&self) -> Option<&String> {
+        (self.kind == "unseat" && self.to.len() == 1).then(|| &self.to[0])
+    }
+    fn cosigned_by(&self) -> &[String] {
+        &self.cosigners
     }
     fn revocation(&self) -> Option<(&String, i64)> {
         if self.kind == "revoke" {
@@ -670,6 +923,7 @@ pub fn law_of(j: &J) -> SeatLaw {
         final_scopes: j.at("final").strs(),
         roster_seats: j.at("roster_seats").strs(),
         depth: j.at("depth").i() as usize,
+        removal_floor: j.get("removal_floor").map_or(0, |x| x.i() as usize),
         ..Default::default()
     };
     for (k, v) in j.at("holds").obj() {
@@ -689,8 +943,11 @@ pub fn law_of(j: &J) -> SeatLaw {
         let p = match a[0].s() {
             "atleast" => Policy::AtLeast(num, den),
             "strict" => Policy::Strict(num, den),
+            "strictfloor" => Policy::StrictFloor(num, den, a[3].i() as u64),
+            "recall" => Policy::Recall(num, den, a[3].i() as u64),
             "one" => Policy::One,
             "declared" => Policy::Declared,
+            "protocol" => Policy::Protocol,
             "ranked" => Policy::Ranked,
             "duty" if k == "duty_confer" => Policy::DutyConfer,
             "duty" if k == "duty_withdraw" => Policy::DutyWithdraw,
@@ -699,7 +956,35 @@ pub fn law_of(j: &J) -> SeatLaw {
         };
         law.policy.insert(k.clone(), p);
     }
+    acts_of(j, &mut law);
     law
+}
+
+/// The acts table and the kinds table a law carries (`acts`, `kinds`), where it carries them.
+pub fn acts_of(j: &J, law: &mut SeatLaw) {
+    use ciris_kernel::seat::{Act, ActRule, Choice, CommunityKind as ObjKind, ScopeClass};
+    if let Some(a) = j.get("acts") {
+        law.acts = Some(
+            a.arr()
+                .iter()
+                .map(|r| {
+                    let r = r.arr();
+                    ActRule {
+                        act: Act::from_word(r[0].s()).expect("an act the table names"),
+                        scope: ScopeClass::from_word(r[1].s()).expect("a scope class"),
+                        kind: ObjKind::from_word(r[2].s()).expect("a kind"),
+                        policies: r[3].strs(),
+                        choice: Choice::from_word(r[4].s()).expect("a choice"),
+                    }
+                })
+                .collect(),
+        );
+    }
+    if let Some(k) = j.get("kinds") {
+        for (sc, kd) in k.obj() {
+            law.kinds.insert(sc.clone(), ObjKind::from_word(kd.s()).expect("a kind"));
+        }
+    }
 }
 
 pub fn windows_of(j: &J) -> BTreeMap<String, WindowSpec<i64>> {
@@ -725,11 +1010,14 @@ pub fn windows_of(j: &J) -> BTreeMap<String, WindowSpec<i64>> {
                         J::Arr(t) => How::More(t[1].i() as u64, t[2].i() as u64),
                         x => panic!("clause {x:?}"),
                     },
-                    over: match c[2].s() {
-                        "all" => Base::All,
-                        "others" => Base::Others,
-                        "opener" => Base::Opener,
-                        s => Base::Scope(s.into()),
+                    over: match &c[2] {
+                        J::Arr(t) if t[0].s() == "stated" => Base::Stated(t[1].i() as u64),
+                        x => match x.s() {
+                            "all" => Base::All,
+                            "others" => Base::Others,
+                            "opener" => Base::Opener,
+                            s => Base::Scope(s.into()),
+                        },
                     },
                     out: c[3].s().into(),
                 }

@@ -164,8 +164,9 @@ into it from the count across signers is the intended movement.
 | a cell with a dropped word | 47 |
 
 One voice may order its own rows. The fold default (CC 3.5.1) evaluates each signer's chain on its own: between
-two acts of one kind by one signer on one named row, the later signed instant wins and the lower row id breaks
-a tie. A signer who back-dates changes only what the signer itself says, so the two rows for one signer's own rows
+two acts of one kind by one signer on one named row, one that has the other in its causal past wins whatever
+either states (causality beats the instant, as the Constitution ruled reading CC 3.3.7); between two concurrent
+ones the later signed instant wins and the lower row id breaks a tie. A signer who back-dates changes only what the signer itself says, so the two rows for one signer's own rows
 are allowed and are counted only to keep them in view. The two rows for different signers contradict
 section 2, since they order rows by a value one of the signers chose, and are held at zero. A cell counts as one signer's own only when its expression fixes the
 signer in the group it orders; any other cell counts as across signers. A session's key names the self, so
@@ -223,7 +224,9 @@ covers 18 of them, three are read off the row judged (`author`, `self`, `subject
 founding record seats the duty holders who sign it, and they are equals (CC 4.5.4). A duty seat is conferred
 by a strict majority of the duty holders, or by the lone holder with the new holder's acceptance. It is
 withdrawn by a strict majority of the others, never on fewer than two voices where there are two holders.
-A duty seat stands only on a member, in every room whatever its founding row seats: it stands only where its
+A duty is placed only by the founding record, by the duty holders' count, or by the members' election (CC 4.5.4,
+"The members' count that seats a holder is the election of rule 2"): a members' admission count confers none
+(CIRISConstitution#241). A duty seat stands only on a member, in every room whatever its founding row seats: it stands only where its
 holder holds the roster's seat over the same community at the same reading, so a conferral on a key that is not a member seats nobody and is no voice in a
 duty count, and it stands with no further row when the key's widening lands. An end of the holder's stay as a
 member, its own resignation or a counted removal, ends the duty seats whose offers are in that end's past, and
@@ -235,7 +238,7 @@ listed member who did not sign is seated in nothing, and so is a key an entry na
 The seats end separately: a founder's withdrawal of the record naming one duty ends that seat only, and one
 naming no seat ends its stay and every duty seat it held. A seat the duty
 holders place that makes its holder no duty holder (a node's detector seat) is not asked for membership.
-**run** (`models/causal_kernel/check_duty_seats.py`): 58 cases in every arrival order, ten planted breaks
+**run** (`models/causal_kernel/check_duty_seats.py`): 70 cases in every arrival order, fourteen planted breaks
 caught. **open**: the members' check (`moderation_overturn`) counts the objection of the duty holder whose act it is, now that
 the duty holder is a member, and the sentence that it has no say in the lift is not a rule of the table.
 **run**: five properties, each with a deliberate break that is caught. `owner` and the steward of an agent are one
@@ -247,11 +250,12 @@ delegate only with the delegate's own signature (CC 4.4.3.19), and a custodian h
 need none and say why: a node in an infrastructure community, a key of a person's own roster, and a device
 under its owner. **open**: how the second signature travels and from when a delegation without it stops
 seating are not settled. **measured** (`manifests/family_model.json` (parent repository), `formal/derivation/confers_text.tsv` (parent repository)): what a family confers is
-stated for 161 of 184 families. 135 claim and content families take one default, that a claim seats no one
-(CC 3.4.5.1). Twenty-one consents take their seat from `family_shapes.tsv`, and five families have a sentence of
-their own. **open**: 23 families confer nothing that a sentence states: 20 doors, two consents the shape
-table cannot run, and the consent prefix. Which segment of a family's name binds a key is filled for 155
-families; 29 have a segment that names another row and no word yet says so, a limit CC 8.3.4 names. Which answers read a family's
+stated for 163 of 189 families (the family model at the Constitution's `rc23` `bd4337d`, sha256 `9d49c2a7`,
+the pin of `data/family_placement.json`; the same counts as at `d103e60`). 139 claim and content families take one default, that a claim seats no one
+(CC 3.4.5.1). Twenty consents take their seat from `family_shapes.tsv`, and four families have a sentence of
+their own. **open**: 26 families confer nothing that a sentence states: 23 doors, two consents the shape
+table cannot run, and the consent prefix. Which segment of a family's name binds a key is filled for 161
+families; 28 have a segment that names another row and no word yet says so, a limit CC 8.3.4 names. Which answers read a family's
 rows is filled for all 184 from the expression language: every family is read by **state** and **stands**
 through the default fold, a default checked for none of the 83 that take it, and 42 are also read by another
 answer. A row that must equal its own recomputation is stated for three families (CC 6.1.9) and for no other.
@@ -277,9 +281,13 @@ signed both (CC 5.2). No member carries another member's signed row out. **prove
 `nothing_leaves`, `others_elsewhere_change_nothing`, `author_carries`, `same_room_unchanged`. The cost: a cut
 that names a row of another room waits until that row's signer carries it. What must not travel is proof of
 who said it or of who is in the room, which is section 7b. **measured** (`formal/derivation/placement_text.tsv` (parent repository)): no placement cell
-is empty. Of 184 families, 147 take the one default, the scope each row carries with the audience CC 5.2 gives
-it, and 21 are placed by a sentence of their own. **open**: the default is stated once for all families and is
-checked for none of the 147. CC 8.3.4 names this as a limit. The copy rule is a row of that table.
+is empty. Of 189 families (the family model at the Constitution's `rc23` `bd4337d`, sha256 `9d49c2a7`, the final pin; its formal run passed, 18 of 18; origin/rc23 is now at `e364439`, `bd4337d` plus a workflow-trigger change, nothing vendored changed), 143
+take the one default, the scope each row carries with the audience CC 5.2 gives it, and 46 are pinned by the CC
+table, four of them (custody, duty, ownership, stream:head) placed at the scope of the row they follow. None is
+left undecided. **run**
+(`models/causal_kernel/audience.py`, `check_audience.py`, over `data/family_placement.json`; the crate's
+`audience`): every family in every cohort scope is placed with its audience as keys, refused, or Undecided naming
+the family; the copy rule is run with it. The Undecided path stays, tested over a synthetic table. 
 
 **window.** A row opens a clock. An answering row closes it, or time does, and the table states the outcome at
 the close. A window names its opener and the acknowledgement by which the concluding party first held it. Where the
@@ -293,8 +301,8 @@ of time, so those five stay without a meaning. **open**.
 A count that is met needs no clock and no concluder: where no landing has concluded, the outcome is the one an
 at-once count gives over the answers held, and short of it the window is open. A landing that states an outcome its own past does not give concludes nothing. An answer concurrent with the
 landing is **recounted**: it is counted with the landing's past, and the landing stands only if the table still
-gives the outcome it stated. **run** (`models/causal_kernel/window_adversary.tsv`): against the five windows
-of the text (the members' check of CC 4.5.13 and the self roster's addition were added on 2026-11-23; on 2026-11-25 the members' check was counted over the members less the act's author and the moderation fallback over the members who voted), seventy-one checks of what each exists to prevent. Recount breaks none. The check that a thief does
+gives the outcome it stated. **run** (`models/causal_kernel/window_adversary.tsv`): against the six windows
+of the text (the members' check of CC 4.5.13 and the self roster's addition were added on 2026-11-23; on 2026-11-25 the members' check was counted over the members less the act's author and the moderation fallback over the members who voted; then the fallback's ballot and its withdrawal and the two moderation landings, CIRISConstitution#221), one hundred checks of what each exists to prevent. Recount breaks none. The check that a thief does
 not evict alone holds against an owner who signs anything inside the window; an owner who signs nothing
 looks lost. A landing that voids concurrent
 answers breaks twelve, a thief evicting alone among them. An answer that contests any landing breaks two.
@@ -361,8 +369,8 @@ most one lease against that person's other devices.
 
 Every row family is one of four shapes: a **consent**, a **door**, a **claim** or **content**. A roster is a
 consent given by a count, and an acknowledgement is a claim. **measured**
-(`formal/derivation/family_shapes.tsv` (parent repository), `formal/causal_kernel/check_shapes.py` (parent repository)): of the 184 families, 110 are
-claims, 24 content, 24 doors, 16 consents and 7 both a consent and a door. Three fit none.
+(`formal/derivation/family_shapes.tsv` (parent repository), `formal/causal_kernel/check_shapes.py` (parent repository)): of the 189 families (the same pin), 115
+are claims, 24 content, 25 doors, 15 consents and 7 both a consent and a door. Three fit none.
 
 The four are labels over two mechanisms. Removing the shapes in order, three orders leave the same two:
 consent and the door. Content is carried by consent, since its audience is the holders of a roster and its
@@ -488,8 +496,16 @@ moderator's lone removal and its lift in `check_agent_removal.py`. That removal 
 over the rows held: an end of the standing (the moderator's own laying down, a counted removal of it, the other
 holders' counted withdrawal of its duty) takes it out of force from the end's head on unless another duty holder's
 receipt of it is held, and the agent's key is seated again for a reader holding that end. **run**
-(`models/causal_kernel/check_removal_in_force.py`): 26 cases in arrival orders, four planted breaks caught.
+(`models/causal_kernel/check_removal_in_force.py`): 71 cases in arrival orders, sixteen planted breaks caught.
 Nothing puts such a removal back in force: a moderator seated again signs it again.
+
+A room key's seat in a private room (a community whose founding row declares `membership` `private`, CC 3.1.3.2)
+is final once its end stands: a counted removal of it, or the key's own end of its stay. An offer that seats the key
+again in that seat, or an acceptance of an offer that does, with the end in its past concludes nothing; a person
+returns under a new room key. A moderator's lone removal is never final: the members' lift restores the same key,
+out of force the key is seated with no row, and a counted admission seats it. A public room is read as before. In every room a key's own signature or acceptance concurrent with its own end of its stay is no voice, as a removed key's concurrent rows are none. **run**
+(`models/causal_kernel/check_room_keys.py`): 58 cases in arrival orders (no row left OPEN), twenty-one
+planted breaks caught.
 
 An adversary holding the count of an old head signs a valid version alone. A witnessed lineage answers that
 (CC 3.2 T6), and it is each reader's own trust that decides whose witnesses count.
@@ -605,7 +621,7 @@ What a private room does not give, each marked as the check marks it:
 
 ## 8a. Attacked
 
-`models/causal_kernel/check_attacks.py` runs thirty-four attacks, thirty-three of them drawn from the published
+`models/causal_kernel/check_attacks.py` runs thirty-five attacks, thirty-three of them drawn from the published
 failures of comparable systems, as 126 scenarios in 116,211 arrival orders: every order of a scenario of up to
 seven rows, and a fixed sample of a thousand above that. **run**: thirteen gain the attacker nothing, none gains
 what this page does not concede, fifteen are the limits below, and six cannot be expressed without a second
@@ -654,7 +670,7 @@ What that leaves, each **run** with its witness:
 | A landing over an objection that never reached the concluder | a relay between objector and concluder; no key | as long as the eclipse; ends when any concluder lands naming both |
 | The concluder's own clock | any one key holding the concluder's seat | a lone window has no length against a lying concluder; ends when the target or a counted key signs and a landing names both |
 | A stale proposal forcing the tips to wait | a member below the count holding a stale honest proposal on any past head | one flood per pocketed proposal; each ends with a merge by the count; a reader that acknowledged a merge is not moved by a later flood from below it |
-| An invariant of the form "at least one" | two honest keys acting concurrently | 'at least one' is kept by no rule of the kernel; for a community the text gives the way back: with no duty holder left the room locks and the members' count seats one (CC 4.5.4) |
+| An invariant of the form "at least one" | two honest keys acting concurrently | 'at least one' is kept by no rule of the kernel; for a community the text gives the way back: with no duty holder left the room locks and the members' election seats one (CC 4.5.4) |
 | A fork by the count of an old head | keys that met the count at an old head, signing one version | only against a reader with no acknowledgement of its own: its roster is the keys common to the two lines (nobody), for good |
 | The same, by leaked keys of removed members | whoever holds removed keys that once met a count | only against a reader with no acknowledgement of its own, as test 18 |
 | A new reader's first view | whoever controls a new reader's first view | until the reader withdraws its own rows; its own acknowledgement makes the wrong head stick |
@@ -680,7 +696,7 @@ that the ending row has not seen from counting.
 | Which rows seat which key in which role: what 20 doors and 3 other families confer, 29 name segments that point at another row, the 23 roles as one walk | table data | `manifests/family_model.json` (parent repository) |
 | A roster version naming several heads: an optional list beside the head it names now | wire | agreed with the store |
 | One acknowledgement of a head covering everything beneath it, in place of one for each row | wire | agreed with the store |
-| The default audience checked family by family for the 147 that take it; the transport reading placement and the copy rule as the `missing` answer | table data, with transport | `manifests/family_model.json` (parent repository) |
+| The transport reading placement and the copy rule as the `missing` answer | table data, with transport | `manifests/family_model.json` (parent repository) |
 | 16 things `doors.tsv` lists as stated by no table, and three stated and not run | table data | `formal/causal_kernel/doors.tsv` (parent repository) |
 | 47 cells with a word the expression language does not carry, and eight folds a reaction calls that no cell defines, each listed with the sentence it needs | table data | `tools/kx_maxima.tsv` (parent repository) |
 | Constants out of config | table data | `constitution/constants.tsv` (parent repository) |

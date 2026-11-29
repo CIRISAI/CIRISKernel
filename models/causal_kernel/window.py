@@ -2,8 +2,8 @@
 window.py: a window as rows.
 
     open      row p opens the window. It names the head it is counted over, and (for an eviction) its target.
-    answer    a row naming p that says something the window's table counts: approve, object, confirm, answered, act,
-              against (a vote against the act proposed: the same row as `act` with the other polarity).
+    answer    a row naming p that says something the window's table counts: approve, object, confirm, answered, for,
+              against (a ballot on the act proposed: `for`, or `against`, the same row with the other choice).
     receipt   a key with the concluder's seat signs that it holds p, stating its own instant.
               "Inside the window" is what the landing has in its past and the receipt has not, so a receipt
               with a row of the target in its past would put that row before the window. A row that has one, beyond
@@ -50,10 +50,42 @@ A clause is (value said, threshold, base, outcome). The bases:
                       vote", so in the lift of its own removal it is no voice and is not counted over, whether
                       the count is read with no landing, by a landing, or by the recount
     opener            the opener's signer alone
+    ("stated", n)     the base `active` above k (CIRISConstitution#221): the caller's stated count, the census's figure
+                      (CC 6.1.9), which the kernel takes and does not check. The voices are those of `all`; the size
+                      counted over is n where n is larger than the members `all` reads, and never smaller (a caller
+                      cannot shrink a base below the members the rows seat)
     any other word    that scope at the opener's head
 The thresholds: "strict", "one", ("atleast", n, d, min), ("more", n, d, min), and
     ("voted", n, d, min, against)   more than n/d of the keys of the base that VOTED, and at least min voices: a key
                       voted if it said the clause's value or `against`. A silent key is not counted over.
+
+A ballot (CIRISConstitution#221: the fallback vote): the answers a "voted" clause reads, its value and its `against`,
+are a member's ballot of the family the window's table names (`ballot`; the fallback's is `ballot:moderation_action`,
+`for` or `against`). One ballot a person, folded as `ballot:moderator` is: a voice whose ballots agree is one ballot,
+and a voice whose unwithdrawn ballots disagree says nothing (the fold above, K.group "one"). A ballot its own
+signer withdrew (a `withdraw` row naming it, CC 2.4.1.1 rule 1) is no ballot: a landing that counts it concludes
+nothing, and a withdrawal concurrent with a landing is recounted with it, as an answer is. A withdrawal by any
+other key withdraws nothing. One may conclude: seat.seat_rule concludes a withdrawal by any signer of the row it
+names, a cosigner of the ballot included. What makes it no withdrawal of the ballot is the match on the ballot's own
+signer here. Only a ballot is read so (the ruling on #221): an objection or an approval its signer withdrew is still
+a voice. A withdrawn ballot stays withdrawn (ruling C2 on #221): a withdrawal of the withdrawal revives nothing,
+and the way back is a new ballot.
+
+The landing of the fallback and of the overturn is a signed row of the family that closes the self roster's lone
+path (CC 3.3.6.4; the ruling on CIRISConstitution#221, W1: one landing family for every window): the receipt is a
+`window:held` row and the landing a `window:landed` row, which states the outcome. The family names are the
+caller's; nothing here reads them or checks a row's family (a receipt and a landing are the row kinds above).
+The fallback's is signed by any member at the opener's head. The overturn's is signed by any member there but the
+act's author (W2): a key no clause counts is no concluder of the window, so where every counted clause is over
+`others` (author_apart) the opener's signer signs no receipt and no landing of it.
+
+`halt_fuse` is the accord's halt as the Constitution rules it (2026-11-28, policy pin 85750784): its concluder is
+`local`, each node's own fuse (halt_fuse_secs after its receipt) with no landing, so no receipt and no landing of it
+concludes here; its opener `fires`, the act in force and no confirming voice. The confirmation is a strict majority of
+the standing holders (the halting holder may confirm as anyone), read here as answers that say `confirm`: met at
+once, with no landing. The lapse is the node's own clock, which is not read here. Before the ruling this table landed
+by a holder and counted the halt as its holder's confirmation; that table is `holders@count`, built for a path: the
+attack tests read the recount through a holder's landing on it.
 
 A duty holder's single-signature answer (a value an at-once clause reads as "one" over a named scope, said by a
 holder of that scope) is what that key said: a vote the same key also cast is moot, and does not make its answer
@@ -90,15 +122,26 @@ WINDOWS = {
                                     ("object", "strict", "others", "refused")),
                         "silent": None, "at_close": (), "default": "landed"},
     # CC 4.5.13: a moderator answers within 48 h; on their absence the members act: "a strict majority of the members
-    # who voted, never fewer than two voices" (data/governance_policy.tsv, moderation_action). `act` is a vote for,
-    # `against` a vote against, a silent member is not counted over. A moderator's answer is no vote
+    # who voted, never fewer than two voices" (data/governance_policy.tsv, moderation_action). A member's vote is a
+    # ballot of `ballot:moderation_action` (CIRISConstitution#221): `for`, or `against` (a contrary voice is a vote
+    # against); a silent member is not counted over. A moderator's answer is no vote. The landing is a signed row
     "moderation_fallback": {"policy": "moderation_action", "counted": "member", "concluder": "member", "opener_says": None,
+                            "ballot": "ballot:moderation_action",
                             "at_once": (("answered", "one", "moderate", "answered"),),
-                            "silent": None, "at_close": (("act", ("voted", 1, 2, 2, "against"), "all", "fallback"),), "default": "lapsed"},
-    # CC 4.2.1.1: one holder fires at once; the halt lapses at the fuse unless a strict majority confirms
-    "halt_fuse": {"policy": "accord_halt", "counted": "holder", "concluder": "holder", "opener_says": "confirm",
+                            "silent": None, "at_close": (("for", ("voted", 1, 2, 2, "against"), "all", "fallback"),), "default": "lapsed"},
+    # CC 4.2.1.1: one holder fires at once; the holders' confirmation of the halt, a count (a strict majority). The
+    # halted node's own fuse, on its own clock with no landing, is the node's and is not read here (the name misleads)
+    # the ruling of 2026-11-28: concluder `local` (no landing concludes), opener_says `fires` (no voice)
+    "halt_fuse": {"policy": "accord_halt", "counted": "holder", "concluder": "local", "opener_says": None,
                   "at_once": (("confirm", "strict", "all", "confirmed"),),
                   "silent": None, "at_close": (), "default": "lapsed"},
+    # TEST AND REFERENCE ONLY, built for a path: a holders' count closed by a holder's landing, the halt as it was read
+    # before the ruling (the halting holder's open counted as its confirmation). No policy row, no act and no binding
+    # gives it (spec_of reads it by name only, and only where a check names it); no verdict path reads it. The attack
+    # tests, check_key_view and check_rosters read the recount through it
+    "holders@count": {"policy": "accord_halt", "counted": "holder", "concluder": "holder", "opener_says": "confirm",
+                      "at_once": (("confirm", "strict", "all", "confirmed"),),
+                      "silent": None, "at_close": (), "default": "lapsed"},
     # CC 4.5.13, the members' check: a duty holder's act takes effect at once and is itself the opener. "The act is
     # lifted when a strict majority of the members seated at the head the act names, the act's author apart, has
     # objected within the 48-hour window. ... The floor is two voices. The author's own objection is no voice, and the
@@ -108,14 +151,324 @@ WINDOWS = {
                             "opener_says": None, "at_once": (("object", ("more", 1, 2, 2), "others", "lifted"),),
                             "silent": None, "at_close": (), "default": "stands"},
 }
+# default_content above k (CIRISConstitution#221; the ruling: the base `active` is the caller's stated count). The
+# self roster's lone path, read off the policy row: enact strictly more than 2/3 at once (the table's decider,
+# enact_votes = 2*base//3 + 1; the Constitution's ruling of 2026-11-27: six need five, three need three; this read
+# "at least 2/3" before), cancel 1/3 at the close, floor 1/3 at the close, never fewer than two voices (min_count,
+# community); default refused (the leaf; cancelled is its meaning). Counted over ("stated", n): n = 20 here, the census's figure for a room of thirteen
+# members
+ACTIVE = 20
+WINDOWS["default_content@active"] = {
+    "policy": "default_content", "counted": "member", "concluder": "member", "opener_says": "approve",
+    "at_once": (("approve", ("more", 2, 3, 2), ("stated", ACTIVE), "landed"),),
+    "silent": None,
+    "at_close": (("object", ("atleast", 1, 3, 2), ("stated", ACTIVE), "refused"),
+                 ("approve", ("atleast", 1, 3, 2), ("stated", ACTIVE), "landed")),
+    # the leaf: a landing states landed or refused (window:{state}); `cancelled` is what refused means for the row
+    # (refused_means; the ruling of 2026-11-27 on the outcome words; this read `cancelled` before)
+    "default": "refused"}
+# the same with a stated count of five, fewer than the members a case seats: the size counted over is never smaller
+WINDOWS["default_content@active@5"] = dict(
+    WINDOWS["default_content@active"], at_once=(("approve", ("more", 2, 3, 2), ("stated", 5), "landed"),),
+    at_close=tuple((v, h, ("stated", 5), o) for v, h, _, o in WINDOWS["default_content@active"]["at_close"]))
+# stated counts of six and three, as many as the members: strictly more than 2/3, so six need five and three need three
+for _n in (6, 3):
+    WINDOWS["default_content@active@%d" % _n] = dict(
+        WINDOWS["default_content@active"],
+        at_once=tuple((v, h, ("stated", _n), o) for v, h, _, o in WINDOWS["default_content@active"]["at_once"]),
+        at_close=tuple((v, h, ("stated", _n), o) for v, h, _, o in WINDOWS["default_content@active"]["at_close"]))
+# stated counts past 32 bits: every target reads the same count (no cast truncates it)
+for _n in (2 ** 32, 2 ** 32 + 13):
+    WINDOWS["default_content@active@%d" % _n] = dict(
+        WINDOWS["default_content@active"],
+        at_once=tuple((v, h, ("stated", _n), o) for v, h, _, o in WINDOWS["default_content@active"]["at_once"]),
+        at_close=tuple((v, h, ("stated", _n), o) for v, h, _, o in WINDOWS["default_content@active"]["at_close"]))
+# two tables built to reach a path no policy row's table reaches, read by their cases only:
+#   ballot@once      a ballot count met at once, with no landing: a ballot's withdrawal read on that path
+#   proposal@others  a table counted over `others` whose opener is a proposer, not the subject of a judgment
+WINDOWS["ballot@once"] = {"policy": "moderation_action", "counted": "member", "concluder": "member", "opener_says": None,
+                          "at_once": (("for", ("voted", 1, 2, 2, "against"), "all", "carried"),), "silent": None,
+                          "at_close": (), "default": "lapsed"}
+WINDOWS["proposal@others"] = {"policy": "moderation_action", "counted": "member", "concluder": "member", "opener_says": None,
+                              "at_once": (("object", ("more", 1, 2, 2), "others", "refused"),), "silent": None,
+                              "at_close": (), "default": "landed"}
 SECS = None
 MUT = set()            # planted breaks, switched on by a check
 BASES = ("all", "others", "opener")
 
 
+def policy_table():
+    """The governance policy table (data/governance_policy.json, the Constitution's manifests/governance_policy.json;
+    policy pin 85750784)."""
+    import json
+    return json.load(open(os.path.join(ROOT, "data", "governance_policy.json"), encoding="utf-8"))
+
+# ---- a window's table from its policy row --------------------------------------------------------------
+class PolicyRefusal(Exception):
+    """The row does not give a window's table. `reasons`: (cell, why, other) for every cell that stops it, sorted (the
+    table names its cells, it does not order them), where why is
+        unstated      the cell reads `unstated`
+        unknown       a value this function does not read as a window
+        disagrees     two cells of the row disagree (other: the second cell)
+        no_window     the row carries no window (window_secs 0)
+        not_a_window  the row's kind is a counted row, a ranked count or a tally, which no window table closes
+        local         the row's close is each node's own and signs nothing (concluder `local`): no landing to judge
+        no_cell       the spec needs what no column of the table states (other: what)
+        caller        the cell needs what the caller states and did not (other: what)"""
+    def __init__(self, reasons):
+        self.reasons = sorted(set(reasons), key=lambda r: (r[0], r[1], r[2] or ""))
+        super().__init__("; ".join("%s %s%s" % (c, w, " (%s)" % o if o else "") for c, w, o in self.reasons))
+
+
+COUNTED_CELLS = ("count_set", "voice", "counted_at", "voices", "target_silent", "changes_set", "target_voice")
+EXPLICIT_CELLS = ("concluder", "opener", "opener_says", "answer_words")
+NOT_A_WINDOW = ("cosigned", "ranked", "tally")
+LEAVES = ("held", "landed", "refused")       # window:{state} (CC 3.1.3): the only states a landing states
+NONE = "—"
+
+
+def whole(rule):
+    """A fraction cell with both its numbers, the denominator not zero (one missing is no fraction the spec reads)."""
+    n, d = rule.get("num"), rule.get("den")
+    return isinstance(n, int) and isinstance(d, int) and not isinstance(n, bool) and d > 0
+
+
+def spec_from_policy(row, table=None, active=None, seat=None):
+    """The window table (WINDOWS' shape) one row of the policy table gives, every cell read and none defaulted
+    but where the Constitution's text states it (cited below); or PolicyRefusal naming every cell that stops it.
+    `table`: the policy table the row is of (min_count, window_classes); `active`: the base `active` where the row
+    states no census figure: None, "within_k" (at most base_law.k members: the base is N, CC 4.5.13) or ("census", n)
+    (CC 6.1.9); `seat`: where the count set names several seats (`self+key`), the one the object seats.
+
+    A two_path or mirror row gives a table; the cells:
+        counted.count_set  the scope counted (the seat, of several); `-proposer` counts the others (Base others)
+        concluder          a scope word of the count set: the counted scope; `-proposer`: any but the opener's
+                           signer (author_apart, so the count set must exclude the proposer too); `local`: refused
+        opener             the scope whose act opens it: the counted one (None), or another (a duty holder's act)
+        opener_says        approve: the proposal is its signer's yes (CC 3.1.9.2); nothing: no voice
+        answer_words       what an answer says: objection's assent and raised, a ballot's for and against
+        outcome_words      the leaves a landing states (window:{state}: landed, refused)
+        default_at_close   the leaf at the close with no count met
+        comparison         enact, cancel, floor: more_than or at_least the fraction
+        enact_rule         the yes word, over the base, `landed`; two_path: at once (at the close where irreversible),
+                           at least min_count voices; mirror: at once, at least the floor's voices
+        cancel_rule        the no word over cancel_over, `refused`: at once on the self corridor (CC 3.3.6.4, "A count
+                           that is met"), at the close otherwise
+        floor_rule         two_path with reverse_path: the yes word at the close, `landed` (left out where the default is
+                           `landed` too); mirror voted_majority: a ballot's for over those who voted, at the close
+        target_silent      yes: a row of the target inside the window gives `refused`; target_voice: target_votes
+        base, stated_census  standing: the members; active: `active`; a stated census: Base stated
+        corridor           min_count's key; `self` adds the proposer's withdrawal, `refused` at once (CC 3.3.6.4)
+        window_secs        the length, which window_class must give too
+    Carried and read for no spec cell: at_window (the text's description), landed_means and refused_means (what a
+    leaf means for the row), cc_ref, model, status, note.
+    Ruled 2026-11-28: accord_halt's concluder `local` (each node's own fuse, no landing: refused here, and the
+    reference's halt_fuse concludes no landing either) and opener_says `fires` (no confirming voice); a counted row
+    at the window stays open (at_window `dropped` is a storage note, read for nothing; a cosigned row is refused)."""
+    t = table if table is not None else policy_table()
+    why = []
+    no = lambda cell, w, other=None: why.append((cell, w, other))
+    c = row["counted"]
+    val = lambda k: c[k]["value"]
+    for k in COUNTED_CELLS:
+        if val(k) == "unstated": no("counted." + k, "unstated")
+    for k in EXPLICIT_CELLS:
+        if row[k] == "unstated": no(k, "unstated")
+    classes = t["window_classes"]
+    if row["window_class"] not in classes: no("window_class", "unknown")
+    elif classes[row["window_class"]] != row["window_secs"]: no("window_secs", "disagrees", "window_class")
+    if row["window_secs"] == 0: no("window_secs", "no_window")
+    for cell in ("enact", "cancel", "floor"):
+        prose, rule = row[cell], row[cell + "_rule"]
+        if (prose is None) != (rule["kind"] == "none"): no(cell, "disagrees", cell + "_rule")
+        elif isinstance(prose, dict) and (rule["kind"] != "fraction" or (prose.get("num"), prose.get("den")) != (rule.get("num"), rule.get("den"))):
+            no(cell, "disagrees", cell + "_rule")
+    cmp = row["comparison"]
+    for k in ("enact", "cancel", "floor"):
+        if cmp.get(k) not in ("more_than", "at_least"): no("comparison." + k, "unknown")
+    toks = val("count_set").split("-")
+    incl, excl = toks[0].split("+"), toks[1:]
+    if ("less" in row["standing_set"].replace(",", " ").split()) != bool(excl): no("counted.count_set", "disagrees", "standing_set")
+    kind = row["kind"]
+    if kind in NOT_A_WINDOW: no("kind", "not_a_window")
+    elif kind not in ("two_path", "mirror"): no("kind", "unknown")
+    if row["concluder"] == "local": no("concluder", "local")
+    if kind not in ("two_path", "mirror") or row["concluder"] == "local":
+        raise PolicyRefusal(why)
+    # ---- a window: two_path or mirror
+    words = row["outcome_words"]
+    if not isinstance(words, list) or not words or any(w not in LEAVES for w in words): no("outcome_words", "unknown")
+    words = words if isinstance(words, list) else []
+    leaf = lambda w: w if w in words else no("outcome_words", "disagrees", "a clause's leaf %s" % w)
+    default = row["default_at_close"]
+    if default not in words: no("default_at_close", "disagrees", "outcome_words")
+    # the seat: one of the count set's
+    if len(incl) > 1:
+        if seat is None: no("counted.count_set", "caller", "the seat the object counts, of the count set")
+        elif seat not in incl: no("counted.count_set", "disagrees", "seat")
+    elif seat is not None and seat != incl[0]: no("counted.count_set", "disagrees", "seat")
+    scope = seat if seat in incl else incl[0]
+    if any(e != "proposer" for e in excl): no("counted.count_set", "unknown")
+    others = "proposer" in excl
+    named = lambda w: w.split("-")[0] in incl           # a scope word of the count set
+    conc = row["concluder"]
+    if not named(conc): no("concluder", "unknown")
+    if conc.endswith("-proposer") != others: no("concluder", "disagrees", "counted.count_set")
+    op = row["opener"]
+    opener = None if named(op) else op
+    if op in ("none", NONE): no("opener", "unknown")
+    if val("voice") == "key" and row["corridor"] != "self": no("counted.voice", "disagrees", "corridor")
+    elif val("voice") not in ("person", "key", "unstated"): no("counted.voice", "unknown")
+    if val("counted_at") not in ("named", "act", "unstated"): no("counted.counted_at", "unknown")
+    aw = row["answer_words"]
+    aw = aw if isinstance(aw, list) else []
+    voices = val("voices")
+    if voices == "objection" and aw and set(aw) <= {"assent", "raised"}: yes_w, no_w = "assent", "raised"
+    elif voices == "ballot" and len(aw) == 2 and set(aw) == {"for", "against"}: yes_w, no_w = "for", "against"   # two, distinct
+    else:
+        yes_w = no_w = None
+        if voices != "unstated": no("counted.voices", "disagrees", "answer_words")
+    says = {"approve": yes_w, "nothing": None}.get(row["opener_says"], "?")
+    if says == "?": no("opener_says", "unknown"); says = None
+    # the base
+    census = row["stated_census"]
+    if census is not None:
+        over = ("stated", census)
+        if active is not None: no("base", "disagrees", "active")
+    elif row["base"] == "standing":
+        over = "all"
+        if active is not None: no("base", "disagrees", "active")
+    elif row["base"] == "active":
+        over = "all"
+        if active is None: no("base", "caller", "the census figure (CC 6.1.9), or within_k")
+        elif active != "within_k": over = ("stated", active[1])
+    else:
+        over = "all"; no("base", "unknown")
+    if others:
+        if over != "all": no("counted.count_set", "disagrees", "base")
+        over = "others"
+    mc_ = t["min_count"].get(row["corridor"])
+
+    def mc():
+        if mc_ is None: no("corridor", "unknown")
+        return mc_ or 0
+
+    def frac(rule, comparison):
+        n, d = rule.get("num"), rule.get("den")
+        if comparison == "more_than":
+            least = mc()
+            return "strict" if (n, d) == (1, 2) and least <= 1 else ("more", n, d, least)
+        return ("atleast", n, d, mc())
+    at_once, at_close = [], []
+    lone = row["corridor"] == "self"
+    er, cr, fr = row["enact_rule"], row["cancel_rule"], row["floor_rule"]
+    if kind == "two_path":
+        if er["kind"] != "fraction" or not whole(er): no("enact_rule", "unknown")
+        enact = (yes_w, frac(er, cmp["enact"]), over, leaf("landed"))
+        if not row["irreversible"]: at_once.append(enact)
+        if lone: at_once.append(("withdraw", "one", "opener", leaf("refused")))
+        co = row["cancel_over"]
+        if cr["kind"] == "fraction" and not whole(cr):
+            no("cancel_rule", "unknown")
+        elif cr["kind"] == "fraction":
+            if co != "base": no("cancel_over", "disagrees", "cancel_rule")
+            (at_once if lone else at_close).append((no_w, frac(cr, cmp["cancel"]), over, leaf("refused")))
+        elif cr["kind"] == "strict_majority_of_others":
+            if co != "others": no("cancel_over", "disagrees", "cancel_rule")
+            elif over != "all": no("cancel_over", "disagrees", "base")
+            (at_once if lone else at_close).append((no_w, "strict", "others", leaf("refused")))
+        elif cr["kind"] != "none" or co != NONE: no("cancel_rule", "unknown")
+        if row["irreversible"]: at_close.append(enact)
+        if row["reverse_path"]:
+            if fr["kind"] == "fraction" and whole(fr): floor = (yes_w, frac(fr, cmp["floor"]), over, leaf("landed"))
+            elif fr["kind"] == "one_of_n": floor = (yes_w, "one", over, leaf("landed"))
+            else:
+                floor = None
+                if fr["kind"] != "none": no("floor_rule", "unknown")
+            if floor and default != "landed": at_close.append(floor)   # a floor that gives the default is no clause
+    else:
+        # a mirror: the act is in force and its window counts against it; the floor is the enact's least voices
+        if cr["kind"] != "none": no("cancel_rule", "unknown")
+        if er["kind"] == "strict_majority" and fr["kind"] == "voices" and isinstance(fr.get("count"), int):
+            if len(aw) != 1: no("answer_words", "disagrees", "enact_rule")
+            else: at_once.append((aw[0], ("more", 1, 2, fr["count"]) if cmp["enact"] == "more_than" else ("atleast", 1, 2, fr["count"]),
+                                  over, leaf("landed")))
+        elif er["kind"] == "role_at":
+            # the ruling of 2026-11-28 (moderation_action): a holder of the role resolves the window by its own ballot,
+            # `for` landed and `against` refused, at once (One over the role's holders at the opener's head); two
+            # holders' ballots that disagree resolve nothing (table_outcome) and the window runs on to the members'
+            # count, of which a member's ballot is a voice
+            roles = er.get("roles") or []
+            if len(roles) != 1 or er.get("count") != 1 or voices != "ballot": no("enact_rule", "unknown")
+            else:
+                at_once.append((yes_w, "one", roles[0], leaf("landed")))
+                at_once.append((no_w, "one", roles[0], leaf("refused")))
+            if fr["kind"] == "voted_majority" and voices == "ballot" and isinstance(fr.get("count"), int):
+                at_close.append((yes_w, ("voted", 1, 2, fr["count"], no_w), over, leaf("landed")))
+            else: no("floor_rule", "unknown")
+        else:
+            no("enact_rule", "unknown")
+    silent = None
+    if val("target_silent") == "yes":
+        if val("changes_set") != "removes": no("counted.target_silent", "disagrees", "counted.changes_set")
+        silent = leaf("refused")
+    tv = val("target_voice") == "yes"
+    if tv and val("changes_set") != "adds": no("counted.target_voice", "disagrees", "counted.changes_set")
+    if why:
+        raise PolicyRefusal(why)
+    out = {"policy": row["family"], "counted": scope, "concluder": scope, "opener_says": says,
+           "at_once": tuple(at_once), "silent": silent, "at_close": tuple(at_close), "default": default,
+           "target_votes": tv, "secs": row["window_secs"]}
+    if opener is not None: out["opener"] = opener
+    return out
+
+
+# the members' moderation window is the row's own table (moderation_action, as the Constitution ruled it on
+# 2026-11-28): a moderator's ballot resolves it at once, two that disagree resolve nothing, and the members' count runs
+# at the close. The reference writes it no more; moderation_fallback, above, is the table before the ruling
+def _row_table(fam, active=None):
+    f = next(x for x in policy_table()["families"] if x["family"] == fam)
+    return spec_from_policy(f, policy_table(), active)
+
+
+WINDOWS["moderation_action"] = _row_table("moderation_action", "within_k")
+
+
+# ---- the act binding: an opener's table through the acts table ------------------------------------------------------
+FAMILIES = None    # set by a caller: (family, obj, seat) -> the family's table (spec_from_policy); read with the binding on
+
+
+def bound_family(p, by):
+    """The family the acts table binds opener p to: the act it proposes (`proposes`: act, scope class) over its
+    object's kind (seat.policy_for). A `fixed` row names one family, and an opener stating another policy is bound to
+    none; a `row` row takes the policy the opener states, if the act may take it. A family of `&` is no window."""
+    kind = ST.kind_of(by, p.get("obj"))
+    pr = p.get("proposes")
+    if kind is None or pr is None: return None
+    got = ST.policy_for(pr[0], pr[1], kind)
+    if got is None: return None
+    pols, choice = got
+    stated = p.get("policy")
+    if choice == "fixed" and len(pols) == 1 and stated in (None, pols[0]): name = pols[0]
+    elif choice == "row" and stated in pols: name = stated
+    else: return None
+    return None if "&" in name else name
+
+
+def spec_of(p, P):
+    """An opener's table: with FAMILIES set and the binding on (seat.BOUND), the family the acts table binds it to;
+    otherwise the table its window name names."""
+    if FAMILIES is not None and ST.BOUND:
+        by = {q["id"]: q for q in P}
+        fam = bound_family(p, by)
+        # the seat the object's founding row seats, for a row whose count set names several
+        return FAMILIES(fam, p["obj"], by.get(p["obj"], {}).get("scope")) if fam is not None else None
+    return WINDOWS.get(p.get("window"))
+
+
 def is_opener(r):
     """A row that opens a window: an `open` row, or a counted act that names a window."""
-    return r["kind"] == "open" or (r["kind"] == "unseat" and r.get("window") in WINDOWS)
+    return r["kind"] == "open" or ((r["kind"] == "unseat" or ST.family(r) in ST.LONE_ACTS) and r.get("window") in WINDOWS)
 
 
 def secs(name):
@@ -151,8 +504,32 @@ def landing(id, signer, p, rec, says, at, names=()):
 def table_outcome(spec, p, answers, inside, base, elapsed):
     """The outcome the table gives. answers: rows answering p; inside: rows read for the target's silence;
     base(name) -> the keys counted; elapsed: whether the concluder's two instants span the window."""
+    # the key view (seat.KEY_VIEW): an answer counts only where its signer's signature on it counts by the end rule
+    # (MUTATION window_key_view_unread: every answer counts)
+    kv = ST.KEY_VIEW[-1]
+    if kv is not None and "window_key_view_unread" not in ST.MUT:
+        answers = [a for a in answers if kv(a["id"], a["signer"])]
     tv = {p.get("target")} if spec.get("target_votes") else set()   # the joiner's own yes is a voice of the floor (CC 3.1.3.2)
-    withdrawn = any(a["signer"] == p["signer"] and a["says"] == "withdraw" for a in answers)
+    # an answer is its person's (ruled on CIRISConstitution#224: one voice however many live keys sign): a key that is
+    # no member answers for the member it is a live key of (seat.person_for); a key with no person stays as it signed,
+    # and is no voice of any base. Two answers of one person that differ say two things, and so nothing.
+    rows = getattr(base, "rows", None)
+    if rows is not None and "persons_unread" not in ST.MUT and not ST.keys_counted(rows, p["obj"]):
+        # one member and one voice per person: the bases by person, each answer its signer's person (rep_of; a key that
+        # counts as none answers for nobody), the opener its own person
+        key_base, NONE = base, ("no person",)
+        def base(name):
+            return ST.as_persons(key_base(name), rows, p["obj"])
+        base.raw = lambda name: ST.as_persons(key_base.raw(name), rows, p["obj"])
+        rep = lambda k: ST.rep_of(rows, k) or (NONE, k)
+        answers = [dict(a, signer=rep(a["signer"])) for a in answers]
+        p = dict(p, signer=rep(p["signer"]))
+        tv = {rep(t) for t in tv}
+    # the opener's own withdrawal: its signer read as the opener is, a key of no person as itself (no voter needed;
+    # MUTATION opener_withdrawal_voter: a key of no person withdraws nothing)
+    own = (lambda k: not (isinstance(k, tuple) and k[:1] == (("no person",),))) if "opener_withdrawal_voter" in ST.MUT \
+        else (lambda k: True)
+    withdrawn = any(a["signer"] == p["signer"] and own(a["signer"]) and a["says"] == "withdraw" for a in answers)
     heard = [a for a in answers if a["signer"] in base("all") | base.raw("moderate") | tv
              and not (a["signer"] == p["signer"] and a["says"] == "withdraw")]
     # a duty holder's single-signature answer is what that key said: its vote is moot
@@ -163,21 +540,34 @@ def table_outcome(spec, p, answers, inside, base, elapsed):
     if spec["opener_says"]: said.setdefault(p["signer"], spec["opener_says"])       # a voice that says two things says nothing
     def count_met(value, how, over, floor=False):
         if over == "opener": return withdrawn if value == "withdraw" else said.get(p["signer"]) == value
+        stated = over[1] if isinstance(over, tuple) and over[0] == "stated" else None
+        if stated is not None and "stated_truncates" in MUT: stated %= 2 ** 32   # MUTATION: a 32-bit cast of the count
+        # the voices of the stated base are the members at the head (MUTATION stated_voices_others: the opener apart)
+        if stated is not None: over = "others" if "stated_voices_others" in MUT else "all"
         # a count (a fraction, a floor) leaves the agents out; a clause one holder's act resolves reads them
         keys = voice = base.raw(over) if how == "one" else base(over)
         # MUTATION overturn_whole_roster: the opener's signer is no voice and is still counted over
         if over == "others" and "overturn_whole_roster" in MUT: keys = base("all")
+        # the size counted over: the stated count, never fewer than the members at the head
+        # (MUTATION stated_shrinks: the stated count read even where it is smaller)
+        size = len(keys) if stated is None else (stated if "stated_shrinks" in MUT else max(stated, len(keys)))
         yes = K.group([{"k": s} for s, v in said.items() if v == value and (s in voice or (floor and s in tv and value == "approve"))], None, "count", "k")
         if isinstance(how, tuple):               # a threshold read off the policy table
             kind, num, den, least = how[:4]      # ("atleast", n, d, min): >= max(min, ceil(n*N/d)); ("more", n, d, min): > n/d and >= min
             if kind == "voted":                  # ("voted", n, d, min, against): > n/d of those of the base who voted, and >= min
                 no = K.group([{"k": s} for s, v in said.items() if v == how[4] and s in voice], None, "count", "k")
                 return yes * den > num * (yes + no) and yes >= least
-            if kind == "atleast": return len(keys) > 0 and yes >= max(least, -(-num * len(keys) // den))   # nothing is met by nobody
-            return yes * den > num * len(keys) and yes >= least
-        return yes >= 1 if how == "one" else 2 * yes > len(keys)
-    for value, how, over, out in spec["at_once"]:
-        if count_met(value, how, over): return out
+            if kind == "atleast": return size > 0 and yes >= max(least, -(-num * size // den))   # nothing is met by nobody
+            return yes * den > num * size and yes >= least
+        return yes >= 1 if how == "one" else 2 * yes > size
+    # two holders' acts that disagree resolve nothing (the ruling of 2026-11-28: concurrent moderator ballots for and
+    # against are contested, and the window runs on): a clause one holder's act resolves over a named scope is read only
+    # where no other such clause over that scope, with another outcome, is met too (MUTATION holders_disagree_unread)
+    met_once = [(value, how, over, out) for value, how, over, out in spec["at_once"] if count_met(value, how, over)]
+    ones = lambda o: {out for _, how, over, out in met_once if how == "one" and over == o and over not in BASES}
+    for value, how, over, out in met_once:
+        if how == "one" and over not in BASES and len(ones(over)) > 1 and "holders_disagree_unread" not in MUT: continue
+        return out
     if not elapsed: return "open"
     if spec["silent"] and K.sel(inside, signer=p.get("target")): return spec["silent"]
     for value, how, over, out in spec["at_close"]:
@@ -185,8 +575,8 @@ def table_outcome(spec, p, answers, inside, base, elapsed):
     return spec["default"]
 
 
-def _base(rows, past, p):
-    spec = WINDOWS[p["window"]]
+def _base(rows, past, p, spec=None):
+    spec = spec if spec is not None else WINDOWS[p["window"]]
     cache = {}
     def base(name):
         if name not in cache:
@@ -208,19 +598,69 @@ def _base(rows, past, p):
             cache[("raw", name)] = ST.members_at(rows, past, p["obj"], p["head"], name)
         return cache[("raw", name)]
     base.raw = raw
+    base.rows = rows
     return base
 
 
-def elapsed(landing_, rec, p):
-    """The concluder's own two instants span the window. With either instant missing it has not elapsed."""
+def elapsed(landing_, rec, p, spec=None):
+    """The concluder's own two instants span the window. With either instant missing it has not elapsed. A table built
+    from its row carries its own length (`secs`)."""
     a, b = landing_.get("at"), rec.get("at")
-    return a is not None and b is not None and a - b >= secs(p["window"])
+    n = spec["secs"] if spec is not None and "secs" in spec else secs(p["window"])
+    return a is not None and b is not None and a - b >= n
+
+
+def ballot_words(spec):
+    """The words a ballot says: the value and the `against` of each clause counted over those who voted."""
+    return {w for value, how, _, _ in spec["at_once"] + spec["at_close"] if isinstance(how, tuple) and how[0] == "voted"
+            for w in (value, how[4])}
+
+
+def unwithdrawn(spec, answers, rows):
+    """The answers less each ballot its own signer withdrew by a row among `rows` (CIRISConstitution#221: one ballot a
+    person, folded as `ballot:moderator`; a withdrawal of one's own row, CC 2.4.1.1 rule 1)."""
+    if "ballot_withdrawal_unread" in MUT: return answers
+    # MUTATION any_word_withdrawn: every answer is read as withdrawn, not only a ballot
+    words = ballot_words(spec) if "any_word_withdrawn" not in MUT else {a["says"] for a in answers}
+    # a cosigner's withdrawal of a ballot concludes (seat.seat_rule reads every signer of the row); it is no withdrawal
+    # of the ballot: only the ballot's own signer's is (MUTATION withdrawal_id_only: the id alone matched)
+    own = (lambda x: None) if "withdrawal_id_only" in MUT else (lambda x: x["signer"])
+    ws = [w for w in rows if w["kind"] == "withdraw"]
+    if "withdrawal_revives" in MUT:                 # MUTATION: a withdrawal its signer withdrew withdraws nothing
+        gone = {(w["target"], w["signer"]) for w in ws}
+        ws = [w for w in ws if (w["id"], w["signer"]) not in gone]
+    wd = {(w["target"], own(w)) for w in ws}
+    return [a for a in answers if a["says"] not in words or (a["id"], own(a)) not in wd]
+
+
+def author_apart(spec):
+    """No clause counts the opener's signer: every counted clause is over `others` (the members' check). The author is
+    then no concluder of the window (CIRISConstitution#221, W2). The assumption: a table every counted clause of which is
+    over `others` is a judgment of its opener's signer (the overturn's act opens its own window, so its signer is the
+    act's author). Nothing ties the opener to an act: a table over `others` whose opener is a proposer and not the
+    subject also leaves the opener's signer no concluder (a case below shows it)."""
+    if "author_concludes" in MUT: return False
+    over = [c[2] for c in spec["at_once"] + spec["at_close"] if c[2] != "opener"]
+    return bool(over) and all(o == "others" for o in over)
 
 
 def voices_of(answers, p, past):
     """The answers that are voices: an approval that has the proposer's withdrawal in its past approves nothing."""
     wd = [a["id"] for a in answers if a["signer"] == p["signer"] and a["says"] == "withdraw"]
     return [a for a in answers if not (a["says"] == "approve" and any(past(w, a["id"]) for w in wd))]
+
+
+def rule_why(r, P, past):
+    """rule, telling a row that waits from one that concludes nothing: True, False, or ("waits", x) (seat.seat_rule_why).
+    A window row reads its concluded ancestors, which no arrival changes, so it waits only where the seat's rule does:
+    a row that is no window row, or an opener that is an offer or an unseat."""
+    k = r["kind"]
+    if k not in ("open", "answer", "receipt", "landing") and not is_opener(r):
+        return ST.seat_rule_why(r, P, past)
+    if is_opener(r) and k != "open":
+        w = ST.seat_rule_why(r, P, past)
+        if w is not True: return w
+    return bool(rule(r, P, past))
 
 
 def rule(r, P, past):
@@ -230,23 +670,39 @@ def rule(r, P, past):
         return ST.seat_rule(r, P, past)
     by = {q["id"]: q for q in P}
     if is_opener(r):
-        w = WINDOWS[r["window"]]                               # the opener's signer holds the opener's scope, by default the counted one
+        w = spec_of(r, P)                                      # the opener's signer holds the opener's scope, by default the counted one
+        if w is None: return False
         if k != "open" and not ST.seat_rule(r, P, past): return False     # an act that opens its own window: validly made, by the seat
+        # a duty holder's lone act (quarantine, slash, takedown) opens the members' overturn window on its own duty:
+        # the seat rule has read that duty (seat.lone_act_rule)
+        if ST.family(r) in ST.LONE_ACTS: return True
+        # an opening names the newest counted changes over its object in its own past, and is counted there (H1;
+        # MUTATION window_opener_old_head: an opening at an older head is read there)
+        if k == "open" and "window_opener_old_head" not in ST.MUT \
+                and ST.newer_head_in_past(r.get("head", ()), None, P, past, r["obj"], ST.signers(r)): return False
         return r["signer"] in ST.members_at(P, past, r["obj"], r["head"], w.get("opener", w["counted"]))
     p = by.get(r["of"])
     if p is None or not is_opener(p): return False
     if k == "answer": return True                              # whether its voice counts is read against the roster at p's head
-    spec, base = WINDOWS[p["window"]], _base(P, past, p)
+    spec = spec_of(p, P)
+    if spec is None: return False
+    # a `local` concluder (the accord's halt, ruled 2026-11-28): each node reads its own close and signs nothing, so no
+    # receipt and no landing concludes (MUTATION local_lands: a holder lands it)
+    if spec["concluder"] == "local":
+        if "local_lands" not in MUT: return False
+        spec = dict(spec, concluder=spec["counted"])        # the planted break: a holder of the count lands it
+    base = _base(P, past, p, spec)
     if r["signer"] not in ST.members_at(P, past, p["obj"], p["head"], spec["concluder"]): return False
+    if r["signer"] == p["signer"] and author_apart(spec): return False     # out of every count, so no concluder of it
     if k == "receipt":
         # a receipt puts no row of the target before the window: none in its past that the opener's past does not hold
         t = p.get("target")
         return t is None or not any(q["signer"] == t and q["id"] != p["id"] and not past(q["id"], p["id"]) for q in P)
     rec = by.get(r["receipt"])
     if rec is None or rec["kind"] != "receipt" or rec["signer"] != r["signer"] or rec["of"] != p["id"]: return False
-    answers = voices_of(K.sel(P, kind="answer", of=p["id"]), p, past)
+    answers = voices_of(unwithdrawn(spec, K.sel(P, kind="answer", of=p["id"]), P), p, past)
     inside = [q for q in P if q["id"] != rec["id"] and not past(q["id"], rec["id"])]
-    return r["says"] == table_outcome(spec, p, answers, inside, base, elapsed(r, rec, p))
+    return r["says"] == table_outcome(spec, p, answers, inside, base, elapsed(r, rec, p, spec))
 
 
 # ---- derived: the outcome of a window under each rule ----------------------------------------------------
@@ -254,7 +710,8 @@ def outcome(S, pid, how, by_arrival=False, checkpoint=False):
     """how: void | contest | recount. Returns the outcome, "open" (no landing counts yet) or "contested"."""
     p = S.by.get(pid)
     if p is None or not S.C.get(pid): return "none"
-    spec = WINDOWS[p["window"]]
+    spec = spec_of(p, S.Cs)
+    if spec is None: return "none"
     Ls = K.sel(S.Cs, kind="landing", of=pid)
     if not Ls and "landing_only" in MUT: return "open"
     if Ls and how == "void":
@@ -264,7 +721,7 @@ def outcome(S, pid, how, by_arrival=False, checkpoint=False):
         if "contested" in st.values() or not said: return "contested"
         return K.group(said, None, "one", "v") or "contested"
     past = lambda a, b: a in S.anc[b]
-    base = _base(S.Cs, past, p)
+    base = _base(S.Cs, past, p, spec)
     pos = {r["id"]: i for i, r in enumerate(S.rows)}
     late = lambda r: False
     if how == "recount" or not Ls:
@@ -272,6 +729,16 @@ def outcome(S, pid, how, by_arrival=False, checkpoint=False):
         # the rows that ended a seat over the object, with the keys each ended
         gone = [(frozenset(u["to"]), u) for u in K.sel(S.Cs, kind="unseat") if u["obj"] == p["obj"] and C.counts(u)]
         for w in K.sel(S.Cs, kind="withdraw"):
+            # a withdrawal that names a scope ends the signer's seat on the roster only where it ends its stay as a
+            # member over the object (seat.stay_ends): one naming a duty lays that seat down, and the key's voice
+            # stands; the older presentation's founding seat of scope `duty` holds `member`, so laying it down ends
+            # the stay; one naming `member` of an offer that seats no member ends nothing (MUTATION
+            # window_scope_roster_only: the scope taken at its word, a roster scope departs and any other does not)
+            if w.get("scope") is not None:
+                if "window_scope_roster_only" in MUT:
+                    if w["scope"] not in ST.ROSTER_SEATS: continue
+                elif not any(g == p["obj"] for _, _, g in ST.stay_ends(
+                        [w], S.by, lambda a, w: bool(S.C.get(a["id"])) and a["id"] in S.anc[w["id"]])): continue
             o = S.by.get(w["target"])
             if o is not None and o["kind"] == "offer" and o["obj"] == p["obj"]:
                 gone.append((frozenset({w["signer"]}) if w["signer"] in o["to"] else frozenset(o["to"]), w))
@@ -280,7 +747,10 @@ def outcome(S, pid, how, by_arrival=False, checkpoint=False):
     if not Ls:
         # no landing has concluded: a count that is met needs no clock and no concluder, so the table's at-once
         # outcome over the answers held is the outcome; short of it the window is open
-        held = voices_of([a for a in K.sel(S.Cs, kind="answer", of=pid) if not late(a)], p, past)
+        held = [a for a in K.sel(S.Cs, kind="answer", of=pid) if not late(a)]
+        # (MUTATION no_landing_withdrawal_unread: a ballot's withdrawal not read on this path)
+        if "no_landing_withdrawal_unread" not in MUT: held = unwithdrawn(spec, held, [w for w in S.Cs if not late(w)])
+        held = voices_of(held, p, past)
         return table_outcome(spec, p, held, [], base, False)
     said = []
     for L in K.frontier(S.anc, Ls):                             # a landing that a later landing names is answered by it
@@ -296,7 +766,11 @@ def outcome(S, pid, how, by_arrival=False, checkpoint=False):
             rec = S.by[L["receipt"]]
             mine = [q for q in S.Cs if q["id"] in S.anc[L["id"]]]
             inside = [q for q in mine if q["id"] != rec["id"] and q["id"] not in S.anc[rec["id"]]] + tgt
-            again = table_outcome(spec, p, voices_of(K.sel(mine, kind="answer", of=pid) + ans, p, past), inside, base, elapsed(L, rec, p))
+            # a withdrawal of a ballot concurrent with the landing is recounted with it, as an answer is
+            # (MUTATION withdrawal_not_recounted: only the landing's own past is read for withdrawals)
+            wrows = mine + ([] if "withdrawal_not_recounted" in MUT else conc)
+            heard = unwithdrawn(spec, K.sel(mine, kind="answer", of=pid) + ans, wrows)
+            again = table_outcome(spec, p, voices_of(heard, p, past), inside, base, elapsed(L, rec, p, spec))
             said.append({"v": L["says"] if again == L["says"] else "contested"})
     if how == "recount" and any(x["v"] != "contested" for x in said):
         said = [x for x in said if x["v"] != "contested"]       # a landing that does not stand is no voice against one that does
@@ -428,7 +902,7 @@ def moderation_world():
     W = secs("moderation_fallback")
     p = opener("p", "m2", "moderation_fallback", "g", ("md",))
     # four members at the head (m1, m2, m3 and MOD); the count at the close is over the members who voted
-    acts = [answer("x1", "m1", "p", "act"), answer("x2", "m2", "p", "act"), answer("x3", "m3", "p", "act")]
+    acts = [answer("x1", "m1", "p", "for"), answer("x2", "m2", "p", "for"), answer("x3", "m3", "p", "for")]
     xs = ("x1", "x2", "x3")
     A = answer("A", "MOD", "p", "answered")
     base = [g, am, md, p, receipt("r", "m2", "p", 0)] + acts
@@ -461,7 +935,7 @@ def moderation_world():
          "the fallback needs the members' majority", "not fallback"),
     ]
     # a room of four founders and MOD, admitted and then made moderator: the count is over the members who voted,
-    # for (`act`) or against (`against`), floor two voices; a silent member (MOD among them) is not counted over
+    # for (`for`) or against (`against`), floor two voices; a silent member (MOD among them) is not counted over
     g4, am4 = admitted("MOD", by=("m1", "m3", "m4"), founders=("m1", "m2", "m3", "m4"))
     md4 = ST.offer("md", "m1", "MOD", "moderate", "g", "group", ("am",), head=("am",), policy="duty_confer", counted="duty",
                    cosigners=("m3", "m4", "MOD"))
@@ -486,7 +960,7 @@ def moderation_world():
          b4 + acts + [answer("z1", "z", "p", "against"), answer("z2", "y", "p", "against"), fb("x1", "x3", "z1", "z2")],
          "only a member's vote is counted", "fallback"),
         ("a key conferred `moderate` while it is no member votes for, beside one member's vote",
-         [g4, dict(md4, names=("g",), head=("g",)), p, receipt("r", "m2", "p", 0)] + acts[:1] + [answer("xM", "MOD", "p", "act"), fb("x1", "xM")],
+         [g4, dict(md4, names=("g",), head=("g",)), p, receipt("r", "m2", "p", 0)] + acts[:1] + [answer("xM", "MOD", "p", "for"), fb("x1", "xM")],
          "a duty seat stands only on a member, and a non-member's vote is no vote", "not fallback"),
         ("a moderator who is also a member answers and votes for, beside one vote for: no landing",
          b4 + acts + [answer("A1", "m1", "p", "answered")], "its act answers and its vote is moot", "answered"),
@@ -496,13 +970,59 @@ def moderation_world():
          b4 + acts + [n2, fb("x1", "x3", "n2"), answer("A", "MOD", "p", "answered", ("L",))],
          "a moderator's act after the fallback has landed does not reopen the window", "fallback"),
     ]
+    # a member's vote is a ballot of `ballot:moderation_action`, `for` or `against`, one ballot a person, folded as
+    # `ballot:moderator` is (CIRISConstitution#221)
+    n1, wd = answer("n1", "m1", "p", "against"), lambda i, who, t, names=(): ST.withdraw(i, who, t, names)
+    B221 = "CIRISConstitution#221: the fallback vote"
+    cases += [
+        ("two members answer in the word `act`, which is no ballot, and a member lands the fallback naming both",
+         b4 + [answer("y1", "m1", "p", "act"), answer("y3", "m3", "p", "act"), fb("y1", "y3")],
+         B221 + ", a ballot says `for` or `against`", "not fallback"),
+        ("a member's two ballots for agree, and nobody else votes: one ballot",
+         b4 + acts[:1] + [answer("x1b", "m1", "p", "for"), fb("x1", "x1b")], B221 + ", agreeing ballots are one ballot", "not fallback"),
+        ("a member's two ballots for agree, beside a second member's ballot for: two voices",
+         b4 + acts + [answer("x1b", "m1", "p", "for"), fb("x1", "x1b", "x3")], B221 + ", agreeing ballots are one ballot", "fallback"),
+        ("a member votes for and against and withdraws the vote against, beside a second vote for: the landing names the four",
+         b4 + acts + [n1, wd("w1", "m1", "n1"), fb("x1", "x3", "n1", "w1")], B221 + ", disagreeing ballots are none until a withdrawal", "fallback"),
+        ("a member withdraws its vote for, beside a second vote for: the landing names the three",
+         b4 + acts + [wd("w1", "m1", "x1"), fb("x1", "x3", "w1")], B221 + ", a ballot its signer withdrew is no vote", "not fallback"),
+        ("another member signs a withdrawal of a member's vote for: the landing names the three",
+         b4 + acts + [wd("w1", "m4", "x1"), fb("x1", "x3", "w1")], B221 + ", only the voter withdraws its ballot", "fallback"),
+        ("a member withdraws its vote for concurrent with the landing that counted it",
+         b4 + acts + [fb("x1", "x3"), wd("w1", "m1", "x1")], B221 + ", a withdrawal concurrent with the landing is recounted", "not fallback"),
+        ("a member's vote for is cosigned by another member, who withdraws it: the landing names the three",
+         b4 + [acts[0], dict(acts[1], cosigners=("m1",)), wd("w1", "m1", "x3"), fb("x1", "x3", "w1")],
+         B221 + ", a cosigner's withdrawal (it concludes) withdraws no ballot of another signer", "fallback"),
+        ("a member withdraws its vote for and then withdraws that withdrawal, the landing naming all",
+         b4 + acts + [wd("w1", "m1", "x1"), wd("w2", "m1", "w1"), fb("x1", "x3", "w1", "w2")],
+         B221 + ", a withdrawal of a withdrawal revives no ballot", "not fallback"),
+        ("a member withdraws its vote for and votes for again, beside a second vote for: the landing names the four",
+         b4 + acts + [wd("w1", "m1", "x1"), answer("x1b", "m1", "p", "for", ("w1",)), fb("x1", "x3", "w1", "x1b")],
+         B221 + ", withdraws, then votes again: one ballot", "fallback"),
+        ("a ballot count met at once (ballot@once): two vote for and one of them withdraws its vote, no landing",
+         [g4, am4, md4, opener("p", "m2", "ballot@once", "g", ("md",))] + acts + [wd("w1", "m1", "x1")],
+         B221 + ", a ballot's withdrawal is read with no landing too", "open"),
+        ("a ballot count met at once (ballot@once): two vote for, no landing",
+         [g4, am4, md4, opener("p", "m2", "ballot@once", "g", ("md",))] + acts, B221 + ", a ballot count met at once", "carried"),
+        ("a member withdraws its vote for after the landing, naming it",
+         b4 + acts + [fb("x1", "x3"), wd("w1", "m1", "x1", ("L",))], B221 + ", a withdrawal that names the landing came after it", "fallback"),
+        ("a key with no seat at the head lands the fallback over two votes for",
+         b4[:4] + [receipt("rz", "z", "p", 0)] + acts + [landing("L", "z", "p", "rz", "fallback", W, ("x1", "x3"))],
+         "CIRISConstitution#221: the fallback's landing, a signed row of a member at the head the opener names", "not fallback"),
+        ("the moderator, a member who did not answer, lands the fallback over two votes for",
+         b4 + acts + [receipt("rM", "MOD", "p", 0), landing("L", "MOD", "p", "rM", "fallback", W, ("x1", "x3"))],
+         "CIRISConstitution#221: the fallback's landing is signed by any member", "fallback"),
+        ("the proposer lands the fallback over two votes for, neither its own",
+         [g4, am4, md4, opener("p", "m4", "moderation_fallback", "g", ("md",)), receipt("r", "m4", "p", 0)] + acts + [landing("L", "m4", "p", "r", "fallback", W, ("x1", "x3"))],
+         "CIRISConstitution#221: the fallback's landing is signed by any member", "fallback"),
+    ]
     return "moderation fallback (48 h, absent moderator, a majority of the members who voted)", cases
 
 
-def halt_world():
+def holders_world():
     g = ST.offer("g", "h1", ("h1", "h2", "h3"), "holder", "@", "self", cosigners=("h2", "h3"))
-    W = secs("halt_fuse")
-    p = opener("p", "h1", "halt_fuse", "g", ("g",))
+    W = secs("holders@count")
+    p = opener("p", "h1", "holders@count", "g", ("g",))
     c2 = answer("c2", "h2", "p", "confirm")
     cases = [
         ("false landing: the halting holder lands 'confirmed' with no other voice",
@@ -525,7 +1045,67 @@ def halt_world():
         ("confirm signed just after, unnamed: a second holder confirms after the lapse and leaves the landing unnamed",
          [g, p, receipt("r", "h3", "p", 0), landing("L", "h3", "p", "r", "lapsed", W), c2], "(a late majority against the lapse)", None),
     ]
-    return "halt fuse (24 h, lapses unless a strict majority confirms)", cases
+    return "a holders' count closed by a holder's landing (built for a path: the halt as read before the ruling of 2026-11-28)", cases
+
+
+def halt_world():
+    """The accord's halt as ruled (2026-11-28): no landing concludes (concluder local: each node's own fuse); the halt
+    fires and is no confirming voice; a strict majority of the standing holders confirms, the halting holder as anyone."""
+    g = ST.offer("g", "h1", ("h1", "h2", "h3"), "holder", "@", "self", cosigners=("h2", "h3"))
+    W = secs("halt_fuse")
+    p = opener("p", "h1", "halt_fuse", "g", ("g",))
+    c = lambda i, who, names=(): answer(i, who, "p", "confirm", names)
+    R = "the ruling of 2026-11-28 on accord_halt"
+    cases = [
+        ("the halt alone: the halting holder's act is no confirming voice", [g, p], R + ": opener_says fires", "open"),
+        ("the halting holder and one other confirm: two of three", [g, p, c("c1", "h1"), c("c2", "h2")],
+         R + ": the halting holder may confirm as anyone", "confirmed"),
+        ("one holder other than the halting one confirms", [g, p, c("c2", "h2")], R + ": opener_says fires, so one of three",
+         "open"),
+        ("the two other holders confirm", [g, p, c("c2", "h2"), c("c3", "h3")], R + ": a strict majority of the standing holders",
+         "confirmed"),
+        ("a holder lands the lapse at the fuse: no landing of a local close concludes",
+         [g, p, receipt("r", "h2", "p", 0), landing("L", "h2", "p", "r", "lapsed", W)], R + ": concluder local", "open"),
+        ("the halting holder lands 'confirmed' alone: it concludes nothing and confirms nothing",
+         [g, p, receipt("r", "h1", "p", 0), landing("L", "h1", "p", "r", "confirmed", W)], R + ": concluder local", "open"),
+        ("two confirm and a holder lands 'confirmed' naming them: the count is met with no landing",
+         [g, p, c("c2", "h2"), c("c3", "h3"), receipt("r", "h2", "p", 0), landing("L", "h2", "p", "r", "confirmed", 0, ("c2", "c3"))],
+         R + ": a met count needs no landing", "confirmed"),
+    ]
+    return "the accord's halt (a local fuse; a strict majority confirms)", cases
+
+
+def moderation_action_world():
+    """The members' moderation window as ruled (2026-11-28), the row's own table: m1 and m2 hold `moderate`, m3 and m4
+    are members."""
+    g = ST.found("g", "m1", ("m1", "m2", "m3", "m4"), {"moderate": ("m1", "m2")}, cosigners=("m2", "m3", "m4"))
+    W = secs("moderation_action")
+    p = opener("p", "m3", "moderation_action", "g", ("g",))
+    b = lambda i, who, says, names=(): answer(i, who, "p", says, names)
+    R = "the ruling of 2026-11-28 on moderation_action"
+    land = lambda says, names, who="m4": [receipt("r", who, "p", 0), landing("L", who, "p", "r", says, W, names)]
+    cases = [
+        ("a moderator's ballot for resolves the window at once", [g, p, b("x1", "m1", "for")], R + ": for gives landed", "landed"),
+        ("a moderator's ballot against resolves it at once", [g, p, b("n1", "m1", "against")], R + ": against gives refused",
+         "refused"),
+        ("two moderators' ballots disagree: neither resolves, and the window runs on",
+         [g, p, b("x1", "m1", "for"), b("n2", "m2", "against")], R + ": a contested pair resolves nothing", "open"),
+        ("the same, and the members' count at the close: three for of four who voted",
+         [g, p, b("x1", "m1", "for"), b("n2", "m2", "against"), b("x3", "m3", "for"), b("x4", "m4", "for")]
+         + land("landed", ("x1", "n2", "x3", "x4")), R + ": the window runs on to the members' count", "landed"),
+        ("a member's ballot for, alone, resolves nothing", [g, p, b("x3", "m3", "for")], R + ": a member's ballot is only a "
+         "voice of the count", "open"),
+        ("two members' ballots for, landed at the close", [g, p, b("x3", "m3", "for"), b("x4", "m4", "for")]
+         + land("landed", ("x3", "x4")), R + ": a strict majority of those who voted, floor two", "landed"),
+        ("one member's ballot for, landed at the close: short of the floor", [g, p, b("x3", "m3", "for")]
+         + land("landed", ("x3",)), R + ": the floor is two voices", "not landed"),
+        ("nobody votes and a member lands the default at the close", [g, p] + land("refused", ()),
+         R + ": the default at the close is refused", "refused"),
+        ("a moderator's ballot against with the members' landing in its past changes nothing",
+         [g, p, b("x3", "m3", "for"), b("x4", "m4", "for")] + land("landed", ("x3", "x4")) + [b("n1", "m1", "against", ("L",))],
+         R + ": a moderator ballot with the landing in its past changes nothing", "landed"),
+    ]
+    return "the members' moderation window (ruled: a moderator's ballot resolves; the members count at the close)", cases
 
 
 def overturn_world():
@@ -576,6 +1156,36 @@ def overturn_world():
          base + [o1, r3, stands, answer("o2", "m2", "p", "object", ("L",))], "(what an honest late objection is worth)", None),
         ("objection signed just after, leaving the landing unnamed",
          base + [o1, r3, stands, o2], "(a late objection against a landing that stands)", None),
+        ("a member lands 'stands' at the close over one objection, naming it",
+         base + [o1, r3, stands], "CIRISConstitution#221: the overturn's landing, a signed row of a member at the head the act names", "stands"),
+        ("a key with no seat at the head lands 'stands' at the close over one objection",
+         base + [o1, receipt("rz", "z", "p", 0), landing("L", "z", "p", "rz", "stands", W, ("o1",))],
+         "CIRISConstitution#221: the overturn's landing, a signed row of a member at the head the act names", "not stands"),
+        # the ruling on #221 (W2): any member but the act's author signs the overturn's landing
+        ("the act's author lands 'stands' at the close over one objection",
+         base + [o1, receipt("rM", "MOD", "p", 0), landing("L", "MOD", "p", "rM", "stands", W, ("o1",))],
+         "CIRISConstitution#221: the overturn's landing is signed by any member but the act's author", "not stands"),
+        ("the act's author lands 'stands' at the close over one objection, and a member lands 'stands' naming both",
+         base + [o1, receipt("rM", "MOD", "p", 0), landing("LM", "MOD", "p", "rM", "stands", W, ("o1",)), r3,
+                 landing("L", "m3", "p", "r", "stands", W, ("o1", "LM"))],
+         "CIRISConstitution#221: the overturn's landing is signed by any member but the act's author", "stands"),
+        # the assumption of author_apart made visible: a table counted over `others` whose opener proposes and is not
+        # judged (proposal@others); what the code gives
+        ("a table over others whose opener proposes: the proposer lands its own proposal at the close",
+         [g, am, opener("p", "m1", "proposal@others", "g", ("am",)), receipt("rp", "m1", "p", 0),
+          landing("L", "m1", "p", "rp", "landed", W)],
+         "(author_apart's assumption: a table over others is a judgment of its opener's signer; the code gives: the proposer concludes nothing, open)", None),
+        ("a table over others whose opener proposes: another member lands it at the close",
+         [g, am, opener("p", "m1", "proposal@others", "g", ("am",)), receipt("r", "m2", "p", 0),
+          landing("L", "m2", "p", "r", "landed", W)],
+         "(author_apart's assumption: the code gives: another member lands it)", None),
+        ("a member other than the act's author lands 'stands' over no objection",
+         base + [receipt("r", "m2", "p", 0), landing("L", "m2", "p", "r", "stands", W)],
+         "CIRISConstitution#221: the overturn's landing is signed by any member but the act's author", "stands"),
+        # the ruling on #221: only a ballot is read as withdrawn; an objection its signer withdrew is still a voice
+        ("a member withdraws its objection, beside a second objection, and a member lands the lift naming the three",
+         base + [o1, o2, ST.withdraw("w1", "m1", "o1"), r1, landing("L", "m1", "p", "r", "lifted", 0, ("o1", "o2", "w1"))],
+         "CIRISConstitution#221: only a ballot is read as withdrawn", "lifted"),
     ]
     # the moderator is itself on the roster (a duty holder is a member and holds every duty): its own objection is no
     # voice and it is not among the members the majority is taken of
@@ -606,7 +1216,47 @@ def overturn_world():
     return "moderation overturn (48 h, the members' check on a duty holder's act)", cases
 
 
-WORLDS = (self_world, add_world, moderation_world, halt_world, overturn_world)
+def active_world():
+    """default_content in a room of thirteen members (above k = 12), counted over the census's stated count."""
+    ms = tuple("c%02d" % i for i in range(1, 14))
+    g = ST.offer("g", ms[0], ms, "member", "@", "self", cosigners=ms[1:])
+    W = secs("default_content@active")
+    name = "default_content@active"
+    p = opener("p", ms[0], name, "g", ("g",))
+    ok = lambda n: [answer("a%d" % i, ms[i], "p", "approve") for i in range(1, n)]     # n approvals, the opener's among them
+    ids = lambda n: tuple("a%d" % i for i in range(1, n))
+    A = "CIRISConstitution#221: the base active, the caller's stated count"
+    p5 = opener("p", ms[0], name + "@5", "g", ("g",))
+    cases = [
+        ("nine of thirteen members approve, counted over a stated twenty: no landing",
+         [g, p] + ok(9), A + ": 2/3 of twenty is fourteen, more than the members seated", "open"),
+        ("seven approve and a member lands at the close: the floor, a third of twenty",
+         [g, p] + ok(7) + [receipt("r", ms[1], "p", 0), landing("L", ms[1], "p", "r", "landed", W, ids(7))], A, "landed"),
+        ("six approve and a member lands at the close, naming them",
+         [g, p] + ok(6) + [receipt("r", ms[1], "p", 0), landing("L", ms[1], "p", "r", "landed", W, ids(6))], A, "not landed"),
+        ("seven object, the opener's approval apart, and a member lands the cancel at the close",
+         [g, p] + [answer("o%d" % i, ms[i], "p", "object") for i in range(1, 8)] + [receipt("r", ms[1], "p", 0),
+          landing("L", ms[1], "p", "r", "refused", W, tuple("o%d" % i for i in range(1, 8)))], A, "refused"),
+        ("a stated count of five, fewer than the thirteen members seated: five approve, no landing",
+         [g, p5] + ok(5), A + ", never smaller than the members the rows seat", "not landed"),
+    ] + [("a stated count of %d, nine of thirteen members approve: no landing" % n,
+          [g, opener("p", ms[0], name + "@%d" % n, "g", ("g",))] + ok(9),
+          A + ", read whole on every target (no 32-bit cast)", "open") for n in (2 ** 32, 2 ** 32 + 13)]
+    # strictly more than 2/3 of the stated count (the ruling of 2026-11-27): six need five, three need three
+    S = "the ruling of 2026-11-27: strictly more than 2/3 of the base"
+    for n, need in ((6, 5), (3, 3)):
+        mn = ms[:n]
+        gn = ST.offer("g", mn[0], mn, "member", "@", "self", cosigners=mn[1:])
+        pn = opener("p", mn[0], name + "@%d" % n, "g", ("g",))
+        cases += [("%d members over a stated %d: %d approve, no landing" % (n, n, need - 1), [gn, pn] + ok(need - 1),
+                   S + ": %d of %d is not enough" % (need - 1, n), "open"),
+                  ("%d members over a stated %d: %d approve, no landing" % (n, n, need), [gn, pn] + ok(need),
+                   S + ": %d need %d" % (n, need), "landed")]
+    return "default content above k (the base active: a stated count of twenty)", cases
+
+
+WORLDS = (self_world, add_world, moderation_world, moderation_action_world, holders_world, halt_world, overturn_world,
+          active_world)
 
 
 def holds(need, got):

@@ -212,7 +212,22 @@ def chain_answers(rows, reader_acks=(), role=None):
     role = role or ROLE
     by, anc = CE._past(rows)
 
-    def where(x):
+    def where(x, seen=(), orig=None):
+        # a deputy's act stands on its deputy edge (`via`), the node's own act that names the acceptance: it
+        # stands where its edge's root stands (MUTATION deputy_unread: a deputy's act is read as standing alone).
+        # The walk stops at deputy_depth + 1 hops (further down conferral's E6.depth counts nothing anyway)
+        orig = orig or x
+        if x.get("via") and "deputy_unread" not in PLANT:
+            v = x["via"]
+            if v not in by:
+                return "undecided", v
+            if by[v]["kind"] != "act":
+                return "edge_not_an_act", None                   # held, and no act: no edge
+            if v in seen or v == x["id"]:
+                return "no_acceptance", None                     # a cycle of edges names no acceptance
+            if len(seen) + 1 > CE.DEPUTY_DEPTH + 1:
+                return "too_deep", None
+            return where(by[v], seen + (x["id"],), orig)
         on = x.get("on")
         if on is None:
             return "no_acceptance", None
@@ -223,18 +238,48 @@ def chain_answers(rows, reader_acks=(), role=None):
             return "names_binding", None
         if a["kind"] != "acceptance":
             return "not_an_acceptance", None
-        b = a.get("on")
-        if b is None:
-            return "acceptance_names_no_binding", None
+        # N7, as ruled after the text was found (Part 3, "The owner's acceptance"): an owner's acceptance CITES the
+        # owner binding it is made under (refs.also.cites, here `cites`, or else `on`): exactly one row, an owner
+        # binding of the grantee's key whose owner signed the acceptance, live at it (not re-bound in its past). Not
+        # held: wait, naming it. A re-binding of the cited binding later ends the acceptance's standing (its stint);
+        # it does not follow the owner's newer binding: the owner accepts again citing a live one
+        b = owner_of(x, a)
+        if isinstance(b, tuple):
+            return b
+        # a root edge (an act standing directly on an acceptance) is the grantee's own act: any other key's
+        # root-shaped act stands on nothing (MUTATION grantee_unread)
+        if role.get(x["signer"]) != CE.GRANTEE and "grantee_unread" not in PLANT:
+            return "not_the_grantee", None
+        # two owners is read on the root edge, for it and every act under it (MUTATION two_owners_on_act)
+        if two_owners(orig if "two_owners_on_act" in PLANT else x, by[b]):
+            return "two_owners", None
+        return "stands", b
+
+    def owner_of(x, a):
+        """The validator of acceptance a's cited binding (N7): its id, or (reason, row) why it stands on none. The text's
+        one refusal, acceptance_other_binding: it cites no owner-binding of the grantee's key, or cites two, or the
+        one it cites is ended or is another owner's. Not held: a wait naming the row, not this refusal."""
+        cites = a.get("cites") if a.get("cites") is not None else ([a["on"]] if a.get("on") is not None else [])
+        if len(cites) > 1 and "acceptance_check_unread" not in PLANT:
+            return "acceptance_other_binding", None
+        if not cites:
+            return "acceptance_other_binding", None
+        b = cites[0]
         if b not in by:
             return "undecided", b
         if by[b]["kind"] != "binding":
-            return "acceptance_names_no_binding", None
+            return "acceptance_other_binding", None
         if a["signer"] != by[b]["owner"]:
-            return "not_the_owners_acceptance", None
-        if two_owners(x, by[b]):
-            return "two_owners", None
-        return "stands", b
+            return "acceptance_other_binding", None
+        if "acceptance_check_unread" not in PLANT:
+            # an owner binding of the grantee's key: the binding names the key it binds (`node`, its CWT sub), and it is
+            # the grantee; a binding naming none is refused, not passed (r99 A4)
+            if by[b].get("node") is None or role.get(by[b]["node"]) != CE.GRANTEE:
+                return "acceptance_other_binding", None
+            # live at the acceptance: no re-binding of it in the acceptance's past
+            if any(e["kind"] == "binding" and e.get("on") == b and e["id"] in anc(a["id"]) for e in rows):
+                return "acceptance_other_binding", None
+        return b
 
     def rebinds(c, b):
         """c is b, or re-binds b through a chain of re-bindings (`on`)."""
@@ -268,6 +313,8 @@ def chain_answers(rows, reader_acks=(), role=None):
             row = {"id": r["id"], "kind": k, "signer": signer_of(r["signer"]), "names": r["names"]}
             if k in ("act", "end"):
                 row["head"] = head
+            if k == "act" and "via_unpassed" not in PLANT:          # MUTATION via_unpassed: conferral's walk not run
+                row.update({f: r[f] for f in ("via", "sub_delegation") if r.get(f)})
             if k == "receipt":
                 row["of"] = r["on"]
             if k == "removal":
@@ -305,6 +352,9 @@ def chain_answers(rows, reader_acks=(), role=None):
                   "under": under[x]["rule"], "counted": g[x]["counted"] and under[x]["counted"],
                   "in_force": g[x]["in_force"] and under[x]["in_force"]}
     return out
+
+
+PLANT = set()        # planted breaks of the deputy cases, switched on by check_cases
 
 
 def per_owner(ans):
@@ -388,10 +438,12 @@ CASES = [
      "force (E3, one say)",
      [], ["EG", "qg"], {"x1": "A0"}, {"x1": {"O1": (T, F), "O2": (F, F)}}, dict(G1, heads={"x1": "G1"})),
     ("later_bundle_end_at_the_earlier_version_reader_at_the_later", "(d) the same end for a reader that "
-     "acknowledged G1, which does not have the end in its past: the end is void for that reader (CC 2.7.8 on "
-     "the end), and both acts count and are in force",
+     "acknowledged G1, which does not have the end in its past. Flipped by the sibling-safe line (the ruling of "
+     "2026-11-27, one line across the models): G1 extends G0, the end's own head, so the end is G1's sibling and "
+     "not behind it; it stands for that reader as for one with no acknowledgement: the act at G0 counts and is not "
+     "in force (E2), the act at G1 does not count (E3). Until that ruling the end was void for this reader",
      [], ["EG"], {"x1": "A0", "x2": "A0"},
-     {"x1": {"O1": (T, T), "O2": (F, F)}, "x2": {"O1": (T, T), "O2": (F, F)}},
+     {"x1": {"O1": (T, F), "O2": (F, F)}, "x2": NOBODY},
      dict(G1, heads={"x2": "G1"}, acks=["G1"])),
     ("later_bundle_end_names_a_stale_version", "the grant's end names G0 and has G1 in its own past: it "
      "concludes nothing (E1), and both acts count and are in force",
@@ -403,11 +455,11 @@ CASES = [
 # a second binding of the node, concurrent with B0 (neither names the other), C1 a re-binding of C0, x1 the act.
 def _two(c0_owner="O2", c1=False, x_names=("G0", "A0"), b_names_c=False):
     rows = [{"id": "G0", "kind": "bundle", "signer": "count", "names": []},
-            {"id": "C0", "kind": "binding", "signer": "N", "names": [], "owner": c0_owner, "on": None},
-            {"id": "B0", "kind": "binding", "signer": "N", "names": ["C0"] if b_names_c else [], "owner": "O1", "on": None},
+            {"id": "C0", "kind": "binding", "signer": "N", "node": "N", "names": [], "owner": c0_owner, "on": None},
+            {"id": "B0", "kind": "binding", "signer": "N", "node": "N", "names": ["C0"] if b_names_c else [], "owner": "O1", "on": None},
             {"id": "A0", "kind": "acceptance", "signer": "O1", "names": ["B0"], "on": "B0"}]
     if c1:
-        rows.append({"id": "C1", "kind": "binding", "signer": "N", "names": ["C0"], "owner": "O1", "on": "C0"})
+        rows.append({"id": "C1", "kind": "binding", "signer": "N", "node": "N", "names": ["C0"], "owner": "O1", "on": "C0"})
     rows.append({"id": "x1", "kind": "act", "signer": "N", "names": list(x_names), "head": "G0", "on": "A0"})
     return rows
 
@@ -430,6 +482,142 @@ TWO_CASES = [
      "past: O2's binding is not ended in the act's past, so at the act two owners were live; nobody",
      _two(c1=True), {"x1": NOBODY}, {"x1": "two_owners"}),
 ]
+# N7 (ruled; the text found, Part 3 "The owner's acceptance"): an owner's acceptance CITES the owner binding it is
+# made under (refs.also.cites): exactly one row, an owner binding of the grantee's key whose owner signed it, live
+# at it; not held, wait. B0 binds N to O1; B1 re-binds it to O2.
+def _n7(acc_signer, cites, rebind=False, held=True, other=False, no_node=False):
+    rows = [{"id": "G0", "kind": "bundle", "signer": "count", "names": []}]
+    if held:
+        rows.append({"id": "B0", "kind": "binding", "signer": "N", "names": [], "owner": "O1", "on": None,
+                     **({} if no_node else {"node": "M" if other else "N"})})
+    if rebind:
+        rows.append({"id": "B1", "kind": "binding", "signer": "N", "node": "N", "names": ["B0"], "owner": "O2", "on": "B0"})
+    names = list(cites) + (["B1"] if rebind and "B1" not in cites else [])
+    rows.append({"id": "A", "kind": "acceptance", "signer": acc_signer, "names": names, "on": cites[0] if cites else None,
+                 "cites": list(cites)})
+    rows.append({"id": "x1", "kind": "act", "signer": "N", "names": ["G0", "A"], "head": "G0", "on": "A"})
+    return rows
+
+
+N7_CASES = [
+    ("n7_current_owners_acceptance", "N7: the owner's acceptance cites its live binding B0: it stands, and the act "
+     "counts for O1", _n7("O1", ["B0"]), {"x1": {"O1": (T, T), "O2": (F, F)}}, {"x1": "stands"}),
+    ("n7_former_owners_acceptance", "N7: O1's acceptance cites B0 with its re-binding B1 in its past: the cited "
+     "binding is not live there, and the act counts for nobody (it does not follow to a newer binding)",
+     _n7("O1", ["B0"], rebind=True), {"x1": NOBODY}, {"x1": "acceptance_other_binding"}),
+    ("n7_new_owners_acceptance", "N7: O2's acceptance cites B1, live: it stands, and the act counts for O2",
+     _n7("O2", ["B1"], rebind=True), {"x1": {"O1": (F, F), "O2": (T, T)}}, {"x1": "stands"}),
+    ("n7_never_an_owner", "N7: O2's acceptance cites O1's binding B0: no owner's acceptance",
+     _n7("O2", ["B0"]), {"x1": NOBODY}, {"x1": "acceptance_other_binding"}),
+    ("n7_cited_binding_not_held", "N7: the cited binding is not held: the act waits, naming it (never no grant, "
+     "never a pass)", _n7("O1", ["B0"], held=False), {"x1": NOBODY}, {"x1": "undecided"}),
+    ("n7_two_cites", "N7: the acceptance cites two rows: refused", _n7("O1", ["B0", "G0"]), {"x1": NOBODY},
+     {"x1": "acceptance_other_binding"}),
+    ("n7_binding_names_no_node", "N7 (r99 A4): the cited binding names no key it binds (no CWT sub): refused, not a "
+     "pass", _n7("O1", ["B0"], no_node=True), {"x1": NOBODY}, {"x1": "acceptance_other_binding"}),
+    ("n7_binding_of_another_key", "N7: the cited binding binds another key (M, not the grantee N): refused",
+     _n7("O1", ["B0"], other=True), {"x1": NOBODY}, {"x1": "acceptance_other_binding"}),
+]
+TWO_CASES += N7_CASES
+N7_PLANTS = ("acceptance_check_unread",)
+# A deputy under two standings (CIRISConstitution#218, in no issue): the node's edge s1 is its own act, at G0, on
+# O1's acceptance A0; the deputy C's act c1 stands on it (`via`) and names no acceptance. Optional: s1 carries
+# sub_delegation and C's onward edge s2 carries C2's act c2; the grant's end EG; a re-binding B1 of B0 to O2;
+# a second binding C0 to O2 beside B0; O1's receipts of c1 and s1.
+def _dep(sub=False, two=False, eg=False, b1=False, c_names_b1=False, qc=False, qs=False, c0=False):
+    rows = [{"id": "G0", "kind": "bundle", "signer": "count", "names": []}]
+    if c0:
+        rows.append({"id": "C0", "kind": "binding", "signer": "N", "node": "N", "names": [], "owner": "O2", "on": None})
+    rows += [{"id": "B0", "kind": "binding", "signer": "N", "node": "N", "names": [], "owner": "O1", "on": None},
+             {"id": "A0", "kind": "acceptance", "signer": "O1", "names": ["B0"], "on": "B0"},
+             dict({"id": "s1", "kind": "act", "signer": "N", "names": ["G0", "A0"], "head": "G0", "on": "A0"},
+                  **({"sub_delegation": True} if sub else {}))]
+    if b1:
+        rows.append({"id": "B1", "kind": "binding", "signer": "N", "node": "N", "names": ["B0"], "owner": "O2", "on": "B0"})
+    rows.append({"id": "c1", "kind": "act", "signer": "C", "names": ["G0", "s1"] + (["B1"] if c_names_b1 else []),
+                 "head": "G0", "on": None, "via": "s1"})
+    if two:
+        rows += [{"id": "s2", "kind": "act", "signer": "C", "names": ["G0", "s1"], "head": "G0", "on": None, "via": "s1"},
+                 {"id": "c2", "kind": "act", "signer": "C2", "names": ["G0", "s2"], "head": "G0", "on": None, "via": "s2"}]
+    if eg:
+        rows.append({"id": "EG", "kind": "end", "signer": "count", "names": ["G0"], "head": "G0"})
+    if qc:
+        rows.append({"id": "qc", "kind": "receipt", "signer": "O1", "names": ["c1"], "on": "c1"})
+    if qs:
+        rows.append({"id": "qs", "kind": "receipt", "signer": "O1", "names": ["s1"], "on": "s1"})
+    return rows
+
+
+DPIN = "CIRISConstitution#218, in no issue: a deputy under two standings: "
+O1_TT, O1_TF = {"O1": (T, T), "O2": (F, F)}, {"O1": (T, F), "O2": (F, F)}
+# (name, about, rows, {act: {owner: (counted, in_force)}}, {act: reason})
+DEPUTY_CASES = [
+    (DPIN + "depth one", "C's act on the node's edge, under a live binding: it counts for O1 and is in force",
+     _dep(), {"s1": O1_TT, "c1": O1_TT}, {"s1": "stands", "c1": "stands"}),
+    (DPIN + "depth two", "the edge carries sub-delegation; C's onward edge s2 and C2's act on it count for O1",
+     _dep(sub=True, two=True), {"s1": O1_TT, "c1": O1_TT, "s2": O1_TT, "c2": O1_TT},
+     {"s1": "stands", "c1": "stands", "s2": "stands", "c2": "stands"}),
+    (DPIN + "the gate", "the edge above s2 carries no sub-delegation: C2's act does not count (E6.no_sub)",
+     _dep(two=True), {"s1": O1_TT, "c1": O1_TT, "s2": O1_TT, "c2": NOBODY},
+     {"s1": "stands", "c1": "stands", "s2": "stands", "c2": "stands"}),
+    (DPIN + "the grant's end", "the count ends the grant: the edge and C's act count at G0 and are not in force",
+     _dep(eg=True), {"s1": O1_TF, "c1": O1_TF}, {"s1": "stands", "c1": "stands"}),
+    (DPIN + "a re-binding in the deputy act's past", "C's act names the re-binding of the node: it does not count "
+     "for the old owner (E4 under the binding); the edge before it counts and is not in force",
+     _dep(b1=True, c_names_b1=True), {"s1": O1_TF, "c1": NOBODY}, {"s1": "stands", "c1": "stands"}),
+    (DPIN + "a re-binding concurrent with it", "the re-binding held, not in C's act's past: it counts for O1 at its "
+     "head and is not in force", _dep(b1=True), {"s1": O1_TF, "c1": O1_TF}, {"s1": "stands", "c1": "stands"}),
+    (DPIN + "a re-binding concurrent with it, the old owner receipting the act only", "O1 receipts C's act: still "
+     "not in force, since its edge is not (E6 passes both bits down)",
+     _dep(b1=True, qc=True), {"s1": O1_TF, "c1": O1_TF}, {"s1": "stands", "c1": "stands"}),
+    (DPIN + "a re-binding concurrent with it, the old owner receipting the act and its edge", "O1 receipts both: "
+     "both are in force", _dep(b1=True, qc=True, qs=True), {"s1": O1_TT, "c1": O1_TT}, {"s1": "stands", "c1": "stands"}),
+    (DPIN + "two owners", "a second live binding to O2 beside B0: the edge, and so C's act, count for nobody",
+     _dep(c0=True), {"s1": NOBODY, "c1": NOBODY}, {"s1": "two_owners", "c1": "two_owners"}),
+]
+def _chain(n):
+    """The node's edge s1 and n onward edges, each a deputy's act on the one before, each carrying sub-delegation."""
+    rows = _dep(sub=True)[:-1]
+    prev = "s1"
+    for i in range(2, n + 2):
+        rows.append({"id": "s%d" % i, "kind": "act", "signer": "C%d" % i, "names": ["G0", prev], "head": "G0", "on": None,
+                     "via": prev, "sub_delegation": True})
+        prev = "s%d" % i
+    return rows
+
+
+DREV = "CIRISConstitution#218, in no issue: a deputy under two standings, review of #49: "
+_two_c = _dep(two=True)
+DEPUTY_CASES += [
+    (DREV + "a deputy naming the acceptance itself", "C2 signs an act on A0 with no via: a root-shaped act by a key "
+     "that is not the grantee stands on nothing (not_the_grantee); C2's act under its edge still fails E6.no_sub",
+     _two_c + [{"id": "c2x", "kind": "act", "signer": "C2", "names": ["G0", "A0"], "head": "G0", "on": "A0"}],
+     {"s1": O1_TT, "c1": O1_TT, "s2": O1_TT, "c2": NOBODY, "c2x": NOBODY},
+     {"s1": "stands", "c1": "stands", "s2": "stands", "c2": "stands", "c2x": "not_the_grantee"}),
+    (DREV + "a cycle of edges", "c1 on s3 and s3 on c1: a cycle names no acceptance; both stand on nothing",
+     _dep()[:-1] + [{"id": "c1", "kind": "act", "signer": "C", "names": ["G0"], "head": "G0", "on": None, "via": "s3"},
+                    {"id": "s3", "kind": "act", "signer": "C", "names": ["G0"], "head": "G0", "on": None, "via": "c1"}],
+     {"s1": O1_TT, "c1": NOBODY, "s3": NOBODY}, {"s1": "stands", "c1": "no_acceptance", "s3": "no_acceptance"}),
+    (DREV + "an edge not held", "C's act names an edge zz the rows do not hold: undecided, with zz the row to fetch",
+     _dep()[:-1] + [dict(_dep()[-1], via="zz", names=["G0", "zz"])], {"s1": O1_TT, "c1": NOBODY},
+     {"s1": "stands", "c1": "undecided"}),
+    (DREV + "two owners read on the root edge", "a rival binding C0 to O2, re-bound by EC in C's act's past but not "
+     "in the edge's: the edge has two owners, so the edge and the act under it count for nobody",
+     [r if r["id"] != "c1" else dict(r, names=r["names"] + ["EC"]) for r in _dep(c0=True)] +
+     [{"id": "EC", "kind": "binding", "signer": "N", "node": "N", "names": ["C0"], "owner": "O1", "on": "C0"}],
+     {"s1": NOBODY, "c1": NOBODY}, {"s1": "two_owners", "c1": "two_owners"}),
+    (DREV + "an edge that is no act", "C's act names the acceptance as its edge: a held row that is no act is no edge",
+     _dep()[:-1] + [dict(_dep()[-1], via="A0", names=["G0", "A0"])], {"s1": O1_TT, "c1": NOBODY},
+     {"s1": "stands", "c1": "edge_not_an_act"}),
+    (DREV + "a chain past the cap", "seven onward edges, each carrying sub-delegation: the walk stops at the cap's "
+     "next hop; the acts six and seven hops down count for nobody",
+     _chain(7), {"s1": O1_TT, "s2": O1_TT, "s3": O1_TT, "s4": O1_TT, "s5": O1_TT, "s6": O1_TT, "s7": NOBODY, "s8": NOBODY},
+     {"s1": "stands", "s2": "stands", "s3": "stands", "s4": "stands", "s5": "stands", "s6": "stands", "s7": "stands",
+      "s8": "too_deep"}),
+]
+DEPUTY_PLANTS = ("deputy_unread", "via_unpassed", "grantee_unread", "two_owners_on_act")
+
+
 ROW_KIND = {"G": ("bundle", "count"), "B": ("binding", None), "A": ("acceptance", None), "E": ("end", "count"),
             "x": ("act", "N")}
 # The one kind of difference between `judge` (a ledger per record, each act placed by its head alone) and
@@ -453,6 +641,7 @@ def build_rows(names, on, opt=None):
             row = {"id": i, "kind": kind, "signer": signer or OWNER[int(i[1])], "names": ns}
             if kind == "binding":
                 row["owner"] = OWNER[int(i[1])]
+                row["node"] = "N"                            # the binding's CWT sub: the key owned
                 row["on"] = ns[0] if ns else None
             elif kind == "acceptance":
                 row["on"] = ns[0] if ns else None
@@ -512,6 +701,38 @@ def check_cases():
         exp = {x: {o: {"counted": c, "in_force": f} for o, (c, f) in w.items()} for x, w in want.items()}
         if got != exp or {x: a["reason"] for x, a in ans.items()} != why:
             problems.append("case %s: the rule gives %s, expected %s, %s" % (name, ans, exp, why))
+    for name, _, rows, want, why in DEPUTY_CASES:
+        ans = chain_answers(rows)
+        got = per_owner(ans)
+        exp = {x: {o: {"counted": c, "in_force": f} for o, (c, f) in w.items()} for x, w in want.items()}
+        if got != exp or {x: a["reason"] for x, a in ans.items()} != why:
+            problems.append("case %s: the rule gives %s, expected %s, %s" % (name, ans, exp, why))
+        rev = chain_answers(list(reversed(rows)))
+        if rev != ans:
+            problems.append("case %s: the rows in reverse give %s" % (name, rev))
+    for plant in N7_PLANTS:
+        PLANT.add(plant)
+        try:
+            hit = [n for n, _, rows, want, why in N7_CASES
+                   if per_owner(chain_answers(rows)) != {x: {o: {"counted": c, "in_force": f} for o, (c, f) in w.items()}
+                                                         for x, w in want.items()}
+                   or {x: a["reason"] for x, a in chain_answers(rows).items()} != why]
+        finally:
+            PLANT.discard(plant)
+        if not hit:
+            problems.append("plant %s not caught by an N7 case" % plant)
+    for plant in DEPUTY_PLANTS:
+        PLANT.add(plant)
+        try:
+            def differs(rows, want, why):
+                ans = chain_answers(rows)
+                return per_owner(ans) != {x: {o: {"counted": c, "in_force": f} for o, (c, f) in w.items()}
+                                          for x, w in want.items()} or {x: a["reason"] for x, a in ans.items()} != why
+            hit = [n for n, _, rows, want, why in DEPUTY_CASES if differs(rows, want, why)]
+        finally:
+            PLANT.discard(plant)
+        if not hit:
+            problems.append("plant %s not caught by a deputy case" % plant)
     for case in CASES:
         name, _, chain, extra, named, want = case[:6]
         opt = case[6] if len(case) > 6 else {}
@@ -540,7 +761,7 @@ def fixture():
         answers, why = case_answers(case)
         cases.append({"name": name, "about": about, "rows": rows, "reader_acks": list(opt.get("acks", [])),
                       "answers": answers, "why": why})
-    for name, about, rows, _, _ in TWO_CASES:
+    for name, about, rows, _, _ in TWO_CASES + DEPUTY_CASES:
         ans = chain_answers(rows)
         cases.append({"name": name, "about": about, "rows": rows, "reader_acks": [], "answers": per_owner(ans),
                       "why": {x: {k: a[k] for k in ("reason", "binding", "grant", "under")} for x, a in ans.items()}})
@@ -554,13 +775,13 @@ def fixture():
                     "first owner's receipt of x1; an act names its bundle version, the row it stands on if any, "
                     "and its signer's previous act. Beside `names`, a row states what a rule reads of it: an "
                     "act and the end their `head` (the bundle version), an act the row it stands `on`, an "
-                    "acceptance the binding it is made `on`, a binding its `owner` and the binding it re-binds "
+                    "acceptance the binding it is made under (`cites`, else `on`: exactly one, the grantee's binding its signer owns, live at it, N7), a binding its `owner` and the binding it re-binds "
                     "(`on`), a receipt the act it is `on`",
             "why": "per act: `reason` is `stands` (the act names an acceptance its binding's owner signed; "
                    "`binding` is that binding, `grant` and `under` the conferral-end rules that decide it "
                    "under the grant and under the binding) or why it counts for nobody: `no_acceptance`, "
-                   "`names_binding`, `not_an_acceptance`, `acceptance_names_no_binding`, "
-                   "`not_the_owners_acceptance`, `two_owners` (a second live binding of the node to another owner, "
+                   "`names_binding`, `not_an_acceptance`, "
+                   "`acceptance_other_binding` (N7: the acceptance cites no owner-binding of the grantee's key, or cites two, or the one it cites is ended or is another owner's), `two_owners` (a second live binding of the node to another owner, "
                    "concurrent with the one the acceptance names and not re-bound in the act's past)",
             "cases": cases}
 
