@@ -15,7 +15,7 @@ One trait, [`Row`](src/lib.rs), and for each answer persist asks, the spec trait
 |---|---|---|
 | `Row` | `Id` = `persist_row_hash` (or the `RowId([u8; 32])` of KERNEL_SEAMS §5.2); `Key` = key id; `names()` = every digest the row's signed bytes name; `signer()` = `attesting_key_id` | `Attestation` (`federation/types.rs:1632`): `persist_row_hash` `:1669`, `attesting_key_id` `:1636`; the named digests are `references_attestation_id` (`federation/precedence.rs:71`), `prev_head_digest` and `charter_digest` on a group version (`federation/types.rs:3191`, `:3200`) |
 | `seat::SeatRow` | the kind (offer, accept, withdraw, unseat, cosign, ballot, decline, ack), `to`, `scope`, `obj`, `conf`, `under`, `cosigners`, `subjects`, `head`, `policy` | `attestation_type` `:1642`; `subject_key_ids` `:1684`; `additional_scrubs` (verified cosignatures) `:1768`; the body members the family's grammar names |
-| `cut::CutSpec` | the slots a row is on and cuts, and what it says | the family tables (`family_model.json`); the slot of a seat is `(seat, key, scope, object)` |
+| `cut::CutSpec` | the slots a row is on and cuts, and what it says | `seat::SeatCut` (0.5.1) for seat and window rows: the signer's key slot; an offer (a merge included) on `(seat, key, scope, object)` of each key it seats, an acceptance stating its scope and object on its own; an unseat cuts each seat it ends and says it is out; a plain window opener on its own window slot, an answer on its opener's, a landing cuts it and says its word; `need` the row's, one where it states none; a cosign is a voice of the cut whose `content` its `of` names. Wrap it to supply `key_view` and `trust_root` (the store's readings) |
 | `window::WindowRow` | the opener's window name, an answer's word, a landing's receipt and its signer's own instant | the window families; the instant is the signed `asserted_at` of one signer, compared only with that signer's own (`:1647`) |
 | `key_end::KeyEndRow` | a key record's `valid_from`, `valid_until`, the old key of a rotation and the signatures it carries | `KeyRecord` (`federation/types.rs:1343`): `valid_from` `:1362`, `valid_until` `:1365`, `identity_type` `:1358` (persist maps it to `EndRule`) |
 | `head::Entry` | the header a rule reads: kind, head, act, members and count of a roster version, a cut's signatures, a window's length and first-held instant, the duties that pin bytes | the same rows, plus `first_held_instant` (`federation/attestation_admit.rs:98`) for an opener |
@@ -387,8 +387,12 @@ gives the `SeatLaw` cells the tables state, from the acts table's rows (`ActsRow
 and the policy table's `protocols.kinds` (`ProtocolRow`): `policy` (each family's count from its `enact_rule`, the
 text's count for `duty_confer`, `duty_withdraw`, `moderation_overturn` and `moderator_recall`, and `P:{kind}` per
 protocol), `acts` (every word read by its `from_word`; an unknown word, a second row for one act, scope and kind, or
-a policy with no row is refused) and `removal_floor` (`community_remove`'s floor voices). The rest of `SeatLaw`
-(duties, holds, confers, ends, final scopes, roster seats, depth, kinds) is the text's and stays the caller's. The
+a policy with no row is refused) and `removal_floor` (`community_remove`'s floor voices), over the rest of
+`SeatLaw` (duties, holds, confers, ends, final scopes, roster seats, depth, kinds), which the text states and no table
+carries: `tables::seat_law_text()` (0.5.1), the values every fixture's law carries. A caller authors no cell of the law.
+**Build the seat law with `tables::law_from_tables` (all eleven cells) and pass `seat::SeatCut` as the cut spec for
+seat and window rows; `trust_root()` and `key_view()` stay yours** (wrap `SeatCut` to supply them: they are your
+store's readings). The
 acts table names the window acts (`moderation_fallback`, `halt_confirm`, `poll`), but in this tag nothing reads that
 binding for a window unless the caller asks: `window::rule` and `window::outcome` take the opener's `window()` name
 through the caller's lookup, as before. `window::rule_bound` and `window::outcome_bound` (and `window::rule_bound_why`, which tells a row that waits from

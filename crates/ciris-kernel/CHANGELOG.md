@@ -13,6 +13,20 @@ instants are seconds: 1). Tests: 86 400 at 1 000 gives 86 400 000, an overflow i
 `spec_from_policy` with millisecond instants is not closed by a landing 86 400 ms after its receipt and is closed by
 one 86 400 000 ms after it; a plant drops the multiply.
 
+**Added: the whole seat law and the seat cut from the crate** (persist's A4, A5: a caller authors no rule table;
+additive). Build the law with `tables::law_from_tables` (all eleven cells) and pass `seat::SeatCut` as the cut spec
+for seat and window rows; `trust_root()` and `key_view()` stay the caller's.
+`tables::seat_law_text()` gives the eight cells the text states and no table carries (depth, duties, holds, confers,
+ends, final scopes, roster seats, kinds), the values every fixture's law carries, and `tables::law_from_tables` now
+builds the whole law on it. `seat::SeatCut` is the cut over seat and window rows (`CutSpec` for every `WindowRow`; its
+slots `seat::SeatSlot`, its sayings `seat::SeatSay`), equal to the tests' `DictCut` over every row of `seat.json`,
+`tables.json` and `window_bound.json` (the reference's own hand-built rows of no wire kind set apart). Plants: one per
+law cell, one per cut method. An answer is on its opener's window slot, so a landing voids a concurrent answer under
+the cut (`window.py`: the landing is a cut on the opener's slot); read both ways over every lone removal of
+`check_agent_removal`, no conclusion, roster or window outcome differs, only that answer's cut status. **The
+pinned-tables case**: `law_from_tables` and `spec_from_policy` over the vendored bytes (sha256 checked) give the
+eight window tables, `accord_halt` refused `Local`.
+
 **The Constitution re-pinned at `v1.0-rc23-pre2`** (`rc23` `13e13bf`). One cell moved: the ownership family's
 placement is `self_collective | targeted_family | targeted_room | commons` and follows no row (the departure reason
 that hung on it is gone). `data/family_model.json` sha256 `ac2716ae1de3b4e2e36c5f04000ea41fdcac90f53c4918b5ea25ec7a7ff3101f`
