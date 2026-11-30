@@ -388,7 +388,10 @@ text's count for `duty_confer`, `duty_withdraw`, `moderation_overturn` and `mode
 protocol), `acts` (every word read by its `from_word`; an unknown word, a second row for one act, scope and kind, or
 a policy with no row is refused) and `removal_floor` (`community_remove`'s floor voices), over the rest of
 `SeatLaw` (duties, holds, confers, ends, final scopes, roster seats, depth, kinds), which the text states and no table
-carries: `tables::seat_law_text()` (0.5.1), the values every fixture's law carries. A caller authors no cell of the law. The
+carries: `tables::seat_law_text()` (0.5.1), the values every fixture's law carries. A caller authors no cell of the law.
+**Build the seat law with `tables::law_from_tables` (all eleven cells) and pass `seat::SeatCut` as the cut spec for
+seat and window rows; `trust_root()` and `key_view()` stay yours** (wrap `SeatCut` to supply them: they are your
+store's readings). The
 acts table names the window acts (`moderation_fallback`, `halt_confirm`, `poll`), but in this tag nothing reads that
 binding for a window unless the caller asks: `window::rule` and `window::outcome` take the opener's `window()` name
 through the caller's lookup, as before. `window::rule_bound` and `window::outcome_bound` (and `window::rule_bound_why`, which tells a row that waits from
