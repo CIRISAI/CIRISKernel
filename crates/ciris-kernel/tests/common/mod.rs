@@ -791,7 +791,9 @@ impl WindowRow for TRow {
 impl KeyEndRow for TRow {
     type T = i64;
     fn record(&self) -> Option<Record<'_, String, i64>> {
-        if self.kind != "rec" {
+        // a key record: a `rec` row, or a row of another kind marked `record` that carries a key record too (a genesis
+        // key's first key:record presented as its self roster's founding row, one crate row in both lanes)
+        if self.kind != "rec" && !self.f("record").is_some_and(|x| x.b()) {
             return None;
         }
         Some(Record {
