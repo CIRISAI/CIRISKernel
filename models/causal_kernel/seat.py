@@ -1300,13 +1300,14 @@ def _protocol_part(r, by, need, weights):
 
 
 def shape_word(r, a, pols):
-    """The word a `row`-choice act's row takes from its shape where it states none, or None (it must state one): a
+    """The word a `row`-choice act's row takes from its shape, whatever it states, or None (it states its word): a
     counted admission of a member or an agent over a community (act_of's (admit, member|agent, community)), not a
-    merge and no landing, is the counted widening, cosigned_act where the acts row lists it (the ruling of 2026-11-30:
-    the policy word of a community admission is resolved from the row's shape; no store states a word). Every other
-    row act of the table (an affiliation's two paths) still states its word."""
+    merge and no landing, is the counted widening, cosigned_act where the acts row lists it (the rulings of 2026-11-30:
+    the policy word of a community admission is resolved from the row's shape; no store states a word, and a stated
+    one is no input). A merge is read by merge_concludes (under the protocol too). Every other row act of the table
+    (an affiliation's two paths) still states its word."""
     if a is None or a[0] != "admit" or a[1] not in ("member", "agent") or a[2] != "community": return None
-    if r.get("merge") or r.get("landing") is not None: return None
+    if r.get("merge") or tuple(r.get("to", ())) == ("__merge__",) or r.get("landing") is not None: return None
     return "cosigned_act" if "cosigned_act" in pols else None
 
 
@@ -1338,12 +1339,16 @@ def in_force(r, by):
             if stated not in (None, pols[0]) and "stated_policy_free" not in MUT: return REFUSED
             word = pols[0]
         else:
-            # the row's shape says the path (the ruling of 2026-11-30, CC 3.1.3.2 "The rule", CC 4.5.13): a counted
-            # community admission states no word and is counted under its room's declared protocol (cosigned_act);
-            # "the count that enacts it is the protocol's". The window path (community_invite) is a landing, which no
-            # counted row is (MUTATION row_word_required: the row must state the word, as before)
-            if stated is None and shape_word(r, a, pols) is not None and "row_word_required" not in MUT:
-                stated = shape_word(r, a, pols)
+            # the row's shape says the path (the rulings of 2026-11-30, CC 3.1.3.2 "The rule", CC 4.5.13): a counted
+            # community admission is counted under its room's declared protocol (cosigned_act), "the count that
+            # enacts it is the protocol's", whichever listed word it states: a stated community_invite is no input
+            # there (MUTATION stated_word_read: a stated listed word is read, as 0.5.x read it); a word the act may not
+            # take still concludes nothing (below). The window path (community_invite) is a landing, which no counted
+            # row is (MUTATION row_word_required: a row stating none concludes nothing)
+            sw = shape_word(r, a, pols)
+            if sw is not None and (stated is None and "row_word_required" not in MUT or
+                                   stated in pols and "stated_word_read" not in MUT):
+                stated = sw
             if stated not in pols and "stated_policy_free" not in MUT: return REFUSED
             word = stated
             # an affiliation's choice between its two paths (affiliation_path), read over the row's own past

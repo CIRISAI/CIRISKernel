@@ -1237,6 +1237,8 @@ plant "with no acts table a removal takes no floor" src/seat.rs 'return Ok(alloc
 # merge_two_thirds)
 plant "a merge counted as two thirds, not under the protocol" src/seat.rs 'r.merge().then_some("cosigned_act")' 'r.merge().then_some("community_invite")'
 plant "the removal floor read as one voice" src/seat.rs '.filter(|k| c.members.contains(*k) && !c.to.contains(k)).count() >= floor' '.filter(|k| c.members.contains(*k) && !c.to.contains(k)).count() >= floor.min(1)'
+# a stated word is no input on a counted widening (the rulings of 2026-11-30; check_acts.py's stated_word_read)
+plant "a stated community_invite read on a counted widening" src/seat.rs 'if stated.is_none_or(|s| pols.iter().any(|p| p == s)) {' 'if stated.is_none() {'
 plant_run "a conformance run that never reports"          tests/trust.rs 'report("trust walk, TrustSet.lean worked world", n, 0);' 'let _ = ("trust walk, TrustSet.lean worked world", n, 0);'
 if [ "$n" -eq 1 ]; then
   echo "ciris-kernel plants: $caught of $total caught"

@@ -2,6 +2,22 @@
 
 ## [Unreleased]
 
+**A stated word is no input on a counted widening** (the rulings of 2026-11-30, CC 3.1.3.2 "The rule", CC 4.5.13). A
+counted admission of a `member` or `agent` seat over a community (not a merge, no window landing) is counted under
+`cosigned_act`, the room's declared protocol, whichever listed word it states: a stated `community_invite` no longer
+counts it as two thirds of the roster. A word the act may not take still concludes nothing; with no acts table
+(`SeatLaw::acts` `None`) the row's own word is read, as before.
+- Answers (`count_shape_moves.py base` against the fixtures at bcb9a08): `seat.json` nine scenarios, `roster_change.json`
+  two cases, `roster_merge.json` one; every one is an admission in a majority room that now concludes (three of five,
+  four of seven), or a reader's fold that now seats the member it admits. In the reference's checks the cases that
+  pinned the old reading are restated: `check_acts.py` (a stated `community_invite`, three of five, now admits),
+  `check_count_heads.py` (an invitation counted by three of five now counts; the settled pair's act is by three of
+  five, C's voice still needed; a new case, two of five, short), `check_key_person.py` (KP5: AG, m2, m3 are two of
+  five), `check_roster_merge.py` and `check_roster_change.py` (the cheap tip: H is seated in a reader's fold before
+  the merge).
+- Plants: `stated_word_read` in the reference; one in the crate. `body_from_row`'s case is an accord's standing act
+  now (the admission it used is read under the protocol, whose body `protocol_part` checks).
+
 **A roster merge is counted under the room's protocol** (CC 3.1.3 `group:roster`: a roster version is "cosigned
 under the group's consensus_protocol"; ruled 2026-11-30). A merge states no policy; each named tip counted it as
 `community_invite` (at least two thirds of that tip's members) and now counts it as `cosigned_act`, the room's

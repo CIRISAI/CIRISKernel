@@ -101,8 +101,10 @@ CASES = [
      None, {"m": F}, set(ALL), None, None),
     ("nor one adding Z", PART + [M(members=ALL + ("Z",))], None, {"m": F}, set(ALL), None, None),
     ("a cheap tip that removed A and B (C..F at aG) is not mergeable without the honest tip's count: C..F alone are "
-     "four of x1's eight", CHEAP4 + [M("mc", ("cr2", "x1"), tuple("CDEFGH"), tuple("CDEF"))], None, {"mc": F},
-     set("CDEFG"), None, None),
+     "four of x1's eight. A reader with no row folds the two tips: x1's admission of H, by A..E, is three (C, D, E) of "
+     "the five members common to both, a majority of the room's protocol, so H is seated",
+     CHEAP4 + [M("mc", ("cr2", "x1"), tuple("CDEFGH"), tuple("CDEF"))], None, {"mc": F},
+     set("CDEFGH"), None, None),
     ("with x1's count too (A B C D E F G H sign; A and B, removed on cr2, are voices on x1 only): it concludes, and "
      "the removed stay removed", CHEAP + [M("mc", ("cr2", "x1"), tuple("CDEFGH"), tuple("ABCDEFGH"))], None,
      {"mc": T}, set("CDEFGH"), None, None),

@@ -24,6 +24,8 @@ Planted breaks, each of which must change a case's answer:
     stated_policy_free  a row's stated policy is not held to its act's rows (a fixed act's, or the row's choice)
     row_word_required   a community admission stating no word concludes nothing: its shape is not read (the ruling
                         of 2026-11-30: a counted widening is cosigned_act)
+    stated_word_read    a community admission stating community_invite is counted as two thirds: the stated word is
+                        read, not the shape (the rulings of 2026-11-30: it is no input)
     protocol_unread     a protocol row (cosigned_act, community_remove) is counted as a row-declared threshold
     gate_reads_stated   the duty gate reads the stated policy, not the one in force (step 4)
     subkind_unread      a community record's cohort_subkind is not read: no infrastructure community
@@ -463,8 +465,9 @@ CONCLUDE = [
      [GMJ, grp("r", "offer", "E", "member", None, cosigners=("B", "C", "E"))], "r", True, False),
     ("the shape's word is the protocol, not two thirds: of five (majority), A, B and C admit F stating no word",
      [GM5, grp("r", "offer", "F", "member", None, cosigners=("B", "C", "F"))], "r", True, False),
-    ("and stating community_invite, the same three of five are short of two thirds",
-     [GM5, grp("r", "offer", "F", "member", "community_invite", cosigners=("B", "C", "F"))], "r", False, False),
+    ("and stating community_invite, the word is no input (the rulings of 2026-11-30): the same three of five admit "
+     "under the room's protocol; with no acts table the word is read, and three of five are short of two thirds",
+     [GM5, grp("r", "offer", "F", "member", "community_invite", cosigners=("B", "C", "F"))], "r", True, False),
     ("an agent's admission stating no word is the room's protocol too: A, B and C of five",
      [GM5, grp("r", "offer", "Z", "agent", None, cosigners=("B", "C", "Z"))], "r", True, False),
     ("an admission stating no word where the record declares no protocol concludes nothing",
@@ -780,6 +783,13 @@ CONCLUDE = [
      [GA, ST.offer("so", "h1", "h1", "solo", OBJ, "self", ("g",)),
       grp("r", "offer", "X", "holder", "accord_majority", heads=("so",), signer="h1", counted="solo", cosigners=("X",))],
      "r", False, False),
+    # (the admission above is read under the room's protocol now, its body checked there (protocol_body_free); this
+    # one keeps the act's own body read by in_force: an accord's standing act counts its holders)
+    ("an accord's standing act counted over `infra` (A2, granted infra by h1 and h2) seats nobody: the act counts the "
+     "holders, and A2 is none",
+     [GA_, grp("gi", "offer", "A2", "infra", "accord_majority", signer="h1", counted="holder", cosigners=("h2", "A2")),
+      grp("r", "offer", "X", "holder", "accord_majority", heads=("gi",), signer="A2", counted="infra", cosigners=("X",))],
+     "r", False, True),
     ("and h1 and h2, counted over the holders, do", [GA, grp("r", "offer", "X", "holder", "accord_majority", signer="h1",
                                                             counted="holder", cosigners=("h2", "X"))], "r", True, True),
     ("an admission to g counted over another room (A's own, h) concludes nothing (its heads are h's, too)",
@@ -1167,7 +1177,7 @@ def founder_answers(plant=None):
         return out
 
 PLANTS = ("confirmation_one_voice", "confirmation_no_act", "purge_unread", "lift_unread", "election_unread", "recall_by_policy", "kind_unread", "key_kind_unread", "detect_unread",
-          "binding_off", "stated_policy_free", "row_word_required", "protocol_unread", "gate_reads_stated",
+          "binding_off", "stated_policy_free", "row_word_required", "stated_word_read", "protocol_unread", "gate_reads_stated",
           "subkind_unread", "amendment_unread", "record_unread", "regime_unread",
           "regime_stated", "protocol_set_open", "row_need", "protocol_body_free", "disagreeing_first", "any_amendment",
           "record_by_founding", "body_free", "kind_partial", "election_any_duty", "node_consent_asked",
