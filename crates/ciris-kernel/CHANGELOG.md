@@ -1,6 +1,11 @@
 # Changelog — ciris-kernel
 
-## [Unreleased]
+## [0.5.4]
+
+**What 0.5.4 is.** A point release that gives another node's route row a placement, so routes replicate past the
+hello: an identity occurrence that states no scope follows its owner's bindings, as a set of cohorts
+(`audience::place_occurrence`). Additive: `place` and `audiences` are unchanged, every new trait method has a default,
+and no existing `audience.json` answer moves. The Constitution pin stays `v1.0-rc23-pre2`. Rulings of 2026-11-30.
 
 **Added: an identity occurrence follows its bindings** (CC 5.4.6, rc23 `part_5_transport_substrate.md:1115`: "An
 identity occurrence is placed at the cohorts its owner's bindings are placed at. That is `self`, each group the owner
@@ -54,6 +59,20 @@ roster at the row's head, was refused `named_outside_audience` and is now placed
 has such a row (the 91 cases and 945 generated answers of 0.5.3 and the `occurrence` member are byte-identical).
 Reference: three cases (`PRODUCER_CASES`), the planted break `producer_person_checked`; one crate plant, and the two
 plants on the check's line retargeted.
+
+### Limits that stay in 0.5.4
+
+- **The seat lane counts a 2/3 enact fraction as at least 2/3** where the text and the pinned table say strictly
+  more (they differ only where 3 divides the base: `default_content`, `default_standing`, `default_irreversible`,
+  `community_invite`). A defect in every 0.5.x so far; the fix follows with the fixtures restated.
+- **A counted community admission or removal must still be presented with its policy word**, and a roster merge
+  that states none is counted at 2/3, not under the room's protocol.
+- **The floor of two on a community removal depends on the law's table cell** (present in `law_from_tables`): a law
+  built by hand or from the text alone has none.
+- **A binding or occurrence held only from a contact envelope must not be passed to `place_occurrence`**: the crate
+  cannot tell how a store came to hold a row.
+- **Every limit of 0.5.3 below still stands** but the occurrence's placement and the producer written as its person.
+- **Planted breaks.** The crate's planted-break run was not run for this release.
 
 ## [0.5.3]
 
