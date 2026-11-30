@@ -2726,6 +2726,8 @@ class Seats:
         # void_cuts_in_roster: they do)
         if roster and "void_cuts_in_roster" not in MUT:
             L = L | roster_void(S)
+        # the changes that name a void one as a head and are rescued count, without it (the head rules)
+        RV, RR = (roster_void(S), roster_rescued(S)) if roster and "void_cuts_in_roster" not in MUT else (frozenset(), frozenset())
         self.cut = C = CUT.Cut(S, without=L)
         Cs = S.Cs
         # one view of a seat end (r104): a lay-down behind the reader's line ends no seat in its roster, as it is no
@@ -2755,7 +2757,7 @@ class Seats:
         off_ended = lambda o, k, sc: any(tgt(w, o) and (w["signer"] == k or (w["signer"] not in o["to"] and o["conf"] != "group" and not eq(o)))
                                          and (w.get("scope") in (None, sc) or "scope_unread" in MUT) and not late(w, o) for w in wd)
         # (MUTATION line_void_unlisted: the acts of the first pass not listed as void)
-        self.stale = V = (frozenset() if "line_void_unlisted" in MUT else L) | CP.void(S, C, own, checkpoint)     # counted acts built on one that does not count, or behind the reader's line
+        self.stale = V = (frozenset() if "line_void_unlisted" in MUT else L) | CP.void(S, C, own, checkpoint, rescued=RR, void_heads=RV)     # counted acts built on one that does not count (unless rescued), or behind the reader's line
         if "merge_revives" in MUT:      # MUTATION: a roster merge revives the voided rows in its past
             V = self.stale = frozenset(v for v in V if not any(is_merge(m) and v in S.anc[m["id"]] for m in S.Cs))
         # the election's seatings that do not stand (C4, C5): read over the concluded rows, as the fold at tips is
@@ -3869,8 +3871,22 @@ def void_changes(r, P):
                      either side included, neither is void: depth decides nothing; MUTATION t_unread: a self-forked
                      change is void; MUTATION fork_by_depth: the S' form, void unless a change it is behind is
                      self-forked too
-        built on     a counted change naming a void head is void, but a merge of both lines."""
-    if not P or "self_fork_unread" in MUT: return frozenset()
+        built on     a counted change naming a void head is void with it, unless RESCUED (the head rules, ruled
+                     2026-11-30): a voice of it never voiced a self-forked change, signed only one side, and was a
+                     member at its heads (rescued_changes). Naming a void change as a head adopts nothing: a rescued
+                     change counts without it. (MUTATION rescue_unread: a change built on a void one is void, every
+                     one; MUTATION rescue_by_merge: rescued where it is a merge of both lines, the reading before)"""
+    return _void_memo(r, P)[0]
+
+
+def rescued_changes(r, P):
+    """The counted changes over r's object in r's past P that name a void change as a head and are rescued (see
+    void_changes): they count, without the void change."""
+    return _void_memo(r, P)[1]
+
+
+def _void_memo(r, P):
+    if not P or "self_fork_unread" in MUT: return frozenset(), frozenset()
     key = (r["id"], r.get("obj"), frozenset(id(q) for q in P), frozenset(MUT) | frozenset(CP.MUT), id(KEY_VIEW[-1]), _RVOID[-1])
     got = _VOID_MEMO.get(key)
     if got is None:
@@ -3885,7 +3901,7 @@ def _void_changes(r, P):
     S = CK.State(list(P), {q["id"]: True for q in P})
     obj = r["obj"]
     acts = CP.counted_acts(S, obj)
-    if not acts: return frozenset()
+    if not acts: return frozenset(), frozenset()
     past = lambda a, b: a in S.anc.get(b, ())
     info = {}
     for q in acts:
@@ -3907,18 +3923,55 @@ def _void_changes(r, P):
         v = info[q["id"]][0]
         return bool(v) and all(forked_by(q, k) for k in v)
     out = {q["id"] for q in acts if forked(q)}
-    if not out: return frozenset()
+    if not out: return frozenset(), frozenset()
     if "fork_by_depth" in MUT:
         # the S' form (MUTATION): a self-forked change is void unless a change it is behind is self-forked too, so the
         # side with the longer chain wins where the same voices signed both
         tv = {i for i in out if not any(c["id"] in out for c in acts if CP.behind(S, S.by[i], c))}
     else:
         tv = {i for i in out if t_void(S, P, obj, acts, past, info, S.by[i], out)}
-    # a change built on a void one is void, but a merge of both lines (a change the void one is behind in its past
-    # too), which reads its count without the void change, as any counting row does
+    # a change built on a void one is void with it, unless rescued: a voice of it (a counted voice, a member at its
+    # heads) never voiced a self-forked change and signed only one side of the fork (the void change and what is built
+    # on it; the changes it is behind and what is built on them, without it in their past). It then counts without
+    # the void change, as any counting row reads its count
     line = {i: [c["id"] for c in acts if c["id"] != i and not past(i, c["id"]) and CP.behind(S, S.by[i], c)] for i in tv}
     merge = lambda b: any(past(f, b["id"]) and any(past(c, b["id"]) for c in line[f]) for f in tv)
-    return frozenset(_built_closure(acts, tv, merge))
+    forked_voices = frozenset(k for q in out for k in info[q][0])
+
+    def side(k, f, b):
+        """The sides of f's fork k signed by a counted voice, b (the row judged) apart: 1 f's (f and what is built on
+        it), 2 the other (the changes f is behind and what is built on them); a merge of both lines is on neither."""
+        got = set()
+        for x in acts:
+            if x["id"] == b["id"] or k not in info[x["id"]][0]: continue
+            on_f = x["id"] == f or past(f, x["id"])
+            on_other = any(x["id"] == c or past(c, x["id"]) for c in line[f])
+            if on_f and not on_other: got.add(1)
+            elif on_other and not on_f: got.add(2)
+        return got
+
+    def rescued(b):
+        if "rescue_unread" in MUT: return False
+        if "rescue_by_merge" in MUT: return merge(b)
+        forks = [f for f in tv if past(f, b["id"])]
+        # a member at its heads read without the void changes and what is built on them (naming a void change as a
+        # head adopts nothing: a seat it gives is no standing for the rescue; MUTATION rescue_reads_void_seats)
+        if "rescue_reads_void_seats" in MUT:
+            ks = info[b["id"]][0]
+        else:
+            gone = lambda x: any(x == f or past(f, x) for f in forks)
+            bP = [x for x in P if past(x["id"], b["id"]) and not gone(x["id"])]
+            heads = tuple(h for h in b["head"] if not gone(h))
+            # a member of the body the row counts (`counted`: a duty withdrawal's duty holders) at those heads
+            ks = voices(b, bP) & members_at(bP, past, obj, heads, b.get("counted", "member")) if heads else frozenset()
+        return any(k not in forked_voices and all(len(side(k, f, b)) < 2 for f in forks) for k in ks)
+    keep = set()
+    def stop(b):
+        if rescued(b):
+            keep.add(b["id"])
+            return True
+        return False
+    return frozenset(_built_closure(acts, tv, stop)), frozenset(keep)
 
 
 def _tuple(x):
@@ -4007,6 +4060,19 @@ def roster_void(S):
     try:
         for obj in sorted({r["obj"] for r in S.Cs if CP.is_counted_act(r, r.get("obj"))}, key=str):
             out |= void_changes({"id": ("roster", obj), "obj": obj, "kind": "roster"}, S.Cs)
+    finally:
+        _RVOID.pop()
+    return frozenset(out)
+
+
+def roster_rescued(S):
+    """The changes S'' rescues over the rows S holds (rescued_changes), for each room a counted act is over: they name
+    a void change as a head and count without it."""
+    out = set()
+    _RVOID.append(frozenset(getattr(S, "_rvoid", frozenset())))
+    try:
+        for obj in sorted({r["obj"] for r in S.Cs if CP.is_counted_act(r, r.get("obj"))}, key=str):
+            out |= rescued_changes({"id": ("roster", obj), "obj": obj, "kind": "roster"}, S.Cs)
     finally:
         _RVOID.pop()
     return frozenset(out)
@@ -4687,27 +4753,63 @@ def voices(r, P, past=None):
     return v - disputed
 
 
+def cut_threshold(r, P, M):
+    """(t, n) for counted row r over its concluded past P, M the members at its heads; None where no t is read. CC 2.7.3,
+    2.7.5, 2.7.7 rule 6: an act is settled "once n - t + 1 of the n members there have given receipts, where t can cut
+    it": t is the size of the count that can cut it, read from the rule that governs it, the policy in force
+    (in_force: the shape's, as the count reads it; the rulings of 2026-11-30: a counted widening's stated word is no
+    input) over the base that count reads (n: the members at its heads, less the key a recall or a removal under the
+    room's protocol removes). A fraction: the least yes it meets over n (strictly more where it is strict); a
+    declared quorum: the record's m; unanimous: n; and never fewer than the floor of two in a community. No t (never
+    final): a weighted count (a sum, not a count of members), a declared need a row states itself, a duty holders',
+    a lift's or a ranked count, and a row refused its policy. Joined policies (a change of the record): the largest t.
+    (MUTATION final_reads_stated: t from the row's stated word, as 0.5.x read it)"""
+    by = {q["id"]: q for q in P}
+    if "final_reads_stated" in MUT:
+        kind = K.rule(POLICY, r.get("policy"), ("unknown", 0, 0))[0]
+        if kind == "declared": return None
+        base = M - set(r["to"]) if kind == "recall" else M
+        t = next((y for y in range(len(base) + 1) if met(r.get("policy"), y, len(base))), None)
+        return None if t is None else (t, len(base))
+    f = in_force(r, by)
+    if f is REFUSED: return None
+    parts = f["all"] if "all" in f else [f]
+    first = K.rule(POLICY, parts[0]["policy"], ("unknown", 0, 0))[0]
+    base = M - set(r["to"]) if first == "recall" or parts[0].get("base_excludes_target") else M
+    n = len(base)
+    ts = []
+    for g in parts:
+        k = K.rule(POLICY, g["policy"], ("unknown", 0, 0))[0]
+        if k == "declared": t = g.get("need") if g["policy"] == "P:quorum" else None
+        elif k == "unanimous": t = n
+        elif k in ("strict", "atleast", "strictfloor", "recall", "one"):
+            t = next((y for y in range(n + 1) if met(g["policy"], y, n, None)), None)
+        else: t = None
+        if t is None: return None
+        ts.append(t)
+    t = max(ts)
+    if kind_of(by, r.get("obj")) == "community": t = max(t, FLOOR_TWO)
+    return t, n
+
+
 def final_by_ack(S, fid, KS=None, roster=frozenset()):
     """Counted act fid is FINAL BY ACKNOWLEDGEMENT in S: it concluded as a count (its own count met: not a lone act,
     whose receipts are E8's), and CLEAN receipts (`ack` rows of it, `of`) from n - t + 1 of the n members at its
-    heads are held, t the least yes its policy meets at n (purge.py's settled, `ack_blocking_quorum`). S is the rows
+    heads are held, t the count that can cut it (cut_threshold: the policy in force, as the count reads it). S is the rows
     as they concluded with NO key view (the finality spec carries none: a final act is not reopened by a later cut).
     A receipt is clean only where (KS, the key lane with the seat rows in one causal order) its signer's key stands
     at it by the plain end rule, and no end of a key the count's voices are and no cut of the act are in its past
-    (MUTATION receipt_unclean_counts). A `declared` need is never final by acknowledgement (no t is read from the
-    row's own word); a recall's t is read at its own base, less the holder it recalls."""
+    (MUTATION receipt_unclean_counts)."""
     f = S.by.get(fid)
     if f is None or not S.C.get(fid) or f["kind"] not in ("offer", "unseat") or f.get("conf") != "group": return False
     P = [q for q in S.Cs if q["id"] in S.anc[fid]]
     past = lambda a, b: a in S.anc.get(b, ())
     if not count_met(f, P, past): return False
-    kind = K.rule(POLICY, f.get("policy"), ("unknown", 0, 0))[0]
-    if kind == "declared": return False
     M = members_at(P, past, f["obj"], f.get("head", ()), "member")
-    base = M - set(f["to"]) if kind == "recall" else M
-    n = len(base)
-    t = next((y for y in range(n + 1) if met(f.get("policy"), y, n)), None)
-    if t is None or not n: return False
+    ct = cut_threshold(f, P, M)
+    if ct is None: return False
+    t, n = ct
+    if not n: return False
     # every voice of the count: its signers, its cosigners and the signers of the cosign rows it names (the set
     # voices_with reads; MUTATION clean_signers_only: the row's own signers alone)
     KEY_VIEW.append(None)

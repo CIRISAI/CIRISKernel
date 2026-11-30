@@ -3343,8 +3343,8 @@ impl<'c, 'a, R: SeatRow, S: CutSpec<R>> Seats<'c, 'a, R, S> {
             wd_of(o.id()).iter().any(own) || twin_ids.get(o.id()).unwrap_or(&none_ids).iter().any(twin)
         };
         // the changes void in the first pass and the roster's S'' void cut nothing (`cut` is built without them),
-        // and still count for the line's settle, so a merge of both lines built on one of them is not void, as the
-        // reference's checkpoint.void over Cut(S, without=L) reads it
+        // and still count for the line's settle: a change built on a void one is in the roster's void unless S''
+        // rescues it, and a rescued one counts (the reference's checkpoint.settle exempts the rescued)
         let mut stale = line::void_except(c, &SeatLine, own, |i| cut.counts(i), |_| false, &except);
         stale.extend(behind.iter().copied());
         // a seating behind the reader's line does not stand for it and takes no part in C4
@@ -5619,7 +5619,9 @@ fn built_closure<R: SeatRow>(
 ///   side merely cites); only a voice resting on a seat held at the fork point, or granted by an offer not on `q`'s
 ///   side and not self-forked; a key's yes on an offer seating it counts for neither side; a merge of both lines is
 ///   on neither;
-/// - built on: a counted change naming a void head is void, but a merge of both lines.
+/// - built on: a counted change naming a void head is void with it, unless rescued (the head rules, ruled
+///   2026-11-30): a voice of it never voiced a self-forked change, signed only one side, and was a member at its
+///   heads (read without the void change); it then counts without the void change.
 fn void_changes<R: SeatRow, S: CutSpec<R>>(
     p: &Past<'_, '_, R>,
     law: &SeatLaw,
@@ -5784,11 +5786,51 @@ fn void_changes_in<R: SeatRow, S: CutSpec<R>>(
         ko.difference(&km).count() > km.difference(&ko).count()
     };
     let tv: BTreeSet<usize> = out.iter().copied().filter(|&q| t_void(q)).collect();
-    // a change built on a void one is void, but a merge of both lines (a change the void one is behind in its past
-    // too), which reads its count without the void change, as any counting row does
+    // a change built on a void one is void with it, unless RESCUED (the head rules, ruled 2026-11-30): a voice of it
+    // never voiced a self-forked change, signed only one side, and was a member at its heads. It then counts without
+    // the void change (naming a void change as a head adopts nothing); naming both lines is not enough
     let lines: BTreeMap<usize, Vec<usize>> = tv.iter().map(|&f| (f, line(f))).collect();
-    let merge = |b: usize| lines.iter().any(|(&f, l)| g.in_past(f, b) && l.iter().any(|&c| g.in_past(c, b)));
-    built_closure(g, &acts, &tv, &merge).into_iter().map(|i| g.row(i).id().clone()).collect()
+    let forked_voices: BTreeSet<R::Key> = out.iter().flat_map(|q| info[q].0.iter().cloned()).collect();
+    // the sides of f's fork a counted voice k signed, `b` (the row judged) apart: f's (f and what is built on it),
+    // the other (the changes f is behind and what is built on them); a merge of both lines is on neither
+    let both_sides = |k: &R::Key, f: usize, b: usize| -> bool {
+        let l = &lines[&f];
+        let (mut on_f, mut on_o) = (false, false);
+        for &x in &acts {
+            if x == b || !info[&x].0.contains(k) {
+                continue;
+            }
+            let fx = x == f || g.in_past(f, x);
+            let ox = l.iter().any(|&c| x == c || g.in_past(c, x));
+            if fx && !ox {
+                on_f = true;
+            } else if ox && !fx {
+                on_o = true;
+            }
+        }
+        on_f && on_o
+    };
+    let rescued = |b: usize| -> bool {
+        let forks: Vec<usize> = tv.iter().copied().filter(|&f| g.in_past(f, b)).collect();
+        let gone = |x: usize| forks.iter().any(|&f| x == f || g.in_past(f, x));
+        // a member at its heads read without the void changes and what is built on them: a seat a void change
+        // gives is no standing for the rescue; of the body the row counts (a duty withdrawal's duty holders)
+        let br = g.row(b);
+        let heads: Vec<R::Id> = br.head().iter().filter(|h| g.idx(h).is_none_or(|hi| !gone(hi))).cloned().collect();
+        if heads.is_empty() {
+            return false;
+        }
+        let ba: Vec<usize> = anc.iter().copied().filter(|&x| g.in_past(x, b) && !gone(x)).collect();
+        let pb = Past::new(g, b, &ba);
+        let body = br.counted().map_or("member", |c| c.as_ref());
+        // (no cache: the members here are read over a past without the void changes)
+        let mem = members_at(&pb, law, spec, obj, &heads, body);
+        voices_with(br, &pb, spec)
+            .into_iter()
+            .filter(|k| mem.contains(k))
+            .any(|k| !forked_voices.contains(&k) && forks.iter().all(|&f| !both_sides(&k, f, b)))
+    };
+    built_closure(g, &acts, &tv, &rescued).into_iter().map(|i| g.row(i).id().clone()).collect()
 }
 
 /// S'' over the rows a reader's roster holds (`c`'s concluded rows), for each object a counted act is over, as if
@@ -6295,14 +6337,62 @@ fn lift_base<R: SeatRow, S: CutSpec<R>>(
     mem
 }
 
+/// The count that can cut counted row `r` (CC 2.7.3, 2.7.5, 2.7.7 rule 6: settled "once n − t + 1 of the n members
+/// there have given receipts, where t can cut it"): `(t, n)`, or `None` where no t is read (never final). t is read
+/// from the policy in force, the one the count reads ([`policy_in_force`]: the shape's, so a counted widening's
+/// stated word is no input), over the base that count reads: n is `m`, the members at the row's heads, less the key
+/// a recall or a removal under the room's protocol removes. A fraction: the least yes it meets over n (strictly more
+/// where it is strict); a quorum the record declares: its m; unanimous: n; never fewer than [`COMMUNITY_FLOOR`] in a
+/// community. No t: a weighted count (a sum, not a count of members), a declared need a row states itself, a duty
+/// holders', a lift's or a ranked count, and a row refused its policy. Joined policies (a change of the record): the
+/// largest t.
+fn cut_threshold<'a, R: SeatRow, S: CutSpec<R>>(
+    law: &SeatLaw,
+    spec: &S,
+    p: &Past<'_, 'a, R>,
+    r: &R,
+    m: &BTreeSet<R::Key>,
+) -> Option<(usize, usize)> {
+    let fs = policy_in_force(law, spec, p, r).ok()?;
+    let first = fs.first()?;
+    let n = if matches!(first.pol, Some(Policy::Recall(..))) || first.base_excludes_target {
+        m.iter().filter(|k| !r.to().contains(*k)).count()
+    } else {
+        m.len()
+    };
+    let mut t = 0;
+    for f in &fs {
+        let ti = match f.pol {
+            // a quorum the record declares (the room's protocol, or an infrastructure room's founders' M)
+            Some(Policy::Declared) if f.weights.is_some() || f.infra.is_some() => f.need?,
+            Some(Policy::Unanimous) => n,
+            Some(
+                pol @ (Policy::Strict(..)
+                | Policy::AtLeast(..)
+                | Policy::StrictFloor(..)
+                | Policy::Recall(..)
+                | Policy::One),
+            ) => (0..=n).find(|&y| met(Some(pol), y, n, None))?,
+            _ => return None,
+        };
+        t = t.max(ti);
+    }
+    let get = |i: &R::Id| p.get(i);
+    let get: &dyn Fn(&R::Id) -> Option<&'a R> = &get;
+    if r.obj().is_some_and(|o| kind_of(law, get, &o) == Some(CommunityKind::Community)) {
+        t = t.max(COMMUNITY_FLOOR);
+    }
+    Some((t, n))
+}
+
 /// Counted act `i` of `c` is FINAL BY ACKNOWLEDGEMENT: it concluded as a count (its own count met: not a lone act,
-/// whose receipts are E8's), and CLEAN receipts (an [`SeatKind::Ack`] whose `of` is it) from n - t + 1 of the n
-/// members at its heads are held, t the least yes its policy meets at n. Read `c` as the rows concluded with NO key
-/// view: the finality spec carries none, and a final act is not reopened by a later cut. A receipt is clean only
-/// where (`keys`: the key lane with these rows in one causal order, and the self roster's concluded acts) its
-/// signer's key stands at it by the plain end rule, and neither an end of a key that is a voice of the count nor a
-/// cut of the act is in its past. A `declared` need is never final by acknowledgement; a recall's t is read at its
-/// own base, less the holder it recalls. The ids it holds for go in [`crate::key_end::KeyReading::final_`].
+/// whose receipts are E8's), and CLEAN receipts (an [`SeatKind::Ack`] whose `of` is it) from n - t + 1 of the n members
+/// at its heads are held, t the count that can cut it (`cut_threshold`: the policy in force, as the count reads it).
+/// Read `c` as the rows concluded with NO key view: the finality spec carries none, and a final act is not reopened by
+/// a later cut. A receipt is clean only where (`keys`: the key lane with these rows in one causal order, and the self
+/// roster's concluded acts) its signer's key stands at it by the plain end rule, and neither an end of a key that is a
+/// voice of the count nor a cut of the act is in its past. The ids it holds for go in
+/// [`crate::key_end::KeyReading::final_`].
 pub fn final_by_ack<R: SeatRow + crate::key_end::KeyEndRow, S: CutSpec<R>>(
     c: &Concluded<'_, R>,
     law: &SeatLaw,
@@ -6324,17 +6414,8 @@ pub fn final_by_ack<R: SeatRow + crate::key_end::KeyEndRow, S: CutSpec<R>>(
     if !count_met(&p, law, spec, None) {
         return false;
     }
-    let policy = law.policy_of(r.policy().map(|w| w.as_ref()));
-    if matches!(policy, Some(Policy::Declared)) {
-        return false;
-    }
     let m = members_at(&p, law, spec, &obj, r.head(), "member");
-    let base: BTreeSet<&R::Key> = match policy {
-        Some(Policy::Recall(..)) => m.iter().filter(|k| !r.to().contains(*k)).collect(),
-        _ => m.iter().collect(),
-    };
-    let n = base.len();
-    let Some(t) = (0..=n).find(|&y| met(policy, y, n, None)) else { return false };
+    let Some((t, n)) = cut_threshold(law, spec, &p, r, &m) else { return false };
     if n == 0 {
         return false;
     }
@@ -6366,7 +6447,7 @@ pub fn final_by_ack<R: SeatRow + crate::key_end::KeyEndRow, S: CutSpec<R>>(
         })
         .map(|q| g.row(q).signer())
         .collect();
-    rec.len() >= core::cmp::max(1, n - t + 1)
+    rec.len() >= core::cmp::max(1, (n + 1).saturating_sub(t))
 }
 
 /// The evictions from a person's self roster that concluded in `c`: a counted unseat over a self roster (an object of

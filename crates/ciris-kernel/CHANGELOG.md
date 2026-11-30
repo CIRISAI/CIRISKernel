@@ -19,6 +19,37 @@ two of three no longer concludes (strictly more than two thirds of three is thre
 content, window, route, epoch or root answer moves. **A store that kept answers computed by an earlier 0.5.x over a
 room whose roster is a multiple of three, or over a community admission counted at two thirds, should re-read them.**
 
+**A row built on a void change is void with it, unless rescued** (the head rules, ruled 2026-11-30: "A row built on a
+void change is void with it. It is rescued where a voice of it never voiced a self-forked change, signed only one
+side, and was a member at its heads"; "naming a void change as a head adopts nothing"). S'' (`void_changes`) kept a
+row naming a void change as a head where it named the other line too (a merge of both lines); the reference's line
+settle (`checkpoint.settle`) held such a row void unless it was a roster merge. The two now read one rule, the
+rescue: a counted change naming a void change (or one built on it) is void with it unless a counted voice of it, a
+member at its heads read without the void change (of the body the row counts), never voiced a self-forked change and
+signed only one side of the fork; a rescued change counts without the void change. A roster merge is still judged
+on each tip by its own count. Crate: `void_changes_in`'s built-on closure; reference: `seat.rescued_changes`,
+`roster_rescued`, and `checkpoint.settle`'s exemption of the rescued.
+- Answers: `seat.json` two scenarios (a reader's live seats, stale rows and tips: a change naming both lines with a
+  rescuing voice counts, and the change built on it). No other fixture answer moves.
+- Cases: two in `check_count_heads.py` (a change naming both lines signed only by voices of the self-forked change
+  is void; with one rescuing voice it counts). Plants: `rescue_unread`, `rescue_by_merge`,
+  `rescue_reads_void_seats` in the reference; two in the crate.
+
+**Finality by acknowledgement takes no word** (CC 2.7.3, 2.7.5 "settled", 2.7.7 rule 6: "once n − t + 1 of the n
+members there have given receipts, where t can cut it"; ruled 2026-11-30). `seat::final_by_ack` read t from the
+policy the row STATES (`policy()`): a counted widening stating `community_invite` took two thirds' t, one stating
+`cosigned_act` or nothing was never final, and a removal under `community_remove` never final. t is now the count
+that can cut the act, read from the policy in force, the one its count reads (private `cut_threshold`, over
+`policy_in_force`): the room's protocol for a counted roster change (majority of five: t = 3, final at three clean
+receipts; unanimous of five: t = 5, final at one), a fraction strictly where it is strict, a quorum the record
+declares its m, never fewer than two in a community; n is the members at the act's heads, less the key a recall or a
+removal under the protocol removes. Never final, as before or now stated: a weighted count, a declared need a row
+states itself, a duty holders', a lift's and a ranked count.
+- Answers: none in the fixtures as restated. `check_key_view.py`'s x (four of seven under the room's majority) needs
+  four clean receipts now (t = 4) where it needed three (t = 5, two thirds): the final cases carry a fourth receipt
+  (E's), and each case where a receipt is not clean keeps that receipt deciding (three clean of the four needed).
+- Plants: `final_reads_stated` in the reference (`check_key_view.py`); one in the crate.
+
 **Enact is strictly more than the fraction** (CC 4.5.13: "Enact is met by strictly more than its fraction of the
 base"; the table's `comparison` cell `more_than` on every row and its decider, `enact_votes = n * base // d + 1`,
 which the 819 pinned vectors carry). `tables::law_from_tables` read a fraction n/d other than 1/2 as

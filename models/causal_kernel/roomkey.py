@@ -509,7 +509,8 @@ def deniable_outside(mech, kinds_id=()):
 def second_voice(n_members):
     """A person already seated asks for a second voice. Honest members give their voice to an admission only when the
     binding made for them names a person not already seated. For every number of members who do not check: is the second
-    voice seated? (the kernel's own count, community_invite)"""
+    voice seated? (the kernel's own count: the room's declared protocol, as a counted admission is counted whatever word
+    it states, the rulings of 2026-11-30)"""
     out = []
     mem = ["rk:m%d" % i for i in range(n_members)]
     g = ST.offer("g", mem[0], tuple(mem), "member", "@", "self", cosigners=tuple(mem[1:]), room=ROOM)
@@ -521,7 +522,8 @@ def second_voice(n_members):
             rows.append(ST.offer("w", cos[0], "rk:second", "member", "g", "group", ("g", "ac"), head=("g",), policy="community_invite",
                                  content="w", cosigners=tuple(cos[1:]), room=ROOM))
         seated = "rk:second" in ST.Seats(state_of(rows)).holders("member", ROOM)
-        out.append((n_members, c, seated, ST.met("community_invite", c, n_members)))
+        proto = "P:" + ST.protocol_rule(g["consensus_protocol"])[0]
+        out.append((n_members, c, seated, ST.met(proto, c, n_members)))
     return out
 
 

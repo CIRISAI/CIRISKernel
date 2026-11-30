@@ -147,9 +147,10 @@ fn seat_scenarios() {
                 })
                 .collect();
             let want: BTreeSet<J> = rd.at("recs").arr().iter().cloned().collect();
-            cmp(got == want, format!("live seats for reader {reader}"));
+            cmp(got == want, format!("live seats for reader {reader}: crate {got:?}, fixture {want:?}"));
             let stale = sorted_ids(q.stale().iter().map(|&i| &c.g.row(i).id));
-            cmp(stale == rd.at("stale").strs(), format!("stale for reader {reader}"));
+            let want_stale = rd.at("stale").strs();
+            cmp(stale == want_stale, format!("stale for reader {reader}: crate {stale:?}, fixture {want_stale:?}"));
             for (o, h) in rd.at("holders").obj() {
                 let ob = obj_named(&rows, o);
                 cmp(sorted_ids(&q.holders("member", &ob, None)) == h.strs(), format!("members of {o} for {reader}"));
@@ -160,7 +161,8 @@ fn seat_scenarios() {
                 // the whole roster: members and agents (CC 4.5.13)
                 cmp(sorted_ids(&q.roster(&ob)) == rd.at("roster").at(o).strs(), format!("roster of {o} for {reader}"));
                 let tips = sorted_ids(q.tips(&ob).iter().map(|&i| &c.g.row(i).id));
-                cmp(tips == rd.at("tips").at(o).strs(), format!("tips of {o} for {reader}"));
+                let want_tips = rd.at("tips").at(o).strs();
+                cmp(tips == want_tips, format!("tips of {o} for {reader}: crate {tips:?}, fixture {want_tips:?}"));
             }
         }
         // the standing a scenario asks for by name (check_duty_seats.py's cases)
