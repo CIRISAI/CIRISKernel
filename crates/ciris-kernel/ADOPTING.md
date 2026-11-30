@@ -1169,8 +1169,14 @@ Ruled 2026-11-30 (the Constitution, on the two edges):
   (fedID, fedID)", and "an evicted genesis key is not re-established by a later assertion of the pair, and the fedID
   string keeps naming the self" (CC 3.3.6.4, `part_3_the_namespace.md:2101`). The store marks an eviction whose
   `identity_key_id` equals its `occurrence_key_id` with `RouteRow::genesis_pair()`. Signed by another live roster key
-  and concluded under the door, it ends every binding of the key, those with the eviction in their past included.
-  The lane reads no identity on a binding, so it ends them under any identity. Not over-cut: "the genesis key
+  and concluded under the door, it ends every binding of the key under the evicted genesis identity, those with the
+  eviction in their past included. **Caller duty: fill `RouteRow::identity()`** on each binding with its payload
+  `identity_key_id`. A binding whose identity is the key, or that does not say (`None`, the default: fail closed), is
+  the pair's and stays ended. A binding under another identity X (the same node key added as a device under X) is
+  X's roster's to end (ruled 2026-11-30: the bar is of the pair (fedID, fedID)): the eviction reaches it by the
+  ordinary rule, so a concluded add under X with the eviction in its past binds. **Limit:** a binding under X
+  concurrent with the pair's eviction is ended. That is more than the text, never less (CC 3.3.6.4 has one roster's
+  eviction end only the seats under its own identity); X restores the route by a later concluded add. Not over-cut: "the genesis key
   revoking that pair itself retires its transport self-occurrence and evicts nothing", so the key's own revocation of
   its pair ends the bindings it reaches and a later binding counts; and "a revocation of the pair that carries no
   roster-door vote does not evict", so one that has not concluded ends nothing.

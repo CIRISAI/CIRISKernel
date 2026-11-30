@@ -17,15 +17,24 @@ stands against every eviction (a serve seat is a node key with its own node iden
 eviction reaches; it moves only by a later bundle or a counted re-bind, and only its own revocation ends it); a device
 occurrence re-added after its eviction binds again; **the genesis pair never again**: a new
 `RouteRow::genesis_pair()` (default `false`) marks an eviction whose `identity_key_id` equals its `occurrence_key_id`,
-and one signed by another key and concluded ends every binding of the key, those with it in their past included
-(CC 3.3.6.4: "an evicted genesis key is not re-established by a later assertion of the pair"), while the key's own
-revocation of its pair "evicts nothing" and a later binding counts. **Breaking for an exhaustive `match` on `route::Kind`** (a new variant); an implementor of `RouteRow` changes
+and one signed by another key and concluded ends every binding of the key under the evicted genesis identity, those
+with it in their past included (CC 3.3.6.4: "an evicted genesis key is not re-established by a later assertion of
+the pair"), while the key's own revocation of its pair "evicts nothing" and a later binding counts. A new
+`RouteRow::identity()` (default `None`) gives a binding's `identity_key_id`: the final reach applies to a binding whose
+identity is the key or is not stated (fail closed; the store MUST fill it, ADOPTING.md and WIRE_MAP 7.14). A binding
+under another identity X (the same node key added as a device under X) is X's roster's to end (ruled 2026-11-30: the
+bar is of the pair (fedID, fedID)), so the pair's eviction reaches it by the ordinary rule: a concluded add under X
+with the eviction in its past binds (`genesis_pair_later_add_under_another_identity`). **Limit:** a binding under
+another identity concurrent with a genesis-pair eviction is ended. That is more than the text, never less: by
+CC 3.3.6.4 one roster's eviction ends only the seats under its own identity; X restores the route by a later concluded
+add (`genesis_pair_restored_under_another_identity`). **Breaking for an exhaustive `match` on `route::Kind`** (a new variant); an implementor of `RouteRow` changes
 nothing. The derived-`Withdraws` presentation still gives the same answer (`tests/route.rs`,
-`an_eviction_presented_as_withdrawals`, a new conformance run). Reference `route_row.py`: 53 cases (fourteen new);
-`check_route_row.py`: 13,266 histories of up to three rows (at most one eviction each), with `derived_alike`,
-`waits_sound` and `never_again`, 21 plants (nine new). Fixtures: no case and no history of 0.5.5 moves;
-`route_row.json` gains the fourteen cases and its `row` note, `route_row_worlds.json` gains the histories holding an
-eviction. Ten new crate plants.
+`an_eviction_presented_as_withdrawals`, a new conformance run). Reference `route_row.py`: 58 cases (nineteen new);
+`check_route_row.py`: HISTORIES histories of up to three rows (at most one eviction each; a binding's identity the
+key's, X's or not stated), with `derived_alike`, `waits_sound` and `never_again` (over the bindings under the pair's
+identity or none stated), 22 plants (ten new). Fixtures: no case and no history of 0.5.5 moves; `route_row.json`
+gains the nineteen cases and its `row` note, `route_row_worlds.json` gains the histories holding an eviction or a
+binding with a stated identity. Eleven new crate plants.
 
 ## [0.5.5]
 

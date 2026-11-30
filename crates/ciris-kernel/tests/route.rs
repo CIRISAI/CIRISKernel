@@ -31,6 +31,7 @@ struct RRow {
     voices: Vec<String>,
     waits: Option<String>,
     pair: bool,
+    identity: Option<String>,
 }
 
 impl RouteRow for RRow {
@@ -70,6 +71,9 @@ impl RouteRow for RRow {
     fn genesis_pair(&self) -> bool {
         self.pair
     }
+    fn identity(&self) -> Option<&String> {
+        self.identity.as_ref()
+    }
     fn concludes(&self) -> bool {
         self.concludes
     }
@@ -95,6 +99,7 @@ fn row(j: &J) -> RRow {
         voices: j.at("voices").strs(),
         waits: j.get("waits").and_then(|v| v.opt_s()),
         pair: j.get("pair").is_some_and(|v| v.b()),
+        identity: j.get("identity").and_then(|v| v.opt_s()),
     }
 }
 
@@ -264,8 +269,8 @@ fn a_past_that_cannot_tell() {
 
 /// The presentation before 0.5.6 gives the same answer: over every history holding an eviction that is read
 /// without a wait, the eviction presented as another row, with a withdrawal said to conclude of each binding of N it
-/// reaches (one without the eviction in its past; every one, for the genesis pair evicted by another key) where it is
-/// N's and concluded or N's own, gives the fixture's answer.
+/// reaches (one without the eviction in its past; every one under the pair's identity or none stated, for the genesis
+/// pair evicted by another key) where it is N's and concluded or N's own, gives the fixture's answer.
 #[test]
 fn an_eviction_presented_as_withdrawals() {
     let fx = fixture("route_row_worlds.json");
@@ -281,8 +286,9 @@ fn an_eviction_presented_as_withdrawals() {
                     && r.of.as_deref() == Some("N")
                     && r.voices.iter().any(|k| k.as_str() == "N")
             }) {
-                // the genesis pair evicted by another key reaches every binding, later ones included
-                let fin = e.pair && e.signer != "N";
+                // the genesis pair evicted by another key reaches every binding under its identity (the key's, or
+                // not stated), later ones included; one under another identity by the ordinary rule
+                let fin = e.pair && e.signer != "N" && b.identity.as_deref().is_none_or(|i| i == "N");
                 if fin || !in_past(&by, None, &e.id, &b.id).expect("held") {
                     derived.push(RRow {
                         id: format!("w{}", b.id),
@@ -296,6 +302,7 @@ fn an_eviction_presented_as_withdrawals() {
                         voices: vec!["X".to_string()],
                         waits: None,
                         pair: false,
+                        identity: None,
                     });
                 }
             }
