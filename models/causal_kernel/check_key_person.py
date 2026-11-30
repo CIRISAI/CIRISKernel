@@ -930,6 +930,28 @@ CASES += [
     ("0.5.5 the agent's room key speaks as its own key (an agent's, never a person's)", GA_BASE + [at(("ga",))], "a1",
      "a1"),
 ]
+# 0.5.5 (the Constitution's answer of 2026-11-30, CC 4.5.4): a room an agent founds alone is refused (its `moderate`
+# is unheld: an agent holds a duty only with its owner's signature on the record). Read here as: a community's founding
+# record no person signs concludes nothing, an identity room's (a registered agent) and a private room's (an agent's
+# voice) alike. With the owner's room key signing it, the room is founded and the base holds the owner's voice.
+GP = ST.offer("gp", "a1", ("a1",), "member", "@", "self", ("VA",), membership="private")
+RAGI = ST.offer("rgi", "AI", "AI", "registered", "AI", "self", identity=("agent",))
+GI = ST.offer("gi", "AI", ("AI",), "member", "@", "self", ("rgi",))
+GO = ST.found("go", "a1", ("a1", "p1"), {"moderate": ("p1",)}, cosigners=("p1",), names=("VA", "VP"), membership="private")
+
+
+def goadmit(signers):
+    return ST.offer("goz", signers[0], "z", "member", "go", "group", ("go",), head=("go",), policy="community_invite",
+                    cosigners=tuple(signers[1:]) + ("z",))
+
+
+COUNT_CASES += [
+    ("0.5.5 a private room an agent's voice founds alone: refused", [VAG, GP], "gp", False),
+    ("0.5.5 an identity room a registered agent founds alone: refused", [RAGI, GI], "gi", False),
+    ("0.5.5 a private room an agent's voice founds with its owner's room key signing: founded", [VAG, VP, GO], "go", True),
+    ("0.5.5 and the owner's voice is the base: it admits z alone", [VAG, VP, GO, goadmit(("p1",))], "goz", True),
+    ("0.5.5 and the agent alone admits no one", [VAG, VP, GO, goadmit(("a1",))], "goz", False),
+]
 
 
 PLANTS = ("person_evict_unread", "person_first", "person_any_kind", "person_end_unread", "concurrent_eviction_unread",
@@ -940,7 +962,7 @@ PLANTS = ("person_evict_unread", "person_first", "person_any_kind", "person_end_
           "rebinding_unread", "landed_eviction_unread", "landed_add_unread",
           "self_founding_family", "mutual_evictions_land", "rival_line_unread", "line_order_unread",
           "claimed_cosigner_counted", "seat_voice_counted", "line_key_end_unread", "agent_by_seat_only", "person_key_lane_unread",
-          "registered_by_past", "voice_founder_unread", "voice_key_reseats", "agent_voice_adds", "agent_voice_counted")
+          "registered_by_past", "voice_founder_unread", "voice_key_reseats", "agent_voice_adds", "agent_voice_counted", "agent_founds_alone")
 KE_PLANTS = ("person_key_lane_unread",)   # planted in key_end: a key's one set of ends
 
 

@@ -12,6 +12,14 @@
   key. **Answers that change**: a count an agent's voice signed or was counted over. One fixture answer moves
   (`key_person.json`, the 0.5.2 case of a room whose second voice is an agent's: z is no longer admitted). Cases: a
   private room of two persons and an agent; a plant.
+- **Fixed: a room an agent founds alone is founded.** The Constitution's answer of 2026-11-30 (CC 4.5.4: `moderate`
+  is declared by every record, an agent holds a duty only with its owner's signature, a record leaving a declared duty
+  unheld is refused): a community's founding record that no person signs, every signer an agent's key by the one
+  recognition (an agent registration or an agent's voice), concludes nothing, in identity and private rooms alike.
+  Before, it concluded with no duty holder (the agent's `moderate` fell for want of its owner) and, for an agent's
+  voice, an empty base. Not read: whether a person who signs is the agent's owner (in a private room no row ties the
+  owner's room key to its person), so a record signed by an agent and an unrelated person still concludes, its
+  duties as the seat walk holds them. No existing fixture answer moves; cases both ways; a plant.
 
 ## [0.5.4]
 

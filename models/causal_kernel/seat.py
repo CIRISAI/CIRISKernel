@@ -5004,6 +5004,19 @@ def is_agent_voice(by, obj):
     return obj in by and agent_voice_founding(by[obj])
 
 
+def agents_only_founding(r, P):
+    """r is a community's founding record that no person signs: every signer an agent's key by the one recognition
+    (registered_agents over r's past: an agent registration, or an agent's voice). It concludes nothing (the
+    Constitution's answer of 2026-11-30, from CC 4.5.4: `moderate` is a duty every record declares; an agent holds a
+    duty only with its owner's signature on the record, `founding_duty_holder_agent_owner_unsigned`; a record leaving a
+    declared duty unheld is refused, `founding_duty_unheld`). A record with no person signer has no owner's signature
+    on it, so it holds no `moderate`. Only that case is read here: whether the person who signs is the agent's OWNER is
+    not read (in a private room the owner signs under its own room key, and no row ties a room key to its person).
+    MUTATION agent_founds_alone: the record concludes."""
+    if "agent_founds_alone" in MUT: return False
+    return kind_of({r["id"]: r}, r["id"]) == "community" and signers(r) <= registered_agents(P)
+
+
 def agent_voice_founding(g):
     """g is the founding row of an AI agent's voice: a founding row whose kind is `voice` (KINDS) and whose `identity`
     says `agent`. THE ONE reading of the mark on a voice: is_agent_voice (it seats no further key) and
@@ -5322,6 +5335,7 @@ def seat_rule(r, P, past, table=None, other=None):
                 # adds a device, by founding (MUTATION rival_roster_kept)
                 if k == "offer" and is_self_founding(r) and "rival_roster_kept" not in MUT and any(
                         is_self_founding(q) and q["signer"] == r["signer"] for q in P): return False
+                if k == "offer" and agents_only_founding(r, P): return False   # no person signs: moderate unheld
                 return k == "offer"
             # over infrastructure a founder seat comes only by a founders' amendment: an own offer of one seats nothing
             if r.get("scope") == "founder" and kind_of(by, r["obj"]) == "infrastructure" and "role_on_own_offer" not in MUT:

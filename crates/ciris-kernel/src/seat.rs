@@ -5145,6 +5145,20 @@ fn registered_agents<'r, R: SeatRow + 'r>(law: &SeatLaw, rows: impl IntoIterator
     out
 }
 
+/// `r` is a community's founding record that no person signs: every signer an agent's key by the one recognition
+/// ([`registered_agents`] over `p`, `r`'s past: an agent registration, or an agent's voice). It concludes nothing (the
+/// Constitution's answer of 2026-11-30, from CC 4.5.4: `moderate` is a duty every record declares, an agent holds a
+/// duty only with its owner's signature on the record, and a record leaving a declared duty unheld is refused). Whether
+/// a person who signs is the agent's OWNER is not read. The reference is `seat.agents_only_founding`.
+fn agents_only_founding<R: SeatRow>(law: &SeatLaw, r: &R, p: &Past<'_, '_, R>) -> bool {
+    let get = |i: &R::Id| if i == r.id() { Some(r) } else { None };
+    if kind_of(law, &get, &Obj::Row(r.id().clone())) != Some(CommunityKind::Community) {
+        return false;
+    }
+    let agents = registered_agents(law, p.rows());
+    signers(r).iter().all(|k| agents.contains(k))
+}
+
 /// `g` is the founding row of an AI agent's voice: a founding row whose kind is [`CommunityKind::Voice`] and that
 /// answers [`SeatRow::agent_registration`]. THE ONE reading of the mark on a voice: [`is_agent_voice`] (it seats no
 /// further key) and [`registered_agents`] (its room key is in no count) both read it. The reference is
@@ -7868,6 +7882,9 @@ fn seat_rule_with<R: SeatRow, S: CutSpec<R>>(
                             && p.rows().any(|q| q.signer() == r.signer() && self_founding(law, q))
                         {
                             return false;
+                        }
+                        if is_offer && agents_only_founding(law, r, p) {
+                            return false; // no person signs: its `moderate` is unheld
                         }
                         return is_offer; // a founding row is its own object
                     }
