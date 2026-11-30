@@ -1,31 +1,45 @@
 # Changelog — ciris-kernel
 
-## [Unreleased]
+## [0.5.6]
 
-**Fixed: an evicted occurrence's route stays in force** (the Constitution's ruling of 2026-11-30; CC 3.3.6, CC 2.6.1.7:
-"a key binds only through an occurrence not evicted. An occurrence is evicted only by an eviction that has
-concluded"). The wire eviction (`identity:occurrence_revocation`) names the occurrence by its key and no binding row,
-and the evicted key's `KeyState` stays `Live`, so a store that presented it as `Other` left the binding `InForce`;
-WIRE_MAP 7.14 had the store derive a `Withdraws` of each binding (GUESSED). The crate now reads the eviction itself:
-`route::Kind::Evicts`, with `RouteRow::of` the occurrence key it evicts, `RouteRow::concludes` the seat lane's answer
-that it concluded, and a new `RouteRow::waits` (default `None`) for a conclusion that waits on a row. A concluded
-eviction of the node key ends every binding of the key that does not have the eviction in its past: one concurrent
-with it is ended (CC 2.7.7), one with the eviction in its past is not reached. The key's own revocation of its
-occurrence retires its bindings with no count (CC 3.3.6.4). A waiting conclusion gives `Undecided` with the row it
-waits on, where it reaches a binding nothing replaces. Ruled 2026-11-30 on the two edges: a pinned seat's binding
-stands against every eviction (a serve seat is a node key with its own node identity, which no person's self-roster
-eviction reaches; it moves only by a later bundle or a counted re-bind, and only its own revocation ends it); a device
-occurrence re-added after its eviction binds again; **the genesis pair never again**: a new
-`RouteRow::genesis_pair()` (default `false`) marks an eviction whose `identity_key_id` equals its `occurrence_key_id`,
-and one signed by another key and concluded ends every binding of the key, those with it in their past included
-(CC 3.3.6.4: "an evicted genesis key is not re-established by a later assertion of the pair"), while the key's own
-revocation of its pair "evicts nothing" and a later binding counts. **Breaking for an exhaustive `match` on `route::Kind`** (a new variant); an implementor of `RouteRow` changes
-nothing. The derived-`Withdraws` presentation still gives the same answer (`tests/route.rs`,
-`an_eviction_presented_as_withdrawals`, a new conformance run). Reference `route_row.py`: 53 cases (fourteen new);
-`check_route_row.py`: 13,266 histories of up to three rows (at most one eviction each), with `derived_alike`,
-`waits_sound` and `never_again`, 21 plants (nine new). Fixtures: no case and no history of 0.5.5 moves;
-`route_row.json` gains the fourteen cases and its `row` note, `route_row_worlds.json` gains the histories holding an
-eviction. Ten new crate plants.
+**What 0.5.6 is.** A point release, needed before Edge 47.0 and persist v62 final: an eviction ends a route. A
+concluded eviction of an occurrence ended its seat but left the evicted key's route row in force, so another node
+kept routing to a device the person had evicted. The Constitution pin stays `v1.0-rc23-pre2`. No fixture answer
+moves; one new `route::Kind` variant.
+
+- **Fixed: an evicted occurrence's route stays in force** (the Constitution's ruling of 2026-11-30; CC 3.3.6, CC
+  2.6.1.7: "a key binds only through an occurrence not evicted. An occurrence is evicted only by an eviction that has
+  concluded"). The wire eviction (`identity:occurrence_revocation`) names the occurrence by its key and no binding row,
+  and the evicted key's `KeyState` stays `Live`, so a store that presented it as `Other` left the binding `InForce`;
+  WIRE_MAP 7.14 had the store derive a `Withdraws` of each binding (GUESSED). The crate now reads the eviction itself:
+  `route::Kind::Evicts`, with `RouteRow::of` the occurrence key it evicts, `RouteRow::concludes` the seat lane's answer
+  that it concluded, and a new `RouteRow::waits` (default `None`) for a conclusion that waits on a row. A concluded
+  eviction of the node key ends every binding of the key that does not have the eviction in its past: one concurrent
+  with it is ended (CC 2.7.7), one with the eviction in its past is not reached. The key's own revocation of its
+  occurrence retires its bindings with no count (CC 3.3.6.4). A waiting conclusion gives `Undecided` with the row it
+  waits on, where it reaches a binding nothing replaces. Ruled 2026-11-30 on the two edges: a pinned seat's binding
+  stands against every eviction (a serve seat is a node key with its own node identity, which no person's self-roster
+  eviction reaches; it moves only by a later bundle or a counted re-bind, and only its own revocation ends it); a device
+  occurrence re-added after its eviction binds again; **the genesis pair never again**: a new `RouteRow::genesis_pair()`
+  (default `false`) marks an eviction whose `identity_key_id` equals its `occurrence_key_id`, and one signed by another
+  key and concluded ends every binding of the key, those with it in their past included (CC 3.3.6.4: "an evicted genesis
+  key is not re-established by a later assertion of the pair"), while the key's own revocation of its pair "evicts
+  nothing" and a later binding counts. **Breaking for an exhaustive `match` on `route::Kind`** (a new variant); an
+  implementor of `RouteRow` changes nothing. The derived-`Withdraws` presentation still gives the same answer
+  (`tests/route.rs`, `an_eviction_presented_as_withdrawals`, a new conformance run). Reference `route_row.py`: 53 cases
+  (fourteen new); `check_route_row.py`: 13,266 histories of up to three rows (at most one eviction each), with
+  `derived_alike`, `waits_sound` and `never_again`, 21 plants (nine new). Fixtures: no case and no history of 0.5.5
+  moves; `route_row.json` gains the fourteen cases and its `row` note, `route_row_worlds.json` gains the histories
+  holding an eviction. Ten new crate plants.
+
+### Limits that stay in 0.5.6
+
+- **A genesis-pair eviction ends the key's bindings under any identity.** The rule names the bindings of the key
+  under the evicted identity; `RouteRow` carries no identity on a binding, so the crate ends them all. For a node
+  key's own binding the identity is the node key itself, so the readings agree there; elsewhere the crate fails
+  closed.
+- **Every limit of 0.5.5 below still stands.**
+- **Planted breaks.** The crate's planted-break run was not run for this release.
 
 ## [0.5.5]
 
