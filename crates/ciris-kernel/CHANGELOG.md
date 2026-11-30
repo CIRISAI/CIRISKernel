@@ -1,6 +1,11 @@
 # Changelog — ciris-kernel
 
-## [Unreleased]
+## [0.5.5]
+
+**What 0.5.5 is.** A point release, needed before an agent joins a private room: an agent's voice is in no count
+(it could vote on a private room's admissions and removals, and an admission it decided hands the joiner the room's
+epoch keys), and a room every founder of which is an agent's key is refused. The Constitution pin stays
+`v1.0-rc23-pre2`. One fixture answer moves (a 0.5.2 case that counted the agent).
 
 - **Fixed: an agent's voice counts in a private room's counts** (the limit carried since 0.5.2, "an agent's voice
   counts as a voice in a count"; it failed open). The Constitution's ruling of 28 November for identity rooms, extended
@@ -23,6 +28,15 @@
   founding; the in-room owner-binding is a row of the room and comes after, by design); it takes one later by a
   conferral once that binding stands. A room whose only remaining duty holder is an agent's key locks (cases for a
   voice and an identity room). No existing fixture answer moves; cases both ways; a plant.
+
+### Limits that stay in 0.5.5
+
+- **A founding record that leaves a declared duty with no holder who can hold it is not refused** (for instance
+  `moderate` named only for an agent whose owner did not sign, beside a person named for nothing), nor is one several
+  people sign that names no holder at all. Each founds a room locked from the start. To be added as the founding
+  refusals `founding_duty_unheld` and `founding_duty_holders_unnamed`.
+- **Every limit of 0.5.4 below still stands** but the agent's voice in a count.
+- **Planted breaks.** The crate's planted-break run was not run for this release.
 
 ## [0.5.4]
 
