@@ -847,6 +847,46 @@ such retraction).
   effect (`W.retracted`). What the signer and the named party may keep at `self` scope (CC 2.4.1.1) is the
   store's, not this answer's.
 
+**Serving a withdrawn row: one answer for every family** (CC 2.4.1.1, the serving cut; 0.5.2), for
+`retract::retracted`. A store keeps no rule over rows: for each authored row it serves, it asks
+`retract::retracted` over that row and the held `withdraws` and `recants` naming it.
+- **Which answer for which purpose.** `retract::retracted` decides SERVING: a row it gives as `Retracted::Yes` is
+  served to no reader, the row's former audience included, and a holder other than its signer drops what
+  `Yes { descends }` says (`bytes_and_words`, `row`, `nothing`: the family's `descends_on_withdrawal`, CC 6.1.5 N5).
+  The lanes decide STANDING and are not replaced by it: whether a room holds a content row (`content::answers_named`),
+  a consent grant is in force (`consent::in_force`), a conferral's acts count and stand (`conferral::answers`,
+  `standing::answers`), a seat is held (`seat`), a ballot counts (`window::unwithdrawn`). A withdrawal that ends a
+  standing is read there by ancestry; a row that is not retracted may still have lost its standing, and a counted
+  offer its holder has stepped down from is still served.
+- **The family's cells are the crate's.** Give `Target::family` as `retract::family_of(family id)` (the pinned
+  table, `retract::FAMILIES`, sha256 `retract::FAMILY_MODEL_SHA256`): never author a cell. A family id no pattern
+  decides is the door's to refuse (`namespace_family_unregistered`).
+- **The target.** `signer` its `attesting_key_id`; `subjects` its `subject_key_ids` (keys, and canonical hashes);
+  `counted` where it is a counted row (several statements over one payload, `author` null: the family's authorship
+  arm is counted). A row one party authors with a second signer's statement (an owner-binding, an own
+  `self:delegates_to`, `trust:confers`) is NOT counted here. `authority`: `Ok(true)` where its emitter resolves to a
+  body at the head it names, it carries `class`, and that body's record declares the class with `legal_weight`
+  true; `Err(record)` where that record is not held.
+- **Each withdrawal.** Give only admitted rows. `count`: `Lone` for one signer's; for a counted one, the seat lane's
+  conclusion of it under the target's family's protocol at the head it names (`Met`, `Short`, `Undecided`).
+  `acting`: `Own`; `Proxy(hash)` only where you have admitted a live `delegates_to` chain to that hash with scope
+  `consent_revocation` (rule 3, CC 3.3.14); `Delegate(key)` only where you have admitted a live `delegates_to` from
+  that key (rule 4; an owner withdrawing for its agent is one, as is the owner arm `consent::may_withdraw` reads).
+  `stands`: the key view's answer for its signer's key at it (a removal, an eviction or a revocation cuts it), or
+  for a content row the content lane's cut; `Err(row)` where it cannot be told. `adjudicated`: it cites in
+  `refs.also.cites` a held quorum finding of abandonment or seizure against the target (CC 3.2). `with_target`: it
+  is placed in the target's room (true for a row of no room).
+- **The parties.** `content::Named`, the one reading `content::answers_named` takes: `same_person` (two keys are one
+  party's: the producer and a named party are read by person) and `not_affiliation`.
+- **What the answer does not do.** It reads no instant, seat or head: a retraction is read whenever it is signed and
+  a party that left the room still retracts. A withdrawal of a withdrawal restores nothing. What the signer and a
+  named party may keep at `cohort_scope` `self` (CC 2.4.1.1, "What the signer keeps", "What a named party keeps")
+  is the store's; that copy is served to no one and counts toward no score, standing or grant.
+- **Not read (each answered "not retracted" until the Constitution rules):** a counted `recants`
+  (`recants_counted`); a counted withdrawal of an authored row (`count_on_authored`); `retirement:decided`'s
+  `decided_by` (CC 7.5.5; the family is held shut). A `delivery_ack:*` row is read as withdrawable (it is not on the
+  text's never-withdrawn list).
+
 **The consent peer set**, for `consent::may_send`, `peer_set` and `replication_set` (Edge's attestation-plane
 replication; CC 3.3.7). Edge's replication set is the operator-addressed peers that are in `consent::peer_set` of a
 principal of the local node (`consent::replication_set`), and `consent::may_send` gates each row: it moves only under

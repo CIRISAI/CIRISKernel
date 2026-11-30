@@ -1200,6 +1200,28 @@ pub(crate) fn concurrent_growth<R: SeatRow>(
                 && !c.g.ancestors(q).has(x)
                 && !c.g.ancestors(x).has(q)
                 && !one_batch(c, law, q, x, o)'
+# the serving cut (retract.rs; tests/retract.rs against check_retract.py's fixture)
+plant "retract: a family never withdrawn is withdrawn"       src/retract.rs 'if !f.withdrawn {' 'if false {'
+plant "retract: a withdrawal in another room is read"       src/retract.rs 'if !w.with_target {' 'if false {'
+plant "retract: one signer undoes a counted row"            src/retract.rs 'Count::Lone | Count::Short => Step::No(Reason::CountedNeedsCount),' 'Count::Lone => stands(w), Count::Short => Step::No(Reason::CountedNeedsCount),'
+plant "retract: a counted withdraws that concludes is unread" src/retract.rs 'Count::Met => Step::Yes,' 'Count::Met => Step::No(Reason::CountedNeedsCount),'
+plant "retract: a count reaches an authored row"            src/retract.rs 'if !matches!(w.count, Count::Lone) {' 'if false {'
+plant "retract: the producer by key, not by person"         src/retract.rs 'if !proxy && same(principal, t.signer) {' 'if !proxy && principal == t.signer {'
+plant "retract: a delegate withdraws a trace"               src/retract.rs 'if delegate && f.accountability_record {' 'if false {'
+plant "retract: a named party recants"                      src/retract.rs 'if w.recants {
+        return Step::No(Reason::RecantsNotSigner);
+    }
+    // the named path' '// the named path'
+plant "retract: a named party by key, not by person"        src/retract.rs 'let names_party = if proxy { s == principal } else { same(s, principal) };' 'let names_party = s == principal;'
+plant "retract: an affiliation retracts"                    src/retract.rs 'if !party {' 'if false {'
+plant "retract: the kept list unread"                       src/retract.rs 'if !f.subject_may_withdraw {' 'if false {'
+plant "retract: an act under a declared class withdrawn"    src/retract.rs 'Ok(true) => return Step::No(Reason::AuthorityAct),' 'Ok(true) => {}'
+plant "retract: an owner-binding without a finding"         src/retract.rs 'if f.adjudicated && !w.adjudicated {' 'if false {'
+plant "retract: a cut key retracts"                         src/retract.rs 'Ok(false) => Step::No(Reason::KeyCut),' 'Ok(false) => Step::Yes,'
+plant "retract: undecided read as not retracted"            src/retract.rs 'return Retracted::Undecided(i.clone());' 'return Retracted::No(Reason::Unwithdrawn);'
+plant "retract: the first withdrawal that retracts, not the least" src/retract.rs 'if yes.is_none_or(|y| w.id < y) {' 'if yes.is_none() {'
+plant "retract: family_of reads the wrong row"              src/retract.rs '.ok().map(|i| &FAMILIES[i].1)' '.ok().map(|i| &FAMILIES[i.saturating_sub(1)].1)'
+plant "retract: a trace's accountability cell lost"          src/retract_table.rs 'trace:{form}:{version}", FamilyStanding { withdrawn: true, subject_may_withdraw: false, accountability_record: true' 'trace:{form}:{version}", FamilyStanding { withdrawn: true, subject_may_withdraw: false, accountability_record: false'
 plant_run "a conformance run that never reports"          tests/trust.rs 'report("trust walk, TrustSet.lean worked world", n, 0);' 'let _ = ("trust walk, TrustSet.lean worked world", n, 0);'
 if [ "$n" -eq 1 ]; then
   echo "ciris-kernel plants: $caught of $total caught"

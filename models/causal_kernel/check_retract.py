@@ -298,6 +298,8 @@ CASES = [
      T("chat:*", ["S"]), [W("w1", "S", stands="?k1")], U("k1")),
     ("any_one_named", "any one named party is enough",
      T("chat:*", ["S", "G"]), [W("w1", "X"), W("w2", "G")], Y("w2", "bytes_and_words")),
+    ("least_yes", "two withdrawals retract it: the least one is named",
+     T("chat:*", ["S"]), [W("w2", "P"), W("w1", "S")], Y("w1", "bytes_and_words")),
     ("yes_beats_undecided", "a withdrawal that retracts decides, whatever another waits on",
      T("chat:*", ["S"]), [W("w1", "S", stands="?k1"), W("w2", "P")], Y("w2", "bytes_and_words")),
     ("least_reason", "no withdrawal retracts: the least one's reason",
