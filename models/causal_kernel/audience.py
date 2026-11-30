@@ -63,8 +63,17 @@ The rules.
    no `key_room` (None, the default) is placed by its scope, exactly as before 0.5.3; `key_room` on any other family
    is not read.
 
+6. A GENESIS BUNDLE AND WHAT IT CITES (0.5.3; CC 5.4.6: "The holders' key records and the roster version that seats
+   them are public rows of this set", the set a stranger carries; the accord's roster version is its bundle, CC 3.2:
+   "Its head is the bundle in force"). A bundle (`ceg-genesis-bundle/2`) is a signed object, not a row: it has no
+   family and no cell, and its answer is the commons (bundle()). A row a held genesis bundle in force cites (its
+   `refs.also.cites`: each holder's and each seat's key record, each named transparency service's, each seat's
+   binding, CC 2.6.1.4's bundle table) is marked by its caller (`bundle_cited`, False by default) and placed at the
+   commons ahead of its family's cell, its scope and its key_room; a family no pattern matches is still refused.
+   Which bundle is in force is the trust root's reading, the caller's: this lane does not read it.
+
 Rows: `id`, `family`, `scope` (a cohort scope word, or "addressed"), `room` (the room or family a targeted row is
-in; None elsewhere), `key_room` (on a key row, as rule 5; absent elsewhere), `signer`, `named` (the keys it names: attested, subjects, for_key_id), `kind`, `obj`, `to` (on
+in; None elsewhere), `key_room` (on a key row, as rule 5; absent elsewhere), `bundle_cited` (rule 6; absent is False), `signer`, `named` (the keys it names: attested, subjects, for_key_id), `kind`, `obj`, `to` (on
 a seat offer or unseat), `names` (the rows it names), `concluded` (bool), `history_on_join`. `roster(room)` and
 `person` (a Persons) are the caller's: the room's roster as Seats.roster reads it, and the persons as the seat
 model's one persons function reads them (persons_over: seat.rep_of and seat.person_keys).
@@ -147,6 +156,12 @@ def key_room(row, fam=None):
     if kr is None and "key_room_default_absent" in MUT:     # MUTATION: a row presenting none read as no room
         kr = ("absent",)
     return tuple(kr) if kr is not None else None
+
+
+def bundle():
+    """Where a genesis bundle is placed (rule 6): the commons, served to anyone. MUTATION bundle_kept: at no one's
+    audience (an empty set of keys)."""
+    return ("placed", "commons", frozenset() if "bundle_kept" in MUT else EVERYONE)
 
 
 def placed_room(row, fam=None):
@@ -284,6 +299,11 @@ def place(row, roster, person, joins=NO_JOINS, families=None):
     if fam == AMBIGUOUS:
         return ("refused", "family_ambiguous")
     cell = table[fam]
+    # rule 6: a row a held bundle in force cites is served to anyone, ahead of its cell. MUTATIONS
+    # bundle_cite_unread; bundle_cite_after_cell: read after the cell (a cell without the commons refuses it)
+    cited = row.get("bundle_cited") and "bundle_cite_unread" not in MUT
+    if cited and "bundle_cite_after_cell" not in MUT:
+        return ("placed", "commons", EVERYONE)
     kr = key_room(row, fam)
     if kr is not None:
         # rule 5: the presence of the record's `room` selects; the scope word is not read
@@ -302,6 +322,8 @@ def place(row, roster, person, joins=NO_JOINS, families=None):
         allowed = cell["allowed"] if "pinned_unread" not in MUT else list(PLACEMENTS[:4])
     if placement not in allowed:
         return ("refused", "placement_not_allowed")
+    if cited:
+        return ("placed", "commons", EVERYONE)
     named = frozenset(row.get("named", ()))
     me = frozenset({row["signer"]})
     if placement == "commons":

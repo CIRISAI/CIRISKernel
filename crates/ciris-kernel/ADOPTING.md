@@ -82,6 +82,13 @@ read off the held record of the key its `sub` revokes (finding that record by ke
 placed once the record arrives, so fetch the record. A store that presents no `key_room` (the default `None`) gets
 the answers of 0.5.2: a key row is placed by the `scope` it presents, and refused `scope_unknown` where it presents
 none. Give `named` for a key record as for any row (`sub`, which on a record is the key itself, its signer).
+A genesis bundle and what it cites are served to anyone (0.5.3, CC 5.4.6). A bundle is no row: place it by
+`audience::bundle_placed` (the commons) and never present it as an `AudienceRow`. Mark each row in the
+`refs.also.cites` of the bundle the trust root reads as in force (the holders' and seats' key records, the named
+transparency services' key records, the seats' bindings) with `AudienceRow::cited_by_bundle`: `place` answers it
+the commons, ahead of its family's cell, scope and `key_room`. Which bundle is in force is the store's reading
+(`root`); the audience lane never reads the trust root. A row only a superseded bundle cites is not marked (the
+ruling reads the bundle in force) and is placed by its own family; whether it should stay public is open.
 Give `audience` its persons as `audience::PersonsOf` over the seat model's one persons function: `voice` is
 `seat::Persons::voice` and `keys` is `seat::person_keys`. A key of two persons, an agent's key, a key that revoked
 itself or an evicted genesis key counts as no person: its rows carry none of a person's self or addressed rows. Decode `history_on_join` with `audience::History::from_word`: a

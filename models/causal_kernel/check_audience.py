@@ -18,9 +18,12 @@ over the family model's placement cells (data/family_placement.json).
     key rows     (0.5.3) a key record or revocation whose caller presents key_room is placed by the presence of the
                  record's room, its scope word unread; with no key_room (the default) every answer is the one
                  before 0.5.3 (check_defaults)
+    bundle       (0.5.3) a genesis bundle is placed at the commons (check_bundle), and a row a held bundle in force
+                 cites, marked by its caller, is placed there ahead of its family's cell
 
     Planted breaks (audience.MUT), each caught: key_room_unread, key_room_any_family, key_unheld_commons,
-    key_room_from_row, key_room_default_absent, undecided_defaulted, pinned_unread, named_within_unread, the copy
+    key_room_from_row, key_room_default_absent, bundle_cite_unread, bundle_cite_after_cell, bundle_kept,
+    undecided_defaulted, pinned_unread, named_within_unread, the copy
     rule's copy_any_carrier, copy_any_signer, copy_unconcluded, copy_off_roster and key_grant_carried, match_first,
     seats_not_within, seats_any_obj, named_within_current, history_unread and word_read (history_of), tie_first.
     copy_cross_room is not planted: a room row's carriage is bounded by its own room's roster, which already
@@ -64,7 +67,7 @@ SCOPES = (("self", None), ("family", "r1"), ("community", "r1"), ("federation", 
 
 
 def row(i, family, scope, signer="a", room=None, named=(), names=(), concluded=True, kind=None, obj=None, to=(),
-        history=None, seats=(), key_room=None):
+        history=None, seats=(), key_room=None, bundle_cited=False):
     """A row. `kind` "offer" or "unseat", with `obj` and `to`, makes it a seat row: the keys it seats or removes
     are derived from it (audience.seats_of), never stated."""
     r = {"id": i, "family": family, "scope": scope, "signer": signer, "room": room, "named": list(named),
@@ -77,6 +80,8 @@ def row(i, family, scope, signer="a", room=None, named=(), names=(), concluded=T
         r["history_on_join"] = history
     if key_room is not None:
         r["key_room"] = list(key_room)
+    if bundle_cited:
+        r["bundle_cited"] = True
     return r
 
 
@@ -327,18 +332,47 @@ KEY_CASES = [
 ]
 
 
+# rows a held genesis bundle in force cites (0.5.3, audience.py rule 6; CC 5.4.6): marked by the caller, served to
+# anyone ahead of the family's cell
+BUNDLE_CASES = [
+    ("bundle_holder_key_record", "a holder's key record the bundle in force cites, presented with no scope: the "
+     "commons", [row("k", "key:record", "", signer="h", named=["h"], bundle_cited=True)],
+     {"k": P("commons", AU.EVERYONE)}),
+    ("bundle_seat_binding_at_self", "a seat's binding (an ownership row) placed at self, cited by the bundle in "
+     "force: the commons, served to anyone",
+     [row("o", "ownership:owner:node:v1", "self", named=["n"], bundle_cited=True)], {"o": P("commons", AU.EVERYONE)}),
+    ("bundle_room_key_record", "a cited key record presenting a room in key_room: the bundle's cite decides first: "
+     "the commons", [row("k", "key:record", "", signer="b", named=["b"], key_room=("room", "r1"), bundle_cited=True)],
+     {"k": P("commons", AU.EVERYONE)}),
+    ("bundle_cite_ahead_of_cell", "a cited row of a family whose cell takes self only (device:label): the cite is "
+     "read ahead of the cell (the ruling's order), so its stated federation, which the cell refuses, is not read: the "
+     "commons",
+     [row("d", "device:label", "federation", bundle_cited=True)], {"d": P("commons", AU.EVERYONE)}),
+    ("bundle_cite_unknown_family", "a cited row of a family no pattern matches: still refused",
+     [row("x", "nosuch:thing", "federation", bundle_cited=True)], {"x": REF("family_unknown")}),
+    ("bundle_uncited_binding", "the same binding not cited by a bundle in force (the default): placed at self",
+     [row("o", "ownership:owner:node:v1", "self", named=["n"])], {"o": P("self_collective", ["a", "a2", "n"])}),
+]
+
+
+def check_bundle():
+    """bundle(): a genesis bundle is placed at the commons."""
+    return [] if AU.bundle() == ("placed", "commons", AU.EVERYONE) else ["bundle: %s" % (AU.bundle(),)]
+
+
 def check_defaults():
     """The default keeps every answer: each case of the case table before 0.5.3 (every case but KEY_CASES), its rows
     given `key_room` None explicitly, answers as it does with no `key_room` at all; and no such row presents one."""
     problems = []
     for name, _, rows, want, *w in cases_now():
-        if name in {c[0] for c in KEY_CASES}:
+        if name in {c[0] for c in KEY_CASES + BUNDLE_CASES}:
             continue
-        if any("key_room" in r for r in rows):
-            problems.append("defaults: %s presents key_room" % name)
+        if any("key_room" in r or "bundle_cited" in r for r in rows):
+            problems.append("defaults: %s presents key_room or bundle_cited" % name)
         j = joins_of(w[0] if w else None)
         bare = {i: enc(a) for i, a in AU.audiences(rows, roster, person, j).items()}
-        none = {i: enc(a) for i, a in AU.audiences([dict(r, key_room=None) for r in rows], roster, person, j).items()}
+        none = {i: enc(a) for i, a in
+                AU.audiences([dict(r, key_room=None, bundle_cited=False) for r in rows], roster, person, j).items()}
         if bare != none:
             problems.append("defaults: %s moves with key_room None" % name)
     return problems
@@ -414,7 +448,10 @@ PLANTS = [(("undecided_defaulted",), "undecided"), (("pinned_unread",), "pinned_
           (("key_room_any_family",), "key_room_on_another_family"),
           (("key_unheld_commons",), "key_revocation_record_not_held"),
           (("key_room_from_row",), "room_key_record_in_its_room"),
-          (("key_room_default_absent",), "key_record_room_or_commons")]
+          (("key_room_default_absent",), "key_record_room_or_commons"),
+          (("bundle_cite_unread",), "bundle_seat_binding_at_self"),
+          (("bundle_cite_after_cell",), "bundle_cite_ahead_of_cell"),
+          (("bundle_kept",), "bundle")]
 
 
 def generated():
@@ -688,7 +725,7 @@ def cases_now():
     roster_seats = AU.FAMILIES.get(ROSTER_SEAT_FAMILY, {}).get("undecided") is None and ROSTER_SEAT_FAMILY in AU.FAMILIES
     follows = "custody:{kind}" in AU.FOLLOWS
     return CASES + (REGARD_CASES if REGARD in AU.FAMILIES else []) + (ROSTER_SEAT_CASES if roster_seats else []) \
-        + (FOLLOWS_CASES if follows else []) + KEY_CASES
+        + (FOLLOWS_CASES if follows else []) + KEY_CASES + BUNDLE_CASES
 
 
 def check_cases():
@@ -714,6 +751,7 @@ def fixture():
             "seats": [{"row": r, "seats": w} for r, w in SEATS],
             "undecided": {"families": [[f, c["undecided"]] for f, c in SYNTH.items()],
                           "cases": [{"family": f, "scope": sc, "answer": w} for f, sc, w in UNDECIDED]},
+            "bundle": enc(AU.bundle()),
             "follow": [{"named": n, "own": enc(o), "followed": enc(f) if f else None, "rule": ru, "answer": enc(w)}
                        for n, o, f, ru, w in FOLLOW],
             "generated": [{"family": p, "name": n, "scope": s, "room": r, "answer": a} for p, n, s, r, a in generated()],
@@ -724,11 +762,12 @@ def fixture():
 
 
 def main():
-    problems = check_table() + check_cases() + check_recogniser() + check_derivation() + check_ties() + check_history() + check_seats() + check_follow() + check_undecided() + check_defaults()
+    problems = check_table() + check_cases() + check_recogniser() + check_derivation() + check_ties() + check_history() + check_seats() + check_follow() + check_undecided() + check_defaults() + check_bundle()
     if REGARD not in AU.FAMILIES:
         print("  %s is not in the pinned table yet: its %d cases wait for the re-pin" % (REGARD, len(REGARD_CASES)))
     caught = 0
-    present = {c[0] for c in cases_now()} | {"table", "ties", "history", "seats", "follow", "undecided", "recogniser"}
+    present = {c[0] for c in cases_now()} | {"table", "ties", "history", "seats", "follow", "undecided", "recogniser",
+                                             "bundle"}
     waiting = 0
     for muts, where in PLANTS:
         mut = "+".join(muts)
@@ -738,7 +777,7 @@ def main():
             continue
         AU.MUT.clear(); AU.MUT.update(muts)
         try:
-            got = check_table() + check_cases() + check_recogniser() + check_ties() + check_history() + check_seats() + check_follow() + check_undecided()
+            got = check_table() + check_cases() + check_recogniser() + check_ties() + check_history() + check_seats() + check_follow() + check_undecided() + check_bundle()
         finally:
             AU.MUT.clear()
         hit = any(g.startswith(where + ":") for g in got)

@@ -1139,6 +1139,11 @@ plant "a duty seat seats an outsider"                 src/audience.rs 'let duty 
 plant "a key row placed by its scope word"            src/audience.rs 'let key = if KEY_FAMILIES.contains(&fam) { r.key_room() } else { None };' 'let key = if false && KEY_FAMILIES.contains(&fam) { r.key_room() } else { None };'
 plant "key_room read on any family"                   src/audience.rs 'let key = if KEY_FAMILIES.contains(&fam) { r.key_room() } else { None };' 'let key = if true || KEY_FAMILIES.contains(&fam) { r.key_room() } else { None };'
 plant "an unheld revoked record placed at the commons" src/audience.rs 'Some(KeyRoom::RecordNotHeld) => return Placed::Refused(Refusal::FollowsNotHeld),' 'Some(KeyRoom::RecordNotHeld) => (Placement::Commons, None),'
+plant "a row a bundle in force cites placed by its cell" src/audience.rs 'if r.cited_by_bundle() {' 'if false && r.cited_by_bundle() {'
+plant "a bundle cite read only where the cell takes the commons" src/audience.rs 'if r.cited_by_bundle() {' 'if r.cited_by_bundle() && matches!(cell, FamilyPlacement::Allowed(a) if a.contains(&Placement::Commons)) {'
+plant "a genesis bundle served to no one"             src/audience.rs '    Placed::Placed(Placement::Commons, Audience::Everyone)
+}' '    Placed::Placed(Placement::Commons, Audience::Keys(BTreeSet::new()))
+}'
 plant "the record of a room key placed by the row room" src/audience.rs 'Some(KeyRoom::Room(id)) => (Placement::TargetedRoom, Some(id)),' 'Some(KeyRoom::Room(_)) => (Placement::TargetedRoom, r.room()),'
 plant "a one-officer body's own licence needs no countersign" src/trust_rows.rs 'None if own_licence(seats, i, &ended_for_reader(seats, i, false, own)) && !countersigned(seats, i) => {' 'None if false => {'
 # retired at the one-target merge: "an out-of-force removal still ends" (the loss is read through Seats' holders, which drop a contested end; the skip is kept as a shortcut; check_trust_rows states it)

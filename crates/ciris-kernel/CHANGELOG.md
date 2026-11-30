@@ -28,6 +28,21 @@ breaks in `check_audience.py` (`key_room_unread`, `key_room_any_family`, `key_un
 `key_room_default_absent`). Crate: `tests/audience.rs` reads `key_room` from the fixture; four plants in
 `tools/kernel_crate_plants.sh`.
 
+**Added: a genesis bundle and the rows it cites are served to anyone** (CC 5.4.6: "The holders' key records and the
+roster version that seats them are public rows of this set", the set a stranger carries; the accord's roster version
+is its bundle, "Its head is the bundle in force", CC 3.2). A bundle (`ceg-genesis-bundle/2`) is a signed object, not
+a row, with no family and no cell: `audience::bundle_placed` is its answer, the commons. A row the bundle in force
+cites (its `refs.also.cites`: the holders' and seats' key records, the named transparency services' key records, the
+seats' bindings, CC 2.6.1.4's bundle table) is marked by the store through `AudienceRow::cited_by_bundle` (new,
+default `false`), and `place` answers it the commons ahead of its family's cell, its scope and its `key_room`; a
+family no pattern matches is still refused. Which bundle is in force is the store's reading of the trust root: the
+audience lane does not read it. Limit: a row only a superseded bundle cites is not marked and is placed by its own
+family (open: whether it stays public).
+
+Reference: `audience.py` rule 6 (`bundle`), six cases (`BUNDLE_CASES`), `check_bundle`, and three planted breaks
+(`bundle_cite_unread`, `bundle_cite_after_cell`, `bundle_kept`); the fixture's new `bundle` member. Crate:
+`tests/audience.rs` reads `bundle_cited` and checks `bundle_placed` (`bundle_is_commons`); three plants.
+
 ## [0.5.2]
 
 **What 0.5.2 is.** A point release for persist v62's door switch, so that persist keeps no rule over rows for these

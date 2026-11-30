@@ -23,6 +23,10 @@
 //!   [`KeyRoom::Room`] is a targeted room placement over that room, [`KeyRoom::Absent`] the commons; a revocation
 //!   presents the revoked key's record's, or [`KeyRoom::RecordNotHeld`] ([`Refusal::FollowsNotHeld`] until it is
 //!   held). A row presenting none (the default) is placed by its scope, as before 0.5.3.
+//! * **A genesis bundle and what it cites** (0.5.3; CC 5.4.6: "The holders' key records and the roster version that
+//!   seats them are public rows of this set"). A bundle is no row: [`bundle_placed`], the commons. A row a held
+//!   bundle in force cites, marked by its caller ([`AudienceRow::cited_by_bundle`]), is placed at the commons ahead
+//!   of its family's cell; a family no pattern matches is still refused. Which bundle is in force is the caller's.
 //! * **Audience.** Every audience holds the signer and the keys the row names. Self_collective: the signer's own
 //!   keys. Targeted: the room's roster; a row there may name only keys that were members at its own head
 //!   ([`Joins::at_head`]; [`Refusal::NamedOutsideAudience`]), so its placement never changes with a later removal
@@ -345,6 +349,24 @@ pub trait AudienceRow {
     fn key_room(&self) -> Option<KeyRoom<'_, Self::Id>> {
         None
     }
+    /// The row is cited by a genesis bundle in force that the store holds: in the bundle's `refs.also.cites`, which
+    /// holds each holder's and each seat's key record, each named transparency service's, and each seat's binding
+    /// (CC 2.6.1.4's bundle table). Such a row is served to anyone (CC 5.4.6), so [`place`] answers the commons for
+    /// it ahead of its family's cell, its scope and its [`AudienceRow::key_room`]. Which bundle is in force is the
+    /// trust root's reading and the store's: this module reads only the mark. `false` (the default): every answer
+    /// as before 0.5.3.
+    fn cited_by_bundle(&self) -> bool {
+        false
+    }
+}
+
+/// Where a genesis bundle (typ `ceg-genesis-bundle/2`, CC 2.6.1.11) is placed: the commons, served to anyone. CC
+/// 5.4.6 puts "the holders' key records and the roster version that seats them" in the set a stranger carries, and
+/// the accord's roster version is its bundle. A bundle is a signed object, not a row: it has no family and no cell,
+/// so it is never given to [`place`]; this is its answer. The rows it cites are marked by
+/// [`AudienceRow::cited_by_bundle`].
+pub fn bundle_placed<K>() -> Placed<K> {
+    Placed::Placed(Placement::Commons, Audience::Everyone)
 }
 
 // the number of literal segments by which `pattern` matches `name`
@@ -455,6 +477,10 @@ pub fn place_in<R: AudienceRow>(
         FamilyMatch::None => return Placed::Refused(Refusal::FamilyUnknown),
         FamilyMatch::Tie => return Placed::Refused(Refusal::FamilyAmbiguous),
     };
+    // a row a held genesis bundle in force cites is served to anyone (CC 5.4.6), ahead of its family's cell
+    if r.cited_by_bundle() {
+        return bundle_placed();
+    }
     // a key row the caller presents `key_room` for: the presence of the record's `room` selects (CC 3.1.3), and the
     // scope word is not read; any other row: its scope, and the room it states
     let key = if KEY_FAMILIES.contains(&fam) { r.key_room() } else { None };
