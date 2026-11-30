@@ -62,20 +62,23 @@ wherever a binding of any node that person owns is placed"). The named limit: an
 `cohort_scope`, so `place` answers it `Refused(ScopeUnknown)` where the store presents none (and places it by a scope
 the store presents, which the text does not state); another node's occurrence, and the route row read with it, is
 not replicated by this lane until a 0.5.x reads the rule. The pinned cell's `follows` is empty (the table's gap, to
-be fixed upstream). The design, for that release:
-- a follows-BY-KEY reading, apart from `FOLLOWS_REF`: the occurrence is followed to bindings found by its key, not
-  named by a reference on the row, and the ownership family stays out of `FOLLOWS_REF` (0.5.1: an owner binding
-  follows nothing; `FollowsRef::OwnerBinding` stays removed);
-- the caller resolves, as for `key_room`: a new accessor (default `None`, every answer unchanged) presenting the live
-  owner bindings of the occurrence (by `seat::Seats::owner`, the one owner reading), `Unowned` (the commons, for a
-  node with no owner), or not held (refused until held);
-- `audiences` places the occurrence at the join of those bindings' answers, each placed by its own scope. This needs
-  an answer of several cohorts at once (self, each group the binding was re-signed at, an addressed contact,
-  federation), which `Placed::Placed(Placement, Audience)` cannot carry: a new answer form, the reason it is not
-  built in a point release;
-- open before building: the text places a person's occurrences wherever ANY node the person owns has a binding (by
-  person), where the ruling reads the bindings of the occurrence's own key; which reading, and whether an occurrence
-  of a non-node key (a person's device) follows its person's node bindings.
+be fixed upstream). The design, as ruled 2026-11-30 (both readings, by whose occurrence it is):
+- an occurrence of a NODE's own identity (the route row) is placed at the cohorts where the owner bindings of THAT
+  node key are placed ("self, each group the owner re-signed the binding at, a contact it was addressed to, and
+  `federation` where the owner announced the node"); a node with no owner: the commons;
+- a PERSON's own occurrence (a device) is placed at the union over the bindings of EVERY node that person owns ("A
+  person's own occurrences are placed wherever a binding of any node that person owns is placed"); "A seat in a room
+  places no device there": only bindings place;
+- the shape: a new function, additive, `place` unchanged, returning the SET of cohorts (one `Placed` per binding,
+  each binding placed by its own scope through `place`), with the bindings found by key and resolved by the caller
+  (`seat::Seats::owner` for a node key, `seat::nodes_of` over the person's keys for a person), as for `key_room`;
+  `None` for an unowned node gives the commons. It stays apart from `FOLLOWS_REF`: the ownership family follows
+  nothing (0.5.1) and `FollowsRef::OwnerBinding` stays removed.
+Not built in this release, though the function is small: (a) the pinned ownership cell takes `self_collective |
+targeted_family | targeted_room | commons` and not `addressed` (`audience_table.rs`), so "a contact it was addressed
+to" would be refused `placement_not_allowed` by the table; (b) what a binding that is itself refused or undecided
+contributes to the set (nothing, or the whole occurrence undecided) is not ruled; (c) which bindings are live (a
+withdrawn or superseded binding) is the seat model's reading and needs cases against it.
 
 ## [0.5.2]
 
