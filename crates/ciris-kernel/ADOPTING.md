@@ -336,7 +336,7 @@ any other arrival.
 that waits on X, X arrives and it concludes; and rows that conclude nothing with every row held.
 ## A window's table from its policy row
 
-`window::spec_from_policy(row, table, active, seat)` builds a `WindowSpec` from one row of the Constitution's
+`window::spec_from_policy(row, table, active, seat, ticks_per_second)` builds a `WindowSpec` from one row of the Constitution's
 `manifests/governance_policy.json` (`families`; policy pin 85750784), so a store never writes a window's table itself.
 The caller decodes the row into `window::PolicyRow` unchanged (the crate reads no JSON; `tests/policy_spec.rs` shows
 the decoding), and the table's `min_count` and `window_classes` into `PolicyTable`. `active` is the base `active`
@@ -369,10 +369,10 @@ it with the reference's own tables.
 | any cell `unstated` | refused, `Unstated` |
 | `base`, `stated_census` | a census: `Base::Stated(n)`; `standing`: `Base::All`; `active`: `Base::All` under `WithinK`, `Base::Stated(n)` under `Census(n)` |
 | `corridor` | the `min_count` key; `self` adds `withdraw`, `One` over `Base::Opener`, `refused`, at once (CC 3.3.6.4) |
-| `window_secs`, `window_class` | `secs`; the class must give the same length; `0` is refused, `NoWindow`. A length the caller's instant type `T` cannot hold is refused (`window_secs`, `Unknown`): a refusal of the crate alone, as `window.py` has no instant type |
+| `window_secs`, `window_class` | `secs`, in the caller's instant units: `window_secs` (seconds) times `ticks_per_second` (`1000` for the wire's millisecond `asserted_at`; overflow refused `Unknown`); the class must give the same length; `0` is refused, `NoWindow`. A length the caller's instant type `T` cannot hold is refused (`window_secs`, `Unknown`): a refusal of the crate alone, as `window.py` has no instant type |
 | `at_window`, `landed_means`, `refused_means`, `family`, `cc_ref`, `model`, `status`, `note` | carried; no spec cell (`at_window` is the text's description; the two `_means` say what a leaf means for the row) |
 
-At policy pin 85750784 (CIRISConstitution `rc23` `bd4337d`; the policy table is byte-identical to 0e80f21's) eight rows give a table: `default_content`, `default_standing`,
+At policy pin 85750784 (CIRISConstitution `v1.0-rc23-pre2`, `rc23` `13e13bf`; the policy table is byte-identical to 0e80f21's) eight rows give a table: `default_content`, `default_standing`,
 `default_irreversible`, `community_invite`, `self_roster_add`, `self_roster_evict`, `moderation_action` and
 `moderation_overturn`. `accord_halt` is refused on its `local` concluder.
 

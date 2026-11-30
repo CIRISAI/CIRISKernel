@@ -233,12 +233,14 @@ def whole(rule):
     return isinstance(n, int) and isinstance(d, int) and not isinstance(n, bool) and d > 0
 
 
-def spec_from_policy(row, table=None, active=None, seat=None):
+def spec_from_policy(row, table=None, active=None, seat=None, ticks_per_second=1):
     """The window table (WINDOWS' shape) one row of the policy table gives, every cell read and none defaulted
     but where the Constitution's text states it (cited below); or PolicyRefusal naming every cell that stops it.
     `table`: the policy table the row is of (min_count, window_classes); `active`: the base `active` where the row
     states no census figure: None, "within_k" (at most base_law.k members: the base is N, CC 4.5.13) or ("census", n)
-    (CC 6.1.9); `seat`: where the count set names several seats (`self+key`), the one the object seats.
+    (CC 6.1.9); `seat`: where the count set names several seats (`self+key`), the one the object seats;
+    `ticks_per_second`: the caller's instant units a second (the crate's argument; this model's instants are seconds,
+    so 1): `secs` is window_secs times it.
 
     A two_path or mirror row gives a table; the cells:
         counted.count_set  the scope counted (the seat, of several); `-proposer` counts the others (Base others)
@@ -418,7 +420,7 @@ def spec_from_policy(row, table=None, active=None, seat=None):
         raise PolicyRefusal(why)
     out = {"policy": row["family"], "counted": scope, "concluder": scope, "opener_says": says,
            "at_once": tuple(at_once), "silent": silent, "at_close": tuple(at_close), "default": default,
-           "target_votes": tv, "secs": row["window_secs"]}
+           "target_votes": tv, "secs": row["window_secs"] * ticks_per_second}
     if opener is not None: out["opener"] = opener
     return out
 
