@@ -350,7 +350,8 @@ predecessor). A node or agent `key:record` states `valid_until` unless it carrie
 | `persons` | 26, 27, 30, 75 to 78 | emitted; notes below |
 | `persons` | 28 | NOT EMITTED: a key seated in two self rosters has two persons, so persons(`kid`) is none and its statements have no `iss` the door accepts (G1); no faithful wire form |
 | `persons` | 78, the one-row re-binding | WAITS ON CC: an owner binding's refs admit no `target`; restated in the two-row form above |
-| `persons` | 29 | moved to the private-rooms set (a room key's voice needs the room's key records and seat commitments) |
+| `persons` | 29 | moved to the voices set |
+| `voices` | 29, 79 (three cases), 80 | emitted; notes below. Not emitted: `check_key_person.py`'s three 0.5.1 `COUNT_CASES` over a room seating three voices (they need a private room's widening of a room key: its proposal naming the room key, its acceptance under it, the binding held before the seat), the second 0.5.1 `CASES` entry (the same world as 80, whose questions already ask `person_at` of `v2`), and the `PERSON_KEYS_CASES` entry at scope `self` (a self roster, the persons set's shape) |
 | — | 17 to 25, 37 to 70 | not yet emitted |
 
 **The key-view set.** Each case's conclusion is the three passes of WIRE_MAP.md 8.1: pass 1 over the key lane, pass 2
@@ -420,6 +421,38 @@ presents only the founding Offer (no `<label>#rec` row), and no answer names a s
 - A key revocation here states no `revoked_after` (the model's revocation is cut by its past alone); the wipe's
   `revoked_after` 0 is the key-view set's.
 
+**The voices set.** A voice's roster of room keys at scope `key` (WIRE_MAP.md 6.4; the crate's
+`key_person.json` cases at scope `key`). Pass 3's set, as for the persons set; the back-check is the persons set's,
+with `ps_present` reading a room key's first record (carrying `room`, the key its own identity) as its voice
+roster's founding at scope `key`, and the occurrence and the eviction over it at scope `key`.
+
+- Every key is a room key (`kind` `room`) of one private room, `room` (a placement group: a `group:roster` first
+  version with `membership` `private`, founded by every voice's first key before any further key is added; its
+  `refs.also.voice` the proposer's head and `refs.also.cites` each founding key's record). The model's worlds have no
+  room; the tool adds it, and every answer is the same over both (the back-check runs it).
+- A voice's first key's `key:record` founds its roster: `room`, `kem_xwing_pubkey` (`$xwing_pubkey`) and
+  `seat_commitment` (`$seat_commitment`, the person `person.<voice>`, a minter-supplied genesis key that signs nothing),
+  signed as itself. A further key's `key:record` carries the same three members, its commitment to the same person and
+  a nonce of its own, `iss` the voice (its key's `identity` is the voice), and no `refs.also.voice` (WIRE_MAP G36).
+- An addition is an `identity:occurrence`: `author` and `identity_key_id` the voice, `occurrence_key_id` and `sub` the
+  new key's own reference, `device_class` `phone` (read by nothing; G38), `cohort_scope` `community` and
+  `community_id` the room; `refs.head` the roster head (the first key's record for the first addition),
+  `refs.also.cites` the new key's record (CC 3.1.3.2: the row that seats the key cites its record), and no
+  `refs.also.voice` (G35). Its statements are the counting keys' (`iss` the voice) and the new key's own, admitted by
+  its role (`iss` its own key reference, as for a device; G37).
+- An eviction is a counted `identity:occurrence_revocation` placed in the room, its proof under `refs.also.cites`
+  (each signer's key record and, where the key is bound by an occurrence, the occurrence), and no `refs.also.voice`
+  (`eviction-refs` is a closed map). The eviction of the first key is the pair (voice, voice) (G39).
+- The row asked at (`at`) is the asker's `act:ack:v1` under a room key of its own one-key voice, a member of the room,
+  naming under `refs.also.voice` its own record.
+- `voice_door` checks, before write, the room's door on the rows alone: every statement under a room key of the room;
+  a room key's record carrying `room`, `kem_xwing_pubkey` and `seat_commitment` and no `valid_until`; a voice-roster
+  row naming its head in `refs.head`, and an occurrence citing its new key's record; every other row exactly one
+  `refs.also.voice`.
+- What the tool cannot mint: the X-Wing public keys, the seat commitments, the composite keys and every signature are
+  markers the minter fills (`$xwing_pubkey`, `$seat_commitment`, `$cose_key`); no X-Wing or composite-signature code
+  is in this repository, and no answer of the set reads those bytes.
+
 Case 14 is `check_acts.py`'s `DISSOLVED` entry "a concluded dissolution" (a counted record version carrying
 `dissolved_at`), of the three that `acts.json`'s `dissolved` list holds.
 
@@ -453,7 +486,7 @@ Case 14 is `check_acts.py`'s `DISSOLVED` entry "a concluded dissolution" (a coun
 | 26 | `seat::person_at` (key-person) | the first key of a self roster | `check_key_person.py`: "the first key of a self roster, at a row naming the roster" |
 | 27 | `seat::person_at` | an evicted key: no person | `check_key_person.py`: "the third key evicted by the roster's count, at a row naming the eviction: no person" |
 | 28 | `seat::person_at` | a key of two self rosters: none | `check_key_person.py`: "a key seated in two self rosters: two persons is none" |
-| 29 | `seat::person_at` | a room key's person is its voice | `check_key_person.py`: "a room key of a voice: the voice is its person" |
+| 29 | `seat::person_at`, `person_keys` | a room key's person is its voice (the voices set) | `check_key_person.py`: "a room key of a voice: the voice is its person" |
 | 30 | `seat::persons_of`, `met` | a device key speaks for its person | `check_key_person.py`: "a person's device key speaks for its person: met" |
 | 31 | `key_end::well_formed`, `conclude_rule` | a rotation at the old record's end | `check_key_end.py`: "a rotation whose old-key instant is the old record's end" |
 | 32 | `key_end::conclude_rule` | a rotation without the old key's signature | `check_key_end.py`: "P5b a rotation without the old key's signature is not kept" |
@@ -465,6 +498,8 @@ Case 14 is `check_acts.py`'s `DISSOLVED` entry "a concluded dissolution" (a coun
 | 76 | `seat::person_keys` | an agent's key in a person's roster is none of its keys | built from `check_key_person.py`'s row builders (`PKW`, `add`, an agent registration) |
 | 77 | `seat::person_at`, `person_keys` | an occurrence naming the genesis key itself seats nothing | built from `check_key_person.py`'s row builders (the canonical-1 shape) |
 | 78 | `seat::nodes_of`, `Seats::owner` | two bound nodes; a change of owner (withdraws, then a new binding); two live owners | `check_key_person.py` `NODES_CASES`; the change of owner restated in two rows from its builders |
+| 79 | `seat::person_keys` | a voice's roster at scope `key`: its first room key and two added; the first key evicted (no live key of it); a later key evicted | `check_key_person.py` `PERSON_KEYS_CASES`: the three "0.5.1 a voice's …" entries at scope `key` (the crate's `key_person.json` `person_keys`) |
+| 80 | `seat::person_at`, `person_keys` | a voice's evicted first room key is no voice of it; its other keys speak for it | `check_key_person.py` `CASES`: "0.5.1 a voice's evicted first room key, at a row naming the eviction: no voice" |
 | 37 | `root::Root::grant` | a grant's count short | `check_root.py`: "the grant's count is short: h1 alone of three" |
 | 38 | `root::Root::grant` | a grant by removed holders | `check_root.py`: "G4: a grant by removed holders h1 and h2 naming b0, the reader at b2: no voices in force, refused" |
 | 39 | `root::Root::grant` | charters differ, both carrying the duty | `check_root.py`: "charters differ, both carrying the duty: h1, h2 and h4 on s1 resolve" |

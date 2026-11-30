@@ -15,6 +15,9 @@ Sources read:
   `roster-merge` `23b26c1`, `audience` `3a37cd2`, `charter` `48b44ad` (which contains `persist-gaps` `9e791b3`),
   `key-person` `70af5e8`, `room-key-vectors` `d991aa5` (fixture only), `key-end-retained` `44c697c`. The tables
   below are the union.
+- For section 6.4 (room keys at scope `key`) and G35 to G42: the Constitution at the kernel's pin `v1.0-rc23-pre2`
+  (`13e13bf`), read from the tag with `git archive` (read-only), and the crate at `kernel-v0.5.1` (`7ef837c`). G35 to
+  G42 are this map's readings, not yet put to the Constitution.
 - The Constitution's readings at `d5d42bf` (family model sha256 `94a6ac96`) of every N and G below. Each is cited **TEXT** (the text says it, or it follows from the
   text), **RULED** (the Constitution's ruling where the text is silent or contradicts itself; the text change it
   names is to follow), or **PROVISIONAL** (ruled for now, the rule not yet in the text).
@@ -149,7 +152,7 @@ statement over the same payload, counted; never a payload member"). A store does
 | `also.cites` | a set | a cited row: a widening's acceptance, a keeps row's end, a landing's counted rows, a bundle's key records and bindings, an eviction's voices' key records | `ContentRow::extends`; the standing acceptance a widening names |
 | `also.under` | a set of exactly one | the edge a deputy's edge hangs from; on a node's row in a private room, the in-room owner-binding | `SeatRow::under`, `ConferralRow::via`, `StandingRow::via` |
 | `also.stands_on` | a set of exactly one | the acceptance a row under a root grant stands on | `StandingRow::on` of an act |
-| `also.voice` | a set of exactly one | the head of the key roster of the voice a room key signs for | the private-room door (`roomkey.py`); a store reads it before presenting the row as its voice's |
+| `also.voice` | a set of exactly one | the head of the key roster of the voice a room key signs for | the private-room door (`roomkey.py`); a store reads it before presenting the row as its voice's. No accessor of its own: it is one of `Row::names`, and so puts the voice's roster in the row's past, where the person map reads it (section 6.4). A voice-roster row names its head in `head` instead [G35] |
 
 Two members name a bundle outside `refs` and still belong in `names()`, because the crate derives a row's causal
 past from `names()` alone:
@@ -254,9 +257,11 @@ and the shape of `refs`. One wire row can be read by several views; each view's 
 | a countersign: an eligible outside key's further statement over the act's own payload (same row id) | no row of its own: the act row is presented with all its voices as `cosigners()`, the outside voice included, and the crate reads the countersign from them [G15] | | | |
 | the genesis key's FIRST `key:record` (a self roster's founding) | A person's self roster is founded by the genesis key's FIRST key:record (for an identity of type user; an agent's or node's first record is a `registered` Offer and founds nothing), presented as ONE crate row with both shapes (record() for the key lane; Offer, scope `self`, obj its own row id, Conf::Own, signer and `to` the genesis key for the seat lane); no `registered` Offer is presented for that key (its own revocation is read from the unseat alone, seat.rs:4884-4895); a renewal record of the genesis key is presented in the key lane only, or as a `registered` Offer over Obj::Key, never as a second founding (seat.rs:7602-7609). | | | |
 | `key:record` | `Offer`, scope `registered`, over `Obj::Key(the key)`; `agent_registration()` where `identity_type` contains `agent` | | | |
+| a voice's FIRST room key's own `key:record` (carries `room`, `iss` = `kid`, `identity_type` `user`) | the voice roster's founding: ONE crate row, `record()` and an `Offer` of scope `key` over its own row id, `Conf::Own`, signer and `to` the key; no `registered` Offer (section 6.4) | | | |
+| a further room key's own `key:record` (`iss` the voice) | `Offer`, scope `registered`, over `Obj::Key(the key)`; founds nothing (section 6.4, [G36]) | | | |
 | `key:revocation` (no dimension) by the key itself | `Unseat` of its `registered` seat by the key itself (key-person `key_record_ended`) | | `KeyEnd` where it is one key of the member | |
-| `identity:occurrence` | `Offer` of scope `self` over the self roster's founding row, `Conf::Group` (policy `self_roster_add`), `to` the `occurrence_key_id` [G5] | | | |
-| `identity:occurrence_revocation` (counted for a user self) | `Unseat` of that seat, scope `self`, `Conf::Group` (policy `self_roster_evict`) | `Open` (the eviction's window) **T** | `KeyEnd`, `removes()` the `occurrence_key_id` | |
+| `identity:occurrence` | `Offer` of scope `self` over the self roster's founding row, `Conf::Group` (policy `self_roster_add`), `to` the `occurrence_key_id` [G5]; over a voice's roster (its `refs.head` walks to a room key's founding record), scope `key` (section 6.4) | | | |
+| `identity:occurrence_revocation` (counted for a user self) | `Unseat` of that seat, scope `self` (`key` over a voice's roster, section 6.4), `Conf::Group` (policy `self_roster_evict`) | `Open` (the eviction's window) **T** | `KeyEnd`, `removes()` the `occurrence_key_id` | |
 | a content family (`room_content` true: `chat:*` message, reaction, ...) | `Other` | | `Content` | `Other` |
 | anything else | `Other` | `None` | `Other` | `Other` |
 
@@ -292,6 +297,125 @@ Present one standing per call: its own room's rows, and only the Removals counte
 | a later statement over a grant's payload, presented as its own row | `RootGrant`, `cosigns()` the grant's row id; `Row::id` the statement id |
 | `accord:invoke:constitutional:{halt_id}` (one holder's statement) | `RootGrant`, `halts()` true |
 | a counted `withdraws` of a grant | `standing::Kind::GrantEnd` |
+
+### 6.4 Room keys at scope `key`
+
+A private room seats **voices**; a voice is a small roster of **room keys**, kept as a self roster is kept, and not a
+`group:roster` (CC 3.1.3.2, "A voice and its keys"). In the crate that roster is an object of kind
+`CommunityKind::Voice`: a founding row of scope `key` (the law's `kinds` map `key` to `voice`, `tables.rs` 134;
+`seat.rs` 781-783, 835), read by the self roster's door (`seat.rs` 1022-1033: an Offer of scope `key` is `admit`, an
+Unseat `remove`) and by the person map alike (`is_self_kind`, `seat.rs` 5090-5094: `Persons::over`, `person_at`,
+`person_keys`). The acts table names the families: `admit key voice self_roster_add identity:occurrence` and
+`remove key voice self_roster_evict identity:occurrence_revocation` (the Constitution's
+`governance_policy_acts.tsv` rows 77-78). Its object is its founding row, `Obj::Row(the founding row's id)`, never
+`Obj::Key`: the same shape as the self roster's (section 4, [G5]); scope `key` is the voice roster's, scope `self` the
+self roster's. The crate's cases: `tests/fixtures/key_person.json` `person_keys` (three at scope `key`, one at scope
+`self`), `cases` and `counts`; the emitted wire form: `tests/vectors/voices.json` (VECTORS.md).
+
+Sources: the Constitution at `v1.0-rc23-pre2` (`13e13bf`): CC 3.1.3.2 ("A private room seats voices", "A voice and
+its keys", "An agent's voice and a node's room key", "A node's row in a private room", "The room's door on a row",
+"The binding", "The wire of a private room"), CC 2.6.1.11 ("Room keys"), CC 3.3.6.4 (the self roster's door, the
+head a self-roster row names, the genesis key's eviction), `manifests/signed_object_v2.cddl` (`cwt-claims` 1,
+`key-record-members` `room`, `kem_xwing_pubkey`, `seat_commitment`, `seat-commitment-input`, `also-role`),
+`manifests/family_payloads_v2.cddl` (`identity-occurrence`, `self-roster-refs`, `occurrence-revocation`,
+`eviction-refs`, `eviction-proof`), `manifests/family_model.json` (authorship and count arms), and
+`family_placement.tsv` (`identity:occurrence`, `key:record`: `targeted_room` allowed).
+
+**What makes a key record a room key's.** A `key:record` that carries `room` (a group id, the one room the key is
+made for). `room`, `kem_xwing_pubkey` (an X-Wing public key, 1216 bytes) and `seat_commitment` are present together
+or not at all, refused `edition2_payload_invalid` otherwise (TEXT, CC 2.6.1.11). Nothing else on the wire marks it:
+no key role, no `identity_type` value (a person's room key states `user`, an agent's `agent`, a node's `node`, as any
+key's record does, CC 3.1.3.2), no family of its own. The record's end rule reads `room`: a node or agent record
+states `valid_until` unless it carries `room` (`key-record-members`; `KeyEndRow::record().end`, section 7.5). The
+commitment is SHA-256 over `["CEG-seat/2", room, room_key (the key's thumbprint), person (an identity reference),
+nonce (32 bytes)]`, written `[-16, digest]`: the binding opens it; the crate reads neither it nor `kem_xwing_pubkey`
+(no rule of standing reads a binding, CC 3.1.3.2 "The binding").
+
+**Which record founds a voice.** "A voice is named by the identity reference of its first room key" and "a voice's
+first key signs as itself" (CC 3.1.3.2, CC 2.6.1.11). So the founding row of a voice's roster is the FIRST room
+key's own `key:record`: it carries `room`, its one statement has `iss` equal to its own `kid` (the identity reference
+of that key), it has no `refs.target`, no earlier record of the same key is in its past, and its `identity_type`
+contains `user`. "For a voice of one key that head is the key's own record" (CC 2.6.1.11): the first addition names
+it in `refs.head`, as the first bind of a self roster names the genesis key's own record (CC 3.3.6.4). A room key
+record whose `iss` is NOT its own key (a further key's, below) founds nothing. An agent's or a node's room key record
+founds nothing either [G40].
+
+**One wire row, one crate row, both lanes.** As for the self roster's founding record in 0.5.1
+(`tests/founding_record.rs`), the first room key's record is presented as ONE crate row with two shapes: the key
+lane's `KeyEndRow::record()` (key, `asserted_at`, no `valid_until`, its sigs) and the seat lane's founding `Offer`
+(scope `key`, `obj()` its own row id, `Conf::Own`, signer and `to` the first room key). No `registered` Offer is
+presented for that key; its own `key:revocation` is still presented as the `Unseat` of scope `registered` over
+`Obj::Key` by the key itself (`seat.rs` 4925-4933, `revoked_itself`; `Persons::over` 5281-5290). It is read by pass 1
+and pass 3 (section 8.1) and concludes only where both conclude it. The crate case is `key_person.json`'s row `V`
+(`"scope":"key","conf":"self","obj":[-16,<its id>],"signer":"v1","to":["v1"]`).
+
+| Founding record: wire | Crate accessor | Reading |
+|---|---|---|
+| row id of the `key:record` | `Row::id`, and `SeatRow::obj` = `Obj::Row(that id)` | TEXT (CC 2.6.1.11: the head is "the key's own record"); founding = `obj() == Obj::Row(id())` (`seat.rs` 2816) |
+| family -70002 `key:record`, payload `room` present, `iss` = `kid` | `seat_kind` `Offer`; `scope` `"key"`; `conf` `Own` | TEXT for "first key signs as itself" (CC 2.6.1.11); scope `key` read from the code (`tables.rs` 134) |
+| `kid` (label 4) | `Row::signer`; `SeatRow::to` = `[kid]`; `record().key` | [G1]; `sub` is the same key, its own reference |
+| `asserted_at`, `valid_until` (absent for a user room key) | `record().from`, `record().until` | section 7.5 |
+| the statement's `kid` | `record().sigs` | section 7.5 |
+| `room`, `kem_xwing_pubkey`, `seat_commitment` | none | the door's and the binding's (CC 3.1.3.2, CC 2.6.1.11) |
+| `refs` | `Row::names` (empty on a first record) | |
+
+**A further room key: its record, and the occurrence that seats it.** "A further room key is seated by an
+`identity:occurrence` placed in the room. That row names the voice in `identity_key_id` and the new key in
+`occurrence_key_id`. It is counted over the voice's live keys under the policy row `self_roster_add`, and the new
+key cosigns it" (CC 3.1.3.2). "The row that seats the key names [the key's record] under `refs.also.cites`" (CC
+3.1.3.2; `self-roster-refs` `also`: "a seat's key record, under the role cites").
+
+The further key's own `key:record` carries `room`, `kem_xwing_pubkey` and its own `seat_commitment` (to the same
+person: a binding is made for each room key of a voice, CC 3.1.3.2), is signed by the new key (`kid`), and its `iss`
+is the voice (CC 2.6.1.11: "on every row a voice's room key signs, `iss` is the voice") [G36]. It is presented as a
+`registered` Offer over `Obj::Key(the key)`, `Conf::Own` (as a device's own record in the persons set), and in the
+key lane as its `record()`; it founds nothing.
+
+| `identity:occurrence` seating a room key: wire | Crate accessor (`SeatRow`) | Reading |
+|---|---|---|
+| family -70002 `identity:occurrence`, row type `scores`, authored (`author` the voice) | `seat_kind` `Offer`; `conf` `Group` | TEXT: authored by a live roster key's identity (`identity-occurrence` `author`; `family_model.json` authorship `*`); counted by its policy (CC 3.1.3.2) |
+| `refs.head` (and `further_heads`) | `obj` = the voice's founding row, resolved by walking `refs.head` back to the founding record; `head` = `refs.head` then `refs.further_heads` | TEXT: "a row of the voice's own key roster names that head in `refs.head`, as a self-roster row does" (CC 2.6.1.11); the first addition names the first key's own record (CC 3.3.6.4) |
+| (the roster the head walks to is a voice's: its founding record carries `room`) | `scope` `"key"`; `counted` `key` | read from the code (`seat.rs` 1029); a store tells `key` from `self` by the founding record, never by a member of the occurrence |
+| payload `occurrence_key_id` (equal to `sub`, the new key's own reference) | `to` = `[occurrence_key_id]` | TEXT (`identity-occurrence`) |
+| payload `identity_key_id` | none (the voice; it must be the founding record's key) | TEXT: "names the voice in `identity_key_id`" (CC 3.1.3.2) |
+| the statements: each counting key's (`kid` a live key of the voice at the head, `iss` the voice) and the new key's own | `Row::signer` (the least statement id among the counting keys, [G2]), `cosigners` the others, the new key's `kid` among them | TEXT: "counted over the voice's live keys … and the new key cosigns it" (CC 3.1.3.2); the new key's statement is read by its role, possession [G37] |
+| policy | `policy` `self_roster_add` **T** | TEXT (`governance_policy_acts.tsv` row 77) |
+| `refs.also.cites` (the new key's record; any other cited row) | `Row::names` | TEXT (CC 3.1.3.2; `self-roster-refs`) |
+| `refs.also.voice` | none: the roster row carries none [G35] | |
+| `device_class` | none | the payload rule requires it; its value for a room key is not stated [G38] |
+| `cohort_scope` `community`, `community_id` the room | none (`AudienceRow::scope`, `room` where audience reads it) | "placed in the room" (CC 3.1.3.2) [G38] |
+| `asserted_at` | `Dated::asserted_at`; `KeyEndRow::instant` | section 5 |
+
+**Eviction and revocation.** "Its seat in the voice is ended by the voice's own count or by the key's own
+withdrawal. Its liveness as a key ends only by its own revocation" (CC 3.1.3.2).
+
+| Wire | Crate | Reading |
+|---|---|---|
+| `identity:occurrence_revocation`, counted (no `author`), `refs.head` the roster head the signers stood on, `refs.also.cites` the proof (each voice's key record and, where that key is bound by an occurrence, the occurrence) | `Unseat`, scope `"key"`, `obj` the voice's founding row, `conf` `Group`, `to` = `[occurrence_key_id]`, `head` = `refs.head`, policy `self_roster_evict` **T**; the proof rows stay in `names()` or are dropped (the key records of the voices are no row the eviction acts on; the persons set drops them); `KeyEndRow::roster_end` of the evicted key | TEXT: counted for a user self (`family_model.json` arm `identity=user`), `eviction-refs`, `eviction-proof` (a closed map: `cites` only, so no `also.voice` [G35]); `governance_policy_acts.tsv` row 78 |
+| the same, evicting the voice's FIRST key: `identity_key_id` = `occurrence_key_id` = the voice | as above, `to` = `[the first key]`; the first key is then no voice of it and `person_keys(voice)` drops it (`seat.rs` 5306-5311, 0.5.1) | TEXT by analogy: the genesis key's eviction is a revocation of the pair (fedID, fedID) signed by another live roster key (CC 3.3.6.4), and a voice is kept as a self is (CC 3.1.3.2) [G39] |
+| `key:revocation` by the room key itself | `Unseat` of scope `registered` over `Obj::Key(the key)` by the key (`revoked_itself`); in the key lane `revocation()` | section 6.1; it ends the key's liveness, so it is no voice of anything |
+| the key's own withdrawal of its seat in the voice | not presentable: no row form is stated [G41] | |
+
+**`iss` and `refs.also.voice` on the room's other rows.** On every row a voice's room key signs in the room, `iss` is
+the voice and `kid` the room key; a content row's `author` is the voice (CC 3.1.3.2, CC 2.6.1.11; `cwt-claims` 1).
+`Row::signer` stays the `kid` [G1]; the person map gives the voice (`Persons::voice`), so a count counts voices. Every
+such row names, under `refs.also.voice`, exactly one row: the head of its signer's voice roster (for a voice of one
+key, the key's own record; else the roster's newest row the signer stood on), refused
+`room_row_voice_head_malformed` when missing or named twice (CC 3.1.3.2, "The room's door on a row"). The crate has no
+accessor for it: it is one of `Row::names` (section 3), and that is what puts the voice's roster in the row's past,
+where `Persons::over` and `person_at` read it. "A row concludes only if the room key that signed it is a live key of
+the voice at that head" is the door's check (`roomkey.py`'s device check); the crate's own reading is that the
+person map over the row's past gives the voice for the `kid`. A node's row in the room has `iss` = `kid` = the node's
+own room key, names its in-room owner-binding under `refs.also.under` and the owning voice's roster head under
+`refs.also.voice` (CC 3.1.3.2); it is never a voice and in no count. A private room's founding `group:roster`
+version carries `refs.also.voice` (the proposer's head) and `refs.also.cites` (each founding room key's record),
+section 6.1.
+
+**Which rows to present for `person_keys`, `person_at` and `Persons` over a voice** (as section 8.2's persons row):
+pass 3's set, holding each voice's founding record, every concluded `identity:occurrence` and
+`identity:occurrence_revocation` over it, the further keys' own records those occurrences cite, the keys' own
+revocations, and, for `person_at`, the row asked at, whose `refs.also.voice` names the roster head. The order a store
+admits a further key's record and its occurrence in is [G36].
 
 ## 7. Each view, field by field
 
@@ -728,3 +852,11 @@ presents a wire row and the text leaves it to the reader.
 | G32 | `RootGrant::scope` | the room token of the grant's `scope`, split from the duty token; resolved through `seat::group_of` to the founding row's id (the seat lane's `Obj::Row` id); a grant whose room does not resolve is not presented, and a root seat's `false` is re-read when the grant or its room lands | TEXT, and the guess was wrong: the room is a token of the grant's `scope` (CC 3.2 T7), not `community_id`; the token's wire spelling is not yet stated |
 | G33 | `KeyEndRow::roster_end` | a concluded eviction by the person's self roster, under its own count rule; never signed by the successor | RULED: it ends the key as a key of that person (no voice or standing; persons(`kid`) no longer gives that person, so `iss` = that person with that `kid` is a door refusal), not its liveness; `effective_at` and `revoked_at` are documentary; checked twice |
 | G34 | `AudienceRow::follows` | the family's existing role (`custody` its content, `stream:head` its stream), else `refs.also.cites` (`duty` the permission); the ownership family is the owner binding itself and follows nothing (0.5.1) | RULED; no such reference is `follows_not_named`; checked twice |
+| G35 | the voice-roster head on a voice-roster row (6.4) | an `identity:occurrence` or `identity:occurrence_revocation` of a voice names its roster head in `refs.head` and carries no `refs.also.voice`; every other row of the room names its signer's roster head under `refs.also.voice` | **OPEN, kernel's choice for the vectors**: CC 2.6.1.11 says "a row of the voice's own key roster names that head in `refs.head`, as a self-roster row does", and `eviction-refs` / `eviction-proof` are closed maps with no `voice` role, so an eviction cannot carry it; but CC 3.1.3.2 says "every such row names the head … under the `refs.also` role `voice`", and the door refuses a row "whose voice head is missing" without setting the roster rows apart. To ask: whether the door reads `refs.head` as a roster row's voice head, and whether an occurrence (whose `self-roster-refs.also` admits any role) may or must also carry `voice`. The crate reads neither role apart: both are in `names()` |
+| G36 | a further room key's own `key:record` (6.4) | signed by the new key, `iss` the voice, carrying `room`, `kem_xwing_pubkey` and its own `seat_commitment` to the voice's person; no `refs.also.voice`; presented as a `registered` Offer over the key and in the key lane, founding nothing; cited by the occurrence that seats it | **OPEN**: the `iss` is TEXT ("on every row a voice's room key signs, `iss` is the voice", CC 2.6.1.11), the cite is TEXT (CC 3.1.3.2; `self-roster-refs`), "a room key's self-signed `key:record`" is TEXT. Not stated: (a) what voice head the record names, when no roster row seats its key yet (the vectors name none, as case 13's records name none); (b) the ORDER: section 8.2's ruling for a device ("the device's own `key:record` stays held and unpresented" until the add concludes) cannot hold as written, because the occurrence cites the record, so the crate waits on it until it is presented, while step 8 refuses the record's `iss` (the voice) until the add concludes. The vectors' reading: the store presents the record once its own signature verifies (possession), and re-asks its step-8 check when the add concludes. To ask |
+| G37 | the new key's statement over the occurrence that seats it (6.4) | admitted by its role, the occurrence key (`second_signers` `occurrence_key_id`), on possession and coverage; its `iss` its own key reference, not yet the voice | kernel's choice by the device ruling (section 8.2: "the same for … a further room key on the occurrence that seats it in a voice"; VECTORS.md); the text says only "the new key cosigns it" (CC 3.1.3.2). To confirm |
+| G38 | the occurrence's other members and its placement (6.4) | `device_class` (required by `identity-occurrence`) written `phone`, read by nothing; none of `encryption_pubkeys`, `room_binding_xwing_pubkey`, `transport_destination`, `dial_hints`, `hardware_attestation`; `cohort_scope` `community` and `community_id` the room, on the occurrence and on its revocation; a room key's `key:record` carries `room` and no `cohort_scope` | TEXT-silent on `device_class` for a room key; "placed in the room" is TEXT (CC 3.1.3.2), its spelling as `cohort_scope` / `community_id` is this map's (`family_placement.tsv`: `targeted_room` allowed for both families and for `key:record`); the absent members follow from "either would tie it to an identity in public" (CC 3.1.3.2), not from a stated rule for a room occurrence |
+| G39 | the eviction of a voice's first room key (6.4) | an `identity:occurrence_revocation` whose `identity_key_id` and `occurrence_key_id` are both the first key (the pair (voice, voice)), counted over the voice's other live keys | TEXT by analogy: CC 3.3.6.4 states the genesis key's eviction so, and a voice's keys are "kept as the key roster of a self is kept" (CC 3.1.3.2); the name outlives the key. The crate reads it as an Unseat with `to` the first key (0.5.1, `seat.rs` 5306-5311) |
+| G40 | an agent's or a node's room key record (6.4) | founds no voice roster: presented as a `registered` Offer over the key, carrying its `identity_type` (what `seat::registered_agents` reads), as an agent's or a node's first record outside a room | kernel's choice by analogy with the self roster's ruling (section 6.1); the text: an agent's voice is one room key and seats no further key by its own count; a node's room key is neither a voice nor a member (CC 3.1.3.2). A key of no roster counts as itself (`Persons::voice`). To confirm |
+| G41 | a room key's own withdrawal of its seat in its voice (6.4) | not presented | NO ROW FORM: CC 3.1.3.2 names "the key's own withdrawal" as an end of the seat, and states no family or shape for it; no crate case. A store presents nothing for it until the text states one |
+| G42 | re-seating an evicted room key in its voice (6.4) | not read here | **OPEN**: "A room key is not seated again" (CC 3.1.3.2) states the room's seat ("every end of the seat, a resignation included"); the crate's `final_scopes` name `registered`, `member` and `agent`, not `key` (`tables.rs` 127), so a voice's count could seat an evicted key again; whether the rule reaches the voice roster is not stated |
