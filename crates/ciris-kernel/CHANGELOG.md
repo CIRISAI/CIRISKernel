@@ -1,12 +1,13 @@
 # Changelog — ciris-kernel
 
-## [Unreleased]
+## [0.5.3]
 
-**What this is.** Gaps in `audience::place` for 0.5.3, from the Constitution's maintainer's rulings of 2026-11-30
-quoting the pinned text (`v1.0-rc23-pre2`, `13e13bf`). Additive but for one reading (the named-party check, below):
-every new trait method has a default, and with the defaults no fixture answer moves (`check_audience.py`'s
-`check_defaults`, and the 72 cases and 945 generated answers of `audience.json` before this release are byte-for-byte
-the same). The pinned table and its derivation are unchanged.
+**What 0.5.3 is.** A point release that closes three gaps in `audience::place`, the first of which stopped any two
+nodes from meshing: a `key:record` states no scope, was refused, and so no key record replicated. From the
+Constitution's rulings of 2026-11-30 quoting the pinned text (`v1.0-rc23-pre2`, `13e13bf`); the pin, the pinned
+table and its derivation are unchanged. Additive but for one reading (the named-party check, below): every new trait
+method has a default, and with the defaults no fixture answer moves (`check_audience.py`'s `check_defaults`; the 72
+cases and 945 generated answers of `audience.json` before this release are byte-for-byte the same).
 
 **Changed: the named-party check does not read a row's producer** (CC 2.1, rc23 `part_2_the_grammar.md:87`: a
 targeted row "names its own producer in `attested_key_id` and the party it is about in `subject_key_ids`"; `:89`:
@@ -79,6 +80,26 @@ targeted_family | targeted_room | commons` and not `addressed` (`audience_table.
 to" would be refused `placement_not_allowed` by the table; (b) what a binding that is itself refused or undecided
 contributes to the set (nothing, or the whole occurrence undecided) is not ruled; (c) which bindings are live (a
 withdrawn or superseded binding) is the seat model's reading and needs cases against it.
+
+### Limits that stay in 0.5.3
+
+- **An identity occurrence's placement is not built** (above): a node's route row and a person's occurrence that
+  state no scope are refused `ScopeUnknown`, so another node's route row is not replicated by placement. A node's own
+  hello needs no placement answer.
+- **A row that names its producer by its person's identity, not by the signing key,** is still held to the
+  named-party check.
+- **A counted community admission or removal must still be presented with its policy word** (`cosigned_act` for a
+  counted row with no window landing, by the ruling of 2026-11-30 that the word is the row's shape); the crate does
+  not yet resolve it. The crate's own fixtures state `community_invite` on counted offers and are to be corrected.
+- **A concluded eviction of a node's occurrence key does not end its route** (`route::in_force`) unless the store
+  presents a withdrawal of each binding: the crate's own reading is not built.
+- **A receipt naming several acts is read as its first act in the seat and head lanes; a row with several scope
+  tokens as its first in the seat lane and its last in the root lane.** A store cannot present either correctly to
+  those lanes yet. A resignation over several roster tips needs no split: one withdrawal ends the stay at every tip
+  (WIRE_MAP G9's wording is to be corrected).
+- **Every limit of 0.5.2 below still stands**, the private-room limits among them (an agent's voice counts in a
+  count; a voice resigns only under its first room key).
+- **Planted breaks.** The crate's planted-break run was not run for this release.
 
 ## [0.5.2]
 
