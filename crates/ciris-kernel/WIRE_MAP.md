@@ -305,7 +305,7 @@ and the shape of `refs`. One wire row can be read by several views; each view's 
 | `overseen_by` | the record's payload member `overseen_by`, one group id, beside `consensus_protocol` (TEXT for the name, RULED for the place [G19]) | group id, resolved to its founding row [G4] |
 | `family_param` | the `dimension` segment at the family's `{name}` position | text |
 | `outcome` | `reconsideration:{grounds}` payload `outcome` (CC 4.5.5 prose; no CDDL rule); on `slashing:{outcome}`, the `{outcome}` segment | |
-| `agent_registration` | `key:record` payload `identity_type` (a set) contains `agent` | |
+| `agent_registration` | `key:record` payload `identity_type` (a set) contains `agent`; on a voice's founding row (scope `key`), the room key's own record's `identity_type` contains `agent` (an agent's voice, which seats no further key: 0.5.2, ruled 2026-11-30) | |
 | `target_key` | `quarantine:{state}`, `slashing:{outcome}`: `sub` | identity reference |
 | `protocol_entrenched` | `group:roster` `consensus_protocol_entrenched`; absent reads false on the wire, `None` here only where the version omits it | |
 | `admission_quorum_basis` | `group:roster` `cohort_subkind_payload.infrastructure_constraint.admission_quorum_basis` | |

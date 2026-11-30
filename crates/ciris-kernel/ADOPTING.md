@@ -642,6 +642,11 @@ trusting an adapter.
 `registered` offer of the key with `SeatRow::agent_registration`), whatever scope it was admitted under: it is no
 voice of any person and in no count's base.
 
+**A voice's room keys (0.5.2, ruled 2026-11-30).** A voice's evicted room key is not seated again: an add of it with the
+eviction in its past concludes nothing (a person's self roster re-adds as before). A voice whose founding row
+(scope `key`) answers `SeatRow::agent_registration` is an agent's: it is its one room key, and any add under it
+concludes nothing.
+
 **A key's person**, for `seat::person_at`. Present each person's own key roster as a group whose founding row is
 signed by its first key in its own scope (`self` for a person, `key` for a voice), its further keys as counted
 admissions and evictions of that scope over it (`self_roster_add`, `self_roster_evict`), and a key's own

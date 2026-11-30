@@ -1,5 +1,16 @@
 # Changelog — ciris-kernel
 
+## [Unreleased]
+
+- **Fixed: a voice's evicted room key is seated again.** The Constitution's ruling of 2026-11-30 (text owed): "A room
+  key whose seat has ended is not seated again." An add of scope `key` over a voice with a concluded eviction of that
+  key in its past concludes nothing; a person's self roster re-adds as before, and an add concurrent with the
+  eviction is cut by it, as for `member`. `SeatLaw::final_scopes` is unchanged (`key` there would reach a self roster
+  over a key object too). Cases in `key_person.json`; a plant.
+- **Fixed: an agent's voice seats a further key.** The same ruling: "An agent's voice seats no further key by its own
+  count." A voice whose founding row answers `SeatRow::agent_registration` concludes no add; the mark is read on the
+  add only (agent recognition, the person map and every count are unchanged). Cases in `key_person.json`; a plant.
+
 ## [0.5.1]
 
 **What 0.5.1 is.** A point release for persist v62 and Edge 47. It fixes the window unit, the trust root's
