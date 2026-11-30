@@ -276,6 +276,7 @@ for it. The expected answer is the crate's over what remains.
 | `identity` | the key name of the identity that asks (its own rows are its line), or `null` for a reader with no row of its own |
 | `key` | optional: the key it asks under, where that matters |
 | `anchor` | optional: a trust root anchor, by a bundle's object id (`bundle`) or by holder thumbprints (`holders`, key names) |
+| (how a replay uses the anchor) | the anchor is a case input, never a row: a store's trust root is anchored out of band (CC 3.2 T4a). A replay gives the store, as the reader's root anchor, the object id the minter computed for the bundle `anchor.bundle` names (or the thumbprints of the keys `anchor.holders` names) BEFORE it offers the case's statements; the door then anchors that bundle and reads the others from it. A store that anchors only by configuration takes the anchor from the case, not from a statement |
 | `trust_store` | optional: the attestation roots the reader trusts for a holder's custody (`{"attestation_roots": ["mock"]}` for Verify's mock root) |
 
 A question may carry its own `reader`, which replaces the case's for that question.
