@@ -22,7 +22,7 @@ over the family model's placement cells (data/family_placement.json).
                  cites, marked by its caller, is placed there ahead of its family's cell
 
     Planted breaks (audience.MUT), each caught: key_room_unread, key_room_any_family, key_unheld_commons,
-    key_room_from_row, key_room_default_absent, producer_checked, occ_unowned_by_empty, occ_left_out_widens, occ_any_row,
+    key_room_from_row, key_room_default_absent, producer_checked, producer_person_checked, occ_unowned_by_empty, occ_left_out_widens, occ_any_row,
     key_records_widest, key_records_first_room,
     bundle_cite_unread, bundle_cite_after_cell, bundle_kept,
     undecided_defaulted, pinned_unread, named_within_unread, the copy
@@ -429,6 +429,22 @@ def check_occurrence():
     return problems
 
 
+# the producer written as its person (0.5.4, ruled 2026-11-30): a row naming the person its signer counts as names
+# its producer, outside the named-party check. At m's head r1's members are b and c only (a is not one)
+PRODUCER_CASES = [
+    ("producer_named_as_its_person", "a2, a key of a's person, names a in r1, a off the roster at the row's head: a "
+     "is its producer's person, not read by the check: placed",
+     [row("m", "chat:general", "community", signer="a2", room="r1", named=["a"])],
+     {"m": P("targeted_room", ["a", "a2", "b", "c"])}, {"at_head": {"m": ["b", "c"]}}),
+    ("another_signer_names_that_person", "b names a, off the roster at the row's head: a is a party, refused",
+     [row("m", "chat:general", "community", signer="b", room="r1", named=["a"])],
+     {"m": REF("named_outside_audience")}, {"at_head": {"m": ["b", "c"]}}),
+    ("key_of_no_person_names_a_person", "t2, a key of two persons (no person), names a: a is a party, refused",
+     [row("m", "chat:general", "community", signer="t2", room="r1", named=["a"])],
+     {"m": REF("named_outside_audience")}, {"at_head": {"m": ["b", "c"]}}),
+]
+
+
 def check_bundle():
     """bundle(): a genesis bundle is placed at the commons."""
     return [] if AU.bundle() == ("placed", "commons", AU.EVERYONE) else ["bundle: %s" % (AU.bundle(),)]
@@ -451,7 +467,7 @@ def check_defaults():
     given `key_room` None explicitly, answers as it does with no `key_room` at all; and no such row presents one."""
     problems = []
     for name, _, rows, want, *w in cases_now():
-        if name in {c[0] for c in KEY_CASES + BUNDLE_CASES}:
+        if name in {c[0] for c in KEY_CASES + BUNDLE_CASES + PRODUCER_CASES}:
             continue
         if any("key_room" in r or "bundle_cited" in r for r in rows):
             problems.append("defaults: %s presents key_room or bundle_cited" % name)
@@ -536,6 +552,7 @@ PLANTS = [(("undecided_defaulted",), "undecided"), (("pinned_unread",), "pinned_
           (("key_room_from_row",), "room_key_record_in_its_room"),
           (("key_room_default_absent",), "key_record_room_or_commons"),
           (("producer_checked",), "room_key_record_of_a_non_member"),
+          (("producer_person_checked",), "producer_named_as_its_person"),
           (("occ_unowned_by_empty",), "occurrence"), (("occ_left_out_widens",), "occurrence"),
           (("occ_any_row",), "occurrence"),
           (("key_records_widest",), "key_records"), (("key_records_first_room",), "key_records"),
@@ -815,7 +832,7 @@ def cases_now():
     roster_seats = AU.FAMILIES.get(ROSTER_SEAT_FAMILY, {}).get("undecided") is None and ROSTER_SEAT_FAMILY in AU.FAMILIES
     follows = "custody:{kind}" in AU.FOLLOWS
     return CASES + (REGARD_CASES if REGARD in AU.FAMILIES else []) + (ROSTER_SEAT_CASES if roster_seats else []) \
-        + (FOLLOWS_CASES if follows else []) + KEY_CASES + BUNDLE_CASES
+        + (FOLLOWS_CASES if follows else []) + KEY_CASES + BUNDLE_CASES + PRODUCER_CASES
 
 
 def check_cases():

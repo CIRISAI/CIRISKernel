@@ -410,7 +410,7 @@ person [G25].
 | `family` | label -70002, the family id, respelled as its registry pattern, for every row (TEXT [G27]) | |
 | `scope` | payload `cohort_scope`; `addressed` where the row carries a signed `for_key_id` (TEXT [G3]); a row of a family placed by another row takes that row's placement | |
 | `room` | payload `community_id` or `family_id` [G4] | founding row id |
-| `named` | `sub` (the attested key), `subject_key_ids`, `for_key_id` | identity references. The named-party check of a targeted row (`named_within`) does not read the row's own signer: a targeted row "names its own producer in `attested_key_id` and the party it is about in `subject_key_ids`", and "the keys a row lists in `subject_key_ids` are keys within the row's audience" (CC 2.1, rc23 `part_2_the_grammar.md:87`, `:89`; ruled 2026-11-30, 0.5.3). On a `key:record` `sub` is the key itself, its signer, so the check reaches nothing |
+| `named` | `sub` (the attested key), `subject_key_ids`, `for_key_id` | identity references. The named-party check of a targeted row (`named_within`) does not read the row's producer, written as its own signer or as the person that signer counts as (`PersonsOf::voice`; 0.5.4): a targeted row "names its own producer in `attested_key_id` and the party it is about in `subject_key_ids`", and "the keys a row lists in `subject_key_ids` are keys within the row's audience" (CC 2.1, rc23 `part_2_the_grammar.md:87`, `:89`; ruled 2026-11-30, 0.5.3). On a `key:record` `sub` is the key itself, its signer, so the check reaches nothing |
 | `seat_act`, `obj`, `to` | as `SeatRow` (section 7.2) on a widening (`Offer`) or removal (`Unseat`) | |
 | `concluded` | **D** | |
 | `history_on_join` | payload `history_on_join` (`full`, `from_join`) | |

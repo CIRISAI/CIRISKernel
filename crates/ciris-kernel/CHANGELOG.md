@@ -33,6 +33,17 @@ directly and are not built from the seat model's owner cases. A binding's `self`
 its signer's person's keys and the keys it names (its signer is the node key it binds); mapping those keys to the
 owner's nodes is the store's.
 
+**Changed: a row's producer written as its person is outside the named-party check** (ruled 2026-11-30; closes the
+0.5.3 limit). 0.5.3 took the signing key out of the check; a row that names its producer by that key's person (the
+identity it counts as) was still held to it. In `place`, a targeted row's `named` keys are now held to the members at
+its own head except its signer and the person the signer counts as (`PersonsOf::voice`, the seat model's one persons
+function, which `place` already takes): no new parameter. A key of no person (two persons, an agent's, a revoked or
+evicted key) has no person to exclude. What moves: a targeted row naming its signer's person, that person off the
+roster at the row's head, was refused `named_outside_audience` and is now placed; no fixture case before this change
+has such a row (the 91 cases and 945 generated answers of 0.5.3 and the `occurrence` member are byte-identical).
+Reference: three cases (`PRODUCER_CASES`), the planted break `producer_person_checked`; one crate plant, and the two
+plants on the check's line retargeted.
+
 ## [0.5.3]
 
 **What 0.5.3 is.** A point release that closes three gaps in `audience::place`, the first of which stopped any two

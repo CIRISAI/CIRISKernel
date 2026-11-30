@@ -36,10 +36,12 @@
 //!   keys. Targeted: the room's roster; a row there may name only keys that were members at its own head
 //!   ([`Joins::at_head`]; [`Refusal::NamedOutsideAudience`]), so its placement never changes with a later removal
 //!   or admission, and names its room ([`Refusal::NoRoom`]). The check reads the parties a row names, never its
-//!   producer: its signer is not held to it (CC 2.1: a targeted row "names its own producer in `attested_key_id`
-//!   and the party it is about in `subject_key_ids`"; ruled 2026-11-30), so a room key's own record is placed in
-//!   its room. The keys a seat offer or unseat over the room seats or removes ([`seats_of`], derived from the row,
-//!   never stated) are always within its audience, ahead of that rule: a pending admission names its joiner, a removal its removed key. The roster is the roster as it stands (CC 5.2:
+//!   producer: its signer, and the person its signer counts as ([`PersonsOf::voice`], 0.5.4), are not held to it
+//!   (CC 2.1: a targeted row "names its own producer in `attested_key_id` and the party it is about in
+//!   `subject_key_ids`"; ruled 2026-11-30), so a room key's own record is placed in its room. The keys a seat offer
+//!   or unseat over the room seats or removes ([`seats_of`], derived from the row, never stated) are always within
+//!   its audience, ahead of that rule: a pending admission names its joiner, a removal its removed key. The roster
+//!   is the roster as it stands (CC 5.2:
 //!   a member removed later is owed nothing further; one admitted later is owed the older rows too, sealed by keys
 //!   it lacks: see below). Commons: everyone. Addressed: the keys it names.
 //! * **Copy** ([`audiences`], [`carried`]: the Constitution's proposal c). Carriage is of rows: a room row is
@@ -554,8 +556,12 @@ pub fn place_in<R: AudienceRow>(
             let seats: Vec<&R::Key> = seats_of(r).iter().filter(|k| !duty || within.contains(*k)).collect();
             // the check reads the parties a row names, never its producer: the signer is in every audience already,
             // and need not be a member at the row's head (CC 2.1; a room key's own record, CC 3.1.3.2)
+            // and the producer written as that key's person is the producer too (ruled 2026-11-30): the person the
+            // signer counts as, by the seat model's one persons function
             let signer = r.signer();
-            if !r.named().iter().all(|k| k == signer || within.contains(k) || seats.contains(&k)) {
+            let producer = (person.voice)(signer);
+            let party = |k: &R::Key| k != signer && producer.as_ref() != Some(k);
+            if !r.named().iter().all(|k| !party(k) || within.contains(k) || seats.contains(&k)) {
                 return Placed::Refused(Refusal::NamedOutsideAudience);
             }
             keys.extend(seats.into_iter().cloned());

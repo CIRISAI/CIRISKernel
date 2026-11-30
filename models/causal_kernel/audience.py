@@ -389,8 +389,17 @@ def place(row, roster, person, joins=NO_JOINS, families=None):
     # the check reads the parties a row names, never its producer (CC 2.1: a targeted row "names its own producer in
     # attested_key_id and the party it is about in subject_key_ids"; the ruling of 2026-11-30): the signer is in
     # every audience already, and a producer need not be a member at the row's head (a room key's own record).
-    # MUTATION producer_checked: the signer held to named_within too
-    parties = named - me if "producer_checked" not in MUT else named
+    # The producer is outside the check whether it is written as the signing key or as that key's person (ruled
+    # 2026-11-30): the person the signer counts as (person.voice, the seat model's one persons function) is not read.
+    # MUTATIONS producer_checked: the producer (key and person) held to named_within; producer_person_checked: its
+    # person held to it
+    producer = me
+    p = person.voice(row["signer"])
+    if p is not None and "producer_person_checked" not in MUT:
+        producer = producer | {p}
+    if "producer_checked" in MUT:
+        producer = frozenset()
+    parties = named - producer
     if at is None and parties - seats_of(row):
         raise ValueError("audience: the members at %s's own head are the caller's (joins['at_head'])" % row["id"])
     within = members if "named_within_current" in MUT else frozenset(at or ())
