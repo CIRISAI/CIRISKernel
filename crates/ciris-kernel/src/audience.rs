@@ -16,6 +16,13 @@
 //!   first four, chosen for each row; a family the CC table pins takes only the placements its cell names
 //!   ([`Refusal::PlacementNotAllowed`]). A family whose cell is not table data is [`Placed::Undecided`], naming
 //!   the family: no default is taken for it.
+//! * **Key rows** (0.5.3; CC 3.1.3: "A key record is placed at federation scope, and a room key's record is placed
+//!   in its room"; "A revocation is placed where the record of the key it revokes is placed"). A key record states no
+//!   cohort scope; its payload carries `room` iff the key is a room key. So a row of a key family ([`KEY_FAMILIES`])
+//!   whose caller presents [`AudienceRow::key_room`] is placed by the PRESENCE of that `room`, never by a scope word:
+//!   [`KeyRoom::Room`] is a targeted room placement over that room, [`KeyRoom::Absent`] the commons; a revocation
+//!   presents the revoked key's record's, or [`KeyRoom::RecordNotHeld`] ([`Refusal::FollowsNotHeld`] until it is
+//!   held). A row presenting none (the default) is placed by its scope, as before 0.5.3.
 //! * **Audience.** Every audience holds the signer and the keys the row names. Self_collective: the signer's own
 //!   keys. Targeted: the room's roster; a row there may name only keys that were members at its own head
 //!   ([`Joins::at_head`]; [`Refusal::NamedOutsideAudience`]), so its placement never changes with a later removal
@@ -56,6 +63,26 @@ pub enum Follows {
 
 /// The key grant family's pattern: a row that resolves to it is never carried.
 pub const KEY_GRANT: &str = "key_grant:{axis}";
+
+/// The key families: a row of one whose caller presents [`AudienceRow::key_room`] is placed by it (CC 3.1.3), its
+/// scope not read. The crate's reading of the text, not table data: the table's cells for both (`targeted_room`,
+/// `commons`) are unchanged.
+pub const KEY_FAMILIES: &[&str] = &["key:record", "key:revocation"];
+
+/// What a key record says of its room: its payload `room`, present iff the key is a room key (CC 2.6.1.4's table of
+/// the record's members: "Its presence makes the record a room key's"). On a key revocation, the same of the record
+/// of the key it revokes (CC 3.1.3), which the caller finds by the revoked key.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum KeyRoom<'a, I> {
+    /// The record carries no `room`: placed at federation scope, the commons.
+    Absent,
+    /// The record carries `room`, this room (the room's derived id, as [`AudienceRow::room`] gives a room): placed in
+    /// it, as a targeted row of that room.
+    Room(&'a I),
+    /// On a revocation: the record of the key it revokes is not held, so where it is placed is not known. Refused
+    /// [`Refusal::FollowsNotHeld`]: it waits for the record, as a following row waits for the row it follows.
+    RecordNotHeld,
+}
 
 /// Where a row is placed.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
@@ -310,6 +337,14 @@ pub trait AudienceRow {
     fn history_on_join(&self) -> Option<History> {
         None
     }
+    /// On a key record: whether its payload carries `room`, and which room; on a key revocation: the same of the
+    /// record of the key it revokes, or [`KeyRoom::RecordNotHeld`] (CC 3.1.3). Read only on a key family
+    /// ([`KEY_FAMILIES`]), where it decides the placement and [`AudienceRow::scope`] is not read. `None` (the
+    /// default): not presented, and the row is placed by its scope as before 0.5.3, so an implementer that does not
+    /// present it keeps every answer.
+    fn key_room(&self) -> Option<KeyRoom<'_, Self::Id>> {
+        None
+    }
 }
 
 // the number of literal segments by which `pattern` matches `name`
@@ -420,7 +455,18 @@ pub fn place_in<R: AudienceRow>(
         FamilyMatch::None => return Placed::Refused(Refusal::FamilyUnknown),
         FamilyMatch::Tie => return Placed::Refused(Refusal::FamilyAmbiguous),
     };
-    let Some(placement) = Placement::of_scope(r.scope()) else { return Placed::Refused(Refusal::ScopeUnknown) };
+    // a key row the caller presents `key_room` for: the presence of the record's `room` selects (CC 3.1.3), and the
+    // scope word is not read; any other row: its scope, and the room it states
+    let key = if KEY_FAMILIES.contains(&fam) { r.key_room() } else { None };
+    let (placement, room) = match key {
+        Some(KeyRoom::Absent) => (Placement::Commons, None),
+        Some(KeyRoom::Room(id)) => (Placement::TargetedRoom, Some(id)),
+        Some(KeyRoom::RecordNotHeld) => return Placed::Refused(Refusal::FollowsNotHeld),
+        None => match Placement::of_scope(r.scope()) {
+            Some(p) => (p, r.room()),
+            None => return Placed::Refused(Refusal::ScopeUnknown),
+        },
+    };
     let allowed = match cell {
         FamilyPlacement::Undecided => return Placed::Undecided(fam),
         FamilyPlacement::Allowed(a) => a,
@@ -439,7 +485,7 @@ pub fn place_in<R: AudienceRow>(
         }
         Placement::Addressed => {}
         Placement::TargetedFamily | Placement::TargetedRoom => {
-            let Some(room) = r.room() else { return Placed::Refused(Refusal::NoRoom) };
+            let Some(room) = room else { return Placed::Refused(Refusal::NoRoom) };
             // WHO IS OWED: the current roster (CC 5.2 as ruled: a row is owed to the roster as it stands when the
             // node replicates; a member removed since is owed nothing further)
             let members = roster(room);
@@ -467,6 +513,17 @@ pub fn place_in<R: AudienceRow>(
 /// from_join. It changes no audience here.
 pub fn history_of<R: AudienceRow>(r: &R, joins: &Joins<'_, R::Id, R::Key>) -> History {
     r.history_on_join().or_else(|| r.room().and_then(|room| (joins.history)(room))).unwrap_or(History::FromJoin)
+}
+
+// the room a placed row is in: a key row's own (`key_room`) where its caller presents one, else the room it states
+fn placed_room<R: AudienceRow>(r: &R) -> Option<&R::Id> {
+    let key_family = family_of(r.family()).is_some_and(|f| KEY_FAMILIES.contains(&f.0));
+    let key = if key_family { r.key_room() } else { None };
+    match key {
+        Some(KeyRoom::Room(id)) => Some(id),
+        Some(_) => None,
+        None => r.room(),
+    }
 }
 
 // a key of `k`'s person, `k` included
@@ -504,16 +561,16 @@ pub fn carried<R: AudienceRow>(
     let targeted = |p: &Placement| matches!(p, Placement::TargetedFamily | Placement::TargetedRoom);
     let on_roster = |room: &R::Id| aud.meet(&Audience::Keys(roster(room)));
     if targeted(pr) {
-        if !targeted(pd) || d.room() != r.room() {
+        if !targeted(pd) || placed_room(d) != placed_room(r) {
             return None;
         }
-        return r.room().map(on_roster);
+        return placed_room(r).map(on_roster);
     }
     if !same_person(person, d.signer(), r.signer()) {
         return None;
     }
     if targeted(pd) {
-        d.room().map(on_roster)
+        placed_room(d).map(on_roster)
     } else {
         Some(aud.clone())
     }

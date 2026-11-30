@@ -51,8 +51,20 @@ The rules.
    row refused or undecided carries nothing and receives nothing. The consequence: a joiner may hold the room's
    whole named reply chain, as ciphertext it cannot read.
 
+5. KEY ROWS (0.5.3; CC 3.1.3: "A key record is placed at federation scope, and a room key's record is placed in its
+   room"; "A revocation is placed where the record of the key it revokes is placed"). A key record states no
+   `cohort_scope` (its payload table has none); its payload carries `room` iff the key is a room key (CC 2.6.1.4's
+   table: "Its presence makes the record a room key's"). So the SELECTOR is the presence of `room`, never a scope
+   word: a row of a key family (KEY_FAMILIES) whose caller presents `key_room` is placed by it and its `scope` is not
+   read: ("room", r) is a targeted_room placement over r, read as every targeted row is (the roster, named_within at
+   its own head); ("absent",) is the commons; on a revocation the caller presents the same of the record of the key
+   it revokes, or ("not_held",) where that record is not held: refused `follows_not_held` (the row waits for it, as
+   a follows row waits for the row it follows; `place` has no needs-row answer but this refusal). A row that presents
+   no `key_room` (None, the default) is placed by its scope, exactly as before 0.5.3; `key_room` on any other family
+   is not read.
+
 Rows: `id`, `family`, `scope` (a cohort scope word, or "addressed"), `room` (the room or family a targeted row is
-in; None elsewhere), `signer`, `named` (the keys it names: attested, subjects, for_key_id), `kind`, `obj`, `to` (on
+in; None elsewhere), `key_room` (on a key row, as rule 5; absent elsewhere), `signer`, `named` (the keys it names: attested, subjects, for_key_id), `kind`, `obj`, `to` (on
 a seat offer or unseat), `names` (the rows it names), `concluded` (bool), `history_on_join`. `roster(room)` and
 `person` (a Persons) are the caller's: the room's roster as Seats.roster reads it, and the persons as the seat
 model's one persons function reads them (persons_over: seat.rep_of and seat.person_keys).
@@ -118,6 +130,34 @@ def followed_of(r, by=None):
             return None, "follows_ambiguous"
         return (c[0], None) if c else (None, "follows_not_named")
     return (r.get(role), None) if r.get(role) else (None, "follows_not_named")
+# the key families, placed by the presence of the record's `room` where the caller presents it (rule 5)
+KEY_FAMILIES = ("key:record", "key:revocation")
+
+
+def key_room(row, fam=None):
+    """A key row's `key_room` as rule 5 reads it: ("room", r), ("absent",) or ("not_held",); None where the caller
+    presents none or the row is of no key family (`fam`, the resolved family, else resolved here). MUTATIONS
+    key_room_unread: never read (the row placed by its scope word); key_room_any_family: read on any family."""
+    if "key_room_unread" in MUT:
+        return None
+    fam = family_of(row["family"]) if fam is None else fam
+    if fam not in KEY_FAMILIES and "key_room_any_family" not in MUT:
+        return None
+    kr = row.get("key_room")
+    if kr is None and "key_room_default_absent" in MUT:     # MUTATION: a row presenting none read as no room
+        kr = ("absent",)
+    return tuple(kr) if kr is not None else None
+
+
+def placed_room(row, fam=None):
+    """The room a targeted row is placed in: a key row's own room where its caller presents `key_room` (rule 5), else
+    its `room`. MUTATION key_room_from_row: a room key's record read by the row's `room`."""
+    kr = key_room(row, fam)
+    if kr is None or "key_room_from_row" in MUT:
+        return row.get("room")
+    return kr[1] if kr[0] == "room" else None
+
+
 DUTY_SEAT_FAMILIES = frozenset(f["family"] for f in TABLE["families"] if f.get("seat") == "duty")
 KEY_GRANT = "key_grant:{axis}"            # the key grant family's pattern, read as the resolved family
 EVERYONE = "everyone"
@@ -244,7 +284,14 @@ def place(row, roster, person, joins=NO_JOINS, families=None):
     if fam == AMBIGUOUS:
         return ("refused", "family_ambiguous")
     cell = table[fam]
-    placement = SCOPE_PLACEMENT.get(row["scope"])
+    kr = key_room(row, fam)
+    if kr is not None:
+        # rule 5: the presence of the record's `room` selects; the scope word is not read
+        if kr[0] == "not_held" and "key_unheld_commons" not in MUT:
+            return ("refused", "follows_not_held")
+        placement = "targeted_room" if kr[0] == "room" else "commons"
+    else:
+        placement = SCOPE_PLACEMENT.get(row["scope"])
     if placement is None:
         return ("refused", "scope_unknown")
     if cell["undecided"] is not None:
@@ -264,18 +311,19 @@ def place(row, roster, person, joins=NO_JOINS, families=None):
         return ("placed", placement, me | (frozenset(person.keys(p)) if p is not None else frozenset()) | named)
     if placement == "addressed":
         return ("placed", placement, me | named)
-    if row.get("room") is None:
+    room = placed_room(row, fam)
+    if room is None:
         return ("refused", "no_room")
     # WHO IS OWED: the current roster (Seats.roster over the rows held), CC 5.2 as ruled: a row is owed to the
     # roster as it stands when the node replicates; a member removed since is owed nothing further
-    members = frozenset(roster(row["room"]))
+    members = frozenset(roster(room))
     # history_on_join does not change who is SERVED: a later joiner is served the older room rows, sealed by keys it
     # lacks (served is not readable; the tier gives the current epoch's key only, CC 4.4.3.16). `full` acts only on
     # a kept stream, through its producer's own key grants: the caller's (history_of)
     owed = members
     # WHAT IT MAY NAME: the members at the row's own head (named_within, CC 5.2), so a row's placement never
     # changes with a later removal or admission. MUTATION named_within_current: read against the current roster
-    at = joins["at_head"](row["room"], row["id"])
+    at = joins["at_head"](room, row["id"])
     if at is None and named - seats_of(row):
         raise ValueError("audience: the members at %s's own head are the caller's (joins['at_head'])" % row["id"])
     within = members if "named_within_current" in MUT else frozenset(at or ())
@@ -330,12 +378,12 @@ def carried(r, a, d, ad, roster, person):
     if a[1] in TARGETED:
         if ad[1] not in TARGETED:
             return None
-        if d.get("room") != r.get("room") and "copy_cross_room" not in MUT:
+        if placed_room(d) != placed_room(r) and "copy_cross_room" not in MUT:
             return None
-        return on_roster(ad[2], r["room"])
+        return on_roster(ad[2], placed_room(r))
     if d["signer"] != r["signer"] and not person.same(d["signer"], r["signer"]) and "copy_any_carrier" not in MUT:
         return None
-    return on_roster(ad[2], d["room"]) if ad[1] in TARGETED else ad[2]
+    return on_roster(ad[2], placed_room(d)) if ad[1] in TARGETED else ad[2]
 
 
 def _persons_within(a, b, person):

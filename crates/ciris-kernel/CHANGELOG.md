@@ -1,5 +1,33 @@
 # Changelog — ciris-kernel
 
+## [Unreleased]
+
+**What this is.** Gaps in `audience::place` for 0.5.3, from the Constitution's maintainer's rulings of 2026-11-30
+quoting the pinned text (`v1.0-rc23-pre2`, `13e13bf`). All additive: every new trait method has a default, and with
+the defaults no existing answer moves (`check_audience.py`'s `check_defaults`, and the 72 cases and 945 generated
+answers of `audience.json` before this release are byte-for-byte the same). The pinned table and its derivation are
+unchanged.
+
+**Added: a key row placed by its record's `room`** (CC 3.1.3: "A key record is placed at federation scope, and a
+room key's record is placed in its room", "A revocation is placed where the record of the key it revokes is placed";
+the record's `room`, present "iff the key is a room key", CC 2.6.1.4). A key record states no `cohort_scope`, so
+before this a store had to make one up or the row was refused `scope_unknown` and no key record replicated between
+nodes. `AudienceRow::key_room` (new, default `None`) presents `audience::KeyRoom`: `Room(room)` where the record
+carries `room`, `Absent` where it does not, and on a revocation the same of the revoked key's record, or
+`RecordNotHeld`. On a key family (`audience::KEY_FAMILIES`: `key:record`, `key:revocation`) `place` reads it and not
+`scope`: the selector is the presence of `room`, never a scope word. `Room` is a targeted room placement over that
+room (the roster, and `named_within` at the row's own head, as every targeted row), `Absent` the commons, and
+`RecordNotHeld` is refused `follows_not_held` until the record is held (`place` has no needs-row answer but this
+refusal). `key_room` on any other family is not read. The copy rule reads the same room (`carried`). Limit: a room
+key's record names its own key (`sub`, its signer); where that key is not a member at the record's own head, the
+record is refused `named_outside_audience`, the conservative answer until the Constitution says whether a row naming
+only its signer is within its audience (`room_key_record_of_a_non_member`).
+
+Reference: `audience.py` rule 5 (`KEY_FAMILIES`, `key_room`, `placed_room`), ten cases (`KEY_CASES`) and five planted
+breaks in `check_audience.py` (`key_room_unread`, `key_room_any_family`, `key_unheld_commons`, `key_room_from_row`,
+`key_room_default_absent`). Crate: `tests/audience.rs` reads `key_room` from the fixture; four plants in
+`tools/kernel_crate_plants.sh`.
+
 ## [0.5.2]
 
 **What 0.5.2 is.** A point release for persist v62's door switch, so that persist keeps no rule over rows for these
