@@ -121,9 +121,11 @@ rotates on a removal only, each writer's series is regular, a writer seals under
 - **A pinned route is the caller's input** (`route::in_force`'s `pinned`): the binding the bundle in force cites,
   replaced by the newest `transport:canonical_rebind` that concluded over that bundle's holders. The crate reads no
   re-bind. An eviction read as a route's withdrawal is the caller's marking (`RouteRow::concludes`).
-- **Private rooms.** A further room key cannot leave its voice by its own withdrawal of its record; the voice evicts
-  it by its count. An agent's room key is not recognised as an agent's key by the person map (its voice counts as a
-  voice). The crate maps no room key to its voice without the store's roster rows. 0.5.3.
+- **Private rooms.** In a private room an agent's voice counts as a voice in a count (ruled: an agent's voice is
+  seated and speaks, and is in no count; the person map does not yet read the agent mark on a voice's founding row).
+  This fails open, an agent's key votes on admissions and removals, and is first in 0.5.3. A further room key cannot
+  leave its voice by its own withdrawal of its record; the voice evicts it by its count. The crate maps no room key
+  to its voice without the store's roster rows. 0.5.3.
 - **Every limit of 0.5.1 below still stands**: the trust root's fold by holder identity (CIRISKernel#63, written,
   not in this release), recovery by identity (CIRISKernel#65), and the rest of "Limits that stay in 0.5.1".
 - **Planted breaks.** The crate's planted-break run was not run for this release (the box is held for the 62 wave).
