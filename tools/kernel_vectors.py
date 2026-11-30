@@ -648,6 +648,12 @@ def prose(c):
                 assert n in seen, "%s names %s before its first statement" % (st["of"], n)
             seen.add(st["of"])
     for label, w in c["rows"].items():
+        if w["family"] == "key:revocation":
+            # a key revocation's sub is the revoked key's OWN reference (CC 2.4.1.1): `$identity` of an occurrence key
+            # or a further room key resolves to its person or voice, and the row would revoke that key instead
+            signers = [st["key"] for st in c["statements"] if st["of"] == label]
+            assert set(w["sub"]) == {"$key_ref"} and signers == [w["sub"]["$key_ref"]], \
+                "%s: a key:revocation's sub must be the $key_ref of the key revoked, which signs it alone" % label
         assert (w["authorship"] == "authored") == ("author" in w), "%s: authored iff author" % label
         if w["authorship"] == "authored":
             assert any(st["of"] == label and ident_of[st["key"]] == w["author"] for st in c["statements"]), \
@@ -1137,7 +1143,7 @@ def kv_forward(seat_rows, key_rows, reader):
         elif r["kind"] == "revoke":
             k = r["key"]
             p = {"revoked_after": ms(int(r.get("ra") or 0) * 1000), "asserted_at": ms(int(r.get("ra") or 0) * 1000)}
-            w = {"row_type": "scores", "family": "key:revocation", "sub": ident(k), "authorship": "authored", "author": k,
+            w = {"row_type": "scores", "family": "key:revocation", "sub": {"$key_ref": k}, "authorship": "authored", "author": k,
                  "payload": p}
             if names:
                 w["refs"] = {"trusted_through": refset(names)}
@@ -1562,7 +1568,7 @@ def ps_forward(rows):
             record.setdefault(k, r["id"])
         elif r["kind"] == "unseat" and r.get("scope") == "registered" and r["obj"] == r["signer"] == r["to"][0]:
             k = r["signer"]
-            w = {"row_type": "scores", "family": "key:revocation", "sub": ident(k), "authorship": "authored",
+            w = {"row_type": "scores", "family": "key:revocation", "sub": {"$key_ref": k}, "authorship": "authored",
                  "author": k, "payload": {"asserted_at": ms(0)}}
             if names:
                 w["refs"] = {"trusted_through": refset(names)}

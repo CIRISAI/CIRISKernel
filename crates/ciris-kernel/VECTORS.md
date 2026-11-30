@@ -332,7 +332,10 @@ predecessor). A node or agent `key:record` states `valid_until` unless it carrie
   and `sub` as the device's OWN reference, `{"$key_ref": "k2"}` (`$identity` of a device is its person's); the
   occurrence key's statement over its own occurrence carries `iss` = its own key reference and is admitted by its
   role (possession; CC 2.6.1.7 way (a), CC 3.3.6.4), and the minter writes that `iss`. Only an occurrence naming the
-  genesis key itself (the canonical-1 shape) writes `$identity` for both. The crate's signer of an authored row is the kid of the author's
+  genesis key itself (the canonical-1 shape) writes `$identity` for both. A `key:revocation` writes its `sub` as
+  the revoked key's OWN reference, `{"$key_ref": "p1b"}`, in every set (CC 2.4.1.1), and is signed by that key
+  alone: `$identity` of a device or a further room key resolves to its person or voice, so it would revoke the
+  person's key (the fault fixed in `persons.keys_device_revoked`, row `brv`; a pre-write check refuses it). The crate's signer of an authored row is the kid of the author's
   statement (the genesis key where it signs).
 - A member leaves by `membership:resignation:v1`, signed by the leaving member alone and naming no target, a founder
   included (15, 16: `wc`); `refs.head` is the newest counted change it acts from. The store presents it as the
