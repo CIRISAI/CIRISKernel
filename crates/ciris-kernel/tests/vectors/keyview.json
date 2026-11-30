@@ -148,7 +148,8 @@
     {
      "of": "qB",
      "key": "A",
-     "as": "self"
+     "as": "self",
+     "outside_record": true
     }
    ],
    "reader": {

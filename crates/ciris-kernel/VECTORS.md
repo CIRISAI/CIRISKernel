@@ -232,6 +232,7 @@ The ordered list of statements, in mint order:
 | `key` | the signing key's name: its thumbprint is `kid`, its `identity`'s reference is `iss` |
 | `as` | `self`, `rotated`, `occurrence` or `room`: the key's `kind` restated (`genesis` signs `as` `self`); a minter refuses a disagreement **(prose)** |
 | `first_held_at` | optional, an integer ms: the instant the reader first held this statement. Absent: held from the start of the case. |
+| `outside_record` | optional, `true`: the statement's instant lies outside every record of its key, as the case means it to; the minter skips the instant rule for it and carries the marker into its output, and the door answers that statement Waiting (no record covers it). Required where the statement lies outside every record; refused where it lies inside one **(prose)** |
 | `fault` | optional, one deliberate fault from the closed list below |
 
 **A rotation.** A rotation record (a `key:record` of the new key naming the old record under `refs.target`) has
@@ -339,7 +340,7 @@ pass 3's answer for row `x`; `seat::final_by_ack` names pass 2's finals; `key_en
   consent is its `membership:acceptance:v1`, not a statement of the widening, so the joiner is a voice of the
   acceptance and not of `x`; both sides of the check leave it out.
 - 31 (`key.end.rotation_at_old_end`): the old key's statement on the rotation sits at its record's end, outside it;
-  that is the case, and the instant check is told so for that one statement.
+  that is the case, and the statement carries `"outside_record": true`.
 - 32 is an instance of P5b: the boundary world "a rotation one instant before the old record's end" with the old
   key's statement left out. G.2's "a rotation under one iss" is 31b: B is a `rotated` key of identity A, both
   statements under A's `iss`, and `key_end::successor` of A is B.

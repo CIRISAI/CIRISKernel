@@ -618,9 +618,9 @@ def prose(c):
             assert len(ls) == len(set(ls)), "%s: duplicate in also.%s" % (label, role)
 
 
-def covered(c, outside=()):
-    """Statements named in `outside` (pairs of row label and key) are the case's point and must fall OUTSIDE every
-    record of their key; all others: Every statement's instant falls inside a record of its signing key, its own (a key:record row of the case) or the
+def covered(c):
+    """A statement marked `outside_record` must fall OUTSIDE every record of its key (the marker is refused where it
+    lies inside); every other statement's instant falls inside a record of its signing key, its own (a key:record row of the case) or the
     minter's (asserted_at 0; valid_until 90 days for a node or agent key that is no room key, none otherwise)."""
     kinds = {k["name"]: k for k in c["keys"]}
     recs = {}
@@ -640,7 +640,7 @@ def covered(c, outside=()):
         w = c["rows"].get(st["of"]) or c.get("objects", {}).get(st["of"])
         at = w["payload"]["asserted_at"]["$ms"]
         inside = any(a <= at and (u is None or at < u) for a, u in recs.get(st["key"], ()))
-        assert inside != ((st["of"], st["key"]) in outside), \
+        assert inside != bool(st.get("outside_record")), \
             "%s: %s signs at %d, %s every record of its key %r" % (st["of"], st["key"], at,
                                                                   "inside" if inside else "outside", recs.get(st["key"]))
 
@@ -1223,7 +1223,11 @@ def build_kv_set():
             raise SystemExit("kernel_vectors: case %d (%s): the presented rows answer otherwise" % (num, cid))
         prose(n)
         # 31: the old key's statement on the rotation sits at its record's end, outside it: the case's point
-        covered(n, outside=(("qB", "A"),) if cid == "key.end.rotation_at_old_end" else ())
+        if cid == "key.end.rotation_at_old_end":
+            for st in n["statements"]:
+                if (st["of"], st["key"]) == ("qB", "A"):
+                    st["outside_record"] = True
+        covered(n)
         src = ("P5b, an instance: the boundary world 'a rotation one instant before the old record's end' with the old "
                "key's statement left out" if drop else name)
         c = {"id": cid, "source": {"check": "models/causal_kernel/check_key_end.py", "case": src}}
