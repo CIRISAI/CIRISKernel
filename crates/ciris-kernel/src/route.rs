@@ -51,8 +51,15 @@
 //!    and one with the eviction in its past is not reached by it. The key's own revocation of its occurrence
 //!    retires its binding with no count (CC 3.3.6.4). An eviction whose conclusion waits ([`RouteRow::waits`])
 //!    makes the answer [`Answer::Undecided`] with the row it waits on, where it reaches a binding nothing replaces.
-//!    A pinned seat's binding stands against an eviction until a re-bind (not ruled). The presentation before
-//!    0.5.6, a [`Kind::Withdraws`] of each reached binding with `concludes()` true, gives the same answer.
+//!    Ruled 2026-11-30: a pinned seat's binding stands against every eviction (a serve seat is a node key with its
+//!    own node identity, so no person's self-roster eviction reaches it; only the key's own revocation ends it,
+//!    point 5); a device occurrence re-added after its eviction binds again (a binding with the eviction in its
+//!    past is not reached by it); the genesis pair never again: an eviction of the pair
+//!    ([`RouteRow::genesis_pair`]) signed by another key and concluded ends every binding of the key, those with
+//!    it in their past included ("an evicted genesis key is not re-established by a later assertion of the
+//!    pair"), while the key's own revocation of its pair "evicts nothing" and a later binding counts. The
+//!    presentation before 0.5.6, a [`Kind::Withdraws`] of each reached binding with `concludes()` true, gives the
+//!    same answer.
 //!
 //! No instant is compared and no arrival order is read: the answer is a function of the rows given, the key,
 //! its [`KeyState`] and `pinned`.
@@ -136,6 +143,13 @@ pub trait RouteRow {
     /// `Wait`). Read before [`RouteRow::concludes`]. `None` where the caller does not say.
     fn waits(&self) -> Option<&Self::Id> {
         None
+    }
+    /// On an eviction: it is of the genesis pair, its `identity_key_id` equal to its `occurrence_key_id` (CC 3.3.6.4:
+    /// "the genesis key's eviction is an `identity_occurrence` revocation of the pair (fedID, fedID)"). Signed by
+    /// another key and concluded, it is final: it ends every binding of the key, those with it in their past
+    /// included. `false` where the caller does not say.
+    fn genesis_pair(&self) -> bool {
+        false
     }
 }
 
@@ -232,8 +246,11 @@ pub fn in_force<R: RouteRow, P: Past<R::Id>>(
         if !own && waits.is_none() && !e.concludes() {
             continue;
         }
+        // the genesis pair evicted by another key: final, whatever comes later
+        let fin = e.genesis_pair() && !own;
         for b in bindings.iter().copied() {
-            let tells = match behind(past, e, b) {
+            let reach = if fin { Ok(false) } else { behind(past, e, b) };
+            let tells = match reach {
                 Ok(true) => continue,
                 Ok(false) => match waits {
                     Some(w) if !own => w.clone(),

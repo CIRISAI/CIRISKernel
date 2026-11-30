@@ -523,6 +523,7 @@ withdrawal naming one, and the rows the past walks between them; the answer read
 | `expired` | **L**: payload `valid_until` at or before the store's present (CC 3.3.6.2 (3): "within `valid_until` at resolution time") | a node-local reading, never a verdict |
 | `concludes` | **D**: on an eviction, the seat lane's answer that it concluded under the self roster's count (CC 3.3.6.4; CC 2.6.1.7: "an occurrence is evicted only by an eviction that has concluded"). On a withdrawal signed by a key that is no voice of the binding: it is admitted (CC 2.4.1.1 rules 0 to 4) | |
 | `waits` | **D**: on an eviction whose conclusion the seat lane cannot tell yet, the row it waits on (that lane's `Wait`); `None` otherwise | row id |
+| `genesis_pair` | on an `identity:occurrence_revocation`: payload `identity_key_id` equal to `occurrence_key_id`, the pair (fedID, fedID) (CC 3.3.6.4). `false` on any other row | signed by another key and concluded, final: it ends every binding of the key, later ones included (ruled 2026-11-30) |
 
 `in_force` takes beside the rows: `key_state` (**D**, from the key lane at the store's present: `Revoked` where the
 key's own `key:revocation:v1` is held, else `Lapsed` where `key_end::live` is false, else `Live`; ruled 2026-11-30,

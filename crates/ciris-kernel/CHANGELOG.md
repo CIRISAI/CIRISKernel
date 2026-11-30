@@ -12,14 +12,20 @@ that it concluded, and a new `RouteRow::waits` (default `None`) for a conclusion
 eviction of the node key ends every binding of the key that does not have the eviction in its past: one concurrent
 with it is ended (CC 2.7.7), one with the eviction in its past is not reached. The key's own revocation of its
 occurrence retires its bindings with no count (CC 3.3.6.4). A waiting conclusion gives `Undecided` with the row it
-waits on, where it reaches a binding nothing replaces. Not ruled, flagged in ADOPTING.md: a pinned seat's binding
-stands against an eviction until a re-bind; a binding after a re-add counts (the text says otherwise for the genesis
-pair). **Breaking for an exhaustive `match` on `route::Kind`** (a new variant); an implementor of `RouteRow` changes
+waits on, where it reaches a binding nothing replaces. Ruled 2026-11-30 on the two edges: a pinned seat's binding
+stands against every eviction (a serve seat is a node key with its own node identity, which no person's self-roster
+eviction reaches; it moves only by a later bundle or a counted re-bind, and only its own revocation ends it); a device
+occurrence re-added after its eviction binds again; **the genesis pair never again**: a new
+`RouteRow::genesis_pair()` (default `false`) marks an eviction whose `identity_key_id` equals its `occurrence_key_id`,
+and one signed by another key and concluded ends every binding of the key, those with it in their past included
+(CC 3.3.6.4: "an evicted genesis key is not re-established by a later assertion of the pair"), while the key's own
+revocation of its pair "evicts nothing" and a later binding counts. **Breaking for an exhaustive `match` on `route::Kind`** (a new variant); an implementor of `RouteRow` changes
 nothing. The derived-`Withdraws` presentation still gives the same answer (`tests/route.rs`,
-`an_eviction_presented_as_withdrawals`, a new conformance run). Reference `route_row.py`: 48 cases (nine new);
-`check_route_row.py`: 11,543 histories of up to three rows (at most one eviction each), with `derived_alike` and
-`waits_sound`, 19 plants (seven new). Fixtures: no case and no history of 0.5.5 moves; `route_row.json` gains the nine
-cases and its `row` note, `route_row_worlds.json` gains the histories holding an eviction. Eight new crate plants.
+`an_eviction_presented_as_withdrawals`, a new conformance run). Reference `route_row.py`: 53 cases (fourteen new);
+`check_route_row.py`: 13,266 histories of up to three rows (at most one eviction each), with `derived_alike`,
+`waits_sound` and `never_again`, 21 plants (nine new). Fixtures: no case and no history of 0.5.5 moves;
+`route_row.json` gains the fourteen cases and its `row` note, `route_row_worlds.json` gains the histories holding an
+eviction. Ten new crate plants.
 
 ## [0.5.5]
 

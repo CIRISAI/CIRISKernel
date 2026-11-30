@@ -1157,11 +1157,20 @@ evicted key's route in force (its `KeyState` stays `Live`: the key stays live as
 - an eviction of the key under any identity ends every binding of the key (the evicted key binds only through an
   occurrence, and it has none).
 
-Not ruled, flagged for the Constitution (the crate's reading in brackets):
-- **A pinned seat's binding when its occurrence is evicted** [the pin stands until a re-bind, as against the key's
-  lapse (Q7): the bundle in force names the row]. A store that must not dial an evicted seat reads the eviction
-  itself before passing `pinned`.
-- **A binding after a re-add of the same occurrence key** [a binding with the eviction in its past is not reached
-  by it, and counts]. For the genesis pair the text says otherwise: "an evicted genesis key is not re-established by
-  a later assertion of the pair" (`part_3_the_namespace.md:2101`), and this lane cannot tell an eviction of the
-  genesis pair from one of a device's occurrence.
+Ruled 2026-11-30 (the Constitution, on the two edges):
+- **A pinned seat's binding stands against every eviction.** A serve seat is a node key with its own node identity,
+  so no person's self-roster eviction reaches it. It moves only by a later bundle or a counted
+  `transport:canonical_rebind` (the caller's `pinned`, Q8). It stops serving where its owner-binding is withdrawn
+  (`serve_seat_owner_unannounced`), which is another answer than its route. Only the node key's own revocation ends a
+  pinned binding (`KeyState::Revoked`, Q7).
+- **A device occurrence re-added after its eviction binds again:** a binding with the eviction in its past is not
+  reached by it.
+- **The genesis pair, never again.** "The genesis key's eviction is an `identity_occurrence` revocation of the pair
+  (fedID, fedID)", and "an evicted genesis key is not re-established by a later assertion of the pair, and the fedID
+  string keeps naming the self" (CC 3.3.6.4, `part_3_the_namespace.md:2101`). The store marks an eviction whose
+  `identity_key_id` equals its `occurrence_key_id` with `RouteRow::genesis_pair()`. Signed by another live roster key
+  and concluded under the door, it ends every binding of the key, those with the eviction in their past included.
+  The lane reads no identity on a binding, so it ends them under any identity. Not over-cut: "the genesis key
+  revoking that pair itself retires its transport self-occurrence and evicts nothing", so the key's own revocation of
+  its pair ends the bindings it reaches and a later binding counts; and "a revocation of the pair that carries no
+  roster-door vote does not evict", so one that has not concluded ends nothing.

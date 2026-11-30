@@ -11,7 +11,8 @@ check_route_row.py: the route row in force for a node key (route_row.py; CC 3.3.
                  a binding of N signed by X alone, one signed by X with N's statement on it, a binding of X
                  signed by N, a supersession by N, by X alone or by X with N's statement, a withdrawal by N, by X,
                  or by X said to conclude, another row by N, and at most one eviction of N's occurrence (by X
-                 concluded, by X waiting on a row not held, or N's own) or of X's (by X concluded). Every history
+                 concluded, by X waiting on a row not held, or N's own; of the genesis pair by X concluded) or of
+                 X's (by X concluded). Every history
                  is compared:
 
         shape           in_force and contested name held bindings of N with N's statement on them, not
@@ -23,7 +24,8 @@ check_route_row.py: the route row in force for a node key (route_row.py; CC 3.3.
         one_in_force    where no binding is withdrawn or past its end and no eviction is held, the answer is in
                         force exactly where the
                         bindings of N by N have one greatest among them in the causal past, and it is that one
-        settles         a further binding of N by N, live, naming every held row, is in force
+        settles         a further binding of N by N, live, naming every held row, is in force; where the genesis
+                        pair is evicted by another key, none and nothing comes back (never_again)
         no_revival      no further row puts in force, or into a contest, a binding that was in the past of a
                         binding of N, or withdrawn
         withdraw_only_takes  a further withdrawal by N leaves in force only a row that was in force or contested
@@ -79,6 +81,8 @@ PLANTS = [
     ("waits_unread", "eviction_undecided"),            # an eviction waiting on its conclusion is read as not concluded
     ("own_revocation_unread", "own_revocation_retires"),   # the key's own revocation of its occurrence ends nothing
     ("eviction_beats_pin", "pinned_evicted"),          # an eviction ends a pinned seat's binding
+    ("pair_not_final", "genesis_pair_never_again"),    # the genesis pair re-established by a later binding
+    ("own_pair_final", "own_pair_revocation_not_final"),   # the key's own pair revocation is final
 ]
 
 
@@ -112,6 +116,7 @@ def choices(prev):
             out.append(lambda i, s=s: RR.ev(i, N, s))
             out.append(lambda i, s=s: RR.ev(i, N, s, concludes=False, waits="L"))
             out.append(lambda i, s=s: RR.ev(i, N, s, signer=N, concludes=False))
+            out.append(lambda i, s=s: RR.ev(i, N, s, pair=True))
             out.append(lambda i, s=s: RR.ev(i, X, s))
     return out
 
@@ -173,9 +178,15 @@ class Run:
             if (a[0] == "in_force") != (want is not None) or (want is not None and a != want):
                 if not (len(bs) == 0 and a == ("none",)):
                     self.fail("one_in_force", rows, "%s, greatest %s" % (a, top))
-        # settles
+        # settles, never_again
         z = RR.route("z", [r["id"] for r in rows])
-        if RR.answer(rows + [z]) != ("in_force", "z"):
+        final = [e for e in rows if e["kind"] == "evicts" and e["of"] == N and e.get("pair") and e["signer"] != N]
+        if any(e["concludes"] and e["waits"] is None for e in final):
+            if a != ("none",) or RR.answer(rows + [z]) != ("none",):
+                self.fail("never_again", rows, "%s; after a binding naming all: %s" % (a, RR.answer(rows + [z])))
+        elif final:
+            pass
+        elif RR.answer(rows + [z]) != ("in_force", "z"):
             self.fail("settles", rows, "a binding naming all: %s" % (RR.answer(rows + [z]),))
         # no_revival, withdraw_only_takes
         dead = in_any_past | gone
@@ -210,8 +221,9 @@ class Run:
                 continue
             derived = rest + [RR.other(e["id"], e["names"], signer=e["signer"])]
             if e["of"] == N and (e["concludes"] or e["signer"] == N):
+                fin = e.get("pair") and e["signer"] != N
                 derived += [RR.wd("w" + b["id"], b["id"], signer=X, concludes=True)
-                            for b in bs if not past(e["id"], b["id"])]
+                            for b in bs if fin or not past(e["id"], b["id"])]
             if RR.answer(derived) != a:
                 self.fail("derived_alike", rows, "%s; derived %s" % (a, RR.answer(derived)))
         # undecided_sound: a row not held, the past unable to tell through it
