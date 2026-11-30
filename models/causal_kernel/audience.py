@@ -78,6 +78,18 @@ The rules.
    binding, CC 2.6.1.4's bundle table) is marked by its caller (`bundle_cited`, False by default) and placed at the
    commons ahead of its family's cell, its scope and its key_room; a family no pattern matches is still refused.
    Which bundles are held and of the lineage is the trust root's reading, the caller's: this lane does not read it.
+7. AN IDENTITY OCCURRENCE FOLLOWS ITS BINDINGS (0.5.4; CC 5.4.6, rc23 part_5:1115: "An identity occurrence is placed at
+   the cohorts its owner's bindings are placed at ... That is `self`, each group the owner re-signed the binding at,
+   ... and `federation` where the owner announced the node"; "A seat in a room places no device there"; ruled
+   2026-11-30). place_occurrence(owner, ...): a SET of cohorts, `place` unchanged. `owner` is the caller's: UNOWNED
+   (the node is KNOWN to have no owner: the commons), or the live owner-binding ROWS it holds (by the seat lane's one
+   owner reading; for a node's own occurrence, the bindings of that node key; for a person's own occurrence, the
+   bindings of every node that person owns). Each binding is placed by `place`, so by the scope it STATES (an owner
+   binding has no addressed placement: one held only from a contact envelope is not passed). A binding refused or
+   undecided contributes nothing and is reported in `left_out` (what to fetch or why), never widening or blocking the
+   answer; an empty set is "no placement known", served to no one, never the commons. A seat in a room places no
+   device there: only bindings place, and the copy rule does not carry an occurrence (`audiences` is unchanged; the
+   caller serves the set).
 
 Rows: `id`, `family`, `scope` (a cohort scope word, or "addressed"), `room` (the room or family a targeted row is
 in; None elsewhere), `key_room` (on a key row, as rule 5; absent elsewhere), `bundle_cited` (rule 6; absent is False), `signer`, `named` (the keys it names: attested, subjects, for_key_id), `kind`, `obj`, `to` (on
@@ -519,6 +531,43 @@ def audiences(rows, roster, person, joins=NO_JOINS):
                 grown = _union(out[i][2], add)
                 if grown != out[i][2]:
                     out[i] = ("placed", out[i][1], grown); changed = True
+    return out
+
+
+UNOWNED = "unowned"
+
+
+def place_occurrence(owner, roster, person, joins=NO_JOINS, families=None):
+    """Rule 7. `owner`: UNOWNED, or the list of live owner-binding rows the caller holds for the occurrence. Answer:
+    ("unowned",) for a node known unowned (the commons), else ("cohorts", the set of (placement, audience) the placed
+    bindings give, the bindings left out as a sorted list of [binding id, its answer]). MUTATIONS occ_unowned_by_empty:
+    no binding held read as unowned; occ_left_out_widens: a binding left out makes the set the commons;
+    occ_any_row: a row of any family places the occurrence."""
+    if owner == UNOWNED or ("occ_unowned_by_empty" in MUT and not owner):
+        return ("unowned",)
+    cohorts, left = set(), []
+    for b in owner:
+        if not is_owner_binding(b) and "occ_any_row" not in MUT:
+            left.append([b["id"], ["refused", "placement_not_allowed"]])
+            continue
+        a = place(b, roster, person, joins, families)
+        if a[0] == "placed":
+            cohorts.add((a[1], a[2]))
+        else:
+            left.append([b["id"], list(a)])
+    if left and "occ_left_out_widens" in MUT:
+        cohorts.add(("commons", EVERYONE))
+    return ("cohorts", frozenset(cohorts), sorted(left))
+
+
+def occurrence_served(a):
+    """Who an occurrence's answer is served to: everyone where unowned, else the union of its cohorts' audiences (none
+    where no placement is known)."""
+    if a[0] == "unowned":
+        return EVERYONE
+    out = frozenset()
+    for _, aud in a[1]:
+        out = _union(out, aud)
     return out
 
 

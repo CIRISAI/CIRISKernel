@@ -93,9 +93,20 @@ seats' key records, the named transparency services' key records, the seats' bin
 verifier follows `prev` back to the first bundle and needs each predecessor and the records it cites, so a row
 cited by a superseded bundle stays public (ruled 2026-11-30). Which bundles are held and of the lineage is the
 store's reading (`root`); the audience lane never reads the trust root.
-An `identity:occurrence` states no `cohort_scope` and is placed at its owner's bindings' cohorts (CC 5.4.6), which
-the crate does not read yet: `place` refuses one presented with no scope `scope_unknown`, so this lane does not
-replicate another node's occurrence (CHANGELOG, Unreleased, "Not built").
+An `identity:occurrence` states no `cohort_scope` and is placed at its owner's bindings' cohorts (0.5.4, CC 5.4.6).
+Place it with `audience::place_occurrence`, not `place` (which still refuses it `scope_unknown` with no scope, and
+which `audiences` still uses: the copy rule does not carry an occurrence). Pass `OccurrenceOwner::Unowned` only where
+the node is KNOWN to have no owner (the commons). Otherwise pass `OccurrenceOwner::Bindings` with the LIVE
+owner-binding rows you hold, by the seat lane's one owner reading (`seat::Seats::owner`; `seat::nodes_of` for a
+person's nodes): for an occurrence of a node's own identity (its route row), the bindings of THAT node key; for a
+person's own occurrence (a device), the bindings of every node that person owns. Do not pass a withdrawn or
+superseded binding, and do not pass a binding you hold only because it arrived inside a contact envelope (carried
+sealed in a contact request or acceptance, CC 5.4.6: placed nowhere for serving); where you cannot tell how you came
+to hold a binding, pass it, and its stated scope decides (`self` is the owner's own keys, so a contact still serves
+it to nobody). Serve the occurrence to `OccurrencePlaced::served()`, the union of the cohorts. An empty set is no
+placement known: serve it to no one, never the commons; it grows as bindings land. `left_out` names each binding
+passed that contributes nothing and why: refused (its own refusal) or undecided; fetch or decide those, which never
+widens or blocks the answer meanwhile.
 Give `audience` its persons as `audience::PersonsOf` over the seat model's one persons function: `voice` is
 `seat::Persons::voice` and `keys` is `seat::person_keys`. A key of two persons, an agent's key, a key that revoked
 itself or an evicted genesis key counts as no person: its rows carry none of a person's self or addressed rows. Decode `history_on_join` with `audience::History::from_word`: a

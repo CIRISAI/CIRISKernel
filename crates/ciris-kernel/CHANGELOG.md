@@ -1,5 +1,38 @@
 # Changelog — ciris-kernel
 
+## [Unreleased]
+
+**Added: an identity occurrence follows its bindings** (CC 5.4.6, rc23 `part_5_transport_substrate.md:1115`: "An
+identity occurrence is placed at the cohorts its owner's bindings are placed at. That is `self`, each group the owner
+re-signed the binding at, ... and `federation` where the owner announced the node"; "A person's own occurrences are
+placed wherever a binding of any node that person owns is placed"; "A seat in a room places no device there"; the
+Constitution's rulings of 2026-11-30). 0.5.3 refused an occurrence that states no scope, so another node's route row
+did not replicate past the hello. Additive: `place`, `audiences` and every existing answer are unchanged (the fixture's
+members before this release are byte-for-byte the same; it gains `occurrence`).
+- `audience::place_occurrence(owner, roster, person, joins)` (and `place_occurrence_in` over another table) returns
+  `OccurrencePlaced`: `Unowned` (the commons) where the caller passes `OccurrenceOwner::Unowned`, a node KNOWN to have
+  no owner; else `Cohorts { cohorts, left_out }`, the set of (placement, audience) the bindings passed give
+  (`OccurrenceOwner::Bindings`: the live owner-binding rows, by the seat lane's owner reading), each placed by `place`
+  under its stated scope. `OccurrencePlaced::served` is the union.
+- A binding refused or undecided contributes nothing; it is listed in `left_out` with its own answer (what to fetch or
+  decide) and never widens or blocks the set. An empty set is no placement known, served to no one, never the commons.
+- An owner binding has no addressed placement (it states one of the seven cohort scopes and carries no `for_key_id`;
+  the ownership cell is unchanged): a binding held only because it arrived sealed in a contact request or acceptance
+  is carriage, placed nowhere for serving, and the caller does not pass it (ADOPTING).
+- By whose occurrence it is, the caller chooses the bindings: a node's own occurrence (its route row), the bindings of
+  that node key; a person's own occurrence, the bindings of every node the person owns. The copy rule does not carry
+  an occurrence: a row naming it in a room would place a device there.
+
+Reference: `audience.py` rule 7 (`place_occurrence`, `occurrence_served`), ten cases (`OCCURRENCE`, one over a
+synthetic table where the ownership cell is undecided) and three planted breaks in `check_audience.py`
+(`occ_unowned_by_empty`, `occ_left_out_widens`, `occ_any_row`). Crate: `tests/audience.rs`
+`occurrence_follows_bindings` (conformance run "an identity occurrence's placement over its bindings"), three plants.
+
+Limits: which bindings are live is the caller's (the seat lane's owner reading); the model's cases pass binding rows
+directly and are not built from the seat model's owner cases. A binding's `self` audience is what `place` gives it:
+its signer's person's keys and the keys it names (its signer is the node key it binds); mapping those keys to the
+owner's nodes is the store's.
+
 ## [0.5.3]
 
 **What 0.5.3 is.** A point release that closes three gaps in `audience::place`, the first of which stopped any two

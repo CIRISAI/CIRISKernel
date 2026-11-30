@@ -28,6 +28,10 @@
 //!   bundle of the lineage cites, the one in force or a superseded one, marked by its caller
 //!   ([`AudienceRow::cited_by_bundle`]), is placed at the commons ahead of its family's cell; a family no pattern
 //!   matches is still refused. Which bundles are held is the caller's.
+//! * **An identity occurrence** (0.5.4; CC 5.4.6: "An identity occurrence is placed at the cohorts its owner's
+//!   bindings are placed at"). [`place_occurrence`] gives a SET of cohorts from the live owner-binding rows the
+//!   caller passes ([`OccurrenceOwner`]), each placed by [`place`]; a known-unowned node's is the commons, and an
+//!   empty set is no placement known. [`place`] and [`audiences`] are unchanged.
 //! * **Audience.** Every audience holds the signer and the keys the row names. Self_collective: the signer's own
 //!   keys. Targeted: the room's roster; a row there may name only keys that were members at its own head
 //!   ([`Joins::at_head`]; [`Refusal::NamedOutsideAudience`]), so its placement never changes with a later removal
@@ -695,6 +699,100 @@ pub const FOLLOWS_REF: &[(&str, FollowsRef)] = &[
 /// ownership family, the Constitution's ruling for 0.5.1). It is placed by its own scope and follows nothing.
 pub fn is_owner_binding<R: AudienceRow>(x: &R) -> bool {
     crate::seat::owner_binding(x.family())
+}
+
+/// Who owns the node an identity occurrence is of, as the caller reads it, for [`place_occurrence`].
+pub enum OccurrenceOwner<'a, R> {
+    /// The node is KNOWN to have no owner (the caller says so): the commons.
+    Unowned,
+    /// The live owner-binding rows the caller holds, by the seat lane's one owner reading
+    /// ([`crate::seat::Seats::owner`], [`crate::seat::nodes_of`]): for an occurrence of a node's own identity, the
+    /// bindings of THAT node key; for a person's own occurrence, the bindings of every node the person owns. A
+    /// withdrawn or superseded binding is not passed, nor one held only because it arrived inside a contact envelope
+    /// (carriage, placed nowhere for serving). None held yet: an empty slice, and no placement is known.
+    Bindings(&'a [&'a R]),
+}
+
+/// Where an identity occurrence is placed: a SET of cohorts ([`place_occurrence`]).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum OccurrencePlaced<I, K> {
+    /// The node is known unowned: the commons, served to everyone.
+    Unowned,
+    /// The cohorts its placed bindings give, one per distinct (placement, audience), in the bindings' id order;
+    /// EMPTY is no placement known, served to no one (never the commons). `left_out`: each binding passed that
+    /// contributes nothing, with its own answer (refused, or undecided: a row to fetch or decide). It neither widens
+    /// nor blocks the set, which grows as bindings land.
+    Cohorts {
+        /// The cohorts.
+        cohorts: Vec<(Placement, Audience<K>)>,
+        /// The bindings left out, by id, with why.
+        left_out: Vec<(I, Placed<K>)>,
+    },
+}
+
+impl<I, K: Ord + Clone> OccurrencePlaced<I, K> {
+    /// Who the occurrence is served to: everyone where unowned, else the union of its cohorts' audiences (no key
+    /// where no placement is known).
+    pub fn served(&self) -> Audience<K> {
+        match self {
+            OccurrencePlaced::Unowned => Audience::Everyone,
+            OccurrencePlaced::Cohorts { cohorts, .. } => {
+                let mut out = Audience::Keys(BTreeSet::new());
+                for (_, a) in cohorts {
+                    out.join(a);
+                }
+                out
+            }
+        }
+    }
+}
+
+/// Where an identity occurrence is placed (0.5.4; CC 5.4.6, rc23 `part_5_transport_substrate.md:1115`, ruled
+/// 2026-11-30): "An identity occurrence is placed at the cohorts its owner's bindings are placed at", that is the
+/// scopes its bindings STATE: `self`, each family or group the owner re-signed a binding at, and `federation` where
+/// the owner announced the node; an unowned node's is the commons; "A seat in a room places no device there". Each
+/// binding is placed by [`place`] (its own scope, under the pinned cell: an owner binding has no addressed placement)
+/// and a refused or undecided one contributes nothing. [`place`] and [`audiences`] are unchanged: the caller serves
+/// the set, and the copy rule does not carry an occurrence (a row naming it in a room would place a device there).
+pub fn place_occurrence<R: AudienceRow>(
+    owner: OccurrenceOwner<'_, R>,
+    roster: &dyn Fn(&R::Id) -> BTreeSet<R::Key>,
+    person: &PersonsOf<'_, R::Key>,
+    joins: &Joins<'_, R::Id, R::Key>,
+) -> OccurrencePlaced<R::Id, R::Key> {
+    place_occurrence_in(FAMILIES, owner, roster, person, joins)
+}
+
+/// [`place_occurrence`] over another table of family patterns, as [`place_in`] is (a synthetic table in a test).
+pub fn place_occurrence_in<R: AudienceRow>(
+    table: &'static [(&'static str, FamilyPlacement)],
+    owner: OccurrenceOwner<'_, R>,
+    roster: &dyn Fn(&R::Id) -> BTreeSet<R::Key>,
+    person: &PersonsOf<'_, R::Key>,
+    joins: &Joins<'_, R::Id, R::Key>,
+) -> OccurrencePlaced<R::Id, R::Key> {
+    let OccurrenceOwner::Bindings(bindings) = owner else { return OccurrencePlaced::Unowned };
+    let mut bs: Vec<&R> = bindings.to_vec();
+    bs.sort_by(|x, y| Ord::cmp(x.id(), y.id()));
+    let mut cohorts: Vec<(Placement, Audience<R::Key>)> = Vec::new();
+    let mut left_out: Vec<(R::Id, Placed<R::Key>)> = Vec::new();
+    for b in bs {
+        // only an owner binding places an occurrence
+        if !is_owner_binding(b) {
+            left_out.push((b.id().clone(), Placed::Refused(Refusal::PlacementNotAllowed)));
+            continue;
+        }
+        match place_in(table, b, roster, person, joins) {
+            Placed::Placed(p, a) => {
+                let c = (p, a);
+                if !cohorts.contains(&c) {
+                    cohorts.push(c);
+                }
+            }
+            other => left_out.push((b.id().clone(), other)),
+        }
+    }
+    OccurrencePlaced::Cohorts { cohorts, left_out }
 }
 
 /// The row a row of a `follows` family follows, read by its family's reference ([`FOLLOWS_REF`]); the refusal where
