@@ -157,6 +157,32 @@ ROOT_CASES = [
     ("a root seat signed by a key the grant does not name seats nothing",
      [dict(B0R, charter=CSUB)], ANCHOR, [ROOM, dict(RS, signer="X", to=("X",))], [("X", "infra", F)]),
 ]
+# 0.5.1, the real seed and its successor (Eric, first-hand): the genesis g (three holders, one seat c1 that is no
+# holder, six duties, no sub_delegation) and b1 on it by two of three, its charter adding sub_delegation (on the
+# wire the one `sub_delegation` token of charter.scope, read for every duty it carries, G29). A root grant to a person
+# for infra:serve, its root seat, and an onward hop from that seat
+DUT6 = ("assure:age", "infra:serve", "infra:attest", "infra:detect", "assure:capacity", "infra:attest_assurance")
+GSEED = RT.bundle("g", "humanity-accord", 1, ("h1", "h2", "h3"), seats=("c1",), charter={"name": "accord", "duties": DUT6})
+GSUCC = RT.bundle("b1", "humanity-accord", 2, ("h1", "h2", "h3"), prev=("g",), seats=("c1",),
+                  charter={"name": "accord", "duties": DUT6, "sub_delegation": DUT6}, stmts=[("h1", 0), ("h2", 0)])
+GSG = RT.grant("gS", "g", "uA", "room", ("h1", "h2"), duty="infra:serve")      # named on the genesis
+GSB = RT.grant("gS", "b1", "uA", "room", ("h1", "h2"), duty="infra:serve")     # named on the successor
+RSS1 = dict(RS, scope="infra:serve", bundle="gS")
+HOP = ST.offer("hop", "uA", "B", "infra:serve", "room", "seat", ("rs",), under="rs", cosigners=("B",))
+ROOT_CASES += [
+    ("(vii) the seed alone: a grant on g seats uA for infra:serve, and the onward hop seats nobody (g's charter carries "
+     "no sub_delegation)", [GSEED, GSUCC], RT.reader(anchor="g"), [ROOM, RSS1, HOP],
+     [("uA", "infra:serve", T), ("B", "infra:serve", F)], (GSG,)),
+    ("(vii) the reader acknowledged b1: the same grant on g (issued before b1) keeps uA's seat, and the onward hop "
+     "stands under b1's sub_delegation", [GSEED, GSUCC], RT.reader(anchor="g", acks=("b1",)), [ROOM, RSS1, HOP],
+     [("uA", "infra:serve", T), ("B", "infra:serve", T)], (GSG,)),
+    ("(vii) a grant named on b1, for a reader that acknowledged b1: uA, and the hop stands",
+     [GSEED, GSUCC], RT.reader(anchor="g", acks=("b1",)), [ROOM, RSS1, HOP],
+     [("uA", "infra:serve", T), ("B", "infra:serve", T)], (GSB,)),
+    ("(vii) the grant named on b1, for a reader still at g: it resolves there (g's charter carries infra:serve), uA is "
+     "seated, and the hop is closed (the charter in force at the reader, g's, carries no sub_delegation)",
+     [GSEED, GSUCC], RT.reader(anchor="g"), [ROOM, RSS1, HOP], [("uA", "infra:serve", T), ("B", "infra:serve", F)], (GSB,)),
+]
 ROOT_PLANTS = ("root_gate_unread", "root_seat_unchecked", "root_seat_any_duty", "root_through_lone_gate")
 
 

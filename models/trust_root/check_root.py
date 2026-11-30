@@ -694,6 +694,15 @@ CASES += [
      {"concluded": {"b1": T, "s0": T}, "heads": ("b1", "s0"), "holders": set(H3),
       "grant": {"gn": (False, "grant_scope_not_in_force")}}),
 ]
+GSUB = {"name": "accord", "duties": DUT6, "sub_delegation": DUT6}   # the real successor adds sub_delegation
+GSB1 = dict(nxt("b1", "g", H3, ("h1", "h2"), version=2, charter=GSUB, seats=("c1",)), bare=True)
+GSRV = GR("gs", "g", "uA", "room", ("h1", "h2"), duty="infra:serve")
+CASES += [
+    ("ceremony", "(vi) the real successor: b1 by two of three adds sub_delegation; a reader that acknowledged it is at "
+                 "b1 with the holders and the seat unchanged, and a grant on g issued before it still resolves there",
+     [GEN, GSB1], (), (GSRV,), RD(anchor="g", acks=("b1",)),
+     {"concluded": {"b1": T}, "heads": ("b1",), "holders": set(H3), "seats": {"c1"}, "grant": {"gs": (True, None)}}),
+]
 # 0.5.1, no order asked of a store: a recovery whose new key does not sort into the old key's slot, presented sorted;
 # its seats in another order; a settler stating its sibling's holders, seats and commitments in other orders
 B0S = B("b0", F, 0, H3, seats=("n1", "n2"))
