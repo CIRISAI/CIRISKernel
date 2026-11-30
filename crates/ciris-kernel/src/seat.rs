@@ -7621,8 +7621,10 @@ fn count_under<R: SeatRow, S: CutSpec<R>>(
     if f.no_self_removal && v.iter().all(|k| to.contains(k)) {
         return false;
     }
-    // the community floor, where a policy row governs alone in place of a protocol that states no rule (`&`)
-    if f.floor > 0 && v.iter().filter(|k| mem.contains(*k) && !to.contains(k)).count() < f.floor {
+    // the community floor on a removal (`removal_floor_met`, the one reading of it, which a caller of
+    // `group_count` asks too)
+    let floored = GroupCount { policy: pol, offer: is_offer, to, members: &mem, voices: &v, need: f.need };
+    if !removal_floor_met(&floored, f.floor) {
         return false;
     }
     // the recall is told by its act where the binding reads one (an unseat of a duty counted over the members), by
@@ -8015,6 +8017,8 @@ fn end_of_ended<R: SeatRow, S: CutSpec<R>>(
 ///   lift's own heads (the keys seated at both), less the agents (the key removed among them) and less that
 ///   author, with no leaving subtracted. The seat rule asks besides that the key seated held the seat it seats
 ///   (`agent`) at the removal's head.
+/// - A removal of a roster seat over a community takes the floor of two besides: [`removal_floor_met`], which the seat
+///   rule reads before this count (and, under the room's protocol, over `members` less the keys removed).
 /// - `to`, `members`, `voices` and the weights are in **one** key space. A caller counting persons (KERNEL.md
 ///   7b) collapses `to` the same way, once each: two devices of one person in `to` are one key.
 #[derive(Clone, Copy, Debug)]
@@ -8050,6 +8054,16 @@ pub fn group_count<K: Ord>(c: &GroupCount<'_, K>, weight: impl Fn(&K) -> u64) ->
         return None;
     }
     Some(count_of(pol, is_offer, to, mem, v, need, weight))
+}
+
+/// The community's floor on a removal (CC 4.5.13: "In a community the floor is never fewer than two voices"; CC
+/// 3.1.3.2: "one signature never removes"): `true` for an offer or a `floor` of 0; for an unseat, at least `floor` of
+/// its voices are members other than the keys it removes. [`seat_rule`] reads it before the count [`group_count`]
+/// answers, on a removal of a roster seat over a community, with `floor` [`COMMUNITY_FLOOR`] or the law's larger
+/// cell ([`SeatLaw::removal_floor`]); a family's removal has none. A caller answering such a removal with
+/// [`group_count`] asks both.
+pub fn removal_floor_met<K: Ord>(c: &GroupCount<'_, K>, floor: usize) -> bool {
+    c.offer || floor == 0 || c.voices.iter().filter(|k| c.members.contains(*k) && !c.to.contains(k)).count() >= floor
 }
 
 fn count_of<K: Ord>(

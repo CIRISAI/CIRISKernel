@@ -20,6 +20,9 @@ took `SeatLaw::removal_floor` voices besides the member removed, and a law with 
 `tables::seat_law_text` alone, a hand-built law) read 0: one member alone removed the other from a room of two under
 `majority` (the base less the member removed is one, and one of one is a majority). Now:
 - the floor is `removal_floor`, never fewer than the new `seat::COMMUNITY_FLOOR` (2);
+- new `seat::removal_floor_met(&GroupCount, floor)`: the floor the seat rule reads before the count `group_count`
+  answers. A caller answering a community's removal from a resolved roster with `group_count` (persist) asks both;
+  `group_count` alone is the count, not the floor (its contract says so now);
 - with no acts table (`SeatLaw::acts` `None`), a removal of a roster seat over a community under a policy the row
   states takes the same floor (before: none; a removal stating a one-voice policy removed on one signature).
 - A family has no floor, as before (ruled 2026-11-30): `founder_only` is a family's protocol, and what binds a

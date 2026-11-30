@@ -641,7 +641,7 @@ plant 'an own offer of an infrastructure founder seat'   src/seat.rs '          
 plant 'a conferred founder role outlives the stay'       src/seat.rs '            (sc == "founder" && g.group_kind().is_some_and(|k| k.as_ref() == "family"))' '            (false && g.group_kind().is_some_and(|k| k.as_ref() == "family"))'
 plant "a change of the record meets either joined policy" src/seat.rs '!fs.is_empty() && fs.iter().all(|f| count_under(p, law, spec, cache, f, void))' '!fs.is_empty() && fs.iter().any(|f| count_under(p, law, spec, cache, f, void))'
 # retired with the open:self_admit cut (Eric, for 1.0; the sheet at a304b485): 'the cosigned_act half blocks where the protocol states no rule' (the code it broke is gone)
-plant 'a policy governing alone takes no floor'          src/seat.rs '    if f.floor > 0 && v.iter().filter(|k| mem.contains(*k) && !to.contains(k)).count() < f.floor {' '    if false {'
+plant 'a policy governing alone takes no floor'          src/seat.rs '    if !removal_floor_met(&floored, f.floor) {' '    if false {'
 plant "a community removal's floor unread"              src/seat.rs 'floor: if r.seat_kind() == SeatKind::Unseat && !family { community_floor(law) } else { 0 },' 'floor: 0,'
 plant "the founders all the founding row's signers"     src/seat.rs '.filter(|k| g.to().contains(*k))' '.filter(|_| true)'
 plant 'a change may weigh one key twice'                 src/seat.rs 'if weights.iter().enumerate().any(|(i, (k, _))| weights[..i].iter().any(|(j, _)| j == k)) =>' 'if false =>'
@@ -1236,6 +1236,7 @@ plant "with no acts table a removal takes no floor" src/seat.rs 'return Ok(alloc
 # a roster merge under the room's protocol (CC 3.1.3 group:roster, ruled 2026-11-30; check_roster_merge.py's
 # merge_two_thirds)
 plant "a merge counted as two thirds, not under the protocol" src/seat.rs 'r.merge().then_some("cosigned_act")' 'r.merge().then_some("community_invite")'
+plant "the removal floor read as one voice" src/seat.rs '.filter(|k| c.members.contains(*k) && !c.to.contains(k)).count() >= floor' '.filter(|k| c.members.contains(*k) && !c.to.contains(k)).count() >= floor.min(1)'
 plant_run "a conformance run that never reports"          tests/trust.rs 'report("trust walk, TrustSet.lean worked world", n, 0);' 'let _ = ("trust walk, TrustSet.lean worked world", n, 0);'
 if [ "$n" -eq 1 ]; then
   echo "ciris-kernel plants: $caught of $total caught"

@@ -191,6 +191,23 @@ def main():
             S = CK.concluded(CK.kept(list(rows)), rulefn[sc["rule"]])
             rd = [k for k in sc["a"]["readers"] if k != "-"]
             got = KF.enc(KF.seat_answers(S, ST, WN, CUT, CP, rd))
+            # the scenario's other answers, as seat_cases writes them
+            extra = {}
+            if "stands" in sc:
+                Q = ST.Seats(S)
+                extra["stands"] = [[k, s_, o, Q.stands(k, s_, tup(o) if isinstance(o, list) else o)]
+                                   for k, s_, o, _ in sc["stands"]]
+            if "founder" in sc:
+                extra["founder"] = [[k, o, at, ST.is_founder(S, k, o, at)] for k, o, at, _ in sc["founder"]]
+            if "in_force" in sc:
+                extra["in_force"] = [[a, ST.act_in_force(S, a)] for a, _ in sc["in_force"]]
+            if "closed" in sc:
+                import check_election as EL
+                extra["closed"] = [sc["closed"][0], EL.closed(rows, sc["closed"][0])]
+        for k, v in extra.items():
+            if KF.enc(v) != sc[k]:
+                moved += 1
+                print("moved %d %s %s: %s -> %s" % (i, sc["rule"], k, json.dumps(sc[k])[:200], json.dumps(KF.enc(v))[:200]))
         if got != sc["a"]:
             moved += 1
             diff = [k for k in got if got[k] != sc["a"].get(k)]
