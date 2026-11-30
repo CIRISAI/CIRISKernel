@@ -1,5 +1,32 @@
 # Changelog — ciris-kernel
 
+## [Unreleased]
+
+**Fixed: an evicted occurrence's route stays in force** (the Constitution's ruling of 2026-11-30; CC 3.3.6, CC 2.6.1.7:
+"a key binds only through an occurrence not evicted. An occurrence is evicted only by an eviction that has
+concluded"). The wire eviction (`identity:occurrence_revocation`) names the occurrence by its key and no binding row,
+and the evicted key's `KeyState` stays `Live`, so a store that presented it as `Other` left the binding `InForce`;
+WIRE_MAP 7.14 had the store derive a `Withdraws` of each binding (GUESSED). The crate now reads the eviction itself:
+`route::Kind::Evicts`, with `RouteRow::of` the occurrence key it evicts, `RouteRow::concludes` the seat lane's answer
+that it concluded, and a new `RouteRow::waits` (default `None`) for a conclusion that waits on a row. A concluded
+eviction of the node key ends every binding of the key that does not have the eviction in its past: one concurrent
+with it is ended (CC 2.7.7), one with the eviction in its past is not reached. The key's own revocation of its
+occurrence retires its bindings with no count (CC 3.3.6.4). A waiting conclusion gives `Undecided` with the row it
+waits on, where it reaches a binding nothing replaces. Ruled 2026-11-30 on the two edges: a pinned seat's binding
+stands against every eviction (a serve seat is a node key with its own node identity, which no person's self-roster
+eviction reaches; it moves only by a later bundle or a counted re-bind, and only its own revocation ends it); a device
+occurrence re-added after its eviction binds again; **the genesis pair never again**: a new
+`RouteRow::genesis_pair()` (default `false`) marks an eviction whose `identity_key_id` equals its `occurrence_key_id`,
+and one signed by another key and concluded ends every binding of the key, those with it in their past included
+(CC 3.3.6.4: "an evicted genesis key is not re-established by a later assertion of the pair"), while the key's own
+revocation of its pair "evicts nothing" and a later binding counts. **Breaking for an exhaustive `match` on `route::Kind`** (a new variant); an implementor of `RouteRow` changes
+nothing. The derived-`Withdraws` presentation still gives the same answer (`tests/route.rs`,
+`an_eviction_presented_as_withdrawals`, a new conformance run). Reference `route_row.py`: 53 cases (fourteen new);
+`check_route_row.py`: 13,266 histories of up to three rows (at most one eviction each), with `derived_alike`,
+`waits_sound` and `never_again`, 21 plants (nine new). Fixtures: no case and no history of 0.5.5 moves;
+`route_row.json` gains the fourteen cases and its `row` note, `route_row_worlds.json` gains the histories holding an
+eviction. Ten new crate plants.
+
 ## [0.5.5]
 
 **What 0.5.5 is.** A point release, needed before an agent joins a private room: an agent's voice is in no count

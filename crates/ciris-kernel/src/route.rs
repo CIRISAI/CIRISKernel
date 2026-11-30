@@ -41,6 +41,25 @@
 //!    `transport:canonical_rebind` that concluded over that bundle's holders; the caller reads the re-bind.
 //! 8. Where the caller's past cannot tell whether a binding is in another's past, [`Answer::Undecided`] with the
 //!    row to fetch. A binding a held row names directly is read from the row and never asked of the past.
+//! 9. **Eviction** (the Constitution's ruling of 2026-11-30; 0.5.6). "An eviction is a `withdraws` against the
+//!    `identity_occurrence` row" (CC 3.3.6), and "an occurrence is evicted only by an eviction that has
+//!    concluded" (CC 2.6.1.7). The wire eviction (`identity:occurrence_revocation`) names the occurrence by its key
+//!    and no binding row, so the crate reads it as it is: a [`Kind::Evicts`] row whose [`RouteRow::of`] is the
+//!    occurrence key it evicts. A concluded eviction of the node key ([`RouteRow::concludes`], the self roster's
+//!    answer) ends every binding of the key that does not have the eviction in its past: one concurrent with it
+//!    is ended (CC 2.7.7: a removed key's row concurrent with the removal is not in force from the removal on),
+//!    and one with the eviction in its past is not reached by it. The key's own revocation of its occurrence
+//!    retires its binding with no count (CC 3.3.6.4). An eviction whose conclusion waits ([`RouteRow::waits`])
+//!    makes the answer [`Answer::Undecided`] with the row it waits on, where it reaches a binding nothing replaces.
+//!    Ruled 2026-11-30: a pinned seat's binding stands against every eviction (a serve seat is a node key with its
+//!    own node identity, so no person's self-roster eviction reaches it; only the key's own revocation ends it,
+//!    point 5); a device occurrence re-added after its eviction binds again (a binding with the eviction in its
+//!    past is not reached by it); the genesis pair never again: an eviction of the pair
+//!    ([`RouteRow::genesis_pair`]) signed by another key and concluded ends every binding of the key, those with
+//!    it in their past included ("an evicted genesis key is not re-established by a later assertion of the
+//!    pair"), while the key's own revocation of its pair "evicts nothing" and a later binding counts. The
+//!    presentation before 0.5.6, a [`Kind::Withdraws`] of each reached binding with `concludes()` true, gives the
+//!    same answer.
 //!
 //! No instant is compared and no arrival order is read: the answer is a function of the rows given, the key,
 //! its [`KeyState`] and `pinned`.
@@ -63,6 +82,10 @@ pub enum Kind<I> {
     Supersedes(I),
     /// A withdrawal (`withdraws`) of the row it names.
     Withdraws(I),
+    /// An eviction of an occurrence (`identity:occurrence_revocation`): its [`RouteRow::of`] is the occurrence key
+    /// it evicts. Read where it has concluded ([`RouteRow::concludes`]), waits ([`RouteRow::waits`]), or the key
+    /// signs it itself.
+    Evicts,
     /// Any other row. It is not read, except as the caller's past reads what it names.
     Other,
 }
@@ -96,7 +119,8 @@ pub trait RouteRow {
         core::slice::from_ref(self.signer())
     }
     /// On a binding: the key whose address it binds (the occurrence's `occurrence_key_id`, its `sub`; on a node's
-    /// own binding its `identity_key_id` too). `None` on any other row.
+    /// own binding its `identity_key_id` too). On an eviction: the occurrence key it evicts (its `occurrence_key_id`,
+    /// its `sub`). `None` on any other row.
     fn of(&self) -> Option<&Self::Key>;
     /// What the row is.
     fn kind(&self) -> Kind<&Self::Id>;
@@ -109,10 +133,22 @@ pub trait RouteRow {
     fn expired(&self) -> bool {
         false
     }
-    /// On a withdrawal signed by a key that is not a voice of its target: it is admitted and concludes (an
-    /// eviction landed under the self roster's count, CC 3.3.6; a delegate under CC 2.4.1.1 rule 4). `false` where
-    /// the caller does not say.
+    /// On a withdrawal signed by a key that is not a voice of its target: it is admitted and concludes (a
+    /// delegate under CC 2.4.1.1 rule 4; an eviction presented as a withdrawal). On an eviction: it has concluded
+    /// under the self roster's count (the seat lane's answer, CC 3.3.6.4). `false` where the caller does not say.
     fn concludes(&self) -> bool {
+        false
+    }
+    /// On an eviction whose conclusion the self roster's lane cannot tell yet: the row it waits on (that lane's
+    /// `Wait`). Read before [`RouteRow::concludes`]. `None` where the caller does not say.
+    fn waits(&self) -> Option<&Self::Id> {
+        None
+    }
+    /// On an eviction: it is of the genesis pair, its `identity_key_id` equal to its `occurrence_key_id` (CC 3.3.6.4:
+    /// "the genesis key's eviction is an `identity_occurrence` revocation of the pair (fedID, fedID)"). Signed by
+    /// another key and concluded, it is final: it ends every binding of the key, those with it in their past
+    /// included. `false` where the caller does not say.
+    fn genesis_pair(&self) -> bool {
         false
     }
 }
@@ -190,7 +226,7 @@ pub fn in_force<R: RouteRow, P: Past<R::Id>>(
     let bindings: Vec<&R> = rows.iter().copied().filter(|r| binds(*r, key)).collect();
     let by: BTreeMap<&R::Id, &R> = bindings.iter().map(|r| (r.id(), *r)).collect();
     // the bindings an admitted withdrawal takes out: by a voice of the binding, or one the caller says concludes
-    let gone: BTreeSet<&R::Id> = rows
+    let mut gone: BTreeSet<&R::Id> = rows
         .iter()
         .copied()
         .filter_map(|w| match w.kind() {
@@ -200,15 +236,46 @@ pub fn in_force<R: RouteRow, P: Past<R::Id>>(
             _ => None,
         })
         .collect();
+    // an eviction of the key ends every binding that does not have it in its past. `maybe`: a binding an eviction
+    // may end, with the row that tells (its conclusion waits on it, or the past cannot tell); it matters only
+    // where nothing replaces the binding
+    let mut maybe: BTreeMap<&R::Id, R::Id> = BTreeMap::new();
+    for e in rows.iter().copied().filter(|e| e.kind() == Kind::Evicts && e.of() == Some(key)) {
+        let own = e.signer() == key;
+        let waits = e.waits();
+        if !own && waits.is_none() && !e.concludes() {
+            continue;
+        }
+        // the genesis pair evicted by another key: final, whatever comes later
+        let fin = e.genesis_pair() && !own;
+        for b in bindings.iter().copied() {
+            let reach = if fin { Ok(false) } else { behind(past, e, b) };
+            let tells = match reach {
+                Ok(true) => continue,
+                Ok(false) => match waits {
+                    Some(w) if !own => w.clone(),
+                    _ => {
+                        gone.insert(b.id());
+                        continue;
+                    }
+                },
+                Err(i) => i,
+            };
+            maybe.entry(b.id()).or_insert(tells);
+        }
+    }
     let mut unreplaced: BTreeSet<R::Id> = BTreeSet::new();
     let mut need: Option<R::Id> = None;
     for u in bindings.iter().copied().filter(|u| !u.expired() && !gone.contains(u.id())) {
         // replaced by any binding of the key that has it in its past, whether that binding stands or not
         match any3(bindings.iter().copied().filter(|v| v.id() != u.id()), |v| behind(past, u, v)) {
             Ok(true) => {}
-            Ok(false) => {
-                unreplaced.insert(u.id().clone());
-            }
+            Ok(false) => match maybe.get(u.id()) {
+                Some(w) => need = need.or(Some(w.clone())),
+                None => {
+                    unreplaced.insert(u.id().clone());
+                }
+            },
             Err(i) => need = need.or(Some(i)),
         }
     }
