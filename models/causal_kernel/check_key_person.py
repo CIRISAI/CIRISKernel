@@ -34,6 +34,7 @@ Part 2. Planted breaks (seat.MUT), each of which must change a case's answer:
     nodes_two_owners_kept a node bound to two live owners read as each one's
     nodes_revocation_unread  the node key's (or the owner's) own revocation not read
     evicted_genesis_speaks  a genesis key its own roster evicted still speaks as its person (r95 P1b)
+    voice_founder_unread  a voice's first room key its roster evicted still speaks as the voice (0.5.1; 0.5.0's reading)
     evicted_key_votes     the key a self roster evicts is a voice of its own eviction (the one-key residual evicts)
     rival_roster_kept     a second self roster of one identity is kept (r96 G1: re-founding, a device by founding)
     rebinding_unread      Seats.owner reads no re-binding: a re-bound node has two owners, none (consent-set's plant)
@@ -805,6 +806,42 @@ R74_CASES += [
 ]
 
 
+# 0.5.1 (review-48 r120): a voice's roster of room keys (founding scope `key`, CC 3.1.3.2) names the voice by its first
+# room key v1, as a self roster names its person by its genesis key. Its first key evicted is no voice of it, and
+# person_keys drops it, as for a person's evicted genesis key; a later key evicted, and the same rows under `self`,
+# are unchanged. A room seats three voices by their first keys (v1, w1, u1); community_invite needs two of three.
+VR = lambda sc: [found("V", "v1", sc), add("av2", "V", "v2", ("v1",), ("V",), sc), add("av3", "V", "v3", ("v1", "v2"), ("av2",), sc)]
+VE1 = lambda sc: evict("ve1", "V", "v1", ("v2", "v3"), ("av3",), sc)
+VE3 = lambda sc: evict("ve3", "V", "v3", ("v1", "v2"), ("av3",), sc)
+VW, VU = found("VW", "w1", "key"), found("VU", "u1", "key")
+VG = ST.offer("vg", "v1", ("v1", "w1", "u1"), "member", "@", "self", ("V", "VW", "VU"), cosigners=("w1", "u1"))
+def vadmit(signers, names):
+    return ST.offer("vz", signers[0], "z", "member", "vg", "group", ("vg",) + tuple(names), head=("vg",),
+                    policy="community_invite", cosigners=tuple(signers[1:]) + ("z",))
+PERSON_KEYS_CASES += [
+    ("0.5.1 a voice's roster: its first room key and the two it added", VR("key"), "v1", ["v1", "v2", "v3"]),
+    ("0.5.1 a voice's first room key evicted by its other two: no live key of the voice", VR("key") + [VE1("key")], "v1",
+     ["v2", "v3"]),
+    ("0.5.1 a voice's later room key evicted: unchanged, the first key and the other", VR("key") + [VE3("key")], "v1",
+     ["v1", "v2"]),
+    ("0.5.1 the same eviction of the first key under scope `self`: unchanged", VR("self") + [VE1("self")], "v1",
+     ["v2", "v3"]),
+]
+CASES += [
+    ("0.5.1 a voice's evicted first room key, at a row naming the eviction: no voice", VR("key") + [VE1("key"), at(("ve1",))],
+     "v1", None),
+    ("0.5.1 and its other room key speaks for the voice", VR("key") + [VE1("key"), at(("ve1",))], "v2", "v1"),
+]
+COUNT_CASES += [
+    ("0.5.1 a room seating three voices: the first keys of two of them admit z: met",
+     VR("key") + [VW, VU, VG, vadmit(("v1", "w1"), ("av3",))], "vz", True),
+    ("0.5.1 a voice's evicted first room key is no voice of it: v1 and w1 do not admit z",
+     VR("key") + [VE1("key"), VW, VU, VG, vadmit(("v1", "w1"), ("ve1",))], "vz", False),
+    ("0.5.1 the voice's live room key speaks for it: v2 and w1 admit z",
+     VR("key") + [VE1("key"), VW, VU, VG, vadmit(("v2", "w1"), ("ve1",))], "vz", True),
+]
+
+
 PLANTS = ("person_evict_unread", "person_first", "person_any_kind", "person_end_unread", "concurrent_eviction_unread",
           "persons_unread", "base_by_key", "revoked_voice_kept", "agent_speaks", "lift_author_device", "genesis_unread",
           "fold_lift_by_key", "fold_author_by_key", "remover_counted_over", "opener_withdrawal_voter",
@@ -813,7 +850,7 @@ PLANTS = ("person_evict_unread", "person_first", "person_any_kind", "person_end_
           "rebinding_unread", "landed_eviction_unread", "landed_add_unread",
           "self_founding_family", "mutual_evictions_land", "rival_line_unread", "line_order_unread",
           "claimed_cosigner_counted", "seat_voice_counted", "line_key_end_unread", "agent_by_seat_only", "person_key_lane_unread",
-          "registered_by_past")
+          "registered_by_past", "voice_founder_unread")
 KE_PLANTS = ("person_key_lane_unread",)   # planted in key_end: a key's one set of ends
 
 

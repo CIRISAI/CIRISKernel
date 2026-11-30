@@ -296,7 +296,8 @@ pub trait AudienceRow {
     fn stream(&self) -> Option<&Self::Id> {
         None
     }
-    /// On a delegation: its `delegation_purpose`.
+    /// On a delegation: its `delegation_purpose`. Read by nothing since 0.5.1 (an owner binding is recognised by its
+    /// family alone, [`crate::seat::owner_binding`]); kept so an adapter that presents it still builds.
     fn purpose(&self) -> Option<&str> {
         None
     }
@@ -568,9 +569,6 @@ pub enum FollowsRef {
     /// `refs.also.cites` ([`AudienceRow::cites`]): exactly one cited row of the given families (a duty's permission,
     /// [`PERMISSION_FAMILIES`]); cited rows of other families are not read.
     Cites(&'static [&'static str]),
-    /// `refs.also.cites`: exactly one cited owner binding ([`is_owner_binding`], by row type and purpose): an
-    /// ownership row, the binding's mirror.
-    OwnerBinding,
 }
 
 /// Each `follows` family's reference: the role the family already uses for the row it follows, where one exists,
@@ -578,14 +576,13 @@ pub enum FollowsRef {
 pub const FOLLOWS_REF: &[(&str, FollowsRef)] = &[
     ("custody:{kind}", FollowsRef::Evidence),
     ("stream:head", FollowsRef::Stream),
-    ("ownership:{relation}:{target_kind}:{version}", FollowsRef::OwnerBinding),
     ("duty:{kind}", FollowsRef::Cites(PERMISSION_FAMILIES)),
 ];
 
-/// An owner binding (CC 3.2), by [`crate::seat::owner_binding`], the one recogniser beside `Seats` (row type and
-/// purpose, not family). It is placed by its own scope and follows nothing.
+/// An owner binding (CC 3.2), by [`crate::seat::owner_binding`], the one recogniser: its family alone (the
+/// ownership family, the Constitution's ruling for 0.5.1). It is placed by its own scope and follows nothing.
 pub fn is_owner_binding<R: AudienceRow>(x: &R) -> bool {
-    family_of(x.family()).is_some_and(|f| crate::seat::owner_binding(f.0, x.purpose()))
+    crate::seat::owner_binding(x.family())
 }
 
 /// The row a row of a `follows` family follows, read by its family's reference ([`FOLLOWS_REF`]); the refusal where
@@ -596,13 +593,9 @@ pub fn followed_of<'r, R: AudienceRow>(r: &'r R, by: &BTreeMap<&R::Id, &R>) -> R
     match role {
         Some(FollowsRef::Evidence) => r.evidence().ok_or(Refusal::FollowsNotNamed),
         Some(FollowsRef::Stream) => r.stream().ok_or(Refusal::FollowsNotNamed),
-        Some(rf @ (FollowsRef::Cites(_) | FollowsRef::OwnerBinding)) => {
-            let right = |c: &&R::Id| {
-                by.get(*c).is_some_and(|x| match rf {
-                    FollowsRef::Cites(of) => family_of(x.family()).is_some_and(|f| of.contains(&f.0)),
-                    _ => is_owner_binding(*x),
-                })
-            };
+        Some(FollowsRef::Cites(of)) => {
+            let right =
+                |c: &&R::Id| by.get(*c).is_some_and(|x| family_of(x.family()).is_some_and(|f| of.contains(&f.0)));
             let mut hits = r.cites().iter().filter(right);
             match (hits.next(), hits.next()) {
                 (Some(one), None) => Ok(one),

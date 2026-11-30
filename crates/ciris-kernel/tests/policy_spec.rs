@@ -137,6 +137,7 @@ fn policy_rows_give_the_models_tables() {
             &table_of(c.at("table")),
             active_of(c.at("active")),
             c.at("seat").opt_s().as_deref(),
+            1, // the model's instants are seconds
         );
         cases += 1;
         let ok = match (&got, c.at("spec")) {
@@ -181,9 +182,9 @@ fn a_length_the_instant_cannot_hold_is_refused() {
     let mut table = table_of(c.at("table"));
     row.window_secs = 1 << 40;
     table.window_classes.insert(row.window_class.clone(), 1 << 40);
-    let got: Result<WindowSpec<u32>, _> = spec_from_policy(&row, &table, Some(Active::WithinK), None);
+    let got: Result<WindowSpec<u32>, _> = spec_from_policy(&row, &table, Some(Active::WithinK), None, 1);
     assert_eq!(got.unwrap_err(), vec![PolicyRefusal { cell: "window_secs", why: Why::Unknown }]);
-    assert!(spec_from_policy::<u64>(&row, &table, Some(Active::WithinK), None).is_ok());
+    assert!(spec_from_policy::<u64>(&row, &table, Some(Active::WithinK), None, 1).is_ok());
 }
 
 // ---- the seat law's table cells (`tables::law_from_tables`, fixture `law_tables.json`) ------------------------------
@@ -345,7 +346,7 @@ fn bound_openers_take_the_models_tables() {
         let row = rows.get(fam)?;
         let active = (row.base == "active" && row.stated_census.is_none()).then_some(Active::WithinK);
         let several = row.counted.count_set.value.split('-').next().unwrap_or("").contains('+');
-        let d: WindowSpec<i64> = spec_from_policy(row, &table, active, seat.filter(|_| several)).ok()?;
+        let d: WindowSpec<i64> = spec_from_policy(row, &table, active, seat.filter(|_| several), 1).ok()?;
         Some(in_words(d, fam))
     };
     let none = |_: &String| -> Option<WindowSpec<i64>> { None };
@@ -460,4 +461,274 @@ fn custodian_replace_is_held_shut() {
         ]
     );
     assert_eq!(c.at("law").at("policy").at("custodian_replace").arr()[0].s(), "not_a_count");
+}
+
+// ---- the window's length in the caller's instant units (0.5.1) ------------------------------------------------------
+
+/// `window_secs` is seconds; `WindowSpec::secs` is in the caller's units: 86 400 s at 1 000 ticks a second is
+/// 86 400 000 (milliseconds, the wire's `asserted_at`), and a product past `u64` is refused, never wrapped.
+#[test]
+fn a_window_length_is_stated_in_the_callers_units() {
+    let fx = fixture("policy_spec.json");
+    let c = fx.at("cases").arr().iter().find(|c| c.at("name").s() == "default_content").unwrap();
+    let (row, table) = (row_of(c.at("row")), table_of(c.at("table")));
+    assert_eq!(row.window_secs, 86_400);
+    let ms: WindowSpec<i64> = spec_from_policy(&row, &table, Some(Active::WithinK), None, 1000).unwrap();
+    assert_eq!(ms.secs, 86_400_000);
+    let s: WindowSpec<i64> = spec_from_policy(&row, &table, Some(Active::WithinK), None, 1).unwrap();
+    assert_eq!(s.secs, 86_400);
+    let over: Result<WindowSpec<u64>, _> = spec_from_policy(&row, &table, Some(Active::WithinK), None, u64::MAX);
+    assert_eq!(over.unwrap_err(), vec![PolicyRefusal { cell: "window_secs", why: Why::Unknown }]);
+}
+
+/// End to end, in milliseconds: a window built by `spec_from_policy` at 1 000 ticks a second, over rows whose
+/// instants are milliseconds. A member's landing 86 400 ms (86.4 s) after its receipt is short of the 24-hour window
+/// and concludes nothing; one 86 400 000 ms after it is elapsed and concludes (a room's content change, two of three
+/// approving, landed at the close: the bound fixture's case).
+#[test]
+fn a_millisecond_window_closes_after_its_day_not_its_seconds() {
+    use ciris_kernel::layers::{conclude, kept};
+    use ciris_kernel::seat::seat_rule;
+    use ciris_kernel::window::{outcome_bound, rule_bound, Outcome};
+    let fx = fixture("window_bound.json");
+    let law = law_of(fx.at("law"));
+    let table = table_of(fx.at("table"));
+    let rows: BTreeMap<String, PolicyRow> =
+        fx.at("families").arr().iter().map(|f| (f.at("family").s().to_string(), row_of(f))).collect();
+    let families = |fam: &str, _obj: &ciris_kernel::seat::Obj<String, String>, seat: Option<&str>| {
+        let row = rows.get(fam)?;
+        let active = (row.base == "active" && row.stated_census.is_none()).then_some(Active::WithinK);
+        let several = row.counted.count_set.value.split('-').next().unwrap_or("").contains('+');
+        let d: WindowSpec<i64> = spec_from_policy(row, &table, active, seat.filter(|_| several), 1000).ok()?;
+        Some(in_words(d, fam))
+    };
+    let none = |_: &String| -> Option<WindowSpec<i64>> { None };
+    let spec = DictCut;
+    let case = fx
+        .at("cases")
+        .arr()
+        .iter()
+        .find(|c| c.at("name").s().starts_with("a room's content change, two of three approve and a member lands"))
+        .expect("the bound fixture's floor case");
+    let refs: BTreeMap<String, String> =
+        case.at("refs").obj().iter().map(|(k, v)| (k.clone(), v.s().to_string())).collect();
+    let run = |landing_at: i64| -> (bool, String) {
+        let js: Vec<J> = case
+            .at("rows")
+            .arr()
+            .iter()
+            .map(|r| match r {
+                J::Obj(m) if m.get("kind").is_some_and(|k| k.s() == "landing") => {
+                    let mut m = m.clone();
+                    m.insert("at".into(), J::Int(landing_at));
+                    J::Obj(m)
+                }
+                x => x.clone(),
+            })
+            .collect();
+        let rs = rows_with_refs(&js, &refs);
+        let c = conclude(
+            kept(&rs, |_| true),
+            |p| match rule_bound(p, &families, &none, &law, &spec) {
+                Some(v) => v,
+                None => seat_rule(p, &law, &spec, &|_| true),
+            },
+            None,
+        );
+        let li = c.g.rows().iter().position(|r| r.kind == "landing").unwrap();
+        let pi = c.g.idx(&"p".to_string()).unwrap();
+        let o = match outcome_bound(&c, pi, &families, &none, &law, &spec, &|_| true) {
+            Outcome::Landed(s) => s,
+            x => format!("{x:?}"),
+        };
+        (c.concluded(li), o)
+    };
+    let (early, _) = run(86_400);
+    assert!(!early, "a landing 86.4 s after its receipt closes a 24-hour window");
+    let (late, o) = run(86_400_000);
+    assert!(late, "a landing 24 h after its receipt does not close the window");
+    assert_eq!(o, "landed");
+}
+
+// ---- the whole seat law from the crate (0.5.1: persist authors no cell of it) ---------------------------------------
+
+/// `tables::seat_law_text()` is the law every fixture is run under, cell for cell: depth, duties, holds, confers,
+/// ends, final scopes, roster seats and kinds (tables.json's law carries no kinds); and `law_from_tables` builds the
+/// whole law, those cells with the tables' own.
+#[test]
+fn the_crate_states_the_whole_seat_law() {
+    use ciris_kernel::tables::seat_law_text;
+    let text = seat_law_text();
+    let mut n = 0;
+    for name in ["seat.json", "window_bound.json", "key_person.json", "tables.json"] {
+        let fx = fixture(name);
+        let law = law_of(fx.at("law"));
+        assert_eq!(text.depth, law.depth, "{name}: depth");
+        assert_eq!(text.duties, law.duties, "{name}: duties");
+        assert_eq!(text.holds, law.holds, "{name}: holds");
+        assert_eq!(text.confers, law.confers, "{name}: confers");
+        assert_eq!(text.ends, law.ends, "{name}: ends");
+        assert_eq!(text.final_scopes, law.final_scopes, "{name}: final_scopes");
+        assert_eq!(text.roster_seats, law.roster_seats, "{name}: roster_seats");
+        if fx.at("law").get("kinds").is_some() {
+            assert_eq!(text.kinds, law.kinds, "{name}: kinds");
+        }
+        n += 1;
+    }
+    assert_eq!(n, 4);
+    // the whole law: law_from_tables over the vendored tables carries the text's cells too
+    let fx = fixture("law_tables.json");
+    let c = &fx.at("cases").arr()[0];
+    let acts: Vec<ActsRow> = c
+        .at("acts")
+        .arr()
+        .iter()
+        .map(|a| ActsRow {
+            act: a.at("act").s().into(),
+            scope: a.at("scope").s().into(),
+            community_kind: a.at("community_kind").s().into(),
+            policy: a.at("policy").s().into(),
+            choice: a.at("choice").s().into(),
+            cc_ref: a.at("cc_ref").s().into(),
+        })
+        .collect();
+    let fams: Vec<PolicyRow> = c.at("families").arr().iter().map(row_of).collect();
+    let protos: Vec<ProtocolRow> = c
+        .at("protocols")
+        .arr()
+        .iter()
+        .map(|p| ProtocolRow { kind: p.at("kind").s().into(), rule: p.at("rule").s().into() })
+        .collect();
+    let law = law_from_tables(&acts, &fams, &protos).expect("the vendored tables give the law");
+    assert_eq!((law.depth, &law.duties, &law.kinds), (text.depth, &text.duties, &text.kinds));
+    assert_eq!((&law.holds, &law.confers, &law.ends), (&text.holds, &text.confers, &text.ends));
+    assert_eq!((&law.final_scopes, &law.roster_seats), (&text.final_scopes, &text.roster_seats));
+    assert!(law.acts.is_some() && !law.policy.is_empty() && law.removal_floor == 2);
+}
+
+// ---- the pinned tables, read from their own bytes (persist's G.2 #10) -----------------------------------------------
+
+/// SHA-256 (FIPS 180-4), for checking the vendored bytes are the pinned ones; the crate itself hashes nothing.
+fn sha256(data: &[u8]) -> String {
+    const K: [u32; 64] = [
+        0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1, 0x923f82a4, 0xab1c5ed5, 0xd807aa98,
+        0x12835b01, 0x243185be, 0x550c7dc3, 0x72be5d74, 0x80deb1fe, 0x9bdc06a7, 0xc19bf174, 0xe49b69c1, 0xefbe4786,
+        0x0fc19dc6, 0x240ca1cc, 0x2de92c6f, 0x4a7484aa, 0x5cb0a9dc, 0x76f988da, 0x983e5152, 0xa831c66d, 0xb00327c8,
+        0xbf597fc7, 0xc6e00bf3, 0xd5a79147, 0x06ca6351, 0x14292967, 0x27b70a85, 0x2e1b2138, 0x4d2c6dfc, 0x53380d13,
+        0x650a7354, 0x766a0abb, 0x81c2c92e, 0x92722c85, 0xa2bfe8a1, 0xa81a664b, 0xc24b8b70, 0xc76c51a3, 0xd192e819,
+        0xd6990624, 0xf40e3585, 0x106aa070, 0x19a4c116, 0x1e376c08, 0x2748774c, 0x34b0bcb5, 0x391c0cb3, 0x4ed8aa4a,
+        0x5b9cca4f, 0x682e6ff3, 0x748f82ee, 0x78a5636f, 0x84c87814, 0x8cc70208, 0x90befffa, 0xa4506ceb, 0xbef9a3f7,
+        0xc67178f2,
+    ];
+    let mut h: [u32; 8] =
+        [0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a, 0x510e527f, 0x9b05688c, 0x1f83d9ab, 0x5be0cd19];
+    let mut msg = data.to_vec();
+    let bits = (data.len() as u64).wrapping_mul(8);
+    msg.push(0x80);
+    while msg.len() % 64 != 56 {
+        msg.push(0);
+    }
+    msg.extend_from_slice(&bits.to_be_bytes());
+    for chunk in msg.chunks(64) {
+        let mut w = [0u32; 64];
+        for (wi, b) in w.iter_mut().zip(chunk.chunks(4)) {
+            *wi = u32::from_be_bytes([b[0], b[1], b[2], b[3]]);
+        }
+        for i in 16..64 {
+            let s0 = w[i - 15].rotate_right(7) ^ w[i - 15].rotate_right(18) ^ (w[i - 15] >> 3);
+            let s1 = w[i - 2].rotate_right(17) ^ w[i - 2].rotate_right(19) ^ (w[i - 2] >> 10);
+            w[i] = w[i - 16].wrapping_add(s0).wrapping_add(w[i - 7]).wrapping_add(s1);
+        }
+        let mut v = h;
+        for (k, wi) in K.iter().zip(w.iter()) {
+            let s1 = v[4].rotate_right(6) ^ v[4].rotate_right(11) ^ v[4].rotate_right(25);
+            let ch = (v[4] & v[5]) ^ (!v[4] & v[6]);
+            let t1 = v[7].wrapping_add(s1).wrapping_add(ch).wrapping_add(*k).wrapping_add(*wi);
+            let s0 = v[0].rotate_right(2) ^ v[0].rotate_right(13) ^ v[0].rotate_right(22);
+            let maj = (v[0] & v[1]) ^ (v[0] & v[2]) ^ (v[1] & v[2]);
+            let t2 = s0.wrapping_add(maj);
+            v = [t1.wrapping_add(t2), v[0], v[1], v[2], v[3].wrapping_add(t1), v[4], v[5], v[6]];
+        }
+        for (hi, vi) in h.iter_mut().zip(v.iter()) {
+            *hi = hi.wrapping_add(*vi);
+        }
+    }
+    h.iter().map(|x| format!("{x:08x}")).collect()
+}
+
+/// Over the pinned bytes themselves (`data/governance_policy.json`, sha256 8014d6cb…, policy pin 85750784; and
+/// `data/governance_policy_acts.tsv`, sha256 a81e7d5b…, 50 acts rows): `law_from_tables` builds the law, and
+/// `spec_from_policy` at 1 000 ticks a second gives a window table for exactly the eight rows that have one, each
+/// as long as its row says in milliseconds, and refuses `accord_halt` on its `local` concluder alone.
+#[test]
+fn the_pinned_tables_give_the_eight_windows() {
+    let root = format!("{}/../../data", env!("CARGO_MANIFEST_DIR"));
+    let policy = std::fs::read(format!("{root}/governance_policy.json")).expect("the vendored policy table");
+    let acts_bytes = std::fs::read(format!("{root}/governance_policy_acts.tsv")).expect("the vendored acts table");
+    assert_eq!(sha256(b"abc"), "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad");
+    assert_eq!(sha256(&policy), "8014d6cb55e025911e72f9586eb67615e7efcd4216fc138f3e770514812ac29b");
+    assert_eq!(sha256(&acts_bytes), "a81e7d5b86580fc3b7e3e92115fd54c3ac32bdd2a6476ae55876835846d07ce1");
+    let pol = parse(std::str::from_utf8(&policy).unwrap());
+    assert_eq!(pol.at("_meta").at("policy_sha256").s()[..8], *"85750784");
+    // the acts table's rows as the table writes them (its seven columns; `families` read by no law cell)
+    let text = String::from_utf8(acts_bytes).unwrap();
+    let mut lines = text.lines().filter(|l| !l.starts_with('#') && !l.trim().is_empty());
+    let head: Vec<&str> = lines.next().unwrap().split('\t').collect();
+    assert_eq!(head[..6], ["act", "scope", "community_kind", "policy", "choice", "cc_ref"]);
+    let acts: Vec<ActsRow> = lines
+        .map(|l| {
+            let c: Vec<&str> = l.split('\t').collect();
+            ActsRow {
+                act: c[0].into(),
+                scope: c[1].into(),
+                community_kind: c[2].into(),
+                policy: c[3].into(),
+                choice: c[4].into(),
+                cc_ref: c[5].into(),
+            }
+        })
+        .collect();
+    assert_eq!(acts.len(), 50, "the acts table's rows");
+    let fams: Vec<PolicyRow> = pol.at("families").arr().iter().map(row_of).collect();
+    assert_eq!(fams.len(), 21);
+    let protos: Vec<ProtocolRow> = pol
+        .at("protocols")
+        .at("kinds")
+        .arr()
+        .iter()
+        .map(|p| ProtocolRow { kind: p.at("kind").s().into(), rule: p.at("rule").s().into() })
+        .collect();
+    let law = law_from_tables(&acts, &fams, &protos).expect("the pinned tables give the law");
+    assert_eq!(law.acts.as_ref().map(|a| a.len()), Some(50));
+    let table = table_of(&pol);
+    let mut gives: Vec<String> = Vec::new();
+    for f in &fams {
+        let active = (f.base == "active" && f.stated_census.is_none()).then_some(Active::WithinK);
+        let seat = f.counted.count_set.value.split('-').next().unwrap_or("").contains('+').then_some("self");
+        let got: Result<WindowSpec<i64>, _> = spec_from_policy(f, &table, active, seat, 1000);
+        match got {
+            Ok(w) => {
+                assert_eq!(w.secs, f.window_secs as i64 * 1000, "{}: its length in milliseconds", f.family);
+                gives.push(f.family.clone());
+            }
+            Err(why) if f.family == "accord_halt" => {
+                assert_eq!(why, vec![PolicyRefusal { cell: "concluder", why: Why::Local }], "accord_halt");
+            }
+            Err(_) => {}
+        }
+    }
+    gives.sort();
+    assert_eq!(
+        gives,
+        [
+            "community_invite",
+            "default_content",
+            "default_irreversible",
+            "default_standing",
+            "moderation_action",
+            "moderation_overturn",
+            "self_roster_add",
+            "self_roster_evict"
+        ]
+    );
 }

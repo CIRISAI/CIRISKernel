@@ -74,28 +74,27 @@ SEAT_FAMILIES = frozenset(f["family"] for f in TABLE["families"] if f.get("seat"
 FOLLOWS = {f["family"]: f["follows"] for f in TABLE["families"] if f.get("follows")}
 # the reference by which a row of a follows family names the row it follows (the ruling G34): the role its family
 # already uses for that row, where one exists (a custody report's evidence_refs, the content's address; a stream
-# head's sub, the stream it heads), else refs.also.cites (an ownership row cites the binding it mirrors, a duty the
-# permission it attaches to). The caller resolves a reference to the row id
-FOLLOWS_REF = {"custody:{kind}": "evidence", "stream:head": "stream",
-               "ownership:{relation}:{target_kind}:{version}": "cites", "duty:{kind}": "cites"}
+# head's sub, the stream it heads), else refs.also.cites (a duty cites the permission it attaches to). An owner binding
+# (the ownership family) follows nothing (the Constitution's ruling for 0.5.1). The caller resolves a reference to the
+# row id
+FOLLOWS_REF = {"custody:{kind}": "evidence", "stream:head": "stream", "duty:{kind}": "cites"}
 # for a `cites` reference, the family a cited row must be of: `cites` is the general role and a row may cite other
 # things; the followed row is the one cited row of the right family
 CITED_AS = {f["family"]: f["cited_as"] for f in TABLE["families"] if f.get("cited_as")}
-CITES_CLASS = {"ownership:{relation}:{target_kind}:{version}": "owner_binding", "duty:{kind}": "permission"}
+CITES_CLASS = {"duty:{kind}": "permission"}
 def is_owner_binding(x):
-    """An owner binding (CC 3.2), by seat.owner_binding, the one recogniser beside Seats (by row type and purpose,
-    not by family). It is placed by its own scope and follows nothing. MUTATION binding_by_family: any
-    delegates_to."""
+    """An owner binding (CC 3.2), by seat.owner_binding, the one recogniser: its family alone (the ownership family,
+    the Constitution's ruling for 0.5.1). It is placed by its own scope and follows nothing. MUTATION
+    binding_by_purpose: the 0.5.0 test (a self:delegates_to row carrying delegation_purpose owner_binding)."""
     import seat as ST
-    if "binding_by_family" in MUT:
-        return family_of(x["family"]) == ST.OWNER_BINDING_FAMILY
-    return ST.owner_binding(family_of(x["family"]), x.get("purpose"))
+    if "binding_by_purpose" in MUT:
+        return family_of(x["family"]) == "self:delegates_to" and x.get("purpose") == "owner_binding"
+    return ST.owner_binding(x["family"])
 
 
 def cited_as(x):
-    """What a cited row is, for a follows row's cites: an owner binding (by row type and purpose), a permission (by
-    its family), or None."""
-    return "owner_binding" if is_owner_binding(x) else CITED_AS.get(family_of(x["family"]))
+    """What a cited row is, for a follows row's cites: a permission (by its family), or None."""
+    return CITED_AS.get(family_of(x["family"]))
 
 
 def followed_of(r, by=None):

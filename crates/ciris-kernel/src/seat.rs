@@ -2654,6 +2654,99 @@ pub(crate) fn signers<R: SeatRow>(r: &R) -> BTreeSet<R::Key> {
     s
 }
 
+/// A slot of [`SeatCut`]: a key's own, a seat (the key, its scope, its object), or a window's.
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub enum SeatSlot<I, K> {
+    /// A key's slot: every row is on its signer's, and a removal of the key cuts it.
+    Key(K),
+    /// A seat's slot: an offer is on each seat it places, an unseat cuts each it ends.
+    Seat(K, String, Obj<I, K>),
+    /// A window's slot (its opener): the opener and its answers are on it, a landing cuts it.
+    Win(I),
+}
+
+/// What a cut of [`SeatCut`] says: an unseat says the seat is ended; a landing (or an answer) says its word; any
+/// other row says itself.
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub enum SeatSay<I, W> {
+    /// An unseat: the seat is ended.
+    Out,
+    /// A window row's word ([`crate::window::WindowRow::says`]).
+    Word(W),
+    /// Any other row.
+    Row(I),
+}
+
+/// The cut over seat and window rows at this pin: the slots each row is on and cuts, what it says, the voices it
+/// needs, read off the row's own fields (the reference's `seat.py` and `window.py` builders, which every fixture's
+/// rows carry). A caller writes no slot table.
+/// - on: the signer's key slot; an offer (a merge included) on [`SeatSlot::Seat`] of each key it seats, its scope
+///   and object; an acceptance stating its scope and object on the signer's own seat there; a plain window opener
+///   (no seat act and no lone act) on its own [`SeatSlot::Win`], and an answer on its opener's.
+/// - cuts: an unseat each [`SeatSlot::Seat`] it ends; a landing its opener's [`SeatSlot::Win`].
+/// - says: [`SeatSay::Out`] for an unseat, the window row's word where it states one, otherwise the row itself.
+/// - need: [`SeatRow::need`], one where it states none. rejects: none.
+/// - a voice: a cosign whose [`SeatRow::of`] is the cut's [`SeatRow::content`].
+///
+/// `trust_root` and `key_view` stay at their defaults: they are the caller's store's readings, not the cut's (a
+/// store with key records wraps this and supplies its key view).
+pub struct SeatCut;
+
+impl<R: crate::window::WindowRow> CutSpec<R> for SeatCut {
+    type Slot = SeatSlot<R::Id, R::Key>;
+    type Say = SeatSay<R::Id, String>;
+    fn key_slot(&self, k: &R::Key) -> Self::Slot {
+        SeatSlot::Key(k.clone())
+    }
+    fn on_slots(&self, r: &R) -> BTreeSet<Self::Slot> {
+        use crate::window::WinKind;
+        let mut s = BTreeSet::new();
+        s.insert(SeatSlot::Key(r.signer().clone()));
+        let seat = |k: &R::Key| Some(SeatSlot::Seat(k.clone(), String::from(r.scope()?.as_ref()), r.obj()?));
+        match r.seat_kind() {
+            SeatKind::Offer => s.extend(r.to().iter().filter_map(seat)),
+            SeatKind::Accept => s.extend(seat(r.signer())),
+            _ => {}
+        }
+        match r.win_kind() {
+            // a plain opener: a seat act or a lone act that opens its own window is on no window slot
+            Some(WinKind::Open) if r.seat_kind() == SeatKind::Other => {
+                s.insert(SeatSlot::Win(r.id().clone()));
+            }
+            Some(WinKind::Answer) => s.extend(r.of().map(|o| SeatSlot::Win(o.clone()))),
+            _ => {}
+        }
+        s
+    }
+    fn cuts_of(&self, r: &R) -> BTreeSet<Self::Slot> {
+        let mut s = BTreeSet::new();
+        if r.seat_kind() == SeatKind::Unseat {
+            if let (Some(sc), Some(obj)) = (r.scope(), r.obj()) {
+                s.extend(r.to().iter().map(|k| SeatSlot::Seat(k.clone(), String::from(sc.as_ref()), obj.clone())));
+            }
+        }
+        if r.win_kind() == Some(crate::window::WinKind::Landing) {
+            s.extend(r.of().map(|o| SeatSlot::Win(o.clone())));
+        }
+        s
+    }
+    fn says(&self, r: &R) -> Self::Say {
+        if r.seat_kind() == SeatKind::Unseat {
+            return SeatSay::Out;
+        }
+        match r.says() {
+            Some(w) => SeatSay::Word(String::from(w.as_ref())),
+            None => SeatSay::Row(r.id().clone()),
+        }
+    }
+    fn need(&self, r: &R) -> usize {
+        r.need().unwrap_or(1)
+    }
+    fn is_voice_for(&self, cosign: &R, cut: &R) -> bool {
+        cosign.seat_kind() == SeatKind::Cosign && cosign.of() == cut.content()
+    }
+}
+
 /// The reader's line over seat rows: a counted act is an offer or unseat conferred by a group that names a
 /// head; a reader's acknowledgement is an [`SeatKind::Ack`] with a room.
 pub struct SeatLine;
@@ -3021,16 +3114,21 @@ fn roster_word(d: &str) -> bool {
     d == "member" || d == AGENT
 }
 
-/// The family of an owner binding's row type: a delegation.
-pub const OWNER_BINDING_FAMILY: &str = "self:delegates_to";
+/// The family of an owner binding: the ownership family's pattern (CC 3.2; the Constitution's ruling for 0.5.1, the
+/// family alone).
+pub const OWNER_BINDING_FAMILY: &str = "ownership:{relation}:{target_kind}:{version}";
 
-/// The one recogniser of an owner binding on the wire (CC 3.2, "Who owns a key"): a `delegates_to` row (family
-/// `self:delegates_to`, the resolved pattern) carrying `delegation_purpose: "owner_binding"`, signed by the owner.
-/// [`Seats`] reads no family: a store's [`SeatRow`] adapter presents such a row as an offer of scope `owner` over
-/// the key, which [`Seats::one`]`("owner", key)` and `standing` read; `audience` calls this to tell the binding an
-/// ownership row mirrors.
-pub fn owner_binding(family: &str, purpose: Option<&str>) -> bool {
-    family == OWNER_BINDING_FAMILY && purpose == Some("owner_binding")
+/// The one recogniser of an owner binding on the wire (CC 3.2, "Who owns a key"), BY ITS FAMILY ALONE (the
+/// Constitution's ruling for 0.5.1): a row whose header family resolves ([`crate::audience::family_of`]) to the
+/// ownership family, [`OWNER_BINDING_FAMILY`]. One row, two statements: the owned key's (the presented signer, its
+/// `iss` the row's `sub`) and the owner's (the second consent). The payload table requires `delegation_purpose:
+/// "owner_binding"` on that family, and the store's door refuses a row of it without that purpose, or one carrying
+/// the purpose under another family, so the crate makes no second test: a `self:delegates_to` row with that purpose
+/// is no binding. [`Seats`] reads no family: a store's [`SeatRow`] adapter presents each row this accepts as an
+/// offer of scope `owner` over the owned key (its `sub`), which [`Seats::owner`], [`nodes_of`] and `standing` read.
+/// An owner binding is placed by its own scope in `audience` and follows nothing.
+pub fn owner_binding(family: &str) -> bool {
+    crate::audience::family_of(family).is_some_and(|f| f.0 == OWNER_BINDING_FAMILY)
 }
 
 /// The live seats over a concluded set, for reader `own` (the reader's line), with the cut the caller's
@@ -5205,9 +5303,11 @@ impl<'r, R: SeatRow + 'r> Persons<'r, R> {
         let founders: BTreeSet<R::Key> = rows
             .iter()
             .filter(|g| {
+                // every self kind: a person's self roster and a voice's roster of room keys alike, so a voice's
+                // evicted first room key is no voice of it (0.5.1, review-48 r120)
                 g.seat_kind() == SeatKind::Offer
                     && founding(**g)
-                    && kind_of(law, &get, &Obj::Row(g.id().clone())) == Some(CommunityKind::SelfRoster)
+                    && is_self_kind(kind_of(law, &get, &Obj::Row(g.id().clone())))
             })
             .map(|g| g.signer().clone())
             .collect();
@@ -8391,6 +8491,119 @@ mod tests {
         assert_eq!(owner(&[binding(1, 8, vec![]), binding(2, 9, vec![1])]), Some(9), "a re-binding moves it");
         assert_eq!(owner(&[binding(1, 8, vec![]), binding(2, 9, vec![])]), None, "two owners is none");
         assert_eq!(owner(&[binding(1, 8, vec![]), binding(2, 8, vec![1])]), Some(8), "a re-binding to the same owner");
+    }
+
+    /// An owner binding as the wire has it (the Constitution's ruling for 0.5.1): one row of the ownership family,
+    /// statements over one payload (kid, iss), its `sub` the owned key and its `author` the owner.
+    struct Wire {
+        id: u32,
+        family: &'static str,
+        sub: u32,
+        author: u32,
+        stmts: Vec<(u32, u32)>,
+    }
+
+    impl crate::audience::AudienceRow for Wire {
+        type Id = u32;
+        type Key = u32;
+        fn id(&self) -> &u32 {
+            &self.id
+        }
+        fn family(&self) -> &str {
+            self.family
+        }
+        fn scope(&self) -> &str {
+            "self"
+        }
+        fn room(&self) -> Option<&u32> {
+            None
+        }
+        fn signer(&self) -> &u32 {
+            &self.sub
+        }
+        fn named(&self) -> &[u32] {
+            &[]
+        }
+        fn names(&self) -> &[u32] {
+            &[]
+        }
+        fn concluded(&self) -> bool {
+            true
+        }
+    }
+
+    /// The store's presentation: a row [`owner_binding`] accepts is an offer of scope `owner` over its `sub`, the
+    /// presented signer the statement whose `iss` is the `sub`, every other statement a cosigner, `to` its author;
+    /// any other row is no seat row.
+    fn presented(w: &Wire) -> T {
+        let mut t = row(w.id, vec![], w.sub, SeatKind::Other);
+        if owner_binding(w.family) {
+            t.kind = SeatKind::Offer;
+            t.signer = w.stmts.iter().find(|s| s.1 == w.sub).map_or(w.sub, |s| s.0);
+            t.cosigners = w.stmts.iter().filter(|s| s.1 != w.sub).map(|s| s.0).collect();
+            t.to = vec![w.author];
+            t.scope = Some("owner".into());
+            t.obj = Some(Obj::Key(w.sub));
+        }
+        t
+    }
+
+    /// The owner binding is recognised by its family alone (0.5.1): an ownership row of the owned key's and the
+    /// owner's statements binds (its owner read by `Seats::owner`, its node by `nodes_of`, placed by `audiences` by
+    /// its own scope); the owned key's statement with an affiliation's voice and no owner statement binds nobody; a
+    /// `self:delegates_to` row, whatever purpose its payload carries, is no binding.
+    #[test]
+    fn an_owner_binding_by_its_family() {
+        use crate::audience::{audiences, Joins, PersonsOf, Placed, Placement};
+        assert!(owner_binding("ownership:responsible_party:node:v1"));
+        assert!(owner_binding(OWNER_BINDING_FAMILY));
+        assert!(!owner_binding("self:delegates_to"));
+        let law = SeatLaw::default();
+        let read = |w: &Wire| {
+            let rows = [presented(w)];
+            let c = Concluded::with(Graph::new(rows.iter()), None);
+            (Seats::new(&c, &law, &NoCut, None).owner(&7), nodes_of(&c, &law, &NoCut, &8))
+        };
+        let both = Wire {
+            id: 1,
+            family: "ownership:responsible_party:node:v1",
+            sub: 7,
+            author: 8,
+            stmts: vec![(7, 7), (8, 8)],
+        };
+        assert_eq!(read(&both), (Some(8), BTreeSet::from([7])), "the owned key's and the owner's statements");
+        let voice = Wire { stmts: vec![(7, 7), (30, 30)], ..both };
+        assert_eq!(read(&voice), (None, BTreeSet::new()), "an affiliation's voice is no owner statement");
+        let purpose = Wire { id: 2, family: "self:delegates_to", sub: 7, author: 8, stmts: vec![(7, 7), (8, 8)] };
+        assert_eq!(read(&purpose), (None, BTreeSet::new()), "a delegates_to row is no owner binding");
+        let b = Wire {
+            id: 1,
+            family: "ownership:responsible_party:node:v1",
+            sub: 7,
+            author: 8,
+            stmts: vec![(7, 7), (8, 8)],
+        };
+        let rows = [&b];
+        let voice_of = |k: &u32| Some(*k);
+        let keys_of = |k: &u32| BTreeSet::from([*k]);
+        let person = PersonsOf { voice: &voice_of, keys: &keys_of };
+        let joins = Joins { history: &|_| None, at_head: &|_, _| BTreeSet::new() };
+        let placed = audiences(&rows, &|_| BTreeSet::new(), &person, &joins);
+        assert!(
+            matches!(placed.get(&1), Some(Placed::Placed(Placement::SelfCollective, _))),
+            "an owner binding is placed by its own scope and follows nothing: {:?}",
+            placed.get(&1)
+        );
+    }
+
+    /// The follows families and their references are one list (the derivation `check_audience.py` holds against the
+    /// pinned cell): every family the table marks `follows` has a reference, and no other family has one.
+    #[test]
+    fn every_follows_family_has_its_reference() {
+        let f: BTreeSet<&str> = crate::audience::FOLLOWS.iter().map(|x| x.0).collect();
+        let r: BTreeSet<&str> = crate::audience::FOLLOWS_REF.iter().map(|x| x.0).collect();
+        assert_eq!(f, r);
+        assert!(!r.contains(OWNER_BINDING_FAMILY), "an owner binding follows nothing");
     }
 
     /// Two versions that seat different keys (the second ends some seats the first holds, and seats others),

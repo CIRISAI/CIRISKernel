@@ -15,7 +15,7 @@ One trait, [`Row`](src/lib.rs), and for each answer persist asks, the spec trait
 |---|---|---|
 | `Row` | `Id` = `persist_row_hash` (or the `RowId([u8; 32])` of KERNEL_SEAMS §5.2); `Key` = key id; `names()` = every digest the row's signed bytes name; `signer()` = `attesting_key_id` | `Attestation` (`federation/types.rs:1632`): `persist_row_hash` `:1669`, `attesting_key_id` `:1636`; the named digests are `references_attestation_id` (`federation/precedence.rs:71`), `prev_head_digest` and `charter_digest` on a group version (`federation/types.rs:3191`, `:3200`) |
 | `seat::SeatRow` | the kind (offer, accept, withdraw, unseat, cosign, ballot, decline, ack), `to`, `scope`, `obj`, `conf`, `under`, `cosigners`, `subjects`, `head`, `policy` | `attestation_type` `:1642`; `subject_key_ids` `:1684`; `additional_scrubs` (verified cosignatures) `:1768`; the body members the family's grammar names |
-| `cut::CutSpec` | the slots a row is on and cuts, and what it says | the family tables (`family_model.json`); the slot of a seat is `(seat, key, scope, object)` |
+| `cut::CutSpec` | the slots a row is on and cuts, and what it says | `seat::SeatCut` (0.5.1) for seat and window rows: the signer's key slot; an offer (a merge included) on `(seat, key, scope, object)` of each key it seats, an acceptance stating its scope and object on its own; an unseat cuts each seat it ends and says it is out; a plain window opener on its own window slot, an answer on its opener's, a landing cuts it and says its word; `need` the row's, one where it states none; a cosign is a voice of the cut whose `content` its `of` names. Wrap it to supply `key_view` and `trust_root` (the store's readings) |
 | `window::WindowRow` | the opener's window name, an answer's word, a landing's receipt and its signer's own instant | the window families; the instant is the signed `asserted_at` of one signer, compared only with that signer's own (`:1647`) |
 | `key_end::KeyEndRow` | a key record's `valid_from`, `valid_until`, the old key of a rotation and the signatures it carries | `KeyRecord` (`federation/types.rs:1343`): `valid_from` `:1362`, `valid_until` `:1365`, `identity_type` `:1358` (persist maps it to `EndRule`) |
 | `head::Entry` | the header a rule reads: kind, head, act, members and count of a roster version, a cut's signatures, a window's length and first-held instant, the duties that pin bytes | the same rows, plus `first_held_instant` (`federation/attestation_admit.rs:98`) for an opener |
@@ -66,11 +66,12 @@ on, the thief's revocation: a removal that has another removal in its past inher
 nothing and take its unnamed rows out for every reader that had not taken them up; rows the reader acknowledged
 stand for it, and nothing else anchors a row: another key's reply or cite cannot be told from one signed after the
 revocation that leaves it unnamed (review r83), so it keeps nothing.
-A row of a `follows` family (custody, duty, ownership, stream:head) names the row it follows by its
+A row of a `follows` family (custody, duty, stream:head) names the row it follows by its
 family's reference (the ruling G34, `audience::FOLLOWS_REF`): a custody report by `evidence_refs`
 (`AudienceRow::evidence`, the content row its blob address resolves to), a stream head by its `sub`
-(`AudienceRow::stream`), an ownership row and a duty by `refs.also.cites` (`AudienceRow::cites`): the one cited row of the right family
-(an owner binding, a permission), whose family the crate reads from the rows given; give the cited rows too.
+(`AudienceRow::stream`), a duty by `refs.also.cites` (`AudienceRow::cites`): the one cited row of the right family
+(a permission), whose family the crate reads from the rows given; give the cited rows too. An owner binding (an
+ownership row, `seat::owner_binding`) follows nothing: it is placed by its own scope (0.5.1).
 Resolving an address or a stream id to a row is the caller's; the row is placed at that row's scope. Give `audience` its persons as `audience::PersonsOf` over the seat model's one persons function: `voice` is
 `seat::Persons::voice` and `keys` is `seat::person_keys`. A key of two persons, an agent's key, a key that revoked
 itself or an evicted genesis key counts as no person: its rows carry none of a person's self or addressed rows. Decode `history_on_join` with `audience::History::from_word`: a
@@ -337,9 +338,7 @@ any other arrival.
 that waits on X, X arrives and it concludes; and rows that conclude nothing with every row held.
 ## A window's table from its policy row
 
-**A defect of 0.5.0: a window's length is in seconds.** Every instant is POSIX milliseconds, but `window::spec_from_policy` returns `Spec::secs` as the table's bare SECONDS in the caller's instant type. A caller whose instants are milliseconds multiplies `Spec::secs` by its ticks per second (checked) immediately after `spec_from_policy`, in one place. Fixed in 0.5.1. Every other length (`head::Entry::length`, `key_end::well_formed`'s ceiling) is given by the caller in its own unit.
-
-`window::spec_from_policy(row, table, active, seat)` builds a `WindowSpec` from one row of the Constitution's
+`window::spec_from_policy(row, table, active, seat, ticks_per_second)` builds a `WindowSpec` from one row of the Constitution's
 `manifests/governance_policy.json` (`families`; policy pin 85750784), so a store never writes a window's table itself.
 The caller decodes the row into `window::PolicyRow` unchanged (the crate reads no JSON; `tests/policy_spec.rs` shows
 the decoding), and the table's `min_count` and `window_classes` into `PolicyTable`. `active` is the base `active`
@@ -372,10 +371,10 @@ it with the reference's own tables.
 | any cell `unstated` | refused, `Unstated` |
 | `base`, `stated_census` | a census: `Base::Stated(n)`; `standing`: `Base::All`; `active`: `Base::All` under `WithinK`, `Base::Stated(n)` under `Census(n)` |
 | `corridor` | the `min_count` key; `self` adds `withdraw`, `One` over `Base::Opener`, `refused`, at once (CC 3.3.6.4) |
-| `window_secs`, `window_class` | `secs`; the class must give the same length; `0` is refused, `NoWindow`. A length the caller's instant type `T` cannot hold is refused (`window_secs`, `Unknown`): a refusal of the crate alone, as `window.py` has no instant type |
+| `window_secs`, `window_class` | `secs`, in the caller's instant units: `window_secs` (seconds) times `ticks_per_second` (`1000` for the wire's millisecond `asserted_at`; overflow refused `Unknown`); the class must give the same length; `0` is refused, `NoWindow`. A length the caller's instant type `T` cannot hold is refused (`window_secs`, `Unknown`): a refusal of the crate alone, as `window.py` has no instant type |
 | `at_window`, `landed_means`, `refused_means`, `family`, `cc_ref`, `model`, `status`, `note` | carried; no spec cell (`at_window` is the text's description; the two `_means` say what a leaf means for the row) |
 
-At policy pin 85750784 (CIRISConstitution `rc23` `bd4337d`; the policy table is byte-identical to 0e80f21's) eight rows give a table: `default_content`, `default_standing`,
+At policy pin 85750784 (CIRISConstitution `v1.0-rc23-pre2`, `rc23` `13e13bf`; the policy table is byte-identical to 0e80f21's) eight rows give a table: `default_content`, `default_standing`,
 `default_irreversible`, `community_invite`, `self_roster_add`, `self_roster_evict`, `moderation_action` and
 `moderation_overturn`. `accord_halt` is refused on its `local` concluder.
 
@@ -389,8 +388,12 @@ gives the `SeatLaw` cells the tables state, from the acts table's rows (`ActsRow
 and the policy table's `protocols.kinds` (`ProtocolRow`): `policy` (each family's count from its `enact_rule`, the
 text's count for `duty_confer`, `duty_withdraw`, `moderation_overturn` and `moderator_recall`, and `P:{kind}` per
 protocol), `acts` (every word read by its `from_word`; an unknown word, a second row for one act, scope and kind, or
-a policy with no row is refused) and `removal_floor` (`community_remove`'s floor voices). The rest of `SeatLaw`
-(duties, holds, confers, ends, final scopes, roster seats, depth, kinds) is the text's and stays the caller's. The
+a policy with no row is refused) and `removal_floor` (`community_remove`'s floor voices), over the rest of
+`SeatLaw` (duties, holds, confers, ends, final scopes, roster seats, depth, kinds), which the text states and no table
+carries: `tables::seat_law_text()` (0.5.1), the values every fixture's law carries. A caller authors no cell of the law.
+**Build the seat law with `tables::law_from_tables` (all eleven cells) and pass `seat::SeatCut` as the cut spec for
+seat and window rows; `trust_root()` and `key_view()` stay yours** (wrap `SeatCut` to supply them: they are your
+store's readings). The
 acts table names the window acts (`moderation_fallback`, `halt_confirm`, `poll`), but in this tag nothing reads that
 binding for a window unless the caller asks: `window::rule` and `window::outcome` take the opener's `window()` name
 through the caller's lookup, as before. `window::rule_bound` and `window::outcome_bound` (and `window::rule_bound_why`, which tells a row that waits from
@@ -792,6 +795,11 @@ chain of `Seats::stands` above.
 
 **A grant chain**, for `standing::answers`: the rows of one node under one root grant.
 - Each bundle version: `Kind::Bundle`. The causal past must have an earlier version in a later one's past.
+- **Which rows are owner bindings** (0.5.1): exactly the rows `seat::owner_binding(family)` accepts, by the header
+  family alone (`ownership:{relation}:{target_kind}:{version}`; the purpose the payload table requires is the
+  door's check, not the crate's). One row, two statements: present the owned key's statement (its `iss` the `sub`)
+  as the signer and the owner's as a cosigner, as an Offer of scope `owner` over `Obj::Key(sub)`, `Conf::Own`, `to`
+  the owner's statement's key. A `self:delegates_to` row, whatever its purpose, is no binding; present no mirror row.
 - Each owner binding: `Kind::Binding`, `owner()` the owner. A re-binding has `on()` the binding it ends. Two
   re-bindings of one binding are refused (`Refused::SeveralEnds`).
 - Each owner's acceptance of the grant: `Kind::Acceptance`, signed by that owner, `on()` the owner binding it is

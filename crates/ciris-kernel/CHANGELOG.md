@@ -1,5 +1,117 @@
 # Changelog — ciris-kernel
 
+## [0.5.1]
+
+**What 0.5.1 is.** A point release for persist v62 and Edge 47. It fixes the window unit, the trust root's
+comparisons, the owner binding and a voice's evicted first room key. It adds the whole seat law and the seat cut from
+the crate, so a caller authors no rule table. It re-pins the Constitution at `v1.0-rc23-pre2`. No seat vector moves.
+
+**BREAKING: a window's length is in the caller's instant units.** `window::spec_from_policy` takes a fifth argument,
+`ticks_per_second`, and states `WindowSpec::secs` as the table's `window_secs` (seconds) times it, refused
+`window_secs` `Unknown` where that overflows. Before, `secs` was the seconds themselves, and the rule compares it with
+`WindowRow::at`, which is milliseconds on the wire: a 24-hour window was met after 86.4 s. **A caller that scaled
+`WindowSpec::secs` itself must stop** and pass `1000` instead (persist's wrapper that multiplies by 1000 now gives
+windows a thousand times too long, failing toward "not landed": its test must change with this). `WindowSpec::secs`
+is documented "in the caller's instant units". `window.py`'s `spec_from_policy` takes the same argument (the model's
+instants are seconds: 1). Tests: 86 400 at 1 000 gives 86 400 000, an overflow is refused, and a window over
+`spec_from_policy` with millisecond instants is not closed by a landing 86 400 ms after its receipt and is closed by
+one 86 400 000 ms after it; a plant drops the multiply.
+
+**Added: the whole seat law and the seat cut from the crate** (persist's A4, A5: a caller authors no rule table;
+additive). Build the law with `tables::law_from_tables` (all eleven cells) and pass `seat::SeatCut` as the cut spec
+for seat and window rows; `trust_root()` and `key_view()` stay the caller's.
+`tables::seat_law_text()` gives the eight cells the text states and no table carries (depth, duties, holds, confers,
+ends, final scopes, roster seats, kinds), the values every fixture's law carries, and `tables::law_from_tables` now
+builds the whole law on it. `seat::SeatCut` is the cut over seat and window rows (`CutSpec` for every `WindowRow`; its
+slots `seat::SeatSlot`, its sayings `seat::SeatSay`), equal to the tests' `DictCut` over every row of `seat.json`,
+`tables.json` and `window_bound.json` (the reference's own hand-built rows of no wire kind set apart). Plants: one per
+law cell, one per cut method. An answer is on its opener's window slot, so a landing voids a concurrent answer under
+the cut (`window.py`: the landing is a cut on the opener's slot); read both ways over every lone removal of
+`check_agent_removal`, no conclusion, roster or window outcome differs, only that answer's cut status. **The
+pinned-tables case**: `law_from_tables` and `spec_from_policy` over the vendored bytes (sha256 checked) give the
+eight window tables, `accord_halt` refused `Local`.
+
+**The Constitution re-pinned at `v1.0-rc23-pre2`** (`rc23` `13e13bf`). One cell moved: the ownership family's
+placement is `self_collective | targeted_family | targeted_room | commons` and follows no row (the departure reason
+that hung on it is gone). `data/family_model.json` sha256 `ac2716ae1de3b4e2e36c5f04000ea41fdcac90f53c4918b5ea25ec7a7ff3101f`
+and `data/family_placement.json`, with `audience::FAMILIES`, re-derived (`tools/family_placement.py`). The policy table
+(`8014d6cb`, pin 85750784), the acts table (`a81e7d5b`), `namespace_registry.json` (`29d541c8`) and
+`refusal_tokens.tsv` (`f469708d`) are unchanged at the tag.
+
+**A voice's evicted first room key is no voice of it** (review-48 r120, the wave owner's 0.5.1 fix). `seat::Persons::over`'s
+founders (the genesis keys whose own roster evicted them, no voice of their person) are read over every self kind
+(`is_self_kind`: a self roster and a voice's roster of room keys), not the self roster alone. So `Persons::voice` gives
+no voice for a voice's first room key its roster evicted, and `person_keys` drops it, as it already did for a person's
+evicted genesis key; the count's voices step reads it the same way. A later room key evicted, and every self roster,
+are unchanged. `seat.founded_self` the same in the model. The key view's roster ends (`self_roster_ends`) stay
+self-roster-only (a voice roster's eviction voids no rotation in 0.5.1). Cases in `check_key_person.py`; model plant
+`voice_founder_unread`, one crate plant.
+
+**The owner binding is the ownership row, recognised by its family alone** (the Constitution's ruling for 0.5.1).
+`seat::owner_binding(family)` is true where the header family resolves to `ownership:{relation}:{target_kind}:{version}`
+(`seat::OWNER_BINDING_FAMILY`); the 0.5.0 test (a `self:delegates_to` row carrying `delegation_purpose:
+"owner_binding"`) is gone, and the purpose is the door's check. The ownership family leaves `audience::FOLLOWS_REF`
+(and `FollowsRef::OwnerBinding` goes): an owner binding is placed by its own scope and follows nothing, so
+`audience::audiences` no longer refuses one `follows_not_named` (the 0.5.0 defect). `AudienceRow::purpose` is read by
+nothing. **Breaking:** `owner_binding` takes the family only; `FollowsRef` has no `OwnerBinding` arm. No seat reader
+changes: `Seats::owner`, `nodes_of`, consent and standing read the row's shape (an `owner` offer over a key,
+`Kind::Binding`), never its family.
+
+**The trust root compares sets.** A bundle's holders, seats, recovery commitments and predecessors are compared as
+sets (`root.rs` `same_set`, `root.py` `_same`), in `recovery_ok` and `bounded_settler`. A store that presents them in
+another order (sorted, or map order) no longer loses a recovery whose new key does not sort into the old key's slot,
+and no longer unbinds a settler. No existing answer moves (the earlier `root.json` cases are identical up to recovery
+order).
+
+**The root ceremony's cases, over a genesis shaped as the real one** (cases only, no rule change): a charter-only
+successor by two of three holders, with and without the reader's acknowledgement; adding a holder with and without
+its own statement; a recommit signed by the holder concerned; two sibling successors (the added duty is not in force
+for a reader holding both); the successor that adds `sub_delegation`, under which a root grant's onward hop opens (it
+is read under the charter at the reader's heads, not the bundle the grant names, so a grant issued on the genesis
+keeps its seat and its hop opens once the reader acknowledges the successor); and the genesis's pre-signed halts (in
+force on one holder's row, before and after the successor; refused for a key that is no holder, and for a holder
+revoked with no bound).
+
+**The self roster's founding row, as a store presents it** (`tests/founding_record.rs`; cases only). The genesis key's
+first `key:record` presented as ONE row with both shapes (the key lane's record; the seat lane's founding offer), a
+device added and revoked, one concluded set with each row by its lane's rule: the person map, `person_keys` and the key
+view's counts agree. Concluded by the key rule alone, a renewal presented as a founding breaks the person and a failed
+add seats its device: a store gives the person readings the seat lane's conclusions.
+
+### Limits that stay in 0.5.1
+
+- **The halt beside an unjoined rotation** ([CIRISKernel#63], first after this tag). A holder that rotated its key on
+  one tip, beside a sibling bundle that keeps the old key, is read at the fork point under its old key until a bundle
+  names both; a halt signed under the new key is not in force for that reader. A holder halts under the key the bundle
+  in force seats it at; a holder does not rotate while another bundle of the lineage is open; one that has rotated and
+  must halt before a join signs the halt under both keys.
+- **A halt reads no bound and no term.** A halt by a holder key revoked WITH a bound still fires (a stolen holder key is
+  revoked with no bound), and the crate does not read a halt's `valid_until`: its term is the node's own reading at its
+  own clock.
+- **Root grants.** A grant naming an owned key seats nobody; a grant naming a person seats only where that person's
+  genesis key signed the acceptance; a grant names one duty.
+- **A resignation is matched by its signing key**: one signed by a device key ends nothing; resign under the genesis
+  key.
+- **`seat::person_at` reads no key view**: after a device's key-lane revocation it still answers the person. Pair it
+  with the key view's `counts`.
+- **A concurrent eviction of a room key** is not applied by a count's person map (it reads the counted row's own past):
+  where a store holds one, it asks `seat::person_at` on the concluded row and re-presents.
+- **A voice roster's eviction is no key-view end** (`self_roster_ends` stays self-roster-only), so it voids no rotation
+  of a room key.
+- **A node's re-binding is two rows** (the old owner's `withdraws`, then a new first binding cosigned by the node's
+  key); an owner binding names no row.
+- **Planted breaks.** The crate's planted breaks were not run to completion for 0.5.1 (about a day on the build box);
+  each plant added in 0.5.1 was run alone against its own test target and caught (the window unit; the root set
+  comparisons, 5; the owner binding, 3; the seat law, 8; the seat cut, 10; a voice's first room key). Of the first 48
+  plants of a stopped run on `kernel-v0.5.0`, three were not caught: "a duty count counts a holder whose resignation
+  is in its past" (an equivalent mutant: a resignation already ends the duty seats; to be retired); "two concurrent
+  lone evictions of each other both land (r99 M1)" (the rule is guarded only in the model, its case never written to
+  a fixture; a crate case comes in 0.5.2); "C5: concurrent receipts of different sets a say" (shadowed for one key by
+  the self-fork rule; a case for one person's two keys comes in 0.5.2). Two plants that edit no `src/` file are
+  suspect until the plant script restores a planted file by a copy with a fresh mtime (it restores with `mv`, so cargo
+  can reuse the previous plant's build): "(4): a device label the row body states read as the signing key" and "a
+  conformance run that never reports".
+
 ## [0.5.0]
 
 **What 0.5.0 is.** The kernel now decides who holds what over a room, and how a row counts, from rows alone.

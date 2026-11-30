@@ -175,7 +175,8 @@ pub struct WindowSpec<T> {
     pub default: String,
     /// The joiner's own yes is a voice of the floor.
     pub target_votes: bool,
-    /// The length, from the policy table.
+    /// The length, in the caller's instant units (the units of [`WindowRow::at`]): [`spec_from_policy`] states the
+    /// table's `window_secs` (seconds) times its `ticks_per_second`.
     pub secs: T,
 }
 
@@ -1146,7 +1147,10 @@ const NONE: &str = "\u{2014}";
 /// does not order them). `window.py`'s `spec_from_policy` is the same reading; ADOPTING.md lists each cell.
 ///
 /// `active` is the base `active` where the row states no census; `seat`, where the count set names several seats
-/// (`self+key`), the one the object seats. A `two_path` or `mirror` row gives a table:
+/// (`self+key`), the one the object seats; `ticks_per_second`, how many of the caller's instant units make a second
+/// (`1000` for milliseconds, as the wire's `asserted_at`): the table's `window_secs` is seconds, and
+/// [`WindowSpec::secs`] is in the caller's units, `window_secs * ticks_per_second` (refused `window_secs` `Unknown`
+/// where that overflows `u64` or `T`). A `two_path` or `mirror` row gives a table:
 /// - `counted.count_set`: the scope counted (the seat); `-proposer` counts the others ([`Base::Others`]).
 /// - `concluder`: a scope word of the count set, the counted scope (`-proposer`: the opener's signer apart, by
 ///   [`author_apart`]); `local` is refused ([`Why::Local`]). `opener`: the counted scope ([`None`]) or another.
@@ -1175,6 +1179,7 @@ pub fn spec_from_policy<T: TryFrom<u64>>(
     table: &PolicyTable,
     active: Option<Active>,
     seat: Option<&str>,
+    ticks_per_second: u64,
 ) -> Result<WindowSpec<T>, Vec<PolicyRefusal>> {
     let mut why: Vec<PolicyRefusal> = Vec::new();
     let mut no = |cell: &'static str, w: Why| why.push(PolicyRefusal { cell, why: w });
@@ -1504,7 +1509,9 @@ pub fn spec_from_policy<T: TryFrom<u64>>(
     for (cell, other) in disagree {
         no(cell, Why::Disagrees(other));
     }
-    let secs = T::try_from(row.window_secs).ok();
+    // the table states seconds; the rule compares the length with the caller's instants (`WindowRow::at`), so the
+    // length is stated in the caller's units: seconds times ticks per second, refused where it overflows u64 or `T`
+    let secs = row.window_secs.checked_mul(ticks_per_second).and_then(|t| T::try_from(t).ok());
     if secs.is_none() {
         no("window_secs", Why::Unknown);
     }

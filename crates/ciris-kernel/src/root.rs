@@ -42,6 +42,12 @@ use alloc::collections::{BTreeMap, BTreeSet};
 use alloc::vec::Vec;
 use core::cell::RefCell;
 
+/// Two slices of equal length hold the same members, in any order (a bundle's holders, seats, recovery commitments
+/// and predecessors are sets on the wire: no order is asked of a store, 0.5.1). `root.py`'s `_same`.
+fn same_set<T: Ord>(a: &[T], b: &[T]) -> bool {
+    a.len() == b.len() && a.iter().collect::<BTreeSet<&T>>() == b.iter().collect::<BTreeSet<&T>>()
+}
+
 /// A genesis bundle (`ceg-genesis-bundle/2`) as the store presents it, its statements' signatures checked.
 pub trait RootBundle {
     /// A bundle's id (and the family key id's type).
@@ -560,8 +566,9 @@ where
         let others = |r: &[(B::Key, B::Key)], skip: &B::Key| -> BTreeSet<(B::Key, B::Key)> {
             r.iter().filter(|(k, _)| k != skip).cloned().collect()
         };
-        let same = b.holders() == want.as_slice()
-            && b.seats() == p.seats()
+        // compared as sets (0.5.1): no order is asked of a store
+        let same = same_set(b.holders(), &want)
+            && same_set(b.seats(), p.seats())
             && b.charter() == p.charter()
             && others(b.recovery(), new) == others(p.recovery(), h);
         if !same {
@@ -681,12 +688,13 @@ where
         self.by
             .values()
             .copied()
-            .filter(|x| x.prev() == prev && !self.bounded_settler(x) && self.counted(x.id()).is_ok())
+            .filter(|x| same_set(x.prev(), prev) && !self.bounded_settler(x) && self.counted(x.id()).is_ok())
             .collect()
     }
 
     fn settler_double_signers(&self, prev: &[B::Id], at: Option<&B::Id>) -> BTreeSet<B::Key> {
-        let ss: Vec<&B> = self.by.values().copied().filter(|x| x.prev() == prev && self.bounded_settler(x)).collect();
+        let ss: Vec<&B> =
+            self.by.values().copied().filter(|x| same_set(x.prev(), prev) && self.bounded_settler(x)).collect();
         let mut out = BTreeSet::new();
         for a in &ss {
             for c in &ss {
@@ -705,11 +713,12 @@ where
     pub fn bounded_settler(&self, b: &B) -> bool {
         let Some(x) = b.settles().and_then(|x| self.b(x)) else { return false };
         // it states something of its own: holders, seats, charter or recovery commitments not the sibling's
-        let states = x.holders() != b.holders()
-            || x.seats() != b.seats()
+        // compared as sets (0.5.1): no order is asked of a store
+        let states = !same_set(x.holders(), b.holders())
+            || !same_set(x.seats(), b.seats())
             || x.charter() != b.charter()
-            || x.recovery() != b.recovery();
-        b.prev().len() == 1 && x.prev() == b.prev() && b.names().contains(x.id()) && !states
+            || !same_set(x.recovery(), b.recovery());
+        b.prev().len() == 1 && same_set(x.prev(), b.prev()) && b.names().contains(x.id()) && !states
     }
 
     fn concluded(&self) -> Vec<&'a B> {
