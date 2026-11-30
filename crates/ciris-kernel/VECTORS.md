@@ -318,6 +318,22 @@ neutral form alone back into the rows a store presents, and runs the model over 
 counted row's presented signer (G2). The answer must equal the model's over the case's own rows, and the check's
 stated expectation; a mismatch fails the tool. Every expected answer in a file is the model's, computed this way.
 
+Before a file is written each case also passes the minter's prose rules, the instant rule, the founding inputs, and
+the FAMILY check read from `data/family_model.json`, the one persist's door runs: each row's authorship is one its
+family allows (a `withdraws` takes its target's family, so no authored `withdraws` of a counted `group:roster`), and on
+an authored row every statement is under the author's identity (`iss` = `author`) or is the key of a second-signer
+role the family names (an occurrence's `occurrence_key_id`, an owner binding's bound node `sub`, a rotation's
+predecessor). A node or agent `key:record` states `valid_until` unless it carries `room`.
+
+- `author` is an identity reference: a key of a person's self roster (a device, or a key the roster added) signs
+  under the PERSON's identity, `iss` the person and `kid` the key, and a rotated key under its first key's identity.
+  An occurrence's voices are the identity's own (the author and the counted keys of that identity's self roster)
+  plus the occurrence key's own statement. The crate's signer of an authored row is the kid of the author's
+  statement (the genesis key where it signs).
+- A member leaves by `membership:resignation:v1`, signed by the leaving member alone and naming no target, a founder
+  included (15, 16: `wc`); `refs.head` is the newest counted change it acts from. The store presents it as the
+  withdrawal of the member's own acceptance of the stay standing there, or of the founding record for a founder.
+
 | Set | Cases | Status |
 |---|---|---|
 | `seats` | 1, 2, 11, 12, 14, 15, 16 | emitted as the cases stand |
