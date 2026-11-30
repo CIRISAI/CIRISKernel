@@ -433,13 +433,20 @@ roster's founding at scope `key`, and the occurrence and the eviction over it at
 - A voice's first key's `key:record` founds its roster: `room`, `kem_xwing_pubkey` (`$xwing_pubkey`) and
   `seat_commitment` (`$seat_commitment`, the person `person.<voice>`, a minter-supplied genesis key that signs nothing),
   signed as itself. A further key's `key:record` carries the same three members, its commitment to the same person and
-  a nonce of its own, `iss` the voice (its key's `identity` is the voice), and no `refs.also.voice` (WIRE_MAP G36).
+  a nonce of its own, `iss` the voice (its key's `identity` is the voice), and names no voice head (WIRE_MAP G36,
+  ruled 2026-11-30, text owed). A store HOLDS it unpresented until the add that cites it concludes, then admits it:
+  the back-check reads both states (records held, the adds presented without them among their names; and records
+  admitted as `registered` Offers), and every answer is the same.
 - An addition is an `identity:occurrence`: `author` and `identity_key_id` the voice, `occurrence_key_id` and `sub` the
-  new key's own reference, `device_class` `phone` (read by nothing; G38), `cohort_scope` `community` and
-  `community_id` the room; `refs.head` the roster head (the first key's record for the first addition),
-  `refs.also.cites` the new key's record (CC 3.1.3.2: the row that seats the key cites its record), and no
-  `refs.also.voice` (G35). Its statements are the counting keys' (`iss` the voice) and the new key's own, admitted by
-  its role (`iss` its own key reference, as for a device; G37).
+  new key's own reference, `device_class` the device's own class (`phone` here; `agent` for an agent's key; G38,
+  ruled), `cohort_scope` `community` and `community_id` the room (never `self`; G38, ruled); `refs.head` the roster
+  head (the first key's record for the first addition), `refs.also.cites` the new key's held record (CC 3.1.3.2), and
+  no `refs.also.voice` (G35, ruled). Its statements are the counting keys' (`iss` the voice) and the new key's own,
+  admitted by its role (`iss` its own key reference, `kid` its thumbprint; G37, ruled 2026-11-30, text owed).
+- No case here is an agent's voice, a node's room key, a key's own withdrawal or a re-seat after an end: the model
+  answers each of those as the 0.5.1 crate does, not as the 2026-11-30 rulings (WIRE_MAP.md 6.4, limits L-RK1 to
+  L-RK4), so a case would pin the limit. In case 13 (`seats`) the agent's room key `AG` is now read back as the
+  founding of a voice of one key (G40, ruled); no answer moves.
 - An eviction is a counted `identity:occurrence_revocation` placed in the room, its proof under `refs.also.cites`
   (each signer's key record and, where the key is bound by an occurrence, the occurrence), and no `refs.also.voice`
   (`eviction-refs` is a closed map). The eviction of the first key is the pair (voice, voice) (G39).

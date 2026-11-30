@@ -563,10 +563,11 @@ def present(neutral, signer_pick=0):
                                 policy="community_invite", cosigners=cos))                    # T: the widening's act
         elif w["row_type"] == "withdraws" and w["family"] == "group:roster":
             out.append(ST.withdraw(label, signer, refs["target"]["label"], names))
-        elif w["family"] == "key:record" and "room" in p and "user" in p["identity_type"]["$set"] \
+        elif w["family"] == "key:record" and "room" in p and {"user", "agent"} & set(p["identity_type"]["$set"]) \
                 and "target" not in refs:
             # a one-key voice's room key record, signed as itself: its voice roster's founding, scope `key` (WIRE_MAP
-            # 6.4); a store presents it as one crate row with the key lane's record() too (founding_record.rs's shape)
+            # 6.4); a store presents it as one crate row with the key lane's record() too (founding_record.rs's shape).
+            # An agent's room key founds a voice of one key too (G40, ruled); a node's founds nothing
             k = w["sub"]["$identity"]
             out.append(ST.offer(label, k, (k,), "key", "@", "self", names))
         elif w["family"] == "key:record":
@@ -1671,11 +1672,13 @@ def ps_forward(rows):
                         "reader": {"identity": None}})
 
 
-def ps_present(neutral, pick=0):
+def ps_present(neutral, pick=0, held=False):
     """The seat-lane rows a store presents for the persons readings (pass 3's set): a genesis key's FIRST key:record
     is its self roster's founding (no `registered` Offer for it); any other key:record a `registered` Offer over the
     key; a key:revocation the key's own unseat of that seat; an identity:occurrence naming another key an addition,
-    one naming the genesis key itself Other; an occurrence_revocation an eviction; an act:ack Other."""
+    one naming the genesis key itself Other; an occurrence_revocation an eviction; an act:ack Other.
+    A further room key's own record is HELD until the add that cites it concludes (G36, ruled 2026-11-30): the add is
+    presented without it among its names, and `held` presents the set before the record is admitted (no record row)."""
     W = neutral["rows"]
     kinds = {k["name"]: k["kind"] for k in neutral["keys"]}
     ident_of = {k["name"]: k["identity"] for k in neutral["keys"]}
@@ -1690,8 +1693,11 @@ def ps_present(neutral, pick=0):
             continue
         own = kinds[subk(w)] == "genesis" or (kinds[subk(w)] == "room" and ident_of[subk(w)] == subk(w)
                                                and "room" in w["payload"])
+        # a user's genesis key; a user's or an agent's first room key (G40: an agent's room key founds a voice of one
+        # key; a node's founds nothing)
+        typ = set(w["payload"]["identity_type"]["$set"])
         if own and "target" not in (w.get("refs") or {}) \
-                and "user" in w["payload"]["identity_type"]["$set"] \
+                and ("user" in typ or ("agent" in typ and kinds[subk(w)] == "room")) \
                 and not any(W[x]["family"] == "key:record" and subk(W[x]) == subk(w) for x in neutral_past(neutral, label)):
             first[label] = subk(w)
     roster_of = {k: l for l, k in first.items()}
@@ -1708,6 +1714,8 @@ def ps_present(neutral, pick=0):
             out.append(ST.offer(label, k, (k,), scope_of[label], "@", "self", names))
         elif w["family"] == "key:record":
             k = subk(w)
+            if held and kinds[k] == "room":
+                continue                                   # a further room key's record, held until its add concludes
             out.append(ST.offer(label, k, k, "registered", k, "self", names, identity=tuple(p["identity_type"]["$set"])))
         elif w["family"] == "key:revocation":
             k = subk(w)
@@ -1718,6 +1726,10 @@ def ps_present(neutral, pick=0):
             k = refkey(p["occurrence_key_id"])
             roster = roster_of[p["identity_key_id"]["$identity"]]
             sc = scope_of[roster]
+            # the held record the add cites is no row it acts on: never among its names (G36)
+            seat_rec = {x["label"] for x in refs.get("also", {}).get("cites", ()) if W[x["label"]]["family"] == "key:record"
+                        and subk(W[x["label"]]) == k}
+            names = tuple(n for n in names if n not in seat_rec)
             i = pick % len(vs)
             out.append(ST.offer(label, vs[i], k, sc, roster, "group", names, head=heads, policy="self_roster_add",
                                 counted=sc, cosigners=tuple(vs[:i] + vs[i + 1:])))
@@ -1817,7 +1829,8 @@ ROOM_NONCE = {"$fill": {"byte": 8, "len": 32}}
 def vr_forward(rows):
     """Wire rows for a voice world (WIRE_MAP.md 6.4). A voice's FIRST room key's own key:record (carrying `room`,
     `kem_xwing_pubkey`, `seat_commitment`, signed as itself) founds its roster; a further room key's own record is
-    signed under the voice (iss the voice) and is cited by the identity:occurrence that seats it (CC 3.1.3.2); an
+    signed under the voice (iss the voice), names no voice head, and is cited by the identity:occurrence that seats it
+    (CC 3.1.3.2), held by a store until that add concludes (G36, ruled 2026-11-30); an
     eviction is the counted identity:occurrence_revocation, its proof each voice's key record and occurrence. Every
     room key is a one-room key of `ROOM`, a private community the voices found before any further key is added. A
     voice-roster row names its roster head in refs.head and carries no refs.also.voice (G35); every other room row
@@ -1976,11 +1989,14 @@ def build_vr_set():
             raise SystemExit("kernel_vectors: %s: the model answers %r, the check states %r" % (cid, want, stated_))
         n = vr_forward(rows)
         npick = max(sum(1 for st in n["statements"] if st["of"] == l) for l in n["rows"])
-        for pick in range(npick):
-            got = ps_answer(M, ps_present(n, pick), q, k, who)
-            if got != want:
-                raise SystemExit("kernel_vectors: %s: the presented rows answer %r, the world's rows %r (pick %d)"
-                                 % (cid, got, want, pick))
+        # both readings of G36 (ruled 2026-11-30): with the further keys' records held and unpresented (the adds
+        # conclude without them), and with them admitted once the adds concluded
+        for held in (True, False):
+            for pick in range(npick):
+                got = ps_answer(M, ps_present(n, pick, held), q, k, who)
+                if got != want:
+                    raise SystemExit("kernel_vectors: %s: the presented rows answer %r, the world's rows %r (pick %d%s)"
+                                     % (cid, got, want, pick, ", records held" if held else ""))
         prose(n); covered(n); founding_agrees(n); family_check(n); voice_door(n)
         c = {"id": cid, "source": {"check": "models/causal_kernel/check_key_person.py", "case": name}}
         c.update(n)
