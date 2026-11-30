@@ -614,7 +614,7 @@ pub fn answers_named<R: ContentRow, P: Past<R::Id>>(
     past: &P,
 ) -> Answers<R::Id> {
     let content = || rows.iter().copied().filter(|r| r.kind() == Kind::Content && (seat.member)(r.signer()));
-    let cuts = match cuts(rows, seat, past) {
+    let own = match cuts(rows, seat, past) {
         Ok(c) => c,
         Err(i) => return content().map(|x| (x.id().clone(), Answer::Undecided(i.clone()))).collect(),
     };
@@ -636,7 +636,7 @@ pub fn answers_named<R: ContentRow, P: Past<R::Id>>(
     }
     let mut out = Answers::new();
     for rr in by_room.values() {
-        out.extend(room_answers(rr, &held, seat, named, past, &cuts, &scuts));
+        out.extend(room_answers(rr, &held, seat, named, past, &own, &scuts));
     }
     out
 }
