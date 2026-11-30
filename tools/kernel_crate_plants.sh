@@ -189,6 +189,16 @@ plant "seat law text: an owner ends nothing" src/tables.rs 'law.ends.insert("own
 plant "seat law text: a room key's seat not final" src/tables.rs 'law.final_scopes = v(&["registered", "member", "agent"]);' 'law.final_scopes = v(&["registered", "agent"]);'
 plant "seat law text: a node's seat the duty holders place" src/tables.rs 'law.roster_seats = v(&["member", "agent", "node"]);' 'law.roster_seats = v(&["member", "agent"]);'
 plant "seat law text: a voice's roster read as a self roster" src/tables.rs '("key", CommunityKind::Voice),' '("key", CommunityKind::SelfRoster),'
+plant "seat cut: an offer on none of its seats" src/seat.rs 'SeatKind::Offer => s.extend(r.to().iter().filter_map(seat)),' 'SeatKind::Offer => {}'
+plant "seat cut: an acceptance on no seat" src/seat.rs 'SeatKind::Accept => s.extend(seat(r.signer())),' 'SeatKind::Accept => {}'
+plant "seat cut: an opener on no window slot" src/seat.rs 'Some(WinKind::Open) if r.seat_kind() == SeatKind::Other => {' 'Some(WinKind::Open) if false => {'
+plant "seat cut: an answer on no window slot" src/seat.rs 'Some(WinKind::Answer) => s.extend(r.of().map(|o| SeatSlot::Win(o.clone()))),' 'Some(WinKind::Answer) => {}'
+plant "seat cut: an unseat cuts nothing" src/seat.rs 's.extend(r.to().iter().map(|k| SeatSlot::Seat(k.clone(), String::from(sc.as_ref()), obj.clone())));' 'let _ = (sc, obj);'
+plant "seat cut: a landing cuts nothing" src/seat.rs 'if r.win_kind() == Some(crate::window::WinKind::Landing) {' 'if false {'
+plant "seat cut: an unseat says itself" src/seat.rs '            return SeatSay::Out;' '            return SeatSay::Row(r.id().clone());'
+plant "seat cut: a window row's word unread" src/seat.rs 'Some(w) => SeatSay::Word(String::from(w.as_ref())),' 'Some(_) => SeatSay::Row(r.id().clone()),'
+plant "seat cut: a row's need unread" src/seat.rs '        r.need().unwrap_or(1)' '        1'
+plant "seat cut: any cosign a voice of any cut" src/seat.rs 'cosign.seat_kind() == SeatKind::Cosign && cosign.of() == cut.content()' 'cosign.seat_kind() == SeatKind::Cosign'
 plant "seat law tables: a held row counted" src/tables.rs '        let p = if shut.contains(&f.family) {' '        let p = if false {'
 plant "seat law tables: the halt counted by its enact" src/tables.rs '            Policy::Strict(1, 2)
         } else if f.family == "moderator_recall" {' '            Policy::One

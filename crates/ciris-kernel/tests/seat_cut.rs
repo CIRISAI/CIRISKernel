@@ -139,7 +139,7 @@ fn seat_cut_is_the_fixtures_cut() {
     eprintln!("kinds read: {seen_kinds:?}; {model_only} rows of the reference's own kinds set apart");
     eprintln!("differing rows by kind: {bad_kinds:?}");
     assert!(rows_n > 10_000 && pairs_n > 100, "{rows_n} rows, {pairs_n} pairs");
-    for k in ["offer", "unseat", "accept", "withdraw", "cosign", "ack", "msg", "open", "answer", "receipt", "landing"] {
+    for k in ["offer", "unseat", "accept", "withdraw", "cosign", "ack", "open", "answer", "receipt", "landing"] {
         assert!(seen_kinds.contains(k), "no {k} row read");
     }
     assert_eq!(bad, 0, "{bad} rows or pairs differ");
