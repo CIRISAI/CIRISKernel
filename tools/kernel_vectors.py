@@ -1425,6 +1425,18 @@ PS_CASES = [
 
 def ps_world(M, lst, name):
     """The model rows of a persons case and what is asked of them: (rows, question kind, subject key)."""
+    if lst == "BUILT" and name in ("room_resignation", "room_key_grant"):
+        # a private room founded by two one-key voices' first keys, v1 and w1 (each voice founded at scope `key`), and v1's
+        # voice adding a second room key v2. Then v1's voice resigns from the room under its first key (G9: a
+        # withdrawal of its founding seat), or v2 seals the room's epoch key to w1's room key (a key grant: Other)
+        base = [M.found("V", "v1", "key"), M.found("W", "w1", "key"),
+                ST.offer(ROOM, "v1", ("v1", "w1"), "member", "@", "self", ("V", "W"), cosigners=("w1",),
+                         membership="private"),
+                M.add("av2", "V", "v2", ("v1",), ("V",), "key")]
+        if name == "room_resignation":
+            return base + [ST.withdraw("rs", "v1", ROOM, (ROOM, "av2"))], "holders", "v1", ["w1"]
+        return base + [dict(CK.row("kg", "note", "v2", ("av2",)), grant=True, to=("w1",))], "person_keys", "v1", \
+            ["v1", "v2"]
     if lst == "BUILT" and name == "agent_key":
         # an agent's key added to p1's roster by its count, its own record registering an agent: none of p1's keys
         aag = M.add("aag", "S1", "ag", ("p1", "p1b"), ("a1c",))
@@ -1479,6 +1491,10 @@ def ps_answer(M, rows, q, k, who):
         S = M.concluded_set(rows)
         nodes = sorted({r["obj"] for r in rows if r["kind"] == "offer" and r.get("scope") == "owner"})
         return {"nodes_of": sorted(ST.nodes_of(S, k)), "owner": {n: ST.Seats(S).owner(n) for n in nodes}}
+    if q == "holders":
+        S = M.concluded_set(rows)
+        return {"holders": sorted(ST.Seats(S).holders("member", ROOM)),
+                "person_keys": {g: sorted(ST.person_keys(S, g)) for g in gs}}
     if q == "met":
         S = M.concluded_set(rows)
         return {"concluded": M.concludes(rows, k), "person_keys": {g: sorted(ST.person_keys(S, g)) for g in gs}}
@@ -1749,8 +1765,14 @@ def ps_present(neutral, pick=0, held=False):
             out.append(ST.unseat(label, vs[i], k, sc, roster, "group", tuple(n for n in names if n not in proof),
                                  head=heads, policy="self_roster_evict", counted=sc,
                                  cosigners=tuple(vs[:i] + vs[i + 1:])))
-        elif w.get("dimension") == "act:ack:v1":
-            out.append(CK.row(label, "note", author_key(neutral, label), names))
+        elif w.get("dimension") == "membership:resignation:v1":
+            # the G9 bridge: a withdrawal of the member's own acceptance of the stay standing at the head it names (a
+            # founder's: the founding record); the member is the payload's (in a private room the voice), the signer
+            # the kid of its one statement (a room key of that voice)
+            out.append(ST.withdraw(label, author_key(neutral, label),
+                                   stay_acceptance(neutral, p["member"]["$identity"], refs["head"]["label"]), names))
+        elif w.get("dimension") == "act:ack:v1" or w["family"] == "key_grant:.axis":
+            out.append(CK.row(label, "note", author_key(neutral, label), names))       # Other to the seat lane
         elif w["row_type"] == "withdraws" and w["family"].startswith("ownership:"):
             out.append(ST.withdraw(label, author_key(neutral, label), refs["target"]["label"], names))
         else:
@@ -1827,6 +1849,8 @@ VR_CASES = [
      "0.5.1 a voice's later room key evicted: unchanged, the first key and the other"),
     (80, "voices.first_key_evicted_at", "CASES",
      "0.5.1 a voice's evicted first room key, at a row naming the eviction: no voice"),
+    (81, "voices.room_resignation", "BUILT", "room_resignation"),
+    (82, "voices.room_key_grant", "BUILT", "room_key_grant"),
 ]
 ROOM = "room"
 ROOM_NONCE = {"$fill": {"byte": 8, "len": 32}}
@@ -1884,9 +1908,17 @@ def vr_forward(rows):
         if x not in record:
             room_record(x, "rec." + x)
             head[x] = "rec." + x
-    # 2. the private room, founded by every voice's first key: each voice is one key here
-    members = sorted(set(voice_of.values()))
-    founders = [v for v in members]
+    # 2. the private room, founded by every voice's first key: each voice is one key here. A world that founds the room
+    # itself (an Offer of scope `member` over its own id, labelled ROOM) gives its members and signers
+    own_room = [r for r in rows if r["kind"] == "offer" and r.get("obj") == r["id"] and r.get("scope") == "member"]
+    if own_room:
+        (rr,) = own_room
+        assert rr["id"] == ROOM, "kernel_vectors: a voices world's room is labelled %r" % ROOM
+        members = sorted(rr["to"])
+        founders = [rr["signer"]] + list(rr.get("cosigners", ()))
+    else:
+        members = sorted(set(voice_of.values()))
+        founders = [v for v in members]
     emit(ROOM, {"row_type": "scores", "family": "group:roster", "sub": {"$group": ROOM}, "authorship": "counted",
                 "payload": {"group_kind": "community", "group": {"$group": ROOM}, "name": ROOM, "version": 1,
                             "members": {"$set": [{"key": ident(v), "joined_at": ms(0)} for v in members]},
@@ -1899,9 +1931,39 @@ def vr_forward(rows):
         names = tuple(r.get("names", ()))
         heads = tuple(r.get("head") or ())
         voices = (r["signer"],) + tuple(r.get("cosigners", ()))
-        if r["id"] in voice_found:
+        if r["id"] in voice_found or r["id"] == ROOM:
             continue
-        if r.get("policy") == "self_roster_add" and r.get("scope") == "key":
+        if r["kind"] == "withdraw" and r.get("target") == ROOM:
+            # a voice's resignation from the room (G9, CC 2.4.1.1): authored by the voice (author = member = sub), signed
+            # by one of its room keys; refs.head the roster head the leaver read, refs.also.voice its voice head; no
+            # target. No payload rule states the resignation (membership-change covers widening and removal): the
+            # members are the ones this tool writes for a resignation elsewhere, placed in the room
+            v = voice_of[r["signer"]]
+            rest = [n for n in names if n != ROOM and n != head[v]]
+            rf = {"head": ref(ROOM), "also": {"voice": [ref(head[v])]}}
+            if rest:
+                rf["also"]["cites"] = refset(rest)
+            emit(r["id"], {"row_type": "scores", "family": "membership:.stage", "dimension": "membership:resignation:v1",
+                           "sub": ident(v), "authorship": "authored", "author": v,
+                           "payload": {"group_kind": "community", "group": {"$group": ROOM}, **at_room,
+                                       "member": ident(v), "asserted_at": ms(0)}, "refs": rf}, (r["signer"],))
+        elif r["kind"] == "note" and r.get("grant"):
+            # a room-key key grant (CC 2.6.1.11 "A wrap to a room key"): authored by the sealer (the voice), signed by
+            # the minting room key, sub the recipient room key; refs.also.voice the minter's voice head and no other
+            # ref; wrapped_dek the X-Wing HPKE wrap to the recipient's record's kem_xwing_pubkey (Verify's minter)
+            (rcp,) = r["to"]
+            dev = r["signer"]
+            v = voice_of[dev]
+            emit(r["id"], {"row_type": "scores", "family": "key_grant:.axis", "dimension": "key_grant:epoch:v1",
+                           "sub": {"$key_ref": rcp}, "authorship": "authored", "author": v,
+                           "payload": {"axis": "epoch", "community": {"$group": ROOM}, "minter": {"$key_ref": dev},
+                                       "epoch": 1, "wrap_algorithm": "xwing_hpke_aes256_gcm_hkdf_sha256",
+                                       "wrapped_dek": {"$room_wrap": {"seed": seed[rcp],
+                                                                      "dek": {"$fill": {"byte": 40, "len": 32}},
+                                                                      "eseed": {"$fill": {"byte": 41, "len": 64}}}},
+                                       "asserted_at": ms(0)},
+                           "refs": {"also": {"voice": [ref(head[v])]}}}, (dev,))
+        elif r.get("policy") == "self_roster_add" and r.get("scope") == "key":
             (k,) = r["to"]
             v = by[r["obj"]]["signer"]
             room_record(k, "rec." + k)                              # the further key's own record, before its seat
@@ -1977,6 +2039,28 @@ def voice_door(c):
             continue
         vh = refs.get("also", {}).get("voice", ())
         assert len(vh) == 1, "%s: room_row_voice_head_malformed" % label
+        signers = [st["key"] for st in c["statements"] if st["of"] == label]
+        if w.get("dimension") == "membership:resignation:v1":
+            # every resignation names the roster head it read (CC 2.4.1.1) and no target (G9); author = member = sub,
+            # the voice (the identity of the room key that signs it, alone)
+            assert "head" in refs and "target" not in refs, "%s: a resignation's head, no target" % label
+            v = w["sub"]["$identity"]
+            assert w["author"] == v == p["member"]["$identity"] and len(signers) == 1 \
+                and kinds[signers[0]]["identity"] == v, "%s: a resignation is its voice's, under one room key" % label
+        if w["family"] == "key_grant:.axis":
+            # a room-key wrap: refs.also.voice and nothing else; the minter is the signing room key's own reference;
+            # the recipient (sub) a room key of the room; the X-Wing string and a $room_wrap to the recipient's seed
+            assert set(refs) == {"also"} and set(refs["also"]) == {"voice"}, "%s: a room grant names its voice head only" % label
+            (dev,) = signers
+            rcp = refkey(w["sub"])
+            assert p["minter"] == {"$key_ref": dev} and kinds[rcp]["kind"] == "room", label
+            assert p["wrap_algorithm"] == "xwing_hpke_aes256_gcm_hkdf_sha256", label
+            rw = p["wrapped_dek"]["$room_wrap"]
+            assert set(rw) == {"seed", "dek", "eseed"} and rw["dek"]["$fill"]["len"] == 32 \
+                and rw["eseed"]["$fill"]["len"] == 64, "%s: $room_wrap takes seed, dek, eseed" % label
+            rec = [x for x in W.values() if x["family"] == "key:record" and subk(x) == rcp]
+            assert rec and all(x["payload"]["kem_xwing_pubkey"]["$xwing_pubkey"]["seed"] == rw["seed"] for x in rec), \
+                "%s: the wrap's seed is not the recipient room key's X-Wing seed" % label
 
 
 def build_vr_set():
@@ -2004,10 +2088,16 @@ def build_vr_set():
                     raise SystemExit("kernel_vectors: %s: the presented rows answer %r, the world's rows %r (pick %d%s)"
                                      % (cid, got, want, pick, ", records held" if held else ""))
         prose(n); covered(n); founding_agrees(n); family_check(n); voice_door(n)
-        c = {"id": cid, "source": {"check": "models/causal_kernel/check_key_person.py", "case": name}}
+        c = {"id": cid, "source": {"check": "models/causal_kernel/check_key_person.py",
+                                   "case": name if lst != "BUILT" else "built from its row builders: " + name}}
         c.update(n)
         qs = []
-        if q == "person_at":
+        if q == "holders":
+            qs.append({"fn": "seat::Seats::holders", "subject": {"scope": "member", "obj": {"label": ROOM, "id": "row"}},
+                       "expected": want["holders"]})
+            for g, v in sorted(want["person_keys"].items()):
+                qs.append({"fn": "seat::person_keys", "subject": {"key": g}, "expected": v})
+        elif q == "person_at":
             for x in [k] + [x for x in want["every"] if x != k]:
                 qs.append({"fn": "seat::person_at", "subject": {"key": x}, "args": {"at": {"label": "at", "id": "row"}},
                            "expected": want["every"][x]})

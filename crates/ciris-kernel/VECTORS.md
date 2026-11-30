@@ -354,7 +354,7 @@ predecessor). A node or agent `key:record` states `valid_until` unless it carrie
 | `persons` | 28 | NOT EMITTED: a key seated in two self rosters has two persons, so persons(`kid`) is none and its statements have no `iss` the door accepts (G1); no faithful wire form |
 | `persons` | 78, the one-row re-binding | WAITS ON CC: an owner binding's refs admit no `target`; restated in the two-row form above |
 | `persons` | 29 | moved to the voices set |
-| `voices` | 29, 79 (three cases), 80 | emitted; notes below. Not emitted: `check_key_person.py`'s three 0.5.1 `COUNT_CASES` over a room seating three voices (they need a private room's widening of a room key: its proposal naming the room key, its acceptance under it, the binding held before the seat), the second 0.5.1 `CASES` entry (the same world as 80, whose questions already ask `person_at` of `v2`), and the `PERSON_KEYS_CASES` entry at scope `self` (a self roster, the persons set's shape) |
+| `voices` | 29, 79 (three cases), 80, 81, 82 (shape only) | emitted; notes below. Not emitted: `check_key_person.py`'s three 0.5.1 `COUNT_CASES` over a room seating three voices (they need a private room's widening of a room key: its proposal naming the room key, its acceptance under it, the binding held before the seat), the second 0.5.1 `CASES` entry (the same world as 80, whose questions already ask `person_at` of `v2`), and the `PERSON_KEYS_CASES` entry at scope `self` (a self roster, the persons set's shape) |
 | — | 17 to 25, 37 to 70 | not yet emitted |
 
 **The key-view set.** Each case's conclusion is the three passes of WIRE_MAP.md 8.1: pass 1 over the key lane, pass 2
@@ -446,6 +446,18 @@ roster's founding at scope `key`, and the occurrence and the eviction over it at
   head (the first key's record for the first addition), `refs.also.cites` the new key's held record (CC 3.1.3.2), and
   no `refs.also.voice` (G35, ruled). Its statements are the counting keys' (`iss` the voice) and the new key's own,
   admitted by its role (`iss` its own key reference, `kid` its thumbprint; G37, ruled 2026-11-30, text owed).
+- 81 (`voices.room_resignation`): a room founded by two one-key voices, `v1` and `w1`; `v1`'s voice adds `v2`; then
+  the voice resigns: `membership:resignation:v1` signed under its first room key `v1` (`author`, `member`, `sub` the
+  voice), `refs.head` the room's founding record (the head the leaver read), `refs.also.voice` its voice head (`av2`),
+  no target. Presented by G9's bridge as the withdrawal of the voice's founding seat; `Seats::holders` of `member` is
+  `w1`. A resignation under the further key `v2` is NOT emitted: the 0.5.x crate and the model read it as concluding
+  nothing (the withdrawing key must be one the target seats), a finding put to the Constitution (WIRE_MAP.md 6.4).
+- 82 (`voices.room_key_grant`): SHAPE ONLY (no crate view reads a key grant; the seat lane reads it as Other, and the
+  questions only show it moves nothing): `key_grant:epoch:v1` signed by `v1`'s further room key `v2`, `author` the
+  voice, `sub` the recipient room key `w1` (`$key_ref`), `minter` `v2`'s own reference, `community` the room, `epoch`
+  1, `wrap_algorithm` `xwing_hpke_aes256_gcm_hkdf_sha256`, `wrapped_dek` `{"$room_wrap": {"seed": <the recipient's
+  $xwing_pubkey seed>, "dek": 32 bytes, "eseed": 64 bytes}}` (Verify's minter makes the wrap); `refs` only
+  `also.voice` (the minter's voice head). `voice_door` checks both shapes before write.
 - No case here is an agent's voice, a node's room key, a key's own withdrawal or a re-seat after an end: the model
   answers each of those as the 0.5.1 crate does, not as the 2026-11-30 rulings (WIRE_MAP.md 6.4: L-RK1, L-RK2 and
   L-RK4 are limits of private rooms in 0.5.2, fixed in 0.5.3), so a case would pin the limit. In case 13 (`seats`) the agent's room key `AG` is now read back as the
@@ -510,6 +522,8 @@ Case 14 is `check_acts.py`'s `DISSOLVED` entry "a concluded dissolution" (a coun
 | 78 | `seat::nodes_of`, `Seats::owner` | two bound nodes; a change of owner (withdraws, then a new binding); two live owners | `check_key_person.py` `NODES_CASES`; the change of owner restated in two rows from its builders |
 | 79 | `seat::person_keys` | a voice's roster at scope `key`: its first room key and two added; the first key evicted (no live key of it); a later key evicted | `check_key_person.py` `PERSON_KEYS_CASES`: the three "0.5.1 a voice's …" entries at scope `key` (the crate's `key_person.json` `person_keys`) |
 | 80 | `seat::person_at`, `person_keys` | a voice's evicted first room key is no voice of it; its other keys speak for it | `check_key_person.py` `CASES`: "0.5.1 a voice's evicted first room key, at a row naming the eviction: no voice" |
+| 81 | `seat::Seats::holders`, `person_keys` | a voice resigns from a private room under its first room key: the other voice is the room's member | built from `check_key_person.py`'s row builders and `seat.py`'s `withdraw` (the G9 bridge) |
+| 82 | `seat::person_keys` (shape only) | a key grant (`key_grant:epoch:v1`) to a room key, sealed by a voice's further room key: moves nothing | built from `check_key_person.py`'s row builders; the grant is Other to the seat lane |
 | 37 | `root::Root::grant` | a grant's count short | `check_root.py`: "the grant's count is short: h1 alone of three" |
 | 38 | `root::Root::grant` | a grant by removed holders | `check_root.py`: "G4: a grant by removed holders h1 and h2 naming b0, the reader at b2: no voices in force, refused" |
 | 39 | `root::Root::grant` | charters differ, both carrying the duty | `check_root.py`: "charters differ, both carrying the duty: h1, h2 and h4 on s1 resolve" |
