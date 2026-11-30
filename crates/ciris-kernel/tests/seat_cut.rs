@@ -11,9 +11,10 @@ use common::*;
 use std::collections::{BTreeMap, BTreeSet};
 
 /// The kinds the reference builds for its own checks: claims, deciders and shares of the cut's own worlds
-/// (`check_cut.py`), roster versions that remove by a `removes` field, and a roster instance's `speak` rows.
-const MODEL_ONLY: [&str; 9] =
-    ["claim", "decider", "share", "evict", "removal", "retired", "roster", "speak", "partial"];
+/// (`check_cut.py`), roster versions that remove by a `removes` field, a roster instance's `speak` rows, and the route
+/// model's `msg` (route is no 0.5.x verdict: persist's A10).
+const MODEL_ONLY: [&str; 10] =
+    ["claim", "decider", "share", "evict", "removal", "retired", "roster", "speak", "partial", "msg"];
 
 fn obj_name(o: &Obj<String, String>) -> String {
     match o {
@@ -92,9 +93,20 @@ fn seat_cut_is_the_fixtures_cut() {
             seen_kinds.insert(head.clone());
             if !same {
                 bad += 1;
-                *bad_kinds.entry(head.clone()).or_default() += 1;
-                if bad <= 10 {
-                    eprintln!("{at} {} ({}): on {on:?} / {:?}", r.id, r.kind, dict.on_slots(r));
+                let e = bad_kinds.entry(head.clone()).or_default();
+                *e += 1;
+                if *e == 1 {
+                    eprintln!(
+                        "{at} {} ({}): on {on:?} / {:?}; cuts {cuts:?} / {:?}; says {:?} / {:?}; need {} / {}",
+                        r.id,
+                        r.kind,
+                        dict.on_slots(r),
+                        dict.cuts_of(r),
+                        say_j(&cut.says(r)),
+                        dict.says(r),
+                        cut.need(r),
+                        dict.need(r)
+                    );
                 }
             }
         }
