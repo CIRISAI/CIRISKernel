@@ -328,7 +328,11 @@ predecessor). A node or agent `key:record` states `valid_until` unless it carrie
 - `author` is an identity reference: a key of a person's self roster (a device, or a key the roster added) signs
   under the PERSON's identity, `iss` the person and `kid` the key, and a rotated key under its first key's identity.
   An occurrence's voices are the identity's own (the author and the counted keys of that identity's self roster)
-  plus the occurrence key's own statement. The crate's signer of an authored row is the kid of the author's
+  plus the occurrence key's own statement. An `identity:occurrence` (and its revocation) writes `occurrence_key_id`
+  and `sub` as the device's OWN reference, `{"$key_ref": "k2"}` (`$identity` of a device is its person's); the
+  occurrence key's statement over its own occurrence carries `iss` = its own key reference and is admitted by its
+  role (possession; CC 2.6.1.7 way (a), CC 3.3.6.4), and the minter writes that `iss`. Only an occurrence naming the
+  genesis key itself (the canonical-1 shape) writes `$identity` for both. The crate's signer of an authored row is the kid of the author's
   statement (the genesis key where it signs).
 - A member leaves by `membership:resignation:v1`, signed by the leaving member alone and naming no target, a founder
   included (15, 16: `wc`); `refs.head` is the newest counted change it acts from. The store presents it as the

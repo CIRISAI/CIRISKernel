@@ -249,7 +249,7 @@
      "row_type": "scores",
      "family": "identity:occurrence",
      "sub": {
-      "$identity": "k2"
+      "$key_ref": "k2"
      },
      "authorship": "authored",
      "author": "k1",
@@ -258,7 +258,7 @@
        "$identity": "k1"
       },
       "occurrence_key_id": {
-       "$identity": "k2"
+       "$key_ref": "k2"
       },
       "device_class": "phone",
       "asserted_at": {
@@ -490,7 +490,7 @@
      "row_type": "scores",
      "family": "identity:occurrence",
      "sub": {
-      "$identity": "k2"
+      "$key_ref": "k2"
      },
      "authorship": "authored",
      "author": "k1",
@@ -499,7 +499,7 @@
        "$identity": "k1"
       },
       "occurrence_key_id": {
-       "$identity": "k2"
+       "$key_ref": "k2"
       },
       "device_class": "phone",
       "asserted_at": {
@@ -743,7 +743,7 @@
      "row_type": "scores",
      "family": "identity:occurrence",
      "sub": {
-      "$identity": "k2"
+      "$key_ref": "k2"
      },
      "authorship": "authored",
      "author": "k1",
@@ -752,7 +752,7 @@
        "$identity": "k1"
       },
       "occurrence_key_id": {
-       "$identity": "k2"
+       "$key_ref": "k2"
       },
       "device_class": "phone",
       "asserted_at": {
@@ -792,7 +792,7 @@
      "row_type": "scores",
      "family": "identity:occurrence",
      "sub": {
-      "$identity": "k3"
+      "$key_ref": "k3"
      },
      "authorship": "authored",
      "author": "k1",
@@ -801,7 +801,7 @@
        "$identity": "k1"
       },
       "occurrence_key_id": {
-       "$identity": "k3"
+       "$key_ref": "k3"
       },
       "device_class": "phone",
       "asserted_at": {
@@ -819,7 +819,7 @@
      "row_type": "scores",
      "family": "identity:occurrence_revocation",
      "sub": {
-      "$identity": "k3"
+      "$key_ref": "k3"
      },
      "authorship": "counted",
      "payload": {
@@ -827,7 +827,7 @@
        "$identity": "k1"
       },
       "occurrence_key_id": {
-       "$identity": "k3"
+       "$key_ref": "k3"
       },
       "revoked_at": {
        "$ms": 0
@@ -1131,7 +1131,7 @@
      "row_type": "scores",
      "family": "identity:occurrence",
      "sub": {
-      "$identity": "k2"
+      "$key_ref": "k2"
      },
      "authorship": "authored",
      "author": "k1",
@@ -1140,7 +1140,7 @@
        "$identity": "k1"
       },
       "occurrence_key_id": {
-       "$identity": "k2"
+       "$key_ref": "k2"
       },
       "device_class": "phone",
       "asserted_at": {
@@ -1180,7 +1180,7 @@
      "row_type": "scores",
      "family": "identity:occurrence",
      "sub": {
-      "$identity": "k3"
+      "$key_ref": "k3"
      },
      "authorship": "authored",
      "author": "k1",
@@ -1189,7 +1189,7 @@
        "$identity": "k1"
       },
       "occurrence_key_id": {
-       "$identity": "k3"
+       "$key_ref": "k3"
       },
       "device_class": "phone",
       "asserted_at": {
@@ -1207,7 +1207,7 @@
      "row_type": "scores",
      "family": "identity:occurrence_revocation",
      "sub": {
-      "$identity": "k3"
+      "$key_ref": "k3"
      },
      "authorship": "counted",
      "payload": {
@@ -1215,7 +1215,7 @@
        "$identity": "k1"
       },
       "occurrence_key_id": {
-       "$identity": "k3"
+       "$key_ref": "k3"
       },
       "revoked_at": {
        "$ms": 0
@@ -2066,7 +2066,7 @@
      "row_type": "scores",
      "family": "identity:occurrence",
      "sub": {
-      "$identity": "p1b"
+      "$key_ref": "p1b"
      },
      "authorship": "authored",
      "author": "p1",
@@ -2075,7 +2075,7 @@
        "$identity": "p1"
       },
       "occurrence_key_id": {
-       "$identity": "p1b"
+       "$key_ref": "p1b"
       },
       "device_class": "phone",
       "asserted_at": {
@@ -2558,7 +2558,7 @@
      "row_type": "scores",
      "family": "identity:occurrence",
      "sub": {
-      "$identity": "p1b"
+      "$key_ref": "p1b"
      },
      "authorship": "authored",
      "author": "p1",
@@ -2567,7 +2567,7 @@
        "$identity": "p1"
       },
       "occurrence_key_id": {
-       "$identity": "p1b"
+       "$key_ref": "p1b"
       },
       "device_class": "phone",
       "asserted_at": {
@@ -2607,7 +2607,7 @@
      "row_type": "scores",
      "family": "identity:occurrence",
      "sub": {
-      "$identity": "p1c"
+      "$key_ref": "p1c"
      },
      "authorship": "authored",
      "author": "p1",
@@ -2616,7 +2616,7 @@
        "$identity": "p1"
       },
       "occurrence_key_id": {
-       "$identity": "p1c"
+       "$key_ref": "p1c"
       },
       "device_class": "phone",
       "asserted_at": {
@@ -2656,7 +2656,7 @@
      "row_type": "scores",
      "family": "identity:occurrence",
      "sub": {
-      "$identity": "p1d"
+      "$key_ref": "p1d"
      },
      "authorship": "authored",
      "author": "p1",
@@ -2665,7 +2665,7 @@
        "$identity": "p1"
       },
       "occurrence_key_id": {
-       "$identity": "p1d"
+       "$key_ref": "p1d"
       },
       "device_class": "phone",
       "asserted_at": {
@@ -2683,7 +2683,7 @@
      "row_type": "scores",
      "family": "identity:occurrence_revocation",
      "sub": {
-      "$identity": "p1d"
+      "$key_ref": "p1d"
      },
      "authorship": "counted",
      "payload": {
@@ -2691,7 +2691,7 @@
        "$identity": "p1"
       },
       "occurrence_key_id": {
-       "$identity": "p1d"
+       "$key_ref": "p1d"
       },
       "revoked_at": {
        "$ms": 0
@@ -2930,7 +2930,7 @@
      "row_type": "scores",
      "family": "identity:occurrence",
      "sub": {
-      "$identity": "p1b"
+      "$key_ref": "p1b"
      },
      "authorship": "authored",
      "author": "p1",
@@ -2939,7 +2939,7 @@
        "$identity": "p1"
       },
       "occurrence_key_id": {
-       "$identity": "p1b"
+       "$key_ref": "p1b"
       },
       "device_class": "phone",
       "asserted_at": {
@@ -2979,7 +2979,7 @@
      "row_type": "scores",
      "family": "identity:occurrence",
      "sub": {
-      "$identity": "p1c"
+      "$key_ref": "p1c"
      },
      "authorship": "authored",
      "author": "p1",
@@ -2988,7 +2988,7 @@
        "$identity": "p1"
       },
       "occurrence_key_id": {
-       "$identity": "p1c"
+       "$key_ref": "p1c"
       },
       "device_class": "phone",
       "asserted_at": {
@@ -3028,7 +3028,7 @@
      "row_type": "scores",
      "family": "identity:occurrence",
      "sub": {
-      "$identity": "p1d"
+      "$key_ref": "p1d"
      },
      "authorship": "authored",
      "author": "p1",
@@ -3037,7 +3037,7 @@
        "$identity": "p1"
       },
       "occurrence_key_id": {
-       "$identity": "p1d"
+       "$key_ref": "p1d"
       },
       "device_class": "phone",
       "asserted_at": {
@@ -3055,7 +3055,7 @@
      "row_type": "scores",
      "family": "identity:occurrence_revocation",
      "sub": {
-      "$identity": "p1d"
+      "$key_ref": "p1d"
      },
      "authorship": "counted",
      "payload": {
@@ -3063,7 +3063,7 @@
        "$identity": "p1"
       },
       "occurrence_key_id": {
-       "$identity": "p1d"
+       "$key_ref": "p1d"
       },
       "revoked_at": {
        "$ms": 0
@@ -3359,7 +3359,7 @@
      "row_type": "scores",
      "family": "identity:occurrence",
      "sub": {
-      "$identity": "p1b"
+      "$key_ref": "p1b"
      },
      "authorship": "authored",
      "author": "p1",
@@ -3368,7 +3368,7 @@
        "$identity": "p1"
       },
       "occurrence_key_id": {
-       "$identity": "p1b"
+       "$key_ref": "p1b"
       },
       "device_class": "phone",
       "asserted_at": {
@@ -3408,7 +3408,7 @@
      "row_type": "scores",
      "family": "identity:occurrence",
      "sub": {
-      "$identity": "p1c"
+      "$key_ref": "p1c"
      },
      "authorship": "authored",
      "author": "p1",
@@ -3417,7 +3417,7 @@
        "$identity": "p1"
       },
       "occurrence_key_id": {
-       "$identity": "p1c"
+       "$key_ref": "p1c"
       },
       "device_class": "phone",
       "asserted_at": {
@@ -3457,7 +3457,7 @@
      "row_type": "scores",
      "family": "identity:occurrence",
      "sub": {
-      "$identity": "p1d"
+      "$key_ref": "p1d"
      },
      "authorship": "authored",
      "author": "p1",
@@ -3466,7 +3466,7 @@
        "$identity": "p1"
       },
       "occurrence_key_id": {
-       "$identity": "p1d"
+       "$key_ref": "p1d"
       },
       "device_class": "phone",
       "asserted_at": {
@@ -3484,7 +3484,7 @@
      "row_type": "scores",
      "family": "identity:occurrence_revocation",
      "sub": {
-      "$identity": "p1d"
+      "$key_ref": "p1d"
      },
      "authorship": "counted",
      "payload": {
@@ -3492,7 +3492,7 @@
        "$identity": "p1"
       },
       "occurrence_key_id": {
-       "$identity": "p1d"
+       "$key_ref": "p1d"
       },
       "revoked_at": {
        "$ms": 0
@@ -3806,7 +3806,7 @@
      "row_type": "scores",
      "family": "identity:occurrence",
      "sub": {
-      "$identity": "p1b"
+      "$key_ref": "p1b"
      },
      "authorship": "authored",
      "author": "p1",
@@ -3815,7 +3815,7 @@
        "$identity": "p1"
       },
       "occurrence_key_id": {
-       "$identity": "p1b"
+       "$key_ref": "p1b"
       },
       "device_class": "phone",
       "asserted_at": {
@@ -3855,7 +3855,7 @@
      "row_type": "scores",
      "family": "identity:occurrence",
      "sub": {
-      "$identity": "p1c"
+      "$key_ref": "p1c"
      },
      "authorship": "authored",
      "author": "p1",
@@ -3864,7 +3864,7 @@
        "$identity": "p1"
       },
       "occurrence_key_id": {
-       "$identity": "p1c"
+       "$key_ref": "p1c"
       },
       "device_class": "phone",
       "asserted_at": {
@@ -3904,7 +3904,7 @@
      "row_type": "scores",
      "family": "identity:occurrence",
      "sub": {
-      "$identity": "p1d"
+      "$key_ref": "p1d"
      },
      "authorship": "authored",
      "author": "p1",
@@ -3913,7 +3913,7 @@
        "$identity": "p1"
       },
       "occurrence_key_id": {
-       "$identity": "p1d"
+       "$key_ref": "p1d"
       },
       "device_class": "phone",
       "asserted_at": {
@@ -3931,7 +3931,7 @@
      "row_type": "scores",
      "family": "identity:occurrence_revocation",
      "sub": {
-      "$identity": "p1d"
+      "$key_ref": "p1d"
      },
      "authorship": "counted",
      "payload": {
@@ -3939,7 +3939,7 @@
        "$identity": "p1"
       },
       "occurrence_key_id": {
-       "$identity": "p1d"
+       "$key_ref": "p1d"
       },
       "revoked_at": {
        "$ms": 0
@@ -4003,7 +4003,7 @@
      "row_type": "scores",
      "family": "identity:occurrence",
      "sub": {
-      "$identity": "ag"
+      "$key_ref": "ag"
      },
      "authorship": "authored",
      "author": "p1",
@@ -4012,7 +4012,7 @@
        "$identity": "p1"
       },
       "occurrence_key_id": {
-       "$identity": "ag"
+       "$key_ref": "ag"
       },
       "device_class": "phone",
       "asserted_at": {

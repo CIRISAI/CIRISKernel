@@ -739,14 +739,18 @@ def family_check(c):
                 roles.add(subk(w))
             elif m == "target" and "target" in (w.get("refs") or {}):
                 roles.add(subk(W[w["refs"]["target"]["label"]]))
-            elif isinstance(w["payload"].get(m), dict) and "$identity" in w["payload"][m]:
-                roles.add(w["payload"][m]["$identity"])
+            elif isinstance(w["payload"].get(m), dict) and ({"$identity", "$key_ref"} & set(w["payload"][m])):
+                roles.add(refkey(w["payload"][m]))
+        own = set()
+        if fam == "identity:occurrence" and "$key_ref" in w["payload"]["occurrence_key_id"]:
+            own = {w["payload"]["occurrence_key_id"]["$key_ref"]}  # possession: that key speaks as itself (CC 3.3.6.4)
         for st in c["statements"]:
             if st["of"] != label:
                 continue
-            assert ident_of[st["key"]] == w["author"] or st["key"] in roles, \
+            iss = st["key"] if st["key"] in own else ident_of[st["key"]]
+            assert iss == w["author"] or (st["key"] in roles and (not own or st["key"] in own)), \
                 "%s: %s signs under %s, neither the author %s nor a role of %s (iss_not_in_role)" % (
-                    label, st["key"], ident_of[st["key"]], w["author"], fam)
+                    label, st["key"], iss, w["author"], fam)
         if fam == "key:record":
             k = kinds[subk(w)]
             if set(w["payload"]["identity_type"]["$set"]) & {"node", "agent"} and "room" not in w["payload"]:
@@ -1065,6 +1069,11 @@ def kv_answer(M, lst, case, seat_rows, key_rows):
     return {"concluded": got, "final": list(final)}
 
 
+def refkey(v):
+    """A key name from an identity reference or a key's own reference."""
+    return v.get("$identity") or v.get("$key_ref")
+
+
 def subk(w):
     """A row's sub as a key name: an identity reference or a key's own reference."""
     return w["sub"].get("$identity") or w["sub"].get("$key_ref")
@@ -1155,9 +1164,9 @@ def kv_forward(seat_rows, key_rows, reader):
             refs = {"head": ref(heads[0])}
             if heads[1:]:
                 refs["further_heads"] = refset(heads[1:])
-            emit(r["id"], {"row_type": "scores", "family": "identity:occurrence", "sub": ident(k),
+            emit(r["id"], {"row_type": "scores", "family": "identity:occurrence", "sub": {"$key_ref": k},
                            "authorship": "authored", "author": person,
-                           "payload": {"identity_key_id": ident(person), "occurrence_key_id": ident(k),
+                           "payload": {"identity_key_id": ident(person), "occurrence_key_id": {"$key_ref": k},
                                        "device_class": "phone", "asserted_at": ms(inst(r))}, "refs": refs},
                  voices)
         elif r["kind"] == "unseat" and r.get("policy") == "self_roster_evict":
@@ -1167,9 +1176,9 @@ def kv_forward(seat_rows, key_rows, reader):
             heads = tuple(r.get("head") or ())
             voices = (r["signer"],) + tuple(r.get("cosigners", ()))
             cites = [n for n in names if n not in heads] + [records[v] for v in voices]
-            emit(r["id"], {"row_type": "scores", "family": "identity:occurrence_revocation", "sub": ident(k),
+            emit(r["id"], {"row_type": "scores", "family": "identity:occurrence_revocation", "sub": {"$key_ref": k},
                            "authorship": "counted",
-                           "payload": {"identity_key_id": ident(person), "occurrence_key_id": ident(k),
+                           "payload": {"identity_key_id": ident(person), "occurrence_key_id": {"$key_ref": k},
                                        "revoked_at": ms(inst(r)), "effective_at": ms(inst(r)), "asserted_at": ms(inst(r))},
                            "refs": {"head": ref(heads[0]), "also": {"cites": refset(cites)}}}, voices)
         elif r["kind"] == "offer" and r["id"] == gname:
@@ -1264,7 +1273,7 @@ def kv_present(neutral, pick=0):
             keyrows.append(KE.rec(label + "#rec", k, at, None, names=(), typ=p["identity_type"]["$set"][0], sigs=frozenset(vs)))
             continue
         if w["family"] == "identity:occurrence":
-            k = p["occurrence_key_id"]["$identity"]
+            k = refkey(p["occurrence_key_id"])
             heads = tuple(x["label"] for x in [refs["head"]] + list(refs.get("further_heads", ())))
             roster = next(l for l in firsts if l in neutral_past(neutral, label) | {refs["head"]["label"]})
             a = author_key(neutral, label)
@@ -1273,7 +1282,7 @@ def kv_present(neutral, pick=0):
                                  policy="self_roster_add", counted="self", cosigners=cos))
             continue
         if w["family"] == "identity:occurrence_revocation":
-            k = p["occurrence_key_id"]["$identity"]
+            k = refkey(p["occurrence_key_id"])
             roster = next(l for l in firsts if l in neutral_past(neutral, label))
             heads = (refs["head"]["label"],)
             # the proof of the signers (each voice's key record) is no row the eviction acts on
@@ -1553,9 +1562,9 @@ def ps_forward(rows):
         elif r.get("policy") == "self_roster_add":
             (k,) = r["to"]
             person = by[r["obj"]]["signer"]
-            emit(r["id"], {"row_type": "scores", "family": "identity:occurrence", "sub": ident(k), "authorship": "authored",
+            emit(r["id"], {"row_type": "scores", "family": "identity:occurrence", "sub": {"$key_ref": k}, "authorship": "authored",
                            "author": person,
-                           "payload": {"identity_key_id": ident(person), "occurrence_key_id": ident(k),
+                           "payload": {"identity_key_id": ident(person), "occurrence_key_id": {"$key_ref": k},
                                        "device_class": "phone", "asserted_at": ms(0)}, "refs": refs_of(names, heads)},
                  voices)
         elif r.get("policy") == "self_roster_evict":
@@ -1564,9 +1573,9 @@ def ps_forward(rows):
             rf = refs_of(names, heads)
             cites = [x["label"] for x in rf.get("also", {}).get("cites", ())] + [record.get(v, founding.get(v)) for v in voices]
             rf["also"] = {"cites": refset(cites)}
-            emit(r["id"], {"row_type": "scores", "family": "identity:occurrence_revocation", "sub": ident(k),
+            emit(r["id"], {"row_type": "scores", "family": "identity:occurrence_revocation", "sub": {"$key_ref": k},
                            "authorship": "counted",
-                           "payload": {"identity_key_id": ident(person), "occurrence_key_id": ident(k),
+                           "payload": {"identity_key_id": ident(person), "occurrence_key_id": {"$key_ref": k},
                                        "revoked_at": ms(0), "effective_at": ms(0), "asserted_at": ms(0)}, "refs": rf},
                  voices)
         elif r["kind"] == "note" and r["id"] == "occ":
@@ -1684,16 +1693,16 @@ def ps_present(neutral, pick=0):
         elif w["family"] == "key:revocation":
             k = subk(w)
             out.append(ST.unseat(label, k, k, "registered", k, "self", names))
-        elif w["family"] == "identity:occurrence" and p["occurrence_key_id"] == p["identity_key_id"]:
+        elif w["family"] == "identity:occurrence" and refkey(p["occurrence_key_id"]) == refkey(p["identity_key_id"]):
             out.append(CK.row(label, "note", author_key(neutral, label), names))
         elif w["family"] == "identity:occurrence":
-            k = p["occurrence_key_id"]["$identity"]
+            k = refkey(p["occurrence_key_id"])
             roster = roster_of[p["identity_key_id"]["$identity"]]
             i = pick % len(vs)
             out.append(ST.offer(label, vs[i], k, "self", roster, "group", names, head=heads, policy="self_roster_add",
                                 counted="self", cosigners=tuple(vs[:i] + vs[i + 1:])))
         elif w["family"] == "identity:occurrence_revocation":
-            k = p["occurrence_key_id"]["$identity"]
+            k = refkey(p["occurrence_key_id"])
             roster = roster_of[p["identity_key_id"]["$identity"]]
             proof = {x["label"] for x in refs.get("also", {}).get("cites", ()) if W[x["label"]]["family"] == "key:record"
                      and subk(W[x["label"]]) in vs and x["label"] not in heads}

@@ -8965,7 +8965,7 @@
      "row_type": "scores",
      "family": "identity:occurrence",
      "sub": {
-      "$identity": "P2"
+      "$key_ref": "P2"
      },
      "authorship": "authored",
      "author": "P1",
@@ -8974,7 +8974,7 @@
        "$identity": "P1"
       },
       "occurrence_key_id": {
-       "$identity": "P2"
+       "$key_ref": "P2"
       },
       "device_class": "phone",
       "asserted_at": {
@@ -9014,7 +9014,7 @@
      "row_type": "scores",
      "family": "identity:occurrence",
      "sub": {
-      "$identity": "C"
+      "$key_ref": "C"
      },
      "authorship": "authored",
      "author": "P1",
@@ -9023,7 +9023,7 @@
        "$identity": "P1"
       },
       "occurrence_key_id": {
-       "$identity": "C"
+       "$key_ref": "C"
       },
       "device_class": "phone",
       "asserted_at": {
@@ -10382,7 +10382,7 @@
      "row_type": "scores",
      "family": "identity:occurrence",
      "sub": {
-      "$identity": "P2"
+      "$key_ref": "P2"
      },
      "authorship": "authored",
      "author": "P1",
@@ -10391,7 +10391,7 @@
        "$identity": "P1"
       },
       "occurrence_key_id": {
-       "$identity": "P2"
+       "$key_ref": "P2"
       },
       "device_class": "phone",
       "asserted_at": {
@@ -10431,7 +10431,7 @@
      "row_type": "scores",
      "family": "identity:occurrence",
      "sub": {
-      "$identity": "C"
+      "$key_ref": "C"
      },
      "authorship": "authored",
      "author": "P1",
@@ -10440,7 +10440,7 @@
        "$identity": "P1"
       },
       "occurrence_key_id": {
-       "$identity": "C"
+       "$key_ref": "C"
       },
       "device_class": "phone",
       "asserted_at": {
@@ -10458,7 +10458,7 @@
      "row_type": "scores",
      "family": "identity:occurrence_revocation",
      "sub": {
-      "$identity": "T"
+      "$key_ref": "T"
      },
      "authorship": "counted",
      "payload": {
@@ -10466,7 +10466,7 @@
        "$identity": "P1"
       },
       "occurrence_key_id": {
-       "$identity": "T"
+       "$key_ref": "T"
       },
       "revoked_at": {
        "$ms": 0
