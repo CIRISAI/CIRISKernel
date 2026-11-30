@@ -43,6 +43,27 @@ Reference: `audience.py` rule 6 (`bundle`), six cases (`BUNDLE_CASES`), `check_b
 (`bundle_cite_unread`, `bundle_cite_after_cell`, `bundle_kept`); the fixture's new `bundle` member. Crate:
 `tests/audience.rs` reads `bundle_cited` and checks `bundle_placed` (`bundle_is_commons`); three plants.
 
+**Not built: an identity occurrence's placement** (CC 5.4.6, rc23 `part_5_transport_substrate.md:1115`: "An identity
+occurrence is placed at the cohorts its owner's bindings are placed at ... A person's own occurrences are placed
+wherever a binding of any node that person owns is placed"). The named limit: an `identity:occurrence` states no
+`cohort_scope`, so `place` answers it `Refused(ScopeUnknown)` where the store presents none (and places it by a scope
+the store presents, which the text does not state); another node's occurrence, and the route row read with it, is
+not replicated by this lane until a 0.5.x reads the rule. The pinned cell's `follows` is empty (the table's gap, to
+be fixed upstream). The design, for that release:
+- a follows-BY-KEY reading, apart from `FOLLOWS_REF`: the occurrence is followed to bindings found by its key, not
+  named by a reference on the row, and the ownership family stays out of `FOLLOWS_REF` (0.5.1: an owner binding
+  follows nothing; `FollowsRef::OwnerBinding` stays removed);
+- the caller resolves, as for `key_room`: a new accessor (default `None`, every answer unchanged) presenting the live
+  owner bindings of the occurrence (by `seat::Seats::owner`, the one owner reading), `Unowned` (the commons, for a
+  node with no owner), or not held (refused until held);
+- `audiences` places the occurrence at the join of those bindings' answers, each placed by its own scope. This needs
+  an answer of several cohorts at once (self, each group the binding was re-signed at, an addressed contact,
+  federation), which `Placed::Placed(Placement, Audience)` cannot carry: a new answer form, the reason it is not
+  built in a point release;
+- open before building: the text places a person's occurrences wherever ANY node the person owns has a binding (by
+  person), where the ruling reads the bindings of the occurrence's own key; which reading, and whether an occurrence
+  of a non-node key (a person's device) follows its person's node bindings.
+
 ## [0.5.2]
 
 **What 0.5.2 is.** A point release for persist v62's door switch, so that persist keeps no rule over rows for these

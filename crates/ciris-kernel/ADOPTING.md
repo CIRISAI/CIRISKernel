@@ -89,6 +89,9 @@ transparency services' key records, the seats' bindings) with `AudienceRow::cite
 the commons, ahead of its family's cell, scope and `key_room`. Which bundle is in force is the store's reading
 (`root`); the audience lane never reads the trust root. A row only a superseded bundle cites is not marked (the
 ruling reads the bundle in force) and is placed by its own family; whether it should stay public is open.
+An `identity:occurrence` states no `cohort_scope` and is placed at its owner's bindings' cohorts (CC 5.4.6), which
+the crate does not read yet: `place` refuses one presented with no scope `scope_unknown`, so this lane does not
+replicate another node's occurrence (CHANGELOG, Unreleased, "Not built").
 Give `audience` its persons as `audience::PersonsOf` over the seat model's one persons function: `voice` is
 `seat::Persons::voice` and `keys` is `seat::person_keys`. A key of two persons, an agent's key, a key that revoked
 itself or an evicted genesis key counts as no person: its rows carry none of a person's self or addressed rows. Decode `history_on_join` with `audience::History::from_word`: a
