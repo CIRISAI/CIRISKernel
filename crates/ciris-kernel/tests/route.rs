@@ -1,0 +1,232 @@
+//! Differential: the route row in force for a node key, against `models/causal_kernel/route_row.py` (fixture
+//! `route_row.json`, its case table) and every history of up to three rows `check_route_row.py` builds (fixture
+//! `route_row_worlds.json`): the answer, with the rows listed as given, reversed and in each order the fixture
+//! gives; then a pinned seat and an ended key over every history, and what a past that cannot tell does.
+
+mod common;
+use ciris_kernel::route::{in_force, Answer, Kind, RouteRow};
+use common::*;
+use std::collections::{BTreeMap, BTreeSet};
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum K {
+    Route,
+    Supersedes,
+    Withdraws,
+    Other,
+}
+
+#[derive(Clone, Debug)]
+struct RRow {
+    id: String,
+    kind: K,
+    signer: String,
+    of: Option<String>,
+    target: Option<String>,
+    names: Vec<String>,
+    expired: bool,
+    concludes: bool,
+}
+
+impl RouteRow for RRow {
+    type Id = String;
+    type Key = String;
+    fn id(&self) -> &String {
+        &self.id
+    }
+    fn signer(&self) -> &String {
+        &self.signer
+    }
+    fn of(&self) -> Option<&String> {
+        self.of.as_ref()
+    }
+    fn kind(&self) -> Kind<&String> {
+        let t = || self.target.as_ref().expect("a target");
+        match self.kind {
+            K::Route => Kind::Route,
+            K::Supersedes => Kind::Supersedes(t()),
+            K::Withdraws => Kind::Withdraws(t()),
+            K::Other => Kind::Other,
+        }
+    }
+    fn names(&self) -> &[String] {
+        &self.names
+    }
+    fn expired(&self) -> bool {
+        self.expired
+    }
+    fn concludes(&self) -> bool {
+        self.concludes
+    }
+}
+
+fn row(j: &J) -> RRow {
+    RRow {
+        id: j.at("id").s().to_string(),
+        kind: match j.at("kind").s() {
+            "route" => K::Route,
+            "supersedes" => K::Supersedes,
+            "withdraws" => K::Withdraws,
+            "other" => K::Other,
+            k => panic!("kind {k}"),
+        },
+        signer: j.at("signer").s().to_string(),
+        of: j.at("of").opt_s(),
+        target: j.at("target").opt_s(),
+        names: j.at("names").strs(),
+        expired: j.at("expired").b(),
+        concludes: j.at("concludes").b(),
+    }
+}
+
+/// The causal past by what the held rows name. `hidden` is a row the caller does not hold: a walk that reaches it
+/// cannot tell, and says which row it needs.
+fn in_past(by: &BTreeMap<&str, &RRow>, hidden: Option<&str>, a: &str, b: &str) -> Result<bool, String> {
+    let (mut todo, mut seen, mut need) = (vec![b], BTreeSet::new(), None);
+    while let Some(x) = todo.pop() {
+        if Some(x) == hidden {
+            need = Some(x.to_string());
+            continue;
+        }
+        let Some(r) = by.get(x) else { continue };
+        for n in &r.names {
+            if n == a {
+                return Ok(true);
+            }
+            if seen.insert(n.as_str()) {
+                todo.push(n.as_str());
+            }
+        }
+    }
+    need.map_or(Ok(false), Err)
+}
+
+fn run(rows: &[&RRow], key_live: bool, pinned: Option<&String>, hidden: Option<&str>) -> Answer<String> {
+    let by: BTreeMap<&str, &RRow> = rows.iter().map(|r| (r.id.as_str(), *r)).collect();
+    in_force(rows, &"N".to_string(), key_live, pinned, &|a: &String, b: &String| in_past(&by, hidden, a, b))
+}
+
+/// An answer as the fixture writes it: its kind and its ids.
+fn enc(a: &Answer<String>) -> (String, Vec<String>) {
+    let ids = match a {
+        Answer::InForce(i) | Answer::Pinned(i) | Answer::Undecided(i) => vec![i.clone()],
+        Answer::Contested(s) => s.iter().cloned().collect(),
+        Answer::None => vec![],
+    };
+    (a.as_str().to_string(), ids)
+}
+
+fn want(j: &J) -> (String, Vec<String>) {
+    (j.at("kind").s().to_string(), j.at("ids").strs())
+}
+
+fn worlds(fx: &J) -> Vec<(Vec<RRow>, &J)> {
+    fx.at("worlds").arr().iter().map(|w| (w.at("rows").arr().iter().map(row).collect(), w)).collect()
+}
+
+#[test]
+fn case_table() {
+    let fx = fixture("route_row.json");
+    let (mut n, mut bad) = (0, 0);
+    for c in fx.at("cases").arr() {
+        assert_eq!(c.at("key").s(), "N");
+        let rows: Vec<RRow> = c.at("rows").arr().iter().map(row).collect();
+        let by: BTreeMap<&str, &RRow> = rows.iter().map(|r| (r.id.as_str(), r)).collect();
+        let key_live = c.at("key_live").b();
+        let pinned = c.at("pinned").opt_s();
+        let w = want(c.at("answer"));
+        let mut lists: Vec<Vec<&RRow>> = vec![rows.iter().collect(), rows.iter().rev().collect()];
+        for o in c.at("orders").arr() {
+            lists.push(o.strs().iter().map(|i| by[i.as_str()]).collect());
+        }
+        for list in lists {
+            n += 1;
+            let got = enc(&run(&list, key_live, pinned.as_ref(), None));
+            if got != w {
+                bad += 1;
+                eprintln!("{}: got {got:?}, want {w:?}", c.at("name").s());
+            }
+        }
+    }
+    report("the route row in force (route_row.py case table)", n, bad);
+    assert_eq!(bad, 0);
+}
+
+#[test]
+fn histories() {
+    let fx = fixture("route_row_worlds.json");
+    let (mut n, mut bad) = (0, 0);
+    for (rows, w) in worlds(&fx) {
+        let want = want(w.at("answer"));
+        for list in [rows.iter().collect::<Vec<_>>(), rows.iter().rev().collect()] {
+            n += 1;
+            let got = enc(&run(&list, true, None, None));
+            if got != want {
+                bad += 1;
+                if bad <= 5 {
+                    eprintln!("got {got:?}, want {want:?}, rows {rows:?}");
+                }
+            }
+        }
+    }
+    report("the route row in force, histories built row by row (check_route_row.py)", n, bad);
+    assert_eq!(bad, 0);
+}
+
+/// A pinned seat's binding is the bundle's row whatever else is held, and an ended key's rows lapse: over every
+/// history, with each binding of N signed by N pinned (the key live and ended), and with the key ended unpinned.
+#[test]
+fn a_pinned_seat_and_an_ended_key() {
+    let fx = fixture("route_row_worlds.json");
+    let (mut n, mut bad) = (0, 0);
+    for (rows, _) in worlds(&fx) {
+        let list: Vec<&RRow> = rows.iter().collect();
+        n += 1;
+        if run(&list, false, None, None) != Answer::None {
+            bad += 1;
+        }
+        for p in rows.iter().filter(|r| matches!(r.kind, K::Route | K::Supersedes)) {
+            let binds = p.signer == "N" && p.of.as_deref() == Some("N");
+            for live in [true, false] {
+                n += 1;
+                let got = run(&list, live, Some(&p.id), None);
+                let want = if binds { Answer::Pinned(p.id.clone()) } else { Answer::None };
+                if got != want {
+                    bad += 1;
+                    eprintln!("pinned {}: got {got:?}, want {want:?}, rows {rows:?}", p.id);
+                }
+            }
+        }
+        // the bundle's row not held: wait for it
+        n += 1;
+        if run(&list, true, Some(&"Z".to_string()), None) != Answer::Undecided("Z".to_string()) {
+            bad += 1;
+        }
+    }
+    report("the route row in force, a pinned seat and an ended key (check_route_row.py histories)", n, bad);
+    assert_eq!(bad, 0);
+}
+
+/// A past that cannot tell gives no wrong bit: with any one row of a history not held and the past unable to tell
+/// through it, the answer is undecided naming that row, or the answer over the rows held.
+#[test]
+fn a_past_that_cannot_tell() {
+    let fx = fixture("route_row_worlds.json");
+    let (mut n, mut bad, mut undecided) = (0, 0, 0);
+    for (rows, _) in worlds(&fx) {
+        for h in &rows {
+            let held: Vec<&RRow> = rows.iter().filter(|r| r.id != h.id).collect();
+            let (dark, plain) = (run(&held, true, None, Some(&h.id)), run(&held, true, None, None));
+            n += 1;
+            if matches!(&dark, Answer::Undecided(i) if *i == h.id) {
+                undecided += 1;
+            } else if dark != plain {
+                bad += 1;
+                eprintln!("without {}: {dark:?}, held: {plain:?}", h.id);
+            }
+        }
+    }
+    assert!(undecided > 0, "no history was undecided");
+    report("the route row in force, one row not held (undecided, never a wrong bit)", n, bad);
+    assert_eq!(bad, 0);
+}
