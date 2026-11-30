@@ -105,8 +105,14 @@ Q7). Each is marked "ruled 2026-11-30".
      of the key, those with the eviction in their past included: "an evicted genesis key is not re-established by
      a later assertion of the pair". Not over-cut: the key's own revocation of its pair "retires its transport
      self-occurrence and evicts nothing", so it ends the bindings it reaches and a later binding counts; and "a
-     revocation of the pair that carries no roster-door vote does not evict" (one not concluded ends nothing). The
-     lane reads no identity on a binding, so the final eviction ends every binding of the key, under any identity;
+     revocation of the pair that carries no roster-door vote does not evict" (one not concluded ends nothing);
+   - the genesis pair's final eviction reaches only the bindings under the evicted genesis identity (ruled
+     2026-11-30: the bar "not re-established by a later assertion of the pair" is of the pair (fedID, fedID)): a
+     binding whose `identity` is the key, or is not stated (fail closed). A binding under another identity X (the
+     same node key added as a device under X) is X's roster's to end: the eviction reaches it by the ordinary rule,
+     so one with the eviction in its past stands (a concluded add under X after the eviction binds), and one
+     concurrent with it is ended. That last is more than the text, never less (a named limit: CC 3.3.6.4 has one
+     roster's eviction end only the seats under its own identity; X restores the route by a later concluded add);
    - the earlier presentation, a `withdraws` of each reached binding with `concludes` true, gives the same answer
      (check_route_row.py, derived_alike).
 
@@ -127,10 +133,11 @@ MUT = set()          # planted breaks, switched on by check_route_row.py (PLANTS
 
 
 def row(id, kind, signer=N, of=None, target=None, names=(), expired=False, concludes=False, cosigners=(),
-        waits=None, pair=False):
+        waits=None, pair=False, identity=None):
     """A row as the reference reads it. A binding binds `of` (its signer's own key by default); a supersession
     and a withdrawal name their target. `voices`: the signer and each cosigner (a further verified statement
-    over the same payload)."""
+    over the same payload). `identity`: on a binding, the identity it is an occurrence of (its `identity_key_id`),
+    or None where the caller does not say."""
     names = tuple(names)
     if target is not None and target not in names:
         names = (target,) + names
@@ -139,6 +146,8 @@ def row(id, kind, signer=N, of=None, target=None, names=(), expired=False, concl
     voices = [signer] + [k for k in cosigners if k != signer]
     out = {"id": id, "kind": kind, "signer": signer, "of": of, "target": target, "names": list(names),
            "expired": expired, "concludes": concludes, "voices": voices}
+    if kind in BINDS and identity is not None:
+        out["identity"] = identity
     if kind == "evicts":
         out["waits"] = waits
         if pair:
@@ -260,12 +269,14 @@ def answer(rows, key=N, key_state="live", pinned=None, past=None):
         waits = e["waits"] if "waits_unread" not in MUT else None          # MUTATION waits_unread
         if not own and waits is None and not (e["concludes"] or "unconcluded_eviction_read" in MUT):
             continue
-        # the genesis pair evicted by another key: final, whatever comes later. MUTATIONS pair_not_final (never
-        # final), own_pair_final (the key's own pair revocation final too)
+        # the genesis pair evicted by another key: final, whatever comes later, for a binding under the evicted
+        # genesis identity (or one that does not say). MUTATIONS pair_not_final (never final), own_pair_final (the
+        # key's own pair revocation final too), pair_blanket (final for a binding under another identity too)
         final = e.get("pair", False) and (not own or "own_pair_final" in MUT) and "pair_not_final" not in MUT
         for b in bs:
+            under_pair = b.get("identity") in (None, key) or "pair_blanket" in MUT
             try:
-                if final:
+                if final and under_pair:
                     pass
                 elif "eviction_cuts_later" not in MUT and past(e["id"], b["id"]):   # MUTATION eviction_cuts_later
                     continue
@@ -434,6 +445,26 @@ CASES = [
     ("own_pair_revocation_not_final", "the key's own revocation of its pair retires the routes it reaches and is "
      "not final: a later binding counts (ruled 2026-11-30; CC 3.3.6.4: it evicts nothing)",
      [route(A), ev("E", N, (A,), signer=N, concludes=False, pair=True), route(B, ("E",))], {}, ("in_force", B)),
+    ("genesis_pair_later_add_under_another_identity", "the genesis pair evicted, then a concluded add of the key "
+     "under another identity X with the eviction in its past: the route is live (ruled 2026-11-30: the bar is of "
+     "the pair; a seat X's roster gave the key is X's to end)",
+     [route(A), ev("E", N, (A,), pair=True), route(B, ("E",), signer=X, of=N, cosigners=(N,), identity=X)], {},
+     ("in_force", B)),
+    ("genesis_pair_later_binding_own_identity", "the genesis pair evicted, then a binding under the key's own "
+     "identity: it stays ended (CC 3.3.6.4: not re-established by a later assertion of the pair)",
+     [route(A), ev("E", N, (A,), pair=True), route(B, ("E",), identity=N)], {}, ("none",)),
+    ("genesis_pair_later_binding_identity_unstated", "the genesis pair evicted, then a supersession whose identity "
+     "the caller does not state: read as the pair's, it stays ended (fail closed)",
+     [route(A), ev("E", N, (A,), pair=True), sup(B, A, ("E",))], {}, ("none",)),
+    ("genesis_pair_concurrent_under_another_identity", "a binding under another identity X concurrent with the "
+     "genesis pair's eviction is ended (a named limit: more than the text, never less; X restores the route by a "
+     "later concluded add)",
+     [route(A), ev("E", N, (A,), pair=True), route(B, (A,), signer=X, of=N, cosigners=(N,), identity=X)], {},
+     ("none",)),
+    ("genesis_pair_restored_under_another_identity", "after the limit: X's later concluded add, the eviction and "
+     "the concurrent binding in its past, is in force",
+     [route(A), ev("E", N, (A,), pair=True), route(B, (A,), signer=X, of=N, cosigners=(N,), identity=X),
+      route(C, ("E", B), signer=X, of=N, cosigners=(N,), identity=X)], {}, ("in_force", C)),
     ("pinned_genesis_pair_evicted", "a pinned seat's binding stands even against the genesis pair's eviction: only "
      "the key's own revocation ends it (ruled 2026-11-30)",
      [route(A), ev("E", N, (A,), pair=True)], {"pinned": A}, ("pinned", A)),
@@ -497,7 +528,9 @@ def fixture():
                    "an eviction the self roster concluded); voices (the signer and every cosigner: each key whose "
                    "verified statement is on the row); waits (on an eviction only: the row its conclusion waits "
                    "on, or null); pair (on an eviction only, present and true where it is of the genesis pair: its "
-                   "identity_key_id equal to its occurrence_key_id)",
+                   "identity_key_id equal to its occurrence_key_id); identity (on a binding only, present where "
+                   "stated: the identity it is an occurrence of, its identity_key_id; absent, the caller does not "
+                   "say, read as the genesis pair's)",
             "key_state": "live | lapsed (its records' valid_until passed) | revoked (its own revocation)",
             "answer": "kind in_force | contested | none | pinned | undecided, with its ids",
             "cases": cases}

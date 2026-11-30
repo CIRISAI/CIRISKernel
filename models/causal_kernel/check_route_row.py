@@ -7,8 +7,9 @@ check_route_row.py: the route row in force for a node key (route_row.py; CC 3.3.
     fixture      crates/ciris-kernel/tests/fixtures/route_row.json: the reference, run on each case's rows, gives
                  the answer the fixture states (kernel_fixtures.py --check compares the bytes)
     every world  every history to a bound (`--rows N`, default 3), built row by row, every row naming only earlier
-                 rows (every subset of them, a target among them): a binding of N by N (live, or past its end),
-                 a binding of N signed by X alone, one signed by X with N's statement on it, a binding of X
+                 rows (every subset of them, a target among them): a binding of N by N (live, or past its end, its
+                 identity not stated; live under N's own identity), a binding of N signed by X alone, one signed by
+                 X with N's statement on it (its identity not stated, or under X's identity), a binding of X
                  signed by N, a supersession by N, by X alone or by X with N's statement, a withdrawal by N, by X,
                  or by X said to conclude, another row by N, and at most one eviction of N's occurrence (by X
                  concluded, by X waiting on a row not held, or N's own; of the genesis pair by X concluded) or of
@@ -25,7 +26,9 @@ check_route_row.py: the route row in force for a node key (route_row.py; CC 3.3.
                         force exactly where the
                         bindings of N by N have one greatest among them in the causal past, and it is that one
         settles         a further binding of N by N, live, naming every held row, is in force; where the genesis
-                        pair is evicted by another key, none and nothing comes back (never_again)
+                        pair is evicted by another key, no binding under N's identity or one not stated is in
+                        force and nothing comes back (never_again), while a further binding under X naming every
+                        held row is in force
         no_revival      no further row puts in force, or into a contest, a binding that was in the past of a
                         binding of N, or withdrawn
         withdraw_only_takes  a further withdrawal by N leaves in force only a row that was in force or contested
@@ -83,6 +86,7 @@ PLANTS = [
     ("eviction_beats_pin", "pinned_evicted"),          # an eviction ends a pinned seat's binding
     ("pair_not_final", "genesis_pair_never_again"),    # the genesis pair re-established by a later binding
     ("own_pair_final", "own_pair_revocation_not_final"),   # the key's own pair revocation is final
+    ("pair_blanket", "genesis_pair_later_add_under_another_identity"),   # the pair's eviction ends X's later seat
 ]
 
 
@@ -101,6 +105,8 @@ def choices(prev):
         out.append(lambda i, s=s: RR.route(i, s, expired=True))
         out.append(lambda i, s=s: RR.route(i, s, signer=X, of=N))
         out.append(lambda i, s=s: RR.route(i, s, signer=X, of=N, cosigners=(N,)))
+        out.append(lambda i, s=s: RR.route(i, s, identity=N))
+        out.append(lambda i, s=s: RR.route(i, s, signer=X, of=N, cosigners=(N,), identity=X))
         out.append(lambda i, s=s: RR.route(i, s, of=X))
         out.append(lambda i, s=s: RR.other(i, s))
         for t in s:
@@ -180,10 +186,15 @@ class Run:
                     self.fail("one_in_force", rows, "%s, greatest %s" % (a, top))
         # settles, never_again
         z = RR.route("z", [r["id"] for r in rows])
+        zx = RR.route("z", [r["id"] for r in rows], signer=X, of=N, cosigners=(N,), identity=X)
         final = [e for e in rows if e["kind"] == "evicts" and e["of"] == N and e.get("pair") and e["signer"] != N]
         if any(e["concludes"] and e["waits"] is None for e in final):
-            if a != ("none",) or RR.answer(rows + [z]) != ("none",):
+            # never_again holds over the bindings under the pair's identity (own, or not stated); a binding under
+            # another identity with the eviction in its past is that roster's, and settles
+            if any(by[i].get("identity") in (None, N) for i in named) or RR.answer(rows + [z]) != ("none",):
                 self.fail("never_again", rows, "%s; after a binding naming all: %s" % (a, RR.answer(rows + [z])))
+            if RR.answer(rows + [zx]) != ("in_force", "z"):
+                self.fail("settles", rows, "a binding under X naming all: %s" % (RR.answer(rows + [zx]),))
         elif final:
             pass
         elif RR.answer(rows + [z]) != ("in_force", "z"):
@@ -223,7 +234,7 @@ class Run:
             if e["of"] == N and (e["concludes"] or e["signer"] == N):
                 fin = e.get("pair") and e["signer"] != N
                 derived += [RR.wd("w" + b["id"], b["id"], signer=X, concludes=True)
-                            for b in bs if fin or not past(e["id"], b["id"])]
+                            for b in bs if (fin and b.get("identity") in (None, N)) or not past(e["id"], b["id"])]
             if RR.answer(derived) != a:
                 self.fail("derived_alike", rows, "%s; derived %s" % (a, RR.answer(derived)))
         # undecided_sound: a row not held, the past unable to tell through it

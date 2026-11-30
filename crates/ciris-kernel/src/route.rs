@@ -55,9 +55,13 @@
 //!    own node identity, so no person's self-roster eviction reaches it; only the key's own revocation ends it,
 //!    point 5); a device occurrence re-added after its eviction binds again (a binding with the eviction in its
 //!    past is not reached by it); the genesis pair never again: an eviction of the pair
-//!    ([`RouteRow::genesis_pair`]) signed by another key and concluded ends every binding of the key, those with
-//!    it in their past included ("an evicted genesis key is not re-established by a later assertion of the
-//!    pair"), while the key's own revocation of its pair "evicts nothing" and a later binding counts. The
+//!    ([`RouteRow::genesis_pair`]) signed by another key and concluded ends every binding of the key under the
+//!    evicted genesis identity ([`RouteRow::identity`] the key, or not stated), those with it in their past
+//!    included ("an evicted genesis key is not re-established by a later assertion of the pair"), while the key's
+//!    own revocation of its pair "evicts nothing" and a later binding counts. A binding under another identity
+//!    (the same key added as a device under X) is that roster's to end (ruled 2026-11-30): the eviction ends it
+//!    by the ordinary rule, so one with the eviction in its past stands, and one concurrent with it is ended (more
+//!    than the text, never less: a named limit; X restores the route by a later concluded add). The
 //!    presentation before 0.5.6, a [`Kind::Withdraws`] of each reached binding with `concludes()` true, gives the
 //!    same answer.
 //!
@@ -146,10 +150,18 @@ pub trait RouteRow {
     }
     /// On an eviction: it is of the genesis pair, its `identity_key_id` equal to its `occurrence_key_id` (CC 3.3.6.4:
     /// "the genesis key's eviction is an `identity_occurrence` revocation of the pair (fedID, fedID)"). Signed by
-    /// another key and concluded, it is final: it ends every binding of the key, those with it in their past
-    /// included. `false` where the caller does not say.
+    /// another key and concluded, it is final for the bindings under the evicted genesis identity: it ends every
+    /// binding of the key whose [`RouteRow::identity`] is the key or is not stated, those with it in their past
+    /// included. A binding under another identity it ends by the ordinary rule (one with it in its past stands).
+    /// `false` where the caller does not say.
     fn genesis_pair(&self) -> bool {
         false
+    }
+    /// On a binding: the identity it is an occurrence of, its `identity_key_id`. Read only against a genesis pair's
+    /// eviction ([`RouteRow::genesis_pair`]): a binding under another identity is that roster's to end. `None` where
+    /// the caller does not say, read as the evicted genesis identity (fail closed).
+    fn identity(&self) -> Option<&Self::Key> {
+        None
     }
 }
 
@@ -246,10 +258,12 @@ pub fn in_force<R: RouteRow, P: Past<R::Id>>(
         if !own && waits.is_none() && !e.concludes() {
             continue;
         }
-        // the genesis pair evicted by another key: final, whatever comes later
+        // the genesis pair evicted by another key: final, whatever comes later, for a binding under the evicted
+        // genesis identity (or one that does not say); a binding under another identity is that roster's to end
         let fin = e.genesis_pair() && !own;
         for b in bindings.iter().copied() {
-            let reach = if fin { Ok(false) } else { behind(past, e, b) };
+            let under_pair = b.identity().is_none_or(|i| i == key);
+            let reach = if fin && under_pair { Ok(false) } else { behind(past, e, b) };
             let tells = match reach {
                 Ok(true) => continue,
                 Ok(false) => match waits {
