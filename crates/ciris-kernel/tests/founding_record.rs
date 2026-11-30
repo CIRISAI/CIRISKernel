@@ -139,7 +139,8 @@ fn g() -> Option<Obj<String, String>> {
 
 #[test]
 fn the_genesis_record_is_the_founding_row() {
-    let (x, concl) = read(&[r#"{"id":"at","kind":"note","signer":"x","names":["n1"]}"#.to_string()], "at", &[("n1", "D")], false);
+    let (x, concl) =
+        read(&[r#"{"id":"at","kind":"note","signer":"x","names":["n1"]}"#.to_string()], "at", &[("n1", "D")], false);
     assert!(concl.iter().all(|(_, c)| *c), "every row concludes: {concl:?}");
     assert_eq!(x.keys, set(&["G", "D"]));
     assert_eq!((x.voice_d.as_deref(), x.voice_g.as_deref()), (Some("G"), Some("G")));
