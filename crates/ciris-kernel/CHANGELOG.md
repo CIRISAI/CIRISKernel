@@ -1,6 +1,10 @@
 # Changelog — ciris-kernel
 
-## [0.5.1] (unreleased)
+## [0.5.1]
+
+**What 0.5.1 is.** A point release for persist v62 and Edge 47. It fixes the window unit, the trust root's
+comparisons, the owner binding and a voice's evicted first room key. It adds the whole seat law and the seat cut from
+the crate, so a caller authors no rule table. It re-pins the Constitution at `v1.0-rc23-pre2`. No seat vector moves.
 
 **BREAKING: a window's length is in the caller's instant units.** `window::spec_from_policy` takes a fifth argument,
 `ticks_per_second`, and states `WindowSpec::secs` as the table's `window_secs` (seconds) times it, refused
@@ -52,6 +56,61 @@ self-roster-only (a voice roster's eviction voids no rotation in 0.5.1). Cases i
 nothing. **Breaking:** `owner_binding` takes the family only; `FollowsRef` has no `OwnerBinding` arm. No seat reader
 changes: `Seats::owner`, `nodes_of`, consent and standing read the row's shape (an `owner` offer over a key,
 `Kind::Binding`), never its family.
+
+**The trust root compares sets.** A bundle's holders, seats, recovery commitments and predecessors are compared as
+sets (`root.rs` `same_set`, `root.py` `_same`), in `recovery_ok` and `bounded_settler`. A store that presents them in
+another order (sorted, or map order) no longer loses a recovery whose new key does not sort into the old key's slot,
+and no longer unbinds a settler. No existing answer moves (the earlier `root.json` cases are identical up to recovery
+order).
+
+**The root ceremony's cases, over a genesis shaped as the real one** (cases only, no rule change): a charter-only
+successor by two of three holders, with and without the reader's acknowledgement; adding a holder with and without
+its own statement; a recommit signed by the holder concerned; two sibling successors (the added duty is not in force
+for a reader holding both); the successor that adds `sub_delegation`, under which a root grant's onward hop opens (it
+is read under the charter at the reader's heads, not the bundle the grant names, so a grant issued on the genesis
+keeps its seat and its hop opens once the reader acknowledges the successor); and the genesis's pre-signed halts (in
+force on one holder's row, before and after the successor; refused for a key that is no holder, and for a holder
+revoked with no bound).
+
+**The self roster's founding row, as a store presents it** (`tests/founding_record.rs`; cases only). The genesis key's
+first `key:record` presented as ONE row with both shapes (the key lane's record; the seat lane's founding offer), a
+device added and revoked, one concluded set with each row by its lane's rule: the person map, `person_keys` and the key
+view's counts agree. Concluded by the key rule alone, a renewal presented as a founding breaks the person and a failed
+add seats its device: a store gives the person readings the seat lane's conclusions.
+
+### Limits that stay in 0.5.1
+
+- **The halt beside an unjoined rotation** ([CIRISKernel#63], first after this tag). A holder that rotated its key on
+  one tip, beside a sibling bundle that keeps the old key, is read at the fork point under its old key until a bundle
+  names both; a halt signed under the new key is not in force for that reader. A holder halts under the key the bundle
+  in force seats it at; a holder does not rotate while another bundle of the lineage is open; one that has rotated and
+  must halt before a join signs the halt under both keys.
+- **A halt reads no bound and no term.** A halt by a holder key revoked WITH a bound still fires (a stolen holder key is
+  revoked with no bound), and the crate does not read a halt's `valid_until`: its term is the node's own reading at its
+  own clock.
+- **Root grants.** A grant naming an owned key seats nobody; a grant naming a person seats only where that person's
+  genesis key signed the acceptance; a grant names one duty.
+- **A resignation is matched by its signing key**: one signed by a device key ends nothing; resign under the genesis
+  key.
+- **`seat::person_at` reads no key view**: after a device's key-lane revocation it still answers the person. Pair it
+  with the key view's `counts`.
+- **A concurrent eviction of a room key** is not applied by a count's person map (it reads the counted row's own past):
+  where a store holds one, it asks `seat::person_at` on the concluded row and re-presents.
+- **A voice roster's eviction is no key-view end** (`self_roster_ends` stays self-roster-only), so it voids no rotation
+  of a room key.
+- **A node's re-binding is two rows** (the old owner's `withdraws`, then a new first binding cosigned by the node's
+  key); an owner binding names no row.
+- **Planted breaks.** The crate's planted breaks were not run to completion for 0.5.1 (about a day on the build box);
+  each plant added in 0.5.1 was run alone against its own test target and caught (the window unit; the root set
+  comparisons, 5; the owner binding, 3; the seat law, 8; the seat cut, 10; a voice's first room key). Of the first 48
+  plants of a stopped run on `kernel-v0.5.0`, three were not caught: "a duty count counts a holder whose resignation
+  is in its past" (an equivalent mutant: a resignation already ends the duty seats; to be retired); "two concurrent
+  lone evictions of each other both land (r99 M1)" (the rule is guarded only in the model, its case never written to
+  a fixture; a crate case comes in 0.5.2); "C5: concurrent receipts of different sets a say" (shadowed for one key by
+  the self-fork rule; a case for one person's two keys comes in 0.5.2). Two plants that edit no `src/` file are
+  suspect until the plant script restores a planted file by a copy with a fresh mtime (it restores with `mv`, so cargo
+  can reuse the previous plant's build): "(4): a device label the row body states read as the signing key" and "a
+  conformance run that never reports".
 
 ## [0.5.0]
 
