@@ -49,7 +49,7 @@ A key is named once per case and used by name everywhere else.
 | `name` | the local name |
 | `seed` | an integer `n` from 1 to 155. The convention (Verify's): key `n` has the ML-DSA-65 seed `[n; 32]` (the byte `n`, 32 times) and the Ed25519 seed `[n + 100; 32]`; its composite public key is the ML-DSA-65 public key (1952 bytes) then the Ed25519 public key (32 bytes). Two keys of one case never share a seed **(prose)**. |
 | `identity` | the name of the key whose identity reference is this key's `iss`: the identity's genesis key; for a room key, the voice's first room key. A genesis key names itself. |
-| `identity_type` | a set from `user`, `node`, `agent`, `accord_holder`. `user` or `accord_holder` never with `node` or `agent` (the text refuses the mix; a case testing that refusal is a door case, not a kernel case) |
+| `identity_type` | a set from `user`, `node`, `agent`, `accord_holder`, `pseudonym` (CC part 5's publication key; the pinned CDDL's `identity_type` is an open `[+ tstr]` set, so the value is on the wire). `user` or `accord_holder` never with `node` or `agent` (the text refuses the mix; a case testing that refusal is a door case, not a kernel case) |
 | `kind` | how the key signs: `genesis` (as itself), `rotated` (a later key of the same identity, by a rotation record), `occurrence` (a device key bound by an `identity:occurrence`), `room` (a room key of a private room) |
 | `room` | for `kind: room`, the group (a `placement` name) the key is made for |
 | `records` | the labels of the `key:record` rows (in `rows`) that make the key live, or `"minter_supplies"`: the minter mints one self-signed `key:record` with `asserted_at` `{"$ms": 0}` and, where the end rule requires `valid_until` (`node`, `agent`, not a room key), `valid_until` `{"$ms": 7776000000}` (90 days: a TEST CONSTANT of the vectors, not a rule; neither the text nor Verify sets a maximum term for a node or agent key record), or the key's `supplied_until` where it states one. Every row instant of a case falls inside the record of the key that signs it **(prose)**. A case whose answer reads a key's records lists them. A minter-supplied `key:record` carries `author` the key's identity reference and `sub` the key's own reference, and is signed by the key, `iss` its identity (Verify's minter convention). For an `accord_holder` key the supplied record carries MOCK custody (`attestation_evidence` under Verify's mock attestation root), and the reader's trust store is a case input (`reader.trust_store`). For a serve node a bundle seats, `minter_supplies` also covers its `identity:occurrence` binding (`identity_key_id` and `occurrence_key_id` the node, `device_class` `server`), and the minter fills the bundle's `refs.also.cites` with each supplied record and binding; a supplied serve-node binding carries the seat transport members Verify's genesis vectors use, and its `asserted_at` is 0 (Verify's minter convention). A `rotated` key's `records` lists its rotation record. |
@@ -322,7 +322,33 @@ stated expectation; a mismatch fails the tool. Every expected answer in a file i
 | `seats` | 3, 4, 5, 6, 7 | REPLACED (`seat.duty.r3_…` to `r7_…`): the cases are written over a founding row of scope `duty` with no `duty_holders` map, the older presentation, and a `group:roster` first version has no scope. Each replacement is the same situation over `check_duty_seats.py`'s F3 founding record (a `duty_holders` map). Its expected answers are the model's over those rows, and they equal the old cases' answers |
 | `seats` | 8, 9, 10 | REPLACED (`seat.root.r8_grant_seats_grantee`, `r9_hop_not_accepted`, `r10_depth_cap`): the old cases stand the accord as a seat row of scope `holder` and are concluded by fiat. Each replacement is the same situation as a chain from a root grant (`check_delegation.py`'s `ROOT_CASES`): a genesis bundle, a `trust:confers:v1` grant counted over its holders, and the root seat, the grantee person's `membership:acceptance:v1` answering the grant. They pin the GENESIS-KEY path only: the acceptance is signed under the person's genesis key (kid = iss = the grant's `to`), which the crate's `root_seat` needs in 0.5.0 (it compares the presented signer to the grant's key). No acceptance under another key of the person is emitted. A grant naming an owned key (an agent's or a node's) waits on CC/0.5.1 |
 | `seats` | 13 | emitted (`seat.private.removed_room_key_not_reseated`) under the private-room rulings: each room key is a one-key voice, named by its first (and only) room key's identity reference; each voice's seat commitment names a distinct test person's identity reference, given in the case; no binding is exchanged, and no answer in this case reads one. Each room key's `key:record` (with `room`, `kem_xwing_pubkey` and `seat_commitment`) is a row of the case; the founding record carries `refs.also.voice` (the proposer's key record) and `refs.also.cites` (each founding key's record), and every later row its proposing voice's head |
-| — | 17 to 70 | not yet emitted |
+| `keyview` | 31, 32, 35, 36, 71, 72 (two readers), 73, 74 (N2a, N2b) | emitted; notes below |
+| `keyview` | 33 | NOT EMITTED: P3b is a property over generated worlds (compaction keeps a dead key's row a live row names), with no single case to restate; it waits for a chosen instance |
+| `keyview` | 34 | NOT EMITTED, STOPPED: T2 ("live when first held") is a candidate reading in `check_key_end.py`'s time section, not the model's rule; the crate's `key_end::live` reads `now` |
+| — | 17 to 30, 37 to 70 | not yet emitted |
+
+**The key-view set.** Each case's conclusion is the three passes of WIRE_MAP.md 8.1: pass 1 over the key lane, pass 2
+(no key view) for the counts final by acknowledgement, pass 3 the seat lane with the key view. `seat::conclude` names
+pass 3's answer for row `x`; `seat::final_by_ack` names pass 2's finals; `key_end::conclude_rule` and
+`key_end::successor` (31, 32) are pass 1 alone. Instants are the model's times x 1000 ms. The model's receipts are
+`act:ack:v1` rows. The model's cover record is not named on the wire: it is dropped, and no answer moved.
+
+- `revoked_after`: the model's `ra = 0` (the thief's wipe, 71) is `revoked_after` `{"$ms": 0}`; a revocation the model
+  writes with no bound carries no `revoked_after` member. 71 is the only `0`; no case of the set has an absent one.
+- Voices (35, 36): `seat::voices_with` is asked with the admitted key's own voice left out. On the wire the joiner's
+  consent is its `membership:acceptance:v1`, not a statement of the widening, so the joiner is a voice of the
+  acceptance and not of `x`; both sides of the check leave it out.
+- 31 (`key.end.rotation_at_old_end`): the old key's statement on the rotation sits at its record's end, outside it;
+  that is the case, and the instant check is told so for that one statement.
+- 32 is an instance of P5b: the boundary world "a rotation one instant before the old record's end" with the old
+  key's statement left out. G.2's "a rotation under one iss" is 31b: B is a `rotated` key of identity A, both
+  statements under A's `iss`, and `key_end::successor` of A is B.
+- Self rosters (74): a founding Offer whose object is its own row id, scope `self` (the genesis key's `key:record`);
+  adds are `identity:occurrence` rows, evictions `identity:occurrence_revocation` rows, both counted.
+- Instants: every wire row states one. A model row with no `at` is written `asserted_at` `{"$ms": 0}` and presented
+  back with instant 0 (not as a row stating none); the answers are the same under that reading, which the check
+  runs. A case whose answer needs a row that states NO instant (the crate's "judged by its past alone") has no wire
+  form and is a crate-replay matter: no vector restates one.
 
 Case 14 is `check_acts.py`'s `DISSOLVED` entry "a concluded dissolution" (a counted record version carrying
 `dissolved_at`), of the three that `acts.json`'s `dissolved` list holds.

@@ -164,7 +164,8 @@
               "user",
               "node",
               "agent",
-              "accord_holder"
+              "accord_holder",
+              "pseudonym"
             ]
           }
         },
