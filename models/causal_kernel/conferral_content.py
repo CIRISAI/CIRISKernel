@@ -58,9 +58,23 @@ The proposal.
 10. ROOMS. Every row but a key removal belongs to its `room` (one room where none is named), and each room is
    judged by its own rows alone: a tip, a predecessor, a retraction's target, an end, a head or an
    acknowledgement of another room is not read.
+11. A PERSON NAMED IN THE ROW (CC 2.4.1.1 rule 2, "Between peers the person named retracts"; the Constitution's
+   formal/standing/Standing.lean `mayWithdraw`, person_retracts_peer_speech, affiliation_never_retracts). A content
+   row is peer speech (any chat:* or file:* row is; the caller gives no other row as an `act`), so a key the row
+   names in `subject_key_ids` may retract it as its author may, and to the same effect (W.retracted): the
+   retraction's signer is a key the target names (by KEY, as rule 2 reads: "a key T names"; another key of the
+   same person is not read), and that key is a person's (`PERSON_OF`), not an affiliation's (`AFFILIATIONS`, "an
+   affiliation withdraws no statement about itself"). It is read whenever it is signed, across the author's
+   seats and ends, as the author's is, in the target's room only; a retraction of a retraction restores nothing.
+   A key removal of the named person's key cuts that person's retraction as the member's own cuts the member's
+   (rule 9, read for that person's keys): a cut retraction is not read. The kept list (capacity:*, detection:*,
+   licensure:*, revocation:*, the duty-holder's records, an act under a declared class) never reaches a content
+   row, and a cosigned row (rule 0) is not a content row: both are the caller's to keep out. The proxy path (rule
+   3, a canonical-hash subject) and the delegate path (rule 4) are not read here.
 
 No instant is read and no arrival order: the answer is a function of the held rows. One member and its content
-are modelled (keys B and B2); other members' content is untouched by any of this.
+are modelled (keys B and B2); other members' content is untouched by any of this. A person the member's row
+names (keys S and S2, one person) may retract it (11.); A is an affiliation's key.
 
 Rows (the kernel's row shape: `id`, `kind`, `signer`, the ids it `names`, and the fields a rule reads):
     head   a roster version; `names` the heads it extends; `seat`: "admits" where the version admits the member
@@ -68,7 +82,8 @@ Rows (the kernel's row shape: `id`, `kind`, `signer`, the ids it `names`, and th
     act    a content row of the member: `signer` the key (B or B2), `head` the roster head it names, `prev` the
            list of its predecessors (empty for a first row), and for an edit or a retraction `target`, the row
            it composes on, and `compose` ("edit" or "retract"). An edit is a content row like any other, and
-           no rule reads its `target`. A retraction is read: see W.retracted
+           no rule reads its `target`. A retraction is read: see W.retracted. `subject_key_ids`: the keys
+           the row names (absent where it names none); a co-member's or a named person's row is an `act` too
     end    an end of the member's seat: `signer` "count" (a counted removal) or a key of the member (its own
            resignation), `head` (h_e), `trusted_through` the tips it holds good (a list; empty where its signers
            hold none, which on the wire is the member's absence). The tips are NOT in `names`
@@ -110,13 +125,26 @@ Rules for a content row, in the order they decide (the name a failing test repor
                      held (a person retracts from a second device). The Constitution's ruling of 2026-11-22:
                      an author's retraction of its own row takes effect whenever it is signed, before or after
                      an end, whether or not the retraction itself counts or is kept, and a retraction of a
-                     retraction restores nothing. It can only take a row out. A co-member's is not read
+                     retraction restores nothing. It can only take a row out. A co-member's is not read,
+                     unless the row names that co-member's key and the key is a person's (11.): then it is
+                     read to the same effect, whenever it is signed, unless a removal of that key cuts it
     T.held_good      counted and in force: a held tip that is read, or its ancestor along `prev` among the
                      member's own rows, by any of its keys
     E2.forward       counted at its own head, not in force: not held good
 """
 
 KEYS, COUNT = ("B", "B2"), "count"
+# the persons whose keys sign here, key -> person (the caller's: its key-person reading); A is an affiliation's key
+PERSON_OF = {"B": "b", "B2": "b", "S": "s", "S2": "s", "M": "m", "X": "x", "R": "r"}
+AFFILIATIONS = ("A",)
+
+
+def keys_of(k):
+    """The keys of the person whose key k is: none where k is no person's (an affiliation's, the count's)."""
+    p = PERSON_OF.get(k)
+    return tuple(sorted(x for x, q in PERSON_OF.items() if p is not None and q == p))
+
+
 MERGES = ("count_first", "union", "count_first_self_union")
 MUT = set()            # planted breaks, switched on by check_conferral_content.py (PLANTS)
 
@@ -138,8 +166,9 @@ def _past(rows):
     return by, anc
 
 
-def key_cuts(rows):
-    """{row id}: the member's rows a key removal cuts. A key removal (`keyend`, `removes` the key) is read where it
+def key_cuts(rows, keys=KEYS):
+    """{row id}: the member's rows a key removal cuts (`keys`: the person's keys, the member's by default; a
+    person a row names is read with its own, rule 11). A key removal (`keyend`, `removes` the key) is read where it
     is the key's own revocation (signed by the key it removes), or a CONCLUDED act of the person's own key roster
     under that roster's own rule (`concludes`, the caller's: the self-roster count of the seat model; a lone second
     key does not evict the first unless the roster's policy says one key suffices). It is key-level and reaches
@@ -163,7 +192,7 @@ def key_cuts(rows):
             return False
         if q["signer"] == COUNT:
             return "count_key_end_read" in MUT
-        if q["signer"] not in KEYS:
+        if q["signer"] not in keys:
             return False
         return q["signer"] == q["removes"] or q.get("concludes", False) or "unconcluded_key_end_read" in MUT
     ends = [q for q in rows if read(q)]
@@ -185,7 +214,7 @@ def key_cuts(rows):
         while todo and "prev_walk_unread" not in MUT:
             t, room = todo.pop()
             x = by.get(t)
-            if x is None or x["kind"] != "act" or x["signer"] not in KEYS or t in out:
+            if x is None or x["kind"] != "act" or x["signer"] not in keys or t in out:
                 continue
             if room is not None and x.get("room") != room[0] and "walk_crosses_rooms" not in MUT:
                 continue
@@ -195,7 +224,7 @@ def key_cuts(rows):
     keeps = {q["id"]: named(q) for q in ends}
     cut = set()
     for r in rows:
-        if r["signer"] not in KEYS or r["kind"] == "keyend":
+        if r["signer"] not in keys or r["kind"] == "keyend":
             continue
         if any(q["removes"] == r["signer"] and r["id"] not in anc(q["id"]) and r["id"] not in keeps[q["id"]]
                and not taken(r, q) and not built(r, q) for q in ends):
@@ -411,13 +440,56 @@ def answers(rows, merge="count_first", self_tips=False):
     """{content row id: {"counted": bool, "in_force": bool, "rule": str}} over the held `rows`: each room's rows
     judged by that room's own rows, and each seat's by that seat's own ends and tips."""
     cuts = key_cuts(rows)
+    # the cuts of each person who signs a retraction and is not the member: its own key removals, read for its
+    # keys (rule 11). MUTATION subject_cut_read: a named person's cut retraction is read
+    named = {r["signer"] for r in rows if r["kind"] == "act" and r.get("compose") == "retract"
+             and r["signer"] not in KEYS}
+    scuts = {s: set() if "subject_cut_read" in MUT else key_cuts(rows, keys_of(s)) for s in named}
     out = {}
     for rr in rooms(rows).values():
-        out.update(_room_answers(rr, rows, merge, self_tips, cuts))
+        out.update(_room_answers(rr, rows, merge, self_tips, cuts, scuts))
     return out
 
 
-def _room_answers(rr, world, merge, self_tips, cuts):
+def subject_retracted(rr, scuts):
+    """The member's rows a person the row names retracts (rule 11), over one room's rows `rr`: a retraction `w`
+    (an act, `compose` retract) not signed by the member, whose target is a held content row of the member that
+    names w's signer in `subject_key_ids`, the signer a person's key (not an affiliation's), and w not cut by a
+    removal of that person's key. Read across seats and ends, as the author's is.
+    MUTATIONS subject_unread (none is read); subject_unnamed_read (any co-member's is read, named or not);
+    subject_affiliation_read (an affiliation's key named is read); subject_by_person (another key of the named
+    person is read); subject_before_end_only (none is read where the room holds an end); subject_restores (a
+    retraction of the named person's retraction restores its target)."""
+    if "subject_unread" in MUT:
+        return set()
+    if "subject_before_end_only" in MUT and any(r["kind"] == "end" for r in rr):
+        return set()
+    by = {r["id"]: r for r in rr}
+    out = set()
+    for w in rr:
+        if w["kind"] != "act" or w.get("compose") != "retract" or w["signer"] in KEYS:
+            continue
+        t = by.get(w.get("target"))
+        if t is None or t["kind"] != "act" or t["signer"] not in KEYS:
+            continue
+        s, names = w["signer"], t.get("subject_key_ids", ())
+        if "subject_unnamed_read" not in MUT:
+            if "subject_by_person" in MUT:
+                if not any(n in keys_of(s) for n in names):
+                    continue
+            elif s not in names:
+                continue
+        if s not in PERSON_OF and not (s in AFFILIATIONS and "subject_affiliation_read" in MUT):
+            continue
+        if w["id"] in scuts.get(s, ()):
+            continue
+        if "subject_restores" in MUT and any(r.get("compose") == "retract" and r.get("target") == w["id"] for r in rr):
+            continue
+        out.add(t["id"])
+    return out
+
+
+def _room_answers(rr, world, merge, self_tips, cuts, scuts=None):
     seat = seats(rr, world)
     heads = [r for r in rr if r["kind"] == "head"]
     acks = [r for r in rr if r["kind"] == "ack"]
@@ -429,6 +501,8 @@ def _room_answers(rr, world, merge, self_tips, cuts):
     retracted = {r["target"] for r in rr if r["kind"] == "act" and r.get("compose") == "retract"
                  and r["signer"] in KEYS and r.get("target") in by and by[r["target"]]["signer"] in KEYS
                  and (r["id"] not in cuts or "cut_retraction_read" in MUT)}
+    # a person the row names retracts it to the same effect (rule 11)
+    retracted |= subject_retracted(rr, scuts or {})
     for s in {v for v in seat.values() if v is not None}:
         out.update(_seat_answers(heads + acks + [r for r in rr if seat.get(r["id"]) == s], merge, self_tips,
                                  retracted, world, cuts))
@@ -949,6 +1023,61 @@ CASES = [
      {"m1": (T, T, "no_end"), "n1": (T, T, "no_end"), "n2": (T, T, "no_end")}),
     ("key_removal_reaches_every_room", "a key removal is of the key, in every room: its later row in r2 is cut",
      [H0, G0, act("p1", "G0", signer="B2", room="r2"), keyend("x", "B2", concludes=True)], {}, {"p1": (F, F, "K.key_removed")}),
+    # a person the row names (rule 11; CC 2.4.1.1 rule 2, "Between peers the person named retracts"; Standing.lean
+    # person_retracts_peer_speech). S and S2 are one person's keys, M a co-member, A an affiliation's key
+    ("subject_retracts_peer_speech", "the member's chat row m1 names S in subject_key_ids, and S retracts it: peer "
+     "speech the person named retracts, to the same effect as the author's retraction",
+     [H0, act("m1", "H0", subject_key_ids=["S"]), act("w1", "H0", target="m1", compose="retract", signer="S")], {},
+     {"m1": (T, F, "W.retracted")}),
+    ("subject_retracts_across_the_end", "the member's seat ends with m1 kept, and S, whom m1 names, then retracts it "
+     "naming the end: read whenever it is signed, as the author's is",
+     [H0, act("m1", "H0", subject_key_ids=["S"]), end("E", "H0", ["m1"]),
+      act("w1", "H0", (), ["E"], target="m1", compose="retract", signer="S")], {},
+     {"m1": (T, F, "W.retracted")}),
+    ("subject_retracts_across_seats", "the member left with m1 kept and was seated again; S, whom m1 names, "
+     "retracts m1 at the new head: read across seats, and the new seat's row is untouched",
+     [H0, HX, HA, act("m1", "H0", subject_key_ids=["S"]), end("E", "H0", ["m1"]), act("n1", "HA"),
+      act("w1", "HA", target="m1", compose="retract", signer="S")], {},
+     {"m1": (T, F, "W.retracted"), "n1": (T, T, "no_end")}),
+    ("subject_co_member_not_named", "m1 names S; the co-member M, whom it does not name, retracts it: not read",
+     [H0, act("m1", "H0", subject_key_ids=["S"]), end("E", "H0", ["m1"]),
+      act("w1", "H0", target="m1", compose="retract", signer="M")], {}, {"m1": KEPT}),
+    ("subject_any_one_named", "m1 names S and M; M alone retracts it: any one named party is enough (CC 2.4.1.1)",
+     [H0, act("m1", "H0", subject_key_ids=["M", "S"]), act("w1", "H0", target="m1", compose="retract", signer="M")],
+     {}, {"m1": (T, F, "W.retracted")}),
+    ("subject_affiliation_named", "m1 names the affiliation's key A, and A retracts it: an affiliation withdraws no "
+     "statement about itself, so it is not read",
+     [H0, act("m1", "H0", subject_key_ids=["A"]), end("E", "H0", ["m1"]),
+      act("w1", "H0", target="m1", compose="retract", signer="A")], {}, {"m1": KEPT}),
+    ("subject_second_key_not_named", "m1 names S; S2, the same person's other key, which m1 does not name, retracts "
+     "it: rule 2 reads the key the row names, so it is not read",
+     [H0, act("m1", "H0", subject_key_ids=["S"]), act("w1", "H0", target="m1", compose="retract", signer="S2")], {},
+     {"m1": (T, T, "no_end")}),
+    ("subject_retraction_cut_by_its_revocation", "S retracts m1, and then S's key revokes itself naming nothing: the "
+     "retraction is not in the revocation's past and is cut, so it is not read",
+     [H0, act("m1", "H0", subject_key_ids=["S"]), act("w1", "H0", target="m1", compose="retract", signer="S"),
+      keyend("k", "S", signer="S")], {}, {"m1": (T, T, "no_end")}),
+    ("subject_revocation_keeps_named_retraction", "the same where the revocation names the retraction among its "
+     "last trusted rows: it stands, and m1 is retracted",
+     [H0, act("m1", "H0", subject_key_ids=["S"]), act("w1", "H0", target="m1", compose="retract", signer="S"),
+      keyend("k", "S", signer="S", names=("w1",))], {}, {"m1": (T, F, "W.retracted")}),
+    ("subject_key_evicted", "S2 evicts S by a concluded act of the person's own key roster, not naming the "
+     "retraction: it is cut, so it is not read",
+     [H0, act("m1", "H0", subject_key_ids=["S"]), act("w1", "H0", target="m1", compose="retract", signer="S"),
+      keyend("k", "S", signer="S2", concludes=True)], {}, {"m1": (T, T, "no_end")}),
+    ("subject_key_removed_by_a_stranger", "a removal of S's key signed by the co-member M is no act of S's own key "
+     "roster: it cuts nothing, and the retraction is read",
+     [H0, act("m1", "H0", subject_key_ids=["S"]), act("w1", "H0", target="m1", compose="retract", signer="S"),
+      keyend("k", "S", signer="M", concludes=True)], {}, {"m1": (T, F, "W.retracted")}),
+    ("subject_retraction_of_a_retraction", "S retracts m1, and then S and the author each retract S's retraction: "
+     "nothing is restored",
+     [H0, act("m1", "H0", subject_key_ids=["S"]), act("w1", "H0", target="m1", compose="retract", signer="S"),
+      act("w2", "H0", "w1", target="w1", compose="retract", signer="S"),
+      act("w3", "H0", "m1", target="w1", compose="retract")], {},
+     {"m1": (T, F, "W.retracted"), "w3": (T, T, "no_end")}),
+    ("subject_retraction_from_another_room", "S's retraction of m1 in room r2 is not read in m1's room",
+     [H0, G0, act("m1", "H0", subject_key_ids=["S"]),
+      act("w1", "G0", target="m1", compose="retract", signer="S", room="r2")], {}, {"m1": (T, T, "no_end")}),
 ]
 
 
@@ -1006,6 +1135,11 @@ def fixture():
             "roles": {"B": "a key of the member whose seat ends", "B2": "a second key of the same member",
                       "R": "the reader: its acknowledgements (`ack`) are its line",
                       "M": "a co-member: its rows are not this member's content and get no answer here",
+                      "S": "a person a row of the member names in `subject_key_ids`: its retraction of that row is "
+                           "read (rule 11); its rows get no answer here",
+                      "S2": "a second key of the person whose key is S",
+                      "A": "an affiliation's key: named in a row, its retraction is not read",
+                      "X": "a key a thief controls, of another person",
                       "count": "a counted row (a roster version, a removal, a row adding tips)"},
             "merge": "whose tips are read: count_first (the reference's default), union (the proposal's third "
                      "point read literally) or count_first_self_union; see `rules`. The Constitution rules which",

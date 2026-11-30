@@ -26,7 +26,9 @@ check_conferral_content.py: room content after a member's seat ends, where the e
                         than an end of its seat (E3.later_head): the reader's line bounds that, and the run
                         reports how often it happens
         retract_removes a retraction never puts a row into the room's content
-        co_member_inert a co-member's content row or retraction changes no answer of the member's
+        co_member_inert a co-member's content row or retraction changes no answer of the member's (no row these
+                        histories build names anyone in `subject_key_ids`: a named person's retraction, rule
+                        11 of conferral_content.py, is checked by the case table and its plants, not here)
         tips_grow       a counted row adding tips never takes a row out, and changes no count
         further_end     a further counted end takes a row out only by E3.later_head
         counted_alike   whether a row counts never depends on whose tips are read
@@ -45,7 +47,9 @@ check_conferral_content.py: room content after a member's seat ends, where the e
     and a `tips` row signed by the member that is read. And planted breaks in the reference (PLANTS,
     conferral_content.MUT), each caught by the case it names: a counted receipt read as a tip, the reader's line
     unread or not sibling-safe, a key removal unread, a cut row followed or a cut retraction read, the member's
-    own key removal voiding its end, and the rooms read as one.
+    own key removal voiding its end, and the rooms read as one; and for a person the row names (rule 11): its
+    retraction unread, an unnamed co-member's read, an affiliation's read, another key of the person read, its cut
+    retraction read, it unread once the room holds an end, and a retraction of it restoring the row.
 
     The node-local fallback (a row held before the end stays shown to that reader) is not part of the proposal.
     The run reports, over the case table, in how many cases two arrival orders of one set of rows show
@@ -152,6 +156,14 @@ PLANTS = [
     ("prev_walk_unread", "revocation_keeps_prev_chain"),       # a key removal keeps its causal past only
     ("walk_crosses_rooms", "revocation_walk_stays_in_room"),   # the removal's prev walk crosses rooms
     ("rooms_mixed", "tip_in_another_room"),                    # the rooms are read as one
+    # a person the row names (conferral_content.py rule 11)
+    ("subject_unread", "subject_retracts_peer_speech"),        # the person named does not retract
+    ("subject_unnamed_read", "subject_co_member_not_named"),   # any co-member retracts, named or not
+    ("subject_affiliation_read", "subject_affiliation_named"),  # an affiliation retracts a statement about itself
+    ("subject_by_person", "subject_second_key_not_named"),     # another key of the person named is read
+    ("subject_cut_read", "subject_retraction_cut_by_its_revocation"),   # a named person's cut retraction is read
+    ("subject_before_end_only", "subject_retracts_across_the_end"),     # not read once the room holds an end
+    ("subject_restores", "subject_retraction_of_a_retraction"),         # a retraction of it restores the row
 ]
 
 
