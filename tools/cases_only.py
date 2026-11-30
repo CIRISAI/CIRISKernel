@@ -54,6 +54,37 @@ elif which == "key_person":
             if got != c[w]:
                 bad += 1
                 print("DIFFERS %d %s %s: got %r, want %r" % (i, lname, c[0][:110], got, c[w]))
+elif which == "key_view":
+    import check_key_view as KV
+    i = -1
+    for name, rule, sr, kr, view, v, c in KV.CASES:
+        i += 1
+        if not lo <= i < hi:
+            continue
+        n += 1
+        gv, gc = KV.answer(rule, sr, kr, view)
+        if gc != c or (v is not None and gv != v):
+            bad += 1
+            print("DIFFERS %d CASES %s: got %s, want %s" % (i, name[:120], (sorted(gv) if gv else gv, gc),
+                                                          (sorted(v) if v else v, c)))
+    for name, sr, kr, view, probe, want in KV.LONE:
+        i += 1
+        if not lo <= i < hi:
+            continue
+        n += 1
+        got = KV.lone_answer(sr, kr, view, probe)
+        if got != want:
+            bad += 1
+            print("DIFFERS %d LONE %s: got %s, want %s" % (i, name[:120], got, want))
+    for name, rule, sr, kr, reader, probe, seat, want in KV.CUT:
+        i += 1
+        if not lo <= i < hi:
+            continue
+        n += 1
+        got = KV.cut_answer(rule, sr, kr, reader, probe, seat)[0]
+        if got != want:
+            bad += 1
+            print("DIFFERS %d CUT %s: got %s, want %s" % (i, name[:120], got, want))
 elif which == "attacks":
     import attacks as A
     tests = sorted(A.TESTS, key=lambda x: x[0])

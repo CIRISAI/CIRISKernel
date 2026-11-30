@@ -64,27 +64,30 @@ EROT = [KE.rec("qE", "E2", 1, None, names=("kE",), succ_of="E", at_old=1, typ="p
 # (name, rule, seat rows, key rows, key view on?, the voices of x (None: not a seat count's), x concluded)
 CASES = [
     ("a cosigned row: C, one cosigner, revoked itself after 2 (naming nothing); x signed at 3: C's voice drops, "
-     "A B D E F stay (five of seven, the admission's count: x concludes)", "seat",
+     "A B D E F stay (five of seven, more than the room's majority: x concludes)", "seat",
      CH.ROOM + [x_row("ABCDEF")], recs() + [KE.revoke("vC", "C", 2)], True, set("ABDEFZ"), True),
-    ("the same with five signers (A B C D E): C's voice drops and x is four of seven: concludes nothing", "seat",
-     CH.ROOM + [x_row("ABCDE")], recs() + [KE.revoke("vC", "C", 2)], True, set("ABDEZ"), False),
+    # x is counted under the room's protocol (majority; the rulings of 2026-11-30: its word, community_invite, is no
+    # input): four of seven admit, three do not, so each cut voice below decides
+    ("the same with four signers (A B C D): C's voice drops and x is three of seven, short of a majority: concludes "
+     "nothing", "seat",
+     CH.ROOM + [x_row("ABCD")], recs() + [KE.revoke("vC", "C", 2)], True, set("ABDZ"), False),
     ("a revocation that names x (C revoked after 9, x signed at 3, in its past): C's voice counts", "seat",
-     CH.ROOM + [x_row("ABCDE")], recs() + [KE.revoke("vC", "C", 9, names=("x",))], True, set("ABCDEZ"), True),
+     CH.ROOM + [x_row("ABCD")], recs() + [KE.revoke("vC", "C", 9, names=("x",))], True, set("ABCDZ"), True),
     ("a rotated key's late vote: D rotated to D2 at 1, the rotation naming D's record and not x: D's voice drops", "seat",
-     CH.ROOM + [x_row("ABCDE")], recs() + [KE.rec("qD", "D2", 1, None, names=("kD",), succ_of="D", at_old=1, typ="pseudonym")],
-     True, set("ABCEZ"), False),
+     CH.ROOM + [x_row("ABCD")], recs() + [KE.rec("qD", "D2", 1, None, names=("kD",), succ_of="D", at_old=1, typ="pseudonym")],
+     True, set("ABCZ"), False),
     ("an expired key's in-time vote: E's record ends at 4, x signed at 3 under it (no end row): E counts", "seat",
-     CH.ROOM + [x_row("ABCDE")], recs(E=4), True, set("ABCDEZ"), True),
+     CH.ROOM + [x_row("ABCE")], recs(E=4), True, set("ABCEZ"), True),
     ("the documented default, no key view (only for a caller with no key lane): C revoked late counts", "seat",
-     CH.ROOM + [x_row("ABCDE")], recs() + [KE.revoke("vC", "C", 2)], False, set("ABCDEZ"), True),
-    ("and with no key view the rotated D counts", "seat", CH.ROOM + [x_row("ABCDE")],
-     recs() + [KE.rec("qD", "D2", 1, None, names=("kD",), succ_of="D", at_old=1, typ="pseudonym")], False, set("ABCDEZ"), True),
+     CH.ROOM + [x_row("ABCD")], recs() + [KE.revoke("vC", "C", 2)], False, set("ABCDZ"), True),
+    ("and with no key view the rotated D counts", "seat", CH.ROOM + [x_row("ABCD")],
+     recs() + [KE.rec("qD", "D2", 1, None, names=("kD",), succ_of="D", at_old=1, typ="pseudonym")], False, set("ABCDZ"), True),
     ("a cosign row by C naming x (C's own row, signed at 3), C revoked late: that voice drops", "seat",
-     CH.ROOM + [CK.row("cC", "cosign", "C", ("aG",), of="x", at=3), x_row("ABDE", cites=("cC",))],
-     recs() + [KE.revoke("vC", "C", 2)], True, set("ABDEZ"), False),
+     CH.ROOM + [CK.row("cC", "cosign", "C", ("aG",), of="x", at=3), x_row("ABD", cites=("cC",))],
+     recs() + [KE.revoke("vC", "C", 2)], True, set("ABDZ"), False),
     ("and the same cosign row with no key view: C's cosign counts", "seat", CH.ROOM + [CK.row("cC", "cosign", "C", ("aG",), of="x", at=3),
-                                                                         x_row("ABDE", cites=("cC",))],
-     recs() + [KE.revoke("vC", "C", 2)], False, set("ABCDEZ"), True),
+                                                                         x_row("ABD", cites=("cC",))],
+     recs() + [KE.revoke("vC", "C", 2)], False, set("ABCDZ"), True),
     ("a revoked key's late window answer: h2 revoked itself (naming nothing) and its confirm c2 drops; the landing of "
      "'confirmed' (h1 and h2, two of three) is h1 alone: concludes nothing", "window", halt_rows(),
      HKEYS + [KE.revoke("v2", "h2", 0)], True, None, False),
@@ -130,13 +133,15 @@ def rack(i, k, names=("x",)):
     return CK.row(i, "ack", k, tuple(names), of="x")
 
 
-X5 = x_row("ABCDE")                                   # needs five of seven (community_invite)
+# x needs four of seven (the room's protocol, majority; its stated community_invite is no input). Its finality reads
+# the policy the row states (seat.final_by_ack, as the crate): t = 5 of 7 (more than two thirds)
+X5 = x_row("ABCD")
 REC3 = [rack("rF", "F"), rack("rG", "G"), rack("rA", "A")]   # n - t + 1 = 7 - 5 + 1 = 3 receipts: final
 QC0 = KE.rec("qC", "C2", 1, None, names=("kC",), succ_of="C", at_old=1, typ="pseudonym")   # holds no old rows
 QCX = KE.rec("qC", "C2", 4, None, names=("kC", "x"), succ_of="C", at_old=4, typ="pseudonym")  # holds x
-X0 = x_row("ABCDE", at=0)
-XS = x_row("ABCDE", at=3)
-XL = x_row("ABCDE", at=3, cites=("vC",))              # signed at 3, its past holding C's revocation: a late vote
+X0 = x_row("ABCD", at=0)
+XS = x_row("ABCD", at=3)
+XL = x_row("ABCD", at=3, cites=("vC",))              # signed at 3, its past holding C's revocation: a late vote
 VC2 = KE.revoke("vC", "C", 2, names=("kC",))
 KT = KE.rec("kT", "T", 0, None, typ="pseudonym")
 QT0 = KE.rec("qT", "T", 1, None, names=("kC",), succ_of="C", at_old=1, typ="pseudonym")
@@ -174,7 +179,7 @@ def XP(extra):
 
 
 CC = CK.row("cC", "cosign", "C", ("aG",), of="x", at=3)
-XCC = x_row("ABDE", at=3, cites=("cC",))
+XCC = x_row("ABD", at=3, cites=("cC",))
 RXV = [rack("rF", "F", ("x", "vC")), rack("rG", "G", ("x", "vC")), rack("rA", "A", ("x", "vC"))]
 
 CUT = [
@@ -271,7 +276,7 @@ CUT = [
      "member: x2 concludes nothing", "seat", SP + HROOM + [XP(("aC",))], recs(), None, "xp", None, True),
     ("and with the eviction in its past", "seat", SP + [EVC] + HROOM + [XP(("eC",))], recs(), None, "xp", None, False),
     # r92 T2: clean reads every voice of the count: the signers of named cosign rows too
-    ("N3a: C's late cosign row of x (at 3, outside C's revocation's past), no receipts: C's voice cut, x (A B D E and "
+    ("N3a: C's late cosign row of x (at 3, outside C's revocation's past), no receipts: C's voice cut, x (A B D and "
      "C) concludes nothing", "seat", CH.ROOM + recs() + [VC2, CC, XCC], [], None, "x", None, False),
     ("N3b: with receipts by F, G and A each holding the revocation: C is a voice of x through its cosign row, so none is "
      "clean: not final, x concludes nothing", "seat", CH.ROOM + recs() + [VC2, CC, XCC] + RXV, [], None, "x", None, False),
