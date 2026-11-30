@@ -36,41 +36,42 @@ Where the pinned text (v1.0-rc23-pre2) backs each clause:
         binding in the genesis bundle carries, and it moves only by `transport:canonical_rebind`", CC 3.3.6.2,
         part_3 line 2003; bundle verification "never [checks] its age", part_5 line 794
 
-How this reference reads the rule (each point the statement leaves open is marked OPEN, with the reading taken):
+How this reference reads the rule. Points 1 to 8 carry the Constitution's rulings of 2026-11-30 on the eight
+points the statement left open (Q1 to Q8): six as first read here (Q1, Q2, Q3, Q5, Q6, Q8), two sharpened (Q4,
+Q7). Each is marked "ruled 2026-11-30".
 
-1. The rows read are the node key's own: kind `route` (a binding) or `supersedes` (a binding that supersedes
-   `target`), signed by the node key and binding the node key (`of`). A row of the key signed by another key, or
-   a row the key signs binding another key, is not read (CC 5.3.3.10 E1 step 7). OPEN Q4: CC 3.3.6.2 admits the
-   occurrence "when attesting_key_id == identity_key_id (or a current occurrence of it)"; a binding signed by
-   another occurrence of the identity is not read here.
-2. REPLACED: a binding of the key that is in the past of another binding of the key (that row names it,
-   directly or through other rows) is replaced. A supersession's target is in its past (it names it), so a
-   supersession replaces its target; and a row that names both rows of a contest replaces both, so "none is in
-   force until a row names both" holds. OPEN Q1 and Q2: the statement names `supersedes` as what replaces, and
-   is silent on a later binding that names an earlier one without superseding it. This reference takes the
-   later one as replacing it (the qualifier "neither of which has the other in its past" is otherwise idle,
-   and "a row names both" otherwise settles nothing). `reading="supersedes_only"` is the literal alternative
-   (only a supersession's target, or the rows named by a binding that names two or more of the key's bindings,
-   are replaced); check_route_row.py reports how often the two differ. Only the node key signs these rows, so
-   neither reading lets another key move the route.
-   A binding that is itself withdrawn or past its end still replaces what it names: a withdrawal reaches
-   forward only, and what the withdrawn row did stands (CC 2.4.1.1). OPEN Q5.
-3. GONE: a binding with an admitted withdrawal (`withdraws`, `target`) held is gone. Admitted: signed by the
-   binding's signer (rule 1; the node key is also the row's subject, rule 2), or one the caller says concludes
-   (`concludes`: an eviction landed under the self roster's count, a delegate under rule 4). Any other
-   withdrawal is not read. A withdrawal of a withdrawal restores nothing. OPEN Q3: who besides the node key.
+1. The rows read are the node key's own bindings: kind `route` (a binding) or `supersedes` (a binding that
+   supersedes `target`) that binds the node key (`of`) and carries the node key's own statement among its voices
+   (`voices`: every key whose verified statement is on the row, the signer included). Q4, ruled 2026-11-30: a
+   binding of K is read only where K's own statement is on it (CC 3.2, part_3 line 1124: "a remote party cannot
+   sign a binding onto an unclaimed node's `key_id`"; the occurrence's second voice is the occurrence key's own
+   statement, part_2 line 1107, part_3 line 1957). So a binding signed alone by another occurrence of the same
+   identity binds nothing for K, and one that also carries K's statement is K's binding. A row K signs binding
+   another key is not K's route (CC 5.3.3.10 E1 step 7).
+2. REPLACED: a binding of the key that is in the past of another binding of the key (that row names it, directly
+   or through other rows) is replaced, and no instant decides. A supersession names its target, so it replaces
+   it; a row that names both rows of a contest replaces both, which is "until a row names both". Q1 and Q2, ruled
+   2026-11-30: by causal past, no `supersedes` needed (CC 3.1.11, part_3 line 849: "a row replaces every row of
+   the group that it has in its causal past, and no instant decides"). A binding that is itself withdrawn or past
+   its end still replaces what it names: a withdrawal reaches forward only (CC 2.4.1.1). Q5, ruled 2026-11-30.
+3. GONE: a binding with an admitted withdrawal (`withdraws`, `target`) held is gone. Admitted: signed by a voice
+   of the binding (its signer, rule 1; the node key, its subject, rule 2), or one the caller says concludes
+   (`concludes`: an eviction landed under the self roster's count, a delegate under rule 4). Any other withdrawal
+   is not read. A withdrawal of a withdrawal restores nothing. Q3, ruled 2026-11-30.
 4. A binding past its own stated end (`expired`: its `valid_until` at or before the caller's present, CC 3.3.6.2
-   (3)) is never in force and contests nothing. OPEN Q6: the statement does not name it.
-5. ENDED KEY: where the caller says the node key has ended (`key_live=False`, the key_end answer), its rows
-   lapse and none is in force. OPEN Q7.
+   (3)) is never in force and contests nothing. Q6, ruled 2026-11-30.
+5. THE KEY'S END, from the key lane (`key_state`): `live`; `lapsed` (its records' `valid_until` passed, and no
+   revocation): its rows lapse and none is in force, except a pinned seat (the bundle names the row, so it does
+   not lapse, CC 2.4.1.1, part_2 line 411); `revoked` (its own revocation, which alone makes an end final,
+   CC 2.4.1.1, part_2 line 413): none, pinned or not. Q7, ruled 2026-11-30.
 6. Over what remains unreplaced: none is NONE, exactly one is IN FORCE, two or more are CONTESTED (they are then
    pairwise concurrent: a pair with one in the other's past has one replaced).
-7. PINNED: where the caller passes the row the bundle in force cites for this seat, that row is the answer
-   whatever else is held (PINNED), not read against its age, its supersessions, its withdrawal or the key's end.
-   Not held, the answer waits for it (UNDECIDED). A cited row that is not a binding of the key signed by it is
-   NONE (bundle verification refuses such a bundle, CC 5.3.4). OPEN Q8: a counted
-   `transport:canonical_rebind` moves a seat's pair (CC 3.3.6.2); this reference does not read re-binds, and a
-   caller passes the row in force by the bundle.
+7. PINNED: where the caller passes the row in force for this seat, that row is the answer whatever else is held
+   (PINNED), not read against its age, its supersessions or its withdrawal. Not held, the answer waits for it
+   (UNDECIDED). A cited row that is not a binding of the key is NONE (bundle verification refuses such a bundle,
+   CC 5.3.4). Q8, ruled 2026-11-30: the caller passes the binding the bundle in force cites, replaced by the
+   newest `transport:canonical_rebind` that concluded over that bundle's holders; this reference reads no
+   re-bind (on the kernel's 0.5.3 list).
 8. UNDECIDED: where the caller's past cannot tell whether a binding is in another's past, the answer waits on
    the row it names. A binding a held row names directly is read from the row and never asked of the past.
 
@@ -90,16 +91,18 @@ BINDS = ("route", "supersedes")
 MUT = set()          # planted breaks, switched on by check_route_row.py (PLANTS)
 
 
-def row(id, kind, signer=N, of=None, target=None, names=(), expired=False, concludes=False):
+def row(id, kind, signer=N, of=None, target=None, names=(), expired=False, concludes=False, cosigners=()):
     """A row as the reference reads it. A binding binds `of` (its signer's own key by default); a supersession
-    and a withdrawal name their target."""
+    and a withdrawal name their target. `voices`: the signer and each cosigner (a further verified statement
+    over the same payload)."""
     names = tuple(names)
     if target is not None and target not in names:
         names = (target,) + names
     if of is None and kind in BINDS:
         of = signer
+    voices = [signer] + [k for k in cosigners if k != signer]
     return {"id": id, "kind": kind, "signer": signer, "of": of, "target": target, "names": list(names),
-            "expired": expired, "concludes": concludes}
+            "expired": expired, "concludes": concludes, "voices": voices}
 
 
 def route(id, names=(), **kw):
@@ -153,24 +156,32 @@ def past_of(rows, hidden=None):
     return in_past
 
 
+KEY_STATES = ("live", "lapsed", "revoked")
+
+
 def binds(r, key):
-    """A binding of the key: a route row or a supersession, signed by the key, binding the key."""
+    """A binding of the key: a route row or a supersession binding the key, with the key's own statement on it."""
     if r["kind"] not in BINDS:
         return False
-    if "foreign_read" in MUT:                               # MUTATION: a row of the key signed by another key binds
+    if "foreign_read" in MUT:                               # MUTATION: a row of the key without its statement binds
         return r["of"] == key
-    return r["signer"] == key and r["of"] == key
+    if "cosigner_unread" in MUT:                            # MUTATION: only the signer's statement is read
+        return r["signer"] == key and r["of"] == key
+    return key in r["voices"] and r["of"] == key
 
 
-def answer(rows, key=N, key_live=True, pinned=None, past=None, reading="past"):
+def answer(rows, key=N, key_state="live", pinned=None, past=None):
     """The route row in force for `key` over `rows` (module docstring, points 1 to 8)."""
+    assert key_state in KEY_STATES, key_state
     held = {r["id"]: r for r in rows}
+    if key_state == "revoked" and "revocation_as_lapse" not in MUT:   # MUTATION: a revocation read as a lapse
+        return ("none",)
     if pinned is not None and "pinned_unread" not in MUT:   # MUTATION pinned_unread: the bundle's row not read
         p = held.get(pinned)
         if p is None:
             return ("undecided", pinned)
         return ("pinned", pinned) if binds(p, key) else ("none",)
-    if not key_live and "key_end_unread" not in MUT:        # MUTATION key_end_unread
+    if key_state != "live" and "key_end_unread" not in MUT:  # MUTATION key_end_unread
         return ("none",)
     past = past or past_of(rows)
     bs = [r for r in rows if binds(r, key)]
@@ -182,7 +193,7 @@ def answer(rows, key=N, key_live=True, pinned=None, past=None, reading="past"):
             return False
         if "withdraw_any" in MUT:                           # MUTATION: any withdrawal is read
             return True
-        return w["signer"] == t["signer"] or (w["concludes"] and "concludes_unread" not in MUT)
+        return w["signer"] in t["voices"] or (w["concludes"] and "concludes_unread" not in MUT)
     gone = {w["target"] for w in rows if w["kind"] == "withdraws" and admitted(w)}
     if "withdrawn_stands" in MUT:                           # MUTATION: a withdrawal takes nothing out
         gone = set()
@@ -190,7 +201,7 @@ def answer(rows, key=N, key_live=True, pinned=None, past=None, reading="past"):
     def named(u, v):
         if u["id"] in v["names"]:
             return True
-        if "past_unread" in MUT or reading == "supersedes_only":
+        if "past_unread" in MUT:
             return False
         return past(u["id"], v["id"])
 
@@ -198,12 +209,6 @@ def answer(rows, key=N, key_live=True, pinned=None, past=None, reading="past"):
         need = None
         for v in bs:
             if v["id"] == u["id"]:
-                continue
-            if reading == "supersedes_only":
-                if v["kind"] == "supersedes" and v["target"] == u["id"]:
-                    return True
-                if u["id"] in v["names"] and sum(1 for n in v["names"] if n in by) >= 2:
-                    return True
                 continue
             if "past_unread" in MUT and not (v["kind"] == "supersedes" and v["target"] == u["id"]):
                 # MUTATION past_unread: only a supersession's target is replaced
@@ -258,14 +263,23 @@ CASES = [
      [route(A), route(B), sup(C, A, (B,))], {}, ("in_force", C)),
     ("half_settled", "a supersession of one of two: the other and it contest",
      [route(A), route(B), sup(C, A)], {}, ("contested", [B, C])),
-    ("later_names_earlier", "a later binding naming an earlier one without supersedes replaces it (Q1, Q2)",
+    ("later_names_earlier", "a later binding naming an earlier one without supersedes replaces it (Q2, ruled "
+     "2026-11-30: by causal past, CC 3.1.11)",
      [route(A), route(B, (A,))], {}, ("in_force", B)),
     ("replaced_through_another_row", "an earlier binding in a later one's past through another row is replaced",
      [route(A), other(D, (A,)), route(B, (D,))], {}, ("in_force", B)),
     ("contest_one_withdrawn", "a contest with one withdrawn: the other is in force",
      [route(A), route(B), wd(D, B)], {}, ("in_force", A)),
-    ("other_signer_route", "a binding of the key signed by another key is not read (CC 5.3.3.10 E1 step 7; Q4)",
-     [route(A, signer=X, of=N)], {}, ("none",)),
+    ("other_signer_route", "a binding of the key without the key's own statement is not read (Q4, ruled "
+     "2026-11-30)", [route(A, signer=X, of=N)], {}, ("none",)),
+    ("other_occurrence_alone", "a supersession signed alone by another occurrence of the same identity binds "
+     "nothing for the key (Q4, ruled 2026-11-30: CC 3.2, a remote party cannot sign a binding onto the key)",
+     [route(A), sup(B, A, signer=X, of=N)], {}, ("in_force", A)),
+    ("cosigned_by_the_node", "a binding another occurrence signs and the key's own statement is on is the key's "
+     "(Q4, ruled 2026-11-30: the occurrence key's own statement is the second voice)",
+     [route(A), sup(B, A, signer=X, of=N, cosigners=(N,))], {}, ("in_force", B)),
+    ("withdrawn_by_a_voice", "a withdrawal by the binding's signer, another occurrence, takes it out (rule 1)",
+     [route(A, signer=X, of=N, cosigners=(N,)), wd(D, A, signer=X)], {}, ("none",)),
     ("other_signer_supersedes", "another key's supersession replaces nothing",
      [route(A), sup(B, A, signer=X, of=N)], {}, ("in_force", A)),
     ("other_signer_withdraws", "another key's withdrawal, not said to conclude, is not read (Q3)",
@@ -279,16 +293,21 @@ CASES = [
      [route(A), sup(B, A, expired=True)], {}, ("none",)),
     ("expired_contestant", "a binding past its end contests nothing", [route(A), route(B, expired=True)], {},
      ("in_force", A)),
-    ("key_ended", "the node key ended: its rows lapse, none (Q7)", [route(A)], {"key_live": False}, ("none",)),
+    ("key_lapsed", "the node key's records lapsed: its rows lapse, none (Q7, ruled 2026-11-30)", [route(A)],
+     {"key_state": "lapsed"}, ("none",)),
+    ("key_revoked", "the node key revoked itself: none (Q7, ruled 2026-11-30)", [route(A)],
+     {"key_state": "revoked"}, ("none",)),
     ("pinned_held", "a pinned seat: the bundle's row, whatever else is held",
      [route(A), sup(B, A), route(C)], {"pinned": A}, ("pinned", A)),
     ("pinned_withdrawn", "a pinned seat's row withdrawn by the seat: still the bundle's",
      [route(A), wd(D, A)], {"pinned": A}, ("pinned", A)),
     ("pinned_not_held", "the bundle's row not held: wait for it", [route(B)], {"pinned": A}, ("undecided", A)),
-    ("pinned_foreign", "the bundle cites a row that is not the seat's own binding: none",
+    ("pinned_foreign", "the bundle cites a row without the seat's own statement: none",
      [route(A, signer=X, of=N)], {"pinned": A}, ("none",)),
-    ("pinned_key_ended", "a pinned seat's row is named by the bundle, so it does not lapse",
-     [route(A)], {"key_live": False, "pinned": A}, ("pinned", A)),
+    ("pinned_key_lapsed", "a pinned seat's row is named by the bundle, so it does not lapse (Q7, ruled "
+     "2026-11-30)", [route(A)], {"key_state": "lapsed", "pinned": A}, ("pinned", A)),
+    ("pinned_key_revoked", "a pinned seat's key revoked itself: none, the revocation is final (Q7, ruled "
+     "2026-11-30)", [route(A)], {"key_state": "revoked", "pinned": A}, ("none",)),
     ("pinned_expired", "bundle verification never reads a seeded row's age", [route(A, expired=True)],
      {"pinned": A}, ("pinned", A)),
     ("withdrawal_of_withdrawal", "a withdrawal of a withdrawal restores nothing",
@@ -347,17 +366,19 @@ def fixture():
     for name, about, rows, params, want in CASES:
         rev = [r["id"] for r in reversed(rows)]
         cases.append({"name": name, "about": about, "rows": rows, "key": N,
-                      "key_live": params.get("key_live", True), "pinned": params.get("pinned"),
+                      "key_state": params.get("key_state", "live"), "pinned": params.get("pinned"),
                       "orders": [rev], "answer": enc_answer(answer(rows, **params))})
     return {"about": "the route row in force for a node key (CC 3.3.6.2, CC 5.3.4): the rule as the "
-                     "Constitution's maintainer stated it on 2026-11-29, with the readings this reference takes "
-                     "where it is open (route_row.py, Q1 to Q8). Generated from models/causal_kernel/route_row.py; "
+                     "Constitution's maintainer stated it on 2026-11-29, with the Constitution's rulings of "
+                     "2026-11-30 on Q1 to Q8 (route_row.py). Generated from models/causal_kernel/route_row.py; "
                      "checked by check_route_row.py",
             "roles": {N: "the node key asked about", X: "another key"},
             "row": "kind route | supersedes | withdraws | other; signer; of (the key a binding binds); target (a "
                    "supersession's or a withdrawal's); names (every row it names, the target among them); expired "
                    "(past its own valid_until at the caller's present); concludes (a withdrawal by another key "
-                   "that the caller says is admitted)",
+                   "that the caller says is admitted); voices (the signer and every cosigner: each key whose "
+                   "verified statement is on the row)",
+            "key_state": "live | lapsed (its records' valid_until passed) | revoked (its own revocation)",
             "answer": "kind in_force | contested | none | pinned | undecided, with its ids",
             "cases": cases}
 

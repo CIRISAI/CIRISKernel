@@ -3,20 +3,30 @@
 ## [Unreleased]
 
 **Added: the route row in force for a node key** (`route`, additive; CC 3.3.6.2, CC 5.3.4). `route::in_force(rows,
-key, key_live, pinned, past)` gives which of a node key's own `transport_destination` bindings is in force:
-`InForce(id)`, `Contested(ids)`, `None`, `Pinned(id)` (a seat's binding, the one the bundle in force cites, whatever
-else is held) or `Undecided(id)` (the row to fetch). A row is presented through `route::RouteRow` (id, signer, `of`
-the key it binds, `kind` `Route` / `Supersedes(target)` / `Withdraws(target)` / `Other`, `names`, `expired`,
-`concludes`); the past through `conferral::Past`. The rule is the Constitution's maintainer's statement of
-2026-11-29, quoted in the module's doc; there is no model of it in the Constitution, and eight points it leaves open
-are read conservatively and listed in ADOPTING.md ("The route row in force for a node key", Q1 to Q8), none ruled.
-The reading that matters most (Q2): a binding in the past of another binding of the key is replaced by it, as a
-supersession's target is; so a binding that names both rows of a contest settles it. Reference
-`models/causal_kernel/route_row.py` (34 cases), checked by `check_route_row.py` over every history of up to three
-rows (shape, foreign rows inert, the greatest binding in force, a binding naming all settles, no revival, a pinned
-seat, an ended key, a past that cannot tell) with ten plants in the reference; fixtures `route_row.json` and
-`route_row_worlds.json`, replayed by `tests/route.rs` (four conformance runs); eleven crate plants. WIRE_MAP
-section 7.14 maps the wire fields (the eviction-as-withdrawal and a person's device binding GUESSED).
+key, key_state, pinned, past)` gives which of a node key's own `transport_destination` bindings is in force:
+`InForce(id)`, `Contested(ids)`, `None`, `Pinned(id)` (a seat's binding in force, whatever else is held) or
+`Undecided(id)` (the row to fetch). A row is presented through `route::RouteRow` (id, signer, `voices` every key
+whose statement is on it, `of` the key it binds, `kind` `Route` / `Supersedes(target)` / `Withdraws(target)` /
+`Other`, `names`, `expired`, `concludes`); the key's end through `route::KeyState` (`Live`, `Lapsed`, `Revoked`); the
+past through `conferral::Past`. The rule is the Constitution's maintainer's statement of 2026-11-29, quoted in the
+module's doc, with the Constitution's rulings of 2026-11-30 on the eight points it left open (ADOPTING.md, "The route
+row in force for a node key", Q1 to Q8):
+- a binding in the past of another binding of the key is replaced by it, as a supersession's target is, and no
+  instant decides (Q2, CC 3.1.11); so a binding that names both rows of a contest settles it (Q1);
+- a binding of K is read only where K's own statement is among its voices (Q4, CC 3.2): one signed alone by another
+  occurrence of the same identity binds nothing for K;
+- a key ended by its own revocation has no route, pinned or not; one whose records lapsed has none except a pinned
+  seat (Q7);
+- `pinned` is the binding the bundle in force cites, replaced by the newest `transport:canonical_rebind` concluded
+  over that bundle's holders: the caller's duty, the crate reading the re-bind is on the 0.5.3 list (Q8);
+- a withdrawal by a voice of the binding or one the caller says concludes takes it out (Q3); a withdrawn or ended
+  supersession still replaces its target (Q5); a binding past its `valid_until` is not in force (Q6).
+
+Reference `models/causal_kernel/route_row.py` (39 cases), checked by `check_route_row.py` over every history of up to
+three rows, 4,651 (shape, foreign rows inert, the greatest binding in force, a binding naming all settles, no
+revival, a pinned seat under each key state, an ended key, a past that cannot tell) with twelve plants in the
+reference; fixtures `route_row.json` and `route_row_worlds.json`, replayed by `tests/route.rs` (four conformance runs);
+thirteen crate plants. WIRE_MAP section 7.14 maps the wire fields (the eviction-as-withdrawal GUESSED).
 
 ## [0.5.1]
 

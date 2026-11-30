@@ -4,7 +4,7 @@
 //! gives; then a pinned seat and an ended key over every history, and what a past that cannot tell does.
 
 mod common;
-use ciris_kernel::route::{in_force, Answer, Kind, RouteRow};
+use ciris_kernel::route::{in_force, Answer, KeyState, Kind, RouteRow};
 use common::*;
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -26,6 +26,7 @@ struct RRow {
     names: Vec<String>,
     expired: bool,
     concludes: bool,
+    voices: Vec<String>,
 }
 
 impl RouteRow for RRow {
@@ -36,6 +37,9 @@ impl RouteRow for RRow {
     }
     fn signer(&self) -> &String {
         &self.signer
+    }
+    fn voices(&self) -> &[String] {
+        &self.voices
     }
     fn of(&self) -> Option<&String> {
         self.of.as_ref()
@@ -76,6 +80,7 @@ fn row(j: &J) -> RRow {
         names: j.at("names").strs(),
         expired: j.at("expired").b(),
         concludes: j.at("concludes").b(),
+        voices: j.at("voices").strs(),
     }
 }
 
@@ -101,9 +106,9 @@ fn in_past(by: &BTreeMap<&str, &RRow>, hidden: Option<&str>, a: &str, b: &str) -
     need.map_or(Ok(false), Err)
 }
 
-fn run(rows: &[&RRow], key_live: bool, pinned: Option<&String>, hidden: Option<&str>) -> Answer<String> {
+fn run(rows: &[&RRow], key: KeyState, pinned: Option<&String>, hidden: Option<&str>) -> Answer<String> {
     let by: BTreeMap<&str, &RRow> = rows.iter().map(|r| (r.id.as_str(), *r)).collect();
-    in_force(rows, &"N".to_string(), key_live, pinned, &|a: &String, b: &String| in_past(&by, hidden, a, b))
+    in_force(rows, &"N".to_string(), key, pinned, &|a: &String, b: &String| in_past(&by, hidden, a, b))
 }
 
 /// An answer as the fixture writes it: its kind and its ids.
@@ -114,6 +119,15 @@ fn enc(a: &Answer<String>) -> (String, Vec<String>) {
         Answer::None => vec![],
     };
     (a.as_str().to_string(), ids)
+}
+
+fn state(s: &str) -> KeyState {
+    match s {
+        "live" => KeyState::Live,
+        "lapsed" => KeyState::Lapsed,
+        "revoked" => KeyState::Revoked,
+        k => panic!("key state {k}"),
+    }
 }
 
 fn want(j: &J) -> (String, Vec<String>) {
@@ -132,7 +146,7 @@ fn case_table() {
         assert_eq!(c.at("key").s(), "N");
         let rows: Vec<RRow> = c.at("rows").arr().iter().map(row).collect();
         let by: BTreeMap<&str, &RRow> = rows.iter().map(|r| (r.id.as_str(), r)).collect();
-        let key_live = c.at("key_live").b();
+        let key = state(c.at("key_state").s());
         let pinned = c.at("pinned").opt_s();
         let w = want(c.at("answer"));
         let mut lists: Vec<Vec<&RRow>> = vec![rows.iter().collect(), rows.iter().rev().collect()];
@@ -141,7 +155,7 @@ fn case_table() {
         }
         for list in lists {
             n += 1;
-            let got = enc(&run(&list, key_live, pinned.as_ref(), None));
+            let got = enc(&run(&list, key, pinned.as_ref(), None));
             if got != w {
                 bad += 1;
                 eprintln!("{}: got {got:?}, want {w:?}", c.at("name").s());
@@ -160,7 +174,7 @@ fn histories() {
         let want = want(w.at("answer"));
         for list in [rows.iter().collect::<Vec<_>>(), rows.iter().rev().collect()] {
             n += 1;
-            let got = enc(&run(&list, true, None, None));
+            let got = enc(&run(&list, KeyState::Live, None, None));
             if got != want {
                 bad += 1;
                 if bad <= 5 {
@@ -173,24 +187,27 @@ fn histories() {
     assert_eq!(bad, 0);
 }
 
-/// A pinned seat's binding is the bundle's row whatever else is held, and an ended key's rows lapse: over every
-/// history, with each binding of N signed by N pinned (the key live and ended), and with the key ended unpinned.
+/// A pinned seat's binding is the bundle's row whatever else is held, a lapsed key's rows lapse, and a revoked key
+/// has no route, pinned or not (Q7, ruled 2026-11-30): over every history, with each binding of a row pinned under
+/// each key state, and with the key lapsed and revoked unpinned.
 #[test]
 fn a_pinned_seat_and_an_ended_key() {
     let fx = fixture("route_row_worlds.json");
     let (mut n, mut bad) = (0, 0);
     for (rows, _) in worlds(&fx) {
         let list: Vec<&RRow> = rows.iter().collect();
-        n += 1;
-        if run(&list, false, None, None) != Answer::None {
-            bad += 1;
+        for st in [KeyState::Lapsed, KeyState::Revoked] {
+            n += 1;
+            if run(&list, st, None, None) != Answer::None {
+                bad += 1;
+            }
         }
         for p in rows.iter().filter(|r| matches!(r.kind, K::Route | K::Supersedes)) {
-            let binds = p.signer == "N" && p.of.as_deref() == Some("N");
-            for live in [true, false] {
+            let binds = p.voices.iter().any(|k| k.as_str() == "N") && p.of.as_deref() == Some("N");
+            for st in [KeyState::Live, KeyState::Lapsed, KeyState::Revoked] {
                 n += 1;
-                let got = run(&list, live, Some(&p.id), None);
-                let want = if binds { Answer::Pinned(p.id.clone()) } else { Answer::None };
+                let got = run(&list, st, Some(&p.id), None);
+                let want = if binds && st != KeyState::Revoked { Answer::Pinned(p.id.clone()) } else { Answer::None };
                 if got != want {
                     bad += 1;
                     eprintln!("pinned {}: got {got:?}, want {want:?}, rows {rows:?}", p.id);
@@ -199,7 +216,7 @@ fn a_pinned_seat_and_an_ended_key() {
         }
         // the bundle's row not held: wait for it
         n += 1;
-        if run(&list, true, Some(&"Z".to_string()), None) != Answer::Undecided("Z".to_string()) {
+        if run(&list, KeyState::Live, Some(&"Z".to_string()), None) != Answer::Undecided("Z".to_string()) {
             bad += 1;
         }
     }
@@ -216,7 +233,7 @@ fn a_past_that_cannot_tell() {
     for (rows, _) in worlds(&fx) {
         for h in &rows {
             let held: Vec<&RRow> = rows.iter().filter(|r| r.id != h.id).collect();
-            let (dark, plain) = (run(&held, true, None, Some(&h.id)), run(&held, true, None, None));
+            let (dark, plain) = (run(&held, KeyState::Live, None, Some(&h.id)), run(&held, KeyState::Live, None, None));
             n += 1;
             if matches!(&dark, Answer::Undecided(i) if *i == h.id) {
                 undecided += 1;

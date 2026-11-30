@@ -8,12 +8,14 @@ check_route_row.py: the route row in force for a node key (route_row.py; CC 3.3.
                  the answer the fixture states (kernel_fixtures.py --check compares the bytes)
     every world  every history to a bound (`--rows N`, default 3), built row by row, every row naming only earlier
                  rows (every subset of them, a target among them): a binding of N by N (live, or past its end),
-                 a binding of N signed by X, a binding of X signed by N, a supersession by N or by X, a withdrawal
-                 by N, by X, or by X said to conclude, and another row by N. Every history is compared:
+                 a binding of N signed by X alone, one signed by X with N's statement on it, a binding of X
+                 signed by N, a supersession by N, by X alone or by X with N's statement, a withdrawal by N, by X,
+                 or by X said to conclude, and another row by N. Every history is compared:
 
-        shape           in_force and contested name held bindings of N signed by N, not withdrawn and not past
-                        their end; a contested set has two or more, pairwise concurrent
-        foreign_inert   taking out every row signed by X, but a withdrawal by X said to conclude, changes nothing
+        shape           in_force and contested name held bindings of N with N's statement on them, not
+                        withdrawn and not past their end; a contested set has two or more, pairwise concurrent
+        foreign_inert   taking out every row without N's statement, but a withdrawal by a binding's voice or
+                        one said to conclude, changes nothing
                         (the causal past stays what the rows name: a row of X between two of N's still orders them)
         one_in_force    where no binding is withdrawn or past its end, the answer is in force exactly where the
                         bindings of N by N have one greatest among them in the causal past, and it is that one
@@ -21,14 +23,12 @@ check_route_row.py: the route row in force for a node key (route_row.py; CC 3.3.
         no_revival      no further row puts in force, or into a contest, a binding that was in the past of a
                         binding of N, or withdrawn
         withdraw_only_takes  a further withdrawal by N leaves in force only a row that was in force or contested
-        pinned_wins     with any held binding of N by N pinned, the answer is that row, whatever else is held
-        key_end         with the node key ended, none (and pinned as above)
+        pinned_wins     with any held binding of N pinned, the answer is that row, whatever else is held, the key
+                        live or lapsed; with the key revoked, none
+        key_end         with the node key lapsed or revoked and nothing pinned, none
         undecided_sound with any one row not held and the past unable to tell through it, the answer is
                         undecided naming that row, or the answer over the rows held with a past that stops there;
                         the run reports how often it is undecided
-
-    The reading the reference takes (route_row.py, point 2: a later binding replaces what is in its past) is
-    compared with the literal one (`supersedes_only`): the run reports in how many histories they differ.
 
     Plants in the reference (PLANTS, route_row.MUT), each caught by the case it names.
 
@@ -52,7 +52,9 @@ FIXTURE = os.path.join(ROOT, "crates", "ciris-kernel", "tests", "fixtures", "rou
 PLANTS = [
     ("foreign_read", "other_signer_route"),            # a binding of N signed by X is read
     ("pinned_unread", "pinned_held"),                  # the bundle's row is not read
-    ("key_end_unread", "key_ended"),                   # an ended key's binding is in force
+    ("key_end_unread", "key_lapsed"),                  # a lapsed key's binding is in force
+    ("revocation_as_lapse", "pinned_key_revoked"),     # a revoked key's pinned seat stands
+    ("cosigner_unread", "cosigned_by_the_node"),       # only the signer's statement is read
     ("withdraw_any", "other_signer_withdraws"),        # any withdrawal takes a binding out
     ("concludes_unread", "eviction_withdraws"),        # a concluded withdrawal by another key is not read
     ("withdrawn_stands", "withdrawn_only"),            # a withdrawal takes nothing out
@@ -77,12 +79,14 @@ def choices(prev):
         out.append(lambda i, s=s: RR.route(i, s))
         out.append(lambda i, s=s: RR.route(i, s, expired=True))
         out.append(lambda i, s=s: RR.route(i, s, signer=X, of=N))
+        out.append(lambda i, s=s: RR.route(i, s, signer=X, of=N, cosigners=(N,)))
         out.append(lambda i, s=s: RR.route(i, s, of=X))
         out.append(lambda i, s=s: RR.other(i, s))
         for t in s:
             rest = tuple(x for x in s if x != t)
             out.append(lambda i, t=t, rest=rest: RR.sup(i, t, rest))
             out.append(lambda i, t=t, rest=rest: RR.sup(i, t, rest, signer=X, of=N))
+            out.append(lambda i, t=t, rest=rest: RR.sup(i, t, rest, signer=X, of=N, cosigners=(N,)))
             if not rest:
                 out.append(lambda i, t=t: RR.wd(i, t))
                 out.append(lambda i, t=t: RR.wd(i, t, signer=X))
@@ -102,7 +106,7 @@ def histories(max_rows):
 
 
 def is_binding(r):
-    return r["kind"] in RR.BINDS and r["signer"] == N and r["of"] == N
+    return r["kind"] in RR.BINDS and N in r["voices"] and r["of"] == N
 
 
 class Run:
@@ -110,7 +114,6 @@ class Run:
         self.bad = {}
         self.worlds = 0
         self.undecided = 0
-        self.differ = 0
 
     def fail(self, prop, rows, note):
         self.bad.setdefault(prop, (note, rows))
@@ -122,7 +125,7 @@ class Run:
         by = {r["id"]: r for r in rows}
         bs = [r for r in rows if is_binding(r)]
         gone = {w["target"] for w in rows if w["kind"] == "withdraws" and w["target"] in by
-                and is_binding(by[w["target"]]) and (w["signer"] == N or w["concludes"])}
+                and is_binding(by[w["target"]]) and (w["signer"] in by[w["target"]]["voices"] or w["concludes"])}
         in_any_past = {u["id"] for u in bs if any(v["id"] != u["id"] and past(u["id"], v["id"]) for v in bs)}
         # shape
         named = [] if a[0] == "none" else (a[1] if a[0] == "contested" else [a[1]])
@@ -136,7 +139,8 @@ class Run:
             if len(named) < 2 or any(past(p, q) or past(q, p) for p, q in itertools.combinations(named, 2)):
                 self.fail("shape", rows, "contested %s" % (named,))
         # foreign_inert
-        mine = [r for r in rows if r["signer"] == N or r["concludes"]]
+        mine = [r for r in rows if N in r["voices"] or r["concludes"]
+                or (r["kind"] == "withdraws" and r["target"] in by and r["signer"] in by[r["target"]]["voices"])]
         if RR.answer(mine, past=past) != a:
             self.fail("foreign_inert", rows, "%s without X's rows: %s" % (a, RR.answer(mine, past=past)))
         # one_in_force
@@ -161,12 +165,14 @@ class Run:
             if nr["kind"] == "withdraws" and nr["signer"] == N and b[0] == "in_force" and b[1] not in named:
                 self.fail("withdraw_only_takes", rows, "after %s: %s, before %s" % (nr, b, a))
         # pinned_wins, key_end
-        if RR.answer(rows, key_live=False) != ("none",):
-            self.fail("key_end", rows, "ended: %s" % (RR.answer(rows, key_live=False),))
+        for st in ("lapsed", "revoked"):
+            if RR.answer(rows, key_state=st) != ("none",):
+                self.fail("key_end", rows, "%s: %s" % (st, RR.answer(rows, key_state=st)))
         for p in bs:
-            for live in (True, False):
-                if RR.answer(rows, key_live=live, pinned=p["id"]) != ("pinned", p["id"]):
-                    self.fail("pinned_wins", rows, "pinned %s" % p["id"])
+            for st in RR.KEY_STATES:
+                want = ("none",) if st == "revoked" else ("pinned", p["id"])
+                if RR.answer(rows, key_state=st, pinned=p["id"]) != want:
+                    self.fail("pinned_wins", rows, "pinned %s, key %s" % (p["id"], st))
         # undecided_sound: a row not held, the past unable to tell through it
         for h in rows:
             held = [r for r in rows if r["id"] != h["id"]]
@@ -176,9 +182,6 @@ class Run:
                 self.undecided += 1
             elif dark != plain:
                 self.fail("undecided_sound", rows, "without %s: %s, plain %s" % (h["id"], dark, plain))
-        # the literal reading
-        if RR.answer(rows, reading="supersedes_only") != a:
-            self.differ += 1
 
 
 def worlds_fixture(max_rows=2):
@@ -202,7 +205,7 @@ def main():
     if os.path.exists(FIXTURE):
         fx = json.load(open(FIXTURE, encoding="utf-8"))
         for c in fx["cases"]:
-            got = RR.enc_answer(RR.answer(c["rows"], key=c["key"], key_live=c["key_live"], pinned=c["pinned"]))
+            got = RR.enc_answer(RR.answer(c["rows"], key=c["key"], key_state=c["key_state"], pinned=c["pinned"]))
             if got != c["answer"]:
                 problems.append("fixture %s: %s, reference %s" % (c["name"], c["answer"], got))
     else:
@@ -228,10 +231,10 @@ def main():
             problems.append("plant %s: not caught by %s" % (mut, case))
     for p in problems:
         print(p)
-    print("RESULT: %s: %d cases; %d histories of up to %d rows, undecided with one row not held %d times; the "
-          "literal reading (supersedes only) differs in %d; plants caught %d of %d"
+    print("RESULT: %s: %d cases; %d histories of up to %d rows, undecided with one row not held %d times; "
+          "plants caught %d of %d"
           % ("ok" if not problems else "%d problems" % len(problems), n, run.worlds, rows_max, run.undecided,
-             run.differ, caught, len(PLANTS)))
+             caught, len(PLANTS)))
     return 1 if problems else 0
 
 
