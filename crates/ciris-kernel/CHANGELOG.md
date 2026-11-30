@@ -1,5 +1,14 @@
 # Changelog — ciris-kernel
 
+## [0.5.1] (unreleased)
+
+**The Constitution re-pinned at `v1.0-rc23-pre2`** (`rc23` `13e13bf`). One cell moved: the ownership family's
+placement is `self_collective | targeted_family | targeted_room | commons` and follows no row (the departure reason
+that hung on it is gone). `data/family_model.json` sha256 `ac2716ae1de3b4e2e36c5f04000ea41fdcac90f53c4918b5ea25ec7a7ff3101f`
+and `data/family_placement.json`, with `audience::FAMILIES`, re-derived (`tools/family_placement.py`). The policy table
+(`8014d6cb`, pin 85750784), the acts table (`a81e7d5b`), `namespace_registry.json` (`29d541c8`) and
+`refusal_tokens.tsv` (`f469708d`) are unchanged at the tag.
+
 ## [0.5.0]
 
 **What 0.5.0 is.** The kernel now decides who holds what over a room, and how a row counts, from rows alone.
