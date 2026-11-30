@@ -4838,6 +4838,15 @@ def room_key_ended(k, sc, obj, P, past, by):
     return any(k2 == k and g == obj for _, k2, g in stay_ends(P, by, lambda a, w: a["id"] in by and past(a["id"], w["id"])))
 
 
+def is_agent_voice(by, obj):
+    """obj is an AI agent's voice: a voice (a founding row of scope `key`, KINDS) whose founding row states its key an
+    agent's (its `identity` says `agent`, the mark registered_agents reads on a `registered` offer). The Constitution's
+    ruling of 2026-11-30 (text owed): "An agent's voice seats no further key by its own count": the voice is its one
+    room key, and an add under it concludes nothing (MUTATION agent_voice_adds: the mark unread)."""
+    if "agent_voice_adds" in MUT: return False
+    return kind_of(by, obj) == "voice" and "agent" in (by[obj].get("identity") or ())
+
+
 def _revoked_before(r, P, past):
     """Finality (FINAL): offer or acceptance r would seat a key again in a scope whose end is final, with that end in
     its past. A scope that is no roster seat (`registered`): a concluded unseat of the slot in r's past. A roster seat
@@ -5128,6 +5137,7 @@ def seat_rule(r, P, past, table=None, other=None):
                 and q["id"] not in r.get("head", ()) and not any(past(q["id"], h) for h in r.get("head", ())) for q in P):
             return False
         if k == "offer" and _revoked_before(r, P, past): return False   # a revoked key does not re-seat itself (FINAL)
+        if k == "offer" and r["obj"] != r["id"] and is_agent_voice(by, r["obj"]): return False   # an agent's voice is one key
         # a single key's own offer of a duty (or one under its seat) concludes only where that key is the lone person
         # duty holder: "by a strict majority of the duty holders, or by the lone holder with the new holder's
         # acceptance" (CC 4.5.4), in every community (CIRISConstitution#241; MUTATION own_duty_ungated: duty rooms only)

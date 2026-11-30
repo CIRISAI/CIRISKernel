@@ -261,7 +261,8 @@ pub trait SeatRow: Row {
         None
     }
     /// A key's registration (an offer of scope `registered` over its own key) that states the key is an AI agent's
-    /// (its identity type): such a key is an agent's wherever it is seated. Default `false`.
+    /// (its identity type): such a key is an agent's wherever it is seated. Read too on a voice's founding row (scope
+    /// `key`): an agent's voice, which seats no further key (ruled 2026-11-30). Default `false`.
     fn agent_registration(&self) -> bool {
         false
     }
@@ -7676,6 +7677,9 @@ fn seat_rule_with<R: SeatRow, S: CutSpec<R>>(
             if is_offer && revoked_before(law, spec, r, p, &by, cache) {
                 return false; // a revoked key does not re-seat itself; a room key whose seat's end stands is not seated again
             }
+            if is_offer && !founding(r) && r.obj().is_some_and(|o| is_agent_voice(law, &by, &o)) {
+                return false; // an agent's voice is its one room key (ruled 2026-11-30)
+            }
             if !founding(r) && !roster_placement(law, r, &by) {
                 return false; // who places a roster seat over a group
             }
@@ -8068,6 +8072,15 @@ fn roster_placement<R: SeatRow>(law: &SeatLaw, r: &R, by: &BTreeMap<&R::Id, &R>)
         return false;
     }
     true
+}
+
+/// `obj` is an AI agent's voice: a voice ([`CommunityKind::Voice`]) whose founding row says its key is an agent's
+/// ([`SeatRow::agent_registration`] on that row). The Constitution's ruling of 2026-11-30 (text owed): "An agent's
+/// voice seats no further key by its own count", so an offer over it concludes nothing. The reference is
+/// `seat.is_agent_voice`.
+fn is_agent_voice<R: SeatRow>(law: &SeatLaw, by: &BTreeMap<&R::Id, &R>, obj: &ObjOf<R>) -> bool {
+    kind_of(law, &|i: &R::Id| by.get(i).copied(), obj) == Some(CommunityKind::Voice)
+        && row_of(by, obj).is_some_and(|g| g.agent_registration())
 }
 
 /// Finality ([`SeatLaw::final_scopes`]): offer or acceptance `r` would seat a key again in a scope whose end is

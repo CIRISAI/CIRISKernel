@@ -867,6 +867,25 @@ PERSON_KEYS_CASES += [
 ]
 
 
+# 0.5.2 (the Constitution's ruling of 2026-11-30, text owed): "An agent's voice seats no further key by its own count."
+# An agent's voice is a founding row of scope `key` whose `identity` says `agent` (the mark a `registered` offer
+# carries): any add under it concludes nothing. A person's voice adds as before, and the agent's one key is read as
+# before (its voice's live key; the room's count over the voices unchanged: the mark is read on the add only).
+VAG = dict(found("VA", "a1", "key"), identity=("agent",))
+VAGW = dict(found("VW", "w1", "key"), identity=("agent",))      # the room's second voice, an agent's
+COUNT_CASES += [
+    ("0.5.2 an agent's voice adds a second room key: nothing", [VAG, add("aa2", "VA", "a2", ("a1",), ("VA",), "key")],
+     "aa2", False),
+    ("0.5.2 a person's voice adds a second room key: concludes", VR("key"), "av2", True),
+    ("0.5.2 an agent's voice in the room: the first keys of two voices admit z, as before (the mark is read on an add "
+     "only)", VR("key") + [VAGW, VU, VG, vadmit(("v1", "w1"), ("av3",))], "vz", True),
+]
+PERSON_KEYS_CASES += [
+    ("0.5.2 an agent's voice after a refused add: its one key", [VAG, add("aa2", "VA", "a2", ("a1",), ("VA",), "key")],
+     "a1", ["a1"]),
+]
+
+
 PLANTS = ("person_evict_unread", "person_first", "person_any_kind", "person_end_unread", "concurrent_eviction_unread",
           "persons_unread", "base_by_key", "revoked_voice_kept", "agent_speaks", "lift_author_device", "genesis_unread",
           "fold_lift_by_key", "fold_author_by_key", "remover_counted_over", "opener_withdrawal_voter",
@@ -875,7 +894,7 @@ PLANTS = ("person_evict_unread", "person_first", "person_any_kind", "person_end_
           "rebinding_unread", "landed_eviction_unread", "landed_add_unread",
           "self_founding_family", "mutual_evictions_land", "rival_line_unread", "line_order_unread",
           "claimed_cosigner_counted", "seat_voice_counted", "line_key_end_unread", "agent_by_seat_only", "person_key_lane_unread",
-          "registered_by_past", "voice_founder_unread", "voice_key_reseats")
+          "registered_by_past", "voice_founder_unread", "voice_key_reseats", "agent_voice_adds")
 KE_PLANTS = ("person_key_lane_unread",)   # planted in key_end: a key's one set of ends
 
 
