@@ -71,6 +71,8 @@ the person line reads the key view (check_key_person.py)
 the protocol set against check_acts.py
 the roster merge against check_roster_merge.py
 the ruled election close (check_election_close.py)
+the serving cut agrees with room content (conferral_content.py case table)
+the serving cut, every family (retract.py case table)
 the trust root's lineage against check_root.py
 the trust walk from rows against check_trust_rows.py
 the wrap set against check_resignation.py

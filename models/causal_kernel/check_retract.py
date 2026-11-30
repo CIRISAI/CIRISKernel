@@ -426,7 +426,9 @@ def fixture():
             "content_agreement": {"about": "every content row of conferral_content.py's case table, with that "
                                            "lane's own cut as each retraction's `stands`, and the lane's rule",
                                   "party": dict(__import__("conferral_content").PARTY_OF),
-                                  "affiliations": list(__import__("conferral_content").AFFILIATIONS),
+                                  # no party: an affiliation's key, and the room's count
+                                  "affiliations": list(__import__("conferral_content").AFFILIATIONS)
+                                  + [__import__("conferral_content").COUNT],
                                   "rows": agree}}
 
 

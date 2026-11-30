@@ -35,6 +35,9 @@ Sources (all under models/):
     consent   causal_kernel/check_consent.py: the consent peer set (CC 3.3.7): each case's rows and every ask (a
               grant in force, a principal's peer set, whether a node may send a peer a row of a class) with the
               model's answer. tests/consent.rs replays it through consent::in_force, peer_set and may_send.
+    retract   causal_kernel/check_retract.py: the serving cut (CC 2.4.1.1): its case table, the family cells it reads
+              from data/family_model.json, and every content row of conferral_content.py's case table with that
+              lane's own cut. tests/retract.rs replays it through retract::retracted and checks retract::FAMILIES.
     policy_spec causal_kernel/window.py spec_from_policy: every row of the governance policy table, read under each
               `active`, and every plant of check_policy_spec.py (one cell changed), with the window table each gives
               or the cells it refuses on. tests/policy_spec.rs replays it through window::spec_from_policy.
@@ -1185,6 +1188,8 @@ def main():
     import check_conferral_two as C2
     dump("conferral_two.json", C2.fixture(), out)
     dump("consent.json", consent_cases(), out)
+    import check_retract as RT
+    dump("retract.json", RT.fixture(), out)
     import check_charter as CHC
     dump("charter.json", CHC.fixture(with_refs), out)
     import check_trust_rows as CTR
