@@ -22,27 +22,39 @@ and a halt under the holder's new key was `halt_signer_not_in_force` until a bun
   (another holder's) is a removal and links no keys, in the owner map, the keys left and the fold alike.
 - **Grants are counted by holder, not key** (`grant_row`, `grant_in_force`): a holder in force under two keys at
   unjoined tips is one of the holders the strict majority is over.
+- **Two rotations of one holder at one head** (the Constitution's ruling): siblings each rotating the same old key to
+  a different new key are no cut, but the holder is a rule-6 double signer there (`double_signers`, by owner class),
+  with no say in any count at that head until a bundle names both tips. `no_say` now reads the head for a reader at
+  two or more of its unjoined successors, not only one at the head itself (one successor in force has decided the head
+  for that reader). Its own statement on each rotation stays its consent to its own seat (`contested`, `meets_with`).
+  Its halt halts under any of its three keys (`halt_in_force`: a live key seated on the lines of the heads, of a
+  holder in force with no say there); the join seats one key.
 - **Added** `Root::holder_at(key, tips)`: the holder a key is at those tips (its least key), for a caller counting the
   holders `Root::in_force` lists as keys.
 
 No existing answer of `root.json` or `root_reader.json` moved (no earlier case held a rotation beside an open sibling
-that a reader held both of); eight cases are added (`check_root.py`, rule `identity`): the rotation beside an open
+that a reader held both of); thirteen cases are added (`check_root.py`, rule `identity`): the rotation beside an open
 sibling (the same charter; another charter; a reader at the rotation alone), the rotation joined, a real removal
 beside it (a sibling; the sibling's own later line), and two hostile rotations (one the old key does not sign; one
-onto a key the predecessor already seats). Model plants `rotation_is_removal`, `fold_by_key`,
-`rotation_outlives_removal`, `rotation_shape_unread`, `grant_count_by_key`; five crate plants, and two retargeted
-(the grant count's lines moved). **Caller duty** (WIRE_MAP G35): present `rotates` exactly where the bundle cites a new
+onto a key the predecessor already seats); and, on the rulings, five more: two rotations of one holder (its say
+stripped, its halt under each key; a rotation needing its say falls; the join), and the old key revoked with no bound
+at a reader holding both tips and one holding only the sibling. Model plants `rotation_is_removal`, `fold_by_key`,
+`rotation_outlives_removal`, `rotation_shape_unread`, `grant_count_by_key`, `double_rotation_say`,
+`double_signer_tips_unread`, `double_signer_halt_by_key`, `double_rotation_consent_dropped`; nine crate plants, and
+five retargeted (the lines they plant into moved). **Caller duty** (WIRE_MAP G35): present `rotates` exactly where the bundle cites a new
 key record for an unchanged `holders` identity reference outside a recovery; the crate reads keys, not identity
 references. No stored bytes change.
 
 ### Limits that stay
 
-- **A reader at the sibling alone** reads only that bundle's keys: a halt under the rotated holder's new key is not in
-  force there (`halt_signer_not_in_force`) until the reader holds the rotation. The text has such a statement wait
-  (CC 4.2.1: "it latches once a bundle in force seats that key"); the crate answers the reader's present.
-- **Two rotations of one holder on siblings** (both signed by the old key) are no cut either: the holder is in force
-  under both new keys, one voice, until a bundle names both. Two recoveries of one seat are contested; whether two
-  routine rotations should be is not ruled.
+- **A reader at the sibling alone** reads only that bundle's keys: a halt under the rotated holder's new key is
+  `halt_signer_not_in_force` there (the Constitution confirmed it: the store keeps the row, does not latch it, reads it
+  again when a bundle of that lineage lands, and does not carry it onward meanwhile). A holder who has rotated and must
+  halt before a join signs the halt under both keys.
+- **Recoveries keep their own reading in the fold** (the Constitution's ruling): after a rotation the old key is LEFT
+  (still a voice on its own branch, never re-seated); after a recovery it is RETIRED (no voice anywhere the recovery is
+  held), so a recovery is not folded by identity, and the cost of a recovery beside a charter-changing amend stands.
+  A second issue follows.
 
 ## [0.5.1]
 

@@ -517,6 +517,18 @@ where
     /// EACH named predecessor's live holders, each voice a key that predecessor seats under the same key, less the
     /// keys retired across its branches, whatever the charters. `within`: only these holders (the fold's).
     fn meets(&self, b: &B, voices: &BTreeSet<B::Key>, within: Option<&BTreeSet<B::Key>>) -> bool {
+        self.meets_with(b, voices, within, None)
+    }
+
+    /// [`Root::meets`], with `consent` the voices read for the holders that must sign `b` (default: `voices`).
+    fn meets_with(
+        &self,
+        b: &B,
+        voices: &BTreeSet<B::Key>,
+        within: Option<&BTreeSet<B::Key>>,
+        consent: Option<&BTreeSet<B::Key>>,
+    ) -> bool {
+        let cv = consent.unwrap_or(voices);
         let prevs = b.prev();
         if prevs.is_empty() {
             return false;
@@ -534,8 +546,7 @@ where
             // 2.6.1.11, "How a bundle is counted"; a join reads it over each predecessor)
             // a bounded settler adds nobody: it states nothing of its own and names which contested sibling stands, whose
             // added holders consented by signing it; it needs exactly its own count (the Constitution's ruling)
-        }) && (self.bounded_settler(b)
-            || self.join_signers(b).iter().all(|(_, ks)| ks.iter().any(|k| voices.contains(k))))
+        }) && (self.bounded_settler(b) || self.join_signers(b).iter().all(|(_, ks)| ks.iter().any(|k| cv.contains(k))))
     }
 
     /// The holders of later bundle `b` that must sign it beside its predecessors' majorities, each with the keys its
@@ -1255,6 +1266,15 @@ where
                         self.voices(b).iter().map(|k| self.owner_opt(k, at)).filter(|k| oc.contains(k)).collect();
                     out.entry(b.prev().iter().cloned().collect()).or_default().extend(ks);
                 }
+                // a holder's two rotations at one head (the Constitution's ruling, 0.5.2): siblings each rotating the
+                // same old key to a different new key are no cut (the holders by identity are the same), but the
+                // holder signed both: it is a double signer at that head (owner class, so under any of its keys), and
+                // the others who signed both are not (they cut nobody)
+                if let (Some((ob, nb)), Some((oc, nc))) = (self.signed_rotation(b), self.signed_rotation(c)) {
+                    if ob == oc && nb != nc && self.siblings(b, c) {
+                        out.entry(b.prev().iter().cloned().collect()).or_default().insert(self.owner_opt(ob, at));
+                    }
+                }
             }
         }
         out
@@ -1267,7 +1287,18 @@ where
         let (Some(hs), Some(base)) = (self.heads(rd), self.lineage_base(rd)) else { return BTreeSet::new() };
         let hs: BTreeSet<B::Id> = hs.into_iter().collect();
         let bs: Vec<&B> = base.iter().filter_map(|i| self.b(i)).collect();
-        self.double_signers(&bs).into_iter().filter(|(p, _)| p.is_subset(&hs)).flat_map(|(_, ks)| ks).collect()
+        // at that head: the reader is at it, or at two or more of its successors that no bundle has joined (heads in
+        // force whose prev is that head: the 0.5.2 ruling, "until a bundle names both tips"; one successor in force,
+        // a settler's or a line's, has decided the head for the reader)
+        let at = |p: &BTreeSet<B::Id>| {
+            p.is_subset(&hs)
+                || hs
+                    .iter()
+                    .filter(|h| self.b(h).is_some_and(|b| b.prev().iter().cloned().collect::<BTreeSet<_>>() == *p))
+                    .count()
+                    >= 2
+        };
+        self.double_signers(&bs).into_iter().filter(|(p, _)| at(p)).flat_map(|(_, ks)| ks).collect()
     }
 
     /// b and c extend the same bundles, neither in the other's past, and neither names the other.
@@ -1324,7 +1355,14 @@ where
             let ks: BTreeSet<B::Key> = self.voices(b).into_iter().filter(|k| d.contains(&self.owner(k))).collect();
             if !ks.is_empty() {
                 let v: BTreeSet<B::Key> = self.voices(b).difference(&ks).cloned().collect();
-                if b.recovers().is_some() || !self.meets(b, &v, None) {
+                // a double signer's statement under the old key of b's OWN rotation of it stays its consent to its
+                // own seat (no say in the count, but the seat change is its own: the 0.5.2 ruling on two rotations
+                // of one holder)
+                let mut cons = v.clone();
+                if let Some((old, _)) = self.signed_rotation(b).filter(|(old, _)| ks.contains(*old)) {
+                    cons.insert(old.clone());
+                }
+                if b.recovers().is_some() || !self.meets_with(b, &v, None, Some(&cons)) {
                     out.insert(b.id().clone());
                 }
             }
@@ -1665,14 +1703,30 @@ where
 
     /// A halt halts for the reader where its signer is a holder in force there (live), under a key a bundle in force
     /// seats it at: beside an open sibling, a holder one tip rotated halts under either key (0.5.2). A halt counts
-    /// nobody, so a double signer's halt at that head still halts: losing a say never removes the stop.
+    /// nobody, so a double signer's halt at that head still halts, under any of its keys there (the old key and the
+    /// keys its two rotations seat: `double_signer_key`): losing a say never removes the stop.
     pub fn halt_in_force(&self, hid: &B::Id, rd: &Reader<B::Id, B::Key>) -> Result<(), Reason> {
         let h = self.lane.idx(hid).map(|i| self.lane.row(i)).filter(|r| r.halts()).ok_or("halt_unknown")?;
         let hs = self.heads(rd).ok_or("genesis_bundle_not_anchored")?;
-        if !self.live(self.fold(&hs).0).contains(h.signer()) {
+        let held = self.live(self.fold(&hs).0);
+        if !held.contains(h.signer()) && !self.double_signer_key(h.signer(), &hs, &held, rd) {
             return Err("halt_signer_not_in_force");
         }
         Ok(())
+    }
+
+    /// A double signer at the reader's head halts under ANY of its keys there (the 0.5.2 ruling: the old key and both
+    /// keys its two rotations seat): `k` is live, a key some bundle on the lines of the heads in force seats, its holder
+    /// (owner class) has no say at that head, and that holder is in force.
+    fn double_signer_key(&self, k: &B::Key, hs: &[B::Id], held: &BTreeSet<B::Key>, rd: &Reader<B::Id, B::Key>) -> bool {
+        if self.live([k.clone()]).is_empty() {
+            return false;
+        }
+        let o = self.owner(k);
+        if !self.no_say(rd).contains(&o) || !held.iter().any(|j| self.owner(j) == o) {
+            return false;
+        }
+        hs.iter().any(|t| self.line(t).iter().any(|x| self.b(x).is_some_and(|b| b.holders().contains(k))))
     }
 
     /// The row [`grant_in_force`](Root::grant_in_force) waits on for the reader, where it refuses the grant for a

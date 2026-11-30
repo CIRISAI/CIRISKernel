@@ -1106,6 +1106,49 @@ CASES += [
      {"heads": ("b0",), "holders": set(H3), "grant": {"g": (False, "grant_voices_not_in_force")},
       "halt": {"ho": (True, None)}}),
 ]
+# the Constitution's rulings on the 0.5.2 open questions. (1) Two rotations of one holder's key on siblings (both under
+# the old key) are no cut, but the holder signed both: a double signer at b0, no say in any count there until a bundle
+# names both tips, and its halt halts under each of its three keys; the join seats one key. (2) The old key revoked
+# with no bound: where the rotation is held the holder goes on under the new key; at a reader holding only the
+# sibling it leaves the live holders until the join (stalled, never lost).
+ALL3 = (("h1", 0), ("h2", 0), ("h3", 0))
+R1 = dict(ROT, id="r1", stmts=ALL3)
+R2 = nxt("r2", "b0", ("h1", "h2y", "h3"), ("h1", "h2", "h3"), recovery={"h1": "r:h1", "h2y": "r:h2y", "h3": "r:h3"},
+         rotates=("h2", "h2y"))
+DHALTS = (HALT("hx", "h2x"), HALT("hy", "h2y"), HALT("ho", "h2"))
+DG = (GR("g", "b0", "uX", "room", ("h1", "h3")), GR("gx", "b0", "uY", "room", ("h1", "h2")),
+      CS("cx", "gx", "h2x"))
+TWO = RD(anchor="b0", acks=("r1", "r2"))
+CASES += [
+    ("identity", "two rotations of h2 on siblings (to h2x on r1, to h2y on r2; h1, h2 and h3 sign each) are no cut: the "
+                 "reader holding both is at r1 and r2; h2 double-signed at b0 and has no say there under any key: g by "
+                 "h1 and h3 is two of the three holders, gx by h1 and h2 (cosigned by h2x) is one; its halt halts "
+                 "under each of its three keys", [B0, R1, R2], (), DG + DHALTS, TWO,
+     {"heads": ("r1", "r2"), "holders": {"h1", "h2x", "h2y", "h3"},
+      "grant": {"g": (True, None), "gx": (False, "grant_voices_not_in_force")},
+      "halt": {"hx": (True, None), "hy": (True, None), "ho": (True, None)}}),
+    ("identity", "and the counts at b0 exclude it: r2 by h1 and h2 alone is one voice of three without h2, and falls; "
+                 "the reader is at r1", [B0, R1, dict(R2, stmts=(("h1", 0), ("h2", 0)))], (), DHALTS, TWO,
+     {"heads": ("r1",), "holders": {"h1", "h2x", "h3"},
+      "halt": {"hx": (True, None), "hy": (False, "halt_signer_not_in_force"), "ho": (False, "halt_signer_not_in_force")}}),
+    ("identity", "the join of r1 and r2 seats one key (h2x, by h1 and h3): h2 has its say again, and only h2x halts",
+     [B0, R1, R2, nxt("j", ("r1", "r2"), ("h1", "h2x", "h3"), ("h1", "h3"), version=2, recovery=R3X)], (),
+     DG + DHALTS, RD(anchor="b0", acks=("r1", "r2", "j")),
+     {"concluded": {"j": T}, "heads": ("j",), "holders": {"h1", "h2x", "h3"},
+      "grant": {"g": (True, None), "gx": (True, None)},
+      "halt": {"hx": (True, None), "hy": (False, "halt_signer_not_in_force"), "ho": (False, "halt_signer_not_in_force")}}),
+    ("identity", "the remedy for the old key's halt: h2 revoked with no bound; where the rotation is held (the reader at "
+                 "r and s) the holder goes on under h2x: h2x halts, h2 does not, and g by h1 and h3 is two of the three "
+                 "live holders", [B0, dict(ROT, stmts=ALL3), SIB], (RV("h2"),), RG + RHALTS, BOTH,
+     {"heads": ("r", "s"), "halt": {"hn": (True, None), "ho": (False, "halt_signer_not_in_force")},
+      "grant": {"g": (True, None)}}),
+    ("identity", "and at a reader holding only the sibling, h2 leaves the live holders until the join (stalled, never "
+                 "lost): neither key halts there, and g by h1 and h3 is two of two",
+     [B0, dict(ROT, stmts=ALL3), SIB], (RV("h2"),), RG + RHALTS, RD(anchor="b0", acks=("s",)),
+     {"heads": ("s",), "holders": set(H3), "halt": {"hn": (False, "halt_signer_not_in_force"),
+                                                     "ho": (False, "halt_signer_not_in_force")},
+      "grant": {"g": (True, None)}}),
+]
 
 
 CASES = [(r, n, resign(bs), rv, gs, rd, w) for r, n, bs, rv, gs, rd, w in CASES]
@@ -1256,7 +1299,9 @@ PLANTS = ("first_majority", "count_over_own", "iat_unread", "revoked_counts", "b
           "settler_double_sign_counted", "settler_target_unchecked", "settler_base_from_names",
           "concurrent_keep_bundle_only",
           "settler_closed_by_line", "settler_overturns_settled", "join_signers_unread", "recovery_behind_sibling", "thumbs_pick_first", "detail_as_name", "retired_reseat_allowed", "spent_on_branch_unread", "added_signers_join_only", "owner_any_row", "settler_signs_for_added", "rotation_unsigned_leaves",
-          "rotation_is_removal", "fold_by_key", "rotation_outlives_removal", "rotation_shape_unread", "grant_count_by_key")
+          "rotation_is_removal", "fold_by_key", "rotation_outlives_removal", "rotation_shape_unread", "grant_count_by_key",
+          "double_rotation_say", "double_signer_tips_unread", "double_signer_halt_by_key",
+          "double_rotation_consent_dropped")
 
 
 def answer(bs, rv, gs, rd, want):
