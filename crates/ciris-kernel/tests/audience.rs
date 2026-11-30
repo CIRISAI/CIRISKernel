@@ -33,6 +33,8 @@ struct ARow {
     key_room: Option<(String, Option<String>)>,
     // cited by a held genesis bundle in force
     bundle_cited: bool,
+    // on an owner binding: its author, the owner
+    binding_owner: Option<String>,
 }
 
 impl AudienceRow for ARow {
@@ -98,6 +100,9 @@ impl AudienceRow for ARow {
     fn cited_by_bundle(&self) -> bool {
         self.bundle_cited
     }
+    fn binding_owner(&self) -> Option<&String> {
+        self.binding_owner.as_ref()
+    }
 }
 
 fn arow(j: &J) -> ARow {
@@ -128,6 +133,7 @@ fn arow(j: &J) -> ARow {
             (a[0].s().to_string(), a.get(1).map(|x| x.s().to_string()))
         }),
         bundle_cited: j.get("bundle_cited").is_some_and(|v| v.b()),
+        binding_owner: j.get("binding_owner").and_then(|v| v.opt_s()),
     }
 }
 
@@ -204,6 +210,7 @@ fn every_family_in_every_scope() {
             purpose: None,
             key_room: None,
             bundle_cited: false,
+            binding_owner: None,
         };
         n += 1;
         // the generated rows: no member changes, so the members at a row's head are the roster
@@ -286,6 +293,10 @@ fn occurrence_follows_bindings() {
     let pe = PersonsOf { voice: &vo, keys: &pk };
     let joins = Joins { history: &|_| None, at_head: &|rm, _| ro(rm) };
     let occ = fx.at("occurrence");
+    // the node keys each key owns, as the caller gives them from seat::nodes_of
+    let owned: BTreeMap<String, BTreeSet<String>> =
+        occ.at("nodes").obj().iter().map(|(k, v)| (k.clone(), v.str_set())).collect();
+    let no = |k: &String| owned.get(k).cloned().unwrap_or_default();
     // the synthetic table, where the ownership cell is undecided; it lives as long as the test binary
     let synthetic: Vec<(&'static str, FamilyPlacement)> = occ
         .at("synthetic")
@@ -313,7 +324,7 @@ fn occurrence_follows_bindings() {
                 OccurrenceOwner::Unowned
             };
             let table = if c.at("synthetic").b() { synthetic } else { FAMILIES };
-            let got = place_occurrence_in(table, owner, &ro, &pe, &joins);
+            let got = place_occurrence_in(table, owner, &ro, &pe, &no, &joins);
             let enc_got = match &got {
                 OccurrencePlaced::Unowned => J::Arr(vec![s("unowned")]),
                 OccurrencePlaced::Cohorts { cohorts, left_out } => {
@@ -411,6 +422,7 @@ fn history_on_join_words() {
             purpose: None,
             key_room: None,
             bundle_cited: false,
+            binding_owner: None,
         };
         let hi = |_: &String| rec.as_deref().and_then(History::from_word);
         let got = history_of(&r, &Joins { history: &hi, at_head: &|_, _| BTreeSet::new() });
@@ -566,6 +578,7 @@ fn undecided_path() {
             purpose: None,
             key_room: None,
             bundle_cited: false,
+            binding_owner: None,
         };
         let got = enc(&place_in(table, &r, &ro, &pe, &joins));
         n += 1;

@@ -389,6 +389,13 @@ pub trait AudienceRow {
     fn cited_by_bundle(&self) -> bool {
         false
     }
+    /// On an owner binding: its author, the owner, the key of the owner's statement (the binding is one row with two
+    /// statements: the node key's, the presented [`AudienceRow::signer`], and the owner's). Read by
+    /// [`place_occurrence`] for a binding at `self`, which is the owner's self. `None` (the default): not presented,
+    /// and the binding is served to [`place`]'s narrower audience.
+    fn binding_owner(&self) -> Option<&Self::Key> {
+        None
+    }
 }
 
 /// Where a genesis bundle (typ `ceg-genesis-bundle/2`, CC 2.6.1.11) is placed: the commons, served to anyone. CC
@@ -719,6 +726,28 @@ pub enum OccurrenceOwner<'a, R> {
     Bindings(&'a [&'a R]),
 }
 
+/// The OWNER's self (ruled 2026-11-30; CC 5.4.6: "It is the self cohort over the owner-binding graph that decides
+/// who reaches the unannounced remainder"): `owner`, its person's live keys ([`PersonsOf`]), and every node key any
+/// of those keys owns (`nodes`, the caller's: [`crate::seat::nodes_of`] for a key). [`place_occurrence`] serves a
+/// binding at `self` to it.
+pub fn owner_self<K: Ord + Clone>(
+    owner: &K,
+    person: &PersonsOf<'_, K>,
+    nodes: &dyn Fn(&K) -> BTreeSet<K>,
+) -> BTreeSet<K> {
+    let mut keys: BTreeSet<K> = BTreeSet::new();
+    keys.insert(owner.clone());
+    if let Some(p) = (person.voice)(owner) {
+        keys.extend((person.keys)(&p));
+    }
+    let mut owned: BTreeSet<K> = BTreeSet::new();
+    for k in &keys {
+        owned.extend(nodes(k));
+    }
+    keys.extend(owned);
+    keys
+}
+
 /// Where an identity occurrence is placed: a SET of cohorts ([`place_occurrence`]).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum OccurrencePlaced<I, K> {
@@ -758,15 +787,19 @@ impl<I, K: Ord + Clone> OccurrencePlaced<I, K> {
 /// scopes its bindings STATE: `self`, each family or group the owner re-signed a binding at, and `federation` where
 /// the owner announced the node; an unowned node's is the commons; "A seat in a room places no device there". Each
 /// binding is placed by [`place`] (its own scope, under the pinned cell: an owner binding has no addressed placement)
-/// and a refused or undecided one contributes nothing. [`place`] and [`audiences`] are unchanged: the caller serves
+/// and a refused or undecided one contributes nothing. A binding at `self` is the OWNER's self (ruled 2026-11-30):
+/// the node key signs it, but its party there is its author, so its audience is [`place`]'s widened by
+/// [`owner_self`] of [`AudienceRow::binding_owner`] (`nodes`: the node keys a key owns, [`crate::seat::nodes_of`]);
+/// where the caller presents no author, [`place`]'s, narrower. [`place`] and [`audiences`] are unchanged: the caller serves
 /// the set, and the copy rule does not carry an occurrence (a row naming it in a room would place a device there).
 pub fn place_occurrence<R: AudienceRow>(
     owner: OccurrenceOwner<'_, R>,
     roster: &dyn Fn(&R::Id) -> BTreeSet<R::Key>,
     person: &PersonsOf<'_, R::Key>,
+    nodes: &dyn Fn(&R::Key) -> BTreeSet<R::Key>,
     joins: &Joins<'_, R::Id, R::Key>,
 ) -> OccurrencePlaced<R::Id, R::Key> {
-    place_occurrence_in(FAMILIES, owner, roster, person, joins)
+    place_occurrence_in(FAMILIES, owner, roster, person, nodes, joins)
 }
 
 /// [`place_occurrence`] over another table of family patterns, as [`place_in`] is (a synthetic table in a test).
@@ -775,6 +808,7 @@ pub fn place_occurrence_in<R: AudienceRow>(
     owner: OccurrenceOwner<'_, R>,
     roster: &dyn Fn(&R::Id) -> BTreeSet<R::Key>,
     person: &PersonsOf<'_, R::Key>,
+    nodes: &dyn Fn(&R::Key) -> BTreeSet<R::Key>,
     joins: &Joins<'_, R::Id, R::Key>,
 ) -> OccurrencePlaced<R::Id, R::Key> {
     let OccurrenceOwner::Bindings(bindings) = owner else { return OccurrencePlaced::Unowned };
@@ -789,7 +823,11 @@ pub fn place_occurrence_in<R: AudienceRow>(
             continue;
         }
         match place_in(table, b, roster, person, joins) {
-            Placed::Placed(p, a) => {
+            Placed::Placed(p, mut a) => {
+                // a binding at self is the OWNER's self: its author's, where the caller presents the author
+                if let (Placement::SelfCollective, Some(o), Audience::Keys(ks)) = (p, b.binding_owner(), &mut a) {
+                    ks.extend(owner_self(o, person, nodes));
+                }
                 let c = (p, a);
                 if !cohorts.contains(&c) {
                     cohorts.push(c);

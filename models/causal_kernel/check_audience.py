@@ -22,7 +22,8 @@ over the family model's placement cells (data/family_placement.json).
                  cites, marked by its caller, is placed there ahead of its family's cell
 
     Planted breaks (audience.MUT), each caught: key_room_unread, key_room_any_family, key_unheld_commons,
-    key_room_from_row, key_room_default_absent, producer_checked, producer_person_checked, occ_unowned_by_empty, occ_left_out_widens, occ_any_row,
+    key_room_from_row, key_room_default_absent, producer_checked, producer_person_checked, occ_unowned_by_empty, occ_left_out_widens, occ_any_row, occ_owner_unread,
+    occ_owner_person_unread, occ_owner_nodes_unread,
     key_records_widest, key_records_first_room,
     bundle_cite_unread, bundle_cite_after_cell, bundle_kept,
     undecided_defaulted, pinned_unread, named_within_unread, the copy
@@ -408,6 +409,25 @@ OCCURRENCE = [
 ]
 
 
+# the owner's self (ruled 2026-11-30): the nodes each key owns, as the caller gives them from seat.nodes_of. a owns k
+# and e; t2 (a key of no person) owns j
+NODES = {"a": ["k", "e"], "t2": ["j"]}
+nodes = lambda k: frozenset(NODES.get(k, ()))
+BO = lambda i, scope, o, room=None, signer="k": dict(B(i, scope, room=room, signer=signer), binding_owner=o)
+OWNER_SELF = [
+    ("occ_self_is_the_owners_self", "k's binding at self, authored by a2 (a key of a's person): the owner's self, a's "
+     "live keys (a, a2) and every node a owns (k, e)", [BO("b1", "self", "a2")],
+     C(("self_collective", ["a", "a2", "e", "k"])) + ([],)),
+    ("occ_owner_of_no_person", "k's binding at self authored by t2, a key of no person: t2 and the nodes t2 owns (j)",
+     [BO("b1", "self", "t2")], C(("self_collective", ["j", "k", "t2"])) + ([],)),
+    ("occ_owner_not_presented", "the same binding with no author presented: place's own audience, narrower, never "
+     "wider", [B("b1", "self")], C(SELF_K) + ([],)),
+    ("occ_owner_at_a_room", "a binding re-signed in r1 by its owner: the room's audience; the owner's self widens "
+     "only a binding at self", [BO("b2", "community", "a2", room="r1")],
+     C(("targeted_room", ["a", "b", "c", "k"])) + ([],)),
+]
+
+
 def occ_enc(a):
     if a[0] == "unowned":
         return ["unowned"]
@@ -416,8 +436,8 @@ def occ_enc(a):
 
 def check_occurrence():
     problems = []
-    for name, _, owner, synth, want in OCCURRENCE:
-        got = AU.place_occurrence(owner, roster, person, joins_of(None), OCC_SYNTH if synth else None)
+    for name, _, owner, synth, want in OCCURRENCE + [(n, ab, o, False, w) for n, ab, o, w in OWNER_SELF]:
+        got = AU.place_occurrence(owner, roster, person, joins_of(None), OCC_SYNTH if synth else None, nodes)
         if occ_enc(got) != occ_enc(want):
             problems.append("occurrence: %s gives %s, want %s" % (name, occ_enc(got), occ_enc(want)))
     # who it is served to: everyone where unowned, the union of the cohorts, nobody where none is known
@@ -554,7 +574,8 @@ PLANTS = [(("undecided_defaulted",), "undecided"), (("pinned_unread",), "pinned_
           (("producer_checked",), "room_key_record_of_a_non_member"),
           (("producer_person_checked",), "producer_named_as_its_person"),
           (("occ_unowned_by_empty",), "occurrence"), (("occ_left_out_widens",), "occurrence"),
-          (("occ_any_row",), "occurrence"),
+          (("occ_any_row",), "occurrence"), (("occ_owner_unread",), "occurrence"),
+          (("occ_owner_person_unread",), "occurrence"), (("occ_owner_nodes_unread",), "occurrence"),
           (("key_records_widest",), "key_records"), (("key_records_first_room",), "key_records"),
           (("bundle_cite_unread",), "bundle_seat_binding_at_self"),
           (("bundle_cite_after_cell",), "bundle_cite_ahead_of_cell"),
@@ -862,7 +883,9 @@ def fixture():
             "occurrence": {"synthetic": [[f, c["undecided"]] for f, c in OCC_SYNTH.items()],
                            "cases": [{"name": n, "about": ab, "owner": o, "synthetic": sy, "answer": occ_enc(w),
                                       "served": (lambda v: v if v == AU.EVERYONE else sorted(v))(AU.occurrence_served(w))}
-                                     for n, ab, o, sy, w in OCCURRENCE]},
+                                     for n, ab, o, sy, w in OCCURRENCE + [(n, ab, o, False, w)
+                                                                          for n, ab, o, w in OWNER_SELF]],
+                           "nodes": NODES},
             "key_records": [{"rooms": rs, "answer": w} for rs, w in KEY_RECORDS],
             "follow": [{"named": n, "own": enc(o), "followed": enc(f) if f else None, "rule": ru, "answer": enc(w)}
                        for n, o, f, ru, w in FOLLOW],

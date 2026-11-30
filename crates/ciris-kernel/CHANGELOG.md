@@ -23,15 +23,26 @@ members before this release are byte-for-byte the same; it gains `occurrence`).
   that node key; a person's own occurrence, the bindings of every node the person owns. The copy rule does not carry
   an occurrence: a row naming it in a room would place a device there.
 
-Reference: `audience.py` rule 7 (`place_occurrence`, `occurrence_served`), ten cases (`OCCURRENCE`, one over a
-synthetic table where the ownership cell is undecided) and three planted breaks in `check_audience.py`
-(`occ_unowned_by_empty`, `occ_left_out_widens`, `occ_any_row`). Crate: `tests/audience.rs`
-`occurrence_follows_bindings` (conformance run "an identity occurrence's placement over its bindings"), three plants.
+Reference: `audience.py` rule 7 (`place_occurrence`, `owner_self`, `occurrence_served`), fourteen cases
+(`OCCURRENCE`, one over a synthetic table where the ownership cell is undecided, and `OWNER_SELF`) and six planted
+breaks in `check_audience.py` (`occ_unowned_by_empty`, `occ_left_out_widens`, `occ_any_row`, `occ_owner_unread`,
+`occ_owner_person_unread`, `occ_owner_nodes_unread`). Crate: `tests/audience.rs` `occurrence_follows_bindings`
+(conformance run "an identity occurrence's placement over its bindings"), six plants.
 
-Limits: which bindings are live is the caller's (the seat lane's owner reading); the model's cases pass binding rows
-directly and are not built from the seat model's owner cases. A binding's `self` audience is what `place` gives it:
-its signer's person's keys and the keys it names (its signer is the node key it binds); mapping those keys to the
-owner's nodes is the store's.
+- A binding at `self` is the OWNER's self (ruled 2026-11-30; CC 5.4.6, `part_5_transport_substrate.md:1123`: "It is
+  the `self` cohort over the owner-binding graph that decides who reaches the unannounced remainder"). The node key
+  signs the binding, but its party at `self` is its author, the owner. `AudienceRow::binding_owner` (new, default
+  `None`) presents the owner's statement's key; `place_occurrence` takes `nodes` (the node keys a key owns, from
+  `seat::nodes_of`) and widens a binding placed at `self` to `audience::owner_self`: the owner, its person's live
+  keys, and every node any of them owns. Where no author is presented the binding keeps `place`'s audience
+  (narrower). `place` is unchanged: for every other row at `self` the author is the signer, and the node set stays
+  the store's composition (audiences ∘ person_keys ∘ nodes_of), which reaches the same keys; no existing answer
+  moves (the earlier `occurrence` cases, which present no author, are byte-identical; the member gains `nodes` and
+  four cases).
+
+Limits: which bindings are live is the caller's (the seat lane's owner reading), and so are the node keys a key owns
+(`nodes`); the model's cases pass binding rows and a node map directly and are not built from the seat model's owner
+cases.
 
 **Changed: a row's producer written as its person is outside the named-party check** (ruled 2026-11-30; closes the
 0.5.3 limit). 0.5.3 took the signing key out of the check; a row that names its producer by that key's person (the

@@ -103,7 +103,15 @@ person's own occurrence (a device), the bindings of every node that person owns.
 superseded binding, and do not pass a binding you hold only because it arrived inside a contact envelope (carried
 sealed in a contact request or acceptance, CC 5.4.6: placed nowhere for serving); where you cannot tell how you came
 to hold a binding, pass it, and its stated scope decides (`self` is the owner's own keys, so a contact still serves
-it to nobody). Serve the occurrence to `OccurrencePlaced::served()`, the union of the cohorts. An empty set is no
+it to nobody). A binding at `self` is the OWNER's self (ruled 2026-11-30; CC 5.4.6, rc23
+`part_5_transport_substrate.md:1123`: "It is the `self` cohort over the owner-binding graph that decides who reaches
+the unannounced remainder"): present `AudienceRow::binding_owner` on every owner binding (the `kid` of the owner's
+statement; the presented `signer` is the node key), and give `place_occurrence` `nodes`, the node keys a key owns
+(`seat::nodes_of` for that key). The crate then serves the binding's cohort to the owner's person's live keys and
+every node any of them owns (`audience::owner_self`). A binding presented with no author is served to `place`'s own
+audience (the node key and the keys it names), narrower. For every other row at `self` the author is the signer, and
+the node set is still your composition (audiences ∘ person_keys ∘ nodes_of, below); it reaches the same keys.
+Serve the occurrence to `OccurrencePlaced::served()`, the union of the cohorts. An empty set is no
 placement known: serve it to no one, never the commons; it grows as bindings land. `left_out` names each binding
 passed that contributes nothing and why: refused (its own refusal) or undecided; fetch or decide those, which never
 widens or blocks the answer meanwhile.
