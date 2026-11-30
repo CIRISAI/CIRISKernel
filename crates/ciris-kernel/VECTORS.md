@@ -403,7 +403,12 @@ presents only the founding Offer (no `<label>#rec` row), and no answer names a s
   `identity_key_id`, one statement by that key, `refs.head` its own record. Presented as Other: it seats nothing,
   and `person_at` of the key is the key and `person_keys` the key alone, as without it.
 - 76 (`persons.keys_agent_key`): an agent's key added to p1's roster, its own record registering `agent`: none of
-  p1's live keys. Its `iss` is p1 (`person_at` gives p1; it is never p1's voice).
+  p1's live keys. An agent is its own identity (owned by a person through an owner binding), never a device of the
+  person: its key is minted kind `genesis` with itself as identity, and its record `agrec` (`identity_type`
+  `agent`, with `valid_until`) is signed under its own `iss`. On the add (`aag`) its statement is the occurrence
+  key's possession statement, admitted by role. The record must be PRESENTED, as a `registered` Offer naming
+  `agent` (an agent key's first record founds no self roster): without it the model counts the agent key as one of
+  p1's (`seat.registered_agents` reads it).
 - 78: the owner binding of two statements (the node's and the owner's over one payload). Each asks `nodes_of` and
   `Seats::owner` of every bound node. A re-binding is not one row in 0.5.x (ruled): a node changes owner by a
   `withdraws` of the old binding by its owner, then a new first binding cosigned by the node's key, naming nothing.

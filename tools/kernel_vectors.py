@@ -1652,7 +1652,9 @@ def ps_forward(rows):
     for n, k in enumerate(names_, 1):
         recw = [l for l, w in out.items() if w["family"] == "key:record" and subk(w) == k]
         idt = sorted(set(x for l in recw for x in out[l]["payload"]["identity_type"]["$set"]))
-        kind = "occurrence" if k in added and k not in founding else "genesis"
+        # an agent is its own identity (owned through an owner binding), never a device of the person whose roster
+        # lists it: its key signs under its own iss, and only its possession statement sits on the add
+        kind = "occurrence" if k in added and k not in founding and "agent" not in idt else "genesis"
         key_list.append({"name": k, "seed": n, "identity": added[k] if kind == "occurrence" else k, "identity_type": idt,
                          "kind": kind, "records": recw})
     kinds = {k["name"]: k["kind"] for k in key_list}
@@ -1675,6 +1677,7 @@ def ps_present(neutral, pick=0):
     first = {}
     for label, w in W.items():
         if w["family"] == "key:record" and kinds[subk(w)] == "genesis" and "target" not in (w.get("refs") or {}) \
+                and "agent" not in w["payload"]["identity_type"]["$set"] \
                 and not any(W[x]["family"] == "key:record" and subk(W[x]) == subk(w) for x in neutral_past(neutral, label)):
             first[label] = subk(w)
     roster_of = {k: l for l, k in first.items()}

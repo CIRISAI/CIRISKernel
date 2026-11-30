@@ -3696,11 +3696,11 @@
     {
      "name": "ag",
      "seed": 1,
-     "identity": "p1",
+     "identity": "ag",
      "identity_type": [
       "agent"
      ],
-     "kind": "occurrence",
+     "kind": "genesis",
      "records": [
       "agrec"
      ]
@@ -3981,7 +3981,7 @@
       "$key_ref": "ag"
      },
      "authorship": "authored",
-     "author": "p1",
+     "author": "ag",
      "payload": {
       "key": {
        "$cose_key": "ag"
@@ -4106,7 +4106,7 @@
     {
      "of": "agrec",
      "key": "ag",
-     "as": "occurrence"
+     "as": "self"
     },
     {
      "of": "aag",
@@ -4121,7 +4121,7 @@
     {
      "of": "aag",
      "key": "ag",
-     "as": "occurrence"
+     "as": "self"
     }
    ],
    "reader": {
