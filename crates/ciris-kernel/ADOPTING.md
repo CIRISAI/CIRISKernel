@@ -93,6 +93,8 @@ room's whole named reply chain as ciphertext it cannot read; the tier gives it t
   the rows it is built over, so a call over the whole store is the wrong shape.
 - **Transport and routing.** `route` (hold, offer, serve, relay, park, discard) is not stated; KERNEL.md 9
   lists placement as table data not yet written.
+  The `route` module (0.5.2) is not that: it answers which of a node key's signed `transport_destination` bindings
+  is in force, and moves no row (below, "The route row in force for a node key").
 - **The fold default** (CC 3.5.1), which `precedence_winner` (`federation/precedence.rs:145`) implements for
   one signer's chain. It stays persist's until the expression language is carried.
 - **The key plane** (`community_dek.rs:545`, epoch identity) and **private-room bindings**.
@@ -956,3 +958,67 @@ only: the crate reads the edges, the charter and the issuer's standing from them
   the door.
 - Cases: `models/causal_kernel/check_charter.py` and `check_trust_rows.py`, in the `charter` and `trust_rows`
   fixtures.
+
+## The route row in force for a node key (0.5.2)
+
+`route::in_force(rows, key, key_state, pinned, past)` answers which of a node key's own `transport_destination`
+bindings (CC 3.3.6.2) a node resolves the key to: the row whose destination it dials and whose transit pair and
+hop key it seals to. The rule is the Constitution's maintainer's statement of 2026-11-29 (the module's doc quotes it),
+with the Constitution's rulings of 2026-11-30 on Q1 to Q8 below. Its reference is `models/causal_kernel/route_row.py`,
+checked by `check_route_row.py`. WIRE_MAP section 7.14 maps the wire.
+
+**What the store presents** (per node key asked about):
+- every held `identity:occurrence` of the key carrying `transport_destination`, whoever signed it, with
+  `voices()` every key whose verified statement is on it (the attesting key and the occurrence key's own
+  statement). The lane reads a binding only where the key's own statement is among them, and drops a row the key
+  signs binding another key. Do not pre-filter in a way that hides a supersession or a withdrawal;
+- every withdrawal naming one of them (`Kind::Withdraws`), and the self roster's concluded eviction of the
+  occurrence where the store reads one as a withdrawal (with `concludes()` true; the wire mapping is GUESSED);
+- the rows between them that the `Past` oracle walks (any row, as `Kind::Other`; the oracle may also answer from the
+  store's own index);
+- `expired()` from the binding's `valid_until` against the store's present;
+- `key_state` from the key lane at the store's present: `KeyState::Revoked` where the key's own revocation is held,
+  else `KeyState::Lapsed` where no record of the key covers the present (`key_end::live` false), else
+  `KeyState::Live`;
+- `pinned` (caller duty, Q8): where the key holds a seat in the bundle in force (`root::Root::in_force`), the binding
+  that bundle names under `refs.also.cites` for the seat (CC 2.6.1.11), **replaced by the newest
+  `transport:canonical_rebind` that concluded over that bundle's holders**; `None` where the key holds no seat. The
+  crate does not read the re-bind itself yet (on the 0.5.3 list).
+
+**What it does with each answer:**
+- `InForce(id)`: resolve the key to that row's destination; seal to its transit pair and hop key (after the
+  in-row and cross-row separation checks of CC 3.3.6.2, which are the store's).
+- `Pinned(id)`: as `InForce`, with the seat's binding in force, whatever later bindings the seat has signed. A seat's
+  own rotation is not honoured until a counted re-bind lands (`serve_transit_pair_rotation_before_rebind`).
+- `Contested(ids)`: no route is in force. Do not dial or seal to any of them on the strength of this answer; a
+  later binding of the key that names them all settles it. The store's own node, if it is the key, signs one.
+  Surfacing the contest to an operator is the store's choice.
+- `None`: no authenticated route. An announce alone is advisory only (CC 3.3.6.2); fall back as CC 5.3.3.10 E1
+  says (the pre-seal route fetch, then the pairing pin).
+- `Undecided(id)`: hold the row and ask again when a row of that id is held (Re-asking, above). For a pinned seat
+  it is the seat's cited row: the bundle waits on it too.
+
+**The rulings** (the Constitution, 2026-11-30; none of these is open now):
+- **Q1, what "a row names both" is. Ruled 2026-11-30, as built:** a binding of the key that has both contested rows in
+  its past (names them, directly or through other rows), a supersession of one that names the other included. It
+  replaces both.
+- **Q2, a binding in the past of another, with no `supersedes`. Ruled 2026-11-30, as built:** replaced by the later
+  one, by causal past, and no instant decides (CC 3.1.11: "a row replaces every row of the group that it has in its
+  causal past, and no instant decides"). Reading only a supersession's target as replaced is a planted break
+  (`past_unread`), not a reading.
+- **Q3, who may withdraw. Ruled 2026-11-30, as built:** a voice of the binding (its signer, CC 2.4.1.1 rule 1; the
+  node key, its subject, rule 2), or a row the caller says concludes (an eviction landed under the self roster,
+  CC 3.3.6 "Revocation"; a delegate, rule 4). A row replaces another only as a binding of the key.
+- **Q4, a binding signed by another occurrence of the same identity. Ruled 2026-11-30, sharpened:** a binding of node
+  key K is read only where K's own statement is on it (CC 3.2: "a remote party cannot sign a binding onto an
+  unclaimed node's `key_id`"; the occurrence's second voice is the occurrence key's own statement). One signed alone
+  by another occurrence binds nothing for K; one that carries K's statement beside it is K's binding.
+- **Q5, a binding withdrawn or past its end that superseded another. Ruled 2026-11-30, as built:** its target stays
+  replaced (a withdrawal reaches forward only, CC 2.4.1.1): the answer is `None`, never the older row back.
+- **Q6, a binding past its own `valid_until`. Ruled 2026-11-30, as built:** not in force and contests nothing
+  (CC 3.3.6.2 (3)).
+- **Q7, the node key ended. Ruled 2026-11-30, sharpened by how it ended:** ended by its own revocation, `None`, pinned
+  or not (only a key's own revocation makes its end final, CC 2.4.1.1); ended only by its records' `valid_until`
+  lapsing, `None`, except a pinned seat (the bundle names the row, so it does not lapse).
+- **Q8, a counted `transport:canonical_rebind`. Ruled 2026-11-30, as built:** the caller's duty, stated above under
+  `pinned`; the crate reading the re-bind itself is on the 0.5.3 list.

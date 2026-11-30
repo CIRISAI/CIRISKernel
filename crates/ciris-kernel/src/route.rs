@@ -1,0 +1,225 @@
+//! The route row in force for a node key (CC 3.3.6.2, CC 5.3.4): which of a node key's own
+//! `transport_destination` bindings a node dials and seals to, if any.
+//!
+//! The rule, as the Constitution's maintainer stated it to the kernel on 2026-11-29 (there is no model of it in
+//! the Constitution: the statement is the rule, and the reference's cases are its model):
+//!
+//! > The route row in force for a node key: over that key's `identity:occurrence` rows carrying
+//! > `transport_destination`. A row superseded by its signer's `supersedes` is replaced; a withdrawn one is gone;
+//! > exactly one unreplaced row is in force; two unreplaced rows neither of which has the other in its past are
+//! > CONTESTED and none is in force until a row names both; none unreplaced is none. A pinned seat's binding is
+//! > the one the bundle in force cites, whatever else is held.
+//!
+//! [`in_force`] reads it so, with the Constitution's rulings of 2026-11-30 on the eight points the statement left
+//! open (Q1 to Q8; ADOPTING.md, "The route row in force for a node key"):
+//!
+//! 1. **The rows read** are the node key's bindings: a [`Kind::Route`] or a [`Kind::Supersedes`] row that binds the
+//!    node key ([`RouteRow::of`]) and carries the node key's own statement among its voices ([`RouteRow::voices`]).
+//!    Q4, ruled 2026-11-30: a binding of K is read only where K's own statement is on it (CC 3.2: "a remote party
+//!    cannot sign a binding onto an unclaimed node's `key_id`"; the occurrence's second voice is the occurrence
+//!    key's own statement). A binding signed alone by another occurrence of the same identity binds nothing for K.
+//! 2. **Replaced.** A binding in the past of another binding of the key is replaced, and no instant decides: a
+//!    supersession names its target, so it replaces it; a binding that names both rows of a contest replaces both.
+//!    Q1 and Q2, ruled 2026-11-30: by causal past, no `supersedes` needed (CC 3.1.11: "a row replaces every row of
+//!    the group that it has in its causal past, and no instant decides"). A binding that is withdrawn or past its
+//!    end still replaces what it names (Q5, ruled 2026-11-30).
+//! 3. **Gone.** A binding with an admitted withdrawal ([`Kind::Withdraws`]) held is gone. Admitted: signed by one of
+//!    the binding's voices (its signer, CC 2.4.1.1 rule 1; the node key, its subject, rule 2), or one the caller
+//!    says concludes ([`RouteRow::concludes`]: an eviction landed under the self roster's count, a delegate's). Any
+//!    other is not read. A withdrawal of a withdrawal restores nothing (Q3, ruled 2026-11-30).
+//! 4. A binding past its own stated end ([`RouteRow::expired`]) is never in force and contests nothing (Q6, ruled
+//!    2026-11-30).
+//! 5. **The key's end** ([`KeyState`], from the key lane). Q7, ruled 2026-11-30: a key ended by its own revocation
+//!    has no route, pinned or not ([`Answer::None`]); a key whose records' `valid_until` lapsed has none either,
+//!    except a pinned seat (the bundle names the row, so it does not lapse).
+//! 6. Over the bindings left, unreplaced: none is [`Answer::None`], one is [`Answer::InForce`], two or more are
+//!    [`Answer::Contested`] (pairwise concurrent).
+//! 7. **A pinned seat**: where the caller passes the seat's binding in force (`pinned`), that row is the answer,
+//!    [`Answer::Pinned`], whatever else is held: its age, a supersession and a withdrawal are not read. Not held,
+//!    [`Answer::Undecided`] with it. A cited row that is not a binding of the key is [`Answer::None`]. Q8, ruled
+//!    2026-11-30: `pinned` is the binding the bundle in force cites, replaced by the newest
+//!    `transport:canonical_rebind` that concluded over that bundle's holders; the caller reads the re-bind.
+//! 8. Where the caller's past cannot tell whether a binding is in another's past, [`Answer::Undecided`] with the
+//!    row to fetch. A binding a held row names directly is read from the row and never asked of the past.
+//!
+//! No instant is compared and no arrival order is read: the answer is a function of the rows given, the key,
+//! its [`KeyState`] and `pinned`.
+//!
+//! The reference is `models/causal_kernel/route_row.py`, checked by `check_route_row.py` over every history to a
+//! bound. `tests/route.rs` replays its case table (`tests/fixtures/route_row.json`) and its histories
+//! (`route_row_worlds.json`) through this module.
+
+use crate::conferral::{any3, Past};
+use alloc::collections::{BTreeMap, BTreeSet};
+use alloc::vec::Vec;
+use core::fmt::Debug;
+
+/// What a row is to a node key's route.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Kind<I> {
+    /// An `identity:occurrence` row carrying `transport_destination`: a binding.
+    Route,
+    /// A binding that supersedes the row it names (`refs.target`).
+    Supersedes(I),
+    /// A withdrawal (`withdraws`) of the row it names.
+    Withdraws(I),
+    /// Any other row. It is not read, except as the caller's past reads what it names.
+    Other,
+}
+
+/// How the node key stands, from the key lane (`key_end`): the caller reads it at its present.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum KeyState {
+    /// A record of the key covers the present, and it has not revoked itself.
+    Live,
+    /// No record of the key covers the present (its `valid_until` passed), and it has not revoked itself: its rows
+    /// lapse, and only a pinned seat's binding stands.
+    Lapsed,
+    /// The key revoked itself: its end is final, and it has no route, pinned or not.
+    Revoked,
+}
+
+/// A row as this module reads it. The caller has verified and decoded it.
+pub trait RouteRow {
+    /// The row's digest.
+    type Id: Ord + Clone + Debug;
+    /// A key id.
+    type Key: Ord + Clone + Debug;
+    /// The row's own digest.
+    fn id(&self) -> &Self::Id;
+    /// The key that signed it.
+    fn signer(&self) -> &Self::Key;
+    /// Every key whose verified statement is on the row, the signer included: on an occurrence, the attesting key
+    /// and the occurrence key's own statement over the same payload. The signer alone where the caller does not
+    /// say.
+    fn voices(&self) -> &[Self::Key] {
+        core::slice::from_ref(self.signer())
+    }
+    /// On a binding: the key whose address it binds (the occurrence's `occurrence_key_id`, its `sub`; on a node's
+    /// own binding its `identity_key_id` too). `None` on any other row.
+    fn of(&self) -> Option<&Self::Key>;
+    /// What the row is.
+    fn kind(&self) -> Kind<&Self::Id>;
+    /// The rows it names directly (its `refs`), a supersession's or a withdrawal's target among them.
+    fn names(&self) -> &[Self::Id] {
+        &[]
+    }
+    /// On a binding: its own stated end (`valid_until`) is at or before the caller's present. `false` where the
+    /// caller does not say.
+    fn expired(&self) -> bool {
+        false
+    }
+    /// On a withdrawal signed by a key that is not a voice of its target: it is admitted and concludes (an
+    /// eviction landed under the self roster's count, CC 3.3.6; a delegate under CC 2.4.1.1 rule 4). `false` where
+    /// the caller does not say.
+    fn concludes(&self) -> bool {
+        false
+    }
+}
+
+/// The route row in force for a node key.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Answer<I> {
+    /// This binding is in force.
+    InForce(I),
+    /// These bindings, two or more, none in the past of another, are each unreplaced: none is in force until a
+    /// binding of the key names them all.
+    Contested(BTreeSet<I>),
+    /// No binding of the key is in force.
+    None,
+    /// The key holds a pinned seat, and this is its binding in force.
+    Pinned(I),
+    /// The answer cannot be told until the caller holds this row.
+    Undecided(I),
+}
+
+impl<I> Answer<I> {
+    /// The answer's name in `models/causal_kernel/route_row.py` and the fixture.
+    pub fn as_str(&self) -> &'static str {
+        match self {
+            Answer::InForce(_) => "in_force",
+            Answer::Contested(_) => "contested",
+            Answer::None => "none",
+            Answer::Pinned(_) => "pinned",
+            Answer::Undecided(_) => "undecided",
+        }
+    }
+}
+
+// a binding of the key: a route row or a supersession binding the key, with the key's own statement on it
+fn binds<R: RouteRow>(r: &R, key: &R::Key) -> bool {
+    matches!(r.kind(), Kind::Route | Kind::Supersedes(_)) && r.voices().contains(key) && r.of() == Some(key)
+}
+
+// `u` is in the past of `v`: named by it directly (a supersession's target is among its names), or in the
+// caller's past
+fn behind<R: RouteRow, P: Past<R::Id>>(past: &P, u: &R, v: &R) -> Result<bool, R::Id> {
+    if v.names().contains(u.id()) || v.kind() == Kind::Supersedes(u.id()) {
+        return Ok(true);
+    }
+    past.in_past(u.id(), v.id())
+}
+
+/// The route row in force for the node key `key` over `rows`: the rows the caller holds that bear on that key's
+/// route (its bindings, their withdrawals, and any other; a row without the key's own statement binds nothing).
+///
+/// `key_state` is how the node key stands at the caller's present ([`KeyState`]). `pinned` is the seat's binding
+/// in force, where the key holds a pinned seat (CC 5.3.4): the binding the bundle in force cites, or the newest
+/// counted re-bind over that bundle's holders; the caller reads it. `past` is asked whether a binding is in the
+/// past of another; where it cannot tell, the answer is [`Answer::Undecided`] with the row to fetch.
+pub fn in_force<R: RouteRow, P: Past<R::Id>>(
+    rows: &[&R],
+    key: &R::Key,
+    key_state: KeyState,
+    pinned: Option<&R::Id>,
+    past: &P,
+) -> Answer<R::Id> {
+    if key_state == KeyState::Revoked {
+        return Answer::None;
+    }
+    if let Some(p) = pinned {
+        return match rows.iter().find(|r| r.id() == p) {
+            Some(r) if binds(*r, key) => Answer::Pinned(p.clone()),
+            Some(_) => Answer::None,
+            None => Answer::Undecided(p.clone()),
+        };
+    }
+    if key_state != KeyState::Live {
+        return Answer::None;
+    }
+    let bindings: Vec<&R> = rows.iter().copied().filter(|r| binds(*r, key)).collect();
+    let by: BTreeMap<&R::Id, &R> = bindings.iter().map(|r| (r.id(), *r)).collect();
+    // the bindings an admitted withdrawal takes out: by a voice of the binding, or one the caller says concludes
+    let gone: BTreeSet<&R::Id> = rows
+        .iter()
+        .copied()
+        .filter_map(|w| match w.kind() {
+            Kind::Withdraws(t) => {
+                by.get(t).copied().filter(|x| x.voices().contains(w.signer()) || w.concludes()).map(|x| x.id())
+            }
+            _ => None,
+        })
+        .collect();
+    let mut unreplaced: BTreeSet<R::Id> = BTreeSet::new();
+    let mut need: Option<R::Id> = None;
+    for u in bindings.iter().copied().filter(|u| !u.expired() && !gone.contains(u.id())) {
+        // replaced by any binding of the key that has it in its past, whether that binding stands or not
+        match any3(bindings.iter().copied().filter(|v| v.id() != u.id()), |v| behind(past, u, v)) {
+            Ok(true) => {}
+            Ok(false) => {
+                unreplaced.insert(u.id().clone());
+            }
+            Err(i) => need = need.or(Some(i)),
+        }
+    }
+    if let Some(i) = need {
+        return Answer::Undecided(i);
+    }
+    if unreplaced.len() > 1 {
+        return Answer::Contested(unreplaced);
+    }
+    match unreplaced.pop_first() {
+        Some(i) => Answer::InForce(i),
+        None => Answer::None,
+    }
+}

@@ -504,6 +504,27 @@ and the `ReceipterEnd` kind, not a row accessor.
 `cut::CutSpec`, `held::HeldSpec`, `line::LineSpec`, `key_end::KeyView` (key-end-retained), `root::RootView`, the
 `seat::SeatLaw` and `window::WindowSpec` tables: **D** and **T**. They carry no row member and are not mapped.
 
+### 7.14 `route::RouteRow` (route, 0.5.2)
+
+The rows of one node key's route (CC 3.3.6.2, CC 5.3.4). The store presents every held binding of the key, every
+withdrawal naming one, and the rows the past walks between them; the answer reads no other family.
+
+| Accessor | Wire source | Notes |
+|---|---|---|
+| `id`, `signer` | row id, `kid` [G1] | |
+| `voices` | the `kid` of the row's statement and of every further verified statement over the same payload: on an `identity:occurrence`, the attesting key's and the occurrence key's own (its proof of possession, CC 3.3.6) | identity references. A binding of key K is read only where K is among them (ruled 2026-11-30, Q4: CC 3.2, "a remote party cannot sign a binding onto an unclaimed node's `key_id`") |
+| `of` | on an `identity:occurrence` carrying `transport_destination`: payload `occurrence_key_id` (equal to `sub`). On a node's own binding and a seat's, `identity_key_id` is the same key (CC 2.6.1.11: a seat's binding is an occurrence "whose `identity_key_id` and `occurrence_key_id` are the seat's identity reference"). `None` on any other row | identity reference |
+| `kind` | `identity:occurrence` with `transport_destination` present: `Supersedes(refs.target)` where `refs.target` is present ("the occurrence this one supersedes", CC 2.6.1.4), else `Route`. A `withdraws` whose `refs.target` (`references_attestation_id`) is a binding: `Withdraws(target)`. A concluded eviction of the occurrence by the self roster (`identity:occurrence_revocation`, CC 3.3.6 "Revocation") naming the binding: `Withdraws(binding)`, GUESSED. Anything else, an occurrence without `transport_destination` and a `transport:canonical_rebind` among them: `Other` | row ids |
+| `names` | `refs`: `head`, `further_heads`, `target`, every `also` role | row ids. A supersession's or a withdrawal's target is among them |
+| `expired` | **L**: payload `valid_until` at or before the store's present (CC 3.3.6.2 (3): "within `valid_until` at resolution time") | a node-local reading, never a verdict |
+| `concludes` | **D**: on a withdrawal or eviction signed by a key that is no voice of the binding: it is admitted (CC 2.4.1.1 rules 0 to 4) and concluded (an eviction's self-roster count met) | |
+
+`in_force` takes beside the rows: `key_state` (**D**, from the key lane at the store's present: `Revoked` where the
+key's own `key:revocation:v1` is held, else `Lapsed` where `key_end::live` is false, else `Live`; ruled 2026-11-30,
+Q7), `pinned` (**D**: the binding of the key's seat that the bundle in force names under `refs.also.cites`,
+CC 2.6.1.11, from `root::Root::in_force`, replaced by the newest `transport:canonical_rebind` that concluded over that
+bundle's holders; `None` where the key holds no seat; ruled 2026-11-30, Q8) and the `Past` oracle.
+
 ## 8. Rows to present, per function
 
 A function's answer is correct only over the right rows. The smallest correct set is **not** the judged row's causal
@@ -542,6 +563,7 @@ builds. A row left out of the set is not an error the crate can see: the answer 
 | `seat::election_closed` | every concluded row of the election over the room: ballots, their withdrawals, declines, receipts, every seating, the ends of the last holder's seat it reads, the roster at those heads | `SeatLaw` |
 | `conferral::answers` | the rows that bear on one standing: its heads, the acts under it, its end if held, receipts, key removals, the grantee's re-acceptance, the receipter's end | `conferral::Standing` (who each key is to the standing, the reader's acknowledged heads, `deputy_depth`); the `Past` oracle over those ids |
 | `standing::answers` | the rows that bear on one node's duty under one root grant: the bundle versions, the node's bindings and re-bindings, the owners' acceptances of the grant, the node's acts and deputy edges, the grant's end if held, receipts, key removals | `conferral::Standing`; the `Past` oracle |
+| `route::in_force` | the rows that bear on one node key's route: every held `identity:occurrence` of the key carrying `transport_destination` (each binding and supersession, whoever signed it, with its voices), every withdrawal and eviction naming one, and the rows between them the past walks | `key_state` (the key lane at the present: live, lapsed or revoked); `pinned` (the bundle in force's cited binding for a seat, or the newest counted re-bind over its holders); the `Past` oracle over those ids. An `Undecided` names the row to fetch |
 | `head::purge`, `head::View` | the whole store as `head::Entry` rows (stubs included) | this node's own key, `now`, the `Reading` |
 
 **Caching.** Every answer is a pure function of what it is given, so a store may cache it. The key is the exact set
