@@ -2,6 +2,21 @@
 
 ## [Unreleased]
 
+**Finality by acknowledgement takes no word** (CC 2.7.3, 2.7.5 "settled", 2.7.7 rule 6: "once n − t + 1 of the n
+members there have given receipts, where t can cut it"; ruled 2026-11-30). `seat::final_by_ack` read t from the
+policy the row STATES (`policy()`): a counted widening stating `community_invite` took two thirds' t, one stating
+`cosigned_act` or nothing was never final, and a removal under `community_remove` never final. t is now the count
+that can cut the act, read from the policy in force, the one its count reads (private `cut_threshold`, over
+`policy_in_force`): the room's protocol for a counted roster change (majority of five: t = 3, final at three clean
+receipts; unanimous of five: t = 5, final at one), a fraction strictly where it is strict, a quorum the record
+declares its m, never fewer than two in a community; n is the members at the act's heads, less the key a recall or a
+removal under the protocol removes. Never final, as before or now stated: a weighted count, a declared need a row
+states itself, a duty holders', a lift's and a ranked count.
+- Answers: none in the fixtures as restated. `check_key_view.py`'s x (four of seven under the room's majority) needs
+  four clean receipts now (t = 4) where it needed three (t = 5, two thirds): the final cases carry a fourth receipt
+  (E's), and each case where a receipt is not clean keeps that receipt deciding (three clean of the four needed).
+- Plants: `final_reads_stated` in the reference (`check_key_view.py`); one in the crate.
+
 **Enact is strictly more than the fraction** (CC 4.5.13: "Enact is met by strictly more than its fraction of the
 base"; the table's `comparison` cell `more_than` on every row and its decider, `enact_votes = n * base // d + 1`,
 which the 819 pinned vectors carry). `tables::law_from_tables` read a fraction n/d other than 1/2 as

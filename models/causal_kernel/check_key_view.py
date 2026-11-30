@@ -134,9 +134,9 @@ def rack(i, k, names=("x",)):
 
 
 # x needs four of seven (the room's protocol, majority; its stated community_invite is no input). Its finality reads
-# the policy the row states (seat.final_by_ack, as the crate): t = 5 of 7 (more than two thirds)
+# the same count (seat.cut_threshold, CC 2.7.7 rule 6: t the count that can cut it): t = 4 of 7
 X5 = x_row("ABCD")
-REC3 = [rack("rF", "F"), rack("rG", "G"), rack("rA", "A")]   # n - t + 1 = 7 - 5 + 1 = 3 receipts: final
+REC4 = [rack("rF", "F"), rack("rG", "G"), rack("rA", "A"), rack("rE", "E")]   # n - t + 1 = 7 - 4 + 1 = 4: final
 QC0 = KE.rec("qC", "C2", 1, None, names=("kC",), succ_of="C", at_old=1, typ="pseudonym")   # holds no old rows
 QCX = KE.rec("qC", "C2", 4, None, names=("kC", "x"), succ_of="C", at_old=4, typ="pseudonym")  # holds x
 X0 = x_row("ABCD", at=0)
@@ -180,7 +180,8 @@ def XP(extra):
 
 CC = CK.row("cC", "cosign", "C", ("aG",), of="x", at=3)
 XCC = x_row("ABD", at=3, cites=("cC",))
-RXV = [rack("rF", "F", ("x", "vC")), rack("rG", "G", ("x", "vC")), rack("rA", "A", ("x", "vC"))]
+RXV = [rack("rF", "F", ("x", "vC")), rack("rG", "G", ("x", "vC")), rack("rA", "A", ("x", "vC")),
+       rack("rE", "E", ("x", "vC"))]
 
 CUT = [
     # (name, rule, seat rows, key rows, reader, probe row, seat asked or None, expected)
@@ -190,22 +191,24 @@ CUT = [
      CH.ROOM + [X5, rack("rF", "F")], recs() + [KE.revoke("vC", "C", 0)], "F", "x", None, True),
     ("and for G, which never took x up: x concludes nothing", "seat", CH.ROOM + [X5, rack("rF", "F")],
      recs() + [KE.revoke("vC", "C", 0)], "G", "x", None, False),
-    ("and with x final by acknowledgement (three of seven receipts): x stands for everyone, a reader with no line too",
-     "seat", CH.ROOM + [X5] + REC3, recs() + [KE.revoke("vC", "C", 0)], None, "x", None, True),
+    ("and with x final by acknowledgement (four of seven receipts): x stands for everyone, a reader with no line too",
+     "seat", CH.ROOM + [X5] + REC4, recs() + [KE.revoke("vC", "C", 0)], None, "x", None, True),
     ("an honest rotation from a device without the old rows (C to C2, naming only C's record): for a reader with no "
      "line, the in-time vote is cut (the caller duty: name the key's last rows)", "seat", CH.ROOM + [X5, rack("rF", "F")],
      recs() + [QC0], None, "x", None, False),
     ("and it holds for F, which took x up: x concludes", "seat", CH.ROOM + [X5, rack("rF", "F")], recs() + [QC0], "F",
      "x", None, True),
-    ("and with x final, it holds for everyone", "seat", CH.ROOM + [X5] + REC3, recs() + [QC0], None, "x", None, True),
+    ("and with x final, it holds for everyone", "seat", CH.ROOM + [X5] + REC4, recs() + [QC0], None, "x", None, True),
     ("the owner ends a stolen key after the thief voted on x (C's revocation holds C's record, not x): at F, which "
      "took x up first, the vote stands: x concludes", "seat", CH.ROOM + [X5, rack("rF", "F")],
      recs() + [KE.revoke("vC", "C", 2, names=("kC",))], "F", "x", None, True),
     ("and at G, which held the end first (its receipt names the revocation and x), the vote is cut: x concludes "
      "nothing", "seat", CH.ROOM + recs() + [X5, rack("rF", "F"), KE.revoke("vC", "C", 2, names=("kC",)),
                                             rack("rG", "G", ("x", "vC"))], [], "G", "x", None, False),
-    ("and with x final (clean receipts by F, A and B; G's, holding the end, is not clean), it stands for both", "seat",
-     CH.ROOM + recs() + [X5, rack("rF", "F"), rack("rA", "A"), rack("rB", "B"), KE.revoke("vC", "C", 2, names=("kC",)),
+    ("and with x final (clean receipts by F, A, B and E; G's, holding the end, is not clean), it stands for both",
+     "seat",
+     CH.ROOM + recs() + [X5, rack("rF", "F"), rack("rA", "A"), rack("rB", "B"), rack("rE", "E"),
+                         KE.revoke("vC", "C", 2, names=("kC",)),
                          rack("rG", "G", ("x", "vC"))], [], "G", "x", None, True),
     ("a revocation by a rotated-away key is no end: C rotated to C2 holding x, then C's key (stolen) revokes itself "
      "after 0, the rotation in its past: x concludes", "seat", CH.ROOM + [X5],
@@ -215,16 +218,17 @@ CUT = [
      recs() + [QCX, KE.revoke("vC", "C", 0, names=("x",))], None, "x", None, True),
     # r89 (review-51b), S1: finality reads clean receipts and protects only voices valid when cast
     ("M1b: C revoked after 2 (holding C's record), then x signed with the stolen C at 3 holding the revocation, with "
-     "receipts by F, G and the stolen C: C's own receipt is not clean, x is not final, and the late vote is cut: x "
-     "concludes nothing", "seat", CH.ROOM + recs() + [VC2, XL, rack("rF", "F"), rack("rG", "G"), rack("rC", "C")], [],
+     "receipts by F, G, E and the stolen C: C's own receipt is not clean (three clean of the four needed), x is not "
+     "final, and the late vote is cut: x concludes nothing", "seat",
+     CH.ROOM + recs() + [VC2, XL, rack("rF", "F"), rack("rG", "G"), rack("rE", "E"), rack("rC", "C")], [],
      None, "x", None, False),
-    ("M1d: x signed with C at 3 concurrent with C's revocation (not holding it), receipted by F, G and the stolen C: "
-     "C's own receipt is not clean (C's key is cut at it), two clean of three needed: not final, and the vote outside "
-     "the revocation's past is cut: x concludes nothing", "seat",
-     CH.ROOM + recs() + [VC2, X5, rack("rF", "F"), rack("rG", "G"), rack("rC", "C")], [], None, "x", None, False),
-    ("M1c: the same with receipts by F, G and A, each holding the revocation: none is clean, x is not final: concludes "
-     "nothing", "seat", CH.ROOM + recs() + [VC2, XL, rack("rF", "F", ("x", "vC")), rack("rG", "G", ("x", "vC")),
-                                            rack("rA", "A", ("x", "vC"))], [], None, "x", None, False),
+    ("M1d: x signed with C at 3 concurrent with C's revocation (not holding it), receipted by F, G, E and the stolen "
+     "C: C's own receipt is not clean (C's key is cut at it), three clean of four needed: not final, and the vote "
+     "outside the revocation's past is cut: x concludes nothing", "seat",
+     CH.ROOM + recs() + [VC2, X5, rack("rF", "F"), rack("rG", "G"), rack("rE", "E"), rack("rC", "C")], [], None, "x",
+     None, False),
+    ("M1c: the same with receipts by F, G, A and E, each holding the revocation: none is clean, x is not final: "
+     "concludes nothing", "seat", CH.ROOM + recs() + [VC2, XL] + RXV, [], None, "x", None, False),
     # S2: a revocation by k is no end where any concluded rotation of k is held
     ("K1g: D rotated to D2 holding x, then whoever holds the retired D revokes it, naming nothing (the rotation not in "
      "its past): no end while the rotation stands (r114, ruled (1)), x concludes", "seat", CH.ROOM + [X0],
@@ -278,13 +282,14 @@ CUT = [
     # r92 T2: clean reads every voice of the count: the signers of named cosign rows too
     ("N3a: C's late cosign row of x (at 3, outside C's revocation's past), no receipts: C's voice cut, x (A B D and "
      "C) concludes nothing", "seat", CH.ROOM + recs() + [VC2, CC, XCC], [], None, "x", None, False),
-    ("N3b: with receipts by F, G and A each holding the revocation: C is a voice of x through its cosign row, so none is "
+    ("N3b: with receipts by F, G, A and E each holding the revocation: C is a voice of x through its cosign row, so none is "
      "clean: not final, x concludes nothing", "seat", CH.ROOM + recs() + [VC2, CC, XCC] + RXV, [], None, "x", None, False),
     ("N3c (control): C a signer of x, the same receipts: not final, x concludes nothing", "seat",
      CH.ROOM + recs() + [VC2, X5] + RXV, [], None, "x", None, False),
-    ("the pin: a receipt holding a withdrawal of the act is not clean: F, G and A receipt x, A's holding B's withdrawal "
-     "of x: two clean of three, x is not final (the final set the fixture carries)", "seat",
-     CH.ROOM + [X5, rack("rF", "F"), rack("rG", "G"), ST.withdraw("wX", "B", "x", ("x",)), rack("rA", "A", ("x", "wX"))],
+    ("the pin: a receipt holding a withdrawal of the act is not clean: F, G, E and A receipt x, A's holding B's "
+     "withdrawal of x: three clean of the four needed, x is not final (the final set the fixture carries)", "seat",
+     CH.ROOM + [X5, rack("rF", "F"), rack("rG", "G"), rack("rE", "E"), ST.withdraw("wX", "B", "x", ("x",)),
+                rack("rA", "A", ("x", "wX"))],
      recs(), None, "x", None, True),
     ("k3.py's K3c as written (p2's revocation holds nothing): for a reader with no line, xm (p2's withdrawal of p1's "
      "moderate) and r2 are both cut, and x stays in force: AG removed", "window", RF.W + [RF.X, R2, RF.UND],
@@ -534,7 +539,8 @@ PLANTS = (("key_view_unread", ST.MUT), ("cosigner_key_unchecked", ST.MUT), ("win
           ("taken_up_unread", KE.MUT), ("reader_line_unchecked", KE.MUT), ("own_unconcluded_unread", KE.MUT),
           ("own_claimed_cosigner", KE.MUT), ("registered_end_unread", KE.MUT), ("retired_registered_ends", KE.MUT), ("revoked_key_rotates", KE.MUT), ("void_reopens", KE.MUT), ("registered_count_ends", CP.MUT), ("final_count_unread", KE.MUT), ("final_protects_late", KE.MUT),
           ("receipt_unclean_counts", ST.MUT), ("rotation_void_unread", KE.MUT), ("voided_successor_kept", KE.MUT),
-          ("disputed_key_voices", ST.MUT), ("clean_signers_only", ST.MUT), ("roster_end_any_object", ST.MUT))
+          ("disputed_key_voices", ST.MUT), ("clean_signers_only", ST.MUT), ("roster_end_any_object", ST.MUT),
+          ("final_reads_stated", ST.MUT))
 SIGNED = ("x", "cC", "c2", "be", "o2", "r2")                                   # the rows whose per-key answers the fixture carries
 
 

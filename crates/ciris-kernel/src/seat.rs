@@ -6295,14 +6295,62 @@ fn lift_base<R: SeatRow, S: CutSpec<R>>(
     mem
 }
 
+/// The count that can cut counted row `r` (CC 2.7.3, 2.7.5, 2.7.7 rule 6: settled "once n − t + 1 of the n members
+/// there have given receipts, where t can cut it"): `(t, n)`, or `None` where no t is read (never final). t is read
+/// from the policy in force, the one the count reads ([`policy_in_force`]: the shape's, so a counted widening's
+/// stated word is no input), over the base that count reads: n is `m`, the members at the row's heads, less the key
+/// a recall or a removal under the room's protocol removes. A fraction: the least yes it meets over n (strictly more
+/// where it is strict); a quorum the record declares: its m; unanimous: n; never fewer than [`COMMUNITY_FLOOR`] in a
+/// community. No t: a weighted count (a sum, not a count of members), a declared need a row states itself, a duty
+/// holders', a lift's or a ranked count, and a row refused its policy. Joined policies (a change of the record): the
+/// largest t.
+fn cut_threshold<'a, R: SeatRow, S: CutSpec<R>>(
+    law: &SeatLaw,
+    spec: &S,
+    p: &Past<'_, 'a, R>,
+    r: &R,
+    m: &BTreeSet<R::Key>,
+) -> Option<(usize, usize)> {
+    let fs = policy_in_force(law, spec, p, r).ok()?;
+    let first = fs.first()?;
+    let n = if matches!(first.pol, Some(Policy::Recall(..))) || first.base_excludes_target {
+        m.iter().filter(|k| !r.to().contains(*k)).count()
+    } else {
+        m.len()
+    };
+    let mut t = 0;
+    for f in &fs {
+        let ti = match f.pol {
+            // a quorum the record declares (the room's protocol, or an infrastructure room's founders' M)
+            Some(Policy::Declared) if f.weights.is_some() || f.infra.is_some() => f.need?,
+            Some(Policy::Unanimous) => n,
+            Some(
+                pol @ (Policy::Strict(..)
+                | Policy::AtLeast(..)
+                | Policy::StrictFloor(..)
+                | Policy::Recall(..)
+                | Policy::One),
+            ) => (0..=n).find(|&y| met(Some(pol), y, n, None))?,
+            _ => return None,
+        };
+        t = t.max(ti);
+    }
+    let get = |i: &R::Id| p.get(i);
+    let get: &dyn Fn(&R::Id) -> Option<&'a R> = &get;
+    if r.obj().is_some_and(|o| kind_of(law, get, &o) == Some(CommunityKind::Community)) {
+        t = t.max(COMMUNITY_FLOOR);
+    }
+    Some((t, n))
+}
+
 /// Counted act `i` of `c` is FINAL BY ACKNOWLEDGEMENT: it concluded as a count (its own count met: not a lone act,
-/// whose receipts are E8's), and CLEAN receipts (an [`SeatKind::Ack`] whose `of` is it) from n - t + 1 of the n
-/// members at its heads are held, t the least yes its policy meets at n. Read `c` as the rows concluded with NO key
-/// view: the finality spec carries none, and a final act is not reopened by a later cut. A receipt is clean only
-/// where (`keys`: the key lane with these rows in one causal order, and the self roster's concluded acts) its
-/// signer's key stands at it by the plain end rule, and neither an end of a key that is a voice of the count nor a
-/// cut of the act is in its past. A `declared` need is never final by acknowledgement; a recall's t is read at its
-/// own base, less the holder it recalls. The ids it holds for go in [`crate::key_end::KeyReading::final_`].
+/// whose receipts are E8's), and CLEAN receipts (an [`SeatKind::Ack`] whose `of` is it) from n - t + 1 of the n members
+/// at its heads are held, t the count that can cut it (`cut_threshold`: the policy in force, as the count reads it).
+/// Read `c` as the rows concluded with NO key view: the finality spec carries none, and a final act is not reopened by
+/// a later cut. A receipt is clean only where (`keys`: the key lane with these rows in one causal order, and the self
+/// roster's concluded acts) its signer's key stands at it by the plain end rule, and neither an end of a key that is a
+/// voice of the count nor a cut of the act is in its past. The ids it holds for go in
+/// [`crate::key_end::KeyReading::final_`].
 pub fn final_by_ack<R: SeatRow + crate::key_end::KeyEndRow, S: CutSpec<R>>(
     c: &Concluded<'_, R>,
     law: &SeatLaw,
@@ -6324,17 +6372,8 @@ pub fn final_by_ack<R: SeatRow + crate::key_end::KeyEndRow, S: CutSpec<R>>(
     if !count_met(&p, law, spec, None) {
         return false;
     }
-    let policy = law.policy_of(r.policy().map(|w| w.as_ref()));
-    if matches!(policy, Some(Policy::Declared)) {
-        return false;
-    }
     let m = members_at(&p, law, spec, &obj, r.head(), "member");
-    let base: BTreeSet<&R::Key> = match policy {
-        Some(Policy::Recall(..)) => m.iter().filter(|k| !r.to().contains(*k)).collect(),
-        _ => m.iter().collect(),
-    };
-    let n = base.len();
-    let Some(t) = (0..=n).find(|&y| met(policy, y, n, None)) else { return false };
+    let Some((t, n)) = cut_threshold(law, spec, &p, r, &m) else { return false };
     if n == 0 {
         return false;
     }
@@ -6366,7 +6405,7 @@ pub fn final_by_ack<R: SeatRow + crate::key_end::KeyEndRow, S: CutSpec<R>>(
         })
         .map(|q| g.row(q).signer())
         .collect();
-    rec.len() >= core::cmp::max(1, n - t + 1)
+    rec.len() >= core::cmp::max(1, (n + 1).saturating_sub(t))
 }
 
 /// The evictions from a person's self roster that concluded in `c`: a counted unseat over a self roster (an object of

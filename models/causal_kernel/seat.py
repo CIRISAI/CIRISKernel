@@ -4687,27 +4687,63 @@ def voices(r, P, past=None):
     return v - disputed
 
 
+def cut_threshold(r, P, M):
+    """(t, n) for counted row r over its concluded past P, M the members at its heads; None where no t is read. CC 2.7.3,
+    2.7.5, 2.7.7 rule 6: an act is settled "once n - t + 1 of the n members there have given receipts, where t can cut
+    it": t is the size of the count that can cut it, read from the rule that governs it, the policy in force
+    (in_force: the shape's, as the count reads it; the rulings of 2026-11-30: a counted widening's stated word is no
+    input) over the base that count reads (n: the members at its heads, less the key a recall or a removal under the
+    room's protocol removes). A fraction: the least yes it meets over n (strictly more where it is strict); a
+    declared quorum: the record's m; unanimous: n; and never fewer than the floor of two in a community. No t (never
+    final): a weighted count (a sum, not a count of members), a declared need a row states itself, a duty holders',
+    a lift's or a ranked count, and a row refused its policy. Joined policies (a change of the record): the largest t.
+    (MUTATION final_reads_stated: t from the row's stated word, as 0.5.x read it)"""
+    by = {q["id"]: q for q in P}
+    if "final_reads_stated" in MUT:
+        kind = K.rule(POLICY, r.get("policy"), ("unknown", 0, 0))[0]
+        if kind == "declared": return None
+        base = M - set(r["to"]) if kind == "recall" else M
+        t = next((y for y in range(len(base) + 1) if met(r.get("policy"), y, len(base))), None)
+        return None if t is None else (t, len(base))
+    f = in_force(r, by)
+    if f is REFUSED: return None
+    parts = f["all"] if "all" in f else [f]
+    first = K.rule(POLICY, parts[0]["policy"], ("unknown", 0, 0))[0]
+    base = M - set(r["to"]) if first == "recall" or parts[0].get("base_excludes_target") else M
+    n = len(base)
+    ts = []
+    for g in parts:
+        k = K.rule(POLICY, g["policy"], ("unknown", 0, 0))[0]
+        if k == "declared": t = g.get("need") if g["policy"] == "P:quorum" else None
+        elif k == "unanimous": t = n
+        elif k in ("strict", "atleast", "strictfloor", "recall", "one"):
+            t = next((y for y in range(n + 1) if met(g["policy"], y, n, None)), None)
+        else: t = None
+        if t is None: return None
+        ts.append(t)
+    t = max(ts)
+    if kind_of(by, r.get("obj")) == "community": t = max(t, FLOOR_TWO)
+    return t, n
+
+
 def final_by_ack(S, fid, KS=None, roster=frozenset()):
     """Counted act fid is FINAL BY ACKNOWLEDGEMENT in S: it concluded as a count (its own count met: not a lone act,
     whose receipts are E8's), and CLEAN receipts (`ack` rows of it, `of`) from n - t + 1 of the n members at its
-    heads are held, t the least yes its policy meets at n (purge.py's settled, `ack_blocking_quorum`). S is the rows
+    heads are held, t the count that can cut it (cut_threshold: the policy in force, as the count reads it). S is the rows
     as they concluded with NO key view (the finality spec carries none: a final act is not reopened by a later cut).
     A receipt is clean only where (KS, the key lane with the seat rows in one causal order) its signer's key stands
     at it by the plain end rule, and no end of a key the count's voices are and no cut of the act are in its past
-    (MUTATION receipt_unclean_counts). A `declared` need is never final by acknowledgement (no t is read from the
-    row's own word); a recall's t is read at its own base, less the holder it recalls."""
+    (MUTATION receipt_unclean_counts)."""
     f = S.by.get(fid)
     if f is None or not S.C.get(fid) or f["kind"] not in ("offer", "unseat") or f.get("conf") != "group": return False
     P = [q for q in S.Cs if q["id"] in S.anc[fid]]
     past = lambda a, b: a in S.anc.get(b, ())
     if not count_met(f, P, past): return False
-    kind = K.rule(POLICY, f.get("policy"), ("unknown", 0, 0))[0]
-    if kind == "declared": return False
     M = members_at(P, past, f["obj"], f.get("head", ()), "member")
-    base = M - set(f["to"]) if kind == "recall" else M
-    n = len(base)
-    t = next((y for y in range(n + 1) if met(f.get("policy"), y, n)), None)
-    if t is None or not n: return False
+    ct = cut_threshold(f, P, M)
+    if ct is None: return False
+    t, n = ct
+    if not n: return False
     # every voice of the count: its signers, its cosigners and the signers of the cosign rows it names (the set
     # voices_with reads; MUTATION clean_signers_only: the row's own signers alone)
     KEY_VIEW.append(None)
