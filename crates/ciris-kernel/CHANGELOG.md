@@ -2,6 +2,27 @@
 
 ## [Unreleased]
 
+**The floor of two on a community's removal, whatever the law states** (CC 4.5.13: "In a community the floor is
+never fewer than two voices ... one voice never decides who is in a room, whatever the size"; CC 3.1.3.2: "A removal
+has no such second voice, so one signature never removes"). A counted removal of a roster seat over a community
+took `SeatLaw::removal_floor` voices besides the member removed, and a law with no such cell (`SeatLaw::default()`,
+`tables::seat_law_text` alone, a hand-built law) read 0: one member alone removed the other from a room of two under
+`majority` (the base less the member removed is one, and one of one is a majority). Now:
+- the floor is `removal_floor`, never fewer than the new `seat::COMMUNITY_FLOOR` (2);
+- with no acts table (`SeatLaw::acts` `None`), a removal of a roster seat over a community under a policy the row
+  states takes the same floor (before: none; a removal stating a one-voice policy removed on one signature).
+- A family has no floor, as before (ruled 2026-11-30): `founder_only` is a family's protocol, and what binds a
+  family under every protocol is the other half, an admission is two consents (`founder_only` included).
+- Answers: one fixture answer moves, `tables.json` `rosters[0]` (check_rosters' made-up instance, a room of three
+  where C alone removes A under a one-voice rule: it concluded, and now concludes nothing). No other fixture answer
+  moves (`count_shape_moves.py base` over every fixture it reads). With the law's cell at 2 (every fixture law,
+  `tables::law_from_tables`) nothing changes for a bound law.
+- Cases: seven `acts.json` `conclude` cases (three with no acts table; four read with `removal_floor` 0, which
+  `tests/acts.rs` now applies per case). `check_rosters.py`'s made-up instance now violates the invariant only with
+  the seat's floor switched off, and a second line records that the seat refuses it (`roster_expected.tsv`); its
+  `no_floor` mutation switches the seat's floor off too. Plants: `removal_floor_cell_only`,
+  `unbound_removal_floor_unread` in the reference; two in the crate.
+
 **A community admission's word from its shape** (the ruling of 2026-11-30, CC 3.1.3.2 "The rule", CC 4.5.13: "counted
 under its declared consensus_protocol and under no other fraction ... The count that enacts it is the protocol's"). The
 acts table gives `admit member|agent community` the choice `row` over `cosigned_act|community_invite`; "row" is the

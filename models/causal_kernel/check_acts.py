@@ -88,6 +88,8 @@ Planted breaks, each of which must change a case's answer:
     negative_weight               a weighted record may weigh a key below zero
     removal_counts_target         a removal under the room's protocol counts the member it removes, over and as a voice
     removal_floor_unread          a community's counted removal takes no floor of two voices besides the member removed
+    removal_floor_cell_only       the floor is the table's cell alone: a law with no cell removes on one voice
+    unbound_removal_floor_unread  with no acts table, a removal under a policy the row states takes no floor
     end_of_contested_end          rule (2) reads a removal rule 5 holds contested out as an earlier end (the settling count)
     dissolve_uncontested          a dissolution is read apart from rule 5: it is no cut over every seat (FA6)
     wait_reader_unread            the founders' amendment wait is read over a row's own past only, not the reader's (C2)
@@ -431,6 +433,15 @@ CONCLUDE = [
     ("and in a room of two, A alone removes nobody: the floor of two voices besides the member removed",
      [ST.offer("g", "A", ("A", "B"), "member", "@", "self", cosigners=("B",)), grp("r", "unseat", "B", "member", None)],
      "r", False, False),
+    # with no acts table, a removal of a roster seat over a community stating a policy of its own still takes the
+    # community's floor of two (CC 3.1.3.2: "one signature never removes"; CC 4.5.13: "whatever the size")
+    ("with no acts table, A alone removing B from a room of two under a one-voice policy it states removes nobody",
+     [ST.offer("g", "A", ("A", "B"), "member", "@", "self", cosigners=("B",)), grp("r", "unseat", "B", "member", "one_voice")],
+     "r", False, False),
+    ("and C alone removing A from a room of three under it removes nobody either",
+     [GM, grp("r", "unseat", "A", "member", "one_voice", signer="C")], "r", False, False),
+    ("and A and B removing C under it do: two voices besides the member removed",
+     [GM, grp("r", "unseat", "C", "member", "one_voice", cosigners=("B",))], "r", False, True),
     ("a family has no floor: under quorum:1/3 one member removes another", [FAMQ, FREM("x", "C", signer="B", counted="member")],
      "x", True, False),
     ("and the member removed is no voice: F with two others is two of five", [GM6, grp("r", "unseat", "F", "member", None,
@@ -1086,6 +1097,33 @@ CONCLUDE_Q4 += [
      [FAM3, several(FREM("x", "B", scope="founder"), "BC")], "x", False),
 ]
 PENDING_CONCLUDE = []
+# a law whose community_remove floor cell is missing (REMOVAL_FLOOR 0, as a hand-built SeatLaw or seat_law_text alone):
+# the text's floor of two still stands (CC 4.5.13: "In a community the floor is never fewer than two voices"; CC
+# 3.1.3.2: "A removal has no such second voice, so one signature never removes"). A family has no such floor (ruled
+# 2026-11-30: founder_only is a family's protocol; what binds a family is that an admission is two consents). Each
+# (name, rows, row, with the table, without it), read with the cell at 0; the fixture's `removal_floor` 0.
+G2M = ST.offer("g", "A", ("A", "B"), "member", "@", "self", cosigners=("B",), consensus_protocol="majority")
+CONCLUDE_FLOOR0 = [
+    ("with no floor cell, A alone removes B from a room of two under majority: nobody (one of the one other)",
+     [G2M, grp("r", "unseat", "B", "member", "community_remove")], "r", False, False),
+    ("with no floor cell, A alone removes B stating no word: nobody",
+     [G2M, grp("r", "unseat", "B", "member", None)], "r", False, False),
+    ("with no floor cell, A and B remove C from a room of three: two voices, removed",
+     [GM, grp("r", "unseat", "C", "member", "community_remove", cosigners=("B",))], "r", True, True),
+    ("with no floor cell, a family still has no floor: under quorum:1/3 one member removes another",
+     [FAMQ, FREM("x", "C", signer="B", counted="member")], "x", True, False),
+]
+
+
+@contextlib.contextmanager
+def floor_cell(n):
+    """Read with the table's community_remove floor cell at n (0: a law with no cell)."""
+    saved = ST.REMOVAL_FLOOR
+    ST.REMOVAL_FLOOR = n
+    try:
+        yield
+    finally:
+        ST.REMOVAL_FLOOR = saved
 
 # seat.is_founder: who is a founder of a family or an infrastructure community at a row, by the reading a count uses
 # (the founder seats at the row's heads, or at the newest counted changes in its past for a row naming none; less the
@@ -1142,7 +1180,8 @@ PLANTS = ("confirmation_one_voice", "confirmation_no_act", "purge_unread", "lift
           "entrenched_whole_record", "dissolve_leaves_seats", "dissolve_unread", "role_unread",
           "contested_both_out", "role_on_own_offer", "entrenched_weights_free",
           "concurrent_amendments_free", "infra_word_restated_always", "contested_scoped_to_kinds",
-          "contested_voice_everywhere", "negative_weight", "removal_counts_target", "removal_floor_unread",
+          "contested_voice_everywhere", "negative_weight", "removal_counts_target", "removal_floor_unread", "removal_floor_cell_only",
+          "unbound_removal_floor_unread",
           "end_of_contested_end", "dissolve_uncontested", "wait_reader_unread", "contested_one_sided",
           "self_voice_on_offer", "multi_target_removal", "multi_target_recall", "multi_target_duty_withdraw",
           "multi_target_demotion", "live_at_m", "live_at_founding", "group_first_founding")
@@ -1241,6 +1280,11 @@ def main():
     problems += infra_live_problems()
     problems += ["group_of %s: got %s, expected %s" % (c[0], group_answer(c[1], c[2]), c[3]) for c in GROUP_OF
                  if group_answer(c[1], c[2]) != c[3]]
+    with floor_cell(0):
+        for name, rows, rid, wb, wu in CONCLUDE_FLOOR0:
+            got = (concludes(rows, rid, True), concludes(rows, rid, False))
+            if got != (wb, wu):
+                problems.append("%s: got %s, expected %s" % (name, got, (wb, wu)))
     for name, rows, rid, want in CONCLUDE_Q4:
         if concludes(rows, rid, True) != want:
             problems.append("%s: got %s, expected %s" % (name, concludes(rows, rid, True), want))
@@ -1257,6 +1301,11 @@ def main():
         hit = [name for name, rows, rid, want in CASES if answer(rows, rid, plant) != want]
         hit += [c[0] for c in CONCLUDE if concludes(c[1], c[2], True, plant) != c[3]]
         hit += [c[0] for c in CONCLUDE_Q4 if concludes(c[1], c[2], True, plant) != c[3]]
+        with floor_cell(0):
+            hit += [c[0] + " (no floor cell)" for c in CONCLUDE_FLOOR0
+                    if (concludes(c[1], c[2], True, plant), concludes(c[1], c[2], False, plant)) != (c[3], c[4])]
+        if not hit:   # the column with no acts table, read only where nothing else caught the plant (it is slow)
+            hit += [c[0] + " (no table)" for c in CONCLUDE if concludes(c[1], c[2], False, plant) != c[4]]
         hit += ["tips: " + c[0] for c, got in zip(TIPS, tip_answers(plant)) if got != [w for _, _, w in c[2]]]
         hit += ["dissolved: " + c[0] for c in DISSOLVED if dissolved(c[1], plant) != c[2]]
         hit += ["undecided: " + c[0] for c in UNDECIDED if undecided(c[1], c[2], plant) != c[3]]

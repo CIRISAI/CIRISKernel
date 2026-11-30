@@ -642,7 +642,7 @@ plant 'a conferred founder role outlives the stay'       src/seat.rs '          
 plant "a change of the record meets either joined policy" src/seat.rs '!fs.is_empty() && fs.iter().all(|f| count_under(p, law, spec, cache, f, void))' '!fs.is_empty() && fs.iter().any(|f| count_under(p, law, spec, cache, f, void))'
 # retired with the open:self_admit cut (Eric, for 1.0; the sheet at a304b485): 'the cosigned_act half blocks where the protocol states no rule' (the code it broke is gone)
 plant 'a policy governing alone takes no floor'          src/seat.rs '    if f.floor > 0 && v.iter().filter(|k| mem.contains(*k) && !to.contains(k)).count() < f.floor {' '    if false {'
-plant "a community removal's floor unread"              src/seat.rs 'floor: if r.seat_kind() == SeatKind::Unseat && !family { law.removal_floor } else { 0 },' 'floor: 0,'
+plant "a community removal's floor unread"              src/seat.rs 'floor: if r.seat_kind() == SeatKind::Unseat && !family { community_floor(law) } else { 0 },' 'floor: 0,'
 plant "the founders all the founding row's signers"     src/seat.rs '.filter(|k| g.to().contains(*k))' '.filter(|_| true)'
 plant 'a change may weigh one key twice'                 src/seat.rs 'if weights.iter().enumerate().any(|(i, (k, _))| weights[..i].iter().any(|(j, _)| j == k)) =>' 'if false =>'
 plant 'a family takes the two-voice floor'               src/seat.rs '        RoomProtocol::parse(word.as_ref()).ok_or(())?
@@ -1229,6 +1229,10 @@ plant "a writer seals under another minter's key" src/epoch.rs '.filter(|m| m.mi
 plant "another room's grants read as this room's mints" src/epoch.rs 'for g in grants.iter().copied().filter(|g| g.community() == community) {' 'for g in grants.iter().copied() {'
 # a community admission's word from its shape (the ruling of 2026-11-30; check_acts.py's row_word_required)
 plant "a community admission stating no word concludes nothing (its shape unread)" src/seat.rs '(widening && pols.iter().any(|p| p == "cosigned_act")).then_some("cosigned_act")' 'None'
+# the floor of two hardened (CC 3.1.3.2 "one signature never removes"; check_acts.py's removal_floor_cell_only and
+# unbound_removal_floor_unread)
+plant "a law with no floor cell removes on one voice" src/seat.rs '    law.removal_floor.max(COMMUNITY_FLOOR)' '    law.removal_floor'
+plant "with no acts table a removal takes no floor" src/seat.rs 'return Ok(alloc::vec![InForce { floor, ..InForce::plain(pol, r.need()) }]);' 'return Ok(alloc::vec![InForce { floor: floor * 0, ..InForce::plain(pol, r.need()) }]);'
 plant_run "a conformance run that never reports"          tests/trust.rs 'report("trust walk, TrustSet.lean worked world", n, 0);' 'let _ = ("trust walk, TrustSet.lean worked world", n, 0);'
 if [ "$n" -eq 1 ]; then
   echo "ciris-kernel plants: $caught of $total caught"

@@ -619,8 +619,9 @@ pub struct SeatLaw {
     /// fixture's law carries `Some`.
     pub acts: Option<Vec<ActRule>>,
     /// A community's removal floor: the policy table's `community_remove` floor cell (`2 voices`): a counted removal
-    /// takes that many voices besides the member it removes (CC 4.5.13, CC 3.1.3.2), under any community protocol. 0:
-    /// no floor.
+    /// takes that many voices besides the member it removes (CC 4.5.13, CC 3.1.3.2), under any community protocol,
+    /// and with no acts table under any policy the row states. Never read below [`COMMUNITY_FLOOR`]: 0 (no cell)
+    /// reads as two. A family has no floor.
     pub removal_floor: usize,
     /// The kind of an object, from its founding row's scope (`holder`: an accord; `self`: a self roster; `member`,
     /// `duty`, and every scope the map does not name: a community). A key object is a self roster. An object with no
@@ -1205,6 +1206,19 @@ impl<'a, R: SeatRow> InForce<'a, R> {
     }
 }
 
+/// The text's floor of a community's counted removal (CC 4.5.13: "In a community the floor is never fewer than two
+/// voices"; CC 3.1.3.2: "A removal has no such second voice, so one signature never removes").
+pub const COMMUNITY_FLOOR: usize = 2;
+
+/// The voices a community's counted removal takes besides the keys it removes: the law's cell
+/// ([`SeatLaw::removal_floor`]), never fewer than [`COMMUNITY_FLOOR`], so a law with no cell (a hand-built one, or
+/// [`crate::tables::seat_law_text`] alone) still never removes on one signature. A family has no such floor (its
+/// protocols include `founder_only`; ruled 2026-11-30): what binds a family under every protocol is that an
+/// admission is two consents.
+fn community_floor(law: &SeatLaw) -> usize {
+    law.removal_floor.max(COMMUNITY_FLOOR)
+}
+
 /// The word a `row`-choice act's row takes from its shape where it states none, or `None` (it must state one). The
 /// ruling of 2026-11-30 (CC 3.1.3.2 "The rule", CC 4.5.13): the policy word of a community admission is resolved
 /// from the row's shape, and no store states a word. A counted widening (an admission of a `member` or `agent` seat
@@ -1340,7 +1354,18 @@ fn policy_in_force<'a, R: SeatRow, S: CutSpec<R>>(
     let Some(w) = word.filter(|w| w.contains('&')) else {
         let pol = law.policy_of(word);
         if pol != Some(Policy::Protocol) {
-            return Ok(alloc::vec![InForce::plain(pol, r.need())]);
+            // with no acts table, a removal of a roster seat over a community under a policy the row states still
+            // takes the community's floor (CC 3.1.3.2: "one signature never removes"), whatever that policy
+            let floor = if law.acts.is_none()
+                && r.seat_kind() == SeatKind::Unseat
+                && r.scope().is_some_and(|sc| law.roster_seats.iter().any(|x| x == sc.as_ref()))
+                && r.obj().is_some_and(|o| kind_of(law, get, &o) == Some(CommunityKind::Community))
+            {
+                community_floor(law)
+            } else {
+                0
+            };
+            return Ok(alloc::vec![InForce { floor, ..InForce::plain(pol, r.need()) }]);
         }
         return Ok(alloc::vec![protocol_part(law, spec, p, r)?]);
     };
@@ -2592,7 +2617,7 @@ fn protocol_part<'a, R: SeatRow, S: CutSpec<R>>(
         // in a community the floor is never fewer than two voices, so one voice never decides who is in a room,
         // whatever its size (CC 4.5.13): a counted removal takes two voices besides the member it removes (a family
         // has no floor)
-        floor: if r.seat_kind() == SeatKind::Unseat && !family { law.removal_floor } else { 0 },
+        floor: if r.seat_kind() == SeatKind::Unseat && !family { community_floor(law) } else { 0 },
         ..InForce::plain(Some(pol), need)
     })
 }

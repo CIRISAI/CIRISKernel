@@ -390,6 +390,18 @@ def removal_floor(path=None):
 
 
 REMOVAL_FLOOR = removal_floor()
+# CC 4.5.13: "In a community the floor is never fewer than two voices"; CC 3.1.3.2: "A removal has no such second voice,
+# so one signature never removes". The text's floor stands where the table's cell is missing or reads less: a
+# community's counted removal takes at least two voices besides the keys it removes (community_floor). A family has
+# no such floor (founder_only is a family's protocol; ruled 2026-11-30): what binds a family under every protocol is
+# that an admission is two consents, founder_only included.
+FLOOR_TWO = 2
+
+
+def community_floor():
+    """The voices a community's counted removal takes besides the keys it removes: the table's cell, never fewer than
+    the text's two (MUTATION removal_floor_cell_only: the cell alone, so a law with no cell removes on one voice)."""
+    return REMOVAL_FLOOR if "removal_floor_cell_only" in MUT else max(REMOVAL_FLOOR, FLOOR_TWO)
 
 
 def _count(w):
@@ -1277,7 +1289,7 @@ def _protocol_part(r, by, need, weights):
     # in a community the floor is never fewer than two voices, so one voice never decides who is in a room, whatever
     # its size (CC 4.5.13): a counted removal takes two voices besides the member it removes (a family has no floor)
     if r["kind"] == "unseat" and not family and "removal_floor_unread" not in MUT:
-        out["floor"] = REMOVAL_FLOOR
+        out["floor"] = community_floor()
     # a family's removal naming only its own signer, on that signature alone, is no leaving (F3: the resignation is)
     if family and r["kind"] == "unseat" and "self_removal_as_leave" not in MUT: out["no_self_removal"] = True
     return out
@@ -1309,7 +1321,8 @@ def in_force(r, by):
     (_protocol_part). With the binding off, the row's own policy and need, a protocol row read the same way."""
     stated = r.get("policy")
     word, need, weights = stated, r.get("need"), r.get("weights")
-    if BOUND and "binding_off" not in MUT:
+    bound = BOUND and "binding_off" not in MUT
+    if bound:
         is_key = r.get("obj") is not None and r.get("obj") not in by
         a = act_of(r, by, is_key)
         if a is None:
@@ -1366,6 +1379,12 @@ def in_force(r, by):
             f = _protocol_part(r, by, need, weights)
         else:
             f = dict(policy=w, need=need, weights=weights)
+            # with no acts table, a removal of a roster seat over a community under a policy the row states still
+            # takes the community's floor (one signature never removes, whatever the policy; MUTATION
+            # unbound_removal_floor_unread)
+            if not bound and r["kind"] == "unseat" and r.get("scope") in ROSTER_SEATS \
+                    and kind_of(by, r.get("obj")) == "community" and "unbound_removal_floor_unread" not in MUT:
+                f["floor"] = community_floor()
         if f is not REFUSED: out.append(f)
         elif "record_change_either_policy" not in MUT: return REFUSED   # MUTATION: one joined policy is enough
     if not out: return REFUSED

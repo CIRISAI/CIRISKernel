@@ -17,7 +17,8 @@ Readings (one per run):
 
 Each run takes a slice of the scenarios, so no one run is long:
   python3 tools/count_shape_moves.py READING START STOP          (seat.json, scenarios START..STOP)
-  python3 tools/count_shape_moves.py READING FIXTURE             (another fixture: its generator rerun and compared)
+  python3 tools/count_shape_moves.py READING FIXTURE             (another fixture: its generator rerun and compared;
+                                                                  FIXTURE one of ALL below)
 prints one line per moved scenario (index, name of its first moved field) and a total. Nothing is written.
 """
 import json
@@ -88,6 +89,9 @@ def reading(name):
                 r = dict(r, policy="cosigned_act")
             return orig(r, by)
         ST.in_force = in_force
+    elif name == "pre_floor":
+        # the reference as it read before the floor hardening (both of its new readings switched off)
+        ST.MUT.update({"removal_floor_cell_only", "unbound_removal_floor_unread"})
     elif name == "floorcheck":
         # no change: report every counted removal of a roster seat that concludes with fewer than two distinct
         # voices besides the keys it removes (by key; a person's two devices would show as two here)
@@ -109,6 +113,16 @@ def reading(name):
         raise SystemExit("unknown reading %r" % name)
 
 
+def _unbound(fn):
+    with ST.binding(False):   # as kernel_fixtures.main: the roster instances carry no acts table
+        return fn()
+
+
+ALL = ("election_close key_end_counts key_person resignation acts room_keys roster_change roster_merge trust_rows "
+       "charter consent audience purge versions key_end window_bound epoch route_row route_row_worlds conferral_two "
+       "conferral_end conferral_content conferral_content_worlds tables").split()
+
+
 def other(fixture):
     """Another fixture: its generator run under the reading, compared element by element with the stored file."""
     gens = {
@@ -122,11 +136,28 @@ def other(fixture):
         "roster_merge": lambda: __import__("check_roster_merge").fixture(KF.with_refs),
         "trust_rows": lambda: (lambda CTR: CTR.fixture(
             lambda rows, refs: KF.with_refs(rows, refs, KF.REF_FIELDS + CTR.REF_FIELDS)))(__import__("check_trust_rows")),
+        "charter": lambda: __import__("check_charter").fixture(KF.with_refs),
+        "consent": lambda: KF.consent_cases(),
+        "audience": lambda: KF.audience_cases(),
+        "purge": lambda: KF.purge_cases(),
+        "versions": lambda: KF.versions_cases(),
+        "key_end": lambda: KF.key_end_cases(),
+        "window_bound": lambda: KF.window_bound_cases(),
+        "epoch": lambda: __import__("check_epoch").fixture(),
+        "route_row": lambda: __import__("route_row").fixture(),
+        "route_row_worlds": lambda: __import__("check_route_row").worlds_fixture(3),
+        "conferral_two": lambda: __import__("check_conferral_two").fixture(),
+        "conferral_end": lambda: __import__("conferral_end").fixture(),
+        "conferral_content": lambda: __import__("conferral_content").fixture(),
+        "conferral_content_worlds": lambda: __import__("check_conferral_content").worlds_fixture(),
+        "tables": lambda: _unbound(KF.table_cases),
     }
     t0 = time.time()
     got = json.loads(json.dumps(gens[fixture](), sort_keys=True))
     have = json.load(open(os.path.join(os.path.dirname(FIX), fixture + ".json"), encoding="utf-8"))
     moved = total = 0
+    if isinstance(got, list):
+        got, have = {"_": got}, {"_": have}
     for k in sorted((set(got) | set(have)) - {"law", "windows"}):   # the law and window tables carry other generators' rows (R:*): no answer
         a, b = got.get(k), have.get(k)
         if isinstance(a, list) and isinstance(b, list) and len(a) == len(b):
