@@ -73,6 +73,7 @@ fn seat_cut_is_the_fixtures_cut() {
     let (dict, cut) = (DictCut, SeatCut);
     let (mut rows_n, mut pairs_n, mut model_only, mut bad) = (0usize, 0usize, 0usize, 0usize);
     let mut seen_kinds: BTreeSet<String> = BTreeSet::new();
+    let mut bad_kinds: BTreeMap<String, usize> = BTreeMap::new();
     for (at, rows) in worlds() {
         for r in &rows {
             let head = r.kind.split(':').next().unwrap_or("").to_string();
@@ -91,6 +92,7 @@ fn seat_cut_is_the_fixtures_cut() {
             seen_kinds.insert(head.clone());
             if !same {
                 bad += 1;
+                *bad_kinds.entry(head.clone()).or_default() += 1;
                 if bad <= 10 {
                     eprintln!("{at} {} ({}): on {on:?} / {:?}", r.id, r.kind, dict.on_slots(r));
                 }
@@ -108,6 +110,7 @@ fn seat_cut_is_the_fixtures_cut() {
     }
     report("seat::SeatCut against the fixtures' cut", rows_n + pairs_n, bad);
     eprintln!("kinds read: {seen_kinds:?}; {model_only} rows of the reference's own kinds set apart");
+    eprintln!("differing rows by kind: {bad_kinds:?}");
     assert!(rows_n > 10_000 && pairs_n > 100, "{rows_n} rows, {pairs_n} pairs");
     for k in ["offer", "unseat", "accept", "withdraw", "cosign", "ack", "msg", "open", "answer", "receipt", "landing"] {
         assert!(seen_kinds.contains(k), "no {k} row read");
