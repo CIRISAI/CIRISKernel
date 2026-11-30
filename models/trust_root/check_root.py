@@ -657,6 +657,43 @@ JB1 = nxt("b1", "b0", H3 + ("h4",), ("h1", "h2", "h3"))
 JS0 = nxt("s0", "b0", ("h1", "h2", "X"), ("h1", "h2"))
 JB2 = nxt("b2", "b1", H5, ("h1", "h3", "h4"), version=2)
 JRC = nxt("rc", "b0", ("h1", "h2", "h3x"), ("r:h3",), recovers=("h3", "h3x"), recovery={"h1": "r:h1", "h2": "r:h2", "h3x": "r:h3x"})
+# 0.5.1, the ceremony's successors over a genesis shaped as the real one (three holders, one seat that is no holder,
+# six duties): a charter amendment by two of three, the reader's ack, an added holder, a recommit, a charter sibling
+DUT6 = ("assure:age", "infra:serve", "infra:attest", "infra:detect", "assure:capacity", "infra:attest_assurance")
+CG = {"name": "accord", "duties": DUT6}
+CG1 = {"name": "accord", "duties": DUT6 + ("infra:new",)}           # b1 adds a duty
+CGS = {"name": "accord", "duties": DUT6 + ("infra:other",)}         # s0, a charter-only sibling
+GEN = B("g", F, 1, H3, charter=CG, seats=("c1",))           # version 1, as the real genesis
+GB1 = dict(nxt("b1", "g", H3, ("h1", "h2"), version=2, charter=CG1, seats=("c1",)), bare=True)
+GS0 = dict(nxt("s0", "g", H3, ("h3", "h1"), version=2, charter=CGS, seats=("c1",)), bare=True)
+GH4 = dict(nxt("b1", "g", H3 + ("h4",), ("h1", "h2"), version=2, charter=CG, seats=("c1",),
+               recovery={"h1": "r:h1", "h2": "r:h2", "h3": "r:h3", "h4": "r:h4"}), bare=True)
+GRC = dict(nxt("b1", "g", H3, ("h3", "h1"), version=2, charter=CG, seats=("c1",),
+               recovery={"h1": "r:h1", "h2": "r:h2", "h3": "r:h3n"}), bare=True)
+GNEW = GR("gn", "b1", "uA", "room", ("h1", "h2"), duty="infra:new")    # a grant of the added duty, on b1
+CASES += [
+    ("ceremony", "(i) a charter-only successor by two of three over the genesis (version 2): counted; a reader that "
+                 "acknowledged it is at b1, and a grant of the added duty resolves there",
+     [GEN, GB1], (), (GNEW,), RD(anchor="g", acks=("b1",)),
+     {"concluded": {"g": T, "b1": T}, "heads": ("b1",), "holders": set(H3), "seats": {"c1"}, "row": {"gn": T},
+      "grant": {"gn": (True, None)}}),
+    ("ceremony", "(ii) the same without the reader's ack: it is at g, whose charter does not carry the added duty",
+     [GEN, GB1], (), (GNEW,), RD(anchor="g"),
+     {"heads": ("g",), "holders": set(H3), "grant": {"gn": (False, "grant_scope_not_in_force")}}),
+    ("ceremony", "(iii) a successor adding h4 by two of three, without h4's statement: it concludes nothing",
+     [GEN, GH4], (), (), RD(anchor="g", acks=("b1",)),
+     {"concluded": {"b1": Fa}, "refusal": {"b1": ("genesis_bundle_count_unmet", None)}, "heads": ("g",)}),
+    ("ceremony", "and with h4's statement: counted, and the reader at b1 holds four",
+     [GEN, dict(GH4, stmts=tuple(GH4["stmts"]) + (("h4", 0),))], (), (), RD(anchor="g", acks=("b1",)),
+     {"concluded": {"b1": T}, "heads": ("b1",), "holders": set(H3) | {"h4"}}),
+    ("ceremony", "(iv) a recommit of h3's recovery commitment signed by h3 and h1: counted",
+     [GEN, GRC], (), (), RD(anchor="g", acks=("b1",)), {"concluded": {"b1": T}, "heads": ("b1",)}),
+    ("ceremony", "(v) b1 beside a charter-only sibling s0 signed by h3 and h1 (b1's signer): both stand as tips; a "
+                 "reader that acknowledged both reads the duties both carry, so the added duty is not in force there",
+     [GEN, GB1, GS0], (), (GNEW,), RD(anchor="g", acks=("b1", "s0")),
+     {"concluded": {"b1": T, "s0": T}, "heads": ("b1", "s0"), "holders": set(H3),
+      "grant": {"gn": (False, "grant_scope_not_in_force")}}),
+]
 # 0.5.1, no order asked of a store: a recovery whose new key does not sort into the old key's slot, presented sorted;
 # its seats in another order; a settler stating its sibling's holders, seats and commitments in other orders
 B0S = B("b0", F, 0, H3, seats=("n1", "n2"))
