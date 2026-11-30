@@ -539,6 +539,11 @@ CASES = [
          "ended there and completes nothing, three of four",
      WN + [ACN, ST.withdraw("wo", "A", "oN", ("acN",)), invite("aP", "P", ("A", "B", "C"), ("oN",), ("wo",))], None,
      {"aP": T}, {}, set()),
+    # (under the room's majority three of four and three of five both admit; so the voice N would have decides)
+    (AC, "(2') the same, the count signed by A, B and N: the ended offer completes nothing in the count's past, so N "
+         "is no voice there, A and B are two of four, short of a majority: nothing (were N seated, three of five)",
+     WN + [ACN, ST.withdraw("wo", "A", "oN", ("acN",)), invite("aP", "P", ("A", "B", "N"), ("oN",), ("wo",))], None,
+     {"aP": F}, {}, set()),
     (AC, "(4) a cosignature by N of the invitation is no acceptance: N is not seated and does not count, three of four",
      WN + [ST.R("csN", "cosign", "N", ("oN",), of="oN"), invite("aP", "P", ("A", "B", "C"), ("oN",), ("csN",))], None,
      {"aP": T}, {"member": FOUR}, set()),
