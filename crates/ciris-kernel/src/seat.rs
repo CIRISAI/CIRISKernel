@@ -8386,8 +8386,8 @@ fn roster_keys<R: SeatRow, S: CutSpec<R>>(
 }
 
 // the roster over `rows`, each taken as concluded, as `members_at` reads a past: no reader, every removal as made
-fn roster_over<'a, R: SeatRow, S: CutSpec<R>>(
-    rows: Vec<&'a R>,
+fn roster_over<R: SeatRow, S: CutSpec<R>>(
+    rows: Vec<&R>,
     law: &SeatLaw,
     spec: &S,
     room: &ObjOf<R>,
