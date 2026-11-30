@@ -152,7 +152,7 @@ def follows_of(row):
 def cited_class(row):
     """What a row of the family is when another row cites it, for a follows row's `cites` (the ruling on cites):
     "permission" (its confers cell is a permission: a duty cites the one it attaches to), or None. An owner binding
-    is recognised by row type and purpose, not by family (CC 3.2; audience.is_owner_binding)."""
+    (the ownership family, seat.owner_binding) is cited by nothing: it follows nothing and no row follows it."""
     c = row.get("confers")
     v = c.get("value") if isinstance(c, dict) else c
     if not isinstance(v, dict):

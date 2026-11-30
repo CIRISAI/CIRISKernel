@@ -346,7 +346,7 @@ PLANTS = [(("undecided_defaulted",), "undecided"), (("pinned_unread",), "pinned_
           (("tie_first",), "ties"), (("follows_unread",), "follow"), (("narrower_by_keys",), "follow"),
           (("follows_any_ref",), "custody_by_cites_is_not_named"),
           (("cites_any_family",), "duty_cites_its_permission_and_more"),
-          (("binding_by_family",), "ownership_mirror_cites_a_non_binding"),
+          (("binding_by_purpose",), "recogniser"),
           (("no_person_is_anyone",), "key_of_no_person_carries_nothing"),
           (("follows_unconcluded",), "custody_follows_an_unconcluded_row")]
 
@@ -380,6 +380,22 @@ REGARD_CASES = [
 ]
 
 
+# the owner-binding recogniser (CC 3.2; the Constitution's ruling for 0.5.1: the family alone): (row, a binding)
+RECOGNISER = [
+    ("an ownership row of a node", row("o", "ownership:responsible_party:node:v1", "self"), True),
+    ("an ownership row of an agent", row("o", "ownership:responsible_party:agent:v1", "self"), True),
+    ("a self:delegates_to row carrying the binding's purpose",
+     dict(row("dl", "self:delegates_to", "self"), purpose="owner_binding"), False),
+    ("a self:delegates_to row with no purpose", row("dl", "self:delegates_to", "self"), False),
+]
+
+
+def check_recogniser():
+    """seat.owner_binding (through audience.is_owner_binding) over RECOGNISER."""
+    return ["recogniser: %s: got %s" % (name, not want) for name, r, want in RECOGNISER
+            if bool(AU.is_owner_binding(r)) != want]
+
+
 def check_derivation():
     """tools/family_placement.py reads a cell pinned to a set of placements apart, self and federation (the CC
     table's words self_collective and commons), as exactly that set, in the table's order."""
@@ -404,11 +420,13 @@ def check_derivation():
     if not FP.ties(["x:{a}", "{b}:y"]) or not FP.ties(["x:*", "x:{a}"]) or FP.ties(["x:*", "x:y"]):
         problems.append("derivation: the tie check")
     if set(AU.CITES_CLASS) != {f for f, r in AU.FOLLOWS_REF.items() if r == "cites"} or \
-            not all(k == "owner_binding" or any(c == k for c in AU.CITED_AS.values()) for k in AU.CITES_CLASS.values()):
+            not all(any(c == k for c in AU.CITED_AS.values()) for k in AU.CITES_CLASS.values()):
         problems.append("derivation: a cites class has no family in the table")
     import seat as ST
     if ST.OWNER_BINDING_FAMILY not in AU.FAMILIES:
         problems.append("derivation: the owner binding's family %s is not in the table" % ST.OWNER_BINDING_FAMILY)
+    if ST.OWNER_BINDING_FAMILY in AU.FOLLOWS or ST.OWNER_BINDING_FAMILY in AU.FOLLOWS_REF:
+        problems.append("derivation: the owner binding %s follows a row" % ST.OWNER_BINDING_FAMILY)
     if set(AU.FOLLOWS) != set(AU.FOLLOWS_REF):
         problems.append("derivation: the follows families %s have references %s" % (sorted(AU.FOLLOWS), sorted(AU.FOLLOWS_REF)))
     if AU.KEY_GRANT not in AU.FAMILIES:
@@ -493,31 +511,24 @@ FOLLOWS_CASES = [
      [row("st", "chat:general", "community", room="r1"),
       dict(row("h", "stream:head", "community", room="r1", names=["st"]), stream="st")],
      {"st": P("targeted_room", ROOM), "h": P("targeted_room", ROOM)}),
-    ("ownership_cites_a_permission", "an ownership row cites a permission, not an owner binding: no cited row of "
-     "the right family, refused",
+    # ownership (CC 3.2): the owner binding IS the ownership row, recognised by its family alone (the Constitution's
+    # ruling for 0.5.1): placed by its own scope, following nothing, whatever it cites; no mirror row
+    ("owner_binding_in_a_room", "an owner binding at a room's scope is placed there by its own scope; a row it cites "
+     "is not read",
      [row("ob", "consent:scope:own", "community", room="r1"),
       dict(row("o", "ownership:owner:key:v1", "community", room="r1", names=["ob"]), cites=["ob"])],
-     {"ob": P("targeted_room", ROOM), "o": REF("follows_not_named")}),
-    # ownership (CC 3.2): the owner binding is a delegates_to carrying delegation_purpose owner_binding, placed by
-    # its own scope and following nothing; an ownership row is its mirror and follows the one binding it cites
-    ("owner_binding_placed_at_self", "the owner binding, a delegates_to with purpose owner_binding, is placed by "
-     "its own scope and follows nothing",
-     [dict(row("ob", "self:delegates_to", "self", named=["k"]), purpose="owner_binding")],
-     {"ob": P("self_collective", ["a", "a2", "k"])}),
-    ("ownership_mirror_follows_its_binding", "an ownership row mirrors the binding it cites: placed at its scope",
-     [dict(row("ob", "self:delegates_to", "self", named=["k"]), purpose="owner_binding"),
-      dict(row("o", "ownership:owner:key:v1", "self", named=["k"], names=["ob"]), cites=["ob"])],
-     {"ob": P("self_collective", ["a", "a2", "k"]), "o": P("self_collective", ["a", "a2", "k"])}),
-    ("ownership_mirror_cites_a_non_binding", "the mirror cites a delegates_to with another purpose: no owner "
-     "binding is cited, refused",
-     [dict(row("dl", "self:delegates_to", "self", named=["k"]), purpose="delegation"),
-      dict(row("o", "ownership:owner:key:v1", "self", named=["k"], names=["dl"]), cites=["dl"])],
-     {"dl": P("self_collective", ["a", "a2", "k"]), "o": REF("follows_not_named")}),
-    ("ownership_mirror_cites_two_bindings", "the mirror cites two owner bindings: refused, ambiguous",
-     [dict(row("ob", "self:delegates_to", "self", named=["k"]), purpose="owner_binding"),
-      dict(row("ob2", "self:delegates_to", "federation", named=["k"]), purpose="owner_binding"),
-      dict(row("o", "ownership:owner:key:v1", "self", named=["k"], names=["ob", "ob2"]), cites=["ob", "ob2"])],
-     {"ob": P("self_collective", ["a", "a2", "k"]), "ob2": P("commons", AU.EVERYONE), "o": REF("follows_ambiguous")}),
+     {"ob": P("targeted_room", ROOM), "o": P("targeted_room", ROOM)}),
+    ("owner_binding_placed_at_self", "the owner binding, an ownership row, is placed by its own scope and follows "
+     "nothing",
+     [row("o", "ownership:owner:key:v1", "self", named=["k"])],
+     {"o": P("self_collective", ["a", "a2", "k"])}),
+    ("owner_binding_at_the_federation", "an owner binding at the federation's scope: the commons",
+     [row("o", "ownership:owner:key:v1", "federation", named=["k"])],
+     {"o": P("commons", AU.EVERYONE)}),
+    ("delegation_with_the_binding_purpose", "a self:delegates_to row carrying the binding's purpose is a delegation, "
+     "placed as one (no binding: the recogniser reads the family alone)",
+     [dict(row("dl", "self:delegates_to", "self", named=["k"]), purpose="owner_binding")],
+     {"dl": P("self_collective", ["a", "a2", "k"])}),
     ("duty_cites_its_permission_and_more", "a duty cites its permission and an evidence row: the cited row of the "
      "right family is the followed row, the other is not read: placed",
      [row("p", "consent:scope:read", "community", room="r1"), row("ev", "chat:general", "community", room="r1"),
@@ -647,11 +658,11 @@ def fixture():
 
 
 def main():
-    problems = check_table() + check_cases() + check_derivation() + check_ties() + check_history() + check_seats() + check_follow() + check_undecided()
+    problems = check_table() + check_cases() + check_recogniser() + check_derivation() + check_ties() + check_history() + check_seats() + check_follow() + check_undecided()
     if REGARD not in AU.FAMILIES:
         print("  %s is not in the pinned table yet: its %d cases wait for the re-pin" % (REGARD, len(REGARD_CASES)))
     caught = 0
-    present = {c[0] for c in cases_now()} | {"table", "ties", "history", "seats", "follow", "undecided"}
+    present = {c[0] for c in cases_now()} | {"table", "ties", "history", "seats", "follow", "undecided", "recogniser"}
     waiting = 0
     for muts, where in PLANTS:
         mut = "+".join(muts)
@@ -661,7 +672,7 @@ def main():
             continue
         AU.MUT.clear(); AU.MUT.update(muts)
         try:
-            got = check_table() + check_cases() + check_ties() + check_history() + check_seats() + check_follow() + check_undecided()
+            got = check_table() + check_cases() + check_recogniser() + check_ties() + check_history() + check_seats() + check_follow() + check_undecided()
         finally:
             AU.MUT.clear()
         hit = any(g.startswith(where + ":") for g in got)

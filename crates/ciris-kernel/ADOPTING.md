@@ -66,11 +66,12 @@ on, the thief's revocation: a removal that has another removal in its past inher
 nothing and take its unnamed rows out for every reader that had not taken them up; rows the reader acknowledged
 stand for it, and nothing else anchors a row: another key's reply or cite cannot be told from one signed after the
 revocation that leaves it unnamed (review r83), so it keeps nothing.
-A row of a `follows` family (custody, duty, ownership, stream:head) names the row it follows by its
+A row of a `follows` family (custody, duty, stream:head) names the row it follows by its
 family's reference (the ruling G34, `audience::FOLLOWS_REF`): a custody report by `evidence_refs`
 (`AudienceRow::evidence`, the content row its blob address resolves to), a stream head by its `sub`
-(`AudienceRow::stream`), an ownership row and a duty by `refs.also.cites` (`AudienceRow::cites`): the one cited row of the right family
-(an owner binding, a permission), whose family the crate reads from the rows given; give the cited rows too.
+(`AudienceRow::stream`), a duty by `refs.also.cites` (`AudienceRow::cites`): the one cited row of the right family
+(a permission), whose family the crate reads from the rows given; give the cited rows too. An owner binding (an
+ownership row, `seat::owner_binding`) follows nothing: it is placed by its own scope (0.5.1).
 Resolving an address or a stream id to a row is the caller's; the row is placed at that row's scope. Give `audience` its persons as `audience::PersonsOf` over the seat model's one persons function: `voice` is
 `seat::Persons::voice` and `keys` is `seat::person_keys`. A key of two persons, an agent's key, a key that revoked
 itself or an evicted genesis key counts as no person: its rows carry none of a person's self or addressed rows. Decode `history_on_join` with `audience::History::from_word`: a
@@ -787,6 +788,11 @@ chain of `Seats::stands` above.
 
 **A grant chain**, for `standing::answers`: the rows of one node under one root grant.
 - Each bundle version: `Kind::Bundle`. The causal past must have an earlier version in a later one's past.
+- **Which rows are owner bindings** (0.5.1): exactly the rows `seat::owner_binding(family)` accepts, by the header
+  family alone (`ownership:{relation}:{target_kind}:{version}`; the purpose the payload table requires is the
+  door's check, not the crate's). One row, two statements: present the owned key's statement (its `iss` the `sub`)
+  as the signer and the owner's as a cosigner, as an Offer of scope `owner` over `Obj::Key(sub)`, `Conf::Own`, `to`
+  the owner's statement's key. A `self:delegates_to` row, whatever its purpose, is no binding; present no mirror row.
 - Each owner binding: `Kind::Binding`, `owner()` the owner. A re-binding has `on()` the binding it ends. Two
   re-bindings of one binding are refused (`Refused::SeveralEnds`).
 - Each owner's acceptance of the grant: `Kind::Acceptance`, signed by that owner, `on()` the owner binding it is

@@ -20,6 +20,16 @@ and `data/family_placement.json`, with `audience::FAMILIES`, re-derived (`tools/
 (`8014d6cb`, pin 85750784), the acts table (`a81e7d5b`), `namespace_registry.json` (`29d541c8`) and
 `refusal_tokens.tsv` (`f469708d`) are unchanged at the tag.
 
+**The owner binding is the ownership row, recognised by its family alone** (the Constitution's ruling for 0.5.1).
+`seat::owner_binding(family)` is true where the header family resolves to `ownership:{relation}:{target_kind}:{version}`
+(`seat::OWNER_BINDING_FAMILY`); the 0.5.0 test (a `self:delegates_to` row carrying `delegation_purpose:
+"owner_binding"`) is gone, and the purpose is the door's check. The ownership family leaves `audience::FOLLOWS_REF`
+(and `FollowsRef::OwnerBinding` goes): an owner binding is placed by its own scope and follows nothing, so
+`audience::audiences` no longer refuses one `follows_not_named` (the 0.5.0 defect). `AudienceRow::purpose` is read by
+nothing. **Breaking:** `owner_binding` takes the family only; `FollowsRef` has no `OwnerBinding` arm. No seat reader
+changes: `Seats::owner`, `nodes_of`, consent and standing read the row's shape (an `owner` offer over a key,
+`Kind::Binding`), never its family.
+
 ## [0.5.0]
 
 **What 0.5.0 is.** The kernel now decides who holds what over a room, and how a row counts, from rows alone.
