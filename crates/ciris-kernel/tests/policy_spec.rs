@@ -137,6 +137,7 @@ fn policy_rows_give_the_models_tables() {
             &table_of(c.at("table")),
             active_of(c.at("active")),
             c.at("seat").opt_s().as_deref(),
+            1, // the model's instants are seconds
         );
         cases += 1;
         let ok = match (&got, c.at("spec")) {
@@ -181,9 +182,9 @@ fn a_length_the_instant_cannot_hold_is_refused() {
     let mut table = table_of(c.at("table"));
     row.window_secs = 1 << 40;
     table.window_classes.insert(row.window_class.clone(), 1 << 40);
-    let got: Result<WindowSpec<u32>, _> = spec_from_policy(&row, &table, Some(Active::WithinK), None);
+    let got: Result<WindowSpec<u32>, _> = spec_from_policy(&row, &table, Some(Active::WithinK), None, 1);
     assert_eq!(got.unwrap_err(), vec![PolicyRefusal { cell: "window_secs", why: Why::Unknown }]);
-    assert!(spec_from_policy::<u64>(&row, &table, Some(Active::WithinK), None).is_ok());
+    assert!(spec_from_policy::<u64>(&row, &table, Some(Active::WithinK), None, 1).is_ok());
 }
 
 // ---- the seat law's table cells (`tables::law_from_tables`, fixture `law_tables.json`) ------------------------------
@@ -345,7 +346,7 @@ fn bound_openers_take_the_models_tables() {
         let row = rows.get(fam)?;
         let active = (row.base == "active" && row.stated_census.is_none()).then_some(Active::WithinK);
         let several = row.counted.count_set.value.split('-').next().unwrap_or("").contains('+');
-        let d: WindowSpec<i64> = spec_from_policy(row, &table, active, seat.filter(|_| several)).ok()?;
+        let d: WindowSpec<i64> = spec_from_policy(row, &table, active, seat.filter(|_| several), 1).ok()?;
         Some(in_words(d, fam))
     };
     let none = |_: &String| -> Option<WindowSpec<i64>> { None };
@@ -460,4 +461,91 @@ fn custodian_replace_is_held_shut() {
         ]
     );
     assert_eq!(c.at("law").at("policy").at("custodian_replace").arr()[0].s(), "not_a_count");
+}
+
+// ---- the window's length in the caller's instant units (0.5.1) ------------------------------------------------------
+
+/// `window_secs` is seconds; `WindowSpec::secs` is in the caller's units: 86 400 s at 1 000 ticks a second is
+/// 86 400 000 (milliseconds, the wire's `asserted_at`), and a product past `u64` is refused, never wrapped.
+#[test]
+fn a_window_length_is_stated_in_the_callers_units() {
+    let fx = fixture("policy_spec.json");
+    let c = fx.at("cases").arr().iter().find(|c| c.at("name").s() == "default_content").unwrap();
+    let (row, table) = (row_of(c.at("row")), table_of(c.at("table")));
+    assert_eq!(row.window_secs, 86_400);
+    let ms: WindowSpec<i64> = spec_from_policy(&row, &table, Some(Active::WithinK), None, 1000).unwrap();
+    assert_eq!(ms.secs, 86_400_000);
+    let s: WindowSpec<i64> = spec_from_policy(&row, &table, Some(Active::WithinK), None, 1).unwrap();
+    assert_eq!(s.secs, 86_400);
+    let over: Result<WindowSpec<u64>, _> = spec_from_policy(&row, &table, Some(Active::WithinK), None, u64::MAX);
+    assert_eq!(over.unwrap_err(), vec![PolicyRefusal { cell: "window_secs", why: Why::Unknown }]);
+}
+
+/// End to end, in milliseconds: a window built by `spec_from_policy` at 1 000 ticks a second, over rows whose
+/// instants are milliseconds. A member's landing 86 400 ms (86.4 s) after its receipt is short of the 24-hour window
+/// and concludes nothing; one 86 400 000 ms after it is elapsed and concludes (a room's content change, two of three
+/// approving, landed at the close: the bound fixture's case).
+#[test]
+fn a_millisecond_window_closes_after_its_day_not_its_seconds() {
+    use ciris_kernel::layers::{conclude, kept};
+    use ciris_kernel::seat::seat_rule;
+    use ciris_kernel::window::{outcome_bound, rule_bound, Outcome};
+    let fx = fixture("window_bound.json");
+    let law = law_of(fx.at("law"));
+    let table = table_of(fx.at("table"));
+    let rows: BTreeMap<String, PolicyRow> =
+        fx.at("families").arr().iter().map(|f| (f.at("family").s().to_string(), row_of(f))).collect();
+    let families = |fam: &str, _obj: &ciris_kernel::seat::Obj<String, String>, seat: Option<&str>| {
+        let row = rows.get(fam)?;
+        let active = (row.base == "active" && row.stated_census.is_none()).then_some(Active::WithinK);
+        let several = row.counted.count_set.value.split('-').next().unwrap_or("").contains('+');
+        let d: WindowSpec<i64> = spec_from_policy(row, &table, active, seat.filter(|_| several), 1000).ok()?;
+        Some(in_words(d, fam))
+    };
+    let none = |_: &String| -> Option<WindowSpec<i64>> { None };
+    let spec = DictCut;
+    let case = fx
+        .at("cases")
+        .arr()
+        .iter()
+        .find(|c| c.at("name").s().starts_with("a room's content change, two of three approve and a member lands"))
+        .expect("the bound fixture's floor case");
+    let refs: BTreeMap<String, String> =
+        case.at("refs").obj().iter().map(|(k, v)| (k.clone(), v.s().to_string())).collect();
+    let run = |landing_at: i64| -> (bool, String) {
+        let js: Vec<J> = case
+            .at("rows")
+            .arr()
+            .iter()
+            .map(|r| match r {
+                J::Obj(m) if m.get("kind").is_some_and(|k| k.s() == "landing") => {
+                    let mut m = m.clone();
+                    m.insert("at".into(), J::Int(landing_at));
+                    J::Obj(m)
+                }
+                x => x.clone(),
+            })
+            .collect();
+        let rs = rows_with_refs(&js, &refs);
+        let c = conclude(
+            kept(&rs, |_| true),
+            |p| match rule_bound(p, &families, &none, &law, &spec) {
+                Some(v) => v,
+                None => seat_rule(p, &law, &spec, &|_| true),
+            },
+            None,
+        );
+        let li = c.g.rows().iter().position(|r| r.kind == "landing").unwrap();
+        let pi = c.g.idx(&"p".to_string()).unwrap();
+        let o = match outcome_bound(&c, pi, &families, &none, &law, &spec, &|_| true) {
+            Outcome::Landed(s) => s,
+            x => format!("{x:?}"),
+        };
+        (c.concluded(li), o)
+    };
+    let (early, _) = run(86_400);
+    assert!(!early, "a landing 86.4 s after its receipt closes a 24-hour window");
+    let (late, o) = run(86_400_000);
+    assert!(late, "a landing 24 h after its receipt does not close the window");
+    assert_eq!(o, "landed");
 }
