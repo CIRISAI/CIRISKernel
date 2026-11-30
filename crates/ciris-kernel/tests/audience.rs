@@ -5,8 +5,9 @@
 
 mod common;
 use ciris_kernel::audience::{
-    audiences, family_in, family_of, follow, history_of, place, place_in, seats_of, Audience, AudienceRow, FamilyMatch,
-    FamilyPlacement, Follows, History, Joins, PersonsOf, Placed, Placement, SeatAct, FAMILIES, FAMILY_MODEL_SHA256,
+    audiences, bundle_placed, family_in, family_of, follow, history_of, place, place_in, seats_of, Audience,
+    AudienceRow, FamilyMatch, FamilyPlacement, Follows, History, Joins, KeyRoom, PersonsOf, Placed, Placement, SeatAct,
+    FAMILIES, FAMILY_MODEL_SHA256,
 };
 use common::*;
 use std::collections::{BTreeMap, BTreeSet};
@@ -28,6 +29,10 @@ struct ARow {
     stream: Option<String>,
     cites: Vec<String>,
     purpose: Option<String>,
+    // a key row's key_room as the fixture writes it: ("room", r), ("absent"), ("not_held")
+    key_room: Option<(String, Option<String>)>,
+    // cited by a held genesis bundle in force
+    bundle_cited: bool,
 }
 
 impl AudienceRow for ARow {
@@ -81,6 +86,17 @@ impl AudienceRow for ARow {
     fn purpose(&self) -> Option<&str> {
         self.purpose.as_deref()
     }
+    fn key_room(&self) -> Option<KeyRoom<'_, String>> {
+        self.key_room.as_ref().map(|(w, r)| match (w.as_str(), r) {
+            ("room", Some(r)) => KeyRoom::Room(r),
+            ("absent", _) => KeyRoom::Absent,
+            ("not_held", _) => KeyRoom::RecordNotHeld,
+            _ => panic!("a key_room the fixture does not write: {w} {r:?}"),
+        })
+    }
+    fn cited_by_bundle(&self) -> bool {
+        self.bundle_cited
+    }
 }
 
 fn arow(j: &J) -> ARow {
@@ -106,6 +122,11 @@ fn arow(j: &J) -> ARow {
         stream: j.get("stream").and_then(|v| v.opt_s()),
         cites: j.get("cites").map(|v| v.strs()).unwrap_or_default(),
         purpose: j.get("purpose").and_then(|v| v.opt_s()),
+        key_room: j.get("key_room").filter(|v| !v.is_null()).map(|v| {
+            let a = v.arr();
+            (a[0].s().to_string(), a.get(1).map(|x| x.s().to_string()))
+        }),
+        bundle_cited: j.get("bundle_cited").is_some_and(|v| v.b()),
     }
 }
 
@@ -180,6 +201,8 @@ fn every_family_in_every_scope() {
             stream: None,
             cites: vec![],
             purpose: None,
+            key_room: None,
+            bundle_cited: false,
         };
         n += 1;
         // the generated rows: no member changes, so the members at a row's head are the roster
@@ -239,6 +262,15 @@ fn case_table() {
     assert_eq!(bad, 0);
 }
 
+/// A genesis bundle is placed at the commons (`check_audience.py`'s `check_bundle`, the fixture's `bundle`).
+#[test]
+fn bundle_is_commons() {
+    let fx = fixture("audience.json");
+    let got = enc(&bundle_placed::<String>());
+    assert_eq!(&got, fx.at("bundle"), "a genesis bundle's placement");
+    report("a genesis bundle's placement (audience.py)", 1, 0);
+}
+
 /// Two family patterns that tie on a name decide nothing; a synthetic table, since the pinned one has no tie
 /// (`check_audience.py`'s TIES).
 #[test]
@@ -289,6 +321,8 @@ fn history_on_join_words() {
             stream: None,
             cites: vec![],
             purpose: None,
+            key_room: None,
+            bundle_cited: false,
         };
         let hi = |_: &String| rec.as_deref().and_then(History::from_word);
         let got = history_of(&r, &Joins { history: &hi, at_head: &|_, _| BTreeSet::new() });
@@ -442,6 +476,8 @@ fn undecided_path() {
             stream: None,
             cites: vec![],
             purpose: None,
+            key_room: None,
+            bundle_cited: false,
         };
         let got = enc(&place_in(table, &r, &ro, &pe, &joins));
         n += 1;

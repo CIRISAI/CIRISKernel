@@ -72,7 +72,27 @@ family's reference (the ruling G34, `audience::FOLLOWS_REF`): a custody report b
 (`AudienceRow::stream`), a duty by `refs.also.cites` (`AudienceRow::cites`): the one cited row of the right family
 (a permission), whose family the crate reads from the rows given; give the cited rows too. An owner binding (an
 ownership row, `seat::owner_binding`) follows nothing: it is placed by its own scope (0.5.1).
-Resolving an address or a stream id to a row is the caller's; the row is placed at that row's scope. Give `audience` its persons as `audience::PersonsOf` over the seat model's one persons function: `voice` is
+Resolving an address or a stream id to a row is the caller's; the row is placed at that row's scope.
+A key row states no `cohort_scope` (0.5.3, CC 3.1.3): present `AudienceRow::key_room` on every `key:record` and
+`key:revocation` and the crate places it by that, not by `scope`. On a record: `KeyRoom::Room(room)` where its
+payload carries `room` (a room key's record, placed in that room as a targeted row: the room's roster, and the key
+it names held to `named_within` at its own head), else `KeyRoom::Absent` (the commons). On a revocation: the same,
+read off the held record of the key its `sub` revokes (finding that record by key is the store's), or
+`KeyRoom::RecordNotHeld` where no record of that key is held: the revocation is refused `follows_not_held` and
+placed once the record arrives, so fetch the record. A store that presents no `key_room` (the default `None`) gets
+the answers of 0.5.2: a key row is placed by the `scope` it presents, and refused `scope_unknown` where it presents
+none. Give `named` for a key record as for any row (`sub`, which on a record is the key itself, its signer).
+A genesis bundle and what it cites are served to anyone (0.5.3, CC 5.4.6). A bundle is no row: place it by
+`audience::bundle_placed` (the commons) and never present it as an `AudienceRow`. Mark each row in the
+`refs.also.cites` of the bundle the trust root reads as in force (the holders' and seats' key records, the named
+transparency services' key records, the seats' bindings) with `AudienceRow::cited_by_bundle`: `place` answers it
+the commons, ahead of its family's cell, scope and `key_room`. Which bundle is in force is the store's reading
+(`root`); the audience lane never reads the trust root. A row only a superseded bundle cites is not marked (the
+ruling reads the bundle in force) and is placed by its own family; whether it should stay public is open.
+An `identity:occurrence` states no `cohort_scope` and is placed at its owner's bindings' cohorts (CC 5.4.6), which
+the crate does not read yet: `place` refuses one presented with no scope `scope_unknown`, so this lane does not
+replicate another node's occurrence (CHANGELOG, Unreleased, "Not built").
+Give `audience` its persons as `audience::PersonsOf` over the seat model's one persons function: `voice` is
 `seat::Persons::voice` and `keys` is `seat::person_keys`. A key of two persons, an agent's key, a key that revoked
 itself or an evicted genesis key counts as no person: its rows carry none of a person's self or addressed rows. Decode `history_on_join` with `audience::History::from_word`: a
 word it does not know is absent. Served is not readable: the audience is who may be served a row, not who holds its key. A later

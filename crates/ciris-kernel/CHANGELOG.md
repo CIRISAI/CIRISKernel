@@ -1,5 +1,69 @@
 # Changelog — ciris-kernel
 
+## [Unreleased]
+
+**What this is.** Gaps in `audience::place` for 0.5.3, from the Constitution's maintainer's rulings of 2026-11-30
+quoting the pinned text (`v1.0-rc23-pre2`, `13e13bf`). All additive: every new trait method has a default, and with
+the defaults no existing answer moves (`check_audience.py`'s `check_defaults`, and the 72 cases and 945 generated
+answers of `audience.json` before this release are byte-for-byte the same). The pinned table and its derivation are
+unchanged.
+
+**Added: a key row placed by its record's `room`** (CC 3.1.3: "A key record is placed at federation scope, and a
+room key's record is placed in its room", "A revocation is placed where the record of the key it revokes is placed";
+the record's `room`, present "iff the key is a room key", CC 2.6.1.4). A key record states no `cohort_scope`, so
+before this a store had to make one up or the row was refused `scope_unknown` and no key record replicated between
+nodes. `AudienceRow::key_room` (new, default `None`) presents `audience::KeyRoom`: `Room(room)` where the record
+carries `room`, `Absent` where it does not, and on a revocation the same of the revoked key's record, or
+`RecordNotHeld`. On a key family (`audience::KEY_FAMILIES`: `key:record`, `key:revocation`) `place` reads it and not
+`scope`: the selector is the presence of `room`, never a scope word. `Room` is a targeted room placement over that
+room (the roster, and `named_within` at the row's own head, as every targeted row), `Absent` the commons, and
+`RecordNotHeld` is refused `follows_not_held` until the record is held (`place` has no needs-row answer but this
+refusal). `key_room` on any other family is not read. The copy rule reads the same room (`carried`). Limit: a room
+key's record names its own key (`sub`, its signer); where that key is not a member at the record's own head, the
+record is refused `named_outside_audience`, the conservative answer until the Constitution says whether a row naming
+only its signer is within its audience (`room_key_record_of_a_non_member`).
+
+Reference: `audience.py` rule 5 (`KEY_FAMILIES`, `key_room`, `placed_room`), ten cases (`KEY_CASES`) and five planted
+breaks in `check_audience.py` (`key_room_unread`, `key_room_any_family`, `key_unheld_commons`, `key_room_from_row`,
+`key_room_default_absent`). Crate: `tests/audience.rs` reads `key_room` from the fixture; four plants in
+`tools/kernel_crate_plants.sh`.
+
+**Added: a genesis bundle and the rows it cites are served to anyone** (CC 5.4.6: "The holders' key records and the
+roster version that seats them are public rows of this set", the set a stranger carries; the accord's roster version
+is its bundle, "Its head is the bundle in force", CC 3.2). A bundle (`ceg-genesis-bundle/2`) is a signed object, not
+a row, with no family and no cell: `audience::bundle_placed` is its answer, the commons. A row the bundle in force
+cites (its `refs.also.cites`: the holders' and seats' key records, the named transparency services' key records, the
+seats' bindings, CC 2.6.1.4's bundle table) is marked by the store through `AudienceRow::cited_by_bundle` (new,
+default `false`), and `place` answers it the commons ahead of its family's cell, its scope and its `key_room`; a
+family no pattern matches is still refused. Which bundle is in force is the store's reading of the trust root: the
+audience lane does not read it. Limit: a row only a superseded bundle cites is not marked and is placed by its own
+family (open: whether it stays public).
+
+Reference: `audience.py` rule 6 (`bundle`), six cases (`BUNDLE_CASES`), `check_bundle`, and three planted breaks
+(`bundle_cite_unread`, `bundle_cite_after_cell`, `bundle_kept`); the fixture's new `bundle` member. Crate:
+`tests/audience.rs` reads `bundle_cited` and checks `bundle_placed` (`bundle_is_commons`); three plants.
+
+**Not built: an identity occurrence's placement** (CC 5.4.6, rc23 `part_5_transport_substrate.md:1115`: "An identity
+occurrence is placed at the cohorts its owner's bindings are placed at ... A person's own occurrences are placed
+wherever a binding of any node that person owns is placed"). The named limit: an `identity:occurrence` states no
+`cohort_scope`, so `place` answers it `Refused(ScopeUnknown)` where the store presents none (and places it by a scope
+the store presents, which the text does not state); another node's occurrence, and the route row read with it, is
+not replicated by this lane until a 0.5.x reads the rule. The pinned cell's `follows` is empty (the table's gap, to
+be fixed upstream). The design, for that release:
+- a follows-BY-KEY reading, apart from `FOLLOWS_REF`: the occurrence is followed to bindings found by its key, not
+  named by a reference on the row, and the ownership family stays out of `FOLLOWS_REF` (0.5.1: an owner binding
+  follows nothing; `FollowsRef::OwnerBinding` stays removed);
+- the caller resolves, as for `key_room`: a new accessor (default `None`, every answer unchanged) presenting the live
+  owner bindings of the occurrence (by `seat::Seats::owner`, the one owner reading), `Unowned` (the commons, for a
+  node with no owner), or not held (refused until held);
+- `audiences` places the occurrence at the join of those bindings' answers, each placed by its own scope. This needs
+  an answer of several cohorts at once (self, each group the binding was re-signed at, an addressed contact,
+  federation), which `Placed::Placed(Placement, Audience)` cannot carry: a new answer form, the reason it is not
+  built in a point release;
+- open before building: the text places a person's occurrences wherever ANY node the person owns has a binding (by
+  person), where the ruling reads the bindings of the occurrence's own key; which reading, and whether an occurrence
+  of a non-node key (a person's device) follows its person's node bindings.
+
 ## [0.5.2]
 
 **What 0.5.2 is.** A point release for persist v62's door switch, so that persist keeps no rule over rows for these
