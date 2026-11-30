@@ -1395,8 +1395,8 @@ PS_CASES = [
     (77, "persons.occurrence_of_itself", "BUILT", "occurrence_of_itself"),
     (30, "persons.device_speaks_for_person", "COUNT_CASES", "a person's device key speaks for its person: met"),
     (78, "persons.nodes_two_bound", "NODES_CASES", "an owner with two bound nodes"),
-    (78, "persons.nodes_rebinding_new_owner", "NODES_CASES", "a re-binding of n1 to o2 (its offer has o1's in its past): n1 is o2's"),
-    (78, "persons.nodes_rebinding_old_owner", "NODES_CASES", "and no longer o1's"),
+    (78, "persons.nodes_rebound_new_owner", "BUILT", "rebound_o2"),
+    (78, "persons.nodes_rebound_old_owner", "BUILT", "rebound_o1"),
     (78, "persons.nodes_two_owners", "NODES_CASES", "a node bound to two live owners is neither's"),
 ]
 
@@ -1413,6 +1413,10 @@ def ps_world(M, lst, name):
         # presented as Other: it seats nothing new
         occ = CK.row("occ", "note", "k1", ("S",))
         return [M.S, occ, M.at(("occ",))], "person_at", "k1", None
+    if lst == "BUILT" and name in ("rebound_o2", "rebound_o1"):
+        # a node changes owner in 0.5.x by two rows (ruled): its owner's withdraws of the old binding, then a new first
+        # binding cosigned by the node's key; the same answers as the model's one-row re-binding
+        return [M.NB1, M.NB2, M.NWB, M.bind("nb", "n1", "o2")], "nodes_of", name[-2:], None
     for case in getattr(M, lst):
         if case[0] == name:
             break
@@ -1586,10 +1590,17 @@ def ps_forward(rows):
                  "author": owner, "payload": {"delegation_purpose": "owner_binding", "cohort_scope": "self",
                                               "asserted_at": ms(0)}}
             if names:
-                # a re-binding: the binding it ends (TEXT [G28])
-                (old,) = names
-                w["refs"] = {"target": ref(old)}
+                raise SystemExit("kernel_vectors: %s: an owner binding names no row in 0.5.x (a re-binding is a withdraws "
+                                 "then a new first binding)" % r["id"])
             emit(r["id"], w, tuple(dict.fromkeys(voices)))
+        elif r["kind"] == "withdraw" and by.get(r["target"], {}).get("scope") == "owner":
+            t = by[r["target"]]
+            (owner,) = t["to"]
+            if r["signer"] != owner:
+                raise SystemExit("kernel_vectors: %s: a binding's withdrawal by another than its owner" % r["id"])
+            emit(r["id"], {"row_type": "withdraws", "family": "ownership:.relation:.target_kind:.version",
+                           "sub": ident(t["obj"]), "authorship": "authored", "author": owner,
+                           "payload": {"asserted_at": ms(0)}, "refs": {"target": ref(r["target"])}}, (owner,))
         elif r["kind"] == "offer" and r["id"] == gname:
             p = {"group_kind": "community", "group": {"$group": gname}, "name": gname, "version": 1,
                  "members": {"$set": [{"key": ident(k), "joined_at": ms(0)} for k in sorted(r["to"])]},
@@ -1692,6 +1703,8 @@ def ps_present(neutral, pick=0):
                                  cosigners=tuple(vs[:i] + vs[i + 1:])))
         elif w.get("dimension") == "act:ack:v1":
             out.append(CK.row(label, "note", author_key(neutral, label), names))
+        elif w["row_type"] == "withdraws" and w["family"].startswith("ownership:"):
+            out.append(ST.withdraw(label, author_key(neutral, label), refs["target"]["label"], names))
         else:
             got = [r for r in present({"keys": neutral["keys"], "statements": neutral["statements"],
                                        "rows": {label: w, **{l: x for l, x in W.items() if x["family"] == "group:roster"

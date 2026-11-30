@@ -4547,10 +4547,10 @@
    ]
   },
   {
-   "id": "persons.nodes_rebinding_new_owner",
+   "id": "persons.nodes_rebound_new_owner",
    "source": {
     "check": "models/causal_kernel/check_key_person.py",
-    "case": "a re-binding of n1 to o2 (its offer has o1's in its past): n1 is o2's"
+    "case": "built from its row builders: rebound_o2"
    },
    "keys": [
     {
@@ -4712,6 +4712,26 @@
       }
      }
     },
+    "nwb": {
+     "row_type": "withdraws",
+     "family": "ownership:.relation:.target_kind:.version",
+     "sub": {
+      "$identity": "n1"
+     },
+     "authorship": "authored",
+     "author": "o1",
+     "payload": {
+      "asserted_at": {
+       "$ms": 0
+      }
+     },
+     "refs": {
+      "target": {
+       "label": "nb1",
+       "id": "row"
+      }
+     }
+    },
     "rec.o2": {
      "row_type": "scores",
      "family": "key:record",
@@ -4734,7 +4754,7 @@
       }
      }
     },
-    "nrb": {
+    "nb": {
      "row_type": "delegates_to",
      "family": "ownership:.relation:.target_kind:.version",
      "dimension": "ownership:responsible_party:node:v1",
@@ -4748,12 +4768,6 @@
       "cohort_scope": "self",
       "asserted_at": {
        "$ms": 0
-      }
-     },
-     "refs": {
-      "target": {
-       "label": "nb1",
-       "id": "row"
       }
      }
     }
@@ -4795,17 +4809,22 @@
      "as": "self"
     },
     {
+     "of": "nwb",
+     "key": "o1",
+     "as": "self"
+    },
+    {
      "of": "rec.o2",
      "key": "o2",
      "as": "self"
     },
     {
-     "of": "nrb",
+     "of": "nb",
      "key": "n1",
      "as": "self"
     },
     {
-     "of": "nrb",
+     "of": "nb",
      "key": "o2",
      "as": "self"
     }
@@ -4840,10 +4859,10 @@
    ]
   },
   {
-   "id": "persons.nodes_rebinding_old_owner",
+   "id": "persons.nodes_rebound_old_owner",
    "source": {
     "check": "models/causal_kernel/check_key_person.py",
-    "case": "and no longer o1's"
+    "case": "built from its row builders: rebound_o1"
    },
    "keys": [
     {
@@ -5005,6 +5024,26 @@
       }
      }
     },
+    "nwb": {
+     "row_type": "withdraws",
+     "family": "ownership:.relation:.target_kind:.version",
+     "sub": {
+      "$identity": "n1"
+     },
+     "authorship": "authored",
+     "author": "o1",
+     "payload": {
+      "asserted_at": {
+       "$ms": 0
+      }
+     },
+     "refs": {
+      "target": {
+       "label": "nb1",
+       "id": "row"
+      }
+     }
+    },
     "rec.o2": {
      "row_type": "scores",
      "family": "key:record",
@@ -5027,7 +5066,7 @@
       }
      }
     },
-    "nrb": {
+    "nb": {
      "row_type": "delegates_to",
      "family": "ownership:.relation:.target_kind:.version",
      "dimension": "ownership:responsible_party:node:v1",
@@ -5041,12 +5080,6 @@
       "cohort_scope": "self",
       "asserted_at": {
        "$ms": 0
-      }
-     },
-     "refs": {
-      "target": {
-       "label": "nb1",
-       "id": "row"
       }
      }
     }
@@ -5088,17 +5121,22 @@
      "as": "self"
     },
     {
+     "of": "nwb",
+     "key": "o1",
+     "as": "self"
+    },
+    {
      "of": "rec.o2",
      "key": "o2",
      "as": "self"
     },
     {
-     "of": "nrb",
+     "of": "nb",
      "key": "n1",
      "as": "self"
     },
     {
-     "of": "nrb",
+     "of": "nb",
      "key": "o2",
      "as": "self"
     }

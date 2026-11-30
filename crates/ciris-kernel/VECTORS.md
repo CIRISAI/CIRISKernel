@@ -345,6 +345,7 @@ predecessor). A node or agent `key:record` states `valid_until` unless it carrie
 | `keyview` | 34 | NOT EMITTED, STOPPED: T2 ("live when first held") is a candidate reading in `check_key_end.py`'s time section, not the model's rule; the crate's `key_end::live` reads `now` |
 | `persons` | 26, 27, 30, 75 to 78 | emitted; notes below |
 | `persons` | 28 | NOT EMITTED: a key seated in two self rosters has two persons, so persons(`kid`) is none and its statements have no `iss` the door accepts (G1); no faithful wire form |
+| `persons` | 78, the one-row re-binding | WAITS ON CC: an owner binding's refs admit no `target`; restated in the two-row form above |
 | `persons` | 29 | moved to the private-rooms set (a room key's voice needs the room's key records and seat commitments) |
 | — | 17 to 25, 37 to 70 | not yet emitted |
 
@@ -399,8 +400,12 @@ presents only the founding Offer (no `<label>#rec` row), and no answer names a s
   and `person_at` of the key is the key and `person_keys` the key alone, as without it.
 - 76 (`persons.keys_agent_key`): an agent's key added to p1's roster, its own record registering `agent`: none of
   p1's live keys. Its `iss` is p1 (`person_at` gives p1; it is never p1's voice).
-- 78: the owner binding of two statements (the node's and the owner's over one payload); a re-binding names the
-  binding it ends under `refs.target`. Each asks `nodes_of` and `Seats::owner` of every bound node.
+- 78: the owner binding of two statements (the node's and the owner's over one payload). Each asks `nodes_of` and
+  `Seats::owner` of every bound node. A re-binding is not one row in 0.5.x (ruled): a node changes owner by a
+  `withdraws` of the old binding by its owner, then a new first binding cosigned by the node's key, naming nothing.
+  `persons.nodes_rebound_*` restate the model's one-row re-binding ("a re-binding of n1 to o2 … n1 is o2's", "and no
+  longer o1's") in that two-row form, with the model's answers over it equal to the one-row case's: owner(n1) = o2,
+  nodes_of(o2) = [n1], nodes_of(o1) = [n2]. The one-row re-binding itself waits on CC.
 - A key revocation here states no `revoked_after` (the model's revocation is cut by its past alone); the wipe's
   `revoked_after` 0 is the key-view set's.
 
@@ -448,7 +453,7 @@ Case 14 is `check_acts.py`'s `DISSOLVED` entry "a concluded dissolution" (a coun
 | 75 | `seat::person_keys` | a person's live keys: devices, an eviction, a revocation | `check_key_person.py` `PERSON_KEYS_CASES`: "a person with two live devices and one evicted …", "a device that revoked itself is no live key", "a person whose genesis key revoked itself has no live key" |
 | 76 | `seat::person_keys` | an agent's key in a person's roster is none of its keys | built from `check_key_person.py`'s row builders (`PKW`, `add`, an agent registration) |
 | 77 | `seat::person_at`, `person_keys` | an occurrence naming the genesis key itself seats nothing | built from `check_key_person.py`'s row builders (the canonical-1 shape) |
-| 78 | `seat::nodes_of`, `Seats::owner` | two bound nodes; a re-binding; two live owners | `check_key_person.py` `NODES_CASES` |
+| 78 | `seat::nodes_of`, `Seats::owner` | two bound nodes; a change of owner (withdraws, then a new binding); two live owners | `check_key_person.py` `NODES_CASES`; the change of owner restated in two rows from its builders |
 | 37 | `root::Root::grant` | a grant's count short | `check_root.py`: "the grant's count is short: h1 alone of three" |
 | 38 | `root::Root::grant` | a grant by removed holders | `check_root.py`: "G4: a grant by removed holders h1 and h2 naming b0, the reader at b2: no voices in force, refused" |
 | 39 | `root::Root::grant` | charters differ, both carrying the duty | `check_root.py`: "charters differ, both carrying the duty: h1, h2 and h4 on s1 resolve" |
