@@ -326,7 +326,10 @@ stated expectation; a mismatch fails the tool. Every expected answer in a file i
 | `keyview` | 31, 32, 35, 36, 71, 72 (two readers), 73, 74 (N2a, N2b) | emitted; notes below |
 | `keyview` | 33 | NOT EMITTED: P3b is a property over generated worlds (compaction keeps a dead key's row a live row names), with no single case to restate; it waits for a chosen instance |
 | `keyview` | 34 | NOT EMITTED, STOPPED: T2 ("live when first held") is a candidate reading in `check_key_end.py`'s time section, not the model's rule; the crate's `key_end::live` reads `now` |
-| — | 17 to 30, 37 to 70 | not yet emitted |
+| `persons` | 26, 27, 30, 75 to 78 | emitted; notes below |
+| `persons` | 28 | NOT EMITTED: a key seated in two self rosters has two persons, so persons(`kid`) is none and its statements have no `iss` the door accepts (G1); no faithful wire form |
+| `persons` | 29 | moved to the private-rooms set (a room key's voice needs the room's key records and seat commitments) |
+| — | 17 to 25, 37 to 70 | not yet emitted |
 
 **The key-view set.** Each case's conclusion is the three passes of WIRE_MAP.md 8.1: pass 1 over the key lane, pass 2
 (no key view) for the counts final by acknowledgement, pass 3 the seat lane with the key view. `seat::conclude` names
@@ -354,6 +357,35 @@ pass 3's answer for row `x`; `seat::final_by_ack` names pass 2's finals; `key_en
   back with instant 0 (not as a row stating none); the answers are the same under that reading, which the check
   runs. A case whose answer needs a row that states NO instant (the crate's "judged by its past alone") has no wire
   form and is a crate-replay matter: no vector restates one.
+
+**The persons set.** Pass 3's set (WIRE_MAP.md 8.2): the rows handed to `seat::person_at`, `person_keys`,
+`nodes_of` and `Seats::owner` are the seat lane's. Every key of a case has its own `key:record` as a row of the case
+(none is minter-supplied), so a store sees each record. The founding row of a self roster is the genesis key's FIRST
+`key:record` (a key whose `iss` is its own identity, with no earlier record of that key in its past), and no
+`registered` Offer is presented for it; a renewal of the genesis key names that record and is a `registered` Offer.
+A STORE presents the genesis key's first key:record as ONE crate row with both shapes; this tool's back-check splits
+it into two model rows only because the reference model has no one-row form; the one-row presentation is pinned by
+the crate's own case, tests/founding_record.rs (0.5.1). The persons set's back-check reads the seat lane alone, so it
+presents only the founding Offer (no `<label>#rec` row), and no answer names a second id.
+
+- Every genesis key's first record founds its roster, so the keys the model gives no roster (the asker `x`, the
+  joiner `z`, the owners and nodes) have one on the wire. The questions ask about the world's own keys and persons,
+  and every answer is the same over both (the back-check runs it).
+- A device key's own `key:record` (its first, an occurrence key's) is a row the model's world lacks; it is presented
+  as a `registered` Offer over the key, and no answer moves.
+- The row asked at (`at`) is the asker's `act:ack:v1` of the rows the model's probe names, presented as Other.
+- An `identity:occurrence` names the roster's newest head in `refs.head` (the genesis key's own record for the first
+  addition), as the model's addition does; it carries `device_class`, which no reading takes, and no seat commitment
+  (that is a room key's). Its statements are the counting keys' and the added device's.
+- 77 (`persons.occurrence_of_itself`): the canonical-1 shape, an occurrence whose `occurrence_key_id` is its
+  `identity_key_id`, one statement by that key, `refs.head` its own record. Presented as Other: it seats nothing,
+  and `person_at` of the key is the key and `person_keys` the key alone, as without it.
+- 76 (`persons.keys_agent_key`): an agent's key added to p1's roster, its own record registering `agent`: none of
+  p1's live keys. Its `iss` is p1 (`person_at` gives p1; it is never p1's voice).
+- 78: the owner binding of two statements (the node's and the owner's over one payload); a re-binding names the
+  binding it ends under `refs.target`. Each asks `nodes_of` and `Seats::owner` of every bound node.
+- A key revocation here states no `revoked_after` (the model's revocation is cut by its past alone); the wipe's
+  `revoked_after` 0 is the key-view set's.
 
 Case 14 is `check_acts.py`'s `DISSOLVED` entry "a concluded dissolution" (a counted record version carrying
 `dissolved_at`), of the three that `acts.json`'s `dissolved` list holds.
@@ -396,6 +428,10 @@ Case 14 is `check_acts.py`'s `DISSOLVED` entry "a concluded dissolution" (a coun
 | 34 | `key_end::live` (`first_held_at`) | a renewal held before the record's end | `check_key_end.py`: "T2 live when first held: the renewal counts only if this node held it before the record's end" |
 | 35 | `key_end::counts_by` (key-end-retained) | an expired key's in-time vote counts | `check_key_view.py`: "an expired key's in-time vote: E's record ends at 4, x signed at 3 under it (no end row): E counts" |
 | 36 | `key_end::counts_by`, `seat::met` | a cosigner's self-revocation drops its voice | `check_key_view.py`: "a cosigned row: C, one cosigner, revoked itself after 2 (naming nothing); x signed at 3: C's voice drops, …" |
+| 75 | `seat::person_keys` | a person's live keys: devices, an eviction, a revocation | `check_key_person.py` `PERSON_KEYS_CASES`: "a person with two live devices and one evicted …", "a device that revoked itself is no live key", "a person whose genesis key revoked itself has no live key" |
+| 76 | `seat::person_keys` | an agent's key in a person's roster is none of its keys | built from `check_key_person.py`'s row builders (`PKW`, `add`, an agent registration) |
+| 77 | `seat::person_at`, `person_keys` | an occurrence naming the genesis key itself seats nothing | built from `check_key_person.py`'s row builders (the canonical-1 shape) |
+| 78 | `seat::nodes_of`, `Seats::owner` | two bound nodes; a re-binding; two live owners | `check_key_person.py` `NODES_CASES` |
 | 37 | `root::Root::grant` | a grant's count short | `check_root.py`: "the grant's count is short: h1 alone of three" |
 | 38 | `root::Root::grant` | a grant by removed holders | `check_root.py`: "G4: a grant by removed holders h1 and h2 naming b0, the reader at b2: no voices in force, refused" |
 | 39 | `root::Root::grant` | charters differ, both carrying the duty | `check_root.py`: "charters differ, both carrying the duty: h1, h2 and h4 on s1 resolve" |
