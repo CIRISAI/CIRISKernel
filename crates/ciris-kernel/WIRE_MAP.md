@@ -525,6 +525,22 @@ Q7), `pinned` (**D**: the binding of the key's seat that the bundle in force nam
 CC 2.6.1.11, from `root::Root::in_force`, replaced by the newest `transport:canonical_rebind` that concluded over that
 bundle's holders; `None` where the key holds no seat; ruled 2026-11-30, Q8) and the `Past` oracle.
 
+### 7.15 `epoch::EpochGrant` (0.5.2)
+
+A `key_grant:epoch:v1` row (`key-grant` in `manifests/family_payloads_v2.cddl`, the epoch axis; CC 3.3.2: the key's
+identity on the epoch axis is `(community_key_id, minter_key_id, epoch)`). Present only rows of that dimension whose
+`axis` is `epoch`; a `content` or `stream` grant is no `EpochGrant`.
+
+| Field | Wire source |
+|---|---|
+| `id` | row id |
+| `community` | payload `community` (a `group-ref`: the room whose epoch key is wrapped). The module only compares it among grant rows; the store passes the same room to `seat::roster_removals` as the seat lane names it (`seat::group_of` resolves a reference naming a group by its declared id) **D** |
+| `minter` | payload `minter` (an `identity-ref`): the minting DEVICE, an occurrence (in a private room a room key): "On the epoch axis the sealer is the minter, which MUST be an active member occurrence at asserted_at" (CC 3.3.2); never a person or a voice |
+| `epoch` | payload `epoch` (a `uint`) |
+
+The recipient (the CWT `sub`, `attested_key_id`), `wrap_algorithm`, `wrapped_dek` and `asserted_at` are not read: which
+recipients a mint wraps to, and the bytes, stay the producer's.
+
 ## 8. Rows to present, per function
 
 A function's answer is correct only over the right rows. The smallest correct set is **not** the judged row's causal
@@ -550,6 +566,8 @@ builds. A row left out of the set is not an error the crate can see: the answer 
 | `seat::Seats::new`, `Seats::for_reader`, `seat::for_reader` | (1) to (3) for every object asked of the roster; `for_reader` with the reader's own key, `Seats::new` with `own` `None` for a reader with no row | as `seat_rule`; `Seats::for_reader` takes the void set `seat::for_reader` returned |
 | `Seats::holders`, `holders_at`, `roster`, `one`, `stands`, `tips`, `tips_fold`, `tips_common`, `dissolved` | the rows the `Seats` was built over | `holders_at`: the instant the row `at` states; `stands` with a delegation chain: every link's offer and acceptance; with a `Root`, (4) |
 | `seat::members_at` | the rows in the past of the heads named, with the acceptances in the counted row's own past that complete offers at those heads | `SeatLaw`; the scope asked. The one seat answer read from a past alone |
+| `seat::roster_change`, `roster_changes`, `roster_removals`, `room_removals` (0.5.2) | the rows the `Seats` was built over (1 to 3 for the room; for `room_removals`, (2) too: each member's self or voice roster rows); the answer for a row reads the row's concluded past and the reading's void rows and live seats | the `Seats` (for the reader, or for none): its law and spec |
+| `epoch::next_epoch`, `mints`, `current`, `seal_under`, `mint_covers` (0.5.2) | every held `key_grant:epoch:v1` row of the room (every row of each mint: a mint covers only where every row of it has the removals in its past), and the room's removals from `seat::room_removals` | the `Past` oracle over the grant rows and the removals |
 | `seat::met` | none: numbers (`yes`, `n`, the policy, a declared threshold). The count itself (`count_met`) is internal to `seat_rule` | |
 | `seat::Persons`, `persons_of`, `person_at`; `person_keys` (key-person, being built) | (2) for every key a count reads, over the counted row's concluded past: the self roster's founding record, its counted additions and evictions (with their windows' rows), and each key's own revocation | `SeatLaw::kinds` (a law with no kinds names no person) |
 | the key view: `key_end::KeyReading`, `counts_by`, `counts_for`, `counts`, `live`, `ended`, `retained`, `bytes_retained` | each voice key's `key:record` rows (every renewal and rotation), its `key:revocation` rows, its roster ends, the seat rows whose signatures are judged, in one causal order with the key lane; for `counts_for`, the reader's own rows | the final counts (`final_`, from `seat::final_by_ack`: their receipts must be held); `live`, `ended`, `retained`, `bytes_retained` read `now` (a node-local reading, never a verdict) |

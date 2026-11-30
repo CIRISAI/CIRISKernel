@@ -70,6 +70,8 @@ step "room_key_vectors (a room row's door)" rkvec  python3 -I models/causal_kern
 step "check_key_person (a key's person)"   keyperson python3 -I models/causal_kernel/check_key_person.py
 step "check_count_heads (newest heads)"    cheads    python3 -I models/causal_kernel/check_count_heads.py
 step "check_roster_merge (one roster)"   rmerge    python3 -I models/causal_kernel/check_roster_merge.py
+step "check_roster_change (change kind)"  rchange   python3 -I models/causal_kernel/check_roster_change.py
+step "check_epoch (a room's epochs)"      epoch     python3 -I models/causal_kernel/check_epoch.py
 step "check_rosters (one roster)"         rosters   python3 -I models/causal_kernel/check_rosters.py
 step "check_consent (consent peer set)"   consent   python3 -I models/causal_kernel/check_consent.py
 step "check_attacks (35 attacks)"         attacks   python3 -I models/causal_kernel/check_attacks.py

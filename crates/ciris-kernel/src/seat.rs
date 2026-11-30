@@ -8326,6 +8326,228 @@ fn ender<R: SeatRow, S: CutSpec<R>>(
     sole.one(us.as_ref(), &obj).as_ref() == Some(r.signer())
 }
 
+// ---- the kind of a concluded roster change (0.5.2; persist: a removal mints, an admission wraps) -----------------
+
+/// What one concluded row changed on a room's roster ([`roster_change`]): the keys it seats, the keys it unseats, and
+/// whether the unseating is the signer's own end of its stay. `seat.py`'s `roster_change`.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum RosterChange<K> {
+    /// The row seats these keys on the roster and unseats none: a founding row's founders, a counted admission whose
+    /// joiner's consent it carries or names, the acceptance that completes an offered seat, a lone-path addition's
+    /// landing.
+    Admission(BTreeSet<K>),
+    /// The row unseats these keys and seats none: a counted removal, a lone-path eviction's landing, a conferrer's
+    /// withdrawal of its own offer that seats another.
+    Removal(BTreeSet<K>),
+    /// The row is its signer's own end of its stay: a withdrawal whose one unseated key is its signer (a
+    /// `membership:resignation`, presented per WIRE_MAP G9).
+    Resignation(K),
+    /// The row seats some keys and unseats others: a roster version stating its roster outright (a merge).
+    Both {
+        /// The keys it seats.
+        admitted: BTreeSet<K>,
+        /// The keys it unseats.
+        removed: BTreeSet<K>,
+    },
+    /// The row changes no roster seat: it seats and unseats nobody in this reading (an offer not yet accepted, a row
+    /// void for the reader, a removal out of force or contested, any row of another kind).
+    Other,
+}
+
+impl<K: Ord + Clone> RosterChange<K> {
+    /// The row unseats a key: [`RosterChange::Removal`], [`RosterChange::Resignation`] or [`RosterChange::Both`].
+    pub fn unseats(&self) -> bool {
+        matches!(self, RosterChange::Removal(_) | RosterChange::Resignation(_) | RosterChange::Both { .. })
+    }
+    /// The keys the row seats (none where it seats none).
+    pub fn admitted(&self) -> BTreeSet<K> {
+        match self {
+            RosterChange::Admission(a) | RosterChange::Both { admitted: a, .. } => a.clone(),
+            _ => BTreeSet::new(),
+        }
+    }
+    /// The keys the row unseats (none where it unseats none).
+    pub fn removed(&self) -> BTreeSet<K> {
+        match self {
+            RosterChange::Removal(d) | RosterChange::Both { removed: d, .. } => d.clone(),
+            RosterChange::Resignation(k) => core::iter::once(k.clone()).collect(),
+            _ => BTreeSet::new(),
+        }
+    }
+}
+
+/// The seats a room's roster is: a community's [`Seats::roster`] (`member`, [`AGENT`], [`NODE`]); a self roster's
+/// or a voice's roster's own scope (its founding row's); over a key object, `key` (WIRE_MAP G5).
+fn roster_scopes<'r, R: SeatRow + 'r>(law: &SeatLaw, by: &BTreeMap<&R::Id, &'r R>, room: &ObjOf<R>) -> Vec<String> {
+    let i = match room {
+        Obj::Key(_) => return alloc::vec![String::from("key")],
+        Obj::Row(i) => i,
+    };
+    let get = |x: &R::Id| by.get(x).copied();
+    if is_self_kind(kind_of(law, &get, room)) {
+        if let Some(s) = by.get(i).and_then(|f| f.scope()) {
+            return alloc::vec![String::from(s.as_ref())];
+        }
+    }
+    alloc::vec![String::from("member"), String::from(AGENT), String::from(NODE)]
+}
+
+fn roster_keys<R: SeatRow, S: CutSpec<R>>(
+    seats: &Seats<'_, '_, R, S>,
+    room: &ObjOf<R>,
+    scopes: &[String],
+) -> BTreeSet<R::Key> {
+    let mut out = BTreeSet::new();
+    for s in scopes {
+        out.extend(seats.holders(s, room, None));
+    }
+    out
+}
+
+// the roster over `rows`, each taken as concluded, as `members_at` reads a past: no reader, every removal as made
+fn roster_over<R: SeatRow, S: CutSpec<R>>(
+    rows: Vec<&R>,
+    law: &SeatLaw,
+    spec: &S,
+    room: &ObjOf<R>,
+    scopes: &[String],
+) -> BTreeSet<R::Key> {
+    let sc = concluded_over(rows);
+    let none: BTreeSet<R::Id> = BTreeSet::new();
+    let seats = Seats::build(&sc, law, spec, None, Some(&none), None);
+    roster_keys(&seats, room, scopes)
+}
+
+/// **The kind of a concluded roster change** (0.5.2): what concluded row `row` changed on `room`'s roster in the
+/// reading `seats` (built with [`Seats::new`], or [`Seats::for_reader`] over [`for_reader`]'s rows). `None` where the
+/// row is not held or did not conclude; otherwise the [`RosterChange`]. The roster is [`Seats::roster`] over a
+/// community (members, agents and nodes), and a self roster's or a voice's roster's own scope (its founding row's,
+/// `key` over a key object). `seat.py`'s `roster_change`.
+///
+/// It is derived from the readings the seat lane already makes, never a second rule: the roster over the concluded
+/// rows in the row's own past is compared with the roster over those rows and the row, each read as
+/// [`members_at`] reads a past (no reader, every removal taken as made), both without the rows `seats` holds void
+/// ([`Seats::stale`]: behind the reader's line or built on a void act, re-counted away on growth, an undecided
+/// proposal) and those it holds out of force or contested ([`Seats::dropped`]). So:
+/// - the change is made by the row whose arrival completes it: a two-consent seat by the acceptance completing it
+///   (the offer before it seats nobody: [`RosterChange::Other`]), or by the widening naming a standing acceptance;
+///   a self roster's lone-path window by its `landed` landing; a founding row seats its signing founders;
+/// - a key the row unseats is reported only where `seats` holds no live roster seat of it whose offer is the row or
+///   in the row's past: a removal this reading does not take (void for the reader, contested, out of force) is not
+///   reported. A key re-admitted after the row is still reported as unseated by it;
+/// - a row that seats and unseats is [`RosterChange::Both`]; a withdrawal whose one unseated key is its own signer is
+///   [`RosterChange::Resignation`]; a conferrer's withdrawal of an offer seating another is a removal.
+///
+/// Two concurrent rows each completing one key's seat (one stay on each of two tips) are each an admission of it.
+///
+/// Cost: two seat walks over the row's past per row asked. A row of no seat kind is answered at once.
+pub fn roster_change<R: SeatRow, S: CutSpec<R>>(
+    seats: &Seats<'_, '_, R, S>,
+    room: &ObjOf<R>,
+    row: &R::Id,
+) -> Option<RosterChange<R::Key>> {
+    let c = seats.c;
+    let g = &c.g;
+    let x = g.idx(row)?;
+    if !c.concluded(x) {
+        return None;
+    }
+    let xr = g.row(x);
+    let kind = xr.seat_kind();
+    if !matches!(kind, SeatKind::Offer | SeatKind::Accept | SeatKind::Withdraw | SeatKind::Unseat)
+        && xr.landing().is_none()
+    {
+        return Some(RosterChange::Other);
+    }
+    let void = |j: usize| seats.stale.contains(&j) || seats.dropped.contains(g.row(j).id());
+    if void(x) {
+        return Some(RosterChange::Other);
+    }
+    let before: Vec<&R> = c.cs().iter().copied().filter(|&j| g.in_past(j, x) && !void(j)).map(|j| g.row(j)).collect();
+    let mut after = before.clone();
+    after.push(xr);
+    let scopes = roster_scopes(seats.law, &seats.by, room);
+    let b = roster_over(before, seats.law, seats.spec, room, &scopes);
+    let a = roster_over(after, seats.law, seats.spec, room, &scopes);
+    let added: BTreeSet<R::Key> = a.difference(&b).cloned().collect();
+    // a key this reading still seats on the roster by an offer the row has in its past: the row did not unseat it here
+    let still = |k: &R::Key| {
+        seats.recs.iter().any(|r| {
+            r.k == *k
+                && r.obj == *room
+                && scopes.iter().any(|s| seats.has(r, s))
+                && g.idx(&r.offer).is_some_and(|oi| oi == x || g.in_past(oi, x))
+        })
+    };
+    let removed: BTreeSet<R::Key> = b.difference(&a).filter(|k| !still(k)).cloned().collect();
+    Some(match (added.is_empty(), removed.is_empty()) {
+        (true, true) => RosterChange::Other,
+        (false, false) => RosterChange::Both { admitted: added, removed },
+        (false, true) => RosterChange::Admission(added),
+        (true, false) if kind == SeatKind::Withdraw && removed.len() == 1 && removed.contains(xr.signer()) => {
+            RosterChange::Resignation(xr.signer().clone())
+        }
+        (true, false) => RosterChange::Removal(removed),
+    })
+}
+
+/// Every concluded row of `seats` that changes `room`'s roster ([`roster_change`] not [`RosterChange::Other`]), with
+/// its change, in index order. `seat.py`'s `roster_changes`.
+pub fn roster_changes<R: SeatRow, S: CutSpec<R>>(
+    seats: &Seats<'_, '_, R, S>,
+    room: &ObjOf<R>,
+) -> Vec<(R::Id, RosterChange<R::Key>)> {
+    let g = &seats.c.g;
+    seats
+        .c
+        .cs()
+        .iter()
+        .filter_map(|&i| {
+            let id = g.row(i).id();
+            roster_change(seats, room, id).filter(|ch| *ch != RosterChange::Other).map(|ch| (id.clone(), ch))
+        })
+        .collect()
+}
+
+/// The concluded rows of `seats` whose change unseats a key of `room`'s roster ([`RosterChange::unseats`]: a
+/// removal, a resignation, or a roster version that removes), in index order: the room's own part of
+/// [`room_removals`], which a writer's mint must cover. A resignation is among them (CC 5.1: "Once a member
+/// leaves, subsequent content is sealed under a key that member cannot derive"; CC 4.4.3.22). `seat.py`'s
+/// `roster_removals`.
+pub fn roster_removals<R: SeatRow, S: CutSpec<R>>(seats: &Seats<'_, '_, R, S>, room: &ObjOf<R>) -> Vec<R::Id> {
+    roster_changes(seats, room).into_iter().filter(|(_, ch)| ch.unseats()).map(|(id, _)| id).collect()
+}
+
+/// **The removals a writer's mint in `room` must have in its past** (CC 4.4.3.22; [`crate::epoch::seal_under`]), in
+/// index order: `room`'s own [`roster_removals`], and those of the self or voice roster of each key on `room`'s roster
+/// in `seats` (each roster the key holds a live seat of over the concluded rows, as the person map reads it): "A device
+/// revoked from a member who stays is a removal for this purpose": an occurrence evicted from its person's self roster,
+/// or in a private room a room key evicted from its voice. Only the rosters of the keys seated now are read; a member
+/// since removed has its room removal among the first. Present each member's self or voice roster rows among the rows
+/// (WIRE_MAP section 8, (2)). `seat.py`'s `room_removals`.
+pub fn room_removals<R: SeatRow, S: CutSpec<R>>(seats: &Seats<'_, '_, R, S>, room: &ObjOf<R>) -> Vec<R::Id> {
+    let c = seats.c;
+    let g = &c.g;
+    let mut out: BTreeSet<R::Id> = roster_removals(seats, room).into_iter().collect();
+    let scopes = roster_scopes(seats.law, &seats.by, room);
+    let members = roster_keys(seats, room, &scopes);
+    let rows: Vec<&R> = c.cs().iter().map(|&i| g.row(i)).collect();
+    let (rosters, _) = rosters_by_key(&rows, seats.law, seats.spec, &|_, _, _| true);
+    let mut objs: BTreeSet<ObjOf<R>> = BTreeSet::new();
+    for k in &members {
+        for f in rosters.get(k).into_iter().flatten() {
+            let o = Obj::Row(f.id().clone());
+            if o != *room {
+                objs.insert(o);
+            }
+        }
+    }
+    for o in &objs {
+        out.extend(roster_removals(seats, o));
+    }
+    c.cs().iter().map(|&i| g.row(i).id()).filter(|id| out.contains(*id)).cloned().collect()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
