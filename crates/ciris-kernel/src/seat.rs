@@ -1261,9 +1261,10 @@ fn policy_in_force<'a, R: SeatRow, S: CutSpec<R>>(
 ) -> Result<Vec<InForce<'a, R>>, ()> {
     let get = |i: &R::Id| p.get(i);
     let get: &dyn Fn(&R::Id) -> Option<&'a R> = &get;
-    // a roster merge states no policy: each tip counts it as an admission is counted there, under
-    // `community_invite` (the reference's merge_concludes reads it so)
-    let stated = r.policy().map(|x| x.as_ref()).or_else(|| r.merge().then_some("community_invite"));
+    // a roster merge states no policy: each tip counts it under the room's protocol, `cosigned_act` (a roster version
+    // is "cosigned under the group's consensus_protocol", CC 3.1.3 `group:roster`, ruled 2026-11-30; the reference's
+    // merge_concludes reads it so); an infrastructure room's merge is its founders' amendment ([`merge_concludes`])
+    let stated = r.policy().map(|x| x.as_ref()).or_else(|| r.merge().then_some("cosigned_act"));
     let mut word = stated;
     if law.acts.is_some() {
         match (act_of(law, get, r), r.obj()) {
@@ -1285,7 +1286,7 @@ fn policy_in_force<'a, R: SeatRow, S: CutSpec<R>>(
                     }
                     Choice::Row => {
                         // a row that states no word takes the one its shape says ([`shape_word`]); a merge states
-                        // `community_invite` above, so it is read as before
+                        // `cosigned_act` above
                         if stated.is_none() {
                             word = shape_word(act, sc, kind, r, pols);
                         }

@@ -1233,6 +1233,9 @@ plant "a community admission stating no word concludes nothing (its shape unread
 # unbound_removal_floor_unread)
 plant "a law with no floor cell removes on one voice" src/seat.rs '    law.removal_floor.max(COMMUNITY_FLOOR)' '    law.removal_floor'
 plant "with no acts table a removal takes no floor" src/seat.rs 'return Ok(alloc::vec![InForce { floor, ..InForce::plain(pol, r.need()) }]);' 'return Ok(alloc::vec![InForce { floor: floor * 0, ..InForce::plain(pol, r.need()) }]);'
+# a roster merge under the room's protocol (CC 3.1.3 group:roster, ruled 2026-11-30; check_roster_merge.py's
+# merge_two_thirds)
+plant "a merge counted as two thirds, not under the protocol" src/seat.rs 'r.merge().then_some("cosigned_act")' 'r.merge().then_some("community_invite")'
 plant_run "a conformance run that never reports"          tests/trust.rs 'report("trust walk, TrustSet.lean worked world", n, 0);' 'let _ = ("trust walk, TrustSet.lean worked world", n, 0);'
 if [ "$n" -eq 1 ]; then
   echo "ciris-kernel plants: $caught of $total caught"

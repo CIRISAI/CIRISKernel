@@ -2,6 +2,17 @@
 
 ## [Unreleased]
 
+**A roster merge is counted under the room's protocol** (CC 3.1.3 `group:roster`: a roster version is "cosigned
+under the group's consensus_protocol"; ruled 2026-11-30). A merge states no policy; each named tip counted it as
+`community_invite` (at least two thirds of that tip's members) and now counts it as `cosigned_act`, the room's
+declared protocol at that tip. An infrastructure room's merge is its founders' amendment, as before.
+- Answers: five `roster_merge.json` cases read differently under a majority room (`check_roster_merge.py`): one
+  side's merge of five of nine, a cheap faction of five of the honest tip's eight, and three tips each signed by five
+  of eight now conclude. Their rows are rewritten so each case keeps what it pins (a side short of the protocol's
+  count is refused: four of nine; four of eight), and three cases are added for the protocol's reading (the old rows,
+  now concluding). No other fixture answer moves (`roster_change.json` reads only cases whose merges all sign).
+- Plants: `merge_two_thirds` in the reference (caught), one in the crate.
+
 **The floor of two on a community's removal, whatever the law states** (CC 4.5.13: "In a community the floor is
 never fewer than two voices ... one voice never decides who is in a room, whatever the size"; CC 3.1.3.2: "A removal
 has no such second voice, so one signature never removes"). A counted removal of a roster seat over a community

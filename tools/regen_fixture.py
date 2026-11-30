@@ -4,6 +4,7 @@ kernel_fixtures.py would write it, and say which of its top-level lists changed 
 changed). For a fixture whose whole file the full generator writes the same way.
 
     python3 tools/regen_fixture.py acts          (acts_cases: acts.json)
+    python3 tools/regen_fixture.py roster_merge  (check_roster_merge.fixture: roster_merge.json)
 """
 import json
 import os
@@ -14,7 +15,8 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, "tools"))
 import kernel_fixtures as KF  # noqa: E402
 
-GENS = {"acts": KF.acts_cases}
+GENS = {"acts": KF.acts_cases,
+        "roster_merge": lambda: __import__("check_roster_merge").fixture(KF.with_refs)}
 name = sys.argv[1]
 rel = "crates/ciris-kernel/tests/fixtures/%s.json" % name
 out = {}

@@ -1073,7 +1073,11 @@ def merge_concludes(r, P, past):
     # a merge naming a tip S''-void over the merge row's OWN past concludes nothing (reader-independent: its past holds
     # every tip), so its fixed content never enacts a void removal or admission (MUTATION merge_void_tip: it may)
     if "merge_void_tip" not in MUT and set(tips) & void_changes(r, P): return False
-    rr = dict(r, merge=False, scope="member", to=("__merge__",), policy=r.get("policy", "community_invite"))
+    # a roster version is "cosigned under the group's consensus_protocol" (CC 3.1.3 group:roster; ruled 2026-11-30):
+    # each tip counts a merge under the room's protocol, cosigned_act (MUTATION merge_two_thirds: as community_invite,
+    # the reading before)
+    rr = dict(r, merge=False, scope="member", to=("__merge__",),
+              policy=r.get("policy", "community_invite" if "merge_two_thirds" in MUT else "cosigned_act"))
     if infra:
         if not merge_infra_count(r, P, past, obj, tips): return False
     elif "merge_over_fold" in MUT:

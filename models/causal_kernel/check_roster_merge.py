@@ -35,6 +35,11 @@ M = lambda i="m", tips=("y1", "y2"), members=ALL, signers=ALL: ST.merge(
 CR = remove("cr", "A", ("C", "D", "E", "F", "G"), ("aG",))
 CR2 = remove("cr2", "B", ("C", "D", "E", "F", "G"), ("cr",))
 CHEAP = ROOM + [X1, CR, CR2]
+# a cheap tip whose faction is no majority of the honest tip's members: C..F remove A and B at aG (four of six, three
+# of five others: a majority each time), and are four of x1's eight
+CR4 = remove("cr", "A", ("C", "D", "E", "F"), ("aG",))
+CR4b = remove("cr2", "B", ("C", "D", "E", "F"), ("cr",))
+CHEAP4 = ROOM + [X1, CR4, CR4b]
 # a member's own end on one tip: D leaves (withdraws its admission) on side 2, after x2
 WD = ST.withdraw("wd", "D", "aD", ("x2",))
 # D leaves on side 2 before y2; y2 (without D) names its end
@@ -85,18 +90,18 @@ CASES = [
     ("and R2 reads the same roster", PART + [M()], "R2", {"m": T}, set(ALL), MOD, {"x1"}),
     ("later changes name it: an admission of Z at m, by nine of the eleven, concludes for R1 and R2 alike",
      PART + [M(), admit("az", "Z", tuple("ABCDEFGHJ"), ("m",))], "R2", {"az": T}, set(ALL) | {"Z"}, None, None),
-    ("one side's merge (A B C D E H K) is refused: on y2 it is five of nine", PART + [M("m2", signers=tuple("ABCDEHK"))],
-     "R1", {"m2": F}, set("ABCDEFGHK"), None, None),
+    ("one side's merge (A B C D H K) is refused: on y2 it is four of nine, short of the room's majority",
+     PART + [M("m2", signers=tuple("ABCDHK"))], "R1", {"m2": F}, set("ABCDEFGHK"), None, None),
     ("a side that will not sign: the room stays two rooms for the two reader sets, and each side acts on its own line "
-     "(side 1 admits Z at y1)", PART + [M("m2", signers=tuple("ABCDEHK")), admit("z", "Z", tuple("ABCDEHK"), ("y1",))],
+     "(side 1 admits Z at y1)", PART + [M("m2", signers=tuple("ABCDHK")), admit("z", "Z", tuple("ABCDEHK"), ("y1",))],
      "R1", {"m2": F, "z": T}, set("ABCDEFGHKZ"), None, None),
-    ("the same read by R2: Z is not on its line", PART + [M("m2", signers=tuple("ABCDEHK")), admit("z", "Z", tuple("ABCDEHK"), ("y1",))],
+    ("the same read by R2: Z is not on its line", PART + [M("m2", signers=tuple("ABCDHK")), admit("z", "Z", tuple("ABCDEHK"), ("y1",))],
      "R2", {"z": T}, set("ABCDEFGJL"), None, None),
     ("the content is fixed: a merge dropping L (never removed) concludes nothing", PART + [M(members=tuple("ABCDEFGHJK"))],
      None, {"m": F}, set(ALL), None, None),
     ("nor one adding Z", PART + [M(members=ALL + ("Z",))], None, {"m": F}, set(ALL), None, None),
-    ("a cheap tip that removed A and B (C..G at aG) is not mergeable without the honest tip's count: C..G alone are "
-     "five of x1's eight", CHEAP + [M("mc", ("cr2", "x1"), tuple("CDEFGH"), tuple("CDEFG"))], None, {"mc": F},
+    ("a cheap tip that removed A and B (C..F at aG) is not mergeable without the honest tip's count: C..F alone are "
+     "four of x1's eight", CHEAP4 + [M("mc", ("cr2", "x1"), tuple("CDEFGH"), tuple("CDEF"))], None, {"mc": F},
      set("CDEFG"), None, None),
     ("with x1's count too (A B C D E F G H sign; A and B, removed on cr2, are voices on x1 only): it concludes, and "
      "the removed stay removed", CHEAP + [M("mc", ("cr2", "x1"), tuple("CDEFGH"), tuple("ABCDEFGH"))], None,
@@ -113,8 +118,9 @@ CASES = [
      PART + [M(signers=tuple("ABCDEFGHJK"))], "R1", {"m": T}, set(ALL), MOD, None),
     ("three tips: a merge of x1, x2 and x3, counted on each, states the union", THREE + [
         M("m3", ("x1", "x2", "x3"), tuple("ABCDEFGHJN"), tuple("ABCDEFGHJN"))], None, {"m3": T}, set("ABCDEFGHJN"), MOD, None),
-    ("three tips: short on one (x3's members A..G N: four of eight sign) concludes nothing", THREE + [
-        M("m3", ("x1", "x2", "x3"), tuple("ABCDEFGHJN"), tuple("ABCDHJN"))], None, {"m3": F}, None, None, None),
+    ("three tips: short on one (D E F G H J sign: five of x1's eight and of x2's, four of x3's eight) concludes "
+     "nothing", THREE + [M("m3", ("x1", "x2", "x3"), tuple("ABCDEFGHJN"), tuple("DEFGHJ"))], None, {"m3": F}, None,
+     None, None),
     ("an infrastructure room: a merge is a founders' amendment on each tip, M (3) of that tip's active founders "
      "(five), stating the founders and the nodes: it concludes, and both nodes are seated",
      INFRA + [IM()], None, {"mi": T}, None, {"founder": F5, "node": ("N1", "N2")}, None),
@@ -177,12 +183,23 @@ CASES = [
      {"mx": F}, None, None, None),
     ("a merge that leaves out a newest tip concludes nothing: x1 and y2 (y1 newer than x1)", PART + [M("mx", ("x1", "y2"))],
      None, {"mx": F}, None, None, None),
+    # ---- a roster version is "cosigned under the group's consensus_protocol" (CC 3.1.3 group:roster; ruled
+    # 2026-11-30): each tip counts the merge under the room's protocol (here majority), not as two thirds -----------
+    ("under the room's protocol: A B C D E H K are five of y2's nine, a majority: the merge concludes (two thirds, "
+     "six, would refuse it)", PART + [M("m2", signers=tuple("ABCDEHK"))], "R1", {"m2": T}, set(ALL), MOD, None),
+    ("and a cheap faction that is a majority of the honest tip's members merges on its own: C..G, five of x1's eight; "
+     "the removed stay removed", CHEAP + [M("mc", ("cr2", "x1"), tuple("CDEFGH"), tuple("CDEFG"))], None, {"mc": T},
+     set("CDEFGH"), None, None),
+    ("three tips, a majority on each: A B C D H J N are five of x1's, x2's and x3's eight", THREE + [
+        M("m3", ("x1", "x2", "x3"), tuple("ABCDEFGHJN"), tuple("ABCDHJN"))], None, {"m3": T}, set("ABCDEFGHJN"), MOD,
+     None),
 ]
 
 PLANTS = (("merge_over_fold", ST.MUT), ("merge_free_roster", ST.MUT), ("merge_blocked_by_void", "both"),
           ("merge_revives", ST.MUT), ("merge_tip_reader", ST.MUT), ("merge_states_nothing", ST.MUT),
           ("merge_consent_asked", ST.MUT), ("merge_stalled_signs", ST.MUT), ("merge_word_unread", ST.MUT),
-          ("merge_void_tip", ST.MUT), ("role_left_unread", ST.MUT), ("merge_ends_duties", ST.MUT))
+          ("merge_void_tip", ST.MUT), ("role_left_unread", ST.MUT), ("merge_ends_duties", ST.MUT),
+          ("merge_two_thirds", ST.MUT))
 # (merge_infra_counted is no plant: counted as an admission there, the founders' binding refuses a member-scope count
 # over an infrastructure room anyway, so the explicit refusal is the stated rule and no case can tell them apart)
 
