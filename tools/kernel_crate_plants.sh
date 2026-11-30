@@ -1110,8 +1110,9 @@ plant "a key removal's walk crosses rooms"            src/content.rs 'if from.is
 plant "a key removal keeps its causal past only"      src/content.rs 'if kept.contains(r.id()) || past.in_past(r.id(), q.id())? {' 'if past.in_past(r.id(), q.id())? {'
 plant "an undecided family takes the default"           src/audience.rs 'FamilyPlacement::Undecided => return Placed::Undecided(fam),' 'FamilyPlacement::Undecided => &[Placement::SelfCollective, Placement::TargetedFamily, Placement::TargetedRoom, Placement::Commons][..],'
 plant "a pinned family takes any placement"             src/audience.rs 'if !allowed.contains(&placement) {' 'if false && !allowed.contains(&placement) {'
-plant "a targeted row names keys off the roster"        src/audience.rs 'if !r.named().iter().all(|k| k == signer || within.contains(k) || seats.contains(&k)) {' 'if false {'
-plant "the producer of a targeted row held to named_within" src/audience.rs 'k == signer || within.contains(k)' 'within.contains(k)'
+plant "a targeted row names keys off the roster"        src/audience.rs 'if !r.named().iter().all(|k| !party(k) || within.contains(k) || seats.contains(&k)) {' 'if false {'
+plant "the producer of a targeted row held to named_within" src/audience.rs '!party(k) || within.contains(k)' 'within.contains(k)'
+plant "the producer written as its person held to named_within" src/audience.rs 'producer.as_ref() != Some(k)' 'true'
 plant "a seat row's own keys held to named_within"      src/audience.rs 'within.contains(k) || seats.contains(&k)' 'within.contains(k)'
 plant "named_within read on the current roster"       src/audience.rs 'let within = (joins.at_head)(room, r.id());' 'let within = members.clone();'
 plant "a seat row over another object seats"          src/audience.rs 'r.seat_act().is_some() && r.obj().is_some() && r.obj() == r.room()' 'r.seat_act().is_some()'
@@ -1151,6 +1152,22 @@ plant "a revoked key: a record with no room wins"     src/audience.rs '    for &
     }
     for &r in rooms.iter().flatten() {'
 plant "a revoked key: the first room named wins"      src/audience.rs 'Some(f) if f != r => return KeyRoom::TwoRooms,' 'Some(_) => {}'
+plant "an occurrence with no binding held read as unowned" src/audience.rs '    let OccurrenceOwner::Bindings(bindings) = owner else { return OccurrencePlaced::Unowned };' '    let OccurrenceOwner::Bindings(bindings) = owner else { return OccurrencePlaced::Unowned };
+    if bindings.is_empty() {
+        return OccurrencePlaced::Unowned;
+    }'
+plant "a binding left out widens an occurrence to the commons" src/audience.rs '    OccurrencePlaced::Cohorts { cohorts, left_out }
+}' '    if !left_out.is_empty() {
+        cohorts.push((Placement::Commons, Audience::Everyone));
+    }
+    OccurrencePlaced::Cohorts { cohorts, left_out }
+}'
+plant "the author of a binding at self unread"         src/audience.rs '(p, b.binding_owner(), &mut a)' '(p, None::<&R::Key>, &mut a)'
+plant "the owner self without the owner person"       src/audience.rs '    if let Some(p) = (person.voice)(owner) {
+        keys.extend((person.keys)(&p));' '    if let Some(p) = (person.voice)(owner) {
+        let _ = &p;'
+plant "the owner self without the owner nodes"        src/audience.rs 'owned.extend(nodes(k));' 'let _ = k;'
+plant "any row places an occurrence"                  src/audience.rs 'if !is_owner_binding(b) {' 'if false && !is_owner_binding(b) {'
 plant "the record of a room key placed by the row room" src/audience.rs 'Some(KeyRoom::Room(id)) => (Placement::TargetedRoom, Some(id)),' 'Some(KeyRoom::Room(_)) => (Placement::TargetedRoom, r.room()),'
 plant "a one-officer body's own licence needs no countersign" src/trust_rows.rs 'None if own_licence(seats, i, &ended_for_reader(seats, i, false, own)) && !countersigned(seats, i) => {' 'None if false => {'
 # retired at the one-target merge: "an out-of-force removal still ends" (the loss is read through Seats' holders, which drop a contested end; the skip is kept as a shortcut; check_trust_rows states it)

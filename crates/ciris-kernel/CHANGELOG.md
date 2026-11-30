@@ -1,5 +1,60 @@
 # Changelog — ciris-kernel
 
+## [Unreleased]
+
+**Added: an identity occurrence follows its bindings** (CC 5.4.6, rc23 `part_5_transport_substrate.md:1115`: "An
+identity occurrence is placed at the cohorts its owner's bindings are placed at. That is `self`, each group the owner
+re-signed the binding at, ... and `federation` where the owner announced the node"; "A person's own occurrences are
+placed wherever a binding of any node that person owns is placed"; "A seat in a room places no device there"; the
+Constitution's rulings of 2026-11-30). 0.5.3 refused an occurrence that states no scope, so another node's route row
+did not replicate past the hello. Additive: `place`, `audiences` and every existing answer are unchanged (the fixture's
+members before this release are byte-for-byte the same; it gains `occurrence`).
+- `audience::place_occurrence(owner, roster, person, joins)` (and `place_occurrence_in` over another table) returns
+  `OccurrencePlaced`: `Unowned` (the commons) where the caller passes `OccurrenceOwner::Unowned`, a node KNOWN to have
+  no owner; else `Cohorts { cohorts, left_out }`, the set of (placement, audience) the bindings passed give
+  (`OccurrenceOwner::Bindings`: the live owner-binding rows, by the seat lane's owner reading), each placed by `place`
+  under its stated scope. `OccurrencePlaced::served` is the union.
+- A binding refused or undecided contributes nothing; it is listed in `left_out` with its own answer (what to fetch or
+  decide) and never widens or blocks the set. An empty set is no placement known, served to no one, never the commons.
+- An owner binding has no addressed placement (it states one of the seven cohort scopes and carries no `for_key_id`;
+  the ownership cell is unchanged): a binding held only because it arrived sealed in a contact request or acceptance
+  is carriage, placed nowhere for serving, and the caller does not pass it (ADOPTING).
+- By whose occurrence it is, the caller chooses the bindings: a node's own occurrence (its route row), the bindings of
+  that node key; a person's own occurrence, the bindings of every node the person owns. The copy rule does not carry
+  an occurrence: a row naming it in a room would place a device there.
+
+Reference: `audience.py` rule 7 (`place_occurrence`, `owner_self`, `occurrence_served`), fourteen cases
+(`OCCURRENCE`, one over a synthetic table where the ownership cell is undecided, and `OWNER_SELF`) and six planted
+breaks in `check_audience.py` (`occ_unowned_by_empty`, `occ_left_out_widens`, `occ_any_row`, `occ_owner_unread`,
+`occ_owner_person_unread`, `occ_owner_nodes_unread`). Crate: `tests/audience.rs` `occurrence_follows_bindings`
+(conformance run "an identity occurrence's placement over its bindings"), six plants.
+
+- A binding at `self` is the OWNER's self (ruled 2026-11-30; CC 5.4.6, `part_5_transport_substrate.md:1123`: "It is
+  the `self` cohort over the owner-binding graph that decides who reaches the unannounced remainder"). The node key
+  signs the binding, but its party at `self` is its author, the owner. `AudienceRow::binding_owner` (new, default
+  `None`) presents the owner's statement's key; `place_occurrence` takes `nodes` (the node keys a key owns, from
+  `seat::nodes_of`) and widens a binding placed at `self` to `audience::owner_self`: the owner, its person's live
+  keys, and every node any of them owns. Where no author is presented the binding keeps `place`'s audience
+  (narrower). `place` is unchanged: for every other row at `self` the author is the signer, and the node set stays
+  the store's composition (audiences ∘ person_keys ∘ nodes_of), which reaches the same keys; no existing answer
+  moves (the earlier `occurrence` cases, which present no author, are byte-identical; the member gains `nodes` and
+  four cases).
+
+Limits: which bindings are live is the caller's (the seat lane's owner reading), and so are the node keys a key owns
+(`nodes`); the model's cases pass binding rows and a node map directly and are not built from the seat model's owner
+cases.
+
+**Changed: a row's producer written as its person is outside the named-party check** (ruled 2026-11-30; closes the
+0.5.3 limit). 0.5.3 took the signing key out of the check; a row that names its producer by that key's person (the
+identity it counts as) was still held to it. In `place`, a targeted row's `named` keys are now held to the members at
+its own head except its signer and the person the signer counts as (`PersonsOf::voice`, the seat model's one persons
+function, which `place` already takes): no new parameter. A key of no person (two persons, an agent's, a revoked or
+evicted key) has no person to exclude. What moves: a targeted row naming its signer's person, that person off the
+roster at the row's head, was refused `named_outside_audience` and is now placed; no fixture case before this change
+has such a row (the 91 cases and 945 generated answers of 0.5.3 and the `occurrence` member are byte-identical).
+Reference: three cases (`PRODUCER_CASES`), the planted break `producer_person_checked`; one crate plant, and the two
+plants on the check's line retargeted.
+
 ## [0.5.3]
 
 **What 0.5.3 is.** A point release that closes three gaps in `audience::place`, the first of which stopped any two

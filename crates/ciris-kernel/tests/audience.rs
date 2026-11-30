@@ -5,9 +5,9 @@
 
 mod common;
 use ciris_kernel::audience::{
-    audiences, bundle_placed, family_in, family_of, follow, history_of, key_room_of_records, place, place_in, seats_of,
-    Audience, AudienceRow, FamilyMatch, FamilyPlacement, Follows, History, Joins, KeyRoom, PersonsOf, Placed,
-    Placement, SeatAct, FAMILIES, FAMILY_MODEL_SHA256,
+    audiences, bundle_placed, family_in, family_of, follow, history_of, key_room_of_records, place, place_in,
+    place_occurrence_in, seats_of, Audience, AudienceRow, FamilyMatch, FamilyPlacement, Follows, History, Joins,
+    KeyRoom, OccurrenceOwner, OccurrencePlaced, PersonsOf, Placed, Placement, SeatAct, FAMILIES, FAMILY_MODEL_SHA256,
 };
 use common::*;
 use std::collections::{BTreeMap, BTreeSet};
@@ -33,6 +33,8 @@ struct ARow {
     key_room: Option<(String, Option<String>)>,
     // cited by a held genesis bundle in force
     bundle_cited: bool,
+    // on an owner binding: its author, the owner
+    binding_owner: Option<String>,
 }
 
 impl AudienceRow for ARow {
@@ -98,6 +100,9 @@ impl AudienceRow for ARow {
     fn cited_by_bundle(&self) -> bool {
         self.bundle_cited
     }
+    fn binding_owner(&self) -> Option<&String> {
+        self.binding_owner.as_ref()
+    }
 }
 
 fn arow(j: &J) -> ARow {
@@ -128,6 +133,7 @@ fn arow(j: &J) -> ARow {
             (a[0].s().to_string(), a.get(1).map(|x| x.s().to_string()))
         }),
         bundle_cited: j.get("bundle_cited").is_some_and(|v| v.b()),
+        binding_owner: j.get("binding_owner").and_then(|v| v.opt_s()),
     }
 }
 
@@ -204,6 +210,7 @@ fn every_family_in_every_scope() {
             purpose: None,
             key_room: None,
             bundle_cited: false,
+            binding_owner: None,
         };
         n += 1;
         // the generated rows: no member changes, so the members at a row's head are the roster
@@ -270,6 +277,72 @@ fn bundle_is_commons() {
     let got = enc(&bundle_placed::<String>());
     assert_eq!(&got, fx.at("bundle"), "a genesis bundle's placement");
     report("a genesis bundle's placement (audience.py)", 1, 0);
+}
+
+/// An identity occurrence follows its bindings: the set of cohorts its live owner-binding rows give, each placed by
+/// `place` (`check_audience.py`'s OCCURRENCE).
+#[test]
+fn occurrence_follows_bindings() {
+    let fx = fixture("audience.json");
+    let (roster, person) = world(&fx);
+    let ro = |r: &String| roster.get(r).cloned().unwrap_or_default();
+    let (vo, pk) = (
+        |k: &String| person.0.get(k).cloned().unwrap_or_else(|| Some(k.clone())),
+        |p: &String| person.1.get(p).cloned().unwrap_or_else(|| [p.clone()].into()),
+    );
+    let pe = PersonsOf { voice: &vo, keys: &pk };
+    let joins = Joins { history: &|_| None, at_head: &|rm, _| ro(rm) };
+    let occ = fx.at("occurrence");
+    // the node keys each key owns, as the caller gives them from seat::nodes_of
+    let owned: BTreeMap<String, BTreeSet<String>> =
+        occ.at("nodes").obj().iter().map(|(k, v)| (k.clone(), v.str_set())).collect();
+    let no = |k: &String| owned.get(k).cloned().unwrap_or_default();
+    // the synthetic table, where the ownership cell is undecided; it lives as long as the test binary
+    let synthetic: Vec<(&'static str, FamilyPlacement)> = occ
+        .at("synthetic")
+        .arr()
+        .iter()
+        .map(|f| (&*Box::leak(f.arr()[0].s().to_string().into_boxed_str()), FamilyPlacement::Undecided))
+        .collect();
+    let synthetic: &'static [(&'static str, FamilyPlacement)] = Box::leak(synthetic.into_boxed_slice());
+    let aud = |a: &Audience<String>| match a {
+        Audience::Everyone => s("everyone"),
+        Audience::Keys(ks) => J::Arr(ks.iter().map(|k| s(k)).collect()),
+    };
+    let (mut n, mut bad) = (0, 0);
+    for c in occ.at("cases").arr() {
+        let rows: Vec<ARow> = match c.at("owner") {
+            J::Arr(rs) => rs.iter().map(arow).collect(),
+            _ => vec![],
+        };
+        let refs: Vec<&ARow> = rows.iter().collect();
+        let rev: Vec<&ARow> = rows.iter().rev().collect();
+        for list in [refs, rev] {
+            let owner = if matches!(c.at("owner"), J::Arr(_)) {
+                OccurrenceOwner::Bindings(&list[..])
+            } else {
+                OccurrenceOwner::Unowned
+            };
+            let table = if c.at("synthetic").b() { synthetic } else { FAMILIES };
+            let got = place_occurrence_in(table, owner, &ro, &pe, &no, &joins);
+            let enc_got = match &got {
+                OccurrencePlaced::Unowned => J::Arr(vec![s("unowned")]),
+                OccurrencePlaced::Cohorts { cohorts, left_out } => {
+                    let mut cs: Vec<J> = cohorts.iter().map(|(p, a)| J::Arr(vec![s(p.word()), aud(a)])).collect();
+                    cs.sort();
+                    let lo: Vec<J> = left_out.iter().map(|(i, a)| J::Arr(vec![s(i), enc(a)])).collect();
+                    J::Arr(vec![s("cohorts"), J::Arr(cs), J::Arr(lo)])
+                }
+            };
+            n += 1;
+            if &enc_got != c.at("answer") || &aud(&got.served()) != c.at("served") {
+                bad += 1;
+                eprintln!("{}: got {enc_got:?} served {:?}, want {:?}", c.at("name").s(), got.served(), c.at("answer"));
+            }
+        }
+    }
+    report("an identity occurrence's placement over its bindings (audience.py)", n, bad);
+    assert_eq!(bad, 0);
 }
 
 /// The store's reading behind a revocation's `key_room` over the held records of the revoked key: the narrower
@@ -349,6 +422,7 @@ fn history_on_join_words() {
             purpose: None,
             key_room: None,
             bundle_cited: false,
+            binding_owner: None,
         };
         let hi = |_: &String| rec.as_deref().and_then(History::from_word);
         let got = history_of(&r, &Joins { history: &hi, at_head: &|_, _| BTreeSet::new() });
@@ -504,6 +578,7 @@ fn undecided_path() {
             purpose: None,
             key_room: None,
             bundle_cited: false,
+            binding_owner: None,
         };
         let got = enc(&place_in(table, &r, &ro, &pe, &joins));
         n += 1;
