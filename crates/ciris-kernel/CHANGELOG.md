@@ -1,5 +1,29 @@
 # Changelog — ciris-kernel
 
+## [Unreleased]
+
+- **Fixed: an agent's voice counts in a private room's counts** (the limit carried since 0.5.2, "an agent's voice
+  counts as a voice in a count"; it failed open). The Constitution's ruling of 28 November for identity rooms, extended
+  to private rooms 2026-11-30: counts are over persons and an agent's key is out before the key-to-person map. The room
+  key of a voice whose founding row answers `SeatRow::agent_registration` is now an agent's key wherever the crate
+  recognises one (`registered_agents`: a count's base and voices, the person map, the duty reading), so it is in no
+  admission, removal, recall, election (as voter or candidate) or finality count, and the floor of two reads the
+  reduced voices. It stays seated and speaks. One reading of the mark serves this and the 0.5.2 refusal of a further
+  key. **Answers that change**: a count an agent's voice signed or was counted over. One fixture answer moves
+  (`key_person.json`, the 0.5.2 case of a room whose second voice is an agent's: z is no longer admitted). Cases: a
+  private room of two persons and an agent; a plant.
+- **Fixed: a room an agent founds alone is founded.** The Constitution's answer of 2026-11-30 (CC 4.5.4: `moderate`
+  is declared by every record, an agent holds a duty only with its owner's signature, a record leaving a declared duty
+  unheld is refused): a community's founding record that no person signs, every signer an agent's key by the one
+  recognition (an agent registration or an agent's voice), concludes nothing, in identity and private rooms alike.
+  Before, it concluded with no duty holder (the agent's `moderate` fell for want of its owner) and, for an agent's
+  voice, an empty base. Ruled sufficient: the owner requirement is on the DUTY, not the founding, so an agent beside
+  any person founds, the person is the base and holds `moderate`, and the agent is a member with no duty. The rule's
+  edge: in a private room an agent holds no duty by the founding record (no owner's room key is recognisable at
+  founding; the in-room owner-binding is a row of the room and comes after, by design); it takes one later by a
+  conferral once that binding stands. A room whose only remaining duty holder is an agent's key locks (cases for a
+  voice and an identity room). No existing fixture answer moves; cases both ways; a plant.
+
 ## [0.5.4]
 
 **What 0.5.4 is.** A point release with two things the 62 wave needs. (1) Another node's route row gains a placement,

@@ -4374,13 +4374,18 @@ def person_key(P, g):
 
 
 def registered_agents(P):
-    """The keys an agent registration names over P: a `registered` offer whose identity says `agent`. With
+    """The keys an agent registration names over P: a `registered` offer whose identity says `agent`, and the room key
+    of an agent's voice (agent_voice_founding: the mark on the voice's founding row). With
     agent_keys, THE ONE agent recognition (an agent seat, over any room, or an agent registration, whatever scope the
     key was admitted under): Seats' duty reading and the person map both read it (MUTATION agent_by_seat_only: the
     registration unread)."""
     if "agent_by_seat_only" in MUT: return frozenset()
+    # an agent's voice (a private room's, ruled 2026-11-30): its founding row carries the mark, and the voice's one room
+    # key is an agent's: seated and speaking, in no count (MUTATION agent_voice_counted: the voice's mark unread here)
+    voices = frozenset() if "agent_voice_counted" in MUT else frozenset(
+        k for q in P if agent_voice_founding(q) for k in q["to"])
     return frozenset(q["obj"] for q in P if q["kind"] == "offer" and q.get("scope") == "registered"
-                     and "agent" in (q.get("identity") or ()))
+                     and "agent" in (q.get("identity") or ())) | voices
 
 
 def agent_keys(P):
@@ -4996,7 +5001,27 @@ def is_agent_voice(by, obj):
     ruling of 2026-11-30 (text owed): "An agent's voice seats no further key by its own count": the voice is its one
     room key, and an add under it concludes nothing (MUTATION agent_voice_adds: the mark unread)."""
     if "agent_voice_adds" in MUT: return False
-    return kind_of(by, obj) == "voice" and "agent" in (by[obj].get("identity") or ())
+    return obj in by and agent_voice_founding(by[obj])
+
+
+def agents_only_founding(r, P):
+    """r is a community's founding record that no person signs: every signer an agent's key by the one recognition
+    (registered_agents over r's past: an agent registration, or an agent's voice). It concludes nothing (the
+    Constitution's answer of 2026-11-30, from CC 4.5.4: `moderate` is a duty every record declares; an agent holds a
+    duty only with its owner's signature on the record, `founding_duty_holder_agent_owner_unsigned`; a record leaving a
+    declared duty unheld is refused, `founding_duty_unheld`). A record with no person signer has no owner's signature
+    on it, so it holds no `moderate`. Ruled sufficient: the owner requirement is on the DUTY, not the founding, so a
+    record an agent signs beside any person concludes (the seat walk gives the agent no duty without its owner).
+    MUTATION agent_founds_alone: the record concludes."""
+    if "agent_founds_alone" in MUT: return False
+    return kind_of({r["id"]: r}, r["id"]) == "community" and signers(r) <= registered_agents(P)
+
+
+def agent_voice_founding(g):
+    """g is the founding row of an AI agent's voice: a founding row whose kind is `voice` (KINDS) and whose `identity`
+    says `agent`. THE ONE reading of the mark on a voice: is_agent_voice (it seats no further key) and
+    registered_agents (its room key is in no count) both read it."""
+    return kind_of({g["id"]: g}, g["id"]) == "voice" and "agent" in (g.get("identity") or ())
 
 
 def _revoked_before(r, P, past):
@@ -5310,6 +5335,7 @@ def seat_rule(r, P, past, table=None, other=None):
                 # adds a device, by founding (MUTATION rival_roster_kept)
                 if k == "offer" and is_self_founding(r) and "rival_roster_kept" not in MUT and any(
                         is_self_founding(q) and q["signer"] == r["signer"] for q in P): return False
+                if k == "offer" and agents_only_founding(r, P): return False   # no person signs: moderate unheld
                 return k == "offer"
             # over infrastructure a founder seat comes only by a founders' amendment: an own offer of one seats nothing
             if r.get("scope") == "founder" and kind_of(by, r["obj"]) == "infrastructure" and "role_on_own_offer" not in MUT:
