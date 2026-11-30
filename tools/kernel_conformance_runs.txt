@@ -77,6 +77,7 @@ the person line reads the key view (check_key_person.py)
 the protocol set against check_acts.py
 the roster merge against check_roster_merge.py
 the route row in force (route_row.py case table)
+the route row in force, an eviction presented as withdrawals (check_route_row.py histories)
 the route row in force, a pinned seat and an ended key (check_route_row.py histories)
 the route row in force, histories built row by row (check_route_row.py)
 the route row in force, one row not held (undecided, never a wrong bit)

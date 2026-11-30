@@ -1084,8 +1084,12 @@ checked by `check_route_row.py`. WIRE_MAP section 7.14 maps the wire.
   `voices()` every key whose verified statement is on it (the attesting key and the occurrence key's own
   statement). The lane reads a binding only where the key's own statement is among them, and drops a row the key
   signs binding another key. Do not pre-filter in a way that hides a supersession or a withdrawal;
-- every withdrawal naming one of them (`Kind::Withdraws`), and the self roster's concluded eviction of the
-  occurrence where the store reads one as a withdrawal (with `concludes()` true; the wire mapping is GUESSED);
+- every withdrawal naming one of them (`Kind::Withdraws`);
+- every eviction of the key's occurrence (`identity:occurrence_revocation`) as the row it is, `Kind::Evicts` with
+  `of()` its `occurrence_key_id` (0.5.6): `concludes()` the seat lane's answer that it concluded under the self
+  roster's count, or `waits()` the row that answer waits on. The store derives no withdrawal from it; the crate
+  reads which bindings it ends. The earlier presentation (a `Kind::Withdraws` of each binding, `concludes()` true)
+  still gives the same answer;
 - the rows between them that the `Past` oracle walks (any row, as `Kind::Other`; the oracle may also answer from the
   store's own index);
 - `expired()` from the binding's `valid_until` against the store's present;
@@ -1134,3 +1138,30 @@ checked by `check_route_row.py`. WIRE_MAP section 7.14 maps the wire.
   lapsing, `None`, except a pinned seat (the bundle names the row, so it does not lapse).
 - **Q8, a counted `transport:canonical_rebind`. Ruled 2026-11-30, as built:** the caller's duty, stated above under
   `pinned`; the crate reading the re-bind itself is on the 0.5.3 list.
+
+**An eviction ends the evicted occurrence's bindings (0.5.6).** The Constitution's ruling of 2026-11-30: "an eviction
+is a `withdraws` against the `identity_occurrence` row" (CC 3.3.6, rc23 `part_3_the_namespace.md:1959`), and "a key
+binds only through an occurrence not evicted. An occurrence is evicted only by an eviction that has concluded"
+(CC 2.6.1.7, `part_2_the_grammar.md:1326`). Before 0.5.6 a store that presented the wire eviction as `Other` left an
+evicted key's route in force (its `KeyState` stays `Live`: the key stays live as a bare key). The crate reads:
+- a concluded eviction ends every binding of the key that does not have the eviction in its past;
+- a binding **concurrent** with the eviction is ended: it is of the occurrence the eviction ends (CC 2.7.7, rc23
+  `part_2_the_grammar.md:1904`: a removed key's row concurrent with the removal "is not in force from the removal's
+  head on"; the self roster's model, `part_3_the_namespace.md:2173`: "a merge of a tip that evicted a key and one that
+  did not: the key stays evicted"; the content and seat lanes cut a removed key's row not in the removal's past);
+- an eviction whose conclusion **waits**: `Undecided` with the row it waits on, wherever it reaches a binding that
+  nothing replaces; ask again when that row is held;
+- the key's **own revocation** of its occurrence (an `identity:occurrence_revocation` it signs itself) needs no
+  count and ends the bindings it reaches: it "retires its transport self-occurrence and evicts nothing"
+  (CC 3.3.6.4, `part_3_the_namespace.md:2101`);
+- an eviction of the key under any identity ends every binding of the key (the evicted key binds only through an
+  occurrence, and it has none).
+
+Not ruled, flagged for the Constitution (the crate's reading in brackets):
+- **A pinned seat's binding when its occurrence is evicted** [the pin stands until a re-bind, as against the key's
+  lapse (Q7): the bundle in force names the row]. A store that must not dial an evicted seat reads the eviction
+  itself before passing `pinned`.
+- **A binding after a re-add of the same occurrence key** [a binding with the eviction in its past is not reached
+  by it, and counts]. For the genesis pair the text says otherwise: "an evicted genesis key is not re-established by
+  a later assertion of the pair" (`part_3_the_namespace.md:2101`), and this lane cannot tell an eviction of the
+  genesis pair from one of a device's occurrence.

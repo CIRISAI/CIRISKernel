@@ -1,5 +1,26 @@
 # Changelog — ciris-kernel
 
+## [Unreleased]
+
+**Fixed: an evicted occurrence's route stays in force** (the Constitution's ruling of 2026-11-30; CC 3.3.6, CC 2.6.1.7:
+"a key binds only through an occurrence not evicted. An occurrence is evicted only by an eviction that has
+concluded"). The wire eviction (`identity:occurrence_revocation`) names the occurrence by its key and no binding row,
+and the evicted key's `KeyState` stays `Live`, so a store that presented it as `Other` left the binding `InForce`;
+WIRE_MAP 7.14 had the store derive a `Withdraws` of each binding (GUESSED). The crate now reads the eviction itself:
+`route::Kind::Evicts`, with `RouteRow::of` the occurrence key it evicts, `RouteRow::concludes` the seat lane's answer
+that it concluded, and a new `RouteRow::waits` (default `None`) for a conclusion that waits on a row. A concluded
+eviction of the node key ends every binding of the key that does not have the eviction in its past: one concurrent
+with it is ended (CC 2.7.7), one with the eviction in its past is not reached. The key's own revocation of its
+occurrence retires its bindings with no count (CC 3.3.6.4). A waiting conclusion gives `Undecided` with the row it
+waits on, where it reaches a binding nothing replaces. Not ruled, flagged in ADOPTING.md: a pinned seat's binding
+stands against an eviction until a re-bind; a binding after a re-add counts (the text says otherwise for the genesis
+pair). **Breaking for an exhaustive `match` on `route::Kind`** (a new variant); an implementor of `RouteRow` changes
+nothing. The derived-`Withdraws` presentation still gives the same answer (`tests/route.rs`,
+`an_eviction_presented_as_withdrawals`, a new conformance run). Reference `route_row.py`: 48 cases (nine new);
+`check_route_row.py`: 11,543 histories of up to three rows (at most one eviction each), with `derived_alike` and
+`waits_sound`, 19 plants (seven new). Fixtures: no case and no history of 0.5.5 moves; `route_row.json` gains the nine
+cases and its `row` note, `route_row_worlds.json` gains the histories holding an eviction. Eight new crate plants.
+
 ## [0.5.5]
 
 **What 0.5.5 is.** A point release, needed before an agent joins a private room: an agent's voice is in no count
