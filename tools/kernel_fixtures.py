@@ -994,6 +994,11 @@ def acts_cases():
     for name, rows, rid, wb, wu in AC.CONCLUDE:
         refs = {}
         conclude.append({"name": name, "rows": with_refs(rows, refs), "refs": refs, "row": rid, "bound": wb, "unbound": wu})
+    # read with a law whose community_remove floor cell is missing (removal_floor 0): the text's floor of two stands
+    for name, rows, rid, wb, wu in AC.CONCLUDE_FLOOR0:
+        refs = {}
+        conclude.append({"name": name, "rows": with_refs(rows, refs), "refs": refs, "row": rid, "bound": wb, "unbound": wu,
+                         "removal_floor": 0})
     return {"acts": [[a, sc, kd, list(pol), ch] for a, sc, kd, pol, ch in ST.ACTS], "kinds": dict(ST.KINDS),
             "roster_seats": list(ST.ROSTER_SEATS), "duties": list(ST.DUTIES), "cases": cases, "queries": queries,
             "conclude": conclude, "protocol_kinds": list(ST.PROTOCOL_KINDS),

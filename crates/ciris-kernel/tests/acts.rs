@@ -68,7 +68,15 @@ fn refusal_replay() {
         let refs: BTreeMap<String, String> =
             c.at("refs").obj().iter().map(|(k, v)| (k.clone(), v.s().to_string())).collect();
         let rows = rows_with_refs(c.at("rows").arr(), &refs);
-        for (law, want) in [(&bound, c.at("bound").b()), (&unbound, c.at("unbound").b())] {
+        // a case read with a law whose community_remove floor cell is missing carries `removal_floor` (0)
+        let rf = c.get("removal_floor").filter(|x| !x.is_null()).map(|x| x.i() as usize);
+        let bound_rf = rf.map(|f| SeatLaw { removal_floor: f, ..bound.clone() });
+        let unbound_rf = rf.map(|f| SeatLaw { removal_floor: f, ..unbound.clone() });
+        let laws = [
+            (bound_rf.as_ref().unwrap_or(&bound), c.at("bound").b()),
+            (unbound_rf.as_ref().unwrap_or(&unbound), c.at("unbound").b()),
+        ];
+        for (law, want) in laws {
             let k = kept(&rows, |_| true);
             let cc = conclude(k, |p| seat_rule(p, law, &DictCut, &|_| true), None);
             let i = cc.g.rows().iter().position(|r| r.id == c.at("row").s()).expect("the row asked");

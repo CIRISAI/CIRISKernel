@@ -184,7 +184,8 @@ plant "policy row: a role holder's ballot unread" src/window.rs '([role], Some(1
 plant "window binding: a fixed row's other stated policy unread" src/window.rs 'Choice::Fixed if pols.len() == 1 && stated.is_none_or(|s| s == pols[0]) => pols[0].as_str(),' 'Choice::Fixed if pols.len() == 1 => pols[0].as_str(),'
 plant "window binding: a row row's stated policy unread" src/window.rs 'Choice::Row => pols.iter().map(|p| p.as_str()).find(|p| Some(*p) == stated)?,' 'Choice::Row => pols[0].as_str(),'
 plant "window binding: two counts at once bound as a window" src/window.rs '(!name.contains('\''&'\'')).then_some(name)' 'Some(name)'
-plant "seat law tables: a fraction of 1/2 read as at least half" src/tables.rs '("fraction", Some(1), Some(2)) => Policy::Strict(1, 2),' '("fraction", Some(1), Some(2)) => Policy::AtLeast(1, 2),'
+plant "seat law tables: a fraction of 1/2 read as at least half" src/tables.rs '("fraction", Some(n), Some(d)) if n < d => Policy::Strict(n, d),' '("fraction", Some(1), Some(2)) => Policy::AtLeast(1, 2),
+                ("fraction", Some(n), Some(d)) if n < d => Policy::Strict(n, d),'
 plant "seat law tables: a fraction read as strictly more" src/tables.rs '("fraction", Some(n), Some(d)) => Policy::AtLeast(n, d),' '("fraction", Some(n), Some(d)) => Policy::Strict(n, d),'
 plant "seat law tables: one_of_n unread" src/tables.rs '("one_of_n", ..) => Policy::One,' '("one_of_n", ..) => Policy::NotACount,'
 plant "seat law tables: the duty counts read off the enact cell" src/tables.rs '"duty_confer" => Some(Policy::DutyConfer),' '"duty_confer" => None,'
@@ -511,7 +512,7 @@ plant 'the acts table read by no count'                  src/seat.rs '    if law
         match (act_of(law, get, r), r.obj()) {' '    if false {
         match (act_of(law, get, r), r.obj()) {'
 plant "a fixed act's stated policy unread"               src/seat.rs 'if stated.is_some_and(|s| s != one.as_str()) {' 'if false {'
-plant "a row's choice not held to its act's rows"        src/seat.rs 'if !stated.is_some_and(|s| pols.iter().any(|p| p == s)) {' 'if false {'
+plant "a row's choice not held to its act's rows"        src/seat.rs 'if !word.is_some_and(|s| pols.iter().any(|p| p == s)) {' 'if false {'
 plant 'a protocol row counted with no protocol'         src/seat.rs '    if pol != Some(Policy::Protocol) {' '    if true {'
 plant 'act_of: the lift read as an admission'          src/seat.rs '                if lift {' '                if false {'
 plant 'act_of: a roster seat read as a duty'            src/seat.rs '            if law.roster_seats.iter().any(|x| x == sc) {' '            if false {'
@@ -641,8 +642,8 @@ plant 'an own offer of an infrastructure founder seat'   src/seat.rs '          
 plant 'a conferred founder role outlives the stay'       src/seat.rs '            (sc == "founder" && g.group_kind().is_some_and(|k| k.as_ref() == "family"))' '            (false && g.group_kind().is_some_and(|k| k.as_ref() == "family"))'
 plant "a change of the record meets either joined policy" src/seat.rs '!fs.is_empty() && fs.iter().all(|f| count_under(p, law, spec, cache, f, void))' '!fs.is_empty() && fs.iter().any(|f| count_under(p, law, spec, cache, f, void))'
 # retired with the open:self_admit cut (Eric, for 1.0; the sheet at a304b485): 'the cosigned_act half blocks where the protocol states no rule' (the code it broke is gone)
-plant 'a policy governing alone takes no floor'          src/seat.rs '    if f.floor > 0 && v.iter().filter(|k| mem.contains(*k) && !to.contains(k)).count() < f.floor {' '    if false {'
-plant "a community removal's floor unread"              src/seat.rs 'floor: if r.seat_kind() == SeatKind::Unseat && !family { law.removal_floor } else { 0 },' 'floor: 0,'
+plant 'a policy governing alone takes no floor'          src/seat.rs '    if !removal_floor_met(&floored, f.floor) {' '    if false {'
+plant "a community removal's floor unread"              src/seat.rs 'floor: if r.seat_kind() == SeatKind::Unseat && !family { community_floor(law) } else { 0 },' 'floor: 0,'
 plant "the founders all the founding row's signers"     src/seat.rs '.filter(|k| g.to().contains(*k))' '.filter(|_| true)'
 plant 'a change may weigh one key twice'                 src/seat.rs 'if weights.iter().enumerate().any(|(i, (k, _))| weights[..i].iter().any(|(j, _)| j == k)) =>' 'if false =>'
 plant 'a family takes the two-voice floor'               src/seat.rs '        RoomProtocol::parse(word.as_ref()).ok_or(())?
@@ -1260,6 +1261,20 @@ plant "the next epoch read over every minter" src/epoch.rs '.filter(|g| g.commun
 plant "the next epoch read as the greatest held plus one, not the count" src/epoch.rs 'NextEpoch { epoch: n.saturating_add(1), regular }' 'NextEpoch { epoch: held.last().copied().unwrap_or(0).saturating_add(1), regular }'
 plant "a writer seals under another minter's key" src/epoch.rs '.filter(|m| m.minter == *minter).max_by_key(|m| m.epoch)' '.max_by_key(|m| m.epoch)'
 plant "another room's grants read as this room's mints" src/epoch.rs 'for g in grants.iter().copied().filter(|g| g.community() == community) {' 'for g in grants.iter().copied() {'
+# a community admission's word from its shape (the ruling of 2026-11-30; check_acts.py's row_word_required)
+plant "a community admission stating no word concludes nothing (its shape unread)" src/seat.rs '(widening && pols.iter().any(|p| p == "cosigned_act")).then_some("cosigned_act")' 'None'
+# the floor of two hardened (CC 3.1.3.2 "one signature never removes"; check_acts.py's removal_floor_cell_only and
+# unbound_removal_floor_unread)
+plant "a law with no floor cell removes on one voice" src/seat.rs '    law.removal_floor.max(COMMUNITY_FLOOR)' '    law.removal_floor'
+plant "with no acts table a removal takes no floor" src/seat.rs 'return Ok(alloc::vec![InForce { floor, ..InForce::plain(pol, r.need()) }]);' 'return Ok(alloc::vec![InForce { floor: floor * 0, ..InForce::plain(pol, r.need()) }]);'
+# a roster merge under the room's protocol (CC 3.1.3 group:roster, ruled 2026-11-30; check_roster_merge.py's
+# merge_two_thirds)
+plant "a merge counted as two thirds, not under the protocol" src/seat.rs 'r.merge().then_some("cosigned_act")' 'r.merge().then_some("community_invite")'
+plant "the removal floor read as one voice" src/seat.rs '.filter(|k| c.members.contains(*k) && !c.to.contains(k)).count() >= floor' '.filter(|k| c.members.contains(*k) && !c.to.contains(k)).count() >= floor.min(1)'
+# a stated word is no input on a counted widening (the rulings of 2026-11-30; check_acts.py's stated_word_read)
+plant "a stated community_invite read on a counted widening" src/seat.rs 'if stated.is_none_or(|s| pols.iter().any(|p| p == s)) {' 'if stated.is_none() {'
+# strictly more than the fraction (CC 4.5.13, the table's decider; check_acts.py's enact_at_least)
+plant "a table fraction read as at least, not strictly more" src/tables.rs '("fraction", Some(n), Some(d)) if n < d => Policy::Strict(n, d),' '("fraction", Some(n), Some(d)) if n < d => Policy::AtLeast(n, d),'
 plant_run "a conformance run that never reports"          tests/trust.rs 'report("trust walk, TrustSet.lean worked world", n, 0);' 'let _ = ("trust walk, TrustSet.lean worked world", n, 0);'
 if [ "$n" -eq 1 ]; then
   echo "ciris-kernel plants: $caught of $total caught"

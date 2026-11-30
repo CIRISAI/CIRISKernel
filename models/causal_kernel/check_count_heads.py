@@ -430,13 +430,13 @@ CASES = [
            remove("v2", "D", ("A", "B", "C"), ("aE",)), admit("tk", "Z", ("A", "C", "D", "E"), ("aE",))], None,
      {"tk": T, "v1": T, "v2": T}, {"member": set("ABCDEZ")}, set()),
     (R5, "item 13 (b), the settled pair: the two contested removals of the room of five, and an act at their two "
-         "heads (Z admitted by A, B, C and E, four of five, C's voice needed): the contested rows never reach it, and "
-         "it stands", TP5 + [admit("tk", "Z", ("A", "B", "C", "E"), ("v1", "v2"))], None,
+         "heads (Z admitted by A, B and C, three of five under the room's majority, C's voice needed): the contested "
+         "rows never reach it, and it stands", TP5 + [admit("tk", "Z", ("A", "B", "C"), ("v1", "v2"))], None,
      {"tk": T, "v1": T, "v2": T}, {"member": set("ABCDEZ")}, set()),
     (R5, "item 13 (b), the settled pair: a count naming both (s, by A, B, D and E) settles it by removing C; the same "
          "act, concurrent with s and at s's own heads, is judged by s like any other act: C's voice is not in force "
          "from those heads on, and the act falls: C is out, Z is not seated",
-     TP5 + [SP5, admit("tk", "Z", ("A", "B", "C", "E"), ("v1", "v2"))], None,
+     TP5 + [SP5, admit("tk", "Z", ("A", "B", "C"), ("v1", "v2"))], None,
      {"tk": T, "v1": T, "v2": T, "s": T}, {"member": set("ABDE")}, set()),
     (R5, "item 13 (b), the settled pair: an act with the settling removal in its past (Z admitted by A, B, D and E at "
          "s): it stands", TP5 + [SP5, admit("tk", "Z", ("A", "B", "D", "E"), ("s",))], None,
@@ -511,8 +511,11 @@ CASES = [
     # ---- acceptances: the members at the heads, plus each seat placed by an offer in the heads' past whose holder's
     # own acceptance of it is in the counted row's own past (the ruling of 2026-11-26, (a)) ---------------------------
     (AC, "an invitation accepted, and a count by three at the invitation naming the acceptance: N counts, and three of "
-         "five is short of two thirds",
-     WN + [ACN, invite("aP", "P", ("A", "B", "C"), ("oN",), ("acN",))], None, {"oN": T, "acN": T, "aP": F},
+         "five meet the room's protocol (majority; its word, community_invite, is no input: the rulings of 2026-11-30)",
+     WN + [ACN, invite("aP", "P", ("A", "B", "C"), ("oN",), ("acN",))], None, {"oN": T, "acN": T, "aP": T},
+     {"member": FOUR | {"N"}}, set()),
+    (AC, "and by two of the five: short of a majority",
+     WN + [ACN, invite("aP", "P", ("A", "B"), ("oN",), ("acN",))], None, {"oN": T, "acN": T, "aP": F},
      {"member": FOUR | {"N"}}, set()),
     (AC, "the same count by four of the five: met",
      WN + [ACN, invite("aP", "P", ("A", "B", "C", "D"), ("oN",), ("acN",))], None, {"aP": T}, {"member": FOUR | {"N"}}, set()),

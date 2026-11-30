@@ -1,5 +1,6 @@
 instance	property	verdict
 MADE-UP: a room where one signature removes (no floor)	Inv_CoercedCannotRemoveHonest on an instance built to violate it (must be refused)	refused as required
+MADE-UP: a room where one signature removes (no floor)	Inv_CoercedCannotRemoveHonest on that instance's removal, the seat's floor of two read	holds
 a key (its registration, its owner, its revokers)	a former owner, whose binding was withdrawn in the revocation's past, revokes nothing	holds
 a key (its registration, its owner, its revokers)	a key its owner revoked is unowned and live: it takes a new first binding	holds
 a key (its registration, its owner, its revokers)	a revocation signed by any other key revokes nothing	holds

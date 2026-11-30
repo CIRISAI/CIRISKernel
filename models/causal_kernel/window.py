@@ -560,8 +560,8 @@ def table_outcome(spec, p, answers, inside, base, elapsed):
                 no = K.group([{"k": s} for s, v in said.items() if v == how[4] and s in voice], None, "count", "k")
                 return yes * den > num * (yes + no) and yes >= least
             if kind == "atleast": return size > 0 and yes >= max(least, -(-num * size // den))   # nothing is met by nobody
-            return yes * den > num * size and yes >= least
-        return yes >= 1 if how == "one" else 2 * yes > size
+            return size > 0 and yes * den > num * size and yes >= least     # never over an empty base, as seat.met
+        return yes >= 1 if how == "one" else size > 0 and 2 * yes > size
     # two holders' acts that disagree resolve nothing (the ruling of 2026-11-28: concurrent moderator ballots for and
     # against are contested, and the window runs on): a clause one holder's act resolves over a named scope is read only
     # where no other such clause over that scope, with another outcome, is met too (MUTATION holders_disagree_unread)

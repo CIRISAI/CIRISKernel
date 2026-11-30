@@ -524,7 +524,10 @@ def check_room(spec, inst, private):
     for n_, rows, kind in worlds:
         with mutated(policy={spec.remove: kind}):
             bases.append(run(spec, [(n_, wrap(rows))], c4))
-        with mutated(policy={spec.remove: kind}, mut={"no_floor"}):
+        # the mutation takes the whole floor away: the instance's and the seat's own (community_floor, which reads
+        # two whatever the instance states)
+        with mutated(policy={spec.remove: kind}, mut={"no_floor"}), \
+                seat_mut("unbound_removal_floor_unread", "removal_floor_cell_only"):
             ms.append(run(spec, [(n_, wrap(rows))], c4, orders=False))
     base = {"worlds": 2, "orders": sum(b["orders"] for b in bases), "fails": [f for b in bases for f in b["fails"]], "order_differs": []}
     m = {"fails": [f for x in ms for f in x["fails"]]}
@@ -843,9 +846,16 @@ def check_madeup(I, inst="MADE-UP: a room where one signature removes (no floor)
     def pm(S, rows, n):
         got = ST.Seats(S).holders("member", "M")
         if "A" not in got or "pup" in got: return "%s: roster %s" % (n, sorted(got))
-    b = run(bad, worlds, pm)
+    # the instance states a floor of one; the seat reads a community's floor of two whatever the instance (or a law
+    # with no cell) states (CC 4.5.13, CC 3.1.3.2: one signature never removes), so the instance violates the
+    # invariant only with that reading switched off, as an adopter's seat without it would
+    with seat_mut("unbound_removal_floor_unread", "removal_floor_cell_only"):
+        b = run(bad, worlds, pm)
+    h = run(bad, worlds[:1], pm)
     return [result(inst, "Inv_CoercedCannotRemoveHonest on an instance built to violate it (must be refused)", "plant",
-                   "refused as required" if b["fails"] else "PLANT NOT CAUGHT", b, None, None)]
+                   "refused as required" if b["fails"] else "PLANT NOT CAUGHT", b, None, None),
+            result(inst, "Inv_CoercedCannotRemoveHonest on that instance's removal, the seat's floor of two read", "plant",
+                   verdict_of(h), h, None, None)]
 
 
 # =================================================================================================================

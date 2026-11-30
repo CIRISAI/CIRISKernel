@@ -180,8 +180,9 @@ def policy_table(path=None):
         e = f.get("enact_rule") or {}
         if e.get("kind") == "fraction":
             num, den = e["num"], e["den"]
-            # the table writes self_roster_* as 1/2; the text and formal/self_roster say a strict majority
-            out[f["family"]] = ("strict", 1, 2) if (num, den) == (1, 2) else ("atleast", num, den)
+            # CC 4.5.13: "Enact is met by strictly more than its fraction of the base" (the table's decider,
+            # enact_votes = n * base // d + 1); n/n, the whole set, is every member (votes() reads n >= d as the base)
+            out[f["family"]] = ("atleast", num, den) if num >= den else ("strict", num, den)
         elif e.get("kind") == "strict_majority":
             out[f["family"]] = ("strict", 1, 2)
         elif e.get("kind") == "one_of_n":
@@ -390,6 +391,18 @@ def removal_floor(path=None):
 
 
 REMOVAL_FLOOR = removal_floor()
+# CC 4.5.13: "In a community the floor is never fewer than two voices"; CC 3.1.3.2: "A removal has no such second voice,
+# so one signature never removes". The text's floor stands where the table's cell is missing or reads less: a
+# community's counted removal takes at least two voices besides the keys it removes (community_floor). A family has
+# no such floor (founder_only is a family's protocol; ruled 2026-11-30): what binds a family under every protocol is
+# that an admission is two consents, founder_only included.
+FLOOR_TWO = 2
+
+
+def community_floor():
+    """The voices a community's counted removal takes besides the keys it removes: the table's cell, never fewer than
+    the text's two (MUTATION removal_floor_cell_only: the cell alone, so a law with no cell removes on one voice)."""
+    return REMOVAL_FLOOR if "removal_floor_cell_only" in MUT else max(REMOVAL_FLOOR, FLOOR_TWO)
 
 
 def _count(w):
@@ -1061,7 +1074,11 @@ def merge_concludes(r, P, past):
     # a merge naming a tip S''-void over the merge row's OWN past concludes nothing (reader-independent: its past holds
     # every tip), so its fixed content never enacts a void removal or admission (MUTATION merge_void_tip: it may)
     if "merge_void_tip" not in MUT and set(tips) & void_changes(r, P): return False
-    rr = dict(r, merge=False, scope="member", to=("__merge__",), policy=r.get("policy", "community_invite"))
+    # a roster version is "cosigned under the group's consensus_protocol" (CC 3.1.3 group:roster; ruled 2026-11-30):
+    # each tip counts a merge under the room's protocol, cosigned_act (MUTATION merge_two_thirds: as community_invite,
+    # the reading before)
+    rr = dict(r, merge=False, scope="member", to=("__merge__",),
+              policy=r.get("policy", "community_invite" if "merge_two_thirds" in MUT else "cosigned_act"))
     if infra:
         if not merge_infra_count(r, P, past, obj, tips): return False
     elif "merge_over_fold" in MUT:
@@ -1277,10 +1294,22 @@ def _protocol_part(r, by, need, weights):
     # in a community the floor is never fewer than two voices, so one voice never decides who is in a room, whatever
     # its size (CC 4.5.13): a counted removal takes two voices besides the member it removes (a family has no floor)
     if r["kind"] == "unseat" and not family and "removal_floor_unread" not in MUT:
-        out["floor"] = REMOVAL_FLOOR
+        out["floor"] = community_floor()
     # a family's removal naming only its own signer, on that signature alone, is no leaving (F3: the resignation is)
     if family and r["kind"] == "unseat" and "self_removal_as_leave" not in MUT: out["no_self_removal"] = True
     return out
+
+
+def shape_word(r, a, pols):
+    """The word a `row`-choice act's row takes from its shape, whatever it states, or None (it states its word): a
+    counted admission of a member or an agent over a community (act_of's (admit, member|agent, community)), not a
+    merge and no landing, is the counted widening, cosigned_act where the acts row lists it (the rulings of 2026-11-30:
+    the policy word of a community admission is resolved from the row's shape; no store states a word, and a stated
+    one is no input). A merge is read by merge_concludes (under the protocol too). Every other row act of the table
+    (an affiliation's two paths) still states its word."""
+    if a is None or a[0] != "admit" or a[1] not in ("member", "agent") or a[2] != "community": return None
+    if r.get("merge") or tuple(r.get("to", ())) == ("__merge__",) or r.get("landing") is not None: return None
+    return "cosigned_act" if "cosigned_act" in pols else None
 
 
 def in_force(r, by):
@@ -1288,16 +1317,18 @@ def in_force(r, by):
     reads, the weights a weighted count reads), {policy, all: [those]} for policies joined by `&` (every one met), or
     REFUSED.
     With the binding on (BOUND), the policy is the row's act's (act_of) in the acts table: a fixed act refuses a
-    different stated policy and accepts its own or none; a row's choice is one of those listed, stated. A counted row
-    over an object with a kind whose act has no row, or that states another policy, is REFUSED; so is a change of the
-    record naming a word its room may not declare (community_rule, infrastructure_rule), and a row whose body
-    (`counted`, `over`) is not its act's own (body_of). A protocol row (cosigned_act, community_remove,
+    different stated policy and accepts its own or none; a row's choice is one of those listed, stated or, where it
+    states none, its shape's (shape_word: a counted community admission is cosigned_act). A counted row over an object
+    with a kind whose act has no row, or that states another policy, is REFUSED; so is a change of the record naming
+    a word its room may not declare (community_rule, infrastructure_rule), and a row whose body (`counted`, `over`) is
+    not its act's own (body_of). A protocol row (cosigned_act, community_remove,
     wa_adjudication) is counted under the room's protocol in force in the row's past (protocol_record), never one the
     row states, over the protocol's own body and with the record's numbers, never the row's `need`
     (_protocol_part). With the binding off, the row's own policy and need, a protocol row read the same way."""
     stated = r.get("policy")
     word, need, weights = stated, r.get("need"), r.get("weights")
-    if BOUND and "binding_off" not in MUT:
+    bound = BOUND and "binding_off" not in MUT
+    if bound:
         is_key = r.get("obj") is not None and r.get("obj") not in by
         a = act_of(r, by, is_key)
         if a is None:
@@ -1309,6 +1340,16 @@ def in_force(r, by):
             if stated not in (None, pols[0]) and "stated_policy_free" not in MUT: return REFUSED
             word = pols[0]
         else:
+            # the row's shape says the path (the rulings of 2026-11-30, CC 3.1.3.2 "The rule", CC 4.5.13): a counted
+            # community admission is counted under its room's declared protocol (cosigned_act), "the count that
+            # enacts it is the protocol's", whichever listed word it states: a stated community_invite is no input
+            # there (MUTATION stated_word_read: a stated listed word is read, as 0.5.x read it); a word the act may not
+            # take still concludes nothing (below). The window path (community_invite) is a landing, which no counted
+            # row is (MUTATION row_word_required: a row stating none concludes nothing)
+            sw = shape_word(r, a, pols)
+            if sw is not None and (stated is None and "row_word_required" not in MUT or
+                                   stated in pols and "stated_word_read" not in MUT):
+                stated = sw
             if stated not in pols and "stated_policy_free" not in MUT: return REFUSED
             word = stated
             # an affiliation's choice between its two paths (affiliation_path), read over the row's own past
@@ -1348,6 +1389,12 @@ def in_force(r, by):
             f = _protocol_part(r, by, need, weights)
         else:
             f = dict(policy=w, need=need, weights=weights)
+            # with no acts table, a removal of a roster seat over a community under a policy the row states still
+            # takes the community's floor (one signature never removes, whatever the policy; MUTATION
+            # unbound_removal_floor_unread)
+            if not bound and r["kind"] == "unseat" and r.get("scope") in ROSTER_SEATS \
+                    and kind_of(by, r.get("obj")) == "community" and "unbound_removal_floor_unread" not in MUT:
+                f["floor"] = community_floor()
         if f is not REFUSED: out.append(f)
         elif "record_change_either_policy" not in MUT: return REFUSED   # MUTATION: one joined policy is enough
     if not out: return REFUSED
@@ -1477,7 +1524,10 @@ def met(policy, yes, n, declared=None, table=None):
     e = K.rule(table or POLICY, policy, ("unknown", 0, 0))
     kind, num, den = e[:3]
     if kind == "atleast": return n > 0 and yes * den >= num * n
-    if kind == "strict": return yes * den > num * n
+    # strictly more than the fraction, never over an empty base (CC 4.5.13; MUTATION enact_at_least: a fraction
+    # other than 1/2 read as at least, as 0.5.x read it)
+    if kind == "strict" and "enact_at_least" in MUT and (num, den) != (1, 2): return n > 0 and yes * den >= num * n
+    if kind == "strict": return n > 0 and yes * den > num * n
     # strictly more than a fraction and never fewer than `least` voices; the recall's threshold (its base, less the
     # holder it recalls, is read by count_met)
     if kind in ("strictfloor", "recall"): return yes * den > num * n and (yes >= e[3] or "floor_unread" in MUT)
@@ -5320,7 +5370,8 @@ def law_from_tables(acts, policy):
             if k != "fraction" or fl["kind"] != "voices": no("policy", fam, "floor_rule", "disagrees")
             else: pol[fam] = ("recall", e["num"], e["den"], fl["count"])
         elif k == "fraction":
-            pol[fam] = ("strict", 1, 2) if (e["num"], e["den"]) == (1, 2) else ("atleast", e["num"], e["den"])
+            # strictly more than the fraction (CC 4.5.13, the table's decider); n/n is the whole set
+            pol[fam] = ("atleast", e["num"], e["den"]) if e["num"] >= e["den"] else ("strict", e["num"], e["den"])
         elif k == "strict_majority": pol[fam] = ("strict", 1, 2)
         elif k == "one_of_n": pol[fam] = ("one", 1, 1)
         elif k == "protocol": pol[fam] = ("protocol", 0, 0)

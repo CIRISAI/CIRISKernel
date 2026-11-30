@@ -113,8 +113,11 @@ def merge_cases():
          {"m": B({"L"}, {"E"})}),
         ("a member's own end on the other tip, void for R1: the merge seats J and L and unseats D", partd_m, "R1",
          SEAT, "g", {"m": B({"J", "L"}, {"D"}), "wd": None}),
-        ("a cheap tip's removals, and the merge counted on both tips admits H", cheap, None, SEAT, "g",
-         {"cr": D("A"), "cr2": D("B"), "mc": A("H")}),
+        # the rulings of 2026-11-30: x1's admission of H is counted under the room's protocol, and a reader with no
+        # row folds the two tips: H is already seated there (C, D, E, three of the five common members, a majority),
+        # so the merge, stating the same roster, is no change of it
+        ("a cheap tip's removals; H is seated in the fold before the merge, which changes nothing", cheap, None, SEAT,
+         "g", {"cr": D("A"), "cr2": D("B"), "mc": O}),
     ]
 
 

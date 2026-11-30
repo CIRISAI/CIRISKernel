@@ -22,6 +22,11 @@ Planted breaks, each of which must change a case's answer:
     detect_unread       a detector seat's conferral is no act
     binding_off         the acts table is not read: a counted row is counted under any policy it states
     stated_policy_free  a row's stated policy is not held to its act's rows (a fixed act's, or the row's choice)
+    row_word_required   a community admission stating no word concludes nothing: its shape is not read (the ruling
+                        of 2026-11-30: a counted widening is cosigned_act)
+    stated_word_read    a community admission stating community_invite is counted as two thirds: the stated word is
+                        read, not the shape (the rulings of 2026-11-30: it is no input)
+    enact_at_least      a table fraction other than 1/2 is met by at least the fraction, not strictly more (CC 4.5.13)
     protocol_unread     a protocol row (cosigned_act, community_remove) is counted as a row-declared threshold
     gate_reads_stated   the duty gate reads the stated policy, not the one in force (step 4)
     subkind_unread      a community record's cohort_subkind is not read: no infrastructure community
@@ -86,6 +91,8 @@ Planted breaks, each of which must change a case's answer:
     negative_weight               a weighted record may weigh a key below zero
     removal_counts_target         a removal under the room's protocol counts the member it removes, over and as a voice
     removal_floor_unread          a community's counted removal takes no floor of two voices besides the member removed
+    removal_floor_cell_only       the floor is the table's cell alone: a law with no cell removes on one voice
+    unbound_removal_floor_unread  with no acts table, a removal under a policy the row states takes no floor
     end_of_contested_end          rule (2) reads a removal rule 5 holds contested out as an earlier end (the settling count)
     dissolve_uncontested          a dissolution is read apart from rule 5: it is no cut over every seat (FA6)
     wait_reader_unread            the founders' amendment wait is read over a row's own past only, not the reader's (C2)
@@ -429,6 +436,15 @@ CONCLUDE = [
     ("and in a room of two, A alone removes nobody: the floor of two voices besides the member removed",
      [ST.offer("g", "A", ("A", "B"), "member", "@", "self", cosigners=("B",)), grp("r", "unseat", "B", "member", None)],
      "r", False, False),
+    # with no acts table, a removal of a roster seat over a community stating a policy of its own still takes the
+    # community's floor of two (CC 3.1.3.2: "one signature never removes"; CC 4.5.13: "whatever the size")
+    ("with no acts table, A alone removing B from a room of two under a one-voice policy it states removes nobody",
+     [ST.offer("g", "A", ("A", "B"), "member", "@", "self", cosigners=("B",)), grp("r", "unseat", "B", "member", "one_voice")],
+     "r", False, False),
+    ("and C alone removing A from a room of three under it removes nobody either",
+     [GM, grp("r", "unseat", "A", "member", "one_voice", signer="C")], "r", False, False),
+    ("and A and B removing C under it do: two voices besides the member removed",
+     [GM, grp("r", "unseat", "C", "member", "one_voice", cosigners=("B",))], "r", False, True),
     ("a family has no floor: under quorum:1/3 one member removes another", [FAMQ, FREM("x", "C", signer="B", counted="member")],
      "x", True, False),
     ("and the member removed is no voice: F with two others is two of five", [GM6, grp("r", "unseat", "F", "member", None,
@@ -444,6 +460,21 @@ CONCLUDE = [
      [GN, grp("r", "offer", "E", "member", "cosigned_act", cosigners=("B", "C", "D", "E"))], "r", False, False),
     ("an admission under community_invite (the two-path) is its own count: two thirds, three of four",
      [GMJ, grp("r", "offer", "E", "member", "community_invite", cosigners=("B", "C", "E"))], "r", True, True),
+    # the ruling of 2026-11-30 (CC 3.1.3.2 "The rule", CC 4.5.13): the policy word of a community admission is
+    # resolved from the row's shape; a counted widening (no landing) stating none is cosigned_act, the room's protocol
+    ("an admission stating no word is counted under the room's protocol, its shape (majority: three of four)",
+     [GMJ, grp("r", "offer", "E", "member", None, cosigners=("B", "C", "E"))], "r", True, False),
+    ("the shape's word is the protocol, not two thirds: of five (majority), A, B and C admit F stating no word",
+     [GM5, grp("r", "offer", "F", "member", None, cosigners=("B", "C", "F"))], "r", True, False),
+    ("and stating community_invite, the word is no input (the rulings of 2026-11-30): the same three of five admit "
+     "under the room's protocol; with no acts table the word is read, and three of five are short of two thirds",
+     [GM5, grp("r", "offer", "F", "member", "community_invite", cosigners=("B", "C", "F"))], "r", True, False),
+    ("an agent's admission stating no word is the room's protocol too: A, B and C of five",
+     [GM5, grp("r", "offer", "Z", "agent", None, cosigners=("B", "C", "Z"))], "r", True, False),
+    ("an admission stating no word where the record declares no protocol concludes nothing",
+     [GN, grp("r", "offer", "E", "member", None, cosigners=("B", "C", "D", "E"))], "r", False, False),
+    ("the protocol's count still binds: A and B of five admit F stating no word, short of a majority",
+     [GM5, grp("r", "offer", "F", "member", None, cosigners=("B", "F"))], "r", False, False),
     ("a counted row of a scope that is no act over a community concludes nothing with the table",
      [FH, grp("r", "offer", "N", "verify2", "one_voice")], "r", False, True),
     ("a detector seat's conferral stating one_voice is refused (its policy is fixed: duty_confer)",
@@ -571,6 +602,12 @@ CONCLUDE = [
     # ---- step 5: the protocol change; Q1: a change meets the protocol in force and the standing default (both) -
     ("a change of the record's protocol (record_change) is counted under the protocol in force in its own past and the "
      "standing default: A, B, C of four (majority, two thirds) change it to quorum:2/4", [GM4, AM1], "am", True, False),
+    # CC 4.5.13: "Enact is met by strictly more than its fraction of the base" (the table's decider, n * base // d + 1)
+    ("and the standing default is strictly more than two thirds: of six, A, B, C and D (four, a majority) change "
+     "nothing; two thirds is no more than two thirds", [GM6, REC("am", "quorum:2/6", cosigners=("B", "C", "D"))], "am",
+     False, False),
+    ("and A, B, C, D and E (five of six) do", [GM6, REC("am", "quorum:2/6", cosigners=("B", "C", "D", "E"))], "am",
+     True, False),
     ("a removal naming the change is counted under the new protocol: of a unanimous room changed to quorum:2/4, A and B "
      "remove D", [GU, AMU, RM_A(("am",))], "x", True, False),
     ("a removal beside the change (not in its past) is counted under the old one (unanimous): A and B do not",
@@ -753,6 +790,13 @@ CONCLUDE = [
      [GA, ST.offer("so", "h1", "h1", "solo", OBJ, "self", ("g",)),
       grp("r", "offer", "X", "holder", "accord_majority", heads=("so",), signer="h1", counted="solo", cosigners=("X",))],
      "r", False, False),
+    # (the admission above is read under the room's protocol now, its body checked there (protocol_body_free); this
+    # one keeps the act's own body read by in_force: an accord's standing act counts its holders)
+    ("an accord's standing act counted over `infra` (A2, granted infra by h1 and h2) seats nobody: the act counts the "
+     "holders, and A2 is none",
+     [GA_, grp("gi", "offer", "A2", "infra", "accord_majority", signer="h1", counted="holder", cosigners=("h2", "A2")),
+      grp("r", "offer", "X", "holder", "accord_majority", heads=("gi",), signer="A2", counted="infra", cosigners=("X",))],
+     "r", False, True),
     ("and h1 and h2, counted over the holders, do", [GA, grp("r", "offer", "X", "holder", "accord_majority", signer="h1",
                                                             counted="holder", cosigners=("h2", "X"))], "r", True, True),
     ("an admission to g counted over another room (A's own, h) concludes nothing (its heads are h's, too)",
@@ -941,8 +985,12 @@ DISSOLVED = [
 ]
 
 PENDING = [
-    ("A1: two removed members' change of the record at an old head (to quorum:2/5) installs nothing: A and B do not "
-     "seat F under it, and F alone does not remove C", _LINE, [(k, "member", k in "CDEG") for k in "ABCDEFG"]),
+    # (strictly more than two thirds, CC 4.5.13: A and B are two of the three at g, so the change concludes nothing
+    # under default_standing; under at least two thirds, 0.5.x's reading, it concluded and installed nothing on the
+    # line, and G, admitted at its two heads, was seated. The rows are kept: G now names a head that never concluded)
+    ("A1: two removed members' change of the record at an old head (to quorum:2/5) installs nothing: A and B, two of "
+     "three, are short of more than two thirds; they do not seat F under it, F alone does not remove C, and G's "
+     "admission, naming F's, concludes nothing", _LINE, [(k, "member", k in "CDE") for k in "ABCDEFG"]),
     ("A3: one founder's own offer seats no key in a room of several founders",
      [GM4, ST.offer("o", "A", "X", "member", OBJ, "self", ("g",), cosigners=("X",))], [("X", "member", False)]),
     ("the settling count (S4): a removal written forward naming both contested rows as its heads, f1, f2, f3 removing "
@@ -1070,6 +1118,33 @@ CONCLUDE_Q4 += [
      [FAM3, several(FREM("x", "B", scope="founder"), "BC")], "x", False),
 ]
 PENDING_CONCLUDE = []
+# a law whose community_remove floor cell is missing (REMOVAL_FLOOR 0, as a hand-built SeatLaw or seat_law_text alone):
+# the text's floor of two still stands (CC 4.5.13: "In a community the floor is never fewer than two voices"; CC
+# 3.1.3.2: "A removal has no such second voice, so one signature never removes"). A family has no such floor (ruled
+# 2026-11-30: founder_only is a family's protocol; what binds a family is that an admission is two consents). Each
+# (name, rows, row, with the table, without it), read with the cell at 0; the fixture's `removal_floor` 0.
+G2M = ST.offer("g", "A", ("A", "B"), "member", "@", "self", cosigners=("B",), consensus_protocol="majority")
+CONCLUDE_FLOOR0 = [
+    ("with no floor cell, A alone removes B from a room of two under majority: nobody (one of the one other)",
+     [G2M, grp("r", "unseat", "B", "member", "community_remove")], "r", False, False),
+    ("with no floor cell, A alone removes B stating no word: nobody",
+     [G2M, grp("r", "unseat", "B", "member", None)], "r", False, False),
+    ("with no floor cell, A and B remove C from a room of three: two voices, removed",
+     [GM, grp("r", "unseat", "C", "member", "community_remove", cosigners=("B",))], "r", True, True),
+    ("with no floor cell, a family still has no floor: under quorum:1/3 one member removes another",
+     [FAMQ, FREM("x", "C", signer="B", counted="member")], "x", True, False),
+]
+
+
+@contextlib.contextmanager
+def floor_cell(n):
+    """Read with the table's community_remove floor cell at n (0: a law with no cell)."""
+    saved = ST.REMOVAL_FLOOR
+    ST.REMOVAL_FLOOR = n
+    try:
+        yield
+    finally:
+        ST.REMOVAL_FLOOR = saved
 
 # seat.is_founder: who is a founder of a family or an infrastructure community at a row, by the reading a count uses
 # (the founder seats at the row's heads, or at the newest counted changes in its past for a row naming none; less the
@@ -1113,7 +1188,7 @@ def founder_answers(plant=None):
         return out
 
 PLANTS = ("confirmation_one_voice", "confirmation_no_act", "purge_unread", "lift_unread", "election_unread", "recall_by_policy", "kind_unread", "key_kind_unread", "detect_unread",
-          "binding_off", "stated_policy_free", "protocol_unread", "gate_reads_stated",
+          "binding_off", "stated_policy_free", "row_word_required", "stated_word_read", "enact_at_least", "protocol_unread", "gate_reads_stated",
           "subkind_unread", "amendment_unread", "record_unread", "regime_unread",
           "regime_stated", "protocol_set_open", "row_need", "protocol_body_free", "disagreeing_first", "any_amendment",
           "record_by_founding", "body_free", "kind_partial", "election_any_duty", "node_consent_asked",
@@ -1126,7 +1201,8 @@ PLANTS = ("confirmation_one_voice", "confirmation_no_act", "purge_unread", "lift
           "entrenched_whole_record", "dissolve_leaves_seats", "dissolve_unread", "role_unread",
           "contested_both_out", "role_on_own_offer", "entrenched_weights_free",
           "concurrent_amendments_free", "infra_word_restated_always", "contested_scoped_to_kinds",
-          "contested_voice_everywhere", "negative_weight", "removal_counts_target", "removal_floor_unread",
+          "contested_voice_everywhere", "negative_weight", "removal_counts_target", "removal_floor_unread", "removal_floor_cell_only",
+          "unbound_removal_floor_unread",
           "end_of_contested_end", "dissolve_uncontested", "wait_reader_unread", "contested_one_sided",
           "self_voice_on_offer", "multi_target_removal", "multi_target_recall", "multi_target_duty_withdraw",
           "multi_target_demotion", "live_at_m", "live_at_founding", "group_first_founding")
@@ -1225,6 +1301,11 @@ def main():
     problems += infra_live_problems()
     problems += ["group_of %s: got %s, expected %s" % (c[0], group_answer(c[1], c[2]), c[3]) for c in GROUP_OF
                  if group_answer(c[1], c[2]) != c[3]]
+    with floor_cell(0):
+        for name, rows, rid, wb, wu in CONCLUDE_FLOOR0:
+            got = (concludes(rows, rid, True), concludes(rows, rid, False))
+            if got != (wb, wu):
+                problems.append("%s: got %s, expected %s" % (name, got, (wb, wu)))
     for name, rows, rid, want in CONCLUDE_Q4:
         if concludes(rows, rid, True) != want:
             problems.append("%s: got %s, expected %s" % (name, concludes(rows, rid, True), want))
@@ -1241,6 +1322,11 @@ def main():
         hit = [name for name, rows, rid, want in CASES if answer(rows, rid, plant) != want]
         hit += [c[0] for c in CONCLUDE if concludes(c[1], c[2], True, plant) != c[3]]
         hit += [c[0] for c in CONCLUDE_Q4 if concludes(c[1], c[2], True, plant) != c[3]]
+        with floor_cell(0):
+            hit += [c[0] + " (no floor cell)" for c in CONCLUDE_FLOOR0
+                    if (concludes(c[1], c[2], True, plant), concludes(c[1], c[2], False, plant)) != (c[3], c[4])]
+        if not hit:   # the column with no acts table, read only where nothing else caught the plant (it is slow)
+            hit += [c[0] + " (no table)" for c in CONCLUDE if concludes(c[1], c[2], False, plant) != c[4]]
         hit += ["tips: " + c[0] for c, got in zip(TIPS, tip_answers(plant)) if got != [w for _, _, w in c[2]]]
         hit += ["dissolved: " + c[0] for c in DISSOLVED if dissolved(c[1], plant) != c[2]]
         hit += ["undecided: " + c[0] for c in UNDECIDED if undecided(c[1], c[2], plant) != c[3]]

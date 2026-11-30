@@ -34,6 +34,7 @@ come from `governance_policy.json` and the family tables that persist already ve
 | the door: `plan_put_attestation` (`federation/attestation_admit.rs:654`) and its gates | `layers::kept`, then `layers::conclude` with the family's rule | a row that names an unheld row waits; a check that reads another row becomes a conclusion, never a drop (KERNEL_SEAMS §0) |
 | `owner_of` (`federation/admission.rs:12694`, fails closed on two owners) | `seat::Seats::owner(key)`, the one owner reading (`Seats::one` of scope `owner` with the re-binding rule); `reexpress.owner_of` is the same rule over `ops` | the same answer, read from the held set: two live owners give none |
 | `consensus::evaluate`, `eligible`, `counted` (`federation/consensus.rs:213`, `:161`, `:180`) | `seat::members_at` (the members at the head the row names), `seat::voices`, `seat::met`, `ranked::ranked` | the count is over the head the row names, never the roster at receipt |
+| a count answered from a roster persist has already resolved (a ballot, no rows presented) | `seat::group_count`, and on a removal `seat::removal_floor_met` | **Caller duty:** `group_count` is the count alone; it does not read the floor of two. A caller answering a community's removal from a resolved roster asks `removal_floor_met(&count, floor)` too, and the removal concludes only if both say yes. `floor` is `seat::COMMUNITY_FLOOR` (2), or the law's `removal_floor` where that is larger; a family's removal has no floor (pass 0). Without it, one member alone removes the other from a room of two under `majority` (CC 3.1.3.2: "one signature never removes"). The seat rule over rows reads both itself |
 | `trust_root_valid` (`federation/trust_root.rs:1407`) and `check_federation` (`federation/replication/admission.rs:133`) | `trust_rows::read_licence` (edges, charter and issuer standing from rows; persist supplies no edges), `charter::declared`; `derived::reach` and `means` for a reader | the reader's view filters held rows; nothing is dropped at replication for trust |
 | `check_delegation_cycle_admission` (`federation/admission.rs:18517`) | `trust::reaches` (a cycle is visited once) and the seat walk's depth | no edge is refused for closing a cycle |
 | `is_roster_key_at` and `check_roster_act_fresh` (`federation/self_roster.rs:321`, `:553`) | `seat::members_at` at the head the act names; `window::rule` and `window::outcome` | standing is read at the named head, not at receipt; the lone eviction lands only under recount |
@@ -691,7 +692,9 @@ trusting an adapter.
 
 **An AI agent's key**, for `seat::Seats` and the counts (unreleased; see the CHANGELOG).
 - Seat an agent's key over the room in scope `agent` (`seat::AGENT`): an Offer, `Conf::Group`, by the room's
-  count (`community_invite` or the room's protocol), the agent cosigning its own acceptance. Its signature on
+  count, the agent cosigning its own acceptance. A counted admission is counted under the room's protocol
+  (`cosigned_act`, the ruling of 2026-11-30: the word is the row's shape's); `policy()` may state `cosigned_act`
+  or nothing. Its signature on
   that row is its consent and no voice. Do not seat it in `member`: a key in `member` is a person, counted.
 - `Seats::roster(o)` is the whole roster, members and agents. Wrap keys to it, serve content to it and read an
   audience from it. Every count reads the members (or the scope it names) less the agents: `count_members`,

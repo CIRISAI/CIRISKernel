@@ -619,8 +619,9 @@ pub struct SeatLaw {
     /// fixture's law carries `Some`.
     pub acts: Option<Vec<ActRule>>,
     /// A community's removal floor: the policy table's `community_remove` floor cell (`2 voices`): a counted removal
-    /// takes that many voices besides the member it removes (CC 4.5.13, CC 3.1.3.2), under any community protocol. 0:
-    /// no floor.
+    /// takes that many voices besides the member it removes (CC 4.5.13, CC 3.1.3.2), under any community protocol,
+    /// and with no acts table under any policy the row states. Never read below [`COMMUNITY_FLOOR`]: 0 (no cell)
+    /// reads as two. A family has no floor.
     pub removal_floor: usize,
     /// The kind of an object, from its founding row's scope (`holder`: an accord; `self`: a self roster; `member`,
     /// `duty`, and every scope the map does not name: a community). A key object is a self roster. An object with no
@@ -1205,16 +1206,53 @@ impl<'a, R: SeatRow> InForce<'a, R> {
     }
 }
 
-/// The policy a counted row is counted under: one [`InForce`], or several for policies the table joins by `&`
-/// (every one must be met), or `Err(())`: the row concludes nothing. With the binding on ([`SeatLaw::acts`] `Some`),
-/// from the row's act ([`act_of`]) and the acts table: a fixed act refuses a different stated policy and accepts its
-/// own or none; a row's choice is one of those listed, stated. A counted row over an object with a kind whose act
-/// has no row, or that states a policy its act may not take, concludes nothing; so does a change of the record naming
-/// a word its room may not declare ([`community_protocol`]; an infrastructure community's must be a quorum), and a
-/// row whose body (`counted()`, `over()`) is not its act's own. A protocol row ([`Policy::Protocol`]) is counted under
-/// the room's protocol in force in the row's past ([`protocol_record`]), never one the row states, over the
-/// protocol's own body and with the record's numbers, never the row's `need()` ([`protocol_part`]). With the binding
-/// off, the row's own policy and need, a protocol row read the same way.
+/// The text's floor of a community's counted removal (CC 4.5.13: "In a community the floor is never fewer than two
+/// voices"; CC 3.1.3.2: "A removal has no such second voice, so one signature never removes").
+pub const COMMUNITY_FLOOR: usize = 2;
+
+/// The voices a community's counted removal takes besides the keys it removes: the law's cell
+/// ([`SeatLaw::removal_floor`]), never fewer than [`COMMUNITY_FLOOR`], so a law with no cell (a hand-built one, or
+/// [`crate::tables::seat_law_text`] alone) still never removes on one signature. A family has no such floor (its
+/// protocols include `founder_only`; ruled 2026-11-30): what binds a family under every protocol is that an
+/// admission is two consents.
+fn community_floor(law: &SeatLaw) -> usize {
+    law.removal_floor.max(COMMUNITY_FLOOR)
+}
+
+/// The word a `row`-choice act's row takes from its shape, whatever listed word it states, or `None` (it states its
+/// word). The rulings of 2026-11-30 (CC 3.1.3.2 "The rule", CC 4.5.13): the policy word of a community admission is
+/// resolved from the row's shape; no store states a word, and a stated one is no input. A counted widening (an
+/// admission of a `member` or `agent` seat over a community: no author, its statements over one payload, no window
+/// landing, not a merge) is counted "under its declared consensus_protocol and under no other fraction ... The count
+/// that enacts it is the protocol's": the word is `cosigned_act` where the acts row lists it. A widening landed through
+/// a window is `community_invite`'s path; no counted row is a landing, so a row with [`SeatRow::landing`] takes no word
+/// here. Every other `row` choice (an affiliation's two paths) still states its word.
+fn shape_word<R: SeatRow>(
+    act: Act,
+    sc: ScopeClass,
+    kind: CommunityKind,
+    r: &R,
+    pols: &[String],
+) -> Option<&'static str> {
+    let widening = act == Act::Admit
+        && matches!(sc, ScopeClass::Member | ScopeClass::Agent)
+        && kind == CommunityKind::Community
+        && !r.merge()
+        && r.landing().is_none();
+    (widening && pols.iter().any(|p| p == "cosigned_act")).then_some("cosigned_act")
+}
+
+/// The policy a counted row is counted under: one [`InForce`], or several for policies the table joins by `&` (every
+/// one must be met), or `Err(())`: the row concludes nothing. With the binding on ([`SeatLaw::acts`] `Some`), from the
+/// row's act ([`act_of`]) and the acts table: a fixed act refuses a different stated policy and accepts its own or
+/// none; a row's choice is its shape's where the shape says one ([`shape_word`]: a counted community admission is
+/// `cosigned_act`, whichever listed word it states), and otherwise one of those listed, stated. A counted row over an
+/// object with a kind whose act has no row, or that states a policy its act may not take, concludes nothing; so does a
+/// change of the record naming a word its room may not declare ([`community_protocol`]; an infrastructure community's
+/// must be a quorum), and a row whose body (`counted()`, `over()`) is not its act's own. A protocol row
+/// ([`Policy::Protocol`]) is counted under the room's protocol in force in the row's past ([`protocol_record`]), never
+/// one the row states, over the protocol's own body and with the record's numbers, never the row's `need()`
+/// ([`protocol_part`]). With the binding off, the row's own policy and need, a protocol row read the same way.
 fn policy_in_force<'a, R: SeatRow, S: CutSpec<R>>(
     law: &SeatLaw,
     spec: &S,
@@ -1223,9 +1261,10 @@ fn policy_in_force<'a, R: SeatRow, S: CutSpec<R>>(
 ) -> Result<Vec<InForce<'a, R>>, ()> {
     let get = |i: &R::Id| p.get(i);
     let get: &dyn Fn(&R::Id) -> Option<&'a R> = &get;
-    // a roster merge states no policy: each tip counts it as an admission is counted there, under
-    // `community_invite` (the reference's merge_concludes reads it so)
-    let stated = r.policy().map(|x| x.as_ref()).or_else(|| r.merge().then_some("community_invite"));
+    // a roster merge states no policy: each tip counts it under the room's protocol, `cosigned_act` (a roster version
+    // is "cosigned under the group's consensus_protocol", CC 3.1.3 `group:roster`, ruled 2026-11-30; the reference's
+    // merge_concludes reads it so); an infrastructure room's merge is its founders' amendment ([`merge_concludes`])
+    let stated = r.policy().map(|x| x.as_ref()).or_else(|| r.merge().then_some("cosigned_act"));
     let mut word = stated;
     if law.acts.is_some() {
         match (act_of(law, get, r), r.obj()) {
@@ -1246,7 +1285,15 @@ fn policy_in_force<'a, R: SeatRow, S: CutSpec<R>>(
                         word = Some(one.as_str());
                     }
                     Choice::Row => {
-                        if !stated.is_some_and(|s| pols.iter().any(|p| p == s)) {
+                        // the row's shape says its word ([`shape_word`]), whichever listed word it states (a stated
+                        // `community_invite` on a counted widening is no input); a word the act may not take still
+                        // concludes nothing (below); a merge states `cosigned_act` above
+                        if let Some(w) = shape_word(act, sc, kind, r, pols) {
+                            if stated.is_none_or(|s| pols.iter().any(|p| p == s)) {
+                                word = Some(w);
+                            }
+                        }
+                        if !word.is_some_and(|s| pols.iter().any(|p| p == s)) {
                             return Err(());
                         }
                         // an affiliation's choice between its two paths
@@ -1311,7 +1358,18 @@ fn policy_in_force<'a, R: SeatRow, S: CutSpec<R>>(
     let Some(w) = word.filter(|w| w.contains('&')) else {
         let pol = law.policy_of(word);
         if pol != Some(Policy::Protocol) {
-            return Ok(alloc::vec![InForce::plain(pol, r.need())]);
+            // with no acts table, a removal of a roster seat over a community under a policy the row states still
+            // takes the community's floor (CC 3.1.3.2: "one signature never removes"), whatever that policy
+            let floor = if law.acts.is_none()
+                && r.seat_kind() == SeatKind::Unseat
+                && r.scope().is_some_and(|sc| law.roster_seats.iter().any(|x| x == sc.as_ref()))
+                && r.obj().is_some_and(|o| kind_of(law, get, &o) == Some(CommunityKind::Community))
+            {
+                community_floor(law)
+            } else {
+                0
+            };
+            return Ok(alloc::vec![InForce { floor, ..InForce::plain(pol, r.need()) }]);
         }
         return Ok(alloc::vec![protocol_part(law, spec, p, r)?]);
     };
@@ -2563,7 +2621,7 @@ fn protocol_part<'a, R: SeatRow, S: CutSpec<R>>(
         // in a community the floor is never fewer than two voices, so one voice never decides who is in a room,
         // whatever its size (CC 4.5.13): a counted removal takes two voices besides the member it removes (a family
         // has no floor)
-        floor: if r.seat_kind() == SeatKind::Unseat && !family { law.removal_floor } else { 0 },
+        floor: if r.seat_kind() == SeatKind::Unseat && !family { community_floor(law) } else { 0 },
         ..InForce::plain(Some(pol), need)
     })
 }
@@ -6362,7 +6420,8 @@ pub fn met_wide(policy: Option<Policy>, y: u128, n: u128, declared: Option<u128>
     let strict = |num: u64, den: u64| y * den as u128 > num as u128 * n;
     match policy {
         Some(Policy::AtLeast(num, den)) => n > 0 && y * den as u128 >= num as u128 * n,
-        Some(Policy::Strict(num, den)) => strict(num, den),
+        // no count is met over an empty base (CC 4.5.13)
+        Some(Policy::Strict(num, den)) => n > 0 && strict(num, den),
         Some(Policy::StrictFloor(num, den, least)) => strict(num, den) && y >= least as u128,
         Some(Policy::One) => y >= 1,
         Some(Policy::Declared) => declared.is_some_and(|d| y >= d),
@@ -7566,8 +7625,10 @@ fn count_under<R: SeatRow, S: CutSpec<R>>(
     if f.no_self_removal && v.iter().all(|k| to.contains(k)) {
         return false;
     }
-    // the community floor, where a policy row governs alone in place of a protocol that states no rule (`&`)
-    if f.floor > 0 && v.iter().filter(|k| mem.contains(*k) && !to.contains(k)).count() < f.floor {
+    // the community floor on a removal (`removal_floor_met`, the one reading of it, which a caller of
+    // `group_count` asks too)
+    let floored = GroupCount { policy: pol, offer: is_offer, to, members: &mem, voices: &v, need: f.need };
+    if !removal_floor_met(&floored, f.floor) {
         return false;
     }
     // the recall is told by its act where the binding reads one (an unseat of a duty counted over the members), by
@@ -7960,6 +8021,8 @@ fn end_of_ended<R: SeatRow, S: CutSpec<R>>(
 ///   lift's own heads (the keys seated at both), less the agents (the key removed among them) and less that
 ///   author, with no leaving subtracted. The seat rule asks besides that the key seated held the seat it seats
 ///   (`agent`) at the removal's head.
+/// - A removal of a roster seat over a community takes the floor of two besides: [`removal_floor_met`], which the seat
+///   rule reads before this count (and, under the room's protocol, over `members` less the keys removed).
 /// - `to`, `members`, `voices` and the weights are in **one** key space. A caller counting persons (KERNEL.md
 ///   7b) collapses `to` the same way, once each: two devices of one person in `to` are one key.
 #[derive(Clone, Copy, Debug)]
@@ -7995,6 +8058,16 @@ pub fn group_count<K: Ord>(c: &GroupCount<'_, K>, weight: impl Fn(&K) -> u64) ->
         return None;
     }
     Some(count_of(pol, is_offer, to, mem, v, need, weight))
+}
+
+/// The community's floor on a removal (CC 4.5.13: "In a community the floor is never fewer than two voices"; CC
+/// 3.1.3.2: "one signature never removes"): `true` for an offer or a `floor` of 0; for an unseat, at least `floor` of
+/// its voices are members other than the keys it removes. [`seat_rule`] reads it before the count [`group_count`]
+/// answers, on a removal of a roster seat over a community, with `floor` [`COMMUNITY_FLOOR`] or the law's larger
+/// cell ([`SeatLaw::removal_floor`]); a family's removal has none. A caller answering such a removal with
+/// [`group_count`] asks both.
+pub fn removal_floor_met<K: Ord>(c: &GroupCount<'_, K>, floor: usize) -> bool {
+    c.offer || floor == 0 || c.voices.iter().filter(|k| c.members.contains(*k) && !c.to.contains(k)).count() >= floor
 }
 
 fn count_of<K: Ord>(
