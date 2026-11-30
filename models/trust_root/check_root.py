@@ -657,6 +657,32 @@ JB1 = nxt("b1", "b0", H3 + ("h4",), ("h1", "h2", "h3"))
 JS0 = nxt("s0", "b0", ("h1", "h2", "X"), ("h1", "h2"))
 JB2 = nxt("b2", "b1", H5, ("h1", "h3", "h4"), version=2)
 JRC = nxt("rc", "b0", ("h1", "h2", "h3x"), ("r:h3",), recovers=("h3", "h3x"), recovery={"h1": "r:h1", "h2": "r:h2", "h3x": "r:h3x"})
+# 0.5.1, no order asked of a store: a recovery whose new key does not sort into the old key's slot, presented sorted;
+# its seats in another order; a settler stating its sibling's holders, seats and commitments in other orders
+B0S = B("b0", F, 0, H3, seats=("n1", "n2"))
+RECZ = nxt("rc", "b0", ("a3", "h1", "h2"), ("r:h3",), recovers=("h3", "a3"),
+           recovery={"a3": "r:a3", "h1": "r:h1", "h2": "r:h2"})
+RECS = nxt("rc", "b0", ("h1", "h2", "h3b"), ("r:h3",), recovers=("h3", "h3b"), seats=("n2", "n1"),
+           recovery={"h1": "r:h1", "h2": "r:h2", "h3b": "r:h3b"})
+SB1S = dict(SB1, seats=("n1", "n2"))
+STSS = {"b1": SB1S, "s0": SS0}
+def SETTLE_REORDERED(i, x, signers, sib):
+    """SETTLE, its holders, seats and recovery commitments the sibling's in reverse order."""
+    st = SETTLE(i, x, signers, sib)
+    return dict(st, holders=tuple(reversed(st["holders"])), seats=tuple(reversed(st["seats"])),
+                recovery=dict(reversed(list(st["recovery"].items()))))
+CASES += [
+    ("recovery", "0.5.1: h3 recovers to a3, which sorts before h1; the bundle presents its holders sorted (a3 h1 h2), not "
+                 "in b0's order with a3 in h3's slot: the same holders, so it concludes, and h3 is replaced",
+     [B0, RECZ], (), (), RD(anchor="b0", acks=("rc",)), {"concluded": {"rc": T}, "holders": {"a3", "h1", "h2"}}),
+    ("recovery", "0.5.1: a recovery presenting b0's two seats in the other order (n2 n1) changes no seat: it concludes",
+     [B0S, RECS], (), (), RD(anchor="b0", acks=("rc",)), {"concluded": {"rc": T}, "holders": {"h1", "h2", "h3b"}}),
+    ("settle", "0.5.1: the bounded settler toward b1 stating b1's holders, seats and recovery commitments in other "
+               "orders states nothing of its own: it is bounded, counted over {h3}, and the reader is at b3",
+     [B0, SB1S, SB2, SB3, SS0, SETTLE_REORDERED("st", "b1", ("h3",), STSS)], (), (),
+     RD(anchor="b0", acks=("s0", "b2", "b3", "st", "b2", "b3")),
+     {"concluded": {"st": T}, "heads": ("b3",), "holders": {"h3", "h4", "h5", "h6"}}),
+]
 CASES += [
     ("settle", "ST1, the stall: a reader that acknowledged s0 first, then b2 and b3, is at b0", STL, (), (),
      RD(anchor="b0", acks=("s0", "b2", "b3")), {"heads": ("b0",), "holders": set(H3)}),
@@ -1097,6 +1123,8 @@ PLANTS = ("first_majority", "count_over_own", "iat_unread", "revoked_counts", "b
           "grant_count_unread", "grant_charter_unread", "grant_scope_unread", "recovery_fork_both", "joins_fork_both",
           "grant_head_unread", "join_common_base", "recovery_t_unread",
           "join_void_prev_blocks", "grant_antichain_unread", "regime_reads_commitments", "reader_line_unread",
+          "recovery_holders_slice", "recovery_seats_slice", "settler_holders_slice", "settler_seats_slice",
+          "settler_recovery_slice",
           "rotation_outlives_seat", "retired_unread", "join_prev_unread", "cosign_unread", "double_signer_voices",
           "ack_settles_over_all", "recovery_head_unread", "double_signer_grant_voices", "double_signer_settles",
           "double_signer_halt_suppressed", "double_signer_mark_carried",
@@ -1192,7 +1220,7 @@ def benc(b):
             "holders": list(b["holders"]), "seats": list(b["seats"]),
             "charter": json.dumps(b["charter"], sort_keys=True), "duties": sorted(RT.duties(b["charter"])),
             "sub_delegation": sorted(RT.sub_delegations(b["charter"])),
-            "iat": b["iat"], "recovery": [[k, v] for k, v in sorted(b["recovery"].items())],
+            "iat": b["iat"], "recovery": [[k, v] for k, v in b["recovery"].items()],   # as presented: no order asked
             "names": list(b.get("names", ())), "settles": b.get("settles"),
             "recovers": list(b["recovers"]) if b.get("recovers") else None,
             "rotates": list(b["rotates"]) if b.get("rotates") else None,

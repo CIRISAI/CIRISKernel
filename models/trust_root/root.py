@@ -75,6 +75,18 @@ MUT holds planted breaks, switched on by check_root.py.
 
 MUT = set()
 
+
+def _same(a, b):
+    """Two sequences of equal length holding the same members, in any order (the crate's same_set)."""
+    a, b = tuple(a), tuple(b)
+    return len(a) == len(b) and frozenset(a) == frozenset(b)
+
+
+def _same_prev(a, b):
+    """Two bundles extend the same bundles, compared as sets (0.5.1). Its callers read a settler's head, one bundle,
+    so the order cannot differ there today; it is a set so that none is asked of a store."""
+    return _same(a, b)
+
 # The details and the refusal each is a detail of (the Constitution's token table, manifests/refusal_tokens.tsv at
 # rc23-next 0e80f21, and CC 2.6.1.11's table of a malformed bundle's details). further_prev_not_newest is a detail of
 # genesis_bundle_malformed, as CIRISVerify returns it: the Constitution's commit after 0e80f21 makes it one (0e80f21's
@@ -433,9 +445,13 @@ class Root:
                 for x in self.by.values() if x["id"] != b["id"] and b["id"] not in self.past(x["id"])
                 and x.get("recovers") is None):   # a bundle it signed as a holder, not another recovery
             return (False, "recovery_behind_head")
+        # compared as sets (0.5.1): no order is asked of a store (MUTATIONS recovery_holders_slice,
+        # recovery_seats_slice: in slice order)
         want = tuple(new if k == h else k for k in p["holders"])
+        hs_eq = (tuple(b["holders"]) == want) if "recovery_holders_slice" in MUT else _same(b["holders"], want)
+        ss_eq = (tuple(b["seats"]) == tuple(p["seats"])) if "recovery_seats_slice" in MUT else _same(b["seats"], p["seats"])
         others = {k: v for k, v in b["recovery"].items() if k != new}
-        same = (b["holders"] == want and b["seats"] == p["seats"] and b["charter"] == p["charter"]
+        same = (hs_eq and ss_eq and b["charter"] == p["charter"]
                 and others == {k: v for k, v in p["recovery"].items() if k != h})
         if not same and "recovery_other_seat" not in MUT: return (False, "recovery_changes_other_seat")
         if "spent_unread" not in MUT:
@@ -520,7 +536,7 @@ class Root:
 
     def head_successors(self, prev):
         """The successors at head `prev` that concluded on their own count, settlers apart, in id order."""
-        return [self.by[i] for i in sorted(self.by) if tuple(self.by[i]["prev"]) == tuple(prev)
+        return [self.by[i] for i in sorted(self.by) if _same_prev(self.by[i]["prev"], prev)
                 and not self.bounded_settler(self.by[i]) and self.counted(i)[0]]
 
     def settler_double_signers(self, prev, at=None):
@@ -528,7 +544,7 @@ class Root:
         naming different siblings. Such a holder has no say in settling that head: both its settler signatures count
         for nothing (MUTATION settler_double_sign_counted: they count)."""
         if "settler_double_sign_counted" in MUT: return set()
-        ss = [self.by[i] for i in sorted(self.by) if tuple(self.by[i]["prev"]) == tuple(prev) and self.bounded_settler(self.by[i])]
+        ss = [self.by[i] for i in sorted(self.by) if _same_prev(self.by[i]["prev"], prev) and self.bounded_settler(self.by[i])]
         out = set()
         for a in ss:
             for c in ss:
@@ -543,11 +559,16 @@ class Root:
         anything else is counted over the full base, as any bundle is (MUTATION settler_states_counted_reduced: it is
         counted over the reduced base too)."""
         x = self.by.get(b.get("settles"))
-        if x is None or len(b["prev"]) != 1 or tuple(x["prev"]) != tuple(b["prev"]) or x["id"] not in b["names"]:
+        if x is None or len(b["prev"]) != 1 or not _same_prev(x["prev"], b["prev"]) or x["id"] not in b["names"]:
             return False
         if "settler_states_counted_reduced" in MUT: return True
-        return (x["holders"] == b["holders"] and x["seats"] == b["seats"] and x["charter"] == b["charter"]
-                and x["recovery"] == b["recovery"])
+        # compared as sets (0.5.1; MUTATIONS settler_holders_slice, settler_seats_slice, settler_recovery_slice: in
+        # slice order, the recovery commitments as presented)
+        same = lambda f, m: (tuple(x[f]) == tuple(b[f])) if m in MUT else _same(x[f], b[f])
+        rec = (list(x["recovery"].items()) == list(b["recovery"].items())) if "settler_recovery_slice" in MUT \
+            else x["recovery"] == b["recovery"]
+        return (same("holders", "settler_holders_slice") and same("seats", "settler_seats_slice")
+                and x["charter"] == b["charter"] and rec)
 
     def concluded(self):
         return [i for i in self.by if self.counted(i)[0]]
