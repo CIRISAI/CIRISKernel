@@ -4856,7 +4856,12 @@ def _revoked_before(r, P, past):
         # a scope that holds a roster seat is read as one (F2; MUTATION roster_by_name: only member and agent by name)
         presence = r["scope"] in ROSTER_SEATS if "roster_by_name" in MUT else seat_class(r, r["scope"]) is not None
         if not presence:
-            return any(q["kind"] == "unseat" and q["scope"] in FINAL and set(q["cuts"]) & set(r.get("on", ())) for q in P)
+            # a voice's room key whose seat has ended is not seated again (the Constitution's ruling of 2026-11-30, text
+            # owed: "The person returns only under a new room key"): scope `key` is final over a VOICE, not over a
+            # person's self roster (MUTATION voice_key_reseats: a voice re-seats an evicted key)
+            voice = r["scope"] == "key" and kind_of(by, r["obj"]) == "voice" and "voice_key_reseats" not in MUT
+            return any(q["kind"] == "unseat" and (q["scope"] in FINAL or voice) and set(q["cuts"]) & set(r.get("on", ()))
+                       for q in P)
         obj, seats = r["obj"], [(k, r["scope"]) for k in r["to"]]
     if "room_key_unread" in MUT or not private_room(by, obj): return False     # MUTATION: room-key finality unread
     each = all if "batch_by_key" in MUT else any                 # MUTATION batch_by_key: one barred key does not bar the batch

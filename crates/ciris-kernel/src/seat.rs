@@ -8095,9 +8095,15 @@ fn revoked_before<R: SeatRow, S: CutSpec<R>>(
             }
             // a scope that holds a roster seat is read as one (`founder` included)
             if r.scope().is_none_or(|s| seat_class(law, r, s.as_ref()).is_none()) {
+                // a voice's room key whose seat has ended is not seated again (the Constitution's ruling of
+                // 2026-11-30, text owed): scope `key` is final over a voice, not over a person's self roster
+                let voice = r.scope().is_some_and(|s| s.as_ref() == "key")
+                    && r.obj().is_some_and(|o| {
+                        kind_of(law, &|i: &R::Id| by.get(i).copied(), &o) == Some(CommunityKind::Voice)
+                    });
                 return p.rows().any(|q| {
                     q.seat_kind() == SeatKind::Unseat
-                        && q.scope().is_some_and(|s| fin(s.as_ref()))
+                        && q.scope().is_some_and(|s| voice || fin(s.as_ref()))
                         && q.scope() == r.scope()
                         && q.obj() == r.obj()
                         && q.to().iter().any(|k| r.to().contains(k))
