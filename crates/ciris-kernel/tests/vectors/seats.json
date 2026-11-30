@@ -6672,24 +6672,28 @@
      }
     },
     "wc": {
-     "row_type": "withdraws",
-     "family": "group:roster",
+     "row_type": "scores",
+     "family": "membership:.stage",
+     "dimension": "membership:resignation:v1",
      "sub": {
-      "$group": "g"
+      "$identity": "C"
      },
      "authorship": "authored",
      "author": "C",
      "payload": {
+      "group_kind": "community",
+      "group": {
+       "$group": "g"
+      },
+      "member": {
+       "$identity": "C"
+      },
       "asserted_at": {
        "$ms": 2000
       }
      },
      "refs": {
       "head": {
-       "label": "g",
-       "id": "row"
-      },
-      "target": {
        "label": "g",
        "id": "row"
       }
@@ -7195,24 +7199,28 @@
      }
     },
     "wc": {
-     "row_type": "withdraws",
-     "family": "group:roster",
+     "row_type": "scores",
+     "family": "membership:.stage",
+     "dimension": "membership:resignation:v1",
      "sub": {
-      "$group": "g"
+      "$identity": "C"
      },
      "authorship": "authored",
      "author": "C",
      "payload": {
+      "group_kind": "community",
+      "group": {
+       "$group": "g"
+      },
+      "member": {
+       "$identity": "C"
+      },
       "asserted_at": {
        "$ms": 2000
       }
      },
      "refs": {
       "head": {
-       "label": "g",
-       "id": "row"
-      },
-      "target": {
        "label": "g",
        "id": "row"
       }

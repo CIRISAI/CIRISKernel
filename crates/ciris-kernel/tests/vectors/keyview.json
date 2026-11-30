@@ -104,7 +104,7 @@
       "$key_ref": "B"
      },
      "authorship": "authored",
-     "author": "B",
+     "author": "A",
      "payload": {
       "key": {
        "$cose_key": "B"
@@ -275,7 +275,7 @@
       "$key_ref": "B"
      },
      "authorship": "authored",
-     "author": "B",
+     "author": "A",
      "payload": {
       "key": {
        "$cose_key": "B"
@@ -445,7 +445,7 @@
       "$key_ref": "B"
      },
      "authorship": "authored",
-     "author": "B",
+     "author": "A",
      "payload": {
       "key": {
        "$cose_key": "B"
@@ -7952,11 +7952,11 @@
     {
      "name": "C",
      "seed": 3,
-     "identity": "C",
+     "identity": "P1",
      "identity_type": [
       "pseudonym"
      ],
-     "kind": "genesis",
+     "kind": "occurrence",
      "records": [
       "kC"
      ]
@@ -8024,11 +8024,11 @@
     {
      "name": "P2",
      "seed": 9,
-     "identity": "P2",
+     "identity": "P1",
      "identity_type": [
       "user"
      ],
-     "kind": "genesis",
+     "kind": "occurrence",
      "records": [
       "rec.P2"
      ]
@@ -8036,7 +8036,7 @@
     {
      "name": "T",
      "seed": 10,
-     "identity": "C",
+     "identity": "P1",
      "identity_type": [
       "pseudonym"
      ],
@@ -8133,7 +8133,7 @@
       "$key_ref": "C"
      },
      "authorship": "authored",
-     "author": "C",
+     "author": "P1",
      "payload": {
       "key": {
        "$cose_key": "C"
@@ -8265,7 +8265,7 @@
       "$key_ref": "T"
      },
      "authorship": "authored",
-     "author": "T",
+     "author": "P1",
      "payload": {
       "key": {
        "$cose_key": "T"
@@ -8287,7 +8287,7 @@
       "$key_ref": "T"
      },
      "authorship": "authored",
-     "author": "T",
+     "author": "P1",
      "payload": {
       "key": {
        "$cose_key": "T"
@@ -8995,7 +8995,7 @@
       "$key_ref": "P2"
      },
      "authorship": "authored",
-     "author": "P2",
+     "author": "P1",
      "payload": {
       "key": {
        "$cose_key": "P2"
@@ -9052,7 +9052,7 @@
     {
      "of": "kC",
      "key": "C",
-     "as": "self"
+     "as": "occurrence"
     },
     {
      "of": "kD",
@@ -9092,7 +9092,7 @@
     {
      "of": "qT",
      "key": "C",
-     "as": "self"
+     "as": "occurrence"
     },
     {
      "of": "g",
@@ -9107,7 +9107,7 @@
     {
      "of": "g",
      "key": "C",
-     "as": "self"
+     "as": "occurrence"
     },
     {
      "of": "prop.aD",
@@ -9132,7 +9132,7 @@
     {
      "of": "aD",
      "key": "C",
-     "as": "self"
+     "as": "occurrence"
     },
     {
      "of": "prop.aE",
@@ -9157,7 +9157,7 @@
     {
      "of": "aE",
      "key": "C",
-     "as": "self"
+     "as": "occurrence"
     },
     {
      "of": "aE",
@@ -9187,7 +9187,7 @@
     {
      "of": "aF",
      "key": "C",
-     "as": "self"
+     "as": "occurrence"
     },
     {
      "of": "aF",
@@ -9222,7 +9222,7 @@
     {
      "of": "aG",
      "key": "C",
-     "as": "self"
+     "as": "occurrence"
     },
     {
      "of": "aG",
@@ -9262,7 +9262,7 @@
     {
      "of": "x",
      "key": "C",
-     "as": "self"
+     "as": "occurrence"
     },
     {
      "of": "x",
@@ -9287,12 +9287,12 @@
     {
      "of": "aP2",
      "key": "P2",
-     "as": "self"
+     "as": "occurrence"
     },
     {
      "of": "rec.P2",
      "key": "P2",
-     "as": "self"
+     "as": "occurrence"
     },
     {
      "of": "aC",
@@ -9302,12 +9302,12 @@
     {
      "of": "aC",
      "key": "P2",
-     "as": "self"
+     "as": "occurrence"
     },
     {
      "of": "aC",
      "key": "C",
-     "as": "self"
+     "as": "occurrence"
     }
    ],
    "reader": {
@@ -9369,11 +9369,11 @@
     {
      "name": "C",
      "seed": 3,
-     "identity": "C",
+     "identity": "P1",
      "identity_type": [
       "pseudonym"
      ],
-     "kind": "genesis",
+     "kind": "occurrence",
      "records": [
       "kC"
      ]
@@ -9441,11 +9441,11 @@
     {
      "name": "P2",
      "seed": 9,
-     "identity": "P2",
+     "identity": "P1",
      "identity_type": [
       "user"
      ],
-     "kind": "genesis",
+     "kind": "occurrence",
      "records": [
       "rec.P2"
      ]
@@ -9453,7 +9453,7 @@
     {
      "name": "T",
      "seed": 10,
-     "identity": "C",
+     "identity": "P1",
      "identity_type": [
       "pseudonym"
      ],
@@ -9550,7 +9550,7 @@
       "$key_ref": "C"
      },
      "authorship": "authored",
-     "author": "C",
+     "author": "P1",
      "payload": {
       "key": {
        "$cose_key": "C"
@@ -9682,7 +9682,7 @@
       "$key_ref": "T"
      },
      "authorship": "authored",
-     "author": "T",
+     "author": "P1",
      "payload": {
       "key": {
        "$cose_key": "T"
@@ -9704,7 +9704,7 @@
       "$key_ref": "T"
      },
      "authorship": "authored",
-     "author": "T",
+     "author": "P1",
      "payload": {
       "key": {
        "$cose_key": "T"
@@ -10412,7 +10412,7 @@
       "$key_ref": "P2"
      },
      "authorship": "authored",
-     "author": "P2",
+     "author": "P1",
      "payload": {
       "key": {
        "$cose_key": "P2"
@@ -10516,7 +10516,7 @@
     {
      "of": "kC",
      "key": "C",
-     "as": "self"
+     "as": "occurrence"
     },
     {
      "of": "kD",
@@ -10556,7 +10556,7 @@
     {
      "of": "qT",
      "key": "C",
-     "as": "self"
+     "as": "occurrence"
     },
     {
      "of": "g",
@@ -10571,7 +10571,7 @@
     {
      "of": "g",
      "key": "C",
-     "as": "self"
+     "as": "occurrence"
     },
     {
      "of": "prop.aD",
@@ -10596,7 +10596,7 @@
     {
      "of": "aD",
      "key": "C",
-     "as": "self"
+     "as": "occurrence"
     },
     {
      "of": "prop.aE",
@@ -10621,7 +10621,7 @@
     {
      "of": "aE",
      "key": "C",
-     "as": "self"
+     "as": "occurrence"
     },
     {
      "of": "aE",
@@ -10651,7 +10651,7 @@
     {
      "of": "aF",
      "key": "C",
-     "as": "self"
+     "as": "occurrence"
     },
     {
      "of": "aF",
@@ -10686,7 +10686,7 @@
     {
      "of": "aG",
      "key": "C",
-     "as": "self"
+     "as": "occurrence"
     },
     {
      "of": "aG",
@@ -10726,7 +10726,7 @@
     {
      "of": "x",
      "key": "C",
-     "as": "self"
+     "as": "occurrence"
     },
     {
      "of": "x",
@@ -10751,12 +10751,12 @@
     {
      "of": "aP2",
      "key": "P2",
-     "as": "self"
+     "as": "occurrence"
     },
     {
      "of": "rec.P2",
      "key": "P2",
-     "as": "self"
+     "as": "occurrence"
     },
     {
      "of": "aC",
@@ -10766,12 +10766,12 @@
     {
      "of": "aC",
      "key": "P2",
-     "as": "self"
+     "as": "occurrence"
     },
     {
      "of": "aC",
      "key": "C",
-     "as": "self"
+     "as": "occurrence"
     },
     {
      "of": "vT",
@@ -10781,7 +10781,7 @@
     {
      "of": "vT",
      "key": "P2",
-     "as": "self"
+     "as": "occurrence"
     }
    ],
    "reader": {

@@ -230,7 +230,7 @@
       "$key_ref": "k2"
      },
      "authorship": "authored",
-     "author": "k2",
+     "author": "k1",
      "payload": {
       "key": {
        "$cose_key": "k2"
@@ -471,7 +471,7 @@
       "$key_ref": "k2"
      },
      "authorship": "authored",
-     "author": "k2",
+     "author": "k1",
      "payload": {
       "key": {
        "$cose_key": "k2"
@@ -724,7 +724,7 @@
       "$key_ref": "k2"
      },
      "authorship": "authored",
-     "author": "k2",
+     "author": "k1",
      "payload": {
       "key": {
        "$cose_key": "k2"
@@ -773,7 +773,7 @@
       "$key_ref": "k3"
      },
      "authorship": "authored",
-     "author": "k3",
+     "author": "k1",
      "payload": {
       "key": {
        "$cose_key": "k3"
@@ -1112,7 +1112,7 @@
       "$key_ref": "k2"
      },
      "authorship": "authored",
-     "author": "k2",
+     "author": "k1",
      "payload": {
       "key": {
        "$cose_key": "k2"
@@ -1161,7 +1161,7 @@
       "$key_ref": "k3"
      },
      "authorship": "authored",
-     "author": "k3",
+     "author": "k1",
      "payload": {
       "key": {
        "$cose_key": "k3"
@@ -2047,7 +2047,7 @@
       "$key_ref": "p1b"
      },
      "authorship": "authored",
-     "author": "p1b",
+     "author": "p1",
      "payload": {
       "key": {
        "$cose_key": "p1b"
@@ -2206,7 +2206,7 @@
       "$identity": "z"
      },
      "authorship": "authored",
-     "author": "p1b",
+     "author": "p1",
      "payload": {
       "group_kind": "community",
       "group": {
@@ -2539,7 +2539,7 @@
       "$key_ref": "p1b"
      },
      "authorship": "authored",
-     "author": "p1b",
+     "author": "p1",
      "payload": {
       "key": {
        "$cose_key": "p1b"
@@ -2588,7 +2588,7 @@
       "$key_ref": "p1c"
      },
      "authorship": "authored",
-     "author": "p1c",
+     "author": "p1",
      "payload": {
       "key": {
        "$cose_key": "p1c"
@@ -2637,7 +2637,7 @@
       "$key_ref": "p1d"
      },
      "authorship": "authored",
-     "author": "p1d",
+     "author": "p1",
      "payload": {
       "key": {
        "$cose_key": "p1d"
@@ -2911,7 +2911,7 @@
       "$key_ref": "p1b"
      },
      "authorship": "authored",
-     "author": "p1b",
+     "author": "p1",
      "payload": {
       "key": {
        "$cose_key": "p1b"
@@ -2960,7 +2960,7 @@
       "$key_ref": "p1c"
      },
      "authorship": "authored",
-     "author": "p1c",
+     "author": "p1",
      "payload": {
       "key": {
        "$cose_key": "p1c"
@@ -3009,7 +3009,7 @@
       "$key_ref": "p1d"
      },
      "authorship": "authored",
-     "author": "p1d",
+     "author": "p1",
      "payload": {
       "key": {
        "$cose_key": "p1d"
@@ -3105,7 +3105,7 @@
       "$key_ref": "p1b"
      },
      "authorship": "authored",
-     "author": "p1b",
+     "author": "p1",
      "payload": {
       "key": {
        "$cose_key": "p1b"
@@ -3127,7 +3127,7 @@
       "$identity": "p1b"
      },
      "authorship": "authored",
-     "author": "p1b",
+     "author": "p1",
      "payload": {
       "asserted_at": {
        "$ms": 0
@@ -3340,7 +3340,7 @@
       "$key_ref": "p1b"
      },
      "authorship": "authored",
-     "author": "p1b",
+     "author": "p1",
      "payload": {
       "key": {
        "$cose_key": "p1b"
@@ -3389,7 +3389,7 @@
       "$key_ref": "p1c"
      },
      "authorship": "authored",
-     "author": "p1c",
+     "author": "p1",
      "payload": {
       "key": {
        "$cose_key": "p1c"
@@ -3438,7 +3438,7 @@
       "$key_ref": "p1d"
      },
      "authorship": "authored",
-     "author": "p1d",
+     "author": "p1",
      "payload": {
       "key": {
        "$cose_key": "p1d"
@@ -3787,7 +3787,7 @@
       "$key_ref": "p1b"
      },
      "authorship": "authored",
-     "author": "p1b",
+     "author": "p1",
      "payload": {
       "key": {
        "$cose_key": "p1b"
@@ -3836,7 +3836,7 @@
       "$key_ref": "p1c"
      },
      "authorship": "authored",
-     "author": "p1c",
+     "author": "p1",
      "payload": {
       "key": {
        "$cose_key": "p1c"
@@ -3885,7 +3885,7 @@
       "$key_ref": "p1d"
      },
      "authorship": "authored",
-     "author": "p1d",
+     "author": "p1",
      "payload": {
       "key": {
        "$cose_key": "p1d"
@@ -3981,7 +3981,7 @@
       "$key_ref": "ag"
      },
      "authorship": "authored",
-     "author": "ag",
+     "author": "p1",
      "payload": {
       "key": {
        "$cose_key": "ag"
