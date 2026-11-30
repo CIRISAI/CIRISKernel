@@ -52,6 +52,12 @@ No stated instant decides a verdict, and the host clock decides none.
 
 **Stated residuals.** Each is a case. No rule can close them, because the rows do not show them.
 
+- **A defect of 0.5.0: a window's length is in seconds.** Every instant is POSIX milliseconds, but
+  `window::spec_from_policy` returns `Spec::secs` as the table's bare SECONDS in the caller's instant type. A caller
+  whose instants are milliseconds multiplies `Spec::secs` by its ticks per second (checked) immediately after
+  `spec_from_policy`, in one place. Fixed in 0.5.1. Every other length (`head::Entry::length`, `key_end::well_formed`'s
+  ceiling) is given by the caller in its own unit.
+
 - **A limit of 0.5.0, not the rule: root seats.** A root grant to an owned key (an agent's or a node's) seats nobody,
   and a root grant accepted under a key other than the grantee person's genesis key seats nobody: the crate reads the
   root seat by the key that signed. This is contrary to CC 3.3.6.4 ("nothing is reserved to the genesis key"). Both

@@ -329,12 +329,15 @@ any other arrival.
   arrival settles it). A reference that names a row of one chain resolves to that chain (`seat::group_at`). The
   crate resolves no reference by id itself (`trust` walks keys; a root grant's scope is compared as a row
   digest), so this is the caller's duty wherever its wire carries an id instead of a digest.
+- **A key that becomes the person's (ruled).** A device's statement on its own `identity:occurrence` is read by its ROLE, the occurrence key ("its own statement over the payload is the second voice"): it needs possession and coverage only (a held, self-signed record of that key covering the instant), not proof that the key is the person's. Order for a store: (1) the door admits the occurrence with both statements, the device's by role; the device's own `key:record` stays held and unpresented; (2) the store presents the add and the crate concludes it; (3) on that conclusion the device is a key of the person, and the held record and the device's later statements under the person's identity are re-asked and admitted. The device's key must never count as a voice of the person before the roster counted its add. The same for a successor key on its rotation record and a further room key on the occurrence that seats it in a voice.
 - **Liveness.** `seat::infra_live(c, law, spec, obj, at)` gives an infrastructure room's `Liveness` at held row
   `at`: `Live`, or `Stalled { active, m }` (fewer than M + 1 active founders, the count the seat rule reads).
 
 `root.json`'s `waits` replays the model's cases (`check_root.py`, WAITS) in several arrival orders each: a row
 that waits on X, X arrives and it concludes; and rows that conclude nothing with every row held.
 ## A window's table from its policy row
+
+**A defect of 0.5.0: a window's length is in seconds.** Every instant is POSIX milliseconds, but `window::spec_from_policy` returns `Spec::secs` as the table's bare SECONDS in the caller's instant type. A caller whose instants are milliseconds multiplies `Spec::secs` by its ticks per second (checked) immediately after `spec_from_policy`, in one place. Fixed in 0.5.1. Every other length (`head::Entry::length`, `key_end::well_formed`'s ceiling) is given by the caller in its own unit.
 
 `window::spec_from_policy(row, table, active, seat)` builds a `WindowSpec` from one row of the Constitution's
 `manifests/governance_policy.json` (`families`; policy pin 85750784), so a store never writes a window's table itself.
@@ -745,6 +748,8 @@ names (`models/causal_kernel/roomkey.py`, `rule`).
   passed on again.
 - The depth cap is `SeatLaw::depth`. A term is the caller's to check at the door; `stands_at` reads only the
   seating offer's own instants.
+
+Present one standing per call: its own room's rows, and only the Removals counted under that room's roster. The crate does not scope a Removal by room: it cuts by the key alone over the rows presented (conferral.rs, key_cut), so a Removal from another room in the same call would cut that key's rows here.
 
 **Receipts**, for `conferral::answers`. One wire receipt naming several acts is one row per act named, each
 with `of` that act, all under the wire row's own id (`tests/conferral_end.rs`,
