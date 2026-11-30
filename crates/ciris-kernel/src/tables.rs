@@ -154,8 +154,10 @@ fn stated_count(family: &str) -> Option<Policy> {
 /// that stops the tables.
 ///
 /// - `policy`, per family: [`Policy::NotACount`] for a family [`held_shut`]; otherwise its `enact_rule` as the
-///   reference reads it: a fraction of 1/2 a strict majority (CC
-///   3.3.6.4), another at least the fraction; `strict_majority` [`Policy::Strict`]`(1, 2)`; `one_of_n` one;
+///   reference reads it: a fraction n/d with n < d strictly more than the fraction ([`Policy::Strict`]`(n, d)`;
+///   CC 4.5.13: "Enact is met by strictly more than its fraction of the base", the table's decider
+///   `enact_votes = n * base // d + 1`), n/n the whole set ([`Policy::AtLeast`]`(n, n)`); `strict_majority`
+///   [`Policy::Strict`]`(1, 2)`; `one_of_n` one;
 ///   `protocol` the room's declared protocol; `ranked_irv` the ranked tally; any other not a count. `duty_confer`,
 ///   `duty_withdraw` and `moderation_overturn` take the count the text states ([`Policy::DutyConfer`],
 ///   [`Policy::DutyWithdraw`], [`Policy::Lift`]); `moderator_recall` is [`Policy::Recall`] of its enact fraction and
@@ -202,7 +204,8 @@ pub fn law_from_tables(
             }
         } else {
             match (e.kind.as_str(), e.num, e.den) {
-                ("fraction", Some(1), Some(2)) => Policy::Strict(1, 2),
+                // strictly more than the fraction; n/n is every member (the decider's votes() reads n >= d so)
+                ("fraction", Some(n), Some(d)) if n < d => Policy::Strict(n, d),
                 ("fraction", Some(n), Some(d)) => Policy::AtLeast(n, d),
                 ("strict_majority", ..) => Policy::Strict(1, 2),
                 ("one_of_n", ..) => Policy::One,

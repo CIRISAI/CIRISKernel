@@ -180,8 +180,9 @@ def policy_table(path=None):
         e = f.get("enact_rule") or {}
         if e.get("kind") == "fraction":
             num, den = e["num"], e["den"]
-            # the table writes self_roster_* as 1/2; the text and formal/self_roster say a strict majority
-            out[f["family"]] = ("strict", 1, 2) if (num, den) == (1, 2) else ("atleast", num, den)
+            # CC 4.5.13: "Enact is met by strictly more than its fraction of the base" (the table's decider,
+            # enact_votes = n * base // d + 1); n/n, the whole set, is every member (votes() reads n >= d as the base)
+            out[f["family"]] = ("atleast", num, den) if num >= den else ("strict", num, den)
         elif e.get("kind") == "strict_majority":
             out[f["family"]] = ("strict", 1, 2)
         elif e.get("kind") == "one_of_n":
@@ -1523,7 +1524,10 @@ def met(policy, yes, n, declared=None, table=None):
     e = K.rule(table or POLICY, policy, ("unknown", 0, 0))
     kind, num, den = e[:3]
     if kind == "atleast": return n > 0 and yes * den >= num * n
-    if kind == "strict": return yes * den > num * n
+    # strictly more than the fraction, never over an empty base (CC 4.5.13; MUTATION enact_at_least: a fraction
+    # other than 1/2 read as at least, as 0.5.x read it)
+    if kind == "strict" and "enact_at_least" in MUT and (num, den) != (1, 2): return n > 0 and yes * den >= num * n
+    if kind == "strict": return n > 0 and yes * den > num * n
     # strictly more than a fraction and never fewer than `least` voices; the recall's threshold (its base, less the
     # holder it recalls, is read by count_met)
     if kind in ("strictfloor", "recall"): return yes * den > num * n and (yes >= e[3] or "floor_unread" in MUT)
@@ -5366,7 +5370,8 @@ def law_from_tables(acts, policy):
             if k != "fraction" or fl["kind"] != "voices": no("policy", fam, "floor_rule", "disagrees")
             else: pol[fam] = ("recall", e["num"], e["den"], fl["count"])
         elif k == "fraction":
-            pol[fam] = ("strict", 1, 2) if (e["num"], e["den"]) == (1, 2) else ("atleast", e["num"], e["den"])
+            # strictly more than the fraction (CC 4.5.13, the table's decider); n/n is the whole set
+            pol[fam] = ("atleast", e["num"], e["den"]) if e["num"] >= e["den"] else ("strict", e["num"], e["den"])
         elif k == "strict_majority": pol[fam] = ("strict", 1, 2)
         elif k == "one_of_n": pol[fam] = ("one", 1, 1)
         elif k == "protocol": pol[fam] = ("protocol", 0, 0)

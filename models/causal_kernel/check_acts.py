@@ -26,6 +26,7 @@ Planted breaks, each of which must change a case's answer:
                         of 2026-11-30: a counted widening is cosigned_act)
     stated_word_read    a community admission stating community_invite is counted as two thirds: the stated word is
                         read, not the shape (the rulings of 2026-11-30: it is no input)
+    enact_at_least      a table fraction other than 1/2 is met by at least the fraction, not strictly more (CC 4.5.13)
     protocol_unread     a protocol row (cosigned_act, community_remove) is counted as a row-declared threshold
     gate_reads_stated   the duty gate reads the stated policy, not the one in force (step 4)
     subkind_unread      a community record's cohort_subkind is not read: no infrastructure community
@@ -601,6 +602,12 @@ CONCLUDE = [
     # ---- step 5: the protocol change; Q1: a change meets the protocol in force and the standing default (both) -
     ("a change of the record's protocol (record_change) is counted under the protocol in force in its own past and the "
      "standing default: A, B, C of four (majority, two thirds) change it to quorum:2/4", [GM4, AM1], "am", True, False),
+    # CC 4.5.13: "Enact is met by strictly more than its fraction of the base" (the table's decider, n * base // d + 1)
+    ("and the standing default is strictly more than two thirds: of six, A, B, C and D (four, a majority) change "
+     "nothing; two thirds is no more than two thirds", [GM6, REC("am", "quorum:2/6", cosigners=("B", "C", "D"))], "am",
+     False, False),
+    ("and A, B, C, D and E (five of six) do", [GM6, REC("am", "quorum:2/6", cosigners=("B", "C", "D", "E"))], "am",
+     True, False),
     ("a removal naming the change is counted under the new protocol: of a unanimous room changed to quorum:2/4, A and B "
      "remove D", [GU, AMU, RM_A(("am",))], "x", True, False),
     ("a removal beside the change (not in its past) is counted under the old one (unanimous): A and B do not",
@@ -978,8 +985,12 @@ DISSOLVED = [
 ]
 
 PENDING = [
-    ("A1: two removed members' change of the record at an old head (to quorum:2/5) installs nothing: A and B do not "
-     "seat F under it, and F alone does not remove C", _LINE, [(k, "member", k in "CDEG") for k in "ABCDEFG"]),
+    # (strictly more than two thirds, CC 4.5.13: A and B are two of the three at g, so the change concludes nothing
+    # under default_standing; under at least two thirds, 0.5.x's reading, it concluded and installed nothing on the
+    # line, and G, admitted at its two heads, was seated. The rows are kept: G now names a head that never concluded)
+    ("A1: two removed members' change of the record at an old head (to quorum:2/5) installs nothing: A and B, two of "
+     "three, are short of more than two thirds; they do not seat F under it, F alone does not remove C, and G's "
+     "admission, naming F's, concludes nothing", _LINE, [(k, "member", k in "CDE") for k in "ABCDEFG"]),
     ("A3: one founder's own offer seats no key in a room of several founders",
      [GM4, ST.offer("o", "A", "X", "member", OBJ, "self", ("g",), cosigners=("X",))], [("X", "member", False)]),
     ("the settling count (S4): a removal written forward naming both contested rows as its heads, f1, f2, f3 removing "
@@ -1177,7 +1188,7 @@ def founder_answers(plant=None):
         return out
 
 PLANTS = ("confirmation_one_voice", "confirmation_no_act", "purge_unread", "lift_unread", "election_unread", "recall_by_policy", "kind_unread", "key_kind_unread", "detect_unread",
-          "binding_off", "stated_policy_free", "row_word_required", "stated_word_read", "protocol_unread", "gate_reads_stated",
+          "binding_off", "stated_policy_free", "row_word_required", "stated_word_read", "enact_at_least", "protocol_unread", "gate_reads_stated",
           "subkind_unread", "amendment_unread", "record_unread", "regime_unread",
           "regime_stated", "protocol_set_open", "row_need", "protocol_body_free", "disagreeing_first", "any_amendment",
           "record_by_founding", "body_free", "kind_partial", "election_any_duty", "node_consent_asked",

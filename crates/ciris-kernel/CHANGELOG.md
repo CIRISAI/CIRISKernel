@@ -2,6 +2,22 @@
 
 ## [Unreleased]
 
+**Enact is strictly more than the fraction** (CC 4.5.13: "Enact is met by strictly more than its fraction of the
+base"; the table's `comparison` cell `more_than` on every row and its decider, `enact_votes = n * base // d + 1`,
+which the 819 pinned vectors carry). `tables::law_from_tables` read a fraction n/d other than 1/2 as
+`Policy::AtLeast(n, d)`: two thirds of three met by two, of six by four. It is now `Policy::Strict(n, d)` for n < d
+(three of three, five of six); n/n stays `AtLeast(n, n)`, the whole set (the decider's `votes()` reads n >= d as the
+base). The families: `default_content`, `default_standing`, `default_irreversible`, `community_invite` (2/3);
+`affiliation_member_action` and `custodian_replace` (2/2) keep every member. The window lane already read the
+comparison cell. `Policy::Strict` is never met over an empty base (as `AtLeast`), in `seat::met` and in a window's
+strict thresholds (reference: `seat.met`, `window.py`).
+- Answers (after the stated word is no input, above): `seat.json` one scenario (a change of the record by two of
+  three under `cosigned_act&default_standing` no longer concludes, and what named it); no other fixture answer moves.
+  `check_acts.py`: tips A1 restated (its change of the record, by two of three, concludes nothing now; G's admission
+  naming it neither), and two cases added (four of six change nothing; five of six do).
+- Plants: `enact_at_least` in the reference; one in the crate. The empty-base guard has no plant: in the seat lane
+  the voices are members, so no case can tell it.
+
 **A stated word is no input on a counted widening** (the rulings of 2026-11-30, CC 3.1.3.2 "The rule", CC 4.5.13). A
 counted admission of a `member` or `agent` seat over a community (not a merge, no window landing) is counted under
 `cosigned_act`, the room's declared protocol, whichever listed word it states: a stated `community_invite` no longer

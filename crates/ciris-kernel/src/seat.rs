@@ -6420,7 +6420,8 @@ pub fn met_wide(policy: Option<Policy>, y: u128, n: u128, declared: Option<u128>
     let strict = |num: u64, den: u64| y * den as u128 > num as u128 * n;
     match policy {
         Some(Policy::AtLeast(num, den)) => n > 0 && y * den as u128 >= num as u128 * n,
-        Some(Policy::Strict(num, den)) => strict(num, den),
+        // no count is met over an empty base (CC 4.5.13)
+        Some(Policy::Strict(num, den)) => n > 0 && strict(num, den),
         Some(Policy::StrictFloor(num, den, least)) => strict(num, den) && y >= least as u128,
         Some(Policy::One) => y >= 1,
         Some(Policy::Declared) => declared.is_some_and(|d| y >= d),

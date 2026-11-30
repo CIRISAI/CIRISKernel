@@ -184,7 +184,8 @@ plant "policy row: a role holder's ballot unread" src/window.rs '([role], Some(1
 plant "window binding: a fixed row's other stated policy unread" src/window.rs 'Choice::Fixed if pols.len() == 1 && stated.is_none_or(|s| s == pols[0]) => pols[0].as_str(),' 'Choice::Fixed if pols.len() == 1 => pols[0].as_str(),'
 plant "window binding: a row row's stated policy unread" src/window.rs 'Choice::Row => pols.iter().map(|p| p.as_str()).find(|p| Some(*p) == stated)?,' 'Choice::Row => pols[0].as_str(),'
 plant "window binding: two counts at once bound as a window" src/window.rs '(!name.contains('\''&'\'')).then_some(name)' 'Some(name)'
-plant "seat law tables: a fraction of 1/2 read as at least half" src/tables.rs '("fraction", Some(1), Some(2)) => Policy::Strict(1, 2),' '("fraction", Some(1), Some(2)) => Policy::AtLeast(1, 2),'
+plant "seat law tables: a fraction of 1/2 read as at least half" src/tables.rs '("fraction", Some(n), Some(d)) if n < d => Policy::Strict(n, d),' '("fraction", Some(1), Some(2)) => Policy::AtLeast(1, 2),
+                ("fraction", Some(n), Some(d)) if n < d => Policy::Strict(n, d),'
 plant "seat law tables: a fraction read as strictly more" src/tables.rs '("fraction", Some(n), Some(d)) => Policy::AtLeast(n, d),' '("fraction", Some(n), Some(d)) => Policy::Strict(n, d),'
 plant "seat law tables: one_of_n unread" src/tables.rs '("one_of_n", ..) => Policy::One,' '("one_of_n", ..) => Policy::NotACount,'
 plant "seat law tables: the duty counts read off the enact cell" src/tables.rs '"duty_confer" => Some(Policy::DutyConfer),' '"duty_confer" => None,'
@@ -1239,6 +1240,8 @@ plant "a merge counted as two thirds, not under the protocol" src/seat.rs 'r.mer
 plant "the removal floor read as one voice" src/seat.rs '.filter(|k| c.members.contains(*k) && !c.to.contains(k)).count() >= floor' '.filter(|k| c.members.contains(*k) && !c.to.contains(k)).count() >= floor.min(1)'
 # a stated word is no input on a counted widening (the rulings of 2026-11-30; check_acts.py's stated_word_read)
 plant "a stated community_invite read on a counted widening" src/seat.rs 'if stated.is_none_or(|s| pols.iter().any(|p| p == s)) {' 'if stated.is_none() {'
+# strictly more than the fraction (CC 4.5.13, the table's decider; check_acts.py's enact_at_least)
+plant "a table fraction read as at least, not strictly more" src/tables.rs '("fraction", Some(n), Some(d)) if n < d => Policy::Strict(n, d),' '("fraction", Some(n), Some(d)) if n < d => Policy::AtLeast(n, d),'
 plant_run "a conformance run that never reports"          tests/trust.rs 'report("trust walk, TrustSet.lean worked world", n, 0);' 'let _ = ("trust walk, TrustSet.lean worked world", n, 0);'
 if [ "$n" -eq 1 ]; then
   echo "ciris-kernel plants: $caught of $total caught"
