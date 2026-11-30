@@ -2681,10 +2681,8 @@ pub enum SeatSay<I, W> {
 /// needs, read off the row's own fields (the reference's `seat.py` and `window.py` builders, which every fixture's
 /// rows carry). A caller writes no slot table.
 /// - on: the signer's key slot; an offer (a merge included) on [`SeatSlot::Seat`] of each key it seats, its scope
-///   and object; an acceptance stating its scope and object on the signer's own seat there; a reader's
-///   acknowledgement of a room's head ([`SeatKind::Ack`] with [`SeatRow::room`]) on its signer's `member` seat over
-///   the room; a
-///   window opener that is no seat act on its own [`SeatSlot::Win`], and an answer on its opener's.
+///   and object; an acceptance stating its scope and object on the signer's own seat there; a plain window opener
+///   (no seat act and no lone act) on its own [`SeatSlot::Win`], and an answer on its opener's.
 /// - cuts: an unseat each [`SeatSlot::Seat`] it ends; a landing its opener's [`SeatSlot::Win`].
 /// - says: [`SeatSay::Out`] for an unseat, the window row's word where it states one, otherwise the row itself.
 /// - need: [`SeatRow::need`], one where it states none. rejects: none.
@@ -2710,12 +2708,9 @@ impl<R: crate::window::WindowRow> CutSpec<R> for SeatCut {
             SeatKind::Accept => s.extend(seat(r.signer())),
             _ => {}
         }
-        // a reader's acknowledgement of a room's head is on its signer's member seat over the room
-        if let (SeatKind::Ack, Some(room)) = (r.seat_kind(), r.room()) {
-            s.insert(SeatSlot::Seat(r.signer().clone(), String::from("member"), room));
-        }
         match r.win_kind() {
-            Some(WinKind::Open) if !matches!(r.seat_kind(), SeatKind::Offer | SeatKind::Unseat) => {
+            // a plain opener: a seat act or a lone act that opens its own window is on no window slot
+            Some(WinKind::Open) if r.seat_kind() == SeatKind::Other => {
                 s.insert(SeatSlot::Win(r.id().clone()));
             }
             Some(WinKind::Answer) => s.extend(r.of().map(|o| SeatSlot::Win(o.clone()))),

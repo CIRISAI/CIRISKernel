@@ -69,6 +69,21 @@ fn worlds() -> Vec<(String, Vec<TRow>)> {
     out
 }
 
+/// A row the reference builds by hand for its own checks, with a slot field no wire row of its kind carries: one
+/// that removes by a `removes` field (`check_cut.py`'s worlds); a row "under a seat" that is no seat act (a roster
+/// instance's note or opener: the model's own `on` seat); the route model's acknowledgement of a message; an answer
+/// to an opener that is no plain `open` row (hand-built, not by `window.answer`).
+fn own_row(r: &TRow, rows: &[TRow]) -> bool {
+    let seat_on = |x: &J| matches!(x, J::Arr(a) if a.first().is_some_and(|h| *h == J::Str("seat".into())));
+    let on_seat = r.f("on").is_some_and(|o| o.arr().iter().any(seat_on));
+    let of_kind =
+        |k: &str| r.f("of").and_then(|o| rows.iter().find(|q| J::Str(q.id.clone()) == *o)).is_some_and(|q| q.kind == k);
+    r.f("removes").is_some()
+        || (on_seat && !matches!(r.kind.as_str(), "offer" | "accept"))
+        || (r.kind == "ack" && of_kind("msg"))
+        || (r.kind == "answer" && r.f("on").is_none() && !of_kind("open"))
+}
+
 #[test]
 fn seat_cut_is_the_fixtures_cut() {
     let (dict, cut) = (DictCut, SeatCut);
@@ -85,7 +100,7 @@ fn seat_cut_is_the_fixtures_cut() {
                 && say_j(&cut.says(r)) == dict.says(r)
                 && cut.need(r) == dict.need(r)
                 && CutSpec::<TRow>::rejects(&cut, r).is_empty() == dict.rejects(r).is_empty();
-            if MODEL_ONLY.contains(&head.as_str()) {
+            if MODEL_ONLY.contains(&head.as_str()) || own_row(r, &rows) {
                 model_only += 1;
                 continue;
             }
