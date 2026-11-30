@@ -1205,14 +1205,38 @@ impl<'a, R: SeatRow> InForce<'a, R> {
     }
 }
 
+/// The word a `row`-choice act's row takes from its shape where it states none, or `None` (it must state one). The
+/// ruling of 2026-11-30 (CC 3.1.3.2 "The rule", CC 4.5.13): the policy word of a community admission is resolved
+/// from the row's shape, and no store states a word. A counted widening (an admission of a `member` or `agent` seat
+/// over a community: no author, its statements over one payload, no window landing, not a merge) is counted "under
+/// its declared consensus_protocol and under no other fraction ... The count that enacts it is the protocol's": the
+/// word is `cosigned_act` where the acts row lists it. A widening landed through a window is `community_invite`'s
+/// path; no counted row is a landing, so a row with [`SeatRow::landing`] takes no word here. Every other `row`
+/// choice (an affiliation's two paths) still states its word.
+fn shape_word<R: SeatRow>(
+    act: Act,
+    sc: ScopeClass,
+    kind: CommunityKind,
+    r: &R,
+    pols: &[String],
+) -> Option<&'static str> {
+    let widening = act == Act::Admit
+        && matches!(sc, ScopeClass::Member | ScopeClass::Agent)
+        && kind == CommunityKind::Community
+        && !r.merge()
+        && r.landing().is_none();
+    (widening && pols.iter().any(|p| p == "cosigned_act")).then_some("cosigned_act")
+}
+
 /// The policy a counted row is counted under: one [`InForce`], or several for policies the table joins by `&`
 /// (every one must be met), or `Err(())`: the row concludes nothing. With the binding on ([`SeatLaw::acts`] `Some`),
 /// from the row's act ([`act_of`]) and the acts table: a fixed act refuses a different stated policy and accepts its
-/// own or none; a row's choice is one of those listed, stated. A counted row over an object with a kind whose act
-/// has no row, or that states a policy its act may not take, concludes nothing; so does a change of the record naming
-/// a word its room may not declare ([`community_protocol`]; an infrastructure community's must be a quorum), and a
-/// row whose body (`counted()`, `over()`) is not its act's own. A protocol row ([`Policy::Protocol`]) is counted under
-/// the room's protocol in force in the row's past ([`protocol_record`]), never one the row states, over the
+/// own or none; a row's choice is one of those listed, stated or, where it states none, its shape's
+/// ([`shape_word`]: a counted community admission is `cosigned_act`). A counted row over an object with a kind whose
+/// act has no row, or that states a policy its act may not take, concludes nothing; so does a change of the record
+/// naming a word its room may not declare ([`community_protocol`]; an infrastructure community's must be a quorum),
+/// and a row whose body (`counted()`, `over()`) is not its act's own. A protocol row ([`Policy::Protocol`]) is counted
+/// under the room's protocol in force in the row's past ([`protocol_record`]), never one the row states, over the
 /// protocol's own body and with the record's numbers, never the row's `need()` ([`protocol_part`]). With the binding
 /// off, the row's own policy and need, a protocol row read the same way.
 fn policy_in_force<'a, R: SeatRow, S: CutSpec<R>>(
@@ -1246,7 +1270,12 @@ fn policy_in_force<'a, R: SeatRow, S: CutSpec<R>>(
                         word = Some(one.as_str());
                     }
                     Choice::Row => {
-                        if !stated.is_some_and(|s| pols.iter().any(|p| p == s)) {
+                        // a row that states no word takes the one its shape says ([`shape_word`]); a merge states
+                        // `community_invite` above, so it is read as before
+                        if stated.is_none() {
+                            word = shape_word(act, sc, kind, r, pols);
+                        }
+                        if !word.is_some_and(|s| pols.iter().any(|p| p == s)) {
                             return Err(());
                         }
                         // an affiliation's choice between its two paths

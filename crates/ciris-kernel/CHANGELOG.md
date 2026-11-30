@@ -1,5 +1,25 @@
 # Changelog — ciris-kernel
 
+## [Unreleased]
+
+**A community admission's word from its shape** (the ruling of 2026-11-30, CC 3.1.3.2 "The rule", CC 4.5.13: "counted
+under its declared consensus_protocol and under no other fraction ... The count that enacts it is the protocol's"). The
+acts table gives `admit member|agent community` the choice `row` over `cosigned_act|community_invite`; "row" is the
+row's shape, and no store states a word. A counted admission of a `member` or `agent` seat over a community (not a
+merge, no window landing) that states no word is now counted under `cosigned_act`, the room's declared protocol;
+before, it concluded nothing. A row stating a listed word is read as before (a stated `community_invite` on a counted
+row is still counted as two thirds of the roster, see the limits). An affiliation's `row` acts still state their word.
+In the crate, `seat::policy_in_force` reads a private `shape_word`; in the reference, `seat.shape_word`.
+- Answers: none of the fixtures' answers moves (no fixture states no word on a counted community admission that the
+  protocol would conclude; `count_shape_moves.py` reads every one). Six cases are added to `acts.json` (`conclude`)
+  from `check_acts.py`, and one planted break each in the reference (`row_word_required`) and the crate.
+- Limits: the window path (a member's proposal, the invitee's acceptance, the 72-hour window, a `window:landed`) is
+  not built, so no row takes `community_invite` by its shape. The Constitution has not settled one cell: the table
+  gives `community_invite` an enact of 2/3 of the standing roster while CC 3.1.3.2 says the enacting count is the
+  protocol's; it bites only on the window path's early landing, which is left as it is. The fixtures and models
+  still state `community_invite` on counted offers (seat.json about 1358 rows); by the ruling they should state
+  `cosigned_act`; that restatement is not made here (its answer moves are counted, not regenerated).
+
 ## [0.5.2]
 
 **What 0.5.2 is.** A point release for persist v62's door switch, so that persist keeps no rule over rows for these

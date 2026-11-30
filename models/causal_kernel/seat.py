@@ -1283,15 +1283,27 @@ def _protocol_part(r, by, need, weights):
     return out
 
 
+def shape_word(r, a, pols):
+    """The word a `row`-choice act's row takes from its shape where it states none, or None (it must state one): a
+    counted admission of a member or an agent over a community (act_of's (admit, member|agent, community)), not a
+    merge and no landing, is the counted widening, cosigned_act where the acts row lists it (the ruling of 2026-11-30:
+    the policy word of a community admission is resolved from the row's shape; no store states a word). Every other
+    row act of the table (an affiliation's two paths) still states its word."""
+    if a is None or a[0] != "admit" or a[1] not in ("member", "agent") or a[2] != "community": return None
+    if r.get("merge") or r.get("landing") is not None: return None
+    return "cosigned_act" if "cosigned_act" in pols else None
+
+
 def in_force(r, by):
     """What a counted row is counted under: {policy, need, weights} (a word of POLICY, the threshold a declared count
     reads, the weights a weighted count reads), {policy, all: [those]} for policies joined by `&` (every one met), or
     REFUSED.
     With the binding on (BOUND), the policy is the row's act's (act_of) in the acts table: a fixed act refuses a
-    different stated policy and accepts its own or none; a row's choice is one of those listed, stated. A counted row
-    over an object with a kind whose act has no row, or that states another policy, is REFUSED; so is a change of the
-    record naming a word its room may not declare (community_rule, infrastructure_rule), and a row whose body
-    (`counted`, `over`) is not its act's own (body_of). A protocol row (cosigned_act, community_remove,
+    different stated policy and accepts its own or none; a row's choice is one of those listed, stated or, where it
+    states none, its shape's (shape_word: a counted community admission is cosigned_act). A counted row over an object
+    with a kind whose act has no row, or that states another policy, is REFUSED; so is a change of the record naming
+    a word its room may not declare (community_rule, infrastructure_rule), and a row whose body (`counted`, `over`) is
+    not its act's own (body_of). A protocol row (cosigned_act, community_remove,
     wa_adjudication) is counted under the room's protocol in force in the row's past (protocol_record), never one the
     row states, over the protocol's own body and with the record's numbers, never the row's `need`
     (_protocol_part). With the binding off, the row's own policy and need, a protocol row read the same way."""
@@ -1309,6 +1321,12 @@ def in_force(r, by):
             if stated not in (None, pols[0]) and "stated_policy_free" not in MUT: return REFUSED
             word = pols[0]
         else:
+            # the row's shape says the path (the ruling of 2026-11-30, CC 3.1.3.2 "The rule", CC 4.5.13): a counted
+            # community admission states no word and is counted under its room's declared protocol (cosigned_act);
+            # "the count that enacts it is the protocol's". The window path (community_invite) is a landing, which no
+            # counted row is (MUTATION row_word_required: the row must state the word, as before)
+            if stated is None and shape_word(r, a, pols) is not None and "row_word_required" not in MUT:
+                stated = shape_word(r, a, pols)
             if stated not in pols and "stated_policy_free" not in MUT: return REFUSED
             word = stated
             # an affiliation's choice between its two paths (affiliation_path), read over the row's own past

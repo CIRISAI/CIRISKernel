@@ -648,7 +648,9 @@ trusting an adapter.
 
 **An AI agent's key**, for `seat::Seats` and the counts (unreleased; see the CHANGELOG).
 - Seat an agent's key over the room in scope `agent` (`seat::AGENT`): an Offer, `Conf::Group`, by the room's
-  count (`community_invite` or the room's protocol), the agent cosigning its own acceptance. Its signature on
+  count, the agent cosigning its own acceptance. A counted admission is counted under the room's protocol
+  (`cosigned_act`, the ruling of 2026-11-30: the word is the row's shape's); `policy()` may state `cosigned_act`
+  or nothing. Its signature on
   that row is its consent and no voice. Do not seat it in `member`: a key in `member` is a person, counted.
 - `Seats::roster(o)` is the whole roster, members and agents. Wrap keys to it, serve content to it and read an
   audience from it. Every count reads the members (or the scope it names) less the agents: `count_members`,

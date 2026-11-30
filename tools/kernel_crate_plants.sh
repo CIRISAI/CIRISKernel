@@ -511,7 +511,7 @@ plant 'the acts table read by no count'                  src/seat.rs '    if law
         match (act_of(law, get, r), r.obj()) {' '    if false {
         match (act_of(law, get, r), r.obj()) {'
 plant "a fixed act's stated policy unread"               src/seat.rs 'if stated.is_some_and(|s| s != one.as_str()) {' 'if false {'
-plant "a row's choice not held to its act's rows"        src/seat.rs 'if !stated.is_some_and(|s| pols.iter().any(|p| p == s)) {' 'if false {'
+plant "a row's choice not held to its act's rows"        src/seat.rs 'if !word.is_some_and(|s| pols.iter().any(|p| p == s)) {' 'if false {'
 plant 'a protocol row counted with no protocol'         src/seat.rs '    if pol != Some(Policy::Protocol) {' '    if true {'
 plant 'act_of: the lift read as an admission'          src/seat.rs '                if lift {' '                if false {'
 plant 'act_of: a roster seat read as a duty'            src/seat.rs '            if law.roster_seats.iter().any(|x| x == sc) {' '            if false {'
@@ -1227,6 +1227,8 @@ plant "the next epoch read over every minter" src/epoch.rs '.filter(|g| g.commun
 plant "the next epoch read as the greatest held plus one, not the count" src/epoch.rs 'NextEpoch { epoch: n.saturating_add(1), regular }' 'NextEpoch { epoch: held.last().copied().unwrap_or(0).saturating_add(1), regular }'
 plant "a writer seals under another minter's key" src/epoch.rs '.filter(|m| m.minter == *minter).max_by_key(|m| m.epoch)' '.max_by_key(|m| m.epoch)'
 plant "another room's grants read as this room's mints" src/epoch.rs 'for g in grants.iter().copied().filter(|g| g.community() == community) {' 'for g in grants.iter().copied() {'
+# a community admission's word from its shape (the ruling of 2026-11-30; check_acts.py's row_word_required)
+plant "a community admission stating no word concludes nothing (its shape unread)" src/seat.rs '(widening && pols.iter().any(|p| p == "cosigned_act")).then_some("cosigned_act")' 'None'
 plant_run "a conformance run that never reports"          tests/trust.rs 'report("trust walk, TrustSet.lean worked world", n, 0);' 'let _ = ("trust walk, TrustSet.lean worked world", n, 0);'
 if [ "$n" -eq 1 ]; then
   echo "ciris-kernel plants: $caught of $total caught"

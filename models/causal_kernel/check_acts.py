@@ -22,6 +22,8 @@ Planted breaks, each of which must change a case's answer:
     detect_unread       a detector seat's conferral is no act
     binding_off         the acts table is not read: a counted row is counted under any policy it states
     stated_policy_free  a row's stated policy is not held to its act's rows (a fixed act's, or the row's choice)
+    row_word_required   a community admission stating no word concludes nothing: its shape is not read (the ruling
+                        of 2026-11-30: a counted widening is cosigned_act)
     protocol_unread     a protocol row (cosigned_act, community_remove) is counted as a row-declared threshold
     gate_reads_stated   the duty gate reads the stated policy, not the one in force (step 4)
     subkind_unread      a community record's cohort_subkind is not read: no infrastructure community
@@ -444,6 +446,20 @@ CONCLUDE = [
      [GN, grp("r", "offer", "E", "member", "cosigned_act", cosigners=("B", "C", "D", "E"))], "r", False, False),
     ("an admission under community_invite (the two-path) is its own count: two thirds, three of four",
      [GMJ, grp("r", "offer", "E", "member", "community_invite", cosigners=("B", "C", "E"))], "r", True, True),
+    # the ruling of 2026-11-30 (CC 3.1.3.2 "The rule", CC 4.5.13): the policy word of a community admission is
+    # resolved from the row's shape; a counted widening (no landing) stating none is cosigned_act, the room's protocol
+    ("an admission stating no word is counted under the room's protocol, its shape (majority: three of four)",
+     [GMJ, grp("r", "offer", "E", "member", None, cosigners=("B", "C", "E"))], "r", True, False),
+    ("the shape's word is the protocol, not two thirds: of five (majority), A, B and C admit F stating no word",
+     [GM5, grp("r", "offer", "F", "member", None, cosigners=("B", "C", "F"))], "r", True, False),
+    ("and stating community_invite, the same three of five are short of two thirds",
+     [GM5, grp("r", "offer", "F", "member", "community_invite", cosigners=("B", "C", "F"))], "r", False, False),
+    ("an agent's admission stating no word is the room's protocol too: A, B and C of five",
+     [GM5, grp("r", "offer", "Z", "agent", None, cosigners=("B", "C", "Z"))], "r", True, False),
+    ("an admission stating no word where the record declares no protocol concludes nothing",
+     [GN, grp("r", "offer", "E", "member", None, cosigners=("B", "C", "D", "E"))], "r", False, False),
+    ("the protocol's count still binds: A and B of five admit F stating no word, short of a majority",
+     [GM5, grp("r", "offer", "F", "member", None, cosigners=("B", "F"))], "r", False, False),
     ("a counted row of a scope that is no act over a community concludes nothing with the table",
      [FH, grp("r", "offer", "N", "verify2", "one_voice")], "r", False, True),
     ("a detector seat's conferral stating one_voice is refused (its policy is fixed: duty_confer)",
@@ -1113,7 +1129,7 @@ def founder_answers(plant=None):
         return out
 
 PLANTS = ("confirmation_one_voice", "confirmation_no_act", "purge_unread", "lift_unread", "election_unread", "recall_by_policy", "kind_unread", "key_kind_unread", "detect_unread",
-          "binding_off", "stated_policy_free", "protocol_unread", "gate_reads_stated",
+          "binding_off", "stated_policy_free", "row_word_required", "protocol_unread", "gate_reads_stated",
           "subkind_unread", "amendment_unread", "record_unread", "regime_unread",
           "regime_stated", "protocol_set_open", "row_need", "protocol_body_free", "disagreeing_first", "any_amendment",
           "record_by_founding", "body_free", "kind_partial", "election_any_duty", "node_consent_asked",
