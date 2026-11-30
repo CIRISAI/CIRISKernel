@@ -345,6 +345,10 @@ pass 3's answer for row `x`; `seat::final_by_ack` names pass 2's finals; `key_en
   statements under A's `iss`, and `key_end::successor` of A is B.
 - Self rosters (74): a founding Offer whose object is its own row id, scope `self` (the genesis key's `key:record`);
   adds are `identity:occurrence` rows, evictions `identity:occurrence_revocation` rows, both counted.
+  The founding row's wire source is the genesis key's first `key:record`. A STORE presents the genesis key's first
+  key:record as ONE crate row with both shapes; this tool's back-check splits it into two model rows only because the
+  reference model has no one-row form; the one-row presentation is pinned by the crate's own case,
+  tests/founding_record.rs (0.5.1). No answer of the set names the split's second id (`<label>#rec`).
 - Instants: every wire row states one. A model row with no `at` is written `asserted_at` `{"$ms": 0}` and presented
   back with instant 0 (not as a row stating none); the answers are the same under that reading, which the check
   runs. A case whose answer needs a row that states NO instant (the crate's "judged by its past alone") has no wire
