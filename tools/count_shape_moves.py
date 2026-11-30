@@ -88,6 +88,23 @@ def reading(name):
                 r = dict(r, policy="cosigned_act")
             return orig(r, by)
         ST.in_force = in_force
+    elif name == "floorcheck":
+        # no change: report every counted removal of a roster seat that concludes with fewer than two distinct
+        # voices besides the keys it removes (by key; a person's two devices would show as two here)
+        orig = ST.count_met
+
+        def count_met(r, P, past, table=None):
+            got = orig(r, P, past, table)
+            if got and r.get("kind") == "unseat" and r.get("conf") == "group" and r.get("scope") in ST.ROSTER_SEATS:
+                v = set(ST.voices(r, P)) - set(r.get("to", ()))
+                if len(v) < 2:
+                    by = {q["id"]: q for q in P}
+                    g = by.get(r.get("obj")) or {}
+                    print("   ONE-VOICE REMOVAL %s signer=%s voices=%s to=%s policy=%s kind=%s protocol=%s" % (
+                        r["id"], r["signer"], sorted(v), r.get("to"), r.get("policy"), ST.kind_of(by, r.get("obj")),
+                        g.get("consensus_protocol")))
+            return got
+        ST.count_met = count_met
     elif name != "base":
         raise SystemExit("unknown reading %r" % name)
 
