@@ -231,6 +231,9 @@ kernel's: each case carries the view it gives.
 - `content::changed` folded over each history in its build order, and in reverse where the door allows: it
   ends at `content::answers`.
 
+The tests run `content::answers_named`, which also reads a retraction by a person a row names in
+`subject_key_ids` (the table's `subject_*` cases), and check that `content::answers` differs from it only there.
+
 The rule itself is checked by `check_conferral_content.py` (a `./check.sh` step): every history of up to four
 rows, with what the member alone and one counted row can change. It is a run in Python, not a TLA+ model.
 

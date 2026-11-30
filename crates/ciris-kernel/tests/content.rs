@@ -2,10 +2,11 @@
 //! `models/causal_kernel/conferral_content.py` (fixture `conferral_content.json`, which persist also runs):
 //! every content row's `counted`, `in_force` and deciding rule, with the rows listed in each arrival order the
 //! fixture gives and in reverse; then what a past that cannot tell does. The table holds receipts beside tips,
-//! the reader's line on an end, removals of the member's keys and rows of two rooms.
+//! the reader's line on an end, removals of the member's keys, rows of two rooms, and retractions by a person a
+//! row names (`subject_key_ids`).
 
 mod common;
-use ciris_kernel::content::{answers, changed, Answer, ContentRow, Kind, Seat, SeatAt};
+use ciris_kernel::content::{answers, answers_named, changed_named, Answer, ContentRow, Kind, Named, Seat, SeatAt};
 use common::*;
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -24,6 +25,7 @@ struct CRow {
     room: Option<String>,
     removes: Option<String>,
     concludes: bool,
+    subjects: Vec<String>,
 }
 
 impl ContentRow for CRow {
@@ -72,6 +74,9 @@ impl ContentRow for CRow {
     fn concludes(&self) -> bool {
         self.concludes
     }
+    fn subjects(&self) -> &[String] {
+        &self.subjects
+    }
 }
 
 fn row(j: &J) -> CRow {
@@ -105,6 +110,7 @@ fn row(j: &J) -> CRow {
         room: opt("room"),
         removes: opt("removes"),
         concludes: j.get("concludes").is_some_and(|v| v.b()),
+        subjects: list("subject_key_ids"),
     }
 }
 
@@ -130,10 +136,38 @@ fn in_past(by: &BTreeMap<&str, &CRow>, hidden: Option<&str>, a: &str, b: &str) -
     need.map_or(Ok(false), Err)
 }
 
+/// The persons of the fixture (`conferral_content.py` `PERSON_OF`): every key but the affiliation's `A` and the
+/// room's count is a person's, and B, B2 are one person's keys, as are S, S2.
+fn person_of(k: &str) -> Option<&str> {
+    match k {
+        "A" | "count" => None,
+        "B" | "B2" => Some("b"),
+        "S" | "S2" => Some("s"),
+        k => Some(k),
+    }
+}
+
+fn is_person(k: &str) -> bool {
+    person_of(k).is_some()
+}
+
+fn same_person(a: &str, b: &str) -> bool {
+    person_of(a).is_some() && person_of(a) == person_of(b)
+}
+
 fn run(rows: &[&CRow], hidden: Option<&str>) -> BTreeMap<String, Answer<String>> {
     let seat = Seat { member: &|k: &String| k == "B" || k == "B2", counted: &|k: &String| k == "count" };
     let by: BTreeMap<&str, &CRow> = rows.iter().map(|r| (r.id.as_str(), *r)).collect();
-    answers(rows, &seat, &|a: &String, b: &String| in_past(&by, hidden, a, b))
+    let (person, same) = (|k: &String| is_person(k), |a: &String, b: &String| same_person(a, b));
+    let nm = Named { person: &person, same_person: &same };
+    answers_named(rows, &seat, &nm, &|a: &String, b: &String| in_past(&by, hidden, a, b))
+}
+
+/// `answers`, which reads no named person's retraction
+fn run_plain(rows: &[&CRow]) -> BTreeMap<String, Answer<String>> {
+    let seat = Seat { member: &|k: &String| k == "B" || k == "B2", counted: &|k: &String| k == "count" };
+    let by: BTreeMap<&str, &CRow> = rows.iter().map(|r| (r.id.as_str(), *r)).collect();
+    answers(rows, &seat, &|a: &String, b: &String| in_past(&by, None, a, b))
 }
 
 fn show(a: &Answer<String>) -> (bool, bool, String) {
@@ -193,6 +227,40 @@ fn case_table() {
     assert_eq!(bad, 0);
 }
 
+/// `answers` reads no retraction by a person a row names: on a case where no row names anyone it gives what
+/// `answers_named` gives, and on a case where a named person's retraction takes a row out it leaves that row in.
+#[test]
+fn answers_reads_no_named_person() {
+    let fx = fixture("conferral_content.json");
+    let (mut n, mut bad, mut differ) = (0, 0, 0);
+    for c in cases(&fx) {
+        let rows: Vec<CRow> = c.at("rows").arr().iter().map(row).collect();
+        let list: Vec<&CRow> = rows.iter().collect();
+        let (plain, with) = (run_plain(&list), run(&list, None));
+        n += 1;
+        if rows.iter().all(|r| r.subjects.is_empty()) {
+            if plain != with {
+                bad += 1;
+                eprintln!("{}: answers differs from answers_named with no row naming anyone", c.at("name").s());
+            }
+            continue;
+        }
+        for (x, a) in &with {
+            let p = plain.get(x).map(show).expect("the same rows are answered");
+            let w = show(a);
+            if w.2 == "W.retracted" && p.2 != "W.retracted" {
+                differ += 1;
+            } else if p != w {
+                bad += 1;
+                eprintln!("{}: {x} is {p:?} under answers, {w:?} under answers_named", c.at("name").s());
+            }
+        }
+    }
+    assert!(differ > 0, "no case has a named person's retraction");
+    report("room content, answers against answers_named (a named person's retraction alone differs)", n, bad);
+    assert_eq!(bad, 0);
+}
+
 /// Every history of up to three rows and a sample of those of four, as `check_conferral_content.py` builds
 /// them, against the reference's answers (fixture `conferral_content_worlds.json`).
 #[test]
@@ -227,6 +295,8 @@ fn histories() {
 fn the_fold_by_arrival() {
     let fx = fixture("conferral_content_worlds.json");
     let seat = Seat { member: &|k: &String| k == "B" || k == "B2", counted: &|k: &String| k == "count" };
+    let (person, same) = (|k: &String| is_person(k), |a: &String, b: &String| same_person(a, b));
+    let nm = Named { person: &person, same_person: &same };
     let (mut n, mut bad) = (0, 0);
     for (heads, w) in worlds(&fx) {
         let rows: Vec<CRow> = w.at("rows").arr().iter().map(row).collect();
@@ -244,7 +314,9 @@ fn the_fold_by_arrival() {
             for r in order {
                 held.push(r);
                 let by: BTreeMap<&str, &CRow> = held.iter().map(|r| (r.id.as_str(), *r)).collect();
-                kept.extend(changed(&held, &r.id, &seat, &|a: &String, b: &String| in_past(&by, None, a, b)));
+                kept.extend(changed_named(&held, &r.id, &seat, &nm, &|a: &String, b: &String| {
+                    in_past(&by, None, a, b)
+                }));
             }
             if kept != run(&held, None) {
                 bad += 1;

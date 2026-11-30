@@ -821,6 +821,27 @@ chain of `Seats::stands` above.
 **A removal in a room's content**, for `content::answers`. Give a member's removal once, as `Kind::End`. A
 content row that names it as its head is read as naming a head at which the member is out.
 
+**A person a content row names retracts it** (CC 2.4.1.1 rule 2: between peers the person named retracts), for
+`content::answers_named` and `changed_named` (0.5.2; `content::answers` reads no such retraction).
+- Give `ContentRow::subjects` on each content row: its `subject_key_ids`. The default is empty, and then nothing
+  changes.
+- Among the rows for the author, give each retraction of the author's rows signed by a key those rows name, as
+  `Kind::Content` with `retracts()`, and the key removals (`Kind::KeyEnd`) of those keys' persons, as for the
+  member: a retraction its person's key removal cuts is not read.
+- `Named::person`: the key is a person's, never an affiliation's (an affiliation withdraws no statement about
+  itself) and never the room's count. `Named::same_person`: two keys are one person's, from the key-person
+  reading (`seat::person_keys`); a removal of the key signed by another key of that person is read only where it
+  `concludes`, as the member's.
+- Give as `Kind::Content` only peer speech (`chat:*`, `file:*`): never a row on the kept list of CC 2.4.1.1
+  (`capacity:*`, `detection:*`, `licensure:*`, `revocation:*`, a duty-holder's record, an act under a declared
+  class) and never a cosigned row (rule 0). The kernel cannot tell them from content.
+- Read by key: the retraction's signer is a key the row names. A retraction from another key of the same person,
+  a proxy's for a party named by canonical hash (rule 3) and a delegate's (rule 4) are not read here; admitting
+  them is the caller's, and the kernel gives no answer for them.
+- The retraction is read in the target's room, whenever it is signed and whatever the named person's own seat,
+  and it has the author's retraction's effect (`W.retracted`). What the signer and the named party may keep at
+  `self` scope (CC 2.4.1.1) is the store's, not this answer's.
+
 **The consent peer set**, for `consent::may_send`, `peer_set` and `replication_set` (Edge's attestation-plane
 replication; CC 3.3.7). Edge's replication set is the operator-addressed peers that are in `consent::peer_set` of a
 principal of the local node (`consent::replication_set`), and `consent::may_send` gates each row: it moves only under

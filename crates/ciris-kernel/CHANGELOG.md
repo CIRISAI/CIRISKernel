@@ -1,5 +1,31 @@
 # Changelog — ciris-kernel
 
+## [Unreleased]
+
+**Added: a person a content row names retracts it** (CC 2.4.1.1 rule 2, "Between peers the person named
+retracts"; the Constitution's `formal/standing/Standing.lean` `mayWithdraw` and `person_retracts_peer_speech`, at
+the pin `v1.0-rc23-pre2`; additive). `content::answers_named` and `content::changed_named` take a `content::Named`
+(`person`: the key is a person's, not an affiliation's; `same_person`: two keys are one person's) and read, beside
+the author's retraction, a retraction of the member's content row signed by a key the row names in
+`subject_key_ids` (`ContentRow::subjects`, new, default empty), where that key is a person's and not the
+member's. Its effect is the author's (`W.retracted`): read whenever it is signed, across the author's seats and
+ends, in the target's room; a retraction of it restores nothing; a key removal of the named person's key cuts it
+as the member's own cut the member's (`Named::same_person` gives the person's keys), and a cut retraction is not
+read. Read by key, as rule 2 is: another key of the same person is not read. The proxy (rule 3) and delegate
+(rule 4) paths are not read. The kept list (capacity, detection, licensure, revocation, duty-holder records, acts
+under a declared class) and cosigned rows are not content rows: a caller duty (ADOPTING). Where the past cannot
+tell whether the person's key removal cuts the retraction, its target is `Undecided`. `content::answers` and
+`changed` are unchanged: they read no such retraction. A `ContentRow` implementation compiles unchanged.
+
+Reference: `conferral_content.py` rule 11 (`subject_retracted`, `key_cuts` read for a named person's keys), 13
+cases (`subject_*`) in `conferral_content.json`, and seven planted breaks in `check_conferral_content.py` (the
+retraction unread; an unnamed co-member's read; an affiliation's read; another key of the person read; a cut one
+read; unread once the room holds an end; a retraction of it restoring the row). The exhaustive histories build
+no row naming anyone, so `conferral_content_worlds.json` is unchanged. Crate: `tests/content.rs` reads
+`subject_key_ids` and runs `answers_named` over both fixtures, and `answers_reads_no_named_person` checks that
+`answers` differs from it only by a named person's retraction; five plants in `tools/kernel_crate_plants.sh`, and
+the plant "a retraction is read in its own seat only" rewritten for the retracted map.
+
 ## [0.5.1]
 
 **What 0.5.1 is.** A point release for persist v62 and Edge 47. It fixes the window unit, the trust root's
