@@ -329,6 +329,7 @@ any other arrival.
   arrival settles it). A reference that names a row of one chain resolves to that chain (`seat::group_at`). The
   crate resolves no reference by id itself (`trust` walks keys; a root grant's scope is compared as a row
   digest), so this is the caller's duty wherever its wire carries an id instead of a digest.
+- **A key that becomes the person's (ruled).** A device's statement on its own `identity:occurrence` is read by its ROLE, the occurrence key ("its own statement over the payload is the second voice"): it needs possession and coverage only (a held, self-signed record of that key covering the instant), not proof that the key is the person's. Order for a store: (1) the door admits the occurrence with both statements, the device's by role; the device's own `key:record` stays held and unpresented; (2) the store presents the add and the crate concludes it; (3) on that conclusion the device is a key of the person, and the held record and the device's later statements under the person's identity are re-asked and admitted. The device's key must never count as a voice of the person before the roster counted its add. The same for a successor key on its rotation record and a further room key on the occurrence that seats it in a voice.
 - **Liveness.** `seat::infra_live(c, law, spec, obj, at)` gives an infrastructure room's `Liveness` at held row
   `at`: `Live`, or `Stalled { active, m }` (fewer than M + 1 active founders, the count the seat rule reads).
 
