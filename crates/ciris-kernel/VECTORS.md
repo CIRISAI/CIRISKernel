@@ -383,8 +383,10 @@ pass 3's answer for row `x`; `seat::final_by_ack` names pass 2's finals; `key_en
 **The persons set.** Pass 3's set (WIRE_MAP.md 8.2): the rows handed to `seat::person_at`, `person_keys`,
 `nodes_of` and `Seats::owner` are the seat lane's. Every key of a case has its own `key:record` as a row of the case
 (none is minter-supplied), so a store sees each record. The founding row of a self roster is the genesis key's FIRST
-`key:record` (a key whose `iss` is its own identity, with no earlier record of that key in its past), and no
-`registered` Offer is presented for it; a renewal of the genesis key names that record and is a `registered` Offer.
+`key:record` (a key whose `iss` is its own identity, with no earlier record of that key in its past), for an
+identity of type user; an agent's or node's first record is a `registered` Offer over the key, carrying its identity
+type (what `seat::registered_agents` reads), and founds nothing. No `registered` Offer is presented for a user's
+founding record; a renewal of the genesis key names that record and is a `registered` Offer.
 A STORE presents the genesis key's first key:record as ONE crate row with both shapes; this tool's back-check splits
 it into two model rows only because the reference model has no one-row form; the one-row presentation is pinned by
 the crate's own case, tests/founding_record.rs (0.5.1). The persons set's back-check reads the seat lane alone, so it

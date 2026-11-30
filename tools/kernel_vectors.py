@@ -1677,7 +1677,7 @@ def ps_present(neutral, pick=0):
     first = {}
     for label, w in W.items():
         if w["family"] == "key:record" and kinds[subk(w)] == "genesis" and "target" not in (w.get("refs") or {}) \
-                and "agent" not in w["payload"]["identity_type"]["$set"] \
+                and "user" in w["payload"]["identity_type"]["$set"] \
                 and not any(W[x]["family"] == "key:record" and subk(W[x]) == subk(w) for x in neutral_past(neutral, label)):
             first[label] = subk(w)
     roster_of = {k: l for l, k in first.items()}
