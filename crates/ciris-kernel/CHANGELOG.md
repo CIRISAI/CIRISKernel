@@ -3,10 +3,19 @@
 ## [Unreleased]
 
 **What this is.** Gaps in `audience::place` for 0.5.3, from the Constitution's maintainer's rulings of 2026-11-30
-quoting the pinned text (`v1.0-rc23-pre2`, `13e13bf`). All additive: every new trait method has a default, and with
-the defaults no existing answer moves (`check_audience.py`'s `check_defaults`, and the 72 cases and 945 generated
-answers of `audience.json` before this release are byte-for-byte the same). The pinned table and its derivation are
-unchanged.
+quoting the pinned text (`v1.0-rc23-pre2`, `13e13bf`). Additive but for one reading (the named-party check, below):
+every new trait method has a default, and with the defaults no fixture answer moves (`check_audience.py`'s
+`check_defaults`, and the 72 cases and 945 generated answers of `audience.json` before this release are byte-for-byte
+the same). The pinned table and its derivation are unchanged.
+
+**Changed: the named-party check does not read a row's producer** (CC 2.1, rc23 `part_2_the_grammar.md:87`: a
+targeted row "names its own producer in `attested_key_id` and the party it is about in `subject_key_ids`"; `:89`:
+"the keys a row lists in `subject_key_ids` are keys within the row's audience and no others"; ruled 2026-11-30). In
+`place`, a targeted row's `named` keys are held to the members at its own head except its own signer, which is in
+every audience already and need not be a member yet. What moves: a targeted row whose `named` holds its own signer,
+the signer off the roster at the row's head, was refused `named_outside_audience` and is now placed (no fixture case
+before this release has such a row). A room key's self-signed record ("travels with the room's rows, and the row that
+seats the key names it", CC 3.1.3.2, `part_3_the_namespace.md:371`) is the case that needs it.
 
 **Added: a key row placed by its record's `room`** (CC 3.1.3: "A key record is placed at federation scope, and a
 room key's record is placed in its room", "A revocation is placed where the record of the key it revokes is placed";
@@ -16,30 +25,30 @@ nodes. `AudienceRow::key_room` (new, default `None`) presents `audience::KeyRoom
 carries `room`, `Absent` where it does not, and on a revocation the same of the revoked key's record, or
 `RecordNotHeld`. On a key family (`audience::KEY_FAMILIES`: `key:record`, `key:revocation`) `place` reads it and not
 `scope`: the selector is the presence of `room`, never a scope word. `Room` is a targeted room placement over that
-room (the roster, and `named_within` at the row's own head, as every targeted row), `Absent` the commons, and
+room (served to the room's audience, as every targeted row), `Absent` the commons, and
 `RecordNotHeld` is refused `follows_not_held` until the record is held (`place` has no needs-row answer but this
-refusal). `key_room` on any other family is not read. The copy rule reads the same room (`carried`). Limit: a room
-key's record names its own key (`sub`, its signer); where that key is not a member at the record's own head, the
-record is refused `named_outside_audience`, the conservative answer until the Constitution says whether a row naming
-only its signer is within its audience (`room_key_record_of_a_non_member`).
+refusal). `key_room` on any other family is not read. The copy rule reads the same room (`carried`). A room key's record names
+only its own key, its producer, so it is placed in its room whether or not the key is a member yet at the record's
+head (`room_key_record_of_a_non_member`; the change above).
 
-Reference: `audience.py` rule 5 (`KEY_FAMILIES`, `key_room`, `placed_room`), ten cases (`KEY_CASES`) and five planted
+Reference: `audience.py` rule 5 (`KEY_FAMILIES`, `key_room`, `placed_room`), eleven cases (`KEY_CASES`) and six planted
 breaks in `check_audience.py` (`key_room_unread`, `key_room_any_family`, `key_unheld_commons`, `key_room_from_row`,
-`key_room_default_absent`). Crate: `tests/audience.rs` reads `key_room` from the fixture; four plants in
-`tools/kernel_crate_plants.sh`.
+`key_room_default_absent`, `producer_checked`). Crate: `tests/audience.rs` reads `key_room` from the fixture; five
+plants in `tools/kernel_crate_plants.sh`.
 
 **Added: a genesis bundle and the rows it cites are served to anyone** (CC 5.4.6: "The holders' key records and the
 roster version that seats them are public rows of this set", the set a stranger carries; the accord's roster version
 is its bundle, "Its head is the bundle in force", CC 3.2). A bundle (`ceg-genesis-bundle/2`) is a signed object, not
-a row, with no family and no cell: `audience::bundle_placed` is its answer, the commons. A row the bundle in force
-cites (its `refs.also.cites`: the holders' and seats' key records, the named transparency services' key records, the
+a row, with no family and no cell: `audience::bundle_placed` is its answer, the commons. A row any held bundle of the
+lineage cites, the one in force or a superseded one (its `refs.also.cites`: the holders' and seats' key records, the named transparency services' key records, the
 seats' bindings, CC 2.6.1.4's bundle table) is marked by the store through `AudienceRow::cited_by_bundle` (new,
 default `false`), and `place` answers it the commons ahead of its family's cell, its scope and its `key_room`; a
-family no pattern matches is still refused. Which bundle is in force is the store's reading of the trust root: the
-audience lane does not read it. Limit: a row only a superseded bundle cites is not marked and is placed by its own
-family (open: whether it stays public).
+family no pattern matches is still refused. A row cited by a superseded bundle stays public: a
+verifier follows `prev` back to the first bundle and needs each predecessor and the records it cites (ruled
+2026-11-30). Which bundles are held and of the lineage is the store's reading of the trust root: the audience lane
+does not read it.
 
-Reference: `audience.py` rule 6 (`bundle`), six cases (`BUNDLE_CASES`), `check_bundle`, and three planted breaks
+Reference: `audience.py` rule 6 (`bundle`), seven cases (`BUNDLE_CASES`), `check_bundle`, and three planted breaks
 (`bundle_cite_unread`, `bundle_cite_after_cell`, `bundle_kept`); the fixture's new `bundle` member. Crate:
 `tests/audience.rs` reads `bundle_cited` and checks `bundle_placed` (`bundle_is_commons`); three plants.
 

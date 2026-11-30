@@ -24,15 +24,18 @@
 //!   presents the revoked key's record's, or [`KeyRoom::RecordNotHeld`] ([`Refusal::FollowsNotHeld`] until it is
 //!   held). A row presenting none (the default) is placed by its scope, as before 0.5.3.
 //! * **A genesis bundle and what it cites** (0.5.3; CC 5.4.6: "The holders' key records and the roster version that
-//!   seats them are public rows of this set"). A bundle is no row: [`bundle_placed`], the commons. A row a held
-//!   bundle in force cites, marked by its caller ([`AudienceRow::cited_by_bundle`]), is placed at the commons ahead
-//!   of its family's cell; a family no pattern matches is still refused. Which bundle is in force is the caller's.
+//!   seats them are public rows of this set"). A bundle is no row: [`bundle_placed`], the commons. A row any held
+//!   bundle of the lineage cites, the one in force or a superseded one, marked by its caller
+//!   ([`AudienceRow::cited_by_bundle`]), is placed at the commons ahead of its family's cell; a family no pattern
+//!   matches is still refused. Which bundles are held is the caller's.
 //! * **Audience.** Every audience holds the signer and the keys the row names. Self_collective: the signer's own
 //!   keys. Targeted: the room's roster; a row there may name only keys that were members at its own head
 //!   ([`Joins::at_head`]; [`Refusal::NamedOutsideAudience`]), so its placement never changes with a later removal
-//!   or admission, and names its room ([`Refusal::NoRoom`]). The keys a seat offer or unseat over the room seats or
-//!   removes ([`seats_of`], derived from the row, never stated) are always within its audience, ahead of that rule:
-//!   a pending admission names its joiner, a removal its removed key. The roster is the roster as it stands (CC 5.2:
+//!   or admission, and names its room ([`Refusal::NoRoom`]). The check reads the parties a row names, never its
+//!   producer: its signer is not held to it (CC 2.1: a targeted row "names its own producer in `attested_key_id`
+//!   and the party it is about in `subject_key_ids`"; ruled 2026-11-30), so a room key's own record is placed in
+//!   its room. The keys a seat offer or unseat over the room seats or removes ([`seats_of`], derived from the row,
+//!   never stated) are always within its audience, ahead of that rule: a pending admission names its joiner, a removal its removed key. The roster is the roster as it stands (CC 5.2:
 //!   a member removed later is owed nothing further; one admitted later is owed the older rows too, sealed by keys
 //!   it lacks: see below). Commons: everyone. Addressed: the keys it names.
 //! * **Copy** ([`audiences`], [`carried`]: the Constitution's proposal c). Carriage is of rows: a room row is
@@ -349,12 +352,13 @@ pub trait AudienceRow {
     fn key_room(&self) -> Option<KeyRoom<'_, Self::Id>> {
         None
     }
-    /// The row is cited by a genesis bundle in force that the store holds: in the bundle's `refs.also.cites`, which
-    /// holds each holder's and each seat's key record, each named transparency service's, and each seat's binding
-    /// (CC 2.6.1.4's bundle table). Such a row is served to anyone (CC 5.4.6), so [`place`] answers the commons for
-    /// it ahead of its family's cell, its scope and its [`AudienceRow::key_room`]. Which bundle is in force is the
-    /// trust root's reading and the store's: this module reads only the mark. `false` (the default): every answer
-    /// as before 0.5.3.
+    /// The row is cited by any genesis bundle of the lineage that the store holds, the one in force or a superseded
+    /// one (a verifier follows `prev` back to the first bundle and needs each predecessor and the records it cites;
+    /// ruled 2026-11-30): in the bundle's `refs.also.cites`, which holds each holder's and each seat's key record,
+    /// each named transparency service's, and each seat's binding (CC 2.6.1.4's bundle table). Such a row is served
+    /// to anyone (CC 5.4.6), so [`place`] answers the commons for it ahead of its family's cell, its scope and its
+    /// [`AudienceRow::key_room`]. Which bundles are held and of the lineage is the trust root's reading and the
+    /// store's: this module reads only the mark. `false` (the default): every answer as before 0.5.3.
     fn cited_by_bundle(&self) -> bool {
         false
     }
@@ -477,7 +481,7 @@ pub fn place_in<R: AudienceRow>(
         FamilyMatch::None => return Placed::Refused(Refusal::FamilyUnknown),
         FamilyMatch::Tie => return Placed::Refused(Refusal::FamilyAmbiguous),
     };
-    // a row a held genesis bundle in force cites is served to anyone (CC 5.4.6), ahead of its family's cell
+    // a row a held genesis bundle of the lineage cites is served to anyone (CC 5.4.6), ahead of its family's cell
     if r.cited_by_bundle() {
         return bundle_placed();
     }
@@ -522,7 +526,10 @@ pub fn place_in<R: AudienceRow>(
             // an outsider: only such keys pass
             let duty = DUTY_SEAT_FAMILIES.contains(&fam);
             let seats: Vec<&R::Key> = seats_of(r).iter().filter(|k| !duty || within.contains(*k)).collect();
-            if !r.named().iter().all(|k| within.contains(k) || seats.contains(&k)) {
+            // the check reads the parties a row names, never its producer: the signer is in every audience already,
+            // and need not be a member at the row's head (CC 2.1; a room key's own record, CC 3.1.3.2)
+            let signer = r.signer();
+            if !r.named().iter().all(|k| k == signer || within.contains(k) || seats.contains(&k)) {
                 return Placed::Refused(Refusal::NamedOutsideAudience);
             }
             keys.extend(seats.into_iter().cloned());
