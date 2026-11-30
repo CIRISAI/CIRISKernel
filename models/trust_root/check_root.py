@@ -703,6 +703,22 @@ CASES += [
      [GEN, GSB1], (), (GSRV,), RD(anchor="g", acks=("b1",)),
      {"concluded": {"b1": T}, "heads": ("b1",), "holders": set(H3), "seats": {"c1"}, "grant": {"gs": (True, None)}}),
 ]
+# the genesis's pre-signed halts (the real package: one accord:invoke:constitutional row per holder, signed under the
+# key the genesis seats it at, naming no bundle; its instants, iat and valid_until, are read by no root rule)
+GHALTS = (HALT("hA", "h1"), HALT("hB", "h2"), HALT("hC", "h3"))
+GHOK = {h["id"]: (True, None) for h in GHALTS}
+CASES += [
+    ("ceremony", "(viii) the genesis's three pre-signed halts: for a reader anchored at g each fires on its one holder's "
+                 "row (no count)", [GEN], (), GHALTS, RD(anchor="g"), {"heads": ("g",), "halt": GHOK}),
+    ("ceremony", "and for a reader that acknowledged the successor b1 (holders unchanged): each still fires",
+     [GEN, GSB1], (), GHALTS, RD(anchor="g", acks=("b1",)), {"heads": ("b1",), "halt": GHOK}),
+    ("ceremony", "a halt signed by a key that is no holder (the seat c1's, a stranger's): halt_signer_not_in_force",
+     [GEN], (), (HALT("hc", "c1"), HALT("hx", "X")), RD(anchor="g"),
+     {"halt": {"hc": (False, "halt_signer_not_in_force"), "hx": (False, "halt_signer_not_in_force")}}),
+    ("ceremony", "a halt whose holder key is revoked with no bound: the key leaves the live holders, and its pre-signed "
+                 "halt no longer fires (the others still do)", [GEN], (RV("h1"),), GHALTS, RD(anchor="g"),
+     {"halt": {"hA": (False, "halt_signer_not_in_force"), "hB": (True, None), "hC": (True, None)}}),
+]
 # 0.5.1, no order asked of a store: a recovery whose new key does not sort into the old key's slot, presented sorted;
 # its seats in another order; a settler stating its sibling's holders, seats and commitments in other orders
 B0S = B("b0", F, 0, H3, seats=("n1", "n2"))
