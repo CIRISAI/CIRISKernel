@@ -430,13 +430,13 @@ CASES = [
            remove("v2", "D", ("A", "B", "C"), ("aE",)), admit("tk", "Z", ("A", "C", "D", "E"), ("aE",))], None,
      {"tk": T, "v1": T, "v2": T}, {"member": set("ABCDEZ")}, set()),
     (R5, "item 13 (b), the settled pair: the two contested removals of the room of five, and an act at their two "
-         "heads (Z admitted by A, B, C and E, four of five, C's voice needed): the contested rows never reach it, and "
-         "it stands", TP5 + [admit("tk", "Z", ("A", "B", "C", "E"), ("v1", "v2"))], None,
+         "heads (Z admitted by A, B and C, three of five under the room's majority, C's voice needed): the contested "
+         "rows never reach it, and it stands", TP5 + [admit("tk", "Z", ("A", "B", "C"), ("v1", "v2"))], None,
      {"tk": T, "v1": T, "v2": T}, {"member": set("ABCDEZ")}, set()),
     (R5, "item 13 (b), the settled pair: a count naming both (s, by A, B, D and E) settles it by removing C; the same "
          "act, concurrent with s and at s's own heads, is judged by s like any other act: C's voice is not in force "
          "from those heads on, and the act falls: C is out, Z is not seated",
-     TP5 + [SP5, admit("tk", "Z", ("A", "B", "C", "E"), ("v1", "v2"))], None,
+     TP5 + [SP5, admit("tk", "Z", ("A", "B", "C"), ("v1", "v2"))], None,
      {"tk": T, "v1": T, "v2": T, "s": T}, {"member": set("ABDE")}, set()),
     (R5, "item 13 (b), the settled pair: an act with the settling removal in its past (Z admitted by A, B, D and E at "
          "s): it stands", TP5 + [SP5, admit("tk", "Z", ("A", "B", "D", "E"), ("s",))], None,
@@ -511,8 +511,11 @@ CASES = [
     # ---- acceptances: the members at the heads, plus each seat placed by an offer in the heads' past whose holder's
     # own acceptance of it is in the counted row's own past (the ruling of 2026-11-26, (a)) ---------------------------
     (AC, "an invitation accepted, and a count by three at the invitation naming the acceptance: N counts, and three of "
-         "five is short of two thirds",
-     WN + [ACN, invite("aP", "P", ("A", "B", "C"), ("oN",), ("acN",))], None, {"oN": T, "acN": T, "aP": F},
+         "five meet the room's protocol (majority; its word, community_invite, is no input: the rulings of 2026-11-30)",
+     WN + [ACN, invite("aP", "P", ("A", "B", "C"), ("oN",), ("acN",))], None, {"oN": T, "acN": T, "aP": T},
+     {"member": FOUR | {"N"}}, set()),
+    (AC, "and by two of the five: short of a majority",
+     WN + [ACN, invite("aP", "P", ("A", "B"), ("oN",), ("acN",))], None, {"oN": T, "acN": T, "aP": F},
      {"member": FOUR | {"N"}}, set()),
     (AC, "the same count by four of the five: met",
      WN + [ACN, invite("aP", "P", ("A", "B", "C", "D"), ("oN",), ("acN",))], None, {"aP": T}, {"member": FOUR | {"N"}}, set()),
@@ -536,6 +539,11 @@ CASES = [
          "ended there and completes nothing, three of four",
      WN + [ACN, ST.withdraw("wo", "A", "oN", ("acN",)), invite("aP", "P", ("A", "B", "C"), ("oN",), ("wo",))], None,
      {"aP": T}, {}, set()),
+    # (under the room's majority three of four and three of five both admit; so the voice N would have decides)
+    (AC, "(2') the same, the count signed by A, B and N: the ended offer completes nothing in the count's past, so N "
+         "is no voice there, A and B are two of four, short of a majority: nothing (were N seated, three of five)",
+     WN + [ACN, ST.withdraw("wo", "A", "oN", ("acN",)), invite("aP", "P", ("A", "B", "N"), ("oN",), ("wo",))], None,
+     {"aP": F}, {}, set()),
     (AC, "(4) a cosignature by N of the invitation is no acceptance: N is not seated and does not count, three of four",
      WN + [ST.R("csN", "cosign", "N", ("oN",), of="oN"), invite("aP", "P", ("A", "B", "C"), ("oN",), ("csN",))], None,
      {"aP": T}, {"member": FOUR}, set()),
@@ -605,6 +613,16 @@ CASES = [
          "removal, a merge of both lines naming xd, reads its count without it",
      lprime(("A", "B"), ("A", "B", "C", "D")) + [dict(QR("xa", "A", ("C", "D", "E", "F", "G"), ("xd", "aG")), policy="majority")], None, {"xa": T},
      {"member": frozenset("BCDEFG")}, {"dc", "xd"}),
+    # the rescue (the head rules, ruled 2026-11-30): a row naming a void change as a head is void with it unless a
+    # voice of it never voiced a self-forked change, signed only one side, and was a member at its heads; it then
+    # counts without the void change. Naming both lines is not enough
+    (SF, "the rescue: an admission of Z naming xd and aG (both lines) signed by A and B alone, both voices of the "
+         "self-forked xd: no rescuing voice, void with xd (Z not seated), though the quorum's two signed it",
+     lprime(("A", "B"), ("A", "B", "C", "D")) + [QA("mz", "Z", ("A", "B"), ("xd", "aG"))], None, {"mz": T},
+     {"member": frozenset("ABCDEFG")}, {"dc", "xd", "mz"}),
+    (SF, "and with C, a member at aG who signed only the honest line, it is rescued and counts without xd: Z seated",
+     lprime(("A", "B"), ("A", "B", "C", "D")) + [QA("mz", "Z", ("A", "B", "C"), ("xd", "aG"))], None, {"mz": T},
+     {"member": frozenset("ABCDEFGZ")}, {"dc", "xd"}),
     (SF, "S'' against itself: A and B sign two chains at g, each first row behind the other's second; no single-chain "
          "member on either side: both are kept, and A, B and C admitting Z at both tips is a count over the fold",
      [G, admit("q1", "D", ("A", "B"), ("g",)), admit("q2", "X", ("A", "B"), ("g",)), admit("q1b", "E", ("A", "B", "D"), ("q1",)),
@@ -899,7 +917,8 @@ PLANTS = (("count_heads_unread", ST.MUT), ("all_heads_read", ST.MUT), ("head_any
           ("acceptance_unread", ST.MUT), ("acceptance_ends_unread", ST.MUT),
           ("lone_offer_unread", ST.MUT), ("lone_offer_same_scope", ST.MUT), ("fold_acceptance_unread", ST.MUT),
           ("heads_not_antichain", ST.MUT), ("window_opener_old_head", ST.MUT), ("lone_offer_self_path", ST.MUT),
-          ("self_fork_unread", ST.MUT), ("t_unread", ST.MUT), ("fork_by_depth", ST.MUT), ("meet_tips", ST.MUT),
+          ("self_fork_unread", ST.MUT), ("t_unread", ST.MUT), ("rescue_unread", ST.MUT), ("rescue_by_merge", ST.MUT),
+          ("rescue_reads_void_seats", ST.MUT), ("fork_by_depth", ST.MUT), ("meet_tips", ST.MUT),
           ("regime_before_change", ST.MUT), ("reader_exclusion_unread", ST.MUT),           ("ack_unvoids", CP.MUT), ("void_cuts_in_roster", ST.MUT),
           ("t_counts_beneficiary", ST.MUT), ("ack_self_fork_unread", CP.MUT), ("t_counts_posts", ST.MUT), ("t_counts_sided_seat", ST.MUT),
           ("t_strict_standing", ST.MUT), ("regime_protocol_only", ST.MUT))

@@ -15,6 +15,7 @@ a signer's claim by what its rows name (the rule's cases and every order of seve
 a view of a store with cycles of names, against what kept keeps
 a weighted count with a further voice
 act_of and policy_for against check_acts.py
+an identity occurrence's placement over its bindings (audience.py)
 an infrastructure room's liveness against check_acts.py
 an infrastructure room's recovery widening against check_acts.py
 audience cases, the copy rule among them (audience.py)

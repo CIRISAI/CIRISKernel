@@ -221,8 +221,9 @@ R74_CASES = [
      BASE + [REC1, RV1, admit_z(("p1b", "p2", "p3"), ("rv",))], "az", False, RULE),
     ("KP6: and p1's own signature is no voice though p1 is still a member", BASE + [REC1, RV1, admit_z(("p1", "p2", "p3"), ("rv",))],
      "az", False, RULE),
-    ("KP5: the room's agent key, also a key of m1's roster, never speaks for m1: AG, m2, m3, m4 are three of five",
-     CR.PV + [SM, AAG, admit_cr("ay", ("AG", "m2", "m3", "m4"), ("Sm1", "aAG"))], "ay", False, CR.RULE),
+    ("KP5: the room's agent key, also a key of m1's roster, never speaks for m1: AG, m2, m3 are two of five (were AG "
+     "m1's voice, three of five, a majority of the room's protocol)",
+     CR.PV + [SM, AAG, admit_cr("ay", ("AG", "m2", "m3"), ("Sm1", "aAG"))], "ay", False, CR.RULE),
     ("KP5: m1 itself with m2, m3, m4 admits", CR.PV + [admit_cr("ay", ("m1", "m2", "m3", "m4"), ())], "ay", True, CR.RULE),
     ("KP1: the lift's objections: the remover's device is the remover, so m1b, m2, m3 are two of the others, short",
      lift_with(("m1b", "m2", "m3")), "rs", False, CR.RULE),

@@ -78,6 +78,19 @@ The rules.
    binding, CC 2.6.1.4's bundle table) is marked by its caller (`bundle_cited`, False by default) and placed at the
    commons ahead of its family's cell, its scope and its key_room; a family no pattern matches is still refused.
    Which bundles are held and of the lineage is the trust root's reading, the caller's: this lane does not read it.
+7. AN IDENTITY OCCURRENCE FOLLOWS ITS BINDINGS (0.5.4; CC 5.4.6, rc23 part_5:1115: "An identity occurrence is placed at
+   the cohorts its owner's bindings are placed at ... That is `self`, each group the owner re-signed the binding at,
+   ... and `federation` where the owner announced the node"; "A seat in a room places no device there"; ruled
+   2026-11-30). place_occurrence(owner, ...): a SET of cohorts, `place` unchanged. `owner` is the caller's: UNOWNED
+   (the node is KNOWN to have no owner: the commons), or the live owner-binding ROWS it holds (by the seat lane's one
+   owner reading; for a node's own occurrence, the bindings of that node key; for a person's own occurrence, the
+   bindings of every node that person owns). Each binding is placed by `place`, so by the scope it STATES (an owner
+   binding has no addressed placement: one held only from a contact envelope is not passed). A binding refused or
+   undecided contributes nothing and is reported in `left_out` (what to fetch or why), never widening or blocking the
+   answer; an empty set is "no placement known", served to no one, never the commons. A seat in a room places no
+   device there: only bindings place, and the copy rule does not carry an occurrence (`audiences` is unchanged; the
+   caller serves the set). A binding at `self` is the OWNER's self (ruled 2026-11-30): the binding's author's person's
+   keys and every node that person's keys own (owner_self), the node keys from the caller (`nodes`, seat.nodes_of).
 
 Rows: `id`, `family`, `scope` (a cohort scope word, or "addressed"), `room` (the room or family a targeted row is
 in; None elsewhere), `key_room` (on a key row, as rule 5; absent elsewhere), `bundle_cited` (rule 6; absent is False), `signer`, `named` (the keys it names: attested, subjects, for_key_id), `kind`, `obj`, `to` (on
@@ -377,8 +390,17 @@ def place(row, roster, person, joins=NO_JOINS, families=None):
     # the check reads the parties a row names, never its producer (CC 2.1: a targeted row "names its own producer in
     # attested_key_id and the party it is about in subject_key_ids"; the ruling of 2026-11-30): the signer is in
     # every audience already, and a producer need not be a member at the row's head (a room key's own record).
-    # MUTATION producer_checked: the signer held to named_within too
-    parties = named - me if "producer_checked" not in MUT else named
+    # The producer is outside the check whether it is written as the signing key or as that key's person (ruled
+    # 2026-11-30): the person the signer counts as (person.voice, the seat model's one persons function) is not read.
+    # MUTATIONS producer_checked: the producer (key and person) held to named_within; producer_person_checked: its
+    # person held to it
+    producer = me
+    p = person.voice(row["signer"])
+    if p is not None and "producer_person_checked" not in MUT:
+        producer = producer | {p}
+    if "producer_checked" in MUT:
+        producer = frozenset()
+    parties = named - producer
     if at is None and parties - seats_of(row):
         raise ValueError("audience: the members at %s's own head are the caller's (joins['at_head'])" % row["id"])
     within = members if "named_within_current" in MUT else frozenset(at or ())
@@ -519,6 +541,67 @@ def audiences(rows, roster, person, joins=NO_JOINS):
                 grown = _union(out[i][2], add)
                 if grown != out[i][2]:
                     out[i] = ("placed", out[i][1], grown); changed = True
+    return out
+
+
+UNOWNED = "unowned"
+
+
+NO_NODES = lambda k: frozenset()
+
+
+def owner_self(o, person, nodes):
+    """The OWNER's self (ruled 2026-11-30; CC 5.4.6: "It is the self cohort over the owner-binding graph that decides
+    who reaches the unannounced remainder"): the owner key, its person's live keys (person.keys of person.voice), and
+    every node key any of those keys owns (`nodes`, the caller's: seat.nodes_of per key). MUTATIONS
+    occ_owner_person_unread: the person's keys not read; occ_owner_nodes_unread: the owned nodes not read."""
+    keys = {o}
+    p = person.voice(o)
+    if p is not None and "occ_owner_person_unread" not in MUT:
+        keys |= set(person.keys(p))
+    if "occ_owner_nodes_unread" not in MUT:
+        for k in list(keys):
+            keys |= set(nodes(k))
+    return frozenset(keys)
+
+
+def place_occurrence(owner, roster, person, joins=NO_JOINS, families=None, nodes=NO_NODES):
+    """Rule 7. `owner`: UNOWNED, or the list of live owner-binding rows the caller holds for the occurrence. A binding
+    placed at `self` is the OWNER's self: its audience is `place`'s widened by owner_self of the binding's author
+    (`binding_owner`, the key of the owner's statement; the node key signs the row, but its party at self is its
+    author), where the caller presents it; where not, `place`'s answer (narrower, never wider). Answer:
+    ("unowned",) for a node known unowned (the commons), else ("cohorts", the set of (placement, audience) the placed
+    bindings give, the bindings left out as a sorted list of [binding id, its answer]). MUTATIONS occ_unowned_by_empty:
+    no binding held read as unowned; occ_left_out_widens: a binding left out makes the set the commons;
+    occ_any_row: a row of any family places the occurrence."""
+    if owner == UNOWNED or ("occ_unowned_by_empty" in MUT and not owner):
+        return ("unowned",)
+    cohorts, left = set(), []
+    for b in owner:
+        if not is_owner_binding(b) and "occ_any_row" not in MUT:
+            left.append([b["id"], ["refused", "placement_not_allowed"]])
+            continue
+        a = place(b, roster, person, joins, families)
+        if a[0] == "placed" and a[1] == "self_collective" and b.get("binding_owner") is not None \
+                and "occ_owner_unread" not in MUT:
+            a = ("placed", a[1], a[2] | owner_self(b["binding_owner"], person, nodes))
+        if a[0] == "placed":
+            cohorts.add((a[1], a[2]))
+        else:
+            left.append([b["id"], list(a)])
+    if left and "occ_left_out_widens" in MUT:
+        cohorts.add(("commons", EVERYONE))
+    return ("cohorts", frozenset(cohorts), sorted(left))
+
+
+def occurrence_served(a):
+    """Who an occurrence's answer is served to: everyone where unowned, else the union of its cohorts' audiences (none
+    where no placement is known)."""
+    if a[0] == "unowned":
+        return EVERYONE
+    out = frozenset()
+    for _, aud in a[1]:
+        out = _union(out, aud)
     return out
 
 

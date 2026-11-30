@@ -1,5 +1,211 @@
 # Changelog — ciris-kernel
 
+## [0.5.4]
+
+**What 0.5.4 is.** A point release with two things the 62 wave needs. (1) Another node's route row gains a placement,
+so routes replicate past the hello: an identity occurrence that states no scope follows its owner's bindings, as a
+set of cohorts (`audience::place_occurrence`). (2) The seat lane's counts are brought to the text: an enact fraction
+is met by STRICTLY MORE than the fraction (it was read as at least, in every 0.5.x before this), a counted community
+admission or removal is counted under the room's declared protocol whatever word its row states, a roster merge
+likewise, and the floor of two voices on a community's removal no longer depends on a table cell. The Constitution
+pin stays `v1.0-rc23-pre2`. Rulings of 2026-11-30.
+
+**Answers that move, all in the seat lane, and why.** Checked against a prediction before the fixtures were
+regenerated. A majority admission that states `community_invite` now concludes (`seat.json` scenarios 39, 40, 159,
+160, 161, 183, 517; `roster_change.json` case 12): three of five, where two thirds needed four. A record change by
+two of three no longer concludes (strictly more than two thirds of three is three). A majority merge now concludes
+(five `roster_merge.json` cases, restated so each still tests what it was written for). One made-up instance in
+`tables.json` where one member removed another under a one-voice rule concludes nothing. No audience, key, consent,
+content, window, route, epoch or root answer moves. **A store that kept answers computed by an earlier 0.5.x over a
+room whose roster is a multiple of three, or over a community admission counted at two thirds, should re-read them.**
+
+**A row built on a void change is void with it, unless rescued** (the head rules, ruled 2026-11-30: "A row built on a
+void change is void with it. It is rescued where a voice of it never voiced a self-forked change, signed only one
+side, and was a member at its heads"; "naming a void change as a head adopts nothing"). S'' (`void_changes`) kept a
+row naming a void change as a head where it named the other line too (a merge of both lines); the reference's line
+settle (`checkpoint.settle`) held such a row void unless it was a roster merge. The two now read one rule, the
+rescue: a counted change naming a void change (or one built on it) is void with it unless a counted voice of it, a
+member at its heads read without the void change (of the body the row counts), never voiced a self-forked change and
+signed only one side of the fork; a rescued change counts without the void change. A roster merge is still judged
+on each tip by its own count. Crate: `void_changes_in`'s built-on closure; reference: `seat.rescued_changes`,
+`roster_rescued`, and `checkpoint.settle`'s exemption of the rescued.
+- Answers: `seat.json` two scenarios (a reader's live seats, stale rows and tips: a change naming both lines with a
+  rescuing voice counts, and the change built on it). No other fixture answer moves.
+- Cases: two in `check_count_heads.py` (a change naming both lines signed only by voices of the self-forked change
+  is void; with one rescuing voice it counts). Plants: `rescue_unread`, `rescue_by_merge`,
+  `rescue_reads_void_seats` in the reference; two in the crate.
+
+**Finality by acknowledgement takes no word** (CC 2.7.3, 2.7.5 "settled", 2.7.7 rule 6: "once n − t + 1 of the n
+members there have given receipts, where t can cut it"; ruled 2026-11-30). `seat::final_by_ack` read t from the
+policy the row STATES (`policy()`): a counted widening stating `community_invite` took two thirds' t, one stating
+`cosigned_act` or nothing was never final, and a removal under `community_remove` never final. t is now the count
+that can cut the act, read from the policy in force, the one its count reads (private `cut_threshold`, over
+`policy_in_force`): the room's protocol for a counted roster change (majority of five: t = 3, final at three clean
+receipts; unanimous of five: t = 5, final at one), a fraction strictly where it is strict, a quorum the record
+declares its m, never fewer than two in a community; n is the members at the act's heads, less the key a recall or a
+removal under the protocol removes. Never final, as before or now stated: a weighted count, a declared need a row
+states itself, a duty holders', a lift's and a ranked count.
+- Answers: none in the fixtures as restated. `check_key_view.py`'s x (four of seven under the room's majority) needs
+  four clean receipts now (t = 4) where it needed three (t = 5, two thirds): the final cases carry a fourth receipt
+  (E's), and each case where a receipt is not clean keeps that receipt deciding (three clean of the four needed).
+- Plants: `final_reads_stated` in the reference (`check_key_view.py`); one in the crate.
+
+**Enact is strictly more than the fraction** (CC 4.5.13: "Enact is met by strictly more than its fraction of the
+base"; the table's `comparison` cell `more_than` on every row and its decider, `enact_votes = n * base // d + 1`,
+which the 819 pinned vectors carry). `tables::law_from_tables` read a fraction n/d other than 1/2 as
+`Policy::AtLeast(n, d)`: two thirds of three met by two, of six by four. It is now `Policy::Strict(n, d)` for n < d
+(three of three, five of six); n/n stays `AtLeast(n, n)`, the whole set (the decider's `votes()` reads n >= d as the
+base). The families: `default_content`, `default_standing`, `default_irreversible`, `community_invite` (2/3);
+`affiliation_member_action` and `custodian_replace` (2/2) keep every member. The window lane already read the
+comparison cell. `Policy::Strict` is never met over an empty base (as `AtLeast`), in `seat::met` and in a window's
+strict thresholds (reference: `seat.met`, `window.py`).
+- Answers (after the stated word is no input, above): `seat.json` one scenario (a change of the record by two of
+  three under `cosigned_act&default_standing` no longer concludes, and what named it); no other fixture answer moves.
+  `check_acts.py`: tips A1 restated (its change of the record, by two of three, concludes nothing now; G's admission
+  naming it neither), and two cases added (four of six change nothing; five of six do).
+- Plants: `enact_at_least` in the reference; one in the crate. The empty-base guard has no plant: in the seat lane
+  the voices are members, so no case can tell it.
+
+**A stated word is no input on a counted widening** (the rulings of 2026-11-30, CC 3.1.3.2 "The rule", CC 4.5.13). A
+counted admission of a `member` or `agent` seat over a community (not a merge, no window landing) is counted under
+`cosigned_act`, the room's declared protocol, whichever listed word it states: a stated `community_invite` no longer
+counts it as two thirds of the roster. A word the act may not take still concludes nothing; with no acts table
+(`SeatLaw::acts` `None`) the row's own word is read, as before.
+- Answers (`count_shape_moves.py base` against the fixtures at bcb9a08): `seat.json` nine scenarios, `roster_change.json`
+  two cases, `roster_merge.json` one; every one is an admission in a majority room that now concludes (three of five,
+  four of seven), or a reader's fold that now seats the member it admits. In the reference's checks the cases that
+  pinned the old reading are restated: `check_acts.py` (a stated `community_invite`, three of five, now admits),
+  `check_count_heads.py` (an invitation counted by three of five now counts; the settled pair's act is by three of
+  five, C's voice still needed; a new case, two of five, short), `check_key_person.py` (KP5: AG, m2, m3 are two of
+  five), `check_roster_merge.py` and `check_roster_change.py` (the cheap tip: H is seated in a reader's fold before
+  the merge).
+- Plants: `stated_word_read` in the reference; one in the crate. `body_from_row`'s case is an accord's standing act
+  now (the admission it used is read under the protocol, whose body `protocol_part` checks).
+
+**A roster merge is counted under the room's protocol** (CC 3.1.3 `group:roster`: a roster version is "cosigned
+under the group's consensus_protocol"; ruled 2026-11-30). A merge states no policy; each named tip counted it as
+`community_invite` (at least two thirds of that tip's members) and now counts it as `cosigned_act`, the room's
+declared protocol at that tip. An infrastructure room's merge is its founders' amendment, as before.
+- Answers: five `roster_merge.json` cases read differently under a majority room (`check_roster_merge.py`): one
+  side's merge of five of nine, a cheap faction of five of the honest tip's eight, and three tips each signed by five
+  of eight now conclude. Their rows are rewritten so each case keeps what it pins (a side short of the protocol's
+  count is refused: four of nine; four of eight), and three cases are added for the protocol's reading (the old rows,
+  now concluding). No other fixture answer moves (`roster_change.json` reads only cases whose merges all sign).
+- Plants: `merge_two_thirds` in the reference (caught), one in the crate.
+
+**The floor of two on a community's removal, whatever the law states** (CC 4.5.13: "In a community the floor is
+never fewer than two voices ... one voice never decides who is in a room, whatever the size"; CC 3.1.3.2: "A removal
+has no such second voice, so one signature never removes"). A counted removal of a roster seat over a community
+took `SeatLaw::removal_floor` voices besides the member removed, and a law with no such cell (`SeatLaw::default()`,
+`tables::seat_law_text` alone, a hand-built law) read 0: one member alone removed the other from a room of two under
+`majority` (the base less the member removed is one, and one of one is a majority). Now:
+- the floor is `removal_floor`, never fewer than the new `seat::COMMUNITY_FLOOR` (2);
+- new `seat::removal_floor_met(&GroupCount, floor)`: the floor the seat rule reads before the count `group_count`
+  answers. A caller answering a community's removal from a resolved roster with `group_count` (persist) asks both;
+  `group_count` alone is the count, not the floor (its contract says so now);
+- with no acts table (`SeatLaw::acts` `None`), a removal of a roster seat over a community under a policy the row
+  states takes the same floor (before: none; a removal stating a one-voice policy removed on one signature).
+- A family has no floor, as before (ruled 2026-11-30): `founder_only` is a family's protocol, and what binds a
+  family under every protocol is the other half, an admission is two consents (`founder_only` included).
+- Answers: one fixture answer moves, `tables.json` `rosters[0]` (check_rosters' made-up instance, a room of three
+  where C alone removes A under a one-voice rule: it concluded, and now concludes nothing). No other fixture answer
+  moves (`count_shape_moves.py base` over every fixture it reads). With the law's cell at 2 (every fixture law,
+  `tables::law_from_tables`) nothing changes for a bound law.
+- Cases: seven `acts.json` `conclude` cases (three with no acts table; four read with `removal_floor` 0, which
+  `tests/acts.rs` now applies per case). `check_rosters.py`'s made-up instance now violates the invariant only with
+  the seat's floor switched off, and a second line records that the seat refuses it (`roster_expected.tsv`); its
+  `no_floor` mutation switches the seat's floor off too. Plants: `removal_floor_cell_only`,
+  `unbound_removal_floor_unread` in the reference; two in the crate.
+
+**A community admission's word from its shape** (the ruling of 2026-11-30, CC 3.1.3.2 "The rule", CC 4.5.13: "counted
+under its declared consensus_protocol and under no other fraction ... The count that enacts it is the protocol's"). The
+acts table gives `admit member|agent community` the choice `row` over `cosigned_act|community_invite`; "row" is the
+row's shape, and no store states a word. A counted admission of a `member` or `agent` seat over a community (not a
+merge, no window landing) that states no word is now counted under `cosigned_act`, the room's declared protocol;
+before, it concluded nothing. A row stating a listed word is read as before (a stated `community_invite` on a counted
+row is still counted as two thirds of the roster, see the limits). An affiliation's `row` acts still state their word.
+In the crate, `seat::policy_in_force` reads a private `shape_word`; in the reference, `seat.shape_word`.
+- Answers: none of the fixtures' answers moves (no fixture states no word on a counted community admission that the
+  protocol would conclude; `count_shape_moves.py` reads every one). Six cases are added to `acts.json` (`conclude`)
+  from `check_acts.py`, and one planted break each in the reference (`row_word_required`) and the crate.
+- Limits: the window path (a member's proposal, the invitee's acceptance, the 72-hour window, a `window:landed`) is
+  not built, so no row takes `community_invite` by its shape. The Constitution has not settled one cell: the table
+  gives `community_invite` an enact of 2/3 of the standing roster while CC 3.1.3.2 says the enacting count is the
+  protocol's; it bites only on the window path's early landing, which is left as it is. The fixtures and models
+  still state `community_invite` on counted offers (seat.json about 1358 rows); by the ruling they should state
+  `cosigned_act`; that restatement is not made here (its answer moves are counted, not regenerated).
+
+**Added: an identity occurrence follows its bindings** (CC 5.4.6, rc23 `part_5_transport_substrate.md:1115`: "An
+identity occurrence is placed at the cohorts its owner's bindings are placed at. That is `self`, each group the owner
+re-signed the binding at, ... and `federation` where the owner announced the node"; "A person's own occurrences are
+placed wherever a binding of any node that person owns is placed"; "A seat in a room places no device there"; the
+Constitution's rulings of 2026-11-30). 0.5.3 refused an occurrence that states no scope, so another node's route row
+did not replicate past the hello. Additive: `place`, `audiences` and every existing answer are unchanged (the fixture's
+members before this release are byte-for-byte the same; it gains `occurrence`).
+- `audience::place_occurrence(owner, roster, person, joins)` (and `place_occurrence_in` over another table) returns
+  `OccurrencePlaced`: `Unowned` (the commons) where the caller passes `OccurrenceOwner::Unowned`, a node KNOWN to have
+  no owner; else `Cohorts { cohorts, left_out }`, the set of (placement, audience) the bindings passed give
+  (`OccurrenceOwner::Bindings`: the live owner-binding rows, by the seat lane's owner reading), each placed by `place`
+  under its stated scope. `OccurrencePlaced::served` is the union.
+- A binding refused or undecided contributes nothing; it is listed in `left_out` with its own answer (what to fetch or
+  decide) and never widens or blocks the set. An empty set is no placement known, served to no one, never the commons.
+- An owner binding has no addressed placement (it states one of the seven cohort scopes and carries no `for_key_id`;
+  the ownership cell is unchanged): a binding held only because it arrived sealed in a contact request or acceptance
+  is carriage, placed nowhere for serving, and the caller does not pass it (ADOPTING).
+- By whose occurrence it is, the caller chooses the bindings: a node's own occurrence (its route row), the bindings of
+  that node key; a person's own occurrence, the bindings of every node the person owns. The copy rule does not carry
+  an occurrence: a row naming it in a room would place a device there.
+
+Reference: `audience.py` rule 7 (`place_occurrence`, `owner_self`, `occurrence_served`), fourteen cases
+(`OCCURRENCE`, one over a synthetic table where the ownership cell is undecided, and `OWNER_SELF`) and six planted
+breaks in `check_audience.py` (`occ_unowned_by_empty`, `occ_left_out_widens`, `occ_any_row`, `occ_owner_unread`,
+`occ_owner_person_unread`, `occ_owner_nodes_unread`). Crate: `tests/audience.rs` `occurrence_follows_bindings`
+(conformance run "an identity occurrence's placement over its bindings"), six plants.
+
+- A binding at `self` is the OWNER's self (ruled 2026-11-30; CC 5.4.6, `part_5_transport_substrate.md:1123`: "It is
+  the `self` cohort over the owner-binding graph that decides who reaches the unannounced remainder"). The node key
+  signs the binding, but its party at `self` is its author, the owner. `AudienceRow::binding_owner` (new, default
+  `None`) presents the owner's statement's key; `place_occurrence` takes `nodes` (the node keys a key owns, from
+  `seat::nodes_of`) and widens a binding placed at `self` to `audience::owner_self`: the owner, its person's live
+  keys, and every node any of them owns. Where no author is presented the binding keeps `place`'s audience
+  (narrower). `place` is unchanged: for every other row at `self` the author is the signer, and the node set stays
+  the store's composition (audiences ∘ person_keys ∘ nodes_of), which reaches the same keys; no existing answer
+  moves (the earlier `occurrence` cases, which present no author, are byte-identical; the member gains `nodes` and
+  four cases).
+
+Limits: which bindings are live is the caller's (the seat lane's owner reading), and so are the node keys a key owns
+(`nodes`); the model's cases pass binding rows and a node map directly and are not built from the seat model's owner
+cases.
+
+**Changed: a row's producer written as its person is outside the named-party check** (ruled 2026-11-30; closes the
+0.5.3 limit). 0.5.3 took the signing key out of the check; a row that names its producer by that key's person (the
+identity it counts as) was still held to it. In `place`, a targeted row's `named` keys are now held to the members at
+its own head except its signer and the person the signer counts as (`PersonsOf::voice`, the seat model's one persons
+function, which `place` already takes): no new parameter. A key of no person (two persons, an agent's, a revoked or
+evicted key) has no person to exclude. What moves: a targeted row naming its signer's person, that person off the
+roster at the row's head, was refused `named_outside_audience` and is now placed; no fixture case before this change
+has such a row (the 91 cases and 945 generated answers of 0.5.3 and the `occurrence` member are byte-identical).
+Reference: three cases (`PRODUCER_CASES`), the planted break `producer_person_checked`; one crate plant, and the two
+plants on the check's line retargeted.
+
+### Limits that stay in 0.5.4
+
+- **The window path of an invitation still enacts at two thirds of the standing roster** (the `community_invite`
+  row's own count). The Constitution has not resolved that cell against CC 3.1.3.2 ("the count that enacts it is the
+  protocol's"); it bites only on the window path's early landing, which this release does not change.
+- **A counted row's stated policy word is still read where the law carries no acts table.** The fixtures still state
+  `community_invite` on counted offers; with the acts table on, the word is no input.
+- **`seat::group_count` is the count alone, read after the floor**: a caller answering a community removal from a
+  resolved roster asks `seat::removal_floor_met` too. Through `seat::conclude` the floor is applied.
+- **A family is exempt from the floor of two** by the text (a founder removes alone under `founder_only`); what binds
+  a family is that an admission is two consents.
+- **A binding or occurrence held only from a contact envelope must not be passed to `place_occurrence`**: the crate
+  cannot tell how a store came to hold a row.
+- **Every limit of 0.5.3 below still stands** but the occurrence's placement, the producer written as its person,
+  the admission word and the seat lane's two thirds.
+- **Planted breaks.** The crate's planted-break run was not run for this release. Several of the slower Python model
+  checks (their full plant and order sweeps) were not re-run either; their case answers reproduce in the fixtures.
+
 ## [0.5.3]
 
 **What 0.5.3 is.** A point release that closes three gaps in `audience::place`, the first of which stopped any two

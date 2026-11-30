@@ -22,7 +22,9 @@ over the family model's placement cells (data/family_placement.json).
                  cites, marked by its caller, is placed there ahead of its family's cell
 
     Planted breaks (audience.MUT), each caught: key_room_unread, key_room_any_family, key_unheld_commons,
-    key_room_from_row, key_room_default_absent, producer_checked, key_records_widest, key_records_first_room,
+    key_room_from_row, key_room_default_absent, producer_checked, producer_person_checked, occ_unowned_by_empty, occ_left_out_widens, occ_any_row, occ_owner_unread,
+    occ_owner_person_unread, occ_owner_nodes_unread,
+    key_records_widest, key_records_first_room,
     bundle_cite_unread, bundle_cite_after_cell, bundle_kept,
     undecided_defaulted, pinned_unread, named_within_unread, the copy
     rule's copy_any_carrier, copy_any_signer, copy_unconcluded, copy_off_roster and key_grant_carried, match_first,
@@ -367,6 +369,102 @@ BUNDLE_CASES = [
 ]
 
 
+# an identity occurrence follows its bindings (0.5.4, audience.py rule 7; CC 5.4.6): (name, about, the owner the
+# caller gives: UNOWNED or the live owner-binding rows, whether the table is the synthetic one where the ownership
+# cell is undecided, the answer). A binding is signed by the node key it binds (its `sub`); k is the node, e and j two
+# more nodes. The persons are the case table's (a's self roster seats a2)
+OWN = "ownership:owner:node:v1"
+B = lambda i, scope, room=None, signer="k": row(i, OWN, scope, signer=signer, room=room)
+OCC_SYNTH = {"ownership:{relation}:{target_kind}:{version}": {"family": "ownership:{relation}:{target_kind}:{version}",
+                                                             "allowed": None, "undecided": "gap: synthetic"}}
+C = lambda *cs: ("cohorts", frozenset((p, AU.EVERYONE if k == AU.EVERYONE else frozenset(k)) for p, k in cs))
+SELF_K = ("self_collective", AU.place(B("x", "self"), roster, person)[2])
+OCCURRENCE = [
+    ("occ_unowned", "a node known to have no owner: the commons", AU.UNOWNED, False, ("unowned",)),
+    ("occ_no_binding_held", "an owned node whose binding is not held yet: no placement known, served to no one "
+     "(never the commons)", [], False, C() + ([],)),
+    ("occ_bound_at_self", "a node bound at self: the binding's own audience", [B("b1", "self")], False,
+     C(SELF_K) + ([],)),
+    ("occ_resigned_and_announced", "bound at self, re-signed in r1 and announced at the federation: three cohorts",
+     [B("b1", "self"), B("b2", "community", room="r1"), B("b3", "federation")], False,
+     C(SELF_K, ("targeted_room", ["a", "b", "c", "k"]), ("commons", AU.EVERYONE)) + ([],)),
+    ("occ_person_union", "a person's own occurrence: the union over the bindings of every node the person owns (k at "
+     "self, e re-signed in r2)", [B("b1", "self"), B("b4", "community", room="r2", signer="e")], False,
+     C(SELF_K, ("targeted_room", ["a", "e"])) + ([],)),
+    ("occ_seat_places_no_device", "a is seated in r1, its node bound at self only: the occurrence is not placed in "
+     "r1 (a seat in a room places no device there)", [B("b1", "self")], False, C(SELF_K) + ([],)),
+    ("occ_refused_binding_left_out", "one binding refused (a family scope with no room) and one at self: placed at "
+     "self, the refused one left out, never a wider default",
+     [B("b1", "self"), B("b5", "family")], False, C(SELF_K) + ([["b5", ["refused", "no_room"]]],)),
+    ("occ_every_binding_refused", "every binding refused: no placement known, not the commons",
+     [B("b5", "family")], False, C() + ([["b5", ["refused", "no_room"]]],)),
+    ("occ_not_a_binding", "a chat row passed as a binding places nothing",
+     [row("m", "chat:general", "federation"), B("b1", "self")], False,
+     C(SELF_K) + ([["m", ["refused", "placement_not_allowed"]]],)),
+    ("occ_undecided_binding", "over a synthetic table where the ownership cell is undecided: each binding is left "
+     "out undecided and contributes nothing",
+     [B("b1", "self"), B("b3", "federation")], True,
+     C() + ([["b1", ["undecided", "ownership:{relation}:{target_kind}:{version}"]],
+             ["b3", ["undecided", "ownership:{relation}:{target_kind}:{version}"]]],)),
+]
+
+
+# the owner's self (ruled 2026-11-30): the nodes each key owns, as the caller gives them from seat.nodes_of. a owns k
+# and e; t2 (a key of no person) owns j
+NODES = {"a": ["k", "e"], "t2": ["j"]}
+nodes = lambda k: frozenset(NODES.get(k, ()))
+BO = lambda i, scope, o, room=None, signer="k": dict(B(i, scope, room=room, signer=signer), binding_owner=o)
+OWNER_SELF = [
+    ("occ_self_is_the_owners_self", "k's binding at self, authored by a2 (a key of a's person): the owner's self, a's "
+     "live keys (a, a2) and every node a owns (k, e)", [BO("b1", "self", "a2")],
+     C(("self_collective", ["a", "a2", "e", "k"])) + ([],)),
+    ("occ_owner_of_no_person", "k's binding at self authored by t2, a key of no person: t2 and the nodes t2 owns (j)",
+     [BO("b1", "self", "t2")], C(("self_collective", ["j", "k", "t2"])) + ([],)),
+    ("occ_owner_not_presented", "the same binding with no author presented: place's own audience, narrower, never "
+     "wider", [B("b1", "self")], C(SELF_K) + ([],)),
+    ("occ_owner_at_a_room", "a binding re-signed in r1 by its owner: the room's audience; the owner's self widens "
+     "only a binding at self", [BO("b2", "community", "a2", room="r1")],
+     C(("targeted_room", ["a", "b", "c", "k"])) + ([],)),
+]
+
+
+def occ_enc(a):
+    if a[0] == "unowned":
+        return ["unowned"]
+    return ["cohorts", sorted([p, AU.EVERYONE if k == AU.EVERYONE else sorted(k)] for p, k in a[1]), a[2]]
+
+
+def check_occurrence():
+    problems = []
+    for name, _, owner, synth, want in OCCURRENCE + [(n, ab, o, False, w) for n, ab, o, w in OWNER_SELF]:
+        got = AU.place_occurrence(owner, roster, person, joins_of(None), OCC_SYNTH if synth else None, nodes)
+        if occ_enc(got) != occ_enc(want):
+            problems.append("occurrence: %s gives %s, want %s" % (name, occ_enc(got), occ_enc(want)))
+    # who it is served to: everyone where unowned, the union of the cohorts, nobody where none is known
+    for owner, want in ((AU.UNOWNED, AU.EVERYONE), ([], frozenset()),
+                        ([B("b1", "self"), B("b2", "community", room="r1")], SELF_K[1] | {"a", "b", "c", "k"})):
+        got = AU.occurrence_served(AU.place_occurrence(owner, roster, person, joins_of(None)))
+        if got != want:
+            problems.append("occurrence: served %s, want %s" % (got, want))
+    return problems
+
+
+# the producer written as its person (0.5.4, ruled 2026-11-30): a row naming the person its signer counts as names
+# its producer, outside the named-party check. At m's head r1's members are b and c only (a is not one)
+PRODUCER_CASES = [
+    ("producer_named_as_its_person", "a2, a key of a's person, names a in r1, a off the roster at the row's head: a "
+     "is its producer's person, not read by the check: placed",
+     [row("m", "chat:general", "community", signer="a2", room="r1", named=["a"])],
+     {"m": P("targeted_room", ["a", "a2", "b", "c"])}, {"at_head": {"m": ["b", "c"]}}),
+    ("another_signer_names_that_person", "b names a, off the roster at the row's head: a is a party, refused",
+     [row("m", "chat:general", "community", signer="b", room="r1", named=["a"])],
+     {"m": REF("named_outside_audience")}, {"at_head": {"m": ["b", "c"]}}),
+    ("key_of_no_person_names_a_person", "t2, a key of two persons (no person), names a: a is a party, refused",
+     [row("m", "chat:general", "community", signer="t2", room="r1", named=["a"])],
+     {"m": REF("named_outside_audience")}, {"at_head": {"m": ["b", "c"]}}),
+]
+
+
 def check_bundle():
     """bundle(): a genesis bundle is placed at the commons."""
     return [] if AU.bundle() == ("placed", "commons", AU.EVERYONE) else ["bundle: %s" % (AU.bundle(),)]
@@ -389,7 +487,7 @@ def check_defaults():
     given `key_room` None explicitly, answers as it does with no `key_room` at all; and no such row presents one."""
     problems = []
     for name, _, rows, want, *w in cases_now():
-        if name in {c[0] for c in KEY_CASES + BUNDLE_CASES}:
+        if name in {c[0] for c in KEY_CASES + BUNDLE_CASES + PRODUCER_CASES}:
             continue
         if any("key_room" in r or "bundle_cited" in r for r in rows):
             problems.append("defaults: %s presents key_room or bundle_cited" % name)
@@ -474,6 +572,10 @@ PLANTS = [(("undecided_defaulted",), "undecided"), (("pinned_unread",), "pinned_
           (("key_room_from_row",), "room_key_record_in_its_room"),
           (("key_room_default_absent",), "key_record_room_or_commons"),
           (("producer_checked",), "room_key_record_of_a_non_member"),
+          (("producer_person_checked",), "producer_named_as_its_person"),
+          (("occ_unowned_by_empty",), "occurrence"), (("occ_left_out_widens",), "occurrence"),
+          (("occ_any_row",), "occurrence"), (("occ_owner_unread",), "occurrence"),
+          (("occ_owner_person_unread",), "occurrence"), (("occ_owner_nodes_unread",), "occurrence"),
           (("key_records_widest",), "key_records"), (("key_records_first_room",), "key_records"),
           (("bundle_cite_unread",), "bundle_seat_binding_at_self"),
           (("bundle_cite_after_cell",), "bundle_cite_ahead_of_cell"),
@@ -751,7 +853,7 @@ def cases_now():
     roster_seats = AU.FAMILIES.get(ROSTER_SEAT_FAMILY, {}).get("undecided") is None and ROSTER_SEAT_FAMILY in AU.FAMILIES
     follows = "custody:{kind}" in AU.FOLLOWS
     return CASES + (REGARD_CASES if REGARD in AU.FAMILIES else []) + (ROSTER_SEAT_CASES if roster_seats else []) \
-        + (FOLLOWS_CASES if follows else []) + KEY_CASES + BUNDLE_CASES
+        + (FOLLOWS_CASES if follows else []) + KEY_CASES + BUNDLE_CASES + PRODUCER_CASES
 
 
 def check_cases():
@@ -778,6 +880,12 @@ def fixture():
             "undecided": {"families": [[f, c["undecided"]] for f, c in SYNTH.items()],
                           "cases": [{"family": f, "scope": sc, "answer": w} for f, sc, w in UNDECIDED]},
             "bundle": enc(AU.bundle()),
+            "occurrence": {"synthetic": [[f, c["undecided"]] for f, c in OCC_SYNTH.items()],
+                           "cases": [{"name": n, "about": ab, "owner": o, "synthetic": sy, "answer": occ_enc(w),
+                                      "served": (lambda v: v if v == AU.EVERYONE else sorted(v))(AU.occurrence_served(w))}
+                                     for n, ab, o, sy, w in OCCURRENCE + [(n, ab, o, False, w)
+                                                                          for n, ab, o, w in OWNER_SELF]],
+                           "nodes": NODES},
             "key_records": [{"rooms": rs, "answer": w} for rs, w in KEY_RECORDS],
             "follow": [{"named": n, "own": enc(o), "followed": enc(f) if f else None, "rule": ru, "answer": enc(w)}
                        for n, o, f, ru, w in FOLLOW],
@@ -789,12 +897,12 @@ def fixture():
 
 
 def main():
-    problems = check_table() + check_cases() + check_recogniser() + check_derivation() + check_ties() + check_history() + check_seats() + check_follow() + check_undecided() + check_defaults() + check_bundle() + check_key_records()
+    problems = check_table() + check_cases() + check_recogniser() + check_derivation() + check_ties() + check_history() + check_seats() + check_follow() + check_undecided() + check_defaults() + check_bundle() + check_key_records() + check_occurrence()
     if REGARD not in AU.FAMILIES:
         print("  %s is not in the pinned table yet: its %d cases wait for the re-pin" % (REGARD, len(REGARD_CASES)))
     caught = 0
     present = {c[0] for c in cases_now()} | {"table", "ties", "history", "seats", "follow", "undecided", "recogniser",
-                                             "bundle", "key_records"}
+                                             "bundle", "key_records", "occurrence"}
     waiting = 0
     for muts, where in PLANTS:
         mut = "+".join(muts)
@@ -804,7 +912,7 @@ def main():
             continue
         AU.MUT.clear(); AU.MUT.update(muts)
         try:
-            got = check_table() + check_cases() + check_recogniser() + check_ties() + check_history() + check_seats() + check_follow() + check_undecided() + check_bundle() + check_key_records()
+            got = check_table() + check_cases() + check_recogniser() + check_ties() + check_history() + check_seats() + check_follow() + check_undecided() + check_bundle() + check_key_records() + check_occurrence()
         finally:
             AU.MUT.clear()
         hit = any(g.startswith(where + ":") for g in got)

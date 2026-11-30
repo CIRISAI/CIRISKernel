@@ -16,7 +16,10 @@ use ciris_kernel::cut::CutSpec;
 use ciris_kernel::graph::Graph;
 use ciris_kernel::key_end::{self, EndRule, KeyEndRow, Record};
 use ciris_kernel::layers::{conclude, Concluded};
-use ciris_kernel::seat::{group_count, seat_rule, Conf, GroupCount, Obj, Policy, SeatKind, SeatLaw, SeatRow};
+use ciris_kernel::seat::{
+    group_count, removal_floor_met, seat_rule, Conf, GroupCount, Obj, Policy, SeatKind, SeatLaw, SeatRow,
+    COMMUNITY_FLOOR,
+};
 use ciris_kernel::trust::{self, Accepts};
 use ciris_kernel::{derived, ops, Row};
 use common::eager::EagerGraph;
@@ -454,9 +457,13 @@ fn group_count_equals_the_seat_rule_over_the_rows() {
             voices: &b.voices,
             need: b.need,
         };
+        // every ballot's removal is of a `member` seat over a community (row 0) with no acts table: the seat rule
+        // reads the community's floor of two before the count (CC 3.1.3.2: "one signature never removes")
+        let floor = removal_floor_met(&count, COMMUNITY_FLOOR);
         let direct = group_count(&count, |k| b.weights.iter().find(|(w, _)| w == k).map_or(0, |(_, x)| *x))
-            .expect("no generated ballot is ranked");
-        let before = count_before(b.rows.last().unwrap(), b.offer, b.policy, &b.members, &b.voices);
+            .expect("no generated ballot is ranked")
+            && floor;
+        let before = count_before(b.rows.last().unwrap(), b.offer, b.policy, &b.members, &b.voices) && floor;
         cases += 1;
         bad += (before != direct) as usize;
         let e = by.entry(format!("{:?}/{}", b.policy.unwrap(), rows_say)).or_default();
