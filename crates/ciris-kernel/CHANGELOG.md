@@ -1,5 +1,35 @@
 # Changelog — ciris-kernel
 
+## [Unreleased]
+
+**Added: a party a content row names retracts it** (CC 2.4.1.1 rule 2, "Between peers the person named
+retracts"; the Constitution's `formal/standing/Standing.lean` `mayWithdraw` and `person_retracts_peer_speech`,
+`formal/withdraws_admission`, at the pin `v1.0-rc23-pre2`, and its rulings for 0.5.2; additive).
+`content::answers_named` and `content::changed_named` take a `content::Named` (`not_affiliation`: the key is not
+an affiliation's, nor the room's count's, and an agent's key passes; `same_person`: two keys are one party's) and
+read, beside the author's retraction, a retraction of the member's content row by the party a key in its
+`subject_key_ids` belongs to (`ContentRow::subjects`, new, default empty). By person, as the author's: any live key
+of that party retracts, and only an affiliation is barred (a keyed agent named in the row retracts it). Its
+effect is the author's (`W.retracted`): read whenever it is signed, whether or not it counts or is kept, across the
+author's seats and ends and whatever the party's own seat (one that left the room still retracts), in the
+target's room; a retraction of it restores nothing; a key removal of the party's key cuts it as the member's own
+cut the member's, so an evicted key does not retract. The proxy (rule 3) and delegate (rule 4, an owner for its
+agent among them) paths are the caller's and not read. The kept list (capacity, detection, licensure, revocation,
+duty-holder records, acts under a declared class), cosigned and counted rows, and rows not admitted are not given
+as content rows: caller duties (ADOPTING). Where the past cannot tell whether the party's key removal cuts the
+retraction, its target is `Undecided`. `content::answers` and `changed` are unchanged: they read no such
+retraction. A `ContentRow` implementation compiles unchanged.
+
+Reference: `conferral_content.py` rule 11 (`subject_retracted`, `key_cuts` read for a named party's keys,
+`PARTY_OF`), 16 cases (`subject_*`) in `conferral_content.json`, and nine planted breaks in
+`check_conferral_content.py` (the retraction unread; an unnamed co-member's read; an affiliation's read; only the
+named key read, not by person; an evicted key of the party read; an agent barred; a cut one read; unread once the
+room holds an end; a retraction of it restoring the row). The exhaustive histories build no row naming anyone, so
+`conferral_content_worlds.json` is unchanged. Crate: `tests/content.rs` reads `subject_key_ids` and runs
+`answers_named` over both fixtures, and `answers_reads_no_named_party` checks that `answers` differs from it only by
+a named party's retraction; seven plants in `tools/kernel_crate_plants.sh`, and the plant "a retraction is read in
+its own seat only" rewritten for the retracted map.
+
 ## [0.5.1]
 
 **What 0.5.1 is.** A point release for persist v62 and Edge 47. It fixes the window unit, the trust root's

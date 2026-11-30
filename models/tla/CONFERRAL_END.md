@@ -613,7 +613,9 @@ of the proposal, and the reference keeps it apart (`shown_first_held`).
 10. **"The member's own" is by member, not by key.** A predecessor signed by another key of the same member is
     followed, and a retraction from a second device takes effect (`prev_across_the_members_keys`,
     `retraction_from_a_second_device`). A co-member's row is never followed and a co-member's retraction is
-    not read; in the run a co-member's row changes no answer (`co_member_inert`).
+    not read; in the run a co-member's row changes no answer (`co_member_inert`). The one exception (0.5.2,
+    CC 2.4.1.1 rule 2): a retraction signed by any live key of the party a key in the row's `subject_key_ids`
+    belongs to, by person and no affiliation's (an agent's is read), is read to the author's effect (`conferral_content.py` rule 11, the `subject_*` cases; not in the exhaustive run).
 
 **For the Constitution to settle; the run does not.**
 - Which `merge`. The run supports `count_first`; `union` is unsafe.
