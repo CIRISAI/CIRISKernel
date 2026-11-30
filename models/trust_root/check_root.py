@@ -657,6 +657,94 @@ JB1 = nxt("b1", "b0", H3 + ("h4",), ("h1", "h2", "h3"))
 JS0 = nxt("s0", "b0", ("h1", "h2", "X"), ("h1", "h2"))
 JB2 = nxt("b2", "b1", H5, ("h1", "h3", "h4"), version=2)
 JRC = nxt("rc", "b0", ("h1", "h2", "h3x"), ("r:h3",), recovers=("h3", "h3x"), recovery={"h1": "r:h1", "h2": "r:h2", "h3x": "r:h3x"})
+# 0.5.1, the ceremony's successors over a genesis shaped as the real one (three holders, one seat that is no holder,
+# six duties): a charter amendment by two of three, the reader's ack, an added holder, a recommit, a charter sibling
+DUT6 = ("assure:age", "infra:serve", "infra:attest", "infra:detect", "assure:capacity", "infra:attest_assurance")
+CG = {"name": "accord", "duties": DUT6}
+CG1 = {"name": "accord", "duties": DUT6 + ("infra:new",)}           # b1 adds a duty
+CGS = {"name": "accord", "duties": DUT6 + ("infra:other",)}         # s0, a charter-only sibling
+GEN = B("g", F, 1, H3, charter=CG, seats=("c1",))           # version 1, as the real genesis
+GB1 = dict(nxt("b1", "g", H3, ("h1", "h2"), version=2, charter=CG1, seats=("c1",)), bare=True)
+GS0 = dict(nxt("s0", "g", H3, ("h3", "h1"), version=2, charter=CGS, seats=("c1",)), bare=True)
+GH4 = dict(nxt("b1", "g", H3 + ("h4",), ("h1", "h2"), version=2, charter=CG, seats=("c1",),
+               recovery={"h1": "r:h1", "h2": "r:h2", "h3": "r:h3", "h4": "r:h4"}), bare=True)
+GRC = dict(nxt("b1", "g", H3, ("h3", "h1"), version=2, charter=CG, seats=("c1",),
+               recovery={"h1": "r:h1", "h2": "r:h2", "h3": "r:h3n"}), bare=True)
+GNEW = GR("gn", "b1", "uA", "room", ("h1", "h2"), duty="infra:new")    # a grant of the added duty, on b1
+CASES += [
+    ("ceremony", "(i) a charter-only successor by two of three over the genesis (version 2): counted; a reader that "
+                 "acknowledged it is at b1, and a grant of the added duty resolves there",
+     [GEN, GB1], (), (GNEW,), RD(anchor="g", acks=("b1",)),
+     {"concluded": {"g": T, "b1": T}, "heads": ("b1",), "holders": set(H3), "seats": {"c1"}, "row": {"gn": T},
+      "grant": {"gn": (True, None)}}),
+    ("ceremony", "(ii) the same without the reader's ack: it is at g, whose charter does not carry the added duty",
+     [GEN, GB1], (), (GNEW,), RD(anchor="g"),
+     {"heads": ("g",), "holders": set(H3), "grant": {"gn": (False, "grant_scope_not_in_force")}}),
+    ("ceremony", "(iii) a successor adding h4 by two of three, without h4's statement: it concludes nothing",
+     [GEN, GH4], (), (), RD(anchor="g", acks=("b1",)),
+     {"concluded": {"b1": Fa}, "refusal": {"b1": ("genesis_bundle_count_unmet", None)}, "heads": ("g",)}),
+    ("ceremony", "and with h4's statement: counted, and the reader at b1 holds four",
+     [GEN, dict(GH4, stmts=tuple(GH4["stmts"]) + (("h4", 0),))], (), (), RD(anchor="g", acks=("b1",)),
+     {"concluded": {"b1": T}, "heads": ("b1",), "holders": set(H3) | {"h4"}}),
+    ("ceremony", "(iv) a recommit of h3's recovery commitment signed by h3 and h1: counted",
+     [GEN, GRC], (), (), RD(anchor="g", acks=("b1",)), {"concluded": {"b1": T}, "heads": ("b1",)}),
+    ("ceremony", "(v) b1 beside a charter-only sibling s0 signed by h3 and h1 (b1's signer): both stand as tips; a "
+                 "reader that acknowledged both reads the duties both carry, so the added duty is not in force there",
+     [GEN, GB1, GS0], (), (GNEW,), RD(anchor="g", acks=("b1", "s0")),
+     {"concluded": {"b1": T, "s0": T}, "heads": ("b1", "s0"), "holders": set(H3),
+      "grant": {"gn": (False, "grant_scope_not_in_force")}}),
+]
+GSUB = {"name": "accord", "duties": DUT6, "sub_delegation": DUT6}   # the real successor adds sub_delegation
+GSB1 = dict(nxt("b1", "g", H3, ("h1", "h2"), version=2, charter=GSUB, seats=("c1",)), bare=True)
+GSRV = GR("gs", "g", "uA", "room", ("h1", "h2"), duty="infra:serve")
+CASES += [
+    ("ceremony", "(vi) the real successor: b1 by two of three adds sub_delegation; a reader that acknowledged it is at "
+                 "b1 with the holders and the seat unchanged, and a grant on g issued before it still resolves there",
+     [GEN, GSB1], (), (GSRV,), RD(anchor="g", acks=("b1",)),
+     {"concluded": {"b1": T}, "heads": ("b1",), "holders": set(H3), "seats": {"c1"}, "grant": {"gs": (True, None)}}),
+]
+# the genesis's pre-signed halts (the real package: one accord:invoke:constitutional row per holder, signed under the
+# key the genesis seats it at, naming no bundle; its instants, iat and valid_until, are read by no root rule)
+GHALTS = (HALT("hA", "h1"), HALT("hB", "h2"), HALT("hC", "h3"))
+GHOK = {h["id"]: (True, None) for h in GHALTS}
+CASES += [
+    ("ceremony", "(viii) the genesis's three pre-signed halts: for a reader anchored at g each fires on its one holder's "
+                 "row (no count)", [GEN], (), GHALTS, RD(anchor="g"), {"heads": ("g",), "halt": GHOK}),
+    ("ceremony", "and for a reader that acknowledged the successor b1 (holders unchanged): each still fires",
+     [GEN, GSB1], (), GHALTS, RD(anchor="g", acks=("b1",)), {"heads": ("b1",), "halt": GHOK}),
+    ("ceremony", "a halt signed by a key that is no holder (the seat c1's, a stranger's): halt_signer_not_in_force",
+     [GEN], (), (HALT("hc", "c1"), HALT("hx", "X")), RD(anchor="g"),
+     {"halt": {"hc": (False, "halt_signer_not_in_force"), "hx": (False, "halt_signer_not_in_force")}}),
+    ("ceremony", "a halt whose holder key is revoked with no bound: the key leaves the live holders, and its pre-signed "
+                 "halt no longer fires (the others still do)", [GEN], (RV("h1"),), GHALTS, RD(anchor="g"),
+     {"halt": {"hA": (False, "halt_signer_not_in_force"), "hB": (True, None), "hC": (True, None)}}),
+]
+# 0.5.1, no order asked of a store: a recovery whose new key does not sort into the old key's slot, presented sorted;
+# its seats in another order; a settler stating its sibling's holders, seats and commitments in other orders
+B0S = B("b0", F, 0, H3, seats=("n1", "n2"))
+RECZ = nxt("rc", "b0", ("a3", "h1", "h2"), ("r:h3",), recovers=("h3", "a3"),
+           recovery={"a3": "r:a3", "h1": "r:h1", "h2": "r:h2"})
+RECS = nxt("rc", "b0", ("h1", "h2", "h3b"), ("r:h3",), recovers=("h3", "h3b"), seats=("n2", "n1"),
+           recovery={"h1": "r:h1", "h2": "r:h2", "h3b": "r:h3b"})
+SB1S = dict(SB1, seats=("n1", "n2"))
+STSS = {"b1": SB1S, "s0": SS0}
+def SETTLE_REORDERED(i, x, signers, sib):
+    """SETTLE, its holders, seats and recovery commitments the sibling's in reverse order."""
+    st = SETTLE(i, x, signers, sib)
+    return dict(st, holders=tuple(reversed(st["holders"])), seats=tuple(reversed(st["seats"])),
+                recovery=dict(reversed(list(st["recovery"].items()))))
+CASES += [
+    ("recovery", "0.5.1: h3 recovers to a3, which sorts before h1; the bundle presents its holders sorted (a3 h1 h2), not "
+                 "in b0's order with a3 in h3's slot: the same holders, so it concludes, and h3 is replaced",
+     [B0, RECZ], (), (), RD(anchor="b0", acks=("rc",)), {"concluded": {"rc": T}, "holders": {"a3", "h1", "h2"}}),
+    ("recovery", "0.5.1: a recovery presenting b0's two seats in the other order (n2 n1) changes no seat: it concludes",
+     [B0S, RECS], (), (), RD(anchor="b0", acks=("rc",)), {"concluded": {"rc": T}, "holders": {"h1", "h2", "h3b"}}),
+    ("settle", "0.5.1: the bounded settler toward b1 stating b1's holders, seats and recovery commitments in other "
+               "orders states nothing of its own: it is bounded, counted over {h3}, and the reader is at b3",
+     [B0, SB1S, SB2, SB3, SS0, SETTLE_REORDERED("st", "b1", ("h3",), STSS)], (), (),
+     RD(anchor="b0", acks=("s0", "b2", "b3", "st", "b2", "b3")),
+     {"concluded": {"st": T}, "heads": ("b3",), "holders": {"h3", "h4", "h5", "h6"}}),
+]
 CASES += [
     ("settle", "ST1, the stall: a reader that acknowledged s0 first, then b2 and b3, is at b0", STL, (), (),
      RD(anchor="b0", acks=("s0", "b2", "b3")), {"heads": ("b0",), "holders": set(H3)}),
@@ -1097,6 +1185,8 @@ PLANTS = ("first_majority", "count_over_own", "iat_unread", "revoked_counts", "b
           "grant_count_unread", "grant_charter_unread", "grant_scope_unread", "recovery_fork_both", "joins_fork_both",
           "grant_head_unread", "join_common_base", "recovery_t_unread",
           "join_void_prev_blocks", "grant_antichain_unread", "regime_reads_commitments", "reader_line_unread",
+          "recovery_holders_slice", "recovery_seats_slice", "settler_holders_slice", "settler_seats_slice",
+          "settler_recovery_slice",
           "rotation_outlives_seat", "retired_unread", "join_prev_unread", "cosign_unread", "double_signer_voices",
           "ack_settles_over_all", "recovery_head_unread", "double_signer_grant_voices", "double_signer_settles",
           "double_signer_halt_suppressed", "double_signer_mark_carried",
@@ -1192,7 +1282,7 @@ def benc(b):
             "holders": list(b["holders"]), "seats": list(b["seats"]),
             "charter": json.dumps(b["charter"], sort_keys=True), "duties": sorted(RT.duties(b["charter"])),
             "sub_delegation": sorted(RT.sub_delegations(b["charter"])),
-            "iat": b["iat"], "recovery": [[k, v] for k, v in sorted(b["recovery"].items())],
+            "iat": b["iat"], "recovery": [[k, v] for k, v in b["recovery"].items()],   # as presented: no order asked
             "names": list(b.get("names", ())), "settles": b.get("settles"),
             "recovers": list(b["recovers"]) if b.get("recovers") else None,
             "rotates": list(b["rotates"]) if b.get("rotates") else None,

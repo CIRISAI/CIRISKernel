@@ -413,7 +413,7 @@ person [G25].
 | `seat_act`, `obj`, `to` | as `SeatRow` (section 7.2) on a widening (`Offer`) or removal (`Unseat`) | |
 | `concluded` | **D** | |
 | `history_on_join` | payload `history_on_join` (`full`, `from_join`) | |
-| `follows` (audience) | the row a following family names, by that family's existing role: `custody:{kind}` its content, `stream:head` its stream; else under `refs.also.cites`: `ownership` the owner-binding it mirrors, `duty:{kind}` the permission it attaches to. A row with no such reference is `follows_not_named` (RULED [G34]) | row id |
+| `follows` (audience) | the row a following family names, by that family's existing role: `custody:{kind}` its content, `stream:head` its stream; else under `refs.also.cites`: `duty:{kind}` the permission it attaches to. A row with no such reference is `follows_not_named` (RULED [G34]). An owner binding (the ownership family, `seat::owner_binding`) follows nothing and is placed by its own scope (the Constitution's ruling for 0.5.1, rc23 `13e13bf`) | row id |
 
 ### 7.8 `conferral::ConferralRow`
 
@@ -619,4 +619,4 @@ presents a wire row and the text leaves it to the reader.
 | G31 | `RootBundle::recovers` | the new key is the key of the holder's new signing-key record cited under `refs.also.cites` | TEXT: the new key is the cited record that is not the `kid`'s |
 | G32 | `RootGrant::scope` | a token of the grant's `scope` naming the room | TEXT, and the guess was wrong: the room is a token of the grant's `scope` (CC 3.2 T7), not `community_id`; the token's spelling is not yet stated |
 | G33 | `KeyEndRow::roster_end` | a concluded eviction by the person's self roster, under its own count rule; never signed by the successor | RULED: it ends the key as a key of that person (no voice or standing; persons(`kid`) no longer gives that person, so `iss` = that person with that `kid` is a door refusal), not its liveness; `effective_at` and `revoked_at` are documentary; checked twice |
-| G34 | `AudienceRow::follows` | the family's existing role (`custody` its content, `stream:head` its stream), else `refs.also.cites` (`ownership` the binding, `duty` the permission) | RULED; no such reference is `follows_not_named`; checked twice |
+| G34 | `AudienceRow::follows` | the family's existing role (`custody` its content, `stream:head` its stream), else `refs.also.cites` (`duty` the permission); the ownership family is the owner binding itself and follows nothing (0.5.1) | RULED; no such reference is `follows_not_named`; checked twice |

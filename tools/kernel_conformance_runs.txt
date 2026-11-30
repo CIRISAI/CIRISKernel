@@ -50,6 +50,7 @@ room content, folded row by row with changed
 room content, histories built row by row (conferral_content.py)
 room content, one row not held (undecided, never a wrong bit)
 seat, line, tips, window (attacks.py and window.py scenarios)
+seat::SeatCut against the fixtures' cut
 seats derived from the seat row (audience.py)
 stalled recovery against the trust root, against check_root.py
 the Undecided path over a synthetic table (audience.py)
