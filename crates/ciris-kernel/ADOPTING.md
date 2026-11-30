@@ -745,8 +745,11 @@ answering `SeatRow::agent_registration`) is recognised the same way (0.5.5): its
 in no count's base or voices. An agent's voice seats no further key and evicts none by its count: its key ends by its
 own revocation or record end, and the voice leaves a room by the room's removal (the members' count, the agent not
 counted) or its own resignation. A community's founding record that no person signs (every signer an agent's key or an
-agent's voice) concludes nothing: an agent founds a room only with its owner signing (in a private room, under the
-owner's own room key; the crate does not check that the person who signs is the owner).
+agent's voice) concludes nothing. Beside any person signing, an agent is a founding member; the owner requirement is
+on the duty (CC 4.5.4), so the agent holds a duty only where its owner signed. In a private room an agent holds NO duty
+by the founding record (no owner's room key is recognisable at founding: the in-room owner-binding is a row of the room
+and comes after, by design); it takes one later by a conferral once that binding stands. A room whose only remaining
+duty holder is an agent's key is locked.
 
 **A voice's room keys (0.5.2, ruled 2026-11-30).** A voice's evicted room key is not seated again: an add of it with the
 eviction in its past concludes nothing (a person's self roster re-adds as before). A voice whose founding row

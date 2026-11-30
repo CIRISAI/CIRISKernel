@@ -931,9 +931,10 @@ CASES += [
      "a1"),
 ]
 # 0.5.5 (the Constitution's answer of 2026-11-30, CC 4.5.4): a room an agent founds alone is refused (its `moderate`
-# is unheld: an agent holds a duty only with its owner's signature on the record). Read here as: a community's founding
-# record no person signs concludes nothing, an identity room's (a registered agent) and a private room's (an agent's
-# voice) alike. With the owner's room key signing it, the room is founded and the base holds the owner's voice.
+# is unheld: an agent holds a duty only with its owner's signature on the record). Ruled sufficient: a community's
+# founding record no person signs concludes nothing, an identity room's (a registered agent) and a private room's (an
+# agent's voice) alike. The owner requirement is on the DUTY, not the founding: with any person signing (here p1), the
+# room is founded, the person is the base and holds `moderate`, and the agent is a member with no duty.
 GP = ST.offer("gp", "a1", ("a1",), "member", "@", "self", ("VA",), membership="private")
 RAGI = ST.offer("rgi", "AI", "AI", "registered", "AI", "self", identity=("agent",))
 GI = ST.offer("gi", "AI", ("AI",), "member", "@", "self", ("rgi",))
@@ -951,6 +952,35 @@ COUNT_CASES += [
     ("0.5.5 a private room an agent's voice founds with its owner's room key signing: founded", [VAG, VP, GO], "go", True),
     ("0.5.5 and the owner's voice is the base: it admits z alone", [VAG, VP, GO, goadmit(("p1",))], "goz", True),
     ("0.5.5 and the agent alone admits no one", [VAG, VP, GO, goadmit(("a1",))], "goz", False),
+]
+
+
+# 0.5.5 (ruled): a room whose only remaining duty holder is an agent's key LOCKS (CC 4.5.4 (v): no live duty holder).
+# The record names a person and the agent for `moderate`, the agent's owner not a signer: the agent holds no duty, so
+# the person is the LONE holder and confers `review` alone; once the person lays `moderate` down, the agent is the
+# only one named, holds nothing, and its lone conferral concludes nothing (the room is locked). A private room (an
+# agent's voice) and an identity room (a registered agent) alike.
+GL = ST.found("gl", "p1", ("p1", "q1", "a1"), {"moderate": ("p1", "a1")}, cosigners=("q1", "a1"),
+              names=("VA", "VP", "VQ"), membership="private")
+GL_BASE, GL_DOWN = [VAG, VP, VQ, GL], ST.withdraw("lp", "p1", "gl", ("gl",), scope="moderate")
+RAGL = ST.offer("rag", "AG", "AG", "registered", "AG", "self", identity=("agent",))
+GLI = ST.found("gli", "P", ("P", "Q", "AG"), {"moderate": ("P", "AG")}, cosigners=("Q", "AG"), names=("rag",))
+GLI_BASE, GLI_DOWN = [RAGL, GLI], ST.withdraw("lpi", "P", "gli", ("gli",), scope="moderate")
+
+
+def lconfer(i, by, to, obj, names):
+    return ST.offer(i, by, to, "review", obj, "self", names, cosigners=(to,))
+
+
+COUNT_CASES += [
+    ("0.5.5 private: the agent named for moderate holds nothing, so the person is the lone holder and confers review",
+     GL_BASE + [lconfer("cr", "p1", "q1", "gl", ("gl",))], "cr", True),
+    ("0.5.5 private: the person lays moderate down, the agent is the only one named: the room locks, its conferral is "
+     "nothing", GL_BASE + [GL_DOWN, lconfer("cr", "a1", "q1", "gl", ("lp",))], "cr", False),
+    ("0.5.5 identity: the agent named for moderate holds nothing, so the person is the lone holder and confers review",
+     GLI_BASE + [lconfer("cri", "P", "Q", "gli", ("gli",))], "cri", True),
+    ("0.5.5 identity: the person lays moderate down, the agent is the only one named: the room locks, its conferral "
+     "is nothing", GLI_BASE + [GLI_DOWN, lconfer("cri", "AG", "Q", "gli", ("lpi",))], "cri", False),
 ]
 
 

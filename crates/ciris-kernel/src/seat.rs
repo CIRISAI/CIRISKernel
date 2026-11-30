@@ -5148,8 +5148,9 @@ fn registered_agents<'r, R: SeatRow + 'r>(law: &SeatLaw, rows: impl IntoIterator
 /// `r` is a community's founding record that no person signs: every signer an agent's key by the one recognition
 /// ([`registered_agents`] over `p`, `r`'s past: an agent registration, or an agent's voice). It concludes nothing (the
 /// Constitution's answer of 2026-11-30, from CC 4.5.4: `moderate` is a duty every record declares, an agent holds a
-/// duty only with its owner's signature on the record, and a record leaving a declared duty unheld is refused). Whether
-/// a person who signs is the agent's OWNER is not read. The reference is `seat.agents_only_founding`.
+/// duty only with its owner's signature on the record, and a record leaving a declared duty unheld is refused). Ruled
+/// sufficient: the owner requirement is on the duty, not the founding, so a record an agent signs beside any person
+/// concludes, the agent holding no duty without its owner. The reference is `seat.agents_only_founding`.
 fn agents_only_founding<R: SeatRow>(law: &SeatLaw, r: &R, p: &Past<'_, '_, R>) -> bool {
     let get = |i: &R::Id| if i == r.id() { Some(r) } else { None };
     if kind_of(law, &get, &Obj::Row(r.id().clone())) != Some(CommunityKind::Community) {

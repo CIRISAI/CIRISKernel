@@ -5010,8 +5010,8 @@ def agents_only_founding(r, P):
     Constitution's answer of 2026-11-30, from CC 4.5.4: `moderate` is a duty every record declares; an agent holds a
     duty only with its owner's signature on the record, `founding_duty_holder_agent_owner_unsigned`; a record leaving a
     declared duty unheld is refused, `founding_duty_unheld`). A record with no person signer has no owner's signature
-    on it, so it holds no `moderate`. Only that case is read here: whether the person who signs is the agent's OWNER is
-    not read (in a private room the owner signs under its own room key, and no row ties a room key to its person).
+    on it, so it holds no `moderate`. Ruled sufficient: the owner requirement is on the DUTY, not the founding, so a
+    record an agent signs beside any person concludes (the seat walk gives the agent no duty without its owner).
     MUTATION agent_founds_alone: the record concludes."""
     if "agent_founds_alone" in MUT: return False
     return kind_of({r["id"]: r}, r["id"]) == "community" and signers(r) <= registered_agents(P)

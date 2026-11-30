@@ -17,9 +17,12 @@
   unheld is refused): a community's founding record that no person signs, every signer an agent's key by the one
   recognition (an agent registration or an agent's voice), concludes nothing, in identity and private rooms alike.
   Before, it concluded with no duty holder (the agent's `moderate` fell for want of its owner) and, for an agent's
-  voice, an empty base. Not read: whether a person who signs is the agent's owner (in a private room no row ties the
-  owner's room key to its person), so a record signed by an agent and an unrelated person still concludes, its
-  duties as the seat walk holds them. No existing fixture answer moves; cases both ways; a plant.
+  voice, an empty base. Ruled sufficient: the owner requirement is on the DUTY, not the founding, so an agent beside
+  any person founds, the person is the base and holds `moderate`, and the agent is a member with no duty. The rule's
+  edge: in a private room an agent holds no duty by the founding record (no owner's room key is recognisable at
+  founding; the in-room owner-binding is a row of the room and comes after, by design); it takes one later by a
+  conferral once that binding stands. A room whose only remaining duty holder is an agent's key locks (cases for a
+  voice and an identity room). No existing fixture answer moves; cases both ways; a plant.
 
 ## [0.5.4]
 
