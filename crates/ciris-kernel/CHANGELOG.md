@@ -1,5 +1,18 @@
 # Changelog — ciris-kernel
 
+## [Unreleased]
+
+- **Fixed: an agent's voice counts in a private room's counts** (the limit carried since 0.5.2, "an agent's voice
+  counts as a voice in a count"; it failed open). The Constitution's ruling of 28 November for identity rooms, extended
+  to private rooms 2026-11-30: counts are over persons and an agent's key is out before the key-to-person map. The room
+  key of a voice whose founding row answers `SeatRow::agent_registration` is now an agent's key wherever the crate
+  recognises one (`registered_agents`: a count's base and voices, the person map, the duty reading), so it is in no
+  admission, removal, recall, election (as voter or candidate) or finality count, and the floor of two reads the
+  reduced voices. It stays seated and speaks. One reading of the mark serves this and the 0.5.2 refusal of a further
+  key. **Answers that change**: a count an agent's voice signed or was counted over. One fixture answer moves
+  (`key_person.json`, the 0.5.2 case of a room whose second voice is an agent's: z is no longer admitted). Cases: a
+  private room of two persons and an agent; a plant.
+
 ## [0.5.4]
 
 **What 0.5.4 is.** A point release with two things the 62 wave needs. (1) Another node's route row gains a placement,

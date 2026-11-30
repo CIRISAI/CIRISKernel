@@ -740,7 +740,9 @@ trusting an adapter.
 
 **An agent's key** is recognised by its agent seat over any room or by its agent registration (present a
 `registered` offer of the key with `SeatRow::agent_registration`), whatever scope it was admitted under: it is no
-voice of any person and in no count's base.
+voice of any person and in no count's base. An agent's voice in a private room (a founding row of scope `key`
+answering `SeatRow::agent_registration`) is recognised the same way (0.5.5): its room key is seated and speaks, and is
+in no count's base or voices.
 
 **A voice's room keys (0.5.2, ruled 2026-11-30).** A voice's evicted room key is not seated again: an add of it with the
 eviction in its past concludes nothing (a person's self roster re-adds as before). A voice whose founding row

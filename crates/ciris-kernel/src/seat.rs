@@ -262,7 +262,8 @@ pub trait SeatRow: Row {
     }
     /// A key's registration (an offer of scope `registered` over its own key) that states the key is an AI agent's
     /// (its identity type): such a key is an agent's wherever it is seated. Read too on a voice's founding row (scope
-    /// `key`): an agent's voice, which seats no further key (ruled 2026-11-30). Default `false`.
+    /// `key`): an agent's voice, which seats no further key and whose room key is in no count (ruled 2026-11-30).
+    /// Default `false`.
     fn agent_registration(&self) -> bool {
         false
     }
