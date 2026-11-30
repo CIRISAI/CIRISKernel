@@ -408,7 +408,8 @@ plant "a voice's evicted first room key still speaks as the voice (0.5.1, review
                     && is_self_kind(kind_of(law, &get, &Obj::Row(g.id().clone())))' '                    && founding(**g)
                     && kind_of(law, &get, &Obj::Row(g.id().clone())) == Some(CommunityKind::SelfRoster)'
 plant "a voice re-seats its evicted room key (0.5.2, ruled 2026-11-30)" src/seat.rs '&& q.scope().is_some_and(|s| voice || fin(s.as_ref()))' '&& q.scope().is_some_and(|s| fin(s.as_ref()))'
-plant "an agent's voice adds a room key (0.5.2, ruled 2026-11-30)" src/seat.rs '        && row_of(by, obj).is_some_and(|g| g.agent_registration())' '        && row_of(by, obj).is_some_and(|g| g.agent_registration() && false)'
+plant "an agent's voice adds a room key (0.5.2, ruled 2026-11-30)" src/seat.rs '    row_of(by, obj).is_some_and(|g| agent_voice_founding(law, g))' '    row_of(by, obj).is_some_and(|g| agent_voice_founding(law, g) && false)'
+plant "an agent's voice is a voice in a count (0.5.5, ruled 2026-11-30)" src/seat.rs '        } else if agent_voice_founding(law, q) {' '        } else if false && agent_voice_founding(law, q) {'
 plant "the key a self roster evicts is a voice of its own eviction" src/seat.rs '    let drop_to = f.exclude_target || f.base_excludes_target || evicts;' '    let drop_to = f.exclude_target || f.base_excludes_target || (evicts && false);'
 plant "a second self roster of one identity concludes (r96 G1: re-founding)" src/seat.rs '&& p.rows().any(|q| q.signer() == r.signer() && self_founding(law, q))' '&& false'
 plant "rival self rosters of one identity read as the person's (r96 G1)" src/seat.rs '        if self_founding(law, g) && founded.get(g.signer()).is_some_and(|&n| n > 1) {' '        if false {'
@@ -739,8 +740,8 @@ plant "target_any_room: a takedown of another room's content" src/seat.rs '     
 plant "target_any_room: a marker of a key not seated in the room" src/seat.rs '    if let Some(t) = key.as_ref().filter(|_| matches!(k, SeatKind::Quarantine | SeatKind::Slashing)) {' '    if let Some(t) = key.as_ref().filter(|_| false) {'
 plant "binding_on_carrier: a new binding revives an old conferral" src/seat.rs '                        g.idx(b).is_some_and(|bi| g.in_past(bi, oi))' '                        g.idx(b).is_some_and(|bi| carriers.iter().any(|&ci| g.in_past(bi, ci)))'
 plant "agent_by_seat_only: an agent admitted as a member needs no owner" src/seat.rs '.filter(|&&(_, k, sc)| sc.s() == AGENT || registered.contains(k))' '.filter(|&&(_, _k, sc)| sc.s() == AGENT)'
-plant "a registered agent admitted as a member is counted in a count's base" src/seat.rs '    out.extend(registered_agents(p.rows()));' ''
-plant "the person map recognises an agent by its seat only (a registered agent admitted as a member speaks)" src/seat.rs '    agents.extend(registered_agents(rows.iter().copied()));' ''
+plant "a registered agent admitted as a member is counted in a count's base" src/seat.rs '    out.extend(registered_agents(law, p.rows()));' ''
+plant "the person map recognises an agent by its seat only (a registered agent admitted as a member speaks)" src/seat.rs '    agents.extend(registered_agents(law, rows.iter().copied()));' ''
 plant "overseer_end_unread: an ex-overseer countersigns" src/seat.rs '|| !body.as_ref().is_some_and(|b| overseer_cut(g, rows.iter().copied(), ui, b, k))' '|| true'
 plant "countersign_against_member_only: a one-officer body appoints an officer alone" src/seat.rs '    !admission
 }' '    !admission && affiliation_removal(law, get, r)

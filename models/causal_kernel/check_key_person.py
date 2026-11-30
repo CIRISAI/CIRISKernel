@@ -878,12 +878,57 @@ COUNT_CASES += [
     ("0.5.2 an agent's voice adds a second room key: nothing", [VAG, add("aa2", "VA", "a2", ("a1",), ("VA",), "key")],
      "aa2", False),
     ("0.5.2 a person's voice adds a second room key: concludes", VR("key"), "av2", True),
-    ("0.5.2 an agent's voice in the room: the first keys of two voices admit z, as before (the mark is read on an add "
-     "only)", VR("key") + [VAGW, VU, VG, vadmit(("v1", "w1"), ("av3",))], "vz", True),
+    ("0.5.5 an agent's voice in the room is in no count: the first keys of a person's voice and an agent's do not "
+     "admit z (one voice of the two persons)", VR("key") + [VAGW, VU, VG, vadmit(("v1", "w1"), ("av3",))], "vz", False),
 ]
 PERSON_KEYS_CASES += [
     ("0.5.2 an agent's voice after a refused add: its one key", [VAG, add("aa2", "VA", "a2", ("a1",), ("VA",), "key")],
      "a1", ["a1"]),
+]
+
+
+# 0.5.5 (the Constitution's ruling of 28 November for identity rooms, extended to private rooms 2026-11-30): counts are
+# over persons, and an agent's key is out before the key-to-person map. In a private room an agent's voice is SEATED and
+# speaks, and is in no count, as voter or as counted over (seat.registered_agents reads the mark on the voice's founding
+# row through agent_voice_founding, the one reading is_agent_voice shares). A private room of two persons' voices (p1,
+# q1) and an agent's (a1), each named by its one room key.
+VP, VQ = found("VP", "p1", "key"), found("VQ", "q1", "key")
+GA = ST.offer("ga", "p1", ("p1", "q1", "a1"), "member", "@", "self", ("VP", "VQ", "VA"), cosigners=("q1", "a1"),
+              membership="private")
+GA_BASE = [VP, VQ, VAG, GA]
+
+
+def gadmit(signers):
+    return ST.offer("gz", signers[0], "z", "member", "ga", "group", ("ga",), head=("ga",), policy="community_invite",
+                    cosigners=tuple(signers[1:]) + ("z",))
+
+
+def gremove(signers, who):
+    return ST.unseat("gx", signers[0], who, "member", "ga", "group", ("ga",), head=("ga",), policy="community_remove",
+                     cosigners=tuple(signers[1:]))
+
+
+OWN_ADD = ST.offer("oa2", "a1", "a2", "key", "VA", "self", ("VA",), cosigners=("a2",))   # the founding key's own add
+COUNT_CASES += [
+    # the voice's own count no longer reaches an agent's voice (its one key is in no count), so is_agent_voice is
+    # shown by the founding key's own add, which a person's voice concludes
+    ("0.5.5 an agent's voice's founding key adds a second room key on its own signature: nothing", [VAG, OWN_ADD],
+     "oa2", False),
+    ("0.5.5 a person's voice's founding key adds a second room key on its own signature: concludes",
+     [found("VA", "a1", "key"), OWN_ADD], "oa2", True),
+    ("0.5.5 a private room of two persons and an agent: the agent's voice is seated (the founding concludes)", GA_BASE,
+     "ga", True),
+    ("0.5.5 one person and the agent do not admit z (one voice of two persons; the agent counted would make two of "
+     "three)", GA_BASE + [gadmit(("p1", "a1"))], "gz", False),
+    ("0.5.5 the agent alone does not admit z", GA_BASE + [gadmit(("a1",))], "gz", False),
+    ("0.5.5 the two persons admit z", GA_BASE + [gadmit(("p1", "q1"))], "gz", True),
+    ("0.5.5 one person and the agent do not remove the other person (one voice, under the floor of two)",
+     GA_BASE + [gremove(("p1", "a1"), "q1")], "gx", False),
+    ("0.5.5 the two persons remove the agent's voice", GA_BASE + [gremove(("p1", "q1"), "a1")], "gx", True),
+]
+CASES += [
+    ("0.5.5 the agent's room key speaks as its own key (an agent's, never a person's)", GA_BASE + [at(("ga",))], "a1",
+     "a1"),
 ]
 
 
@@ -895,7 +940,7 @@ PLANTS = ("person_evict_unread", "person_first", "person_any_kind", "person_end_
           "rebinding_unread", "landed_eviction_unread", "landed_add_unread",
           "self_founding_family", "mutual_evictions_land", "rival_line_unread", "line_order_unread",
           "claimed_cosigner_counted", "seat_voice_counted", "line_key_end_unread", "agent_by_seat_only", "person_key_lane_unread",
-          "registered_by_past", "voice_founder_unread", "voice_key_reseats", "agent_voice_adds")
+          "registered_by_past", "voice_founder_unread", "voice_key_reseats", "agent_voice_adds", "agent_voice_counted")
 KE_PLANTS = ("person_key_lane_unread",)   # planted in key_end: a key's one set of ends
 
 

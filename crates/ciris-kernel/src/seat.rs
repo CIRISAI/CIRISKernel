@@ -3783,7 +3783,7 @@ impl<'c, 'a, R: SeatRow, S: CutSpec<R>> Seats<'c, 'a, R, S> {
                 // an agent is recognised by its agent seat (over any room) or its agent registration, whatever scope
                 // it was admitted under (as ruled for KP5)
                 // the one agent recognition ([`registered_agents`] with the agent seats)
-                let registered = registered_agents(c.cs().iter().map(|&q| g.row(q)));
+                let registered = registered_agents(law, c.cs().iter().map(|&q| g.row(q)));
                 let agent_keys: BTreeSet<&R::Key> = at
                     .keys()
                     .filter(|&&(_, k, sc)| sc.s() == AGENT || registered.contains(k))
@@ -5124,19 +5124,33 @@ fn rival_row<R: SeatRow>(r: &R, by: &BTreeMap<&R::Id, &R>, rivals: &BTreeSet<R::
 /// The keys an agent registration names among `rows`: a `registered` offer over a key whose
 /// [`SeatRow::agent_registration`] says so. With the agent seats, THE ONE agent recognition (an agent seat over any
 /// room, or an agent registration, whatever scope the key was admitted under): Seats' duty reading and the person map
-/// ([`Persons`]) both read it. The reference is `seat.registered_agents` / `seat.agent_keys`.
-fn registered_agents<'r, R: SeatRow + 'r>(rows: impl IntoIterator<Item = &'r R>) -> BTreeSet<R::Key> {
-    rows.into_iter()
-        .filter(|q| {
-            q.seat_kind() == SeatKind::Offer
-                && q.scope().is_some_and(|s| s.as_ref() == "registered")
-                && q.agent_registration()
-        })
-        .filter_map(|q| match q.obj() {
-            Some(Obj::Key(k)) => Some(k),
-            _ => None,
-        })
-        .collect()
+/// ([`Persons`]) both read it. The room key of an agent's voice is an agent's too ([`agent_voice_founding`]: the mark
+/// on the voice's founding row; ruled 2026-11-30): seated and speaking, in no count. The reference is
+/// `seat.registered_agents` / `seat.agent_keys`.
+fn registered_agents<'r, R: SeatRow + 'r>(law: &SeatLaw, rows: impl IntoIterator<Item = &'r R>) -> BTreeSet<R::Key> {
+    let mut out = BTreeSet::new();
+    for q in rows {
+        if q.seat_kind() == SeatKind::Offer
+            && q.scope().is_some_and(|s| s.as_ref() == "registered")
+            && q.agent_registration()
+        {
+            if let Some(Obj::Key(k)) = q.obj() {
+                out.insert(k);
+            }
+        } else if agent_voice_founding(law, q) {
+            out.extend(q.to().iter().cloned());
+        }
+    }
+    out
+}
+
+/// `g` is the founding row of an AI agent's voice: a founding row whose kind is [`CommunityKind::Voice`] and that
+/// answers [`SeatRow::agent_registration`]. THE ONE reading of the mark on a voice: [`is_agent_voice`] (it seats no
+/// further key) and [`registered_agents`] (its room key is in no count) both read it. The reference is
+/// `seat.agent_voice_founding`.
+fn agent_voice_founding<R: SeatRow>(law: &SeatLaw, g: &R) -> bool {
+    let get = |i: &R::Id| if i == g.id() { Some(g) } else { None };
+    g.agent_registration() && kind_of(law, &get, &Obj::Row(g.id().clone())) == Some(CommunityKind::Voice)
 }
 
 /// `g` is the founding record of a self roster: its founding scope read through [`SeatLaw::kinds`] as
@@ -5170,7 +5184,7 @@ fn rosters_by_key<'r, R: SeatRow + 'r, S: CutSpec<R>>(
     // the one agent recognition: an agent seat over any room, or an agent registration ([`registered_agents`])
     let mut agents: BTreeSet<R::Key> =
         seats.recs().iter().filter(|x| x.scope.as_ref() == AGENT).map(|x| x.k.clone()).collect();
-    agents.extend(registered_agents(rows.iter().copied()));
+    agents.extend(registered_agents(law, rows.iter().copied()));
     let mut out: BTreeMap<R::Key, Vec<&'r R>> = BTreeMap::new();
     // one self roster per identity (G1, as ruled): a reader's roster for an identity is the founding its LINE takes up
     // (the rivals, and every row over them, conclude nothing for that reader: [`reader_rivals`]). Two foundings by one
@@ -7212,7 +7226,7 @@ fn agents_at_with<R: SeatRow, S: CutSpec<R>>(
         }
     }
     // an agent registered, whatever scope it was admitted under, is in no count either (the one recognition)
-    out.extend(registered_agents(p.rows()));
+    out.extend(registered_agents(law, p.rows()));
     out
 }
 
@@ -8229,12 +8243,11 @@ fn roster_placement<R: SeatRow>(law: &SeatLaw, r: &R, by: &BTreeMap<&R::Id, &R>)
 }
 
 /// `obj` is an AI agent's voice: a voice ([`CommunityKind::Voice`]) whose founding row says its key is an agent's
-/// ([`SeatRow::agent_registration`] on that row). The Constitution's ruling of 2026-11-30 (text owed): "An agent's
-/// voice seats no further key by its own count", so an offer over it concludes nothing. The reference is
-/// `seat.is_agent_voice`.
+/// ([`SeatRow::agent_registration`] on that row, read by [`agent_voice_founding`]). The Constitution's ruling of
+/// 2026-11-30 (text owed): "An agent's voice seats no further key by its own count", so an offer over it concludes
+/// nothing. The reference is `seat.is_agent_voice`.
 fn is_agent_voice<R: SeatRow>(law: &SeatLaw, by: &BTreeMap<&R::Id, &R>, obj: &ObjOf<R>) -> bool {
-    kind_of(law, &|i: &R::Id| by.get(i).copied(), obj) == Some(CommunityKind::Voice)
-        && row_of(by, obj).is_some_and(|g| g.agent_registration())
+    row_of(by, obj).is_some_and(|g| agent_voice_founding(law, g))
 }
 
 /// Finality ([`SeatLaw::final_scopes`]): offer or acceptance `r` would seat a key again in a scope whose end is

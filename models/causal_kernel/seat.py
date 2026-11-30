@@ -4374,13 +4374,18 @@ def person_key(P, g):
 
 
 def registered_agents(P):
-    """The keys an agent registration names over P: a `registered` offer whose identity says `agent`. With
+    """The keys an agent registration names over P: a `registered` offer whose identity says `agent`, and the room key
+    of an agent's voice (agent_voice_founding: the mark on the voice's founding row). With
     agent_keys, THE ONE agent recognition (an agent seat, over any room, or an agent registration, whatever scope the
     key was admitted under): Seats' duty reading and the person map both read it (MUTATION agent_by_seat_only: the
     registration unread)."""
     if "agent_by_seat_only" in MUT: return frozenset()
+    # an agent's voice (a private room's, ruled 2026-11-30): its founding row carries the mark, and the voice's one room
+    # key is an agent's: seated and speaking, in no count (MUTATION agent_voice_counted: the voice's mark unread here)
+    voices = frozenset() if "agent_voice_counted" in MUT else frozenset(
+        k for q in P if agent_voice_founding(q) for k in q["to"])
     return frozenset(q["obj"] for q in P if q["kind"] == "offer" and q.get("scope") == "registered"
-                     and "agent" in (q.get("identity") or ()))
+                     and "agent" in (q.get("identity") or ())) | voices
 
 
 def agent_keys(P):
@@ -4996,7 +5001,14 @@ def is_agent_voice(by, obj):
     ruling of 2026-11-30 (text owed): "An agent's voice seats no further key by its own count": the voice is its one
     room key, and an add under it concludes nothing (MUTATION agent_voice_adds: the mark unread)."""
     if "agent_voice_adds" in MUT: return False
-    return kind_of(by, obj) == "voice" and "agent" in (by[obj].get("identity") or ())
+    return obj in by and agent_voice_founding(by[obj])
+
+
+def agent_voice_founding(g):
+    """g is the founding row of an AI agent's voice: a founding row whose kind is `voice` (KINDS) and whose `identity`
+    says `agent`. THE ONE reading of the mark on a voice: is_agent_voice (it seats no further key) and
+    registered_agents (its room key is in no count) both read it."""
+    return kind_of({g["id"]: g}, g["id"]) == "voice" and "agent" in (g.get("identity") or ())
 
 
 def _revoked_before(r, P, past):
