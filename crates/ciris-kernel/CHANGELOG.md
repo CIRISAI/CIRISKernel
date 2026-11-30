@@ -30,7 +30,7 @@ CC 3.3.6.4 one roster's eviction ends only the seats under its own identity; X r
 add (`genesis_pair_restored_under_another_identity`). **Breaking for an exhaustive `match` on `route::Kind`** (a new variant); an implementor of `RouteRow` changes
 nothing. The derived-`Withdraws` presentation still gives the same answer (`tests/route.rs`,
 `an_eviction_presented_as_withdrawals`, a new conformance run). Reference `route_row.py`: 58 cases (nineteen new);
-`check_route_row.py`: HISTORIES histories of up to three rows (at most one eviction each; a binding's identity the
+`check_route_row.py`: 22,200 histories of up to three rows (at most one eviction each; a binding's identity the
 key's, X's or not stated), with `derived_alike`, `waits_sound` and `never_again` (over the bindings under the pair's
 identity or none stated), 22 plants (ten new). Fixtures: no case and no history of 0.5.5 moves; `route_row.json`
 gains the nineteen cases and its `row` note, `route_row_worlds.json` gains the histories holding an eviction or a
