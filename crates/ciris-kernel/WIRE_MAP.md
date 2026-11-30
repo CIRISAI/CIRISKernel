@@ -427,23 +427,27 @@ names its signer's voice head, the voice roster's own rows and a `key:record` ex
 rule states a resignation's members (`membership-change` covers widening and removal only): the members are this
 map's, as for a resignation in a public room. Presented by G9's bridge, with the MEMBER read from the payload (the
 voice) and the signer the `kid`: a `Withdraw` of the voice's own acceptance of the stay at the head named, for a
-founding voice the room's founding record. **Finding, not ruled:** the crate reads the withdrawal only where the
-withdrawing key is one the target seats (`stay_end`, `seat.rs` 3060: `t.to().contains(k)` with `k` the signer, the
-`kid`), and the roster seats a voice by its name, its first room key. So a resignation signed under the first key
-ends the voice's stay (the voices set, case 81), and one signed under a FURTHER room key of the voice concludes
-nothing (the model agrees: the same world with `v2` signing leaves the members `v1, w1`); a voice whose first key was
-evicted cannot resign. To put to the Constitution.
+founding voice the room's founding record. The members are confirmed by the Constitution (2026-11-30).
+
+**Limit L-RK5 (a limit of private rooms in 0.5.2, fixed in 0.5.3): a voice resigns only under its first room key; a
+voice whose first key was evicted cannot resign, and the room removes it by its count.** The crate reads the
+withdrawal only where the withdrawing key is one the target seats (`stay_end`, `seat.rs` 3060: `t.to().contains(k)`
+with `k` the signer, the `kid`), and the roster seats a voice by its name, its first room key. So a resignation
+signed under the first key ends the voice's stay (the voices set, case 81), and one signed under a FURTHER room key
+concludes nothing (the model agrees: the same world with `v2` signing leaves the members `v1, w1`). The rule it
+reaches in 0.5.3: a resignation signed by any live room key of the voice ends the voice's seat.
 
 **A key grant to a room key.** `key_grant:epoch:v1`, authored by the sealer (`author` the voice; the statement under
 the minting room key, `iss` the voice), `sub` the recipient room key's own reference; payload `axis` `epoch`,
 `community` the room, `minter` the minting room key's own reference (the device's, not the voice's), `epoch`,
 `wrap_algorithm` `xwing_hpke_aes256_gcm_hkdf_sha256` (a wrap to a room key carries no other), `wrapped_dek` the
 X-Wing HPKE wrap to the recipient's record's `kem_xwing_pubkey` (CC 2.6.1.11 "A wrap to a room key";
-`family_payloads_v2.cddl` `key-grant`); `refs` = `{also: {voice: [the minter's voice head]}}` and no other ref (in an
-identity room a grant names nothing). No crate view reads a key grant: it is `Other` to the seat lane (the voices
-set, case 82, shape only). Not settled: the family model's `names_head` cell for `key_grant` reads `standing` ("the
-wrap is the sealer's act under the standing that lets it seal"), which would put a head in `refs`; the Constitution's
-instruction for this shape names none.
+`family_payloads_v2.cddl` `key-grant`); `refs.head` the room's roster head the minter held, and `refs.also.voice` the
+minter's voice head, and no other ref (in an identity room, `refs.head` alone). TEXT: "Each write and each mint names
+the head of the membership rows the writer held" (CC 2.7.8; the family model's `names_head` cell for `key_grant`,
+`standing`). No crate view reads a key grant: it is `Other` to the seat lane (the voices set, case 82, shape only).
+The same sentence covers every WRITE: a content row (`chat:*`, `file:*`) names the roster head in `refs.head`, beside
+`prev`, a reply's `answers` and, in a private room, `refs.also.voice`. No emitted set holds a content row yet.
 
 **Which rows to present for `person_keys`, `person_at` and `Persons` over a voice** (as section 8.2's persons row):
 pass 3's set, holding each voice's founding record, every concluded `identity:occurrence` and

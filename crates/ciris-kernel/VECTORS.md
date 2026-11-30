@@ -451,13 +451,16 @@ roster's founding at scope `key`, and the occurrence and the eviction over it at
   voice), `refs.head` the room's founding record (the head the leaver read), `refs.also.voice` its voice head (`av2`),
   no target. Presented by G9's bridge as the withdrawal of the voice's founding seat; `Seats::holders` of `member` is
   `w1`. A resignation under the further key `v2` is NOT emitted: the 0.5.x crate and the model read it as concluding
-  nothing (the withdrawing key must be one the target seats), a finding put to the Constitution (WIRE_MAP.md 6.4).
+  nothing (the withdrawing key must be one the target seats): limit L-RK5 of 0.5.2, fixed in 0.5.3 (WIRE_MAP.md 6.4).
 - 82 (`voices.room_key_grant`): SHAPE ONLY (no crate view reads a key grant; the seat lane reads it as Other, and the
   questions only show it moves nothing): `key_grant:epoch:v1` signed by `v1`'s further room key `v2`, `author` the
   voice, `sub` the recipient room key `w1` (`$key_ref`), `minter` `v2`'s own reference, `community` the room, `epoch`
   1, `wrap_algorithm` `xwing_hpke_aes256_gcm_hkdf_sha256`, `wrapped_dek` `{"$room_wrap": {"seed": <the recipient's
-  $xwing_pubkey seed>, "dek": 32 bytes, "eseed": 64 bytes}}` (Verify's minter makes the wrap); `refs` only
-  `also.voice` (the minter's voice head). `voice_door` checks both shapes before write.
+  $xwing_pubkey seed>, "dek": 32 bytes, "eseed": 64 bytes}}` (Verify's minter makes the wrap); `refs.head` the
+  room's roster head the minter held (CC 2.7.8: "each write and each mint names the head of the membership rows the
+  writer held"; in an identity room `refs.head` alone) and `refs.also.voice` the minter's voice head, nothing else.
+  `voice_door` checks both shapes before write. A content row (`chat:*`, `file:*`) names `refs.head` by the same
+  sentence; no set holds one yet.
 - No case here is an agent's voice, a node's room key, a key's own withdrawal or a re-seat after an end: the model
   answers each of those as the 0.5.1 crate does, not as the 2026-11-30 rulings (WIRE_MAP.md 6.4: L-RK1, L-RK2 and
   L-RK4 are limits of private rooms in 0.5.2, fixed in 0.5.3), so a case would pin the limit. In case 13 (`seats`) the agent's room key `AG` is now read back as the

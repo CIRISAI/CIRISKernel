@@ -1435,7 +1435,8 @@ def ps_world(M, lst, name):
                 M.add("av2", "V", "v2", ("v1",), ("V",), "key")]
         if name == "room_resignation":
             return base + [ST.withdraw("rs", "v1", ROOM, (ROOM, "av2"))], "holders", "v1", ["w1"]
-        return base + [dict(CK.row("kg", "note", "v2", ("av2",)), grant=True, to=("w1",))], "person_keys", "v1", \
+        return base + [dict(CK.row("kg", "note", "v2", (ROOM, "av2")), grant=True, to=("w1",), head=(ROOM,))], \
+            "person_keys", "v1", \
             ["v1", "v2"]
     if lst == "BUILT" and name == "agent_key":
         # an agent's key added to p1's roster by its count, its own record registering an agent: none of p1's keys
@@ -1949,8 +1950,10 @@ def vr_forward(rows):
                                        "member": ident(v), "asserted_at": ms(0)}, "refs": rf}, (r["signer"],))
         elif r["kind"] == "note" and r.get("grant"):
             # a room-key key grant (CC 2.6.1.11 "A wrap to a room key"): authored by the sealer (the voice), signed by
-            # the minting room key, sub the recipient room key; refs.also.voice the minter's voice head and no other
-            # ref; wrapped_dek the X-Wing HPKE wrap to the recipient's record's kem_xwing_pubkey (Verify's minter)
+            # the minting room key, sub the recipient room key; refs.head the room's roster head the minter held ("each
+            # write and each mint names the head of the membership rows the writer held", CC 2.7.8) and
+            # refs.also.voice the minter's voice head; wrapped_dek the X-Wing HPKE wrap to the recipient's record's
+            # kem_xwing_pubkey (Verify's minter)
             (rcp,) = r["to"]
             dev = r["signer"]
             v = voice_of[dev]
@@ -1962,7 +1965,7 @@ def vr_forward(rows):
                                                                       "dek": {"$fill": {"byte": 40, "len": 32}},
                                                                       "eseed": {"$fill": {"byte": 41, "len": 64}}}},
                                        "asserted_at": ms(0)},
-                           "refs": {"also": {"voice": [ref(head[v])]}}}, (dev,))
+                           "refs": {"head": ref(heads[0]), "also": {"voice": [ref(head[v])]}}}, (dev,))
         elif r.get("policy") == "self_roster_add" and r.get("scope") == "key":
             (k,) = r["to"]
             v = by[r["obj"]]["signer"]
@@ -2048,9 +2051,14 @@ def voice_door(c):
             assert w["author"] == v == p["member"]["$identity"] and len(signers) == 1 \
                 and kinds[signers[0]]["identity"] == v, "%s: a resignation is its voice's, under one room key" % label
         if w["family"] == "key_grant:.axis":
-            # a room-key wrap: refs.also.voice and nothing else; the minter is the signing room key's own reference;
-            # the recipient (sub) a room key of the room; the X-Wing string and a $room_wrap to the recipient's seed
-            assert set(refs) == {"also"} and set(refs["also"]) == {"voice"}, "%s: a room grant names its voice head only" % label
+            # a room-key wrap: refs.head the room's roster head the minter held (CC 2.7.8) and refs.also.voice its voice
+            # head, nothing else; the minter is the signing room key's own reference; the recipient (sub) a room key of
+            # the room; the X-Wing string and a $room_wrap to the recipient's seed
+            assert set(refs) == {"head", "also"} and set(refs["also"]) == {"voice"}, \
+                "%s: a room grant names the roster head and its voice head only" % label
+            hw = W[refs["head"]["label"]]
+            assert hw["family"] == "group:roster" and hw["payload"]["group"] == {"$group": ROOM}, \
+                "%s: a grant's refs.head is no roster version of the room" % label
             (dev,) = signers
             rcp = refkey(w["sub"])
             assert p["minter"] == {"$key_ref": dev} and kinds[rcp]["kind"] == "room", label
