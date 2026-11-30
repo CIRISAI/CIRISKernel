@@ -444,8 +444,8 @@ roster's founding at scope `key`, and the occurrence and the eviction over it at
   no `refs.also.voice` (G35, ruled). Its statements are the counting keys' (`iss` the voice) and the new key's own,
   admitted by its role (`iss` its own key reference, `kid` its thumbprint; G37, ruled 2026-11-30, text owed).
 - No case here is an agent's voice, a node's room key, a key's own withdrawal or a re-seat after an end: the model
-  answers each of those as the 0.5.1 crate does, not as the 2026-11-30 rulings (WIRE_MAP.md 6.4, limits L-RK1 to
-  L-RK4), so a case would pin the limit. In case 13 (`seats`) the agent's room key `AG` is now read back as the
+  answers each of those as the 0.5.1 crate does, not as the 2026-11-30 rulings (WIRE_MAP.md 6.4: L-RK1, L-RK2 and
+  L-RK4 are limits of private rooms in 0.5.2, fixed in 0.5.3), so a case would pin the limit. In case 13 (`seats`) the agent's room key `AG` is now read back as the
   founding of a voice of one key (G40, ruled); no answer moves.
 - An eviction is a counted `identity:occurrence_revocation` placed in the room, its proof under `refs.also.cites`
   (each signer's key record and, where the key is bound by an occurrence, the occurrence), and no `refs.also.voice`
