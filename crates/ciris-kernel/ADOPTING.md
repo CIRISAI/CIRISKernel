@@ -821,26 +821,31 @@ chain of `Seats::stands` above.
 **A removal in a room's content**, for `content::answers`. Give a member's removal once, as `Kind::End`. A
 content row that names it as its head is read as naming a head at which the member is out.
 
-**A person a content row names retracts it** (CC 2.4.1.1 rule 2: between peers the person named retracts), for
-`content::answers_named` and `changed_named` (0.5.2; `content::answers` reads no such retraction).
+**A party a content row names retracts it** (CC 2.4.1.1 rule 2: between peers the person named retracts; the
+Constitution's rulings for 0.5.2), for `content::answers_named` and `changed_named` (`content::answers` reads no
+such retraction).
 - Give `ContentRow::subjects` on each content row: its `subject_key_ids`. The default is empty, and then nothing
   changes.
-- Among the rows for the author, give each retraction of the author's rows signed by a key those rows name, as
-  `Kind::Content` with `retracts()`, and the key removals (`Kind::KeyEnd`) of those keys' persons, as for the
-  member: a retraction its person's key removal cuts is not read.
-- `Named::person`: the key is a person's, never an affiliation's (an affiliation withdraws no statement about
-  itself) and never the room's count. `Named::same_person`: two keys are one person's, from the key-person
-  reading (`seat::person_keys`); a removal of the key signed by another key of that person is read only where it
+- Among the rows for the author, give each retraction of the author's rows signed by a key of a party those rows
+  name, as `Kind::Content` with `retracts()`, and the key removals (`Kind::KeyEnd`) of those parties' keys, as for
+  the member: a retraction a key removal of its party cuts is not read, so an evicted key does not retract.
+- By person, as the author's: `subject_key_ids` names a key, the party is that key's person (or agent), and any
+  live key of the party retracts. `Named::same_person`: two keys are one party's, from the key-person reading
+  (`seat::person_keys`); a removal of a key signed by another key of the party is read only where it
   `concludes`, as the member's.
-- Give as `Kind::Content` only peer speech (`chat:*`, `file:*`): never a row on the kept list of CC 2.4.1.1
-  (`capacity:*`, `detection:*`, `licensure:*`, `revocation:*`, a duty-holder's record, an act under a declared
-  class) and never a cosigned row (rule 0). The kernel cannot tell them from content.
-- Read by key: the retraction's signer is a key the row names. A retraction from another key of the same person,
-  a proxy's for a party named by canonical hash (rule 3) and a delegate's (rule 4) are not read here; admitting
-  them is the caller's, and the kernel gives no answer for them.
-- The retraction is read in the target's room, whenever it is signed and whatever the named person's own seat,
-  and it has the author's retraction's effect (`W.retracted`). What the signer and the named party may keep at
-  `self` scope (CC 2.4.1.1) is the store's, not this answer's.
+- `Named::not_affiliation`: the key is not an affiliation's (an affiliation withdraws no statement about itself)
+  and not the room's count. It is no personhood test: a keyed agent's key passes, and an agent named in peer
+  speech retracts it.
+- Give as `Kind::Content` only peer speech (`chat:*`, `file:*`) that you have admitted: never a row on the kept
+  list of CC 2.4.1.1 (`capacity:*`, `detection:*`, `licensure:*`, `revocation:*`, a duty-holder's record, an act
+  under a declared class), never a cosigned or counted row (rule 0), never a row you have not admitted (one
+  naming a key outside its audience concludes nothing). The kernel cannot tell them from content.
+- Rules 3 and 4 are yours: a proxy's retraction for a party named by canonical hash (rule 3) and a delegate's
+  (rule 4; an owner retracting for its agent is one) are not read here, and the kernel gives no answer for them.
+- The retraction is read in the target's room, whenever it is signed, whether or not it counts or is kept, and
+  whatever the named party's own seat (one that left the room still retracts); it has the author's retraction's
+  effect (`W.retracted`). What the signer and the named party may keep at `self` scope (CC 2.4.1.1) is the
+  store's, not this answer's.
 
 **The consent peer set**, for `consent::may_send`, `peer_set` and `replication_set` (Edge's attestation-plane
 replication; CC 3.3.7). Edge's replication set is the operator-addressed peers that are in `consent::peer_set` of a

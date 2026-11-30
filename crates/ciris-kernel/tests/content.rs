@@ -2,7 +2,7 @@
 //! `models/causal_kernel/conferral_content.py` (fixture `conferral_content.json`, which persist also runs):
 //! every content row's `counted`, `in_force` and deciding rule, with the rows listed in each arrival order the
 //! fixture gives and in reverse; then what a past that cannot tell does. The table holds receipts beside tips,
-//! the reader's line on an end, removals of the member's keys, rows of two rooms, and retractions by a person a
+//! the reader's line on an end, removals of the member's keys, rows of two rooms, and retractions by a party a
 //! row names (`subject_key_ids`).
 
 mod common;
@@ -136,8 +136,8 @@ fn in_past(by: &BTreeMap<&str, &CRow>, hidden: Option<&str>, a: &str, b: &str) -
     need.map_or(Ok(false), Err)
 }
 
-/// The persons of the fixture (`conferral_content.py` `PERSON_OF`): every key but the affiliation's `A` and the
-/// room's count is a person's, and B, B2 are one person's keys, as are S, S2.
+/// The parties of the fixture (`conferral_content.py` `PARTY_OF`): every key but the affiliation's `A` and the
+/// room's count is a party's (a person's, or the agent G's), and B, B2 are one person's keys, as are S, S2.
 fn person_of(k: &str) -> Option<&str> {
     match k {
         "A" | "count" => None,
@@ -147,7 +147,7 @@ fn person_of(k: &str) -> Option<&str> {
     }
 }
 
-fn is_person(k: &str) -> bool {
+fn not_affiliation(k: &str) -> bool {
     person_of(k).is_some()
 }
 
@@ -158,12 +158,12 @@ fn same_person(a: &str, b: &str) -> bool {
 fn run(rows: &[&CRow], hidden: Option<&str>) -> BTreeMap<String, Answer<String>> {
     let seat = Seat { member: &|k: &String| k == "B" || k == "B2", counted: &|k: &String| k == "count" };
     let by: BTreeMap<&str, &CRow> = rows.iter().map(|r| (r.id.as_str(), *r)).collect();
-    let (person, same) = (|k: &String| is_person(k), |a: &String, b: &String| same_person(a, b));
-    let nm = Named { person: &person, same_person: &same };
+    let (party, same) = (|k: &String| not_affiliation(k), |a: &String, b: &String| same_person(a, b));
+    let nm = Named { not_affiliation: &party, same_person: &same };
     answers_named(rows, &seat, &nm, &|a: &String, b: &String| in_past(&by, hidden, a, b))
 }
 
-/// `answers`, which reads no named person's retraction
+/// `answers`, which reads no named party's retraction
 fn run_plain(rows: &[&CRow]) -> BTreeMap<String, Answer<String>> {
     let seat = Seat { member: &|k: &String| k == "B" || k == "B2", counted: &|k: &String| k == "count" };
     let by: BTreeMap<&str, &CRow> = rows.iter().map(|r| (r.id.as_str(), *r)).collect();
@@ -227,10 +227,10 @@ fn case_table() {
     assert_eq!(bad, 0);
 }
 
-/// `answers` reads no retraction by a person a row names: on a case where no row names anyone it gives what
-/// `answers_named` gives, and on a case where a named person's retraction takes a row out it leaves that row in.
+/// `answers` reads no retraction by a party a row names: on a case where no row names anyone it gives what
+/// `answers_named` gives, and on a case where a named party's retraction takes a row out it leaves that row in.
 #[test]
-fn answers_reads_no_named_person() {
+fn answers_reads_no_named_party() {
     let fx = fixture("conferral_content.json");
     let (mut n, mut bad, mut differ) = (0, 0, 0);
     for c in cases(&fx) {
@@ -256,8 +256,8 @@ fn answers_reads_no_named_person() {
             }
         }
     }
-    assert!(differ > 0, "no case has a named person's retraction");
-    report("room content, answers against answers_named (a named person's retraction alone differs)", n, bad);
+    assert!(differ > 0, "no case has a named party's retraction");
+    report("room content, answers against answers_named (a named party's retraction alone differs)", n, bad);
     assert_eq!(bad, 0);
 }
 
@@ -295,8 +295,8 @@ fn histories() {
 fn the_fold_by_arrival() {
     let fx = fixture("conferral_content_worlds.json");
     let seat = Seat { member: &|k: &String| k == "B" || k == "B2", counted: &|k: &String| k == "count" };
-    let (person, same) = (|k: &String| is_person(k), |a: &String, b: &String| same_person(a, b));
-    let nm = Named { person: &person, same_person: &same };
+    let (party, same) = (|k: &String| not_affiliation(k), |a: &String, b: &String| same_person(a, b));
+    let nm = Named { not_affiliation: &party, same_person: &same };
     let (mut n, mut bad) = (0, 0);
     for (heads, w) in worlds(&fx) {
         let rows: Vec<CRow> = w.at("rows").arr().iter().map(row).collect();

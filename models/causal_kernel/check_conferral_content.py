@@ -48,8 +48,8 @@ check_conferral_content.py: room content after a member's seat ends, where the e
     conferral_content.MUT), each caught by the case it names: a counted receipt read as a tip, the reader's line
     unread or not sibling-safe, a key removal unread, a cut row followed or a cut retraction read, the member's
     own key removal voiding its end, and the rooms read as one; and for a person the row names (rule 11): its
-    retraction unread, an unnamed co-member's read, an affiliation's read, another key of the person read, its cut
-    retraction read, it unread once the room holds an end, and a retraction of it restoring the row.
+    retraction unread, an unnamed co-member's read, an affiliation's read, only the named key read (not by
+    person), an evicted key of the party read, an agent barred, its cut retraction read, it unread once the room holds an end, and a retraction of it restoring the row.
 
     The node-local fallback (a row held before the end stays shown to that reader) is not part of the proposal.
     The run reports, over the case table, in how many cases two arrival orders of one set of rows show
@@ -160,7 +160,9 @@ PLANTS = [
     ("subject_unread", "subject_retracts_peer_speech"),        # the person named does not retract
     ("subject_unnamed_read", "subject_co_member_not_named"),   # any co-member retracts, named or not
     ("subject_affiliation_read", "subject_affiliation_named"),  # an affiliation retracts a statement about itself
-    ("subject_by_person", "subject_second_key_not_named"),     # another key of the person named is read
+    ("subject_by_key", "subject_second_key_retracts"),         # only the key named retracts, not its person's others
+    ("subject_eviction_unread", "subject_evicted_key_does_not_retract"),  # an evicted key of the party retracts
+    ("subject_agent_barred", "subject_agent_retracts"),        # an agent is barred as an affiliation is
     ("subject_cut_read", "subject_retraction_cut_by_its_revocation"),   # a named person's cut retraction is read
     ("subject_before_end_only", "subject_retracts_across_the_end"),     # not read once the room holds an end
     ("subject_restores", "subject_retraction_of_a_retraction"),         # a retraction of it restores the row
