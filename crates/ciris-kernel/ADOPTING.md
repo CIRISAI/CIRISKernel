@@ -95,7 +95,9 @@ room's whole named reply chain as ciphertext it cannot read; the tier gives it t
   lists placement as table data not yet written.
 - **The fold default** (CC 3.5.1), which `precedence_winner` (`federation/precedence.rs:145`) implements for
   one signer's chain. It stays persist's until the expression language is carried.
-- **The key plane** (`community_dek.rs:545`, epoch identity) and **private-room bindings**.
+- **The key plane** (`community_dek.rs:545`, epoch identity) and **private-room bindings**. (0.5.2: the epoch rules
+  over rows, the next epoch, the mints that cover the removals held and the row sealed under, are `epoch`; the keys
+  and wraps stay persist's.)
 - **Effects and drafts** (KERNEL_SEAMS §5.6, §5.7). The crate returns answers, not effects.
 - **Classification of a raw row into a family**, and the table loader. The crate takes the tables as values.
 - **An agent's owner on its duty seat.** The kernel does not read the owner's statement on an agent's duty seat
@@ -402,6 +404,44 @@ an opener stating another concludes nothing; a `row` row the policy the opener s
 `Families` closure gives that family's table (built with `spec_from_policy`, `active` per room; its third argument
 is the scope the object's founding row seats, for `spec_from_policy`'s `seat`). An opener bound to
 no family, or to one that gives no table, concludes nothing. The window name is then not read.
+
+## A roster change's kind, and a room's epochs (0.5.2)
+
+A removal mints, an admission wraps: the store keys its epoch work on the kind of each concluded roster change and
+computes no rule over rows itself.
+
+**The kind of a roster change.** `seat::roster_change(&seats, &room, &row)` gives, for a concluded row, a
+`seat::RosterChange`: `Admission(keys)`, `Removal(keys)`, `Resignation(key)`, `Both { admitted, removed }` (a roster
+version stating its roster outright: a merge) or `Other`; `None` where the row is not held or did not conclude. Build
+`seats` as for the roster the store reads (`Seats::for_reader` over `seat::for_reader`'s rows for this node, or
+`Seats::new`), over the room's rows (WIRE_MAP section 8). `roster_changes` gives every changing row in order and
+`roster_removals` the rows that unseat (`RosterChange::unseats`). What the caller can rely on:
+- the change is the row whose arrival completes it: the acceptance completing a two-consent seat (the offer before it
+  is `Other`), a widening naming its joiner's standing acceptance, a lone-path window's `landed` landing (not its
+  opener), the founding row for its signing founders;
+- a removal the reading does not take is `Other`: void behind the reader's line, built on a void act, contested
+  (CC 2.7.7 rule 5, and two landed evictions of each other), a moderator's lone removal out of force;
+- a key re-admitted later is still reported as unseated by the removal; two concurrent rows that each complete one
+  key's stay (one on each tip) are each an admission of it;
+- the roster is `Seats::roster` (members, agents and nodes) over a community; a self roster's or a voice's roster's own
+  scope; `key` over a key object. A node's or an agent's seat is a roster seat: its removal unseats;
+- a `Resignation` is a withdrawal whose one unseated key is its signer (WIRE_MAP G9); a conferrer's withdrawal of an
+  offer that seats another is a `Removal`.
+Cost: two seat walks over the row's past for each row asked of a seat kind.
+
+**A room's epochs** (`epoch`; no MLS). The store presents each held `key_grant:epoch:v1` row as an `epoch::EpochGrant`
+(WIRE_MAP 7.14) and gives a `conferral::Past` oracle over the grant rows and the removals (as for `content::answers`).
+- the next epoch to mint: `epoch::next_epoch(&grants, &room, &minter)`, over the grant rows in the past the mint is
+  made from (`None` past `u64::MAX`);
+- the writer's duty before a sealed write: `epoch::covering(&past, &grants, &room, &seat::roster_removals(&seats,
+  &room))`. Empty: mint first. Otherwise seal under a covering mint; within one (community, minter, epoch) seal under
+  `epoch::seal_row` of the rows the writer holds (the least row id; a reader tries each key of the three);
+- an admission wraps the current epoch's key to the joiner's occurrences, and never rotates (CC 4.4.3.10).
+What stays the producer's: the coalescing of removals within T (2 s by default, CC 5.1), which is timing and no rule
+over rows; which covering mint a writer seals under where several do (not ruled: an open question for 0.5.2);
+the wrap set (the roster's current occurrences); and the bytes. A store that holds only a later row of a mint (a
+joiner's own wrap of an old epoch) reads that mint as covering removals its first rows did not have in their past:
+present every held row of each mint.
 
 ## Points to settle before adoption
 

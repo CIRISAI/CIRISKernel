@@ -1191,6 +1191,16 @@ pub(crate) fn concurrent_growth<R: SeatRow>(
                 && !c.g.ancestors(q).has(x)
                 && !c.g.ancestors(x).has(q)
                 && !one_batch(c, law, q, x, o)'
+# the kind of a concluded roster change (0.5.2, seat::roster_change; check_roster_change.py's plants and more)
+plant "a roster change reads the reading's void rows" src/seat.rs 'let void = |j: usize| seats.stale.contains(&j) || seats.dropped.contains(g.row(j).id());' 'let void = |_: usize| false;'
+plant "a roster change reads no live seat (a removal not taken reported)" src/seat.rs 'b.difference(&a).filter(|k| !still(k)).cloned().collect();' 'b.difference(&a).cloned().collect();'
+plant "a resignation read as a removal" src/seat.rs '(true, false) if kind == SeatKind::Withdraw && removed.len() == 1 && removed.contains(xr.signer()) => {' '(true, false) if false => {'
+plant "a self roster's change read over the community seats" src/seat.rs 'if is_self_kind(kind_of(law, &get, room)) {' 'if false && is_self_kind(kind_of(law, &get, room)) {'
+# a room's content epochs (0.5.2, epoch; check_epoch.py's plants and more)
+plant "a mint covers a removal in its last row's past only" src/epoch.rs 'for g in &mint.rows {' 'for g in mint.rows.iter().rev().take(1) {'
+plant "the next epoch read over every minter" src/epoch.rs '.filter(|g| g.community() == community && g.minter() == minter)' '.filter(|g| g.community() == community)'
+plant "the greatest row id sealed under" src/epoch.rs 'rows.iter().copied().min_by(|a, b| a.id().cmp(b.id()))' 'rows.iter().copied().max_by(|a, b| a.id().cmp(b.id()))'
+plant "another room's grants read as this room's mints" src/epoch.rs 'for g in grants.iter().copied().filter(|g| g.community() == community) {' 'for g in grants.iter().copied() {'
 plant_run "a conformance run that never reports"          tests/trust.rs 'report("trust walk, TrustSet.lean worked world", n, 0);' 'let _ = ("trust walk, TrustSet.lean worked world", n, 0);'
 if [ "$n" -eq 1 ]; then
   echo "ciris-kernel plants: $caught of $total caught"

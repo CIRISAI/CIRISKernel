@@ -1,5 +1,30 @@
 # Changelog — ciris-kernel
 
+## [Unreleased]
+
+**Added: the kind of a concluded roster change** (persist: a removal mints, an admission wraps; additive).
+`seat::roster_change(&seats, &room, &row)` gives a `seat::RosterChange` (`Admission`, `Removal`, `Resignation`,
+`Both` for a roster version that seats and unseats, `Other`), `None` for a row not held or not concluded;
+`seat::roster_changes` and `seat::roster_removals` read every row. Derived from the seat walk's own readings, no second
+rule: the roster over the row's concluded past against that past with the row, both without the rows the reading
+holds void or out of force (`Seats::stale`, `Seats::dropped`), and a key reported unseated only where the reading holds
+no live roster seat of it from the row's past. So the change is the row that completes it (an acceptance, a widening
+naming its joiner's acceptance, a window's landing), and a removal the reading does not take (behind the reader's
+line, contested, out of force, two landed evictions of each other) is `Other`. `seat.py`'s `roster_change`, checked by
+`check_roster_change.py` (cases in three rooms, and every set of check_resignation.py's community rows: the changes
+fold to the roster); `tests/roster_change.rs` replays `roster_change.json`. Plants: four.
+
+**Added: a room's content epochs on day one, no MLS** (`epoch`; CC 4.4.3.10, CC 4.4.3.22, CC 5.1; additive).
+`epoch::EpochGrant` (a `key_grant:epoch:v1` row's id, `community`, `minter`, `epoch`), `epoch::Mint` and `mints` (the
+grant rows sharing the three), `next_epoch` (one greater than the minter's greatest epoch in the room in the past
+given, 1 where none, `None` past `u64::MAX`), `mint_covers` (every removal in the past of every row of the mint, over
+a `conferral::Past` oracle), `covering` (the held mints that cover the room's removals: none means mint first) and
+`seal_row` (the least row id among one minter's keys of one epoch). The removals are `seat::roster_removals`, a
+resignation among them. The 2-second coalescing, the wrap set and the bytes stay the producer's. `epoch.py`, checked by
+`check_epoch.py` (cases, and a writer following the duty over every history of six events: no write after a removal
+is sealed under a key the removed member was granted, and the epoch rotates on a removal only); `tests/epoch.rs`
+replays `epoch.json`. Plants: four.
+
 ## [0.5.1]
 
 **What 0.5.1 is.** A point release for persist v62 and Edge 47. It fixes the window unit, the trust root's
