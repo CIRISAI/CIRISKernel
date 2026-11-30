@@ -46,6 +46,7 @@ step "check_key_view (the end rule at the voices step)"  keyview  python3 -I mod
 step "check_conferral_end (an end)"      conferral python3 -I models/causal_kernel/check_conferral_end.py
 step "check_conferral_content (tips)"    content   python3 -I models/causal_kernel/check_conferral_content.py
 step "check_conferral_two (two records)" two       python3 -I models/causal_kernel/check_conferral_two.py
+step "check_route_row (a node key's route)" route    python3 -I models/causal_kernel/check_route_row.py
 step "check_delegation (a chain)"         deleg     python3 -I models/causal_kernel/check_delegation.py
 step "check_duty_seats (on a member)"     dutyseat  python3 -I models/causal_kernel/check_duty_seats.py
 step "check_readmit (re-admitted counts)" readmit   python3 -I models/causal_kernel/check_readmit.py
@@ -69,6 +70,8 @@ step "room_key_vectors (a room row's door)" rkvec  python3 -I models/causal_kern
 step "check_key_person (a key's person)"   keyperson python3 -I models/causal_kernel/check_key_person.py
 step "check_count_heads (newest heads)"    cheads    python3 -I models/causal_kernel/check_count_heads.py
 step "check_roster_merge (one roster)"   rmerge    python3 -I models/causal_kernel/check_roster_merge.py
+step "check_roster_change (change kind)"  rchange   python3 -I models/causal_kernel/check_roster_change.py
+step "check_epoch (a room's epochs)"      epoch     python3 -I models/causal_kernel/check_epoch.py
 step "check_rosters (one roster)"         rosters   python3 -I models/causal_kernel/check_rosters.py
 step "check_consent (consent peer set)"   consent   python3 -I models/causal_kernel/check_consent.py
 step "check_attacks (35 attacks)"         attacks   python3 -I models/causal_kernel/check_attacks.py

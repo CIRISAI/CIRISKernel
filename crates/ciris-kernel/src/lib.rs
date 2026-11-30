@@ -19,6 +19,7 @@
 //! | [`conferral`] | CC 2.4.1.1, CC 4.5.5 | the end of a conferral: an act counted at its head, and in force |
 //! | [`consent`] | CC 3.3.7, CC 5.2 | the consent peer set: grants in force, a principal's peers, may a node send |
 //! | [`content`] | CC 2.4.1.1 | room content after a member's seat ends: the rows the end holds good |
+//! | [`epoch`] | CC 2.7.8, CC 4.4.3.22 | a room's content epochs: a minter's next epoch, and the writer's own key that covers the removals held |
 //! | [`audience`] | 7, CC 3.4.5.1, CC 5.2 | where a row is placed and who it is for (keys), family by family; the copy rule |
 //! | [`standing`] | CC 3.1.2.1 | one row under a root grant and an owner binding: the chain of names, per owner |
 //! | [`mod@line`] | 7, 8a | built on, and the reader's own acknowledged line |
@@ -34,6 +35,7 @@
 //! | [`trust_rows`] | CC 4.4.3.34 | the reader's walk from acceptance edge rows, and the issuer's standing |
 //! | [`ranked`] | 5 (the door's parameters) | the ranked count, with and without a declared order |
 //! | [`root`] | CC 3.2 (T6), CC 2.7.8 | the trust root's lineage: its count, the fold at tips, bundles in force, grants |
+//! | [`route`] | CC 3.3.6.2, CC 5.3.4 | the route row in force for a node key: in force, contested, none, pinned |
 #![no_std]
 #![forbid(unsafe_code)]
 #![warn(missing_docs)]
@@ -49,6 +51,7 @@ pub mod consent;
 pub mod content;
 pub mod cut;
 pub mod derived;
+pub mod epoch;
 pub mod graph;
 pub mod head;
 pub mod held;
@@ -59,6 +62,7 @@ pub mod line;
 pub mod ops;
 pub mod ranked;
 pub mod root;
+pub mod route;
 pub mod seat;
 pub mod standing;
 pub mod tables;

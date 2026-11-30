@@ -8,6 +8,7 @@ a group's dissolution against check_acts.py
 a key's own end (check_key_end.py worlds)
 a key's person at a row (check_key_person.py)
 a person's keys and an owner's nodes (check_key_person.py)
+a room's content epochs against check_epoch.py
 a signer's claim by what its rows name (the rule's cases and every order of seven rows)
 a view of a store with cycles of names, against what kept keeps
 a weighted count with a further voice
@@ -46,6 +47,7 @@ recorded rules: witnesses
 reexpress.py decisions over the operators
 room content after a seat ends (conferral_content.py case table)
 room content with no end held (counted where seated; in force unless retracted or cut)
+room content, answers against answers_named (a named party's retraction alone differs)
 room content, folded row by row with changed
 room content, histories built row by row (conferral_content.py)
 room content, one row not held (undecided, never a wrong bit)
@@ -66,10 +68,15 @@ the fold at tips: tips that differ in policy
 the follows rule (audience.py)
 the frontier's walk against the pairwise frontier; duplicate ids
 the key view (check_key_view.py)
+the kind of a roster change against check_roster_change.py
 the opener's own withdrawal (check_key_person.py)
 the person line reads the key view (check_key_person.py)
 the protocol set against check_acts.py
 the roster merge against check_roster_merge.py
+the route row in force (route_row.py case table)
+the route row in force, a pinned seat and an ended key (check_route_row.py histories)
+the route row in force, histories built row by row (check_route_row.py)
+the route row in force, one row not held (undecided, never a wrong bit)
 the ruled election close (check_election_close.py)
 the trust root's lineage against check_root.py
 the trust walk from rows against check_trust_rows.py

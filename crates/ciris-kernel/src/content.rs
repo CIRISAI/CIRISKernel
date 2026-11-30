@@ -32,8 +32,9 @@
 //! table (`tests/fixtures/conferral_content.json`) through this module.
 //!
 //! **With no end among the rows, nothing here is in play.** Every content row of the member that names a head
-//! at which the member sits is then counted, and in force unless the member's own retraction of it is held:
-//! its rule is `no_end`, or `W.retracted`. A caller
+//! at which the member sits is then counted, and in force unless the member's own retraction of it is held
+//! (under [`answers_named`], or a named party's) or a key removal cuts it: its rule is `no_end`, `W.retracted`
+//! or `K.key_removed`. A caller
 //! may rely on that and call this module for a member and a room only once it holds an end of that member's
 //! seat (`tests/content.rs`, `no_end_among_the_rows`).
 //!
@@ -55,7 +56,24 @@
 //!
 //! **The member's own rows are by member, not by key.** A predecessor signed by another key of the member is
 //! followed, and a retraction from another of its keys takes effect, across seats too. A co-member's row is
-//! never followed and a co-member's retraction is not read.
+//! never followed and a co-member's retraction is not read, unless the row names it (below).
+//!
+//! **A party the row names** (CC 2.4.1.1 rule 2, "Between peers the person named retracts"; the Constitution's
+//! `formal/standing/Standing.lean`, `mayWithdraw`, and `formal/withdraws_admission`; its rulings for 0.5.2). A
+//! content row is peer speech, so the party a key in its `subject_key_ids` ([`ContentRow::subjects`]) belongs to
+//! may retract it as its author may, and to the same effect ([`Rule::Retracted`]), through [`answers_named`].
+//! **By person**, as the author's: the row names a key, the party is that key's person ([`Named::same_person`]),
+//! and any live key of the party retracts. The one party barred is an affiliation ([`Named::not_affiliation`]): a
+//! keyed agent named in the row retracts it too. The signer is not the member (the member's own is the author's
+//! retraction). It is read whenever it is signed, whether or not it counts or is kept, across the author's seats
+//! and ends, whatever the party's own seat (a party that left the room still retracts), in the target's room only,
+//! and a retraction of it restores nothing. A removal of the party's key ([`Kind::KeyEnd`], read for the party's
+//! keys) cuts its retraction as the member's own key removals cut the member's: a cut retraction is not read, so
+//! an evicted key of the party does not retract. [`answers`] reads no such retraction. The caller gives no row of
+//! the kept list of CC 2.4.1.1 (`capacity:*`, `detection:*`, `licensure:*`, `revocation:*`, a duty-holder's record,
+//! an act under a declared class), no cosigned or counted row (rule 0) and no row it has not admitted as
+//! [`Kind::Content`]. The proxy path (rule 3, a subject named by canonical hash) and the delegate path (rule 4, an
+//! owner retracting for its agent among them) are the caller's: they are not read here.
 //!
 //! **Receipts.** No rule here reads a receipt of a content row: no co-member receipts content, and the count's
 //! own receipt keeps nothing, since the count's word is its tips. A caller gives a receipt as [`Kind::Other`],
@@ -174,6 +192,11 @@ pub trait ContentRow {
     fn concludes(&self) -> bool {
         false
     }
+    /// On a content row: the keys it names in `subject_key_ids`. Under [`answers_named`] the party of each, unless
+    /// it is an affiliation, may retract the row. Empty where the caller does not say.
+    fn subjects(&self) -> &[Self::Key] {
+        &[]
+    }
 }
 
 /// Who signs: the member whose seat ends, and the room's count.
@@ -182,6 +205,18 @@ pub struct Seat<'a, K> {
     pub member: &'a dyn Fn(&K) -> bool,
     /// The key is the signer of a counted row of the room (a removal, a row adding tips).
     pub counted: &'a dyn Fn(&K) -> bool,
+}
+
+/// Who the keys a content row names are, for [`answers_named`]: the caller's key-person reading.
+pub struct Named<'a, K> {
+    /// The key is not an affiliation's (CC 2.4.1.1: an affiliation withdraws no statement about itself), nor the
+    /// room's count's. This is no personhood test: a person's key passes, and so does a keyed agent's (an agent
+    /// named in peer speech retracts it). `false` bars the key's retractions.
+    pub not_affiliation: &'a dyn Fn(&K) -> bool,
+    /// The two keys are keys of one party (a person, or an agent): the party a row names by one key retracts by the
+    /// other, and a removal of the first signed by the second is that party's own key roster's act (read where it
+    /// is the key's own revocation or [`ContentRow::concludes`]).
+    pub same_person: &'a dyn Fn(&K, &K) -> bool,
 }
 
 /// The rule that decides a content row, in the order the rules decide. [`Rule::as_str`] is the name the
@@ -196,7 +231,8 @@ pub enum Rule {
     NamesEnd,
     /// E3: the row names a head that has a counting end's head in its past. Not counted.
     LaterHead,
-    /// A retraction of the row by the member, under any of its keys, is held. Counted, not in force.
+    /// A retraction of the row by the member, under any of its keys, or by a party the row names
+    /// ([`answers_named`]), is held. Counted, not in force.
     Retracted,
     /// No end counts. Counted and in force.
     NoEnd,
@@ -497,7 +533,7 @@ fn seat_of<R: ContentRow, P: Past<R::Id>>(
 // it removes that is not in its past, unless the reader took the row up already: a row in the past of one of the
 // reader's acknowledgements that does not have the removal in its past stands (the monotone line). Nothing else
 // anchors a row. The residual: a thief can revoke a key naming nothing and take out its unnamed rows for every reader
-// that had not taken them up.
+// that had not taken them up. `seat.member` is the party's keys: the member's, or a party's a row names.
 fn cuts<R: ContentRow, P: Past<R::Id>>(rows: &[&R], seat: &Seat<'_, R::Key>, past: &P) -> Result<Cuts<R::Id>, R::Id> {
     let read = |q: &R| {
         q.kind() == Kind::KeyEnd && (seat.member)(q.signer()) && (q.removes() == Some(q.signer()) || q.concludes())
@@ -559,12 +595,40 @@ fn cuts<R: ContentRow, P: Past<R::Id>>(rows: &[&R], seat: &Seat<'_, R::Key>, pas
 /// `past` is asked whether an end, a head or a row a key removal may cut is in the past of a row; a
 /// predecessor and a tip are read from the rows themselves and never asked of it. Where it cannot tell, the
 /// rows that need the answer are [`Answer::Undecided`] with the row to fetch.
+///
+/// No retraction by a party a row names is read here: [`answers_named`] reads them.
 pub fn answers<R: ContentRow, P: Past<R::Id>>(rows: &[&R], seat: &Seat<'_, R::Key>, past: &P) -> Answers<R::Id> {
+    let no = |_: &R::Key| false;
+    let none = |_: &R::Key, _: &R::Key| false;
+    answers_named(rows, seat, &Named { not_affiliation: &no, same_person: &none }, past)
+}
+
+/// [`answers`], where a party a content row of the member names ([`ContentRow::subjects`]) may also retract it,
+/// to the same effect as its author (CC 2.4.1.1 rule 2; the module's **A party the row names**). `rows` also
+/// hold those parties' retractions of the member's rows and the removals of their keys. A retraction whose cut
+/// the past cannot tell leaves its target [`Answer::Undecided`] where no earlier rule decides it.
+pub fn answers_named<R: ContentRow, P: Past<R::Id>>(
+    rows: &[&R],
+    seat: &Seat<'_, R::Key>,
+    named: &Named<'_, R::Key>,
+    past: &P,
+) -> Answers<R::Id> {
     let content = || rows.iter().copied().filter(|r| r.kind() == Kind::Content && (seat.member)(r.signer()));
-    let cuts = match cuts(rows, seat, past) {
+    let own = match cuts(rows, seat, past) {
         Ok(c) => c,
         Err(i) => return content().map(|x| (x.id().clone(), Answer::Undecided(i.clone()))).collect(),
     };
+    // the cuts of each party, not the member, who signs a retraction: that party's own key removals, read for
+    // its keys. A signer with no entry is an affiliation's key, and its retraction is not read
+    let mut scuts: Scuts<'_, R> = BTreeMap::new();
+    for w in rows.iter().copied().filter(|w| w.kind() == Kind::Content && w.retracts().is_some()) {
+        let s = w.signer();
+        if !(seat.member)(s) && (named.not_affiliation)(s) && !scuts.contains_key(s) {
+            // read for that party's keys: its own key roster's acts, and what they cut of its rows
+            let mine = |k: &R::Key| k == s || (named.same_person)(k, s);
+            scuts.insert(s, cuts(rows, &Seat { member: &mine, counted: seat.counted }, past));
+        }
+    }
     let held: BTreeSet<&R::Id> = rows.iter().map(|r| r.id()).collect();
     let mut by_room: BTreeMap<Option<&R::Id>, Vec<&R>> = BTreeMap::new();
     for r in rows.iter().copied().filter(|r| r.kind() != Kind::KeyEnd) {
@@ -572,18 +636,23 @@ pub fn answers<R: ContentRow, P: Past<R::Id>>(rows: &[&R], seat: &Seat<'_, R::Ke
     }
     let mut out = Answers::new();
     for rr in by_room.values() {
-        out.extend(room_answers(rr, &held, seat, past, &cuts));
+        out.extend(room_answers(rr, &held, seat, named, past, &own, &scuts));
     }
     out
 }
+
+// each named party's cuts, by the key that signs its retraction; Err where the past cannot tell
+type Scuts<'x, R> = BTreeMap<&'x <R as ContentRow>::Key, Result<Cuts<<R as ContentRow>::Id>, <R as ContentRow>::Id>>;
 
 // the answers over one room's rows
 fn room_answers<R: ContentRow, P: Past<R::Id>>(
     rows: &[&R],
     held: &BTreeSet<&R::Id>,
     seat: &Seat<'_, R::Key>,
+    named: &Named<'_, R::Key>,
     past: &P,
     cuts: &Cuts<R::Id>,
+    scuts: &Scuts<'_, R>,
 ) -> Answers<R::Id> {
     let heads: Vec<&R> = rows.iter().copied().filter(|r| r.kind() == Kind::Head).collect();
     let ends: Vec<&R> = rows.iter().copied().filter(|r| r.kind() == Kind::End).collect();
@@ -612,13 +681,39 @@ fn room_answers<R: ContentRow, P: Past<R::Id>>(
     }
     let by: BTreeMap<&R::Id, &R> = rows.iter().map(|r| (r.id(), *r)).collect();
     // a retraction is read over all the room's held rows, whatever seat it or its target belongs to; one a key
-    // removal cuts is not read
-    let retracted: BTreeSet<&R::Id> = content
+    // removal cuts is not read. Each retracted row maps to None, or to the row to fetch where whether a named
+    // party's retraction is cut cannot be told (and no other retraction of it is read)
+    let mut retracted: BTreeMap<&R::Id, Option<R::Id>> = BTreeMap::new();
+    for t in content
         .iter()
         .filter(|w| !cuts.any.contains(w.id()))
         .filter_map(|w| w.retracts())
-        .filter(|t| by.get(t).is_some_and(|x| (seat.member)(x.signer())))
-        .collect();
+        .filter_map(|t| by.get_key_value(t).filter(|(_, x)| (seat.member)(x.signer())).map(|(t, _)| *t))
+    {
+        retracted.insert(t, None);
+    }
+    // a party the row names retracts it to the same effect, by person: its key is one the target names or another
+    // key of that key's party, no affiliation's (it has an entry in `scuts`), not the member's; one a removal of
+    // that party's key cuts is not read
+    for w in rows.iter().copied().filter(|w| w.kind() == Kind::Content && !(seat.member)(w.signer())) {
+        let s = w.signer();
+        let Some((t, x)) = w.retracts().and_then(|t| by.get_key_value(t)) else { continue };
+        if x.kind() != Kind::Content
+            || !(seat.member)(x.signer())
+            || !x.subjects().iter().any(|n| n == s || (named.same_person)(n, s))
+        {
+            continue;
+        }
+        match scuts.get(s) {
+            Some(Ok(c)) if !c.any.contains(w.id()) => {
+                retracted.insert(*t, None);
+            }
+            Some(Err(i)) => {
+                retracted.entry(*t).or_insert_with(|| Some(i.clone()));
+            }
+            _ => {}
+        }
+    }
     for x in &content {
         if seats.get(x.id()) == Some(&None) {
             let j = Judged { counted: false, in_force: false, rule: Rule::NoSeat };
@@ -644,7 +739,7 @@ fn seat_answers<R: ContentRow, P: Past<R::Id>>(
     rows: &[&R],
     seat: &Seat<'_, R::Key>,
     past: &P,
-    retracted: &BTreeSet<&R::Id>,
+    retracted: &BTreeMap<&R::Id, Option<R::Id>>,
     cuts: &Cuts<R::Id>,
 ) -> Answers<R::Id> {
     let cx = Ctx { rows, by: rows.iter().map(|r| (r.id(), *r)).collect(), seat, past, cuts };
@@ -676,8 +771,10 @@ fn seat_answers<R: ContentRow, P: Past<R::Id>>(
         if any3(ends.iter(), |e| cx.later(x.head(), e.head()))? {
             return j(false, false, Rule::LaterHead);
         }
-        if retracted.contains(x.id()) {
-            return j(true, false, Rule::Retracted);
+        match retracted.get(x.id()) {
+            Some(None) => return j(true, false, Rule::Retracted),
+            Some(Some(i)) => return Err(i.clone()),
+            None => {}
         }
         if ends.is_empty() {
             return j(true, true, Rule::NoEnd);
@@ -715,9 +812,23 @@ pub fn changed<R: ContentRow, P: Past<R::Id>>(
     seat: &Seat<'_, R::Key>,
     past: &P,
 ) -> Answers<R::Id> {
+    let no = |_: &R::Key| false;
+    let none = |_: &R::Key, _: &R::Key| false;
+    changed_named(rows, arrived, seat, &Named { not_affiliation: &no, same_person: &none }, past)
+}
+
+/// [`changed`] over [`answers_named`]: a named party's retraction, or a removal of its key, arriving changes
+/// the answer of the row it retracts.
+pub fn changed_named<R: ContentRow, P: Past<R::Id>>(
+    rows: &[&R],
+    arrived: &R::Id,
+    seat: &Seat<'_, R::Key>,
+    named: &Named<'_, R::Key>,
+    past: &P,
+) -> Answers<R::Id> {
     let before: Vec<&R> = rows.iter().copied().filter(|r| r.id() != arrived).collect();
-    let was = answers(&before, seat, past);
-    let mut now = answers(rows, seat, past);
+    let was = answers_named(&before, seat, named, past);
+    let mut now = answers_named(rows, seat, named, past);
     now.retain(|x, a| was.get(x) != Some(a));
     now
 }

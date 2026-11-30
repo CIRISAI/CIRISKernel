@@ -4838,6 +4838,15 @@ def room_key_ended(k, sc, obj, P, past, by):
     return any(k2 == k and g == obj for _, k2, g in stay_ends(P, by, lambda a, w: a["id"] in by and past(a["id"], w["id"])))
 
 
+def is_agent_voice(by, obj):
+    """obj is an AI agent's voice: a voice (a founding row of scope `key`, KINDS) whose founding row states its key an
+    agent's (its `identity` says `agent`, the mark registered_agents reads on a `registered` offer). The Constitution's
+    ruling of 2026-11-30 (text owed): "An agent's voice seats no further key by its own count": the voice is its one
+    room key, and an add under it concludes nothing (MUTATION agent_voice_adds: the mark unread)."""
+    if "agent_voice_adds" in MUT: return False
+    return kind_of(by, obj) == "voice" and "agent" in (by[obj].get("identity") or ())
+
+
 def _revoked_before(r, P, past):
     """Finality (FINAL): offer or acceptance r would seat a key again in a scope whose end is final, with that end in
     its past. A scope that is no roster seat (`registered`): a concluded unseat of the slot in r's past. A roster seat
@@ -4856,7 +4865,12 @@ def _revoked_before(r, P, past):
         # a scope that holds a roster seat is read as one (F2; MUTATION roster_by_name: only member and agent by name)
         presence = r["scope"] in ROSTER_SEATS if "roster_by_name" in MUT else seat_class(r, r["scope"]) is not None
         if not presence:
-            return any(q["kind"] == "unseat" and q["scope"] in FINAL and set(q["cuts"]) & set(r.get("on", ())) for q in P)
+            # a voice's room key whose seat has ended is not seated again (the Constitution's ruling of 2026-11-30, text
+            # owed: "The person returns only under a new room key"): scope `key` is final over a VOICE, not over a
+            # person's self roster (MUTATION voice_key_reseats: a voice re-seats an evicted key)
+            voice = r["scope"] == "key" and kind_of(by, r["obj"]) == "voice" and "voice_key_reseats" not in MUT
+            return any(q["kind"] == "unseat" and (q["scope"] in FINAL or voice) and set(q["cuts"]) & set(r.get("on", ()))
+                       for q in P)
         obj, seats = r["obj"], [(k, r["scope"]) for k in r["to"]]
     if "room_key_unread" in MUT or not private_room(by, obj): return False     # MUTATION: room-key finality unread
     each = all if "batch_by_key" in MUT else any                 # MUTATION batch_by_key: one barred key does not bar the batch
@@ -5123,6 +5137,7 @@ def seat_rule(r, P, past, table=None, other=None):
                 and q["id"] not in r.get("head", ()) and not any(past(q["id"], h) for h in r.get("head", ())) for q in P):
             return False
         if k == "offer" and _revoked_before(r, P, past): return False   # a revoked key does not re-seat itself (FINAL)
+        if k == "offer" and r["obj"] != r["id"] and is_agent_voice(by, r["obj"]): return False   # an agent's voice is one key
         # a single key's own offer of a duty (or one under its seat) concludes only where that key is the lone person
         # duty holder: "by a strict majority of the duty holders, or by the lone holder with the new holder's
         # acceptance" (CC 4.5.4), in every community (CIRISConstitution#241; MUTATION own_duty_ungated: duty rooms only)
@@ -5334,3 +5349,97 @@ def law_from_tables(acts, policy):
     if rf.get("kind") != "voices": no("policy", "community_remove", "floor_rule", "unknown")
     if why: raise LawRefusal(why)
     return {"policy": pol, "acts": tuple(out), "removal_floor": rf["count"]}
+
+
+# ---- the kind of a concluded roster change (kernel 0.5.2, item E; seat::roster_change) ---------------------------
+CHANGE_KINDS = ("offer", "accept", "withdraw", "unseat", "landing")
+
+
+def roster_scopes(by, obj, is_key=False):
+    """The seats a room's roster is: a community's members, agents and nodes (Seats.roster); a self roster's or a
+    voice's roster's own scope (its founding row's); over a key object, `key` (G5: an identity's occurrences)."""
+    if is_key: return ("key",)
+    if kind_of(by, obj) in SELF_KINDS: return (by[obj]["scope"],)
+    return ("member", AGENT, NODE)
+
+
+def roster_keys(Q, obj, is_key=False):
+    out = frozenset()
+    for s in roster_scopes(Q.S.by, obj, is_key):
+        out |= Q.holders(s, obj)
+    return out
+
+
+def roster_change(Q, obj, rid, is_key=False):
+    """What concluded row `rid` changed on obj's roster, in reading Q (Seats, for a reader or for none): None where the
+    row is not held or did not conclude; else (kind, admitted, removed) with kind one of admission, removal,
+    resignation, both (a row that seats and unseats: a roster version stating its roster), other.
+
+    Derived from the readings the seat lane already makes, never a second rule: the roster over the concluded rows in
+    the row's own past against the roster over those rows and the row (each read as members_at reads a past: no
+    reader, every removal taken as made), both without the rows this reading holds void (Q.stale: behind the reader's
+    line, built on a void act, re-counted away on growth, undecided) or out of force and contested (Q.dropped). So the
+    change is made by the row whose arrival completes it: the acceptance completing a two-consent seat, the widening
+    naming a standing acceptance, a lone-path window's landing. A key the row unseats is reported only where this
+    reading holds no live seat of it on the roster whose offer is the row or in its past: a removal this reading does
+    not take (contested, out of force, void) is not reported. A resignation is a withdrawal whose only unseated key is
+    its own signer (MUTATION change_resignation_unread: every unseat a removal); a conferrer's withdrawal of its offer
+    that seats another is a removal. (MUTATION change_full_unread: neither the void rows nor the live seats of this
+    reading are read.)"""
+    S = Q.S
+    if rid not in S.by or not S.C.get(rid): return None
+    x = S.by[rid]
+    if x["kind"] not in CHANGE_KINDS: return ("other", frozenset(), frozenset())
+    full = "change_full_unread" not in MUT
+    out = lambda q: full and (q["id"] in Q.stale or q["id"] in Q.dropped)
+    if out(x): return ("other", frozenset(), frozenset())
+    before = [q for q in S.Cs if q["id"] in S.anc[rid] and not out(q)]
+
+    def read(rows):
+        st = CK.State(list(rows), {q["id"]: True for q in rows})
+        return roster_keys(Seats(st, roster=False, drop=frozenset()), obj, is_key)
+    b, a = read(before), read(before + [x])
+    added, gone = a - b, b - a
+    scopes = roster_scopes(S.by, obj, is_key)
+
+    def still(k):
+        return full and any(r["k"] == k and r["obj"] == obj and any(Q._has(r, s) for s in scopes)
+                            and (r["offer"] == rid or r["offer"] in S.anc[rid]) for r in Q.recs)
+    gone = frozenset(k for k in gone if not still(k))
+    if not added and not gone: return ("other", frozenset(), frozenset())
+    if added and gone: return ("both", added, gone)
+    if added: return ("admission", added, frozenset())
+    if x["kind"] == "withdraw" and gone == {x["signer"]} and "change_resignation_unread" not in MUT:
+        return ("resignation", frozenset(), gone)
+    return ("removal", frozenset(), gone)
+
+
+def roster_changes(Q, obj, is_key=False):
+    """Every concluded row of Q that changes obj's roster, with its change, in row order."""
+    out = []
+    for q in Q.S.Cs:
+        ch = roster_change(Q, obj, q["id"], is_key)
+        if ch is not None and ch[0] != "other": out.append((q["id"], ch))
+    return out
+
+
+def roster_removals(Q, obj, is_key=False):
+    """The concluded rows of Q whose change unseats a key of obj's roster (a removal, a resignation, or both), in row
+    order: the removals a writer's mint must have in its past (epoch.mint_covers). A resignation is among them (CC 5.1:
+    "Once a member leaves, subsequent content is sealed under a key that member cannot derive"; CC 4.4.3.22)."""
+    return [i for i, ch in roster_changes(Q, obj, is_key) if ch[0] in ("removal", "resignation", "both")]
+
+
+def room_removals(Q, obj):
+    """The removals a writer's mint in room obj must have in its past (CC 4.4.3.22), in row order: obj's own roster
+    removals, and those of the self or voice rosters of each key on obj's roster in Q (rosters_of: the rosters it holds
+    a live seat of over Q's concluded rows): "A device revoked from a member who stays is a removal for this purpose".
+    Only the rosters of the keys seated now are read: a member since removed has its room removal among the first.
+    (MUTATION device_removals_unread: the room's own roster only.)"""
+    out = set(roster_removals(Q, obj))
+    if "device_removals_unread" not in MUT:
+        P = list(Q.S.Cs)
+        for k in sorted(roster_keys(Q, obj)):
+            for g in rosters_of(P, k):
+                if g != obj: out |= set(roster_removals(Q, g))
+    return [q["id"] for q in Q.S.Cs if q["id"] in out]

@@ -93,9 +93,13 @@ room's whole named reply chain as ciphertext it cannot read; the tier gives it t
   the rows it is built over, so a call over the whole store is the wrong shape.
 - **Transport and routing.** `route` (hold, offer, serve, relay, park, discard) is not stated; KERNEL.md 9
   lists placement as table data not yet written.
+  The `route` module (0.5.2) is not that: it answers which of a node key's signed `transport_destination` bindings
+  is in force, and moves no row (below, "The route row in force for a node key").
 - **The fold default** (CC 3.5.1), which `precedence_winner` (`federation/precedence.rs:145`) implements for
   one signer's chain. It stays persist's until the expression language is carried.
-- **The key plane** (`community_dek.rs:545`, epoch identity) and **private-room bindings**.
+- **The key plane** (`community_dek.rs:545`, epoch identity) and **private-room bindings**. (0.5.2: the epoch rules
+  over rows, a minter's next epoch and the writer's own key that covers the removals held, are `epoch`; the keys
+  and wraps stay persist's.)
 - **Effects and drafts** (KERNEL_SEAMS §5.6, §5.7). The crate returns answers, not effects.
 - **Classification of a raw row into a family**, and the table loader. The crate takes the tables as values.
 - **An agent's owner on its duty seat.** The kernel does not read the owner's statement on an agent's duty seat
@@ -403,6 +407,56 @@ an opener stating another concludes nothing; a `row` row the policy the opener s
 is the scope the object's founding row seats, for `spec_from_policy`'s `seat`). An opener bound to
 no family, or to one that gives no table, concludes nothing. The window name is then not read.
 
+## A roster change's kind, and a room's epochs (0.5.2)
+
+A removal mints, an admission wraps: the store keys its epoch work on the kind of each concluded roster change and
+computes no rule over rows itself.
+
+**The kind of a roster change.** `seat::roster_change(&seats, &room, &row)` gives, for a concluded row, a
+`seat::RosterChange`: `Admission(keys)`, `Removal(keys)`, `Resignation(key)`, `Both { admitted, removed }` (a roster
+version stating its roster outright: a merge) or `Other`; `None` where the row is not held or did not conclude. Build
+`seats` as for the roster the store reads (`Seats::for_reader` over `seat::for_reader`'s rows for this node, or
+`Seats::new`), over the room's rows (WIRE_MAP section 8). `roster_changes` gives every changing row in order and
+`roster_removals` the rows that unseat (`RosterChange::unseats`). What the caller can rely on:
+- the change is the row whose arrival completes it: the acceptance completing a two-consent seat (the offer before it
+  is `Other`), a widening naming its joiner's standing acceptance, a lone-path window's `landed` landing (not its
+  opener), the founding row for its signing founders;
+- a removal the reading does not take is `Other`: void behind the reader's line, built on a void act, contested
+  (CC 2.7.7 rule 5, and two landed evictions of each other), a moderator's lone removal out of force;
+- a key re-admitted later is still reported as unseated by the removal; two concurrent rows that each complete one
+  key's stay (one on each tip) are each an admission of it;
+- the roster is `Seats::roster` (members, agents and nodes) over a community; a self roster's or a voice's roster's own
+  scope; `key` over a key object. A node's or an agent's seat is a roster seat: its removal unseats;
+- a `Resignation` is a withdrawal whose one unseated key is its signer (WIRE_MAP G9); a conferrer's withdrawal of an
+  offer that seats another is a `Removal`.
+Cost: two seat walks over the row's past for each row asked of a seat kind.
+
+**A room's epochs** (`epoch`; no MLS). The store presents each held `key_grant:epoch:v1` row as an `epoch::EpochGrant`
+(WIRE_MAP 7.15) and gives a `conferral::Past` oracle over the grant rows and the removals (as for `content::answers`).
+The minter is a DEVICE (CC 3.3.2: "the sealer is the minter, which MUST be an active member occurrence at
+asserted_at"): the minting occurrence's key, in a private room the room key. The key is named (community, minter,
+epoch); one device mints one key per epoch, so no two keys share the three.
+- the next epoch to mint: `epoch::next_epoch(&grants, &room, &minter)` over the grant rows in the past the mint is made
+  from: the count of the minter's own mints plus one (CC 2.7.8: "The epoch is the count of the writer's mint rows").
+  `NextEpoch::regular` is `false` where the minter's epochs held are not exactly 1 to that count (a gap, or a number
+  past it): the answer still follows the count, which may then name an epoch already held, and the store reports it;
+- the writer's duty before a sealed write: `epoch::seal_under(&past, &grants, &room, &own_device, &removals)` with
+  `removals = seat::room_removals(&seats, &room)`. `Some(mint)`: seal under it, the writer's own current key
+  (`epoch::current`: its mint with the greatest epoch). `None`: mint first. A writer never seals under another
+  minter's key;
+- `seat::room_removals` is the room's roster removals (a resignation among them) and, for each key on the room's
+  roster, the concluded removals of the self or voice roster it holds a seat of: an occurrence evicted from its
+  person's self roster, or a room key evicted from its voice (CC 4.4.3.22: "A device revoked from a member who stays
+  is a removal for this purpose"). Present each member's self or voice roster rows among the rows; a member whose
+  roster rows are not presented has its device evictions missed, and **a revoked device of a staying member keeps
+  reading until the member is removed or a writer rotates for another reason**;
+- an admission wraps the current epoch's key to the joiner's occurrences, and never rotates (CC 4.4.3.10).
+What stays the producer's: the coalescing of removals within T (2 s by default, CC 5.1), which is timing and no rule
+over rows; the wrap set (the roster's current occurrences); and the bytes. A store that holds only a later row of a
+mint (a joiner's own wrap of an old epoch) reads that mint as covering removals its first rows did not have in their
+past: present every held row of each mint. Two mints under one epoch number by one device are not detected (they read
+as one mint's rows).
+
 ## Points to settle before adoption
 
 - **Persons and voices.** The crate maps keys to persons itself (CIRISConstitution#224: "one voice however many
@@ -642,6 +696,11 @@ trusting an adapter.
 `registered` offer of the key with `SeatRow::agent_registration`), whatever scope it was admitted under: it is no
 voice of any person and in no count's base.
 
+**A voice's room keys (0.5.2, ruled 2026-11-30).** A voice's evicted room key is not seated again: an add of it with the
+eviction in its past concludes nothing (a person's self roster re-adds as before). A voice whose founding row
+(scope `key`) answers `SeatRow::agent_registration` is an agent's: it is its one room key, and any add under it
+concludes nothing.
+
 **A key's person**, for `seat::person_at`. Present each person's own key roster as a group whose founding row is
 signed by its first key in its own scope (`self` for a person, `key` for a voice), its further keys as counted
 admissions and evictions of that scope over it (`self_roster_add`, `self_roster_evict`), and a key's own
@@ -821,6 +880,32 @@ chain of `Seats::stands` above.
 **A removal in a room's content**, for `content::answers`. Give a member's removal once, as `Kind::End`. A
 content row that names it as its head is read as naming a head at which the member is out.
 
+**A party a content row names retracts it** (CC 2.4.1.1 rule 2: between peers the person named retracts; the
+Constitution's rulings for 0.5.2), for `content::answers_named` and `changed_named` (`content::answers` reads no
+such retraction).
+- Give `ContentRow::subjects` on each content row: its `subject_key_ids`. The default is empty, and then nothing
+  changes.
+- Among the rows for the author, give each retraction of the author's rows signed by a key of a party those rows
+  name, as `Kind::Content` with `retracts()`, and the key removals (`Kind::KeyEnd`) of those parties' keys, as for
+  the member: a retraction a key removal of its party cuts is not read, so an evicted key does not retract.
+- By person, as the author's: `subject_key_ids` names a key, the party is that key's person (or agent), and any
+  live key of the party retracts. `Named::same_person`: two keys are one party's, from the key-person reading
+  (`seat::person_keys`); a removal of a key signed by another key of the party is read only where it
+  `concludes`, as the member's.
+- `Named::not_affiliation`: the key is not an affiliation's (an affiliation withdraws no statement about itself)
+  and not the room's count. It is no personhood test: a keyed agent's key passes, and an agent named in peer
+  speech retracts it.
+- Give as `Kind::Content` only peer speech (`chat:*`, `file:*`) that you have admitted: never a row on the kept
+  list of CC 2.4.1.1 (`capacity:*`, `detection:*`, `licensure:*`, `revocation:*`, a duty-holder's record, an act
+  under a declared class), never a cosigned or counted row (rule 0), never a row you have not admitted (one
+  naming a key outside its audience concludes nothing). The kernel cannot tell them from content.
+- Rules 3 and 4 are yours: a proxy's retraction for a party named by canonical hash (rule 3) and a delegate's
+  (rule 4; an owner retracting for its agent is one) are not read here, and the kernel gives no answer for them.
+- The retraction is read in the target's room, whenever it is signed, whether or not it counts or is kept, and
+  whatever the named party's own seat (one that left the room still retracts); it has the author's retraction's
+  effect (`W.retracted`). What the signer and the named party may keep at `self` scope (CC 2.4.1.1) is the
+  store's, not this answer's.
+
 **The consent peer set**, for `consent::may_send`, `peer_set` and `replication_set` (Edge's attestation-plane
 replication; CC 3.3.7). Edge's replication set is the operator-addressed peers that are in `consent::peer_set` of a
 principal of the local node (`consent::replication_set`), and `consent::may_send` gates each row: it moves only under
@@ -930,3 +1015,67 @@ only: the crate reads the edges, the charter and the issuer's standing from them
   the door.
 - Cases: `models/causal_kernel/check_charter.py` and `check_trust_rows.py`, in the `charter` and `trust_rows`
   fixtures.
+
+## The route row in force for a node key (0.5.2)
+
+`route::in_force(rows, key, key_state, pinned, past)` answers which of a node key's own `transport_destination`
+bindings (CC 3.3.6.2) a node resolves the key to: the row whose destination it dials and whose transit pair and
+hop key it seals to. The rule is the Constitution's maintainer's statement of 2026-11-29 (the module's doc quotes it),
+with the Constitution's rulings of 2026-11-30 on Q1 to Q8 below. Its reference is `models/causal_kernel/route_row.py`,
+checked by `check_route_row.py`. WIRE_MAP section 7.14 maps the wire.
+
+**What the store presents** (per node key asked about):
+- every held `identity:occurrence` of the key carrying `transport_destination`, whoever signed it, with
+  `voices()` every key whose verified statement is on it (the attesting key and the occurrence key's own
+  statement). The lane reads a binding only where the key's own statement is among them, and drops a row the key
+  signs binding another key. Do not pre-filter in a way that hides a supersession or a withdrawal;
+- every withdrawal naming one of them (`Kind::Withdraws`), and the self roster's concluded eviction of the
+  occurrence where the store reads one as a withdrawal (with `concludes()` true; the wire mapping is GUESSED);
+- the rows between them that the `Past` oracle walks (any row, as `Kind::Other`; the oracle may also answer from the
+  store's own index);
+- `expired()` from the binding's `valid_until` against the store's present;
+- `key_state` from the key lane at the store's present: `KeyState::Revoked` where the key's own revocation is held,
+  else `KeyState::Lapsed` where no record of the key covers the present (`key_end::live` false), else
+  `KeyState::Live`;
+- `pinned` (caller duty, Q8): where the key holds a seat in the bundle in force (`root::Root::in_force`), the binding
+  that bundle names under `refs.also.cites` for the seat (CC 2.6.1.11), **replaced by the newest
+  `transport:canonical_rebind` that concluded over that bundle's holders**; `None` where the key holds no seat. The
+  crate does not read the re-bind itself yet (on the 0.5.3 list).
+
+**What it does with each answer:**
+- `InForce(id)`: resolve the key to that row's destination; seal to its transit pair and hop key (after the
+  in-row and cross-row separation checks of CC 3.3.6.2, which are the store's).
+- `Pinned(id)`: as `InForce`, with the seat's binding in force, whatever later bindings the seat has signed. A seat's
+  own rotation is not honoured until a counted re-bind lands (`serve_transit_pair_rotation_before_rebind`).
+- `Contested(ids)`: no route is in force. Do not dial or seal to any of them on the strength of this answer; a
+  later binding of the key that names them all settles it. The store's own node, if it is the key, signs one.
+  Surfacing the contest to an operator is the store's choice.
+- `None`: no authenticated route. An announce alone is advisory only (CC 3.3.6.2); fall back as CC 5.3.3.10 E1
+  says (the pre-seal route fetch, then the pairing pin).
+- `Undecided(id)`: hold the row and ask again when a row of that id is held (Re-asking, above). For a pinned seat
+  it is the seat's cited row: the bundle waits on it too.
+
+**The rulings** (the Constitution, 2026-11-30; none of these is open now):
+- **Q1, what "a row names both" is. Ruled 2026-11-30, as built:** a binding of the key that has both contested rows in
+  its past (names them, directly or through other rows), a supersession of one that names the other included. It
+  replaces both.
+- **Q2, a binding in the past of another, with no `supersedes`. Ruled 2026-11-30, as built:** replaced by the later
+  one, by causal past, and no instant decides (CC 3.1.11: "a row replaces every row of the group that it has in its
+  causal past, and no instant decides"). Reading only a supersession's target as replaced is a planted break
+  (`past_unread`), not a reading.
+- **Q3, who may withdraw. Ruled 2026-11-30, as built:** a voice of the binding (its signer, CC 2.4.1.1 rule 1; the
+  node key, its subject, rule 2), or a row the caller says concludes (an eviction landed under the self roster,
+  CC 3.3.6 "Revocation"; a delegate, rule 4). A row replaces another only as a binding of the key.
+- **Q4, a binding signed by another occurrence of the same identity. Ruled 2026-11-30, sharpened:** a binding of node
+  key K is read only where K's own statement is on it (CC 3.2: "a remote party cannot sign a binding onto an
+  unclaimed node's `key_id`"; the occurrence's second voice is the occurrence key's own statement). One signed alone
+  by another occurrence binds nothing for K; one that carries K's statement beside it is K's binding.
+- **Q5, a binding withdrawn or past its end that superseded another. Ruled 2026-11-30, as built:** its target stays
+  replaced (a withdrawal reaches forward only, CC 2.4.1.1): the answer is `None`, never the older row back.
+- **Q6, a binding past its own `valid_until`. Ruled 2026-11-30, as built:** not in force and contests nothing
+  (CC 3.3.6.2 (3)).
+- **Q7, the node key ended. Ruled 2026-11-30, sharpened by how it ended:** ended by its own revocation, `None`, pinned
+  or not (only a key's own revocation makes its end final, CC 2.4.1.1); ended only by its records' `valid_until`
+  lapsing, `None`, except a pinned seat (the bundle names the row, so it does not lapse).
+- **Q8, a counted `transport:canonical_rebind`. Ruled 2026-11-30, as built:** the caller's duty, stated above under
+  `pinned`; the crate reading the re-bind itself is on the 0.5.3 list.

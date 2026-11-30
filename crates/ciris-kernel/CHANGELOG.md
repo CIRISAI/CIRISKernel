@@ -1,5 +1,137 @@
 # Changelog — ciris-kernel
 
+## [0.5.2]
+
+**What 0.5.2 is.** A point release for persist v62's door switch, so that persist keeps no rule over rows for these
+answers. All additive: no trait method is required, no existing answer moves, the Constitution pin stays
+`v1.0-rc23-pre2`. It adds: a named party's retraction of room content (`content::answers_named`); the route row in
+force for a node key (`route`); the kind of a concluded roster change (`seat::roster_change`, `seat::room_removals`);
+a room's content epochs with no MLS (`epoch`); and two fail-closed rules for a voice's room keys. The rules marked
+"ruled 2026-11-30" are the Constitution's rulings for this release, their text owed.
+
+**Added: a party a content row names retracts it** (CC 2.4.1.1 rule 2, "Between peers the person named
+retracts"; the Constitution's `formal/standing/Standing.lean` `mayWithdraw` and `person_retracts_peer_speech`,
+`formal/withdraws_admission`, at the pin `v1.0-rc23-pre2`, and its rulings for 0.5.2; additive).
+`content::answers_named` and `content::changed_named` take a `content::Named` (`not_affiliation`: the key is not
+an affiliation's, nor the room's count's, and an agent's key passes; `same_person`: two keys are one party's) and
+read, beside the author's retraction, a retraction of the member's content row by the party a key in its
+`subject_key_ids` belongs to (`ContentRow::subjects`, new, default empty). By person, as the author's: any live key
+of that party retracts, and only an affiliation is barred (a keyed agent named in the row retracts it). Its
+effect is the author's (`W.retracted`): read whenever it is signed, whether or not it counts or is kept, across the
+author's seats and ends and whatever the party's own seat (one that left the room still retracts), in the
+target's room; a retraction of it restores nothing; a key removal of the party's key cuts it as the member's own
+cut the member's, so an evicted key does not retract. The proxy (rule 3) and delegate (rule 4, an owner for its
+agent among them) paths are the caller's and not read. The kept list (capacity, detection, licensure, revocation,
+duty-holder records, acts under a declared class), cosigned and counted rows, and rows not admitted are not given
+as content rows: caller duties (ADOPTING). Where the past cannot tell whether the party's key removal cuts the
+retraction, its target is `Undecided`. `content::answers` and `changed` are unchanged: they read no such
+retraction. A `ContentRow` implementation compiles unchanged.
+
+Reference: `conferral_content.py` rule 11 (`subject_retracted`, `key_cuts` read for a named party's keys,
+`PARTY_OF`), 16 cases (`subject_*`) in `conferral_content.json`, and nine planted breaks in
+`check_conferral_content.py` (the retraction unread; an unnamed co-member's read; an affiliation's read; only the
+named key read, not by person; an evicted key of the party read; an agent barred; a cut one read; unread once the
+room holds an end; a retraction of it restoring the row). The exhaustive histories build no row naming anyone, so
+`conferral_content_worlds.json` is unchanged. Crate: `tests/content.rs` reads `subject_key_ids` and runs
+`answers_named` over both fixtures, and `answers_reads_no_named_party` checks that `answers` differs from it only by
+a named party's retraction; seven plants in `tools/kernel_crate_plants.sh`, and the plant "a retraction is read in
+its own seat only" rewritten for the retracted map.
+
+**Added: the route row in force for a node key** (`route`, additive; CC 3.3.6.2, CC 5.3.4). `route::in_force(rows,
+key, key_state, pinned, past)` gives which of a node key's own `transport_destination` bindings is in force:
+`InForce(id)`, `Contested(ids)`, `None`, `Pinned(id)` (a seat's binding in force, whatever else is held) or
+`Undecided(id)` (the row to fetch). A row is presented through `route::RouteRow` (id, signer, `voices` every key
+whose statement is on it, `of` the key it binds, `kind` `Route` / `Supersedes(target)` / `Withdraws(target)` /
+`Other`, `names`, `expired`, `concludes`); the key's end through `route::KeyState` (`Live`, `Lapsed`, `Revoked`); the
+past through `conferral::Past`. The rule is the Constitution's maintainer's statement of 2026-11-29, quoted in the
+module's doc, with the Constitution's rulings of 2026-11-30 on the eight points it left open (ADOPTING.md, "The route
+row in force for a node key", Q1 to Q8):
+- a binding in the past of another binding of the key is replaced by it, as a supersession's target is, and no
+  instant decides (Q2, CC 3.1.11); so a binding that names both rows of a contest settles it (Q1);
+- a binding of K is read only where K's own statement is among its voices (Q4, CC 3.2): one signed alone by another
+  occurrence of the same identity binds nothing for K;
+- a key ended by its own revocation has no route, pinned or not; one whose records lapsed has none except a pinned
+  seat (Q7);
+- `pinned` is the binding the bundle in force cites, replaced by the newest `transport:canonical_rebind` concluded
+  over that bundle's holders: the caller's duty, the crate reading the re-bind is on the 0.5.3 list (Q8);
+- a withdrawal by a voice of the binding or one the caller says concludes takes it out (Q3); a withdrawn or ended
+  supersession still replaces its target (Q5); a binding past its `valid_until` is not in force (Q6).
+
+Reference `models/causal_kernel/route_row.py` (39 cases), checked by `check_route_row.py` over every history of up to
+three rows, 4,651 (shape, foreign rows inert, the greatest binding in force, a binding naming all settles, no
+revival, a pinned seat under each key state, an ended key, a past that cannot tell) with twelve plants in the
+reference; fixtures `route_row.json` and `route_row_worlds.json`, replayed by `tests/route.rs` (four conformance runs);
+thirteen crate plants. WIRE_MAP section 7.14 maps the wire fields (the eviction-as-withdrawal GUESSED).
+
+- **Fixed: a voice's evicted room key is seated again.** The Constitution's ruling of 2026-11-30 (text owed): "A room
+  key whose seat has ended is not seated again." An add of scope `key` over a voice with a concluded eviction of that
+  key in its past concludes nothing; a person's self roster re-adds as before, and an add concurrent with the
+  eviction is cut by it, as for `member`. `SeatLaw::final_scopes` is unchanged (`key` there would reach a self roster
+  over a key object too). Cases in `key_person.json`; a plant.
+- **Fixed: an agent's voice seats a further key.** The same ruling: "An agent's voice seats no further key by its own
+  count." A voice whose founding row answers `SeatRow::agent_registration` concludes no add; the mark is read on the
+  add only (agent recognition, the person map and every count are unchanged). Cases in `key_person.json`; a plant.
+
+**Added: the kind of a concluded roster change** (persist: a removal mints, an admission wraps; additive).
+`seat::roster_change(&seats, &room, &row)` gives a `seat::RosterChange` (`Admission`, `Removal`, `Resignation`,
+`Both` for a roster version that seats and unseats, `Other`), `None` for a row not held or not concluded;
+`seat::roster_changes` and `seat::roster_removals` read every row, and `seat::room_removals` adds the members'
+evicted devices. Derived from the seat walk's own readings, no second rule: the roster over the row's concluded past against that past with the row, both without the rows the reading
+holds void or out of force (`Seats::stale`, `Seats::dropped`), and a key reported unseated only where the reading holds
+no live roster seat of it from the row's past. So the change is the row that completes it (an acceptance, a widening
+naming its joiner's acceptance, a window's landing), and a removal the reading does not take (behind the reader's
+line, contested, out of force, two landed evictions of each other) is `Other`. `seat.py`'s `roster_change`, checked by
+`check_roster_change.py` (cases in three rooms, and every set of check_resignation.py's community rows: the changes
+fold to the roster; two cases of a member's evicted device); `tests/roster_change.rs` replays `roster_change.json`. Plants: four.
+
+**Added: a room's content epochs on day one, no MLS** (`epoch`; CC 2.7.8, CC 3.3.2, CC 4.4.3.10, CC 4.4.3.22, CC 5.1;
+additive). `epoch::EpochGrant` (a `key_grant:epoch:v1` row's id, `community`, `minter`, `epoch`; the minter is a
+DEVICE, the minting occurrence's key or a private room's room key: CC 3.3.2, "the sealer is the minter, which MUST be
+an active member occurrence"), `epoch::Mint` and `mints` (the grant rows sharing the three), `next_epoch` (CC 2.7.8:
+the count of the minter's own mints in the past given plus one, as `NextEpoch { epoch, regular }`; `regular` is false
+where the epochs held are not exactly 1 to the count, a gap or a number past it, so the count and the greatest
+disagree: the answer follows the count and the store reports the series), `mint_covers` (every removal in the past of
+every row of the mint, over a `conferral::Past` oracle), `current` (the minter's own mint with the greatest epoch)
+and `seal_under` (the writer's duty, CC 4.4.3.22: its own current mint where that covers every removal it holds, else
+`None`: mint first; a writer never seals under another minter's key). The removals are `seat::room_removals`: the
+room's `roster_removals` (a resignation among them) and the concluded removals of the self or voice roster of each key
+on the room's roster ("A device revoked from a member who stays is a removal for this purpose"). **Limit:** only the
+self and voice roster rows presented are read; for a member whose roster rows are not presented, a revoked device of a
+staying member keeps reading until the member is removed or a writer rotates for another reason. Two mints under one
+epoch number by one device are not seen (they read as one mint's rows). The 2-second coalescing, the wrap set and the
+bytes stay the producer's. `epoch.py`, checked by `check_epoch.py` (cases, and two writers following the duty over
+every history of six events: no write after a removal is sealed under a key the removed member was granted, the epoch
+rotates on a removal only, each writer's series is regular, a writer seals under its own key); `tests/epoch.rs` replays
+`epoch.json`. Plants: five, and one for `room_removals`.
+
+### Limits that stay in 0.5.2
+
+- **One "retracted" answer for a row of every family is not in 0.5.2** (0.5.3, with agreement tests against the
+  consent, conferral, seat and window lanes). `content::answers_named` decides it for room content (`chat:*`,
+  `file:*`). A store's serving cut has no crate decider for a retracted row of another family: such a row may still be
+  served.
+- **A named peer ends a consent grant only under the key the grant names.** The consent lane reads the named peer by
+  key; the ruling is by person (any live key of the named peer). 0.5.3.
+- **The proxy and delegate paths of a retraction (CC 2.4.1.1 rules 3 and 4) are the caller's to admit**, and only
+  admitted, uncounted rows are given to `content::answers_named`.
+- **A revoked device of a staying member keeps reading until the member is removed or a writer rotates for another
+  reason**, wherever the store does not present that member's self or voice roster rows: `seat::room_removals` reads
+  only the roster rows it is given.
+- **Two mints under one number by one device are not told apart** (`epoch`): they read as one mint's rows.
+- **A pinned route is the caller's input** (`route::in_force`'s `pinned`): the binding the bundle in force cites,
+  replaced by the newest `transport:canonical_rebind` that concluded over that bundle's holders. The crate reads no
+  re-bind. An eviction read as a route's withdrawal is the caller's marking (`RouteRow::concludes`).
+- **Private rooms.** In a private room an agent's voice counts as a voice in a count (ruled: an agent's voice is
+  seated and speaks, and is in no count; the person map does not yet read the agent mark on a voice's founding row).
+  This fails open, an agent's key votes on admissions and removals, and is first in 0.5.3. A further room key cannot
+  leave its voice by its own withdrawal of its record; the voice evicts it by its count. The crate maps no room key
+  to its voice without the store's roster rows. 0.5.3.
+- **Every limit of 0.5.1 below still stands**: the trust root's fold by holder identity (CIRISKernel#63, written,
+  not in this release), recovery by identity (CIRISKernel#65), and the rest of "Limits that stay in 0.5.1".
+- **Planted breaks.** The crate's planted-break run was not run for this release (the box is held for the 62 wave).
+  Every new Python model check's planted breaks were run and caught; every crate plant's target text is present in
+  its file.
+
 ## [0.5.1]
 
 **What 0.5.1 is.** A point release for persist v62 and Edge 47. It fixes the window unit, the trust root's
