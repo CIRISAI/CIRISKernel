@@ -4295,9 +4295,12 @@ def is_self_founding(g):
 
 
 def founded_self(P, k):
-    """k signed the founding record of a self roster over P: it is a person's genesis key (its identity)."""
+    """k signed the founding record of a self roster over P: a person's genesis key (its identity), or a voice's first
+    room key (its name): every self kind, so a voice's evicted first room key is no voice of it (0.5.1, review-48 r120;
+    MUTATION voice_founder_unread: a self roster's founding only, the reading of 0.5.0)."""
     by = {q["id"]: q for q in P}
-    return any(g["kind"] == "offer" and g.get("obj") == g["id"] and g["signer"] == k and kind_of(by, g["id"]) == "self"
+    kinds = ("self",) if "voice_founder_unread" in MUT else SELF_KINDS
+    return any(g["kind"] == "offer" and g.get("obj") == g["id"] and g["signer"] == k and kind_of(by, g["id"]) in kinds
                for g in P)
 
 

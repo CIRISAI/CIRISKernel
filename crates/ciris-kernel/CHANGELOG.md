@@ -9,6 +9,15 @@ and `data/family_placement.json`, with `audience::FAMILIES`, re-derived (`tools/
 (`8014d6cb`, pin 85750784), the acts table (`a81e7d5b`), `namespace_registry.json` (`29d541c8`) and
 `refusal_tokens.tsv` (`f469708d`) are unchanged at the tag.
 
+**A voice's evicted first room key is no voice of it** (review-48 r120, the wave owner's 0.5.1 fix). `seat::Persons::over`'s
+founders (the genesis keys whose own roster evicted them, no voice of their person) are read over every self kind
+(`is_self_kind`: a self roster and a voice's roster of room keys), not the self roster alone. So `Persons::voice` gives
+no voice for a voice's first room key its roster evicted, and `person_keys` drops it, as it already did for a person's
+evicted genesis key; the count's voices step reads it the same way. A later room key evicted, and every self roster,
+are unchanged. `seat.founded_self` the same in the model. The key view's roster ends (`self_roster_ends`) stay
+self-roster-only (a voice roster's eviction voids no rotation in 0.5.1). Cases in `check_key_person.py`; model plant
+`voice_founder_unread`, one crate plant.
+
 **The owner binding is the ownership row, recognised by its family alone** (the Constitution's ruling for 0.5.1).
 `seat::owner_binding(family)` is true where the header family resolves to `ownership:{relation}:{target_kind}:{version}`
 (`seat::OWNER_BINDING_FAMILY`); the 0.5.0 test (a `self:delegates_to` row carrying `delegation_purpose:

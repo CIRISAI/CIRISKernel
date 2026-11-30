@@ -5210,9 +5210,11 @@ impl<'r, R: SeatRow + 'r> Persons<'r, R> {
         let founders: BTreeSet<R::Key> = rows
             .iter()
             .filter(|g| {
+                // every self kind: a person's self roster and a voice's roster of room keys alike, so a voice's
+                // evicted first room key is no voice of it (0.5.1, review-48 r120)
                 g.seat_kind() == SeatKind::Offer
                     && founding(**g)
-                    && kind_of(law, &get, &Obj::Row(g.id().clone())) == Some(CommunityKind::SelfRoster)
+                    && is_self_kind(kind_of(law, &get, &Obj::Row(g.id().clone())))
             })
             .map(|g| g.signer().clone())
             .collect();
