@@ -1046,6 +1046,68 @@ CASES += [
 ]
 
 
+# 0.5.2 (CIRISKernel#63): the fold is over holders BY IDENTITY, and a signed rotation of a holder's key is no removal
+# of that holder. ROT rotates h2 to h2x on b0 (h2 and h3 sign; the old key's statement is the holder's consent); SIB
+# is a sibling at b0 keeping h2 under its old key and adding the seat n2 (h1 and h3 sign); SIBC the same under another
+# charter. In 0.5.1 ROT removed h2 by key, SIB kept it, rule 6 took h3 (it signed both) and the reader stayed at b0,
+# where a halt under h2x was not in force.
+R3X = {"h1": "r:h1", "h2x": "r:h2x", "h3": "r:h3"}
+ROT = nxt("r", "b0", ("h1", "h2x", "h3"), ("h2", "h3"), recovery=R3X, rotates=("h2", "h2x"))
+SIB = nxt("s", "b0", H3, ("h1", "h3"), seats=("n1", "n2"))
+SIBC = dict(SIB, charter=C1)
+RHALTS = (HALT("hn", "h2x"), HALT("ho", "h2"), HALT("hz", "x"))
+RG = (GR("g", "b0", "uX", "room", ("h1", "h3")),)
+BOTH = RD(anchor="b0", acks=("r", "s"))
+CASES += [
+    ("identity", "a rotation beside an open sibling is no removal: the reader holding both is at r and s; h2 is in force "
+                 "under both keys (h2x, the key r seats it at; h2, the key s seats it at), so a halt under either takes "
+                 "hold; a grant by h1 and h3 is two of the three HOLDERS in force (not two of four keys)",
+     [B0, ROT, SIB], (), RG + RHALTS, BOTH,
+     {"heads": ("r", "s"), "holders": {"h1", "h2", "h2x", "h3"}, "seats": {"n1", "n2"},
+      "halt": {"hn": (True, None), "ho": (True, None)}, "grant": {"g": (True, None)}}),
+    ("identity", "the same, the sibling under another charter: the common holders are by identity, h2 under both keys; "
+                 "the seats common by key (n1)", [B0, ROT, SIBC], (), RHALTS, BOTH,
+     {"heads": ("r", "s"), "holders": {"h1", "h2", "h2x", "h3"}, "seats": {"n1"},
+      "halt": {"hn": (True, None), "ho": (True, None)}}),
+    ("identity", "a reader that acknowledged r alone is at r: the new key halts, the old key (left at r) does not",
+     [B0, ROT, SIB], (), RHALTS, RD(anchor="b0", acks=("r",)),
+     {"heads": ("r",), "holders": {"h1", "h2x", "h3"}, "halt": {"hn": (True, None), "ho": (False, "halt_signer_not_in_force")}}),
+    ("identity", "the rotation joined: j names r and s (h1 and h3, two of each); at j h2 is left and h2x is the holder's "
+                 "one key: the new key halts, the old key does not",
+     [B0, ROT, SIB, nxt("j", ("r", "s"), ("h1", "h2x", "h3"), ("h1", "h3"), version=2, seats=("n1", "n2"), recovery=R3X)],
+     (), RHALTS, RD(anchor="b0", acks=("r", "s", "j")),
+     {"concluded": {"j": T}, "heads": ("j",), "holders": {"h1", "h2x", "h3"},
+      "halt": {"hn": (True, None), "ho": (False, "halt_signer_not_in_force")}}),
+    ("identity", "a REAL removal beside the rotation is still a removal: s2 at b0 removes h2 (h1 and h3), ROT keeps it "
+                 "under h2x: a cut; h3 signed both (rule 6) and neither stands without it: the reader is at b0, h2 "
+                 "under its old key", [B0, ROT, nxt("s2", "b0", ("h1", "h3"), ("h1", "h3"), recovery={"h1": "r:h1", "h3": "r:h3"})],
+     (), RHALTS, RD(anchor="b0", acks=("r", "s2")),
+     {"heads": ("b0",), "holders": set(H3), "halt": {"hn": (False, "halt_signer_not_in_force"), "ho": (True, None)}}),
+    ("identity", "and a removal on the sibling's own line: s2 on s removes h2 (h1 and h3); r here signed by all three. "
+                 "A reader whose two devices acknowledged r and s2 (neither naming the other) is at both tips; the holder "
+                 "is out, and the key r rotated it to goes out with it (neither key halts)",
+     [B0, dict(ROT, stmts=(("h1", 0), ("h2", 0), ("h3", 0))), SIB, nxt("s2", "s", ("h1", "h3"), ("h1", "h3"), version=2, seats=("n1", "n2"),
+                        recovery={"h1": "r:h1", "h3": "r:h3"})],
+     (), RHALTS, RD(anchor="b0", acks=("r", "s2"), after=((), ())),
+     {"heads": ("r", "s2"), "holders": {"h1", "h3"},
+      "halt": {"hn": (False, "halt_signer_not_in_force"), "ho": (False, "halt_signer_not_in_force")}}),
+    ("identity", "HOSTILE: a 'rotation' of h2 to x that h2 does not sign (h1, h3 and x) is a removal of h2 and an "
+                 "addition of x: beside s it is a cut (h1 and h3 signed both), the reader is at b0, x does not halt",
+     [B0, nxt("r", "b0", ("h1", "x", "h3"), ("h1", "h3"), recovery={"h1": "r:h1", "x": "r:x", "h3": "r:h3"},
+              rotates=("h2", "x")), SIB],
+     (), RHALTS, BOTH,
+     {"heads": ("b0",), "holders": set(H3), "halt": {"hz": (False, "halt_signer_not_in_force"), "ho": (True, None)}}),
+    ("identity", "HOSTILE: a signed 'rotation' of h2 onto h1, a key b0 already seats (another holder's), is no rotation "
+                 "(the shape: the new key no predecessor seats): a removal of h2, links no keys, and beside s it is a "
+                 "cut: the reader is at b0 with three holders, where h1 and h3 signed both (rule 6): their grant is no "
+                 "voice there",
+     [B0, nxt("r", "b0", ("h1", "h3"), ("h1", "h2", "h3"), recovery={"h1": "r:h1", "h3": "r:h3"}, rotates=("h2", "h1")),
+      SIB], (), RG + RHALTS, BOTH,
+     {"heads": ("b0",), "holders": set(H3), "grant": {"g": (False, "grant_voices_not_in_force")},
+      "halt": {"ho": (True, None)}}),
+]
+
+
 CASES = [(r, n, resign(bs), rv, gs, rd, w) for r, n, bs, rv, gs, rd, w in CASES]
 RECOVERY = [(n, rows, resign(bs), gs, rd, c, why, f4) for n, rows, bs, gs, rd, c, why, f4 in RECOVERY]
 
@@ -1193,7 +1255,8 @@ PLANTS = ("first_majority", "count_over_own", "iat_unread", "revoked_counts", "b
           "concurrent_acks_chained", "settler_states_counted_reduced", "settler_double_signers_in_base",
           "settler_double_sign_counted", "settler_target_unchecked", "settler_base_from_names",
           "concurrent_keep_bundle_only",
-          "settler_closed_by_line", "settler_overturns_settled", "join_signers_unread", "recovery_behind_sibling", "thumbs_pick_first", "detail_as_name", "retired_reseat_allowed", "spent_on_branch_unread", "added_signers_join_only", "owner_any_row", "settler_signs_for_added", "rotation_unsigned_leaves")
+          "settler_closed_by_line", "settler_overturns_settled", "join_signers_unread", "recovery_behind_sibling", "thumbs_pick_first", "detail_as_name", "retired_reseat_allowed", "spent_on_branch_unread", "added_signers_join_only", "owner_any_row", "settler_signs_for_added", "rotation_unsigned_leaves",
+          "rotation_is_removal", "fold_by_key", "rotation_outlives_removal", "rotation_shape_unread", "grant_count_by_key")
 
 
 def answer(bs, rv, gs, rd, want):
