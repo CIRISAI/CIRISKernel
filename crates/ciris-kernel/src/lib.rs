@@ -19,6 +19,7 @@
 //! | [`conferral`] | CC 2.4.1.1, CC 4.5.5 | the end of a conferral: an act counted at its head, and in force |
 //! | [`consent`] | CC 3.3.7, CC 5.2 | the consent peer set: grants in force, a principal's peers, may a node send |
 //! | [`content`] | CC 2.4.1.1 | room content after a member's seat ends: the rows the end holds good |
+//! | [`epoch`] | CC 4.4.3.10, CC 5.1 | a room's content epochs: the next epoch, the mints that cover the removals held, the row sealed under |
 //! | [`audience`] | 7, CC 3.4.5.1, CC 5.2 | where a row is placed and who it is for (keys), family by family; the copy rule |
 //! | [`standing`] | CC 3.1.2.1 | one row under a root grant and an owner binding: the chain of names, per owner |
 //! | [`mod@line`] | 7, 8a | built on, and the reader's own acknowledged line |
@@ -49,6 +50,7 @@ pub mod consent;
 pub mod content;
 pub mod cut;
 pub mod derived;
+pub mod epoch;
 pub mod graph;
 pub mod head;
 pub mod held;

@@ -1195,6 +1195,12 @@ def main():
     dump("root_reader.json", CR.reader_vectors(), out)
     import check_roster_merge as RM
     dump("roster_merge.json", RM.fixture(with_refs), out)
+    # the kind of a concluded roster change (0.5.2): check_roster_change.py's cases and every set of its community rows
+    import check_roster_change as RCH
+    dump("roster_change.json", RCH.fixture(with_refs), out)
+    # a room's content epochs (0.5.2): check_epoch.py's cases
+    import check_epoch as CEP
+    dump("epoch.json", CEP.fixture(), out)
     # a private room's row door for a verifier (CIRISConstitution#224): the cases of room_key_vectors.py, each with its
     # row, the key records, the voice's roster view the kernel folds and the verdict
     import room_key_vectors as RKV

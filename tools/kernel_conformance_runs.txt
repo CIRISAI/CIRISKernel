@@ -8,6 +8,7 @@ a group's dissolution against check_acts.py
 a key's own end (check_key_end.py worlds)
 a key's person at a row (check_key_person.py)
 a person's keys and an owner's nodes (check_key_person.py)
+a room's content epochs against check_epoch.py
 a signer's claim by what its rows name (the rule's cases and every order of seven rows)
 a view of a store with cycles of names, against what kept keeps
 a weighted count with a further voice
@@ -66,6 +67,7 @@ the fold at tips: tips that differ in policy
 the follows rule (audience.py)
 the frontier's walk against the pairwise frontier; duplicate ids
 the key view (check_key_view.py)
+the kind of a roster change against check_roster_change.py
 the opener's own withdrawal (check_key_person.py)
 the person line reads the key view (check_key_person.py)
 the protocol set against check_acts.py
