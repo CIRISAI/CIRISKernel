@@ -3343,8 +3343,8 @@ impl<'c, 'a, R: SeatRow, S: CutSpec<R>> Seats<'c, 'a, R, S> {
             wd_of(o.id()).iter().any(own) || twin_ids.get(o.id()).unwrap_or(&none_ids).iter().any(twin)
         };
         // the changes void in the first pass and the roster's S'' void cut nothing (`cut` is built without them),
-        // and still count for the line's settle, so a merge of both lines built on one of them is not void, as the
-        // reference's checkpoint.void over Cut(S, without=L) reads it
+        // and still count for the line's settle: a change built on a void one is in the roster's void unless S''
+        // rescues it, and a rescued one counts (the reference's checkpoint.settle exempts the rescued)
         let mut stale = line::void_except(c, &SeatLine, own, |i| cut.counts(i), |_| false, &except);
         stale.extend(behind.iter().copied());
         // a seating behind the reader's line does not stand for it and takes no part in C4
@@ -5619,7 +5619,9 @@ fn built_closure<R: SeatRow>(
 ///   side merely cites); only a voice resting on a seat held at the fork point, or granted by an offer not on `q`'s
 ///   side and not self-forked; a key's yes on an offer seating it counts for neither side; a merge of both lines is
 ///   on neither;
-/// - built on: a counted change naming a void head is void, but a merge of both lines.
+/// - built on: a counted change naming a void head is void with it, unless rescued (the head rules, ruled
+///   2026-11-30): a voice of it never voiced a self-forked change, signed only one side, and was a member at its
+///   heads (read without the void change); it then counts without the void change.
 fn void_changes<R: SeatRow, S: CutSpec<R>>(
     p: &Past<'_, '_, R>,
     law: &SeatLaw,
@@ -5784,11 +5786,51 @@ fn void_changes_in<R: SeatRow, S: CutSpec<R>>(
         ko.difference(&km).count() > km.difference(&ko).count()
     };
     let tv: BTreeSet<usize> = out.iter().copied().filter(|&q| t_void(q)).collect();
-    // a change built on a void one is void, but a merge of both lines (a change the void one is behind in its past
-    // too), which reads its count without the void change, as any counting row does
+    // a change built on a void one is void with it, unless RESCUED (the head rules, ruled 2026-11-30): a voice of it
+    // never voiced a self-forked change, signed only one side, and was a member at its heads. It then counts without
+    // the void change (naming a void change as a head adopts nothing); naming both lines is not enough
     let lines: BTreeMap<usize, Vec<usize>> = tv.iter().map(|&f| (f, line(f))).collect();
-    let merge = |b: usize| lines.iter().any(|(&f, l)| g.in_past(f, b) && l.iter().any(|&c| g.in_past(c, b)));
-    built_closure(g, &acts, &tv, &merge).into_iter().map(|i| g.row(i).id().clone()).collect()
+    let forked_voices: BTreeSet<R::Key> = out.iter().flat_map(|q| info[q].0.iter().cloned()).collect();
+    // the sides of f's fork a counted voice k signed, `b` (the row judged) apart: f's (f and what is built on it),
+    // the other (the changes f is behind and what is built on them); a merge of both lines is on neither
+    let both_sides = |k: &R::Key, f: usize, b: usize| -> bool {
+        let l = &lines[&f];
+        let (mut on_f, mut on_o) = (false, false);
+        for &x in &acts {
+            if x == b || !info[&x].0.contains(k) {
+                continue;
+            }
+            let fx = x == f || g.in_past(f, x);
+            let ox = l.iter().any(|&c| x == c || g.in_past(c, x));
+            if fx && !ox {
+                on_f = true;
+            } else if ox && !fx {
+                on_o = true;
+            }
+        }
+        on_f && on_o
+    };
+    let rescued = |b: usize| -> bool {
+        let forks: Vec<usize> = tv.iter().copied().filter(|&f| g.in_past(f, b)).collect();
+        let gone = |x: usize| forks.iter().any(|&f| x == f || g.in_past(f, x));
+        // a member at its heads read without the void changes and what is built on them: a seat a void change
+        // gives is no standing for the rescue; of the body the row counts (a duty withdrawal's duty holders)
+        let br = g.row(b);
+        let heads: Vec<R::Id> = br.head().iter().filter(|h| g.idx(h).is_none_or(|hi| !gone(hi))).cloned().collect();
+        if heads.is_empty() {
+            return false;
+        }
+        let ba: Vec<usize> = anc.iter().copied().filter(|&x| g.in_past(x, b) && !gone(x)).collect();
+        let pb = Past::new(g, b, &ba);
+        let body = br.counted().map_or("member", |c| c.as_ref());
+        // (no cache: the members here are read over a past without the void changes)
+        let mem = members_at(&pb, law, spec, obj, &heads, body);
+        voices_with(br, &pb, spec)
+            .into_iter()
+            .filter(|k| mem.contains(k))
+            .any(|k| !forked_voices.contains(&k) && forks.iter().all(|&f| !both_sides(&k, f, b)))
+    };
+    built_closure(g, &acts, &tv, &rescued).into_iter().map(|i| g.row(i).id().clone()).collect()
 }
 
 /// S'' over the rows a reader's roster holds (`c`'s concluded rows), for each object a counted act is over, as if

@@ -226,11 +226,13 @@ def own_line(S, own, obj):
 ACK_VOID = None     # seat.void_changes, read for a reader's own counted rows
 
 
-def settle(S, C, obj, own=None, group=False, never_behind=lambda r: False):
+def settle(S, C, obj, own=None, group=False, never_behind=lambda r: False, rescued=frozenset(), void=frozenset()):
     """(certain, possible): the ids of the counted acts on obj that count for reader `own`.
 
     A counted act counts iff the cut lets it count, EVERY COUNTED ACT AMONG THE HEADS IT NAMES ITSELF COUNTS, and no
     act of the reader's own acknowledged line leaves it behind. The reader's line counts for that reader.
+    A row that names a void change (`void`: S'', seat.void_changes) as a head counts where RESCUED (`rescued`,
+    seat.rescued_changes; the head rules, ruled 2026-11-30), read without that head: naming a void change adopts nothing.
     With group=False (the rule) nothing here is negated and certain == possible.
     With group=True (the refused group checkpoint, kept to show why) every act that certainly counts also leaves
     older-head acts behind; an act in `possible` and not in `certain` is then undecided: not void, and no checkpoint."""
@@ -258,7 +260,8 @@ def settle(S, C, obj, own=None, group=False, never_behind=lambda r: False):
         out = set()
         for r in live:                                                  # ancestors first
             # a roster merge is judged on the line by its own heads: a head the reader holds void does not block it
-            heads_ok = all(h in out for h in built[r["id"]]) or (r.get("merge") and "merge_blocked_by_void" not in MUT)
+            heads_ok = all(h in out for h in built[r["id"]]) or (r.get("merge") and "merge_blocked_by_void" not in MUT) \
+                or (r["id"] in rescued and all(h in out or h in void for h in built[r["id"]]))
             if r["id"] in mine or (heads_ok and not any(line_behind(r, c) for c in line)
                                    and not any(group_behind(r, c) for c in marks)):
                 out.add(r["id"])
@@ -281,12 +284,12 @@ class EVERY:
     counts = staticmethod(lambda r: True)
 
 
-def void(S, C, own=None, group=False, never_behind=lambda r: False):
+def void(S, C, own=None, group=False, never_behind=lambda r: False, rescued=frozenset(), void_heads=frozenset()):
     """The ids of the counted acts the cut lets count that do not count for reader `own`: left behind by its
     acknowledged line, or built on a counted act that does not count."""
     out = set()
     for obj in {r["obj"] for r in S.Cs if r["kind"] in ("offer", "unseat") and r.get("conf") == "group" and r.get("head")}:
-        _, U = settle(S, C, obj, own, group, never_behind)
+        _, U = settle(S, C, obj, own, group, never_behind, rescued, void_heads)
         out |= {r["id"] for r in counted_acts(S, obj) if C.counts(r) and r["id"] not in U}
     return frozenset(out)
 

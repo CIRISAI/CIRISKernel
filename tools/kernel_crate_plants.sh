@@ -1244,6 +1244,9 @@ plant "a stated community_invite read on a counted widening" src/seat.rs 'if sta
 plant "a table fraction read as at least, not strictly more" src/tables.rs '("fraction", Some(n), Some(d)) if n < d => Policy::Strict(n, d),' '("fraction", Some(n), Some(d)) if n < d => Policy::AtLeast(n, d),'
 # finality by acknowledgement takes no word (CC 2.7.7 rule 6; check_key_view.py's final_reads_stated)
 plant "finality's t read from the row's stated word" src/seat.rs '    let fs = policy_in_force(law, spec, p, r).ok()?;' '    let fs = alloc::vec![InForce::plain(law.policy_of(r.policy().map(|w| w.as_ref())), None)];'
+# the rescue (the head rules, ruled 2026-11-30; check_count_heads.py's rescue_unread, rescue_by_merge)
+plant "a row built on a void change is never rescued" src/seat.rs 'built_closure(g, &acts, &tv, &rescued)' 'built_closure(g, &acts, &tv, &|_| false)'
+plant "a voice of a self-forked change rescues" src/seat.rs '.any(|k| !forked_voices.contains(&k) && forks.iter().all(|&f| !both_sides(&k, f, b)))' '.any(|k| forks.iter().all(|&f| !both_sides(&k, f, b)))'
 plant_run "a conformance run that never reports"          tests/trust.rs 'report("trust walk, TrustSet.lean worked world", n, 0);' 'let _ = ("trust walk, TrustSet.lean worked world", n, 0);'
 if [ "$n" -eq 1 ]; then
   echo "ciris-kernel plants: $caught of $total caught"

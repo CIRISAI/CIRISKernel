@@ -608,6 +608,16 @@ CASES = [
          "removal, a merge of both lines naming xd, reads its count without it",
      lprime(("A", "B"), ("A", "B", "C", "D")) + [dict(QR("xa", "A", ("C", "D", "E", "F", "G"), ("xd", "aG")), policy="majority")], None, {"xa": T},
      {"member": frozenset("BCDEFG")}, {"dc", "xd"}),
+    # the rescue (the head rules, ruled 2026-11-30): a row naming a void change as a head is void with it unless a
+    # voice of it never voiced a self-forked change, signed only one side, and was a member at its heads; it then
+    # counts without the void change. Naming both lines is not enough
+    (SF, "the rescue: an admission of Z naming xd and aG (both lines) signed by A and B alone, both voices of the "
+         "self-forked xd: no rescuing voice, void with xd (Z not seated), though the quorum's two signed it",
+     lprime(("A", "B"), ("A", "B", "C", "D")) + [QA("mz", "Z", ("A", "B"), ("xd", "aG"))], None, {"mz": T},
+     {"member": frozenset("ABCDEFG")}, {"dc", "xd", "mz"}),
+    (SF, "and with C, a member at aG who signed only the honest line, it is rescued and counts without xd: Z seated",
+     lprime(("A", "B"), ("A", "B", "C", "D")) + [QA("mz", "Z", ("A", "B", "C"), ("xd", "aG"))], None, {"mz": T},
+     {"member": frozenset("ABCDEFGZ")}, {"dc", "xd"}),
     (SF, "S'' against itself: A and B sign two chains at g, each first row behind the other's second; no single-chain "
          "member on either side: both are kept, and A, B and C admitting Z at both tips is a count over the fold",
      [G, admit("q1", "D", ("A", "B"), ("g",)), admit("q2", "X", ("A", "B"), ("g",)), admit("q1b", "E", ("A", "B", "D"), ("q1",)),
@@ -902,7 +912,8 @@ PLANTS = (("count_heads_unread", ST.MUT), ("all_heads_read", ST.MUT), ("head_any
           ("acceptance_unread", ST.MUT), ("acceptance_ends_unread", ST.MUT),
           ("lone_offer_unread", ST.MUT), ("lone_offer_same_scope", ST.MUT), ("fold_acceptance_unread", ST.MUT),
           ("heads_not_antichain", ST.MUT), ("window_opener_old_head", ST.MUT), ("lone_offer_self_path", ST.MUT),
-          ("self_fork_unread", ST.MUT), ("t_unread", ST.MUT), ("fork_by_depth", ST.MUT), ("meet_tips", ST.MUT),
+          ("self_fork_unread", ST.MUT), ("t_unread", ST.MUT), ("rescue_unread", ST.MUT), ("rescue_by_merge", ST.MUT),
+          ("rescue_reads_void_seats", ST.MUT), ("fork_by_depth", ST.MUT), ("meet_tips", ST.MUT),
           ("regime_before_change", ST.MUT), ("reader_exclusion_unread", ST.MUT),           ("ack_unvoids", CP.MUT), ("void_cuts_in_roster", ST.MUT),
           ("t_counts_beneficiary", ST.MUT), ("ack_self_fork_unread", CP.MUT), ("t_counts_posts", ST.MUT), ("t_counts_sided_seat", ST.MUT),
           ("t_strict_standing", ST.MUT), ("regime_protocol_only", ST.MUT))
