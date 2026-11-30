@@ -2654,6 +2654,102 @@ pub(crate) fn signers<R: SeatRow>(r: &R) -> BTreeSet<R::Key> {
     s
 }
 
+/// A slot of [`SeatCut`]: a key's own, a seat (the key, its scope, its object), or a window's.
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub enum SeatSlot<I, K> {
+    /// A key's slot: every row is on its signer's, and a removal of the key cuts it.
+    Key(K),
+    /// A seat's slot: an offer is on each seat it places, an unseat cuts each it ends.
+    Seat(K, String, Obj<I, K>),
+    /// A window's slot (its opener): the opener and its answers are on it, a landing cuts it.
+    Win(I),
+}
+
+/// What a cut of [`SeatCut`] says: an unseat says the seat is ended; a landing (or an answer) says its word; any
+/// other row says itself.
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub enum SeatSay<I, W> {
+    /// An unseat: the seat is ended.
+    Out,
+    /// A window row's word ([`crate::window::WindowRow::says`]).
+    Word(W),
+    /// Any other row.
+    Row(I),
+}
+
+/// The cut over seat and window rows at this pin: the slots each row is on and cuts, what it says, the voices it
+/// needs, read off the row's own fields (the reference's `seat.py` and `window.py` builders, which every fixture's
+/// rows carry). A caller writes no slot table.
+/// - on: the signer's key slot; an offer (a merge included) on [`SeatSlot::Seat`] of each key it seats, its scope
+///   and object; an acceptance stating its scope and object on the signer's own seat there; a row in a room
+///   ([`SeatRow::room`]: a message, a reader's acknowledgement) on its signer's `member` seat over the room; a
+///   window opener that is no seat act on its own [`SeatSlot::Win`], and an answer on its opener's.
+/// - cuts: an unseat each [`SeatSlot::Seat`] it ends; a landing its opener's [`SeatSlot::Win`].
+/// - says: [`SeatSay::Out`] for an unseat, the window row's word where it states one, otherwise the row itself.
+/// - need: [`SeatRow::need`], one where it states none. rejects: none.
+/// - a voice: a cosign whose [`SeatRow::of`] is the cut's [`SeatRow::content`].
+///
+/// `trust_root` and `key_view` stay at their defaults: they are the caller's store's readings, not the cut's (a
+/// store with key records wraps this and supplies its key view).
+pub struct SeatCut;
+
+impl<R: crate::window::WindowRow> CutSpec<R> for SeatCut {
+    type Slot = SeatSlot<R::Id, R::Key>;
+    type Say = SeatSay<R::Id, String>;
+    fn key_slot(&self, k: &R::Key) -> Self::Slot {
+        SeatSlot::Key(k.clone())
+    }
+    fn on_slots(&self, r: &R) -> BTreeSet<Self::Slot> {
+        use crate::window::WinKind;
+        let mut s = BTreeSet::new();
+        s.insert(SeatSlot::Key(r.signer().clone()));
+        let seat = |k: &R::Key| Some(SeatSlot::Seat(k.clone(), String::from(r.scope()?.as_ref()), r.obj()?));
+        match r.seat_kind() {
+            SeatKind::Offer => s.extend(r.to().iter().filter_map(seat)),
+            SeatKind::Accept => s.extend(seat(r.signer())),
+            _ => {}
+        }
+        if let Some(room) = r.room() {
+            s.insert(SeatSlot::Seat(r.signer().clone(), String::from("member"), room));
+        }
+        match r.win_kind() {
+            Some(WinKind::Open) if !matches!(r.seat_kind(), SeatKind::Offer | SeatKind::Unseat) => {
+                s.insert(SeatSlot::Win(r.id().clone()));
+            }
+            Some(WinKind::Answer) => s.extend(r.of().map(|o| SeatSlot::Win(o.clone()))),
+            _ => {}
+        }
+        s
+    }
+    fn cuts_of(&self, r: &R) -> BTreeSet<Self::Slot> {
+        let mut s = BTreeSet::new();
+        if r.seat_kind() == SeatKind::Unseat {
+            if let (Some(sc), Some(obj)) = (r.scope(), r.obj()) {
+                s.extend(r.to().iter().map(|k| SeatSlot::Seat(k.clone(), String::from(sc.as_ref()), obj.clone())));
+            }
+        }
+        if r.win_kind() == Some(crate::window::WinKind::Landing) {
+            s.extend(r.of().map(|o| SeatSlot::Win(o.clone())));
+        }
+        s
+    }
+    fn says(&self, r: &R) -> Self::Say {
+        if r.seat_kind() == SeatKind::Unseat {
+            return SeatSay::Out;
+        }
+        match r.says() {
+            Some(w) => SeatSay::Word(String::from(w.as_ref())),
+            None => SeatSay::Row(r.id().clone()),
+        }
+    }
+    fn need(&self, r: &R) -> usize {
+        r.need().unwrap_or(1)
+    }
+    fn is_voice_for(&self, cosign: &R, cut: &R) -> bool {
+        cosign.seat_kind() == SeatKind::Cosign && cosign.of() == cut.content()
+    }
+}
+
 /// The reader's line over seat rows: a counted act is an offer or unseat conferred by a group that names a
 /// head; a reader's acknowledgement is an [`SeatKind::Ack`] with a room.
 pub struct SeatLine;

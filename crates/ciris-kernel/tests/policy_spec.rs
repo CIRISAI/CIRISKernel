@@ -549,3 +549,59 @@ fn a_millisecond_window_closes_after_its_day_not_its_seconds() {
     assert!(late, "a landing 24 h after its receipt does not close the window");
     assert_eq!(o, "landed");
 }
+
+// ---- the whole seat law from the crate (0.5.1: persist authors no cell of it) ---------------------------------------
+
+/// `tables::seat_law_text()` is the law every fixture is run under, cell for cell: depth, duties, holds, confers,
+/// ends, final scopes, roster seats and kinds (tables.json's law carries no kinds); and `law_from_tables` builds the
+/// whole law, those cells with the tables' own.
+#[test]
+fn the_crate_states_the_whole_seat_law() {
+    use ciris_kernel::tables::seat_law_text;
+    let text = seat_law_text();
+    let mut n = 0;
+    for name in ["seat.json", "window_bound.json", "key_person.json", "tables.json"] {
+        let fx = fixture(name);
+        let law = law_of(fx.at("law"));
+        assert_eq!(text.depth, law.depth, "{name}: depth");
+        assert_eq!(text.duties, law.duties, "{name}: duties");
+        assert_eq!(text.holds, law.holds, "{name}: holds");
+        assert_eq!(text.confers, law.confers, "{name}: confers");
+        assert_eq!(text.ends, law.ends, "{name}: ends");
+        assert_eq!(text.final_scopes, law.final_scopes, "{name}: final_scopes");
+        assert_eq!(text.roster_seats, law.roster_seats, "{name}: roster_seats");
+        if fx.at("law").get("kinds").is_some() {
+            assert_eq!(text.kinds, law.kinds, "{name}: kinds");
+        }
+        n += 1;
+    }
+    assert_eq!(n, 4);
+    // the whole law: law_from_tables over the vendored tables carries the text's cells too
+    let fx = fixture("law_tables.json");
+    let c = &fx.at("cases").arr()[0];
+    let acts: Vec<ActsRow> = c
+        .at("acts")
+        .arr()
+        .iter()
+        .map(|a| ActsRow {
+            act: a.at("act").s().into(),
+            scope: a.at("scope").s().into(),
+            community_kind: a.at("community_kind").s().into(),
+            policy: a.at("policy").s().into(),
+            choice: a.at("choice").s().into(),
+            cc_ref: a.at("cc_ref").s().into(),
+        })
+        .collect();
+    let fams: Vec<PolicyRow> = c.at("families").arr().iter().map(row_of).collect();
+    let protos: Vec<ProtocolRow> = c
+        .at("protocols")
+        .arr()
+        .iter()
+        .map(|p| ProtocolRow { kind: p.at("kind").s().into(), rule: p.at("rule").s().into() })
+        .collect();
+    let law = law_from_tables(&acts, &fams, &protos).expect("the vendored tables give the law");
+    assert_eq!((law.depth, &law.duties, &law.kinds), (text.depth, &text.duties, &text.kinds));
+    assert_eq!((&law.holds, &law.confers, &law.ends), (&text.holds, &text.confers, &text.ends));
+    assert_eq!((&law.final_scopes, &law.roster_seats), (&text.final_scopes, &text.roster_seats));
+    assert!(law.acts.is_some() && !law.policy.is_empty() && law.removal_floor == 2);
+}

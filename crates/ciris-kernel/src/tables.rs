@@ -2,9 +2,9 @@
 //!
 //! The caller decodes the acts table (`governance_policy_acts.tsv`) into [`ActsRow`]s and the governance policy table
 //! into [`PolicyRow`]s and [`ProtocolRow`]s, unchanged; [`law_from_tables`] gives the [`SeatLaw`] cells those tables
-//! state: `policy`, `acts` and `removal_floor`. The crate embeds no table and parses none. The rest of the law
-//! (duties, holds, confers, ends, final scopes, roster seats, depth, kinds) is the text's, stated by no table; the
-//! caller sets it. A window's table from its row is [`crate::window::spec_from_policy`].
+//! state: `policy`, `acts` and `removal_floor`, over the cells the text states and no table carries ([`seat_law_text`]:
+//! duties, holds, confers, ends, final scopes, roster seats, depth, kinds), so the caller authors no cell of the law.
+//! The crate embeds no table and parses none. A window's table from its row is [`crate::window::spec_from_policy`].
 
 use crate::seat::{Act, ActRule, Choice, CommunityKind, Policy, ScopeClass, SeatLaw};
 use crate::window::PolicyRow;
@@ -87,6 +87,57 @@ pub fn held_shut(families: &[PolicyRow]) -> Vec<LawRefusal> {
     out
 }
 
+/// The [`SeatLaw`] cells the Constitution's text states and no table carries, at this pin: one fixed value for every
+/// adopter (the reference's `models/causal_kernel/seat.py` constants, which every fixture's law carries). The table
+/// cells (`policy`, `acts`, `removal_floor`) are left empty: [`law_from_tables`] fills those and starts from this, so
+/// a caller builds the whole law with no table of its own.
+/// - `depth` 5: a delegation chain is at most five links (CC 3.4.7).
+/// - `duties`: `moderate`, `review`, `slash`, `takedown` (CC 4.5.4).
+/// - `holds`: a duty seat holds `member` and every duty at zero hops; a founder (an infrastructure community's
+///   operator, CC 3.2 T7) holds `member`; an owner holds `steward`.
+/// - `confers`: the duty holders confer `duty` and each duty over the same object (CC 4.5.4); an owner confers `wa`,
+///   `infra:attest`, `operator`; a self confers `wa`, `takedown`, `author`, `custodian`, `operator`; a trust root
+///   confers `attest`, `infra:attest`, `assure:age`, `assure:capacity`, `infra:attest_assurance`, `infra:detect`
+///   over its holder's own key (CC 3.4.7).
+/// - `ends`: an owner ends its own owner seat (CC 2.4.1.1: the owner's revocation ends the owner-binding).
+/// - `final_scopes`: `registered`, `member`, `agent` (CC 2.4.1.1: a revocation is never withdrawn; CC 3.1.3.2: a
+///   removed room key is not seated again).
+/// - `roster_seats`: `member`, `agent`, `node` (the seats the roster's own count places, CC 3.1.3.2, CC 3.3.4).
+/// - `kinds`: a founding row of scope `member` or `duty` founds a community, `holder` the accord, `self` a self
+///   roster, `key` a voice's roster of room keys (pin 85750784's kind `voice`).
+pub fn seat_law_text() -> SeatLaw {
+    use crate::seat::Over;
+    let v = |xs: &[&str]| xs.iter().map(|x| String::from(*x)).collect::<Vec<String>>();
+    let duties = ["moderate", "review", "slash", "takedown"];
+    let mut law = SeatLaw { duties: v(&duties), depth: 5, ..SeatLaw::default() };
+    law.holds.insert("duty".into(), v(&["member", "moderate", "review", "slash", "takedown"]));
+    law.holds.insert("founder".into(), v(&["member"]));
+    law.holds.insert("owner".into(), v(&["steward"]));
+    law.confers.insert("duty".into(), (v(&["duty", "moderate", "review", "slash", "takedown"]), Over::Same));
+    law.confers.insert("owner".into(), (v(&["wa", "infra:attest", "operator"]), Over::Same));
+    law.confers.insert("self".into(), (v(&["wa", "takedown", "author", "custodian", "operator"]), Over::Same));
+    law.confers.insert(
+        "root".into(),
+        (
+            v(&["attest", "infra:attest", "assure:age", "assure:capacity", "infra:attest_assurance", "infra:detect"]),
+            Over::Holder,
+        ),
+    );
+    law.ends.insert("owner".into(), v(&["owner"]));
+    law.final_scopes = v(&["registered", "member", "agent"]);
+    law.roster_seats = v(&["member", "agent", "node"]);
+    for (scope, kind) in [
+        ("member", CommunityKind::Community),
+        ("duty", CommunityKind::Community),
+        ("holder", CommunityKind::Accord),
+        ("self", CommunityKind::SelfRoster),
+        ("key", CommunityKind::Voice),
+    ] {
+        law.kinds.insert(scope.into(), kind);
+    }
+    law
+}
+
 /// The count CC states for a family whose enact cell is not its seat count: CC 4.5.4 (iv) for `duty_confer` and
 /// `duty_withdraw` (over the duty holders, the other duty holders); CC 4.5.13 for `moderation_overturn` (the members'
 /// check as a counted row).
@@ -99,7 +150,8 @@ fn stated_count(family: &str) -> Option<Policy> {
     }
 }
 
-/// The [`SeatLaw`] cells the tables state, every other cell left at its default; or every cell that stops them.
+/// The whole [`SeatLaw`]: the cells the text states ([`seat_law_text`]) and the cells the tables state; or every cell
+/// that stops the tables.
 ///
 /// - `policy`, per family: [`Policy::NotACount`] for a family [`held_shut`]; otherwise its `enact_rule` as the
 ///   reference reads it: a fraction of 1/2 a strict majority (CC
@@ -122,7 +174,8 @@ pub fn law_from_tables(
     let mut no = |table: &'static str, row: &str, cell: &'static str, w: LawWhy| {
         why.push(LawRefusal { table, row: row.into(), cell, why: w })
     };
-    let mut law = SeatLaw::default();
+    // the whole law: the text's cells ([`seat_law_text`]), then the cells the tables state
+    let mut law = seat_law_text();
     let shut: Vec<String> = held_shut(families).into_iter().map(|r| r.row).collect();
     for f in families {
         let e = &f.enact_rule;

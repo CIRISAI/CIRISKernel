@@ -181,6 +181,14 @@ plant "seat law tables: an unknown acts word dropped silently" src/tables.rs 'no
 plant "seat law tables: a duplicate acts row unrefused" src/tables.rs 'if seen.contains(&k) {' 'if false {'
 plant "seat law tables: an acts policy with no row unrefused" src/tables.rs 'if !families.iter().any(|f| f.family == q) {' 'if false {'
 plant "seat law tables: the removal floor unread" src/tables.rs 'law.removal_floor = r.count.unwrap_or(0) as usize,' 'law.removal_floor = 2,'
+plant "seat law text: the text's depth unread" src/tables.rs 'let mut law = SeatLaw { duties: v(&duties), depth: 5, ..SeatLaw::default() };' 'let mut law = SeatLaw { duties: v(&duties), depth: 4, ..SeatLaw::default() };'
+plant "seat law text: a duty dropped from the law" src/tables.rs 'let duties = ["moderate", "review", "slash", "takedown"];' 'let duties = ["moderate", "review", "slash"];'
+plant "seat law text: an owner holds no steward seat" src/tables.rs 'law.holds.insert("owner".into(), v(&["steward"]));' 'law.holds.insert("owner".into(), v(&[]));'
+plant "seat law text: a root confers over the same object" src/tables.rs '            Over::Holder,' '            Over::Same,'
+plant "seat law text: an owner ends nothing" src/tables.rs 'law.ends.insert("owner".into(), v(&["owner"]));' ''
+plant "seat law text: a room key's seat not final" src/tables.rs 'law.final_scopes = v(&["registered", "member", "agent"]);' 'law.final_scopes = v(&["registered", "agent"]);'
+plant "seat law text: a node's seat the duty holders place" src/tables.rs 'law.roster_seats = v(&["member", "agent", "node"]);' 'law.roster_seats = v(&["member", "agent"]);'
+plant "seat law text: a voice's roster read as a self roster" src/tables.rs '("key", CommunityKind::Voice),' '("key", CommunityKind::SelfRoster),'
 plant "seat law tables: a held row counted" src/tables.rs '        let p = if shut.contains(&f.family) {' '        let p = if false {'
 plant "seat law tables: the halt counted by its enact" src/tables.rs '            Policy::Strict(1, 2)
         } else if f.family == "moderator_recall" {' '            Policy::One
