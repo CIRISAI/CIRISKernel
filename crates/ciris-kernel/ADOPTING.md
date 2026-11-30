@@ -78,11 +78,12 @@ A key row states no `cohort_scope` (0.5.3, CC 3.1.3): present `AudienceRow::key_
 payload carries `room` (a room key's record, placed in that room as a targeted row and served to the room's
 audience), else `KeyRoom::Absent` (the commons). A record names only its own key, its producer (`sub` is the key
 itself, its signer), which the named-party check does not reach (CC 2.1, ruled 2026-11-30): a room key's record is
-placed in its room whether or not the key is a member yet at the record's head. On a revocation: the same, read off
-the held record of the key its `sub` revokes (finding it by key is the store's), or, where no record of the key is
-held, `KeyRoom::RecordNotHeld`: the revocation is refused `follows_not_held` and placed once a record
-arrives, so fetch it. A store
-that presents no `key_room` (the default `None`) gets the answers of 0.5.2: a key row is placed by the `scope` it
+placed in its room whether or not the key is a member yet at the record's head. On a revocation: give
+`audience::key_room_of_records` the `room` of every held record of the key its `sub` revokes (finding them by key is
+the store's) and present its answer. The narrower placement wins (ruled 2026-11-30): where ANY held record carries
+`room`, `Room(that room)`; where records name two different rooms, `TwoRooms`, refused `follows_ambiguous` (a room
+key MUST NOT be used in a second room); where none carries one, `Absent`; where no record of the key is held,
+`RecordNotHeld`, refused `follows_not_held` and placed once a record arrives, so fetch it. A store that presents no `key_room` (the default `None`) gets the answers of 0.5.2: a key row is placed by the `scope` it
 presents, and refused `scope_unknown` where it presents none.
 A genesis bundle and what it cites are served to anyone (0.5.3, CC 5.4.6). A bundle is no row: place it by
 `audience::bundle_placed` (the commons) and never present it as an `AudienceRow`. Mark each row in the

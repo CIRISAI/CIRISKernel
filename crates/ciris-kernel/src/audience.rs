@@ -89,6 +89,27 @@ pub enum KeyRoom<'a, I> {
     /// On a revocation: the record of the key it revokes is not held, so where it is placed is not known. Refused
     /// [`Refusal::FollowsNotHeld`]: it waits for the record, as a following row waits for the row it follows.
     RecordNotHeld,
+    /// On a revocation: the held records of the key it revokes name two different rooms. Refused
+    /// [`Refusal::FollowsAmbiguous`]: a room key MUST NOT be used in a second room (ruled 2026-11-30).
+    TwoRooms,
+}
+
+/// The store's reading behind [`AudienceRow::key_room`] on a revocation (ruled 2026-11-30), over `rooms`: the `room`
+/// of each held record of the revoked key, `None` for a record that carries none. No record held:
+/// [`KeyRoom::RecordNotHeld`]. The NARROWER placement wins: where any record carries a room, [`KeyRoom::Room`] of
+/// it; where two records name different rooms, [`KeyRoom::TwoRooms`]; where none carries one, [`KeyRoom::Absent`].
+pub fn key_room_of_records<'a, I: PartialEq>(rooms: &[Option<&'a I>]) -> KeyRoom<'a, I> {
+    if rooms.is_empty() {
+        return KeyRoom::RecordNotHeld;
+    }
+    let mut found: Option<&'a I> = None;
+    for &r in rooms.iter().flatten() {
+        match found {
+            Some(f) if f != r => return KeyRoom::TwoRooms,
+            _ => found = Some(r),
+        }
+    }
+    found.map_or(KeyRoom::Absent, KeyRoom::Room)
 }
 
 /// Where a row is placed.
@@ -345,7 +366,7 @@ pub trait AudienceRow {
         None
     }
     /// On a key record: whether its payload carries `room`, and which room; on a key revocation: the same of the
-    /// record of the key it revokes, or [`KeyRoom::RecordNotHeld`] (CC 3.1.3). Read only on a key family
+    /// record of the key it revokes, read over its held records by [`key_room_of_records`] (CC 3.1.3). Read only on a key family
     /// ([`KEY_FAMILIES`]), where it decides the placement and [`AudienceRow::scope`] is not read. `None` (the
     /// default): not presented, and the row is placed by its scope as before 0.5.3, so an implementer that does not
     /// present it keeps every answer.
@@ -492,6 +513,7 @@ pub fn place_in<R: AudienceRow>(
         Some(KeyRoom::Absent) => (Placement::Commons, None),
         Some(KeyRoom::Room(id)) => (Placement::TargetedRoom, Some(id)),
         Some(KeyRoom::RecordNotHeld) => return Placed::Refused(Refusal::FollowsNotHeld),
+        Some(KeyRoom::TwoRooms) => return Placed::Refused(Refusal::FollowsAmbiguous),
         None => match Placement::of_scope(r.scope()) {
             Some(p) => (p, r.room()),
             None => return Placed::Refused(Refusal::ScopeUnknown),

@@ -1145,6 +1145,12 @@ plant "a bundle cite read only where the cell takes the commons" src/audience.rs
 plant "a genesis bundle served to no one"             src/audience.rs '    Placed::Placed(Placement::Commons, Audience::Everyone)
 }' '    Placed::Placed(Placement::Commons, Audience::Keys(BTreeSet::new()))
 }'
+plant "a revoked key in two rooms placed at the commons" src/audience.rs 'Some(KeyRoom::TwoRooms) => return Placed::Refused(Refusal::FollowsAmbiguous),' 'Some(KeyRoom::TwoRooms) => (Placement::Commons, None),'
+plant "a revoked key: a record with no room wins"     src/audience.rs '    for &r in rooms.iter().flatten() {' '    if rooms.contains(&None) {
+        return KeyRoom::Absent;
+    }
+    for &r in rooms.iter().flatten() {'
+plant "a revoked key: the first room named wins"      src/audience.rs 'Some(f) if f != r => return KeyRoom::TwoRooms,' 'Some(_) => {}'
 plant "the record of a room key placed by the row room" src/audience.rs 'Some(KeyRoom::Room(id)) => (Placement::TargetedRoom, Some(id)),' 'Some(KeyRoom::Room(_)) => (Placement::TargetedRoom, r.room()),'
 plant "a one-officer body's own licence needs no countersign" src/trust_rows.rs 'None if own_licence(seats, i, &ended_for_reader(seats, i, false, own)) && !countersigned(seats, i) => {' 'None if false => {'
 # retired at the one-target merge: "an out-of-force removal still ends" (the loss is read through Seats' holders, which drop a contested end; the skip is kept as a shortcut; check_trust_rows states it)

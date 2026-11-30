@@ -22,7 +22,8 @@ over the family model's placement cells (data/family_placement.json).
                  cites, marked by its caller, is placed there ahead of its family's cell
 
     Planted breaks (audience.MUT), each caught: key_room_unread, key_room_any_family, key_unheld_commons,
-    key_room_from_row, key_room_default_absent, producer_checked, bundle_cite_unread, bundle_cite_after_cell, bundle_kept,
+    key_room_from_row, key_room_default_absent, producer_checked, key_records_widest, key_records_first_room,
+    bundle_cite_unread, bundle_cite_after_cell, bundle_kept,
     undecided_defaulted, pinned_unread, named_within_unread, the copy
     rule's copy_any_carrier, copy_any_signer, copy_unconcluded, copy_off_roster and key_grant_carried, match_first,
     seats_not_within, seats_any_obj, named_within_current, history_unread and word_read (history_of), tie_first.
@@ -327,6 +328,10 @@ KEY_CASES = [
     ("key_revocation_record_not_held", "a revocation whose revoked key's record is not held: where it is placed is "
      "not known: refused follows_not_held until the record is held",
      [row("v", "key:revocation", "", signer="a", named=["d"], key_room=("not_held",))], {"v": REF("follows_not_held")}),
+    ("key_revocation_of_a_key_in_two_rooms", "a revocation of a key whose held records name two different rooms: "
+     "refused follows_ambiguous (a room key MUST NOT be used in a second room)",
+     [row("v", "key:revocation", "", signer="a", named=["b"], key_room=("two_rooms",))],
+     {"v": REF("follows_ambiguous")}),
     ("key_room_on_another_family", "a chat row presenting key_room: not a key family, so it is not read; placed by "
      "its scope",
      [row("m", "chat:general", "community", room="r1", key_room=("absent",))], {"m": P("targeted_room", ROOM)}),
@@ -365,6 +370,18 @@ BUNDLE_CASES = [
 def check_bundle():
     """bundle(): a genesis bundle is placed at the commons."""
     return [] if AU.bundle() == ("placed", "commons", AU.EVERYONE) else ["bundle: %s" % (AU.bundle(),)]
+
+
+# key_room_of_records: the store's reading behind a revocation's key_room over the held records of the revoked key
+# (ruled 2026-11-30): (each record's room, the answer)
+KEY_RECORDS = [([], ["not_held"]), ([None], ["absent"]), ([None, None], ["absent"]), (["r1"], ["room", "r1"]),
+               ([None, "r1"], ["room", "r1"]), (["r1", None], ["room", "r1"]), (["r1", "r1"], ["room", "r1"]),
+               (["r1", "r2"], ["two_rooms"]), ([None, "r2", "r1"], ["two_rooms"])]
+
+
+def check_key_records():
+    return ["key_records: %s gives %s, want %s" % (rs, AU.key_room_of_records(rs), w) for rs, w in KEY_RECORDS
+            if list(AU.key_room_of_records(rs)) != w]
 
 
 def check_defaults():
@@ -457,6 +474,7 @@ PLANTS = [(("undecided_defaulted",), "undecided"), (("pinned_unread",), "pinned_
           (("key_room_from_row",), "room_key_record_in_its_room"),
           (("key_room_default_absent",), "key_record_room_or_commons"),
           (("producer_checked",), "room_key_record_of_a_non_member"),
+          (("key_records_widest",), "key_records"), (("key_records_first_room",), "key_records"),
           (("bundle_cite_unread",), "bundle_seat_binding_at_self"),
           (("bundle_cite_after_cell",), "bundle_cite_ahead_of_cell"),
           (("bundle_kept",), "bundle")]
@@ -760,6 +778,7 @@ def fixture():
             "undecided": {"families": [[f, c["undecided"]] for f, c in SYNTH.items()],
                           "cases": [{"family": f, "scope": sc, "answer": w} for f, sc, w in UNDECIDED]},
             "bundle": enc(AU.bundle()),
+            "key_records": [{"rooms": rs, "answer": w} for rs, w in KEY_RECORDS],
             "follow": [{"named": n, "own": enc(o), "followed": enc(f) if f else None, "rule": ru, "answer": enc(w)}
                        for n, o, f, ru, w in FOLLOW],
             "generated": [{"family": p, "name": n, "scope": s, "room": r, "answer": a} for p, n, s, r, a in generated()],
@@ -770,12 +789,12 @@ def fixture():
 
 
 def main():
-    problems = check_table() + check_cases() + check_recogniser() + check_derivation() + check_ties() + check_history() + check_seats() + check_follow() + check_undecided() + check_defaults() + check_bundle()
+    problems = check_table() + check_cases() + check_recogniser() + check_derivation() + check_ties() + check_history() + check_seats() + check_follow() + check_undecided() + check_defaults() + check_bundle() + check_key_records()
     if REGARD not in AU.FAMILIES:
         print("  %s is not in the pinned table yet: its %d cases wait for the re-pin" % (REGARD, len(REGARD_CASES)))
     caught = 0
     present = {c[0] for c in cases_now()} | {"table", "ties", "history", "seats", "follow", "undecided", "recogniser",
-                                             "bundle"}
+                                             "bundle", "key_records"}
     waiting = 0
     for muts, where in PLANTS:
         mut = "+".join(muts)
@@ -785,7 +804,7 @@ def main():
             continue
         AU.MUT.clear(); AU.MUT.update(muts)
         try:
-            got = check_table() + check_cases() + check_recogniser() + check_ties() + check_history() + check_seats() + check_follow() + check_undecided() + check_bundle()
+            got = check_table() + check_cases() + check_recogniser() + check_ties() + check_history() + check_seats() + check_follow() + check_undecided() + check_bundle() + check_key_records()
         finally:
             AU.MUT.clear()
         hit = any(g.startswith(where + ":") for g in got)

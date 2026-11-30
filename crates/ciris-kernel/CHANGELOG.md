@@ -27,14 +27,18 @@ carries `room`, `Absent` where it does not, and on a revocation the same of the 
 `scope`: the selector is the presence of `room`, never a scope word. `Room` is a targeted room placement over that
 room (served to the room's audience, as every targeted row), `Absent` the commons, and
 `RecordNotHeld` is refused `follows_not_held` until the record is held (`place` has no needs-row answer but this
-refusal). `key_room` on any other family is not read. The copy rule reads the same room (`carried`). A room key's record names
-only its own key, its producer, so it is placed in its room whether or not the key is a member yet at the record's
-head (`room_key_record_of_a_non_member`; the change above).
+refusal). On a revocation the store reads every held record of the revoked key through
+`audience::key_room_of_records` (ruled 2026-11-30): the narrower placement wins (`Room` where any record carries
+`room`), and records naming two different rooms give `KeyRoom::TwoRooms`, refused `follows_ambiguous` (a room key
+MUST NOT be used in a second room). `key_room` on any other family is not read. The copy rule reads the same room
+(`carried`). A room key's record names only its own key, its producer, so it is placed in its room whether or not the
+key is a member yet at the record's head (`room_key_record_of_a_non_member`; the change above).
 
-Reference: `audience.py` rule 5 (`KEY_FAMILIES`, `key_room`, `placed_room`), eleven cases (`KEY_CASES`) and six planted
-breaks in `check_audience.py` (`key_room_unread`, `key_room_any_family`, `key_unheld_commons`, `key_room_from_row`,
-`key_room_default_absent`, `producer_checked`). Crate: `tests/audience.rs` reads `key_room` from the fixture; five
-plants in `tools/kernel_crate_plants.sh`.
+Reference: `audience.py` rule 5 (`KEY_FAMILIES`, `key_room`, `placed_room`, `key_room_of_records`), twelve cases
+(`KEY_CASES`), nine `KEY_RECORDS` and eight planted breaks in `check_audience.py` (`key_room_unread`,
+`key_room_any_family`, `key_unheld_commons`, `key_room_from_row`, `key_room_default_absent`, `producer_checked`,
+`key_records_widest`, `key_records_first_room`). Crate: `tests/audience.rs` reads `key_room` from the fixture and
+checks `key_room_of_records` (`key_room_over_records`); eight plants in `tools/kernel_crate_plants.sh`.
 
 **Added: a genesis bundle and the rows it cites are served to anyone** (CC 5.4.6: "The holders' key records and the
 roster version that seats them are public rows of this set", the set a stranger carries; the accord's roster version

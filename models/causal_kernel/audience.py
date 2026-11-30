@@ -62,7 +62,8 @@ The rules.
    word: a row of a key family (KEY_FAMILIES) whose caller presents `key_room` is placed by it and its `scope` is not
    read: ("room", r) is a targeted_room placement over r, read as every targeted row is (the roster; named_within at
    its own head, which a record naming only its own key, its producer, does not reach); ("absent",) is the commons; on a revocation the caller presents the same of the record of the key
-   it revokes, or ("not_held",) where that record is not held: refused `follows_not_held` (the row waits for it, as
+   it revokes (key_room_of_records: the narrower wins; two rooms are ("two_rooms",), refused `follows_ambiguous`), or
+   ("not_held",) where no record of it is held: refused `follows_not_held` (the row waits for it, as
    a follows row waits for the row it follows; `place` has no needs-row answer but this refusal). A row that presents
    no `key_room` (None, the default) is placed by its scope, exactly as before 0.5.3; `key_room` on any other family
    is not read.
@@ -168,6 +169,25 @@ def bundle():
     """Where a genesis bundle is placed (rule 6): the commons, served to anyone. MUTATION bundle_kept: at no one's
     audience (an empty set of keys)."""
     return ("placed", "commons", frozenset() if "bundle_kept" in MUT else EVERYONE)
+
+
+def key_room_of_records(rooms):
+    """The store's reading behind a revocation's key_room (ruled 2026-11-30): `rooms`, the `room` of each held record
+    of the revoked key (None for one that carries none). None held: ("not_held",). The NARROWER placement wins: where
+    any record carries a room, ("room", that room); two different rooms: ("two_rooms",), refused `follows_ambiguous`
+    (a room key MUST NOT be used in a second room); none: ("absent",). MUTATIONS key_records_widest: a record with no
+    room wins; key_records_first_room: the first room named wins over a second."""
+    if not rooms:
+        return ("not_held",)
+    named = []
+    for r in rooms:
+        if r is not None and r not in named:
+            named.append(r)
+    if "key_records_widest" in MUT and None in rooms:
+        return ("absent",)
+    if len(named) > 1 and "key_records_first_room" not in MUT:
+        return ("two_rooms",)
+    return ("room", named[0]) if named else ("absent",)
 
 
 def placed_room(row, fam=None):
@@ -315,6 +335,8 @@ def place(row, roster, person, joins=NO_JOINS, families=None):
         # rule 5: the presence of the record's `room` selects; the scope word is not read
         if kr[0] == "not_held" and "key_unheld_commons" not in MUT:
             return ("refused", "follows_not_held")
+        if kr[0] == "two_rooms":
+            return ("refused", "follows_ambiguous")
         placement = "targeted_room" if kr[0] == "room" else "commons"
     else:
         placement = SCOPE_PLACEMENT.get(row["scope"])
