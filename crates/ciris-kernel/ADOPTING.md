@@ -175,7 +175,8 @@ room's whole named reply chain as ciphertext it cannot read; the tier gives it t
   double signer at that head (by holder, under any of its keys), with no say in any count there (the siblings' own
   majorities, grants) until a bundle names both tips; its own statement on each rotation stays its consent to its own
   seat. Its halt halts under any of its three keys (the old one and both new ones). The join seats one key, and only
-  that key halts after it.
+  that key halts after it. The edge: with three holders and one rotated twice, every count needs both of the other
+  two until the join.
 - A settler of a contested head is a bundle at that head naming the contested siblings, with `RootBundle::settles`
   the one that stands, and carrying that sibling's holders, seats, charter and recovery commitments unchanged (it
   states nothing of its own); it is counted over the holders with a say there. Holders a later line removed can halt
