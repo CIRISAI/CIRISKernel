@@ -75,7 +75,8 @@ pub trait RouteRow {
     fn id(&self) -> &Self::Id;
     /// The key that signed it.
     fn signer(&self) -> &Self::Key;
-    /// On a binding: the key whose address it binds (the occurrence's `identity_key_id`). `None` on any other row.
+    /// On a binding: the key whose address it binds (the occurrence's `occurrence_key_id`, its `sub`; on a node's
+    /// own binding its `identity_key_id` too). `None` on any other row.
     fn of(&self) -> Option<&Self::Key>;
     /// What the row is.
     fn kind(&self) -> Kind<&Self::Id>;

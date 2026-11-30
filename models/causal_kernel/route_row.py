@@ -29,8 +29,10 @@ Where the pinned text (v1.0-rc23-pre2) backs each clause:
         E1 step 7, part_5 line 689
     an ended key: "a row lapses when its signer's key has ended and no row that has not lapsed names it",
         CC 2.4.1.1, part_2 line 411
-    a pinned seat: "the bundle names, by row id in `refs`, each seated serve node's signed
-        `transport_destination` binding", CC 5.3.4, part_5 line 782; a seat's transit key "is first the one its
+    a pinned seat: "every row the bundle seats stands in `refs.also` under `cites`, by row id ... the
+        `transport_destination` binding of each seat", whose `identity_key_id` and `occurrence_key_id` are the
+        seat's identity reference, CC 2.6.1.11, part_2 line 1413; "the bundle names, by row id in `refs`, each
+        seated serve node's signed `transport_destination` binding", CC 5.3.4, part_5 line 782; a seat's transit key "is first the one its
         binding in the genesis bundle carries, and it moves only by `transport:canonical_rebind`", CC 3.3.6.2,
         part_3 line 2003; bundle verification "never [checks] its age", part_5 line 794
 
