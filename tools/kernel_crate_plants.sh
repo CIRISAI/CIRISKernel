@@ -1076,8 +1076,10 @@ plant "a follows row unchecked"                       src/audience.rs '    if le
 plant "a follows row read by any reference"           src/audience.rs '        Some(FollowsRef::Evidence) => r.evidence().ok_or(Refusal::FollowsNotNamed),' '        Some(FollowsRef::Evidence) => r.evidence().or(r.cites().first()).ok_or(Refusal::FollowsNotNamed),'
 plant "a follows row wider than its own"              src/audience.rs 'Follows::Narrower if within(a, fa, person) => own,' 'Follows::Narrower => own,'
 plant "narrower read by keys, not persons"            src/audience.rs 'a.iter().all(|k| b.contains(k) || (person.voice)(k).is_some_and(|p| held.contains(&p)))' '{ let _ = &held; a.is_subset(b) }'
-plant "a cited row of any family is followed"         src/audience.rs 'FollowsRef::Cites(of) => family_of(x.family()).is_some_and(|f| of.contains(&f.0)),' 'FollowsRef::Cites(_) => true,'
-plant "an owner binding by family alone"              src/seat.rs 'family == OWNER_BINDING_FAMILY && purpose == Some("owner_binding")' 'family == OWNER_BINDING_FAMILY && purpose.is_some_and(|_| true) || family == OWNER_BINDING_FAMILY'
+plant "a cited row of any family is followed"         src/audience.rs 'by.get(*c).is_some_and(|x| family_of(x.family()).is_some_and(|f| of.contains(&f.0)))' '{ let _ = of; by.contains_key(*c) }'
+plant "an owner binding by any family"               src/seat.rs 'crate::audience::family_of(family).is_some_and(|f| f.0 == OWNER_BINDING_FAMILY)' 'crate::audience::family_of(family).is_some()'
+plant "an owner binding follows a row"                src/audience.rs '    ("stream:head", FollowsRef::Stream),' '    ("stream:head", FollowsRef::Stream),
+    ("ownership:{relation}:{target_kind}:{version}", FollowsRef::Cites(&[])),'
 plant "a key of no person read as its own person"    src/audience.rs 'k == of || (person.voice)(of).is_some_and(|p| (person.voice)(k) == Some(p))' 'k == of || (person.voice)(of).is_some_and(|p| (person.voice)(k).is_none_or(|q| q == p))'
 plant "a follows row follows an unconcluded row"      src/audience.rs '.filter(|f| by.get(*f).is_some_and(|x| x.concluded()))' '.filter(|f| by.get(*f).is_some())'
 plant "a tie takes the first pattern"                 src/audience.rs 'Some((b, _)) if k == b => tie = true,' 'Some((b, _)) if k == b => {}'

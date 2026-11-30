@@ -2637,16 +2637,19 @@ def election_count(r, P, past, by):
 
 
 # ---- derived: the live seats ---------------------------------------------------------------------------
-OWNER_BINDING_FAMILY = "self:delegates_to"
+OWNER_BINDING_FAMILY = "ownership:{relation}:{target_kind}:{version}"
 
 
-def owner_binding(family, purpose):
-    """The one recogniser of an owner binding on the wire (CC 3.2, "Who owns a key"): a delegates_to row (family
-    self:delegates_to) carrying delegation_purpose "owner_binding", signed by the owner. Seats reads no family: a
-    store's seat-row adapter presents such a row as an offer of scope `owner` over the key, which Seats.one("owner",
-    key) and standing.py read; audience.py calls this to tell the binding an ownership row mirrors. `family` is the
-    resolved family pattern."""
-    return family == OWNER_BINDING_FAMILY and purpose == "owner_binding"
+def owner_binding(family):
+    """The one recogniser of an owner binding on the wire (CC 3.2, "Who owns a key"), BY ITS FAMILY ALONE (the
+    Constitution's ruling for 0.5.1): a row whose header family resolves (audience.family_of) to the ownership family.
+    One row, two statements: the owned key's (the presented signer, its iss the row's sub) and the owner's (the
+    second consent). The payload table requires delegation_purpose "owner_binding" on that family and the store's
+    door enforces it, so there is no second test: a self:delegates_to row with that purpose is no binding. Seats reads
+    no family: a store's seat-row adapter presents each row this accepts as an offer of scope `owner` over the owned
+    key, which Seats.owner, nodes_of and standing.py read. The crate's twin is seat::owner_binding."""
+    import audience as AU
+    return AU.family_of(family) == OWNER_BINDING_FAMILY
 
 
 class Seats:
