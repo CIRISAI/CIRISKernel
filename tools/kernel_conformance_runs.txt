@@ -4,6 +4,8 @@
 TLC's reachable states of Door.tla, replayed through the crate's door
 a count over persons (check_key_person.py)
 a group referenced by id against check_acts.py
+a genesis bundle's placement (audience.py)
+a revoked key's room over its held records (audience.py)
 a group's dissolution against check_acts.py
 a key's own end (check_key_end.py worlds)
 a key's person at a row (check_key_person.py)

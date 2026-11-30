@@ -1,5 +1,106 @@
 # Changelog — ciris-kernel
 
+## [0.5.3]
+
+**What 0.5.3 is.** A point release that closes three gaps in `audience::place`, the first of which stopped any two
+nodes from meshing: a `key:record` states no scope, was refused, and so no key record replicated. From the
+Constitution's rulings of 2026-11-30 quoting the pinned text (`v1.0-rc23-pre2`, `13e13bf`); the pin, the pinned
+table and its derivation are unchanged. Additive but for one reading (the named-party check, below): every new trait
+method has a default, and with the defaults no fixture answer moves (`check_audience.py`'s `check_defaults`; the 72
+cases and 945 generated answers of `audience.json` before this release are byte-for-byte the same).
+
+**Changed: the named-party check does not read a row's producer** (CC 2.1, rc23 `part_2_the_grammar.md:87`: a
+targeted row "names its own producer in `attested_key_id` and the party it is about in `subject_key_ids`"; `:89`:
+"the keys a row lists in `subject_key_ids` are keys within the row's audience and no others"; ruled 2026-11-30). In
+`place`, a targeted row's `named` keys are held to the members at its own head except its own signer, which is in
+every audience already and need not be a member yet. What moves: a targeted row whose `named` holds its own signer,
+the signer off the roster at the row's head, was refused `named_outside_audience` and is now placed (no fixture case
+before this release has such a row). A room key's self-signed record ("travels with the room's rows, and the row that
+seats the key names it", CC 3.1.3.2, `part_3_the_namespace.md:371`) is the case that needs it.
+
+**Added: a key row placed by its record's `room`** (CC 3.1.3: "A key record is placed at federation scope, and a
+room key's record is placed in its room", "A revocation is placed where the record of the key it revokes is placed";
+the record's `room`, present "iff the key is a room key", CC 2.6.1.4). A key record states no `cohort_scope`, so
+before this a store had to make one up or the row was refused `scope_unknown` and no key record replicated between
+nodes. `AudienceRow::key_room` (new, default `None`) presents `audience::KeyRoom`: `Room(room)` where the record
+carries `room`, `Absent` where it does not, and on a revocation the same of the revoked key's record, or
+`RecordNotHeld`. On a key family (`audience::KEY_FAMILIES`: `key:record`, `key:revocation`) `place` reads it and not
+`scope`: the selector is the presence of `room`, never a scope word. `Room` is a targeted room placement over that
+room (served to the room's audience, as every targeted row), `Absent` the commons, and
+`RecordNotHeld` is refused `follows_not_held` until the record is held (`place` has no needs-row answer but this
+refusal). On a revocation the store reads every held record of the revoked key through
+`audience::key_room_of_records` (ruled 2026-11-30): the narrower placement wins (`Room` where any record carries
+`room`), and records naming two different rooms give `KeyRoom::TwoRooms`, refused `follows_ambiguous` (a room key
+MUST NOT be used in a second room). `key_room` on any other family is not read. The copy rule reads the same room
+(`carried`). A room key's record names only its own key, its producer, so it is placed in its room whether or not the
+key is a member yet at the record's head (`room_key_record_of_a_non_member`; the change above).
+
+Reference: `audience.py` rule 5 (`KEY_FAMILIES`, `key_room`, `placed_room`, `key_room_of_records`), twelve cases
+(`KEY_CASES`), nine `KEY_RECORDS` and eight planted breaks in `check_audience.py` (`key_room_unread`,
+`key_room_any_family`, `key_unheld_commons`, `key_room_from_row`, `key_room_default_absent`, `producer_checked`,
+`key_records_widest`, `key_records_first_room`). Crate: `tests/audience.rs` reads `key_room` from the fixture and
+checks `key_room_of_records` (`key_room_over_records`); eight plants in `tools/kernel_crate_plants.sh`.
+
+**Added: a genesis bundle and the rows it cites are served to anyone** (CC 5.4.6: "The holders' key records and the
+roster version that seats them are public rows of this set", the set a stranger carries; the accord's roster version
+is its bundle, "Its head is the bundle in force", CC 3.2). A bundle (`ceg-genesis-bundle/2`) is a signed object, not
+a row, with no family and no cell: `audience::bundle_placed` is its answer, the commons. A row any held bundle of the
+lineage cites, the one in force or a superseded one (its `refs.also.cites`: the holders' and seats' key records, the named transparency services' key records, the
+seats' bindings, CC 2.6.1.4's bundle table) is marked by the store through `AudienceRow::cited_by_bundle` (new,
+default `false`), and `place` answers it the commons ahead of its family's cell, its scope and its `key_room`; a
+family no pattern matches is still refused. A row cited by a superseded bundle stays public: a
+verifier follows `prev` back to the first bundle and needs each predecessor and the records it cites (ruled
+2026-11-30). Which bundles are held and of the lineage is the store's reading of the trust root: the audience lane
+does not read it.
+
+Reference: `audience.py` rule 6 (`bundle`), seven cases (`BUNDLE_CASES`), `check_bundle`, and three planted breaks
+(`bundle_cite_unread`, `bundle_cite_after_cell`, `bundle_kept`); the fixture's new `bundle` member. Crate:
+`tests/audience.rs` reads `bundle_cited` and checks `bundle_placed` (`bundle_is_commons`); three plants.
+
+**Not built: an identity occurrence's placement** (CC 5.4.6, rc23 `part_5_transport_substrate.md:1115`: "An identity
+occurrence is placed at the cohorts its owner's bindings are placed at ... A person's own occurrences are placed
+wherever a binding of any node that person owns is placed"). The named limit: an `identity:occurrence` states no
+`cohort_scope`, so `place` answers it `Refused(ScopeUnknown)` where the store presents none (and places it by a scope
+the store presents, which the text does not state); another node's occurrence, and the route row read with it, is
+not replicated by this lane until a 0.5.x reads the rule. The pinned cell's `follows` is empty (the table's gap, to
+be fixed upstream). The design, as ruled 2026-11-30 (both readings, by whose occurrence it is):
+- an occurrence of a NODE's own identity (the route row) is placed at the cohorts where the owner bindings of THAT
+  node key are placed ("self, each group the owner re-signed the binding at, a contact it was addressed to, and
+  `federation` where the owner announced the node"); a node with no owner: the commons;
+- a PERSON's own occurrence (a device) is placed at the union over the bindings of EVERY node that person owns ("A
+  person's own occurrences are placed wherever a binding of any node that person owns is placed"); "A seat in a room
+  places no device there": only bindings place;
+- the shape: a new function, additive, `place` unchanged, returning the SET of cohorts (one `Placed` per binding,
+  each binding placed by its own scope through `place`), with the bindings found by key and resolved by the caller
+  (`seat::Seats::owner` for a node key, `seat::nodes_of` over the person's keys for a person), as for `key_room`;
+  `None` for an unowned node gives the commons. It stays apart from `FOLLOWS_REF`: the ownership family follows
+  nothing (0.5.1) and `FollowsRef::OwnerBinding` stays removed.
+Not built in this release, though the function is small: (a) the pinned ownership cell takes `self_collective |
+targeted_family | targeted_room | commons` and not `addressed` (`audience_table.rs`), so "a contact it was addressed
+to" would be refused `placement_not_allowed` by the table; (b) what a binding that is itself refused or undecided
+contributes to the set (nothing, or the whole occurrence undecided) is not ruled; (c) which bindings are live (a
+withdrawn or superseded binding) is the seat model's reading and needs cases against it.
+
+### Limits that stay in 0.5.3
+
+- **An identity occurrence's placement is not built** (above): a node's route row and a person's occurrence that
+  state no scope are refused `ScopeUnknown`, so another node's route row is not replicated by placement. A node's own
+  hello needs no placement answer.
+- **A row that names its producer by its person's identity, not by the signing key,** is still held to the
+  named-party check.
+- **A counted community admission or removal must still be presented with its policy word** (`cosigned_act` for a
+  counted row with no window landing, by the ruling of 2026-11-30 that the word is the row's shape); the crate does
+  not yet resolve it. The crate's own fixtures state `community_invite` on counted offers and are to be corrected.
+- **A concluded eviction of a node's occurrence key does not end its route** (`route::in_force`) unless the store
+  presents a withdrawal of each binding: the crate's own reading is not built.
+- **A receipt naming several acts is read as its first act in the seat and head lanes; a row with several scope
+  tokens as its first in the seat lane and its last in the root lane.** A store cannot present either correctly to
+  those lanes yet. A resignation over several roster tips needs no split: one withdrawal ends the stay at every tip
+  (WIRE_MAP G9's wording is to be corrected).
+- **Every limit of 0.5.2 below still stands**, the private-room limits among them (an agent's voice counts in a
+  count; a voice resigns only under its first room key).
+- **Planted breaks.** The crate's planted-break run was not run for this release.
+
 ## [0.5.2]
 
 **What 0.5.2 is.** A point release for persist v62's door switch, so that persist keeps no rule over rows for these

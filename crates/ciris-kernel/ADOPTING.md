@@ -72,7 +72,31 @@ family's reference (the ruling G34, `audience::FOLLOWS_REF`): a custody report b
 (`AudienceRow::stream`), a duty by `refs.also.cites` (`AudienceRow::cites`): the one cited row of the right family
 (a permission), whose family the crate reads from the rows given; give the cited rows too. An owner binding (an
 ownership row, `seat::owner_binding`) follows nothing: it is placed by its own scope (0.5.1).
-Resolving an address or a stream id to a row is the caller's; the row is placed at that row's scope. Give `audience` its persons as `audience::PersonsOf` over the seat model's one persons function: `voice` is
+Resolving an address or a stream id to a row is the caller's; the row is placed at that row's scope.
+A key row states no `cohort_scope` (0.5.3, CC 3.1.3): present `AudienceRow::key_room` on every `key:record` and
+`key:revocation` and the crate places it by that, not by `scope`. On a record: `KeyRoom::Room(room)` where its
+payload carries `room` (a room key's record, placed in that room as a targeted row and served to the room's
+audience), else `KeyRoom::Absent` (the commons). A record names only its own key, its producer (`sub` is the key
+itself, its signer), which the named-party check does not reach (CC 2.1, ruled 2026-11-30): a room key's record is
+placed in its room whether or not the key is a member yet at the record's head. On a revocation: give
+`audience::key_room_of_records` the `room` of every held record of the key its `sub` revokes (finding them by key is
+the store's) and present its answer. The narrower placement wins (ruled 2026-11-30): where ANY held record carries
+`room`, `Room(that room)`; where records name two different rooms, `TwoRooms`, refused `follows_ambiguous` (a room
+key MUST NOT be used in a second room); where none carries one, `Absent`; where no record of the key is held,
+`RecordNotHeld`, refused `follows_not_held` and placed once a record arrives, so fetch it. A store that presents no `key_room` (the default `None`) gets the answers of 0.5.2: a key row is placed by the `scope` it
+presents, and refused `scope_unknown` where it presents none.
+A genesis bundle and what it cites are served to anyone (0.5.3, CC 5.4.6). A bundle is no row: place it by
+`audience::bundle_placed` (the commons) and never present it as an `AudienceRow`. Mark each row in the
+`refs.also.cites` of EVERY held bundle of the lineage, the one in force and every superseded one (the holders' and
+seats' key records, the named transparency services' key records, the seats' bindings) with
+`AudienceRow::cited_by_bundle`: `place` answers it the commons, ahead of its family's cell, scope and `key_room`. A
+verifier follows `prev` back to the first bundle and needs each predecessor and the records it cites, so a row
+cited by a superseded bundle stays public (ruled 2026-11-30). Which bundles are held and of the lineage is the
+store's reading (`root`); the audience lane never reads the trust root.
+An `identity:occurrence` states no `cohort_scope` and is placed at its owner's bindings' cohorts (CC 5.4.6), which
+the crate does not read yet: `place` refuses one presented with no scope `scope_unknown`, so this lane does not
+replicate another node's occurrence (CHANGELOG, Unreleased, "Not built").
+Give `audience` its persons as `audience::PersonsOf` over the seat model's one persons function: `voice` is
 `seat::Persons::voice` and `keys` is `seat::person_keys`. A key of two persons, an agent's key, a key that revoked
 itself or an evicted genesis key counts as no person: its rows carry none of a person's self or addressed rows. Decode `history_on_join` with `audience::History::from_word`: a
 word it does not know is absent. Served is not readable: the audience is who may be served a row, not who holds its key. A later

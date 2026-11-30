@@ -1110,7 +1110,8 @@ plant "a key removal's walk crosses rooms"            src/content.rs 'if from.is
 plant "a key removal keeps its causal past only"      src/content.rs 'if kept.contains(r.id()) || past.in_past(r.id(), q.id())? {' 'if past.in_past(r.id(), q.id())? {'
 plant "an undecided family takes the default"           src/audience.rs 'FamilyPlacement::Undecided => return Placed::Undecided(fam),' 'FamilyPlacement::Undecided => &[Placement::SelfCollective, Placement::TargetedFamily, Placement::TargetedRoom, Placement::Commons][..],'
 plant "a pinned family takes any placement"             src/audience.rs 'if !allowed.contains(&placement) {' 'if false && !allowed.contains(&placement) {'
-plant "a targeted row names keys off the roster"        src/audience.rs 'if !r.named().iter().all(|k| within.contains(k) || seats.contains(&k)) {' 'if false {'
+plant "a targeted row names keys off the roster"        src/audience.rs 'if !r.named().iter().all(|k| k == signer || within.contains(k) || seats.contains(&k)) {' 'if false {'
+plant "the producer of a targeted row held to named_within" src/audience.rs 'k == signer || within.contains(k)' 'within.contains(k)'
 plant "a seat row's own keys held to named_within"      src/audience.rs 'within.contains(k) || seats.contains(&k)' 'within.contains(k)'
 plant "named_within read on the current roster"       src/audience.rs 'let within = (joins.at_head)(room, r.id());' 'let within = members.clone();'
 plant "a seat row over another object seats"          src/audience.rs 'r.seat_act().is_some() && r.obj().is_some() && r.obj() == r.room()' 'r.seat_act().is_some()'
@@ -1136,6 +1137,21 @@ plant "a follows row follows an unconcluded row"      src/audience.rs '.filter(|
 plant "a tie takes the first pattern"                 src/audience.rs 'Some((b, _)) if k == b => tie = true,' 'Some((b, _)) if k == b => {}'
 plant "the first matching family pattern decides"       src/audience.rs 'Some((b, _)) if k < b => {}' 'Some(_) => {}'
 plant "a duty seat seats an outsider"                 src/audience.rs 'let duty = DUTY_SEAT_FAMILIES.contains(&fam);' 'let duty = false && DUTY_SEAT_FAMILIES.contains(&fam);'
+plant "a key row placed by its scope word"            src/audience.rs 'let key = if KEY_FAMILIES.contains(&fam) { r.key_room() } else { None };' 'let key = if false && KEY_FAMILIES.contains(&fam) { r.key_room() } else { None };'
+plant "key_room read on any family"                   src/audience.rs 'let key = if KEY_FAMILIES.contains(&fam) { r.key_room() } else { None };' 'let key = if true || KEY_FAMILIES.contains(&fam) { r.key_room() } else { None };'
+plant "an unheld revoked record placed at the commons" src/audience.rs 'Some(KeyRoom::RecordNotHeld) => return Placed::Refused(Refusal::FollowsNotHeld),' 'Some(KeyRoom::RecordNotHeld) => (Placement::Commons, None),'
+plant "a row a bundle in force cites placed by its cell" src/audience.rs 'if r.cited_by_bundle() {' 'if false && r.cited_by_bundle() {'
+plant "a bundle cite read only where the cell takes the commons" src/audience.rs 'if r.cited_by_bundle() {' 'if r.cited_by_bundle() && matches!(cell, FamilyPlacement::Allowed(a) if a.contains(&Placement::Commons)) {'
+plant "a genesis bundle served to no one"             src/audience.rs '    Placed::Placed(Placement::Commons, Audience::Everyone)
+}' '    Placed::Placed(Placement::Commons, Audience::Keys(BTreeSet::new()))
+}'
+plant "a revoked key in two rooms placed at the commons" src/audience.rs 'Some(KeyRoom::TwoRooms) => return Placed::Refused(Refusal::FollowsAmbiguous),' 'Some(KeyRoom::TwoRooms) => (Placement::Commons, None),'
+plant "a revoked key: a record with no room wins"     src/audience.rs '    for &r in rooms.iter().flatten() {' '    if rooms.contains(&None) {
+        return KeyRoom::Absent;
+    }
+    for &r in rooms.iter().flatten() {'
+plant "a revoked key: the first room named wins"      src/audience.rs 'Some(f) if f != r => return KeyRoom::TwoRooms,' 'Some(_) => {}'
+plant "the record of a room key placed by the row room" src/audience.rs 'Some(KeyRoom::Room(id)) => (Placement::TargetedRoom, Some(id)),' 'Some(KeyRoom::Room(_)) => (Placement::TargetedRoom, r.room()),'
 plant "a one-officer body's own licence needs no countersign" src/trust_rows.rs 'None if own_licence(seats, i, &ended_for_reader(seats, i, false, own)) && !countersigned(seats, i) => {' 'None if false => {'
 # retired at the one-target merge: "an out-of-force removal still ends" (the loss is read through Seats' holders, which drop a contested end; the skip is kept as a shortcut; check_trust_rows states it)
 # retired: "the lane's cut keeps a row the seat model voids" (masked by the reader's Seats voids, B12: check_trust_rows states it)
