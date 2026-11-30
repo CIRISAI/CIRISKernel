@@ -32,6 +32,11 @@ Properties, over every set of check_resignation.py's community rows closed under
 Planted breaks (seat.MUT):
     change_full_unread          the reading's void rows and live seats unread: a contested removal is reported
     change_resignation_unread   every unseat a removal: a resignation reads as a removal
+    device_removals_unread      seat.room_removals reads the room's roster only: a member's evicted device (CC 4.4.3.22,
+                                "A device revoked from a member who stays is a removal for this purpose") is missed
+
+Two further cases (device_cases) hold seat.room_removals: a room whose member stays while its self roster's lone-path
+eviction of one of its devices lands names that landing; refused, it names nothing.
 
 The crate replays every case and every set (tools/kernel_fixtures.py writes roster_change.json; tests/roster_change.rs
 reads seat::roster_change over each, for the reader each case names).
@@ -128,8 +133,26 @@ def self_cases():
     ]
 
 
+def device_cases():
+    """A room whose member keeps its seat while a device of its self roster is evicted (CC 4.4.3.22: "A device revoked
+    from a member who stays is a removal for this purpose"): g1, the identity S's genesis key, founds room rm1 alone;
+    S's lone-path eviction of its device k1 lands. On rm1's roster nothing changes, and seat.room_removals names the
+    landing. (name, rows, rule, room, {row: change on the room}, the room's removals)"""
+    GS, GD1, lone = KP.GS, KP.GD1, KP.lone_evict
+    room = ST.found("rm1", "g1", ("g1",))
+    base = [GS, GD1, room]
+    return [
+        ("a member's device evicted from its self roster: no change on the room, a removal for its mint",
+         base + lone("g1", "k1", False), WINDOW, "rm1", {"rm1": A("g1"), "L": O}, ["L"]),
+        ("the eviction refused (the device objects; its landing does not conclude): nothing to cover",
+         base + lone("g1", "k1", True), WINDOW, "rm1",
+         {"L": None}, []),
+    ]
+
+
 def cases():
-    return community_cases() + merge_cases() + self_cases()
+    return community_cases() + merge_cases() + self_cases() + \
+        [(n, rows, None, rule, obj, want) for n, rows, rule, obj, want, _ in device_cases()]
 
 
 def state(rows, rule):
@@ -168,6 +191,10 @@ def check(plant=None):
             _, _, got = answers(rows, own, rule, obj)
             for i, w in want.items():
                 if got.get(i) != w: problems.append(("case", "%s: %s got %s" % (name, i, got.get(i))))
+        for name, rows, rule, obj, _, want in device_cases():
+            _, Q, _ = answers(rows, None, rule, obj)
+            got = ST.room_removals(Q, obj)
+            if got != want: problems.append(("case", "%s: the room's removals %s" % (name, got)))
         RS.use("member")
         n = 0
         for rows in RS.sets():
@@ -195,7 +222,8 @@ def fixture(with_refs):
         out.append({"name": name, "rows": with_refs(S.rows, refs), "refs": refs, "reader": own, "obj": obj,
                     "c": [bool(S.C.get(r["id"])) for r in S.rows],
                     "changes": {i: enc_change(ch) for i, ch in got.items()},
-                    "removals": ST.roster_removals(Q, obj), "roster": sorted(ST.roster_keys(Q, obj))})
+                    "removals": ST.roster_removals(Q, obj), "room_removals": ST.room_removals(Q, obj),
+                    "roster": sorted(ST.roster_keys(Q, obj))})
     for name, rows, own, rule, obj, _ in cases():
         one(name, rows, own, rule, obj)
     RS.use("member")
@@ -204,7 +232,7 @@ def fixture(with_refs):
     return {"about": "read under seat.json's law", "cases": out}
 
 
-PLANTS = ("change_full_unread", "change_resignation_unread")
+PLANTS = ("change_full_unread", "change_resignation_unread", "device_removals_unread")
 
 
 def main():

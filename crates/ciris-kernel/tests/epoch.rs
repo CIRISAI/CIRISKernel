@@ -1,11 +1,12 @@
 //! A room's content epochs (`epoch`, 0.5.2), replayed from `models/causal_kernel/check_epoch.py` (fixture
-//! `epoch.json`): each case's rows (grant rows and the rows they name), the removals held, and the answers: the next
-//! epoch of each minter named, the mints that cover the removals (none: mint first), and the row sealed under for each
-//! (minter, epoch) named. Every case is read with the grant rows in the order given and reversed.
+//! `epoch.json`): each case's rows (grant rows and the rows they name), the removals held, and the answers for each
+//! minter named: its next epoch (the count of its own mints plus one, and whether its series is regular) and the key
+//! it seals under (its own current mint where that covers the removals; none: mint first). Every case is read with the
+//! grant rows in the order given and reversed.
 
 mod common;
-use ciris_kernel::epoch::{covering, mint_covers, mints, next_epoch, seal_row, EpochGrant, Mint};
-use common::{fixture, report};
+use ciris_kernel::epoch::{current, mint_covers, mints, next_epoch, seal_under, EpochGrant, Mint, NextEpoch};
+use common::{fixture, report, J};
 use std::collections::{BTreeMap, BTreeSet};
 
 #[derive(Debug)]
@@ -55,7 +56,7 @@ fn anc_of(
     out
 }
 
-fn uint(j: &common::J) -> u64 {
+fn uint(j: &J) -> u64 {
     u64::try_from(j.i()).expect("a uint")
 }
 
@@ -101,20 +102,14 @@ fn epoch_replay() {
             }
             for (m, want) in case.at("next").obj() {
                 let got = next_epoch(&held, &room, m);
-                cmp(got == Some(uint(want)), format!("next epoch of {m}: got {got:?}"));
+                let want = NextEpoch { epoch: uint(want.at("epoch")), regular: want.at("regular").b() };
+                cmp(got == want, format!("next epoch of {m}: got {got:?}, expected {want:?}"));
             }
-            let want: Vec<(String, u64)> =
-                case.at("covering").arr().iter().map(|p| (p.arr()[0].s().to_string(), uint(&p.arr()[1]))).collect();
-            let got = covering(&past, &held, &room, &removals)
-                .map(|v| v.iter().map(|m| (m.minter.clone(), m.epoch)).collect::<Vec<_>>());
-            cmp(got.as_ref() == Ok(&want), format!("covering: got {got:?}, expected {want:?}"));
-            let ms = mints(&held, &room);
-            for s in case.at("seal").arr() {
-                let (m, e) = (s.at("minter").s(), uint(s.at("epoch")));
-                let rows: Vec<&Grant> =
-                    ms.iter().find(|x| x.minter == m && x.epoch == e).map(|x| x.rows.clone()).unwrap_or_default();
-                let got = seal_row(&rows).map(|g| g.id.clone());
-                cmp(got == s.at("row").opt_s(), format!("sealed under for ({m}, {e}): got {got:?}"));
+            for (m, want) in case.at("seal").obj() {
+                let got = seal_under(&past, &held, &room, m, &removals).map(|o| o.map(|x| (x.minter.clone(), x.epoch)));
+                let want =
+                    if want.is_null() { None } else { Some((want.arr()[0].s().to_string(), uint(&want.arr()[1]))) };
+                cmp(got == Ok(want.clone()), format!("{m} seals under {got:?}, expected {want:?}"));
             }
         }
     }
@@ -123,11 +118,14 @@ fn epoch_replay() {
 }
 
 #[test]
-fn no_epoch_after_the_last() {
-    let g = [grant("a", "w", u64::MAX)];
+fn a_gap_follows_the_count_and_is_reported() {
+    let g = [grant("a1", "w", 1), grant("a3", "w", 3), grant("u", "w", u64::MAX)];
     let held: Vec<&Grant> = g.iter().collect();
-    assert_eq!(next_epoch(&held, &"g".to_string(), &"w".to_string()), None);
-    assert_eq!(next_epoch(&held, &"g".to_string(), &"v".to_string()), Some(1));
+    let room = "g".to_string();
+    assert_eq!(next_epoch(&held, &room, &"w".to_string()), NextEpoch { epoch: 4, regular: false });
+    assert_eq!(next_epoch(&held[..1], &room, &"w".to_string()), NextEpoch { epoch: 2, regular: true });
+    assert_eq!(next_epoch(&held, &room, &"v".to_string()), NextEpoch { epoch: 1, regular: true });
+    assert_eq!(current(&held, &room, &"w".to_string()).map(|m| m.epoch), Some(u64::MAX));
 }
 
 #[test]
@@ -142,7 +140,8 @@ fn a_removal_not_held_waits_and_a_known_miss_does_not() {
     let g = [grant("g1a", "w", 1), grant("g1b", "w", 1)];
     let held: Vec<&Grant> = g.iter().collect();
     let room = "g".to_string();
-    assert_eq!(covering(&past, &held, &room, &["r1".to_string()]).map(|v| v.len()), Err("r1".to_string()));
+    let w = "w".to_string();
+    assert_eq!(seal_under(&past, &held, &room, &w, &["r1".to_string()]).map(|m| m.is_some()), Err("r1".to_string()));
     let m: Mint<'_, Grant> = mints(&held, &room).remove(0);
     assert_eq!(mint_covers(&past, &m, &["r1".to_string(), "r0".to_string()]), Ok(false));
     assert_eq!(mint_covers(&past, &m, &[]), Ok(true));

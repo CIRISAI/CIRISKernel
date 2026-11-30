@@ -96,7 +96,7 @@ room's whole named reply chain as ciphertext it cannot read; the tier gives it t
 - **The fold default** (CC 3.5.1), which `precedence_winner` (`federation/precedence.rs:145`) implements for
   one signer's chain. It stays persist's until the expression language is carried.
 - **The key plane** (`community_dek.rs:545`, epoch identity) and **private-room bindings**. (0.5.2: the epoch rules
-  over rows, the next epoch, the mints that cover the removals held and the row sealed under, are `epoch`; the keys
+  over rows, a minter's next epoch and the writer's own key that covers the removals held, are `epoch`; the keys
   and wraps stay persist's.)
 - **Effects and drafts** (KERNEL_SEAMS §5.6, §5.7). The crate returns answers, not effects.
 - **Classification of a raw row into a family**, and the table loader. The crate takes the tables as values.
@@ -431,17 +431,29 @@ Cost: two seat walks over the row's past for each row asked of a seat kind.
 
 **A room's epochs** (`epoch`; no MLS). The store presents each held `key_grant:epoch:v1` row as an `epoch::EpochGrant`
 (WIRE_MAP 7.14) and gives a `conferral::Past` oracle over the grant rows and the removals (as for `content::answers`).
-- the next epoch to mint: `epoch::next_epoch(&grants, &room, &minter)`, over the grant rows in the past the mint is
-  made from (`None` past `u64::MAX`);
-- the writer's duty before a sealed write: `epoch::covering(&past, &grants, &room, &seat::roster_removals(&seats,
-  &room))`. Empty: mint first. Otherwise seal under a covering mint; within one (community, minter, epoch) seal under
-  `epoch::seal_row` of the rows the writer holds (the least row id; a reader tries each key of the three);
+The minter is a DEVICE (CC 3.3.2: "the sealer is the minter, which MUST be an active member occurrence at
+asserted_at"): the minting occurrence's key, in a private room the room key. The key is named (community, minter,
+epoch); one device mints one key per epoch, so no two keys share the three.
+- the next epoch to mint: `epoch::next_epoch(&grants, &room, &minter)` over the grant rows in the past the mint is made
+  from: the count of the minter's own mints plus one (CC 2.7.8: "The epoch is the count of the writer's mint rows").
+  `NextEpoch::regular` is `false` where the minter's epochs held are not exactly 1 to that count (a gap, or a number
+  past it): the answer still follows the count, which may then name an epoch already held, and the store reports it;
+- the writer's duty before a sealed write: `epoch::seal_under(&past, &grants, &room, &own_device, &removals)` with
+  `removals = seat::room_removals(&seats, &room)`. `Some(mint)`: seal under it, the writer's own current key
+  (`epoch::current`: its mint with the greatest epoch). `None`: mint first. A writer never seals under another
+  minter's key;
+- `seat::room_removals` is the room's roster removals (a resignation among them) and, for each key on the room's
+  roster, the concluded removals of the self or voice roster it holds a seat of: an occurrence evicted from its
+  person's self roster, or a room key evicted from its voice (CC 4.4.3.22: "A device revoked from a member who stays
+  is a removal for this purpose"). Present each member's self or voice roster rows among the rows; a member whose
+  roster rows are not presented has its device evictions missed, and **a revoked device of a staying member keeps
+  reading until the member is removed or a writer rotates for another reason**;
 - an admission wraps the current epoch's key to the joiner's occurrences, and never rotates (CC 4.4.3.10).
 What stays the producer's: the coalescing of removals within T (2 s by default, CC 5.1), which is timing and no rule
-over rows; which covering mint a writer seals under where several do (not ruled: an open question for 0.5.2);
-the wrap set (the roster's current occurrences); and the bytes. A store that holds only a later row of a mint (a
-joiner's own wrap of an old epoch) reads that mint as covering removals its first rows did not have in their past:
-present every held row of each mint.
+over rows; the wrap set (the roster's current occurrences); and the bytes. A store that holds only a later row of a
+mint (a joiner's own wrap of an old epoch) reads that mint as covering removals its first rows did not have in their
+past: present every held row of each mint. Two mints under one epoch number by one device are not detected (they read
+as one mint's rows).
 
 ## Points to settle before adoption
 

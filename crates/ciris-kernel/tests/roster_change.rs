@@ -2,12 +2,15 @@
 //! `models/causal_kernel/check_roster_change.py` (fixture `roster_change.json`): its hand-written cases (a community, a
 //! partitioned room read by a reader whose line voids one side, a self roster's lone-path windows) and every set of its
 //! community rows. Each case gives the rows that conclude (with no reader) and, for the case's reader, the change of
-//! every row, the removals (`seat::roster_removals`) and the roster the changes fold to.
+//! every row, the removals (`seat::roster_removals`, and `seat::room_removals` with its members' evicted devices) and
+//! the roster the changes fold to.
 
 mod common;
 use ciris_kernel::graph::Graph;
 use ciris_kernel::layers::Concluded;
-use ciris_kernel::seat::{for_reader, roster_change, roster_changes, roster_removals, Obj, RosterChange, Seats};
+use ciris_kernel::seat::{
+    for_reader, room_removals, roster_change, roster_changes, roster_removals, Obj, RosterChange, Seats,
+};
 use common::{fixture, law_of, report, rows_with_refs, DictCut, J};
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -58,6 +61,8 @@ fn roster_change_replay() {
         }
         let removals = roster_removals(&q, &room);
         cmp(removals == case.at("removals").strs(), format!("removals {removals:?}"));
+        let room_rm = room_removals(&q, &room);
+        cmp(room_rm == case.at("room_removals").strs(), format!("the room's removals {room_rm:?}"));
         // every change of the roster is reported once, by the row that makes it: the changes fold to the roster
         let mut fold: BTreeSet<String> = BTreeSet::new();
         for (_, ch) in roster_changes(&q, &room) {

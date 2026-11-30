@@ -5413,3 +5413,18 @@ def roster_removals(Q, obj, is_key=False):
     order: the removals a writer's mint must have in its past (epoch.mint_covers). A resignation is among them (CC 5.1:
     "Once a member leaves, subsequent content is sealed under a key that member cannot derive"; CC 4.4.3.22)."""
     return [i for i, ch in roster_changes(Q, obj, is_key) if ch[0] in ("removal", "resignation", "both")]
+
+
+def room_removals(Q, obj):
+    """The removals a writer's mint in room obj must have in its past (CC 4.4.3.22), in row order: obj's own roster
+    removals, and those of the self or voice rosters of each key on obj's roster in Q (rosters_of: the rosters it holds
+    a live seat of over Q's concluded rows): "A device revoked from a member who stays is a removal for this purpose".
+    Only the rosters of the keys seated now are read: a member since removed has its room removal among the first.
+    (MUTATION device_removals_unread: the room's own roster only.)"""
+    out = set(roster_removals(Q, obj))
+    if "device_removals_unread" not in MUT:
+        P = list(Q.S.Cs)
+        for k in sorted(roster_keys(Q, obj)):
+            for g in rosters_of(P, k):
+                if g != obj: out |= set(roster_removals(Q, g))
+    return [q["id"] for q in Q.S.Cs if q["id"] in out]

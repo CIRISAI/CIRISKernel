@@ -2,28 +2,32 @@
 """
 check_epoch.py: a room's content epochs on day one, with no MLS (epoch.py; the crate's `epoch` module).
 
-Part 1. Cases, each a hand-written answer over a few rows: the next epoch of a minter in a room (a function of a past:
-the same in every order of the rows), the mints that cover the removals held (none: mint first), and the row a writer
-seals under among one minter's two keys of one epoch (the least row id).
+Part 1. Cases, each a hand-written answer over a few rows: the next epoch of a minter (a device) in a room, the count
+of its own mints plus one with whether its series is regular (CC 2.7.8; the same in every order of the rows), and the
+key a writer seals under: its own current mint where that covers every removal it holds, else none (mint first;
+CC 4.4.3.22).
 
-Part 2. A writer that follows the duty, over every history to a bound. One room, its writer w the one minter; the
-members start as a, b and w, and c and d may join. A history is a chain of rows, each naming the one before: an
-admission of a key not seated, a removal of a seated key other than w, or a write. At a write, w seals under the
-greatest epoch among its own mints that cover every removal it holds (epoch.covering, epoch.seal_row); where none
-covers, it mints epoch.next_epoch, one grant row to each member, first. At an admission, w wraps the key of its current
-epoch to the joiner: one grant row of that epoch, naming the admission (an admission never rotates). Properties:
+Part 2. Writers that follow the duty, over every history to a bound. One room; its members start as a, w1 and w2, two
+writing devices, each its own minter, and c and d may join. A history is a chain of rows, each naming the one before:
+an admission of a key not seated, a removal of a seated key other than a writer, or a write by w1 or by w2. At a write
+the writer seals under its own current mint where it covers every removal held (epoch.seal_under); where it does not,
+it mints epoch.next_epoch, one grant row to each member, first. At an admission each writer with a key wraps its current
+key to the joiner: one grant row of that epoch, naming the admission (an admission never rotates). Properties:
     forward     no write after a removal of k (k not admitted again since) is sealed under a key granted to k: once a
                 member leaves, later content is under a key that member was never granted (CC 5.1, CC 4.4.3.22)
-    no_spare    a write mints exactly where w has no epoch yet or a removal is held since its last mint: the epoch
+    no_spare    a writer mints exactly where it has no key yet or a removal is held since its own last mint: the epoch
                 rotates on a removal and never on an admission (CC 4.4.3.10)
-    order_free  every answer of Part 1's functions is the same with the grant rows in reverse order
+    regular     every writer's series is 1..n: the count and the greatest agree
+    own         a writer seals under its own key only (CC 3.3.2: the sealer is the minter)
+    order_free  every answer of Part 1 is the same with the grant rows in reverse order
 
 Planted breaks (epoch.py's `plant`):
-    mint_any_row     a mint covers a removal in the past of any one of its rows: the joiner's wrap of an old epoch
-                     makes it cover a removal its first rows did not have, and w seals under a key the removed member
-                     holds
-    next_any_minter  the next epoch read over every minter's mints of the room
-    seal_greatest    the greatest row id sealed under
+    mint_any_row      a mint covers a removal in the past of any one of its rows: the joiner's wrap of an old epoch makes
+                      it cover a removal its first rows did not have, and a writer seals under a key the removed member
+                      holds
+    next_any_minter   the next epoch counted over every minter's mints of the room
+    next_by_greatest  the next epoch read as the greatest held plus one, not the count
+    seal_any_mint     a writer seals under another minter's covering key
 
 The crate replays Part 1 (tools/kernel_fixtures.py writes epoch.json; tests/epoch.rs).
 
@@ -74,129 +78,123 @@ G2 = [grant("g2a", "w", 2, ("r1",)), grant("g2b", "w", 2, ("r1",))]
 # the joiner: d admitted after r1, and w's wrap of epoch 1's key to d names the admission
 AD = row("ad", ("r1",))
 G1D = grant("g1d", "w", 1, ("ad",))
-# one minter's two devices minted epoch 2 each: two keys sharing (g, w, 2)
-TWO = [grant("k2b", "w", 2, ("r1",)), grant("k2a", "w", 2, ("r1",))]
 
-# (name, rows, removals, {minter: next epoch}, covering, {(minter, epoch): the row sealed under})
+# (name, rows, removals, {minter: (next epoch, regular)}, {minter: the key it seals under, or None: mint first})
 CASES = [
-    ("nothing minted: mint first, epoch 1", [H0], [], {"w": 1}, [], {("w", 1): None}),
-    ("one mint, no removal held: it covers; the next epoch is 2; the least row id is sealed under",
-     [H0] + G1, [], {"w": 2}, [("w", 1)], {("w", 1): "g1a"}),
+    ("nothing minted: mint first, epoch 1", [H0], [], {"w": (1, True)}, {"w": None}),
+    ("one mint, no removal held: the writer seals under it; the next epoch is 2",
+     [H0] + G1, [], {"w": (2, True)}, {"w": ("w", 1)}),
     ("a removal concurrent with the mint: not in its past, so mint first", [H0] + G1 + [row("r1", ("h0",))], ["r1"],
-     {"w": 2}, [], {}),
-    ("a removal after the mint: mint first", [H0] + G1 + [R1_AFTER], ["r1"], {"w": 2}, [], {}),
-    ("the mint after the removal covers it; the next epoch is 3", [H0] + G1 + [R1_AFTER] + G2, ["r1"], {"w": 3},
-     [("w", 2)], {("w", 2): "g2a"}),
+     {"w": (2, True)}, {"w": None}),
+    ("a removal after the mint: mint first", [H0] + G1 + [R1_AFTER], ["r1"], {"w": (2, True)}, {"w": None}),
+    ("the mint after the removal covers it; the next epoch is 3", [H0] + G1 + [R1_AFTER] + G2, ["r1"],
+     {"w": (3, True)}, {"w": ("w", 2)}),
     ("the joiner's wrap of epoch 1 names the removal; epoch 1's first rows do not: epoch 1 does not cover it",
-     [H0] + G1 + [R1_AFTER, AD, G1D], ["r1"], {"w": 2}, [], {("w", 1): "g1a"}),
-    ("one minter's two keys of epoch 2: both cover, the least row id is sealed under",
-     [H0] + G1 + [R1_AFTER] + TWO, ["r1"], {"w": 3}, [("w", 2)], {("w", 2): "k2a"}),
-    ("another minter's epochs and another room's are not this minter's",
+     [H0] + G1 + [R1_AFTER, AD, G1D], ["r1"], {"w": (2, True)}, {"w": None}),
+    ("another minter's epochs and another room's are not this minter's; v's series (5 alone) is irregular",
      [H0, grant("g1", "w", 1, ("h0",)), grant("v5", "v", 5, ("h0",)), grant("h9", "w", 9, ("h0",), community="h")],
-     [], {"w": 2, "v": 6, "u": 1}, [("v", 5), ("w", 1)], {("w", 1): "g1", ("v", 5): "v5"}),
-    ("a removal one minter's mint covers and the other's does not",
-     [H0, grant("w1", "w", 1, ("h0",)), row("r1", ("w1",)), grant("v2", "v", 2, ("r1",))], ["r1"], {"w": 2, "v": 3},
-     [("v", 2)], {}),
-    ("two removals: a mint after one only covers neither set", [H0] + G1 + [row("r1", ("g1a", "g1b")),
-     row("r2", ("g1a", "g1b")), grant("g2a", "w", 2, ("r1",))], ["r1", "r2"], {"w": 3}, [], {}),
+     [], {"w": (2, True), "v": (2, False), "u": (1, True)}, {"w": ("w", 1), "v": ("v", 5), "u": None}),
+    ("a removal v's mint covers and w's does not: w mints first, it never seals under v's key",
+     [H0, grant("w1", "w", 1, ("h0",)), row("r1", ("w1",)), grant("v1", "v", 1, ("r1",))], ["r1"],
+     {"w": (2, True), "v": (2, True)}, {"w": None, "v": ("v", 1)}),
+    ("two removals: a mint after one only does not cover both", [H0] + G1 + [row("r1", ("g1a", "g1b")),
+     row("r2", ("g1a", "g1b")), grant("g2a", "w", 2, ("r1",))], ["r1", "r2"], {"w": (3, True)}, {"w": None}),
+    ("a gap in w's series (1 and 3): the next epoch follows the count (3, a number held), reported irregular; its "
+     "current key is epoch 3", [H0, grant("a1", "w", 1, ("h0",)), grant("a3", "w", 3, ("a1",))], [],
+     {"w": (3, False)}, {"w": ("w", 3)}),
 ]
 
 
-def answer(rows, removals, minters, seals, plant=None, reverse=False):
+def answer(rows, removals, minters, plant=None, reverse=False):
     grants = [r for r in rows if "epoch" in r]
     if reverse: grants = grants[::-1]
     past = past_of(rows)
     nxt = {m: EP.next_epoch(grants, ROOM, m, plant) for m in minters}
-    cov = EP.covering(past, grants, ROOM, removals, plant)
-    ms = EP.mints(grants, ROOM)
-    seal = {k: (lambda s: s and s["id"])(EP.seal_row(ms.get(k, []), plant)) for k in seals}
-    return nxt, cov, seal
+    seal = {m: EP.seal_under(past, grants, ROOM, m, removals, plant) for m in minters}
+    return nxt, seal
 
 
 def check_cases(plant=None):
     bad = []
-    for name, rows, removals, nxt, cov, seal in CASES:
-        got = answer(rows, removals, nxt, seal, plant)
-        if got != (nxt, cov, seal): bad.append(("case", "%s: got %s" % (name, got)))
-        if answer(rows, removals, nxt, seal, plant, reverse=True) != got: bad.append(("order_free", name))
+    for name, rows, removals, nxt, seal in CASES:
+        ms = sorted(set(nxt) | set(seal))
+        got = answer(rows, removals, ms, plant)
+        if got != ({m: nxt[m] for m in ms}, {m: seal[m] for m in ms}): bad.append(("case", "%s: got %s" % (name, got)))
+        if answer(rows, removals, ms, plant, reverse=True) != got: bad.append(("order_free", name))
     return bad
 
 
-START = ("a", "b", "w")
+WRITERS = ("w1", "w2")
+START = ("a",) + WRITERS
 OTHERS = ("c", "d")
 BOUND = 6
 
 
 def histories(n=BOUND):
-    """Every history of up to n events from the start, as event lists: ("add", k), ("rm", k), ("write",)."""
+    """Every history of up to n events from the start: ("add", k), ("rm", k), ("write", w)."""
     def go(h, members):
         yield h
         if len(h) == n: return
-        for k in START + OTHERS:
+        for k in ("a",) + OTHERS:
             if k not in members: yield from go(h + [("add", k)], members | {k})
-        for k in sorted(members - {"w"}):
+        for k in sorted(members - set(WRITERS)):
             yield from go(h + [("rm", k)], members - {k})
-        yield from go(h + [("write",)], members)
+        for w in WRITERS:
+            yield from go(h + [("write", w)], members)
     yield from go([], frozenset(START))
 
 
 def run(h, plant=None):
-    """Play history h with writer w following the duty: the problems found (property names)."""
+    """Play history h with each writer following the duty: the problems found (property names)."""
     rows, grants, removals = [row("h0")], [], []
-    holds = {}                 # key -> the keys granted it
+    holds = {}                 # (minter, epoch) -> the keys granted it
     members, gone = set(START), {}      # gone: k -> the removal row of its last end, while it stays out
-    last = "h0"
-    current = None             # w's current key: (minter, epoch, sealing row id)
-    mints_since = True         # no epoch yet, or a removal held since the last mint
+    current = {}               # writer -> its current epoch
+    due = {w: True for w in WRITERS}     # no key yet, or a removal held since its own last mint
     bad = []
-    n = 0
+    last = "h0"
 
     def add(r):
         nonlocal last
         rows.append(r)
         last = r["id"]
-
-    def mint():
-        nonlocal current
-        e = EP.next_epoch(grants, ROOM, "w", plant)
-        ids = []
-        for k in sorted(members):
-            g = grant("g%d%s" % (e, k), "w", e, (last,))
-            grants.append(g); rows.append(g); ids.append(g["id"])
-            holds.setdefault(("w", e), set()).add(k)
-        current = ("w", e)
-        return ids
-    for ev in h:
-        n += 1
+    for n, ev in enumerate(h, 1):
         if ev[0] == "add":
             k = ev[1]
             members.add(k); gone.pop(k, None)
             add(row("e%d" % n, (last,)))
-            if current is not None:             # wrap the current epoch's key to the joiner
-                g = grant("g%d%s_%d" % (current[1], k, n), "w", current[1], (last,))
-                grants.append(g); add(g)
-                holds[current].add(k)
+            for w in WRITERS:                  # each writer with a key wraps its current key to the joiner
+                if w in current:
+                    add(grant("g%s.%d.%s.%d" % (w, current[w], k, n), w, current[w], (last,)))
+                    grants.append(rows[-1])
+                    holds[(w, current[w])].add(k)
         elif ev[0] == "rm":
             k = ev[1]
             members.discard(k)
             add(row("e%d" % n, (last,)))
             removals.append(last); gone[k] = last
-            mints_since = True
+            for w in WRITERS: due[w] = True
         else:
-            past = past_of(rows)
-            cov = [e for (m, e) in EP.covering(past, grants, ROOM, removals, plant) if m == "w"]
-            minted = not cov
+            w = ev[1]
+            key = EP.seal_under(past_of(rows), grants, ROOM, w, removals, plant)
+            minted = key is None
             if minted:
-                ids = mint()
-                add(row("e%d" % n, tuple(ids)))
-                key = current
+                e, regular = EP.next_epoch(grants, ROOM, w, plant)
+                if not regular: bad.append("regular")
+                head = last
+                for k in sorted(members):
+                    g = grant("g%s.%d.%s" % (w, e, k), w, e, (head,))
+                    grants.append(g); rows.append(g)
+                    holds.setdefault((w, e), set()).add(k)
+                last = rows[-1]["id"]
+                add(row("e%d" % n, tuple(g["id"] for g in rows if g.get("minter") == w and g.get("epoch") == e)))
+                key = (w, e)
             else:
-                key = ("w", max(cov))
-                if EP.seal_row(EP.mints(grants, ROOM)[key], plant) is None: bad.append("no_row")
                 add(row("e%d" % n, (last,)))
-            if minted != mints_since: bad.append("no_spare")
-            mints_since = False
-            current = key
+            if minted != due[w]: bad.append("no_spare")
+            due[w] = False
+            if key[0] == w: current[w] = key[1]
+            else: bad.append("own")             # (a writer seals under its own key only)
             for k in gone:
                 if k in holds.get(key, ()): bad.append("forward")
     return bad
@@ -215,17 +213,18 @@ def check(plant=None):
 def fixture():
     """Part 1 for the crate (tests/epoch.rs): each case's rows, the removals held and the answers."""
     out = []
-    for name, rows, removals, nxt, cov, seal in CASES:
+    for name, rows, removals, nxt, seal in CASES:
         out.append({"name": name, "community": ROOM,
                     "rows": [{"id": r["id"], "names": list(r["names"]),
                               "grant": None if "epoch" not in r else
                               {"community": r["community"], "minter": r["minter"], "epoch": r["epoch"]}} for r in rows],
-                    "removals": list(removals), "next": dict(nxt), "covering": [list(k) for k in cov],
-                    "seal": [{"minter": m, "epoch": e, "row": s} for (m, e), s in sorted(seal.items())]})
+                    "removals": list(removals),
+                    "next": {m: {"epoch": e, "regular": reg} for m, (e, reg) in nxt.items()},
+                    "seal": {m: None if k is None else list(k) for m, k in seal.items()}})
     return {"cases": out}
 
 
-PLANTS = ("mint_any_row", "next_any_minter", "seal_greatest")
+PLANTS = ("mint_any_row", "next_any_minter", "next_by_greatest", "seal_any_mint")
 
 
 def main():
@@ -239,7 +238,7 @@ def main():
         caught += ok
         print("  plant %-16s %s (%s)" % (plant, "caught" if ok else "NOT CAUGHT", ", ".join(sorted({p for p, _ in b}))))
         if not ok: problems.append(("plant", plant))
-    print("RESULT: %s: %d cases, %d histories to %d events, 3 properties; %d of %d planted breaks caught"
+    print("RESULT: %s: %d cases, %d histories to %d events, 5 properties; %d of %d planted breaks caught"
           % ("ok" if not problems else "FAIL", len(CASES), n, BOUND, caught, len(PLANTS)))
     return 1 if problems else 0
 

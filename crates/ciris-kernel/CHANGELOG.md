@@ -5,25 +5,34 @@
 **Added: the kind of a concluded roster change** (persist: a removal mints, an admission wraps; additive).
 `seat::roster_change(&seats, &room, &row)` gives a `seat::RosterChange` (`Admission`, `Removal`, `Resignation`,
 `Both` for a roster version that seats and unseats, `Other`), `None` for a row not held or not concluded;
-`seat::roster_changes` and `seat::roster_removals` read every row. Derived from the seat walk's own readings, no second
-rule: the roster over the row's concluded past against that past with the row, both without the rows the reading
+`seat::roster_changes` and `seat::roster_removals` read every row, and `seat::room_removals` adds the members'
+evicted devices. Derived from the seat walk's own readings, no second rule: the roster over the row's concluded past against that past with the row, both without the rows the reading
 holds void or out of force (`Seats::stale`, `Seats::dropped`), and a key reported unseated only where the reading holds
 no live roster seat of it from the row's past. So the change is the row that completes it (an acceptance, a widening
 naming its joiner's acceptance, a window's landing), and a removal the reading does not take (behind the reader's
 line, contested, out of force, two landed evictions of each other) is `Other`. `seat.py`'s `roster_change`, checked by
 `check_roster_change.py` (cases in three rooms, and every set of check_resignation.py's community rows: the changes
-fold to the roster); `tests/roster_change.rs` replays `roster_change.json`. Plants: four.
+fold to the roster; two cases of a member's evicted device); `tests/roster_change.rs` replays `roster_change.json`. Plants: four.
 
-**Added: a room's content epochs on day one, no MLS** (`epoch`; CC 4.4.3.10, CC 4.4.3.22, CC 5.1; additive).
-`epoch::EpochGrant` (a `key_grant:epoch:v1` row's id, `community`, `minter`, `epoch`), `epoch::Mint` and `mints` (the
-grant rows sharing the three), `next_epoch` (one greater than the minter's greatest epoch in the room in the past
-given, 1 where none, `None` past `u64::MAX`), `mint_covers` (every removal in the past of every row of the mint, over
-a `conferral::Past` oracle), `covering` (the held mints that cover the room's removals: none means mint first) and
-`seal_row` (the least row id among one minter's keys of one epoch). The removals are `seat::roster_removals`, a
-resignation among them. The 2-second coalescing, the wrap set and the bytes stay the producer's. `epoch.py`, checked by
-`check_epoch.py` (cases, and a writer following the duty over every history of six events: no write after a removal
-is sealed under a key the removed member was granted, and the epoch rotates on a removal only); `tests/epoch.rs`
-replays `epoch.json`. Plants: four.
+**Added: a room's content epochs on day one, no MLS** (`epoch`; CC 2.7.8, CC 3.3.2, CC 4.4.3.10, CC 4.4.3.22, CC 5.1;
+additive). `epoch::EpochGrant` (a `key_grant:epoch:v1` row's id, `community`, `minter`, `epoch`; the minter is a
+DEVICE, the minting occurrence's key or a private room's room key: CC 3.3.2, "the sealer is the minter, which MUST be
+an active member occurrence"), `epoch::Mint` and `mints` (the grant rows sharing the three), `next_epoch` (CC 2.7.8:
+the count of the minter's own mints in the past given plus one, as `NextEpoch { epoch, regular }`; `regular` is false
+where the epochs held are not exactly 1 to the count, a gap or a number past it, so the count and the greatest
+disagree: the answer follows the count and the store reports the series), `mint_covers` (every removal in the past of
+every row of the mint, over a `conferral::Past` oracle), `current` (the minter's own mint with the greatest epoch)
+and `seal_under` (the writer's duty, CC 4.4.3.22: its own current mint where that covers every removal it holds, else
+`None`: mint first; a writer never seals under another minter's key). The removals are `seat::room_removals`: the
+room's `roster_removals` (a resignation among them) and the concluded removals of the self or voice roster of each key
+on the room's roster ("A device revoked from a member who stays is a removal for this purpose"). **Limit:** only the
+self and voice roster rows presented are read; for a member whose roster rows are not presented, a revoked device of a
+staying member keeps reading until the member is removed or a writer rotates for another reason. Two mints under one
+epoch number by one device are not seen (they read as one mint's rows). The 2-second coalescing, the wrap set and the
+bytes stay the producer's. `epoch.py`, checked by `check_epoch.py` (cases, and two writers following the duty over
+every history of six events: no write after a removal is sealed under a key the removed member was granted, the epoch
+rotates on a removal only, each writer's series is regular, a writer seals under its own key); `tests/epoch.rs` replays
+`epoch.json`. Plants: five, and one for `room_removals`.
 
 ## [0.5.1]
 

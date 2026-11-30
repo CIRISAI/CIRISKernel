@@ -2,29 +2,32 @@
 epoch.py: a room's content epochs on day one, with no MLS (kernel 0.5.2, item F; the crate's `epoch` module).
 
 A room's content opens by `key_grant:epoch:v1` rows (manifests/family_payloads_v2.cddl, `key-grant`): each carries
-`community` (the room), `minter` (an identity: the person, or the voice in a private room) and `epoch` (a uint), and
-wraps that epoch's key to one recipient. The MINT of (community, minter, epoch) is the set of grant rows sharing the
-three. A grant row here is a dict {id, community, minter, epoch, names}; `past(a, b)` says whether row a is in the
-past of row b.
+`community` (the room), `minter` and `epoch` (a uint), and wraps that epoch's key to one recipient. The minter is a
+DEVICE: "On the epoch axis the sealer is the minter, which MUST be an active member occurrence at asserted_at"
+(CC 3.3.2); an occurrence of a person, or a room key in a private room. The key is named (community, minter, epoch),
+and its MINT is the set of grant rows sharing the three. A grant row here is a dict {id, community, minter, epoch,
+names}; `past(a, b)` says whether row a is in the past of row b.
 
-    next_epoch   one greater than the greatest epoch among the room's mints of that minter in the past given (1 where
-                 there is none): a function of a past, not of arrival order. None where the greatest is 2**64 - 1.
+    next_epoch   "The epoch is the count of the writer's mint rows, and the writer's state is a fold over its own rows"
+                 (CC 2.7.8): one more than the number of the minter's own mints of the room in the past given (its
+                 distinct epochs), with `regular` False where the epochs held are not exactly 1..count (a gap, or a
+                 number past the count): count + 1 and the greatest + 1 then differ, and count + 1 may name an epoch
+                 already held. The answer follows the count; the irregular series is the store's to report. Two mints
+                 under one number cannot be told from one mint's several rows here, and are not seen.
     mint_covers  every removal given is in the past of EVERY row of the mint (a later wrap of an old epoch's key to a
                  joiner does not make the epoch cover a removal its first rows did not have in their past).
-    covering     the held mints of the room that cover the removals given; none means: mint first.
-    seal_row     among rows of one (community, minter, epoch) the writer holds, the one with the least row id: two keys
-                 may share the three (one minter's two devices), both stand, the writer seals under that one and a
-                 reader tries each.
+    current      the minter's own mint of the room with the greatest epoch: its current key.
+    seal_under   a writer seals under ITS OWN current mint, where that mint covers every removal it holds; None:
+                 mint first (CC 4.4.3.22: "After a removal each minter whose current epoch key reached a departed
+                 device rotates it before its next sealed write").
 
-The epoch rotates on a removal only, never on an admission (CC 4.4.3.10: "The epoch rotates because of a removal and
-never because of an admission. That epoch is the minter's content epoch"; an MLS group's stream epoch is another); an
-admission wraps the current epoch's key to the joiner's occurrences (CC 4.4.3.4).
-After a removal each minter rotates before its next sealed write (CC 4.4.3.5, CC 4.4.3.22); the producer coalesces
-removals inside its window T, 2 s by default (CC 5.1), and that timing is the producer's, not a rule here. The
-removals a writer's mint must cover are seat.roster_removals of the room (a resignation among them).
+The epoch rotates on a removal only, never on an admission (CC 4.4.3.10: a new member "is granted the current epoch's
+key when a minter's roster gains them, and no earlier epoch's. The epoch rotates because of a removal and never because
+of an admission"). The producer coalesces removals inside its window T, 2 s by default (CC 5.1), and that timing is
+the producer's, not a rule here. The removals a writer's mint must cover are seat.room_removals of the room: the
+room's roster removals (a resignation among them) and the evictions of devices from its members' self or voice rosters
+("A device revoked from a member who stays is a removal for this purpose", CC 4.4.3.22).
 """
-
-U64_MAX = 2 ** 64 - 1
 
 
 def _of(grants, community, minter=None):
@@ -40,12 +43,13 @@ def mints(grants, community):
 
 
 def next_epoch(grants, community, minter, plant=None):
-    """One greater than the greatest epoch of the minter's mints of the room among `grants` (a past); 1 where none;
-    None where the greatest is U64_MAX (no epoch follows). PLANT next_any_minter: every minter's epochs read."""
-    es = [g["epoch"] for g in _of(grants, community, None if plant == "next_any_minter" else minter)]
-    if not es: return 1
-    top = max(es)
-    return None if top >= U64_MAX else top + 1
+    """(epoch, regular): the count of the minter's own mints of the room among `grants` (a past), plus one; regular
+    where the epochs held are exactly 1..count. PLANT next_any_minter: every minter's mints counted; next_by_greatest:
+    the greatest epoch held plus one."""
+    es = sorted({g["epoch"] for g in _of(grants, community, None if plant == "next_any_minter" else minter)})
+    n = len(es) + 1
+    if plant == "next_by_greatest": n = (es[-1] if es else 0) + 1
+    return n, es == list(range(1, len(es) + 1))
 
 
 def mint_covers(past, rows, removals, plant=None):
@@ -57,13 +61,20 @@ def mint_covers(past, rows, removals, plant=None):
     return all(past(r, g["id"]) for g in rows for r in removals)
 
 
-def covering(past, grants, community, removals, plant=None):
-    """The room's mints among `grants` that cover `removals`, as [(minter, epoch)] in order; [] means mint first."""
-    return [k for k, rows in sorted(mints(grants, community).items()) if mint_covers(past, rows, removals, plant)]
+def current(grants, community, minter):
+    """The minter's own mint of the room with the greatest epoch, as (epoch, rows); None where it has none."""
+    own = {e: rows for (m, e), rows in mints(grants, community).items() if m == minter}
+    if not own: return None
+    e = max(own)
+    return e, own[e]
 
 
-def seal_row(rows, plant=None):
-    """The row with the least id among `rows` (one (community, minter, epoch) the writer holds); None where none.
-    PLANT seal_greatest: the greatest."""
-    if not rows: return None
-    return (max if plant == "seal_greatest" else min)(rows, key=lambda g: g["id"])
+def seal_under(past, grants, community, minter, removals, plant=None):
+    """The key writer `minter` seals under, as (minter, epoch): its own current mint where it covers `removals`, else
+    None (mint first). PLANT seal_any_mint: any minter's mint that covers, the greatest (minter, epoch)."""
+    if plant == "seal_any_mint":
+        cov = [k for k, rows in sorted(mints(grants, community).items()) if mint_covers(past, rows, removals)]
+        return cov[-1] if cov else None
+    cur = current(grants, community, minter)
+    if cur is None or not mint_covers(past, cur[1], removals, plant): return None
+    return minter, cur[0]

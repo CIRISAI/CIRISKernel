@@ -8491,12 +8491,42 @@ pub fn roster_changes<R: SeatRow, S: CutSpec<R>>(
 }
 
 /// The concluded rows of `seats` whose change unseats a key of `room`'s roster ([`RosterChange::unseats`]: a
-/// removal, a resignation, or a roster version that removes), in index order: the removals a writer's epoch key must
-/// have in its mint's past ([`crate::epoch::mint_covers`]). A resignation is among them (CC 5.1: "Once a member
+/// removal, a resignation, or a roster version that removes), in index order: the room's own part of
+/// [`room_removals`], which a writer's mint must cover. A resignation is among them (CC 5.1: "Once a member
 /// leaves, subsequent content is sealed under a key that member cannot derive"; CC 4.4.3.22). `seat.py`'s
 /// `roster_removals`.
 pub fn roster_removals<R: SeatRow, S: CutSpec<R>>(seats: &Seats<'_, '_, R, S>, room: &ObjOf<R>) -> Vec<R::Id> {
     roster_changes(seats, room).into_iter().filter(|(_, ch)| ch.unseats()).map(|(id, _)| id).collect()
+}
+
+/// **The removals a writer's mint in `room` must have in its past** (CC 4.4.3.22; [`crate::epoch::seal_under`]), in
+/// index order: `room`'s own [`roster_removals`], and those of the self or voice roster of each key on `room`'s roster
+/// in `seats` (each roster the key holds a live seat of over the concluded rows, as the person map reads it): "A device
+/// revoked from a member who stays is a removal for this purpose": an occurrence evicted from its person's self roster,
+/// or in a private room a room key evicted from its voice. Only the rosters of the keys seated now are read; a member
+/// since removed has its room removal among the first. Present each member's self or voice roster rows among the rows
+/// (WIRE_MAP section 8, (2)). `seat.py`'s `room_removals`.
+pub fn room_removals<R: SeatRow, S: CutSpec<R>>(seats: &Seats<'_, '_, R, S>, room: &ObjOf<R>) -> Vec<R::Id> {
+    let c = seats.c;
+    let g = &c.g;
+    let mut out: BTreeSet<R::Id> = roster_removals(seats, room).into_iter().collect();
+    let scopes = roster_scopes(seats.law, &seats.by, room);
+    let members = roster_keys(seats, room, &scopes);
+    let rows: Vec<&R> = c.cs().iter().map(|&i| g.row(i)).collect();
+    let (rosters, _) = rosters_by_key(&rows, seats.law, seats.spec, &|_, _, _| true);
+    let mut objs: BTreeSet<ObjOf<R>> = BTreeSet::new();
+    for k in &members {
+        for f in rosters.get(k).into_iter().flatten() {
+            let o = Obj::Row(f.id().clone());
+            if o != *room {
+                objs.insert(o);
+            }
+        }
+    }
+    for o in &objs {
+        out.extend(roster_removals(seats, o));
+    }
+    c.cs().iter().map(|&i| g.row(i).id()).filter(|id| out.contains(*id)).cloned().collect()
 }
 
 #[cfg(test)]
