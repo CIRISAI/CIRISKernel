@@ -18,11 +18,12 @@ over the family model's placement cells (data/family_placement.json).
     key rows     (0.5.3) a key record or revocation whose caller presents key_room is placed by the presence of the
                  record's room, its scope word unread; with no key_room (the default) every answer is the one
                  before 0.5.3 (check_defaults)
-    bundle       (0.5.3) a genesis bundle is placed at the commons (check_bundle), and a row a held bundle in force
+    bundle       (0.5.3) a genesis bundle is placed at the commons (check_bundle), and a row any held bundle of the lineage
                  cites, marked by its caller, is placed there ahead of its family's cell
 
     Planted breaks (audience.MUT), each caught: key_room_unread, key_room_any_family, key_unheld_commons,
-    key_room_from_row, key_room_default_absent, bundle_cite_unread, bundle_cite_after_cell, bundle_kept,
+    key_room_from_row, key_room_default_absent, producer_checked, key_records_widest, key_records_first_room,
+    bundle_cite_unread, bundle_cite_after_cell, bundle_kept,
     undecided_defaulted, pinned_unread, named_within_unread, the copy
     rule's copy_any_carrier, copy_any_signer, copy_unconcluded, copy_off_roster and key_grant_carried, match_first,
     seats_not_within, seats_any_obj, named_within_current, history_unread and word_read (history_of), tie_first.
@@ -311,9 +312,13 @@ KEY_CASES = [
      [row("k", "key:record", "federation", signer="b", named=["b"], key_room=("room", "r1"))],
      {"k": P("targeted_room", ROOM)}),
     ("room_key_record_of_a_non_member", "a room key's record for r1 by j, a key off r1's roster at the record's own "
-     "head: it names its own key, held to named_within as every targeted row: refused (OPEN: whether a key record "
-     "naming only its signer is within its audience; the conservative answer)",
+     "head: it names only its own key, its producer, which the named-party check does not reach (ruled 2026-11-30, "
+     "CC 2.1, CC 3.1.3.2): placed in r1, served to r1's audience and j",
      [row("k", "key:record", "", signer="j", named=["j"], key_room=("room", "r1"))],
+     {"k": P("targeted_room", ROOM + ["j"])}),
+    ("room_key_record_naming_another", "the same record also naming z, a party off the roster at its head: the check "
+     "reads z: refused",
+     [row("k", "key:record", "", signer="j", named=["j", "z"], key_room=("room", "r1"))],
      {"k": REF("named_outside_audience")}),
     ("key_revocation_of_a_room_key", "a revocation of b's room key, whose record is placed in r1: placed in r1",
      [row("v", "key:revocation", "", signer="a", named=["b"], key_room=("room", "r1"))],
@@ -323,6 +328,10 @@ KEY_CASES = [
     ("key_revocation_record_not_held", "a revocation whose revoked key's record is not held: where it is placed is "
      "not known: refused follows_not_held until the record is held",
      [row("v", "key:revocation", "", signer="a", named=["d"], key_room=("not_held",))], {"v": REF("follows_not_held")}),
+    ("key_revocation_of_a_key_in_two_rooms", "a revocation of a key whose held records name two different rooms: "
+     "refused follows_ambiguous (a room key MUST NOT be used in a second room)",
+     [row("v", "key:revocation", "", signer="a", named=["b"], key_room=("two_rooms",))],
+     {"v": REF("follows_ambiguous")}),
     ("key_room_on_another_family", "a chat row presenting key_room: not a key family, so it is not read; placed by "
      "its scope",
      [row("m", "chat:general", "community", room="r1", key_room=("absent",))], {"m": P("targeted_room", ROOM)}),
@@ -332,8 +341,8 @@ KEY_CASES = [
 ]
 
 
-# rows a held genesis bundle in force cites (0.5.3, audience.py rule 6; CC 5.4.6): marked by the caller, served to
-# anyone ahead of the family's cell
+# rows a held genesis bundle of the lineage cites, the one in force or a superseded one (0.5.3, audience.py rule 6;
+# CC 5.4.6; ruled 2026-11-30): marked by the caller, served to anyone ahead of the family's cell
 BUNDLE_CASES = [
     ("bundle_holder_key_record", "a holder's key record the bundle in force cites, presented with no scope: the "
      "commons", [row("k", "key:record", "", signer="h", named=["h"], bundle_cited=True)],
@@ -350,7 +359,10 @@ BUNDLE_CASES = [
      [row("d", "device:label", "federation", bundle_cited=True)], {"d": P("commons", AU.EVERYONE)}),
     ("bundle_cite_unknown_family", "a cited row of a family no pattern matches: still refused",
      [row("x", "nosuch:thing", "federation", bundle_cited=True)], {"x": REF("family_unknown")}),
-    ("bundle_uncited_binding", "the same binding not cited by a bundle in force (the default): placed at self",
+    ("bundle_superseded_cite", "a former holder's key record that only a superseded bundle the node holds cites: "
+     "still public (a verifier follows prev back to the first bundle): the commons",
+     [row("k", "key:record", "", signer="h0", named=["h0"], bundle_cited=True)], {"k": P("commons", AU.EVERYONE)}),
+    ("bundle_uncited_binding", "the same binding cited by no held bundle (the default): placed at self",
      [row("o", "ownership:owner:node:v1", "self", named=["n"])], {"o": P("self_collective", ["a", "a2", "n"])}),
 ]
 
@@ -358,6 +370,18 @@ BUNDLE_CASES = [
 def check_bundle():
     """bundle(): a genesis bundle is placed at the commons."""
     return [] if AU.bundle() == ("placed", "commons", AU.EVERYONE) else ["bundle: %s" % (AU.bundle(),)]
+
+
+# key_room_of_records: the store's reading behind a revocation's key_room over the held records of the revoked key
+# (ruled 2026-11-30): (each record's room, the answer)
+KEY_RECORDS = [([], ["not_held"]), ([None], ["absent"]), ([None, None], ["absent"]), (["r1"], ["room", "r1"]),
+               ([None, "r1"], ["room", "r1"]), (["r1", None], ["room", "r1"]), (["r1", "r1"], ["room", "r1"]),
+               (["r1", "r2"], ["two_rooms"]), ([None, "r2", "r1"], ["two_rooms"])]
+
+
+def check_key_records():
+    return ["key_records: %s gives %s, want %s" % (rs, AU.key_room_of_records(rs), w) for rs, w in KEY_RECORDS
+            if list(AU.key_room_of_records(rs)) != w]
 
 
 def check_defaults():
@@ -449,6 +473,8 @@ PLANTS = [(("undecided_defaulted",), "undecided"), (("pinned_unread",), "pinned_
           (("key_unheld_commons",), "key_revocation_record_not_held"),
           (("key_room_from_row",), "room_key_record_in_its_room"),
           (("key_room_default_absent",), "key_record_room_or_commons"),
+          (("producer_checked",), "room_key_record_of_a_non_member"),
+          (("key_records_widest",), "key_records"), (("key_records_first_room",), "key_records"),
           (("bundle_cite_unread",), "bundle_seat_binding_at_self"),
           (("bundle_cite_after_cell",), "bundle_cite_ahead_of_cell"),
           (("bundle_kept",), "bundle")]
@@ -752,6 +778,7 @@ def fixture():
             "undecided": {"families": [[f, c["undecided"]] for f, c in SYNTH.items()],
                           "cases": [{"family": f, "scope": sc, "answer": w} for f, sc, w in UNDECIDED]},
             "bundle": enc(AU.bundle()),
+            "key_records": [{"rooms": rs, "answer": w} for rs, w in KEY_RECORDS],
             "follow": [{"named": n, "own": enc(o), "followed": enc(f) if f else None, "rule": ru, "answer": enc(w)}
                        for n, o, f, ru, w in FOLLOW],
             "generated": [{"family": p, "name": n, "scope": s, "room": r, "answer": a} for p, n, s, r, a in generated()],
@@ -762,12 +789,12 @@ def fixture():
 
 
 def main():
-    problems = check_table() + check_cases() + check_recogniser() + check_derivation() + check_ties() + check_history() + check_seats() + check_follow() + check_undecided() + check_defaults() + check_bundle()
+    problems = check_table() + check_cases() + check_recogniser() + check_derivation() + check_ties() + check_history() + check_seats() + check_follow() + check_undecided() + check_defaults() + check_bundle() + check_key_records()
     if REGARD not in AU.FAMILIES:
         print("  %s is not in the pinned table yet: its %d cases wait for the re-pin" % (REGARD, len(REGARD_CASES)))
     caught = 0
     present = {c[0] for c in cases_now()} | {"table", "ties", "history", "seats", "follow", "undecided", "recogniser",
-                                             "bundle"}
+                                             "bundle", "key_records"}
     waiting = 0
     for muts, where in PLANTS:
         mut = "+".join(muts)
@@ -777,7 +804,7 @@ def main():
             continue
         AU.MUT.clear(); AU.MUT.update(muts)
         try:
-            got = check_table() + check_cases() + check_recogniser() + check_ties() + check_history() + check_seats() + check_follow() + check_undecided() + check_bundle()
+            got = check_table() + check_cases() + check_recogniser() + check_ties() + check_history() + check_seats() + check_follow() + check_undecided() + check_bundle() + check_key_records()
         finally:
             AU.MUT.clear()
         hit = any(g.startswith(where + ":") for g in got)

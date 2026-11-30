@@ -33,8 +33,12 @@ The rules.
                          affiliations may name only keys within its audience"), read against the members AT THE
                          ROW'S OWN HEAD, so its placement never changes with a later removal or admission: one
                          naming a key that was off the roster there is refused, `named_outside_audience`, and stays
-                         refused after that key joins. The keys a seat offer or unseat over the room seats or
-                         removes (seats_of: derived from the row, its `to` where its `obj` is its room) are always
+                         refused after that key joins. The check reads the parties a row names, never its
+                         producer: its signer, in every audience already, is not held to it (CC 2.1: a targeted
+                         row "names its own producer in attested_key_id and the party it is about in
+                         subject_key_ids"; ruled 2026-11-30), so a producer need not be a member at the row's
+                         head (a room key's own record, CC 3.1.3.2). The keys a seat offer or unseat over the
+                         room seats or removes (seats_of: derived from the row, its `to` where its `obj` is its room) are always
                          within its audience, ahead of that rule. A targeted row names its room, or it is refused,
                          `no_room`
        commons           everyone
@@ -56,9 +60,10 @@ The rules.
    `cohort_scope` (its payload table has none); its payload carries `room` iff the key is a room key (CC 2.6.1.4's
    table: "Its presence makes the record a room key's"). So the SELECTOR is the presence of `room`, never a scope
    word: a row of a key family (KEY_FAMILIES) whose caller presents `key_room` is placed by it and its `scope` is not
-   read: ("room", r) is a targeted_room placement over r, read as every targeted row is (the roster, named_within at
-   its own head); ("absent",) is the commons; on a revocation the caller presents the same of the record of the key
-   it revokes, or ("not_held",) where that record is not held: refused `follows_not_held` (the row waits for it, as
+   read: ("room", r) is a targeted_room placement over r, read as every targeted row is (the roster; named_within at
+   its own head, which a record naming only its own key, its producer, does not reach); ("absent",) is the commons; on a revocation the caller presents the same of the record of the key
+   it revokes (key_room_of_records: the narrower wins; two rooms are ("two_rooms",), refused `follows_ambiguous`), or
+   ("not_held",) where no record of it is held: refused `follows_not_held` (the row waits for it, as
    a follows row waits for the row it follows; `place` has no needs-row answer but this refusal). A row that presents
    no `key_room` (None, the default) is placed by its scope, exactly as before 0.5.3; `key_room` on any other family
    is not read.
@@ -66,11 +71,13 @@ The rules.
 6. A GENESIS BUNDLE AND WHAT IT CITES (0.5.3; CC 5.4.6: "The holders' key records and the roster version that seats
    them are public rows of this set", the set a stranger carries; the accord's roster version is its bundle, CC 3.2:
    "Its head is the bundle in force"). A bundle (`ceg-genesis-bundle/2`) is a signed object, not a row: it has no
-   family and no cell, and its answer is the commons (bundle()). A row a held genesis bundle in force cites (its
+   family and no cell, and its answer is the commons (bundle()). A row any held genesis bundle of the lineage cites,
+   the one in force or a superseded one (ruled 2026-11-30: a verifier follows `prev` back to the first bundle and needs
+   each predecessor and the records it cites; its
    `refs.also.cites`: each holder's and each seat's key record, each named transparency service's, each seat's
    binding, CC 2.6.1.4's bundle table) is marked by its caller (`bundle_cited`, False by default) and placed at the
    commons ahead of its family's cell, its scope and its key_room; a family no pattern matches is still refused.
-   Which bundle is in force is the trust root's reading, the caller's: this lane does not read it.
+   Which bundles are held and of the lineage is the trust root's reading, the caller's: this lane does not read it.
 
 Rows: `id`, `family`, `scope` (a cohort scope word, or "addressed"), `room` (the room or family a targeted row is
 in; None elsewhere), `key_room` (on a key row, as rule 5; absent elsewhere), `bundle_cited` (rule 6; absent is False), `signer`, `named` (the keys it names: attested, subjects, for_key_id), `kind`, `obj`, `to` (on
@@ -162,6 +169,25 @@ def bundle():
     """Where a genesis bundle is placed (rule 6): the commons, served to anyone. MUTATION bundle_kept: at no one's
     audience (an empty set of keys)."""
     return ("placed", "commons", frozenset() if "bundle_kept" in MUT else EVERYONE)
+
+
+def key_room_of_records(rooms):
+    """The store's reading behind a revocation's key_room (ruled 2026-11-30): `rooms`, the `room` of each held record
+    of the revoked key (None for one that carries none). None held: ("not_held",). The NARROWER placement wins: where
+    any record carries a room, ("room", that room); two different rooms: ("two_rooms",), refused `follows_ambiguous`
+    (a room key MUST NOT be used in a second room); none: ("absent",). MUTATIONS key_records_widest: a record with no
+    room wins; key_records_first_room: the first room named wins over a second."""
+    if not rooms:
+        return ("not_held",)
+    named = []
+    for r in rooms:
+        if r is not None and r not in named:
+            named.append(r)
+    if "key_records_widest" in MUT and None in rooms:
+        return ("absent",)
+    if len(named) > 1 and "key_records_first_room" not in MUT:
+        return ("two_rooms",)
+    return ("room", named[0]) if named else ("absent",)
 
 
 def placed_room(row, fam=None):
@@ -299,7 +325,7 @@ def place(row, roster, person, joins=NO_JOINS, families=None):
     if fam == AMBIGUOUS:
         return ("refused", "family_ambiguous")
     cell = table[fam]
-    # rule 6: a row a held bundle in force cites is served to anyone, ahead of its cell. MUTATIONS
+    # rule 6: a row a held bundle of the lineage cites is served to anyone, ahead of its cell. MUTATIONS
     # bundle_cite_unread; bundle_cite_after_cell: read after the cell (a cell without the commons refuses it)
     cited = row.get("bundle_cited") and "bundle_cite_unread" not in MUT
     if cited and "bundle_cite_after_cell" not in MUT:
@@ -309,6 +335,8 @@ def place(row, roster, person, joins=NO_JOINS, families=None):
         # rule 5: the presence of the record's `room` selects; the scope word is not read
         if kr[0] == "not_held" and "key_unheld_commons" not in MUT:
             return ("refused", "follows_not_held")
+        if kr[0] == "two_rooms":
+            return ("refused", "follows_ambiguous")
         placement = "targeted_room" if kr[0] == "room" else "commons"
     else:
         placement = SCOPE_PLACEMENT.get(row["scope"])
@@ -346,7 +374,12 @@ def place(row, roster, person, joins=NO_JOINS, families=None):
     # WHAT IT MAY NAME: the members at the row's own head (named_within, CC 5.2), so a row's placement never
     # changes with a later removal or admission. MUTATION named_within_current: read against the current roster
     at = joins["at_head"](room, row["id"])
-    if at is None and named - seats_of(row):
+    # the check reads the parties a row names, never its producer (CC 2.1: a targeted row "names its own producer in
+    # attested_key_id and the party it is about in subject_key_ids"; the ruling of 2026-11-30): the signer is in
+    # every audience already, and a producer need not be a member at the row's head (a room key's own record).
+    # MUTATION producer_checked: the signer held to named_within too
+    parties = named - me if "producer_checked" not in MUT else named
+    if at is None and parties - seats_of(row):
         raise ValueError("audience: the members at %s's own head are the caller's (joins['at_head'])" % row["id"])
     within = members if "named_within_current" in MUT else frozenset(at or ())
     # the keys a seat offer or unseat over the room seats or removes are within its audience, ahead of named_within
@@ -355,7 +388,7 @@ def place(row, roster, person, joins=NO_JOINS, families=None):
     # outsider: only such keys pass. MUTATION duty_seats_outsider
     if fam in DUTY_SEAT_FAMILIES and "duty_seats_outsider" not in MUT:
         seated = seated & within
-    if "named_within_unread" not in MUT and not (named - seated) <= within:
+    if "named_within_unread" not in MUT and not (parties - seated) <= within:
         return ("refused", "named_outside_audience")
     return ("placed", placement, owed | me | named | seated)
 
