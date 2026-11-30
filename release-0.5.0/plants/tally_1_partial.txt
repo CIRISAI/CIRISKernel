@@ -1,0 +1,6 @@
+kernel-v0.5.0 (7c78d98) crate plants, shard 1 of 8: STOPPED after 8819 s by SIGTERM (grace rc -15; not by this agent), partial
+caught: 45
+not caught: 3
+NOT CAUGHT  a duty count counts a holder whose resignation is in its past
+NOT CAUGHT  two concurrent lone evictions of each other both land (r99 M1)
+NOT CAUGHT  C5: concurrent receipts of different sets a say
