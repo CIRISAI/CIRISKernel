@@ -42,6 +42,7 @@ Part 2. Planted breaks (seat.MUT), each of which must change a case's answer:
     owner_acceptance_unread  the owner's cosignature on the agent's acceptance is not read as its signature
     binding_on_carrier   the binding read in the carrier's past, not the conferral's (a new binding revives an old one)
     agent_by_seat_only   an agent recognised only by an agent seat in the room, not by its registration
+    duty_owner_any_key   the duty seat's owner is read without the person test (an agent-typed owner stands it)
 
     python3 -I check_agent_seat.py      exit 1 on any difference
 """
@@ -227,12 +228,27 @@ CASES = [
      WM + [ST.offer("cr", "p1", "AG", "review", OBJ, "group", ("ag", "oag"), head=("ag",), policy="duty_confer",
                     counted="duty", cosigners=("p2", "AG", "OW"))], {"cr": T}, P3 | {"AG"}, P3 | {"AG"},
      [("AG", "review", T)], {}),
+    # the owner must be a person, read where the duty seat reads its owner (the one qualification, seat.owner_qualifies)
+    ("an agent-typed owner: its binding concludes, and the agent's duty seat under it does not stand",
+     W3 + [ST.offer("rao", "OW", "OW", "registered", "OW", "self", identity=("agent",)),
+           aconfer("cr", "review", ("p1", "p2"), ("ag",))], {"oag": T}, P3, P3 | {"AG"}, [("AG", "review", F)], {}),
+    ("a person owner whose registration the binding does not name: the duty seat stands",
+     W3 + [ST.offer("row", "OW", "OW", "registered", "OW", "self", identity=("user",)),
+           aconfer("cr", "review", ("p1", "p2"), ("ag",))], {"oag": T}, P3, P3 | {"AG"}, [("AG", "review", T)], {}),
+    ("the same agent-typed owner, the conferral listed before the registration",
+     W3 + [aconfer("cr", "review", ("p1", "p2"), ("ag",)),
+           ST.offer("rao", "OW", "OW", "registered", "OW", "self", identity=("agent",))],
+     {"oag": T}, P3, P3 | {"AG"}, [("AG", "review", F)], {}),
+    ("the same person owner, the conferral listed before the registration",
+     W3 + [aconfer("cr", "review", ("p1", "p2"), ("ag",)),
+           ST.offer("row", "OW", "OW", "registered", "OW", "self", identity=("user",))],
+     {"oag": T}, P3, P3 | {"AG"}, [("AG", "review", T)], {}),
     ("the same acceptance with no owner's cosignature (it only names the binding): no signature, no duty",
      W3 + [CRA, ST.accept("acr", "AG", "cr", ("cr", "oag"))], {"cr": T}, P3, P3 | {"AG"}, [("AG", "review", F)], {}),
 ]
 PLANTS = ("agent_voice", "agent_counted_over", "agent_unread", "lone_any_key", "roster_cut_any_scope", "stay_scope_ungated",
           "one_leaves_agents", "agent_duty_owner_unread", "agent_owner_end_unread",
-          "owner_acceptance_unread", "binding_on_carrier", "agent_by_seat_only")      # scope_keeps_agents is caught by COUNTED_CASE, read in main()
+          "owner_acceptance_unread", "binding_on_carrier", "agent_by_seat_only", "duty_owner_any_key")      # scope_keeps_agents is caught by COUNTED_CASE, read in main()
 # A counted clause over moderate (no table of the policy has one, so this window is the check's own and is not in
 # the fixture): a strict majority of the moderators approves. p1 and the agent moderator approve; the moderators
 # counted are the persons p1 and p2, so one of two, and nothing lands.

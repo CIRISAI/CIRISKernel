@@ -3011,9 +3011,15 @@ class Seats:
             agent_keys_ = agent_keys_of(Cs, ((k, sc) for oid, k, sc, _, _, _ in self.live))
             agents = {(S.by[oid]["obj"], k) for oid, k, sc, _, _, _ in self.live
                       if (sc == AGENT if "agent_by_seat_only" in MUT else k in agent_keys_)}
+            # an owner counts only where it qualifies over the rows this build reads, by the one qualification
+            # (owner_qualifies; the registration unseen here leaves the duty seat unstanding: fail closed)
+            # (MUTATION duty_owner_any_key: the person test dropped here)
+            live_ = self.live
+            vh = lambda room, sc, k: any(k2 == k and sc2 == sc and S.by[oid]["obj"] == room for oid, k2, sc2, _, _, _ in live_)
             owners = {}
             for oid, k2, sc2, _, _, _ in self.live:
-                if sc2 == "owner": owners.setdefault(S.by[oid]["obj"], set()).add((k2, oid))
+                if sc2 == "owner" and ("duty_owner_any_key" in MUT or owner_qualifies(list(Cs), k2, vh)):
+                    owners.setdefault(S.by[oid]["obj"], set()).add((k2, oid))
             # the owner's signature on the seating, carried either way (the Constitution's answer): the owner cosigns
             # the conferral row, or the owner cosigns the agent's own acceptance of it (that acceptance names the
             # conferral); the binding in the signed row's past. A row that only cites the binding is no signature
@@ -3307,6 +3313,13 @@ class Seats:
     def owner_rows(self, node):
         """The live owner seats over key `node` after the re-binding rule: the one reading owner and owner_binding share."""
         recs = [r for r in K.sel(self.recs, obj=node) if self._has(r, "owner")]
+        # the owner must be a person (or a room key) over THE SET READ: monotone in the held rows, so a registration
+        # arriving later can only make an owner qualify; read at a head's past, a past without it gives no owner
+        # (MUTATION owner_any_key)
+        if "owner_any_key" not in MUT:
+            P = list(self.S.Cs)
+            ok = {k: owner_qualifies(P, k) for k in {r["k"] for r in recs}}
+            recs = [r for r in recs if ok[r["k"]]]
         if "rebinding_unread" not in MUT:
             S = self.S
             rebinds = [q["id"] for q in S.Cs if q["kind"] == "offer" and q.get("scope") == "owner" and q.get("obj") == node]
@@ -5533,9 +5546,9 @@ def seat_rule(r, P, past, table=None, other=None):
             if r.get("scope") == "founder" and kind_of(by, r["obj"]) == "infrastructure" and "role_on_own_offer" not in MUT:
                 return False
             if k == "unseat" and founding_many(by, r["obj"]): return False    # among several founding keys, ending a seat takes the count
-            # an owner is a person (CC 3.2 "Who owns a key"; MUTATION owner_any_key)
-            if k == "offer" and r.get("scope") == "owner" and "owner_any_key" not in MUT \
-                    and not all(owner_qualifies(P, past, o) for o in r["to"]): return False
+            # an owner binding concludes on its own two statements (the wire binding names no row, so the owner's
+            # registration is never in its past); "the owner is a person" gates the owner READING (Seats.owner_rows,
+            # owner_qualifies), over the set read (MUTATION owner_any_key: the reading's gate dropped)
             return r["signer"] in own_keys(by, r["obj"])
         if conf == "seat":
             if k == "unseat": return _ender(r, P, by)
@@ -5757,9 +5770,9 @@ def owner_is_person(P, owner):
     return reg and not bound
 
 
-def owner_qualifies(P, past, owner):
+def owner_qualifies(P, owner, voice_holds=None):
     """The owner of a binding qualifies (CC 3.2 "Who owns a key"): (a) a person (owner_is_person), or (b) in a private room,
-    "the same, under room keys": a room key that holds a live `key` seat in a voice roster in the row's past, is no
+    "the same, under room keys": a room key that holds a live `key` seat in a voice roster of the set read, is no
     agent's (registered_agents holds an agent voice's room key, G40) and whose seat has not ended (room_key_ended, G41,
     G42). TEXT (CC 3.2 under room keys) + the steward: room keys belong to members' devices, never to nodes
     (MUTATION owner_room_key_unread: (b) dropped; owner_agent_room_key: an agent's room key owns; owner_ended_room_key:
@@ -5773,7 +5786,10 @@ def owner_qualifies(P, past, owner):
     for g in P:
         if g["kind"] != "offer" or g.get("obj") != g["id"] or kind_of({g["id"]: g}, g["id"]) != "voice": continue
         # the seat walk reads every end of the seat (a withdrawal, a removal, an eviction): G41, G42
-        if owner in (g["to"] if "owner_seat_ends_unread" in MUT else seats_of(P).holders(g["scope"], g["id"])): return True
+        # voice_holds(room, scope, key): the caller's seat reading (default: the seat walk over P; the duty seat's build
+        # passes its own live seats)
+        held = voice_holds or (lambda room, sc, k: k in seats_of(P).holders(sc, room))
+        if owner in g["to"] if "owner_seat_ends_unread" in MUT else held(g["id"], g["scope"], owner): return True
     return False
 
 
