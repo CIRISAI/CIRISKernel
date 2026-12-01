@@ -23,8 +23,9 @@
 //! 5. **a peer**: a peer whose link is not attributed ([`LinkFacts::attributed`] is not the peer, or its presented
 //!    transit key is not the route row's) is a stranger and gets only what CC 5 lets a stranger carry
 //!    ([`STRANGER_CARRIES`] and the caller's [`Readings::stranger_public`]) that its audience holds; an attributed
-//!    peer needs [`audience::receives`] over its live owner. Then the plane: a file of more than 64 KiB on a
-//!    shaped-only link is [`Reason::Refused`] ([`crate::planes::plane_for`]). Then consent (Q15): a replication-class
+//!    peer needs [`audience::receives`] over its live owner. Then the plane: what [`planes::plane`] refuses on the link
+//!    (a file of more than 64 KiB on a shaped-only link) is [`Reason::Refused`] ([`planes::plane`]). Then consent
+//!    (Q15): a replication-class
 //!    row also needs [`crate::consent::may_send`] ([`Reason::NoConsent`]); the stranger set is consent-free ("every
 //!    road to a consent runs on strangers alone"). Then [`Route::Serve`] where the peer asks for the bytes of a file
 //!    (Q14), else [`Route::Offer`].
@@ -67,16 +68,13 @@ use crate::conferral::Past;
 use crate::cut::CutSpec;
 use crate::held::Reads;
 use crate::layers::Concluded;
-use crate::planes::{self, Plane};
+use crate::planes::{self, LinkShaping};
 use crate::seat::{self, Conferral, SeatLaw, SeatRow};
 use crate::withdraws::{self, Parties, Refusal, WithdrawRow};
 use crate::{Dated, Wait};
-use alloc::collections::BTreeSet;
+use alloc::collections::{BTreeMap, BTreeSet};
 use alloc::vec::Vec;
 use core::cell::RefCell;
-
-/// The family pattern of a file row (the family model's name for it), whose bytes [`Route::Serve`] sends.
-pub const FILE_FAMILY: &str = "file:{version}";
 
 /// The family patterns (the family model's own names, as [`audience::family_of`] gives them) a stranger carries on a
 /// shaped link (CC 5, "Who carries what"): key records and revocations, occurrences and their revocations, and the
@@ -106,25 +104,6 @@ pub enum Party<K> {
     Peer(K),
 }
 
-/// What a link's shaping is (CC 5.4.3), the caller's per link.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum LinkShaping {
-    /// No shaping: an unshaped link.
-    None,
-    /// The link offers shaping and no end insists on it: chat and bulk ride a direct unshaped link between offering
-    /// nodes.
-    Offering,
-    /// One end is shaped-only: chat and small files ride the shaped link and a large file never does.
-    ShapedOnly,
-}
-
-impl LinkShaping {
-    /// Whether one end is shaped-only, the flag [`planes::plane_for`] takes.
-    pub fn shaped_only(self) -> bool {
-        matches!(self, LinkShaping::ShapedOnly)
-    }
-}
-
 /// What the peer asks for (CC 5, "What moves to a peer": a row moves when requested, required and appropriate).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Want {
@@ -144,21 +123,21 @@ pub struct LinkFacts<K> {
     pub key_matches_row: bool,
     /// The peer's destination is being announced on the wire now. Carried for the relay tier; not read by [`route`].
     pub announced: bool,
-    /// The link's shaping.
+    /// The link's shaping ([`planes::LinkShaping`]).
     pub shaping: LinkShaping,
     /// What the peer asks for.
     pub wants: Want,
-    /// The row's whole size in bytes, the file's not a chunk's ([`planes::plane_for`]).
+    /// The row's whole size in bytes, the file's not a chunk's ([`planes::plane`]).
     pub whole_size: u64,
 }
 
-/// A withdrawal in force against a row: the withdrawal's id and the rule of CC 2.4.1.1 that admitted it.
+/// The withdrawals in force against a row: every one admitted, with the rule of CC 2.4.1.1 that admitted it. The
+/// answer is that the row is withdrawn; which withdrawal it is was never a choice, so none is picked (the set is the
+/// evidence, ordered by id only because a set is).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Gone<I> {
-    /// The withdrawal row.
-    pub by: I,
-    /// The rule, 0 to 4.
-    pub rule: u8,
+    /// The withdrawal rows, each with its rule, 0 to 4 (the lowest that admits it).
+    pub by: BTreeMap<I, u8>,
 }
 
 /// Whether a replication-class row moves to the peer under a consent grant (Q15).
@@ -183,21 +162,14 @@ pub enum Keep {
     Evictable,
 }
 
-/// Why a plane refuses a row on this link.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Refused {
-    /// A file of more than 64 KiB never crosses a shaped link (CC 5.4.3), whole or in chunks.
-    BulkOnShaped,
-}
-
 /// Why a row is not kept or sent.
 #[derive(Clone, Debug, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum Reason<I> {
     /// A withdrawal in force retracts it.
     Withdrawn(Gone<I>),
-    /// A takedown notice in force names it: the first by id.
-    TakenDown(I),
+    /// The takedown notices in force that name it: all of them, none picked.
+    TakenDown(BTreeSet<I>),
     /// It has lapsed (not retained), the caller's reading.
     Lapsed,
     /// The party is not in its audience (nor is it required for the node).
@@ -207,8 +179,8 @@ pub enum Reason<I> {
     /// The row has no placement: the family or scope is unknown or undecided; the word is
     /// [`audience::Refusal::as_str`] or `undecided`.
     Unplaced(&'static str),
-    /// The plane refuses it on this link.
-    Refused(Refused),
+    /// The link's plane refuses it ([`planes::plane`]).
+    Refused(planes::Refusal),
 }
 
 impl<I> Reason<I> {
@@ -221,7 +193,8 @@ impl<I> Reason<I> {
             Reason::NotAudience => "not_audience",
             Reason::NoConsent => "no_consent",
             Reason::Unplaced(_) => "unplaced",
-            Reason::Refused(Refused::BulkOnShaped) => "refused_bulk_on_shaped",
+            Reason::Refused(planes::Refusal::TooLarge) => "refused_too_large",
+            Reason::Refused(planes::Refusal::ShapedFrameLimit) => "refused_shaped_frame_limit",
         }
     }
 }
@@ -293,32 +266,32 @@ pub struct Readings<'a, R: AudienceRow> {
     pub sending: &'a dyn Fn(&R::Key, &R) -> Sending<R::Id>,
 }
 
-/// The withdrawal in force against `target` among `ws`, over the caller's past `p`: the first by id that
-/// [`withdraws::admits`] admits, with its rule. Where none admits and one waits on a delegation row, that row
-/// ([`Readings::withdrawn`]'s `Err`): a withdrawal that cannot be read yet decides nothing, and the row is parked, not
-/// kept and sent as if nothing retracted it.
+/// The withdrawals in force against `target` among `ws`, over the caller's past `p`: every one that
+/// [`withdraws::admits`] admits, with its rule, none picked (the answer, withdrawn, does not depend on which). Where
+/// none admits and one waits on a delegation row, that row ([`Readings::withdrawn`]'s `Err`): a withdrawal that cannot
+/// be read yet decides nothing, and the row is parked, not kept and sent as if nothing retracted it. The waiting row
+/// named is the first the caller's iteration meets, and it is evidence only: any arrival re-asks.
 pub fn withdrawn_by<'r, R: WithdrawRow + 'r, P: Past<R::Id>>(
     target: &R,
     ws: impl IntoIterator<Item = &'r R>,
     p: &P,
     who: &Parties<'_, R::Key, R::Id>,
 ) -> Result<Option<Gone<R::Id>>, Wait<R::Id>> {
-    let mut best: Option<Gone<R::Id>> = None;
+    let mut by: BTreeMap<R::Id, u8> = BTreeMap::new();
     let mut wait: Option<R::Id> = None;
     for w in ws {
         match withdraws::admits(w, target, p, who) {
-            Ok(a) if best.as_ref().is_none_or(|b| w.id() < &b.by) => {
-                best = Some(Gone { by: w.id().clone(), rule: a.rule });
+            Ok(a) => {
+                by.insert(w.id().clone(), a.rule);
             }
-            Ok(_) => {}
             Err(Refusal::Wait(i)) => wait = wait.take().or(Some(i)),
             Err(_) => {}
         }
     }
-    match (best, wait) {
-        (Some(g), _) => Ok(Some(g)),
-        (None, Some(i)) => Err(Wait(i)),
-        (None, None) => Ok(None),
+    match (by.is_empty(), wait) {
+        (false, _) => Ok(Some(Gone { by })),
+        (true, Some(i)) => Err(Wait(i)),
+        (true, None) => Ok(None),
     }
 }
 
@@ -355,7 +328,7 @@ fn decide<R: AudienceRow>(
     // gate 1: gone
     match (rd.withdrawn)(id) {
         Ok(Some(g)) => {
-            rid(&g.by);
+            g.by.keys().for_each(rid);
             return Route::Discard(Reason::Withdrawn(g));
         }
         Ok(None) => {}
@@ -366,8 +339,8 @@ fn decide<R: AudienceRow>(
     }
     let tds = (rd.taken_down)(id);
     tds.iter().for_each(rid);
-    if let Some(t) = tds.into_iter().min() {
-        return Route::Discard(Reason::TakenDown(t));
+    if !tds.is_empty() {
+        return Route::Discard(Reason::TakenDown(tds.into_iter().collect()));
     }
     if (rd.lapsed)(id) {
         return Route::Discard(Reason::Lapsed);
@@ -430,8 +403,8 @@ fn decide<R: AudienceRow>(
             if !in_audience {
                 return Route::Discard(Reason::NotAudience);
             }
-            if link.shaping.shaped_only() && planes::plane_for(row.family(), link.whole_size, true) == Plane::Bulk {
-                return Route::Discard(Reason::Refused(Refused::BulkOnShaped));
+            if let Err(r) = planes::plane(row.family(), link.whole_size, link.shaping) {
+                return Route::Discard(Reason::Refused(r));
             }
             if attributed {
                 match (rd.sending)(p, row) {
@@ -440,7 +413,7 @@ fn decide<R: AudienceRow>(
                     Sending::NotReplicated => {}
                 }
             }
-            if link.wants == Want::Bytes && audience::family_of(row.family()).is_some_and(|f| f.0 == FILE_FAMILY) {
+            if link.wants == Want::Bytes && planes::file_family(row.family()) {
                 Route::Serve
             } else {
                 Route::Offer
@@ -471,16 +444,17 @@ fn keep<R: AudienceRow>(row: &R, aud: &Audience<R::Key>, rd: &Readings<'_, R>, r
 /// The standing between two node keys: whether they are strangers, and the row each standing rests on.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Standing<I> {
-    /// Both receive a room's roster ([`audience::receives`] over the room's live members): the room's row.
-    SharedRoom(I),
+    /// Both receive a room's roster ([`audience::receives`] over the room's live members): every such room's row
+    /// (none picked: which room it is was never a choice).
+    SharedRoom(BTreeSet<I>),
     /// A consent contact: the row. RESERVED, never produced in 0.6 (Q16, pending the Constitution's ruling): no
     /// contact family is registered in the family model, so there is no row to stand on. Edge's "consented contact"
     /// reads `consent:replication` grants itself until one is.
     Contact(I),
-    /// One of them is a serve seat: the seat's binding row. CC 5 has a serve seat carry a scoped body as a carrier
-    /// that has said yes and be a node's guard of last resort; it states no standing beyond carriage, so Edge
-    /// takes this variant for carriage and a guard only (Q17, pending).
-    Seat(I),
+    /// One of them is a serve seat: the binding row of each of the two that is one (none picked). CC 5 has a serve
+    /// seat carry a scoped body as a carrier that has said yes and be a node's guard of last resort; it states no standing beyond carriage, so Edge
+    /// takes this variant for carriage and a guard only (D1, pending).
+    Seat(BTreeSet<I>),
     /// No standing: a stranger.
     Stranger,
 }
@@ -507,10 +481,9 @@ pub struct Ties<'a, I, K> {
     pub seat_of: &'a dyn Fn(&K) -> Option<I>,
 }
 
-/// The standing between node keys `a` and `b`, with what it read (Edge C). A room both receive wins (the least room
-/// id when several: the answer is a witness, not an authority, so the pick breaks no tie that matters); else a serve
-/// seat ([`Standing::Seat`], `a`'s row before `b`'s); else [`Standing::Stranger`]. `a == b` is the caller's own node
-/// ([`Party::Me`]), not a standing.
+/// The standing between node keys `a` and `b`, with what it read (Edge C). Rooms both receive win, all named; else the
+/// serve seats among the two ([`Standing::Seat`]), all named; else [`Standing::Stranger`]. `a == b` is the caller's
+/// own node ([`Party::Me`]), not a standing.
 pub fn between<I: Ord + Clone, K: Ord + Clone>(t: &Ties<'_, I, K>, a: &K, b: &K) -> (Standing<I>, Reads<I, K>) {
     let reads = RefCell::new(Reads::<I, K>::new());
     let rid = |i: &I| reads.borrow_mut().add_id(i.clone());
@@ -540,11 +513,13 @@ pub fn between<I: Ord + Clone, K: Ord + Clone>(t: &Ties<'_, I, K>, a: &K, b: &K)
         let on = |k: &K| audience::receives(&aud, k, &person, owner_of(k).as_ref());
         on(a) && on(b)
     };
-    let st = if let Some(room) = rooms.iter().find(|r| both(r)) {
-        Standing::SharedRoom(room.clone())
-    } else if let Some(s) = [a, b].into_iter().find_map(|k| (t.seat_of)(k)) {
-        rid(&s);
-        Standing::Seat(s)
+    let shared: BTreeSet<I> = rooms.iter().filter(|r| both(r)).cloned().collect();
+    let seats: BTreeSet<I> = [a, b].into_iter().filter_map(|k| (t.seat_of)(k)).collect();
+    seats.iter().for_each(rid);
+    let st = if !shared.is_empty() {
+        Standing::SharedRoom(shared)
+    } else if !seats.is_empty() {
+        Standing::Seat(seats)
     } else {
         Standing::Stranger
     };

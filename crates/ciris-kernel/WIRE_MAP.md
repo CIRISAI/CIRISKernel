@@ -689,7 +689,7 @@ and the `ReceipterEnd` kind, not a row accessor.
 | `recovery` | `charter.recovery_commitments`: holder to the commitment `[-16, SHA-256(["CEG-recovery/2", [key]])]`, not the key [G30]. The commitment is presented as an opaque key in a namespace of its own: it must never equal a holder, seat or statement key, because the root lane's owner map unions it with its holder (`root.rs` 264; the lower key is the class representative, 252). A recovery bundle's one statement is presented under the same string | |
 | `settles` | the sibling that stands, under `refs.target` (PROVISIONAL [N9]) | object id |
 | `recovers` | a recovery bundle (one statement, `iss` the holder, `kid` the recovery key): (the holder, by its identity reference `iss`; the key of the holder's new signing-key record under `refs.also.cites`) [G31] | |
-| `rotates` | a holder's routine rotation by an ordinary counted bundle: (the key the predecessor cites for that holder's identity reference, the key this bundle cites for the same identity reference), where the two cited records differ and the bundle is no recovery [G43] | read only where the old key signs and the bundle has the shape of one (0.5.2): then no removal of that holder |
+| `rotates` | 0.6, API break: a SET of pairs (`&[(Key, Key)]`, default empty; it was `Option<(&Key, &Key)>`). One pair per holder the bundle rotates: (the key the predecessor cites for that holder's identity reference, the key this bundle cites for the same identity reference), where the two cited records differ and the bundle is no recovery [G43]. A bundle may rotate several holders (CC 2.6.1.11, "Which key a later bundle seats", said of each holder) | each pair is read alone, only where its old key signs and it has the shape of one (0.5.2): then no removal of that holder; a malformed pair links no keys and the others still count. Exported per bundle in `root.json` and `root_reader.json` as `rotates`, a list of `[old, new]` (empty where none) |
 | `iat` | `floor(asserted_at / 1000)` | seconds |
 | `statements` | each verified statement: (`kid` as an identity reference, its CWT `iat`). The holder it speaks for is resolved from `holders` and the key records under `refs.also.cites`: a holder's current key in the bundle in force, its first key being its identity's genesis key, a later one named by a recovery (`recovers`) or a routine rotation (`rotates`). A voice under a key a recovery retired is no voice; a holder is one voice across its keys [G1] | |
 
@@ -711,18 +711,24 @@ never passes no Reader.
 **`root::Root::pinned`, `root::Root::rebind_counts`** (0.6, persist P9). A seat's `transport:canonical_rebind` rows are
 presented to `pinned` as `(id, refs.head, signers)`: the row's id, the bundle `refs.head` names, and the holders'
 statements over it; with the binding the bundle in force cites, the reader (as above), the seat's node key, a
-`renames` callback (is this bundle one that names new `transit_xwing_pubkey` or `onion_hop_xwing_pubkey` for the seat;
-the crate sees no transit key) and the `Past` oracle over the re-bind ids. The answer is a `route::Pin` to hand
+`renames` callback (**persist** presents it, like `genesis_pair()`: byte equality of two public key fields in decoded
+payloads, the bundle's `transit_xwing_pubkey`/`onion_hop_xwing_pubkey` for the seat against those of the route row in
+force; the crate sees no transit key) and the `Past` oracle over the re-bind ids. The answer is a `route::Pin` to hand
 `route::in_force` (`.as_ref()`), or `Wait(id)`: the reader's anchor, a re-bind's head bundle, or the row the past
 needs. A re-bind counts at the head it names over that bundle's holders (the grant's own count) where that bundle is on
 the reader's line (Q18, derived: it need not be the bundle in force) and stands under every later bundle that seats
 the node and names no new keys for it. Concurrent counted re-binds are contested; what was in force before the pair
 stands, an earlier re-bind or the cited binding (Q19, derived); a re-bind naming both decides.
 
-**`planes::plane`, `planes::plane_for`, `SHAPED_FRAME_BYTES`, `SHAPED_FILE_MAX_BYTES`, `SHAPED_LINK_BOUND`** (0.6, Edge
-K9). `plane(family, whole_size)` is the plane between two offering nodes: `Bulk` for `chat:*` and `file:*` families and
-for anything over 64 KiB by its whole size, `Row` otherwise (identity and consent rows among them); `plane_for` adds
-`shaped_only` (one end asks for shaping: chat and files then ride the shaped link, a large file never). The constants
+**`planes::plane`, `SHAPED_FRAME_BYTES`, `SHAPED_FILE_MAX_BYTES`, `SHAPED_LINK_BOUND`** (0.6, Edge
+K9). `plane(family, whole_size, link) -> Result<Plane, Refusal>`, where Edge supplies the `LinkShaping` of the link
+(`None`: no shaping agreed, one link, `Plane::Single`; `Offering`: `Bulk` for the explicit `BULK_FAMILIES` list
+(`chat:*`, `file:{version}`, `stream:head`, `delivery_ack:{stream_id}`; `bulk_family`, which persist reads rather than
+keep a copy) and for anything over 64 KiB, `Row` for the rest; `ShapedOnly`, either end shaped-only: everything `Row`,
+`Refusal::TooLarge` for a file family or a byte fetch over 64 KiB by its whole size, the text's rule; another row
+over 64 KiB and 64 bytes is `Refusal::ShapedFrameLimit`, Edge's transport limit, not the text's). `stream:head` and
+`delivery_ack:{stream_id}` are in the list as shipped (Edge's classes), the text silent. `whole_size` is the statement's length for a row and the declared
+size for a byte fetch. Edge retires `mesh::wire::shaper::plane_of`. The constants
 are `constants.tsv` at 13e13bf: 1,400 (`shaped_frame_bytes`; or the link's channel MDU where smaller, which is the
 caller's), 65,536 (`shaped_file_max_bytes`), 8 (`shaped_link_bound`, `seat` links outside the eight). The serving
 order of feed classes is Edge's own and is not here.
@@ -1022,4 +1028,4 @@ presents a wire row and the text leaves it to the reader.
 | G40 | an agent's or a node's room key record (6.4) | BY KIND: an AGENT's room key founds a voice of ONE key, counted in the room, that can never add another (any add under it concludes nothing); a NODE's room key founds nothing (a `registered` Offer naming `node`; owned by a member's room key through the in-room owner-binding, never counted) | RULED (2026-11-30), CORRECTING this map's earlier reading (that an agent's room key founds nothing): "an agent's voice seats no further key by its own count", a node's room key is "neither a voice nor a member" (CC 3.1.3.2). 0.5.2 does not refuse an add under an agent's voice: L-RK2, fixed in 0.5.3 |
 | G41 | a room key's own end of its seat in its voice (6.4) | its own `withdraws` of its own `key:record`, signed by that key; for a first key that is the voice's only key, the voice then has no live key, and the room removes the empty voice by its count | RULED 2026-11-30, text owed (derived). 0.5.2 reads it for a first key only: L-RK4, fixed in 0.5.3 |
 | G42 | re-seating an ended room key in its voice (6.4) | never: scope `key` under a VOICE roster is final ("a room key whose seat has ended is not seated again … The person returns only under a new room key", CC 3.1.3.2); not so for a person's self roster (scope `self`) | RULED 2026-11-30, text owed. 0.5.2 does not read it: L-RK1, fixed in 0.5.3 |
-| G43 | `RootBundle::holders`, `RootBundle::rotates` | `holders` on the wire is a set of identity references and the key of each is its cited key record (CC 2.6.1.11, "What a bundle carries and names"); the crate reads one KEY per holder, so the store presents the cited record's key, and presents `rotates` where one identity reference's cited record moves between the predecessor and the bundle outside a recovery (CC 2.6.1.11, "Which key a later bundle seats": routine rotation, the holder's statement under its current key its consent). The crate cannot see the identity reference: a store that presents a removal and an addition as `rotates`, or the reverse, moves the fold (0.5.2) | TEXT (derivable); the kernel's reading for 0.5.2, checked once |
+| G43 | `RootBundle::holders`, `RootBundle::rotates` | `holders` on the wire is a set of identity references and the key of each is its cited key record (CC 2.6.1.11, "What a bundle carries and names"); the crate reads one KEY per holder, so the store presents the cited record's key, and presents one `rotates` pair for each identity reference whose cited record moves between the predecessor and the bundle outside a recovery (CC 2.6.1.11, "Which key a later bundle seats": routine rotation, the holder's statement under its current key its consent). The crate cannot see the identity reference: a store that presents a removal and an addition as `rotates`, or the reverse, moves the fold (0.5.2) | TEXT (derivable); the kernel's reading for 0.5.2, checked once |

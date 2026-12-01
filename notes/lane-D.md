@@ -6,7 +6,7 @@ Branch `k06-d-copy`, from `release-0.6.0` (21466d2). Written, not built: the coo
 
 **What a node does with a row for a party (`copy`, Edge's asks K1, K2 and C).** A new module `copy`:
 `route(row, party, link, readings) -> (Route, Reads)` answers, for a row and `Party::Me | Party::Peer(k)`, one of
-`Hold(Keep::Bound | Keep::Evictable)`, `Offer`, `Serve`, `Park(Wait)` or `Discard(Reason)` (`Withdrawn`, `TakenDown`,
+`Hold(Keep::Bound | Keep::Evictable)`, `Offer`, `Serve`, `Park(Wait)` or `Discard(Reason)` (`Withdrawn` and `TakenDown` carry every notice in force, none picked, `Refused(planes::Refusal)`,
 `Lapsed`, `NotAudience`, `NoConsent`, `Unplaced`, `Refused`). The gates, in order: the row is gone (a withdrawal in
 force, read as `withdraws::admits` reads it; a takedown in force; a lapse), a row it names is not held (park), it has no
 placement, then for me the audience (`audience::place`, `audience::receives` over `seat::live_owner`) or a required
@@ -16,7 +16,7 @@ file's bytes, else `Offer`. A stranger's commons row that no trusted row names i
 node holds from a stranger": it MAY be evicted at any time, never a refusal). `between(ties, a, b) -> (Standing,
 Reads)` is "not a stranger": `SharedRoom(room row)`, `Seat(binding row)`, `Stranger`; `Contact(row)` is in the enum and
 never produced in 0.6. `owner_confers_reads` is `seat::owner_confers` with what it read. `withdrawn_by` finds the
-withdrawal in force against a row (lowest id admitted; a waiting delegation row parks the row instead of reading it as
+withdrawals in force against a row (all admitted, each with its rule; a waiting delegation row parks the row instead of reading it as
 none). Every answer carries `Reads` (K2): the ids and keys it depended on. No existing answer moves.
 
 ## ADOPTING text
@@ -30,9 +30,9 @@ The crate derives no wire or key fact; you give it these (`copy::LinkFacts<K>`):
 * `key_matches_row: bool`: the peer's presented transit key equals the one its route row names (`check_pinned`). False
   makes the link a stranger link whatever it says it is.
 * `announced: bool`: carried for the relay tier; `route` does not read it in 0.6.
-* `shaping: LinkShaping` (`None | Offering | ShapedOnly`): `planes::LinkShaping` did not exist at the base, so it is
-  defined in `copy` with the three values your note names; lane E may move it into `planes` later (a rename of the
-  path only).
+* `shaping: planes::LinkShaping` (`None | Offering | ShapedOnly`): the plane rule is `planes::plane`; `route` asks it
+  and maps its `Err` to `Reason::Refused(planes::Refusal)` (`TooLarge`, `ShapedFrameLimit`). Nothing is re-derived in
+  `copy`; the serve test uses `planes::file_family`, made `pub` for it (the one `pub` change outside `copy`).
 * `wants: Want` (`Row | Bytes`) and `whole_size: u64`: the request. `Bytes` of a `file:{version}` row is `Serve`;
   `Bytes` of any other row is `Offer`. `whole_size` is the file's, not a chunk's.
 
@@ -71,8 +71,8 @@ a grant: principal and peer) for the key reads to wake anything.
 
 Give `copy::Ties` (`rooms_of`: candidate rooms of a key, `members`: `seat::live_holders` of each, `person`,
 `owner_of`, `seat_of`: a serve seat's binding row from the bundle in force). `Standing::Stranger` is false for
-`SharedRoom` and `Seat`. A shared room names the room row; the least id when several (a witness, not an authority).
-Take `Seat` for carriage and a guard of last resort only (Q17 below).
+`SharedRoom` and `Seat`. A shared room names the room rows (all of them, as a set: no pick by id); `Seat` the seat binding rows.
+Take `Seat` for carriage and a guard of last resort only (D1 below).
 
 ### Deferred, named
 
@@ -89,14 +89,14 @@ Take `Seat` for carriage and a guard of last resort only (Q17 below).
   "What moves to a peer"). Default built: both. The stranger set is consent-free ("every road to a consent runs on
   strangers alone"). Pending.
 * **Q16.** No contact family is registered in the family model: `Standing::Contact` is never produced. Pending.
-* **Q17 (new).** CC 5 has a serve seat carry a scoped body as a carrier that has said yes and be a node's guard of last
+* **D1.** CC 5 has a serve seat carry a scoped body as a carrier that has said yes and be a node's guard of last
   resort; it states no standing between a seat and another node. Default built: `Standing::Seat` is produced (a seat
   is not a stranger for carriage); Edge should not open a call's media link or show an address on it alone. Pending.
-* **Q18 (new).** The stranger set by family is read from the text: key records and revocations, occurrences and their
+* **D2.** The stranger set by family is read from the text: key records and revocations, occurrences and their
   revocations, the accord's halt, notify, drill and lifecycle rows. The accord's seated-holder signature check is the
   caller's. Default built as stated; the roster's confirmation, resumption and decisions are read as `accord:lifecycle`
   rows. Pending.
-* **Q19 (new).** Attribution: a link counts as the peer's only when it is attributed to that key and the transit key
+* **D3.** Attribution: a link counts as the peer's only when it is attributed to that key and the transit key
   matches the route row; otherwise the peer is a stranger on that link (fail closed).
 
 ## What the coordinator should expect on regeneration

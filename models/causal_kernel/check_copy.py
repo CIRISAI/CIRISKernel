@@ -56,20 +56,26 @@ CASES = [
     ("reads: the rows a row names", row("c2", "chat:msg", signer="alice", scope="community", room="r1", names=["p1"]),
      "me", STR, W(roster=R1), "hold", ["p1", "c2", "r1"], ["me"], [], []),
     # the gone gates, and what a gone row does not read
-    ("gone: a withdrawal in force", CHAT, "me", STR, W(roster=R1, withdrawn={"c1": ("w1", 1)}), "withdrawn:w1:1",
+    ("gone: a withdrawal in force", CHAT, "me", STR, W(roster=R1, withdrawn={"c1": [("w1", 1)]}), "withdrawn:w1=1",
      ["c1", "w1"], [], [], ["boss"]),
-    ("gone: the least takedown", CHAT, "me", STR, W(roster=R1, taken_down={"c1": ["t2", "t1"]}), "taken_down:t1",
-     ["t1", "t2"], [], [], []),
+    ("gone: two takedowns, one order", CHAT, "me", STR, W(roster=R1, taken_down={"c1": ["t2", "t1"]}),
+     "taken_down:t1,t2", ["t1", "t2"], [], [], []),
+    ("gone: two takedowns, the other order", CHAT, "me", STR, W(roster=R1, taken_down={"c1": ["t1", "t2"]}),
+     "taken_down:t1,t2", ["t1", "t2"], [], [], []),
+    ("gone: two withdrawals, one order", CHAT, "me", STR, W(roster=R1, withdrawn={"c1": [("w2", 2), ("w1", 1)]}),
+     "withdrawn:w1=1,w2=2", ["w1", "w2"], [], [], []),
+    ("gone: two withdrawals, the other order", CHAT, "me", STR, W(roster=R1, withdrawn={"c1": [("w1", 1), ("w2", 2)]}),
+     "withdrawn:w1=1,w2=2", ["w1", "w2"], [], [], []),
     ("gone: lapsed", CHAT, "me", STR, W(roster=R1, lapsed=["c1"]), "lapsed", [], [], [], []),
     ("gone: a row it names is not held", CHAT, "me", STR, W(roster=R1, lacks={"c1": "x9"}), "park:x9", ["x9"], [], [], []),
     ("gone: a withdrawal that waits parks", CHAT, "me", STR, W(roster=R1, withdraw_wait={"c1": "d1"}), "park:d1",
      ["d1"], [], [], []),
     ("gone: a withdrawal beats a wait", CHAT, "me", STR,
-     W(roster=R1, withdrawn={"c1": ("w1", 2)}, lacks={"c1": "x9"}), "withdrawn:w1:2", [], [], ["x9"], []),
+     W(roster=R1, withdrawn={"c1": [("w1", 2)]}, lacks={"c1": "x9"}), "withdrawn:w1=2", [], [], ["x9"], []),
     ("gone: a takedown beats a lapse", CHAT, "me", STR, W(roster=R1, taken_down={"c1": ["t1"]}, lapsed=["c1"]),
      "taken_down:t1", [], [], [], []),
-    ("gone: a withdrawn row is not offered", CHAT, BOB, ATT, W(roster=R1, withdrawn={"c1": ("w1", 1)}),
-     "withdrawn:w1:1", [], ["bob"], [], []),
+    ("gone: a withdrawn row is not offered", CHAT, BOB, ATT, W(roster=R1, withdrawn={"c1": [("w1", 1)]}),
+     "withdrawn:w1=1", [], ["bob"], [], []),
     ("gone: a taken-down file is not served", FILE, BOB, link(attributed="bob", wants="bytes"),
      W(taken_down={"f1": ["t1"]}), "taken_down:t1", [], [], [], []),
     # a peer on an attributed link
@@ -120,8 +126,12 @@ CASES = [
      "offer", [], [], [], []),
     # the plane (CC 5.4.3)
     ("plane: a file over 64 KiB on a shaped-only link", FILE, BOB, link(attributed="bob", shaping="shaped_only",
-                                                                       size=65537), W(), "refused_bulk_on_shaped",
+                                                                       size=65537), W(), "refused_too_large",
      [], [], [], []),
+    ("plane: another row over the frame bound", CHAT, BOB, link(attributed="bob", shaping="shaped_only", size=65601),
+     W(roster=R1), "refused_shaped_frame_limit", [], [], [], []),
+    ("plane: another row within the frame bound", CHAT, BOB, link(attributed="bob", shaping="shaped_only", size=65600),
+     W(roster=R1), "offer", [], [], [], []),
     ("plane: a file of exactly 64 KiB crosses", FILE, BOB, link(attributed="bob", shaping="shaped_only", size=65536),
      W(), "offer", [], [], [], []),
     ("plane: a large file on an offering link", FILE, BOB, link(attributed="bob", shaping="offering", size=10 ** 7),
@@ -137,33 +147,35 @@ CASES = [
 # (name, readings, a, b, want, ids and keys that must be read)
 TIES = [
     ("between: a room both are members of", {"rooms": {"a": ["r1"], "b": ["r1"]}, "members": {"r1": ["a", "b"]}},
-     "a", "b", ("shared_room", "r1"), ["r1"], ["a", "b"]),
+     "a", "b", ("shared_room", ["r1"]), ["r1"], ["a", "b"]),
     ("between: one is a member", {"rooms": {"a": ["r1"]}, "members": {"r1": ["a"]}}, "a", "b", ("stranger",), ["r1"],
      ["a", "b"]),
     ("between: through a person", {"rooms": {"a": ["r1"]}, "members": {"r1": ["a", "b2"]},
-                                   "persons": {"b": "p", "b2": "p"}}, "a", "b", ("shared_room", "r1"), ["r1"], ["b"]),
+                                   "persons": {"b": "p", "b2": "p"}}, "a", "b", ("shared_room", ["r1"]), ["r1"], ["b"]),
     ("between: through an owner", {"rooms": {"a": ["r1"]}, "members": {"r1": ["a", "boss"]}, "owners": {"b": "boss"}},
-     "a", "b", ("shared_room", "r1"), ["r1"], ["boss"]),
-    ("between: the least room", {"rooms": {"a": ["r2", "r1"], "b": ["r1", "r2"]},
-                                 "members": {"r1": ["a", "b"], "r2": ["a", "b"]}}, "a", "b", ("shared_room", "r1"),
-     ["r1"], []),
+     "a", "b", ("shared_room", ["r1"]), ["r1"], ["boss"]),
+    ("between: every shared room is named", {"rooms": {"a": ["r2", "r1"], "b": ["r1", "r2"]},
+                                            "members": {"r1": ["a", "b"], "r2": ["a", "b"]}}, "a", "b",
+     ("shared_room", ["r1", "r2"]), ["r1", "r2"], []),
+    ("between: every seat is named", {"seats": {"a": "bind0", "b": "bind1"}}, "a", "b", ("seat", ["bind0", "bind1"]),
+     ["bind0", "bind1"], []),
     ("between: a candidate room it is no longer a member of", {"rooms": {"a": ["r1"], "b": ["r1"]},
                                                               "members": {"r1": ["a"]}}, "a", "b", ("stranger",), ["r1"],
      []),
-    ("between: a serve seat", {"seats": {"b": "bind1"}}, "a", "b", ("seat", "bind1"), ["bind1"], []),
+    ("between: a serve seat", {"seats": {"b": "bind1"}}, "a", "b", ("seat", ["bind1"]), ["bind1"], []),
     ("between: a room before a seat", {"rooms": {"a": ["r1"], "b": ["r1"]}, "members": {"r1": ["a", "b"]},
-                                       "seats": {"b": "bind1"}}, "a", "b", ("shared_room", "r1"), ["r1"], []),
+                                       "seats": {"b": "bind1"}}, "a", "b", ("shared_room", ["r1"]), ["r1"], []),
     ("between: no standing", {}, "a", "b", ("stranger",), [], ["a", "b"]),
     ("between: a contact is never produced (Q16)", {"contacts": {("a", "b"): "k1"}}, "a", "b", ("stranger",), [], []),
 ]
 
 # the planted breaks, each with a case or a sweep world that must change
 PLANTS = [
-    "withdrawn_unread", "takedown_unread", "takedown_greatest", "lapsed_unread", "wait_unread", "withdraw_wait_unread",
+    "withdrawn_unread", "takedown_unread", "takedown_first", "withdrawn_first", "lapsed_unread", "wait_unread", "withdraw_wait_unread",
     "stranger_gets_audience", "key_mismatch_unread", "attributed_other", "stranger_consent", "consent_unread",
     "plane_unread", "plane_offering", "serve_unread", "serve_any_family", "owner_unread", "hold_everyone_bound",
     "hold_required_unread", "hold_trust_unread", "reads_names_unread", "reads_room_unread", "reads_key_unread",
-    "between_room_unread", "between_member_only", "between_seat_unread", "between_contact",
+    "between_room_unread", "between_room_first", "between_member_only", "between_seat_unread", "between_contact",
 ]
 
 
@@ -203,11 +215,11 @@ def oracle(kind, party, lk, w):
     rid = {"kr": "kr", "chat": "c1", "file": "f1"}[kind]
     fails = {}
     if (w.get("withdrawn") or {}).get(rid):
-        fails["withdrawn"] = "withdrawn:%s:%d" % w["withdrawn"][rid]
+        fails["withdrawn"] = "withdrawn:" + ",".join("%s=%d" % x for x in sorted(w["withdrawn"][rid]))
     if (w.get("withdraw_wait") or {}).get(rid):
         fails["withdraw_wait"] = "park:" + w["withdraw_wait"][rid]
     if (w.get("taken_down") or {}).get(rid):
-        fails["taken_down"] = "taken_down:" + sorted(w["taken_down"][rid])[0]
+        fails["taken_down"] = "taken_down:" + ",".join(sorted(w["taken_down"][rid]))
     if rid in (w.get("lapsed") or ()):
         fails["lapsed"] = "lapsed"
     if (w.get("lacks") or {}).get(rid):
@@ -230,8 +242,10 @@ def oracle(kind, party, lk, w):
     else:
         if kind != "kr":
             fails["not_audience"] = "not_audience"
-    if lk["shaping"] == "shaped_only" and lk["size"] > 65536:
-        fails["refused"] = "refused_bulk_on_shaped"
+    if lk["shaping"] == "shaped_only" and lk["size"] > 65536 and kind == "file":
+        fails["refused"] = "refused_too_large"
+    elif lk["shaping"] == "shaped_only" and lk["size"] > 65600:
+        fails["refused"] = "refused_shaped_frame_limit"
     if attributed and rid in (w.get("replicated") or ()) and not (w.get("grants") or {}).get((peer, rid)):
         fails["no_consent"] = "no_consent"
     for p in PRIORITY:
@@ -242,7 +256,7 @@ def oracle(kind, party, lk, w):
 
 def sweep():
     rows = {"kr": KR, "chat": CHAT, "file": FILE}
-    gone = [{}, {"withdrawn": {"X": ("w1", 3)}}, {"withdraw_wait": {"X": "d1"}}, {"taken_down": {"X": ["t2", "t1"]}},
+    gone = [{}, {"withdrawn": {"X": [("w1", 3), ("w0", 4)]}}, {"withdraw_wait": {"X": "d1"}}, {"taken_down": {"X": ["t2", "t1"]}},
             {"lapsed": ["X"]}, {"lacks": {"X": "n1"}}]
     links = [link(attributed=a, key_matches_row=m, shaping=s, wants=wn, size=z)
              for a in (None, "bob", "mal") for m in (True, False) for s in ("offering", "shaped_only")
@@ -254,7 +268,7 @@ def sweep():
         if "lapsed" in g:
             w["lapsed"] = [rid]
         if "withdrawn" in g:
-            w["withdrawn"] = {rid: ("w1", 3)}
+            w["withdrawn"] = {rid: [("w1", 3), ("w0", 4)]}
         if "withdraw_wait" in g:
             w["withdraw_wait"] = {rid: "d1"}
         if "taken_down" in g:
@@ -306,7 +320,7 @@ def fixture():
     def enc(w):
         w = dict(w)
         w["grants"] = [[p, i, g] for (p, i), g in sorted((w.get("grants") or {}).items())]
-        w["withdrawn"] = {k: list(v) for k, v in (w.get("withdrawn") or {}).items()}
+        w["withdrawn"] = {k: [list(x) for x in v] for k, v in (w.get("withdrawn") or {}).items()}
         return w
     routes = [{"name": n, "row": r, "party": p if p == "me" else p[1], "link": lk, "w": enc(w), "want": want,
                "ids": mi, "keys": mk, "no_ids": ni, "no_keys": nk}
@@ -318,7 +332,7 @@ def fixture():
                            "no_keys": []})
     ties = [{"name": n, "t": {"rooms": t.get("rooms", {}), "members": t.get("members", {}),
                              "persons": t.get("persons", {}), "owners": t.get("owners", {}), "seats": t.get("seats", {})},
-             "a": a, "b": b, "want": list(want), "ids": mi, "keys": mk} for n, t, a, b, want, mi, mk in TIES]
+             "a": a, "b": b, "want": [want[0], list(want[1])] if len(want) > 1 else list(want), "ids": mi, "keys": mk} for n, t, a, b, want, mi, mk in TIES]
     return {"source": "models/causal_kernel/check_copy.py", "routes": routes, "ties": ties}
 
 

@@ -119,13 +119,16 @@ C0 = {"name": "c0", "duties": ("infra",)}
 def bundle(id, family, version, holders, prev=(), charter=C0, seats=(), stmts=None, iat=0, recovery=None,
            recovers=None, names=(), settles=None, rotates=None):
     """A bundle. stmts defaults to every holder of the predecessor... callers name them. recovers: (holder, new key).
-    rotates: (old key, new key), a holder's routine rotation by an ordinary counted bundle (the old key is LEFT)."""
+    rotates: (old key, new key), a holder's routine rotation by an ordinary counted bundle (the old key is LEFT); or a
+    tuple of such pairs, a bundle that rotates several holders (0.6: a set, CC 2.6.1.11 "Which key a later bundle
+    seats" says it of each holder)."""
+    if rotates and isinstance(rotates[0], str): rotates = (tuple(rotates),)
     holders = tuple(holders)
     rec = dict(recovery) if recovery is not None else {k: "r:" + k for k in holders}
     return {"id": id, "kind": "bundle", "family": family, "version": version, "holders": holders,
             "prev": tuple(prev), "charter": charter, "seats": tuple(seats), "iat": iat, "recovery": rec,
             "stmts": tuple(stmts if stmts is not None else ((k, iat) for k in holders)), "recovers": recovers,
-            "names": tuple(names), "settles": settles, "rotates": tuple(rotates) if rotates else None}
+            "names": tuple(names), "settles": settles, "rotates": tuple(tuple(r) for r in rotates) if rotates else ()}
 
 
 def revoke(key, bound=None):
@@ -231,13 +234,14 @@ class Root:
                 rk = self.by[b["prev"][0]]["recovery"].get(h)
                 for k in (new, rk):
                     if k is not None: union(h, k)
-            if self.signed_rotation(b) and ("rotation_unsigned_leaves" not in MUT or b["rotates"][0] in self.voices(b)):
-                union(*b["rotates"])
+            for r in self.signed_rotations(b):
+                if "rotation_unsigned_leaves" not in MUT or r[0] in self.voices(b): union(*r)
         # the bundle being counted reads its own rotation, where the old key signs it: the holder's consent under the
         # key its predecessor seats (it cannot wait on its own conclusion)
         r = self.by[own_rotation] if own_rotation is not None else None
-        if r is not None and self.signed_rotation(r) and r["rotates"][0] in self.voices(r):
-            union(*r["rotates"])
+        if r is not None:
+            for x in self.signed_rotations(r):
+                if x[0] in self.voices(r): union(*x)
         return own
 
     def owner(self, k, at=None):
@@ -348,20 +352,26 @@ class Root:
         """The keys a routine rotation left across the branches of `prevs`: each key a bundle in their lines rotated
         a holder away from (`rotates`). Like a retired key, it stays so (MUTATION retired_unread)."""
         if "retired_unread" in MUT: return frozenset()
-        return frozenset(self.by[x]["rotates"][0] for p in prevs for x in self.line(p) if self.signed_rotation(self.by[x]))
+        return frozenset(r[0] for p in prevs for x in self.line(p) for r in self.signed_rotations(self.by[x]))
 
-    def signed_rotation(self, b):
-        """b's routine rotation where its old key signs b: the one reading of `rotates`, for the owner map and for the
-        keys left (review-53's K5: a removal declaring `rotates` without the old key's statement leaves no key; MUTATION
-        rotation_unsigned_leaves: every declared rotation)."""
-        r = b.get("rotates")
-        if not r: return None
-        if not ("owner_any_row" in MUT or "rotation_unsigned_leaves" in MUT or r[0] in self.voices(b)): return None
-        # 0.5.2 (CIRISKernel#63): a rotation is of the SHAPE of one: the old key a predecessor seats and b does not, the
-        # new key b seats and no predecessor does. A declared rotation onto a key a predecessor already seats (another
-        # holder's) is a removal, and links no keys (MUTATION rotation_shape_unread)
-        if "rotation_shape_unread" not in MUT and not self.rotation_shaped(b, r): return None
-        return r
+    def signed_rotations(self, b):
+        """b's routine rotations where the old key signs b: the one reading of `rotates` (a SET, 0.6), for the owner map
+        and for the keys left (review-53's K5: a removal declaring `rotates` without the old key's statement leaves no
+        key; MUTATION rotation_unsigned_leaves: every declared rotation). Each pair is read on its own: a malformed one
+        links no keys and the others still count (MUTATION rotation_all_or_none: one malformed pair voids every pair;
+        rotation_first_only: only the first pair is read, as before 0.6)."""
+        rs = list(b.get("rotates") or ())
+        if "rotation_first_only" in MUT: rs = rs[:1]
+        out = []
+        for r in rs:
+            if not ("owner_any_row" in MUT or "rotation_unsigned_leaves" in MUT or r[0] in self.voices(b)): continue
+            # 0.5.2 (CIRISKernel#63): a rotation is of the SHAPE of one: the old key a predecessor seats and b does not,
+            # the new key b seats and no predecessor does. A declared rotation onto a key a predecessor already seats
+            # (another holder's) is a removal, and links no keys (MUTATION rotation_shape_unread)
+            if "rotation_shape_unread" not in MUT and not self.rotation_shaped(b, r): continue
+            out.append(r)
+        if "rotation_all_or_none" in MUT and len(out) != len(rs): return []
+        return out
 
     def rotation_shaped(self, b, r):
         old, new = r
@@ -374,8 +384,7 @@ class Root:
         (CC 2.6.1.11: a later bundle seats a holder at a new key where the holder's statement under its current key
         counts in it; MUTATION rotation_is_removal: as 0.5.1, a rotation removes the old key's holder)."""
         if "rotation_is_removal" in MUT: return False
-        r = self.signed_rotation(b)
-        return r is not None and r[0] == k
+        return any(r[0] == k for r in self.signed_rotations(b))
 
     def holder_ident(self, tips):
         """The fold's holder identity at `tips`: keys are one holder where a signed, concluded rotation on the tips'
@@ -389,10 +398,9 @@ class Root:
             return k
         for i in self._order:
             if i not in lines or not self.counted(i)[0]: continue
-            r = self.signed_rotation(self.by[i])
-            if r is None: continue
-            a, c = find(r[0]), find(r[1])
-            if a != c: own[max(a, c)] = min(a, c)
+            for r in self.signed_rotations(self.by[i]):
+                a, c = find(r[0]), find(r[1])
+                if a != c: own[max(a, c)] = min(a, c)
         return find
 
     def meets(self, b, voices, within=None, prevs=None, consent=None):
@@ -867,9 +875,10 @@ class Root:
         if "double_rotation_say" not in MUT:
             for b in bs:
                 for c in bs:
-                    rb, rc = self.signed_rotation(b), self.signed_rotation(c)
-                    if rb and rc and rb[0] == rc[0] and rb[1] != rc[1] and self._siblings(b, c):
-                        out.setdefault(frozenset(b["prev"]), set()).add(self.owner(rb[0], at))
+                    for rb in self.signed_rotations(b):
+                        for rc in self.signed_rotations(c):
+                            if rb[0] == rc[0] and rb[1] != rc[1] and self._siblings(b, c):
+                                out.setdefault(frozenset(b["prev"]), set()).add(self.owner(rb[0], at))
         return out
 
     def no_say(self, rd):
@@ -917,8 +926,8 @@ class Root:
             # a double signer's statement under the old key of b's OWN rotation of it stays its consent to its own
             # seat (no say in the count, but the seat change is its own: the 0.5.2 ruling on two rotations of one
             # holder; MUTATION double_rotation_consent_dropped: it is dropped with the say)
-            sr = self.signed_rotation(b)
-            cons = (self.voices(b) - ks) | ({sr[0]} if sr and sr[0] in ks and "double_rotation_consent_dropped" not in MUT else set())
+            cons = (self.voices(b) - ks) | ({r[0] for r in self.signed_rotations(b) if r[0] in ks}
+                                            if "double_rotation_consent_dropped" not in MUT else set())
             if ks and (b.get("recovers") is not None or not self.meets(b, self.voices(b) - ks, consent=cons)): out.add(b["id"])
         # rule 5
         if "rule5_unread" not in MUT:
@@ -1062,8 +1071,9 @@ class Root:
                     # so is a routine rotation (0.5.2): the key a signed rotation seats is in only where the holder
                     # itself is in, so a tip that REALLY removes the holder (by a bundle that neither rotates nor
                     # recovers it) takes the rotated key out (MUTATION rotation_outlives_removal)
-                    sr = self.signed_rotation(self.by[a]) if a is not None and field == "holders" else None
-                    if sr is not None and sr[1] == k and "rotation_outlives_removal" not in MUT:
+                    sr = next((r for r in self.signed_rotations(self.by[a]) if r[1] == k), None) \
+                        if a is not None and field == "holders" else None
+                    if sr is not None and "rotation_outlives_removal" not in MUT:
                         for r in self._removals(t2, sr[0], field):
                             q = self.by[r]
                             if q.get("recovers") is None and not self.rotates_holder(q, sr[0]) and r not in self.past(a):

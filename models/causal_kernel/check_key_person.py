@@ -969,6 +969,46 @@ PERSON_KEYS_CASES += [
 # before (its voice's live key; the room's count over the voices unchanged: the mark is read on the add only).
 VAG = dict(found("VA", "a1", "key"), identity=("agent",))
 VAGW = dict(found("VW", "w1", "key"), identity=("agent",))      # the room's second voice, an agent's
+
+# 0.6 (lane G; persist's private-room question, found by the Server's test): in a private room the audience holds ROOM
+# keys. A room key maps through the ONE persons reading (Persons::voice, person_keys) to its VOICE (the identity reference
+# of its first room key, CC 3.1.3.2), read from the rows: its seat in the voice's roster (scope `key`). Not to the
+# PERSON behind the voice: "the statement that a voice is a given person's is the binding. It is never a row" (CC 3.1.3.2,
+# "The binding"), and a key record's `author` is the voice, so no row names the person and no reading may. receives then
+# says yes for a room key of the voice, and for a node room key a room key of the voice owns in the room (an in-room
+# owner-binding, a row); a node's own key, a device's node key, is in no row of the room's, so it is no one's.
+# The world: V (v1, v2, v3; v3 evicted), the agent voice VA (a1) with a node room key nra it owns, the voice VW (w1),
+# a node room key nr2 owned by v2, one owned by the evicted v3, and a stranger x9.
+RCV_WORLDS += [
+    ("a private room: voices of room keys, an agent's voice, in-room owned node keys",
+     VR("key") + [VE3("key"), VW, VAG, bind("nbr2", "nr2", "v2"), bind("nbr3", "nr3", "v3"), bind("nbra", "nra", "a1")]),
+    ("a private room whose voice evicted its first room key",
+     VR("key") + [VE1("key"), bind("nbr2", "nr2", "v2"), bind("nbr1", "nr1", "v1")]),
+]
+RW = len(RCV_WORLDS) - 2
+RCV_CASES += [
+    ("a room key of a voice receives for another room key of its voice", RW, ["v1"], "v2", True),
+    ("and for the voice's first key", RW, ["v2"], "v1", True),
+    ("a node room key a room key owns receives for the voice's other room key", RW, ["v1"], "nr2", True),
+    ("and for the owner's own room key", RW, ["v2"], "nr2", True),
+    ("a room key whose seat in its voice ended is no key of the voice: the voice's key does not reach it", RW, ["v1"], "v3",
+     False),
+    ("and it does not reach the voice's key", RW, ["v3"], "v1", False),
+    ("but it reaches itself", RW, ["v3"], "v3", True),
+    ("a node room key owned by the ended room key reaches neither the voice's keys", RW, ["v1", "v2"], "nr3", False),
+    ("an agent's room key is its own person: its node room key receives for it", RW, ["a1"], "nra", True),
+    ("and no person's room key reaches the agent's", RW, ["v1", "w1"], "a1", False),
+    ("another voice's room key does not reach this voice", RW, ["w1"], "v1", False),
+    ("and not its owned node key", RW, ["w1"], "nr2", False),
+    ("a stranger key receives for no voice", RW, ["v1", "v2", "w1", "a1"], "x9", False),
+    ("a device node key no row of the room names: no link to the person behind a voice (the binding is no row)", RW,
+     ["v1", "v2", "v3"], "dev1", False),
+    ("a voice's evicted FIRST room key is no voice's: the others do not reach it", RW + 1, ["v2", "v3"], "v1", False),
+    ("and it does not reach the others", RW + 1, ["v1"], "v2", False),
+    ("the node room key it owns reaches no key of the voice", RW + 1, ["v2", "v3"], "nr1", False),
+    ("the voice's other room keys still reach each other", RW + 1, ["v3"], "v2", True),
+    ("and the node room key owned by one of them", RW + 1, ["v3"], "nr2", True),
+]
 COUNT_CASES += [
     ("0.5.2 an agent's voice adds a second room key: nothing", [VAG, add("aa2", "VA", "a2", ("a1",), ("VA",), "key")],
      "aa2", False),
@@ -1087,7 +1127,7 @@ PLANTS = ("person_evict_unread", "person_first", "person_any_kind", "person_end_
           "rebinding_unread", "landed_eviction_unread", "landed_add_unread",
           "self_founding_family", "mutual_evictions_land", "rival_line_unread", "line_order_unread",
           "claimed_cosigner_counted", "seat_voice_counted", "line_key_end_unread", "agent_by_seat_only", "person_key_lane_unread",
-          "registered_by_past", "voice_founder_unread", "voice_key_reseats", "agent_voice_adds", "agent_voice_counted", "agent_founds_alone") + RCV_PLANTS + LIVE_OWNER_PLANTS
+          "registered_by_past", "voice_founder_unread", "voice_key_reseats", "agent_voice_adds", "agent_voice_counted", "agent_founds_alone", "room_key_no_person") + RCV_PLANTS + LIVE_OWNER_PLANTS
 KE_PLANTS = ("person_key_lane_unread",)   # planted in key_end: a key's one set of ends
 
 

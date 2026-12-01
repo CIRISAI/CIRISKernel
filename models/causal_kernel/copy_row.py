@@ -9,13 +9,14 @@ route(row, party, link, W) -> (outcome, reads). `party` is "me" or ("peer", key)
     offer                send the row to the peer
     serve                send the file's bytes (Q14, pending: an answer of its own, apart from offer)
     park:X               hold it until row X arrives
-    withdrawn:BY:RULE    a withdrawal in force retracts it (BY, the rule of CC 2.4.1.1)
-    taken_down:ID        a takedown notice in force (the least id)
+    withdrawn:BY=RULE,.. every withdrawal in force retracts it, with the rule of CC 2.4.1.1, sorted by id (none picked)
+    taken_down:ID,..     every takedown notice in force, sorted (none picked)
     lapsed               it has lapsed
     unplaced:TOKEN       no placement (the audience refusal's token, or "undecided")
     not_audience         the party is not in its audience (nor is it required, for me)
     no_consent           a replication-class row has no grant to the peer (Q15, pending)
-    refused_bulk_on_shaped   a file of more than 64 KiB on a shaped-only link (CC 5.4.3)
+    refused_too_large    a file of more than 64 KiB on a shaped-only link (CC 5.4.3; planes.Refusal::TooLarge)
+    refused_shaped_frame_limit  another row of more than 64 KiB and 64 bytes there (Edge's limit; ShapedFrameLimit)
 The gates, the first that fires deciding: gone (withdrawn, taken down, lapsed; a withdrawal that waits parks) ->
 a row it names not held (park) -> placement -> me: audience or required, else not_audience; a peer: audience (an
 attributed link: audience.receives over the peer's live owner; any other link: a stranger, only the stranger set
@@ -25,7 +26,7 @@ STRANGER, or what the caller marks public, that the audience holds) -> the plane
 The link (`link`, Edge's facts, never derived): attributed (a node key or None), key_matches_row, announced (read by
 nothing in 0.6: the relay tier's), shaping ("none" | "offering" | "shaped_only"), wants ("row" | "bytes"), size.
 The readings (`W`, a dict, every key optional): roster {room: members}, persons {key: person}, owners {node: owner},
-at_head {room: members at a row's own head}, withdrawn {id: (by, rule)}, withdraw_wait {id: row to wait on},
+at_head {room: members at a row's own head}, withdrawn {id: [(by, rule), ...]}, withdraw_wait {id: row to wait on},
 taken_down {id: [notices]}, lapsed [ids], lacks {id: row to wait on}, trusted [keys], named_by_trusted [ids],
 required [ids], stranger_public [ids], replicated [ids], grants {(peer, id): grant id}, me.
 
@@ -41,7 +42,8 @@ seats {key: binding row}.
 Planted breaks (MUT), each must change a case of check_copy.py:
     withdrawn_unread       a withdrawal is not read
     takedown_unread        a takedown is not read
-    takedown_greatest      the greatest takedown id is named, not the least
+    takedown_first         one takedown is named (the first listed), not all
+    withdrawn_first        one withdrawal is named (the first listed), not all
     lapsed_unread          a lapse is not read
     wait_unread            a row that lacks a name is not parked
     withdraw_wait_unread   a withdrawal that waits is read as none
@@ -62,6 +64,7 @@ Planted breaks (MUT), each must change a case of check_copy.py:
     reads_room_unread      the room read for a roster is not read
     reads_key_unread       the peer's key is not read
     between_room_unread    a shared room is not read
+    between_room_first     one shared room is named, not all
     between_member_only    a room both receive only through a person counts for neither
     between_seat_unread    a serve seat is no standing
     between_contact         a contact is produced
@@ -76,7 +79,6 @@ import audience as AU  # noqa: E402
 
 MUT = set()
 EVERYONE = AU.EVERYONE
-FILE_FAMILY = "file:{version}"
 MAX_FILE = 65536
 STRANGER = ("key:record", "key:revocation", "identity:occurrence", "identity:occurrence_revocation",
             "accord:invoke:constitutional:{halt_id}", "accord:invoke:drill:{drill_id}",
@@ -117,8 +119,9 @@ def route(row, party, lk, W):
         rid = row["id"]
         wd = (W.get("withdrawn") or {}).get(rid)
         if wd is not None and "withdrawn_unread" not in MUT:
-            ids.add(wd[0])
-            return "withdrawn:%s:%d" % (wd[0], wd[1])
+            ids.update(b for b, _ in wd)
+            wd = wd[:1] if "withdrawn_first" in MUT else wd
+            return "withdrawn:" + ",".join("%s=%d" % (b, r) for b, r in sorted(wd))
         ww = (W.get("withdraw_wait") or {}).get(rid)
         if ww is not None and "withdraw_wait_unread" not in MUT:
             ids.add(ww)
@@ -126,7 +129,7 @@ def route(row, party, lk, W):
         tds = (W.get("taken_down") or {}).get(rid) or []
         if tds and "takedown_unread" not in MUT:
             ids.update(tds)
-            return "taken_down:%s" % (max(tds) if "takedown_greatest" in MUT else min(tds))
+            return "taken_down:" + ",".join(sorted(tds[:1] if "takedown_first" in MUT else tds))
         if rid in (W.get("lapsed") or ()) and "lapsed_unread" not in MUT:
             return "lapsed"
         return None
@@ -192,10 +195,14 @@ def route(row, party, lk, W):
     if not ok:
         return out("not_audience")
     big = lk["size"] > MAX_FILE
-    if lk["shaping"] == "shaped_only" and big and "plane_unread" not in MUT:
-        return out("refused_bulk_on_shaped")
+    is_file = row["family"].startswith("file:")
+    if lk["shaping"] == "shaped_only" and "plane_unread" not in MUT:
+        if big and is_file:
+            return out("refused_too_large")
+        if lk["size"] > MAX_FILE + 64:
+            return out("refused_shaped_frame_limit")
     if lk["shaping"] == "offering" and big and "plane_offering" in MUT:
-        return out("refused_bulk_on_shaped")
+        return out("refused_too_large")
     if attributed or "stranger_consent" in MUT:
         if row["id"] in (W.get("replicated") or ()) and "consent_unread" not in MUT:
             g = (W.get("grants") or {}).get((peer, row["id"]))
@@ -203,7 +210,7 @@ def route(row, party, lk, W):
                 return out("no_consent")
             ids.add(g)
     if lk["wants"] == "bytes" and "serve_unread" not in MUT and \
-            (AU.family_of(row["family"]) == FILE_FAMILY or "serve_any_family" in MUT):
+            (is_file or "serve_any_family" in MUT):
         return out("serve")
     return out("offer")
 
@@ -228,6 +235,7 @@ def between(t, a, b):
         return o
 
     rooms = sorted(set((t.get("rooms") or {}).get(a, ())) | set((t.get("rooms") or {}).get(b, ())))
+    shared = []
     for room in rooms:
         ids.add(room)
         seen.append(room)
@@ -237,13 +245,16 @@ def between(t, a, b):
         else:
             both = AU.receives(aud, a, person, owner_of(a)) and AU.receives(aud, b, person, owner_of(b))
         if both and "between_room_unread" not in MUT:
-            return ("shared_room", room), {"ids": sorted(ids), "keys": sorted(keys)}
+            shared.append(room)
+    if shared:
+        return ("shared_room", sorted(shared[:1] if "between_room_first" in MUT else shared)), \
+            {"ids": sorted(ids), "keys": sorted(keys)}
     seats = t.get("seats") or {}
     if "between_seat_unread" not in MUT:
-        for k in (a, b):
-            if seats.get(k) is not None:
-                ids.add(seats[k])
-                return ("seat", seats[k]), {"ids": sorted(ids), "keys": sorted(keys)}
+        have = sorted({seats[k] for k in (a, b) if seats.get(k) is not None})
+        ids.update(have)
+        if have:
+            return ("seat", have), {"ids": sorted(ids), "keys": sorted(keys)}
     if "between_contact" in MUT and (t.get("contacts") or {}).get((a, b)):
         return ("contact", t["contacts"][(a, b)]), {"ids": sorted(ids), "keys": sorted(keys)}
     return ("stranger",), {"ids": sorted(ids), "keys": sorted(keys)}

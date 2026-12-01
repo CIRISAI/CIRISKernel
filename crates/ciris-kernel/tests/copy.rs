@@ -8,10 +8,11 @@
 mod common;
 use ciris_kernel::audience::{AudienceRow, Joins, PersonsOf};
 use ciris_kernel::copy::{
-    between, owner_confers_reads, route, withdrawn_by, Gone, LinkFacts, LinkShaping, Party, Readings, Reason, Route,
-    Sending, Standing, Ties, Want,
+    between, owner_confers_reads, route, withdrawn_by, Gone, LinkFacts, Party, Readings, Reason, Route, Sending,
+    Standing, Ties, Want,
 };
 use ciris_kernel::layers::{conclude, kept};
+use ciris_kernel::planes::LinkShaping;
 use ciris_kernel::seat::owner_confers;
 use ciris_kernel::withdraws::{Parties, WithdrawRow};
 use ciris_kernel::Wait;
@@ -87,8 +88,13 @@ fn set(j: Option<&J>) -> BTreeSet<String> {
 fn render(r: &Route<String>) -> String {
     match r {
         Route::Park(Wait(x)) => format!("park:{x}"),
-        Route::Discard(Reason::Withdrawn(Gone { by, rule })) => format!("withdrawn:{by}:{rule}"),
-        Route::Discard(Reason::TakenDown(t)) => format!("taken_down:{t}"),
+        Route::Discard(Reason::Withdrawn(Gone { by })) => {
+            let v: Vec<String> = by.iter().map(|(b, r)| format!("{b}={r}")).collect();
+            format!("withdrawn:{}", v.join(","))
+        }
+        Route::Discard(Reason::TakenDown(t)) => {
+            format!("taken_down:{}", t.iter().cloned().collect::<Vec<_>>().join(","))
+        }
         Route::Discard(Reason::Unplaced(w)) => format!("unplaced:{w}"),
         other => other.word().to_string(),
     }
@@ -122,10 +128,13 @@ fn what_a_node_does_with_a_row() {
         let persons = strmap(w.get("persons"));
         let owners = strmap(w.get("owners"));
         let at_head = listmap(w.get("at_head"));
-        let withdrawn: BTreeMap<String, (String, u8)> = w
+        let withdrawn: BTreeMap<String, BTreeMap<String, u8>> = w
             .get("withdrawn")
             .map(|o| {
-                o.obj().iter().map(|(k, v)| (k.clone(), (v.arr()[0].s().to_string(), v.arr()[1].i() as u8))).collect()
+                let pairs = |v: &J| -> BTreeMap<String, u8> {
+                    v.arr().iter().map(|p| (p.arr()[0].s().to_string(), p.arr()[1].i() as u8)).collect()
+                };
+                o.obj().iter().map(|(k, v)| (k.clone(), pairs(v))).collect()
             })
             .unwrap_or_default();
         let withdraw_wait = strmap(w.get("withdraw_wait"));
@@ -156,7 +165,7 @@ fn what_a_node_does_with_a_row() {
         let joins = Joins { history: &history, at_head: &head };
         let owner_of = |k: &String| owners.get(k).cloned();
         let wd = |i: &String| match (withdrawn.get(i), withdraw_wait.get(i)) {
-            (Some((by, rule)), _) => Ok(Some(Gone { by: by.clone(), rule: *rule })),
+            (Some(by), _) => Ok(Some(Gone { by: by.clone() })),
             (None, Some(x)) => Err(Wait(x.clone())),
             (None, None) => Ok(None),
         };
@@ -240,17 +249,19 @@ fn the_standing_between_two_keys() {
         let (a, b) = (case.at("a").s().to_string(), case.at("b").s().to_string());
         let (got, reads) = between(&ties, &a, &b);
         let got = match &got {
-            Standing::SharedRoom(r) => vec!["shared_room".to_string(), r.clone()],
-            Standing::Contact(c) => vec!["contact".to_string(), c.clone()],
-            Standing::Seat(s) => vec!["seat".to_string(), s.clone()],
-            Standing::Stranger => vec!["stranger".to_string()],
+            Standing::SharedRoom(r) => ("shared_room", r.iter().cloned().collect::<Vec<_>>()),
+            Standing::Contact(c) => ("contact", vec![c.clone()]),
+            Standing::Seat(s) => ("seat", s.iter().cloned().collect::<Vec<_>>()),
+            Standing::Stranger => ("stranger", vec![]),
         };
         let unread = case.at("ids").strs().iter().filter(|i| !reads.reads_id(i)).count()
             + case.at("keys").strs().iter().filter(|k| !reads.reads_key(k)).count();
         n += 1;
-        if got != case.at("want").strs() || unread != 0 {
+        let w = case.at("want").arr();
+        let want = (w[0].s(), w.get(1).map(|x| x.strs()).unwrap_or_default());
+        if got != want || unread != 0 {
             bad += 1;
-            eprintln!("  {}: crate {got:?}, model {:?}, {unread} unread", case.at("name").s(), case.at("want").strs());
+            eprintln!("  {}: crate {got:?}, model {want:?}, {unread} unread", case.at("name").s());
         }
     }
     report("standing between two node keys (check_copy.py ties)", n, bad);
@@ -347,27 +358,27 @@ fn a_withdrawal_in_force() {
     };
     let cosigned = wrow("t", "a", true, false);
     let plain = wrow("t", "a", false, false);
-    let mut check = |name: &str,
-                     got: Result<Option<Gone<String>>, Wait<String>>,
-                     want: Result<Option<(&str, u8)>, &str>| {
-        let want = want.map(|o| o.map(|(by, rule)| Gone { by: by.to_string(), rule })).map_err(|x| Wait(x.to_string()));
-        n += 1;
-        if got != want {
-            bad += 1;
-            eprintln!("  {name}: got {got:?}, want {want:?}");
-        }
-    };
+    let mut check =
+        |name: &str, got: Result<Option<Gone<String>>, Wait<String>>, want: Result<Option<Vec<(&str, u8)>>, &str>| {
+            let want = want
+                .map(|o| o.map(|v| Gone { by: v.into_iter().map(|(b, r)| (b.to_string(), r)).collect() }))
+                .map_err(|x| Wait(x.to_string()));
+            n += 1;
+            if got != want {
+                bad += 1;
+                eprintln!("  {name}: got {got:?}, want {want:?}");
+            }
+        };
     let quorum = [wrow("w2", "q", false, true), wrow("w1", "q", false, true)];
-    check("the lowest id of those admitted", withdrawn_by(&cosigned, &quorum, &in_past, &who), Ok(Some(("w1", 0))));
+    let both = Ok(Some(vec![("w1", 0), ("w2", 0)]));
+    check("every one admitted, one order", withdrawn_by(&cosigned, &quorum, &in_past, &who), both.clone());
+    let swapped = [wrow("w1", "q", false, true), wrow("w2", "q", false, true)];
+    check("every one admitted, the other order", withdrawn_by(&cosigned, &swapped, &in_past, &who), both.clone());
     let lone = [wrow("w3", "q", false, false)];
     check("none admitted", withdrawn_by(&cosigned, &lone, &in_past, &who), Ok(None));
     let delegated = [wrow("w4", "z", false, false)];
     check("a delegation the past cannot place", withdrawn_by(&plain, &delegated, &in_past, &who), Err("d"));
-    check(
-        "an admitted withdrawal wins over a wait",
-        withdrawn_by(&cosigned, &quorum, &in_past, &who),
-        Ok(Some(("w1", 0))),
-    );
+    check("an admitted withdrawal wins over a wait", withdrawn_by(&cosigned, &quorum, &in_past, &who), both);
     report("a withdrawal in force against a row (copy::withdrawn_by, hand-written cases)", n, bad);
     assert_eq!(bad, 0);
 }

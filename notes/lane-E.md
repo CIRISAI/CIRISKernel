@@ -38,8 +38,9 @@
 - `route::in_force`: `pinned` is now an `Option<Pin<&Id>>`. Present a `transport:canonical_rebind` of the seat as a
   `RouteRow` with `kind() == Kind::Rebind` and `of()` the seat key (it may be held or not: held is all that is read).
 - `Root::pinned(rd, seat_node_key, cited_binding_id, &[(rebind_id, refs.head, signers)], &renames, &past)`:
-  `Result<Pin<Id>, Wait<Id>>`. `renames(bundle_id)` is the store's reading of whether that bundle names new
-  `transit_xwing_pubkey`/`onion_hop_xwing_pubkey` for the seat (the crate sees no transit key). `past` is the usual
+  `Result<Pin<Id>, Wait<Id>>`. `renames(bundle_id)` is persist's reading (byte equality of the bundle's transit and onion-hop public
+  keys for the seat against those of the route row in force, as `genesis_pair()` is presented; the crate sees no
+  transit key). `past` is the usual
   `Past` over the re-bind ids. Note the argument order: `renames` before `past`. Then
   `in_force(rows, key, key_state, Some(pin.as_ref()), &past)`.
 - `Root::rebind_counts(&head, &signers, &rd) -> Result<(), Reason>` reasons: `genesis_bundle_not_anchored`,
@@ -52,12 +53,44 @@
 - **Reader with an anchor.** With several bundles and no `ReaderAcks`, `Root::heads` returns the reader's anchor, so
   persist builds `Reader { anchor, thumbs, acks: vec![], after: None }` from its trust edge and never passes no
   Reader.
-- **Planes.** `planes::plane(family, whole_size)` is the plane between two offering nodes; `plane_for(.., shaped_only)`
-  where one end asks for shaping. I gave it its own module `planes.rs` (not `tables.rs`): `tables.rs` reads the acts
-  and policy tables into the seat law, other lanes edit it, and these are two constants and one classification of the
-  transport tier. The brief's signature lacks `shaped_only`; CC 5.4.3 has chat and files ride a shaped link when one
-  end is shaped-only, so the two-argument form answers only the offering-pair case. FEED_CLASSES (a serving order) is
-  Edge's own and is not taken.
+- **Planes (follow-ups 1 and 3).** One function, `planes::plane(family, whole_size, link: LinkShaping) ->
+  Result<Plane, Refusal>`. Edge supplies `LinkShaping { None, Offering, ShapedOnly }` per link (`ShapedOnly`: either
+  end is shaped-only). `None`: one link, `Plane::Single`. `Offering`: a row of a `BULK_FAMILIES` family, or anything
+  over 64 KiB, is `Plane::Bulk` (the unshaped link); every other row (identity, consent, accord) is `Plane::Row`.
+  `ShapedOnly`: everything is `Row`, a `stream:head` row included (a shaped-only member must still hold it), except:
+  `Refusal::TooLarge` is the TEXT's rule (CC 5.4.3, "more than 64 KiB by the file's whole size", "This file is too
+  large to access over shaped links") and applies only to the file families (`file:{version}`) and to a byte fetch,
+  which is asked under the family of what is fetched with its declared size; any other row over
+  `SHAPED_ROW_MAX_BYTES` (64 KiB and 64 bytes) is `Refusal::ShapedFrameLimit`, Edge's transport limit and NOT the
+  text's rule, which says nothing of a non-file row over the bound. I read "over the bound" for the second as Edge's
+  stated 64 KiB + 64 bytes, so a row of 64 KiB + 1 to 64 bytes still crosses. There is no `NoStream` refusal: "no call, no stream" on a shaped-only link is live media, which Edge
+  refuses before asking, and a stream's bytes, fetched by digest or stream id, whose declared size is the
+  `whole_size` asked; I did not add a separate `Moving` input, the bound applies to the size given. `whole_size` is
+  the statement's length for a row and the declared size for a byte fetch.
+- **`BULK_FAMILIES` and `bulk_family`.** The one explicit list of the families that cross the unshaped link between two
+  offering nodes, from the family registry (CC 3.1.1 and CC 3.1.3): `chat:*` (CC 5.4.3; CC 3.3.11), `file:{version}` (wire
+  `file:v1`; CC 5.4.3; CC 3.3.13), `stream:head` and `delivery_ack:{stream_id}` as shipped (Edge's File class). CC 5.4.3 is cited for
+  `chat:*` and `file:{version}` ("every other pair's chat and bulk cross one direct unshaped link"); for the last two
+  the text is silent. The list stands for 0.6.
+  Persist should read `BULK_FAMILIES` / `bulk_family` for the plane rule rather than keep its own copy; its
+  `FEED_CLASSES` stays a serving order of its own. Edge retires `mesh::wire::shaper::plane_of`. Own module
+  `planes.rs`, not `tables.rs` (other lanes edit it).
+- **`renames` (follow-up).** The source is persist, not Edge: byte equality of two public key fields in decoded
+  payloads (the bundle's `transit_xwing_pubkey`/`onion_hop_xwing_pubkey` for the seat against those of the route row
+  in force), presented like `RouteRow::genesis_pair()`. The crate does no comparison.
+- **`RootBundle::rotates` is a set (second follow-up; API break).** `fn rotates(&self) -> &[(Key, Key)]`, default
+  empty (it was `Option<(&Key, &Key)>`). CC 2.6.1.11, "Which key a later bundle seats", says a later bundle may seat
+  "a holder" at a new key where that holder's statement under its current key counts, so a bundle may rotate several
+  holders; nothing forbids it. Each pair is read alone (`signed_rotations`): the old key must sign the bundle and the
+  pair must have the shape of a rotation; a malformed pair links no keys and the others still count. Everything that
+  read the one pair iterates the set: the owner map, the keys left, `rotates_holder`, the holder identity (`holder_at`,
+  `majority`, so `grant_row`), the double-signer reading and the fold's rotated-key rule. Persist and Verify present
+  a set. No existing answer moves (`check_root.py`: 234 cases, 92 of 92 plants). New cases: two holders rotated in one
+  bundle; one well-formed pair beside a malformed one. New plants: `rotation_first_only` (model and crate),
+  `rotation_all_or_none` (model). `root.json` carries `rotates` per bundle as a list of `[old, new]` (it did, as one
+  pair or null; now always a list), and `root_reader.json` now carries it too (`tools/kernel_fixtures.py` writes both
+  from `check_root.py`: `fixture()` and `reader_vectors()`). WIRE_MAP gap G43 (`RootBundle::holders`/`rotates`) and the
+  `rotates` row are updated.
 
 ## Plane rows read (CC 5.4.3)
 
