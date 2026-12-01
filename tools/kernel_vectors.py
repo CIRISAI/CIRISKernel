@@ -1748,7 +1748,8 @@ def ps_forward(rows):
             p = {"group_kind": "community", "group": {"$group": gname}, "name": gname, "version": 1,
                  "members": {"$set": [{"key": ident(k), "joined_at": ms(at)} for k in sorted(r["to"])]},
                  "founded_at": ms(at), "nonce": NONCE,
-                 "consensus_protocol": r.get("consensus_protocol", ST.DEFAULT_PROTOCOL), "asserted_at": ms(at)}
+                 "consensus_protocol": r.get("consensus_protocol", ST.DEFAULT_PROTOCOL), "asserted_at": ms(at),
+                 "cohort_scope": "community", "community_id": {"$group": gname}}
             w = {"row_type": "scores", "family": "group:roster", "sub": {"$group": gname}, "authorship": "counted",
                  "payload": p}
             if names:

@@ -39,8 +39,9 @@
 //!   producer: its signer, and the person its signer counts as ([`PersonsOf::voice`], 0.5.4), are not held to it
 //!   (CC 2.1: a targeted row "names its own producer in `attested_key_id` and the party it is about in
 //!   `subject_key_ids`"; ruled 2026-11-30), so a room key's own record is placed in its room. The keys a seat offer
-//!   or unseat over the room seats or removes ([`seats_of`], derived from the row, never stated) are always within
-//!   its audience, ahead of that rule: a pending admission names its joiner, a removal its removed key. The roster
+//!   or unseat over the room seats or removes, and the invitee a membership proposal over it names ([`seats_of`],
+//!   derived from the row, never stated) are always within its audience, ahead of that rule: a pending admission
+//!   names its joiner, a proposal its invitee, a removal its removed key. The roster
 //!   is the roster as it stands (CC 5.2:
 //!   a member removed later is owed nothing further; one admitted later is owed the older rows too, sealed by keys
 //!   it lacks: see below). Commons: everyone. Addressed: the keys it names.
@@ -320,6 +321,9 @@ pub enum SeatAct {
     Offer,
     /// An unseat: its `to` are removed.
     Unseat,
+    /// A membership proposal over the room: its `to` is the invitee, named within the audience and owed the row (the
+    /// members co-sign the widening that cites it, the joiner accepts it); it seats nobody.
+    Propose,
 }
 
 /// A row as this module reads it. The caller has verified and decoded it.
@@ -485,8 +489,8 @@ pub fn family_of(name: &str) -> Option<&'static (&'static str, FamilyPlacement)>
     }
 }
 
-/// The keys a seat offer or unseat over the row's own room seats or removes (its `to`): derived from the row, never
-/// stated by the caller. Only a row of a seat family ([`SEAT_FAMILIES`]: one whose seats a body confers) seats
+/// The keys a seat offer or unseat over the row's own room seats or removes, or a membership proposal over it
+/// invites (its `to`): derived from the row, never stated by the caller. Only a row of a seat family ([`SEAT_FAMILIES`]: one whose seats a body confers) seats
 /// anyone, so a content row cannot use `to` to pass `named_within`. Empty on every other row.
 pub fn seats_of<R: AudienceRow>(r: &R) -> &[R::Key] {
     let seat_family = family_of(r.family()).is_some_and(|f| SEAT_FAMILIES.contains(&f.0));

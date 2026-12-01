@@ -1,5 +1,11 @@
 # Changelog — ciris-kernel
 
+## [0.6.3]
+
+- **Fixed: a membership proposal names its invitee within its audience** (`SeatAct::Propose`). Persist found it on `persons.device_speaks_for_person`: `audience::place` refused a `membership:proposal:v1` row with `NamedOutsideAudience` while the widening that admits its invitee was pending, because `seats_of` read only offers and unseats. Members must hold the proposal to co-sign the widening that cites it (CC 3.1.3.2), and the joiner to accept it. It seats nobody; the seat-family and own-room conditions are those of an offer.
+- **Breaking (minor): `SeatAct` gains a variant** (`Propose`); an adapter matching it exhaustively adds the arm.
+- **Vectors: `persons.device_speaks_for_person`'s founding roster states `cohort_scope`** (required, CC 2.1); no answer moves.
+
 ## [0.6.2]
 
 **What 0.6.2 is.** A vectors-only point release: no crate code changes. Constitution pin `v1.0-rc23-pre7`.

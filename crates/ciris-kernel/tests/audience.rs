@@ -119,6 +119,7 @@ fn arow(j: &J) -> ARow {
         seat: match j.get("kind").and_then(|v| v.opt_s()).as_deref() {
             Some("offer") => Some(SeatAct::Offer),
             Some("unseat") => Some(SeatAct::Unseat),
+            Some("proposal") => Some(SeatAct::Propose),
             _ => None,
         },
         obj: j.get("obj").and_then(|v| v.opt_s()),

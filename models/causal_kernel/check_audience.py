@@ -71,7 +71,7 @@ SCOPES = (("self", None), ("family", "r1"), ("community", "r1"), ("federation", 
 
 def row(i, family, scope, signer="a", room=None, named=(), names=(), concluded=True, kind=None, obj=None, to=(),
         history=None, seats=(), key_room=None, bundle_cited=False):
-    """A row. `kind` "offer" or "unseat", with `obj` and `to`, makes it a seat row: the keys it seats or removes
+    """A row. `kind` "offer", "unseat" or "proposal", with `obj` and `to`, makes it a seat row: the keys it seats or removes
     are derived from it (audience.seats_of), never stated."""
     r = {"id": i, "family": family, "scope": scope, "signer": signer, "room": room, "named": list(named),
          "names": list(names), "concluded": concluded}
@@ -169,6 +169,19 @@ CASES = [
      "seats no key into a room's audience, so z is held to named_within (review r83, case o)",
      [row("o", "identity:occurrence", "community", room="r1", named=["z"], kind="offer", obj="r1", to=["z"])],
      {"o": REF("named_outside_audience")}),
+    ("proposal_names_invitee", "a membership proposal over r1 by a member, to z (not a member at its head): the "
+     "widening that admits z is pending, yet the members must hold the proposal to co-sign and z to accept, so z "
+     "is within its audience",
+     [row("pp", "membership:proposal:v1", "community", room="r1", named=["z"], kind="proposal", obj="r1", to=["z"])],
+     {"pp": P("targeted_room", ROOM + ["z"])}),
+    ("proposal_only_a_seat_family", "a proposal shaped row in a chat family names z: chat is no seat family, so z "
+     "is held to named_within and the row is refused",
+     [row("pq", "chat:general", "community", room="r1", named=["z"], kind="proposal", obj="r1", to=["z"])],
+     {"pq": REF("named_outside_audience")}),
+    ("proposal_over_another_room", "a proposal over r2 placed in r1 names z: not over its own room, so z is held "
+     "to named_within and the row is refused",
+     [row("pr", "membership:proposal:v1", "community", room="r1", named=["z"], kind="proposal", obj="r2", to=["z"])],
+     {"pr": REF("named_outside_audience")}),
     ("seats_only_a_seat_family", "a chat row shaped as an offer over its room names j in `to`: chat is no seat "
      "family, so j is held to named_within and the row is refused (review r82, 5d)",
      [row("v", "chat:general", "community", room="r1", named=["j"], kind="offer", obj="r1", to=["j"])],
@@ -556,7 +569,7 @@ PLANTS = [(("undecided_defaulted",), "undecided"), (("pinned_unread",), "pinned_
           (("key_grant_carried",), "key_grant_never_carried"),
           (("match_first",), "table"), (("seats_not_within",), "admission_names_joiner"),
           (("seats_any_obj",), "seats"), (("duty_seats_outsider",), "duty_seat_outsider_refused"),
-          (("seats_any_family",), "seats_only_a_seat_family"),
+          (("seats_any_family",), "seats_only_a_seat_family"), (("proposal_not_named",), "proposal_names_invitee"),
           (("seats_person_level",), "seats_not_person_level"),
           (("named_within_current",), "named_at_own_head"),
           (("history_unread",), "history"), (("word_read",), "history"),
