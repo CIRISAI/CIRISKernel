@@ -770,9 +770,41 @@ def family_check(c):
                 assert "valid_until" in w["payload"], "%s: a node or agent record states no end" % label
 
 
-def founding_agrees(c):
+def revocation_shape(c, by_past=(), revoke_all=()):
+    """A key:revocation's `revoked_after` is its meaning on the wire (CC 2.4.1.1: a claim signed by K is valid iff its
+    `asserted_at` precedes K.revoked_after; ABSENT is revoke-all, voiding every signature of the key, those in its past
+    included). So no revocation may leave it to chance:
+      - one with no `revoked_after` must be named in `revoke_all` (the case means to void everything);
+      - one in `by_past` (the model's own end is an end by PAST, a seat-lane unseat) states `revoked_after` and its own
+        `asserted_at` equal and above every instant of a row in its past that the key signed, and above zero: a
+        revocation at 0 beside rows at 0 (or none stated) is the wipe, never a by-past end."""
+    for label, w in c["rows"].items():
+        if w["family"] != "key:revocation":
+            continue
+        p = w["payload"]
+        if "revoked_after" not in p:
+            assert label in revoke_all, \
+                "%s: a key:revocation with no revoked_after is revoke-all on the wire, and the case does not say so" % label
+            continue
+        assert label not in revoke_all, "%s: named revoke-all, and states revoked_after" % label
+        if label not in by_past:
+            continue
+        k = subk(w)
+        ra = p["revoked_after"]["$ms"]
+        assert ra == p["asserted_at"]["$ms"] and ra > 0, \
+            "%s: a by-past revocation's revoked_after must be its own asserted_at, and not zero (is %d)" % (label, ra)
+        for x in neutral_past(c, label):
+            if any(st["of"] == x and st["key"] == k for st in c["statements"]):
+                at = c["rows"][x]["payload"]["asserted_at"]["$ms"]
+                assert at < ra, "%s: its past row %s, signed by the key at %d, is not before revoked_after %d" % (
+                    label, x, at, ra)
+
+
+def founding_agrees(c, by_past=(), revoke_all=()):
     """For every group: the placement's founding inputs equal its first group:roster version's members of the same
-    names, founded_at included; and every object's iat is floor(asserted_at / 1000)."""
+    names, founded_at included; every object's iat is floor(asserted_at / 1000); and every key:revocation has a
+    shape that says what the case means (revocation_shape)."""
+    revocation_shape(c, by_past, revoke_all)
     firsts = placement_of(c["rows"])["groups"]
     assert set(firsts) == set(c["placement"]["groups"]), "the placement's groups are not the first versions'"
     for g, f in c["placement"]["groups"].items():
@@ -1412,6 +1444,7 @@ PS_CASES = [
     (27, "persons.revocation_not_in_past", "CASES", "the key's revocation not in the row's past"),
     (75, "persons.keys_two_devices_one_evicted", "PERSON_KEYS_CASES", "a person with two live devices and one evicted: its genesis key and the two"),
     (75, "persons.keys_device_revoked", "PERSON_KEYS_CASES", "a device that revoked itself is no live key"),
+    (75, "persons.keys_device_revoked_all", "BUILT", "device_revoked_all"),
     (75, "persons.keys_genesis_revoked", "PERSON_KEYS_CASES", "a person whose genesis key revoked itself has no live key"),
     (76, "persons.keys_agent_key", "BUILT", "agent_key"),
     (77, "persons.occurrence_of_itself", "BUILT", "occurrence_of_itself"),
@@ -1438,6 +1471,11 @@ def ps_world(M, lst, name):
         return base + [dict(CK.row("kg", "note", "v2", (ROOM, "av2")), grant=True, to=("w1",), head=(ROOM,))], \
             "person_keys", "v1", \
             ["v1", "v2"]
+    if lst == "BUILT" and name == "device_revoked_all":
+        # the case of "a device that revoked itself is no live key" with brv written with NO revoked_after: revoke-all
+        # (CC 2.4.1.1), voiding p1b's statement on a1c too. The model's unseat is an end by past, so this world is
+        # answered by the key-view model (ps_keyview_keys), which reads the same row as the key's revoke-all
+        return M.PKW + [M.BREC, dict(M.BRV, revoke_all=True)], "person_keys", "p1", None
     if lst == "BUILT" and name == "agent_key":
         # an agent's key added to p1's roster by its count, its own record registering an agent: none of p1's keys
         aag = M.add("aag", "S1", "ag", ("p1", "p1b"), ("a1c",))
@@ -1477,10 +1515,39 @@ def ps_persons(rows):
     return ks, gs
 
 
+def ps_keyview_keys(rows, k, gs):
+    """person_keys read by the key-view model (check_key_view.py: key_end counts_by, the voices step of every count),
+    for a world holding a revoke-all key revocation. Each such row (`revoke_all`, a seat-lane unseat that ends the key
+    by past) is also the key lane's `revoke` with `ra` 0: no instant is before it, so every signature of the key is
+    void, those in its past included (the wire's absent `revoked_after`). Every seat row is given an instant after
+    zero (its place in the order), as the wire's `asserted_at` does. Both the world's rows and the presented rows are
+    read here, so the back-check compares the model with itself over two presentations of one world."""
+    V = importlib.import_module("check_key_view")
+    KE, EW, CKM = V.KE, V.EW, V.CK
+    seat = [dict(r, at=i + 1) if "at" not in r else r for i, r in enumerate(rows)]
+    keyrows = [KE.revoke(r["id"] + "#key", r["signer"], 0, names=tuple(r.get("names", ())))
+               for r in rows if r.get("revoke_all")]
+    KS, roster, final = V.plain(seat, keyrows, V.RULE)
+    ST.KEY_VIEW.append(lambda rid, kk: KE.counts_by(KS, rid, kk, None, final, roster))
+    try:
+        for m in ("_READER_MEMO", "_VOID_MEMO", "_EMEMO", "_SEATS_OF"):
+            getattr(ST, m).clear()
+        S = CKM.concluded(CKM.kept(list(EW.opened(seat))), V.RULE)
+        return {"person_keys": sorted(ST.person_keys(S, k)), "all": {g: sorted(ST.person_keys(S, g)) for g in gs}}
+    finally:
+        ST.KEY_VIEW.pop()
+        for m in ("_READER_MEMO", "_VOID_MEMO", "_EMEMO", "_SEATS_OF"):
+            getattr(ST, m).clear()
+
+
 def ps_answer(M, rows, q, k, who):
     """The model's answer: the question's own first, then the person map for every key at the row asked and each
     person's live keys (person_at worlds), and for owner worlds the one owner reading of each bound node."""
     ks, gs = who                          # read from the world's own rows, so both sides ask the same keys
+    if any(r.get("revoke_all") for r in rows):
+        if q != "person_keys":
+            raise SystemExit("kernel_vectors: a revoke-all world is asked person_keys only")
+        return ps_keyview_keys(rows, k, gs)
     if q == "person_at":
         S = M.concluded_set(rows)
         return {"person_at": M.answer(rows, k), "every": {x: M.answer(rows, x) for x in ks},
@@ -1505,9 +1572,17 @@ def ps_answer(M, rows, q, k, who):
 def ps_forward(rows):
     """Wire rows for a persons world. Every key has its own key:record, a row of the case (no minter-supplied
     record): a genesis key's FIRST key:record founds its self roster (the founding row's wire source), so a store
-    sees each one."""
+    sees each one. A running clock gives every row a strictly later `asserted_at` than the one before it, in emission
+    (causal) order, as `forward()`'s `now()` does. A self-ended `registered` unseat is a key:revocation at its own
+    instant, `revoked_after` the same: an end by PAST (the model's unseat), after every row in its past; a row of the
+    model marked `revoke_all` is written with no `revoked_after` (the wire's revoke-all)."""
     by = {r["id"]: r for r in rows}
     out, stmts, keys = {}, [], {}
+    clock = [0]
+
+    def now():
+        clock[0] += 1000
+        return clock[0]
 
     def emit(label, row, voices, kind=None):
         out[label] = row
@@ -1521,7 +1596,7 @@ def ps_forward(rows):
     record = {}
 
     def rec_payload(k, idt, valid=False):
-        p = {"key": {"$cose_key": k}, "identity_type": {"$set": list(idt)}, "asserted_at": ms(0)}
+        p = {"key": {"$cose_key": k}, "identity_type": {"$set": list(idt)}, "asserted_at": ms(now())}
         if valid or set(idt) & {"node", "agent"}:
             p["valid_until"] = ms(SUPPLIED_UNTIL_MS)
         return p
@@ -1585,8 +1660,10 @@ def ps_forward(rows):
             record.setdefault(k, r["id"])
         elif r["kind"] == "unseat" and r.get("scope") == "registered" and r["obj"] == r["signer"] == r["to"][0]:
             k = r["signer"]
+            at = now()
+            p = {"asserted_at": ms(at)} if r.get("revoke_all") else {"revoked_after": ms(at), "asserted_at": ms(at)}
             w = {"row_type": "scores", "family": "key:revocation", "sub": {"$key_ref": k}, "authorship": "authored",
-                 "author": k, "payload": {"asserted_at": ms(0)}}
+                 "author": k, "payload": p}
             if names:
                 w["refs"] = {"trusted_through": refset(names)}
             emit(r["id"], w, (k,))
@@ -1596,7 +1673,7 @@ def ps_forward(rows):
             emit(r["id"], {"row_type": "scores", "family": "identity:occurrence", "sub": {"$key_ref": k}, "authorship": "authored",
                            "author": person,
                            "payload": {"identity_key_id": ident(person), "occurrence_key_id": {"$key_ref": k},
-                                       "device_class": "phone", "asserted_at": ms(0)}, "refs": refs_of(names, heads)},
+                                       "device_class": "phone", "asserted_at": ms(now())}, "refs": refs_of(names, heads)},
                  voices)
         elif r.get("policy") == "self_roster_evict":
             (k,) = r["to"]
@@ -1604,21 +1681,22 @@ def ps_forward(rows):
             rf = refs_of(names, heads)
             cites = [x["label"] for x in rf.get("also", {}).get("cites", ())] + [record.get(v, founding.get(v)) for v in voices]
             rf["also"] = {"cites": refset(cites)}
+            at = now()
             emit(r["id"], {"row_type": "scores", "family": "identity:occurrence_revocation", "sub": {"$key_ref": k},
                            "authorship": "counted",
                            "payload": {"identity_key_id": ident(person), "occurrence_key_id": {"$key_ref": k},
-                                       "revoked_at": ms(0), "effective_at": ms(0), "asserted_at": ms(0)}, "refs": rf},
+                                       "revoked_at": ms(at), "effective_at": ms(at), "asserted_at": ms(at)}, "refs": rf},
                  voices)
         elif r["kind"] == "note" and r["id"] == "occ":
             (k,) = voices
             emit(r["id"], {"row_type": "scores", "family": "identity:occurrence", "sub": ident(k), "authorship": "authored",
                            "author": k, "payload": {"identity_key_id": ident(k), "occurrence_key_id": ident(k),
-                                                    "device_class": "server", "asserted_at": ms(0)},
+                                                    "device_class": "server", "asserted_at": ms(now())},
                            "refs": refs_of((), names)}, (k,))
         elif r["kind"] == "note" and r["id"] == "at":
             # the row asked at: the asker's receipt of the rows it names (seat lane: Other)
             emit(r["id"], {"row_type": "scores", "family": "act:ack", "dimension": "act:ack:v1", "sub": ident(r["signer"]),
-                           "authorship": "authored", "author": r["signer"], "payload": {"asserted_at": ms(0)},
+                           "authorship": "authored", "author": r["signer"], "payload": {"asserted_at": ms(now())},
                            "refs": {"also": {"ack": refset(names)}}}, (r["signer"],))
         elif r["kind"] == "offer" and r.get("scope") == "owner" and r.get("conf") == "self":
             (owner,) = r["to"]
@@ -1628,7 +1706,7 @@ def ps_forward(rows):
             w = {"row_type": "delegates_to", "family": "ownership:.relation:.target_kind:.version",
                  "dimension": "ownership:responsible_party:node:v1", "sub": ident(node), "authorship": "authored",
                  "author": owner, "payload": {"delegation_purpose": "owner_binding", "cohort_scope": "self",
-                                              "asserted_at": ms(0)}}
+                                              "asserted_at": ms(now())}}
             if names:
                 raise SystemExit("kernel_vectors: %s: an owner binding names no row in 0.5.x (a re-binding is a withdraws "
                                  "then a new first binding)" % r["id"])
@@ -1640,12 +1718,13 @@ def ps_forward(rows):
                 raise SystemExit("kernel_vectors: %s: a binding's withdrawal by another than its owner" % r["id"])
             emit(r["id"], {"row_type": "withdraws", "family": "ownership:.relation:.target_kind:.version",
                            "sub": ident(t["obj"]), "authorship": "authored", "author": owner,
-                           "payload": {"asserted_at": ms(0)}, "refs": {"target": ref(r["target"])}}, (owner,))
+                           "payload": {"asserted_at": ms(now())}, "refs": {"target": ref(r["target"])}}, (owner,))
         elif r["kind"] == "offer" and r["id"] == gname:
+            at = now()
             p = {"group_kind": "community", "group": {"$group": gname}, "name": gname, "version": 1,
-                 "members": {"$set": [{"key": ident(k), "joined_at": ms(0)} for k in sorted(r["to"])]},
-                 "founded_at": ms(0), "nonce": NONCE,
-                 "consensus_protocol": r.get("consensus_protocol", ST.DEFAULT_PROTOCOL), "asserted_at": ms(0)}
+                 "members": {"$set": [{"key": ident(k), "joined_at": ms(at)} for k in sorted(r["to"])]},
+                 "founded_at": ms(at), "nonce": NONCE,
+                 "consensus_protocol": r.get("consensus_protocol", ST.DEFAULT_PROTOCOL), "asserted_at": ms(at)}
             w = {"row_type": "scores", "family": "group:roster", "sub": {"$group": gname}, "authorship": "counted",
                  "payload": p}
             if names:
@@ -1659,22 +1738,24 @@ def ps_forward(rows):
             cites = [x["label"] for x in rf.get("also", {}).get("cites", ())]
             if k in voices:
                 pl, al = "prop." + r["id"], "acc." + r["id"]
+                pat = now()
                 emit(pl, {"row_type": "scores", "family": "membership:.stage", "dimension": "membership:proposal:v1",
                           "sub": ident(k), "authorship": "authored", "author": vs[0],
                           "payload": {"group_kind": "community", "group": {"$group": gname}, **at_group,
-                                      "subject_key_ids": iset([k]), "asserted_at": ms(0), "expires_at": ms(PROPOSAL_MS)},
+                                      "subject_key_ids": iset([k]), "asserted_at": ms(pat), "expires_at": ms(pat + PROPOSAL_MS)},
                           "refs": {"head": ref(heads[0])}}, (vs[0],))
                 emit(al, {"row_type": "scores", "family": "membership:.stage", "dimension": "membership:acceptance:v1",
                           "sub": ident(k), "authorship": "authored", "author": k,
                           "payload": {"group_kind": "community", "group": {"$group": gname}, **at_group,
-                                      "asserted_at": ms(0)}, "refs": {"answers": ref(pl)}}, (k,))
+                                      "asserted_at": ms(now())}, "refs": {"answers": ref(pl)}}, (k,))
                 cites.append(al)
             if cites:
                 rf["also"] = {"cites": refset(cites)}
+            at = now()
             emit(r["id"], {"row_type": "scores", "family": "membership:.stage", "dimension": "membership:widening:v1",
                            "sub": ident(k), "authorship": "counted",
                            "payload": {"group_kind": "community", "group": {"$group": gname}, **at_group, "member": ident(k),
-                                       "joined_at": ms(0), "effective_at": ms(0), "asserted_at": ms(0)}, "refs": rf}, vs)
+                                       "joined_at": ms(at), "effective_at": ms(at), "asserted_at": ms(at)}, "refs": rf}, vs)
         else:
             raise SystemExit("kernel_vectors: %s: no persons wire form for this row (%s)" % (r["id"], r["kind"]))
     # keys: a device key is an occurrence key of its person (its iss the person's); every other key is genesis
@@ -1742,7 +1823,9 @@ def ps_present(neutral, pick=0, held=False):
             out.append(ST.offer(label, k, k, "registered", k, "self", names, identity=tuple(p["identity_type"]["$set"])))
         elif w["family"] == "key:revocation":
             k = subk(w)
-            out.append(ST.unseat(label, k, k, "registered", k, "self", names))
+            r = ST.unseat(label, k, k, "registered", k, "self", names)
+            # no revoked_after: revoke-all on the wire (CC 2.4.1.1), which the seat lane alone cannot say
+            out.append(dict(r, revoke_all=True) if "revoked_after" not in p else r)
         elif w["family"] == "identity:occurrence" and refkey(p["occurrence_key_id"]) == refkey(p["identity_key_id"]):
             out.append(CK.row(label, "note", author_key(neutral, label), names))
         elif w["family"] == "identity:occurrence":
@@ -1807,7 +1890,12 @@ def build_ps_set():
             if got != want:
                 raise SystemExit("kernel_vectors: %s: the presented rows answer %r, the world's rows %r (pick %d)"
                                  % (cid, got, want, pick))
-        prose(n); covered(n); founding_agrees(n); family_check(n)
+        by_past = {r["id"] for r in rows if r["kind"] == "unseat" and r.get("scope") == "registered"
+                   and not r.get("revoke_all")}
+        wipes = {r["id"] for r in rows if r.get("revoke_all")}
+        prose(n); covered(n); founding_agrees(n, by_past, wipes); family_check(n)
+        if wipes and want == ps_answer(M, [dict(r, revoke_all=False) for r in rows], q, k, who):
+            raise SystemExit("kernel_vectors: %s: a revoke-all world answers as its by-past twin does" % cid)
         c = {"id": cid, "source": {"check": "models/causal_kernel/check_key_person.py",
                                    "case": name if lst != "BUILT" else "built from its row builders: " + name}}
         c.update(n)
