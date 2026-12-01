@@ -171,7 +171,13 @@ fn case_table() {
         let key = state(c.at("key_state").s());
         let pinned = c.at("pinned").opt_s();
         let rebind = c.get("pin_kind").is_some_and(|k| k.s() == "rebind");
-        let pin = |p: &String| if rebind { Pin::Rebind(p) } else { Pin::Cited(p) };
+        fn pin(rebind: bool, p: &String) -> Pin<&String> {
+            if rebind {
+                Pin::Rebind(p)
+            } else {
+                Pin::Cited(p)
+            }
+        }
         let w = want(c.at("answer"));
         let mut lists: Vec<Vec<&RRow>> = vec![rows.iter().collect(), rows.iter().rev().collect()];
         for o in c.at("orders").arr() {
@@ -179,7 +185,7 @@ fn case_table() {
         }
         for list in lists {
             n += 1;
-            let got = enc(&run(&list, key, pinned.as_ref().map(pin), None));
+            let got = enc(&run(&list, key, pinned.as_ref().map(|p| pin(rebind, p)), None));
             if got != w {
                 bad += 1;
                 eprintln!("{}: got {got:?}, want {w:?}", c.at("name").s());
