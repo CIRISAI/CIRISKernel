@@ -212,6 +212,9 @@ def forward(module, case, rows):
         return p
 
     found_at = None
+    # a membership row is placed at its group (the family model: targeted_family | targeted_room, "at the group")
+    at_group = ({"cohort_scope": "family", "family_id": {"$group": gname}} if gkind == "family"
+                else {"cohort_scope": "community", "community_id": {"$group": gname}})
     # a key's own record is minted before any row it signs: every statement's instant falls inside a record of its key
     rows = [r for r in rows if r["kind"] == "offer" and r.get("scope") == "registered" and r.get("conf") == "self"] + \
            [r for r in rows if not (r["kind"] == "offer" and r.get("scope") == "registered" and r.get("conf") == "self")]
@@ -239,7 +242,7 @@ def forward(module, case, rows):
                 p, a = "prop." + r["id"], "acc." + r["id"]
                 emit(p, {"row_type": "scores", "family": "membership:.stage", "dimension": "membership:proposal:v1",
                          "sub": ident(k), "authorship": "authored", "author": vs[0],
-                         "payload": {"group_kind": gkind, "group": {"$group": gname},
+                         "payload": {"group_kind": gkind, "group": {"$group": gname}, **at_group,
                                      "subject_key_ids": iset([k]), "asserted_at": ms(now()),
                                      "expires_at": ms(t[0] + PROPOSAL_MS)},
                          "refs": dict(refs)}, (vs[0],))
@@ -255,7 +258,7 @@ def forward(module, case, rows):
                     arefs["also"] = {"cites": refset(last)}
                 emit(a, {"row_type": "scores", "family": "membership:.stage", "dimension": "membership:acceptance:v1",
                          "sub": ident(k), "authorship": "authored", "author": k,
-                         "payload": {"group_kind": gkind, "group": {"$group": gname}, "asserted_at": ms(now())},
+                         "payload": {"group_kind": gkind, "group": {"$group": gname}, **at_group, "asserted_at": ms(now())},
                          "refs": arefs}, (k,))
                 cites.append(a)
             if cites:
@@ -263,7 +266,7 @@ def forward(module, case, rows):
             at = now()
             emit(r["id"], {"row_type": "scores", "family": "membership:.stage", "dimension": "membership:widening:v1",
                            "sub": ident(k), "authorship": "counted",
-                           "payload": {"group_kind": gkind, "group": {"$group": gname}, "member": ident(k),
+                           "payload": {"group_kind": gkind, "group": {"$group": gname}, **at_group, "member": ident(k),
                                        "joined_at": ms(at), "effective_at": ms(at), "asserted_at": ms(at)},
                            "refs": refs}, vs)
         elif r["kind"] == "offer" and r.get("conf") == "group" and r.get("policy") == "duty_confer" and r.get("obj") == gname:
@@ -297,7 +300,7 @@ def forward(module, case, rows):
             at = now()
             emit(r["id"], {"row_type": "scores", "family": "membership:.stage", "dimension": "membership:removal:v1",
                            "sub": ident(k), "authorship": "counted",
-                           "payload": {"group_kind": gkind, "group": {"$group": gname}, "member": ident(k),
+                           "payload": {"group_kind": gkind, "group": {"$group": gname}, **at_group, "member": ident(k),
                                        "removed_at": ms(at), "effective_at": ms(at), "asserted_at": ms(at)},
                            "refs": refs}, voices)
         elif r["kind"] == "withdraw" and by.get(r["target"], {}).get("kind") == "offer" \
@@ -313,7 +316,7 @@ def forward(module, case, rows):
                 refs["also"] = {"cites": refset(rest)}
             emit(r["id"], {"row_type": "scores", "family": "membership:.stage", "dimension": "membership:resignation:v1",
                            "sub": ident(r["signer"]), "authorship": "authored", "author": r["signer"],
-                           "payload": {"group_kind": gkind, "group": {"$group": gname}, "member": ident(r["signer"]),
+                           "payload": {"group_kind": gkind, "group": {"$group": gname}, **at_group, "member": ident(r["signer"]),
                                        "asserted_at": ms(now())}, "refs": refs}, (r["signer"],))
         elif r["kind"] == "offer" and r.get("conf") == "group" and r.get("scope") == "record" and r.get("obj") == gname:
             if r.get("to"):
@@ -328,9 +331,20 @@ def forward(module, case, rows):
         elif r["kind"] == "withdraw" and is_founding(by.get(r["target"], {})):
             if r.get("scope"):
                 raise SystemExit("kernel_vectors: %s: a lay-down's scope has no payload member yet (N2)" % r["id"])
-            emit(r["id"], {"row_type": "withdraws", "family": "group:roster", "sub": {"$group": gname},
-                           "authorship": "authored", "author": r["signer"], "payload": {"asserted_at": ms(now())},
-                           "refs": {"head": ref(r["target"]), "target": ref(r["target"])}}, (r["signer"],))
+            # a founder leaves by membership:resignation, signed by the leaving member alone, naming no target (ruled):
+            # group:roster has no own arm, so no authored withdraws of the counted record
+            hs = [n for n in r["names"] if n == r["target"] or by.get(n, {}).get("conf") == "group"]
+            newest = [n for n in hs if not any(n in up(by, o) for o in hs if o != n)]
+            if len(newest) != 1:
+                raise SystemExit("kernel_vectors: %s: a resignation needs one newest head" % r["id"])
+            rest = [n for n in r["names"] if n not in newest]
+            refs = {"head": ref(newest[0])}
+            if rest:
+                refs["also"] = {"cites": refset(rest)}
+            emit(r["id"], {"row_type": "scores", "family": "membership:.stage", "dimension": "membership:resignation:v1",
+                           "sub": ident(r["signer"]), "authorship": "authored", "author": r["signer"],
+                           "payload": {"group_kind": gkind, "group": {"$group": gname}, "member": ident(r["signer"]),
+                                       "asserted_at": ms(now())}, "refs": refs}, (r["signer"],))
         elif r["kind"] == "offer" and r.get("scope") == "registered" and r.get("conf") == "self":
             (k,) = r["to"]
             idt = list(r.get("identity") or ("user",))
@@ -442,6 +456,11 @@ def stay_acceptance(neutral, member, head):
     ends = [l for l in at if rows[l].get("dimension") in ("membership:removal:v1", "membership:resignation:v1")
             and rows[l]["payload"]["member"]["$identity"] == member]
     live = [s for s in seats if not any(s in neutral_past(neutral, e) for e in ends)]
+    founds = [l for l in at if rows[l]["family"] == "group:roster" and rows[l]["row_type"] == "scores"
+              and "head" not in (rows[l].get("refs") or {})
+              and member in {m["key"]["$identity"] for m in rows[l]["payload"]["members"]["$set"]}]
+    if not live and len(founds) == 1 and not ends:
+        return founds[0]                                    # a founder's stay: its seat on the founding record
     if len(live) != 1:
         raise SystemExit("kernel_vectors: no one stay of %s stands at %s" % (member, head))
     cites = [c["label"] for c in rows[live[0]].get("refs", {}).get("also", {}).get("cites", ())
@@ -449,6 +468,27 @@ def stay_acceptance(neutral, member, head):
     if len(cites) != 1:
         raise SystemExit("kernel_vectors: the stay of %s at %s cites no one acceptance of its own" % (member, head))
     return cites[0]
+
+
+def author_key(neutral, label):
+    """The key whose statement is an authored row's author's own: under the author's identity (iss = author), the
+    author's genesis key where it signs, else the first such key (G1: the crate's signer is that kid)."""
+    ident = {k["name"]: k["identity"] for k in neutral["keys"]}
+    w = neutral["rows"][label]
+    ks = [st["key"] for st in neutral["statements"] if st["of"] == label and ident[st["key"]] == w["author"]]
+    if not ks:
+        raise SystemExit("kernel_vectors: %s: no statement under its author's identity" % label)
+    return w["author"] if w["author"] in ks else ks[0]
+
+
+def own_authors(n):
+    """An authored row's `author` is its author's IDENTITY reference: a key of a self roster or a rotated key authors
+    as its person (iss), never as itself."""
+    ident = {k["name"]: k["identity"] for k in n["keys"]}
+    for w in n["rows"].values():
+        if w["authorship"] == "authored" and w["author"] in ident:
+            w["author"] = ident[w["author"]]
+    return n
 
 
 def present(neutral, signer_pick=0):
@@ -472,7 +512,8 @@ def present(neutral, signer_pick=0):
             i = signer_pick % len(vs)
             signer, cos = vs[i], tuple(vs[:i] + vs[i + 1:])
         else:
-            signer, cos = w["author"], tuple(v for v in vs if v != w["author"])
+            a = author_key(neutral, label)
+            signer, cos = a, tuple(v for v in vs if v != a)
         heads = tuple(x["label"] for x in [refs["head"]] + list(refs.get("further_heads", ()))) if "head" in refs else ()
         dim = w.get("dimension")
         if w["family"] == "group:roster" and w["row_type"] == "scores" and "head" not in (w.get("refs") or {}):
@@ -522,12 +563,19 @@ def present(neutral, signer_pick=0):
                                 policy="community_invite", cosigners=cos))                    # T: the widening's act
         elif w["row_type"] == "withdraws" and w["family"] == "group:roster":
             out.append(ST.withdraw(label, signer, refs["target"]["label"], names))
+        elif w["family"] == "key:record" and "room" in p and {"user", "agent"} & set(p["identity_type"]["$set"]) \
+                and "target" not in refs:
+            # a one-key voice's room key record, signed as itself: its voice roster's founding, scope `key` (WIRE_MAP
+            # 6.4); a store presents it as one crate row with the key lane's record() too (founding_record.rs's shape).
+            # An agent's room key founds a voice of one key too (G40, ruled); a node's founds nothing
+            k = w["sub"]["$identity"]
+            out.append(ST.offer(label, k, (k,), "key", "@", "self", names))
         elif w["family"] == "key:record":
             k = w["sub"]["$identity"]
             out.append(ST.offer(label, k, k, "registered", k, "self", names,
                                 identity=tuple(p["identity_type"]["$set"])))
         elif w["family"].startswith("ownership:"):
-            node, owner = w["sub"]["$identity"], w["author"]
+            node, owner = w["sub"]["$identity"], author_key(neutral, label)
             # crate Conf::Own over the owned key: the bound key's own statement is presented as signer (a gap: the
             # map gives no rule for which voice of an authored owner binding is the crate's signer)
             out.append(ST.offer(label, node, owner, "owner", node, "self", names, cosigners=(owner,)))
@@ -587,6 +635,7 @@ def replacement(M, case):
 def prose(c):
     """The rules VECTORS.md states in prose and the schema cannot (Verify's minter refuses a case that breaks one)."""
     seeds = [k["seed"] for k in c["keys"]]
+    ident_of = {k["name"]: k["identity"] for k in c["keys"]}
     assert len(seeds) == len(set(seeds)), "two keys share a seed"
     kinds = {k["name"]: k["kind"] for k in c["keys"]}
     seen = set()
@@ -599,9 +648,15 @@ def prose(c):
                 assert n in seen, "%s names %s before its first statement" % (st["of"], n)
             seen.add(st["of"])
     for label, w in c["rows"].items():
+        if w["family"] == "key:revocation":
+            # a key revocation's sub is the revoked key's OWN reference (CC 2.4.1.1): `$identity` of an occurrence key
+            # or a further room key resolves to its person or voice, and the row would revoke that key instead
+            signers = [st["key"] for st in c["statements"] if st["of"] == label]
+            assert set(w["sub"]) == {"$key_ref"} and signers == [w["sub"]["$key_ref"]], \
+                "%s: a key:revocation's sub must be the $key_ref of the key revoked, which signs it alone" % label
         assert (w["authorship"] == "authored") == ("author" in w), "%s: authored iff author" % label
         if w["authorship"] == "authored":
-            assert any(st["of"] == label and st["key"] == w["author"] for st in c["statements"]), \
+            assert any(st["of"] == label and ident_of[st["key"]] == w["author"] for st in c["statements"]), \
                 "%s: no statement by its author" % label
         if "dimension" in w:
             pat = w["family"].split(":")
@@ -619,14 +674,15 @@ def prose(c):
 
 
 def covered(c):
-    """Every statement's instant falls inside a record of its signing key, its own (a key:record row of the case) or the
+    """A statement marked `outside_record` must fall OUTSIDE every record of its key (the marker is refused where it
+    lies inside); every other statement's instant falls inside a record of its signing key, its own (a key:record row of the case) or the
     minter's (asserted_at 0; valid_until 90 days for a node or agent key that is no room key, none otherwise)."""
     kinds = {k["name"]: k for k in c["keys"]}
     recs = {}
     for label, w in c["rows"].items():
         if w["family"] == "key:record":
             p = w["payload"]
-            recs.setdefault(w["sub"]["$identity"], []).append(
+            recs.setdefault(subk(w), []).append(
                 (p["asserted_at"]["$ms"], p["valid_until"]["$ms"] if "valid_until" in p else None))
     for k in kinds.values():
         if k["records"] == "minter_supplies":
@@ -638,8 +694,80 @@ def covered(c):
     for st in c["statements"]:
         w = c["rows"].get(st["of"]) or c.get("objects", {}).get(st["of"])
         at = w["payload"]["asserted_at"]["$ms"]
-        assert any(a <= at and (u is None or at < u) for a, u in recs.get(st["key"], ())), \
-            "%s: %s signs at %d, outside every record of its key %r" % (st["of"], st["key"], at, recs.get(st["key"]))
+        inside = any(a <= at and (u is None or at < u) for a, u in recs.get(st["key"], ()))
+        assert inside != bool(st.get("outside_record")), \
+            "%s: %s signs at %d, %s every record of its key %r" % (st["of"], st["key"], at,
+                                                                  "inside" if inside else "outside", recs.get(st["key"]))
+
+
+_FAMILIES = None
+
+
+def family_check(c):
+    """The family model's door check (data/family_model.json), before write: each row's authorship is one its family
+    allows (a withdraws takes its target's family); on an authored row every statement is under the author's identity
+    (iss = author) or is the key of a second-signer role the family names; and a node or agent key:record states an
+    end unless it carries `room`."""
+    global _FAMILIES
+    if _FAMILIES is None:
+        with open(os.path.join(ROOT, "data", "family_model.json")) as f:
+            _FAMILIES = {r["family"].replace("{", ".").replace("}", ""): r for r in json.load(f)["rows"]}
+    ident_of = {k["name"]: k["identity"] for k in c["keys"]}
+    kinds = {k["name"]: k for k in c["keys"]}
+    W = c["rows"]
+    for label, w in W.items():
+        fam = w["family"]
+        if fam not in _FAMILIES:
+            raise SystemExit("kernel_vectors: %s: family %s is not in the family model" % (label, fam))
+        F = _FAMILIES[fam]
+        allowed = set()
+        leaf = (w.get("dimension") or "").split(":")
+        for arm in F["authorship"].get("arms") or [{"when": "*", "value": F["authorship"]["value"]}]:
+            cond = arm["when"]
+            if cond == "*":
+                allowed.add(arm["value"])
+                break
+            what, _, vals = cond.partition("=")
+            if what == "act":
+                allowed.add(arm["value"])                      # the act decides; either arm may be the row's
+            elif what == "leaf":
+                if len(leaf) > 1 and leaf[1] in vals.split("|"):
+                    allowed = {arm["value"]}
+                    break
+            elif what == "identity":
+                idk = w["payload"].get("identity_key_id", {}).get("$identity")
+                if idk and vals in kinds[idk]["identity_type"]:
+                    allowed = {arm["value"]}
+                    break
+            else:
+                raise SystemExit("kernel_vectors: %s: an authorship arm %r this check does not read" % (label, cond))
+        assert w["authorship"] in allowed, "%s: authorship %s, the family %s allows %s (author_column)" % (
+            label, w["authorship"], fam, sorted(allowed))
+        if w["authorship"] != "authored":
+            continue
+        roles = set()
+        for r in F["second_signers"]["value"]:
+            m = r["member"]
+            if m == "sub":
+                roles.add(subk(w))
+            elif m == "target" and "target" in (w.get("refs") or {}):
+                roles.add(subk(W[w["refs"]["target"]["label"]]))
+            elif isinstance(w["payload"].get(m), dict) and ({"$identity", "$key_ref"} & set(w["payload"][m])):
+                roles.add(refkey(w["payload"][m]))
+        own = set()
+        if fam == "identity:occurrence" and "$key_ref" in w["payload"]["occurrence_key_id"]:
+            own = {w["payload"]["occurrence_key_id"]["$key_ref"]}  # possession: that key speaks as itself (CC 3.3.6.4)
+        for st in c["statements"]:
+            if st["of"] != label:
+                continue
+            iss = st["key"] if st["key"] in own else ident_of[st["key"]]
+            assert iss == w["author"] or (st["key"] in roles and (not own or st["key"] in own)), \
+                "%s: %s signs under %s, neither the author %s nor a role of %s (iss_not_in_role)" % (
+                    label, st["key"], iss, w["author"], fam)
+        if fam == "key:record":
+            k = kinds[subk(w)]
+            if set(w["payload"]["identity_type"]["$set"]) & {"node", "agent"} and "room" not in w["payload"]:
+                assert "valid_until" in w["payload"], "%s: a node or agent record states no end" % label
 
 
 def founding_agrees(c):
@@ -677,6 +805,7 @@ def build_case(num, cid, module, name, replaces=False):
     prose(neutral)
     covered(neutral)
     founding_agrees(neutral)
+    family_check(neutral)
     gname = next(iter(neutral["placement"]["groups"]))
     src = "models/causal_kernel/%s.py" % module
     label = ("replaces %d (older presentation, no wire form): %s; over check_duty_seats.py's F3 founding record"
@@ -859,9 +988,9 @@ def root_present(neutral, signer_pick=0):
             sc = p["scope"]["$set"]
             duty = [x for x in sc if x != "sub_delegation"]
             under = refs["also"]["under"][0]["label"]
-            rows.append(ST.offer(label, w["author"], k, duty[0], p["community_id"]["$group"], "seat", (under,),
+            rows.append(ST.offer(label, author_key(neutral, label), k, duty[0], p["community_id"]["$group"], "seat", (under,),
                                  under=under, sub="sub_delegation" in sc,
-                                 cosigners=tuple(v for v in vs if v != w["author"])))
+                                 cosigners=tuple(v for v in vs if v != author_key(neutral, label))))
         else:
             raise SystemExit("kernel_vectors: %s: no root-lane presentation" % label)
     rd = neutral["reader"]
@@ -883,6 +1012,7 @@ def build_root_case(M, num, cid, label, case):
     prose(neutral)
     covered(neutral)
     founding_agrees(neutral)
+    family_check(neutral)
     out = {"id": cid, "source": {"check": "models/causal_kernel/check_delegation.py", "case": label}}
     out.update(neutral)
     reader = neutral["reader"]
@@ -892,6 +1022,311 @@ def build_root_case(M, num, cid, label, case):
     differs = None if on_case == want else {"expected": want, "model": on_case}
     return out, differs
 
+
+
+# ---- the key view: the key-view set (VECTORS.md 35, 36, 71 to 74) -----------------------------------------------
+# Model instants are written x1000 as milliseconds. A model row that states no instant is judged by its past alone; on
+# the wire every row states one, so such a row is written at instant 0 (before every bound), and the back-translation
+# must still give the model's answer (a case that needs "no instant" has no wire form and is not emitted).
+KV_CASES = [
+    (35, "key.view.expired_in_time_vote", "CASES", "an expired key's in-time vote"),
+    (36, "key.view.cosigner_revoked_after", "CASES", "a cosigned row: C, one cosigner, revoked itself after 2"),
+    (71, "key.view.wipe_no_bound", "CUT", "the thief's wipe naming nothing"),
+    (72, "key.view.reader_took_up", "CUT", "and for F, whose receipt took x up"),
+    (72, "key.view.reader_never_took_up", "CUT", "and for G, which never took x up"),
+    (73, "key.view.final_by_ack", "CUT", "and with x final by acknowledgement"),
+    (74, "key.view.rotation_unvoided", "CUT", "N2a:"),
+    (74, "key.view.eviction_voids_rotation", "CUT", "N2b:"),
+]
+
+
+KE_CASES = [
+    (31, "key.end.rotation_at_old_end", "a rotation whose old-key instant is the old record's end", False),
+    (31, "key.end.rotation_before_old_end", "a rotation one instant before the old record's end", False),
+    (32, "key.end.rotation_without_old_signature", "a rotation one instant before the old record's end", True),
+]
+
+
+def ke_case(name, drop_old_sig):
+    """check_key_end's BOUNDARY world; for case 32 (P5b, an instance: the property holds over every generated world),
+    the same rotation with the old key's signature left out."""
+    M = importlib.import_module("check_key_end")
+    rows = [dict(r) for r in dict(M.BOUNDARY)[name]]
+    if drop_old_sig:
+        rows = [dict(r, sigs=frozenset({r["key"]})) if r.get("succ_of") else r for r in rows]
+    return rows
+
+
+def ke_answer(rows):
+    import key_end as KE
+    S = KE.state(rows)
+    return {"concluded": bool(S.C.get("qB")), "successor": KE.successor(S, "A")}
+
+
+def kv_case(lst, prefix):
+    M = importlib.import_module("check_key_view")
+    hit = [c for c in getattr(M, lst) if c[0].startswith(prefix)]
+    if len(hit) != 1:
+        raise SystemExit("kernel_vectors: check_key_view %s %r found %d times" % (lst, prefix, len(hit)))
+    return M, hit[0]
+
+
+def kv_answer(M, lst, case, seat_rows, key_rows):
+    if lst == "CASES":
+        _n, rule, _s, _k, view, _v, _c = case
+        v, c = M.answer(rule, seat_rows, key_rows, view)
+        joiner = set(next(r for r in seat_rows if r["id"] == "x")["to"])
+        return {"voices": sorted(set(v) - joiner), "concluded": c}      # the joiner's own yes is no voice
+    _n, rule, _s, _k, reader, probe, seat, _w = case
+    got, final = M.cut_answer(rule, seat_rows, key_rows, reader, probe, seat)
+    return {"concluded": got, "final": list(final)}
+
+
+def refkey(v):
+    """A key name from an identity reference or a key's own reference."""
+    return v.get("$identity") or v.get("$key_ref")
+
+
+def subk(w):
+    """A row's sub as a key name: an identity reference or a key's own reference."""
+    return w["sub"].get("$identity") or w["sub"].get("$key_ref")
+
+
+def kv_forward(seat_rows, key_rows, reader):
+    rows, stmts, keys = {}, [], {}
+    by = {r["id"]: r for r in list(seat_rows) + list(key_rows)}
+
+    def inst(r):
+        return int(r.get("at", 0)) * 1000
+
+    def emit(label, row, voices):
+        rows[label] = row
+        for k in voices:
+            keys.setdefault(k, None)
+            stmts.append({"of": label, "key": k, "as": "self"})
+
+    allrows = list(key_rows) + list(seat_rows)
+    records = {r["key"]: r["id"] for r in allrows if r["kind"] == "rec" and not r.get("succ_of")}
+    order = allrows
+    # key records first (a key's own record before any row it signs), then the seat rows and the rest in their order
+    found = next((r for r in seat_rows if r["kind"] == "offer" and r.get("obj") == r["id"] and r.get("scope") == "member"),
+                 None)
+    gname = found["id"] if found else None
+    roster_found = {r["id"] for r in seat_rows if r["kind"] == "offer" and r.get("obj") == r["id"] and r.get("scope") == "self"}
+    done = set()
+    for r in [r for r in order if r["kind"] == "rec"] + [r for r in order if r["kind"] != "rec"]:
+        if r["id"] in done:
+            continue
+        done.add(r["id"])
+        names = tuple(r.get("names", ()))
+        if r["kind"] == "rec":
+            k = r["key"]
+            p = {"key": {"$cose_key": k}, "identity_type": {"$set": [r.get("typ", "pseudonym")]},
+                 "asserted_at": ms(int(r.get("vf") or 0) * 1000)}
+            if r.get("vu") is not None:
+                p["valid_until"] = ms(int(r["vu"]) * 1000)
+            refs = {}
+            if r.get("succ_of"):
+                old = [n for n in names if by.get(n, {}).get("kind") == "rec" and by[n]["key"] == r["succ_of"]]
+                assert len(old) == 1 and int(r.get("at_old") or 0) == int(r.get("vf") or 0), r["id"]
+                refs["target"] = ref(old[0])
+                rest = [n for n in names if n != old[0]]
+            else:
+                rest = list(names)
+            if rest:
+                refs["also"] = {"cites": refset(rest)}
+            w = {"row_type": "scores", "family": "key:record", "sub": {"$key_ref": k}, "authorship": "authored",
+                 "author": k, "payload": p}
+            if refs:
+                w["refs"] = refs
+            emit(r["id"], w, (k,) + ((r["succ_of"],) if r.get("succ_of") and r["succ_of"] in r["sigs"] else ()))
+        elif r["kind"] == "revoke":
+            k = r["key"]
+            p = {"revoked_after": ms(int(r.get("ra") or 0) * 1000), "asserted_at": ms(int(r.get("ra") or 0) * 1000)}
+            w = {"row_type": "scores", "family": "key:revocation", "sub": {"$key_ref": k}, "authorship": "authored", "author": k,
+                 "payload": p}
+            if names:
+                w["refs"] = {"trusted_through": refset(names)}
+            emit(r["id"], w, (k,))
+        elif r["kind"] == "ack":
+            w = {"row_type": "scores", "family": "act:ack", "dimension": "act:ack:v1", "sub": ident(r["signer"]),
+                 "authorship": "authored", "author": r["signer"], "payload": {"asserted_at": ms(inst(r))},
+                 "refs": {"also": {"ack": refset(names)}}}
+            assert set(names) == {r["of"]}, "kernel_vectors: a receipt naming other rows than its act"
+            emit(r["id"], w, (r["signer"],))
+        elif r["kind"] == "offer" and r["id"] in roster_found:
+            # a self roster's founding: on the wire the genesis key's own record, which the first bind names
+            (k,) = r["to"]
+            emit(r["id"], {"row_type": "scores", "family": "key:record", "sub": {"$key_ref": k}, "authorship": "authored",
+                           "author": k, "payload": {"key": {"$cose_key": k}, "identity_type": {"$set": ["user"]},
+                                                    "asserted_at": ms(0)}}, (k,))
+            records[k] = r["id"]
+        elif r["kind"] == "offer" and r.get("policy") == "self_roster_add":
+            (k,) = r["to"]
+            roster = r["obj"]
+            person = by[roster]["signer"]
+            heads = tuple(r.get("head") or ())
+            voices = (r["signer"],) + tuple(r.get("cosigners", ()))
+            for v in voices:
+                if v not in records and v != k:
+                    rl = "rec." + v
+                    emit(rl, {"row_type": "scores", "family": "key:record", "sub": {"$key_ref": v}, "authorship": "authored",
+                              "author": v, "payload": {"key": {"$cose_key": v}, "identity_type": {"$set": ["user"]},
+                                                       "asserted_at": ms(0)}}, (v,))
+                    records[v] = rl
+            refs = {"head": ref(heads[0])}
+            if heads[1:]:
+                refs["further_heads"] = refset(heads[1:])
+            emit(r["id"], {"row_type": "scores", "family": "identity:occurrence", "sub": {"$key_ref": k},
+                           "authorship": "authored", "author": person,
+                           "payload": {"identity_key_id": ident(person), "occurrence_key_id": {"$key_ref": k},
+                                       "device_class": "phone", "asserted_at": ms(inst(r))}, "refs": refs},
+                 voices)
+        elif r["kind"] == "unseat" and r.get("policy") == "self_roster_evict":
+            (k,) = r["to"]
+            roster = r["obj"]
+            person = by[roster]["signer"]
+            heads = tuple(r.get("head") or ())
+            voices = (r["signer"],) + tuple(r.get("cosigners", ()))
+            cites = [n for n in names if n not in heads] + [records[v] for v in voices]
+            emit(r["id"], {"row_type": "scores", "family": "identity:occurrence_revocation", "sub": {"$key_ref": k},
+                           "authorship": "counted",
+                           "payload": {"identity_key_id": ident(person), "occurrence_key_id": {"$key_ref": k},
+                                       "revoked_at": ms(inst(r)), "effective_at": ms(inst(r)), "asserted_at": ms(inst(r))},
+                           "refs": {"head": ref(heads[0]), "also": {"cites": refset(cites)}}}, voices)
+        elif r["kind"] == "offer" and r["id"] == gname:
+            voices = (r["signer"],) + tuple(r.get("cosigners", ()))
+            dh = dict(r.get("duty_holders") or ())
+            p = {"group_kind": "community", "group": {"$group": gname}, "name": gname, "version": 1,
+                 "members": {"$set": [{"key": ident(k), "joined_at": ms(inst(r))} for k in sorted(r["to"])]},
+                 "founded_at": ms(inst(r)), "nonce": NONCE, "consensus_protocol": r.get("consensus_protocol", ST.DEFAULT_PROTOCOL),
+                 "asserted_at": ms(inst(r))}
+            if dh:
+                p["duty_holders"] = {d: iset(ks) for d, ks in sorted(dh.items())}
+            emit(r["id"], {"row_type": "scores", "family": "group:roster", "sub": {"$group": gname},
+                           "authorship": "counted", "payload": p}, voices)
+        elif r["kind"] == "offer" and r.get("conf") == "group" and r.get("policy") == "community_invite" and r.get("obj") == gname:
+            (k,) = r["to"]
+            heads = tuple(r.get("head") or ())
+            voices = (r["signer"],) + tuple(r.get("cosigners", ()))
+            vs = tuple(v for v in voices if v != k)
+            at_group = {"cohort_scope": "community", "community_id": {"$group": gname}}
+            refs = {"head": ref(heads[0])}
+            cites = [n for n in names if n not in heads]
+            if k in voices:
+                pl, al = "prop." + r["id"], "acc." + r["id"]
+                emit(pl, {"row_type": "scores", "family": "membership:.stage", "dimension": "membership:proposal:v1",
+                          "sub": ident(k), "authorship": "authored", "author": vs[0],
+                          "payload": {"group_kind": "community", "group": {"$group": gname}, **at_group,
+                                      "subject_key_ids": iset([k]), "asserted_at": ms(inst(r)),
+                                      "expires_at": ms(inst(r) + PROPOSAL_MS)}, "refs": dict(refs)}, (vs[0],))
+                emit(al, {"row_type": "scores", "family": "membership:.stage", "dimension": "membership:acceptance:v1",
+                          "sub": ident(k), "authorship": "authored", "author": k,
+                          "payload": {"group_kind": "community", "group": {"$group": gname}, **at_group,
+                                      "asserted_at": ms(inst(r))}, "refs": {"answers": ref(pl)}}, (k,))
+                cites.append(al)
+            if cites:
+                refs["also"] = {"cites": refset(cites)}
+            emit(r["id"], {"row_type": "scores", "family": "membership:.stage", "dimension": "membership:widening:v1",
+                           "sub": ident(k), "authorship": "counted",
+                           "payload": {"group_kind": "community", "group": {"$group": gname}, **at_group, "member": ident(k),
+                                       "joined_at": ms(inst(r)), "effective_at": ms(inst(r)), "asserted_at": ms(inst(r))},
+                           "refs": refs}, vs)
+        else:
+            raise SystemExit("kernel_vectors: %s: no key-view wire form written for this row (%s)" % (r["id"], r["kind"]))
+    # a rotated key is a later key of the old key's identity: both statements of its rotation are under one iss
+    ident_of, kind_of = {}, {}
+    # a key of a person's self roster signs under the PERSON's identity: iss the person, kid the key
+    for r in allrows:
+        if r.get("policy") == "self_roster_add":
+            (k,) = r["to"]
+            ident_of[k] = by[r["obj"]]["signer"]
+            kind_of[k] = "occurrence"
+    for r in allrows:
+        if r["kind"] == "rec" and r.get("succ_of"):
+            ident_of[r["key"]] = ident_of.get(r["succ_of"], r["succ_of"])
+            kind_of[r["key"]] = "rotated"
+            records.setdefault(r["key"], r["id"])
+    typ_of = {r["key"]: r.get("typ", "pseudonym") for r in allrows if r["kind"] == "rec"}
+    key_list = [{"name": k, "seed": n, "identity": ident_of.get(k, k), "identity_type": [typ_of.get(k, "pseudonym")],
+                 "kind": kind_of.get(k, "genesis"),
+                 "records": [records[k]] if k in records else "minter_supplies"} for n, k in enumerate(sorted(keys), 1)]
+    for st in stmts:
+        st["as"] = {"rotated": "rotated", "occurrence": "occurrence"}.get(kind_of.get(st["key"]), "self")
+    for k in key_list:
+        if k["records"] == "minter_supplies":
+            raise SystemExit("kernel_vectors: key %s has no record in the case" % k["name"])
+        if k["name"] in {subk(w) for w in rows.values() if w["family"] == "key:record"
+                         and w["payload"]["identity_type"]["$set"] == ["user"]}:
+            k["identity_type"] = ["user"]
+    return own_authors({"keys": key_list, "placement": placement_of(rows), "rows": rows, "statements": stmts,
+                        "reader": {"identity": reader}})
+
+
+def kv_present(neutral, pick=0):
+    """The seat rows and the key rows a store presents from the neutral form."""
+    import key_end as KE
+    voices = {}
+    for st in neutral["statements"]:
+        voices.setdefault(st["of"], []).append(st["key"])
+    seat, keyrows = [], []
+    W = neutral["rows"]
+    for label, w in W.items():
+        p, refs = w["payload"], w.get("refs") or {}
+        names = flat_refs(refs)
+        vs = voices[label]
+        at = p["asserted_at"]["$ms"] // 1000
+        firsts = {x["refs"]["head"]["label"] for x in W.values() if x["family"] == "identity:occurrence"
+                  and W[x["refs"]["head"]["label"]]["family"] == "key:record"}
+        if w["family"] == "key:record" and label in firsts:
+            # the genesis key's own record that a first bind names: the self roster's founding (seat lane) and the
+            # key's record (key lane, under its own id)
+            k = subk(w)
+            seat.append(ST.offer(label, k, (k,), "self", "@", "self"))
+            keyrows.append(KE.rec(label + "#rec", k, at, None, names=(), typ=p["identity_type"]["$set"][0], sigs=frozenset(vs)))
+            continue
+        if w["family"] == "identity:occurrence":
+            k = refkey(p["occurrence_key_id"])
+            heads = tuple(x["label"] for x in [refs["head"]] + list(refs.get("further_heads", ())))
+            roster = next(l for l in firsts if l in neutral_past(neutral, label) | {refs["head"]["label"]})
+            a = author_key(neutral, label)
+            cos = tuple(v for v in vs if v != a)
+            seat.append(ST.offer(label, a, k, "self", roster, "group", names, head=heads,
+                                 policy="self_roster_add", counted="self", cosigners=cos))
+            continue
+        if w["family"] == "identity:occurrence_revocation":
+            k = refkey(p["occurrence_key_id"])
+            roster = next(l for l in firsts if l in neutral_past(neutral, label))
+            heads = (refs["head"]["label"],)
+            # the proof of the signers (each voice's key record) is no row the eviction acts on
+            proof = {x["label"] for x in refs.get("also", {}).get("cites", ()) if W[x["label"]]["family"] == "key:record"
+                     and subk(W[x["label"]]) in vs}
+            nm = tuple(n for n in names if n not in proof)
+            seat.append(ST.unseat(label, vs[0], k, "self", roster, "group", nm, head=heads,
+                                  policy="self_roster_evict", counted="self", cosigners=tuple(vs[1:])))
+            continue
+        if w["family"] == "key:record":
+            k = subk(w)
+            succ = at_old = None
+            if "target" in refs:
+                old = W[refs["target"]["label"]]
+                succ = subk(old)
+                at_old = at
+            keyrows.append(KE.rec(label, k, at, p["valid_until"]["$ms"] // 1000 if "valid_until" in p else None,
+                                  names=names, typ=p["identity_type"]["$set"][0], succ_of=succ, at_old=at_old,
+                                  sigs=frozenset(vs)))
+        elif w["family"] == "key:revocation":
+            keyrows.append(KE.revoke(label, subk(w), p["revoked_after"]["$ms"] // 1000, names=names))
+        elif w.get("dimension") == "act:ack:v1":
+            (of,) = [x["label"] for x in refs["also"]["ack"]]
+            seat.append(CK.row(label, "ack", author_key(neutral, label), names, of=of, at=at))
+        else:
+            seat += [r for r in present({"keys": neutral["keys"], "statements": neutral["statements"],
+                                         "rows": {label: w, **{l: x for l, x in W.items() if x["family"] == "group:roster"
+                                                               or x.get("dimension") == "membership:proposal:v1"}}}, pick)
+                     if r["id"] == label]
+            seat[-1] = dict(seat[-1], at=at)  # every wire row states an instant; 0 is presented as 0
+    return seat, keyrows
 
 def build_set(cases, replaced=()):
     out, notes = [], []
@@ -913,6 +1348,779 @@ def build_set(cases, replaced=()):
     return {"form": FORM, "constitution": CONSTITUTION, "cases": out}, notes
 
 
+def build_kv_set():
+    """The key-view set: each case written as wire rows, read back as a store presents them, answered by the model
+    over the presented rows under every choice of a counted row's presented signer; it must equal the model's answer
+    over the case's own rows."""
+    out = []
+    for num, cid, name, drop in KE_CASES:
+        rows = ke_case(name, drop)
+        want = ke_answer(rows)
+        n = kv_forward([], rows, None)
+        sr, kr = kv_present(n)
+        if ke_answer(sr + kr) != want:
+            raise SystemExit("kernel_vectors: case %d (%s): the presented rows answer otherwise" % (num, cid))
+        prose(n)
+        # 31: the old key's statement on the rotation sits at its record's end, outside it: the case's point
+        if cid == "key.end.rotation_at_old_end":
+            for st in n["statements"]:
+                if (st["of"], st["key"]) == ("qB", "A"):
+                    st["outside_record"] = True
+        covered(n)
+        family_check(n)
+        src = ("P5b, an instance: the boundary world 'a rotation one instant before the old record's end' with the old "
+               "key's statement left out" if drop else name)
+        c = {"id": cid, "source": {"check": "models/causal_kernel/check_key_end.py", "case": src}}
+        c.update(n)
+        c["questions"] = [{"fn": "key_end::conclude_rule", "subject": {"label": "qB", "id": "row"}, "expected": want["concluded"]},
+                          {"fn": "key_end::successor", "subject": {"key": "A"}, "expected": want["successor"]}]
+        out.append((num, c))
+    for num, cid, lst, pre in KV_CASES:
+        M, case = kv_case(lst, pre)
+        want = kv_answer(M, lst, case, list(case[2]), list(case[3]))
+        reader = case[4] if lst == "CUT" else None
+        n = kv_forward(case[2], case[3], reader)
+        npick = max(sum(1 for st in n["statements"] if st["of"] == l) for l in n["rows"])
+        for pick in range(npick):
+            sr, kr = kv_present(n, pick)
+            got = kv_answer(M, lst, case, sr + kr, []) if not case[3] else kv_answer(M, lst, case, sr, kr)
+            if got != want:
+                raise SystemExit("kernel_vectors: case %d (%s): the presented rows answer %r, the case's rows %r (pick %d)"
+                                 % (num, cid, got, want, pick))
+        prose(n); covered(n); founding_agrees(n); family_check(n)
+        c = {"id": cid, "source": {"check": "models/causal_kernel/check_key_view.py", "case": case[0]}}
+        c.update(n)
+        qs = [{"fn": "seat::conclude", "subject": {"label": "x", "id": "row"}, "reader": n["reader"],
+               "expected": want["concluded"]}]
+        if "voices" in want:
+            qs.append({"fn": "seat::voices_with", "subject": {"label": "x", "id": "row"}, "expected": want["voices"]})
+        if "final" in want:
+            qs.append({"fn": "seat::final_by_ack", "subject": {"label": "x", "id": "row"}, "expected": want["final"]})
+        c["questions"] = qs
+        out.append((num, c))
+    return {"form": FORM, "constitution": CONSTITUTION, "cases": [c for _, c in sorted(out, key=lambda x: x[0])]}, []
+
+# ---- the persons set ----------------------------------------------------------------------------------------------
+# (vector number, id, model list, case name or a constructed world's name, the question)
+PS_CASES = [
+    (26, "persons.first_key", "CASES", "the first key of a self roster, at a row naming the roster"),
+    (26, "persons.device_added", "CASES", "a key added by the roster's count, at a row naming the addition"),
+    (26, "persons.device_not_yet", "CASES", "the same key at a row that does not have the addition in its past: no person yet"),
+    (27, "persons.device_evicted", "CASES", "the third key evicted by the roster's count, at a row naming the eviction: no person"),
+    (27, "persons.others_keep_person", "CASES", "the other keys keep their person after the eviction"),
+    (27, "persons.revoked_key", "CASES", "the key's own revocation in the row's past ends its person (the liveness half)"),
+    (27, "persons.revocation_not_in_past", "CASES", "the key's revocation not in the row's past"),
+    (75, "persons.keys_two_devices_one_evicted", "PERSON_KEYS_CASES", "a person with two live devices and one evicted: its genesis key and the two"),
+    (75, "persons.keys_device_revoked", "PERSON_KEYS_CASES", "a device that revoked itself is no live key"),
+    (75, "persons.keys_genesis_revoked", "PERSON_KEYS_CASES", "a person whose genesis key revoked itself has no live key"),
+    (76, "persons.keys_agent_key", "BUILT", "agent_key"),
+    (77, "persons.occurrence_of_itself", "BUILT", "occurrence_of_itself"),
+    (30, "persons.device_speaks_for_person", "COUNT_CASES", "a person's device key speaks for its person: met"),
+    (78, "persons.nodes_two_bound", "NODES_CASES", "an owner with two bound nodes"),
+    (78, "persons.nodes_rebound_new_owner", "BUILT", "rebound_o2"),
+    (78, "persons.nodes_rebound_old_owner", "BUILT", "rebound_o1"),
+    (78, "persons.nodes_two_owners", "NODES_CASES", "a node bound to two live owners is neither's"),
+]
+
+
+def ps_world(M, lst, name):
+    """The model rows of a persons case and what is asked of them: (rows, question kind, subject key)."""
+    if lst == "BUILT" and name in ("room_resignation", "room_key_grant"):
+        # a private room founded by two one-key voices' first keys, v1 and w1 (each voice founded at scope `key`), and v1's
+        # voice adding a second room key v2. Then v1's voice resigns from the room under its first key (G9: a
+        # withdrawal of its founding seat), or v2 seals the room's epoch key to w1's room key (a key grant: Other)
+        base = [M.found("V", "v1", "key"), M.found("W", "w1", "key"),
+                ST.offer(ROOM, "v1", ("v1", "w1"), "member", "@", "self", ("V", "W"), cosigners=("w1",),
+                         membership="private"),
+                M.add("av2", "V", "v2", ("v1",), ("V",), "key")]
+        if name == "room_resignation":
+            return base + [ST.withdraw("rs", "v1", ROOM, (ROOM, "av2"))], "holders", "v1", ["w1"]
+        return base + [dict(CK.row("kg", "note", "v2", (ROOM, "av2")), grant=True, to=("w1",), head=(ROOM,))], \
+            "person_keys", "v1", \
+            ["v1", "v2"]
+    if lst == "BUILT" and name == "agent_key":
+        # an agent's key added to p1's roster by its count, its own record registering an agent: none of p1's keys
+        aag = M.add("aag", "S1", "ag", ("p1", "p1b"), ("a1c",))
+        agrec = ST.offer("agrec", "ag", "ag", "registered", "ag", "self", identity=("agent",))
+        return M.PKW + [agrec, aag], "person_keys", "p1", None
+    if lst == "BUILT" and name == "occurrence_of_itself":
+        # the canonical-1 shape: an occurrence naming the genesis key itself (one statement, the key its own identity),
+        # presented as Other: it seats nothing new
+        occ = CK.row("occ", "note", "k1", ("S",))
+        return [M.S, occ, M.at(("occ",))], "person_at", "k1", None
+    if lst == "BUILT" and name in ("rebound_o2", "rebound_o1"):
+        # a node changes owner in 0.5.x by two rows (ruled): its owner's withdraws of the old binding, then a new first
+        # binding cosigned by the node's key; the same answers as the model's one-row re-binding
+        return [M.NB1, M.NB2, M.NWB, M.bind("nb", "n1", "o2")], "nodes_of", name[-2:], None
+    for case in getattr(M, lst):
+        if case[0] == name:
+            break
+    else:
+        raise SystemExit("kernel_vectors: no case %r in %s" % (name, lst))
+    if lst == "CASES":
+        return list(case[1]), "person_at", case[2], case[3]
+    if lst == "PERSON_KEYS_CASES":
+        return list(case[1]), "person_keys", case[2], case[3]
+    if lst == "NODES_CASES":
+        return list(case[1]), "nodes_of", case[2], case[3]
+    if lst == "COUNT_CASES":
+        return list(case[1]), "met", case[2], case[3]
+    raise SystemExit(lst)
+
+
+def ps_persons(rows):
+    """The keys of a persons world (the asker x apart) and its persons (each self roster's genesis key)."""
+    ks = sorted({v for r in rows for v in (r["signer"],) + tuple(r.get("cosigners", ())) + tuple(r.get("to", ()))
+                 if isinstance(v, str)} - {"x"})
+    gs = sorted({r["signer"] for r in rows if r["kind"] == "offer" and r.get("obj") == r["id"]
+                 and r.get("scope") in ("self", "key")} - {"x"})     # a self roster's genesis key, a voice's first room key
+    return ks, gs
+
+
+def ps_answer(M, rows, q, k, who):
+    """The model's answer: the question's own first, then the person map for every key at the row asked and each
+    person's live keys (person_at worlds), and for owner worlds the one owner reading of each bound node."""
+    ks, gs = who                          # read from the world's own rows, so both sides ask the same keys
+    if q == "person_at":
+        S = M.concluded_set(rows)
+        return {"person_at": M.answer(rows, k), "every": {x: M.answer(rows, x) for x in ks},
+                "person_keys": {g: sorted(ST.person_keys(S, g)) for g in gs}}
+    if q == "person_keys":
+        S = M.concluded_set(rows)
+        return {"person_keys": sorted(ST.person_keys(S, k)), "all": {g: sorted(ST.person_keys(S, g)) for g in gs}}
+    if q == "nodes_of":
+        S = M.concluded_set(rows)
+        nodes = sorted({r["obj"] for r in rows if r["kind"] == "offer" and r.get("scope") == "owner"})
+        return {"nodes_of": sorted(ST.nodes_of(S, k)), "owner": {n: ST.Seats(S).owner(n) for n in nodes}}
+    if q == "holders":
+        S = M.concluded_set(rows)
+        return {"holders": sorted(ST.Seats(S).holders("member", ROOM)),
+                "person_keys": {g: sorted(ST.person_keys(S, g)) for g in gs}}
+    if q == "met":
+        S = M.concluded_set(rows)
+        return {"concluded": M.concludes(rows, k), "person_keys": {g: sorted(ST.person_keys(S, g)) for g in gs}}
+    raise SystemExit(q)
+
+
+def ps_forward(rows):
+    """Wire rows for a persons world. Every key has its own key:record, a row of the case (no minter-supplied
+    record): a genesis key's FIRST key:record founds its self roster (the founding row's wire source), so a store
+    sees each one."""
+    by = {r["id"]: r for r in rows}
+    out, stmts, keys = {}, [], {}
+
+    def emit(label, row, voices, kind=None):
+        out[label] = row
+        for v in voices:
+            stmts.append({"of": label, "key": v})
+
+    founding = {r["to"][0]: r["id"] for r in rows if r["kind"] == "offer" and r.get("obj") == r["id"]
+                and r.get("scope") == "self"}
+    added = {r["to"][0]: by[r["obj"]]["signer"] for r in rows if r.get("policy") == "self_roster_add"}
+    regs = {r["to"][0]: r for r in rows if r["kind"] == "offer" and r.get("scope") == "registered" and r["obj"] == r["to"][0]}
+    record = {}
+
+    def rec_payload(k, idt, valid=False):
+        p = {"key": {"$cose_key": k}, "identity_type": {"$set": list(idt)}, "asserted_at": ms(0)}
+        if valid or set(idt) & {"node", "agent"}:
+            p["valid_until"] = ms(SUPPLIED_UNTIL_MS)
+        return p
+
+    def ensure(k):
+        """A key's own first record, before any row it signs (unless the case writes it: a founding or a registration)."""
+        if k in record or k in founding:
+            return
+        if k in regs and regs[k]["id"] not in founding.values():
+            return                                           # the case's own registration row is its record
+        idt = ("node",) if any(r.get("scope") == "owner" and r["obj"] == k for r in rows) else ("user",)
+        record[k] = "rec." + k
+        emit("rec." + k, {"row_type": "scores", "family": "key:record", "sub": {"$key_ref": k}, "authorship": "authored",
+                          "author": k, "payload": rec_payload(k, idt)}, (k,))
+
+    def refs_of(names, heads=()):
+        refs = {}
+        if heads:
+            refs["head"] = ref(heads[0])
+            if heads[1:]:
+                refs["further_heads"] = refset(heads[1:])
+        rest = [n for n in names if n not in heads]
+        if rest:
+            refs["also"] = {"cites": refset(rest)}
+        return refs
+
+    gname = next((r["id"] for r in rows if r["kind"] == "offer" and r.get("obj") == r["id"] and r.get("scope") == "member"), None)
+    for r in rows:
+        names = tuple(r.get("names", ()))
+        heads = tuple(r.get("head") or ())
+        voices = (r["signer"],) + tuple(r.get("cosigners", ()))
+        for v in voices + (tuple(r["to"]) if r.get("policy") == "self_roster_add" else ()):
+            if v not in added or v in founding:
+                ensure(v)
+            elif v not in record and not (v in regs and regs[v] is not r and rows.index(regs[v]) < rows.index(r)) \
+                    and regs.get(v) is not r:
+                # a device key's own record (an occurrence key), before its addition
+                record[v] = "rec." + v
+                emit("rec." + v, {"row_type": "scores", "family": "key:record", "sub": {"$key_ref": v},
+                                  "authorship": "authored", "author": v, "payload": rec_payload(v, ("user",))}, (v,))
+        if r["kind"] == "offer" and r["id"] in founding.values():
+            (k,) = r["to"]
+            w = {"row_type": "scores", "family": "key:record", "sub": {"$key_ref": k}, "authorship": "authored",
+                 "author": k, "payload": rec_payload(k, ("user",))}
+            if names:
+                w["refs"] = refs_of(names)
+            emit(r["id"], w, (k,))
+            record[k] = r["id"]
+        elif r["kind"] == "offer" and r.get("scope") == "registered" and r["obj"] == r["to"][0]:
+            (k,) = r["to"]
+            idt = tuple(r.get("identity") or ("user",))
+            nm = names
+            if k in founding:
+                # a renewal record of the genesis key: it names the key's first record (the founding)
+                nm = (founding[k],) + tuple(n for n in names if n != founding[k])
+            w = {"row_type": "scores", "family": "key:record", "sub": {"$key_ref": k}, "authorship": "authored",
+                 "author": k, "payload": rec_payload(k, idt)}
+            if nm:
+                w["refs"] = refs_of(nm)
+            emit(r["id"], w, (k,))
+            record.setdefault(k, r["id"])
+        elif r["kind"] == "unseat" and r.get("scope") == "registered" and r["obj"] == r["signer"] == r["to"][0]:
+            k = r["signer"]
+            w = {"row_type": "scores", "family": "key:revocation", "sub": {"$key_ref": k}, "authorship": "authored",
+                 "author": k, "payload": {"asserted_at": ms(0)}}
+            if names:
+                w["refs"] = {"trusted_through": refset(names)}
+            emit(r["id"], w, (k,))
+        elif r.get("policy") == "self_roster_add":
+            (k,) = r["to"]
+            person = by[r["obj"]]["signer"]
+            emit(r["id"], {"row_type": "scores", "family": "identity:occurrence", "sub": {"$key_ref": k}, "authorship": "authored",
+                           "author": person,
+                           "payload": {"identity_key_id": ident(person), "occurrence_key_id": {"$key_ref": k},
+                                       "device_class": "phone", "asserted_at": ms(0)}, "refs": refs_of(names, heads)},
+                 voices)
+        elif r.get("policy") == "self_roster_evict":
+            (k,) = r["to"]
+            person = by[r["obj"]]["signer"]
+            rf = refs_of(names, heads)
+            cites = [x["label"] for x in rf.get("also", {}).get("cites", ())] + [record.get(v, founding.get(v)) for v in voices]
+            rf["also"] = {"cites": refset(cites)}
+            emit(r["id"], {"row_type": "scores", "family": "identity:occurrence_revocation", "sub": {"$key_ref": k},
+                           "authorship": "counted",
+                           "payload": {"identity_key_id": ident(person), "occurrence_key_id": {"$key_ref": k},
+                                       "revoked_at": ms(0), "effective_at": ms(0), "asserted_at": ms(0)}, "refs": rf},
+                 voices)
+        elif r["kind"] == "note" and r["id"] == "occ":
+            (k,) = voices
+            emit(r["id"], {"row_type": "scores", "family": "identity:occurrence", "sub": ident(k), "authorship": "authored",
+                           "author": k, "payload": {"identity_key_id": ident(k), "occurrence_key_id": ident(k),
+                                                    "device_class": "server", "asserted_at": ms(0)},
+                           "refs": refs_of((), names)}, (k,))
+        elif r["kind"] == "note" and r["id"] == "at":
+            # the row asked at: the asker's receipt of the rows it names (seat lane: Other)
+            emit(r["id"], {"row_type": "scores", "family": "act:ack", "dimension": "act:ack:v1", "sub": ident(r["signer"]),
+                           "authorship": "authored", "author": r["signer"], "payload": {"asserted_at": ms(0)},
+                           "refs": {"also": {"ack": refset(names)}}}, (r["signer"],))
+        elif r["kind"] == "offer" and r.get("scope") == "owner" and r.get("conf") == "self":
+            (owner,) = r["to"]
+            node = r["obj"]
+            if set(voices) - {owner, node}:
+                raise SystemExit("kernel_vectors: %s: an owner binding signed by other keys" % r["id"])
+            w = {"row_type": "delegates_to", "family": "ownership:.relation:.target_kind:.version",
+                 "dimension": "ownership:responsible_party:node:v1", "sub": ident(node), "authorship": "authored",
+                 "author": owner, "payload": {"delegation_purpose": "owner_binding", "cohort_scope": "self",
+                                              "asserted_at": ms(0)}}
+            if names:
+                raise SystemExit("kernel_vectors: %s: an owner binding names no row in 0.5.x (a re-binding is a withdraws "
+                                 "then a new first binding)" % r["id"])
+            emit(r["id"], w, tuple(dict.fromkeys(voices)))
+        elif r["kind"] == "withdraw" and by.get(r["target"], {}).get("scope") == "owner":
+            t = by[r["target"]]
+            (owner,) = t["to"]
+            if r["signer"] != owner:
+                raise SystemExit("kernel_vectors: %s: a binding's withdrawal by another than its owner" % r["id"])
+            emit(r["id"], {"row_type": "withdraws", "family": "ownership:.relation:.target_kind:.version",
+                           "sub": ident(t["obj"]), "authorship": "authored", "author": owner,
+                           "payload": {"asserted_at": ms(0)}, "refs": {"target": ref(r["target"])}}, (owner,))
+        elif r["kind"] == "offer" and r["id"] == gname:
+            p = {"group_kind": "community", "group": {"$group": gname}, "name": gname, "version": 1,
+                 "members": {"$set": [{"key": ident(k), "joined_at": ms(0)} for k in sorted(r["to"])]},
+                 "founded_at": ms(0), "nonce": NONCE,
+                 "consensus_protocol": r.get("consensus_protocol", ST.DEFAULT_PROTOCOL), "asserted_at": ms(0)}
+            w = {"row_type": "scores", "family": "group:roster", "sub": {"$group": gname}, "authorship": "counted",
+                 "payload": p}
+            if names:
+                w["refs"] = refs_of(names)
+            emit(r["id"], w, voices)
+        elif r["kind"] == "offer" and r.get("policy") == "community_invite" and r.get("obj") == gname:
+            (k,) = r["to"]
+            vs = tuple(v for v in voices if v != k)
+            at_group = {"cohort_scope": "community", "community_id": {"$group": gname}}
+            rf = refs_of(names, heads)
+            cites = [x["label"] for x in rf.get("also", {}).get("cites", ())]
+            if k in voices:
+                pl, al = "prop." + r["id"], "acc." + r["id"]
+                emit(pl, {"row_type": "scores", "family": "membership:.stage", "dimension": "membership:proposal:v1",
+                          "sub": ident(k), "authorship": "authored", "author": vs[0],
+                          "payload": {"group_kind": "community", "group": {"$group": gname}, **at_group,
+                                      "subject_key_ids": iset([k]), "asserted_at": ms(0), "expires_at": ms(PROPOSAL_MS)},
+                          "refs": {"head": ref(heads[0])}}, (vs[0],))
+                emit(al, {"row_type": "scores", "family": "membership:.stage", "dimension": "membership:acceptance:v1",
+                          "sub": ident(k), "authorship": "authored", "author": k,
+                          "payload": {"group_kind": "community", "group": {"$group": gname}, **at_group,
+                                      "asserted_at": ms(0)}, "refs": {"answers": ref(pl)}}, (k,))
+                cites.append(al)
+            if cites:
+                rf["also"] = {"cites": refset(cites)}
+            emit(r["id"], {"row_type": "scores", "family": "membership:.stage", "dimension": "membership:widening:v1",
+                           "sub": ident(k), "authorship": "counted",
+                           "payload": {"group_kind": "community", "group": {"$group": gname}, **at_group, "member": ident(k),
+                                       "joined_at": ms(0), "effective_at": ms(0), "asserted_at": ms(0)}, "refs": rf}, vs)
+        else:
+            raise SystemExit("kernel_vectors: %s: no persons wire form for this row (%s)" % (r["id"], r["kind"]))
+    # keys: a device key is an occurrence key of its person (its iss the person's); every other key is genesis
+    names_ = sorted({st["key"] for st in stmts})
+    key_list = []
+    for n, k in enumerate(names_, 1):
+        recw = [l for l, w in out.items() if w["family"] == "key:record" and subk(w) == k]
+        idt = sorted(set(x for l in recw for x in out[l]["payload"]["identity_type"]["$set"]))
+        # an agent is its own identity (owned through an owner binding), never a device of the person whose roster
+        # lists it: its key signs under its own iss, and only its possession statement sits on the add
+        kind = "occurrence" if k in added and k not in founding and "agent" not in idt else "genesis"
+        key_list.append({"name": k, "seed": n, "identity": added[k] if kind == "occurrence" else k, "identity_type": idt,
+                         "kind": kind, "records": recw})
+    kinds = {k["name"]: k["kind"] for k in key_list}
+    for st in stmts:
+        st["as"] = "self" if kinds[st["key"]] == "genesis" else kinds[st["key"]]
+    return own_authors({"keys": key_list, "placement": placement_of(out), "rows": out, "statements": stmts,
+                        "reader": {"identity": None}})
+
+
+def ps_present(neutral, pick=0, held=False):
+    """The seat-lane rows a store presents for the persons readings (pass 3's set): a genesis key's FIRST key:record
+    is its self roster's founding (no `registered` Offer for it); any other key:record a `registered` Offer over the
+    key; a key:revocation the key's own unseat of that seat; an identity:occurrence naming another key an addition,
+    one naming the genesis key itself Other; an occurrence_revocation an eviction; an act:ack Other.
+    A further room key's own record is HELD until the add that cites it concludes (G36, ruled 2026-11-30): the add is
+    presented without it among its names, and `held` presents the set before the record is admitted (no record row)."""
+    W = neutral["rows"]
+    kinds = {k["name"]: k["kind"] for k in neutral["keys"]}
+    ident_of = {k["name"]: k["identity"] for k in neutral["keys"]}
+    voices = {}
+    for st in neutral["statements"]:
+        voices.setdefault(st["of"], []).append(st["key"])
+    first = {}
+    for label, w in W.items():
+        # a self roster's founding: a genesis key's first record; a voice roster's founding (WIRE_MAP 6.4): a room key's
+        # first record (it carries `room`) signed as itself (iss its own key: the voice's FIRST room key)
+        if w["family"] != "key:record":
+            continue
+        own = kinds[subk(w)] == "genesis" or (kinds[subk(w)] == "room" and ident_of[subk(w)] == subk(w)
+                                               and "room" in w["payload"])
+        # a user's genesis key; a user's or an agent's first room key (G40: an agent's room key founds a voice of one
+        # key; a node's founds nothing)
+        typ = set(w["payload"]["identity_type"]["$set"])
+        if own and "target" not in (w.get("refs") or {}) \
+                and ("user" in typ or ("agent" in typ and kinds[subk(w)] == "room")) \
+                and not any(W[x]["family"] == "key:record" and subk(W[x]) == subk(w) for x in neutral_past(neutral, label)):
+            first[label] = subk(w)
+    roster_of = {k: l for l, k in first.items()}
+    # the scope of each roster, read from its founding record: `key` for a voice's roster of room keys, else `self`
+    scope_of = {l: ("key" if "room" in W[l]["payload"] else "self") for l in first}
+    out = []
+    for label, w in W.items():
+        p, refs = w["payload"], w.get("refs") or {}
+        names = flat_refs(refs)
+        vs = voices[label]
+        heads = tuple(x["label"] for x in [refs["head"]] + list(refs.get("further_heads", ()))) if "head" in refs else ()
+        if label in first:
+            k = first[label]
+            out.append(ST.offer(label, k, (k,), scope_of[label], "@", "self", names))
+        elif w["family"] == "key:record":
+            k = subk(w)
+            if held and kinds[k] == "room":
+                continue                                   # a further room key's record, held until its add concludes
+            out.append(ST.offer(label, k, k, "registered", k, "self", names, identity=tuple(p["identity_type"]["$set"])))
+        elif w["family"] == "key:revocation":
+            k = subk(w)
+            out.append(ST.unseat(label, k, k, "registered", k, "self", names))
+        elif w["family"] == "identity:occurrence" and refkey(p["occurrence_key_id"]) == refkey(p["identity_key_id"]):
+            out.append(CK.row(label, "note", author_key(neutral, label), names))
+        elif w["family"] == "identity:occurrence":
+            k = refkey(p["occurrence_key_id"])
+            roster = roster_of[p["identity_key_id"]["$identity"]]
+            sc = scope_of[roster]
+            # the held record the add cites is no row it acts on: never among its names (G36)
+            seat_rec = {x["label"] for x in refs.get("also", {}).get("cites", ()) if W[x["label"]]["family"] == "key:record"
+                        and subk(W[x["label"]]) == k}
+            names = tuple(n for n in names if n not in seat_rec)
+            i = pick % len(vs)
+            out.append(ST.offer(label, vs[i], k, sc, roster, "group", names, head=heads, policy="self_roster_add",
+                                counted=sc, cosigners=tuple(vs[:i] + vs[i + 1:])))
+        elif w["family"] == "identity:occurrence_revocation":
+            k = refkey(p["occurrence_key_id"])
+            roster = roster_of[p["identity_key_id"]["$identity"]]
+            proof = {x["label"] for x in refs.get("also", {}).get("cites", ()) if W[x["label"]]["family"] == "key:record"
+                     and subk(W[x["label"]]) in vs and x["label"] not in heads}
+            sc = scope_of[roster]
+            i = pick % len(vs)
+            out.append(ST.unseat(label, vs[i], k, sc, roster, "group", tuple(n for n in names if n not in proof),
+                                 head=heads, policy="self_roster_evict", counted=sc,
+                                 cosigners=tuple(vs[:i] + vs[i + 1:])))
+        elif w.get("dimension") == "membership:resignation:v1":
+            # the G9 bridge: a withdrawal of the member's own acceptance of the stay standing at the head it names (a
+            # founder's: the founding record); the member is the payload's (in a private room the voice), the signer
+            # the kid of its one statement (a room key of that voice)
+            out.append(ST.withdraw(label, author_key(neutral, label),
+                                   stay_acceptance(neutral, p["member"]["$identity"], refs["head"]["label"]), names))
+        elif w.get("dimension") == "act:ack:v1" or w["family"] == "key_grant:.axis":
+            out.append(CK.row(label, "note", author_key(neutral, label), names))       # Other to the seat lane
+        elif w["row_type"] == "withdraws" and w["family"].startswith("ownership:"):
+            out.append(ST.withdraw(label, author_key(neutral, label), refs["target"]["label"], names))
+        else:
+            got = [r for r in present({"keys": neutral["keys"], "statements": neutral["statements"],
+                                       "rows": {label: w, **{l: x for l, x in W.items() if x["family"] == "group:roster"
+                                                             or x.get("dimension") == "membership:proposal:v1"}}}, pick)
+                   if r["id"] == label]
+            (r,) = got
+            if w["family"] == "group:roster" and "head" not in refs:
+                r = dict(r, names=names)                         # the founding's own citations
+            out.append(r)
+    return out
+
+
+def build_ps_set():
+    """The persons set: each world written as wire rows, read back as a store presents pass 3's set, and answered by
+    the model under every choice of a counted row's presented signer; the answer must equal the model's over the
+    world's own rows, and the case's stated expectation."""
+    M = importlib.import_module("check_key_person")
+    out = []
+    for num, cid, lst, name in PS_CASES:
+        rows, q, k, stated_ = ps_world(M, lst, name)
+        who = ps_persons(rows)
+        want = ps_answer(M, rows, q, k, who)
+        if stated_ is not None and list(want.values())[0] != stated_:
+            raise SystemExit("kernel_vectors: %s: the model answers %r, the check states %r" % (cid, want, stated_))
+        n = ps_forward(rows)
+        npick = max(sum(1 for st in n["statements"] if st["of"] == l) for l in n["rows"])
+        for pick in range(npick):
+            got = ps_answer(M, ps_present(n, pick), q, k, who)
+            if got != want:
+                raise SystemExit("kernel_vectors: %s: the presented rows answer %r, the world's rows %r (pick %d)"
+                                 % (cid, got, want, pick))
+        prose(n); covered(n); founding_agrees(n); family_check(n)
+        c = {"id": cid, "source": {"check": "models/causal_kernel/check_key_person.py",
+                                   "case": name if lst != "BUILT" else "built from its row builders: " + name}}
+        c.update(n)
+        qs = []
+        if q == "person_at":
+            for x in [k] + [x for x in want["every"] if x != k]:
+                qs.append({"fn": "seat::person_at", "subject": {"key": x}, "args": {"at": {"label": "at", "id": "row"}},
+                           "expected": want["every"][x]})
+            for g, v in sorted(want["person_keys"].items()):
+                qs.append({"fn": "seat::person_keys", "subject": {"key": g}, "expected": v})
+        elif q == "person_keys":
+            qs.append({"fn": "seat::person_keys", "subject": {"key": k}, "expected": want["person_keys"]})
+            for g, v in sorted(want["all"].items()):
+                if g != k:
+                    qs.append({"fn": "seat::person_keys", "subject": {"key": g}, "expected": v})
+        elif q == "nodes_of":
+            qs.append({"fn": "seat::nodes_of", "subject": {"key": k}, "expected": want["nodes_of"]})
+            for node, o in sorted(want["owner"].items()):
+                qs.append({"fn": "seat::Seats::owner", "subject": {"key": node}, "expected": o})
+        elif q == "met":
+            qs.append({"fn": "seat::conclude", "subject": {"label": k, "id": "row"}, "expected": want["concluded"]})
+            for g, v in sorted(want["person_keys"].items()):
+                qs.append({"fn": "seat::person_keys", "subject": {"key": g}, "expected": v})
+        c["questions"] = qs
+        out.append((num, c))
+    return {"form": FORM, "constitution": CONSTITUTION, "cases": [c for _, c in sorted(out, key=lambda x: x[0])]}, []
+
+
+# ---- the voices set: a voice's roster of room keys in a private room (WIRE_MAP.md 6.4) -----------------------------
+# (vector number, id, model list, case name). Each world's voice rosters are founded at scope `key` (CC 3.1.3.2); the
+# tool adds the private room the room keys are made for (`ROOM`), founded by every voice's first key before any
+# further key is added, and the asker's own one-key voice.
+VR_CASES = [
+    (29, "voices.room_key_is_voice", "CASES", "a room key of a voice: the voice is its person"),
+    (79, "voices.keys_first_and_two_added", "PERSON_KEYS_CASES",
+     "0.5.1 a voice's roster: its first room key and the two it added"),
+    (79, "voices.keys_first_evicted", "PERSON_KEYS_CASES",
+     "0.5.1 a voice's first room key evicted by its other two: no live key of the voice"),
+    (79, "voices.keys_later_evicted", "PERSON_KEYS_CASES",
+     "0.5.1 a voice's later room key evicted: unchanged, the first key and the other"),
+    (80, "voices.first_key_evicted_at", "CASES",
+     "0.5.1 a voice's evicted first room key, at a row naming the eviction: no voice"),
+    (81, "voices.room_resignation", "BUILT", "room_resignation"),
+    (82, "voices.room_key_grant", "BUILT", "room_key_grant"),
+]
+ROOM = "room"
+ROOM_NONCE = {"$fill": {"byte": 8, "len": 32}}
+
+
+def vr_forward(rows):
+    """Wire rows for a voice world (WIRE_MAP.md 6.4). A voice's FIRST room key's own key:record (carrying `room`,
+    `kem_xwing_pubkey`, `seat_commitment`, signed as itself) founds its roster; a further room key's own record is
+    signed under the voice (iss the voice), names no voice head, and is cited by the identity:occurrence that seats it
+    (CC 3.1.3.2), held by a store until that add concludes (G36, ruled 2026-11-30); an
+    eviction is the counted identity:occurrence_revocation, its proof each voice's key record and occurrence. Every
+    room key is a one-room key of `ROOM`, a private community the voices found before any further key is added. A
+    voice-roster row names its roster head in refs.head and carries no refs.also.voice (G35); every other room row
+    names its signer's voice-roster head under refs.also.voice."""
+    by = {r["id"]: r for r in rows}
+    out, stmts = {}, []
+    voice_found = {r["id"]: r["to"][0] for r in rows if r["kind"] == "offer" and r.get("obj") == r["id"]
+                   and r.get("scope") == "key"}
+    first = {v: i for i, v in voice_found.items()}                  # a voice (its first key) -> its founding row
+    voice_of = dict((v, v) for v in first)                          # a room key -> its voice
+    for r in rows:
+        if r.get("policy") == "self_roster_add":
+            voice_of[r["to"][0]] = by[r["obj"]]["signer"]
+    asker = sorted({r["signer"] for r in rows if r["kind"] == "note" and r["id"] == "at"})
+    for x in asker:                                                 # the asker: a one-key voice of its own
+        voice_of.setdefault(x, x)
+    seed = {k: n for n, k in enumerate(sorted(voice_of), 1)}
+    person = {v: "person." + v for v in sorted(set(voice_of.values()))}
+    record = {}                                                     # a room key -> the label of its own record
+    head = {v: first.get(v) for v in set(voice_of.values())}        # a voice -> its roster's head (as rows go)
+
+    def emit(label, row, voices):
+        out[label] = row
+        for v in voices:
+            stmts.append({"of": label, "key": v})
+
+    def room_record(k, label):
+        v = voice_of[k]
+        record[k] = label
+        emit(label, {"row_type": "scores", "family": "key:record", "sub": {"$key_ref": k}, "authorship": "authored",
+                     "author": k,
+                     "payload": {"key": {"$cose_key": k}, "identity_type": {"$set": ["user"]},
+                                 "room": {"$group": ROOM}, "kem_xwing_pubkey": {"$xwing_pubkey": {"seed": seed[k]}},
+                                 "seat_commitment": {"$seat_commitment": {
+                                     "room": ROOM, "room_key": k, "person": person[v],
+                                     "nonce": {"$fill": {"byte": 9 + seed[k], "len": 32}}}},
+                                 "asserted_at": ms(0)}}, (k,))
+
+    at_room = {"cohort_scope": "community", "community_id": {"$group": ROOM}}
+    # 1. each voice's first room key's own record (the founding of its voice roster), and the asker's
+    for r in rows:
+        if r["id"] in voice_found:
+            room_record(r["to"][0], r["id"])
+    for x in asker:
+        if x not in record:
+            room_record(x, "rec." + x)
+            head[x] = "rec." + x
+    # 2. the private room, founded by every voice's first key: each voice is one key here. A world that founds the room
+    # itself (an Offer of scope `member` over its own id, labelled ROOM) gives its members and signers
+    own_room = [r for r in rows if r["kind"] == "offer" and r.get("obj") == r["id"] and r.get("scope") == "member"]
+    if own_room:
+        (rr,) = own_room
+        assert rr["id"] == ROOM, "kernel_vectors: a voices world's room is labelled %r" % ROOM
+        members = sorted(rr["to"])
+        founders = [rr["signer"]] + list(rr.get("cosigners", ()))
+    else:
+        members = sorted(set(voice_of.values()))
+        founders = [v for v in members]
+    emit(ROOM, {"row_type": "scores", "family": "group:roster", "sub": {"$group": ROOM}, "authorship": "counted",
+                "payload": {"group_kind": "community", "group": {"$group": ROOM}, "name": ROOM, "version": 1,
+                            "members": {"$set": [{"key": ident(v), "joined_at": ms(0)} for v in members]},
+                            "founded_at": ms(0), "nonce": ROOM_NONCE, "consensus_protocol": ST.DEFAULT_PROTOCOL,
+                            "membership": "private", "asserted_at": ms(0)},
+                "refs": {"also": {"voice": [ref(head[founders[0]])], "cites": refset(record[v] for v in founders)}}},
+         founders)
+    # 3. the voice rosters' changes and the row asked at, in the world's order
+    for r in rows:
+        names = tuple(r.get("names", ()))
+        heads = tuple(r.get("head") or ())
+        voices = (r["signer"],) + tuple(r.get("cosigners", ()))
+        if r["id"] in voice_found or r["id"] == ROOM:
+            continue
+        if r["kind"] == "withdraw" and r.get("target") == ROOM:
+            # a voice's resignation from the room (G9, CC 2.4.1.1): authored by the voice (author = member = sub), signed
+            # by one of its room keys; refs.head the roster head the leaver read, refs.also.voice its voice head; no
+            # target. No payload rule states the resignation (membership-change covers widening and removal): the
+            # members are the ones this tool writes for a resignation elsewhere, placed in the room
+            v = voice_of[r["signer"]]
+            rest = [n for n in names if n != ROOM and n != head[v]]
+            rf = {"head": ref(ROOM), "also": {"voice": [ref(head[v])]}}
+            if rest:
+                rf["also"]["cites"] = refset(rest)
+            emit(r["id"], {"row_type": "scores", "family": "membership:.stage", "dimension": "membership:resignation:v1",
+                           "sub": ident(v), "authorship": "authored", "author": v,
+                           "payload": {"group_kind": "community", "group": {"$group": ROOM}, **at_room,
+                                       "member": ident(v), "asserted_at": ms(0)}, "refs": rf}, (r["signer"],))
+        elif r["kind"] == "note" and r.get("grant"):
+            # a room-key key grant (CC 2.6.1.11 "A wrap to a room key"): authored by the sealer (the voice), signed by
+            # the minting room key, sub the recipient room key; refs.head the room's roster head the minter held ("each
+            # write and each mint names the head of the membership rows the writer held", CC 2.7.8) and
+            # refs.also.voice the minter's voice head; wrapped_dek the X-Wing HPKE wrap to the recipient's record's
+            # kem_xwing_pubkey (Verify's minter)
+            (rcp,) = r["to"]
+            dev = r["signer"]
+            v = voice_of[dev]
+            emit(r["id"], {"row_type": "scores", "family": "key_grant:.axis", "dimension": "key_grant:epoch:v1",
+                           "sub": {"$key_ref": rcp}, "authorship": "authored", "author": v,
+                           "payload": {"axis": "epoch", "community": {"$group": ROOM}, "minter": {"$key_ref": dev},
+                                       "epoch": 1, "wrap_algorithm": "xwing_hpke_aes256_gcm_hkdf_sha256",
+                                       "wrapped_dek": {"$room_wrap": {"seed": seed[rcp],
+                                                                      "dek": {"$fill": {"byte": 40, "len": 32}},
+                                                                      "eseed": {"$fill": {"byte": 41, "len": 64}}}},
+                                       "asserted_at": ms(0)},
+                           "refs": {"head": ref(heads[0]), "also": {"voice": [ref(head[v])]}}}, (dev,))
+        elif r.get("policy") == "self_roster_add" and r.get("scope") == "key":
+            (k,) = r["to"]
+            v = by[r["obj"]]["signer"]
+            room_record(k, "rec." + k)                              # the further key's own record, before its seat
+            rf = {"head": ref(heads[0])}
+            if heads[1:]:
+                rf["further_heads"] = refset(heads[1:])
+            rest = [n for n in names if n not in heads]
+            rf["also"] = {"cites": refset(rest + [record[k]])}       # the row that seats the key cites its record
+            emit(r["id"], {"row_type": "scores", "family": "identity:occurrence", "sub": {"$key_ref": k},
+                           "authorship": "authored", "author": v,
+                           "payload": {"identity_key_id": ident(v), "occurrence_key_id": {"$key_ref": k},
+                                       "device_class": "phone", **at_room, "asserted_at": ms(0)}, "refs": rf},
+                 voices)
+            head[v] = r["id"]
+        elif r.get("policy") == "self_roster_evict" and r.get("scope") == "key":
+            (k,) = r["to"]
+            v = by[r["obj"]]["signer"]
+            rf = {"head": ref(heads[0])}
+            if heads[1:]:
+                rf["further_heads"] = refset(heads[1:])
+            seated = {q["to"][0]: q["id"] for q in rows if q.get("policy") == "self_roster_add" and q["obj"] == r["obj"]}
+            proof = [record[s] for s in voices] + [seated[s] for s in voices if s in seated]
+            rf["also"] = {"cites": refset(set([n for n in names if n not in heads] + proof))}
+            emit(r["id"], {"row_type": "scores", "family": "identity:occurrence_revocation", "sub": {"$key_ref": k},
+                           "authorship": "counted",
+                           "payload": {"identity_key_id": ident(v), "occurrence_key_id": {"$key_ref": k},
+                                       "revoked_at": ms(0), "effective_at": ms(0), **at_room, "asserted_at": ms(0)},
+                           "refs": rf}, voices)
+            head[v] = r["id"]
+        elif r["kind"] == "note" and r["id"] == "at":
+            (x,) = voices
+            emit(r["id"], {"row_type": "scores", "family": "act:ack", "dimension": "act:ack:v1", "sub": ident(x),
+                           "authorship": "authored", "author": x, "payload": {"asserted_at": ms(0)},
+                           "refs": {"also": {"ack": refset(names), "voice": [ref(head[x])]}}}, (x,))
+        else:
+            raise SystemExit("kernel_vectors: %s: no voices wire form for this row (%s)" % (r["id"], r["kind"]))
+    key_list = []
+    for k in sorted(voice_of):
+        key_list.append({"name": k, "seed": seed[k], "identity": voice_of[k], "identity_type": ["user"],
+                         "kind": "room", "room": ROOM, "records": [record[k]]})
+    for n, p in enumerate(sorted(person.values()), len(voice_of) + 1):
+        key_list.append({"name": p, "seed": n, "identity": p, "identity_type": ["user"], "kind": "genesis",
+                         "records": "minter_supplies"})
+    for st in stmts:
+        st["as"] = "room"
+    return own_authors({"keys": key_list, "placement": placement_of(out), "rows": out, "statements": stmts,
+                        "reader": {"identity": None}})
+
+
+def voice_door(c):
+    """The private room's door on the rows alone (CC 3.1.3.2, "The room's door on a row"), before write: every row's
+    statements are under room keys of the room; every room row that is no key record and no voice-roster row names
+    exactly one head under refs.also.voice, and that head is a row of the signer's voice roster; a voice-roster row
+    names its head in refs.head; a room key's record carries room, kem_xwing_pubkey and seat_commitment together, and
+    states no valid_until; an occurrence seating a further key cites that key's record."""
+    kinds = {k["name"]: k for k in c["keys"]}
+    W = c["rows"]
+    roster = {"identity:occurrence", "identity:occurrence_revocation"}
+    for st in c["statements"]:
+        assert kinds[st["key"]]["kind"] == "room" and kinds[st["key"]]["room"] == ROOM, \
+            "%s: signed by %s, no room key of the room (room_row_signer_not_room_key)" % (st["of"], st["key"])
+    for label, w in W.items():
+        refs, p = w.get("refs") or {}, w["payload"]
+        if w["family"] == "key:record":
+            assert {"room", "kem_xwing_pubkey", "seat_commitment"} <= set(p) and "valid_until" not in p, label
+            continue
+        if w["family"] in roster:
+            assert "head" in refs and "voice" not in refs.get("also", {}), "%s: a voice-roster row's head" % label
+            if w["family"] == "identity:occurrence":
+                k = refkey(p["occurrence_key_id"])
+                assert any(W[x["label"]]["family"] == "key:record" and subk(W[x["label"]]) == k
+                           for x in refs["also"]["cites"]), "%s: the seat's key record is not cited" % label
+            continue
+        vh = refs.get("also", {}).get("voice", ())
+        assert len(vh) == 1, "%s: room_row_voice_head_malformed" % label
+        signers = [st["key"] for st in c["statements"] if st["of"] == label]
+        if w.get("dimension") == "membership:resignation:v1":
+            # every resignation names the roster head it read (CC 2.4.1.1) and no target (G9); author = member = sub,
+            # the voice (the identity of the room key that signs it, alone)
+            assert "head" in refs and "target" not in refs, "%s: a resignation's head, no target" % label
+            v = w["sub"]["$identity"]
+            assert w["author"] == v == p["member"]["$identity"] and len(signers) == 1 \
+                and kinds[signers[0]]["identity"] == v, "%s: a resignation is its voice's, under one room key" % label
+        if w["family"] == "key_grant:.axis":
+            # a room-key wrap: refs.head the room's roster head the minter held (CC 2.7.8) and refs.also.voice its voice
+            # head, nothing else; the minter is the signing room key's own reference; the recipient (sub) a room key of
+            # the room; the X-Wing string and a $room_wrap to the recipient's seed
+            assert set(refs) == {"head", "also"} and set(refs["also"]) == {"voice"}, \
+                "%s: a room grant names the roster head and its voice head only" % label
+            hw = W[refs["head"]["label"]]
+            assert hw["family"] == "group:roster" and hw["payload"]["group"] == {"$group": ROOM}, \
+                "%s: a grant's refs.head is no roster version of the room" % label
+            (dev,) = signers
+            rcp = refkey(w["sub"])
+            assert p["minter"] == {"$key_ref": dev} and kinds[rcp]["kind"] == "room", label
+            assert p["wrap_algorithm"] == "xwing_hpke_aes256_gcm_hkdf_sha256", label
+            rw = p["wrapped_dek"]["$room_wrap"]
+            assert set(rw) == {"seed", "dek", "eseed"} and rw["dek"]["$fill"]["len"] == 32 \
+                and rw["eseed"]["$fill"]["len"] == 64, "%s: $room_wrap takes seed, dek, eseed" % label
+            rec = [x for x in W.values() if x["family"] == "key:record" and subk(x) == rcp]
+            assert rec and all(x["payload"]["kem_xwing_pubkey"]["$xwing_pubkey"]["seed"] == rw["seed"] for x in rec), \
+                "%s: the wrap's seed is not the recipient room key's X-Wing seed" % label
+
+
+def build_vr_set():
+    """The voices set: each world written as wire rows in a private room, read back as a store presents pass 3's set
+    (a voice's first room key's record as its roster's founding, scope `key`), answered by the model under every
+    choice of a counted row's presented signer; it must equal the model's answer over the world's own rows, and the
+    case's stated expectation."""
+    M = importlib.import_module("check_key_person")
+    out = []
+    for num, cid, lst, name in VR_CASES:
+        rows, q, k, stated_ = ps_world(M, lst, name)
+        who = ps_persons(rows)
+        want = ps_answer(M, rows, q, k, who)
+        # the check's stated answer, None included (a person_at case may state no person)
+        if list(want.values())[0] != stated_:
+            raise SystemExit("kernel_vectors: %s: the model answers %r, the check states %r" % (cid, want, stated_))
+        n = vr_forward(rows)
+        npick = max(sum(1 for st in n["statements"] if st["of"] == l) for l in n["rows"])
+        # both readings of G36 (ruled 2026-11-30): with the further keys' records held and unpresented (the adds
+        # conclude without them), and with them admitted once the adds concluded
+        for held in (True, False):
+            for pick in range(npick):
+                got = ps_answer(M, ps_present(n, pick, held), q, k, who)
+                if got != want:
+                    raise SystemExit("kernel_vectors: %s: the presented rows answer %r, the world's rows %r (pick %d%s)"
+                                     % (cid, got, want, pick, ", records held" if held else ""))
+        prose(n); covered(n); founding_agrees(n); family_check(n); voice_door(n)
+        c = {"id": cid, "source": {"check": "models/causal_kernel/check_key_person.py",
+                                   "case": name if lst != "BUILT" else "built from its row builders: " + name}}
+        c.update(n)
+        qs = []
+        if q == "holders":
+            qs.append({"fn": "seat::Seats::holders", "subject": {"scope": "member", "obj": {"label": ROOM, "id": "row"}},
+                       "expected": want["holders"]})
+            for g, v in sorted(want["person_keys"].items()):
+                qs.append({"fn": "seat::person_keys", "subject": {"key": g}, "expected": v})
+        elif q == "person_at":
+            for x in [k] + [x for x in want["every"] if x != k]:
+                qs.append({"fn": "seat::person_at", "subject": {"key": x}, "args": {"at": {"label": "at", "id": "row"}},
+                           "expected": want["every"][x]})
+            for g, v in sorted(want["person_keys"].items()):
+                qs.append({"fn": "seat::person_keys", "subject": {"key": g}, "expected": v})
+        else:
+            qs.append({"fn": "seat::person_keys", "subject": {"key": k}, "expected": want["person_keys"]})
+            for g, v in sorted(want["all"].items()):
+                if g != k:
+                    qs.append({"fn": "seat::person_keys", "subject": {"key": g}, "expected": v})
+        c["questions"] = qs
+        out.append((num, c))
+    return {"form": FORM, "constitution": CONSTITUTION, "cases": [c for _, c in sorted(out, key=lambda x: x[0])]}, []
+
+
 SETS = {"seats": (SEATS, REPLACED)}
 
 
@@ -923,8 +2131,10 @@ def render(obj):
 def main(argv):
     check = "--check" in argv
     bad = False
-    for name, (cases, replaced) in SETS.items():
-        doc, notes = build_set(cases, replaced)
+    for name, (cases, replaced) in list(SETS.items()) + [("keyview", (None, None)), ("persons", (None, None)),
+                                                         ("voices", (None, None))]:
+        doc, notes = (build_set(cases, replaced) if cases is not None else
+                      build_kv_set() if name == "keyview" else build_ps_set() if name == "persons" else build_vr_set())
         for n in notes:
             if n.get("differs"):
                 print("kernel_vectors: FINDING: replacement of case %d answers %r where the old case answered %r"

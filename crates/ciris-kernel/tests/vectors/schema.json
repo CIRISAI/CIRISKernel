@@ -164,7 +164,8 @@
               "user",
               "node",
               "agent",
-              "accord_holder"
+              "accord_holder",
+              "pseudonym"
             ]
           }
         },
@@ -1008,6 +1009,10 @@
           "type": "integer",
           "minimum": 0,
           "description": "Ms: when the reader first held this statement. Absent: held from the start."
+        },
+        "outside_record": {
+          "type": "boolean",
+          "description": "true: the statement's instant lies outside every record of its key, as the case means it to (the door answers it Waiting). Required where it lies outside; refused where it lies inside."
         },
         "fault": {
           "$ref": "#/$defs/fault"

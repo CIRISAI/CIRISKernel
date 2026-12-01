@@ -58,7 +58,7 @@ stripped, its halt under each key; a rotation needing its say falls; the join), 
 at a reader holding both tips and one holding only the sibling. Model plants `rotation_is_removal`, `fold_by_key`,
 `rotation_outlives_removal`, `rotation_shape_unread`, `grant_count_by_key`, `double_rotation_say`,
 `double_signer_tips_unread`, `double_signer_halt_by_key`, `double_rotation_consent_dropped`; nine crate plants, and
-five retargeted (the lines they plant into moved). **Caller duty** (WIRE_MAP G35): present `rotates` exactly where the bundle cites a new
+five retargeted (the lines they plant into moved). **Caller duty** (WIRE_MAP G43): present `rotates` exactly where the bundle cites a new
 key record for an unchanged `holders` identity reference outside a recovery; the crate reads keys, not identity
 references. No stored bytes change.
 
@@ -797,6 +797,12 @@ No stated instant decides a verdict, and the host clock decides none.
   its withhold by `target()`.
 
 **Stated residuals.** Each is a case. No rule can close them, because the rows do not show them.
+
+- **A defect of 0.5.0: a window's length is in seconds.** Every instant is POSIX milliseconds, but
+  `window::spec_from_policy` returns `Spec::secs` as the table's bare SECONDS in the caller's instant type. A caller
+  whose instants are milliseconds multiplies `Spec::secs` by its ticks per second (checked) immediately after
+  `spec_from_policy`, in one place. Fixed in 0.5.1. Every other length (`head::Entry::length`, `key_end::well_formed`'s
+  ceiling) is given by the caller in its own unit.
 
 - **A limit of 0.5.0, not the rule: root seats.** A root grant to an owned key (an agent's or a node's) seats nobody,
   and a root grant accepted under a key other than the grantee person's genesis key seats nobody: the crate reads the

@@ -205,12 +205,12 @@ room's whole named reply chain as ciphertext it cannot read; the tier gives it t
   and the holder is in force under BOTH keys: a halt under either takes hold there, and after a bundle names both
   tips only the new key does. `Root::in_force` gives keys, so at unjoined tips it can list two keys of one holder:
   count holders with `Root::holder_at`, as `grant_in_force` does. Present `rotates` exactly where the bundle cites a
-  new key record for an unchanged `holders` identity reference outside a recovery (WIRE_MAP G35); the kernel sees
+  new key record for an unchanged `holders` identity reference outside a recovery (WIRE_MAP G43); the kernel sees
   keys, not identity references, and reads a declared rotation only where the old key signs and the new key is new
   to every predecessor (a "rotation" onto a key a predecessor seats is a removal). A real removal of the holder on
   another tip takes the rotated key out of the fold too. **Caller duty:** that the new key's record is of the same
   identity as the old (its `iss` the holder's identity reference) is the store's to check; the kernel cannot (WIRE_MAP
-  G35).
+  G43).
 - The old key's halt beside an unjoined rotation takes hold (the sibling still seats the holder at it). The holder's
   remedy, if the old key is at risk, is to revoke it with no bound: where the rotation is held the holder goes on under
   the new key; at a reader holding only the sibling the holder leaves the live holders until the join (Stalled, never
@@ -404,6 +404,8 @@ any other arrival.
   arrival settles it). A reference that names a row of one chain resolves to that chain (`seat::group_at`). The
   crate resolves no reference by id itself (`trust` walks keys; a root grant's scope is compared as a row
   digest), so this is the caller's duty wherever its wire carries an id instead of a digest.
+- **A key that becomes the person's (ruled).** A device's statement on its own `identity:occurrence` is read by its ROLE, the occurrence key ("its own statement over the payload is the second voice"): it needs possession and coverage only (a held, self-signed record of that key covering the instant), not proof that the key is the person's. Order for a store: (1) the door admits the occurrence with both statements, the device's by role; the device's own `key:record` stays held and unpresented; (2) the store presents the add and the crate concludes it; (3) on that conclusion the device is a key of the person, and the held record and the device's later statements under the person's identity are re-asked and admitted. The device's key must never count as a voice of the person before the roster counted its add. The same for a successor key on its rotation record and a further room key on the occurrence that seats it in a voice (ruled 2026-11-30: the occurrence cites the held record under `refs.also.cites`; present the occurrence WITHOUT that record among its `names()`, and admit the record only once the add concluded; WIRE_MAP.md 6.4, G36).
+- **Room keys at scope `key`: limits of private rooms in 0.5.2, fixed in 0.5.3** (WIRE_MAP.md 6.4; the Constitution's reasons). A store writes no rule for any of them: it presents the rows as the map states, and the crate's answer stands. (L-RK1, G42) A re-add of an evicted room key in its voice concludes; it needs the voice's own live keys to count it, so the holder is re-admitting its own key: wrong by the text, harmless to anyone else. A person's self roster (scope `self`) is not touched by the fix. (L-RK2, G40) An add under an agent's one-key voice concludes; whoever holds that key already is the voice, so a second key gains persistence, not reach. (L-RK4, G41) A further room key cannot leave its voice by its own withdrawal of its own `key:record`; the voice evicts it by its count: a limit, no hole (a first key's withdrawal of its record, the founding row, is read as the end of its seat). Presentation, no limit (L-RK3, G40): a node's room key record is a `registered` Offer naming `node`, never a founding; an agent's first room key record is its one-key voice's founding.
 - **Liveness.** `seat::infra_live(c, law, spec, obj, at)` gives an infrastructure room's `Liveness` at held row
   `at`: `Live`, or `Stalled { active, m }` (fewer than M + 1 active founders, the count the seat rule reads).
 
@@ -899,6 +901,8 @@ names (`models/causal_kernel/roomkey.py`, `rule`).
   passed on again.
 - The depth cap is `SeatLaw::depth`. A term is the caller's to check at the door; `stands_at` reads only the
   seating offer's own instants.
+
+Present one standing per call: its own room's rows, and only the Removals counted under that room's roster. The crate does not scope a Removal by room: it cuts by the key alone over the rows presented (conferral.rs, key_cut), so a Removal from another room in the same call would cut that key's rows here.
 
 **Receipts**, for `conferral::answers`. One wire receipt naming several acts is one row per act named, each
 with `of` that act, all under the wire row's own id (`tests/conferral_end.rs`,
