@@ -48,6 +48,8 @@ extern crate alloc;
 
 pub mod amendment;
 pub mod audience;
+pub mod blind;
+pub mod blob;
 pub mod charter;
 pub mod conferral;
 pub mod consent;

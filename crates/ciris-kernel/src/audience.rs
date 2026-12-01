@@ -63,7 +63,7 @@ use alloc::vec::Vec;
 #[path = "audience_table.rs"]
 mod table;
 pub use table::{
-    DUTY_SEAT_FAMILIES, FAMILIES, FAMILY_MODEL_SHA256, FOLLOWS, PERMISSION_FAMILIES, SCOPES, SEAT_FAMILIES,
+    BLIND, DUTY_SEAT_FAMILIES, FAMILIES, FAMILY_MODEL_SHA256, FOLLOWS, PERMISSION_FAMILIES, SCOPES, SEAT_FAMILIES,
 };
 
 /// How a row of a `follows` family is placed against the row it follows ([`FOLLOWS`], [`follow`]).
@@ -159,6 +159,16 @@ pub enum FamilyPlacement {
     /// The placements a row of the family may take.
     Allowed(&'static [Placement]),
     /// The cell is not table data (a code, prose or gap source): the Constitution has not stated it.
+    Undecided,
+}
+
+/// A family's `blind` cell (CC 2.6.1.10): the members of a row of the family that may be blinded, so may not be
+/// carried in clear ([`crate::blind`]). The table's, as the Constitution states it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Blind {
+    /// The members the family blinds (none, for `[]`).
+    Members(&'static [&'static str]),
+    /// The cell is a gap: the Constitution has not stated the family's erasure route.
     Undecided,
 }
 

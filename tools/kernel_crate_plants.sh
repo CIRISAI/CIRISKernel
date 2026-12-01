@@ -1481,6 +1481,17 @@ plant "planes: Edge's frame limit is a constant of the crate" src/planes.rs 'Lin
 plant "planes: no shaping agreed still picks a plane" src/planes.rs 'LinkShaping::None => Ok(Plane::Single),' 'LinkShaping::None => Ok(Plane::Row),'
 plant "planes: a stream's head is not bulk between offering nodes" src/planes.rs '"stream:head", "delivery_ack:{stream_id}"]' '"delivery_ack:{stream_id}"]'
 plant "planes: a prefix of a bulk family matches" src/planes.rs 'family == pat' 'family.starts_with(pat)'
+
+# the blind rule (CC 2.6.1.10; tests/blind.rs)
+plant "blind: a member carried in clear is admitted" src/blind.rs 'members.iter().any(|m| r.carries(m) == Carried::Clear)' 'members.iter().any(|m| false && r.carries(m) == Carried::Clear)'
+plant "blind: a gap cell blinds nothing" src/blind.rs 'Some(Blind::Undecided) => GAP_READ,' 'Some(Blind::Undecided) => &[],'
+plant "blind: a member minted as a disclosure is refused" src/blind.rs 'r.carries(m) == Carried::Clear)' 'r.carries(m) != Carried::Absent)'
+
+# no blob moves without a receipt at its source (CC 3.1.3.3, CC 5.3.2; tests/blob.rs)
+plant "blob: the offer ignores the sender's own receipt" src/blob.rs 'if held_here(custody, digest, sender_holding, f.scope(), f.room()).is_none() {' 'if false && held_here(custody, digest, sender_holding, f.scope(), f.room()).is_none() {'
+plant "blob: a missing sender receipt is a wait" src/blob.rs 'return Verdict::Refuse(Refusal::SenderNoReceipt);' 'return Verdict::Wait(Pending::OwnReceipt);'
+plant "blob: a withdrawn receipt counts" src/blob.rs '.filter(|c| c.here() && !c.withdrawn() &&' '.filter(|c| c.here() &&'
+plant "blob: a small file is asked as a blob" src/blob.rs 'link.whole_size <= planes::SHAPED_FILE_MAX_BYTES' 'false'
 plant "copy: one side's grant alone is a contact" src/copy.rs '(Some(x), Some(y)) => BTreeSet::from([x, y]),' '(Some(x), _) => BTreeSet::from([x]),'
 plant "copy: a contact outranks nothing" src/copy.rs '    } else if !contact.is_empty() {' '    } else if false {'
 if [ "$n" -eq 1 ]; then
