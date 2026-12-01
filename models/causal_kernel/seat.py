@@ -5809,7 +5809,7 @@ def owner_qualifies(P, owner, voice_holds=None):
     if owner_is_person(P, owner): return True
     # a scenario read without its presentation: the owner is registered as a user unless it is an agent (present)
     if PRESENT[-1] and not any(q["kind"] == "offer" and q.get("scope") == "registered" and q.get("obj") == owner
-                               and "agent" in (q.get("identity") or ()) for q in P): return True
+                               and NOT_PERSON.intersection(q.get("identity") or ()) for q in P): return True
     if "owner_room_key_unread" in MUT: return False
     if owner in registered_agents(P) and "owner_agent_room_key" not in MUT: return False
     for g in P:
@@ -5847,6 +5847,7 @@ def resignation_concludes(r, P, past, by):
 
 
 # ---- the scenarios' presentation: a widening and an owner binding carry the rows the rules now require --------------
+NOT_PERSON = frozenset(("agent", "node"))     # a registration typed so is no person's: a scenario's presentation leaves it as written
 PRESENT = [True]     # off in check_admission.py, whose cases state those rows (or their absence) themselves
 
 
@@ -5907,7 +5908,7 @@ def present(rows):
                 reg = next((q for q in rows if q["kind"] == "offer" and q.get("scope") == "registered"
                             and q.get("obj") == o and q["id"] not in (r["id"],)), None)
                 if reg is not None and "user" in (reg.get("identity") or ()) and reg["id"] in names: continue
-                if reg is not None and "agent" in (reg.get("identity") or ()): continue
+                if reg is not None and NOT_PERSON.intersection(reg.get("identity") or ()): continue
                 # the owner's own genesis record founds its self roster: that offer is its user registration (named)
                 if any(q["kind"] == "offer" and q.get("conf") == "self" and q.get("obj") == q["id"] and q["signer"] == o
                        and KINDS.get(q.get("scope")) in SELF_KINDS and o in q["to"] and q["id"] in names for q in rows):
@@ -5931,7 +5932,7 @@ def present(rows):
     owners = {o for r in out if r["kind"] == "offer" and r.get("scope") == "owner" for o in r["to"]}
     return [dict(q, identity=tuple(q.get("identity") or ()) + ("user",))
             if q["kind"] == "offer" and q.get("scope") == "registered" and q.get("obj") in owners
-            and "user" not in (q.get("identity") or ()) and "agent" not in (q.get("identity") or ()) else q
+            and "user" not in (q.get("identity") or ()) and not NOT_PERSON.intersection(q.get("identity") or ()) else q
             for q in out]
 
 
