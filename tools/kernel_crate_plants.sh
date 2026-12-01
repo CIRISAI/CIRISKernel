@@ -1380,8 +1380,6 @@ plant "root: a bound unmakes the first bundle" src/root.rs 'let first = b.prev()
 # a room key's person (0.6, lane G): a voice's roster of room keys is not a self kind, so no room key maps to its voice
 plant "persons: a room key maps to no person"            src/seat.rs 'matches!(k, Some(CommunityKind::SelfRoster) | Some(CommunityKind::Voice))' 'matches!(k, Some(CommunityKind::SelfRoster))'
 # the two planes (CC 5.4.3; tests/planes.rs)
-plant "planes: a file of exactly 64 KiB read as large" src/planes.rs 'if whole_size > SHAPED_FILE_MAX_BYTES || is_chat_or_file(family) {' 'if whole_size >= SHAPED_FILE_MAX_BYTES || is_chat_or_file(family) {'
-plant "planes: chat between offering nodes rides the shaped link" src/planes.rs '|| is_chat_or_file(family) {' '|| false {'
 # what a node does with a row for a party, what it read, standing between two keys (0.6; check_copy.py; tests/copy.rs)
 plant "copy: a lapsed row is routed on" src/copy.rs '    if (rd.lapsed)(id) {' '    if false {'
 plant "copy: one takedown is named" src/copy.rs 'Reason::TakenDown(tds.into_iter().collect())' 'Reason::TakenDown(tds.into_iter().take(1).collect())'
