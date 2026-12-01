@@ -1416,7 +1416,9 @@ fn policy_in_force<'a, R: SeatRow, S: CutSpec<R>>(
                 if law.policy_of(word) != Some(Policy::Protocol)
                     && !matches!(act, Act::DutyConfer | Act::DutyWithdraw | Act::Recall)
                 {
-                    let obj = r.obj().ok_or(())?;
+                    if r.obj().is_none() {
+                        return Err(());
+                    }
                     let counted = r.counted().map_or("member", |c| c.as_ref());
                     // (`over`, another object: H2 in the seat rule refuses it for every count)
                     if Some(counted) != counted_body(p, law, spec, r) {

@@ -542,7 +542,7 @@ pub fn between<I: Ord + Clone, K: Ord + Clone>(t: &Ties<'_, I, K>, a: &K, b: &K)
 }
 
 /// [`seat::owner_confers`] with what it read: the keys `node` and `caller` (any row carrying one can change it), the
-/// owner's key when there is one, and the owner's offer that seats the caller. `None` reads the two keys only. The
+/// owner's key when there is one, and every offer of the owner that seats the caller. `None` reads the two keys only. The
 /// answer is [`seat::owner_confers`]'s, unchanged.
 pub fn owner_confers_reads<R: SeatRow + Dated, S: CutSpec<R>>(
     c: &Concluded<'_, R>,
@@ -557,7 +557,9 @@ pub fn owner_confers_reads<R: SeatRow + Dated, S: CutSpec<R>>(
     let mut reads = Reads::of(core::iter::empty(), [node.clone(), caller.clone()]);
     if let Some(x) = &a {
         reads.add_key(x.owner.clone());
-        reads.add_id(x.offer.clone());
+        for o in &x.offers {
+            reads.add_id(o.clone());
+        }
     }
     (a, reads)
 }
