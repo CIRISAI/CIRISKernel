@@ -192,6 +192,30 @@ def ended(S, k, now):
     return all(_end(r) <= now for r in rs)
 
 
+def record_in_force(S, rid, now):
+    """The key record `rid` is in force at `now` (CC 2.4.1.1 "A key's own end": a key is live at an instant when one of
+    its records covers that instant and its own revocation has not taken effect by then): the record is concluded,
+    covers now, and its key has not revoked itself by now. MUTATION record_revocation_unread."""
+    r = S.by.get(rid)
+    if r is None or r["kind"] != "rec" or not S.C.get(rid): return False
+    if "record_revocation_unread" not in MUT and now >= rev_bound(S, r["key"]): return False
+    return covers(r, now)
+
+
+def revocation_in_force(S, rid):
+    """A revocation is in force once concluded and never lapses (CC 2.4.1.1: "A revocation never lapses")."""
+    r = S.by.get(rid)
+    return r is not None and r["kind"] == "revoke" and bool(S.C.get(rid))
+
+
+def greatest_end(S, k):
+    """The latest end among the key's live (concluded) records; None with no record or where one states no end.
+    MUTATION greatest_end_least: the least."""
+    ends = [_end(r) for r in recs(S, k)]
+    if not ends or INF in ends: return None
+    return min(ends) if "greatest_end_least" in MUT else max(ends)
+
+
 def successor(S, k, ret=None, roster=frozenset()):
     """The one key the frontier of k's concluded rotations names; two keys spoken leave it empty. Given the
     retained set, it reads only rotations that have not lapsed, as every derived answer does."""

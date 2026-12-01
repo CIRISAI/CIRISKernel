@@ -611,3 +611,35 @@ pub fn successor<R: KeyEndRow + SeatRow>(
         None
     }
 }
+
+/// Whether the key record `id` is in force at `now` (a key's record life, CC 2.4.1.1 "A key's own end": "A key is
+/// live at an instant when one of its records covers that instant and its own revocation has not taken effect by
+/// then"): the record is concluded, covers `now` ([`crate::covers_at`] over its own `from` and `until`), and its key
+/// has not revoked itself by `now`. `false` for a row that is not held, not concluded, or not a key record. A record
+/// of a key is in force by this one reading, never "kept" ([`retained`] is storage only). The reference is
+/// `key_end.record_in_force`.
+pub fn record_in_force<R: KeyEndRow>(c: &Concluded<'_, R>, id: &R::Id, now: R::T) -> bool {
+    let Some(i) = c.g.idx(id).filter(|&i| c.cs().contains(&i)) else { return false };
+    let Some(x) = c.g.row(i).record() else { return false };
+    crate::covers_at(Some(x.from), x.until, &now) && !revoked_from(c, x.key).is_some_and(|a| now >= a)
+}
+
+/// Whether the revocation row `id` is in force: it is concluded and it is a revocation. A revocation never lapses
+/// (CC 2.4.1.1: "A revocation never lapses"): it has no instant at which it stops, so there is no `now`. `false` for
+/// a row that is not held, not concluded, or no revocation. The reference is `key_end.revocation_in_force`.
+pub fn revocation_in_force<R: KeyEndRow>(c: &Concluded<'_, R>, id: &R::Id) -> bool {
+    c.g.idx(id).is_some_and(|i| c.cs().contains(&i) && c.g.row(i).revocation().is_some())
+}
+
+/// The latest end among key `k`'s live (concluded) records: the greatest `valid_until` they state. `None` where `k`
+/// has no record, or where one of its records states no end (the key then has no greatest end, it is open: a caller
+/// that must tell the two apart reads [`live`]). No revocation is read: the revocation is its own reading
+/// (`revoked_from`, [`revocation_in_force`]). The reference is `key_end.greatest_end`.
+pub fn greatest_end<R: KeyEndRow>(c: &Concluded<'_, R>, k: &R::Key) -> Option<R::T> {
+    let mut best: Option<R::T> = None;
+    for x in records(c, k) {
+        let u = x.until?;
+        best = Some(best.map_or(u, |b| b.max(u)));
+    }
+    best
+}

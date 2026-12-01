@@ -1,0 +1,268 @@
+#!/usr/bin/env python3
+"""
+check_owner_lane.py: the owner binding row, an owner's conferral of a scope, the members at a row's own head, a seat
+under an authored conferral, live holders, and a key record's life (kernel 0.6, lane A; persist items 5, 6, 7, P12(e),
+P14).
+
+    O1  live_binding: the live owner of a node and the ONE binding row that seats it (CC 2.4.1.1: "Where one row
+        between two keys is the whole record, as an owner-binding is, that row is the head"); several live rows of one
+        owner are `several`, never a pick (pending the Constitution's ruling, Q8).
+    O2  owner_confers: the live owner's `self:delegates_to` bearing the scope, with the delegate's own acceptance (CC
+        2.6.1.9); the scope matches exactly (Q6); an owner's delegation to itself confers nothing (Q7).
+    O3  members_at_row: the `member` seats at the row's own head (Q9: scope member only).
+    O4  a conferral naming no `under` stands on any live standing of its signer that authorises it (CC 2.4.1.1
+        "Another standing", ruled Q21; CONFERRAL_END E7).
+    O5  live_holders: Seats.holders less the keys that revoked themselves.
+    O6  a key record's life: record_in_force, revocation_in_force, greatest_end (CC 2.4.1.1 "A key's own end").
+
+Every case is read over rows concluded by the accept-all rule (the seats read what the rows say; the door is not under
+test). Each rule has a planted break, which must change a case's answer.
+
+    python3 -I check_owner_lane.py      exit 1 on any difference
+"""
+import os
+import sys
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.dont_write_bytecode = True
+sys.path.insert(0, HERE)
+import causal_kernel as CK  # noqa: E402
+import key_end as KE  # noqa: E402
+import seat as ST  # noqa: E402
+
+
+def conclude(rows):
+    return CK.concluded(CK.kept(list(rows)), lambda r, P, past: True)
+
+
+def bind(i, node, owner, **kw):
+    return ST.offer(i, node, owner, "owner", node, "self", (), cosigners=(owner,), **kw)
+
+
+def deleg(i, owner, to, scope, accepted=True, **kw):
+    """The owner's `self:delegates_to` bearing `scope` to `to`: an offer of `scope` over the owner's key, the
+    delegate's cosignature its own statement (CC 2.6.1.9)."""
+    return ST.offer(i, owner, to, scope, owner, "self", (), cosigners=(to,) if accepted else (), **kw)
+
+
+def rec_(i, k, names=()):
+    return ST.offer(i, k, k, "registered", k, "self", tuple(names))
+
+
+def rv_(i, k, names):
+    return ST.unseat(i, k, k, "registered", k, "self", tuple(names))
+
+
+NB = bind("nb1", "n1", "o1")
+# O1: (name, rows, node, t, expect): expect None | ("o1", "nb1") | ["several", ids]
+OB = [
+    ("one binding row", [NB], "n1", None, {"owner": "o1", "binding": "nb1"}),
+    ("a binding re-signed twice for one owner: several rows, no pick", [bind("nb1a", "n1", "o1"), bind("nb1b", "n1", "o1")],
+     "n1", None, {"several": ["nb1a", "nb1b"]}),
+    ("a re-binding to another owner is the one row", [NB, ST.offer("nrb", "n1", "o2", "owner", "n1", "self", ("nb1",),
+                                                                  cosigners=("o2",))], "n1", None,
+     {"owner": "o2", "binding": "nrb"}),
+    ("two owners are none", [bind("a", "n1", "o1"), bind("b", "n1", "o2")], "n1", None, None),
+    ("a withdrawn binding is none", [NB, ST.withdraw("w", "o1", "nb1", ("nb1",))], "n1", None, None),
+    ("a node with no binding", [NB], "n9", None, None),
+    ("a node that revoked itself is none", [NB, rec_("nrec", "n1", ("nb1",)), rv_("nrv", "n1", ("nrec",))], "n1", None, None),
+    ("the binding row at an instant inside its term", [bind("nbt", "n1", "o1", asserted_at=5, expires_at=10)], "n1", 7,
+     {"owner": "o1", "binding": "nbt"}),
+    ("and at its end: none", [bind("nbt", "n1", "o1", asserted_at=5, expires_at=10)], "n1", 10, None),
+]
+# O2: (name, rows, node, caller, scope, t, expect)
+D1 = deleg("d1", "o1", "x", "secrets:reader")
+OC = [
+    ("the delegate holding the exact scope", [NB, D1], "n1", "x", "secrets:reader", None, {"owner": "o1", "offer": "d1"}),
+    ("a held secrets does not cover a wanted secrets:reader (Q6)", [NB, deleg("d1", "o1", "x", "secrets")], "n1", "x",
+     "secrets:reader", None, None),
+    ("a held secrets is the wanted secrets", [NB, deleg("d1", "o1", "x", "secrets")], "n1", "x", "secrets", None,
+     {"owner": "o1", "offer": "d1"}),
+    ("a held secrets:reader is not the wanted secrets", [NB, D1], "n1", "x", "secrets", None, None),
+    ("an owner's delegation to its own key confers nothing (Q7)", [NB, deleg("d2", "o1", "o1", "secrets")], "n1", "o1",
+     "secrets", None, None),
+    ("a delegation the delegate has not stated (no acceptance) seats nothing", [NB, deleg("d1", "o1", "x", "secrets:reader",
+                                                                                           accepted=False)],
+     "n1", "x", "secrets:reader", None, None),
+    ("another caller", [NB, D1], "n1", "y", "secrets:reader", None, None),
+    ("a node whose owner is not the delegator", [NB, deleg("d3", "o2", "x", "secrets:reader")], "n1", "x",
+     "secrets:reader", None, None),
+    ("two bindings of the owner: several, none confers", [bind("nb1a", "n1", "o1"), bind("nb1b", "n1", "o1"), D1], "n1",
+     "x", "secrets:reader", None, None),
+    ("a delegation inside its term", [NB, deleg("d1", "o1", "x", "secrets", asserted_at=5, expires_at=10)], "n1", "x",
+     "secrets", 7, {"owner": "o1", "offer": "d1"}),
+    ("and at its end", [NB, deleg("d1", "o1", "x", "secrets", asserted_at=5, expires_at=10)], "n1", "x", "secrets", 10,
+     None),
+    ("and before it", [NB, deleg("d1", "o1", "x", "secrets", asserted_at=5, expires_at=10)], "n1", "x", "secrets", 3,
+     None),
+]
+# O3: (name, rows, row, room, expect): expect a sorted list of keys, or ["wait", id]
+F = ST.found("f", "a", ["a", "b"], cosigners=("b",))
+ADD = ST.offer("add", "a", "c", "member", "f", "group", ("f",), head=("f",), cosigners=("c", "a", "b"))
+N3 = CK.row("n3", "note", "a", ("f",), head=("f",))
+N4 = CK.row("n4", "note", "a", ("f", "add"), head=("add",))
+MA = [
+    ("a row naming the founding head: its members", [F, ADD, N3], "n3", "f", ["a", "b"]),
+    ("a row naming the change as its head: the member it seats too", [F, ADD, N4], "n4", "f", ["a", "b", "c"]),
+    ("a row naming a head that is not held waits on it", [F, CK.row("n5", "note", "a", ("f",), head=("zz",))], "n5", "f",
+     ["wait", "zz"]),
+    ("a row not held waits on it", [F], "nx", "f", ["wait", "nx"]),
+]
+# O4: (name, rows, scope, obj, expect holders)
+AU = ST.offer("au", "o1", "x", "operator", "n1", "seat", (), cosigners=("x",))
+AUZ = ST.offer("auz", "z", "x", "operator", "n1", "seat", (), cosigners=("x",))
+AU4 = [
+    ("a conferral naming no under stands on its signer's live standing", [NB, AU], "operator", "n1", ["x"]),
+    ("the signer holding no standing that authorises it confers nothing", [NB, AUZ], "operator", "n1", []),
+    ("two standings of the signer both authorise it: it stands (not refused)", [bind("nb1a", "n1", "o1"),
+                                                                              bind("nb1b", "n1", "o1"), AU],
+     "operator", "n1", ["x"]),
+    ("one standing's end leaves it standing on the other",
+     [bind("nb1a", "n1", "o1"), bind("nb1b", "n1", "o1"), AU, ST.withdraw("w", "o1", "nb1a", ("nb1a",))],
+     "operator", "n1", ["x"]),
+    ("the end of the only standing ends it", [NB, AU, ST.withdraw("w", "o1", "nb1", ("nb1",))], "operator", "n1", []),
+]
+# O5: (name, rows, scope, obj, live holders)
+LH = [
+    ("a holder that revoked itself is no live holder", [F, rec_("brec", "b"), rv_("brv", "b", ("brec", "f"))], "member", "f",
+     ["a"]),
+    ("no revocation: every holder", [F], "member", "f", ["a", "b"]),
+]
+# O6: key record life: (name, rows, checks): ("rec", id, now, bool) | ("rv", id, bool) | ("end", key, value)
+PA, R2 = KE.rec("pA", "A", 0, 10), KE.rec("r2", "A", 5, 14, names=("pA",))
+VR = KE.revoke("v", "A", 12)
+KL = [
+    ("a record covers its term, half-open", [PA], [("rec", "pA", 0, True), ("rec", "pA", 9, True), ("rec", "pA", 10, False),
+                                                  ("rec", "nope", 1, False)]),
+    ("a record not yet begun", [KE.rec("pB", "B", 4, 9)], [("rec", "pB", 3, False), ("rec", "pB", 4, True)]),
+    ("a key's own revocation takes effect at its revoked_after", [PA, R2, VR],
+     [("rec", "r2", 11, True), ("rec", "r2", 12, False), ("rec", "pA", 9, True)]),
+    ("a revocation never lapses", [PA, VR], [("rv", "v", True), ("rv", "pA", False), ("rv", "nope", False)]),
+    ("the greatest end of a key's records", [PA, R2], [("end", "A", 14), ("end", "B", None)]),
+    ("a record stating no end leaves no greatest end", [KE.rec("pU", "U", 0, None, typ="pseudonym")], [("end", "U", None)]),
+]
+
+
+def kstate(rows):
+    return KE.state(rows)
+
+
+def ans_ob():
+    out = []
+    for name, rows, node, t, _ in OB:
+        r = ST.live_binding(conclude(rows), node, t)
+        out.append(r)
+    return out
+
+
+def ans_oc():
+    return [ST.owner_confers(conclude(rows), n, c, s, t) for _, rows, n, c, s, t, _ in OC]
+
+
+def ans_ma():
+    out = []
+    for _, rows, row, room, _ in MA:
+        r = ST.members_at_row(conclude(rows), row, room)
+        out.append(list(r) if isinstance(r, tuple) else sorted(r))
+    return out
+
+
+def ans_au():
+    return [sorted(ST.Seats(conclude(rows)).holders(sc, o)) for _, rows, sc, o, _ in AU4]
+
+
+def ans_lh():
+    return [sorted(ST.live_holders(conclude(rows), sc, o)) for _, rows, sc, o, _ in LH]
+
+
+def ans_kl():
+    out = []
+    for _, rows, checks in KL:
+        S = kstate(rows)
+        for c in checks:
+            if c[0] == "rec": out.append(KE.record_in_force(S, c[1], c[2]))
+            elif c[0] == "rv": out.append(KE.revocation_in_force(S, c[1]))
+            else: out.append(KE.greatest_end(S, c[1]))
+    return out
+
+
+def want_kl():
+    return [c[-1] for _, _, checks in KL for c in checks]
+
+
+def problems():
+    out = []
+    for (n, *_, w), g in zip(OB, ans_ob()):
+        if g != w: out.append("O1 %s: got %r, want %r" % (n, g, w))
+    for (n, *_, w), g in zip(OC, ans_oc()):
+        if g != w: out.append("O2 %s: got %r, want %r" % (n, g, w))
+    for (n, *_, w), g in zip(MA, ans_ma()):
+        if g != w: out.append("O3 %s: got %r, want %r" % (n, g, w))
+    for (n, *_, w), g in zip(AU4, ans_au()):
+        if g != w: out.append("O4 %s: got %r, want %r" % (n, g, w))
+    for (n, *_, w), g in zip(LH, ans_lh()):
+        if g != w: out.append("O5 %s: got %r, want %r" % (n, g, w))
+    for g, w in zip(ans_kl(), want_kl()):
+        if g != w: out.append("O6: got %r, want %r" % (g, w))
+    return out
+
+
+def everything():
+    return (ans_ob(), ans_oc(), ans_ma(), ans_au(), ans_lh(), ans_kl())
+
+
+PLANTS = [(ST, "binding_picks_least"), (ST, "owner_confers_covering"), (ST, "owner_confers_self"),
+          (ST, "members_at_row_self"), (ST, "authored_unread"), (ST, "authored_one_standing"),
+          (ST, "live_holders_unread"), (KE, "record_revocation_unread"), (KE, "greatest_end_least")]
+
+
+def main():
+    bad = problems()
+    for p in bad: print("DIFF", p)
+    base = everything()
+    missed = 0
+    for mod, name in PLANTS:
+        mod.MUT.add(name)
+        try:
+            caught = everything() != base
+        finally:
+            mod.MUT.discard(name)
+        print("%-30s %s" % (name, "caught" if caught else "NOT CAUGHT"))
+        missed += not caught
+    n = len(OB) + len(OC) + len(MA) + len(AU4) + len(LH) + len(want_kl())
+    print("check_owner_lane: %d cases, %d disagreements, %d plants not caught" % (n, len(bad), missed))
+    return 1 if bad or missed else 0
+
+
+def fixture(with_refs, key_end_enc):
+    """The fixture `owner_lane.json`: each case's rows (written as references by `with_refs`), its question and the
+    reference's answer."""
+    def rows_of(rows):
+        refs = {}
+        enc = with_refs(rows, refs)
+        return enc, refs
+    out = {"binding": [], "confers": [], "members_at_row": [], "authored": [], "live_holders": [], "key_life": []}
+    for (name, rows, node, t, want) in OB:
+        r, refs = rows_of(rows)
+        out["binding"].append({"name": name, "rows": r, "refs": refs, "node": node, "t": t, "want": want})
+    for (name, rows, node, caller, scope, t, want) in OC:
+        r, refs = rows_of(rows)
+        out["confers"].append({"name": name, "rows": r, "refs": refs, "node": node, "caller": caller, "scope": scope,
+                               "t": t, "want": want})
+    for (name, rows, row, room, want) in MA:
+        r, refs = rows_of(rows)
+        out["members_at_row"].append({"name": name, "rows": r, "refs": refs, "row": row, "room": room, "want": want})
+    for (name, rows, sc, o, want) in AU4:
+        r, refs = rows_of(rows)
+        out["authored"].append({"name": name, "rows": r, "refs": refs, "scope": sc, "obj": o, "want": want})
+    for (name, rows, sc, o, want) in LH:
+        r, refs = rows_of(rows)
+        out["live_holders"].append({"name": name, "rows": r, "refs": refs, "scope": sc, "obj": o, "want": want})
+    for (name, rows, checks) in KL:
+        r, refs = rows_of(rows)
+        out["key_life"].append({"name": name, "rows": r, "refs": refs, "checks": [list(c) for c in checks]})
+    return out
+
+
+if __name__ == "__main__":
+    sys.exit(main())
