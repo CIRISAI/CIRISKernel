@@ -13,8 +13,8 @@ Exit 0 only if
     python3 -I formal/causal_kernel/check_attacks.py            the table
     python3 -I formal/causal_kernel/check_attacks.py --facts    every observation, witness and limit
 """
+import concurrent.futures as cf
 import csv
-import multiprocessing
 import os
 import resource
 import sys
@@ -38,9 +38,17 @@ def main():
     t0 = time.time()
     want = {int(r["test"]): r for r in csv.DictReader(open(EXPECTED, encoding="utf-8"), delimiter="\t")}
     nums = sorted(x[0] for x in A.TESTS)
-    with multiprocessing.Pool(PROCS, initializer=_limit) as mp:
-        res = mp.map(A.run_one, nums, chunksize=1)
-        price, price_bad = mp.apply(A.checkpoint_price)
+    # a worker that dies (a MemoryError at its address cap, a kill) breaks the executor and every pending result raises
+    # BrokenProcessPool: the run fails at once (multiprocessing.Pool waits on the dead worker's task for ever)
+    try:
+        with cf.ProcessPoolExecutor(PROCS, initializer=_limit) as ex:
+            futs = [ex.submit(A.run_one, n) for n in nums]
+            pricing = ex.submit(A.checkpoint_price)
+            res = [fu.result() for fu in futs]
+            price, price_bad = pricing.result()
+    except cf.process.BrokenProcessPool as e:
+        print("RESULT: FAILED in %.0fs: a worker process died (%s)" % (time.time() - t0, e))
+        return 1
     facts = "--facts" in sys.argv
     ok = len(res) == 35 and set(want) == set(nums)
     count, orders, differ, scen = {}, 0, 0, 0

@@ -72,7 +72,7 @@ def rev_by(id, signer, key, ra):
     return C.CK.row(id, "revoke", signer, (), key=key, ra=ra)
 
 
-S_, P_, F_, BI = "send", "peers", "force", "bilateral"
+S_, P_, F_, BI, RP = "send", "peers", "force", "bilateral", "repl"
 
 # A3: N owned by O; O's key stolen and revoked (its last row g0 named); the thief's grant gt to A, concurrent with the
 # revocation, taken up by N's row n. A3 with O's self roster and a second device O2; A3_ONE with O's key alone.
@@ -224,6 +224,37 @@ CASES = [
              N_("n", "N", ("ab", "go", "gx"))],
      [(S_, "N", "P", CAP, "n", None, "go"), (S_, "N", "Q", CAP, "n", None, None),
       (P_, "X", "n", None, {"Q"})]),
+    ("Q12: an owner's grant naming one machine (for_key) moves only that machine's rows; one naming none moves every node of the owner's; the node's own grant is not narrowed",
+     ob() + ob("O", "b2", "M") + [G("gk", "O", "P", ("capacity:",), 1, for_key="M"),
+                                   G("gn", "O", "Q", ("capacity:",), 1), G("gm", "N", "R", ("capacity:",), 1, for_key="M"),
+                                   N_("n", "N", ("ab", "gk", "gn", "gm")),
+                                   N_("m", "M", ("ab", "gk", "gn", "gm", "ab2"))],
+     [(S_, "N", "P", CAP, "n", None, None), (S_, "M", "P", CAP, "m", None, "gk"),
+      (S_, "N", "Q", CAP, "n", None, "gn"), (S_, "M", "Q", CAP, "m", None, "gn"),
+      (S_, "N", "R", CAP, "n", None, "gm"), (P_, "O", "n", None, {"P", "Q"})]),
+    ("Q13 (TEXT CC 4.4.3.19 + as shipped, consent_by_humans): a human's grant naming a machine counts for it where the "
+     "human is its steward (the machine's key is on the human's self roster); unnamed it counts for nothing; and it "
+     "bounds the machine's own grant to the same peer",
+     [found_self("SH", "H"), add_self("aN", "SH", "N", "H", ("SH",)),
+      G("gs", "H", "P", ("capacity:",), 1, ("aN",), for_key="N"), G("gu", "H", "Q", ("capacity:",), 1, ("aN",)),
+      G("gr", "H", "R", ("capacity:",), 1, ("aN",), for_key="M"),
+      G("gn", "N", "T", ("capacity:", "trace:"), 1), G("gh", "H", "T", ("capacity:",), 1, ("aN",), for_key="N"),
+      N_("n", "N", ("gs", "gu", "gr", "gn", "gh"))],
+     [(S_, "N", "P", CAP, "n", None, "gs"), (S_, "N", "Q", CAP, "n", None, None), (S_, "N", "R", CAP, "n", None, None),
+      (S_, "N", "T", CAP, "n", None, "gn"), (S_, "N", "T", TRC, "n", None, None),
+      (S_, "N", "P", CAP, None, None, None),
+      (RP, "N", ("P", "Q", "R", "T"), "n", None, {"P", "T"}),
+      (RP, "N", ("P", "Q", "R", "T"), None, None, {"T"})]),
+    ("F10: the steward's bound is one fold for may_send and replication_set: a class the steward's grant does not "
+     "cover is out under the bound (the machine's own grant included), a class it covers moves, and the peer is in "
+     "the fan-out wherever some class moves",
+     [found_self("SH", "H"), add_self("aN", "SH", "N", "H", ("SH",)),
+      G("gn", "N", "T", ("trace:",), 1), G("gh", "H", "T", ("capacity:",), 1, ("aN",), for_key="N"),
+      G("gm", "N", "U", ("capacity:", "trace:"), 1), G("gk", "H", "U", ("capacity:",), 1, ("aN",), for_key="N"),
+      N_("n", "N", ("gn", "gh", "gm", "gk"))],
+     [(S_, "N", "T", TRC, "n", None, None), (S_, "N", "T", CAP, "n", None, "gh"),
+      (S_, "N", "U", CAP, "n", None, "gm"), (S_, "N", "U", TRC, "n", None, None),
+      (RP, "N", ("T", "U", "V"), "n", None, {"T", "U"})]),
     ("with no owner binding, the would-be owner's grant moves nothing",
      [G("go", "O", "P", ("capacity:",), 1), N_("n", "N", ("go",))],
      [(S_, "N", "P", CAP, "n", None, None)]),
@@ -444,7 +475,8 @@ PLANTS = ("classes_unread", "prefix_no_colon", "fold_earliest", "fold_highest_id
           "fold_live_only", "withdraw_any_signer", "withdraw_signer_only", "withdraw_owner_now", "withdraw_by_past", "term_unread", "term_closed", "owner_any", "owner_two_one",
           "revoked_unread", "voice_wrong_key", "withdrawn_none_unread", "future_grant", "federation_unannounced",
           "rebinding_unread", "fold_inherit_unread", "withdraw_person_unread", "withdraw_node_unread",
-          "ownership_end_unread", "announcement_unviewed", "person_end_unread")
+          "ownership_end_unread", "announcement_unviewed", "person_end_unread", "for_key_unread", "steward_unread", "steward_any_unnamed",
+          "steward_bound_unread")
 SEAT_PLANTS = ("rebinding_unread",)       # planted in seat.py: the one owner reading
 KE_PLANTS = ("registered_end_unread", "person_key_lane_unread")   # planted in key_end.py: the one set of a key's ends
 PLANTS = PLANTS + KE_PLANTS
@@ -461,6 +493,9 @@ def ask(S, a, kv):
     if k == BI:
         _, x, y, at, now, _w = a
         return C.bilateral(S, x, y, at, now, kv)
+    if k == RP:
+        _, node, addressed, at, now, _w = a
+        return set(C.replication_set(S, node, frozenset(addressed), at, now, kv))
     _, g, at, now, _w = a
     return C.in_force(S, g, at, now, kv)
 
@@ -557,6 +592,10 @@ def fixture():
             elif a[0] == BI:
                 _, x, y, at, now, _w = a
                 js.append({"ask": "bilateral", "a": x, "b": y, "at": at, "now": now, "want": got})
+            elif a[0] == RP:
+                _, node, addressed, at, now, _w = a
+                js.append({"ask": "repl", "node": node, "addressed": sorted(addressed), "at": at, "now": now,
+                           "want": sorted(got)})
             elif a[0] == P_:
                 _, p, at, now, _w = a
                 js.append({"ask": "peers", "principal": p, "at": at, "now": now, "want": sorted(got)})
@@ -573,7 +612,7 @@ def _row_json(r):
     j = {"id": r["id"], "signer": r["signer"], "names": list(r["names"])}
     if k == "grant":
         j.update(kind="grant", peer=r["peer"], classes=list(r["classes"]), at=r["at"], until=r["until"],
-                 federation=r.get("fed", True))
+                 federation=r.get("fed", True), for_key=r.get("for_key"))
     elif k in C.ENDS:
         j.update(kind="withdrawal", of=r["of"])
     elif k == "announce":

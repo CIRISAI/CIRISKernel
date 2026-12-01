@@ -565,6 +565,28 @@ def owner_self(o, person, nodes):
     return frozenset(keys)
 
 
+def receives(a, node, person, owner):
+    """Whether peer node `node` receives the rows of audience `a` (persist's question): EVERYONE, yes; else whether
+    some key of `a` has `node` in its owner_self, the nodes being seat.nodes_of. Read inversely, from the node: some
+    key of `a` is the node, a live key of the node's person (person.keys of person.voice), its live owner (`owner`,
+    seat.live_owner: the one owner reading, None where the node or its owner revoked itself), or a live key of the
+    owner's person. Equal to the composition because person.keys is person.voice's inverse (k and x share a person
+    exactly when each is a key of the other's) and live_owner is nodes_of's. A device key goes through its person
+    (person.keys of a device key is none). MUTATIONS receives_node_person_unread: the node's own person not read;
+    receives_owner_person_unread: the owner's person not read."""
+    if a == EVERYONE:
+        return True
+
+    def reach(x, mut):
+        if x in a:
+            return True
+        p = person.voice(x)
+        return p is not None and mut not in MUT and any(y in a for y in person.keys(p))
+
+    return reach(node, "receives_node_person_unread") or \
+        (owner is not None and reach(owner, "receives_owner_person_unread"))
+
+
 def place_occurrence(owner, roster, person, joins=NO_JOINS, families=None, nodes=NO_NODES):
     """Rule 7. `owner`: UNOWNED, or the list of live owner-binding rows the caller holds for the occurrence. A binding
     placed at `self` is the OWNER's self: its audience is `place`'s widened by owner_self of the binding's author

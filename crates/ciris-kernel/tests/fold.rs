@@ -26,6 +26,9 @@ struct K {
     policy: Option<String>,
     need: Option<usize>,
     regime: Option<String>,
+    answers: Option<String>,
+    expires: Option<i64>,
+    asserted: Option<i64>,
 }
 impl Row for K {
     type Id = String;
@@ -75,6 +78,15 @@ impl SeatRow for K {
     }
     fn regime(&self) -> Option<&String> {
         self.regime.as_ref()
+    }
+    fn answers(&self) -> Option<&String> {
+        self.answers.as_ref()
+    }
+    fn expires(&self) -> Option<i64> {
+        self.expires
+    }
+    fn asserted(&self) -> Option<i64> {
+        self.asserted
     }
 }
 struct Slots;
@@ -138,9 +150,47 @@ fn law() -> SeatLaw {
     law.policy.insert("three".into(), Policy::Declared);
     law
 }
+/// The rows CC 3.1.3.2 Admission asks of an addition (the model's `seat.present`): for each key an offer adds that
+/// cosigned it, a proposal by the offer's own signer naming that key at the offer's heads, and the key's acceptance
+/// answering it, which the offer cites and whose stated instant it states.
+fn present(rows: &[K]) -> Vec<K> {
+    let mut out = Vec::new();
+    for r in rows {
+        let mut r = r.clone();
+        if r.kind == Some(SeatKind::Offer) && r.conf == Some(Conf::Group) {
+            r.asserted = Some(1);
+            for k in r.to.clone() {
+                let (pid, aid) = (format!("pp~{}~{k}", r.id), format!("pa~{}~{k}", r.id));
+                out.push(K {
+                    id: pid.clone(),
+                    names: r.head.clone(),
+                    signer: r.signer.clone(),
+                    kind: Some(SeatKind::Proposal),
+                    to: vec![k.clone()],
+                    head: r.head.clone(),
+                    expires: Some(1_000_000_000),
+                    asserted: Some(0),
+                    ..Default::default()
+                });
+                out.push(K {
+                    id: aid.clone(),
+                    names: vec![pid.clone()],
+                    signer: k.clone(),
+                    kind: Some(SeatKind::Accept),
+                    answers: Some(pid),
+                    ..Default::default()
+                });
+                r.names.push(aid);
+            }
+        }
+        out.push(r);
+    }
+    out
+}
 /// (the fold's members, the keys common to the tips, whether row `x` concluded)
 fn read(rows: &[K], x: &str) -> (String, String, bool) {
     let law = law();
+    let rows = &present(rows);
     let c = conclude(kept(rows, |_| true), |q| seat_rule(q, &law, &Slots, &|_| true), None);
     let seats = Seats::new(&c, &law, &Slots, None);
     let g = Obj::Row("g".to_string());

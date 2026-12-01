@@ -94,6 +94,10 @@ Planted breaks (MUT), each must change a case of check_consent.py:
     term_unread             the term is not read
     term_closed             the term read as closed: in force at until itself
     owner_any               any key's grant moves the node's rows
+    for_key_unread          an owner's grant that names one machine moves every node of the owner's (Q12)
+    steward_unread          a steward's grant naming a machine counts for nothing (Q13)
+    steward_any_unnamed     a steward's grant counts for a machine it does not name (Q13)
+    steward_bound_unread    a steward's grant does not bound the machine's own stance (Q13)
     owner_two_one           with two live owners, either owner's grant moves the node's rows
     revoked_unread          a revoked key's grant keeps its voice (the key view unread)
     voice_wrong_key         the key view asked about the peer's key, not the grant's signer's
@@ -119,8 +123,9 @@ SEAT_KINDS = ("offer", "accept", "withdraw", "unseat")
 
 
 # ---- rows ------------------------------------------------------------------------------------------------
-def grant(id, signer, peer, classes, at=None, names=(), until=None, fed=True):
-    return CK.row(id, "grant", signer, names, peer=peer, classes=tuple(classes), at=at, until=until, fed=fed)
+def grant(id, signer, peer, classes, at=None, names=(), until=None, fed=True, for_key=None):
+    return CK.row(id, "grant", signer, names, peer=peer, classes=tuple(classes), at=at, until=until, fed=fed,
+                  for_key=for_key)
 
 
 def withdraws(id, signer, of, names=(), kind="withdraws"):
@@ -427,16 +432,68 @@ def principals(S, node, at_row=None):
     return frozenset({node} | ({o} if o is not None else set()))
 
 
+def for_node(g, p, node):
+    """A grant by principal p moves node's rows: the node's own always; an owner's, unless it names (`for_key`) a
+    machine other than the node (Q12, pending the Constitution's ruling: the narrowing is the fail-closed reading).
+    MUTATION for_key_unread: an owner's grant moves every node of the owner's, named or not."""
+    return p == node or g.get("for_key") is None or g["for_key"] == node or "for_key_unread" in MUT
+
+
+def steward(S, node, at_row=None):
+    """The node's steward at at_row (CC 4.4.3.19; TEXT + as shipped, persist v44.6 consent_by_humans.rs): the person
+    its key is occurrence-bound to (the person map over at_row's past with it), where that is neither the node nor
+    its owner. None where no row is read (at_row None: fail closed). The granter of a live `delegates_to` to the
+    node is the caller's reading in the crate (`Reading::delegator`) and is not modelled.
+    MUTATION steward_unread: no steward."""
+    if at_row is None or at_row not in S.anc or "steward_unread" in MUT:
+        return None
+    p = person_over(_rows_before(S, at_row, True), node)
+    return p if p not in (None, node, owner(S, node, at_row)) else None
+
+
+def steward_grants(S, node, peer, at_row=None, now=None, kv=None):
+    """The steward's grants in force to peer that NAME the node (`for_key`): a steward's grant counts for a machine
+    only where it names it."""
+    s = steward(S, node, at_row)
+    if s is None:
+        return []
+    return [g for g in grants_in_force(S, s, at_row, now, kv)
+            if g["peer"] == peer and (g.get("for_key") == node or "steward_any_unnamed" in MUT)]
+
+
 def may_send(S, node, peer, row_class, at_row=None, now=None, kv=None):
-    """The grant under which node may send peer a row of row_class at at_row, or None."""
+    """The grant under which node may send peer a row of row_class at at_row, or None. A steward's grant naming
+    the node folds with the node's own stance: where one is in force to the peer, it BOUNDS the node's (the class
+    must be covered by it; MUTATION steward_bound_unread), and it counts for the node alone where the node has
+    no grant of its own."""
+    sg = steward_grants(S, node, peer, at_row, now, kv)
+    if "steward_bound_unread" not in MUT and any(not covers(g["classes"], row_class) for g in sg):
+        return None
+    own = _own_send(S, node, peer, row_class, at_row, now, kv)
+    return own or min((g["id"] for g in sg if covers(g["classes"], row_class)), default=None)
+
+
+def _own_send(S, node, peer, row_class, at_row=None, now=None, kv=None):
     for p in sorted(principals(S, node, at_row)):
         for g in grants_in_force(S, p, at_row, now, kv):
-            if g["peer"] == peer and covers(g["classes"], row_class):
+            if g["peer"] == peer and covers(g["classes"], row_class) and for_node(g, p, node):
                 return g["id"]
     return None
 
 
 def replication_set(S, node, addressed, at_row=None, now=None, kv=None):
-    """Edge's fan-out: the operator-addressed peers that are in the consent peer set of a principal of the node."""
-    ps = frozenset().union(*(peer_set(S, p, at_row, now, kv) for p in principals(S, node, at_row)))
-    return frozenset(addressed) & ps
+    """Edge's fan-out: the operator-addressed peers to which SOME class moves from the node, by may_send's fold (F10:
+    one steward bound for both; the entries of the grants to the peer are the candidate classes, since of nested
+    prefixes the deepest entry is covered wherever any class is). A peer whose grants share no class with a steward's
+    bound is out."""
+    holders = set(principals(S, node, at_row))
+    s = steward(S, node, at_row)
+    if s is not None:
+        holders.add(s)
+    out = set()
+    for peer in addressed:
+        classes = {e for h in holders for g in grants_in_force(S, h, at_row, now, kv) if g["peer"] == peer
+                   for e in g["classes"]}
+        if any(may_send(S, node, peer, cl, at_row, now, kv) is not None for cl in classes):
+            out.add(peer)
+    return frozenset(out)

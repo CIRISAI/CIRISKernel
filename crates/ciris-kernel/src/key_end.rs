@@ -350,15 +350,42 @@ pub fn key_ends<R: KeyEndRow + SeatRow>(
     out
 }
 
+/// THE ONE READING OF "key `k` has revoked itself" over the concluded set `c`, in either lane (the revocations among
+/// [`key_ends`]: a key-lane revocation, a concluded seat-lane unseat of `k`'s `registered` seat), at the instant `at`
+/// the caller reads. A key-lane revocation takes effect at its own `revoked_after` (CC 2.4.1.1: "A key's own end"):
+/// at an instant before it the key is still live ([`live`], [`record_in_force`] read the same bound); a seat-lane
+/// revocation states none and takes effect from the first. With `at` `None` (no instant: a reading of the whole set)
+/// any revocation counts. A rotation that stands in the way of a revocation ([`revocation_stands`]) leaves none; the
+/// roster's voids and rotations are not revocations. Every owner and holder reading in [`crate::seat`]
+/// ([`crate::seat::live_owner`], [`crate::seat::live_binding_at`], [`crate::seat::live_holders`],
+/// [`crate::seat::nodes_of`], [`crate::seat::live_roster`]) reads this and nothing else. `key_end.revoked_at`.
+pub fn revoked_at<R: KeyEndRow + SeatRow>(c: &Concluded<'_, R>, k: &R::Key, at: Option<R::T>) -> bool {
+    key_ends(c, k, &BTreeSet::new()).into_iter().any(|(e, bound)| {
+        let r = c.g.row(e);
+        match r.revocation() {
+            Some(_) => at.is_none_or(|t| bound.is_none_or(|a| t >= a)),
+            None => registered_self_unseat(r, k),
+        }
+    })
+}
+
 /// Whether key `k` has revoked itself in either lane among the concluded rows `rows` of `c` (read over those rows
-/// alone, as the person map reads a count's past): the revocations among [`key_ends`] over them. Rotations and the
+/// alone, as the person map reads a count's past): [`revoked_at`] over them, with no instant. Rotations and the
 /// roster's voids are the roster's to settle. `key_end.revocations`.
 pub fn revoked_in<R: KeyEndRow + SeatRow>(c: &Concluded<'_, R>, k: &R::Key, rows: &[usize]) -> bool {
     let sub = Concluded::with(crate::graph::Graph::new(rows.iter().map(|&i| c.g.row(i))), None);
-    key_ends(&sub, k, &BTreeSet::new()).into_iter().any(|(e, _)| {
-        let r = sub.g.row(e);
-        r.revocation().is_some() || registered_self_unseat(r, k)
-    })
+    revoked_at(&sub, k, None)
+}
+
+/// The keys of `ks` that have revoked themselves among the concluded rows `rows` of `c` ([`revoked_in`] for each, the
+/// rows' graph built once). What [`crate::seat::members_at_row`] reads at a row's own past.
+pub fn revoked_among<R: KeyEndRow + SeatRow>(
+    c: &Concluded<'_, R>,
+    ks: &BTreeSet<R::Key>,
+    rows: &[usize],
+) -> BTreeSet<R::Key> {
+    let sub = Concluded::with(crate::graph::Graph::new(rows.iter().map(|&i| c.g.row(i))), None);
+    ks.iter().filter(|k| revoked_at(&sub, k, None)).cloned().collect()
 }
 
 /// THE END RULE read for a reader (A KEY END IS A CUT, the Constitution's ruling): key `k`'s signature on concluded
@@ -610,4 +637,36 @@ pub fn successor<R: KeyEndRow + SeatRow>(
     } else {
         None
     }
+}
+
+/// Whether the key record `id` is in force at `now` (a key's record life, CC 2.4.1.1 "A key's own end": "A key is
+/// live at an instant when one of its records covers that instant and its own revocation has not taken effect by
+/// then"): the record is concluded, covers `now` ([`crate::covers_at`] over its own `from` and `until`), and its key
+/// has not revoked itself by `now`. `false` for a row that is not held, not concluded, or not a key record. A record
+/// of a key is in force by this one reading, never "kept" ([`retained`] is storage only). The reference is
+/// `key_end.record_in_force`.
+pub fn record_in_force<R: KeyEndRow>(c: &Concluded<'_, R>, id: &R::Id, now: R::T) -> bool {
+    let Some(i) = c.g.idx(id).filter(|&i| c.cs().contains(&i)) else { return false };
+    let Some(x) = c.g.row(i).record() else { return false };
+    crate::covers_at(Some(x.from), x.until, &now) && revoked_from(c, x.key).is_none_or(|a| now < a)
+}
+
+/// Whether the revocation row `id` is in force: it is concluded and it is a revocation. A revocation never lapses
+/// (CC 2.4.1.1: "A revocation never lapses"): it has no instant at which it stops, so there is no `now`. `false` for
+/// a row that is not held, not concluded, or no revocation. The reference is `key_end.revocation_in_force`.
+pub fn revocation_in_force<R: KeyEndRow>(c: &Concluded<'_, R>, id: &R::Id) -> bool {
+    c.g.idx(id).is_some_and(|i| c.cs().contains(&i) && c.g.row(i).revocation().is_some())
+}
+
+/// The latest end among key `k`'s live (concluded) records: the greatest `valid_until` they state. `None` where `k`
+/// has no record, or where one of its records states no end (the key then has no greatest end, it is open: a caller
+/// that must tell the two apart reads [`live`]). No revocation is read: the revocation is its own reading
+/// (`revoked_from`, [`revocation_in_force`]). The reference is `key_end.greatest_end`.
+pub fn greatest_end<R: KeyEndRow>(c: &Concluded<'_, R>, k: &R::Key) -> Option<R::T> {
+    let mut best: Option<R::T> = None;
+    for x in records(c, k) {
+        let u = x.until?;
+        best = Some(best.map_or(u, |b| b.max(u)));
+    }
+    best
 }

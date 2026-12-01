@@ -858,6 +858,12 @@ TIPS = [
      [GI, grp("r", "offer", "n1", "node", None, signer="f1", cosigners=("f2",), counted="founder")], [("n1", "node", True)]),
     ("every other seat needs the seated key's own consent: a flag `consent` on a counted admission waives nothing",
      [GM4, grp("r", "offer", "E", "member", "cosigned_act", cosigners=("B", "C"), consent="one")], [("E", "member", False)]),
+    ("and with E's acceptance given for admission, then withdrawn by E (concurrent with the admission), the seat needs "
+     "the acceptance the walk reads: the flag does not stand in for it (the plant consent_one_waives needs a row that "
+     "concludes, so admission is met and only the walk's own acceptance is missing)",
+     [GM4, ST.accept("ae", "E", None, scope="member", obj=OBJ),
+      grp("r", "offer", "E", "member", "cosigned_act", cosigners=("B", "C"), consent="one", cites=("ae",)),
+      ST.withdraw("we", "E", "ae", ("ae",))], [("E", "member", False)]),
     ("nor on a founder's seat over an infrastructure community",
      [GI, grp("r", "offer", "f4", "founder", None, signer="f1", cosigners=("f2",), consent="one", counted="founder")],
      [("f4", "founder", False)]),

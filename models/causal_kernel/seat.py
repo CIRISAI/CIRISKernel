@@ -144,8 +144,8 @@ DUTIES = ("moderate", "review", "slash", "takedown")
 HOLDS = {"duty": ("member",) + DUTIES, "founder": ("member",), "owner": ("steward",)}
 CONFERS = {  # scope held -> (scopes it may confer, "same": over the same object | "holder": over the holder's own key)
     "duty": (("duty",) + DUTIES, "same"),     # alone only while the one duty holder (LONE); otherwise by the count
-    "owner": (("wa", "infra:attest", "operator"), "same"),
-    "self": (("wa", "takedown", "author", "custodian", "operator"), "same"),
+    "owner": (("resolve_deferral", "infra:attest", "operator"), "same"),
+    "self": (("resolve_deferral", "takedown", "author", "custodian", "operator"), "same"),
     "root": (("attest", "infra:attest", "assure:age", "assure:capacity", "infra:attest_assurance", "infra:detect"), "holder"),
 }
 # what the holder of a seat over an object may end over that same object by a row of its own (a cut, so it takes
@@ -247,6 +247,7 @@ def kind_of(by, obj, is_key=False):
     k = KINDS.get(g["scope"]) if "kind_partial" in MUT else KINDS.get(g["scope"], "community")   # MUTATION kind_partial
     # a community's record says whether it is an infrastructure community: `cohort_subkind` (any other value, or none,
     # is a community)
+    if k == "voice" and "room_key_no_person" in MUT: return "community"   # MUTATION: a voice's roster read as a community: its room keys map to no person (lane G)
     if k == "community" and g.get("cohort_subkind") == "infrastructure" and "subkind_unread" not in MUT:
         return "infrastructure"
     # an affiliation (CC 3.4.7, CC 4.4.3.12: a licensing authority) is a community record whose `declared_cohort` is
@@ -1267,10 +1268,8 @@ def _protocol_part(r, by, need, weights):
     kind, m, _n = pr
     # the body: a family under founder_only counts its active founders (the `founder` role standing at the row's
     # heads: the founding roles and later conferred ones, less demotions and leavings); every other count its members
-    body = "founder" if family and kind == "founder_only" else "member"
-    # an affiliation's body for every counted act is its officers under its declared protocol (CC 4.4.3.12: its members
-    # are subjects and no voice; a charter granting them one is not read). MUTATION affiliation_body_members
-    if kind_of(by, obj) == "affiliation" and "affiliation_body_members" not in MUT: body = OFFICER
+    # (the one reading, counted_body: an affiliation's body for every counted act is its officers, CC 4.4.3.12)
+    body = counted_body(r, by)
     if r.get("counted", "member") != body and "protocol_body_free" not in MUT: return REFUSED
     if family and kind == "founder_only":
         # each act takes one active founder; a removal (a demotion too) one other than the one it names
@@ -1380,7 +1379,7 @@ def in_force(r, by):
         if "body_from_row" not in MUT and K.rule(POLICY, word, ("unknown",))[0] != "protocol" \
                 and a[0] not in ("duty_confer", "duty_withdraw", "recall"):
             # (`over`, another object: H2 in seat_rule refuses it for every count)
-            if r.get("counted", "member") != body_of(a, by, r.get("obj")):
+            if r.get("counted", "member") != counted_body(r, by, a[0]):
                 return REFUSED
     parts = word.split("&") if isinstance(word, str) and "&" in word else [word]
     out = []
@@ -1578,6 +1577,31 @@ def accept(id, signer, of, names=(), scope=None, obj=None):
     return R(id, "accept", signer, names, of=of, scope=scope, obj=obj, **kw)
 
 
+def proposal(id, signer, to, obj, head, expires_at, role=None, asserted_at=0, names=()):
+    """A `membership:proposal:v1` (CC 3.1.3.2): `signer`'s invitation to key `to` into group `obj`, reading roster `head`
+    (the head it names: Q11, read there and at no instant), with its required end `expires_at`. It seats no one."""
+    to = () if to is None else (to,) if isinstance(to, str) else tuple(to)
+    head = (head,) if isinstance(head, str) else tuple(head)
+    return R(id, "proposal", signer, tuple(names) + head, to=to, obj=obj, head=head, expires_at=expires_at,
+             asserted_at=asserted_at, role=role)
+
+
+def answer(id, signer, proposal_id, obj, names=()):
+    """K's acceptance of a proposal (`refs.answers`, its whole binding to it): a standing acceptance the widening cites."""
+    return dict(accept(id, signer, None, tuple(names) + (proposal_id,), scope="member", obj=obj), answers=proposal_id)
+
+
+def decline(id, signer, proposal_id, names=()):
+    """K's decline of a proposal (`refs.answers`)."""
+    return R(id, "decline", signer, tuple(names) + (proposal_id,), answers=proposal_id)
+
+
+def resignation(id, signer, obj, head, names=()):
+    """`membership:resignation:v1`: names no target and no scope; it ends the member's stay at the head it names."""
+    head = (head,) if isinstance(head, str) else tuple(head)
+    return R(id, "withdraw", signer, tuple(names) + head, target=None, resigns=True, obj=obj, head=head)
+
+
 def withdraw(id, signer, target, names=(), scope=None):
     """A withdrawal of row `target`. `scope`, where given, names the one seat of a founding row it ends (the
     duty a founding holder lays down); with none it ends every seat the target gives its signer."""
@@ -1758,6 +1782,9 @@ def stay_ends(rows, by, before, holds=None):
         bw = (lambda a, w=w: True) if "consent_any_row" in MUT else (lambda a, w=w: before(a, w))   # MUTATION consent_any_row
         if w["kind"] != "withdraw": continue
         t, k = by.get(w.get("target")), w["signer"]
+        if resigns(w):       # names no target: it ends the stay in the group it names (concluded only where one stands)
+            if community(by, w.get("obj")): out.append((w, k, w["obj"]))
+            continue
         if t is None: continue
         # a withdrawal that names a scope ends the stay only where the target gives the signer that seat and it is a
         # roster seat; one naming a duty lays that seat down, and the stay goes on (MUTATION stay_scope_ungated: a
@@ -2736,7 +2763,9 @@ class Seats:
         RE0 = reader_ends(S, own) if roster and own is not None and "laydown_roster_unread" not in MUT else frozenset()
         wd = [w for w in K.sel(Cs, kind="withdraw") if w["id"] not in RE0]
         pos = {r["id"]: i for i, r in enumerate(S.rows)}
-        ended = lambda row: any(w["target"] == row["id"] for w in wd)        # the concluded layer checked who signed it
+        rs = {w["id"]: {o["id"] for o in resigned_stays(w, S.by, lambda a, b: a in S.anc.get(b, ()))}
+              for w in wd if resigns(w)}                                    # a resignation names no target: the stays it ends
+        ended = lambda row: any(w["target"] == row["id"] or row["id"] in rs.get(w["id"], ()) for w in wd)   # the concluded layer checked who signed it
         # a holder's withdrawal ends its own seat; the conferrer's (a signer who is not seated by the row) ends the offer
         # MUTATION by_arrival: a withdrawal held after the offer's acceptance comes too late (first held wins)
         late = lambda w, o: by_arrival and any(pos[a["id"]] < pos[w["id"]] for a in K.sel(Cs, kind="accept", of=o["id"]))
@@ -2745,6 +2774,9 @@ class Seats:
         # alone; it ends by its holder's withdrawal or a count (duty_withdraw, or the members' recall)
         eq = lambda o: duty_seat(S.by, o) and "duty_ranked" not in MUT
         # a withdrawal that names a scope ends that one seat of the row it withdraws (a founding holder lays down a duty)
+        # a single key's conferral (self, seat, root) of a duty is ended by its conferrer's withdrawal, whatever the scope: only a
+        # count's seat (conf group) is exempt, since duty holders are equals (CC 2.7.5 "any bound voice ends the relation
+        # alone"; MUTATION duty_eq_any_conf: the exemption reaches every conferral of a duty scope)
         # the election (C4): seatings over equal sets of one election are one seat, so the holder's withdrawal of any
         # of them ends it (MUTATION twin_withdrawal_unread)
         past_ = lambda a, b: a in S.anc.get(b, ())
@@ -2753,11 +2785,21 @@ class Seats:
             el = [o for o in Cs if is_election(o)]
             key = {o["id"]: ekey(o, Cs, past_) for o in el}
             for o in el: twins[o["id"]] = {x["id"] for x in el if key[x["id"]] == key[o["id"]]}
-        tgt = lambda w, o: w["target"] == o["id"] or (w["target"] in twins.get(o["id"], ()) and w["signer"] in o["to"])
-        off_ended = lambda o, k, sc: any(tgt(w, o) and (w["signer"] == k or (w["signer"] not in o["to"] and o["conf"] != "group" and not eq(o)))
+        tgt = lambda w, o: w["target"] == o["id"] or o["id"] in rs.get(w["id"], ()) or (
+            w["target"] in twins.get(o["id"], ()) and w["signer"] in o["to"])
+        # a single key's conferral (self, seat, root) of a duty is ended by its conferrer's withdrawal: only a count's seat (conf
+        # group) is exempt, duty holders being equals (CC 4.5.4; CC 2.7.5 "any bound voice ends the relation alone")
+        # (MUTATION duty_eq_any_conf: the exemption reaches every conferral of a duty scope)
+        off_ended = lambda o, k, sc: any(tgt(w, o) and (w["signer"] == k or (w["signer"] not in o["to"] and o["conf"] != "group"
+                                                                 and ("duty_eq_any_conf" not in MUT or not eq(o))))
                                          and (w.get("scope") in (None, sc) or "scope_unread" in MUT) and not late(w, o) for w in wd)
         # (MUTATION line_void_unlisted: the acts of the first pass not listed as void)
         self.stale = V = (frozenset() if "line_void_unlisted" in MUT else L) | CP.void(S, C, own, checkpoint, rescued=RR, void_heads=RV)     # counted acts built on one that does not count (unless rescued), or behind the reader's line
+        V0 = V
+        self.contested = frozenset()
+        if "contested_unread" not in MUT:      # two concurrent widenings spending one acceptance seat nobody
+            self.contested = contested_pairs(S, lambda m: m["id"] in V0 or not C.counts(m))
+            V = self.stale = V | frozenset(x for pr in self.contested for x in pr)
         if "merge_revives" in MUT:      # MUTATION: a roster merge revives the voided rows in its past
             V = self.stale = frozenset(v for v in V if not any(is_merge(m) and v in S.anc[m["id"]] for m in S.Cs))
         # the election's seatings that do not stand (C4, C5): read over the concluded rows, as the fold at tips is
@@ -2844,6 +2886,7 @@ class Seats:
 
         def same_class(w, o, sc):
             """End w (a key's own end of its stay) ends o's seat sc: the two seats are the same presence (seat_class)."""
+            if resigns(w): return seat_class(o, sc, holds) in ("member", "agent")   # it ends every member or agent seat
             t = S.by.get(w.get("target"))
             t = S.by.get(t["of"]) if t is not None and t["kind"] == "accept" and t.get("of") is not None else t
             es = end_scope(S.by, w)
@@ -2886,6 +2929,20 @@ class Seats:
             return any((k2 == k or "own_void_any_key" in MUT) and g == o["obj"] and ("own_end_any_seat" in MUT or same_class(w, o, o["scope"]))
                        and (S.concurrent(w["id"], row["id"]) or before(w)) for w, k2, g in left)
 
+        def offer_withdrawn_before(a, o):
+            """CC 2.4.1.1: a withdrawal "retires its target as a cut does ... An act under the target that the withdrawal has
+            among its ancestors stands. One that has the withdrawal in its own past does not count." An acceptance with a
+            conferrer's withdrawal of its offer in its own past does not count, though a group or duty offer is no longer
+            ended by that withdrawal (`off_ended`). Accept-then-withdraw is unchanged (a count once met is final, CC 2.7.5;
+            CC 4.5.4 (iv)): the acceptance counted where it was made. A lone conferrer's withdrawal CONCURRENT with the
+            acceptance (derived by the Constitution, fail-closed): at the withdrawal's head the accepter is no holder, so the
+            withdrawal is the conferrer's own, and no seat stands from the join on. MUTATIONS accept_after_withdraw_counts
+            (the acceptance counts); concurrent_withdraw_unread (a concurrent lone withdrawal ends nothing)."""
+            if "accept_after_withdraw_counts" in MUT: return False
+            lone = len(signers(o)) == 1 and "concurrent_withdraw_unread" not in MUT
+            return any((w["target"] == o["id"] or o["id"] in rs.get(w["id"], ())) and w["signer"] in signers(o)
+                       and (w["id"] in S.anc[a["id"]] or (lone and S.concurrent(w["id"], a["id"]))) for w in wd)
+
         def accepted(o, k):
             # a roster merge restates seats each key already took by its own consent on a named tip
             if is_merge(o) and "merge_consent_asked" not in MUT: return True
@@ -2899,7 +2956,7 @@ class Seats:
             for a in K.sel(Cs, kind="accept", signer=k):
                 paired = (a["of"] == o["id"]) or (a["of"] is None and a["id"] in o["names"] and a["scope"] == o["scope"]
                                                  and a["obj"] in (None, o["obj"]))
-                if paired and not ended(a) and C.counts(a) and not own_void(a, o, k): return True
+                if paired and not ended(a) and C.counts(a) and not own_void(a, o, k) and not offer_withdrawn_before(a, o): return True
             return False
 
         # a roster merge states the roster outright: a member or duty seat placed in its past that it does not state is
@@ -2923,42 +2980,67 @@ class Seats:
                 if not off_ended(o, k, sc) and not unseated(o, k, sc) and not resigned(o, k, sc) and not merged_out(o, k, sc)]
 
         def step(live):
-            at = {(oid, k, sc): (d, root) for oid, k, sc, d, root in live}
+            at = {(oid, k, sc): (d, root, roots) for oid, k, sc, d, root, roots in live}
             held = {(oid, k): v for (oid, k, _), v in sorted(at.items(), key=lambda x: x[1][0], reverse=True)}
+            # a (offer, key) stands on every root any of its seats does (F3): the least depth and root, the whole set
+            every = {}
+            for (oid, k, _), v in at.items(): every.setdefault((oid, k), set()).update(v[2])
+            held = {key: (v[0], v[1], frozenset(every[key])) for key, v in held.items()}
             out = set(live)
             for o, k, sc in base:
                 if (o["id"], k, sc) in at: continue
                 if o["conf"] == "self":
                     # over a founding row that seats several keys, a signer's own offer stands on that signer's founding seat
                     if o["obj"] == o["id"] or not founding_many(S.by, o["obj"]) or (o["obj"], o["signer"]) in held:
-                        out.add((o["id"], k, sc, 0, o["signer"]))
-                elif o["conf"] == "group": out.add((o["id"], k, sc, 0, ("group", o["obj"])))
-                elif o["conf"] == "root": out.add((o["id"], k, sc, 0, ("root", o.get("bundle"))))   # a root grant's seat
-                elif eq(o): out.add((o["id"], k, sc, 0, ("group", o["obj"])))     # validly made by the lone holder: it stands as an equal
+                        out.add((o["id"], k, sc, 0, o["signer"], frozenset({o["signer"]})))
+                elif o["conf"] == "group": out.add((o["id"], k, sc, 0, ("group", o["obj"]), frozenset({("group", o["obj"])})))
+                elif o["conf"] == "root":                                         # a root grant's seat
+                    out.add((o["id"], k, sc, 0, ("root", o.get("bundle")), frozenset({("root", o.get("bundle"))})))
+                elif eq(o): out.add((o["id"], k, sc, 0, ("group", o["obj"]), frozenset({("group", o["obj"])})))   # validly made by the lone holder: it stands as an equal
                 elif o["conf"] == "seat":
                     up = S.by.get(o.get("under"))
                     hit = held.get((o.get("under"), o["signer"]))
                     if up is not None and hit is not None and self.may_confer(up, o):
-                        out.add((o["id"], k, sc, hit[0] + 1, hit[1]))
+                        out.add((o["id"], k, sc, hit[0] + 1, hit[1], hit[2]))
+                    elif o.get("under") is None and "authored_unread" not in MUT:
+                        # CC 2.4.1.1 "Another standing" (ruled Q21): an act another live standing of its signer
+                        # authorises at its head stands on that standing; nothing binds it to one (CONFERRAL_END E7).
+                        # It stands while at least one does, placed at the least depth of them. MUTATION
+                        # authored_one_standing: it stands only where exactly one standing authorises it
+                        cands = [v for (oid2, k2), v in held.items()
+                                 if k2 == o["signer"] and oid2 != o["id"] and oid2 in S.by and self.may_confer(S.by[oid2], o)]
+                        if "authored_one_standing" in MUT and len(cands) != 1: cands = []
+                        if cands:
+                            v = min(cands, key=lambda x: (x[0], repr(x[1])))
+                            # it stands on every root of every standing that authorises it (F3; MUTATION
+                            # authored_root_least: only the least root, so a root-qualified query misses the others)
+                            roots = frozenset({v[1]}) if "authored_root_least" in MUT else frozenset().union(*(x[2] for x in cands))
+                            out.add((o["id"], k, sc, v[0] + 1, v[1], roots))
             return frozenset(out)
 
         self.live = K.fix(step, frozenset(), depth + 1)       # one link per pass: at most `depth` links below a root
         # a duty seat stands only where its holder holds the roster's seat over the same community at this reading. The
         # walk is run again without the duty seats of keys that are not members, until none is left (a seat under one falls too)
         while "duty_no_member" not in MUT:
-            mem = {(S.by[oid]["obj"], k) for oid, k, sc, _, _ in self.live if roster_seat(S.by[oid], holds, sc)}
+            mem = {(S.by[oid]["obj"], k) for oid, k, sc, _, _, _ in self.live if roster_seat(S.by[oid], holds, sc)}
             # an agent's key holds a duty "by its own statement and its owner's signature" (CC 4.5.4, an agent's key):
             # the one live owner of the agent's key, by an owner-binding in the conferral's past, signed it; the
             # duty seat stands while that binding does (an end of the binding stops the seat, which has it in its
             # past; two owners are none). MUTATIONS agent_duty_owner_unread, agent_owner_end_unread
             # an agent is recognised by its agent seat (over any room) or its agent registration, whatever scope it was
             # admitted under (as ruled for KP5; MUTATION agent_by_seat_only: only an agent seat in that room)
-            agent_keys_ = {k for oid, k, sc, _, _ in self.live if sc == AGENT} | registered_agents(Cs)
-            agents = {(S.by[oid]["obj"], k) for oid, k, sc, _, _ in self.live
+            agent_keys_ = agent_keys_of(Cs, ((k, sc) for oid, k, sc, _, _, _ in self.live))
+            agents = {(S.by[oid]["obj"], k) for oid, k, sc, _, _, _ in self.live
                       if (sc == AGENT if "agent_by_seat_only" in MUT else k in agent_keys_)}
+            # an owner counts only where it qualifies over the rows this build reads, by the one qualification
+            # (owner_qualifies; the registration unseen here leaves the duty seat unstanding: fail closed)
+            # (MUTATION duty_owner_any_key: the person test dropped here)
+            live_ = self.live
+            vh = lambda room, sc, k: any(k2 == k and sc2 == sc and S.by[oid]["obj"] == room for oid, k2, sc2, _, _, _ in live_)
             owners = {}
-            for oid, k2, sc2, _, _ in self.live:
-                if sc2 == "owner": owners.setdefault(S.by[oid]["obj"], set()).add((k2, oid))
+            for oid, k2, sc2, _, _, _ in self.live:
+                if sc2 == "owner" and ("duty_owner_any_key" in MUT or owner_qualifies(list(Cs), k2, vh)):
+                    owners.setdefault(S.by[oid]["obj"], set()).add((k2, oid))
             # the owner's signature on the seating, carried either way (the Constitution's answer): the owner cosigns
             # the conferral row, or the owner cosigns the agent's own acceptance of it (that acceptance names the
             # conferral); the binding in the signed row's past. A row that only cites the binding is no signature
@@ -2982,12 +3064,12 @@ class Seats:
         # an affiliation with no officer is dissolved at that point (CC 4.4.3.12): every seat over it ends (MUTATION
         # no_officer_locks: it locks, its members kept)
         if "no_officer_locks" not in MUT:
-            objs = {S.by[oid]["obj"] for oid, _, _, _, _ in self.live}
-            with_officer = {S.by[oid]["obj"] for oid, _, sc, _, _ in self.live if sc == OFFICER}
+            objs = {S.by[oid]["obj"] for oid, _, _, _, _, _ in self.live}
+            with_officer = {S.by[oid]["obj"] for oid, _, sc, _, _, _ in self.live if sc == OFFICER}
             ended = {o for o in objs if o not in with_officer and kind_of(S.by, o) == "affiliation"}
             if ended: self.live = frozenset(x for x in self.live if S.by[x[0]]["obj"] not in ended)
         self.recs = [{"id": "%s/%s/%s" % (oid, k, sc), "offer": oid, "k": k, "scope": sc, "obj": S.by[oid]["obj"],
-                      "depth": d, "root": root} for oid, k, sc, d, root in self.live]
+                      "depth": d, "root": root, "roots": roots} for oid, k, sc, d, root, roots in self.live]
         # a self roster's lone-path addition that LANDED seats its key, as a counted addition does, and the same ends
         # reading ends it (a later counted or landed eviction, with the landing in its past) (MUTATION
         # landed_add_unread)
@@ -2995,7 +3077,7 @@ class Seats:
             for L, k, sc, obj in landed_adds(S, Cs, V):
                 if unseated({"id": L["id"], "obj": obj, "scope": sc}, k, sc): continue
                 self.recs.append({"id": "%s/%s/%s" % (L["id"], k, sc), "offer": L["id"], "k": k, "scope": sc, "obj": obj,
-                                  "depth": 0, "root": ("group", obj), "landed": True})
+                                  "depth": 0, "root": ("group", obj), "roots": frozenset({("group", obj)}), "landed": True})
 
     def may_confer(self, up, o):
         """May the holder of the seat offered by `up` confer the seat `o` offers? A chain from a root grant (its top seat
@@ -3029,7 +3111,7 @@ class Seats:
         return fold is None or rec["k"] in fold or rec["k"] in (self.tips_fold(AGENT, rec["obj"]) or ())
 
     def stands(self, k, s, o, root=None):
-        if not any(self._has(r, s) and (root is None or r["root"] == root) and self._member(r) for r in K.sel(self.recs, k=k, obj=o)): return False
+        if not any(self._has(r, s) and (root is None or root in r["roots"]) and self._member(r) for r in K.sel(self.recs, k=k, obj=o)): return False
         fold = self.tips_fold(s, o)                             # with several tips, the fold of their changes
         return fold is None or k in fold
 
@@ -3052,7 +3134,7 @@ class Seats:
         return self.holders("member", o) | self.holders(AGENT, o) | self.holders(NODE, o)
 
     def holders(self, s, o, root=None):
-        got = frozenset(r["k"] for r in K.sel(self.recs, obj=o) if self._has(r, s) and (root is None or r["root"] == root) and self._member(r))
+        got = frozenset(r["k"] for r in K.sel(self.recs, obj=o) if self._has(r, s) and (root is None or root in r["roots"]) and self._member(r))
         fold = self.tips_fold(s, o)
         return got if fold is None else got & fold
 
@@ -3247,12 +3329,31 @@ class Seats:
         of standing.answers: a concluded owner offer over the node that has an earlier binding's offer in its past
         re-binds it and ends it (a stint, not a rival), whether or not the new owner has accepted yet. Read over the
         rows the caller gives (a reading row's past). MUTATION rebinding_unread: one() alone."""
+        return K.group(self.owner_rows(node), None, "one", "k")
+
+    def owner_rows(self, node):
+        """The live owner seats over key `node` after the re-binding rule: the one reading owner and owner_binding share."""
         recs = [r for r in K.sel(self.recs, obj=node) if self._has(r, "owner")]
+        # the owner must be a person (or a room key) over THE SET READ: monotone in the held rows, so a registration
+        # arriving later can only make an owner qualify; read at a head's past, a past without it gives no owner
+        # (MUTATION owner_any_key)
+        if "owner_any_key" not in MUT:
+            P = list(self.S.Cs)
+            ok = {k: owner_qualifies(P, k) for k in {r["k"] for r in recs}}
+            recs = [r for r in recs if ok[r["k"]]]
         if "rebinding_unread" not in MUT:
             S = self.S
             rebinds = [q["id"] for q in S.Cs if q["kind"] == "offer" and q.get("scope") == "owner" and q.get("obj") == node]
             recs = [r for r in recs if not any(q != r["offer"] and r["offer"] in S.anc[q] for q in rebinds)]
-        return K.group(recs, None, "one", "k")
+        return recs
+
+    def owner_binding(self, node):
+        """The live owner of `node` and every live binding row that seats it (CC 2.4.1.1: where one row between two keys
+        is the whole record, that row is the head; CC 3.4.7.3: a same-owner refresh is idempotent): several rows of one
+        owner are one owner, none picked (TEXT, and as shipped); two distinct owners are none."""
+        o = self.owner(node)
+        if o is None: return None
+        return (o, frozenset(r["offer"] for r in self.owner_rows(node) if r["k"] == o))
 
     def snapshot(self):
         return frozenset((r["k"], r["scope"], r["obj"], r["depth"], r["root"]) for r in self.recs)
@@ -4282,6 +4383,14 @@ def completing(sub_ids, P, by, obj, past):
 _SEATS_OF = {}
 
 
+def forget_memos():
+    """Empty the module's memos. They are keyed by the identity of row objects and each entry holds its whole concluded
+    state; a checker that reads many arrivals of the same rows (each presenting fresh row objects) calls this between
+    them, or the run's memory grows with every arrival."""
+    for m in (_READER_MEMO, _VOID_MEMO, _EMEMO, _SEATS_OF):
+        m.clear()
+
+
 def key_record_ended(P, k):
     """The key's own end in a row's past, for its person (ruled on CIRISConstitution#224): the key's own
     revocation in either lane (key_end.revocations, read from key_end.key_ends, the one set of a key's ends; CC
@@ -4290,9 +4399,19 @@ def key_record_ended(P, k):
     the key's own rows (key_end.covers, the half-open end), never here: no foreign clock is read."""
     if "person_end_unread" in MUT: return False                    # MUTATION: the key's own end is not read
     # the key's own revocations among its ONE set of ends (key_end.revocations over key_ends: either lane), over P
+    return key_revoked(P, k)
+
+
+def key_revoked(P, k, t=None):
+    """THE ONE REVOCATION READING over the rows P, for every owner and holder reading (live_owner, live_binding,
+    nodes_of, live_holders, live_roster, members_at_row; key_end.revoked_at in the crate): the key's own revocations
+    among its ends in either lane (key_end.revocations). A key-lane revocation takes effect at its `revoked_after`: at an
+    instant `t` before it the key is still live; with no instant any revocation counts. A seat-lane revocation states no
+    bound and counts at any instant. MUTATION revoked_after_unread: a key-lane revocation counts at any instant."""
     import key_end as _KE
     P = list(P)
-    return bool(_KE.revocations(CK.State(P, {q["id"]: True for q in P}), k))
+    return any(e["kind"] == "unseat" or t is None or "revoked_after_unread" in MUT or t >= e["ra"]
+               for e in _KE.revocations(CK.State(P, {q["id"]: True for q in P}), k))
 
 
 def evicted_from(S, rid, g, k):
@@ -4388,10 +4507,17 @@ def registered_agents(P):
                      and "agent" in (q.get("identity") or ())) | voices
 
 
+def agent_keys_of(P, seated):
+    """THE ONE AGENT RECOGNITION as keys: the keys of `seated` ((key, scope) pairs) holding an agent seat over any room,
+    and the keys P registers as agents (registered_agents). Every agent reading reads it; a caller's WithdrawRow.agent
+    is filled from it (or from agent_keys), never from a test of its own."""
+    return frozenset(k for k, sc in seated if sc == AGENT) | registered_agents(P)
+
+
 def agent_keys(P):
     """The keys of AI agents over P (CC 4.5.13: "an agent has no vote"): an agent seat over any room, or an agent
     registration, whatever scope the key was admitted under. They are in no count and never speak for a person."""
-    return frozenset(x["k"] for x in seats_of(P).recs if x["scope"] == AGENT) | registered_agents(P)
+    return agent_keys_of(P, ((x["k"], x["scope"]) for x in seats_of(P).recs))
 
 
 def rep_of(P, k, member=False):
@@ -4535,6 +4661,109 @@ def nodes_of(S, owner):
     return frozenset(out)
 
 
+def live_owner(S, node, t=None):
+    """The live owner of key `node` over the concluded set S, with no instant: the one owner reading, Seats.owner, as
+    nodes_of reads it (its inverse: n is in nodes_of(S, o) exactly when live_owner(S, n) is o). None where no owner
+    offer is over the key, where the node key or its owner revoked itself, or where there is no one owner (two live
+    owners, a withdrawn or revoked binding, an unaccepted re-binding). audience.receives reads it.
+    MUTATION live_owner_revocation_unread: the owner's own revocation not read."""
+    P = list(S.Cs)
+    if node in S.by or not any(q["kind"] == "offer" and q.get("scope") == "owner" and q.get("obj") == node for q in P):
+        return None
+    if key_revoked(P, node, t):
+        return None
+    o = Seats(S).owner(node)
+    if o is None or (key_revoked(P, o, t) and "live_owner_revocation_unread" not in MUT):
+        return None
+    return o
+
+
+def _row_covers(q, t):
+    """A row's own signed term covers the instant t: asserted_at <= t < expires_at (a term not stated is open)."""
+    return (q.get("asserted_at") is None or q["asserted_at"] <= t) and (q.get("expires_at") is None or t < q["expires_at"])
+
+
+def live_binding(S, node, t=None):
+    """The live owner of `node` with EVERY binding row that seats it (CC 2.4.1.1: where one row between two keys is the
+    whole record, that row is the head; CC 3.4.7.3: a same-owner refresh is idempotent): {"owner", "bindings"}; None
+    where live_owner is None. Several live rows of the SAME owner (re-signed at room scope and at federation) are one
+    owner, all returned, none picked (TEXT + as shipped: persist owner_of; a trace names them all in refs.head); only
+    distinct owners give no owner. With `t`, only binding rows whose offer covers t. MUTATION binding_picks_least: the
+    least row id alone."""
+    o = live_owner(S, node, t)
+    if o is None: return None
+    Q = Seats(S)
+    ids = sorted({r["offer"] for r in Q.owner_rows(node) if r["k"] == o and (t is None or _row_covers(S.by[r["offer"]], t))})
+    if not ids: return None
+    if "binding_picks_least" in MUT: ids = ids[:1]
+    return {"owner": o, "bindings": ids}
+
+
+def owner_confers(S, node, caller, scope, t=None):
+    """Whether the live owner of `node` has conferred `scope` on `caller` (CC 2.6.1.9: a scoped delegation seats only
+    with that statement: the owner's offer and the delegate's own acceptance, both read by Seats): {"owner", "offers"}
+    or None. The caller's seat in a scope that COVERS the one asked: a held `secrets` covers a wanted `secrets:reader`,
+    never the reverse (TEXT, CC 4.5.5 "Sub-scope matching is directional"; as shipped, persist scope_covers); an
+    owner's delegation to its own key confers nothing (Q7). MUTATIONS owner_confers_exact (equal scopes only),
+    owner_confers_reversed (the child covers the parent), owner_confers_self (Q7 unread)."""
+    b = live_binding(S, node, t)
+    if b is None: return None
+    owner = b["owner"]
+    if owner == caller and "owner_confers_self" not in MUT: return None
+    Q = Seats(S)
+    mine = [r for r in K.sel(Q.recs, k=caller, obj=owner)
+            if Q._has(r, scope) and Q._member(r) and (t is None or _row_covers(S.by[r["offer"]], t))]
+    fold = Q.tips_fold(scope, owner)
+    if not mine or not (fold is None or caller in fold): return None
+    if "owner_confers_exact" in MUT: ok = lambda r: r["scope"] == scope
+    elif "owner_confers_reversed" in MUT: ok = lambda r: covers(scope, r["scope"])
+    else: ok = lambda r: covers(r["scope"], scope)
+    offers = sorted({r["offer"] for r in mine if ok(r)})
+    return {"owner": owner, "offers": offers} if offers else None
+
+
+def members_at_row(S, row_id, room):
+    """The keys on `room`'s roster at the head of the held row `row_id`: the row's own head and its concluded past, read
+    by members_at, for the `member` seats and the agent seats (TEXT, CC 4.5.13: on the roster for content, wraps and
+    audience) and, in an infrastructure community only, the node seats (TEXT CC 4.4.3.19; as shipped, persist
+    subject_within_audience). ("wait", id) where the row or a head it names is not held. MUTATIONS members_at_row_self
+    (the row itself read as the head), members_at_row_member_only, members_at_row_nodes_anywhere."""
+    r = S.by.get(row_id)
+    if r is None: return ("wait", row_id)
+    heads = tuple(r.get("head", ()))
+    for h in heads:
+        if h not in S.by: return ("wait", h)
+    if "members_at_row_self" in MUT: heads = (row_id,)
+    P = [q for q in S.Cs if q["id"] in S.anc[row_id]]
+    past = lambda a, b: a in S.anc[b]
+    out = set(members_at(P, past, room, heads, "member"))
+    if "members_at_row_member_only" in MUT: return frozenset(out)
+    out |= members_at(P, past, room, heads, AGENT)
+    if kind_of(S.by, room) == "infrastructure" or "members_at_row_nodes_anywhere" in MUT:
+        out |= members_at(P, past, room, heads, NODE)
+    # the same roster as live_roster: less the keys that revoked themselves in the row's own past
+    # (MUTATION members_at_row_revoked_unread)
+    if "members_at_row_revoked_unread" in MUT: return frozenset(out)
+    return frozenset(k for k in out if not key_record_ended(P, k))
+
+
+def live_holders(S, s, o):
+    """The keys holding scope `s` over `o` that have not revoked themselves: Seats.holders less the keys of a
+    self-revocation (key_record_ended, the one check live_owner and nodes_of read). MUTATION live_holders_unread."""
+    hs = Seats(S).holders(s, o)
+    if "live_holders_unread" in MUT: return hs
+    return frozenset(k for k in hs if not key_record_ended(list(S.Cs), k))
+
+
+def live_roster(S, room):
+    """THE ONE LIVE ROSTER of `room` over the concluded set S: Seats.roster (the member, agent and node seats: what
+    content, wraps and audience read) less the keys that revoked themselves (key_record_ended, the one check live_owner,
+    nodes_of and live_holders read). members_at_row is the same reading at a row's own past. MUTATION live_roster_unread."""
+    hs = Seats(S).roster(room)
+    if "live_roster_unread" in MUT: return hs
+    return frozenset(k for k in hs if not key_record_ended(list(S.Cs), k))
+
+
 def count_persons(P, obj, base, vs, voters=None, apart=None):
     """The one reading of a count by person (ruled on CIRISConstitution#224): (the base, the voices), the base
     counted by member (as_persons), the voices mapped to persons and held to the voting base (`voters`, else the
@@ -4654,6 +4883,11 @@ def left_in_past(P, obj, scope="member", past=None):
     out = set()
     for w in P:
         if w["kind"] != "withdraw": continue
+        if resigns(w):       # a resignation leaves the member and agent seats of the stays it ends
+            if w.get("obj") == obj and any(o.get("scope") == scope for o in resigned_stays(w, by, past)) \
+                    and not seated_after(P, past, obj, w["signer"], w, lambda m: m["scope"] == scope):
+                out.add(w["signer"])
+            continue
         t = by.get(w["target"])
         # a withdrawal that names a scope leaves that one seat of the row it withdraws (a founder's duty laid down)
         ts = w["scope"] if w.get("scope") is not None and "scope_unread" not in MUT else t.get("scope") if t else None
@@ -5341,6 +5575,9 @@ def seat_rule(r, P, past, table=None, other=None):
             if r.get("scope") == "founder" and kind_of(by, r["obj"]) == "infrastructure" and "role_on_own_offer" not in MUT:
                 return False
             if k == "unseat" and founding_many(by, r["obj"]): return False    # among several founding keys, ending a seat takes the count
+            # an owner binding concludes on its own two statements (the wire binding names no row, so the owner's
+            # registration is never in its past); "the owner is a person" gates the owner READING (Seats.owner_rows,
+            # owner_qualifies), over the set read (MUTATION owner_any_key: the reading's gate dropped)
             return r["signer"] in own_keys(by, r["obj"])
         if conf == "seat":
             if k == "unseat": return _ender(r, P, by)
@@ -5368,6 +5605,7 @@ def seat_rule(r, P, past, table=None, other=None):
                 if not ("election_exempt" in MUT and is_election(r)) \
                         and not ("lone_exempt" in MUT and k == "unseat" and lone_removal(r, P, past)) \
                         and newer_head_in_past(r.get("head", ()), None, P, past, r["obj"], signers(r)): return False
+                if k == "offer" and not admission_stands(r, P, past, by): return False   # CC 3.1.3.2 Admission
                 if k == "unseat" and lone_removal(r, P, past): return True          # CC 4.5.13: a moderator, an agent's key
                 if affiliation_removal(r, by):                # CC 4.4.3.12: the body's signature, its seats' floor
                     f = in_force(r, by)
@@ -5381,6 +5619,7 @@ def seat_rule(r, P, past, table=None, other=None):
         o = by.get(r.get("of"))
         if dissolved_in(P, o.get("obj") if o is not None else r.get("obj")): return False   # group_dissolved
         return r["of"] is None or (r["of"] in by and r["signer"] in by[r["of"]].get("to", ()))
+    if k == "withdraw" and resigns(r): return resignation_concludes(r, P, past, by)
     if k == "withdraw":
         t = by.get(r["target"])
         # MUTATION family_last_founder_refused: a family's last active founder may not leave (no such rule: a
@@ -5406,6 +5645,301 @@ def seat_rule(r, P, past, table=None, other=None):
     if k == CONFIRMED:
         return confirmation_rule(r, P, past)
     return other(r, P, past) if other else True
+
+
+# ---- admission of a member (CC 3.1.3.2 Admission (1) to (5)); the owner a person (CC 3.2); a resignation's target ----
+def counted_body(r, by, act=None):
+    """The body a counted row counts, the one reading (rust `counted_body`): a family under founder_only its founders,
+    else body_of's: an affiliation its officers, infrastructure its founders, an accord its holders, a self roster or
+    voice its founding scope or `key`, a duty act `duty`, otherwise `member`. None where the row has no object with a
+    kind."""
+    obj = r.get("obj")
+    kd = kind_of(by, obj)
+    if kd is None: return None
+    if kd == "family":
+        rec = protocol_record(by, obj)
+        w = rec.get("consensus_protocol") if rec else None
+        pr = protocol_rule(w) if w is not None else None
+        if pr is not None and pr[0] == "founder_only": return "founder"
+    return body_of((act, None, kd), by, obj)
+
+
+def emitter_active(k, P, past, obj, head, body):
+    """Key k is an active member of obj at `head` (its `body` seat), or speaks for one: a device key of a member's
+    person emits for it (persons_of, one voice per person, as every count)."""
+    m = members_at(P, past, obj, head, body)
+    return k in m or bool(persons_of(frozenset((k,)), m, P, obj))
+
+
+def admission(r, P, past, k, a):
+    """Why acceptance `a` of key `k` does not admit it through widening `r` (None: it does), a token of the text's:
+    `membership_*`. r None: the door's question (widening_enabled): no widening to read the role or instant of."""
+    by = {q["id"]: q for q in P}
+    pid = a.get("answers")
+    if a["kind"] != "accept" or a["signer"] != k or pid is None: return "membership_acceptance_mismatch"
+    pr = by.get(pid)
+    if pr is None: return "membership_proposal_unresolved"
+    obj = pr.get("obj")
+    if pr["kind"] != "proposal" or obj is None: return "membership_proposal_unresolved"
+    if tuple(pr.get("to", ())) != (k,) and "proposal_names_nobody" not in MUT: return "membership_acceptance_mismatch"
+    if r is not None and (r.get("obj") != obj or (r.get("role") is not None and r.get("role") != pr.get("role"))):
+        return "membership_acceptance_mismatch"
+    if any(q["kind"] == "decline" and q["signer"] == k and q.get("answers") == pid for q in P) \
+            and "decline_unread" not in MUT:
+        return "membership_reply_conflict"
+    if any(q["kind"] == "withdraw" and q.get("target") == pid and q["signer"] == pr["signer"] for q in P) \
+            and "withdrawn_unread" not in MUT:
+        return "membership_proposal_expired"
+    e = pr.get("expires_at")
+    if e is None: return "membership_proposal_expired"
+    if r is not None and "expiry_unread" not in MUT and not (r.get("asserted_at") is not None and r["asserted_at"] < e):
+        return "membership_proposal_expired"
+    # the vouch: the emitter an active member at the head the proposal names (Q11: that head, no instant), or a founder
+    # where the group counts its founders
+    sub = [q for q in P if past(q["id"], pid)]
+    body = counted_body(pr, {q["id"]: q for q in sub}) if "vouch_unread" not in MUT else "member"
+    if body is None: return "membership_proposal_unresolved"
+    if "vouch_unread" not in MUT and not emitter_active(pr["signer"], sub, past, obj, pr.get("head", ()), body):
+        return "membership_proposal_unresolved"
+    # (5): unspent: no widening in the past already seated its key by it
+    if "spent_unread" not in MUT and any(
+            (r is None or q["id"] != r["id"]) and q["kind"] == "offer" and q.get("conf") == "group"
+            and q.get("obj") == obj and k in q.get("to", ()) and a["id"] in q["names"] for q in P):
+        return "membership_acceptance_unresolved"
+    return None
+
+
+def widening_enabled(P, past, acceptance, signer):
+    """The door's question (rust `widening_enabled`): None, or the refusal token."""
+    a = next((q for q in P if q["id"] == acceptance), None)
+    return "membership_acceptance_unresolved" if a is None else admission(None, P, past, signer, a)
+
+
+def admission_stands(r, P, past, by):
+    """The widening arm of the seat rule: each key of a counted admission of the member or agent seat over a community or
+    family that is not active at its heads is seated only through an admitted acceptance (MUTATION admission_unread)."""
+    if "admission_unread" in MUT: return True
+    a = act_of(r, by)
+    if a is None or a[0] != "admit" or a[1] not in ("member", "agent") or a[2] not in ("community", "family"): return True
+    if is_merge(r) or r.get("landing") is not None or r.get("bundle") is not None: return True
+    for k in r["to"]:
+        if any(k in members_at(P, past, r["obj"], r.get("head", ()), sc) for sc in ("member", "agent")): continue
+        if not any(q["kind"] == "accept" and q["signer"] == k and admission(r, P, past, k, q) is None
+                   for q in (by.get(n) for n in r["names"]) if q is not None):
+            # a scenario read without its presentation (present): its consent stands as the rows present() gives it,
+            # a proposal by the widening's own signer, vouched at the heads
+            if PRESENT[-1] and not any(by.get(n, {}).get("answers") is not None for n in r["names"]) \
+                    and k in tuple(r.get("cosigners", ())) + tuple(
+                    q["signer"] for q in by.values() if q["kind"] == "accept" and q.get("of") is None
+                    and q["id"] in r["names"]):
+                em = next((x for x in (r["signer"],) + tuple(r.get("cosigners", ())) if x != k), r["signer"])
+                if emitter_active(em, P, past, r["obj"], tuple(r.get("head") or ()) or (r["obj"],),
+                                  counted_body(r, by) or "member"): continue
+            return False
+    return True
+
+
+def contested_pairs(S, void=lambda m: False):
+    """The contested pairs of widenings (CC 3.1.3.2 Admission (5); CC 2.7.7 rule 2): counted offers of the member or agent
+    seat citing the same acceptance of a proposal for a key they both seat, neither in the other's past, with no DECIDING
+    row: a counted change over the SAME group that has both in its own past and is itself neither void (`void`) nor
+    contested (read to a fixed point). Each pair is (lesser id, greater id). Void for the walk; their conclusion is
+    unchanged. MUTATIONS contested_unread; contested_decider_any_obj (a deciding row of another group decides);
+    contested_decider_contested (a contested or void deciding row decides)."""
+    ws = [r for r in S.Cs if r["kind"] == "offer" and r.get("conf") == "group" and r.get("scope") in ("member", "agent")
+          and r.get("to")]
+    cites = lambda r, k: {n for n in r["names"] if S.by.get(n, {}).get("kind") == "accept"
+                          and S.by[n].get("answers") is not None and S.by[n]["signer"] == k}
+    sharing = []
+    for i, a in enumerate(ws):
+        for b in ws[i + 1:]:
+            if a.get("obj") != b.get("obj") or a["id"] in S.anc[b["id"]] or b["id"] in S.anc[a["id"]]: continue
+            if any(k in b["to"] and cites(a, k) & cites(b, k) for k in a["to"]): sharing.append((a, b))
+    contested = frozenset()
+    while True:
+        def decided(a, b):
+            return any(m["id"] not in (a["id"], b["id"]) and m.get("conf") == "group" and a["id"] in S.anc[m["id"]]
+                       and b["id"] in S.anc[m["id"]]
+                       and (m.get("obj") == a.get("obj") or "contested_decider_any_obj" in MUT)
+                       and ("contested_decider_contested" in MUT or (not void(m) and m["id"] not in contested))
+                       for m in S.Cs)
+        pairs = frozenset(tuple(sorted((a["id"], b["id"]))) for a, b in sharing if not decided(a, b))
+        now = frozenset(x for pr in pairs for x in pr)
+        if now == contested: return pairs
+        contested = now
+
+
+def contested_spends(S):
+    """The ids of the widenings that are contested (contested_pairs, no void rows read): void for the walk."""
+    return frozenset(x for pr in contested_pairs(S) for x in pr)
+
+
+def owner_is_person(P, owner):
+    """CC 3.2 "Who owns a key": the owner has a concluded `user` registration, SIGNED BY THE OWNER KEY ITSELF, in the past (`user` among its identity
+    types: {user, accord_holder} counts, {accord_holder} alone does not) and is not itself steward-bound: no concluded
+    owner offer of its own over itself naming another key as owner, not withdrawn. No band on record counts."""
+    # the registration is the key's OWN record: its signer is the key (CC 3.2: the key's `identity_type` includes `user`)
+    # (MUTATION owner_registration_any_signer: any key's registration over it)
+    # (the shape is the registered offer over the key, or, for a person's own genesis record, the FOUNDING of their self
+    # roster: an offer of conf self (Conf::Own) over its own row, `to` the key; one row one seat kind. MUTATION
+    # owner_founding_unread: the founding shape is not read; owner_voice_founding_read: a voice's founding counts too)
+    founds = lambda q: (q["kind"] == "offer" and q.get("conf") == "self" and q.get("obj") == q["id"]
+                        and (q.get("scope") == "self" or "owner_voice_founding_read" in MUT) and KINDS.get(q.get("scope")) in SELF_KINDS
+                        and owner in q["to"])
+    reg = any(q["kind"] == "offer" and "user" in (q.get("identity") or ())
+              and (q["signer"] == owner or "owner_registration_any_signer" in MUT)
+              and ((q.get("scope") == "registered" and q.get("obj") == owner)
+                   or (q["signer"] == owner and founds(q) and "owner_founding_unread" not in MUT)) for q in P)
+    # a withdrawal frees the binding only where admitted: its signer signed the binding or is a key it seats
+    # (MUTATION owner_withdrawal_any: any row of the kind, whoever signed it)
+    admitted = lambda q, w: "owner_withdrawal_any" in MUT or w["signer"] in signers(q) or w["signer"] in q["to"]
+    bound = any(q["kind"] == "offer" and q.get("scope") == "owner" and q.get("obj") == owner and q["signer"] == owner
+                and q["to"] and owner not in q["to"]
+                and not any(w["kind"] == "withdraw" and w.get("target") == q["id"] and admitted(q, w) for w in P) for q in P)
+    return reg and not bound
+
+
+def owner_qualifies(P, owner, voice_holds=None):
+    """The owner of a binding qualifies (CC 3.2 "Who owns a key"): (a) a person (owner_is_person), or (b) in a private room,
+    "the same, under room keys": a room key that holds a live `key` seat in a voice roster of the set read, is no
+    agent's (registered_agents holds an agent voice's room key, G40) and whose seat has not ended (room_key_ended, G41,
+    G42). TEXT (CC 3.2 under room keys) + the steward: room keys belong to members' devices, never to nodes
+    (MUTATION owner_room_key_unread: (b) dropped; owner_agent_room_key: an agent's room key owns; owner_ended_room_key:
+    owner_seat_ends_unread: an ended one owns)."""
+    if owner_is_person(P, owner): return True
+    # a scenario read without its presentation: the owner is registered as a user unless it is an agent (present)
+    if PRESENT[-1] and not any(q["kind"] == "offer" and q.get("scope") == "registered" and q.get("obj") == owner
+                               and NOT_PERSON.intersection(q.get("identity") or ()) for q in P): return True
+    if "owner_room_key_unread" in MUT: return False
+    if owner in registered_agents(P) and "owner_agent_room_key" not in MUT: return False
+    for g in P:
+        if g["kind"] != "offer" or g.get("obj") != g["id"] or kind_of({g["id"]: g}, g["id"]) != "voice": continue
+        # the seat walk reads every end of the seat (a withdrawal, a removal, an eviction): G41, G42
+        # voice_holds(room, scope, key): the caller's seat reading (default: the seat walk over P; the duty seat's build
+        # passes its own live seats)
+        held = voice_holds or (lambda room, sc, k: k in seats_of(P).holders(sc, room))
+        if owner in g["to"] if "owner_seat_ends_unread" in MUT else held(g["id"], g["scope"], owner): return True
+    return False
+
+
+def resigns(w):
+    return w["kind"] == "withdraw" and w.get("target") is None and bool(w.get("resigns"))
+
+
+def resigned_stays(w, by, past):
+    """The offers a resignation ends: those giving its signer a member or agent seat over the group it names that it
+    consented to by the resignation and that stand at the heads it names (a head, or in a head's past)."""
+    if not resigns(w): return []
+    k = w["signer"]
+    return [o for o in by.values() if o["kind"] == "offer" and o.get("obj") == w.get("obj")
+            and o.get("scope") in ("member", "agent") and k in o["to"]
+            and any(h == o["id"] or past(o["id"], h) for h in w.get("head", ()))
+            and consented(by, o, k, lambda a, w=w: past(a["id"], w["id"]))]
+
+
+def resignation_concludes(r, P, past, by):
+    """A resignation concludes only where a stay of its signer stands at the head it names (never reaching back)."""
+    room = r.get("obj")
+    if room is None or not community(by, room) or not r.get("head") or r.get("scope") is not None: return False
+    if newer_head_in_past(r["head"], None, P, past, room, signers(r)): return False
+    return any(r["signer"] in members_at(P, past, room, r["head"], sc) for sc in ("member", "agent")) \
+        and bool(resigned_stays(r, by, past))
+
+
+# ---- the scenarios' presentation: a widening and an owner binding carry the rows the rules now require --------------
+NOT_PERSON = frozenset(("agent", "node"))     # a registration typed so is no person's: a scenario's presentation leaves it as written
+PRESENT = [True]     # off in check_admission.py, whose cases state those rows (or their absence) themselves
+
+
+def present(rows):
+    """The rows a scenario written before CC 3.1.3.2 Admission and CC 3.2 "Who owns a key" means, with the rows those
+    rules require: a counted widening of the member or agent seat whose joiner consented (cosigned it, named a standing
+    acceptance, or accepted it) carries a proposal by the widening's own signer naming the joiner, the joiner's
+    acceptance answering it, and cites that acceptance; an owner binding names a `user` registration of its owner. The
+    scenarios keep their meaning (X is admitted; O owns N) and gain the rows. A widening with no consent, and a
+    scenario that states its own proposal, are left as written. Idempotent."""
+    if not PRESENT[-1]: return list(rows)
+    rows = list(rows)
+    by = {r["id"]: r for r in rows}
+    have = {r["id"] for r in rows}
+    out = []
+    rewrite = {}      # a standing acceptance a widening names, made to answer the proposal given for it
+    room = lambda r, x: dict(x, room=r["room"]) if r.get("room") is not None else x
+    for r in rows:
+        extra = []
+        if r["kind"] == "offer" and r.get("conf") == "group" and r.get("scope") in ("member", "agent") \
+                and r.get("obj") != r["id"] and not is_merge(r) and r.get("landing") is None and r.get("bundle") is None \
+                and by.get(r.get("obj"), {}).get("obj") == r.get("obj"):
+            names, touched = tuple(r["names"]), False
+            for k in r["to"]:
+                if any(by.get(n, {}).get("answers") is not None and by[n]["signer"] == k for n in r["names"]): continue
+                std = [a for a in rows if a["kind"] == "accept" and a["signer"] == k and a.get("of") is None
+                       and a["id"] in r["names"]]
+                acc_of = [a for a in rows if a["kind"] == "accept" and a["signer"] == k and a.get("of") == r["id"]]
+                if not (std or acc_of or k in r.get("cosigners", ())): continue
+                emitter = next((x for x in (r["signer"],) + tuple(r.get("cosigners", ())) if x != k), r["signer"])
+                head = tuple(r.get("head") or ()) or (r["obj"],)
+                rest = tuple(n for n in r["names"] if n not in head)      # as read at the widening
+                touched = True
+                if std:
+                    # the acceptance the widening names answers the proposal: two widenings naming it spend it once
+                    pid = "pp~" + std[0]["id"]
+                    if pid not in have:
+                        extra.append(room(r, proposal(pid, emitter, k, r["obj"], head, 10 ** 9, role=r.get("role"),
+                                                      asserted_at=0, names=tuple(n for n in rest if n != std[0]["id"]
+                                                                   and std[0]["id"] not in CK.ancestors(by, n)))))
+                        have.add(pid)
+                    rewrite[std[0]["id"]] = pid
+                    continue
+                pid, aid = "pp~%s~%s" % (r["id"], k), "pa~%s~%s" % (r["id"], k)
+                if pid not in have:
+                    extra.append(room(r, proposal(pid, emitter, k, r["obj"], head, 10 ** 9, role=r.get("role"),
+                                                  asserted_at=0, names=rest)))
+                    extra.append(room(r, dict(accept(aid, k, None, (pid,), scope=r["scope"], obj=r["obj"]),
+                                              answers=pid)))
+                    have.update((pid, aid))
+                names += (aid,)
+            if touched:
+                r = dict(r, names=names)
+                if r.get("asserted_at") is None: r["asserted_at"] = 1
+        if r["kind"] == "offer" and r.get("scope") == "owner" and r.get("conf") == "self":
+            names = tuple(r["names"])
+            for o in r["to"]:
+                reg = next((q for q in rows if q["kind"] == "offer" and q.get("scope") == "registered"
+                            and q.get("obj") == o and q["id"] not in (r["id"],)), None)
+                if reg is not None and "user" in (reg.get("identity") or ()) and reg["id"] in names: continue
+                if reg is not None and NOT_PERSON.intersection(reg.get("identity") or ()): continue
+                # the owner's own genesis record founds its self roster: that offer is its user registration (named)
+                if any(q["kind"] == "offer" and q.get("conf") == "self" and q.get("obj") == q["id"] and q["signer"] == o
+                       and KINDS.get(q.get("scope")) in SELF_KINDS and o in q["to"] and q["id"] in names for q in rows):
+                    continue
+                rid = "ru~" + o
+                if reg is None:
+                    if rid not in have:
+                        extra.append(offer(rid, o, o, "registered", o, "self", identity=("user",)))
+                        have.add(rid)
+                    names += (rid,)
+                else:
+                    rid = reg["id"]
+                    if rid in names: continue
+                    names += (rid,)
+            if names != tuple(r["names"]): r = dict(r, names=names)
+        out.extend(extra)
+        out.append(r)
+    out = [dict(q, answers=rewrite[q["id"]], names=tuple(q["names"]) + (rewrite[q["id"]],))
+           if q["id"] in rewrite and q.get("answers") is None else q for q in out]
+    # a registration row of an owner gains `user` (an existing key record is the owner's registration)
+    owners = {o for r in out if r["kind"] == "offer" and r.get("scope") == "owner" for o in r["to"]}
+    return [dict(q, identity=tuple(q.get("identity") or ()) + ("user",))
+            if q["kind"] == "offer" and q.get("scope") == "registered" and q.get("obj") in owners
+            and "user" not in (q.get("identity") or ()) and not NOT_PERSON.intersection(q.get("identity") or ()) else q
+            for q in out]
+
+
+_kept = CK.kept
+CK.kept = lambda offered, wf=CK.WELL_FORMED: _kept(present(offered), wf)
+_arrive = CK.arrive
+CK.arrive = lambda order, rule, root=None, wf=CK.WELL_FORMED, wait=True: _arrive(present(order), rule, root, wf, wait)
 
 
 # ---- the seat law's table cells, from the Constitution's tables -----------------------------------------------------

@@ -25,6 +25,9 @@ struct K {
     need: Option<usize>,
     counted: Option<String>,
     weights: Vec<(String, u64)>,
+    answers: Option<String>,
+    expires: Option<i64>,
+    asserted: Option<i64>,
 }
 impl Row for K {
     type Id = String;
@@ -76,6 +79,15 @@ impl SeatRow for K {
     }
     fn weights(&self) -> &[(String, u64)] {
         &self.weights
+    }
+    fn answers(&self) -> Option<&String> {
+        self.answers.as_ref()
+    }
+    fn expires(&self) -> Option<i64> {
+        self.expires
+    }
+    fn asserted(&self) -> Option<i64> {
+        self.asserted
     }
 }
 struct Slots;
@@ -148,9 +160,39 @@ fn admits(
     }
     let head = rows.last().unwrap().id.clone();
     let sg = s(signers);
+    // an admission is a proposal and its acceptance, which the widening cites (CC 3.1.3.2, Admission): a first
+    // member proposes each key, which accepts it
+    let mut names = vec![head.clone()];
+    if add {
+        for (n, k) in to.iter().enumerate() {
+            let (pid, aid) = (format!("pp{n}"), format!("pa{n}"));
+            rows.push(K {
+                id: pid.clone(),
+                names: vec![head.clone()],
+                signer: m[0].clone(),
+                kind: Some(SeatKind::Proposal),
+                to: vec![k.to_string()],
+                head: vec![head.clone()],
+                expires: Some(1_000_000_000),
+                asserted: Some(0),
+                ..Default::default()
+            });
+            rows.push(K {
+                id: aid.clone(),
+                names: vec![pid.clone()],
+                signer: k.to_string(),
+                kind: Some(SeatKind::Accept),
+                scope: Some("member".into()),
+                answers: Some(pid),
+                ..Default::default()
+            });
+            names.push(aid);
+        }
+    }
     rows.push(K {
         id: "x".into(),
-        names: vec![head.clone()],
+        asserted: Some(1),
+        names,
         signer: sg[0].clone(),
         kind: Some(if add { SeatKind::Offer } else { SeatKind::Unseat }),
         to: s(to),
@@ -162,6 +204,7 @@ fn admits(
         need,
         counted: Some(counted.into()),
         weights: weights.iter().map(|(k, w)| (k.to_string(), *w)).collect(),
+        ..Default::default()
     });
     let mut law = SeatLaw { depth: 5, roster_seats: s(&["member"]), ..Default::default() };
     law.holds.insert("founder".into(), s(&["member"]));

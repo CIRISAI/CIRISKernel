@@ -5,7 +5,7 @@
 //! withdrawal of each binding it reaches), and what a past that cannot tell does.
 
 mod common;
-use ciris_kernel::route::{in_force, Answer, KeyState, Kind, RouteRow};
+use ciris_kernel::route::{in_force, Answer, KeyState, Kind, Pin, RouteRow};
 use common::*;
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -15,6 +15,7 @@ enum K {
     Supersedes,
     Withdraws,
     Evicts,
+    Rebind,
     Other,
 }
 
@@ -56,6 +57,7 @@ impl RouteRow for RRow {
             K::Supersedes => Kind::Supersedes(t()),
             K::Withdraws => Kind::Withdraws(t()),
             K::Evicts => Kind::Evicts,
+            K::Rebind => Kind::Rebind,
             K::Other => Kind::Other,
         }
     }
@@ -87,6 +89,7 @@ fn row(j: &J) -> RRow {
             "supersedes" => K::Supersedes,
             "withdraws" => K::Withdraws,
             "evicts" => K::Evicts,
+            "rebind" => K::Rebind,
             "other" => K::Other,
             k => panic!("kind {k}"),
         },
@@ -125,7 +128,7 @@ fn in_past(by: &BTreeMap<&str, &RRow>, hidden: Option<&str>, a: &str, b: &str) -
     need.map_or(Ok(false), Err)
 }
 
-fn run(rows: &[&RRow], key: KeyState, pinned: Option<&String>, hidden: Option<&str>) -> Answer<String> {
+fn run(rows: &[&RRow], key: KeyState, pinned: Option<Pin<&String>>, hidden: Option<&str>) -> Answer<String> {
     let by: BTreeMap<&str, &RRow> = rows.iter().map(|r| (r.id.as_str(), *r)).collect();
     in_force(rows, &"N".to_string(), key, pinned, &|a: &String, b: &String| in_past(&by, hidden, a, b))
 }
@@ -167,6 +170,14 @@ fn case_table() {
         let by: BTreeMap<&str, &RRow> = rows.iter().map(|r| (r.id.as_str(), r)).collect();
         let key = state(c.at("key_state").s());
         let pinned = c.at("pinned").opt_s();
+        let rebind = c.get("pin_kind").is_some_and(|k| k.s() == "rebind");
+        fn pin(rebind: bool, p: &String) -> Pin<&String> {
+            if rebind {
+                Pin::Rebind(p)
+            } else {
+                Pin::Cited(p)
+            }
+        }
         let w = want(c.at("answer"));
         let mut lists: Vec<Vec<&RRow>> = vec![rows.iter().collect(), rows.iter().rev().collect()];
         for o in c.at("orders").arr() {
@@ -174,7 +185,7 @@ fn case_table() {
         }
         for list in lists {
             n += 1;
-            let got = enc(&run(&list, key, pinned.as_ref(), None));
+            let got = enc(&run(&list, key, pinned.as_ref().map(|p| pin(rebind, p)), None));
             if got != w {
                 bad += 1;
                 eprintln!("{}: got {got:?}, want {w:?}", c.at("name").s());
@@ -225,7 +236,7 @@ fn a_pinned_seat_and_an_ended_key() {
             let binds = p.voices.iter().any(|k| k.as_str() == "N") && p.of.as_deref() == Some("N");
             for st in [KeyState::Live, KeyState::Lapsed, KeyState::Revoked] {
                 n += 1;
-                let got = run(&list, st, Some(&p.id), None);
+                let got = run(&list, st, Some(Pin::Cited(&p.id)), None);
                 let want = if binds && st != KeyState::Revoked { Answer::Pinned(p.id.clone()) } else { Answer::None };
                 if got != want {
                     bad += 1;
@@ -235,7 +246,7 @@ fn a_pinned_seat_and_an_ended_key() {
         }
         // the bundle's row not held: wait for it
         n += 1;
-        if run(&list, KeyState::Live, Some(&"Z".to_string()), None) != Answer::Undecided("Z".to_string()) {
+        if run(&list, KeyState::Live, Some(Pin::Cited(&"Z".to_string())), None) != Answer::Undecided("Z".to_string()) {
             bad += 1;
         }
     }

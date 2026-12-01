@@ -28,6 +28,7 @@ struct CRow {
     until: Option<i64>,
     of: Option<String>,
     federation: bool,
+    for_key: Option<String>,
 }
 
 impl ciris_kernel::Row for CRow {
@@ -68,6 +69,9 @@ impl ConsentRow for CRow {
     fn withdraws(&self) -> Option<&String> {
         self.of.as_ref()
     }
+    fn for_key(&self) -> Option<&String> {
+        self.for_key.as_ref()
+    }
 }
 
 fn opt_i(j: &J, k: &str) -> Option<i64> {
@@ -94,6 +98,7 @@ fn row(j: &J) -> CRow {
         until: if grant { opt_i(j, "until") } else { None },
         of: if kind == Kind::Withdrawal { j.get("of").and_then(|v| v.opt_s()) } else { None },
         federation: j.get("federation").or_else(|| j.get("fed")).is_none_or(|v| v.b()),
+        for_key: if grant { j.get("for_key").and_then(|v| v.opt_s()) } else { None },
     }
 }
 
@@ -185,6 +190,11 @@ fn ask(c: &Concluded<'_, CRow>, a: &J, rd: &dyn Reading<String, String>) -> J {
             .map_or(J::Null, |g| J::Str(g.clone())),
         "peers" => {
             J::Arr(consent::peer_set(c, &s("principal"), at.as_ref(), now, rd).into_iter().map(J::Str).collect())
+        }
+        "repl" => {
+            let addressed = a.at("addressed").str_set();
+            let set = consent::replication_set(c, &s("node"), &addressed, at.as_ref(), now, rd);
+            J::Arr(set.into_iter().map(J::Str).collect())
         }
         "bilateral" => J::Bool(consent::bilateral(c, &s("a"), &s("b"), at.as_ref(), now, rd)),
         "force" => J::Bool(consent::in_force(c, &s("grant"), at.as_ref(), now, rd)),
@@ -288,6 +298,7 @@ fn classes_and_fan_out() {
         until: None,
         of: None,
         federation: false,
+        for_key: None,
     };
     let rows = vec![g("g1", "N", "P"), g("g2", "O", "Q"), g("g3", "X", "R")];
     let c = conclude(kept(&rows, |_| true), rule, None);

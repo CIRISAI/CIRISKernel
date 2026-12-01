@@ -72,7 +72,9 @@ def free(rows, rule, answer, cap=1000):
         key = tuple(r["id"] for r in S.rows)
         if key not in seen: seen[key] = answer(S)
         n += 1; bad += seen[key] != ref
+        ST.forget_memos()          # keyed by row objects that every arrival presents afresh: never hit again
     bad += answer(CK.arrive(rows + list(reversed(rows)), mrule)) != ref          # every row offered twice
+    ST.forget_memos()
     COUNT["orders"] += n + 1; COUNT["differ"] += bad; COUNT["scenarios"] += 1
     return ref, bad
 

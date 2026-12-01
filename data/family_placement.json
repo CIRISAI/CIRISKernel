@@ -2,9 +2,9 @@
  "_source": {
   "repository": "CIRISConstitution",
   "path": "manifests/family_model.json",
-  "branch": "rc23",
-  "commit": "13e13bf65f340ee15ed0b0277254c7f7ebf0b4e0",
-  "sha256": "ac2716ae1de3b4e2e36c5f04000ea41fdcac90f53c4918b5ea25ec7a7ff3101f",
+  "branch": "v1.0-rc23-pre7",
+  "commit": "66bdf477ea086a148d6ae457470d6f7c00e4268d",
+  "sha256": "3e28e0d2a81b1f355c1f704240f72234ec37b8b0744f52e32472f3cff678c1f2",
   "families": 189,
   "on_the_default": 143,
   "pinned_by_the_table": 46,

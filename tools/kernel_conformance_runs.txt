@@ -4,17 +4,21 @@
 TLC's reachable states of Door.tla, replayed through the crate's door
 a count over persons (check_key_person.py)
 a group referenced by id against check_acts.py
+a seat's pinned binding, the canonical re-bind, against check_root.py
 a genesis bundle's placement (audience.py)
 a revoked key's room over its held records (audience.py)
 a group's dissolution against check_acts.py
 a key's own end (check_key_end.py worlds)
 a key's person at a row (check_key_person.py)
 a person's keys and an owner's nodes (check_key_person.py)
+a node's reception, the owner_self composition (check_key_person.py)
 a room's content epochs against check_epoch.py
 a signer's claim by what its rows name (the rule's cases and every order of seven rows)
 a view of a store with cycles of names, against what kept keeps
 a weighted count with a further voice
 act_of and policy_for against check_acts.py
+an agent's identity amendments (amendment.py case table)
+an agent's identity amendments, histories (check_amendment.py)
 an identity occurrence's placement over its bindings (audience.py)
 an infrastructure room's liveness against check_acts.py
 an infrastructure room's recovery widening against check_acts.py
@@ -90,3 +94,18 @@ trust walk, TrustSet.lean worked world
 trust::reaches and derived::reach against the walks they replaced
 waits on a named row, in the model's arrival orders, against check_root.py
 window_bound
+an owner's binding row (check_owner_lane.py)
+an owner's conferral of a scope (check_owner_lane.py)
+members at a row's own head (check_owner_lane.py)
+a seat under an authored conferral, live holders (check_owner_lane.py)
+a key record's life (check_owner_lane.py)
+the two planes (CC 5.4.3, hand-written cases)
+who may withdraw a row (check_withdraws.py case table)
+what a node does with a row for a party (check_copy.py case table)
+standing between two node keys (check_copy.py ties)
+a conferral's reads (owner_lane.json confers)
+a withdrawal in force against a row (copy::withdrawn_by, hand-written cases)
+admission, the owner a person, a resignation's target, two key records (check_admission.py)
+rule 5 over seat::live_binding, the owner's several rows
+a withdrawal in force over every list (check_copy.py, withdrawn_by)
+the two planes against planes.py (check_planes.py)

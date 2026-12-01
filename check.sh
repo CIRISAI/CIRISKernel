@@ -47,6 +47,7 @@ step "check_conferral_end (an end)"      conferral python3 -I models/causal_kern
 step "check_conferral_content (tips)"    content   python3 -I models/causal_kernel/check_conferral_content.py
 step "check_conferral_two (two records)" two       python3 -I models/causal_kernel/check_conferral_two.py
 step "check_route_row (a node key's route)" route    python3 -I models/causal_kernel/check_route_row.py
+step "check_amendment (an agent's profile)" amend    python3 -I models/causal_kernel/check_amendment.py
 step "check_delegation (a chain)"         deleg     python3 -I models/causal_kernel/check_delegation.py
 step "check_duty_seats (on a member)"     dutyseat  python3 -I models/causal_kernel/check_duty_seats.py
 step "check_readmit (re-admitted counts)" readmit   python3 -I models/causal_kernel/check_readmit.py

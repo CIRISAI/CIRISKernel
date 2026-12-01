@@ -32,7 +32,7 @@ come from `governance_policy.json` and the family tables that persist already ve
 | Persist today | Kernel | What changes |
 |---|---|---|
 | the door: `plan_put_attestation` (`federation/attestation_admit.rs:654`) and its gates | `layers::kept`, then `layers::conclude` with the family's rule | a row that names an unheld row waits; a check that reads another row becomes a conclusion, never a drop (KERNEL_SEAMS §0) |
-| `owner_of` (`federation/admission.rs:12694`, fails closed on two owners) | `seat::Seats::owner(key)`, the one owner reading (`Seats::one` of scope `owner` with the re-binding rule); `reexpress.owner_of` is the same rule over `ops` | the same answer, read from the held set: two live owners give none |
+| `owner_of` (`federation/admission.rs:12694`, fails closed on two owners) | `seat::live_owner(c, law, spec, key)`, the one owner reading with the revocation check (`Seats::owner` is the raw reading under it, `Seats::one` of scope `owner` with the re-binding rule); `reexpress.owner_of` is the same rule over `ops` | the same answer, read from the held set: two live owners give none |
 | `consensus::evaluate`, `eligible`, `counted` (`federation/consensus.rs:213`, `:161`, `:180`) | `seat::members_at` (the members at the head the row names), `seat::voices`, `seat::met`, `ranked::ranked` | the count is over the head the row names, never the roster at receipt |
 | a count answered from a roster persist has already resolved (a ballot, no rows presented) | `seat::group_count`, and on a removal `seat::removal_floor_met` | **Caller duty:** `group_count` is the count alone; it does not read the floor of two. A caller answering a community's removal from a resolved roster asks `removal_floor_met(&count, floor)` too, and the removal concludes only if both say yes. `floor` is `seat::COMMUNITY_FLOOR` (2), or the law's `removal_floor` where that is larger; a family's removal has no floor (pass 0). Without it, one member alone removes the other from a room of two under `majority` (CC 3.1.3.2: "one signature never removes"). The seat rule over rows reads both itself |
 | `trust_root_valid` (`federation/trust_root.rs:1407`) and `check_federation` (`federation/replication/admission.rs:133`) | `trust_rows::read_licence` (edges, charter and issuer standing from rows; persist supplies no edges), `charter::declared`; `derived::reach` and `means` for a reader | the reader's view filters held rows; nothing is dropped at replication for trust |
@@ -44,7 +44,7 @@ come from `governance_policy.json` and the family tables that persist already ve
 | `purge_finalize` (`engine.rs:9415`, `federation/steward_purge.rs:2423`) | `head::purge` says which rows may become stubs; `head::View` answers over the stubs | persist keeps the bytes, the deletion and the duties' enforcement; the kernel says what a stub must keep |
 | key liveness against `valid_until` (`KeyRecord`, `federation/types.rs:1365`) | `key_end::well_formed`, `conclude_rule`, `live`, `ended`, `counts`, `retained` | every count reads an ended key's row by the end rule, `key_end::counts` (in the past of each of the key's own ends: a self-revocation, before its `revoked_after`, and a rotation; a cited row counts nothing more). `retained` is for storage only and names the rows whose STUB persist keeps for good (every row a count reads); `bytes_retained` the rows whose bytes it keeps (what a live row names, rows of keys not ended, revocations and rotations); the bytes of a counted, settled row of an ended key may drop to its stub, as the purge's. Nothing counts by either |
 | every seat count's voices (the key lane against the seat lane) | `cut::CutSpec::key_view`, returning a `key_end::KeyReading` over one `Concluded` of persist's key records, rotations and revocations and the seat rows, in the store's one causal order (`key_end::conclude_rule_with_seat` for the key lane's rows when the seat rows conclude in the same state; each seat row's `KeyEndRow::instant` its signed instant); `seat::voices_with` reads each voice by `key_end::counts_by`, as do a window's answers (`window`, the table's voices) and an election's ballots (`seat::election`): every lane that counts a voter reads it through the one key view, a lift's objections, a lone removal's single-key receipts and a lone act (a moderator's lone removal) included. Override `KeyEndRow::instant` to give each seat row its signed instant: the default reads a statement's only, and a row stating no instant is judged by its past alone (a revocation's `revoked_after` reaches only rows that state one). When the key-person map (`persons_of`) is merged at the voices step too, the ORDER is the key view first (drop dead keys), then persons (map the living keys to their persons) | **a store with key records MUST supply the key view**, one per reader (`KeyReading { reader, final_ }`: the reader's own line, and the counts final by acknowledgement, `seat::final_by_ack` over the rows as they conclude with no key view), passed in the spec given to `seat::for_reader` and `Seats::for_reader`. A key end is a cut: a row of the key stands for a reader if it is in the end's past, or on the reader's own line from before it held the end, or part of a count final by acknowledgement. A revocation by a key of which any concluded rotation is held is no end, in either form (a key-lane revocation, a registered self-unseat: r110 RK2); a rotation with the key's own revocation, in either form, in its past concludes nothing (it is no row of the key's: r114 TR2), so only a rotation concurrent with the revocation retires the key, the stated residual below; two rotations of one key are a fork (both ends, no successor); an eviction from the person's self roster ends the key AS A KEY OF THAT PERSON, never its liveness (G33): the person map reads it at each count's voices, and a row the key signs as itself is read as any unowned key's. The self roster's count settles a rotation: its counted removal of the rotated-to key citing the rotation VOIDS it (no end; its successor does not stand; the rotated-to key's rows fall by the cut rule), and the old key is no voice of that count; `seat::self_roster_ends` gives the roster's concluded acts for `KeyReading::roster`. **Caller duty (r116):** `KeyReading::roster` (and the `roster` argument of `key_end::ends`, `key_ends`, `successor` and `voided`) MUST be exactly `seat::self_roster_ends` over the store's concluded rows: the kernel checks a void only by the shape of the row an id names (its key and the rotation it cites), so a caller-chosen id of a row that is no counted act of the self roster would void a rotation. Read from `self_roster_ends`, a row shaped like the roster's eviction by a key that is no key of that roster voids nothing (a case in `key_view.json`'s successor section). **The order of a rotation and a revocation** (ruled on r114 and r118): a rotation with the key's revocation in its past concludes nothing (`key_end::conclude_rule_with_seat`); a revocation is no end while a rotation of the key stands, so the key's history counts; the self roster's void of the rotation is the remedy, and once it has voided one, the void and the revocation are the key's end against every later rotation without the void in its past (`key_end::closing_voids`). **Client note:** "this device was stolen" is ONE step for the person: the self roster evicts the stolen key and voids the thief's rotation, two counted acts of one target each, signed together (or in either order); the stolen key then speaks for no one, and no later rotation of it yields the person's key. A person of one key has no roster to void with: it denies a second holder of that key only by ending the identity (its own concurrent rotation forks the key, no successor stands), and founds a new one. Caller duty: present the person's self-roster rows, and each key's rotation record among them (`SeatRow::rotates`). Finality (`seat::final_by_ack(c, law, spec, i, Some((key lane, roster)))`) counts only clean receipts, and a final count protects only voices valid when cast; a `declared` need is never final by acknowledgement. Residual: a person with one key, whose key is stolen, cannot be told from the thief. Caller duty: an honest rotation or revocation names the key's last rows. The cost: a thief's vote a reader took up before holding the end stands for that reader, and one in a final count stands for everyone; the remedy is the members' later count. A newcomer reads the plain cut and the final counts: with none (the default) every voice counts, which is only for a caller with no key lane. `key_end_counts.json` carries the per-(row, key) answers to replay either way |
-| who may read a row: the placement a family takes, its audience, the copy rule | `audience::place`, `audience::audiences` over `audience::FAMILIES` (the family model's placement cells, pinned in `data/family_placement.json`), with the room's roster from `seat::Seats::roster` and the room's joins (`audience::Joins`: which row admitted each member, the record's `history_on_join`, the past, and the members at each row's own head from `seat::members_at`) | the audience is KEYS: the room's roster, the signer's own keys, the keys a row names. Mapping a key to the nodes it claims stays persist's. A family whose placement cell is not table data answers `Placed::Undecided` naming it (none at this pin; the path is tested over a synthetic table), never a default |
+| who may read a row: the placement a family takes, its audience, the copy rule | `audience::place`, `audience::audiences` over `audience::FAMILIES` (the family model's placement cells, pinned in `data/family_placement.json`), with the room's roster from `seat::live_roster` (`Seats::roster` less the self-revoked keys) and the room's joins (`audience::Joins`: which row admitted each member, the record's `history_on_join`, the past, and the members at each row's own head from `seat::members_at`) | the audience is KEYS: the room's roster, the signer's own keys, the keys a row names. Mapping a key to the nodes it claims stays persist's. A family whose placement cell is not table data answers `Placed::Undecided` naming it (none at this pin; the path is tested over a synthetic table), never a default |
 | key liveness against `valid_until` (`KeyRecord`, `federation/types.rs:1365`) | `key_end::well_formed`, `conclude_rule`, `live`, `ended`, `retained` | a row of an ended key lapses only when no live row has it in its past |
 
 ## What persist would delete, and what it keeps
@@ -98,7 +98,7 @@ An `identity:occurrence` states no `cohort_scope` and is placed at its owner's b
 Place it with `audience::place_occurrence`, not `place` (which still refuses it `scope_unknown` with no scope, and
 which `audiences` still uses: the copy rule does not carry an occurrence). Pass `OccurrenceOwner::Unowned` only where
 the node is KNOWN to have no owner (the commons). Otherwise pass `OccurrenceOwner::Bindings` with the LIVE
-owner-binding rows you hold, by the seat lane's one owner reading (`seat::Seats::owner`; `seat::nodes_of` for a
+owner-binding rows you hold, by the seat lane's one owner reading (`seat::live_owner`, `seat::live_binding`; `seat::nodes_of` for a
 person's nodes): for an occurrence of a node's own identity (its route row), the bindings of THAT node key; for a
 person's own occurrence (a device), the bindings of every node that person owns. Do not pass a withdrawn or
 superseded binding, and do not pass a binding you hold only because it arrived inside a contact envelope (carried
@@ -111,7 +111,7 @@ statement; the presented `signer` is the node key), and give `place_occurrence` 
 (`seat::nodes_of` for that key). The crate then serves the binding's cohort to the owner's person's live keys and
 every node any of them owns (`audience::owner_self`). A binding presented with no author is served to `place`'s own
 audience (the node key and the keys it names), narrower. For every other row at `self` the author is the signer, and
-the node set is still your composition (audiences ∘ person_keys ∘ nodes_of, below); it reaches the same keys.
+the nodes are `audience::receives` (below), not a composition of your own: call it with `seat::live_owner` as the owner.
 Serve the occurrence to `OccurrencePlaced::served()`, the union of the cohorts. An empty set is no
 placement known: serve it to no one, never the commons; it grows as bindings land. `left_out` names each binding
 passed that contributes nothing and why: refused (its own refusal) or undecided; fetch or decide those, which never
@@ -199,6 +199,32 @@ room's whole named reply chain as ciphertext it cannot read; the tier gives it t
   residual: "a reader stalled at b0 leaves it by acknowledging a bundle that counts over its own past without the
   double signers, or by re-rooting. So a strict majority that double-signs can stall a reader that saw the bad
   side first, and cannot capture it."
+- The root fold is over holders by identity (0.5.2, CIRISKernel#63): a signed routine rotation of a holder's key
+  (`RootBundle::rotates`, the old key signing the bundle) is no removal of that holder. Beside an open sibling bundle
+  that keeps the old key, the two are no cut (rules 5 and 6 do not read it), a reader holding both is at both tips,
+  and the holder is in force under BOTH keys: a halt under either takes hold there, and after a bundle names both
+  tips only the new key does. `Root::in_force` gives keys, so at unjoined tips it can list two keys of one holder:
+  count holders with `Root::holder_at`, as `grant_in_force` does. Present `rotates` exactly where the bundle cites a
+  new key record for an unchanged `holders` identity reference outside a recovery (WIRE_MAP G43); the kernel sees
+  keys, not identity references, and reads a declared rotation only where the old key signs and the new key is new
+  to every predecessor (a "rotation" onto a key a predecessor seats is a removal). A real removal of the holder on
+  another tip takes the rotated key out of the fold too. **Caller duty:** that the new key's record is of the same
+  identity as the old (its `iss` the holder's identity reference) is the store's to check; the kernel cannot (WIRE_MAP
+  G43).
+- The old key's halt beside an unjoined rotation takes hold (the sibling still seats the holder at it). The holder's
+  remedy, if the old key is at risk, is to revoke it with no bound: where the rotation is held the holder goes on under
+  the new key; at a reader holding only the sibling the holder leaves the live holders until the join (Stalled, never
+  lost).
+- A reader holding only the sibling answers a halt under the new key `halt_signer_not_in_force`. Keep the row, do not
+  latch it, read it again when a bundle of that lineage lands, and do not carry it onward meanwhile. So a holder who
+  has rotated and must halt before a join signs the halt under both keys; and a holder joins before it rotates where
+  it can.
+- A holder's two rotations of its own key on sibling bundles are no cut, but the holder signed both: it is a rule-6
+  double signer at that head (by holder, under any of its keys), with no say in any count there (the siblings' own
+  majorities, grants) until a bundle names both tips; its own statement on each rotation stays its consent to its own
+  seat. Its halt halts under any of its three keys (the old one and both new ones). The join seats one key, and only
+  that key halts after it. The edge: with three holders and one rotated twice, every count needs both of the other
+  two until the join.
 - A settler of a contested head is a bundle at that head naming the contested siblings, with `RootBundle::settles`
   the one that stands, and carrying that sibling's holders, seats, charter and recovery commitments unchanged (it
   states nothing of its own); it is counted over the holders with a say there. Holders a later line removed can halt
@@ -378,6 +404,8 @@ any other arrival.
   arrival settles it). A reference that names a row of one chain resolves to that chain (`seat::group_at`). The
   crate resolves no reference by id itself (`trust` walks keys; a root grant's scope is compared as a row
   digest), so this is the caller's duty wherever its wire carries an id instead of a digest.
+- **A key that becomes the person's (ruled).** A device's statement on its own `identity:occurrence` is read by its ROLE, the occurrence key ("its own statement over the payload is the second voice"): it needs possession and coverage only (a held, self-signed record of that key covering the instant), not proof that the key is the person's. Order for a store: (1) the door admits the occurrence with both statements, the device's by role; the device's own `key:record` stays held and unpresented; (2) the store presents the add and the crate concludes it; (3) on that conclusion the device is a key of the person, and the held record and the device's later statements under the person's identity are re-asked and admitted. The device's key must never count as a voice of the person before the roster counted its add. The same for a successor key on its rotation record and a further room key on the occurrence that seats it in a voice (ruled 2026-11-30: the occurrence cites the held record under `refs.also.cites`; present the occurrence WITHOUT that record among its `names()`, and admit the record only once the add concluded; WIRE_MAP.md 6.4, G36).
+- **Room keys at scope `key`: limits of private rooms in 0.5.2, fixed in 0.5.3** (WIRE_MAP.md 6.4; the Constitution's reasons). A store writes no rule for any of them: it presents the rows as the map states, and the crate's answer stands. (L-RK1, G42) A re-add of an evicted room key in its voice concludes; it needs the voice's own live keys to count it, so the holder is re-admitting its own key: wrong by the text, harmless to anyone else. A person's self roster (scope `self`) is not touched by the fix. (L-RK2, G40) An add under an agent's one-key voice concludes; whoever holds that key already is the voice, so a second key gains persistence, not reach. (L-RK4, G41) A further room key cannot leave its voice by its own withdrawal of its own `key:record`; the voice evicts it by its count: a limit, no hole (a first key's withdrawal of its record, the founding row, is read as the end of its seat). Presentation, no limit (L-RK3, G40): a node's room key record is a `registered` Offer naming `node`, never a founding; an agent's first room key record is its one-key voice's founding.
 - **Liveness.** `seat::infra_live(c, law, spec, obj, at)` gives an infrastructure room's `Liveness` at held row
   `at`: `Live`, or `Stalled { active, m }` (fewer than M + 1 active founders, the count the seat rule reads).
 
@@ -421,7 +449,7 @@ it with the reference's own tables.
 | `window_secs`, `window_class` | `secs`, in the caller's instant units: `window_secs` (seconds) times `ticks_per_second` (`1000` for the wire's millisecond `asserted_at`; overflow refused `Unknown`); the class must give the same length; `0` is refused, `NoWindow`. A length the caller's instant type `T` cannot hold is refused (`window_secs`, `Unknown`): a refusal of the crate alone, as `window.py` has no instant type |
 | `at_window`, `landed_means`, `refused_means`, `family`, `cc_ref`, `model`, `status`, `note` | carried; no spec cell (`at_window` is the text's description; the two `_means` say what a leaf means for the row) |
 
-At policy pin 85750784 (CIRISConstitution `v1.0-rc23-pre2`, `rc23` `13e13bf`; the policy table is byte-identical to 0e80f21's) eight rows give a table: `default_content`, `default_standing`,
+At policy pin 85750784 (CIRISConstitution `v1.0-rc23-pre7`, `66bdf47`, unchanged since `v1.0-rc23-pre2`; the policy table is byte-identical to 0e80f21's) eight rows give a table: `default_content`, `default_standing`,
 `default_irreversible`, `community_invite`, `self_roster_add`, `self_roster_evict`, `moderation_action` and
 `moderation_overturn`. `accord_halt` is refused on its `local` concluder.
 
@@ -471,7 +499,7 @@ version stating its roster outright: a merge) or `Other`; `None` where the row i
   key's stay (one on each tip) are each an admission of it;
 - the roster is `Seats::roster` (members, agents and nodes) over a community; a self roster's or a voice's roster's own
   scope; `key` over a key object. A node's or an agent's seat is a roster seat: its removal unseats;
-- a `Resignation` is a withdrawal whose one unseated key is its signer (WIRE_MAP G9); a conferrer's withdrawal of an
+- a `Resignation` is a withdrawal whose one unseated key is its signer (WIRE_MAP G9; **0.6.0 changes how a resignation is presented, see "Lane C" at the end: it names no target, and the store writes and derives none**); a conferrer's withdrawal of an
   offer that seats another is a `Removal`.
 Cost: two seat walks over the row's past for each row asked of a seat kind.
 
@@ -628,8 +656,8 @@ trusting an adapter.
 - Each counted node carries its real voices (signer, cosigners, cosign rows it names), its policy word and its
   threshold. `members_at` does not read them; `Seats::tips_fold` does, for every addition not common to the
   tips, and an addition with no member's voice waits.
-- A resignation is a `SeatKind::Withdraw` by the member, targeting the offer that seats it or its own
-  acceptance, and naming the newest counted changes. It is no tip and no head. A counted row with it in its own
+- A resignation is a `SeatKind::Withdraw` by the member (0.6.0: it names NO target and the crate derives what it ends, see "Lane C" at the end; the 0.5.x presentation targeted the offer that seats it or its own
+  acceptance), and naming the newest counted changes. It is no tip and no head. A counted row with it in its own
   past reads it with the heads it names; a row that does not have it in its past does not.
   A resignation composed after another member's own end names the newest counted change (naming both is the
   safe form): the other end is no head, so naming it alone leaves the newest counted change unnamed, and the
@@ -808,11 +836,20 @@ concurrent with the row by rule 4, and no instant.
 person)` gives a person's live keys (named by its genesis key; the inverse of `persons_of`: a key of two persons,
 an agent's key and a key that revoked itself are none of its keys, and a person whose genesis key revoked itself
 has none), and `seat::nodes_of(c, law, spec, owner)` gives the node keys whose owner is `owner`, the inverse of
-the one owner reading `Seats::owner` (the `owner` seat over the node's key, held by the owner's own signature or
+the one owner reading `seat::live_owner` over `Seats::owner` (the `owner` seat over the node's key, held by the owner's own signature or
 acceptance; a withdrawn or revoked binding, two live owners, or the node's own revocation, and it is none; a
 re-binding ends the binding before it). Which keys are nodes is the key
-records': filter by `identity_type` `node`. The node set = audiences ∘ person_keys ∘ nodes_of: for each key of a
-row's audience (`audience::audiences`), its person's live keys, and for each of those the nodes it owns.
+records': filter by `identity_type` `node`.
+
+**Which nodes receive a row** (persist, 0.5.7; 0.6.0 adds the room-key and Reads readings in the sections at the end): call `audience::receives(audience, node, person, owner)` for each
+peer node, with `audience` from `audience::audiences`, `person` the `PersonsOf` over the concluded set
+(`seat::Persons::voice`, `seat::person_keys`) and `owner` = `seat::live_owner(c, law, spec, node)`. Do not compose
+`owner_self`, `person_keys` and `nodes_of` by hand, and do not pass `Seats::owner` as the owner: it reads no
+revocation. `receives` is that composition (a node receives for `Keys(ks)` exactly when some `k` in `ks` has the node
+in `owner_self(k, person, nodes_of)`), read from the node: the node, its person's live keys, its live owner and that
+owner's person's live keys. A node that is itself a person's device receives for the person; a node a device owns
+receives for the device's person; a node whose owner (or which itself) revoked itself, or that has two live owners,
+receives through no owner. `Everyone` reaches every node.
 
 **A voice and its room keys** (the Constitution's reading for 0.5.0). Private rooms: a voice is named by the
 identity reference of its first room key. For each statement of a counted row, the caller checks that the statement's
@@ -864,6 +901,8 @@ names (`models/causal_kernel/roomkey.py`, `rule`).
   passed on again.
 - The depth cap is `SeatLaw::depth`. A term is the caller's to check at the door; `stands_at` reads only the
   seating offer's own instants.
+
+Present one standing per call: its own room's rows, and only the Removals counted under that room's roster. The crate does not scope a Removal by room: it cuts by the key alone over the rows presented (conferral.rs, key_cut), so a Removal from another room in the same call would cut that key's rows here.
 
 **Receipts**, for `conferral::answers`. One wire receipt naming several acts is one row per act named, each
 with `of` that act, all under the wire row's own id (`tests/conferral_end.rs`,
@@ -944,10 +983,10 @@ such retraction).
   name, as `Kind::Content` with `retracts()`, and the key removals (`Kind::KeyEnd`) of those parties' keys, as for
   the member: a retraction a key removal of its party cuts is not read, so an evicted key does not retract.
 - By person, as the author's: `subject_key_ids` names a key, the party is that key's person (or agent), and any
-  live key of the party retracts. `Named::same_person`: two keys are one party's, from the key-person reading
+  live key of the party retracts. `withdraws::Parties::same_person`: two keys are one party's, from the key-person reading
   (`seat::person_keys`); a removal of a key signed by another key of the party is read only where it
   `concludes`, as the member's.
-- `Named::not_affiliation`: the key is not an affiliation's (an affiliation withdraws no statement about itself)
+- `Parties::not_affiliation`: the key is not an affiliation's (an affiliation withdraws no statement about itself)
   and not the room's count. It is no personhood test: a keyed agent's key passes, and an agent named in peer
   speech retracts it.
 - Give as `Kind::Content` only peer speech (`chat:*`, `file:*`) that you have admitted: never a row on the kept
@@ -974,7 +1013,7 @@ class. A grant permits and never obliges: a node may always send less, with no r
 - Pass a `consent::Reading` (REQUIRED; no default counts every voice), over the key lane, the seat rows and these
   rows in one causal order, for the reading node: `counts` is `key_end::KeyReading` (its reader, final counts and
   self roster), `person` is `seat::Persons::voice` over the concluded rows in the row's past, and `owner` is
-  `seat::Seats::owner` over the concluded rows in the row's past (with the row where asked; every held row for
+  `seat::live_binding_at` (the raw `seat::Seats::owner` less revocations) over the concluded rows in the row's past (with the row where asked; every held row for
   none). Conclude every lane ONCE, in one causal order: the key lane by `key_end::conclude_rule`, the consent rows by
   `consent::conclude_rule`, the rest by the seat rule; build the `KeyReading`, the `Persons` and the `Seats` over
   that one conclusion, and give `Persons` a cut that carries the key view (a key's key-lane revocation is read
@@ -1180,3 +1219,317 @@ Ruled 2026-11-30 (the Constitution, on the two edges):
   revoking that pair itself retires its transport self-occurrence and evicts nothing", so the key's own revocation of
   its pair ends the bindings it reaches and a later binding counts; and "a revocation of the pair that carries no
   roster-door vote does not evict", so one that has not concluded ends nothing.
+
+## An agent's identity amendments (k057, 0.6.0)
+
+`amendment::profile(rows, agent, seats)` answers which of an agent's `identity_amendment:v1` rows count, why each
+other one does not, and the profile chain they derive (CC 3.1.5, CC 2.7.11, CC 4.3, at the Constitution's pin
+13e13bf, with its rulings of 2026-12-01). Its reference is `models/causal_kernel/amendment.py`, checked by
+`check_amendment.py`. WIRE_MAP section 7.16 maps the wire.
+
+**What the store presents** (per agent):
+- every held `identity_amendment:v1` row whose subject is the agent's identity key (`Kind::Amendment`), with its
+  `amendment_digest`, `authorized_by` and `refs.prev`. A row missing `amendment_digest` or `authorized_by` is a schema
+  fault the door refuses; presented anyway, the crate fails closed;
+- every `deferral:response:{outcome}:v1` row they cite (`Kind::Response`), with `approved()`, its subject, its
+  `amendment_digest` where it carries one, its `refs.head`, the request's domain (lowercased), and `unlicensed()`
+  where the seat ROW the attester answers under names a licensing authority (a domain seat's, or the unscoped seat's
+  where its row names one) and the store's licence reading (`trust_rows::read_licence`) finds no live licence from it
+  at that head. The crate never reads it for the conferrer, who answers under no seat row;
+- `seats`, the seat lane's reading at a response's head: `|h, k, d| seat::deferral_seat_at(&c, &law, &spec, h,
+  agent, k, d).ok_or_else(|| h.clone())` over the store's concluded seat rows (the agent's owner-binding, presented
+  as an offer of scope `owner` over the agent's key, as for `Seats::owner`; each `resolve_deferral` seat row as an
+  offer of that scope, `seat::DEFERRAL_SCOPE`, over the agent's key, conferred under the owner seat, and a domain
+  seat's as `resolve_deferral:{domain}`, as the wire states them; their acceptances, sub-delegations and withdrawals).
+  `Seats::deferral_seat` is the same reading over a `Seats` the store already built at that head. No second seat
+  walk: the reading is the live seats' (`Seats::recs`), the one owner reading and the agent recognition the seat lane
+  already has.
+
+**What it does with each answer:**
+- `Profile::state` `Anchored`: the profile is the chain, `Profile::chain`, base first. **The store hashes**: the
+  expected digest is SHA-256 over the deterministic encoding of `["CEG-profile/2", d0, ..., dn]`
+  (`amendment::PROFILE_TAG`, `Profile::digests` in order). The crate does no cryptography and no encoding. The agent
+  loads a profile only where the digest of what it loads equals it (`profile_digest_mismatch` otherwise, the store's
+  check), and the base link's digest is its shipped template's manifest digest (the store's check at load).
+- `Contested`: the chain stops before the fork, and the links at the fork carry `profile_contested`; load the chain
+  before them. With two base links the chain is empty: the agent runs its shipped template alone, not an empty
+  chain's digest, and the state is not `profile_unanchored` (ruled 2026-12-01).
+- `Unanchored`: no amendment counts; the shipped template alone runs (`profile_unanchored`).
+- `Undecided(id)`: hold the row and ask again (Re-asking, above). It is the row a waiting amendment waits on (its
+  cited response, or the head that response names) where that amendment could join the chain or fork it.
+- Per row, `Answer::Refused(why)` is a reason on the held row (`Why::as_str` is the text's token), never a refusal of
+  it: the row stays held, and the register shows it. `Answer::Waits(id)` also covers an authorised link whose
+  predecessor is not held. `Answer::Detached` is an authorised link whose predecessor is held and not counted, or one
+  beyond a fork: not counted, with no reason.
+- The response's own admission (`deferral_response_unseated`, `deferral_response_unlicensed`) is a reason on the
+  response's own row, the store's to record; this function answers for the amendments only. Two rows, two reasons.
+
+**The Constitution's rulings of 2026-12-01** on the fourteen points this lane raised:
+- **The order of checks follows the text, and the first that fails gives the reason:** (1) the cited response held,
+  else the amendment waits on it; (2) it is an approved response about this agent; (3) its attester's seat at
+  `refs.head`; (4) the digest. So `identity_amendment_unauthorized` comes before `amendment_digest_mismatch`, and a
+  head not held is waited on before any digest is compared.
+- **At the head, no instant:** the seat is read at `refs.head`; a response naming none is unseated.
+- **On the amendment, an unseated or unlicensed response is `identity_amendment_unauthorized`.** The response keeps
+  its own `deferral_response_unseated` or `deferral_response_unlicensed`.
+- **"Either failure":** a rejection, or a response about another party, is `identity_amendment_unauthorized`; so is a
+  citation of a held row that is no approved response about this agent. One naming a row not held waits.
+- **The response's subject** is the agent's identity key.
+- **"The person holding its unscoped seat"** is a person (no agent registration, no agent seat) seated in the
+  unscoped seat by an offer the conferrer itself signed under its owner seat; a person reached by a further link is
+  `Handed`, as an agent is; a seat the agent's own key placed seats nobody. **"The conferrer"** is the agent's owner at
+  the head; with none there, or two, nobody is. As built.
+- **The scope word is `resolve_deferral`**, and `resolve_deferral:{domain}` for a domain seat (CC 4.3, CC 3.4.7), in
+  the crate's law (it was `wa`). A fresh mesh: the store does not translate.
+- **A licence is read only where a seat row names a licensing authority;** the conferrer answers under no seat row and
+  is never unlicensed.
+- **Two base links:** `profile_contested`, and the agent runs its shipped template alone.
+- **A link off the chain** has no token: one whose predecessor is not held waits on it; one whose predecessor is held
+  and not counted is not counted, with no reason.
+- **A response with no digest** gives `amendment_digest_mismatch`. An amendment missing its digest or `authorized_by`
+  is a schema fault at the door; the crate fails closed.
+- **The amendment's own signer** (the agent's occurrence key) is the door's reserved-family rule, not read here.
+
+## What 0.6.0 asks of persist and Edge
+
+Each item names the call and what to present. Readings are marked TEXT, AS SHIPPED, ERIC'S RULING, DERIVED or
+FAIL-CLOSED as in the CHANGELOG's 0.6.0 section. A fresh mesh: nothing translates an older shape.
+
+### The owner of a node, and what an owner conferred
+
+- **`seat::live_binding(c, law, spec, node) -> Option<(K, BTreeSet<I>)>`** (and `live_binding_at(.., t)`, where the
+  row type is `Dated`). Replaces the store's min-row-id pick. Several live rows of one owner (room scope, federation)
+  are one owner: name EVERY returned row in a trace's `refs.head`. Distinct owners give `None`; there is no `Several`
+  to handle. `live_owner` is the owner alone, with the revocation check.
+- **`seat::owner_confers(c, law, spec, node, caller, scope, t) -> Option<Conferral { owner, offers }>`** for the
+  secrets server's "the node's owner conferred this scope on this caller". A held scope covers a longer wanted one at
+  a `:` boundary (`secrets` covers `secrets:reader`, not the reverse). `offers` is a set of rows. An owner's delegation
+  to its own key confers nothing (AS SHIPPED). Pass `t` to read at a row's instant.
+- **Which rows carry `user_registration()`** (the owner reading gives an owner only where it is a person, CC 3.2
+  "Who may be an owner"; the binding itself concludes regardless). Present `true` on the person's genesis `key:record` as the self-roster FOUNDING (Offer,
+  `Conf::Own`, scope `self`, over its own row, `to` the key; there is no `registered` offer for that key), and on a
+  later `registered` `key:record` typed `user`. Both must be signed by the owner key itself. The crate reads either.
+- **`audience::Joins::at_head`** is `|room, id| seat::members_at_row(&c, &law, &spec, id, room)`: members, agents and,
+  in an infrastructure community only, nodes. A `Wait` names the row to fetch.
+- **Key records**: `key_end::record_in_force(c, id, now)` replaces "kept" as the test of a record's life;
+  `revocation_in_force(c, id)` for a revocation (it never lapses); `greatest_end(c, k)` for a key's latest end (`None`
+  for no record or an open one). WHAT_OWN_KEY_END (persist `src/ask/seats.rs`) reads `seat::live_holders`.
+
+### Who may withdraw a row (`withdraws`)
+
+- Call `withdraws::admits(w, target, past, &Parties) -> Result<Admitted, Refusal>`. `content::Named` is gone: build
+  `withdraws::Parties` and pass it to `content::answers_named` and `changed_named`.
+- What the store reads for `Parties`, each over the withdrawal's past: `same_author(target_signer, signer)` (set it to
+  key equality; the seat's member decides rule 1 in `answers_named`); `same_person`, `not_affiliation`; `proxy_live(hash,
+  signer)` and `delegate_live(from, signer)` (the live `delegates_to` row whose scope includes `consent_revocation`);
+  `competing(hash)` (two `identity:canonical_binding` rows for the hash by different keys); `kept(target_id)` (the kept
+  list of CC 2.4.1.1); `owner_at_head(head, agent) -> Option<(owner, BTreeSet<binding rows>)>`, `seat::live_binding_at` read at the
+  withdrawal's `refs.head` over that head's concluded past (the owner and EVERY live row of it; `None` for none or two
+  owners; pass it as it is, pick no row); `owner_recovery(from, signer)` for the owner-binding recovery path
+  (scope `owner_binding_recovery` plus a concluded `wa_adjudication_ref`; nothing is admitted until you present it). A
+  caller with no proxies or delegates passes `|_, _| None` and `|_| false`. `Parties::inert` runs a call that reads
+  nothing. `WithdrawRow::cosigned()` on a target and `quorum()` on a withdrawal feed rule 0 (the caller reads the
+  quorum; fail closed).
+- The answer: `Admitted { target, rule }`; rule 0 to 4, or `withdraws::OWNER` (5, Eric's ruling Q2: an owner withdraws
+  its agent's rows, traces included, as persist v51 shipped; the binding must be in the TARGET's causal past, which is
+  `Past::in_past(binding, target)`, never an instant). `Refusal::Wait(row)` names a delegation or binding row not yet
+  in the past. A retraction's `content::Judged::admitted` is that rule; a caller building a `Judged` literal adds the
+  field.
+- **Canonical bindings admit nothing.** Persist's v51 shipped path that admitted by an `identity:canonical_binding`
+  is not a rule here (CC 3.3.14, CC 2.3.2.2); the binding only suspends rule 3 by `competing`.
+- **A moderator never emits `withdraws` for a member's content**: call `withdraws::taken_down(&concluded, &law, &spec,
+  &content_id, own)`, and cut the row's bytes where it is not empty (a takedown is a tombstone). A `withdraws` is
+  different: its signer MAY keep its row and the `withdraws` at `cohort_scope` `self`, a named party that held it may
+  too. A host's byte cut on a withdrawal MUST NOT reach that self-kept copy; it cuts the audience copies only. A
+  deletion duty (a committed deletion window, a decay protocol, a legal duty) does reach it.
+- **Consent**: set `ConsentRow::for_key` on a grant naming one machine. The steward arm needs `Reading::delegator`
+  (a SET of granters, several stewards none picked; default empty: a steward counts only through `Reading::person`
+  until you supply it), read only where `at` names a row. `consent::send_grants` lists every grant that moves a row;
+  `may_send` names the first of the node's own grants, else the least id of the stewards' grants.
+
+### What a node does with a row for a party (Edge and persist: `copy`)
+
+- Call `copy::route(row, party, link, readings) -> (Route, Reads)` with `Party::Me` or `Party::Peer(k)`. Handle
+  `Hold(Keep::Bound | Keep::Evictable)`, `Offer`, `Serve`, `Park(Wait)`, `Discard(Reason)`. `Discard(Withdrawn)` and
+  `TakenDown` carry every notice in force, none picked. `Route` is `#[non_exhaustive]`: keep a wildcard arm.
+- **Edge's `LinkFacts`, per link and request.** Wire and key facts are Edge's inputs; the crate derives none:
+  - `attributed: Option<K>`: the node key the peer proved in the handshake on this link (`None` on a stranger link). A
+    link attributed to another key than the peer asked about is a stranger link for that peer.
+  - `key_matches_row: bool`: the peer's presented transit key equals the one its route row names (`check_pinned`).
+    False makes the link a stranger link whatever it says it is.
+  - `announced: bool`: carried for the relay tier; `route` does not read it in 0.6.
+  - `shaping: planes::LinkShaping` (`None | Offering | ShapedOnly`; `ShapedOnly` when either end is shaped-only). The
+    plane rule is `planes::plane`; its `Err` comes back as `Reason::Refused(planes::Refusal)`.
+  - `wants: Want` (`Row | Bytes`) and `whole_size: u64`. `Bytes` of a `file:{version}` row is `Serve`, of any other row
+    `Offer`. `whole_size` is the file's, not a chunk's.
+  - Not inputs in 0.6, deliberately: liveness counts and device state. They belong to the relay tier.
+- **Build `copy::Readings` once** over the held concluded set, as closures: `roster` is `seat::live_holders(c, law,
+  spec, "member", &room)`; `joins.at_head` is `seat::members_at_row`; `person` is the one `audience::PersonsOf`;
+  `owner_of` is `seat::live_owner`; `withdrawn` is `copy::withdrawn_by` (it returns the row to wait on where a
+  delegation row is not placed); `taken_down` is `withdraws::taken_down`; `lapsed` is "not in `key_end::retained(c,
+  now)`"; `lacks` is `Held::lacks` (or the `Wait` of `members_at_row`); `trusted` and `named_by_trusted` are the trust
+  walk; `required` is the consent-free set of CC 5.4.6 and the rows of the cohorts the node belongs to;
+  `stranger_public` marks the stranger-set rows the crate cannot name by family (unowned nodes' routes, a sender's
+  allegiance rows, the sealed asks and answers by which a consent is reached; `copy::STRANGER_CARRIES` names the rest);
+  `sending` is `consent::may_send` over the node's principals for a replication-class row (`Granted(grant row)` or
+  `NotGranted`), `NotReplicated` for any other row. Which families are replication-class is Edge's class list.
+- **`copy::between(ties, a, b) -> (Standing, Reads)`** for a direct link, a call's media link and `may_show_address`.
+  `Ties`: `grant_to` is `consent::may_send` with class `chat:`; `rooms_of`, `members` (`seat::live_holders`),
+  `person`, `owner_of`, `seat_of` (a serve seat's binding row from the bundle in force). `Standing::Stranger` is false
+  for `SharedRoom`, `Seat` and `Contact`. A consented contact needs a grant covering `chat:` from EACH side (AS
+  SHIPPED); one side's grant is a request. Take `Seat` for carriage and a guard of last resort only (D1): do not open a
+  call's media link or show an address on it alone.
+- **`Reads` in place of "re-ask on any Identity- or Membership-class row"** (K2). `route`, `between` and
+  `owner_confers_reads` return `(answer, Reads)`. Register the reads with `Held::register`, keep the `AnswerId` beside
+  the cached answer, and re-ask only the answers `Admitted::wake` names (or `Held::wakes_for(row)` before keeping a
+  row). A row wakes an answer when it is, or names, an id the answer read, or carries a key it read
+  (`HeldSpec::keys` MUST list the keys a row carries: a binding row, node and owner; a grant, principal and peer).
+  Two limits: a lapse moves with the clock, so re-ask `Discard(Lapsed)` and the rows near a lapse on the retention
+  tick; and a room's roster is woken by the rows that name the room, which seat rows do.
+
+### The plane table (Edge)
+
+`planes::plane(family, whole_size, LinkShaping) -> Result<Plane, Refusal>`. Supply `LinkShaping` per link. `None`:
+`Plane::Single`. `Offering`: `Bulk` for `bulk_family` families (`chat:*`, `file:{version}`, `stream:head`,
+`delivery_ack:{stream_id}`) or anything over 64 KiB, else `Row`. `ShapedOnly`: everything `Row`, a `stream:head` row
+included, except `Refusal::TooLarge` (the text's: a file family or a byte fetch over 64 KiB by its whole size) and
+`Refusal::ShapedFrameLimit` (any other row over the link's own `frame_limit`: Edge's limit, not the text's;
+`LinkShaping::ShapedOnly { frame_limit }`, and Edge passes `65_600` for today's answer, `u64::MAX` for none;
+`SHAPED_ROW_MAX_BYTES` is removed). `whole_size` is the
+statement's length for a row, the declared size for a byte fetch. "No call, no stream" on a shaped-only link is live
+media, which Edge refuses before asking. Persist reads `BULK_FAMILIES` and `bulk_family` and deletes its own copy
+(`FEED_CLASSES` stays its serving order); Edge retires `mesh::wire::shaper::plane_of`.
+
+### A seat's pinned binding, the re-bind and revocations (persist)
+
+- **`route::in_force(rows, key, key_state, Some(pin.as_ref()), &past)`**, with `pinned: Option<Pin<&Id>>`. A caller
+  that passed `Some(&id)` passes `Some(Pin::Cited(&id))`. Present each `transport:canonical_rebind` of the seat as a
+  `RouteRow` with `kind() == Kind::Rebind` and `of()` the seat key (held is all that is read).
+- **`Root::pinned(rd, seat_node_key, cited_binding_id, &[(rebind_id, refs.head, signers)], &renames, &past) ->
+  Result<Pin<Id>, Wait<Id>>`**. Note the order: `renames` before `past`. **`renames(bundle_id)` is persist's reading,
+  not Edge's and not the crate's: byte equality of decoded public key fields**, the bundle's `transit_xwing_pubkey` and
+  `onion_hop_xwing_pubkey` for the seat against those of the route row in force, presented as `RouteRow::genesis_pair()`
+  is. `Root::rebind_counts(&head, &signers, &rd)` reasons: `genesis_bundle_not_anchored`, `rebind_bundle_void`,
+  `rebind_bundle_not_in_line`, `rebind_count_short`. Q18 and Q19 are DERIVED readings, Eric's to overturn.
+- **P11, the `Reader` with an anchor.** With several bundles and no `ReaderAcks`, `Root::heads` returns the reader's
+  anchor, so persist builds `Reader { anchor, thumbs, acks: vec![], after: None }` from its trust edge and never
+  passes no Reader.
+- **Revocations.** Stop feeding `Revocation.bound` from `refs.trusted_through`: the bound is `revoked_after` alone,
+  the newest lineage bundle whose payload `iat` is not after it, `None` for revoke-all. Present every revocation of a
+  key; the crate reads the minimum, and never unmakes the first bundle. Where the choice is ambiguous across two lines,
+  present no bound for that key.
+- **`RootBundle::rotates(&self) -> &[(Key, Key)]`**: present one pair per holder the bundle rotates (default empty).
+  Persist and Verify present a set.
+
+### The P8 eviction presentation (persist)
+
+Present each `identity:occurrence_revocation` as a `RouteRow` of `Kind::Evicts`: `of()` the occurrence key it evicts;
+`concludes()` the seat lane's conclusion of that row, which includes a concluded `landed` landing (a lone-path
+window's landing); `waits()` the row that conclusion waits on, if any; `genesis_pair()` true where its
+`identity_key_id` equals its `occurrence_key_id`; and `identity()` on each binding, its `identity_key_id` (the final
+reach applies to a binding whose identity is the key or is not stated: the store MUST fill it). Derive no
+`Kind::Withdraws` from an eviction.
+
+### Rosters, rivals and officers (P12)
+
+- **P12(c)**: window rows are in the seat set. Present the `landed` landing and the rows of an open window with the
+  seat rows, so a window's conclusion reaches `concludes()` above.
+- **P12(a)**: rivals. Present every rival row; the crate picks none by id.
+- **P12(b)**: `seat::OFFICER` is the affiliation community's officer scope; present it by that constant, not a string
+  of your own.
+
+### Private rooms (room keys)
+
+A room key maps to its VOICE, never to a person (CC 3.1.3.2: the binding of a voice to a person "is never a row, and
+nobody signs it"). Present, for the audience's room keys: each room key's own `key:record` (its founding row if first,
+else the `registered` Offer once its add concluded), its seat in the voice's roster (scope `key`), and the in-room
+owner-bindings of node room keys, all in the concluded set. `PersonsOf.voice` of a room key is then its voice and
+`PersonsOf.keys` of the voice its live room keys. Read nothing from the record's `author` (it is the voice: persist's
+`author` stand-in goes), and do not ask the kernel for the person behind a voice. **A device receives only through its
+own room key or an in-room owner-binding**: `audience::receives` answers no for a person's device node key that no row
+of the room names. Call `receives(audience, node, person, owner)` with `owner` = `seat::live_owner(c, law, spec,
+node)`; do not compose `owner_self`, `person_keys` and `nodes_of` by hand, and do not pass `Seats::owner`.
+
+### Vectors (Verify)
+
+The persons vectors are re-timed: Verify re-vendors `persons.json` (its `kernel_persons_*.json`) and re-mints every
+persons case (new `asserted_at`, `expires_at`, `founded_at` and `joined_at`), adding `persons.keys_device_revoked_all`.
+The answers of the existing 17 cases do not move. A `key:revocation` with no `revoked_after` is revoke-all on the wire;
+a by-past one states `revoked_after` equal to its own `asserted_at`.
+
+### Lane C: admission, the owner a person, a resignation, one counted body
+
+This replaces the 0.5.x resignation text above and WIRE_MAP G9's presentation.
+
+**Admission (CC 3.1.3.2 (1) to (5)).**
+- Present `membership:proposal:v1` as `SeatKind::Proposal`, not `Other`: `to()` = `subject_key_ids` (exactly one),
+  `obj()` the group, `head()` the roster head it names (also among `names()`), `role()`, `expires()` its `expires_at`
+  and `asserted()` its `asserted_at`, in one unit. `answers()` on an acceptance and a decline = `refs.answers`.
+  Present `membership:decline:v1` as `SeatKind::Decline` with `answers()` (persist: a membership decline is never a
+  withdrawal; G8's withdrawal presentation is retired). A
+  widening names the acceptance among its `names()` (`refs.also.cites`) and states `asserted()`.
+- A private room's acceptance is signed under the room key the joiner joins with (Q10, ruled).
+- Ask `seat::widening_enabled(&concluded, &law, &spec, &acceptance_id, &signer)` at the door before a widening is
+  signed; `Err(r)` has `r.token()`. `membership_acceptance_unresolved` and `membership_proposal_unresolved` retry (the
+  row is not held or not admitted); the rest are terminal. There is no token for "joins by vouch only", and no new
+  token. A spent acceptance answers `membership_acceptance_unresolved`. The widening's own instant against the
+  proposal's `expires_at` is read by the seat rule, not the door.
+- The proposal's emitter is read active at the head the proposal names (no instant; Q11, FAIL-CLOSED until ruled), a
+  device key counting for its person.
+- Two concurrent widenings spending one acceptance are contested and seat neither key. Ask `Seats::contested()` to
+  tell a contested widening from an absent one; a counted change of the same group that has both in its own past (and
+  is neither void nor contested) decides.
+- Rows the store used to conclude as an offer awaiting consent (a widening with no admitted acceptance) now conclude
+  nothing. Present the proposal and the acceptance first.
+
+**The owner is a person (CC 3.2).**
+- `SeatRow::user_registration()`: true on a `registered` offer whose `identity_type` contains `user`, SIGNED BY THE
+  OWNER KEY ITSELF. Present `accord_holder` beside `user` as `user` (it qualifies); `accord_holder` alone is false.
+- An owner binding concludes on its two statements and names nothing (on the wire it carries no refs). ONE gate,
+  `seat::owner_qualifies_in`, inside the owner reading qualifies the owner over the concluded set that reading holds:
+  the owner has such a registration anywhere in that set, is not steward-bound (only an admitted withdrawal frees a
+  steward-bound key), or is a ROOM KEY with a live `key` seat in a voice roster that is no agent's voice: present the
+  room key's `key:record` and its voice roster seat in the concluded set. An agent as owner, an ended room key and a key
+  in no voice roster give NO OWNER (the binding still concludes); so a node bound to an agent has no owner and
+  receives nothing through it. The agent duty seat's owner passes through the same gate. A reading at a head or an
+  instant (rule 5, `live_binding_at`) qualifies over that head's concluded past and fails closed where it lacks the
+  registration.
+- (persist) The person's self-roster founding must itself be concluded in the set the owner reading holds. An abstract
+  `Concluded` built without the key lane's facts may leave it unconcluded, and then there is no owner.
+- **Owner readings take a key lane.** `live_owner`, `live_binding`, `live_binding_at`, `live_holders`, `nodes_of`,
+  `members_at_row` and `owner_confers` need `R: KeyEndRow` (the `_at` forms and `owner_confers` also `Dated<Instant =
+  <R as KeyEndRow>::T>`), and read revocations through the ONE reading `key_end::revoked_at` (a key-lane revocation
+  takes effect at its `revoked_after`; a seat-lane unseat of `registered` states no bound). `Seats::owner` is the raw
+  reading: do not pass it as the owner.
+- `Parties::owner_at_head` returns `(owner, BTreeSet<rows>)`; `Reading::delegator` returns a set.
+
+**A resignation (P12(d)).** `SeatRow::resigns()`: true on a `membership:resignation:v1` presented as a `Withdraw` with
+no `target()` and no scope; give it `obj()` (the group) and `head()` (the roster head it names, also in `names()`).
+Write no target. (persist) A resignation carries `obj()` = the group and no scope. The crate ends every `member` or `agent` seat of the signer over `obj()` standing at those heads, and
+nothing where none stands. This retires G9's per-acceptance presentation.
+
+**One counted body.** `seat::counted_body(p, law, spec, row)` replaces persist's `counted_word` (and `WHAT_AFFILIATION`:
+an affiliation's counted body is `seat::OFFICER`): call it where the store compared a row's counted word.
+
+**Rivals (P12(a)).** The crate answers rivals, never a pick: two concurrent first key records of one genesis key are two
+founding rows under one declared id, and a reference by the id alone answers `seat::group_of` = `Err(Rivals([both
+ids]))`. A store reads nothing through the reference while it is `Rivals`; a reference naming a row of one chain
+(`group_at`) resolves on that chain.
+
+**Rosters, placement and parking (review fixes).**
+- `Joins::at_head`: `&|room, id| members_at_row(&c, &law, &spec, id, room)`: it returns `Result<_, Wait<I>>`, so the
+  `Err(Wait(x))` is no longer the caller's to swallow. Handle `Placed::Wait(w)` from `place` and `audiences` as every
+  other `Wait`: hold the row, re-ask when `w.0` arrives. `copy::route` parks (`Route::Park`) where a head is missing.
+- The roster closure of `Readings::roster` and of `place` is the ONE roster reading `seat::live_roster(c, law, spec,
+  room)` (`Seats::roster` less the self-revoked keys), not `live_holders(.., "member", room)` (members only).
+- `Readings::takedown_settled`: answer `Ok(true)` once the past holds what the text lets reach the takedown (the
+  reviewers' reconsiderations, the members' lifts, the signer's standing), `Ok(false)` while it cannot tell,
+  `Err(Wait(x))` where a row it needs is not held. Cut bytes only on `Reason::TakenDown`, never on a `Park` naming a
+  takedown row. Re-ask `Lapsed` answers on the retention tick.
+- `LinkShaping::ShapedOnly { frame_limit }`: Edge supplies its own transport limit (`65_600` for today's answer;
+  `u64::MAX` states none).
+- `withdraws::WithdrawRow::agent()` is filled by the caller from `seat::agent_keys_of` / `seat::agent_keys`.
+- `Live` has a field `roots` (a set); a struct literal outside the crate adds it. A seat under an authored conferral
+  stands while any one of its signer's standings does.
+- A `Root::pinned` over a partly contested chain answers what stood before the contest (the latest re-bind every
+  in-play re-bind has in its past), else `Pin::Cited`; several unordered candidates give `Pin::Cited` (FAIL-CLOSED).

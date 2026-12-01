@@ -5,8 +5,11 @@
 mod common;
 use ciris_kernel::cut::{Cut, Status};
 use ciris_kernel::layers::{conclude, kept, Past};
-use ciris_kernel::seat::{self, election_closed, members_at, seat_rule, Obj, Policy, Root, SeatLaw, Seats};
+use ciris_kernel::seat::{
+    self, election_closed, members_at, seat_rule, Obj, Policy, Root, SeatKind, SeatLaw, SeatRow, Seats,
+};
 use ciris_kernel::window::{self, Outcome, WindowSpec};
+use ciris_kernel::withdraws;
 use common::*;
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -187,6 +190,14 @@ fn seat_scenarios() {
                 let (a, want) = (f[0].s(), f[1].b());
                 let got = seat::act_in_force(&c, &w.law, &spec, &a.to_string(), None);
                 cmp(got == want, format!("{a} in force"));
+                // a takedown notice in force is a takedown of the content row it is of (`withdraws::taken_down`)
+                if let Some(i) = c.g.idx(&a.to_string()) {
+                    let r = c.g.row(i);
+                    if let (SeatKind::TakedownNotice, Some(of)) = (r.seat_kind(), r.of()) {
+                        let held = withdraws::taken_down(&c, &w.law, &spec, of, None);
+                        assert_eq!(held.contains(&a.to_string()), got, "{a} taken down");
+                    }
+                }
             }
         }
         // who is a founder at a row, asked by name (check_acts.py's FOUNDERS)

@@ -125,6 +125,16 @@ CASES = [
      ANC, {"concluded": {"b1": Fa}}),
     ("count", "a statement at the bound still counts: h2 bound at b1, b1 by h1 and h2", [B0, nxt("b1", "b0", H3 + ("h4",), ("h1", "h2"))],
      (RV("h2", bound="b1"),), (), ANC, {"concluded": {"b1": T}}),
+    ("count", "the first bundle's count stands against a bound (CC 2.6.1.11, 'the first bundle's count stands'): h1's "
+              "bound names a bundle not held, b0 still concludes", [B0], (RV("h1", bound="zz"),), (), ANC,
+     {"concluded": {"b0": T}}),
+    ("count", "a key revoked with no bound unmakes no first bundle (CC 2.6.1.11)", [B0], (RV("h1"),), (), ANC,
+     {"concluded": {"b0": T}}),
+    ("count", "the effective bound is the minimum across a key's revocations (CC 2.4.1.1 revoked_after): h4 bound at "
+              "b2 and at b1, so its statement on b2 is void: h1 and h2 are two of four",
+     LIN, (RV("h4", bound="b2"), RV("h4", bound="b1")), (), ANC, {"concluded": {"b2": Fa}}),
+    ("count", "the later bound alone leaves the statement standing: h4 bound at b2, b2 by h1 h2 h4 is three of four",
+     LIN, (RV("h4", bound="b2"),), (), ANC, {"concluded": {"b2": T}}),
     ("heads", "version is prev's plus one: a bundle on b0 at version 2 is Invalid", [B0, nxt("b1", "b0", H3, ("h1", "h2"), version=2)],
      (), (), ANC, {"concluded": {"b1": Fa}}),
     ("heads", "family is prev's: a bundle on b0 under another family_key_id is Invalid",
@@ -1036,6 +1046,26 @@ CASES += [
      [B0, nxt("b1", "b0", ("h1", "h3"), ("h1", "h3"), rotates=("h2", "h1")),
       nxt("b2", "b1", H3, ("h1", "h2", "h3"), version=2)], (), (), ANC,
      {"concluded": {"b1": T, "b2": T}, "refusal": {"b2": None}}),
+    # 0.6 (Verify's port): a bundle may rotate several holders (CC 2.6.1.11 "Which key a later bundle seats": a later
+    # bundle may seat a holder at a new key where that holder's statement under its current key counts in it, said of
+    # each holder), and each pair is read alone
+    ("owner", "a bundle rotating two holders leaves both old keys: b1 rotates h2 to h2x and h3 to h3x (each old key "
+              "signs), and b3 seating h3 again is Invalid, holder_key_retired",
+     [B0, nxt("b1", "b0", ("h1", "h2x", "h3x"), ("h1", "h2", "h3"),
+              recovery={"h1": "r:h1", "h2x": "r:h2x", "h3x": "r:h3x"}, rotates=(("h2", "h2x"), ("h3", "h3x"))),
+      nxt("b3", "b1", ("h1", "h2x", "h3x", "h3"), ("h1", "h2x"), version=2,
+          recovery={"h1": "r:h1", "h2x": "r:h2x", "h3x": "r:h3x", "h3": "r:h3y"})], (), (), ANC,
+     {"concluded": {"b1": T}, "refusal": {"b3": ("genesis_bundle_malformed", "holder_key_retired")}}),
+    ("owner", "one well-formed pair and one malformed: b1 rotates h2 to h2x and declares h3 to h1 (h1 is another "
+              "holder's key a predecessor seats: a removal of h3, no rotation); h2 is left (b4 seating it is Invalid) "
+              "and h3 is not (b3 seating it again counts)",
+     [B0, nxt("b1", "b0", ("h1", "h2x"), ("h1", "h2", "h3"), recovery={"h1": "r:h1", "h2x": "r:h2x"},
+              rotates=(("h2", "h2x"), ("h3", "h1"))),
+      nxt("b3", "b1", ("h1", "h2x", "h3"), ("h1", "h2x"), version=2,
+          recovery={"h1": "r:h1", "h2x": "r:h2x", "h3": "r:h3y"}),
+      nxt("b4", "b1", ("h1", "h2x", "h2"), ("h1", "h2x"), version=2,
+          recovery={"h1": "r:h1", "h2x": "r:h2x", "h2": "r:h2y"})], (), (), ANC,
+     {"concluded": {"b1": T, "b3": T}, "refusal": {"b3": None, "b4": ("genesis_bundle_malformed", "holder_key_retired")}}),
     ("owner", "and a concluded rotation the old key signs does make one holder: b1 rotates h2 to h2x (h1, h2 and h3 "
               "sign), and h2x signs b2 changing its own commitment as h2's successor",
      [B0, nxt("b1", "b0", ("h1", "h2x", "h3"), ("h1", "h2", "h3"), recovery={"h1": "r:h1", "h2x": "r:h2x", "h3": "r:h3"},
@@ -1043,6 +1073,111 @@ CASES += [
       bare(nxt("b2", "b1", ("h1", "h2x", "h3"), ("h1", "h2x"), version=2,
                recovery={"h1": "r:h1", "h2x": "r:h2y", "h3": "r:h3"}))], (), (), ANC,
      {"concluded": {"b1": T, "b2": T}}),
+]
+
+
+# 0.5.2 (CIRISKernel#63): the fold is over holders BY IDENTITY, and a signed rotation of a holder's key is no removal
+# of that holder. ROT rotates h2 to h2x on b0 (h2 and h3 sign; the old key's statement is the holder's consent); SIB
+# is a sibling at b0 keeping h2 under its old key and adding the seat n2 (h1 and h3 sign); SIBC the same under another
+# charter. In 0.5.1 ROT removed h2 by key, SIB kept it, rule 6 took h3 (it signed both) and the reader stayed at b0,
+# where a halt under h2x was not in force.
+R3X = {"h1": "r:h1", "h2x": "r:h2x", "h3": "r:h3"}
+ROT = nxt("r", "b0", ("h1", "h2x", "h3"), ("h2", "h3"), recovery=R3X, rotates=("h2", "h2x"))
+SIB = nxt("s", "b0", H3, ("h1", "h3"), seats=("n1", "n2"))
+SIBC = dict(SIB, charter=C1)
+RHALTS = (HALT("hn", "h2x"), HALT("ho", "h2"), HALT("hz", "x"))
+RG = (GR("g", "b0", "uX", "room", ("h1", "h3")),)
+BOTH = RD(anchor="b0", acks=("r", "s"))
+CASES += [
+    ("identity", "a rotation beside an open sibling is no removal: the reader holding both is at r and s; h2 is in force "
+                 "under both keys (h2x, the key r seats it at; h2, the key s seats it at), so a halt under either takes "
+                 "hold; a grant by h1 and h3 is two of the three HOLDERS in force (not two of four keys)",
+     [B0, ROT, SIB], (), RG + RHALTS, BOTH,
+     {"heads": ("r", "s"), "holders": {"h1", "h2", "h2x", "h3"}, "seats": {"n1", "n2"},
+      "halt": {"hn": (True, None), "ho": (True, None)}, "grant": {"g": (True, None)}}),
+    ("identity", "the same, the sibling under another charter: the common holders are by identity, h2 under both keys; "
+                 "the seats common by key (n1)", [B0, ROT, SIBC], (), RHALTS, BOTH,
+     {"heads": ("r", "s"), "holders": {"h1", "h2", "h2x", "h3"}, "seats": {"n1"},
+      "halt": {"hn": (True, None), "ho": (True, None)}}),
+    ("identity", "a reader that acknowledged r alone is at r: the new key halts, the old key (left at r) does not",
+     [B0, ROT, SIB], (), RHALTS, RD(anchor="b0", acks=("r",)),
+     {"heads": ("r",), "holders": {"h1", "h2x", "h3"}, "halt": {"hn": (True, None), "ho": (False, "halt_signer_not_in_force")}}),
+    ("identity", "the rotation joined: j names r and s (h1 and h3, two of each); at j h2 is left and h2x is the holder's "
+                 "one key: the new key halts, the old key does not",
+     [B0, ROT, SIB, nxt("j", ("r", "s"), ("h1", "h2x", "h3"), ("h1", "h3"), version=2, seats=("n1", "n2"), recovery=R3X)],
+     (), RHALTS, RD(anchor="b0", acks=("r", "s", "j")),
+     {"concluded": {"j": T}, "heads": ("j",), "holders": {"h1", "h2x", "h3"},
+      "halt": {"hn": (True, None), "ho": (False, "halt_signer_not_in_force")}}),
+    ("identity", "a REAL removal beside the rotation is still a removal: s2 at b0 removes h2 (h1 and h3), ROT keeps it "
+                 "under h2x: a cut; h3 signed both (rule 6) and neither stands without it: the reader is at b0, h2 "
+                 "under its old key", [B0, ROT, nxt("s2", "b0", ("h1", "h3"), ("h1", "h3"), recovery={"h1": "r:h1", "h3": "r:h3"})],
+     (), RHALTS, RD(anchor="b0", acks=("r", "s2")),
+     {"heads": ("b0",), "holders": set(H3), "halt": {"hn": (False, "halt_signer_not_in_force"), "ho": (True, None)}}),
+    ("identity", "and a removal on the sibling's own line: s2 on s removes h2 (h1 and h3); r here signed by all three. "
+                 "A reader whose two devices acknowledged r and s2 (neither naming the other) is at both tips; the holder "
+                 "is out, and the key r rotated it to goes out with it (neither key halts)",
+     [B0, dict(ROT, stmts=(("h1", 0), ("h2", 0), ("h3", 0))), SIB, nxt("s2", "s", ("h1", "h3"), ("h1", "h3"), version=2, seats=("n1", "n2"),
+                        recovery={"h1": "r:h1", "h3": "r:h3"})],
+     (), RHALTS, RD(anchor="b0", acks=("r", "s2"), after=((), ())),
+     {"heads": ("r", "s2"), "holders": {"h1", "h3"},
+      "halt": {"hn": (False, "halt_signer_not_in_force"), "ho": (False, "halt_signer_not_in_force")}}),
+    ("identity", "HOSTILE: a 'rotation' of h2 to x that h2 does not sign (h1, h3 and x) is a removal of h2 and an "
+                 "addition of x: beside s it is a cut (h1 and h3 signed both), the reader is at b0, x does not halt",
+     [B0, nxt("r", "b0", ("h1", "x", "h3"), ("h1", "h3"), recovery={"h1": "r:h1", "x": "r:x", "h3": "r:h3"},
+              rotates=("h2", "x")), SIB],
+     (), RHALTS, BOTH,
+     {"heads": ("b0",), "holders": set(H3), "halt": {"hz": (False, "halt_signer_not_in_force"), "ho": (True, None)}}),
+    ("identity", "HOSTILE: a signed 'rotation' of h2 onto h1, a key b0 already seats (another holder's), is no rotation "
+                 "(the shape: the new key no predecessor seats): a removal of h2, links no keys, and beside s it is a "
+                 "cut: the reader is at b0 with three holders, where h1 and h3 signed both (rule 6): their grant is no "
+                 "voice there",
+     [B0, nxt("r", "b0", ("h1", "h3"), ("h1", "h2", "h3"), recovery={"h1": "r:h1", "h3": "r:h3"}, rotates=("h2", "h1")),
+      SIB], (), RG + RHALTS, BOTH,
+     {"heads": ("b0",), "holders": set(H3), "grant": {"g": (False, "grant_voices_not_in_force")},
+      "halt": {"ho": (True, None)}}),
+]
+# the Constitution's rulings on the 0.5.2 open questions. (1) Two rotations of one holder's key on siblings (both under
+# the old key) are no cut, but the holder signed both: a double signer at b0, no say in any count there until a bundle
+# names both tips, and its halt halts under each of its three keys; the join seats one key. (2) The old key revoked
+# with no bound: where the rotation is held the holder goes on under the new key; at a reader holding only the
+# sibling it leaves the live holders until the join (stalled, never lost).
+ALL3 = (("h1", 0), ("h2", 0), ("h3", 0))
+R1 = dict(ROT, id="r1", stmts=ALL3)
+R2 = nxt("r2", "b0", ("h1", "h2y", "h3"), ("h1", "h2", "h3"), recovery={"h1": "r:h1", "h2y": "r:h2y", "h3": "r:h3"},
+         rotates=("h2", "h2y"))
+DHALTS = (HALT("hx", "h2x"), HALT("hy", "h2y"), HALT("ho", "h2"))
+DG = (GR("g", "b0", "uX", "room", ("h1", "h3")), GR("gx", "b0", "uY", "room", ("h1", "h2")),
+      CS("cx", "gx", "h2x"))
+TWO = RD(anchor="b0", acks=("r1", "r2"))
+CASES += [
+    ("identity", "two rotations of h2 on siblings (to h2x on r1, to h2y on r2; h1, h2 and h3 sign each) are no cut: the "
+                 "reader holding both is at r1 and r2; h2 double-signed at b0 and has no say there under any key: g by "
+                 "h1 and h3 is two of the three holders, gx by h1 and h2 (cosigned by h2x) is one; its halt halts "
+                 "under each of its three keys", [B0, R1, R2], (), DG + DHALTS, TWO,
+     {"heads": ("r1", "r2"), "holders": {"h1", "h2x", "h2y", "h3"},
+      "grant": {"g": (True, None), "gx": (False, "grant_voices_not_in_force")},
+      "halt": {"hx": (True, None), "hy": (True, None), "ho": (True, None)}}),
+    ("identity", "and the counts at b0 exclude it: r2 by h1 and h2 alone is one voice of three without h2, and falls; "
+                 "the reader is at r1", [B0, R1, dict(R2, stmts=(("h1", 0), ("h2", 0)))], (), DHALTS, TWO,
+     {"heads": ("r1",), "holders": {"h1", "h2x", "h3"},
+      "halt": {"hx": (True, None), "hy": (False, "halt_signer_not_in_force"), "ho": (False, "halt_signer_not_in_force")}}),
+    ("identity", "the join of r1 and r2 seats one key (h2x, by h1 and h3): h2 has its say again, and only h2x halts",
+     [B0, R1, R2, nxt("j", ("r1", "r2"), ("h1", "h2x", "h3"), ("h1", "h3"), version=2, recovery=R3X)], (),
+     DG + DHALTS, RD(anchor="b0", acks=("r1", "r2", "j")),
+     {"concluded": {"j": T}, "heads": ("j",), "holders": {"h1", "h2x", "h3"},
+      "grant": {"g": (True, None), "gx": (True, None)},
+      "halt": {"hx": (True, None), "hy": (False, "halt_signer_not_in_force"), "ho": (False, "halt_signer_not_in_force")}}),
+    ("identity", "the remedy for the old key's halt: h2 revoked with no bound; where the rotation is held (the reader at "
+                 "r and s) the holder goes on under h2x: h2x halts, h2 does not, and g by h1 and h3 is two of the three "
+                 "live holders", [B0, dict(ROT, stmts=ALL3), SIB], (RV("h2"),), RG + RHALTS, BOTH,
+     {"heads": ("r", "s"), "halt": {"hn": (True, None), "ho": (False, "halt_signer_not_in_force")},
+      "grant": {"g": (True, None)}}),
+    ("identity", "and at a reader holding only the sibling, h2 leaves the live holders until the join (stalled, never "
+                 "lost): neither key halts there, and g by h1 and h3 is two of two",
+     [B0, dict(ROT, stmts=ALL3), SIB], (RV("h2"),), RG + RHALTS, RD(anchor="b0", acks=("s",)),
+     {"heads": ("s",), "holders": set(H3), "halt": {"hn": (False, "halt_signer_not_in_force"),
+                                                     "ho": (False, "halt_signer_not_in_force")},
+      "grant": {"g": (True, None)}}),
 ]
 
 
@@ -1179,7 +1314,7 @@ def waits_planted(where, plant):
         mut.discard(plant)
 
 
-PLANTS = ("first_majority", "count_over_own", "iat_unread", "revoked_counts", "bound_unread", "version_unread",
+PLANTS = ("rotation_first_only", "rotation_all_or_none", "bound_any", "first_bound_read", "first_majority", "count_over_own", "iat_unread", "revoked_counts", "bound_unread", "version_unread",
           "family_unread", "commitments_unread", "recovery_other_seat", "spent_unread", "fold_common", "fold_union",
           "charter_folds", "anchor_unread", "inforce_global", "root_sf_unread", "root_t_unread",
           "grant_count_unread", "grant_charter_unread", "grant_scope_unread", "recovery_fork_both", "joins_fork_both",
@@ -1193,7 +1328,10 @@ PLANTS = ("first_majority", "count_over_own", "iat_unread", "revoked_counts", "b
           "concurrent_acks_chained", "settler_states_counted_reduced", "settler_double_signers_in_base",
           "settler_double_sign_counted", "settler_target_unchecked", "settler_base_from_names",
           "concurrent_keep_bundle_only",
-          "settler_closed_by_line", "settler_overturns_settled", "join_signers_unread", "recovery_behind_sibling", "thumbs_pick_first", "detail_as_name", "retired_reseat_allowed", "spent_on_branch_unread", "added_signers_join_only", "owner_any_row", "settler_signs_for_added", "rotation_unsigned_leaves")
+          "settler_closed_by_line", "settler_overturns_settled", "join_signers_unread", "recovery_behind_sibling", "thumbs_pick_first", "detail_as_name", "retired_reseat_allowed", "spent_on_branch_unread", "added_signers_join_only", "owner_any_row", "settler_signs_for_added", "rotation_unsigned_leaves",
+          "rotation_is_removal", "fold_by_key", "rotation_outlives_removal", "rotation_shape_unread", "grant_count_by_key",
+          "double_rotation_say", "double_signer_tips_unread", "double_signer_halt_by_key",
+          "double_rotation_consent_dropped")
 
 
 def answer(bs, rv, gs, rd, want):
@@ -1245,6 +1383,96 @@ def run_sub():
             for got in [RT.Root(bs, (), gs).sub_delegation(gid, rd)] if got != want]
 
 
+# a seat's pinned binding (0.6, persist P9): (name, bundles, reader, rebinds [(id, head, signers)], past, renames,
+# answer). `past`: {(a, b): True | False | ("need", id)}: row a in row b's causal past, a pair not listed False.
+# `renames`: the bundles that name new transit keys for the seat n1.
+L1 = RD(anchor="b0", acks=("b1",))                      # the reader at b1 (h1..h4) on the line LIN
+L2 = RD(anchor="b0", acks=("b1", "b2"))                 # the reader at b2
+H123 = ("h1", "h2", "h3")
+NOSEAT = [B0, nxt("b1", "b0", H3 + ("h4",), ("h1", "h2"), seats=()),
+          nxt("b2", "b1", ("h1", "h2", "h4"), ("h1", "h2", "h4"), version=2, seats=("n1",))]
+REBIND_CASES = [
+    ("none held: the cited binding", LIN, L1, [], {}, (), ("cited", "cb")),
+    ("one re-bind counted at the bundle in force replaces it", LIN, L1, [("r1", "b1", H123)], {}, (),
+     ("rebind", "r1")),
+    ("a re-bind short of a strict majority of the holders: the cited binding", LIN, L1, [("r1", "b1", ("h1", "h2"))],
+     {}, (), ("cited", "cb")),
+    ("a re-bind counted at an older bundle stays in force under a later one that seats the node and names no keys "
+     "(Q18)", LIN, L1, [("r1", "b0", H123)], {}, (), ("rebind", "r1")),
+    ("a later bundle naming new keys for the seat supersedes it: the cited binding (Q18)", LIN, L1,
+     [("r1", "b0", H123)], {}, ("b1",), ("cited", "cb")),
+    ("a later bundle that does not seat the node ends it", NOSEAT, L1, [("r1", "b0", H123)], {}, (),
+     ("cited", "cb")),
+    ("a re-bind over a bundle off the reader's line does not count", LIN, L1, [("r1", "b2", ("h1", "h2", "h4"))], {},
+     (), ("cited", "cb")),
+    ("a chain: the one with every other in its past is the newest", LIN, L1,
+     [("r1", "b1", H123), ("r2", "b1", H123)], {("r1", "r2"): True}, (), ("rebind", "r2")),
+    ("concurrent re-binds are contested: before them, the cited binding stands (Q19)", LIN, L1,
+     [("r1", "b1", H123), ("r2", "b1", H123)], {}, (), ("cited", "cb")),
+    ("concurrent re-binds with an earlier re-bind before them: it stands, not the cited binding (Q19)", LIN, L1,
+     [("r0", "b0", H123), ("r1", "b1", H123), ("r2", "b1", H123)],
+     {("r0", "r1"): True, ("r0", "r2"): True}, (), ("rebind", "r0")),
+    ("a re-bind that did not count is not read: the counted one", LIN, L1,
+     [("r1", "b1", H123), ("r2", "b1", ("h1",))], {("r1", "r2"): True}, (), ("rebind", "r1")),
+    ("a re-bind with both contested ones in its past decides (Q19)", LIN, L1,
+     [("r1", "b1", H123), ("r2", "b1", H123), ("r3", "b1", H123)], {("r1", "r3"): True, ("r2", "r3"): True}, (),
+     ("rebind", "r3")),
+    ("a partly contested chain (r1 before r3, r2 concurrent with both): the cited binding, not r1 (Q19)", LIN, L1,
+     [("r1", "b1", H123), ("r2", "b1", H123), ("r3", "b1", H123)], {("r1", "r3"): True}, (), ("cited", "cb")),
+    ("the same, rows in the other order", LIN, L1,
+     [("r3", "b1", H123), ("r2", "b1", H123), ("r1", "b1", H123)], {("r1", "r3"): True}, (), ("cited", "cb")),
+    ("a partly contested chain after an earlier re-bind: the earlier one stands (Q19)", LIN, L1,
+     [("r0", "b0", H123), ("r1", "b1", H123), ("r2", "b1", H123), ("r3", "b1", H123)],
+     {("r0", "r1"): True, ("r0", "r2"): True, ("r0", "r3"): True, ("r1", "r3"): True}, (), ("rebind", "r0")),
+    ("the same, rows in the other order", LIN, L1,
+     [("r3", "b1", H123), ("r2", "b1", H123), ("r1", "b1", H123), ("r0", "b0", H123)],
+     {("r0", "r1"): True, ("r0", "r2"): True, ("r0", "r3"): True, ("r1", "r3"): True}, (), ("rebind", "r0")),
+    ("the past cannot tell: wait for the row", LIN, L1, [("r1", "b1", H123), ("r2", "b1", H123)],
+     {("r1", "r2"): ("need", "r9")}, (), ("wait", "r9")),
+    ("a re-bind's bundle not held: wait for it", LIN, L1, [("r1", "bz", H123)], {}, (), ("wait", "bz")),
+    ("the reader's anchor not held: wait for it", LIN, RD(anchor="zz"), [("r1", "b1", H123)], {}, (),
+     ("wait", "zz")),
+    ("the reader anchored nowhere: the cited binding", LIN, RD(), [("r1", "b1", H123)], {}, (), ("cited", "cb")),
+    ("a re-bind at b1 then one at b2, chained: the later", LIN, L2,
+     [("r1", "b1", H123), ("r2", "b2", ("h1", "h2", "h4"))], {("r1", "r2"): True}, (), ("rebind", "r2")),
+    ("the same, concurrent: contested, the cited binding stands", LIN, L2,
+     [("r1", "b1", H123), ("r2", "b2", ("h1", "h2", "h4"))], {}, (), ("cited", "cb")),
+]
+REBIND_CASES = [(n, resign(bs), rd, rb, pa, rn, w) for n, bs, rd, rb, pa, rn, w in REBIND_CASES]
+
+REBIND_PLANTS = ("rebind_any_line", "rebind_kept_over_keys", "rebind_dropped_by_bundle", "rebind_contested_least",
+                 "rebind_contested_cited", "rebind_old_loop")
+
+
+def _past_fn(table):
+    def past(a, b):
+        v = table.get((a, b), False)
+        if isinstance(v, tuple): raise RT.Need(v[1])
+        return v
+    return past
+
+
+def rebind_answer(bs, rd, rebinds, table, renames):
+    return RT.Root(bs).pinned(rd, "n1", "cb", rebinds, _past_fn(table), lambda b: b in renames)
+
+
+def run_rebind():
+    return ["rebind %s: got %s" % (n, got) for n, bs, rd, rb, pa, rn, w in REBIND_CASES
+            for got in [rebind_answer(bs, rd, rb, pa, rn)] if got != w]
+
+
+def rebind_planted(plant):
+    RT.MUT.add(plant)
+    try:
+        return run_rebind()
+    finally:
+        RT.MUT.discard(plant)
+
+
+def penc(table):
+    return [{"a": a, "b": b, "v": ({"need": v[1]} if isinstance(v, tuple) else v)} for (a, b), v in table.items()]
+
+
 def reader_vectors():
     """For Verify: what a reader acts on at UNJOINED tips, per case: the bundles, the reader, the tips in force, and
     the holders and seats in force, with the reason (one regime: the guarded fold; regimes differ: the common holders
@@ -1263,6 +1491,7 @@ def reader_vectors():
                     "bundles": [{"id": b["id"], "prev": list(b["prev"]), "version": b["version"], "family": b["family"],
                                  "holders": list(b["holders"]), "seats": list(b["seats"]),
                                  "charter": json.dumps(b["charter"], sort_keys=True), "recovers": list(b["recovers"]) if b.get("recovers") else None,
+                                 "rotates": [list(r) for r in b.get("rotates") or ()],
                                  "stmts": [[k, i] for k, i in b["stmts"]], "iat": b["iat"]} for b in bs],
                     "revokes": [{"key": r["key"], "bound": r["bound"]} for r in rv],
                     "reader": {"anchor": rd["anchor"], "acks": list(rd["acks"]),
@@ -1285,7 +1514,7 @@ def benc(b):
             "iat": b["iat"], "recovery": [[k, v] for k, v in b["recovery"].items()],   # as presented: no order asked
             "names": list(b.get("names", ())), "settles": b.get("settles"),
             "recovers": list(b["recovers"]) if b.get("recovers") else None,
-            "rotates": list(b["rotates"]) if b.get("rotates") else None,
+            "rotates": [list(r) for r in b.get("rotates") or ()],
             "stmts": [[k, i] for k, i in b["stmts"]]}
 def genc(g):
     if g["kind"] == "ack": return {"id": g["id"], "kind": "ack", "head": g["head"], "names": list(g["names"])}
@@ -1329,6 +1558,10 @@ def fixture(with_refs):
                     "reader": renc(rd), "concluded": c, "reason": why, "f4": f4})
     sub = [{"name": n, "bundles": [benc(b) for b in bs], "grants": [genc(g) for g in gs], "reader": renc(rd),
             "grant": gid, "sub_delegation": want} for n, bs, gs, rd, gid, want in SUB_CASES]
+    rebind = [{"name": n, "bundles": [benc(b) for b in bs], "reader": renc(rd),
+               "rebinds": [{"id": i, "head": h, "signers": list(sg)} for i, h, sg in rb], "past": penc(pa),
+               "renames": list(rn), "seat": "n1", "cited": "cb", "answer": list(w)}
+              for n, bs, rd, rb, pa, rn, w in REBIND_CASES]
     waits = []
     for case in WAITS:
         name, rows, root, bs, gs, rd, rid, want = case
@@ -1338,7 +1571,7 @@ def fixture(with_refs):
         waits.append({"name": name, "rows": with_refs(rows, refs), "refs": refs, "root": root, "items": items,
                       "reader": renc(rd), "row": rid,
                       "orders": [{"order": list(o), "trace": [wenc(a) for a in tr]} for o, tr in waits_traces(case)]})
-    return {"cases": cases, "recovery": rec, "sub_delegation": sub, "waits": waits}
+    return {"cases": cases, "recovery": rec, "sub_delegation": sub, "waits": waits, "rebind": rebind}
 
 
 def wenc(a):
@@ -1348,7 +1581,7 @@ def wenc(a):
 
 
 def main():
-    bad = run() + run_recovery() + run_sub() + run_waits()
+    bad = run() + run_recovery() + run_sub() + run_waits() + run_rebind()
     for b in bad: print(b)
     missed = []
     for p in PLANTS:
@@ -1373,8 +1606,12 @@ def main():
         hit = waits_planted(where, p)
         print("  plant %-22s %s" % (p, ("caught by: " + hit[0][:90]) if hit else "NOT CAUGHT"))
         if not hit: missed.append(p)
+    for p in REBIND_PLANTS:
+        hit = rebind_planted(p)
+        print("  plant %-22s %s" % (p, ("caught by: " + hit[0][:90]) if hit else "NOT CAUGHT"))
+        if not hit: missed.append(p)
     ok = not bad and not missed
-    n = len(PLANTS) + len(RECOVERY_PLANTS) + len(WAITS_PLANTS)
+    n = len(PLANTS) + len(RECOVERY_PLANTS) + len(WAITS_PLANTS) + len(REBIND_PLANTS)
     orders = sum(len(waits_orders(len(waits_items(c[1], c[3], c[4])), len(c[1]))) for c in WAITS)
     print("RESULT: %s: %d cases, %d of stalled recovery, %d of waiting (%d arrival orders), %d of %d planted breaks caught" % (
         "ok" if ok else "%d problems" % (len(bad) + len(missed)), len(CASES), len(RECOVERY), len(WAITS), orders,

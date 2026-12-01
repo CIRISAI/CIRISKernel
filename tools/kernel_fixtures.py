@@ -35,9 +35,18 @@ Sources (all under models/):
     consent   causal_kernel/check_consent.py: the consent peer set (CC 3.3.7): each case's rows and every ask (a
               grant in force, a principal's peer set, whether a node may send a peer a row of a class) with the
               model's answer. tests/consent.rs replays it through consent::in_force, peer_set and may_send.
+    withdraws causal_kernel/check_withdraws.py: who may withdraw a row (CC 2.4.1.1, rules 0 to 4): its case table and a
+              sample of its bounded sweep. tests/withdraws.rs replays it through withdraws::admits.
+    copy      causal_kernel/check_copy.py: what a node does with a row for a party (hold, offer, serve, park, discard), what the
+              answer read, and the standing between two node keys (kernel 0.6): its case table and a sample of its
+              sweep. tests/copy.rs replays it through copy::route and copy::between.
     route_row causal_kernel/route_row.py: the route row in force for a node key (CC 3.3.6.2, CC 5.3.4): its case
               table, and (route_row_worlds) every history of up to three rows check_route_row.py builds.
               tests/route.rs replays both through route::in_force.
+    amendment causal_kernel/amendment.py: an agent's identity amendments and the profile chain they derive (CC 3.1.5,
+              CC 2.7.11, CC 4.3): its case table, and (amendment_worlds) every history of up to two amendments
+              check_amendment.py builds over its pool of responses. tests/amendment.rs replays both through
+              amendment::profile.
     policy_spec causal_kernel/window.py spec_from_policy: every row of the governance policy table, read under each
               `active`, and every plant of check_policy_spec.py (one cell changed), with the window table each gives
               or the cells it refuses on. tests/policy_spec.rs replays it through window::spec_from_policy.
@@ -304,6 +313,8 @@ def with_refs(rows, table, fields=REF_FIELDS):
     """The rows with every object written as a reference, row or key by its form; `table` collects the names
     the references stand for, so the Rust side can turn a reference back into the model's own name. `fields`: the
     fields that hold an object (REF_FIELDS, and a fixture's own)."""
+    import seat as _seat
+    rows = _seat.present(rows)      # a widening and an owner binding carry the rows the admission and owner rules need
     ids = {r["id"] for r in rows}
     out = []
     for r in rows:
@@ -316,6 +327,14 @@ def with_refs(rows, table, fields=REF_FIELDS):
                 e[f] = ref
         out.append(e)
     return out
+
+
+def seat_ids(rows, seat):
+    """The ids of the seat rows as the replay reads them: `seat` (the model's own ids) and the rows `seat.present` adds
+    to `rows` (a proposal and an acceptance, a `user` registration), which belong to the seat lane."""
+    import seat as _seat
+    have = {r["id"] for r in rows}
+    return [r["id"] for r in _seat.present(rows) if r["id"] in seat or r["id"] not in have]
 
 
 def K_sel(rows, kind):
@@ -345,6 +364,7 @@ def seat_cases():
         if name is None:
             skipped["rules"] += 1
             return
+        rows = ST.present(rows)     # the rows the admission and owner rules need (seat.present)
         key = (name, table, closed, tuple(founders), tuple(in_force), json.dumps([row_enc(r) for r in rows], sort_keys=True))
         if key not in seen:
             seen[key] = len(scen)
@@ -526,6 +546,8 @@ def orders_of(rows):
 def recorded(rows, rule):
     """The rule's verdict for every (row, concluded ancestors) the batch and the replayed orders ask, the kept
     set and the conclusions of the batch, and those of each replayed order."""
+    import seat as _seat
+    rows = _seat.present(rows)      # the replay reads the presented rows (with_refs), so the orders are of those
     table = {}
 
     def rec(r, P, past, *a):
@@ -737,7 +759,7 @@ def key_view_cases():
     cases = []
     for c in KV.fixture():
         refs = {}
-        cases.append(dict(c, rows=with_refs(c["rows"], refs), refs=refs))
+        cases.append(dict(c, rows=with_refs(c["rows"], refs), refs=refs, seat=seat_ids(c["rows"], set(c["seat"]))))
     law = {"duties": list(ST.DUTIES), "holds": enc(ST.HOLDS), "confers": enc(ST.CONFERS), "ends": enc(ST.ENDS),
            "final": list(ST.FINAL), "roster_seats": list(ST.ROSTER_SEATS), "depth": ST.DEPTH, "removal_floor": ST.REMOVAL_FLOOR,
            "policy": {k: list(v) for k, v in ST.POLICY.items()},
@@ -750,7 +772,8 @@ def key_view_cases():
     roster_direct = []
     for name, sr, kr, rid, k, reader, want in KV.ROSTER_DIRECT:
         refs = {}
-        roster_direct.append({"name": name, "seat": [r["id"] for r in sr], "rows": with_refs(list(sr) + list(kr), refs),
+        roster_direct.append({"name": name, "seat": seat_ids(list(sr) + list(kr), {r["id"] for r in sr}),
+                              "rows": with_refs(list(sr) + list(kr), refs),
                               "refs": refs, "row": rid, "key": k, "reader": reader, "want": want})
     own_direct = []
     for name, rows, rid, k, reader, want in KV.OWN_DIRECT:
@@ -760,7 +783,8 @@ def key_view_cases():
     successor = []
     for name, sr, kr, k, want in KV.SUCCESSOR:
         refs = {}
-        successor.append({"name": name, "seat": [r["id"] for r in sr], "rows": with_refs(list(sr) + list(kr), refs),
+        successor.append({"name": name, "seat": seat_ids(list(sr) + list(kr), {r["id"] for r in sr}),
+                          "rows": with_refs(list(sr) + list(kr), refs),
                           "refs": refs, "key": k, "want": want})
     WN = KV.WN
     windows = {k: dict(enc(v), secs=WN.secs(k)) for k, v in WN.WINDOWS.items()}
@@ -804,7 +828,8 @@ def election_close_cases():
         assert CC.answer(rows, sid, ask, kw.get("reader"), keys) == want, name
         refs = {}
         cases.append({"name": name, "rows": with_refs(list(rows) + list(keys or ()), refs), "refs": refs,
-                      "seat": [r["id"] for r in rows], "keys": keys is not None, "seating": sid,
+                      "seat": seat_ids(list(rows) + list(keys or ()), {r["id"] for r in rows}),
+                      "keys": keys is not None, "seating": sid,
                       "ask": [ask[0], ask[1], CC.OBJ], "reader": kw.get("reader"), "want": list(want)})
     law = {"duties": list(ST.DUTIES), "holds": enc(ST.HOLDS), "confers": enc(ST.CONFERS), "ends": enc(ST.ENDS),
            "final": list(ST.FINAL), "roster_seats": list(ST.ROSTER_SEATS), "depth": ST.DEPTH,
@@ -855,6 +880,18 @@ def key_person_cases():
     for name, rows, k, ns in KP.NODES_CASES:
         refs = {}
         nodes.append({"name": name, "rows": with_refs(rows, refs), "refs": refs, "owner": k, "nodes": ns})
+    # a node's reception (audience.receives): each world's rows, and for each key as a node the keys k with the node in
+    # owner_self(k) (the composition, which check_key_person.py holds receives to); the cases name one audience each
+    receives = []
+    for name, rows in KP.RCV_WORLDS:
+        refs = {}
+        comp, got = KP.rcv_table(rows)
+        assert comp == got, name
+        receives.append({"name": name, "rows": with_refs(rows, refs), "refs": refs, "receives": comp})
+    rcases = []
+    for name, w, ks, node, want in KP.RCV_CASES:
+        assert KP.rcv_case((name, w, ks, node, want)) == want, name
+        rcases.append({"name": name, "world": w, "audience": ks, "node": node, "receives": want})
     # K1 on the person line: each case's rows, its reader, and the key view as a table of the (row, key) signatures it
     # does not count (null: no key view passed)
     kv_line = []
@@ -865,7 +902,7 @@ def key_person_cases():
                         "uncounted": None if kv is None else [list(x) for x in KP._KV_UNCOUNTED]})
     return {"law": law, "cases": out, "counts": counts, "windows": windows, "window_cases": wcases,
             "line_key_view": kv_line,
-            "person_keys": pkeys, "nodes_of": nodes}
+            "person_keys": pkeys, "nodes_of": nodes, "receives": receives, "receives_cases": rcases}
 
 
 def key_end_cases():
@@ -1154,6 +1191,16 @@ def window_bound_cases():
             "wait": wait}
 
 
+def owner_lane_cases():
+    """check_owner_lane.py's cases (kernel 0.6, lane A): the owner binding row, an owner's conferral of a scope, the
+    members at a row's own head, a seat under an authored conferral, live holders, a key record's life."""
+    import check_owner_lane as OL
+    assert not OL.problems()
+    out = OL.fixture(with_refs, None)
+    out["law"] = key_person_cases()["law"]
+    return out
+
+
 def main():
     out = {}
     dump("lib.json", lib_cases(), out)
@@ -1173,6 +1220,7 @@ def main():
     dump("versions.json", versions_cases(), out)
     dump("key_end.json", key_end_cases(), out)
     dump("key_person.json", key_person_cases(), out)
+    dump("owner_lane.json", owner_lane_cases(), out)
     dump("key_end_counts.json", key_view_cases(), out)
     dump("election_close.json", election_close_cases(), out)
     dump("acts.json", acts_cases(), out)
@@ -1192,11 +1240,28 @@ def main():
     dump("conferral_content_worlds.json", CK.worlds_fixture(), out)
     import check_conferral_two as C2
     dump("conferral_two.json", C2.fixture(), out)
+    # admission of a member, the owner a person, a resignation's target, two first key records (kernel 0.6, lane C)
+    import check_admission as ADM
+    ADM.ST.PRESENT.append(False)       # its cases state their own proposals, or their absence
+    try:
+        dump("admission.json", ADM.fixture(with_refs), out)
+    finally:
+        ADM.ST.PRESENT.pop()
     dump("consent.json", consent_cases(), out)
+    import check_withdraws as WDC
+    dump("withdraws.json", WDC.fixture(), out)
+    import check_copy as CPC
+    dump("copy.json", CPC.fixture(), out)
+    import check_planes as PLC
+    dump("planes.json", PLC.fixture(), out)
     import check_route_row as RRC
     import route_row as RRM
     dump("route_row.json", RRM.fixture(), out)
     dump("route_row_worlds.json", RRC.worlds_fixture(3), out)
+    import amendment as AMM
+    import check_amendment as AMC
+    dump("amendment.json", AMM.fixture(), out)
+    dump("amendment_worlds.json", AMC.worlds_fixture(2), out)
     import check_charter as CHC
     dump("charter.json", CHC.fixture(with_refs), out)
     import check_trust_rows as CTR

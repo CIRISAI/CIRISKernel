@@ -70,8 +70,11 @@ Q7). Each is marked "ruled 2026-11-30".
    (PINNED), not read against its age, its supersessions or its withdrawal. Not held, the answer waits for it
    (UNDECIDED). A cited row that is not a binding of the key is NONE (bundle verification refuses such a bundle,
    CC 5.3.4). Q8, ruled 2026-11-30: the caller passes the binding the bundle in force cites, replaced by the
-   newest `transport:canonical_rebind` that concluded over that bundle's holders; this reference reads no
-   re-bind (on the kernel's 0.5.3 list).
+   newest `transport:canonical_rebind` that concluded over that bundle's holders. 0.6: the pin is of two kinds,
+   `cited` (that binding, which must be a binding of the key) and `rebind` (the re-bind: a holders' counted row
+   with no statement by the node, so it is no binding and `binds` is not asked; held is all that is read, else
+   UNDECIDED with it). Which re-bind is the newest, and that it counted over the bundle in force, is the root's
+   answer (`trust_root/root.py`, `pinned`).
 8. UNDECIDED: where the caller's past cannot tell whether a binding is in another's past, the answer waits on
    the row it names. A binding a held row names directly is read from the row and never asked of the past.
 9. EVICTION (the Constitution's ruling of 2026-11-30, for 0.5.6): "an eviction is a `withdraws` against the
@@ -227,8 +230,11 @@ def binds(r, key):
     return key in r["voices"] and r["of"] == key
 
 
-def answer(rows, key=N, key_state="live", pinned=None, past=None):
-    """The route row in force for `key` over `rows` (module docstring, points 1 to 8)."""
+def answer(rows, key=N, key_state="live", pinned=None, past=None, pin_kind="cited"):
+    """The route row in force for `key` over `rows` (module docstring, points 1 to 8). `pinned` is the seat's
+    binding in force, `pin_kind` "cited" (the row the bundle cites: it must be a binding of the key) or "rebind"
+    (a `transport:canonical_rebind` that replaced it: a holders' counted row with no statement by the node, no
+    binding, so it is read as held and not as a binding)."""
     assert key_state in KEY_STATES, key_state
     held = {r["id"]: r for r in rows}
     if key_state == "revoked" and "revocation_as_lapse" not in MUT:   # MUTATION: a revocation read as a lapse
@@ -237,6 +243,8 @@ def answer(rows, key=N, key_state="live", pinned=None, past=None):
         p = held.get(pinned)
         if p is None:
             return ("undecided", pinned)
+        if pin_kind == "rebind" and "rebind_must_bind" not in MUT:   # MUTATION rebind_must_bind: read as a binding
+            return ("pinned", pinned)
         if "eviction_beats_pin" in MUT and any(e["kind"] == "evicts" and e["of"] == key and e["concludes"]
                                                for e in rows):   # MUTATION: an eviction ends a pinned seat
             return ("none",)
@@ -432,6 +440,17 @@ CASES = [
      [route(A), ev("E", N, (A,), signer=N, concludes=False)], {}, ("none",)),
     ("eviction_of_another_key", "an eviction of another key's occurrence ends nothing here",
      [route(A), ev("E", X, (A,))], {}, ("in_force", A)),
+    ("pinned_rebind", "a pinned seat replaced by a counted re-bind: the re-bind is the answer, it is no binding of "
+     "the key and carries no statement by the node (ruled 2026-11-30, Q8; CC 3.1.1 transport:canonical_rebind)",
+     [route(A), other(D, (A,), signer=X)], {"pinned": D, "pin_kind": "rebind"}, ("pinned", D)),
+    ("pinned_rebind_not_held", "the re-bind's row not held: wait for it",
+     [route(A)], {"pinned": D, "pin_kind": "rebind"}, ("undecided", D)),
+    ("pinned_rebind_key_lapsed", "a re-bound seat does not lapse either",
+     [route(A), other(D, (A,), signer=X)], {"key_state": "lapsed", "pinned": D, "pin_kind": "rebind"},
+     ("pinned", D)),
+    ("pinned_rebind_key_revoked", "a re-bound seat's key revoked itself: none",
+     [route(A), other(D, (A,), signer=X)], {"key_state": "revoked", "pinned": D, "pin_kind": "rebind"},
+     ("none",)),
     ("pinned_evicted", "a pinned seat's binding stands against an eviction of its key (ruled 2026-11-30: no "
      "person's self-roster eviction reaches a serve seat's node key)",
      [route(A), ev("E", N, (A,))], {"pinned": A}, ("pinned", A)),
@@ -515,6 +534,7 @@ def fixture():
         rev = [r["id"] for r in reversed(rows)]
         cases.append({"name": name, "about": about, "rows": rows, "key": N,
                       "key_state": params.get("key_state", "live"), "pinned": params.get("pinned"),
+                      "pin_kind": params.get("pin_kind", "cited"),
                       "orders": [rev], "answer": enc_answer(answer(rows, **params))})
     return {"about": "the route row in force for a node key (CC 3.3.6.2, CC 5.3.4): the rule as the "
                      "Constitution's maintainer stated it on 2026-11-29, with the Constitution's rulings of "

@@ -11,6 +11,7 @@
 //!
 //! | Module | KERNEL.md | What |
 //! |---|---|---|
+//! | [`amendment`] | CC 3.1.5, CC 2.7.11, CC 4.3 | an agent's identity amendments: which count, why not, the profile chain |
 //! | [`ops`] | 4 | select, group and reduce, interval, table cell, bounded repeat |
 //! | [`graph`] | 2, 4 | the closure over what rows name: past, concurrency, frontier |
 //! | [`layers`] | 3 | kept (the monotone door) and concluded |
@@ -35,6 +36,7 @@
 //! | [`trust_rows`] | CC 4.4.3.34 | the reader's walk from acceptance edge rows, and the issuer's standing |
 //! | [`ranked`] | 5 (the door's parameters) | the ranked count, with and without a declared order |
 //! | [`root`] | CC 3.2 (T6), CC 2.7.8 | the trust root's lineage: its count, the fold at tips, bundles in force, grants |
+//! | [`copy`] | CC 5, CC 2.1, CC 3.3.7 | what a node does with a row for a party (hold, offer, serve, park, discard), what is read, and standing between two keys |
 //! | [`route`] | CC 3.3.6.2, CC 5.3.4 | the route row in force for a node key: in force, contested, none, pinned |
 #![no_std]
 #![forbid(unsafe_code)]
@@ -44,11 +46,13 @@
 
 extern crate alloc;
 
+pub mod amendment;
 pub mod audience;
 pub mod charter;
 pub mod conferral;
 pub mod consent;
 pub mod content;
+pub mod copy;
 pub mod cut;
 pub mod derived;
 pub mod epoch;
@@ -60,6 +64,7 @@ pub mod key_end;
 pub mod layers;
 pub mod line;
 pub mod ops;
+pub mod planes;
 pub mod ranked;
 pub mod root;
 pub mod route;
@@ -69,6 +74,7 @@ pub mod tables;
 pub mod trust;
 pub mod trust_rows;
 pub mod window;
+pub mod withdraws;
 
 /// A signed row, as the kernel reads it: its digest, the digests it names, and the key that signed it.
 /// The caller has verified the signature and decoded the bytes; the kernel never hashes or verifies.

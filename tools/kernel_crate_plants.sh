@@ -53,7 +53,10 @@ plant_run() {  # plant_run <name> <file> <old> <new>: the conformance step must 
 (cd "$work/ciris-kernel" && cargo test --offline --release -q > "$work/log" 2>&1) || { echo "the unbroken copy fails"; exit 1; }
 plant "a removal voids rows in its own past"          src/derived.rs '|| c.g.in_past(i, x))' ')'
 plant "two cuts saying the same thing contest"         src/cut.rs 'if as_cut && self.spec.says(xr) == self.spec.says(rr) {' 'if false {'
-plant "a counted offer's proposer ends it alone"      src/seat.rs '&& o.conf() != Some(Conf::Group) && !eq(o)' '&& !eq(o)'
+plant "a counted offer's proposer ends it alone"      src/seat.rs '&& o.conf() != Some(Conf::Group)))' '))'
+plant "a single key's duty conferral is exempt from its conferrer's withdrawal" src/seat.rs '&& o.conf() != Some(Conf::Group)))' '&& o.conf() != Some(Conf::Group) && !eq(o)))'
+plant "the withdrawal in an acceptance's past is unread" src/seat.rs 'g.in_past(wi, a) || (lone && g.concurrent(wi, a))' 'false || (lone && g.concurrent(wi, a))'
+plant "a lone conferrer's concurrent withdrawal is unread" src/seat.rs 'g.in_past(wi, a) || (lone && g.concurrent(wi, a))' 'g.in_past(wi, a)'
 plant "acts: an affiliation's stated path unread" src/seat.rs '    if !matches!(word, Some("affiliation_member_action" | "cosigned_act")) {' '    if true {'
 plant "acts: a purge read as a standing act" src/seat.rs 'CommunityKind::Accord if sc == Some("selection") =>' 'CommunityKind::Accord if false =>'
 plant "acts: a voice's room keys no act" src/seat.rs '        CommunityKind::SelfRoster | CommunityKind::Voice => {' '        CommunityKind::SelfRoster => {'
@@ -67,11 +70,11 @@ plant "a key's end read inclusively"                   src/lib.rs 'until.is_none
 plant "a record whose end is its own instant is kept"    src/key_end.rs 'x.from >= u || u - x.from > ceil' 'x.from > u || u - x.from > ceil'
 plant "route: a binding without the key's own statement is read"         src/route.rs '&& r.voices().contains(key) && r.of() == Some(key)' '&& r.of() == Some(key)'
 plant "route: only the signer's statement is read (Q4)"                  src/route.rs 'r.voices().contains(key) && r.of()' 'r.signer() == key && r.of()'
-plant "route: the bundle's row for a pinned seat is not read"            src/route.rs 'if let Some(p) = pinned {' 'if let Some(p) = pinned.filter(|_| false) {'
+plant "route: the bundle's row for a pinned seat is not read"            src/route.rs 'if let Some(pin) = pinned {' 'if let Some(pin) = pinned.filter(|_| false) {'
 plant "route: a lapsed key's binding is in force"                        src/route.rs 'if key_state != KeyState::Live {' 'if false {'
 plant "route: a revocation is read as a lapse (Q7)"                      src/route.rs 'if key_state == KeyState::Revoked {' 'if false {'
-plant "route: any withdrawal takes a binding out"                        src/route.rs 'x.voices().contains(w.signer()) || w.concludes()' 'x.voices().contains(w.signer()) || true'
-plant "route: a concluded withdrawal by another key is not read"         src/route.rs 'x.voices().contains(w.signer()) || w.concludes()' 'x.voices().contains(w.signer())'
+plant "route: any withdrawal takes a binding out"                        src/route.rs 'w.concludes() || withdraws::admits(&AsWithdraw(w), &AsWithdraw(*x), past, &who).is_ok()' 'true'
+plant "route: a concluded withdrawal by another key is not read"         src/route.rs 'w.concludes() || withdraws::admits(&AsWithdraw(w), &AsWithdraw(*x), past, &who).is_ok()' 'withdraws::admits(&AsWithdraw(w), &AsWithdraw(*x), past, &who).is_ok()'
 plant "route: a withdrawal takes nothing out"                            src/route.rs '!u.expired() && !gone.contains(u.id())' '!u.expired()'
 plant "route: a binding past its end is in force"                        src/route.rs '!u.expired() && !gone.contains(u.id())' '!gone.contains(u.id())'
 plant "route: a binding in another's past only through other rows stands" src/route.rs 'past.in_past(u.id(), v.id())' 'Ok(false)'
@@ -85,13 +88,37 @@ plant "route: an eviction that has not concluded ends bindings"          src/rou
 plant "route: an eviction waiting on its conclusion is read as not concluded" src/route.rs 'let waits = e.waits();' 'let waits: Option<&R::Id> = None;'
 plant "route: the key's own revocation of its occurrence ends nothing"   src/route.rs 'let own = e.signer() == key;' 'let own = false;'
 plant "route: a binding an eviction may end is read as standing"         src/route.rs 'Ok(false) => match maybe.get(u.id()) {' 'Ok(false) => match None::<&R::Id> {'
-plant "route: an eviction ends a pinned seat's binding"                  src/route.rs 'Some(r) if binds(*r, key) =>' 'Some(r) if binds(*r, key) && !rows.iter().any(|e| e.kind() == Kind::Evicts && e.concludes()) =>'
+plant "route: an eviction ends a pinned seat's binding"                  src/route.rs 'Some(r) if rebind || binds(*r, key) =>' 'Some(r) if binds(*r, key) && !rows.iter().any(|e| e.kind() == Kind::Evicts && e.concludes()) =>'
 plant "route: the genesis pair re-established by a later binding"        src/route.rs 'let fin = e.genesis_pair() && !own;' 'let fin = false;'
 plant "route: the key's own revocation of its pair is final"             src/route.rs 'let fin = e.genesis_pair() && !own;' 'let fin = e.genesis_pair();'
 plant "route: the genesis pair's eviction ends a later binding under another identity" src/route.rs 'let under_pair = b.identity().is_none_or(|i| i == key);' 'let under_pair = true;'
+plant "amendment: an agent handed the answering approves"                 src/seat.rs 'matches!(self, DeferralSeat::Conferrer | DeferralSeat::Unscoped)' 'matches!(self, DeferralSeat::Conferrer | DeferralSeat::Unscoped | DeferralSeat::Handed)'
+plant "amendment: a domain seat approves"                                  src/seat.rs 'matches!(self, DeferralSeat::Conferrer | DeferralSeat::Unscoped)' 'matches!(self, DeferralSeat::Conferrer | DeferralSeat::Unscoped | DeferralSeat::Domain)'
+plant "amendment: the seat is read over every row, not at the head"        src/seat.rs '.filter(|&q| q == h || c.g.in_past(q, h))' '.filter(|_| true)'
+plant "amendment: the steward is not read as the conferrer"                src/seat.rs '    if conferrer == *k {
+            return DeferralSeat::Conferrer;' '    if false {
+            return DeferralSeat::Conferrer;'
+plant "amendment: a handed link reads as the unscoped person"              src/seat.rs 'unscoped.iter().any(|&(n, exact)| n == 1 && exact)' 'unscoped.iter().any(|&(_, exact)| exact)'
+plant "amendment: an agent seated by the conferrer reads as a person"      src/seat.rs 'let person = !agent_key && ' 'let person = '
+plant "amendment: a domain seat answers every domain"                      src/seat.rs 'let Some(d) = domain else { return DeferralSeat::Unseated };' 'let d = domain.unwrap_or("medical");'
+plant "amendment: the digest is not compared"                              src/amendment.rs 'if !matches!((a.digest(), r.digest()), (Some(x), Some(y)) if x == y) {' 'if false {'
+plant "amendment: a response carrying no digest matches"                   src/amendment.rs 'if !matches!((a.digest(), r.digest()), (Some(x), Some(y)) if x == y) {' 'if !matches!((a.digest(), r.digest()), (Some(x), Some(y)) if x == y) && r.digest().is_some() {'
+plant "amendment: a rejection authorises"                                  src/amendment.rs '|| !r.approved() || r.subject() != Some(agent) {' '|| r.subject() != Some(agent) {'
+plant "amendment: a response about another party authorises"               src/amendment.rs '|| !r.approved() || r.subject() != Some(agent) {' '|| !r.approved() {'
+plant "amendment: a response not held is read as unauthorised"             src/amendment.rs 'let Some(&r) = by.get(rid) else { return Err(Answer::Waits(rid.clone())) };' 'let Some(&r) = by.get(rid) else { return no(Why::Unauthorized) };'
+plant "amendment: a response naming no head is seated"                     src/amendment.rs 'let Some(head) = r.head() else { return no(Why::Unauthorized) };' 'let Some(head) = r.head().or(a.prev()).or(Some(rid)) else { return no(Why::Unauthorized) };'
+plant "amendment: the licence is not read"                                 src/amendment.rs 'let unlicensed = seat != DeferralSeat::Conferrer && r.unlicensed();' 'let unlicensed = false;'
+plant "amendment: the conferrer is read as unlicensed"                     src/amendment.rs 'let unlicensed = seat != DeferralSeat::Conferrer && r.unlicensed();' 'let unlicensed = r.unlicensed();'
+plant "amendment: the digest is read before the seat"                      src/amendment.rs 'let seat = seats.seat(head, r.signer(), r.domain()).map_err(Answer::Waits)?;' 'if !matches!((a.digest(), r.digest()), (Some(x), Some(y)) if x == y) { return no(Why::DigestMismatch); } let seat = seats.seat(head, r.signer(), r.domain()).map_err(Answer::Waits)?;'
+plant "amendment: a link whose predecessor is not held is detached"        src/amendment.rs 'Some(p) if !by.contains_key(p) => {' 'Some(p) if false && !by.contains_key(p) => {'
+plant "amendment: a contested fork is counted"                             src/amendment.rs 'if next.len() > 1 {' 'if next.len() > 2 {'
+plant "amendment: two bases are counted"                                   src/amendment.rs '} else if bases.len() > 1 {' '} else if bases.len() > 2 {'
+plant "amendment: with no base a link is counted"                          src/amendment.rs 'let bases = kids.get(&None).map(Vec::as_slice).unwrap_or_default();' 'let bases = kids.get(&None).or_else(|| kids.values().next()).map(Vec::as_slice).unwrap_or_default();'
+plant "amendment: a waiting link never leaves the profile undecided"       src/amendment.rs 'if let Some(w) = need {' 'if let Some(w) = need.filter(|_| false) {'
+plant "amendment: a wait at the contested fork leaves it undecided"        src/amendment.rs 'Some(p) => on.contains(p) && fork != Some(Some(*p)),' 'Some(p) => on.contains(p),'
 plant "the reader's line ignored"                      src/line.rs '(built_ok && !mine.iter().any(|&m| behind(r, m)))' 'built_ok'
-plant "a count read at its named heads whatever is in its past (H1)" src/seat.rs 'if newer_head_in_past_v(p, law, &obj, r.head(), &signers(r), &cache.current_void()) {' 'if false {'
-plant "an election's seating names no head (H4)" src/seat.rs 'if newer_head_in_past_v(p, law, &obj, r.head(), &signers(r), &cache.current_void()) {' 'if !is_election(law, r) && newer_head_in_past_v(p, law, &obj, r.head(), &signers(r), &cache.current_void()) {'
+plant "a count read at its named heads whatever is in its past (H1)" src/seat.rs 'let ok = if newer_head_in_past_v(p, law, &obj, r.head(), &signers(r), &cache.current_void())' 'let ok = if false'
+plant "an election's seating names no head (H4)" src/seat.rs 'let ok = if newer_head_in_past_v(p, law, &obj, r.head(), &signers(r), &cache.current_void())' 'let ok = if !is_election(law, r) && newer_head_in_past_v(p, law, &obj, r.head(), &signers(r), &cache.current_void())'
 plant "named heads that are no antichain: the older dropped, not refused (H1)" src/seat.rs '    if heads.iter().any(|a| heads.iter().any(|b| a != b && p.past(a, b))) {
         return true;
     }
@@ -125,7 +152,7 @@ plant "a counted change behind a named head moves it (H1)" src/seat.rs '&& !head
 plant "a count over another room concludes (H2)"       src/seat.rs '                    if r.over().is_some_and(|o| o != obj) {
                         return false;
                     }' ''
-plant "a lone removal read before the newest-heads rule (H4)" src/seat.rs 'if newer_head_in_past_v(p, law, &obj, r.head(), &signers(r), &cache.current_void()) {' 'if !(!is_offer && lone_removal(r, p, law, spec, Some(cache))) && newer_head_in_past_v(p, law, &obj, r.head(), &signers(r), &cache.current_void()) {'
+plant "a lone removal read before the newest-heads rule (H4)" src/seat.rs 'let ok = if newer_head_in_past_v(p, law, &obj, r.head(), &signers(r), &cache.current_void())' 'let ok = if !(!is_offer && lone_removal(r, p, law, spec, Some(cache))) && newer_head_in_past_v(p, law, &obj, r.head(), &signers(r), &cache.current_void())'
 plant "the withdrawals of a row's past not read with its heads (H4)" src/seat.rs 'at(q) || g.row(q).seat_kind() == SeatKind::Withdraw || acc.contains(g.row(q).id());' 'at(q) || acc.contains(g.row(q).id());'
 plant "a holder's own acceptance in a row's past not read (acceptances, (a))" src/seat.rs 'at(q) || g.row(q).seat_kind() == SeatKind::Withdraw || acc.contains(g.row(q).id());' 'at(q) || g.row(q).seat_kind() == SeatKind::Withdraw;'
 plant "an ended offer completed by an acceptance (acceptances, bound 2)" src/seat.rs '        if !ended {
@@ -410,14 +437,22 @@ plant "the remover a voice of the count's receipt" src/seat.rs '    let (mem, v)
 plant "the count's receipt takes the remover out by key before the base is read by person (KP-C)" src/seat.rs '    let (mem, v) = pp.count(&mem, &voices_with(qr, &p, spec), None, &[xr.signer().clone()]);' '    mem.remove(xr.signer());
     let (mem, v) = pp.count(&mem, &voices(qr, &p), None, &[]);'
 plant "a person's keys read without its persons (a key of two persons, a revoked genesis key's devices kept)" src/seat.rs '    cand.into_iter().filter(|k| pp.voice(k).as_ref() == Some(person)).collect()' '    cand'
-plant "an owner's nodes read from the offers, not the owner seat" src/seat.rs '        .filter(|n| seats.owner(n).as_ref() == Some(owner) && !revoked_itself(rows.iter().copied(), n))' '        .filter(|n| rows.iter().any(|q| q.seat_kind() == SeatKind::Offer && q.obj() == Some(Obj::Key(n.clone())) && q.to().contains(owner)) && !revoked_itself(rows.iter().copied(), n))'
-plant "a node bound to two live owners read as each one's" src/seat.rs '        .filter(|n| seats.owner(n).as_ref() == Some(owner) && !revoked_itself(rows.iter().copied(), n))' '        .filter(|n| seats.holders("owner", &Obj::Key(n.clone()), None).contains(owner) && !revoked_itself(rows.iter().copied(), n))'
-plant "a node key that revoked itself stays its owner's node" src/seat.rs '        .filter(|n| seats.owner(n).as_ref() == Some(owner) && !revoked_itself(rows.iter().copied(), n))' '        .filter(|n| seats.owner(n).as_ref() == Some(owner))'
+plant "an owner's nodes read from the offers, not the owner seat" src/seat.rs '    objs.into_iter().filter(|n| owner_of_node(&seats, n, &revoked).as_ref() == Some(owner)).collect()' '    objs.into_iter().filter(|n| rows.iter().any(|q| q.seat_kind() == SeatKind::Offer && q.obj() == Some(Obj::Key(n.clone())) && q.to().contains(owner)) && !revoked(n)).collect()'
+plant "a node bound to two live owners read as each one's" src/seat.rs '    objs.into_iter().filter(|n| owner_of_node(&seats, n, &revoked).as_ref() == Some(owner)).collect()' '    objs.into_iter().filter(|n| seats.holders("owner", &Obj::Key(n.clone()), None).contains(owner) && !revoked(n)).collect()'
+plant "a node key that revoked itself stays its owner's node" src/seat.rs '    if revoked(node) {
+        return None;
+    }
+    seats.owner(node)' '    seats.owner(node)'
+plant "a node's live owner: the owner's own revocation unread" src/seat.rs '    seats.owner(node).filter(|o| !revoked(o))' '    seats.owner(node)'
+plant "a node's reception: the node's own person unread" src/audience.rs '    reach(node) || owner.is_some_and(reach)' '    ks.contains(node) || owner.is_some_and(reach)'
+plant "a node's reception: the owner's person unread" src/audience.rs '    reach(node) || owner.is_some_and(reach)' '    reach(node) || owner.is_some_and(|o| ks.contains(o))'
+plant "a node's reception: a device's keys read as its own person's (persist's stand-in)" src/audience.rs '(person.voice)(x).is_some_and(|p| (person.keys)(&p).iter().any(|y| ks.contains(y)))' '(person.keys)(x).iter().any(|y| ks.contains(y))'
+plant "a node's reception: the owner not read" src/audience.rs '    reach(node) || owner.is_some_and(reach)' '    reach(node)'
 plant "a key's person read per roster, not per identity key (two rosters of one genesis key two persons)" src/seat.rs '    if names.len() == 1 {' '    if hit.len() == 1 {'
 plant "an evicted genesis key still speaks as its person (r95 P1b)" src/seat.rs '            [] if self.founders.contains(k) => None,' ''
 plant "a voice's evicted first room key still speaks as the voice (0.5.1, review-48 r120)" src/seat.rs '                    && founding(**g)
-                    && is_self_kind(kind_of(law, &get, &Obj::Row(g.id().clone())))' '                    && founding(**g)
-                    && kind_of(law, &get, &Obj::Row(g.id().clone())) == Some(CommunityKind::SelfRoster)'
+                    && is_self_kind(kind_of(law, get, &Obj::Row(g.id().clone())))' '                    && founding(**g)
+                    && kind_of(law, get, &Obj::Row(g.id().clone())) == Some(CommunityKind::SelfRoster)'
 plant "a voice re-seats its evicted room key (0.5.2, ruled 2026-11-30)" src/seat.rs '&& q.scope().is_some_and(|s| voice || fin(s.as_ref()))' '&& q.scope().is_some_and(|s| fin(s.as_ref()))'
 plant "an agent's voice adds a room key (0.5.2, ruled 2026-11-30)" src/seat.rs '    row_of(by, obj).is_some_and(|g| agent_voice_founding(law, g))' '    row_of(by, obj).is_some_and(|g| agent_voice_founding(law, g) && false)'
 plant "an agent's voice is a voice in a count (0.5.5, ruled 2026-11-30)" src/seat.rs '        } else if agent_voice_founding(law, q) {' '        } else if false && agent_voice_founding(law, q) {'
@@ -617,7 +652,13 @@ plant "a quorum's number read from the row's need"       src/seat.rs 'RoomProtoc
 plant "a weighted protocol reads the row's weights"      src/seat.rs '        weights: Some(rec),
         no_self_removal' '        weights: None,
         no_self_removal'
-plant "the protocol's body unread"                      src/seat.rs '    if counted != body {' '    if false {'
+plant "the protocol's body unread"                      src/seat.rs '    if Some(counted) != counted_body(p, law, spec, r) {
+        return Err(());
+    }
+    if family &&' '    if false {
+        return Err(());
+    }
+    if family &&'
 # retired with the open:self_admit cut (Eric, for 1.0; the sheet at a304b485): 'open:self_admit governs any act, not admissions alone' (the code it broke is gone)
 plant 'the order of changes read over the whole graph'  src/seat.rs 'let newest: Vec<&'"'"'a R> = am.iter().copied().filter(|q| !anc.iter().any(|a| a.contains(q.id()))).collect();' 'let newest: Vec<&'"'"'a R> = am.iter().copied().filter(|q| !am.iter().any(|x| x.id() != q.id() && p.past(q.id(), x.id()))).collect();'
 plant 'of disagreeing changes one in force'              src/seat.rs 'newest.iter().all(|q| stated(q) == one).then_some(first)' 'Some(first)'
@@ -629,8 +670,14 @@ plant 'an infrastructure quorum of one voice'           src/seat.rs 'RoomProtoco
 plant "an infrastructure record change counted as a community's" src/seat.rs '    if kind_of(law, get, &obj) == Some(CommunityKind::Infrastructure) {' '    if kind_of(law, get, &obj) == Some(CommunityKind::Infrastructure) && !r.scope().is_some_and(|s| s.as_ref() == "record") {'
 # retired with the open:self_admit cut (Eric, for 1.0; the sheet at a304b485): 'under open:self_admit a record change an admission' (the code it broke is gone)
 # retired with the open:self_admit cut (Eric, for 1.0; the sheet at a304b485): 'under open:self_admit a removal counted' (the code it broke is gone)
-plant "an act's body the row's"                          src/seat.rs 'if counted != body_of(get, (act, sc, kind), &obj) {' 'if false {'
-plant 'an infrastructure community counted over its members' src/seat.rs '        if counted != "founder" {' '        if counted != "founder" && counted != "member" {'
+plant "an act's body the row's"                          src/seat.rs '                    if Some(counted) != counted_body(p, law, spec, r) {' '                    if false {'
+plant 'an infrastructure community counted over its members' src/seat.rs '        if Some(counted) != counted_body(p, law, spec, r) {
+            return Err(());
+        }
+        // the founder removed' '        if Some(counted) != counted_body(p, law, spec, r) && counted != "member" {
+            return Err(());
+        }
+        // the founder removed'
 plant "an infrastructure community's M recomputed from the founders" src/seat.rs 'need: f.need };' 'need: f.infra.map_or(f.need, |_| Some(mem.len() / 2 + 1)) };'
 plant "an infrastructure founding word's N free"        src/seat.rs 'if core::ptr::eq(rec, founding) && founders_of(get, &obj) != n {' 'if false {'
 plant 'an infrastructure record not entrenched'          src/seat.rs '        if founding.protocol_entrenched() != Some(true) {' '        if false {'
@@ -700,11 +747,11 @@ plant "a resumed stub keeps its signatures"             src/held_view.rs '      
 plant "a foreign row made dirty"                        src/held.rs '            if !fx {' '            if true {'
 plant "the end's line not sibling-safe"              src/conferral.rs '|h| Ok(behind(h)? && !self.past.in_past(e.id(), h)?))?;' '|h| Ok(self.later(Some(h), e.head())? && !self.past.in_past(e.id(), h)?))?;'
 plant "is_founder read at the tips of everything held" src/seat.rs '    let Some(i) = g.idx(at) else { return false };
-    let anc: Vec<usize> = c.cs().iter().copied().filter(|&q| g.in_past(q, i)).collect();' '    let Some(i) = g.idx(at) else { return false };
+    let anc: Vec<usize> = in_past_of(g, c.cs().iter().copied(), i);' '    let Some(i) = g.idx(at) else { return false };
     if kind_of(law, &|x| g.idx(x).map(|j| g.row(j)), obj).is_some() {
         return Seats::new(c, law, spec, None).holders("founder", obj, None).contains(key);
     }
-    let anc: Vec<usize> = c.cs().iter().copied().filter(|&q| g.in_past(q, i)).collect();'
+    let anc: Vec<usize> = in_past_of(g, c.cs().iter().copied(), i);'
 plant "a one-seat affiliation's removal decides without a countersign" src/seat.rs 'if !needs_countersign(&pu, law, spec) {' 'if true {'
 plant "the acting seat countersigns its own act"     src/seat.rs 'signers(u).into_iter().filter(|k| !officer_key(&pp, &seats, k)).collect();' 'signers(u).into_iter().collect();'
 plant "the official read from the founding record"   src/seat.rs '    if vs.is_empty() {
@@ -715,7 +762,7 @@ plant "a body of two seats removes on one voice"     src/seat.rs '    pp.count(&
 plant "an agent's duty with no owner's signature"   src/seat.rs 'if on[j] && held[j] && (!member || (agent && !bound(oi, k))) {' 'if on[j] && held[j] && (!member || (agent && false && !bound(oi, k))) {'
 plant "two owners of an agent's key read as one"     src/seat.rs 'let one = ws.iter().all(|(w, _)| *w == ws[0].0);' 'let one = true;'
 plant "officer_from_founders: the deciding seats read as the members" src/seat.rs '    members_at_with(p, law, spec, obj, heads, OFFICER, None)' '    members_at_with(p, law, spec, obj, heads, "member", None)'
-plant "affiliation_body_members: an affiliation's protocol counted over its members" src/seat.rs '    } else if affiliation {' '    } else if false && affiliation {'
+plant "affiliation_body_members: an affiliation's protocol counted over its members" src/seat.rs '        CommunityKind::Affiliation => OFFICER,' '        CommunityKind::Affiliation => "member",'
 plant "no_officer_locks: an affiliation with no officer keeps its seats" src/seat.rs '        if !ended.is_empty() {' '        if false && !ended.is_empty() {'
 plant "lone_act_counted: any member's lone act concludes" src/seat.rs '        && members_at_with(p, law, spec, &obj, heads, duty, None).contains(r.signer())' '        && members_at_with(p, law, spec, &obj, heads, "member", None).contains(r.signer())'
 plant "lone_act_cosigned: a cosigned lone act concludes" src/seat.rs '        && signers(r).len() == 1' '        && !signers(r).is_empty()'
@@ -751,9 +798,11 @@ plant "self_release: a content's author reverses its takedown" src/seat.rs '    
 plant "target_any_room: a takedown of another room's content" src/seat.rs '            if r.family_param().is_none() || cr.room().or(cr.obj()).as_ref() != Some(&obj) {' '            if r.family_param().is_none() {'
 plant "target_any_room: a marker of a key not seated in the room" src/seat.rs '    if let Some(t) = key.as_ref().filter(|_| matches!(k, SeatKind::Quarantine | SeatKind::Slashing)) {' '    if let Some(t) = key.as_ref().filter(|_| false) {'
 plant "binding_on_carrier: a new binding revives an old conferral" src/seat.rs '                        g.idx(b).is_some_and(|bi| g.in_past(bi, oi))' '                        g.idx(b).is_some_and(|bi| carriers.iter().any(|&ci| g.in_past(bi, ci)))'
-plant "agent_by_seat_only: an agent admitted as a member needs no owner" src/seat.rs '.filter(|&&(_, k, sc)| sc.s() == AGENT || registered.contains(k))' '.filter(|&&(_, _k, sc)| sc.s() == AGENT)'
+plant "agent_by_seat_only: an agent admitted as a member needs no owner" src/seat.rs '    let mut out = registered_agents(law, rows);' '    let _ = rows;
+    let mut out = BTreeSet::new();'
 plant "a registered agent admitted as a member is counted in a count's base" src/seat.rs '    out.extend(registered_agents(law, p.rows()));' ''
-plant "the person map recognises an agent by its seat only (a registered agent admitted as a member speaks)" src/seat.rs '    agents.extend(registered_agents(law, rows.iter().copied()));' ''
+plant "the person map recognises an agent by its seat only (a registered agent admitted as a member speaks)" src/seat.rs '    let mut out = registered_agents(law, rows);' '    let _ = rows;
+    let mut out = BTreeSet::new();'
 plant "overseer_end_unread: an ex-overseer countersigns" src/seat.rs '|| !body.as_ref().is_some_and(|b| overseer_cut(g, rows.iter().copied(), ui, b, k))' '|| true'
 plant "countersign_against_member_only: a one-officer body appoints an officer alone" src/seat.rs '    !admission
 }' '    !admission && affiliation_removal(law, get, r)
@@ -815,12 +864,11 @@ plant "a row naming the removal as its head waits on it" src/content.rs 'if ends
 plant "a retraction is read in its own seat only"       src/content.rs 'out.extend(seat_answers(&sub, seat, past, &retracted, cuts));' 'let sr: BTreeMap<&R::Id, Option<R::Id>> = retracted.iter().filter(|(t, _)| sub.iter().any(|w| w.retracts() == Some(**t))).map(|(t, v)| (*t, v.clone())).collect(); out.extend(seat_answers(&sub, seat, past, &sr, cuts));'
 plant "an end with an end in its past still ends"       src/content.rs 'Ok(seated.then_some(Void::SeatEnded))' 'Ok(seated.then_some(Void::SeatEnded).filter(|_| false))'
 # a party a row names retracts it (CC 2.4.1.1 rule 2; conferral_content.py rule 11), through content::answers_named
-plant "a named party's retraction is not read"          src/content.rs 'Some(Ok(c)) if !c.any.contains(w.id()) => {' 'Some(Ok(c)) if false && !c.any.contains(w.id()) => {'
-plant "a co-member the row does not name retracts it"   src/content.rs '            || !x.subjects().iter().any(|n| n == s || (named.same_person)(n, s))
-' ''
-plant "only the key named retracts, not its party's"    src/content.rs '.any(|n| n == s || (named.same_person)(n, s))' '.any(|n| n == s)'
+plant "a named party's retraction is not read"          src/content.rs 'Some(Ok(c)) if !c.any.contains(w.id()) =>' 'Some(Ok(c)) if false && !c.any.contains(w.id()) =>'
+plant "a co-member the row does not name retracts it"   src/withdraws.rs '(who.not_affiliation)(s) && subjects.iter().any(|n| n == s || (who.same_person)(n, s))' '(who.not_affiliation)(s)'
+plant "only the key named retracts, not its party's"    src/withdraws.rs '.any(|n| n == s || (who.same_person)(n, s))' '.any(|n| n == s)'
 plant "an affiliation named retracts the row"           src/content.rs 'if !(seat.member)(s) && (named.not_affiliation)(s) && !scuts.contains_key(s) {' 'if !(seat.member)(s) && !scuts.contains_key(s) {'
-plant "a named party's cut retraction is read"          src/content.rs 'Some(Ok(c)) if !c.any.contains(w.id()) => {' 'Some(Ok(_)) => {'
+plant "a named party's cut retraction is read"          src/content.rs 'Some(Ok(c)) if !c.any.contains(w.id()) =>' 'Some(Ok(_)) =>'
 plant "a stranger removes a named party's key"          src/content.rs 'let mine = |k: &R::Key| k == s || (named.same_person)(k, s);' 'let mine = |_: &R::Key| true;'
 plant "an evicted key of the named party retracts"      src/content.rs 'let mine = |k: &R::Key| k == s || (named.same_person)(k, s);' 'let mine = |k: &R::Key| k == s;'
 plant "an affiliation's record is a plain community's"  src/seat.rs 'if kind == CommunityKind::Community && g.declared_cohort().is_some_and(|c| c.as_ref() == "affiliations") {' 'if false {'
@@ -885,15 +933,30 @@ plant "the root: a join naming a void predecessor blocked (join_void_prev_blocks
 plant "the root: a join naming a reader-void predecessor blocked" src/root.rs 'b.prev().len() < 2 && b.prev().iter().any(|p| out.contains(p))' 'b.prev().iter().any(|p| out.contains(p))'
 plant "the root: the reader's line unread" src/root.rs 'if !rv.contains(a) && !self.contested(&rest).contains(a) {' 'if true {'
 plant "the root: a rotation outlives the seat" src/root.rs '*n == k && rotates' '*n == k && rotates && false'
+plant "the root: a signed rotation read as a removal (0.5.1, by key)" src/root.rs '            && !self.rotates_holder(b, k)
+' ''
+plant "the root: the fold's common holders by key" src/root.rs 'bs.iter().all(|c| c.holders().iter().any(|j| Self::find_in(&idn, j) == h))' 'h == h && bs.iter().all(|c| c.holders().contains(k))'
+plant "the root: a rotated key outlives a real removal" src/root.rs 'srot.as_ref().is_none_or(|old| {' 'srot.as_ref().filter(|_| false).is_none_or(|old| {'
+plant "the root: a rotation's shape unread" src/root.rs '.filter(|r| self.rotation_shaped(b, *r))' '.filter(|r| true || self.rotation_shaped(b, *r))'
+plant "the root: grants counted by key" src/root.rs '        let idn = self.holder_ident(tips);
+        let hs: BTreeSet<B::Key>' '        let idn: BTreeMap<B::Key, B::Key> = BTreeMap::new();
+        let _ = tips;
+        let hs: BTreeSet<B::Key>'
+plant "the root: two rotations of one holder give no double signer" src/root.rs 'if ob == oc && nb != nc && self.siblings(b, c) {' 'if false && ob == oc && nb != nc && self.siblings(b, c) {'
+plant "the root: a double signer has its say at its unjoined tips" src/root.rs '                    .count()
+                    >= 2' '                    .count()
+                    >= usize::MAX'
+plant "the root: a double signer halts only under a key in force" src/root.rs 'if !held.contains(h.signer()) && !self.double_signer_key(h.signer(), &hs, &held, rd) {' 'if !held.contains(h.signer()) {'
+plant "the root: a rotating holder's own consent dropped with its say" src/root.rs '                    cons.insert(old.clone());' '                    let _ = old;'
 plant "the root: the join's prev unread" src/root.rs 'if first.map(|q| q.id()) != Some(&b.prev()[0]) {' 'if false {'
 plant "the root: a join revives a retired key" src/root.rs 'let gone = if prevs.len() >= 2 { self.retired(prevs) } else { BTreeSet::new() };' 'let gone: BTreeSet<B::Key> = BTreeSet::new();'
-plant "the root: a grant resolves without the in-force count" src/root.rs 'if 2 * voices <= held.len() {' 'if false {'
+plant "the root: a grant resolves without the in-force count" src/root.rs 'if !self.majority(&voices, &held, &hs) {' 'if false {'
 plant "the root: a grant's cosignatures unread" src/root.rs '            if r.cosigns() == Some(gid) {' '            if false && r.cosigns() == Some(gid) {'
 plant "the root: a double signer a voice on both siblings (rule 6)" src/root.rs 'self.voices(b).iter().map(|k| self.owner_opt(k, at)).filter(|k| oc.contains(k)).collect();' 'Vec::new();'
-plant "the root: a double signer a voice for a grant at that head" src/root.rs 'self.grant_voices(gid).into_iter().filter(|k| held.contains(k) && !ns.contains(&self.owner(k))).count();' 'self.grant_voices(gid).into_iter().filter(|k| held.contains(k) || ns.is_empty() && false).count();'
+plant "the root: a double signer a voice for a grant at that head" src/root.rs 'self.grant_voices(gid).into_iter().filter(|k| held.contains(k) && !ns.contains(&self.owner(k))).collect();' 'self.grant_voices(gid).into_iter().filter(|k| held.contains(k) || ns.is_empty() && false).collect();'
 plant "the root: a double signer a voice for settling (only on the successors it signed)" src/root.rs 'let d = ds.get(&p).unwrap_or(&none);' 'let d = if bs.iter().any(|c| self.siblings(b, c) && (self.cuts_kept(b, c) || self.cuts_kept(c, b))) { ds.get(&p).unwrap_or(&none) } else { &none };'
-plant "the root: a double signer's halt suppressed" src/root.rs 'if !self.live(self.fold(&hs).0).contains(h.signer()) {' 'if !self.live(self.fold(&hs).0).contains(h.signer()) || self.no_say(rd).contains(&self.owner(h.signer())) {'
-plant "the root: the double signer's mark carried to later heads" src/root.rs '.filter(|(p, _)| p.is_subset(&hs))' '.filter(|(p, _)| !p.is_empty() || p.is_subset(&hs))'
+plant "the root: a double signer's halt suppressed" src/root.rs 'if !held.contains(h.signer()) && !self.double_signer_key(h.signer(), &hs, &held, rd) {' 'if !held.contains(h.signer()) && !self.double_signer_key(h.signer(), &hs, &held, rd) || self.no_say(rd).contains(&self.owner(h.signer())) {'
+plant "the root: the double signer's mark carried to later heads" src/root.rs '.filter(|(p, _)| at(p))' '.filter(|(p, _)| !p.is_empty() || at(p))'
 plant "the root: rule 5 unread" src/root.rs '        out.extend(dep);' '        let _ = dep;'
 plant "the root: a recovery behind its holder's head concludes" src/root.rs 'if behind_head {' 'if false {'
 plant "an explicit acknowledgement reads no S'' over its own past" src/seat.rs 'let explicit = if ar.seat_kind() == SeatKind::Ack { ar.room() } else { None };' 'let explicit: Option<ObjOf<R>> = None;'
@@ -912,13 +975,13 @@ plant "the root: differing charters fold" src/root.rs '        if charters.len()
 plant "the root: the fold unguarded" src/root.rs 'self.removals(t2, k, field).iter().all(|r| a.as_ref().is_some_and(|a| self.in_past(r, a)))' 'true'
 plant "the root: the anchor unread" src/root.rs 'rd.anchor.as_ref().filter(|a| firsts.contains(a))' 'firsts.first().copied()'
 plant "the root: two thumbprint matches pick one" src/root.rs '(m.len() == 1).then(|| m[0].clone())' 'm.first().map(|x| (*x).clone())'
-plant "the root: who else signs unread" src/root.rs '|| self.join_signers(b).iter().all(|(_, ks)| ks.iter().any(|k| voices.contains(k))))' '|| true)'
+plant "the root: who else signs unread" src/root.rs '|| self.join_signers(b).iter().all(|(_, ks)| ks.iter().any(|k| cv.contains(k))))' '|| true)'
 plant "the root: a retired or left key re-seated" src/root.rs 'if b.holders().iter().any(|k| retired.contains(k) || left.contains(k)) {' 'if false {'
 plant "the root: a commitment spent on a branch" src/root.rs 'if b.recovery().iter().any(|(_, c)| spent.contains(c)) {' 'if false {'
 plant "the root: behind read as any past" src/root.rs '&& self.behind(b, x)' '&& self.in_past(&b.prev()[0], x.id())'
 plant "the root: owners from every held row (r116 K2)" src/root.rs 'if !ids.contains(i) || self.counted(i).is_err() {' 'if false {'
 plant "the root: a settler read as adding its sibling's holders" src/root.rs '}) && (self.bounded_settler(b)' '}) && (false'
-plant "the root: an unsigned rotation leaves a key (K5)" src/root.rs 'b.rotates().filter(|(old, _)| self.voices(b).contains(*old))' 'b.rotates()'
+plant "the root: an unsigned rotation leaves a key (K5)" src/root.rs '.filter(|(old, _)| voices.contains(*old))' '.filter(|(old, _)| voices.contains(*old) || true)'
 plant "the root: a detail given as the name" src/root.rs 'self.counted_raw(i).map_err(|why| detail_of(why).unwrap_or(why))' 'self.counted_raw(i)'
 plant "the root: in force global" src/root.rs 'held.iter().filter(|i| accepted.contains(*i)).cloned().collect();' 'held.iter().cloned().collect();'
 plant "the root: a grant's charter unread" src/root.rs 'self.b(n).is_none_or(|b| !b.duties().contains(g.duty()))' 'false'
@@ -944,7 +1007,7 @@ plant "a roster merge asks each key's acceptance" src/seat.rs '            if o.
 plant "merge: a void tip read (r76 MG6)" src/seat.rs 'if tips.iter().any(|&t| void.contains(g.row(t).id())) {' 'if tips.iter().any(|&t| void.contains(g.row(t).id()) && false) {'
 plant "merge: the tip's departed founders by the seat's own leaving only (drift)" src/seat.rs 'for k in count_left(&ps, law, &obj, "founder") {' 'for k in left_in_past(&ps, &obj, "founder") {'
 plant "left_in_past: a scopeless withdrawal of a role seat unread" src/seat.rs '&& seat_scopes(t, w.signer(), false).iter().any(|s| s.s() == scope);' '&& seat_scopes(t, w.signer(), false).iter().any(|s| s.s() == scope) && false;'
-plant "consent: a grant's classes unread" src/consent.rs '            .filter(|g| covers(g.classes(), class))' '            .filter(|_| true)'
+plant "consent: a grant's classes unread" src/consent.rs '            .filter(|g| for_node(*g, p, node) && covers(g.classes(), class))' '            .filter(|g| for_node(*g, p, node))'
 plant "consent: a class entry covers by raw prefix, colon or not" src/consent.rs '        if e.ends_with(":") {' '        if true {'
 plant "consent: a grant whose classes are no sorted set concludes" src/consent.rs '        Kind::Grant => well_formed(r),' '        Kind::Grant => true,'
 plant "consent: the key view unread" src/consent.rs '    rd.counts(r.id(), r.signer())' '    rd.counts(r.id(), r.signer()) || true'
@@ -952,8 +1015,8 @@ plant "consent: the key view asked about the peer's key" src/consent.rs '    rd.
 plant "consent: a federation grant with an unannounced party placed" src/consent.rs '                && placed(c, i, rd)' '                && (placed(c, i, rd) || true)'
 plant "consent: an announcement counted without the key view" src/consent.rs 'c.g.in_past(a, g) && rd.counts(q.id(), k)' 'c.g.in_past(a, g)'
 plant "consent: a grant not in the reading row's past read" src/consent.rs '                && at.is_none_or(|a| upto(c, i, a))' '                && at.is_none_or(|_| true)'
-plant "consent: the signer's other device no withdrawer" src/consent.rs '        if person_stands(c, w, k, p, rd) {' '        if person_stands(c, w, k, p, rd) && false {'
-plant "consent: the peer no withdrawer" src/consent.rs '    if gr.peer() == Some(k) {' '    if false && gr.peer() == Some(k) {'
+plant "consent: the signer's other device no withdrawer" src/consent.rs '&& person_stands(c, w, b, p, rd))' '&& person_stands(c, w, b, p, rd) && false)'
+plant "consent: the peer no withdrawer" src/consent.rs 'self.0.peer().map(core::slice::from_ref).unwrap_or(&[])' '&[]'
 plant "consent: a node the grant is for no withdrawer" src/consent.rs '&& rd.person(&o, wr.id(), false) == pg && uncut(c, w, k, &o, rd) {' '&& rd.person(&o, wr.id(), false) == pg && uncut(c, w, k, &o, rd) && false {'
 plant "consent: the owner no withdrawer" src/consent.rs '&& rd.person(&o, wr.id(), false) == pw && uncut(c, w, gr.signer(), &o, rd) {' '&& rd.person(&o, wr.id(), false) == pw && uncut(c, w, gr.signer(), &o, rd) && false {'
 plant "consent: an ownership's end does not cut a concurrent withdrawal" src/consent.rs '    uncut_by(c, w, ownership_ends(c, node, owner, rd))' '    let _ = ownership_ends(c, node, owner, rd); true'
@@ -1044,7 +1107,7 @@ plant "seat: the old key a cited rotation claims to succeed a voice (disputed_ke
 plant "seat: finality's clean test reads the row's own signers only (clean_signers_only)" src/seat.rs '    let voices = voices(r, &p);' '    let voices = signers(r);'
 plant "seat: a roster act over any object read as the self roster's (roster_end_any_object)" src/seat.rs 'if kind_of(law, &|i| by.get(i).copied(), &obj) != Some(CommunityKind::SelfRoster) {' 'if false && kind_of(law, &|i| by.get(i).copied(), &obj) != Some(CommunityKind::SelfRoster) {'
 plant "seat: a withdrawal of the act in a receipt's past left clean" src/seat.rs '|| g.row(x).target() == Some(r.id()))' '|| (g.row(x).target() == Some(r.id()) && false))'
-plant "seat: the one owner reading ignores a re-binding" src/seat.rs '&& self.has(r, "owner") && !rebound(&r.offer)).map(|r| &r.k),' '&& self.has(r, "owner")).map(|r| &r.k),'
+plant "seat: the one owner reading ignores a re-binding" src/seat.rs '&& self.has(r, "owner") && !rebound(&r.offer))' '&& self.has(r, "owner"))'
 plant "an affiliation's edge is a duty conferral"      src/trust_rows.rs 'if kind_of(seats.law(), &get, src) == Some(CommunityKind::Affiliation) {' 'if false {'
 plant "a dissolved authority's edges are walked"       src/trust_rows.rs 'if matches!(e.src, Obj::Row(_)) && seats.dissolved(&e.src) {' 'if false {'
 plant "a dissolved authority's licence is live"        src/trust_rows.rs 'if is_community(seats, &auth) && seats.dissolved(&auth) {' 'if false {'
@@ -1128,7 +1191,7 @@ plant "a targeted row names keys off the roster"        src/audience.rs 'if !r.n
 plant "the producer of a targeted row held to named_within" src/audience.rs '!party(k) || within.contains(k)' 'within.contains(k)'
 plant "the producer written as its person held to named_within" src/audience.rs 'producer.as_ref() != Some(k)' 'true'
 plant "a seat row's own keys held to named_within"      src/audience.rs 'within.contains(k) || seats.contains(&k)' 'within.contains(k)'
-plant "named_within read on the current roster"       src/audience.rs 'let within = (joins.at_head)(room, r.id());' 'let within = members.clone();'
+plant "named_within read on the current roster"       src/audience.rs 'let within = match (joins.at_head)(room, r.id()) {' 'let within = match Ok::<_, Wait<R::Id>>(members.clone()) {'
 plant "a seat row over another object seats"          src/audience.rs 'r.seat_act().is_some() && r.obj().is_some() && r.obj() == r.room()' 'r.seat_act().is_some()'
 plant "a self row carried by another's row (c.3)"      src/audience.rs '    if !same_person(person, d.signer(), r.signer()) {' '    if false && !same_person(person, d.signer(), r.signer()) {'
 plant "a key outside the row's audience carries"      src/audience.rs '|| !ar.holds(d.signer())' ''
@@ -1293,10 +1356,154 @@ plant "finality's t read from the row's stated word" src/seat.rs '    let fs = p
 # the rescue (the head rules, ruled 2026-11-30; check_count_heads.py's rescue_unread, rescue_by_merge)
 plant "a row built on a void change is never rescued" src/seat.rs 'built_closure(g, &acts, &tv, &rescued)' 'built_closure(g, &acts, &tv, &|_| false)'
 plant "a voice of a self-forked change rescues" src/seat.rs '.any(|k| !forked_voices.contains(&k) && forks.iter().all(|&f| !both_sides(&k, f, b)))' '.any(|k| forks.iter().all(|&f| !both_sides(&k, f, b)))'
+# the owner lane (kernel 0.6, lane A; check_owner_lane.py's plants)
+plant "several binding rows of one owner: the least id alone" src/seat.rs '    binding_of(c, law, spec, node, None, &|_, _| true).filter(|x| !x.1.is_empty())' '    binding_of(c, law, spec, node, None, &|_, _| true).filter(|x| !x.1.is_empty()).map(|(k, ids)| (k, ids.into_iter().take(1).collect()))'
+plant "an owner's conferral matched by equal scopes only" src/seat.rs '.filter(|r| r.k == *caller && r.obj == o && covers(r.scope.as_ref(), scope))' '.filter(|r| r.k == *caller && r.obj == o && r.scope.as_ref() == scope)'
+plant "an owner's delegation to its own key confers" src/seat.rs '    if owner == *caller {
+        return None;
+    }' '    if false {
+        return None;
+    }'
+plant "members at a row read at the row, not its head" src/seat.rs 'let heads: Vec<R::Id> = g.row(i).head().to_vec();' 'let heads: Vec<R::Id> = alloc::vec![row.clone()];'
+plant "members at a row take the member seats only" src/seat.rs '    out.extend(members_at(&past, law, spec, room, &heads, AGENT));' '    let _ = AGENT;'
+plant "members at a row take node seats in any community" src/seat.rs '    if kind_of(law, &|x: &R::Id| g.idx(x).map(|j| g.row(j)), room) == Some(CommunityKind::Infrastructure) {' '    if true {'
+plant "a conferral naming no under stands on nothing" src/seat.rs '} else if let Some(hit) = authored_under(law, spec, &by, &held, o) {' '} else if let Some(hit) = authored_under(law, spec, &by, &held, o).filter(|_| false) {'
+plant "live holders read no revocation" src/seat.rs '    let mut hs = Seats::new(c, law, spec, None).holders(s, o, None);
+    hs.retain(|k| !crate::key_end::revoked_at(c, k, None));' '    let mut hs = Seats::new(c, law, spec, None).holders(s, o, None);
+    hs.retain(|_| true);'
+plant "a key record in force past its own key revocation" src/key_end.rs ' && revoked_from(c, x.key).is_none_or(|a| now < a)' ''
+plant "the greatest end read as the least" src/key_end.rs 'best = Some(best.map_or(u, |b| b.max(u)));' 'best = Some(best.map_or(u, |b| b.min(u)));'
+# who may withdraw a row (0.6; check_withdraws.py): the one reading
+plant "withdraws: a stranger's withdrawal is admitted"   src/withdraws.rs 'if (who.same_author)(target.signer(), s) {' 'if true {'
+plant "withdraws: a cosigned row is withdrawn by a lone key" src/withdraws.rs '    if target.cosigned() {' '    if false {'
+plant "withdraws: the kept list bars nothing"            src/withdraws.rs 'let kept = (who.kept)(target.id());' 'let kept = false;'
+plant "withdraws: a proxy while two bindings compete"    src/withdraws.rs '.filter(|n| !(who.competing)(*n))' '.filter(|_| true)'
+plant "withdraws: a delegation outside the past counts"  src/withdraws.rs '            Ok(b) => b,' '            Ok(_) => true,'
+plant "withdraws: a past that cannot tell reads as none" src/withdraws.rs 'note_wait(&mut wait, i);' 'let _ = i;'
+plant "withdraws: an affiliation's key withdraws"        src/withdraws.rs 'if (who.not_affiliation)(s) && subjects' 'if subjects'
+plant "withdraws: a delegate of an affiliation acts"     src/withdraws.rs '.filter(|n| (who.not_affiliation)(*n))' '.filter(|_| true)'
+plant "consent: an owner's grant for one machine moves every node" src/consent.rs 'p == node || g.for_key().is_none_or(|f| f == node)' 'true'
+plant "content: a retraction's admitting rule unrecorded" src/content.rs 'admitted: Some(*r) });' 'admitted: None });'
+plant "withdraws: a competing binding admits the proxy"  src/withdraws.rs '.filter(|n| !(who.competing)(*n))' '.filter(|n| (who.competing)(*n))'
+plant "withdraws: owner-binding recovery read for any row" src/withdraws.rs '    if target.owner_binding() {' '    if true {'
+plant "consent: a steward's grant counts unnamed"        src/consent.rs '.filter(|g| g.for_key() == Some(node))' '.filter(|_| true)'
+plant "consent: a steward's grant bounds nothing"        src/consent.rs 'if sg.iter().any(|g| !covers(g.classes(), class)) {' 'if false {'
+plant "consent: no steward"                              src/consent.rs '.filter(|s| s != node && Some(s) != owner.as_ref())' '.filter(|_| false)'
+plant "withdraws: rule 5 reaches a node's rows"          src/withdraws.rs 'if let (true, Some(h)) = (target.agent(), w.head()) {' 'if let (_, Some(h)) = (target.agent(), w.head()) {'
+plant "withdraws: rule 5 ignores the binding in the target's past" src/withdraws.rs 'match p.in_past(h, target.id()) {' 'match Ok::<bool, R::Id>(true) {'
+plant "withdraws: rule 5 admits where the head names another row" src/withdraws.rs 'if o == *s && rows.contains(h) {' 'if o == *s {'
+plant "withdraws: rule 5 admits any signer"             src/withdraws.rs 'if o == *s && rows.contains(h) {' 'if rows.contains(h) {'
+# admission of a member, the owner a person, a resignation's target (kernel 0.6, lane C; check_admission.py's plants)
+plant "a widening seats a key with no acceptance of a proposal" src/seat.rs 'if !widening || r.merge() || r.landing().is_some() || r.bundle().is_some() {' 'if true {'
+plant "a widening at its proposal's end is before it" src/seat.rs '(Some(e), Some(w)) if w.asserted().is_none_or(|t| t >= e) => return Err(Refusal::ProposalExpired),' '(Some(e), Some(w)) if w.asserted().is_none_or(|t| t > e) => return Err(Refusal::ProposalExpired),'
+plant "a spent acceptance admits again" src/seat.rs '&& q.names().contains(a.id())
+    });
+    if spent {' '&& false
+    });
+    if spent {'
+plant "a proposal's emitter is not asked to be a member" src/seat.rs '    if !vouched {' '    if false {'
+plant "a proposal naming nobody admits" src/seat.rs 'if pr.to() != core::slice::from_ref(k) {' 'if pr.to().iter().any(|x| x != k) {'
+plant "a decline of the proposal is unread" src/seat.rs 'if replied(SeatKind::Decline) {' 'if false {'
+plant "a withdrawn proposal still admits" src/seat.rs 'q.seat_kind() == SeatKind::Withdraw && q.target() == Some(pid) && q.signer() == pr.signer()' 'false'
+plant "the owner reading ignores person-ness" src/seat.rs 'or_insert_with(|| self.owner_qualifies(&r.k))' 'or_insert_with(|| true)'
+plant "the owner reading is not gated by the registration held in the set" src/seat.rs '    if owner_is_person(law, rows, owner) {
+        return true;
+    }' '    if owner_is_person(law, rows, owner) || true {
+        return true;
+    }'
+plant "k06-owner-person: the founding of a person's self roster is no owner registration" src/seat.rs '|| (q.conf() == Some(Conf::Own)
+                    && q.to().contains(owner)' '|| (false
+                    && q.to().contains(owner)'
+plant "k06-owner-person: a voice founding read as a user registration" src/seat.rs '                    && q.scope().is_some_and(|s| s.as_ref() == "self")
+                    && self_founding(law, q))' '                    && self_founding(law, q))'
+plant "an agent's room key owns" src/seat.rs '    if registered_agents(law, rows.iter().copied()).contains(owner) {' '    if false {'
+plant "an ended room key owns" src/seat.rs 'voice_holds(&obj, sc.as_ref(), owner)' '{ let _ = (&voice_holds, sc); g.to().contains(owner) }'
+plant "a room key owns by no voice seat (the room-key reading dropped)" src/seat.rs '            && kind_of(law, get, &obj) == Some(CommunityKind::Voice)' '            && kind_of(law, get, &obj) != Some(CommunityKind::Voice)'
+plant "the agent duty seat's owner need not be a person" src/seat.rs 'if sc.s() == "owner" && owner_qualifies_in(law, &all_rows, &get_row, &voice_holds, k2) {' 'if sc.s() == "owner" && (true || owner_qualifies_in(law, &all_rows, &get_row, &voice_holds, k2)) {'
+plant "two concurrent widenings spending one acceptance both seat" src/seat.rs '        stale.extend(pairs.iter().flat_map(|&(i, j)| [i, j]));' '        let _ = &pairs;'
+plant "an owner may itself be steward-bound" src/seat.rs '    registered && !bound' '    registered'
+plant "a resignation concludes where no stay stands at its head" src/seat.rs '    stands && !resigned_stays(by, &|a, b| p.past(a, b), r).is_empty()' '    !resigned_stays(by, &|a, b| p.past(a, b), r).is_empty()'
+plant "a resignation ends no stay" src/seat.rs 'for t in resigned_stays(&by, &in_past, r) {' 'for t in resigned_stays(&by, &in_past, r).into_iter().take(0) {'
+plant "a family under founder_only counts its members" src/seat.rs '            if founder_only {' '            if false {'
 plant_run "a conformance run that never reports"          tests/trust.rs 'report("trust walk, TrustSet.lean worked world", n, 0);' 'let _ = ("trust walk, TrustSet.lean worked world", n, 0);'
+# a seat's pinned binding and a revocation's bound (0.6, lane E; check_route_row.py's rebind_must_bind, check_root.py's
+# REBIND_PLANTS, bound_any, first_bound_read)
+plant "route: a re-bind pin is read as a binding of the key" src/route.rs 'Some(r) if rebind || binds(*r, key) =>' 'Some(r) if binds(*r, key) =>'
+plant "root: a re-bind counted at a bundle off the reader's line" src/root.rs 'if !hs.iter().all(|h| h == rebind_head || self.past(h).contains(rebind_head)) {' 'if false {'
+plant "root: a re-bind counted with no majority of its head's holders" src/root.rs 'if !self.counted_over(signers, core::slice::from_ref(rebind_head)) {' 'if false {'
+plant "root: a re-bind stands over a later bundle naming new keys" src/root.rs '.all(|x| x.seats().contains(seat) && !renames(x.id()))' '.all(|x| x.seats().contains(seat))'
+plant "root: a re-bind ended by a later bundle that drops the seat unread" src/root.rs '.all(|x| x.seats().contains(seat) && !renames(x.id()))' '.all(|x| !renames(x.id()))'
+plant "root: concurrent re-binds, the least tip wins" src/root.rs 'if let Some(w) = (0..n).find(|&c| all_before(c)) {' 'if let Some(w) = (0..n).find(|&c| (0..n).all(|o| o == c || !behind[c][o])) {'
+plant "root: concurrent re-binds, the cited binding over an earlier re-bind" src/root.rs 'let before: Vec<usize> = (0..n).filter(|&c| all_after(c)).collect();' 'let before: Vec<usize> = Vec::new();'
+plant "root: a partly contested chain, a re-bind in one other's past stands (the old loop)" src/root.rs 'let all_after = |c: usize| (0..n).all(|o| o == c || behind[c][o]);' 'let all_after = |c: usize| (0..n).any(|o| o != c && behind[c][o]);'
+plant "root: a bound is the newest of a key's bounds, not the minimum" src/root.rs '!bounds.iter().all(|x| self.by.contains_key(*x)' '!bounds.iter().any(|x| self.by.contains_key(*x)'
+plant "root: a bound unmakes the first bundle" src/root.rs 'let first = b.prev().is_empty();' 'let first = false;'
+# a room key's person (0.6, lane G): a voice's roster of room keys is not a self kind, so no room key maps to its voice
+plant "persons: a room key maps to no person"            src/seat.rs 'matches!(k, Some(CommunityKind::SelfRoster) | Some(CommunityKind::Voice))' 'matches!(k, Some(CommunityKind::SelfRoster))'
+# the two planes (CC 5.4.3; tests/planes.rs)
+# what a node does with a row for a party, what it read, standing between two keys (0.6; check_copy.py; tests/copy.rs)
+plant "copy: a lapsed row is routed on" src/copy.rs '    if (rd.lapsed)(id) {' '    if false {'
+plant "copy: one takedown is named" src/copy.rs 'Reason::TakenDown(tds.into_iter().collect())' 'Reason::TakenDown(tds.into_iter().take(1).collect())'
+plant "copy: a row that names an unheld row is not parked" src/copy.rs '    if let Some(w) = (rd.lacks)(row) {' '    if let Some(w) = None::<Wait<R::Id>> {'
+plant "copy: a stranger link gets what the audience holds" src/copy.rs 'aud.holds(p) && stranger_carries(row, rd)' 'aud.holds(p)'
+plant "copy: a transit key that is not the route row's is attributed" src/copy.rs 'link.attributed.as_ref() == Some(p) && link.key_matches_row' 'link.attributed.as_ref() == Some(p)'
+plant "copy: a link attributed to another key is the peer's" src/copy.rs 'link.attributed.as_ref() == Some(p) && link.key_matches_row' 'link.attributed.is_some() && link.key_matches_row'
+plant "copy: a replication-class row moves with no grant" src/copy.rs 'Sending::NotGranted => return Route::Discard(Reason::NoConsent),' 'Sending::NotGranted => {}'
+plant "copy: the plane is asked of a small row" src/copy.rs 'planes::plane(row.family(), link.whole_size, link.shaping)' 'planes::plane(row.family(), 0, link.shaping)'
+plant "copy: a large file is refused on an offering link" src/copy.rs 'planes::plane(row.family(), link.whole_size, link.shaping)' 'planes::plane(row.family(), link.whole_size, LinkShaping::ShapedOnly { frame_limit: 0 })'
+plant "copy: the bytes asked for are offered as the row" src/copy.rs 'if link.wants == Want::Bytes &&' 'if link.wants == Want::Row &&'
+plant "copy: the bytes of any row are served" src/copy.rs 'link.wants == Want::Bytes && planes::file_family(row.family())' 'link.wants == Want::Bytes'
+plant "copy: a peer's owner is not read" src/copy.rs 'audience::receives(&aud, p, &person, owner_of(p).as_ref())' 'audience::receives(&aud, p, &person, None)'
+plant "copy: a stranger's commons row is bound" src/copy.rs 'matches!(aud, Audience::Keys(_)) || (rd.required)(row)' 'true'
+plant "copy: a trusted signer's commons row is evictable" src/copy.rs '(rd.trusted)(row.signer()) || (rd.named_by_trusted)(row.id())' '(rd.named_by_trusted)(row.id())'
+plant "copy: a required row outside the audience is discarded" src/copy.rs 'owner_of(rd.me).as_ref()) || (rd.required)(row) {' 'owner_of(rd.me).as_ref()) {'
+plant "copy: a head not held is read as no members" src/copy.rs '(rd.joins.at_head)(a, b).inspect_err(|w| rid(&w.0))' '(rd.joins.at_head)(a, b).or_else(|_| Ok(BTreeSet::new()))'
+plant "copy: an unsettled takedown is a verdict" src/copy.rs 'match (rd.takedown_settled)(t) {' 'match Ok::<bool, Wait<R::Id>>(true) {'
+plant "audience: a head not held is no members" src/audience.rs 'Err(w) => return Placed::Wait(w),' 'Err(_) => BTreeSet::new(),'
+plant "copy: a key revocation is no stranger row" src/copy.rs '    "key:revocation",' '    "key:revocation_",'
+plant "copy: the rows a row names are not read" src/copy.rs 'row.names().iter().for_each(rid);' 'let _ = rid;'
+plant "copy: the node's own key is not read" src/copy.rs '    rkey(rd.me);' '    let _ = rd.me;'
+plant "copy: no room is shared" src/copy.rs 'rooms.iter().filter(|r| both(r))' 'rooms.iter().filter(|_| false)'
+plant "copy: one member of the room is enough" src/copy.rs 'on(a) && on(b)' 'on(a) || on(b)'
+plant "copy: the second key's rooms are not read" src/copy.rs 'rooms.extend((t.rooms_of)(b));' 'let _ = b;'
+plant "copy: a serve seat is no standing" src/copy.rs '.filter_map(|k| (t.seat_of)(k))' '.filter_map(|_| None::<I>)'
+plant "copy: a conferral reads no offer" src/copy.rs '            reads.add_id(o.clone());' '            let _ = o;'
+plant "copy: a conferral reads no owner" src/copy.rs 'reads.add_key(x.owner.clone());' 'let _ = &x.owner;'
+plant "copy: one withdrawal is named" src/copy.rs 'by.insert(w.id().clone(), a.rule);' 'if by.is_empty() { by.insert(w.id().clone(), a.rule); }'
+plant "copy: a withdrawal that waits is none" src/copy.rs '(true, Some(i)) => Err(Wait(i)),' '(true, Some(_)) => Ok(None),'
+plant "planes: a file of exactly 64 KiB refused on a shaped-only link" src/planes.rs 'LinkShaping::ShapedOnly { .. } if whole_size > SHAPED_FILE_MAX_BYTES && file_family(family)' 'LinkShaping::ShapedOnly { .. } if whole_size >= SHAPED_FILE_MAX_BYTES && file_family(family)'
+plant "planes: chat between offering nodes rides the shaped link" src/planes.rs '|| bulk_family(family) {' '|| false {'
+plant "planes: a large file on a shaped-only link is let through" src/planes.rs 'LinkShaping::ShapedOnly { .. } if whole_size > SHAPED_FILE_MAX_BYTES && file_family(family)' 'LinkShaping::ShapedOnly { .. } if false && file_family(family)'
+plant "planes: a non-file row over the bound is the file's refusal" src/planes.rs 'LinkShaping::ShapedOnly { .. } if whole_size > SHAPED_FILE_MAX_BYTES && file_family(family)' 'LinkShaping::ShapedOnly { .. } if whole_size > SHAPED_FILE_MAX_BYTES'
+plant "planes: a row over Edge's frame limit is let through" src/planes.rs 'LinkShaping::ShapedOnly { frame_limit } if whole_size > frame_limit => Err(Refusal::ShapedFrameLimit),' 'LinkShaping::ShapedOnly { .. } if false => Err(Refusal::ShapedFrameLimit),'
+plant "planes: Edge's frame limit is a constant of the crate" src/planes.rs 'LinkShaping::ShapedOnly { frame_limit } if whole_size > frame_limit =>' 'LinkShaping::ShapedOnly { frame_limit: _ } if whole_size > 65_600 =>'
+plant "planes: no shaping agreed still picks a plane" src/planes.rs 'LinkShaping::None => Ok(Plane::Single),' 'LinkShaping::None => Ok(Plane::Row),'
+plant "planes: a stream's head is not bulk between offering nodes" src/planes.rs '"stream:head", "delivery_ack:{stream_id}"]' '"delivery_ack:{stream_id}"]'
+plant "planes: a prefix of a bulk family matches" src/planes.rs 'family == pat' 'family.starts_with(pat)'
+plant "copy: one side's grant alone is a contact" src/copy.rs '(Some(x), Some(y)) => BTreeSet::from([x, y]),' '(Some(x), _) => BTreeSet::from([x]),'
+plant "copy: a contact outranks nothing" src/copy.rs '    } else if !contact.is_empty() {' '    } else if false {'
 if [ "$n" -eq 1 ]; then
   echo "ciris-kernel plants: $caught of $total caught"
 else
   echo "ciris-kernel plants: $caught of $total caught (shard $k of $n; $seen plants in all)"
 fi
 [ $total -gt 0 ] && [ $caught -eq $total ]
+
+# 0.6 fix lane W (F2, F5, F10, F11)
+plant "withdraws: the owner's one picked row, not the set"   src/withdraws.rs 'if o == *s && rows.contains(h) {' 'if o == *s && rows.iter().next() == Some(h) {'
+plant "withdraws: a wait names the first row met, not the least" src/withdraws.rs '    if wait.as_ref().is_none_or(|w| i < *w) {' '    if wait.is_none() {'
+plant "content: a member's retraction of another seat's row"  src/content.rs '        if (seat.member)(x.signer()) {
+            note(&mut retracted, *t, 1);' '        if true {
+            note(&mut retracted, *t, 1);'
+plant "consent: replication_set reads no class (a fan-out of nothing)" src/consent.rs '            classes.into_iter().any(|cl| {' '            classes.into_iter().take(0).any(|cl| {'
+plant "consent: the evidence grant is the first steward's, not the least" src/consent.rs 'own.first().copied().or_else(|| stewards.into_iter().min())' 'own.first().copied().or_else(|| stewards.into_iter().next_back())'
+plant "k06-fix-s F3: a root-qualified query reads the least root only" src/seat.rs 'root.is_none_or(|x| r.roots.contains(x))' 'root.is_none_or(|x| r.root == *x)'
+plant "k06-fix-s F4: an owner's revocation at an instant ignores its revoked_after" src/seat.rs 'binding_of(c, law, spec, node, Some(*t), &|seats, id| seats.offer_covers(id, t))' 'binding_of(c, law, spec, node, None, &|seats, id| seats.offer_covers(id, t))'
+plant "k06-fix-s F7: the live roster keeps a key that revoked itself" src/seat.rs '    let mut hs = Seats::new(c, law, spec, None).roster(room);
+    hs.retain(|k| !crate::key_end::revoked_at(c, k, None));' '    let mut hs = Seats::new(c, law, spec, None).roster(room);
+    hs.retain(|_| true);'
+plant "k06-fix-s F7: the members at a row keep a key revoked in its past" src/seat.rs '    out.retain(|k| !gone.contains(k));' '    out.retain(|_| true);'
+plant "k06-fix-s F9: a deciding row of another group decides a contested pair" src/seat.rs '                        && g.row(m).obj() == o
+' '                        && (g.row(m).obj() == o || true)
+'
+plant "k06-fix-s F9: a contested deciding row decides" src/seat.rs '                        && !contested.contains(&m)' '                        && (!contested.contains(&m) || true)'

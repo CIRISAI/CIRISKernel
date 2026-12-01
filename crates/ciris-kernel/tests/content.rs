@@ -6,7 +6,8 @@
 //! row names (`subject_key_ids`).
 
 mod common;
-use ciris_kernel::content::{answers, answers_named, changed_named, Answer, ContentRow, Kind, Named, Seat, SeatAt};
+use ciris_kernel::content::{answers, answers_named, changed_named, Answer, ContentRow, Kind, Seat, SeatAt};
+use ciris_kernel::withdraws::Parties;
 use common::*;
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -155,11 +156,45 @@ fn same_person(a: &str, b: &str) -> bool {
     person_of(a).is_some() && person_of(a) == person_of(b)
 }
 
+fn no_key(_: &String) -> bool {
+    false
+}
+
+fn same_key(a: &String, b: &String) -> bool {
+    a == b
+}
+
+fn no_owners(_: &String, _: &String) -> Option<(String, std::collections::BTreeSet<String>)> {
+    None
+}
+
+fn no_delegate(_: &String, _: &String) -> Option<String> {
+    None
+}
+
+/// The parties the fixture's readings give: a named party by person, no proxy, no delegate, nothing kept
+fn parties<'a>(
+    party: &'a dyn Fn(&String) -> bool,
+    same: &'a dyn Fn(&String, &String) -> bool,
+) -> Parties<'a, String, String> {
+    Parties {
+        not_affiliation: party,
+        same_person: same,
+        same_author: &same_key,
+        proxy_live: &no_delegate,
+        delegate_live: &no_delegate,
+        owner_recovery: &no_delegate,
+        owner_at_head: &no_owners,
+        competing: &no_key,
+        kept: &no_key,
+    }
+}
+
 fn run(rows: &[&CRow], hidden: Option<&str>) -> BTreeMap<String, Answer<String>> {
     let seat = Seat { member: &|k: &String| k == "B" || k == "B2", counted: &|k: &String| k == "count" };
     let by: BTreeMap<&str, &CRow> = rows.iter().map(|r| (r.id.as_str(), *r)).collect();
     let (party, same) = (|k: &String| not_affiliation(k), |a: &String, b: &String| same_person(a, b));
-    let nm = Named { not_affiliation: &party, same_person: &same };
+    let nm = parties(&party, &same);
     answers_named(rows, &seat, &nm, &|a: &String, b: &String| in_past(&by, hidden, a, b))
 }
 
@@ -296,7 +331,7 @@ fn the_fold_by_arrival() {
     let fx = fixture("conferral_content_worlds.json");
     let seat = Seat { member: &|k: &String| k == "B" || k == "B2", counted: &|k: &String| k == "count" };
     let (party, same) = (|k: &String| not_affiliation(k), |a: &String, b: &String| same_person(a, b));
-    let nm = Named { not_affiliation: &party, same_person: &same };
+    let nm = parties(&party, &same);
     let (mut n, mut bad) = (0, 0);
     for (heads, w) in worlds(&fx) {
         let rows: Vec<CRow> = w.at("rows").arr().iter().map(row).collect();
@@ -425,4 +460,43 @@ fn a_past_that_cannot_tell() {
     assert!(undecided > 0, "no case left a row undecided");
     report("room content, one row not held (undecided, never a wrong bit)", n, bad);
     assert_eq!(bad, 0);
+}
+
+/// A retraction's answer names the rule that admitted it (CC 2.4.1.1: which rule, 0 to 4): the member's own is rule
+/// 1, a party the row names is rule 2, and a row with no retraction records none.
+#[test]
+fn a_retraction_records_the_rule_that_admitted_it() {
+    let mk = |id: &str, kind: Kind, signer: &str| CRow {
+        id: id.into(),
+        kind,
+        signer: signer.into(),
+        names: vec![],
+        head: if kind == Kind::Head { None } else { Some("H".into()) },
+        prev: vec![],
+        tips: vec![],
+        retracts: None,
+        extends: None,
+        seat: SeatAt::Admits,
+        room: None,
+        removes: None,
+        concludes: false,
+        subjects: vec![],
+    };
+    let mut m1 = mk("m1", Kind::Content, "B");
+    m1.subjects = vec!["S".into()];
+    let (m2, m3) = (mk("m2", Kind::Content, "B"), mk("m3", Kind::Content, "B"));
+    let (mut w1, mut w2) = (mk("w1", Kind::Content, "B2"), mk("w2", Kind::Content, "S2"));
+    w1.retracts = Some("m2".into());
+    w2.retracts = Some("m1".into());
+    let rows = [mk("H", Kind::Head, "B"), m1, m2, m3, w1, w2];
+    let list: Vec<&CRow> = rows.iter().collect();
+    let seat = Seat { member: &|k: &String| k == "B" || k == "B2", counted: &|k: &String| k == "count" };
+    let (party, same) = (|k: &String| not_affiliation(k), |a: &String, b: &String| same_person(a, b));
+    let nobody = |_: &String, _: &String| -> Result<bool, String> { Ok(false) };
+    let got = answers_named(&list, &seat, &parties(&party, &same), &nobody);
+    let admitted = |x: &str| match &got[x] {
+        Answer::Judged(j) => j.admitted,
+        Answer::Undecided(i) => panic!("{x} waits on {i}"),
+    };
+    assert_eq!((admitted("m1"), admitted("m2"), admitted("m3")), (Some(2), Some(1), None));
 }

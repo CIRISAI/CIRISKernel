@@ -54,6 +54,7 @@
 //!   rows, sealed by keys it lacks (the tier gives the current epoch's key only, CC 4.4.3.16). `full` acts only on
 //!   a kept stream, through its producer's own key grants within the catch-up bound: the caller's ([`history_of`]).
 
+use crate::Wait;
 use alloc::collections::{BTreeMap, BTreeSet};
 use alloc::vec::Vec;
 
@@ -267,13 +268,17 @@ impl Refusal {
 
 /// The answer for one row.
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub enum Placed<K> {
+pub enum Placed<I, K> {
     /// Placed, with its audience.
     Placed(Placement, Audience<K>),
     /// Refused.
     Refused(Refusal),
     /// The family's placement cell is not table data: the family pattern.
     Undecided(&'static str),
+    /// The placement waits: the members at the row's head cannot be read until the row `Wait` names is held
+    /// ([`Joins::at_head`]'s `Err`). Never a verdict: no refusal, and no audience, is concluded from a row not held;
+    /// hold the row and ask again when the named row arrives.
+    Wait(Wait<I>),
 }
 
 /// What a later member receives of the rows before its join (CC 2.1, CC 4.4.3.16).
@@ -302,8 +307,10 @@ pub struct Joins<'a, I, K> {
     /// audience; [`history_of`] reads it for a kept stream.
     pub history: &'a dyn Fn(&I) -> Option<History>,
     /// The members of the room at the row's own head ([`crate::seat::members_at`]), which `named_within` reads.
-    /// No fallback to the current roster: that would make a row's placement change with a later removal.
-    pub at_head: &'a dyn Fn(&I, &I) -> BTreeSet<K>,
+    /// No fallback to the current roster: that would make a row's placement change with a later removal. `Err`: the
+    /// head's members cannot be read until the named row is held ([`crate::seat::members_at_row`]'s own `Err`); the
+    /// placement then waits ([`Placed::Wait`]), and is never refused or emptied for a head not held.
+    pub at_head: &'a dyn Fn(&I, &I) -> Result<BTreeSet<K>, Wait<I>>,
 }
 
 /// What a seat row is to the room it names.
@@ -403,7 +410,7 @@ pub trait AudienceRow {
 /// the accord's roster version is its bundle. A bundle is a signed object, not a row: it has no family and no cell,
 /// so it is never given to [`place`]; this is its answer. The rows it cites are marked by
 /// [`AudienceRow::cited_by_bundle`].
-pub fn bundle_placed<K>() -> Placed<K> {
+pub fn bundle_placed<I, K>() -> Placed<I, K> {
     Placed::Placed(Placement::Commons, Audience::Everyone)
 }
 
@@ -497,7 +504,7 @@ pub fn place<R: AudienceRow>(
     roster: &dyn Fn(&R::Id) -> BTreeSet<R::Key>,
     person: &PersonsOf<'_, R::Key>,
     joins: &Joins<'_, R::Id, R::Key>,
-) -> Placed<R::Key> {
+) -> Placed<R::Id, R::Key> {
     place_in(FAMILIES, r, roster, person, joins)
 }
 
@@ -509,7 +516,7 @@ pub fn place_in<R: AudienceRow>(
     roster: &dyn Fn(&R::Id) -> BTreeSet<R::Key>,
     person: &PersonsOf<'_, R::Key>,
     joins: &Joins<'_, R::Id, R::Key>,
-) -> Placed<R::Key> {
+) -> Placed<R::Id, R::Key> {
     let &(fam, cell) = match family_in(table, r.family()) {
         FamilyMatch::One(f) => f,
         FamilyMatch::None => return Placed::Refused(Refusal::FamilyUnknown),
@@ -556,7 +563,10 @@ pub fn place_in<R: AudienceRow>(
             let members = roster(room);
             // WHAT IT MAY NAME: the members at the row's own head, so placement never changes with a later removal
             // or admission; the keys a seat offer or unseat seats or removes are within its audience, ahead of it
-            let within = (joins.at_head)(room, r.id());
+            let within = match (joins.at_head)(room, r.id()) {
+                Ok(w) => w,
+                Err(w) => return Placed::Wait(w),
+            };
             // a seat of a DUTY over the room (the moderator's acceptance) seats a member at the row's own head, never
             // an outsider: only such keys pass
             let duty = DUTY_SEAT_FAMILIES.contains(&fam);
@@ -619,9 +629,9 @@ fn same_person<K: Ord + Clone>(person: &PersonsOf<'_, K>, k: &K, of: &K) -> bool
 /// key.
 pub fn carried<R: AudienceRow>(
     r: &R,
-    a: &Placed<R::Key>,
+    a: &Placed<R::Id, R::Key>,
     d: &R,
-    ad: &Placed<R::Key>,
+    ad: &Placed<R::Id, R::Key>,
     roster: &dyn Fn(&R::Id) -> BTreeSet<R::Key>,
     person: &PersonsOf<'_, R::Key>,
 ) -> Option<Audience<R::Key>> {
@@ -667,18 +677,22 @@ fn within<K: Ord>(a: &Audience<K>, b: &Audience<K>, person: &PersonsOf<'_, K>) -
 /// ([`followed_of`]). `Narrower` is over persons (the Constitution's ruling): every person
 /// of its audience is a person of the followed row's, by `person`, the person contract. `named` is whether the row names a row it follows; `followed` that
 /// row's answer, `None` where it is not held.
-pub fn follow<K: Ord + Clone>(
+pub fn follow<I: Clone, K: Ord + Clone>(
     named: Result<(), Refusal>,
-    own: Placed<K>,
-    followed: Option<&Placed<K>>,
+    own: Placed<I, K>,
+    followed: Option<&Placed<I, K>>,
     rule: Follows,
     person: &PersonsOf<'_, K>,
-) -> Placed<K> {
+) -> Placed<I, K> {
     let Placed::Placed(p, a) = &own else { return own };
     if let Err(why) = named {
         return Placed::Refused(why);
     }
     let Some(f) = followed else { return Placed::Refused(Refusal::FollowsNotHeld) };
+    // the followed row's placement waits: so does this one (a row not held is no ground for a refusal)
+    if let Placed::Wait(w) = f {
+        return Placed::Wait(w.clone());
+    }
     let Placed::Placed(fp, fa) = f else { return Placed::Refused(Refusal::FollowsUnplaced) };
     match rule {
         Follows::Same if p == fp && a == fa => own,
@@ -748,6 +762,30 @@ pub fn owner_self<K: Ord + Clone>(
     keys
 }
 
+/// Whether peer node `node` receives the rows of audience `a` (persist's question; 0.5.7). [`Audience::Everyone`]:
+/// yes. [`Audience::Keys`]: whether some key `k` of the audience has `node` in [`owner_self`]`(k, person, nodes)`, the
+/// nodes being [`crate::seat::nodes_of`]. It is read from the node, the inverse of that composition: some key of the
+/// audience is the node itself, a live key of the node's person (`person.keys` of `person.voice`), the node's live
+/// `owner`, or a live key of the owner's person.
+///
+/// `owner` is [`crate::seat::live_owner`] of the node over the same concluded set: the one owner reading with the
+/// revocation check [`crate::seat::nodes_of`] applies (the node or its owner revoked itself, two live owners, no
+/// owner: `None`). Not [`crate::seat::Seats::owner`] alone, which reads no revocation. `person` is [`PersonsOf`] over
+/// the same set ([`crate::seat::Persons::voice`], [`crate::seat::person_keys`]).
+///
+/// The two readings are equal because `person.keys` is `person.voice`'s inverse (a key `x` is in `keys(p)` exactly
+/// when `voice(x)` is `p`), so `x` is a key of `k`'s person exactly when `k` is a key of `x`'s, and
+/// [`crate::seat::live_owner`] is [`crate::seat::nodes_of`]'s inverse. A device key goes through its person
+/// (`person.keys` of a device key is none, so never `keys(node)`); an agent's key is its own person; a key of two
+/// persons, a revoked key, have no person and reach only as themselves; ownership is one level (the owner's own owner
+/// is not read).
+pub fn receives<K: Ord + Clone>(a: &Audience<K>, node: &K, person: &PersonsOf<'_, K>, owner: Option<&K>) -> bool {
+    let Audience::Keys(ks) = a else { return true };
+    let reach =
+        |x: &K| ks.contains(x) || (person.voice)(x).is_some_and(|p| (person.keys)(&p).iter().any(|y| ks.contains(y)));
+    reach(node) || owner.is_some_and(reach)
+}
+
 /// Where an identity occurrence is placed: a SET of cohorts ([`place_occurrence`]).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum OccurrencePlaced<I, K> {
@@ -761,7 +799,7 @@ pub enum OccurrencePlaced<I, K> {
         /// The cohorts.
         cohorts: Vec<(Placement, Audience<K>)>,
         /// The bindings left out, by id, with why.
-        left_out: Vec<(I, Placed<K>)>,
+        left_out: Vec<(I, Placed<I, K>)>,
     },
 }
 
@@ -815,7 +853,7 @@ pub fn place_occurrence_in<R: AudienceRow>(
     let mut bs: Vec<&R> = bindings.to_vec();
     bs.sort_by(|x, y| Ord::cmp(x.id(), y.id()));
     let mut cohorts: Vec<(Placement, Audience<R::Key>)> = Vec::new();
-    let mut left_out: Vec<(R::Id, Placed<R::Key>)> = Vec::new();
+    let mut left_out: Vec<(R::Id, Placed<R::Id, R::Key>)> = Vec::new();
     for b in bs {
         // only an owner binding places an occurrence
         if !is_owner_binding(b) {
@@ -875,8 +913,8 @@ pub fn audiences<R: AudienceRow>(
     roster: &dyn Fn(&R::Id) -> BTreeSet<R::Key>,
     person: &PersonsOf<'_, R::Key>,
     joins: &Joins<'_, R::Id, R::Key>,
-) -> BTreeMap<R::Id, Placed<R::Key>> {
-    let mut out: BTreeMap<R::Id, Placed<R::Key>> =
+) -> BTreeMap<R::Id, Placed<R::Id, R::Key>> {
+    let mut out: BTreeMap<R::Id, Placed<R::Id, R::Key>> =
         rows.iter().map(|r| (r.id().clone(), place(*r, roster, person, joins))).collect();
     let by: BTreeMap<&R::Id, &R> = rows.iter().map(|r| (r.id(), *r)).collect();
     // follows, along chains of followers: each against its followed row's answer once that one is settled; a cycle

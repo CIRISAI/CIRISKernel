@@ -962,6 +962,10 @@
       "group": {
        "$group": "g"
       },
+      "cohort_scope": "community",
+      "community_id": {
+       "$group": "g"
+      },
       "subject_key_ids": {
        "$set": [
         {
@@ -997,6 +1001,10 @@
       "group": {
        "$group": "g"
       },
+      "cohort_scope": "community",
+      "community_id": {
+       "$group": "g"
+      },
       "asserted_at": {
        "$ms": 5000
       }
@@ -1019,6 +1027,10 @@
      "payload": {
       "group_kind": "community",
       "group": {
+       "$group": "g"
+      },
+      "cohort_scope": "community",
+      "community_id": {
        "$group": "g"
       },
       "member": {
@@ -1310,6 +1322,10 @@
       "group": {
        "$group": "g"
       },
+      "cohort_scope": "community",
+      "community_id": {
+       "$group": "g"
+      },
       "subject_key_ids": {
        "$set": [
         {
@@ -1345,6 +1361,10 @@
       "group": {
        "$group": "g"
       },
+      "cohort_scope": "community",
+      "community_id": {
+       "$group": "g"
+      },
       "asserted_at": {
        "$ms": 3000
       }
@@ -1367,6 +1387,10 @@
      "payload": {
       "group_kind": "community",
       "group": {
+       "$group": "g"
+      },
+      "cohort_scope": "community",
+      "community_id": {
        "$group": "g"
       },
       "member": {
@@ -1507,6 +1531,10 @@
      "payload": {
       "group_kind": "community",
       "group": {
+       "$group": "g"
+      },
+      "cohort_scope": "community",
+      "community_id": {
        "$group": "g"
       },
       "member": {
@@ -1824,6 +1852,10 @@
       "group": {
        "$group": "g"
       },
+      "cohort_scope": "community",
+      "community_id": {
+       "$group": "g"
+      },
       "subject_key_ids": {
        "$set": [
         {
@@ -1859,6 +1891,10 @@
       "group": {
        "$group": "g"
       },
+      "cohort_scope": "community",
+      "community_id": {
+       "$group": "g"
+      },
       "asserted_at": {
        "$ms": 3000
       }
@@ -1881,6 +1917,10 @@
      "payload": {
       "group_kind": "community",
       "group": {
+       "$group": "g"
+      },
+      "cohort_scope": "community",
+      "community_id": {
        "$group": "g"
       },
       "member": {
@@ -1971,6 +2011,10 @@
      "payload": {
       "group_kind": "community",
       "group": {
+       "$group": "g"
+      },
+      "cohort_scope": "community",
+      "community_id": {
        "$group": "g"
       },
       "member": {
@@ -2265,6 +2309,10 @@
       "group": {
        "$group": "g"
       },
+      "cohort_scope": "community",
+      "community_id": {
+       "$group": "g"
+      },
       "subject_key_ids": {
        "$set": [
         {
@@ -2300,6 +2348,10 @@
       "group": {
        "$group": "g"
       },
+      "cohort_scope": "community",
+      "community_id": {
+       "$group": "g"
+      },
       "asserted_at": {
        "$ms": 3000
       }
@@ -2322,6 +2374,10 @@
      "payload": {
       "group_kind": "community",
       "group": {
+       "$group": "g"
+      },
+      "cohort_scope": "community",
+      "community_id": {
        "$group": "g"
       },
       "member": {
@@ -2415,6 +2471,10 @@
       "group": {
        "$group": "g"
       },
+      "cohort_scope": "community",
+      "community_id": {
+       "$group": "g"
+      },
       "member": {
        "$identity": "D"
       },
@@ -2441,6 +2501,10 @@
      "payload": {
       "group_kind": "community",
       "group": {
+       "$group": "g"
+      },
+      "cohort_scope": "community",
+      "community_id": {
        "$group": "g"
       },
       "subject_key_ids": {
@@ -2478,6 +2542,10 @@
       "group": {
        "$group": "g"
       },
+      "cohort_scope": "community",
+      "community_id": {
+       "$group": "g"
+      },
       "asserted_at": {
        "$ms": 9000
       }
@@ -2508,6 +2576,10 @@
      "payload": {
       "group_kind": "community",
       "group": {
+       "$group": "g"
+      },
+      "cohort_scope": "community",
+      "community_id": {
        "$group": "g"
       },
       "member": {
@@ -4375,6 +4447,10 @@
       "group": {
        "$group": "g"
       },
+      "cohort_scope": "community",
+      "community_id": {
+       "$group": "g"
+      },
       "subject_key_ids": {
        "$set": [
         {
@@ -4410,6 +4486,10 @@
       "group": {
        "$group": "g"
       },
+      "cohort_scope": "community",
+      "community_id": {
+       "$group": "g"
+      },
       "asserted_at": {
        "$ms": 3000
       }
@@ -4432,6 +4512,10 @@
      "payload": {
       "group_kind": "community",
       "group": {
+       "$group": "g"
+      },
+      "cohort_scope": "community",
+      "community_id": {
        "$group": "g"
       },
       "member": {
@@ -4763,6 +4847,10 @@
       "group": {
        "$group": "g"
       },
+      "cohort_scope": "community",
+      "community_id": {
+       "$group": "g"
+      },
       "subject_key_ids": {
        "$set": [
         {
@@ -4798,6 +4886,10 @@
       "group": {
        "$group": "g"
       },
+      "cohort_scope": "community",
+      "community_id": {
+       "$group": "g"
+      },
       "asserted_at": {
        "$ms": 4000
       }
@@ -4820,6 +4912,10 @@
      "payload": {
       "group_kind": "community",
       "group": {
+       "$group": "g"
+      },
+      "cohort_scope": "community",
+      "community_id": {
        "$group": "g"
       },
       "member": {
@@ -4881,6 +4977,10 @@
       "group": {
        "$group": "g"
       },
+      "cohort_scope": "community",
+      "community_id": {
+       "$group": "g"
+      },
       "subject_key_ids": {
        "$set": [
         {
@@ -4916,6 +5016,10 @@
       "group": {
        "$group": "g"
       },
+      "cohort_scope": "community",
+      "community_id": {
+       "$group": "g"
+      },
       "asserted_at": {
        "$ms": 8000
       }
@@ -4938,6 +5042,10 @@
      "payload": {
       "group_kind": "community",
       "group": {
+       "$group": "g"
+      },
+      "cohort_scope": "community",
+      "community_id": {
        "$group": "g"
       },
       "member": {
@@ -5645,6 +5753,10 @@
       "group": {
        "$group": "g"
       },
+      "cohort_scope": "community",
+      "community_id": {
+       "$group": "g"
+      },
       "subject_key_ids": {
        "$set": [
         {
@@ -5688,6 +5800,10 @@
       "group": {
        "$group": "g"
       },
+      "cohort_scope": "community",
+      "community_id": {
+       "$group": "g"
+      },
       "asserted_at": {
        "$ms": 3000
       }
@@ -5718,6 +5834,10 @@
      "payload": {
       "group_kind": "community",
       "group": {
+       "$group": "g"
+      },
+      "cohort_scope": "community",
+      "community_id": {
        "$group": "g"
       },
       "member": {
@@ -5768,6 +5888,10 @@
       "group": {
        "$group": "g"
       },
+      "cohort_scope": "community",
+      "community_id": {
+       "$group": "g"
+      },
       "subject_key_ids": {
        "$set": [
         {
@@ -5811,6 +5935,10 @@
       "group": {
        "$group": "g"
       },
+      "cohort_scope": "community",
+      "community_id": {
+       "$group": "g"
+      },
       "asserted_at": {
        "$ms": 6000
       }
@@ -5841,6 +5969,10 @@
      "payload": {
       "group_kind": "community",
       "group": {
+       "$group": "g"
+      },
+      "cohort_scope": "community",
+      "community_id": {
        "$group": "g"
       },
       "member": {
@@ -5890,6 +6022,10 @@
       "group": {
        "$group": "g"
       },
+      "cohort_scope": "community",
+      "community_id": {
+       "$group": "g"
+      },
       "member": {
        "$identity": "q"
       },
@@ -5930,6 +6066,10 @@
      "payload": {
       "group_kind": "community",
       "group": {
+       "$group": "g"
+      },
+      "cohort_scope": "community",
+      "community_id": {
        "$group": "g"
       },
       "subject_key_ids": {
@@ -5975,6 +6115,10 @@
       "group": {
        "$group": "g"
       },
+      "cohort_scope": "community",
+      "community_id": {
+       "$group": "g"
+      },
       "asserted_at": {
        "$ms": 10000
       }
@@ -6005,6 +6149,10 @@
      "payload": {
       "group_kind": "community",
       "group": {
+       "$group": "g"
+      },
+      "cohort_scope": "community",
+      "community_id": {
        "$group": "g"
       },
       "member": {
@@ -6672,24 +6820,28 @@
      }
     },
     "wc": {
-     "row_type": "withdraws",
-     "family": "group:roster",
+     "row_type": "scores",
+     "family": "membership:.stage",
+     "dimension": "membership:resignation:v1",
      "sub": {
-      "$group": "g"
+      "$identity": "C"
      },
      "authorship": "authored",
      "author": "C",
      "payload": {
+      "group_kind": "community",
+      "group": {
+       "$group": "g"
+      },
+      "member": {
+       "$identity": "C"
+      },
       "asserted_at": {
        "$ms": 2000
       }
      },
      "refs": {
       "head": {
-       "label": "g",
-       "id": "row"
-      },
-      "target": {
        "label": "g",
        "id": "row"
       }
@@ -6707,6 +6859,10 @@
      "payload": {
       "group_kind": "community",
       "group": {
+       "$group": "g"
+      },
+      "cohort_scope": "community",
+      "community_id": {
        "$group": "g"
       },
       "subject_key_ids": {
@@ -6744,6 +6900,10 @@
       "group": {
        "$group": "g"
       },
+      "cohort_scope": "community",
+      "community_id": {
+       "$group": "g"
+      },
       "asserted_at": {
        "$ms": 4000
       }
@@ -6774,6 +6934,10 @@
      "payload": {
       "group_kind": "community",
       "group": {
+       "$group": "g"
+      },
+      "cohort_scope": "community",
+      "community_id": {
        "$group": "g"
       },
       "member": {
@@ -6822,6 +6986,10 @@
       "group": {
        "$group": "g"
       },
+      "cohort_scope": "community",
+      "community_id": {
+       "$group": "g"
+      },
       "subject_key_ids": {
        "$set": [
         {
@@ -6857,6 +7025,10 @@
       "group": {
        "$group": "g"
       },
+      "cohort_scope": "community",
+      "community_id": {
+       "$group": "g"
+      },
       "asserted_at": {
        "$ms": 7000
       }
@@ -6879,6 +7051,10 @@
      "payload": {
       "group_kind": "community",
       "group": {
+       "$group": "g"
+      },
+      "cohort_scope": "community",
+      "community_id": {
        "$group": "g"
       },
       "member": {
@@ -7195,24 +7371,28 @@
      }
     },
     "wc": {
-     "row_type": "withdraws",
-     "family": "group:roster",
+     "row_type": "scores",
+     "family": "membership:.stage",
+     "dimension": "membership:resignation:v1",
      "sub": {
-      "$group": "g"
+      "$identity": "C"
      },
      "authorship": "authored",
      "author": "C",
      "payload": {
+      "group_kind": "community",
+      "group": {
+       "$group": "g"
+      },
+      "member": {
+       "$identity": "C"
+      },
       "asserted_at": {
        "$ms": 2000
       }
      },
      "refs": {
       "head": {
-       "label": "g",
-       "id": "row"
-      },
-      "target": {
        "label": "g",
        "id": "row"
       }
@@ -7230,6 +7410,10 @@
      "payload": {
       "group_kind": "community",
       "group": {
+       "$group": "g"
+      },
+      "cohort_scope": "community",
+      "community_id": {
        "$group": "g"
       },
       "subject_key_ids": {
@@ -7267,6 +7451,10 @@
       "group": {
        "$group": "g"
       },
+      "cohort_scope": "community",
+      "community_id": {
+       "$group": "g"
+      },
       "asserted_at": {
        "$ms": 4000
       }
@@ -7289,6 +7477,10 @@
      "payload": {
       "group_kind": "community",
       "group": {
+       "$group": "g"
+      },
+      "cohort_scope": "community",
+      "community_id": {
        "$group": "g"
       },
       "member": {
