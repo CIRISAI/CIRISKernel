@@ -290,15 +290,20 @@ decides; from it on neither is contested. One widening with the other in its pas
 `Seats::contested()` returns the pairs (lesser id first), for a caller that must tell a CONTESTED widening from an
 absent one.
 
-**The owner is a person (CC 3.2 "Who owns a key"), a behaviour break.** An owner binding (an offer of scope `owner`)
-concludes only where its owner key has a concluded `user` registration in the row's past, SIGNED BY THE OWNER KEY
-ITSELF (`SeatRow::user_registration`), and is not itself steward-bound (only an admitted withdrawal frees a
-steward-bound key). `user` is "contained in the `identity_type`": `{user, accord_holder}` qualifies, `{accord_holder}`
-alone does not (Q17, ruled). An owner with no band on record counts. The owner also qualifies where it is a ROOM KEY
-holding a live `key` seat in a voice roster in the row's past that is no agent's voice (an ended seat does not): room
-keys belong to members' devices, never to nodes. A federation binding by an owner with no `user` registration, an agent
-as owner, an ended room key and a key in no voice roster all conclude nothing. Why the rule names `user` only is open
-for the Constitution.
+**The owner is a person (CC 3.2 "Who owns a key"): gated in the owner reading, not in the binding (k06-owner-read).** An
+owner binding (an offer of scope `owner`) concludes on its two statements and names nothing, as in 0.5.x: on the wire
+it carries no refs, so its owner's registration is never in its past. The qualification is ONE gate,
+`seat::owner_qualifies_in`, applied inside the owner reading (`Seats::owner_rows`, which `Seats::owner`,
+`owner_binding`, `live_owner`, `live_binding` and `nodes_of` share) over the concluded set that reading holds. An owner
+qualifies where it has a concluded `user` registration signed by itself (`SeatRow::user_registration`, in the set, not
+in the binding's past), is not steward-bound (only an admitted withdrawal frees a steward-bound key), or is a ROOM KEY
+holding a live `key` seat in a voice roster that is no agent's voice. `user` is "contained in the `identity_type`":
+`{user, accord_holder}` qualifies, `{accord_holder}` alone does not (Q17, ruled). An owner with no band on record
+counts. An agent as owner, an ended room key and a key in no voice roster give no owner, though the binding concludes.
+The agent duty seat's owner passes through the same gate. A reading at a head or an instant (rule 5, `live_binding_at`)
+reads the set of that head's concluded past: a head that does not hold the owner's registration gives no owner, so a
+rule 5 withdrawal there does not qualify (fail closed). The gate is monotone in held rows: a registration arriving
+later can only make an owner qualify. Why the rule names `user` only is open for the Constitution.
 
 **A resignation names no target (CC 3.1.3.2; P12(d)).** `SeatRow::resigns()` on a `Withdraw` with no `target()` and no
 scope. The crate derives what it ends: every `member` or `agent` seat of the signer over `obj()` standing at the heads
@@ -370,7 +375,8 @@ Each moves on purpose, with its reason. A store with a held copy of an earlier a
    nobody, the acceptance completes the seat", "an offer not yet accepted seats nobody", "a resignation naming one tip
    ends the stay at every tip") are REWORKED to proposal, acceptance, widening and pass.
 2. **Lane C, the owner a person.** A binding whose owner is an agent, or a key with no `user` registration signed by
-   itself (and no room-key seat), concludes nothing: the node has no owner.
+   itself (and no room-key seat) among the rows the reading holds, concludes (it names nothing) and gives no owner:
+   the node has no owner.
 3. **Lane C, a resignation.** It ends the signer's `member` and `agent` seats standing at the heads it names, and reaches
    back to no earlier stay.
 4. **Lane C, contested widenings.** Two concurrent widenings spending one acceptance seat neither key.
@@ -485,6 +491,12 @@ For persist and Edge. Every one is a rename, a signature change or a new variant
 - The re-bind under a later bundle (Q18), and a contested re-bind's leftover (Q19).
 - Why the owner rule names `user` only (lane C).
 - Also open: Q7 (self-delegation), D1 (a seat's standing to another node), D2 (the stranger set by family).
+
+### Model fixes
+
+- `check_count_heads.py` is reworked to the admission rule (an acceptance case is proposal, acceptance, widening; see the
+  k06-fix-models commit and the diff of `models/causal_kernel/check_count_heads.py`). `check_attacks.py`: `seat.py`'s
+  id-keyed memos are freed per arrival (`forget_memos`), and the pool fails fast on a dead worker. No crate answer moves.
 
 ### Limits that stay in 0.6.0
 

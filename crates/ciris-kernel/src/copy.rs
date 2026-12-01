@@ -261,9 +261,8 @@ pub struct Readings<'a, R: AudienceRow> {
     pub me: &'a R::Key,
     /// The room's roster ([`audience::place`]): the ONE roster reading, `seat::live_roster(c, law, spec, room)`
     /// ([`crate::seat::Seats::roster`] less the keys that revoked themselves). It is not `live_holders(.., "member",
-    /// room)`: that is the member seats only, and reads the agent and node seats out.
-    // todo(0.6, F7): `seat::live_roster` is the seat lane's (k06-fix-s); until it is on the base the caller closes over
-    // `Seats::roster` less its self-revoked keys, which is what `live_roster` is.
+    /// room)`: that is the member seats only, and reads the agent and node seats out. The caller fills this from
+    /// [`crate::seat::live_roster`] and from nothing else.
     pub roster: &'a dyn Fn(&R::Id) -> BTreeSet<R::Key>,
     /// The persons reading ([`audience::PersonsOf`]).
     pub person: &'a PersonsOf<'a, R::Key>,
