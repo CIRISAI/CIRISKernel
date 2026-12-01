@@ -125,7 +125,7 @@ pub fn bulk_family(family: &str) -> bool {
 }
 
 /// Whether `family` is a file family, `file:{version}`: the one the text's refusal of a large file is of.
-fn file_family(family: &str) -> bool {
+pub fn file_family(family: &str) -> bool {
     matches_pattern("file:{version}", family)
 }
 
