@@ -350,7 +350,7 @@ predecessor). A node or agent `key:record` states `valid_until` unless it carrie
 | `keyview` | 31, 32, 35, 36, 71, 72 (two readers), 73, 74 (N2a, N2b) | emitted; notes below |
 | `keyview` | 33 | NOT EMITTED: P3b is a property over generated worlds (compaction keeps a dead key's row a live row names), with no single case to restate; it waits for a chosen instance |
 | `keyview` | 34 | NOT EMITTED, STOPPED: T2 ("live when first held") is a candidate reading in `check_key_end.py`'s time section, not the model's rule; the crate's `key_end::live` reads `now` |
-| `persons` | 26, 27, 30, 75 to 78 | emitted; notes below |
+| `persons` | 26, 27, 30, 75 to 78 (75 with the revoke-all twin) | emitted; notes below |
 | `persons` | 28 | NOT EMITTED: a key seated in two self rosters has two persons, so persons(`kid`) is none and its statements have no `iss` the door accepts (G1); no faithful wire form |
 | `persons` | 78, the one-row re-binding | WAITS ON CC: an owner binding's refs admit no `target`; restated in the two-row form above |
 | `persons` | 29 | moved to the voices set |
@@ -363,8 +363,9 @@ pass 3's answer for row `x`; `seat::final_by_ack` names pass 2's finals; `key_en
 `key_end::successor` (31, 32) are pass 1 alone. Instants are the model's times x 1000 ms. The model's receipts are
 `act:ack:v1` rows. The model's cover record is not named on the wire: it is dropped, and no answer moved.
 
-- `revoked_after`: the model's `ra = 0` (the thief's wipe, 71) is `revoked_after` `{"$ms": 0}`; a revocation the model
-  writes with no bound carries no `revoked_after` member. 71 is the only `0`; no case of the set has an absent one.
+- `revoked_after`: the model's `ra = 0` (the thief's wipe, 71) is `revoked_after` `{"$ms": 0}`, and every revocation
+  of this set states one (an absent member is revoke-all on the wire, never an end by past; `revocation_shape`
+  refuses it). 71 is the only `0`.
 - Voices (35, 36): `seat::voices_with` is asked with the admitted key's own voice left out. On the wire the joiner's
   consent is its `membership:acceptance:v1`, not a statement of the widening, so the joiner is a voice of the
   acceptance and not of `x`; both sides of the check leave it out.
@@ -421,8 +422,23 @@ presents only the founding Offer (no `<label>#rec` row), and no answer names a s
   `persons.nodes_rebound_*` restate the model's one-row re-binding ("a re-binding of n1 to o2 … n1 is o2's", "and no
   longer o1's") in that two-row form, with the model's answers over it equal to the one-row case's: owner(n1) = o2,
   nodes_of(o2) = [n1], nodes_of(o1) = [n2]. The one-row re-binding itself waits on CC.
-- A key revocation here states no `revoked_after` (the model's revocation is cut by its past alone); the wipe's
-  `revoked_after` 0 is the key-view set's.
+- Instants and revocations. Every row of a persons world carries a strictly later `asserted_at` than the row emitted
+  before it (a running clock, 1000 ms a step, in the causal order the case lists its rows). A key's self-ended
+  `registered` unseat is a `key:revocation` whose `revoked_after` is its own `asserted_at`, after every row of its
+  past: an end by PAST, as the model's unseat is. It must not omit `revoked_after`: on the wire an absent
+  `revoked_after` is revoke-all (CC 2.4.1.1, "a claim signed by K is valid iff its `asserted_at` precedes
+  `K.revoked_after`"), which voids every signature of the key, those in its past included. Before 0.6 this set wrote
+  every instant 0 and no `revoked_after`, so a reader applying the rule voided p1b's statement on `a1c` in
+  `persons.keys_device_revoked` and answered `[p1]`, not the model's `[p1, p1c]`.
+- `persons.keys_device_revoked_all` (75) is the twin: the same rows with `brv` written with NO `revoked_after`, so
+  p1b's statement on `a1c` is void and p1c's seat with it: `[p1]`. The person model's unseat is an end by past and
+  cannot say revoke-all, so the expected answer is the key-view model's (`check_key_view.py`: `key_end.counts_by`
+  over a key-lane `revoke` with `ra` 0 for the same row, every seat row given an instant after 0), computed in
+  `ps_keyview_keys`; the back-check runs that reading over the world's rows and the presented rows. The crate's
+  own `person_keys` over the seat lane alone answers `[p1, p1c]` for it (no key view): the case is the wire reader's.
+  A pre-write check (`revocation_shape`) refuses a `key:revocation` with no `revoked_after` unless the case says
+  revoke-all, and a by-past one whose `revoked_after` is 0, differs from its own `asserted_at`, or is not after
+  every instant of a row of its past that the key signed.
 
 **The voices set.** A voice's roster of room keys at scope `key` (WIRE_MAP.md 6.4; the crate's
 `key_person.json` cases at scope `key`). Pass 3's set, as for the persons set; the back-check is the persons set's,
