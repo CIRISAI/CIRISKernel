@@ -15,8 +15,9 @@
   No answer moves. Reference `audience.receives` and `seat.live_owner`; `check_key_person.py`: three worlds (devices,
   an agent, two owners, a revoked owner, a device that revoked itself, a key of two persons, a node that revoked
   itself, a node owned by a node) checked node by node and key by key against the composition, 17 named cases, 3
-  plants. Fixtures: `key_person.json` gains `receives` and `receives_cases`; no existing answer moves. A new crate
-  plant and conformance run.
+  plants. Fixtures: `key_person.json` gains `receives` and `receives_cases`; no existing answer moves. A new
+  conformance run (`tests/key_person.rs`: every node and every one- and two-key audience of each world, against the
+  composition and the reference); five new crate plants, and the three `nodes_of` plants retargeted.
 
 ## [0.5.6]
 
