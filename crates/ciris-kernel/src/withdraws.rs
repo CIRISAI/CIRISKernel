@@ -28,8 +28,19 @@
 //! default built is the fail-closed reading: any such pair suspends every proxy for the hash. **Q4**, pending: the
 //! proxy's own `delegates_to` row stands for "established out of band"; no further row is read. **Q1**, pending: the
 //! delegation of rule 4 must itself bear scope `consent_revocation` (what [`Parties::delegate_live`] answers on).
-//! **Q2**, pending: no owner arm for a content row; consent keeps its own (ruled A3 for consent) and adds it on top
-//! of [`admits`], where the owner is a person's and the grant is the owner's key reading.
+//! **The owner arm** ([`OWNER`], Eric's ruling 2026-12-01, as shipped in persist v51.0.0; the Constitution will amend
+//! CC 2.4.1.1, the trace sentence): an owner may withdraw its agent's rows, traces included, as the agent's single live
+//! owner with an owner-binding in the target's causal past ([`Parties::owner_bindings`]). Consent keeps its own A3
+//! owner arm, separately, on top of [`admits`].
+//!
+//! **Owner-binding recovery** (TEXT + as shipped, CC 3.2; persist v61 `ownership_reclaim.rs`): against a live
+//! owner-binding ([`WithdrawRow::owner_binding`]), rule 4 also admits a delegate whose `delegates_to` bears scope
+//! `owner_binding_recovery` plus a `wa_adjudication_ref` to a concluded WA finding ([`Parties::owner_recovery`]).
+//! The ordinary rule 4 (scope `consent_revocation`) stands beside it; nothing presented, nothing admitted.
+//!
+//! **A canonical binding admits nothing** (CC 3.3.14, CC 2.3.2.2: "not an admission rule"). Persist shipped
+//! `identity:canonical_binding` as direct rule-2 authority; the text wins. No path here admits by a binding: rule 3
+//! admits by the proxy's `delegates_to`, and bindings are read only by [`Parties::competing`], to suspend it.
 //!
 //! **Waiting.** A delegation row that the past cannot place relative to `w` makes the answer [`Refusal::Wait`] with
 //! the row to fetch, where no rule admits; a rule that admits wins over a wait. [`Refusal::NotAdmitted`] is the
@@ -40,9 +51,11 @@
 //!
 //! **What the signer keeps (Q5).** A named party's withdrawal takes the row out of every audience, but the signer
 //! MAY keep the withdrawn row and its `withdraws` together at `cohort_scope` `self`, and so may a named party that
-//! held it. So a host's byte cut on a withdrawal must not reach that self-kept copy: the cut is of the row's served
-//! audience copies, and the copy at scope `self` is the signer's own, served to nobody and counted toward no score,
-//! standing or grant. A takedown is different: a moderator never `withdraws` a member's content (the member's words
+//! held it. A host's byte cut on a withdrawal (a node's own storage choice) NEVER reaches that self-kept copy: the cut
+//! is of the row's served audience copies, and the copy at scope `self` is the signer's own, served to nobody and
+//! counted toward no score, standing or grant. A deletion DUTY does reach it: the keep "gives way to every duty to
+//! delete" (CC 2.4.1.1, "What the signer keeps"): a committed deletion window (D1), a decay protocol, or a legal duty.
+//! A takedown is different: a moderator never `withdraws` a member's content (the member's words
 //! are theirs to take back), it issues a `takedown_notice` (CC 4.5.3, CC 4.5.5), which is a tombstone, and a
 //! tombstone cuts bytes. [`taken_down`] reads which takedown notices are in force against a content row, by
 //! [`crate::seat::act_in_force`]; the host's byte cut follows the takedown, not the withdrawal.
@@ -85,7 +98,17 @@ pub trait WithdrawRow {
     fn quorum(&self) -> bool {
         false
     }
+    /// On a target: it is a live owner-binding (CC 3.2), the row rule 4's recovery path reaches
+    /// ([`Parties::owner_recovery`]).
+    /// `false` where the caller does not say.
+    fn owner_binding(&self) -> bool {
+        false
+    }
 }
+
+/// The rule number of the owner arm (Eric's ruling 2026-12-01, as shipped in persist v51.0.0 `admission.rs`; the
+/// Constitution will amend CC 2.4.1.1, the trace sentence): distinct from the table's 0 to 4.
+pub const OWNER: u8 = 5;
 
 /// Who the parties of a withdrawal are: the caller's readings, over `w`'s past.
 pub struct Parties<'a, K, I> {
@@ -105,6 +128,20 @@ pub struct Parties<'a, K, I> {
     /// Rule 4: `delegate_live(from, signer)` is the live `delegates_to` row from `from` (the author, or a named
     /// party) to the signer bearing scope `consent_revocation` (Q1); `None` for none.
     pub delegate_live: &'a dyn Fn(&K, &K) -> Option<I>,
+    /// Rule 4 against a live owner-binding, **TEXT + as shipped** (CC 3.2 owner-binding recovery; persist v61
+    /// `ownership_reclaim.rs`): `owner_recovery(from, signer)` is the live `delegates_to` row from `from` (the author,
+    /// or a named party) to the signer whose scope is `owner_binding_recovery` AND that carries a `wa_adjudication_ref`
+    /// to a concluded WA finding; the caller reads both. Read only where the target is an owner-binding
+    /// ([`WithdrawRow::owner_binding`]), beside the ordinary rule 4 (scope `consent_revocation`). `None` for none,
+    /// which fails closed until presented.
+    pub owner_recovery: &'a dyn Fn(&K, &K) -> Option<I>,
+    /// **The owner arm** ([`OWNER`]; Eric's ruling 2026-12-01, as shipped): `owner_bindings(agent)` is the live
+    /// owner-binding rows over the agent key, `(owner, binding row)`, as the caller reads them from
+    /// [`crate::seat::live_binding`] (no second walk): none where there is none. [`admits`] admits the owner
+    /// withdrawing its agent's row, traces included, where (1) the rows name one owner only (distinct owners: no
+    /// owner, no arm), (2) that owner is the signer and a binding row of it is in the TARGET's causal past (at its
+    /// head, never at an instant), and (3) no other granter is in force (guard 1). The kept list does not bar it.
+    pub owner_bindings: &'a dyn Fn(&K) -> Vec<(K, I)>,
     /// Rule 3's suspension (CC 3.3.14, Q3): two `identity:canonical_binding` rows for this hash by different keys
     /// are held. A proxy for a competing hash admits nothing.
     pub competing: &'a dyn Fn(&K) -> bool,
@@ -123,12 +160,15 @@ impl<K, I> Parties<'_, K, I> {
         let none = |_: &K, _: &K| false;
         let no_row = |_: &K, _: &K| -> Option<I> { None };
         let no_id = |_: &I| false;
+        let no_owner = |_: &K| -> Vec<(K, I)> { Vec::new() };
         f(&Parties {
             not_affiliation: &no,
             same_person: &none,
             same_author: &none,
             proxy_live: &no_row,
             delegate_live: &no_row,
+            owner_recovery: &no_row,
+            owner_bindings: &no_owner,
             competing: &no,
             kept: &no_id,
         })
@@ -221,12 +261,38 @@ pub fn admits<R: WithdrawRow, P: Past<R::Id>>(
     if live((who.delegate_live)(target.signer(), s)) {
         return admitted(4);
     }
+    if target.owner_binding() {
+        // TEXT + as shipped: the recovery delegate of the author or of a named party, WA finding presented
+        if live((who.owner_recovery)(target.signer(), s)) {
+            return admitted(4);
+        }
+        for n in subjects.iter().filter(|n| (who.not_affiliation)(*n)) {
+            if live((who.owner_recovery)(n, s)) {
+                if kept {
+                    barred = true;
+                } else {
+                    return admitted(4);
+                }
+            }
+        }
+    }
     for n in subjects.iter().filter(|n| (who.not_affiliation)(*n)) {
         if live((who.delegate_live)(n, s)) {
             if kept {
                 barred = true;
             } else {
                 return admitted(4);
+            }
+        }
+    }
+    // the owner arm: the one live owner of the agent, with a binding of it in the target's past
+    let bindings = (who.owner_bindings)(target.signer());
+    if bindings.iter().all(|(o, _)| *o == bindings[0].0) && bindings.first().is_some_and(|(o, _)| o == s) {
+        for (_, b) in &bindings {
+            match p.in_past(b, target.id()) {
+                Ok(true) => return admitted(OWNER),
+                Ok(false) => {}
+                Err(i) => wait = wait.take().or(Some(i)),
             }
         }
     }

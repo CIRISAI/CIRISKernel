@@ -77,15 +77,34 @@ CASES = [
     ("rule 0: a cosigned row is not withdrawn by its author alone", R("w", "A"), dict(T, cosigned=True), W(), NOTADM),
     ("rule 0: nor by a subject", R("w", "S"), dict(T, cosigned=True), W(), NOTADM),
     ("rule 0: the quorum withdraws it", R("w", "Q", quorum=True), dict(T, cosigned=True), W(), adm(0)),
+    ("rule 4, owner-binding recovery (TEXT + as shipped): a delegate holding owner_binding_recovery with a WA finding, against a live owner-binding",
+     R("w", "D"), R("t", "A", ("S",), owner_binding=True), W(recoveries={("A", "D"): "dr"}, past={("dr", "w"): True}), adm(4)),
+    ("owner-binding recovery is read only against an owner-binding row",
+     R("w", "D"), T, W(recoveries={("A", "D"): "dr"}, past={("dr", "w"): True}), NOTADM),
+    ("owner-binding recovery not presented (no scope or no WA finding): fails closed",
+     R("w", "D"), R("t", "A", ("S",), owner_binding=True), W(past={("dr", "w"): True}), NOTADM),
+    ("a canonical_binding admits nothing (CC 3.3.14): the signer bound to the hash the row names is no party",
+     R("w", "B"), T, W(bindings={"B": H}), NOTADM),
     ("which rule: the lowest that admits it (the author is also named)", R("w", "A"), R("t", "A", ("A",)), W(), adm(1)),
-    ("Q2: the owner of the author's key is no party to a content row (no owner arm)",
-     R("w", "O"), T, W(owners={"A": "O"}), NOTADM),
+    ("owner arm (Eric 2026-12-01, as shipped): the agent's single live owner, its binding in the target's past",
+     R("w", "O"), T, W(owner_bindings={"A": [("O", "b")]}, past={("b", "t"): True}), adm(5)),
+    ("owner arm: a trace of the agent is withdrawn by its owner too",
+     R("w", "O"), R("tr", "A", ()), W(owner_bindings={"A": [("O", "b")]}, past={("b", "tr"): True}), adm(5, "tr")),
+    ("owner arm: two distinct live owners is no owner, and no arm",
+     R("w", "O"), T, W(owner_bindings={"A": [("O", "b"), ("O2", "b2")]}, past={("b", "t"): True, ("b2", "t"): True}),
+     NOTADM),
+    ("owner arm: a binding the target does not have in its past (a later owner) is no arm",
+     R("w", "O"), T, W(owner_bindings={"A": [("O", "b")]}, past={("b", "t"): False}), NOTADM),
+    ("owner arm: where the past cannot tell, the answer waits on the binding",
+     R("w", "O"), T, W(owner_bindings={"A": [("O", "b")]}, past={}), ("wait", "b")),
+    ("owner arm: a key that is not the owner is no party",
+     R("w", "X"), T, W(owner_bindings={"A": [("O", "b")]}, past={("b", "t"): True}), NOTADM),
 ]
 
-PLANTS = ("stranger_admitted", "content_owner_arm", "quorum_open", "rule0_any_cosigner", "person_unread",
+PLANTS = ("stranger_admitted", "owner_two_owners", "owner_past_unread", "owner_arm_unread", "quorum_open", "rule0_any_cosigner", "person_unread",
           "affiliation_read", "kept_unread", "kept_binds_author", "kept_unbinds_delegate", "proxy_unread",
           "proxy_competing_unread", "delegate_unread", "delegate_past_unread", "wait_unread", "rule_highest",
-          "delegate_of_stranger", "takedown_unforced")
+          "delegate_of_stranger", "takedown_unforced", "binding_admits", "recovery_unscoped")
 
 
 # ---- the oracle: the candidates read once -------------------------------------------------------------------
@@ -102,17 +121,25 @@ def oracle(w, t, Wd):
     if s not in aff and any(group(n) == group(s) for n in subj):
         cands.append((2, None, True))
     cands += [(3, prox[(n, s)], True) for n in subj if n not in comp and (n, s) in prox]
+    rec = Wd.get("recoveries") or {}
+    if t.get("owner_binding"):
+        cands += [(4, rec[(f, s)], f != t["signer"]) for f in (t["signer"],) + tuple(n for n in subj if n not in aff)
+                  if (f, s) in rec]
+    ob = (Wd.get("owner_bindings") or {}).get(t["signer"], [])
+    if len({o for o, _ in ob}) == 1:
+        cands += [(5, b, False) for o, b in ob if o == s]
     if (t["signer"], s) in dele:
         cands.append((4, dele[(t["signer"], s)], False))
     cands += [(4, dele[(n, s)], True) for n in subj if n not in aff and (n, s) in dele]
     kept = t["id"] in (Wd.get("kept") or ())
-    live = [c for c in cands if c[1] is None or past.get((c[1], w["id"])) is True]
+    pk = lambda c: (c[1], t["id"]) if c[0] == 5 else (c[1], w["id"])
+    live = [c for c in cands if c[1] is None or past.get(pk(c)) is True]
     free = [c for c in live if not (c[2] and kept)]
     if free:
         return adm(min(c[0] for c in free), t["id"])
     if live:
         return ("kept",)
-    pending = [c[1] for c in cands if c[1] is not None and (c[1], w["id"]) not in past]
+    pending = [c[1] for c in cands if c[1] is not None and pk(c) not in past]
     return ("wait", pending[0]) if pending else NOTADM
 
 
@@ -183,6 +210,8 @@ def fixture():
                 "persons": dict(Wd.get("persons") or {}), "affiliations": list(Wd.get("affiliations") or ()),
                 "proxies": [[h, s, d] for (h, s), d in sorted((Wd.get("proxies") or {}).items())],
                 "delegates": [[f, s, d] for (f, s), d in sorted((Wd.get("delegates") or {}).items())],
+                "recoveries": [[f, s, d] for (f, s), d in sorted((Wd.get("recoveries") or {}).items())],
+                "owner_bindings": [[a, o, b] for a, l in sorted((Wd.get("owner_bindings") or {}).items()) for o, b in l],
                 "competing": list(Wd.get("competing") or ()), "kept": list(Wd.get("kept") or ()),
                 "past": [[d, w_, v] for (d, w_), v in sorted((Wd.get("past") or {}).items())]}
     cases = [dict(enc(w, t, Wd), name=name, want=list(WD.admits(w, t, Wd))) for name, w, t, Wd, _ in CASES]

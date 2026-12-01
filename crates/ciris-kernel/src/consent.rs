@@ -48,7 +48,10 @@
 //! it owned the node moves the node's rows once the binding is in `at`'s past). A grant by any other key moves none
 //! of the node's rows. An owner's grant that names one machine ([`ConsentRow::for_key`]) moves only that machine's
 //! rows (Q12, pending: the narrowing is the fail-closed reading); the node's own grant, and an owner's grant that
-//! names none, are read as before.
+//! names none, are read as before. **The steward arm** (Q13; TEXT CC 4.4.3.19 + as shipped, persist v44.6
+//! `consent_by_humans.rs`): a human's grant naming a machine in `for_key` counts for that machine where the human is
+//! its steward (the person its key is occurrence-bound to, or the granter of a live `delegates_to` to it,
+//! [`Reading::delegator`]), and it folds with the machine's own stance: it bounds it.
 //!
 //! Edge's replication set is the operator-addressed peers that are in the [`peer_set`] of a principal of the
 //! node ([`replication_set`]), and [`may_send`] gates each row.
@@ -136,6 +139,13 @@ pub trait Reading<I, K> {
     /// `node`'s one owner ([`crate::seat::Seats::owner`]) over the concluded rows in `row`'s past, with `row` itself
     /// where `inclusive`; over every held row where `row` is `None`. `None` with none or two.
     fn owner(&self, node: &K, row: Option<&I>, inclusive: bool) -> Option<K>;
+    /// The granter of a live `delegates_to` to `node` over the rows in `row`'s past, with `row` itself where
+    /// `inclusive` (CC 4.4.3.19: a steward of a machine is its occurrence-bound identity, or the granter of a live
+    /// delegation to it). The caller's reading; `None` where it does not say, which fails closed (that steward arm
+    /// is not read).
+    fn delegator(&self, _node: &K, _row: &I, _inclusive: bool) -> Option<K> {
+        None
+    }
 }
 
 /// The reading a call takes.
@@ -281,7 +291,7 @@ impl<R: ConsentRow> WithdrawRow for AsWithdraw<'_, R> {
 /// same key, or a live key of the same person, the person arm cut by the key's end), and the one named party is the
 /// grant's peer, by exact key (a consent grant names a node, so no person match: as ruled). The proxy and delegate
 /// rules read nothing here, so a delegate withdraws no consent grant. **Consent's own arms**, ruled A3 for consent
-/// and not for content (Q2 there is pending, and the default is none): a node the grant is for (`w`'s signer, owned
+/// and separate from the content owner arm ([`withdraws::OWNER`]): a node the grant is for (`w`'s signer, owned
 /// by the grant signer's person) and the owner of the grant's signer. They stay here, on top of
 /// [`withdraws::admits`]: a content row has no owner of its signer to read.
 pub fn may_withdraw<R: ConsentRow>(c: &Concluded<'_, R>, w: usize, g: usize, rd: Rd<'_, R>) -> bool {
@@ -297,6 +307,7 @@ pub fn may_withdraw<R: ConsentRow>(c: &Concluded<'_, R>, w: usize, g: usize, rd:
     let same_key = |a: &R::Key, b: &R::Key| a == b;
     let every = |_: &R::Key| true;
     let no_row = |_: &R::Key, _: &R::Key| -> Option<R::Id> { None };
+    let no_owner = |_: &R::Key| -> Vec<(R::Key, R::Id)> { Vec::new() };
     let (no_key, no_id) = (|_: &R::Key| false, |_: &R::Id| false);
     let who = Parties {
         not_affiliation: &every,
@@ -304,6 +315,8 @@ pub fn may_withdraw<R: ConsentRow>(c: &Concluded<'_, R>, w: usize, g: usize, rd:
         same_author: &same_author,
         proxy_live: &no_row,
         delegate_live: &no_row,
+        owner_recovery: &no_row,
+        owner_bindings: &no_owner,
         competing: &no_key,
         kept: &no_id,
     };
@@ -434,8 +447,40 @@ pub fn principals<R: ConsentRow>(node: &R::Key, at: Option<&R::Id>, rd: Rd<'_, R
     core::iter::once(node.clone()).chain(rd.owner(node, at, true)).collect()
 }
 
+/// The node's stewards at `at` (CC 4.4.3.19; **TEXT + as shipped**, persist v44.6 `consent_by_humans.rs`): the
+/// person its key is occurrence-bound to ([`Reading::person`] over `at`'s past with it, the one person reading) and
+/// the granter of a live delegation to it ([`Reading::delegator`]), neither the node itself nor its owner (the owner
+/// is a principal). Empty where no row is read (`at` `None`: fail closed).
+fn stewards<R: ConsentRow>(node: &R::Key, at: Option<&R::Id>, rd: Rd<'_, R>) -> BTreeSet<R::Key> {
+    let Some(at) = at else { return BTreeSet::new() };
+    let owner = rd.owner(node, Some(at), true);
+    let found = rd.person(node, at, true).into_iter().chain(rd.delegator(node, at, true));
+    found.filter(|s| s != node && Some(s) != owner.as_ref()).collect()
+}
+
+/// A steward's grants in force to `peer` that name `node` (`for_key`): a steward's grant counts for a machine only
+/// where it names it.
+fn steward_grants<'a, R: ConsentRow>(
+    c: &Concluded<'a, R>,
+    node: &R::Key,
+    peer: &R::Key,
+    at: Option<&R::Id>,
+    now: Option<R::T>,
+    rd: Rd<'_, R>,
+) -> Vec<&'a R> {
+    stewards::<R>(node, at, rd)
+        .iter()
+        .filter_map(|s| grants_in_force(c, s, at, now, rd).get(peer).map(|&g| c.g.row(g)))
+        .filter(|g| g.for_key() == Some(node))
+        .collect()
+}
+
 /// The grant under which `node` may send `peer` a row of `class` at `at`: one in force from a principal of the
 /// node to that peer whose classes [`covers`] the class. `None`: the row does not move.
+///
+/// A steward's grant naming the node ([`ConsentRow::for_key`]; **TEXT + as shipped**, Q13) folds with the node's
+/// own stance: where one is in force to the peer it bounds the node's (the class must be covered by it), and it
+/// moves the node's rows itself where the node and its owner have no grant that does.
 pub fn may_send<'a, R: ConsentRow>(
     c: &Concluded<'a, R>,
     node: &R::Key,
@@ -446,13 +491,18 @@ pub fn may_send<'a, R: ConsentRow>(
     rd: Rd<'_, R>,
 ) -> Option<&'a R::Id> {
     reading(c, at)?;
-    principals::<R>(node, at, rd).iter().find_map(|p| {
+    let sg = steward_grants(c, node, peer, at, now, rd);
+    if sg.iter().any(|g| !covers(g.classes(), class)) {
+        return None;
+    }
+    let own = principals::<R>(node, at, rd).iter().find_map(|p| {
         grants_in_force(c, p, at, now, rd)
             .get(peer)
             .map(|&g| c.g.row(g))
             .filter(|g| for_node(*g, p, node) && covers(g.classes(), class))
             .map(|g| g.id())
-    })
+    });
+    own.or_else(|| sg.first().map(|g| g.id()))
 }
 
 // a grant by principal `p` moves `node`'s rows: the node's own grant always; an owner's, unless it names (`for_key`) a
@@ -480,5 +530,13 @@ pub fn replication_set<R: ConsentRow>(
                 .collect::<Vec<_>>()
         })
         .collect();
+    let named = stewards::<R>(node, at, rd).into_iter().flat_map(|s| {
+        grants_in_force(c, &s, at, now, rd)
+            .into_iter()
+            .filter(|(_, g)| c.g.row(*g).for_key() == Some(node))
+            .map(|(peer, _)| peer)
+            .collect::<Vec<_>>()
+    });
+    let ps: BTreeSet<R::Key> = ps.into_iter().chain(named).collect();
     addressed.intersection(&ps).cloned().collect()
 }

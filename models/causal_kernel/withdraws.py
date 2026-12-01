@@ -10,14 +10,26 @@ A withdrawal `w` of a target `t`, over the caller's readings (`W`, a dict; every
                   scope `consent_revocation` (rule 3; Q4: the row stands for "established out of band")
     delegates     {(from, signer): delegation id}: the live `delegates_to` from `from` to the signer, scope
                   `consent_revocation` (rule 4; Q1)
+    recoveries    {(from, signer): delegation id}: AGAINST A LIVE OWNER-BINDING (`owner_binding` on the target) the
+                  rule-4 path TEXT + as shipped (CC 3.2 owner-binding recovery; persist v61 ownership_reclaim.rs): a live
+                  `delegates_to` of scope `owner_binding_recovery` PLUS a `wa_adjudication_ref` to a concluded WA
+                  finding. The caller reads both; absent, nothing (fail closed). Beside the ordinary rule 4, which stays
+                  scope `consent_revocation`
+    bindings      {key: hash}: `identity:canonical_binding` rows. A binding admits NOTHING (CC 3.3.14, CC 2.3.2.2: "not an
+                  admission rule"; persist shipped it as rule-2 authority, the text wins): read only by `competing`
     competing     hashes with two `identity:canonical_binding` rows by different keys held: a proxy for one is
                   suspended (CC 3.3.14; Q3, pending the Constitution's ruling: the fail-closed default)
     kept          ids of targets on the kept list (it bars rules 2 to 4 and a delegate of a party under 2 or 3, never
                   the author or the author's delegate)
     past          {(delegation id, w id): bool}: whether the delegation row is in w's past; absent: the past cannot
                   tell, and the answer waits on that delegation row
-    owners        {key: owner key}: read only by the planted break content_owner_arm (Q2: no owner arm for content;
-                  consent keeps its own, ruled A3 for consent, outside this reading)
+    owner_bindings {agent key: [(owner key, binding row id)]}: the live owner-binding rows over the agent (seat.live_binding,
+                  the caller's). THE OWNER ARM (rule OWNER = 5; Eric's ruling 2026-12-01, as shipped in persist v51.0.0
+                  admission.rs; the Constitution will amend CC 2.4.1.1, the trace sentence): the withdrawer may withdraw its
+                  agent's rows, traces included, where (1) it is the agent's single live owner (distinct owners: no owner,
+                  no arm), (2) it holds an owner-binding that the TARGET has in its causal past (`past[(binding, target)]`:
+                  at the target's head/past, not at an instant), (3) it is the only granter in force (unambiguous). Not
+                  barred by the kept list. Consent keeps its own A3 owner arm, separately
 
 Rows: `row(id, signer, subjects=(), cosigned=False, quorum=False)`. `cosigned`: the target carries
 `additional_scrubs[]` (rule 0); `quorum`: the withdrawal is cosigned under the same protocol and concluded as the quorum.
@@ -35,7 +47,9 @@ self; a host's byte cut on a withdrawal must not reach that copy, while a takedo
 
 Planted breaks (MUT), each must change a case of check_withdraws.py:
     stranger_admitted      any signer is admitted (rule 1)
-    content_owner_arm      the owner of the author's key is admitted (Q2: no owner arm for content)
+    owner_two_owners       the owner arm admits with two distinct owners (guards 1 and 3)
+    owner_past_unread      the owner arm ignores the binding-in-the-target's-past guard (guard 2)
+    owner_arm_unread       the owner arm is not read
     quorum_open            a cosigned target is withdrawn by its author, as any row is (rule 0 unread)
     rule0_any_cosigner     a cosigned target is withdrawn by a quorum or by the author's key too
     person_unread          two keys of one person are two parties (rule 1 and rule 2 read by key)
@@ -50,6 +64,8 @@ Planted breaks (MUT), each must change a case of check_withdraws.py:
     wait_unread            a delegation the past cannot place is read as not live (no wait)
     rule_highest           the highest admitting rule is recorded, not the lowest
     takedown_unforced      every held takedown notice of the row is a takedown, in force or not
+    binding_admits         a canonical_binding admits as rule 2 (the shipped reading; the text says it admits nothing)
+    recovery_unscoped      the owner-binding recovery path is read for any target, not only an owner-binding
     delegate_of_stranger   a delegate of any key is admitted, not only of the author or a named party
 """
 import os
@@ -61,10 +77,12 @@ sys.path.insert(0, HERE)
 
 MUT = set()
 NOT_ADMITTED = "federation_withdraws_not_admitted"
+OWNER = 5
 
 
-def row(id, signer, subjects=(), cosigned=False, quorum=False):
-    return {"id": id, "signer": signer, "subjects": tuple(subjects), "cosigned": cosigned, "quorum": quorum}
+def row(id, signer, subjects=(), cosigned=False, quorum=False, owner_binding=False):
+    return {"id": id, "signer": signer, "subjects": tuple(subjects), "cosigned": cosigned, "quorum": quorum,
+            "owner_binding": owner_binding}
 
 
 def _person(W, k):
@@ -103,8 +121,8 @@ def admits(w, t, W):
         if kept and "kept_binds_author" in MUT:
             return ("kept",)
         rules.append(1)
-    if "content_owner_arm" in MUT and (W.get("owners") or {}).get(t["signer"]) == s:
-        rules.append(1)
+    if "binding_admits" in MUT and any((W.get("bindings") or {}).get(s) == n for n in t["subjects"]):
+        rules.append(2)
     # rule 2
     if not_affiliation(W, s) or "affiliation_read" in MUT:
         if any(n == s or same_person(W, n, s) for n in t["subjects"]):
@@ -139,6 +157,13 @@ def admits(w, t, W):
     if "delegate_unread" not in MUT:
         if live((W.get("delegates") or {}).get((t["signer"], s))):
             rules.append(4)
+        if t["owner_binding"] or "recovery_unscoped" in MUT:
+            for frm in (t["signer"],) + tuple(n for n in t["subjects"] if not_affiliation(W, n)):
+                if live((W.get("recoveries") or {}).get((frm, s))):
+                    if kept and frm != t["signer"]:
+                        barred = True
+                    else:
+                        rules.append(4)
         for n in t["subjects"]:
             if not_affiliation(W, n) and live((W.get("delegates") or {}).get((n, s))):
                 if kept and "kept_unbinds_delegate" not in MUT:
@@ -149,6 +174,16 @@ def admits(w, t, W):
             for (frm, sg), d in sorted((W.get("delegates") or {}).items()):
                 if sg == s and live(d):
                     rules.append(4)
+    ob = [] if "owner_arm_unread" in MUT else (W.get("owner_bindings") or {}).get(t["signer"], [])
+    if ob and (len({o for o, _ in ob}) == 1 or "owner_two_owners" in MUT):
+        for o, b in ob:
+            if o != s:
+                continue
+            known = True if "owner_past_unread" in MUT else (W.get("past") or {}).get((b, t["id"]))
+            if known is None:
+                wait = wait or b
+            elif known:
+                rules.append(OWNER)
     if rules:
         return ("admitted", t["id"], max(rules) if "rule_highest" in MUT else min(rules))
     if barred:

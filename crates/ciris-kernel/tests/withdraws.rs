@@ -14,6 +14,7 @@ struct WRow {
     subjects: Vec<String>,
     cosigned: bool,
     quorum: bool,
+    owner_binding: bool,
 }
 
 impl WithdrawRow for WRow {
@@ -34,6 +35,9 @@ impl WithdrawRow for WRow {
     fn quorum(&self) -> bool {
         self.quorum
     }
+    fn owner_binding(&self) -> bool {
+        self.owner_binding
+    }
 }
 
 fn wrow(j: &J) -> WRow {
@@ -43,6 +47,7 @@ fn wrow(j: &J) -> WRow {
         subjects: j.at("subjects").strs(),
         cosigned: j.at("cosigned").b(),
         quorum: j.at("quorum").b(),
+        owner_binding: j.at("owner_binding").b(),
     }
 }
 
@@ -71,7 +76,7 @@ fn who_may_withdraw() {
             let key = |r: &J| (r.arr()[0].s().to_string(), r.arr()[1].s().to_string());
             case.at(k).arr().iter().map(|r| (key(r), r.arr()[2].s().to_string())).collect()
         };
-        let (proxies, delegates) = (triples("proxies"), triples("delegates"));
+        let (proxies, delegates, recoveries) = (triples("proxies"), triples("delegates"), triples("recoveries"));
         let past: BTreeMap<(String, String), bool> = case
             .at("past")
             .arr()
@@ -83,6 +88,15 @@ fn who_may_withdraw() {
         let not_affiliation = |k: &String| !affiliations.contains(k);
         let proxy_live = |h: &String, s: &String| proxies.get(&(h.clone(), s.clone())).cloned();
         let delegate_live = |f: &String, s: &String| delegates.get(&(f.clone(), s.clone())).cloned();
+        let owner_recovery = |f: &String, s: &String| recoveries.get(&(f.clone(), s.clone())).cloned();
+        let owner_bindings = |a: &String| -> Vec<(String, String)> {
+            case.at("owner_bindings")
+                .arr()
+                .iter()
+                .filter(|r| r.arr()[0].s() == a)
+                .map(|r| (r.arr()[1].s().to_string(), r.arr()[2].s().to_string()))
+                .collect()
+        };
         let is_competing = |h: &String| competing.contains(h);
         let is_kept = |i: &String| kept.contains(i);
         let who = Parties {
@@ -91,6 +105,8 @@ fn who_may_withdraw() {
             same_author: &same_author,
             proxy_live: &proxy_live,
             delegate_live: &delegate_live,
+            owner_recovery: &owner_recovery,
+            owner_bindings: &owner_bindings,
             competing: &is_competing,
             kept: &is_kept,
         };

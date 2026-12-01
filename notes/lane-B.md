@@ -58,17 +58,43 @@ where it is not empty: a takedown is a tombstone. A `withdraws` is different (Q5
 `withdraws` at `cohort_scope` `self`, and a named party that held it may keep it too. A host's byte cut on a
 withdrawal MUST NOT reach that self-kept copy; it cuts the audience copies only.
 
-## Defaults built, pending the Constitution (named in code as Qn)
+## Rulings and defaults (each marked TEXT / AS SHIPPED / FAIL-CLOSED)
 
-* Q1: rule 4's delegation must itself bear scope `consent_revocation` (the closure answers on it).
-* Q2: no owner arm for content. Consent keeps its own two arms (a node the grant is for; the owner of the grant's
-  signer), ruled A3 for consent, on top of `withdraws::admits` in `consent::may_withdraw`.
-* Q3: a proxy is suspended whenever two `canonical_binding` rows for the hash by different keys are held.
-* Q4: the proxy's `delegates_to` row stands for "established out of band"; nothing more is read.
-* Q5: documented in `withdraws` (the signer's self-kept copy against the host's byte cut).
-* Q12: `for_key` narrows an owner's grant to that machine (fail closed). A single (owner, peer) pair still folds to one
-  winning grant, so an owner with two grants for different machines to one peer reads only the fold's winner.
-* Q13: no steward arm.
+* Q1: ordinary rule 4 stays scope `consent_revocation` (TEXT). **TEXT + as shipped:** against a live owner-binding,
+  rule 4 also admits a delegate whose `delegates_to` bears scope `owner_binding_recovery` plus a `wa_adjudication_ref`
+  to a concluded WA finding (CC 3.2 owner-binding recovery; persist v61 `ownership_reclaim.rs`). New closure
+  `Parties::owner_recovery(from, signer) -> Option<RowId>` (the caller reads scope and WA finding), and
+  `WithdrawRow::owner_binding()` on the target. FAIL-CLOSED: it defaults to none, so nothing is admitted until the
+  store presents it.
+* **Q2, RULED by Eric 2026-12-01 (AS SHIPPED, persist v51.0.0 `admission.rs`; the Constitution will amend CC 2.4.1.1,
+  the trace sentence):** the owner arm. `withdraws::OWNER` = 5 (distinct from 0..=4). An owner withdraws its agent's rows,
+  traces included, where (1) it is the agent's single live owner (distinct owners: no arm), (2) an owner-binding of it
+  is in the TARGET's causal past (head/past, never an instant; `Past::in_past(binding, target)`), (3) it is the only
+  granter in force. The caller fills the new closure `Parties::owner_bindings(agent) -> Vec<(owner, binding row)>` from
+  `seat::live_binding` (no second walk; `Several` becomes several entries, `None` an empty list). A past that cannot tell
+  gives `Wait(binding)`. The kept list does not bar it. Plants: model `owner_two_owners`, `owner_past_unread`,
+  `owner_arm_unread` (the old `content_owner_arm` plant is removed); crate "the owner arm admits with two distinct
+  owners", "the owner arm ignores the binding in the target's past". Consent keeps its own A3 arms, separately.
+* Q3: a proxy is suspended whenever two `canonical_binding` rows for the hash by different keys are held
+  (FAIL-CLOSED, stands). Q4: the proxy's `delegates_to` row stands for "established out of band" (stands).
+* **Canonical bindings admit nothing (TEXT wins over AS SHIPPED).** CC 3.3.14 and CC 2.3.2.2: a binding is "not an
+  admission rule". Persist shipped `identity:canonical_binding` as direct rule-2 authority; no path in `withdraws`
+  admits by a binding. They are read only by `Parties::competing`, to suspend rule 3. Plants: model `binding_admits`;
+  crate "a competing binding admits the proxy" (the suspension turned into an admission).
+* Q5 (TEXT, CC 2.4.1.1 "What the signer keeps"): the signer's self-kept copy at `cohort_scope` `self` is NEVER reached
+  by a host's byte cut (a node's own storage choice). A deletion DUTY does reach it: the keep "gives way to every duty to
+  delete": a committed deletion window (D1), a decay protocol, a legal duty. A takedown is a tombstone and cuts bytes.
+* Q12 (FAIL-CLOSED, stands): `for_key` narrows an owner's grant to that machine. A single (owner, peer) pair folds to one
+  winning grant.
+* **Q13, TEXT + as shipped** (CC 4.4.3.19; persist v44.6 `consent_by_humans.rs`): a steward arm exists. A human's grant
+  naming a machine in `for_key` counts for that machine where the human is its steward: the person its key is
+  occurrence-bound to (`Reading::person`, the one person reading; no second walk) or the granter of a live `delegates_to`
+  to it (new defaulted `Reading::delegator(node, row, inclusive)`, default `None`: FAIL-CLOSED until the caller supplies
+  it; the model does not cover this half). It folds with the machine's own stance: a steward's grant to the peer
+  BOUNDS the machine's (the class must be covered), and counts for the machine where it has no grant of its own.
+  Applies in `may_send` and `replication_set`. Read only where `at` names a row (`None`: no steward). An unnamed steward
+  grant counts for nothing. ADOPTING: implementors of `consent::Reading` need no change; add `delegator` to enable the
+  delegation half.
 
 ## Gaps and notes
 
@@ -85,9 +111,9 @@ withdrawal MUST NOT reach that self-kept copy; it cuts the audience copies only.
 
 ## Expected on regeneration
 
-* New fixture `withdraws.json` (check_withdraws.py: 26 named cases, a sample of 36288 sweep worlds). New conformance
+* New fixture `withdraws.json` (check_withdraws.py: 30 named cases, a sample of 36288 sweep worlds). New conformance
   run `who may withdraw a row (check_withdraws.py case table)` (added to `tools/kernel_conformance_runs.txt`).
-* `consent.json` gains one case (Q12) and a `for_key` field on every grant. No existing answer moves.
+* `consent.json` gains two cases (Q12, Q13) and a `for_key` field on every grant. No existing answer moves.
 * `conferral_content*.json`, `route_row*.json` are unchanged. The conformance counts of existing runs do not change
   (the takedown check in `tests/seat.rs` is an `assert_eq!`, not counted).
 * New tests: `tests/withdraws.rs`, `content.rs::a_retraction_records_the_rule_that_admitted_it`.
