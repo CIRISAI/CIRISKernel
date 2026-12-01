@@ -209,7 +209,7 @@ impl<I> Verdict<I> {
 enum Ruled<'a, R: AudienceRow> {
     On(&'a R),
     Wait(R::Id),
-    No(&'static str),
+    No(Refusal),
 }
 
 // every row naming the digest answers; Go if any does, else the least parked id, else the least-id row's reason
@@ -232,9 +232,11 @@ fn ruled<'a, R: FileRow>(
         return Some(Ruled::Wait(x.clone()));
     }
     answers.first().map(|(_, r)| match r {
-        Route::Discard(why) => Ruled::No(why.as_str()),
+        // the plane's refusal keeps the plane's own word, as on the receiving side
+        Route::Discard(copy::Reason::Refused(p)) => Ruled::No(Refusal::Plane(*p)),
+        Route::Discard(why) => Ruled::No(Refusal::Route(why.as_str())),
         // an answer that is neither the wanted one nor a discard: the row is not for this gate
-        _ => Ruled::No("not_audience"),
+        _ => Ruled::No(Refusal::Route("not_audience")),
     })
 }
 
@@ -268,7 +270,7 @@ where
     let f = match ruled(files, digest, &Party::Peer(peer.clone()), &link, rd, |r| matches!(r, Route::Serve)) {
         None => return Verdict::Refuse(Refusal::NoFileRow),
         Some(Ruled::Wait(x)) => return Verdict::Wait(Pending::Row(x)),
-        Some(Ruled::No(w)) => return Verdict::Refuse(Refusal::Route(w)),
+        Some(Ruled::No(w)) => return Verdict::Refuse(w),
         Some(Ruled::On(f)) => f,
     };
     if !bytes_held {
@@ -300,7 +302,7 @@ where
     let f = match ruled(files, digest, &Party::Me, link, rd, |r| matches!(r, Route::Hold(_))) {
         None => return Verdict::Refuse(Refusal::UnsolicitedBlob),
         Some(Ruled::Wait(x)) => return Verdict::Wait(Pending::Row(x)),
-        Some(Ruled::No(w)) => return Verdict::Refuse(Refusal::Route(w)),
+        Some(Ruled::No(w)) => return Verdict::Refuse(w),
         Some(Ruled::On(f)) => f,
     };
     if held_here(custody, digest, from_holding, f.scope(), f.room()).is_none() {

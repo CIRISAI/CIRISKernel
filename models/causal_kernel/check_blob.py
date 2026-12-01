@@ -85,7 +85,7 @@ CASES = [
     offer("offer: no file row", [], [HAVE], "no_file_row"),
     offer("offer: a file row of another digest is no file row", [file_row("f9", "d2", signer="alice")], [HAVE],
           "no_file_row"),
-    offer("offer: a large file on a shaped-only link", [F], [HAVE], "refused_too_large",
+    offer("offer: a large file on a shaped-only link", [F], [HAVE], "too_large",
           lk=link(attributed="bob", size=BIG, shaping="shaped_only")),
     offer("offer: a stranger link is not in the audience", [ROOMF], [cust("c1", scope="community", room="r1")],
           "not_audience", lk=link(attributed=None, size=BIG), w=W(roster=R1)),

@@ -12,7 +12,7 @@ for the same digest at the same scope and room (not withdrawn itself) has an ins
 verdict = (word, row): word is "go", "wait_row" (row: the id waited on), "own_receipt_pending", or a refusal token
     bytes_in_row | no_file_row | unsolicited_blob | bytes_not_held | sender_no_receipt | too_large |
     shaped_frame_limit | the deciding row's route word (withdrawn, taken_down, lapsed, unplaced, not_audience,
-    no_consent, refused_too_large, refused_shaped_frame_limit)
+    no_consent; the plane's refusal is its own word, too_large or shaped_frame_limit, on both sides)
 may_offer(files, custody, peer, holding, digest, link, bytes_held, W):
     0 a file of at most 16,384 bytes has no blob -> bytes_in_row
     1 copy_row.route(file, ("peer", peer), link with wants=bytes) -> serve (Go to gate 2), park (wait_row), else the
@@ -64,7 +64,9 @@ def held_here(custody, digest, holders, scope, room):
 
 
 def _word(outcome):
-    return outcome.split(":")[0]
+    w = outcome.split(":")[0]
+    # the plane's refusal keeps the plane's own word, as on the receiving side
+    return w[len("refused_"):] if w.startswith("refused_") else w
 
 
 def _ruled(files, digest, party, lk, W, wanted):
