@@ -9,9 +9,12 @@ founders), P naming K and only K; (2) P was neither declined nor withdrawn; (3),
 `expires_at`, both as the rows state them (no clock); (5) the acceptance is unspent. The acceptance is the second voice,
 so one member's signature with it admits (no floor is added: an admission has none today).
 
-An owner binding concludes only where its owner key has a concluded `user` registration in its past
-(`identity_type` containing `user`: {user, accord_holder} counts, {accord_holder} alone does not) and is not itself
-steward-bound; no band on record counts.
+An owner binding concludes on its own two statements (the wire binding names no row, so the owner's registration is
+never in its past). "The owner must be a person" gates the owner READING (Seats.owner, owner_binding, live_owner and
+the readings over them): the candidate owner has a concluded `user` registration among the rows READ
+(`identity_type` containing `user`: {user, accord_holder} counts, {accord_holder} alone does not; the registered offer
+or the founding of its self roster), is not itself steward-bound, or is a live room key; no band on record counts.
+Monotone in the held rows: a registration arriving later can only make an owner qualify.
 
 A resignation (a withdrawal naming no target and no scope) ends the member's stay at the head it names; where no stay
 stands there it concludes nothing, and it never reaches back to an earlier stay.
@@ -134,7 +137,8 @@ def contested_cases():
 
 def owner_cases():
     reg = lambda who, ident: ST.offer("r" + who, who, who, "registered", who, "self", identity=tuple(ident))
-    bind = lambda i, node, owner, names: ST.offer(i, node, owner, "owner", node, "self", tuple(names), cosigners=(owner,))
+    # the wire binding names no row: the owner's registration is never in its past (`names` kept for the case text)
+    bind = lambda i, node, owner, names: ST.offer(i, node, owner, "owner", node, "self", (), cosigners=(owner,))
     # a person's genesis record as the founding of its self roster: rows "r<key>" (id), signed by `signer`, `to` the key
     found = lambda who, signer, ident: ST.offer("r" + who, signer, who, "self", "@", "self", identity=tuple(ident))
     return [
@@ -152,6 +156,11 @@ def owner_cases():
         ("the same foreign founding, the other order", [bind("b", "n", "o", ("ro",)), found("o", "x", ("user",))]),
         ("an owner that is itself steward-bound",
          [reg("o", ("user",)), reg("s", ("user",)), bind("bo", "o", "s", ("ro", "rs")), bind("b", "n", "o", ("ro", "bo"))]),
+        # the reading, not the row, asks the registration: it concludes before the registration arrives, owns once held
+        ("a binding naming nothing listed before the owner's registered record", [bind("b", "n", "o", ()), reg("o", ("user",))]),
+        ("the same binding listed before an accord_holder-only record", [bind("b", "n", "o", ()), reg("o", ("accord_holder",))]),
+        ("the same binding listed before an agent record", [bind("b", "n", "o", ()), reg("o", ("agent",))]),
+        ("an agent-typed owner: the binding concludes, the reading gives no owner", [bind("b", "n", "o", ()), reg("o", ("agent", "node"))]),
     ]
 
 
@@ -184,7 +193,7 @@ def owner_room_cases():
     """An owner binding in a private room, under room keys (CC 3.2): the owner is a room key with a live `key` seat in a
     voice that is no agent's. (name, rows)."""
     voice = lambda ident=(): ST.offer("vA", "d1", ("d1",), "key", "@", "self", identity=tuple(ident))
-    bind = lambda names: ST.offer("b", "n", "d1", "owner", "n", "self", tuple(names), cosigners=("d1",))
+    bind = lambda names: ST.offer("b", "n", "d1", "owner", "n", "self", (), cosigners=("d1",))
     return [
         ("an in-room binding by a member's room key", [voice(), bind(("vA",))]),
         ("an in-room binding by an agent's room key", [voice(("agent",)), bind(("vA",))]),
@@ -269,9 +278,41 @@ def check(plant=None):
             if case_answer(rows)["members"] != want: bad.append(("contested", name))
         for name, rows in admission_cases() + owner_cases() + owner_room_cases() + resignation_cases():
             if case_expected(name) is not None and case_answer(rows)["c"][-1] != case_expected(name): bad.append(("case", name))
+            if name in OWNER and owner_of(rows) != OWNER[name]: bad.append(("owner", name, owner_of(rows)))
     finally:
         ST.MUT.clear(); ST.MUT.update(saved)
     return n, bad
+
+
+# who owns node "n" in each owner case, the reading of the one owner reading over the rows held (the oracle: a table)
+OWNER = {
+    "an owner with a user registration": "o",
+    "an owner with no registration": None,
+    "an owner whose identity type is accord_holder only": None,
+    "an owner whose identity type is {user, accord_holder}": "o",
+    "an owner that is an agent": None,
+    "an owner whose genesis record founds its self roster binds a node": "o",
+    "an owner whose genesis founding is listed after its binding": "o",
+    "a founding that is no user registration (agent-typed) owns nothing": None,
+    "the same agent-typed founding, the other order": None,
+    "a founding another key signed is no registration of the owner": None,
+    "the same foreign founding, the other order": None,
+    "an owner that is itself steward-bound": None,
+    "a binding naming nothing listed before the owner's registered record": "o",
+    "the same binding listed before an accord_holder-only record": None,
+    "the same binding listed before an agent record": None,
+    "an agent-typed owner: the binding concludes, the reading gives no owner": None,
+    "an in-room binding by a member's room key": "d1",
+    "an in-room binding by an agent's room key": None,
+    "an in-room binding by a room key whose seat ended": None,
+    "an in-room binding by a key in no voice roster": None,
+}
+
+
+def owner_of(rows):
+    ST.PRESENT.append(False)       # the rows state their own registrations, or their absence
+    try: return ST.Seats(state(rows)).owner("n")
+    finally: ST.PRESENT.pop()
 
 
 # what each hand-written case concludes for its last row (the widening, the binding or the resignation)
@@ -294,21 +335,25 @@ EXPECTED = {
     "a proposal's emitter removed after the head it names still vouches (read at that head, no instant)": True,
     "an offer to a member already active needs no acceptance (a role change is no growth)": True,
     "an owner with a user registration": True,
-    "an owner with no registration": False,
-    "an owner whose identity type is accord_holder only": False,
+    "an owner with no registration": True,
+    "an owner whose identity type is accord_holder only": True,
     "an owner whose identity type is {user, accord_holder}": True,
-    "an owner that is an agent": False,
+    "an owner that is an agent": True,
     "an owner whose genesis record founds its self roster binds a node": True,
     "an owner whose genesis founding is listed after its binding": True,
-    "a founding that is no user registration (agent-typed) owns nothing": False,
+    "a founding that is no user registration (agent-typed) owns nothing": True,
     "the same agent-typed founding, the other order": True,      # the last row is the founding (it concludes); the binding does not (main)
-    "a founding another key signed is no registration of the owner": False,
+    "a founding another key signed is no registration of the owner": True,
     "the same foreign founding, the other order": True,
-    "an owner that is itself steward-bound": False,
+    "an owner that is itself steward-bound": True,
     "an in-room binding by a member's room key": True,
-    "an in-room binding by an agent's room key": False,
-    "an in-room binding by a room key whose seat ended": False,
-    "an in-room binding by a key in no voice roster": False,
+    "an in-room binding by an agent's room key": True,
+    "an in-room binding by a room key whose seat ended": True,
+    "an in-room binding by a key in no voice roster": True,
+    "a binding naming nothing listed before the owner's registered record": True,
+    "the same binding listed before an accord_holder-only record": True,
+    "the same binding listed before an agent record": True,
+    "an agent-typed owner: the binding concludes, the reading gives no owner": True,
     "a member resigns at the head that seats it": True,
     "a resignation at a head before the stay: concludes nothing": False,
     "a second resignation at the same head: no second end": False,
@@ -335,8 +380,8 @@ def main():
         if case_answer(rows)["members"] != want: bad.append(("contested", name, case_answer(rows)["members"]))
     for name, P, owner, want in owner_person_units():
         if ST.owner_is_person(P, owner) != want: bad.append(("owner_is_person", name))
-    # the binding of each founding case concludes by the founding alone, in either listing order
-    for (name, rows), want in zip(owner_cases()[5:11], (True, True, False, False, False, False)):
+    # the binding concludes on its own statements in every founding case, in either listing order (the reading is OWNER)
+    for (name, rows), want in zip(owner_cases()[5:11], (True,) * 6):
         got = case_answer(rows)["c"][[r["id"] for r in state(rows).rows].index("b")]
         if got != want: bad.append(("founding binding", name, got))
     caught = 0
@@ -368,6 +413,7 @@ def fixture(with_refs):
             ans = case_answer(rows)
             out.append({"kind": kind, "name": name, "rows": with_refs(rows, refs), "refs": refs, "c": ans["c"],
                         "members": ans["members"], "want": EXPECTED[name], "ids": [r["id"] for r in state(rows).rows]})
+            if kind == "owner": out[-1]["owner"] = owner_of(rows)      # the one owner reading of node n, None if none
     rivals = []
     for name, rows, want in contested_cases():
         refs = {}

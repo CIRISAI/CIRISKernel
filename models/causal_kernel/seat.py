@@ -3307,6 +3307,13 @@ class Seats:
     def owner_rows(self, node):
         """The live owner seats over key `node` after the re-binding rule: the one reading owner and owner_binding share."""
         recs = [r for r in K.sel(self.recs, obj=node) if self._has(r, "owner")]
+        # the owner must be a person (or a room key) over THE SET READ: monotone in the held rows, so a registration
+        # arriving later can only make an owner qualify; read at a head's past, a past without it gives no owner
+        # (MUTATION owner_any_key)
+        if "owner_any_key" not in MUT:
+            P = list(self.S.Cs)
+            ok = {k: owner_qualifies(P, k) for k in {r["k"] for r in recs}}
+            recs = [r for r in recs if ok[r["k"]]]
         if "rebinding_unread" not in MUT:
             S = self.S
             rebinds = [q["id"] for q in S.Cs if q["kind"] == "offer" and q.get("scope") == "owner" and q.get("obj") == node]
@@ -5533,9 +5540,9 @@ def seat_rule(r, P, past, table=None, other=None):
             if r.get("scope") == "founder" and kind_of(by, r["obj"]) == "infrastructure" and "role_on_own_offer" not in MUT:
                 return False
             if k == "unseat" and founding_many(by, r["obj"]): return False    # among several founding keys, ending a seat takes the count
-            # an owner is a person (CC 3.2 "Who owns a key"; MUTATION owner_any_key)
-            if k == "offer" and r.get("scope") == "owner" and "owner_any_key" not in MUT \
-                    and not all(owner_qualifies(P, past, o) for o in r["to"]): return False
+            # an owner binding concludes on its own two statements (the wire binding names no row, so the owner's
+            # registration is never in its past); "the owner is a person" gates the owner READING (Seats.owner_rows,
+            # owner_qualifies), over the set read (MUTATION owner_any_key: the reading's gate dropped)
             return r["signer"] in own_keys(by, r["obj"])
         if conf == "seat":
             if k == "unseat": return _ender(r, P, by)
@@ -5757,9 +5764,9 @@ def owner_is_person(P, owner):
     return reg and not bound
 
 
-def owner_qualifies(P, past, owner):
+def owner_qualifies(P, owner):
     """The owner of a binding qualifies (CC 3.2 "Who owns a key"): (a) a person (owner_is_person), or (b) in a private room,
-    "the same, under room keys": a room key that holds a live `key` seat in a voice roster in the row's past, is no
+    "the same, under room keys": a room key that holds a live `key` seat in a voice roster of the set read, is no
     agent's (registered_agents holds an agent voice's room key, G40) and whose seat has not ended (room_key_ended, G41,
     G42). TEXT (CC 3.2 under room keys) + the steward: room keys belong to members' devices, never to nodes
     (MUTATION owner_room_key_unread: (b) dropped; owner_agent_room_key: an agent's room key owns; owner_ended_room_key:

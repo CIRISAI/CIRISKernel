@@ -452,7 +452,8 @@ pub trait SeatRow: Row {
     /// key, or, for a person's own genesis `key:record`, the offer that FOUNDS its self roster (`Conf::Own`, scope
     /// `self`, over its own row, `to` the key; one row has one seat kind). The set may also hold `accord_holder` (a
     /// key whose set is `{user, accord_holder}` qualifies, one that is `accord_holder` only does not; the
-    /// Constitution's ruling on Q17). An owner binding concludes only where its owner key has such a registration
+    /// Constitution's ruling on Q17). An owner reading ([`Seats::owner`]) names an owner only where its key has such
+    /// a registration among the rows read; the binding itself concludes without it
     /// ([`SeatRow::agent_registration`] is the agent's twin). Default `false`.
     fn user_registration(&self) -> bool {
         false
@@ -4246,7 +4247,10 @@ impl<'c, 'a, R: SeatRow, S: CutSpec<R>> Seats<'c, 'a, R, S> {
     /// [`live_owner`]. The holder of the `owner` seat over key `node` is [`Seats::one`] (two live owners is none),
     /// after the re-binding rule of [`crate::standing::answers`]: a concluded `owner` offer over the node that has an
     /// earlier binding's offer in its past re-binds it and ends it (a stint, not a rival), whether or not the new
-    /// owner has accepted yet. Read over the rows the caller concluded (a reading row's past). `seat.Seats.owner`.
+    /// owner has accepted yet. The owner must be a person (or a room key, `owner_qualifies`) over THE SET READ:
+    /// a binding concludes without it, and owns once the registration is held (no wire row names it); read at a head's
+    /// past that lacks the registration, there is no owner (fail closed). Read over the rows the caller concluded (a
+    /// reading row's past). `seat.Seats.owner`.
     pub fn owner(&self, node: &R::Key) -> Option<R::Key> {
         crate::ops::one(self.owner_rows(node).iter().map(|x| &x.0)).cloned()
     }
@@ -4279,11 +4283,44 @@ impl<'c, 'a, R: SeatRow, S: CutSpec<R>> Seats<'c, 'a, R, S> {
             .collect();
         let rebound =
             |offer: &R::Id| c.g.idx(offer).is_some_and(|oi| rebinds.iter().any(|&q| q != oi && c.g.in_past(oi, q)));
-        self.recs
-            .iter()
-            .filter(|r| r.obj == o && self.has(r, "owner") && !rebound(&r.offer))
-            .map(|r| (r.k.clone(), r.offer.clone()))
-            .collect()
+        // "the owner must be a person" gates THIS reading, not the binding's conclusion (the wire binding names no
+        // row, so the owner's registration is never in its past): each candidate owner is read once over the set
+        let mut known: BTreeMap<R::Key, bool> = BTreeMap::new();
+        let mut out = Vec::new();
+        for r in self.recs.iter().filter(|r| r.obj == o && self.has(r, "owner") && !rebound(&r.offer)) {
+            let ok = *known.entry(r.k.clone()).or_insert_with(|| self.owner_qualifies(&r.k));
+            if ok {
+                out.push((r.k.clone(), r.offer.clone()));
+            }
+        }
+        out
+    }
+
+    /// An owner qualifies over the set this reading reads (CC 3.2 "Who owns a key": "a binding whose owner is not a
+    /// person counts for nothing"): (a) a person ([`owner_is_person`]: a concluded `user` registration, federation
+    /// scope, held anywhere in the set); or (b) in a private room, a room key that holds a live `key` seat in a voice
+    /// roster of the set, is no agent's ([`registered_agents`]: an agent voice's room key owns nothing, G40) and
+    /// whose seat has not ended (G41, G42). TEXT (CC 3.2 under room keys) and the steward's ruling that room keys
+    /// belong to members' devices, never to nodes. The one place the person-ness of an owner is read: monotone in the
+    /// held rows (a registration arriving later can only make an owner qualify), so a binding concludes on its own
+    /// two statements and owns once the registration is held. Read at a head or an instant, it is read over that
+    /// reading's set: a set that does not hold the registration gives no owner (fail closed). `seat.owner_qualifies`.
+    fn owner_qualifies(&self, owner: &R::Key) -> bool {
+        let g = &self.c.g;
+        let rows: Vec<&'a R> = self.c.cs().iter().map(|&q| g.row(q)).collect();
+        if owner_is_person(self.law, &rows, owner) {
+            return true;
+        }
+        if registered_agents(self.law, rows.iter().copied()).contains(owner) {
+            return false;
+        }
+        let get = |i: &R::Id| self.by.get(i).copied();
+        rows.iter().copied().any(|g| {
+            let obj = Obj::Row(g.id().clone());
+            founding(g)
+                && kind_of(self.law, &get, &obj) == Some(CommunityKind::Voice)
+                && g.scope().is_some_and(|sc| self.holders(sc.as_ref(), &obj, None).contains(owner))
+        })
     }
 
     /// Who key `k` is over the deferrals of the agent whose key is `agent`, at this reading of the seats (CC 4.3), for
@@ -7886,35 +7923,9 @@ fn contested_pairs<R: SeatRow>(c: &Concluded<'_, R>, void: &dyn Fn(usize) -> boo
     }
 }
 
-/// An owner binding's owner qualifies (CC 3.2 "Who owns a key"): (a) a person ([`owner_is_person`]: a concluded `user`
-/// registration, federation scope); or (b) in a private room, the binding is made "the same, under room keys": the
-/// owner is a room key that holds a live `key` seat in a voice roster in the row's past, is no agent's (the one
-/// reading, [`registered_agents`], which holds an agent voice's room key: it founds a one-key voice and owns nothing,
-/// G40), and whose seat has not ended (the seat walk reads every end of it, G41, G42). TEXT (CC 3.2 under room keys) and the steward's
-/// ruling that room keys belong to members' devices, never to nodes. A room key has no `user` registration. The room
-/// the binding is made in is not read: a room key owns by being a member's device key.
-fn owner_qualifies<R: SeatRow, S: CutSpec<R>>(p: &Past<'_, '_, R>, law: &SeatLaw, spec: &S, owner: &R::Key) -> bool {
-    if owner_is_person(law, p, owner) {
-        return true;
-    }
-    if registered_agents(law, p.rows()).contains(owner) {
-        return false;
-    }
-    let get = |i: &R::Id| p.get(i);
-    p.rows().any(|g| {
-        let obj = Obj::Row(g.id().clone());
-        founding(g)
-            && kind_of(law, &get, &obj) == Some(CommunityKind::Voice)
-            && g.scope().is_some_and(|sc| {
-                let cs = concluded_over(p.rows());
-                Seats::build(&cs, law, spec, None, None, None).holders(sc.as_ref(), &obj, None).contains(owner)
-            })
-    })
-}
-
 /// A key an owner binding may name as owner (CC 3.2, "Who owns a key": the owner is an adult, "a `federation_keys`
 /// identity with `user` in its `identity_type` that is not itself steward-bound"): it has a concluded `user`
-/// registration in `p` ([`SeatRow::user_registration`]; a set holding `accord_holder` beside `user` counts, one of
+/// registration among `rows`, the set an owner reading reads ([`SeatRow::user_registration`]; a set holding `accord_holder` beside `user` counts, one of
 /// `accord_holder` alone does not) SIGNED BY THE OWNER KEY ITSELF (the identity type is the key's own record: a
 /// registration another key signed over it states nothing the key said, so it is no `user` registration of the
 /// key), and is not itself steward-bound, which here is: a concluded owner offer of its own over itself naming
@@ -7926,11 +7937,11 @@ fn owner_qualifies<R: SeatRow, S: CutSpec<R>>(p: &Past<'_, '_, R>, law: &SeatLaw
 /// The registration takes either of two shapes, one row one seat kind: the `registered` offer over the key (a node's,
 /// an agent's, a later record's), or, for a person's own genesis `key:record`, the FOUNDING of their self roster
 /// ([`self_founding`] of scope `self`: an `Offer` of `Conf::Own` over its own row, `to` the key, signed by it; a
-/// voice's founding is no person's federation record: room keys own by their own route, [`owner_qualifies`] (b)).
+/// voice's founding is no person's federation record: room keys own by their own route, [`Seats::owner_qualifies`] (b)).
 /// Each states [`SeatRow::user_registration`] and is the owner key's own.
-fn owner_is_person<R: SeatRow>(law: &SeatLaw, p: &Past<'_, '_, R>, owner: &R::Key) -> bool {
+fn owner_is_person<R: SeatRow>(law: &SeatLaw, rows: &[&R], owner: &R::Key) -> bool {
     let o: ObjOf<R> = Obj::Key(owner.clone());
-    let registered = p.rows().any(|q| {
+    let registered = rows.iter().any(|&q| {
         q.user_registration()
             && q.signer() == owner
             && ((q.seat_kind() == SeatKind::Offer
@@ -7941,16 +7952,16 @@ fn owner_is_person<R: SeatRow>(law: &SeatLaw, p: &Past<'_, '_, R>, owner: &R::Ke
                     && q.scope().is_some_and(|s| s.as_ref() == "self")
                     && self_founding(law, q)))
     });
-    let bound = p.rows().any(|q| {
+    let bound = rows.iter().any(|&q| {
         q.seat_kind() == SeatKind::Offer
             && q.scope().is_some_and(|s| s.as_ref() == "owner")
             && q.obj().as_ref() == Some(&o)
             && q.signer() == owner
             && !q.to().is_empty()
             && !q.to().contains(owner)
-            && !p
-                .rows()
-                .any(|w| w.seat_kind() == SeatKind::Withdraw && w.target() == Some(q.id()) && withdrawal_admitted(q, w))
+            && !rows
+                .iter()
+                .any(|&w| w.seat_kind() == SeatKind::Withdraw && w.target() == Some(q.id()) && withdrawal_admitted(q, w))
     });
     registered && !bound
 }
@@ -8889,14 +8900,8 @@ fn seat_rule_with<R: SeatRow, S: CutSpec<R>>(
                     if !is_offer && founding_many(&by, &obj) {
                         return false; // among several founding keys, ending a seat takes the count
                     }
-                    // an owner is a person (CC 3.2 "Who owns a key"): an owner binding concludes only where its
-                    // owner key has a concluded `user` registration in the row's past
-                    if is_offer
-                        && r.scope().is_some_and(|s| s.as_ref() == "owner")
-                        && !r.to().iter().all(|o| owner_qualifies(p, law, spec, o))
-                    {
-                        return false;
-                    }
+                    // an owner binding concludes on its own two statements, as in 0.5.x; "the owner must be a
+                    // person" gates the owner READING ([`Seats::owner_qualifies`]): the wire binding names no row
                     own_keys(&by, &obj).contains(r.signer())
                 }
                 // the seat a root grant gives: its key, its room, its duty, while the grant resolves here
@@ -9769,6 +9774,7 @@ mod tests {
         scope: Option<String>,
         target: Option<u32>,
         obj: Option<Obj<u32, u32>>,
+        user: bool,
     }
 
     impl Row for T {
@@ -9816,6 +9822,9 @@ mod tests {
         fn target(&self) -> Option<&u32> {
             self.target.as_ref()
         }
+        fn user_registration(&self) -> bool {
+            self.user
+        }
     }
 
     struct NoCut;
@@ -9835,7 +9844,16 @@ mod tests {
     }
 
     fn row(id: u32, names: Vec<u32>, signer: u32, kind: SeatKind) -> T {
-        T { id, names, signer, kind, to: vec![], cosigners: vec![], scope: None, target: None, obj: None }
+        T { id, names, signer, kind, to: vec![], cosigners: vec![], scope: None, target: None, obj: None, user: false }
+    }
+
+    // key `who`'s own `user` registration: the record an owner reading asks of an owner
+    fn registration(id: u32, who: u32) -> T {
+        let mut r = row(id, vec![], who, SeatKind::Offer);
+        r.scope = Some("registered".into());
+        r.obj = Some(Obj::Key(who));
+        r.user = true;
+        r
     }
 
     // node 7's owner binding to `owner`, accepted by its cosignature, naming `names`
@@ -9926,8 +9944,11 @@ mod tests {
     #[test]
     fn a_rebinding_moves_the_owner() {
         let law = SeatLaw::default();
+        // the wire binding names no row: the owners' registrations are held beside it, in no binding's past
         let owner = |rows: &[T]| {
-            let c = Concluded::with(Graph::new(rows.iter()), None);
+            let mut all = vec![registration(20, 8), registration(21, 9)];
+            all.extend(rows.iter().cloned());
+            let c = Concluded::with(Graph::new(all.iter()), None);
             Seats::new(&c, &law, &NoCut, None).owner(&7)
         };
         assert_eq!(owner(&[binding(1, 8, vec![])]), Some(8), "one binding");
@@ -10003,7 +10024,7 @@ mod tests {
         assert!(!owner_binding("self:delegates_to"));
         let law = SeatLaw::default();
         let read = |w: &Wire| {
-            let rows = [presented(w)];
+            let rows = [presented(w), registration(20, 8)];
             let c = Concluded::with(Graph::new(rows.iter()), None);
             (Seats::new(&c, &law, &NoCut, None).owner(&7), nodes_of(&c, &law, &NoCut, &8))
         };

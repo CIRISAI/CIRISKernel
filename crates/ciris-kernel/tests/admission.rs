@@ -41,6 +41,12 @@ fn admission_replay() {
             let held = sorted_ids(&Seats::new(&cc, &law, &DictCut, None).holders("member", &room, None));
             cmp(held == c.at("members").strs(), format!("members {held:?}"));
         }
+        // the one owner reading of node n: the binding concludes on its own statements, and the reading asks the
+        // owner to be a person (or a live room key) over the rows held
+        if let Some(want) = c.get("owner") {
+            let got = Seats::new(&cc, &law, &DictCut, None).owner(&"n".to_string());
+            cmp(got == want.opt_s(), format!("the owner of n is {got:?}"));
+        }
         // the contested pairs as a named set (F9), where the case states them: contested is not absent
         if let Some(want) = c.get("contested") {
             let seats = Seats::new(&cc, &law, &DictCut, None);
