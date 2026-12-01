@@ -5314,10 +5314,39 @@ pub fn nodes_of<R: SeatRow, S: CutSpec<R>>(
         })
         .collect();
     // the inverse of the one owner reading ([`Seats::owner`]: two live owners is none, a re-binding ends the
-    // binding before it)
-    objs.into_iter()
-        .filter(|n| seats.owner(n).as_ref() == Some(owner) && !revoked_itself(rows.iter().copied(), n))
-        .collect()
+    // binding before it), read through the one function [`live_owner`] reads
+    objs.into_iter().filter(|n| owner_of_node(&rows, &seats, n).as_ref() == Some(owner)).collect()
+}
+
+/// The live owner of key `node` over the concluded set `c`, with no instant: the one owner reading, [`Seats::owner`],
+/// as [`nodes_of`] reads it, of which it is the inverse (`n` is in `nodes_of(c, law, spec, o)` exactly when
+/// `live_owner(c, law, spec, n)` is `Some(o)`). `None` where no `owner` offer is over the key, where the node key or
+/// its owner revoked itself, or where there is no one owner (two live owners; a withdrawn or unseated binding; an
+/// unaccepted re-binding). It is the `owner` [`crate::audience::receives`] takes: pass this, never [`Seats::owner`]
+/// alone, which reads no revocation. The reference is `seat.live_owner`.
+pub fn live_owner<R: SeatRow, S: CutSpec<R>>(
+    c: &Concluded<'_, R>,
+    law: &SeatLaw,
+    spec: &S,
+    node: &R::Key,
+) -> Option<R::Key> {
+    let rows: Vec<&R> = c.cs().iter().map(|&q| c.g.row(q)).collect();
+    let o: ObjOf<R> = Obj::Key(node.clone());
+    if !rows.iter().any(|q| {
+        q.seat_kind() == SeatKind::Offer && q.scope().is_some_and(|s| s.as_ref() == "owner") && q.obj().as_ref() == Some(&o)
+    }) {
+        return None;
+    }
+    owner_of_node(&rows, &Seats::new(c, law, spec, None), node)
+}
+
+/// The one owner of `node` over `rows` (the concluded set's), where neither the node nor that owner revoked itself:
+/// [`nodes_of`] and [`live_owner`] both read it.
+fn owner_of_node<R: SeatRow, S: CutSpec<R>>(rows: &[&R], seats: &Seats<'_, '_, R, S>, node: &R::Key) -> Option<R::Key> {
+    if revoked_itself(rows.iter().copied(), node) {
+        return None;
+    }
+    seats.owner(node).filter(|o| !revoked_itself(rows.iter().copied(), o))
 }
 
 /// The key view a seat count passes the person map: its cut's ([`CutSpec::key_view`]), and where the cut carries

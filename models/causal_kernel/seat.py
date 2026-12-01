@@ -4535,6 +4535,23 @@ def nodes_of(S, owner):
     return frozenset(out)
 
 
+def live_owner(S, node):
+    """The live owner of key `node` over the concluded set S, with no instant: the one owner reading, Seats.owner, as
+    nodes_of reads it (its inverse: n is in nodes_of(S, o) exactly when live_owner(S, n) is o). None where no owner
+    offer is over the key, where the node key or its owner revoked itself, or where there is no one owner (two live
+    owners, a withdrawn or revoked binding, an unaccepted re-binding). audience.receives reads it.
+    MUTATION live_owner_revocation_unread: the owner's own revocation not read."""
+    P = list(S.Cs)
+    if node in S.by or not any(q["kind"] == "offer" and q.get("scope") == "owner" and q.get("obj") == node for q in P):
+        return None
+    if key_record_ended(P, node):
+        return None
+    o = Seats(S).owner(node)
+    if o is None or (key_record_ended(P, o) and "live_owner_revocation_unread" not in MUT):
+        return None
+    return o
+
+
 def count_persons(P, obj, base, vs, voters=None, apart=None):
     """The one reading of a count by person (ruled on CIRISConstitution#224): (the base, the voices), the base
     counted by member (as_persons), the voices mapped to persons and held to the voting base (`voters`, else the
