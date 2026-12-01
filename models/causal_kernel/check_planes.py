@@ -18,6 +18,7 @@ sys.path.insert(0, HERE)
 import planes as PL  # noqa: E402
 
 F = PL.SHAPED_FILE_MAX
+L = PL.LARGE_ROW
 FR = PL.FRAME_DEFAULT
 # (name, family, size, shaping, frame_limit, want)
 CASES = [
@@ -27,8 +28,8 @@ CASES = [
     ("offering: a revocation rides the shaped link", "identity:occurrence_revocation", 300, "offering", FR, "row"),
     ("offering: a consent row rides the shaped link", "consent:state:{stance}", 300, "offering", FR, "row"),
     ("offering: an accord row rides the shaped link", "accord:lifecycle", 300, "offering", FR, "row"),
-    ("offering: 16 KiB exactly is a row", "image:small", F, "offering", FR, "row"),
-    ("offering: over 16 KiB is bulk", "image:small", F + 1, "offering", FR, "bulk"),
+    ("offering: 64 KiB exactly is a row", "image:small", L, "offering", FR, "row"),
+    ("offering: over 64 KiB is bulk", "image:small", L + 1, "offering", FR, "bulk"),
     ("offering: chat is bulk", "chat:message", 300, "offering", FR, "bulk"),
     ("offering: a file is bulk", "file:v1", 1000, "offering", FR, "bulk"),
     ("offering: a stream head is bulk (as shipped)", "stream:head", 300, "offering", FR, "bulk"),
@@ -45,7 +46,8 @@ CASES = [
      "row"),
     ("shaped-only: a file of 16385 is too large", "file:v1", 16385, "shaped_only", FR, "too_large"),
     ("shaped-only: a file of 16384 crosses", "file:v1", 16384, "shaped_only", FR, "row"),
-    ("offering: 16385 of a non-bulk family is bulk", "image:small", 16385, "offering", FR, "bulk"),
+    ("offering: 16385 of a non-bulk family is a row", "image:small", 16385, "offering", FR, "row"),
+    ("offering: 65537 of a non-bulk family is bulk", "image:small", 65537, "offering", FR, "bulk"),
     ("shaped-only: Edge's limit refuses another row", "image:small", FR + 1, "shaped_only", FR, "frame_limit"),
     ("shaped-only: Edge's limit, exactly, crosses", "image:small", FR, "shaped_only", FR, "row"),
     ("shaped-only: a stream head over Edge's limit", "stream:head", FR + 1, "shaped_only", FR, "frame_limit"),
@@ -80,7 +82,7 @@ def oracle(family, size, shaping, frame_limit):
         (family.startswith("delivery_ack:") and len(family) > 13)
     table = {
         "none": "single",
-        "offering": "bulk" if (size > F or is_bulk) else "row",
+        "offering": "bulk" if (size > L or is_bulk) else "row",
         "shaped_only": "too_large" if (size > F and is_file) else ("frame_limit" if size > frame_limit else "row"),
     }
     return table[shaping]
@@ -89,7 +91,7 @@ def oracle(family, size, shaping, frame_limit):
 def sweep():
     fams = ["chat:message", "file:v1", "file:", "stream:head", "delivery_ack:x", "stream:session", "image:small",
             "identity:occurrence"]
-    sizes = [0, 300, 1500, 1501, F - 1, F, F + 1, FR - 1, FR, FR + 1, 10 ** 7]
+    sizes = [0, 300, 1500, 1501, F - 1, F, F + 1, L, L + 1, FR - 1, FR, FR + 1, 10 ** 7]
     for f, z, sh, fl in itertools.product(fams, sizes, ("none", "offering", "shaped_only"), (1500, FR, 10 ** 9)):
         yield f, z, sh, fl
 

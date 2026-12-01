@@ -4,7 +4,7 @@
 
 mod common;
 use ciris_kernel::planes::{
-    bulk_family, file_family, plane, LinkShaping, Plane, Refusal, SHAPED_FILE_MAX_BYTES, SHAPED_FRAME_BYTES,
+    bulk_family, file_family, plane, LinkShaping, Plane, Refusal, LARGE_ROW_BYTES, SHAPED_FILE_MAX_BYTES, SHAPED_FRAME_BYTES,
     SHAPED_LINK_BOUND,
 };
 use common::{fixture, report};
@@ -17,22 +17,25 @@ fn planes_and_constants() {
     use LinkShaping::{None as NoShaping, Offering};
     let shaped_only = LinkShaping::ShapedOnly { frame_limit: FRAME };
     use Plane::{Bulk, Row, Single};
-    assert_eq!((SHAPED_FRAME_BYTES, SHAPED_FILE_MAX_BYTES, SHAPED_LINK_BOUND), (1_400, 16_384, 8));
+    assert_eq!(
+        (SHAPED_FRAME_BYTES, SHAPED_FILE_MAX_BYTES, LARGE_ROW_BYTES, SHAPED_LINK_BOUND),
+        (1_400, 16_384, 65_536, 8)
+    );
     let big = SHAPED_FILE_MAX_BYTES + 1;
     type Want = Result<Plane, Refusal>;
     // (family, whole size, link shaping, answer)
-    let cases: [(&str, u64, LinkShaping, Want); 35] = [
+    let cases: [(&str, u64, LinkShaping, Want); 36] = [
         ("identity:occurrence", 300, NoShaping, Ok(Single)),
         ("chat:message", big, NoShaping, Ok(Single)),
         ("identity:occurrence", 300, Offering, Ok(Row)),
         ("identity:occurrence_revocation", 300, Offering, Ok(Row)),
         ("consent:state:{stance}", 300, Offering, Ok(Row)),
         ("accord:lifecycle", 300, Offering, Ok(Row)),
-        ("image:small", SHAPED_FILE_MAX_BYTES, Offering, Ok(Row)),
-        ("image:small", big, Offering, Ok(Bulk)),
+        ("image:small", LARGE_ROW_BYTES, Offering, Ok(Row)),
+        ("image:small", LARGE_ROW_BYTES + 1, Offering, Ok(Bulk)),
         ("chat:message", 300, Offering, Ok(Bulk)),
         ("file:v1", 1_000, Offering, Ok(Bulk)),
-        ("file:v1", big, Offering, Ok(Bulk)),
+        ("file:v1", LARGE_ROW_BYTES + 1, Offering, Ok(Bulk)),
         ("identity:occurrence", 300, shaped_only, Ok(Row)),
         ("chat:message", 300, shaped_only, Ok(Row)),
         ("file:v1", SHAPED_FILE_MAX_BYTES, shaped_only, Ok(Row)),
@@ -56,7 +59,8 @@ fn planes_and_constants() {
         ("file:v1", 16_384, shaped_only, Ok(Row)),
         ("file:v1", 16_385, shaped_only, Err(Refusal::TooLarge)),
         ("image:small", 40_000, shaped_only, Ok(Row)),
-        ("image:small", 16_385, Offering, Ok(Bulk)),
+        ("image:small", 16_385, Offering, Ok(Row)),
+        ("image:small", 65_537, Offering, Ok(Bulk)),
     ];
     let (mut n, mut bad) = (0, 0);
     for (family, size, link, want) in cases {

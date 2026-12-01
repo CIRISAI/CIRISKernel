@@ -17,7 +17,7 @@ matches a family name: `*` or `{name}` as the last segment is any non-empty rest
 
 Planted breaks (MUT), each must change a case of check_planes.py:
     chat_not_bulk          chat is not a bulk family
-    offering_size_unread   an offering pair's row over 16 KiB is not bulk
+    offering_size_unread   an offering pair's row over 64 KiB is not bulk
     shaped_file_unread     a large file crosses a shaped-only link
     frame_limit_ignored    no row is refused for its size on a shaped-only link
     frame_limit_fixed      the frame limit is 64 KiB and 64 bytes whatever the link says
@@ -31,7 +31,8 @@ import sys
 sys.dont_write_bytecode = True
 
 MUT = set()
-SHAPED_FILE_MAX = 16384
+SHAPED_FILE_MAX = 16384  # the shaped-only file refusal only
+LARGE_ROW = 65536  # an offering pair's row over this rides the unshaped link (CC 5.3, unchanged)
 FRAME_DEFAULT = 65600  # Edge's frame limit as a default input (64 KiB and 64 bytes), not the file bound
 BULK = ("chat:*", "file:{version}", "stream:head", "delivery_ack:{stream_id}")
 
@@ -61,7 +62,7 @@ def plane(family, size, shaping, frame_limit=None):
     if shaping == "none":
         return "row" if "none_is_row" in MUT else "single"
     if shaping == "offering":
-        if size > SHAPED_FILE_MAX and "offering_size_unread" not in MUT:
+        if size > LARGE_ROW and "offering_size_unread" not in MUT:
             return "bulk"
         return "bulk" if bulk_family(family) else "row"
     if size > SHAPED_FILE_MAX and (file_family(family) or "too_large_any_family" in MUT) \
