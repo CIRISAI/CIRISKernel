@@ -1,7 +1,8 @@
 //! Differential: the route row in force for a node key, against `models/causal_kernel/route_row.py` (fixture
 //! `route_row.json`, its case table) and every history of up to three rows `check_route_row.py` builds (fixture
 //! `route_row_worlds.json`): the answer, with the rows listed as given, reversed and in each order the fixture
-//! gives; then a pinned seat and an ended key over every history, and what a past that cannot tell does.
+//! gives; then a pinned seat and an ended key over every history, an eviction presented as it was before 0.5.6 (a
+//! withdrawal of each binding it reaches), and what a past that cannot tell does.
 
 mod common;
 use ciris_kernel::route::{in_force, Answer, KeyState, Kind, RouteRow};
@@ -13,6 +14,7 @@ enum K {
     Route,
     Supersedes,
     Withdraws,
+    Evicts,
     Other,
 }
 
@@ -27,6 +29,9 @@ struct RRow {
     expired: bool,
     concludes: bool,
     voices: Vec<String>,
+    waits: Option<String>,
+    pair: bool,
+    identity: Option<String>,
 }
 
 impl RouteRow for RRow {
@@ -50,6 +55,7 @@ impl RouteRow for RRow {
             K::Route => Kind::Route,
             K::Supersedes => Kind::Supersedes(t()),
             K::Withdraws => Kind::Withdraws(t()),
+            K::Evicts => Kind::Evicts,
             K::Other => Kind::Other,
         }
     }
@@ -58,6 +64,15 @@ impl RouteRow for RRow {
     }
     fn expired(&self) -> bool {
         self.expired
+    }
+    fn waits(&self) -> Option<&String> {
+        self.waits.as_ref()
+    }
+    fn genesis_pair(&self) -> bool {
+        self.pair
+    }
+    fn identity(&self) -> Option<&String> {
+        self.identity.as_ref()
     }
     fn concludes(&self) -> bool {
         self.concludes
@@ -71,6 +86,7 @@ fn row(j: &J) -> RRow {
             "route" => K::Route,
             "supersedes" => K::Supersedes,
             "withdraws" => K::Withdraws,
+            "evicts" => K::Evicts,
             "other" => K::Other,
             k => panic!("kind {k}"),
         },
@@ -81,6 +97,9 @@ fn row(j: &J) -> RRow {
         expired: j.at("expired").b(),
         concludes: j.at("concludes").b(),
         voices: j.at("voices").strs(),
+        waits: j.get("waits").and_then(|v| v.opt_s()),
+        pair: j.get("pair").is_some_and(|v| v.b()),
+        identity: j.get("identity").and_then(|v| v.opt_s()),
     }
 }
 
@@ -245,5 +264,59 @@ fn a_past_that_cannot_tell() {
     }
     assert!(undecided > 0, "no history was undecided");
     report("the route row in force, one row not held (undecided, never a wrong bit)", n, bad);
+    assert_eq!(bad, 0);
+}
+
+/// The presentation before 0.5.6 gives the same answer: over every history holding an eviction that is read
+/// without a wait, the eviction presented as another row, with a withdrawal said to conclude of each binding of N it
+/// reaches (one without the eviction in its past; every one under the pair's identity or none stated, for the genesis
+/// pair evicted by another key) where it is N's and concluded or N's own, gives the fixture's answer.
+#[test]
+fn an_eviction_presented_as_withdrawals() {
+    let fx = fixture("route_row_worlds.json");
+    let (mut n, mut bad) = (0, 0);
+    for (rows, w) in worlds(&fx) {
+        let Some(e) = rows.iter().find(|r| r.kind == K::Evicts && r.waits.is_none()) else { continue };
+        let by: BTreeMap<&str, &RRow> = rows.iter().map(|r| (r.id.as_str(), r)).collect();
+        let mut derived: Vec<RRow> = rows.iter().filter(|r| r.id != e.id).cloned().collect();
+        derived.push(RRow { kind: K::Other, of: None, ..e.clone() });
+        if e.of.as_deref() == Some("N") && (e.concludes || e.signer == "N") {
+            for b in rows.iter().filter(|r| {
+                matches!(r.kind, K::Route | K::Supersedes)
+                    && r.of.as_deref() == Some("N")
+                    && r.voices.iter().any(|k| k.as_str() == "N")
+            }) {
+                // the genesis pair evicted by another key reaches every binding under its identity (the key's, or
+                // not stated), later ones included; one under another identity by the ordinary rule
+                let fin = e.pair && e.signer != "N" && b.identity.as_deref().is_none_or(|i| i == "N");
+                if fin || !in_past(&by, None, &e.id, &b.id).expect("held") {
+                    derived.push(RRow {
+                        id: format!("w{}", b.id),
+                        kind: K::Withdraws,
+                        signer: "X".to_string(),
+                        of: None,
+                        target: Some(b.id.clone()),
+                        names: vec![b.id.clone()],
+                        expired: false,
+                        concludes: true,
+                        voices: vec!["X".to_string()],
+                        waits: None,
+                        pair: false,
+                        identity: None,
+                    });
+                }
+            }
+        }
+        n += 1;
+        let list: Vec<&RRow> = derived.iter().collect();
+        let got = enc(&run(&list, KeyState::Live, None, None));
+        let want = want(w.at("answer"));
+        if got != want {
+            bad += 1;
+            eprintln!("derived {got:?}, want {want:?}, rows {rows:?}");
+        }
+    }
+    assert!(n > 0, "no history holds an eviction");
+    report("the route row in force, an eviction presented as withdrawals (check_route_row.py histories)", n, bad);
     assert_eq!(bad, 0);
 }

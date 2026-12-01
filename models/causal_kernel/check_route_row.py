@@ -7,25 +7,40 @@ check_route_row.py: the route row in force for a node key (route_row.py; CC 3.3.
     fixture      crates/ciris-kernel/tests/fixtures/route_row.json: the reference, run on each case's rows, gives
                  the answer the fixture states (kernel_fixtures.py --check compares the bytes)
     every world  every history to a bound (`--rows N`, default 3), built row by row, every row naming only earlier
-                 rows (every subset of them, a target among them): a binding of N by N (live, or past its end),
-                 a binding of N signed by X alone, one signed by X with N's statement on it, a binding of X
+                 rows (every subset of them, a target among them): a binding of N by N (live, or past its end, its
+                 identity not stated; live under N's own identity), a binding of N signed by X alone, one signed by
+                 X with N's statement on it (its identity not stated, or under X's identity), a binding of X
                  signed by N, a supersession by N, by X alone or by X with N's statement, a withdrawal by N, by X,
-                 or by X said to conclude, and another row by N. Every history is compared:
+                 or by X said to conclude, another row by N, and at most one eviction of N's occurrence (by X
+                 concluded, by X waiting on a row not held, or N's own; of the genesis pair by X concluded) or of
+                 X's (by X concluded). Every history
+                 is compared:
 
         shape           in_force and contested name held bindings of N with N's statement on them, not
-                        withdrawn and not past their end; a contested set has two or more, pairwise concurrent
+                        withdrawn and not past their end; a contested set has two or more, pairwise concurrent;
+                        undecided only on the row a held eviction's conclusion waits on
         foreign_inert   taking out every row without N's statement, but a withdrawal by a binding's voice or
                         one said to conclude, changes nothing
                         (the causal past stays what the rows name: a row of X between two of N's still orders them)
-        one_in_force    where no binding is withdrawn or past its end, the answer is in force exactly where the
+        one_in_force    where no binding is withdrawn or past its end and no eviction is held, the answer is in
+                        force exactly where the
                         bindings of N by N have one greatest among them in the causal past, and it is that one
-        settles         a further binding of N by N, live, naming every held row, is in force
+        settles         a further binding of N by N, live, naming every held row, is in force; where the genesis
+                        pair is evicted by another key, no binding under N's identity or one not stated is in
+                        force and nothing comes back (never_again), while a further binding under X naming every
+                        held row is in force
         no_revival      no further row puts in force, or into a contest, a binding that was in the past of a
                         binding of N, or withdrawn
         withdraw_only_takes  a further withdrawal by N leaves in force only a row that was in force or contested
+                        (where the answer was decided)
         pinned_wins     with any held binding of N pinned, the answer is that row, whatever else is held, the key
                         live or lapsed; with the key revoked, none
         key_end         with the node key lapsed or revoked and nothing pinned, none
+        derived_alike   each eviction presented instead as another row, with a withdrawal said to conclude of
+                        each binding of N it reaches (one without it in its past), gives the same answer: the
+                        presentation before 0.5.6
+        waits_sound     an eviction waiting on a row gives the answer the eviction gives concluded and not
+                        concluded where they agree, and undecided naming that row where they differ
         undecided_sound with any one row not held and the past unable to tell through it, the answer is
                         undecided naming that row, or the answer over the rows held with a past that stops there;
                         the run reports how often it is undecided
@@ -62,6 +77,16 @@ PLANTS = [
     ("replacer_must_stand", "withdrawn_after_rotation"),   # a withdrawn binding replaces nothing
     ("expired_counts", "expired_alone"),               # a binding past its end is in force
     ("contest_least", "two_concurrent"),               # a contest is settled by the least id
+    ("eviction_unread", "evicted_route"),              # an eviction ends nothing
+    ("concurrent_spared", "concurrent_binding_ended"),  # a binding concurrent with the eviction stands
+    ("eviction_cuts_later", "new_binding_after_eviction"),   # a binding after the eviction is ended too
+    ("unconcluded_eviction_read", "eviction_not_concluded"),   # an eviction that has not concluded ends bindings
+    ("waits_unread", "eviction_undecided"),            # an eviction waiting on its conclusion is read as not concluded
+    ("own_revocation_unread", "own_revocation_retires"),   # the key's own revocation of its occurrence ends nothing
+    ("eviction_beats_pin", "pinned_evicted"),          # an eviction ends a pinned seat's binding
+    ("pair_not_final", "genesis_pair_never_again"),    # the genesis pair re-established by a later binding
+    ("own_pair_final", "own_pair_revocation_not_final"),   # the key's own pair revocation is final
+    ("pair_blanket", "genesis_pair_later_add_under_another_identity"),   # the pair's eviction ends X's later seat
 ]
 
 
@@ -80,6 +105,8 @@ def choices(prev):
         out.append(lambda i, s=s: RR.route(i, s, expired=True))
         out.append(lambda i, s=s: RR.route(i, s, signer=X, of=N))
         out.append(lambda i, s=s: RR.route(i, s, signer=X, of=N, cosigners=(N,)))
+        out.append(lambda i, s=s: RR.route(i, s, identity=N))
+        out.append(lambda i, s=s: RR.route(i, s, signer=X, of=N, cosigners=(N,), identity=X))
         out.append(lambda i, s=s: RR.route(i, s, of=X))
         out.append(lambda i, s=s: RR.other(i, s))
         for t in s:
@@ -91,6 +118,12 @@ def choices(prev):
                 out.append(lambda i, t=t: RR.wd(i, t))
                 out.append(lambda i, t=t: RR.wd(i, t, signer=X))
                 out.append(lambda i, t=t: RR.wd(i, t, signer=X, concludes=True))
+        if not any(r["kind"] == "evicts" for r in prev):
+            out.append(lambda i, s=s: RR.ev(i, N, s))
+            out.append(lambda i, s=s: RR.ev(i, N, s, concludes=False, waits="L"))
+            out.append(lambda i, s=s: RR.ev(i, N, s, signer=N, concludes=False))
+            out.append(lambda i, s=s: RR.ev(i, N, s, pair=True))
+            out.append(lambda i, s=s: RR.ev(i, X, s))
     return out
 
 
@@ -128,8 +161,9 @@ class Run:
                 and is_binding(by[w["target"]]) and (w["signer"] in by[w["target"]]["voices"] or w["concludes"])}
         in_any_past = {u["id"] for u in bs if any(v["id"] != u["id"] and past(u["id"], v["id"]) for v in bs)}
         # shape
-        named = [] if a[0] == "none" else (a[1] if a[0] == "contested" else [a[1]])
-        if a[0] not in ("in_force", "contested", "none"):
+        named = [] if a[0] in ("none", "undecided") else (a[1] if a[0] == "contested" else [a[1]])
+        waiting = {r["waits"] for r in rows if r["kind"] == "evicts" and r["waits"] is not None}
+        if a[0] not in ("in_force", "contested", "none") and not (a[0] == "undecided" and a[1] in waiting):
             self.fail("shape", rows, "answer %s" % (a,))
         for i in named:
             r = by.get(i)
@@ -139,20 +173,31 @@ class Run:
             if len(named) < 2 or any(past(p, q) or past(q, p) for p, q in itertools.combinations(named, 2)):
                 self.fail("shape", rows, "contested %s" % (named,))
         # foreign_inert
-        mine = [r for r in rows if N in r["voices"] or r["concludes"]
+        mine = [r for r in rows if N in r["voices"] or r["concludes"] or r["kind"] == "evicts"
                 or (r["kind"] == "withdraws" and r["target"] in by and r["signer"] in by[r["target"]]["voices"])]
         if RR.answer(mine, past=past) != a:
             self.fail("foreign_inert", rows, "%s without X's rows: %s" % (a, RR.answer(mine, past=past)))
         # one_in_force
-        if not gone and not any(r["expired"] for r in bs):
+        if not gone and not any(r["expired"] for r in bs) and not any(r["kind"] == "evicts" for r in rows):
             top = [u["id"] for u in bs if all(v["id"] == u["id"] or past(v["id"], u["id"]) for v in bs)]
             want = ("in_force", top[0]) if len(top) == 1 and bs else None
             if (a[0] == "in_force") != (want is not None) or (want is not None and a != want):
                 if not (len(bs) == 0 and a == ("none",)):
                     self.fail("one_in_force", rows, "%s, greatest %s" % (a, top))
-        # settles
+        # settles, never_again
         z = RR.route("z", [r["id"] for r in rows])
-        if RR.answer(rows + [z]) != ("in_force", "z"):
+        zx = RR.route("z", [r["id"] for r in rows], signer=X, of=N, cosigners=(N,), identity=X)
+        final = [e for e in rows if e["kind"] == "evicts" and e["of"] == N and e.get("pair") and e["signer"] != N]
+        if any(e["concludes"] and e["waits"] is None for e in final):
+            # never_again holds over the bindings under the pair's identity (own, or not stated); a binding under
+            # another identity with the eviction in its past is that roster's, and settles
+            if any(by[i].get("identity") in (None, N) for i in named) or RR.answer(rows + [z]) != ("none",):
+                self.fail("never_again", rows, "%s; after a binding naming all: %s" % (a, RR.answer(rows + [z])))
+            if RR.answer(rows + [zx]) != ("in_force", "z"):
+                self.fail("settles", rows, "a binding under X naming all: %s" % (RR.answer(rows + [zx]),))
+        elif final:
+            pass
+        elif RR.answer(rows + [z]) != ("in_force", "z"):
             self.fail("settles", rows, "a binding naming all: %s" % (RR.answer(rows + [z]),))
         # no_revival, withdraw_only_takes
         dead = in_any_past | gone
@@ -162,7 +207,8 @@ class Run:
             got = [] if b[0] in ("none", "undecided") else (b[1] if b[0] == "contested" else [b[1]])
             if any(i in dead for i in got):
                 self.fail("no_revival", rows, "after %s: %s" % (nr, b))
-            if nr["kind"] == "withdraws" and nr["signer"] == N and b[0] == "in_force" and b[1] not in named:
+            if (nr["kind"] == "withdraws" and nr["signer"] == N and a[0] != "undecided" and b[0] == "in_force"
+                    and b[1] not in named):
                 self.fail("withdraw_only_takes", rows, "after %s: %s, before %s" % (nr, b, a))
         # pinned_wins, key_end
         for st in ("lapsed", "revoked"):
@@ -173,6 +219,24 @@ class Run:
                 want = ("none",) if st == "revoked" else ("pinned", p["id"])
                 if RR.answer(rows, key_state=st, pinned=p["id"]) != want:
                     self.fail("pinned_wins", rows, "pinned %s, key %s" % (p["id"], st))
+        # derived_alike, waits_sound
+        for e in rows:
+            if e["kind"] != "evicts":
+                continue
+            rest = [r for r in rows if r["id"] != e["id"]]
+            if e["waits"] is not None:
+                yes = RR.answer(rest + [dict(e, waits=None, concludes=True)])
+                no = RR.answer(rest + [dict(e, waits=None, concludes=False)])
+                if a != (yes if yes == no else ("undecided", e["waits"])):
+                    self.fail("waits_sound", rows, "%s; concluded %s, not %s" % (a, yes, no))
+                continue
+            derived = rest + [RR.other(e["id"], e["names"], signer=e["signer"])]
+            if e["of"] == N and (e["concludes"] or e["signer"] == N):
+                fin = e.get("pair") and e["signer"] != N
+                derived += [RR.wd("w" + b["id"], b["id"], signer=X, concludes=True)
+                            for b in bs if (fin and b.get("identity") in (None, N)) or not past(e["id"], b["id"])]
+            if RR.answer(derived) != a:
+                self.fail("derived_alike", rows, "%s; derived %s" % (a, RR.answer(derived)))
         # undecided_sound: a row not held, the past unable to tell through it
         for h in rows:
             held = [r for r in rows if r["id"] != h["id"]]

@@ -74,6 +74,47 @@ Q7). Each is marked "ruled 2026-11-30".
    re-bind (on the kernel's 0.5.3 list).
 8. UNDECIDED: where the caller's past cannot tell whether a binding is in another's past, the answer waits on
    the row it names. A binding a held row names directly is read from the row and never asked of the past.
+9. EVICTION (the Constitution's ruling of 2026-11-30, for 0.5.6): "an eviction is a `withdraws` against the
+   `identity_occurrence` row" (CC 3.3.6, part_3 line 1959), and "a key binds only through an occurrence not
+   evicted. An occurrence is evicted only by an eviction that has concluded" (CC 2.6.1.7, part_2 line 1326). The
+   wire eviction (`identity:occurrence_revocation`) names the occurrence by its key (`occurrence_key_id`, its
+   `sub`) and names no binding row, so it is read as it is: kind `evicts`, `of` the occurrence key it evicts. A
+   CONCLUDED eviction of the node key (`concludes`, the self roster's answer) ends every binding of the key that
+   does not have the eviction in its past; a binding with the eviction in its past is not reached by it. Read so:
+   - a binding concurrent with the eviction is ended: it is a binding of the occurrence the eviction ends (CC 2.7.7:
+     a removed key's row concurrent with the removal "is not in force from the removal's head on", part_2 line
+     1904; the self roster's model, "a merge of a tip that evicted a key and one that did not: the key stays
+     evicted", part_3 line 2173; the content and seat lanes cut a removed key's row "not in the removal's past");
+   - an eviction whose conclusion the self roster's lane cannot tell yet (`waits`, the row it waits on) makes the
+     answer UNDECIDED with that row wherever it reaches a binding that would otherwise be unreplaced;
+   - the key's own revocation of its occurrence (an `evicts` row it signs itself) needs no conclusion: it "retires
+     its transport self-occurrence and evicts nothing" (CC 3.3.6.4, part_3 line 2101), so it ends the bindings it
+     reaches as a concluded eviction does;
+   - an eviction of the key under any identity ends every binding of the key: the evicted key stays live only as
+     a bare key, and a bare key binds nothing (part_2 line 1326);
+   - a pinned seat's binding stands against every eviction (ruled 2026-11-30): a serve seat is a node key with its
+     own node identity, so no person's self-roster eviction reaches it; it moves only by a later bundle or a
+     counted `transport:canonical_rebind`; it stops serving where its owner-binding is withdrawn
+     (`serve_seat_owner_unannounced`, another answer than its route); only the node key's own revocation ends it
+     (point 5);
+   - a device occurrence re-added after its eviction: a binding with the eviction in its past is not reached by
+     it, and counts (ruled 2026-11-30);
+   - THE GENESIS PAIR, never again (ruled 2026-11-30): an eviction of the pair (`pair`: its `identity_key_id`
+     equals its `occurrence_key_id`, "the genesis key's eviction is an `identity_occurrence` revocation of the
+     pair (fedID, fedID)", CC 3.3.6.4, part_3 line 2101) signed by another key and concluded ends every binding
+     of the key, those with the eviction in their past included: "an evicted genesis key is not re-established by
+     a later assertion of the pair". Not over-cut: the key's own revocation of its pair "retires its transport
+     self-occurrence and evicts nothing", so it ends the bindings it reaches and a later binding counts; and "a
+     revocation of the pair that carries no roster-door vote does not evict" (one not concluded ends nothing);
+   - the genesis pair's final eviction reaches only the bindings under the evicted genesis identity (ruled
+     2026-11-30: the bar "not re-established by a later assertion of the pair" is of the pair (fedID, fedID)): a
+     binding whose `identity` is the key, or is not stated (fail closed). A binding under another identity X (the
+     same node key added as a device under X) is X's roster's to end: the eviction reaches it by the ordinary rule,
+     so one with the eviction in its past stands (a concluded add under X after the eviction binds), and one
+     concurrent with it is ended. That last is more than the text, never less (a named limit: CC 3.3.6.4 has one
+     roster's eviction end only the seats under its own identity; X restores the route by a later concluded add);
+   - the earlier presentation, a `withdraws` of each reached binding with `concludes` true, gives the same answer
+     (check_route_row.py, derived_alike).
 
 The answer: ("in_force", id) | ("contested", ids) | ("none",) | ("pinned", id) | ("undecided", id).
 
@@ -91,18 +132,27 @@ BINDS = ("route", "supersedes")
 MUT = set()          # planted breaks, switched on by check_route_row.py (PLANTS)
 
 
-def row(id, kind, signer=N, of=None, target=None, names=(), expired=False, concludes=False, cosigners=()):
+def row(id, kind, signer=N, of=None, target=None, names=(), expired=False, concludes=False, cosigners=(),
+        waits=None, pair=False, identity=None):
     """A row as the reference reads it. A binding binds `of` (its signer's own key by default); a supersession
     and a withdrawal name their target. `voices`: the signer and each cosigner (a further verified statement
-    over the same payload)."""
+    over the same payload). `identity`: on a binding, the identity it is an occurrence of (its `identity_key_id`),
+    or None where the caller does not say."""
     names = tuple(names)
     if target is not None and target not in names:
         names = (target,) + names
     if of is None and kind in BINDS:
         of = signer
     voices = [signer] + [k for k in cosigners if k != signer]
-    return {"id": id, "kind": kind, "signer": signer, "of": of, "target": target, "names": list(names),
-            "expired": expired, "concludes": concludes, "voices": voices}
+    out = {"id": id, "kind": kind, "signer": signer, "of": of, "target": target, "names": list(names),
+           "expired": expired, "concludes": concludes, "voices": voices}
+    if kind in BINDS and identity is not None:
+        out["identity"] = identity
+    if kind == "evicts":
+        out["waits"] = waits
+        if pair:
+            out["pair"] = True
+    return out
 
 
 def route(id, names=(), **kw):
@@ -119,6 +169,13 @@ def wd(id, target, signer=N, **kw):
 
 def other(id, names=(), signer=N):
     return row(id, "other", signer=signer, names=names)
+
+
+def ev(id, key, names=(), signer=X, concludes=True, waits=None, pair=False):
+    """An eviction of the occurrence of `key` (`identity:occurrence_revocation`, `of` = its `occurrence_key_id`):
+    concluded, not, or waiting on the row `waits` for its conclusion; `pair`: of the genesis pair (its
+    `identity_key_id` is the same key)."""
+    return row(id, "evicts", signer=signer, of=key, names=names, concludes=concludes, waits=waits, pair=pair)
 
 
 class Need(Exception):
@@ -180,6 +237,9 @@ def answer(rows, key=N, key_state="live", pinned=None, past=None):
         p = held.get(pinned)
         if p is None:
             return ("undecided", pinned)
+        if "eviction_beats_pin" in MUT and any(e["kind"] == "evicts" and e["of"] == key and e["concludes"]
+                                               for e in rows):   # MUTATION: an eviction ends a pinned seat
+            return ("none",)
         return ("pinned", pinned) if binds(p, key) else ("none",)
     if key_state != "live" and "key_end_unread" not in MUT:  # MUTATION key_end_unread
         return ("none",)
@@ -197,6 +257,38 @@ def answer(rows, key=N, key_state="live", pinned=None, past=None):
     gone = {w["target"] for w in rows if w["kind"] == "withdraws" and admitted(w)}
     if "withdrawn_stands" in MUT:                           # MUTATION: a withdrawal takes nothing out
         gone = set()
+
+    # point 9: an eviction of the key ends every binding that does not have it in its past. `maybe`: a binding an
+    # eviction may end, with the row that tells (the eviction's conclusion waits on it, or the past cannot tell);
+    # it matters only where nothing replaces the binding
+    left, need, maybe = set(), None, {}
+    for e in rows:
+        if e["kind"] != "evicts" or e["of"] != key or "eviction_unread" in MUT:   # MUTATION eviction_unread
+            continue
+        own = e["signer"] == key and "own_revocation_unread" not in MUT      # MUTATION own_revocation_unread
+        waits = e["waits"] if "waits_unread" not in MUT else None          # MUTATION waits_unread
+        if not own and waits is None and not (e["concludes"] or "unconcluded_eviction_read" in MUT):
+            continue
+        # the genesis pair evicted by another key: final, whatever comes later, for a binding under the evicted
+        # genesis identity (or one that does not say). MUTATIONS pair_not_final (never final), own_pair_final (the
+        # key's own pair revocation final too), pair_blanket (final for a binding under another identity too)
+        final = e.get("pair", False) and (not own or "own_pair_final" in MUT) and "pair_not_final" not in MUT
+        for b in bs:
+            under_pair = b.get("identity") in (None, key) or "pair_blanket" in MUT
+            try:
+                if final and under_pair:
+                    pass
+                elif "eviction_cuts_later" not in MUT and past(e["id"], b["id"]):   # MUTATION eviction_cuts_later
+                    continue
+                elif "concurrent_spared" in MUT and not past(b["id"], e["id"]):    # MUTATION concurrent_spared
+                    continue
+            except Need as x:
+                maybe.setdefault(b["id"], x.id)
+                continue
+            if own or waits is None:
+                gone.add(b["id"])
+            else:
+                maybe.setdefault(b["id"], waits)
 
     def named(u, v):
         if u["id"] in v["names"]:
@@ -225,13 +317,15 @@ def answer(rows, key=N, key_state="live", pinned=None, past=None):
             raise Need(need)
         return False
 
-    left, need = set(), None
     for u in bs:
         if u["id"] in gone or (u["expired"] and "expired_counts" not in MUT):   # MUTATION expired_counts
             continue
         try:
             if not replaced(u):
-                left.add(u["id"])
+                if u["id"] in maybe:
+                    need = need if need is not None else maybe[u["id"]]
+                else:
+                    left.add(u["id"])
         except Need as e:
             need = need if need is not None else e.id
     if need is not None:
@@ -320,6 +414,60 @@ CASES = [
      [route(A, signer=X, of=N), wd(D, A)], {}, ("none",)),
     ("contest_settled_later", "a contest, then a supersession of one naming the other",
      [route(A), route(B), sup(C, B, (A,)), route(D, signer=X, of=N)], {}, ("in_force", C)),
+    # point 9: eviction (the ruling of 2026-11-30)
+    ("evicted_route", "a concluded eviction of the key's occurrence ends its binding (CC 2.6.1.7: a key binds only "
+     "through an occurrence not evicted)", [route(A), ev("E", N, (A,))], {}, ("none",)),
+    ("concurrent_binding_ended", "a binding concurrent with the eviction is ended too: it is of the evicted "
+     "occurrence (CC 2.7.7)", [route(A), route(B, (A,)), ev("E", N, (A,))], {}, ("none",)),
+    ("new_binding_after_eviction", "a device occurrence re-added: a binding with the eviction in its past is not "
+     "reached by it (ruled 2026-11-30)", [route(A), ev("E", N, (A,)), route(B, ("E",))], {}, ("in_force", B)),
+    ("eviction_ends_both_sides", "a contest: one in the eviction's past, one concurrent; a later binding stands",
+     [route(A), route(B), ev("E", N, (A,)), route(C, ("E",))], {}, ("in_force", C)),
+    ("eviction_not_concluded", "an eviction that has not concluded ends nothing",
+     [route(A), ev("E", N, (A,), concludes=False)], {}, ("in_force", A)),
+    ("eviction_undecided", "an eviction whose conclusion waits: undecided, naming the row it waits on",
+     [route(A), ev("E", N, (A,), concludes=False, waits="L")], {}, ("undecided", "L")),
+    ("own_revocation_retires", "the key's own revocation of its occurrence retires its binding with no count "
+     "(CC 3.3.6.4: it retires its transport self-occurrence)",
+     [route(A), ev("E", N, (A,), signer=N, concludes=False)], {}, ("none",)),
+    ("eviction_of_another_key", "an eviction of another key's occurrence ends nothing here",
+     [route(A), ev("E", X, (A,))], {}, ("in_force", A)),
+    ("pinned_evicted", "a pinned seat's binding stands against an eviction of its key (ruled 2026-11-30: no "
+     "person's self-roster eviction reaches a serve seat's node key)",
+     [route(A), ev("E", N, (A,))], {"pinned": A}, ("pinned", A)),
+    ("genesis_pair_never_again", "the genesis pair evicted by another key and concluded: a later binding does not "
+     "count (ruled 2026-11-30; CC 3.3.6.4: not re-established by a later assertion of the pair)",
+     [route(A), ev("E", N, (A,), pair=True), route(B, ("E",))], {}, ("none",)),
+    ("genesis_pair_waits", "the genesis pair's eviction waiting on its conclusion: a later binding waits too",
+     [route(A), ev("E", N, (A,), concludes=False, waits="L", pair=True), route(B, ("E",))], {}, ("undecided", "L")),
+    ("genesis_pair_not_concluded", "a revocation of the pair with no roster-door vote does not evict (CC 3.3.6.4)",
+     [route(A), ev("E", N, (A,), concludes=False, pair=True)], {}, ("in_force", A)),
+    ("own_pair_revocation_not_final", "the key's own revocation of its pair retires the routes it reaches and is "
+     "not final: a later binding counts (ruled 2026-11-30; CC 3.3.6.4: it evicts nothing)",
+     [route(A), ev("E", N, (A,), signer=N, concludes=False, pair=True), route(B, ("E",))], {}, ("in_force", B)),
+    ("genesis_pair_later_add_under_another_identity", "the genesis pair evicted, then a concluded add of the key "
+     "under another identity X with the eviction in its past: the route is live (ruled 2026-11-30: the bar is of "
+     "the pair; a seat X's roster gave the key is X's to end)",
+     [route(A), ev("E", N, (A,), pair=True), route(B, ("E",), signer=X, of=N, cosigners=(N,), identity=X)], {},
+     ("in_force", B)),
+    ("genesis_pair_later_binding_own_identity", "the genesis pair evicted, then a binding under the key's own "
+     "identity: it stays ended (CC 3.3.6.4: not re-established by a later assertion of the pair)",
+     [route(A), ev("E", N, (A,), pair=True), route(B, ("E",), identity=N)], {}, ("none",)),
+    ("genesis_pair_later_binding_identity_unstated", "the genesis pair evicted, then a supersession whose identity "
+     "the caller does not state: read as the pair's, it stays ended (fail closed)",
+     [route(A), ev("E", N, (A,), pair=True), sup(B, A, ("E",))], {}, ("none",)),
+    ("genesis_pair_concurrent_under_another_identity", "a binding under another identity X concurrent with the "
+     "genesis pair's eviction is ended (a named limit: more than the text, never less; X restores the route by a "
+     "later concluded add)",
+     [route(A), ev("E", N, (A,), pair=True), route(B, (A,), signer=X, of=N, cosigners=(N,), identity=X)], {},
+     ("none",)),
+    ("genesis_pair_restored_under_another_identity", "after the limit: X's later concluded add, the eviction and "
+     "the concurrent binding in its past, is in force",
+     [route(A), ev("E", N, (A,), pair=True), route(B, (A,), signer=X, of=N, cosigners=(N,), identity=X),
+      route(C, ("E", B), signer=X, of=N, cosigners=(N,), identity=X)], {}, ("in_force", C)),
+    ("pinned_genesis_pair_evicted", "a pinned seat's binding stands even against the genesis pair's eviction: only "
+     "the key's own revocation ends it (ruled 2026-11-30)",
+     [route(A), ev("E", N, (A,), pair=True)], {"pinned": A}, ("pinned", A)),
 ]
 
 
@@ -373,11 +521,16 @@ def fixture():
                      "2026-11-30 on Q1 to Q8 (route_row.py). Generated from models/causal_kernel/route_row.py; "
                      "checked by check_route_row.py",
             "roles": {N: "the node key asked about", X: "another key"},
-            "row": "kind route | supersedes | withdraws | other; signer; of (the key a binding binds); target (a "
-                   "supersession's or a withdrawal's); names (every row it names, the target among them); expired "
-                   "(past its own valid_until at the caller's present); concludes (a withdrawal by another key "
-                   "that the caller says is admitted); voices (the signer and every cosigner: each key whose "
-                   "verified statement is on the row)",
+            "row": "kind route | supersedes | withdraws | evicts | other; signer; of (the key a binding binds; "
+                   "on an eviction, the occurrence key it evicts); target (a supersession's or a withdrawal's); "
+                   "names (every row it names, the target among them); expired (past its own valid_until at the "
+                   "caller's present); concludes (a withdrawal by another key that the caller says is admitted; "
+                   "an eviction the self roster concluded); voices (the signer and every cosigner: each key whose "
+                   "verified statement is on the row); waits (on an eviction only: the row its conclusion waits "
+                   "on, or null); pair (on an eviction only, present and true where it is of the genesis pair: its "
+                   "identity_key_id equal to its occurrence_key_id); identity (on a binding only, present where "
+                   "stated: the identity it is an occurrence of, its identity_key_id; absent, the caller does not "
+                   "say, read as the genesis pair's)",
             "key_state": "live | lapsed (its records' valid_until passed) | revoked (its own revocation)",
             "answer": "kind in_force | contested | none | pinned | undecided, with its ids",
             "cases": cases}
