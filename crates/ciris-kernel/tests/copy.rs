@@ -294,7 +294,7 @@ fn a_conferral_names_what_it_read() {
         let (got, reads) = owner_confers_reads(&c, &law, &DictCut, &node, &caller, case.at("scope").s(), t.as_ref());
         let reads_ok = reads.reads_key(&node)
             && reads.reads_key(&caller)
-            && got.as_ref().is_none_or(|g| reads.reads_key(&g.owner) && reads.reads_id(&g.offer))
+            && got.as_ref().is_none_or(|g| reads.reads_key(&g.owner) && g.offers.iter().all(|o| reads.reads_id(o)))
             && (got.is_some() || (reads.ids().is_empty() && reads.keys().len() <= 2));
         n += 1;
         if got != plain || !reads_ok {
@@ -355,6 +355,7 @@ fn a_withdrawal_in_force() {
     let delegate = |f: &String, s: &String| (f == "a" && s == "z").then(|| "d".to_string());
     let no_row = |_: &String, _: &String| -> Option<String> { None };
     let kept = |_: &String| false;
+    let no_owner = |_: &String, _: &String| -> Option<(String, String)> { None };
     let who = Parties {
         not_affiliation: &no,
         same_person: &none,
@@ -363,6 +364,8 @@ fn a_withdrawal_in_force() {
         delegate_live: &delegate,
         competing: &no,
         kept: &kept,
+        owner_recovery: &no_row,
+        owner_at_head: &no_owner,
     };
     let cosigned = wrow("t", "a", true, false);
     let plain = wrow("t", "a", false, false);
