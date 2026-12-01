@@ -172,7 +172,7 @@ CASES = [
     ("proposal_names_invitee", "a membership proposal over r1 by a member, to z (not a member at its head): the "
      "widening that admits z is pending, yet the members must hold the proposal to co-sign and z to accept, so z "
      "is within its audience",
-     [row("pp", "membership:proposal:v1", "community", room="r1", named=["z"], kind="proposal", obj="r1", to=["z"])],
+     [row("pp", "membership:proposal", "community", room="r1", named=["z"], kind="proposal", obj="r1", to=["z"])],
      {"pp": P("targeted_room", ROOM + ["z"])}),
     ("proposal_only_a_seat_family", "a proposal shaped row in a chat family names z: chat is no seat family, so z "
      "is held to named_within and the row is refused",
@@ -180,7 +180,7 @@ CASES = [
      {"pq": REF("named_outside_audience")}),
     ("proposal_over_another_room", "a proposal over r2 placed in r1 names z: not over its own room, so z is held "
      "to named_within and the row is refused",
-     [row("pr", "membership:proposal:v1", "community", room="r1", named=["z"], kind="proposal", obj="r2", to=["z"])],
+     [row("pr", "membership:proposal", "community", room="r1", named=["z"], kind="proposal", obj="r2", to=["z"])],
      {"pr": REF("named_outside_audience")}),
     ("seats_only_a_seat_family", "a chat row shaped as an offer over its room names j in `to`: chat is no seat "
      "family, so j is held to named_within and the row is refused (review r82, 5d)",

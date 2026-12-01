@@ -2157,6 +2157,10 @@
       "consensus_protocol": "majority",
       "asserted_at": {
        "$ms": 6000
+      },
+      "cohort_scope": "community",
+      "community_id": {
+       "$group": "gc"
       }
      },
      "refs": {
