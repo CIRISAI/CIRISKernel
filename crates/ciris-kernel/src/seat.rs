@@ -4566,7 +4566,6 @@ impl DeferralSeat {
 /// [`Seats::deferral_seat`] at the held row `head`: read over the concluded rows in `head`'s past, `head` among them
 /// (the head a `deferral:response` names in `refs.head`, CC 4.3: "the newest its signer holds of the record that
 /// seats it"). `None` where `head` is not held or did not conclude: the reading waits on it.
-#[allow(clippy::too_many_arguments)]
 pub fn deferral_seat_at<R: SeatRow, S: CutSpec<R>>(
     c: &Concluded<'_, R>,
     law: &SeatLaw,

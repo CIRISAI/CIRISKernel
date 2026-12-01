@@ -1,5 +1,33 @@
 # Changelog — ciris-kernel
 
+## [Unreleased]
+
+- **Added: an agent's identity amendments** (`amendment`, lane k057; CC 3.1.5, CC 2.7.11, CC 4.3 at the
+  Constitution's pin 13e13bf). `amendment::profile(rows, agent, seats)` answers, per `identity_amendment:v1` row of the
+  agent, whether it counts (`Answer::Counted`), waits on a row (`Answer::Waits`: its cited response, or the head that
+  response names), is refused a count with the text's reason on the held row (`Answer::Refused(Why)`:
+  `identity_amendment_unauthorized`, `amendment_digest_mismatch`, `deferral_response_unseated`,
+  `deferral_response_unlicensed`, `profile_contested`, `profile_unanchored`), or is authorised but off the chain
+  (`Answer::Detached`); and the profile: the counted chain base first, its digests (`Profile::digests`, `d0` first;
+  the caller hashes `["CEG-profile/2", d0, ..., dn]`, `amendment::PROFILE_TAG`: the crate does no cryptography), and
+  its `State` (`Anchored`, `Unanchored`, `Contested`, `Undecided(id)`). An approval counts only where its attester is,
+  at the head it names (`refs.head`), the conferrer of the agent's seat or the person holding its unscoped seat: never
+  an agent handed the answering, never a domain seat. The caller's row view is a new trait, `AmendmentRow` (defaults
+  for every accessor but `id`, `kind`, `signer`, `subject`); the seat reading is the caller's `amendment::Seated`.
+  Fourteen points the text leaves open are built fail-closed and listed as questions for the Constitution
+  (ADOPTING.md, "An agent's identity amendments").
+- **Added: the seat over an agent's deferrals at a head** (`seat::Seats::deferral_seat`, `seat::deferral_seat_at`,
+  `seat::DeferralSeat`, `seat::DEFERRAL_SCOPE`). Who a key is over an agent's deferrals: its conferrer (the one owner
+  reading, `Seats::owner`), the person the conferrer seated in the unscoped seat, a key handed the answering, a domain
+  seat for the request's domain, or unseated. Read from the live seats the seat walk already builds, over the
+  concluded rows in the head's past: no second walk. The law's word for the text's `resolve_deferral` is `wa`
+  (`tables::seat_law_text`), kept so no fixture's law moves; a seat the agent's own key placed seats nobody.
+- Reference `models/causal_kernel/amendment.py` (34 cases); `check_amendment.py`: 48,821 histories of up to three
+  amendments over a pool of nine responses, against an oracle written apart, with the undecided, order, inert, digests
+  and approver properties, and 7 plants. New fixtures `amendment.json` and `amendment_worlds.json` (820 histories of up
+  to two amendments); no existing fixture moves. `tests/amendment.rs` replays both and drives `deferral_seat_at` over
+  seat rows; two new conformance runs. Nineteen new crate plants. WIRE_MAP 7.16.
+
 ## [0.5.6]
 
 **What 0.5.6 is.** A point release, needed before Edge 47.0 and persist v62 final: an eviction ends a route. A

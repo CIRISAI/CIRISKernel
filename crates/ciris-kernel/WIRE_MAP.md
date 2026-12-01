@@ -548,6 +548,31 @@ identity on the epoch axis is `(community_key_id, minter_key_id, epoch)`). Prese
 The recipient (the CWT `sub`, `attested_key_id`), `wrap_algorithm`, `wrapped_dek` and `asserted_at` are not read: which
 recipients a mint wraps to, and the bytes, stay the producer's.
 
+### 7.16 `amendment::AmendmentRow` (k057, unreleased)
+
+The rows of one agent's profile (CC 3.1.5, CC 2.7.11, CC 4.3), read at the Constitution's pin 13e13bf. The store
+presents every held `identity_amendment:v1` row about the agent and every `deferral:response:{outcome}:v1` row they
+cite; any other row is `Kind::Other` and is not read.
+
+| Accessor | Wire source | Notes |
+|---|---|---|
+| `id`, `signer` | row id, `kid` [G1] | on a response, its attester |
+| `kind` | family `identity_amendment` (`v1`): `Amendment`; `deferral:response:approved` or `deferral:response:rejected` (`v1`): `Response`; any other: `Other` | |
+| `subject` | the CWT `sub`: on an amendment the agent's identity key (part_3 line 503: "subject = the agent's identity key"); on a response the deferring party (part_3 line 777) | identity reference. **Open:** for an agent, whether a response's subject is its identity key or the occurrence key that signed the request; the crate compares it to the agent key the caller asks about (fail-closed) |
+| `digest` | payload `amendment_digest` (`hash-digest`): required on an amendment, present on an approval that authorises one (part_2 lines 80, 1130, 1151) | compared by equality; `None` where absent, which equals nothing |
+| `authorized_by` | on an amendment: payload `authorized_by`, the response's `attestation_id`, "named in `refs`" (part_2 line 81; part_3 line 503), the `refs.also` cite | row id; `None` where absent (unauthorised) |
+| `prev` | on an amendment: `refs.prev` (part_3 line 503: "each row names the amendment it follows in `refs.prev`") | row id; `None` on the base link |
+| `approved` | on a response: the family's `{outcome}` is `approved` | |
+| `head` | on a response: `refs.head` (part_4 line 372: "names the head it is at in `refs.head`") | row id; the seat is read at it. `None` is judged at no head: unseated |
+| `domain` | **D**: on a response, the `domain` of the `deferral:request` it answers (`references_attestation_id`), lowercased (CC 4.3, Domains) | `None` where the request names none |
+| `unlicensed` | **D**: on a response whose seat row names a licensing authority (CC 2.4.1.3), that the attester holds no live licence from it at the head the response names (`trust_rows::read_licence`) | `false` where the store does not say |
+
+`profile` takes beside the rows the agent's identity key and a `Seated`: the seat lane's reading at a response's head,
+`seat::deferral_seat_at` over the store's concluded seat rows (the owner-binding, the `wa` seat offers and their
+acceptances and withdrawals; the law names the text's `resolve_deferral` as `wa`, and a domain seat's
+`resolve_deferral:{domain}` as `wa:{domain}`, `seat::DEFERRAL_SCOPE`). The expected profile digest is not computed:
+the store hashes the deterministic encoding of `["CEG-profile/2", d0, ..., dn]` over `Profile::digests`.
+
 ## 8. Rows to present, per function
 
 A function's answer is correct only over the right rows. The smallest correct set is **not** the judged row's causal
@@ -590,6 +615,8 @@ builds. A row left out of the set is not an error the crate can see: the answer 
 | `conferral::answers` | the rows that bear on one standing: its heads, the acts under it, its end if held, receipts, key removals, the grantee's re-acceptance, the receipter's end | `conferral::Standing` (who each key is to the standing, the reader's acknowledged heads, `deputy_depth`); the `Past` oracle over those ids |
 | `standing::answers` | the rows that bear on one node's duty under one root grant: the bundle versions, the node's bindings and re-bindings, the owners' acceptances of the grant, the node's acts and deputy edges, the grant's end if held, receipts, key removals | `conferral::Standing`; the `Past` oracle |
 | `route::in_force` | the rows that bear on one node key's route: every held `identity:occurrence` of the key carrying `transport_destination` (each binding and supersession, whoever signed it, with its voices), every withdrawal naming one, every eviction of the key's occurrence (`identity:occurrence_revocation`, with its conclusion from the seat lane), and the rows between them the past walks | `key_state` (the key lane at the present: live, lapsed or revoked); `pinned` (the bundle in force's cited binding for a seat, or the newest counted re-bind over its holders); the `Past` oracle over those ids. An `Undecided` names the row to fetch |
+| `amendment::profile` (k057) | every held `identity_amendment:v1` row about the agent and every `deferral:response` row they cite | the `Seated` reading: `seat::deferral_seat_at` over the agent's owner-binding and its `wa` seat rows (offers, acceptances, withdrawals) up to each response's head; the licence reading behind `unlicensed`; the request's domain |
+| `seat::deferral_seat_at`, `Seats::deferral_seat` (k057) | the agent's owner-binding rows and every `wa` and `wa:{domain}` seat row over the agent's key (offers, acceptances, withdrawals, sub-delegations), the agent registrations of the keys seated | `SeatLaw`; the head |
 | `head::purge`, `head::View` | the whole store as `head::Entry` rows (stubs included) | this node's own key, `now`, the `Reading` |
 
 **Caching.** Every answer is a pure function of what it is given, so a store may cache it. The key is the exact set

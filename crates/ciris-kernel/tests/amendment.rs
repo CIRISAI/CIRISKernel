@@ -116,8 +116,11 @@ fn seat_in(t: &Table, head: &String, k: &String, domain: Option<&str>) -> Result
     })
 }
 
-/// An answer as the fixture writes it.
-fn enc(p: &Profile<String, String>) -> (String, Option<String>, Vec<String>, Vec<String>, Vec<(String, String, Option<String>)>) {
+/// An answer as the fixture writes it: the state, the row to fetch, the chain, its digests, and per amendment its
+/// answer and why.
+type Enc = (String, Option<String>, Vec<String>, Vec<String>, Vec<(String, String, Option<String>)>);
+
+fn enc(p: &Profile<String, String>) -> Enc {
     let fetch = match &p.state {
         State::Undecided(i) => Some(i.clone()),
         _ => None,
@@ -137,7 +140,7 @@ fn enc(p: &Profile<String, String>) -> (String, Option<String>, Vec<String>, Vec
     (p.state.as_str().to_string(), fetch, p.chain.clone(), p.digests.clone(), rows)
 }
 
-fn want(j: &J) -> (String, Option<String>, Vec<String>, Vec<String>, Vec<(String, String, Option<String>)>) {
+fn want(j: &J) -> Enc {
     let rows = j.at("rows").obj().iter().map(|(i, v)| (i.clone(), v.at("answer").s().to_string(), v.at("why").opt_s())).collect();
     (j.at("state").s().to_string(), j.at("fetch").opt_s(), j.at("chain").strs(), j.at("digests").strs(), rows)
 }
@@ -290,6 +293,7 @@ fn s(x: &str) -> String {
 }
 
 /// An offer of `scope` over the agent's key `A` to `to` (who cosigns it: its own consent), signed by `by`.
+#[allow(clippy::too_many_arguments)]
 fn offer(id: &str, names: &[&str], by: &str, to: &str, scope: &str, conf: Conf, under: Option<&str>, sub: bool) -> SR {
     SR {
         id: s(id),
