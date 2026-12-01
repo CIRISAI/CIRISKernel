@@ -15,6 +15,8 @@ struct WRow {
     cosigned: bool,
     quorum: bool,
     owner_binding: bool,
+    agent: bool,
+    head: Option<String>,
 }
 
 impl WithdrawRow for WRow {
@@ -38,6 +40,12 @@ impl WithdrawRow for WRow {
     fn owner_binding(&self) -> bool {
         self.owner_binding
     }
+    fn agent(&self) -> bool {
+        self.agent
+    }
+    fn head(&self) -> Option<&String> {
+        self.head.as_ref()
+    }
 }
 
 fn wrow(j: &J) -> WRow {
@@ -48,6 +56,8 @@ fn wrow(j: &J) -> WRow {
         cosigned: j.at("cosigned").b(),
         quorum: j.at("quorum").b(),
         owner_binding: j.at("owner_binding").b(),
+        agent: j.at("agent").b(),
+        head: j.at("head").opt_s(),
     }
 }
 
@@ -89,13 +99,12 @@ fn who_may_withdraw() {
         let proxy_live = |h: &String, s: &String| proxies.get(&(h.clone(), s.clone())).cloned();
         let delegate_live = |f: &String, s: &String| delegates.get(&(f.clone(), s.clone())).cloned();
         let owner_recovery = |f: &String, s: &String| recoveries.get(&(f.clone(), s.clone())).cloned();
-        let owner_bindings = |a: &String| -> Vec<(String, String)> {
-            case.at("owner_bindings")
+        let owner_at_head = |h: &String, a: &String| -> Option<(String, String)> {
+            case.at("owner_at_head")
                 .arr()
                 .iter()
-                .filter(|r| r.arr()[0].s() == a)
-                .map(|r| (r.arr()[1].s().to_string(), r.arr()[2].s().to_string()))
-                .collect()
+                .find(|r| r.arr()[0].s() == h && r.arr()[1].s() == a)
+                .map(|r| (r.arr()[2].s().to_string(), r.arr()[3].s().to_string()))
         };
         let is_competing = |h: &String| competing.contains(h);
         let is_kept = |i: &String| kept.contains(i);
@@ -106,7 +115,7 @@ fn who_may_withdraw() {
             proxy_live: &proxy_live,
             delegate_live: &delegate_live,
             owner_recovery: &owner_recovery,
-            owner_bindings: &owner_bindings,
+            owner_at_head: &owner_at_head,
             competing: &is_competing,
             kept: &is_kept,
         };

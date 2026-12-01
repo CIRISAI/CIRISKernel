@@ -86,22 +86,43 @@ CASES = [
     ("a canonical_binding admits nothing (CC 3.3.14): the signer bound to the hash the row names is no party",
      R("w", "B"), T, W(bindings={"B": H}), NOTADM),
     ("which rule: the lowest that admits it (the author is also named)", R("w", "A"), R("t", "A", ("A",)), W(), adm(1)),
-    ("owner arm (Eric 2026-12-01, as shipped): the agent's single live owner, its binding in the target's past",
-     R("w", "O"), T, W(owner_bindings={"A": [("O", "b")]}, past={("b", "t"): True}), adm(5)),
-    ("owner arm: a trace of the agent is withdrawn by its owner too",
-     R("w", "O"), R("tr", "A", ()), W(owner_bindings={"A": [("O", "b")]}, past={("b", "tr"): True}), adm(5, "tr")),
-    ("owner arm: two distinct live owners is no owner, and no arm",
-     R("w", "O"), T, W(owner_bindings={"A": [("O", "b"), ("O2", "b2")]}, past={("b", "t"): True, ("b2", "t"): True}),
+    ("rule 5 (rc23): the owner of the agent key that signed t; its head names the binding, in t's past",
+     R("w", "O", head="b"), R("t", "A", agent=True), W(owner_at_head={("b", "A"): ("O", "b")}, past={("b", "t"): True}),
+     adm(5)),
+    ("rule 5: a trace of the agent is withdrawn by its owner too",
+     R("w", "O", head="b"), R("tr", "A", agent=True), W(owner_at_head={("b", "A"): ("O", "b")}, past={("b", "tr"): True}),
+     adm(5, "tr")),
+    ("rule 5: a binding the withdrawal does not name in its head is no arm",
+     R("w", "O", head="h"), R("t", "A", agent=True), W(owner_at_head={("b", "A"): ("O", "b")}, past={("b", "t"): True}),
      NOTADM),
-    ("owner arm: a binding the target does not have in its past (a later owner) is no arm",
-     R("w", "O"), T, W(owner_bindings={"A": [("O", "b")]}, past={("b", "t"): False}), NOTADM),
-    ("owner arm: where the past cannot tell, the answer waits on the binding",
-     R("w", "O"), T, W(owner_bindings={"A": [("O", "b")]}, past={}), ("wait", "b")),
-    ("owner arm: a key that is not the owner is no party",
-     R("w", "X"), T, W(owner_bindings={"A": [("O", "b")]}, past={("b", "t"): True}), NOTADM),
+    ("rule 5: the head names another row than the binding it reads: no arm",
+     R("w", "O", head="h"), R("t", "A", agent=True), W(owner_at_head={("h", "A"): ("O", "b")}, past={("b", "t"): True}),
+     NOTADM),
+    ("rule 5: a binding ended before t (not live at the head, no owner there) reaches nothing the agent signed after",
+     R("w", "O", head="b"), R("t", "A", agent=True), W(past={("b", "t"): True}), NOTADM),
+    ("rule 5: a later owner does not reach rows signed before its binding (the binding is not in t's past)",
+     R("w", "O2", head="b2"), R("t", "A", agent=True),
+     W(owner_at_head={("b2", "A"): ("O2", "b2")}, past={("b2", "t"): False}), NOTADM),
+    ("rule 5: two owners at the head: nobody (the caller's reading gives none)",
+     R("w", "O", head="b"), R("t", "A", agent=True), W(past={("b", "t"): True}), NOTADM),
+    ("rule 5: where the past cannot tell whether the binding is in t's past, the answer waits on it",
+     R("w", "O", head="b"), R("t", "A", agent=True), W(owner_at_head={("b", "A"): ("O", "b")}, past={}), ("wait", "b")),
+    ("rule 5: a cosigned t is out of its reach (rule 0)",
+     R("w", "O", head="b"), R("t", "A", agent=True, cosigned=True),
+     W(owner_at_head={("b", "A"): ("O", "b")}, past={("b", "t"): True}), NOTADM),
+    ("rule 5: the kept list binds it no more than it binds rule 1 (the text): a kept t is still the owner's to withdraw",
+     R("w", "O", head="b"), R("t", "A", agent=True), W(owner_at_head={("b", "A"): ("O", "b")}, past={("b", "t"): True},
+                                                       kept=("t",)), adm(5)),
+    ("rule 5: t signed by a node key is not reached (it is no agent)",
+     R("w", "O", head="b"), R("t", "A"), W(owner_at_head={("b", "A"): ("O", "b")}, past={("b", "t"): True}), NOTADM),
+    ("rule 5: a key that is not the owner is no party",
+     R("w", "X", head="b"), R("t", "A", agent=True), W(owner_at_head={("b", "A"): ("O", "b")}, past={("b", "t"): True}),
+     NOTADM),
+
 ]
 
-PLANTS = ("stranger_admitted", "owner_two_owners", "owner_past_unread", "owner_arm_unread", "quorum_open", "rule0_any_cosigner", "person_unread",
+PLANTS = ("stranger_admitted", "owner_node_reached", "owner_past_unread", "owner_head_unnamed", "owner_signer_unread", "owner_kept_bars",
+          "owner_arm_unread", "quorum_open", "rule0_any_cosigner", "person_unread",
           "affiliation_read", "kept_unread", "kept_binds_author", "kept_unbinds_delegate", "proxy_unread",
           "proxy_competing_unread", "delegate_unread", "delegate_past_unread", "wait_unread", "rule_highest",
           "delegate_of_stranger", "takedown_unforced", "binding_admits", "recovery_unscoped")
@@ -125,9 +146,9 @@ def oracle(w, t, Wd):
     if t.get("owner_binding"):
         cands += [(4, rec[(f, s)], f != t["signer"]) for f in (t["signer"],) + tuple(n for n in subj if n not in aff)
                   if (f, s) in rec]
-    ob = (Wd.get("owner_bindings") or {}).get(t["signer"], [])
-    if len({o for o, _ in ob}) == 1:
-        cands += [(5, b, False) for o, b in ob if o == s]
+    oh = (Wd.get("owner_at_head") or {}).get((w.get("head"), t["signer"]))
+    if oh and t["agent"] and oh[0] == s and oh[1] == w["head"]:
+        cands.append((5, oh[1], False))
     if (t["signer"], s) in dele:
         cands.append((4, dele[(t["signer"], s)], False))
     cands += [(4, dele[(n, s)], True) for n in subj if n not in aff and (n, s) in dele]
@@ -211,7 +232,7 @@ def fixture():
                 "proxies": [[h, s, d] for (h, s), d in sorted((Wd.get("proxies") or {}).items())],
                 "delegates": [[f, s, d] for (f, s), d in sorted((Wd.get("delegates") or {}).items())],
                 "recoveries": [[f, s, d] for (f, s), d in sorted((Wd.get("recoveries") or {}).items())],
-                "owner_bindings": [[a, o, b] for a, l in sorted((Wd.get("owner_bindings") or {}).items()) for o, b in l],
+                "owner_at_head": [[h, a, o, b] for (h, a), (o, b) in sorted((Wd.get("owner_at_head") or {}).items())],
                 "competing": list(Wd.get("competing") or ()), "kept": list(Wd.get("kept") or ()),
                 "past": [[d, w_, v] for (d, w_), v in sorted((Wd.get("past") or {}).items())]}
     cases = [dict(enc(w, t, Wd), name=name, want=list(WD.admits(w, t, Wd))) for name, w, t, Wd, _ in CASES]

@@ -1370,8 +1370,10 @@ plant "withdraws: owner-binding recovery read for any row" src/withdraws.rs '   
 plant "consent: a steward's grant counts unnamed"        src/consent.rs '.filter(|g| g.for_key() == Some(node))' '.filter(|_| true)'
 plant "consent: a steward's grant bounds nothing"        src/consent.rs 'if sg.iter().any(|g| !covers(g.classes(), class)) {' 'if false {'
 plant "consent: no steward"                              src/consent.rs '.filter(|s| s != node && Some(s) != owner.as_ref())' '.filter(|_| false)'
-plant "withdraws: the owner arm admits with two distinct owners" src/withdraws.rs 'if bindings.iter().all(|(o, _)| *o == bindings[0].0) && bindings.first()' 'if bindings.first()'
-plant "withdraws: the owner arm ignores the binding in the target's past" src/withdraws.rs 'match p.in_past(b, target.id()) {' 'match Ok::<bool, R::Id>(true) {'
+plant "withdraws: rule 5 reaches a node's rows"          src/withdraws.rs 'if let (true, Some(h)) = (target.agent(), w.head()) {' 'if let (_, Some(h)) = (target.agent(), w.head()) {'
+plant "withdraws: rule 5 ignores the binding in the target's past" src/withdraws.rs 'match p.in_past(&b, target.id()) {' 'match Ok::<bool, R::Id>(true) {'
+plant "withdraws: rule 5 admits where the head names another row" src/withdraws.rs 'if o == *s && b == *h {' 'if o == *s {'
+plant "withdraws: rule 5 admits any signer"             src/withdraws.rs 'if o == *s && b == *h {' 'if b == *h {'
 plant_run "a conformance run that never reports"          tests/trust.rs 'report("trust walk, TrustSet.lean worked world", n, 0);' 'let _ = ("trust walk, TrustSet.lean worked world", n, 0);'
 # a seat's pinned binding and a revocation's bound (0.6, lane E; check_route_row.py's rebind_must_bind, check_root.py's
 # REBIND_PLANTS, bound_any, first_bound_read)

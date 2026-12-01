@@ -76,9 +76,9 @@
 //! own keys are rule 1 (the `same_author` it is given is not read here: the seat's member decides), a party the
 //! row names rule 2, a proxy for a subject named by canonical hash rule 3 ([`Parties::proxy_live`]) and a delegate
 //! of the author or of a named party rule 4 ([`Parties::delegate_live`], an owner retracting for its agent among
-//! them), each over the caller's readings, and the owner of the member's key ([`withdraws::OWNER`], Eric's ruling
-//! 2026-12-01, as shipped; the caller's [`Parties::owner_bindings`]). A retraction's answer carries the rule that
-//! admitted it ([`Judged::admitted`]).
+//! them), each over the caller's readings. Rule 5 (the owner of an agent key, [`withdraws::OWNER`]) is not read
+//! here: a content row's `head` is its roster head, and a retraction's `refs.head` would have to name an owner-binding
+//! too (unruled for room content). A retraction's answer carries the rule that admitted it ([`Judged::admitted`]).
 //!
 //! **Receipts.** No rule here reads a receipt of a content row: no co-member receipts content, and the count's
 //! own receipt keeps nothing, since the count's word is its tips. A caller gives a receipt as [`Kind::Other`],

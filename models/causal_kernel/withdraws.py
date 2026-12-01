@@ -23,13 +23,15 @@ A withdrawal `w` of a target `t`, over the caller's readings (`W`, a dict; every
                   the author or the author's delegate)
     past          {(delegation id, w id): bool}: whether the delegation row is in w's past; absent: the past cannot
                   tell, and the answer waits on that delegation row
-    owner_bindings {agent key: [(owner key, binding row id)]}: the live owner-binding rows over the agent (seat.live_binding,
-                  the caller's). THE OWNER ARM (rule OWNER = 5; Eric's ruling 2026-12-01, as shipped in persist v51.0.0
-                  admission.rs; the Constitution will amend CC 2.4.1.1, the trace sentence): the withdrawer may withdraw its
-                  agent's rows, traces included, where (1) it is the agent's single live owner (distinct owners: no owner,
-                  no arm), (2) it holds an owner-binding that the TARGET has in its causal past (`past[(binding, target)]`:
-                  at the target's head/past, not at an instant), (3) it is the only granter in force (unambiguous). Not
-                  barred by the kept list. Consent keeps its own A3 owner arm, separately
+    owner_at_head {(head id, agent key): (owner key, binding row id)}: THE OWNER ARM's reading, CC 2.4.1.1 RULE 5 (Eric's
+                  ruling 2026-12-01; rc23), the caller's, read over the HEAD's concluded past (seat.live_binding_at-style, not
+                  now): the agent key's one live owner there and its binding row, only where the owner is the only granter
+                  in force; absent for no live binding, two distinct owners, or several granters. A withdrawal `w` (with
+                  `head`, its `refs.head`) of a target `t` signed by an `agent` key (`agent` on the target: the caller's
+                  registered_agents reading; a node's rows are never reached) is admitted as rule 5 where the head names that
+                  binding (`head == binding id`), the owner is w's signer, and the binding is in t's own past
+                  (`past[(binding, t id)]`). One owner's act, no count; rule 0 keeps a cosigned row out; the kept list binds
+                  it no more than it binds rule 1 (the text; not barred). No delegation of it under rule 4 (unruled)
 
 Rows: `row(id, signer, subjects=(), cosigned=False, quorum=False)`. `cosigned`: the target carries
 `additional_scrubs[]` (rule 0); `quorum`: the withdrawal is cosigned under the same protocol and concluded as the quorum.
@@ -47,9 +49,12 @@ self; a host's byte cut on a withdrawal must not reach that copy, while a takedo
 
 Planted breaks (MUT), each must change a case of check_withdraws.py:
     stranger_admitted      any signer is admitted (rule 1)
-    owner_two_owners       the owner arm admits with two distinct owners (guards 1 and 3)
-    owner_past_unread      the owner arm ignores the binding-in-the-target's-past guard (guard 2)
-    owner_arm_unread       the owner arm is not read
+    owner_node_reached     rule 5 reaches a row signed by a node key (not an agent)
+    owner_past_unread      rule 5 ignores the binding-in-the-target's-past guard
+    owner_head_unnamed     rule 5 admits where the withdrawal's head does not name the owner-binding
+    owner_signer_unread    rule 5 admits any signer, not the owner
+    owner_kept_bars        the kept list bars rule 5 (it binds it no more than it binds rule 1)
+    owner_arm_unread       rule 5 is not read
     quorum_open            a cosigned target is withdrawn by its author, as any row is (rule 0 unread)
     rule0_any_cosigner     a cosigned target is withdrawn by a quorum or by the author's key too
     person_unread          two keys of one person are two parties (rule 1 and rule 2 read by key)
@@ -80,9 +85,9 @@ NOT_ADMITTED = "federation_withdraws_not_admitted"
 OWNER = 5
 
 
-def row(id, signer, subjects=(), cosigned=False, quorum=False, owner_binding=False):
+def row(id, signer, subjects=(), cosigned=False, quorum=False, owner_binding=False, head=None, agent=False):
     return {"id": id, "signer": signer, "subjects": tuple(subjects), "cosigned": cosigned, "quorum": quorum,
-            "owner_binding": owner_binding}
+            "owner_binding": owner_binding, "head": head, "agent": agent}
 
 
 def _person(W, k):
@@ -174,16 +179,18 @@ def admits(w, t, W):
             for (frm, sg), d in sorted((W.get("delegates") or {}).items()):
                 if sg == s and live(d):
                     rules.append(4)
-    ob = [] if "owner_arm_unread" in MUT else (W.get("owner_bindings") or {}).get(t["signer"], [])
-    if ob and (len({o for o, _ in ob}) == 1 or "owner_two_owners" in MUT):
-        for o, b in ob:
-            if o != s:
-                continue
+    oh = (W.get("owner_at_head") or {}).get((w.get("head"), t["signer"])) if "owner_arm_unread" not in MUT else None
+    if oh is not None and (t["agent"] or "owner_node_reached" in MUT):
+        o, b = oh
+        if (o == s or "owner_signer_unread" in MUT) and (b == w["head"] or "owner_head_unnamed" in MUT):
             known = True if "owner_past_unread" in MUT else (W.get("past") or {}).get((b, t["id"]))
             if known is None:
                 wait = wait or b
             elif known:
-                rules.append(OWNER)
+                if kept and "owner_kept_bars" in MUT:
+                    barred = True
+                else:
+                    rules.append(OWNER)
     if rules:
         return ("admitted", t["id"], max(rules) if "rule_highest" in MUT else min(rules))
     if barred:
