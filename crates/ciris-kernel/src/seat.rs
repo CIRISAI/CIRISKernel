@@ -4521,11 +4521,10 @@ impl<'c, 'a, R: SeatRow + crate::Dated, S: CutSpec<R>> Seats<'c, 'a, R, S> {
     }
 }
 
-/// The scope of a seat over one party's deferrals, as this crate's law names it ([`crate::tables::seat_law_text`]:
-/// an owner, and a self, confers `wa`). The text's scope is `resolve_deferral`, and a domain seat's
-/// `resolve_deferral:{domain}` (CC 4.3); the law's word is kept so that no fixture's law moves: a store presents
-/// a `resolve_deferral` seat row under this scope, and a domain seat's as `wa:{domain}`.
-pub const DEFERRAL_SCOPE: &str = "wa";
+/// The scope of a seat over one party's deferrals (CC 4.3, CC 3.4.7): `resolve_deferral`, and a domain seat's
+/// `resolve_deferral:{domain}` (a narrowing by one `:` segment, [`covers`]). An owner, and a self, confers it
+/// ([`crate::tables::seat_law_text`]); the Constitution's ruling of 2026-12-01 named it so in the law (it was `wa`).
+pub const DEFERRAL_SCOPE: &str = "resolve_deferral";
 
 /// Who a key is over an agent's deferrals at one reading of the seats ([`Seats::deferral_seat`]; CC 4.3).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

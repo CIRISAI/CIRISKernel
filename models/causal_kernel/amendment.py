@@ -35,7 +35,7 @@ part_4_composition_governance.md, claims.tsv):
 
 The seat reading is not done here. Who the response's attester is over the agent's deferrals at the head the
 response names is the seat lane's answer (the crate's `seat::deferral_seat_at`), given to this reference as a table:
-`seats[head][key]` is one of
+`seats[head][key]` is one of (the law's scope `resolve_deferral`, and `resolve_deferral:{domain}`; ruled 2026-12-01)
 
     conferrer       the agent's steward, the holder of its live owner-binding at that head (CC 4.3: "An agent's
                     seat is conferred by its steward")
@@ -47,32 +47,33 @@ response names is the seat lane's answer (the crate's `seat::deferral_seat_at`),
 
 A head that is not a key of `seats` is not held: the amendment waits on it.
 
-How this reference reads it, with each choice the text leaves open marked FAIL-CLOSED (each is a question for the
-Constitution, kernel lane k057):
+How this reference reads it, with the Constitution's rulings of 2026-12-01 on the fourteen points kernel lane k057
+raised (each marked "ruled"):
 
-1. The rows read are the amendments whose subject is the agent (`subject`), and the responses they cite. Who signs
-   an amendment (the agent's occurrence key) is the door's reserved-family rule, not read here.
-2. An amendment naming no response (`authorized_by` absent), or one citing a held row that is not a response,
-   is `identity_amendment_unauthorized`. FAIL-CLOSED.
-3. A cited response not held: the amendment waits on it.
-4. A response not approved, or not about the agent: `identity_amendment_unauthorized` (the text's "either
-   failure"). Decided without the seat: no seat's arrival changes it.
-5. Digests: the amendment's must equal the response's; a response with none, or an amendment with none, equals
-   nothing (`amendment_digest_mismatch`). Decided without the seat. FAIL-CLOSED on precedence: 4, then 5, then 6.
-6. The seat at the response's head (`refs.head`): a response naming no head is judged at none and is unseated
-   (FAIL-CLOSED); a head not held waits. No seat bearing what the request needs (a domain seat for another
-   domain, or for a request naming none): `deferral_response_unseated`. A seat requiring a licence the attester
-   does not hold (`unlicensed`, the caller's licence reading): `deferral_response_unlicensed`. The amendment
-   carries the response's own reason (FAIL-CLOSED: the text names no amendment reason for an unadmitted
-   response). An admitted response whose attester is not the conferrer and not the unscoped person (handed, a
-   domain seat): `identity_amendment_unauthorized`.
-7. The chain over the authorised links: one base (no `prev`), and from it, link by link, the one authorised link
-   naming the last. Two or more authorised links naming one predecessor are each `profile_contested` and the
-   chain stops before them; two or more bases are each `profile_contested` and the chain is empty (FAIL-CLOSED).
-   No base: every authorised link is `profile_unanchored` and the chain is empty. An authorised link off the chain
-   otherwise (its predecessor not counted, or beyond a fork) is `detached`: not counted, with no reason of the
-   text's (FAIL-CLOSED).
-8. The profile is `undecided` while a waiting amendment could join the chain or fork it: one whose `prev` is none or
+1. The rows read are the amendments whose subject is the agent's identity key (`subject`; ruled: the identity key),
+   and the responses they cite. Who signs an amendment (the agent's occurrence key), and an amendment missing
+   `amendment_digest` or `authorized_by`, are the door's (a schema fault); here a missing one fails closed.
+2. The checks, in the text's order; the first that fails gives the reason (ruled):
+   1. the cited response is held, else the amendment waits on it (none cited: `identity_amendment_unauthorized`);
+   2. it is an approved response about this agent, else `identity_amendment_unauthorized` (a cited row that is no
+      such response included; ruled: "either failure");
+   3. its attester's seat at the head it names (`refs.head`; ruled: no instant): a head not held waits; only
+      `conferrer` and `unscoped` approve. A handed agent, a domain seat, a response naming no head (ruled:
+      unseated), an unseated attester, and one whose seat row names a licensing authority it holds no licence from
+      (`unlicensed`; never read for the conferrer, who answers under no seat row; ruled) are each
+      `identity_amendment_unauthorized` on the amendment. The response keeps its own `deferral_response_unseated` or
+      `deferral_response_unlicensed` on its own row: two rows, two reasons (ruled). This reference answers for the
+      amendments only;
+   4. the digest: the amendment's equals the response's, else `amendment_digest_mismatch` (a response with none
+      equals no digest; ruled).
+3. The chain over the authorised links: one base (no `prev`), and from it, link by link, the one authorised link
+   naming the last. Two or more authorised links naming one predecessor are each `profile_contested` and the chain
+   stops before them. Two or more bases are each `profile_contested`, the chain is empty and the agent runs its
+   shipped template alone: not an empty chain's digest, and not `profile_unanchored` (ruled). No base: every
+   authorised link is `profile_unanchored` and the chain is empty.
+4. A link off the chain (ruled: no token): an authorised link whose predecessor is not held waits on it; one whose
+   predecessor is held and not counted, or beyond a fork, is `detached`, not counted, with no reason.
+5. The profile is `undecided` while a waiting amendment could join the chain or fork it: one whose `prev` is none or
    a counted link, other than the fork point already contested. It names the row to fetch (the least).
 
 No instant is read and no arrival order: the answer is a function of the rows given, the agent and the seats.
@@ -130,30 +131,29 @@ def seat_of(seats, r):
 
 
 def admit(a, by, agent, seats):
-    """One amendment: ("authorised",), ("waits", id) or ("refused", reason)."""
+    """One amendment: ("authorised",), ("waits", id) or ("refused", reason). The checks in the text's order, the first
+    that fails giving the reason (ruled 2026-12-01)."""
     rid = a["authorized_by"]
     if rid is None:
         return ("refused", "identity_amendment_unauthorized")
     r = by.get(rid)
-    if r is None:
+    if r is None:                                              # 1. the cited response held
         return ("waits", rid)
-    if r["kind"] != "response":
+    if (r["kind"] != "response" or (r["outcome"] != "approved" and "rejected_counts" not in MUT)
+            or r["subject"] != agent):                         # 2. approved, about this agent
         return ("refused", "identity_amendment_unauthorized")
-    if (r["outcome"] != "approved" and "rejected_counts" not in MUT) or r["subject"] != agent:
-        return ("refused", "identity_amendment_unauthorized")
-    if "digest_unchecked" not in MUT and (r["digest"] is None or a["digest"] is None or r["digest"] != a["digest"]):
+    if "digest_first" in MUT and (r["digest"] is None or r["digest"] != a["digest"]):
         return ("refused", "amendment_digest_mismatch")
-    c = seat_of(seats, r)
+    c = seat_of(seats, r)                                      # 3. the attester's seat at refs.head
     if isinstance(c, tuple):
         return ("waits", c[1])
-    if c == "unseated":
-        return ("refused", "deferral_response_unseated")
-    if r["unlicensed"]:
-        return ("refused", "deferral_response_unlicensed")
     ok = APPROVERS + (("handed",) if "handed_approves" in MUT else ()) + (("domain",) if "domain_approves" in MUT
                                                                         else ())
-    if c not in ok:
+    unlicensed = r["unlicensed"] and (c != "conferrer" or "conferrer_unlicensed" in MUT)         # the conferrer answers under no seat row
+    if c not in ok or unlicensed:
         return ("refused", "identity_amendment_unauthorized")
+    if "digest_unchecked" not in MUT and (r["digest"] is None or a["digest"] is None or r["digest"] != a["digest"]):
+        return ("refused", "amendment_digest_mismatch")       # 4. the digest
     return ("authorised",)
 
 
@@ -163,6 +163,10 @@ def answer(rows, agent=A, seats=None):
     by = {r["id"]: r for r in rows}
     mine = sorted((r for r in rows if r["kind"] == "amendment" and r["subject"] == agent), key=lambda r: r["id"])
     out = {a["id"]: admit(a, by, agent, seats) for a in mine}
+    for a in mine:      # a link whose predecessor is not held waits on it (ruled 2026-12-01)
+        if (out[a["id"]] == ("authorised",) and a["prev"] is not None and a["prev"] not in by
+                and "prev_unheld_detached" not in MUT):
+            out[a["id"]] = ("waits", a["prev"])
     auth = [a for a in mine if out[a["id"]] == ("authorised",)]
     kids = {}
     for a in auth:
@@ -223,8 +227,7 @@ def _c(name, about, rows, state, chain, want, **params):
 
 
 Ok, Re = ("counted",), (lambda w: ("refused", w))
-UN, MM, US, UL = ("identity_amendment_unauthorized", "amendment_digest_mismatch", "deferral_response_unseated",
-                  "deferral_response_unlicensed")
+UN, MM = "identity_amendment_unauthorized", "amendment_digest_mismatch"
 PC, PU = "profile_contested", "profile_unanchored"
 
 CASES = [
@@ -243,21 +246,29 @@ CASES = [
     _c("domain_seat", "a domain seat never authorises an amendment, even on a request in its domain",
        [resp("r1", signer=D, domain="medical"), amend("a1", authorized_by="r1")], "unanchored", [], {"a1": Re(UN)}),
     _c("domain_seat_other_domain", "a domain seat answering outside its domain is unseated",
-       [resp("r1", signer=D, domain="legal"), amend("a1", authorized_by="r1")], "unanchored", [], {"a1": Re(US)}),
+       [resp("r1", signer=D, domain="legal"), amend("a1", authorized_by="r1")], "unanchored", [], {"a1": Re(UN)}),
     _c("domain_seat_no_domain", "a domain seat answering a request naming no domain is unseated",
-       [resp("r1", signer=D), amend("a1", authorized_by="r1")], "unanchored", [], {"a1": Re(US)}),
+       [resp("r1", signer=D), amend("a1", authorized_by="r1")], "unanchored", [], {"a1": Re(UN)}),
     _c("unseated_signer", "a key with no seat over the agent's deferrals concludes nothing",
-       [resp("r1", signer=X), amend("a1", authorized_by="r1")], "unanchored", [], {"a1": Re(US)}),
+       [resp("r1", signer=X), amend("a1", authorized_by="r1")], "unanchored", [], {"a1": Re(UN)}),
     _c("unseated_at_its_head", "the person was seated at h1, not at h2: a response naming h2 is unseated",
-       [resp("r1", signer=P, head="h2"), amend("a1", authorized_by="r1")], "unanchored", [], {"a1": Re(US)}),
+       [resp("r1", signer=P, head="h2"), amend("a1", authorized_by="r1")], "unanchored", [], {"a1": Re(UN)}),
     _c("seated_at_its_head_only", "X holds the unscoped seat at h2 only: its response naming h2 counts",
        [resp("r1", signer=X, head="h2"), amend("a1", authorized_by="r1")], "anchored", ["a1"], {"a1": Ok}),
     _c("earlier_head_holds", "P's response naming h1 counts though P is unseated at h2",
        [resp("r1", signer=P, head="h1"), amend("a1", authorized_by="r1")], "anchored", ["a1"], {"a1": Ok}),
-    _c("no_head", "a response naming no head is judged at none: unseated",
-       [resp("r1", head=None), amend("a1", authorized_by="r1")], "unanchored", [], {"a1": Re(US)}),
-    _c("unlicensed", "a response the caller reads as unlicensed concludes nothing",
-       [resp("r1", signer=P, unlicensed=True), amend("a1", authorized_by="r1")], "unanchored", [], {"a1": Re(UL)}),
+    _c("no_head", "a response naming no head is judged at none: unseated, and the amendment unauthorised",
+       [resp("r1", head=None), amend("a1", authorized_by="r1")], "unanchored", [], {"a1": Re(UN)}),
+    _c("unlicensed", "a response whose seat row names a licence its attester lacks: the amendment is unauthorised",
+       [resp("r1", signer=P, unlicensed=True), amend("a1", authorized_by="r1")], "unanchored", [], {"a1": Re(UN)}),
+    _c("conferrer_never_unlicensed", "the conferrer answers under no seat row: a licence is never read for it",
+       [resp("r1", unlicensed=True), amend("a1", authorized_by="r1")], "anchored", ["a1"], {"a1": Ok}),
+    _c("unauthorised_before_mismatch", "the seat is checked before the digest: an agent handed the answering, "
+       "approving another digest, is unauthorised",
+       [resp("r1", signer=G, digest="d2"), amend("a1", authorized_by="r1")], "unanchored", [], {"a1": Re(UN)}),
+    _c("mismatch_waits_head", "the seat is checked before the digest: a head not held is waited on first",
+       [resp("r1", head="h9", digest="d2"), amend("a1", authorized_by="r1")], ("undecided", "h9"), [],
+       {"a1": ("waits", "h9")}),
     _c("rejected", "a rejection authorises nothing",
        [resp("r1", outcome="rejected"), amend("a1", authorized_by="r1")], "unanchored", [], {"a1": Re(UN)}),
     _c("other_subject", "a response about another agent authorises nothing for this one",
@@ -277,8 +288,12 @@ CASES = [
     _c("rejected_waits_nothing", "a rejection concludes nothing whatever its head: no wait",
        [resp("r1", outcome="rejected", head="h9"), amend("a1", authorized_by="r1")], "unanchored", [],
        {"a1": Re(UN)}),
-    _c("no_base", "a link naming a predecessor with no base: unanchored, none counted",
-       [resp("r1"), amend("a2", authorized_by="r1", prev="a1")], "unanchored", [], {"a2": Re(PU)}),
+    _c("no_base", "an authorised link naming a held row that is no link, with no base: unanchored, none counted",
+       [other("o1"), resp("r1"), amend("a2", authorized_by="r1", prev="o1")], "unanchored", [], {"a2": Re(PU)}),
+    _c("prev_not_held", "an authorised link whose predecessor is not held waits on it",
+       [resp("r1"), resp("r2", digest="d2"), amend("a1", authorized_by="r1"),
+        amend("a3", digest="d2", authorized_by="r2", prev="a2")], "anchored", ["a1"],
+       {"a1": Ok, "a3": ("waits", "a2")}),
     _c("base_unauthorised", "the base is unauthorised: the next link is unanchored",
        [resp("r1", signer=G), resp("r2", digest="d2"), amend("a1", authorized_by="r1"),
         amend("a2", digest="d2", authorized_by="r2", prev="a1")], "unanchored", [], {"a1": Re(UN), "a2": Re(PU)}),
@@ -305,7 +320,7 @@ CASES = [
        [resp("r1"), resp("r2", signer=X, digest="d2"), resp("r3", digest="d3"), amend("a1", authorized_by="r1"),
         amend("a2", digest="d2", authorized_by="r2", prev="a1"), amend("a3", digest="d3", authorized_by="r3",
                                                                        prev="a2")],
-       "anchored", ["a1"], {"a1": Ok, "a2": Re(US), "a3": ("detached",)}),
+       "anchored", ["a1"], {"a1": Ok, "a2": Re(UN), "a3": ("detached",)}),
     _c("wait_could_fork", "a waiting link naming a counted link leaves the profile undecided",
        [resp("r1"), resp("r2", digest="d2"), amend("a1", authorized_by="r1"),
         amend("a2", digest="d2", authorized_by="r2", prev="a1"), amend("a3", digest="d3", authorized_by="r9",

@@ -54,6 +54,9 @@ PLANTS = [
     ("fork_counts", "fork"),                      # a contested fork is counted (the least id)
     ("no_base_counts", "no_base"),                # with no base, a link is counted
     ("rejected_counts", "rejected"),              # a rejection authorises
+    ("digest_first", "unauthorised_before_mismatch"),   # the digest is read before the seat
+    ("conferrer_unlicensed", "conferrer_never_unlicensed"),   # the conferrer is read as unlicensed
+    ("prev_unheld_detached", "prev_not_held"),    # a link whose predecessor is not held is detached
 ]
 
 # the pool of responses, each with what it authorises by hand: "yes" (with digest d1, or d2 for rX2), "no", or
@@ -104,9 +107,7 @@ def oracle_auth(a):
     """By hand: True (authorised), False, or ("wait", id)."""
     lab = LABEL[a["authorized_by"]]
     if lab.startswith("wait:"):
-        if a["authorized_by"] in RESP and a["digest"] != RESP[a["authorized_by"]]["digest"]:
-            return False       # held, its digest another: decided without the seat, so it waits on nothing
-        return ("wait", lab[len("wait:"):])
+        return ("wait", lab[len("wait:"):])    # the seat is read before the digest (ruled 2026-12-01)
     return lab == "yes" and a["digest"] == RESP[a["authorized_by"]]["digest"]
 
 

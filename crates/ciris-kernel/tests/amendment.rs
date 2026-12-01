@@ -329,12 +329,12 @@ fn deferral_seat_over_seat_rows() {
     g2.agent = true;
     let rows = [
         offer("own", &[], "A", "S", "owner", Conf::Own, None, false),
-        offer("wP", &["own"], "S", "P", "wa", Conf::Seat, Some("own"), true),
-        offer("wG", &["wP"], "P", "G", "wa", Conf::Seat, Some("wP"), false),
-        offer("wD", &["own"], "S", "D", "wa:medical", Conf::Seat, Some("own"), false),
+        offer("wP", &["own"], "S", "P", "resolve_deferral", Conf::Seat, Some("own"), true),
+        offer("wG", &["wP"], "P", "G", "resolve_deferral", Conf::Seat, Some("wP"), false),
+        offer("wD", &["own"], "S", "D", "resolve_deferral:medical", Conf::Seat, Some("own"), false),
         g2,
-        offer("wG2", &["own", "g2reg"], "S", "G2", "wa", Conf::Seat, Some("own"), false),
-        offer("wY", &[], "A", "Y", "wa", Conf::Own, None, false),
+        offer("wG2", &["own", "g2reg"], "S", "G2", "resolve_deferral", Conf::Seat, Some("own"), false),
+        offer("wY", &[], "A", "Y", "resolve_deferral", Conf::Own, None, false),
         SR {
             id: s("end"),
             names: vec![s("wP"), s("wG"), s("wD"), s("wG2"), s("wY")],
@@ -381,7 +381,7 @@ fn deferral_seat_drives_the_profile() {
     // the seat lane's reading, given to the profile as its Seated: P approves at wP and not after its withdrawal
     let rows = [
         offer("own", &[], "A", "S", "owner", Conf::Own, None, false),
-        offer("wP", &["own"], "S", "P", "wa", Conf::Seat, Some("own"), false),
+        offer("wP", &["own"], "S", "P", "resolve_deferral", Conf::Seat, Some("own"), false),
         SR {
             id: s("end"),
             names: vec![s("wP")],
@@ -428,7 +428,7 @@ fn deferral_seat_drives_the_profile() {
     let (r2, a2) = (resp("r2", "end"), amend("a2", "r2"));
     let p = profile(&[&r2, &a2], &s("A"), &seats);
     assert_eq!(p.state, State::Unanchored);
-    assert_eq!(p.rows[&s("a2")], Answer::Refused(ciris_kernel::amendment::Why::Unseated));
+    assert_eq!(p.rows[&s("a2")], Answer::Refused(ciris_kernel::amendment::Why::Unauthorized));
     let (r3, a3) = (resp("r3", "later"), amend("a3", "r3"));
     let p = profile(&[&r3, &a3], &s("A"), &seats);
     assert_eq!(p.state, State::Undecided(s("later")));
