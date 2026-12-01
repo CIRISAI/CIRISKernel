@@ -5650,28 +5650,43 @@ def present(rows):
     by = {r["id"]: r for r in rows}
     have = {r["id"] for r in rows}
     out = []
+    rewrite = {}      # a standing acceptance a widening names, made to answer the proposal given for it
+    room = lambda r, x: dict(x, room=r["room"]) if r.get("room") is not None else x
     for r in rows:
         extra = []
         if r["kind"] == "offer" and r.get("conf") == "group" and r.get("scope") in ("member", "agent") \
                 and r.get("obj") != r["id"] and not is_merge(r) and r.get("landing") is None and r.get("bundle") is None \
                 and by.get(r.get("obj"), {}).get("obj") == r.get("obj"):
-            names = tuple(r["names"])
+            names, touched = tuple(r["names"]), False
             for k in r["to"]:
                 if any(by.get(n, {}).get("answers") is not None and by[n]["signer"] == k for n in r["names"]): continue
                 std = [a for a in rows if a["kind"] == "accept" and a["signer"] == k and a.get("of") is None
                        and a["id"] in r["names"]]
                 acc_of = [a for a in rows if a["kind"] == "accept" and a["signer"] == k and a.get("of") == r["id"]]
                 if not (std or acc_of or k in r.get("cosigners", ())): continue
-                pid, aid = "pp~%s~%s" % (r["id"], k), "pa~%s~%s" % (r["id"], k)
                 emitter = next((x for x in (r["signer"],) + tuple(r.get("cosigners", ())) if x != k), r["signer"])
                 head = tuple(r.get("head") or ()) or (r["obj"],)
+                rest = tuple(n for n in r["names"] if n not in head)      # as read at the widening
+                touched = True
+                if std:
+                    # the acceptance the widening names answers the proposal: two widenings naming it spend it once
+                    pid = "pp~" + std[0]["id"]
+                    if pid not in have:
+                        extra.append(room(r, proposal(pid, emitter, k, r["obj"], head, 10 ** 9, role=r.get("role"),
+                                                      asserted_at=0, names=tuple(n for n in rest if n != std[0]["id"]
+                                                                   and std[0]["id"] not in CK.ancestors(by, n)))))
+                        have.add(pid)
+                    rewrite[std[0]["id"]] = pid
+                    continue
+                pid, aid = "pp~%s~%s" % (r["id"], k), "pa~%s~%s" % (r["id"], k)
                 if pid not in have:
-                    extra.append(proposal(pid, emitter, k, r["obj"], head, 10 ** 9, role=r.get("role"), asserted_at=0,
-                                          names=tuple(n for n in r["names"] if n not in head)))   # as read at the widening
-                    extra.append(dict(accept(aid, k, None, (pid,), scope=r["scope"], obj=r["obj"]), answers=pid))
+                    extra.append(room(r, proposal(pid, emitter, k, r["obj"], head, 10 ** 9, role=r.get("role"),
+                                                  asserted_at=0, names=rest)))
+                    extra.append(room(r, dict(accept(aid, k, None, (pid,), scope=r["scope"], obj=r["obj"]),
+                                              answers=pid)))
                     have.update((pid, aid))
                 names += (aid,)
-            if extra:
+            if touched:
                 r = dict(r, names=names)
                 if r.get("asserted_at") is None: r["asserted_at"] = 1
         if r["kind"] == "offer" and r.get("scope") == "owner" and r.get("conf") == "self":
@@ -5694,6 +5709,8 @@ def present(rows):
             if names != tuple(r["names"]): r = dict(r, names=names)
         out.extend(extra)
         out.append(r)
+    out = [dict(q, answers=rewrite[q["id"]], names=tuple(q["names"]) + (rewrite[q["id"]],))
+           if q["id"] in rewrite and q.get("answers") is None else q for q in out]
     # a registration row of an owner gains `user` (an existing key record is the owner's registration)
     owners = {o for r in out if r["kind"] == "offer" and r.get("scope") == "owner" for o in r["to"]}
     return [dict(q, identity=tuple(q.get("identity") or ()) + ("user",))

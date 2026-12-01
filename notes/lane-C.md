@@ -59,22 +59,45 @@ protocol's check both call it; no answer moves.
 - **P12(b), the affiliation body**: an affiliation's counted body is `seat::OFFICER`; persist's `WHAT_AFFILIATION`
   goes (call `counted_body`).
 
+**Contested widenings (CC 3.1.3.2 (5); CC 2.7.7 rule 2), built.** Two counted widenings of one key that cite the same
+acceptance and are concurrent (neither in the other's past) are contested: each still concludes (a row's conclusion
+reads its own past and never retracts), and `Seats` reads both as void, so neither seats its key, in either row order.
+A counted change of the group that has both in its own past (the row naming both) decides: from it on neither is
+contested. One widening with the other in its past is the spent acceptance (the later concludes nothing,
+`membership_acceptance_unresolved`). `seat::contested_spends` (private) feeds `Seats::stale`. Plant: "two concurrent
+widenings spending one acceptance both seat".
+
+**Owner by room key (Q: private rooms).** An owner binding's owner also qualifies where it is a room key holding a
+live `key` seat in a voice roster in the row's past that is no agent's voice (the one agent reading,
+`registered_agents`; G40); an ended seat does not (the seat walk reads every end: G41, G42). TEXT (CC 3.2 under room
+keys) + the steward: room keys belong to members' devices, never to nodes. Persist presents the room key's `key:record`
+and its voice-roster seat in the concluded set. Cases: member's room key concludes; agent's room key, ended room key,
+key in no voice roster, and a federation binding with no `user` registration do not. Plants: agent's room key owns,
+ended room key owns, (b) dropped.
+
+**A device key emits for its person.** A proposal's emitter is vouched where it is an active member or speaks for one
+(`persons_of`: one voice per person, as every count).
+
+## How the existing scenarios keep their meaning
+
+`seat.present(rows)` (model) gives a scenario written before the admission and owner rules the rows they require: for
+each counted widening whose joiner consented (cosigned it, named a standing acceptance, or accepted it) a proposal by
+the widening's own signer naming the joiner (reading what the widening names), the joiner's acceptance answering it,
+cited by the widening; for each owner binding, a `user` registration of the owner it names (an existing registration
+of the key gains `user`; an agent's stays an agent's). It is idempotent, applied in `CK.kept` and `CK.arrive`, in the
+rule itself for the entry points that read rows without them (`PRESENT`), and by `tools/kernel_fixtures.py`
+(`with_refs`, `record`) so the rows the crate replays carry them. `check_admission.py` switches it off: its cases state
+their own proposals, or their absence. A widening with no consent evidence, and a binding whose owner is an agent,
+are left as written and now conclude nothing.
+
 ## Rows that move (behaviour breaks)
 
-Every widening in the existing models seated its key by a standing acceptance with no proposal, or by the joiner's
-cosignature, and every owner binding had no `user` registration of its owner. All of those now conclude nothing.
-`notes/lane-C-moves.txt` lists, per model checker, the cases whose hand-written expectation no longer holds with the
-reason (the checker's own "got ... expected" line). The reason is always one of: (A) the widening cites no proposal
-answered by an acceptance (the joiner signed the widening, or a standing acceptance named it); (B) the owner binding's
-owner has no `user` registration; (C) a resignation presented with a derived target is no longer the shape the model
-builds. The regenerated fixtures carry the new answers; the hand-written expectations of those checkers need the
-proposal rows added (a helper in `seat.py`: `proposal`, `answer`, `resignation`).
+With the presentation above the model checkers keep their answers; the moves that remain are in
+`notes/lane-C-moves.txt` with case and reason: scenarios that deliberately test a widening with no consent evidence,
+or a binding whose owner is not a person.
 
 ## Limits and defaults built
 
-- Two concurrent widenings citing one acceptance are "contested until a row naming both decides" (text). The seat rule
-  reads each over its own past, so both conclude and the walk folds concurrent growth as it did; the contest is not
-  built. Open for the Constitution/coordinator.
 - "Not itself steward-bound" is read as: no concluded own owner offer of that key over itself naming another key,
   not withdrawn (no live-owner walk inside the seat rule). A minor band on record is not read (no band counts).
 - The floor of two voices on an admission: the acceptance is the second voice and no floor is added to an admission

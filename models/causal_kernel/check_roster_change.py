@@ -178,6 +178,7 @@ def props(S, Q, got, obj):
         roster = (roster | ch[1]) - ch[2]
     if roster != ST.roster_keys(Q, obj): bad.append("replay")
     for r in S.Cs:
+        if r["id"] not in got: continue      # a row the presentation (seat.present) added
         if (r["id"] in Q.stale or r["id"] in Q.dropped) and got[r["id"]][0] != "other": bad.append("void_silent")
         ch = got[r["id"]]
         if ch[0] == "resignation" and (r["kind"] != "withdraw" or ch[2] != {r["signer"]}): bad.append("own_end")
