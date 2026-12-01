@@ -4362,6 +4362,14 @@ def completing(sub_ids, P, by, obj, past):
 _SEATS_OF = {}
 
 
+def forget_memos():
+    """Empty the module's memos. They are keyed by the identity of row objects and each entry holds its whole concluded
+    state; a checker that reads many arrivals of the same rows (each presenting fresh row objects) calls this between
+    them, or the run's memory grows with every arrival."""
+    for m in (_READER_MEMO, _VOID_MEMO, _EMEMO, _SEATS_OF):
+        m.clear()
+
+
 def key_record_ended(P, k):
     """The key's own end in a row's past, for its person (ruled on CIRISConstitution#224): the key's own
     revocation in either lane (key_end.revocations, read from key_end.key_ends, the one set of a key's ends; CC
