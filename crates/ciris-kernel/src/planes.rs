@@ -12,9 +12,11 @@
 //!   among them) rides the shaped link ([`Plane::Row`]).
 //! - [`LinkShaping::ShapedOnly`]: either end is shaped-only (it asks for shaping, as the Anonymous Tier requires):
 //!   everything rides the shaped link ([`Plane::Row`]), chat and files and a stream's head too: a shaped-only member
-//!   must still hold them. A thing of more than 64 KiB by its whole size never crosses it, whole or in chunks, of ANY
-//!   family (the shaped link cannot carry a message over the bound any more than a file): [`Refusal::TooLarge`], "This
-//!   file is too large to access over shaped links", and a failed bulk dial never falls back onto shaped frames.
+//!   must still hold them. The text's refusal is of a FILE: "more than 64 KiB by the file's whole size" never
+//!   crosses it, whole or in chunks ([`Refusal::TooLarge`], "This file is too large to access over shaped links"),
+//!   and a failed bulk dial never falls back onto shaped frames. It is of the file families (`file:{version}`) and of
+//!   a byte fetch, which is asked under the family of what is fetched with its declared size. The text says nothing
+//!   of another row over 64 KiB; that is Edge's transport limit, not the text's rule ([`Refusal::ShapedFrameLimit`]).
 //!   "No call, no stream" on a shaped-only link concerns live media and a stream's bytes: Edge refuses a call and live
 //!   media before it asks, and a stream's bytes are fetched by digest or stream id, their declared size the
 //!   `whole_size` asked here. The `stream:head` row itself is a row.
@@ -65,12 +67,21 @@ pub enum Plane {
     Single,
 }
 
-/// A thing the link cannot carry, by name (CC 5.4.3).
+/// The largest row Edge's shaped link carries: [`SHAPED_FILE_MAX_BYTES`] and 64 bytes. Edge's transport limit, NOT
+/// the Constitution's rule (CC 5.4.3 bounds a file by its whole size and says nothing of another row).
+pub const SHAPED_ROW_MAX_BYTES: u64 = SHAPED_FILE_MAX_BYTES + 64;
+
+/// A thing the link cannot carry, by name.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Refusal {
-    /// More than [`SHAPED_FILE_MAX_BYTES`] by its whole size, of any family, on a shaped-only link: "This file is too
-    /// large to access over shaped links".
+    /// A file of more than [`SHAPED_FILE_MAX_BYTES`] by its whole size on a shaped-only link (CC 5.4.3, "A large
+    /// file never crosses a shaped link"): "This file is too large to access over shaped links". Of the file families
+    /// only, and of a byte fetch asked under the family of what is fetched with its declared size.
     TooLarge,
+    /// Another row, of more than [`SHAPED_ROW_MAX_BYTES`], on a shaped-only link: Edge's transport limit (its shaped
+    /// link cannot carry a message over 64 KiB and 64 bytes), NOT a rule of the Constitution's text, which says
+    /// nothing of a non-file row over the bound.
+    ShapedFrameLimit,
 }
 
 impl Refusal {
@@ -78,34 +89,44 @@ impl Refusal {
     pub fn as_str(&self) -> &'static str {
         match self {
             Refusal::TooLarge => "This file is too large to access over shaped links",
+            Refusal::ShapedFrameLimit => "This row is too large to carry over shaped links",
         }
     }
 }
 
-/// The families whose rows cross the unshaped link between two offering nodes (CC 5.4.3, "Who holds shaped links, and
-/// what rides them": "every other pair's chat and bulk cross one direct unshaped link"), as the Constitution's family
-/// registry (CC 3.1.1, CC 3.1.3) names them, one explicit list:
-/// - `chat:*`: the chat-content claims (CC 3.3.11);
-/// - `file:{version}`: a file, wire `file:v1` (CC 3.3.13);
-/// - `stream:head`: a stream's signed head (CC 5.3.3.8; wire `stream:head:v1`);
-/// - `delivery_ack:{stream_id}`: a subscriber's acknowledgement under a stream (CC 5.3.3.8).
+/// The families whose rows cross the unshaped link between two offering nodes, one explicit list, for 0.6:
+/// - `chat:*`: chat (CC 5.4.3, "Who holds shaped links, and what rides them": "every other pair's chat and bulk cross
+///   one direct unshaped link"; the claims' semantics at CC 3.3.11);
+/// - `file:{version}`: a file, wire `file:v1` (CC 5.4.3, the same sentence and "A large file never crosses a shaped
+///   link"; the row at CC 3.3.13);
+/// - `stream:head`: a stream's signed head, as shipped (Edge's File class); the text is silent;
+/// - `delivery_ack:{stream_id}`: a subscriber's acknowledgement under a stream, as shipped (Edge's File class); the
+///   text is silent.
 ///
-/// The Constitution's text says "chat and bulk" and names no list of families; this list is the kernel's reading of
-/// it, which Edge and persist both use (persist's serving order, `FEED_CLASSES`, stays persist's). A pattern matches a
+/// The text names only chat and files; the last two are Edge's classes as shipped, which Edge and persist both use
+/// (persist's serving order, `FEED_CLASSES`, stays persist's). A pattern matches a
 /// family name by [`bulk_family`]: `*` as the last segment is any rest, `{name}` as the last segment is any non-empty
 /// rest, other segments equal.
 pub const BULK_FAMILIES: [&str; 4] = ["chat:*", "file:{version}", "stream:head", "delivery_ack:{stream_id}"];
 
+/// Whether the wire name `family` matches the registry pattern `pat`.
+fn matches_pattern(pat: &str, family: &str) -> bool {
+    let (head, last) = pat.rsplit_once(':').unwrap_or(("", pat));
+    if last == "*" || last.starts_with('{') {
+        family.strip_prefix(head).and_then(|r| r.strip_prefix(':')).is_some_and(|rest| !rest.is_empty())
+    } else {
+        family == pat
+    }
+}
+
 /// Whether `family` (a wire name such as `file:v1`, `stream:head`, `chat:message`) is one of [`BULK_FAMILIES`].
 pub fn bulk_family(family: &str) -> bool {
-    BULK_FAMILIES.iter().any(|pat| {
-        let (head, last) = pat.rsplit_once(':').unwrap_or(("", *pat));
-        if last == "*" || last.starts_with('{') {
-            family.strip_prefix(head).and_then(|r| r.strip_prefix(':')).is_some_and(|rest| !rest.is_empty())
-        } else {
-            family == *pat
-        }
-    })
+    BULK_FAMILIES.iter().any(|pat| matches_pattern(pat, family))
+}
+
+/// Whether `family` is a file family, `file:{version}`: the one the text's refusal of a large file is of.
+fn file_family(family: &str) -> bool {
+    matches_pattern("file:{version}", family)
 }
 
 /// The link a row of `family` whose whole size is `whole_size` bytes rides on a link of this `link` shaping, or the
@@ -116,7 +137,8 @@ pub fn plane(family: &str, whole_size: u64, link: LinkShaping) -> Result<Plane, 
         LinkShaping::Offering => {
             Ok(if whole_size > SHAPED_FILE_MAX_BYTES || bulk_family(family) { Plane::Bulk } else { Plane::Row })
         }
-        LinkShaping::ShapedOnly if whole_size > SHAPED_FILE_MAX_BYTES => Err(Refusal::TooLarge),
+        LinkShaping::ShapedOnly if whole_size > SHAPED_FILE_MAX_BYTES && file_family(family) => Err(Refusal::TooLarge),
+        LinkShaping::ShapedOnly if whole_size > SHAPED_ROW_MAX_BYTES => Err(Refusal::ShapedFrameLimit),
         LinkShaping::ShapedOnly => Ok(Plane::Row),
     }
 }

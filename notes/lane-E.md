@@ -57,16 +57,21 @@
   Result<Plane, Refusal>`. Edge supplies `LinkShaping { None, Offering, ShapedOnly }` per link (`ShapedOnly`: either
   end is shaped-only). `None`: one link, `Plane::Single`. `Offering`: a row of a `BULK_FAMILIES` family, or anything
   over 64 KiB, is `Plane::Bulk` (the unshaped link); every other row (identity, consent, accord) is `Plane::Row`.
-  `ShapedOnly`: everything is `Row`, a `stream:head` row included (a shaped-only member must still hold it); over
-  `SHAPED_FILE_MAX_BYTES` is `Refusal::TooLarge` for ANY family (the shaped link cannot carry a message over the bound
-  either). There is no `NoStream` refusal: "no call, no stream" on a shaped-only link is live media, which Edge
+  `ShapedOnly`: everything is `Row`, a `stream:head` row included (a shaped-only member must still hold it), except:
+  `Refusal::TooLarge` is the TEXT's rule (CC 5.4.3, "more than 64 KiB by the file's whole size", "This file is too
+  large to access over shaped links") and applies only to the file families (`file:{version}`) and to a byte fetch,
+  which is asked under the family of what is fetched with its declared size; any other row over
+  `SHAPED_ROW_MAX_BYTES` (64 KiB and 64 bytes) is `Refusal::ShapedFrameLimit`, Edge's transport limit and NOT the
+  text's rule, which says nothing of a non-file row over the bound. I read "over the bound" for the second as Edge's
+  stated 64 KiB + 64 bytes, so a row of 64 KiB + 1 to 64 bytes still crosses. There is no `NoStream` refusal: "no call, no stream" on a shaped-only link is live media, which Edge
   refuses before asking, and a stream's bytes, fetched by digest or stream id, whose declared size is the
   `whole_size` asked; I did not add a separate `Moving` input, the bound applies to the size given. `whole_size` is
   the statement's length for a row and the declared size for a byte fetch.
 - **`BULK_FAMILIES` and `bulk_family`.** The one explicit list of the families that cross the unshaped link between two
-  offering nodes, from the family registry (CC 3.1.1 and CC 3.1.3): `chat:*` (CC 3.3.11), `file:{version}` (wire
-  `file:v1`, CC 3.3.13), `stream:head` (CC 5.3.3.8), `delivery_ack:{stream_id}` (CC 5.3.3.8). CC 5.4.3 says only "chat
-  and bulk" and names no families, so the list is the kernel's reading, matching Edge's File and Chat classes.
+  offering nodes, from the family registry (CC 3.1.1 and CC 3.1.3): `chat:*` (CC 5.4.3; CC 3.3.11), `file:{version}` (wire
+  `file:v1`; CC 5.4.3; CC 3.3.13), `stream:head` and `delivery_ack:{stream_id}` as shipped (Edge's File class). CC 5.4.3 is cited for
+  `chat:*` and `file:{version}` ("every other pair's chat and bulk cross one direct unshaped link"); for the last two
+  the text is silent. The list stands for 0.6.
   Persist should read `BULK_FAMILIES` / `bulk_family` for the plane rule rather than keep its own copy; its
   `FEED_CLASSES` stays a serving order of its own. Edge retires `mesh::wire::shaper::plane_of`. Own module
   `planes.rs`, not `tables.rs` (other lanes edit it).
