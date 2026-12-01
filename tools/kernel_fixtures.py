@@ -37,6 +37,10 @@ Sources (all under models/):
               model's answer. tests/consent.rs replays it through consent::in_force, peer_set and may_send.
     withdraws causal_kernel/check_withdraws.py: who may withdraw a row (CC 2.4.1.1, rules 0 to 4): its case table and a
               sample of its bounded sweep. tests/withdraws.rs replays it through withdraws::admits.
+    claims_withdrawn causal_kernel/check_claims.py: a claim's withdrawal by another key (the subject of a config row), through
+              withdraws::admits. tests/claims.rs replays it through derived::claims_withdrawn.
+    revision  causal_kernel/check_revision.py: the head of a file's revision chain (prev), a fork contested, who may extend it
+              (a person). tests/revision.rs replays it through content::revision_head.
     copy      causal_kernel/check_copy.py: what a node does with a row for a party (hold, offer, serve, park, discard), what the
               answer read, and the standing between two node keys (kernel 0.6): its case table and a sample of its
               sweep. tests/copy.rs replays it through copy::route and copy::between.
@@ -1253,6 +1257,10 @@ def main():
     dump("consent.json", consent_cases(), out)
     import check_withdraws as WDC
     dump("withdraws.json", WDC.fixture(), out)
+    import check_claims as CLC
+    dump("claims_withdrawn.json", CLC.fixture(), out)
+    import check_revision as RVC
+    dump("revision.json", RVC.fixture(), out)
     import check_copy as CPC
     dump("copy.json", CPC.fixture(), out)
     import check_planes as PLC

@@ -1418,6 +1418,12 @@ plant "k06-owner-person: the founding of a person's self roster is no owner regi
 plant "k06-owner-person: a voice founding read as a user registration" src/seat.rs '                    && q.scope().is_some_and(|s| s.as_ref() == "self")
                     && self_founding(law, q))' '                    && self_founding(law, q))'
 plant "an agent's room key owns" src/seat.rs '    if registered_agents(law, rows.iter().copied()).contains(owner) {' '    if false {'
+# a claim's withdrawal by another key; a file's revision head (kernel 0.6.8; check_claims.py, check_revision.py)
+plant "claims_withdrawn: the subject's withdrawal unread" src/derived.rs 'if withdraws::admits(&AsClaim(w, &[]), &AsClaim(t, &subs), &past, who).is_ok() {' 'if false {'
+plant "claims_withdrawn: any other signer's withdrawal ends a claim" src/derived.rs 'if withdraws::admits(&AsClaim(w, &[]), &AsClaim(t, &subs), &past, who).is_ok() {' 'if true {'
+plant "revision_head: any signer extends a chain (the person unread)" src/content.rs '(who.same_author)(p.signer(), r.signer())' 'true'
+plant "revision_head: of several heads one is the head" src/content.rs '        _ => RevisionHead::Contested(heads),' '        _ => RevisionHead::Head(heads.iter().next().cloned().unwrap_or_else(|| chain.clone())),'
+plant "revision_head: a predecessor not held is not waited on" src/content.rs '    if let Some(m) = missing {' '    if let (Some(m), false) = (missing, true) {'
 # `role: member` on a member-scope row is no role (kernel 0.6.8, K3; check_admission.py's member_role_blocks)
 plant "role member on a member admission read as a role" src/seat.rs 'r.role().filter(|x| !(x.as_ref() == "member" && r.scope().is_some_and(|s| s.as_ref() == "member")))' 'r.role()'
 # a proposal's state (kernel 0.6.8, K4; check_admission.py's state_cases and mutations)

@@ -1575,3 +1575,34 @@ ids]))`. A store reads nothing through the reference while it is `Rivals`; a ref
 - `role: member` on a row of scope `member` is no role: the role equals the scope (Server's invite states it), so
   the seat rule reads it as none on a proposal, an admission, and the acceptance-to-widening comparison alike. Any
   other role is read as stated (`founder` on a community still concludes nothing).
+
+### Config, files and consent (persist, 0.6.8)
+
+- **A config claim's withdrawal by its subject** (`derived::claims_withdrawn`). `derived::claims` reads a signer's own
+  rows only, so a withdrawal by another key ended nothing. The family model's `withdraws_by` for `config:{scope}` is
+  `{attester, subject}`: call `claims_withdrawn(&c, &rows, key, ends, is_withdrawal, subjects, &parties)`, where
+  `subjects(row)` is the keys a claim row is about (its `sub`) and `parties` is the `withdraws::Parties` you already
+  build for `withdraws::admits` (persons, affiliations, delegations; the table `withdraws_by` is not data the crate
+  reads: it is the caller's to say which families call this). A withdrawal of another signer joins the claim's group
+  where `admits` admits it (rule 2 for the subject, by person, no affiliation) and the owner's later claim naming it
+  stands. A withdrawal not admitted, or not yet placed, ends nothing. The conclusion rule and node-against-owner
+  precedence are unchanged (they wait on the Constitution).
+- **A file's revision head** (`content::revision_head(&rows, &chain, &parties)`): `RevisionHead::{Head(id),
+  Contested(set), Waits(id)}`, tokens `head`, `contested`, `waits`. A `file:v1` names the revision it replaces in
+  `refs.prev` (`ContentRow::prev`; rename, replacement and move all ride it). The heads are the members of the chain no
+  held revision succeeds; two concurrent successors are contested, both or neither, and a row naming both in `prev`
+  is the one head. A `prev` not held waits on the least such id. Only `prev` names a predecessor here (a content row
+  has no `cites` accessor), so a deciding row must name both heads in `prev`.
+- **Who may extend a chain is a person, not a signing key** (K11): a successor counts only where its signer is a key of
+  its predecessor's author, read by `Parties::same_author` (give it the person reading you give `withdraws::admits`,
+  `seat::Persons::voice` over the rows). A successor by another person is not a revision of that chain: ignored for
+  its head, it begins a chain of its own.
+- **The consent steward arm's delegator is NOT wired by the crate.** `consent::Reading::delegator` stays the
+  caller's reading (default empty, so the arm never counts). Reading it from the seat lane needs a rule the crate does
+  not have: which `self:delegates_to` scopes make a granter a steward (any scope, or one named purpose), whether the
+  granter's own revocation ends it, and whether an owner-binding counts; CC 4.4.3.19 says only "a granter of a live
+  delegation to it". Rule it, and the reading is `Seats::recs` for the node over a granter's key.
+- The kernel's own consent test now reads the owner by `seat::live_binding_at` at the reading row's own instant
+  (`live_binding` where it states none), as persist should (K14), not by `Seats::owner`, which reads no revocation or
+  term.
+

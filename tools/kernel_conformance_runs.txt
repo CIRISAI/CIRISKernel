@@ -65,7 +65,7 @@ stalled recovery against the trust root, against check_root.py
 the Undecided path over a synthetic table (audience.py)
 the act-to-policy refusal against check_acts.py
 the consent peer set (check_consent.py case table)
-the consent peer set end to end (KeyReading, Persons, Seats::owner)
+the consent peer set end to end (KeyReading, Persons, live_binding_at)
 the counts CC 3.3.4 and CC 4.4.3.6 state, on their own cases
 the cycle reading: a walk that passes no key twice, against the Lean walk
 the end of a conferral (conferral_end.py case table)
@@ -101,6 +101,8 @@ a seat under an authored conferral, live holders (check_owner_lane.py)
 a key record's life (check_owner_lane.py)
 the two planes (CC 5.4.3, hand-written cases)
 who may withdraw a row (check_withdraws.py case table)
+a claim's withdrawal by another key (check_claims.py, claims_withdrawn)
+a file's revision head (check_revision.py, content::revision_head)
 what a node does with a row for a party (check_copy.py case table)
 standing between two node keys (check_copy.py ties)
 a conferral's reads (owner_lane.json confers)
