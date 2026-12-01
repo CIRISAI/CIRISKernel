@@ -1305,6 +1305,10 @@ FAIL-CLOSED as in the CHANGELOG's 0.6.0 section. A fresh mesh: nothing translate
   secrets server's "the node's owner conferred this scope on this caller". A held scope covers a longer wanted one at
   a `:` boundary (`secrets` covers `secrets:reader`, not the reverse). `offers` is a set of rows. An owner's delegation
   to its own key confers nothing (AS SHIPPED). Pass `t` to read at a row's instant.
+- **Which rows carry `user_registration()`** (an owner binding concludes only over an owner that is a person, CC 3.2
+  "Who may be an owner"). Present `true` on the person's genesis `key:record` as the self-roster FOUNDING (Offer,
+  `Conf::Own`, scope `self`, over its own row, `to` the key; there is no `registered` offer for that key), and on a
+  later `registered` `key:record` typed `user`. Both must be signed by the owner key itself. The crate reads either.
 - **`audience::Joins::at_head`** is `|room, id| seat::members_at_row(&c, &law, &spec, id, room)`: members, agents and,
   in an infrastructure community only, nodes. A `Wait` names the row to fetch.
 - **Key records**: `key_end::record_in_force(c, id, now)` replaces "kept" as the test of a record's life;

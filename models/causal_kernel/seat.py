@@ -5738,9 +5738,15 @@ def owner_is_person(P, owner):
     owner offer of its own over itself naming another key as owner, not withdrawn. No band on record counts."""
     # the registration is the key's OWN record: its signer is the key (CC 3.2: the key's `identity_type` includes `user`)
     # (MUTATION owner_registration_any_signer: any key's registration over it)
-    reg = any(q["kind"] == "offer" and q.get("scope") == "registered" and q.get("obj") == owner
-              and "user" in (q.get("identity") or ())
-              and (q["signer"] == owner or "owner_registration_any_signer" in MUT) for q in P)
+    # (the shape is the registered offer over the key, or, for a person's own genesis record, the FOUNDING of their self
+    # roster: an offer of conf self (Conf::Own) over its own row, `to` the key; one row one seat kind. MUTATION
+    # owner_founding_unread: the founding shape is not read)
+    founds = lambda q: (q["kind"] == "offer" and q.get("conf") == "self" and q.get("obj") == q["id"]
+                        and KINDS.get(q.get("scope")) in SELF_KINDS and owner in q["to"])
+    reg = any(q["kind"] == "offer" and "user" in (q.get("identity") or ())
+              and (q["signer"] == owner or "owner_registration_any_signer" in MUT)
+              and ((q.get("scope") == "registered" and q.get("obj") == owner)
+                   or (q["signer"] == owner and founds(q) and "owner_founding_unread" not in MUT)) for q in P)
     # a withdrawal frees the binding only where admitted: its signer signed the binding or is a key it seats
     # (MUTATION owner_withdrawal_any: any row of the kind, whoever signed it)
     admitted = lambda q, w: "owner_withdrawal_any" in MUT or w["signer"] in signers(q) or w["signer"] in q["to"]
@@ -5856,6 +5862,10 @@ def present(rows):
                             and q.get("obj") == o and q["id"] not in (r["id"],)), None)
                 if reg is not None and "user" in (reg.get("identity") or ()) and reg["id"] in names: continue
                 if reg is not None and "agent" in (reg.get("identity") or ()): continue
+                # the owner's own genesis record founds its self roster: that offer is its user registration (named)
+                if any(q["kind"] == "offer" and q.get("conf") == "self" and q.get("obj") == q["id"] and q["signer"] == o
+                       and KINDS.get(q.get("scope")) in SELF_KINDS and o in q["to"] and q["id"] in names for q in rows):
+                    continue
                 rid = "ru~" + o
                 if reg is None:
                     if rid not in have:

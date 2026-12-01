@@ -135,12 +135,21 @@ def contested_cases():
 def owner_cases():
     reg = lambda who, ident: ST.offer("r" + who, who, who, "registered", who, "self", identity=tuple(ident))
     bind = lambda i, node, owner, names: ST.offer(i, node, owner, "owner", node, "self", tuple(names), cosigners=(owner,))
+    # a person's genesis record as the founding of its self roster: rows "r<key>" (id), signed by `signer`, `to` the key
+    found = lambda who, signer, ident: ST.offer("r" + who, signer, who, "self", "@", "self", identity=tuple(ident))
     return [
         ("an owner with a user registration", [reg("o", ("user",)), bind("b", "n", "o", ("ro",))]),
         ("an owner with no registration", [bind("b", "n", "o", ())]),
         ("an owner whose identity type is accord_holder only", [reg("o", ("accord_holder",)), bind("b", "n", "o", ("ro",))]),
         ("an owner whose identity type is {user, accord_holder}", [reg("o", ("user", "accord_holder")), bind("b", "n", "o", ("ro",))]),
         ("an owner that is an agent", [reg("o", ("agent",)), bind("b", "n", "o", ("ro",))]),
+        # the owner's ONLY person evidence is the founding of its self roster (a person's genesis `key:record`)
+        ("an owner whose genesis record founds its self roster binds a node", [found("o", "o", ("user",)), bind("b", "n", "o", ("ro",))]),
+        ("an owner whose genesis founding is listed after its binding", [bind("b", "n", "o", ("ro",)), found("o", "o", ("user",))]),
+        ("a founding that is no user registration (agent-typed) owns nothing", [found("o", "o", ("agent",)), bind("b", "n", "o", ("ro",))]),
+        ("the same agent-typed founding, the other order", [bind("b", "n", "o", ("ro",)), found("o", "o", ("agent",))]),
+        ("a founding another key signed is no registration of the owner", [found("o", "x", ("user",)), bind("b", "n", "o", ("ro",))]),
+        ("the same foreign founding, the other order", [bind("b", "n", "o", ("ro",)), found("o", "x", ("user",))]),
         ("an owner that is itself steward-bound",
          [reg("o", ("user",)), reg("s", ("user",)), bind("bo", "o", "s", ("ro", "rs")), bind("b", "n", "o", ("ro", "bo"))]),
     ]
@@ -152,9 +161,16 @@ def owner_person_units():
     own: the registration is the owner key's own record; a withdrawal frees a steward-bound key only if admitted."""
     reg = lambda i, signer, who: ST.offer(i, signer, who, "registered", who, "self", identity=("user",))
     bo = ST.offer("bo", "o", "s", "owner", "o", "self", ("ro",), cosigners=("s",))
+    found = lambda i, signer, ident: ST.offer(i, signer, "o", "self", "@", "self", identity=ident)   # a self roster's founding
     return [
         ("a user registration the owner key signed", [reg("ro", "o", "o")], "o", True),
         ("a user registration another key signed over it", [reg("ro", "x", "o")], "o", False),
+        ("the founding of its self roster, user-typed, signed by the owner (no registered offer)", [found("ro", "o", ("user",))], "o", True),
+        ("the founding, agent-typed", [found("ro", "o", ("agent",))], "o", False),
+        ("the founding another key signed", [found("ro", "x", ("user",))], "o", False),
+        ("the founding of another key's roster", [dict(found("ro", "o", ("user",)), to=("z",))], "o", False),
+        ("a founding of a community scope is no self roster", [dict(found("ro", "o", ("user",)), scope="member")], "o", False),
+        ("the founding, steward-bound", [found("ro", "o", ("user",)), bo], "o", False),
         ("steward-bound: a binding of the owner by itself to another", [reg("ro", "o", "o"), bo], "o", False),
         ("its own withdrawal of the binding frees it", [reg("ro", "o", "o"), bo, ST.withdraw("wo", "o", "bo", ("bo",))], "o", True),
         ("the steward's withdrawal frees it too", [reg("ro", "o", "o"), bo, ST.withdraw("ws", "s", "bo", ("bo",))], "o", True),
@@ -280,6 +296,12 @@ EXPECTED = {
     "an owner whose identity type is accord_holder only": False,
     "an owner whose identity type is {user, accord_holder}": True,
     "an owner that is an agent": False,
+    "an owner whose genesis record founds its self roster binds a node": True,
+    "an owner whose genesis founding is listed after its binding": True,
+    "a founding that is no user registration (agent-typed) owns nothing": False,
+    "the same agent-typed founding, the other order": True,      # the last row is the founding (it concludes); the binding does not (main)
+    "a founding another key signed is no registration of the owner": False,
+    "the same foreign founding, the other order": True,
     "an owner that is itself steward-bound": False,
     "an in-room binding by a member's room key": True,
     "an in-room binding by an agent's room key": False,
@@ -299,7 +321,7 @@ def case_expected(name):
     return EXPECTED.get(name)
 
 
-PLANTS = ("contested_decider_any_obj", "contested_decider_contested", "owner_registration_any_signer",
+PLANTS = ("owner_founding_unread", "contested_decider_any_obj", "contested_decider_contested", "owner_registration_any_signer",
           "owner_withdrawal_any", "owner_room_key_unread", "owner_agent_room_key", "owner_seat_ends_unread", "contested_unread", "admission_unread", "proposal_names_nobody", "decline_unread", "withdrawn_unread", "expiry_unread",
           "vouch_unread", "spent_unread", "owner_any_key")
 
@@ -311,10 +333,14 @@ def main():
         if case_answer(rows)["members"] != want: bad.append(("contested", name, case_answer(rows)["members"]))
     for name, P, owner, want in owner_person_units():
         if ST.owner_is_person(P, owner) != want: bad.append(("owner_is_person", name))
+    # the binding of each founding case concludes by the founding alone, in either listing order
+    for (name, rows), want in zip(owner_cases()[5:11], (True, True, False, False, False, False)):
+        got = case_answer(rows)["c"][[r["id"] for r in state(rows).rows].index("b")]
+        if got != want: bad.append(("founding binding", name, got))
     caught = 0
     for plant in PLANTS:
         _, hit = check(plant)
-        if plant.startswith("owner_registration") or plant.startswith("owner_withdrawal"):
+        if plant.startswith("owner_registration") or plant.startswith("owner_withdrawal") or plant == "owner_founding_unread":
             ST.MUT.add(plant)
             try: hit = [n for n, P, o, w in owner_person_units() if ST.owner_is_person(P, o) != w]
             finally: ST.MUT.discard(plant)
