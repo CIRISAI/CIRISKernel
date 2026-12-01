@@ -156,7 +156,7 @@ def state_cases():
         ("joined: a concluded widening seats the invitee", [G, p, a_, W], "p", 50, "joined", "w"),
         ("joined, then time past its end: joined", [G, p, a_, W], "p", 500, "joined", "w"),
         ("joined beats accepted (the acceptance it cites)", [G, p, a_, W], "p", 60, "joined", "w"),
-        ("a withdrawal concurrent with the widening: withdrawn", [G, p, a_, W, wd], "p", 50, "withdrawn", None),
+        ("a withdrawal concurrent with the widening: joined, the join stands", [G, p, a_, W, wd], "p", 50, "joined", "w"),
         ("a widening after its end seats no one: accepted", [G, p, a_, widen("w", "d", ("g",), ("ac",), 150)], "p", 150, "accepted", "ac"),
         ("two concurrent widenings of one acceptance are contested: accepted, not joined", [G, p, a_, W, wb], "p", 50, "accepted", "ac"),
     ]

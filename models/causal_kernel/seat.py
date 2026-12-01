@@ -5732,7 +5732,8 @@ def proposal_state(S, pid, now):
     """Where invitation `pid` stands over the concluded state `S` (rust `proposal_state`), as (token, id): `waits` (the
     row not held, id its own), `not_a_proposal`, `withdrawn`, `contested`, `declined`, `joined` (id the least widening),
     `accepted` (id the least admitting acceptance), `expired`, `pending`. Precedence in that order (waits and
-    not_a_proposal first, then withdrawn, the replies, joined, accepted, expired, pending). `now` is the caller's
+    not_a_proposal first, then joined (final: its admission was checked over its own past), withdrawn, the replies,
+    accepted, expired, pending). `now` is the caller's
     instant: expired is `now >= expires_at`, or no end stated. MUTATIONS expiry_beats_accept (time read before the
     acceptance and the join), decline_not_terminal (a decline read as no reply), joined_unread, withdraw_unread."""
     P = list(S.Cs)
@@ -5744,14 +5745,9 @@ def proposal_state(S, pid, now):
     if pr["kind"] != "proposal" or obj is None or len(to) != 1: return ("not_a_proposal", None)
     k = to[0]
     if not proposal_vouched(pr, P, past, obj): return ("not_a_proposal", None)
-    if "withdraw_unread" not in MUT and any(
-            q["kind"] == "withdraw" and q.get("target") == pid and q["signer"] == pr["signer"] for q in P):
-        return ("withdrawn", None)
     reply = lambda kind: any(q["kind"] == kind and q["signer"] == k and q.get("answers") == pid for q in P)
     accepted = reply("accept")
     declined = reply("decline") and "decline_not_terminal" not in MUT
-    if accepted and declined: return ("contested", None)
-    if declined: return ("declined", None)
     accs = [q for q in P if q["kind"] == "accept" and q["signer"] == k and q.get("answers") == pid]
     e = pr.get("expires_at")
     expired = e is None or now >= e
@@ -5761,6 +5757,11 @@ def proposal_state(S, pid, now):
                    and q.get("scope") in ("member", "agent") and k in q.get("to", ())
                    and any(a["id"] in q["names"] for a in accs) and not any(q["id"] in pr_ for pr_ in pairs))
     if cited and "joined_unread" not in MUT: return ("joined", cited[0])
+    if "withdraw_unread" not in MUT and any(
+            q["kind"] == "withdraw" and q.get("target") == pid and q["signer"] == pr["signer"] for q in P):
+        return ("withdrawn", None)
+    if accepted and declined: return ("contested", None)
+    if declined: return ("declined", None)
     ok = sorted(a["id"] for a in accs if admission(None, P, past, k, a) in (None, "membership_acceptance_unresolved"))
     if ok: return ("accepted", ok[0])
     return ("expired", None) if expired else ("pending", None)

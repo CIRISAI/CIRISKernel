@@ -7915,12 +7915,12 @@ impl<I> ProposalState<I> {
 /// proposal rather than for one acceptance.
 ///
 /// Precedence, first that holds: [`ProposalState::Waits`] / [`ProposalState::NotAProposal`] (nothing else is
-/// answerable of a row not held or no proposal), `Withdrawn` (the emitter ended the invitation: nothing the invitee
-/// does after or before reopens it), `Contested` (both replies held: neither is read), `Declined` (a terminal reply
-/// is read before time: an invitation declined after its end is declined), `Joined` (a join is final: it beats the
-/// acceptance it cites), `Accepted` (an acceptance is read before time: accepted, then past its end, is accepted),
-/// `Expired`, `Pending`. A withdrawn proposal that was joined first is `Withdrawn`: the withdrawal is the emitter's
-/// word on the invitation, not on the seat the widening already gave.
+/// answerable of a row not held or no proposal), `Joined` (a concluded widening seated the invitee through it: the
+/// admission was checked over the widening's own past, so a withdrawal or a decline it did not see changes nothing
+/// it gave; a join is final), `Withdrawn` (the emitter ended the invitation: nothing the invitee does after or before
+/// reopens it), `Contested` (both replies held: neither is read), `Declined` (a terminal reply is read before time: an
+/// invitation declined after its end is declined), `Accepted` (an acceptance is read before time: accepted, then
+/// past its end, is accepted), `Expired`, `Pending`.
 ///
 /// `now` is the CALLER's instant, in the unit [`SeatRow::expires`] states its end in (the crate holds no clock and
 /// never converts): `Expired` is `now >= expires` (the end itself is past, as a widening at the end is not before it).
@@ -7941,17 +7941,6 @@ pub fn proposal_state<R: SeatRow, S: CutSpec<R>>(
     };
     if !proposal_vouched(g, rows, law, spec, pi, pr, &obj) {
         return ProposalState::NotAProposal;
-    }
-    if proposal_withdrawn(g, rows, proposal, pr) {
-        return ProposalState::Withdrawn;
-    }
-    let accepted = reply_held(g, rows, k, proposal, SeatKind::Accept);
-    let declined = reply_held(g, rows, k, proposal, SeatKind::Decline);
-    if accepted && declined {
-        return ProposalState::Contested;
-    }
-    if declined {
-        return ProposalState::Declined;
     }
     // the acceptances of this proposal that admit (the door's `Ok`), and the widenings that cite one and seat
     let admitting: Vec<&R> = rows
@@ -7988,6 +7977,17 @@ pub fn proposal_state<R: SeatRow, S: CutSpec<R>>(
         .min();
     if let Some(w) = joined {
         return ProposalState::Joined(w.clone());
+    }
+    if proposal_withdrawn(g, rows, proposal, pr) {
+        return ProposalState::Withdrawn;
+    }
+    let accepted = reply_held(g, rows, k, proposal, SeatKind::Accept);
+    let declined = reply_held(g, rows, k, proposal, SeatKind::Decline);
+    if accepted && declined {
+        return ProposalState::Contested;
+    }
+    if declined {
+        return ProposalState::Declined;
     }
     if let Some(a) = admitting.iter().map(|a| a.id()).min() {
         return ProposalState::Accepted(a.clone());
