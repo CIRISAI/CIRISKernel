@@ -102,15 +102,18 @@ pub trait RootBundle {
     }
     /// For a holder's own key recovery: (the holder, its new key).
     fn recovers(&self) -> Option<(&Self::Key, &Self::Key)>;
-    /// For a holder's routine rotation by an ordinary counted bundle: (its old key, its new key). The old key is
-    /// LEFT: no later bundle seats a holder at it ([`Root::counted`], `holder_key_retired`). It is read only where the
-    /// old key signs the bundle and the bundle has the shape of one (the old key a predecessor seats and this bundle
-    /// does not, the new key this bundle seats and no predecessor does); so read, it is no removal of the holder
-    /// (rules 5 and 6, the fold: 0.5.2). Caller duty: present it only where the bundle's `holders` entry, the
-    /// holder's identity reference, is unchanged and only its cited key record moves (the new key's record is of the
-    /// holder's `iss`); the kernel sees keys, not identity references. Default: none.
-    fn rotates(&self) -> Option<(&Self::Key, &Self::Key)> {
-        None
+    /// The holders' routine rotations by an ordinary counted bundle, each (its old key, its new key); a bundle may
+    /// rotate several holders (CC 2.6.1.11, "Which key a later bundle seats": a later bundle may seat a holder at a
+    /// new key where that holder's statement under its current key counts in it, said of each holder). 0.6: a SET (it
+    /// was one pair, `Option`; API break). Each old key is LEFT: no later bundle seats a holder at it
+    /// ([`Root::counted`], `holder_key_retired`). Each pair is read on its own, only where its old key signs the bundle
+    /// and the pair has the shape of one (the old key a predecessor seats and this bundle does not, the new key this
+    /// bundle seats and no predecessor does): a malformed pair links no keys and the others still count. So read, a
+    /// rotation is no removal of the holder (rules 5 and 6, the fold: 0.5.2). Caller duty: present a pair only where
+    /// the bundle's `holders` entry, the holder's identity reference, is unchanged and only its cited key record moves
+    /// (the new key's record is of the holder's `iss`); the kernel sees keys, not identity references. Default: none.
+    fn rotates(&self) -> &[(Self::Key, Self::Key)] {
+        &[]
     }
     /// The payload's iat.
     fn iat(&self) -> u64;
@@ -299,11 +302,11 @@ where
                     }
                 }
             }
-            if let Some((old, new)) = self.signed_rotation(b) {
+            for (old, new) in self.signed_rotations(b) {
                 union(&mut own, old, new);
             }
         }
-        if let Some((old, new)) = own_rotation.and_then(|i| self.b(i)).and_then(|r| self.signed_rotation(r)) {
+        for (old, new) in own_rotation.and_then(|i| self.b(i)).map(|r| self.signed_rotations(r)).unwrap_or_default() {
             union(&mut own, old, new);
         }
         own
@@ -450,11 +453,17 @@ where
         out
     }
 
-    /// `b`'s routine rotation where its old key signs `b`: the one reading of [`RootBundle::rotates`], for the owner
+    /// `b`'s routine rotations where the old key signs `b`: the one reading of [`RootBundle::rotates`], for the owner
     /// map and for the keys left (review-53's K5: a removal declaring a rotation without the old key's statement
-    /// leaves no key).
-    fn signed_rotation<'b>(&self, b: &'b B) -> Option<(&'b B::Key, &'b B::Key)> {
-        b.rotates().filter(|(old, _)| self.voices(b).contains(*old)).filter(|r| self.rotation_shaped(b, *r))
+    /// leaves no key). Each pair is read alone: a malformed one links no keys and the others still count.
+    fn signed_rotations<'b>(&self, b: &'b B) -> Vec<(&'b B::Key, &'b B::Key)> {
+        let voices = self.voices(b);
+        b.rotates()
+            .iter()
+            .map(|(old, new)| (old, new))
+            .filter(|(old, _)| voices.contains(*old))
+            .filter(|r| self.rotation_shaped(b, *r))
+            .collect()
     }
 
     /// A rotation has the shape of one (0.5.2, CIRISKernel#63): the old key a predecessor seats and `b` does not, the
@@ -469,11 +478,11 @@ where
             && !ps.iter().any(|p| p.holders().contains(new))
     }
 
-    /// `b`'s signed rotation moves holder `k` (under the key `k`) to a new key: `b` keeps that holder, it does not
-    /// remove it (CC 2.6.1.11: a later bundle seats a holder at a new key where the holder's statement under its
+    /// One of `b`'s signed rotations moves holder `k` (under the key `k`) to a new key: `b` keeps that holder, it does
+    /// not remove it (CC 2.6.1.11: a later bundle seats a holder at a new key where the holder's statement under its
     /// current key counts in it).
     fn rotates_holder(&self, b: &B, k: &B::Key) -> bool {
-        self.signed_rotation(b).is_some_and(|(old, _)| old == k)
+        self.signed_rotations(b).into_iter().any(|(old, _)| old == k)
     }
 
     /// The fold's holder identity at `tips`: keys are one holder where a signed rotation of a concluded bundle on the
@@ -486,11 +495,12 @@ where
             if !lines.contains(i) || self.counted(i).is_err() {
                 continue;
             }
-            let Some((old, new)) = self.b(i).and_then(|b| self.signed_rotation(b)) else { continue };
-            let (ra, rb) = (Self::find_in(&own, old), Self::find_in(&own, new));
-            if ra != rb {
-                let (lo, hi) = if ra < rb { (ra, rb) } else { (rb, ra) };
-                own.insert(hi, lo);
+            for (old, new) in self.b(i).map(|b| self.signed_rotations(b)).unwrap_or_default() {
+                let (ra, rb) = (Self::find_in(&own, old), Self::find_in(&own, new));
+                if ra != rb {
+                    let (lo, hi) = if ra < rb { (ra, rb) } else { (rb, ra) };
+                    own.insert(hi, lo);
+                }
             }
         }
         own
@@ -527,7 +537,7 @@ where
         let mut out = BTreeSet::new();
         for p in prevs {
             for x in self.line(p) {
-                if let Some((old, _)) = self.b(&x).and_then(|q| self.signed_rotation(q)) {
+                for (old, _) in self.b(&x).map(|q| self.signed_rotations(q)).unwrap_or_default() {
                     out.insert(old.clone());
                 }
             }
@@ -1292,7 +1302,11 @@ where
                 // same old key to a different new key are no cut (the holders by identity are the same), but the
                 // holder signed both: it is a double signer at that head (owner class, so under any of its keys), and
                 // the others who signed both are not (they cut nobody)
-                if let (Some((ob, nb)), Some((oc, nc))) = (self.signed_rotation(b), self.signed_rotation(c)) {
+                for ((ob, nb), (oc, nc)) in self
+                    .signed_rotations(b)
+                    .into_iter()
+                    .flat_map(|rb| self.signed_rotations(c).into_iter().map(move |rc| (rb, rc)))
+                {
                     if ob == oc && nb != nc && self.siblings(b, c) {
                         out.entry(b.prev().iter().cloned().collect()).or_default().insert(self.owner_opt(ob, at));
                     }
@@ -1381,7 +1395,7 @@ where
                 // own seat (no say in the count, but the seat change is its own: the 0.5.2 ruling on two rotations
                 // of one holder)
                 let mut cons = v.clone();
-                if let Some((old, _)) = self.signed_rotation(b).filter(|(old, _)| ks.contains(*old)) {
+                for (old, _) in self.signed_rotations(b).into_iter().filter(|(old, _)| ks.contains(*old)) {
                     cons.insert(old.clone());
                 }
                 if b.recovers().is_some() || !self.meets_with(b, &v, None, Some(&cons)) {
@@ -1552,8 +1566,7 @@ where
                 let srot = a
                     .as_ref()
                     .and_then(|a| self.b(a))
-                    .and_then(|q| self.signed_rotation(q))
-                    .filter(|(_, n)| *n == k && rotates)
+                    .and_then(|q| self.signed_rotations(q).into_iter().find(|(_, n)| *n == k && rotates))
                     .map(|(o, _)| o.clone());
                 tips.iter().filter(|t2| !at(t2, k)).all(|t2| {
                     srot.as_ref().is_none_or(|old| {
@@ -1832,6 +1845,10 @@ where
     /// every other in its past (`past`). Concurrent ones are contested (CC 2.7.7 rule 2: both count or neither);
     /// what stays in force is what was in force before the pair: an earlier re-bind in play, or else the cited
     /// binding, whichever was last. A later re-bind naming both decides (rule 3). `seat` is the seat's node key.
+    ///
+    /// `renames(bundle)` is persist's reading, presented like `RouteRow::genesis_pair`: byte equality of two public
+    /// key fields in decoded payloads, the bundle's transit and onion-hop keys for the seat against those of the route
+    /// row in force. The crate sees no transit key and does no comparison of its own.
     ///
     /// Waits: the reader's anchor not held, a re-bind's head not held, or the row `past` cannot tell. Where the
     /// reader is anchored nowhere, the cited binding.

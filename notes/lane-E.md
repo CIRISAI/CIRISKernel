@@ -38,8 +38,9 @@
 - `route::in_force`: `pinned` is now an `Option<Pin<&Id>>`. Present a `transport:canonical_rebind` of the seat as a
   `RouteRow` with `kind() == Kind::Rebind` and `of()` the seat key (it may be held or not: held is all that is read).
 - `Root::pinned(rd, seat_node_key, cited_binding_id, &[(rebind_id, refs.head, signers)], &renames, &past)`:
-  `Result<Pin<Id>, Wait<Id>>`. `renames(bundle_id)` is the store's reading of whether that bundle names new
-  `transit_xwing_pubkey`/`onion_hop_xwing_pubkey` for the seat (the crate sees no transit key). `past` is the usual
+  `Result<Pin<Id>, Wait<Id>>`. `renames(bundle_id)` is persist's reading (byte equality of the bundle's transit and onion-hop public
+  keys for the seat against those of the route row in force, as `genesis_pair()` is presented; the crate sees no
+  transit key). `past` is the usual
   `Past` over the re-bind ids. Note the argument order: `renames` before `past`. Then
   `in_force(rows, key, key_state, Some(pin.as_ref()), &past)`.
 - `Root::rebind_counts(&head, &signers, &rd) -> Result<(), Reason>` reasons: `genesis_bundle_not_anchored`,
@@ -52,12 +53,32 @@
 - **Reader with an anchor.** With several bundles and no `ReaderAcks`, `Root::heads` returns the reader's anchor, so
   persist builds `Reader { anchor, thumbs, acks: vec![], after: None }` from its trust edge and never passes no
   Reader.
-- **Planes.** `planes::plane(family, whole_size)` is the plane between two offering nodes; `plane_for(.., shaped_only)`
-  where one end asks for shaping. I gave it its own module `planes.rs` (not `tables.rs`): `tables.rs` reads the acts
-  and policy tables into the seat law, other lanes edit it, and these are two constants and one classification of the
-  transport tier. The brief's signature lacks `shaped_only`; CC 5.4.3 has chat and files ride a shaped link when one
-  end is shaped-only, so the two-argument form answers only the offering-pair case. FEED_CLASSES (a serving order) is
-  Edge's own and is not taken.
+- **Planes (follow-up).** One function, `planes::plane(family, whole_size, link: LinkShaping) -> Result<Plane,
+  Refusal>`; `plane_for` is gone. Edge supplies `LinkShaping { None, Offering, ShapedOnly }` per link (`ShapedOnly`:
+  either end is shaped-only). `None`: one link, `Plane::Single`, no bound. `Offering`: chat (`chat:*`) and files
+  (`file:*`) and anything over 64 KiB are `Plane::Bulk` (the unshaped link); every other row (identity, consent,
+  accord) is `Plane::Row`. `ShapedOnly`: everything `Row`; over `SHAPED_FILE_MAX_BYTES` is `Refusal::TooLarge` ("This
+  file is too large to access over shaped links"); a `stream:*` row is `Refusal::NoStream` (a call is no row; the
+  caller refuses it before asking). `whole_size` is the file's whole size for a file, the statement's length for a
+  row. Edge retires `mesh::wire::shaper::plane_of`. Own module `planes.rs`, not `tables.rs`: `tables.rs` reads the
+  acts and policy tables and other lanes edit it. FEED_CLASSES is Edge's own and is not taken. Open: which families
+  count as a stream or a call is the Constitution's to name; `stream:` is the family the table has.
+- **`renames` (follow-up).** The source is persist, not Edge: byte equality of two public key fields in decoded
+  payloads (the bundle's `transit_xwing_pubkey`/`onion_hop_xwing_pubkey` for the seat against those of the route row
+  in force), presented like `RouteRow::genesis_pair()`. The crate does no comparison.
+- **`RootBundle::rotates` is a set (second follow-up; API break).** `fn rotates(&self) -> &[(Key, Key)]`, default
+  empty (it was `Option<(&Key, &Key)>`). CC 2.6.1.11, "Which key a later bundle seats", says a later bundle may seat
+  "a holder" at a new key where that holder's statement under its current key counts, so a bundle may rotate several
+  holders; nothing forbids it. Each pair is read alone (`signed_rotations`): the old key must sign the bundle and the
+  pair must have the shape of a rotation; a malformed pair links no keys and the others still count. Everything that
+  read the one pair iterates the set: the owner map, the keys left, `rotates_holder`, the holder identity (`holder_at`,
+  `majority`, so `grant_row`), the double-signer reading and the fold's rotated-key rule. Persist and Verify present
+  a set. No existing answer moves (`check_root.py`: 234 cases, 92 of 92 plants). New cases: two holders rotated in one
+  bundle; one well-formed pair beside a malformed one. New plants: `rotation_first_only` (model and crate),
+  `rotation_all_or_none` (model). `root.json` carries `rotates` per bundle as a list of `[old, new]` (it did, as one
+  pair or null; now always a list), and `root_reader.json` now carries it too (`tools/kernel_fixtures.py` writes both
+  from `check_root.py`: `fixture()` and `reader_vectors()`). WIRE_MAP gap G43 (`RootBundle::holders`/`rotates`) and the
+  `rotates` row are updated.
 
 ## Plane rows read (CC 5.4.3)
 

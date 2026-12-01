@@ -1046,6 +1046,26 @@ CASES += [
      [B0, nxt("b1", "b0", ("h1", "h3"), ("h1", "h3"), rotates=("h2", "h1")),
       nxt("b2", "b1", H3, ("h1", "h2", "h3"), version=2)], (), (), ANC,
      {"concluded": {"b1": T, "b2": T}, "refusal": {"b2": None}}),
+    # 0.6 (Verify's port): a bundle may rotate several holders (CC 2.6.1.11 "Which key a later bundle seats": a later
+    # bundle may seat a holder at a new key where that holder's statement under its current key counts in it, said of
+    # each holder), and each pair is read alone
+    ("owner", "a bundle rotating two holders leaves both old keys: b1 rotates h2 to h2x and h3 to h3x (each old key "
+              "signs), and b3 seating h3 again is Invalid, holder_key_retired",
+     [B0, nxt("b1", "b0", ("h1", "h2x", "h3x"), ("h1", "h2", "h3"),
+              recovery={"h1": "r:h1", "h2x": "r:h2x", "h3x": "r:h3x"}, rotates=(("h2", "h2x"), ("h3", "h3x"))),
+      nxt("b3", "b1", ("h1", "h2x", "h3x", "h3"), ("h1", "h2x"), version=2,
+          recovery={"h1": "r:h1", "h2x": "r:h2x", "h3x": "r:h3x", "h3": "r:h3y"})], (), (), ANC,
+     {"concluded": {"b1": T}, "refusal": {"b3": ("genesis_bundle_malformed", "holder_key_retired")}}),
+    ("owner", "one well-formed pair and one malformed: b1 rotates h2 to h2x and declares h3 to h1 (h1 is another "
+              "holder's key a predecessor seats: a removal of h3, no rotation); h2 is left (b4 seating it is Invalid) "
+              "and h3 is not (b3 seating it again counts)",
+     [B0, nxt("b1", "b0", ("h1", "h2x"), ("h1", "h2", "h3"), recovery={"h1": "r:h1", "h2x": "r:h2x"},
+              rotates=(("h2", "h2x"), ("h3", "h1"))),
+      nxt("b3", "b1", ("h1", "h2x", "h3"), ("h1", "h2x"), version=2,
+          recovery={"h1": "r:h1", "h2x": "r:h2x", "h3": "r:h3y"}),
+      nxt("b4", "b1", ("h1", "h2x", "h2"), ("h1", "h2x"), version=2,
+          recovery={"h1": "r:h1", "h2x": "r:h2x", "h2": "r:h2y"})], (), (), ANC,
+     {"concluded": {"b1": T, "b3": T}, "refusal": {"b3": None, "b4": ("genesis_bundle_malformed", "holder_key_retired")}}),
     ("owner", "and a concluded rotation the old key signs does make one holder: b1 rotates h2 to h2x (h1, h2 and h3 "
               "sign), and h2x signs b2 changing its own commitment as h2's successor",
      [B0, nxt("b1", "b0", ("h1", "h2x", "h3"), ("h1", "h2", "h3"), recovery={"h1": "r:h1", "h2x": "r:h2x", "h3": "r:h3"},
@@ -1294,7 +1314,7 @@ def waits_planted(where, plant):
         mut.discard(plant)
 
 
-PLANTS = ("bound_any", "first_bound_read", "first_majority", "count_over_own", "iat_unread", "revoked_counts", "bound_unread", "version_unread",
+PLANTS = ("rotation_first_only", "rotation_all_or_none", "bound_any", "first_bound_read", "first_majority", "count_over_own", "iat_unread", "revoked_counts", "bound_unread", "version_unread",
           "family_unread", "commitments_unread", "recovery_other_seat", "spent_unread", "fold_common", "fold_union",
           "charter_folds", "anchor_unread", "inforce_global", "root_sf_unread", "root_t_unread",
           "grant_count_unread", "grant_charter_unread", "grant_scope_unread", "recovery_fork_both", "joins_fork_both",
@@ -1461,6 +1481,7 @@ def reader_vectors():
                     "bundles": [{"id": b["id"], "prev": list(b["prev"]), "version": b["version"], "family": b["family"],
                                  "holders": list(b["holders"]), "seats": list(b["seats"]),
                                  "charter": json.dumps(b["charter"], sort_keys=True), "recovers": list(b["recovers"]) if b.get("recovers") else None,
+                                 "rotates": [list(r) for r in b.get("rotates") or ()],
                                  "stmts": [[k, i] for k, i in b["stmts"]], "iat": b["iat"]} for b in bs],
                     "revokes": [{"key": r["key"], "bound": r["bound"]} for r in rv],
                     "reader": {"anchor": rd["anchor"], "acks": list(rd["acks"]),
@@ -1483,7 +1504,7 @@ def benc(b):
             "iat": b["iat"], "recovery": [[k, v] for k, v in b["recovery"].items()],   # as presented: no order asked
             "names": list(b.get("names", ())), "settles": b.get("settles"),
             "recovers": list(b["recovers"]) if b.get("recovers") else None,
-            "rotates": list(b["rotates"]) if b.get("rotates") else None,
+            "rotates": [list(r) for r in b.get("rotates") or ()],
             "stmts": [[k, i] for k, i in b["stmts"]]}
 def genc(g):
     if g["kind"] == "ack": return {"id": g["id"], "kind": "ack", "head": g["head"], "names": list(g["names"])}
