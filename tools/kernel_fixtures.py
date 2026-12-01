@@ -40,6 +40,9 @@ Sources (all under models/):
     copy      causal_kernel/check_copy.py: what a node does with a row for a party (hold, offer, serve, park, discard), what the
               answer read, and the standing between two node keys (kernel 0.6): its case table and a sample of its
               sweep. tests/copy.rs replays it through copy::route and copy::between.
+    blob      causal_kernel/check_blob.py: no byte of a blob moves without a receipt at its source (CC 3.1.3.3, CC 5.3.2; kernel
+              0.6.6): the offer's and the receive's gates over file rows and custody:ack:v1 rows, and the receipt's
+              own held reading. tests/blob.rs replays it through blob::may_offer, blob::may_receive and blob::held_here.
     route_row causal_kernel/route_row.py: the route row in force for a node key (CC 3.3.6.2, CC 5.3.4): its case
               table, and (route_row_worlds) every history of up to three rows check_route_row.py builds.
               tests/route.rs replays both through route::in_force.
@@ -1256,6 +1259,8 @@ def main():
     dump("planes.json", PLC.fixture(), out)
     import check_blind as BLC
     dump("blind.json", BLC.fixture(), out)
+    import check_blob as BBC
+    dump("blob.json", BBC.fixture(), out)
     import check_route_row as RRC
     import route_row as RRM
     dump("route_row.json", RRM.fixture(), out)

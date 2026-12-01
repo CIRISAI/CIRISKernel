@@ -1,5 +1,15 @@
 # Changelog — ciris-kernel
 
+## [0.6.6]
+
+Pins Constitution `v1.0-rc23-pre7`; does not read the charter `suites` member.
+
+- **Added: `blob::may_offer` and `blob::may_receive`: no blob moves without a receipt at its source** (CC 3.1.3.3, CC 5.3.2: "CIRIS has no concept of a blob without a receipt", the owner's ruling). The receipt is a `custody:ack:v1` row whose `custody_state` is `here`, at the content's scope (its `cohort_scope` and room) and under the holder's own key (the device's key at a clear scope, the room key in a private room: the caller gives the holding keys). It is HELD, not live, by the owner's ruling (2026-12-01): the row's 72-hour freshness is a display reading, not a gate, and the crate reads no clock here. `blob::held_here` is the reading: a `here` counts unless it is withdrawn, or a `none` by the same holder for the same digest at the same scope and room has an instant at or after it (equal: the `none` wins). A holding claim is never a content binding: whether the blob may move is read from the file rows only, through `copy::route` (so withdrawal, takedown, lapse, audience, plane and consent apply as for any row).
+- **Offer** (the first gate that fails decides): `bytes_in_row` (a file of at most 16,384 bytes has no blob), the file row's route for the peer asking for bytes (`Serve`; a `Park` is `Wait(Row)`; a `Discard` refuses with its reason; no file row `no_file_row`), `bytes_not_held` (Edge's word), then the sender's own held `here`, else `Wait(OwnReceipt)`. **Receive**: `bytes_in_row`, the receiver's standing file row (`Hold`; none `unsolicited_blob`), the sender's held `here` (else `sender_no_receipt`, a refusal, not a wait), then the plane (`too_large`, `shaped_frame_limit`). Several file rows: Go if any answers, else wait on the least parked id, else the least-id row's reason.
+- **Tokens:** `bytes_in_row`, `no_file_row`, `unsolicited_blob`, `bytes_not_held`, `sender_no_receipt`, the route reason's own word (`withdrawn`, `taken_down`, `lapsed`, `unplaced`, `not_audience`, `no_consent`, `refused_too_large`, `refused_shaped_frame_limit`), `too_large`, `shaped_frame_limit`; waits `wait_row`, `own_receipt_pending`.
+- **Inputs.** Edge supplies the peer's proven key and node (`LinkFacts`), the link's shaping, the digest and declared whole size, and whether the bytes are held locally. Persist supplies the file rows, the decoded custody rows, the `Readings` and the holding keys. **Edge builds and signs no row**: after the bytes verify against the digest (CC 5.3.2.11, Edge's), the receiver's own `here` is produced by persist (or the host through persist).
+- **Model and checks:** `blob.py`, `check_blob.py`, fixture `blob.json`, `tests/blob.rs`, and crate plants.
+
 ## [0.6.5]
 
 Pins Constitution `v1.0-rc23-pre7`; does not read the charter `suites` member.
