@@ -1792,7 +1792,7 @@ pub fn act_in_force<R: SeatRow, S: CutSpec<R>>(
     let Some(obj) = r.obj() else { return false };
     let counts = |j: usize| q.cut().counts(j) && !q.stale().contains(&j);
     let held = |pick: &dyn Fn(&R) -> bool| c.cs().iter().copied().filter(|&j| counts(j) && pick(g.row(j))).collect();
-    let anc: Vec<usize> = c.cs().iter().copied().filter(|&j| g.in_past(j, i)).collect();
+    let anc: Vec<usize> = in_past_of(g, c.cs().iter().copied(), i);
     let p = Past::new(g, i, &anc);
     if kind_of(law, &|x: &R::Id| p.get(x), &obj) == Some(CommunityKind::Affiliation) {
         if needs_countersign(&p, law, spec) && !decided_over(g, c.cs(), &p, law, spec) {
@@ -1919,7 +1919,7 @@ fn record_value<'a, R: SeatRow, S: CutSpec<R>, T: PartialEq + ?Sized + 'a>(
 fn in_force_change<R: SeatRow, S: CutSpec<R>>(p: &Past<'_, '_, R>, law: &SeatLaw, spec: &S, q: &R) -> bool {
     let g = p.graph();
     let Some(qi) = g.idx(q.id()) else { return true };
-    let anc: Vec<usize> = p.ancestors().iter().copied().filter(|&x| g.in_past(x, qi)).collect();
+    let anc: Vec<usize> = in_past_of(g, p.ancestors().iter().copied(), qi);
     let pq = Past::new(g, qi, &anc);
     if !needs_countersign(&pq, law, spec) {
         return true;
@@ -1975,7 +1975,7 @@ fn affiliation_path<R: SeatRow, S: CutSpec<R>>(p: &Past<'_, '_, R>, law: &SeatLa
 pub fn affiliation_path_at<R: SeatRow, S: CutSpec<R>>(seats: &Seats<'_, '_, R, S>, i: usize) -> bool {
     let c = seats.c();
     let g = &c.g;
-    let anc: Vec<usize> = c.cs().iter().copied().filter(|&q| g.in_past(q, i)).collect();
+    let anc: Vec<usize> = in_past_of(g, c.cs().iter().copied(), i);
     affiliation_path(&Past::new(g, i, &anc), seats.law(), seats.spec())
 }
 
@@ -2430,7 +2430,7 @@ pub fn countersigned<R: SeatRow, S: CutSpec<R>>(seats: &Seats<'_, '_, R, S>, i: 
     let c = seats.c();
     let g = &c.g;
     let (law, spec) = (seats.law(), seats.spec());
-    let anc: Vec<usize> = c.cs().iter().copied().filter(|&q| g.in_past(q, i)).collect();
+    let anc: Vec<usize> = in_past_of(g, c.cs().iter().copied(), i);
     let pu = Past::new(g, i, &anc);
     if !needs_countersign(&pu, law, spec) {
         return true;
@@ -3486,7 +3486,7 @@ impl<'c, 'a, R: SeatRow, S: CutSpec<R>> Seats<'c, 'a, R, S> {
         // a one-officer affiliation's act is a proposal: decided only by an eligible outside voice on its own row
         // ([`decided_over`], G15)
         let decided = |u: usize| {
-            let anc: Vec<usize> = cs.iter().copied().filter(|&q| g.in_past(q, u)).collect();
+            let anc: Vec<usize> = in_past_of(g, cs.iter().copied(), u);
             let pu = Past::new(g, u, &anc);
             if !needs_countersign(&pu, law, spec) {
                 return true;
@@ -4448,7 +4448,7 @@ impl<'c, 'a, R: SeatRow, S: CutSpec<R>> Seats<'c, 'a, R, S> {
                 if is_amendment(g.row(t), o) {
                     return (g.row(t).consensus_protocol(), own);
                 }
-                let anc: Vec<usize> = self.c.cs().iter().copied().filter(|&q| g.in_past(q, t)).collect();
+                let anc: Vec<usize> = in_past_of(g, self.c.cs().iter().copied(), t);
                 let pt = Past::new(g, t, &anc);
                 (protocol_of(&pt, self.law, self.spec, o), own)
             })
@@ -4483,7 +4483,7 @@ impl<'c, 'a, R: SeatRow, S: CutSpec<R>> Seats<'c, 'a, R, S> {
                             if ids2.contains(&oi) {
                                 return false; // this line ended the very seat
                             }
-                            let seen: Vec<usize> = ids2.iter().copied().filter(|&q| g.in_past(q, oi)).collect();
+                            let seen: Vec<usize> = in_past_of(g, ids2.iter().copied(), oi);
                             // the seats over one subset are read once, by its row ids (no answer changes)
                             let mut m = seen_at.borrow_mut();
                             let held = m
@@ -4507,7 +4507,7 @@ impl<'c, 'a, R: SeatRow, S: CutSpec<R>> Seats<'c, 'a, R, S> {
                 if r.conf() != Some(Conf::Group) {
                     return seated.contains(r.signer()) || !union.contains(r.signer());
                 }
-                let anc: Vec<usize> = self.c.cs().iter().copied().filter(|&q| g.in_past(q, i)).collect();
+                let anc: Vec<usize> = in_past_of(g, self.c.cs().iter().copied(), i);
                 let p = Past::new(g, i, &anc);
                 let Some(obj) = r.obj() else { return false };
                 let over = obj; // H2: a counted row is counted over its own object
@@ -4781,7 +4781,7 @@ fn count_receipt<R: SeatRow, S: CutSpec<R>>(
     if qr.head().is_empty() || !qr.head().iter().all(fresh) {
         return false;
     }
-    let anc: Vec<usize> = c.cs().iter().copied().filter(|&a| g.in_past(a, q)).collect();
+    let anc: Vec<usize> = in_past_of(g, c.cs().iter().copied(), q);
     let p = Past::new(g, q, &anc);
     let mut mem = persons_at_with(&p, law, spec, &obj, qr.head(), "member", Some(cache));
     for k in left_in_past(&p, &obj, "member") {
@@ -4790,7 +4790,7 @@ fn count_receipt<R: SeatRow, S: CutSpec<R>>(
     // the room less the remover by person, in the base as in the voices (R5: one rule for a count that judges one
     // member's act, as the overturn and the lift)
     let rows: Vec<&R> = p.rows().collect();
-    let pp = Persons::over(&rows, law, spec, Some(&obj), kv_of::<R, _>(spec));
+    let pp = Persons::over_in(&rows, law, spec, Some(&obj), kv_of::<R, _>(spec), Some(cache));
     let (mem, v) = pp.count(&mem, &voices_with(qr, &p, spec), None, &[xr.signer().clone()]);
     let yes = v.iter().filter(|k| mem.contains(*k)).count();
     // the members' check of one member's act, whatever policy or need the row states
@@ -4819,9 +4819,18 @@ fn lone_act<R: SeatRow, S: CutSpec<R>>(
     if r.conf() != Some(Conf::Group) || r.to().len() != 1 || r.scope().map(|s| s.as_ref()) != Some(AGENT) {
         return false;
     }
-    let anc: Vec<usize> = c.cs().iter().copied().filter(|&q| g.in_past(q, u)).collect();
+    let anc: Vec<usize> = in_past_of(g, c.cs().iter().copied(), u);
+    // the answer reads the row's own past and the reading state alone: kept per (row, past, state) for every build
+    // that shares the cache (each build below a build asks it of every lone removal again)
+    let key = cache.gate_key(r.id(), false, anc.iter().map(|&q| g.row(q).id().clone()).collect());
+    let known = cache.lone_acts.borrow().get(&key).copied();
+    if let Some(v) = known {
+        return v;
+    }
     let p = Past::new(g, u, &anc);
-    lone_removal(r, &p, law, spec, Some(cache)) && !count_met(&p, law, spec, Some(cache))
+    let v = lone_removal(r, &p, law, spec, Some(cache)) && !count_met(&p, law, spec, Some(cache));
+    cache.lone_acts.borrow_mut().insert(key, v);
+    v
 }
 
 /// The lone removals among `unseats` that the end rule holds out of force over `c` ([`removal_in_force`]).
@@ -4963,7 +4972,7 @@ fn removal_in_force<R: SeatRow, S: CutSpec<R>>(
     let mut agents: Option<BTreeSet<R::Key>> = None;
     // x's own past: its acceptances that complete a seat at a head it names are read with that head (a seat is two
     // consents: the ruling of 2026-11-26 on acceptances, (a))
-    let px: Vec<usize> = c.cs().iter().copied().filter(|&q| g.in_past(q, x)).collect();
+    let px: Vec<usize> = in_past_of(g, c.cs().iter().copied(), x);
     let px_rows: Vec<&R> = px.iter().map(|&q| g.row(q)).collect();
     let in_past = |a: &R::Id, b: &R::Id| match (g.idx(a), g.idx(b)) {
         (Some(a), Some(b)) => g.in_past(a, b),
@@ -5825,12 +5834,63 @@ impl<'r, R: SeatRow + 'r> Persons<'r, R> {
         obj: Option<&ObjOf<R>>,
         kv: &dyn crate::key_end::KeyView<R::Id, R::Key>,
     ) -> Self {
+        Self::over_in(rows, law, spec, obj, kv, None)
+    }
+
+    /// [`Persons::over`], the rosters, the revoked, the agents and the founders over `rows` kept in `cache` (they
+    /// read `rows` alone: every count over the same past reads the same).
+    fn over_in<S: CutSpec<R>>(
+        rows: &[&'r R],
+        law: &SeatLaw,
+        spec: &S,
+        obj: Option<&ObjOf<R>>,
+        kv: &dyn crate::key_end::KeyView<R::Id, R::Key>,
+        cache: Option<&MembersAt<R>>,
+    ) -> Self {
         let by: BTreeMap<&R::Id, &R> = rows.iter().map(|q| (q.id(), *q)).collect();
         let get = |i: &R::Id| by.get(i).copied();
         let keys = obj.is_some_and(|o| match o {
             Obj::Key(_) => true,
             Obj::Row(_) => is_self_kind(kind_of(law, &get, o)),
         });
+        let memo_key = cache.map(|_| (rows.iter().map(|q| q.id().clone()).collect::<Vec<R::Id>>(), keys));
+        if let (Some(c), Some(k)) = (cache, memo_key.as_ref()) {
+            let hit = c.persons.borrow().get(k).cloned();
+            if let Some(core) = hit {
+                let (ids, revoked, agents, founders) = &*core;
+                let rosters =
+                    ids.iter().map(|(k, v)| (k.clone(), v.iter().filter_map(&get).collect::<Vec<&'r R>>())).collect();
+                return Persons {
+                    rosters,
+                    revoked: revoked.clone(),
+                    agents: agents.clone(),
+                    founders: founders.clone(),
+                    keys,
+                };
+            }
+        }
+        let built = Self::over_fresh(rows, law, spec, keys, &get, kv);
+        if let (Some(c), Some(k)) = (cache, memo_key) {
+            let ids = built
+                .rosters
+                .iter()
+                .map(|(k, v)| (k.clone(), v.iter().map(|g| g.id().clone()).collect::<Vec<R::Id>>()))
+                .collect();
+            let core = (ids, built.revoked.clone(), built.agents.clone(), built.founders.clone());
+            c.persons.borrow_mut().insert(k, Rc::new(core));
+        }
+        built
+    }
+
+    /// The persons over `rows`, read from the rows: [`Persons::over_in`] without its memo.
+    fn over_fresh<S: CutSpec<R>>(
+        rows: &[&'r R],
+        law: &SeatLaw,
+        spec: &S,
+        keys: bool,
+        get: &dyn Fn(&R::Id) -> Option<&'r R>,
+        kv: &dyn crate::key_end::KeyView<R::Id, R::Key>,
+    ) -> Self {
         let none = Persons {
             rosters: BTreeMap::new(),
             revoked: BTreeSet::new(),
@@ -5841,7 +5901,7 @@ impl<'r, R: SeatRow + 'r> Persons<'r, R> {
         let any_self = rows.iter().any(|g| {
             g.seat_kind() == SeatKind::Offer
                 && founding(*g)
-                && is_self_kind(kind_of(law, &get, &Obj::Row(g.id().clone())))
+                && is_self_kind(kind_of(law, get, &Obj::Row(g.id().clone())))
         });
         let mut revoked: BTreeSet<R::Key> = rows
             .iter()
@@ -5872,7 +5932,7 @@ impl<'r, R: SeatRow + 'r> Persons<'r, R> {
                 // evicted first room key is no voice of it (0.5.1, review-48 r120)
                 g.seat_kind() == SeatKind::Offer
                     && founding(**g)
-                    && is_self_kind(kind_of(law, &get, &Obj::Row(g.id().clone())))
+                    && is_self_kind(kind_of(law, get, &Obj::Row(g.id().clone())))
             })
             .map(|g| g.signer().clone())
             .collect();
@@ -6158,7 +6218,7 @@ fn void_changes_in<R: SeatRow, S: CutSpec<R>>(
     // per change: its counted voices, and the members at its heads
     let mut info: BTreeMap<usize, (BTreeSet<R::Key>, BTreeSet<R::Key>)> = BTreeMap::new();
     for &q in &acts {
-        let qa: Vec<usize> = anc.iter().copied().filter(|&x| g.in_past(x, q)).collect();
+        let qa: Vec<usize> = in_past_of(g, anc.iter().copied(), q);
         let pq = Past::new(g, q, &qa);
         let qr = g.row(q);
         let mem = members_at_with(&pq, law, spec, obj, qr.head(), "member", cache);
@@ -6223,7 +6283,7 @@ fn void_changes_in<R: SeatRow, S: CutSpec<R>>(
         let hs: Vec<usize> = qr.head().iter().filter_map(|h| g.idx(h)).collect();
         let at_fp = |a: usize| hs.iter().any(|&h| a == h || g.in_past(a, h));
         let lq = line(q);
-        let qa: Vec<usize> = anc.iter().copied().filter(|&x| g.in_past(x, q)).collect();
+        let qa: Vec<usize> = in_past_of(g, anc.iter().copied(), q);
         let pq = Past::new(g, q, &qa);
         let duty_fp = members_at_with(&pq, law, spec, obj, qr.head(), "duty", cache);
         // the competing line, by heads, back to the fork point
@@ -6317,7 +6377,7 @@ fn void_changes_in<R: SeatRow, S: CutSpec<R>>(
         on_f && on_o
     };
     let rescued = |b: usize| -> bool {
-        let forks: Vec<usize> = tv.iter().copied().filter(|&f| g.in_past(f, b)).collect();
+        let forks: Vec<usize> = in_past_of(g, tv.iter().copied(), b);
         let gone = |x: usize| forks.iter().any(|&f| x == f || g.in_past(f, x));
         // a member at its heads read without the void changes and what is built on them: a seat a void change
         // gives is no standing for the rescue; of the body the row counts (a duty withdrawal's duty holders)
@@ -6927,7 +6987,7 @@ pub fn final_by_ack<R: SeatRow + crate::key_end::KeyEndRow, S: CutSpec<R>>(
         return false;
     }
     let Some(obj) = r.obj() else { return false };
-    let anc: Vec<usize> = c.cs().iter().copied().filter(|&q| g.in_past(q, i)).collect();
+    let anc: Vec<usize> = in_past_of(g, c.cs().iter().copied(), i);
     let p = Past::new(g, i, &anc);
     if !count_met(&p, law, spec, None) {
         return false;
@@ -7063,7 +7123,7 @@ fn contested_out<'a, R: SeatRow, S: CutSpec<R>>(
     if grp.is_empty() || grp.len() + grp_a.len() < 2 {
         return BTreeSet::new();
     }
-    let past_of = |u: usize| -> Vec<usize> { c.cs().iter().copied().filter(|&q| g.in_past(q, u)).collect() };
+    let past_of = |u: usize| -> Vec<usize> { in_past_of(g, c.cs().iter().copied(), u) };
     // the keys a cut removes: an unseat's `to`; a dissolution's, every key holding a seat over its group in its past
     let cut_keys: BTreeMap<usize, BTreeSet<R::Key>> = grp
         .iter()
@@ -7561,7 +7621,7 @@ fn admission<R: SeatRow, S: CutSpec<R>>(
     }
     // the vouch: its emitter an active member at the head it names (Q11: that head, no instant), or a founder where
     // the group counts its founders ([`counted_body`])
-    let anc: Vec<usize> = rows.iter().copied().filter(|&q| g.in_past(q, pi)).collect();
+    let anc: Vec<usize> = in_past_of(g, rows.iter().copied(), pi);
     let pp = Past::new(g, pi, &anc);
     let vouched = counted_body(&pp, law, spec, pr).is_some_and(|sc| {
         let members = members_at(&pp, law, spec, &obj, pr.head(), sc);
@@ -7855,7 +7915,19 @@ struct MembersAt<R: SeatRow> {
     // of a graph of exactly those rows under a fresh reading state, so the two name it. Shared (`Rc`) by every
     // build below the one that made it, the re-counts' own fresh states included
     regates: Rc<RefCell<BTreeMap<ReGateKey<R>, bool>>>,
+    // the persons over a past's rows ([`Persons::over_in`]): per (the rows' ids, whether the count reads keys)
+    persons: RefCell<BTreeMap<(Vec<<R as Row>::Id>, bool), Rc<PersonsCore<R>>>>,
+    // [`lone_act`] per row, its past and the reading state (as `gates`)
+    lone_acts: RefCell<BTreeMap<GateKey<R>, bool>>,
 }
+
+/// What [`Persons`] reads of its rows, by id: the rosters, the revoked keys, the agents and the founders.
+type PersonsCore<R> = (
+    BTreeMap<<R as Row>::Key, Vec<<R as Row>::Id>>,
+    BTreeSet<<R as Row>::Key>,
+    BTreeSet<<R as Row>::Key>,
+    BTreeSet<<R as Row>::Key>,
+);
 
 /// The key of a kept re-count gate answer: the conferral and the sorted ids of the grown rows ([`MembersAt::regates`]).
 type ReGateKey<R> = (<R as Row>::Id, Vec<<R as Row>::Id>);
@@ -7908,6 +7980,8 @@ impl<R: SeatRow> Default for MembersAt<R> {
             untaken: RefCell::default(),
             gates: RefCell::default(),
             regates: Rc::default(),
+            persons: RefCell::default(),
+            lone_acts: RefCell::default(),
         }
     }
 }
@@ -8110,7 +8184,7 @@ pub fn is_founder<R: SeatRow, S: CutSpec<R>>(
 ) -> bool {
     let g = &c.g;
     let Some(i) = g.idx(at) else { return false };
-    let anc: Vec<usize> = c.cs().iter().copied().filter(|&q| g.in_past(q, i)).collect();
+    let anc: Vec<usize> = in_past_of(g, c.cs().iter().copied(), i);
     let p = Past::new(g, i, &anc);
     let kind = kind_of(law, &|x: &R::Id| p.get(x), obj);
     if !matches!(kind, Some(CommunityKind::Family) | Some(CommunityKind::Infrastructure)) {
@@ -8351,7 +8425,7 @@ fn count_under<R: SeatRow, S: CutSpec<R>>(
         // the author is not among the members the majority is taken of, and its own keys are the author: the
         // objections and the members by person, the author apart by person
         let rows: Vec<&R> = p.rows().collect();
-        let pp = Persons::over(&rows, law, spec, Some(&obj), kv_of::<R, _>(spec));
+        let pp = Persons::over_in(&rows, law, spec, Some(&obj), kv_of::<R, _>(spec), cache);
         let (mem, v) = pp.count(&mem, &v, None, &[author]);
         return count_of(pol, is_offer, to, &mem, &v, None, |_| 0);
     }
@@ -8415,7 +8489,7 @@ fn count_under<R: SeatRow, S: CutSpec<R>>(
             }
             // one voice per person, as every count ([`Persons::count`])
             let rows: Vec<&R> = p.rows().collect();
-            let pp = Persons::over(&rows, law, spec, Some(&obj), kv_of::<R, _>(spec));
+            let pp = Persons::over_in(&rows, law, spec, Some(&obj), kv_of::<R, _>(spec), cache);
             let vot: BTreeSet<R::Key> = common.iter().filter(|k| !void.contains(*k)).cloned().collect();
             return pp.count(&common, &v, Some(&vot), &[]).1.len() >= m;
         }
@@ -8489,7 +8563,7 @@ fn count_under<R: SeatRow, S: CutSpec<R>>(
     // mapped to persons first and then held to the voting base (the members less the voided and the excluded
     // target), so a device of the target or of a voided member is no voice; the base is counted by person
     let rows: Vec<&R> = p.rows().collect();
-    let pp = Persons::over(&rows, law, spec, Some(&obj), kv_of::<R, _>(spec));
+    let pp = Persons::over_in(&rows, law, spec, Some(&obj), kv_of::<R, _>(spec), cache);
     let vot: BTreeSet<R::Key> =
         mem.iter().filter(|k| !(void.contains(*k) || drop_to && to.contains(*k))).cloned().collect();
     let key_mem = mem;
@@ -9127,7 +9201,7 @@ fn room_key_ended<R: SeatRow, S: CutSpec<R>>(
         // lone removal, whose count is not met, is no final end
         let g = p.graph();
         let Some(u) = g.idx(q.id()) else { return false };
-        let anc: Vec<usize> = p.ancestors().iter().copied().filter(|&x| g.in_past(x, u)).collect();
+        let anc: Vec<usize> = in_past_of(g, p.ancestors().iter().copied(), u);
         count_met(&Past::new(g, u, &anc), law, spec, cache)
     });
     removed
@@ -9506,6 +9580,14 @@ pub fn room_removals<R: SeatRow, S: CutSpec<R>>(seats: &Seats<'_, '_, R, S>, roo
         out.extend(roster_removals(seats, o));
     }
     c.cs().iter().map(|&i| g.row(i).id()).filter(|id| out.contains(*id)).cloned().collect()
+}
+
+/// The rows of `of` in the past of row `b`, in the order given: the same as asking `g.in_past(q, b)` of each, but the
+/// past of `b` is asked once and kept in the graph (a question per row is a search of the graph each, and a build
+/// asks it of every row of a past, again for every row whose past it takes).
+fn in_past_of<R: Row>(g: &Graph<'_, R>, of: impl Iterator<Item = usize>, b: usize) -> Vec<usize> {
+    let past = g.ancestors(b);
+    of.filter(|&q| past.has(q)).collect()
 }
 
 #[cfg(test)]
