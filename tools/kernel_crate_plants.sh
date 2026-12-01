@@ -1091,7 +1091,7 @@ plant "seat: the old key a cited rotation claims to succeed a voice (disputed_ke
 plant "seat: finality's clean test reads the row's own signers only (clean_signers_only)" src/seat.rs '    let voices = voices(r, &p);' '    let voices = signers(r);'
 plant "seat: a roster act over any object read as the self roster's (roster_end_any_object)" src/seat.rs 'if kind_of(law, &|i| by.get(i).copied(), &obj) != Some(CommunityKind::SelfRoster) {' 'if false && kind_of(law, &|i| by.get(i).copied(), &obj) != Some(CommunityKind::SelfRoster) {'
 plant "seat: a withdrawal of the act in a receipt's past left clean" src/seat.rs '|| g.row(x).target() == Some(r.id()))' '|| (g.row(x).target() == Some(r.id()) && false))'
-plant "seat: the one owner reading ignores a re-binding" src/seat.rs '&& self.has(r, "owner") && !rebound(&r.offer)).map(|r| &r.k),' '&& self.has(r, "owner")).map(|r| &r.k),'
+plant "seat: the one owner reading ignores a re-binding" src/seat.rs '&& self.has(r, "owner") && !rebound(&r.offer))' '&& self.has(r, "owner"))'
 plant "an affiliation's edge is a duty conferral"      src/trust_rows.rs 'if kind_of(seats.law(), &get, src) == Some(CommunityKind::Affiliation) {' 'if false {'
 plant "a dissolved authority's edges are walked"       src/trust_rows.rs 'if matches!(e.src, Obj::Row(_)) && seats.dissolved(&e.src) {' 'if false {'
 plant "a dissolved authority's licence is live"        src/trust_rows.rs 'if is_community(seats, &auth) && seats.dissolved(&auth) {' 'if false {'
@@ -1340,6 +1340,19 @@ plant "finality's t read from the row's stated word" src/seat.rs '    let fs = p
 # the rescue (the head rules, ruled 2026-11-30; check_count_heads.py's rescue_unread, rescue_by_merge)
 plant "a row built on a void change is never rescued" src/seat.rs 'built_closure(g, &acts, &tv, &rescued)' 'built_closure(g, &acts, &tv, &|_| false)'
 plant "a voice of a self-forked change rescues" src/seat.rs '.any(|k| !forked_voices.contains(&k) && forks.iter().all(|&f| !both_sides(&k, f, b)))' '.any(|k| forks.iter().all(|&f| !both_sides(&k, f, b)))'
+# the owner lane (kernel 0.6, lane A; check_owner_lane.py's plants)
+plant "several binding rows of one owner: the least id picked" src/seat.rs '                _ => Err(Several(ids)),' '                _ => Ok(Some((k, ids.swap_remove(0)))),'
+plant "an owner's conferral matched by covering, not exactly" src/seat.rs '.filter(|r| r.k == *caller && r.obj == o && r.scope.as_ref() == scope)' '.filter(|r| r.k == *caller && r.obj == o && covers(r.scope.as_ref(), scope))'
+plant "an owner's delegation to its own key confers" src/seat.rs '    if owner == *caller {
+        return None;
+    }' '    if false {
+        return None;
+    }'
+plant "members at a row read at the row, not its head" src/seat.rs 'let heads: Vec<R::Id> = g.row(i).head().to_vec();' 'let heads: Vec<R::Id> = alloc::vec![row.clone()];'
+plant "a conferral naming no under stands on nothing" src/seat.rs '} else if let Some(hit) = authored_under(law, spec, &by, &held, o) {' '} else if let Some(hit) = authored_under(law, spec, &by, &held, o).filter(|_| false) {'
+plant "live holders read no revocation" src/seat.rs 'hs.retain(|k| !revoked_itself(rows.iter().copied(), k));' 'hs.retain(|_| true);'
+plant "a key record in force past its own key revocation" src/key_end.rs ' && !revoked_from(c, x.key).is_some_and(|a| now >= a)' ''
+plant "the greatest end read as the least" src/key_end.rs 'best = Some(best.map_or(u, |b| b.max(u)));' 'best = Some(best.map_or(u, |b| b.min(u)));'
 plant_run "a conformance run that never reports"          tests/trust.rs 'report("trust walk, TrustSet.lean worked world", n, 0);' 'let _ = ("trust walk, TrustSet.lean worked world", n, 0);'
 if [ "$n" -eq 1 ]; then
   echo "ciris-kernel plants: $caught of $total caught"

@@ -2940,6 +2940,17 @@ class Seats:
                     hit = held.get((o.get("under"), o["signer"]))
                     if up is not None and hit is not None and self.may_confer(up, o):
                         out.add((o["id"], k, sc, hit[0] + 1, hit[1]))
+                    elif o.get("under") is None and "authored_unread" not in MUT:
+                        # CC 2.4.1.1 "Another standing" (ruled Q21): an act another live standing of its signer
+                        # authorises at its head stands on that standing; nothing binds it to one (CONFERRAL_END E7).
+                        # It stands while at least one does, placed at the least depth of them. MUTATION
+                        # authored_one_standing: it stands only where exactly one standing authorises it
+                        cands = [v for (oid2, k2), v in held.items()
+                                 if k2 == o["signer"] and oid2 != o["id"] and oid2 in S.by and self.may_confer(S.by[oid2], o)]
+                        if "authored_one_standing" in MUT and len(cands) != 1: cands = []
+                        if cands:
+                            v = min(cands, key=lambda x: (x[0], repr(x[1])))
+                            out.add((o["id"], k, sc, v[0] + 1, v[1]))
             return frozenset(out)
 
         self.live = K.fix(step, frozenset(), depth + 1)       # one link per pass: at most `depth` links below a root
@@ -3247,12 +3258,24 @@ class Seats:
         of standing.answers: a concluded owner offer over the node that has an earlier binding's offer in its past
         re-binds it and ends it (a stint, not a rival), whether or not the new owner has accepted yet. Read over the
         rows the caller gives (a reading row's past). MUTATION rebinding_unread: one() alone."""
+        return K.group(self.owner_rows(node), None, "one", "k")
+
+    def owner_rows(self, node):
+        """The live owner seats over key `node` after the re-binding rule: the one reading owner and owner_binding share."""
         recs = [r for r in K.sel(self.recs, obj=node) if self._has(r, "owner")]
         if "rebinding_unread" not in MUT:
             S = self.S
             rebinds = [q["id"] for q in S.Cs if q["kind"] == "offer" and q.get("scope") == "owner" and q.get("obj") == node]
             recs = [r for r in recs if not any(q != r["offer"] and r["offer"] in S.anc[q] for q in rebinds)]
-        return K.group(recs, None, "one", "k")
+        return recs
+
+    def owner_binding(self, node):
+        """The live owner of `node` and its one binding row (CC 2.4.1.1: where one row between two keys is the whole
+        record, that row is the head); None where there is no one owner or the owner is seated by several rows (Q8)."""
+        o = self.owner(node)
+        if o is None: return None
+        ids = {r["offer"] for r in self.owner_rows(node) if r["k"] == o}
+        return (o, next(iter(ids))) if len(ids) == 1 else None
 
     def snapshot(self):
         return frozenset((r["k"], r["scope"], r["obj"], r["depth"], r["root"]) for r in self.recs)
@@ -4550,6 +4573,68 @@ def live_owner(S, node):
     if o is None or (key_record_ended(P, o) and "live_owner_revocation_unread" not in MUT):
         return None
     return o
+
+
+def _row_covers(q, t):
+    """A row's own signed term covers the instant t: asserted_at <= t < expires_at (a term not stated is open)."""
+    return (q.get("asserted_at") is None or q["asserted_at"] <= t) and (q.get("expires_at") is None or t < q["expires_at"])
+
+
+def live_binding(S, node, t=None):
+    """The live owner of `node` with the binding row that seats it (CC 2.4.1.1: where one row between two keys is the
+    whole record, that row is the head), read as live_owner reads the owner: {"owner", "binding"}; None where
+    live_owner is None; {"several": ids} where the one owner is seated by several live binding rows (re-signed at room
+    scope and at federation), never a pick, never the least id (pending the Constitution's ruling, Q8). With `t`, only
+    binding rows whose offer covers t. MUTATION binding_picks_least: the least row id."""
+    o = live_owner(S, node)
+    if o is None: return None
+    Q = Seats(S)
+    ids = sorted({r["offer"] for r in Q.owner_rows(node) if r["k"] == o and (t is None or _row_covers(S.by[r["offer"]], t))})
+    if not ids: return None
+    if len(ids) == 1 or "binding_picks_least" in MUT: return {"owner": o, "binding": ids[0]}
+    return {"several": ids}
+
+
+def owner_confers(S, node, caller, scope, t=None):
+    """Whether the live owner of `node` has conferred `scope` on `caller` (CC 2.6.1.9: a scoped delegation seats only
+    with that statement: the owner's offer and the delegate's own acceptance, both read by Seats): {"owner", "offer"}
+    or None. The scope matches EXACTLY (pending the Constitution's ruling, Q6: a held `secrets` does not cover a wanted
+    `secrets:reader`); an owner's delegation to its own key confers nothing (Q7); several offers of the caller in the
+    scope give none. MUTATIONS owner_confers_covering (covers read), owner_confers_self (Q7 unread)."""
+    b = live_binding(S, node, t)
+    if b is None or "owner" not in b: return None
+    owner = b["owner"]
+    if owner == caller and "owner_confers_self" not in MUT: return None
+    Q = Seats(S)
+    mine = [r for r in K.sel(Q.recs, k=caller, obj=owner)
+            if Q._has(r, scope) and Q._member(r) and (t is None or _row_covers(S.by[r["offer"]], t))]
+    fold = Q.tips_fold(scope, owner)
+    if not mine or not (fold is None or caller in fold): return None
+    exact = sorted({r["offer"] for r in mine
+                    if (covers(r["scope"], scope) if "owner_confers_covering" in MUT else r["scope"] == scope)})
+    return {"owner": owner, "offer": exact[0]} if len(exact) == 1 else None
+
+
+def members_at_row(S, row_id, room):
+    """The live `member` seats over `room` at the head of the held row `row_id` (scope member only, Q9): the row's own
+    head and its concluded past, read by members_at. ("wait", id) where the row or a head it names is not held.
+    MUTATION members_at_row_self: the row itself read as the head."""
+    r = S.by.get(row_id)
+    if r is None: return ("wait", row_id)
+    heads = tuple(r.get("head", ()))
+    for h in heads:
+        if h not in S.by: return ("wait", h)
+    if "members_at_row_self" in MUT: heads = (row_id,)
+    P = [q for q in S.Cs if q["id"] in S.anc[row_id]]
+    return members_at(P, lambda a, b: a in S.anc[b], room, heads, "member")
+
+
+def live_holders(S, s, o):
+    """The keys holding scope `s` over `o` that have not revoked themselves: Seats.holders less the keys of a
+    self-revocation (key_record_ended, the one check live_owner and nodes_of read). MUTATION live_holders_unread."""
+    hs = Seats(S).holders(s, o)
+    if "live_holders_unread" in MUT: return hs
+    return frozenset(k for k in hs if not key_record_ended(list(S.Cs), k))
 
 
 def count_persons(P, obj, base, vs, voters=None, apart=None):

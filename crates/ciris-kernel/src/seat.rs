@@ -3738,6 +3738,10 @@ impl<'c, 'a, R: SeatRow, S: CutSpec<R>> Seats<'c, 'a, R, S> {
                                         add.push((key, (hit.0 + 1, hit.1.clone())));
                                     }
                                 }
+                            } else if let Some(hit) = authored_under(law, spec, &by, &held, o) {
+                                // CC 2.4.1.1 "Another standing": an act another live standing of its signer
+                                // authorises at its head stands on that standing (persist P12(e); ruled Q21)
+                                add.push((key, (hit.0 + 1, hit.1.clone())));
                             }
                         }
                         None => {}
@@ -4070,6 +4074,26 @@ impl<'c, 'a, R: SeatRow, S: CutSpec<R>> Seats<'c, 'a, R, S> {
     /// earlier binding's offer in its past re-binds it and ends it (a stint, not a rival), whether or not the new
     /// owner has accepted yet. Read over the rows the caller concluded (a reading row's past). `seat.Seats.owner`.
     pub fn owner(&self, node: &R::Key) -> Option<R::Key> {
+        crate::ops::one(self.owner_rows(node).iter().map(|x| &x.0)).cloned()
+    }
+
+    /// The live owner of `node` and its binding row (CC 2.4.1.1: "Where one row between two keys is the whole record,
+    /// as an owner-binding is, that row is the head"): [`Seats::owner`] and the one offer that seats it. `None` where
+    /// there is no one owner, and where the owner is seated by several binding rows (re-signed at room scope and at
+    /// federation: pending the Constitution's ruling, Q8, none is picked; [`live_binding`] names them).
+    /// `seat.Seats.owner_binding`.
+    pub fn owner_binding(&self, node: &R::Key) -> Option<(R::Key, R::Id)> {
+        let o = self.owner(node)?;
+        let mut mine = self.owner_rows(node).into_iter().filter(|x| x.0 == o);
+        match (mine.next(), mine.next()) {
+            (Some(x), None) => Some(x),
+            _ => None,
+        }
+    }
+
+    /// The live `owner` seats over key `node`, each with the offer (binding row) that seats it, after the re-binding
+    /// rule: the one reading [`Seats::owner`] and [`Seats::owner_binding`] share.
+    fn owner_rows(&self, node: &R::Key) -> Vec<(R::Key, R::Id)> {
         let o: ObjOf<R> = Obj::Key(node.clone());
         let c = self.c;
         let rebinds: Vec<usize> = c
@@ -4085,10 +4109,11 @@ impl<'c, 'a, R: SeatRow, S: CutSpec<R>> Seats<'c, 'a, R, S> {
             .collect();
         let rebound =
             |offer: &R::Id| c.g.idx(offer).is_some_and(|oi| rebinds.iter().any(|&q| q != oi && c.g.in_past(oi, q)));
-        crate::ops::one(
-            self.recs.iter().filter(|r| r.obj == o && self.has(r, "owner") && !rebound(&r.offer)).map(|r| &r.k),
-        )
-        .cloned()
+        self.recs
+            .iter()
+            .filter(|r| r.obj == o && self.has(r, "owner") && !rebound(&r.offer))
+            .map(|r| (r.k.clone(), r.offer.clone()))
+            .collect()
     }
 
     /// Who key `k` is over the deferrals of the agent whose key is `agent`, at this reading of the seats (CC 4.3), for
@@ -5027,6 +5052,26 @@ fn removal_in_force<R: SeatRow, S: CutSpec<R>>(
     ends.iter().all(|&e| !g.in_past(e, x) && !later(head_of(e)) && kept(Some(e)))
 }
 
+/// The standings a conferral that names none stands on (CC 2.4.1.1 "Another standing": "An act that another live
+/// standing of its signer authorises at its head stands on that standing. So one grantor's end does not reach what
+/// another still consents to"; CONFERRAL_END.md E7: nothing binds an act to one standing; ruled for Q21): any live
+/// seat `held` of the row's signer (never the row's own) for which [`may_confer`] holds. The seat stands while at
+/// least one does (the walk is read afresh over the live seats); it is placed at the least depth of them, and of
+/// those the least root, a placement no id picks.
+fn authored_under<'h, R: SeatRow, S: CutSpec<R>, V: Ord>(
+    law: &SeatLaw,
+    spec: &S,
+    by: &BTreeMap<&R::Id, &R>,
+    held: &'h BTreeMap<(&R::Id, &R::Key), (usize, V)>,
+    o: &R,
+) -> Option<&'h (usize, V)> {
+    held.iter()
+        .filter(|(&(u, k), _)| k == o.signer() && u != o.id())
+        .filter(|(&(u, _), _)| by.get(u).is_some_and(|up| may_confer(law, spec, by, up, o)))
+        .map(|(_, v)| v)
+        .min_by(|a, b| (a.0, &a.1).cmp(&(b.0, &b.1)))
+}
+
 fn may_confer<R: SeatRow, S: CutSpec<R>>(law: &SeatLaw, spec: &S, by: &BTreeMap<&R::Id, &R>, up: &R, o: &R) -> bool {
     let (Some(us), Some(os)) = (up.scope(), o.scope()) else { return false };
     // a chain from a root grant (its top seat a `Conf::Root` seat naming the grant) passes on only where the charter
@@ -5454,6 +5499,64 @@ pub fn live_owner<R: SeatRow, S: CutSpec<R>>(
     spec: &S,
     node: &R::Key,
 ) -> Option<R::Key> {
+    binding_of(c, law, spec, node, &|_, _| true).map(|x| x.0)
+}
+
+/// Several rows where one is the record: the binding rows of one owner over one node (re-signed at room scope and at
+/// federation). Pending the Constitution's ruling (Q8) none is picked, and no tie is broken by row id.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Several<I>(pub Vec<I>);
+
+/// The live owner of `node` and its binding row over the concluded set `c`, with no instant (CC 2.4.1.1: "Where one
+/// row between two keys is the whole record, as an owner-binding is, that row is the head"): [`live_owner`] with the
+/// row that seats it. `Ok(None)` where [`live_owner`] is `None`; `Err(Several(ids))` where the one owner is seated
+/// by several live binding rows (never a pick, never the least id: pending the Constitution's ruling, Q8). The
+/// reference is `seat.live_binding`.
+pub fn live_binding<R: SeatRow, S: CutSpec<R>>(
+    c: &Concluded<'_, R>,
+    law: &SeatLaw,
+    spec: &S,
+    node: &R::Key,
+) -> Result<Option<(R::Key, R::Id)>, Several<R::Id>> {
+    one_binding(binding_of(c, law, spec, node, &|_, _| true))
+}
+
+/// [`live_binding`] at the instant `t` a row states: only binding rows whose offer covers `t` ([`crate::covers_at`]).
+/// The owner is read as [`live_owner`] reads it; no row covering `t` is `Ok(None)`.
+pub fn live_binding_at<R: SeatRow + crate::Dated, S: CutSpec<R>>(
+    c: &Concluded<'_, R>,
+    law: &SeatLaw,
+    spec: &S,
+    node: &R::Key,
+    t: &R::Instant,
+) -> Result<Option<(R::Key, R::Id)>, Several<R::Id>> {
+    one_binding(binding_of(c, law, spec, node, &|seats, id| seats.offer_covers(id, t)))
+}
+
+fn one_binding<K, I: Ord>(b: Option<(K, Vec<I>)>) -> Result<Option<(K, I)>, Several<I>> {
+    match b {
+        None => Ok(None),
+        Some((k, mut ids)) => {
+            ids.sort();
+            ids.dedup();
+            match ids.len() {
+                0 => Ok(None),
+                1 => Ok(ids.pop().map(|i| (k, i))),
+                _ => Err(Several(ids)),
+            }
+        }
+    }
+}
+
+/// The live owner of `node` and every binding row (offer) that seats it and passes `keep`: the one reading
+/// [`live_owner`], [`live_binding`] and [`live_binding_at`] share.
+fn binding_of<R: SeatRow, S: CutSpec<R>>(
+    c: &Concluded<'_, R>,
+    law: &SeatLaw,
+    spec: &S,
+    node: &R::Key,
+    keep: &dyn Fn(&Seats<'_, '_, R, S>, &R::Id) -> bool,
+) -> Option<(R::Key, Vec<R::Id>)> {
     let rows: Vec<&R> = c.cs().iter().map(|&q| c.g.row(q)).collect();
     let o: ObjOf<R> = Obj::Key(node.clone());
     if !rows.iter().any(|q| {
@@ -5463,7 +5566,104 @@ pub fn live_owner<R: SeatRow, S: CutSpec<R>>(
     }) {
         return None;
     }
-    owner_of_node(&rows, &Seats::new(c, law, spec, None), node)
+    let seats = Seats::new(c, law, spec, None);
+    let owner = owner_of_node(&rows, &seats, node)?;
+    let ids = seats.owner_rows(node).into_iter().filter(|x| x.0 == owner && keep(&seats, &x.1)).map(|x| x.1).collect();
+    Some((owner, ids))
+}
+
+/// The keys holding scope `s` over `o` that have not revoked themselves, over the concluded set `c`: [`Seats::holders`]
+/// less the keys of a self-revocation (`revoked_itself`, the one check [`live_owner`] and [`nodes_of`] read). A
+/// holder reading alone reads no revocation; a caller that asks who holds a seat now (persist's key-end holders)
+/// passes this. The reference is `seat.live_holders`.
+pub fn live_holders<R: SeatRow, S: CutSpec<R>>(
+    c: &Concluded<'_, R>,
+    law: &SeatLaw,
+    spec: &S,
+    s: &str,
+    o: &ObjOf<R>,
+) -> BTreeSet<R::Key> {
+    let rows: Vec<&R> = c.cs().iter().map(|&q| c.g.row(q)).collect();
+    let mut hs = Seats::new(c, law, spec, None).holders(s, o, None);
+    hs.retain(|k| !revoked_itself(rows.iter().copied(), k));
+    hs
+}
+
+/// A conferral by a node's owner: the live owner and the offer that seats the delegate ([`owner_confers`]).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Conferral<K, I> {
+    /// The live owner of the node.
+    pub owner: K,
+    /// The owner's offer (its `self:delegates_to` row) that seats the caller in the scope.
+    pub offer: I,
+}
+
+/// Whether the live owner of `node` has conferred `scope` on `caller` (CC 2.6.1.9: "A scoped delegation seats only
+/// with that statement": the owner's offer, and the delegate's own acceptance, [`Seats`] reads both). The owner is
+/// [`live_binding`]'s (`live_binding_at` when `t` is given); the seat is the caller's over the owner's key in exactly
+/// `scope`: pending the Constitution's ruling, Q6, a held `secrets` does not cover a wanted `secrets:reader` here
+/// ([`covers`] is not read). An owner's delegation to its own key confers nothing (Q7), and several seats of the
+/// caller in the scope by different offers give none (no pick). `seat.owner_confers`.
+pub fn owner_confers<R: SeatRow + crate::Dated, S: CutSpec<R>>(
+    c: &Concluded<'_, R>,
+    law: &SeatLaw,
+    spec: &S,
+    node: &R::Key,
+    caller: &R::Key,
+    scope: &str,
+    t: Option<&R::Instant>,
+) -> Option<Conferral<R::Key, R::Id>> {
+    let (owner, _) = match t {
+        Some(t) => live_binding_at(c, law, spec, node, t),
+        None => live_binding(c, law, spec, node),
+    }
+    .ok()??;
+    if owner == *caller {
+        return None;
+    }
+    let seats = Seats::new(c, law, spec, None);
+    let o: ObjOf<R> = Obj::Key(owner.clone());
+    let stands = match t {
+        Some(t) => seats.stands_at_instant(caller, scope, &o, None, t),
+        None => seats.stands(caller, scope, &o, None),
+    };
+    if !stands {
+        return None;
+    }
+    let mut offers: Vec<&R::Id> = seats
+        .recs()
+        .iter()
+        .filter(|r| r.k == *caller && r.obj == o && r.scope.as_ref() == scope)
+        .filter(|r| t.is_none_or(|t| seats.offer_covers(&r.offer, t)))
+        .map(|r| &r.offer)
+        .collect();
+    offers.sort();
+    offers.dedup();
+    match offers.as_slice() {
+        [one] => Some(Conferral { owner, offer: (*one).clone() }),
+        _ => None,
+    }
+}
+
+/// The live `member` seats over `room` at the head of the held row `row` (persist item 7): the row's own
+/// [`SeatRow::head`] and its concluded past, as [`members_at`] reads them. `Err(Wait(x))` where `row` or a head it
+/// names is not held. Scope `member` only (pending the Constitution's ruling, Q9). A caller plugs it into
+/// `audience::Joins::at_head` as `|room, id| members_at_row(c, law, spec, id, room)`. `seat.members_at_row`.
+pub fn members_at_row<R: SeatRow, S: CutSpec<R>>(
+    c: &Concluded<'_, R>,
+    law: &SeatLaw,
+    spec: &S,
+    row: &R::Id,
+    room: &ObjOf<R>,
+) -> Result<BTreeSet<R::Key>, crate::Wait<R::Id>> {
+    let g = &c.g;
+    let i = g.idx(row).ok_or_else(|| crate::Wait(row.clone()))?;
+    let heads: Vec<R::Id> = g.row(i).head().to_vec();
+    if let Some(h) = heads.iter().find(|h| g.idx(h).is_none()) {
+        return Err(crate::Wait(h.clone()));
+    }
+    let p: Vec<usize> = g.ancestors(i).iter().filter(|q| c.cs().contains(q)).collect();
+    Ok(members_at(&Past::new(g, i, &p), law, spec, room, &heads, "member"))
 }
 
 /// The one owner of `node` over `rows` (the concluded set's), where neither the node nor that owner revoked itself:

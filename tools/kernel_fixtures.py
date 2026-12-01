@@ -1170,6 +1170,16 @@ def window_bound_cases():
             "wait": wait}
 
 
+def owner_lane_cases():
+    """check_owner_lane.py's cases (kernel 0.6, lane A): the owner binding row, an owner's conferral of a scope, the
+    members at a row's own head, a seat under an authored conferral, live holders, a key record's life."""
+    import check_owner_lane as OL
+    assert not OL.problems()
+    out = OL.fixture(with_refs, None)
+    out["law"] = key_person_cases()["law"]
+    return out
+
+
 def main():
     out = {}
     dump("lib.json", lib_cases(), out)
@@ -1189,6 +1199,7 @@ def main():
     dump("versions.json", versions_cases(), out)
     dump("key_end.json", key_end_cases(), out)
     dump("key_person.json", key_person_cases(), out)
+    dump("owner_lane.json", owner_lane_cases(), out)
     dump("key_end_counts.json", key_view_cases(), out)
     dump("election_close.json", election_close_cases(), out)
     dump("acts.json", acts_cases(), out)

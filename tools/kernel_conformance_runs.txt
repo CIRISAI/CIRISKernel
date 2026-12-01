@@ -93,3 +93,8 @@ trust walk, TrustSet.lean worked world
 trust::reaches and derived::reach against the walks they replaced
 waits on a named row, in the model's arrival orders, against check_root.py
 window_bound
+an owner's binding row (check_owner_lane.py)
+an owner's conferral of a scope (check_owner_lane.py)
+members at a row's own head (check_owner_lane.py)
+a seat under an authored conferral, live holders (check_owner_lane.py)
+a key record's life (check_owner_lane.py)
