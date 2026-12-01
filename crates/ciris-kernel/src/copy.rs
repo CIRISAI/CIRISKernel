@@ -91,6 +91,7 @@ use crate::audience::{self, Audience, AudienceRow, Joins, PersonsOf, Placed};
 use crate::conferral::Past;
 use crate::cut::CutSpec;
 use crate::held::Reads;
+use crate::key_end::KeyEndRow;
 use crate::layers::Concluded;
 use crate::planes::{self, LinkShaping};
 use crate::seat::{self, Conferral, SeatLaw, SeatRow};
@@ -593,7 +594,7 @@ pub fn between<I: Ord + Clone, K: Ord + Clone>(t: &Ties<'_, I, K>, a: &K, b: &K)
 /// [`seat::owner_confers`] with what it read: the keys `node` and `caller` (any row carrying one can change it), the
 /// owner's key when there is one, and every offer of the owner that seats the caller. `None` reads the two keys only. The
 /// answer is [`seat::owner_confers`]'s, unchanged.
-pub fn owner_confers_reads<R: SeatRow + Dated, S: CutSpec<R>>(
+pub fn owner_confers_reads<R, S>(
     c: &Concluded<'_, R>,
     law: &SeatLaw,
     spec: &S,
@@ -601,7 +602,11 @@ pub fn owner_confers_reads<R: SeatRow + Dated, S: CutSpec<R>>(
     caller: &R::Key,
     scope: &str,
     t: Option<&R::Instant>,
-) -> (Option<Conferral<R::Key, R::Id>>, Reads<R::Id, R::Key>) {
+) -> (Option<Conferral<R::Key, R::Id>>, Reads<R::Id, R::Key>)
+where
+    R: SeatRow + KeyEndRow + Dated<Instant = <R as KeyEndRow>::T>,
+    S: CutSpec<R>,
+{
     let a = seat::owner_confers(c, law, spec, node, caller, scope, t);
     let mut reads = Reads::of(core::iter::empty(), [node.clone(), caller.clone()]);
     if let Some(x) = &a {
