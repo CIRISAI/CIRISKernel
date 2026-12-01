@@ -12,10 +12,13 @@
 //!
 //! 1. the row is withdrawn ([`Reason::Withdrawn`], read as [`crate::withdraws::admits`] reads it), taken down
 //!    ([`Reason::TakenDown`], [`crate::withdraws::taken_down`]) or has lapsed ([`Reason::Lapsed`], not in
-//!    [`crate::key_end::retained`]);
+//!    [`crate::key_end::retained`]). A takedown the caller does not call settled
+//!    ([`Readings::takedown_settled`]) parks on the takedown row instead (see **A takedown can be lifted**);
 //! 2. a row it names is not held: [`Route::Park`] on the first (a withdrawal that waits on a delegation row parks
 //!    too);
-//! 3. the row has no placement ([`Reason::Unplaced`]);
+//! 3. the row has no placement ([`Reason::Unplaced`]); a placement that waits on a row not held (the members at the
+//!    row's head cannot be read: [`audience::Joins::at_head`]'s `Err`) is [`Route::Park`] on that row, never a
+//!    verdict: a missing head is never `Unplaced`;
 //! 4. **Me**: in the audience, or required for the node, is [`Route::Hold`]; else [`Reason::NotAudience`]. A
 //!    commons row of a key outside the trust set that no trusted row names is [`Keep::Evictable`] (CC 5, "What a node
 //!    holds from a stranger": it MAY be held and MAY be evicted at any time; eviction is never a refusal), every
@@ -29,6 +32,26 @@
 //!    row also needs [`crate::consent::may_send`] ([`Reason::NoConsent`]); the stranger set is consent-free ("every
 //!    road to a consent runs on strangers alone"). Then [`Route::Serve`] where the peer asks for the bytes of a file
 //!    (Q14), else [`Route::Offer`].
+//!
+//! **A takedown can be lifted.** [`Reason::TakenDown`] is read from [`crate::seat::act_in_force`], a bool that is not
+//! monotone in the rows held: a reconsideration that reverses the takedown, a lift by the members (CC 4.5.3, "Withhold
+//! windows and reversal": "A reversal or a lift voids the notice at a node whenever that node comes to hold it, even
+//! ahead of the notice"; CC 4.5.5) or the end of its signer's standing (a concurrent withdrawal, a revocation) can
+//! flip it from a row the caller does not hold yet. The crate cannot tell from a bool whether the caller's past is
+//! complete for that, so the caller says: [`Readings::takedown_settled`] answers, for each takedown row in force,
+//! `Ok(true)` where nothing the caller can still receive changes it (it holds the reviewers' reconsiderations, the
+//! members' lifts and the signer's standing as far as the text lets them reach it), `Ok(false)` or `Err(Wait(x))`
+//! where it cannot tell. Anything but `Ok(true)` parks the row on the takedown row (or on `x`): no verdict. **A host
+//! MUST NOT cut bytes on a takedown until it is settled**, that is, on a [`Route::Park`] of a takedown row, and cuts
+//! only on [`Reason::TakenDown`]. The one exception is the text's own: under an immediate-removal basis a reachable
+//! holder destroys the bytes on receipt, on a provisional answer "not undone if that answer later changes" (CC 4.5.3,
+//! item 2); that choice is the host's and the crate does not make it. Pending the Constitution's ruling on which
+//! rows settle a takedown, a caller that holds no more than its own past answers `Ok(true)` for every one.
+//!
+//! **Time.** [`Reason::Lapsed`] depends on the caller's `now` ([`Readings::lapsed`] reads the clock the crate has
+//! not): the same rows give a different answer at a different instant. A caller re-asks `Lapsed` answers on its
+//! retention tick, and a `Lapsed` row is not a withdrawn one: it is held again where a later reading (a restored
+//! retention) finds it retained.
 //!
 //! **Pending the Constitution's ruling.** Q14: `Serve` is an answer of its own, not an `Offer` of the file row. Q15: a
 //! replication-class row must pass `may_send` as well as the audience (the text says an audience means "may be
@@ -235,7 +258,11 @@ impl<I> Route<I> {
 pub struct Readings<'a, R: AudienceRow> {
     /// This node's own key.
     pub me: &'a R::Key,
-    /// The room's roster ([`audience::place`]): the live `member` seats ([`crate::seat::live_holders`]).
+    /// The room's roster ([`audience::place`]): the ONE roster reading, `seat::live_roster(c, law, spec, room)`
+    /// ([`crate::seat::Seats::roster`] less the keys that revoked themselves). It is not `live_holders(.., "member",
+    /// room)`: that is the member seats only, and reads the agent and node seats out.
+    // todo(0.6, F7): `seat::live_roster` is the seat lane's (k06-fix-s); until it is on the base the caller closes over
+    // `Seats::roster` less its self-revoked keys, which is what `live_roster` is.
     pub roster: &'a dyn Fn(&R::Id) -> BTreeSet<R::Key>,
     /// The persons reading ([`audience::PersonsOf`]).
     pub person: &'a PersonsOf<'a, R::Key>,
@@ -247,6 +274,12 @@ pub struct Readings<'a, R: AudienceRow> {
     pub withdrawn: &'a dyn Fn(&R::Id) -> Result<Option<Gone<R::Id>>, Wait<R::Id>>,
     /// The takedown notices in force against a row ([`crate::withdraws::taken_down`]).
     pub taken_down: &'a dyn Fn(&R::Id) -> Vec<R::Id>,
+    /// Whether a takedown notice in force (a row of [`Readings::taken_down`]'s answer) is SETTLED: no row the caller
+    /// can still receive lifts, reverses or ends it ([`crate::seat::act_in_force`] is a bool that is not monotone).
+    /// `Ok(true)` settled: [`Reason::TakenDown`]. `Ok(false)`: [`Route::Park`] on the takedown row. `Err(Wait(x))`:
+    /// [`Route::Park`] on `x`. See the module's "A takedown can be lifted": a host cuts no bytes until it is
+    /// settled.
+    pub takedown_settled: &'a dyn Fn(&R::Id) -> Result<bool, Wait<R::Id>>,
     /// The row has lapsed: it is not in [`crate::key_end::retained`] at the caller's instant.
     pub lapsed: &'a dyn Fn(&R::Id) -> bool,
     /// The first row the row names that the caller does not hold ([`crate::held::Held::lacks`]), or a row the
@@ -341,6 +374,17 @@ fn decide<R: AudienceRow>(
     let tds = (rd.taken_down)(id);
     tds.iter().for_each(rid);
     if !tds.is_empty() {
+        // a takedown the past cannot call settled is no verdict: it can still be lifted (F8)
+        for t in &tds {
+            match (rd.takedown_settled)(t) {
+                Ok(true) => {}
+                Ok(false) => return Route::Park(Wait(t.clone())),
+                Err(w) => {
+                    rid(&w.0);
+                    return Route::Park(w);
+                }
+            }
+        }
         return Route::Discard(Reason::TakenDown(tds.into_iter().collect()));
     }
     if (rd.lapsed)(id) {
@@ -371,7 +415,7 @@ fn decide<R: AudienceRow>(
     let at_head = |a: &R::Id, b: &R::Id| {
         rid(a);
         rid(b);
-        (rd.joins.at_head)(a, b)
+        (rd.joins.at_head)(a, b).inspect_err(|w| rid(&w.0))
     };
     let person = PersonsOf { voice: &voice, keys: &keys };
     let joins = Joins { history: &history, at_head: &at_head };
@@ -379,6 +423,11 @@ fn decide<R: AudienceRow>(
         Placed::Placed(_, a) => a,
         Placed::Refused(x) => return Route::Discard(Reason::Unplaced(x.as_str())),
         Placed::Undecided(_) => return Route::Discard(Reason::Unplaced("undecided")),
+        // a head not held is no ground for a verdict: hold the row until it arrives (F6)
+        Placed::Wait(w) => {
+            rid(&w.0);
+            return Route::Park(w);
+        }
     };
     let owner_of = |k: &R::Key| {
         rkey(k);

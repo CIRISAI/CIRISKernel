@@ -142,6 +142,31 @@ CASES = [
     ("plane: a large file for a stranger is no file of its set", FILE, BOB, link(attributed=None, shaping="shaped_only",
                                                                                size=10 ** 7), W(), "not_audience",
      [], [], [], []),
+    ("plane: Edge's own frame limit is the bound", CHAT, BOB,
+     link(attributed="bob", shaping="shaped_only", size=2000, frame_limit=1500), W(roster=R1),
+     "refused_shaped_frame_limit", [], [], [], []),
+    ("plane: a larger frame limit carries the row", CHAT, BOB,
+     link(attributed="bob", shaping="shaped_only", size=70000, frame_limit=10 ** 6), W(roster=R1), "offer",
+     [], [], [], []),
+    ("plane: a file over 64 KiB is too large whatever the frame limit", FILE, BOB,
+     link(attributed="bob", shaping="shaped_only", size=70000, frame_limit=10 ** 6), W(), "refused_too_large",
+     [], [], [], []),
+    # F6: a head not held is no verdict
+    ("head: a room row whose head is not held parks", CHAT, "me", STR, W(roster=R1, at_head_wait={"r1": "h9"}),
+     "park:h9", ["h9", "r1"], [], [], []),
+    ("head: a head not held parks for a peer too", CHAT, BOB, ATT, W(roster=R1, at_head_wait={"r1": "h9"}),
+     "park:h9", ["h9"], [], [], []),
+    ("head: a commons row reads no head", KR, "me", STR, W(at_head_wait={"r1": "h9"}), "hold_evictable", [], [], ["h9"],
+     []),
+    # F8: a takedown that can still be lifted is no verdict
+    ("takedown: an unsettled notice parks on the notice", CHAT, "me", STR,
+     W(roster=R1, taken_down={"c1": ["t1"]}, unsettled=["t1"]), "park:t1", ["t1"], [], [], []),
+    ("takedown: one unsettled of two parks", CHAT, "me", STR,
+     W(roster=R1, taken_down={"c1": ["t1", "t2"]}, unsettled=["t2"]), "park:t2", ["t1", "t2"], [], [], []),
+    ("takedown: a notice that waits on a row parks on it", CHAT, "me", STR,
+     W(roster=R1, taken_down={"c1": ["t1"]}, settle_wait={"t1": "r7"}), "park:r7", ["t1", "r7"], [], [], []),
+    ("takedown: settled is the verdict", CHAT, "me", STR, W(roster=R1, taken_down={"c1": ["t1"]}), "taken_down:t1",
+     ["t1"], [], [], []),
 ]
 
 # (name, readings, a, b, want, ids and keys that must be read)
@@ -176,13 +201,37 @@ TIES = [
 ]
 
 # the planted breaks, each with a case or a sweep world that must change
+# withdrawn_by: the fold over each withdrawal's own admission. A withdrawal's outcome is ("adm", rule) | ("wait", x) |
+# ("no",); every list of up to three, from the outcomes below, for a plain target and for a cosigned one (only a
+# quorum admits there, and nothing waits)
+WB_PLAIN = [("adm", 1), ("no",), ("wait", "d1"), ("wait", "d2")]
+WB_COSIGNED = [("adm", 0), ("no",)]
+
+
+def wb_worlds():
+    for target, kinds in (("plain", WB_PLAIN), ("cosigned", WB_COSIGNED)):
+        for n in range(0, 4):
+            for combo in itertools.product(kinds, repeat=n):
+                yield target, [("w%d" % i, o) for i, o in enumerate(combo)]
+
+
+def wb_oracle(ws):
+    # written apart from the model: collect, then choose by priority
+    gone = {i: o[1] for i, o in ws if o[0] == "adm"}
+    wait = next((o[1] for _, o in ws if o[0] == "wait"), None)
+    if gone:
+        return ("gone", sorted(gone.items()))
+    return ("wait", wait) if wait is not None else ("none",)
+
+
 PLANTS = [
     "withdrawn_unread", "takedown_unread", "takedown_first", "withdrawn_first", "lapsed_unread", "wait_unread", "withdraw_wait_unread",
     "stranger_gets_audience", "key_mismatch_unread", "attributed_other", "stranger_consent", "consent_unread",
     "plane_unread", "plane_offering", "serve_unread", "serve_any_family", "owner_unread", "hold_everyone_bound",
     "hold_required_unread", "hold_trust_unread", "reads_names_unread", "reads_room_unread", "reads_key_unread",
     "between_room_unread", "between_room_first", "between_member_only", "between_seat_unread", "between_contact_one_side",
-    "between_contact_unread",
+    "between_contact_unread", "takedown_settled_unread", "head_wait_unplaced", "frame_limit_fixed",
+    "wb_first_admitted", "wb_wait_wins", "wb_last_wait",
 ]
 
 
@@ -204,6 +253,10 @@ def problems_of_cases():
         for k in nk:
             if k in reads["keys"]:
                 bad.append("%s: key %s read" % (name, k))
+    for target, ws in wb_worlds():
+        got, want = CP.withdrawn_by(ws), wb_oracle(ws)
+        if got != want:
+            bad.append("withdrawn_by %s %s: got %s, want %s" % (target, ws, got, want))
     for name, t, a, b, want, mi, mk in TIES:
         got, reads = CP.between(t, a, b)
         if got != want:
@@ -341,7 +394,13 @@ def fixture():
                              "persons": t.get("persons", {}), "owners": t.get("owners", {}), "seats": t.get("seats", {}),
                              "grants": t.get("grants", {})},
              "a": a, "b": b, "want": [want[0], list(want[1])] if len(want) > 1 else list(want), "ids": mi, "keys": mk} for n, t, a, b, want, mi, mk in TIES]
-    return {"source": "models/causal_kernel/check_copy.py", "routes": routes, "ties": ties}
+    def wb_want(ws):
+        got = CP.withdrawn_by(ws)
+        return {"gone": {"k": "gone", "by": [list(x) for x in got[1]]} if got[0] == "gone" else None,
+                "wait": {"k": "wait", "x": got[1]} if got[0] == "wait" else None,
+                "none": {"k": "none"}}[got[0]]
+    wbs = [{"target": t, "ws": [[i, list(o)] for i, o in ws], "want": wb_want(ws)} for t, ws in wb_worlds()]
+    return {"source": "models/causal_kernel/check_copy.py", "routes": routes, "ties": ties, "withdrawn_by": wbs}
 
 
 def main():

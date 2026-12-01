@@ -107,3 +107,5 @@ a conferral's reads (owner_lane.json confers)
 a withdrawal in force against a row (copy::withdrawn_by, hand-written cases)
 admission, the owner a person, a resignation's target, two key records (check_admission.py)
 rule 5 over seat::live_binding, the owner's several rows
+a withdrawal in force over every list (check_copy.py, withdrawn_by)
+the two planes against planes.py (check_planes.py)
