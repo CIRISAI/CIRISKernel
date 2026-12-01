@@ -165,6 +165,12 @@ pub enum SeatKind {
     /// heads; counted by a strict majority of the members as persons at those heads, floor min(2, members). The
     /// election's id is its row id: ballots, receipts, declines and the seating name it by [`SeatRow::of`].
     ElectionOpen,
+    /// A `membership:proposal:v1`: an invitation to one key ([`SeatRow::to`], exactly one) into the group
+    /// [`SeatRow::obj`] names, with the role it offers ([`SeatRow::role`]), the roster head its emitter read
+    /// ([`SeatRow::head`]) and a required end ([`SeatRow::expires`]). It seats no one: a widening that seats a key not
+    /// active in the group reads it through the key's acceptance ([`SeatRow::answers`], [`widening_enabled`]). A
+    /// proposal naming nobody concludes nothing (no open door).
+    Proposal,
     /// Anything else.
     Other,
 }
@@ -423,6 +429,39 @@ pub trait SeatRow: Row {
     /// A ballot's ranking.
     fn ranking(&self) -> &[Self::Key] {
         &[]
+    }
+    /// A membership acceptance (or decline): the proposal it answers, under `refs.answers`, its whole binding to it.
+    /// A widening seats a key not active in the group only through an acceptance that answers a proposal
+    /// ([`SeatKind::Proposal`]) for that group ([`widening_enabled`]). Default `None`: an acceptance that answers none
+    /// admits no one.
+    fn answers(&self) -> Option<&Self::Id> {
+        None
+    }
+    /// A proposal's `expires_at`, in the unit [`SeatRow::asserted`] states its own instant in (the crate compares the
+    /// two and never converts them). Default `None`: a proposal stating none is refused, `expires_at` being required.
+    fn expires(&self) -> Option<i64> {
+        None
+    }
+    /// The instant the row's signer states for it (`asserted_at`), in the unit of [`SeatRow::expires`]. A widening is
+    /// read through its own stated instant against its proposal's end, never a clock (CC 3.1.3.2 Admission (3), (4)).
+    /// Default `None`.
+    fn asserted(&self) -> Option<i64> {
+        None
+    }
+    /// A key's registration (an offer of scope `registered` over its own key) that states `user` among its
+    /// `identity_type` (the set may also hold `accord_holder`: a key whose set is `{user, accord_holder}` qualifies,
+    /// one that is `accord_holder` only does not; the Constitution's ruling on Q17). An owner binding concludes only
+    /// where its owner key has such a registration ([`SeatRow::agent_registration`] is the agent's twin). Default
+    /// `false`.
+    fn user_registration(&self) -> bool {
+        false
+    }
+    /// A membership resignation: a [`SeatKind::Withdraw`] that names no [`SeatRow::target`] and no scope, over the
+    /// group [`SeatRow::obj`] names, at the roster heads it names ([`SeatRow::head`], and among [`Row::names`]). The
+    /// crate derives what it ends: every `member` or `agent` seat of its signer over the group standing at those heads;
+    /// where no stay stands there it concludes nothing. Default `false`.
+    fn resigns(&self) -> bool {
+        false
     }
     /// The key whose signature verified this row, as checked by the door (the room key a voice signed through in a
     /// private room); never a value the row states. The election reads a fork per signing key: two keys of one voice
@@ -1120,30 +1159,61 @@ pub fn founders_of<'r, R: SeatRow + 'r>(get: &dyn Fn(&R::Id) -> Option<&'r R>, o
     })
 }
 
-/// The body an act counts (the act's own, never the row's `counted()`): an infrastructure community's founders;
-/// all the duty holders (`duty`) for the duty holders' acts (a duty's conferral and withdrawal, a detector seat's);
-/// an accord's holders; a self roster's own seat (its founding row's scope; `key` for a key object); the members for
-/// every other act of a community (an admission, a removal, the recall, the lift, the election, a change of the
-/// record).
-fn body_of<'r, R: SeatRow + 'r>(
-    get: &dyn Fn(&R::Id) -> Option<&'r R>,
-    (act, _, kind): (Act, ScopeClass, CommunityKind),
+/// The body a counted row counts (the act's own, never the row's `counted()`), the one reading of it: an infrastructure
+/// community's founders (`founder`); a family under `founder_only`, its active founders (`founder`); an affiliation's
+/// officers ([`OFFICER`], CC 4.4.3.12); an accord's holders (`holder`); a self roster's own seat or a voice's (its
+/// founding row's scope, `key` for a key object); the duty holders (`duty`) for the duty holders' acts (a duty's
+/// conferral and withdrawal, a detector seat's); the members (`member`) for every other act of a community (an
+/// admission, a removal, the recall, the lift, the election, a change of the record). `None` where the row has no
+/// object or its object has no kind. The act is read where the law binds acts ([`SeatLaw::acts`]); with none, a row
+/// is no duty act. The two places that compared a row's `counted()` to a body (the act table's, the protocol's) both
+/// call it.
+pub fn counted_body<'a, R: SeatRow, S: CutSpec<R>>(
+    p: &Past<'_, 'a, R>,
+    law: &SeatLaw,
+    spec: &S,
+    r: &R,
+) -> Option<&'a str> {
+    let get = |i: &R::Id| p.get(i);
+    let get: &dyn Fn(&R::Id) -> Option<&'a R> = &get;
+    let obj = r.obj()?;
+    let kind = kind_of(law, get, &obj)?;
+    let act = law.acts.as_ref().and_then(|_| act_of(law, get, r)).map(|(a, _, _)| a);
+    Some(body_of(p, law, spec, act, kind, &obj))
+}
+
+fn body_of<'a, R: SeatRow, S: CutSpec<R>>(
+    p: &Past<'_, 'a, R>,
+    law: &SeatLaw,
+    spec: &S,
+    act: Option<Act>,
+    kind: CommunityKind,
     obj: &ObjOf<R>,
-) -> &'r str {
+) -> &'a str {
     match kind {
         // an affiliation's body for every counted act is its officers (CC 4.4.3.12)
         CommunityKind::Affiliation => OFFICER,
         CommunityKind::Infrastructure => "founder",
         CommunityKind::Accord => "holder",
-        CommunityKind::Family => "member",
+        // a family under `founder_only` counts its active founders; under any other protocol its members
+        CommunityKind::Family => {
+            let founder_only = protocol_of(p, law, spec, obj)
+                .and_then(|w| RoomProtocol::parse(w.as_ref()))
+                .is_some_and(|w| w == RoomProtocol::FounderOnly);
+            if founder_only {
+                "founder"
+            } else {
+                "member"
+            }
+        }
         CommunityKind::SelfRoster | CommunityKind::Voice => match obj {
             Obj::Row(i) => {
-                let key: &'r str = "key";
-                get(i).and_then(|g| g.scope()).map_or(key, |s| s.as_ref())
+                let key: &'a str = "key";
+                p.get(i).and_then(|g| g.scope()).map_or(key, |s| s.as_ref())
             }
             Obj::Key(_) => "key",
         },
-        _ if matches!(act, Act::DutyConfer | Act::DutyWithdraw | Act::SeatConfer | Act::SeatWithdraw) => "duty",
+        _ if matches!(act, Some(Act::DutyConfer | Act::DutyWithdraw | Act::SeatConfer | Act::SeatWithdraw)) => "duty",
         _ => "member",
     }
 }
@@ -1349,7 +1419,7 @@ fn policy_in_force<'a, R: SeatRow, S: CutSpec<R>>(
                     let obj = r.obj().ok_or(())?;
                     let counted = r.counted().map_or("member", |c| c.as_ref());
                     // (`over`, another object: H2 in the seat rule refuses it for every count)
-                    if counted != body_of(get, (act, sc, kind), &obj) {
+                    if Some(counted) != counted_body(p, law, spec, r) {
                         return Err(());
                     }
                 }
@@ -2555,7 +2625,7 @@ fn protocol_part<'a, R: SeatRow, S: CutSpec<R>>(
         if r.seat_kind() == SeatKind::Offer && r.scope().is_some_and(|s| s.as_ref() == "founder") {
             return Err(());
         }
-        if counted != "founder" {
+        if Some(counted) != counted_body(p, law, spec, r) {
             return Err(());
         }
         // the founder removed is not counted
@@ -2582,15 +2652,7 @@ fn protocol_part<'a, R: SeatRow, S: CutSpec<R>>(
     // the body: a family under founder_only counts its active founders (the `founder` role standing at the row's
     // heads: the founding roles and later conferred ones, less demotions and leavings); every other count its members
     // an affiliation's body for every counted act is its officers under its declared protocol (CC 4.4.3.12)
-    let affiliation = kind_of(law, get, &obj) == Some(CommunityKind::Affiliation);
-    let body = if family && proto == RoomProtocol::FounderOnly {
-        "founder"
-    } else if affiliation {
-        OFFICER
-    } else {
-        "member"
-    };
-    if counted != body {
+    if Some(counted) != counted_body(p, law, spec, r) {
         return Err(());
     }
     if family && proto == RoomProtocol::FounderOnly {
@@ -3086,6 +3148,12 @@ pub(crate) fn stay_end<R: SeatRow>(
     before: &dyn Fn(&R) -> bool,
 ) -> Option<ObjOf<R>> {
     let k = w.signer();
+    // a resignation names no target (ruled): it ends the signer's stay in the group it names, and concludes only where
+    // a stay stands at its head ([`resignation_concludes`]), so a concluded one ends that stay
+    if w.target().is_none() && w.resigns() {
+        let obj = w.obj()?;
+        return community(by, &obj).then_some(obj);
+    }
     let mut t = *by.get(w.target()?)?;
     // a withdrawal that names a duty seat lays down that seat, and the stay goes on
     // and one naming a roster scope ends the stay only where its target gives the signer that seat
@@ -3122,6 +3190,61 @@ pub(crate) fn stay_end<R: SeatRow>(
     }
     let obj = t.obj()?;
     (community(by, &obj) && roster_offer(law, t)).then_some(obj)
+}
+
+/// The seats a resignation `w` ends ([`SeatRow::resigns`]; CC 3.1.3.2, the ruling that a resignation names no
+/// target): the offers among `by` that give its signer a `member` or `agent` seat over the group it names, which the
+/// signer consented to by `w` ([`consented`]) and which stand at the roster heads it names (an offer that is a head
+/// or in a head's past, `in_past(a, b)`: a in the past of b). A stay seated after those heads is no stay at them, and
+/// an earlier stay already ended is the seat rule's to refuse ([`resignation_concludes`]). The one derivation of the
+/// target G9 once had the store write; empty for any row but a resignation.
+pub(crate) fn resigned_stays<'a, R: SeatRow>(
+    by: &BTreeMap<&R::Id, &'a R>,
+    in_past: &dyn Fn(&R::Id, &R::Id) -> bool,
+    w: &R,
+) -> Vec<&'a R> {
+    if w.seat_kind() != SeatKind::Withdraw || w.target().is_some() || !w.resigns() {
+        return Vec::new();
+    }
+    let Some(obj) = w.obj() else { return Vec::new() };
+    let k = w.signer();
+    by.values()
+        .copied()
+        .filter(|o| {
+            o.seat_kind() == SeatKind::Offer
+                && o.obj().as_ref() == Some(&obj)
+                && o.scope().is_some_and(|s| s.as_ref() == "member" || s.as_ref() == AGENT)
+                && o.to().contains(k)
+                && w.head().iter().any(|h| h == o.id() || in_past(o.id(), h))
+                && consented(by, o, k, &|a: &R| in_past(a.id(), w.id()))
+        })
+        .collect()
+}
+
+/// A resignation concludes only where a stay of its signer stands at the head it names: the signer holds the
+/// `member` or `agent` seat over the group there ([`members_at`]), the head being the newest counted changes of the
+/// group in its past (H4, as every withdrawal of a seat over a community), and some seat of the signer there is one it
+/// ends ([`resigned_stays`]). Where none stands, it concludes nothing: it never reaches back to an earlier stay.
+fn resignation_concludes<R: SeatRow, S: CutSpec<R>>(
+    p: &Past<'_, '_, R>,
+    law: &SeatLaw,
+    spec: &S,
+    by: &BTreeMap<&R::Id, &R>,
+    r: &R,
+    cache: Option<&MembersAt<R>>,
+) -> bool {
+    let Some(room) = r.obj() else { return false };
+    if !community(by, &room) || r.head().is_empty() || r.scope().is_some() {
+        return false;
+    }
+    let void = cache.map(|c| c.current_void()).unwrap_or_default();
+    if newer_head_in_past_v(p, law, &room, r.head(), &signers(r), &void) {
+        return false;
+    }
+    let stands = ["member", AGENT]
+        .into_iter()
+        .any(|sc| members_at_with(p, law, spec, &room, r.head(), sc, cache).contains(r.signer()));
+    stands && !resigned_stays(by, &|a, b| p.past(a, b), r).is_empty()
 }
 
 /// The roster seat a key's own end of its stay ([`stay_end`]) ends: the scope the withdrawal names, or else the
@@ -3304,6 +3427,11 @@ impl<'c, 'a, R: SeatRow, S: CutSpec<R>> Seats<'c, 'a, R, S> {
                     if let Some(t) = r.target() {
                         wd.entry(t).or_default().push(r);
                     }
+                    // a resignation names no target: it withdraws each stay it ends
+                    let in_past = |a: &R::Id, b: &R::Id| g.idx(a).zip(g.idx(b)).is_some_and(|(a, b)| g.in_past(a, b));
+                    for t in resigned_stays(&by, &in_past, r) {
+                        wd.entry(t.id()).or_default().push(r);
+                    }
                     if let Some(room) = stay_end(law, &by, r, &|a| c.concluded_id(a.id()) && g.id_in_past(a.id(), i)) {
                         left.push((i, r.signer(), room));
                     }
@@ -3335,7 +3463,7 @@ impl<'c, 'a, R: SeatRow, S: CutSpec<R>> Seats<'c, 'a, R, S> {
         // a withdrawal that names a scope ends that one seat of the row it withdraws
         let off_ended = |o: &R, k: &R::Key, sc: Sc<'a, R::Word>| {
             let own = |w: &&R| {
-                w.target() == Some(o.id())
+                w.target().is_none_or(|t| t == o.id()) // (a resignation names none: it is in `wd` under what it ends)
                     && (w.signer() == k || (!o.to().contains(w.signer()) && o.conf() != Some(Conf::Group) && !eq(o)))
                     && w.scope().is_none_or(|ws| ws.as_ref() == sc.s())
             };
@@ -3563,6 +3691,10 @@ impl<'c, 'a, R: SeatRow, S: CutSpec<R>> Seats<'c, 'a, R, S> {
         // end `w` (a key's own end of its stay) ends `o`'s seat `sc`: the two seats are the same presence
         let same_class = |w: usize, o: &R, sc: &str| {
             let wr = g.row(w);
+            // a resignation ends every member or agent seat of its signer
+            if wr.target().is_none() && wr.resigns() {
+                return seat_class(law, o, sc).is_some_and(|c| c == "member" || c == AGENT);
+            }
             let mut t = wr.target().and_then(|t| by.get(t)).copied();
             if let Some(a) = t.filter(|a| a.seat_kind() == SeatKind::Accept) {
                 if let Some(of) = a.of() {
@@ -6289,6 +6421,18 @@ pub fn left_in_past<R: SeatRow>(p: &Past<'_, '_, R>, obj: &ObjOf<R>, scope: &str
         if w.seat_kind() != SeatKind::Withdraw {
             continue;
         }
+        // a resignation names no target: it leaves the member and agent seats the stays it ends give its signer
+        if w.target().is_none() && w.resigns() {
+            let by: BTreeMap<&R::Id, &R> = p.rows().map(|q| (q.id(), q)).collect();
+            let ends = |m: &R| m.scope().is_some_and(|s| s.as_ref() == scope);
+            if w.obj().as_ref() == Some(obj)
+                && resigned_stays(&by, &|a, b| p.past(a, b), w).iter().any(|o| ends(*o))
+                && !seated_after(p, obj, w.signer(), w.id(), ends)
+            {
+                out.insert(w.signer().clone());
+            }
+            continue;
+        }
         let Some(t) = w.target().and_then(|t| p.get(t)) else { continue };
         // a withdrawal that names a scope leaves that one seat of the row it withdraws (a founder's duty laid down)
         let ts = w.scope().or(t.scope());
@@ -7137,6 +7281,191 @@ pub fn group_of<'r, R: SeatRow + 'r>(
 /// its own), whatever other founding rows share its declared id. `None` where `head` is not held or carries no object.
 pub fn group_at<'r, R: SeatRow + 'r>(get: &dyn Fn(&R::Id) -> Option<&'r R>, head: &R::Id) -> Option<ObjOf<R>> {
     get(head)?.obj()
+}
+
+/// Why an acceptance does not admit its key into a group ([`widening_enabled`], the seat rule's widening arm): the
+/// text's refusals of CC 3.1.3.2 "Admission", each by its token ([`Refusal::token`]). The first two are the retryable
+/// ones (the row they name is not held, or not an admitted one); the others are terminal. There is no token for
+/// "joins by vouch only": the vouch is the proposal's emitter being an active member at the head the proposal names.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Refusal {
+    /// `membership_acceptance_unresolved`: no acceptance is held, or the one named is spent: a widening in the past
+    /// already seated its key by it (Admission (5)).
+    AcceptanceUnresolved,
+    /// `membership_proposal_unresolved`: the proposal the acceptance answers is not held, or is no admitted one: not a
+    /// proposal naming one key, or its emitter is no active member at the head it names (a founder under
+    /// `founder_only`, the body the group counts: [`counted_body`]).
+    ProposalUnresolved,
+    /// `membership_declined`: the key declined the proposal.
+    Declined,
+    /// `membership_proposal_expired`: the widening is not before the proposal's `expires_at`, the proposal states none,
+    /// or its emitter withdrew it (a withdrawn proposal counts as expired).
+    ProposalExpired,
+    /// `membership_acceptance_mismatch`: the acceptance answers no proposal, is not the key's, or names another group
+    /// or role than the proposal.
+    AcceptanceMismatch,
+    /// `membership_reply_conflict`: both an acceptance and a decline by the key to one proposal.
+    ReplyConflict,
+}
+
+impl Refusal {
+    /// The text's token of the refusal.
+    pub fn token(self) -> &'static str {
+        match self {
+            Refusal::AcceptanceUnresolved => "membership_acceptance_unresolved",
+            Refusal::ProposalUnresolved => "membership_proposal_unresolved",
+            Refusal::Declined => "membership_declined",
+            Refusal::ProposalExpired => "membership_proposal_expired",
+            Refusal::AcceptanceMismatch => "membership_acceptance_mismatch",
+            Refusal::ReplyConflict => "membership_reply_conflict",
+        }
+    }
+}
+
+/// CC 3.1.3.2 Admission (1) to (5), for key `k` and its acceptance `a`, over the concluded rows `rows` (indexes into
+/// `g`, ascending). `widening`: the widening that cites it, whose role, group and stated instant are read ((3) and (4):
+/// the widening is before the proposal's `expires_at`, both as the rows state them, never a clock); `None`: the door's
+/// question, whether the acceptance could admit at all.
+fn admission<R: SeatRow, S: CutSpec<R>>(
+    g: &Graph<'_, R>,
+    rows: &[usize],
+    law: &SeatLaw,
+    spec: &S,
+    k: &R::Key,
+    a: &R,
+    widening: Option<&R>,
+) -> Result<(), Refusal> {
+    let Some(pid) = a.answers().filter(|_| a.seat_kind() == SeatKind::Accept && a.signer() == k) else {
+        return Err(Refusal::AcceptanceMismatch);
+    };
+    let held = |q: usize| rows.binary_search(&q).is_ok();
+    let Some(pi) = g.idx(pid).filter(|&i| held(i)) else { return Err(Refusal::ProposalUnresolved) };
+    let pr = g.row(pi);
+    // (1): a proposal for this group (and role) naming this key, and only it: one naming nobody admits nobody
+    let Some(obj) = pr.obj().filter(|_| pr.seat_kind() == SeatKind::Proposal) else {
+        return Err(Refusal::ProposalUnresolved);
+    };
+    if pr.to() != core::slice::from_ref(k) {
+        return Err(Refusal::AcceptanceMismatch);
+    }
+    if widening.is_some_and(|w| w.obj().as_ref() != Some(&obj) || (w.role().is_some() && w.role() != pr.role())) {
+        return Err(Refusal::AcceptanceMismatch);
+    }
+    // the key's replies to the proposal: a decline is terminal, and both replies are contested
+    let replied = |kind: SeatKind| {
+        rows.iter().any(|&q| g.row(q).seat_kind() == kind && g.row(q).signer() == k && g.row(q).answers() == Some(pid))
+    };
+    if replied(SeatKind::Decline) {
+        return Err(Refusal::ReplyConflict);
+    }
+    // (2): not withdrawn by its emitter (the ordinary `withdraws`), and (3), (4): the widening before its end
+    if rows.iter().any(|&q| {
+        let q = g.row(q);
+        q.seat_kind() == SeatKind::Withdraw && q.target() == Some(pid) && q.signer() == pr.signer()
+    }) {
+        return Err(Refusal::ProposalExpired);
+    }
+    match (pr.expires(), widening) {
+        (None, _) => return Err(Refusal::ProposalExpired),
+        (Some(e), Some(w)) if !w.asserted().is_some_and(|t| t < e) => return Err(Refusal::ProposalExpired),
+        _ => {}
+    }
+    // the vouch: its emitter an active member at the head it names (Q11: that head, no instant), or a founder where
+    // the group counts its founders ([`counted_body`])
+    let anc: Vec<usize> = rows.iter().copied().filter(|&q| g.in_past(q, pi)).collect();
+    let pp = Past::new(g, pi, &anc);
+    let vouched = counted_body(&pp, law, spec, pr)
+        .is_some_and(|sc| members_at(&pp, law, spec, &obj, pr.head(), sc).contains(pr.signer()));
+    if !vouched {
+        return Err(Refusal::ProposalUnresolved);
+    }
+    // (5): the acceptance is unspent: no widening in the past already seated its key by it
+    let spent = rows.iter().any(|&q| {
+        let q = g.row(q);
+        widening.is_none_or(|w| q.id() != w.id())
+            && q.seat_kind() == SeatKind::Offer
+            && q.conf() == Some(Conf::Group)
+            && q.obj().as_ref() == Some(&obj)
+            && q.to().contains(k)
+            && q.names().contains(a.id())
+    });
+    if spent {
+        return Err(Refusal::AcceptanceUnresolved);
+    }
+    Ok(())
+}
+
+/// Whether the acceptance `acceptance` could admit its key `signer` into the group its proposal names, over the
+/// concluded rows `c` (CC 3.1.3.2 Admission (1), (2) and (5), and the vouch): the door's question before a widening is
+/// signed, with the text's tokens ([`Refusal::token`]). `Err(Refusal::AcceptanceUnresolved)` also where the acceptance
+/// is not held or concluded. The widening's own instant against the proposal's `expires_at` ((3), (4)) is read by the
+/// seat rule over the widening itself ([`seat_rule`]).
+pub fn widening_enabled<R: SeatRow, S: CutSpec<R>>(
+    c: &Concluded<'_, R>,
+    law: &SeatLaw,
+    spec: &S,
+    acceptance: &R::Id,
+    signer: &R::Key,
+) -> Result<(), Refusal> {
+    let Some(ai) = c.g.idx(acceptance).filter(|&i| c.concluded(i)) else { return Err(Refusal::AcceptanceUnresolved) };
+    admission(&c.g, c.cs(), law, spec, signer, c.g.row(ai), None)
+}
+
+/// The seat rule's widening arm: counted offer `r` of the member or agent seat over a community or a family seats each
+/// key of [`SeatRow::to`] not active in the group at the heads it names only through an admitted acceptance of that key
+/// ([`admission`]). A role change of an active member, a merge, a landed window, a recovery widening and a node's or
+/// a founder's seat (infrastructure) are no widening.
+fn admission_stands<R: SeatRow, S: CutSpec<R>>(
+    p: &Past<'_, '_, R>,
+    law: &SeatLaw,
+    spec: &S,
+    r: &R,
+    obj: &ObjOf<R>,
+    cache: &MembersAt<R>,
+) -> bool {
+    let get = |i: &R::Id| p.get(i);
+    let widening = matches!(
+        act_of(law, &get, r),
+        Some((Act::Admit, ScopeClass::Member | ScopeClass::Agent, CommunityKind::Community | CommunityKind::Family))
+    );
+    if !widening || r.merge() || r.landing().is_some() || r.bundle().is_some() {
+        return true;
+    }
+    r.to().iter().all(|k| {
+        let active = ["member", AGENT]
+            .into_iter()
+            .any(|sc| members_at_with(p, law, spec, obj, r.head(), sc, Some(cache)).contains(k));
+        active
+            || r.names().iter().filter_map(|n| p.get(n)).any(|a| {
+                a.seat_kind() == SeatKind::Accept
+                    && admission(p.graph(), p.ancestors(), law, spec, k, a, Some(r)).is_ok()
+            })
+    })
+}
+
+/// A key an owner binding may name as owner (CC 3.2, "Who owns a key": the owner is an adult): it has a concluded
+/// `user` registration in `p` ([`SeatRow::user_registration`]; a set holding `accord_holder` beside `user` counts, one
+/// of `accord_holder` alone does not), and is not itself steward-bound, which here is: no concluded owner offer of its
+/// own over itself naming another key as owner, not withdrawn. A minor band on record (the text counts a binding
+/// whose owner a row places in a minor band for nothing) is not read; an owner with no band counts (a limit).
+fn owner_is_person<R: SeatRow>(p: &Past<'_, '_, R>, owner: &R::Key) -> bool {
+    let o: ObjOf<R> = Obj::Key(owner.clone());
+    let registered = p.rows().any(|q| {
+        q.seat_kind() == SeatKind::Offer
+            && q.scope().is_some_and(|s| s.as_ref() == "registered")
+            && q.user_registration()
+            && q.obj().as_ref() == Some(&o)
+    });
+    let bound = p.rows().any(|q| {
+        q.seat_kind() == SeatKind::Offer
+            && q.scope().is_some_and(|s| s.as_ref() == "owner")
+            && q.obj().as_ref() == Some(&o)
+            && q.signer() == owner
+            && !q.to().is_empty()
+            && !q.to().contains(owner)
+            && !p.rows().any(|w| w.seat_kind() == SeatKind::Withdraw && w.target() == Some(q.id()))
+    });
+    registered && !bound
 }
 
 /// An infrastructure room's liveness (CC 3.2, "Live and stalled"), as [`infra_live`] reads it.
@@ -8053,6 +8382,14 @@ fn seat_rule_with<R: SeatRow, S: CutSpec<R>>(
                     if !is_offer && founding_many(&by, &obj) {
                         return false; // among several founding keys, ending a seat takes the count
                     }
+                    // an owner is a person (CC 3.2 "Who owns a key"): an owner binding concludes only where its
+                    // owner key has a concluded `user` registration in the row's past
+                    if is_offer
+                        && r.scope().is_some_and(|s| s.as_ref() == "owner")
+                        && !r.to().iter().all(|o| owner_is_person(p, o))
+                    {
+                        return false;
+                    }
                     own_keys(&by, &obj).contains(r.signer())
                 }
                 // the seat a root grant gives: its key, its room, its duty, while the grant resolves here
@@ -8104,6 +8441,8 @@ fn seat_rule_with<R: SeatRow, S: CutSpec<R>>(
                     // lone removal, a self-admission, a lift and an election's seating included
                     let ok = if newer_head_in_past_v(p, law, &obj, r.head(), &signers(r), &cache.current_void()) {
                         false
+                    } else if is_offer && !admission_stands(p, law, spec, r, &obj, cache) {
+                        false // CC 3.1.3.2 Admission: a key not active is seated only through its admitted acceptance
                     } else if !is_offer && lone_removal(r, p, law, spec, Some(cache)) {
                         true // CC 4.5.13: a moderator, an agent's key
                     } else if affiliation_removal(law, &|i: &R::Id| by.get(i).copied(), r) {
@@ -8133,6 +8472,7 @@ fn seat_rule_with<R: SeatRow, S: CutSpec<R>>(
             None => true,
             Some(o) => by.get(o).is_some_and(|o| o.to().contains(r.signer())),
         },
+        SeatKind::Withdraw if r.target().is_none() && r.resigns() => resignation_concludes(p, law, spec, &by, r, cache),
         SeatKind::Withdraw => match r.target().and_then(|t| by.get(t)) {
             Some(t) => {
                 if !(signed_by(*t, r.signer()) || (t.seat_kind() == SeatKind::Offer && t.to().contains(r.signer()))) {

@@ -324,6 +324,8 @@ pub struct TRow {
     pub admission_quorum_basis: Option<String>,
     pub counted: Option<String>,
     pub of: Option<String>,
+    /// A membership acceptance's or decline's proposal (`refs.answers`).
+    pub answers: Option<String>,
     pub target: Option<String>,
     pub content: Option<String>,
     pub cites: Vec<String>,
@@ -447,6 +449,7 @@ impl TRow {
             admission_quorum_basis: opt(&m, "admission_quorum_basis"),
             counted: opt(&m, "counted"),
             of: opt(&m, "of"),
+            answers: opt(&m, "answers"),
             target: if m.get("target").is_some_and(|t| matches!(t, J::Str(_))) { opt(&m, "target") } else { None },
             content: opt(&m, "content"),
             cites: strs(&m, "cites"),
@@ -517,6 +520,7 @@ impl SeatRow for TRow {
             "accord:lifecycle:confirmed" => SeatKind::HaltConfirmed,
             "ack" => SeatKind::Ack,
             "election_open" => SeatKind::ElectionOpen,
+            "proposal" => SeatKind::Proposal,
             // an objection in a window is presented as a voice for the row it answers (seat::lift_voices)
             "answer" if self.says.as_deref() == Some("object") => SeatKind::Cosign,
             _ => SeatKind::Other,
@@ -595,6 +599,22 @@ impl SeatRow for TRow {
     }
     fn agent_registration(&self) -> bool {
         self.identity.iter().any(|i| i == "agent")
+    }
+    // `user` among the identity types: {user, accord_holder} qualifies, {accord_holder} alone does not (Q17)
+    fn user_registration(&self) -> bool {
+        self.identity.iter().any(|i| i == "user")
+    }
+    fn answers(&self) -> Option<&String> {
+        self.answers.as_ref()
+    }
+    fn expires(&self) -> Option<i64> {
+        self.fi("expires_at")
+    }
+    fn asserted(&self) -> Option<i64> {
+        self.fi("asserted_at")
+    }
+    fn resigns(&self) -> bool {
+        self.kind == "withdraw" && self.target.is_none() && self.m.get("resigns").is_some_and(|x| matches!(x, J::Bool(true)))
     }
     fn edge_body(&self) -> Option<Obj<String, String>> {
         match self.kind.as_str() {
