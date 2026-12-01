@@ -120,7 +120,8 @@ pub fn held_here<'a, C: CustodyRow>(
 ) -> Option<&'a C::Id> {
     let at = |c: &C| c.digest() == digest && c.scope() == scope && c.room() == room;
     let ended = |h: &C| {
-        rows.iter().any(|n| !n.here() && !n.withdrawn() && at(n) && n.holder() == h.holder() && n.instant() >= h.instant())
+        rows.iter()
+            .any(|n| !n.here() && !n.withdrawn() && at(n) && n.holder() == h.holder() && n.instant() >= h.instant())
     };
     rows.iter()
         .copied()
@@ -176,7 +177,7 @@ impl Refusal {
             Refusal::UnsolicitedBlob => "unsolicited_blob",
             Refusal::BytesNotHeld => "bytes_not_held",
             Refusal::SenderNoReceipt => "sender_no_receipt",
-            Refusal::Route(w) => *w,
+            Refusal::Route(w) => w,
             Refusal::Plane(planes::Refusal::TooLarge) => "too_large",
             Refusal::Plane(planes::Refusal::ShapedFrameLimit) => "shaped_frame_limit",
         }
@@ -223,7 +224,8 @@ fn ruled<'a, R: FileRow>(
 ) -> Option<Ruled<'a, R>> {
     let mut rows: Vec<&'a R> = files.iter().copied().filter(|f| f.digest() == digest).collect();
     rows.sort_by(|a, b| a.id().cmp(b.id()));
-    let answers: Vec<(&'a R, Route<R::Id>)> = rows.into_iter().map(|f| (f, copy::route(f, party, link, rd).0)).collect();
+    let answers: Vec<(&'a R, Route<R::Id>)> =
+        rows.into_iter().map(|f| (f, copy::route(f, party, link, rd).0)).collect();
     if let Some((f, _)) = answers.iter().find(|(_, r)| want(r)) {
         return Some(Ruled::On(*f));
     }

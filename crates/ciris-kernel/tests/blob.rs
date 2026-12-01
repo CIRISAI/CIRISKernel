@@ -177,7 +177,10 @@ fn the_gates_of_a_blob() {
                 o.obj()
                     .iter()
                     .map(|(k, v)| {
-                        (k.clone(), v.arr().iter().map(|p| (p.arr()[0].s().to_string(), p.arr()[1].i() as u8)).collect())
+                        (
+                            k.clone(),
+                            v.arr().iter().map(|p| (p.arr()[0].s().to_string(), p.arr()[1].i() as u8)).collect(),
+                        )
                     })
                     .collect()
             })
@@ -225,7 +228,16 @@ fn the_gates_of_a_blob() {
         let link = link_of(case.at("link"));
         let got = if case.at("side").s() == "offer" {
             let peer = case.at("peer").s().to_string();
-            may_offer(files.as_slice(), custody.as_slice(), &peer, &holding, &digest, &link, case.at("bytes_held").b(), &rd)
+            may_offer(
+                files.as_slice(),
+                custody.as_slice(),
+                &peer,
+                &holding,
+                &digest,
+                &link,
+                case.at("bytes_held").b(),
+                &rd,
+            )
         } else {
             may_receive(files.as_slice(), custody.as_slice(), &holding, &digest, &link, &rd)
         };
