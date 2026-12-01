@@ -1841,10 +1841,10 @@ where
     ///
     /// `rebinds` are the seat's `transport:canonical_rebind` rows as `(id, refs.head, signers)`. A re-bind is in play
     /// where it counted at its head ([`Root::rebind_counts`]) and stands (no later bundle on
-    /// the line names new keys for the seat, `renames`, or drops the seat). Among those, the newest is the one with
-    /// every other in its past (`past`). Concurrent ones are contested (CC 2.7.7 rule 2: both count or neither);
-    /// what stays in force is what was in force before the pair: an earlier re-bind in play, or else the cited
-    /// binding, whichever was last. A later re-bind naming both decides (rule 3). `seat` is the seat's node key.
+    /// the line names new keys for the seat, `renames`, or drops the seat). Among those, the newest is the single one with
+    /// every other in its past (`past`). Otherwise the in-play re-binds are contested (CC 2.7.7 rule 2: both count or
+    /// neither), a chain with a concurrent re-bind included; what stays in force is what stood before the contest: the
+    /// latest re-bind that every in-play re-bind has in its past, or else the cited binding. A later re-bind naming both decides (rule 3). `seat` is the seat's node key.
     ///
     /// `renames(bundle)` is persist's reading, presented like `RouteRow::genesis_pair`: byte equality of two public
     /// key fields in decoded payloads, the bundle's transit and onion-hop keys for the seat against those of the route
@@ -1886,17 +1886,18 @@ where
             }
             behind.push(row);
         }
-        let mut rest: Vec<usize> = (0..n).collect();
-        while !rest.is_empty() {
-            let top: Vec<usize> =
-                rest.iter().copied().filter(|&r| !rest.iter().any(|&o| o != r && behind[r][o])).collect();
-            if let [only] = top[..] {
-                return Ok(Pin::Rebind(play[only].clone()));
-            }
-            if top.is_empty() {
-                break;
-            }
-            rest.retain(|r| !top.contains(r));
+        // The winner: the one in-play re-bind that every other has in its past (Q19). Else what stood before every
+        // contested one: the latest re-bind that every other in play has in its past. Else the cited binding.
+        let all_after = |c: usize| (0..n).all(|o| o == c || behind[c][o]);
+        let all_before = |c: usize| (0..n).all(|o| o == c || behind[o][c]);
+        if let Some(w) = (0..n).find(|&c| all_before(c)) {
+            return Ok(Pin::Rebind(play[w].clone()));
+        }
+        let before: Vec<usize> = (0..n).filter(|&c| all_after(c)).collect();
+        let latest: Vec<usize> =
+            before.iter().copied().filter(|&c| !before.iter().any(|&o| o != c && behind[c][o])).collect();
+        if let [only] = latest[..] {
+            return Ok(Pin::Rebind(play[only].clone()));
         }
         Ok(Pin::Cited(cited.clone()))
     }

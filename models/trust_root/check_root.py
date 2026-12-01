@@ -1417,6 +1417,16 @@ REBIND_CASES = [
     ("a re-bind with both contested ones in its past decides (Q19)", LIN, L1,
      [("r1", "b1", H123), ("r2", "b1", H123), ("r3", "b1", H123)], {("r1", "r3"): True, ("r2", "r3"): True}, (),
      ("rebind", "r3")),
+    ("a partly contested chain (r1 before r3, r2 concurrent with both): the cited binding, not r1 (Q19)", LIN, L1,
+     [("r1", "b1", H123), ("r2", "b1", H123), ("r3", "b1", H123)], {("r1", "r3"): True}, (), ("cited", "cb")),
+    ("the same, rows in the other order", LIN, L1,
+     [("r3", "b1", H123), ("r2", "b1", H123), ("r1", "b1", H123)], {("r1", "r3"): True}, (), ("cited", "cb")),
+    ("a partly contested chain after an earlier re-bind: the earlier one stands (Q19)", LIN, L1,
+     [("r0", "b0", H123), ("r1", "b1", H123), ("r2", "b1", H123), ("r3", "b1", H123)],
+     {("r0", "r1"): True, ("r0", "r2"): True, ("r0", "r3"): True, ("r1", "r3"): True}, (), ("rebind", "r0")),
+    ("the same, rows in the other order", LIN, L1,
+     [("r3", "b1", H123), ("r2", "b1", H123), ("r1", "b1", H123), ("r0", "b0", H123)],
+     {("r0", "r1"): True, ("r0", "r2"): True, ("r0", "r3"): True, ("r1", "r3"): True}, (), ("rebind", "r0")),
     ("the past cannot tell: wait for the row", LIN, L1, [("r1", "b1", H123), ("r2", "b1", H123)],
      {("r1", "r2"): ("need", "r9")}, (), ("wait", "r9")),
     ("a re-bind's bundle not held: wait for it", LIN, L1, [("r1", "bz", H123)], {}, (), ("wait", "bz")),
@@ -1431,7 +1441,7 @@ REBIND_CASES = [
 REBIND_CASES = [(n, resign(bs), rd, rb, pa, rn, w) for n, bs, rd, rb, pa, rn, w in REBIND_CASES]
 
 REBIND_PLANTS = ("rebind_any_line", "rebind_kept_over_keys", "rebind_dropped_by_bundle", "rebind_contested_least",
-                 "rebind_contested_cited")
+                 "rebind_contested_cited", "rebind_old_loop")
 
 
 def _past_fn(table):
