@@ -717,14 +717,12 @@ fn room_answers<R: ContentRow, P: Past<R::Id>>(
     // the member's own keys are rule 1: the seat's member decides, not the caller's `same_author`
     let is_member = |_: &R::Key, b: &R::Key| (seat.member)(b);
     let who = Parties { same_author: &is_member, ..*named };
-    let nobody = |_: &R::Id, _: &R::Id| -> Result<bool, R::Id> { Ok(true) };
+    // rule 1 only (the member's own retraction of the member's own row): `admits` under `is_member` answers rule 1
+    // for any pair here, whatever the delegations in the past, so no past is read and no other rule is reached
     for w in content.iter().filter(|w| !cuts.any.contains(w.id())) {
         let Some((t, x)) = w.retracts().and_then(|t| by.get_key_value(t)) else { continue };
-        if !(seat.member)(x.signer()) {
-            continue;
-        }
-        if let Ok(a) = withdraws::admits(&AsWithdraw(*w), &AsWithdraw(*x), &nobody, &who) {
-            note(&mut retracted, *t, a.rule);
+        if (seat.member)(x.signer()) {
+            note(&mut retracted, *t, 1);
         }
     }
     // a party the row names retracts it to the same effect, by person: its key is one the target names or another

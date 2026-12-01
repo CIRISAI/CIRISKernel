@@ -108,7 +108,7 @@ fn link_of(j: &J) -> LinkFacts<String> {
         shaping: match j.at("shaping").s() {
             "none" => LinkShaping::None,
             "offering" => LinkShaping::Offering,
-            "shaped_only" => LinkShaping::ShapedOnly,
+            "shaped_only" => LinkShaping::ShapedOnly { frame_limit: j.at("frame_limit").i() as u64 },
             other => panic!("shaping {other}"),
         },
         wants: if j.at("wants").s() == "bytes" { Want::Bytes } else { Want::Row },
@@ -161,7 +161,11 @@ fn what_a_node_does_with_a_row() {
         };
         let person = PersonsOf { voice: &voice, keys: &keys_of };
         let history = |_: &String| None;
-        let head = |room: &String, _: &String| at_head.get(room).cloned().unwrap_or_default();
+        let head_wait = strmap(w.get("at_head_wait"));
+        let head = |room: &String, _: &String| match head_wait.get(room) {
+            Some(x) => Err(Wait(x.clone())),
+            None => Ok(at_head.get(room).cloned().unwrap_or_default()),
+        };
         let joins = Joins { history: &history, at_head: &head };
         let owner_of = |k: &String| owners.get(k).cloned();
         let wd = |i: &String| match (withdrawn.get(i), withdraw_wait.get(i)) {
@@ -170,6 +174,12 @@ fn what_a_node_does_with_a_row() {
             (None, None) => Ok(None),
         };
         let td = |i: &String| -> Vec<String> { taken.get(i).map(|s| s.iter().cloned().collect()).unwrap_or_default() };
+        let unsettled = set(w.get("unsettled"));
+        let settle_wait = strmap(w.get("settle_wait"));
+        let ts = |i: &String| match (settle_wait.get(i), unsettled.contains(i)) {
+            (Some(x), _) => Err(Wait(x.clone())),
+            (None, u) => Ok(!u),
+        };
         let lp = |i: &String| lapsed.contains(i);
         let lk = |r: &CRow| lacks.get(&r.id).map(|x| Wait(x.clone()));
         let tr = |k: &String| trusted.contains(k);
@@ -191,6 +201,7 @@ fn what_a_node_does_with_a_row() {
             owner_of: &owner_of,
             withdrawn: &wd,
             taken_down: &td,
+            takedown_settled: &ts,
             lapsed: &lp,
             lacks: &lk,
             trusted: &tr,
@@ -355,7 +366,7 @@ fn a_withdrawal_in_force() {
     let delegate = |f: &String, s: &String| (f == "a" && s == "z").then(|| "d".to_string());
     let no_row = |_: &String, _: &String| -> Option<String> { None };
     let kept = |_: &String| false;
-    let no_owner = |_: &String, _: &String| -> Option<(String, String)> { None };
+    let no_owner = |_: &String, _: &String| -> Option<(String, std::collections::BTreeSet<String>)> { None };
     let who = Parties {
         not_affiliation: &no,
         same_person: &none,
@@ -391,5 +402,68 @@ fn a_withdrawal_in_force() {
     check("a delegation the past cannot place", withdrawn_by(&plain, &delegated, &in_past, &who), Err("d"));
     check("an admitted withdrawal wins over a wait", withdrawn_by(&cosigned, &quorum, &in_past, &who), both);
     report("a withdrawal in force against a row (copy::withdrawn_by, hand-written cases)", n, bad);
+    assert_eq!(bad, 0);
+}
+
+/// `withdrawn_by` as a fold of each withdrawal's own admission (check_copy.py, `withdrawn_by`): every list of up to
+/// three withdrawals, each admitted, not admitted or waiting on a delegation row, for a plain target and a cosigned
+/// one; the withdrawals are rows whose `admits` answer is what the case states
+#[test]
+fn a_withdrawal_in_force_over_every_list() {
+    let fx = fixture("copy.json");
+    let (mut n, mut bad) = (0usize, 0usize);
+    let in_past = |d: &String, _: &String| -> Result<bool, String> { Err(d.clone()) };
+    let no = |_: &String| false;
+    let none = |_: &String, _: &String| false;
+    let author = |t: &String, s: &String| t == s;
+    // a signer `z<n>` is a delegate of the author whose delegation row `d<n>` the past cannot place
+    let delegate = |f: &String, s: &String| (f == "a" && s.starts_with('z')).then(|| format!("d{}", &s[1..]));
+    let no_row = |_: &String, _: &String| -> Option<String> { None };
+    let kept = |_: &String| false;
+    let no_owner = |_: &String, _: &String| -> Option<(String, String)> { None };
+    let who = Parties {
+        not_affiliation: &no,
+        same_person: &none,
+        same_author: &author,
+        proxy_live: &no_row,
+        delegate_live: &delegate,
+        competing: &no,
+        kept: &kept,
+        owner_recovery: &no_row,
+        owner_at_head: &no_owner,
+    };
+    for case in fx.at("withdrawn_by").arr() {
+        let cosigned = case.at("target").s() == "cosigned";
+        let target = wrow("t", "a", cosigned, false);
+        let ws: Vec<WRow> = case
+            .at("ws")
+            .arr()
+            .iter()
+            .map(|w| {
+                let (id, o) = (w.arr()[0].s(), w.arr()[1].arr());
+                match (o[0].s(), cosigned) {
+                    ("adm", true) => wrow(id, "q", false, true),
+                    ("adm", false) => wrow(id, "a", false, false),
+                    ("wait", _) => wrow(id, &format!("z{}", &o[1].s()[1..]), false, false),
+                    _ => wrow(id, "q", false, false),
+                }
+            })
+            .collect();
+        let got = withdrawn_by(&target, &ws, &in_past, &who);
+        let want = case.at("want");
+        let want: Result<Option<Gone<String>>, Wait<String>> = match want.at("k").s() {
+            "gone" => Ok(Some(Gone {
+                by: want.at("by").arr().iter().map(|p| (p.arr()[0].s().to_string(), p.arr()[1].i() as u8)).collect(),
+            })),
+            "wait" => Err(Wait(want.at("x").s().to_string())),
+            _ => Ok(None),
+        };
+        n += 1;
+        if got != want {
+            bad += 1;
+            eprintln!("  {}: got {got:?}, want {want:?}", case.at("ws"));
+        }
+    }
+    report("a withdrawal in force over every list (check_copy.py, withdrawn_by)", n, bad);
     assert_eq!(bad, 0);
 }

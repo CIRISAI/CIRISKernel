@@ -470,7 +470,7 @@ def may_send(S, node, peer, row_class, at_row=None, now=None, kv=None):
     if "steward_bound_unread" not in MUT and any(not covers(g["classes"], row_class) for g in sg):
         return None
     own = _own_send(S, node, peer, row_class, at_row, now, kv)
-    return own or next((g["id"] for g in sg if covers(g["classes"], row_class)), None)
+    return own or min((g["id"] for g in sg if covers(g["classes"], row_class)), default=None)
 
 
 def _own_send(S, node, peer, row_class, at_row=None, now=None, kv=None):
@@ -482,10 +482,18 @@ def _own_send(S, node, peer, row_class, at_row=None, now=None, kv=None):
 
 
 def replication_set(S, node, addressed, at_row=None, now=None, kv=None):
-    """Edge's fan-out: the operator-addressed peers that are in the consent peer set of a principal of the node."""
-    ps = frozenset(g["peer"] for p in principals(S, node, at_row) for g in grants_in_force(S, p, at_row, now, kv)
-                   if for_node(g, p, node))
+    """Edge's fan-out: the operator-addressed peers to which SOME class moves from the node, by may_send's fold (F10:
+    one steward bound for both; the entries of the grants to the peer are the candidate classes, since of nested
+    prefixes the deepest entry is covered wherever any class is). A peer whose grants share no class with a steward's
+    bound is out."""
+    holders = set(principals(S, node, at_row))
     s = steward(S, node, at_row)
     if s is not None:
-        ps |= frozenset(g["peer"] for g in grants_in_force(S, s, at_row, now, kv) if g.get("for_key") == node)
-    return frozenset(addressed) & ps
+        holders.add(s)
+    out = set()
+    for peer in addressed:
+        classes = {e for h in holders for g in grants_in_force(S, h, at_row, now, kv) if g["peer"] == peer
+                   for e in g["classes"]}
+        if any(may_send(S, node, peer, cl, at_row, now, kv) is not None for cl in classes):
+            out.add(peer)
+    return frozenset(out)

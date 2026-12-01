@@ -191,6 +191,11 @@ fn ask(c: &Concluded<'_, CRow>, a: &J, rd: &dyn Reading<String, String>) -> J {
         "peers" => {
             J::Arr(consent::peer_set(c, &s("principal"), at.as_ref(), now, rd).into_iter().map(J::Str).collect())
         }
+        "repl" => {
+            let addressed = a.at("addressed").str_set();
+            let set = consent::replication_set(c, &s("node"), &addressed, at.as_ref(), now, rd);
+            J::Arr(set.into_iter().map(J::Str).collect())
+        }
         "bilateral" => J::Bool(consent::bilateral(c, &s("a"), &s("b"), at.as_ref(), now, rd)),
         "force" => J::Bool(consent::in_force(c, &s("grant"), at.as_ref(), now, rd)),
         k => panic!("ask {k}"),

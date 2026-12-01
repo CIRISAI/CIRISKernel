@@ -9,6 +9,7 @@ use ciris_kernel::audience::{
     place_occurrence_in, seats_of, Audience, AudienceRow, FamilyMatch, FamilyPlacement, Follows, History, Joins,
     KeyRoom, OccurrenceOwner, OccurrencePlaced, PersonsOf, Placed, Placement, SeatAct, FAMILIES, FAMILY_MODEL_SHA256,
 };
+use ciris_kernel::Wait;
 use common::*;
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -142,7 +143,7 @@ fn s(x: &str) -> J {
 }
 
 // an answer in the fixture's form
-fn enc(a: &Placed<String>) -> J {
+fn enc(a: &Placed<String, String>) -> J {
     match a {
         Placed::Placed(p, Audience::Everyone) => J::Arr(vec![s("placed"), s(p.word()), s("everyone")]),
         Placed::Placed(p, Audience::Keys(ks)) => {
@@ -150,6 +151,7 @@ fn enc(a: &Placed<String>) -> J {
         }
         Placed::Refused(r) => J::Arr(vec![s("refused"), s(r.as_str())]),
         Placed::Undecided(f) => J::Arr(vec![s("undecided"), s(f)]),
+        Placed::Wait(w) => J::Arr(vec![s("wait"), s(&w.0)]),
     }
 }
 
@@ -214,7 +216,7 @@ fn every_family_in_every_scope() {
         };
         n += 1;
         // the generated rows: no member changes, so the members at a row's head are the roster
-        let none = Joins { history: &|_| None, at_head: &|rm, _| ro(rm) };
+        let none = Joins { history: &|_| None, at_head: &|rm, _| Ok(ro(rm)) };
         let got = enc(&place(&r, &ro, &pe, &none));
         if &got != g.at("answer") {
             bad += 1;
@@ -250,7 +252,9 @@ fn case_table() {
             .map(|h| h.obj().iter().map(|(k, v)| (k.clone(), v.str_set())).collect())
             .unwrap_or_default();
         // a case that states none: no member changed, the roster
-        let ah = |rm: &String, i: &String| heads.get(i).cloned().unwrap_or_else(|| ro(rm));
+        let ah = |rm: &String, i: &String| -> Result<BTreeSet<String>, Wait<String>> {
+            Ok(heads.get(i).cloned().unwrap_or_else(|| ro(rm)))
+        };
         let joins = Joins { history: &hi, at_head: &ah };
         let refs: Vec<&ARow> = rows.iter().collect();
         let rev: Vec<&ARow> = rows.iter().rev().collect();
@@ -274,7 +278,7 @@ fn case_table() {
 #[test]
 fn bundle_is_commons() {
     let fx = fixture("audience.json");
-    let got = enc(&bundle_placed::<String>());
+    let got = enc(&bundle_placed::<String, String>());
     assert_eq!(&got, fx.at("bundle"), "a genesis bundle's placement");
     report("a genesis bundle's placement (audience.py)", 1, 0);
 }
@@ -291,7 +295,7 @@ fn occurrence_follows_bindings() {
         |p: &String| person.1.get(p).cloned().unwrap_or_else(|| [p.clone()].into()),
     );
     let pe = PersonsOf { voice: &vo, keys: &pk };
-    let joins = Joins { history: &|_| None, at_head: &|rm, _| ro(rm) };
+    let joins = Joins { history: &|_| None, at_head: &|rm, _| Ok(ro(rm)) };
     let occ = fx.at("occurrence");
     // the node keys each key owns, as the caller gives them from seat::nodes_of
     let owned: BTreeMap<String, BTreeSet<String>> =
@@ -425,7 +429,7 @@ fn history_on_join_words() {
             binding_owner: None,
         };
         let hi = |_: &String| rec.as_deref().and_then(History::from_word);
-        let got = history_of(&r, &Joins { history: &hi, at_head: &|_, _| BTreeSet::new() });
+        let got = history_of(&r, &Joins { history: &hi, at_head: &|_, _| Ok(BTreeSet::new()) });
         let want = History::from_word(h.at("answer").s()).expect("a word");
         n += 1;
         if got != want {
@@ -457,7 +461,7 @@ fn seats_derived() {
 }
 
 // an answer from the fixture's form
-fn dec(j: &J) -> Placed<String> {
+fn dec(j: &J) -> Placed<String, String> {
     let a = j.arr();
     match a[0].s() {
         "placed" => {
@@ -555,7 +559,7 @@ fn undecided_path() {
         })
         .collect();
     let table: &'static [(&'static str, FamilyPlacement)] = Box::leak(table.into_boxed_slice());
-    let joins = Joins { history: &|_| None, at_head: &|rm, _| ro(rm) };
+    let joins = Joins { history: &|_| None, at_head: &|rm, _| Ok(ro(rm)) };
     let (mut n, mut bad) = (0, 0);
     for c in u.at("cases").arr() {
         let scope = c.at("scope").s().to_string();
@@ -643,7 +647,9 @@ fn persons_from_the_seat_model() {
             .map(|h| h.obj().iter().map(|(k, v)| (k.clone(), v.s().to_string())).collect())
             .unwrap_or_default();
         let hi = |room: &String| history.get(room).and_then(|v| History::from_word(v));
-        let ah = |rm: &String, i: &String| heads.get(i).cloned().unwrap_or_else(|| ro(rm));
+        let ah = |rm: &String, i: &String| -> Result<BTreeSet<String>, Wait<String>> {
+            Ok(heads.get(i).cloned().unwrap_or_else(|| ro(rm)))
+        };
         let got = audiences(&list, &ro, &pe, &Joins { history: &hi, at_head: &ah });
         for (i, want) in case.at("answers").obj() {
             n += 1;
@@ -655,4 +661,40 @@ fn persons_from_the_seat_model() {
     }
     report("audience over the seat model's own persons (seat::Persons, person_keys)", n, bad);
     assert_eq!(bad, 0);
+}
+
+/// A head whose members cannot be read waits; it is never refused and never placed on a guess (F6, 0.6).
+#[test]
+fn a_missing_head_waits() {
+    let row = ARow {
+        id: "m".into(),
+        family: "chat:message".into(),
+        scope: "community".into(),
+        room: Some("room".into()),
+        signer: "a".into(),
+        named: vec!["b".into()],
+        names: vec![],
+        concluded: true,
+        seat: None,
+        obj: None,
+        to: vec![],
+        history: None,
+        evidence: None,
+        stream: None,
+        cites: vec![],
+        purpose: None,
+        key_room: None,
+        bundle_cited: false,
+        binding_owner: None,
+    };
+    let ro = |_: &String| -> BTreeSet<String> { ["a".to_string(), "b".to_string()].into() };
+    let vo = |k: &String| Some(k.clone());
+    let pk = |p: &String| -> BTreeSet<String> { [p.clone()].into() };
+    let pe = PersonsOf { voice: &vo, keys: &pk };
+    let lost = |_: &String, _: &String| -> Result<BTreeSet<String>, Wait<String>> { Err(Wait("head".to_string())) };
+    let held = |_: &String, _: &String| -> Result<BTreeSet<String>, Wait<String>> { Ok(ro(&String::new())) };
+    let waits = place(&row, &ro, &pe, &Joins { history: &|_| None, at_head: &lost });
+    let placed = place(&row, &ro, &pe, &Joins { history: &|_| None, at_head: &held });
+    let ok = waits == Placed::Wait(Wait("head".to_string())) && matches!(placed, Placed::Placed(..));
+    assert!(ok, "waits {waits:?}, placed {placed:?}");
 }

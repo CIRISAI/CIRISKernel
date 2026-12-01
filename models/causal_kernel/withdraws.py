@@ -23,14 +23,14 @@ A withdrawal `w` of a target `t`, over the caller's readings (`W`, a dict; every
                   the author or the author's delegate)
     past          {(delegation id, w id): bool}: whether the delegation row is in w's past; absent: the past cannot
                   tell, and the answer waits on that delegation row
-    owner_at_head {(head id, agent key): (owner key, binding row id)}: THE OWNER ARM's reading, CC 2.4.1.1 RULE 5 (Eric's
+    owner_at_head {(head id, agent key): (owner key, set of binding row ids)}: THE OWNER ARM's reading, CC 2.4.1.1 RULE 5 (Eric's
                   ruling 2026-12-01; rc23), the caller's, read over the HEAD's concluded past (seat.live_binding_at-style, not
-                  now): the agent key's one live owner there and its binding row, only where the owner is the only granter
+                  now): the agent key's one live owner there and EVERY binding row of it (seat.live_binding_at, the owner's several live rows, none picked), only where the owner is the only granter
                   in force; absent for no live binding, two distinct owners, or several granters. A withdrawal `w` (with
                   `head`, its `refs.head`) of a target `t` signed by an `agent` key (`agent` on the target: the caller's
-                  registered_agents reading; a node's rows are never reached) is admitted as rule 5 where the head names that
-                  binding (`head == binding id`), the owner is w's signer, and the binding is in t's own past
-                  (`past[(binding, t id)]`). One owner's act, no count; rule 0 keeps a cosigned row out; the kept list binds
+                  registered_agents reading; a node's rows are never reached) is admitted as rule 5 where the head is one of those
+                  bindings (`head in the set`), the owner is w's signer, and the head is in t's own past
+                  (`past[(head, t id)]`). One owner's act, no count; rule 0 keeps a cosigned row out; the kept list binds
                   it no more than it binds rule 1 (the text; not barred). No delegation of it under rule 4 (unruled)
 
 Rows: `row(id, signer, subjects=(), cosigned=False, quorum=False)`. `cosigned`: the target carries
@@ -39,7 +39,9 @@ Rows: `row(id, signer, subjects=(), cosigned=False, quorum=False)`. `cosigned`: 
 The answer, as a tuple:
     ("admitted", target id, rule)       the lowest rule that admits it (CC 2.4.1.1 SHOULD record which)
     ("kept",)                           only a rule the kept list bars would admit it
-    ("wait", row id)                    the past cannot tell where a delegation row stands to w, and nothing admits
+    ("wait", row id)                    the past cannot tell where a delegation row stands to w, and nothing admits;
+                                        the row named is the LEAST id among the rows the past cannot place (F11:
+                                        deterministic, whatever order the rules are read in)
     ("not_admitted",)                   `federation_withdraws_not_admitted`
 
 Takedown. A moderator never withdraws a member's content row: it issues a `takedown_notice` (CC 4.5.3, CC 4.5.5), a
@@ -113,7 +115,7 @@ def admits(w, t, W):
     """The answer for withdrawal w of target t, over the readings W."""
     rules = []                   # admitting rules, not barred by the kept list: (rule)
     barred = False
-    wait = None
+    pending = []                 # delegation rows the past cannot place: the answer waits on the LEAST (F11)
     s = w["signer"]
     kept = t["id"] in (W.get("kept") or ()) and "kept_unread" not in MUT
     if t["cosigned"] and "quorum_open" not in MUT:
@@ -137,16 +139,15 @@ def admits(w, t, W):
                 rules.append(2)
 
     def live(d):
-        """whether delegation row d counts: in w's past; a past that cannot tell waits (the first such row)"""
-        nonlocal wait
+        """whether delegation row d counts: in w's past; a past that cannot tell waits (on the least such row)"""
         if d is None:
             return False
         if "delegate_past_unread" in MUT:
             return True
         known = (W.get("past") or {}).get((d, w["id"]))
         if known is None:
-            if "wait_unread" not in MUT and wait is None:
-                wait = d
+            if "wait_unread" not in MUT:
+                pending.append(d)
             return False
         return known
 
@@ -181,11 +182,12 @@ def admits(w, t, W):
                     rules.append(4)
     oh = (W.get("owner_at_head") or {}).get((w.get("head"), t["signer"])) if "owner_arm_unread" not in MUT else None
     if oh is not None and (t["agent"] or "owner_node_reached" in MUT):
-        o, b = oh
-        if (o == s or "owner_signer_unread" in MUT) and (b == w["head"] or "owner_head_unnamed" in MUT):
+        o, bs = oh
+        b = w["head"]
+        if (o == s or "owner_signer_unread" in MUT) and (b in bs or "owner_head_unnamed" in MUT):
             known = True if "owner_past_unread" in MUT else (W.get("past") or {}).get((b, t["id"]))
             if known is None:
-                wait = wait or b
+                pending.append(b)
             elif known:
                 if kept and "owner_kept_bars" in MUT:
                     barred = True
@@ -195,8 +197,8 @@ def admits(w, t, W):
         return ("admitted", t["id"], max(rules) if "rule_highest" in MUT else min(rules))
     if barred:
         return ("kept",)
-    if wait is not None:
-        return ("wait", wait)
+    if pending:
+        return ("wait", min(pending))
     return ("not_admitted",)
 
 
