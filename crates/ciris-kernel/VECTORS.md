@@ -423,7 +423,10 @@ presents only the founding Offer (no `<label>#rec` row), and no answer names a s
   longer o1's") in that two-row form, with the model's answers over it equal to the one-row case's: owner(n1) = o2,
   nodes_of(o2) = [n1], nodes_of(o1) = [n2]. The one-row re-binding itself waits on CC.
 - Instants and revocations. Every row of a persons world carries a strictly later `asserted_at` than the row emitted
-  before it (a running clock, 1000 ms a step, in the causal order the case lists its rows). A key's self-ended
+  before it (a running clock, 1000 ms a step, in the causal order the case lists its rows), except that a device's
+  own `key:record` is emitted AFTER the `identity:occurrence` that admits the device and takes that occurrence's
+  instant (the device signs the occurrence, so its record must already cover that statement; at the record's
+  instant the door finds the key the person's). A key's self-ended
   `registered` unseat is a `key:revocation` whose `revoked_after` is its own `asserted_at`, after every row of its
   past: an end by PAST, as the model's unseat is. It must not omit `revoked_after`: on the wire an absent
   `revoked_after` is revoke-all (CC 2.4.1.1, "a claim signed by K is valid iff its `asserted_at` precedes
