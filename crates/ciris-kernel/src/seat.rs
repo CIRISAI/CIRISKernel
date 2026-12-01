@@ -8000,9 +8000,9 @@ fn owner_is_person<R: SeatRow>(law: &SeatLaw, rows: &[&R], owner: &R::Key) -> bo
             && q.signer() == owner
             && !q.to().is_empty()
             && !q.to().contains(owner)
-            && !rows
-                .iter()
-                .any(|&w| w.seat_kind() == SeatKind::Withdraw && w.target() == Some(q.id()) && withdrawal_admitted(q, w))
+            && !rows.iter().any(|&w| {
+                w.seat_kind() == SeatKind::Withdraw && w.target() == Some(q.id()) && withdrawal_admitted(q, w)
+            })
     });
     registered && !bound
 }
