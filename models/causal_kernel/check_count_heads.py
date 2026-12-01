@@ -574,10 +574,36 @@ CASES = [
      None, {"oB": T, "oC": T}, {"moderate": {"A", "C"}}, set()),
     (LO, "the same when B accepts only after A withdrew its offer: an acceptance of an ended offer is no standing offer "
          "(the duty seat is still two consents, CC 3.1.3.2; the member seat's now run through a proposal), so the lone "
-         "conferral on C concludes. Only the conclusions are asserted: the roster of the duty seat is not read here",
+         "conferral on C concludes. B holds nothing (CC 2.4.1.1: an act with the withdrawal in its own past does not "
+         "count): the roster is asserted",
      ROOM + [conf("oB", "B", ("aG",), joins=False), ST.withdraw("wB", "A", "oB", ("oB",)),
              ST.accept("acB", "B", "oB", ("wB",)), conf("oC", "C", ("oB",), ("wB", "acB"))],
-     None, {"oB": T, "oC": T}, {}, set()),
+     None, {"oB": T, "oC": T}, {"moderate": {"A", "C"}}, set()),
+    (LO, "withdraw then accept (the acceptance has the withdrawal in its own past): B does not hold moderate (CC 2.4.1.1)",
+     ROOM + [conf("oB", "B", ("aG",), joins=False), ST.withdraw("wB", "A", "oB", ("oB",)), ST.accept("acB", "B", "oB", ("wB",))],
+     None, {"oB": T}, {"moderate": {"A"}}, set()),
+    (LO, "accept then withdraw (the withdrawal has the acceptance in its past): unchanged, the acceptance counted where it was "
+         "made and B holds; whether the conferrer's later withdrawal ends a duty is the Constitution's open question",
+     ROOM + [conf("oB", "B", ("aG",), joins=False), ST.accept("acB", "B", "oB"), ST.withdraw("wB", "A", "oB", ("acB",))],
+     None, {"oB": T}, {"moderate": {"A", "B"}}, set()),
+    (LO, "withdraw and accept concurrent (neither in the other's past), A the lone conferrer: derived by the Constitution, "
+         "fail-closed: at the withdrawal's head B is no holder, so it is A's own, and B's seat does not stand from the join on",
+     ROOM + [conf("oB", "B", ("aG",), joins=False), ST.withdraw("wB", "A", "oB", ("oB",)), ST.accept("acB", "B", "oB")],
+     None, {"oB": T}, {"moderate": {"A"}}, set()),
+    (LO, "a single key's own offer of moderate (the lone holder's, conf self), accepted, and then withdrawn by A: the seat "
+         "ends (a single conferrer's withdrawal ends the relation alone; only a count's duty seat is exempt)",
+     ROOM + [ST.offer("s1", "A", "B", "moderate", OBJ, "self", ("aG",)), ST.accept("acB", "B", "s1"),
+             ST.withdraw("wA", "A", "s1", ("s1", "acB"))],
+     None, {"s1": T}, {"moderate": {"A"}}, set()),
+    (LO, "the same without the withdrawal: B holds",
+     ROOM + [ST.offer("s1", "A", "B", "moderate", OBJ, "self", ("aG",)), ST.accept("acB", "B", "s1")],
+     None, {"s1": T}, {"moderate": {"A", "B"}}, set()),
+    (LO, "B withdraws its own acceptance (the withdrawal names it): B's consent is ended and it does not hold",
+     ROOM + [conf("oB", "B", ("aG",), joins=False), ST.accept("acB", "B", "oB"), ST.withdraw("wB", "B", "acB", ("oB", "acB"))],
+     None, {"oB": T}, {"moderate": {"A"}}, set()),
+    (LO, "B withdraws the offer it accepted (B is a holder of that seat, so it lays its own seat down): B does not hold",
+     ROOM + [conf("oB", "B", ("aG",), joins=False), ST.accept("acB", "B", "oB"), ST.withdraw("wB", "B", "oB", ("oB", "acB"))],
+     None, {"oB": T}, {"moderate": {"A"}}, set()),
     (LO, "any duty: A's standing offer of `review` to B stops its lone conferral of `moderate` on C",
      ROOM + [conf("oB", "B", ("aG",), scope="review", joins=False), conf("oC", "C", ("oB",))], None, {"oB": T, "oC": F},
      {"moderate": {"A"}, "review": set()}, set()),
@@ -938,7 +964,8 @@ PLANTS = (("count_heads_unread", ST.MUT), ("all_heads_read", ST.MUT), ("head_any
           ("ends_at_heads_unread", ST.MUT), ("resign_exempt", ST.MUT), ("line_concurrent", CP.MUT), ("versions_concurrent", CP.MUT),
           ("cut_before_line", ST.MUT), ("line_void_unlisted", ST.MUT), ("acks_only", CP.MUT),
           ("line_not_sibling_safe", CP.MUT), ("election_exempt", ST.MUT), ("contested_unseats_only", ST.MUT), ("contested_takes_voice", ST.MUT),
-          ("acceptance_unread", ST.MUT), ("acceptance_ends_unread", ST.MUT),
+          ("acceptance_unread", ST.MUT), ("accept_after_withdraw_counts", ST.MUT),
+          ("concurrent_withdraw_unread", ST.MUT), ("duty_eq_any_conf", ST.MUT),
           ("lone_offer_unread", ST.MUT), ("lone_offer_same_scope", ST.MUT), ("fold_acceptance_unread", ST.MUT),
           ("heads_not_antichain", ST.MUT), ("window_opener_old_head", ST.MUT), ("lone_offer_self_path", ST.MUT),
           ("self_fork_unread", ST.MUT), ("t_unread", ST.MUT), ("rescue_unread", ST.MUT), ("rescue_by_merge", ST.MUT),
@@ -946,6 +973,9 @@ PLANTS = (("count_heads_unread", ST.MUT), ("all_heads_read", ST.MUT), ("head_any
           ("regime_before_change", ST.MUT), ("reader_exclusion_unread", ST.MUT),           ("ack_unvoids", CP.MUT), ("void_cuts_in_roster", ST.MUT),
           ("t_counts_beneficiary", ST.MUT), ("ack_self_fork_unread", CP.MUT), ("t_counts_posts", ST.MUT), ("t_counts_sided_seat", ST.MUT),
           ("t_strict_standing", ST.MUT), ("regime_protocol_only", ST.MUT))
+# retired with the acceptance fix (k06-fix-accept): acceptance_ends_unread (completing's withdrawal-in-P test: the seat build now
+# reads the same withdrawal in an acceptance's past, so no case tells them apart; a counted conferral's concurrent
+# withdrawal, where they would differ, is a limit)
 # retired with T at the fork point (the third attack): rescue_unread, tie_unread and rescuer_signed_both (S' 's rescue
 # and tie, which T replaces; fork_by_depth plants the S' form whole)
 # retired with the ruling of 2026-11-27: ack_excuses_none (H7, subsumed by the self-fork void), ack_reads_void (a

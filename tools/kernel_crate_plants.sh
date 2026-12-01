@@ -53,7 +53,10 @@ plant_run() {  # plant_run <name> <file> <old> <new>: the conformance step must 
 (cd "$work/ciris-kernel" && cargo test --offline --release -q > "$work/log" 2>&1) || { echo "the unbroken copy fails"; exit 1; }
 plant "a removal voids rows in its own past"          src/derived.rs '|| c.g.in_past(i, x))' ')'
 plant "two cuts saying the same thing contest"         src/cut.rs 'if as_cut && self.spec.says(xr) == self.spec.says(rr) {' 'if false {'
-plant "a counted offer's proposer ends it alone"      src/seat.rs '&& o.conf() != Some(Conf::Group) && !eq(o)' '&& !eq(o)'
+plant "a counted offer's proposer ends it alone"      src/seat.rs '&& o.conf() != Some(Conf::Group)))' '))'
+plant "a single key's duty conferral is exempt from its conferrer's withdrawal" src/seat.rs '&& o.conf() != Some(Conf::Group)))' '&& o.conf() != Some(Conf::Group) && !eq(o)))'
+plant "the withdrawal in an acceptance's past is unread" src/seat.rs 'g.in_past(wi, a) || (lone && g.concurrent(wi, a))' 'false || (lone && g.concurrent(wi, a))'
+plant "a lone conferrer's concurrent withdrawal is unread" src/seat.rs 'g.in_past(wi, a) || (lone && g.concurrent(wi, a))' 'g.in_past(wi, a)'
 plant "acts: an affiliation's stated path unread" src/seat.rs '    if !matches!(word, Some("affiliation_member_action" | "cosigned_act")) {' '    if true {'
 plant "acts: a purge read as a standing act" src/seat.rs 'CommunityKind::Accord if sc == Some("selection") =>' 'CommunityKind::Accord if false =>'
 plant "acts: a voice's room keys no act" src/seat.rs '        CommunityKind::SelfRoster | CommunityKind::Voice => {' '        CommunityKind::SelfRoster => {'

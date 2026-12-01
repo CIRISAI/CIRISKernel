@@ -391,6 +391,19 @@ Each moves on purpose, with its reason. A store with a held copy of an earlier a
    dropped none before), so a placement and an audience read the same roster as `live_roster`.
 8. **`Root::pinned` on a partly contested chain gives `Cited`** where several re-binds are unordered and none is
    before them all (before: the last of those peeled off by the walk).
+9. **An acceptance with its offer's withdrawal in its own past seats nobody** (`k06-fix-accept`). Fixed (pre-existing
+   since the first crate): an acceptance with its offer's withdrawal in its own past seated the accepter; A offers B a
+   duty seat, A withdraws the offer, B accepts with the withdrawal in its past, and B held `moderate`. CC 2.4.1.1: a
+   withdrawal "retires its target as a cut does ... An act under the target that the withdrawal has among its ancestors
+   stands. One that has the withdrawal in its own past does not count." Accept-then-withdraw is unchanged (a count once
+   met is final, CC 2.7.5; CC 4.5.4 (iv): the conferrer's later withdrawal ends no community duty seat). A lone
+   conferrer's withdrawal CONCURRENT with the acceptance now seats nobody (DERIVED by the Constitution, FAIL-CLOSED:
+   at the withdrawal's head the accepter is no holder, so the withdrawal is the conferrer's own; before, B held).
+   A single key's conferral of a duty scope (a lone holder's own offer, `Conf::Seat`, `Conf::Root`) is
+   now ended by its conferrer's withdrawal after the acceptance too, as every single-key conferral is (CC 2.7.5 "any
+   bound voice ends the relation alone"; before, the duty-seat exemption swallowed it): only a count's seat
+   (`Conf::Group`) keeps the exemption. A withdrawal of an acceptance needs the head names every withdrawal needs (the
+   newest counted change of the room); so named it ends its signer's consent, and was never a bug.
 
 No other answer of a 0.5.x fixture moves; the vectors and fixtures listed under Breaking are regenerated.
 
@@ -500,6 +513,10 @@ For persist and Edge. Every one is a rename, a signature change or a new variant
 
 ### Limits that stay in 0.6.0
 
+- **A counted conferral's concurrent withdrawal** (`k06-fix-accept`): a withdrawal by one of several conferrers
+  concurrent with the accepter's acceptance lowers the count only where it does not have the met count in its past;
+  the crate reads only the lone conferrer's concurrent withdrawal (DERIVED, FAIL-CLOSED); a counted conferral's stays as
+  before (the acceptance counts).
 - **Q18 survival reads "names new keys" through the caller's `renames`**: the crate cannot see a transit key. If the
   Constitution wants it in the bundle payload, `RootBundle` would gain an accessor.
 - **A re-bind's `refs.head` bundle not held makes `pinned` wait on it**, even where that re-bind would not count.
