@@ -1,5 +1,24 @@
 # Changelog — ciris-kernel
 
+## [Unreleased]
+
+- **Added: `audience::receives`, which nodes receive a row** (persist's question). `receives(audience, node,
+  person, owner)` answers whether peer node `node` receives the rows of `audience`: `Everyone` yes; `Keys(ks)` exactly
+  when some `k` in `ks` has the node in `owner_self(k, person, nodes_of)`, the composition ADOPTING.md told the store
+  to write. It is read from the node: the node, its person's live keys (`person.keys` of `person.voice`), its live
+  owner and that owner's person's live keys. The two readings are equal because a person's keys are its voice's
+  inverse and the live owner is `nodes_of`'s inverse. A new `seat::live_owner(c, law, spec, node)` gives the `owner`
+  to pass: the one owner reading (`Seats::owner`) with the revocation check `nodes_of` applies (the node or its owner
+  revoked itself: none), so the store cannot pass `Seats::owner` alone; `nodes_of` now reads its owner through the same
+  function. Why: persist's hand-written stand-in missed a node that is itself a person's device (it read
+  `person_keys` of the node, which a device key has none of, not of its voice), and the nodes a person's devices own.
+  No answer moves. Reference `audience.receives` and `seat.live_owner`; `check_key_person.py`: three worlds (devices,
+  an agent, two owners, a revoked owner, a device that revoked itself, a key of two persons, a node that revoked
+  itself, a node owned by a node) checked node by node and key by key against the composition, 17 named cases, 3
+  plants. Fixtures: `key_person.json` gains `receives` and `receives_cases`; no existing answer moves. A new
+  conformance run (`tests/key_person.rs`: every node and every one- and two-key audience of each world, against the
+  composition and the reference); five new crate plants, and the three `nodes_of` plants retargeted.
+
 ## [0.5.6]
 
 **What 0.5.6 is.** A point release, needed before Edge 47.0 and persist v62 final: an eviction ends a route. A

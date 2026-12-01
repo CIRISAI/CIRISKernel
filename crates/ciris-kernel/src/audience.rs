@@ -748,6 +748,30 @@ pub fn owner_self<K: Ord + Clone>(
     keys
 }
 
+/// Whether peer node `node` receives the rows of audience `a` (persist's question; 0.5.7). [`Audience::Everyone`]:
+/// yes. [`Audience::Keys`]: whether some key `k` of the audience has `node` in [`owner_self`]`(k, person, nodes)`, the
+/// nodes being [`crate::seat::nodes_of`]. It is read from the node, the inverse of that composition: some key of the
+/// audience is the node itself, a live key of the node's person (`person.keys` of `person.voice`), the node's live
+/// `owner`, or a live key of the owner's person.
+///
+/// `owner` is [`crate::seat::live_owner`] of the node over the same concluded set: the one owner reading with the
+/// revocation check [`crate::seat::nodes_of`] applies (the node or its owner revoked itself, two live owners, no
+/// owner: `None`). Not [`crate::seat::Seats::owner`] alone, which reads no revocation. `person` is [`PersonsOf`] over
+/// the same set ([`crate::seat::Persons::voice`], [`crate::seat::person_keys`]).
+///
+/// The two readings are equal because `person.keys` is `person.voice`'s inverse (a key `x` is in `keys(p)` exactly
+/// when `voice(x)` is `p`), so `x` is a key of `k`'s person exactly when `k` is a key of `x`'s, and
+/// [`crate::seat::live_owner`] is [`crate::seat::nodes_of`]'s inverse. A device key goes through its person
+/// (`person.keys` of a device key is none, so never `keys(node)`); an agent's key is its own person; a key of two
+/// persons, a revoked key, have no person and reach only as themselves; ownership is one level (the owner's own owner
+/// is not read).
+pub fn receives<K: Ord + Clone>(a: &Audience<K>, node: &K, person: &PersonsOf<'_, K>, owner: Option<&K>) -> bool {
+    let Audience::Keys(ks) = a else { return true };
+    let reach =
+        |x: &K| ks.contains(x) || (person.voice)(x).is_some_and(|p| (person.keys)(&p).iter().any(|y| ks.contains(y)));
+    reach(node) || owner.is_some_and(reach)
+}
+
 /// Where an identity occurrence is placed: a SET of cohorts ([`place_occurrence`]).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum OccurrencePlaced<I, K> {

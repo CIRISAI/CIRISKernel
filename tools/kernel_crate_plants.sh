@@ -410,9 +410,17 @@ plant "the remover a voice of the count's receipt" src/seat.rs '    let (mem, v)
 plant "the count's receipt takes the remover out by key before the base is read by person (KP-C)" src/seat.rs '    let (mem, v) = pp.count(&mem, &voices_with(qr, &p, spec), None, &[xr.signer().clone()]);' '    mem.remove(xr.signer());
     let (mem, v) = pp.count(&mem, &voices(qr, &p), None, &[]);'
 plant "a person's keys read without its persons (a key of two persons, a revoked genesis key's devices kept)" src/seat.rs '    cand.into_iter().filter(|k| pp.voice(k).as_ref() == Some(person)).collect()' '    cand'
-plant "an owner's nodes read from the offers, not the owner seat" src/seat.rs '        .filter(|n| seats.owner(n).as_ref() == Some(owner) && !revoked_itself(rows.iter().copied(), n))' '        .filter(|n| rows.iter().any(|q| q.seat_kind() == SeatKind::Offer && q.obj() == Some(Obj::Key(n.clone())) && q.to().contains(owner)) && !revoked_itself(rows.iter().copied(), n))'
-plant "a node bound to two live owners read as each one's" src/seat.rs '        .filter(|n| seats.owner(n).as_ref() == Some(owner) && !revoked_itself(rows.iter().copied(), n))' '        .filter(|n| seats.holders("owner", &Obj::Key(n.clone()), None).contains(owner) && !revoked_itself(rows.iter().copied(), n))'
-plant "a node key that revoked itself stays its owner's node" src/seat.rs '        .filter(|n| seats.owner(n).as_ref() == Some(owner) && !revoked_itself(rows.iter().copied(), n))' '        .filter(|n| seats.owner(n).as_ref() == Some(owner))'
+plant "an owner's nodes read from the offers, not the owner seat" src/seat.rs '    objs.into_iter().filter(|n| owner_of_node(&rows, &seats, n).as_ref() == Some(owner)).collect()' '    objs.into_iter().filter(|n| rows.iter().any(|q| q.seat_kind() == SeatKind::Offer && q.obj() == Some(Obj::Key(n.clone())) && q.to().contains(owner)) && !revoked_itself(rows.iter().copied(), n)).collect()'
+plant "a node bound to two live owners read as each one's" src/seat.rs '    objs.into_iter().filter(|n| owner_of_node(&rows, &seats, n).as_ref() == Some(owner)).collect()' '    objs.into_iter().filter(|n| seats.holders("owner", &Obj::Key(n.clone()), None).contains(owner) && !revoked_itself(rows.iter().copied(), n)).collect()'
+plant "a node key that revoked itself stays its owner's node" src/seat.rs '    if revoked_itself(rows.iter().copied(), node) {
+        return None;
+    }
+    seats.owner(node)' '    seats.owner(node)'
+plant "a node's live owner: the owner's own revocation unread" src/seat.rs '    seats.owner(node).filter(|o| !revoked_itself(rows.iter().copied(), o))' '    seats.owner(node)'
+plant "a node's reception: the node's own person unread" src/audience.rs '    reach(node) || owner.is_some_and(reach)' '    ks.contains(node) || owner.is_some_and(reach)'
+plant "a node's reception: the owner's person unread" src/audience.rs '    reach(node) || owner.is_some_and(reach)' '    reach(node) || owner.is_some_and(|o| ks.contains(o))'
+plant "a node's reception: a device's keys read as its own person's (persist's stand-in)" src/audience.rs '(person.voice)(x).is_some_and(|p| (person.keys)(&p).iter().any(|y| ks.contains(y)))' '(person.keys)(x).iter().any(|y| ks.contains(y))'
+plant "a node's reception: the owner not read" src/audience.rs '    reach(node) || owner.is_some_and(reach)' '    reach(node)'
 plant "a key's person read per roster, not per identity key (two rosters of one genesis key two persons)" src/seat.rs '    if names.len() == 1 {' '    if hit.len() == 1 {'
 plant "an evicted genesis key still speaks as its person (r95 P1b)" src/seat.rs '            [] if self.founders.contains(k) => None,' ''
 plant "a voice's evicted first room key still speaks as the voice (0.5.1, review-48 r120)" src/seat.rs '                    && founding(**g)

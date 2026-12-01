@@ -70,6 +70,7 @@ import roomkey as RK  # noqa: E402
 import window as WN  # noqa: E402
 import check_election as EL  # noqa: E402
 import check_room_keys as CR  # noqa: E402
+import audience as AU  # noqa: E402
 
 CK, R = ST.CK, ST.R
 RULE = lambda r, P, past: ST.seat_rule(r, P, past)
@@ -410,6 +411,100 @@ NODES_CASES = [
     ("and no longer o1's", [NB1, NB2, NRB], "o1", ["n2"]),
     ("an unaccepted re-binding ends o1's binding: n1 is nobody's yet", [NB1, NB2, NRBU], "o1", ["n2"]),
 ]
+
+# 0.5.7: does peer node N receive the rows of an audience (persist's question, audience.receives)? The rule is the
+# owner_self composition: some key k of the audience has N in owner_self(k), the nodes being nodes_of. receives reads
+# it from the node: N, its person's live keys, its live owner (seat.live_owner) and that owner's person's live keys.
+# Each world is checked node by node and key by key against the composition; the cases name the answers persist's
+# stand-in missed (a node that is itself a person's device; a node a device owns) and a revoked owner.
+def rcv_rec(i, k, names=()):
+    return ST.offer(i, k, k, "registered", k, "self", tuple(names))
+def rcv_rv(i, k, names):
+    return ST.unseat(i, k, k, "registered", k, "self", tuple(names))
+RW_AG = ST.offer("rag", "AG", "AG", "registered", "AG", "self", identity=("agent",))     # AG, a registered agent
+RCV_WORLDS = [
+    # p1 with devices p1b and p1c; p2. n1 is bound to the device p1b, n2 to the genesis key p1, n4 to p1 and p2 (two
+    # owners: neither's), n6 to the agent AG, n7 to o3, which revoked itself, n9 to the node n2 (one level only), and
+    # the device p1c is itself a node bound to p2
+    ("persons, devices, an agent and owners", [SP[1], P1B, P1C, SP[2], bind("nb1", "n1", "p1b"), bind("nb2", "n2", "p1"),
+     bind("nb4a", "n4", "p1"), bind("nb4b", "n4", "p2"), RW_AG, bind("nb6", "n6", "AG"), rcv_rec("o3rec", "o3"),
+     bind("nb7", "n7", "o3"), rcv_rv("o3rv", "o3", ("o3rec", "nb7")), bind("nb9", "n9", "n2"),
+     bind("nbc", "p1c", "p2")]),
+    # the device p1b revoked itself: no key of p1's, and the node it owns is nobody's
+    ("a device that revoked itself", [SP[1], P1B, P1C, bind("nb1", "n1", "p1b"), bind("nb3", "n3", "p1c"),
+     rcv_rec("brec", "p1b", ("nb1",)), rcv_rv("brv", "p1b", ("brec",))]),
+    # p1b is a key of two persons (p1's and p2's rosters): no one's key, and the node it owns reaches only p1b; n2 is
+    # bound to p1 and revoked itself
+    ("a key of two persons and a node that revoked itself", [SP[1], P1B, SP[2], X1B, bind("nb1", "n1", "p1b"),
+     bind("nb2", "n2", "p1"), rcv_rec("n2rec", "n2", ("nb2",)), rcv_rv("n2rv", "n2", ("n2rec",))]),
+]
+# (name, world, audience keys, node, receives)
+RCV_CASES = [
+    ("a node that is a person's own device receives for that person's genesis key", 0, ["p1"], "p1b", True),
+    ("and for the person's other device", 0, ["p1c"], "p1b", True),
+    ("a node owned by a device key receives for the person", 0, ["p1"], "n1", True),
+    ("and for the person's other device", 0, ["p1c"], "n1", True),
+    ("a node owned by the genesis key receives for a device", 0, ["p1b"], "n2", True),
+    ("a device that is a node bound to p2 receives for p2", 0, ["p2"], "p1c", True),
+    ("a node with two owners receives for neither", 0, ["p1", "p2"], "n4", False),
+    ("a node owned by an agent receives for the agent", 0, ["AG"], "n6", True),
+    ("a revoked owner gives no reception through the owner", 0, ["o3"], "n7", False),
+    ("a node owned by a node: one level, not the owner's owner", 0, ["p1"], "n9", False),
+    ("a node receives for itself", 0, ["n9"], "n9", True),
+    ("a node receives for a set holding none of its keys: no", 0, ["p2", "o3", "AG"], "n1", False),
+    ("a node owned by a device that revoked itself receives for no key of the person", 1, ["p1", "p1b", "p1c"], "n1",
+     False),
+    ("a node owned by a live device still receives for the person", 1, ["p1"], "n3", True),
+    ("a node owned by a key of two persons receives for neither person", 2, ["p1", "p2"], "n1", False),
+    ("but for that key", 2, ["p1b"], "n1", True),
+    ("a node that revoked itself receives through no owner", 2, ["p1"], "n2", False),
+]
+RCV_PLANTS = ("receives_node_person_unread", "receives_owner_person_unread")   # planted in audience
+LIVE_OWNER_PLANTS = ("live_owner_revocation_unread",)
+
+
+def rcv_keys(rows):
+    """Every key the rows name: signers, seat holders, cosigners and key objects (not row ids)."""
+    ids = {r["id"] for r in rows}
+    ks = set()
+    for r in rows:
+        ks.add(r["signer"]); ks.update(r.get("to", ())); ks.update(r.get("cosigners", ()))
+        if isinstance(r.get("obj"), str) and r["obj"] not in ids:
+            ks.add(r["obj"])
+    return sorted(ks)
+
+
+def rcv_table(rows):
+    """For each key as a node: the keys k with the node in owner_self(k) (the composition, nodes_of the nodes), and
+    the keys for which receives answers yes."""
+    S = concluded_set(rows)
+    person = AU.persons_over(S)
+    nodes = lambda x: ST.nodes_of(S, x)
+    ks = rcv_keys(rows)
+    comp, got = {}, {}
+    for n in ks:
+        comp[n] = sorted(k for k in ks if n in AU.owner_self(k, person, nodes))
+        o = ST.live_owner(S, n)
+        got[n] = sorted(k for k in ks if AU.receives(frozenset([k]), n, person, o))
+    return comp, got
+
+
+def rcv_case(c):
+    S = concluded_set(RCV_WORLDS[c[1]][1])
+    return AU.receives(frozenset(c[2]), c[3], AU.persons_over(S), ST.live_owner(S, c[3]))
+
+
+def rcv_problems():
+    out = []
+    for name, rows in RCV_WORLDS:
+        comp, got = rcv_table(rows)
+        for n in comp:
+            if comp[n] != got[n]:
+                out.append("%s: node %s receives for %r, the composition %r" % (name, n, got[n], comp[n]))
+    for c in RCV_CASES:
+        if rcv_case(c) != c[4]:
+            out.append("%s: got %r, expected %r" % (c[0], not c[4], c[4]))
+    return out
 
 
 def concluded_set(rows):
@@ -992,7 +1087,7 @@ PLANTS = ("person_evict_unread", "person_first", "person_any_kind", "person_end_
           "rebinding_unread", "landed_eviction_unread", "landed_add_unread",
           "self_founding_family", "mutual_evictions_land", "rival_line_unread", "line_order_unread",
           "claimed_cosigner_counted", "seat_voice_counted", "line_key_end_unread", "agent_by_seat_only", "person_key_lane_unread",
-          "registered_by_past", "voice_founder_unread", "voice_key_reseats", "agent_voice_adds", "agent_voice_counted", "agent_founds_alone")
+          "registered_by_past", "voice_founder_unread", "voice_key_reseats", "agent_voice_adds", "agent_voice_counted", "agent_founds_alone") + RCV_PLANTS + LIVE_OWNER_PLANTS
 KE_PLANTS = ("person_key_lane_unread",)   # planted in key_end: a key's one set of ends
 
 
@@ -1096,9 +1191,10 @@ def main():
         got = line_concludes(rows, rd, rid, kv)
         if got != want:
             problems.append("%s: got %r, expected %r" % (name, got, want))
+    problems += rcv_problems()
     caught = 0
     for plant in PLANTS:
-        (KE.MUT if plant in KE_PLANTS else ST.MUT).add(plant)
+        (KE.MUT if plant in KE_PLANTS else AU.MUT if plant in RCV_PLANTS else ST.MUT).add(plant)
         try:
             hit = [c[0] for c in CASES if answer(c[1], c[2]) != c[3]] + \
                   [c[0] for c in COUNT_CASES if concludes(c[1], c[2]) != c[3]] + \
@@ -1111,10 +1207,12 @@ def main():
                   [c[0] for c in NODES_CASES if sorted(ST.nodes_of(concluded_set(c[1]), c[2])) != c[3]] + \
                   [c[0] for c in LANDED_CASES if c[2](landed_state(c[1])) != c[3]] + \
                   [c[0] for c in LINE_CASES if line_concludes(c[1], c[2], c[3]) != c[4]] + \
-                  [c[0] for c in KV_LINE_CASES if line_concludes(c[1], c[2], c[3], c[5]) != c[4]]
+                  [c[0] for c in KV_LINE_CASES if line_concludes(c[1], c[2], c[3], c[5]) != c[4]] + \
+                  [c[0] for c in RCV_CASES if rcv_case(c) != c[4]] + rcv_problems()
         finally:
             ST.MUT.discard(plant)
             KE.MUT.discard(plant)
+            AU.MUT.discard(plant)
         caught += bool(hit)
         print("  plant %-20s %s" % (plant, "caught by %d cases, first: %s" % (len(hit), hit[0]) if hit else "NOT CAUGHT"))
         if not hit:
@@ -1123,13 +1221,13 @@ def main():
         print(p)
     print("RESULT: %s: %d cases (%d of a key's person, %d of a count over persons, %d of a window's answers, %d of "
           "ballots, %d of the review r74, %d of the review r78k, %d of the opener's withdrawal, %d of a person's keys, "
-          "%d of an owner's nodes), %d arrival orders, "
+          "%d of an owner's nodes, %d of a node's reception), %d arrival orders, "
           "%d of %d planted breaks caught"
           % ("ok" if not problems else "%d problems" % len(problems),
              len(CASES) + len(COUNT_CASES) + len(WINDOW_CASES) + len(BALLOT_CASES) + len(R74_CASES) + len(R78K_CASES)
-             + len(LATENT_CASES) + len(PERSON_KEYS_CASES) + len(NODES_CASES), len(CASES), len(COUNT_CASES),
-             len(WINDOW_CASES), len(BALLOT_CASES), len(R74_CASES), len(R78K_CASES), len(LATENT_CASES),
-             len(PERSON_KEYS_CASES), len(NODES_CASES), n, caught, len(PLANTS)))
+             + len(LATENT_CASES) + len(PERSON_KEYS_CASES) + len(NODES_CASES) + len(RCV_CASES), len(CASES),
+             len(COUNT_CASES), len(WINDOW_CASES), len(BALLOT_CASES), len(R74_CASES), len(R78K_CASES), len(LATENT_CASES),
+             len(PERSON_KEYS_CASES), len(NODES_CASES), len(RCV_CASES), n, caught, len(PLANTS)))
     return 1 if problems else 0
 
 

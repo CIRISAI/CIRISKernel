@@ -855,6 +855,18 @@ def key_person_cases():
     for name, rows, k, ns in KP.NODES_CASES:
         refs = {}
         nodes.append({"name": name, "rows": with_refs(rows, refs), "refs": refs, "owner": k, "nodes": ns})
+    # a node's reception (audience.receives): each world's rows, and for each key as a node the keys k with the node in
+    # owner_self(k) (the composition, which check_key_person.py holds receives to); the cases name one audience each
+    receives = []
+    for name, rows in KP.RCV_WORLDS:
+        refs = {}
+        comp, got = KP.rcv_table(rows)
+        assert comp == got, name
+        receives.append({"name": name, "rows": with_refs(rows, refs), "refs": refs, "receives": comp})
+    rcases = []
+    for name, w, ks, node, want in KP.RCV_CASES:
+        assert KP.rcv_case((name, w, ks, node, want)) == want, name
+        rcases.append({"name": name, "world": w, "audience": ks, "node": node, "receives": want})
     # K1 on the person line: each case's rows, its reader, and the key view as a table of the (row, key) signatures it
     # does not count (null: no key view passed)
     kv_line = []
@@ -865,7 +877,7 @@ def key_person_cases():
                         "uncounted": None if kv is None else [list(x) for x in KP._KV_UNCOUNTED]})
     return {"law": law, "cases": out, "counts": counts, "windows": windows, "window_cases": wcases,
             "line_key_view": kv_line,
-            "person_keys": pkeys, "nodes_of": nodes}
+            "person_keys": pkeys, "nodes_of": nodes, "receives": receives, "receives_cases": rcases}
 
 
 def key_end_cases():

@@ -152,6 +152,89 @@ fn a_persons_keys_and_an_owners_nodes() {
     assert_eq!(bad, 0);
 }
 
+/// A node's reception (`audience::receives`, 0.5.7): over each world of `check_key_person.py` (persons with devices,
+/// a device that revoked itself, a key of two persons, an agent, nodes with two owners, a revoked owner, a node owned
+/// by a device, a node that revoked itself, a node owned by a node), every key as a node and every key as a one-key
+/// audience: `receives` with `seat::live_owner` equals the `owner_self`/`nodes_of` composition over the crate's own
+/// persons, and both equal the reference's table (fixture section `receives`); `Everyone` reaches every node, and a
+/// many-key audience reaches a node exactly when one of its keys does. Then the named cases (`receives_cases`).
+#[test]
+fn a_nodes_reception_is_the_owner_self_composition() {
+    use ciris_kernel::audience::{owner_self, receives, Audience, PersonsOf};
+    use ciris_kernel::seat::{live_owner, Persons};
+    let fx = fixture("key_person.json");
+    let law = law_of(fx.at("law"));
+    let (mut cases, mut bad) = (0usize, 0usize);
+    let worlds = fx.at("receives").arr();
+    let one = |k: &String| Audience::Keys(BTreeSet::from([k.clone()]));
+    for (wi, world) in worlds.iter().enumerate() {
+        let refs: BTreeMap<String, String> =
+            world.at("refs").obj().iter().map(|(k, v)| (k.clone(), v.s().to_string())).collect();
+        let rows = rows_with_refs(world.at("rows").arr(), &refs);
+        let table: BTreeMap<String, BTreeSet<String>> =
+            world.at("receives").obj().iter().map(|(n, ks)| (n.clone(), ks.str_set())).collect();
+        let keys: Vec<String> = table.keys().cloned().collect();
+        for reversed in [false, true] {
+            let mut rs = rows.clone();
+            if reversed {
+                rs.reverse();
+            }
+            let c = conclude(kept(&rs, |_| true), |p| seat_rule(p, &law, &DictCut, &|_| true), None);
+            let held: Vec<&TRow> = c.cs().iter().map(|&i| c.g.row(i)).collect();
+            let pp = Persons::over(&held, &law, &DictCut, None, ciris_kernel::key_end::none());
+            let voice = |k: &String| pp.voice(k);
+            let pkeys = |p: &String| person_keys(&c, &law, &DictCut, p);
+            let person = PersonsOf { voice: &voice, keys: &pkeys };
+            let nodes = |k: &String| nodes_of(&c, &law, &DictCut, k);
+            let selves: BTreeMap<&String, BTreeSet<String>> =
+                keys.iter().map(|k| (k, owner_self(k, &person, &nodes))).collect();
+            for n in &keys {
+                let o = live_owner(&c, &law, &DictCut, n);
+                let got: BTreeSet<String> =
+                    keys.iter().filter(|k| receives(&one(k), n, &person, o.as_ref())).cloned().collect();
+                let comp: BTreeSet<String> = keys.iter().filter(|k| selves[k].contains(n)).cloned().collect();
+                cases += 1;
+                if got != comp || got != table[n] {
+                    bad += 1;
+                    eprintln!(
+                        "  {} node {n}: receives for {got:?}, the composition {comp:?}, the reference {:?}",
+                        world.at("name").s(),
+                        table[n]
+                    );
+                }
+                cases += 1;
+                if !receives(&Audience::Everyone, n, &person, o.as_ref()) {
+                    bad += 1;
+                    eprintln!("  {} node {n}: Everyone not received", world.at("name").s());
+                }
+                // every pair of keys: received exactly when one of them is
+                for (i, a) in keys.iter().enumerate() {
+                    for b in &keys[i + 1..] {
+                        let ab = Audience::Keys(BTreeSet::from([a.clone(), b.clone()]));
+                        cases += 1;
+                        if receives(&ab, n, &person, o.as_ref()) != (got.contains(a) || got.contains(b)) {
+                            bad += 1;
+                            eprintln!("  {} node {n}: the audience {{{a}, {b}}} differs", world.at("name").s());
+                        }
+                    }
+                }
+            }
+            for case in fx.at("receives_cases").arr().iter().filter(|x| x.at("world").i() as usize == wi) {
+                let n = case.at("node").s().to_string();
+                let a = Audience::Keys(case.at("audience").str_set());
+                let o = live_owner(&c, &law, &DictCut, &n);
+                cases += 1;
+                if receives(&a, &n, &person, o.as_ref()) != case.at("receives").b() {
+                    bad += 1;
+                    eprintln!("  {}: expected {}", case.at("name").s(), case.at("receives").b());
+                }
+            }
+        }
+    }
+    report("a node's reception, the owner_self composition (check_key_person.py)", cases, bad);
+    assert_eq!(bad, 0);
+}
+
 /// A key view given as a table: every (row, key) signature counts but those listed (the fixture's `uncounted`).
 struct TableView(BTreeSet<(String, String)>);
 

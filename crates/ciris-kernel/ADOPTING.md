@@ -811,8 +811,17 @@ has none), and `seat::nodes_of(c, law, spec, owner)` gives the node keys whose o
 the one owner reading `Seats::owner` (the `owner` seat over the node's key, held by the owner's own signature or
 acceptance; a withdrawn or revoked binding, two live owners, or the node's own revocation, and it is none; a
 re-binding ends the binding before it). Which keys are nodes is the key
-records': filter by `identity_type` `node`. The node set = audiences ∘ person_keys ∘ nodes_of: for each key of a
-row's audience (`audience::audiences`), its person's live keys, and for each of those the nodes it owns.
+records': filter by `identity_type` `node`.
+
+**Which nodes receive a row** (persist, 0.5.7): call `audience::receives(audience, node, person, owner)` for each
+peer node, with `audience` from `audience::audiences`, `person` the `PersonsOf` over the concluded set
+(`seat::Persons::voice`, `seat::person_keys`) and `owner` = `seat::live_owner(c, law, spec, node)`. Do not compose
+`owner_self`, `person_keys` and `nodes_of` by hand, and do not pass `Seats::owner` as the owner: it reads no
+revocation. `receives` is that composition (a node receives for `Keys(ks)` exactly when some `k` in `ks` has the node
+in `owner_self(k, person, nodes_of)`), read from the node: the node, its person's live keys, its live owner and that
+owner's person's live keys. A node that is itself a person's device receives for the person; a node a device owns
+receives for the device's person; a node whose owner (or which itself) revoked itself, or that has two live owners,
+receives through no owner. `Everyone` reaches every node.
 
 **A voice and its room keys** (the Constitution's reading for 0.5.0). Private rooms: a voice is named by the
 identity reference of its first room key. For each statement of a counted row, the caller checks that the statement's
