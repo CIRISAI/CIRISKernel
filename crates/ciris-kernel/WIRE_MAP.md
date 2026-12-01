@@ -720,16 +720,18 @@ the reader's line (Q18, derived: it need not be the bundle in force) and stands 
 the node and names no new keys for it. Concurrent counted re-binds are contested; what was in force before the pair
 stands, an earlier re-bind or the cited binding (Q19, derived); a re-bind naming both decides.
 
-**`planes::plane`, `SHAPED_FRAME_BYTES`, `SHAPED_FILE_MAX_BYTES`, `SHAPED_LINK_BOUND`** (0.6, Edge
-K9). `plane(family, whole_size, link) -> Result<Plane, Refusal>`, where Edge supplies the `LinkShaping` of the link
+**`planes::plane`, `planes::plane_bytes`, `SHAPED_FRAME_BYTES`, `SHAPED_FILE_MAX_BYTES`, `SHAPED_LINK_BOUND`** (0.6, Edge
+K9). `plane(family, whole_size, link) -> Result<Plane, Refusal>` is for a ROW: `whole_size` is its encoded length (a file row's
+too: with its inline bytes when the file is at most 16 KiB, without when larger; the row of a large file rides a shaped
+link as any row, CC 3.1.3.4, v1.0-rc23-pre10). `plane_bytes(size, link)` is for the FETCH of a file's bytes: `size` is the
+file's declared whole size (`size`), never an encoded length. Edge supplies the `LinkShaping` of the link
 (`None`: no shaping agreed, one link, `Plane::Single`; `Offering`: `Bulk` for the explicit `BULK_FAMILIES` list
 (`chat:*`, `file:{version}`, `stream:head`, `delivery_ack:{stream_id}`; `bulk_family`, which persist reads rather than
-keep a copy) and for anything over 64 KiB, `Row` for the rest; `ShapedOnly`, either end shaped-only: everything `Row`,
-`Refusal::TooLarge` for a file family or a byte fetch over 16 KiB by its whole size, the text's rule; another row
+keep a copy) and for anything over 64 KiB, `Row` for the rest; `ShapedOnly`, either end shaped-only: every row `Row`; `plane_bytes`
+is `Refusal::TooLarge` for a fetch over 16 KiB by the file's declared size, the text's rule, and `Row` at or under it; a row
 over the link's own `frame_limit` (`LinkShaping::ShapedOnly { frame_limit }`) is `Refusal::ShapedFrameLimit`, Edge's transport limit, not the text's). `stream:head` and
-`delivery_ack:{stream_id}` are in the list as shipped (Edge's classes), the text silent. `whole_size` is the statement's length for a row and the declared
-size for a byte fetch. Edge retires `mesh::wire::shaper::plane_of`. The constants
-are `constants.tsv` at 13e13bf: 1,400 (`shaped_frame_bytes`; or the link's channel MDU where smaller, which is the
+`delivery_ack:{stream_id}` are in the list as shipped (Edge's classes), the text silent. `plane_bytes` of an offering pair is `Bulk`, of no shaping `Single`. Edge retires `mesh::wire::shaper::plane_of`. The constants
+are `constants.tsv` at v1.0-rc23-pre10 (dccf056): 1,400 (`shaped_frame_bytes`; or the link's channel MDU where smaller, which is the
 caller's), 16,384 (`shaped_file_max_bytes`; `LARGE_ROW_BYTES` 65,536 is the offering threshold), 8 (`shaped_link_bound`, `seat` links outside the eight). The serving
 order of feed classes is Edge's own and is not here.
 

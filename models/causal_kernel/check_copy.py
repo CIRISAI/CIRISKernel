@@ -125,14 +125,22 @@ CASES = [
     ("stranger: the announced bit decides nothing", CHAT, BOB, link(attributed="bob", announced=False), W(roster=R1),
      "offer", [], [], [], []),
     # the plane (CC 5.4.3)
-    ("plane: a file over 16 KiB on a shaped-only link", FILE, BOB, link(attributed="bob", shaping="shaped_only",
-                                                                       size=16385), W(), "refused_too_large",
+    ("plane: the BYTES of a file over 16 KiB on a shaped-only link", FILE, BOB,
+     link(attributed="bob", shaping="shaped_only", wants="bytes", size=16385), W(), "refused_too_large", [], [], [], []),
+    ("plane: the ROW of a large file rides a shaped-only link (CC 3.1.3.4, pre10)", FILE, BOB,
+     link(attributed="bob", shaping="shaped_only", wants="row", size=900), W(), "offer", [], [], [], []),
+    ("plane: the row of a 16 KiB file with its bytes inline (16500 encoded) rides", FILE, BOB,
+     link(attributed="bob", shaping="shaped_only", wants="row", size=16500), W(), "offer", [], [], [], []),
+    ("plane: a file row over Edge's limit is over the limit, not too large", FILE, BOB,
+     link(attributed="bob", shaping="shaped_only", wants="row", size=65601), W(), "refused_shaped_frame_limit",
      [], [], [], []),
+    ("plane: the bytes of a file of exactly 16 KiB are served", FILE, BOB,
+     link(attributed="bob", shaping="shaped_only", wants="bytes", size=16384), W(), "serve", [], [], [], []),
     ("plane: another row over the frame bound", CHAT, BOB, link(attributed="bob", shaping="shaped_only", size=65601),
      W(roster=R1), "refused_shaped_frame_limit", [], [], [], []),
     ("plane: another row within the frame bound", CHAT, BOB, link(attributed="bob", shaping="shaped_only", size=65600),
      W(roster=R1), "offer", [], [], [], []),
-    ("plane: a file of exactly 16 KiB crosses", FILE, BOB, link(attributed="bob", shaping="shaped_only", size=16384),
+    ("plane: a file row of 16384 encoded crosses", FILE, BOB, link(attributed="bob", shaping="shaped_only", size=16384),
      W(), "offer", [], [], [], []),
     ("plane: a large file on an offering link", FILE, BOB, link(attributed="bob", shaping="offering", size=10 ** 7),
      W(), "offer", [], [], [], []),
@@ -148,9 +156,11 @@ CASES = [
     ("plane: a larger frame limit carries the row", CHAT, BOB,
      link(attributed="bob", shaping="shaped_only", size=70000, frame_limit=10 ** 6), W(roster=R1), "offer",
      [], [], [], []),
-    ("plane: a file over 16 KiB is too large whatever the frame limit", FILE, BOB,
-     link(attributed="bob", shaping="shaped_only", size=70000, frame_limit=10 ** 6), W(), "refused_too_large",
-     [], [], [], []),
+    ("plane: the bytes of a file over 16 KiB are too large whatever the frame limit", FILE, BOB,
+     link(attributed="bob", shaping="shaped_only", wants="bytes", size=70000, frame_limit=10 ** 6), W(),
+     "refused_too_large", [], [], [], []),
+    ("plane: a file row of 70000 within a larger frame limit rides", FILE, BOB,
+     link(attributed="bob", shaping="shaped_only", size=70000, frame_limit=10 ** 6), W(), "offer", [], [], [], []),
     # F6: a head not held is no verdict
     ("head: a room row whose head is not held parks", CHAT, "me", STR, W(roster=R1, at_head_wait={"r1": "h9"}),
      "park:h9", ["h9", "r1"], [], [], []),
@@ -227,7 +237,7 @@ def wb_oracle(ws):
 PLANTS = [
     "withdrawn_unread", "takedown_unread", "takedown_first", "withdrawn_first", "lapsed_unread", "wait_unread", "withdraw_wait_unread",
     "stranger_gets_audience", "key_mismatch_unread", "attributed_other", "stranger_consent", "consent_unread",
-    "plane_unread", "plane_offering", "serve_unread", "serve_any_family", "owner_unread", "hold_everyone_bound",
+    "plane_unread", "plane_offering", "row_of_large_file_refused", "serve_unread", "serve_any_family", "owner_unread", "hold_everyone_bound",
     "hold_required_unread", "hold_trust_unread", "reads_names_unread", "reads_room_unread", "reads_key_unread",
     "between_room_unread", "between_room_first", "between_member_only", "between_seat_unread", "between_contact_one_side",
     "between_contact_unread", "takedown_settled_unread", "head_wait_unplaced", "frame_limit_fixed",
@@ -302,7 +312,7 @@ def oracle(kind, party, lk, w):
     else:
         if kind != "kr":
             fails["not_audience"] = "not_audience"
-    if lk["shaping"] == "shaped_only" and lk["size"] > 16384 and kind == "file":
+    if lk["shaping"] == "shaped_only" and lk["size"] > 16384 and kind == "file" and lk["wants"] == "bytes":
         fails["refused"] = "refused_too_large"
     elif lk["shaping"] == "shaped_only" and lk["size"] > 65600:
         fails["refused"] = "refused_shaped_frame_limit"

@@ -33,15 +33,24 @@ CASES = [
     ("a family that blinds nothing admits a clear note", "preserve_request", "clear", ADMITTED),
     ("a family that blinds nothing admits a blind note", "preserve_request", "blind", ADMITTED),
     ("a placeholder family that blinds nothing admits a clear note", "slashing:fine", "clear", ADMITTED),
-    ("a gap family's clear note is refused", "act:ack", "clear", SEALED),
-    ("a gap family's blind note is admitted", "act:ack", "blind", ADMITTED),
-    ("a gap family's absent note is admitted", "act:ack", "absent", ADMITTED),
-    ("a placeholder gap family's clear note is refused", "window:open", "clear", SEALED),
+    ("a family once a gap now states body.note", "act:ack", "clear", SEALED),
     ("an unknown family is refused", "no_such_family:x", "clear", UNKNOWN),
     ("an unknown family is refused whatever it carries", "no_such_family:x", "absent", UNKNOWN),
     ("a name resolves through a placeholder pattern", "accord:lifecycle:start", "clear", SEALED),
     ("a name resolves through a placeholder pattern, blind", "accord:lifecycle:start", "blind", ADMITTED),
 ]
+# the pinned table has no gap cell (v1.0-rc23-pre10); the gap path is for a future gap, over a synthetic table: two
+# cells made gaps, as check_audience.py does the Undecided path
+SYNTH = dict(BL.BLIND, **{"act:ack": None, "window:{state}": None})
+GAP_CASES = [
+    ("a gap family's clear note is refused", "act:ack", "clear", SEALED),
+    ("a gap family's blind note is admitted", "act:ack", "blind", ADMITTED),
+    ("a gap family's absent note is admitted", "act:ack", "absent", ADMITTED),
+    ("a placeholder gap family's clear note is refused", "window:open", "clear", SEALED),
+    ("a gap does not blind its neighbour that blinds nothing", "preserve_request", "clear", ADMITTED),
+]
+# a gap cell, a cell of nothing and a cell of members, and the members each is read as blinding
+READS = [None, [], ["body.note"], ["body.note", "body.other"]]
 # a mutation, with the case that kills it
 PLANTS = [
     ("clear_admitted", "a deletion row carrying body.note in clear is refused"),
@@ -82,6 +91,14 @@ def problems_of_cases():
         got = BL.admits(row(fam, carried))
         if got != want:
             bad.append("%s: got %s, want %s" % (name, got, want))
+    for name, fam, carried, want in GAP_CASES:
+        got = BL.admits(row(fam, carried), SYNTH)
+        if got != want:
+            bad.append("%s: got %s, want %s" % (name, got, want))
+    for cell in READS:
+        want = [NOTE] if cell is None else list(cell)
+        if BL.read(cell) != want:
+            bad.append("read %s: got %s, want %s" % (cell, BL.read(cell), want))
     return bad
 
 
@@ -132,6 +149,7 @@ def fixture():
             "cases": [{"name": n, "family": f, "carries": row(f, c)["carries"], "want": w} for n, f, c, w in CASES],
             "sweep": [{"family": name, "carries": {NOTE: c}, "want": BL.admits(row(name, c))}
                       for _, name, c in sweep()],
+            "reads": [{"cell": c, "members": BL.read(c)} for c in READS],
             "cells": [{"family": f, "cell": cell_word(f)} for f in CELLS]}
 
 
@@ -148,9 +166,9 @@ def main():
     for p in problems:
         print(p)
     s = AU.TABLE["families"]
-    print("RESULT: %s: %d cases, %d families (%d blind body.note, %d blind nothing, %d gaps), %d sweep worlds, "
+    print("RESULT: %s: %d cases, %d gap cases, %d families (%d blind body.note, %d blind nothing, %d gaps), %d sweep worlds, "
           "%d of %d planted breaks caught"
-          % ("ok" if not problems else "%d problems" % len(problems), len(CASES), len(s),
+          % ("ok" if not problems else "%d problems" % len(problems), len(CASES), len(GAP_CASES), len(s),
              sum(1 for f in s if f["blind"] == [NOTE]), sum(1 for f in s if f["blind"] == []),
              sum(1 for f in s if f["blind"] is None), len(list(sweep())), caught, len(PLANTS)))
     return 1 if problems else 0

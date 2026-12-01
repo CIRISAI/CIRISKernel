@@ -2,9 +2,9 @@
  "_source": {
   "repository": "CIRISConstitution",
   "path": "manifests/family_model.json",
-  "branch": "v1.0-rc23-pre7",
-  "commit": "66bdf477ea086a148d6ae457470d6f7c00e4268d",
-  "sha256": "3e28e0d2a81b1f355c1f704240f72234ec37b8b0744f52e32472f3cff678c1f2",
+  "branch": "v1.0-rc23-pre10",
+  "commit": "dccf056977cb175fc8eaf58e6dbfbd47dab73e88",
+  "sha256": "eb330187db024616f505241f5e6b7e098f026451b2bdecb8cc812ba407405c98",
   "families": 189,
   "on_the_default": 143,
   "pinned_by_the_table": 46,
@@ -239,7 +239,9 @@
    "cited_as": null,
    "follows": null,
    "follows_text": null,
-   "blind": null
+   "blind": [
+    "body.note"
+   ]
   },
   {
    "family": "activity_tier:{period}",
@@ -271,7 +273,9 @@
    "cited_as": null,
    "follows": null,
    "follows_text": null,
-   "blind": null
+   "blind": [
+    "body.note"
+   ]
   },
   {
    "family": "age_assurance:{level}:{band}:{version}",
@@ -499,7 +503,9 @@
    "cited_as": null,
    "follows": null,
    "follows_text": null,
-   "blind": null
+   "blind": [
+    "body.note"
+   ]
   },
   {
    "family": "ballot:moderator",
@@ -511,7 +517,9 @@
    "cited_as": null,
    "follows": null,
    "follows_text": null,
-   "blind": null
+   "blind": [
+    "body.note"
+   ]
   },
   {
    "family": "ballot:moderator_acceptance",
@@ -523,7 +531,9 @@
    "cited_as": null,
    "follows": null,
    "follows_text": null,
-   "blind": null
+   "blind": [
+    "body.note"
+   ]
   },
   {
    "family": "ballot:tally:{poll_id}",
@@ -1225,7 +1235,9 @@
    "cited_as": null,
    "follows": null,
    "follows_text": null,
-   "blind": null
+   "blind": [
+    "body.note"
+   ]
   },
   {
    "family": "corpus_health:n_eff_measurable",
@@ -1821,7 +1833,9 @@
    "cited_as": null,
    "follows": null,
    "follows_text": null,
-   "blind": null
+   "blind": [
+    "body.note"
+   ]
   },
   {
    "family": "identity:canonical_binding:{canonical_hash}",
@@ -2150,7 +2164,9 @@
    "cited_as": null,
    "follows": null,
    "follows_text": null,
-   "blind": null
+   "blind": [
+    "body.note"
+   ]
   },
   {
    "family": "manifold_conformity:{cohort}",
@@ -2229,7 +2245,9 @@
    "cited_as": null,
    "follows": null,
    "follows_text": null,
-   "blind": null
+   "blind": [
+    "body.note"
+   ]
   },
   {
    "family": "model_3d:*",
@@ -2723,7 +2741,9 @@
    "cited_as": null,
    "follows": null,
    "follows_text": null,
-   "blind": null
+   "blind": [
+    "body.note"
+   ]
   },
   {
    "family": "regime:{artifact}:{version}",
@@ -2916,7 +2936,9 @@
    "cited_as": null,
    "follows": "same",
    "follows_text": "the scope of the stream it heads",
-   "blind": null
+   "blind": [
+    "body.note"
+   ]
   },
   {
    "family": "system:*",
@@ -3179,7 +3201,9 @@
    "cited_as": null,
    "follows": null,
    "follows_text": null,
-   "blind": null
+   "blind": [
+    "body.note"
+   ]
   },
   {
    "family": "witness_diversity:{contribution_id}",

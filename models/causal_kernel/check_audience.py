@@ -10,7 +10,7 @@ over the family model's placement cells (data/family_placement.json).
                         `addressed`
         pinned          a family the CC table pins is placed exactly in the placements its cell names
         undecided       a family whose cell is not table data answers Undecided naming the family in every
-                        scope: no default is taken (12 at this pin, which the Constitution is asked to fill)
+                        scope: no default is taken (none at v1.0-rc23-pre10; the path stays for a future gap)
     cases        hand-written answers: the audience of each placement as keys; named_within; a targeted row
                  with no room; an unknown family; the copy rule (same room, same signer, signer in the audience,
                  concluded; a refused row carries nothing)

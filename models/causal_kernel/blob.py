@@ -11,8 +11,9 @@ for the same digest at the same scope and room (not withdrawn itself) has an ins
 
 verdict = (word, row): word is "go", "wait_row" (row: the id waited on), "own_receipt_pending", or a refusal token
     bytes_in_row | no_file_row | unsolicited_blob | bytes_not_held | sender_no_receipt | too_large |
-    shaped_frame_limit | the deciding row's route word (withdrawn, taken_down, lapsed, unplaced, not_audience,
-    no_consent; the plane's refusal is its own word, too_large or shaped_frame_limit, on both sides)
+    shaped_frame_limit (the token stays; a fetch is judged by plane_bytes and meets no frame limit) | the deciding
+    row's route word (withdrawn, taken_down, lapsed, unplaced, not_audience, no_consent; the plane's refusal is its
+    own word, too_large, on both sides)
 may_offer(files, custody, peer, holding, digest, link, bytes_held, W):
     0 a file of at most 16,384 bytes has no blob -> bytes_in_row
     1 copy_row.route(file, ("peer", peer), link with wants=bytes) -> serve (Go to gate 2), park (wait_row), else the
@@ -22,8 +23,8 @@ may_offer(files, custody, peer, holding, digest, link, bytes_held, W):
     3 no held `here` of the sender's own at the content's scope -> own_receipt_pending (a wait)
 may_receive(files, custody, from_holding, digest, link, W):
     0 as above; 1 route(file, "me") -> hold (park: wait_row; none: unsolicited_blob; else the route's word);
-    2 no held `here` by `from` at the content's scope -> sender_no_receipt (a refusal); 3 planes.plane(...) refuses ->
-    too_large | shaped_frame_limit.
+    2 no held `here` by `from` at the content's scope -> sender_no_receipt (a refusal); 3 planes.plane_bytes(declared size, shaping) refuses ->
+    too_large. `size` is the file's declared whole size on both gates.
 
 Planted breaks (MUT), each must change a case of check_blob.py:
     no_receipt_offered       the offer ignores the sender's own receipt
@@ -115,9 +116,10 @@ def may_receive(files, custody, from_holding, digest, lk, W):
     f = r[1]
     if "receive_no_sender_receipt" not in MUT and held_here(custody, digest, from_holding, f["scope"], f["room"]) is None:
         return ("own_receipt_pending" if "receive_wait" in MUT else "sender_no_receipt", None)
-    p = PL.plane(f["family"], lk["size"], lk["shaping"], lk.get("frame_limit"))
-    if p in ("too_large", "frame_limit"):
-        return ("too_large" if p == "too_large" else "shaped_frame_limit", None)
+    # the receive is a FETCH of bytes: the declared size, planes.plane_bytes (no frame limit applies to it)
+    p = PL.plane_bytes(lk["size"], lk["shaping"])
+    if p == "too_large":
+        return ("too_large", None)
     return ("go", None)
 
 

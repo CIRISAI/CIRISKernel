@@ -1,16 +1,21 @@
 """
 planes.py: WHICH LINK A THING RIDES (CC 5.4.3, "Two planes"; "Who holds shaped links, and what rides them").
-The Rust twin is `planes::plane`, `planes::bulk_family` and `planes::file_family`.
+The Rust twin is `planes::plane`, `planes::plane_bytes`, `planes::bulk_family` and `planes::file_family`.
+Constitution v1.0-rc23-pre10 (CC 3.1.3.4, CC 5.4.3): "The plane of a file's bytes is decided by the file's whole size,
+its `size` member, never by the row's encoded length. The row of a large file carries no bytes and rides a shaped link
+as any row does."
 
-plane(family, size, shaping, frame_limit=None) -> one of
+plane(family, size, shaping, frame_limit=None) -> one of, for a ROW (`size` is the row's ENCODED length, a file row
+included: with its inline bytes when the file is at most 16 KiB, without bytes when larger)
     single                no shaping was agreed: one link, everything rides it
     row                   the shaped link
     bulk                  the unshaped link beside a shaped one (an offering pair's chat and files)
-    too_large             a FILE of more than 16 KiB by its whole size on a shaped-only link (the TEXT's refusal)
-    frame_limit           another row over the link's own frame limit on a shaped-only link: EDGE's transport limit,
+    frame_limit           a row over the link's own frame limit on a shaped-only link: EDGE's transport limit,
                           an input per link (`frame_limit`), never the text's rule
-shaping is "none" | "offering" | "shaped_only". `size` is the row's statement length, or the declared size of a byte
-fetch (a file's whole size: a chunk of a large file is as large as the file).
+plane_bytes(size, shaping) -> single | row | bulk | too_large, for a FETCH of a file's (or a stream's) bytes: `size` is
+the file's declared whole size (its `size` member), never an encoded length.
+    too_large             more than 16 KiB by the declared size on a shaped-only link (the TEXT's refusal)
+shaping is "none" | "offering" | "shaped_only".
 
 The bulk families (one explicit list, for 0.6): chat:*, file:{version}, stream:head, delivery_ack:{stream_id}. A pattern
 matches a family name: `*` or `{name}` as the last segment is any non-empty rest, other segments equal.
@@ -18,11 +23,14 @@ matches a family name: `*` or `{name}` as the last segment is any non-empty rest
 Planted breaks (MUT), each must change a case of check_planes.py:
     chat_not_bulk          chat is not a bulk family
     offering_size_unread   an offering pair's row over 64 KiB is not bulk
-    shaped_file_unread     a large file crosses a shaped-only link
+    shaped_file_unread     the bytes of a large file cross a shaped-only link
+    row_of_large_file_refused  the row of a large file is refused on a shaped-only link (0.6.4-0.6.6, the old reading)
+    fetch_bound_inclusive  a fetch of exactly 16 KiB is too large
+    fetch_offering_row     an offering pair's fetch rides the row plane, not the bulk one
     frame_limit_ignored    no row is refused for its size on a shaped-only link
     frame_limit_fixed      the frame limit is 64 KiB and 64 bytes whatever the link says
     file_prefix_loose      `file:` with nothing after it is a file family
-    too_large_any_family   any row over 16 KiB on a shaped-only link is too large, not only a file
+    too_large_any_family   any row over 16 KiB on a shaped-only link is too large (the file bound read as a row bound)
     none_is_row            an unshaped link chooses the row plane
     head_not_bulk          a stream's head is not a bulk family
 """
@@ -31,7 +39,7 @@ import sys
 sys.dont_write_bytecode = True
 
 MUT = set()
-SHAPED_FILE_MAX = 16384  # the shaped-only file refusal only
+SHAPED_FILE_MAX = 16384  # constants.tsv shaped_file_max_bytes: the fetch of a file's bytes, by its declared size
 LARGE_ROW = 65536  # an offering pair's row over this rides the unshaped link (CC 5.3, unchanged)
 FRAME_DEFAULT = 65600  # Edge's frame limit as a default input (64 KiB and 64 bytes), not the file bound
 BULK = ("chat:*", "file:{version}", "stream:head", "delivery_ack:{stream_id}")
@@ -58,6 +66,7 @@ def file_family(family):
 
 
 def plane(family, size, shaping, frame_limit=None):
+    """A ROW, by its encoded length."""
     frame_limit = FRAME_DEFAULT if frame_limit is None or "frame_limit_fixed" in MUT else frame_limit
     if shaping == "none":
         return "row" if "none_is_row" in MUT else "single"
@@ -65,9 +74,21 @@ def plane(family, size, shaping, frame_limit=None):
         if size > LARGE_ROW and "offering_size_unread" not in MUT:
             return "bulk"
         return "bulk" if bulk_family(family) else "row"
-    if size > SHAPED_FILE_MAX and (file_family(family) or "too_large_any_family" in MUT) \
-            and "shaped_file_unread" not in MUT:
+    if size > SHAPED_FILE_MAX and (
+            ("row_of_large_file_refused" in MUT and file_family(family)) or "too_large_any_family" in MUT):
         return "too_large"
     if size > frame_limit and "frame_limit_ignored" not in MUT:
         return "frame_limit"
+    return "row"
+
+
+def plane_bytes(size, shaping):
+    """The FETCH of a file's bytes, by the file's declared whole size."""
+    if shaping == "none":
+        return "row" if "none_is_row" in MUT else "single"
+    if shaping == "offering":
+        return "row" if "fetch_offering_row" in MUT else "bulk"
+    bound = size >= SHAPED_FILE_MAX if "fetch_bound_inclusive" in MUT else size > SHAPED_FILE_MAX
+    if bound and "shaped_file_unread" not in MUT:
+        return "too_large"
     return "row"

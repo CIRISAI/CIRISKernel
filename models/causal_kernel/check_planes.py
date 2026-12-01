@@ -37,15 +37,16 @@ CASES = [
     ("offering: another stream row is a row", "stream:session", 300, "offering", FR, "row"),
     ("shaped-only: an identity row", "identity:occurrence", 300, "shaped_only", FR, "row"),
     ("shaped-only: chat is held too", "chat:message", 300, "shaped_only", FR, "row"),
-    ("shaped-only: a file of 16 KiB crosses", "file:v1", F, "shaped_only", FR, "row"),
-    ("shaped-only: a larger file never crosses", "file:v1", F + 1, "shaped_only", FR, "too_large"),
-    ("shaped-only: an empty file", "file:v1", 0, "shaped_only", FR, "row"),
+    ("shaped-only: the row of a large file (no bytes, 900 encoded) rides as any row", "file:v1", 900, "shaped_only", FR,
+     "row"),
+    ("shaped-only: the row of a 16 KiB file with its bytes inline (16500 encoded) rides", "file:v1", 16500,
+     "shaped_only", FR, "row"),
+    ("shaped-only: a file row over 16 KiB encoded is a row, not too large", "file:v1", F + 1, "shaped_only", FR, "row"),
+    ("shaped-only: an empty file row", "file:v1", 0, "shaped_only", FR, "row"),
     ("shaped-only: the text's refusal is of a file, not another row", "image:small", F + 1, "shaped_only", 10 ** 9,
      "row"),
     ("shaped-only: a non-file row of 40000 is a row, the file bound does not bind it", "image:small", 40000, "shaped_only", FR,
      "row"),
-    ("shaped-only: a file of 16385 is too large", "file:v1", 16385, "shaped_only", FR, "too_large"),
-    ("shaped-only: a file of 16384 crosses", "file:v1", 16384, "shaped_only", FR, "row"),
     ("offering: 16385 of a non-bulk family is a row", "image:small", 16385, "offering", FR, "row"),
     ("offering: 65537 of a non-bulk family is bulk", "image:small", 65537, "offering", FR, "bulk"),
     ("shaped-only: Edge's limit refuses another row", "image:small", FR + 1, "shaped_only", FR, "frame_limit"),
@@ -53,10 +54,10 @@ CASES = [
     ("shaped-only: a stream head over Edge's limit", "stream:head", FR + 1, "shaped_only", FR, "frame_limit"),
     ("shaped-only: chat over Edge's limit", "chat:message", FR + 1, "shaped_only", FR, "frame_limit"),
     ("shaped-only: chat at Edge's limit", "chat:message", FR, "shaped_only", FR, "row"),
-    ("shaped-only: a file over 16 KiB is too large before the frame limit", "file:v1", FR, "shaped_only", FR,
-     "too_large"),
-    ("shaped-only: a file over 16 KiB is too large whatever the limit", "file:v1", 70000, "shaped_only", 1500,
-     "too_large"),
+    ("shaped-only: a file row over Edge's limit is a row over the limit", "file:v1", FR + 1, "shaped_only", FR,
+     "frame_limit"),
+    ("shaped-only: a file row of 70000 against a 1500 limit is over the limit", "file:v1", 70000, "shaped_only", 1500,
+     "frame_limit"),
     ("shaped-only: Edge's smaller limit binds a small row", "chat:message", 2000, "shaped_only", 1500, "frame_limit"),
     ("shaped-only: Edge's larger limit carries a larger row", "chat:message", 90000, "shaped_only", 10 ** 6, "row"),
     ("shaped-only: a consent row of any size within the limit", "consent:state:{stance}", F + 1, "shaped_only", FR,
@@ -72,8 +73,20 @@ FAMILIES = [
     ("identity:occurrence", False, False), ("image:small", False, False), ("chatter:x", False, False),
     ("filesystem:x", False, False),
 ]
+# (name, size = the file's declared whole size, shaping, want): the FETCH of a file's bytes (plane_bytes)
+FETCHES = [
+    ("fetch: none, one link", 20000, "none", "single"),
+    ("fetch: shaped-only, a file of 16384 (its bytes ride in its row) answers row", F, "shaped_only", "row"),
+    ("fetch: shaped-only, a file of 16385 is too large", F + 1, "shaped_only", "too_large"),
+    ("fetch: shaped-only, 20000 is too large", 20000, "shaped_only", "too_large"),
+    ("fetch: shaped-only, an empty size answers row", 0, "shaped_only", "row"),
+    ("fetch: shaped-only, a huge file is too large", 10 ** 9, "shaped_only", "too_large"),
+    ("fetch: offering, bulk", 20000, "offering", "bulk"),
+    ("fetch: offering, a small size is still bulk", 100, "offering", "bulk"),
+]
 PLANTS = ["chat_not_bulk", "offering_size_unread", "shaped_file_unread", "frame_limit_ignored", "frame_limit_fixed",
-          "file_prefix_loose", "too_large_any_family", "none_is_row", "head_not_bulk"]
+          "file_prefix_loose", "too_large_any_family", "none_is_row", "head_not_bulk", "row_of_large_file_refused",
+          "fetch_bound_inclusive", "fetch_offering_row"]
 
 
 def oracle(family, size, shaping, frame_limit):
@@ -83,9 +96,13 @@ def oracle(family, size, shaping, frame_limit):
     table = {
         "none": "single",
         "offering": "bulk" if (size > L or is_bulk) else "row",
-        "shaped_only": "too_large" if (size > F and is_file) else ("frame_limit" if size > frame_limit else "row"),
+        "shaped_only": "frame_limit" if size > frame_limit else "row",
     }
     return table[shaping]
+
+
+def oracle_bytes(size, shaping):
+    return {"none": "single", "offering": "bulk", "shaped_only": "too_large" if size > F else "row"}[shaping]
 
 
 def sweep():
@@ -102,6 +119,10 @@ def problems_of_cases():
         got = PL.plane(f, z, sh, fl)
         if got != want:
             bad.append("%s: got %s, want %s" % (name, got, want))
+    for name, z, sh, want in FETCHES:
+        got = PL.plane_bytes(z, sh)
+        if got != want:
+            bad.append("%s: got %s, want %s" % (name, got, want))
     for f, b, fi in FAMILIES:
         if (PL.bulk_family(f), PL.file_family(f)) != (b, fi):
             bad.append("family %s: got %s, want %s" % (f, (PL.bulk_family(f), PL.file_family(f)), (b, fi)))
@@ -110,6 +131,12 @@ def problems_of_cases():
 
 def sweep_problems(limit=3, first=False):
     bad, n = [], 0
+    for z, sh in itertools.product([0, 300, F - 1, F, F + 1, L, L + 1, 10 ** 7], ("none", "offering", "shaped_only")):
+        n += 1
+        if PL.plane_bytes(z, sh) != oracle_bytes(z, sh):
+            bad.append("sweep fetch %d %s: model %s, oracle %s" % (z, sh, PL.plane_bytes(z, sh), oracle_bytes(z, sh)))
+            if first:
+                return bad[:limit] + ["sweep: fetch world differs"]
     for f, z, sh, fl in sweep():
         n += 1
         got, want = PL.plane(f, z, sh, fl), oracle(f, z, sh, fl)
@@ -135,6 +162,7 @@ def fixture():
     return {"source": "models/causal_kernel/check_planes.py",
             "planes": [{"name": n, "family": f, "size": z, "shaping": sh, "frame_limit": fl, "want": w}
                        for n, f, z, sh, fl, w in CASES],
+            "fetches": [{"name": n, "size": z, "shaping": sh, "want": w} for n, z, sh, w in FETCHES],
             "sweep": [{"family": f, "size": z, "shaping": sh, "frame_limit": fl, "want": PL.plane(f, z, sh, fl)}
                       for f, z, sh, fl in sweep()],
             "families": [{"family": f, "bulk": b, "file": fi} for f, b, fi in FAMILIES]}
@@ -151,8 +179,8 @@ def main():
             problems.append("plant %s not caught" % p)
     for p in problems:
         print(p)
-    print("RESULT: %s: %d cases, %d families, %d sweep worlds, %d of %d planted breaks caught"
-          % ("ok" if not problems else "%d problems" % len(problems), len(CASES), len(FAMILIES),
+    print("RESULT: %s: %d cases, %d fetches, %d families, %d sweep worlds, %d of %d planted breaks caught"
+          % ("ok" if not problems else "%d problems" % len(problems), len(CASES), len(FETCHES), len(FAMILIES),
              sum(1 for _ in sweep()), caught, len(PLANTS)))
     return 1 if problems else 0
 
