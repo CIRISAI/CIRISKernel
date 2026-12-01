@@ -7,18 +7,20 @@
 //!   ([`Plane::Single`]): no plane is chosen, and no bound applies.
 //! - [`LinkShaping::Offering`]: both ends offer shaping and neither asks for it. Two links may stand, and "every
 //!   other pair's chat and bulk cross one direct unshaped link even where a shaped link exists between them, no cover
-//!   having been promised to an offering pair": chat (`chat:*`) and files (`file:*`) ride the unshaped link
-//!   ([`Plane::Bulk`]), as does anything of more than 64 KiB by its whole size; every other row (identity, consent
-//!   and accord rows among them) rides the shaped link ([`Plane::Row`]).
+//!   having been promised to an offering pair": a row of a [`BULK_FAMILIES`] family, and anything of more than 64 KiB
+//!   by its whole size, rides the unshaped link ([`Plane::Bulk`]); every other row (identity, consent and accord rows
+//!   among them) rides the shaped link ([`Plane::Row`]).
 //! - [`LinkShaping::ShapedOnly`]: either end is shaped-only (it asks for shaping, as the Anonymous Tier requires):
-//!   everything rides the shaped link ([`Plane::Row`]), chat and files too. A thing of more than 64 KiB by its whole
-//!   size never crosses it, whole or in chunks: [`Refusal::TooLarge`], "This file is too large to access over shaped
-//!   links", and a failed bulk dial never falls back onto shaped frames. A peer in anonymous mode carries no stream
-//!   and no call: a `stream:*` row is [`Refusal::NoStream`], and a call is no row and is refused by the caller
-//!   before it asks.
+//!   everything rides the shaped link ([`Plane::Row`]), chat and files and a stream's head too: a shaped-only member
+//!   must still hold them. A thing of more than 64 KiB by its whole size never crosses it, whole or in chunks, of ANY
+//!   family (the shaped link cannot carry a message over the bound any more than a file): [`Refusal::TooLarge`], "This
+//!   file is too large to access over shaped links", and a failed bulk dial never falls back onto shaped frames.
+//!   "No call, no stream" on a shaped-only link concerns live media and a stream's bytes: Edge refuses a call and live
+//!   media before it asks, and a stream's bytes are fetched by digest or stream id, their declared size the
+//!   `whole_size` asked here. The `stream:head` row itself is a row.
 //!
-//! `whole_size` is the file's whole size for a file (a chunk of a large file is as large as the file), and the
-//! statement's length for a row.
+//! `whole_size` is the statement's length for a row, and the declared size for a byte fetch (the file's whole size
+//! for a file: a chunk of a large file is as large as the file).
 //!
 //! This is a separate module, not part of [`crate::tables`]: that module reads the acts and policy tables into the
 //! seat law, and these are two constants and one classification of the transport tier, so they merge apart from the
@@ -66,11 +68,9 @@ pub enum Plane {
 /// A thing the link cannot carry, by name (CC 5.4.3).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Refusal {
-    /// More than [`SHAPED_FILE_MAX_BYTES`] by its whole size on a shaped-only link: "This file is too large to access
-    /// over shaped links".
+    /// More than [`SHAPED_FILE_MAX_BYTES`] by its whole size, of any family, on a shaped-only link: "This file is too
+    /// large to access over shaped links".
     TooLarge,
-    /// A stream on a shaped-only link: a peer in anonymous mode carries no stream and no call.
-    NoStream,
 }
 
 impl Refusal {
@@ -78,14 +78,34 @@ impl Refusal {
     pub fn as_str(&self) -> &'static str {
         match self {
             Refusal::TooLarge => "This file is too large to access over shaped links",
-            Refusal::NoStream => "A shaped-only link carries no stream and no call",
         }
     }
 }
 
-/// Whether `family` is a chat row (`chat:*`) or a file row (`file:*`).
-fn is_chat_or_file(family: &str) -> bool {
-    family.starts_with("chat:") || family.starts_with("file:")
+/// The families whose rows cross the unshaped link between two offering nodes (CC 5.4.3, "Who holds shaped links, and
+/// what rides them": "every other pair's chat and bulk cross one direct unshaped link"), as the Constitution's family
+/// registry (CC 3.1.1, CC 3.1.3) names them, one explicit list:
+/// - `chat:*`: the chat-content claims (CC 3.3.11);
+/// - `file:{version}`: a file, wire `file:v1` (CC 3.3.13);
+/// - `stream:head`: a stream's signed head (CC 5.3.3.8; wire `stream:head:v1`);
+/// - `delivery_ack:{stream_id}`: a subscriber's acknowledgement under a stream (CC 5.3.3.8).
+///
+/// The Constitution's text says "chat and bulk" and names no list of families; this list is the kernel's reading of
+/// it, which Edge and persist both use (persist's serving order, `FEED_CLASSES`, stays persist's). A pattern matches a
+/// family name by [`bulk_family`]: `*` as the last segment is any rest, `{name}` as the last segment is any non-empty
+/// rest, other segments equal.
+pub const BULK_FAMILIES: [&str; 4] = ["chat:*", "file:{version}", "stream:head", "delivery_ack:{stream_id}"];
+
+/// Whether `family` (a wire name such as `file:v1`, `stream:head`, `chat:message`) is one of [`BULK_FAMILIES`].
+pub fn bulk_family(family: &str) -> bool {
+    BULK_FAMILIES.iter().any(|pat| {
+        let (head, last) = pat.rsplit_once(':').unwrap_or(("", *pat));
+        if last == "*" || last.starts_with('{') {
+            family.strip_prefix(head).and_then(|r| r.strip_prefix(':')).is_some_and(|rest| !rest.is_empty())
+        } else {
+            family == *pat
+        }
+    })
 }
 
 /// The link a row of `family` whose whole size is `whole_size` bytes rides on a link of this `link` shaping, or the
@@ -94,16 +114,10 @@ pub fn plane(family: &str, whole_size: u64, link: LinkShaping) -> Result<Plane, 
     match link {
         LinkShaping::None => Ok(Plane::Single),
         LinkShaping::Offering => {
-            Ok(if whole_size > SHAPED_FILE_MAX_BYTES || is_chat_or_file(family) { Plane::Bulk } else { Plane::Row })
+            Ok(if whole_size > SHAPED_FILE_MAX_BYTES || bulk_family(family) { Plane::Bulk } else { Plane::Row })
         }
-        LinkShaping::ShapedOnly => {
-            if family.starts_with("stream:") {
-                Err(Refusal::NoStream)
-            } else if whole_size > SHAPED_FILE_MAX_BYTES {
-                Err(Refusal::TooLarge)
-            } else {
-                Ok(Plane::Row)
-            }
-        }
+        LinkShaping::ShapedOnly if whole_size > SHAPED_FILE_MAX_BYTES => Err(Refusal::TooLarge),
+        LinkShaping::ShapedOnly => Ok(Plane::Row),
     }
+}
 }

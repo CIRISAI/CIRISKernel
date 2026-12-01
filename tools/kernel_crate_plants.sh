@@ -1378,13 +1378,12 @@ plant "root: a bound unmakes the first bundle" src/root.rs 'let first = b.prev()
 # a room key's person (0.6, lane G): a voice's roster of room keys is not a self kind, so no room key maps to its voice
 plant "persons: a room key maps to no person"            src/seat.rs 'matches!(k, Some(CommunityKind::SelfRoster) | Some(CommunityKind::Voice))' 'matches!(k, Some(CommunityKind::SelfRoster))'
 # the two planes (CC 5.4.3; tests/planes.rs)
-plant "planes: a file of exactly 64 KiB read as large" src/planes.rs '} else if whole_size > SHAPED_FILE_MAX_BYTES {' '} else if whole_size >= SHAPED_FILE_MAX_BYTES {'
-plant "planes: chat between offering nodes rides the shaped link" src/planes.rs '|| is_chat_or_file(family) {' '|| false {'
-plant "planes: a large file on a shaped-only link is let through" src/planes.rs '} else if whole_size > SHAPED_FILE_MAX_BYTES {' '} else if false {'
-plant "planes: a stream on a shaped-only link" src/planes.rs 'if family.starts_with("stream:") {' 'if false {'
+plant "planes: a thing of exactly 64 KiB refused on a shaped-only link" src/planes.rs 'LinkShaping::ShapedOnly if whole_size > SHAPED_FILE_MAX_BYTES => Err(Refusal::TooLarge),' 'LinkShaping::ShapedOnly if whole_size >= SHAPED_FILE_MAX_BYTES => Err(Refusal::TooLarge),'
+plant "planes: chat between offering nodes rides the shaped link" src/planes.rs '|| bulk_family(family) {' '|| false {'
+plant "planes: a large message on a shaped-only link is let through" src/planes.rs 'LinkShaping::ShapedOnly if whole_size > SHAPED_FILE_MAX_BYTES => Err(Refusal::TooLarge),' 'LinkShaping::ShapedOnly if whole_size > SHAPED_FILE_MAX_BYTES && family.starts_with("file:") => Err(Refusal::TooLarge),'
 plant "planes: no shaping agreed still picks a plane" src/planes.rs 'LinkShaping::None => Ok(Plane::Single),' 'LinkShaping::None => Ok(Plane::Row),'
-# a bundle's rotations are a set (0.6; check_root.py's rotation_first_only, rotation_all_or_none)
-plant "root: only the first of a bundle's rotations is read" src/root.rs '            .map(|(old, new)| (old, new))' '            .take(1).map(|(old, new)| (old, new))'
+plant "planes: a stream's head is not bulk between offering nodes" src/planes.rs '"stream:head", "delivery_ack:{stream_id}"]' '"delivery_ack:{stream_id}"]'
+plant "planes: a prefix of a bulk family matches" src/planes.rs 'family == *pat' 'family.starts_with(*pat)'
 if [ "$n" -eq 1 ]; then
   echo "ciris-kernel plants: $caught of $total caught"
 else
