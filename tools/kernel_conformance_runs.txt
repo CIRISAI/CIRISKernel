@@ -93,3 +93,4 @@ trust walk, TrustSet.lean worked world
 trust::reaches and derived::reach against the walks they replaced
 waits on a named row, in the model's arrival orders, against check_root.py
 window_bound
+who may withdraw a row (check_withdraws.py case table)

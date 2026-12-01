@@ -1,0 +1,212 @@
+#!/usr/bin/env python3
+"""
+check_withdraws.py: who may withdraw a row (withdraws.py; CC 2.4.1.1, rules 0 to 4).
+
+Three checks:
+  1. the named case table (CASES): rules 0 to 4, the kept list, the suspended proxy, the wait, the lowest rule, the
+     stranger and the owner of a content row's author (no owner arm, Q2);
+  2. a bounded sweep (every signer, every flag of the readings, every state of the past of three delegations) against
+     an ORACLE written separately (a candidate list read once, not the model's loop);
+  3. the takedown: for every case of check_lone_acts.py, a takedown notice is a takedown of its content exactly where
+     seat.act_in_force reads it in force;
+and the planted breaks of withdraws.py, each of which must change a named case.
+`fixture()` is the case table for the crate (tools/kernel_fixtures.py writes it to tests/fixtures/withdraws.json).
+"""
+import itertools
+import os
+import random
+import sys
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.dont_write_bytecode = True
+sys.path.insert(0, HERE)
+import withdraws as WD  # noqa: E402
+
+R = WD.row
+H = "canonical:sha256:aa"
+PERSONS = {"A": "pA", "A2": "pA", "S": "pS", "S2": "pS"}
+T = R("t", "A", ("S", H))
+ADM, KEPT, NOTADM = "admitted", "kept", ("not_admitted",)
+
+
+def adm(rule, t="t"):
+    return ("admitted", t, rule)
+
+
+def W(**kw):
+    kw.setdefault("persons", PERSONS)
+    return kw
+
+
+PAST_T = {("dp", "w"): True, ("da", "w"): True, ("ds", "w"): True}
+PROXY = {(H, "P"): "dp"}
+DELEG = {("A", "D"): "da", ("S", "D"): "ds"}
+
+CASES = [
+    # (name, w, t, readings, want)
+    ("rule 1: the key that signed it", R("w", "A"), T, W(), adm(1)),
+    ("rule 1: another key of its author's person", R("w", "A2"), T, W(), adm(1)),
+    ("a stranger's withdraws is not admitted", R("w", "X"), T, W(), NOTADM),
+    ("rule 2: a key it names in subject_key_ids", R("w", "S"), T, W(), adm(2)),
+    ("rule 2: another key of the named party's person", R("w", "S2"), T, W(), adm(2)),
+    ("rule 2: an affiliation's key it names is barred", R("w", "S"), T, W(affiliations=("S",)), NOTADM),
+    ("rule 2: a kept row: the named party may not", R("w", "S"), T, W(kept=("t",)), ("kept",)),
+    ("the kept list never bars the author", R("w", "A"), T, W(kept=("t",)), adm(1)),
+    ("rule 3: a proxy with a live delegation chain to the hash, in w's past",
+     R("w", "P"), T, W(proxies=PROXY, past=PAST_T), adm(3)),
+    ("rule 3: the delegation is not in w's past: not admitted",
+     R("w", "P"), T, W(proxies=PROXY, past={("dp", "w"): False}), NOTADM),
+    ("rule 3: the past cannot tell where the delegation stands: the answer waits on it",
+     R("w", "P"), T, W(proxies=PROXY, past={}), ("wait", "dp")),
+    ("rule 3: suspended while two bindings for the hash compete (CC 3.3.14, Q3)",
+     R("w", "P"), T, W(proxies=PROXY, past=PAST_T, competing=(H,)), NOTADM),
+    ("rule 3: a kept row: the proxy may not", R("w", "P"), T, W(proxies=PROXY, past=PAST_T, kept=("t",)), ("kept",)),
+    ("rule 3: no delegation, no proxy", R("w", "P"), T, W(), NOTADM),
+    ("rule 4: a delegate of the author", R("w", "D"), T, W(delegates={("A", "D"): "da"}, past=PAST_T), adm(4)),
+    ("rule 4: a delegate of a named party", R("w", "D"), T, W(delegates={("S", "D"): "ds"}, past=PAST_T), adm(4)),
+    ("rule 4: the kept list binds a delegate of a named party as it binds the party",
+     R("w", "D"), T, W(delegates={("S", "D"): "ds"}, past=PAST_T, kept=("t",)), ("kept",)),
+    ("rule 4: the author's delegate is not barred by the kept list, as the author is not",
+     R("w", "D"), T, W(delegates={("A", "D"): "da"}, past=PAST_T, kept=("t",)), adm(4)),
+    ("rule 4: a delegate of a stranger is no party", R("w", "D"), T, W(delegates={("X", "D"): "dx"}, past={("dx", "w"): True}),
+     NOTADM),
+    ("rule 4: a delegate of an affiliation named in the row: nobody acts for it",
+     R("w", "D"), T, W(delegates={("S", "D"): "ds"}, past=PAST_T, affiliations=("S",)), NOTADM),
+    ("rule 4: a delegation the past cannot place, on a kept row, still waits where nothing else decides",
+     R("w", "D"), T, W(delegates={("S", "D"): "ds"}, past={}, kept=("t",)), ("wait", "ds")),
+    ("rule 0: a cosigned row is not withdrawn by its author alone", R("w", "A"), dict(T, cosigned=True), W(), NOTADM),
+    ("rule 0: nor by a subject", R("w", "S"), dict(T, cosigned=True), W(), NOTADM),
+    ("rule 0: the quorum withdraws it", R("w", "Q", quorum=True), dict(T, cosigned=True), W(), adm(0)),
+    ("which rule: the lowest that admits it (the author is also named)", R("w", "A"), R("t", "A", ("A",)), W(), adm(1)),
+    ("Q2: the owner of the author's key is no party to a content row (no owner arm)",
+     R("w", "O"), T, W(owners={"A": "O"}), NOTADM),
+]
+
+PLANTS = ("stranger_admitted", "content_owner_arm", "quorum_open", "rule0_any_cosigner", "person_unread",
+          "affiliation_read", "kept_unread", "kept_binds_author", "kept_unbinds_delegate", "proxy_unread",
+          "proxy_competing_unread", "delegate_unread", "delegate_past_unread", "wait_unread", "rule_highest",
+          "delegate_of_stranger", "takedown_unforced")
+
+
+# ---- the oracle: the candidates read once -------------------------------------------------------------------
+def oracle(w, t, Wd):
+    s, subj = w["signer"], t["subjects"]
+    group = lambda k: (Wd.get("persons") or {}).get(k, k)
+    aff, comp = Wd.get("affiliations") or (), Wd.get("competing") or ()
+    prox, dele, past = Wd.get("proxies") or {}, Wd.get("delegates") or {}, Wd.get("past") or {}
+    if t["cosigned"]:
+        return adm(0, t["id"]) if w["quorum"] else NOTADM
+    cands = []                                  # (rule, delegation id or None, bound by the kept list)
+    if group(t["signer"]) == group(s):
+        cands.append((1, None, False))
+    if s not in aff and any(group(n) == group(s) for n in subj):
+        cands.append((2, None, True))
+    cands += [(3, prox[(n, s)], True) for n in subj if n not in comp and (n, s) in prox]
+    if (t["signer"], s) in dele:
+        cands.append((4, dele[(t["signer"], s)], False))
+    cands += [(4, dele[(n, s)], True) for n in subj if n not in aff and (n, s) in dele]
+    kept = t["id"] in (Wd.get("kept") or ())
+    live = [c for c in cands if c[1] is None or past.get((c[1], w["id"])) is True]
+    free = [c for c in live if not (c[2] and kept)]
+    if free:
+        return adm(min(c[0] for c in free), t["id"])
+    if live:
+        return ("kept",)
+    pending = [c[1] for c in cands if c[1] is not None and (c[1], w["id"]) not in past]
+    return ("wait", pending[0]) if pending else NOTADM
+
+
+def sweep():
+    """Every signer, flag and past state of a small world: (w, t, readings) triples."""
+    out = []
+    pasts = list(itertools.product((True, False, None), repeat=3))
+    for sig, (cos, quo), kept, comp, aff, px, da, ds, ps in itertools.product(
+            ("A", "A2", "S", "S2", "P", "D", "X"), ((False, False), (True, False), (True, True)), (False, True),
+            (False, True), (False, True), (False, True), (False, True), (False, True), pasts):
+        W_ = {"persons": PERSONS, "affiliations": ("S",) if aff else (), "competing": (H,) if comp else (),
+              "kept": ("t",) if kept else (), "proxies": PROXY if px else {},
+              "delegates": {k: v for k, v, on in ((("A", "D"), "da", da), (("S", "D"), "ds", ds)) if on},
+              "past": {(d, "w"): v for d, v in zip(("dp", "da", "ds"), ps) if v is not None}}
+        out.append((R("w", sig, quorum=quo), dict(T, cosigned=cos), W_))
+    return out
+
+
+def sweep_problems():
+    bad = []
+    for w, t, Wd in sweep():
+        got, want = WD.admits(w, t, Wd), oracle(w, t, Wd)
+        if got != want:
+            bad.append("sweep %s %s %s: model %s, oracle %s" % (w, t["cosigned"], Wd, got, want))
+            if len(bad) > 3:
+                break
+    return bad
+
+
+def takedown_problems():
+    import check_lone_acts as LA
+    CK = LA.CK
+    bad, n = [], 0
+    for name, rows, concl, force in LA.CASES:
+        S = CK.concluded(CK.kept(list(rows)), LA.RULE)
+        for a in sorted(force):
+            r = S.by.get(a)
+            if r is None or LA.ST.family(r) != "takedown_notice" or not r.get("of"):
+                continue
+            n += 1
+            if (a in WD.taken_down(S, r["of"])) != force[a]:
+                bad.append("%s: takedown %s: taken_down %s, in force %s" % (name, a, WD.taken_down(S, r["of"]), force[a]))
+    if not n:
+        bad.append("no takedown case read")
+    return bad
+
+
+def misses(plant=None):
+    saved = set(WD.MUT)
+    if plant:
+        WD.MUT.add(plant)
+    try:
+        hit = ["%s: got %s" % (name, WD.admits(w, t, Wd)) for name, w, t, Wd, want in CASES
+               if WD.admits(w, t, Wd) != want]
+        if plant == "takedown_unforced":
+            hit += takedown_problems()
+        return hit
+    finally:
+        WD.MUT.clear()
+        WD.MUT |= saved
+
+
+def fixture():
+    """The case table for the crate: each case's rows and readings (as lists), and the model's answer; and a sample of
+    the sweep (every 53rd triple)."""
+    def enc(w, t, Wd):
+        return {"w": dict(w, subjects=list(w["subjects"])), "t": dict(t, subjects=list(t["subjects"])),
+                "persons": dict(Wd.get("persons") or {}), "affiliations": list(Wd.get("affiliations") or ()),
+                "proxies": [[h, s, d] for (h, s), d in sorted((Wd.get("proxies") or {}).items())],
+                "delegates": [[f, s, d] for (f, s), d in sorted((Wd.get("delegates") or {}).items())],
+                "competing": list(Wd.get("competing") or ()), "kept": list(Wd.get("kept") or ()),
+                "past": [[d, w_, v] for (d, w_), v in sorted((Wd.get("past") or {}).items())]}
+    cases = [dict(enc(w, t, Wd), name=name, want=list(WD.admits(w, t, Wd))) for name, w, t, Wd, _ in CASES]
+    cases += [dict(enc(w, t, Wd), name="sweep %d" % i, want=list(WD.admits(w, t, Wd)))
+              for i, (w, t, Wd) in enumerate(sweep()) if i % 53 == 0]
+    return {"source": "models/causal_kernel/check_withdraws.py", "cases": cases}
+
+
+def main():
+    problems = ["%s: got %s" % (n, WD.admits(w, t, Wd)) for n, w, t, Wd, want in CASES if WD.admits(w, t, Wd) != want]
+    problems += sweep_problems() + takedown_problems()
+    caught = 0
+    for p in PLANTS:
+        h = misses(p)
+        caught += bool(h)
+        print("  plant %-24s %s" % (p, "caught by %d cases, first: %s" % (len(h), h[0][:120]) if h else "NOT CAUGHT"))
+        if not h:
+            problems.append("plant %s not caught" % p)
+    for p in problems:
+        print(p)
+    print("RESULT: %s: %d cases, %d sweep worlds, %d of %d planted breaks caught"
+          % ("ok" if not problems else "%d problems" % len(problems), len(CASES), len(sweep()), caught, len(PLANTS)))
+    return 1 if problems else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

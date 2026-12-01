@@ -23,10 +23,11 @@
 //!    Q1 and Q2, ruled 2026-11-30: by causal past, no `supersedes` needed (CC 3.1.11: "a row replaces every row of
 //!    the group that it has in its causal past, and no instant decides"). A binding that is withdrawn or past its
 //!    end still replaces what it names (Q5, ruled 2026-11-30).
-//! 3. **Gone.** A binding with an admitted withdrawal ([`Kind::Withdraws`]) held is gone. Admitted: signed by one of
-//!    the binding's voices (its signer, CC 2.4.1.1 rule 1; the node key, its subject, rule 2), or one the caller
-//!    says concludes ([`RouteRow::concludes`]: an eviction landed under the self roster's count, a delegate's). Any
-//!    other is not read. A withdrawal of a withdrawal restores nothing (Q3, ruled 2026-11-30).
+//! 3. **Gone.** A binding with an admitted withdrawal ([`Kind::Withdraws`]) held is gone. Admitted where
+//!    [`withdraws::admits`] admits it: signed by one of the binding's voices (its signer, CC 2.4.1.1 rule 1; the
+//!    node key, its subject, rule 2), or one the caller says concludes ([`RouteRow::concludes`]: a delegate's under
+//!    rule 4, or an eviction presented as a withdrawal). Any other is not read. A withdrawal of a withdrawal
+//!    restores nothing (Q3, ruled 2026-11-30).
 //! 4. A binding past its own stated end ([`RouteRow::expired`]) is never in force and contests nothing (Q6, ruled
 //!    2026-11-30).
 //! 5. **The key's end** ([`KeyState`], from the key lane). Q7, ruled 2026-11-30: a key ended by its own revocation
@@ -73,6 +74,7 @@
 //! (`route_row_worlds.json`) through this module.
 
 use crate::conferral::{any3, Past};
+use crate::withdraws::{self, Parties, WithdrawRow};
 use alloc::collections::{BTreeMap, BTreeSet};
 use alloc::vec::Vec;
 use core::fmt::Debug;
@@ -137,8 +139,9 @@ pub trait RouteRow {
     fn expired(&self) -> bool {
         false
     }
-    /// On a withdrawal signed by a key that is not a voice of its target: it is admitted and concludes (a
-    /// delegate under CC 2.4.1.1 rule 4; an eviction presented as a withdrawal). On an eviction: it has concluded
+    /// Only for a delegate and an eviction. On a withdrawal signed by a key that is not a voice of its target (one
+    /// [`withdraws::admits`] does not admit): it is admitted and concludes (a delegate under CC 2.4.1.1 rule 4,
+    /// which the caller reads; an eviction presented as a withdrawal). On an eviction: it has concluded
     /// under the self roster's count (the seat lane's answer, CC 3.3.6.4). `false` where the caller does not say.
     fn concludes(&self) -> bool {
         false
@@ -194,6 +197,23 @@ impl<I> Answer<I> {
     }
 }
 
+// a route row as the one withdrawal reading sees it: the voices of a binding are the parties it names
+struct AsWithdraw<'a, R>(&'a R);
+
+impl<R: RouteRow> WithdrawRow for AsWithdraw<'_, R> {
+    type Id = R::Id;
+    type Key = R::Key;
+    fn id(&self) -> &R::Id {
+        self.0.id()
+    }
+    fn signer(&self) -> &R::Key {
+        self.0.signer()
+    }
+    fn subjects(&self) -> &[R::Key] {
+        self.0.voices()
+    }
+}
+
 // a binding of the key: a route row or a supersession binding the key, with the key's own statement on it
 fn binds<R: RouteRow>(r: &R, key: &R::Key) -> bool {
     matches!(r.kind(), Kind::Route | Kind::Supersedes(_)) && r.voices().contains(key) && r.of() == Some(key)
@@ -237,14 +257,31 @@ pub fn in_force<R: RouteRow, P: Past<R::Id>>(
     }
     let bindings: Vec<&R> = rows.iter().copied().filter(|r| binds(*r, key)).collect();
     let by: BTreeMap<&R::Id, &R> = bindings.iter().map(|r| (r.id(), *r)).collect();
-    // the bindings an admitted withdrawal takes out: by a voice of the binding, or one the caller says concludes
+    // the bindings an admitted withdrawal takes out: by a voice of the binding (`withdraws::admits`: its signer is
+    // rule 1, the node key's own statement rule 2; no person or proxy is read here), or one the caller says concludes
+    let same = |a: &R::Key, b: &R::Key| a == b;
+    let every = |_: &R::Key| true;
+    let no_key = |_: &R::Key| false;
+    let no_id = |_: &R::Id| false;
+    let no_row = |_: &R::Key, _: &R::Key| -> Option<R::Id> { None };
+    let who = Parties {
+        not_affiliation: &every,
+        same_person: &same,
+        same_author: &same,
+        proxy_live: &no_row,
+        delegate_live: &no_row,
+        competing: &no_key,
+        kept: &no_id,
+    };
     let mut gone: BTreeSet<&R::Id> = rows
         .iter()
         .copied()
         .filter_map(|w| match w.kind() {
-            Kind::Withdraws(t) => {
-                by.get(t).copied().filter(|x| x.voices().contains(w.signer()) || w.concludes()).map(|x| x.id())
-            }
+            Kind::Withdraws(t) => by
+                .get(t)
+                .copied()
+                .filter(|x| w.concludes() || withdraws::admits(&AsWithdraw(w), &AsWithdraw(*x), past, &who).is_ok())
+                .map(|x| x.id()),
             _ => None,
         })
         .collect();

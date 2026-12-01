@@ -224,6 +224,14 @@ CASES = [
              N_("n", "N", ("ab", "go", "gx"))],
      [(S_, "N", "P", CAP, "n", None, "go"), (S_, "N", "Q", CAP, "n", None, None),
       (P_, "X", "n", None, {"Q"})]),
+    ("Q12: an owner's grant naming one machine (for_key) moves only that machine's rows; one naming none moves every node of the owner's; the node's own grant is not narrowed",
+     ob() + ob("O", "b2", "M") + [G("gk", "O", "P", ("capacity:",), 1, for_key="M"),
+                                   G("gn", "O", "Q", ("capacity:",), 1), G("gm", "N", "R", ("capacity:",), 1, for_key="M"),
+                                   N_("n", "N", ("ab", "gk", "gn", "gm")),
+                                   N_("m", "M", ("ab", "gk", "gn", "gm", "ab2"))],
+     [(S_, "N", "P", CAP, "n", None, None), (S_, "M", "P", CAP, "m", None, "gk"),
+      (S_, "N", "Q", CAP, "n", None, "gn"), (S_, "M", "Q", CAP, "m", None, "gn"),
+      (S_, "N", "R", CAP, "n", None, "gm"), (P_, "O", "n", None, {"P", "Q"})]),
     ("with no owner binding, the would-be owner's grant moves nothing",
      [G("go", "O", "P", ("capacity:",), 1), N_("n", "N", ("go",))],
      [(S_, "N", "P", CAP, "n", None, None)]),
@@ -444,7 +452,7 @@ PLANTS = ("classes_unread", "prefix_no_colon", "fold_earliest", "fold_highest_id
           "fold_live_only", "withdraw_any_signer", "withdraw_signer_only", "withdraw_owner_now", "withdraw_by_past", "term_unread", "term_closed", "owner_any", "owner_two_one",
           "revoked_unread", "voice_wrong_key", "withdrawn_none_unread", "future_grant", "federation_unannounced",
           "rebinding_unread", "fold_inherit_unread", "withdraw_person_unread", "withdraw_node_unread",
-          "ownership_end_unread", "announcement_unviewed", "person_end_unread")
+          "ownership_end_unread", "announcement_unviewed", "person_end_unread", "for_key_unread")
 SEAT_PLANTS = ("rebinding_unread",)       # planted in seat.py: the one owner reading
 KE_PLANTS = ("registered_end_unread", "person_key_lane_unread")   # planted in key_end.py: the one set of a key's ends
 PLANTS = PLANTS + KE_PLANTS
@@ -573,7 +581,7 @@ def _row_json(r):
     j = {"id": r["id"], "signer": r["signer"], "names": list(r["names"])}
     if k == "grant":
         j.update(kind="grant", peer=r["peer"], classes=list(r["classes"]), at=r["at"], until=r["until"],
-                 federation=r.get("fed", True))
+                 federation=r.get("fed", True), for_key=r.get("for_key"))
     elif k in C.ENDS:
         j.update(kind="withdrawal", of=r["of"])
     elif k == "announce":

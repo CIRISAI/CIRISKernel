@@ -71,6 +71,7 @@ pub mod tables;
 pub mod trust;
 pub mod trust_rows;
 pub mod window;
+pub mod withdraws;
 
 /// A signed row, as the kernel reads it: its digest, the digests it names, and the key that signed it.
 /// The caller has verified the signature and decoded the bytes; the kernel never hashes or verifies.
