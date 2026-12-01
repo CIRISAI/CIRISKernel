@@ -1353,12 +1353,14 @@ plant "root: concurrent re-binds, the cited binding over an earlier re-bind" src
 plant "root: a bound is the newest of a key's bounds, not the minimum" src/root.rs '!bounds.iter().all(|x| self.by.contains_key(*x)' '!bounds.iter().any(|x| self.by.contains_key(*x)'
 plant "root: a bound unmakes the first bundle" src/root.rs 'let first = b.prev().is_empty();' 'let first = false;'
 # the two planes (CC 5.4.3; tests/planes.rs)
-plant "planes: a thing of exactly 64 KiB refused on a shaped-only link" src/planes.rs 'LinkShaping::ShapedOnly if whole_size > SHAPED_FILE_MAX_BYTES => Err(Refusal::TooLarge),' 'LinkShaping::ShapedOnly if whole_size >= SHAPED_FILE_MAX_BYTES => Err(Refusal::TooLarge),'
+plant "planes: a file of exactly 64 KiB refused on a shaped-only link" src/planes.rs 'LinkShaping::ShapedOnly if whole_size > SHAPED_FILE_MAX_BYTES && file_family(family)' 'LinkShaping::ShapedOnly if whole_size >= SHAPED_FILE_MAX_BYTES && file_family(family)'
 plant "planes: chat between offering nodes rides the shaped link" src/planes.rs '|| bulk_family(family) {' '|| false {'
-plant "planes: a large message on a shaped-only link is let through" src/planes.rs 'LinkShaping::ShapedOnly if whole_size > SHAPED_FILE_MAX_BYTES => Err(Refusal::TooLarge),' 'LinkShaping::ShapedOnly if whole_size > SHAPED_FILE_MAX_BYTES && family.starts_with("file:") => Err(Refusal::TooLarge),'
+plant "planes: a large file on a shaped-only link is let through" src/planes.rs 'LinkShaping::ShapedOnly if whole_size > SHAPED_FILE_MAX_BYTES && file_family(family)' 'LinkShaping::ShapedOnly if false && file_family(family)'
+plant "planes: a non-file row over the bound is the file's refusal" src/planes.rs 'LinkShaping::ShapedOnly if whole_size > SHAPED_FILE_MAX_BYTES && file_family(family)' 'LinkShaping::ShapedOnly if whole_size > SHAPED_FILE_MAX_BYTES'
+plant "planes: a row over Edge's frame limit is let through" src/planes.rs 'LinkShaping::ShapedOnly if whole_size > SHAPED_ROW_MAX_BYTES => Err(Refusal::ShapedFrameLimit),' 'LinkShaping::ShapedOnly if false => Err(Refusal::ShapedFrameLimit),'
 plant "planes: no shaping agreed still picks a plane" src/planes.rs 'LinkShaping::None => Ok(Plane::Single),' 'LinkShaping::None => Ok(Plane::Row),'
 plant "planes: a stream's head is not bulk between offering nodes" src/planes.rs '"stream:head", "delivery_ack:{stream_id}"]' '"delivery_ack:{stream_id}"]'
-plant "planes: a prefix of a bulk family matches" src/planes.rs 'family == *pat' 'family.starts_with(*pat)'
+plant "planes: a prefix of a bulk family matches" src/planes.rs 'family == pat' 'family.starts_with(pat)'
 if [ "$n" -eq 1 ]; then
   echo "ciris-kernel plants: $caught of $total caught"
 else

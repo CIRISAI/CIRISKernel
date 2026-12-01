@@ -4,6 +4,7 @@
 mod common;
 use ciris_kernel::planes::{
     bulk_family, plane, LinkShaping, Plane, Refusal, SHAPED_FILE_MAX_BYTES, SHAPED_FRAME_BYTES, SHAPED_LINK_BOUND,
+    SHAPED_ROW_MAX_BYTES,
 };
 use common::report;
 
@@ -15,7 +16,7 @@ fn planes_and_constants() {
     let big = SHAPED_FILE_MAX_BYTES + 1;
     type Want = Result<Plane, Refusal>;
     // (family, whole size, link shaping, answer)
-    let cases: [(&str, u64, LinkShaping, Want); 26] = [
+    let cases: [(&str, u64, LinkShaping, Want); 31] = [
         ("identity:occurrence", 300, NoShaping, Ok(Single)),
         ("chat:message", big, NoShaping, Ok(Single)),
         ("identity:occurrence", 300, Offering, Ok(Row)),
@@ -31,16 +32,21 @@ fn planes_and_constants() {
         ("chat:message", 300, ShapedOnly, Ok(Row)),
         ("file:v1", SHAPED_FILE_MAX_BYTES, ShapedOnly, Ok(Row)),
         ("file:v1", big, ShapedOnly, Err(Refusal::TooLarge)),
-        ("image:small", big, ShapedOnly, Err(Refusal::TooLarge)),
+        ("image:small", big, ShapedOnly, Ok(Row)),
+        ("image:small", SHAPED_ROW_MAX_BYTES, ShapedOnly, Ok(Row)),
+        ("image:small", SHAPED_ROW_MAX_BYTES + 1, ShapedOnly, Err(Refusal::ShapedFrameLimit)),
+        ("stream:head", SHAPED_ROW_MAX_BYTES + 1, ShapedOnly, Err(Refusal::ShapedFrameLimit)),
         ("stream:head", 300, ShapedOnly, Ok(Row)),
         ("stream:head", 300, Offering, Ok(Bulk)),
         ("stream:head", 300, NoShaping, Ok(Single)),
         ("accord:lifecycle", 300, ShapedOnly, Ok(Row)),
-        ("consent:state:{stance}", big, ShapedOnly, Err(Refusal::TooLarge)),
+        ("consent:state:{stance}", big, ShapedOnly, Ok(Row)),
         ("file:v1", 0, ShapedOnly, Ok(Row)),
         ("delivery_ack:abc123", 300, Offering, Ok(Bulk)),
         ("delivery_ack:abc123", 300, ShapedOnly, Ok(Row)),
-        ("chat:message", SHAPED_FILE_MAX_BYTES + 64, ShapedOnly, Err(Refusal::TooLarge)),
+        ("chat:message", SHAPED_ROW_MAX_BYTES, ShapedOnly, Ok(Row)),
+        ("chat:message", SHAPED_ROW_MAX_BYTES + 1, ShapedOnly, Err(Refusal::ShapedFrameLimit)),
+        ("file:v1", SHAPED_ROW_MAX_BYTES, ShapedOnly, Err(Refusal::TooLarge)),
         ("stream:session", 300, Offering, Ok(Row)),
     ];
     let (mut n, mut bad) = (0, 0);
@@ -74,6 +80,7 @@ fn planes_and_constants() {
         }
         n += 1;
     }
+    assert_eq!(SHAPED_ROW_MAX_BYTES, SHAPED_FILE_MAX_BYTES + 64);
     assert!(Refusal::TooLarge.as_str().contains("too large to access over shaped links"));
     report("the two planes (CC 5.4.3, hand-written cases)", n, bad);
     assert_eq!(bad, 0);
