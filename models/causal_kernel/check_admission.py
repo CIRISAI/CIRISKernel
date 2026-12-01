@@ -170,6 +170,8 @@ def owner_person_units():
         ("the founding another key signed", [found("ro", "x", ("user",))], "o", False),
         ("the founding of another key's roster", [dict(found("ro", "o", ("user",)), to=("z",))], "o", False),
         ("a founding of a community scope is no self roster", [dict(found("ro", "o", ("user",)), scope="member")], "o", False),
+        ("a voice's founding (scope key) is no person's registration: room keys own by route (b)",
+         [ST.offer("ro", "o", "o", "key", "@", "self", identity=("user",))], "o", False),
         ("the founding, steward-bound", [found("ro", "o", ("user",)), bo], "o", False),
         ("steward-bound: a binding of the owner by itself to another", [reg("ro", "o", "o"), bo], "o", False),
         ("its own withdrawal of the binding frees it", [reg("ro", "o", "o"), bo, ST.withdraw("wo", "o", "bo", ("bo",))], "o", True),
@@ -321,7 +323,7 @@ def case_expected(name):
     return EXPECTED.get(name)
 
 
-PLANTS = ("owner_founding_unread", "contested_decider_any_obj", "contested_decider_contested", "owner_registration_any_signer",
+PLANTS = ("owner_founding_unread", "owner_voice_founding_read", "contested_decider_any_obj", "contested_decider_contested", "owner_registration_any_signer",
           "owner_withdrawal_any", "owner_room_key_unread", "owner_agent_room_key", "owner_seat_ends_unread", "contested_unread", "admission_unread", "proposal_names_nobody", "decline_unread", "withdrawn_unread", "expiry_unread",
           "vouch_unread", "spent_unread", "owner_any_key")
 
@@ -340,7 +342,7 @@ def main():
     caught = 0
     for plant in PLANTS:
         _, hit = check(plant)
-        if plant.startswith("owner_registration") or plant.startswith("owner_withdrawal") or plant == "owner_founding_unread":
+        if plant.startswith("owner_registration") or plant.startswith("owner_withdrawal") or plant in ("owner_founding_unread", "owner_voice_founding_read"):
             ST.MUT.add(plant)
             try: hit = [n for n, P, o, w in owner_person_units() if ST.owner_is_person(P, o) != w]
             finally: ST.MUT.discard(plant)

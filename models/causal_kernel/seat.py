@@ -5740,9 +5740,10 @@ def owner_is_person(P, owner):
     # (MUTATION owner_registration_any_signer: any key's registration over it)
     # (the shape is the registered offer over the key, or, for a person's own genesis record, the FOUNDING of their self
     # roster: an offer of conf self (Conf::Own) over its own row, `to` the key; one row one seat kind. MUTATION
-    # owner_founding_unread: the founding shape is not read)
+    # owner_founding_unread: the founding shape is not read; owner_voice_founding_read: a voice's founding counts too)
     founds = lambda q: (q["kind"] == "offer" and q.get("conf") == "self" and q.get("obj") == q["id"]
-                        and KINDS.get(q.get("scope")) in SELF_KINDS and owner in q["to"])
+                        and (q.get("scope") == "self" or "owner_voice_founding_read" in MUT) and KINDS.get(q.get("scope")) in SELF_KINDS
+                        and owner in q["to"])
     reg = any(q["kind"] == "offer" and "user" in (q.get("identity") or ())
               and (q["signer"] == owner or "owner_registration_any_signer" in MUT)
               and ((q.get("scope") == "registered" and q.get("obj") == owner)

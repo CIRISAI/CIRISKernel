@@ -7925,8 +7925,9 @@ fn owner_qualifies<R: SeatRow, S: CutSpec<R>>(p: &Past<'_, '_, R>, law: &SeatLaw
 ///
 /// The registration takes either of two shapes, one row one seat kind: the `registered` offer over the key (a node's,
 /// an agent's, a later record's), or, for a person's own genesis `key:record`, the FOUNDING of their self roster
-/// ([`self_founding`]: an `Offer` of `Conf::Own` over its own row, `to` the key, signed by it). Each states
-/// [`SeatRow::user_registration`] and is the owner key's own.
+/// ([`self_founding`] of scope `self`: an `Offer` of `Conf::Own` over its own row, `to` the key, signed by it; a
+/// voice's founding is no person's federation record: room keys own by their own route, [`owner_qualifies`] (b)).
+/// Each states [`SeatRow::user_registration`] and is the owner key's own.
 fn owner_is_person<R: SeatRow>(law: &SeatLaw, p: &Past<'_, '_, R>, owner: &R::Key) -> bool {
     let o: ObjOf<R> = Obj::Key(owner.clone());
     let registered = p.rows().any(|q| {
@@ -7935,7 +7936,10 @@ fn owner_is_person<R: SeatRow>(law: &SeatLaw, p: &Past<'_, '_, R>, owner: &R::Ke
             && ((q.seat_kind() == SeatKind::Offer
                 && q.scope().is_some_and(|s| s.as_ref() == "registered")
                 && q.obj().as_ref() == Some(&o))
-                || (q.conf() == Some(Conf::Own) && q.to().contains(owner) && self_founding(law, q)))
+                || (q.conf() == Some(Conf::Own)
+                    && q.to().contains(owner)
+                    && q.scope().is_some_and(|s| s.as_ref() == "self")
+                    && self_founding(law, q)))
     });
     let bound = p.rows().any(|q| {
         q.seat_kind() == SeatKind::Offer
