@@ -15,7 +15,7 @@ route(row, party, link, W) -> (outcome, reads). `party` is "me" or ("peer", key)
     unplaced:TOKEN       no placement (the audience refusal's token, or "undecided")
     not_audience         the party is not in its audience (nor is it required, for me)
     no_consent           a replication-class row has no grant to the peer (Q15, pending)
-    refused_too_large    a file of more than 64 KiB on a shaped-only link (CC 5.4.3; planes.Refusal::TooLarge)
+    refused_too_large    a file of more than 16 KiB on a shaped-only link (CC 5.4.3; planes.Refusal::TooLarge)
     refused_shaped_frame_limit  another row of more than 64 KiB and 64 bytes there (Edge's limit; ShapedFrameLimit)
 The gates, the first that fires deciding: gone (withdrawn, taken down, lapsed; a withdrawal that waits parks) ->
 a row it names not held (park) -> placement -> me: audience or required, else not_audience; a peer: audience (an
@@ -25,7 +25,7 @@ STRANGER, or what the caller marks public, that the audience holds) -> the plane
 
 The link (`link`, Edge's facts, never derived): attributed (a node key or None), key_matches_row, announced (read by
 nothing in 0.6: the relay tier's), shaping ("none" | "offering" | "shaped_only"), frame_limit (EDGE's transport limit
-for a row on a shaped-only link: an input, not the text's rule; the text's is the 64 KiB FILE bound), wants ("row" |
+for a row on a shaped-only link: an input, not the text's rule; the text's is the 16 KiB FILE bound), wants ("row" |
 "bytes"), size.
 The readings (`W`, a dict, every key optional): roster {room: members}, persons {key: person}, owners {node: owner},
 at_head {room: members at a row's own head}, withdrawn {id: [(by, rule), ...]}, withdraw_wait {id: row to wait on},
@@ -89,13 +89,13 @@ import audience as AU  # noqa: E402
 
 MUT = set()
 EVERYONE = AU.EVERYONE
-MAX_FILE = 65536
+MAX_FILE = 16384
 STRANGER = ("key:record", "key:revocation", "identity:occurrence", "identity:occurrence_revocation",
             "accord:invoke:constitutional:{halt_id}", "accord:invoke:drill:{drill_id}",
             "accord:invoke:notify:{notify_id}", "accord:lifecycle", "accord:lifecycle:{kind}")
 
 
-FRAME_DEFAULT = MAX_FILE + 64
+FRAME_DEFAULT = 65600  # Edge's limit as a default input, not the file bound
 
 
 class _HeadWait(Exception):

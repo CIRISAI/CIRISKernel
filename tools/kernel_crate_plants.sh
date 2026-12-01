@@ -1472,7 +1472,7 @@ plant "copy: a conferral reads no offer" src/copy.rs '            reads.add_id(o
 plant "copy: a conferral reads no owner" src/copy.rs 'reads.add_key(x.owner.clone());' 'let _ = &x.owner;'
 plant "copy: one withdrawal is named" src/copy.rs 'by.insert(w.id().clone(), a.rule);' 'if by.is_empty() { by.insert(w.id().clone(), a.rule); }'
 plant "copy: a withdrawal that waits is none" src/copy.rs '(true, Some(i)) => Err(Wait(i)),' '(true, Some(_)) => Ok(None),'
-plant "planes: a file of exactly 64 KiB refused on a shaped-only link" src/planes.rs 'LinkShaping::ShapedOnly { .. } if whole_size > SHAPED_FILE_MAX_BYTES && file_family(family)' 'LinkShaping::ShapedOnly { .. } if whole_size >= SHAPED_FILE_MAX_BYTES && file_family(family)'
+plant "planes: a file of exactly 16 KiB refused on a shaped-only link" src/planes.rs 'LinkShaping::ShapedOnly { .. } if whole_size > SHAPED_FILE_MAX_BYTES && file_family(family)' 'LinkShaping::ShapedOnly { .. } if whole_size >= SHAPED_FILE_MAX_BYTES && file_family(family)'
 plant "planes: chat between offering nodes rides the shaped link" src/planes.rs '|| bulk_family(family) {' '|| false {'
 plant "planes: a large file on a shaped-only link is let through" src/planes.rs 'LinkShaping::ShapedOnly { .. } if whole_size > SHAPED_FILE_MAX_BYTES && file_family(family)' 'LinkShaping::ShapedOnly { .. } if false && file_family(family)'
 plant "planes: a non-file row over the bound is the file's refusal" src/planes.rs 'LinkShaping::ShapedOnly { .. } if whole_size > SHAPED_FILE_MAX_BYTES && file_family(family)' 'LinkShaping::ShapedOnly { .. } if whole_size > SHAPED_FILE_MAX_BYTES'

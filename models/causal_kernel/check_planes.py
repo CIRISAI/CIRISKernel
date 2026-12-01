@@ -18,6 +18,7 @@ sys.path.insert(0, HERE)
 import planes as PL  # noqa: E402
 
 F = PL.SHAPED_FILE_MAX
+L = PL.LARGE_ROW
 FR = PL.FRAME_DEFAULT
 # (name, family, size, shaping, frame_limit, want)
 CASES = [
@@ -27,8 +28,8 @@ CASES = [
     ("offering: a revocation rides the shaped link", "identity:occurrence_revocation", 300, "offering", FR, "row"),
     ("offering: a consent row rides the shaped link", "consent:state:{stance}", 300, "offering", FR, "row"),
     ("offering: an accord row rides the shaped link", "accord:lifecycle", 300, "offering", FR, "row"),
-    ("offering: 64 KiB exactly is a row", "image:small", F, "offering", FR, "row"),
-    ("offering: over 64 KiB is bulk", "image:small", F + 1, "offering", FR, "bulk"),
+    ("offering: 64 KiB exactly is a row", "image:small", L, "offering", FR, "row"),
+    ("offering: over 64 KiB is bulk", "image:small", L + 1, "offering", FR, "bulk"),
     ("offering: chat is bulk", "chat:message", 300, "offering", FR, "bulk"),
     ("offering: a file is bulk", "file:v1", 1000, "offering", FR, "bulk"),
     ("offering: a stream head is bulk (as shipped)", "stream:head", 300, "offering", FR, "bulk"),
@@ -36,19 +37,25 @@ CASES = [
     ("offering: another stream row is a row", "stream:session", 300, "offering", FR, "row"),
     ("shaped-only: an identity row", "identity:occurrence", 300, "shaped_only", FR, "row"),
     ("shaped-only: chat is held too", "chat:message", 300, "shaped_only", FR, "row"),
-    ("shaped-only: a file of 64 KiB crosses", "file:v1", F, "shaped_only", FR, "row"),
+    ("shaped-only: a file of 16 KiB crosses", "file:v1", F, "shaped_only", FR, "row"),
     ("shaped-only: a larger file never crosses", "file:v1", F + 1, "shaped_only", FR, "too_large"),
     ("shaped-only: an empty file", "file:v1", 0, "shaped_only", FR, "row"),
     ("shaped-only: the text's refusal is of a file, not another row", "image:small", F + 1, "shaped_only", 10 ** 9,
      "row"),
+    ("shaped-only: a non-file row of 40000 is a row, the file bound does not bind it", "image:small", 40000, "shaped_only", FR,
+     "row"),
+    ("shaped-only: a file of 16385 is too large", "file:v1", 16385, "shaped_only", FR, "too_large"),
+    ("shaped-only: a file of 16384 crosses", "file:v1", 16384, "shaped_only", FR, "row"),
+    ("offering: 16385 of a non-bulk family is a row", "image:small", 16385, "offering", FR, "row"),
+    ("offering: 65537 of a non-bulk family is bulk", "image:small", 65537, "offering", FR, "bulk"),
     ("shaped-only: Edge's limit refuses another row", "image:small", FR + 1, "shaped_only", FR, "frame_limit"),
     ("shaped-only: Edge's limit, exactly, crosses", "image:small", FR, "shaped_only", FR, "row"),
     ("shaped-only: a stream head over Edge's limit", "stream:head", FR + 1, "shaped_only", FR, "frame_limit"),
     ("shaped-only: chat over Edge's limit", "chat:message", FR + 1, "shaped_only", FR, "frame_limit"),
     ("shaped-only: chat at Edge's limit", "chat:message", FR, "shaped_only", FR, "row"),
-    ("shaped-only: a file over 64 KiB is too large before the frame limit", "file:v1", FR, "shaped_only", FR,
+    ("shaped-only: a file over 16 KiB is too large before the frame limit", "file:v1", FR, "shaped_only", FR,
      "too_large"),
-    ("shaped-only: a file over 64 KiB is too large whatever the limit", "file:v1", 70000, "shaped_only", 1500,
+    ("shaped-only: a file over 16 KiB is too large whatever the limit", "file:v1", 70000, "shaped_only", 1500,
      "too_large"),
     ("shaped-only: Edge's smaller limit binds a small row", "chat:message", 2000, "shaped_only", 1500, "frame_limit"),
     ("shaped-only: Edge's larger limit carries a larger row", "chat:message", 90000, "shaped_only", 10 ** 6, "row"),
@@ -75,7 +82,7 @@ def oracle(family, size, shaping, frame_limit):
         (family.startswith("delivery_ack:") and len(family) > 13)
     table = {
         "none": "single",
-        "offering": "bulk" if (size > F or is_bulk) else "row",
+        "offering": "bulk" if (size > L or is_bulk) else "row",
         "shaped_only": "too_large" if (size > F and is_file) else ("frame_limit" if size > frame_limit else "row"),
     }
     return table[shaping]
@@ -84,7 +91,7 @@ def oracle(family, size, shaping, frame_limit):
 def sweep():
     fams = ["chat:message", "file:v1", "file:", "stream:head", "delivery_ack:x", "stream:session", "image:small",
             "identity:occurrence"]
-    sizes = [0, 300, 1500, 1501, F - 1, F, F + 1, FR - 1, FR, FR + 1, 10 ** 7]
+    sizes = [0, 300, 1500, 1501, F - 1, F, F + 1, L, L + 1, FR - 1, FR, FR + 1, 10 ** 7]
     for f, z, sh, fl in itertools.product(fams, sizes, ("none", "offering", "shaped_only"), (1500, FR, 10 ** 9)):
         yield f, z, sh, fl
 

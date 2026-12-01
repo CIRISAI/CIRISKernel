@@ -8,12 +8,13 @@
 //! - [`LinkShaping::Offering`]: both ends offer shaping and neither asks for it. Two links may stand, and "every
 //!   other pair's chat and bulk cross one direct unshaped link even where a shaped link exists between them, no cover
 //!   having been promised to an offering pair": a row of a [`BULK_FAMILIES`] family, and anything of more than 64 KiB
-//!   by its whole size, rides the unshaped link ([`Plane::Bulk`]); every other row (identity, consent and accord rows
-//!   among them) rides the shaped link ([`Plane::Row`]).
+//!   ([`LARGE_ROW_BYTES`]) by its whole size, rides the unshaped link ([`Plane::Bulk`]); every other row (identity,
+//!   consent and accord rows among them) rides the shaped link ([`Plane::Row`]).
 //! - [`LinkShaping::ShapedOnly`]: either end is shaped-only (it asks for shaping, as the Anonymous Tier requires):
 //!   everything rides the shaped link ([`Plane::Row`]), chat and files and a stream's head too: a shaped-only member
-//!   must still hold them. The text's refusal is of a FILE: "more than 64 KiB by the file's whole size" never
-//!   crosses it, whole or in chunks ([`Refusal::TooLarge`], "This file is too large to access over shaped links"),
+//!   must still hold them. The text's refusal is of a FILE: "Large is more than 16 KiB"
+//!   ([`SHAPED_FILE_MAX_BYTES`]) by the file's whole size, and such a file never crosses it, whole or in chunks
+//!   ([`Refusal::TooLarge`], "This file is too large to access over shaped links"),
 //!   and a failed bulk dial never falls back onto shaped frames. It is of the file families (`file:{version}`) and of
 //!   a byte fetch, which is asked under the family of what is fetched with its declared size. The text says nothing
 //!   of another row over a bound; that is Edge's transport limit, not the text's rule: Edge supplies it as the link's
@@ -24,10 +25,12 @@
 //!   `whole_size` asked here. The `stream:head` row itself is a row.
 //!
 //! `whole_size` is the statement's length for a row, and the declared size for a byte fetch (the file's whole size
-//! for a file: a chunk of a large file is as large as the file).
+//! for a file: a chunk of a large file is as large as the file). For a `file:{version}` row it is the file's declared
+//! whole size (its `size`), whether or not its bytes ride inline in the row (the Constitution is adding an optional
+//! in-row bytes member to `file:v1` for files within the bound); for any other row, the statement's length.
 //!
 //! This is a separate module, not part of [`crate::tables`]: that module reads the acts and policy tables into the
-//! seat law, and these are two constants and one classification of the transport tier, so they merge apart from the
+//! seat law, and these are constants and one classification of the transport tier, so they merge apart from the
 //! lanes that edit it.
 //!
 //! The constants are the Constitution's `constants.tsv` at pin 13e13bf, row by row.
@@ -37,10 +40,15 @@
 /// fleet". The link's smaller channel MDU is the caller's to take.
 pub const SHAPED_FRAME_BYTES: u32 = 1_400;
 
-/// The largest file, by its whole size, that crosses a shaped link (`constants.tsv` row `shaped_file_max_bytes`, CC
-/// 5.4.3, settled from C078): "64 KiB (65,536 bytes) by the file's whole size; more than that never crosses a shaped
-/// link".
-pub const SHAPED_FILE_MAX_BYTES: u64 = 65_536;
+/// The largest file, by its whole size, that crosses a shaped link: 16 KiB (16,384 bytes) by the file's whole size,
+/// ruled 2026-12-01 ahead of the Constitution's text ("Large is more than 16 KiB"); `constants.tsv` row
+/// `shaped_file_max_bytes` to follow. More than that never crosses a shaped link (a file family or a byte fetch over
+/// it is [`Refusal::TooLarge`]); it is used for that refusal only, never for another row.
+pub const SHAPED_FILE_MAX_BYTES: u64 = 16_384;
+
+/// An offering pair's row of more than 64 KiB (65,536 bytes) by its whole size rides the unshaped link (CC 5.3,
+/// unchanged).
+pub const LARGE_ROW_BYTES: u64 = 65_536;
 
 /// The shaped links a node holds (`constants.tsv` row `shaped_link_bound`, CC 5.4.3, settled from C076): "8 shaped
 /// links per node, each at its class's full rate; `seat` links outside the eight".
@@ -140,7 +148,7 @@ pub fn plane(family: &str, whole_size: u64, link: LinkShaping) -> Result<Plane, 
     match link {
         LinkShaping::None => Ok(Plane::Single),
         LinkShaping::Offering => {
-            Ok(if whole_size > SHAPED_FILE_MAX_BYTES || bulk_family(family) { Plane::Bulk } else { Plane::Row })
+            Ok(if whole_size > LARGE_ROW_BYTES || bulk_family(family) { Plane::Bulk } else { Plane::Row })
         }
         LinkShaping::ShapedOnly { .. } if whole_size > SHAPED_FILE_MAX_BYTES && file_family(family) => {
             Err(Refusal::TooLarge)

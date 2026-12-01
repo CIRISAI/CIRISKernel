@@ -1,5 +1,13 @@
 # Changelog — ciris-kernel
 
+## [0.6.4]
+
+Pins Constitution `v1.0-rc23-pre7`; does not read the charter `suites` member.
+
+- **Changed (breaking): `SHAPED_FILE_MAX_BYTES` 65,536 -> 16,384** (the owner's ruling 2026-12-01; the Constitution's text, "Large is more than 16 KiB", to follow, with `constants.tsv` `shaped_file_max_bytes`). It is the shaped-only file bound only, by the file's whole size: a file family or byte fetch over it is `Refusal::TooLarge`. Edge's `frame_limit` (e.g. 65,600) is an input and unchanged; another row is still bounded only by it. Models (`planes.py`, `copy_row.py`) and their checks move with it; fixtures regenerate.
+- **Added: `LARGE_ROW_BYTES` (65,536)** names the unchanged offering threshold (an offering pair's row of more than 64 KiB rides the unshaped link, CC 5.3); `Offering` answers as 0.6.3 did.
+- **Docs: `whole_size` of a `file:{version}` row is the file's declared whole size (its `size`), whether or not its bytes ride inline in the row**; for any other row, the statement's length.
+
 ## [0.6.3]
 
 - **Fixed: a membership proposal names its invitee within its audience** (`SeatAct::Propose`). Persist found it on `persons.device_speaks_for_person`: `audience::place` refused a `membership:proposal:v1` row with `NamedOutsideAudience` while the widening that admits its invitee was pending, because `seats_of` read only offers and unseats. Members must hold the proposal to co-sign the widening that cites it (CC 3.1.3.2), and the joiner to accept it. It seats nobody; the seat-family and own-room conditions are those of an offer.

@@ -27,7 +27,7 @@
 //!    transit key is not the route row's) is a stranger and gets only what CC 5 lets a stranger carry
 //!    ([`STRANGER_CARRIES`] and the caller's [`Readings::stranger_public`]) that its audience holds; an attributed
 //!    peer needs [`audience::receives`] over its live owner. Then the plane: what [`planes::plane`] refuses on the link
-//!    (a file of more than 64 KiB on a shaped-only link) is [`Reason::Refused`] ([`planes::plane`]). Then consent
+//!    (a file of more than 16 KiB on a shaped-only link) is [`Reason::Refused`] ([`planes::plane`]). Then consent
 //!    (Q15): a replication-class
 //!    row also needs [`crate::consent::may_send`] ([`Reason::NoConsent`]); the stranger set is consent-free ("every
 //!    road to a consent runs on strangers alone"). Then [`Route::Serve`] where the peer asks for the bytes of a file
