@@ -10,7 +10,7 @@ route(row, party, link, W) -> (outcome, reads). `party` is "me" or ("peer", key)
     serve                send the file's bytes (Q14, pending: an answer of its own, apart from offer)
     park:X               hold it until row X arrives
     withdrawn:BY=RULE,.. every withdrawal in force retracts it, with the rule of CC 2.4.1.1, sorted by id (none picked)
-    taken_down:ID,..     every takedown notice in force, sorted (none picked)
+    taken_down:ID,..     every SETTLED takedown notice in force, sorted (none picked); one that is not settled parks (F8)
     lapsed               it has lapsed
     unplaced:TOKEN       no placement (the audience refusal's token, or "undecided")
     not_audience         the party is not in its audience (nor is it required, for me)
@@ -24,10 +24,13 @@ STRANGER, or what the caller marks public, that the audience holds) -> the plane
 -> serve (the bytes of a file asked for) or offer.
 
 The link (`link`, Edge's facts, never derived): attributed (a node key or None), key_matches_row, announced (read by
-nothing in 0.6: the relay tier's), shaping ("none" | "offering" | "shaped_only"), wants ("row" | "bytes"), size.
+nothing in 0.6: the relay tier's), shaping ("none" | "offering" | "shaped_only"), frame_limit (EDGE's transport limit
+for a row on a shaped-only link: an input, not the text's rule; the text's is the 64 KiB FILE bound), wants ("row" |
+"bytes"), size.
 The readings (`W`, a dict, every key optional): roster {room: members}, persons {key: person}, owners {node: owner},
 at_head {room: members at a row's own head}, withdrawn {id: [(by, rule), ...]}, withdraw_wait {id: row to wait on},
-taken_down {id: [notices]}, lapsed [ids], lacks {id: row to wait on}, trusted [keys], named_by_trusted [ids],
+taken_down {id: [notices]}, unsettled [takedown ids the caller cannot call settled: park on the notice],
+settle_wait {takedown id: row to wait on}, at_head_wait {room: row the head's members wait on}, lapsed [ids], lacks {id: row to wait on}, trusted [keys], named_by_trusted [ids],
 required [ids], stranger_public [ids], replicated [ids], grants {(peer, id): grant id}, me.
 
 reads: {"ids": [...], "keys": [...]}, sorted. What an answer depended on, so a caller re-asks exactly when a row it
@@ -44,6 +47,9 @@ Planted breaks (MUT), each must change a case of check_copy.py:
     takedown_unread        a takedown is not read
     takedown_first         one takedown is named (the first listed), not all
     withdrawn_first        one withdrawal is named (the first listed), not all
+    takedown_settled_unread an unsettled takedown is still a verdict (the bytes are cut on a lift to come)
+    head_wait_unplaced     a head not held is Unplaced, a terminal verdict
+    frame_limit_fixed      the shaped link's frame limit is the old constant, not the link's own
     lapsed_unread          a lapse is not read
     wait_unread            a row that lacks a name is not parked
     withdraw_wait_unread   a withdrawal that waits is read as none
@@ -63,6 +69,9 @@ Planted breaks (MUT), each must change a case of check_copy.py:
     reads_names_unread     the rows a row names are not read
     reads_room_unread      the room read for a roster is not read
     reads_key_unread       the peer's key is not read
+    wb_first_admitted      withdrawn_by names one admitted withdrawal, not all
+    wb_wait_wins           a withdrawal that waits beats one that is admitted
+    wb_last_wait           the wait named is the last the iteration meets, not the first
     between_room_unread    a shared room is not read
     between_room_first     one shared room is named, not all
     between_member_only    a room both receive only through a person counts for neither
@@ -86,9 +95,17 @@ STRANGER = ("key:record", "key:revocation", "identity:occurrence", "identity:occ
             "accord:invoke:notify:{notify_id}", "accord:lifecycle", "accord:lifecycle:{kind}")
 
 
-def link(attributed=None, key_matches_row=True, announced=True, shaping="offering", wants="row", size=0):
+FRAME_DEFAULT = MAX_FILE + 64
+
+
+class _HeadWait(Exception):
+    pass
+
+
+def link(attributed=None, key_matches_row=True, announced=True, shaping="offering", wants="row", size=0,
+         frame_limit=FRAME_DEFAULT):
     return {"attributed": attributed, "key_matches_row": key_matches_row, "announced": announced,
-            "shaping": shaping, "wants": wants, "size": size}
+            "shaping": shaping, "wants": wants, "size": size, "frame_limit": frame_limit}
 
 
 def _persons(W):
@@ -130,6 +147,14 @@ def route(row, party, lk, W):
         tds = (W.get("taken_down") or {}).get(rid) or []
         if tds and "takedown_unread" not in MUT:
             ids.update(tds)
+            if "takedown_settled_unread" not in MUT:
+                for t in tds:
+                    sw = (W.get("settle_wait") or {}).get(t)
+                    if sw is not None:
+                        ids.add(sw)
+                        return "park:%s" % sw
+                    if t in (W.get("unsettled") or ()):
+                        return "park:%s" % t
             return "taken_down:" + ",".join(sorted(tds[:1] if "takedown_first" in MUT else tds))
         if rid in (W.get("lapsed") or ()) and "lapsed_unread" not in MUT:
             return "lapsed"
@@ -155,8 +180,21 @@ def route(row, party, lk, W):
             ids.add(room)
         return roster.get(room, ())
 
-    p = AU.place(row, rd_roster, person, {"history": lambda room: None, "past": lambda a, b: False,
-                                          "at_head": lambda room, rid: at_head.get(room, ())})
+    head_wait = W.get("at_head_wait") or {}
+
+    def rd_head(room, rid):
+        if room in head_wait:
+            ids.add(head_wait[room])
+            raise _HeadWait(head_wait[room])
+        return at_head.get(room, ())
+
+    try:
+        p = AU.place(row, rd_roster, person, {"history": lambda room: None, "past": lambda a, b: False,
+                                              "at_head": rd_head})
+    except _HeadWait as e:
+        if "head_wait_unplaced" in MUT:
+            return out("unplaced:head_not_held")
+        return out("park:%s" % e.args[0])
     if p[0] == "refused":
         return out("unplaced:%s" % p[1])
     if p[0] == "undecided":
@@ -200,7 +238,7 @@ def route(row, party, lk, W):
     if lk["shaping"] == "shaped_only" and "plane_unread" not in MUT:
         if big and is_file:
             return out("refused_too_large")
-        if lk["size"] > MAX_FILE + 64:
+        if lk["size"] > (FRAME_DEFAULT if "frame_limit_fixed" in MUT else lk["frame_limit"]):
             return out("refused_shaped_frame_limit")
     if lk["shaping"] == "offering" and big and "plane_offering" in MUT:
         return out("refused_too_large")
@@ -214,6 +252,24 @@ def route(row, party, lk, W):
             (is_file or "serve_any_family" in MUT):
         return out("serve")
     return out("offer")
+
+
+def withdrawn_by(ws):
+    """The withdrawals in force against one row (`copy::withdrawn_by`), a fold of each withdrawal's own admission.
+    `ws` is the caller's iteration, [(id, outcome)], outcome ("adm", rule) | ("wait", row) | ("no",). Every admitted one
+    is named with its rule, sorted by id (none picked); where none is admitted the FIRST wait the iteration meets
+    parks the row; else none. -> ("gone", [(id, rule), ...]) | ("wait", row) | ("none",)."""
+    adm = [(i, o[1]) for i, o in ws if o[0] == "adm"]
+    waits = [o[1] for _, o in ws if o[0] == "wait"]
+    if "wb_first_admitted" in MUT:
+        adm = adm[:1]
+    if "wb_wait_wins" in MUT and waits:
+        return ("wait", waits[0])
+    if adm:
+        return ("gone", sorted(adm))
+    if waits:
+        return ("wait", waits[-1] if "wb_last_wait" in MUT else waits[0])
+    return ("none",)
 
 
 def between(t, a, b):

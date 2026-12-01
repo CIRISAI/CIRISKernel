@@ -16,7 +16,9 @@
 //!   crosses it, whole or in chunks ([`Refusal::TooLarge`], "This file is too large to access over shaped links"),
 //!   and a failed bulk dial never falls back onto shaped frames. It is of the file families (`file:{version}`) and of
 //!   a byte fetch, which is asked under the family of what is fetched with its declared size. The text says nothing
-//!   of another row over 64 KiB; that is Edge's transport limit, not the text's rule ([`Refusal::ShapedFrameLimit`]).
+//!   of another row over a bound; that is Edge's transport limit, not the text's rule: Edge supplies it as the link's
+//!   own `frame_limit` ([`LinkShaping::ShapedOnly`], [`Refusal::ShapedFrameLimit`]), and the crate holds no number
+//!   for it.
 //!   "No call, no stream" on a shaped-only link concerns live media and a stream's bytes: Edge refuses a call and live
 //!   media before it asks, and a stream's bytes are fetched by digest or stream id, their declared size the
 //!   `whole_size` asked here. The `stream:head` row itself is a row.
@@ -52,7 +54,14 @@ pub enum LinkShaping {
     /// Both ends offer shaping and neither asks: chat and files ride the unshaped link, the other rows the shaped one.
     Offering,
     /// Either end is shaped-only: everything is shaped, a large file is refused, and there is no stream and no call.
-    ShapedOnly,
+    ShapedOnly {
+        /// The largest row, by its whole size in bytes, that Edge's shaped link carries: EDGE's transport limit, an
+        /// input Edge supplies per link, NOT a rule of the Constitution's text (CC 5.4.3 bounds a FILE by its whole
+        /// size, [`SHAPED_FILE_MAX_BYTES`], and says nothing of another row). A row of another family over it is
+        /// [`Refusal::ShapedFrameLimit`]; a file over [`SHAPED_FILE_MAX_BYTES`] is [`Refusal::TooLarge`] first.
+        /// `u64::MAX` states no limit.
+        frame_limit: u64,
+    },
 }
 
 /// The link a thing rides.
@@ -67,10 +76,6 @@ pub enum Plane {
     Single,
 }
 
-/// The largest row Edge's shaped link carries: [`SHAPED_FILE_MAX_BYTES`] and 64 bytes. Edge's transport limit, NOT
-/// the Constitution's rule (CC 5.4.3 bounds a file by its whole size and says nothing of another row).
-pub const SHAPED_ROW_MAX_BYTES: u64 = SHAPED_FILE_MAX_BYTES + 64;
-
 /// A thing the link cannot carry, by name.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Refusal {
@@ -78,9 +83,9 @@ pub enum Refusal {
     /// file never crosses a shaped link"): "This file is too large to access over shaped links". Of the file families
     /// only, and of a byte fetch asked under the family of what is fetched with its declared size.
     TooLarge,
-    /// Another row, of more than [`SHAPED_ROW_MAX_BYTES`], on a shaped-only link: Edge's transport limit (its shaped
-    /// link cannot carry a message over 64 KiB and 64 bytes), NOT a rule of the Constitution's text, which says
-    /// nothing of a non-file row over the bound.
+    /// Another row, of more than the link's `frame_limit` ([`LinkShaping::ShapedOnly`]), on a shaped-only link:
+    /// Edge's transport limit, which Edge supplies, NOT a rule of the Constitution's text, which says nothing of a
+    /// non-file row over a bound.
     ShapedFrameLimit,
 }
 
@@ -137,8 +142,10 @@ pub fn plane(family: &str, whole_size: u64, link: LinkShaping) -> Result<Plane, 
         LinkShaping::Offering => {
             Ok(if whole_size > SHAPED_FILE_MAX_BYTES || bulk_family(family) { Plane::Bulk } else { Plane::Row })
         }
-        LinkShaping::ShapedOnly if whole_size > SHAPED_FILE_MAX_BYTES && file_family(family) => Err(Refusal::TooLarge),
-        LinkShaping::ShapedOnly if whole_size > SHAPED_ROW_MAX_BYTES => Err(Refusal::ShapedFrameLimit),
-        LinkShaping::ShapedOnly => Ok(Plane::Row),
+        LinkShaping::ShapedOnly { .. } if whole_size > SHAPED_FILE_MAX_BYTES && file_family(family) => {
+            Err(Refusal::TooLarge)
+        }
+        LinkShaping::ShapedOnly { frame_limit } if whole_size > frame_limit => Err(Refusal::ShapedFrameLimit),
+        LinkShaping::ShapedOnly { .. } => Ok(Plane::Row),
     }
 }

@@ -1252,6 +1252,8 @@ def main():
     dump("withdraws.json", WDC.fixture(), out)
     import check_copy as CPC
     dump("copy.json", CPC.fixture(), out)
+    import check_planes as PLC
+    dump("planes.json", PLC.fixture(), out)
     import check_route_row as RRC
     import route_row as RRM
     dump("route_row.json", RRM.fixture(), out)
