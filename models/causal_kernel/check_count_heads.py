@@ -583,18 +583,19 @@ CASES = [
      ROOM + [conf("oB", "B", ("aG",), joins=False), ST.withdraw("wB", "A", "oB", ("oB",)), ST.accept("acB", "B", "oB", ("wB",))],
      None, {"oB": T}, {"moderate": {"A"}}, set()),
     (LO, "accept then withdraw (the withdrawal has the acceptance in its past): unchanged, the acceptance counted where it was "
-         "made and B holds; whether the conferrer's later withdrawal ends a duty is the Constitution's open question",
+         "made and B holds, and the conferrer's later withdrawal ends no community duty seat (ruling 1)",
      ROOM + [conf("oB", "B", ("aG",), joins=False), ST.accept("acB", "B", "oB"), ST.withdraw("wB", "A", "oB", ("acB",))],
      None, {"oB": T}, {"moderate": {"A", "B"}}, set()),
     (LO, "withdraw and accept concurrent (neither in the other's past), A the lone conferrer: derived by the Constitution, "
          "fail-closed: at the withdrawal's head B is no holder, so it is A's own, and B's seat does not stand from the join on",
      ROOM + [conf("oB", "B", ("aG",), joins=False), ST.withdraw("wB", "A", "oB", ("oB",)), ST.accept("acB", "B", "oB")],
      None, {"oB": T}, {"moderate": {"A"}}, set()),
-    (LO, "a single key's own offer of moderate (the lone holder's, conf self), accepted, and then withdrawn by A: the seat "
-         "ends (a single conferrer's withdrawal ends the relation alone; only a count's duty seat is exempt)",
+    (LO, "a single key's own offer of moderate (the lone holder's, conf self), accepted FIRST, and then withdrawn by A: the seat "
+         "stands (the Constitution's ruling 1: a community duty seat B accepted first is not ended by the conferrer's later "
+         "withdrawal, lone or counted; duty holders are equals, CC 4.5.4 (iv))",
      ROOM + [ST.offer("s1", "A", "B", "moderate", OBJ, "self", ("aG",)), ST.accept("acB", "B", "s1"),
              ST.withdraw("wA", "A", "s1", ("s1", "acB"))],
-     None, {"s1": T}, {"moderate": {"A"}}, set()),
+     None, {"s1": T}, {"moderate": {"A", "B"}}, set()),
     (LO, "the same without the withdrawal: B holds",
      ROOM + [ST.offer("s1", "A", "B", "moderate", OBJ, "self", ("aG",)), ST.accept("acB", "B", "s1")],
      None, {"s1": T}, {"moderate": {"A", "B"}}, set()),
@@ -965,7 +966,7 @@ PLANTS = (("count_heads_unread", ST.MUT), ("all_heads_read", ST.MUT), ("head_any
           ("cut_before_line", ST.MUT), ("line_void_unlisted", ST.MUT), ("acks_only", CP.MUT),
           ("line_not_sibling_safe", CP.MUT), ("election_exempt", ST.MUT), ("contested_unseats_only", ST.MUT), ("contested_takes_voice", ST.MUT),
           ("acceptance_unread", ST.MUT), ("accept_after_withdraw_counts", ST.MUT),
-          ("concurrent_withdraw_unread", ST.MUT), ("duty_eq_any_conf", ST.MUT),
+          ("concurrent_withdraw_unread", ST.MUT), ("duty_ranked", ST.MUT),
           ("lone_offer_unread", ST.MUT), ("lone_offer_same_scope", ST.MUT), ("fold_acceptance_unread", ST.MUT),
           ("heads_not_antichain", ST.MUT), ("window_opener_old_head", ST.MUT), ("lone_offer_self_path", ST.MUT),
           ("self_fork_unread", ST.MUT), ("t_unread", ST.MUT), ("rescue_unread", ST.MUT), ("rescue_by_merge", ST.MUT),

@@ -2774,9 +2774,6 @@ class Seats:
         # alone; it ends by its holder's withdrawal or a count (duty_withdraw, or the members' recall)
         eq = lambda o: duty_seat(S.by, o) and "duty_ranked" not in MUT
         # a withdrawal that names a scope ends that one seat of the row it withdraws (a founding holder lays down a duty)
-        # a single key's conferral (self, seat, root) of a duty is ended by its conferrer's withdrawal, whatever the scope: only a
-        # count's seat (conf group) is exempt, since duty holders are equals (CC 2.7.5 "any bound voice ends the relation
-        # alone"; MUTATION duty_eq_any_conf: the exemption reaches every conferral of a duty scope)
         # the election (C4): seatings over equal sets of one election are one seat, so the holder's withdrawal of any
         # of them ends it (MUTATION twin_withdrawal_unread)
         past_ = lambda a, b: a in S.anc.get(b, ())
@@ -2787,11 +2784,13 @@ class Seats:
             for o in el: twins[o["id"]] = {x["id"] for x in el if key[x["id"]] == key[o["id"]]}
         tgt = lambda w, o: w["target"] == o["id"] or o["id"] in rs.get(w["id"], ()) or (
             w["target"] in twins.get(o["id"], ()) and w["signer"] in o["to"])
-        # a single key's conferral (self, seat, root) of a duty is ended by its conferrer's withdrawal: only a count's seat (conf
-        # group) is exempt, duty holders being equals (CC 4.5.4; CC 2.7.5 "any bound voice ends the relation alone")
-        # (MUTATION duty_eq_any_conf: the exemption reaches every conferral of a duty scope)
+        # a seat the duty holders of a community place (lone or counted) is not ended by its conferrer's withdrawal after the
+        # acceptance: duty holders are equals (CC 4.5.4 (iv); CC 2.7.5 "any bound voice ends the relation alone"; the
+        # Constitution's ruling 1). A placer that is one key and no body (a delegation, owner-binding, or grant by the object's
+        # own key; the object is no community's duty room, so `eq` is false) is ended by its conferrer's withdrawal from its
+        # head on (ruling 4). MUTATION duty_ranked: no exemption for a duty seat.
         off_ended = lambda o, k, sc: any(tgt(w, o) and (w["signer"] == k or (w["signer"] not in o["to"] and o["conf"] != "group"
-                                                                 and ("duty_eq_any_conf" not in MUT or not eq(o))))
+                                                                 and not eq(o)))
                                          and (w.get("scope") in (None, sc) or "scope_unread" in MUT) and not late(w, o) for w in wd)
         # (MUTATION line_void_unlisted: the acts of the first pass not listed as void)
         self.stale = V = (frozenset() if "line_void_unlisted" in MUT else L) | CP.void(S, C, own, checkpoint, rescued=RR, void_heads=RV)     # counted acts built on one that does not count (unless rescued), or behind the reader's line
