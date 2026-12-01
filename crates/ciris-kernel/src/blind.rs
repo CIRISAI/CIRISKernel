@@ -81,6 +81,15 @@ pub enum Answer {
     Refused(Refusal),
 }
 
+/// The members a cell is read as blinding: its own, or [`GAP_READ`] where it is a gap. The pinned table
+/// (v1.0-rc23-pre10) has no gap cell left; the gap path stays for a future gap.
+pub fn read(cell: Blind) -> &'static [&'static str] {
+    match cell {
+        Blind::Members(m) => m,
+        Blind::Undecided => GAP_READ,
+    }
+}
+
 /// The cell of the family pattern that decides `family`, as the table states it (a gap is [`Blind::Undecided`]);
 /// `None` where no pattern matches or two tie. A gap is read as [`GAP_READ`] by [`admits`]: an unread erasure route
 /// is not a known none (ruled 2026-12-01).
@@ -94,8 +103,7 @@ pub fn blinds(family: &str) -> Option<Blind> {
 pub fn admits<R: BlindRow>(r: &R) -> Answer {
     let members = match blinds(r.family()) {
         None => return Answer::Refused(Refusal::FamilyUnknown),
-        Some(Blind::Members(m)) => m,
-        Some(Blind::Undecided) => GAP_READ,
+        Some(cell) => read(cell),
     };
     if members.iter().any(|m| r.carries(m) == Carried::Clear) {
         Answer::Refused(Refusal::BlindMemberSealed)

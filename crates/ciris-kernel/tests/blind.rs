@@ -3,7 +3,7 @@
 //! the member.
 
 mod common;
-use ciris_kernel::blind::{admits, blinds, Answer, Blind, BlindRow, Carried, Refusal, BLIND, GAP_READ};
+use ciris_kernel::blind::{admits, blinds, read, Answer, Blind, BlindRow, Carried, Refusal, BLIND, GAP_READ};
 use common::{fixture, report, J};
 
 struct Row<'a> {
@@ -74,6 +74,7 @@ fn the_blind_rule() {
         ("preserve_request", Carried::Clear, Admitted),
         ("act:ack", Carried::Clear, Refused(Refusal::BlindMemberSealed)),
         ("act:ack", Carried::Blind, Admitted),
+        ("window:open", Carried::Clear, Refused(Refusal::BlindMemberSealed)),
         ("no_such_family:x", Carried::Absent, Refused(Refusal::FamilyUnknown)),
         ("accord:lifecycle:start", Carried::Clear, Refused(Refusal::BlindMemberSealed)),
     ];
@@ -86,10 +87,10 @@ fn the_blind_rule() {
             eprintln!("admits {family} {note:?}: got {got:?}, want {want:?}");
         }
     }
-    // the cells as the table states them: a gap is recorded as a gap, and read as body.note
+    // the cells as the table states them: the pin has no gap; a gap, were there one, is read as body.note
     n += 3;
     for (family, want) in [
-        ("act:ack", Some(Blind::Undecided)),
+        ("act:ack", Some(Blind::Members(&["body.note"]))),
         ("preserve_request", Some(Blind::Members(&[]))),
         ("no_such_family:x", None),
     ] {
@@ -101,7 +102,19 @@ fn the_blind_rule() {
     assert_eq!(GAP_READ, &["body.note"]);
     assert_eq!(Refusal::BlindMemberSealed.as_str(), "blind_member_sealed");
     assert_eq!(Refusal::FamilyUnknown.as_str(), "family_unknown");
-    assert_eq!(BLIND.iter().filter(|(_, b)| *b == Blind::Undecided).count(), 12);
+    assert_eq!(BLIND.iter().filter(|(_, b)| *b == Blind::Undecided).count(), 0);
+    // the gap path, for a future gap: a gap cell is read as body.note, a cell of members as its own
+    n += 3;
+    for (cell, want) in [
+        (Blind::Undecided, &["body.note"][..]),
+        (Blind::Members(&[]), &[][..]),
+        (Blind::Members(&["body.note", "body.other"]), &["body.note", "body.other"][..]),
+    ] {
+        if read(cell) != want {
+            bad += 1;
+            eprintln!("read {cell:?}: want {want:?}");
+        }
+    }
     report("the blind rule (CC 2.6.1.10, hand-written cases)", n, bad);
     assert_eq!(bad, 0);
 }
@@ -117,6 +130,24 @@ fn the_blind_rule_against_the_model() {
         if got != case.at("want").s() {
             bad += 1;
             eprintln!("  {}: crate {got}, model {}", row.family, case.at("want").s());
+        }
+    }
+    for c in fx.at("reads").arr() {
+        let cell = match c.at("cell") {
+            J::Null => Blind::Undecided,
+            J::Arr(m) => Blind::Members(Box::leak(
+                m.iter()
+                    .map(|x| &*Box::leak(x.s().to_string().into_boxed_str()))
+                    .collect::<Vec<&'static str>>()
+                    .into_boxed_slice(),
+            )),
+            other => panic!("read cell {other:?}"),
+        };
+        let want: Vec<&str> = c.at("members").arr().iter().map(|x| x.s()).collect();
+        n += 1;
+        if read(cell) != want.as_slice() {
+            bad += 1;
+            eprintln!("  read {cell:?}: crate {:?}, model {want:?}", read(cell));
         }
     }
     for c in fx.at("cells").arr() {

@@ -15,8 +15,9 @@ route(row, party, link, W) -> (outcome, reads). `party` is "me" or ("peer", key)
     unplaced:TOKEN       no placement (the audience refusal's token, or "undecided")
     not_audience         the party is not in its audience (nor is it required, for me)
     no_consent           a replication-class row has no grant to the peer (Q15, pending)
-    refused_too_large    a file of more than 16 KiB on a shaped-only link (CC 5.4.3; planes.Refusal::TooLarge)
-    refused_shaped_frame_limit  another row of more than 64 KiB and 64 bytes there (Edge's limit; ShapedFrameLimit)
+    refused_too_large    the bytes of a file of more than 16 KiB (its declared size) wanted on a shaped-only link (CC 5.4.3;
+                         planes.plane_bytes, Refusal::TooLarge); the ROW of that file is not refused
+    refused_shaped_frame_limit  a row (a file's too) of more than 64 KiB and 64 bytes there (Edge's limit; ShapedFrameLimit)
 The gates, the first that fires deciding: gone (withdrawn, taken down, lapsed; a withdrawal that waits parks) ->
 a row it names not held (park) -> placement -> me: audience or required, else not_audience; a peer: audience (an
 attributed link: audience.receives over the peer's live owner; any other link: a stranger, only the stranger set
@@ -26,7 +27,7 @@ STRANGER, or what the caller marks public, that the audience holds) -> the plane
 The link (`link`, Edge's facts, never derived): attributed (a node key or None), key_matches_row, announced (read by
 nothing in 0.6: the relay tier's), shaping ("none" | "offering" | "shaped_only"), frame_limit (EDGE's transport limit
 for a row on a shaped-only link: an input, not the text's rule; the text's is the 16 KiB FILE bound), wants ("row" |
-"bytes"), size.
+"bytes"), size: for wants "row" the row's ENCODED length, for "bytes" the file's declared whole size (`size`).
 The readings (`W`, a dict, every key optional): roster {room: members}, persons {key: person}, owners {node: owner},
 at_head {room: members at a row's own head}, withdrawn {id: [(by, rule), ...]}, withdraw_wait {id: row to wait on},
 taken_down {id: [notices]}, unsettled [takedown ids the caller cannot call settled: park on the notice],
@@ -58,7 +59,8 @@ Planted breaks (MUT), each must change a case of check_copy.py:
     attributed_other       a link attributed to another key counts as this peer
     stranger_consent       the stranger set is held to consent
     consent_unread         a replication-class row moves with no grant (Q15)
-    plane_unread           a large file crosses a shaped-only link
+    plane_unread           the bytes of a large file cross a shaped-only link
+    row_of_large_file_refused  the row of a large file is refused on a shaped-only link (0.6.4-0.6.6, the old reading)
     plane_offering         a large file is refused on an offering link
     serve_unread           the bytes asked for are offered as the row (Q14)
     serve_any_family       the bytes of a row that is no file are served
@@ -235,10 +237,14 @@ def route(row, party, lk, W):
         return out("not_audience")
     big = lk["size"] > MAX_FILE
     is_file = row["family"].startswith("file:")
+    # the plane per what is wanted: the fetch of a file's bytes by its declared size (planes.plane_bytes), anything else
+    # as a row by its encoded length (planes.plane); the row of a large file is a small row (CC 3.1.3.4, pre10)
+    fetch = lk["wants"] == "bytes" and is_file
     if lk["shaping"] == "shaped_only" and "plane_unread" not in MUT:
-        if big and is_file:
-            return out("refused_too_large")
-        if lk["size"] > (FRAME_DEFAULT if "frame_limit_fixed" in MUT else lk["frame_limit"]):
+        if fetch or "row_of_large_file_refused" in MUT and is_file:
+            if big:
+                return out("refused_too_large")
+        elif lk["size"] > (FRAME_DEFAULT if "frame_limit_fixed" in MUT else lk["frame_limit"]):
             return out("refused_shaped_frame_limit")
     if lk["shaping"] == "offering" and big and "plane_offering" in MUT:
         return out("refused_too_large")

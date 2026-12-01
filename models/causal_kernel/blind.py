@@ -13,7 +13,9 @@ admits(row) -> one of
     family_unknown        no family pattern matches the row's family (audience.family_of, the one matcher)
 
 A family whose cell is a gap (value null) fails closed: it is read as blinding body.note, until the Constitution
-fills the cell (ruled 2026-12-01; as shipped). The table records the gap as it is (None).
+fills the cell (ruled 2026-12-01; as shipped). The table records the gap as it is (None). The pin v1.0-rc23-pre10 has no
+gap cell left; the gap path is for a future gap and is checked over a synthetic table (`cells=`), as check_audience.py
+checks the Undecided path. `read(cell)` is the members a cell is read as blinding (Rust `blind::read`).
 
 Planted breaks (MUT), each must change a case of check_blind.py:
     clear_admitted   a member carried in clear never refuses
@@ -34,29 +36,32 @@ GAP_READ = ["body.note"]
 BLIND = {f["family"]: f.get("blind") for f in AU.TABLE["families"]}
 
 
-def blinds(family):
+def blinds(family, cells=None):
     """(pattern, members) of the family pattern that decides `family`; members None where the cell is a gap; None
-    where no pattern matches or two tie."""
+    where no pattern matches or two tie. `cells` is a table of cells by pattern (default: the pinned one)."""
     pat = AU.family_of(family)
     if pat is None or pat == AU.AMBIGUOUS:
         return None
-    return pat, BLIND[pat]
+    return pat, (BLIND if cells is None else cells)[pat]
 
 
-def members_of(family):
-    """The members read as blinded for `family`, or None where it is unknown."""
-    b = blinds(family)
-    if b is None:
-        return None
+def read(cell):
+    """The members a cell is read as blinding: a gap (None) is read as body.note."""
     if "any_family" in MUT:
         return list(GAP_READ)
-    if b[1] is None:
+    if cell is None:
         return [] if "gap_admits" in MUT else list(GAP_READ)
-    return list(b[1])
+    return list(cell)
 
 
-def admits(row):
-    members = members_of(row["family"])
+def members_of(family, cells=None):
+    """The members read as blinded for `family`, or None where it is unknown."""
+    b = blinds(family, cells)
+    return None if b is None else read(b[1])
+
+
+def admits(row, cells=None):
+    members = members_of(row["family"], cells)
     if members is None:
         return "family_unknown"
     if "clear_admitted" in MUT:

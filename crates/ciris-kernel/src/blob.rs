@@ -45,8 +45,10 @@
 //! 2. **The receiver holds a held `here` by `from`** (one of `from`'s holding keys, supplied by the caller) at the
 //!    content's scope; else [`Refusal::SenderNoReceipt`]: a refusal, not a wait (nothing unverifiable is held; a
 //!    sender whose report has not arrived offers again).
-//! 3. **The plane allows it**: [`planes::plane`] of the file's family, whole size and the link's shaping; its `Err`
+//! 3. **The plane allows it**: [`planes::plane_bytes`] of the file's declared whole size and the link's shaping (it is a fetch of bytes); its `Err`
 //!    refuses ([`Refusal::Plane`]).
+//!
+//! `link.whole_size` is the file's DECLARED whole size (its `size` member) on both gates, never an encoded length.
 //!
 //! # Who supplies what
 //!
@@ -310,7 +312,7 @@ where
     if held_here(custody, digest, from_holding, f.scope(), f.room()).is_none() {
         return Verdict::Refuse(Refusal::SenderNoReceipt);
     }
-    match planes::plane(f.family(), link.whole_size, link.shaping) {
+    match planes::plane_bytes(link.whole_size, link.shaping) {
         Ok(_) => Verdict::Go,
         Err(r) => Verdict::Refuse(Refusal::Plane(r)),
     }

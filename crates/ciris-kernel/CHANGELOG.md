@@ -1,5 +1,13 @@
 # Changelog — ciris-kernel
 
+## [0.6.7]
+
+Pins Constitution `v1.0-rc23-pre10` (dccf056). Does NOT read the charter `suites` member.
+
+- **Fixed (breaking): the row of a file larger than 16 KiB rides a shaped link as any row does** (CC 3.1.3.4, CC 5.4.3, `v1.0-rc23-pre10`: "The plane of a file's bytes is decided by the file's whole size, its `size` member, never by the row's encoded length. The row of a large file carries no bytes and rides a shaped link as any row does"). 0.6.4 to 0.6.6 read the file bound on the row, so the row of a large file was refused toward a shaped-only node. Now only the FETCH of its bytes is refused, by name (`Refusal::TooLarge`): `planes::plane_bytes(size, LinkShaping)` is new, `size` the file's declared whole size, never an encoded length (shaped-only: more than 16,384 is `TooLarge`, else `Row`; offering `Bulk`; none `Single`). `planes::plane(family, whole_size, link)` reads a ROW by its encoded length (a file row's included) and no longer answers `TooLarge`: shaped-only is `Row` or `ShapedFrameLimit` (Edge's `frame_limit`); offering is unchanged (`file:{version}` stays a bulk family). `copy::route` applies `plane_bytes` to `Want::Bytes` of a file and `plane` to every other ask; `LinkFacts::whole_size` is the row's encoded length for `Want::Row` and the file's declared size for `Want::Bytes`. `blob::may_receive` gates on `plane_bytes` (a fetch), so its plane refusal is `too_large` only; the `bytes_in_row` gate stays on the declared size. Models (`planes.py`, `copy_row.py`, `blob.py`) and checks move with it; fixtures regenerate.
+- **Re-pinned: the family model `v1.0-rc23-pre10`** (dccf056, sha256 eb330187): the twelve unread erasure routes now read blind `[body.note]` in the manifest, so no `blind` cell is a gap (the crate's fail-closed reading, a gap read as `body.note`, is unchanged in effect). The gap path stays as code for a future gap: `blind::read(Blind) -> &[&str]` is the reading of one cell (new, `pub`); its checks run over a synthetic table.
+- **Constants** are `constants.tsv` at `v1.0-rc23-pre10`: `shaped_file_max_bytes` (16,384) and `large_row_bytes` (65,536) are two rows there now.
+
 ## [0.6.6]
 
 Pins Constitution `v1.0-rc23-pre7`; does not read the charter `suites` member.

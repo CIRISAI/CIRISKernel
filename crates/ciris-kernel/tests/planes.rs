@@ -4,7 +4,7 @@
 
 mod common;
 use ciris_kernel::planes::{
-    bulk_family, file_family, plane, LinkShaping, Plane, Refusal, LARGE_ROW_BYTES, SHAPED_FILE_MAX_BYTES,
+    bulk_family, file_family, plane, plane_bytes, LinkShaping, Plane, Refusal, LARGE_ROW_BYTES, SHAPED_FILE_MAX_BYTES,
     SHAPED_FRAME_BYTES, SHAPED_LINK_BOUND,
 };
 use common::{fixture, report};
@@ -24,7 +24,7 @@ fn planes_and_constants() {
     let big = SHAPED_FILE_MAX_BYTES + 1;
     type Want = Result<Plane, Refusal>;
     // (family, whole size, link shaping, answer)
-    let cases: [(&str, u64, LinkShaping, Want); 36] = [
+    let cases: [(&str, u64, LinkShaping, Want); 37] = [
         ("identity:occurrence", 300, NoShaping, Ok(Single)),
         ("chat:message", big, NoShaping, Ok(Single)),
         ("identity:occurrence", 300, Offering, Ok(Row)),
@@ -38,8 +38,10 @@ fn planes_and_constants() {
         ("file:v1", LARGE_ROW_BYTES + 1, Offering, Ok(Bulk)),
         ("identity:occurrence", 300, shaped_only, Ok(Row)),
         ("chat:message", 300, shaped_only, Ok(Row)),
-        ("file:v1", SHAPED_FILE_MAX_BYTES, shaped_only, Ok(Row)),
-        ("file:v1", big, shaped_only, Err(Refusal::TooLarge)),
+        // the row of a large file (no bytes, 900 encoded) and of a 16 KiB file with its bytes inline (16,500) are rows
+        ("file:v1", 900, shaped_only, Ok(Row)),
+        ("file:v1", 16_500, shaped_only, Ok(Row)),
+        ("file:v1", big, shaped_only, Ok(Row)),
         ("image:small", big, shaped_only, Ok(Row)),
         ("image:small", FRAME, shaped_only, Ok(Row)),
         ("image:small", FRAME + 1, shaped_only, Err(Refusal::ShapedFrameLimit)),
@@ -54,10 +56,10 @@ fn planes_and_constants() {
         ("delivery_ack:abc123", 300, shaped_only, Ok(Row)),
         ("chat:message", FRAME, shaped_only, Ok(Row)),
         ("chat:message", FRAME + 1, shaped_only, Err(Refusal::ShapedFrameLimit)),
-        ("file:v1", FRAME, shaped_only, Err(Refusal::TooLarge)),
+        ("file:v1", FRAME, shaped_only, Ok(Row)),
+        ("file:v1", FRAME + 1, shaped_only, Err(Refusal::ShapedFrameLimit)),
         ("stream:session", 300, Offering, Ok(Row)),
         ("file:v1", 16_384, shaped_only, Ok(Row)),
-        ("file:v1", 16_385, shaped_only, Err(Refusal::TooLarge)),
         ("image:small", 40_000, shaped_only, Ok(Row)),
         ("image:small", 16_385, Offering, Ok(Row)),
         ("image:small", 65_537, Offering, Ok(Bulk)),
@@ -93,7 +95,27 @@ fn planes_and_constants() {
         }
         n += 1;
     }
-    // Edge's limit is the link's own: a smaller one binds a small row, a file over 16 KiB is too large whatever it is
+    // the fetch of a file's bytes, by its declared size (CC 3.1.3.4, CC 5.4.3, pre10)
+    let fetches: [(u64, LinkShaping, Want); 9] = [
+        (20_000, NoShaping, Ok(Single)),
+        (SHAPED_FILE_MAX_BYTES, shaped_only, Ok(Row)),
+        (big, shaped_only, Err(Refusal::TooLarge)),
+        (20_000, shaped_only, Err(Refusal::TooLarge)),
+        (0, shaped_only, Ok(Row)),
+        (1_000_000_000, shaped_only, Err(Refusal::TooLarge)),
+        (20_000, LinkShaping::ShapedOnly { frame_limit: u64::MAX }, Err(Refusal::TooLarge)),
+        (20_000, Offering, Ok(Bulk)),
+        (100, Offering, Ok(Bulk)),
+    ];
+    for (size, link, want) in fetches {
+        n += 1;
+        let got = plane_bytes(size, link);
+        if got != want {
+            bad += 1;
+            eprintln!("plane_bytes {size} {link:?}: got {got:?}, want {want:?}");
+        }
+    }
+    // Edge's limit is the link's own: a smaller one binds a small row, and never a file's row's size by the file bound
     let edge = |frame_limit| LinkShaping::ShapedOnly { frame_limit };
     n += 3;
     if plane("chat:message", 2_000, edge(1_500)) != Err(Refusal::ShapedFrameLimit) {
@@ -102,7 +124,7 @@ fn planes_and_constants() {
     if plane("chat:message", 90_000, edge(u64::MAX)) != Ok(Row) {
         bad += 1;
     }
-    if plane("file:v1", big, edge(u64::MAX)) != Err(Refusal::TooLarge) {
+    if plane("file:v1", big, edge(u64::MAX)) != Ok(Row) {
         bad += 1;
     }
     assert!(Refusal::TooLarge.as_str().contains("too large to access over shaped links"));
@@ -142,6 +164,15 @@ fn the_planes_against_the_model() {
         if got != case.at("want").s() {
             bad += 1;
             eprintln!("  {family} {size} {link:?}: crate {got}, model {}", case.at("want").s());
+        }
+    }
+    for f in fx.at("fetches").arr() {
+        let link = shaping_of(f.at("shaping").s(), 0);
+        let got = word_of(plane_bytes(f.at("size").i() as u64, link));
+        n += 1;
+        if got != f.at("want").s() {
+            bad += 1;
+            eprintln!("  fetch {} {link:?}: crate {got}, model {}", f.at("size").i(), f.at("want").s());
         }
     }
     for f in fx.at("families").arr() {

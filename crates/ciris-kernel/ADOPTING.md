@@ -1359,9 +1359,11 @@ FAIL-CLOSED as in the CHANGELOG's 0.6.0 section. A fresh mesh: nothing translate
     False makes the link a stranger link whatever it says it is.
   - `announced: bool`: carried for the relay tier; `route` does not read it in 0.6.
   - `shaping: planes::LinkShaping` (`None | Offering | ShapedOnly`; `ShapedOnly` when either end is shaped-only). The
-    plane rule is `planes::plane`; its `Err` comes back as `Reason::Refused(planes::Refusal)`.
+    plane rule is `planes::plane` for `Want::Row` and `planes::plane_bytes` for `Want::Bytes` of a file; its `Err` comes back as
+    `Reason::Refused(planes::Refusal)`.
   - `wants: Want` (`Row | Bytes`) and `whole_size: u64`. `Bytes` of a `file:{version}` row is `Serve`, of any other row
-    `Offer`. `whole_size` is the file's, not a chunk's.
+    `Offer`. `whole_size` is, for `Want::Row`, the row's encoded length (the row of a large file is small and rides a shaped link);
+    for `Want::Bytes`, the file's declared whole size (`size`), not a chunk's.
   - Not inputs in 0.6, deliberately: liveness counts and device state. They belong to the relay tier.
 - **Build `copy::Readings` once** over the held concluded set, as closures: `roster` is `seat::live_holders(c, law,
   spec, "member", &room)`; `joins.at_head` is `seat::members_at_row`; `person` is the one `audience::PersonsOf`;
@@ -1389,14 +1391,17 @@ FAIL-CLOSED as in the CHANGELOG's 0.6.0 section. A fresh mesh: nothing translate
 
 ### The plane table (Edge)
 
-`planes::plane(family, whole_size, LinkShaping) -> Result<Plane, Refusal>`. Supply `LinkShaping` per link. `None`:
+`planes::plane(family, whole_size, LinkShaping) -> Result<Plane, Refusal>` is for a ROW (`whole_size` its encoded length,
+a file row's included: with its inline bytes when the file is at most 16 KiB, without when larger);
+`planes::plane_bytes(size, LinkShaping) -> Result<Plane, Refusal>` is for the FETCH of a file's bytes (`size` the file's
+declared whole size, its `size` member, never an encoded length). The row of a large file rides a shaped link as any row
+(CC 3.1.3.4, v1.0-rc23-pre10); only the fetch of its bytes is refused. Supply `LinkShaping` per link. `None`:
 `Plane::Single`. `Offering`: `Bulk` for `bulk_family` families (`chat:*`, `file:{version}`, `stream:head`,
-`delivery_ack:{stream_id}`) or anything over 64 KiB, else `Row`. `ShapedOnly`: everything `Row`, a `stream:head` row
-included, except `Refusal::TooLarge` (the text's: a file family or a byte fetch over 16 KiB by its whole size) and
-`Refusal::ShapedFrameLimit` (any other row over the link's own `frame_limit`: Edge's limit, not the text's;
+`delivery_ack:{stream_id}`) or a row over 64 KiB, else `Row`; `plane_bytes` of an offering pair is `Bulk`. `ShapedOnly`: every row
+`Row`, a `stream:head` row and a file row included, except `Refusal::ShapedFrameLimit` (a row over the link's own `frame_limit`: Edge's limit, not the text's;
 `LinkShaping::ShapedOnly { frame_limit }`, and Edge passes `65_600` for today's answer, `u64::MAX` for none;
-`SHAPED_ROW_MAX_BYTES` is removed). `whole_size` is the
-statement's length for a row, the declared size for a byte fetch. "No call, no stream" on a shaped-only link is live
+`SHAPED_ROW_MAX_BYTES` is removed); `plane_bytes` there is `Refusal::TooLarge` (the text's) over 16 KiB by the declared size,
+`Row` at or under it. "No call, no stream" on a shaped-only link is live
 media, which Edge refuses before asking. Persist reads `BULK_FAMILIES` and `bulk_family` and deletes its own copy
 (`FEED_CLASSES` stays its serving order); Edge retires `mesh::wire::shaper::plane_of`.
 
@@ -1406,7 +1411,7 @@ media, which Edge refuses before asking. Persist reads `BULK_FAMILIES` and `bulk
 
 ### No blob without a receipt (Edge and persist: `blob`, 0.6.6)
 
-`blob::may_offer(files, custody, peer, sender_holding, digest, &link, bytes_held, &readings)` and `blob::may_receive(files, custody, from_holding, digest, &link, &readings)` answer `Verdict::{Go, Wait(Pending), Refuse(Refusal)}`; `word()` gives the token. **Edge** calls `may_offer` before a Have or serve of a blob frame, and `may_receive` before it asks for a pull and again when the bytes arrive. It supplies the `LinkFacts` (proven peer key, shaping, the file's declared `whole_size`), the digest and `bytes_held`. A file of at most 16,384 bytes has no blob (its bytes ride in its row): both answer `bytes_in_row` first. A `Wait` is re-asked when its row lands, or after the node signs its own `here`; it is never counted as a refusal. **Edge builds and signs no row.** After the bytes verify against the digest (the full-SHA check, CC 5.3.2.11, Edge's), the receiver's own `here` report, which lets it offer in turn, is produced by persist (or the host through persist). **Persist** implements `FileRow` (an `AudienceRow` that names its `digest()`) on its file rows and `CustodyRow` on its decoded `custody:ack:v1` rows (`here()` false is `none`; `holder()` is the signing key; `scope()` and `room()` are the report's; `instant()` is the signer's; `withdrawn()` is your reading of a withdrawal of the report, e.g. `withdraws::admits`; `Id`, `Key` and `Digest` are the file rows' types). It passes every file row it holds (those naming the digest are read), every custody row, the `Readings`, and the holding keys: the device's own key at a clear scope, the room key the node keeps for a private room (never its node key there). A receipt is HELD, not live (the owner's ruling, 2026-12-01): `blob::held_here` counts a `here` unless it is withdrawn or a `none` by the same holder at the same scope and room is at or after it; the 72-hour freshness is a display reading, not a gate. No clock is passed.
+`blob::may_offer(files, custody, peer, sender_holding, digest, &link, bytes_held, &readings)` and `blob::may_receive(files, custody, from_holding, digest, &link, &readings)` answer `Verdict::{Go, Wait(Pending), Refuse(Refusal)}`; `word()` gives the token. **Edge** calls `may_offer` before a Have or serve of a blob frame, and `may_receive` before it asks for a pull and again when the bytes arrive. It supplies the `LinkFacts` (proven peer key, shaping, the file's declared `whole_size`, its `size` member, on both gates), the digest and `bytes_held`. A file of at most 16,384 bytes has no blob (its bytes ride in its row): both answer `bytes_in_row` first. A `Wait` is re-asked when its row lands, or after the node signs its own `here`; it is never counted as a refusal. **Edge builds and signs no row.** After the bytes verify against the digest (the full-SHA check, CC 5.3.2.11, Edge's), the receiver's own `here` report, which lets it offer in turn, is produced by persist (or the host through persist). **Persist** implements `FileRow` (an `AudienceRow` that names its `digest()`) on its file rows and `CustodyRow` on its decoded `custody:ack:v1` rows (`here()` false is `none`; `holder()` is the signing key; `scope()` and `room()` are the report's; `instant()` is the signer's; `withdrawn()` is your reading of a withdrawal of the report, e.g. `withdraws::admits`; `Id`, `Key` and `Digest` are the file rows' types). It passes every file row it holds (those naming the digest are read), every custody row, the `Readings`, and the holding keys: the device's own key at a clear scope, the room key the node keeps for a private room (never its node key there). A receipt is HELD, not live (the owner's ruling, 2026-12-01): `blob::held_here` counts a `here` unless it is withdrawn or a `none` by the same holder at the same scope and room is at or after it; the 72-hour freshness is a display reading, not a gate. No clock is passed.
 
 ### A seat's pinned binding, the re-bind and revocations (persist)
 

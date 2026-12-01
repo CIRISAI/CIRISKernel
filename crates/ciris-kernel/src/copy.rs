@@ -26,8 +26,10 @@
 //! 5. **a peer**: a peer whose link is not attributed ([`LinkFacts::attributed`] is not the peer, or its presented
 //!    transit key is not the route row's) is a stranger and gets only what CC 5 lets a stranger carry
 //!    ([`STRANGER_CARRIES`] and the caller's [`Readings::stranger_public`]) that its audience holds; an attributed
-//!    peer needs [`audience::receives`] over its live owner. Then the plane: what [`planes::plane`] refuses on the link
-//!    (a file of more than 16 KiB on a shaped-only link) is [`Reason::Refused`] ([`planes::plane`]). Then consent
+//!    peer needs [`audience::receives`] over its live owner. Then the plane: what the link refuses is [`Reason::Refused`]:
+//!    for [`Want::Row`] [`planes::plane`] of the row's encoded length (a row over Edge's `frame_limit` on a shaped-only
+//!    link; the row of a large file is a small row and passes), for [`Want::Bytes`] of a file [`planes::plane_bytes`]
+//!    of its declared size (more than 16 KiB on a shaped-only link). Then consent
 //!    (Q15): a replication-class
 //!    row also needs [`crate::consent::may_send`] ([`Reason::NoConsent`]); the stranger set is consent-free ("every
 //!    road to a consent runs on strangers alone"). Then [`Route::Serve`] where the peer asks for the bytes of a file
@@ -152,7 +154,8 @@ pub struct LinkFacts<K> {
     pub shaping: LinkShaping,
     /// What the peer asks for.
     pub wants: Want,
-    /// The row's whole size in bytes, the file's not a chunk's ([`planes::plane`]).
+    /// For [`Want::Row`] the row's encoded length ([`planes::plane`]); for [`Want::Bytes`] the file's declared whole
+    /// size (its `size` member), the file's not a chunk's ([`planes::plane_bytes`]).
     pub whole_size: u64,
 }
 
@@ -453,7 +456,13 @@ fn decide<R: AudienceRow>(
             if !in_audience {
                 return Route::Discard(Reason::NotAudience);
             }
-            if let Err(r) = planes::plane(row.family(), link.whole_size, link.shaping) {
+            let serve = link.wants == Want::Bytes && planes::file_family(row.family());
+            let on = if serve {
+                planes::plane_bytes(link.whole_size, link.shaping)
+            } else {
+                planes::plane(row.family(), link.whole_size, link.shaping)
+            };
+            if let Err(r) = on {
                 return Route::Discard(Reason::Refused(r));
             }
             if attributed {
@@ -463,7 +472,7 @@ fn decide<R: AudienceRow>(
                     Sending::NotReplicated => {}
                 }
             }
-            if link.wants == Want::Bytes && planes::file_family(row.family()) {
+            if serve {
                 Route::Serve
             } else {
                 Route::Offer
