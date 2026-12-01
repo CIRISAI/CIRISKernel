@@ -2788,8 +2788,11 @@ class Seats:
                                          and (w.get("scope") in (None, sc) or "scope_unread" in MUT) and not late(w, o) for w in wd)
         # (MUTATION line_void_unlisted: the acts of the first pass not listed as void)
         self.stale = V = (frozenset() if "line_void_unlisted" in MUT else L) | CP.void(S, C, own, checkpoint, rescued=RR, void_heads=RV)     # counted acts built on one that does not count (unless rescued), or behind the reader's line
+        V0 = V
+        self.contested = frozenset()
         if "contested_unread" not in MUT:      # two concurrent widenings spending one acceptance seat nobody
-            V = self.stale = V | contested_spends(S)
+            self.contested = contested_pairs(S, lambda m: m["id"] in V0 or not C.counts(m))
+            V = self.stale = V | frozenset(x for pr in self.contested for x in pr)
         if "merge_revives" in MUT:      # MUTATION: a roster merge revives the voided rows in its past
             V = self.stale = frozenset(v for v in V if not any(is_merge(m) and v in S.anc[m["id"]] for m in S.Cs))
         # the election's seatings that do not stand (C4, C5): read over the concluded rows, as the fold at tips is
@@ -3005,7 +3008,7 @@ class Seats:
             # past; two owners are none). MUTATIONS agent_duty_owner_unread, agent_owner_end_unread
             # an agent is recognised by its agent seat (over any room) or its agent registration, whatever scope it was
             # admitted under (as ruled for KP5; MUTATION agent_by_seat_only: only an agent seat in that room)
-            agent_keys_ = {k for oid, k, sc, _, _, _ in self.live if sc == AGENT} | registered_agents(Cs)
+            agent_keys_ = agent_keys_of(Cs, ((k, sc) for oid, k, sc, _, _, _ in self.live))
             agents = {(S.by[oid]["obj"], k) for oid, k, sc, _, _, _ in self.live
                       if (sc == AGENT if "agent_by_seat_only" in MUT else k in agent_keys_)}
             owners = {}
@@ -4354,9 +4357,19 @@ def key_record_ended(P, k):
     the key's own rows (key_end.covers, the half-open end), never here: no foreign clock is read."""
     if "person_end_unread" in MUT: return False                    # MUTATION: the key's own end is not read
     # the key's own revocations among its ONE set of ends (key_end.revocations over key_ends: either lane), over P
+    return key_revoked(P, k)
+
+
+def key_revoked(P, k, t=None):
+    """THE ONE REVOCATION READING over the rows P, for every owner and holder reading (live_owner, live_binding,
+    nodes_of, live_holders, live_roster, members_at_row; key_end.revoked_at in the crate): the key's own revocations
+    among its ends in either lane (key_end.revocations). A key-lane revocation takes effect at its `revoked_after`: at an
+    instant `t` before it the key is still live; with no instant any revocation counts. A seat-lane revocation states no
+    bound and counts at any instant. MUTATION revoked_after_unread: a key-lane revocation counts at any instant."""
     import key_end as _KE
     P = list(P)
-    return bool(_KE.revocations(CK.State(P, {q["id"]: True for q in P}), k))
+    return any(e["kind"] == "unseat" or t is None or "revoked_after_unread" in MUT or t >= e["ra"]
+               for e in _KE.revocations(CK.State(P, {q["id"]: True for q in P}), k))
 
 
 def evicted_from(S, rid, g, k):
@@ -4452,10 +4465,17 @@ def registered_agents(P):
                      and "agent" in (q.get("identity") or ())) | voices
 
 
+def agent_keys_of(P, seated):
+    """THE ONE AGENT RECOGNITION as keys: the keys of `seated` ((key, scope) pairs) holding an agent seat over any room,
+    and the keys P registers as agents (registered_agents). Every agent reading reads it; a caller's WithdrawRow.agent
+    is filled from it (or from agent_keys), never from a test of its own."""
+    return frozenset(k for k, sc in seated if sc == AGENT) | registered_agents(P)
+
+
 def agent_keys(P):
     """The keys of AI agents over P (CC 4.5.13: "an agent has no vote"): an agent seat over any room, or an agent
     registration, whatever scope the key was admitted under. They are in no count and never speak for a person."""
-    return frozenset(x["k"] for x in seats_of(P).recs if x["scope"] == AGENT) | registered_agents(P)
+    return agent_keys_of(P, ((x["k"], x["scope"]) for x in seats_of(P).recs))
 
 
 def rep_of(P, k, member=False):
@@ -4599,7 +4619,7 @@ def nodes_of(S, owner):
     return frozenset(out)
 
 
-def live_owner(S, node):
+def live_owner(S, node, t=None):
     """The live owner of key `node` over the concluded set S, with no instant: the one owner reading, Seats.owner, as
     nodes_of reads it (its inverse: n is in nodes_of(S, o) exactly when live_owner(S, n) is o). None where no owner
     offer is over the key, where the node key or its owner revoked itself, or where there is no one owner (two live
@@ -4608,10 +4628,10 @@ def live_owner(S, node):
     P = list(S.Cs)
     if node in S.by or not any(q["kind"] == "offer" and q.get("scope") == "owner" and q.get("obj") == node for q in P):
         return None
-    if key_record_ended(P, node):
+    if key_revoked(P, node, t):
         return None
     o = Seats(S).owner(node)
-    if o is None or (key_record_ended(P, o) and "live_owner_revocation_unread" not in MUT):
+    if o is None or (key_revoked(P, o, t) and "live_owner_revocation_unread" not in MUT):
         return None
     return o
 
@@ -4628,7 +4648,7 @@ def live_binding(S, node, t=None):
     owner, all returned, none picked (TEXT + as shipped: persist owner_of; a trace names them all in refs.head); only
     distinct owners give no owner. With `t`, only binding rows whose offer covers t. MUTATION binding_picks_least: the
     least row id alone."""
-    o = live_owner(S, node)
+    o = live_owner(S, node, t)
     if o is None: return None
     Q = Seats(S)
     ids = sorted({r["offer"] for r in Q.owner_rows(node) if r["k"] == o and (t is None or _row_covers(S.by[r["offer"]], t))})
@@ -4679,7 +4699,10 @@ def members_at_row(S, row_id, room):
     out |= members_at(P, past, room, heads, AGENT)
     if kind_of(S.by, room) == "infrastructure" or "members_at_row_nodes_anywhere" in MUT:
         out |= members_at(P, past, room, heads, NODE)
-    return frozenset(out)
+    # the same roster as live_roster: less the keys that revoked themselves in the row's own past
+    # (MUTATION members_at_row_revoked_unread)
+    if "members_at_row_revoked_unread" in MUT: return frozenset(out)
+    return frozenset(k for k in out if not key_record_ended(P, k))
 
 
 def live_holders(S, s, o):
@@ -4687,6 +4710,15 @@ def live_holders(S, s, o):
     self-revocation (key_record_ended, the one check live_owner and nodes_of read). MUTATION live_holders_unread."""
     hs = Seats(S).holders(s, o)
     if "live_holders_unread" in MUT: return hs
+    return frozenset(k for k in hs if not key_record_ended(list(S.Cs), k))
+
+
+def live_roster(S, room):
+    """THE ONE LIVE ROSTER of `room` over the concluded set S: Seats.roster (the member, agent and node seats: what
+    content, wraps and audience read) less the keys that revoked themselves (key_record_ended, the one check live_owner,
+    nodes_of and live_holders read). members_at_row is the same reading at a row's own past. MUTATION live_roster_unread."""
+    hs = Seats(S).roster(room)
+    if "live_roster_unread" in MUT: return hs
     return frozenset(k for k in hs if not key_record_ended(list(S.Cs), k))
 
 
@@ -5664,35 +5696,56 @@ def admission_stands(r, P, past, by):
     return True
 
 
-def contested_spends(S):
-    """The widenings that are contested (CC 3.1.3.2 Admission (5); CC 2.7.7 rule 2): counted offers of the member or agent
-    seat citing the same acceptance of a proposal for a key they both seat, neither in the other's past, with no counted
-    change of the group having both in its own past (the row naming both decides). Void for the walk; their conclusion is
-    unchanged (MUTATION contested_unread)."""
+def contested_pairs(S, void=lambda m: False):
+    """The contested pairs of widenings (CC 3.1.3.2 Admission (5); CC 2.7.7 rule 2): counted offers of the member or agent
+    seat citing the same acceptance of a proposal for a key they both seat, neither in the other's past, with no DECIDING
+    row: a counted change over the SAME group that has both in its own past and is itself neither void (`void`) nor
+    contested (read to a fixed point). Each pair is (lesser id, greater id). Void for the walk; their conclusion is
+    unchanged. MUTATIONS contested_unread; contested_decider_any_obj (a deciding row of another group decides);
+    contested_decider_contested (a contested or void deciding row decides)."""
     ws = [r for r in S.Cs if r["kind"] == "offer" and r.get("conf") == "group" and r.get("scope") in ("member", "agent")
           and r.get("to")]
     cites = lambda r, k: {n for n in r["names"] if S.by.get(n, {}).get("kind") == "accept"
                           and S.by[n].get("answers") is not None and S.by[n]["signer"] == k}
-    out = set()
+    sharing = []
     for i, a in enumerate(ws):
         for b in ws[i + 1:]:
             if a.get("obj") != b.get("obj") or a["id"] in S.anc[b["id"]] or b["id"] in S.anc[a["id"]]: continue
-            shared = any(k in b["to"] and cites(a, k) & cites(b, k) for k in a["to"])
-            decided = any(m["id"] not in (a["id"], b["id"]) and m.get("conf") == "group" and a["id"] in S.anc[m["id"]]
-                          and b["id"] in S.anc[m["id"]] for m in S.Cs)
-            if shared and not decided: out |= {a["id"], b["id"]}
-    return frozenset(out)
+            if any(k in b["to"] and cites(a, k) & cites(b, k) for k in a["to"]): sharing.append((a, b))
+    contested = frozenset()
+    while True:
+        def decided(a, b):
+            return any(m["id"] not in (a["id"], b["id"]) and m.get("conf") == "group" and a["id"] in S.anc[m["id"]]
+                       and b["id"] in S.anc[m["id"]]
+                       and (m.get("obj") == a.get("obj") or "contested_decider_any_obj" in MUT)
+                       and ("contested_decider_contested" in MUT or (not void(m) and m["id"] not in contested))
+                       for m in S.Cs)
+        pairs = frozenset(tuple(sorted((a["id"], b["id"]))) for a, b in sharing if not decided(a, b))
+        now = frozenset(x for pr in pairs for x in pr)
+        if now == contested: return pairs
+        contested = now
+
+
+def contested_spends(S):
+    """The ids of the widenings that are contested (contested_pairs, no void rows read): void for the walk."""
+    return frozenset(x for pr in contested_pairs(S) for x in pr)
 
 
 def owner_is_person(P, owner):
-    """CC 3.2 "Who owns a key": the owner has a concluded `user` registration in the past (`user` among its identity
+    """CC 3.2 "Who owns a key": the owner has a concluded `user` registration, SIGNED BY THE OWNER KEY ITSELF, in the past (`user` among its identity
     types: {user, accord_holder} counts, {accord_holder} alone does not) and is not itself steward-bound: no concluded
     owner offer of its own over itself naming another key as owner, not withdrawn. No band on record counts."""
+    # the registration is the key's OWN record: its signer is the key (CC 3.2: the key's `identity_type` includes `user`)
+    # (MUTATION owner_registration_any_signer: any key's registration over it)
     reg = any(q["kind"] == "offer" and q.get("scope") == "registered" and q.get("obj") == owner
-              and "user" in (q.get("identity") or ()) for q in P)
+              and "user" in (q.get("identity") or ())
+              and (q["signer"] == owner or "owner_registration_any_signer" in MUT) for q in P)
+    # a withdrawal frees the binding only where admitted: its signer signed the binding or is a key it seats
+    # (MUTATION owner_withdrawal_any: any row of the kind, whoever signed it)
+    admitted = lambda q, w: "owner_withdrawal_any" in MUT or w["signer"] in signers(q) or w["signer"] in q["to"]
     bound = any(q["kind"] == "offer" and q.get("scope") == "owner" and q.get("obj") == owner and q["signer"] == owner
                 and q["to"] and owner not in q["to"]
-                and not any(w["kind"] == "withdraw" and w.get("target") == q["id"] for w in P) for q in P)
+                and not any(w["kind"] == "withdraw" and w.get("target") == q["id"] and admitted(q, w) for w in P) for q in P)
     return reg and not bound
 
 

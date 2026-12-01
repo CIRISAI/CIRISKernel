@@ -3347,6 +3347,8 @@ pub struct Seats<'c, 'a, R: SeatRow, S: CutSpec<R>> {
     /// void for the reader, not out of force and not contested, and the holders' own ends of a stay. The one reading
     /// of a departure: the election's close reads it, so the election and the roster cannot disagree.
     ended: Vec<(R::Key, usize, ObjOf<R>)>,
+    /// The contested pairs of widenings ([`Seats::contested`]).
+    contested: BTreeSet<(R::Id, R::Id)>,
     recs: Vec<Live<R::Id, R::Key, R::Word>>,
     /// Per live seat, whether it is a duty seat proper ([`duty_held`]): such a seat follows the folded roster.
     duty: Vec<bool>,
@@ -3491,7 +3493,16 @@ impl<'c, 'a, R: SeatRow, S: CutSpec<R>> Seats<'c, 'a, R, S> {
         let mut stale = line::void_except(c, &SeatLine, own, |i| cut.counts(i), |_| false, &except);
         stale.extend(behind.iter().copied());
         // two concurrent widenings spending one acceptance are contested: neither seats its key (CC 3.1.3.2 (5))
-        stale.extend(contested_spends(c));
+        let pairs = contested_pairs(c, &|m| stale.contains(&m) || !cut.counts(m));
+        stale.extend(pairs.iter().flat_map(|&(i, j)| [i, j]));
+        let contested: BTreeSet<(R::Id, R::Id)> =
+            pairs
+                .iter()
+                .map(|&(i, j)| {
+                    let (a, b) = (g.row(i).id().clone(), g.row(j).id().clone());
+                    if a <= b { (a, b) } else { (b, a) }
+                })
+                .collect();
         // a seating behind the reader's line does not stand for it and takes no part in C4
         let beaten = if elections { ecx.beaten(&stale) } else { BTreeSet::new() };
         // each unseat that counts, with its object read once
@@ -3939,12 +3950,11 @@ impl<'c, 'a, R: SeatRow, S: CutSpec<R>> Seats<'c, 'a, R, S> {
                 // an agent is recognised by its agent seat (over any room) or its agent registration, whatever scope
                 // it was admitted under (as ruled for KP5)
                 // the one agent recognition ([`registered_agents`] with the agent seats)
-                let registered = registered_agents(law, c.cs().iter().map(|&q| g.row(q)));
-                let agent_keys: BTreeSet<&R::Key> = at
-                    .keys()
-                    .filter(|&&(_, k, sc)| sc.s() == AGENT || registered.contains(k))
-                    .map(|&(_, k, _)| k)
-                    .collect();
+                let agent_keys: BTreeSet<R::Key> = agent_keys_of(
+                    law,
+                    c.cs().iter().map(|&q| g.row(q)),
+                    at.keys().map(|&(_, k, sc)| (k, sc.s())),
+                );
                 let agents: BTreeSet<(ObjOf<R>, &R::Key)> = at
                     .keys()
                     .filter(|&&(_, k, _)| agent_keys.contains(k))
@@ -4075,6 +4085,7 @@ impl<'c, 'a, R: SeatRow, S: CutSpec<R>> Seats<'c, 'a, R, S> {
             beaten,
             dropped,
             ended: taken_ends,
+            contested,
             recs,
             duty,
             tips_memo: RefCell::default(),
@@ -4104,6 +4115,14 @@ impl<'c, 'a, R: SeatRow, S: CutSpec<R>> Seats<'c, 'a, R, S> {
     /// the reader's line, which cut nothing for it (0.5.0). With no reader it is the cut over the set.
     pub fn cut(&self) -> &Cut<'c, 'a, R, S> {
         &self.cut
+    }
+    /// The contested pairs of widenings (CC 3.1.3.2 Admission (5): two concurrent widenings citing one acceptance of
+    /// a proposal, with no deciding row over the same group that is itself neither void nor contested): each pair's
+    /// two offers, the lesser id first. Both are void for the walk and seat nothing. A caller that
+    /// must tell a widening that is CONTESTED from one that is merely ABSENT (not held, not concluded, not seated)
+    /// asks this: the pair is the contest, and a deciding row naming both ends it. `seat.Seats.contested`.
+    pub fn contested(&self) -> &BTreeSet<(R::Id, R::Id)> {
+        &self.contested
     }
     /// The counted acts that do not count for this reader.
     pub fn stale(&self) -> &BTreeSet<usize> {
@@ -4141,7 +4160,9 @@ impl<'c, 'a, R: SeatRow, S: CutSpec<R>> Seats<'c, 'a, R, S> {
         self.recs
             .iter()
             .enumerate()
-            .filter(move |(i, r)| r.obj == *o && self.has(r, s) && root.is_none_or(|x| r.roots.contains(x)) && self.member(*i))
+            .filter(move |(i, r)| {
+                r.obj == *o && self.has(r, s) && root.is_none_or(|x| r.roots.contains(x)) && self.member(*i)
+            })
             .map(|(_, r)| r)
     }
 
@@ -4220,9 +4241,11 @@ impl<'c, 'a, R: SeatRow, S: CutSpec<R>> Seats<'c, 'a, R, S> {
         crate::ops::one(self.recs.iter().filter(|r| r.obj == *o && self.has(r, s)).map(|r| &r.k)).cloned()
     }
 
-    /// **The one owner reading** (CC 3.2), for every caller (`consent`, the node arm, audience; `nodes_of` is its
-    /// inverse): the one holder of the `owner` seat over key `node` ([`Seats::one`]: two live owners is none), after
-    /// the re-binding rule of [`crate::standing::answers`]: a concluded `owner` offer over the node that has an
+    /// **The raw owner reading** (CC 3.2): it reads NO revocation, of the node or of the owner. A caller that asks who
+    /// owns a key now passes [`live_owner`] (or [`live_binding`], [`live_binding_at`]), never this alone: they apply
+    /// [`crate::key_end::revoked_at`], the one revocation reading, over this one, and [`nodes_of`] is the inverse of
+    /// [`live_owner`]. The holder of the `owner` seat over key `node` is [`Seats::one`] (two live owners is none),
+    /// after the re-binding rule of [`crate::standing::answers`]: a concluded `owner` offer over the node that has an
     /// earlier binding's offer in its past re-binds it and ends it (a stint, not a rival), whether or not the new
     /// owner has accepted yet. Read over the rows the caller concluded (a reading row's past). `seat.Seats.owner`.
     pub fn owner(&self, node: &R::Key) -> Option<R::Key> {
@@ -4316,8 +4339,12 @@ impl<'c, 'a, R: SeatRow, S: CutSpec<R>> Seats<'c, 'a, R, S> {
         let unscoped = chains(DEFERRAL_SCOPE);
         if !unscoped.is_empty() {
             let g = &self.c.g;
-            let agent_key = registered_agents(self.law, self.c.cs().iter().map(|&q| g.row(q))).contains(k)
-                || self.recs.iter().any(|r| r.k == *k && r.scope.as_ref() == AGENT);
+            let agent_key = agent_keys_of(
+                self.law,
+                self.c.cs().iter().map(|&q| g.row(q)),
+                self.recs.iter().map(|r| (&r.k, r.scope.as_ref())),
+            )
+            .contains(k);
             let person = !agent_key && unscoped.iter().any(|&(n, exact)| n == 1 && exact);
             return if person { DeferralSeat::Unscoped } else { DeferralSeat::Handed };
         }
@@ -5313,6 +5340,9 @@ pub fn key_record_ended<R: SeatRow>(p: &Past<'_, '_, R>, k: &R::Key) -> bool {
     revoked_itself(p.rows(), k)
 }
 
+// The seat lane's own revocation over a past, for the count readings ([`Persons`], [`rosters_by_key`]) that read the
+// seat lane's rows alone, with the key lane through their key view. The owner and holder readings do NOT read this:
+// they read [`crate::key_end::revoked_at`] (instant-aware, both lanes).
 fn revoked_itself<'r, R: SeatRow + 'r>(rows: impl IntoIterator<Item = &'r R>, k: &R::Key) -> bool {
     rows.into_iter().any(|q| {
         q.seat_kind() == SeatKind::Unseat
@@ -5453,6 +5483,32 @@ fn rival_row<R: SeatRow>(r: &R, by: &BTreeMap<&R::Id, &R>, rivals: &BTreeSet<R::
     [r.of(), r.target()].into_iter().flatten().any(|i| by.get(i).is_some_and(|q| hit(q)))
 }
 
+/// THE ONE AGENT RECOGNITION, as keys: the keys of `seated` (live seats as (key, scope) pairs) that hold an
+/// [`AGENT`] seat over any room, and the keys `rows` register as agents ([`registered_agents`]: an agent
+/// registration, or an agent voice's room key), whatever scope a key was admitted under. Every agent reading in this
+/// module reads it ([`Seats`]' duty walk, a deferral's seat, the person map's rosters), and a caller that needs to know
+/// whether a key is an agent's (`withdraws::WithdrawRow::agent`, which the CALLER fills) fills it from this or from
+/// [`agent_keys`], never from a second test of its own.
+pub fn agent_keys_of<'r, 's, R: SeatRow + 'r>(
+    law: &SeatLaw,
+    rows: impl IntoIterator<Item = &'r R>,
+    seated: impl IntoIterator<Item = (&'s R::Key, &'s str)>,
+) -> BTreeSet<R::Key>
+where
+    R::Key: 's,
+{
+    let mut out = registered_agents(law, rows);
+    out.extend(seated.into_iter().filter(|(_, sc)| *sc == AGENT).map(|(k, _)| k.clone()));
+    out
+}
+
+/// [`agent_keys_of`] over the concluded set `c`: the keys of AI agents there (CC 4.5.13: "an agent has no vote"), the
+/// seated ones read through [`Seats`]. What `withdraws::WithdrawRow::agent` is filled from.
+pub fn agent_keys<R: SeatRow, S: CutSpec<R>>(c: &Concluded<'_, R>, law: &SeatLaw, spec: &S) -> BTreeSet<R::Key> {
+    let seats = Seats::new(c, law, spec, None);
+    agent_keys_of(law, c.cs().iter().map(|&q| c.g.row(q)), seats.recs().iter().map(|r| (&r.k, r.scope.as_ref())))
+}
+
 /// The keys an agent registration names among `rows`: a `registered` offer over a key whose
 /// [`SeatRow::agent_registration`] says so. With the agent seats, THE ONE agent recognition (an agent seat over any
 /// room, or an agent registration, whatever scope the key was admitted under): Seats' duty reading and the person map
@@ -5529,9 +5585,8 @@ fn rosters_by_key<'r, R: SeatRow + 'r, S: CutSpec<R>>(
     let sc = concluded_over(rows.iter().copied());
     let seats = Seats::build(&sc, law, spec, None, None, None);
     // the one agent recognition: an agent seat over any room, or an agent registration ([`registered_agents`])
-    let mut agents: BTreeSet<R::Key> =
-        seats.recs().iter().filter(|x| x.scope.as_ref() == AGENT).map(|x| x.k.clone()).collect();
-    agents.extend(registered_agents(law, rows.iter().copied()));
+    let agents: BTreeSet<R::Key> =
+        agent_keys_of(law, rows.iter().copied(), seats.recs().iter().map(|x| (&x.k, x.scope.as_ref())));
     let mut out: BTreeMap<R::Key, Vec<&'r R>> = BTreeMap::new();
     // one self roster per identity (G1, as ruled): a reader's roster for an identity is the founding its LINE takes up
     // (the rivals, and every row over them, conclude nothing for that reader: [`reader_rivals`]). Two foundings by one
@@ -5622,17 +5677,18 @@ pub fn person_keys<R: SeatRow, S: CutSpec<R>>(
 /// The inverse of the one owner reading, [`Seats::owner`]: every key object whose owner is `owner` (a key holds the
 /// owner seat only by its own signature or acceptance; the binding's withdrawal or the owner seat's unseat ends it;
 /// two live owners is none; a re-binding ends the binding before it), where neither the node key nor the owner
-/// revoked itself.
+/// revoked itself ([`crate::key_end::revoked_at`], the one revocation reading, with no instant).
 /// Which keys are nodes is the key records' (the caller's: `identity_type` `node`). The reference is
 /// `seat.nodes_of`.
-pub fn nodes_of<R: SeatRow, S: CutSpec<R>>(
+pub fn nodes_of<R: SeatRow + crate::key_end::KeyEndRow, S: CutSpec<R>>(
     c: &Concluded<'_, R>,
     law: &SeatLaw,
     spec: &S,
     owner: &R::Key,
 ) -> BTreeSet<R::Key> {
     let rows: Vec<&R> = c.cs().iter().map(|&q| c.g.row(q)).collect();
-    if revoked_itself(rows.iter().copied(), owner) {
+    let revoked = |k: &R::Key| crate::key_end::revoked_at(c, k, None);
+    if revoked(owner) {
         return BTreeSet::new();
     }
     let seats = Seats::new(c, law, spec, None);
@@ -5646,7 +5702,7 @@ pub fn nodes_of<R: SeatRow, S: CutSpec<R>>(
         .collect();
     // the inverse of the one owner reading ([`Seats::owner`]: two live owners is none, a re-binding ends the
     // binding before it), read through the one function [`live_owner`] reads
-    objs.into_iter().filter(|n| owner_of_node(&rows, &seats, n).as_ref() == Some(owner)).collect()
+    objs.into_iter().filter(|n| owner_of_node(&seats, n, &revoked).as_ref() == Some(owner)).collect()
 }
 
 /// The live owner of key `node` over the concluded set `c`, with no instant: the one owner reading, [`Seats::owner`],
@@ -5654,14 +5710,15 @@ pub fn nodes_of<R: SeatRow, S: CutSpec<R>>(
 /// `live_owner(c, law, spec, n)` is `Some(o)`). `None` where no `owner` offer is over the key, where the node key or
 /// its owner revoked itself, or where there is no one owner (two live owners; a withdrawn or unseated binding; an
 /// unaccepted re-binding). It is the `owner` [`crate::audience::receives`] takes: pass this, never [`Seats::owner`]
-/// alone, which reads no revocation. The reference is `seat.live_owner`.
-pub fn live_owner<R: SeatRow, S: CutSpec<R>>(
+/// alone, which reads no revocation. Revocation is [`crate::key_end::revoked_at`], with no instant. The reference is
+/// `seat.live_owner`.
+pub fn live_owner<R: SeatRow + crate::key_end::KeyEndRow, S: CutSpec<R>>(
     c: &Concluded<'_, R>,
     law: &SeatLaw,
     spec: &S,
     node: &R::Key,
 ) -> Option<R::Key> {
-    binding_of(c, law, spec, node, &|_, _| true).map(|x| x.0)
+    binding_of(c, law, spec, node, None, &|_, _| true).map(|x| x.0)
 }
 
 /// The live owner of `node` and every binding row that seats it over the concluded set `c`, with no instant (CC
@@ -5670,34 +5727,40 @@ pub fn live_owner<R: SeatRow, S: CutSpec<R>>(
 /// SAME owner (re-signed at room scope and at federation) are one owner, all of them returned, none picked (TEXT, and as
 /// shipped: persist `owner_of`; a trace names them all in its `refs.head`); only distinct owners give no owner. `None`
 /// where [`live_owner`] is `None`. The reference is `seat.live_binding`.
-pub fn live_binding<R: SeatRow, S: CutSpec<R>>(
+pub fn live_binding<R: SeatRow + crate::key_end::KeyEndRow, S: CutSpec<R>>(
     c: &Concluded<'_, R>,
     law: &SeatLaw,
     spec: &S,
     node: &R::Key,
 ) -> Option<(R::Key, BTreeSet<R::Id>)> {
-    binding_of(c, law, spec, node, &|_, _| true).filter(|x| !x.1.is_empty())
+    binding_of(c, law, spec, node, None, &|_, _| true).filter(|x| !x.1.is_empty())
 }
 
 /// [`live_binding`] at the instant `t` a row states: only binding rows whose offer covers `t` ([`crate::covers_at`]).
-/// The owner is read as [`live_owner`] reads it; no row covering `t` is `None`.
-pub fn live_binding_at<R: SeatRow + crate::Dated, S: CutSpec<R>>(
+/// The owner is read as [`live_owner`] reads it, its revocation read AT `t` ([`crate::key_end::revoked_at`]: a key
+/// whose `revoked_after` is after `t` is still live at `t`); no row covering `t` is `None`.
+pub fn live_binding_at<R, S>(
     c: &Concluded<'_, R>,
     law: &SeatLaw,
     spec: &S,
     node: &R::Key,
     t: &R::Instant,
-) -> Option<(R::Key, BTreeSet<R::Id>)> {
-    binding_of(c, law, spec, node, &|seats, id| seats.offer_covers(id, t)).filter(|x| !x.1.is_empty())
+) -> Option<(R::Key, BTreeSet<R::Id>)>
+where
+    R: SeatRow + crate::key_end::KeyEndRow + crate::Dated<Instant = <R as crate::key_end::KeyEndRow>::T>,
+    S: CutSpec<R>,
+{
+    binding_of(c, law, spec, node, Some(*t), &|seats, id| seats.offer_covers(id, t)).filter(|x| !x.1.is_empty())
 }
 
 /// The live owner of `node` and every binding row (offer) that seats it and passes `keep`: the one reading
 /// [`live_owner`], [`live_binding`] and [`live_binding_at`] share.
-fn binding_of<R: SeatRow, S: CutSpec<R>>(
+fn binding_of<R: SeatRow + crate::key_end::KeyEndRow, S: CutSpec<R>>(
     c: &Concluded<'_, R>,
     law: &SeatLaw,
     spec: &S,
     node: &R::Key,
+    at: Option<<R as crate::key_end::KeyEndRow>::T>,
     keep: &dyn Fn(&Seats<'_, '_, R, S>, &R::Id) -> bool,
 ) -> Option<(R::Key, BTreeSet<R::Id>)> {
     let rows: Vec<&R> = c.cs().iter().map(|&q| c.g.row(q)).collect();
@@ -5710,25 +5773,40 @@ fn binding_of<R: SeatRow, S: CutSpec<R>>(
         return None;
     }
     let seats = Seats::new(c, law, spec, None);
-    let owner = owner_of_node(&rows, &seats, node)?;
+    let owner = owner_of_node(&seats, node, &|k| crate::key_end::revoked_at(c, k, at))?;
     let ids = seats.owner_rows(node).into_iter().filter(|x| x.0 == owner && keep(&seats, &x.1)).map(|x| x.1).collect();
     Some((owner, ids))
 }
 
 /// The keys holding scope `s` over `o` that have not revoked themselves, over the concluded set `c`: [`Seats::holders`]
-/// less the keys of a self-revocation (`revoked_itself`, the one check [`live_owner`] and [`nodes_of`] read). A
-/// holder reading alone reads no revocation; a caller that asks who holds a seat now (persist's key-end holders)
-/// passes this. The reference is `seat.live_holders`.
-pub fn live_holders<R: SeatRow, S: CutSpec<R>>(
+/// less the keys that revoked themselves ([`crate::key_end::revoked_at`], the one check [`live_owner`], [`nodes_of`]
+/// and [`live_roster`] read). A holder reading alone reads no revocation; a caller that asks who holds a seat now
+/// (persist's key-end holders) passes this. The reference is `seat.live_holders`.
+pub fn live_holders<R: SeatRow + crate::key_end::KeyEndRow, S: CutSpec<R>>(
     c: &Concluded<'_, R>,
     law: &SeatLaw,
     spec: &S,
     s: &str,
     o: &ObjOf<R>,
 ) -> BTreeSet<R::Key> {
-    let rows: Vec<&R> = c.cs().iter().map(|&q| c.g.row(q)).collect();
     let mut hs = Seats::new(c, law, spec, None).holders(s, o, None);
-    hs.retain(|k| !revoked_itself(rows.iter().copied(), k));
+    hs.retain(|k| !crate::key_end::revoked_at(c, k, None));
+    hs
+}
+
+/// The one live roster of `room` over the concluded set `c`: [`Seats::roster`] (the `member`, [`AGENT`] and [`NODE`]
+/// seats: the roster content, wraps and audience read) less the keys that revoked themselves
+/// ([`crate::key_end::revoked_at`]). Whoever means "the keys on the roster now" (the copy plane's placement, a
+/// room's reach) reads this and no second roster. [`members_at_row`] is the same reading at a row's own past. The
+/// reference is `seat.live_roster`.
+pub fn live_roster<R: SeatRow + crate::key_end::KeyEndRow, S: CutSpec<R>>(
+    c: &Concluded<'_, R>,
+    law: &SeatLaw,
+    spec: &S,
+    room: &ObjOf<R>,
+) -> BTreeSet<R::Key> {
+    let mut hs = Seats::new(c, law, spec, None).roster(room);
+    hs.retain(|k| !crate::key_end::revoked_at(c, k, None));
     hs
 }
 
@@ -5748,7 +5826,7 @@ pub struct Conferral<K, I> {
 /// scope that [`covers`] the one asked: a held `secrets` covers a wanted `secrets:reader`, never the reverse (TEXT, CC
 /// 4.5.5 "Sub-scope matching is directional"; as shipped: persist `scope_covers`). An owner's delegation to its own key
 /// confers nothing (pending the Constitution's ruling, Q7). `seat.owner_confers`.
-pub fn owner_confers<R: SeatRow + crate::Dated, S: CutSpec<R>>(
+pub fn owner_confers<R, S>(
     c: &Concluded<'_, R>,
     law: &SeatLaw,
     spec: &S,
@@ -5756,7 +5834,11 @@ pub fn owner_confers<R: SeatRow + crate::Dated, S: CutSpec<R>>(
     caller: &R::Key,
     scope: &str,
     t: Option<&R::Instant>,
-) -> Option<Conferral<R::Key, R::Id>> {
+) -> Option<Conferral<R::Key, R::Id>>
+where
+    R: SeatRow + crate::key_end::KeyEndRow + crate::Dated<Instant = <R as crate::key_end::KeyEndRow>::T>,
+    S: CutSpec<R>,
+{
     let (owner, _) = match t {
         Some(t) => live_binding_at(c, law, spec, node, t),
         None => live_binding(c, law, spec, node),
@@ -5794,7 +5876,7 @@ pub fn owner_confers<R: SeatRow + crate::Dated, S: CutSpec<R>>(
 /// persist `subject_within_audience` takes every key on the roster). `Err(Wait(x))` where `row` or a head it names is
 /// not held. A caller plugs it into `audience::Joins::at_head` as `|room, id| members_at_row(c, law, spec, id, room)`.
 /// `seat.members_at_row`.
-pub fn members_at_row<R: SeatRow, S: CutSpec<R>>(
+pub fn members_at_row<R: SeatRow + crate::key_end::KeyEndRow, S: CutSpec<R>>(
     c: &Concluded<'_, R>,
     law: &SeatLaw,
     spec: &S,
@@ -5814,16 +5896,23 @@ pub fn members_at_row<R: SeatRow, S: CutSpec<R>>(
     if kind_of(law, &|x: &R::Id| g.idx(x).map(|j| g.row(j)), room) == Some(CommunityKind::Infrastructure) {
         out.extend(members_at(&past, law, spec, room, &heads, NODE));
     }
+    // the same roster as [`live_roster`]: less the keys that revoked themselves in the row's own past
+    let gone = crate::key_end::revoked_among(c, &out, &p);
+    out.retain(|k| !gone.contains(k));
     Ok(out)
 }
 
-/// The one owner of `node` over `rows` (the concluded set's), where neither the node nor that owner revoked itself:
-/// [`nodes_of`] and [`live_owner`] both read it.
-fn owner_of_node<R: SeatRow, S: CutSpec<R>>(rows: &[&R], seats: &Seats<'_, '_, R, S>, node: &R::Key) -> Option<R::Key> {
-    if revoked_itself(rows.iter().copied(), node) {
+/// The one owner of `node` over the seats read, where neither the node nor that owner revoked itself (`revoked`, the
+/// one reading [`crate::key_end::revoked_at`] at the caller's instant): [`nodes_of`] and [`live_owner`] both read it.
+fn owner_of_node<R: SeatRow, S: CutSpec<R>>(
+    seats: &Seats<'_, '_, R, S>,
+    node: &R::Key,
+    revoked: &dyn Fn(&R::Key) -> bool,
+) -> Option<R::Key> {
+    if revoked(node) {
         return None;
     }
-    seats.owner(node).filter(|o| !revoked_itself(rows.iter().copied(), o))
+    seats.owner(node).filter(|o| !revoked(o))
 }
 
 /// The key view a seat count passes the person map: its cut's ([`CutSpec::key_view`]), and where the cut carries
@@ -7718,15 +7807,15 @@ fn admission_stands<R: SeatRow, S: CutSpec<R>>(
     })
 }
 
-/// The widenings of `c` that are contested (CC 3.1.3.2 Admission (5), "two concurrent widenings citing one acceptance
+/// The contested pairs of widenings of `c` (CC 3.1.3.2 Admission (5), "two concurrent widenings citing one acceptance
 /// are contested until a row naming both decides"; CC 2.7.7 rule 2: both count or neither): counted offers of the
 /// member or agent seat that cite the same acceptance of a proposal ([`SeatRow::answers`]) for a key they both seat,
-/// neither in the other's past, with no counted change of the group that has both in its own past (the row naming
-/// both, which decides: from it on neither is contested). A contested widening is void for the walk, as a row behind a
-/// reader's line is: it seats nothing and nothing is built on it; the rule's conclusion of each is unchanged (a row's
-/// conclusion reads its own past and never retracts). One widening with the other in its past is the spent acceptance
-/// ([`widening_enabled`]): the later one concludes nothing.
-fn contested_spends<R: SeatRow>(c: &Concluded<'_, R>) -> BTreeSet<usize> {
+/// neither in the other's past, with no DECIDING row. A deciding row is a counted change over the SAME group (the two
+/// widenings' object) that has both in its own past (the row naming both: from it on neither is contested), and that
+/// is itself neither void (`void`: behind the reader's line, or not counted by the cut) nor contested. A row of
+/// another group, or a contested or void one, decides nothing. Each pair is `(i, j)` with `i < j`. One widening with
+/// the other in its past is the spent acceptance ([`widening_enabled`]): the later one concludes nothing.
+fn contested_pairs<R: SeatRow>(c: &Concluded<'_, R>, void: &dyn Fn(usize) -> bool) -> Vec<(usize, usize)> {
     let g = &c.g;
     let cites = |i: usize, k: &R::Key| -> Vec<R::Id> {
         let r = g.row(i);
@@ -7753,7 +7842,7 @@ fn contested_spends<R: SeatRow>(c: &Concluded<'_, R>) -> BTreeSet<usize> {
                 && !r.to().is_empty()
         })
         .collect();
-    let mut out = BTreeSet::new();
+    let mut sharing: Vec<(usize, usize)> = Vec::new();
     for (n, &i) in widenings.iter().enumerate() {
         for &j in &widenings[n + 1..] {
             let (a, b) = (g.row(i), g.row(j));
@@ -7764,16 +7853,38 @@ fn contested_spends<R: SeatRow>(c: &Concluded<'_, R>) -> BTreeSet<usize> {
                 let mine = cites(j, k);
                 b.to().contains(k) && cites(i, k).iter().any(|x| mine.contains(x))
             });
-            let decided = c.cs().iter().any(|&m| {
-                m != i && m != j && g.in_past(i, m) && g.in_past(j, m) && g.row(m).conf() == Some(Conf::Group)
-            });
-            if shared && !decided {
-                out.insert(i);
-                out.insert(j);
+            if shared {
+                sharing.push((i, j));
             }
         }
     }
-    out
+    // a deciding row that is itself contested decides nothing, and that contests more: read to a fixed point (the
+    // set only grows, from the pairs no row decides to those whose deciders are all out)
+    let mut contested: BTreeSet<usize> = BTreeSet::new();
+    loop {
+        let pairs: Vec<(usize, usize)> = sharing
+            .iter()
+            .copied()
+            .filter(|&(i, j)| {
+                let o = g.row(i).obj();
+                !c.cs().iter().any(|&m| {
+                    m != i
+                        && m != j
+                        && g.in_past(i, m)
+                        && g.in_past(j, m)
+                        && g.row(m).conf() == Some(Conf::Group)
+                        && g.row(m).obj() == o
+                        && !void(m)
+                        && !contested.contains(&m)
+                })
+            })
+            .collect();
+        let now: BTreeSet<usize> = pairs.iter().flat_map(|&(i, j)| [i, j]).collect();
+        if now == contested {
+            return pairs;
+        }
+        contested = now;
+    }
 }
 
 /// An owner binding's owner qualifies (CC 3.2 "Who owns a key"): (a) a person ([`owner_is_person`]: a concluded `user`
@@ -7802,11 +7913,16 @@ fn owner_qualifies<R: SeatRow, S: CutSpec<R>>(p: &Past<'_, '_, R>, law: &SeatLaw
     })
 }
 
-/// A key an owner binding may name as owner (CC 3.2, "Who owns a key": the owner is an adult): it has a concluded
-/// `user` registration in `p` ([`SeatRow::user_registration`]; a set holding `accord_holder` beside `user` counts, one
-/// of `accord_holder` alone does not), and is not itself steward-bound, which here is: no concluded owner offer of its
-/// own over itself naming another key as owner, not withdrawn. A minor band on record (the text counts a binding
-/// whose owner a row places in a minor band for nothing) is not read; an owner with no band counts (a limit).
+/// A key an owner binding may name as owner (CC 3.2, "Who owns a key": the owner is an adult, "a `federation_keys`
+/// identity with `user` in its `identity_type` that is not itself steward-bound"): it has a concluded `user`
+/// registration in `p` ([`SeatRow::user_registration`]; a set holding `accord_holder` beside `user` counts, one of
+/// `accord_holder` alone does not) SIGNED BY THE OWNER KEY ITSELF (the identity type is the key's own record: a
+/// registration another key signed over it states nothing the key said, so it is no `user` registration of the
+/// key), and is not itself steward-bound, which here is: a concluded owner offer of its own over itself naming
+/// another key as owner, with no ADMITTED withdrawal of it ([`withdrawal_admitted`]: a concluded withdrawal its
+/// signer may make; a withdrawal that is no end of the binding frees nothing). A minor band on record (the text
+/// counts a binding whose owner a row places in a minor band for nothing) is not read; an owner with no band counts
+/// (a limit).
 fn owner_is_person<R: SeatRow>(p: &Past<'_, '_, R>, owner: &R::Key) -> bool {
     let o: ObjOf<R> = Obj::Key(owner.clone());
     let registered = p.rows().any(|q| {
@@ -7814,6 +7930,7 @@ fn owner_is_person<R: SeatRow>(p: &Past<'_, '_, R>, owner: &R::Key) -> bool {
             && q.scope().is_some_and(|s| s.as_ref() == "registered")
             && q.user_registration()
             && q.obj().as_ref() == Some(&o)
+            && q.signer() == owner
     });
     let bound = p.rows().any(|q| {
         q.seat_kind() == SeatKind::Offer
@@ -7822,9 +7939,17 @@ fn owner_is_person<R: SeatRow>(p: &Past<'_, '_, R>, owner: &R::Key) -> bool {
             && q.signer() == owner
             && !q.to().is_empty()
             && !q.to().contains(owner)
-            && !p.rows().any(|w| w.seat_kind() == SeatKind::Withdraw && w.target() == Some(q.id()))
+            && !p.rows().any(|w| {
+                w.seat_kind() == SeatKind::Withdraw && w.target() == Some(q.id()) && withdrawal_admitted(q, w)
+            })
     });
     registered && !bound
+}
+
+/// Whether withdrawal `w` of row `t` is one the seat rule admits: its signer signed `t` or, for an offer, is a key it
+/// seats (the one test the Withdraw arm of [`seat_rule`] applies before it concludes one).
+fn withdrawal_admitted<R: SeatRow>(t: &R, w: &R) -> bool {
+    signed_by(t, w.signer()) || (t.seat_kind() == SeatKind::Offer && t.to().contains(w.signer()))
 }
 
 /// An infrastructure room's liveness (CC 3.2, "Live and stalled"), as [`infra_live`] reads it.
@@ -8849,7 +8974,7 @@ fn seat_rule_with<R: SeatRow, S: CutSpec<R>>(
         SeatKind::Withdraw if r.target().is_none() && r.resigns() => resignation_concludes(p, law, spec, &by, r, cache),
         SeatKind::Withdraw => match r.target().and_then(|t| by.get(t)) {
             Some(t) => {
-                if !(signed_by(*t, r.signer()) || (t.seat_kind() == SeatKind::Offer && t.to().contains(r.signer()))) {
+                if !withdrawal_admitted(*t, r) {
                     return false;
                 }
                 // H4: a withdrawal of a seat over a community (a resignation, a laying down) names the newest
