@@ -964,7 +964,7 @@ PLANTS = (("count_heads_unread", ST.MUT), ("all_heads_read", ST.MUT), ("head_any
           ("ends_at_heads_unread", ST.MUT), ("resign_exempt", ST.MUT), ("line_concurrent", CP.MUT), ("versions_concurrent", CP.MUT),
           ("cut_before_line", ST.MUT), ("line_void_unlisted", ST.MUT), ("acks_only", CP.MUT),
           ("line_not_sibling_safe", CP.MUT), ("election_exempt", ST.MUT), ("contested_unseats_only", ST.MUT), ("contested_takes_voice", ST.MUT),
-          ("acceptance_unread", ST.MUT), ("acceptance_ends_unread", ST.MUT), ("accept_after_withdraw_counts", ST.MUT),
+          ("acceptance_unread", ST.MUT), ("accept_after_withdraw_counts", ST.MUT),
           ("concurrent_withdraw_unread", ST.MUT), ("duty_eq_any_conf", ST.MUT),
           ("lone_offer_unread", ST.MUT), ("lone_offer_same_scope", ST.MUT), ("fold_acceptance_unread", ST.MUT),
           ("heads_not_antichain", ST.MUT), ("window_opener_old_head", ST.MUT), ("lone_offer_self_path", ST.MUT),
@@ -973,6 +973,9 @@ PLANTS = (("count_heads_unread", ST.MUT), ("all_heads_read", ST.MUT), ("head_any
           ("regime_before_change", ST.MUT), ("reader_exclusion_unread", ST.MUT),           ("ack_unvoids", CP.MUT), ("void_cuts_in_roster", ST.MUT),
           ("t_counts_beneficiary", ST.MUT), ("ack_self_fork_unread", CP.MUT), ("t_counts_posts", ST.MUT), ("t_counts_sided_seat", ST.MUT),
           ("t_strict_standing", ST.MUT), ("regime_protocol_only", ST.MUT))
+# retired with the acceptance fix (k06-fix-accept): acceptance_ends_unread (completing's withdrawal-in-P test: the seat build now
+# reads the same withdrawal in an acceptance's past, so no case tells them apart; a counted conferral's concurrent
+# withdrawal, where they would differ, is a limit)
 # retired with T at the fork point (the third attack): rescue_unread, tie_unread and rescuer_signed_both (S' 's rescue
 # and tie, which T replaces; fork_by_depth plants the S' form whole)
 # retired with the ruling of 2026-11-27: ack_excuses_none (H7, subsumed by the self-fork void), ack_reads_void (a
