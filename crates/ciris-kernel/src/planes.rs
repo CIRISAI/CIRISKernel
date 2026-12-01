@@ -142,4 +142,3 @@ pub fn plane(family: &str, whole_size: u64, link: LinkShaping) -> Result<Plane, 
         LinkShaping::ShapedOnly => Ok(Plane::Row),
     }
 }
-}
