@@ -32,7 +32,7 @@ come from `governance_policy.json` and the family tables that persist already ve
 | Persist today | Kernel | What changes |
 |---|---|---|
 | the door: `plan_put_attestation` (`federation/attestation_admit.rs:654`) and its gates | `layers::kept`, then `layers::conclude` with the family's rule | a row that names an unheld row waits; a check that reads another row becomes a conclusion, never a drop (KERNEL_SEAMS §0) |
-| `owner_of` (`federation/admission.rs:12694`, fails closed on two owners) | `seat::Seats::owner(key)`, the one owner reading (`Seats::one` of scope `owner` with the re-binding rule); `reexpress.owner_of` is the same rule over `ops` | the same answer, read from the held set: two live owners give none |
+| `owner_of` (`federation/admission.rs:12694`, fails closed on two owners) | `seat::live_owner(c, law, spec, key)`, the one owner reading with the revocation check (`Seats::owner` is the raw reading under it, `Seats::one` of scope `owner` with the re-binding rule); `reexpress.owner_of` is the same rule over `ops` | the same answer, read from the held set: two live owners give none |
 | `consensus::evaluate`, `eligible`, `counted` (`federation/consensus.rs:213`, `:161`, `:180`) | `seat::members_at` (the members at the head the row names), `seat::voices`, `seat::met`, `ranked::ranked` | the count is over the head the row names, never the roster at receipt |
 | a count answered from a roster persist has already resolved (a ballot, no rows presented) | `seat::group_count`, and on a removal `seat::removal_floor_met` | **Caller duty:** `group_count` is the count alone; it does not read the floor of two. A caller answering a community's removal from a resolved roster asks `removal_floor_met(&count, floor)` too, and the removal concludes only if both say yes. `floor` is `seat::COMMUNITY_FLOOR` (2), or the law's `removal_floor` where that is larger; a family's removal has no floor (pass 0). Without it, one member alone removes the other from a room of two under `majority` (CC 3.1.3.2: "one signature never removes"). The seat rule over rows reads both itself |
 | `trust_root_valid` (`federation/trust_root.rs:1407`) and `check_federation` (`federation/replication/admission.rs:133`) | `trust_rows::read_licence` (edges, charter and issuer standing from rows; persist supplies no edges), `charter::declared`; `derived::reach` and `means` for a reader | the reader's view filters held rows; nothing is dropped at replication for trust |
@@ -98,7 +98,7 @@ An `identity:occurrence` states no `cohort_scope` and is placed at its owner's b
 Place it with `audience::place_occurrence`, not `place` (which still refuses it `scope_unknown` with no scope, and
 which `audiences` still uses: the copy rule does not carry an occurrence). Pass `OccurrenceOwner::Unowned` only where
 the node is KNOWN to have no owner (the commons). Otherwise pass `OccurrenceOwner::Bindings` with the LIVE
-owner-binding rows you hold, by the seat lane's one owner reading (`seat::Seats::owner`; `seat::nodes_of` for a
+owner-binding rows you hold, by the seat lane's one owner reading (`seat::live_owner`, `seat::live_binding`; `seat::nodes_of` for a
 person's nodes): for an occurrence of a node's own identity (its route row), the bindings of THAT node key; for a
 person's own occurrence (a device), the bindings of every node that person owns. Do not pass a withdrawn or
 superseded binding, and do not pass a binding you hold only because it arrived inside a contact envelope (carried
@@ -499,7 +499,7 @@ version stating its roster outright: a merge) or `Other`; `None` where the row i
   key's stay (one on each tip) are each an admission of it;
 - the roster is `Seats::roster` (members, agents and nodes) over a community; a self roster's or a voice's roster's own
   scope; `key` over a key object. A node's or an agent's seat is a roster seat: its removal unseats;
-- a `Resignation` is a withdrawal whose one unseated key is its signer (WIRE_MAP G9; **lane C of 0.6.0 changes how a resignation is presented, see "Lane C" at the end: until it merges, do not write or derive a target in the store beyond what G9 says**); a conferrer's withdrawal of an
+- a `Resignation` is a withdrawal whose one unseated key is its signer (WIRE_MAP G9; **0.6.0 changes how a resignation is presented, see "Lane C" at the end: it names no target, and the store writes and derives none**); a conferrer's withdrawal of an
   offer that seats another is a `Removal`.
 Cost: two seat walks over the row's past for each row asked of a seat kind.
 
@@ -656,8 +656,8 @@ trusting an adapter.
 - Each counted node carries its real voices (signer, cosigners, cosign rows it names), its policy word and its
   threshold. `members_at` does not read them; `Seats::tips_fold` does, for every addition not common to the
   tips, and an addition with no member's voice waits.
-- A resignation is a `SeatKind::Withdraw` by the member (0.6.0 lane C: the target is read by the crate, not derived by the store; see "Lane C" at the end), targeting the offer that seats it or its own
-  acceptance, and naming the newest counted changes. It is no tip and no head. A counted row with it in its own
+- A resignation is a `SeatKind::Withdraw` by the member (0.6.0: it names NO target and the crate derives what it ends, see "Lane C" at the end; the 0.5.x presentation targeted the offer that seats it or its own
+  acceptance), and naming the newest counted changes. It is no tip and no head. A counted row with it in its own
   past reads it with the heads it names; a row that does not have it in its past does not.
   A resignation composed after another member's own end names the newest counted change (naming both is the
   safe form): the other end is no head, so naming it alone leaves the newest counted change unnamed, and the
@@ -836,7 +836,7 @@ concurrent with the row by rule 4, and no instant.
 person)` gives a person's live keys (named by its genesis key; the inverse of `persons_of`: a key of two persons,
 an agent's key and a key that revoked itself are none of its keys, and a person whose genesis key revoked itself
 has none), and `seat::nodes_of(c, law, spec, owner)` gives the node keys whose owner is `owner`, the inverse of
-the one owner reading `Seats::owner` (the `owner` seat over the node's key, held by the owner's own signature or
+the one owner reading `seat::live_owner` over `Seats::owner` (the `owner` seat over the node's key, held by the owner's own signature or
 acceptance; a withdrawn or revoked binding, two live owners, or the node's own revocation, and it is none; a
 re-binding ends the binding before it). Which keys are nodes is the key
 records': filter by `identity_type` `node`.
@@ -1013,7 +1013,7 @@ class. A grant permits and never obliges: a node may always send less, with no r
 - Pass a `consent::Reading` (REQUIRED; no default counts every voice), over the key lane, the seat rows and these
   rows in one causal order, for the reading node: `counts` is `key_end::KeyReading` (its reader, final counts and
   self roster), `person` is `seat::Persons::voice` over the concluded rows in the row's past, and `owner` is
-  `seat::Seats::owner` over the concluded rows in the row's past (with the row where asked; every held row for
+  `seat::live_binding_at` (the raw `seat::Seats::owner` less revocations) over the concluded rows in the row's past (with the row where asked; every held row for
   none). Conclude every lane ONCE, in one causal order: the key lane by `key_end::conclude_rule`, the consent rows by
   `consent::conclude_rule`, the rest by the seat rule; build the `KeyReading`, the `Persons` and the `Seats` over
   that one conclusion, and give `Persons` a cut that carries the key view (a key's key-lane revocation is read
@@ -1323,8 +1323,9 @@ FAIL-CLOSED as in the CHANGELOG's 0.6.0 section. A fresh mesh: nothing translate
   key equality; the seat's member decides rule 1 in `answers_named`); `same_person`, `not_affiliation`; `proxy_live(hash,
   signer)` and `delegate_live(from, signer)` (the live `delegates_to` row whose scope includes `consent_revocation`);
   `competing(hash)` (two `identity:canonical_binding` rows for the hash by different keys); `kept(target_id)` (the kept
-  list of CC 2.4.1.1); `owner_bindings(agent) -> Vec<(owner, binding row)>` from `seat::live_binding` (one entry per
-  owner, so an empty list where there is none); `owner_recovery(from, signer)` for the owner-binding recovery path
+  list of CC 2.4.1.1); `owner_at_head(head, agent) -> Option<(owner, BTreeSet<binding rows>)>`, `seat::live_binding_at` read at the
+  withdrawal's `refs.head` over that head's concluded past (the owner and EVERY live row of it; `None` for none or two
+  owners; pass it as it is, pick no row); `owner_recovery(from, signer)` for the owner-binding recovery path
   (scope `owner_binding_recovery` plus a concluded `wa_adjudication_ref`; nothing is admitted until you present it). A
   caller with no proxies or delegates passes `|_, _| None` and `|_| false`. `Parties::inert` runs a call that reads
   nothing. `WithdrawRow::cosigned()` on a target and `quorum()` on a withdrawal feed rule 0 (the caller reads the
@@ -1342,8 +1343,9 @@ FAIL-CLOSED as in the CHANGELOG's 0.6.0 section. A fresh mesh: nothing translate
   too. A host's byte cut on a withdrawal MUST NOT reach that self-kept copy; it cuts the audience copies only. A
   deletion duty (a committed deletion window, a decay protocol, a legal duty) does reach it.
 - **Consent**: set `ConsentRow::for_key` on a grant naming one machine. The steward arm needs `Reading::delegator`
-  (default `None`: a steward counts only through `Reading::person` until you supply it), read only where `at` names a
-  row.
+  (a SET of granters, several stewards none picked; default empty: a steward counts only through `Reading::person`
+  until you supply it), read only where `at` names a row. `consent::send_grants` lists every grant that moves a row;
+  `may_send` names the first of the node's own grants, else the least id of the stewards' grants.
 
 ### What a node does with a row for a party (Edge and persist: `copy`)
 
@@ -1391,7 +1393,9 @@ FAIL-CLOSED as in the CHANGELOG's 0.6.0 section. A fresh mesh: nothing translate
 `Plane::Single`. `Offering`: `Bulk` for `bulk_family` families (`chat:*`, `file:{version}`, `stream:head`,
 `delivery_ack:{stream_id}`) or anything over 64 KiB, else `Row`. `ShapedOnly`: everything `Row`, a `stream:head` row
 included, except `Refusal::TooLarge` (the text's: a file family or a byte fetch over 64 KiB by its whole size) and
-`Refusal::ShapedFrameLimit` (any other row over 64 KiB and 64 bytes: Edge's limit, not the text's). `whole_size` is the
+`Refusal::ShapedFrameLimit` (any other row over the link's own `frame_limit`: Edge's limit, not the text's;
+`LinkShaping::ShapedOnly { frame_limit }`, and Edge passes `65_600` for today's answer, `u64::MAX` for none;
+`SHAPED_ROW_MAX_BYTES` is removed). `whole_size` is the
 statement's length for a row, the declared size for a byte fetch. "No call, no stream" on a shaped-only link is live
 media, which Edge refuses before asking. Persist reads `BULK_FAMILIES` and `bulk_family` and deletes its own copy
 (`FEED_CLASSES` stays its serving order); Edge retires `mesh::wire::shaper::plane_of`.
@@ -1453,10 +1457,72 @@ persons case (new `asserted_at`, `expires_at`, `founded_at` and `joined_at`), ad
 The answers of the existing 17 cases do not move. A `key:revocation` with no `revoked_after` is revoke-all on the wire;
 a by-past one states `revoked_after` equal to its own `asserted_at`.
 
-### Lane C (not yet merged)
+### Lane C: admission, the owner a person, a resignation, one counted body
 
-<!-- LANE C: admission, owner-is-a-person (federation user registration OR in-room live voice-roster room-key seat, not an agent's voice), resigns, counted_body, contested widenings -->
+This replaces the 0.5.x resignation text above and WIRE_MAP G9's presentation.
 
-Until lane C merges, the resignation text in this file (the section on a roster change's kind and the lone-conferral
-list) and WIRE_MAP gap G9 still describe the 0.5.x presentation. Lane C's text replaces them: where it says the crate
-reads the resignation's target, the store derives none.
+**Admission (CC 3.1.3.2 (1) to (5)).**
+- Present `membership:proposal:v1` as `SeatKind::Proposal`, not `Other`: `to()` = `subject_key_ids` (exactly one),
+  `obj()` the group, `head()` the roster head it names (also among `names()`), `role()`, `expires()` its `expires_at`
+  and `asserted()` its `asserted_at`, in one unit. `answers()` on an acceptance and a decline = `refs.answers`.
+  Present `membership:decline:v1` as `SeatKind::Decline` with `answers()` (G8's withdrawal presentation is retired). A
+  widening names the acceptance among its `names()` (`refs.also.cites`) and states `asserted()`.
+- A private room's acceptance is signed under the room key the joiner joins with (Q10, ruled).
+- Ask `seat::widening_enabled(&concluded, &law, &spec, &acceptance_id, &signer)` at the door before a widening is
+  signed; `Err(r)` has `r.token()`. `membership_acceptance_unresolved` and `membership_proposal_unresolved` retry (the
+  row is not held or not admitted); the rest are terminal. There is no token for "joins by vouch only", and no new
+  token. A spent acceptance answers `membership_acceptance_unresolved`. The widening's own instant against the
+  proposal's `expires_at` is read by the seat rule, not the door.
+- The proposal's emitter is read active at the head the proposal names (no instant; Q11, FAIL-CLOSED until ruled), a
+  device key counting for its person.
+- Two concurrent widenings spending one acceptance are contested and seat neither key. Ask `Seats::contested()` to
+  tell a contested widening from an absent one; a counted change of the same group that has both in its own past (and
+  is neither void nor contested) decides.
+- Rows the store used to conclude as an offer awaiting consent (a widening with no admitted acceptance) now conclude
+  nothing. Present the proposal and the acceptance first.
+
+**The owner is a person (CC 3.2).**
+- `SeatRow::user_registration()`: true on a `registered` offer whose `identity_type` contains `user`, SIGNED BY THE
+  OWNER KEY ITSELF. Present `accord_holder` beside `user` as `user` (it qualifies); `accord_holder` alone is false.
+- An owner binding concludes where its owner has such a registration in the row's past and is not steward-bound (only
+  an admitted withdrawal frees a steward-bound key). It also concludes where the owner is a ROOM KEY with a live `key`
+  seat in a voice roster in the row's past that is no agent's voice: present the room key's `key:record` and its voice
+  roster seat in the concluded set. An agent as owner, an ended room key and a key in no voice roster conclude
+  nothing; so a node bound to an agent has no owner and receives nothing through it.
+- **Owner readings take a key lane.** `live_owner`, `live_binding`, `live_binding_at`, `live_holders`, `nodes_of`,
+  `members_at_row` and `owner_confers` need `R: KeyEndRow` (the `_at` forms and `owner_confers` also `Dated<Instant =
+  <R as KeyEndRow>::T>`), and read revocations through the ONE reading `key_end::revoked_at` (a key-lane revocation
+  takes effect at its `revoked_after`; a seat-lane unseat of `registered` states no bound). `Seats::owner` is the raw
+  reading: do not pass it as the owner.
+- `Parties::owner_at_head` returns `(owner, BTreeSet<rows>)`; `Reading::delegator` returns a set.
+
+**A resignation (P12(d)).** `SeatRow::resigns()`: true on a `membership:resignation:v1` presented as a `Withdraw` with
+no `target()` and no scope; give it `obj()` (the group) and `head()` (the roster head it names, also in `names()`).
+Write no target. The crate ends every `member` or `agent` seat of the signer over `obj()` standing at those heads, and
+nothing where none stands. This retires G9's per-acceptance presentation.
+
+**One counted body.** `seat::counted_body(p, law, spec, row)` replaces persist's `counted_word` (and `WHAT_AFFILIATION`:
+an affiliation's counted body is `seat::OFFICER`): call it where the store compared a row's counted word.
+
+**Rivals (P12(a)).** The crate answers rivals, never a pick: two concurrent first key records of one genesis key are two
+founding rows under one declared id, and a reference by the id alone answers `seat::group_of` = `Err(Rivals([both
+ids]))`. A store reads nothing through the reference while it is `Rivals`; a reference naming a row of one chain
+(`group_at`) resolves on that chain.
+
+**Rosters, placement and parking (review fixes).**
+- `Joins::at_head`: `&|room, id| members_at_row(&c, &law, &spec, id, room)`: it returns `Result<_, Wait<I>>`, so the
+  `Err(Wait(x))` is no longer the caller's to swallow. Handle `Placed::Wait(w)` from `place` and `audiences` as every
+  other `Wait`: hold the row, re-ask when `w.0` arrives. `copy::route` parks (`Route::Park`) where a head is missing.
+- The roster closure of `Readings::roster` and of `place` is the ONE roster reading `seat::live_roster(c, law, spec,
+  room)` (`Seats::roster` less the self-revoked keys), not `live_holders(.., "member", room)` (members only).
+- `Readings::takedown_settled`: answer `Ok(true)` once the past holds what the text lets reach the takedown (the
+  reviewers' reconsiderations, the members' lifts, the signer's standing), `Ok(false)` while it cannot tell,
+  `Err(Wait(x))` where a row it needs is not held. Cut bytes only on `Reason::TakenDown`, never on a `Park` naming a
+  takedown row. Re-ask `Lapsed` answers on the retention tick.
+- `LinkShaping::ShapedOnly { frame_limit }`: Edge supplies its own transport limit (`65_600` for today's answer;
+  `u64::MAX` states none).
+- `withdraws::WithdrawRow::agent()` is filled by the caller from `seat::agent_keys_of` / `seat::agent_keys`.
+- `Live` has a field `roots` (a set); a struct literal outside the crate adds it. A seat under an authored conferral
+  stands while any one of its signer's standings does.
+- A `Root::pinned` over a partly contested chain answers what stood before the contest (the latest re-bind every
+  in-play re-bind has in its past), else `Pin::Cited`; several unordered candidates give `Pin::Cited` (FAIL-CLOSED).

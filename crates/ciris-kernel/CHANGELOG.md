@@ -60,6 +60,8 @@ in each item.
     will amend CC 2.4.1.1, the trace sentence). `withdraws::OWNER` (5, distinct from 0 to 4): an owner withdraws its
     agent's rows, traces included, where it is the agent's single live owner, an owner-binding of it is in the
     TARGET's causal past (`Past::in_past(binding, target)`, never an instant), and it is the only granter in force.
+    The owner's rows are a SET (`owner_at_head -> Option<(K, BTreeSet<I>)>`: one owner may hold a room-scope and a
+    federation row); the withdrawal's `refs.head` must be one of them.
     The kept list does not bar it. A past that cannot tell gives `Wait(binding)`.
   - **Owner-binding recovery** (Q1, TEXT + AS SHIPPED; CC 3.2; persist v61 `ownership_reclaim.rs`): against a live
     owner-binding, rule 4 also admits a delegate whose `delegates_to` bears scope `owner_binding_recovery` and a
@@ -77,7 +79,7 @@ in each item.
     machine moves only that machine's rows in `may_send` and `replication_set`; with none named, unchanged. **A
     steward's grant** (Q13: TEXT + AS SHIPPED, CC 4.4.3.19; persist v44.6 `consent_by_humans.rs`): a human's grant
     naming a machine counts for that machine where the human is its steward (the person its key is occurrence-bound
-    to, `Reading::person`, or the granter of a live `delegates_to` to it, the new defaulted `Reading::delegator`,
+    to, `Reading::person`, or a granter of a live `delegates_to` to it, the new defaulted `Reading::delegator`, a SET of granters,
     FAIL-CLOSED until supplied); it bounds the machine's own stance and counts where the machine has none. Read only
     where `at` names a row.
   - Reference `check_withdraws.py` (30 named cases, a sample of 36,288 sweep worlds); fixture `withdraws.json` (new);
@@ -131,13 +133,13 @@ in each item.
   `root_reader.json` carry `rotates` per bundle as a list of `[old, new]`. No existing answer moves (234 cases, 92 of
   92 plants).
 - **The plane table** (lane E; Edge K9; CC 5.4.3). `planes::plane(family, whole_size, LinkShaping) ->
-  Result<Plane, Refusal>`, `Plane { Row, Bulk, Single }`, `LinkShaping { None, Offering, ShapedOnly }`,
-  `SHAPED_FRAME_BYTES` (1,400), `SHAPED_FILE_MAX_BYTES` (65,536), `SHAPED_LINK_BOUND` (8), `SHAPED_ROW_MAX_BYTES`
-  (64 KiB + 64 bytes), from `constants.tsv` at pin 13e13bf. `None`: one link, `Plane::Single`. `Offering`: a row of a
+  Result<Plane, Refusal>`, `Plane { Row, Bulk, Single }`, `LinkShaping { None, Offering, ShapedOnly { frame_limit } }`,
+  `SHAPED_FRAME_BYTES` (1,400), `SHAPED_FILE_MAX_BYTES` (65,536) and `SHAPED_LINK_BOUND` (8), from `constants.tsv` at pin
+  13e13bf (`SHAPED_ROW_MAX_BYTES` is removed: see the review fixes below). `None`: one link, `Plane::Single`. `Offering`: a row of a
   `BULK_FAMILIES` family, or anything over 64 KiB, is `Bulk`; every other row is `Row`. `ShapedOnly`: everything is
   `Row` (a `stream:head` row included), except `Refusal::TooLarge` (TEXT, CC 5.4.3: "more than 64 KiB by the file's
   whole size"; applies to the file families and to a byte fetch, asked under the family of what is fetched with its
-  declared size) and `Refusal::ShapedFrameLimit` (any other row over `SHAPED_ROW_MAX_BYTES`: Edge's transport limit,
+  declared size) and `Refusal::ShapedFrameLimit` (any other row over the link's own `frame_limit`: Edge's transport limit,
   NOT the text's, which says nothing of a non-file row over the bound). There is no `NoStream` refusal. `BULK_FAMILIES`
   and `bulk_family`: `chat:*`, `file:{version}` (TEXT, CC 5.4.3, CC 3.3.11, CC 3.3.13), `stream:head` and
   `delivery_ack:{stream_id}` (AS SHIPPED, Edge's File class; the text is silent). `planes::file_family` is `pub`.
@@ -263,9 +265,128 @@ references. No stored bytes change.
   to two amendments). `tests/amendment.rs` replays both and drives `deferral_seat_at` over seat rows; two new
   conformance runs. Twenty-two new crate plants. WIRE_MAP 7.16.
 
-### Lane C (not yet merged)
+### Lane C: admission, the owner a person, a resignation's target, one counted body
 
-<!-- LANE C: admission, owner-is-a-person (federation user registration OR in-room live voice-roster room-key seat, not an agent's voice), resigns, counted_body, contested widenings -->
+**Admission of a member (CC 3.1.3.2 Admission (1) to (5)), a behaviour break.** A counted widening of the `member` or
+`agent` seat over a community or a family seats a key not active in the group at its heads only through an admitted
+`membership:acceptance:v1` of that key that answers (`refs.answers`) a `membership:proposal:v1` for the same group. The
+proposal names that key and only it; its emitter is an active member at the head the proposal names (read at that head,
+no instant; a founder where the group counts its founders: `counted_body`; a device key emits for its person, one voice
+per person as in every count); it was neither declined nor withdrawn; the widening's stated instant is before the
+proposal's `expires_at` (both as the rows state them, no clock); and no widening in the widening's past already seated
+the key by that acceptance (a spent acceptance answers `membership_acceptance_unresolved`: the text gives spending no
+token). A proposal naming nobody concludes nothing (the open door is cut for 1.0). A key already active is not admitted
+again (a role change needs no acceptance). **A private room** follows the same proposal-and-acceptance rule (Q10, RULED
+by the Constitution): the acceptance is signed under the room key the joiner joins with. New: `SeatKind::Proposal`;
+`SeatRow::answers`, `expires`, `asserted`; `seat::Refusal` (with `token()`, the text's tokens: no new token) and
+`seat::widening_enabled`, the door's question before a widening is signed. `SeatKind::Decline` is now also a proposal's
+decline.
+
+**Contested widenings (CC 3.1.3.2 (5); CC 2.7.7 rule 2).** Two counted widenings of one key that cite the same
+acceptance and are concurrent are contested: each still concludes (a row's conclusion reads its own past and never
+retracts) and `Seats` reads both as void, so neither seats its key, in either row order. A counted change of the SAME
+group that has both in its own past, and is itself neither void (behind the reader's line, not counted) nor contested,
+decides; from it on neither is contested. One widening with the other in its past is the spent acceptance.
+`Seats::contested()` returns the pairs (lesser id first), for a caller that must tell a CONTESTED widening from an
+absent one.
+
+**The owner is a person (CC 3.2 "Who owns a key"), a behaviour break.** An owner binding (an offer of scope `owner`)
+concludes only where its owner key has a concluded `user` registration in the row's past, SIGNED BY THE OWNER KEY
+ITSELF (`SeatRow::user_registration`), and is not itself steward-bound (only an admitted withdrawal frees a
+steward-bound key). `user` is "contained in the `identity_type`": `{user, accord_holder}` qualifies, `{accord_holder}`
+alone does not (Q17, ruled). An owner with no band on record counts. The owner also qualifies where it is a ROOM KEY
+holding a live `key` seat in a voice roster in the row's past that is no agent's voice (an ended seat does not): room
+keys belong to members' devices, never to nodes. A federation binding by an owner with no `user` registration, an agent
+as owner, an ended room key and a key in no voice roster all conclude nothing. Why the rule names `user` only is open
+for the Constitution.
+
+**A resignation names no target (CC 3.1.3.2; P12(d)).** `SeatRow::resigns()` on a `Withdraw` with no `target()` and no
+scope. The crate derives what it ends: every `member` or `agent` seat of the signer over `obj()` standing at the heads
+the resignation names; where no stay stands there it concludes nothing and never reaches back. The consent, stay-end and
+left-in-past readings and the seat walk read it. WIRE_MAP G9's old presentation (a withdrawal of the member's own
+acceptance) is retired: a store MUST NOT write a target.
+
+**One counted body (P13).** `seat::counted_body(p, law, spec, row) -> Option<&str>`: `founder` for a founder-only
+family and for infrastructure, `officer` (`seat::OFFICER`) for an affiliation, `holder` for an accord, the founding
+scope or `key` for a self roster or a voice, `duty` for a duty act, otherwise `member`. The act table's check and the
+protocol's check both call it. It replaces persist's `counted_word`. No answer moves.
+
+**Rivals (P12(a)).** Two concurrent first key records of one genesis key are two founding rows under one declared id:
+each concludes, and a reference to the identity by its id alone answers `seat::group_of` = `Err(Rivals([both ids]))`.
+The store reads nothing through the reference while it is `Rivals` and picks neither the earlier held nor the lesser
+id; a reference naming a row of one chain (`group_at`) resolves on that chain.
+
+### Review fixes (lanes C, S, W, perf and R)
+
+- **A missing head parks (F6).** `audience::place` answers `Placed::Wait(Wait(head))` where the members at the row's
+  head cannot be read, and `copy::route` answers `Route::Park(Wait(head))` instead of `Discard(Unplaced)`. A head not
+  held is never a terminal verdict. `audience::follow` is generic over the id, and a row that follows a row whose
+  placement waits waits too.
+- **An unsettled takedown parks (F8).** `Discard(TakenDown)` comes from `seat::act_in_force`, which is not monotone (a
+  reconsideration, a lift by the members, the end of the signer's standing can flip it, CC 4.5.3, 4.5.5). `route` asks
+  `Readings::takedown_settled` for each takedown in force: `Ok(false)` parks on the takedown row, `Err(Wait(x))` on `x`;
+  only a settled takedown is `Discard(TakenDown)`. A host MUST NOT cut bytes on a takedown until it is settled.
+  `Discard(Lapsed)` reads the caller's `now`.
+- **Edge's frame limit is an input (F12).** `LinkShaping::ShapedOnly { frame_limit }`; `SHAPED_ROW_MAX_BYTES` is
+  removed. `SHAPED_FILE_MAX_BYTES` and `Refusal::TooLarge` (the text's) stay. Edge passes `frame_limit: 65_600` for
+  today's answer; `u64::MAX` states none. The planes are modelled (`planes.py`, `check_planes.py`, `tests/planes.rs`,
+  fixture `planes.json`); `copy::withdrawn_by` has a model fold (`check_copy.py`).
+- **Rule 5 reads the owner's rows as a set; a wait names the least row; content's loop 1 is rule 1 (lane W).**
+  `Parties::owner_at_head` returns `Option<(K, BTreeSet<I>)>`, every live binding row of the one owner; rule 5 admits
+  where the withdrawal's `refs.head` is one of them. Where several rows are pending, `withdraws::admits` waits on the
+  LEAST id, whatever order the rules read in. In `content`, loop 1 (the member's own retraction of the member's own row)
+  answers rule 1 directly. Consent has ONE steward fold (`may_send`, the new `send_grants` and `replication_set` read
+  it): `may_send` names the first of the node's own grants (principals in key order), else the least id of the
+  stewards' grants; `send_grants` names them all. `Reading::delegator` is a SET of granters (several stewards, none
+  picked).
+- **Seats stand on a set of roots; one revocation reading (lane S).** `Live::roots` is the set of roots a live seat
+  stands on (`Live::root` stays the least). A root-qualified `Seats::stands/holders/holders_at/stands_at/
+  stands_at_instant(.., Some(root))` matches any of them: a seat under an authored conferral stands while ANY one of
+  its signer's standings does (Q21). `key_end::revoked_at(c, k, at)` is the one revocation reading (both lanes,
+  instant-aware: a key-lane revocation takes effect at its `revoked_after`; a seat-lane unseat of `registered` states
+  no bound). `live_owner`, `live_binding(_at)`, `live_holders`, `nodes_of`, `owner_confers`, `members_at_row` and the new
+  `live_roster` read it. `seat::live_roster(c, law, spec, room)` is `Seats::roster` less the self-revoked keys, THE
+  roster for placement; `members_at_row` is the same reading at the row's own past. One agent helper,
+  `seat::agent_keys_of(law, rows, seated)` and `seat::agent_keys(c, law, spec)`; `WithdrawRow::agent()` is filled by the
+  caller from them.
+- **The chain of lone removals is faster.** `seat`: a row's kept past is asked once (`in_past_of` in the graph, not a
+  search per row); persons and lone acts are memoised per pass. The long chain case runs 42.6 s to 14.3 s. No answer
+  moves.
+- **`Root::pinned` over a partly contested chain (`k06-fix-r`, Q19).** The winner is the one in-play re-bind that every
+  other has in its past. Otherwise the in-play re-binds are contested, a chain with one concurrent re-bind included,
+  and what stays in force is what stood before the contest: the latest re-bind that every in-play re-bind has in its
+  past, or else the cited binding (`Pin::Cited`). Where that "latest before the contest" has several unordered
+  candidates the answer falls back to `Pin::Cited` (FAIL-CLOSED; for the Constitution).
+
+### Answers that move in 0.6.0
+
+Each moves on purpose, with its reason. A store with a held copy of an earlier answer re-asks.
+
+1. **Lane C, the admission rule.** A counted widening with no admitted acceptance of a proposal now concludes nothing
+   (it concluded as an offer awaiting consent before), and so do the decline and the later admission that named it. A
+   widening citing the joiner's acceptance of a proposal in its own past makes the change itself: the maker of a seat
+   moves from the acceptance (which completed an offer) to the widening. An acceptance now precedes the widening that
+   cites it. Cases: `check_room_keys` F5 and N2 and three cases of `check_roster_change` ("two consents: the offer seats
+   nobody, the acceptance completes the seat", "an offer not yet accepted seats nobody", "a resignation naming one tip
+   ends the stay at every tip") are REWORKED to proposal, acceptance, widening and pass.
+2. **Lane C, the owner a person.** A binding whose owner is an agent, or a key with no `user` registration signed by
+   itself (and no room-key seat), concludes nothing: the node has no owner.
+3. **Lane C, a resignation.** It ends the signer's `member` and `agent` seats standing at the heads it names, and reaches
+   back to no earlier stay.
+4. **Lane C, contested widenings.** Two concurrent widenings spending one acceptance seat neither key.
+5. **Lane S (fix-S), a revocation at an instant.** A key whose key-lane revocation states a `revoked_after` later than
+   the instant asked is still live at it (was: revoked). A revocation that a standing rotation of the key stands in
+   the way of is none (as every other key reading). A group-counted unseat of `registered` is no self-revocation (was:
+   counted).
+6. **The node bound to an agent receives nothing.** An agent owns nothing (CC 3.2: an owner is an adult `user`, and "an
+   agent-role identity" cannot accept for itself): `audience::receives` of a node bound to an agent answers no for the
+   agent (a consequence of 2; the case moved with 0.6).
+7. **`members_at_row` drops self-revoked keys.** It is the roster less the keys revoked in the row's own past (it
+   dropped none before), so a placement and an audience read the same roster as `live_roster`.
+8. **`Root::pinned` on a partly contested chain gives `Cited`** where several re-binds are unordered and none is
+   before them all (before: the last of those peeled off by the walk).
+
+No other answer of a 0.5.x fixture moves; the vectors and fixtures listed under Breaking are regenerated.
 
 ### Breaking
 
@@ -273,7 +394,7 @@ For persist and Edge. Every one is a rename, a signature change or a new variant
 
 - `content::Named` became `withdraws::Parties<'_, Key, Id>`; `answers_named` and `changed_named` take `&Parties`. Five
   new fields (`same_author`, `proxy_live`, `delegate_live`, `competing`, `kept`) beside `not_affiliation` and
-  `same_person`; also `owner_bindings` (Q2) and `owner_recovery` (Q1). `Parties::inert` runs a call over parties that
+  `same_person`; also `owner_at_head` (Q2, rule 5) and `owner_recovery` (Q1). `Parties::inert` runs a call over parties that
   read nothing. `content::answers` and `changed` are unchanged.
 - `content::Judged` has a new field `admitted: Option<u8>` (a caller building a literal adds it); `withdraws::Admitted
   { target, rule }` names the retracted row.
@@ -300,7 +421,28 @@ For persist and Edge. Every one is a rename, a signature change or a new variant
   `rotates` as a list); `root_reader.json` (carries `rotates`); `consent.json` (two cases, `for_key`);
   `key_person.json`; and the seven fixtures carrying the word `resolve_deferral`. New: `owner_lane.json`,
   `withdraws.json`, `copy.json`.
-- Lane C: see the marked section above.
+- `audience::Joins::at_head` returns `Result<BTreeSet<K>, Wait<I>>` (was a set): pass `seat::members_at_row`.
+  `audience::Placed<K>` is `Placed<I, K>` with a fourth variant `Placed::Wait(Wait<I>)`; `follow` and
+  `bundle_placed::<I, K>()` are generic over the id.
+- `copy::Readings` has a new field `takedown_settled: &dyn Fn(&R::Id) -> Result<bool, Wait<R::Id>>`.
+- `planes::LinkShaping::ShapedOnly` is `ShapedOnly { frame_limit: u64 }`; `planes::SHAPED_ROW_MAX_BYTES` is removed.
+  Edge passes `frame_limit: 65_600` for today's answer.
+- `withdraws::Parties::owner_at_head` returns `Option<(K, BTreeSet<I>)>`, the owner and EVERY live binding row of it
+  (was `Option<(K, I)>`).
+- `consent::Reading::delegator` returns a `BTreeSet<K>` (was `Option<K>`). New: `consent::send_grants`.
+- `seat::live_owner`, `live_binding`, `live_binding_at`, `live_holders`, `nodes_of`, `members_at_row` and
+  `owner_confers` need `R: KeyEndRow` (the `_at` forms and `owner_confers` also `Dated<Instant = <R as
+  KeyEndRow>::T>`): they read the key lane's revocations through `key_end::revoked_at`. A row type that already feeds
+  `key_end` has both. `Seats::owner` is the RAW reading (no revocation): ask `live_owner` or `live_binding(_at)`.
+- `seat::Live` has a new field `roots` (a struct literal outside the crate adds it). New: `Seats::contested()`,
+  `seat::live_roster`, `seat::agent_keys_of`, `seat::agent_keys`.
+- `SeatKind::Proposal` is a new variant (an exhaustive `match` breaks). `SeatRow` gains `answers`, `expires`,
+  `asserted`, `user_registration` and `resigns` (defaulted). New: `seat::widening_enabled`, `seat::Refusal`,
+  `seat::counted_body` (replaces persist's `counted_word`).
+- A resignation is presented as a `Withdraw` with no target (`resigns()`): a store writes none (WIRE_MAP G9).
+- Fixtures that move for lane C and the review fixes: the admission and owner cases (`admission.json`, new), the
+  rework of `room_keys` and `roster_change` cases; `planes.json` (new) and `copy.json` (`withdrawn_by`, `routes`, a
+  `frame_limit` in every link).
 
 ### Readings, by authority
 
@@ -317,18 +459,21 @@ For persist and Edge. Every one is a rename, a signature change or a new variant
   apart from `Offer`), Q15 (replication-class rows also pass consent), Q16 (a consented contact: mutual chat grants),
   `stream:head` and `delivery_ack:{stream_id}` in `BULK_FAMILIES`.
 - **Ruled by the Constitution**: Q10 (a private room follows the same proposal-and-acceptance admission; the
-  acceptance is signed under the joiner's room key) and Q11b (no new refusal token: the text's
-  `membership_proposal_unresolved` and `membership_acceptance_unresolved`). Both are lane C's; see its section.
+  acceptance is signed under the joiner's room key), Q11b (no new refusal token: the text's
+  `membership_proposal_unresolved` and `membership_acceptance_unresolved`) and Q17 (`user` contained in the
+  `identity_type`). Lane C's; see its section.
 - **ERIC'S RULING**: Q2, the owner arm (`withdraws::OWNER`), as shipped in persist v51.
 - **DERIVED** (Eric's to overturn): Q18 (a re-bind counts at the head it names, and stays in force under a later
   bundle that seats the same node and names no new transit keys for it, against CC 2.2 and CC 2.7.9 "an act counts at
   the head it names"; a later bundle that names keys for the seat supersedes it, CC 3.3.6.2) and Q19 (two concurrent
   counted re-binds are contested, CC 2.7.7 rules 2 and 3: what was in force before the pair stands; a re-bind naming
-  both decides; over a cycle, a malformed past, it ends at the cited binding).
+  both decides; over a cycle, a malformed past, it ends at the cited binding; where "the latest before the contest" has several
+  unordered candidates it ends at the cited binding too: FAIL-CLOSED, for the Constitution).
 - **FAIL-CLOSED**: Q11 (the proposal emitter is read as active at the head P names, no instant; a default until the
-  Constitution rules it), rule 0's quorum (the caller reads it), D3 (a link not attributed to the peer, or whose
+  Constitution rules it; Q11 STAYS fail-closed), the "latest before the contest" of `Root::pinned` with several
+  unordered candidates (it falls back to `Pin::Cited`), rule 0's quorum (the caller reads it), D3 (a link not attributed to the peer, or whose
   transit key does not match, is a stranger link), and `owner_recovery` and `Reading::delegator` until the store
-  presents them. No Q1 to Q16 other than Q11 stays FAIL-CLOSED.
+  presents them. No Q1 to Q16 other than Q11 stays FAIL-CLOSED. Q10 is ruled.
 
 ### What the Constitution owes in the text
 
@@ -363,9 +508,16 @@ For persist and Edge. Every one is a rename, a signature change or a new variant
   now) and device state (class, wifi and charging, anonymous mode). `LinkFacts::announced` is carried and not read.
   They belong to the relay tier, planned for 0.6.x or later.
 - **`copy`'s `required` set and its stranger-set rows reached by sealed ask are the caller's readings.**
-- **No Rust test replays `vectors/persons.json`.**
-- **The planted-break run and the full regeneration were not run for this document**; the lanes were written, not
-  built, and the coordinator builds once.
+- **No Rust test replays `vectors/persons.json`** (the Python back-check only).
+- **The rule-5 test covers rows of the same scope only**: an owner's room-scope and federation rows together (the
+  set) are covered by the model's cases, not by a Rust test that mixes scopes.
+- **`may_send` names the first of the node's own grants as evidence** (principals in key order), else the least id of
+  the stewards' grants; where several grants move a row, `send_grants` lists them all and none is "the" cause.
+- **The crate's planted-break run (`tools/kernel_crate_plants.sh`) was not run for this release.**
+- **`copy`'s roster has a stale `todo(0.6, F7)` comment** in `src/copy.rs` (`Readings::roster`): `seat::live_roster` is
+  on the base and the contract (the roster closure is `live_roster`) is stated.
+- **`key_record_ended` and `Persons`** still read the seat lane's own `revoked_itself` over a past plus the key view,
+  not `revoked_at`; the owner and holder readings read `revoked_at`.
 
 Limits carried from 0.5.2 and the amendment lane:
 
