@@ -2,31 +2,14 @@
 # Baseline = origin/release-0.6.0. Every checker below that passed at baseline passes after, except the three
 # listed with their cases. Each checker was run alone through grace-sched (critical priority), one at a time.
 
-## Moved answers (a scenario that deliberately tests what the rule now refuses)
+## Reworked cases (corrected after the review fixes; the checkers below now pass)
 
-check_room_keys: 2 problems (60 cases)
-  case F5: "z declines (withdraws an offer it never accepted): no end of a stay; a later admission seats it"
-    Why: the first admission of z (`oz`) carries no consent of z (no cosignature, no acceptance: joiner=False). A widening
-    with no admitted acceptance of a proposal now concludes nothing, so `oz`, the decline `wz` that names it and the
-    later admission `oz2` conclude nothing. Before: `oz` concluded as an offer awaiting z's acceptance.
-  case N2: "z declines an offer, then accepts it afterwards (it seats nothing): the decline is still no end, ..."
-    Why: the same unconsented `oz`; its later acceptance cannot be cited by the widening it answers (an acceptance
-    now precedes the widening that cites it), so `oz2` concludes nothing.
-
-check_roster_change: 5 differences in 3 cases (FAIL; baseline ok)
-  case "two consents: the offer seats nobody, the acceptance completes the seat" (v1, acc1)
-  case "an offer not yet accepted seats nobody" (v1)
-  case "a resignation naming one tip ends the stay at every tip (case 69)" (acc1, acc2)
-    Why: each tests the old shape of an admission, an offer first and the joiner's acceptance after it, the acceptance
-    being the row whose arrival completes the seat. A widening now cites the acceptance of a proposal in its own past, so
-    the widening itself makes the change (the presentation gives the joiner's consent before the offer), and an offer
-    with no acceptance before it concludes nothing. The change's maker moves from the acceptance to the widening.
-
-check_acts: 1 problem (82 plants, 81 caught)
-  plant `consent_one_waives` ("a row's `consent = 'one'` waives the seated key's acceptance") is no longer caught.
-    Why: the cases that test it are counted admissions with no consent of the joiner; those now conclude nothing for want
-    of an admitted acceptance, before the walk could waive it, so the break changes no answer. The plant's property
-    (no flag waives an acceptance) now holds at the conclusion, one layer earlier; it is subsumed by `admission_unread`.
+check_room_keys F5 and N2 (60 cases): REWORKED to the admission shape (proposal, acceptance, widening). The old
+  scenarios tested a widening with no consent of the joiner, which now concludes nothing; they pass in the new shape.
+check_roster_change (three cases: "two consents: the offer seats nobody, the acceptance completes the seat", "an offer
+  not yet accepted seats nobody", "a resignation naming one tip ends the stay at every tip (case 69)"): REWORKED to
+  proposal, acceptance, widening. The change's maker moves from the acceptance to the widening. They pass.
+check_acts: the plant `consent_one_waives` is CAUGHT again (fix S reworked its scenario).
 
 ## Unchanged (RESULT against baseline)
 check_agent_removal ok, check_agent_seat ok, attacks ok, check_consent ok, check_duty_seats ok, check_election_close ok,
@@ -38,3 +21,4 @@ check_purge ok, check_ranked ok, check_recall ok, check_route_row ok, check_time
 12 planted breaks caught).
 check_amendment: 8 problems at baseline and after (a stale fixture, not lane C).
 check_attacks and check_count_heads: see the last lines of this file.
+check_attacks and check_count_heads: PLACEHOLDER (results from the coordinator's ./check.sh run, still going).
