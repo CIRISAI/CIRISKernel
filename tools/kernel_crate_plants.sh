@@ -1181,6 +1181,7 @@ plant "a person-level seat row seats a room"           src/audience.rs 'pub fn s
     let seat_family = family_of(r.family()).is_some_and(|f| SEAT_FAMILIES.contains(&f.0));' 'pub fn seats_of<R: AudienceRow>(r: &R) -> &[R::Key] {
     let seat_family = family_of(r.family())
         .is_some_and(|f| SEAT_FAMILIES.contains(&f.0) || f.0 == "identity:occurrence" || f.0 == "self:delegates_to");'
+plant "a membership proposal names no invitee"        src/audience.rs 'if seat_family && r.seat_act().is_some() && r.obj().is_some()' 'if seat_family && r.seat_act().is_some_and(|a| a != SeatAct::Propose) && r.obj().is_some()'
 plant "a retraction a key removal cuts is read"         src/content.rs '.filter(|w| !cuts.any.contains(w.id()))' ''
 plant "the rooms read as one"                           src/content.rs 'by_room.entry(r.room()).or_default().push(r);' 'by_room.entry(None).or_default().push(r);'
 plant "a key removal's walk crosses rooms"            src/content.rs 'if from.is_some_and(|room| room != x.room()) || !out.insert(*id) {' 'if !out.insert(*id) {'

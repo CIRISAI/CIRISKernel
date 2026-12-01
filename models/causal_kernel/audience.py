@@ -285,13 +285,15 @@ def history_of(row, joins):
 
 
 def seats_of(row):
-    """The keys a seat offer or unseat over the row's own room seats or removes (its `to`), derived from the row:
+    """The keys a seat offer or unseat over the row's own room seats or removes, or a membership proposal over it
+    invites (its `to`; a proposal seats nobody, it names its invitee within the audience), derived from the row:
     no caller states them. Only a row of a ROOM SEAT FAMILY (one whose seats a room's body confers: group:roster,
     membership, the moderator's acceptance) seats anyone: a chat row cannot use `to` to pass named_within, and a
     person-level row (identity:occurrence, self:delegates_to) never seats keys into a room's audience. Empty on
     every other row. MUTATIONS seats_any_obj: a seat row over another object too; seats_any_family: a row of any
-    family; seats_person_level: the person-level families too."""
-    if row.get("kind") not in ("offer", "unseat"):
+    family; seats_person_level: the person-level families too; proposal_not_named: a proposal names no one."""
+    if row.get("kind") not in ("offer", "unseat", "proposal") or (
+            row.get("kind") == "proposal" and "proposal_not_named" in MUT):
         return frozenset()
     fam = family_of(row["family"])
     person_level = ("identity:occurrence", "identity:occurrence_revocation", "self:delegates_to")
