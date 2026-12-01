@@ -3952,7 +3952,7 @@ impl<'c, 'a, R: SeatRow, S: CutSpec<R>> Seats<'c, 'a, R, S> {
                 // it was admitted under (as ruled for KP5)
                 // the one agent recognition ([`registered_agents`] with the agent seats)
                 let agent_keys: BTreeSet<R::Key> =
-                    agent_keys_of(law, c.cs().iter().map(|&q| g.row(q)), at.keys().map(|&(_, k, sc)| (k, sc.s())));
+                    agent_keys_of(law, c.cs().iter().map(|&q| g.row(q)), at.keys().map(|t| (t.1, t.2.s())));
                 let agents: BTreeSet<(ObjOf<R>, &R::Key)> = at
                     .keys()
                     .filter(|&&(_, k, _)| agent_keys.contains(k))

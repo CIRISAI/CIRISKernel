@@ -172,13 +172,8 @@ fn the_owners_several_rows_end_to_end() {
             // the owner's rows at a head: live_binding over the head's concluded past, the head included
             let owner_at_head = |h: &String, a: &String| -> Option<(String, BTreeSet<String>)> {
                 let hi = c.g.idx(h)?;
-                let past: Vec<&_> = c
-                    .cs()
-                    .iter()
-                    .copied()
-                    .filter(|&q| q == hi || c.g.in_past(q, hi))
-                    .map(|q| c.g.row(q))
-                    .collect();
+                let past: Vec<&_> =
+                    c.cs().iter().copied().filter(|&q| q == hi || c.g.in_past(q, hi)).map(|q| c.g.row(q)).collect();
                 let sub = Concluded::with(Graph::new(past.iter().copied()), None);
                 live_binding(&sub, &law, &DictCut, a)
             };
