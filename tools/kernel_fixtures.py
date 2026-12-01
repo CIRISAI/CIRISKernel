@@ -35,6 +35,8 @@ Sources (all under models/):
     consent   causal_kernel/check_consent.py: the consent peer set (CC 3.3.7): each case's rows and every ask (a
               grant in force, a principal's peer set, whether a node may send a peer a row of a class) with the
               model's answer. tests/consent.rs replays it through consent::in_force, peer_set and may_send.
+    withdraws causal_kernel/check_withdraws.py: who may withdraw a row (CC 2.4.1.1, rules 0 to 4): its case table and a
+              sample of its bounded sweep. tests/withdraws.rs replays it through withdraws::admits.
     route_row causal_kernel/route_row.py: the route row in force for a node key (CC 3.3.6.2, CC 5.3.4): its case
               table, and (route_row_worlds) every history of up to three rows check_route_row.py builds.
               tests/route.rs replays both through route::in_force.
@@ -1220,6 +1222,8 @@ def main():
     import check_conferral_two as C2
     dump("conferral_two.json", C2.fixture(), out)
     dump("consent.json", consent_cases(), out)
+    import check_withdraws as WDC
+    dump("withdraws.json", WDC.fixture(), out)
     import check_route_row as RRC
     import route_row as RRM
     dump("route_row.json", RRM.fixture(), out)

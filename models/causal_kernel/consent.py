@@ -94,6 +94,7 @@ Planted breaks (MUT), each must change a case of check_consent.py:
     term_unread             the term is not read
     term_closed             the term read as closed: in force at until itself
     owner_any               any key's grant moves the node's rows
+    for_key_unread          an owner's grant that names one machine moves every node of the owner's (Q12)
     owner_two_one           with two live owners, either owner's grant moves the node's rows
     revoked_unread          a revoked key's grant keeps its voice (the key view unread)
     voice_wrong_key         the key view asked about the peer's key, not the grant's signer's
@@ -119,8 +120,9 @@ SEAT_KINDS = ("offer", "accept", "withdraw", "unseat")
 
 
 # ---- rows ------------------------------------------------------------------------------------------------
-def grant(id, signer, peer, classes, at=None, names=(), until=None, fed=True):
-    return CK.row(id, "grant", signer, names, peer=peer, classes=tuple(classes), at=at, until=until, fed=fed)
+def grant(id, signer, peer, classes, at=None, names=(), until=None, fed=True, for_key=None):
+    return CK.row(id, "grant", signer, names, peer=peer, classes=tuple(classes), at=at, until=until, fed=fed,
+                  for_key=for_key)
 
 
 def withdraws(id, signer, of, names=(), kind="withdraws"):
@@ -427,16 +429,24 @@ def principals(S, node, at_row=None):
     return frozenset({node} | ({o} if o is not None else set()))
 
 
+def for_node(g, p, node):
+    """A grant by principal p moves node's rows: the node's own always; an owner's, unless it names (`for_key`) a
+    machine other than the node (Q12, pending the Constitution's ruling: the narrowing is the fail-closed reading).
+    MUTATION for_key_unread: an owner's grant moves every node of the owner's, named or not."""
+    return p == node or g.get("for_key") is None or g["for_key"] == node or "for_key_unread" in MUT
+
+
 def may_send(S, node, peer, row_class, at_row=None, now=None, kv=None):
     """The grant under which node may send peer a row of row_class at at_row, or None."""
     for p in sorted(principals(S, node, at_row)):
         for g in grants_in_force(S, p, at_row, now, kv):
-            if g["peer"] == peer and covers(g["classes"], row_class):
+            if g["peer"] == peer and covers(g["classes"], row_class) and for_node(g, p, node):
                 return g["id"]
     return None
 
 
 def replication_set(S, node, addressed, at_row=None, now=None, kv=None):
     """Edge's fan-out: the operator-addressed peers that are in the consent peer set of a principal of the node."""
-    ps = frozenset().union(*(peer_set(S, p, at_row, now, kv) for p in principals(S, node, at_row)))
+    ps = frozenset(g["peer"] for p in principals(S, node, at_row) for g in grants_in_force(S, p, at_row, now, kv)
+                   if for_node(g, p, node))
     return frozenset(addressed) & ps
