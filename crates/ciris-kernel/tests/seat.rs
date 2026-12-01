@@ -8,8 +8,8 @@ use ciris_kernel::layers::{conclude, kept, Past};
 use ciris_kernel::seat::{
     self, election_closed, members_at, seat_rule, Obj, Policy, Root, SeatKind, SeatLaw, SeatRow, Seats,
 };
-use ciris_kernel::withdraws;
 use ciris_kernel::window::{self, Outcome, WindowSpec};
+use ciris_kernel::withdraws;
 use common::*;
 use std::collections::{BTreeMap, BTreeSet};
 

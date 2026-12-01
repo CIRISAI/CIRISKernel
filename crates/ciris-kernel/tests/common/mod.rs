@@ -614,7 +614,9 @@ impl SeatRow for TRow {
         self.fi("asserted_at")
     }
     fn resigns(&self) -> bool {
-        self.kind == "withdraw" && self.target.is_none() && self.m.get("resigns").is_some_and(|x| matches!(x, J::Bool(true)))
+        self.kind == "withdraw"
+            && self.target.is_none()
+            && self.m.get("resigns").is_some_and(|x| matches!(x, J::Bool(true)))
     }
     fn edge_body(&self) -> Option<Obj<String, String>> {
         match self.kind.as_str() {

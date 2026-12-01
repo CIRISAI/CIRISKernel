@@ -5750,7 +5750,11 @@ pub fn owner_confers<R: SeatRow + crate::Dated, S: CutSpec<R>>(
         .filter(|r| t.is_none_or(|t| seats.offer_covers(&r.offer, t)))
         .map(|r| r.offer.clone())
         .collect();
-    if offers.is_empty() { None } else { Some(Conferral { owner, offers }) }
+    if offers.is_empty() {
+        None
+    } else {
+        Some(Conferral { owner, offers })
+    }
 }
 
 /// The keys on `room`'s roster at the head of the held row `row` (persist item 7): the row's own [`SeatRow::head`] and
@@ -7698,12 +7702,7 @@ fn contested_spends<R: SeatRow>(c: &Concluded<'_, R>) -> BTreeSet<usize> {
 /// G40), and whose seat has not ended (the seat walk reads every end of it, G41, G42). TEXT (CC 3.2 under room keys) and the steward's
 /// ruling that room keys belong to members' devices, never to nodes. A room key has no `user` registration. The room
 /// the binding is made in is not read: a room key owns by being a member's device key.
-fn owner_qualifies<R: SeatRow, S: CutSpec<R>>(
-    p: &Past<'_, '_, R>,
-    law: &SeatLaw,
-    spec: &S,
-    owner: &R::Key,
-) -> bool {
+fn owner_qualifies<R: SeatRow, S: CutSpec<R>>(p: &Past<'_, '_, R>, law: &SeatLaw, spec: &S, owner: &R::Key) -> bool {
     if owner_is_person(p, owner) {
         return true;
     }
