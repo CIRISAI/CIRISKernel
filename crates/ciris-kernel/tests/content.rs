@@ -164,7 +164,7 @@ fn same_key(a: &String, b: &String) -> bool {
     a == b
 }
 
-fn no_owners(_: &String, _: &String) -> Option<(String, String)> {
+fn no_owners(_: &String, _: &String) -> Option<(String, std::collections::BTreeSet<String>)> {
     None
 }
 

@@ -355,7 +355,7 @@ fn a_withdrawal_in_force() {
     let delegate = |f: &String, s: &String| (f == "a" && s == "z").then(|| "d".to_string());
     let no_row = |_: &String, _: &String| -> Option<String> { None };
     let kept = |_: &String| false;
-    let no_owner = |_: &String, _: &String| -> Option<(String, String)> { None };
+    let no_owner = |_: &String, _: &String| -> Option<(String, std::collections::BTreeSet<String>)> { None };
     let who = Parties {
         not_affiliation: &no,
         same_person: &none,

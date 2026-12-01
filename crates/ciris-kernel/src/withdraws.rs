@@ -48,7 +48,7 @@
 //!
 //! **Waiting.** A delegation row that the past cannot place relative to `w` makes the answer [`Refusal::Wait`] with
 //! the row to fetch, where no rule admits; a rule that admits wins over a wait. [`Refusal::NotAdmitted`] is the
-//! Constitution's `federation_withdraws_not_admitted`.
+//! Constitution's `federation_withdraws_not_admitted`. Where several rows are pending, the wait names the LEAST id.
 //!
 //! **Which rule admitted it.** [`Admitted`] names the row retracted and the rule (0 to 4), which CC 2.4.1.1 says a
 //! substrate SHOULD record; [`crate::content::answers_named`] carries it on the retraction's answer.
@@ -75,6 +75,7 @@ use crate::conferral::Past;
 use crate::cut::CutSpec;
 use crate::layers::Concluded;
 use crate::seat::{self, SeatKind, SeatLaw, SeatRow};
+use alloc::collections::BTreeSet;
 use alloc::vec::Vec;
 use core::fmt::Debug;
 
@@ -149,15 +150,15 @@ pub struct Parties<'a, K, I> {
     /// which fails closed until presented.
     pub owner_recovery: &'a dyn Fn(&K, &K) -> Option<I>,
     /// **Rule 5, the owner's withdrawal** ([`OWNER`]; CC 2.4.1.1 rule 5, Eric's ruling 2026-12-01; rc23):
-    /// `owner_at_head(head, agent)` is the agent key's one live owner at the withdrawal's `refs.head` and its binding
-    /// row,
-    /// where that owner is the only granter in force there: the caller reads it over the head's concluded past, as
-    /// [`crate::seat::live_binding_at`] reads a binding at a row and never now (no second walk). `None` for no live
-    /// binding, two distinct owners or several granters. [`admits`] admits where the target's signer is an agent key
-    /// ([`WithdrawRow::agent`]), the head IS that binding ([`WithdrawRow::head`]), its owner is the signer and the
-    /// binding
-    /// is in the target's own past. One owner's act; no delegation of it under rule 4 (unruled).
-    pub owner_at_head: &'a dyn Fn(&I, &K) -> Option<(K, I)>,
+    /// `owner_at_head(head, agent)` is the agent key's one live owner at the withdrawal's `refs.head` and EVERY live
+    /// binding row of it there (one owner may hold several, say a room scope and a federation one), where that owner
+    /// is the only granter in force: the caller reads it over the head's concluded past, as
+    /// [`crate::seat::live_binding_at`] reads a binding at a row and never now, and passes its answer as it is (no
+    /// second walk, no row picked). `None` for no live binding, two distinct owners or several granters. [`admits`]
+    /// admits where the target's signer is an agent key ([`WithdrawRow::agent`]), the head is one of those rows
+    /// ([`WithdrawRow::head`]), the owner is the signer and the head is in the target's own past. One owner's act; no
+    /// delegation of it under rule 4 (unruled).
+    pub owner_at_head: &'a dyn Fn(&I, &K) -> Option<(K, BTreeSet<I>)>,
     /// Rule 3's suspension (CC 3.3.14, Q3): two `identity:canonical_binding` rows for this hash by different keys
     /// are held. A proxy for a competing hash admits nothing.
     pub competing: &'a dyn Fn(&K) -> bool,
@@ -176,7 +177,7 @@ impl<K, I> Parties<'_, K, I> {
         let none = |_: &K, _: &K| false;
         let no_row = |_: &K, _: &K| -> Option<I> { None };
         let no_id = |_: &I| false;
-        let no_owner = |_: &I, _: &K| -> Option<(K, I)> { None };
+        let no_owner = |_: &I, _: &K| -> Option<(K, BTreeSet<I>)> { None };
         f(&Parties {
             not_affiliation: &no,
             same_person: &none,
@@ -223,6 +224,13 @@ impl<I> Refusal<I> {
     }
 }
 
+/// Notes a row the past cannot place: the answer waits on the least such row (F11; `withdraws.py` the same).
+fn note_wait<I: Ord>(wait: &mut Option<I>, i: I) {
+    if wait.as_ref().is_none_or(|w| i < *w) {
+        *wait = Some(i);
+    }
+}
+
 /// Whether the withdrawal `w` of `target` is admitted, and by which rule (CC 2.4.1.1), over `p`, the caller's
 /// past. See the module for each rule and what the caller's readings are.
 pub fn admits<R: WithdrawRow, P: Past<R::Id>>(
@@ -241,6 +249,7 @@ pub fn admits<R: WithdrawRow, P: Past<R::Id>>(
     }
     let kept = (who.kept)(target.id());
     let mut barred = false;
+    // the rows the past cannot place; the answer waits on the LEAST (deterministic, whatever order the rules read in)
     let mut wait: Option<R::Id> = None;
     let subjects = target.subjects();
     // rule 2: a key the target names, by person, no affiliation
@@ -257,7 +266,7 @@ pub fn admits<R: WithdrawRow, P: Past<R::Id>>(
         match p.in_past(&d, w.id()) {
             Ok(b) => b,
             Err(i) => {
-                wait = wait.take().or(Some(i));
+                note_wait(&mut wait, i);
                 false
             }
         }
@@ -303,12 +312,12 @@ pub fn admits<R: WithdrawRow, P: Past<R::Id>>(
     }
     // rule 5: the owner of the agent key that signed the target, the head naming its binding, in the target's past
     if let (true, Some(h)) = (target.agent(), w.head()) {
-        if let Some((o, b)) = (who.owner_at_head)(h, target.signer()) {
-            if o == *s && b == *h {
-                match p.in_past(&b, target.id()) {
+        if let Some((o, rows)) = (who.owner_at_head)(h, target.signer()) {
+            if o == *s && rows.contains(h) {
+                match p.in_past(h, target.id()) {
                     Ok(true) => return admitted(OWNER),
                     Ok(false) => {}
-                    Err(i) => wait = wait.take().or(Some(i)),
+                    Err(i) => note_wait(&mut wait, i),
                 }
             }
         }

@@ -26,6 +26,7 @@ R = WD.row
 H = "canonical:sha256:aa"
 PERSONS = {"A": "pA", "A2": "pA", "S": "pS", "S2": "pS"}
 T = R("t", "A", ("S", H))
+BASE_N = 36288          # the original sweep's size (the rest of sweep() is the owner arm and recovery)
 ADM, KEPT, NOTADM = "admitted", "kept", ("not_admitted",)
 
 
@@ -87,38 +88,55 @@ CASES = [
      R("w", "B"), T, W(bindings={"B": H}), NOTADM),
     ("which rule: the lowest that admits it (the author is also named)", R("w", "A"), R("t", "A", ("A",)), W(), adm(1)),
     ("rule 5 (rc23): the owner of the agent key that signed t; its head names the binding, in t's past",
-     R("w", "O", head="b"), R("t", "A", agent=True), W(owner_at_head={("b", "A"): ("O", "b")}, past={("b", "t"): True}),
+     R("w", "O", head="b"), R("t", "A", agent=True), W(owner_at_head={("b", "A"): ("O", ("b",))}, past={("b", "t"): True}),
      adm(5)),
     ("rule 5: a trace of the agent is withdrawn by its owner too",
-     R("w", "O", head="b"), R("tr", "A", agent=True), W(owner_at_head={("b", "A"): ("O", "b")}, past={("b", "tr"): True}),
+     R("w", "O", head="b"), R("tr", "A", agent=True), W(owner_at_head={("b", "A"): ("O", ("b",))}, past={("b", "tr"): True}),
      adm(5, "tr")),
     ("rule 5: a binding the withdrawal does not name in its head is no arm",
-     R("w", "O", head="h"), R("t", "A", agent=True), W(owner_at_head={("b", "A"): ("O", "b")}, past={("b", "t"): True}),
+     R("w", "O", head="h"), R("t", "A", agent=True), W(owner_at_head={("b", "A"): ("O", ("b",))}, past={("b", "t"): True}),
      NOTADM),
     ("rule 5: the head names another row than the binding it reads: no arm",
-     R("w", "O", head="h"), R("t", "A", agent=True), W(owner_at_head={("h", "A"): ("O", "b")}, past={("b", "t"): True}),
+     R("w", "O", head="h"), R("t", "A", agent=True), W(owner_at_head={("h", "A"): ("O", ("b",))}, past={("b", "t"): True}),
      NOTADM),
     ("rule 5: a binding ended before t (not live at the head, no owner there) reaches nothing the agent signed after",
      R("w", "O", head="b"), R("t", "A", agent=True), W(past={("b", "t"): True}), NOTADM),
     ("rule 5: a later owner does not reach rows signed before its binding (the binding is not in t's past)",
      R("w", "O2", head="b2"), R("t", "A", agent=True),
-     W(owner_at_head={("b2", "A"): ("O2", "b2")}, past={("b2", "t"): False}), NOTADM),
+     W(owner_at_head={("b2", "A"): ("O2", ("b2",))}, past={("b2", "t"): False}), NOTADM),
     ("rule 5: two owners at the head: nobody (the caller's reading gives none)",
      R("w", "O", head="b"), R("t", "A", agent=True), W(past={("b", "t"): True}), NOTADM),
     ("rule 5: where the past cannot tell whether the binding is in t's past, the answer waits on it",
-     R("w", "O", head="b"), R("t", "A", agent=True), W(owner_at_head={("b", "A"): ("O", "b")}, past={}), ("wait", "b")),
+     R("w", "O", head="b"), R("t", "A", agent=True), W(owner_at_head={("b", "A"): ("O", ("b",))}, past={}), ("wait", "b")),
     ("rule 5: a cosigned t is out of its reach (rule 0)",
      R("w", "O", head="b"), R("t", "A", agent=True, cosigned=True),
-     W(owner_at_head={("b", "A"): ("O", "b")}, past={("b", "t"): True}), NOTADM),
+     W(owner_at_head={("b", "A"): ("O", ("b",))}, past={("b", "t"): True}), NOTADM),
     ("rule 5: the kept list binds it no more than it binds rule 1 (the text): a kept t is still the owner's to withdraw",
-     R("w", "O", head="b"), R("t", "A", agent=True), W(owner_at_head={("b", "A"): ("O", "b")}, past={("b", "t"): True},
+     R("w", "O", head="b"), R("t", "A", agent=True), W(owner_at_head={("b", "A"): ("O", ("b",))}, past={("b", "t"): True},
                                                        kept=("t",)), adm(5)),
     ("rule 5: t signed by a node key is not reached (it is no agent)",
-     R("w", "O", head="b"), R("t", "A"), W(owner_at_head={("b", "A"): ("O", "b")}, past={("b", "t"): True}), NOTADM),
+     R("w", "O", head="b"), R("t", "A"), W(owner_at_head={("b", "A"): ("O", ("b",))}, past={("b", "t"): True}), NOTADM),
     ("rule 5: a key that is not the owner is no party",
-     R("w", "X", head="b"), R("t", "A", agent=True), W(owner_at_head={("b", "A"): ("O", "b")}, past={("b", "t"): True}),
+     R("w", "X", head="b"), R("t", "A", agent=True), W(owner_at_head={("b", "A"): ("O", ("b",))}, past={("b", "t"): True}),
      NOTADM),
-
+    ("rule 5: the owner has two live rows (room scope and federation); the head names either: admitted (F2)",
+     R("w", "O", head="b2"), R("t", "A", agent=True),
+     W(owner_at_head={("b2", "A"): ("O", ("b", "b2"))}, past={("b2", "t"): True}), adm(5)),
+    ("rule 5: the head names the other of the owner's two rows: admitted (F2)",
+     R("w", "O", head="b"), R("t", "A", agent=True),
+     W(owner_at_head={("b", "A"): ("O", ("b", "b2"))}, past={("b", "t"): True}), adm(5)),
+    ("rule 5: the head is neither of the owner's rows: no arm (F2)",
+     R("w", "O", head="h"), R("t", "A", agent=True),
+     W(owner_at_head={("h", "A"): ("O", ("b", "b2"))}, past={("h", "t"): True}), NOTADM),
+    ("wait: the least id among several pending rows (F11), rule 4 and rule 5 pending alike",
+     R("w", "O", head="b"), R("t", "A", agent=True),
+     W(owner_at_head={("b", "A"): ("O", ("b",))}, delegates={("A", "O"): "a0"}, past={}), ("wait", "a0")),
+    ("wait: the least id among several pending rows (F11), the binding the least",
+     R("w", "O", head="a"), R("t", "A", agent=True),
+     W(owner_at_head={("a", "A"): ("O", ("a",))}, delegates={("A", "O"): "z9"}, past={}), ("wait", "a")),
+    ("owner-binding recovery: the wait names the least pending row among the author's and a named party's",
+     R("w", "D"), R("t", "A", ("S",), owner_binding=True),
+     W(recoveries={("A", "D"): "r2", ("S", "D"): "r1"}, past={}), ("wait", "r1")),
 ]
 
 PLANTS = ("stranger_admitted", "owner_node_reached", "owner_past_unread", "owner_head_unnamed", "owner_signer_unread", "owner_kept_bars",
@@ -147,8 +165,8 @@ def oracle(w, t, Wd):
         cands += [(4, rec[(f, s)], f != t["signer"]) for f in (t["signer"],) + tuple(n for n in subj if n not in aff)
                   if (f, s) in rec]
     oh = (Wd.get("owner_at_head") or {}).get((w.get("head"), t["signer"]))
-    if oh and t["agent"] and oh[0] == s and oh[1] == w["head"]:
-        cands.append((5, oh[1], False))
+    if oh and t["agent"] and oh[0] == s and w["head"] in oh[1]:
+        cands.append((5, w["head"], False))
     if (t["signer"], s) in dele:
         cands.append((4, dele[(t["signer"], s)], False))
     cands += [(4, dele[(n, s)], True) for n in subj if n not in aff and (n, s) in dele]
@@ -161,11 +179,13 @@ def oracle(w, t, Wd):
     if live:
         return ("kept",)
     pending = [c[1] for c in cands if c[1] is not None and pk(c) not in past]
-    return ("wait", pending[0]) if pending else NOTADM
+    return ("wait", min(pending)) if pending else NOTADM
 
 
 def sweep():
-    """Every signer, flag and past state of a small world: (w, t, readings) triples."""
+    """Every signer, flag and past state of a small world: (w, t, readings) triples. The first BASE_N are the
+    original world (rules 0 to 4); the rest add the owner arm (rule 5: `owner_at_head` as a set of rows, the
+    withdrawal's head, `T.agent`) and owner-binding recovery (`recoveries`, `T.owner_binding`)."""
     out = []
     pasts = list(itertools.product((True, False, None), repeat=3))
     for sig, (cos, quo), kept, comp, aff, px, da, ds, ps in itertools.product(
@@ -176,6 +196,22 @@ def sweep():
               "delegates": {k: v for k, v, on in ((("A", "D"), "da", da), (("S", "D"), "ds", ds)) if on},
               "past": {(d, "w"): v for d, v in zip(("dp", "da", "ds"), ps) if v is not None}}
         out.append((R("w", sig, quorum=quo), dict(T, cosigned=cos), W_))
+    assert len(out) == BASE_N
+    owners = (None, ("O", ("b",)), ("O", ("b", "b2")))
+    for sig, (cos, quo), kept, aff, head, oah, agent, ob, rec, ps in itertools.product(
+            ("A", "S", "D", "O", "X"), ((False, False), (True, False), (True, True)), (False, True), (False, True),
+            (None, "b", "b2"), owners, (False, True), (False, True), (False, True),
+            itertools.product((True, False, None), repeat=3)):
+        W_ = {"persons": PERSONS, "affiliations": ("S",) if aff else (), "kept": ("t",) if kept else (),
+              "owner_at_head": {(h, "A"): oah for h in ("b", "b2")} if oah else {},
+              "recoveries": {("A", "D"): "dr", ("S", "D"): "ds"} if rec else {},
+              "delegates": {("A", "O"): "da"},
+              "past": {k: v for k, v in zip((("b", "t"), ("b2", "t"), ("dr", "w")), ps) if v is not None}}
+        if rec:
+            W_["past"].update({("ds", "w"): True} if ps[2] else {})
+        if ps[2] is not None:
+            W_["past"][("da", "w")] = ps[2]
+        out.append((R("w", sig, quorum=quo, head=head), dict(T, cosigned=cos, agent=agent, owner_binding=ob), W_))
     return out
 
 
@@ -232,12 +268,12 @@ def fixture():
                 "proxies": [[h, s, d] for (h, s), d in sorted((Wd.get("proxies") or {}).items())],
                 "delegates": [[f, s, d] for (f, s), d in sorted((Wd.get("delegates") or {}).items())],
                 "recoveries": [[f, s, d] for (f, s), d in sorted((Wd.get("recoveries") or {}).items())],
-                "owner_at_head": [[h, a, o, b] for (h, a), (o, b) in sorted((Wd.get("owner_at_head") or {}).items())],
+                "owner_at_head": [[h, a, o, sorted(b)] for (h, a), (o, b) in sorted((Wd.get("owner_at_head") or {}).items())],
                 "competing": list(Wd.get("competing") or ()), "kept": list(Wd.get("kept") or ()),
                 "past": [[d, w_, v] for (d, w_), v in sorted((Wd.get("past") or {}).items())]}
     cases = [dict(enc(w, t, Wd), name=name, want=list(WD.admits(w, t, Wd))) for name, w, t, Wd, _ in CASES]
     cases += [dict(enc(w, t, Wd), name="sweep %d" % i, want=list(WD.admits(w, t, Wd)))
-              for i, (w, t, Wd) in enumerate(sweep()) if i % 53 == 0]
+              for i, (w, t, Wd) in enumerate(sweep()) if i % (53 if i < BASE_N else 401) == 0]
     return {"source": "models/causal_kernel/check_withdraws.py", "cases": cases}
 
 
