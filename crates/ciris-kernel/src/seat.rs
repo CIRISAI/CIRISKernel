@@ -5333,7 +5333,9 @@ pub fn live_owner<R: SeatRow, S: CutSpec<R>>(
     let rows: Vec<&R> = c.cs().iter().map(|&q| c.g.row(q)).collect();
     let o: ObjOf<R> = Obj::Key(node.clone());
     if !rows.iter().any(|q| {
-        q.seat_kind() == SeatKind::Offer && q.scope().is_some_and(|s| s.as_ref() == "owner") && q.obj().as_ref() == Some(&o)
+        q.seat_kind() == SeatKind::Offer
+            && q.scope().is_some_and(|s| s.as_ref() == "owner")
+            && q.obj().as_ref() == Some(&o)
     }) {
         return None;
     }

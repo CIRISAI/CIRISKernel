@@ -767,7 +767,8 @@ pub fn owner_self<K: Ord + Clone>(
 /// is not read).
 pub fn receives<K: Ord + Clone>(a: &Audience<K>, node: &K, person: &PersonsOf<'_, K>, owner: Option<&K>) -> bool {
     let Audience::Keys(ks) = a else { return true };
-    let reach = |x: &K| ks.contains(x) || (person.voice)(x).is_some_and(|p| (person.keys)(&p).iter().any(|y| ks.contains(y)));
+    let reach =
+        |x: &K| ks.contains(x) || (person.voice)(x).is_some_and(|p| (person.keys)(&p).iter().any(|y| ks.contains(y)));
     reach(node) || owner.is_some_and(reach)
 }
 
