@@ -27,7 +27,7 @@ Properties, over every history of the bounded admission room (emitter, expiry, r
     seats_iff_concludes the key is a member afterwards exactly where the widening concludes
 Planted breaks (MUT names of seat.py), each caught by a history or a case:
     admission_unread, proposal_names_nobody, decline_unread, withdrawn_unread, expiry_unread, vouch_unread,
-    spent_unread, owner_any_key
+    spent_unread, owner_any_key, member_role_blocks, expiry_beats_accept, decline_not_terminal, joined_unread, withdraw_unread
 
 The crate replays the cases (tools/kernel_fixtures.py writes admission.json; tests/admission.rs reads it).
 
@@ -46,6 +46,8 @@ CK = ST.CK
 POL = "community_invite"
 G = ST.found("g", "a", ("a", "b", "c"), cosigners=("b", "c"))
 REMOVE = "community_remove"
+GF = ST.found("g", "a", ("a", "b", "c"), {"founder": ("a",)}, cosigners=("b", "c"), group_kind="family", family_key_id="FK",
+              consensus_protocol="founder_only")
 
 
 def state(rows):
@@ -61,6 +63,12 @@ def _state(rows):
 def widen(i, who, heads, names, at, role=None, signers=("a", "b")):
     return ST.offer(i, signers[0], who, "member", "g", "group", tuple(heads) + tuple(names), head=tuple(heads),
                     policy=POL, cosigners=tuple(signers[1:]), asserted_at=at, role=role)
+
+
+def fwiden(i, at, role=None):
+    """A family's admission of d (founder_only: its founder counts, the member's acceptance cited)."""
+    return ST.offer(i, "a", "d", "member", "g", "group", ("g", "ac"), head=("g",), asserted_at=at, role=role,
+                    counted="founder")
 
 
 def prop(i="p", emitter="a", to="d", head="g", expires=100, role=None, obj="g"):
@@ -101,8 +109,62 @@ def admission_cases():
          [G, prop(emitter="c"), a_, ST.unseat("x", "a", "c", "member", "g", "group", ("g",), head=("g",), policy=REMOVE, cosigners=("b",)),
           widen("w", "d", ("x",), ("ac",), 50)]),
         ("an offer to a member already active needs no acceptance (a role change is no growth)", [G, ST.offer("w", "a", "b", "member", "g", "group", ("g",), head=("g",), policy=POL, cosigners=("c",), asserted_at=50)]),
+        # `role: member` on a member-scope row is no role (the role equals the scope; Server's invite states it)
+        ("a community's admission stating role member on proposal and widening, as with no role",
+         [G, prop(role="member"), a_, widen("w", "d", ("g",), ("ac",), 50, role="member")]),
+        ("a community's widening stating role member over a proposal stating none",
+         [G, p, a_, widen("w", "d", ("g",), ("ac",), 50, role="member")]),
+        ("a community's proposal stating role member, its widening none",
+         [G, prop(role="member"), a_, W]),
+        ("a family's admission stating role member on proposal and widening, as with no role",
+         [GF, prop(role="member"), a_, fwiden("w", 50, role="member")]),
+        ("a community's widening stating role founder concludes nothing",
+         [G, p, a_, widen("w", "d", ("g",), ("ac",), 50, role="founder")]),
     ]
     return out
+
+
+def state_cases():
+    """An invitation's state (proposal_state): (name, rows, the proposal, now, token, the id it names or None). The
+    proposal `p` ends at 100; `now` is the caller's instant."""
+    p, a_ = prop(), ac()
+    W = widen("w", "d", ("g",), ("ac",), 50)
+    wb = widen("wb", "d", ("g",), ("ac",), 60, signers=("b", "c"))
+    dc, wd = ST.decline("dc", "d", "p"), ST.withdraw("wd", "a", "p", ("p",))
+    return [
+        ("the proposal is not held", [G], "p", 50, "waits", "p"),
+        ("the row is no proposal", [G, p], "g", 50, "not_a_proposal", None),
+        ("a proposal whose emitter vouches for no one", [G, prop(emitter="x")], "p", 50, "not_a_proposal", None),
+        ("open and before its end", [G, p], "p", 50, "pending", None),
+        ("open one instant before its end", [G, p], "p", 99, "pending", None),
+        ("open at its end: expired", [G, p], "p", 100, "expired", None),
+        ("open after its end: expired", [G, p], "p", 500, "expired", None),
+        ("a proposal stating no end: expired", [G, ST.proposal("p", "a", "d", "g", "g", None)], "p", 0, "expired", None),
+        ("a reply of another key is none", [G, p, ST.answer("ace", "e", "p", "g")], "p", 50, "pending", None),
+        ("accepted before its end", [G, p, a_], "p", 50, "accepted", "ac"),
+        ("accepted, then time past its end: still accepted", [G, p, a_], "p", 500, "accepted", "ac"),
+        ("declined before its end", [G, p, dc], "p", 50, "declined", None),
+        ("declined, then time past its end: declined", [G, p, dc], "p", 500, "declined", None),
+        ("both replies held: contested", [G, p, a_, dc], "p", 50, "contested", None),
+        ("both replies held, past its end: contested", [G, p, a_, dc], "p", 500, "contested", None),
+        ("withdrawn by its emitter", [G, p, wd], "p", 50, "withdrawn", None),
+        ("a stranger's withdrawal is none", [G, p, ST.withdraw("wz", "z", "p", ("p",))], "p", 50, "pending", None),
+        ("withdrawn after an acceptance", [G, p, a_, wd], "p", 50, "withdrawn", None),
+        ("withdrawn beats a decline", [G, p, dc, wd], "p", 50, "withdrawn", None),
+        ("withdrawn beats contested", [G, p, a_, dc, wd], "p", 50, "withdrawn", None),
+        ("withdrawn past its end", [G, p, wd], "p", 500, "withdrawn", None),
+        ("joined: a concluded widening seats the invitee", [G, p, a_, W], "p", 50, "joined", "w"),
+        ("joined, then time past its end: joined", [G, p, a_, W], "p", 500, "joined", "w"),
+        ("joined beats accepted (the acceptance it cites)", [G, p, a_, W], "p", 60, "joined", "w"),
+        ("a withdrawal concurrent with the widening: withdrawn", [G, p, a_, W, wd], "p", 50, "withdrawn", None),
+        ("a widening after its end seats no one: accepted", [G, p, a_, widen("w", "d", ("g",), ("ac",), 150)], "p", 150, "accepted", "ac"),
+        ("two concurrent widenings of one acceptance are contested: accepted, not joined", [G, p, a_, W, wb], "p", 50, "accepted", "ac"),
+    ]
+
+
+def state_answer(rows, pid, now):
+    S = state(rows)
+    return ST.proposal_state(S, pid, now)
 
 
 def contested_cases():
@@ -276,6 +338,8 @@ def check(plant=None):
             if (got or bool(S.C.get("w0"))) != ("d" in members(S)): bad.append(("seats", h))
         for name, rows, want in contested_cases():
             if case_answer(rows)["members"] != want: bad.append(("contested", name))
+        for name, rows, pid, now, tok, who in state_cases():
+            if state_answer(rows, pid, now) != (tok, who): bad.append(("state", name, state_answer(rows, pid, now)))
         for name, rows in admission_cases() + owner_cases() + owner_room_cases() + resignation_cases():
             if case_expected(name) is not None and case_answer(rows)["c"][-1] != case_expected(name): bad.append(("case", name))
             if name in OWNER and owner_of(rows) != OWNER[name]: bad.append(("owner", name, owner_of(rows)))
@@ -334,6 +398,11 @@ EXPECTED = {
     "a resigned member is not re-seated on the old acceptance": False,
     "a proposal's emitter removed after the head it names still vouches (read at that head, no instant)": True,
     "an offer to a member already active needs no acceptance (a role change is no growth)": True,
+    "a community's admission stating role member on proposal and widening, as with no role": True,
+    "a community's widening stating role member over a proposal stating none": True,
+    "a community's proposal stating role member, its widening none": True,
+    "a family's admission stating role member on proposal and widening, as with no role": True,
+    "a community's widening stating role founder concludes nothing": False,
     "an owner with a user registration": True,
     "an owner with no registration": True,
     "an owner whose identity type is accord_holder only": True,
@@ -370,7 +439,8 @@ def case_expected(name):
 
 PLANTS = ("owner_founding_unread", "owner_voice_founding_read", "contested_decider_any_obj", "contested_decider_contested", "owner_registration_any_signer",
           "owner_withdrawal_any", "owner_room_key_unread", "owner_agent_room_key", "owner_seat_ends_unread", "contested_unread", "admission_unread", "proposal_names_nobody", "decline_unread", "withdrawn_unread", "expiry_unread",
-          "vouch_unread", "spent_unread", "owner_any_key")
+          "vouch_unread", "spent_unread", "owner_any_key", "member_role_blocks",
+          "expiry_beats_accept", "decline_not_terminal", "joined_unread", "withdraw_unread")
 
 
 def main():
@@ -400,7 +470,7 @@ def main():
         if got != want: bad.append(("rivals", name, got))
     print("RESULT: %s: %d histories, %d cases, %d of %d planted breaks caught"
           % ("ok" if not bad else "%d problems" % len(bad), n,
-             len(admission_cases()) + len(owner_cases()) + len(owner_room_cases()) + len(resignation_cases()) + len(RIVALS), caught, len(PLANTS)))
+             len(state_cases()) + len(admission_cases()) + len(owner_cases()) + len(owner_room_cases()) + len(resignation_cases()) + len(RIVALS), caught, len(PLANTS)))
     return 1 if bad else 0
 
 
@@ -437,7 +507,12 @@ def fixture(with_refs):
             if r["kind"] == "accept" and r.get("answers") is not None:
                 door.append({"case": name, "acceptance": r["id"], "signer": r["signer"],
                              "refusal": ST.widening_enabled(P, past, r["id"], r["signer"])})
-    return {"cases": out, "rivals": rivals, "door": door}
+    states = []
+    for name, rows, pid, now, tok, who in state_cases():
+        refs = {}
+        states.append({"name": name, "rows": with_refs(rows, refs), "refs": refs, "proposal": pid, "now": now,
+                       "state": tok, "id": who})
+    return {"cases": out, "rivals": rivals, "door": door, "states": states}
 
 
 if __name__ == "__main__":

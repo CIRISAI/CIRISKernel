@@ -1,5 +1,13 @@
 # Changelog — ciris-kernel
 
+## [0.6.8]
+
+Pins Constitution `v1.0-rc23-pre10` (dccf056). Does NOT read the charter `suites` member.
+
+- **Added: `seat::proposal_state(&concluded, &law, &spec, &proposal, now) -> ProposalState<R::Id>`**: where an invitation stands (CC 3.1.3.2 Admission). `Waits(id)` (the proposal is not held), `NotAProposal`, `Withdrawn` (its emitter's concluded withdrawal naming it), `Contested` (the invitee holds both an acceptance and a decline), `Declined` (terminal), `Joined(id)` (a concluded widening seats the invitee through it; the least id, a listing choice; a contested pair seats no one), `Accepted(id)`, `Expired` (`now >= expires`, or no end stated; `now` is the caller's instant, no clock here), `Pending`; tokens `waits`, `not_a_proposal`, `withdrawn`, `contested`, `declined`, `joined`, `accepted`, `expired`, `pending`. Precedence in that order: a terminal reply is read before time, a join is final, an acceptance is read before time. Server's pending, accepted, joined, declined, expired and withdrawn map one to one. It reads the replies, the withdrawal and the vouch through the helpers `admission` uses now (`reply_held`, `proposal_withdrawn`, `proposal_vouched`), one reading each. Model `proposal_state` in `seat.py`, cases and mutations (`expiry_beats_accept`, `decline_not_terminal`, `joined_unread`, `withdraw_unread`) in `check_admission.py`, fixture `admission.json` (`states`), `tests/admission.rs`, crate plants.
+- **Changed: `role: member` on a member-scope row is no role.** The seat rule read any stated role other than the three it knows as one that concludes nothing; Server's invite states `role: member`. The role equals the scope, so `seat::role_of` (the one reading of `SeatRow::role`, used at every read in the seat rule) gives `None` for it, on a proposal, an admission and the acceptance-to-widening role comparison alike. `founder` on a community still concludes nothing. Model `role_of` and mutation `member_role_blocks`.
+- **Docs:** ADOPTING no longer says families are not built (`seat::CommunityKind::Family`, `seat::kind_of`); a family's wire carries no `duty_holders` (CC 2.6.1.4, 3.3.4): the caller derives `duty_holders()` `founder` from `members[].role`; a section on `proposal_state` and the member-role rule. Vectors tool: a family's founding record states `members[].role` (`founder` or `member`) and no `duty_holders`; a founder's resignation row carries its group's placement as every membership row does.
+
 ## [0.6.7]
 
 Pins Constitution `v1.0-rc23-pre10` (dccf056). Does NOT read the charter `suites` member.

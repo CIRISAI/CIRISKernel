@@ -691,9 +691,9 @@ plant 'a stalled infrastructure room admits and removes' src/seat.rs '&& mem.len
 # retired: "an infrastructure room's N caps nothing" (the cap is gone: founder seats come by amendment)
 plant 'a new founder need not sign its amendment'       src/seat.rs '            if !new.iter().all(|k| v.contains(*k)) {' '            if false {'
 # retired: 'a recovery widening counted as a widening' (no founder widening concludes now: dead)
-plant "an admission's role unread"                        src/seat.rs '            o.role().filter(|x| (x.as_ref() == "founder" || x.as_ref() == OFFICER) && o.conf() == Some(Conf::Group))' '            o.role().filter(|_| false)'
-plant 'a role read on an own offer'                      src/seat.rs '            o.role().filter(|x| (x.as_ref() == "founder" || x.as_ref() == OFFICER) && o.conf() == Some(Conf::Group))' '            o.role().filter(|x| x.as_ref() == "founder" || x.as_ref() == OFFICER)'
-plant 'a role read outside a family'                     src/seat.rs '                if r.role().is_some()
+plant "an admission's role unread"                        src/seat.rs '            role_of(o).filter(|x| (x.as_ref() == "founder" || x.as_ref() == OFFICER) && o.conf() == Some(Conf::Group))' '            role_of(o).filter(|_| false)'
+plant 'a role read on an own offer'                      src/seat.rs '            role_of(o).filter(|x| (x.as_ref() == "founder" || x.as_ref() == OFFICER) && o.conf() == Some(Conf::Group))' '            role_of(o).filter(|x| x.as_ref() == "founder" || x.as_ref() == OFFICER)'
+plant 'a role read outside a family'                     src/seat.rs '                if role_of(r).is_some()
                     && !matches!(' '                if false
                     && !matches!('
 plant 'an own offer of an infrastructure founder seat'   src/seat.rs '                    if r.scope().is_some_and(|s| s.as_ref() == "founder")
@@ -1404,7 +1404,7 @@ plant "a spent acceptance admits again" src/seat.rs '&& q.names().contains(a.id(
     if spent {'
 plant "a proposal's emitter is not asked to be a member" src/seat.rs '    if !vouched {' '    if false {'
 plant "a proposal naming nobody admits" src/seat.rs 'if pr.to() != core::slice::from_ref(k) {' 'if pr.to().iter().any(|x| x != k) {'
-plant "a decline of the proposal is unread" src/seat.rs 'if replied(SeatKind::Decline) {' 'if false {'
+plant "a decline of the proposal is unread" src/seat.rs 'if reply_held(g, rows, k, pid, SeatKind::Decline) {' 'if false {'
 plant "a withdrawn proposal still admits" src/seat.rs 'q.seat_kind() == SeatKind::Withdraw && q.target() == Some(pid) && q.signer() == pr.signer()' 'false'
 plant "the owner reading ignores person-ness" src/seat.rs 'or_insert_with(|| self.owner_qualifies(&r.k))' 'or_insert_with(|| true)'
 plant "the owner reading is not gated by the registration held in the set" src/seat.rs '    if owner_is_person(law, rows, owner) {
@@ -1418,6 +1418,14 @@ plant "k06-owner-person: the founding of a person's self roster is no owner regi
 plant "k06-owner-person: a voice founding read as a user registration" src/seat.rs '                    && q.scope().is_some_and(|s| s.as_ref() == "self")
                     && self_founding(law, q))' '                    && self_founding(law, q))'
 plant "an agent's room key owns" src/seat.rs '    if registered_agents(law, rows.iter().copied()).contains(owner) {' '    if false {'
+# `role: member` on a member-scope row is no role (kernel 0.6.8, K3; check_admission.py's member_role_blocks)
+plant "role member on a member admission read as a role" src/seat.rs 'r.role().filter(|x| !(x.as_ref() == "member" && r.scope().is_some_and(|s| s.as_ref() == "member")))' 'r.role()'
+# a proposal's state (kernel 0.6.8, K4; check_admission.py's state_cases and mutations)
+plant "proposal_state: a decline is not terminal" src/seat.rs '    if declined {
+        return ProposalState::Declined;' '    if false {
+        return ProposalState::Declined;'
+plant "proposal_state: a withdrawal of the proposal unread" src/seat.rs '    if proposal_withdrawn(g, rows, proposal, pr) {' '    if false {'
+plant "proposal_state: a proposal past its end is not expired" src/seat.rs '    if pr.expires().is_none_or(|e| now >= e) {' '    if pr.expires().is_none_or(|e| now > e) {'
 plant "an ended room key owns" src/seat.rs 'voice_holds(&obj, sc.as_ref(), owner)' '{ let _ = (&voice_holds, sc); g.to().contains(owner) }'
 plant "a room key owns by no voice seat (the room-key reading dropped)" src/seat.rs '            && kind_of(law, get, &obj) == Some(CommunityKind::Voice)' '            && kind_of(law, get, &obj) != Some(CommunityKind::Voice)'
 plant "the agent duty seat's owner need not be a person" src/seat.rs 'if sc.s() == "owner" && owner_qualifies_in(law, &all_rows, &get_row, &voice_holds, k2) {' 'if sc.s() == "owner" && (true || owner_qualifies_in(law, &all_rows, &get_row, &voice_holds, k2)) {'

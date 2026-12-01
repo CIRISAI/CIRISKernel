@@ -172,6 +172,15 @@ DUTY_POLICY = {"duty_confer": "confer", "duty_withdraw": "withdraw"}
 MUT = set()       # named mutations, switched on by a check (formal/causal_kernel/check_rosters.py, the key instance)
 
 
+def role_of(r):
+    """The role a row states, as the seat rule reads it: the ONE reading of `role` (rust `role_of`). `role: member` on
+    a row of scope `member` is no role (the role equals the scope; Server's invite states it). MUTATION
+    member_role_blocks: it is a role (the reading before 0.6.8, which concludes nothing)."""
+    w = r.get("role")
+    if w == "member" and r.get("scope") == "member" and "member_role_blocks" not in MUT: return None
+    return w
+
+
 def policy_table(path=None):
     """policy row -> a predicate met(yes, n), from the enact rule of manifests/governance_policy.json."""
     path = path or os.path.join(ROOT, "data", "governance_policy.json")
@@ -766,8 +775,8 @@ def deciding_growth(S, q, o, void=frozenset()):
         return by.get(c.get("of")) if c["kind"] == "accept" else c
     def seats_body(x):
         if x is None or x.get("scope") == "record": return False      # (an end is no growth: growth_of)
-        if body == OFFICER: return x.get("role") == OFFICER or x.get("scope") == OFFICER
-        if body == "founder": return x.get("role") == "founder" or x.get("scope") == "founder"
+        if body == OFFICER: return role_of(x) == OFFICER or x.get("scope") == OFFICER
+        if body == "founder": return role_of(x) == "founder" or x.get("scope") == "founder"
         return cls(x.get("scope")) == cls(body)
     own = lambda x: signers(x) - frozenset(x.get("to", ()))           # its deciding voices: not the seated keys' own yes
     # one batch: the same deciding voices' duty conferrals (causally one row at that head, which those voices could
@@ -847,7 +856,7 @@ def affiliation_act(u, by):
     if "countersign_against_member_only" in MUT: return against_member(u, by)
     if family(u) in LONE_ACTS: return True
     if u["kind"] not in ("offer", "unseat") or u.get("conf") != "group": return False
-    return not (u["kind"] == "offer" and u.get("scope") == "member" and u.get("role") != OFFICER)   # an admission
+    return not (u["kind"] == "offer" and u.get("scope") == "member" and role_of(u) != OFFICER)   # an admission
 
 
 def act_obj(u):
@@ -1366,9 +1375,9 @@ def in_force(r, by):
             if ok is None: return REFUSED
         # `role: founder` is read on a family's admission of the member seat and on an infrastructure community's
         # founders' amendment, and nowhere else
-        if r.get("role") is not None and not ((a[2] == "family" and r.get("scope") == "member" and r["role"] == "founder") or (
+        if role_of(r) is not None and not ((a[2] == "family" and r.get("scope") == "member" and role_of(r) == "founder") or (
                 a[2] == "infrastructure" and r.get("scope") == "record") or (
-                a[2] == "affiliation" and r.get("scope") == "member" and r["role"] == OFFICER)) and "role_on_own_offer" not in MUT:
+                a[2] == "affiliation" and r.get("scope") == "member" and role_of(r) == OFFICER)) and "role_on_own_offer" not in MUT:
             return REFUSED
         # an entrenched record (`consensus_protocol_entrenched`): a change of its protocol, or of the flag itself,
         # concludes nothing (F5); every other amendment concludes under the protocol
@@ -1685,13 +1694,13 @@ def seat_scopes(o, k):
         # an admission carrying `role: founder` (a family's one-row founder admission) seats the founder role too
         # (only on a counted row: an own or uncounted offer's role seats nothing, MUTATION role_on_own_offer)
         counted = o.get("conf") == "group" or "role_on_own_offer" in MUT
-        if o.get("role") == "founder" and o["scope"] == "member" and counted and "role_unread" not in MUT:
+        if role_of(o) == "founder" and o["scope"] == "member" and counted and "role_unread" not in MUT:
             return ("member", "founder")
         # an affiliation's appointment carrying `role: officer` seats the officer role too (CC 4.4.3.12)
-        if o.get("role") == OFFICER and o["scope"] == "member" and counted and "role_unread" not in MUT:
+        if role_of(o) == OFFICER and o["scope"] == "member" and counted and "role_unread" not in MUT:
             return ("member", OFFICER)
         # a founders' amendment of an infrastructure record seats its keys as founders (CC 3.1.3.2)
-        if o.get("role") == "founder" and o["scope"] == "record" and counted: return ("founder",)
+        if role_of(o) == "founder" and o["scope"] == "record" and counted: return ("founder",)
         return (o["scope"],)
     # a founding row seats by the signatures on it, with or without a map (CC 3.1.3.2: a listed key that did not sign
     # is `membership_founding_member_unsigned`; it joins by an ordinary admission)
@@ -3204,7 +3213,7 @@ class Seats:
         # side of it wait at their common members (MUTATION regime_protocol_only: only the protocol splits regimes)
         # (a founders' amendment of an infrastructure record, scope `record` with role founder, is such a seating too)
         founders = lambda t: "regime_protocol_only" not in MUT and t["kind"] in ("offer", "unseat") and (
-            t.get("scope") == "founder" or (t.get("scope") == "record" and t.get("role") == "founder" and t.get("to")))
+            t.get("scope") == "founder" or (t.get("scope") == "record" and role_of(t) == "founder" and t.get("to")))
         regime = lambda t, sub: (regime_of(t, {q["id"]: q for q in sub if q["id"] != t["id"] or own(t)}),
                                  t["id"] if founders(t) else None)
         if len({regime(t, sub) for t, sub, _, _ in lines}) > 1 \
@@ -4234,7 +4243,7 @@ def held_pairs(S):
     of that room naming both. (a, b, the keys the two seat, the room)."""
     vs = [q for q in S.Cs if q["kind"] == "offer" and q.get("conf") == "group" and q.get("scope") == "record"
           and q.get("obj") is not None]
-    seating = [q for q in vs if q.get("role") == "founder" and q.get("to")]
+    seating = [q for q in vs if role_of(q) == "founder" and q.get("to")]
     if len(seating) < 2: return frozenset()
     past = lambda a, b: a in S.anc.get(b, ())
     return frozenset((a["id"], b["id"], frozenset(a["to"]) | frozenset(b["to"]), a["obj"])
@@ -5396,7 +5405,7 @@ def _count_under(r, P, past, by, table=None):
         # common to the two (the founders at its heads) and signed by every key the two seated
         versions = [q for q in P if q["kind"] == "offer" and q.get("conf") == "group" and q.get("obj") == r["obj"]
                     and q.get("scope") == "record"]
-        seating = [q for q in versions if q.get("role") == "founder" and q.get("to")]
+        seating = [q for q in versions if role_of(q) == "founder" and q.get("to")]
         pairs = [(a, b) for i, a in enumerate(seating) for b in seating[i + 1:]
                  if not past(a["id"], b["id"]) and not past(b["id"], a["id"])
                  and not any(past(a["id"], q["id"]) and past(b["id"], q["id"]) for q in versions)]
@@ -5670,6 +5679,15 @@ def emitter_active(k, P, past, obj, head, body):
     return k in m or bool(persons_of(frozenset((k,)), m, P, obj))
 
 
+def proposal_vouched(pr, P, past, obj):
+    """The vouch (rust `proposal_vouched`): the proposal's emitter an active member at the head it names (Q11: that head,
+    no instant), or a founder where the group counts its founders (MUTATION vouch_unread)."""
+    if "vouch_unread" in MUT: return True
+    sub = [q for q in P if past(q["id"], pr["id"])]
+    body = counted_body(pr, {q["id"]: q for q in sub})
+    return body is not None and emitter_active(pr["signer"], sub, past, obj, pr.get("head", ()), body)
+
+
 def admission(r, P, past, k, a):
     """Why acceptance `a` of key `k` does not admit it through widening `r` (None: it does), a token of the text's:
     `membership_*`. r None: the door's question (widening_enabled): no widening to read the role or instant of."""
@@ -5681,7 +5699,7 @@ def admission(r, P, past, k, a):
     obj = pr.get("obj")
     if pr["kind"] != "proposal" or obj is None: return "membership_proposal_unresolved"
     if tuple(pr.get("to", ())) != (k,) and "proposal_names_nobody" not in MUT: return "membership_acceptance_mismatch"
-    if r is not None and (r.get("obj") != obj or (r.get("role") is not None and r.get("role") != pr.get("role"))):
+    if r is not None and (r.get("obj") != obj or (role_of(r) is not None and role_of(r) != role_of(pr))):
         return "membership_acceptance_mismatch"
     if any(q["kind"] == "decline" and q["signer"] == k and q.get("answers") == pid for q in P) \
             and "decline_unread" not in MUT:
@@ -5695,11 +5713,7 @@ def admission(r, P, past, k, a):
         return "membership_proposal_expired"
     # the vouch: the emitter an active member at the head the proposal names (Q11: that head, no instant), or a founder
     # where the group counts its founders
-    sub = [q for q in P if past(q["id"], pid)]
-    body = counted_body(pr, {q["id"]: q for q in sub}) if "vouch_unread" not in MUT else "member"
-    if body is None: return "membership_proposal_unresolved"
-    if "vouch_unread" not in MUT and not emitter_active(pr["signer"], sub, past, obj, pr.get("head", ()), body):
-        return "membership_proposal_unresolved"
+    if not proposal_vouched(pr, P, past, obj): return "membership_proposal_unresolved"
     # (5): unspent: no widening in the past already seated its key by it
     if "spent_unread" not in MUT and any(
             (r is None or q["id"] != r["id"]) and q["kind"] == "offer" and q.get("conf") == "group"
@@ -5712,6 +5726,44 @@ def widening_enabled(P, past, acceptance, signer):
     """The door's question (rust `widening_enabled`): None, or the refusal token."""
     a = next((q for q in P if q["id"] == acceptance), None)
     return "membership_acceptance_unresolved" if a is None else admission(None, P, past, signer, a)
+
+
+def proposal_state(S, pid, now):
+    """Where invitation `pid` stands over the concluded state `S` (rust `proposal_state`), as (token, id): `waits` (the
+    row not held, id its own), `not_a_proposal`, `withdrawn`, `contested`, `declined`, `joined` (id the least widening),
+    `accepted` (id the least admitting acceptance), `expired`, `pending`. Precedence in that order (waits and
+    not_a_proposal first, then withdrawn, the replies, joined, accepted, expired, pending). `now` is the caller's
+    instant: expired is `now >= expires_at`, or no end stated. MUTATIONS expiry_beats_accept (time read before the
+    acceptance and the join), decline_not_terminal (a decline read as no reply), joined_unread, withdraw_unread."""
+    P = list(S.Cs)
+    past = lambda a, b: a in S.anc.get(b, ())
+    by = {q["id"]: q for q in P}
+    pr = by.get(pid)
+    if pr is None: return ("waits", pid)
+    obj, to = pr.get("obj"), tuple(pr.get("to", ()))
+    if pr["kind"] != "proposal" or obj is None or len(to) != 1: return ("not_a_proposal", None)
+    k = to[0]
+    if not proposal_vouched(pr, P, past, obj): return ("not_a_proposal", None)
+    if "withdraw_unread" not in MUT and any(
+            q["kind"] == "withdraw" and q.get("target") == pid and q["signer"] == pr["signer"] for q in P):
+        return ("withdrawn", None)
+    reply = lambda kind: any(q["kind"] == kind and q["signer"] == k and q.get("answers") == pid for q in P)
+    accepted = reply("accept")
+    declined = reply("decline") and "decline_not_terminal" not in MUT
+    if accepted and declined: return ("contested", None)
+    if declined: return ("declined", None)
+    accs = [q for q in P if q["kind"] == "accept" and q["signer"] == k and q.get("answers") == pid]
+    e = pr.get("expires_at")
+    expired = e is None or now >= e
+    if "expiry_beats_accept" in MUT and expired: return ("expired", None)
+    pairs = Seats(S).contested
+    cited = sorted(q["id"] for q in P if q["kind"] == "offer" and q.get("conf") == "group" and q.get("obj") == obj
+                   and q.get("scope") in ("member", "agent") and k in q.get("to", ())
+                   and any(a["id"] in q["names"] for a in accs) and not any(q["id"] in pr_ for pr_ in pairs))
+    if cited and "joined_unread" not in MUT: return ("joined", cited[0])
+    ok = sorted(a["id"] for a in accs if admission(None, P, past, k, a) in (None, "membership_acceptance_unresolved"))
+    if ok: return ("accepted", ok[0])
+    return ("expired", None) if expired else ("pending", None)
 
 
 def admission_stands(r, P, past, by):

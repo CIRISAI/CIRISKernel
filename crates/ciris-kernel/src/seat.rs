@@ -1398,9 +1398,9 @@ fn policy_in_force<'a, R: SeatRow, S: CutSpec<R>>(
                 }
                 // `role: founder` is read on a family's admission of the member seat and on an infrastructure
                 // community's founders' amendment, and nowhere else
-                if r.role().is_some()
+                if role_of(r).is_some()
                     && !matches!(
-                        (kind, r.scope().map(|s| s.as_ref()), r.role().map(|x| x.as_ref())),
+                        (kind, r.scope().map(|s| s.as_ref()), role_of(r).map(|x| x.as_ref())),
                         (CommunityKind::Family, Some("member"), Some("founder"))
                             | (CommunityKind::Infrastructure, Some("record"), _)
                             | (CommunityKind::Affiliation, Some("member"), Some(OFFICER))
@@ -2029,7 +2029,7 @@ fn affiliation_act<'r, R: SeatRow + 'r>(law: &SeatLaw, get: &dyn Fn(&R::Id) -> O
     }
     let admission = k == SeatKind::Offer
         && r.scope().is_some_and(|s| s.as_ref() == "member")
-        && r.role().is_none_or(|x| x.as_ref() != OFFICER);
+        && role_of(r).is_none_or(|x| x.as_ref() != OFFICER);
     !admission
 }
 
@@ -2046,6 +2046,13 @@ pub(crate) fn body_change<R: SeatRow>(q: &R, o: &ObjOf<R>) -> bool {
         Some(Conf::Own) | Some(Conf::Seat) => q.scope().is_none_or(|s| !roster_word(s.as_ref())),
         _ => false,
     }
+}
+
+/// The role a row states, as the seat rule reads it: the ONE reading of [`SeatRow::role`]. `role: member` on a row of
+/// scope `member` is no role (the role equals the scope: Server's invite states it), so it reads as `None`, on a
+/// proposal, an acceptance's widening and every other row alike. Any other stated role is read as stated.
+pub(crate) fn role_of<R: SeatRow>(r: &R) -> Option<&R::Word> {
+    r.role().filter(|x| !(x.as_ref() == "member" && r.scope().is_some_and(|s| s.as_ref() == "member")))
 }
 
 /// The standing a seat of scope `sc` over `o` gives: `duty` for any duty (a holder of any one duty is a duty holder),
@@ -2198,7 +2205,7 @@ pub(crate) fn deciding_growth<R: SeatRow>(
         if sc == Some("record") {
             return false;
         }
-        let role = x.role().map(|w| w.as_ref());
+        let role = role_of(x).map(|w| w.as_ref());
         match body {
             OFFICER => role == Some(OFFICER) || sc == Some(OFFICER),
             "founder" => role == Some("founder") || sc == Some("founder"),
@@ -3016,7 +3023,7 @@ fn seat_scopes<'a, R: SeatRow>(o: &'a R, k: &R::Key, signed: bool) -> Vec<Sc<'a,
         // founders' amendment of an infrastructure record (scope `record`) seats its keys as founders
         // (only on a counted row: an own or uncounted offer's role seats nothing)
         if let Some(role) =
-            o.role().filter(|x| (x.as_ref() == "founder" || x.as_ref() == OFFICER) && o.conf() == Some(Conf::Group))
+            role_of(o).filter(|x| (x.as_ref() == "founder" || x.as_ref() == OFFICER) && o.conf() == Some(Conf::Group))
         {
             match own.as_ref() {
                 "member" => return alloc::vec![Sc::Row(own), Sc::Row(role)],
@@ -4527,7 +4534,7 @@ impl<'c, 'a, R: SeatRow, S: CutSpec<R>> Seats<'c, 'a, R, S> {
             matches!(r.seat_kind(), SeatKind::Offer | SeatKind::Unseat)
                 && (r.scope().is_some_and(|s| s.as_ref() == "founder")
                     || (r.scope().is_some_and(|s| s.as_ref() == "record")
-                        && r.role().is_some_and(|x| x.as_ref() == "founder")
+                        && role_of(r).is_some_and(|x| x.as_ref() == "founder")
                         && !r.to().is_empty()))
         };
         let regimes: BTreeSet<(Option<&R::Word>, Option<usize>)> = tp
@@ -6691,7 +6698,7 @@ fn held_pairs<R: SeatRow>(c: &Concluded<'_, R>) -> Vec<HeldPair<R>> {
     let seating: Vec<usize> = vs
         .iter()
         .copied()
-        .filter(|&i| g.row(i).role().is_some_and(|x| x.as_ref() == "founder") && !g.row(i).to().is_empty())
+        .filter(|&i| role_of(g.row(i)).is_some_and(|x| x.as_ref() == "founder") && !g.row(i).to().is_empty())
         .collect();
     let mut out = Vec::new();
     for (n, &a) in seating.iter().enumerate() {
@@ -7732,6 +7739,44 @@ impl Refusal {
     }
 }
 
+/// Whether key `k` holds a reply of `kind` (an acceptance or a decline) to proposal `pid` among the concluded `rows`:
+/// the ONE reading of a reply, for [`admission`] and [`proposal_state`].
+fn reply_held<R: SeatRow>(g: &Graph<'_, R>, rows: &[usize], k: &R::Key, pid: &R::Id, kind: SeatKind) -> bool {
+    rows.iter().any(|&q| g.row(q).seat_kind() == kind && g.row(q).signer() == k && g.row(q).answers() == Some(pid))
+}
+
+/// Whether the proposal's emitter withdrew it (the ordinary `withdraws`: a concluded withdrawal naming it as target,
+/// signed by the proposal's own signer): the ONE reading, for [`admission`] and [`proposal_state`].
+fn proposal_withdrawn<R: SeatRow>(g: &Graph<'_, R>, rows: &[usize], pid: &R::Id, pr: &R) -> bool {
+    rows.iter().any(|&q| {
+        let q = g.row(q);
+        q.seat_kind() == SeatKind::Withdraw && q.target() == Some(pid) && q.signer() == pr.signer()
+    })
+}
+
+/// The vouch: the proposal `pr` (held at index `pi`) over group `obj` has its emitter an active member at the head it
+/// names (Q11: that head, no instant), or a founder where the group counts its founders ([`counted_body`]): the ONE
+/// reading, for [`admission`] and [`proposal_state`].
+fn proposal_vouched<R: SeatRow, S: CutSpec<R>>(
+    g: &Graph<'_, R>,
+    rows: &[usize],
+    law: &SeatLaw,
+    spec: &S,
+    pi: usize,
+    pr: &R,
+    obj: &ObjOf<R>,
+) -> bool {
+    let anc: Vec<usize> = in_past_of(g, rows.iter().copied(), pi);
+    let pp = Past::new(g, pi, &anc);
+    counted_body(&pp, law, spec, pr).is_some_and(|sc| {
+        let members = members_at(&pp, law, spec, obj, pr.head(), sc);
+        // a device key of a member's person emits for it: one voice per person, as every count
+        let rows: Vec<&R> = pp.rows().collect();
+        let emitter: BTreeSet<R::Key> = core::iter::once(pr.signer().clone()).collect();
+        members.contains(pr.signer()) || !persons_of(&rows, law, spec, &emitter, &members).is_empty()
+    })
+}
+
 /// CC 3.1.3.2 Admission (1) to (5), for key `k` and its acceptance `a`, over the concluded rows `rows` (indexes into
 /// `g`, ascending). `widening`: the widening that cites it, whose role, group and stated instant are read ((3) and (4):
 /// the widening is before the proposal's `expires_at`, both as the rows state them, never a clock); `None`: the door's
@@ -7758,21 +7803,15 @@ fn admission<R: SeatRow, S: CutSpec<R>>(
     if pr.to() != core::slice::from_ref(k) {
         return Err(Refusal::AcceptanceMismatch);
     }
-    if widening.is_some_and(|w| w.obj().as_ref() != Some(&obj) || (w.role().is_some() && w.role() != pr.role())) {
+    if widening.is_some_and(|w| w.obj().as_ref() != Some(&obj) || (role_of(w).is_some() && role_of(w) != role_of(pr))) {
         return Err(Refusal::AcceptanceMismatch);
     }
     // the key's replies to the proposal: a decline is terminal, and both replies are contested
-    let replied = |kind: SeatKind| {
-        rows.iter().any(|&q| g.row(q).seat_kind() == kind && g.row(q).signer() == k && g.row(q).answers() == Some(pid))
-    };
-    if replied(SeatKind::Decline) {
+    if reply_held(g, rows, k, pid, SeatKind::Decline) {
         return Err(Refusal::ReplyConflict);
     }
     // (2): not withdrawn by its emitter (the ordinary `withdraws`), and (3), (4): the widening before its end
-    if rows.iter().any(|&q| {
-        let q = g.row(q);
-        q.seat_kind() == SeatKind::Withdraw && q.target() == Some(pid) && q.signer() == pr.signer()
-    }) {
+    if proposal_withdrawn(g, rows, pid, pr) {
         return Err(Refusal::ProposalExpired);
     }
     match (pr.expires(), widening) {
@@ -7782,15 +7821,7 @@ fn admission<R: SeatRow, S: CutSpec<R>>(
     }
     // the vouch: its emitter an active member at the head it names (Q11: that head, no instant), or a founder where
     // the group counts its founders ([`counted_body`])
-    let anc: Vec<usize> = in_past_of(g, rows.iter().copied(), pi);
-    let pp = Past::new(g, pi, &anc);
-    let vouched = counted_body(&pp, law, spec, pr).is_some_and(|sc| {
-        let members = members_at(&pp, law, spec, &obj, pr.head(), sc);
-        // a device key of a member's person emits for it: one voice per person, as every count
-        let rows: Vec<&R> = pp.rows().collect();
-        let emitter: BTreeSet<R::Key> = core::iter::once(pr.signer().clone()).collect();
-        members.contains(pr.signer()) || !persons_of(&rows, law, spec, &emitter, &members).is_empty()
-    });
+    let vouched = proposal_vouched(g, rows, law, spec, pi, pr, &obj);
     if !vouched {
         return Err(Refusal::ProposalUnresolved);
     }
@@ -7824,6 +7855,147 @@ pub fn widening_enabled<R: SeatRow, S: CutSpec<R>>(
 ) -> Result<(), Refusal> {
     let Some(ai) = c.g.idx(acceptance).filter(|&i| c.concluded(i)) else { return Err(Refusal::AcceptanceUnresolved) };
     admission(&c.g, c.cs(), law, spec, signer, c.g.row(ai), None)
+}
+
+/// Where an invitation stands: [`proposal_state`]'s answer, one per state of Server's invitation (`pending`,
+/// `accepted`, `joined`, `declined`, `expired`, `withdrawn`; `contested` is shown as the text says: both replies held),
+/// and the two a reader of held rows can be told besides (`waits`: a row the answer depends on is not held;
+/// `not_a_proposal`).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum ProposalState<I> {
+    /// The proposal row is not held (or not concluded): retry when it is. Names the row waited for.
+    Waits(I),
+    /// The row is no admitted proposal: not a [`SeatKind::Proposal`], not naming one group and exactly one key, or
+    /// its emitter does not vouch (no active member at the head it names, [`Refusal::ProposalUnresolved`]).
+    NotAProposal,
+    /// The proposal's emitter withdrew it (a concluded [`SeatKind::Withdraw`] naming it as target, signed by its own
+    /// signer: the one reading [`widening_enabled`] has as `membership_proposal_expired`).
+    Withdrawn,
+    /// The invitee holds both an acceptance and a decline of it (`membership_reply_conflict` as the text says).
+    Contested,
+    /// The invitee's decline of it is held, with no acceptance: terminal (`membership_declined`).
+    Declined,
+    /// A concluded widening seats the invitee through this proposal: it cites an acceptance of the proposal, over the
+    /// proposal's group, and is not one of a contested pair. Several can stand (two acceptances of one proposal, each
+    /// spent by its own widening; a contest a deciding row ended): the id is the least, a listing choice, the state
+    /// the same whichever is named.
+    Joined(I),
+    /// The invitee's acceptance is held and admits ([`widening_enabled`]'s `Ok`: vouched, the proposal not withdrawn;
+    /// or spent only by a contested pair of widenings, which seat no one): no concluded widening yet.
+    /// Names the least such acceptance's id. Once accepted it is never `Expired`: the widening's own instant is read
+    /// against `expires_at` by the seat rule ([`Refusal::ProposalExpired`]).
+    Accepted(I),
+    /// No admitting acceptance is held and `now >= expires` (or the proposal states no end: `expires_at` is required,
+    /// and a proposal stating none is `membership_proposal_expired`).
+    Expired,
+    /// Otherwise: open, awaiting the invitee's reply.
+    Pending,
+}
+
+impl<I> ProposalState<I> {
+    /// The state's token: `waits`, `not_a_proposal`, `withdrawn`, `contested`, `declined`, `joined`, `accepted`,
+    /// `expired`, `pending`.
+    pub fn as_str(&self) -> &'static str {
+        match self {
+            ProposalState::Waits(_) => "waits",
+            ProposalState::NotAProposal => "not_a_proposal",
+            ProposalState::Withdrawn => "withdrawn",
+            ProposalState::Contested => "contested",
+            ProposalState::Declined => "declined",
+            ProposalState::Joined(_) => "joined",
+            ProposalState::Accepted(_) => "accepted",
+            ProposalState::Expired => "expired",
+            ProposalState::Pending => "pending",
+        }
+    }
+}
+
+/// Where the invitation `proposal` stands over the concluded rows `c` (an invitation's states, as Server shows them):
+/// the same admission machinery as [`widening_enabled`] (the same reply, withdrawal and vouch readings), read for the
+/// proposal rather than for one acceptance.
+///
+/// Precedence, first that holds: [`ProposalState::Waits`] / [`ProposalState::NotAProposal`] (nothing else is
+/// answerable of a row not held or no proposal), `Withdrawn` (the emitter ended the invitation: nothing the invitee
+/// does after or before reopens it), `Contested` (both replies held: neither is read), `Declined` (a terminal reply
+/// is read before time: an invitation declined after its end is declined), `Joined` (a join is final: it beats the
+/// acceptance it cites), `Accepted` (an acceptance is read before time: accepted, then past its end, is accepted),
+/// `Expired`, `Pending`. A withdrawn proposal that was joined first is `Withdrawn`: the withdrawal is the emitter's
+/// word on the invitation, not on the seat the widening already gave.
+///
+/// `now` is the CALLER's instant, in the unit [`SeatRow::expires`] states its end in (the crate holds no clock and
+/// never converts): `Expired` is `now >= expires` (the end itself is past, as a widening at the end is not before it).
+/// Monotone in the held rows for a fixed `now`, but `now` moving can move `Pending` to `Expired`: the answer is a
+/// reading AT `now`, never a fact the rows hold.
+pub fn proposal_state<R: SeatRow, S: CutSpec<R>>(
+    c: &Concluded<'_, R>,
+    law: &SeatLaw,
+    spec: &S,
+    proposal: &R::Id,
+    now: i64,
+) -> ProposalState<R::Id> {
+    let (g, rows) = (&c.g, c.cs());
+    let Some(pi) = g.idx(proposal).filter(|&i| c.concluded(i)) else { return ProposalState::Waits(proposal.clone()) };
+    let pr = g.row(pi);
+    let (Some(obj), [k]) = (pr.obj().filter(|_| pr.seat_kind() == SeatKind::Proposal), pr.to()) else {
+        return ProposalState::NotAProposal;
+    };
+    if !proposal_vouched(g, rows, law, spec, pi, pr, &obj) {
+        return ProposalState::NotAProposal;
+    }
+    if proposal_withdrawn(g, rows, proposal, pr) {
+        return ProposalState::Withdrawn;
+    }
+    let accepted = reply_held(g, rows, k, proposal, SeatKind::Accept);
+    let declined = reply_held(g, rows, k, proposal, SeatKind::Decline);
+    if accepted && declined {
+        return ProposalState::Contested;
+    }
+    if declined {
+        return ProposalState::Declined;
+    }
+    // the acceptances of this proposal that admit (the door's `Ok`), and the widenings that cite one and seat
+    let admitting: Vec<&R> = rows
+        .iter()
+        .map(|&q| g.row(q))
+        .filter(|a| {
+            a.seat_kind() == SeatKind::Accept
+                && a.signer() == k
+                && a.answers() == Some(proposal)
+                // spent (`AcceptanceUnresolved`) only by a widening of a contested pair: held and valid still
+                && matches!(admission(g, rows, law, spec, k, a, None), Ok(()) | Err(Refusal::AcceptanceUnresolved))
+        })
+        .collect();
+    let cites_any = |w: &R| {
+        w.seat_kind() == SeatKind::Offer
+            && w.conf() == Some(Conf::Group)
+            && w.obj().as_ref() == Some(&obj)
+            && w.scope().is_some_and(|s| s.as_ref() == "member" || s.as_ref() == AGENT)
+            && w.to().contains(k)
+            && rows.iter().map(|&q| g.row(q)).any(|a| {
+                a.seat_kind() == SeatKind::Accept
+                    && a.signer() == k
+                    && a.answers() == Some(proposal)
+                    && w.names().contains(a.id())
+            })
+    };
+    // a widening of a contested pair seats nobody
+    let contested = Seats::new(c, law, spec, None).contested().clone();
+    let joined = rows
+        .iter()
+        .map(|&q| g.row(q))
+        .filter(|w| cites_any(w) && !contested.iter().any(|(a, b)| a == w.id() || b == w.id()))
+        .map(|w| w.id())
+        .min();
+    if let Some(w) = joined {
+        return ProposalState::Joined(w.clone());
+    }
+    if let Some(a) = admitting.iter().map(|a| a.id()).min() {
+        return ProposalState::Accepted(a.clone());
+    }
+    if pr.expires().is_none_or(|e| now >= e) {
+        return ProposalState::Expired;
+    }
+    ProposalState::Pending
 }
 
 /// The seat rule's widening arm: counted offer `r` of the member or agent seat over a community or a family seats each
@@ -8659,7 +8831,7 @@ fn count_under<R: SeatRow, S: CutSpec<R>>(
         let seating: Vec<&R> = amends
             .iter()
             .copied()
-            .filter(|q| q.role().is_some_and(|x| x.as_ref() == "founder") && !q.to().is_empty())
+            .filter(|q| role_of(q).is_some_and(|x| x.as_ref() == "founder") && !q.to().is_empty())
             .collect();
         let mut pair_keys: BTreeSet<R::Key> = BTreeSet::new();
         for (i, a) in seating.iter().enumerate() {

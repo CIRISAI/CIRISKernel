@@ -242,7 +242,7 @@ room's whole named reply chain as ciphertext it cannot read; the tier gives it t
   and a say-majority there (which can include holders the honest line removed, plus one of its own signers turning)
   can decide it the other way, overturning the settled device."
 - A community's protocol is a word of the set under which no one voice decides (`seat::community_protocol`): not
-  `quorum:1/{n}`, not `founder_only` (a family's; families are not built), not a weighted record one of whose
+  `quorum:1/{n}`, not `founder_only` (a family's: `seat::CommunityKind::Family`, `seat::kind_of`), not a weighted record one of whose
   weights reaches its threshold. A change of its record states no policy and meets both the protocol in force and
   `default_standing`.
 - There is no open admission (Eric cut `open:self_admit` for 1.0): a public room is an ordinary invitation-only
@@ -250,7 +250,11 @@ room's whole named reply chain as ciphertext it cannot read; the tier gives it t
   `open:self_admit` names no protocol. A key's own signature on the row that seats it is its acceptance, never a
   voice of the count (CC 2.7.5).
 - A family: present its founding record with `group_kind()` `family`, its founders as the `duty_holders` entry
-  `founder` (no other entry: a duty map refuses the family), and its `consensus_protocol` (any of the set). Nothing
+  `founder` (no other entry: a duty map refuses the family), and its `consensus_protocol` (any of the set). The
+  WIRE carries no `duty_holders` on a family (CC 2.6.1.4: the map is on a community's founding record only; CC
+  3.3.4): its founders are the `members[]` entries whose `role` is `founder` (every other member's role is `member`;
+  a roster member's role is `founder` or `member`, absent never null). The caller DERIVES `SeatRow::duty_holders()` =
+  `[("founder", the members whose role is founder)]` from `members[].role`, and presents it so. Nothing
   signs as the family. Under `founder_only` state `counted()` `founder`; a promotion is an offer of scope `founder`
   the member accepts, a demotion an unseat of `founder`; a one-row admission with the role is an offer of `member`
   carrying `role()` `founder`. Present `protocol_entrenched()` and `dissolves()` where the
@@ -665,7 +669,9 @@ trusting an adapter.
 - A founder is whatever scope the caller seats it in. `members_at(.., scope)` answers for the scope asked.
 - `SeatRow::regime`: the protocol and policy in force at each counted act, on every counted act.
 
-**A community's founding and its duty seats**, for `seat::Seats` (unreleased; see the CHANGELOG).
+**A community's founding and its duty seats**, for `seat::Seats` (unreleased; see the CHANGELOG). This is a
+community's record: a family's wire carries no `duty_holders` (its founders are the `members[]` entries with `role`
+`founder`, presented as the one `founder` entry, above).
 - The founding record (CC 4.5.4): one Offer, `Conf::Own`, scope `member`, whose object is its own id, `to` the
   listed members, each a cosigner (the signer one of them), and `SeatRow::duty_holders` the record's
   `duty_holders` map: per duty, the members who hold it. It seats each listed member who signed it in
@@ -1546,3 +1552,26 @@ ids]))`. A store reads nothing through the reference while it is `Rivals`; a ref
   stands while any one of its signer's standings does.
 - A `Root::pinned` over a partly contested chain answers what stood before the contest (the latest re-bind every
   in-play re-bind has in its past), else `Pin::Cited`; several unordered candidates give `Pin::Cited` (FAIL-CLOSED).
+
+### A proposal's state, and `role: member` (persist, 0.6.8)
+
+- `seat::proposal_state(&concluded, &law, &spec, &proposal_id, now)` answers where an invitation stands, for a
+  list of invitations: `ProposalState::{Waits(id), NotAProposal, Withdrawn, Contested, Declined, Joined(id),
+  Accepted(id), Expired, Pending}`, `as_str()` `waits`, `not_a_proposal`, `withdrawn`, `contested`, `declined`,
+  `joined`, `accepted`, `expired`, `pending`. Server's states map one to one (pending, accepted, joined, declined,
+  expired, withdrawn; `contested` is shown as the text says: both replies held). Present the rows as for
+  `widening_enabled` (above); the answer reads the same replies, withdrawal and vouch.
+- `now` is YOUR instant, in the unit of `expires()` (the crate has no clock): `Expired` is `now >= expires`, or a
+  proposal that states no end. The answer is a reading AT `now`: the same rows can answer `pending` and later
+  `expired`. Precedence: waits and not_a_proposal, withdrawn, contested, declined, joined, accepted, expired,
+  pending: a terminal reply is read before time (declined after its end is declined), a join is final, an
+  acceptance is read before time (accepted, then past its end, is accepted).
+- A withdrawal of a proposal is the ordinary one: a concluded `SeatKind::Withdraw` with `target()` the proposal,
+  signed by the proposal's own signer (what `widening_enabled` reads as `membership_proposal_expired`). The crate
+  has no other reading of ending a proposal; a withdrawal by anyone else is none.
+- `Joined(id)` names the least concluded widening that cites an acceptance of the proposal, a listing choice. A
+  widening of a contested pair seats no one and is not read as a join (`Accepted` then). A proposal whose emitter is
+  no active member at the head it names is `NotAProposal`.
+- `role: member` on a row of scope `member` is no role: the role equals the scope (Server's invite states it), so
+  the seat rule reads it as none on a proposal, an admission, and the acceptance-to-widening comparison alike. Any
+  other role is read as stated (`founder` on a community still concludes nothing).

@@ -6,7 +6,7 @@
 
 mod common;
 use ciris_kernel::layers::{conclude, kept};
-use ciris_kernel::seat::{group_of, seat_rule, widening_enabled, Obj, Rivals, Seats};
+use ciris_kernel::seat::{group_of, proposal_state, seat_rule, widening_enabled, Obj, ProposalState, Rivals, Seats};
 use common::{fixture, law_of, report, rows_with_refs, sorted_ids, DictCut, J};
 use std::collections::BTreeMap;
 
@@ -95,5 +95,31 @@ fn admission_replay() {
         }
     }
     report("admission, the owner a person, a resignation's target, two key records (check_admission.py)", cases, bad);
+    assert_eq!(bad, 0);
+}
+
+/// An invitation's state ([`proposal_state`]), replayed from `check_admission.py` (fixture `admission.json`, `states`):
+/// the token and the id it names, over the rows held and the caller's `now`.
+#[test]
+fn proposal_state_replay() {
+    let fx = fixture("admission.json");
+    let law = law_of(fixture("seat.json").at("law"));
+    let (mut cases, mut bad) = (0, 0);
+    for c in fx.at("states").arr() {
+        let name = c.at("name").s();
+        let rows = rows_with_refs(c.at("rows").arr(), &refs_of(c));
+        let cc = conclude(kept(&rows, |_| true), |p| seat_rule(p, &law, &DictCut, &|_| true), None);
+        let got = proposal_state(&cc, &law, &DictCut, &c.at("proposal").s().to_string(), c.at("now").i());
+        let id = match &got {
+            ProposalState::Waits(i) | ProposalState::Joined(i) | ProposalState::Accepted(i) => Some(i.clone()),
+            _ => None,
+        };
+        cases += 1;
+        if got.as_str() != c.at("state").s() || id != c.at("id").opt_s() {
+            bad += 1;
+            eprintln!("{name}: the state is {} {id:?}", got.as_str());
+        }
+    }
+    report("an invitation's state (check_admission.py, proposal_state)", cases, bad);
     assert_eq!(bad, 0);
 }
