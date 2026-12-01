@@ -10,6 +10,13 @@ A withdrawal `w` of a target `t`, over the caller's readings (`W`, a dict; every
                   scope `consent_revocation` (rule 3; Q4: the row stands for "established out of band")
     delegates     {(from, signer): delegation id}: the live `delegates_to` from `from` to the signer, scope
                   `consent_revocation` (rule 4; Q1)
+    recoveries    {(from, signer): delegation id}: AGAINST A LIVE OWNER-BINDING (`owner_binding` on the target) the
+                  rule-4 path TEXT + as shipped (CC 3.2 owner-binding recovery; persist v61 ownership_reclaim.rs): a live
+                  `delegates_to` of scope `owner_binding_recovery` PLUS a `wa_adjudication_ref` to a concluded WA
+                  finding. The caller reads both; absent, nothing (fail closed). Beside the ordinary rule 4, which stays
+                  scope `consent_revocation`
+    bindings      {key: hash}: `identity:canonical_binding` rows. A binding admits NOTHING (CC 3.3.14, CC 2.3.2.2: "not an
+                  admission rule"; persist shipped it as rule-2 authority, the text wins): read only by `competing`
     competing     hashes with two `identity:canonical_binding` rows by different keys held: a proxy for one is
                   suspended (CC 3.3.14; Q3, pending the Constitution's ruling: the fail-closed default)
     kept          ids of targets on the kept list (it bars rules 2 to 4 and a delegate of a party under 2 or 3, never
@@ -50,6 +57,8 @@ Planted breaks (MUT), each must change a case of check_withdraws.py:
     wait_unread            a delegation the past cannot place is read as not live (no wait)
     rule_highest           the highest admitting rule is recorded, not the lowest
     takedown_unforced      every held takedown notice of the row is a takedown, in force or not
+    binding_admits         a canonical_binding admits as rule 2 (the shipped reading; the text says it admits nothing)
+    recovery_unscoped      the owner-binding recovery path is read for any target, not only an owner-binding
     delegate_of_stranger   a delegate of any key is admitted, not only of the author or a named party
 """
 import os
@@ -63,8 +72,9 @@ MUT = set()
 NOT_ADMITTED = "federation_withdraws_not_admitted"
 
 
-def row(id, signer, subjects=(), cosigned=False, quorum=False):
-    return {"id": id, "signer": signer, "subjects": tuple(subjects), "cosigned": cosigned, "quorum": quorum}
+def row(id, signer, subjects=(), cosigned=False, quorum=False, owner_binding=False):
+    return {"id": id, "signer": signer, "subjects": tuple(subjects), "cosigned": cosigned, "quorum": quorum,
+            "owner_binding": owner_binding}
 
 
 def _person(W, k):
@@ -105,6 +115,8 @@ def admits(w, t, W):
         rules.append(1)
     if "content_owner_arm" in MUT and (W.get("owners") or {}).get(t["signer"]) == s:
         rules.append(1)
+    if "binding_admits" in MUT and any((W.get("bindings") or {}).get(s) == n for n in t["subjects"]):
+        rules.append(2)
     # rule 2
     if not_affiliation(W, s) or "affiliation_read" in MUT:
         if any(n == s or same_person(W, n, s) for n in t["subjects"]):
@@ -139,6 +151,13 @@ def admits(w, t, W):
     if "delegate_unread" not in MUT:
         if live((W.get("delegates") or {}).get((t["signer"], s))):
             rules.append(4)
+        if t["owner_binding"] or "recovery_unscoped" in MUT:
+            for frm in (t["signer"],) + tuple(n for n in t["subjects"] if not_affiliation(W, n)):
+                if live((W.get("recoveries") or {}).get((frm, s))):
+                    if kept and frm != t["signer"]:
+                        barred = True
+                    else:
+                        rules.append(4)
         for n in t["subjects"]:
             if not_affiliation(W, n) and live((W.get("delegates") or {}).get((n, s))):
                 if kept and "kept_unbinds_delegate" not in MUT:

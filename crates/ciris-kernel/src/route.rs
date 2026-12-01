@@ -306,6 +306,7 @@ pub fn in_force<R: RouteRow, P: Past<R::Id>>(
         same_author: &same,
         proxy_live: &no_row,
         delegate_live: &no_row,
+        owner_recovery: &no_row,
         competing: &no_key,
         kept: &no_id,
     };

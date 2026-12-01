@@ -31,6 +31,15 @@
 //! **Q2**, pending: no owner arm for a content row; consent keeps its own (ruled A3 for consent) and adds it on top
 //! of [`admits`], where the owner is a person's and the grant is the owner's key reading.
 //!
+//! **Owner-binding recovery** (TEXT + as shipped, CC 3.2; persist v61 `ownership_reclaim.rs`): against a live
+//! owner-binding ([`WithdrawRow::owner_binding`]), rule 4 also admits a delegate whose `delegates_to` bears scope
+//! `owner_binding_recovery` plus a `wa_adjudication_ref` to a concluded WA finding ([`Parties::owner_recovery`]).
+//! The ordinary rule 4 (scope `consent_revocation`) stands beside it; nothing presented, nothing admitted.
+//!
+//! **A canonical binding admits nothing** (CC 3.3.14, CC 2.3.2.2: "not an admission rule"). Persist shipped
+//! `identity:canonical_binding` as direct rule-2 authority; the text wins. No path here admits by a binding: rule 3
+//! admits by the proxy's `delegates_to`, and bindings are read only by [`Parties::competing`], to suspend it.
+//!
 //! **Waiting.** A delegation row that the past cannot place relative to `w` makes the answer [`Refusal::Wait`] with
 //! the row to fetch, where no rule admits; a rule that admits wins over a wait. [`Refusal::NotAdmitted`] is the
 //! Constitution's `federation_withdraws_not_admitted`.
@@ -40,9 +49,11 @@
 //!
 //! **What the signer keeps (Q5).** A named party's withdrawal takes the row out of every audience, but the signer
 //! MAY keep the withdrawn row and its `withdraws` together at `cohort_scope` `self`, and so may a named party that
-//! held it. So a host's byte cut on a withdrawal must not reach that self-kept copy: the cut is of the row's served
-//! audience copies, and the copy at scope `self` is the signer's own, served to nobody and counted toward no score,
-//! standing or grant. A takedown is different: a moderator never `withdraws` a member's content (the member's words
+//! held it. A host's byte cut on a withdrawal (a node's own storage choice) NEVER reaches that self-kept copy: the cut
+//! is of the row's served audience copies, and the copy at scope `self` is the signer's own, served to nobody and
+//! counted toward no score, standing or grant. A deletion DUTY does reach it: the keep "gives way to every duty to
+//! delete" (CC 2.4.1.1, "What the signer keeps"): a committed deletion window (D1), a decay protocol, or a legal duty.
+//! A takedown is different: a moderator never `withdraws` a member's content (the member's words
 //! are theirs to take back), it issues a `takedown_notice` (CC 4.5.3, CC 4.5.5), which is a tombstone, and a
 //! tombstone cuts bytes. [`taken_down`] reads which takedown notices are in force against a content row, by
 //! [`crate::seat::act_in_force`]; the host's byte cut follows the takedown, not the withdrawal.
@@ -85,6 +96,12 @@ pub trait WithdrawRow {
     fn quorum(&self) -> bool {
         false
     }
+    /// On a target: it is a live owner-binding (CC 3.2), the row rule 4's recovery path reaches
+    /// ([`Parties::owner_recovery`]).
+    /// `false` where the caller does not say.
+    fn owner_binding(&self) -> bool {
+        false
+    }
 }
 
 /// Who the parties of a withdrawal are: the caller's readings, over `w`'s past.
@@ -105,6 +122,13 @@ pub struct Parties<'a, K, I> {
     /// Rule 4: `delegate_live(from, signer)` is the live `delegates_to` row from `from` (the author, or a named
     /// party) to the signer bearing scope `consent_revocation` (Q1); `None` for none.
     pub delegate_live: &'a dyn Fn(&K, &K) -> Option<I>,
+    /// Rule 4 against a live owner-binding, **TEXT + as shipped** (CC 3.2 owner-binding recovery; persist v61
+    /// `ownership_reclaim.rs`): `owner_recovery(from, signer)` is the live `delegates_to` row from `from` (the author,
+    /// or a named party) to the signer whose scope is `owner_binding_recovery` AND that carries a `wa_adjudication_ref`
+    /// to a concluded WA finding; the caller reads both. Read only where the target is an owner-binding
+    /// ([`WithdrawRow::owner_binding`]), beside the ordinary rule 4 (scope `consent_revocation`). `None` for none,
+    /// which fails closed until presented.
+    pub owner_recovery: &'a dyn Fn(&K, &K) -> Option<I>,
     /// Rule 3's suspension (CC 3.3.14, Q3): two `identity:canonical_binding` rows for this hash by different keys
     /// are held. A proxy for a competing hash admits nothing.
     pub competing: &'a dyn Fn(&K) -> bool,
@@ -129,6 +153,7 @@ impl<K, I> Parties<'_, K, I> {
             same_author: &none,
             proxy_live: &no_row,
             delegate_live: &no_row,
+            owner_recovery: &no_row,
             competing: &no,
             kept: &no_id,
         })
@@ -220,6 +245,21 @@ pub fn admits<R: WithdrawRow, P: Past<R::Id>>(
     // party (the kept list binds the delegate as it binds the party; an affiliation's own id is nobody's to act for)
     if live((who.delegate_live)(target.signer(), s)) {
         return admitted(4);
+    }
+    if target.owner_binding() {
+        // TEXT + as shipped: the recovery delegate of the author or of a named party, WA finding presented
+        if live((who.owner_recovery)(target.signer(), s)) {
+            return admitted(4);
+        }
+        for n in subjects.iter().filter(|n| (who.not_affiliation)(*n)) {
+            if live((who.owner_recovery)(n, s)) {
+                if kept {
+                    barred = true;
+                } else {
+                    return admitted(4);
+                }
+            }
+        }
     }
     for n in subjects.iter().filter(|n| (who.not_affiliation)(*n)) {
         if live((who.delegate_live)(n, s)) {

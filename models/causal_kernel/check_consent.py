@@ -232,6 +232,17 @@ CASES = [
      [(S_, "N", "P", CAP, "n", None, None), (S_, "M", "P", CAP, "m", None, "gk"),
       (S_, "N", "Q", CAP, "n", None, "gn"), (S_, "M", "Q", CAP, "m", None, "gn"),
       (S_, "N", "R", CAP, "n", None, "gm"), (P_, "O", "n", None, {"P", "Q"})]),
+    ("Q13 (TEXT CC 4.4.3.19 + as shipped, consent_by_humans): a human's grant naming a machine counts for it where the "
+     "human is its steward (the machine's key is on the human's self roster); unnamed it counts for nothing; and it "
+     "bounds the machine's own grant to the same peer",
+     [found_self("SH", "H"), add_self("aN", "SH", "N", "H", ("SH",)),
+      G("gs", "H", "P", ("capacity:",), 1, ("aN",), for_key="N"), G("gu", "H", "Q", ("capacity:",), 1, ("aN",)),
+      G("gr", "H", "R", ("capacity:",), 1, ("aN",), for_key="M"),
+      G("gn", "N", "T", ("capacity:", "trace:"), 1), G("gh", "H", "T", ("capacity:",), 1, ("aN",), for_key="N"),
+      N_("n", "N", ("gs", "gu", "gr", "gn", "gh"))],
+     [(S_, "N", "P", CAP, "n", None, "gs"), (S_, "N", "Q", CAP, "n", None, None), (S_, "N", "R", CAP, "n", None, None),
+      (S_, "N", "T", CAP, "n", None, "gn"), (S_, "N", "T", TRC, "n", None, None),
+      (S_, "N", "P", CAP, None, None, None)]),
     ("with no owner binding, the would-be owner's grant moves nothing",
      [G("go", "O", "P", ("capacity:",), 1), N_("n", "N", ("go",))],
      [(S_, "N", "P", CAP, "n", None, None)]),
@@ -452,7 +463,8 @@ PLANTS = ("classes_unread", "prefix_no_colon", "fold_earliest", "fold_highest_id
           "fold_live_only", "withdraw_any_signer", "withdraw_signer_only", "withdraw_owner_now", "withdraw_by_past", "term_unread", "term_closed", "owner_any", "owner_two_one",
           "revoked_unread", "voice_wrong_key", "withdrawn_none_unread", "future_grant", "federation_unannounced",
           "rebinding_unread", "fold_inherit_unread", "withdraw_person_unread", "withdraw_node_unread",
-          "ownership_end_unread", "announcement_unviewed", "person_end_unread", "for_key_unread")
+          "ownership_end_unread", "announcement_unviewed", "person_end_unread", "for_key_unread", "steward_unread", "steward_any_unnamed",
+          "steward_bound_unread")
 SEAT_PLANTS = ("rebinding_unread",)       # planted in seat.py: the one owner reading
 KE_PLANTS = ("registered_end_unread", "person_key_lane_unread")   # planted in key_end.py: the one set of a key's ends
 PLANTS = PLANTS + KE_PLANTS

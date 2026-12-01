@@ -179,6 +179,7 @@ fn parties<'a>(
         same_author: &same_key,
         proxy_live: &no_delegate,
         delegate_live: &no_delegate,
+        owner_recovery: &no_delegate,
         competing: &no_key,
         kept: &no_key,
     }

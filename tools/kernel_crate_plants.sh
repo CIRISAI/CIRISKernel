@@ -1363,6 +1363,11 @@ plant "withdraws: an affiliation's key withdraws"        src/withdraws.rs 'if (w
 plant "withdraws: a delegate of an affiliation acts"     src/withdraws.rs '.filter(|n| (who.not_affiliation)(*n))' '.filter(|_| true)'
 plant "consent: an owner's grant for one machine moves every node" src/consent.rs 'p == node || g.for_key().is_none_or(|f| f == node)' 'true'
 plant "content: a retraction's admitting rule unrecorded" src/content.rs 'admitted: Some(*r) });' 'admitted: None });'
+plant "withdraws: a competing binding admits the proxy"  src/withdraws.rs '.filter(|n| !(who.competing)(*n))' '.filter(|n| (who.competing)(*n))'
+plant "withdraws: owner-binding recovery read for any row" src/withdraws.rs '    if target.owner_binding() {' '    if true {'
+plant "consent: a steward's grant counts unnamed"        src/consent.rs '.filter(|g| g.for_key() == Some(node))' '.filter(|_| true)'
+plant "consent: a steward's grant bounds nothing"        src/consent.rs 'if sg.iter().any(|g| !covers(g.classes(), class)) {' 'if false {'
+plant "consent: no steward"                              src/consent.rs '.filter(|s| s != node && Some(s) != owner.as_ref())' '.filter(|_| false)'
 plant_run "a conformance run that never reports"          tests/trust.rs 'report("trust walk, TrustSet.lean worked world", n, 0);' 'let _ = ("trust walk, TrustSet.lean worked world", n, 0);'
 # a seat's pinned binding and a revocation's bound (0.6, lane E; check_route_row.py's rebind_must_bind, check_root.py's
 # REBIND_PLANTS, bound_any, first_bound_read)
