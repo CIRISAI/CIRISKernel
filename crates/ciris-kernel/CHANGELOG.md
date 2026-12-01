@@ -1,5 +1,61 @@
 # Changelog — ciris-kernel
 
+## [Unreleased]
+
+**The trust root folds by holder identity** ([CIRISKernel#63]; the first item of 0.5.2). A signed routine rotation of
+a holder's key (`RootBundle::rotates`, the old key's statement on the bundle its consent, CC 2.6.1.11 "Which key a
+later bundle seats") is no removal of that holder. Before, a rotation on one tip beside a sibling bundle keeping the
+old key was read by key as a cut: the siblings were contested (rules 5 and 6), the reader stayed at the fork point,
+and a halt under the holder's new key was `halt_signer_not_in_force` until a bundle named both tips. Now:
+- **Rules 5 and 6** (`Root::contested`, and the settler's target check) read a bundle's own signed rotation of a
+  holder as keeping it (`removes`, `keeps`): a rotation beside a sibling is no cut, and the siblings fold.
+- **The fold's common holders are by identity** (`Root::fold`): a holder every tip seats under whichever key each
+  seats it at. So at unjoined tips the rotated holder is in force under BOTH keys, each the key a bundle in force
+  seats it at, and a halt under either takes hold (`halt_in_force`; the new key's halt is the issue, the old key's
+  follows from the sibling still seating it). Once a bundle names both tips only the new key is in force (the old is
+  left). Identity is read from the signed rotations of the concluded bundles on the tips' lines only; a recovery
+  keeps its own reading in the fold (the stated cost of a recovery beside a charter-changing amend is unchanged).
+- **A real removal stays a removal**: a sibling that removes the holder outright is a cut against the rotation, as
+  before; and where a tip's line removes the holder, the key another tip rotated it to goes out of the fold with it.
+- **A rotation must have the shape of one** (`signed_rotation`): the old key a predecessor seats and the bundle drops,
+  the new key the bundle seats and no predecessor seats. A declared rotation onto a key a predecessor already seats
+  (another holder's) is a removal and links no keys, in the owner map, the keys left and the fold alike.
+- **Grants are counted by holder, not key** (`grant_row`, `grant_in_force`): a holder in force under two keys at
+  unjoined tips is one of the holders the strict majority is over.
+- **Two rotations of one holder at one head** (the Constitution's ruling): siblings each rotating the same old key to
+  a different new key are no cut, but the holder is a rule-6 double signer there (`double_signers`, by owner class),
+  with no say in any count at that head until a bundle names both tips. `no_say` now reads the head for a reader at
+  two or more of its unjoined successors, not only one at the head itself (one successor in force has decided the head
+  for that reader). Its own statement on each rotation stays its consent to its own seat (`contested`, `meets_with`).
+  Its halt halts under any of its three keys (`halt_in_force`: a live key seated on the lines of the heads, of a
+  holder in force with no say there); the join seats one key.
+- **Added** `Root::holder_at(key, tips)`: the holder a key is at those tips (its least key), for a caller counting the
+  holders `Root::in_force` lists as keys.
+
+No existing answer of `root.json` or `root_reader.json` moved (no earlier case held a rotation beside an open sibling
+that a reader held both of); thirteen cases are added (`check_root.py`, rule `identity`): the rotation beside an open
+sibling (the same charter; another charter; a reader at the rotation alone), the rotation joined, a real removal
+beside it (a sibling; the sibling's own later line), and two hostile rotations (one the old key does not sign; one
+onto a key the predecessor already seats); and, on the rulings, five more: two rotations of one holder (its say
+stripped, its halt under each key; a rotation needing its say falls; the join), and the old key revoked with no bound
+at a reader holding both tips and one holding only the sibling. Model plants `rotation_is_removal`, `fold_by_key`,
+`rotation_outlives_removal`, `rotation_shape_unread`, `grant_count_by_key`, `double_rotation_say`,
+`double_signer_tips_unread`, `double_signer_halt_by_key`, `double_rotation_consent_dropped`; nine crate plants, and
+five retargeted (the lines they plant into moved). **Caller duty** (WIRE_MAP G35): present `rotates` exactly where the bundle cites a new
+key record for an unchanged `holders` identity reference outside a recovery; the crate reads keys, not identity
+references. No stored bytes change.
+
+### Limits that stay
+
+- **A reader at the sibling alone** reads only that bundle's keys: a halt under the rotated holder's new key is
+  `halt_signer_not_in_force` there (the Constitution confirmed it: the store keeps the row, does not latch it, reads it
+  again when a bundle of that lineage lands, and does not carry it onward meanwhile). A holder who has rotated and must
+  halt before a join signs the halt under both keys.
+- **Recoveries keep their own reading in the fold** (the Constitution's ruling): after a rotation the old key is LEFT
+  (still a voice on its own branch, never re-seated); after a recovery it is RETIRED (no voice anywhere the recovery is
+  held), so a recovery is not folded by identity, and the cost of a recovery beside a charter-changing amend stands.
+  A second issue follows.
+
 ## [0.5.6]
 
 **What 0.5.6 is.** A point release, needed before Edge 47.0 and persist v62 final: an eviction ends a route. A
@@ -605,11 +661,7 @@ add seats its device: a store gives the person readings the seat lane's conclusi
 
 ### Limits that stay in 0.5.1
 
-- **The halt beside an unjoined rotation** ([CIRISKernel#63], first after this tag). A holder that rotated its key on
-  one tip, beside a sibling bundle that keeps the old key, is read at the fork point under its old key until a bundle
-  names both; a halt signed under the new key is not in force for that reader. A holder halts under the key the bundle
-  in force seats it at; a holder does not rotate while another bundle of the lineage is open; one that has rotated and
-  must halt before a join signs the halt under both keys.
+- **The halt beside an unjoined rotation** ([CIRISKernel#63]): lifted in 0.5.2 (see [Unreleased]).
 - **A halt reads no bound and no term.** A halt by a holder key revoked WITH a bound still fires (a stolen holder key is
   revoked with no bound), and the crate does not read a halt's `valid_until`: its term is the node's own reading at its
   own clock.
