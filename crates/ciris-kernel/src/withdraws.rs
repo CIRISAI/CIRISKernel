@@ -28,10 +28,14 @@
 //! default built is the fail-closed reading: any such pair suspends every proxy for the hash. **Q4**, pending: the
 //! proxy's own `delegates_to` row stands for "established out of band"; no further row is read. **Q1**, pending: the
 //! delegation of rule 4 must itself bear scope `consent_revocation` (what [`Parties::delegate_live`] answers on).
-//! **The owner arm** ([`OWNER`], Eric's ruling 2026-12-01, as shipped in persist v51.0.0; the Constitution will amend
-//! CC 2.4.1.1, the trace sentence): an owner may withdraw its agent's rows, traces included, as the agent's single live
-//! owner with an owner-binding in the target's causal past ([`Parties::owner_bindings`]). Consent keeps its own A3
-//! owner arm, separately, on top of [`admits`].
+//! **Rule 5, the owner's withdrawal** ([`OWNER`]; CC 2.4.1.1 rule 5, Eric's ruling 2026-12-01; rc23): the owner of the
+//! `agent` key that signed `T`, where the withdrawal names in `refs.head` an owner-binding of that key by its own
+//! signer, the binding is in `T`'s own past, and at that head the signer is the key's one live owner and the only
+//! granter in force ([`Parties::owner_at_head`]). It reaches every row rule 1 reaches, traces included;
+//! one owner's act,
+//! no count; no live binding or two owners is nobody; rule 0 keeps a cosigned row out; **the kept list binds it no more
+//! than it binds rule 1** (the text: not barred); a named party still contests and may keep its copy. A node's rows are
+//! not reached, and no delegation of it is built under rule 4 (both unruled). Consent keeps its own A3 owner arm.
 //!
 //! **Owner-binding recovery** (TEXT + as shipped, CC 3.2; persist v61 `ownership_reclaim.rs`): against a live
 //! owner-binding ([`WithdrawRow::owner_binding`]), rule 4 also admits a delegate whose `delegates_to` bears scope
@@ -98,6 +102,15 @@ pub trait WithdrawRow {
     fn quorum(&self) -> bool {
         false
     }
+    /// On a target: its signer is an `agent` key, the caller's agent reading (`registered_agents`); a node's rows are
+    /// never reached by rule 5. `false` where the caller does not say.
+    fn agent(&self) -> bool {
+        false
+    }
+    /// On a withdrawal: the head it names in `refs.head`. `None` where the caller does not say (rule 5 admits nothing).
+    fn head(&self) -> Option<&Self::Id> {
+        None
+    }
     /// On a target: it is a live owner-binding (CC 3.2), the row rule 4's recovery path reaches
     /// ([`Parties::owner_recovery`]).
     /// `false` where the caller does not say.
@@ -106,8 +119,8 @@ pub trait WithdrawRow {
     }
 }
 
-/// The rule number of the owner arm (Eric's ruling 2026-12-01, as shipped in persist v51.0.0 `admission.rs`; the
-/// Constitution will amend CC 2.4.1.1, the trace sentence): distinct from the table's 0 to 4.
+/// The rule number of the owner's withdrawal: CC 2.4.1.1 rule 5 (Eric's ruling 2026-12-01; rc23), as shipped in
+/// persist v51.0.0 `admission.rs`.
 pub const OWNER: u8 = 5;
 
 /// Who the parties of a withdrawal are: the caller's readings, over `w`'s past.
@@ -135,13 +148,16 @@ pub struct Parties<'a, K, I> {
     /// ([`WithdrawRow::owner_binding`]), beside the ordinary rule 4 (scope `consent_revocation`). `None` for none,
     /// which fails closed until presented.
     pub owner_recovery: &'a dyn Fn(&K, &K) -> Option<I>,
-    /// **The owner arm** ([`OWNER`]; Eric's ruling 2026-12-01, as shipped): `owner_bindings(agent)` is the live
-    /// owner-binding rows over the agent key, `(owner, binding row)`, as the caller reads them from
-    /// [`crate::seat::live_binding`] (no second walk): none where there is none. [`admits`] admits the owner
-    /// withdrawing its agent's row, traces included, where (1) the rows name one owner only (distinct owners: no
-    /// owner, no arm), (2) that owner is the signer and a binding row of it is in the TARGET's causal past (at its
-    /// head, never at an instant), and (3) no other granter is in force (guard 1). The kept list does not bar it.
-    pub owner_bindings: &'a dyn Fn(&K) -> Vec<(K, I)>,
+    /// **Rule 5, the owner's withdrawal** ([`OWNER`]; CC 2.4.1.1 rule 5, Eric's ruling 2026-12-01; rc23):
+    /// `owner_at_head(head, agent)` is the agent key's one live owner at the withdrawal's `refs.head` and its binding
+    /// row,
+    /// where that owner is the only granter in force there: the caller reads it over the head's concluded past, as
+    /// [`crate::seat::live_binding_at`] reads a binding at a row and never now (no second walk). `None` for no live
+    /// binding, two distinct owners or several granters. [`admits`] admits where the target's signer is an agent key
+    /// ([`WithdrawRow::agent`]), the head IS that binding ([`WithdrawRow::head`]), its owner is the signer and the
+    /// binding
+    /// is in the target's own past. One owner's act; no delegation of it under rule 4 (unruled).
+    pub owner_at_head: &'a dyn Fn(&I, &K) -> Option<(K, I)>,
     /// Rule 3's suspension (CC 3.3.14, Q3): two `identity:canonical_binding` rows for this hash by different keys
     /// are held. A proxy for a competing hash admits nothing.
     pub competing: &'a dyn Fn(&K) -> bool,
@@ -160,7 +176,7 @@ impl<K, I> Parties<'_, K, I> {
         let none = |_: &K, _: &K| false;
         let no_row = |_: &K, _: &K| -> Option<I> { None };
         let no_id = |_: &I| false;
-        let no_owner = |_: &K| -> Vec<(K, I)> { Vec::new() };
+        let no_owner = |_: &I, _: &K| -> Option<(K, I)> { None };
         f(&Parties {
             not_affiliation: &no,
             same_person: &none,
@@ -168,7 +184,7 @@ impl<K, I> Parties<'_, K, I> {
             proxy_live: &no_row,
             delegate_live: &no_row,
             owner_recovery: &no_row,
-            owner_bindings: &no_owner,
+            owner_at_head: &no_owner,
             competing: &no,
             kept: &no_id,
         })
@@ -285,14 +301,15 @@ pub fn admits<R: WithdrawRow, P: Past<R::Id>>(
             }
         }
     }
-    // the owner arm: the one live owner of the agent, with a binding of it in the target's past
-    let bindings = (who.owner_bindings)(target.signer());
-    if bindings.iter().all(|(o, _)| *o == bindings[0].0) && bindings.first().is_some_and(|(o, _)| o == s) {
-        for (_, b) in &bindings {
-            match p.in_past(b, target.id()) {
-                Ok(true) => return admitted(OWNER),
-                Ok(false) => {}
-                Err(i) => wait = wait.take().or(Some(i)),
+    // rule 5: the owner of the agent key that signed the target, the head naming its binding, in the target's past
+    if let (true, Some(h)) = (target.agent(), w.head()) {
+        if let Some((o, b)) = (who.owner_at_head)(h, target.signer()) {
+            if o == *s && b == *h {
+                match p.in_past(&b, target.id()) {
+                    Ok(true) => return admitted(OWNER),
+                    Ok(false) => {}
+                    Err(i) => wait = wait.take().or(Some(i)),
+                }
             }
         }
     }

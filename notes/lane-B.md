@@ -66,15 +66,19 @@ withdrawal MUST NOT reach that self-kept copy; it cuts the audience copies only.
   `Parties::owner_recovery(from, signer) -> Option<RowId>` (the caller reads scope and WA finding), and
   `WithdrawRow::owner_binding()` on the target. FAIL-CLOSED: it defaults to none, so nothing is admitted until the
   store presents it.
-* **Q2, RULED by Eric 2026-12-01 (AS SHIPPED, persist v51.0.0 `admission.rs`; the Constitution will amend CC 2.4.1.1,
-  the trace sentence):** the owner arm. `withdraws::OWNER` = 5 (distinct from 0..=4). An owner withdraws its agent's rows,
-  traces included, where (1) it is the agent's single live owner (distinct owners: no arm), (2) an owner-binding of it
-  is in the TARGET's causal past (head/past, never an instant; `Past::in_past(binding, target)`), (3) it is the only
-  granter in force. The caller fills the new closure `Parties::owner_bindings(agent) -> Vec<(owner, binding row)>` from
-  `seat::live_binding` (no second walk; `Several` becomes several entries, `None` an empty list). A past that cannot tell
-  gives `Wait(binding)`. The kept list does not bar it. Plants: model `owner_two_owners`, `owner_past_unread`,
-  `owner_arm_unread` (the old `content_owner_arm` plant is removed); crate "the owner arm admits with two distinct
-  owners", "the owner arm ignores the binding in the target's past". Consent keeps its own A3 arms, separately.
+* **Q2 -> CC 2.4.1.1 RULE 5 (TEXT, Eric's ruling 2026-12-01; rc23).** `withdraws::OWNER` = 5. The owner of the `agent` key
+  that signed T, where the withdrawal names in `refs.head` an owner-binding of that key by its own signer, the binding is
+  in T's own past, and at that head the signer is the key's one live owner and the only granter in force. Built: target
+  `WithdrawRow::agent()` (caller's `registered_agents` reading; a node's rows are not reached), withdrawal
+  `WithdrawRow::head()`, closure `Parties::owner_at_head(head, agent) -> Option<(owner, binding)>` (the caller reads it
+  over the head's concluded past, `live_binding_at`-style, never now; None for none, two owners or several granters), and
+  `Past::in_past(binding, T)` (Wait where it cannot tell). Rule 0 keeps a cosigned row out. No delegation of it under rule 4
+  (unruled), and the content lane does not read it (a content row's `head` is its roster head; unruled for room content).
+  **The kept list does NOT bar it: the text says it "binds rule 5 no more than it binds rule 1", and rule 1 is never
+  barred. The coordinator's correction asked for the opposite; the text wins (plant `owner_kept_bars` pins it).**
+  Plants: model `owner_node_reached`, `owner_past_unread`, `owner_head_unnamed`, `owner_signer_unread`, `owner_kept_bars`,
+  `owner_arm_unread`; crate: reaches a node's rows, ignores binding in past, head not naming the binding, any signer.
+  Consent keeps its own A3 arms.
 * Q3: a proxy is suspended whenever two `canonical_binding` rows for the hash by different keys are held
   (FAIL-CLOSED, stands). Q4: the proxy's `delegates_to` row stands for "established out of band" (stands).
 * **Canonical bindings admit nothing (TEXT wins over AS SHIPPED).** CC 3.3.14 and CC 2.3.2.2: a binding is "not an
