@@ -41,9 +41,11 @@ fn the_owner_binding_row() {
                 (Some((o, b)), false) => want.at("owner").s() == o.as_str() && want.at("bindings").str_set() == *b,
                 _ => false,
             };
-            // Seats::owner_binding is the same owner with every row (with no instant)
+            // Seats::owner_binding is the same owner with every row (with no instant); it reads no revocation (the
+            // live reading gates it on the node's and the owner's key records), so where the live reading names an
+            // owner it is that one
             let ob = Seats::new(&c, &law, &DictCut, None).owner_binding(&node);
-            let consistent = opt_t(case).is_some() || got == ob;
+            let consistent = opt_t(case).is_some() || got.is_none() || got == ob;
             cases += 1;
             if !ok || !consistent {
                 bad += 1;

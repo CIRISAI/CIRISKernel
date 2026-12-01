@@ -6615,7 +6615,7 @@ pub fn left_in_past<R: SeatRow>(p: &Past<'_, '_, R>, obj: &ObjOf<R>, scope: &str
             let by: BTreeMap<&R::Id, &R> = p.rows().map(|q| (q.id(), q)).collect();
             let ends = |m: &R| m.scope().is_some_and(|s| s.as_ref() == scope);
             if w.obj().as_ref() == Some(obj)
-                && resigned_stays(&by, &|a, b| p.past(a, b), w).iter().any(|o| ends(*o))
+                && resigned_stays(&by, &|a, b| p.past(a, b), w).iter().any(|o| ends(o))
                 && !seated_after(p, obj, w.signer(), w.id(), ends)
             {
                 out.insert(w.signer().clone());
@@ -7556,7 +7556,7 @@ fn admission<R: SeatRow, S: CutSpec<R>>(
     }
     match (pr.expires(), widening) {
         (None, _) => return Err(Refusal::ProposalExpired),
-        (Some(e), Some(w)) if !w.asserted().is_some_and(|t| t < e) => return Err(Refusal::ProposalExpired),
+        (Some(e), Some(w)) if w.asserted().is_none_or(|t| t >= e) => return Err(Refusal::ProposalExpired),
         _ => {}
     }
     // the vouch: its emitter an active member at the head it names (Q11: that head, no instant), or a founder where
@@ -8717,10 +8717,11 @@ fn seat_rule_with<R: SeatRow, S: CutSpec<R>>(
                     cache.void.borrow_mut().push(void);
                     // H1, H4: every counted row names the newest counted changes over its object in its own past, a
                     // lone removal, a self-admission, a lift and an election's seating included
-                    let ok = if newer_head_in_past_v(p, law, &obj, r.head(), &signers(r), &cache.current_void()) {
+                    // (CC 3.1.3.2 Admission: a key not active is seated only through its admitted acceptance)
+                    let ok = if newer_head_in_past_v(p, law, &obj, r.head(), &signers(r), &cache.current_void())
+                        || (is_offer && !admission_stands(p, law, spec, r, &obj, cache))
+                    {
                         false
-                    } else if is_offer && !admission_stands(p, law, spec, r, &obj, cache) {
-                        false // CC 3.1.3.2 Admission: a key not active is seated only through its admitted acceptance
                     } else if !is_offer && lone_removal(r, p, law, spec, Some(cache)) {
                         true // CC 4.5.13: a moderator, an agent's key
                     } else if affiliation_removal(law, &|i: &R::Id| by.get(i).copied(), r) {

@@ -114,8 +114,8 @@ plant "amendment: with no base a link is counted"                          src/a
 plant "amendment: a waiting link never leaves the profile undecided"       src/amendment.rs 'if let Some(w) = need {' 'if let Some(w) = need.filter(|_| false) {'
 plant "amendment: a wait at the contested fork leaves it undecided"        src/amendment.rs 'Some(p) => on.contains(p) && fork != Some(Some(*p)),' 'Some(p) => on.contains(p),'
 plant "the reader's line ignored"                      src/line.rs '(built_ok && !mine.iter().any(|&m| behind(r, m)))' 'built_ok'
-plant "a count read at its named heads whatever is in its past (H1)" src/seat.rs 'if newer_head_in_past_v(p, law, &obj, r.head(), &signers(r), &cache.current_void()) {' 'if false {'
-plant "an election's seating names no head (H4)" src/seat.rs 'if newer_head_in_past_v(p, law, &obj, r.head(), &signers(r), &cache.current_void()) {' 'if !is_election(law, r) && newer_head_in_past_v(p, law, &obj, r.head(), &signers(r), &cache.current_void()) {'
+plant "a count read at its named heads whatever is in its past (H1)" src/seat.rs 'let ok = if newer_head_in_past_v(p, law, &obj, r.head(), &signers(r), &cache.current_void())' 'let ok = if false'
+plant "an election's seating names no head (H4)" src/seat.rs 'let ok = if newer_head_in_past_v(p, law, &obj, r.head(), &signers(r), &cache.current_void())' 'let ok = if !is_election(law, r) && newer_head_in_past_v(p, law, &obj, r.head(), &signers(r), &cache.current_void())'
 plant "named heads that are no antichain: the older dropped, not refused (H1)" src/seat.rs '    if heads.iter().any(|a| heads.iter().any(|b| a != b && p.past(a, b))) {
         return true;
     }
@@ -149,7 +149,7 @@ plant "a counted change behind a named head moves it (H1)" src/seat.rs '&& !head
 plant "a count over another room concludes (H2)"       src/seat.rs '                    if r.over().is_some_and(|o| o != obj) {
                         return false;
                     }' ''
-plant "a lone removal read before the newest-heads rule (H4)" src/seat.rs 'if newer_head_in_past_v(p, law, &obj, r.head(), &signers(r), &cache.current_void()) {' 'if !(!is_offer && lone_removal(r, p, law, spec, Some(cache))) && newer_head_in_past_v(p, law, &obj, r.head(), &signers(r), &cache.current_void()) {'
+plant "a lone removal read before the newest-heads rule (H4)" src/seat.rs 'let ok = if newer_head_in_past_v(p, law, &obj, r.head(), &signers(r), &cache.current_void())' 'let ok = if !(!is_offer && lone_removal(r, p, law, spec, Some(cache))) && newer_head_in_past_v(p, law, &obj, r.head(), &signers(r), &cache.current_void())'
 plant "the withdrawals of a row's past not read with its heads (H4)" src/seat.rs 'at(q) || g.row(q).seat_kind() == SeatKind::Withdraw || acc.contains(g.row(q).id());' 'at(q) || acc.contains(g.row(q).id());'
 plant "a holder's own acceptance in a row's past not read (acceptances, (a))" src/seat.rs 'at(q) || g.row(q).seat_kind() == SeatKind::Withdraw || acc.contains(g.row(q).id());' 'at(q) || g.row(q).seat_kind() == SeatKind::Withdraw;'
 plant "an ended offer completed by an acceptance (acceptances, bound 2)" src/seat.rs '        if !ended {
@@ -1364,7 +1364,7 @@ plant "members at a row take the member seats only" src/seat.rs '    out.extend(
 plant "members at a row take node seats in any community" src/seat.rs '    if kind_of(law, &|x: &R::Id| g.idx(x).map(|j| g.row(j)), room) == Some(CommunityKind::Infrastructure) {' '    if true {'
 plant "a conferral naming no under stands on nothing" src/seat.rs '} else if let Some(hit) = authored_under(law, spec, &by, &held, o) {' '} else if let Some(hit) = authored_under(law, spec, &by, &held, o).filter(|_| false) {'
 plant "live holders read no revocation" src/seat.rs 'hs.retain(|k| !revoked_itself(rows.iter().copied(), k));' 'hs.retain(|_| true);'
-plant "a key record in force past its own key revocation" src/key_end.rs ' && !revoked_from(c, x.key).is_some_and(|a| now >= a)' ''
+plant "a key record in force past its own key revocation" src/key_end.rs ' && revoked_from(c, x.key).is_none_or(|a| now < a)' ''
 plant "the greatest end read as the least" src/key_end.rs 'best = Some(best.map_or(u, |b| b.max(u)));' 'best = Some(best.map_or(u, |b| b.min(u)));'
 # who may withdraw a row (0.6; check_withdraws.py): the one reading
 plant "withdraws: a stranger's withdrawal is admitted"   src/withdraws.rs 'if (who.same_author)(target.signer(), s) {' 'if true {'
@@ -1388,7 +1388,7 @@ plant "withdraws: rule 5 admits where the head names another row" src/withdraws.
 plant "withdraws: rule 5 admits any signer"             src/withdraws.rs 'if o == *s && b == *h {' 'if b == *h {'
 # admission of a member, the owner a person, a resignation's target (kernel 0.6, lane C; check_admission.py's plants)
 plant "a widening seats a key with no acceptance of a proposal" src/seat.rs 'if !widening || r.merge() || r.landing().is_some() || r.bundle().is_some() {' 'if true {'
-plant "a widening at its proposal's end is before it" src/seat.rs '(Some(e), Some(w)) if !w.asserted().is_some_and(|t| t < e) => return Err(Refusal::ProposalExpired),' '(Some(e), Some(w)) if !w.asserted().is_some_and(|t| t <= e) => return Err(Refusal::ProposalExpired),'
+plant "a widening at its proposal's end is before it" src/seat.rs '(Some(e), Some(w)) if w.asserted().is_none_or(|t| t >= e) => return Err(Refusal::ProposalExpired),' '(Some(e), Some(w)) if w.asserted().is_none_or(|t| t > e) => return Err(Refusal::ProposalExpired),'
 plant "a spent acceptance admits again" src/seat.rs '&& q.names().contains(a.id())
     });
     if spent {' '&& false

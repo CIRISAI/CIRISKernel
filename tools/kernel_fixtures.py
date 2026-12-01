@@ -329,6 +329,14 @@ def with_refs(rows, table, fields=REF_FIELDS):
     return out
 
 
+def seat_ids(rows, seat):
+    """The ids of the seat rows as the replay reads them: `seat` (the model's own ids) and the rows `seat.present` adds
+    to `rows` (a proposal and an acceptance, a `user` registration), which belong to the seat lane."""
+    import seat as _seat
+    have = {r["id"] for r in rows}
+    return [r["id"] for r in _seat.present(rows) if r["id"] in seat or r["id"] not in have]
+
+
 def K_sel(rows, kind):
     return [r for r in rows if r["kind"] == kind]
 
@@ -538,6 +546,8 @@ def orders_of(rows):
 def recorded(rows, rule):
     """The rule's verdict for every (row, concluded ancestors) the batch and the replayed orders ask, the kept
     set and the conclusions of the batch, and those of each replayed order."""
+    import seat as _seat
+    rows = _seat.present(rows)      # the replay reads the presented rows (with_refs), so the orders are of those
     table = {}
 
     def rec(r, P, past, *a):
@@ -749,7 +759,7 @@ def key_view_cases():
     cases = []
     for c in KV.fixture():
         refs = {}
-        cases.append(dict(c, rows=with_refs(c["rows"], refs), refs=refs))
+        cases.append(dict(c, rows=with_refs(c["rows"], refs), refs=refs, seat=seat_ids(c["rows"], set(c["seat"]))))
     law = {"duties": list(ST.DUTIES), "holds": enc(ST.HOLDS), "confers": enc(ST.CONFERS), "ends": enc(ST.ENDS),
            "final": list(ST.FINAL), "roster_seats": list(ST.ROSTER_SEATS), "depth": ST.DEPTH, "removal_floor": ST.REMOVAL_FLOOR,
            "policy": {k: list(v) for k, v in ST.POLICY.items()},
@@ -762,7 +772,8 @@ def key_view_cases():
     roster_direct = []
     for name, sr, kr, rid, k, reader, want in KV.ROSTER_DIRECT:
         refs = {}
-        roster_direct.append({"name": name, "seat": [r["id"] for r in sr], "rows": with_refs(list(sr) + list(kr), refs),
+        roster_direct.append({"name": name, "seat": seat_ids(list(sr) + list(kr), {r["id"] for r in sr}),
+                              "rows": with_refs(list(sr) + list(kr), refs),
                               "refs": refs, "row": rid, "key": k, "reader": reader, "want": want})
     own_direct = []
     for name, rows, rid, k, reader, want in KV.OWN_DIRECT:
@@ -772,7 +783,8 @@ def key_view_cases():
     successor = []
     for name, sr, kr, k, want in KV.SUCCESSOR:
         refs = {}
-        successor.append({"name": name, "seat": [r["id"] for r in sr], "rows": with_refs(list(sr) + list(kr), refs),
+        successor.append({"name": name, "seat": seat_ids(list(sr) + list(kr), {r["id"] for r in sr}),
+                          "rows": with_refs(list(sr) + list(kr), refs),
                           "refs": refs, "key": k, "want": want})
     WN = KV.WN
     windows = {k: dict(enc(v), secs=WN.secs(k)) for k, v in WN.WINDOWS.items()}
@@ -816,7 +828,8 @@ def election_close_cases():
         assert CC.answer(rows, sid, ask, kw.get("reader"), keys) == want, name
         refs = {}
         cases.append({"name": name, "rows": with_refs(list(rows) + list(keys or ()), refs), "refs": refs,
-                      "seat": [r["id"] for r in rows], "keys": keys is not None, "seating": sid,
+                      "seat": seat_ids(list(rows) + list(keys or ()), {r["id"] for r in rows}),
+                      "keys": keys is not None, "seating": sid,
                       "ask": [ask[0], ask[1], CC.OBJ], "reader": kw.get("reader"), "want": list(want)})
     law = {"duties": list(ST.DUTIES), "holds": enc(ST.HOLDS), "confers": enc(ST.CONFERS), "ends": enc(ST.ENDS),
            "final": list(ST.FINAL), "roster_seats": list(ST.ROSTER_SEATS), "depth": ST.DEPTH,

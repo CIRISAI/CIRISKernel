@@ -382,9 +382,9 @@ PERSON_KEYS_CASES = [
      ["k1", "k2"]),
     ("G1: a fresh reader holding both rosters waits: no live key", [S, A2, REC, REC2, SX, AX], "k1", []),
 ]
-def bind(i, node, owner):
+def bind(i, node, owner, names=()):
     """An owner-binding: the node's offer of the owner seat over its key, the owner's cosignature its consent."""
-    return ST.offer(i, node, owner, "owner", node, "self", (), cosigners=(owner,))
+    return ST.offer(i, node, owner, "owner", node, "self", names, cosigners=(owner,))
 NB1, NB2 = bind("nb1", "n1", "o1"), bind("nb2", "n2", "o1")
 NUO = ST.unseat("nuo", "o1", "o1", "owner", "n2", "seat", ("nb2",), under="nb2")     # o1 revokes n2's binding
 NBU = ST.offer("nbu", "n3", "o1", "owner", "n3", "self")                             # n3's offer o1 never signed
@@ -424,10 +424,10 @@ def rcv_rv(i, k, names):
 RW_AG = ST.offer("rag", "AG", "AG", "registered", "AG", "self", identity=("agent",))     # AG, a registered agent
 RCV_WORLDS = [
     # p1 with devices p1b and p1c; p2. n1 is bound to the device p1b, n2 to the genesis key p1, n4 to p1 and p2 (two
-    # owners: neither's), n6 to the agent AG, n7 to o3, which revoked itself, n9 to the node n2 (one level only), and
+    # owners: neither's), n6 bound to the agent AG (an agent owns nothing: CC 3.2), n7 to o3, which revoked itself, n9 to the node n2 (one level only), and
     # the device p1c is itself a node bound to p2
     ("persons, devices, an agent and owners", [SP[1], P1B, P1C, SP[2], bind("nb1", "n1", "p1b"), bind("nb2", "n2", "p1"),
-     bind("nb4a", "n4", "p1"), bind("nb4b", "n4", "p2"), RW_AG, bind("nb6", "n6", "AG"), rcv_rec("o3rec", "o3"),
+     bind("nb4a", "n4", "p1"), bind("nb4b", "n4", "p2"), RW_AG, bind("nb6", "n6", "AG", ("rag",)), rcv_rec("o3rec", "o3"),
      bind("nb7", "n7", "o3"), rcv_rv("o3rv", "o3", ("o3rec", "nb7")), bind("nb9", "n9", "n2"),
      bind("nbc", "p1c", "p2")]),
     # the device p1b revoked itself: no key of p1's, and the node it owns is nobody's
@@ -447,7 +447,9 @@ RCV_CASES = [
     ("a node owned by the genesis key receives for a device", 0, ["p1b"], "n2", True),
     ("a device that is a node bound to p2 receives for p2", 0, ["p2"], "p1c", True),
     ("a node with two owners receives for neither", 0, ["p1", "p2"], "n4", False),
-    ("a node owned by an agent receives for the agent", 0, ["AG"], "n6", True),
+    # CC 3.2 "Who owns a key": an owner is an adult `user`, and "neither can an agent-role identity" accept for itself;
+    # the binding naming AG's registration as an agent concludes nothing, so n6 has no owner (it moved with 0.6)
+    ("a node bound to an agent has no owner: it receives for no key through it", 0, ["AG"], "n6", False),
     ("a revoked owner gives no reception through the owner", 0, ["o3"], "n7", False),
     ("a node owned by a node: one level, not the owner's owner", 0, ["p1"], "n9", False),
     ("a node receives for itself", 0, ["n9"], "n9", True),
