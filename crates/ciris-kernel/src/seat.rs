@@ -2736,10 +2736,8 @@ type CommonMemo<R> = RefCell<BTreeMap<(String, ObjOf<R>), Option<BTreeSet<<R as 
 /// What a walk places a seat at: its least depth, its least root among the standings at that depth, and every root
 /// it stands on ([`Live::roots`]).
 type Rooted<I, K> = (usize, Root<I, K>, BTreeSet<Root<I, K>>);
-type Step<'r, R> = (
-    (&'r <R as Row>::Id, &'r <R as Row>::Key, Sc<'r, <R as SeatRow>::Word>),
-    Rooted<<R as Row>::Id, <R as Row>::Key>,
-);
+type Step<'r, R> =
+    ((&'r <R as Row>::Id, &'r <R as Row>::Key, Sc<'r, <R as SeatRow>::Word>), Rooted<<R as Row>::Id, <R as Row>::Key>);
 
 /// A walk's root: the one root a seat stands on, as its least and its only.
 fn sole<I: Ord + Clone, K: Ord + Clone>(root: Root<I, K>) -> Rooted<I, K> {
@@ -3495,14 +3493,17 @@ impl<'c, 'a, R: SeatRow, S: CutSpec<R>> Seats<'c, 'a, R, S> {
         // two concurrent widenings spending one acceptance are contested: neither seats its key (CC 3.1.3.2 (5))
         let pairs = contested_pairs(c, &|m| stale.contains(&m) || !cut.counts(m));
         stale.extend(pairs.iter().flat_map(|&(i, j)| [i, j]));
-        let contested: BTreeSet<(R::Id, R::Id)> =
-            pairs
-                .iter()
-                .map(|&(i, j)| {
-                    let (a, b) = (g.row(i).id().clone(), g.row(j).id().clone());
-                    if a <= b { (a, b) } else { (b, a) }
-                })
-                .collect();
+        let contested: BTreeSet<(R::Id, R::Id)> = pairs
+            .iter()
+            .map(|&(i, j)| {
+                let (a, b) = (g.row(i).id().clone(), g.row(j).id().clone());
+                if a <= b {
+                    (a, b)
+                } else {
+                    (b, a)
+                }
+            })
+            .collect();
         // a seating behind the reader's line does not stand for it and takes no part in C4
         let beaten = if elections { ecx.beaten(&stale) } else { BTreeSet::new() };
         // each unseat that counts, with its object read once
@@ -3631,13 +3632,13 @@ impl<'c, 'a, R: SeatRow, S: CutSpec<R>> Seats<'c, 'a, R, S> {
                     && !q.content().and_then(|x| by.get(x)).is_some_and(|u| u.seat_kind() == SeatKind::Unseat)
             })
             .collect();
-        let contested = contested_out(c, law, spec, &cuts, &acts, cache.unwrap_or(&local));
-        let unseats: Vec<(usize, Option<ObjOf<R>>)> = if contested.is_empty() {
+        let held_out = contested_out(c, law, spec, &cuts, &acts, cache.unwrap_or(&local));
+        let unseats: Vec<(usize, Option<ObjOf<R>>)> = if held_out.is_empty() {
             unseats
         } else {
-            unseats.into_iter().filter(|(u, _)| !contested.contains(g.row(*u).id())).collect()
+            unseats.into_iter().filter(|(u, _)| !held_out.contains(g.row(*u).id())).collect()
         };
-        dropped.extend(contested);
+        dropped.extend(held_out);
         let roster_scope = |q: &R| q.scope().is_some_and(|s| law.roster_seats.iter().any(|x| x == s.as_ref()));
         let taken_ends: Vec<(R::Key, usize, ObjOf<R>)> = unseats
             .iter()
@@ -3950,11 +3951,8 @@ impl<'c, 'a, R: SeatRow, S: CutSpec<R>> Seats<'c, 'a, R, S> {
                 // an agent is recognised by its agent seat (over any room) or its agent registration, whatever scope
                 // it was admitted under (as ruled for KP5)
                 // the one agent recognition ([`registered_agents`] with the agent seats)
-                let agent_keys: BTreeSet<R::Key> = agent_keys_of(
-                    law,
-                    c.cs().iter().map(|&q| g.row(q)),
-                    at.keys().map(|&(_, k, sc)| (k, sc.s())),
-                );
+                let agent_keys: BTreeSet<R::Key> =
+                    agent_keys_of(law, c.cs().iter().map(|&q| g.row(q)), at.keys().map(|&(_, k, sc)| (k, sc.s())));
                 let agents: BTreeSet<(ObjOf<R>, &R::Key)> = at
                     .keys()
                     .filter(|&&(_, k, _)| agent_keys.contains(k))
@@ -5484,7 +5482,7 @@ fn rival_row<R: SeatRow>(r: &R, by: &BTreeMap<&R::Id, &R>, rivals: &BTreeSet<R::
 }
 
 /// THE ONE AGENT RECOGNITION, as keys: the keys of `seated` (live seats as (key, scope) pairs) that hold an
-/// [`AGENT`] seat over any room, and the keys `rows` register as agents ([`registered_agents`]: an agent
+/// [`AGENT`] seat over any room, and the keys `rows` register as agents (`registered_agents`: an agent
 /// registration, or an agent voice's room key), whatever scope a key was admitted under. Every agent reading in this
 /// module reads it ([`Seats`]' duty walk, a deferral's seat, the person map's rosters), and a caller that needs to know
 /// whether a key is an agent's (`withdraws::WithdrawRow::agent`, which the CALLER fills) fills it from this or from
@@ -7939,9 +7937,9 @@ fn owner_is_person<R: SeatRow>(p: &Past<'_, '_, R>, owner: &R::Key) -> bool {
             && q.signer() == owner
             && !q.to().is_empty()
             && !q.to().contains(owner)
-            && !p.rows().any(|w| {
-                w.seat_kind() == SeatKind::Withdraw && w.target() == Some(q.id()) && withdrawal_admitted(q, w)
-            })
+            && !p
+                .rows()
+                .any(|w| w.seat_kind() == SeatKind::Withdraw && w.target() == Some(q.id()) && withdrawal_admitted(q, w))
     });
     registered && !bound
 }
@@ -9774,6 +9772,11 @@ mod tests {
         fn signer(&self) -> &u32 {
             &self.signer
         }
+    }
+
+    /// A test row holds no key lane: no key records, no revocations, no key ends.
+    impl crate::key_end::KeyEndRow for T {
+        type T = i64;
     }
 
     impl SeatRow for T {
