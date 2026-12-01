@@ -49,6 +49,9 @@ struct S {
     revokes: Option<(u32, i64)>,
     room: Option<Obj<u32, u32>>,
     protocol: Option<String>,
+    answers: Option<u32>,
+    expires: Option<i64>,
+    asserted: Option<i64>,
 }
 
 impl S {
@@ -74,6 +77,9 @@ impl S {
             revokes: None,
             room: None,
             protocol: None,
+            answers: None,
+            expires: None,
+            asserted: None,
         }
     }
 }
@@ -141,6 +147,15 @@ impl SeatRow for S {
     }
     fn room(&self) -> Option<Obj<u32, u32>> {
         self.room.clone()
+    }
+    fn answers(&self) -> Option<&u32> {
+        self.answers.as_ref()
+    }
+    fn expires(&self) -> Option<i64> {
+        self.expires
+    }
+    fn asserted(&self) -> Option<i64> {
+        self.asserted
     }
 }
 
@@ -245,6 +260,26 @@ fn founding_row(g: &mut Lcg) -> S {
     f
 }
 
+/// The rows CC 3.1.3.2 Admission asks of a widening of the member seat that seats `k` at `head`: a proposal by key 1
+/// (an active member at every head, which never leaves before a counted row's past) naming `k`, and `k`'s acceptance
+/// answering it. The acceptance's id is returned for the widening to name; the widening states `asserted_at` 1.
+fn presented(id: u32, k: u32, head: u32, rows: &mut Vec<S>) -> u32 {
+    let (pid, aid) = (100_000 + id * 100 + k, 1_000_000 + id * 100 + k);
+    let mut p = S::new(pid, vec![head], 1, SeatKind::Proposal);
+    p.to = vec![k];
+    p.obj = Some(Obj::Row(0));
+    p.head = vec![head];
+    p.expires = Some(1_000_000_000);
+    p.asserted = Some(0);
+    rows.push(p);
+    let mut a = S::new(aid, vec![pid], k, SeatKind::Accept);
+    a.scope = Some("member".into());
+    a.obj = Some(Obj::Row(0));
+    a.answers = Some(pid);
+    rows.push(a);
+    aid
+}
+
 fn pick(g: &mut Lcg, n: u64) -> u64 {
     g.next() % n
 }
@@ -315,6 +350,10 @@ fn ballot(g: &mut Lcg) -> Ballot {
         // (the room's protocol) admits it at every size
         let mut a = admission(id, k, scope, 1, &seated, head, joins, scope == "founder" || pick(g, 2) == 0);
         a.names.append(&mut pending);
+        if scope == "member" {
+            a.names.push(presented(id, k, head, &mut rows));
+            a.asserted = Some(1);
+        }
         rows.push(a);
         head = id;
         if scope == "member" {
@@ -379,8 +418,15 @@ fn ballot(g: &mut Lcg) -> Ballot {
     let to = if to.is_empty() { vec![51] } else { to };
     // one target per counted end (the Constitution's ruling): a removal names one key
     let to = if offer { to } else { to[..1].to_vec() };
+    if offer {
+        for &k in &to {
+            let aid = presented(2000, k, head, &mut rows);
+            in_c.push(aid);
+        }
+    }
     let mut c =
         S::new(2000, [vec![head], in_c].concat(), signer, if offer { SeatKind::Offer } else { SeatKind::Unseat });
+    c.asserted = Some(1);
     c.to = to.clone();
     c.scope = Some("member".into());
     c.obj = Some(Obj::Row(0));

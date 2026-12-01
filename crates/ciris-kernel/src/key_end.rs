@@ -621,7 +621,7 @@ pub fn successor<R: KeyEndRow + SeatRow>(
 pub fn record_in_force<R: KeyEndRow>(c: &Concluded<'_, R>, id: &R::Id, now: R::T) -> bool {
     let Some(i) = c.g.idx(id).filter(|&i| c.cs().contains(&i)) else { return false };
     let Some(x) = c.g.row(i).record() else { return false };
-    crate::covers_at(Some(x.from), x.until, &now) && !revoked_from(c, x.key).is_some_and(|a| now >= a)
+    crate::covers_at(Some(x.from), x.until, &now) && revoked_from(c, x.key).is_none_or(|a| now < a)
 }
 
 /// Whether the revocation row `id` is in force: it is concluded and it is a revocation. A revocation never lapses

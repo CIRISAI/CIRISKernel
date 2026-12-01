@@ -1840,7 +1840,7 @@ where
     /// [`Pin::Rebind`] the re-bind in force.
     ///
     /// `rebinds` are the seat's `transport:canonical_rebind` rows as `(id, refs.head, signers)`. A re-bind is in play
-    /// where it counted at its head ([`Root::rebind_counts`]) and stands ([`Root::rebind_stands`]: no later bundle on
+    /// where it counted at its head ([`Root::rebind_counts`]) and stands (no later bundle on
     /// the line names new keys for the seat, `renames`, or drops the seat). Among those, the newest is the one with
     /// every other in its past (`past`). Concurrent ones are contested (CC 2.7.7 rule 2: both count or neither);
     /// what stays in force is what was in force before the pair: an earlier re-bind in play, or else the cited
