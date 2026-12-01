@@ -452,8 +452,8 @@ pub enum Standing<I> {
     /// reads `consent:replication` grants itself until one is.
     Contact(I),
     /// One of them is a serve seat: the binding row of each of the two that is one (none picked). CC 5 has a serve
-    /// seat carry a scoped body as a carrier that has said yes and be a node's guard of last resort; it states no standing beyond carriage, so Edge
-    /// takes this variant for carriage and a guard only (D1, pending).
+    /// seat carry a scoped body as a carrier that has said yes and be a node's guard of last resort; it states no
+    /// standing beyond carriage, so Edge takes this variant for carriage and a guard only (D1, pending).
     Seat(BTreeSet<I>),
     /// No standing: a stranger.
     Stranger,
