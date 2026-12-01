@@ -800,11 +800,33 @@ def revocation_shape(c, by_past=(), revoke_all=()):
                     label, x, at, ra)
 
 
+def record_after_admission(c):
+    """A device's own key:record (signed by the device, `iss` its person) is timed after the identity:occurrence that
+    admits the device: at the record's instant the door must already find the key the person's (kid_not_of_iss
+    otherwise). Refuses any emitted device key:record whose `asserted_at` precedes its admitting occurrence's."""
+    rows = c["rows"]
+    for lab, o in rows.items():
+        if o["family"] != "identity:occurrence" or "$key_ref" not in o["sub"]:
+            continue
+        k = o["sub"]["$key_ref"]
+        if o.get("author") == k:
+            continue                                           # a self-occurrence admits no one
+        at = o["payload"]["asserted_at"]["$ms"]
+        for rl, w in rows.items():
+            if w["family"] == "key:record" and w["sub"].get("$key_ref") == k and w.get("author") == k:
+                if "agent" in w["payload"]["identity_type"]["$set"]:
+                    continue                  # an agent is its own identity, not a device of the person listing it
+                ra = w["payload"]["asserted_at"]["$ms"]
+                assert ra >= at, "%s: the device record of %s (at %d) precedes its admitting occurrence %s (at %d)" % (
+                    rl, k, ra, lab, at)
+
+
 def founding_agrees(c, by_past=(), revoke_all=()):
     """For every group: the placement's founding inputs equal its first group:roster version's members of the same
     names, founded_at included; every object's iat is floor(asserted_at / 1000); and every key:revocation has a
     shape that says what the case means (revocation_shape)."""
     revocation_shape(c, by_past, revoke_all)
+    record_after_admission(c)
     firsts = placement_of(c["rows"])["groups"]
     assert set(firsts) == set(c["placement"]["groups"]), "the placement's groups are not the first versions'"
     for g, f in c["placement"]["groups"].items():
@@ -1595,8 +1617,9 @@ def ps_forward(rows):
     regs = {r["to"][0]: r for r in rows if r["kind"] == "offer" and r.get("scope") == "registered" and r["obj"] == r["to"][0]}
     record = {}
 
-    def rec_payload(k, idt, valid=False):
-        p = {"key": {"$cose_key": k}, "identity_type": {"$set": list(idt)}, "asserted_at": ms(now())}
+    def rec_payload(k, idt, valid=False, at=None):
+        p = {"key": {"$cose_key": k}, "identity_type": {"$set": list(idt)},
+             "asserted_at": ms(now() if at is None else at)}
         if valid or set(idt) & {"node", "agent"}:
             p["valid_until"] = ms(SUPPLIED_UNTIL_MS)
         return p
@@ -1628,15 +1651,16 @@ def ps_forward(rows):
         names = tuple(r.get("names", ()))
         heads = tuple(r.get("head") or ())
         voices = (r["signer"],) + tuple(r.get("cosigners", ()))
-        for v in voices + (tuple(r["to"]) if r.get("policy") == "self_roster_add" else ()):
+        admitted = tuple(r["to"]) if r.get("policy") == "self_roster_add" else ()
+        later = []                       # a device's own record is timed AFTER the occurrence that admits it
+        for v in voices + admitted:
             if v not in added or v in founding:
                 ensure(v)
             elif v not in record and not (v in regs and regs[v] is not r and rows.index(regs[v]) < rows.index(r)) \
                     and regs.get(v) is not r:
-                # a device key's own record (an occurrence key), before its addition
+                # a device key's own record (an occurrence key): after the occurrence that admits it (below)
                 record[v] = "rec." + v
-                emit("rec." + v, {"row_type": "scores", "family": "key:record", "sub": {"$key_ref": v},
-                                  "authorship": "authored", "author": v, "payload": rec_payload(v, ("user",))}, (v,))
+                later.append(v)
         if r["kind"] == "offer" and r["id"] in founding.values():
             (k,) = r["to"]
             w = {"row_type": "scores", "family": "key:record", "sub": {"$key_ref": k}, "authorship": "authored",
@@ -1758,6 +1782,15 @@ def ps_forward(rows):
                                        "joined_at": ms(at), "effective_at": ms(at), "asserted_at": ms(at)}, "refs": rf}, vs)
         else:
             raise SystemExit("kernel_vectors: %s: no persons wire form for this row (%s)" % (r["id"], r["kind"]))
+        # The device signs the occurrence that admits it (its possession statement), and a statement must fall inside
+        # a record of its key: so the record takes the occurrence's own instant (emitted after it, never before).
+        adm_at = out[r["id"]]["payload"]["asserted_at"]["$ms"] if later else None
+        for v in later:
+            if v not in admitted:
+                raise SystemExit("kernel_vectors: %s: %s signs before the occurrence that admits it" % (r["id"], v))
+            emit("rec." + v, {"row_type": "scores", "family": "key:record", "sub": {"$key_ref": v},
+                              "authorship": "authored", "author": v,
+                              "payload": rec_payload(v, ("user",), at=adm_at)}, (v,))
     # keys: a device key is an occurrence key of its person (its iss the person's); every other key is genesis
     names_ = sorted({st["key"] for st in stmts})
     key_list = []

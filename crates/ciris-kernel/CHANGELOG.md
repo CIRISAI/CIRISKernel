@@ -27,6 +27,7 @@ the relation alone").
   re-aimed at the restored text (`&& !eq(o)`), the second renamed "a community duty seat is ended by its conferrer's
   later withdrawal". No new rule, so no new plant.
 - Regenerating the fixtures is the coordinator's step: the `k06-fix-accept` fixture rows for the case above move back.
+- Vectors: a device's key:record is timed after the occurrence that admits it (CIRISVerify found kid_not_of_iss at the record's instant); no answer moves; Verify re-mints.
 
 ## [0.6.0]
 
