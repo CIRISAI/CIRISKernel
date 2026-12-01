@@ -5548,7 +5548,8 @@ def admission_stands(r, P, past, by):
                    for q in (by.get(n) for n in r["names"]) if q is not None):
             # a scenario read without its presentation (present): its consent stands as the rows present() gives it,
             # a proposal by the widening's own signer, vouched at the heads
-            if PRESENT[-1] and k in tuple(r.get("cosigners", ())) + tuple(
+            if PRESENT[-1] and not any(by.get(n, {}).get("answers") is not None for n in r["names"]) \
+                    and k in tuple(r.get("cosigners", ())) + tuple(
                     q["signer"] for q in by.values() if q["kind"] == "accept" and q.get("of") is None
                     and q["id"] in r["names"]):
                 em = next((x for x in (r["signer"],) + tuple(r.get("cosigners", ())) if x != k), r["signer"])

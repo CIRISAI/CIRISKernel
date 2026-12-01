@@ -76,11 +76,21 @@ def community_cases():
                    cosigners=("b",))
     # c re-admitted at the removal (a community, not a private room: no end is final)
     v3 = RS.admit("v3", "c", ("a", "b"), ("x",))
-    # a two-consent seat: the counted offer names d, d accepts after it
-    off = ST.offer("v1", "a", "d", "member", "g", "group", ("g",), head=("g",), policy="community_invite",
-                   cosigners=("b",))
-    acc = ST.accept("acc1", "d", "v1", ("v1",), scope="member", obj="g")
-    tips = RS.two_tips()
+    # a two-consent seat (CC 3.1.3.2 Admission): a proposal for d, d's acceptance of it, and the counted widening that
+    # cites the acceptance; the widening is the change, the acceptance seats nobody by itself
+    prop = ST.proposal("p1", "a", "d", "g", "g", 100)
+    acc = ST.answer("acc1", "d", "p1", "g")
+    off = ST.offer("v1", "a", "d", "member", "g", "group", ("g", "acc1"), head=("g",), policy="community_invite",
+                   cosigners=("b",), asserted_at=50)
+    unaccepted = ST.offer("v1", "a", "d", "member", "g", "group", ("g", "p1"), head=("g",), policy="community_invite",
+                          cosigners=("b",), asserted_at=50)
+    # d seated on two concurrent tips by two acceptances of two proposals; its resignation names one tip only
+    def adm(n, signers, by):
+        return [ST.proposal("p" + n, by, "d", "g", "g", 100), ST.answer("acc" + n, "d", "p" + n, "g"),
+                ST.offer("v" + n, signers[0], "d", "member", "g", "group", ("g", "acc" + n), head=("g",),
+                         policy="community_invite", cosigners=tuple(signers[1:]), asserted_at=50)]
+    two_tips = [G] + adm("1", ("a", "b"), "a") + adm("2", ("b", "c"), "b") + [
+        ST.resignation("w1", "d", "g", ("v1",), ("acc1",))]
     return [
         ("a founding row seats its signing founders", [G], None, SEAT, "g", {"g": A("a", "b", "c")}),
         ("a resignation is the member's own end", [G, RES["a"]], None, SEAT, "g", {"wa": W("a")}),
@@ -89,13 +99,14 @@ def community_cases():
         ("an admission at an admission, citing a resignation", [G, RES["a"], P[3], P[8]], None, SEAT, "g",
          {"wa": W("a"), "v1": A("d"), "v2a": A("f")}),
         ("an admission short of its count concludes nothing", [G, P[3], P[7]], None, SEAT, "g", {"v2": None}),
-        ("two consents: the offer seats nobody, the acceptance completes the seat", [G, off, acc], None, SEAT, "g",
-         {"v1": O, "acc1": A("d")}),
-        ("an offer not yet accepted seats nobody", [G, off], None, SEAT, "g", {"v1": O}),
+        ("two consents: the acceptance of a proposal seats nobody by itself, the widening that cites it admits "
+         "(CC 3.1.3.2 Admission)", [G, prop, acc, off], None, SEAT, "g", {"v1": A("d"), "acc1": O}),
+        ("a widening that cites no acceptance of its proposal concludes nothing (CC 3.1.3.2 Admission (1))",
+         [G, prop, unaccepted], None, SEAT, "g", {"v1": None}),
         ("two resign and the third is removed: each is its own change", [G, RES["a"], RES["b"], x], None, SEAT, "g",
          {"wa": W("a"), "wb": W("b"), "x": D("c")}),
-        ("a resignation naming one tip ends the stay at every tip (case 69)", tips[2][1], None, SEAT, "g",
-         {"acc1": A("d"), "acc2": A("d"), "w1": W("d")}),
+        ("a resignation naming one tip ends the stay at every tip (case 69; d seated on two tips by two acceptances)",
+         two_tips, None, SEAT, "g", {"v1": A("d"), "v2": A("d"), "w1": W("d")}),
         ("two removals of each other's voices are contested: neither is reported", [G, x, x2], None, SEAT, "g",
          {"x": O, "x2": O}),
         ("a removal and a re-admission at it: each reported", [G, x, v3], None, SEAT, "g", {"x": D("c"), "v3": A("c")}),
