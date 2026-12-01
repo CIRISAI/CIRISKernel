@@ -4,8 +4,8 @@
 
 mod common;
 use ciris_kernel::planes::{
-    bulk_family, file_family, plane, LinkShaping, Plane, Refusal, LARGE_ROW_BYTES, SHAPED_FILE_MAX_BYTES, SHAPED_FRAME_BYTES,
-    SHAPED_LINK_BOUND,
+    bulk_family, file_family, plane, LinkShaping, Plane, Refusal, LARGE_ROW_BYTES, SHAPED_FILE_MAX_BYTES,
+    SHAPED_FRAME_BYTES, SHAPED_LINK_BOUND,
 };
 use common::{fixture, report};
 

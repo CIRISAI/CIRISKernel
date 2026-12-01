@@ -13,7 +13,8 @@
 //! - [`LinkShaping::ShapedOnly`]: either end is shaped-only (it asks for shaping, as the Anonymous Tier requires):
 //!   everything rides the shaped link ([`Plane::Row`]), chat and files and a stream's head too: a shaped-only member
 //!   must still hold them. The text's refusal is of a FILE: "Large is more than 16 KiB"
-//!   ([`SHAPED_FILE_MAX_BYTES`]) by the file's whole size, and such a file never crosses it, whole or in chunks ([`Refusal::TooLarge`], "This file is too large to access over shaped links"),
+//!   ([`SHAPED_FILE_MAX_BYTES`]) by the file's whole size, and such a file never crosses it, whole or in chunks
+//!   ([`Refusal::TooLarge`], "This file is too large to access over shaped links"),
 //!   and a failed bulk dial never falls back onto shaped frames. It is of the file families (`file:{version}`) and of
 //!   a byte fetch, which is asked under the family of what is fetched with its declared size. The text says nothing
 //!   of another row over a bound; that is Edge's transport limit, not the text's rule: Edge supplies it as the link's
