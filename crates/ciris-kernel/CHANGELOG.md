@@ -5,7 +5,7 @@
 **What 0.6.0 is.** The cut persist v62.0 tags on. It carries everything v62 needs: the Server's day-one rules, and
 Edge's 47.1 asks (where a row goes, answers that carry what they read, the plane table, "not a stranger" standing).
 API breaks are allowed, and there are several (the **Breaking** list below). A fresh mesh: nothing is kept for an old
-caller. The Constitution pin stays `v1.0-rc23-pre2`. Every reading below is marked **TEXT** (from the Constitution's
+caller. It re-pins the Constitution at `v1.0-rc23-pre7` (`66bdf47`), which carries CC 2.4.1.1 rule 5 (the owner of an agent key withdraws what it signed); `manifests/family_model.json` moves to sha256 `3e28e0d2` (the trace family's accountability record), with no placement cell moved; `governance_policy.json`, `governance_policy_acts.tsv`, `family_placement.tsv` and `signed_object_v2.cddl` are unchanged. Every reading below is marked **TEXT** (from the Constitution's
 text), **AS SHIPPED** (Eric's principle: where the text is silent, what ran in the mesh before is the default),
 **ERIC'S RULING** (Q2: an owner may withdraw its agent's rows, traces included, guarded, as shipped in persist v51),
 **DERIVED** (the Constitution's own reading, Eric's to overturn: only Q18 and Q19) or **FAIL-CLOSED** (neither text
