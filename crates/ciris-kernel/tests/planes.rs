@@ -9,19 +9,19 @@ use ciris_kernel::planes::{
 };
 use common::{fixture, report};
 
-// Edge's frame limit as these cases state it: the file bound and 64 bytes (an input of the link)
-const FRAME: u64 = SHAPED_FILE_MAX_BYTES + 64;
+// Edge's frame limit as these cases state it: 64 KiB and 64 bytes (an input of the link, not the file bound)
+const FRAME: u64 = 65_600;
 
 #[test]
 fn planes_and_constants() {
     use LinkShaping::{None as NoShaping, Offering};
     let shaped_only = LinkShaping::ShapedOnly { frame_limit: FRAME };
     use Plane::{Bulk, Row, Single};
-    assert_eq!((SHAPED_FRAME_BYTES, SHAPED_FILE_MAX_BYTES, SHAPED_LINK_BOUND), (1_400, 65_536, 8));
+    assert_eq!((SHAPED_FRAME_BYTES, SHAPED_FILE_MAX_BYTES, SHAPED_LINK_BOUND), (1_400, 16_384, 8));
     let big = SHAPED_FILE_MAX_BYTES + 1;
     type Want = Result<Plane, Refusal>;
     // (family, whole size, link shaping, answer)
-    let cases: [(&str, u64, LinkShaping, Want); 31] = [
+    let cases: [(&str, u64, LinkShaping, Want); 35] = [
         ("identity:occurrence", 300, NoShaping, Ok(Single)),
         ("chat:message", big, NoShaping, Ok(Single)),
         ("identity:occurrence", 300, Offering, Ok(Row)),
@@ -53,6 +53,10 @@ fn planes_and_constants() {
         ("chat:message", FRAME + 1, shaped_only, Err(Refusal::ShapedFrameLimit)),
         ("file:v1", FRAME, shaped_only, Err(Refusal::TooLarge)),
         ("stream:session", 300, Offering, Ok(Row)),
+        ("file:v1", 16_384, shaped_only, Ok(Row)),
+        ("file:v1", 16_385, shaped_only, Err(Refusal::TooLarge)),
+        ("image:small", 40_000, shaped_only, Ok(Row)),
+        ("image:small", 16_385, Offering, Ok(Bulk)),
     ];
     let (mut n, mut bad) = (0, 0);
     for (family, size, link, want) in cases {
@@ -85,7 +89,7 @@ fn planes_and_constants() {
         }
         n += 1;
     }
-    // Edge's limit is the link's own: a smaller one binds a small row, a file over 64 KiB is too large whatever it is
+    // Edge's limit is the link's own: a smaller one binds a small row, a file over 16 KiB is too large whatever it is
     let edge = |frame_limit| LinkShaping::ShapedOnly { frame_limit };
     n += 3;
     if plane("chat:message", 2_000, edge(1_500)) != Err(Refusal::ShapedFrameLimit) {

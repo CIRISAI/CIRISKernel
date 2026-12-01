@@ -125,14 +125,14 @@ CASES = [
     ("stranger: the announced bit decides nothing", CHAT, BOB, link(attributed="bob", announced=False), W(roster=R1),
      "offer", [], [], [], []),
     # the plane (CC 5.4.3)
-    ("plane: a file over 64 KiB on a shaped-only link", FILE, BOB, link(attributed="bob", shaping="shaped_only",
-                                                                       size=65537), W(), "refused_too_large",
+    ("plane: a file over 16 KiB on a shaped-only link", FILE, BOB, link(attributed="bob", shaping="shaped_only",
+                                                                       size=16385), W(), "refused_too_large",
      [], [], [], []),
     ("plane: another row over the frame bound", CHAT, BOB, link(attributed="bob", shaping="shaped_only", size=65601),
      W(roster=R1), "refused_shaped_frame_limit", [], [], [], []),
     ("plane: another row within the frame bound", CHAT, BOB, link(attributed="bob", shaping="shaped_only", size=65600),
      W(roster=R1), "offer", [], [], [], []),
-    ("plane: a file of exactly 64 KiB crosses", FILE, BOB, link(attributed="bob", shaping="shaped_only", size=65536),
+    ("plane: a file of exactly 16 KiB crosses", FILE, BOB, link(attributed="bob", shaping="shaped_only", size=16384),
      W(), "offer", [], [], [], []),
     ("plane: a large file on an offering link", FILE, BOB, link(attributed="bob", shaping="offering", size=10 ** 7),
      W(), "offer", [], [], [], []),
@@ -148,7 +148,7 @@ CASES = [
     ("plane: a larger frame limit carries the row", CHAT, BOB,
      link(attributed="bob", shaping="shaped_only", size=70000, frame_limit=10 ** 6), W(roster=R1), "offer",
      [], [], [], []),
-    ("plane: a file over 64 KiB is too large whatever the frame limit", FILE, BOB,
+    ("plane: a file over 16 KiB is too large whatever the frame limit", FILE, BOB,
      link(attributed="bob", shaping="shaped_only", size=70000, frame_limit=10 ** 6), W(), "refused_too_large",
      [], [], [], []),
     # F6: a head not held is no verdict
@@ -302,7 +302,7 @@ def oracle(kind, party, lk, w):
     else:
         if kind != "kr":
             fails["not_audience"] = "not_audience"
-    if lk["shaping"] == "shaped_only" and lk["size"] > 65536 and kind == "file":
+    if lk["shaping"] == "shaped_only" and lk["size"] > 16384 and kind == "file":
         fails["refused"] = "refused_too_large"
     elif lk["shaping"] == "shaped_only" and lk["size"] > 65600:
         fails["refused"] = "refused_shaped_frame_limit"

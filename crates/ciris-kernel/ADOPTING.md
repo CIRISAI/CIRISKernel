@@ -1391,8 +1391,8 @@ FAIL-CLOSED as in the CHANGELOG's 0.6.0 section. A fresh mesh: nothing translate
 
 `planes::plane(family, whole_size, LinkShaping) -> Result<Plane, Refusal>`. Supply `LinkShaping` per link. `None`:
 `Plane::Single`. `Offering`: `Bulk` for `bulk_family` families (`chat:*`, `file:{version}`, `stream:head`,
-`delivery_ack:{stream_id}`) or anything over 64 KiB, else `Row`. `ShapedOnly`: everything `Row`, a `stream:head` row
-included, except `Refusal::TooLarge` (the text's: a file family or a byte fetch over 64 KiB by its whole size) and
+`delivery_ack:{stream_id}`) or anything over 16 KiB, else `Row`. `ShapedOnly`: everything `Row`, a `stream:head` row
+included, except `Refusal::TooLarge` (the text's: a file family or a byte fetch over 16 KiB by its whole size) and
 `Refusal::ShapedFrameLimit` (any other row over the link's own `frame_limit`: Edge's limit, not the text's;
 `LinkShaping::ShapedOnly { frame_limit }`, and Edge passes `65_600` for today's answer, `u64::MAX` for none;
 `SHAPED_ROW_MAX_BYTES` is removed). `whole_size` is the

@@ -7,12 +7,12 @@
 //!   ([`Plane::Single`]): no plane is chosen, and no bound applies.
 //! - [`LinkShaping::Offering`]: both ends offer shaping and neither asks for it. Two links may stand, and "every
 //!   other pair's chat and bulk cross one direct unshaped link even where a shaped link exists between them, no cover
-//!   having been promised to an offering pair": a row of a [`BULK_FAMILIES`] family, and anything of more than 64 KiB
+//!   having been promised to an offering pair": a row of a [`BULK_FAMILIES`] family, and anything of more than 16 KiB
 //!   by its whole size, rides the unshaped link ([`Plane::Bulk`]); every other row (identity, consent and accord rows
 //!   among them) rides the shaped link ([`Plane::Row`]).
 //! - [`LinkShaping::ShapedOnly`]: either end is shaped-only (it asks for shaping, as the Anonymous Tier requires):
 //!   everything rides the shaped link ([`Plane::Row`]), chat and files and a stream's head too: a shaped-only member
-//!   must still hold them. The text's refusal is of a FILE: "more than 64 KiB by the file's whole size" never
+//!   must still hold them. The text's refusal is of a FILE: "Large is more than 16 KiB" by the file's whole size: it never
 //!   crosses it, whole or in chunks ([`Refusal::TooLarge`], "This file is too large to access over shaped links"),
 //!   and a failed bulk dial never falls back onto shaped frames. It is of the file families (`file:{version}`) and of
 //!   a byte fetch, which is asked under the family of what is fetched with its declared size. The text says nothing
@@ -24,7 +24,9 @@
 //!   `whole_size` asked here. The `stream:head` row itself is a row.
 //!
 //! `whole_size` is the statement's length for a row, and the declared size for a byte fetch (the file's whole size
-//! for a file: a chunk of a large file is as large as the file).
+//! for a file: a chunk of a large file is as large as the file). For a `file:{version}` row it is the file's declared
+//! whole size (its `size`), whether or not its bytes ride inline in the row (the Constitution is adding an optional
+//! in-row bytes member to `file:v1` for files within the bound); for any other row, the statement's length.
 //!
 //! This is a separate module, not part of [`crate::tables`]: that module reads the acts and policy tables into the
 //! seat law, and these are two constants and one classification of the transport tier, so they merge apart from the
@@ -37,10 +39,11 @@
 /// fleet". The link's smaller channel MDU is the caller's to take.
 pub const SHAPED_FRAME_BYTES: u32 = 1_400;
 
-/// The largest file, by its whole size, that crosses a shaped link (`constants.tsv` row `shaped_file_max_bytes`, CC
-/// 5.4.3, settled from C078): "64 KiB (65,536 bytes) by the file's whole size; more than that never crosses a shaped
-/// link".
-pub const SHAPED_FILE_MAX_BYTES: u64 = 65_536;
+/// The largest file, by its whole size, that crosses a shaped link: 16 KiB (16,384 bytes) by the file's whole size,
+/// ruled 2026-12-01 ahead of the Constitution's text ("Large is more than 16 KiB"); `constants.tsv` row
+/// `shaped_file_max_bytes` to follow. More than that never crosses a shaped link, and on an offering pair it rides the
+/// unshaped link ([`Plane::Bulk`]): one constant, the text's one word "large".
+pub const SHAPED_FILE_MAX_BYTES: u64 = 16_384;
 
 /// The shaped links a node holds (`constants.tsv` row `shaped_link_bound`, CC 5.4.3, settled from C076): "8 shaped
 /// links per node, each at its class's full rate; `seat` links outside the eight".
