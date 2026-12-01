@@ -3477,10 +3477,13 @@ impl<'c, 'a, R: SeatRow, S: CutSpec<R>> Seats<'c, 'a, R, S> {
             .collect();
         let none_ids: Vec<&R::Id> = Vec::new();
         // a withdrawal that names a scope ends that one seat of the row it withdraws
+        // (a single key's conferral of a duty is ended by its conferrer's withdrawal like any other; only a count's
+        // duty seat, `Conf::Group`, is exempt: duty holders are equals, CC 4.5.4, CC 2.7.5 "any bound voice ends the
+        // relation alone")
         let off_ended = |o: &R, k: &R::Key, sc: Sc<'a, R::Word>| {
             let own = |w: &&R| {
                 w.target().is_none_or(|t| t == o.id()) // (a resignation names none: it is in `wd` under what it ends)
-                    && (w.signer() == k || (!o.to().contains(w.signer()) && o.conf() != Some(Conf::Group) && !eq(o)))
+                    && (w.signer() == k || (!o.to().contains(w.signer()) && o.conf() != Some(Conf::Group)))
                     && w.scope().is_none_or(|ws| ws.as_ref() == sc.s())
             };
             // the holder's withdrawal of a twin seating ends this one
@@ -3767,6 +3770,21 @@ impl<'c, 'a, R: SeatRow, S: CutSpec<R>> Seats<'c, 'a, R, S> {
         };
         // `signed`: whether k signed the offer, read by the caller once per offer's signer set
         let by_get = |i: &R::Id| by.get(i).copied();
+        // CC 2.4.1.1: a withdrawal "retires its target as a cut does ... An act under the target that the withdrawal
+        // has among its ancestors stands. One that has the withdrawal in its own past does not count." An acceptance
+        // with a conferrer's withdrawal of its offer in its own past does not count, though a group or duty offer is
+        // not ended by that withdrawal (`off_ended`). Accept-then-withdraw is unchanged (a count once met is final,
+        // CC 2.7.5; CC 4.5.4 (iv)). A lone conferrer's withdrawal concurrent with the acceptance is derived by the
+        // Constitution, fail-closed: at the withdrawal's head the accepter is no holder, so the withdrawal is the
+        // conferrer's own and no seat stands from the join on (a counted conferral's concurrent withdrawal is a
+        // limit: not read here)
+        let offer_withdrawn_before = |a: usize, o: &R| {
+            let lone = o.cosigners().iter().all(|c| c == o.signer());
+            wd_of(o.id()).iter().any(|w| {
+                signed_by(o, w.signer())
+                    && g.idx(w.id()).is_some_and(|wi| g.in_past(wi, a) || (lone && g.concurrent(wi, a)))
+            })
+        };
         let accepted = |oi: usize, o: &R, k: &R::Key, signed: bool| {
             // a roster merge restates seats each key already took by its own consent on a named tip
             if o.merge() {
@@ -3794,7 +3812,7 @@ impl<'c, 'a, R: SeatRow, S: CutSpec<R>> Seats<'c, 'a, R, S> {
                             && o.names().contains(ar.id())
                             && ar.scope() == o.scope()
                             && ar.obj().is_none_or(|x| Some(x) == o.obj()));
-                    paired && !ended(ar) && cut.counts(a) && !own_void(a, o, k)
+                    paired && !ended(ar) && cut.counts(a) && !own_void(a, o, k) && !offer_withdrawn_before(a, o)
                 })
             })
         };

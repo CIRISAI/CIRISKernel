@@ -2774,6 +2774,9 @@ class Seats:
         # alone; it ends by its holder's withdrawal or a count (duty_withdraw, or the members' recall)
         eq = lambda o: duty_seat(S.by, o) and "duty_ranked" not in MUT
         # a withdrawal that names a scope ends that one seat of the row it withdraws (a founding holder lays down a duty)
+        # a single key's conferral (self, seat, root) of a duty is ended by its conferrer's withdrawal, whatever the scope: only a
+        # count's seat (conf group) is exempt, since duty holders are equals (CC 2.7.5 "any bound voice ends the relation
+        # alone"; MUTATION duty_eq_any_conf: the exemption reaches every conferral of a duty scope)
         # the election (C4): seatings over equal sets of one election are one seat, so the holder's withdrawal of any
         # of them ends it (MUTATION twin_withdrawal_unread)
         past_ = lambda a, b: a in S.anc.get(b, ())
@@ -2784,7 +2787,11 @@ class Seats:
             for o in el: twins[o["id"]] = {x["id"] for x in el if key[x["id"]] == key[o["id"]]}
         tgt = lambda w, o: w["target"] == o["id"] or o["id"] in rs.get(w["id"], ()) or (
             w["target"] in twins.get(o["id"], ()) and w["signer"] in o["to"])
-        off_ended = lambda o, k, sc: any(tgt(w, o) and (w["signer"] == k or (w["signer"] not in o["to"] and o["conf"] != "group" and not eq(o)))
+        # a single key's conferral (self, seat, root) of a duty is ended by its conferrer's withdrawal: only a count's seat (conf
+        # group) is exempt, duty holders being equals (CC 4.5.4; CC 2.7.5 "any bound voice ends the relation alone")
+        # (MUTATION duty_eq_any_conf: the exemption reaches every conferral of a duty scope)
+        off_ended = lambda o, k, sc: any(tgt(w, o) and (w["signer"] == k or (w["signer"] not in o["to"] and o["conf"] != "group"
+                                                                 and ("duty_eq_any_conf" not in MUT or not eq(o))))
                                          and (w.get("scope") in (None, sc) or "scope_unread" in MUT) and not late(w, o) for w in wd)
         # (MUTATION line_void_unlisted: the acts of the first pass not listed as void)
         self.stale = V = (frozenset() if "line_void_unlisted" in MUT else L) | CP.void(S, C, own, checkpoint, rescued=RR, void_heads=RV)     # counted acts built on one that does not count (unless rescued), or behind the reader's line
@@ -2922,6 +2929,20 @@ class Seats:
             return any((k2 == k or "own_void_any_key" in MUT) and g == o["obj"] and ("own_end_any_seat" in MUT or same_class(w, o, o["scope"]))
                        and (S.concurrent(w["id"], row["id"]) or before(w)) for w, k2, g in left)
 
+        def offer_withdrawn_before(a, o):
+            """CC 2.4.1.1: a withdrawal "retires its target as a cut does ... An act under the target that the withdrawal has
+            among its ancestors stands. One that has the withdrawal in its own past does not count." An acceptance with a
+            conferrer's withdrawal of its offer in its own past does not count, though a group or duty offer is no longer
+            ended by that withdrawal (`off_ended`). Accept-then-withdraw is unchanged (a count once met is final, CC 2.7.5;
+            CC 4.5.4 (iv)): the acceptance counted where it was made. A lone conferrer's withdrawal CONCURRENT with the
+            acceptance (derived by the Constitution, fail-closed): at the withdrawal's head the accepter is no holder, so the
+            withdrawal is the conferrer's own, and no seat stands from the join on. MUTATIONS accept_after_withdraw_counts
+            (the acceptance counts); concurrent_withdraw_unread (a concurrent lone withdrawal ends nothing)."""
+            if "accept_after_withdraw_counts" in MUT: return False
+            lone = len(signers(o)) == 1 and "concurrent_withdraw_unread" not in MUT
+            return any((w["target"] == o["id"] or o["id"] in rs.get(w["id"], ())) and w["signer"] in signers(o)
+                       and (w["id"] in S.anc[a["id"]] or (lone and S.concurrent(w["id"], a["id"]))) for w in wd)
+
         def accepted(o, k):
             # a roster merge restates seats each key already took by its own consent on a named tip
             if is_merge(o) and "merge_consent_asked" not in MUT: return True
@@ -2935,7 +2956,7 @@ class Seats:
             for a in K.sel(Cs, kind="accept", signer=k):
                 paired = (a["of"] == o["id"]) or (a["of"] is None and a["id"] in o["names"] and a["scope"] == o["scope"]
                                                  and a["obj"] in (None, o["obj"]))
-                if paired and not ended(a) and C.counts(a) and not own_void(a, o, k): return True
+                if paired and not ended(a) and C.counts(a) and not own_void(a, o, k) and not offer_withdrawn_before(a, o): return True
             return False
 
         # a roster merge states the roster outright: a member or duty seat placed in its past that it does not state is
