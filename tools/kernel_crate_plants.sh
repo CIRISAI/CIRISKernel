@@ -649,7 +649,13 @@ plant "a quorum's number read from the row's need"       src/seat.rs 'RoomProtoc
 plant "a weighted protocol reads the row's weights"      src/seat.rs '        weights: Some(rec),
         no_self_removal' '        weights: None,
         no_self_removal'
-plant "the protocol's body unread"                      src/seat.rs '    if counted != body {' '    if false {'
+plant "the protocol's body unread"                      src/seat.rs '    if Some(counted) != counted_body(p, law, spec, r) {
+        return Err(());
+    }
+    if family &&' '    if false {
+        return Err(());
+    }
+    if family &&'
 # retired with the open:self_admit cut (Eric, for 1.0; the sheet at a304b485): 'open:self_admit governs any act, not admissions alone' (the code it broke is gone)
 plant 'the order of changes read over the whole graph'  src/seat.rs 'let newest: Vec<&'"'"'a R> = am.iter().copied().filter(|q| !anc.iter().any(|a| a.contains(q.id()))).collect();' 'let newest: Vec<&'"'"'a R> = am.iter().copied().filter(|q| !am.iter().any(|x| x.id() != q.id() && p.past(q.id(), x.id()))).collect();'
 plant 'of disagreeing changes one in force'              src/seat.rs 'newest.iter().all(|q| stated(q) == one).then_some(first)' 'Some(first)'
@@ -661,8 +667,14 @@ plant 'an infrastructure quorum of one voice'           src/seat.rs 'RoomProtoco
 plant "an infrastructure record change counted as a community's" src/seat.rs '    if kind_of(law, get, &obj) == Some(CommunityKind::Infrastructure) {' '    if kind_of(law, get, &obj) == Some(CommunityKind::Infrastructure) && !r.scope().is_some_and(|s| s.as_ref() == "record") {'
 # retired with the open:self_admit cut (Eric, for 1.0; the sheet at a304b485): 'under open:self_admit a record change an admission' (the code it broke is gone)
 # retired with the open:self_admit cut (Eric, for 1.0; the sheet at a304b485): 'under open:self_admit a removal counted' (the code it broke is gone)
-plant "an act's body the row's"                          src/seat.rs 'if counted != body_of(get, (act, sc, kind), &obj) {' 'if false {'
-plant 'an infrastructure community counted over its members' src/seat.rs '        if counted != "founder" {' '        if counted != "founder" && counted != "member" {'
+plant "an act's body the row's"                          src/seat.rs '                    if Some(counted) != counted_body(p, law, spec, r) {' '                    if false {'
+plant 'an infrastructure community counted over its members' src/seat.rs '        if Some(counted) != counted_body(p, law, spec, r) {
+            return Err(());
+        }
+        // the founder removed' '        if Some(counted) != counted_body(p, law, spec, r) && counted != "member" {
+            return Err(());
+        }
+        // the founder removed'
 plant "an infrastructure community's M recomputed from the founders" src/seat.rs 'need: f.need };' 'need: f.infra.map_or(f.need, |_| Some(mem.len() / 2 + 1)) };'
 plant "an infrastructure founding word's N free"        src/seat.rs 'if core::ptr::eq(rec, founding) && founders_of(get, &obj) != n {' 'if false {'
 plant 'an infrastructure record not entrenched'          src/seat.rs '        if founding.protocol_entrenched() != Some(true) {' '        if false {'
@@ -747,7 +759,7 @@ plant "a body of two seats removes on one voice"     src/seat.rs '    pp.count(&
 plant "an agent's duty with no owner's signature"   src/seat.rs 'if on[j] && held[j] && (!member || (agent && !bound(oi, k))) {' 'if on[j] && held[j] && (!member || (agent && false && !bound(oi, k))) {'
 plant "two owners of an agent's key read as one"     src/seat.rs 'let one = ws.iter().all(|(w, _)| *w == ws[0].0);' 'let one = true;'
 plant "officer_from_founders: the deciding seats read as the members" src/seat.rs '    members_at_with(p, law, spec, obj, heads, OFFICER, None)' '    members_at_with(p, law, spec, obj, heads, "member", None)'
-plant "affiliation_body_members: an affiliation's protocol counted over its members" src/seat.rs '    } else if affiliation {' '    } else if false && affiliation {'
+plant "affiliation_body_members: an affiliation's protocol counted over its members" src/seat.rs '        CommunityKind::Affiliation => OFFICER,' '        CommunityKind::Affiliation => "member",'
 plant "no_officer_locks: an affiliation with no officer keeps its seats" src/seat.rs '        if !ended.is_empty() {' '        if false && !ended.is_empty() {'
 plant "lone_act_counted: any member's lone act concludes" src/seat.rs '        && members_at_with(p, law, spec, &obj, heads, duty, None).contains(r.signer())' '        && members_at_with(p, law, spec, &obj, heads, "member", None).contains(r.signer())'
 plant "lone_act_cosigned: a cosigned lone act concludes" src/seat.rs '        && signers(r).len() == 1' '        && !signers(r).is_empty()'
@@ -1340,6 +1352,23 @@ plant "finality's t read from the row's stated word" src/seat.rs '    let fs = p
 # the rescue (the head rules, ruled 2026-11-30; check_count_heads.py's rescue_unread, rescue_by_merge)
 plant "a row built on a void change is never rescued" src/seat.rs 'built_closure(g, &acts, &tv, &rescued)' 'built_closure(g, &acts, &tv, &|_| false)'
 plant "a voice of a self-forked change rescues" src/seat.rs '.any(|k| !forked_voices.contains(&k) && forks.iter().all(|&f| !both_sides(&k, f, b)))' '.any(|k| forks.iter().all(|&f| !both_sides(&k, f, b)))'
+# admission of a member, the owner a person, a resignation's target (kernel 0.6, lane C; check_admission.py's plants)
+plant "a widening seats a key with no acceptance of a proposal" src/seat.rs 'if !widening || r.merge() || r.landing().is_some() || r.bundle().is_some() {' 'if true {'
+plant "a widening at its proposal's end is before it" src/seat.rs '(Some(e), Some(w)) if !w.asserted().is_some_and(|t| t < e) => return Err(Refusal::ProposalExpired),' '(Some(e), Some(w)) if !w.asserted().is_some_and(|t| t <= e) => return Err(Refusal::ProposalExpired),'
+plant "a spent acceptance admits again" src/seat.rs '&& q.names().contains(a.id())
+    });
+    if spent {' '&& false
+    });
+    if spent {'
+plant "a proposal's emitter is not asked to be a member" src/seat.rs '.is_some_and(|sc| members_at(&pp, law, spec, &obj, pr.head(), sc).contains(pr.signer()));' '.is_some();'
+plant "a proposal naming nobody admits" src/seat.rs 'if pr.to() != core::slice::from_ref(k) {' 'if pr.to().iter().any(|x| x != k) {'
+plant "a decline of the proposal is unread" src/seat.rs 'if replied(SeatKind::Decline) {' 'if false {'
+plant "a withdrawn proposal still admits" src/seat.rs 'q.seat_kind() == SeatKind::Withdraw && q.target() == Some(pid) && q.signer() == pr.signer()' 'false'
+plant "an owner need not be a person" src/seat.rs '&& !r.to().iter().all(|o| owner_is_person(p, o))' '&& false'
+plant "an owner may itself be steward-bound" src/seat.rs '    registered && !bound' '    registered'
+plant "a resignation concludes where no stay stands at its head" src/seat.rs '    stands && !resigned_stays(by, &|a, b| p.past(a, b), r).is_empty()' '    !resigned_stays(by, &|a, b| p.past(a, b), r).is_empty()'
+plant "a resignation ends no stay" src/seat.rs 'for t in resigned_stays(&by, &in_past, r) {' 'for t in resigned_stays(&by, &in_past, r).into_iter().take(0) {'
+plant "a family under founder_only counts its members" src/seat.rs '            if founder_only {' '            if false {'
 plant_run "a conformance run that never reports"          tests/trust.rs 'report("trust walk, TrustSet.lean worked world", n, 0);' 'let _ = ("trust walk, TrustSet.lean worked world", n, 0);'
 if [ "$n" -eq 1 ]; then
   echo "ciris-kernel plants: $caught of $total caught"

@@ -1208,6 +1208,9 @@ def main():
     dump("conferral_content_worlds.json", CK.worlds_fixture(), out)
     import check_conferral_two as C2
     dump("conferral_two.json", C2.fixture(), out)
+    # admission of a member, the owner a person, a resignation's target, two first key records (kernel 0.6, lane C)
+    import check_admission as ADM
+    dump("admission.json", ADM.fixture(with_refs), out)
     dump("consent.json", consent_cases(), out)
     import check_route_row as RRC
     import route_row as RRM
