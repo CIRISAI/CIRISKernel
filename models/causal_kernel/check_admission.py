@@ -1,0 +1,336 @@
+#!/usr/bin/env python3
+"""
+check_admission.py: admission of a member, the owner a person, a resignation's target, the rivals of two first key
+records (CC 3.1.3.2 Admission, CC 3.2 "Who owns a key", the ruling that a resignation names no target; kernel 0.6, lane C).
+
+A widening seats a key K not active in the group only if: (1) an admitted acceptance by K answers a proposal P for the
+same group (and role), P's emitter an active member at the head P names (or a founder, where the group counts its
+founders), P naming K and only K; (2) P was neither declined nor withdrawn; (3), (4) the widening is before P's
+`expires_at`, both as the rows state them (no clock); (5) the acceptance is unspent. The acceptance is the second voice,
+so one member's signature with it admits (no floor is added: an admission has none today).
+
+An owner binding concludes only where its owner key has a concluded `user` registration in its past
+(`identity_type` containing `user`: {user, accord_holder} counts, {accord_holder} alone does not) and is not itself
+steward-bound; no band on record counts.
+
+A resignation (a withdrawal naming no target and no scope) ends the member's stay at the head it names; where no stay
+stands there it concludes nothing, and it never reaches back to an earlier stay.
+
+Two concurrent first key records of one genesis key (P12(a)) are two founding rows under one declared group id: the
+reference by that id answers rivals, never a pick (seat.group_of).
+
+Properties, over every history of the bounded admission room (emitter, expiry, reply, withdrawal, spent):
+    admits_iff_oracle   the widening concludes exactly where the separately written oracle says
+    seats_iff_concludes the key is a member afterwards exactly where the widening concludes
+Planted breaks (MUT names of seat.py), each caught by a history or a case:
+    admission_unread, proposal_names_nobody, decline_unread, withdrawn_unread, expiry_unread, vouch_unread,
+    spent_unread, owner_any_key
+
+The crate replays the cases (tools/kernel_fixtures.py writes admission.json; tests/admission.rs reads it).
+
+    python3 -I check_admission.py      exit 1 on any difference
+"""
+import itertools
+import os
+import sys
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.dont_write_bytecode = True
+sys.path.insert(0, HERE)
+import seat as ST  # noqa: E402
+
+CK = ST.CK
+POL = "community_invite"
+G = ST.found("g", "a", ("a", "b", "c"), cosigners=("b", "c"))
+REMOVE = "community_remove"
+
+
+def state(rows):
+    ST.PRESENT.append(False)
+    try: return _state(rows)
+    finally: ST.PRESENT.pop()
+
+
+def _state(rows):
+    return CK.concluded(CK.kept(list(rows)), lambda r, P, past: ST.seat_rule(r, P, past))
+
+
+def widen(i, who, heads, names, at, role=None, signers=("a", "b")):
+    return ST.offer(i, signers[0], who, "member", "g", "group", tuple(heads) + tuple(names), head=tuple(heads),
+                    policy=POL, cosigners=tuple(signers[1:]), asserted_at=at, role=role)
+
+
+def prop(i="p", emitter="a", to="d", head="g", expires=100, role=None, obj="g"):
+    return ST.proposal(i, emitter, to, obj, head, expires, role=role)
+
+
+def ac(i="ac", who="d", p="p"):
+    return ST.answer(i, who, p, "g")
+
+
+def members(S):
+    return sorted(ST.Seats(S).holders("member", "g"))
+
+
+# ---- the hand-written cases: (name, rows, the widening whose answer is read, the keys the room holds afterwards) ------
+def admission_cases():
+    p, a_ = prop(), ac()
+    W = widen("w", "d", ("g",), ("ac",), 50)
+    out = [
+        ("a vouched admission: proposal, acceptance, widening before its end", [G, p, a_, W]),
+        ("a standing acceptance that answers no proposal admits no one", [G, ST.accept("ac", "d", None, scope="member", obj="g"), widen("w", "d", ("g",), ("ac",), 50)]),
+        ("no acceptance cited: the key signed the widening itself, which is no consent here", [G, p, ST.offer("w", "a", "d", "member", "g", "group", ("g",), head=("g",), policy=POL, cosigners=("b", "d"), asserted_at=50)]),
+        ("a proposal whose emitter is no member at the head it names", [G, prop(emitter="x"), a_, W]),
+        ("a proposal naming nobody concludes nothing (no open door)", [G, prop(to=None), a_, W]),
+        ("a proposal for another key than the acceptor", [G, prop(to="e"), a_, W]),
+        ("a proposal for another group", [G, ST.found("h", "a", ("a", "b", "c"), cosigners=("b", "c")), prop(obj="h"), a_, W]),
+        ("the key declined the proposal and accepted it: both replies are contested", [G, p, a_, ST.decline("dc", "d", "p"), widen("w", "d", ("g",), ("ac", "dc"), 50)]),
+        ("the emitter withdrew the proposal", [G, p, a_, ST.withdraw("wd", "a", "p", ("p",)), widen("w", "d", ("g",), ("ac", "wd"), 50)]),
+        ("the widening after the proposal's end", [G, p, a_, widen("w", "d", ("g",), ("ac",), 150)]),
+        ("the widening at the proposal's end", [G, p, a_, widen("w", "d", ("g",), ("ac",), 100)]),
+        ("the widening states no instant", [G, p, a_, widen("w", "d", ("g",), ("ac",), None)]),
+        ("the proposal states no end", [G, ST.proposal("p", "a", "d", "g", "g", None), a_, W]),
+        ("the acceptance spent: a second widening in the same room cites it again",
+         [G, p, a_, W, widen("w2", "d", ("w",), ("ac",), 60)]),
+        ("a resigned member is not re-seated on the old acceptance",
+         [G, p, a_, W, ST.resignation("rd", "d", "g", "w"), widen("w3", "d", ("w",), ("ac", "rd"), 70)]),
+        ("a proposal's emitter removed after the head it names still vouches (read at that head, no instant)",
+         [G, prop(emitter="c"), a_, ST.unseat("x", "a", "c", "member", "g", "group", ("g",), head=("g",), policy=REMOVE, cosigners=("b",)),
+          widen("w", "d", ("x",), ("ac",), 50)]),
+        ("an offer to a member already active needs no acceptance (a role change is no growth)", [G, ST.offer("w", "a", "b", "member", "g", "group", ("g",), head=("g",), policy=POL, cosigners=("c",), asserted_at=50)]),
+    ]
+    return out
+
+
+def contested_cases():
+    """Two concurrent widenings spending one acceptance (Admission (5)): contested, neither seats its key, in both row
+    orders; one with the other in its past is the spent acceptance; a row naming both decides. (name, rows, members)."""
+    p, a_ = prop(), ac()
+    w = widen("w", "d", ("g",), ("ac",), 50)
+    wb = widen("wb", "d", ("g",), ("ac",), 60, signers=("b", "c"))
+    p2, a2 = prop("p2", "a", "e"), ac("ac2", "e", "p2")
+    decide = widen("wd2", "e", ("w", "wb"), ("ac2", "p2"), 70)
+    return [
+        ("two concurrent widenings citing one acceptance are contested: neither seats", [G, p, a_, w, wb], ["a", "b", "c"]),
+        ("the same rows in the other order", [G, p, a_, wb, w], ["a", "b", "c"]),
+        ("a widening alone seats its key", [G, p, a_, w], ["a", "b", "c", "d"]),
+        ("two widenings of one key by two acceptances of two proposals are not contested",
+         [G, p, a_, w, prop("pb", "b", "d"), ac("acb", "d", "pb"), widen("wb", "d", ("g",), ("acb",), 60, signers=("b", "c"))],
+         ["a", "b", "c", "d"]),
+        ("a row naming both widenings decides: neither is contested from it on", [G, p, a_, w, wb, p2, a2, decide],
+         ["a", "b", "c", "d", "e"]),
+    ]
+
+
+def owner_cases():
+    reg = lambda who, ident: ST.offer("r" + who, who, who, "registered", who, "self", identity=tuple(ident))
+    bind = lambda i, node, owner, names: ST.offer(i, node, owner, "owner", node, "self", tuple(names), cosigners=(owner,))
+    return [
+        ("an owner with a user registration", [reg("o", ("user",)), bind("b", "n", "o", ("ro",))]),
+        ("an owner with no registration", [bind("b", "n", "o", ())]),
+        ("an owner whose identity type is accord_holder only", [reg("o", ("accord_holder",)), bind("b", "n", "o", ("ro",))]),
+        ("an owner whose identity type is {user, accord_holder}", [reg("o", ("user", "accord_holder")), bind("b", "n", "o", ("ro",))]),
+        ("an owner that is an agent", [reg("o", ("agent",)), bind("b", "n", "o", ("ro",))]),
+        ("an owner that is itself steward-bound",
+         [reg("o", ("user",)), reg("s", ("user",)), bind("bo", "o", "s", ("ro", "rs")), bind("b", "n", "o", ("ro", "bo"))]),
+    ]
+
+
+def owner_room_cases():
+    """An owner binding in a private room, under room keys (CC 3.2): the owner is a room key with a live `key` seat in a
+    voice that is no agent's. (name, rows)."""
+    voice = lambda ident=(): ST.offer("vA", "d1", ("d1",), "key", "@", "self", identity=tuple(ident))
+    bind = lambda names: ST.offer("b", "n", "d1", "owner", "n", "self", tuple(names), cosigners=("d1",))
+    return [
+        ("an in-room binding by a member's room key", [voice(), bind(("vA",))]),
+        ("an in-room binding by an agent's room key", [voice(("agent",)), bind(("vA",))]),
+        ("an in-room binding by a room key whose seat ended", [voice(), ST.withdraw("wv", "d1", "vA", ("vA",)), bind(("vA", "wv"))]),
+        ("an in-room binding by a key in no voice roster", [bind(())]),
+    ]
+
+
+def resignation_cases():
+    adm = [G, prop(), ac(), widen("w", "d", ("g",), ("ac",), 50)]
+    return [
+        ("a member resigns at the head that seats it", adm + [ST.resignation("r", "d", "g", "w")]),
+        ("a resignation at a head before the stay: concludes nothing", adm + [ST.resignation("r", "d", "g", "g")]),
+        ("a second resignation at the same head: no second end", adm + [ST.resignation("r", "d", "g", "w"), ST.resignation("r2", "d", "g", "w", ("r",))]),
+        ("a founding member resigns", [G, ST.resignation("r", "a", "g", "g")]),
+        ("a non-member resigns", [G, ST.resignation("r", "z", "g", "g")]),
+        ("a resignation naming a scope concludes nothing", [G, dict(ST.resignation("r", "a", "g", "g"), scope="member")]),
+        ("a resignation naming no head concludes nothing", [G, dict(ST.resignation("r", "a", "g", "g"), head=())]),
+    ]
+
+
+RIVALS = [
+    ("two concurrent first key records of one genesis key: a reference by its id answers rivals, never a pick",
+     [ST.offer("fa", "k1", "k1", "self", "@", "self", group_id="K"), ST.offer("fb", "k1", "k1", "self", "@", "self", group_id="K")], "K"),
+    ("one first key record: the reference names it", [ST.offer("fa", "k1", "k1", "self", "@", "self", group_id="K")], "K"),
+]
+
+
+def contested_answer(name):
+    for n, rows, want in contested_cases():
+        if n == name:
+            return rows, want
+
+
+def case_answer(rows):
+    S = state(rows)
+    return {"c": [bool(S.C[r["id"]]) for r in S.rows], "members": members(S)}
+
+
+def rival_answer(rows, gid):
+    return ST.group_of(rows, gid)
+
+
+# ---- the bounded rooms and the oracle ---------------------------------------------------------------------------------
+def histories():
+    for emitter, late, decl, wdr, spent in itertools.product(("a", "x"), (0, 1), (0, 1), (0, 1), (0, 1)):
+        rows = [G, prop(emitter=emitter), ac()]
+        names, heads = ["ac"], ("g",)
+        if decl:
+            rows.append(ST.decline("dc", "d", "p"))
+            names.append("dc")
+        if wdr:
+            rows.append(ST.withdraw("wd", emitter, "p", ("p",)))
+            names.append("wd")
+        if spent:
+            rows.append(widen("w0", "d", ("g",), ("ac",), 10))
+            heads = ("w0",)
+        rows.append(widen("w", "d", heads, names, 150 if late else 50))
+        yield (emitter, late, decl, wdr, spent), rows
+
+
+def oracle(h):
+    emitter, late, decl, wdr, spent = h
+    vouched = emitter == "a"
+    first = vouched and not decl                      # the first widening (asserted 10, no role, withdrawal unread by it)
+    ok = vouched and not decl and not wdr and not late
+    return ok and not (spent and first)
+
+
+def check(plant=None):
+    saved = set(ST.MUT)
+    if plant: ST.MUT.add(plant)
+    bad, n = [], 0
+    try:
+        for h, rows in histories():
+            S = state(rows)
+            got = bool(S.C["w"])
+            n += 1
+            if got != oracle(h): bad.append(("oracle", h, got))
+            if (got or bool(S.C.get("w0"))) != ("d" in members(S)): bad.append(("seats", h))
+        for name, rows, want in contested_cases():
+            if case_answer(rows)["members"] != want: bad.append(("contested", name))
+        for name, rows in admission_cases() + owner_cases() + owner_room_cases() + resignation_cases():
+            if case_expected(name) is not None and case_answer(rows)["c"][-1] != case_expected(name): bad.append(("case", name))
+    finally:
+        ST.MUT.clear(); ST.MUT.update(saved)
+    return n, bad
+
+
+# what each hand-written case concludes for its last row (the widening, the binding or the resignation)
+EXPECTED = {
+    "a vouched admission: proposal, acceptance, widening before its end": True,
+    "a standing acceptance that answers no proposal admits no one": False,
+    "no acceptance cited: the key signed the widening itself, which is no consent here": False,
+    "a proposal whose emitter is no member at the head it names": False,
+    "a proposal naming nobody concludes nothing (no open door)": False,
+    "a proposal for another key than the acceptor": False,
+    "a proposal for another group": False,
+    "the key declined the proposal and accepted it: both replies are contested": False,
+    "the emitter withdrew the proposal": False,
+    "the widening after the proposal's end": False,
+    "the widening at the proposal's end": False,
+    "the widening states no instant": False,
+    "the proposal states no end": False,
+    "the acceptance spent: a second widening in the same room cites it again": False,
+    "a resigned member is not re-seated on the old acceptance": False,
+    "a proposal's emitter removed after the head it names still vouches (read at that head, no instant)": True,
+    "an offer to a member already active needs no acceptance (a role change is no growth)": True,
+    "an owner with a user registration": True,
+    "an owner with no registration": False,
+    "an owner whose identity type is accord_holder only": False,
+    "an owner whose identity type is {user, accord_holder}": True,
+    "an owner that is an agent": False,
+    "an owner that is itself steward-bound": False,
+    "an in-room binding by a member's room key": True,
+    "an in-room binding by an agent's room key": False,
+    "an in-room binding by a room key whose seat ended": False,
+    "an in-room binding by a key in no voice roster": False,
+    "a member resigns at the head that seats it": True,
+    "a resignation at a head before the stay: concludes nothing": False,
+    "a second resignation at the same head: no second end": False,
+    "a founding member resigns": True,
+    "a non-member resigns": False,
+    "a resignation naming a scope concludes nothing": False,
+    "a resignation naming no head concludes nothing": False,
+}
+
+
+def case_expected(name):
+    return EXPECTED.get(name)
+
+
+PLANTS = ("owner_room_key_unread", "owner_agent_room_key", "owner_seat_ends_unread", "contested_unread", "admission_unread", "proposal_names_nobody", "decline_unread", "withdrawn_unread", "expiry_unread",
+          "vouch_unread", "spent_unread", "owner_any_key")
+
+
+def main():
+    n, bad = check()
+    for b in bad: print("DIFFERENCE", b)
+    for name, rows, want in contested_cases():
+        if case_answer(rows)["members"] != want: bad.append(("contested", name, case_answer(rows)["members"]))
+    caught = 0
+    for plant in PLANTS:
+        _, hit = check(plant)
+        caught += bool(hit)
+        print("  plant %-22s %s" % (plant, "caught by %d" % len(hit) if hit else "NOT CAUGHT"))
+        if not hit: bad.append(("plant", plant))
+    for name, rows, gid in RIVALS:
+        got = rival_answer(rows, gid)
+        want = ("rivals", ("fa", "fb")) if len(rows) == 2 else "fa"
+        if got != want: bad.append(("rivals", name, got))
+    print("RESULT: %s: %d histories, %d cases, %d of %d planted breaks caught"
+          % ("ok" if not bad else "%d problems" % len(bad), n,
+             len(admission_cases()) + len(owner_cases()) + len(owner_room_cases()) + len(resignation_cases()) + len(RIVALS), caught, len(PLANTS)))
+    return 1 if bad else 0
+
+
+def fixture(with_refs):
+    """The cases as a fixture: rows, which conclude, and the room's members; the rivals; the door's answers."""
+    out = []
+    for kind, cases in (("admission", admission_cases()), ("owner", owner_cases()), ("owner", owner_room_cases()), ("resignation", resignation_cases())):
+        for name, rows in cases:
+            refs = {}
+            ans = case_answer(rows)
+            out.append({"kind": kind, "name": name, "rows": with_refs(rows, refs), "refs": refs, "c": ans["c"],
+                        "members": ans["members"], "want": EXPECTED[name], "ids": [r["id"] for r in state(rows).rows]})
+    rivals = []
+    for name, rows, want in contested_cases():
+        refs = {}
+        ans = case_answer(rows)
+        out.append({"kind": "contested", "name": name, "rows": with_refs(rows, refs), "refs": refs, "c": ans["c"],
+                    "members": ans["members"], "want": ans["c"][-1], "ids": [r["id"] for r in state(rows).rows]})
+    for name, rows, gid in RIVALS:
+        refs = {}
+        got = rival_answer(rows, gid)
+        rivals.append({"name": name, "rows": with_refs(rows, refs), "refs": refs, "id": gid,
+                       "c": case_answer(rows)["c"], "rivals": list(got[1]) if isinstance(got, tuple) else None,
+                       "group": got if isinstance(got, str) else None})
+    # the door's answers over the first case's rows: each acceptance, as widening_enabled gives it
+    door = []
+    for name, rows in admission_cases():
+        S = state(rows)
+        P = list(S.Cs)
+        past = lambda a, b, S=S: a in S.anc.get(b, ())
+        for r in S.rows:
+            if r["kind"] == "accept" and r.get("answers") is not None:
+                door.append({"case": name, "acceptance": r["id"], "signer": r["signer"],
+                             "refusal": ST.widening_enabled(P, past, r["id"], r["signer"])})
+    return {"cases": out, "rivals": rivals, "door": door}
+
+
+if __name__ == "__main__":
+    sys.exit(main())

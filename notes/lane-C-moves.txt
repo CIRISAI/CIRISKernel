@@ -1,0 +1,808 @@
+# Cases whose answer moves under lane C (admission of a member, the owner a person, a resignation target).
+# One section per model checker run on the lane branch; a checker that exited 0 is listed as unmoved, one that did
+# not finish within 280 s is listed as not run. Each line is the checker's own difference line (got / expected).
+# Baseline (origin/release-0.6.0): check_attacks, check_consent, check_election and the ten checked earlier exited 0 there; check_amendment exited 1 there already (not lane C). The others of this list were not run at baseline.
+
+== attacks: unmoved
+== check_acts: exit 1; 27 difference lines; RESULT: 27 problems: 54 cases, 35 queries, 179 refusal cases, 11 founder cases, 82 of 82 planted breaks caught
+   tips a family admission seats the joiner with its acceptance: got [False], expected [True]
+   tips a one-row founder admission (an admission carrying `role: founder`, accepted) seats the key as member and founder: got [False, False], expected [True, True]
+   tips and once a row names both, both stand: got [False, False], expected [True, True]
+   tips A1: two removed members' change of the record at an old head (to quorum:2/5) installs nothing: A and B, two of three, are short of more than two thirds; they do not seat F under it, F alone does not remove C, and G's admission, naming F's, concludes nothing: got [True, True, True, False, False,
+   tips K2: a forged removal (A with removed C) at the old head g is void for every reader holding ae (S''), so the honest removal of C stands and B is kept: got [True, False], expected [False, True]
+   an admission stating one_voice (a stand-in of one voice) is no admission's policy: with the table it concludes nothing: got (False, False), expected (False, True)
+   an admission under cosigned_act is counted under the room's protocol (majority: three of four): got (False, False), expected (True, True)
+   an admission under community_invite (the two-path) is its own count: two thirds, three of four: got (False, False), expected (True, True)
+   an admission stating no word is counted under the room's protocol, its shape (majority: three of four): got (False, False), expected (True, False)
+   the shape's word is the protocol, not two thirds: of five (majority), A, B and C admit F stating no word: got (False, False), expected (True, False)
+   and stating community_invite, the word is no input (the rulings of 2026-11-30): the same three of five admit under the room's protocol; with no acts table the word is read, and three of five are short of two thirds: got (False, False), expected (True, False)
+   an agent's admission stating no word is the room's protocol too: A, B and C of five: got (False, False), expected (True, False)
+   a row stating a regime other than the protocol in force concludes nothing (a consistency check); with no table the stated regime is not read: got (False, False), expected (False, True)
+   a row stating the protocol in force as its regime is counted as any: got (False, False), expected (True, True)
+   unanimous: every member signs an admission (A, B, C, D): got (False, False), expected (True, True)
+   weighted: the record's weights and threshold (A 3, B 2: five of five) admit E: got (False, False), expected (True, True)
+   under founder_only one active founder admits, with the joiner's own acceptance: got (False, False), expected (True, False)
+   a dissolution is counted at the newest heads in its own past: one beside the family's last version concludes nothing: got (True, False), expected (False, False)
+   and one naming that version concludes: got (False, False), expected (True, False)
+   and admission is unaffected: got (False, False), expected (True, False)
+   a role outside a family is read nowhere: a community's admission carrying role founder concludes nothing: got (False, False), expected (False, True)
+   the way out (F2): A promotes B (with B's acceptance), then leaves; B admits D: got (False, False), expected (True, False)
+   F1: a member is admitted with the founder role (an admission, and a promotion naming it), then admits E: got (False, False), expected (True, False)
+   a one-row founder admission: D, admitted with the founder role, admits E: got (False, False), expected (True, False)
+   quorum:1/3 in a family concludes: one member admits D (no floor of two voices): got (False, False), expected (True, False)
+   A, the one moderator, does not admit X by counting over `moderate`: an admission counts the members: got (False, False), expected (False, True)
+   and the same admission counted over the members (A, B, C of four) concludes: got (False, False), expected (True, True)
+== check_admission: unmoved
+== check_agent_removal: exit 1; 50 difference lines; RESULT: 76 problems: 50 cases, 6274 arrival orders, 11 of 11 planted breaks in the seat rule caught; adversary table 132 rows, 120 checks, broken under recount 
+   A: before any removal the agent's key is on the roster: got ({}, {'m1', 'm2'}, {}), expected ({}, {'m1', 'MOD', 'AG', 'm2'}, {})
+   A: a moderator removes an agent's key alone: out at once, and its window is open: got ({'x': False}, {'m1', 'm2'}, {'x': 'none'}), expected ({'x': True}, {'m1', 'MOD', 'm2'}, {'x': 'open'})
+   A: a moderator removes a person's key alone: nothing: got ({'x': False}, {'m1', 'm2'}, {'x': 'none'}), expected ({'x': False}, {'m1', 'MOD', 'AG', 'm2'}, {'x': 'none'})
+   A: a moderator's unseat of the agent's key in scope member (a seat it does not hold): nothing: got ({'x': False}, {'m1', 'm2'}, {'x': 'none'}), expected ({'x': False}, {'m1', 'MOD', 'AG', 'm2'}, {'x': 'none'})
+   A: a member who is no moderator removes an agent's key alone: nothing: got ({'x': False}, {'m1', 'm2'}, {'x': 'none'}), expected ({'x': False}, {'m1', 'MOD', 'AG', 'm2'}, {'x': 'none'})
+   A: the same row naming no window, read by the seat rule alone: nothing: got ({'x': False}, {'m1', 'm2'}, {}), expected ({'x': False}, {'m1', 'MOD', 'AG', 'm2'}, {})
+   A: a moderator's removal naming no window concludes all the same: got ({'x': False}, {'m1', 'm2'}, {}), expected ({'x': True}, {'m1', 'MOD', 'm2'}, {})
+   A: a key with no seat removes an agent's key alone: nothing: got ({'x': False}, {'m1', 'm2'}, {'x': 'none'}), expected ({'x': False}, {'m1', 'MOD', 'AG', 'm2'}, {'x': 'none'})
+   A: a former moderator, at a head after its own withdrawal: nothing: got ({'x': False}, {'m1', 'm2'}, {'x': 'none'}), expected ({'x': False}, {'m1', 'MOD', 'AG', 'm2'}, {'x': 'none'})
+   A: one of the two persons objects, one of two: the window is open, the key out: got ({'x': False}, {'m1', 'm2'}, {'x': 'none'}), expected ({'x': True}, {'m1', 'MOD', 'm2'}, {'x': 'open'})
+   A: both persons object, two of two: the window reads lifted, and the key is still out: got ({'x': False}, {'m1', 'm2'}, {'x': 'none'}), expected ({'x': True}, {'m1', 'MOD', 'm2'}, {'x': 'lifted'})
+   A: the re-seating row naming those two objections concludes and the key is seated again: got ({'x': False, 'rs': False}, {'m1', 'm2'}, {'x': 'none'}), expected ({'x': True, 'rs': True}, {'m1', 'MOD', 'AG', 'm2'}, {'x': 'lifted'})
+   A: a re-seating row naming one objection of the two does not conclude: got ({'rs': False}, {'m1', 'm2'}, {'x': 'none'}), expected ({'rs': False}, {'m1', 'MOD', 'm2'}, {'x': 'lifted'})
+   A: the removed key's own objection is no voice: of the window with no landing, nor of the re-seating: got ({'rs': False}, {'m1', 'm2'}, {'x': 'none'}), expected ({'rs': False}, {'m1', 'MOD', 'm2'}, {'x': 'open'})
+   A: nor of a landing: a member lands 'lifted' naming its own objection and the removed key's: got ({'x': False, 'L': False}, {'m1', 'm2'}, {'x': 'none'}), expected ({'x': True, 'L': False}, {'m1', 'MOD', 'm2'}, {'x': 'open'})
+   A: nor of the recount: 'stands' lands at the close over one objection; the removed key objects, unnamed: got ({'x': False, 'L': False}, {'m1', 'm2'}, {'x': 'none'}), expected ({'x': True, 'L': True}, {'m1', 'MOD', 'm2'}, {'x': 'stands'})
+   A: the removed key objects beside both persons: lifted on the two, as without it: got ({'rs': False}, {'m1', 'm2'}, {'x': 'none'}), expected ({'rs': True}, {'m1', 'MOD', 'AG', 'm2'}, {'x': 'lifted'})
+   A: the moderator's own objection is no voice (it is the act's author): got ({'rs': False}, {'m1', 'm2'}, {'x': 'none'}), expected ({'rs': False}, {'m1', 'MOD', 'm2'}, {'x': 'open'})
+   A: a re-seating row that does not cite the removal does not conclude: got ({'rs': False}, {'m1', 'm2'}, {'x': 'none'}), expected ({'rs': False}, {'m1', 'MOD', 'm2'}, {'x': 'lifted'})
+   A: a re-seating row at the head the removal names, an older head than the removal itself, does not conclude (H4: no exemption): got ({'rs': False}, {'m1', 'm2'}, {'x': 'none'}), expected ({'rs': False}, {'m1', 'MOD', 'm2'}, {'x': 'lifted'})
+   A: a re-seating row seating another key than the one removed does not conclude: got ({'rs': False}, {'m1', 'm2'}, {'x': 'none'}), expected ({'rs': False}, {'m1', 'MOD', 'm2'}, {'x': 'lifted'})
+   A: a re-seating row without the key's own signature concludes and seats nobody (two consents): got ({'rs': False}, {'m1', 'm2'}, {'x': 'none'}), expected ({'rs': True}, {'m1', 'MOD', 'm2'}, {'x': 'lifted'})
+   A: objections to a removal that did not conclude re-seat nothing and remove nothing: got ({'x': False, 'rs': False}, {'m1', 'm2'}, {'x': 'none'}), expected ({'x': False, 'rs': False}, {'m1', 'MOD', 'AG', 'm2'}, {'x': 'none'})
+   A: after the lift the moderator removes the key again, naming the re-seating: out, and a new window is open: got ({'x': False, 'rs': False, 'x2': False}, {'m1', 'm2'}, {'x': 'none', 'x2': 'none'}), expected ({'x': True, 'rs': True, 'x2': True}, {'m1', 'MOD', 'm2'}, {'x': 'lifted', 'x2': 'open'})
+   A: after the lift an admission at the re-seating's head signed by one person and the agent concludes nothing: the agent is no voice: got ({'rs': False, 'j': False}, {'m1', 'm2'}, {'x': 'none'}), expected ({'rs': True, 'j': False}, {'m1', 'MOD', 'AG', 'm2'}, {'x': 'lifted'})
+   A: the same admission signed by both persons concludes: got ({'rs': False, 'j': False}, {'m1', 'm2'}, {'x': 'none'}), expected ({'rs': True, 'j': True}, {'N', 'MOD', 'm1', 'AG', 'm2'}, {'x': 'lifted'})
+   A: the objections to the first removal do not lift the second: got ({'x2': False, 'rs2': False}, {'m1', 'm2'}, {'x': 'none', 'x2': 'none'}), expected ({'x2': True, 'rs2': False}, {'m1', 'MOD', 'm2'}, {'x': 'lifted', 'x2': 'open'})
+   A: a moderator 'removes' a key that was never seated: no agent's seat at that head, so nothing concludes, and objections and a re-seating admit nothing: got ({'x': False, 'rs': False}, {'m1', 'm2'}, {'x': 'none'}), expected ({'x': False, 'rs': False}, {'m1', 'MOD', 'AG', 'm2'}, {'x': 'none'})
+   A: at tips, an admission at the removal beside the re-seating: the fold seats the key on its two objectors' voices: got ({'rs': False, 'j': False}, {'m1', 'm2'}, {'x': 'none'}), expected ({'rs': True, 'j': True}, {'N', 'MOD', 'm1', 'AG', 'm2'}, {'x': 'lifted'})
+   A: at tips, the same admission beside a re-seating that does not conclude: the key stays out: got ({'rs': False, 'j': False}, {'m1', 'm2'}, {'x': 'none'}), expected ({'rs': False, 'j': True}, {'N', 'm1', 'MOD', 'm2'}, {'x': 'open'})
+   B: a duty holder removes an agent's key alone: out at once: got ({'x': False}, {'m4', 'm1', 'm3', 'm2'}, {'x': 'none'}), expected ({'x': True}, {'m4', 'm1', 'm3', 'm2'}, {'x': 'open'})
+   B: a moderator conferred on a key that is no member removes an agent's key alone: nothing (it holds no duty): got ({'x': False}, {'m4', 'm1', 'm3', 'm2'}, {'x': 'none'}), expected ({'x': False}, {'m4', 'm1', 'm3', 'AG', 'm2'}, {'x': 'none'})
+   B: the same key admitted first and then conferred `moderate` removes an agent's key alone: out at once: got ({'am': False, 'md': False, 'x': False}, {'m4', 'm1', 'm3', 'm2'}, {'x': 'none'}), expected ({'am': True, 'md': True, 'x': True}, {'m4', 'MOD', 'm1', 'm3', 'm2'}, {'x': 'open'})
+   B: a duty holder removes another duty holder alone: nothing: got ({'x': False}, {'m4', 'm1', 'm3', 'm2'}, {'x': 'none'}), expected ({'x': False}, {'m4', 'm1', 'm3', 'AG', 'm2'}, {'x': 'none'})
+   B: one person and the author object: one voice of the three persons, and the author is no voice: got ({'x': False, 'rs': False}, {'m4', 'm1', 'm3', 'm2'}, {'x': 'none'}), expected ({'x': True, 'rs': False}, {'m4', 'm1', 'm3', 'm2'}, {'x': 'open'})
+   B: two of the three other persons object, the removed key apart: lifted, and the re-seating concludes: got ({'x': False, 'rs': False}, {'m4', 'm1', 'm3', 'm2'}, {'x': 'none'}), expected ({'x': True, 'rs': True}, {'m4', 'm1', 'm3', 'AG', 'm2'}, {'x': 'lifted'})
+   C: the moderator, the agent and two persons: both persons object, two of two, and it lifts: got ({'x': False, 'rs': False}, {'m1', 'm3', 'm2'}, {'x': 'none'}), expected ({'x': True, 'rs': True}, {'m1', 'm3', 'AG', 'm2'}, {'x': 'lifted'})
+   C: one person and the removed key object: one voice of two, and nothing lifts: got ({'x': False, 'rs': False}, {'m1', 'm3', 'm2'}, {'x': 'none'}), expected ({'x': True, 'rs': False}, {'m1', 'm3', 'm2'}, {'x': 'open'})
+   D: the moderator, the agent and one person: the person objects, and the floor of two holds: got ({'x': False, 'rs': False}, {'m1', 'm2'}, {'x': 'none'}), expected ({'x': True, 'rs': False}, {'m1', 'm2'}, {'x': 'open'})
+   C: one of the two persons objects: nothing lifts (one of two is no strict majority, and the floor is two): got ({'x': False, 'rs': False}, {'m1', 'm3', 'm2'}, {'x': 'none'}), expected ({'x': True, 'rs': False}, {'m1', 'm3', 'm2'}, {'x': 'open'})
+   C: m2 lays down its founding seat of scope duty after the removal (the older presentation: that seat holds member, so its stay ends); its objection after that is late, and one voice of the two does not lift: got ({'x': False, 'wl': True}, {'m1', 'm3'}, {'x': 'none'}), expected ({'x': True, 'wl': Tru
+   C: the same two objections with no laying down: lifted: got ({'x': False}, {'m1', 'm3', 'm2'}, {'x': 'none'}), expected ({'x': True}, {'m1', 'm3', 'm2'}, {'x': 'lifted'})
+   C: m2 withdraws `member` of its detector seat's offer (a seat that is no member's): no stay ends, so its objection after that is a voice, and the two lift: got ({'x': False, 'au': False, 'wa': False}, {'m1', 'm3', 'm2'}, {'x': 'none'}), expected ({'x': True, 'au': True, 'wa': True}, {'m1', 'm3', 'm2
+   E, the lift's base: p2 and p4 object and the lift names the removal, the newest change: two of the three at both heads (p1 the author apart), lifted: got ({'x': False, 'rs': False}, {'p1', 'p4', 'p2', 'p3'}, {'x': 'none'}), expected ({'x': True, 'rs': True}, {'p1', 'p4', 'p2', 'p3', 'AG'}, {'x': 'li
+   E, a member removed and re-admitted since the removal: p4 is seated at both heads, so its objection is a voice: two of three, lifted: got ({'x': False, 'rs': False}, {'p1', 'p4', 'p2', 'p3'}, {'x': 'none'}), expected ({'x': True, 'rs': True}, {'p1', 'p4', 'p2', 'p3', 'AG'}, {'x': 'open'})
+   E, the same member removed and not re-admitted: p4 is not seated at the lift's head, so it is out of the base and no voice: one of two, and nothing lifts: got ({'x': False, 'rs': False}, {'p1', 'p4', 'p2', 'p3'}, {'x': 'none'}), expected ({'x': True, 'rs': False}, {'p1', 'p2', 'p3'}, {'x': 'open'})
+   E, the author removed since: p1 is apart either way; p2 and p3 object, two of three, lifted (the removal is out of force besides, its remover's standing ended): got ({'x': False, 'rs': False}, {'p1', 'p4', 'p2', 'p3'}, {'x': 'none'}), expected ({'x': True, 'rs': True}, {'p4', 'p2', 'p3', 'AG'}, {'x'
+   E, a member who left in between: p4's leaving is in the lift's past, so p4 is out of the base and its objection no voice: one of two, nothing lifts: got ({'x': False, 'rs': False}, {'p1', 'p2', 'p3'}, {}), expected ({'x': True, 'rs': False}, {'p1', 'p2', 'p3'}, {})
+   E, the same leaving, p2 and p3 objecting: two of the two left, lifted: got ({'x': False, 'rs': False}, {'p1', 'p2', 'p3'}, {}), expected ({'x': True, 'rs': True}, {'p1', 'p2', 'p3', 'AG'}, {})
+   Q, a room of two that grew: q1 removes AG, then q1 and q2 admit N1 and N2; q2, N1 and N2 object. The newcomers are not seated at the removal's head, so the base is q2 alone and the floor of two is not met: nothing lifts (a room cannot pack its lift by admitting after the removal; the room's own coun
+== check_agent_seat: exit 1; 37 difference lines; RESULT: 37 problems: 38 cases, 4525 arrival orders, 12 of 12 planted breaks caught
+   an agent holding moderate is out of a counted clause over moderate: p1 and the agent approve, one of two: got ({'cm': False}, {'p2', 'p1', 'p3'}, {'p2', 'p1', 'p3'}, [], {'op': 'none'})
+   an agent seated: on the roster, no member: got ({'ag': False}, {'p2', 'p1'}, {'p2', 'p1'}, [False, False], {}), expected ({'ag': True}, {'p2', 'p1'}, {'p2', 'p1', 'AG'}, [True, False], {})
+   one person and an agent: the person's one voice admits a member (one of one; with the agent counted over, one of two): got ({'j': False}, {'p1'}, {'p1'}, [], {}), expected ({'j': True}, {'N', 'p1'}, {'N', 'AG', 'p1'}, [], {})
+   two persons and an agent: one person and the agent sign an admission, one voice of two, and nothing is admitted: got ({'j': False}, {'p2', 'p1'}, {'p2', 'p1'}, [], {}), expected ({'j': False}, {'p2', 'p1'}, {'p2', 'p1', 'AG'}, [], {})
+   three persons and an agent: one person and the agent sign an admission, one voice of three, and nothing is admitted: got ({'j': False}, {'p2', 'p1', 'p3'}, {'p2', 'p1', 'p3'}, [], {}), expected ({'j': False}, {'p2', 'p1', 'p3'}, {'p2', 'p1', 'p3', 'AG'}, [], {})
+   three persons and an agent: two persons remove the third, two of three (with the agent counted over, two of four): got ({'x': False}, {'p2', 'p1', 'p3'}, {'p2', 'p1', 'p3'}, [], {}), expected ({'x': True}, {'p2', 'p1'}, {'p2', 'p1', 'AG'}, [], {})
+   three persons and an agent: one person and the agent sign a removal, one voice of three, and nobody is removed: got ({'x': False}, {'p2', 'p1', 'p3'}, {'p2', 'p1', 'p3'}, [], {}), expected ({'x': False}, {'p2', 'p1', 'p3'}, {'p2', 'p1', 'p3', 'AG'}, [], {})
+   an agent holding a conferred duty is a duty holder by its duty seat, and stands on its agent seat: got ({'cr': False}, {'p2', 'p1', 'p3'}, {'p2', 'p1', 'p3'}, [False, False, False], {}), expected ({'cr': True}, {'p2', 'p1', 'p3'}, {'p2', 'p1', 'p3', 'AG'}, [True, True, False], {})
+   its signature on a duty conferral is no voice: p1 and the agent of the holders p1 and p2 confer nothing: got ({'cd': False}, {'p2', 'p1', 'p3'}, {'p2', 'p1', 'p3'}, [False], {}), expected ({'cd': False}, {'p2', 'p1', 'p3'}, {'p2', 'p1', 'p3', 'AG'}, [False], {})
+   and it is not counted over: with one person duty holder, that holder's count confers (one of one, not one of two): got ({'cr': False, 'j': False, 'cd': False}, {'p1'}, {'p1'}, [False, False], {}), expected ({'cr': True, 'j': True, 'cd': True}, {'N', 'p1'}, {'N', 'AG', 'p1'}, [True, True], {})
+   a lone duty holder confers alone, an agent holding a duty beside it: got ({'cd': True}, {'p1'}, {'p1'}, [False], {}), expected ({'cd': True}, {'N', 'p1'}, {'N', 'AG', 'p1'}, [True], {})
+   its signature on a window answer is no voice: p2 and a second agent object to p1's removal of the agent, and nothing lifts: got ({'x': False}, {'p2', 'p1', 'p3'}, {'p2', 'p1', 'p3'}, [], {'x': 'none'}), expected ({'x': True}, {'p2', 'p1', 'p3'}, {'p2', 'p1', 'p3', 'AG2'}, [], {'x': 'open'})
+   an agent holding `moderate` removes another agent's key alone: got ({'cm': False, 'x': False}, {'p2', 'p1', 'p3'}, {'p2', 'p1', 'p3'}, [False], {'x': 'none'}), expected ({'cm': True, 'x': True}, {'p2', 'p1', 'p3'}, {'p2', 'p1', 'p3', 'AG'}, [True], {'x': 'open'})
+   a moderator removes an agent's key alone: got ({'x': False}, {'p2', 'p1', 'p3'}, {'p2', 'p1', 'p3'}, [], {'x': 'none'}), expected ({'x': True}, {'p2', 'p1', 'p3'}, {'p2', 'p1', 'p3'}, [], {'x': 'open'})
+   a moderator does not remove a person alone: got ({'x': False}, {'p2', 'p1', 'p3'}, {'p2', 'p1', 'p3'}, [], {'x': 'none'}), expected ({'x': False}, {'p2', 'p1', 'p3'}, {'p2', 'p1', 'p3', 'AG'}, [], {'x': 'none'})
+   a key that is no moderator does not remove an agent's key alone: got ({'x': False}, {'p2', 'p1', 'p3'}, {'p2', 'p1', 'p3'}, [], {'x': 'none'}), expected ({'x': False}, {'p2', 'p1', 'p3'}, {'p2', 'p1', 'p3', 'AG'}, [], {'x': 'none'})
+   the room's count removes an agent's key, as any key: two of three persons: got ({'x': False}, {'p2', 'p1', 'p3'}, {'p2', 'p1', 'p3'}, [False], {}), expected ({'x': True}, {'p2', 'p1', 'p3'}, {'p2', 'p1', 'p3'}, [False], {})
+   an agent resigns: off the roster and out of the wrap set, and its duty seat in that resignation's past ends: got ({'wa': False}, {'p2', 'p1', 'p3'}, {'p2', 'p1', 'p3'}, [False, False], {}), expected ({'wa': True}, {'p2', 'p1', 'p3'}, {'p2', 'p1', 'p3'}, [False, False], {})
+   a moderator's lone removal in scope agent of a person's key ends nothing: the key holds no agent's seat: got ({'x': False}, {'p2', 'p1', 'p3'}, {'p2', 'p1', 'p3'}, [True], {'x': 'none'}), expected ({'x': False}, {'p2', 'p1', 'p3'}, {'p2', 'p1', 'p3', 'AG'}, [True], {'x': 'none'})
+   a moderator's unseat of an agent's key in scope member (a seat it does not hold) concludes nothing: got ({'x': False}, {'p2', 'p1', 'p3'}, {'p2', 'p1', 'p3'}, [], {'x': 'none'}), expected ({'x': False}, {'p2', 'p1', 'p3'}, {'p2', 'p1', 'p3', 'AG'}, [], {'x': 'none'})
+   the room's count unseats a person's key in scope agent, a seat it does not hold: its stay and duty seats stand: got ({'x': False}, {'p2', 'p1', 'p3'}, {'p2', 'p1', 'p3'}, [True], {}), expected ({'x': True}, {'p2', 'p1', 'p3'}, {'p2', 'p1', 'p3', 'AG'}, [True], {})
+   a person's withdrawal of the founding row naming scope agent, a seat the row does not give it, ends nothing: got ({'w': True}, {'p2', 'p1', 'p3'}, {'p2', 'p1', 'p3'}, [True], {}), expected ({'w': True}, {'p2', 'p1', 'p3'}, {'p2', 'p1', 'p3', 'AG'}, [True], {})
+   an agent holding moderate acts under it: its answer to a fallback, a clause one holder's act resolves, closes it: got ({'cm': False}, {'p2', 'p1', 'p3'}, {'p2', 'p1', 'p3'}, [False], {'op': 'none'}), expected ({'cm': True}, {'p2', 'p1', 'p3'}, {'p2', 'p1', 'p3', 'AG'}, [True], {'op': 'answered'})
+   one person moderator and one agent moderator: the person is the lone holder, and withdraws the agent's duty alone: got ({'cm': False, 'xm': False}, {'p1'}, {'p1'}, [False, True], {}), expected ({'cm': True, 'xm': True}, {'p1'}, {'p1', 'AG'}, [False, True], {})
+   an agent removed from the room by its count holds no duty from that end: got ({'x': False}, {'p2', 'p1', 'p3'}, {'p2', 'p1', 'p3'}, [False, False], {}), expected ({'x': True}, {'p2', 'p1', 'p3'}, {'p2', 'p1', 'p3'}, [False, False], {})
+   an agent removed by a moderator alone holds no duty from that end: got ({'x': False}, {'p2', 'p1', 'p3'}, {'p2', 'p1', 'p3'}, [False], {'x': 'none'}), expected ({'x': True}, {'p2', 'p1', 'p3'}, {'p2', 'p1', 'p3'}, [False], {'x': 'open'})
+   a chain of twelve lone removals of the agent, each naming the one before, is read in polynomial time: got ({'x0': False, 'x11': False}, {'p2', 'p1', 'p3'}, {'p2', 'p1', 'p3'}, [True, False], {}), expected ({'x0': True, 'x11': True}, {'p2', 'p1', 'p3'}, {'p2', 'p1', 'p3'}, [True, False], {})
+   a duty conferred on the agent's key without its owner's signature: it holds no duty: got ({'cr': False}, {'p2', 'p1', 'p3'}, {'p2', 'p1', 'p3'}, [False], {}), expected ({'cr': True}, {'p2', 'p1', 'p3'}, {'p2', 'p1', 'p3', 'AG'}, [False], {})
+   its owner cosigns, but the conferral does not have the owner-binding in its past: no duty: got ({'cr': False}, {'p2', 'p1', 'p3'}, {'p2', 'p1', 'p3'}, [False], {}), expected ({'cr': True}, {'p2', 'p1', 'p3'}, {'p2', 'p1', 'p3', 'AG'}, [False], {})
+   a key that is not its owner cosigns: no duty: got ({'cr': False}, {'p2', 'p1', 'p3'}, {'p2', 'p1', 'p3'}, [False], {}), expected ({'cr': True}, {'p2', 'p1', 'p3'}, {'p2', 'p1', 'p3', 'AG'}, [False], {})
+   the owner revokes its binding after the conferral: the duty seat, which has the binding in its past, stops: got ({'orv': False}, {'p2', 'p1', 'p3'}, {'p2', 'p1', 'p3'}, [False, False], {}), expected ({'orv': True}, {'p2', 'p1', 'p3'}, {'p2', 'p1', 'p3', 'AG'}, [False, True], {})
+   a second owner-binding beside the first: two owners are none (CC 3.2), and the duty seat stands on no owner: got ({'oag2': False}, {'p2', 'p1', 'p3'}, {'p2', 'p1', 'p3'}, [False], {}), expected ({'oag2': True}, {'p2', 'p1', 'p3'}, {'p2', 'p1', 'p3', 'AG'}, [False], {})
+   the owner's signature carried on the agent's own acceptance (the agent accepts by its own row, the owner cosigning it and the acceptance naming the binding): the duty seat stands: got ({'cr': False}, {'p2', 'p1', 'p3'}, {'p2', 'p1', 'p3'}, [False], {}), expected ({'cr': True}, {'p2', 'p1', 'p3'}, {'
+   r75: after the owner's revocation, a new binding to a sock SK revives no old conferral: AG re-accepts cr with SK cosigning, and the duty stands on nothing (the conferral's own past holds only the ended binding): got ({'orv': False}, {'p2', 'p1', 'p3'}, {'p2', 'p1', 'p3'}, [False], {}), expected ({'o
+   r75: an agent is an agent by its registration, whatever seat it was admitted in: AG admitted as a member holds a conferred duty only with its owner's signature: got ({'cr': False}, {'p2', 'p1', 'p3'}, {'p2', 'p1', 'p3'}, [False], {}), expected ({'cr': True}, {'p2', 'p1', 'p3', 'AG'}, {'p2', 'p1', 'p
+   and with it (OW cosigning, the conferral naming the binding): the duty stands: got ({'cr': False}, {'p2', 'p1', 'p3'}, {'p2', 'p1', 'p3'}, [False], {}), expected ({'cr': True}, {'p2', 'p1', 'p3', 'AG'}, {'p2', 'p1', 'p3', 'AG'}, [True], {})
+   the same acceptance with no owner's cosignature (it only names the binding): no signature, no duty: got ({'cr': False}, {'p2', 'p1', 'p3'}, {'p2', 'p1', 'p3'}, [False], {}), expected ({'cr': True}, {'p2', 'p1', 'p3'}, {'p2', 'p1', 'p3', 'AG'}, [False], {})
+== check_amendment: exit 1; 0 difference lines; RESULT: 8 problems: 38 cases; 48821 histories of up to 3 amendments, undecided 17052 times; plants caught 10 of 10
+== check_attacks: exit 1; 0 difference lines; RESULT: FAILED in 28s
+== check_audience: unmoved
+== check_charter: unmoved
+== check_conferral_content: unmoved
+== check_conferral_end: unmoved
+== check_conferral_two: unmoved
+== check_consent: exit 1; 14 difference lines; RESULT: 14 problems: 86 cases, 170 answers, 13113 orders, 28 of 28 planted breaks caught
+   the owner of the grant's signer withdraws the node's own grant (the owner's word governs): got ['gn', True], expected [None, False]
+   the owner's grant moves the node's rows; a third key's grant moves nothing: got [None, None, {'Q'}], expected ['go', None, {'Q'}]
+   A7: the owner is read at the reading row: a grant O made before it owned N moves nothing at a row without the binding, and moves N's rows once the binding is in the reading row's past: got [None, None], expected [None, 'go']
+   a grant by the owner to the peer covers what the node's own grant to it does not: got [None, 'gn', None], expected ['go', 'gn', None]
+   a re-binding moves the owner: O2's grant moves N's rows and O1's no longer does: got [None, None], expected [None, 'g2']
+   before the re-binding is in the reading row's past, the first owner's grant moves N's rows: got [None, None], expected ['g1', None]
+   the re-bound owner withdraws the node's grant; the former owner's withdrawal concludes nothing: got ['gn', 'gm'], expected [None, 'gm']
+   two owner bindings, one withdrawn by its owner: the other owner's grant moves the node's rows: got [None], expected ['g1']
+   an honest revocation names the key's last rows: the owner's grant in its past keeps its voice; one after it is no grant: got [None, None], expected ['g1', None]
+   the owner withdraws a revoked node's grant, and it ends: got ['gn', True], expected [None, False]
+   the owner's withdrawal before its ownership ends (the end has it in its past) ends the grant: got ['gn'], expected [None]
+   A3: O's key stolen and revoked; N took up the thief's grant; O's other live device withdraws it, and it ends: got [None, None], expected ['gt', None]
+   A3, the residual: O with no other live key; the thief's grant stands for the reader that took it up: got [None], expected ['gt']
+   a key of another person withdraws O's grant: no party of it, nothing ends: got [None], expected ['gt']
+== check_count_heads: exit 1; 183 difference lines; RESULT: 183 problems: 159 cases (19 EDGE), 3 of roster versions, the line read directly, 25976 arrival orders, 10 of 43 planted breaks caught
+   H1 a counted admission names the founding head and has the newest admission in its own past: got ({'ax': False}, {'member': frozenset({'B', 'C', 'A'})}, frozenset())
+   H1 the same admission at the newest head, by five of the seven: got ({'ax': False}, {'member': frozenset({'B', 'C', 'A'})}, frozenset())
+   H1 a counted removal names the founding head and has the newest admission in its own past: got ({'xg': True}, {'member': frozenset({'B', 'C', 'A'})}, frozenset())
+   H1 the same removal at the newest head, by five of the seven: got ({'xg': False}, {'member': frozenset({'B', 'C', 'A'})}, frozenset())
+   H1 a counted removal names the founding head and the newest admission together: got ({'xg': False}, {'member': frozenset({'B', 'C', 'A'})}, frozenset())
+   H1 a counted admission names the founding head and the newest admission together: got ({'ax': False}, {'member': frozenset({'B', 'C', 'A'})}, frozenset())
+   H1 the same removal, for a reader that acknowledged the newest admission: got ({'xg': False}, {'member': frozenset({'B', 'C', 'A'})}, frozenset())
+   H1 a counted removal by three names the fourth member's admission and the newest admission together: got ({'xg': False}, {'member': frozenset({'B', 'C', 'A'})}, frozenset())
+   H1 a recall of the moderator names the founding head and has the newest admission in its own past: got ({'rc': True}, {'moderate': frozenset()}, frozenset())
+   H1 the same recall at the newest head, by five of the seven: got ({'rc': False}, {'moderate': frozenset({'A'})}, frozenset())
+   H1 a duty conferral by the lone holder names the founding head and has the newest admission in its own past: got ({'dc': True}, {'moderate': frozenset({'B', 'A'})}, frozenset())
+   H1 the same duty conferral at the newest head: got ({'dc': False}, {'moderate': frozenset({'A'})}, frozenset())
+   H1 two admissions at the newest head, concurrent, and a removal by five naming both tips: the fold seats both newcomers, and four of the eight others is short (the member removed is not counted): got ({'aX': False, 'aY': False, 'xg': False}, {'member': frozenset({'B', 'C', 'A'})}, frozenset())
+   H1 the same removal by six of the nine, the newcomers among them: met: got ({'xg': False}, {'member': frozenset({'B', 'C', 'A'})}, frozenset())
+   H1 a removal at the founding head that has not seen the admissions (concurrent with them) concludes; no reader: A and B signed the admissions it is behind, so it is self-forked over the rows the roster holds, and G stays (a void change neither adds nor removes members): got ({'xg': True}, {'member':
+   H1 a counted change of another room in a row's past moves no head of this one: got ({'ah': False, 'xg': False}, {'member': frozenset({'B', 'C', 'A'})}, frozenset())
+   H4 a moderator's lone removal of an agent's key at its seat's head, with a later admission in its own past: got ({'xl': False}, {'member': frozenset({'m1', 'm2'}), 'agent': frozenset()}, frozenset())
+   H4 the same lone removal at the newest head: got ({'xl': False}, {'member': frozenset({'m1', 'm2'}), 'agent': frozenset()}, frozenset())
+   H4 a moderator lays its seat down and then removes an agent's key alone at the newest head: got ({'wd': False, 'xl': False}, {'moderate': frozenset({'m1'}), 'agent': frozenset()}, frozenset())
+   H4 the same removal concurrent with the moderator's laying down: it concludes: got ({'wd': False, 'xl': False}, {'moderate': frozenset({'m1'})}, frozenset())
+   H4 a member resigns, its withdrawal naming its admission and a note with a later admission in its past: got ({'wg': False}, {'member': frozenset({'B', 'C', 'A'})}, frozenset())
+   H4 the same resignation naming the later admission: it concludes: got ({'wg': False}, {'member': frozenset({'B', 'C', 'A'})}, frozenset())
+   H4 the members' lift at the head the removal names, older than the removal itself: got ({'xl': False, 'lf': False}, {'agent': frozenset()}, frozenset())
+   H4 the members' lift at the removal, the newest counted change in its past: the key is seated again: got ({'xl': False, 'lf': False}, {'agent': frozenset()}, frozenset())
+   H5 a removal at the founding head concurrent with the admissions, for a reader that acknowledged the newest: it is behind the line and cuts nothing for that reader: got ({'xg': True}, {'member': frozenset({'B', 'C', 'A'})}, frozenset())
+   H5 a reader acknowledged an admission built on an admission of X; a removal of X at the head before it and a sibling admission there: every head each names is strictly in the past of the acknowledged admission's own heads, so the line holds both behind: got ({'ax': False, 'ax2': False, 'xx': False, 
+   H5 the line is sibling-safe (the ruling of 2026-11-27): a reader acknowledged one of two admissions at one head; the other is no change behind it, and both stand: got ({'ax': False, 'ay': False}, {'member': frozenset({'B', 'C', 'A'})}, frozenset())
+   H5 item 13 (a): a counted takedown at an older version, two versions behind the one a reader acknowledged (v2, built on v1, built on the takedown's own head): void for that reader, and A keeps the seat: got ({'tk': False, 'v1': False, 'v2': False}, {'moderate': frozenset({'A'})}, frozenset())
+   H5 item 13 (a): the same rows for a reader with no row: the takedown stands, and the seat is ended: got ({'tk': False, 'v1': False, 'v2': False}, {'moderate': frozenset({'A'})}, frozenset())
+   H5 item 13 (a): the same rows for Y, which signed v2 (its own rows are its acknowledgements, H6): void for it: got ({'tk': False, 'v1': False, 'v2': False}, {'moderate': frozenset({'A'})}, frozenset())
+   H5 item 13 (a), the sibling: a reader acknowledged v1, the version right after the takedown's own head. The takedown is v1's sibling, not behind it (the line is sibling-safe, the ruling of 2026-11-27): it stands for that reader, and the seat is ended: got ({'tk': False, 'v1': False, 'v2': False}, {'
+   rule 5, every act item 13 (b): v1, the version that drops C, is C's counted removal at aD, concurrent with tk: C's voice on tk is not in force from aD on, so tk falls (two of four) and v1 stands: Z is not seated, C is out: got ({'tk': False, 'v1': False}, {'member': frozenset({'B', 'C', 'A'})}, froz
+   rule 5, every act item 13 (b), mutual: in a room of five, v1 removes C (A, B and D) and tk is itself a removal, of D (A, B and C): each needs a voice the other ends, so they are contested and neither counts: nobody is removed: got ({'tk': False, 'v1': False}, {'member': frozenset({'B', 'C', 'A'})}, 
+   rule 5, every act item 13 (b): a contested removal takes nothing: in the room of five, the two removals contest each other, and tk (Z admitted by A, C, D and E at aE, four of five, needing both C and D) stands: Z is seated: got ({'tk': False, 'v1': False, 'v2': False}, {'member': frozenset({'B', 'C'
+   rule 5, every act item 13 (b), the settled pair: the two contested removals of the room of five, and an act at their two heads (Z admitted by A, B and C, three of five under the room's majority, C's voice needed): the contested rows never reach it, and it stands: got ({'tk': False, 'v1': False, 'v2'
+   rule 5, every act item 13 (b), the settled pair: a count naming both (s, by A, B, D and E) settles it by removing C; the same act, concurrent with s and at s's own heads, is judged by s like any other act: C's voice is not in force from those heads on, and the act falls: C is out, Z is not seated: g
+   rule 5, every act item 13 (b), the settled pair: an act with the settling removal in its past (Z admitted by A, B, D and E at s): it stands: got ({'tk': False, 'v1': False, 'v2': False, 's': False}, {'member': frozenset({'B', 'C', 'A'})}, frozenset())
+   rule 5, every act item 13 (b): the removal at a newer head than the act (E admitted at aD, C removed at aE): C stood at tk's own head, so its voice counts there and tk stands: Z is seated, C is out: got ({'tk': False, 'v1': False, 'aE': False}, {'member': frozenset({'B', 'C', 'A'})}, frozenset())
+   rule 5, every act item 13 (b): the removal with the act in its own past (v1 at tk): the voice counted before the end, and tk stands: got ({'tk': False, 'v1': False}, {'member': frozenset({'B', 'C', 'A'})}, frozenset())
+   rule 5, every act item 13 (b): a void removal takes nothing: v1 removes C at the founding head (A and B, two of three), concurrent with aD and tk; for a reader that acknowledged tk it is behind the line, so tk stands for it and C stays: got ({'tk': False, 'v1': True}, {'member': frozenset({'B', 'A'}
+   rule 5, every act item 13 (b): the same removal for a reader with no row: it counts and is not void, so tk falls by it: got ({'tk': False, 'v1': True}, {'member': frozenset({'B', 'A'})}, frozenset())
+   H6 the same removal, for a founder that signed every admission and wrote no acknowledgement row: got ({'xg': True}, {'member': frozenset({'B', 'C', 'A'})}, frozenset())
+   H6 a cheap concurrent tip (A's lone duty conferral at the founding head) and a removal by two naming it and the newest admission, for the newest member G (its own admission is its acknowledgement): got ({'dc': True, 'xg': False}, {'member': frozenset({'B', 'C', 'A'})}, frozenset())
+   H6 a minority packs the room from the founding past (two admissions chained) and removes D with them, for D: got ({'p1': False, 'p2': False, 'xd': False}, {'member': frozenset({'B', 'C', 'A'})}, frozenset())
+   H7 the cheap tip in the past of an honest removal by five at the newest admission: behind its signers' acknowledgements, it need not be named: got ({'dc': True, 'xg': False}, {'member': frozenset({'B', 'C', 'A'})}, frozenset())
+   H7 a row built on the cheap tip, signed on that side only by A and by the keys it seats (B's yes on dc, C's on dc2): the beneficiary of a change is no evidence for it, so by T the cheap tip is void (C signed only the honest chain), and the honest removal by five at aG concludes without naming it: go
+   H8 a removal by five names a note naming the newest admission as its head: got ({'xg': False}, {'member': frozenset({'B', 'C', 'A'})}, frozenset())
+   H8 a removal by five names a cosignature whose `of` is itself: got ({'xg': False}, {'member': frozenset({'B', 'C', 'A'})}, frozenset())
+   election an election's seating at the newest admission: it names its heads as any roster change (H4) and seats D: got ({'se': False}, {'moderate': frozenset()}, frozenset())
+   election the seating at the newest admission, a sibling of a later admission a reader acknowledged: not behind (the line is sibling-safe), and at the two tips the fold seats D (an election's seating is read by C1 to C5, not counted as a plain count: election2's fold, merged): got ({'se': False}, {'m
+   election the seating at the head before an admission built on a later one the reader acknowledged: its vacancy end, the lay-down at the same head, is behind that reader's line (a lay-down is a roster change, H4), so for that reader the seating seats nobody (its opening's end is not taken by that rea
+   election a later admission at the newest admission, leaving the seating unnamed in its past (it names the ballots): got ({'se': False, 'ax': False}, {'moderate': frozenset(), 'member': frozenset({'B', 'C', 'A'})}, frozenset())
+   acceptance an invitation accepted, and a count by three at the invitation naming the acceptance: N counts, and three of five meet the room's protocol (majority; its word, community_invite, is no input: the rulings of 2026-11-30): got ({'oN': False, 'acN': False, 'aP': False}, {'member': frozenset({'
+   acceptance and by two of the five: short of a majority: got ({'oN': False, 'acN': False, 'aP': False}, {'member': frozenset({'B', 'C', 'A'})}, frozenset())
+   acceptance the same count by four of the five: met: got ({'aP': False}, {'member': frozenset({'B', 'C', 'A'})}, frozenset())
+   acceptance the newcomer's acceptance completes its seat for its own count: N and three others, four of five: got ({'aP': False}, {'member': frozenset({'B', 'C', 'A'})}, frozenset())
+   acceptance (1) two concurrent invitations, each accepted, and a count by three naming both tips: the fold seats both newcomers (each seat placed at its own tip and completed there), and three of six is short: got ({'aP': False}, {'member': frozenset({'B', 'C', 'A'})}, frozenset())
+   acceptance (1') an acceptance whose offer is at neither head completes nothing: the count by four at oM alone, N's acceptance in its past and oN not: N is not counted, four of five (A, B, C, D, M) is met. oN's voices then signed the count, which oN is behind (a sibling they built past): oN is self-f
+   acceptance (2) the invitation withdrawn by its conferrer before the count, the acceptance in the count's past: the offer is ended there and completes nothing, three of four: got ({'aP': False}, {}, frozenset())
+   acceptance (4) a cosignature by N of the invitation is no acceptance: N is not seated and does not count, three of four: got ({'aP': False}, {'member': frozenset({'B', 'C', 'A'})}, frozenset())
+   lone offer A, the lone holder, offers moderate to B (no yes yet) and then confers moderate on C alone, the offer in its past: the second concludes nothing: got ({'oB': False, 'oC': False}, {'moderate': frozenset({'A'})}, frozenset())
+   lone offer the same after A withdraws its offer to B (its own end of its own offer): the lone conferral concludes: got ({'oB': False, 'oC': False}, {'moderate': frozenset({'A'})}, frozenset())
+   lone offer any duty: A's standing offer of `review` to B stops its lone conferral of `moderate` on C: got ({'oB': False, 'oC': False}, {'moderate': frozenset({'A'}), 'review': frozenset()}, frozenset())
+   lone offer two new holders at once: one row naming both, each signing it, concludes whole: got ({'oBC': False}, {'moderate': frozenset({'A'})}, frozenset())
+   lone offer two rows: the first seats B (its yes on it), so the second is counted over A and B, and A alone is short: got ({'oB': False, 'oC': False}, {'moderate': frozenset({'A'})}, frozenset())
+   lone offer self-fork before B accepted: A's second lone conferral, to C, leaves its own offer to B out of its past and concludes; B accepts after. For a reader with no row: A, B and C hold (what one row naming both gives): got ({'oB': False, 'oC': False, 'acB': False}, {'moderate': frozenset({'A'})}
+   lone offer the same read by B: oC is a sibling of the offer B acknowledged (both at aG), so it is not behind B's line (the line is sibling-safe): A, B and C hold: got ({'oC': False}, {'moderate': frozenset({'A'})}, frozenset())
+   EDGE self-fork after B's seat exists (B signed it; B and D have acknowledged it since): the forked conferral to C at the same head is a sibling of B's seat and is behind no reader's line: A, B and C hold. The window, stated: a lone holder that forks at the head of its own first conferral is one key 
+   lone offer the fork after a change built on B's seat that B signed (B's own conferral with A of review on E): the forked conferral at the older head is behind B's line, and void for B: got ({'oB': False, 'rE': False, 'oC': False}, {'moderate': frozenset({'A'})}, frozenset())
+   lone offer a room of one invites N1 and N2 by two concurrent proposals at the founding head, each with the newcomer's yes: both conclude: got ({'n1': False, 'n2': False}, {'member': frozenset({'A'})}, frozenset())
+   lone offer the same proposals in sequence, the second at the first: it is counted over A and N1, and A alone is short: got ({'n1': False, 'n2': False}, {'member': frozenset({'A'})}, frozenset())
+   lone offer after the two concurrent admissions, A alone admits N3 at both tips: the fold seats A, N1 and N2, so A alone is one of three and short: got ({'n3': False}, {'member': frozenset({'A'})}, frozenset())
+   lone offer the same read by N1: N2's admission is a sibling of N1's own, not behind its line: the same roster: got ({'n3': False}, {'member': frozenset({'A'})}, frozenset())
+   self-fork (binding off: the removal states `majority`) L': the honest chain's first change signed only by A and B, then C, D and the newcomers on it; A and B fork at g: aD is self-forked, and T keeps it (C, a member at g, signed only the honest chain): C..G remove A, five of the eight the fold seats
+   self-fork (binding off: the removal states `majority`) L' with A and B on aE too: the fork is self-forked and void by T (C signed only the honest chain), and the removal, a merge of both lines naming xd, reads its count without it: got ({'xa': False}, {'member': frozenset({'B', 'C', 'A'})}, frozense
+   self-fork the rescue: an admission of Z naming xd and aG (both lines) signed by A and B alone, both voices of the self-forked xd: no rescuing voice, void with xd (Z not seated), though the quorum's two signed it: got ({'mz': False}, {'member': frozenset({'B', 'C', 'A'})}, frozenset())
+   self-fork and with C, a member at aG who signed only the honest line, it is rescued and counts without xd: Z seated: got ({'mz': False}, {'member': frozenset({'B', 'C', 'A'})}, frozenset())
+   self-fork S'' against itself: A and B sign two chains at g, each first row behind the other's second; no single-chain member on either side: both are kept, and A, B and C admitting Z at both tips is a count over the fold: got ({'rz': False}, {'member': frozenset({'B', 'C', 'A'})}, frozenset())
+   self-fork the protocol raised after g: A and B, who signed nothing of the honest line, pack X1 and X2 from g under the old protocol: a tip that is the protocol change is under its new protocol, so the tips are two regimes and fold to their common keys; C, D, E and F remove A (four of the six others 
+   self-fork the silent colluder: A signs the honest admissions with C, B signs nothing after g, and A and B chain X1 and X2 from g. Nothing is self-forked (B acknowledged nothing the chain is behind): for a reader with no row, C..G's removal of A by C, D, E and F is four of the eight others and short 
+   self-fork the same read by D: X1's admission is behind D's line, so it and the chain on it leave the removal's fold for D (the reader-line exclusion): the removal concludes for D, and A is out of D's roster: got ({'xr': False}, {'member': frozenset({'B', 'C', 'A'})}, frozenset())
+   self-fork acknowledging never un-voids: the same rows read by C, whose own honest removal names p2 as a head (H1 asks it, it has seen p2): the chain stays behind C's line, and is no part of C's roster: got ({'xr': False}, {'member': frozenset({'B', 'C', 'A'})}, frozenset())
+   self-fork both ways: D's removal at aG alone (a client that does not build on a change void for it): concurrent with p1, no self-fork, and for D the same count as the removal naming p2: it concludes, and A is out: got ({'xr': False}, {'member': frozenset({'B', 'C', 'A'})}, frozenset())
+   EDGE residual (2): both ways, for a reader with no row: the removal at aG alone concludes (five of seven), the one naming p2 is five of nine and does not (the case above): for that reader alone the two differ, as it holds the chain. Its roster is then the fold of the two tips, the removal's line and
+   self-fork acknowledging never un-voids: D, whose line holds the chain void, then writes an explicit acknowledgement naming p2 and the newest honest admission (its own earlier rows in its past): the chain stays void for D (an acknowledgement closes older heads and nothing reopens them, CC 2.7.9): got
+   self-fork a counted row is no acknowledgement of a change void for it: Z, whose one row is its cosignature of C..G's removal of A naming the fork-built xd, holds the fork void (S'' voids dc and xd for that row): got ({'xa': False}, {'member': frozenset({'B', 'C', 'A'})}, frozenset())
+   self-fork the line before the cut: A and B (B silent since g) remove E at the founding head; not self-forked (B acknowledged nothing it is behind), but behind D's line: it cuts nothing for D, and E stays: got ({'xe': True}, {'member': frozenset({'B', 'C', 'A'})}, frozenset())
+   EDGE residual (2): the same for a reader with no row: the removal stands and cuts E's admission, and the admissions built on it with E's voice fall too (a silent colluder's old-head removal, for a reader with no row): got ({'xe': True}, {'member': frozenset({'B', 'C', 'A'})}, frozenset())
+   EDGE residual (2): the silent colluder at n=8, for a reader with no row: A, B and X1..X8 remove C, ten of fifteen (a silent colluder's packing chain under one protocol): got ({'xr': False}, {}, frozenset())
+   self-fork the same read by D: the chain is behind D's line and leaves the fold, and the removal concludes nothing for D: got ({'xr': False}, {'member': frozenset({'B', 'C', 'A'})}, frozenset())
+   self-fork a void change cuts nothing in the roster: A, B and C remove E at aD, a sibling of aE, having signed aF: the removal is self-forked over the rows held, and E, F and G stay for a reader with no row: got ({'f': False}, {'member': frozenset({'B', 'C', 'A'})}, frozenset())
+   self-fork the same for D, an older reader: got ({'f': False}, {'member': frozenset({'B', 'C', 'A'})}, frozenset())
+   self-fork the same for E, the key the void removal names: got ({'f': False}, {'member': frozenset({'B', 'C', 'A'})}, frozenset())
+   self-fork a key that signed both chains is in neither side of T: C signed the honest admissions and cosigned the fork's second row (H, a founder, signed only the honest chain): the fork is void, and its keys are not listed: got ({'p1': False, 'p2': False}, {'member': frozenset({'B', 'C', 'H', 'A'})}
+   EDGE residual (1): no member seated at the fork point signed exactly one chain (here C signed both, and every founder at g did), for a reader with no row: T is a tie and keeps both, and the packers' removal of D stands: got ({'xD': False}, {'member': frozenset({'B', 'C', 'A'})}, frozenset())
+   self-fork the same read by D: the fork is behind D's line, and D keeps its seat: got ({'xD': False}, {'member': frozenset({'B', 'C', 'A'})}, frozenset())
+   self-fork a newcomer on a fork S'' voids: A and B invite X at g (two of three), after signing the honest admissions, and C signed only the honest chain; X accepts. Read by X: the invitation is self-forked over the rows X holds and void by T (C against none), so X reads the honest roster and its own 
+   EDGE residual (1): the same with A, B and C inviting X: every member seated at g signed both chains, so T is a tie and keeps both: X holds its seat, and reads the fold: got ({'oX': False, 'acX': False}, {'member': frozenset({'B', 'C', 'A'})}, frozenset())
+   EDGE residual (3): a newcomer admitted on the fork in the residual (1) world (no single-chain member, both kept): the eight on the chain invite X at p5, and X accepts. Read by X: the honest admissions are behind X's line (the reader-line exclusion), so X reads the fork's roster alone, not the fold; 
+   EDGE the same rows for a reader with no row: the fold of both chains, with X: got ({'oX': False, 'acX': False}, {'member': frozenset({'B', 'C', 'A'})}, frozenset())
+   self-fork HC1, honest concurrency: A..D admit E at aD and, on another device that has not seen aE, admit H at aD and J at c1: aE is self-forked (behind c2, which its voices signed), but the same four signed both sides: a tie, and both stand, however long either side is: got ({'aE': False, 'c1': Fals
+   self-fork the same read by E: got ({'aE': False}, {'member': frozenset({'B', 'C', 'A'})}, frozenset())
+   self-fork the same read by D: got ({'aE': False}, {'member': frozenset({'B', 'C', 'A'})}, frozenset())
+   self-fork HC2: HC1 and an honest merge admitting K at (aE, c2): it concludes, and both sides stand: got ({'m': False}, {'member': frozenset({'B', 'C', 'A'})}, frozenset())
+   self-fork HC4: three keys write a longer side to erase an admission: A, B and C admit E at aD (3 of 4) and write c1 (H at aD) and c2 (J at c1) without aE: the same three on both sides, a tie, and E stays (a removal of E by the three at aE is three of five, and short): got ({'aE': False, 'c1': False,
+   self-fork the same read by E: got ({'aE': False}, {'member': frozenset({'B', 'C', 'A'})}, frozenset())
+   self-fork HC6: A, B and C admit E, then A, B, C and E admit K and remove D; A, B and C later write c1 and c2 from aD without aE (backdated): a tie at aD, and for a reader with no row the fold holds both: got ({'aK': False, 'xD': False, 'c1': False, 'c2': False}, {'member': frozenset({'B', 'C', 'A'})
+   self-fork the same read by E: c1 and c2 are behind E's line, and leave E's roster: got ({'xD': False}, {'member': frozenset({'B', 'C', 'A'})}, frozenset())
+   self-fork the same read by K: got ({'xD': False}, {'member': frozenset({'B', 'C', 'A'})}, frozenset())
+   self-fork the same read by D, the key removed: the fold holds both: got ({'xD': False}, {'member': frozenset({'B', 'C', 'A'})}, frozenset())
+   self-fork packed keys on a long fork: A and B pack X1..X8 from g, each row signed by them and the keys before it; the packed keys were not seated at g and are no part of T: C against none, the chain is void, and the packers' removal of C at (aG, p8) concludes nothing: got ({'p1': False, 'xr': False}
+   self-fork the same read by D: got ({'xr': False}, {'member': frozenset({'B', 'C', 'A'})}, frozenset())
+   self-fork a single-chain member that has since left still counts: C resigns at aG; A and B pack X1..X8 from g and the packers remove D at (aG, p8): C was seated at g and signed only the honest chain (leaving does not unsay it), so the chain is void and D stays: got ({'wc': True, 'xr': False}, {'memb
+   self-fork the same read by D: got ({'xr': False}, {'member': frozenset({'B', 'A'})}, frozenset())
+   EDGE the window, no closer: the siblings stand, and wb ends B's seat: got ({'zC': False, 'wb': False}, {'moderate': frozenset({'A'}), 'member': frozenset({'B', 'C', 'A'})}, frozenset())
+   EDGE the same read by B: got ({'zC': False, 'wb': False}, {'moderate': frozenset({'A'}), 'member': frozenset({'B', 'C', 'A'})}, frozenset())
+   EDGE a concurrent change closes nothing: five admit H at aG: got ({'zC': False, 'wb': False, 'c': False}, {'moderate': frozenset({'A'}), 'member': frozenset({'B', 'C', 'A'})}, frozenset())
+   EDGE the same read by B: got ({'zC': False, 'wb': False, 'c': False}, {'moderate': frozenset({'A'}), 'member': frozenset({'B', 'C', 'A'})}, frozenset())
+   EDGE a later change the lone holder did not sign (B..F admit H at d1) does not close it for a reader with no row: got ({'zC': False, 'wb': False, 'c': False}, {'moderate': frozenset({'A'}), 'member': frozenset({'B', 'C', 'A'})}, frozenset())
+   lone offer the same read by B, who signed it: closed for B, the siblings are void for it and B keeps its seat: got ({'zC': False, 'wb': False, 'c': False}, {'moderate': frozenset({'A'}), 'member': frozenset({'B', 'C', 'A'})}, frozenset())
+   lone offer the lone holder signs a later change with B (A and B confer moderate on F at d1): closed for every reader. The siblings are self-forked (A signed the closer); by T, C, D and E's voices on wb rest on the siblings' own seats and count for nothing, while B's on the closer rests on d1, the ot
+   lone offer the same read by B, who signed it: closed for B: got ({'zC': False, 'wb': False, 'c': False}, {'moderate': frozenset({'A'}), 'member': frozenset({'B', 'C', 'A'})}, frozenset())
+   lone offer the lone holder signs a later change (A among five admit H at d1): closed for every reader, the siblings void and wb with them: got ({'zC': False, 'wb': False, 'c': False}, {'moderate': frozenset({'A'}), 'member': frozenset({'B', 'C', 'A'})}, frozenset())
+   lone offer the same read by B: got ({'zC': False, 'wb': False, 'c': False}, {'moderate': frozenset({'A'}), 'member': frozenset({'B', 'C', 'A'})}, frozenset())
+   lone offer WT1: the closer by A and B at d1, the siblings at aG: B's voice on the closer rests on d1, the other line's own non-forked change, so B counts; the siblings are void and the window is closed for every reader: got ({'zC': False}, {'moderate': frozenset({'A'})}, frozenset())
+   lone offer WT2: C, D and E post on the siblings' side: a post is no voice, and counts for nothing: got ({'zC': False}, {'moderate': frozenset({'A'})}, frozenset())
+   lone offer WT3: C, D and E cosign wb: their moderate voices rest on the siblings' own seats, held by none of them at aG, and count for nothing: the siblings and wb are void: got ({'zC': False, 'wb': False}, {'moderate': frozenset({'A'})}, frozenset())
+   lone offer the same read by C: got ({'wb': False}, {'moderate': frozenset({'A'})}, frozenset())
+   lone offer WT4: WT3 and honest F and G posting after the closer: the same: got ({'zC': False, 'wb': False}, {'moderate': frozenset({'A'})}, frozenset())
+   self-fork RC0: A, B, C and D remove E by count at aE, four of the six others (the member removed is not counted): met: got ({'xE': False}, {'member': frozenset({'B', 'C', 'A'})}, frozenset())
+   self-fork RC1: c1 and c2 beside aE, by the same four: a tie, and E stays: got ({'aE': False, 'c1': False, 'c2': False}, {'member': frozenset({'B', 'C', 'A'})}, frozenset())
+   self-fork RC2: c1 cites F's concurrent post: what a row cites is its author's choice, and a member is not recruited by being named: a tie, and E stays: got ({'aE': False, 'c1': False, 'c2': False}, {'member': frozenset({'B', 'C', 'A'})}, frozenset())
+   self-fork the same read by E: got ({'aE': False}, {'member': frozenset({'B', 'C', 'A'})}, frozenset())
+   self-fork the same read by F: got ({'aE': False}, {'member': frozenset({'B', 'C', 'A'})}, frozenset())
+   self-fork RC5: F, a colluder, acknowledges c2: an acknowledgement is no voice: a tie, and E stays: got ({'aE': False}, {'member': frozenset({'B', 'C', 'A'})}, frozenset())
+   EDGE RC7, beside the residual and not part of it: B, C, D, F and G admit Q at aG, honestly; A, B, C and D, every voice of aE, then admit H at cq with Q, and J on it, without aE. A counted change is void where every voice that made it has gone on to build without it and the members who built only on 
+   EDGE RC7 read by E: the same: got ({'aE': False}, {'member': frozenset({'B', 'C', 'A'})}, frozenset())
+   self-fork RC7's guard: only three of aE's four voices (A, B and C, with Q and F) build c1 at cq without aE, and D acknowledges aE: not every voice built without it, so aE is not self-forked, and E stays: got ({'aE': False, 'c1': False}, {'member': frozenset({'B', 'C', 'A'})}, frozenset())
+   self-fork BN: B, who holds review at g, takes moderate at g by its own yes with A; A and B then admit D and E without it: the beneficiary is no evidence for its side, so A alone against A and B: void, and only A holds moderate: got ({'cf': True, 'aE': False}, {'member': frozenset({'B', 'C', 'A'}), '
+   self-fork one rule for bundles and rosters: an explicit acknowledgement settles only what counts over its own past. R's ack names the cheap tip's xd as its head and aG beside it: over that past dc is self-forked, so xd is no part of R's line (R acknowledges the honest line only): got ({'xd': False},
+   EDGE inside the window: A, the lone holder, confers moderate on B at aG and, as siblings, on C, D and E (each accepts): all four seat: got ({'d1': False, 'zC': False, 'zD': False, 'zE': False}, {'moderate': frozenset({'A'})}, frozenset())
+   lone offer the window closes at the room's next counted change, by anyone: an ordinary admission built on B's conferral, B among its signers; A's further lone sibling at aG is then behind it for B: got ({'oB': False, 'aX': False, 'oC': False}, {'moderate': frozenset({'A'})}, frozenset())
+   lone offer the same read by D, who signed the admission: behind its line too: got ({'oC': False}, {'moderate': frozenset({'A'})}, frozenset())
+   EDGE a count by three at the invitation that omits N's acceptance (its signers have seen it) and needs the smaller base: three of four is met. It is what they could do a moment before the acceptance arrived (the next case): the acceptance is no counted change and moves no head, so no rule tells the 
+   EDGE the same count with no acceptance yet: the same answer: got ({'aP': False}, {'member': frozenset({'B', 'C', 'A'})}, frozenset())
+   EDGE the omitting count read by N, whose acceptance is its own acknowledgement (H6): the count names the newest counted change N acknowledged, so it is not behind N's line, and it stands for N too: got ({'acN': False, 'aP': False}, {'member': frozenset({'B', 'C', 'A'})}, frozenset())
+   H1 the cheap tip and the removal by two at (tip, newest), for a reader with no row: the fork is self-forked (A and B acknowledged the newest admission it is behind), so it is void for the removal, which is two of seven: got ({'dc': True, 'xg': False}, {'member': frozenset({'B', 'C', 'A'})}, frozense
+   H1 the packed removal of D, for a reader with no row: the packing is self-forked and void for the removal: got ({'p1': False, 'p2': False, 'xd': False}, {'member': frozenset({'B', 'C', 'A'})}, frozenset())
+   H1 window: an opening at the newest admission: the seven decide it: got none
+   H1 window: an opening at the founding head naming the newest admission: it concludes nothing: got carried
+   plant all_heads_read not caught
+   plant changes_any_object not caught
+   plant over_allowed not caught
+   plant lone_exempt not caught
+   plant ends_at_heads_unread not caught
+   plant resign_exempt not caught
+   plant cut_before_line not caught
+   plant line_void_unlisted not caught
+   plant acks_only not caught
+   plant election_exempt not caught
+   plant contested_unseats_only not caught
+   plant contested_takes_voice not caught
+   plant acceptance_unread not caught
+   plant acceptance_ends_unread not caught
+   plant lone_offer_same_scope not caught
+   plant fold_acceptance_unread not caught
+   plant window_opener_old_head not caught
+   plant self_fork_unread not caught
+   plant t_unread not caught
+   plant rescue_unread not caught
+   plant rescue_by_merge not caught
+   plant rescue_reads_void_seats not caught
+   plant fork_by_depth not caught
+   plant meet_tips not caught
+   plant regime_before_change not caught
+   plant reader_exclusion_unread not caught
+   plant ack_unvoids not caught
+   plant void_cuts_in_roster not caught
+   plant t_counts_beneficiary not caught
+   plant ack_self_fork_unread not caught
+   plant t_counts_posts not caught
+   plant t_counts_sided_seat not caught
+   plant t_strict_standing not caught
+== check_cut: unmoved
+== check_delegation: unmoved
+== check_duty_seats: exit 1; 35 difference lines; RESULT: 35 problems: 99 cases, 302 answers, 4892 orders, 23 of 23 planted breaks caught
+   a key conferred on while no member is no voice in a later duty count: E's seat, signed by A and D of the two holders A and B, is not conferred: got [False, False, False], expected [False, False, True]
+   the same rows with D admitted first: D is a duty holder, its voice counts, and E is seated: got [False, False], expected [True, True]
+   the widening lands after the conferral and its acceptance: the seat stands with no further row: got [False, False, False], expected [True, True, True]
+   the conferral and the widening as two tips of the founding row: the key is a member and its duty seat waits, as tips do: got [False, False], expected [True, False]
+   a version naming both tips, signed by A, B and D (the fold of the tips seats D: two of four is short; the ruling of 2026-11-27): the duty seat stands: got [False, False, False], expected [True, True, True]
+   a member holding two duty seats: got [False, False, False], expected [True, True, True]
+   the same count without the resignation in its past is counted over D, as a count is over any member whose leaving it does not cite: got [False, False], expected [True, False]
+   no revival: admitted again after its resignation, the key is a member and the old conferral does not seat it: got [False, False, False], expected [True, False, False]
+   a fresh conferral after that re-admission seats it: got [False, False], expected [True, True]
+   no revival: admitted again after its removal, the key is a member and the old conferral does not seat it: got [False, False, False], expected [True, False, False]
+   a fresh conferral after that re-admission seats it (removal): got [False, False], expected [True, True]
+   a holder admitted again and conferred on afresh is counted in a duty count that has its old resignation in its past: E's seat, signed by A and D of the three holders, is conferred: got [False, False], expected [True, True]
+   and stands when the re-admission lands: got [False, False], expected [True, True]
+   and stands when the re-admission lands (removal): got [False, False], expected [True, True]
+   and stands when the re-admission lands (beside): got [False, False], expected [True, True]
+   the duty rules engage: the two founding holders confer moderate on an admitted key: got [False, False], expected [True, True]
+   a founder no entry names is no duty holder and no voice in a duty count: A and C of the holders A and B confer nothing: got [False, False], expected [False, True]
+   a founder that laid down its last duty is no voice in a duty count: A (no duty) and B of the holders B and C confer nothing: got [False, True, False, False], expected [False, True, False, True]
+   and an ordinary admission seats it: got [False], expected [True]
+   two tips: the holder is removed on one and another member is admitted on the other; the duty seat is out under the fold: got [False, False, False, True], expected [False, False, True, True]
+   two tips: A and B remove C at the founding head and, on the other tip, confer moderate on D over C's admission of D: the removal is self-forked (A and B signed the conferral it is behind; S'', the ruling of 2026-11-27), void in the roster, and cuts nothing: C stays, D and its duty seat stand: got [F
+   the same with C's removal at a newer head (A, E and F admitted at the founding head, C removed there): rule 5 does not reach D's admission (C stood at its head), but the fold of the two tips still takes C out, D's admission meets no count on the voices it seats, and D's duty seat falls with its memb
+   CIRISConstitution#241: a duty is conferred by its holders, the founding record or an election: a member-only founding, handed one (the text refuses it at the door: founding_duty_holders_unnamed): the kernel seats the members and no duty, and a later members' count confers none: got [False, False, Fa
+   CIRISConstitution#241: a duty is conferred by its holders, the founding record or an election: a room whose holders have all left: the members' admission count confers nothing: got [False, False], expected [False, True]
+   CIRISConstitution#241: a duty is conferred by its holders, the founding record or an election: an election of a key that is no member seats nobody (C1: D, admitted after the vacancy, does not stand; a duty seat stands only on a member): got [False, False], expected [False, True]
+   CIRISConstitution#241: a duty is conferred by its holders, the founding record or an election: re-admitted after that, nothing revives: got [False, False], expected [False, True]
+   CIRISConstitution#241: a duty is conferred by its holders, the founding record or an election: a member-only founding, handed one: a founder's own offer of moderate seats nobody (a single key's own offer of a duty concludes only from the lone person duty holder, and there is none): got [False, False
+   CIRISConstitution#241: a duty is conferred by its holders, the founding record or an election: a lone holder's own offer of a duty concludes, with the new holder's acceptance: got [False], expected [True]
+   CIRISConstitution#241, review of #54: a count over another room confers no duty: D, admitted to g, founds h alone and confers moderate over g on itself counted over h's duty holders: got [False, False], expected [False, True]
+   CIRISConstitution#241, review of #54: the same count at a head of g's line (D's admission): D holds moderate: got [False], expected [True]
+   CIRISConstitution#241, review of #54: the duty holders' count over the room itself, two of the three: D holds moderate: got [False], expected [True]
+   CIRISConstitution#241, review of #54: a record's declared duties are never a roster scope: several signers declaring `member` a duty have no duty holders, and the members' count confers no moderate: got [False, False, False], expected [False, False, True]
+   CIRISConstitution#241, review of #54: a lone founder declaring `agent` holds no agent seat; its admission of B stands: got [False, True, False], expected [False, True, True]
+   CIRISConstitution#241, review of #54: a lone founder declaring `member` a duty: the room's admission is an admission still: got [False, False], expected [True, False]
+   the lone holder confers again on a key that accepted and left: the first offer was consumed, no standing offer blocks the second, and K holds moderate again: got [False, False], expected [True, True]
+== check_election: exit 1; 27 difference lines; RESULT: 29 problems: 113 cases, 22 of the close, 8 of the line, 10501 orders, 32 of 32 planted breaks caught (38s)
+   C1: a member admitted before the vacancy votes and stands: X, admitted at g, A laying moderate down after; X wins: got [False], expected [True]
+   C1: a member admitted after the vacancy neither votes nor stands: X, admitted at lm, ranked by A and B and by itself; those ballots are void, C wins over C's and D's: got [False, False], expected [True, False]
+   two tips, C's seating at one and X's admission at the other: the fold seats C (a seating is read by C1 to C5, not counted as a plain count) and X: got [True, False], expected [True, True]
+   readmit: C left and was admitted again before the vacancy: it votes and stands: got [False], expected [True]
+   E3: C's unclosed seating, laid down, names the next election; X, admitted before that vacancy, votes in it, and B is seated: got [False], expected [True]
+   E3: the room whose first electorate has all left elects again, named by B's laid-down seating: got [False], expected [True]
+   F2, (3) (b2 re-checked): the voters named lm2; C's seating names lm1, which no counted ballot names, so lm1 is part of no set: C's seating reads no vacancy and concludes nothing, and F's stands: got [False, False], expected [True, False]
+   F2 (b2): F's seating alone (the end at lm2): F: got [False], expected [True]
+   F2, (3): a seating naming both ends, lm1 named by no ballot, has the same set as F's: F's count, so C's concludes nothing: F: got [False, False], expected [True, False]
+   (restated, 2026-11-28) F2, (3): honest concurrent ends: D and E saw lm1 and name it beside lm2; the union seating names both and reads the members at both, F no member at lm1: the ballots for F are void, C: got [False, False], expected [False, True]
+   N2 (F1a): E removed and re-admitted before the vacancy; E wins three to two: got [False, False], expected [True, False]
+   N2 (F1b): C's seating names E's old, undone removal: it is before the vacancy and strikes nobody, so the count is E's and C's seating concludes nothing: E: got [False, False], expected [True, False]
+   N2 (F1c): the same with E's own old leaving and its re-admission: E: got [False, False], expected [True, False]
+   N1, (3): A backdates a second end (lm1); B's seating names both ends, but no counted ballot names lm1, so lm1 is out of its set: its count is at lm2, D's, and it concludes nothing; D stands: got [False, False], expected [True, False]
+   N1, (1): B forks a ballot naming lm1 beside its first: B said two things, no voice; B's seating over the union reads the members at both ends (A, B, C), B out: one ballot (A's for B), under the floor: nothing; D stands: got [False, False], expected [True, False]
+   N1, several duty seats: A moderates and B reviews; both lay down, five vote naming both ends, D; B backdates a second end of its seat; a seating naming it beside the honest ends, no ballot naming it, is the honest set: D: got [False, False], expected [True, False]
+   (2), the guard: D forks two ballots in the election; outside it, D's cosignature on an admission is a voice as ever (a fork is no general roster rule): X, admitted by A, B, C and D (four of five), is a member: got [False, True], expected [True, True]
+   G3c (a reader with no acknowledgement): E, F and G receipt D's seating before holding B's; A's backdated lay-down is the same vacancy (one holder's lay-downs of one stay, the Constitution, 2026-11-28), so it forks nothing and B's election fails at its opening: the honest close holds: D: got [False, 
+   G3d (held): the same receipts made after B's seating: D: got [False, False], expected [True, False]
+   H2 (H2a): honest, D closed by E to I: got [False], expected [True]
+   (restated, 2026-11-28) H2 (H2b), the stated residual (a reader with no acknowledgement): B's seating over the founders' electorate (A, B, C at both ends) receipted by C; the close's base is the intersection over the election's ends (A, B, C), A forked out and B the winner: C alone closes it, and D's
+   b5: A and B remove C at the founding head (two of three there) and elect A: the removal names an old head, so it concludes nothing and C keeps the seat: got [False, True], expected [True, False]
+   the line: the room admits F by count while the election is open, a reader acknowledges that admission, and C's seating written after it (its heads the admission) concludes and is not behind: C: got [False], expected [True]
+   H2b, for a reader that acknowledged aI: lm1, a lay-down, is a roster change held to the newest heads (H4) and is behind that reader's line, so it is no vacancy end for it: D: got [False, False], expected [True, False]
+   G3c, for a reader that acknowledged aG: lm1 behind its line: the honest close holds: D: got [False, False], expected [True, False]
+   G3b: B and C name A's backdated end in new ballots (electorate A, B, C); lm1, a resignation, is held to the newest heads (H4) and falls behind a reader's line that acknowledged aG: got [False, False], expected [True, False]
+   the line, sibling-safe: C's seating at F's admission, acknowledged by a reader; D's late seating at the founding row (a set containing C's) is behind it for that reader: void for it, and C stands for it: got [False, True], expected [True, False]
+== check_election_close: exit 1; 15 difference lines; RESULT: 15 problems: 39 cases, 480 arrival orders, 20 of 20 planted breaks caught
+   rule 3: the electorate is the roster at the opening's heads: X, admitted after the opening, does not vote: got (False, False)
+   r103 attack_block: two founders' stale recall of A at g (concluded, taken by no roster: S'' over the rows held) forks nothing: the honest close holds, D moderates: got (False, False)
+   and for a reader that acknowledged aG: got (False, False)
+   and with an opening citing the stale recall at g: still the honest close: got (False, False)
+   a truly backdated opening (B and C open at g citing lm, which g does not hold) concludes nothing: the honest close holds: got (False, False)
+   r103 attack_stale: B and C run a whole election at g (recall, removal of A, opening, ballots, B's seating, C's receipt): taken by no roster: B is not moderator and the election is not closed, for a reader with no acknowledgement: got (True, True)
+   and for a reader that acknowledged aG: got (True, True)
+   r104 one view of a seat end: A's stale lay-down lm0 (only g in its past) and the honest election at aG citing it: for a reader with no acknowledgement, D moderates and ed is closed: got (False, False)
+   and for a reader that acknowledged aG: lm0 is behind its line, so its roster takes it no more than its election does: A keeps the seat for it, and ed is not closed for it: got (False, False)
+   and once that reader acknowledges D's seating (built on lm0): lm0 is on its line: D moderates, ed is closed: got (False, False)
+   r106 (ii), the line between openings: after the honest close, B and C (two of three at g) write a stale opening at g citing lm0: its heads are strictly in the past of the honest opening's: no rival: D keeps the seat: got (False, False)
+   and for a reader that acknowledged ed: got (False, False)
+   one vacancy: A lays the seat down again at aG (lm), concurrent with lm0: the honest election citing lm seats D for a fresh reader (it waits on nothing): got (False, False)
+   and for a reader that acknowledged aG: got (False, False)
+   and once it acknowledges ed: D, closed: got (False, False)
+== check_epoch: unmoved
+== check_key_end: unmoved
+== check_key_person: exit 1; 68 difference lines; RESULT: 68 problems: 175 cases (25 of a key's person, 35 of a count over persons, 9 of a window's answers, 3 of ballots, 50 of the review r74, 6 of the review r
+   three persons sign the admission: met: got False, expected True
+   a person's device key speaks for its person: met: got False, expected True
+   0.5.1 a room seating three voices: the first keys of two of them admit z: met: got False, expected True
+   0.5.1 the voice's live room key speaks for it: v2 and w1 admit z: got False, expected True
+   0.5.5 the two persons admit z: got False, expected True
+   0.5.5 and the owner's voice is the base: it admits z alone: got False, expected True
+   KP4: a person seated by two keys is one member: three of four persons admit y (five keys seated): got False, expected True
+   KP5: m1 itself with m2, m3, m4 admits: got False, expected True
+   KP1: m2, m3, m4 lift: got False, expected True
+   r95: after the genesis key's eviction a live device p1b still votes as the person p1: three of four: got False, expected True
+   r96 E4: the roster's own counted re-admission restores p1: p1, p2 and p3 admit z: got False, expected True
+   r99c: an honest single founding is unaffected: g1, m2 and m3 admit z: got False, expected True
+   the residual: a fresh reader holding only the rival (S not held) holds one founding, and reads it: g1, m2, m3 admit z: got False, expected True
+   and it is in no count's base: m1, m2 and m3 are three of the four persons, and admit y: got False, expected True
+   KP-A: the fold's lift maps its objections first: m2's device m2b objects for m2; three of the five others, AG re-seated: got False, expected True
+   KP-B: the fold's lift takes the author out by person: m1's device m1b, a member, is m1; three of five, AG re-seated: got False, expected True
+   the seat rule's lift, one tip: the same three of five: got False, expected True
+   KP-C: the remover's device is no voice of the receipt: p1b and p2 are one of three, AG back: got False, expected True
+   an owner with two bound nodes: got [], expected ['n1', 'n2']
+   an owner with two bound nodes, one whose binding the owner revoked: got [], expected ['n1']
+   a binding the owner withdrew binds nothing: got [], expected ['n2']
+   a node's offer the owner never signed binds nothing: got [], expected ['n1']
+   the owner's own acceptance binds: got [], expected ['n5']
+   a node bound to two live owners is neither's: got [], expected ['n1']
+   a node key that revoked itself is no node of its owner: got [], expected ['n2']
+   a re-binding of n1 to o2 (its offer has o1's in its past): n1 is o2's: got [], expected ['n1']
+   and no longer o1's: got [], expected ['n2']
+   an unaccepted re-binding ends o1's binding: n1 is nobody's yet: got [], expected ['n2']
+   r100 X1, reader p4: got False, expected True
+   r100 X1, a fresh reader: got False, expected True
+   r100 X2, reader p4: got False, expected True
+   r100 X3, reader p4: got False, expected True
+   r100 X4, reader p4: got False, expected True
+   r100 Y3, reader p4: got False, expected True
+   r100 Y5, reader p4: got False, expected True
+   r100 Y6, reader p4: got False, expected True
+   r100 D2, reader p4: got False, expected True
+   r100 D4, reader p4: got False, expected True
+   r100 D6, reader p4: got False, expected True
+   r100 D7, reader p4: got False, expected True
+   r100 D8, reader p4: got False, expected True
+   r100 D9, reader p4: got False, expected True
+   r100 D10, reader p4: got False, expected True
+   r100 T1, reader p4: got False, expected True
+   r100 T2, reader p4: got False, expected True
+   r100 T3, reader m4: got False, expected True
+   r100 T3 (g1 signs), reader m4: got False, expected True
+   r100 P1, reader p4: got False, expected True
+   r100 P1', reader p4: got False, expected True
+   r100 P3, reader p4: got False, expected True
+   r100 T6, reader m4: got False, expected True
+   r100 Q, reader p4: got False, expected True
+   r100 R2, reader p4: got False, expected True
+   r100 S5, reader p4: got False, expected True
+   r100 S6, reader p4: got False, expected True
+   r100 R2s, reader p4: got False, expected True
+   r100 X5 (x names its own row), reader x: got False, expected True
+   r100 T3 (x9 signs, naming its own row), reader x9: got False, expected True
+   r100 restore (m4's row), reader m4: got False, expected True
+   K1 on the line: the thief's row with p4's revoked key, the key view passed: p4's line takes up S1, z admitted: got False, expected True
+   K1 on the line with no key view: p4's registered self-unseat names p4n; the thief's concurrent row is cut: got False, expected True
+   a node owned by a device key receives for the person: got False, expected True
+   and for the person's other device: got False, expected True
+   a node owned by the genesis key receives for a device: got False, expected True
+   a device that is a node bound to p2 receives for p2: got False, expected True
+   a node owned by an agent receives for the agent: got False, expected True
+   a node owned by a live device still receives for the person: got False, expected True
+   but for that key: got False, expected True
+== check_key_view: exit 1; 28 difference lines; RESULT: 28 problems: 109 cases, 26 of 26 planted breaks caught
+   a cosigned row: C, one cosigner, revoked itself after 2 (naming nothing); x signed at 3: C's voice drops, A B D E F stay (five of seven, more than the room's majority: x concludes): got ({'D', 'E', 'A', 'Z', 'B', 'F'}, False)
+   a revocation that names x (C revoked after 9, x signed at 3, in its past): C's voice counts: got ({'D', 'A', 'Z', 'B', 'C'}, False)
+   an expired key's in-time vote: E's record ends at 4, x signed at 3 under it (no end row): E counts: got ({'E', 'A', 'Z', 'B', 'C'}, False)
+   the documented default, no key view (only for a caller with no key lane): C revoked late counts: got ({'D', 'A', 'Z', 'B', 'C'}, False)
+   and with no key view the rotated D counts: got ({'D', 'A', 'Z', 'B', 'C'}, False)
+   and the same cosign row with no key view: C's cosign counts: got ({'D', 'A', 'Z', 'B', 'C'}, False)
+   K2f (control): m2's revocation holds o2: the re-seating concludes: got (False, False)
+   and K2e with no key view: o2 counts, the re-seating concludes: got (False, False)
+   K3c: a single key's receipt of a lone removal by a key revoked late: p2's revocation holds xm (its withdrawal of p1's moderate) and not its receipt r2: r2 drops, nothing keeps x in force once p1's moderate ends, AG is back: got (None, False)
+   K3e: a lone act by a revoked key: p1's revocation holds ag, not its lone removal x: x does not stand, AG stays: got (False, False)
+   and K3e with no key view: x stands, AG removed: got (False, False)
+   and for F, whose receipt took x up before it held the wipe: x concludes (settled on F's line): got False
+   and with x final by acknowledgement (four of seven receipts): x stands for everyone, a reader with no line too: got False
+   and it holds for F, which took x up: x concludes: got False
+   and with x final, it holds for everyone: got False
+   the owner ends a stolen key after the thief voted on x (C's revocation holds C's record, not x): at F, which took x up first, the vote stands: x concludes: got False
+   and with x final (clean receipts by F, A, B and E; G's, holding the end, is not clean), it stands for both: got False
+   a revocation by a rotated-away key is no end: C rotated to C2 holding x, then C's key (stolen) revokes itself after 0, the rotation in its past: x concludes: got False
+   and one concurrent with the rotation (naming only x) is no end either while the rotation stands (r114, ruled (1)): x concludes: got False
+   K1g: D rotated to D2 holding x, then whoever holds the retired D revokes it, naming nothing (the rotation not in its past): no end while the rotation stands (r114, ruled (1)), x concludes: got False
+   K1g: and the same revocation naming the rotation is a retired key's: no end, x concludes: got False
+   and M2c for F, which took x up: x concludes (limb b protects it across the fork): got False
+   N2b: P's roster (P1 and P2) evicts T citing the thief's rotation: the rotation is VOIDED, no end, and x is restored for a reader with no line: got False
+   a fork (the thief's qT and the owner's q2 holding x): the roster voids qT, and q2 stands: x, in q2's past, concludes: got False
+   N1b: a counted removal in a room the attacker owns (Q: T1, T2, T3), marked as an end of C: no end of C's liveness: x concludes: got False
+   N1c: the same through an unrelated removal in the room itself (F removed by five), marked as an end of C: x concludes: got False
+   G33: an evicted device's later vote is no voice for its person: the room h seats A, B, D and the person P1; x2 by A, B and P1's device C concludes (three of four); with P's roster's eviction of C in its past, C speaks for no member: x2 concludes nothing: got False
+   the pin: a receipt holding a withdrawal of the act is not clean: F, G, E and A receipt x, A's holding B's withdrawal of x: three clean of the four needed, x is not final (the final set the fixture carries): got False
+== check_lone_acts: exit 1; 17 difference lines; RESULT: 2 problems: 52 cases, 15 of 15 planted breaks caught
+     plant lone_act_counted         caught by 37 cases, first: a takedown by a takedown holder, alone, at the newest change: concluded and in force: got ({'td': False}, {'td': False}), expected ({'td': True}, {'td
+     plant lone_act_cosigned        caught by 3 cases, first: a lone act is one signature: a takedown cosigned by another holder is no lone act: got ({'td': True}, {'td': True}), expected ({'td': False}, {'td': F
+     plant lone_act_end_unread      caught by 3 cases, first: a takedown at an old head (a counted change in its past it does not name) concludes nothing: got ({'a5': False, 'td': True}, {'td': True}), expected (
+     plant lone_act_lift_unread     caught by 5 cases, first: a takedown at an old head (a counted change in its past it does not name) concludes nothing: got ({'a5': False, 'td': True}, {'td': True}), expected (
+     plant reconsideration_unread   caught by 4 cases, first: a takedown at an old head (a counted change in its past it does not name) concludes nothing: got ({'a5': False, 'td': True}, {'td': True}), expected (
+     plant release_unread           caught by 6 cases, first: a takedown at an old head (a counted change in its past it does not name) concludes nothing: got ({'a5': False, 'td': True}, {'td': True}), expected (
+     plant unproven_fires           caught by 3 cases, first: a takedown at an old head (a counted change in its past it does not name) concludes nothing: got ({'a5': False, 'td': True}, {'td': True}), expected (
+     plant countersign_unread       caught by 4 cases, first: a takedown at an old head (a counted change in its past it does not name) concludes nothing: got ({'a5': False, 'td': True}, {'td': True}), expected (
+     plant self_release             caught by 3 cases, first: a takedown at an old head (a counted change in its past it does not name) concludes nothing: got ({'a5': False, 'td': True}, {'td': True}), expected (
+     plant release_by_any_holder    caught by 6 cases, first: a takedown at an old head (a counted change in its past it does not name) concludes nothing: got ({'a5': False, 'td': True}, {'td': True}), expected (
+     plant first_cite               caught by 5 cases, first: a takedown at an old head (a counted change in its past it does not name) concludes nothing: got ({'a5': False, 'td': True}, {'td': True}), expected (
+     plant release_end_read         caught by 3 cases, first: a takedown at an old head (a counted change in its past it does not name) concludes nothing: got ({'a5': False, 'td': True}, {'td': True}), expected (
+     plant release_concurrent_kept  caught by 3 cases, first: a takedown at an old head (a counted change in its past it does not name) concludes nothing: got ({'a5': False, 'td': True}, {'td': True}), expected (
+     plant target_any_room          caught by 4 cases, first: a takedown at an old head (a counted change in its past it does not name) concludes nothing: got ({'a5': False, 'td': True}, {'td': True}), expected (
+     plant lift_base_lift_head      caught by 2 cases, first: a takedown at an old head (a counted change in its past it does not name) concludes nothing: got ({'a5': False, 'td': True}, {'td': True}), expected (
+   a takedown at an old head (a counted change in its past it does not name) concludes nothing: got ({'a5': False, 'td': True}, {'td': True}), expected ({'a5': True, 'td': False}, {'td': False})
+   r75: the lift at both heads: p5 and p6, admitted after the takedown, object with p2; the base is the members at both heads (p2, p3, p4), so one of three lifts nothing: got ({'a6': False, 'lf': False}, {'td': True}), expected ({'a6': True, 'lf': False}, {'td': True})
+== check_policy_spec: unmoved
+== check_purge: unmoved
+== check_ranked: unmoved
+== check_readmit: exit 1; 9 difference lines; RESULT: 9 problems: 10 cases, 16 answers, 74 orders, 2 of 2 planted breaks caught
+   a re-admitted member is a voice: of six, X admitted by A, B, C and D (4 of 6) is seated: got [False, False], expected [True, True]
+   a re-admitted member is in the base: of four, X admitted by A and B (2 of 4) is not seated: got [False, False], expected [True, False]
+   a removal: of six, F removed by A, B, C and D (4 of 6) is out: got [True], expected [False]
+   without the re-admission, the leaver is out of the base: of four, X admitted by A and B (2 of the 3 left) is seated: got [False, False], expected [False, True]
+   a re-admission beside the count (not in its past) is not read by it: C is out, and X by A and B is seated: got [False, False], expected [True, True]
+   a leaving after the re-admission puts the key out again: C leaves, is re-admitted, leaves; X by A and B is seated: got [False, False], expected [False, True]
+   a removal and re-admission was never out of the base: of four, X by A and B is not seated: got [False, False], expected [True, False]
+   and a re-admitted removed member is a voice: of four, X by A, B and C (3 of 4) is seated: got [False], expected [True]
+   a re-admitted resigned member is a voice the same way: of four, X by A, B and C (3 of 4) is seated: got [False], expected [True]
+== check_recall: unmoved
+== check_removal_in_force: exit 1; 93 difference lines; RESULT: 93 problems: 96 cases, 7025 arrival orders, 23 of 23 planted breaks caught
+   CIRISConstitution#218, review of #48: V1, the count's receipt at an old head: p1, alone in the room at g, writes a counted receipt there; after the count removes p1 stating lifts it keeps nothing (its head is older than the removal's): got ({'x': False, 'xp': False}, {'p1'}, []), expected ({'x': Tru
+   CIRISConstitution#218, review of #48: V1, the remover is no voice of the count's receipt: p1's counted receipt at the removal's head keeps nothing: got ({'x': False}, {'p1'}, []), expected ({'x': True}, {'p1', 'p3', 'p2', 'AG'}, [])
+   CIRISConstitution#218, review of #48: V3, the count's receipt over another room: p2's counted receipt over a room it founded alone keeps nothing: got ({'x': False}, {'p1', 'p3', 'p2'}, []), expected ({'x': True}, {'p1', 'p3', 'p2', 'AG'}, [])
+   CIRISConstitution#218, review of #48: V4, an agent in no count: the one agent left writes a counted receipt over `agent`; it keeps nothing: got ({'x': False}, {'p1', 'p3', 'p2'}, []), expected ({'x': True}, {'A9', 'p2', 'AG', 'p3', 'p1'}, [])
+   CIRISConstitution#218, review of #48: O2, a mutual pair decided alone: A1 and A2 remove each other, and A1 removes A3 too, all at one head; the pair stays contested, so A1's removal of A3 is in force: got ({'x1': False, 'x2': False, 'w': False}, {'p2', 'p3', 'p1'}, [False, False]), expected ({'x1': 
+   CIRISConstitution#218, review of #48: O4, an ordered pair: A1 removes A2, then A2 removes A1 with that removal in its past at the older head: A1's removal is in force and A2's is not counted (E4): got ({'x1': False, 'x2': False}, {'p2', 'p3', 'p1'}, [False, False]), expected ({'x1': True, 'x2': Fals
+   CIRISConstitution#218, review of #48: K2, an agent's receipt is no receipt (ruled, CC 2.4.1.1): A3, an agent moderator, receipts p1's removal; A1 removes A3 beside it and then lays down its own moderate, so A1's removal is out of force, A3 stays, and A3's receipt keeps nothing: p1's removal is out o
+   CIRISConstitution#218, review of #48: an agent's receipt is no receipt, alone: A3's receipt of p1's removal keeps nothing once p1 lays down moderate; p2's would: got ({'x': False}, {'p2', 'p3', 'p1'}, []), expected ({'x': True}, {'A3', 'A1', 'p2', 'A2', 'p3', 'p1'}, [])
+   CIRISConstitution#218, review of #48: D1, a receipter removed at the same time, its duty from the founding record: the count withdraws p2's moderate beside its receipt: void: got ({'x': False, 'xm': False}, {'p1', 'p3', 'p2'}, [True]), expected ({'x': True, 'xm': True}, {'p1', 'p3', 'p2', 'AG'}, [Fa
+   CIRISConstitution#218, review of #48: D4, the same with p2's moderate conferred by an offer: void: got ({'x': False, 'xm': False}, {'p1', 'p3', 'p2'}, [True]), expected ({'x': True, 'xm': True}, {'p1', 'p3', 'p2', 'AG'}, [False])
+   CIRISConstitution#218, review of #48: O5, an agent's receipt is no receipt, so it settles no pair: A3, an agent moderator, receipts x1; the pair stays contested: got ({'x1': False, 'x2': False}, {'p2', 'p3', 'p1'}, [False, False]), expected ({'x1': True, 'x2': True}, {'A3', 'A1', 'p2', 'A2', 'p3', '
+   CIRISConstitution#218, review of #48: a ring of three (ruled, CC 2.7.7 rule 5 read for a set): A1 removes A2, A2 removes A3, A3 removes A1, all at one head: all three out of force, all three seated, until a person's receipt or the count's settles it: got ({'x1': False, 'x2': False, 'x3': False}, {'p
+   CIRISConstitution#218, review of #48: a lone removal lifts nothing: p1 removes A1 alone stating lifts; p2's receipt of A1's removal of A2 keeps it: got ({'x': False, 'y': False}, {'p2', 'p3', 'p1'}, []), expected ({'x': True, 'y': True}, {'p1', 'p3', 'p2'}, [])
+   CIRISConstitution#218, review of #48: a receipt after the unseat is void: the count removes p2, and p2 then receipts the removal: got ({'x': False, 'xp2': False}, {'p1', 'p3', 'p2'}, []), expected ({'x': True, 'xp2': True}, {'p3', 'p1', 'AG'}, [])
+   CIRISConstitution#218, pin list: no cascade: p1 removes the agent moderator A1 alone, then lays down moderate: that removal is out of force and ends no standing, so A1's own removal of A2 stays in force: got ({'x': False, 'y': False}, {'p2', 'p3', 'p1'}, [False, False]), expected ({'x': True, 'y': T
+   CIRISConstitution#218, pin list: no cascade: the same with p1's removal of A1 in force: A1's standing ended at it, and A1's removal of A2 is out of force: got ({'x': False, 'y': False}, {'p2', 'p3', 'p1'}, [False, False]), expected ({'x': True, 'y': True}, {'p1', 'A2', 'p3', 'p2'}, [False, True])
+   CIRISConstitution#218, pin list: no cascade, a mutual pair (CC 2.7.7 rule 5: two cuts by keys of equal standing that undo each other stay contested): two agent moderators remove each other concurrently, unreceipted. Each counts at its own head, neither is in force: both agents stay seated and keep m
+   CIRISConstitution#218, pin list: the mutual pair for a reader with an acknowledgement (CC 4.5.13; CC 2.7.7 rule 5): p3 has acknowledged the pair's common head (cm2), and reads as one with none: neither removal in force, both agent seats kept: got ({'x1': False, 'x2': False}, {'p2', 'p3', 'p1'}, [Fal
+   CIRISConstitution#218, pin list: an agent's receipt is no receipt: A1 receipts its own removal of A2; the pair stays contested: got ({'x1': False, 'x2': False}, {'p2', 'p3', 'p1'}, [False, False]), expected ({'x1': True, 'x2': True}, {'A1', 'p2', 'A2', 'p3', 'p1'}, [True, True])
+   CIRISConstitution#218, pin list: a person's receipt settles it for that one, for a reader with an acknowledgement too: got ({'x1': False, 'x2': False}, {'p2', 'p3', 'p1'}, [False, False, False]), expected ({'x1': True, 'x2': True}, {'A1', 'p1', 'p3', 'p2'}, [True, False, False])
+   CIRISConstitution#218, pin list: no cascade, a mutual pair settled by a voice neither can remove: a person moderator receipts x1 only. x1 is in force, A2's agent seat and its duty end, and x2 is out of force: got ({'x1': False, 'x2': False}, {'p2', 'p3', 'p1'}, [False, False, False]), expected ({'x1
+   CIRISConstitution#218, pin list: a count's own receipt: the room's count (p2 and p3 of three) receipts the removal; it stays in force after p1 lays down moderate: got ({'x': False}, {'p1', 'p3', 'p2'}, []), expected ({'x': True}, {'p1', 'p3', 'p2'}, [])
+   CIRISConstitution#218, pin list: a count's own receipt: one person's counted receipt is no count (one of three), and keeps nothing: got ({'x': False}, {'p1', 'p3', 'p2'}, []), expected ({'x': True}, {'p1', 'p3', 'p2', 'AG'}, [])
+   CIRISConstitution#218, pin list: a receipt by a key removed at the same time: p2's receipt, and the room's removal of p2 beside it: void: got ({'x': False, 'xp2': False}, {'p1', 'p3', 'p2'}, []), expected ({'x': True, 'xp2': True}, {'p3', 'p1', 'AG'}, [])
+   CIRISConstitution#218, pin list: a receipt by a key removed later: p2's removal has the receipt in its past, and the receipt keeps: got ({'x': False, 'xp2': False}, {'p1', 'p3', 'p2'}, []), expected ({'x': True, 'xp2': True}, {'p3', 'p1'}, [])
+   CIRISConstitution#218, pin list: a count end that lifts receipts: the room's count removes p1 stating `lifts`: p2's receipt keeps nothing: got ({'x': False, 'xp': False}, {'p1', 'p3', 'p2'}, []), expected ({'x': True, 'xp': True}, {'p3', 'p2', 'AG'}, [])
+   CIRISConstitution#218, pin list: a count end that lifts receipts: the count's own receipt still keeps: got ({'x': False, 'xp': False}, {'p1', 'p3', 'p2'}, []), expected ({'x': True, 'xp': True}, {'p3', 'p2'}, [])
+   CIRISConstitution#218, pin list: a self end cannot lift (`lifts_on_own_end`, refused at the door; read as no lift): p1's laying down stating `lifts` leaves p2's receipt keeping: got ({'x': False}, {'p1', 'p3', 'p2'}, []), expected ({'x': True}, {'p1', 'p3', 'p2'}, [])
+   the removal with no end held: in force, the agent out: got ({'x': False}, {'p1', 'p3', 'p2'}, [True]), expected ({'x': True}, {'p1', 'p3', 'p2'}, [True])
+   the remover lays down moderate after its removal: out of force, the agent seated again: got ({'x': False, 'wm': True}, {'p1', 'p3', 'p2'}, [False, True]), expected ({'x': True, 'wm': True}, {'p1', 'p3', 'p2', 'AG'}, [False, True])
+   the same with a receipt of the removal by another holder: in force: got ({'x': False}, {'p1', 'p3', 'p2'}, [False]), expected ({'x': True}, {'p1', 'p3', 'p2'}, [False])
+   a receipt that has the end in its past keeps nothing: got ({'x': False}, {'p1', 'p3', 'p2'}, []), expected ({'x': True}, {'p1', 'p3', 'p2', 'AG'}, [])
+   a receipt by the remover itself keeps nothing: got ({'x': False}, {'p1', 'p3', 'p2'}, []), expected ({'x': True}, {'p1', 'p3', 'p2', 'AG'}, [])
+   a receipt by a key that holds no duty keeps nothing: got ({'x': False}, {'p1', 'p3', 'p2'}, []), expected ({'x': True}, {'p2', 'AG', 'n', 'p3', 'p1'}, [])
+   the remover lays down moderate beside its removal (neither names the other): out of force: got ({'x': False}, {'p1', 'p3', 'p2'}, []), expected ({'x': True}, {'p1', 'p3', 'p2', 'AG'}, [])
+   the removal names the remover's laying down, at the head before it: it concludes, and is not counted (E4): got ({'x': False}, {'p1', 'p3', 'p2'}, []), expected ({'x': False}, {'p1', 'p3', 'p2', 'AG'}, [])
+   the same with another holder's receipt of it: still not counted (E4); the receipt has the end in its past through the removal it names, so it keeps nothing either (E8), and no case can tell E4 from E8 here: got ({'x': False}, {'p1', 'p3', 'p2'}, []), expected ({'x': False}, {'p1', 'p3', 'p2', 'AG'},
+   the removal at a head with the laying down in its past does not conclude (no standing there): got ({'x': False}, {'p1', 'p3', 'p2'}, []), expected ({'x': False}, {'p2', 'AG', 'n', 'p3', 'p1'}, [])
+   the remover ends its stay after its removal: out of force: got ({'x': False}, {'p3', 'p2'}, [False]), expected ({'x': True}, {'p3', 'p2', 'AG'}, [False])
+   a moderator by a conferred seat withdraws its acceptance after its removal: out of force: got ({'x': False}, {'p1', 'p3', 'p2'}, [False]), expected ({'x': True}, {'q', 'p2', 'AG', 'p3', 'p1'}, [False])
+   and accepts the same offer again: it holds moderate, and its removal stays out of force (nothing revives it): got ({'x': False}, {'p1', 'p3', 'p2'}, [False]), expected ({'x': True}, {'q', 'p2', 'AG', 'p3', 'p1'}, [True])
+   seated again, it signs the removal again: the new removal is in force, the old one is not: got ({'x': False, 'x2': False}, {'p1', 'p3', 'p2'}, [False]), expected ({'x': True, 'x2': True}, {'p1', 'p3', 'p2', 'q'}, [True])
+   another standing live at the removal's head: p1 holds a conferred moderate seat beside its founding one, lays the founding one down, then removes the agent: in force (E7): got ({'cm': False, 'x': False}, {'p1', 'p3', 'p2'}, [False]), expected ({'cm': True, 'x': True}, {'p1', 'p3', 'p2'}, [True])
+   the room's count removes the remover after its removal: out of force: got ({'x': False, 'xp': False}, {'p1', 'p3', 'p2'}, [True]), expected ({'x': True, 'xp': True}, {'p3', 'p2', 'AG'}, [False])
+   the same with a receipt by another holder: in force: got ({'x': False}, {'p1', 'p3', 'p2'}, []), expected ({'x': True}, {'p3', 'p2'}, [])
+   the counted removal of a conferred moderator, and its acceptance again: the offer is cut, out of force: got ({'x': False, 'xq': False}, {'p1', 'p3', 'p2'}, [False]), expected ({'x': True, 'xq': True}, {'p1', 'p3', 'p2', 'AG'}, [False])
+   re-admitted and conferred `moderate` again: a seat taken up after the removal's head authorises nothing earlier; out of force: got ({'x': False, 'cq2': False}, {'p1', 'p3', 'p2'}, [False]), expected ({'x': True, 'cq2': True}, {'q', 'p2', 'AG', 'p3', 'p1'}, [True])
+   the other holders withdraw the remover's moderate after its removal: out of force: got ({'x': False, 'xm': False}, {'p1', 'p3', 'p2'}, [True, True]), expected ({'x': True, 'xm': True}, {'p1', 'p3', 'p2', 'AG'}, [False, True])
+   the same with a receipt by another holder: in force: got ({'x': False}, {'p1', 'p3', 'p2'}, []), expected ({'x': True}, {'p1', 'p3', 'p2'}, [])
+   a removal the room's count carries, signed by the moderator with another: the count's act, not the moderator's; the moderator's laying down leaves it in force: got ({'x': False}, {'p1', 'p3', 'p2'}, [False]), expected ({'x': True}, {'p1', 'p3', 'p2'}, [False])
+   the removal names a head later than the end's, without the end in its past: not counted (E3), the agent seated: got ({'xp': False, 'j': False, 'x': False}, {'p1', 'p3', 'p2'}, [True]), expected ({'xp': True, 'j': True, 'x': True}, {'n', 'p3', 'p2', 'AG'}, [False])
+   and a receipt does not bring it back: got ({'x': False}, {'p1', 'p3', 'p2'}, []), expected ({'x': True}, {'n', 'p3', 'p2', 'AG'}, [])
+   two tips: the removal and the room's removal of the remover, both at the agent's admission: out of force, the agent seated: got ({'x': False, 'xp': False}, {'p1', 'p3', 'p2'}, []), expected ({'x': True, 'xp': True}, {'p3', 'p2', 'AG'}, [])
+   two tips with a receipt of the removal by another holder: in force: got ({'x': False, 'xp': False}, {'p1', 'p3', 'p2'}, []), expected ({'x': True, 'xp': True}, {'p3', 'p2'}, [])
+   CIRISConstitution#218, review of #48: R5, the count's receipt is the room less the remover: four persons, two of the other three confirm: got ({'x': False}, {'p2', 'p4', 'p1', 'p3'}, []), expected ({'x': True}, {'p1', 'p4', 'p2', 'p3'}, [])
+   CIRISConstitution#218, review of #48: R5, one of the other three does not: got ({'x': False}, {'p2', 'p4', 'p1', 'p3'}, []), expected ({'x': True}, {'p2', 'AG', 'p4', 'p3', 'p1'}, [])
+   CIRISConstitution#218, review of #48: the reviewer's rows: V1 base: got ({}, {'p1'}, []), expected ({}, {'p3', 'p2', 'AG'}, [])
+   CIRISConstitution#218, review of #48: the reviewer's rows: V1, p1's counted receipt at the old head g: got ({}, {'p1'}, []), expected ({}, {'p3', 'p2', 'AG'}, [])
+   CIRISConstitution#218, review of #48: the reviewer's rows: V3 base: got ({}, {'p2', 'p3', 'p1'}, []), expected ({}, {'p3', 'p2', 'AG'}, [])
+   CIRISConstitution#218, review of #48: the reviewer's rows: V3, a counted receipt with obj another room: got ({}, {'p2', 'p3', 'p1'}, []), expected ({}, {'p3', 'p2', 'AG'}, [])
+   CIRISConstitution#218, review of #48: the reviewer's rows: V3b, a counted receipt over another room: got ({}, {'p2', 'p3', 'p1'}, []), expected ({}, {'p3', 'p2', 'AG'}, [])
+   CIRISConstitution#218, review of #48: the reviewer's rows: V4 base: got ({}, {'p1', 'p3', 'p2'}, []), expected ({}, {'p2', 'AG', 'B', 'p3', 'p1'}, [])
+   CIRISConstitution#218, review of #48: the reviewer's rows: V4, an agent's counted receipt over `agent`: got ({}, {'p1', 'p3', 'p2'}, []), expected ({}, {'p2', 'AG', 'B', 'p3', 'p1'}, [])
+   CIRISConstitution#218, review of #48: the reviewer's rows: O1, x2 and w: x2 in force, w out: got ({}, {'p2', 'p3', 'p1'}, [False]), expected ({}, {'A3', 'p2', 'A2', 'p3', 'p1'}, [True])
+   CIRISConstitution#218, review of #48: the reviewer's rows: O2, x1, x2 and w: the pair contested, w in force: got ({}, {'p2', 'p3', 'p1'}, [False]), expected ({}, {'A1', 'p2', 'A2', 'p3', 'p1'}, [False])
+   CIRISConstitution#218, review of #48: the reviewer's rows: O3, x1 alone: got ({}, {'p2', 'p3', 'p1'}, [False, False]), expected ({}, {'A3', 'A1', 'p2', 'p3', 'p1'}, [False, False])
+   CIRISConstitution#218, review of #48: the reviewer's rows: O4, x1 then x2 naming it at the older head: x1 in force: got ({}, {'p2', 'p3', 'p1'}, [False, False]), expected ({}, {'A3', 'A1', 'p2', 'p3', 'p1'}, [False, False])
+   CIRISConstitution#218, review of #48: the reviewer's rows: K0, an agent's receipt keeps nothing: got ({}, {'p2', 'p3', 'p1'}, []), expected ({}, {'A3', 'A1', 'p2', 'AG', 'p3', 'p1'}, [])
+   CIRISConstitution#218, review of #48: the reviewer's rows: K1, and A1's removal of A3 in force: got ({}, {'p2', 'p3', 'p1'}, [False]), expected ({}, {'A1', 'p2', 'AG', 'p3', 'p1'}, [False])
+   CIRISConstitution#218, review of #48: the reviewer's rows: K2, and A1 lays down its moderate: A1's removal out of force; x still out: got ({}, {'p2', 'p3', 'p1'}, [False, False]), expected ({}, {'A3', 'A1', 'p2', 'AG', 'p3', 'p1'}, [True, False])
+   CIRISConstitution#218, review of #48: the reviewer's rows: D1, p2's founding moderate withdrawn beside its receipt: void: got ({}, {'p1', 'p3', 'p2'}, [True]), expected ({}, {'p1', 'p3', 'p2', 'AG'}, [False])
+   CIRISConstitution#218, review of #48: the reviewer's rows: D3, q's receipt keeps x: got ({}, {'p1', 'p3', 'p2'}, []), expected ({}, {'p1', 'p3', 'p2', 'q'}, [])
+   CIRISConstitution#218, review of #48: the reviewer's rows: D4, q's conferred moderate withdrawn beside its receipt: void: got ({}, {'p1', 'p3', 'p2'}, [False]), expected ({}, {'q', 'p2', 'AG', 'p3', 'p1'}, [False])
+   CIRISConstitution#218, pin list: a count's own receipt (review of #54): R1, one person's counted ack under `one_voice` (a stand-in of one voice) is no count's receipt: the lifting end puts the removal out of force: got ({'x': False, 'qc': True}, {'p1', 'p3', 'p2'}, [False]), expected ({'x': True, 'q
+   CIRISConstitution#218, pin list: a count's own receipt (review of #54): R2, the remover's own counted ack with a declared need of none is no count's receipt: got ({'x': False, 'qc': True}, {'p1', 'p3', 'p2'}, [False]), expected ({'x': True, 'qc': True}, {'p1', 'p3', 'p2', 'AG'}, [True])
+   CIRISConstitution#218, pin list: a count's own receipt (review of #54): R2b, the agent's own counted ack with a declared need of none is no receipt: the laying down puts the removal out of force: got ({'x': False}, {'p1', 'p3', 'p2'}, [False]), expected ({'x': True}, {'p1', 'p3', 'p2', 'AG'}, [True]
+   CIRISConstitution#218, pin list: a count's own receipt (review of #54): two persons of the other two, under `one_voice`: the count's receipt keeps the removal through the lifting end: got ({'x': False}, {'p1', 'p3', 'p2'}, [False]), expected ({'x': True}, {'p1', 'p3', 'p2'}, [False])
+   CIRISConstitution#218, pin list: a count's own receipt (review of #54): two of the other three under `unanimous`: the row's own policy is not read, the count's receipt keeps: got ({'x': False}, {'p2', 'p4', 'p1', 'p3'}, []), expected ({'x': True}, {'p1', 'p4', 'p2', 'p3'}, [])
+   CIRISConstitution#218, pin list: a count's own receipt (review of #54): the remover and one of the other three: the remover no voice, one is not more than half: got ({'x': False}, {'p2', 'p4', 'p1', 'p3'}, []), expected ({'x': True}, {'p2', 'AG', 'p4', 'p3', 'p1'}, [])
+   CIRISConstitution#218, pin list: a count's own receipt (review of #54): the other two's counted ack at the room's founding head, older than the removal's: no receipt: got ({'x': False}, {'p1', 'p3', 'p2'}, []), expected ({'x': True}, {'p3', 'p2', 'AG'}, [])
+   CIRISConstitution#218, pin list: a count's own receipt (review of #54): the other two's counted ack stating another room (one p2 founded alone): no receipt: got ({'x': False}, {'p2', 'p3', 'p1'}, []), expected ({'x': True}, {'p3', 'p2', 'AG'}, [])
+   CIRISConstitution#218, pin list: a count's own receipt (review of #54): the other two's counted ack counted over another room: no receipt: got ({'x': False}, {'p2', 'p3', 'p1'}, []), expected ({'x': True}, {'p3', 'p2', 'AG'}, [])
+   CIRISConstitution#218, pin list: a count's own receipt (review of #54): two persons: the other one's counted ack is all of the room less the remover, but never fewer than two voices: no count's receipt: got ({'x': False}, {'p2', 'p1'}, []), expected ({'x': True}, {'p1', 'p2', 'AG'}, [])
+   CIRISConstitution#218, pin list: a conferrer that ends its own offer may lift (CC 2.4.1.1 (iii)): an elected p2 confers moderate on p3 by its own offer; p3 removes the agent alone, p2 receipts it, and p2 withdraws p3's offer stating `lifts`: the receipt keeps nothing: got ({'el': True, 'oc': True, '
+   CIRISConstitution#218, pin list: the same withdrawal not stating `lifts`: p2's receipt keeps the removal in force: got ({'x': False, 'wo': True}, {'p2', 'p3', 'p1'}, [False]), expected ({'x': True, 'wo': True}, {'p1', 'p3', 'p2'}, [False])
+   CIRISConstitution#218, pin list: p3's own withdrawal of the offer stating `lifts` is the holder's own end and lifts nothing: got ({'x': False, 'wo': True}, {'p2', 'p3', 'p1'}, [False]), expected ({'x': True, 'wo': True}, {'p1', 'p3', 'p2'}, [False])
+   CIRISConstitution#218, pin list: no cascade (review of #54): x, A1's removal of A2, and A1's laying down after it: x out of force, A2 seated: got ({'x': False}, {'p2', 'p3', 'p1'}, [False]), expected ({'x': True}, {'A1', 'p2', 'A2', 'p3', 'p1'}, [False])
+   CIRISConstitution#218, pin list: no cascade (review of #54): an ordered pair: A2's removal of A1 has x in its past and not A1's laying down (concurrent with it): it concludes nothing, since the laying down that puts x out of force is not in the row's past, and at x, the newest counted change it name
+   CIRISConstitution#218, pin list: no cascade (review of #54): the ordered pair with A1's laying down in y's past: x is out of force there, A2's standing stands, and A2's removal of A1 is in force: got ({'x': False, 'y': False}, {'p2', 'p3', 'p1'}, [False, False]), expected ({'x': True, 'y': True}, {'
+   CIRISConstitution#218, pin list: no cascade (review of #54): the ordered pair with no laying down: x in force ends A2's standing, so A2's removal of A1 is out of force: got ({'x': False, 'y': False}, {'p2', 'p3', 'p1'}, [False]), expected ({'x': True, 'y': False}, {'A1', 'p1', 'p3', 'p2'}, [False])
+   CIRISConstitution#218, pin list: no cascade (review of #54): no pair: A2's removal of A3 has x in its past and not A1's laying down: it concludes nothing (the laying down that puts x out of force is not in the row's past; the heads ruling of 2026-11-26, B): got ({'x': False, 'z': False}, {'p2', 'p3'
+   CIRISConstitution#218, pin list: no cascade (review of #54): no pair, with A1's laying down in z's past: x out of force ended nothing, so A2's removal is in force: got ({'x': False, 'z': False}, {'p2', 'p3', 'p1'}, [False]), expected ({'x': True, 'z': True}, {'A1', 'p2', 'A2', 'p3', 'p1'}, [False])
+   CIRISConstitution#218, pin list: no cascade (review of #54): the same with x in force: A2's standing ended in its past, its removal of A3 out of force: got ({'x': False, 'z': False}, {'p2', 'p3', 'p1'}, [False]), expected ({'x': True, 'z': False}, {'A3', 'A1', 'p2', 'p3', 'p1'}, [False])
+== check_resignation: exit 1; 5 difference lines; RESULT: 5 problems: 19 cases, 304 sets of rows over two rooms (member, holder), 6 properties and, in the member room, roster_is_wrap and seats_dissolved; 5 of 6
+   member room, case a resigns; an admission that does not cite it is still counted over a: got ({'b', 'c'}, False, {'v1': {'b', 'a', 'c'}})
+   member room, case an admission citing a's resignation is counted over b and c: got ({'b', 'c'}, False, {'v1a': {'b', 'c'}})
+   member room, case the citation one row late: v1 counts a, v2a on it does not: got ({'b', 'c'}, False, {'v1': {'b', 'a', 'c'}, 'v2a': set()})
+   member room, case case 69: d seated on two tips by different acceptances: got ({'b', 'a', 'c'}, False, {})
+   member room: plant leaving_unread not caught
+== check_room_keys: exit 1; 57 difference lines; RESULT: 57 problems: 60 cases, 0 OPEN, 7819 arrival orders, 19 of 19 planted breaks caught
+   case private: the room's count removes q, and an admission of the same room key with the removal in its past concludes nothing: got ({'xq': False, 'aq2': False}, {'m1', 'm4', 'm3', 'm2'}, [False]), expected ({'xq': True, 'aq2': False}, {'m4', 'm2', 'AG', 'm1', 'm3'}, [False])
+   case private: q returns under a new room key by a new admission: seated: got ({'aq2': False}, {'m1', 'm4', 'm3', 'm2'}, [False]), expected ({'aq2': True}, {'m4', 'm2', 'AG', 'q2', 'm1', 'm3'}, [True])
+   case public: the same re-admission of the same key stands as it runs: got ({'xq': False, 'aq2': False}, {'m1', 'm4', 'm3', 'm2'}, [False]), expected ({'xq': True, 'aq2': True}, {'m4', 'm2', 'q', 'AG', 'm1', 'm3'}, [True])
+   case private: an admission of the same key concurrent with the removal is void by the cut, not refused: got ({'xq': False, 'aq2': False}, {'m1', 'm4', 'm3', 'm2'}, [False]), expected ({'xq': True, 'aq2': True}, {'m4', 'm2', 'AG', 'm1', 'm3'}, [False])
+   case private: then a row names both (the removal and the concurrent re-admission): the key stays out: got ({'xq': False, 'aq2': False, 'h': False}, {'m1', 'm4', 'm3', 'm2'}, [False]), expected ({'xq': True, 'aq2': True, 'h': True}, {'m4', 'm2', 'AG', 'm1', 'm3'}, [False])
+   case private: and a later admission of the key naming that row concludes nothing: got ({'aq2': False, 'aq3': False}, {'m1', 'm4', 'm3', 'm2'}, [False]), expected ({'aq2': True, 'aq3': False}, {'m4', 'm2', 'AG', 'm1', 'm3'}, [False])
+   case private: the room's count removes the agent's key; its admission again concludes nothing: got ({'xa': False, 'ag2': False}, {'m1', 'm4', 'm3', 'm2'}, [False]), expected ({'xa': True, 'ag2': False}, {'m4', 'm2', 'q', 'm1', 'm3'}, [False])
+   case public: the same admission of the agent's key again stands: got ({'ag2': False}, {'m1', 'm4', 'm3', 'm2'}, []), expected ({'ag2': True}, {'m4', 'm2', 'q', 'AG', 'm1', 'm3'}, [])
+   case private: a counted unseat of a seat the key never held ends nothing, and is no end the admission reads: got ({'az': False}, {'m1', 'm4', 'm3', 'm2'}, []), expected ({'az': True}, {'m4', 'm2', 'q', 'AG', 'm1', 'z', 'm3'}, [])
+   case private: q resigns (it withdraws the offer that seats it); an admission of the same key after it concludes nothing: got ({'wq': False, 'aq2': False}, {'m1', 'm4', 'm3', 'm2'}, [False]), expected ({'wq': True, 'aq2': False}, {'m4', 'm2', 'AG', 'm1', 'm3'}, [False])
+   case public: the same admission after a resignation stands: got ({'aq2': False}, {'m1', 'm4', 'm3', 'm2'}, []), expected ({'aq2': True}, {'m4', 'm2', 'q', 'AG', 'm1', 'm3'}, [])
+   case private: q accepts its admission by its own row and withdraws that acceptance; accepting the same offer again concludes nothing: got ({'acq': False, 'wa': False, 'acq2': False}, {'m1', 'm4', 'm3', 'm2'}, [False]), expected ({'acq': True, 'wa': True, 'acq2': False}, {'m1', 'm4', 'm3', 'm2'}, [Fa
+   case public: the same offer accepted again concludes and seats nothing: q's withdrawal of its acceptance ends its stay in that scope, and the offer is in that end's past (derived from CC 3.1.3.2 on #224: an end is of the stay, not of a row): got ({'acq2': False}, {'m1', 'm4', 'm3', 'm2'}, [False]), 
+   case public: a new admission after it seats q again: got ({'aq2': False}, {'m1', 'm4', 'm3', 'm2'}, [False]), expected ({'aq2': True}, {'m4', 'm2', 'q', 'm1', 'm3'}, [True])
+   case private: a founder ends its stay (withdraws the founding row naming no seat); its admission again concludes nothing: got ({'w4': True, 'a4': False}, {'m1', 'm3', 'm2'}, [False, False]), expected ({'w4': True, 'a4': False}, {'m2', 'q', 'AG', 'm1', 'm3'}, [False, False])
+   case private: the agent's key resigns; its admission again concludes nothing: got ({'ag2': False}, {'m1', 'm4', 'm3', 'm2'}, []), expected ({'ag2': False}, {'m4', 'm2', 'q', 'm1', 'm3'}, [])
+   case private: a founder lays down `moderate` and the holders confer it again: a duty seat is no room key's seat in the room, and the conferral stands: got ({'cm': False}, {'m1', 'm4', 'm3', 'm2'}, [False]), expected ({'cm': True}, {'m4', 'm2', 'q', 'AG', 'm1', 'm3'}, [True])
+   case private: a moderator removes the agent's key alone and the members lift it: the re-seating restores the same key and is no new seating: got ({'x': False, 'rs': False}, {'m1', 'm4', 'm3', 'm2'}, [False]), expected ({'x': True, 'rs': True}, {'m4', 'm2', 'q', 'AG', 'm1', 'm3'}, [True])
+   case private: the lone removal goes out of force (its remover lays down `moderate`, no receipt): the key is seated with no row: got ({'x': False}, {'m1', 'm4', 'm3', 'm2'}, []), expected ({'x': True}, {'m4', 'm2', 'q', 'AG', 'm1', 'm3'}, [])
+   case private: a moderator's lone removal in force and not lifted, then the room's count admits the same agent's key again: it seats (a lone removal is no counted end and bars nothing; ruled on #224): got ({'x': False, 'ag2': False}, {'m1', 'm4', 'm3', 'm2'}, [False]), expected ({'x': True, 'ag2': Tr
+   case private: a lift of a counted removal is no lift and seats nothing: got ({'xa': False, 'rs': False}, {'m1', 'm4', 'm3', 'm2'}, []), expected ({'xa': True, 'rs': False}, {'m4', 'm2', 'q', 'm1', 'm3'}, [])
+   case private: q resigns beside a re-admission of the same key (neither names the other): both conclude, and q's signature on the re-admission is concurrent with its own end, so the re-admission lacks its consent and seats nobody: got ({'wq': False, 'aq2': False}, {'m1', 'm4', 'm3', 'm2'}, [False]), 
+   case private: then a row names both: q stays out: got ({'h': False}, {'m1', 'm4', 'm3', 'm2'}, [False]), expected ({'h': True}, {'m4', 'm2', 'AG', 'm1', 'm3'}, [False])
+   case private: and a later admission naming that row concludes nothing: got ({'aq3': False}, {'m1', 'm4', 'm3', 'm2'}, [False]), expected ({'aq3': False}, {'m4', 'm2', 'AG', 'm1', 'm3'}, [False])
+   case private: q withdraws its acceptance beside a second acceptance of the same offer: the second concludes and seats nobody (omitting its own withdrawal does not dodge the end): got ({'wa': False, 'acq2': False}, {'m1', 'm4', 'm3', 'm2'}, [False]), expected ({'wa': True, 'acq2': True}, {'m1', 'm4',
+   case public: the same race: the rule is every room's, and q is out: got ({'wq': False, 'aq2': False}, {'m1', 'm4', 'm3', 'm2'}, [False]), expected ({'wq': True, 'aq2': True}, {'m4', 'm2', 'AG', 'm1', 'm3'}, [False])
+   case public: and after a row naming both, a later admission of q seats it (no finality in a public room): got ({'aq3': False}, {'m1', 'm4', 'm3', 'm2'}, [False]), expected ({'aq3': True}, {'m4', 'm2', 'q', 'AG', 'm1', 'm3'}, [True])
+   case private: another key's admission concurrent with q's resignation is untouched: it seats: got ({'az': False}, {'m1', 'm4', 'm3', 'm2'}, [False]), expected ({'az': True}, {'m4', 'm2', 'AG', 'm1', 'z', 'm3'}, [True])
+   case private: the end is of one seat: q's resignation of its member seat leaves its own concurrent consent to a seat in another roster scope (an agent's seat) a voice, and that seat stands: got ({'ax': False}, {'m1', 'm4', 'm3', 'm2'}, [False, False]), expected ({'ax': True}, {'m4', 'm2', 'q', 'AG',
+   case private: q's acceptance of a duty conferral concurrent with its resignation: the duty is no roster seat, and it waits on a member seat q no longer holds: got ({'cq': False}, {'m1', 'm4', 'm3', 'm2'}, [False]), expected ({'cq': True}, {'m4', 'm2', 'AG', 'm1', 'm3'}, [False])
+   case F1: the room's count removes q's member seat; an admission of q as an agent concludes nothing (a room key is one presence in one room): got ({'ra': False}, {'m1', 'm4', 'm3', 'm2'}, [False]), expected ({'ra': False}, {'m4', 'm2', 'AG', 'm1', 'm3'}, [False])
+   case F1: the room's count removes the agent's key; an admission of it as a member concludes nothing: got ({'am': False}, {'m1', 'm4', 'm3', 'm2'}, [False]), expected ({'am': False}, {'m4', 'm2', 'q', 'm1', 'm3'}, [False])
+   case F1: the agent's key resigns its agent seat; an admission of it as a member concludes nothing: got ({'am': False}, {'m1', 'm4', 'm3', 'm2'}, [False]), expected ({'am': False}, {'m4', 'm2', 'q', 'm1', 'm3'}, [False])
+   case F2: after the room's count removes q, a counted admission of q as `founder` concludes nothing (finality reads a scope that holds `member` as a roster seat; the binding gives a founder over a community no act as well): got ({'of': False}, {'m1', 'm4', 'm3', 'm2'}, [False]), expected ({'of': Fals
+   case F4: q's standing acceptance before its resignation is a consent its own end ends: a re-admission concurrent with the resignation that names it seats nobody (private): got ({'sa': True, 'wq': False, 'ra': False}, {'m1', 'm4', 'm3', 'm2'}, [False]), expected ({'sa': True, 'wq': True, 'ra': True},
+   case F4: the same in a public room: nobody: got ({'ra': False}, {'m1', 'm4', 'm3', 'm2'}, [False]), expected ({'ra': True}, {'m4', 'm2', 'AG', 'm1', 'm3'}, [False])
+   case RK1: an admission waiving q's consent (`consent` `one`) concurrent with its resignation seats nobody: a roster seat over a community needs the key's own consent under every protocol (since the binding no flag waives an acceptance: the offer concludes as an offer and waits on q's acceptance, whi
+   case F5: z declines (withdraws an offer it never accepted): no end of a stay; a later admission seats it: got ({'wz': False, 'oz2': False}, {'m1', 'm4', 'm3', 'm2'}, [False]), expected ({'wz': True, 'oz2': True}, {'m4', 'm2', 'q', 'AG', 'm1', 'z', 'm3'}, [True])
+   case F5: a listed founding member who did not sign withdraws the founding row: no end of a stay; a counted admission seats it: got ({'wu': True, 'au': False}, {'m1', 'm4', 'm3', 'm2'}, [False]), expected ({'wu': True, 'au': True}, {'m4', 'm2', 'm1', 'm3', 'u'}, [True])
+   case RK2: a member's own row (`self`) admitting a fresh key concludes nothing: a roster seat over a community is placed by a counted row, the founding record or the key's own end: got ({'om': False}, {'m1', 'm4', 'm3', 'm2'}, [False]), expected ({'om': False}, {'m4', 'm2', 'q', 'AG', 'm1', 'm3'}, [F
+   case RK2: a room of one grows by its member's counted proposal and the newcomer's acceptance (its cosignature): got ({'a7': False}, {'f'}, [False]), expected ({'a7': True}, {'f', 'q'}, [True])
+   case R-a: a counted admission naming two keys, one of whose stays has ended, concludes nothing for either (private): got ({'ab': False}, {'m1', 'm4', 'm3', 'm2'}, [False, False]), expected ({'ab': False}, {'m4', 'm2', 'AG', 'm1', 'm3'}, [False, False])
+   case N1: m4 withdraws its standing acceptance that no offer used; an outsider's offer naming it, which concludes nothing, does not make that a resignation: m4 keeps its seats (private): got ({'w': True, 'xo': False}, {'m1', 'm4', 'm3', 'm2'}, [True, True]), expected ({'w': True, 'xo': False}, {'m4',
+   case N1: the same in a public room: got ({'xo': False}, {'m1', 'm4', 'm3', 'm2'}, [True, True]), expected ({'xo': False}, {'m4', 'm2', 'q', 'AG', 'm1', 'm3'}, [True, True])
+   case N2: z declines an offer, then accepts it afterwards (it seats nothing): the decline is still no end, and a later admission seats z (private): got ({'wz': False, 'oz2': False}, {'m1', 'm4', 'm3', 'm2'}, [False]), expected ({'wz': True, 'oz2': True}, {'m4', 'm2', 'q', 'AG', 'm1', 'z', 'm3'}, [Tru
+   case room of two: the founder alone cannot remove the other (a count needs two voices, and the removed member is a voice; the old one-key route is gone, RK2), the same edge as no lift in a room of two: got ({'a7': False, 'x7': False}, {'f'}, [False]), expected ({'a7': True, 'x7': False}, {'f', 'q'},
+   case R-a: the same batch with no ended key seats both: got ({'ab': False}, {'m1', 'm4', 'm3', 'm2'}, [False]), expected ({'ab': True}, {'m4', 'm2', 'q', 'AG', 'm1', 'y', 'z', 'm3'}, [True])
+   case a second seat row of a room key already seated is a second basis for the same seat: it concludes, and the key is one key and one voice: got ({'aq2': False}, {'m1', 'm4', 'm3', 'm2'}, [False]), expected ({'aq2': True}, {'m4', 'm2', 'q', 'AG', 'm1', 'm3'}, [True])
+   case two seat rows, one resignation (q withdraws the first, with both in its past): q is out; the end is of its stay in that scope, not of a row: got ({'aq2': False, 'wq': False}, {'m1', 'm4', 'm3', 'm2'}, [False]), expected ({'aq2': True, 'wq': True}, {'m4', 'm2', 'AG', 'm1', 'm3'}, [False])
+   case two seat rows, one counted removal with both in its past: q is out (the cut reaches every offer on the slot): got ({'xq': False}, {'m1', 'm4', 'm3', 'm2'}, [False]), expected ({'xq': True}, {'m4', 'm2', 'AG', 'm1', 'm3'}, [False])
+   case public: two seat rows, one resignation, then a re-admission naming it seats q again: got ({'aq3': False}, {'m1', 'm4', 'm3', 'm2'}, [False]), expected ({'aq3': True}, {'m4', 'm2', 'q', 'AG', 'm1', 'm3'}, [True])
+   case private: the same re-admission is refused (membership_room_key_ended): got ({'aq3': False}, {'m1', 'm4', 'm3', 'm2'}, [False]), expected ({'aq3': False}, {'m4', 'm2', 'AG', 'm1', 'm3'}, [False])
+   case private: q resigns with an invitation in its end's past and then accepts it: the acceptance completes nothing (bound (3)); a count of three at the invitation naming it is three of four: got ({'wq': False, 'az': False}, {'m1', 'm4', 'm3', 'm2'}, [False]), expected ({'wq': True, 'az': True}, {'m4
+   case public: the same: the end ended the invitation, which was in its past (bound (2)): got ({'wq': False, 'az': False}, {'m1', 'm4', 'm3', 'm2'}, [False]), expected ({'wq': True, 'az': True}, {'m4', 'm2', 'AG', 'm1', 'z', 'm3'}, [False])
+   case two admissions of one person at once, under two room keys: both seat. No rule of standing reads a binding, so the kernel cannot tell them from two persons (a residual: the collapse is the caller's): got ({'ak1': False, 'ak2': False}, {'m1', 'm4', 'm3', 'm2'}, [False, False]), expected ({'ak1': 
+   case each is a voice in the room's count: a removal signed by two members and both keys is met (4 of 7, the room's majority): got ({'xq': False}, {'m1', 'm4', 'm3', 'm2'}, []), expected ({'xq': True}, {'AG', 'm4', 'm2', 'k1', 'k2', 'm1', 'm3'}, [])
+   case and without the second key's signature it is not (3 of 7): got ({'xq': False}, {'m1', 'm4', 'm3', 'm2'}, []), expected ({'xq': False}, {'m4', 'm2', 'q', 'AG', 'm1', 'k1', 'k2', 'm3'}, [])
+== check_roomkey: exit 1; 0 difference lines; 
+== check_roster_change: exit 1; 19 difference lines; RESULT: FAIL: 23 cases, 152 sets of rows, 3 properties; 3 of 3 planted breaks caught
+   case: a counted admission carrying the joiner's consent: v1 got None
+   case: an admission at an admission, citing a resignation: v1 got None
+   case: an admission at an admission, citing a resignation: v2a got None
+   case: two consents: the offer seats nobody, the acceptance completes the seat: v1 got None
+   case: two consents: the offer seats nobody, the acceptance completes the seat: acc1 got None
+   case: an offer not yet accepted seats nobody: v1 got None
+   case: a resignation naming one tip ends the stay at every tip (case 69): acc1 got None
+   case: a resignation naming one tip ends the stay at every tip (case 69): acc2 got None
+   case: a resignation naming one tip ends the stay at every tip (case 69): w1 got None
+   case: a removal and a re-admission at it: each reported: v3 got None
+   case: a removal on one tip, read by a reader with no row: reported: x2 got None
+   case: the same removal void for reader R1 (behind its line): not reported: x2 got None
+   case: the same removal void for reader R1 (behind its line): not reported: x1 got None
+   case: the same removal void for reader R1 (behind its line): not reported: y1 got None
+   case: the merge states the roster outright: for R1 it seats L and unseats E: m got None
+   case: a member's own end on the other tip, void for R1: the merge seats J and L and unseats D: m got None
+   case: a cheap tip's removals; H is seated in the fold before the merge, which changes nothing: cr got None
+   case: a cheap tip's removals; H is seated in the fold before the merge, which changes nothing: cr2 got None
+   case: a cheap tip's removals; H is seated in the fold before the merge, which changes nothing: mc got None
+== check_roster_merge: exit 1; 26 difference lines; RESULT: 34 problems: 41 cases, 5 of 13 planted breaks caught
+   the halves met: R1 reads its own side (x2 void for it): got ({}, {'C', 'A', 'B'}, None, set())
+   the merge naming y1 and y2, signed by all, stating the fixed roster: concludes: got ({'m': False}, {'C', 'A', 'B'}, {'moderate': {'A'}}, None)
+   after it R1 reads one roster, and x2 stays void for it (nothing revived): got ({'m': False}, {'C', 'A', 'B'}, {'moderate': {'A'}}, set())
+   and R2 reads the same roster: got ({'m': False}, {'C', 'A', 'B'}, {'moderate': {'A'}}, set())
+   later changes name it: an admission of Z at m, by nine of the eleven, concludes for R1 and R2 alike: got ({'az': False}, {'C', 'A', 'B'}, None, None)
+   one side's merge (A B C D H K) is refused: on y2 it is four of nine, short of the room's majority: got ({'m2': False}, {'C', 'A', 'B'}, None, None)
+   a side that will not sign: the room stays two rooms for the two reader sets, and each side acts on its own line (side 1 admits Z at y1): got ({'m2': False, 'z': False}, {'C', 'A', 'B'}, None, None)
+   the same read by R2: Z is not on its line: got ({'z': False}, {'C', 'A', 'B'}, None, None)
+   the content is fixed: a merge dropping L (never removed) concludes nothing: got ({'m': False}, {'C', 'A', 'B'}, None, None)
+   nor one adding Z: got ({'m': False}, {'C', 'A', 'B'}, None, None)
+   a cheap tip that removed A and B (C..F at aG) is not mergeable without the honest tip's count: C..F alone are four of x1's eight. A reader with no row folds the two tips: x1's admission of H, by A..E, is three (C, D, E) of the five members common to both, a majority of the room's protocol, so H is s
+   with x1's count too (A B C D E F G H sign; A and B, removed on cr2, are voices on x1 only): it concludes, and the removed stay removed: got ({'mc': False}, {'C', 'A', 'B'}, None, None)
+   a member's own end on one tip: D left on side 2 (its end in y2's line); the merge's fixed roster drops D (the room key's end is final): got ({'m': False}, {'C', 'A', 'B'}, None, None)
+   a removal on one tip, void for a reader on the other: side 2 removes E; for R1 (at y1) E stays: got ({}, {'C', 'A', 'B'}, None, None)
+   the merge states the roster outright: E, removed on y2, is out for R1 too (the merge ends the seat its line kept): got ({'m': False}, {'C', 'A', 'B'}, {'moderate': {'A'}}, None)
+   a member need not sign the merge: L's seat is its own consent on y2 (all but L sign): got ({'m': False}, {'C', 'A', 'B'}, {'moderate': {'A'}}, None)
+   three tips: a merge of x1, x2 and x3, counted on each, states the union: got ({'m3': False}, {'C', 'A', 'B'}, {'moderate': {'A'}}, None)
+   MG4: the self-forked tip f1 (A..D, who signed aF and aG, remove E at aE) and f2 built on it: both conclude, and both are void for the reader (S'' over what it holds): E stays, Z is not seated: got ({'x1': False, 'f1': False, 'f2': False}, {'C', 'A', 'B'}, None, None)
+   MG5: a merge naming the void tip f2 concludes nothing (f2 is S''-void over the merge row's own past, which holds both tips), even stating E: got ({'m': False}, {'C', 'A', 'B'}, None, None)
+   MG6: and one dropping E (the void removal enacted) concludes nothing: E stays, Z is not seated: got ({'m': False}, {'C', 'A', 'B'}, None, None)
+   N5: a duty conferred on one tip stands after the merge: A confers moderate on B at y1 (d1), and the merge of d1 and y2 states only members: got ({'d1': False, 'm': False}, {'C', 'A', 'B'}, {'moderate': {'A'}}, None)
+   N5: a duty laid down on one tip is out after the merge: A lays moderate down on side 2, after y2: got ({'ld': True, 'm': False}, {'C', 'A', 'B'}, {'moderate': set()}, None)
+   N5: a duty on a member the merge drops falls with its member seat: A confers moderate on E at x1's side (d1), side 2 removes E; the merge states E out, and E holds nothing: got ({'m': False}, {'C', 'A', 'B'}, {'moderate': {'A'}}, None)
+   under the room's protocol: A B C D E H K are five of y2's nine, a majority: the merge concludes (two thirds, six, would refuse it): got ({'m2': False}, {'C', 'A', 'B'}, {'moderate': {'A'}}, None)
+   and a cheap faction that is a majority of the honest tip's members merges on its own: C..G, five of x1's eight; the removed stay removed: got ({'mc': False}, {'C', 'A', 'B'}, None, None)
+   three tips, a majority on each: A B C D H J N are five of x1's, x2's and x3's eight: got ({'m3': False}, {'C', 'A', 'B'}, {'moderate': {'A'}}, None)
+== check_rosters: exit 1; 0 difference lines; 
+== check_route_row: unmoved
+== check_time: unmoved
+== check_trust_rows: exit 1; 53 difference lines; RESULT: 3 problems: 182 cases (each in up to 24 arrival orders), 16 seat cases, 9 refusal cases, 50 of 50 planted breaks caught
+     plant edge_any_signer          caught by 17 cases, first: an edge another key signs for the reader is not the reader's: got [(True, None)], expected (False, 'authority_not_reached')
+     plant roster_unread            caught by 5 cases, first: (a) a live key of the reader's roster signs the reader's edge: got [(False, 'authority_not_reached')], expected (True, None)
+     plant duty_unread              caught by 12 cases, first: (a) a member who holds no duty is not either: got [(True, None)], expected (False, 'authority_not_reached')
+     plant lock_unread              caught by 7 cases, first: (b) and its members' quorum issues no licence of its own: got [(True, None)], expected (False, 'licensure_authority_locked')
+     plant quorum_fixed_majority    caught by 7 cases, first: (a) under a declared unanimous protocol two of three officers sign no edge: got [(True, None)], expected (False, 'authority_not_reached')
+     plant roster_issuer_unread     caught by 5 cases, first: (b) a live key of the person's roster is the person: got [(False, 'licensure_delegator_not_authority')], expected (True, None)
+     plant license_seat_unread      caught by 57 cases, first: (b) a license seat conferred before the lock: its holder keeps issuing within the seat's term: got [(False, 'licensure_delegator_not_authority')], expected (True, None)
+     plant term_unread              caught by 5 cases, first: (b) and not after the term ends: got [(True, None)], expected (False, 'licensure_delegator_not_authority')
+     plant affiliation_edge_duty_count caught by 4 cases, first: (a) under a declared unanimous protocol two of three officers sign no edge: got [(True, None)], expected (False, 'authority_not_reached')
+     plant dissolved_edges_kept     caught by 4 cases, first: (d) a dissolved authority's own edges end with its record: no hop through it: got [(True, None)], expected (False, 'authority_not_reached')
+     plant lapsed_unread            caught by 7 cases, first: (b) an affiliation with no officer is dissolved: its members' licence has no standing over its own past: got [(False, 'licence_class_not_trusted')], expected (False, 'licensure_delegator_not_authority')
+     plant lapsed_class_unread      caught by 4 cases, first: (d) a dissolved authority's licence of a class its record did not declare at issuance never stood: got [(False, 'lapsed')], expected (False, 'licence_class_not_trusted')
+     plant pending_unread           caught by 15 cases, first: (a) a community's onward edge, two of its two duty holders: got [(False, 'authority_not_reached')], expected (True, None)
+     plant edge_countersign_unread  caught by 8 cases, first: item 8: a one-officer affiliation's edge by its officer alone is a proposal: not walked: got [(True, None)], expected (False, 'authority_not_reached')
+     plant judged_at_read           caught by 28 cases, first: (a) the roster key's seat not in the edge's past: not the reader's: got [(True, None)], expected (False, 'authority_not_reached')
+     plant bears_unread             caught by 4 cases, first: a delegates_to bearing something else is no edge: got [(True, None)], expected (False, 'authority_not_reached')
+     plant refusal_unread           caught by 8 cases, first: trust_classes an empty list: refused, no edge: got [(True, None)], expected (False, 'authority_not_reached')
+     plant depth_unread             caught by 7 cases, first: (c) a depth below 0 is refused: got [(True, None)], expected (False, 'authority_not_reached')
+     plant depth_absent_refused     caught by 77 cases, first: the reader's own edge to a key authority, its licence signed by it: got [(False, 'authority_not_reached')], expected (True, None)
+     plant withdrawn_unread         caught by 6 cases, first: (d) the reader's own removal of its edge revokes at once: got [(True, None)], expected (False, 'authority_not_reached')
+     plant withdraw_by_anyone       caught by 4 cases, first: (d) a community's edge withdrawn by one duty holder alone stands: got [(False, 'authority_not_reached')], expected (True, None)
+     plant issuer_unread            caught by 65 cases, first: (b) and its members' quorum issues no licence of its own: got [(True, None)], expected (False, 'licensure_authority_locked')
+     plant chain_unread             caught by 58 cases, first: (b) a license seat holder's licence, naming its seat: got [(False, 'licensure_delegator_not_authority')], expected (True, None)
+     plant quorum_unread            caught by 13 cases, first: (b) and its members' quorum issues no licence of its own: got [(False, 'licensure_delegator_not_authority')], expected (False, 'licensure_authority_locked')
+     plant ends_unread              caught by 22 cases, first: (d) a withdrawal concurrent with the issuance holds it out of force: got [(True, None)], expected (False, 'licensure_link_withdrawn')
+     plant cut_unread               caught by 11 cases, first: r73 B1 A and B lay down; their concurrent conferral is cut; X's licence naming both lay-downs: got [(True, None)], expected (False, 'licensure_delegator_not_authority')
+     plant self_seat_ungated        caught by 5 cases, first: r73 O1 dissolved AF: a founder's own officer seat revives nothing: got [(True, None)], expected (False, 'licensure_delegator_not_authority')
+     plant untimed_term_met         caught by 4 cases, first: r73 S3 a term-bearing seat; a licence stating no instant meets no term: got [(True, None)], expected (False, 'licensure_delegator_not_authority')
+     plant instant_unread           caught by 4 cases, first: r73 S5 an instant earlier than a row the licence cites (the seat's offer at 10): got [(False, 'licensure_delegator_not_authority')], expected (False, 'licensure_instant_before_its_past')
+     plant edge_term_unread         caught by 6 cases, first: an edge whose term has ended at the caller's instant (150): got [(True, None)], expected (False, 'authority_not_reached')
+     plant amendment_as_cut         caught by 6 cases, first: r73 P2 and naming only af (concurrent with the amendment): judged under it, its count not met: got [(False, 'licensure_link_withdrawn')], expected (False, 'licensure_delegator_not_authority')
+     plant instant_over_reader      caught by 5 cases, first: r77 N5b the outsider holding the admissions to aG: A and B's quorum licence: got [(True, None)], expected (False, 'licensure_delegator_not_authority')
+     plant scope_unread             caught by 9 cases, first: (b) and its members' quorum issues no licence of its own: got [(False, 'licensure_delegator_not_authority')], expected (False, 'licensure_authority_locked')
+     plant termless_edge_walked     caught by 4 cases, first: r77 K3 an edge stating no term is not walked (every edge carries one): got [(True, None)], expected (False, 'authority_not_reached')
+     plant growth_held_unread       caught by 20 cases, first: r77 N1b an OUTSIDER holding dca, acknowledging nothing: the edge is counted over the grown body: got [(True, None)], expected (False, 'authority_not_reached')
+     plant lone_batch_unread        caught by 10 cases, first: r77 N2 the outsider holding dca: A's concurrent lone duty and license conferrals are one batch, X's licence honoured (the batch ruling's stated residual): got [(False, 'licensure_delegator_not_authority')], expected (True, None)
+     plant lone_batch_duty_only     caught by 7 cases, first: r77 N2 the outsider holding dca: A's concurrent lone duty and license conferrals are one batch, X's licence honoured (the batch ruling's stated residual): got [(False, 'licensure_delegator_not_authority')], expected (True, None)
+     plant end_scope_keyed          caught by 7 cases, first: r77 N5b the outsider holding the admissions to aG: A and B's quorum licence: got [(True, None)], expected (False, 'licensure_delegator_not_authority')
+     plant still_holds_end_past     caught by 5 cases, first: r77 N5b the outsider holding the admissions to aG: A and B's quorum licence: got [(True, None)], expected (False, 'licensure_delegator_not_authority')
+     plant one_end_at_a_time        caught by 5 cases, first: r77 N5b the outsider holding the admissions to aG: A and B's quorum licence: got [(True, None)], expected (False, 'licensure_delegator_not_authority')
+     plant growth_ends_read         caught by 5 cases, first: r77 N5b the outsider holding the admissions to aG: A and B's quorum licence: got [(True, None)], expected (False, 'licensure_delegator_not_authority')
+     plant counted_recount_unread   caught by 20 cases, first: r77 N5b the outsider holding the admissions to aG: A and B's quorum licence: got [(True, None)], expected (False, 'licensure_delegator_not_authority')
+     plant behind_grows             caught by 9 cases, first: r77 N5b the outsider holding the admissions to aG: A and B's quorum licence: got [(True, None)], expected (False, 'licensure_delegator_not_authority')
+     plant growth_ends_unread       caught by 5 cases, first: r77 N5b the outsider holding the admissions to aG: A and B's quorum licence: got [(True, None)], expected (False, 'licensure_delegator_not_authority')
+     plant ahead_unread             caught by 7 cases, first: r77 N5b the outsider holding the admissions to aG: A and B's quorum licence: got [(True, None)], expected (False, 'licensure_delegator_not_authority')
+     plant stale_line_ahead         caught by 4 cases, first: r77 N5b the outsider holding the admissions to aG: A and B's quorum licence: got [(True, None)], expected (False, 'licensure_delegator_not_authority')
+     plant reader_void_unread       caught by 5 cases, first: r77 N5b the outsider holding the admissions to aG: A and B's quorum licence: got [(True, None)], expected (False, 'licensure_delegator_not_authority')
+     plant ahead_changes_only       caught by 5 cases, first: r77 N5b the outsider holding the admissions to aG: A and B's quorum licence: got [(True, None)], expected (False, 'licensure_delegator_not_authority')
+     plant end_cuts_counted_row     caught by 5 cases, first: r77 N5b the outsider holding the admissions to aG: A and B's quorum licence: got [(True, None)], expected (False, 'licensure_delegator_not_authority')
+     plant own_licence_uncountersigned caught by 5 cases, first: r77 N5b the outsider holding the admissions to aG: A and B's quorum licence: got [(True, None)], expected (False, 'licensure_delegator_not_authority')
+   r77 N5b the outsider holding the admissions to aG: A and B's quorum licence: got [(True, None)], expected (False, 'licensure_delegator_not_authority')
+   r77 N5b a grown community: A and B's quorum licence naming only g, behind the line (it took up aG): got [(True, None)], expected (False, 'licensure_delegator_not_authority')
+   r77 N5 and naming aG: two of seven, not its quorum: got [(True, None)], expected (False, 'licensure_delegator_not_authority')
+== check_window_rows: exit 1; 0 difference lines; RESULT: 14 problems: 29 rows of the adversary table name CIRISConstitution#221 (29 with a property, 0 OPEN), 4142 arrival orders, 11 of 11 planted breaks caught

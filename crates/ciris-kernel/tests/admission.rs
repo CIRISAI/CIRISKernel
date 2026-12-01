@@ -1,0 +1,86 @@
+//! Admission of a member (CC 3.1.3.2 Admission (1) to (5)), the owner a person (CC 3.2 "Who owns a key"), a
+//! resignation's target (the ruling that it names none) and the rivals of two first key records of one genesis key,
+//! replayed from `models/causal_kernel/check_admission.py` (fixture `admission.json`): each case's rows, which conclude
+//! under [`seat_rule`], the keys the room holds afterwards ([`Seats::holders`]), the door's answer for each acceptance
+//! ([`widening_enabled`], the text's tokens), and the reference by id to two first key records ([`group_of`]).
+
+mod common;
+use ciris_kernel::layers::{conclude, kept};
+use ciris_kernel::seat::{group_of, seat_rule, widening_enabled, Obj, Rivals, Seats};
+use common::{fixture, law_of, report, rows_with_refs, sorted_ids, DictCut, J};
+use std::collections::BTreeMap;
+
+fn refs_of(c: &J) -> BTreeMap<String, String> {
+    c.at("refs").obj().iter().map(|(k, v)| (k.clone(), v.s().to_string())).collect()
+}
+
+#[test]
+fn admission_replay() {
+    let fx = fixture("admission.json");
+    let law = law_of(fixture("seat.json").at("law"));
+    let room = Obj::Row("g".to_string());
+    let (mut cases, mut bad) = (0, 0);
+    for c in fx.at("cases").arr() {
+        let name = c.at("name").s();
+        let rows = rows_with_refs(c.at("rows").arr(), &refs_of(c));
+        let cc = conclude(kept(&rows, |_| true), |p| seat_rule(p, &law, &DictCut, &|_| true), None);
+        let mut cmp = |ok: bool, what: String| {
+            cases += 1;
+            if !ok {
+                bad += 1;
+                eprintln!("{name}: {what}");
+            }
+        };
+        for (i, w) in c.at("c").arr().iter().enumerate() {
+            cmp(cc.concluded(i) == w.b(), format!("concluded {}", cc.g.row(i).id));
+        }
+        // the row the case is about, its last, answers as the text says
+        let last = c.at("c").arr().len() - 1;
+        cmp(cc.concluded(last) == c.at("want").b(), format!("the case's row concludes {}", cc.concluded(last)));
+        if c.at("kind").s() != "owner" {
+            let held = sorted_ids(&Seats::new(&cc, &law, &DictCut, None).holders("member", &room, None));
+            cmp(held == c.at("members").strs(), format!("members {held:?}"));
+        }
+    }
+    // the door: an acceptance that could admit its key, with the text's tokens
+    for d in fx.at("door").arr() {
+        let name = d.at("case").s();
+        let case = fx.at("cases").arr().iter().find(|c| c.at("name").s() == name).expect("the door's case");
+        let rows = rows_with_refs(case.at("rows").arr(), &refs_of(case));
+        let cc = conclude(kept(&rows, |_| true), |p| seat_rule(p, &law, &DictCut, &|_| true), None);
+        let (acceptance, signer) = (d.at("acceptance").s().to_string(), d.at("signer").s().to_string());
+        let got = widening_enabled(&cc, &law, &DictCut, &acceptance, &signer).err().map(|r| r.token().to_string());
+        cases += 1;
+        if got != d.at("refusal").opt_s() {
+            bad += 1;
+            eprintln!("{name}: door {} answers {got:?}", d.at("acceptance").s());
+        }
+    }
+    // two concurrent first key records of one genesis key: rivals, never a pick (P12(a))
+    for c in fx.at("rivals").arr() {
+        let name = c.at("name").s();
+        let rows = rows_with_refs(c.at("rows").arr(), &refs_of(c));
+        let cc = conclude(kept(&rows, |_| true), |p| seat_rule(p, &law, &DictCut, &|_| true), None);
+        for (i, w) in c.at("c").arr().iter().enumerate() {
+            cases += 1;
+            if cc.concluded(i) != w.b() {
+                bad += 1;
+                eprintln!("{name}: concluded {}", cc.g.row(i).id);
+            }
+        }
+        let got = group_of(rows.iter(), &c.at("id").s().to_string());
+        let want_rivals = c.at("rivals");
+        cases += 1;
+        let ok = match got {
+            Err(Rivals(ids)) => !want_rivals.is_null() && ids == want_rivals.strs(),
+            Ok(Some(Obj::Row(id))) => want_rivals.is_null() && Some(id) == c.at("group").opt_s(),
+            _ => false,
+        };
+        if !ok {
+            bad += 1;
+            eprintln!("{name}: the reference by id answers wrongly");
+        }
+    }
+    report("admission, the owner a person, a resignation's target, two key records (check_admission.py)", cases, bad);
+    assert_eq!(bad, 0);
+}
