@@ -87,6 +87,7 @@ PLANTS = [
     ("pair_not_final", "genesis_pair_never_again"),    # the genesis pair re-established by a later binding
     ("own_pair_final", "own_pair_revocation_not_final"),   # the key's own pair revocation is final
     ("pair_blanket", "genesis_pair_later_add_under_another_identity"),   # the pair's eviction ends X's later seat
+    ("rebind_must_bind", "pinned_rebind"),             # a re-bind is read as a binding of the key (it is none)
 ]
 
 
@@ -269,7 +270,8 @@ def main():
     if os.path.exists(FIXTURE):
         fx = json.load(open(FIXTURE, encoding="utf-8"))
         for c in fx["cases"]:
-            got = RR.enc_answer(RR.answer(c["rows"], key=c["key"], key_state=c["key_state"], pinned=c["pinned"]))
+            got = RR.enc_answer(RR.answer(c["rows"], key=c["key"], key_state=c["key_state"], pinned=c["pinned"],
+                                              pin_kind=c.get("pin_kind", "cited")))
             if got != c["answer"]:
                 problems.append("fixture %s: %s, reference %s" % (c["name"], c["answer"], got))
     else:

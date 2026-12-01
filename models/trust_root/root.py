@@ -284,8 +284,13 @@ class Root:
         out = set()
         for k, iat in b["stmts"]:
             if iat != b["iat"] and "iat_unread" not in MUT: continue            # Invalid on its own
+            # the first bundle's count stands against any bound (CC 2.6.1.11; MUTATION first_bound_read). The
+            # effective bound is the MINIMUM across a key's revocations (CC 2.4.1.1): the statement counts only
+            # on a bundle at or before every bound (MUTATION bound_any: before any one of them)
             bounds = [r["bound"] for r in self.revokes if r["key"] == k and r["bound"] is not None]
-            if bounds and "bound_unread" not in MUT and not any(b["id"] in self.line(x) for x in bounds if x in self.by):
+            within = lambda x: x in self.by and b["id"] in self.line(x)
+            ok = any(within(x) for x in bounds) if "bound_any" in MUT else all(within(x) for x in bounds)
+            if bounds and (b["prev"] or "first_bound_read" in MUT) and "bound_unread" not in MUT and not ok:
                 continue                                                          # after the bound
             out.add(k)
         return frozenset(out)
@@ -1233,3 +1238,77 @@ class Root:
         if g["duty"] not in self.scope_in_force(rd) and "grant_scope_unread" not in MUT:
             return (False, "grant_scope_not_in_force")
         return (True, None)
+
+    # ---- a seat's pinned binding: the canonical re-bind (0.6, persist P9; Q18 to Q20 ruled 2026-11-30) -------
+    def rebind_counts(self, head, signers, rd):
+        """(True|False, reason): a `transport:canonical_rebind` COUNTS (CC 3.1.1 registry row: "counted at a strict
+        majority of the holders of the bundle in force, over refs.head naming that bundle") at the head it names
+        (Q18, derived: an act counts at the head it names, CC 2.2): `head` is a valid bundle on the reader's line (a
+        head in force or in the past of every head in force), and `signers` are a strict majority of that bundle's
+        holders (grant_row's own count; MUTATION rebind_any_line: a bundle off the reader's line counts). Not
+        required: that `head` is the bundle in force; a later bundle that names no new keys for the seat leaves it
+        standing (rebind_stands)."""
+        hs = self.heads(rd)
+        if hs is None: return (False, "genesis_bundle_not_anchored")
+        if head not in self.valid(): return (False, "rebind_bundle_void")
+        if "rebind_any_line" not in MUT and not all(head == h or head in self.past(h) for h in hs):
+            return (False, "rebind_bundle_not_in_line")
+        if not self.majority(signers, self.live(self.fold((head,))[0]), (head,)): return (False, "rebind_count_short")
+        return (True, None)
+
+    def rebind_stands(self, head, seat, rd, renames):
+        """A counted re-bind over `head` stays in force under every later bundle on the reader's line that seats the
+        same node and names no new transit keys for it; a later bundle that names keys for the seat (`renames(id)`,
+        the caller's: the crate sees no transit key) supersedes it (Q18; CC 3.3.6.2). MUTATION rebind_kept_over_keys:
+        a later bundle naming keys leaves it standing; rebind_dropped_by_bundle: any later bundle ends it."""
+        hs = self.heads(rd)
+        later = [x for x in self.valid() if x != head and head in self.past(x)
+                 and any(x == h or x in self.past(h) for h in hs)]
+        for x in sorted(later):
+            if "rebind_dropped_by_bundle" in MUT: return False
+            if seat not in self.by[x]["seats"]: return False
+            if renames(x) and "rebind_kept_over_keys" not in MUT: return False
+        return True
+
+    def pinned(self, rd, seat, cited, rebinds, past, renames=lambda b: False):
+        """The seat's pinned binding for the reader: ("cited", id) the binding the bundle in force cites, or
+        ("rebind", id) the re-bind in force, or ("wait", id) the row to hold first. `rebinds`: (id, head, signers) of
+        the seat's re-binds. `past(a, b)`: row a is in row b's causal past (True|False; raises Need(id) where it cannot
+        tell). `renames(bundle)`: the bundle names transit keys for the seat. A re-bind is IN PLAY where it counted at
+        its head (rebind_counts) and stands (rebind_stands). Among those the newest is the one with every other in its
+        past. Concurrent ones are contested (Q19, derived: CC 2.7.7 rule 2, both count or neither; rule 3, a row
+        naming both decides): what stays in force is what was in force before the pair, an earlier re-bind in play
+        or else the cited binding, whichever was last; a later re-bind naming both decides. MUTATION
+        rebind_contested_least: the least id of a contested pair wins; rebind_contested_cited: the cited binding
+        stands even over an earlier re-bind."""
+        if self.heads(rd) is None:
+            a = rd.get("anchor")
+            return ("wait", a) if a is not None and a not in self.by else ("cited", cited)
+        for _, head, _ in sorted(rebinds):
+            if head not in self.by: return ("wait", head)
+        play = sorted(i for i, head, sg in rebinds
+                      if self.rebind_counts(head, sg, rd)[0] and self.rebind_stands(head, seat, rd, renames))
+        behind = {}
+        try:
+            for a in play:
+                for b in play:
+                    if a != b: behind[(a, b)] = past(a, b)
+        except Need as e:
+            return ("wait", e.id)
+        rest = play
+        while rest:
+            top = [r for r in rest if not any(behind[(r, o)] for o in rest if o != r)]
+            if len(top) == 1: return ("rebind", top[0])
+            if not top: break
+            if "rebind_contested_least" in MUT: return ("rebind", top[0])
+            if "rebind_contested_cited" in MUT: break
+            rest = [r for r in rest if r not in top]
+        return ("cited", cited)
+
+
+class Need(Exception):
+    """The caller's past cannot tell until it holds this row."""
+
+    def __init__(self, id):
+        super().__init__(id)
+        self.id = id

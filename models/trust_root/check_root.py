@@ -125,6 +125,16 @@ CASES = [
      ANC, {"concluded": {"b1": Fa}}),
     ("count", "a statement at the bound still counts: h2 bound at b1, b1 by h1 and h2", [B0, nxt("b1", "b0", H3 + ("h4",), ("h1", "h2"))],
      (RV("h2", bound="b1"),), (), ANC, {"concluded": {"b1": T}}),
+    ("count", "the first bundle's count stands against a bound (CC 2.6.1.11, 'the first bundle's count stands'): h1's "
+              "bound names a bundle not held, b0 still concludes", [B0], (RV("h1", bound="zz"),), (), ANC,
+     {"concluded": {"b0": T}}),
+    ("count", "a key revoked with no bound unmakes no first bundle (CC 2.6.1.11)", [B0], (RV("h1"),), (), ANC,
+     {"concluded": {"b0": T}}),
+    ("count", "the effective bound is the minimum across a key's revocations (CC 2.4.1.1 revoked_after): h4 bound at "
+              "b2 and at b1, so its statement on b2 is void: h1 and h2 are two of four",
+     LIN, (RV("h4", bound="b2"), RV("h4", bound="b1")), (), ANC, {"concluded": {"b2": Fa}}),
+    ("count", "the later bound alone leaves the statement standing: h4 bound at b2, b2 by h1 h2 h4 is three of four",
+     LIN, (RV("h4", bound="b2"),), (), ANC, {"concluded": {"b2": T}}),
     ("heads", "version is prev's plus one: a bundle on b0 at version 2 is Invalid", [B0, nxt("b1", "b0", H3, ("h1", "h2"), version=2)],
      (), (), ANC, {"concluded": {"b1": Fa}}),
     ("heads", "family is prev's: a bundle on b0 under another family_key_id is Invalid",
@@ -1284,7 +1294,7 @@ def waits_planted(where, plant):
         mut.discard(plant)
 
 
-PLANTS = ("first_majority", "count_over_own", "iat_unread", "revoked_counts", "bound_unread", "version_unread",
+PLANTS = ("bound_any", "first_bound_read", "first_majority", "count_over_own", "iat_unread", "revoked_counts", "bound_unread", "version_unread",
           "family_unread", "commitments_unread", "recovery_other_seat", "spent_unread", "fold_common", "fold_union",
           "charter_folds", "anchor_unread", "inforce_global", "root_sf_unread", "root_t_unread",
           "grant_count_unread", "grant_charter_unread", "grant_scope_unread", "recovery_fork_both", "joins_fork_both",
@@ -1351,6 +1361,86 @@ SUB_CASES = [(n, resign(bs), gs, rd, gid, w) for n, bs, gs, rd, gid, w in SUB_CA
 def run_sub():
     return ["sub %s: got %s" % (n, got) for n, bs, gs, rd, gid, want in SUB_CASES
             for got in [RT.Root(bs, (), gs).sub_delegation(gid, rd)] if got != want]
+
+
+# a seat's pinned binding (0.6, persist P9): (name, bundles, reader, rebinds [(id, head, signers)], past, renames,
+# answer). `past`: {(a, b): True | False | ("need", id)}: row a in row b's causal past, a pair not listed False.
+# `renames`: the bundles that name new transit keys for the seat n1.
+L1 = RD(anchor="b0", acks=("b1",))                      # the reader at b1 (h1..h4) on the line LIN
+L2 = RD(anchor="b0", acks=("b1", "b2"))                 # the reader at b2
+H123 = ("h1", "h2", "h3")
+NOSEAT = [B0, nxt("b1", "b0", H3 + ("h4",), ("h1", "h2"), seats=()),
+          nxt("b2", "b1", ("h1", "h2", "h4"), ("h1", "h2", "h4"), version=2, seats=("n1",))]
+REBIND_CASES = [
+    ("none held: the cited binding", LIN, L1, [], {}, (), ("cited", "cb")),
+    ("one re-bind counted at the bundle in force replaces it", LIN, L1, [("r1", "b1", H123)], {}, (),
+     ("rebind", "r1")),
+    ("a re-bind short of a strict majority of the holders: the cited binding", LIN, L1, [("r1", "b1", ("h1", "h2"))],
+     {}, (), ("cited", "cb")),
+    ("a re-bind counted at an older bundle stays in force under a later one that seats the node and names no keys "
+     "(Q18)", LIN, L1, [("r1", "b0", H123)], {}, (), ("rebind", "r1")),
+    ("a later bundle naming new keys for the seat supersedes it: the cited binding (Q18)", LIN, L1,
+     [("r1", "b0", H123)], {}, ("b1",), ("cited", "cb")),
+    ("a later bundle that does not seat the node ends it", NOSEAT, L1, [("r1", "b0", H123)], {}, (),
+     ("cited", "cb")),
+    ("a re-bind over a bundle off the reader's line does not count", LIN, L1, [("r1", "b2", ("h1", "h2", "h4"))], {},
+     (), ("cited", "cb")),
+    ("a chain: the one with every other in its past is the newest", LIN, L1,
+     [("r1", "b1", H123), ("r2", "b1", H123)], {("r1", "r2"): True}, (), ("rebind", "r2")),
+    ("concurrent re-binds are contested: before them, the cited binding stands (Q19)", LIN, L1,
+     [("r1", "b1", H123), ("r2", "b1", H123)], {}, (), ("cited", "cb")),
+    ("concurrent re-binds with an earlier re-bind before them: it stands, not the cited binding (Q19)", LIN, L1,
+     [("r0", "b0", H123), ("r1", "b1", H123), ("r2", "b1", H123)],
+     {("r0", "r1"): True, ("r0", "r2"): True}, (), ("rebind", "r0")),
+    ("a re-bind that did not count is not read: the counted one", LIN, L1,
+     [("r1", "b1", H123), ("r2", "b1", ("h1",))], {("r1", "r2"): True}, (), ("rebind", "r1")),
+    ("a re-bind with both contested ones in its past decides (Q19)", LIN, L1,
+     [("r1", "b1", H123), ("r2", "b1", H123), ("r3", "b1", H123)], {("r1", "r3"): True, ("r2", "r3"): True}, (),
+     ("rebind", "r3")),
+    ("the past cannot tell: wait for the row", LIN, L1, [("r1", "b1", H123), ("r2", "b1", H123)],
+     {("r1", "r2"): ("need", "r9")}, (), ("wait", "r9")),
+    ("a re-bind's bundle not held: wait for it", LIN, L1, [("r1", "bz", H123)], {}, (), ("wait", "bz")),
+    ("the reader's anchor not held: wait for it", LIN, RD(anchor="zz"), [("r1", "b1", H123)], {}, (),
+     ("wait", "zz")),
+    ("the reader anchored nowhere: the cited binding", LIN, RD(), [("r1", "b1", H123)], {}, (), ("cited", "cb")),
+    ("a re-bind at b1 then one at b2, chained: the later", LIN, L2,
+     [("r1", "b1", H123), ("r2", "b2", ("h1", "h2", "h4"))], {("r1", "r2"): True}, (), ("rebind", "r2")),
+    ("the same, concurrent: contested, the cited binding stands", LIN, L2,
+     [("r1", "b1", H123), ("r2", "b2", ("h1", "h2", "h4"))], {}, (), ("cited", "cb")),
+]
+REBIND_CASES = [(n, resign(bs), rd, rb, pa, rn, w) for n, bs, rd, rb, pa, rn, w in REBIND_CASES]
+
+REBIND_PLANTS = ("rebind_any_line", "rebind_kept_over_keys", "rebind_dropped_by_bundle", "rebind_contested_least",
+                 "rebind_contested_cited")
+
+
+def _past_fn(table):
+    def past(a, b):
+        v = table.get((a, b), False)
+        if isinstance(v, tuple): raise RT.Need(v[1])
+        return v
+    return past
+
+
+def rebind_answer(bs, rd, rebinds, table, renames):
+    return RT.Root(bs).pinned(rd, "n1", "cb", rebinds, _past_fn(table), lambda b: b in renames)
+
+
+def run_rebind():
+    return ["rebind %s: got %s" % (n, got) for n, bs, rd, rb, pa, rn, w in REBIND_CASES
+            for got in [rebind_answer(bs, rd, rb, pa, rn)] if got != w]
+
+
+def rebind_planted(plant):
+    RT.MUT.add(plant)
+    try:
+        return run_rebind()
+    finally:
+        RT.MUT.discard(plant)
+
+
+def penc(table):
+    return [{"a": a, "b": b, "v": ({"need": v[1]} if isinstance(v, tuple) else v)} for (a, b), v in table.items()]
 
 
 def reader_vectors():
@@ -1437,6 +1527,10 @@ def fixture(with_refs):
                     "reader": renc(rd), "concluded": c, "reason": why, "f4": f4})
     sub = [{"name": n, "bundles": [benc(b) for b in bs], "grants": [genc(g) for g in gs], "reader": renc(rd),
             "grant": gid, "sub_delegation": want} for n, bs, gs, rd, gid, want in SUB_CASES]
+    rebind = [{"name": n, "bundles": [benc(b) for b in bs], "reader": renc(rd),
+               "rebinds": [{"id": i, "head": h, "signers": list(sg)} for i, h, sg in rb], "past": penc(pa),
+               "renames": list(rn), "seat": "n1", "cited": "cb", "answer": list(w)}
+              for n, bs, rd, rb, pa, rn, w in REBIND_CASES]
     waits = []
     for case in WAITS:
         name, rows, root, bs, gs, rd, rid, want = case
@@ -1446,7 +1540,7 @@ def fixture(with_refs):
         waits.append({"name": name, "rows": with_refs(rows, refs), "refs": refs, "root": root, "items": items,
                       "reader": renc(rd), "row": rid,
                       "orders": [{"order": list(o), "trace": [wenc(a) for a in tr]} for o, tr in waits_traces(case)]})
-    return {"cases": cases, "recovery": rec, "sub_delegation": sub, "waits": waits}
+    return {"cases": cases, "recovery": rec, "sub_delegation": sub, "waits": waits, "rebind": rebind}
 
 
 def wenc(a):
@@ -1456,7 +1550,7 @@ def wenc(a):
 
 
 def main():
-    bad = run() + run_recovery() + run_sub() + run_waits()
+    bad = run() + run_recovery() + run_sub() + run_waits() + run_rebind()
     for b in bad: print(b)
     missed = []
     for p in PLANTS:
@@ -1481,8 +1575,12 @@ def main():
         hit = waits_planted(where, p)
         print("  plant %-22s %s" % (p, ("caught by: " + hit[0][:90]) if hit else "NOT CAUGHT"))
         if not hit: missed.append(p)
+    for p in REBIND_PLANTS:
+        hit = rebind_planted(p)
+        print("  plant %-22s %s" % (p, ("caught by: " + hit[0][:90]) if hit else "NOT CAUGHT"))
+        if not hit: missed.append(p)
     ok = not bad and not missed
-    n = len(PLANTS) + len(RECOVERY_PLANTS) + len(WAITS_PLANTS)
+    n = len(PLANTS) + len(RECOVERY_PLANTS) + len(WAITS_PLANTS) + len(REBIND_PLANTS)
     orders = sum(len(waits_orders(len(waits_items(c[1], c[3], c[4])), len(c[1]))) for c in WAITS)
     print("RESULT: %s: %d cases, %d of stalled recovery, %d of waiting (%d arrival orders), %d of %d planted breaks caught" % (
         "ok" if ok else "%d problems" % (len(bad) + len(missed)), len(CASES), len(RECOVERY), len(WAITS), orders,

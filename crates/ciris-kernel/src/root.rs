@@ -27,6 +27,13 @@
 //!   names (their fold where several), under charters carrying its duty, naming the newest bundles in its signers'
 //!   own past. It resolves for a reader while its bundle is in the reader's lineage
 //!   and the scope in force there (what every tip carries) still carries the duty.
+//! - **A seat's pinned binding** (0.6). A `transport:canonical_rebind` counts at the head it names, over that
+//!   bundle's holders ([`Root::rebind_counts`]); [`Root::pinned`] gives the binding the bundle cites or the re-bind in
+//!   force. A reader with no acknowledgements is at its anchor: persist builds `Reader { anchor, thumbs, acks: vec![],
+//!   after: None }` from its trust edge, not no reader.
+//!
+//! - **A revocation's bound** is `revoked_after` alone ([`Revocation`]): the minimum across a key's revocations, and
+//!   never against the lineage's first bundle.
 //!
 //! The costs, stated: a recovery concurrent with an amend that changes the charter leaves the recovering holder no
 //! seat in force until a bundle names both tips (it gives a holder majority nothing it lacks: the same majority
@@ -41,6 +48,9 @@
 //!
 //! Receipts, equivocation records and fork-attempt records move no head and are not read here.
 
+use crate::conferral::Past;
+use crate::route::Pin;
+use crate::Wait;
 use alloc::collections::{BTreeMap, BTreeSet};
 use alloc::vec::Vec;
 use core::cell::RefCell;
@@ -145,11 +155,19 @@ pub trait RootGrant: crate::Row {
 }
 
 /// A revocation of a holder's key: `bound` the last bundle its statements are good on (None: no bound).
+///
+/// The bound comes from the revocation's `revoked_after` ALONE (CC 2.4.1.1: absent member = revoke-all; a later
+/// revocation may lower it, never raise it; with several revocations of a key the effective bound is the minimum,
+/// which the crate reads as: a statement counts only on a bundle at or before every bound presented). The
+/// revocation's `trusted_through` bounds nothing today, so the store must not present it as `bound` (ruled
+/// 2026-11-30, Q20). A key revoked with no bound leaves the live holders and unmakes nothing; a bound never unmakes
+/// the lineage's first bundle (CC 2.6.1.11, "The first bundle's count stands").
 #[derive(Clone, Debug)]
 pub struct Revocation<I, K> {
     /// The key revoked.
     pub key: K,
-    /// The bound.
+    /// The bound: the last bundle of the lineage the key's statements are good on, chosen by the store from
+    /// `revoked_after` (a bundle whose payload `iat` is not after it); `None` where the revocation states none.
     pub bound: Option<I>,
 }
 
@@ -341,9 +359,13 @@ where
             if *iat != b.iat() {
                 continue; // Invalid on its own
             }
+            // the effective bound is the minimum across a key's revocations (CC 2.4.1.1, `revoked_after`): the
+            // statement counts only on a bundle at or before every bound. The first bundle's count stands against
+            // any bound (CC 2.6.1.11)
             let bounds: Vec<&B::Id> =
                 self.revs.iter().filter(|r| &r.key == k).filter_map(|r| r.bound.as_ref()).collect();
-            if !bounds.is_empty() && !bounds.iter().any(|x| self.by.contains_key(*x) && self.line(x).contains(b.id())) {
+            let first = b.prev().is_empty();
+            if !first && !bounds.iter().all(|x| self.by.contains_key(*x) && self.line(x).contains(b.id())) {
                 continue; // after the bound
             }
             out.insert(k.clone());
@@ -1602,9 +1624,15 @@ where
         if self.seen_of(gid).iter().any(|x| !lines.contains(x)) {
             return false; // the head rule
         }
+        self.counted_over(g.signers(), named)
+    }
+
+    /// `signers` are a strict majority of the live holders of the bundles `named` (their fold where several), counted
+    /// over holders, not keys (0.5.2): a holder seated under two keys at unjoined tips is one. The count of a grant
+    /// ([`Root::grant_row`]) and of a canonical re-bind ([`Root::rebind_counts`]).
+    fn counted_over(&self, signers: &[B::Key], named: &[B::Id]) -> bool {
         let base = self.live(self.fold(named).0);
-        // counted over holders, not keys (0.5.2): a holder seated under two keys at unjoined tips is one
-        self.majority(g.signers(), &base, named)
+        self.majority(signers, &base, named)
     }
 
     /// The bundles a grant names are an antichain: none in another's past.
@@ -1752,6 +1780,108 @@ where
     /// The grant of this id, whether or not it stands.
     pub fn grant(&self, gid: &B::Id) -> Option<&'a G> {
         self.grants.get(gid).copied()
+    }
+
+    // ---- a seat's pinned binding: the canonical re-bind (0.6) ---------------------------------------------
+    /// A `transport:canonical_rebind` COUNTS (CC 3.1.1: "counted at a strict majority of the holders of the bundle
+    /// ... over `refs.head` naming that bundle") at the head it names (`rebind_head`; Q18, derived 2026-11-30: an act
+    /// counts at the head it names, CC 2.2). The head is a valid bundle on the reader's line, a head in force or in
+    /// the past of every head in force; `signers` are a strict majority of its holders, the grant's own count
+    /// ([`Root::grant_row`]). It need not be the bundle in force: a later bundle that names no new keys for the seat
+    /// leaves the re-bind standing ([`Root::pinned`]). No statement by the node and no occurrence.
+    ///
+    /// Reasons: `genesis_bundle_not_anchored`, `rebind_bundle_void`, `rebind_bundle_not_in_line`,
+    /// `rebind_count_short`.
+    pub fn rebind_counts(
+        &self,
+        rebind_head: &B::Id,
+        signers: &[B::Key],
+        rd: &Reader<B::Id, B::Key>,
+    ) -> Result<(), Reason> {
+        let hs = self.heads(rd).ok_or("genesis_bundle_not_anchored")?;
+        if !self.valid().iter().any(|b| b.id() == rebind_head) {
+            return Err("rebind_bundle_void");
+        }
+        if !hs.iter().all(|h| h == rebind_head || self.past(h).contains(rebind_head)) {
+            return Err("rebind_bundle_not_in_line");
+        }
+        if !self.counted_over(signers, core::slice::from_ref(rebind_head)) {
+            return Err("rebind_count_short");
+        }
+        Ok(())
+    }
+
+    /// A counted re-bind over `head` stands under every later bundle on the reader's line (`hs`, the heads in force)
+    /// that seats the same node and names no new transit keys for it; a later bundle that names keys for the seat
+    /// (`renames`, the caller's reading: the crate sees no transit key) supersedes it (Q18; CC 3.3.6.2).
+    fn rebind_stands(&self, head: &B::Id, seat: &B::Key, hs: &[B::Id], renames: &impl Fn(&B::Id) -> bool) -> bool {
+        self.valid()
+            .iter()
+            .filter(|x| x.id() != head && self.past(x.id()).contains(head))
+            .filter(|x| hs.iter().any(|h| h == x.id() || self.past(h).contains(x.id())))
+            .all(|x| x.seats().contains(seat) && !renames(x.id()))
+    }
+
+    /// The seat's pinned binding for the reader (CC 3.3.6.2, CC 5.3.4; ruled 2026-11-30 Q8, with Q18 and Q19
+    /// derived readings, Eric's to overturn): [`Pin::Cited`] the binding the bundle in force cites, or
+    /// [`Pin::Rebind`] the re-bind in force.
+    ///
+    /// `rebinds` are the seat's `transport:canonical_rebind` rows as `(id, refs.head, signers)`. A re-bind is in play
+    /// where it counted at its head ([`Root::rebind_counts`]) and stands ([`Root::rebind_stands`]: no later bundle on
+    /// the line names new keys for the seat, `renames`, or drops the seat). Among those, the newest is the one with
+    /// every other in its past (`past`). Concurrent ones are contested (CC 2.7.7 rule 2: both count or neither);
+    /// what stays in force is what was in force before the pair: an earlier re-bind in play, or else the cited
+    /// binding, whichever was last. A later re-bind naming both decides (rule 3). `seat` is the seat's node key.
+    ///
+    /// Waits: the reader's anchor not held, a re-bind's head not held, or the row `past` cannot tell. Where the
+    /// reader is anchored nowhere, the cited binding.
+    pub fn pinned<P: Past<B::Id>>(
+        &self,
+        rd: &Reader<B::Id, B::Key>,
+        seat: &B::Key,
+        cited: &B::Id,
+        rebinds: &[(B::Id, B::Id, Vec<B::Key>)],
+        renames: &impl Fn(&B::Id) -> bool,
+        past: &P,
+    ) -> Result<Pin<B::Id>, Wait<B::Id>> {
+        let Some(hs) = self.heads(rd) else {
+            return match rd.anchor.as_ref().filter(|a| self.b(a).is_none()) {
+                Some(a) => Err(Wait(a.clone())),
+                None => Ok(Pin::Cited(cited.clone())),
+            };
+        };
+        let mut sorted: Vec<&(B::Id, B::Id, Vec<B::Key>)> = rebinds.iter().collect();
+        sorted.sort_by(|a, b| a.0.cmp(&b.0));
+        if let Some((_, h, _)) = sorted.iter().find(|r| self.b(&r.1).is_none()) {
+            return Err(Wait(h.clone()));
+        }
+        let play: Vec<&B::Id> = sorted
+            .iter()
+            .filter(|(_, h, sg)| self.rebind_counts(h, sg, rd).is_ok() && self.rebind_stands(h, seat, &hs, renames))
+            .map(|r| &r.0)
+            .collect();
+        let n = play.len();
+        let mut behind: Vec<Vec<bool>> = Vec::with_capacity(n);
+        for a in &play {
+            let mut row = Vec::with_capacity(n);
+            for b in &play {
+                row.push(a != b && past.in_past(a, b).map_err(Wait)?);
+            }
+            behind.push(row);
+        }
+        let mut rest: Vec<usize> = (0..n).collect();
+        while !rest.is_empty() {
+            let top: Vec<usize> =
+                rest.iter().copied().filter(|&r| !rest.iter().any(|&o| o != r && behind[r][o])).collect();
+            if let [only] = top[..] {
+                return Ok(Pin::Rebind(play[only].clone()));
+            }
+            if top.is_empty() {
+                break;
+            }
+            rest.retain(|r| !top.contains(r));
+        }
+        Ok(Pin::Cited(cited.clone()))
     }
 }
 
