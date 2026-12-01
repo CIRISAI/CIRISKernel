@@ -448,8 +448,8 @@ plant "a node's reception: the owner not read" src/audience.rs '    reach(node) 
 plant "a key's person read per roster, not per identity key (two rosters of one genesis key two persons)" src/seat.rs '    if names.len() == 1 {' '    if hit.len() == 1 {'
 plant "an evicted genesis key still speaks as its person (r95 P1b)" src/seat.rs '            [] if self.founders.contains(k) => None,' ''
 plant "a voice's evicted first room key still speaks as the voice (0.5.1, review-48 r120)" src/seat.rs '                    && founding(**g)
-                    && is_self_kind(kind_of(law, &get, &Obj::Row(g.id().clone())))' '                    && founding(**g)
-                    && kind_of(law, &get, &Obj::Row(g.id().clone())) == Some(CommunityKind::SelfRoster)'
+                    && is_self_kind(kind_of(law, get, &Obj::Row(g.id().clone())))' '                    && founding(**g)
+                    && kind_of(law, get, &Obj::Row(g.id().clone())) == Some(CommunityKind::SelfRoster)'
 plant "a voice re-seats its evicted room key (0.5.2, ruled 2026-11-30)" src/seat.rs '&& q.scope().is_some_and(|s| voice || fin(s.as_ref()))' '&& q.scope().is_some_and(|s| fin(s.as_ref()))'
 plant "an agent's voice adds a room key (0.5.2, ruled 2026-11-30)" src/seat.rs '    row_of(by, obj).is_some_and(|g| agent_voice_founding(law, g))' '    row_of(by, obj).is_some_and(|g| agent_voice_founding(law, g) && false)'
 plant "an agent's voice is a voice in a count (0.5.5, ruled 2026-11-30)" src/seat.rs '        } else if agent_voice_founding(law, q) {' '        } else if false && agent_voice_founding(law, q) {'
@@ -744,11 +744,11 @@ plant "a resumed stub keeps its signatures"             src/held_view.rs '      
 plant "a foreign row made dirty"                        src/held.rs '            if !fx {' '            if true {'
 plant "the end's line not sibling-safe"              src/conferral.rs '|h| Ok(behind(h)? && !self.past.in_past(e.id(), h)?))?;' '|h| Ok(self.later(Some(h), e.head())? && !self.past.in_past(e.id(), h)?))?;'
 plant "is_founder read at the tips of everything held" src/seat.rs '    let Some(i) = g.idx(at) else { return false };
-    let anc: Vec<usize> = c.cs().iter().copied().filter(|&q| g.in_past(q, i)).collect();' '    let Some(i) = g.idx(at) else { return false };
+    let anc: Vec<usize> = in_past_of(g, c.cs().iter().copied(), i);' '    let Some(i) = g.idx(at) else { return false };
     if kind_of(law, &|x| g.idx(x).map(|j| g.row(j)), obj).is_some() {
         return Seats::new(c, law, spec, None).holders("founder", obj, None).contains(key);
     }
-    let anc: Vec<usize> = c.cs().iter().copied().filter(|&q| g.in_past(q, i)).collect();'
+    let anc: Vec<usize> = in_past_of(g, c.cs().iter().copied(), i);'
 plant "a one-seat affiliation's removal decides without a countersign" src/seat.rs 'if !needs_countersign(&pu, law, spec) {' 'if true {'
 plant "the acting seat countersigns its own act"     src/seat.rs 'signers(u).into_iter().filter(|k| !officer_key(&pp, &seats, k)).collect();' 'signers(u).into_iter().collect();'
 plant "the official read from the founding record"   src/seat.rs '    if vs.is_empty() {

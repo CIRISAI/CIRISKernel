@@ -2733,10 +2733,18 @@ type MembersMemo<R> = BTreeMap<
 /// One tip's line: the concluded rows in its past with it, and the offers that seat each key there.
 type Line<R> = (Vec<usize>, BTreeMap<<R as Row>::Key, BTreeSet<<R as Row>::Id>>);
 type CommonMemo<R> = RefCell<BTreeMap<(String, ObjOf<R>), Option<BTreeSet<<R as Row>::Key>>>>;
+/// What a walk places a seat at: its least depth, its least root among the standings at that depth, and every root
+/// it stands on ([`Live::roots`]).
+type Rooted<I, K> = (usize, Root<I, K>, BTreeSet<Root<I, K>>);
 type Step<'r, R> = (
     (&'r <R as Row>::Id, &'r <R as Row>::Key, Sc<'r, <R as SeatRow>::Word>),
-    (usize, Root<<R as Row>::Id, <R as Row>::Key>),
+    Rooted<<R as Row>::Id, <R as Row>::Key>,
 );
+
+/// A walk's root: the one root a seat stands on, as its least and its only.
+fn sole<I: Ord + Clone, K: Ord + Clone>(root: Root<I, K>) -> Rooted<I, K> {
+    (0, root.clone(), BTreeSet::from([root]))
+}
 
 /// The root a live seat is walked from.
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
@@ -2758,10 +2766,14 @@ pub struct Live<I, K, W> {
     pub scope: W,
     /// What it is over.
     pub obj: Obj<I, K>,
-    /// Links below its root.
+    /// Links below its root (the least, where it stands on several standings).
     pub depth: usize,
-    /// Its root.
+    /// Its root: the least of the roots at its least depth. A seat under an authored conferral stands while ANY one
+    /// of the signer's standings does (Q21), so it has several: [`Live::roots`] is the whole set, and a root-qualified
+    /// query matches any of them.
     pub root: Root<I, K>,
+    /// Every root the seat stands on (never empty; [`Live::root`] is one of them).
+    pub roots: BTreeSet<Root<I, K>>,
 }
 
 /// Up to how many keys an offer seats before [`Seats::new`] reads its signers as a set.
@@ -3831,9 +3843,9 @@ impl<'c, 'a, R: SeatRow, S: CutSpec<R>> Seats<'c, 'a, R, S> {
             }
         }
         // one link per pass: at most `depth` links below a root
-        type At<'r, I, K, W> = BTreeMap<(&'r I, &'r K, Sc<'r, W>), (usize, Root<I, K>)>;
+        type At<'r, I, K, W> = BTreeMap<(&'r I, &'r K, Sc<'r, W>), Rooted<I, K>>;
         // per (offer, key), the least depth any of its seats is at: what a seat conferred under it reads
-        type Held<'r, I, K> = BTreeMap<(&'r I, &'r K), (usize, Root<I, K>)>;
+        type Held<'r, I, K> = BTreeMap<(&'r I, &'r K), Rooted<I, K>>;
         let walk = |base: &[BaseSeat<'a, R>]| {
             let mut at: At<'a, R::Id, R::Key, R::Word> = BTreeMap::new();
             let mut held: Held<'a, R::Id, R::Key> = BTreeMap::new();
@@ -3853,31 +3865,32 @@ impl<'c, 'a, R: SeatRow, S: CutSpec<R>> Seats<'c, 'a, R, S> {
                                 || !obj.as_ref().is_some_and(|x| founding_many(&by, x))
                                 || matches!(&obj, Some(Obj::Row(f)) if held.contains_key(&(f, o.signer())));
                             if ok {
-                                add.push((key, (0, Root::Key(o.signer().clone()))));
+                                add.push((key, sole(Root::Key(o.signer().clone()))));
                             }
                         }
                         Some(Conf::Group) => {
                             if let Some(x) = obj {
-                                add.push((key, (0, Root::Group(x))));
+                                add.push((key, sole(Root::Group(x))));
                             }
                         }
-                        Some(Conf::Root) => add.push((key, (0, Root::Key(o.signer().clone())))),
+                        Some(Conf::Root) => add.push((key, sole(Root::Key(o.signer().clone())))),
                         _ if eq(o) => {
                             if let Some(x) = obj {
-                                add.push((key, (0, Root::Group(x))));
+                                add.push((key, sole(Root::Group(x))));
                             }
                         }
                         Some(Conf::Seat) => {
                             if let Some(u) = o.under() {
                                 if let (Some(up), Some(hit)) = (by.get(u), held.get(&(u, o.signer()))) {
                                     if may_confer(law, spec, &by, *up, o) {
-                                        add.push((key, (hit.0 + 1, hit.1.clone())));
+                                        add.push((key, (hit.0 + 1, hit.1.clone(), hit.2.clone())));
                                     }
                                 }
                             } else if let Some(hit) = authored_under(law, spec, &by, &held, o) {
                                 // CC 2.4.1.1 "Another standing": an act another live standing of its signer
-                                // authorises at its head stands on that standing (persist P12(e); ruled Q21)
-                                add.push((key, (hit.0 + 1, hit.1.clone())));
+                                // authorises at its head stands on that standing (persist P12(e); ruled Q21): on
+                                // every one that authorises it, so each of their roots is its
+                                add.push((key, (hit.0 + 1, hit.1, hit.2)));
                             }
                         }
                         None => {}
@@ -3889,8 +3902,10 @@ impl<'c, 'a, R: SeatRow, S: CutSpec<R>> Seats<'c, 'a, R, S> {
                 for ((i, k, sc), v) in add {
                     held.entry((i, k))
                         .and_modify(|h| {
+                            h.2.extend(v.2.iter().cloned());
                             if v.0 < h.0 {
-                                *h = v.clone()
+                                h.0 = v.0;
+                                h.1 = v.1.clone();
                             }
                         })
                         .or_insert_with(|| v.clone());
@@ -3995,13 +4010,13 @@ impl<'c, 'a, R: SeatRow, S: CutSpec<R>> Seats<'c, 'a, R, S> {
         }
         let recs: Vec<Live<R::Id, R::Key, R::Word>> = at
             .into_iter()
-            .filter_map(|((oid, k, sc), (depth, root))| {
+            .filter_map(|((oid, k, sc), (depth, root, roots))| {
                 let o = by[oid];
                 let scope = match sc {
                     Sc::Row(w) => w.clone(),
                     Sc::Moderate => R::word("moderate"),
                 };
-                Some(Live { offer: oid.clone(), k: k.clone(), scope, obj: o.obj()?, depth, root })
+                Some(Live { offer: oid.clone(), k: k.clone(), scope, obj: o.obj()?, depth, root, roots })
             })
             .collect();
         let mut duty: Vec<bool> =
@@ -4044,6 +4059,7 @@ impl<'c, 'a, R: SeatRow, S: CutSpec<R>> Seats<'c, 'a, R, S> {
                         obj: o.clone(),
                         depth: 0,
                         root: Root::Group(o.clone()),
+                        roots: BTreeSet::from([Root::Group(o.clone())]),
                     });
                     duty.push(false);
                 }
@@ -4125,7 +4141,7 @@ impl<'c, 'a, R: SeatRow, S: CutSpec<R>> Seats<'c, 'a, R, S> {
         self.recs
             .iter()
             .enumerate()
-            .filter(move |(i, r)| r.obj == *o && self.has(r, s) && root.is_none_or(|x| r.root == *x) && self.member(*i))
+            .filter(move |(i, r)| r.obj == *o && self.has(r, s) && root.is_none_or(|x| r.roots.contains(x)) && self.member(*i))
             .map(|(_, r)| r)
     }
 
@@ -5198,19 +5214,24 @@ fn removal_in_force<R: SeatRow, S: CutSpec<R>>(
 /// another still consents to"; CONFERRAL_END.md E7: nothing binds an act to one standing; ruled for Q21): any live
 /// seat `held` of the row's signer (never the row's own) for which [`may_confer`] holds. The seat stands while at
 /// least one does (the walk is read afresh over the live seats); it is placed at the least depth of them, and of
-/// those the least root, a placement no id picks.
-fn authored_under<'h, R: SeatRow, S: CutSpec<R>, V: Ord>(
+/// those the least root, a placement no id picks. It stands on EVERY root of every standing that authorises it
+/// ([`Live::roots`]), so a root-qualified query sees each.
+fn authored_under<R: SeatRow, S: CutSpec<R>, V: Ord + Clone>(
     law: &SeatLaw,
     spec: &S,
     by: &BTreeMap<&R::Id, &R>,
-    held: &'h BTreeMap<(&R::Id, &R::Key), (usize, V)>,
+    held: &BTreeMap<(&R::Id, &R::Key), (usize, V, BTreeSet<V>)>,
     o: &R,
-) -> Option<&'h (usize, V)> {
-    held.iter()
+) -> Option<(usize, V, BTreeSet<V>)> {
+    let hits: Vec<&(usize, V, BTreeSet<V>)> = held
+        .iter()
         .filter(|(&(u, k), _)| k == o.signer() && u != o.id())
         .filter(|(&(u, _), _)| by.get(u).is_some_and(|up| may_confer(law, spec, by, up, o)))
         .map(|(_, v)| v)
-        .min_by(|a, b| (a.0, &a.1).cmp(&(b.0, &b.1)))
+        .collect();
+    let best = hits.iter().min_by(|a, b| (a.0, &a.1).cmp(&(b.0, &b.1)))?;
+    let roots: BTreeSet<V> = hits.iter().flat_map(|h| h.2.iter().cloned()).collect();
+    Some((best.0, best.1.clone(), roots))
 }
 
 fn may_confer<R: SeatRow, S: CutSpec<R>>(law: &SeatLaw, spec: &S, by: &BTreeMap<&R::Id, &R>, up: &R, o: &R) -> bool {

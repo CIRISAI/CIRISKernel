@@ -2956,23 +2956,28 @@ class Seats:
                 if not off_ended(o, k, sc) and not unseated(o, k, sc) and not resigned(o, k, sc) and not merged_out(o, k, sc)]
 
         def step(live):
-            at = {(oid, k, sc): (d, root) for oid, k, sc, d, root in live}
+            at = {(oid, k, sc): (d, root, roots) for oid, k, sc, d, root, roots in live}
             held = {(oid, k): v for (oid, k, _), v in sorted(at.items(), key=lambda x: x[1][0], reverse=True)}
+            # a (offer, key) stands on every root any of its seats does (F3): the least depth and root, the whole set
+            every = {}
+            for (oid, k, _), v in at.items(): every.setdefault((oid, k), set()).update(v[2])
+            held = {key: (v[0], v[1], frozenset(every[key])) for key, v in held.items()}
             out = set(live)
             for o, k, sc in base:
                 if (o["id"], k, sc) in at: continue
                 if o["conf"] == "self":
                     # over a founding row that seats several keys, a signer's own offer stands on that signer's founding seat
                     if o["obj"] == o["id"] or not founding_many(S.by, o["obj"]) or (o["obj"], o["signer"]) in held:
-                        out.add((o["id"], k, sc, 0, o["signer"]))
-                elif o["conf"] == "group": out.add((o["id"], k, sc, 0, ("group", o["obj"])))
-                elif o["conf"] == "root": out.add((o["id"], k, sc, 0, ("root", o.get("bundle"))))   # a root grant's seat
-                elif eq(o): out.add((o["id"], k, sc, 0, ("group", o["obj"])))     # validly made by the lone holder: it stands as an equal
+                        out.add((o["id"], k, sc, 0, o["signer"], frozenset({o["signer"]})))
+                elif o["conf"] == "group": out.add((o["id"], k, sc, 0, ("group", o["obj"]), frozenset({("group", o["obj"])})))
+                elif o["conf"] == "root":                                         # a root grant's seat
+                    out.add((o["id"], k, sc, 0, ("root", o.get("bundle")), frozenset({("root", o.get("bundle"))})))
+                elif eq(o): out.add((o["id"], k, sc, 0, ("group", o["obj"]), frozenset({("group", o["obj"])})))   # validly made by the lone holder: it stands as an equal
                 elif o["conf"] == "seat":
                     up = S.by.get(o.get("under"))
                     hit = held.get((o.get("under"), o["signer"]))
                     if up is not None and hit is not None and self.may_confer(up, o):
-                        out.add((o["id"], k, sc, hit[0] + 1, hit[1]))
+                        out.add((o["id"], k, sc, hit[0] + 1, hit[1], hit[2]))
                     elif o.get("under") is None and "authored_unread" not in MUT:
                         # CC 2.4.1.1 "Another standing" (ruled Q21): an act another live standing of its signer
                         # authorises at its head stands on that standing; nothing binds it to one (CONFERRAL_END E7).
@@ -2983,25 +2988,28 @@ class Seats:
                         if "authored_one_standing" in MUT and len(cands) != 1: cands = []
                         if cands:
                             v = min(cands, key=lambda x: (x[0], repr(x[1])))
-                            out.add((o["id"], k, sc, v[0] + 1, v[1]))
+                            # it stands on every root of every standing that authorises it (F3; MUTATION
+                            # authored_root_least: only the least root, so a root-qualified query misses the others)
+                            roots = frozenset({v[1]}) if "authored_root_least" in MUT else frozenset().union(*(x[2] for x in cands))
+                            out.add((o["id"], k, sc, v[0] + 1, v[1], roots))
             return frozenset(out)
 
         self.live = K.fix(step, frozenset(), depth + 1)       # one link per pass: at most `depth` links below a root
         # a duty seat stands only where its holder holds the roster's seat over the same community at this reading. The
         # walk is run again without the duty seats of keys that are not members, until none is left (a seat under one falls too)
         while "duty_no_member" not in MUT:
-            mem = {(S.by[oid]["obj"], k) for oid, k, sc, _, _ in self.live if roster_seat(S.by[oid], holds, sc)}
+            mem = {(S.by[oid]["obj"], k) for oid, k, sc, _, _, _ in self.live if roster_seat(S.by[oid], holds, sc)}
             # an agent's key holds a duty "by its own statement and its owner's signature" (CC 4.5.4, an agent's key):
             # the one live owner of the agent's key, by an owner-binding in the conferral's past, signed it; the
             # duty seat stands while that binding does (an end of the binding stops the seat, which has it in its
             # past; two owners are none). MUTATIONS agent_duty_owner_unread, agent_owner_end_unread
             # an agent is recognised by its agent seat (over any room) or its agent registration, whatever scope it was
             # admitted under (as ruled for KP5; MUTATION agent_by_seat_only: only an agent seat in that room)
-            agent_keys_ = {k for oid, k, sc, _, _ in self.live if sc == AGENT} | registered_agents(Cs)
-            agents = {(S.by[oid]["obj"], k) for oid, k, sc, _, _ in self.live
+            agent_keys_ = {k for oid, k, sc, _, _, _ in self.live if sc == AGENT} | registered_agents(Cs)
+            agents = {(S.by[oid]["obj"], k) for oid, k, sc, _, _, _ in self.live
                       if (sc == AGENT if "agent_by_seat_only" in MUT else k in agent_keys_)}
             owners = {}
-            for oid, k2, sc2, _, _ in self.live:
+            for oid, k2, sc2, _, _, _ in self.live:
                 if sc2 == "owner": owners.setdefault(S.by[oid]["obj"], set()).add((k2, oid))
             # the owner's signature on the seating, carried either way (the Constitution's answer): the owner cosigns
             # the conferral row, or the owner cosigns the agent's own acceptance of it (that acceptance names the
@@ -3026,12 +3034,12 @@ class Seats:
         # an affiliation with no officer is dissolved at that point (CC 4.4.3.12): every seat over it ends (MUTATION
         # no_officer_locks: it locks, its members kept)
         if "no_officer_locks" not in MUT:
-            objs = {S.by[oid]["obj"] for oid, _, _, _, _ in self.live}
-            with_officer = {S.by[oid]["obj"] for oid, _, sc, _, _ in self.live if sc == OFFICER}
+            objs = {S.by[oid]["obj"] for oid, _, _, _, _, _ in self.live}
+            with_officer = {S.by[oid]["obj"] for oid, _, sc, _, _, _ in self.live if sc == OFFICER}
             ended = {o for o in objs if o not in with_officer and kind_of(S.by, o) == "affiliation"}
             if ended: self.live = frozenset(x for x in self.live if S.by[x[0]]["obj"] not in ended)
         self.recs = [{"id": "%s/%s/%s" % (oid, k, sc), "offer": oid, "k": k, "scope": sc, "obj": S.by[oid]["obj"],
-                      "depth": d, "root": root} for oid, k, sc, d, root in self.live]
+                      "depth": d, "root": root, "roots": roots} for oid, k, sc, d, root, roots in self.live]
         # a self roster's lone-path addition that LANDED seats its key, as a counted addition does, and the same ends
         # reading ends it (a later counted or landed eviction, with the landing in its past) (MUTATION
         # landed_add_unread)
@@ -3039,7 +3047,7 @@ class Seats:
             for L, k, sc, obj in landed_adds(S, Cs, V):
                 if unseated({"id": L["id"], "obj": obj, "scope": sc}, k, sc): continue
                 self.recs.append({"id": "%s/%s/%s" % (L["id"], k, sc), "offer": L["id"], "k": k, "scope": sc, "obj": obj,
-                                  "depth": 0, "root": ("group", obj), "landed": True})
+                                  "depth": 0, "root": ("group", obj), "roots": frozenset({("group", obj)}), "landed": True})
 
     def may_confer(self, up, o):
         """May the holder of the seat offered by `up` confer the seat `o` offers? A chain from a root grant (its top seat
@@ -3073,7 +3081,7 @@ class Seats:
         return fold is None or rec["k"] in fold or rec["k"] in (self.tips_fold(AGENT, rec["obj"]) or ())
 
     def stands(self, k, s, o, root=None):
-        if not any(self._has(r, s) and (root is None or r["root"] == root) and self._member(r) for r in K.sel(self.recs, k=k, obj=o)): return False
+        if not any(self._has(r, s) and (root is None or root in r["roots"]) and self._member(r) for r in K.sel(self.recs, k=k, obj=o)): return False
         fold = self.tips_fold(s, o)                             # with several tips, the fold of their changes
         return fold is None or k in fold
 
@@ -3096,7 +3104,7 @@ class Seats:
         return self.holders("member", o) | self.holders(AGENT, o) | self.holders(NODE, o)
 
     def holders(self, s, o, root=None):
-        got = frozenset(r["k"] for r in K.sel(self.recs, obj=o) if self._has(r, s) and (root is None or r["root"] == root) and self._member(r))
+        got = frozenset(r["k"] for r in K.sel(self.recs, obj=o) if self._has(r, s) and (root is None or root in r["roots"]) and self._member(r))
         fold = self.tips_fold(s, o)
         return got if fold is None else got & fold
 
