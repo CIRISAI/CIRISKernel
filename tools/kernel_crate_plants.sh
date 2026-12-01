@@ -1378,6 +1378,33 @@ plant "root: a bound unmakes the first bundle" src/root.rs 'let first = b.prev()
 # the two planes (CC 5.4.3; tests/planes.rs)
 plant "planes: a file of exactly 64 KiB read as large" src/planes.rs 'if whole_size > SHAPED_FILE_MAX_BYTES || is_chat_or_file(family) {' 'if whole_size >= SHAPED_FILE_MAX_BYTES || is_chat_or_file(family) {'
 plant "planes: chat between offering nodes rides the shaped link" src/planes.rs '|| is_chat_or_file(family) {' '|| false {'
+# what a node does with a row for a party, what it read, standing between two keys (0.6; check_copy.py; tests/copy.rs)
+plant "copy: a lapsed row is routed on" src/copy.rs '    if (rd.lapsed)(id) {' '    if false {'
+plant "copy: the greatest takedown is named" src/copy.rs 'tds.into_iter().min()' 'tds.into_iter().max()'
+plant "copy: a row that names an unheld row is not parked" src/copy.rs '    if let Some(w) = (rd.lacks)(row) {' '    if let Some(w) = None::<Wait<R::Id>> {'
+plant "copy: a stranger link gets what the audience holds" src/copy.rs 'aud.holds(p) && stranger_carries(row, rd)' 'aud.holds(p)'
+plant "copy: a transit key that is not the route row's is attributed" src/copy.rs 'link.attributed.as_ref() == Some(p) && link.key_matches_row' 'link.attributed.as_ref() == Some(p)'
+plant "copy: a link attributed to another key is the peer's" src/copy.rs 'link.attributed.as_ref() == Some(p) && link.key_matches_row' 'link.attributed.is_some() && link.key_matches_row'
+plant "copy: a replication-class row moves with no grant" src/copy.rs 'Sending::NotGranted => return Route::Discard(Reason::NoConsent),' 'Sending::NotGranted => {}'
+plant "copy: a large file crosses a shaped-only link" src/copy.rs 'link.shaping.shaped_only() && planes::plane_for(' 'false && planes::plane_for('
+plant "copy: a large file is refused on an offering link" src/copy.rs 'link.shaping.shaped_only() && planes::plane_for(' 'true && planes::plane_for('
+plant "copy: the bytes asked for are offered as the row" src/copy.rs 'if link.wants == Want::Bytes &&' 'if link.wants == Want::Row &&'
+plant "copy: the bytes of any row are served" src/copy.rs 'f.0 == FILE_FAMILY)' 'f.0 != FILE_FAMILY)'
+plant "copy: a peer's owner is not read" src/copy.rs 'audience::receives(&aud, p, &person, owner_of(p).as_ref())' 'audience::receives(&aud, p, &person, None)'
+plant "copy: a stranger's commons row is bound" src/copy.rs 'matches!(aud, Audience::Keys(_)) || (rd.required)(row)' 'true'
+plant "copy: a trusted signer's commons row is evictable" src/copy.rs '(rd.trusted)(row.signer()) || (rd.named_by_trusted)(row.id())' '(rd.named_by_trusted)(row.id())'
+plant "copy: a required row outside the audience is discarded" src/copy.rs 'owner_of(rd.me).as_ref()) || (rd.required)(row) {' 'owner_of(rd.me).as_ref()) {'
+plant "copy: a key revocation is no stranger row" src/copy.rs '    "key:revocation",' '    "key:revocation_",'
+plant "copy: the rows a row names are not read" src/copy.rs 'row.names().iter().for_each(rid);' 'let _ = rid;'
+plant "copy: the node's own key is not read" src/copy.rs '    rkey(rd.me);' '    let _ = rd.me;'
+plant "copy: no room is shared" src/copy.rs 'rooms.iter().find(|r| both(r))' 'rooms.iter().find(|_| false)'
+plant "copy: one member of the room is enough" src/copy.rs 'on(a) && on(b)' 'on(a) || on(b)'
+plant "copy: the second key's rooms are not read" src/copy.rs 'rooms.extend((t.rooms_of)(b));' 'let _ = b;'
+plant "copy: a serve seat is no standing" src/copy.rs '.find_map(|k| (t.seat_of)(k))' '.find_map(|_| None)'
+plant "copy: a conferral reads no offer" src/copy.rs 'reads.add_id(x.offer.clone());' 'let _ = &x.offer;'
+plant "copy: a conferral reads no owner" src/copy.rs 'reads.add_key(x.owner.clone());' 'let _ = &x.owner;'
+plant "copy: the greatest withdrawal is named" src/copy.rs 'w.id() < &b.by' 'w.id() > &b.by'
+plant "copy: a withdrawal that waits is none" src/copy.rs '(None, Some(i)) => Err(Wait(i)),' '(None, Some(_)) => Ok(None),'
 if [ "$n" -eq 1 ]; then
   echo "ciris-kernel plants: $caught of $total caught"
 else
