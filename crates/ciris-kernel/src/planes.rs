@@ -1,11 +1,24 @@
-//! **planes**: which of the two planes a thing rides (CC 5.4.3, "Two planes"), and the shaped link's constants.
+//! **planes**: which link a thing rides (CC 5.4.3, "Two planes"; "Who holds shaped links, and what rides them"), and
+//! the shaped link's constants. [`plane`] is the whole rule; Edge supplies the [`LinkShaping`] of the link and retires
+//! its own copy of it.
 //!
-//! A shaped link carries rows: statements, posts, messages, reactions, the small images that fit the budget, the
-//! identity and consent rows, and the control traffic of the planes. Bulk and live media, a file of more than 64 KiB
-//! by its whole size, a stream, a call, ride unshaped links of their own, and the shaped plane's claim is never
-//! extended to the bulk plane beside it. Between two offering nodes chat and files cross one direct unshaped link
-//! even where a shaped link exists between them (no cover is promised to an offering pair); they ride a shaped link
-//! only when one end of it is shaped-only ([`plane_for`]).
+//! The rule, by what was agreed on the link ([`LinkShaping`]):
+//! - [`LinkShaping::None`]: no shaping was agreed, so there is ONE link and everything rides it, unshaped
+//!   ([`Plane::Single`]): no plane is chosen, and no bound applies.
+//! - [`LinkShaping::Offering`]: both ends offer shaping and neither asks for it. Two links may stand, and "every
+//!   other pair's chat and bulk cross one direct unshaped link even where a shaped link exists between them, no cover
+//!   having been promised to an offering pair": chat (`chat:*`) and files (`file:*`) ride the unshaped link
+//!   ([`Plane::Bulk`]), as does anything of more than 64 KiB by its whole size; every other row (identity, consent
+//!   and accord rows among them) rides the shaped link ([`Plane::Row`]).
+//! - [`LinkShaping::ShapedOnly`]: either end is shaped-only (it asks for shaping, as the Anonymous Tier requires):
+//!   everything rides the shaped link ([`Plane::Row`]), chat and files too. A thing of more than 64 KiB by its whole
+//!   size never crosses it, whole or in chunks: [`Refusal::TooLarge`], "This file is too large to access over shaped
+//!   links", and a failed bulk dial never falls back onto shaped frames. A peer in anonymous mode carries no stream
+//!   and no call: a `stream:*` row is [`Refusal::NoStream`], and a call is no row and is refused by the caller
+//!   before it asks.
+//!
+//! `whole_size` is the file's whole size for a file (a chunk of a large file is as large as the file), and the
+//! statement's length for a row.
 //!
 //! This is a separate module, not part of [`crate::tables`]: that module reads the acts and policy tables into the
 //! seat law, and these are two constants and one classification of the transport tier, so they merge apart from the
@@ -27,41 +40,70 @@ pub const SHAPED_FILE_MAX_BYTES: u64 = 65_536;
 /// links per node, each at its class's full rate; `seat` links outside the eight".
 pub const SHAPED_LINK_BOUND: u32 = 8;
 
-/// The plane a thing rides.
+/// What was agreed on a link, which Edge supplies per link.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Plane {
-    /// The row plane: it rides a shaped link.
-    Row,
-    /// The bulk plane: it rides an unshaped link of its own and makes no shaping claim.
-    Bulk,
+pub enum LinkShaping {
+    /// No shaping was agreed on this link: one link, everything rides it unshaped.
+    None,
+    /// Both ends offer shaping and neither asks: chat and files ride the unshaped link, the other rows the shaped one.
+    Offering,
+    /// Either end is shaped-only: everything is shaped, a large file is refused, and there is no stream and no call.
+    ShapedOnly,
 }
 
-/// Whether `family` is a chat row (`chat:*`) or a file row (`file:{version}`): the two families whose carriage
-/// between offering nodes is the unshaped link (CC 5.4.3, "Who holds shaped links, and what rides them").
+/// The link a thing rides.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Plane {
+    /// The row plane: the shaped link.
+    Row,
+    /// The bulk plane: the unshaped link beside a shaped one, which makes no shaping claim.
+    Bulk,
+    /// The only link: no shaping was agreed ([`LinkShaping::None`]), so there is no choice of plane, and everything
+    /// rides it unshaped.
+    Single,
+}
+
+/// A thing the link cannot carry, by name (CC 5.4.3).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Refusal {
+    /// More than [`SHAPED_FILE_MAX_BYTES`] by its whole size on a shaped-only link: "This file is too large to access
+    /// over shaped links".
+    TooLarge,
+    /// A stream on a shaped-only link: a peer in anonymous mode carries no stream and no call.
+    NoStream,
+}
+
+impl Refusal {
+    /// The served string of the refusal.
+    pub fn as_str(&self) -> &'static str {
+        match self {
+            Refusal::TooLarge => "This file is too large to access over shaped links",
+            Refusal::NoStream => "A shaped-only link carries no stream and no call",
+        }
+    }
+}
+
+/// Whether `family` is a chat row (`chat:*`) or a file row (`file:*`).
 fn is_chat_or_file(family: &str) -> bool {
     family.starts_with("chat:") || family.starts_with("file:")
 }
 
-/// The plane a row of `family` whose whole size is `whole_size` bytes rides between two offering nodes (CC 5.4.3,
-/// "Two planes"): a file of more than [`SHAPED_FILE_MAX_BYTES`] by its whole size is [`Plane::Bulk`], whatever its
-/// family; chat and file rows are [`Plane::Bulk`] (every other pair's chat and bulk cross one direct unshaped link);
-/// every other row, the identity and consent rows among them, is [`Plane::Row`]. `whole_size` is the file's whole
-/// size, not a chunk's: a chunk of a large file is as large as the file.
-pub fn plane(family: &str, whole_size: u64) -> Plane {
-    if whole_size > SHAPED_FILE_MAX_BYTES || is_chat_or_file(family) {
-        Plane::Bulk
-    } else {
-        Plane::Row
-    }
-}
-
-/// [`plane`], with `shaped_only` true where one end of the link is shaped-only (a node that asks for shaping, as the
-/// Anonymous Tier requires): chat and files then ride the shaped link, and only a large file never does ("A large
-/// file never crosses a shaped link", whole or in chunks; a shaped-only node refuses it by name).
-pub fn plane_for(family: &str, whole_size: u64, shaped_only: bool) -> Plane {
-    if shaped_only && whole_size <= SHAPED_FILE_MAX_BYTES {
-        Plane::Row
-    } else {
-        plane(family, whole_size)
+/// The link a row of `family` whose whole size is `whole_size` bytes rides on a link of this `link` shaping, or the
+/// refusal by name. The module's documentation states the rule.
+pub fn plane(family: &str, whole_size: u64, link: LinkShaping) -> Result<Plane, Refusal> {
+    match link {
+        LinkShaping::None => Ok(Plane::Single),
+        LinkShaping::Offering => {
+            Ok(if whole_size > SHAPED_FILE_MAX_BYTES || is_chat_or_file(family) { Plane::Bulk } else { Plane::Row })
+        }
+        LinkShaping::ShapedOnly => {
+            if family.starts_with("stream:") {
+                Err(Refusal::NoStream)
+            } else if whole_size > SHAPED_FILE_MAX_BYTES {
+                Err(Refusal::TooLarge)
+            } else {
+                Ok(Plane::Row)
+            }
+        }
     }
 }

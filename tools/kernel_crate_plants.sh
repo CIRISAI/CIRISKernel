@@ -965,7 +965,7 @@ plant "the root: a commitment spent on a branch" src/root.rs 'if b.recovery().it
 plant "the root: behind read as any past" src/root.rs '&& self.behind(b, x)' '&& self.in_past(&b.prev()[0], x.id())'
 plant "the root: owners from every held row (r116 K2)" src/root.rs 'if !ids.contains(i) || self.counted(i).is_err() {' 'if false {'
 plant "the root: a settler read as adding its sibling's holders" src/root.rs '}) && (self.bounded_settler(b)' '}) && (false'
-plant "the root: an unsigned rotation leaves a key (K5)" src/root.rs 'b.rotates().filter(|(old, _)| self.voices(b).contains(*old))' 'b.rotates()'
+plant "the root: an unsigned rotation leaves a key (K5)" src/root.rs '.filter(|(old, _)| voices.contains(*old))' '.filter(|(old, _)| voices.contains(*old) || true)'
 plant "the root: a detail given as the name" src/root.rs 'self.counted_raw(i).map_err(|why| detail_of(why).unwrap_or(why))' 'self.counted_raw(i)'
 plant "the root: in force global" src/root.rs 'held.iter().filter(|i| accepted.contains(*i)).cloned().collect();' 'held.iter().cloned().collect();'
 plant "the root: a grant's charter unread" src/root.rs 'self.b(n).is_none_or(|b| !b.duties().contains(g.duty()))' 'false'
@@ -1353,8 +1353,13 @@ plant "root: concurrent re-binds, the cited binding over an earlier re-bind" src
 plant "root: a bound is the newest of a key's bounds, not the minimum" src/root.rs '!bounds.iter().all(|x| self.by.contains_key(*x)' '!bounds.iter().any(|x| self.by.contains_key(*x)'
 plant "root: a bound unmakes the first bundle" src/root.rs 'let first = b.prev().is_empty();' 'let first = false;'
 # the two planes (CC 5.4.3; tests/planes.rs)
-plant "planes: a file of exactly 64 KiB read as large" src/planes.rs 'if whole_size > SHAPED_FILE_MAX_BYTES || is_chat_or_file(family) {' 'if whole_size >= SHAPED_FILE_MAX_BYTES || is_chat_or_file(family) {'
+plant "planes: a file of exactly 64 KiB read as large" src/planes.rs '} else if whole_size > SHAPED_FILE_MAX_BYTES {' '} else if whole_size >= SHAPED_FILE_MAX_BYTES {'
 plant "planes: chat between offering nodes rides the shaped link" src/planes.rs '|| is_chat_or_file(family) {' '|| false {'
+plant "planes: a large file on a shaped-only link is let through" src/planes.rs '} else if whole_size > SHAPED_FILE_MAX_BYTES {' '} else if false {'
+plant "planes: a stream on a shaped-only link" src/planes.rs 'if family.starts_with("stream:") {' 'if false {'
+plant "planes: no shaping agreed still picks a plane" src/planes.rs 'LinkShaping::None => Ok(Plane::Single),' 'LinkShaping::None => Ok(Plane::Row),'
+# a bundle's rotations are a set (0.6; check_root.py's rotation_first_only, rotation_all_or_none)
+plant "root: only the first of a bundle's rotations is read" src/root.rs '            .map(|(old, new)| (old, new))' '            .take(1).map(|(old, new)| (old, new))'
 if [ "$n" -eq 1 ]; then
   echo "ciris-kernel plants: $caught of $total caught"
 else
