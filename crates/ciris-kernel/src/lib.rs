@@ -18,6 +18,9 @@
 //! | [`derived`] | 5, 6 | the order on kinds, the slot, removal by causal past, reach, tally |
 //! | [`cut`] | 6 | the cut, by the well-founded fixed point |
 //! | [`conferral`] | CC 2.4.1.1, CC 4.5.5 | the end of a conferral: an act counted at its head, and in force |
+//! | [`config`] | CC 2.7.7 | a config key is a slot: its one value, contested, or none |
+//! | [`consent_state`] | CC 3.3.1 | a subject's stance toward a target: granted, revoked, none |
+//! | [`signers`] | CC 3.1 | who may sign a row of a family: the family model's signer rule |
 //! | [`consent`] | CC 3.3.7, CC 5.2 | the consent peer set: grants in force, a principal's peers, may a node send |
 //! | [`content`] | CC 2.4.1.1 | room content after a member's seat ends: the rows the end holds good |
 //! | [`epoch`] | CC 2.7.8, CC 4.4.3.22 | a room's content epochs: a minter's next epoch, and the writer's own key that covers the removals held |
@@ -52,7 +55,9 @@ pub mod blind;
 pub mod blob;
 pub mod charter;
 pub mod conferral;
+pub mod config;
 pub mod consent;
+pub mod consent_state;
 pub mod content;
 pub mod copy;
 pub mod cut;
@@ -71,6 +76,7 @@ pub mod ranked;
 pub mod root;
 pub mod route;
 pub mod seat;
+pub mod signers;
 pub mod standing;
 pub mod tables;
 pub mod trust;

@@ -52,6 +52,19 @@ pub fn slot<R: Row, V: Ord + Clone>(
     picks: impl Fn(&R) -> Option<R::Id>,
     value: impl Fn(&R) -> V,
 ) -> (Option<V>, usize) {
+    let spoken: Vec<V> = slot_spoken(c, cands, picks, value).into_iter().map(|(_, v)| v).collect();
+    (ops::one(spoken.iter().cloned()), ops::count(spoken))
+}
+
+/// What the frontier of a slot speaks, row by row ([`slot`] reads it, and so does rule 5 of `crate::config`, which
+/// needs to know whose voice each value is): each row of the frontier with the value it speaks, its own or that of
+/// the claim it picks, in the order of `cands`.
+pub fn slot_spoken<R: Row, V: Ord + Clone>(
+    c: &Concluded<'_, R>,
+    cands: &[usize],
+    picks: impl Fn(&R) -> Option<R::Id>,
+    value: impl Fn(&R) -> V,
+) -> Vec<(usize, V)> {
     let ok: Vec<usize> = cands
         .iter()
         .copied()
@@ -60,18 +73,16 @@ pub fn slot<R: Row, V: Ord + Clone>(
             Some(p) => c.g.id_in_past(&p, i) && c.concluded_id(&p),
         })
         .collect();
-    let spoken: Vec<V> =
-        c.g.frontier(&ok)
-            .into_iter()
-            .map(|i| {
-                let r = c.g.row(i);
-                match picks(r).and_then(|p| c.g.idx(&p)) {
-                    Some(p) => value(c.g.row(p)),
-                    None => value(r),
-                }
-            })
-            .collect();
-    (ops::one(spoken.iter().cloned()), ops::count(spoken))
+    c.g.frontier(&ok)
+        .into_iter()
+        .map(|i| {
+            let r = c.g.row(i);
+            match picks(r).and_then(|p| c.g.idx(&p)) {
+                Some(p) => (i, value(c.g.row(p))),
+                None => (i, value(r)),
+            }
+        })
+        .collect()
 }
 
 /// Removal by causal past (`Causal.counts`): row `i` counts iff it concluded and it is in the past of every
