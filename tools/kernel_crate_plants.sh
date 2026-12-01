@@ -1372,7 +1372,7 @@ plant "withdraws: a cosigned row is withdrawn by a lone key" src/withdraws.rs ' 
 plant "withdraws: the kept list bars nothing"            src/withdraws.rs 'let kept = (who.kept)(target.id());' 'let kept = false;'
 plant "withdraws: a proxy while two bindings compete"    src/withdraws.rs '.filter(|n| !(who.competing)(*n))' '.filter(|_| true)'
 plant "withdraws: a delegation outside the past counts"  src/withdraws.rs '            Ok(b) => b,' '            Ok(_) => true,'
-plant "withdraws: a past that cannot tell reads as none" src/withdraws.rs 'wait = wait.take().or(Some(i));' 'let _ = i;'
+plant "withdraws: a past that cannot tell reads as none" src/withdraws.rs 'note_wait(&mut wait, i);' 'let _ = i;'
 plant "withdraws: an affiliation's key withdraws"        src/withdraws.rs 'if (who.not_affiliation)(s) && subjects' 'if subjects'
 plant "withdraws: a delegate of an affiliation acts"     src/withdraws.rs '.filter(|n| (who.not_affiliation)(*n))' '.filter(|_| true)'
 plant "consent: an owner's grant for one machine moves every node" src/consent.rs 'p == node || g.for_key().is_none_or(|f| f == node)' 'true'
@@ -1383,9 +1383,9 @@ plant "consent: a steward's grant counts unnamed"        src/consent.rs '.filter
 plant "consent: a steward's grant bounds nothing"        src/consent.rs 'if sg.iter().any(|g| !covers(g.classes(), class)) {' 'if false {'
 plant "consent: no steward"                              src/consent.rs '.filter(|s| s != node && Some(s) != owner.as_ref())' '.filter(|_| false)'
 plant "withdraws: rule 5 reaches a node's rows"          src/withdraws.rs 'if let (true, Some(h)) = (target.agent(), w.head()) {' 'if let (_, Some(h)) = (target.agent(), w.head()) {'
-plant "withdraws: rule 5 ignores the binding in the target's past" src/withdraws.rs 'match p.in_past(&b, target.id()) {' 'match Ok::<bool, R::Id>(true) {'
-plant "withdraws: rule 5 admits where the head names another row" src/withdraws.rs 'if o == *s && b == *h {' 'if o == *s {'
-plant "withdraws: rule 5 admits any signer"             src/withdraws.rs 'if o == *s && b == *h {' 'if b == *h {'
+plant "withdraws: rule 5 ignores the binding in the target's past" src/withdraws.rs 'match p.in_past(h, target.id()) {' 'match Ok::<bool, R::Id>(true) {'
+plant "withdraws: rule 5 admits where the head names another row" src/withdraws.rs 'if o == *s && rows.contains(h) {' 'if o == *s {'
+plant "withdraws: rule 5 admits any signer"             src/withdraws.rs 'if o == *s && rows.contains(h) {' 'if rows.contains(h) {'
 # admission of a member, the owner a person, a resignation's target (kernel 0.6, lane C; check_admission.py's plants)
 plant "a widening seats a key with no acceptance of a proposal" src/seat.rs 'if !widening || r.merge() || r.landing().is_some() || r.bundle().is_some() {' 'if true {'
 plant "a widening at its proposal's end is before it" src/seat.rs '(Some(e), Some(w)) if w.asserted().is_none_or(|t| t >= e) => return Err(Refusal::ProposalExpired),' '(Some(e), Some(w)) if w.asserted().is_none_or(|t| t > e) => return Err(Refusal::ProposalExpired),'
@@ -1466,3 +1466,12 @@ else
   echo "ciris-kernel plants: $caught of $total caught (shard $k of $n; $seen plants in all)"
 fi
 [ $total -gt 0 ] && [ $caught -eq $total ]
+
+# 0.6 fix lane W (F2, F5, F10, F11)
+plant "withdraws: the owner's one picked row, not the set"   src/withdraws.rs 'if o == *s && rows.contains(h) {' 'if o == *s && rows.iter().next() == Some(h) {'
+plant "withdraws: a wait names the first row met, not the least" src/withdraws.rs '    if wait.as_ref().is_none_or(|w| i < *w) {' '    if wait.is_none() {'
+plant "content: a member's retraction of another seat's row"  src/content.rs '        if (seat.member)(x.signer()) {
+            note(&mut retracted, *t, 1);' '        if true {
+            note(&mut retracted, *t, 1);'
+plant "consent: replication_set reads no class (a fan-out of nothing)" src/consent.rs '            classes.into_iter().any(|cl| {' '            classes.into_iter().take(0).any(|cl| {'
+plant "consent: the evidence grant is the first steward's, not the least" src/consent.rs 'own.first().copied().or_else(|| stewards.into_iter().min())' 'own.first().copied().or_else(|| stewards.into_iter().next_back())'

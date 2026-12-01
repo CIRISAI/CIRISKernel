@@ -72,7 +72,7 @@ def rev_by(id, signer, key, ra):
     return C.CK.row(id, "revoke", signer, (), key=key, ra=ra)
 
 
-S_, P_, F_, BI = "send", "peers", "force", "bilateral"
+S_, P_, F_, BI, RP = "send", "peers", "force", "bilateral", "repl"
 
 # A3: N owned by O; O's key stolen and revoked (its last row g0 named); the thief's grant gt to A, concurrent with the
 # revocation, taken up by N's row n. A3 with O's self roster and a second device O2; A3_ONE with O's key alone.
@@ -242,7 +242,19 @@ CASES = [
       N_("n", "N", ("gs", "gu", "gr", "gn", "gh"))],
      [(S_, "N", "P", CAP, "n", None, "gs"), (S_, "N", "Q", CAP, "n", None, None), (S_, "N", "R", CAP, "n", None, None),
       (S_, "N", "T", CAP, "n", None, "gn"), (S_, "N", "T", TRC, "n", None, None),
-      (S_, "N", "P", CAP, None, None, None)]),
+      (S_, "N", "P", CAP, None, None, None),
+      (RP, "N", ("P", "Q", "R", "T"), "n", None, {"P", "T"}),
+      (RP, "N", ("P", "Q", "R", "T"), None, None, {"T"})]),
+    ("F10: the steward's bound is one fold for may_send and replication_set: a class the steward's grant does not "
+     "cover is out under the bound (the machine's own grant included), a class it covers moves, and the peer is in "
+     "the fan-out wherever some class moves",
+     [found_self("SH", "H"), add_self("aN", "SH", "N", "H", ("SH",)),
+      G("gn", "N", "T", ("trace:",), 1), G("gh", "H", "T", ("capacity:",), 1, ("aN",), for_key="N"),
+      G("gm", "N", "U", ("capacity:", "trace:"), 1), G("gk", "H", "U", ("capacity:",), 1, ("aN",), for_key="N"),
+      N_("n", "N", ("gn", "gh", "gm", "gk"))],
+     [(S_, "N", "T", TRC, "n", None, None), (S_, "N", "T", CAP, "n", None, "gh"),
+      (S_, "N", "U", CAP, "n", None, "gm"), (S_, "N", "U", TRC, "n", None, None),
+      (RP, "N", ("T", "U", "V"), "n", None, {"T", "U"})]),
     ("with no owner binding, the would-be owner's grant moves nothing",
      [G("go", "O", "P", ("capacity:",), 1), N_("n", "N", ("go",))],
      [(S_, "N", "P", CAP, "n", None, None)]),
@@ -481,6 +493,9 @@ def ask(S, a, kv):
     if k == BI:
         _, x, y, at, now, _w = a
         return C.bilateral(S, x, y, at, now, kv)
+    if k == RP:
+        _, node, addressed, at, now, _w = a
+        return set(C.replication_set(S, node, frozenset(addressed), at, now, kv))
     _, g, at, now, _w = a
     return C.in_force(S, g, at, now, kv)
 
@@ -577,6 +592,10 @@ def fixture():
             elif a[0] == BI:
                 _, x, y, at, now, _w = a
                 js.append({"ask": "bilateral", "a": x, "b": y, "at": at, "now": now, "want": got})
+            elif a[0] == RP:
+                _, node, addressed, at, now, _w = a
+                js.append({"ask": "repl", "node": node, "addressed": sorted(addressed), "at": at, "now": now,
+                           "want": sorted(got)})
             elif a[0] == P_:
                 _, p, at, now, _w = a
                 js.append({"ask": "peers", "principal": p, "at": at, "now": now, "want": sorted(got)})
