@@ -722,10 +722,11 @@ stands, an earlier re-bind or the cited binding (Q19, derived); a re-bind naming
 
 **`planes::plane`, `SHAPED_FRAME_BYTES`, `SHAPED_FILE_MAX_BYTES`, `SHAPED_LINK_BOUND`** (0.6, Edge
 K9). `plane(family, whole_size, link) -> Result<Plane, Refusal>`, where Edge supplies the `LinkShaping` of the link
-(`None`: no shaping agreed, one link, `Plane::Single`; `Offering`: `Bulk` for `chat:*` and `file:*` and for anything
-over 64 KiB by its whole size, `Row` for the identity, consent and accord rows; `ShapedOnly`, either end shaped-only:
-everything `Row`, `Refusal::TooLarge` over 64 KiB, `Refusal::NoStream` for `stream:*`). `whole_size` is the file's whole
-size for a file and the statement's length for a row. Edge retires `mesh::wire::shaper::plane_of`. The constants
+(`None`: no shaping agreed, one link, `Plane::Single`; `Offering`: `Bulk` for the explicit `BULK_FAMILIES` list
+(`chat:*`, `file:{version}`, `stream:head`, `delivery_ack:{stream_id}`; `bulk_family`, which persist reads rather than
+keep a copy) and for anything over 64 KiB, `Row` for the rest; `ShapedOnly`, either end shaped-only: everything `Row`,
+`Refusal::TooLarge` over 64 KiB for any family). `whole_size` is the statement's length for a row and the declared
+size for a byte fetch. Edge retires `mesh::wire::shaper::plane_of`. The constants
 are `constants.tsv` at 13e13bf: 1,400 (`shaped_frame_bytes`; or the link's channel MDU where smaller, which is the
 caller's), 65,536 (`shaped_file_max_bytes`), 8 (`shaped_link_bound`, `seat` links outside the eight). The serving
 order of feed classes is Edge's own and is not here.

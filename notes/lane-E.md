@@ -53,16 +53,23 @@
 - **Reader with an anchor.** With several bundles and no `ReaderAcks`, `Root::heads` returns the reader's anchor, so
   persist builds `Reader { anchor, thumbs, acks: vec![], after: None }` from its trust edge and never passes no
   Reader.
-- **Planes (follow-up).** One function, `planes::plane(family, whole_size, link: LinkShaping) -> Result<Plane,
-  Refusal>`; `plane_for` is gone. Edge supplies `LinkShaping { None, Offering, ShapedOnly }` per link (`ShapedOnly`:
-  either end is shaped-only). `None`: one link, `Plane::Single`, no bound. `Offering`: chat (`chat:*`) and files
-  (`file:*`) and anything over 64 KiB are `Plane::Bulk` (the unshaped link); every other row (identity, consent,
-  accord) is `Plane::Row`. `ShapedOnly`: everything `Row`; over `SHAPED_FILE_MAX_BYTES` is `Refusal::TooLarge` ("This
-  file is too large to access over shaped links"); a `stream:*` row is `Refusal::NoStream` (a call is no row; the
-  caller refuses it before asking). `whole_size` is the file's whole size for a file, the statement's length for a
-  row. Edge retires `mesh::wire::shaper::plane_of`. Own module `planes.rs`, not `tables.rs`: `tables.rs` reads the
-  acts and policy tables and other lanes edit it. FEED_CLASSES is Edge's own and is not taken. Open: which families
-  count as a stream or a call is the Constitution's to name; `stream:` is the family the table has.
+- **Planes (follow-ups 1 and 3).** One function, `planes::plane(family, whole_size, link: LinkShaping) ->
+  Result<Plane, Refusal>`. Edge supplies `LinkShaping { None, Offering, ShapedOnly }` per link (`ShapedOnly`: either
+  end is shaped-only). `None`: one link, `Plane::Single`. `Offering`: a row of a `BULK_FAMILIES` family, or anything
+  over 64 KiB, is `Plane::Bulk` (the unshaped link); every other row (identity, consent, accord) is `Plane::Row`.
+  `ShapedOnly`: everything is `Row`, a `stream:head` row included (a shaped-only member must still hold it); over
+  `SHAPED_FILE_MAX_BYTES` is `Refusal::TooLarge` for ANY family (the shaped link cannot carry a message over the bound
+  either). There is no `NoStream` refusal: "no call, no stream" on a shaped-only link is live media, which Edge
+  refuses before asking, and a stream's bytes, fetched by digest or stream id, whose declared size is the
+  `whole_size` asked; I did not add a separate `Moving` input, the bound applies to the size given. `whole_size` is
+  the statement's length for a row and the declared size for a byte fetch.
+- **`BULK_FAMILIES` and `bulk_family`.** The one explicit list of the families that cross the unshaped link between two
+  offering nodes, from the family registry (CC 3.1.1 and CC 3.1.3): `chat:*` (CC 3.3.11), `file:{version}` (wire
+  `file:v1`, CC 3.3.13), `stream:head` (CC 5.3.3.8), `delivery_ack:{stream_id}` (CC 5.3.3.8). CC 5.4.3 says only "chat
+  and bulk" and names no families, so the list is the kernel's reading, matching Edge's File and Chat classes.
+  Persist should read `BULK_FAMILIES` / `bulk_family` for the plane rule rather than keep its own copy; its
+  `FEED_CLASSES` stays a serving order of its own. Edge retires `mesh::wire::shaper::plane_of`. Own module
+  `planes.rs`, not `tables.rs` (other lanes edit it).
 - **`renames` (follow-up).** The source is persist, not Edge: byte equality of two public key fields in decoded
   payloads (the bundle's `transit_xwing_pubkey`/`onion_hop_xwing_pubkey` for the seat against those of the route row
   in force), presented like `RouteRow::genesis_pair()`. The crate does no comparison.
