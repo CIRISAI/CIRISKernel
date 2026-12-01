@@ -247,6 +247,7 @@ def kind_of(by, obj, is_key=False):
     k = KINDS.get(g["scope"]) if "kind_partial" in MUT else KINDS.get(g["scope"], "community")   # MUTATION kind_partial
     # a community's record says whether it is an infrastructure community: `cohort_subkind` (any other value, or none,
     # is a community)
+    if k == "voice" and "room_key_no_person" in MUT: return "community"   # MUTATION: a voice's roster read as a community: its room keys map to no person (lane G)
     if k == "community" and g.get("cohort_subkind") == "infrastructure" and "subkind_unread" not in MUT:
         return "infrastructure"
     # an affiliation (CC 3.4.7, CC 4.4.3.12: a licensing authority) is a community record whose `declared_cohort` is

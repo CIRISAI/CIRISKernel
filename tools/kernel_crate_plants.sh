@@ -1375,6 +1375,8 @@ plant "root: concurrent re-binds, the least id wins" src/root.rs 'if let [only] 
 plant "root: concurrent re-binds, the cited binding over an earlier re-bind" src/root.rs 'rest.retain(|r| !top.contains(r));' 'break;'
 plant "root: a bound is the newest of a key's bounds, not the minimum" src/root.rs '!bounds.iter().all(|x| self.by.contains_key(*x)' '!bounds.iter().any(|x| self.by.contains_key(*x)'
 plant "root: a bound unmakes the first bundle" src/root.rs 'let first = b.prev().is_empty();' 'let first = false;'
+# a room key's person (0.6, lane G): a voice's roster of room keys is not a self kind, so no room key maps to its voice
+plant "persons: a room key maps to no person"            src/seat.rs 'matches!(k, Some(CommunityKind::SelfRoster) | Some(CommunityKind::Voice))' 'matches!(k, Some(CommunityKind::SelfRoster))'
 # the two planes (CC 5.4.3; tests/planes.rs)
 plant "planes: a file of exactly 64 KiB read as large" src/planes.rs '} else if whole_size > SHAPED_FILE_MAX_BYTES {' '} else if whole_size >= SHAPED_FILE_MAX_BYTES {'
 plant "planes: chat between offering nodes rides the shaped link" src/planes.rs '|| is_chat_or_file(family) {' '|| false {'
