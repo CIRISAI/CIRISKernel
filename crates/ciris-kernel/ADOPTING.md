@@ -199,6 +199,32 @@ room's whole named reply chain as ciphertext it cannot read; the tier gives it t
   residual: "a reader stalled at b0 leaves it by acknowledging a bundle that counts over its own past without the
   double signers, or by re-rooting. So a strict majority that double-signs can stall a reader that saw the bad
   side first, and cannot capture it."
+- The root fold is over holders by identity (0.5.2, CIRISKernel#63): a signed routine rotation of a holder's key
+  (`RootBundle::rotates`, the old key signing the bundle) is no removal of that holder. Beside an open sibling bundle
+  that keeps the old key, the two are no cut (rules 5 and 6 do not read it), a reader holding both is at both tips,
+  and the holder is in force under BOTH keys: a halt under either takes hold there, and after a bundle names both
+  tips only the new key does. `Root::in_force` gives keys, so at unjoined tips it can list two keys of one holder:
+  count holders with `Root::holder_at`, as `grant_in_force` does. Present `rotates` exactly where the bundle cites a
+  new key record for an unchanged `holders` identity reference outside a recovery (WIRE_MAP G35); the kernel sees
+  keys, not identity references, and reads a declared rotation only where the old key signs and the new key is new
+  to every predecessor (a "rotation" onto a key a predecessor seats is a removal). A real removal of the holder on
+  another tip takes the rotated key out of the fold too. **Caller duty:** that the new key's record is of the same
+  identity as the old (its `iss` the holder's identity reference) is the store's to check; the kernel cannot (WIRE_MAP
+  G35).
+- The old key's halt beside an unjoined rotation takes hold (the sibling still seats the holder at it). The holder's
+  remedy, if the old key is at risk, is to revoke it with no bound: where the rotation is held the holder goes on under
+  the new key; at a reader holding only the sibling the holder leaves the live holders until the join (Stalled, never
+  lost).
+- A reader holding only the sibling answers a halt under the new key `halt_signer_not_in_force`. Keep the row, do not
+  latch it, read it again when a bundle of that lineage lands, and do not carry it onward meanwhile. So a holder who
+  has rotated and must halt before a join signs the halt under both keys; and a holder joins before it rotates where
+  it can.
+- A holder's two rotations of its own key on sibling bundles are no cut, but the holder signed both: it is a rule-6
+  double signer at that head (by holder, under any of its keys), with no say in any count there (the siblings' own
+  majorities, grants) until a bundle names both tips; its own statement on each rotation stays its consent to its own
+  seat. Its halt halts under any of its three keys (the old one and both new ones). The join seats one key, and only
+  that key halts after it. The edge: with three holders and one rotated twice, every count needs both of the other
+  two until the join.
 - A settler of a contested head is a bundle at that head naming the contested siblings, with `RootBundle::settles`
   the one that stands, and carrying that sibling's holders, seats, charter and recovery commitments unchanged (it
   states nothing of its own); it is counted over the holders with a say there. Holders a later line removed can halt

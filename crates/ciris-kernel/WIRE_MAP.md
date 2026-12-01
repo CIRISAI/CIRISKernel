@@ -460,7 +460,7 @@ and the `ReceipterEnd` kind, not a row accessor.
 | `family` | payload `family_key_id` (text) | |
 | `version` | payload `version` | |
 | `prev` | `refs.prev`, then `refs.further_prev` on a join | object ids. `genesis-refs` carries `further_prev` beside `prev` (`manifests/signed_object_v2.cddl`; CC 2.6.1.11) |
-| `holders` | payload `holders` (a set) | identity references |
+| `holders` | payload `holders` (a set), each holder presented as the key of the key record the bundle cites for it under `refs.also.cites` [G35] | one key per holder: its genesis key until a rotation or recovery seats another |
 | `seats` | payload `serve_nodes` (a set) | identity references |
 | `charter` | payload `charter`, compared whole (its deterministic encoding) | |
 | `duties` | `charter.scope` (a set of tokens) | |
@@ -469,8 +469,9 @@ and the `ReceipterEnd` kind, not a row accessor.
 | `recovery` | `charter.recovery_commitments`: holder to the commitment `[-16, SHA-256(["CEG-recovery/2", [key]])]`, not the key [G30] | |
 | `settles` | the sibling that stands, under `refs.target` (PROVISIONAL [N9]) | object id |
 | `recovers` | a recovery bundle (one statement, `iss` the holder, `kid` the recovery key): (the holder, by its identity reference `iss`; the key of the holder's new signing-key record under `refs.also.cites`) [G31] | |
+| `rotates` | a holder's routine rotation by an ordinary counted bundle: (the key the predecessor cites for that holder's identity reference, the key this bundle cites for the same identity reference), where the two cited records differ and the bundle is no recovery [G35] | read only where the old key signs and the bundle has the shape of one (0.5.2): then no removal of that holder |
 | `iat` | `floor(asserted_at / 1000)` | seconds |
-| `statements` | each verified statement: (`kid` as an identity reference, its CWT `iat`). The holder it speaks for is resolved from `holders` and the key records under `refs.also.cites`: a holder's current key in the bundle in force, its first key being its identity's genesis key, a later one named by a recovery (`recovers`). A voice under a key a recovery retired is no voice; a holder is one voice across its keys [G1] | |
+| `statements` | each verified statement: (`kid` as an identity reference, its CWT `iat`). The holder it speaks for is resolved from `holders` and the key records under `refs.also.cites`: a holder's current key in the bundle in force, its first key being its identity's genesis key, a later one named by a recovery (`recovers`) or a routine rotation (`rotates`). A voice under a key a recovery retired is no voice; a holder is one voice across its keys [G1] | |
 
 ### 7.11 `root::RootGrant`
 
@@ -670,3 +671,4 @@ presents a wire row and the text leaves it to the reader.
 | G32 | `RootGrant::scope` | a token of the grant's `scope` naming the room | TEXT, and the guess was wrong: the room is a token of the grant's `scope` (CC 3.2 T7), not `community_id`; the token's spelling is not yet stated |
 | G33 | `KeyEndRow::roster_end` | a concluded eviction by the person's self roster, under its own count rule; never signed by the successor | RULED: it ends the key as a key of that person (no voice or standing; persons(`kid`) no longer gives that person, so `iss` = that person with that `kid` is a door refusal), not its liveness; `effective_at` and `revoked_at` are documentary; checked twice |
 | G34 | `AudienceRow::follows` | the family's existing role (`custody` its content, `stream:head` its stream), else `refs.also.cites` (`duty` the permission); the ownership family is the owner binding itself and follows nothing (0.5.1) | RULED; no such reference is `follows_not_named`; checked twice |
+| G35 | `RootBundle::holders`, `RootBundle::rotates` | `holders` on the wire is a set of identity references and the key of each is its cited key record (CC 2.6.1.11, "What a bundle carries and names"); the crate reads one KEY per holder, so the store presents the cited record's key, and presents `rotates` where one identity reference's cited record moves between the predecessor and the bundle outside a recovery (CC 2.6.1.11, "Which key a later bundle seats": routine rotation, the holder's statement under its current key its consent). The crate cannot see the identity reference: a store that presents a removal and an addition as `rotates`, or the reverse, moves the fold (0.5.2) | TEXT (derivable); the kernel's reading for 0.5.2, checked once |

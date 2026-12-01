@@ -351,9 +351,46 @@ class Root:
         rotation_unsigned_leaves: every declared rotation)."""
         r = b.get("rotates")
         if not r: return None
-        return r if ("owner_any_row" in MUT or "rotation_unsigned_leaves" in MUT or r[0] in self.voices(b)) else None
+        if not ("owner_any_row" in MUT or "rotation_unsigned_leaves" in MUT or r[0] in self.voices(b)): return None
+        # 0.5.2 (CIRISKernel#63): a rotation is of the SHAPE of one: the old key a predecessor seats and b does not, the
+        # new key b seats and no predecessor does. A declared rotation onto a key a predecessor already seats (another
+        # holder's) is a removal, and links no keys (MUTATION rotation_shape_unread)
+        if "rotation_shape_unread" not in MUT and not self.rotation_shaped(b, r): return None
+        return r
 
-    def meets(self, b, voices, within=None, prevs=None):
+    def rotation_shaped(self, b, r):
+        old, new = r
+        ps = [self.by[p] for p in b["prev"] if p in self.by]
+        return (old != new and old not in b["holders"] and new in b["holders"]
+                and any(old in p["holders"] for p in ps) and not any(new in p["holders"] for p in ps))
+
+    def rotates_holder(self, b, k):
+        """b's signed rotation moves holder k (under the key k) to a new key: b keeps that holder, it does not remove it
+        (CC 2.6.1.11: a later bundle seats a holder at a new key where the holder's statement under its current key
+        counts in it; MUTATION rotation_is_removal: as 0.5.1, a rotation removes the old key's holder)."""
+        if "rotation_is_removal" in MUT: return False
+        r = self.signed_rotation(b)
+        return r is not None and r[0] == k
+
+    def holder_ident(self, tips):
+        """The fold's holder identity at `tips`: keys are one holder where a signed, concluded rotation on the tips'
+        lines links them (routine rotations only; a recovery keeps its own reading in the fold). A function from a key
+        to its holder's least key (MUTATION fold_by_key: every key its own holder, as 0.5.1)."""
+        if "fold_by_key" in MUT: return lambda k: k
+        lines = set().union(*[self.line(t) for t in tips]) if tips else set()
+        own = {}
+        def find(k):
+            while own.get(k, k) != k: k = own[k]
+            return k
+        for i in self._order:
+            if i not in lines or not self.counted(i)[0]: continue
+            r = self.signed_rotation(self.by[i])
+            if r is None: continue
+            a, c = find(r[0]), find(r[1])
+            if a != c: own[max(a, c)] = min(a, c)
+        return find
+
+    def meets(self, b, voices, within=None, prevs=None, consent=None):
         """b's count on `voices`: one predecessor, a strict majority of its live holders; a JOIN, a strict majority
         of EACH named predecessor's live holders, each voice a key that predecessor seats under the same key, less the
         keys retired across its branches (MUTATION join_common_base: a strict majority of the holders common to
@@ -383,7 +420,9 @@ class Root:
         if prevs and "count_over_own" not in MUT and "join_common_base" not in MUT and "join_union" not in MUT \
                 and "join_signers_unread" not in MUT and ("added_signers_join_only" not in MUT or len(prevs) >= 2) \
                 and ("settler_signs_for_added" in MUT or not self.bounded_settler(b)):
-            return all(frozenset(voices) & ks for _, ks in self.join_signers(b, prevs))
+            # `consent`: the voices read for the holders that must sign it (default: `voices`)
+            cv = frozenset(voices if consent is None else consent)
+            return all(cv & ks for _, ks in self.join_signers(b, prevs))
         return True
 
     def join_signers(self, b, prevs=None):
@@ -784,8 +823,13 @@ class Root:
             and b["id"] not in c.get("names", ()) and c["id"] not in b.get("names", ())
 
     def _removes(self, b, k):
-        """b removes holder k: a predecessor seats k, and b does not."""
-        return k not in b["holders"] and any(k in self.by[p]["holders"] for p in b["prev"])
+        """b removes holder k: a predecessor seats k, and b does not, under k or under the key b's own signed rotation
+        moves it to (a rotation is no removal, 0.5.2)."""
+        return k not in b["holders"] and not self.rotates_holder(b, k) and any(k in self.by[p]["holders"] for p in b["prev"])
+
+    def _keeps(self, c, k):
+        """c keeps holder k: under k, or under the key c's own signed rotation moves it to."""
+        return k in c["holders"] or self.rotates_holder(c, k)
 
     def void_reason(self, i):
         """Why bundle i is void, where it is: `genesis_join_contested` for a join a rival under another charter
@@ -796,8 +840,8 @@ class Root:
     def _cut(self, b, c):
         """Siblings b and c, one cutting a holder the other keeps."""
         return self._siblings(b, c) and (
-            any(self._removes(b, k) and k in c["holders"] for k in self.by[b["prev"][0]]["holders"]) or
-            any(self._removes(c, k) and k in b["holders"] for k in self.by[c["prev"][0]]["holders"]))
+            any(self._removes(b, k) and self._keeps(c, k) for k in self.by[b["prev"][0]]["holders"]) or
+            any(self._removes(c, k) and self._keeps(b, k) for k in self.by[c["prev"][0]]["holders"]))
 
     def double_signers(self, bs, at=None):
         """RULE 6's double signers, per head: {the head (a successor's prev, as a set): the holders (owner classes,
@@ -811,6 +855,16 @@ class Root:
                 oc = {self.owner(k, at) for k in self.voices(c)}
                 out.setdefault(frozenset(b["prev"]), set()).update(
                     self.owner(k, at) for k in self.voices(b) if self.owner(k, at) in oc)
+        # a holder's two rotations at one head (the Constitution's ruling, 0.5.2): siblings each rotating the same old
+        # key to a different new key are no cut (the holders by identity are the same), but the holder signed both: it
+        # is a double signer at that head (owner class, so under any of its keys) and the others who signed both are
+        # not (they cut nobody). MUTATION double_rotation_say: it keeps its say
+        if "double_rotation_say" not in MUT:
+            for b in bs:
+                for c in bs:
+                    rb, rc = self.signed_rotation(b), self.signed_rotation(c)
+                    if rb and rc and rb[0] == rc[0] and rb[1] != rc[1] and self._siblings(b, c):
+                        out.setdefault(frozenset(b["prev"]), set()).add(self.owner(rb[0], at))
         return out
 
     def no_say(self, rd):
@@ -822,7 +876,13 @@ class Root:
         if hs is None: return frozenset()
         D = self.double_signers([self.by[i] for i in self._base(rd)])
         if "double_signer_mark_carried" in MUT: return frozenset().union(*D.values()) if D else frozenset()
-        return frozenset().union(*[v for p, v in D.items() if p <= set(hs)])
+        # at that head: the reader is at it, or at two or more of its successors that no bundle has joined (heads in
+        # force whose prev is that head: the 0.5.2 ruling, "until a bundle names both tips"; one successor in force,
+        # a settler's or a line's, has decided the head for the reader; MUTATION double_signer_tips_unread: only a
+        # reader at the head itself)
+        at = lambda p: p <= set(hs) or ("double_signer_tips_unread" not in MUT
+                                         and sum(frozenset(self.by[h]["prev"]) == p for h in hs) >= 2)
+        return frozenset().union(*[v for p, v in D.items() if at(p)])
 
     def contested(self, ids):
         """Of the bundles `ids` (those counting for a reader before these rules), the ones that do not count:
@@ -849,7 +909,12 @@ class Root:
             if "double_signer_settles" in MUT and not any(self._cut(b, c) for c in bs): d = set()
             ks = {k for k in self.voices(b) if self.owner(k) in d}
             no[b["id"]] = ks
-            if ks and (b.get("recovers") is not None or not self.meets(b, self.voices(b) - ks)): out.add(b["id"])
+            # a double signer's statement under the old key of b's OWN rotation of it stays its consent to its own
+            # seat (no say in the count, but the seat change is its own: the 0.5.2 ruling on two rotations of one
+            # holder; MUTATION double_rotation_consent_dropped: it is dropped with the say)
+            sr = self.signed_rotation(b)
+            cons = (self.voices(b) - ks) | ({sr[0]} if sr and sr[0] in ks and "double_rotation_consent_dropped" not in MUT else set())
+            if ks and (b.get("recovers") is not None or not self.meets(b, self.voices(b) - ks, consent=cons)): out.add(b["id"])
         # rule 5
         if "rule5_unread" not in MUT:
             live = [b for b in bs if b["id"] not in out and not self.bounded_settler(b)]
@@ -941,7 +1006,12 @@ class Root:
         differ, those common to them (MUTATION fold_common: always the common; fold_union: no guard)."""
         bs = [self.by[t] for t in tips]
         if len(bs) == 1: return (frozenset(bs[0]["holders"]), frozenset(bs[0]["seats"]))
-        ch = frozenset.intersection(*[frozenset(b["holders"]) for b in bs])
+        # the holders common to the tips BY IDENTITY (0.5.2, CIRISKernel#63): a holder every tip seats, under whichever
+        # key each seats it at, so a holder one tip rotated is common beside a sibling keeping the old key, under both
+        # keys (each is the key a bundle in force seats it at) until a bundle names both
+        idn = self.holder_ident(tips)
+        ch = frozenset(k for b in bs for k in b["holders"]
+                       if all(any(idn(j) == idn(k) for j in c["holders"]) for c in bs))
         cs = frozenset.intersection(*[frozenset(b["seats"]) for b in bs])
         if "fold_common" in MUT or (len({self.regime(t) for t in tips}) > 1 and "charter_folds" not in MUT):
             return (ch, cs)
@@ -983,6 +1053,16 @@ class Root:
                         for r in self._removals(t2, rot[0], field):
                             rr = self.by[r].get("recovers")
                             if (rr is None or rr[0] != rot[0]) and r not in self.past(a): ok = False; break
+                    if not ok: break
+                    # so is a routine rotation (0.5.2): the key a signed rotation seats is in only where the holder
+                    # itself is in, so a tip that REALLY removes the holder (by a bundle that neither rotates nor
+                    # recovers it) takes the rotated key out (MUTATION rotation_outlives_removal)
+                    sr = self.signed_rotation(self.by[a]) if a is not None and field == "holders" else None
+                    if sr is not None and sr[1] == k and "rotation_outlives_removal" not in MUT:
+                        for r in self._removals(t2, sr[0], field):
+                            q = self.by[r]
+                            if q.get("recovers") is None and not self.rotates_holder(q, sr[0]) and r not in self.past(a):
+                                ok = False; break
                     if not ok: break
                 if ok: return True
             return False
@@ -1026,7 +1106,15 @@ class Root:
             lines = set().union(*[self.line(n) for n in named])
             if any(x not in lines for x in seen): return False
         base = self.live(self.fold(named)[0])
-        return 2 * len(frozenset(g["signers"]) & base) > len(base)
+        # counted over holders, not keys (0.5.2): a holder seated under two keys at unjoined tips is one
+        return self.majority(g["signers"], base, named)
+
+    def majority(self, voices, held, tips):
+        """The voices among `held` (the holders in force at `tips`, as keys) are a strict majority of them, counted by
+        holder: the keys of one holder (holder_ident) are one (MUTATION grant_count_by_key: counted by key)."""
+        idn = (lambda k: k) if "grant_count_by_key" in MUT else self.holder_ident(tips)
+        hs = {idn(k) for k in held}
+        return 2 * len({idn(k) for k in voices if k in held}) > len(hs)
 
     def antichain(self, named):
         """The bundles a grant names are an antichain: none in another's past (MUTATION grant_antichain_unread)."""
@@ -1085,10 +1173,22 @@ class Root:
         if h is None or h["kind"] != "halt": return (False, "halt_unknown")
         hs = self.heads(rd)
         if hs is None: return (False, "genesis_bundle_not_anchored")
-        if h["signer"] not in self.live(self.fold(hs)[0]): return (False, "halt_signer_not_in_force")
+        held = self.live(self.fold(hs)[0])
+        if h["signer"] not in held and not self.double_signer_key(h["signer"], hs, held, rd):
+            return (False, "halt_signer_not_in_force")
         if "double_signer_halt_suppressed" in MUT and self.owner(h["signer"]) in self.no_say(rd):
             return (False, "halt_signer_not_in_force")
         return (True, None)
+
+    def double_signer_key(self, k, hs, held, rd):
+        """A double signer at the reader's head halts under ANY of its keys there (the 0.5.2 ruling: the old key and
+        both keys its two rotations seat): k is live, a key some bundle on the lines of the heads in force seats, its
+        holder (owner class) has no say at that head, and that holder is in force (MUTATION
+        double_signer_halt_by_key: only a key in force halts)."""
+        if "double_signer_halt_by_key" in MUT or not self.live([k]): return False
+        o = self.owner(k)
+        if o not in self.no_say(rd) or not any(self.owner(j) == o for j in held): return False
+        return any(k in self.by[x]["holders"] for t in hs for x in self.line(t))
 
     def grant_waits(self, gid, rd):
         """The row grant_in_force waits on for reader rd, where it refuses the grant for a row not held: the grant itself
@@ -1128,7 +1228,7 @@ class Root:
         if "double_signer_grant_voices" not in MUT:
             ns = self.no_say(rd)
             gv = frozenset(k for k in gv if self.owner(k) not in ns)
-        if not 2 * len(gv & H) > len(H) and "grant_count_unread" not in MUT:
+        if not self.majority(gv, H, hs) and "grant_count_unread" not in MUT:
             return (False, "grant_voices_not_in_force")
         if g["duty"] not in self.scope_in_force(rd) and "grant_scope_unread" not in MUT:
             return (False, "grant_scope_not_in_force")

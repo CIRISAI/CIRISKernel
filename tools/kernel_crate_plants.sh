@@ -893,15 +893,30 @@ plant "the root: a join naming a void predecessor blocked (join_void_prev_blocks
 plant "the root: a join naming a reader-void predecessor blocked" src/root.rs 'b.prev().len() < 2 && b.prev().iter().any(|p| out.contains(p))' 'b.prev().iter().any(|p| out.contains(p))'
 plant "the root: the reader's line unread" src/root.rs 'if !rv.contains(a) && !self.contested(&rest).contains(a) {' 'if true {'
 plant "the root: a rotation outlives the seat" src/root.rs '*n == k && rotates' '*n == k && rotates && false'
+plant "the root: a signed rotation read as a removal (0.5.1, by key)" src/root.rs '            && !self.rotates_holder(b, k)
+' ''
+plant "the root: the fold's common holders by key" src/root.rs 'bs.iter().all(|c| c.holders().iter().any(|j| Self::find_in(&idn, j) == h))' 'h == h && bs.iter().all(|c| c.holders().contains(k))'
+plant "the root: a rotated key outlives a real removal" src/root.rs 'srot.as_ref().is_none_or(|old| {' 'srot.as_ref().filter(|_| false).is_none_or(|old| {'
+plant "the root: a rotation's shape unread" src/root.rs '.filter(|r| self.rotation_shaped(b, *r))' '.filter(|r| true || self.rotation_shaped(b, *r))'
+plant "the root: grants counted by key" src/root.rs '        let idn = self.holder_ident(tips);
+        let hs: BTreeSet<B::Key>' '        let idn: BTreeMap<B::Key, B::Key> = BTreeMap::new();
+        let _ = tips;
+        let hs: BTreeSet<B::Key>'
+plant "the root: two rotations of one holder give no double signer" src/root.rs 'if ob == oc && nb != nc && self.siblings(b, c) {' 'if false && ob == oc && nb != nc && self.siblings(b, c) {'
+plant "the root: a double signer has its say at its unjoined tips" src/root.rs '                    .count()
+                    >= 2' '                    .count()
+                    >= usize::MAX'
+plant "the root: a double signer halts only under a key in force" src/root.rs 'if !held.contains(h.signer()) && !self.double_signer_key(h.signer(), &hs, &held, rd) {' 'if !held.contains(h.signer()) {'
+plant "the root: a rotating holder's own consent dropped with its say" src/root.rs '                    cons.insert(old.clone());' '                    let _ = old;'
 plant "the root: the join's prev unread" src/root.rs 'if first.map(|q| q.id()) != Some(&b.prev()[0]) {' 'if false {'
 plant "the root: a join revives a retired key" src/root.rs 'let gone = if prevs.len() >= 2 { self.retired(prevs) } else { BTreeSet::new() };' 'let gone: BTreeSet<B::Key> = BTreeSet::new();'
-plant "the root: a grant resolves without the in-force count" src/root.rs 'if 2 * voices <= held.len() {' 'if false {'
+plant "the root: a grant resolves without the in-force count" src/root.rs 'if !self.majority(&voices, &held, &hs) {' 'if false {'
 plant "the root: a grant's cosignatures unread" src/root.rs '            if r.cosigns() == Some(gid) {' '            if false && r.cosigns() == Some(gid) {'
 plant "the root: a double signer a voice on both siblings (rule 6)" src/root.rs 'self.voices(b).iter().map(|k| self.owner_opt(k, at)).filter(|k| oc.contains(k)).collect();' 'Vec::new();'
-plant "the root: a double signer a voice for a grant at that head" src/root.rs 'self.grant_voices(gid).into_iter().filter(|k| held.contains(k) && !ns.contains(&self.owner(k))).count();' 'self.grant_voices(gid).into_iter().filter(|k| held.contains(k) || ns.is_empty() && false).count();'
+plant "the root: a double signer a voice for a grant at that head" src/root.rs 'self.grant_voices(gid).into_iter().filter(|k| held.contains(k) && !ns.contains(&self.owner(k))).collect();' 'self.grant_voices(gid).into_iter().filter(|k| held.contains(k) || ns.is_empty() && false).collect();'
 plant "the root: a double signer a voice for settling (only on the successors it signed)" src/root.rs 'let d = ds.get(&p).unwrap_or(&none);' 'let d = if bs.iter().any(|c| self.siblings(b, c) && (self.cuts_kept(b, c) || self.cuts_kept(c, b))) { ds.get(&p).unwrap_or(&none) } else { &none };'
-plant "the root: a double signer's halt suppressed" src/root.rs 'if !self.live(self.fold(&hs).0).contains(h.signer()) {' 'if !self.live(self.fold(&hs).0).contains(h.signer()) || self.no_say(rd).contains(&self.owner(h.signer())) {'
-plant "the root: the double signer's mark carried to later heads" src/root.rs '.filter(|(p, _)| p.is_subset(&hs))' '.filter(|(p, _)| !p.is_empty() || p.is_subset(&hs))'
+plant "the root: a double signer's halt suppressed" src/root.rs 'if !held.contains(h.signer()) && !self.double_signer_key(h.signer(), &hs, &held, rd) {' 'if !held.contains(h.signer()) && !self.double_signer_key(h.signer(), &hs, &held, rd) || self.no_say(rd).contains(&self.owner(h.signer())) {'
+plant "the root: the double signer's mark carried to later heads" src/root.rs '.filter(|(p, _)| at(p))' '.filter(|(p, _)| !p.is_empty() || at(p))'
 plant "the root: rule 5 unread" src/root.rs '        out.extend(dep);' '        let _ = dep;'
 plant "the root: a recovery behind its holder's head concludes" src/root.rs 'if behind_head {' 'if false {'
 plant "an explicit acknowledgement reads no S'' over its own past" src/seat.rs 'let explicit = if ar.seat_kind() == SeatKind::Ack { ar.room() } else { None };' 'let explicit: Option<ObjOf<R>> = None;'
@@ -920,7 +935,7 @@ plant "the root: differing charters fold" src/root.rs '        if charters.len()
 plant "the root: the fold unguarded" src/root.rs 'self.removals(t2, k, field).iter().all(|r| a.as_ref().is_some_and(|a| self.in_past(r, a)))' 'true'
 plant "the root: the anchor unread" src/root.rs 'rd.anchor.as_ref().filter(|a| firsts.contains(a))' 'firsts.first().copied()'
 plant "the root: two thumbprint matches pick one" src/root.rs '(m.len() == 1).then(|| m[0].clone())' 'm.first().map(|x| (*x).clone())'
-plant "the root: who else signs unread" src/root.rs '|| self.join_signers(b).iter().all(|(_, ks)| ks.iter().any(|k| voices.contains(k))))' '|| true)'
+plant "the root: who else signs unread" src/root.rs '|| self.join_signers(b).iter().all(|(_, ks)| ks.iter().any(|k| cv.contains(k))))' '|| true)'
 plant "the root: a retired or left key re-seated" src/root.rs 'if b.holders().iter().any(|k| retired.contains(k) || left.contains(k)) {' 'if false {'
 plant "the root: a commitment spent on a branch" src/root.rs 'if b.recovery().iter().any(|(_, c)| spent.contains(c)) {' 'if false {'
 plant "the root: behind read as any past" src/root.rs '&& self.behind(b, x)' '&& self.in_past(&b.prev()[0], x.id())'
