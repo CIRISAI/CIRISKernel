@@ -1305,14 +1305,24 @@ class Root:
                     if a != b: behind[(a, b)] = past(a, b)
         except Need as e:
             return ("wait", e.id)
-        rest = play
-        while rest:
-            top = [r for r in rest if not any(behind[(r, o)] for o in rest if o != r)]
-            if len(top) == 1: return ("rebind", top[0])
-            if not top: break
-            if "rebind_contested_least" in MUT: return ("rebind", top[0])
-            if "rebind_contested_cited" in MUT: break
-            rest = [r for r in rest if r not in top]
+        n_ = len(play)
+        win = [c for c in play if all(o == c or behind[(o, c)] for o in play)]
+        if "rebind_old_loop" in MUT:
+            rest = play
+            while rest:
+                top = [r for r in rest if not any(behind[(r, o)] for o in rest if o != r)]
+                if len(top) == 1: return ("rebind", top[0])
+                if not top: break
+                rest = [r for r in rest if r not in top]
+            return ("cited", cited)
+        if len(win) == 1 and n_: return ("rebind", win[0])
+        if "rebind_contested_least" in MUT and play:
+            top = [r for r in play if not any(behind[(r, o)] for o in play if o != r)]
+            if top: return ("rebind", top[0])
+        if "rebind_contested_cited" in MUT: return ("cited", cited)
+        before = [c for c in play if all(o == c or behind[(c, o)] for o in play)]
+        latest = [c for c in before if not any(o != c and behind[(c, o)] for o in before)]
+        if len(latest) == 1: return ("rebind", latest[0])
         return ("cited", cited)
 
 

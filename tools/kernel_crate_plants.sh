@@ -1415,8 +1415,9 @@ plant "root: a re-bind counted at a bundle off the reader's line" src/root.rs 'i
 plant "root: a re-bind counted with no majority of its head's holders" src/root.rs 'if !self.counted_over(signers, core::slice::from_ref(rebind_head)) {' 'if false {'
 plant "root: a re-bind stands over a later bundle naming new keys" src/root.rs '.all(|x| x.seats().contains(seat) && !renames(x.id()))' '.all(|x| x.seats().contains(seat))'
 plant "root: a re-bind ended by a later bundle that drops the seat unread" src/root.rs '.all(|x| x.seats().contains(seat) && !renames(x.id()))' '.all(|x| !renames(x.id()))'
-plant "root: concurrent re-binds, the least id wins" src/root.rs 'if let [only] = top[..] {' 'if let [only, ..] = top[..] {'
-plant "root: concurrent re-binds, the cited binding over an earlier re-bind" src/root.rs 'rest.retain(|r| !top.contains(r));' 'break;'
+plant "root: concurrent re-binds, the least tip wins" src/root.rs 'if let Some(w) = (0..n).find(|&c| all_before(c)) {' 'if let Some(w) = (0..n).find(|&c| (0..n).all(|o| o == c || !behind[c][o])) {'
+plant "root: concurrent re-binds, the cited binding over an earlier re-bind" src/root.rs 'let before: Vec<usize> = (0..n).filter(|&c| all_after(c)).collect();' 'let before: Vec<usize> = Vec::new();'
+plant "root: a partly contested chain, a re-bind in one other's past stands (the old loop)" src/root.rs 'let all_after = |c: usize| (0..n).all(|o| o == c || behind[c][o]);' 'let all_after = |c: usize| (0..n).any(|o| o != c && behind[c][o]);'
 plant "root: a bound is the newest of a key's bounds, not the minimum" src/root.rs '!bounds.iter().all(|x| self.by.contains_key(*x)' '!bounds.iter().any(|x| self.by.contains_key(*x)'
 plant "root: a bound unmakes the first bundle" src/root.rs 'let first = b.prev().is_empty();' 'let first = false;'
 # a room key's person (0.6, lane G): a voice's roster of room keys is not a self kind, so no room key maps to its voice
