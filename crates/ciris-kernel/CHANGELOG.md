@@ -1,5 +1,11 @@
 # Changelog — ciris-kernel
 
+## [0.6.2]
+
+**What 0.6.2 is.** A vectors-only point release: no crate code changes. Constitution pin `v1.0-rc23-pre7`.
+
+- **Vectors: a device's `key:record` is timed at the occurrence that admits it, never before** (#73; CIRISVerify read `kid_not_of_iss` at the record's instant on 22 statements of the 0.6.0 persons set). The record takes its admitting occurrence's own instant (the device's possession statement on that occurrence must fall inside its record); a guard (`record_after_admission`) refuses an earlier record in every set. No answer moves; only `tests/vectors/persons.json` changes; Verify re-mints.
+
 ## [0.6.1]
 
 CI's full `./check.sh` on the 0.6.0 tag failed two model checkers (`check_duty_seats` on a member: 2 problems;
@@ -27,7 +33,6 @@ the relation alone").
   re-aimed at the restored text (`&& !eq(o)`), the second renamed "a community duty seat is ended by its conferrer's
   later withdrawal". No new rule, so no new plant.
 - Regenerating the fixtures is the coordinator's step: the `k06-fix-accept` fixture rows for the case above move back.
-- Vectors: a device's key:record is timed after the occurrence that admits it (CIRISVerify found kid_not_of_iss at the record's instant); no answer moves; Verify re-mints.
 
 ## [0.6.0]
 
