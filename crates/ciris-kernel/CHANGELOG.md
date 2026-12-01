@@ -28,7 +28,7 @@ in each item.
   child, never the reverse (Q6: TEXT, CC 4.5.5 "Sub-scope matching is directional"; AS SHIPPED, persist v42
   `scope_covers`). A held `secrets` covers a wanted `secrets:reader`; a held `secrets:reader` does not cover
   `secrets`. `offers` is the SET of the caller's covering offers (two rows can seat the caller; none is picked). An
-  owner's delegation to its own key confers nothing (Q7: FAIL-CLOSED, pending the Constitution).
+  owner's delegation to its own key confers nothing (Q7: AS SHIPPED, the family model).
 - **Members at a row** (`seat::members_at_row(c, law, spec, row, room) -> Result<BTreeSet<K>, Wait<I>>`). The roster
   at the head the row names itself: `member` seats, `agent` seats (Q9: TEXT, CC 4.5.13 "on the roster for content,
   wraps and audience") and, in an infrastructure community only, `node` seats (TEXT, CC 4.4.3.19; AS SHIPPED, persist
@@ -51,7 +51,7 @@ in each item.
   0 (a cosigned target, only by its quorum; FAIL-CLOSED, the caller reads the quorum), rule 1 (the author, under any
   key of the member), rule 2 (a party named in `subject_key_ids`, by person, an affiliation barred), rule 3 (a proxy
   with a live `delegates_to` to the canonical hash, scope `consent_revocation`, suspended while two
-  `canonical_binding` rows for the hash by different keys compete: Q3, FAIL-CLOSED), rule 4 (a delegate of the author
+  `canonical_binding` rows for the hash by different keys compete: Q3, TEXT, CC 3.3.14; nothing shipped), rule 4 (a delegate of the author
   or of a named party; the kept list binds the delegate as it binds the party; Q1: TEXT for scope
   `consent_revocation`). `Admitted { target, rule }` names the row and the rule (CC 2.4.1.1 "Which rule admitted
   it"); `Refusal` is `NotAdmitted` (`federation_withdraws_not_admitted`), `Wait(row)` or `Kept`. A retraction's answer
@@ -73,7 +73,7 @@ in each item.
     takedown is a tombstone and cuts bytes; a withdrawal's signer MAY keep its row and its `withdraws` at
     `cohort_scope` `self`, a host's byte cut never reaches that copy, a deletion DUTY does ("gives way to every duty to
     delete").
-  - **Consent: a grant for one machine** (`ConsentRow::for_key`; Q12, FAIL-CLOSED): an owner's grant naming one
+  - **Consent: a grant for one machine** (`ConsentRow::for_key`; Q12, AS SHIPPED, the family model's `for_key_id`): an owner's grant naming one
     machine moves only that machine's rows in `may_send` and `replication_set`; with none named, unchanged. **A
     steward's grant** (Q13: TEXT + AS SHIPPED, CC 4.4.3.19; persist v44.6 `consent_by_humans.rs`): a human's grant
     naming a machine counts for that machine where the human is its steward (the person its key is occurrence-bound
@@ -304,24 +304,31 @@ For persist and Edge. Every one is a rename, a signature change or a new variant
 
 ### Readings, by authority
 
-- **TEXT**: Q1 (rule 4's scope `consent_revocation`), Q5 (the self-kept copy: byte cut versus deletion duty), Q6
-  (scopes cover by colon boundary), Q9 (agents on the roster for content, wraps and audience), Q13 (also AS
-  SHIPPED), Q21 (another standing), canonical bindings admit nothing (the text over the shipped reading),
-  `TooLarge` for a file over 64 KiB on a shaped-only link, `chat:*` and `file:{version}` crossing the unshaped link.
-- **AS SHIPPED**: Q1's owner-binding recovery path, Q8 (one owner, all its rows), Q9's infrastructure nodes, Q13,
-  Q14 (`Serve` apart from `Offer`), Q15 (replication-class rows also pass consent), Q16 (a consented contact:
-  mutual chat grants), `stream:head` and `delivery_ack:{stream_id}` in `BULK_FAMILIES`.
+- **TEXT**: Q1 (rule 4's scope `consent_revocation`; also AS SHIPPED, with the `owner_binding_recovery` path), Q3 (a
+  proxy is suspended while two `canonical_binding` rows for a hash by different keys are held, CC 3.3.14; nothing
+  shipped), Q5 (the self-kept copy: byte cut versus deletion duty), Q6 (scopes cover by colon boundary, CC 4.5.5), Q8
+  (one owner, all its rows; also AS SHIPPED), Q9 (agents on the roster for content, wraps and audience; infrastructure
+  nodes AS SHIPPED), Q13 (also AS SHIPPED), Q21 (another standing), canonical bindings admit nothing (the text over
+  the shipped reading), `TooLarge` for a file over 64 KiB on a shaped-only link, `chat:*` and `file:{version}`
+  crossing the unshaped link.
+- **AS SHIPPED**: Q1's owner-binding recovery path, Q4 (the proxy's `delegates_to` row stands for "established out
+  of band"), Q7 (an owner's delegation to its own key confers nothing; the family model), Q8, Q9's infrastructure
+  nodes, Q12 (`for_key` narrows an owner's grant to that machine; the family model's `for_key_id`), Q13, Q14 (`Serve`
+  apart from `Offer`), Q15 (replication-class rows also pass consent), Q16 (a consented contact: mutual chat grants),
+  `stream:head` and `delivery_ack:{stream_id}` in `BULK_FAMILIES`.
+- **Ruled by the Constitution**: Q10 (a private room follows the same proposal-and-acceptance admission; the
+  acceptance is signed under the joiner's room key) and Q11b (no new refusal token: the text's
+  `membership_proposal_unresolved` and `membership_acceptance_unresolved`). Both are lane C's; see its section.
 - **ERIC'S RULING**: Q2, the owner arm (`withdraws::OWNER`), as shipped in persist v51.
 - **DERIVED** (Eric's to overturn): Q18 (a re-bind counts at the head it names, and stays in force under a later
   bundle that seats the same node and names no new transit keys for it, against CC 2.2 and CC 2.7.9 "an act counts at
   the head it names"; a later bundle that names keys for the seat supersedes it, CC 3.3.6.2) and Q19 (two concurrent
   counted re-binds are contested, CC 2.7.7 rules 2 and 3: what was in force before the pair stands; a re-bind naming
   both decides; over a cycle, a malformed past, it ends at the cited binding).
-- **FAIL-CLOSED**: Q3 (a proxy is suspended while two `canonical_binding` rows for a hash by different keys are
-  held), Q4 (the proxy's `delegates_to` row stands for "established out of band"), Q7 (an owner's delegation to its
-  own key confers nothing), Q12 (`for_key` narrows an owner's grant to that machine), rule 0's quorum (the caller
-  reads it), D3 (a link not attributed to the peer, or whose transit key does not match, is a stranger link), and
-  `owner_recovery` and `Reading::delegator` until the store presents them.
+- **FAIL-CLOSED**: Q11 (the proposal emitter is read as active at the head P names, no instant; a default until the
+  Constitution rules it), rule 0's quorum (the caller reads it), D3 (a link not attributed to the peer, or whose
+  transit key does not match, is a stranger link), and `owner_recovery` and `Reading::delegator` until the store
+  presents them. No Q1 to Q16 other than Q11 stays FAIL-CLOSED.
 
 ### What the Constitution owes in the text
 

@@ -1304,7 +1304,7 @@ FAIL-CLOSED as in the CHANGELOG's 0.6.0 section. A fresh mesh: nothing translate
 - **`seat::owner_confers(c, law, spec, node, caller, scope, t) -> Option<Conferral { owner, offers }>`** for the
   secrets server's "the node's owner conferred this scope on this caller". A held scope covers a longer wanted one at
   a `:` boundary (`secrets` covers `secrets:reader`, not the reverse). `offers` is a set of rows. An owner's delegation
-  to its own key confers nothing (FAIL-CLOSED). Pass `t` to read at a row's instant.
+  to its own key confers nothing (AS SHIPPED). Pass `t` to read at a row's instant.
 - **`audience::Joins::at_head`** is `|room, id| seat::members_at_row(&c, &law, &spec, id, room)`: members, agents and,
   in an infrastructure community only, nodes. A `Wait` names the row to fetch.
 - **Key records**: `key_end::record_in_force(c, id, now)` replaces "kept" as the test of a record's life;
