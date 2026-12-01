@@ -448,11 +448,12 @@ pub trait SeatRow: Row {
     fn asserted(&self) -> Option<i64> {
         None
     }
-    /// A key's registration (an offer of scope `registered` over its own key) that states `user` among its
-    /// `identity_type` (the set may also hold `accord_holder`: a key whose set is `{user, accord_holder}` qualifies,
-    /// one that is `accord_holder` only does not; the Constitution's ruling on Q17). An owner binding concludes only
-    /// where its owner key has such a registration ([`SeatRow::agent_registration`] is the agent's twin). Default
-    /// `false`.
+    /// A key's registration that states `user` among its `identity_type`: an offer of scope `registered` over its own
+    /// key, or, for a person's own genesis `key:record`, the offer that FOUNDS its self roster (`Conf::Own`, scope
+    /// `self`, over its own row, `to` the key; one row has one seat kind). The set may also hold `accord_holder` (a
+    /// key whose set is `{user, accord_holder}` qualifies, one that is `accord_holder` only does not; the
+    /// Constitution's ruling on Q17). An owner binding concludes only where its owner key has such a registration
+    /// ([`SeatRow::agent_registration`] is the agent's twin). Default `false`.
     fn user_registration(&self) -> bool {
         false
     }
@@ -7893,7 +7894,7 @@ fn contested_pairs<R: SeatRow>(c: &Concluded<'_, R>, void: &dyn Fn(usize) -> boo
 /// ruling that room keys belong to members' devices, never to nodes. A room key has no `user` registration. The room
 /// the binding is made in is not read: a room key owns by being a member's device key.
 fn owner_qualifies<R: SeatRow, S: CutSpec<R>>(p: &Past<'_, '_, R>, law: &SeatLaw, spec: &S, owner: &R::Key) -> bool {
-    if owner_is_person(p, owner) {
+    if owner_is_person(law, p, owner) {
         return true;
     }
     if registered_agents(law, p.rows()).contains(owner) {
@@ -7921,14 +7922,24 @@ fn owner_qualifies<R: SeatRow, S: CutSpec<R>>(p: &Past<'_, '_, R>, law: &SeatLaw
 /// signer may make; a withdrawal that is no end of the binding frees nothing). A minor band on record (the text
 /// counts a binding whose owner a row places in a minor band for nothing) is not read; an owner with no band counts
 /// (a limit).
-fn owner_is_person<R: SeatRow>(p: &Past<'_, '_, R>, owner: &R::Key) -> bool {
+///
+/// The registration takes either of two shapes, one row one seat kind: the `registered` offer over the key (a node's,
+/// an agent's, a later record's), or, for a person's own genesis `key:record`, the FOUNDING of their self roster
+/// ([`self_founding`] of scope `self`: an `Offer` of `Conf::Own` over its own row, `to` the key, signed by it; a
+/// voice's founding is no person's federation record: room keys own by their own route, [`owner_qualifies`] (b)).
+/// Each states [`SeatRow::user_registration`] and is the owner key's own.
+fn owner_is_person<R: SeatRow>(law: &SeatLaw, p: &Past<'_, '_, R>, owner: &R::Key) -> bool {
     let o: ObjOf<R> = Obj::Key(owner.clone());
     let registered = p.rows().any(|q| {
-        q.seat_kind() == SeatKind::Offer
-            && q.scope().is_some_and(|s| s.as_ref() == "registered")
-            && q.user_registration()
-            && q.obj().as_ref() == Some(&o)
+        q.user_registration()
             && q.signer() == owner
+            && ((q.seat_kind() == SeatKind::Offer
+                && q.scope().is_some_and(|s| s.as_ref() == "registered")
+                && q.obj().as_ref() == Some(&o))
+                || (q.conf() == Some(Conf::Own)
+                    && q.to().contains(owner)
+                    && q.scope().is_some_and(|s| s.as_ref() == "self")
+                    && self_founding(law, q)))
     });
     let bound = p.rows().any(|q| {
         q.seat_kind() == SeatKind::Offer
