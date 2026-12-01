@@ -32,7 +32,8 @@
 //!
 //! **Pending the Constitution's ruling.** Q14: `Serve` is an answer of its own, not an `Offer` of the file row. Q15: a
 //! replication-class row must pass `may_send` as well as the audience (the text says an audience means "may be
-//! served", and a grant "moves that class and nothing else"). Q16: see [`Standing::Contact`].
+//! served", and a grant "moves that class and nothing else"). Q16: see [`Standing::Contact`]. Q14 and Q15 are
+//! confirmed as shipped.
 //!
 //! **Deferred, not in 0.6.** Edge's design names a sixth outcome, `Relay{custody}`: a member's always-on node holding
 //! for its cohort. It belongs to the relay tier (K5, K12), so [`Route`] has no such variant; it is `#[non_exhaustive]`
@@ -447,10 +448,10 @@ pub enum Standing<I> {
     /// Both receive a room's roster ([`audience::receives`] over the room's live members): every such room's row
     /// (none picked: which room it is was never a choice).
     SharedRoom(BTreeSet<I>),
-    /// A consent contact: the row. RESERVED, never produced in 0.6 (Q16, pending the Constitution's ruling): no
-    /// contact family is registered in the family model, so there is no row to stand on. Edge's "consented contact"
-    /// reads `consent:replication` grants itself until one is.
-    Contact(I),
+    /// A consent contact: both grant rows, one each way, as a set (none picked). AS SHIPPED (Q16; the text is silent,
+    /// CC 5.4.6 uses the term): a live, non-withdrawn, unexpired `consent:replication:v1` grant covering `chat:`
+    /// from each of the two to the other. One side's grant alone is only a request and gives no standing.
+    Contact(BTreeSet<I>),
     /// One of them is a serve seat: the binding row of each of the two that is one (none picked). CC 5 has a serve
     /// seat carry a scoped body as a carrier that has said yes and be a node's guard of last resort; it states no
     /// standing beyond carriage, so Edge takes this variant for carriage and a guard only (D1, pending).
@@ -479,11 +480,15 @@ pub struct Ties<'a, I, K> {
     pub owner_of: &'a dyn Fn(&K) -> Option<K>,
     /// The binding row that seats a key as a serve seat in the bundle in force, if it is one.
     pub seat_of: &'a dyn Fn(&K) -> Option<I>,
+    /// The grant row under which `from` has a chat grant to `to` in force (live, not withdrawn, in term, class
+    /// `chat:`): [`crate::consent::may_send`] with the class `chat:`, which reads the grants through
+    /// [`crate::consent::winners`]. `None`: no such grant.
+    pub grant_to: &'a dyn Fn(&K, &K) -> Option<I>,
 }
 
-/// The standing between node keys `a` and `b`, with what it read (Edge C). Rooms both receive win, all named; else the
-/// serve seats among the two ([`Standing::Seat`]), all named; else [`Standing::Stranger`]. `a == b` is the caller's
-/// own node ([`Party::Me`]), not a standing.
+/// The standing between node keys `a` and `b`, with what it read (Edge C). Rooms both receive win, all named; else a
+/// contact ([`Standing::Contact`]); else the serve seats among the two ([`Standing::Seat`]), all named; else
+/// [`Standing::Stranger`]. `a == b` is the caller's own node ([`Party::Me`]), not a standing.
 pub fn between<I: Ord + Clone, K: Ord + Clone>(t: &Ties<'_, I, K>, a: &K, b: &K) -> (Standing<I>, Reads<I, K>) {
     let reads = RefCell::new(Reads::<I, K>::new());
     let rid = |i: &I| reads.borrow_mut().add_id(i.clone());
@@ -516,8 +521,18 @@ pub fn between<I: Ord + Clone, K: Ord + Clone>(t: &Ties<'_, I, K>, a: &K, b: &K)
     let shared: BTreeSet<I> = rooms.iter().filter(|r| both(r)).cloned().collect();
     let seats: BTreeSet<I> = [a, b].into_iter().filter_map(|k| (t.seat_of)(k)).collect();
     seats.iter().for_each(rid);
+    let contact: BTreeSet<I> = match ((t.grant_to)(a, b), (t.grant_to)(b, a)) {
+        (Some(x), Some(y)) => BTreeSet::from([x, y]),
+        (x, y) => {
+            x.iter().chain(y.iter()).for_each(rid);
+            BTreeSet::new()
+        }
+    };
+    contact.iter().for_each(rid);
     let st = if !shared.is_empty() {
         Standing::SharedRoom(shared)
+    } else if !contact.is_empty() {
+        Standing::Contact(contact)
     } else if !seats.is_empty() {
         Standing::Seat(seats)
     } else {

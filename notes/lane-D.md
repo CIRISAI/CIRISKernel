@@ -14,8 +14,7 @@ row, for a peer the audience on an attributed link and only CC 5's stranger set 
 over 64 KiB on a shaped-only link), then consent for a replication-class row, then `Serve` where the peer asks for a
 file's bytes, else `Offer`. A stranger's commons row that no trusted row names is `Keep::Evictable` (CC 5, "What a
 node holds from a stranger": it MAY be evicted at any time, never a refusal). `between(ties, a, b) -> (Standing,
-Reads)` is "not a stranger": `SharedRoom(room row)`, `Seat(binding row)`, `Stranger`; `Contact(row)` is in the enum and
-never produced in 0.6. `owner_confers_reads` is `seat::owner_confers` with what it read. `withdrawn_by` finds the
+Reads)` is "not a stranger": `SharedRoom(room row)`, `Seat(binding row)`, `Stranger`; `Contact(grant rows)` is produced where both directions hold a chat grant (AS SHIPPED). `owner_confers_reads` is `seat::owner_confers` with what it read. `withdrawn_by` finds the
 withdrawals in force against a row (all admitted, each with its rule; a waiting delegation row parks the row instead of reading it as
 none). Every answer carries `Reads` (K2): the ids and keys it depended on. No existing answer moves.
 
@@ -69,7 +68,7 @@ a grant: principal and peer) for the key reads to wake anything.
 
 ### Edge C: `between` for a direct link, a call's media link and `may_show_address`
 
-Give `copy::Ties` (`rooms_of`: candidate rooms of a key, `members`: `seat::live_holders` of each, `person`,
+Give `copy::Ties` (`grant_to`: `consent::may_send` with class `chat:`; `rooms_of`: candidate rooms of a key, `members`: `seat::live_holders` of each, `person`,
 `owner_of`, `seat_of`: a serve seat's binding row from the bundle in force). `Standing::Stranger` is false for
 `SharedRoom` and `Seat`. A shared room names the room rows (all of them, as a set: no pick by id); `Seat` the seat binding rows.
 Take `Seat` for carriage and a guard of last resort only (D1 below).
@@ -78,17 +77,19 @@ Take `Seat` for carriage and a guard of last resort only (D1 below).
 
 * `Relay{custody}` (K5, K12): no variant; `Route` is `#[non_exhaustive]`, so adding it is not a break.
 * Liveness and device state: not inputs.
-* A contact row (`Standing::Contact`): reserved, never produced (Q16).
 * The `required` set and the stranger-set rows by sealed ask are the caller's readings; the crate does not derive them.
 
 ## Open questions, defaults built (all unruled)
 
-* **Q14.** `Serve` is an answer apart from `Offer` (the row and the file's bytes are two things the peer asks for).
+* **Q14 (confirmed as shipped).** `Serve` is an answer apart from `Offer` (the row and the file's bytes are two things the peer asks for).
   Default built: separate. Pending the Constitution's ruling.
-* **Q15.** A replication-class row must also pass `consent::may_send`; audience alone means "may be served" (CC 5,
+* **Q15 (confirmed as shipped).** A replication-class row must also pass `consent::may_send`; audience alone means "may be served" (CC 5,
   "What moves to a peer"). Default built: both. The stranger set is consent-free ("every road to a consent runs on
-  strangers alone"). Pending.
-* **Q16.** No contact family is registered in the family model: `Standing::Contact` is never produced. Pending.
+  strangers alone"). Shipped.
+* **Q16 (AS SHIPPED; the text is silent, CC 5.4.6 uses the term).** A consented contact is a live, non-withdrawn,
+  unexpired `consent:replication:v1` grant covering `chat:` from each side (Server v0.5.255 `contacts_chat.rs`); one
+  side's grant alone is only a request. `between` produces `Standing::Contact(both grant rows)`; `Ties::grant_to(from,
+  to)` is `consent::may_send` with class `chat:`, which reads the grants through the consent fold.
 * **D1.** CC 5 has a serve seat carry a scoped body as a carrier that has said yes and be a node's guard of last
   resort; it states no standing between a seat and another node. Default built: `Standing::Seat` is produced (a seat
   is not a stranger for carriage); Edge should not open a call's media link or show an address on it alone. Pending.

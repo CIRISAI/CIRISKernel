@@ -35,8 +35,8 @@ read arrives or a row carrying a key it read arrives (K2): the row, the rows it 
 withdrawal, a takedown, a grant, a row waited on, a room read for a roster, a key read for a person or an owner.
 The crate's fixture check asks that these are READ (a subset test), and that the named negatives are not.
 
-between(t, a, b) -> (standing, reads): ("shared_room", room) | ("seat", binding row) | ("stranger",); Contact is
-reserved and never produced (Q16). Readings `t`: rooms {key: [rooms]}, members {room: [keys]}, persons, owners,
+between(t, a, b) -> (standing, reads): ("shared_room", room) | ("seat", binding row) | ("stranger",); a contact is
+produced (AS SHIPPED, Q16; the text is silent, CC 5.4.6 uses the term): both directions' grants, named as a set. Readings `t`: rooms {key: [rooms]}, members {room: [keys]}, persons, owners,
 seats {key: binding row}.
 
 Planted breaks (MUT), each must change a case of check_copy.py:
@@ -67,7 +67,8 @@ Planted breaks (MUT), each must change a case of check_copy.py:
     between_room_first     one shared room is named, not all
     between_member_only    a room both receive only through a person counts for neither
     between_seat_unread    a serve seat is no standing
-    between_contact         a contact is produced
+    between_contact_one_side  one side's grant alone makes a contact (it is only a request)
+    between_contact_unread  a mutual contact is no standing
 """
 import os
 import sys
@@ -249,14 +250,18 @@ def between(t, a, b):
     if shared:
         return ("shared_room", sorted(shared[:1] if "between_room_first" in MUT else shared)), \
             {"ids": sorted(ids), "keys": sorted(keys)}
+    gr = t.get("grants") or {}
+    ab, ba = gr.get("%s>%s" % (a, b)), gr.get("%s>%s" % (b, a))
+    ids.update(g for g in (ab, ba) if g is not None)
+    if "between_contact_unread" not in MUT and ((ab is not None and ba is not None) or
+                                                 ("between_contact_one_side" in MUT and (ab or ba))):
+        return ("contact", sorted(g for g in (ab, ba) if g is not None)), {"ids": sorted(ids), "keys": sorted(keys)}
     seats = t.get("seats") or {}
     if "between_seat_unread" not in MUT:
         have = sorted({seats[k] for k in (a, b) if seats.get(k) is not None})
         ids.update(have)
         if have:
             return ("seat", have), {"ids": sorted(ids), "keys": sorted(keys)}
-    if "between_contact" in MUT and (t.get("contacts") or {}).get((a, b)):
-        return ("contact", t["contacts"][(a, b)]), {"ids": sorted(ids), "keys": sorted(keys)}
     return ("stranger",), {"ids": sorted(ids), "keys": sorted(keys)}
 
 

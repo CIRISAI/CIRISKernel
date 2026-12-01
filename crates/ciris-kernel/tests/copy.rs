@@ -235,6 +235,7 @@ fn the_standing_between_two_keys() {
         let persons = strmap(t.get("persons"));
         let owners = strmap(t.get("owners"));
         let seats = strmap(t.get("seats"));
+        let grants = strmap(t.get("grants"));
         let rooms_of = |k: &String| rooms.get(k).cloned().unwrap_or_default();
         let members_of = |r: &String| members.get(r).cloned().unwrap_or_default();
         let voice = |k: &String| persons.get(k).cloned();
@@ -244,13 +245,20 @@ fn the_standing_between_two_keys() {
         let person = PersonsOf { voice: &voice, keys: &keys_of };
         let owner_of = |k: &String| owners.get(k).cloned();
         let seat_of = |k: &String| seats.get(k).cloned();
-        let ties =
-            Ties { rooms_of: &rooms_of, members: &members_of, person: &person, owner_of: &owner_of, seat_of: &seat_of };
+        let grant_to = |f: &String, to: &String| grants.get(&format!("{f}>{to}")).cloned();
+        let ties = Ties {
+            rooms_of: &rooms_of,
+            members: &members_of,
+            person: &person,
+            owner_of: &owner_of,
+            seat_of: &seat_of,
+            grant_to: &grant_to,
+        };
         let (a, b) = (case.at("a").s().to_string(), case.at("b").s().to_string());
         let (got, reads) = between(&ties, &a, &b);
         let got = match &got {
             Standing::SharedRoom(r) => ("shared_room", r.iter().cloned().collect::<Vec<_>>()),
-            Standing::Contact(c) => ("contact", vec![c.clone()]),
+            Standing::Contact(c) => ("contact", c.iter().cloned().collect::<Vec<_>>()),
             Standing::Seat(s) => ("seat", s.iter().cloned().collect::<Vec<_>>()),
             Standing::Stranger => ("stranger", vec![]),
         };

@@ -1415,6 +1415,8 @@ plant "planes: a row over Edge's frame limit is let through" src/planes.rs 'Link
 plant "planes: no shaping agreed still picks a plane" src/planes.rs 'LinkShaping::None => Ok(Plane::Single),' 'LinkShaping::None => Ok(Plane::Row),'
 plant "planes: a stream's head is not bulk between offering nodes" src/planes.rs '"stream:head", "delivery_ack:{stream_id}"]' '"delivery_ack:{stream_id}"]'
 plant "planes: a prefix of a bulk family matches" src/planes.rs 'family == pat' 'family.starts_with(pat)'
+plant "copy: one side's grant alone is a contact" src/copy.rs '(Some(x), Some(y)) => BTreeSet::from([x, y]),' '(Some(x), _) => BTreeSet::from([x]),'
+plant "copy: a contact outranks nothing" src/copy.rs '    } else if !contact.is_empty() {' '    } else if false {'
 if [ "$n" -eq 1 ]; then
   echo "ciris-kernel plants: $caught of $total caught"
 else

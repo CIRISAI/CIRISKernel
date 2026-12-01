@@ -166,7 +166,13 @@ TIES = [
     ("between: a room before a seat", {"rooms": {"a": ["r1"], "b": ["r1"]}, "members": {"r1": ["a", "b"]},
                                        "seats": {"b": "bind1"}}, "a", "b", ("shared_room", ["r1"]), ["r1"], []),
     ("between: no standing", {}, "a", "b", ("stranger",), [], ["a", "b"]),
-    ("between: a contact is never produced (Q16)", {"contacts": {("a", "b"): "k1"}}, "a", "b", ("stranger",), [], []),
+    ("between: mutual grants are a contact", {"grants": {"a>b": "g1", "b>a": "g2"}}, "a", "b", ("contact", ["g1", "g2"]),
+     ["g1", "g2"], ["a", "b"]),
+    ("between: one side's grant is only a request", {"grants": {"a>b": "g1"}}, "a", "b", ("stranger",), ["g1"], []),
+    ("between: a contact before a serve seat", {"grants": {"a>b": "g1", "b>a": "g2"}, "seats": {"b": "bind1"}}, "a", "b",
+     ("contact", ["g1", "g2"]), [], []),
+    ("between: a room before a contact", {"rooms": {"a": ["r1"], "b": ["r1"]}, "members": {"r1": ["a", "b"]},
+                                          "grants": {"a>b": "g1", "b>a": "g2"}}, "a", "b", ("shared_room", ["r1"]), [], []),
 ]
 
 # the planted breaks, each with a case or a sweep world that must change
@@ -175,7 +181,8 @@ PLANTS = [
     "stranger_gets_audience", "key_mismatch_unread", "attributed_other", "stranger_consent", "consent_unread",
     "plane_unread", "plane_offering", "serve_unread", "serve_any_family", "owner_unread", "hold_everyone_bound",
     "hold_required_unread", "hold_trust_unread", "reads_names_unread", "reads_room_unread", "reads_key_unread",
-    "between_room_unread", "between_room_first", "between_member_only", "between_seat_unread", "between_contact",
+    "between_room_unread", "between_room_first", "between_member_only", "between_seat_unread", "between_contact_one_side",
+    "between_contact_unread",
 ]
 
 
@@ -331,7 +338,8 @@ def fixture():
                            "w": enc(w), "want": CP.route(r, party, lk, w)[0], "ids": [], "keys": [], "no_ids": [],
                            "no_keys": []})
     ties = [{"name": n, "t": {"rooms": t.get("rooms", {}), "members": t.get("members", {}),
-                             "persons": t.get("persons", {}), "owners": t.get("owners", {}), "seats": t.get("seats", {})},
+                             "persons": t.get("persons", {}), "owners": t.get("owners", {}), "seats": t.get("seats", {}),
+                             "grants": t.get("grants", {})},
              "a": a, "b": b, "want": [want[0], list(want[1])] if len(want) > 1 else list(want), "ids": mi, "keys": mk} for n, t, a, b, want, mi, mk in TIES]
     return {"source": "models/causal_kernel/check_copy.py", "routes": routes, "ties": ties}
 
