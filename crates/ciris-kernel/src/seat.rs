@@ -4091,6 +4091,70 @@ impl<'c, 'a, R: SeatRow, S: CutSpec<R>> Seats<'c, 'a, R, S> {
         .cloned()
     }
 
+    /// Who key `k` is over the deferrals of the agent whose key is `agent`, at this reading of the seats (CC 4.3), for
+    /// a request naming `domain` (lowercased) or none. Read over a head's past, it is the seat a
+    /// `deferral:response` is judged at ([`deferral_seat_at`]; [`crate::amendment`]).
+    /// - [`DeferralSeat::Conferrer`]: `k` is the agent's steward, the one owner reading ([`Seats::owner`]): "an
+    ///   agent's seat is conferred by its steward, the holder of its live owner-binding".
+    /// - [`DeferralSeat::Unscoped`]: `k` is a person (no agent registration, no agent seat) seated in the unscoped
+    ///   seat, [`DEFERRAL_SCOPE`] over the agent's key, by an offer the conferrer signed under its owner seat.
+    /// - [`DeferralSeat::Handed`]: `k` stands in the unscoped seat on a live chain from the conferrer, and is not
+    ///   that person: an agent the answering was handed to, or a further link.
+    /// - [`DeferralSeat::Domain`]: `k` stands, on a live chain from the conferrer, in `{DEFERRAL_SCOPE}:{domain}`
+    ///   only, for the domain the request names.
+    /// - [`DeferralSeat::Unseated`]: none of these. A seat over the agent's key not on a chain from the conferrer
+    ///   (one the agent's own key placed, `Conf::Own`) seats nobody here: "the agent's own key never confers it".
+    ///
+    /// The chain is read from the live seats ([`Seats::recs`]): no second walk.
+    pub fn deferral_seat(&self, agent: &R::Key, k: &R::Key, domain: Option<&str>) -> DeferralSeat {
+        let Some(conferrer) = self.owner(agent) else { return DeferralSeat::Unseated };
+        if conferrer == *k {
+            return DeferralSeat::Conferrer;
+        }
+        let o: ObjOf<R> = Obj::Key(agent.clone());
+        // the links from the conferrer's owner seat down to a live seat's offer, where its chain starts there
+        let links = |offer: &R::Id| -> Option<usize> {
+            let mut at = *self.by.get(offer)?;
+            let mut n = 1;
+            while n <= self.law.depth + 1 {
+                if at.conf() != Some(Conf::Seat) {
+                    return None;
+                }
+                let up = *self.by.get(at.under()?)?;
+                if up.scope().is_some_and(|s| s.as_ref() == "owner") {
+                    let top =
+                        up.obj().as_ref() == Some(&o) && up.to().contains(&conferrer) && at.signer() == &conferrer;
+                    return top.then_some(n);
+                }
+                at = up;
+                n += 1;
+            }
+            None
+        };
+        let chains = |s: &str| -> Vec<(usize, bool)> {
+            if !self.stands(k, s, &o, None) {
+                return Vec::new();
+            }
+            self.giving(s, &o, None)
+                .filter(|r| r.k == *k)
+                .filter_map(|r| links(&r.offer).map(|n| (n, r.scope.as_ref() == s)))
+                .collect()
+        };
+        let unscoped = chains(DEFERRAL_SCOPE);
+        if !unscoped.is_empty() {
+            let g = &self.c.g;
+            let agent_key = registered_agents(self.law, self.c.cs().iter().map(|&q| g.row(q))).contains(k)
+                || self.recs.iter().any(|r| r.k == *k && r.scope.as_ref() == AGENT);
+            let person = !agent_key && unscoped.iter().any(|&(n, exact)| n == 1 && exact);
+            return if person { DeferralSeat::Unscoped } else { DeferralSeat::Handed };
+        }
+        let Some(d) = domain else { return DeferralSeat::Unseated };
+        if !chains(&alloc::format!("{DEFERRAL_SCOPE}:{d}")).is_empty() {
+            return DeferralSeat::Domain;
+        }
+        DeferralSeat::Unseated
+    }
+
     /// The frontier of the counted acts on `o` that count, with its founding row.
     pub fn tips(&self, o: &ObjOf<R>) -> Vec<usize> {
         if let Some(t) = self.tips_memo.borrow().get(o) {
@@ -4455,6 +4519,66 @@ impl<'c, 'a, R: SeatRow + crate::Dated, S: CutSpec<R>> Seats<'c, 'a, R, S> {
         let any = self.giving(s, o, root).any(|r| r.k == *k && self.offer_covers(&r.offer, t));
         any && self.tips_fold(s, o).is_none_or(|c| c.contains(k))
     }
+}
+
+/// The scope of a seat over one party's deferrals (CC 4.3, CC 3.4.7): `resolve_deferral`, and a domain seat's
+/// `resolve_deferral:{domain}` (a narrowing by one `:` segment, [`covers`]). An owner, and a self, confers it
+/// ([`crate::tables::seat_law_text`]); the Constitution's ruling of 2026-12-01 named it so in the law (it was `wa`).
+pub const DEFERRAL_SCOPE: &str = "resolve_deferral";
+
+/// Who a key is over an agent's deferrals at one reading of the seats ([`Seats::deferral_seat`]; CC 4.3).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum DeferralSeat {
+    /// The conferrer of the agent's seat: its steward, the holder of its live owner-binding.
+    Conferrer,
+    /// The person holding the agent's unscoped seat, conferred by the conferrer itself.
+    Unscoped,
+    /// On a live chain from the conferrer bearing the unscoped seat, not that person: an agent handed the answering.
+    Handed,
+    /// On a live chain from the conferrer bearing the domain seat the request names.
+    Domain,
+    /// No seat bearing what the request needs.
+    Unseated,
+}
+
+impl DeferralSeat {
+    /// A response it signs is admitted (CC 4.3, Admission): every seat but [`DeferralSeat::Unseated`].
+    pub fn answers(self) -> bool {
+        self != DeferralSeat::Unseated
+    }
+    /// An approval it signs may authorise an identity amendment (CC 4.3: "it is signed by the conferrer or by the
+    /// person holding the unscoped seat"; CC 3.1.5).
+    pub fn approves(self) -> bool {
+        matches!(self, DeferralSeat::Conferrer | DeferralSeat::Unscoped)
+    }
+    /// The seat's name in `models/causal_kernel/amendment.py` and the fixture.
+    pub fn as_str(self) -> &'static str {
+        match self {
+            DeferralSeat::Conferrer => "conferrer",
+            DeferralSeat::Unscoped => "unscoped",
+            DeferralSeat::Handed => "handed",
+            DeferralSeat::Domain => "domain",
+            DeferralSeat::Unseated => "unseated",
+        }
+    }
+}
+
+/// [`Seats::deferral_seat`] at the held row `head`: read over the concluded rows in `head`'s past, `head` among them
+/// (the head a `deferral:response` names in `refs.head`, CC 4.3: "the newest its signer holds of the record that
+/// seats it"). `None` where `head` is not held or did not conclude: the reading waits on it.
+pub fn deferral_seat_at<R: SeatRow, S: CutSpec<R>>(
+    c: &Concluded<'_, R>,
+    law: &SeatLaw,
+    spec: &S,
+    head: &R::Id,
+    agent: &R::Key,
+    k: &R::Key,
+    domain: Option<&str>,
+) -> Option<DeferralSeat> {
+    let h = c.g.idx(head).filter(|&h| c.concluded(h))?;
+    let rows = c.cs().iter().copied().filter(|&q| q == h || c.g.in_past(q, h)).map(|q| c.g.row(q));
+    let sc = concluded_over(rows);
+    Some(Seats::new(&sc, law, spec, None).deferral_seat(agent, k, domain))
 }
 
 /// Whether unseat `u` cuts a roster seat key `k` holds over `obj`: an offer in `u`'s past seats `k` in the

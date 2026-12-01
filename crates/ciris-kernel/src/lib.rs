@@ -11,6 +11,7 @@
 //!
 //! | Module | KERNEL.md | What |
 //! |---|---|---|
+//! | [`amendment`] | CC 3.1.5, CC 2.7.11, CC 4.3 | an agent's identity amendments: which count, why not, the profile chain |
 //! | [`ops`] | 4 | select, group and reduce, interval, table cell, bounded repeat |
 //! | [`graph`] | 2, 4 | the closure over what rows name: past, concurrency, frontier |
 //! | [`layers`] | 3 | kept (the monotone door) and concluded |
@@ -44,6 +45,7 @@
 
 extern crate alloc;
 
+pub mod amendment;
 pub mod audience;
 pub mod charter;
 pub mod conferral;

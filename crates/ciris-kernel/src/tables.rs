@@ -95,10 +95,11 @@ pub fn held_shut(families: &[PolicyRow]) -> Vec<LawRefusal> {
 /// - `duties`: `moderate`, `review`, `slash`, `takedown` (CC 4.5.4).
 /// - `holds`: a duty seat holds `member` and every duty at zero hops; a founder (an infrastructure community's
 ///   operator, CC 3.2 T7) holds `member`; an owner holds `steward`.
-/// - `confers`: the duty holders confer `duty` and each duty over the same object (CC 4.5.4); an owner confers `wa`,
-///   `infra:attest`, `operator`; a self confers `wa`, `takedown`, `author`, `custodian`, `operator`; a trust root
-///   confers `attest`, `infra:attest`, `assure:age`, `assure:capacity`, `infra:attest_assurance`, `infra:detect`
-///   over its holder's own key (CC 3.4.7).
+/// - `confers`: the duty holders confer `duty` and each duty over the same object (CC 4.5.4); an owner confers
+///   `resolve_deferral` (CC 4.3, a seat over its agent's deferrals; `resolve_deferral:{domain}` by narrowing),
+///   `infra:attest`, `operator`; a self confers `resolve_deferral`, `takedown`, `author`, `custodian`, `operator`; a
+///   trust root confers `attest`, `infra:attest`, `assure:age`, `assure:capacity`, `infra:attest_assurance`,
+///   `infra:detect` over its holder's own key (CC 3.4.7).
 /// - `ends`: an owner ends its own owner seat (CC 2.4.1.1: the owner's revocation ends the owner-binding).
 /// - `final_scopes`: `registered`, `member`, `agent` (CC 2.4.1.1: a revocation is never withdrawn; CC 3.1.3.2: a
 ///   removed room key is not seated again).
@@ -114,8 +115,9 @@ pub fn seat_law_text() -> SeatLaw {
     law.holds.insert("founder".into(), v(&["member"]));
     law.holds.insert("owner".into(), v(&["steward"]));
     law.confers.insert("duty".into(), (v(&["duty", "moderate", "review", "slash", "takedown"]), Over::Same));
-    law.confers.insert("owner".into(), (v(&["wa", "infra:attest", "operator"]), Over::Same));
-    law.confers.insert("self".into(), (v(&["wa", "takedown", "author", "custodian", "operator"]), Over::Same));
+    law.confers.insert("owner".into(), (v(&["resolve_deferral", "infra:attest", "operator"]), Over::Same));
+    law.confers
+        .insert("self".into(), (v(&["resolve_deferral", "takedown", "author", "custodian", "operator"]), Over::Same));
     law.confers.insert(
         "root".into(),
         (

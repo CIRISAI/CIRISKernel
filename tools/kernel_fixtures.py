@@ -38,6 +38,10 @@ Sources (all under models/):
     route_row causal_kernel/route_row.py: the route row in force for a node key (CC 3.3.6.2, CC 5.3.4): its case
               table, and (route_row_worlds) every history of up to three rows check_route_row.py builds.
               tests/route.rs replays both through route::in_force.
+    amendment causal_kernel/amendment.py: an agent's identity amendments and the profile chain they derive (CC 3.1.5,
+              CC 2.7.11, CC 4.3): its case table, and (amendment_worlds) every history of up to two amendments
+              check_amendment.py builds over its pool of responses. tests/amendment.rs replays both through
+              amendment::profile.
     policy_spec causal_kernel/window.py spec_from_policy: every row of the governance policy table, read under each
               `active`, and every plant of check_policy_spec.py (one cell changed), with the window table each gives
               or the cells it refuses on. tests/policy_spec.rs replays it through window::spec_from_policy.
@@ -1209,6 +1213,10 @@ def main():
     import route_row as RRM
     dump("route_row.json", RRM.fixture(), out)
     dump("route_row_worlds.json", RRC.worlds_fixture(3), out)
+    import amendment as AMM
+    import check_amendment as AMC
+    dump("amendment.json", AMM.fixture(), out)
+    dump("amendment_worlds.json", AMC.worlds_fixture(2), out)
     import check_charter as CHC
     dump("charter.json", CHC.fixture(with_refs), out)
     import check_trust_rows as CTR

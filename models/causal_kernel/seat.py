@@ -144,8 +144,8 @@ DUTIES = ("moderate", "review", "slash", "takedown")
 HOLDS = {"duty": ("member",) + DUTIES, "founder": ("member",), "owner": ("steward",)}
 CONFERS = {  # scope held -> (scopes it may confer, "same": over the same object | "holder": over the holder's own key)
     "duty": (("duty",) + DUTIES, "same"),     # alone only while the one duty holder (LONE); otherwise by the count
-    "owner": (("wa", "infra:attest", "operator"), "same"),
-    "self": (("wa", "takedown", "author", "custodian", "operator"), "same"),
+    "owner": (("resolve_deferral", "infra:attest", "operator"), "same"),
+    "self": (("resolve_deferral", "takedown", "author", "custodian", "operator"), "same"),
     "root": (("attest", "infra:attest", "assure:age", "assure:capacity", "infra:attest_assurance", "infra:detect"), "holder"),
 }
 # what the holder of a seat over an object may end over that same object by a row of its own (a cut, so it takes

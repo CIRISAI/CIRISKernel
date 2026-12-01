@@ -1215,3 +1215,73 @@ Ruled 2026-11-30 (the Constitution, on the two edges):
   revoking that pair itself retires its transport self-occurrence and evicts nothing", so the key's own revocation of
   its pair ends the bindings it reaches and a later binding counts; and "a revocation of the pair that carries no
   roster-door vote does not evict", so one that has not concluded ends nothing.
+
+## An agent's identity amendments (k057, unreleased)
+
+`amendment::profile(rows, agent, seats)` answers which of an agent's `identity_amendment:v1` rows count, why each
+other one does not, and the profile chain they derive (CC 3.1.5, CC 2.7.11, CC 4.3, at the Constitution's pin
+13e13bf, with its rulings of 2026-12-01). Its reference is `models/causal_kernel/amendment.py`, checked by
+`check_amendment.py`. WIRE_MAP section 7.16 maps the wire.
+
+**What the store presents** (per agent):
+- every held `identity_amendment:v1` row whose subject is the agent's identity key (`Kind::Amendment`), with its
+  `amendment_digest`, `authorized_by` and `refs.prev`. A row missing `amendment_digest` or `authorized_by` is a schema
+  fault the door refuses; presented anyway, the crate fails closed;
+- every `deferral:response:{outcome}:v1` row they cite (`Kind::Response`), with `approved()`, its subject, its
+  `amendment_digest` where it carries one, its `refs.head`, the request's domain (lowercased), and `unlicensed()`
+  where the seat ROW the attester answers under names a licensing authority (a domain seat's, or the unscoped seat's
+  where its row names one) and the store's licence reading (`trust_rows::read_licence`) finds no live licence from it
+  at that head. The crate never reads it for the conferrer, who answers under no seat row;
+- `seats`, the seat lane's reading at a response's head: `|h, k, d| seat::deferral_seat_at(&c, &law, &spec, h,
+  agent, k, d).ok_or_else(|| h.clone())` over the store's concluded seat rows (the agent's owner-binding, presented
+  as an offer of scope `owner` over the agent's key, as for `Seats::owner`; each `resolve_deferral` seat row as an
+  offer of that scope, `seat::DEFERRAL_SCOPE`, over the agent's key, conferred under the owner seat, and a domain
+  seat's as `resolve_deferral:{domain}`, as the wire states them; their acceptances, sub-delegations and withdrawals).
+  `Seats::deferral_seat` is the same reading over a `Seats` the store already built at that head. No second seat
+  walk: the reading is the live seats' (`Seats::recs`), the one owner reading and the agent recognition the seat lane
+  already has.
+
+**What it does with each answer:**
+- `Profile::state` `Anchored`: the profile is the chain, `Profile::chain`, base first. **The store hashes**: the
+  expected digest is SHA-256 over the deterministic encoding of `["CEG-profile/2", d0, ..., dn]`
+  (`amendment::PROFILE_TAG`, `Profile::digests` in order). The crate does no cryptography and no encoding. The agent
+  loads a profile only where the digest of what it loads equals it (`profile_digest_mismatch` otherwise, the store's
+  check), and the base link's digest is its shipped template's manifest digest (the store's check at load).
+- `Contested`: the chain stops before the fork, and the links at the fork carry `profile_contested`; load the chain
+  before them. With two base links the chain is empty: the agent runs its shipped template alone, not an empty
+  chain's digest, and the state is not `profile_unanchored` (ruled 2026-12-01).
+- `Unanchored`: no amendment counts; the shipped template alone runs (`profile_unanchored`).
+- `Undecided(id)`: hold the row and ask again (Re-asking, above). It is the row a waiting amendment waits on (its
+  cited response, or the head that response names) where that amendment could join the chain or fork it.
+- Per row, `Answer::Refused(why)` is a reason on the held row (`Why::as_str` is the text's token), never a refusal of
+  it: the row stays held, and the register shows it. `Answer::Waits(id)` also covers an authorised link whose
+  predecessor is not held. `Answer::Detached` is an authorised link whose predecessor is held and not counted, or one
+  beyond a fork: not counted, with no reason.
+- The response's own admission (`deferral_response_unseated`, `deferral_response_unlicensed`) is a reason on the
+  response's own row, the store's to record; this function answers for the amendments only. Two rows, two reasons.
+
+**The Constitution's rulings of 2026-12-01** on the fourteen points this lane raised:
+- **The order of checks follows the text, and the first that fails gives the reason:** (1) the cited response held,
+  else the amendment waits on it; (2) it is an approved response about this agent; (3) its attester's seat at
+  `refs.head`; (4) the digest. So `identity_amendment_unauthorized` comes before `amendment_digest_mismatch`, and a
+  head not held is waited on before any digest is compared.
+- **At the head, no instant:** the seat is read at `refs.head`; a response naming none is unseated.
+- **On the amendment, an unseated or unlicensed response is `identity_amendment_unauthorized`.** The response keeps
+  its own `deferral_response_unseated` or `deferral_response_unlicensed`.
+- **"Either failure":** a rejection, or a response about another party, is `identity_amendment_unauthorized`; so is a
+  citation of a held row that is no approved response about this agent. One naming a row not held waits.
+- **The response's subject** is the agent's identity key.
+- **"The person holding its unscoped seat"** is a person (no agent registration, no agent seat) seated in the
+  unscoped seat by an offer the conferrer itself signed under its owner seat; a person reached by a further link is
+  `Handed`, as an agent is; a seat the agent's own key placed seats nobody. **"The conferrer"** is the agent's owner at
+  the head; with none there, or two, nobody is. As built.
+- **The scope word is `resolve_deferral`**, and `resolve_deferral:{domain}` for a domain seat (CC 4.3, CC 3.4.7), in
+  the crate's law (it was `wa`). A fresh mesh: the store does not translate.
+- **A licence is read only where a seat row names a licensing authority;** the conferrer answers under no seat row and
+  is never unlicensed.
+- **Two base links:** `profile_contested`, and the agent runs its shipped template alone.
+- **A link off the chain** has no token: one whose predecessor is not held waits on it; one whose predecessor is held
+  and not counted is not counted, with no reason.
+- **A response with no digest** gives `amendment_digest_mismatch`. An amendment missing its digest or `authorized_by`
+  is a schema fault at the door; the crate fails closed.
+- **The amendment's own signer** (the agent's occurrence key) is the door's reserved-family rule, not read here.

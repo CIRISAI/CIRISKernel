@@ -73,6 +73,45 @@ references. No stored bytes change.
   held), so a recovery is not folded by identity, and the cost of a recovery beside a charter-changing amend stands.
   A second issue follows.
 
+- **Added: an agent's identity amendments** (`amendment`, lane k057; CC 3.1.5, CC 2.7.11, CC 4.3 at the
+  Constitution's pin 13e13bf, with its rulings of 2026-12-01). `amendment::profile(rows, agent, seats)` answers, per
+  `identity_amendment:v1` row of the agent, whether it counts (`Answer::Counted`), waits on a row (`Answer::Waits`: its
+  cited response, the head that response names, or its predecessor), is not counted with the text's reason on the held
+  row (`Answer::Refused(Why)`: `identity_amendment_unauthorized`, `amendment_digest_mismatch`, `profile_contested`,
+  `profile_unanchored`), or is authorised but off the chain with no reason (`Answer::Detached`); and the profile: the
+  counted chain base first, its digests (`Profile::digests`, `d0` first; the caller hashes `["CEG-profile/2", d0, ...,
+  dn]`, `amendment::PROFILE_TAG`: the crate does no cryptography), and its `State` (`Anchored`, `Unanchored`,
+  `Contested`, `Undecided(id)`). The checks run in the text's order and the first that fails gives the reason (ruled
+  2026-12-01): the cited response held; approved and about this agent; its attester's seat at the head it names
+  (`refs.head`, no instant), where only the conferrer of the agent's seat or the person holding its unscoped seat
+  approves, never an agent handed the answering, never a domain seat; then the digest. A response that is unseated, or
+  unlicensed where its seat row names a licensing authority (never read for the conferrer, who answers under no seat
+  row), makes the amendment `identity_amendment_unauthorized`; the response keeps its own
+  `deferral_response_unseated` or `deferral_response_unlicensed` on its own row (two rows, two reasons). Two base links
+  are `profile_contested` and the agent runs its shipped template alone (not an empty chain's digest, not
+  `profile_unanchored`). A link whose predecessor is not held waits on it. The caller's row view is a new trait,
+  `AmendmentRow` (defaults for every accessor but `id`, `kind`, `signer`, `subject`); the seat reading is the caller's
+  `amendment::Seated`. The Constitution ruled all fourteen points the lane raised on 2026-12-01 (ADOPTING.md, "An
+  agent's identity amendments").
+- **Added: the seat over an agent's deferrals at a head** (`seat::Seats::deferral_seat`, `seat::deferral_seat_at`,
+  `seat::DeferralSeat`, `seat::DEFERRAL_SCOPE`). Who a key is over an agent's deferrals: its conferrer (the one owner
+  reading, `Seats::owner`), the person the conferrer seated in the unscoped seat, a key handed the answering, a domain
+  seat for the request's domain, or unseated. Read from the live seats the seat walk already builds, over the
+  concluded rows in the head's past: no second walk. A seat the agent's own key placed seats nobody.
+- **Changed: the law's deferral seat is `resolve_deferral`** (ruled 2026-12-01; CC 4.3, CC 3.4.7). An owner, and a
+  self, confers `resolve_deferral` (it was `wa`), and a domain seat is `resolve_deferral:{domain}`
+  (`tables::seat_law_text`, `seat.py`). A fresh mesh: the store presents the text's scope as it is. Seven fixtures
+  whose law carries the word move by the word alone (`seat.json`, `tables.json`, `consent.json`,
+  `election_close.json`, `window_bound.json`, `key_person.json`, `key_end_counts.json`); no row of any fixture seats
+  that scope, so no answer moves. (The `wa` of the governance policy table's `count_set` cell, in `law_tables.json`,
+  `policy_spec.json`, `window_bound.json` and `vectors/policy_dump.json`, is the policy row's word, not the law's, and
+  stays.)
+- Reference `models/causal_kernel/amendment.py` (38 cases); `check_amendment.py`: 48,821 histories of up to three
+  amendments over a pool of nine responses, against an oracle written apart, with the undecided, order, inert, digests
+  and approver properties, and 10 plants. New fixtures `amendment.json` and `amendment_worlds.json` (820 histories of up
+  to two amendments). `tests/amendment.rs` replays both and drives `deferral_seat_at` over seat rows; two new
+  conformance runs. Twenty-two new crate plants. WIRE_MAP 7.16.
+
 ## [0.5.6]
 
 **What 0.5.6 is.** A point release, needed before Edge 47.0 and persist v62 final: an eviction ends a route. A
