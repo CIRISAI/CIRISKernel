@@ -204,6 +204,7 @@ fn admits(
         need,
         counted: Some(counted.into()),
         weights: weights.iter().map(|(k, w)| (k.to_string(), *w)).collect(),
+        ..Default::default()
     });
     let mut law = SeatLaw { depth: 5, roster_seats: s(&["member"]), ..Default::default() };
     law.holds.insert("founder".into(), s(&["member"]));

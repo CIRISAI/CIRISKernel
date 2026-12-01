@@ -93,7 +93,7 @@ fn who_may_withdraw() {
             .iter()
             .map(|r| ((r.arr()[0].s().to_string(), r.arr()[1].s().to_string()), r.arr()[2].b()))
             .collect();
-        let same_person = |a: &String, b: &String| persons.get(a).is_some() && persons.get(a) == persons.get(b);
+        let same_person = |a: &String, b: &String| persons.contains_key(a) && persons.get(a) == persons.get(b);
         let same_author = |a: &String, b: &String| a == b || same_person(a, b);
         let not_affiliation = |k: &String| !affiliations.contains(k);
         let proxy_live = |h: &String, s: &String| proxies.get(&(h.clone(), s.clone())).cloned();
