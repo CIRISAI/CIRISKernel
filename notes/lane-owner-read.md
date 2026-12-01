@@ -17,10 +17,13 @@ founding or the `registered` record), anywhere in the set, not in the binding's 
 reading at an instant/head, the set handed to `live_binding(_at)`/`Seats::owner` must hold it (the head's concluded
 past holds the person's genesis record).
 
-Gaps met. The agent duty seat's `bound` test in the seat build (the owner binding in a conferral's past) reads raw
-owner seats: an agent-typed owner's binding now concludes, so it can satisfy that test; previously its non-conclusion
-excluded it. Not gated here (the build cannot ask the roster it is building). Fail-closed fix, if wanted: gate it by
-`owner_is_person` over the concluded rows.
+The agent duty seat's `bound` test (the owner binding in a conferral's past, in the seat build) reads its owners through
+the same qualification, `owner_qualifies_in` (one free function; `Seats::owner_qualifies` and the build both call it;
+the room-key arm takes the caller's seat reading: `Seats::holders` there, the walk's live seats in the build), over the
+concluded rows the build reads. An owner that does not qualify counts for nothing there; a build that cannot see the
+registration leaves the duty seat unstanding (fail closed). `check_agent_seat.py` gains four cases (agent-typed and
+person owner, both row orders) and the plant `duty_owner_any_key`; crate plant "the agent duty seat's owner need not be
+a person". `agent_seat` fixture rows change on regeneration (four new cases).
 
 Fixtures to change on regeneration: `admission.json` (owner cases: the last row concludes true everywhere, new `owner`
 field; four new cases). Plants: "an owner need not be a person" replaced by "the owner reading ignores person-ness" and

@@ -3960,9 +3960,16 @@ impl<'c, 'a, R: SeatRow, S: CutSpec<R>> Seats<'c, 'a, R, S> {
                     .filter(|&&(_, k, _)| agent_keys.contains(k))
                     .filter_map(|&(oid, k, _)| by[oid].obj().map(|x| (x, k)))
                     .collect();
+                // an owner counts only where it qualifies over the rows this build reads, by the one qualification
+                // ([`owner_qualifies_in`]); the registration unseen here leaves the duty seat unstanding (fail closed)
+                let all_rows: Vec<&R> = c.cs().iter().map(|&q| g.row(q)).collect();
+                let get_row = |i: &R::Id| by.get(i).copied();
+                let voice_holds = |obj: &ObjOf<R>, sc: &str, k: &R::Key| {
+                    at.keys().any(|&(oid, k2, s2)| k2 == k && s2.s() == sc && by[oid].obj().as_ref() == Some(obj))
+                };
                 let mut owners: BTreeMap<ObjOf<R>, Vec<(&R::Key, &R::Id)>> = BTreeMap::new();
                 for &(oid, k2, sc) in at.keys() {
-                    if sc.s() == "owner" {
+                    if sc.s() == "owner" && owner_qualifies_in(law, &all_rows, &get_row, &voice_holds, k2) {
                         if let Some(x) = by[oid].obj() {
                             owners.entry(x).or_default().push((k2, oid));
                         }
@@ -4308,19 +4315,8 @@ impl<'c, 'a, R: SeatRow, S: CutSpec<R>> Seats<'c, 'a, R, S> {
     fn owner_qualifies(&self, owner: &R::Key) -> bool {
         let g = &self.c.g;
         let rows: Vec<&'a R> = self.c.cs().iter().map(|&q| g.row(q)).collect();
-        if owner_is_person(self.law, &rows, owner) {
-            return true;
-        }
-        if registered_agents(self.law, rows.iter().copied()).contains(owner) {
-            return false;
-        }
         let get = |i: &R::Id| self.by.get(i).copied();
-        rows.iter().copied().any(|g| {
-            let obj = Obj::Row(g.id().clone());
-            founding(g)
-                && kind_of(self.law, &get, &obj) == Some(CommunityKind::Voice)
-                && g.scope().is_some_and(|sc| self.holders(sc.as_ref(), &obj, None).contains(owner))
-        })
+        owner_qualifies_in(self.law, &rows, &get, &|obj, sc, k| self.holders(sc, obj, None).contains(k), owner)
     }
 
     /// Who key `k` is over the deferrals of the agent whose key is `agent`, at this reading of the seats (CC 4.3), for
@@ -7921,6 +7917,33 @@ fn contested_pairs<R: SeatRow>(c: &Concluded<'_, R>, void: &dyn Fn(usize) -> boo
         }
         contested = now;
     }
+}
+
+/// The ONE qualification of an owner (CC 3.2 "Who owns a key"), over `rows`, the set a reading reads: (a) a person
+/// ([`owner_is_person`]); or (b) in a private room, a room key that is no agent's ([`registered_agents`]) and that
+/// `voice_holds` says holds a live `key` seat, by the scope the voice's founding row names, in a voice community
+/// founded in `rows`. `voice_holds(room, scope, key)` is the caller's seat reading: [`Seats::holders`] for a reading
+/// over a concluded set, the walk's live seats for the agent duty seat's `bound` test inside the build. Both callers
+/// read this and no second copy; a set that does not hold the registration qualifies no one (fail closed).
+fn owner_qualifies_in<'r, R: SeatRow + 'r>(
+    law: &SeatLaw,
+    rows: &[&'r R],
+    get: &dyn Fn(&R::Id) -> Option<&'r R>,
+    voice_holds: &dyn Fn(&ObjOf<R>, &str, &R::Key) -> bool,
+    owner: &R::Key,
+) -> bool {
+    if owner_is_person(law, rows, owner) {
+        return true;
+    }
+    if registered_agents(law, rows.iter().copied()).contains(owner) {
+        return false;
+    }
+    rows.iter().copied().any(|g| {
+        let obj = Obj::Row(g.id().clone());
+        founding(g)
+            && kind_of(law, get, &obj) == Some(CommunityKind::Voice)
+            && g.scope().is_some_and(|sc| voice_holds(&obj, sc.as_ref(), owner))
+    })
 }
 
 /// A key an owner binding may name as owner (CC 3.2, "Who owns a key": the owner is an adult, "a `federation_keys`

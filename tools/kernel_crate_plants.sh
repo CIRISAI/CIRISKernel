@@ -1403,19 +1403,20 @@ plant "a proposal naming nobody admits" src/seat.rs 'if pr.to() != core::slice::
 plant "a decline of the proposal is unread" src/seat.rs 'if replied(SeatKind::Decline) {' 'if false {'
 plant "a withdrawn proposal still admits" src/seat.rs 'q.seat_kind() == SeatKind::Withdraw && q.target() == Some(pid) && q.signer() == pr.signer()' 'false'
 plant "the owner reading ignores person-ness" src/seat.rs 'or_insert_with(|| self.owner_qualifies(&r.k))' 'or_insert_with(|| true)'
-plant "the owner reading is not gated by the registration held in the set" src/seat.rs 'if owner_is_person(self.law, &rows, owner) {
-            return true;
-        }' 'if owner_is_person(self.law, &rows, owner) || true {
-            return true;
-        }'
+plant "the owner reading is not gated by the registration held in the set" src/seat.rs '    if owner_is_person(law, rows, owner) {
+        return true;
+    }' '    if owner_is_person(law, rows, owner) || true {
+        return true;
+    }'
 plant "k06-owner-person: the founding of a person's self roster is no owner registration" src/seat.rs '|| (q.conf() == Some(Conf::Own)
                     && q.to().contains(owner)' '|| (false
                     && q.to().contains(owner)'
 plant "k06-owner-person: a voice founding read as a user registration" src/seat.rs '                    && q.scope().is_some_and(|s| s.as_ref() == "self")
                     && self_founding(law, q))' '                    && self_founding(law, q))'
-plant "an agent's room key owns" src/seat.rs '        if registered_agents(self.law, rows.iter().copied()).contains(owner) {' '    if false {'
-plant "an ended room key owns" src/seat.rs 'self.holders(sc.as_ref(), &obj, None).contains(owner)' '{ let _ = sc; g.to().contains(owner) }'
-plant "a room key owns by no voice seat (the room-key reading dropped)" src/seat.rs '                && kind_of(self.law, &get, &obj) == Some(CommunityKind::Voice)' '                && kind_of(self.law, &get, &obj) != Some(CommunityKind::Voice)'
+plant "an agent's room key owns" src/seat.rs '    if registered_agents(law, rows.iter().copied()).contains(owner) {' '    if false {'
+plant "an ended room key owns" src/seat.rs 'voice_holds(&obj, sc.as_ref(), owner)' '{ let _ = (&voice_holds, sc); g.to().contains(owner) }'
+plant "a room key owns by no voice seat (the room-key reading dropped)" src/seat.rs '            && kind_of(law, get, &obj) == Some(CommunityKind::Voice)' '            && kind_of(law, get, &obj) != Some(CommunityKind::Voice)'
+plant "the agent duty seat's owner need not be a person" src/seat.rs 'if sc.s() == "owner" && owner_qualifies_in(law, &all_rows, &get_row, &voice_holds, k2) {' 'if sc.s() == "owner" && (true || owner_qualifies_in(law, &all_rows, &get_row, &voice_holds, k2)) {'
 plant "two concurrent widenings spending one acceptance both seat" src/seat.rs '        stale.extend(pairs.iter().flat_map(|&(i, j)| [i, j]));' '        let _ = &pairs;'
 plant "an owner may itself be steward-bound" src/seat.rs '    registered && !bound' '    registered'
 plant "a resignation concludes where no stay stands at its head" src/seat.rs '    stands && !resigned_stays(by, &|a, b| p.past(a, b), r).is_empty()' '    !resigned_stays(by, &|a, b| p.past(a, b), r).is_empty()'

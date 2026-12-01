@@ -3011,9 +3011,15 @@ class Seats:
             agent_keys_ = agent_keys_of(Cs, ((k, sc) for oid, k, sc, _, _, _ in self.live))
             agents = {(S.by[oid]["obj"], k) for oid, k, sc, _, _, _ in self.live
                       if (sc == AGENT if "agent_by_seat_only" in MUT else k in agent_keys_)}
+            # an owner counts only where it qualifies over the rows this build reads, by the one qualification
+            # (owner_qualifies; the registration unseen here leaves the duty seat unstanding: fail closed)
+            # (MUTATION duty_owner_any_key: the person test dropped here)
+            live_ = self.live
+            vh = lambda room, sc, k: any(k2 == k and sc2 == sc and S.by[oid]["obj"] == room for oid, k2, sc2, _, _, _ in live_)
             owners = {}
             for oid, k2, sc2, _, _, _ in self.live:
-                if sc2 == "owner": owners.setdefault(S.by[oid]["obj"], set()).add((k2, oid))
+                if sc2 == "owner" and ("duty_owner_any_key" in MUT or owner_qualifies(list(Cs), k2, vh)):
+                    owners.setdefault(S.by[oid]["obj"], set()).add((k2, oid))
             # the owner's signature on the seating, carried either way (the Constitution's answer): the owner cosigns
             # the conferral row, or the owner cosigns the agent's own acceptance of it (that acceptance names the
             # conferral); the binding in the signed row's past. A row that only cites the binding is no signature
@@ -5764,7 +5770,7 @@ def owner_is_person(P, owner):
     return reg and not bound
 
 
-def owner_qualifies(P, owner):
+def owner_qualifies(P, owner, voice_holds=None):
     """The owner of a binding qualifies (CC 3.2 "Who owns a key"): (a) a person (owner_is_person), or (b) in a private room,
     "the same, under room keys": a room key that holds a live `key` seat in a voice roster of the set read, is no
     agent's (registered_agents holds an agent voice's room key, G40) and whose seat has not ended (room_key_ended, G41,
@@ -5780,7 +5786,10 @@ def owner_qualifies(P, owner):
     for g in P:
         if g["kind"] != "offer" or g.get("obj") != g["id"] or kind_of({g["id"]: g}, g["id"]) != "voice": continue
         # the seat walk reads every end of the seat (a withdrawal, a removal, an eviction): G41, G42
-        if owner in (g["to"] if "owner_seat_ends_unread" in MUT else seats_of(P).holders(g["scope"], g["id"])): return True
+        # voice_holds(room, scope, key): the caller's seat reading (default: the seat walk over P; the duty seat's build
+        # passes its own live seats)
+        held = voice_holds or (lambda room, sc, k: k in seats_of(P).holders(sc, room))
+        if owner in g["to"] if "owner_seat_ends_unread" in MUT else held(g["id"], g["scope"], owner): return True
     return False
 
 
