@@ -67,7 +67,7 @@ plant "a key's end read inclusively"                   src/lib.rs 'until.is_none
 plant "a record whose end is its own instant is kept"    src/key_end.rs 'x.from >= u || u - x.from > ceil' 'x.from > u || u - x.from > ceil'
 plant "route: a binding without the key's own statement is read"         src/route.rs '&& r.voices().contains(key) && r.of() == Some(key)' '&& r.of() == Some(key)'
 plant "route: only the signer's statement is read (Q4)"                  src/route.rs 'r.voices().contains(key) && r.of()' 'r.signer() == key && r.of()'
-plant "route: the bundle's row for a pinned seat is not read"            src/route.rs 'if let Some(p) = pinned {' 'if let Some(p) = pinned.filter(|_| false) {'
+plant "route: the bundle's row for a pinned seat is not read"            src/route.rs 'if let Some(pin) = pinned {' 'if let Some(pin) = pinned.filter(|_| false) {'
 plant "route: a lapsed key's binding is in force"                        src/route.rs 'if key_state != KeyState::Live {' 'if false {'
 plant "route: a revocation is read as a lapse (Q7)"                      src/route.rs 'if key_state == KeyState::Revoked {' 'if false {'
 plant "route: any withdrawal takes a binding out"                        src/route.rs 'x.voices().contains(w.signer()) || w.concludes()' 'x.voices().contains(w.signer()) || true'
@@ -85,7 +85,7 @@ plant "route: an eviction that has not concluded ends bindings"          src/rou
 plant "route: an eviction waiting on its conclusion is read as not concluded" src/route.rs 'let waits = e.waits();' 'let waits: Option<&R::Id> = None;'
 plant "route: the key's own revocation of its occurrence ends nothing"   src/route.rs 'let own = e.signer() == key;' 'let own = false;'
 plant "route: a binding an eviction may end is read as standing"         src/route.rs 'Ok(false) => match maybe.get(u.id()) {' 'Ok(false) => match None::<&R::Id> {'
-plant "route: an eviction ends a pinned seat's binding"                  src/route.rs 'Some(r) if binds(*r, key) =>' 'Some(r) if binds(*r, key) && !rows.iter().any(|e| e.kind() == Kind::Evicts && e.concludes()) =>'
+plant "route: an eviction ends a pinned seat's binding"                  src/route.rs 'Some(r) if rebind || binds(*r, key) =>' 'Some(r) if binds(*r, key) && !rows.iter().any(|e| e.kind() == Kind::Evicts && e.concludes()) =>'
 plant "route: the genesis pair re-established by a later binding"        src/route.rs 'let fin = e.genesis_pair() && !own;' 'let fin = false;'
 plant "route: the key's own revocation of its pair is final"             src/route.rs 'let fin = e.genesis_pair() && !own;' 'let fin = e.genesis_pair();'
 plant "route: the genesis pair's eviction ends a later binding under another identity" src/route.rs 'let under_pair = b.identity().is_none_or(|i| i == key);' 'let under_pair = true;'
@@ -1341,6 +1341,20 @@ plant "finality's t read from the row's stated word" src/seat.rs '    let fs = p
 plant "a row built on a void change is never rescued" src/seat.rs 'built_closure(g, &acts, &tv, &rescued)' 'built_closure(g, &acts, &tv, &|_| false)'
 plant "a voice of a self-forked change rescues" src/seat.rs '.any(|k| !forked_voices.contains(&k) && forks.iter().all(|&f| !both_sides(&k, f, b)))' '.any(|k| forks.iter().all(|&f| !both_sides(&k, f, b)))'
 plant_run "a conformance run that never reports"          tests/trust.rs 'report("trust walk, TrustSet.lean worked world", n, 0);' 'let _ = ("trust walk, TrustSet.lean worked world", n, 0);'
+# a seat's pinned binding and a revocation's bound (0.6, lane E; check_route_row.py's rebind_must_bind, check_root.py's
+# REBIND_PLANTS, bound_any, first_bound_read)
+plant "route: a re-bind pin is read as a binding of the key" src/route.rs 'Some(r) if rebind || binds(*r, key) =>' 'Some(r) if binds(*r, key) =>'
+plant "root: a re-bind counted at a bundle off the reader's line" src/root.rs 'if !hs.iter().all(|h| h == rebind_head || self.past(h).contains(rebind_head)) {' 'if false {'
+plant "root: a re-bind counted with no majority of its head's holders" src/root.rs 'if !self.counted_over(signers, core::slice::from_ref(rebind_head)) {' 'if false {'
+plant "root: a re-bind stands over a later bundle naming new keys" src/root.rs '.all(|x| x.seats().contains(seat) && !renames(x.id()))' '.all(|x| x.seats().contains(seat))'
+plant "root: a re-bind ended by a later bundle that drops the seat unread" src/root.rs '.all(|x| x.seats().contains(seat) && !renames(x.id()))' '.all(|x| !renames(x.id()))'
+plant "root: concurrent re-binds, the least id wins" src/root.rs 'if let [only] = top[..] {' 'if let [only, ..] = top[..] {'
+plant "root: concurrent re-binds, the cited binding over an earlier re-bind" src/root.rs 'rest.retain(|r| !top.contains(r));' 'break;'
+plant "root: a bound is the newest of a key's bounds, not the minimum" src/root.rs '!bounds.iter().all(|x| self.by.contains_key(*x)' '!bounds.iter().any(|x| self.by.contains_key(*x)'
+plant "root: a bound unmakes the first bundle" src/root.rs 'let first = b.prev().is_empty();' 'let first = false;'
+# the two planes (CC 5.4.3; tests/planes.rs)
+plant "planes: a file of exactly 64 KiB read as large" src/planes.rs 'if whole_size > SHAPED_FILE_MAX_BYTES || is_chat_or_file(family) {' 'if whole_size >= SHAPED_FILE_MAX_BYTES || is_chat_or_file(family) {'
+plant "planes: chat between offering nodes rides the shaped link" src/planes.rs '|| is_chat_or_file(family) {' '|| false {'
 if [ "$n" -eq 1 ]; then
   echo "ciris-kernel plants: $caught of $total caught"
 else

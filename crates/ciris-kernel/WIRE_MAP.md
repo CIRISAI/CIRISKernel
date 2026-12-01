@@ -694,10 +694,38 @@ and the `ReceipterEnd` kind, not a row accessor.
 | `statements` | each verified statement: (`kid` as an identity reference, its CWT `iat`). The holder it speaks for is resolved from `holders` and the key records under `refs.also.cites`: a holder's current key in the bundle in force, its first key being its identity's genesis key, a later one named by a recovery (`recovers`) or a routine rotation (`rotates`). A voice under a key a recovery retired is no voice; a holder is one voice across its keys [G1] | |
 
 **`root::Revocation`** (a new row of the root lane). The holder key's OWN `key:revocation`, presented on every root-lane
-call as `Revocation { key, bound }`: `bound` is the bundle named among its `refs.trusted_through`, none where it names
-none. Where it states `revoked_after` at or before the `asserted_at` of a bundle it names, that name holds nothing good:
-no bound. Several bundles named: the newest where they are in one line; where two are not in one line, no bound. With
-none presented every holder is live (fail-open): a store presents them or holds the lineage.
+call as `Revocation { key, bound }`. 0.6 (ruled 2026-11-30, Q20): `bound` comes from the revocation's `revoked_after`
+ALONE (CC 2.4.1.1: an upper bound, absent = revoke-all). The store chooses it: the newest bundle of the lineage it
+holds whose payload `iat` is not after `revoked_after`; `None` where the revocation states none. `refs.trusted_through`
+bounds nothing today (the Constitution owes a rule for it), so a store that fed `bound` from it MUST stop. Several
+revocations of one key: present each; the effective bound is the minimum (CC 2.4.1.1), which the crate reads as: a
+statement counts only on a bundle at or before every bound presented (a bound naming a bundle not held is not at or
+after anything: fail closed). A key revoked with no bound leaves the live holders and unmakes nothing, and no bound
+ever unmakes the lineage's first bundle (CC 2.6.1.11, "The first bundle's count stands"). `Root::bound_of` is NOT
+built: persist's "newest in one line" is gone with `trusted_through`; where the store's choice from `revoked_after` is
+ambiguous across two lines it presents no bound for that key (revoke-all). With none presented every holder is live
+(fail-open): a store presents them or holds the lineage. A reader with no acknowledgements: `Root::heads` returns
+the reader's anchor, so persist builds `Reader { anchor, thumbs, acks: vec![], after: None }` from its trust edge and
+never passes no Reader.
+
+**`root::Root::pinned`, `root::Root::rebind_counts`** (0.6, persist P9). A seat's `transport:canonical_rebind` rows are
+presented to `pinned` as `(id, refs.head, signers)`: the row's id, the bundle `refs.head` names, and the holders'
+statements over it; with the binding the bundle in force cites, the reader (as above), the seat's node key, a
+`renames` callback (is this bundle one that names new `transit_xwing_pubkey` or `onion_hop_xwing_pubkey` for the seat;
+the crate sees no transit key) and the `Past` oracle over the re-bind ids. The answer is a `route::Pin` to hand
+`route::in_force` (`.as_ref()`), or `Wait(id)`: the reader's anchor, a re-bind's head bundle, or the row the past
+needs. A re-bind counts at the head it names over that bundle's holders (the grant's own count) where that bundle is on
+the reader's line (Q18, derived: it need not be the bundle in force) and stands under every later bundle that seats
+the node and names no new keys for it. Concurrent counted re-binds are contested; what was in force before the pair
+stands, an earlier re-bind or the cited binding (Q19, derived); a re-bind naming both decides.
+
+**`planes::plane`, `planes::plane_for`, `SHAPED_FRAME_BYTES`, `SHAPED_FILE_MAX_BYTES`, `SHAPED_LINK_BOUND`** (0.6, Edge
+K9). `plane(family, whole_size)` is the plane between two offering nodes: `Bulk` for `chat:*` and `file:*` families and
+for anything over 64 KiB by its whole size, `Row` otherwise (identity and consent rows among them); `plane_for` adds
+`shaped_only` (one end asks for shaping: chat and files then ride the shaped link, a large file never). The constants
+are `constants.tsv` at 13e13bf: 1,400 (`shaped_frame_bytes`; or the link's channel MDU where smaller, which is the
+caller's), 65,536 (`shaped_file_max_bytes`), 8 (`shaped_link_bound`, `seat` links outside the eight). The serving
+order of feed classes is Edge's own and is not here.
 
 ### 7.11 `root::RootGrant`
 
@@ -745,7 +773,7 @@ withdrawal naming one, and the rows the past walks between them; the answer read
 | `id`, `signer` | row id, `kid` [G1] | |
 | `voices` | the `kid` of the row's statement and of every further verified statement over the same payload: on an `identity:occurrence`, the attesting key's and the occurrence key's own (its proof of possession, CC 3.3.6) | identity references. A binding of key K is read only where K is among them (ruled 2026-11-30, Q4: CC 3.2, "a remote party cannot sign a binding onto an unclaimed node's `key_id`") |
 | `of` | on an `identity:occurrence` carrying `transport_destination`: payload `occurrence_key_id` (equal to `sub`). On a node's own binding and a seat's, `identity_key_id` is the same key (CC 2.6.1.11: a seat's binding is an occurrence "whose `identity_key_id` and `occurrence_key_id` are the seat's identity reference"). On an `identity:occurrence_revocation`: its `occurrence_key_id` (its `sub`), the occurrence key it evicts. `None` on any other row | identity reference |
-| `kind` | `identity:occurrence` with `transport_destination` present: `Supersedes(refs.target)` where `refs.target` is present ("the occurrence this one supersedes", CC 2.6.1.4), else `Route`. A `withdraws` whose `refs.target` (`references_attestation_id`) is a binding: `Withdraws(target)`. An `identity:occurrence_revocation` (an eviction, CC 3.3.6 "Revocation"; its refs a closed map of `head`, `further_heads`, `also.cites`): `Evicts`, with `of` its `occurrence_key_id` (its `sub`); the crate reads which bindings it ends (0.5.6, the ruling of 2026-11-30), and the store derives no row. Anything else, an occurrence without `transport_destination` and a `transport:canonical_rebind` among them: `Other` | row ids |
+| `kind` | `identity:occurrence` with `transport_destination` present: `Supersedes(refs.target)` where `refs.target` is present ("the occurrence this one supersedes", CC 2.6.1.4), else `Route`. A `withdraws` whose `refs.target` (`references_attestation_id`) is a binding: `Withdraws(target)`. An `identity:occurrence_revocation` (an eviction, CC 3.3.6 "Revocation"; its refs a closed map of `head`, `further_heads`, `also.cites`): `Evicts`, with `of` its `occurrence_key_id` (its `sub`); the crate reads which bindings it ends (0.5.6, the ruling of 2026-11-30), and the store derives no row. A `transport:canonical_rebind` (0.6): `Rebind`, with `of` its `sub`, the seat key. Anything else, an occurrence without `transport_destination` among them: `Other` | row ids |
 | `names` | `refs`: `head`, `further_heads`, `target`, every `also` role | row ids. A supersession's or a withdrawal's target is among them |
 | `expired` | **L**: payload `valid_until` at or before the store's present (CC 3.3.6.2 (3): "within `valid_until` at resolution time") | a node-local reading, never a verdict |
 | `concludes` | **D**: on an eviction, the seat lane's answer that it concluded under the self roster's count (CC 3.3.6.4; CC 2.6.1.7: "an occurrence is evicted only by an eviction that has concluded"). On a withdrawal signed by a key that is no voice of the binding: it is admitted (CC 2.4.1.1 rules 0 to 4) | |
@@ -755,9 +783,11 @@ withdrawal naming one, and the rows the past walks between them; the answer read
 
 `in_force` takes beside the rows: `key_state` (**D**, from the key lane at the store's present: `Revoked` where the
 key's own `key:revocation:v1` is held, else `Lapsed` where `key_end::live` is false, else `Live`; ruled 2026-11-30,
-Q7), `pinned` (**D**: the binding of the key's seat that the bundle in force names under `refs.also.cites`,
-CC 2.6.1.11, from `root::Root::in_force`, replaced by the newest `transport:canonical_rebind` that concluded over that
-bundle's holders; `None` where the key holds no seat; ruled 2026-11-30, Q8) and the `Past` oracle.
+Q7), `pinned` (**D**, 0.6: a `route::Pin`, from `root::Root::pinned`: `Pin::Cited` the binding of the key's seat
+that the bundle in force names under `refs.also.cites` (CC 2.6.1.11), or `Pin::Rebind` the `transport:canonical_rebind`
+in force for that seat, which replaces it (ruled 2026-11-30, Q8; Q18 and Q19 derived readings); `None` where the key
+holds no seat) and the `Past` oracle. A `transport:canonical_rebind` is presented as `Kind::Rebind` (its `of` the seat
+key, its `sub`); it carries no statement by the node and binds nothing, so it is read only as the pin.
 
 ### 7.15 `epoch::EpochGrant` (0.5.2)
 
@@ -901,7 +931,7 @@ selector wording; section 8.2 supersedes its row column.
 | `seat::election_closed` | every concluded row of the election over the room: its opening and the seat end it cites, ballots, their withdrawals, declines, receipts, every seating, the ends of the last holder's seat it reads, the roster at those heads | `SeatLaw` |
 | `conferral::answers` | the rows that bear on one standing: its heads, the acts under it, its end if held, receipts, key removals, the grantee's re-acceptance, the receipter's end | `conferral::Standing` (who each key is to the standing, the reader's acknowledged heads, `deputy_depth`); the `Past` oracle over those ids |
 | `standing::answers` | the rows that bear on one node's duty under one root grant: the bundle versions, the node's bindings and their withdrawals, the owners' acceptances of the grant, the node's acts and deputy edges, the grant's end if held, receipts, key removals | `conferral::Standing`; the `Past` oracle |
-| `route::in_force` | the rows that bear on one node key's route: every held `identity:occurrence` of the key carrying `transport_destination` (each binding and supersession, whoever signed it, with its voices), every withdrawal naming one, every eviction of the key's occurrence (`identity:occurrence_revocation`, with its conclusion from the seat lane), and the rows between them the past walks | `key_state` (the key lane at the present: live, lapsed or revoked); `pinned` (the bundle in force's cited binding for a seat, or the newest counted re-bind over its holders); the `Past` oracle over those ids. An `Undecided` names the row to fetch |
+| `route::in_force` | the rows that bear on one node key's route: every held `identity:occurrence` of the key carrying `transport_destination` (each binding and supersession, whoever signed it, with its voices), every withdrawal naming one, every eviction of the key's occurrence (`identity:occurrence_revocation`, with its conclusion from the seat lane), and the rows between them the past walks | `key_state` (the key lane at the present: live, lapsed or revoked); `pinned` (a `Pin`: the bundle in force's cited binding for a seat, or the re-bind in force, `Root::pinned`); the `Past` oracle over those ids. An `Undecided` names the row to fetch |
 | `amendment::profile` (k057) | every held `identity_amendment:v1` row about the agent and every `deferral:response` row they cite | the `Seated` reading: `seat::deferral_seat_at` over the agent's owner-binding and its `resolve_deferral` seat rows (offers, acceptances, withdrawals) up to each response's head; the licence reading behind `unlicensed`; the request's domain |
 | `seat::deferral_seat_at`, `Seats::deferral_seat` (k057) | the agent's owner-binding rows and every `resolve_deferral` and `resolve_deferral:{domain}` seat row over the agent's key (offers, acceptances, withdrawals, sub-delegations), the agent registrations of the keys seated | `SeatLaw`; the head |
 | `head::purge`, `head::View` | the whole store as `head::Entry` rows (stubs included) | this node's own key, `now`, the `Reading` |

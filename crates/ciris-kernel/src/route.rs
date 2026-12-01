@@ -39,6 +39,10 @@
 //!    [`Answer::Undecided`] with it. A cited row that is not a binding of the key is [`Answer::None`]. Q8, ruled
 //!    2026-11-30: `pinned` is the binding the bundle in force cites, replaced by the newest
 //!    `transport:canonical_rebind` that concluded over that bundle's holders; the caller reads the re-bind.
+//!    0.6 (API break): `pinned` is a [`Pin`], [`Pin::Cited`] (the binding the bundle cites, which must bind the
+//!    key) or [`Pin::Rebind`] (a `transport:canonical_rebind`: a holders' counted row with no statement by the node,
+//!    read as held, and no binding). A re-bind held is [`Answer::Pinned`] with its id, not held [`Answer::Undecided`]
+//!    with it. Which re-bind, and that it counted, is `root::Root::pinned`'s answer.
 //! 8. Where the caller's past cannot tell whether a binding is in another's past, [`Answer::Undecided`] with the
 //!    row to fetch. A binding a held row names directly is read from the row and never asked of the past.
 //! 9. **Eviction** (the Constitution's ruling of 2026-11-30; 0.5.6). "An eviction is a `withdraws` against the
@@ -90,8 +94,34 @@ pub enum Kind<I> {
     /// it evicts. Read where it has concluded ([`RouteRow::concludes`]), waits ([`RouteRow::waits`]), or the key
     /// signs it itself.
     Evicts,
+    /// A `transport:canonical_rebind` of this seat: a holders' counted row (CC 3.1.1) with no statement by the node,
+    /// and no occurrence. Its [`RouteRow::of`] is the seat key (its `sub`). It is no binding of the key, so it is
+    /// never read among the key's bindings; it is read only as the pin ([`Pin::Rebind`]), where the caller has
+    /// found it the newest re-bind that counted over the bundle in force (`root::Root::pinned`).
+    Rebind,
     /// Any other row. It is not read, except as the caller's past reads what it names.
     Other,
+}
+
+/// A pinned seat's binding in force (CC 5.3.4, CC 3.3.6.2), as the caller read it from the bundle in force.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Pin<I> {
+    /// The binding the bundle in force cites. It must be a binding of the key ([`Answer::None`] where it is not).
+    Cited(I),
+    /// The newest `transport:canonical_rebind` that counted over that bundle's holders ([`Kind::Rebind`]; Q8, ruled
+    /// 2026-11-30). It replaces the cited binding, and it is no binding of the key: it is read as held, nothing
+    /// more.
+    Rebind(I),
+}
+
+impl<I> Pin<I> {
+    /// The pin by reference, to hand [`in_force`] one the caller holds.
+    pub fn as_ref(&self) -> Pin<&I> {
+        match self {
+            Pin::Cited(i) => Pin::Cited(i),
+            Pin::Rebind(i) => Pin::Rebind(i),
+        }
+    }
 }
 
 /// How the node key stands, from the key lane (`key_end`): the caller reads it at its present.
@@ -212,22 +242,28 @@ fn behind<R: RouteRow, P: Past<R::Id>>(past: &P, u: &R, v: &R) -> Result<bool, R
 /// route (its bindings, their withdrawals, and any other; a row without the key's own statement binds nothing).
 ///
 /// `key_state` is how the node key stands at the caller's present ([`KeyState`]). `pinned` is the seat's binding
-/// in force, where the key holds a pinned seat (CC 5.3.4): the binding the bundle in force cites, or the newest
-/// counted re-bind over that bundle's holders; the caller reads it. `past` is asked whether a binding is in the
+/// in force, where the key holds a pinned seat (CC 5.3.4): [`Pin::Cited`], the binding the bundle in force cites,
+/// or [`Pin::Rebind`], the newest counted re-bind over that bundle's holders; the caller reads it
+/// (`root::Root::pinned`). `past` is asked whether a binding is in the
 /// past of another; where it cannot tell, the answer is [`Answer::Undecided`] with the row to fetch.
 pub fn in_force<R: RouteRow, P: Past<R::Id>>(
     rows: &[&R],
     key: &R::Key,
     key_state: KeyState,
-    pinned: Option<&R::Id>,
+    pinned: Option<Pin<&R::Id>>,
     past: &P,
 ) -> Answer<R::Id> {
     if key_state == KeyState::Revoked {
         return Answer::None;
     }
-    if let Some(p) = pinned {
+    if let Some(pin) = pinned {
+        let (p, rebind) = match pin {
+            Pin::Cited(p) => (p, false),
+            Pin::Rebind(p) => (p, true),
+        };
         return match rows.iter().find(|r| r.id() == p) {
-            Some(r) if binds(*r, key) => Answer::Pinned(p.clone()),
+            // a re-bind is no binding of the key: it carries no statement by the node, so `binds` is not asked
+            Some(r) if rebind || binds(*r, key) => Answer::Pinned(p.clone()),
             Some(_) => Answer::None,
             None => Answer::Undecided(p.clone()),
         };

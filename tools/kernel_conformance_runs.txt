@@ -4,6 +4,7 @@
 TLC's reachable states of Door.tla, replayed through the crate's door
 a count over persons (check_key_person.py)
 a group referenced by id against check_acts.py
+a seat's pinned binding, the canonical re-bind, against check_root.py
 a genesis bundle's placement (audience.py)
 a revoked key's room over its held records (audience.py)
 a group's dissolution against check_acts.py
@@ -93,3 +94,4 @@ trust walk, TrustSet.lean worked world
 trust::reaches and derived::reach against the walks they replaced
 waits on a named row, in the model's arrival orders, against check_root.py
 window_bound
+the two planes (CC 5.4.3, hand-written cases)

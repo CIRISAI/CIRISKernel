@@ -529,3 +529,63 @@ fn root_chain_replay() {
     report("chains from a root grant, against check_delegation.py", cases, bad);
     assert_eq!(bad, 0);
 }
+
+/// A seat's pinned binding (0.6): the canonical re-bind counted at the head it names, standing under a later bundle
+/// that names no new keys, contested where concurrent (Q18 and Q19, derived), against `check_root.py`'s cases.
+#[test]
+fn rebind_replay() {
+    use ciris_kernel::route::Pin;
+    use ciris_kernel::Wait;
+    let fx = fixture("root.json");
+    let (mut cases, mut bad) = (0, 0);
+    for c in fx.at("rebind").arr() {
+        let bs = bundles(c.at("bundles"));
+        let revs: Vec<Revocation<String, String>> = Vec::new();
+        let gs: Vec<TG> = Vec::new();
+        let root = Root::new(&bs, &revs, &gs);
+        let rebinds: Vec<(String, String, Vec<String>)> = c
+            .at("rebinds")
+            .arr()
+            .iter()
+            .map(|r| (r.at("id").s().to_string(), r.at("head").s().to_string(), r.at("signers").strs()))
+            .collect();
+        let table: Vec<(String, String, Result<bool, String>)> = c
+            .at("past")
+            .arr()
+            .iter()
+            .map(|p| {
+                let v = p.at("v");
+                let v = match v.get("need") {
+                    Some(n) => Err(n.s().to_string()),
+                    None => Ok(v.b()),
+                };
+                (p.at("a").s().to_string(), p.at("b").s().to_string(), v)
+            })
+            .collect();
+        let past = |a: &String, b: &String| -> Result<bool, String> {
+            table.iter().find(|(x, y, _)| x == a && y == b).map_or(Ok(false), |(_, _, v)| v.clone())
+        };
+        let renames = c.at("renames").strs();
+        let got = root.pinned(
+            &reader(c.at("reader")),
+            &c.at("seat").s().to_string(),
+            &c.at("cited").s().to_string(),
+            &rebinds,
+            &|b: &String| renames.contains(b),
+            &past,
+        );
+        let (kind, id) = match got {
+            Ok(Pin::Cited(i)) => ("cited", i),
+            Ok(Pin::Rebind(i)) => ("rebind", i),
+            Err(Wait(i)) => ("wait", i),
+        };
+        let want = c.at("answer").strs();
+        cases += 1;
+        if want != [kind.to_string(), id.clone()] {
+            bad += 1;
+            eprintln!("root rebind {}: got {kind} {id}", c.at("name").s());
+        }
+    }
+    report("a seat's pinned binding, the canonical re-bind, against check_root.py", cases, bad);
+    assert_eq!(bad, 0);
+}
