@@ -9891,7 +9891,7 @@ mod tests {
         let voice_of = |k: &u32| Some(*k);
         let keys_of = |k: &u32| BTreeSet::from([*k]);
         let person = PersonsOf { voice: &voice_of, keys: &keys_of };
-        let joins = Joins { history: &|_| None, at_head: &|_, _| BTreeSet::new() };
+        let joins = Joins { history: &|_| None, at_head: &|_, _| Ok(BTreeSet::new()) };
         let placed = audiences(&rows, &|_| BTreeSet::new(), &person, &joins);
         assert!(
             matches!(placed.get(&1), Some(Placed::Placed(Placement::SelfCollective, _))),
