@@ -6,9 +6,7 @@
 mod common;
 use ciris_kernel::key_end::{conclude_rule, greatest_end, record_in_force, revocation_in_force, well_formed, EndRule};
 use ciris_kernel::layers::{conclude, kept};
-use ciris_kernel::seat::{
-    live_binding, live_binding_at, live_holders, members_at_row, owner_confers, Obj, Seats, Several,
-};
+use ciris_kernel::seat::{live_binding, live_binding_at, live_holders, members_at_row, owner_confers, Obj, Seats};
 use common::*;
 use std::collections::BTreeMap;
 
@@ -26,35 +24,34 @@ fn the_owner_binding_row() {
     let law = law_of(fx.at("law"));
     let (mut cases, mut bad) = (0usize, 0usize);
     for case in fx.at("binding").arr() {
-        let rows = rows_with_refs(case.at("rows").arr(), &refs_of(case));
-        let c = conclude(kept(&rows, |_| true), |_| true, None);
-        let node = case.at("node").s().to_string();
-        let got = match opt_t(case) {
-            Some(t) => live_binding_at(&c, &law, &DictCut, &node, &t),
-            None => live_binding(&c, &law, &DictCut, &node),
-        };
-        let want = case.at("want");
-        let ok = match (&got, want.is_null()) {
-            (Ok(None), true) => true,
-            (Ok(Some((o, b))), false) => {
-                want.get("owner").is_some_and(|w| w.s() == o.as_str()) && want.at("binding").s() == b.as_str()
+        for reversed in [false, true] {
+            let mut rows = rows_with_refs(case.at("rows").arr(), &refs_of(case));
+            if reversed {
+                rows.reverse();
             }
-            (Err(Several(ids)), false) => want.get("several").is_some_and(|w| w.strs() == *ids),
-            _ => false,
-        };
-        // Seats::owner_binding is the same row where no tie (live_binding with no instant)
-        let seats = Seats::new(&c, &law, &DictCut, None);
-        let ob = seats.owner_binding(&node);
-        let consistent = match (&got, &ob) {
-            (Ok(Some(x)), Some(y)) => x == y,
-            (Ok(Some(_)), None) => false,
-            (Err(_), Some(_)) => false,
-            _ => true,
-        } || opt_t(case).is_some();
-        cases += 1;
-        if !ok || !consistent {
-            bad += 1;
-            eprintln!("  {}: got {got:?}, want {want:?}, owner_binding {ob:?}", case.at("name").s());
+            let c = conclude(kept(&rows, |_| true), |_| true, None);
+            let node = case.at("node").s().to_string();
+            let got = match opt_t(case) {
+                Some(t) => live_binding_at(&c, &law, &DictCut, &node, &t),
+                None => live_binding(&c, &law, &DictCut, &node),
+            };
+            let want = case.at("want");
+            let ok = match (&got, want.is_null()) {
+                (None, true) => true,
+                (Some((o, b)), false) => want.at("owner").s() == o.as_str() && want.at("bindings").str_set() == *b,
+                _ => false,
+            };
+            // Seats::owner_binding is the same owner with every row (with no instant)
+            let ob = Seats::new(&c, &law, &DictCut, None).owner_binding(&node);
+            let consistent = opt_t(case).is_some() || got == ob;
+            cases += 1;
+            if !ok || !consistent {
+                bad += 1;
+                eprintln!(
+                    "  {} (reversed {reversed}): got {got:?}, want {want:?}, owner_binding {ob:?}",
+                    case.at("name").s()
+                );
+            }
         }
     }
     report("an owner's binding row (check_owner_lane.py)", cases, bad);
@@ -67,28 +64,33 @@ fn an_owner_confers_a_scope() {
     let law = law_of(fx.at("law"));
     let (mut cases, mut bad) = (0usize, 0usize);
     for case in fx.at("confers").arr() {
-        let rows = rows_with_refs(case.at("rows").arr(), &refs_of(case));
-        let c = conclude(kept(&rows, |_| true), |_| true, None);
-        let t = opt_t(case);
-        let got = owner_confers(
-            &c,
-            &law,
-            &DictCut,
-            &case.at("node").s().to_string(),
-            &case.at("caller").s().to_string(),
-            case.at("scope").s(),
-            t.as_ref(),
-        );
-        let want = case.at("want");
-        let ok = match (&got, want.is_null()) {
-            (None, true) => true,
-            (Some(g), false) => g.owner == want.at("owner").s() && g.offer == want.at("offer").s(),
-            _ => false,
-        };
-        cases += 1;
-        if !ok {
-            bad += 1;
-            eprintln!("  {}: got {got:?}, want {want:?}", case.at("name").s());
+        for reversed in [false, true] {
+            let mut rows = rows_with_refs(case.at("rows").arr(), &refs_of(case));
+            if reversed {
+                rows.reverse();
+            }
+            let c = conclude(kept(&rows, |_| true), |_| true, None);
+            let t = opt_t(case);
+            let got = owner_confers(
+                &c,
+                &law,
+                &DictCut,
+                &case.at("node").s().to_string(),
+                &case.at("caller").s().to_string(),
+                case.at("scope").s(),
+                t.as_ref(),
+            );
+            let want = case.at("want");
+            let ok = match (&got, want.is_null()) {
+                (None, true) => true,
+                (Some(g), false) => g.owner == want.at("owner").s() && g.offers == want.at("offers").str_set(),
+                _ => false,
+            };
+            cases += 1;
+            if !ok {
+                bad += 1;
+                eprintln!("  {} (reversed {reversed}): got {got:?}, want {want:?}", case.at("name").s());
+            }
         }
     }
     report("an owner's conferral of a scope (check_owner_lane.py)", cases, bad);
@@ -101,20 +103,25 @@ fn members_at_a_rows_own_head() {
     let law = law_of(fx.at("law"));
     let (mut cases, mut bad) = (0usize, 0usize);
     for case in fx.at("members_at_row").arr() {
-        let refs = refs_of(case);
-        let rows = rows_with_refs(case.at("rows").arr(), &refs);
-        let c = conclude(kept(&rows, |_| true), |_| true, None);
-        let room = Obj::Row(case.at("room").s().to_string());
-        let got = members_at_row(&c, &law, &DictCut, &case.at("row").s().to_string(), &room);
-        let want = case.at("want").strs();
-        let ok = match &got {
-            Ok(m) => m.iter().cloned().collect::<Vec<_>>() == want,
-            Err(w) => want.len() == 2 && want[0] == "wait" && want[1] == w.0,
-        };
-        cases += 1;
-        if !ok {
-            bad += 1;
-            eprintln!("  {}: got {got:?}, want {want:?}", case.at("name").s());
+        for reversed in [false, true] {
+            let refs = refs_of(case);
+            let mut rows = rows_with_refs(case.at("rows").arr(), &refs);
+            if reversed {
+                rows.reverse();
+            }
+            let c = conclude(kept(&rows, |_| true), |_| true, None);
+            let room = Obj::Row(case.at("room").s().to_string());
+            let got = members_at_row(&c, &law, &DictCut, &case.at("row").s().to_string(), &room);
+            let want = case.at("want").strs();
+            let ok = match &got {
+                Ok(m) => m.iter().cloned().collect::<Vec<_>>() == want,
+                Err(w) => want.len() == 2 && want[0] == "wait" && want[1] == w.0,
+            };
+            cases += 1;
+            if !ok {
+                bad += 1;
+                eprintln!("  {}: got {got:?}, want {want:?}", case.at("name").s());
+            }
         }
     }
     report("members at a row's own head (check_owner_lane.py)", cases, bad);

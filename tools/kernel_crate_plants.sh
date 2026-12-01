@@ -1340,14 +1340,16 @@ plant "finality's t read from the row's stated word" src/seat.rs '    let fs = p
 plant "a row built on a void change is never rescued" src/seat.rs 'built_closure(g, &acts, &tv, &rescued)' 'built_closure(g, &acts, &tv, &|_| false)'
 plant "a voice of a self-forked change rescues" src/seat.rs '.any(|k| !forked_voices.contains(&k) && forks.iter().all(|&f| !both_sides(&k, f, b)))' '.any(|k| forks.iter().all(|&f| !both_sides(&k, f, b)))'
 # the owner lane (kernel 0.6, lane A; check_owner_lane.py's plants)
-plant "several binding rows of one owner: the least id picked" src/seat.rs '                _ => Err(Several(ids)),' '                _ => Ok(Some((k, ids.swap_remove(0)))),'
-plant "an owner's conferral matched by covering, not exactly" src/seat.rs '.filter(|r| r.k == *caller && r.obj == o && r.scope.as_ref() == scope)' '.filter(|r| r.k == *caller && r.obj == o && covers(r.scope.as_ref(), scope))'
+plant "several binding rows of one owner: the least id alone" src/seat.rs '    binding_of(c, law, spec, node, &|_, _| true).filter(|x| !x.1.is_empty())' '    binding_of(c, law, spec, node, &|_, _| true).filter(|x| !x.1.is_empty()).map(|(k, ids)| (k, ids.into_iter().take(1).collect()))'
+plant "an owner's conferral matched by equal scopes only" src/seat.rs '.filter(|r| r.k == *caller && r.obj == o && covers(r.scope.as_ref(), scope))' '.filter(|r| r.k == *caller && r.obj == o && r.scope.as_ref() == scope)'
 plant "an owner's delegation to its own key confers" src/seat.rs '    if owner == *caller {
         return None;
     }' '    if false {
         return None;
     }'
 plant "members at a row read at the row, not its head" src/seat.rs 'let heads: Vec<R::Id> = g.row(i).head().to_vec();' 'let heads: Vec<R::Id> = alloc::vec![row.clone()];'
+plant "members at a row take the member seats only" src/seat.rs '    out.extend(members_at(&past, law, spec, room, &heads, AGENT));' '    let _ = AGENT;'
+plant "members at a row take node seats in any community" src/seat.rs '    if kind_of(law, &|x: &R::Id| g.idx(x).map(|j| g.row(j)), room) == Some(CommunityKind::Infrastructure) {' '    if true {'
 plant "a conferral naming no under stands on nothing" src/seat.rs '} else if let Some(hit) = authored_under(law, spec, &by, &held, o) {' '} else if let Some(hit) = authored_under(law, spec, &by, &held, o).filter(|_| false) {'
 plant "live holders read no revocation" src/seat.rs 'hs.retain(|k| !revoked_itself(rows.iter().copied(), k));' 'hs.retain(|_| true);'
 plant "a key record in force past its own key revocation" src/key_end.rs ' && !revoked_from(c, x.key).is_some_and(|a| now >= a)' ''

@@ -3271,12 +3271,12 @@ class Seats:
         return recs
 
     def owner_binding(self, node):
-        """The live owner of `node` and its one binding row (CC 2.4.1.1: where one row between two keys is the whole
-        record, that row is the head); None where there is no one owner or the owner is seated by several rows (Q8)."""
+        """The live owner of `node` and every live binding row that seats it (CC 2.4.1.1: where one row between two keys
+        is the whole record, that row is the head; CC 3.4.7.3: a same-owner refresh is idempotent): several rows of one
+        owner are one owner, none picked (TEXT, and as shipped); two distinct owners are none."""
         o = self.owner(node)
         if o is None: return None
-        ids = {r["offer"] for r in self.owner_rows(node) if r["k"] == o}
-        return (o, next(iter(ids))) if len(ids) == 1 else None
+        return (o, frozenset(r["offer"] for r in self.owner_rows(node) if r["k"] == o))
 
     def snapshot(self):
         return frozenset((r["k"], r["scope"], r["obj"], r["depth"], r["root"]) for r in self.recs)
@@ -4582,28 +4582,30 @@ def _row_covers(q, t):
 
 
 def live_binding(S, node, t=None):
-    """The live owner of `node` with the binding row that seats it (CC 2.4.1.1: where one row between two keys is the
-    whole record, that row is the head), read as live_owner reads the owner: {"owner", "binding"}; None where
-    live_owner is None; {"several": ids} where the one owner is seated by several live binding rows (re-signed at room
-    scope and at federation), never a pick, never the least id (pending the Constitution's ruling, Q8). With `t`, only
-    binding rows whose offer covers t. MUTATION binding_picks_least: the least row id."""
+    """The live owner of `node` with EVERY binding row that seats it (CC 2.4.1.1: where one row between two keys is the
+    whole record, that row is the head; CC 3.4.7.3: a same-owner refresh is idempotent): {"owner", "bindings"}; None
+    where live_owner is None. Several live rows of the SAME owner (re-signed at room scope and at federation) are one
+    owner, all returned, none picked (TEXT + as shipped: persist owner_of; a trace names them all in refs.head); only
+    distinct owners give no owner. With `t`, only binding rows whose offer covers t. MUTATION binding_picks_least: the
+    least row id alone."""
     o = live_owner(S, node)
     if o is None: return None
     Q = Seats(S)
     ids = sorted({r["offer"] for r in Q.owner_rows(node) if r["k"] == o and (t is None or _row_covers(S.by[r["offer"]], t))})
     if not ids: return None
-    if len(ids) == 1 or "binding_picks_least" in MUT: return {"owner": o, "binding": ids[0]}
-    return {"several": ids}
+    if "binding_picks_least" in MUT: ids = ids[:1]
+    return {"owner": o, "bindings": ids}
 
 
 def owner_confers(S, node, caller, scope, t=None):
     """Whether the live owner of `node` has conferred `scope` on `caller` (CC 2.6.1.9: a scoped delegation seats only
-    with that statement: the owner's offer and the delegate's own acceptance, both read by Seats): {"owner", "offer"}
-    or None. The scope matches EXACTLY (pending the Constitution's ruling, Q6: a held `secrets` does not cover a wanted
-    `secrets:reader`); an owner's delegation to its own key confers nothing (Q7); several offers of the caller in the
-    scope give none. MUTATIONS owner_confers_covering (covers read), owner_confers_self (Q7 unread)."""
+    with that statement: the owner's offer and the delegate's own acceptance, both read by Seats): {"owner", "offers"}
+    or None. The caller's seat in a scope that COVERS the one asked: a held `secrets` covers a wanted `secrets:reader`,
+    never the reverse (TEXT, CC 4.5.5 "Sub-scope matching is directional"; as shipped, persist scope_covers); an
+    owner's delegation to its own key confers nothing (Q7). MUTATIONS owner_confers_exact (equal scopes only),
+    owner_confers_reversed (the child covers the parent), owner_confers_self (Q7 unread)."""
     b = live_binding(S, node, t)
-    if b is None or "owner" not in b: return None
+    if b is None: return None
     owner = b["owner"]
     if owner == caller and "owner_confers_self" not in MUT: return None
     Q = Seats(S)
@@ -4611,15 +4613,19 @@ def owner_confers(S, node, caller, scope, t=None):
             if Q._has(r, scope) and Q._member(r) and (t is None or _row_covers(S.by[r["offer"]], t))]
     fold = Q.tips_fold(scope, owner)
     if not mine or not (fold is None or caller in fold): return None
-    exact = sorted({r["offer"] for r in mine
-                    if (covers(r["scope"], scope) if "owner_confers_covering" in MUT else r["scope"] == scope)})
-    return {"owner": owner, "offer": exact[0]} if len(exact) == 1 else None
+    if "owner_confers_exact" in MUT: ok = lambda r: r["scope"] == scope
+    elif "owner_confers_reversed" in MUT: ok = lambda r: covers(scope, r["scope"])
+    else: ok = lambda r: covers(r["scope"], scope)
+    offers = sorted({r["offer"] for r in mine if ok(r)})
+    return {"owner": owner, "offers": offers} if offers else None
 
 
 def members_at_row(S, row_id, room):
-    """The live `member` seats over `room` at the head of the held row `row_id` (scope member only, Q9): the row's own
-    head and its concluded past, read by members_at. ("wait", id) where the row or a head it names is not held.
-    MUTATION members_at_row_self: the row itself read as the head."""
+    """The keys on `room`'s roster at the head of the held row `row_id`: the row's own head and its concluded past, read
+    by members_at, for the `member` seats and the agent seats (TEXT, CC 4.5.13: on the roster for content, wraps and
+    audience) and, in an infrastructure community only, the node seats (TEXT CC 4.4.3.19; as shipped, persist
+    subject_within_audience). ("wait", id) where the row or a head it names is not held. MUTATIONS members_at_row_self
+    (the row itself read as the head), members_at_row_member_only, members_at_row_nodes_anywhere."""
     r = S.by.get(row_id)
     if r is None: return ("wait", row_id)
     heads = tuple(r.get("head", ()))
@@ -4627,7 +4633,13 @@ def members_at_row(S, row_id, room):
         if h not in S.by: return ("wait", h)
     if "members_at_row_self" in MUT: heads = (row_id,)
     P = [q for q in S.Cs if q["id"] in S.anc[row_id]]
-    return members_at(P, lambda a, b: a in S.anc[b], room, heads, "member")
+    past = lambda a, b: a in S.anc[b]
+    out = set(members_at(P, past, room, heads, "member"))
+    if "members_at_row_member_only" in MUT: return frozenset(out)
+    out |= members_at(P, past, room, heads, AGENT)
+    if kind_of(S.by, room) == "infrastructure" or "members_at_row_nodes_anywhere" in MUT:
+        out |= members_at(P, past, room, heads, NODE)
+    return frozenset(out)
 
 
 def live_holders(S, s, o):

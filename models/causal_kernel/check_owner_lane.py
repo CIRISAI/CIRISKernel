@@ -4,12 +4,11 @@ check_owner_lane.py: the owner binding row, an owner's conferral of a scope, the
 under an authored conferral, live holders, and a key record's life (kernel 0.6, lane A; persist items 5, 6, 7, P12(e),
 P14).
 
-    O1  live_binding: the live owner of a node and the ONE binding row that seats it (CC 2.4.1.1: "Where one row
-        between two keys is the whole record, as an owner-binding is, that row is the head"); several live rows of one
-        owner are `several`, never a pick (pending the Constitution's ruling, Q8).
+    O1  live_binding: the live owner of a node and EVERY binding row that seats it (CC 2.4.1.1, CC 3.4.7.3: several rows
+        of one owner are one owner, none picked; two owners are none).
     O2  owner_confers: the live owner's `self:delegates_to` bearing the scope, with the delegate's own acceptance (CC
-        2.6.1.9); the scope matches exactly (Q6); an owner's delegation to itself confers nothing (Q7).
-    O3  members_at_row: the `member` seats at the row's own head (Q9: scope member only).
+        2.6.1.9); the scope matches exactly ; an owner's delegation to itself confers nothing (Q7).
+    O3  members_at_row: the roster at the row's own head: members, agents, and in an infrastructure community nodes.
     O4  a conferral naming no `under` stands on any live standing of its signer that authorises it (CC 2.4.1.1
         "Another standing", ruled Q21; CONFERRAL_END E7).
     O5  live_holders: Seats.holders less the keys that revoked themselves.
@@ -31,8 +30,12 @@ import key_end as KE  # noqa: E402
 import seat as ST  # noqa: E402
 
 
+REV = [False]    # the rows presented in reverse arrival order (every answer must be the same in both orders)
+
+
 def conclude(rows):
-    return CK.concluded(CK.kept(list(rows)), lambda r, P, past: True)
+    rows = list(rows)
+    return CK.concluded(CK.kept(rows[::-1] if REV[0] else rows), lambda r, P, past: True)
 
 
 def bind(i, node, owner, **kw):
@@ -56,29 +59,35 @@ def rv_(i, k, names):
 NB = bind("nb1", "n1", "o1")
 # O1: (name, rows, node, t, expect): expect None | ("o1", "nb1") | ["several", ids]
 OB = [
-    ("one binding row", [NB], "n1", None, {"owner": "o1", "binding": "nb1"}),
-    ("a binding re-signed twice for one owner: several rows, no pick", [bind("nb1a", "n1", "o1"), bind("nb1b", "n1", "o1")],
-     "n1", None, {"several": ["nb1a", "nb1b"]}),
+    ("one binding row", [NB], "n1", None, {"owner": "o1", "bindings": ["nb1"]}),
+    ("a binding re-signed twice for one owner: one owner, both rows, no pick", [bind("nb1a", "n1", "o1"),
+                                                                              bind("nb1b", "n1", "o1")],
+     "n1", None, {"owner": "o1", "bindings": ["nb1a", "nb1b"]}),
     ("a re-binding to another owner is the one row", [NB, ST.offer("nrb", "n1", "o2", "owner", "n1", "self", ("nb1",),
                                                                   cosigners=("o2",))], "n1", None,
-     {"owner": "o2", "binding": "nrb"}),
+     {"owner": "o2", "bindings": ["nrb"]}),
     ("two owners are none", [bind("a", "n1", "o1"), bind("b", "n1", "o2")], "n1", None, None),
     ("a withdrawn binding is none", [NB, ST.withdraw("w", "o1", "nb1", ("nb1",))], "n1", None, None),
     ("a node with no binding", [NB], "n9", None, None),
     ("a node that revoked itself is none", [NB, rec_("nrec", "n1", ("nb1",)), rv_("nrv", "n1", ("nrec",))], "n1", None, None),
     ("the binding row at an instant inside its term", [bind("nbt", "n1", "o1", asserted_at=5, expires_at=10)], "n1", 7,
-     {"owner": "o1", "binding": "nbt"}),
+     {"owner": "o1", "bindings": ["nbt"]}),
     ("and at its end: none", [bind("nbt", "n1", "o1", asserted_at=5, expires_at=10)], "n1", 10, None),
 ]
 # O2: (name, rows, node, caller, scope, t, expect)
 D1 = deleg("d1", "o1", "x", "secrets:reader")
 OC = [
-    ("the delegate holding the exact scope", [NB, D1], "n1", "x", "secrets:reader", None, {"owner": "o1", "offer": "d1"}),
-    ("a held secrets does not cover a wanted secrets:reader (Q6)", [NB, deleg("d1", "o1", "x", "secrets")], "n1", "x",
-     "secrets:reader", None, None),
+    ("the delegate holding the exact scope", [NB, D1], "n1", "x", "secrets:reader", None, {"owner": "o1", "offers": ["d1"]}),
+    ("a held secrets covers a wanted secrets:reader (TEXT, CC 4.5.5)", [NB, deleg("d1", "o1", "x", "secrets")], "n1", "x",
+     "secrets:reader", None, {"owner": "o1", "offers": ["d1"]}),
+    ("a held secrets does not cover a wanted secretsx (the colon boundary)", [NB, deleg("d1", "o1", "x", "secrets")], "n1",
+     "x", "secretsx", None, None),
+    ("two delegations covering the wanted scope: both named, none picked", [NB, deleg("d1", "o1", "x", "secrets"),
+                                                                           deleg("d4", "o1", "x", "secrets:reader")],
+     "n1", "x", "secrets:reader", None, {"owner": "o1", "offers": ["d1", "d4"]}),
     ("a held secrets is the wanted secrets", [NB, deleg("d1", "o1", "x", "secrets")], "n1", "x", "secrets", None,
-     {"owner": "o1", "offer": "d1"}),
-    ("a held secrets:reader is not the wanted secrets", [NB, D1], "n1", "x", "secrets", None, None),
+     {"owner": "o1", "offers": ["d1"]}),
+    ("a held secrets:reader does not cover the wanted secrets (directional)", [NB, D1], "n1", "x", "secrets", None, None),
     ("an owner's delegation to its own key confers nothing (Q7)", [NB, deleg("d2", "o1", "o1", "secrets")], "n1", "o1",
      "secrets", None, None),
     ("a delegation the delegate has not stated (no acceptance) seats nothing", [NB, deleg("d1", "o1", "x", "secrets:reader",
@@ -87,10 +96,12 @@ OC = [
     ("another caller", [NB, D1], "n1", "y", "secrets:reader", None, None),
     ("a node whose owner is not the delegator", [NB, deleg("d3", "o2", "x", "secrets:reader")], "n1", "x",
      "secrets:reader", None, None),
-    ("two bindings of the owner: several, none confers", [bind("nb1a", "n1", "o1"), bind("nb1b", "n1", "o1"), D1], "n1",
-     "x", "secrets:reader", None, None),
+    ("two bindings of the one owner: it still confers", [bind("nb1a", "n1", "o1"), bind("nb1b", "n1", "o1"), D1], "n1",
+     "x", "secrets:reader", None, {"owner": "o1", "offers": ["d1"]}),
+    ("two owners: none confers", [bind("nb1a", "n1", "o1"), bind("nb1b", "n1", "o2"), D1], "n1", "x", "secrets:reader",
+     None, None),
     ("a delegation inside its term", [NB, deleg("d1", "o1", "x", "secrets", asserted_at=5, expires_at=10)], "n1", "x",
-     "secrets", 7, {"owner": "o1", "offer": "d1"}),
+     "secrets", 7, {"owner": "o1", "offers": ["d1"]}),
     ("and at its end", [NB, deleg("d1", "o1", "x", "secrets", asserted_at=5, expires_at=10)], "n1", "x", "secrets", 10,
      None),
     ("and before it", [NB, deleg("d1", "o1", "x", "secrets", asserted_at=5, expires_at=10)], "n1", "x", "secrets", 3,
@@ -101,7 +112,17 @@ F = ST.found("f", "a", ["a", "b"], cosigners=("b",))
 ADD = ST.offer("add", "a", "c", "member", "f", "group", ("f",), head=("f",), cosigners=("c", "a", "b"))
 N3 = CK.row("n3", "note", "a", ("f",), head=("f",))
 N4 = CK.row("n4", "note", "a", ("f", "add"), head=("add",))
+ADDAG = ST.offer("addag", "a", "g", "agent", "f", "group", ("f",), head=("f",), cosigners=("g", "a", "b"))
+ADDN = ST.offer("addn", "a", "nn", "node", "f", "group", ("f",), head=("f",), cosigners=("nn", "a", "b"))
+INF = ST.offer("i", "a", ("a",), "founder", "@", "self", cohort_subkind="infrastructure")
+ADDIN = ST.offer("addin", "a", "nn", "node", "i", "group", ("i",), head=("i",), cosigners=("nn", "a"))
 MA = [
+    ("an agent seat is on the roster (TEXT, CC 4.5.13)", [F, ADDAG, CK.row("n6", "note", "a", ("f", "addag"), head=("addag",))],
+     "n6", "f", ["a", "b", "g"]),
+    ("a node seat in a community is not", [F, ADDN, CK.row("n6", "note", "a", ("f", "addn"), head=("addn",))], "n6", "f",
+     ["a", "b"]),
+    ("a node seat in an infrastructure community is (CC 4.4.3.19, as shipped)",
+     [INF, ADDIN, CK.row("n7", "note", "a", ("i", "addin"), head=("addin",))], "n7", "i", ["a", "nn"]),
     ("a row naming the founding head: its members", [F, ADD, N3], "n3", "f", ["a", "b"]),
     ("a row naming the change as its head: the member it seats too", [F, ADD, N4], "n4", "f", ["a", "b", "c"]),
     ("a row naming a head that is not held waits on it", [F, CK.row("n5", "note", "a", ("f",), head=("zz",))], "n5", "f",
@@ -192,6 +213,13 @@ def want_kl():
 
 def problems():
     out = []
+    REV[0] = False
+    fwd = everything()
+    REV[0] = True
+    try:
+        if everything() != fwd: out.append("ORDER: an answer differs with the rows in reverse")
+    finally:
+        REV[0] = False
     for (n, *_, w), g in zip(OB, ans_ob()):
         if g != w: out.append("O1 %s: got %r, want %r" % (n, g, w))
     for (n, *_, w), g in zip(OC, ans_oc()):
@@ -211,8 +239,9 @@ def everything():
     return (ans_ob(), ans_oc(), ans_ma(), ans_au(), ans_lh(), ans_kl())
 
 
-PLANTS = [(ST, "binding_picks_least"), (ST, "owner_confers_covering"), (ST, "owner_confers_self"),
-          (ST, "members_at_row_self"), (ST, "authored_unread"), (ST, "authored_one_standing"),
+PLANTS = [(ST, "binding_picks_least"), (ST, "owner_confers_exact"), (ST, "owner_confers_reversed"),
+          (ST, "owner_confers_self"), (ST, "members_at_row_self"), (ST, "members_at_row_member_only"),
+          (ST, "members_at_row_nodes_anywhere"), (ST, "authored_unread"), (ST, "authored_one_standing"),
           (ST, "live_holders_unread"), (KE, "record_revocation_unread"), (KE, "greatest_end_least")]
 
 
