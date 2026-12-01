@@ -420,7 +420,7 @@ fn a_withdrawal_in_force_over_every_list() {
     let delegate = |f: &String, s: &String| (f == "a" && s.starts_with('z')).then(|| format!("d{}", &s[1..]));
     let no_row = |_: &String, _: &String| -> Option<String> { None };
     let kept = |_: &String| false;
-    let no_owner = |_: &String, _: &String| -> Option<(String, String)> { None };
+    let no_owner = |_: &String, _: &String| -> Option<(String, BTreeSet<String>)> { None };
     let who = Parties {
         not_affiliation: &no,
         same_person: &none,
@@ -461,7 +461,7 @@ fn a_withdrawal_in_force_over_every_list() {
         n += 1;
         if got != want {
             bad += 1;
-            eprintln!("  {}: got {got:?}, want {want:?}", case.at("ws"));
+            eprintln!("  {:?}: got {got:?}, want {want:?}", case.at("ws"));
         }
     }
     report("a withdrawal in force over every list (check_copy.py, withdrawn_by)", n, bad);
