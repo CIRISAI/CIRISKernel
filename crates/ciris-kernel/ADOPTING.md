@@ -1400,6 +1400,10 @@ statement's length for a row, the declared size for a byte fetch. "No call, no s
 media, which Edge refuses before asking. Persist reads `BULK_FAMILIES` and `bulk_family` and deletes its own copy
 (`FEED_CLASSES` stays its serving order); Edge retires `mesh::wire::shaper::plane_of`.
 
+### The blind rule (persist: `blind`)
+
+`blind::admits(&row) -> Answer` (`Admitted` or `Refused(Refusal)`), called from your `HeldSpec::well_formed`: a refused row is `held::Refused::NotWellFormed` and changes nothing. Implement `BlindRow` on the row as the door reads it: `family()` is its family name, and `carries(member)` says how the row carries that member, `Carried::Absent`, `Carried::Blind` (minted as a disclosure, its digest standing in `redacted_claim_keys`) or `Carried::Clear`. The crate reads no payload; the door and the store state it. A row is refused (`blind_member_sealed`, CC 2.6.1.10) when a member its family blinds is `Clear`; `Absent` and `Blind` admit. A family no pattern matches is `FamilyUnknown`. The table is `audience::BLIND` (`blind::blinds(family)` is the cell that decides a name); a gap cell (`Blind::Undecided`) is read as `body.note` until the Constitution fills it. The other side of the rule: no fold, verdict or admission of yours reads a member that can be blinded.
+
 ### A seat's pinned binding, the re-bind and revocations (persist)
 
 - **`route::in_force(rows, key, key_state, Some(pin.as_ref()), &past)`**, with `pinned: Option<Pin<&Id>>`. A caller

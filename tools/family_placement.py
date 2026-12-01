@@ -5,7 +5,8 @@ family_placement.py: derive the placement table the kernel reads from the Consti
 
 Writes, from the parent's file:
     data/family_placement.json                 the derived table with its source: path, branch, commit, sha256
-    crates/ciris-kernel/src/audience_table.rs  the same table as a Rust constant (`audience::FAMILIES`)
+    crates/ciris-kernel/src/audience_table.rs  the same table as Rust constants (`audience::FAMILIES`, and
+                                               `audience::BLIND`, the blind column)
 
 For each family the placement cell gives one of:
     allowed     the placements a row of the family may take: the default (rule `default`: any of
@@ -19,6 +20,10 @@ A re-pin is one command:
     python3 -I tools/family_placement.py [path/to/family_model.json] [--provisional | --final]
         [--branch B --commit C]       the source's branch and commit, where the file is not read from a checkout
                                       at that commit (`git show C:manifests/family_model.json > file`)
+The family model's `blind` cell (CC 2.6.1.10) is carried per family as its list of members, or null where the cell
+is a gap (its value null) or missing: the kernel reads a gap as the Constitution rules (blind::admits), and the
+table says what the source says.
+
 Two patterns that tie on some name (equally many literal segments) are refused: the script writes nothing.
 
     python3 -I tools/family_placement.py --check [path]   exit 1 if the Rust constant is not the vendored table's,
@@ -160,6 +165,14 @@ def cited_class(row):
     return "permission" if "permission" in str(v.get("relation", "")).split("|") else None
 
 
+def blind_of(row):
+    """The members the family blinds (its `blind` cell's value, CC 2.6.1.10), or None where the cell is a gap (value
+    null) or missing."""
+    b = row.get("blind")
+    v = b.get("value") if isinstance(b, dict) else None
+    return [str(m) for m in v] if isinstance(v, list) else None
+
+
 def placement_of(row):
     """(allowed placements, None) or (None, why it is undecided)."""
     p = row["placement"]
@@ -182,7 +195,8 @@ def derive(path):
         fams.append({"family": row["family"], "allowed": allowed, "undecided": why, "seat": seat_family(row),
                      "cited_as": cited_class(row),
                      "follows": follows_of(row) if allowed is not None else None,
-                     "follows_text": row["placement"].get("follows") if allowed is not None else None})
+                     "follows_text": row["placement"].get("follows") if allowed is not None else None,
+                     "blind": blind_of(row)})
     fams.sort(key=lambda f: f["family"])
     tied = ties([f["family"] for f in fams])
     if tied:
@@ -217,7 +231,7 @@ def rust(table):
            "// (branch %s, commit %s, sha256 %s%s). Do not edit: re-pin with that script."
            % (s["branch"], s["commit"], s["sha256"], ", provisional" if s.get("provisional") else ""),
            "",
-           "use super::{FamilyPlacement, Follows, Placement};",
+           "use super::{Blind, FamilyPlacement, Follows, Placement};",
            "",
            "/// The family model's sha256, the pin of [`FAMILIES`].",
            "pub const FAMILY_MODEL_SHA256: &str = \"%s\";" % s["sha256"],
@@ -238,6 +252,16 @@ def rust(table):
         else:
             ps = ", ".join("Placement::" + RUST_NAME[p] for p in f["allowed"])
             out.append("    (%s, FamilyPlacement::Allowed(&[%s]))," % (json.dumps(f["family"]), ps))
+    out.append("];")
+    out += ["", "/// Every family of the family model with its `blind` cell (CC 2.6.1.10): the members a row of the family may not",
+            "/// carry in clear, or undecided (the cell is a gap). Sorted by family pattern.",
+            "pub const BLIND: &[(&str, Blind)] = &["]
+    for f in table["families"]:
+        if f.get("blind") is None:
+            out.append("    (%s, Blind::Undecided)," % json.dumps(f["family"]))
+        else:
+            out.append("    (%s, Blind::Members(&[%s]))," % (json.dumps(f["family"]),
+                                                              ", ".join(json.dumps(m) for m in f["blind"])))
     out.append("];")
     out += ["", "/// The ROOM seat families: the only ones whose seat offers and unseats over a room put their `to` within the",
             "/// row's audience ([`super::seats_of`]). Person-level families (a person's own key roster) never do.",

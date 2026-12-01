@@ -1,5 +1,12 @@
 # Changelog — ciris-kernel
 
+## [0.6.5]
+
+Pins Constitution `v1.0-rc23-pre7`; does not read the charter `suites` member.
+
+- **Added: `blind`.** A row that carries in clear a member its family blinds is malformed, refused at the door (`blind_member_sealed`, CC 2.6.1.10). `blind::admits(&row)` answers `Admitted` or `Refused(BlindMemberSealed | FamilyUnknown)`; the caller states how each blind member is carried (`BlindRow::carries`: `Absent`, `Blind` (minted as a disclosure, its digest in `redacted_claim_keys`) or `Clear`), the crate reads no payload. The table is the family model's `blind` column at the same pin (`audience::BLIND`, `blind::blinds`, derived by `tools/family_placement.py`; the vendored `data/family_placement.json` gains `blind` per family). A gap cell (`Blind::Undecided`, 12 at this pin) is recorded as the source states it and read as `body.note` by `admits`: an unread erasure route is not a known none (ruled 2026-12-01). The door calls it from `HeldSpec::well_formed`. No function of the crate reads a member that can be blinded.
+- **Model and checks:** `blind.py`, `check_blind.py`, fixture `blind.json`, `tests/blind.rs`, and crate plants.
+
 ## [0.6.4]
 
 Pins Constitution `v1.0-rc23-pre7`; does not read the charter `suites` member.

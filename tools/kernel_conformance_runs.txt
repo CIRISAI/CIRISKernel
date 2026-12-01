@@ -109,3 +109,5 @@ admission, the owner a person, a resignation's target, two key records (check_ad
 rule 5 over seat::live_binding, the owner's several rows
 a withdrawal in force over every list (check_copy.py, withdrawn_by)
 the two planes against planes.py (check_planes.py)
+the blind rule against blind.py (check_blind.py)
+the blind rule (CC 2.6.1.10, hand-written cases)

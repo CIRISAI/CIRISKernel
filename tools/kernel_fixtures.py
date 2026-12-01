@@ -1254,6 +1254,8 @@ def main():
     dump("copy.json", CPC.fixture(), out)
     import check_planes as PLC
     dump("planes.json", PLC.fixture(), out)
+    import check_blind as BLC
+    dump("blind.json", BLC.fixture(), out)
     import check_route_row as RRC
     import route_row as RRM
     dump("route_row.json", RRM.fixture(), out)
