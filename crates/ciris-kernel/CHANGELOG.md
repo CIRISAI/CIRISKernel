@@ -1,5 +1,33 @@
 # Changelog — ciris-kernel
 
+## [0.6.1]
+
+CI's full `./check.sh` on the 0.6.0 tag failed two model checkers (`check_duty_seats` on a member: 2 problems;
+`check_rosters`: one verdict, "holders are equals: the key that conferred a duty seat does not end it alone", read
+"does NOT hold"). Both came from one change in `k06-fix-accept`, which narrowed the `off_ended` exemption to
+`Conf::Group`: a community duty seat that a LONE duty holder placed (`Conf::Seat`, the one-founder room's own offer, or a
+single founder's `Conf::Self`) was then ended by its conferrer's later withdrawal. That was a regression, not a
+deliberate move: the Constitution's ruling 1 says a community duty seat B accepted FIRST is not ended by the
+conferrer's later withdrawal, lone or counted (duty holders are equals, CC 4.5.4 (iv); CC 2.7.5 "any bound voice ends
+the relation alone").
+
+- **Fixed (model `seat.py` and crate `seat.rs`): `off_ended` exempts a duty seat of a community again**, whatever its
+  `Conf` (`duty_seat`: an object that is a community's founding row; every scope but the roster's own). A single key's
+  conferral that is no community's duty seat (a delegation, an owner-binding, a grant by the object's own key: the
+  object is a key, not a founding row) is still ended by its conferrer's withdrawal from its head on (ruling 4). The
+  other `k06-fix-accept` rules stand: an acceptance with its offer's withdrawal in its own past counts for nothing
+  (ruling 2), and a lone conferrer's concurrent withdrawal leaves no seat (ruling 3).
+- **Answers that move back to their 0.5.x value** (against the 0.6.0 fixtures): the duty-seat checker answers the
+  two problems named (the one-founder room's own offer of a scope accepted and then withdrawn by the founder, and the
+  same in a room whose record names A its one moderator: B keeps the seat, ruling 1), and the `check_rosters` verdict
+  "holders are equals" (holds again). The `check_count_heads` case "a single key's own offer of moderate, accepted,
+  then withdrawn by A" expected the seat ended; it now expects B to hold (ruling 1). Its plant `duty_eq_any_conf` is
+  replaced by `duty_ranked` (the exemption off), which that case catches.
+- **Crate plants**: "a counted offer's proposer ends it alone" and "a single key's duty conferral is exempt ..." are
+  re-aimed at the restored text (`&& !eq(o)`), the second renamed "a community duty seat is ended by its conferrer's
+  later withdrawal". No new rule, so no new plant.
+- Regenerating the fixtures is the coordinator's step: the `k06-fix-accept` fixture rows for the case above move back.
+
 ## [0.6.0]
 
 **What 0.6.0 is.** The cut persist v62.0 tags on. It carries everything v62 needs: the Server's day-one rules, and

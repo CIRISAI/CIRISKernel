@@ -3477,13 +3477,14 @@ impl<'c, 'a, R: SeatRow, S: CutSpec<R>> Seats<'c, 'a, R, S> {
             .collect();
         let none_ids: Vec<&R::Id> = Vec::new();
         // a withdrawal that names a scope ends that one seat of the row it withdraws
-        // (a single key's conferral of a duty is ended by its conferrer's withdrawal like any other; only a count's
-        // duty seat, `Conf::Group`, is exempt: duty holders are equals, CC 4.5.4, CC 2.7.5 "any bound voice ends the
-        // relation alone")
+        // (a seat the duty holders of a community place, lone or counted, is not ended by its conferrer's later
+        // withdrawal: duty holders are equals, CC 4.5.4 (iv), CC 2.7.5 "any bound voice ends the relation alone". A
+        // placer that is one key and no body, a delegation, owner-binding or grant by the object's own key, is no
+        // duty seat (`eq` is false) and its conferrer's withdrawal ends it)
         let off_ended = |o: &R, k: &R::Key, sc: Sc<'a, R::Word>| {
             let own = |w: &&R| {
                 w.target().is_none_or(|t| t == o.id()) // (a resignation names none: it is in `wd` under what it ends)
-                    && (w.signer() == k || (!o.to().contains(w.signer()) && o.conf() != Some(Conf::Group)))
+                    && (w.signer() == k || (!o.to().contains(w.signer()) && o.conf() != Some(Conf::Group) && !eq(o)))
                     && w.scope().is_none_or(|ws| ws.as_ref() == sc.s())
             };
             // the holder's withdrawal of a twin seating ends this one
