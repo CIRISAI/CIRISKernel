@@ -215,9 +215,13 @@ ONE = lambda i, k, heads, signers=("A",): ST.offer(i, signers[0], k, "member", O
 # world N: A, B and C found the room and admit D (four members); the four invite N by a counted offer N does not sign,
 # at the newest head, and N accepts it by its own row. The invitation is the newest counted change; N's acceptance is no
 # counted change and no head. A count of three: at least two thirds of four (3 of 4) is met, of five (3 of 5) is not.
-WN = [G, admit("aD", "D", ("A", "B", "C"), ("g",)),
-      ST.offer("oN", "A", "N", "member", OBJ, "group", ("aD",), head=("aD",), policy="community_invite", cosigners=("B", "C", "D"))]
-ACN = ST.accept("acN", "N", "oN")
+WN0 = [G, admit("aD", "D", ("A", "B", "C"), ("g",))]
+pr = lambda k: ST.proposal("p" + k, "A", k, OBJ, ("aD",), 100)                  # A's proposal to k, at the room's head aD
+rep = lambda k: ST.answer("ac" + k, k, "p" + k, OBJ)                             # k's own acceptance of it (no counted change)
+widen = lambda i, k, signers, cites=(): ST.offer(i, signers[0], k, "member", OBJ, "group", ("aD", "ac" + k) + tuple(cites),
+                                                 head=("aD",), policy="community_invite", cosigners=tuple(signers[1:]),
+                                                 asserted_at=50)
+WN = WN0 + [pr("N"), rep("N"), widen("oN", "N", ("A", "B", "C", "D"))]
 FOUR = frozenset("ABCD")
 
 
@@ -305,6 +309,10 @@ def invite(i, k, signers, heads, cites=()):
     """A counted invitation of k that k does not sign: a seat when k's own acceptance completes it."""
     return ST.offer(i, signers[0], k, "member", OBJ, "group", tuple(heads) + tuple(cites), head=tuple(heads),
                     policy="community_invite", cosigners=tuple(signers[1:]))
+def count(i, k, signers, heads, cites=()):
+    """The counted change the acceptance cases test: a widening of k that k itself consents to (CC 3.1.3.2: a widening
+    with no consenting joiner concludes nothing, so a bare `invite` is no count), the joiner cosigning."""
+    return admit(i, k, signers, heads, cites)
 # (rule, name, rows, reader, {row: concludes}, {scope: holders}, stale)
 CASES = [
     # ---- H1 ---------------------------------------------------------------------------------------------------------
@@ -508,45 +516,53 @@ CASES = [
     (EL, "a later admission at the newest admission, leaving the seating unnamed in its past (it names the ballots)",
      ROOM + [ST.withdraw("lm", "A", "g", ("g", "aG"), scope="moderate")] + elect("se", "D", ("aG",)) +
      [admit("ax", "X", FIVE, ("aG",), ("se",))], None, {"se": T, "ax": F}, {"moderate": {"D"}, "member": SEVEN}, set()),
-    # ---- acceptances: the members at the heads, plus each seat placed by an offer in the heads' past whose holder's
-    # own acceptance of it is in the counted row's own past (the ruling of 2026-11-26, (a)) ---------------------------
-    (AC, "an invitation accepted, and a count by three at the invitation naming the acceptance: N counts, and three of "
-         "five meet the room's protocol (majority; its word, community_invite, is no input: the rulings of 2026-11-30)",
-     WN + [ACN, invite("aP", "P", ("A", "B", "C"), ("oN",), ("acN",))], None, {"oN": T, "acN": T, "aP": T},
-     {"member": FOUR | {"N"}}, set()),
+    # ---- acceptances (CC 3.1.3.2: a widening seats a joiner only through the joiner's own acceptance of a proposal by an
+    # active member, in the widening's past, before the proposal's expiry, unspent). A seat placed by a widening in
+    # the heads' past counts for a row whose past holds it; the acceptance alone is no counted change and moves no head.
+    (AC, "a proposal accepted and the widening admitting N, and a count by three at the widening naming the acceptance: "
+         "N counts, and three of five meet the room's protocol (majority; its word, community_invite, is no input: the "
+         "rulings of 2026-11-30); the count admits P",
+     WN + [count("aP", "P", ("A", "B", "C"), ("oN",), ("acN",))], None, {"oN": T, "acN": T, "aP": T},
+     {"member": FOUR | {"N", "P"}}, set()),
     (AC, "and by two of the five: short of a majority",
-     WN + [ACN, invite("aP", "P", ("A", "B"), ("oN",), ("acN",))], None, {"oN": T, "acN": T, "aP": F},
+     WN + [count("aP", "P", ("A", "B"), ("oN",), ("acN",))], None, {"oN": T, "acN": T, "aP": F},
      {"member": FOUR | {"N"}}, set()),
     (AC, "the same count by four of the five: met",
-     WN + [ACN, invite("aP", "P", ("A", "B", "C", "D"), ("oN",), ("acN",))], None, {"aP": T}, {"member": FOUR | {"N"}}, set()),
-    (AC, "the newcomer's acceptance completes its seat for its own count: N and three others, four of five",
-     WN + [ACN, invite("aP", "P", ("N", "A", "B", "C"), ("oN",), ("acN",))], None, {"aP": T}, {"member": FOUR | {"N"}}, set()),
-    (AC, "(1) two concurrent invitations, each accepted, and a count by three naming both tips: the fold seats both "
-         "newcomers (each seat placed at its own tip and completed there), and three of six is short",
-     WN[:2] + [invite("oN", "N", ("A", "B", "C", "D"), ("aD",)), invite("oM", "M", ("A", "B", "C", "D"), ("aD",)),
-               ST.accept("acN", "N", "oN"), ST.accept("acM", "M", "oM"),
-               invite("aP", "P", ("A", "B", "C"), ("oN", "oM"), ("acN", "acM"))], None, {"aP": F},
-     {"member": FOUR | {"N", "M"}}, set()),
-    (AC, "(1') an acceptance whose offer is at neither head completes nothing: the count by four at oM alone, N's "
+     WN + [count("aP", "P", ("A", "B", "C", "D"), ("oN",), ("acN",))], None, {"aP": T}, {"member": FOUR | {"N", "P"}}, set()),
+    (AC, "the newcomer's own count: N, seated by the widening in its past through its acceptance, and three others, four "
+         "of five",
+     WN + [count("aP", "P", ("N", "A", "B", "C"), ("oN",), ("acN",))], None, {"aP": T}, {"member": FOUR | {"N", "P"}}, set()),
+    (AC, "(1) two concurrent proposals, each accepted and widened, and a count by three naming both tips: the fold seats "
+         "both newcomers (each seat placed at its own widening, through its own acceptance), and three of six is short",
+     WN0 + [pr("N"), pr("M"), rep("N"), rep("M"), widen("oN", "N", ("A", "B", "C", "D")),
+            widen("oM", "M", ("A", "B", "C", "D")), count("aP", "P", ("A", "B", "C"), ("oN", "oM"), ("acN", "acM"))], None,
+     {"aP": F}, {"member": FOUR | {"N", "M"}}, set()),
+    (AC, "(1') an acceptance whose widening is at neither head completes nothing: the count by four at oM alone, N's "
          "acceptance in its past and oN not: N is not counted, four of five (A, B, C, D, M) is met. oN's voices then "
          "signed the count, which oN is behind (a sibling they built past): oN is self-forked, but the same four signed "
          "both sides, so T is a tie (honest concurrency): oN stands and N is seated",
-     WN[:2] + [invite("oN", "N", ("A", "B", "C", "D"), ("aD",)), invite("oM", "M", ("A", "B", "C", "D"), ("aD",)),
-               ST.accept("acM", "M", "oM"), ST.accept("acN", "N", "oN"),
-               invite("aP", "P", ("A", "B", "C", "D"), ("oM",), ("acM",))], None, {"aP": T},
-     {"member": FOUR | {"M", "N"}}, set()),
-    (AC, "(2) the invitation withdrawn by its conferrer before the count, the acceptance in the count's past: the offer is "
-         "ended there and completes nothing, three of four",
-     WN + [ACN, ST.withdraw("wo", "A", "oN", ("acN",)), invite("aP", "P", ("A", "B", "C"), ("oN",), ("wo",))], None,
-     {"aP": T}, {}, set()),
+     WN0 + [pr("N"), pr("M"), rep("M"), rep("N"), widen("oN", "N", ("A", "B", "C", "D")),
+            widen("oM", "M", ("A", "B", "C", "D")), count("aP", "P", ("A", "B", "C", "D"), ("oM",), ("acM", "acN"))], None,
+     {"aP": T}, {"member": FOUR | {"M", "N", "P"}}, set()),
+    (AC, "(2) the proposal withdrawn by its proposer before the widening (the withdrawal in the widening's past): the "
+         "acceptance answers a withdrawn proposal, so the widening concludes nothing and N is not seated (CC 3.1.3.2, "
+         "a proposal ends by withdrawal); a count by three at the room's head, four members, is met",
+     WN0 + [pr("N"), rep("N"), ST.withdraw("wo", "A", "pN", ("pN",)),
+            widen("oN", "N", ("A", "B", "C", "D"), ("wo",)), count("aP", "P", ("A", "B", "C"), ("aD",), ("oN",))], None,
+     {"oN": F, "aP": T}, {"member": FOUR | {"P"}}, set()),
     # (under the room's majority three of four and three of five both admit; so the voice N would have decides)
-    (AC, "(2') the same, the count signed by A, B and N: the ended offer completes nothing in the count's past, so N "
-         "is no voice there, A and B are two of four, short of a majority: nothing (were N seated, three of five)",
-     WN + [ACN, ST.withdraw("wo", "A", "oN", ("acN",)), invite("aP", "P", ("A", "B", "N"), ("oN",), ("wo",))], None,
-     {"aP": F}, {}, set()),
-    (AC, "(4) a cosignature by N of the invitation is no acceptance: N is not seated and does not count, three of four",
-     WN + [ST.R("csN", "cosign", "N", ("oN",), of="oN"), invite("aP", "P", ("A", "B", "C"), ("oN",), ("csN",))], None,
-     {"aP": T}, {"member": FOUR}, set()),
+    (AC, "(2') the same, the count signed by A, B and N: the widening concludes nothing, so N is no voice, A and B are two "
+         "of four, short of a majority: nothing (were N seated, three of five)",
+     WN0 + [pr("N"), rep("N"), ST.withdraw("wo", "A", "pN", ("pN",)),
+            widen("oN", "N", ("A", "B", "C", "D"), ("wo",)), count("aP", "P", ("A", "B", "N"), ("aD",), ("oN",))], None,
+     {"oN": F, "aP": F}, {"member": FOUR}, set()),
+    (AC, "(4) a cosignature by N of the widening is no acceptance of the proposal: the widening, with no reply of N's to "
+         "the proposal in its past, concludes nothing, N is not seated and does not count, three of four",
+     WN0 + [pr("N"), ST.R("csN", "cosign", "N", ("oN",), of="oN"),
+            ST.offer("oN", "A", "N", "member", OBJ, "group", ("aD", "pN"), head=("aD",), policy="community_invite",
+                     cosigners=("B", "C", "D"), asserted_at=50),
+            count("aP", "P", ("A", "B", "C"), ("aD",), ("oN",))], None,
+     {"oN": F, "aP": T}, {"member": FOUR | {"P"}}, set()),
     # ---- a lone duty holder's standing offer (the ruling of 2026-11-26): A lone duty holder with an offer of a duty
     # seat standing confers no other alone until that offer is accepted or withdrawn --------------------------------
     (LO, "A, the lone holder, offers moderate to B (no yes yet) and then confers moderate on C alone, the offer in its "
@@ -556,6 +572,12 @@ CASES = [
     (LO, "the same after A withdraws its offer to B (its own end of its own offer): the lone conferral concludes",
      ROOM + [conf("oB", "B", ("aG",), joins=False), ST.withdraw("wB", "A", "oB", ("oB",)), conf("oC", "C", ("oB",), ("wB",))],
      None, {"oB": T, "oC": T}, {"moderate": {"A", "C"}}, set()),
+    (LO, "the same when B accepts only after A withdrew its offer: an acceptance of an ended offer is no standing offer "
+         "(the duty seat is still two consents, CC 3.1.3.2; the member seat's now run through a proposal), so the lone "
+         "conferral on C concludes. Only the conclusions are asserted: the roster of the duty seat is not read here",
+     ROOM + [conf("oB", "B", ("aG",), joins=False), ST.withdraw("wB", "A", "oB", ("oB",)),
+             ST.accept("acB", "B", "oB", ("wB",)), conf("oC", "C", ("oB",), ("wB", "acB"))],
+     None, {"oB": T, "oC": T}, {}, set()),
     (LO, "any duty: A's standing offer of `review` to B stops its lone conferral of `moderate` on C",
      ROOM + [conf("oB", "B", ("aG",), scope="review", joins=False), conf("oC", "C", ("oB",))], None, {"oB": T, "oC": F},
      {"moderate": {"A"}, "review": set()}, set()),
@@ -852,17 +874,19 @@ CASES = [
                                consensus_protocol_entrenched=True),
       IX("x", ("a4", "a5"), ("f1", "f2"))], None, {"a4": T, "a5": T, "x": F}, {"founder": frozenset(("f1", "f2", "f3"))}, set()),
     # ---- the edge: a count that omits an acceptance its signers have seen -----------------------------------------------
-    (EDGE, "a count by three at the invitation that omits N's acceptance (its signers have seen it) and needs the smaller "
-           "base: three of four is met. It is what they could do a moment before the acceptance arrived (the next case): "
-           "the acceptance is no counted change and moves no head, so no rule tells the omission from not having seen it",
-     WN + [ACN, invite("aP", "P", ("A", "B", "C"), ("oN",))], None, {"acN": T, "aP": T},
-     {"member": FOUR | {"N"}}, set()),
-    (EDGE, "the same count with no acceptance yet: the same answer",
-     WN + [invite("aP", "P", ("A", "B", "C"), ("oN",))], None, {"aP": T}, {"member": FOUR}, set()),
-    (EDGE, "the omitting count read by N, whose acceptance is its own acknowledgement (H6): the count names the newest "
-           "counted change N acknowledged, so it is not behind N's line, and it stands for N too",
-     WN + [ACN, invite("aP", "P", ("A", "B", "C"), ("oN",))], "N", {"acN": T, "aP": T},
-     {"member": FOUR | {"N"}}, set()),
+    (EDGE, "a count by three at the room's head that omits N's proposal and acceptance (its signers have seen them) and "
+           "needs the smaller base: three of four is met. It is what they could do a moment before the acceptance arrived "
+           "(the next case): the acceptance is no counted change and moves no head, and with no widening it seats nobody, "
+           "so no rule tells the omission from not having seen it",
+     WN0 + [pr("N"), rep("N"), count("aP", "P", ("A", "B", "C"), ("aD",))], None, {"acN": T, "aP": T},
+     {"member": FOUR | {"P"}}, set()),
+    (EDGE, "the same count with no proposal or acceptance yet: the same answer",
+     WN0 + [count("aP", "P", ("A", "B", "C"), ("aD",))], None, {"aP": T}, {"member": FOUR | {"P"}}, set()),
+    (EDGE, "the omitting count read by N, whose acceptance is its own acknowledgement (H6): the count names the room's "
+           "head, the newest counted change N has seen (its acceptance is none), so it is not behind N's line, and it "
+           "stands for N too",
+     WN0 + [pr("N"), rep("N"), count("aP", "P", ("A", "B", "C"), ("aD",))], "N", {"acN": T, "aP": T},
+     {"member": FOUR | {"P"}}, set()),
     # ---- the tips rule (the ruling of 2026-11-27): the fold, the self-fork void (S''), for a reader with no row too
     (H1, "the cheap tip and the removal by two at (tip, newest), for a reader with no row: the fork is self-forked (A "
          "and B acknowledged the newest admission it is behind), so it is void for the removal, which is two of seven",
@@ -966,10 +990,20 @@ def want(concl, holds, stale):
     return (dict(concl), {sc: frozenset(v) for sc, v in holds.items()}, frozenset(stale))
 
 
+def forget():
+    """Empty the model's memos (keyed by the identity of the row objects, each holding its whole concluded state): every
+    reading builds fresh row objects, so an entry is never hit again, and across 159 cases, their arrival orders and 43
+    plants they held the run's memory past 5 GB (as check_key_view bounds it, one reading at a time)."""
+    ST.forget_memos()
+
+
 def read_case(rule, rows, own, concl, holds, arrive=None):
-    with setting(rule):
-        S = CK.arrive(EW.opened([rows[0]] + arrive), RULE) if arrive is not None else CK.concluded(CK.kept(list(EW.opened(rows))), RULE)
-        return answer(S, own, concl, holds)
+    try:
+        with setting(rule):
+            S = CK.arrive(EW.opened([rows[0]] + arrive), RULE) if arrive is not None else CK.concluded(CK.kept(list(EW.opened(rows))), RULE)
+            return answer(S, own, concl, holds)
+    finally:
+        forget()
 
 
 # a window's opening names the newest counted changes in its own past and is counted there (H1; the review of 58b):
