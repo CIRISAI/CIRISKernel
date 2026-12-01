@@ -62,17 +62,6 @@ five retargeted (the lines they plant into moved). **Caller duty** (WIRE_MAP G35
 key record for an unchanged `holders` identity reference outside a recovery; the crate reads keys, not identity
 references. No stored bytes change.
 
-### Limits that stay
-
-- **A reader at the sibling alone** reads only that bundle's keys: a halt under the rotated holder's new key is
-  `halt_signer_not_in_force` there (the Constitution confirmed it: the store keeps the row, does not latch it, reads it
-  again when a bundle of that lineage lands, and does not carry it onward meanwhile). A holder who has rotated and must
-  halt before a join signs the halt under both keys.
-- **Recoveries keep their own reading in the fold** (the Constitution's ruling): after a rotation the old key is LEFT
-  (still a voice on its own branch, never re-seated); after a recovery it is RETIRED (no voice anywhere the recovery is
-  held), so a recovery is not folded by identity, and the cost of a recovery beside a charter-changing amend stands.
-  A second issue follows.
-
 - **Added: an agent's identity amendments** (`amendment`, lane k057; CC 3.1.5, CC 2.7.11, CC 4.3 at the
   Constitution's pin 13e13bf, with its rulings of 2026-12-01). `amendment::profile(rows, agent, seats)` answers, per
   `identity_amendment:v1` row of the agent, whether it counts (`Answer::Counted`), waits on a row (`Answer::Waits`: its
@@ -111,6 +100,18 @@ references. No stored bytes change.
   and approver properties, and 10 plants. New fixtures `amendment.json` and `amendment_worlds.json` (820 histories of up
   to two amendments). `tests/amendment.rs` replays both and drives `deferral_seat_at` over seat rows; two new
   conformance runs. Twenty-two new crate plants. WIRE_MAP 7.16.
+
+### Limits that stay
+
+- **A reader at the sibling alone** reads only that bundle's keys: a halt under the rotated holder's new key is
+  `halt_signer_not_in_force` there (the Constitution confirmed it: the store keeps the row, does not latch it, reads it
+  again when a bundle of that lineage lands, and does not carry it onward meanwhile). A holder who has rotated and must
+  halt before a join signs the halt under both keys.
+- **Recoveries keep their own reading in the fold** (the Constitution's ruling): after a rotation the old key is LEFT
+  (still a voice on its own branch, never re-seated); after a recovery it is RETIRED (no voice anywhere the recovery is
+  held), so a recovery is not folded by identity, and the cost of a recovery beside a charter-changing amend stands.
+  A second issue follows.
+
 
 ## [0.5.6]
 
