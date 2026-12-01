@@ -28,8 +28,10 @@
 //! default built is the fail-closed reading: any such pair suspends every proxy for the hash. **Q4**, pending: the
 //! proxy's own `delegates_to` row stands for "established out of band"; no further row is read. **Q1**, pending: the
 //! delegation of rule 4 must itself bear scope `consent_revocation` (what [`Parties::delegate_live`] answers on).
-//! **Q2**, pending: no owner arm for a content row; consent keeps its own (ruled A3 for consent) and adds it on top
-//! of [`admits`], where the owner is a person's and the grant is the owner's key reading.
+//! **The owner arm** ([`OWNER`], Eric's ruling 2026-12-01, as shipped in persist v51.0.0; the Constitution will amend
+//! CC 2.4.1.1, the trace sentence): an owner may withdraw its agent's rows, traces included, as the agent's single live
+//! owner with an owner-binding in the target's causal past ([`Parties::owner_bindings`]). Consent keeps its own A3
+//! owner arm, separately, on top of [`admits`].
 //!
 //! **Owner-binding recovery** (TEXT + as shipped, CC 3.2; persist v61 `ownership_reclaim.rs`): against a live
 //! owner-binding ([`WithdrawRow::owner_binding`]), rule 4 also admits a delegate whose `delegates_to` bears scope
@@ -104,6 +106,10 @@ pub trait WithdrawRow {
     }
 }
 
+/// The rule number of the owner arm (Eric's ruling 2026-12-01, as shipped in persist v51.0.0 `admission.rs`; the
+/// Constitution will amend CC 2.4.1.1, the trace sentence): distinct from the table's 0 to 4.
+pub const OWNER: u8 = 5;
+
 /// Who the parties of a withdrawal are: the caller's readings, over `w`'s past.
 pub struct Parties<'a, K, I> {
     /// The key is not an affiliation's (CC 2.4.1.1: an affiliation withdraws no statement about itself), nor the
@@ -129,6 +135,13 @@ pub struct Parties<'a, K, I> {
     /// ([`WithdrawRow::owner_binding`]), beside the ordinary rule 4 (scope `consent_revocation`). `None` for none,
     /// which fails closed until presented.
     pub owner_recovery: &'a dyn Fn(&K, &K) -> Option<I>,
+    /// **The owner arm** ([`OWNER`]; Eric's ruling 2026-12-01, as shipped): `owner_bindings(agent)` is the live
+    /// owner-binding rows over the agent key, `(owner, binding row)`, as the caller reads them from
+    /// [`crate::seat::live_binding`] (no second walk): none where there is none. [`admits`] admits the owner
+    /// withdrawing its agent's row, traces included, where (1) the rows name one owner only (distinct owners: no
+    /// owner, no arm), (2) that owner is the signer and a binding row of it is in the TARGET's causal past (at its
+    /// head, never at an instant), and (3) no other granter is in force (guard 1). The kept list does not bar it.
+    pub owner_bindings: &'a dyn Fn(&K) -> Vec<(K, I)>,
     /// Rule 3's suspension (CC 3.3.14, Q3): two `identity:canonical_binding` rows for this hash by different keys
     /// are held. A proxy for a competing hash admits nothing.
     pub competing: &'a dyn Fn(&K) -> bool,
@@ -147,6 +160,7 @@ impl<K, I> Parties<'_, K, I> {
         let none = |_: &K, _: &K| false;
         let no_row = |_: &K, _: &K| -> Option<I> { None };
         let no_id = |_: &I| false;
+        let no_owner = |_: &K| -> Vec<(K, I)> { Vec::new() };
         f(&Parties {
             not_affiliation: &no,
             same_person: &none,
@@ -154,6 +168,7 @@ impl<K, I> Parties<'_, K, I> {
             proxy_live: &no_row,
             delegate_live: &no_row,
             owner_recovery: &no_row,
+            owner_bindings: &no_owner,
             competing: &no,
             kept: &no_id,
         })
@@ -267,6 +282,17 @@ pub fn admits<R: WithdrawRow, P: Past<R::Id>>(
                 barred = true;
             } else {
                 return admitted(4);
+            }
+        }
+    }
+    // the owner arm: the one live owner of the agent, with a binding of it in the target's past
+    let bindings = (who.owner_bindings)(target.signer());
+    if bindings.iter().all(|(o, _)| *o == bindings[0].0) && bindings.first().is_some_and(|(o, _)| o == s) {
+        for (_, b) in &bindings {
+            match p.in_past(b, target.id()) {
+                Ok(true) => return admitted(OWNER),
+                Ok(false) => {}
+                Err(i) => wait = wait.take().or(Some(i)),
             }
         }
     }

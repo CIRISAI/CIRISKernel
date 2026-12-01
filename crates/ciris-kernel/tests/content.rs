@@ -164,6 +164,10 @@ fn same_key(a: &String, b: &String) -> bool {
     a == b
 }
 
+fn no_owners(_: &String) -> Vec<(String, String)> {
+    vec![]
+}
+
 fn no_delegate(_: &String, _: &String) -> Option<String> {
     None
 }
@@ -180,6 +184,7 @@ fn parties<'a>(
         proxy_live: &no_delegate,
         delegate_live: &no_delegate,
         owner_recovery: &no_delegate,
+        owner_bindings: &no_owners,
         competing: &no_key,
         kept: &no_key,
     }

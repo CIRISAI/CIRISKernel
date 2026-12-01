@@ -300,6 +300,7 @@ pub fn in_force<R: RouteRow, P: Past<R::Id>>(
     let no_key = |_: &R::Key| false;
     let no_id = |_: &R::Id| false;
     let no_row = |_: &R::Key, _: &R::Key| -> Option<R::Id> { None };
+    let no_owner = |_: &R::Key| -> Vec<(R::Key, R::Id)> { Vec::new() };
     let who = Parties {
         not_affiliation: &every,
         same_person: &same,
@@ -307,6 +308,7 @@ pub fn in_force<R: RouteRow, P: Past<R::Id>>(
         proxy_live: &no_row,
         delegate_live: &no_row,
         owner_recovery: &no_row,
+        owner_bindings: &no_owner,
         competing: &no_key,
         kept: &no_id,
     };

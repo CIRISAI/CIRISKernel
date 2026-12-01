@@ -291,7 +291,7 @@ impl<R: ConsentRow> WithdrawRow for AsWithdraw<'_, R> {
 /// same key, or a live key of the same person, the person arm cut by the key's end), and the one named party is the
 /// grant's peer, by exact key (a consent grant names a node, so no person match: as ruled). The proxy and delegate
 /// rules read nothing here, so a delegate withdraws no consent grant. **Consent's own arms**, ruled A3 for consent
-/// and not for content (Q2 there is pending, and the default is none): a node the grant is for (`w`'s signer, owned
+/// and separate from the content owner arm ([`withdraws::OWNER`]): a node the grant is for (`w`'s signer, owned
 /// by the grant signer's person) and the owner of the grant's signer. They stay here, on top of
 /// [`withdraws::admits`]: a content row has no owner of its signer to read.
 pub fn may_withdraw<R: ConsentRow>(c: &Concluded<'_, R>, w: usize, g: usize, rd: Rd<'_, R>) -> bool {
@@ -307,6 +307,7 @@ pub fn may_withdraw<R: ConsentRow>(c: &Concluded<'_, R>, w: usize, g: usize, rd:
     let same_key = |a: &R::Key, b: &R::Key| a == b;
     let every = |_: &R::Key| true;
     let no_row = |_: &R::Key, _: &R::Key| -> Option<R::Id> { None };
+    let no_owner = |_: &R::Key| -> Vec<(R::Key, R::Id)> { Vec::new() };
     let (no_key, no_id) = (|_: &R::Key| false, |_: &R::Id| false);
     let who = Parties {
         not_affiliation: &every,
@@ -315,6 +316,7 @@ pub fn may_withdraw<R: ConsentRow>(c: &Concluded<'_, R>, w: usize, g: usize, rd:
         proxy_live: &no_row,
         delegate_live: &no_row,
         owner_recovery: &no_row,
+        owner_bindings: &no_owner,
         competing: &no_key,
         kept: &no_id,
     };

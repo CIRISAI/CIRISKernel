@@ -23,8 +23,13 @@ A withdrawal `w` of a target `t`, over the caller's readings (`W`, a dict; every
                   the author or the author's delegate)
     past          {(delegation id, w id): bool}: whether the delegation row is in w's past; absent: the past cannot
                   tell, and the answer waits on that delegation row
-    owners        {key: owner key}: read only by the planted break content_owner_arm (Q2: no owner arm for content;
-                  consent keeps its own, ruled A3 for consent, outside this reading)
+    owner_bindings {agent key: [(owner key, binding row id)]}: the live owner-binding rows over the agent (seat.live_binding,
+                  the caller's). THE OWNER ARM (rule OWNER = 5; Eric's ruling 2026-12-01, as shipped in persist v51.0.0
+                  admission.rs; the Constitution will amend CC 2.4.1.1, the trace sentence): the withdrawer may withdraw its
+                  agent's rows, traces included, where (1) it is the agent's single live owner (distinct owners: no owner,
+                  no arm), (2) it holds an owner-binding that the TARGET has in its causal past (`past[(binding, target)]`:
+                  at the target's head/past, not at an instant), (3) it is the only granter in force (unambiguous). Not
+                  barred by the kept list. Consent keeps its own A3 owner arm, separately
 
 Rows: `row(id, signer, subjects=(), cosigned=False, quorum=False)`. `cosigned`: the target carries
 `additional_scrubs[]` (rule 0); `quorum`: the withdrawal is cosigned under the same protocol and concluded as the quorum.
@@ -42,7 +47,9 @@ self; a host's byte cut on a withdrawal must not reach that copy, while a takedo
 
 Planted breaks (MUT), each must change a case of check_withdraws.py:
     stranger_admitted      any signer is admitted (rule 1)
-    content_owner_arm      the owner of the author's key is admitted (Q2: no owner arm for content)
+    owner_two_owners       the owner arm admits with two distinct owners (guards 1 and 3)
+    owner_past_unread      the owner arm ignores the binding-in-the-target's-past guard (guard 2)
+    owner_arm_unread       the owner arm is not read
     quorum_open            a cosigned target is withdrawn by its author, as any row is (rule 0 unread)
     rule0_any_cosigner     a cosigned target is withdrawn by a quorum or by the author's key too
     person_unread          two keys of one person are two parties (rule 1 and rule 2 read by key)
@@ -70,6 +77,7 @@ sys.path.insert(0, HERE)
 
 MUT = set()
 NOT_ADMITTED = "federation_withdraws_not_admitted"
+OWNER = 5
 
 
 def row(id, signer, subjects=(), cosigned=False, quorum=False, owner_binding=False):
@@ -112,8 +120,6 @@ def admits(w, t, W):
     if same_author(W, t["signer"], s):
         if kept and "kept_binds_author" in MUT:
             return ("kept",)
-        rules.append(1)
-    if "content_owner_arm" in MUT and (W.get("owners") or {}).get(t["signer"]) == s:
         rules.append(1)
     if "binding_admits" in MUT and any((W.get("bindings") or {}).get(s) == n for n in t["subjects"]):
         rules.append(2)
@@ -168,6 +174,16 @@ def admits(w, t, W):
             for (frm, sg), d in sorted((W.get("delegates") or {}).items()):
                 if sg == s and live(d):
                     rules.append(4)
+    ob = [] if "owner_arm_unread" in MUT else (W.get("owner_bindings") or {}).get(t["signer"], [])
+    if ob and (len({o for o, _ in ob}) == 1 or "owner_two_owners" in MUT):
+        for o, b in ob:
+            if o != s:
+                continue
+            known = True if "owner_past_unread" in MUT else (W.get("past") or {}).get((b, t["id"]))
+            if known is None:
+                wait = wait or b
+            elif known:
+                rules.append(OWNER)
     if rules:
         return ("admitted", t["id"], max(rules) if "rule_highest" in MUT else min(rules))
     if barred:

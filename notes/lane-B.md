@@ -66,7 +66,15 @@ withdrawal MUST NOT reach that self-kept copy; it cuts the audience copies only.
   `Parties::owner_recovery(from, signer) -> Option<RowId>` (the caller reads scope and WA finding), and
   `WithdrawRow::owner_binding()` on the target. FAIL-CLOSED: it defaults to none, so nothing is admitted until the
   store presents it.
-* Q2: no owner arm for content (with Eric). Consent keeps its own two arms (ruled A3, TEXT for consent).
+* **Q2, RULED by Eric 2026-12-01 (AS SHIPPED, persist v51.0.0 `admission.rs`; the Constitution will amend CC 2.4.1.1,
+  the trace sentence):** the owner arm. `withdraws::OWNER` = 5 (distinct from 0..=4). An owner withdraws its agent's rows,
+  traces included, where (1) it is the agent's single live owner (distinct owners: no arm), (2) an owner-binding of it
+  is in the TARGET's causal past (head/past, never an instant; `Past::in_past(binding, target)`), (3) it is the only
+  granter in force. The caller fills the new closure `Parties::owner_bindings(agent) -> Vec<(owner, binding row)>` from
+  `seat::live_binding` (no second walk; `Several` becomes several entries, `None` an empty list). A past that cannot tell
+  gives `Wait(binding)`. The kept list does not bar it. Plants: model `owner_two_owners`, `owner_past_unread`,
+  `owner_arm_unread` (the old `content_owner_arm` plant is removed); crate "the owner arm admits with two distinct
+  owners", "the owner arm ignores the binding in the target's past". Consent keeps its own A3 arms, separately.
 * Q3: a proxy is suspended whenever two `canonical_binding` rows for the hash by different keys are held
   (FAIL-CLOSED, stands). Q4: the proxy's `delegates_to` row stands for "established out of band" (stands).
 * **Canonical bindings admit nothing (TEXT wins over AS SHIPPED).** CC 3.3.14 and CC 2.3.2.2: a binding is "not an

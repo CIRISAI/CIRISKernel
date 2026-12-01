@@ -89,6 +89,14 @@ fn who_may_withdraw() {
         let proxy_live = |h: &String, s: &String| proxies.get(&(h.clone(), s.clone())).cloned();
         let delegate_live = |f: &String, s: &String| delegates.get(&(f.clone(), s.clone())).cloned();
         let owner_recovery = |f: &String, s: &String| recoveries.get(&(f.clone(), s.clone())).cloned();
+        let owner_bindings = |a: &String| -> Vec<(String, String)> {
+            case.at("owner_bindings")
+                .arr()
+                .iter()
+                .filter(|r| r.arr()[0].s() == a)
+                .map(|r| (r.arr()[1].s().to_string(), r.arr()[2].s().to_string()))
+                .collect()
+        };
         let is_competing = |h: &String| competing.contains(h);
         let is_kept = |i: &String| kept.contains(i);
         let who = Parties {
@@ -98,6 +106,7 @@ fn who_may_withdraw() {
             proxy_live: &proxy_live,
             delegate_live: &delegate_live,
             owner_recovery: &owner_recovery,
+            owner_bindings: &owner_bindings,
             competing: &is_competing,
             kept: &is_kept,
         };
