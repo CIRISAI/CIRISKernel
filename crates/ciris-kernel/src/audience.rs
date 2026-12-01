@@ -490,8 +490,8 @@ pub fn family_of(name: &str) -> Option<&'static (&'static str, FamilyPlacement)>
 }
 
 /// The keys a seat offer or unseat over the row's own room seats or removes, or a membership proposal over it
-/// invites (its `to`): derived from the row, never stated by the caller. Only a row of a seat family ([`SEAT_FAMILIES`]: one whose seats a body confers) seats
-/// anyone, so a content row cannot use `to` to pass `named_within`. Empty on every other row.
+/// invites (its `to`): derived from the row, never stated by the caller. Only a row of a seat family
+/// ([`SEAT_FAMILIES`]: one whose seats a body confers) seats or invites anyone, so a content row cannot use `to` to pass `named_within`. Empty on every other row.
 pub fn seats_of<R: AudienceRow>(r: &R) -> &[R::Key] {
     let seat_family = family_of(r.family()).is_some_and(|f| SEAT_FAMILIES.contains(&f.0));
     if seat_family && r.seat_act().is_some() && r.obj().is_some() && r.obj() == r.room() {
