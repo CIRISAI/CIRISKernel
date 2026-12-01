@@ -225,6 +225,7 @@ struct SR {
     sub: bool,
     target: Option<String>,
     agent: bool,
+    user: bool,
 }
 
 impl Row for SR {
@@ -276,6 +277,9 @@ impl SeatRow for SR {
     fn agent_registration(&self) -> bool {
         self.agent
     }
+    fn user_registration(&self) -> bool {
+        self.user
+    }
 }
 
 struct Plain;
@@ -319,6 +323,15 @@ fn offer(id: &str, names: &[&str], by: &str, to: &str, scope: &str, conf: Conf, 
     }
 }
 
+/// The steward S's own `user` registration: the owner reading asks the owner to be a person over the rows it reads
+/// (the wire binding names no row, so a reading at a head needs it in the head's past: the binding here names it).
+fn steward_registration() -> SR {
+    let mut r = offer("sreg", &[], "S", "S", "registered", Conf::Own, None, false);
+    r.obj = Some(Obj::Key(s("S")));
+    r.user = true;
+    r
+}
+
 #[test]
 fn deferral_seat_over_seat_rows() {
     // the agent A's owner binding to its steward S; S seats the person P (with sub-delegation), P hands the
@@ -328,7 +341,8 @@ fn deferral_seat_over_seat_rows() {
     g2.obj = Some(Obj::Key(s("G2")));
     g2.agent = true;
     let rows = [
-        offer("own", &[], "A", "S", "owner", Conf::Own, None, false),
+        steward_registration(),
+        offer("own", &["sreg"], "A", "S", "owner", Conf::Own, None, false),
         offer("wP", &["own"], "S", "P", "resolve_deferral", Conf::Seat, Some("own"), true),
         offer("wG", &["wP"], "P", "G", "resolve_deferral", Conf::Seat, Some("wP"), false),
         offer("wD", &["own"], "S", "D", "resolve_deferral:medical", Conf::Seat, Some("own"), false),
@@ -380,7 +394,8 @@ fn deferral_seat_over_seat_rows() {
 fn deferral_seat_drives_the_profile() {
     // the seat lane's reading, given to the profile as its Seated: P approves at wP and not after its withdrawal
     let rows = [
-        offer("own", &[], "A", "S", "owner", Conf::Own, None, false),
+        steward_registration(),
+        offer("own", &["sreg"], "A", "S", "owner", Conf::Own, None, false),
         offer("wP", &["own"], "S", "P", "resolve_deferral", Conf::Seat, Some("own"), false),
         SR {
             id: s("end"),

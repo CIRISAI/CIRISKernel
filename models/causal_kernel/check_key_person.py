@@ -424,12 +424,12 @@ def rcv_rv(i, k, names):
 RW_AG = ST.offer("rag", "AG", "AG", "registered", "AG", "self", identity=("agent",))     # AG, a registered agent
 RCV_WORLDS = [
     # p1 with devices p1b and p1c; p2. n1 is bound to the device p1b, n2 to the genesis key p1, n4 to p1 and p2 (two
-    # owners: neither's), n6 bound to the agent AG (an agent owns nothing: CC 3.2), n7 to o3, which revoked itself, n9 to the node n2 (one level only), and
+    # owners: neither's), n6 bound to the agent AG (an agent owns nothing: CC 3.2), n7 to o3, which revoked itself, n9 to the node n2 (one level only: n2's own record is typed `node`, no person's, so n9 has no owner: CC 3.2), and
     # the device p1c is itself a node bound to p2
     ("persons, devices, an agent and owners", [SP[1], P1B, P1C, SP[2], bind("nb1", "n1", "p1b"), bind("nb2", "n2", "p1"),
      bind("nb4a", "n4", "p1"), bind("nb4b", "n4", "p2"), RW_AG, bind("nb6", "n6", "AG", ("rag",)), rcv_rec("o3rec", "o3"),
      bind("nb7", "n7", "o3"), rcv_rv("o3rv", "o3", ("o3rec", "nb7")), bind("nb9", "n9", "n2"),
-     bind("nbc", "p1c", "p2")]),
+     bind("nbc", "p1c", "p2"), ST.offer("n2reg", "n2", "n2", "registered", "n2", "self", identity=("node",))]),
     # the device p1b revoked itself: no key of p1's, and the node it owns is nobody's
     ("a device that revoked itself", [SP[1], P1B, P1C, bind("nb1", "n1", "p1b"), bind("nb3", "n3", "p1c"),
      rcv_rec("brec", "p1b", ("nb1",)), rcv_rv("brv", "p1b", ("brec",))]),
