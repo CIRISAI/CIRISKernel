@@ -2787,6 +2787,8 @@ class Seats:
                                          and (w.get("scope") in (None, sc) or "scope_unread" in MUT) and not late(w, o) for w in wd)
         # (MUTATION line_void_unlisted: the acts of the first pass not listed as void)
         self.stale = V = (frozenset() if "line_void_unlisted" in MUT else L) | CP.void(S, C, own, checkpoint, rescued=RR, void_heads=RV)     # counted acts built on one that does not count (unless rescued), or behind the reader's line
+        if "contested_unread" not in MUT:      # two concurrent widenings spending one acceptance seat nobody
+            V = self.stale = V | contested_spends(S)
         if "merge_revives" in MUT:      # MUTATION: a roster merge revives the voided rows in its past
             V = self.stale = frozenset(v for v in V if not any(is_merge(m) and v in S.anc[m["id"]] for m in S.Cs))
         # the election's seatings that do not stand (C4, C5): read over the concluded rows, as the fold at tips is
@@ -5395,7 +5397,7 @@ def seat_rule(r, P, past, table=None, other=None):
             if k == "unseat" and founding_many(by, r["obj"]): return False    # among several founding keys, ending a seat takes the count
             # an owner is a person (CC 3.2 "Who owns a key"; MUTATION owner_any_key)
             if k == "offer" and r.get("scope") == "owner" and "owner_any_key" not in MUT \
-                    and not all(owner_is_person(P, o) for o in r["to"]): return False
+                    and not all(owner_qualifies(P, past, o) for o in r["to"]): return False
             return r["signer"] in own_keys(by, r["obj"])
         if conf == "seat":
             if k == "unseat": return _ender(r, P, by)
@@ -5482,6 +5484,13 @@ def counted_body(r, by, act=None):
     return body_of((act, None, kd), by, obj)
 
 
+def emitter_active(k, P, past, obj, head, body):
+    """Key k is an active member of obj at `head` (its `body` seat), or speaks for one: a device key of a member's
+    person emits for it (persons_of, one voice per person, as every count)."""
+    m = members_at(P, past, obj, head, body)
+    return k in m or bool(persons_of(frozenset((k,)), m, P, obj))
+
+
 def admission(r, P, past, k, a):
     """Why acceptance `a` of key `k` does not admit it through widening `r` (None: it does), a token of the text's:
     `membership_*`. r None: the door's question (widening_enabled): no widening to read the role or instant of."""
@@ -5509,8 +5518,8 @@ def admission(r, P, past, k, a):
     # where the group counts its founders
     sub = [q for q in P if past(q["id"], pid)]
     body = counted_body(pr, {q["id"]: q for q in sub}) if "vouch_unread" not in MUT else "member"
-    if body is None or (pr["signer"] not in members_at(sub, past, obj, pr.get("head", ()), body)
-                        and "vouch_unread" not in MUT):
+    if body is None: return "membership_proposal_unresolved"
+    if "vouch_unread" not in MUT and not emitter_active(pr["signer"], sub, past, obj, pr.get("head", ()), body):
         return "membership_proposal_unresolved"
     # (5): unspent: no widening in the past already seated its key by it
     if "spent_unread" not in MUT and any(
@@ -5537,8 +5546,36 @@ def admission_stands(r, P, past, by):
         if any(k in members_at(P, past, r["obj"], r.get("head", ()), sc) for sc in ("member", "agent")): continue
         if not any(q["kind"] == "accept" and q["signer"] == k and admission(r, P, past, k, q) is None
                    for q in (by.get(n) for n in r["names"]) if q is not None):
+            # a scenario read without its presentation (present): its consent stands as the rows present() gives it,
+            # a proposal by the widening's own signer, vouched at the heads
+            if PRESENT[-1] and k in tuple(r.get("cosigners", ())) + tuple(
+                    q["signer"] for q in by.values() if q["kind"] == "accept" and q.get("of") is None
+                    and q["id"] in r["names"]):
+                em = next((x for x in (r["signer"],) + tuple(r.get("cosigners", ())) if x != k), r["signer"])
+                if emitter_active(em, P, past, r["obj"], tuple(r.get("head") or ()) or (r["obj"],),
+                                  counted_body(r, by) or "member"): continue
             return False
     return True
+
+
+def contested_spends(S):
+    """The widenings that are contested (CC 3.1.3.2 Admission (5); CC 2.7.7 rule 2): counted offers of the member or agent
+    seat citing the same acceptance of a proposal for a key they both seat, neither in the other's past, with no counted
+    change of the group having both in its own past (the row naming both decides). Void for the walk; their conclusion is
+    unchanged (MUTATION contested_unread)."""
+    ws = [r for r in S.Cs if r["kind"] == "offer" and r.get("conf") == "group" and r.get("scope") in ("member", "agent")
+          and r.get("to")]
+    cites = lambda r, k: {n for n in r["names"] if S.by.get(n, {}).get("kind") == "accept"
+                          and S.by[n].get("answers") is not None and S.by[n]["signer"] == k}
+    out = set()
+    for i, a in enumerate(ws):
+        for b in ws[i + 1:]:
+            if a.get("obj") != b.get("obj") or a["id"] in S.anc[b["id"]] or b["id"] in S.anc[a["id"]]: continue
+            shared = any(k in b["to"] and cites(a, k) & cites(b, k) for k in a["to"])
+            decided = any(m["id"] not in (a["id"], b["id"]) and m.get("conf") == "group" and a["id"] in S.anc[m["id"]]
+                          and b["id"] in S.anc[m["id"]] for m in S.Cs)
+            if shared and not decided: out |= {a["id"], b["id"]}
+    return frozenset(out)
 
 
 def owner_is_person(P, owner):
@@ -5551,6 +5588,26 @@ def owner_is_person(P, owner):
                 and q["to"] and owner not in q["to"]
                 and not any(w["kind"] == "withdraw" and w.get("target") == q["id"] for w in P) for q in P)
     return reg and not bound
+
+
+def owner_qualifies(P, past, owner):
+    """The owner of a binding qualifies (CC 3.2 "Who owns a key"): (a) a person (owner_is_person), or (b) in a private room,
+    "the same, under room keys": a room key that holds a live `key` seat in a voice roster in the row's past, is no
+    agent's (registered_agents holds an agent voice's room key, G40) and whose seat has not ended (room_key_ended, G41,
+    G42). TEXT (CC 3.2 under room keys) + the steward: room keys belong to members' devices, never to nodes
+    (MUTATION owner_room_key_unread: (b) dropped; owner_agent_room_key: an agent's room key owns; owner_ended_room_key:
+    owner_seat_ends_unread: an ended one owns)."""
+    if owner_is_person(P, owner): return True
+    # a scenario read without its presentation: the owner is registered as a user unless it is an agent (present)
+    if PRESENT[-1] and not any(q["kind"] == "offer" and q.get("scope") == "registered" and q.get("obj") == owner
+                               and "agent" in (q.get("identity") or ()) for q in P): return True
+    if "owner_room_key_unread" in MUT: return False
+    if owner in registered_agents(P) and "owner_agent_room_key" not in MUT: return False
+    for g in P:
+        if g["kind"] != "offer" or g.get("obj") != g["id"] or kind_of({g["id"]: g}, g["id"]) != "voice": continue
+        # the seat walk reads every end of the seat (a withdrawal, a removal, an eviction): G41, G42
+        if owner in (g["to"] if "owner_seat_ends_unread" in MUT else seats_of(P).holders(g["scope"], g["id"])): return True
+    return False
 
 
 def resigns(w):
@@ -5575,6 +5632,80 @@ def resignation_concludes(r, P, past, by):
     if newer_head_in_past(r["head"], None, P, past, room, signers(r)): return False
     return any(r["signer"] in members_at(P, past, room, r["head"], sc) for sc in ("member", "agent")) \
         and bool(resigned_stays(r, by, past))
+
+
+# ---- the scenarios' presentation: a widening and an owner binding carry the rows the rules now require --------------
+PRESENT = [True]     # off in check_admission.py, whose cases state those rows (or their absence) themselves
+
+
+def present(rows):
+    """The rows a scenario written before CC 3.1.3.2 Admission and CC 3.2 "Who owns a key" means, with the rows those
+    rules require: a counted widening of the member or agent seat whose joiner consented (cosigned it, named a standing
+    acceptance, or accepted it) carries a proposal by the widening's own signer naming the joiner, the joiner's
+    acceptance answering it, and cites that acceptance; an owner binding names a `user` registration of its owner. The
+    scenarios keep their meaning (X is admitted; O owns N) and gain the rows. A widening with no consent, and a
+    scenario that states its own proposal, are left as written. Idempotent."""
+    if not PRESENT[-1]: return list(rows)
+    rows = list(rows)
+    by = {r["id"]: r for r in rows}
+    have = {r["id"] for r in rows}
+    out = []
+    for r in rows:
+        extra = []
+        if r["kind"] == "offer" and r.get("conf") == "group" and r.get("scope") in ("member", "agent") \
+                and r.get("obj") != r["id"] and not is_merge(r) and r.get("landing") is None and r.get("bundle") is None \
+                and by.get(r.get("obj"), {}).get("obj") == r.get("obj"):
+            names = tuple(r["names"])
+            for k in r["to"]:
+                if any(by.get(n, {}).get("answers") is not None and by[n]["signer"] == k for n in r["names"]): continue
+                std = [a for a in rows if a["kind"] == "accept" and a["signer"] == k and a.get("of") is None
+                       and a["id"] in r["names"]]
+                acc_of = [a for a in rows if a["kind"] == "accept" and a["signer"] == k and a.get("of") == r["id"]]
+                if not (std or acc_of or k in r.get("cosigners", ())): continue
+                pid, aid = "pp~%s~%s" % (r["id"], k), "pa~%s~%s" % (r["id"], k)
+                emitter = next((x for x in (r["signer"],) + tuple(r.get("cosigners", ())) if x != k), r["signer"])
+                head = tuple(r.get("head") or ()) or (r["obj"],)
+                if pid not in have:
+                    extra.append(proposal(pid, emitter, k, r["obj"], head, 10 ** 9, role=r.get("role"), asserted_at=0,
+                                          names=tuple(n for n in r["names"] if n not in head)))   # as read at the widening
+                    extra.append(dict(accept(aid, k, None, (pid,), scope=r["scope"], obj=r["obj"]), answers=pid))
+                    have.update((pid, aid))
+                names += (aid,)
+            if extra:
+                r = dict(r, names=names)
+                if r.get("asserted_at") is None: r["asserted_at"] = 1
+        if r["kind"] == "offer" and r.get("scope") == "owner" and r.get("conf") == "self":
+            names = tuple(r["names"])
+            for o in r["to"]:
+                reg = next((q for q in rows if q["kind"] == "offer" and q.get("scope") == "registered"
+                            and q.get("obj") == o and q["id"] not in (r["id"],)), None)
+                if reg is not None and "user" in (reg.get("identity") or ()) and reg["id"] in names: continue
+                if reg is not None and "agent" in (reg.get("identity") or ()): continue
+                rid = "ru~" + o
+                if reg is None:
+                    if rid not in have:
+                        extra.append(offer(rid, o, o, "registered", o, "self", identity=("user",)))
+                        have.add(rid)
+                    names += (rid,)
+                else:
+                    rid = reg["id"]
+                    if rid in names: continue
+                    names += (rid,)
+            if names != tuple(r["names"]): r = dict(r, names=names)
+        out.extend(extra)
+        out.append(r)
+    # a registration row of an owner gains `user` (an existing key record is the owner's registration)
+    owners = {o for r in out if r["kind"] == "offer" and r.get("scope") == "owner" for o in r["to"]}
+    return [dict(q, identity=tuple(q.get("identity") or ()) + ("user",))
+            if q["kind"] == "offer" and q.get("scope") == "registered" and q.get("obj") in owners
+            and "user" not in (q.get("identity") or ()) and "agent" not in (q.get("identity") or ()) else q
+            for q in out]
+
+
+_kept = CK.kept
+CK.kept = lambda offered, wf=CK.WELL_FORMED: _kept(present(offered), wf)
+_arrive = CK.arrive
+CK.arrive = lambda order, rule, root=None, wf=CK.WELL_FORMED, wait=True: _arrive(present(order), rule, root, wf, wait)
 
 
 # ---- the seat law's table cells, from the Constitution's tables -----------------------------------------------------

@@ -3476,6 +3476,8 @@ impl<'c, 'a, R: SeatRow, S: CutSpec<R>> Seats<'c, 'a, R, S> {
         // rescues it, and a rescued one counts (the reference's checkpoint.settle exempts the rescued)
         let mut stale = line::void_except(c, &SeatLine, own, |i| cut.counts(i), |_| false, &except);
         stale.extend(behind.iter().copied());
+        // two concurrent widenings spending one acceptance are contested: neither seats its key (CC 3.1.3.2 (5))
+        stale.extend(contested_spends(c));
         // a seating behind the reader's line does not stand for it and takes no part in C4
         let beaten = if elections { ecx.beaten(&stale) } else { BTreeSet::new() };
         // each unseat that counts, with its object read once
@@ -7374,8 +7376,13 @@ fn admission<R: SeatRow, S: CutSpec<R>>(
     // the group counts its founders ([`counted_body`])
     let anc: Vec<usize> = rows.iter().copied().filter(|&q| g.in_past(q, pi)).collect();
     let pp = Past::new(g, pi, &anc);
-    let vouched = counted_body(&pp, law, spec, pr)
-        .is_some_and(|sc| members_at(&pp, law, spec, &obj, pr.head(), sc).contains(pr.signer()));
+    let vouched = counted_body(&pp, law, spec, pr).is_some_and(|sc| {
+        let members = members_at(&pp, law, spec, &obj, pr.head(), sc);
+        // a device key of a member's person emits for it: one voice per person, as every count
+        let rows: Vec<&R> = pp.rows().collect();
+        let emitter: BTreeSet<R::Key> = core::iter::once(pr.signer().clone()).collect();
+        members.contains(pr.signer()) || !persons_of(&rows, law, spec, &emitter, &members).is_empty()
+    });
     if !vouched {
         return Err(Refusal::ProposalUnresolved);
     }
@@ -7439,6 +7446,95 @@ fn admission_stands<R: SeatRow, S: CutSpec<R>>(
             || r.names().iter().filter_map(|n| p.get(n)).any(|a| {
                 a.seat_kind() == SeatKind::Accept
                     && admission(p.graph(), p.ancestors(), law, spec, k, a, Some(r)).is_ok()
+            })
+    })
+}
+
+/// The widenings of `c` that are contested (CC 3.1.3.2 Admission (5), "two concurrent widenings citing one acceptance
+/// are contested until a row naming both decides"; CC 2.7.7 rule 2: both count or neither): counted offers of the
+/// member or agent seat that cite the same acceptance of a proposal ([`SeatRow::answers`]) for a key they both seat,
+/// neither in the other's past, with no counted change of the group that has both in its own past (the row naming
+/// both, which decides: from it on neither is contested). A contested widening is void for the walk, as a row behind a
+/// reader's line is: it seats nothing and nothing is built on it; the rule's conclusion of each is unchanged (a row's
+/// conclusion reads its own past and never retracts). One widening with the other in its past is the spent acceptance
+/// ([`widening_enabled`]): the later one concludes nothing.
+fn contested_spends<R: SeatRow>(c: &Concluded<'_, R>) -> BTreeSet<usize> {
+    let g = &c.g;
+    let cites = |i: usize, k: &R::Key| -> Vec<R::Id> {
+        let r = g.row(i);
+        r.names()
+            .iter()
+            .filter(|n| {
+                g.idx(n).is_some_and(|a| {
+                    let a = g.row(a);
+                    a.seat_kind() == SeatKind::Accept && a.answers().is_some() && a.signer() == k
+                })
+            })
+            .cloned()
+            .collect()
+    };
+    let widenings: Vec<usize> = c
+        .cs()
+        .iter()
+        .copied()
+        .filter(|&i| {
+            let r = g.row(i);
+            r.seat_kind() == SeatKind::Offer
+                && r.conf() == Some(Conf::Group)
+                && r.scope().is_some_and(|s| s.as_ref() == "member" || s.as_ref() == AGENT)
+                && !r.to().is_empty()
+        })
+        .collect();
+    let mut out = BTreeSet::new();
+    for (n, &i) in widenings.iter().enumerate() {
+        for &j in &widenings[n + 1..] {
+            let (a, b) = (g.row(i), g.row(j));
+            if a.obj() != b.obj() || g.in_past(i, j) || g.in_past(j, i) {
+                continue;
+            }
+            let shared = a.to().iter().any(|k| {
+                let mine = cites(j, k);
+                b.to().contains(k) && cites(i, k).iter().any(|x| mine.contains(x))
+            });
+            let decided = c.cs().iter().any(|&m| {
+                m != i && m != j && g.in_past(i, m) && g.in_past(j, m) && g.row(m).conf() == Some(Conf::Group)
+            });
+            if shared && !decided {
+                out.insert(i);
+                out.insert(j);
+            }
+        }
+    }
+    out
+}
+
+/// An owner binding's owner qualifies (CC 3.2 "Who owns a key"): (a) a person ([`owner_is_person`]: a concluded `user`
+/// registration, federation scope); or (b) in a private room, the binding is made "the same, under room keys": the
+/// owner is a room key that holds a live `key` seat in a voice roster in the row's past, is no agent's (the one
+/// reading, [`registered_agents`], which holds an agent voice's room key: it founds a one-key voice and owns nothing,
+/// G40), and whose seat has not ended (the seat walk reads every end of it, G41, G42). TEXT (CC 3.2 under room keys) and the steward's
+/// ruling that room keys belong to members' devices, never to nodes. A room key has no `user` registration. The room
+/// the binding is made in is not read: a room key owns by being a member's device key.
+fn owner_qualifies<R: SeatRow, S: CutSpec<R>>(
+    p: &Past<'_, '_, R>,
+    law: &SeatLaw,
+    spec: &S,
+    owner: &R::Key,
+) -> bool {
+    if owner_is_person(p, owner) {
+        return true;
+    }
+    if registered_agents(law, p.rows()).contains(owner) {
+        return false;
+    }
+    let get = |i: &R::Id| p.get(i);
+    p.rows().any(|g| {
+        let obj = Obj::Row(g.id().clone());
+        founding(g)
+            && kind_of(law, &get, &obj) == Some(CommunityKind::Voice)
+            && g.scope().is_some_and(|sc| {
+                let cs = concluded_over(p.rows());
+                Seats::build(&cs, law, spec, None, None, None).holders(sc.as_ref(), &obj, None).contains(owner)
             })
     })
 }
@@ -8386,7 +8482,7 @@ fn seat_rule_with<R: SeatRow, S: CutSpec<R>>(
                     // owner key has a concluded `user` registration in the row's past
                     if is_offer
                         && r.scope().is_some_and(|s| s.as_ref() == "owner")
-                        && !r.to().iter().all(|o| owner_is_person(p, o))
+                        && !r.to().iter().all(|o| owner_qualifies(p, law, spec, o))
                     {
                         return false;
                     }

@@ -46,6 +46,12 @@ REMOVE = "community_remove"
 
 
 def state(rows):
+    ST.PRESENT.append(False)
+    try: return _state(rows)
+    finally: ST.PRESENT.pop()
+
+
+def _state(rows):
     return CK.concluded(CK.kept(list(rows)), lambda r, P, past: ST.seat_rule(r, P, past))
 
 
@@ -96,6 +102,26 @@ def admission_cases():
     return out
 
 
+def contested_cases():
+    """Two concurrent widenings spending one acceptance (Admission (5)): contested, neither seats its key, in both row
+    orders; one with the other in its past is the spent acceptance; a row naming both decides. (name, rows, members)."""
+    p, a_ = prop(), ac()
+    w = widen("w", "d", ("g",), ("ac",), 50)
+    wb = widen("wb", "d", ("g",), ("ac",), 60, signers=("b", "c"))
+    p2, a2 = prop("p2", "a", "e"), ac("ac2", "e", "p2")
+    decide = widen("wd2", "e", ("w", "wb"), ("ac2", "p2"), 70)
+    return [
+        ("two concurrent widenings citing one acceptance are contested: neither seats", [G, p, a_, w, wb], ["a", "b", "c"]),
+        ("the same rows in the other order", [G, p, a_, wb, w], ["a", "b", "c"]),
+        ("a widening alone seats its key", [G, p, a_, w], ["a", "b", "c", "d"]),
+        ("two widenings of one key by two acceptances of two proposals are not contested",
+         [G, p, a_, w, prop("pb", "b", "d"), ac("acb", "d", "pb"), widen("wb", "d", ("g",), ("acb",), 60, signers=("b", "c"))],
+         ["a", "b", "c", "d"]),
+        ("a row naming both widenings decides: neither is contested from it on", [G, p, a_, w, wb, p2, a2, decide],
+         ["a", "b", "c", "d", "e"]),
+    ]
+
+
 def owner_cases():
     reg = lambda who, ident: ST.offer("r" + who, who, who, "registered", who, "self", identity=tuple(ident))
     bind = lambda i, node, owner, names: ST.offer(i, node, owner, "owner", node, "self", tuple(names), cosigners=(owner,))
@@ -107,6 +133,19 @@ def owner_cases():
         ("an owner that is an agent", [reg("o", ("agent",)), bind("b", "n", "o", ("ro",))]),
         ("an owner that is itself steward-bound",
          [reg("o", ("user",)), reg("s", ("user",)), bind("bo", "o", "s", ("ro", "rs")), bind("b", "n", "o", ("ro", "bo"))]),
+    ]
+
+
+def owner_room_cases():
+    """An owner binding in a private room, under room keys (CC 3.2): the owner is a room key with a live `key` seat in a
+    voice that is no agent's. (name, rows)."""
+    voice = lambda ident=(): ST.offer("vA", "d1", ("d1",), "key", "@", "self", identity=tuple(ident))
+    bind = lambda names: ST.offer("b", "n", "d1", "owner", "n", "self", tuple(names), cosigners=("d1",))
+    return [
+        ("an in-room binding by a member's room key", [voice(), bind(("vA",))]),
+        ("an in-room binding by an agent's room key", [voice(("agent",)), bind(("vA",))]),
+        ("an in-room binding by a room key whose seat ended", [voice(), ST.withdraw("wv", "d1", "vA", ("vA",)), bind(("vA", "wv"))]),
+        ("an in-room binding by a key in no voice roster", [bind(())]),
     ]
 
 
@@ -128,6 +167,12 @@ RIVALS = [
      [ST.offer("fa", "k1", "k1", "self", "@", "self", group_id="K"), ST.offer("fb", "k1", "k1", "self", "@", "self", group_id="K")], "K"),
     ("one first key record: the reference names it", [ST.offer("fa", "k1", "k1", "self", "@", "self", group_id="K")], "K"),
 ]
+
+
+def contested_answer(name):
+    for n, rows, want in contested_cases():
+        if n == name:
+            return rows, want
 
 
 def case_answer(rows):
@@ -176,7 +221,9 @@ def check(plant=None):
             n += 1
             if got != oracle(h): bad.append(("oracle", h, got))
             if (got or bool(S.C.get("w0"))) != ("d" in members(S)): bad.append(("seats", h))
-        for name, rows in admission_cases() + owner_cases() + resignation_cases():
+        for name, rows, want in contested_cases():
+            if case_answer(rows)["members"] != want: bad.append(("contested", name))
+        for name, rows in admission_cases() + owner_cases() + owner_room_cases() + resignation_cases():
             if case_expected(name) is not None and case_answer(rows)["c"][-1] != case_expected(name): bad.append(("case", name))
     finally:
         ST.MUT.clear(); ST.MUT.update(saved)
@@ -208,6 +255,10 @@ EXPECTED = {
     "an owner whose identity type is {user, accord_holder}": True,
     "an owner that is an agent": False,
     "an owner that is itself steward-bound": False,
+    "an in-room binding by a member's room key": True,
+    "an in-room binding by an agent's room key": False,
+    "an in-room binding by a room key whose seat ended": False,
+    "an in-room binding by a key in no voice roster": False,
     "a member resigns at the head that seats it": True,
     "a resignation at a head before the stay: concludes nothing": False,
     "a second resignation at the same head: no second end": False,
@@ -222,13 +273,15 @@ def case_expected(name):
     return EXPECTED.get(name)
 
 
-PLANTS = ("admission_unread", "proposal_names_nobody", "decline_unread", "withdrawn_unread", "expiry_unread",
+PLANTS = ("owner_room_key_unread", "owner_agent_room_key", "owner_seat_ends_unread", "contested_unread", "admission_unread", "proposal_names_nobody", "decline_unread", "withdrawn_unread", "expiry_unread",
           "vouch_unread", "spent_unread", "owner_any_key")
 
 
 def main():
     n, bad = check()
     for b in bad: print("DIFFERENCE", b)
+    for name, rows, want in contested_cases():
+        if case_answer(rows)["members"] != want: bad.append(("contested", name, case_answer(rows)["members"]))
     caught = 0
     for plant in PLANTS:
         _, hit = check(plant)
@@ -241,20 +294,25 @@ def main():
         if got != want: bad.append(("rivals", name, got))
     print("RESULT: %s: %d histories, %d cases, %d of %d planted breaks caught"
           % ("ok" if not bad else "%d problems" % len(bad), n,
-             len(admission_cases()) + len(owner_cases()) + len(resignation_cases()) + len(RIVALS), caught, len(PLANTS)))
+             len(admission_cases()) + len(owner_cases()) + len(owner_room_cases()) + len(resignation_cases()) + len(RIVALS), caught, len(PLANTS)))
     return 1 if bad else 0
 
 
 def fixture(with_refs):
     """The cases as a fixture: rows, which conclude, and the room's members; the rivals; the door's answers."""
     out = []
-    for kind, cases in (("admission", admission_cases()), ("owner", owner_cases()), ("resignation", resignation_cases())):
+    for kind, cases in (("admission", admission_cases()), ("owner", owner_cases()), ("owner", owner_room_cases()), ("resignation", resignation_cases())):
         for name, rows in cases:
             refs = {}
             ans = case_answer(rows)
             out.append({"kind": kind, "name": name, "rows": with_refs(rows, refs), "refs": refs, "c": ans["c"],
                         "members": ans["members"], "want": EXPECTED[name], "ids": [r["id"] for r in state(rows).rows]})
     rivals = []
+    for name, rows, want in contested_cases():
+        refs = {}
+        ans = case_answer(rows)
+        out.append({"kind": "contested", "name": name, "rows": with_refs(rows, refs), "refs": refs, "c": ans["c"],
+                    "members": ans["members"], "want": ans["c"][-1], "ids": [r["id"] for r in state(rows).rows]})
     for name, rows, gid in RIVALS:
         refs = {}
         got = rival_answer(rows, gid)

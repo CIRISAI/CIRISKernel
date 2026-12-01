@@ -308,6 +308,8 @@ def with_refs(rows, table, fields=REF_FIELDS):
     """The rows with every object written as a reference, row or key by its form; `table` collects the names
     the references stand for, so the Rust side can turn a reference back into the model's own name. `fields`: the
     fields that hold an object (REF_FIELDS, and a fixture's own)."""
+    import seat as _seat
+    rows = _seat.present(rows)      # a widening and an owner binding carry the rows the admission and owner rules need
     ids = {r["id"] for r in rows}
     out = []
     for r in rows:
@@ -349,6 +351,7 @@ def seat_cases():
         if name is None:
             skipped["rules"] += 1
             return
+        rows = ST.present(rows)     # the rows the admission and owner rules need (seat.present)
         key = (name, table, closed, tuple(founders), tuple(in_force), json.dumps([row_enc(r) for r in rows], sort_keys=True))
         if key not in seen:
             seen[key] = len(scen)
@@ -1210,7 +1213,11 @@ def main():
     dump("conferral_two.json", C2.fixture(), out)
     # admission of a member, the owner a person, a resignation's target, two first key records (kernel 0.6, lane C)
     import check_admission as ADM
-    dump("admission.json", ADM.fixture(with_refs), out)
+    ADM.ST.PRESENT.append(False)       # its cases state their own proposals, or their absence
+    try:
+        dump("admission.json", ADM.fixture(with_refs), out)
+    finally:
+        ADM.ST.PRESENT.pop()
     dump("consent.json", consent_cases(), out)
     import check_route_row as RRC
     import route_row as RRM

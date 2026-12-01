@@ -1360,11 +1360,15 @@ plant "a spent acceptance admits again" src/seat.rs '&& q.names().contains(a.id(
     if spent {' '&& false
     });
     if spent {'
-plant "a proposal's emitter is not asked to be a member" src/seat.rs '.is_some_and(|sc| members_at(&pp, law, spec, &obj, pr.head(), sc).contains(pr.signer()));' '.is_some();'
+plant "a proposal's emitter is not asked to be a member" src/seat.rs '    if !vouched {' '    if false {'
 plant "a proposal naming nobody admits" src/seat.rs 'if pr.to() != core::slice::from_ref(k) {' 'if pr.to().iter().any(|x| x != k) {'
 plant "a decline of the proposal is unread" src/seat.rs 'if replied(SeatKind::Decline) {' 'if false {'
 plant "a withdrawn proposal still admits" src/seat.rs 'q.seat_kind() == SeatKind::Withdraw && q.target() == Some(pid) && q.signer() == pr.signer()' 'false'
-plant "an owner need not be a person" src/seat.rs '&& !r.to().iter().all(|o| owner_is_person(p, o))' '&& false'
+plant "an owner need not be a person" src/seat.rs '&& !r.to().iter().all(|o| owner_qualifies(p, law, spec, o))' '&& false'
+plant "an agent's room key owns" src/seat.rs '    if registered_agents(law, p.rows()).contains(owner) {' '    if false {'
+plant "an ended room key owns" src/seat.rs 'Seats::build(&cs, law, spec, None, None, None).holders(sc.as_ref(), &obj, None).contains(owner)' '{ let _ = (&cs, sc); g.to().contains(owner) }'
+plant "a room key owns by no voice seat (the room-key reading dropped)" src/seat.rs '            && kind_of(law, &get, &obj) == Some(CommunityKind::Voice)' '            && kind_of(law, &get, &obj) != Some(CommunityKind::Voice)'
+plant "two concurrent widenings spending one acceptance both seat" src/seat.rs '        stale.extend(contested_spends(c));' '        let _ = contested_spends(c);'
 plant "an owner may itself be steward-bound" src/seat.rs '    registered && !bound' '    registered'
 plant "a resignation concludes where no stay stands at its head" src/seat.rs '    stands && !resigned_stays(by, &|a, b| p.past(a, b), r).is_empty()' '    !resigned_stays(by, &|a, b| p.past(a, b), r).is_empty()'
 plant "a resignation ends no stay" src/seat.rs 'for t in resigned_stays(&by, &in_past, r) {' 'for t in resigned_stays(&by, &in_past, r).into_iter().take(0) {'
