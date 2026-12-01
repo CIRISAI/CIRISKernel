@@ -102,7 +102,10 @@ fn row(j: &J) -> ARow {
 type Table = BTreeMap<String, BTreeMap<String, String>>;
 
 fn table(j: &J) -> Table {
-    j.obj().iter().map(|(h, ks)| (h.clone(), ks.obj().iter().map(|(k, c)| (k.clone(), c.s().to_string())).collect())).collect()
+    j.obj()
+        .iter()
+        .map(|(h, ks)| (h.clone(), ks.obj().iter().map(|(k, c)| (k.clone(), c.s().to_string())).collect()))
+        .collect()
 }
 
 fn seat_in(t: &Table, head: &String, k: &String, domain: Option<&str>) -> Result<DeferralSeat, String> {
@@ -141,7 +144,12 @@ fn enc(p: &Profile<String, String>) -> Enc {
 }
 
 fn want(j: &J) -> Enc {
-    let rows = j.at("rows").obj().iter().map(|(i, v)| (i.clone(), v.at("answer").s().to_string(), v.at("why").opt_s())).collect();
+    let rows = j
+        .at("rows")
+        .obj()
+        .iter()
+        .map(|(i, v)| (i.clone(), v.at("answer").s().to_string(), v.at("why").opt_s()))
+        .collect();
     (j.at("state").s().to_string(), j.at("fetch").opt_s(), j.at("chain").strs(), j.at("digests").strs(), rows)
 }
 
@@ -319,7 +327,7 @@ fn deferral_seat_over_seat_rows() {
     let mut g2 = offer("g2reg", &[], "G2", "G2", "registered", Conf::Own, None, false);
     g2.obj = Some(Obj::Key(s("G2")));
     g2.agent = true;
-    let rows = vec![
+    let rows = [
         offer("own", &[], "A", "S", "owner", Conf::Own, None, false),
         offer("wP", &["own"], "S", "P", "wa", Conf::Seat, Some("own"), true),
         offer("wG", &["wP"], "P", "G", "wa", Conf::Seat, Some("wP"), false),
@@ -371,7 +379,7 @@ fn deferral_seat_over_seat_rows() {
 #[test]
 fn deferral_seat_drives_the_profile() {
     // the seat lane's reading, given to the profile as its Seated: P approves at wP and not after its withdrawal
-    let rows = vec![
+    let rows = [
         offer("own", &[], "A", "S", "owner", Conf::Own, None, false),
         offer("wP", &["own"], "S", "P", "wa", Conf::Seat, Some("own"), false),
         SR {

@@ -4122,7 +4122,8 @@ impl<'c, 'a, R: SeatRow, S: CutSpec<R>> Seats<'c, 'a, R, S> {
                 }
                 let up = *self.by.get(at.under()?)?;
                 if up.scope().is_some_and(|s| s.as_ref() == "owner") {
-                    let top = up.obj().as_ref() == Some(&o) && up.to().contains(&conferrer) && at.signer() == &conferrer;
+                    let top =
+                        up.obj().as_ref() == Some(&o) && up.to().contains(&conferrer) && at.signer() == &conferrer;
                     return top.then_some(n);
                 }
                 at = up;
