@@ -110,6 +110,11 @@ def contested_cases():
     wb = widen("wb", "d", ("g",), ("ac",), 60, signers=("b", "c"))
     p2, a2 = prop("p2", "a", "e"), ac("ac2", "e", "p2")
     decide = widen("wd2", "e", ("w", "wb"), ("ac2", "p2"), 70)
+    rival = widen("wd3", "e", ("g",), ("ac2", "p2"), 71, signers=("b", "c"))      # spends ac2 too, concurrent with decide
+    H2 = ST.found("h", "a", ("a", "b", "c"), cosigners=("b", "c"))
+    ph, ach = ST.proposal("ph", "a", "e", "h", "h", 100), ST.answer("ach", "e", "ph", "h")
+    other = ST.offer("wh", "a", "e", "member", "h", "group", ("h", "w", "wb", "ach", "ph"), head=("h",), policy=POL,
+                     cosigners=("b",), asserted_at=70)
     return [
         ("two concurrent widenings citing one acceptance are contested: neither seats", [G, p, a_, w, wb], ["a", "b", "c"]),
         ("the same rows in the other order", [G, p, a_, wb, w], ["a", "b", "c"]),
@@ -119,6 +124,11 @@ def contested_cases():
          ["a", "b", "c", "d"]),
         ("a row naming both widenings decides: neither is contested from it on", [G, p, a_, w, wb, p2, a2, decide],
          ["a", "b", "c", "d", "e"]),
+        # F9: the deciding row is over the SAME group, and is itself neither void nor contested
+        ("a row of another group naming both widenings decides nothing", [G, p, a_, w, wb, H2, ph, ach, other], ["a", "b", "c"]),
+        ("a deciding row that is itself contested decides nothing", [G, p, a_, w, wb, p2, a2, decide, rival],
+         ["a", "b", "c"]),
+        ("the same rows in the other order", [rival, decide, a2, p2, wb, w, a_, p, G], ["a", "b", "c"]),
     ]
 
 
@@ -133,6 +143,22 @@ def owner_cases():
         ("an owner that is an agent", [reg("o", ("agent",)), bind("b", "n", "o", ("ro",))]),
         ("an owner that is itself steward-bound",
          [reg("o", ("user",)), reg("s", ("user",)), bind("bo", "o", "s", ("ro", "rs")), bind("b", "n", "o", ("ro", "bo"))]),
+    ]
+
+
+def owner_person_units():
+    """owner_is_person read straight over a past (F13): (name, past rows, owner, want). The rule's own rows (a
+    registration another key signed does not conclude) never put such a row in a past, so the reading is tested on its
+    own: the registration is the owner key's own record; a withdrawal frees a steward-bound key only if admitted."""
+    reg = lambda i, signer, who: ST.offer(i, signer, who, "registered", who, "self", identity=("user",))
+    bo = ST.offer("bo", "o", "s", "owner", "o", "self", ("ro",), cosigners=("s",))
+    return [
+        ("a user registration the owner key signed", [reg("ro", "o", "o")], "o", True),
+        ("a user registration another key signed over it", [reg("ro", "x", "o")], "o", False),
+        ("steward-bound: a binding of the owner by itself to another", [reg("ro", "o", "o"), bo], "o", False),
+        ("its own withdrawal of the binding frees it", [reg("ro", "o", "o"), bo, ST.withdraw("wo", "o", "bo", ("bo",))], "o", True),
+        ("the steward's withdrawal frees it too", [reg("ro", "o", "o"), bo, ST.withdraw("ws", "s", "bo", ("bo",))], "o", True),
+        ("a stranger's withdrawal is none: still bound", [reg("ro", "o", "o"), bo, ST.withdraw("wz", "z", "bo", ("bo",))], "o", False),
     ]
 
 
@@ -273,7 +299,8 @@ def case_expected(name):
     return EXPECTED.get(name)
 
 
-PLANTS = ("owner_room_key_unread", "owner_agent_room_key", "owner_seat_ends_unread", "contested_unread", "admission_unread", "proposal_names_nobody", "decline_unread", "withdrawn_unread", "expiry_unread",
+PLANTS = ("contested_decider_any_obj", "contested_decider_contested", "owner_registration_any_signer",
+          "owner_withdrawal_any", "owner_room_key_unread", "owner_agent_room_key", "owner_seat_ends_unread", "contested_unread", "admission_unread", "proposal_names_nobody", "decline_unread", "withdrawn_unread", "expiry_unread",
           "vouch_unread", "spent_unread", "owner_any_key")
 
 
@@ -282,9 +309,15 @@ def main():
     for b in bad: print("DIFFERENCE", b)
     for name, rows, want in contested_cases():
         if case_answer(rows)["members"] != want: bad.append(("contested", name, case_answer(rows)["members"]))
+    for name, P, owner, want in owner_person_units():
+        if ST.owner_is_person(P, owner) != want: bad.append(("owner_is_person", name))
     caught = 0
     for plant in PLANTS:
         _, hit = check(plant)
+        if plant.startswith("owner_registration") or plant.startswith("owner_withdrawal"):
+            ST.MUT.add(plant)
+            try: hit = [n for n, P, o, w in owner_person_units() if ST.owner_is_person(P, o) != w]
+            finally: ST.MUT.discard(plant)
         caught += bool(hit)
         print("  plant %-22s %s" % (plant, "caught by %d" % len(hit) if hit else "NOT CAUGHT"))
         if not hit: bad.append(("plant", plant))
@@ -312,7 +345,8 @@ def fixture(with_refs):
         refs = {}
         ans = case_answer(rows)
         out.append({"kind": "contested", "name": name, "rows": with_refs(rows, refs), "refs": refs, "c": ans["c"],
-                    "members": ans["members"], "want": ans["c"][-1], "ids": [r["id"] for r in state(rows).rows]})
+                    "members": ans["members"], "want": ans["c"][-1], "ids": [r["id"] for r in state(rows).rows],
+                    "contested": sorted(list(pr) for pr in ST.Seats(state(rows)).contested)})
     for name, rows, gid in RIVALS:
         refs = {}
         got = rival_answer(rows, gid)

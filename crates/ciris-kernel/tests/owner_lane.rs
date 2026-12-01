@@ -6,7 +6,9 @@
 mod common;
 use ciris_kernel::key_end::{conclude_rule, greatest_end, record_in_force, revocation_in_force, well_formed, EndRule};
 use ciris_kernel::layers::{conclude, kept};
-use ciris_kernel::seat::{live_binding, live_binding_at, live_holders, members_at_row, owner_confers, Obj, Seats};
+use ciris_kernel::seat::{
+    live_binding, live_binding_at, live_holders, live_roster, members_at_row, owner_confers, Obj, Root, Seats,
+};
 use common::*;
 use std::collections::BTreeMap;
 
@@ -45,7 +47,13 @@ fn the_owner_binding_row() {
             // live reading gates it on the node's and the owner's key records), so where the live reading names an
             // owner it is that one
             let ob = Seats::new(&c, &law, &DictCut, None).owner_binding(&node);
-            let consistent = opt_t(case).is_some() || got.is_none() || got == ob;
+            // with no instant: no live owner is no raw owner unless a self-revocation took it; a live one IS the raw one
+            let revoked = rows.iter().any(|r| r.kind == "revoke" || r.kind == "unseat");
+            let consistent = match (&got, opt_t(case)) {
+                (_, Some(_)) => true,
+                (None, None) => ob.is_none() || revoked,
+                (Some(_), None) => got == ob,
+            };
             cases += 1;
             if !ok || !consistent {
                 bad += 1;
@@ -156,6 +164,40 @@ fn a_seat_under_an_authored_conferral_and_live_holders() {
         if got != case.at("want").strs() {
             bad += 1;
             eprintln!("  {}: got {got:?}, want {:?}", case.at("name").s(), case.at("want").strs());
+        }
+    }
+    // F7: the one live roster (the roster less the keys that revoked themselves)
+    for case in fx.at("live_roster").arr() {
+        let rows = rows_with_refs(case.at("rows").arr(), &refs_of(case));
+        let c = conclude(kept(&rows, |_| true), |_| true, None);
+        let room = Obj::Row(case.at("room").s().to_string());
+        let got: Vec<String> = live_roster(&c, &law, &DictCut, &room).into_iter().collect();
+        cases += 1;
+        if got != case.at("want").strs() {
+            bad += 1;
+            eprintln!("  {}: got {got:?}, want {:?}", case.at("name").s(), case.at("want").strs());
+        }
+    }
+    // F3: a root-qualified query matches any of the roots a seat stands on, in both row orders
+    for case in fx.at("rooted").arr() {
+        for reversed in [false, true] {
+            let mut rows = rows_with_refs(case.at("rows").arr(), &refs_of(case));
+            if reversed {
+                rows.reverse();
+            }
+            let c = conclude(kept(&rows, |_| true), |_| true, None);
+            let o = Obj::Key(case.at("obj").s().to_string());
+            let root = Root::Key(case.at("root").s().to_string());
+            let got: Vec<String> = Seats::new(&c, &law, &DictCut, None)
+                .holders(case.at("scope").s(), &o, Some(&root))
+                .into_iter()
+                .collect();
+            cases += 1;
+            if got != case.at("want").strs() {
+                bad += 1;
+                let want = case.at("want").strs();
+                eprintln!("  {} (reversed {reversed}): got {got:?}, want {want:?}", case.at("name").s());
+            }
         }
     }
     report("a seat under an authored conferral, live holders (check_owner_lane.py)", cases, bad);

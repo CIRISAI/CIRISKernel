@@ -41,6 +41,13 @@ fn admission_replay() {
             let held = sorted_ids(&Seats::new(&cc, &law, &DictCut, None).holders("member", &room, None));
             cmp(held == c.at("members").strs(), format!("members {held:?}"));
         }
+        // the contested pairs as a named set (F9), where the case states them: contested is not absent
+        if let Some(want) = c.get("contested") {
+            let seats = Seats::new(&cc, &law, &DictCut, None);
+            let got: Vec<Vec<String>> = seats.contested().iter().map(|(a, b)| vec![a.clone(), b.clone()]).collect();
+            let want: Vec<Vec<String>> = want.arr().iter().map(|p| p.strs()).collect();
+            cmp(got == want, format!("contested pairs {got:?}, want {want:?}"));
+        }
     }
     // the door: an acceptance that could admit its key, with the text's tokens
     for d in fx.at("door").arr() {

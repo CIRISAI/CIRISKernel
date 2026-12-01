@@ -73,6 +73,16 @@ OB = [
     ("the binding row at an instant inside its term", [bind("nbt", "n1", "o1", asserted_at=5, expires_at=10)], "n1", 7,
      {"owner": "o1", "bindings": ["nbt"]}),
     ("and at its end: none", [bind("nbt", "n1", "o1", asserted_at=5, expires_at=10)], "n1", 10, None),
+    # F4: a key-lane revocation takes effect at its revoked_after; the owner and node readings read the one bound
+    ("a node's key-lane revocation after the instant: still live at it", [NB, KE.revoke("nv", "n1", 12)], "n1", 7,
+     {"owner": "o1", "bindings": ["nb1"]}),
+    ("and at its revoked_after: none", [NB, KE.revoke("nv", "n1", 12)], "n1", 12, None),
+    ("and with no instant: none", [NB, KE.revoke("nv", "n1", 12)], "n1", None, None),
+    ("the owner's key-lane revocation after the instant: the owner still owns at it", [NB, KE.revoke("ov", "o1", 12)], "n1", 7,
+     {"owner": "o1", "bindings": ["nb1"]}),
+    ("and at its revoked_after: none", [NB, KE.revoke("ov", "o1", 12)], "n1", 12, None),
+    ("a seat-lane revocation states no bound: none at any instant", [NB, rec_("nrec", "n1", ("nb1",)),
+                                                                 rv_("nrv", "n1", ("nrec",))], "n1", 7, None),
 ]
 # O2: (name, rows, node, caller, scope, t, expect)
 D1 = deleg("d1", "o1", "x", "secrets:reader")
@@ -128,6 +138,12 @@ MA = [
     ("a row naming a head that is not held waits on it", [F, CK.row("n5", "note", "a", ("f",), head=("zz",))], "n5", "f",
      ["wait", "zz"]),
     ("a row not held waits on it", [F], "nx", "f", ["wait", "nx"]),
+    # F7: the roster less the keys that revoked themselves in the row's own past
+    ("a member revoked in the row's past is off its roster", [F, ADD, rec_("crec", "c"), rv_("crv", "c", ("crec", "add")),
+                                                              CK.row("n8", "note", "a", ("f", "add", "crv"), head=("add",))],
+     "n8", "f", ["a", "b"]),
+    ("one revoked elsewhere, not in its past, is still on it", [F, ADD, rec_("crec", "c"), rv_("crv", "c", ("crec",)), N4],
+     "n4", "f", ["a", "b", "c"]),
 ]
 # O4: (name, rows, scope, obj, expect holders)
 AU = ST.offer("au", "o1", "x", "operator", "n1", "seat", (), cosigners=("x",))
@@ -148,6 +164,26 @@ LH = [
     ("a holder that revoked itself is no live holder", [F, rec_("brec", "b"), rv_("brv", "b", ("brec", "f"))], "member", "f",
      ["a"]),
     ("no revocation: every holder", [F], "member", "f", ["a", "b"]),
+]
+# O7: live_roster: (name, rows, room, live roster)
+LR = [
+    ("no revocation: the whole roster, members and agents", [F, ADDAG], "f", ["a", "b", "g"]),
+    ("a member that revoked itself is off the roster", [F, rec_("brec", "b"), rv_("brv", "b", ("brec", "f"))], "f", ["a"]),
+    ("an agent that revoked itself is off it", [F, ADDAG, rec_("grec", "g"), rv_("grv", "g", ("grec", "addag"))], "f",
+     ["a", "b"]),
+    ("a key-lane revocation takes a member off it", [F, KE.revoke("bv", "b", 5)], "f", ["a"]),
+    ("a node in an infrastructure community is on it", [INF, ADDIN], "i", ["a", "nn"]),
+]
+# O8: a root-qualified query: (name, rows, scope, obj, root, holders). A seat under an authored conferral stands on
+# every standing that authorises it, so a query rooted at any of them sees it (F3, Q21)
+NB2 = ST.offer("nb1c", "n9", "o1", "owner", "n1", "self", (), cosigners=("o1",))
+AR = [
+    ("a seat on two standings is seen from either root", [NB, NB2, AU], "operator", "n1", "n1", ["x"]),
+    ("and from the other", [NB, NB2, AU], "operator", "n1", "n9", ["x"]),
+    ("from a root it does not stand on: none", [NB, NB2, AU], "operator", "n1", "zz", []),
+    ("one standing ended: only the other's root sees it", [NB, NB2, AU, ST.withdraw("w", "o1", "nb1", ("nb1",))],
+     "operator", "n1", "n1", []),
+    ("and the other's root still does", [NB, NB2, AU, ST.withdraw("w", "o1", "nb1", ("nb1",))], "operator", "n1", "n9", ["x"]),
 ]
 # O6: key record life: (name, rows, checks): ("rec", id, now, bool) | ("rv", id, bool) | ("end", key, value)
 PA, R2 = KE.rec("pA", "A", 0, 10), KE.rec("r2", "A", 5, 14, names=("pA",))
@@ -196,6 +232,14 @@ def ans_lh():
     return [sorted(ST.live_holders(conclude(rows), sc, o)) for _, rows, sc, o, _ in LH]
 
 
+def ans_lr():
+    return [sorted(ST.live_roster(conclude(rows), room)) for _, rows, room, _ in LR]
+
+
+def ans_ar():
+    return [sorted(ST.Seats(conclude(rows)).holders(sc, o, root)) for _, rows, sc, o, root, _ in AR]
+
+
 def ans_kl():
     out = []
     for _, rows, checks in KL:
@@ -230,19 +274,24 @@ def problems():
         if g != w: out.append("O4 %s: got %r, want %r" % (n, g, w))
     for (n, *_, w), g in zip(LH, ans_lh()):
         if g != w: out.append("O5 %s: got %r, want %r" % (n, g, w))
+    for (n, *_, w), g in zip(LR, ans_lr()):
+        if g != w: out.append("O7 %s: got %r, want %r" % (n, g, w))
+    for (n, *_, w), g in zip(AR, ans_ar()):
+        if g != w: out.append("O8 %s: got %r, want %r" % (n, g, w))
     for g, w in zip(ans_kl(), want_kl()):
         if g != w: out.append("O6: got %r, want %r" % (g, w))
     return out
 
 
 def everything():
-    return (ans_ob(), ans_oc(), ans_ma(), ans_au(), ans_lh(), ans_kl())
+    return (ans_ob(), ans_oc(), ans_ma(), ans_au(), ans_lh(), ans_lr(), ans_ar(), ans_kl())
 
 
 PLANTS = [(ST, "binding_picks_least"), (ST, "owner_confers_exact"), (ST, "owner_confers_reversed"),
           (ST, "owner_confers_self"), (ST, "members_at_row_self"), (ST, "members_at_row_member_only"),
           (ST, "members_at_row_nodes_anywhere"), (ST, "authored_unread"), (ST, "authored_one_standing"),
-          (ST, "live_holders_unread"), (KE, "record_revocation_unread"), (KE, "greatest_end_least")]
+          (ST, "live_holders_unread"), (ST, "revoked_after_unread"), (ST, "live_roster_unread"),
+          (ST, "members_at_row_revoked_unread"), (ST, "authored_root_least"), (KE, "record_revocation_unread"), (KE, "greatest_end_least")]
 
 
 def main():
@@ -258,7 +307,7 @@ def main():
             mod.MUT.discard(name)
         print("%-30s %s" % (name, "caught" if caught else "NOT CAUGHT"))
         missed += not caught
-    n = len(OB) + len(OC) + len(MA) + len(AU4) + len(LH) + len(want_kl())
+    n = len(OB) + len(OC) + len(MA) + len(AU4) + len(LH) + len(LR) + len(AR) + len(want_kl())
     print("check_owner_lane: %d cases, %d disagreements, %d plants not caught" % (n, len(bad), missed))
     return 1 if bad or missed else 0
 
@@ -270,7 +319,8 @@ def fixture(with_refs, key_end_enc):
         refs = {}
         enc = with_refs(rows, refs)
         return enc, refs
-    out = {"binding": [], "confers": [], "members_at_row": [], "authored": [], "live_holders": [], "key_life": []}
+    out = {"binding": [], "confers": [], "members_at_row": [], "authored": [], "live_holders": [], "key_life": [],
+           "live_roster": [], "rooted": []}
     for (name, rows, node, t, want) in OB:
         r, refs = rows_of(rows)
         out["binding"].append({"name": name, "rows": r, "refs": refs, "node": node, "t": t, "want": want})
@@ -287,6 +337,12 @@ def fixture(with_refs, key_end_enc):
     for (name, rows, sc, o, want) in LH:
         r, refs = rows_of(rows)
         out["live_holders"].append({"name": name, "rows": r, "refs": refs, "scope": sc, "obj": o, "want": want})
+    for (name, rows, room, want) in LR:
+        r, refs = rows_of(rows)
+        out["live_roster"].append({"name": name, "rows": r, "refs": refs, "room": room, "want": want})
+    for (name, rows, sc, o, root, want) in AR:
+        r, refs = rows_of(rows)
+        out["rooted"].append({"name": name, "rows": r, "refs": refs, "scope": sc, "obj": o, "root": root, "want": want})
     for (name, rows, checks) in KL:
         r, refs = rows_of(rows)
         out["key_life"].append({"name": name, "rows": r, "refs": refs, "checks": [list(c) for c in checks]})
