@@ -129,11 +129,14 @@ FOLLOWS = {f["family"]: f["follows"] for f in TABLE["families"] if f.get("follow
 # head's sub, the stream it heads), else refs.also.cites (a duty cites the permission it attaches to). An owner binding
 # (the ownership family) follows nothing (the Constitution's ruling for 0.5.1). The caller resolves a reference to the
 # row id
-FOLLOWS_REF = {"custody:{kind}": "evidence", "stream:head": "stream", "duty:{kind}": "cites"}
+FOLLOWS_REF = {"custody:{kind}": "evidence", "stream:head": "stream", "duty:{kind}": "cites",
+               # a viewer's view consent (CC 4.5.13, pre12) is "placed where the item is placed" and names the item
+               # under refs.also.cites: exactly one cited row that is no permission (the item; any content family)
+               "view_consent:{class}": "cites"}
 # for a `cites` reference, the family a cited row must be of: `cites` is the general role and a row may cite other
 # things; the followed row is the one cited row of the right family
 CITED_AS = {f["family"]: f["cited_as"] for f in TABLE["families"] if f.get("cited_as")}
-CITES_CLASS = {"duty:{kind}": "permission"}
+CITES_CLASS = {"duty:{kind}": "permission", "view_consent:{class}": None}   # None: a row of no cited class (the item)
 def is_owner_binding(x):
     """An owner binding (CC 3.2), by seat.owner_binding, the one recogniser: its family alone (the ownership family,
     the Constitution's ruling for 0.5.1). It is placed by its own scope and follows nothing. MUTATION

@@ -883,6 +883,9 @@ pub enum FollowsRef {
     /// `refs.also.cites` ([`AudienceRow::cites`]): exactly one cited row of the given families (a duty's permission,
     /// [`PERMISSION_FAMILIES`]); cited rows of other families are not read.
     Cites(&'static [&'static str]),
+    /// `refs.also.cites`: exactly one cited row of a family that is no permission ([`PERMISSION_FAMILIES`]): the item
+    /// a viewer's `view_consent:{class}` names.
+    CitesItem,
 }
 
 /// Each `follows` family's reference: the role the family already uses for the row it follows, where one exists,
@@ -891,6 +894,9 @@ pub const FOLLOWS_REF: &[(&str, FollowsRef)] = &[
     ("custody:{kind}", FollowsRef::Evidence),
     ("stream:head", FollowsRef::Stream),
     ("duty:{kind}", FollowsRef::Cites(PERMISSION_FAMILIES)),
+    // a viewer's view consent (CC 4.5.13, v1.0-rc23-pre12) is "placed where the item is placed", the item under
+    // `refs.also.cites`: exactly one cited row that is no permission
+    ("view_consent:{class}", FollowsRef::CitesItem),
 ];
 
 /// An owner binding (CC 3.2), by [`crate::seat::owner_binding`], the one recogniser: its family alone (the
@@ -1056,9 +1062,13 @@ pub fn followed_of<'r, R: AudienceRow>(r: &'r R, by: &BTreeMap<&R::Id, &R>) -> R
     match role {
         Some(FollowsRef::Evidence) => r.evidence().ok_or(Refusal::FollowsNotNamed),
         Some(FollowsRef::Stream) => r.stream().ok_or(Refusal::FollowsNotNamed),
-        Some(FollowsRef::Cites(of)) => {
-            let right =
-                |c: &&R::Id| by.get(*c).is_some_and(|x| family_of(x.family()).is_some_and(|f| of.contains(&f.0)));
+        Some(FollowsRef::Cites(_)) | Some(FollowsRef::CitesItem) => {
+            let right = |c: &&R::Id| {
+                by.get(*c).is_some_and(|x| match role {
+                    Some(FollowsRef::Cites(of)) => family_of(x.family()).is_some_and(|f| of.contains(&f.0)),
+                    _ => !family_of(x.family()).is_some_and(|f| PERMISSION_FAMILIES.contains(&f.0)),
+                })
+            };
             let mut hits = r.cites().iter().filter(right);
             match (hits.next(), hits.next()) {
                 (Some(one), None) => Ok(one),

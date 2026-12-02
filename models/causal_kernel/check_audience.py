@@ -690,7 +690,7 @@ def check_derivation():
     if not FP.ties(["x:{a}", "{b}:y"]) or not FP.ties(["x:*", "x:{a}"]) or FP.ties(["x:*", "x:y"]):
         problems.append("derivation: the tie check")
     if set(AU.CITES_CLASS) != {f for f, r in AU.FOLLOWS_REF.items() if r == "cites"} or \
-            not all(any(c == k for c in AU.CITED_AS.values()) for k in AU.CITES_CLASS.values()):
+            not all(k is None or any(c == k for c in AU.CITED_AS.values()) for k in AU.CITES_CLASS.values()):
         problems.append("derivation: a cites class has no family in the table")
     import seat as ST
     if ST.OWNER_BINDING_FAMILY not in AU.FAMILIES:
