@@ -2223,7 +2223,8 @@ pub(crate) fn deciding_growth<R: SeatRow>(
     // the SAME head set, of the same seat of the same body, are one batch, each read at the head it names (the
     // Constitution's ruling, 2026-12-01, CC 2.7.7 and 2.7.8: the lone-conferral batch carried to counted changes of
     // the roster itself); a different voice set or a different head is no batch
-    let counted_change = |x: &R| x.seat_kind() == SeatKind::Offer && x.conf() == Some(Conf::Group) && !x.head().is_empty();
+    let counted_change =
+        |x: &R| x.seat_kind() == SeatKind::Offer && x.conf() == Some(Conf::Group) && !x.head().is_empty();
     let head_set = |x: &R| -> BTreeSet<R::Id> { x.head().iter().cloned().collect() };
     let same_batch = |x: &R| {
         (duty(qr) && duty(x) && own(x) == own(qr))

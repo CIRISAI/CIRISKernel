@@ -92,7 +92,11 @@ fn run(linked: bool, ns: &[usize], steps: usize) {
     let (alone_rows, room) = store(0, steps, false);
     let alone = members(&alone_rows, &room);
     assert!(!alone.is_empty(), "the asked room seats its founders at least");
-    eprintln!("seat_scaling ({}): the asked room alone seats {} keys", if linked { "linked" } else { "disjoint" }, alone.len());
+    eprintln!(
+        "seat_scaling ({}): the asked room alone seats {} keys",
+        if linked { "linked" } else { "disjoint" },
+        alone.len()
+    );
     for &n in ns {
         let (rows, room) = store(n, steps, linked);
         let t0 = Instant::now();
