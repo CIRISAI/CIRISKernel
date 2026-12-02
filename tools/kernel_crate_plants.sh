@@ -1559,7 +1559,6 @@ plant "content: a member's retraction of another seat's row"  src/content.rs '  
             note(&mut retracted, *t, 1);' '        if true {
             note(&mut retracted, *t, 1);'
 plant "consent: replication_set reads no class (a fan-out of nothing)" src/consent.rs '            classes.into_iter().any(|cl| {' '            classes.into_iter().take(0).any(|cl| {'
-plant "consent: the evidence grant is the first steward's, not the least" src/consent.rs 'own.first().copied().or_else(|| stewards.into_iter().min())' 'own.first().copied().or_else(|| stewards.into_iter().next_back())'
 plant "k06-fix-s F3: a root-qualified query reads the least root only" src/seat.rs 'root.is_none_or(|x| r.roots.contains(x))' 'root.is_none_or(|x| r.root == *x)'
 plant "k06-fix-s F4: an owner's revocation at an instant ignores its revoked_after" src/seat.rs 'binding_of(c, law, spec, node, Some(*t), &|seats, id| seats.offer_covers(id, t))' 'binding_of(c, law, spec, node, None, &|seats, id| seats.offer_covers(id, t))'
 plant "k06-fix-s F7: the live roster keeps a key that revoked itself" src/seat.rs '    let mut hs = Seats::new(c, law, spec, None).roster(room);

@@ -2,7 +2,9 @@
 //! `models/causal_kernel/check_signers.py` (fixture `signers.json`), and the pinned table's shape.
 
 mod common;
-use ciris_kernel::signers::{may_sign, reads, Answer, Refusal, SignerCell, SignerFacts, SignerRule, Via, Who, SIGNER_RULE};
+use ciris_kernel::signers::{
+    may_sign, reads, Answer, Refusal, SignerCell, SignerFacts, SignerRule, Via, Who, SIGNER_RULE,
+};
 use common::{fixture, report, J};
 use std::collections::BTreeSet;
 

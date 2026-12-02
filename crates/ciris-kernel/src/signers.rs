@@ -32,6 +32,7 @@
 
 use crate::audience::family_of;
 
+#[rustfmt::skip]
 #[path = "signers_table.rs"]
 mod table;
 pub use table::SIGNER_RULE;

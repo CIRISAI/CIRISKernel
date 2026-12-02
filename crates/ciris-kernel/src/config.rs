@@ -5,7 +5,7 @@
 //!
 //! - **Each signer's claim** is [`derived::claims_withdrawn`], the one reading: a signer's later row replaces its
 //!   earlier only by naming it; a signer's own withdrawal ends its claim, and so does a withdrawal by the node the
-//!   row is about (CC 2.4.1.1, [`withdraws::admits`]; the family model lets the subject withdraw its owner's config
+//!   row is about (CC 2.4.1.1, [`crate::withdraws::admits`]; the family model lets the subject withdraw its owner's config
 //!   row); a signer who says two things (rows none of which has the others in its past) has no claim for the key.
 //! - **Rules 2 and 3** are [`derived::slot`], the one reading: "The same kind on one slot: both count or neither does",
 //!   and "A row that names both may decide between them". The claims that stand are the candidates; only the frontier
@@ -85,9 +85,7 @@ pub fn config_value<R: Row, S: Ord + Clone, V: Ord + Clone>(
     // rule 5: the voices no voice of another value can remove
     let unremovable: Vec<&(usize, V)> = spoken
         .iter()
-        .filter(|(i, v)| {
-            !spoken.iter().any(|(j, w)| w != v && can_remove(c.g.row(*j).signer(), c.g.row(*i).signer()))
-        })
+        .filter(|(i, v)| !spoken.iter().any(|(j, w)| w != v && can_remove(c.g.row(*j).signer(), c.g.row(*i).signer())))
         .collect();
     let settled: BTreeSet<&V> = unremovable.iter().map(|(_, v)| v).collect();
     match settled.len() {
