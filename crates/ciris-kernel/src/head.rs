@@ -937,7 +937,8 @@ pub fn drops<I: Ord + Clone, K: Ord + Clone, T: Ord + Copy + core::ops::Add<Outp
             todo.extend(store[&n].names.iter().cloned());
         }
     }
-    let held: BTreeMap<I, Entry<I, K, T>> = store.iter().filter(|(i, _)| **i != checkpoint.id).map(|(i, e)| (i.clone(), e.clone())).collect();
+    let held: BTreeMap<I, Entry<I, K, T>> =
+        store.iter().filter(|(i, _)| **i != checkpoint.id).map(|(i, e)| (i.clone(), e.clone())).collect();
     let (after, _) = purge(&held, own, now, reading);
     for i in beneath {
         if let Some(e) = after.get(&i).filter(|e| e.stub) {
