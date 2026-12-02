@@ -531,7 +531,10 @@ impl SeatRow for TRow {
             "proposal" => SeatKind::Proposal,
             // a self roster's vote on a proposal (objection:assent / objection:raised, CC 3.3.6.4): the model's
             // `answer` over a roster, `obj` the roster's identity key; a window's answer (no `obj`) stays Other
-            "answer" if self.m.contains_key("obj") && self.says.as_deref().is_some_and(|s| s == "assent" || s == "raised") => {
+            "answer"
+                if self.m.contains_key("obj")
+                    && self.says.as_deref().is_some_and(|s| s == "assent" || s == "raised") =>
+            {
                 SeatKind::Answer
             }
             // an objection in a window is presented as a voice for the row it answers (seat::lift_voices)

@@ -155,8 +155,10 @@ plant "a count over another room concludes (H2)"       src/seat.rs '            
                         return false;
                     }' ''
 plant "a lone removal read before the newest-heads rule (H4)" src/seat.rs 'let ok = if newer_head_in_past_g(p, law, &obj, r.head(), &cache.current_void(), &landed)' 'let ok = if !(!is_offer && lone_removal(r, p, law, spec, Some(cache))) && newer_head_in_past_g(p, law, &obj, r.head(), &cache.current_void(), &landed)'
-plant "the withdrawals of a row's past not read with its heads (H4)" src/seat.rs 'at(q) || g.row(q).seat_kind() == SeatKind::Withdraw || acc.contains(g.row(q).id()) || ans.contains(g.row(q).id())' 'at(q) || acc.contains(g.row(q).id()) || ans.contains(g.row(q).id())'
-plant "a holder's own acceptance in a row's past not read (acceptances, (a))" src/seat.rs 'at(q) || g.row(q).seat_kind() == SeatKind::Withdraw || acc.contains(g.row(q).id()) || ans.contains(g.row(q).id())' 'at(q) || g.row(q).seat_kind() == SeatKind::Withdraw || ans.contains(g.row(q).id())'
+plant "the withdrawals of a row's past not read with its heads (H4)" src/seat.rs '            || g.row(q).seat_kind() == SeatKind::Withdraw
+            || acc.contains(g.row(q).id())' '            || acc.contains(g.row(q).id())'
+plant "a holder's own acceptance in a row's past not read (acceptances, (a))" src/seat.rs '            || acc.contains(g.row(q).id())
+            || ans.contains(g.row(q).id())' '            || ans.contains(g.row(q).id())'
 plant "an ended offer completed by an acceptance (acceptances, bound 2)" src/seat.rs '        if !ended {
             out.push(a);' '        if true {
             out.push(a);'
@@ -1747,7 +1749,7 @@ plant "self roster: a raised answer is unread" src/seat.rs '            Some("ra
 plant "self roster: an unlanded change seats and cuts (the Seats gate is off)" src/seat.rs '                    && quorum_over(g, cs, law, spec, i, cache) != Quorum::Landed' '                    && false'
 plant "self roster: an unlanded change is a head of the rows after it" src/seat.rs '    let landed = |q: &R| !self_roster_change(q) || change_landed(p, law, spec, q, Some(cache));' '    let landed = |_q: &R| true;'
 plant "self roster: an answer after the met count still counts (no causal bound)" src/seat.rs '        if matches!(standing_over(g, qi, base, &before, law, spec, cache), Quorum::Landed | Quorum::Refused) {' '        if false {'
-plant "self roster: the heads read no answers (members_at leaves out the answers that landed a head)" src/seat.rs '                && a.answers().and_then(|o| g.idx(o)).is_some_and(|oi| at(oi))' '                && false'
+plant "self roster: the heads read no answers (members_at leaves out the answers that landed a head)" src/seat.rs '                && a.answers().and_then(|o| g.idx(o)).is_some_and(&at)' '                && false'
 plant "self roster: an eviction that has not landed cuts a concurrent row's person" src/seat.rs '            && (!self_roster_change(er) || quorum_standing(c, law, spec, None, e) == Quorum::Landed)' '            && true'
 if [ "$n" -eq 1 ]; then
   echo "ciris-kernel plants: $caught of $total caught"

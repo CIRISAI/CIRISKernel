@@ -1669,7 +1669,7 @@ pub fn root_reading<R: SeatRow, S: CutSpec<R>>(
             && q.scope().is_some_and(|s| s.as_ref() == "owner")
             && q.obj().as_ref() == Some(&of_key)
     };
-    let bound: Vec<&R> = rows.iter().copied().filter(|q| is_binding(*q)).collect();
+    let bound: Vec<&R> = rows.iter().copied().filter(|q| is_binding(q)).collect();
     let mut seen: Vec<StandsOn<'_, R>> = bound
         .iter()
         .map(|&b| StandsOn {
@@ -3686,8 +3686,7 @@ impl<'c, 'a, R: SeatRow, S: CutSpec<R>> Seats<'c, 'a, R, S> {
             })
             .collect();
         if !pend.is_empty() {
-            let built: Vec<usize> =
-                cs.iter().copied().filter(|&x| pend.iter().any(|&q| g.in_past(q, x))).collect();
+            let built: Vec<usize> = cs.iter().copied().filter(|&x| pend.iter().any(|&q| g.in_past(q, x))).collect();
             stale.extend(pend);
             stale.extend(built);
         }
@@ -6472,12 +6471,15 @@ fn members_at_c<R: SeatRow, S: CutSpec<R>>(
             a.seat_kind() == SeatKind::Answer
                 && !at(q)
                 && !void.contains(a.id())
-                && a.answers().and_then(|o| g.idx(o)).is_some_and(|oi| at(oi))
+                && a.answers().and_then(|o| g.idx(o)).is_some_and(&at)
         })
         .map(|q| g.row(q).id())
         .collect();
     let read = |q: usize| {
-        at(q) || g.row(q).seat_kind() == SeatKind::Withdraw || acc.contains(g.row(q).id()) || ans.contains(g.row(q).id())
+        at(q)
+            || g.row(q).seat_kind() == SeatKind::Withdraw
+            || acc.contains(g.row(q).id())
+            || ans.contains(g.row(q).id())
     };
     let sc = concluded_over(anc.iter().filter(|&&q| read(q)).map(|&q| g.row(q)));
     Seats::build(&sc, law, spec, None, None, cache).holders(scope, obj, None)
@@ -7370,13 +7372,21 @@ fn standing_over<R: SeatRow, S: CutSpec<R>>(
 }
 
 /// [`quorum_over`]'s reading, `p` the proposal's past with the answers among its rows (`p.row()` the proposal).
-fn quorum_read<R: SeatRow, S: CutSpec<R>>(p: &Past<'_, '_, R>, law: &SeatLaw, spec: &S, cache: &MembersAt<R>) -> Quorum {
+fn quorum_read<R: SeatRow, S: CutSpec<R>>(
+    p: &Past<'_, '_, R>,
+    law: &SeatLaw,
+    spec: &S,
+    cache: &MembersAt<R>,
+) -> Quorum {
     let q = p.row();
     let Some(obj) = q.obj() else { return Quorum::Open };
     // an occurrence of a key already seated at the head it names, in a person's own roster (a voice's roster of room
     // keys keeps its own rule): no count, no window, it seats nothing new
     let get = |i: &R::Id| p.get(i);
-    if q.seat_kind() == SeatKind::Offer && !q.to().is_empty() && kind_of(law, &get, &obj) == Some(CommunityKind::SelfRoster) {
+    if q.seat_kind() == SeatKind::Offer
+        && !q.to().is_empty()
+        && kind_of(law, &get, &obj) == Some(CommunityKind::SelfRoster)
+    {
         let scope = q.scope().map(|s| s.as_ref()).unwrap_or("member");
         let seated = members_at_with(p, law, spec, &obj, q.head(), scope, Some(cache));
         if q.to().iter().all(|k| seated.contains(k)) {
@@ -10955,16 +10965,16 @@ mod tests {
         other.names = vec![1];
         let (v, _, _) = keys(&base(vec![other]));
         assert!(!v.contains(&3), "an answer to another proposal is not read");
-        let (v, yes, no) = keys(&base(vec![
-            answer(2, 3, 1, "assent", identity.clone()),
-            answer(3, 3, 1, "raised", identity.clone()),
-        ]));
+        let (v, yes, no) =
+            keys(&base(vec![answer(2, 3, 1, "assent", identity.clone()), answer(3, 3, 1, "raised", identity.clone())]));
         assert!(!v.contains(&3) && yes.is_empty() && no.is_empty(), "a key that answers both ways says nothing");
-        let (v, yes, no) = keys(&base(vec![
-            answer(2, 3, 1, "raised", identity.clone()),
-            answer(3, 4, 1, "assent", identity.clone()),
-        ]));
-        assert_eq!((v.contains(&3), yes, no), (false, set(&[4]), set(&[3])), "a raised answer is no voice, and is read apart");
+        let (v, yes, no) =
+            keys(&base(vec![answer(2, 3, 1, "raised", identity.clone()), answer(3, 4, 1, "assent", identity.clone())]));
+        assert_eq!(
+            (v.contains(&3), yes, no),
+            (false, set(&[4]), set(&[3])),
+            "a raised answer is no voice, and is read apart"
+        );
         let (v, _, _) = keys(&base(vec![answer(2, 1, 1, "assent", identity)]));
         assert_eq!(v, set(&[1, 2]), "a key that signed the row and assented is one voice");
     }

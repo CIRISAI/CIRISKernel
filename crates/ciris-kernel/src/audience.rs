@@ -954,7 +954,9 @@ pub fn is_owner_binding<R: AudienceRow>(x: &R) -> bool {
 }
 
 /// Who owns the node an identity occurrence is of, as the caller reads it, for [`place_occurrence`].
-#[deprecated(note = "an identity occurrence is placed by `place` at the cohort_scope it states, like every row (CC ruling 2026-12-02); CC 5.4.6's bindings sentence is the producer's duty")]
+#[deprecated(
+    note = "an identity occurrence is placed by `place` at the cohort_scope it states, like every row (CC ruling 2026-12-02); CC 5.4.6's bindings sentence is the producer's duty"
+)]
 pub enum OccurrenceOwner<'a, R> {
     /// The node is KNOWN to have no owner (the caller says so): the commons.
     Unowned,
@@ -1014,7 +1016,9 @@ pub fn receives<K: Ord + Clone>(a: &Audience<K>, node: &K, person: &PersonsOf<'_
 
 /// Where an identity occurrence is placed: a SET of cohorts ([`place_occurrence`]).
 #[derive(Clone, Debug, PartialEq, Eq)]
-#[deprecated(note = "an identity occurrence is placed by `place` at the cohort_scope it states, like every row (CC ruling 2026-12-02); CC 5.4.6's bindings sentence is the producer's duty")]
+#[deprecated(
+    note = "an identity occurrence is placed by `place` at the cohort_scope it states, like every row (CC ruling 2026-12-02); CC 5.4.6's bindings sentence is the producer's duty"
+)]
 pub enum OccurrencePlaced<I, K> {
     /// The node is known unowned: the commons, served to everyone.
     Unowned,
@@ -1059,7 +1063,9 @@ impl<I, K: Ord + Clone> OccurrencePlaced<I, K> {
 /// [`owner_self`] of [`AudienceRow::binding_owner`] (`nodes`: the node keys a key owns, [`crate::seat::nodes_of`]);
 /// where the caller presents no author, [`place`]'s, narrower. [`place`] and [`audiences`] are unchanged: the caller serves
 /// the set, and the copy rule does not carry an occurrence (a row naming it in a room would place a device there).
-#[deprecated(note = "use `place`: an identity occurrence is placed at the cohort_scope it states, like every row (CC ruling 2026-12-02)")]
+#[deprecated(
+    note = "use `place`: an identity occurrence is placed at the cohort_scope it states, like every row (CC ruling 2026-12-02)"
+)]
 #[allow(deprecated)]
 pub fn place_occurrence<R: AudienceRow>(
     owner: OccurrenceOwner<'_, R>,
@@ -1072,7 +1078,9 @@ pub fn place_occurrence<R: AudienceRow>(
 }
 
 /// [`place_occurrence`] over another table of family patterns, as [`place_in`] is (a synthetic table in a test).
-#[deprecated(note = "use `place_in`: an identity occurrence is placed at the cohort_scope it states, like every row (CC ruling 2026-12-02)")]
+#[deprecated(
+    note = "use `place_in`: an identity occurrence is placed at the cohort_scope it states, like every row (CC ruling 2026-12-02)"
+)]
 #[allow(deprecated)]
 pub fn place_occurrence_in<R: AudienceRow>(
     table: &'static [(&'static str, FamilyPlacement)],
