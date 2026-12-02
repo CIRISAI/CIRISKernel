@@ -102,7 +102,10 @@ fn placement_of_cases_and_worlds() {
             _ => None,
         };
         n += 1;
-        if detail != c.get("detail").and_then(|d| d.opt_s()) {
+        // a row the reading finds Invalid is refused at the door with the detail `cohort_scope` (CC 2.1); any other
+        // row carries no such detail here
+        let invalid = want(c.at("answer")) == ["invalid"];
+        if invalid != (detail.as_deref() == Some("cohort_scope")) {
             bad += 1;
             eprintln!("place {} {}: the detail is {detail:?}", c.at("family").s(), c.at("genesis").s());
         }
