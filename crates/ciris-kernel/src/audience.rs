@@ -522,6 +522,7 @@ pub fn is_accord_row(family: &str) -> bool {
 /// 3. a row of [`BUNDLE_NAMED_FAMILIES`] stating none is read at `federation` where [`Genesis::Valid`], and otherwise
 ///    waits ([`Needs::GenesisBundle`]): no end and no refusal, a bundle merely held ([`Genesis::Held`]) places nothing;
 /// 4. any other row stating none is Invalid (a bundle that names one concludes nothing, so no Valid bundle places it).
+///
 /// Which bundle is Valid under which anchor, and that it is the first of its lineage or names the row again, is the
 /// trust root's (`genesis`'s input), never read here.
 pub fn placement_of<R: AudienceRow>(r: &R, genesis: Genesis) -> Reading<'_> {
@@ -668,7 +669,8 @@ pub fn place_in<R: AudienceRow>(
         // a row that states no scope is read by `placement_of` (an accord row, a row a Valid bundle names, or none);
         // a row that states one is placed by it as before, whatever its value
         None => {
-            let reading = if r.stated_scope().is_some() { Reading::At(r.scope()) } else { placement_of(r, r.genesis()) };
+            let reading =
+                if r.stated_scope().is_some() { Reading::At(r.scope()) } else { placement_of(r, r.genesis()) };
             match reading {
                 Reading::At(s) => match Placement::of_scope(s) {
                     Some(p) => (p, r.room()),

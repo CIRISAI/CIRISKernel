@@ -131,7 +131,12 @@ fn place_reads_an_unplaced_row() {
         n += 1;
         if got != want(c.at("answer")) {
             bad += 1;
-            eprintln!("place {} {}: got {got:?}, want {:?}", c.at("family").s(), c.at("genesis").s(), want(c.at("answer")));
+            eprintln!(
+                "place {} {}: got {got:?}, want {:?}",
+                c.at("family").s(),
+                c.at("genesis").s(),
+                want(c.at("answer"))
+            );
         }
     }
     report("place over a row that states no placement (audience.py rule 8)", n, bad);
@@ -176,5 +181,7 @@ fn the_defaults_and_the_families() {
     assert_eq!(ciris_kernel::audience::placement_of(&p, Genesis::Absent), Reading::At("community"));
     assert_eq!(BUNDLE_NAMED_FAMILIES, &["key:record", "identity:occurrence"]);
     assert!(is_accord_row("accord:invoke:constitutional:h1") && is_accord_row("accord:lifecycle"));
-    assert!(is_accord_row("accord:lifecycle:renewal") && !is_accord_row("accord:other") && !is_accord_row("accord:invoke"));
+    assert!(
+        is_accord_row("accord:lifecycle:renewal") && !is_accord_row("accord:other") && !is_accord_row("accord:invoke")
+    );
 }
