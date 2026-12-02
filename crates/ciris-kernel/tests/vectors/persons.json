@@ -19,7 +19,8 @@
      "kind": "genesis",
      "records": [
       "S"
-     ]
+     ],
+     "scope": "federation"
     },
     {
      "name": "x",
@@ -31,7 +32,8 @@
      "kind": "genesis",
      "records": [
       "rec.x"
-     ]
+     ],
+     "scope": "federation"
     }
    ],
    "placement": {
@@ -173,7 +175,8 @@
      "kind": "genesis",
      "records": [
       "S"
-     ]
+     ],
+     "scope": "federation"
     },
     {
      "name": "k2",
@@ -185,7 +188,8 @@
      "kind": "occurrence",
      "records": [
       "rec.k2"
-     ]
+     ],
+     "scope": "federation"
     },
     {
      "name": "x",
@@ -197,7 +201,8 @@
      "kind": "genesis",
      "records": [
       "rec.x"
-     ]
+     ],
+     "scope": "federation"
     }
    ],
    "placement": {
@@ -419,7 +424,8 @@
      "kind": "genesis",
      "records": [
       "S"
-     ]
+     ],
+     "scope": "federation"
     },
     {
      "name": "k2",
@@ -431,7 +437,8 @@
      "kind": "occurrence",
      "records": [
       "rec.k2"
-     ]
+     ],
+     "scope": "federation"
     },
     {
      "name": "x",
@@ -443,7 +450,8 @@
      "kind": "genesis",
      "records": [
       "rec.x"
-     ]
+     ],
+     "scope": "federation"
     }
    ],
    "placement": {
@@ -665,7 +673,8 @@
      "kind": "genesis",
      "records": [
       "S"
-     ]
+     ],
+     "scope": "federation"
     },
     {
      "name": "k2",
@@ -677,7 +686,8 @@
      "kind": "occurrence",
      "records": [
       "rec.k2"
-     ]
+     ],
+     "scope": "federation"
     },
     {
      "name": "k3",
@@ -689,7 +699,8 @@
      "kind": "occurrence",
      "records": [
       "rec.k3"
-     ]
+     ],
+     "scope": "federation"
     },
     {
      "name": "x",
@@ -701,7 +712,8 @@
      "kind": "genesis",
      "records": [
       "rec.x"
-     ]
+     ],
+     "scope": "federation"
     }
    ],
    "placement": {
@@ -1061,7 +1073,8 @@
      "kind": "genesis",
      "records": [
       "S"
-     ]
+     ],
+     "scope": "federation"
     },
     {
      "name": "k2",
@@ -1073,7 +1086,8 @@
      "kind": "occurrence",
      "records": [
       "rec.k2"
-     ]
+     ],
+     "scope": "federation"
     },
     {
      "name": "k3",
@@ -1085,7 +1099,8 @@
      "kind": "occurrence",
      "records": [
       "rec.k3"
-     ]
+     ],
+     "scope": "federation"
     },
     {
      "name": "x",
@@ -1097,7 +1112,8 @@
      "kind": "genesis",
      "records": [
       "rec.x"
-     ]
+     ],
+     "scope": "federation"
     }
    ],
    "placement": {
@@ -1458,7 +1474,8 @@
      "records": [
       "S",
       "rec"
-     ]
+     ],
+     "scope": "federation"
     },
     {
      "name": "x",
@@ -1470,7 +1487,8 @@
      "kind": "genesis",
      "records": [
       "rec.x"
-     ]
+     ],
+     "scope": "federation"
     }
    ],
    "placement": {
@@ -1684,7 +1702,8 @@
      "records": [
       "S",
       "rec"
-     ]
+     ],
+     "scope": "federation"
     },
     {
      "name": "x",
@@ -1696,7 +1715,8 @@
      "kind": "genesis",
      "records": [
       "rec.x"
-     ]
+     ],
+     "scope": "federation"
     }
    ],
    "placement": {
@@ -1909,7 +1929,8 @@
      "kind": "genesis",
      "records": [
       "S1"
-     ]
+     ],
+     "scope": "federation"
     },
     {
      "name": "p1b",
@@ -1921,7 +1942,8 @@
      "kind": "occurrence",
      "records": [
       "rec.p1b"
-     ]
+     ],
+     "scope": "federation"
     },
     {
      "name": "p2",
@@ -1933,7 +1955,8 @@
      "kind": "genesis",
      "records": [
       "S2"
-     ]
+     ],
+     "scope": "federation"
     },
     {
      "name": "p3",
@@ -1945,7 +1968,8 @@
      "kind": "genesis",
      "records": [
       "S3"
-     ]
+     ],
+     "scope": "federation"
     },
     {
      "name": "p4",
@@ -1957,7 +1981,8 @@
      "kind": "genesis",
      "records": [
       "S4"
-     ]
+     ],
+     "scope": "federation"
     },
     {
      "name": "z",
@@ -1969,7 +1994,8 @@
      "kind": "genesis",
      "records": [
       "rec.z"
-     ]
+     ],
+     "scope": "federation"
     }
    ],
    "placement": {
@@ -2526,7 +2552,8 @@
      "kind": "genesis",
      "records": [
       "S1"
-     ]
+     ],
+     "scope": "federation"
     },
     {
      "name": "p1b",
@@ -2538,7 +2565,8 @@
      "kind": "occurrence",
      "records": [
       "rec.p1b"
-     ]
+     ],
+     "scope": "federation"
     },
     {
      "name": "p1c",
@@ -2550,7 +2578,8 @@
      "kind": "occurrence",
      "records": [
       "rec.p1c"
-     ]
+     ],
+     "scope": "federation"
     },
     {
      "name": "p1d",
@@ -2562,7 +2591,8 @@
      "kind": "occurrence",
      "records": [
       "rec.p1d"
-     ]
+     ],
+     "scope": "federation"
     }
    ],
    "placement": {
@@ -2905,7 +2935,8 @@
      "kind": "genesis",
      "records": [
       "S1"
-     ]
+     ],
+     "scope": "federation"
     },
     {
      "name": "p1b",
@@ -2918,7 +2949,8 @@
      "records": [
       "rec.p1b",
       "brec"
-     ]
+     ],
+     "scope": "federation"
     },
     {
      "name": "p1c",
@@ -2930,7 +2962,8 @@
      "kind": "occurrence",
      "records": [
       "rec.p1c"
-     ]
+     ],
+     "scope": "federation"
     },
     {
      "name": "p1d",
@@ -2942,7 +2975,8 @@
      "kind": "occurrence",
      "records": [
       "rec.p1d"
-     ]
+     ],
+     "scope": "federation"
     }
    ],
    "placement": {
@@ -3347,7 +3381,8 @@
      "kind": "genesis",
      "records": [
       "S1"
-     ]
+     ],
+     "scope": "federation"
     },
     {
      "name": "p1b",
@@ -3360,7 +3395,8 @@
      "records": [
       "rec.p1b",
       "brec"
-     ]
+     ],
+     "scope": "federation"
     },
     {
      "name": "p1c",
@@ -3372,7 +3408,8 @@
      "kind": "occurrence",
      "records": [
       "rec.p1c"
-     ]
+     ],
+     "scope": "federation"
     },
     {
      "name": "p1d",
@@ -3384,7 +3421,8 @@
      "kind": "occurrence",
      "records": [
       "rec.p1d"
-     ]
+     ],
+     "scope": "federation"
     }
    ],
    "placement": {
@@ -3786,7 +3824,8 @@
      "records": [
       "S1",
       "prec"
-     ]
+     ],
+     "scope": "federation"
     },
     {
      "name": "p1b",
@@ -3798,7 +3837,8 @@
      "kind": "occurrence",
      "records": [
       "rec.p1b"
-     ]
+     ],
+     "scope": "federation"
     },
     {
      "name": "p1c",
@@ -3810,7 +3850,8 @@
      "kind": "occurrence",
      "records": [
       "rec.p1c"
-     ]
+     ],
+     "scope": "federation"
     },
     {
      "name": "p1d",
@@ -3822,7 +3863,8 @@
      "kind": "occurrence",
      "records": [
       "rec.p1d"
-     ]
+     ],
+     "scope": "federation"
     }
    ],
    "placement": {
@@ -4234,7 +4276,8 @@
      "kind": "genesis",
      "records": [
       "agrec"
-     ]
+     ],
+     "scope": "federation"
     },
     {
      "name": "p1",
@@ -4246,7 +4289,8 @@
      "kind": "genesis",
      "records": [
       "S1"
-     ]
+     ],
+     "scope": "federation"
     },
     {
      "name": "p1b",
@@ -4258,7 +4302,8 @@
      "kind": "occurrence",
      "records": [
       "rec.p1b"
-     ]
+     ],
+     "scope": "federation"
     },
     {
      "name": "p1c",
@@ -4270,7 +4315,8 @@
      "kind": "occurrence",
      "records": [
       "rec.p1c"
-     ]
+     ],
+     "scope": "federation"
     },
     {
      "name": "p1d",
@@ -4282,7 +4328,8 @@
      "kind": "occurrence",
      "records": [
       "rec.p1d"
-     ]
+     ],
+     "scope": "federation"
     }
    ],
    "placement": {
@@ -4699,7 +4746,8 @@
      "kind": "genesis",
      "records": [
       "S"
-     ]
+     ],
+     "scope": "federation"
     },
     {
      "name": "x",
@@ -4711,7 +4759,8 @@
      "kind": "genesis",
      "records": [
       "rec.x"
-     ]
+     ],
+     "scope": "federation"
     }
    ],
    "placement": {
@@ -4886,7 +4935,8 @@
      "kind": "genesis",
      "records": [
       "rec.n1"
-     ]
+     ],
+     "scope": "federation"
     },
     {
      "name": "n2",
@@ -4898,7 +4948,8 @@
      "kind": "genesis",
      "records": [
       "rec.n2"
-     ]
+     ],
+     "scope": "federation"
     },
     {
      "name": "o1",
@@ -4910,7 +4961,8 @@
      "kind": "genesis",
      "records": [
       "rec.o1"
-     ]
+     ],
+     "scope": "federation"
     }
    ],
    "placement": {
@@ -5111,7 +5163,8 @@
      "kind": "genesis",
      "records": [
       "rec.n1"
-     ]
+     ],
+     "scope": "federation"
     },
     {
      "name": "n2",
@@ -5123,7 +5176,8 @@
      "kind": "genesis",
      "records": [
       "rec.n2"
-     ]
+     ],
+     "scope": "federation"
     },
     {
      "name": "o1",
@@ -5135,7 +5189,8 @@
      "kind": "genesis",
      "records": [
       "rec.o1"
-     ]
+     ],
+     "scope": "federation"
     },
     {
      "name": "o2",
@@ -5147,7 +5202,8 @@
      "kind": "genesis",
      "records": [
       "rec.o2"
-     ]
+     ],
+     "scope": "federation"
     }
    ],
    "placement": {
@@ -5428,7 +5484,8 @@
      "kind": "genesis",
      "records": [
       "rec.n1"
-     ]
+     ],
+     "scope": "federation"
     },
     {
      "name": "n2",
@@ -5440,7 +5497,8 @@
      "kind": "genesis",
      "records": [
       "rec.n2"
-     ]
+     ],
+     "scope": "federation"
     },
     {
      "name": "o1",
@@ -5452,7 +5510,8 @@
      "kind": "genesis",
      "records": [
       "rec.o1"
-     ]
+     ],
+     "scope": "federation"
     },
     {
      "name": "o2",
@@ -5464,7 +5523,8 @@
      "kind": "genesis",
      "records": [
       "rec.o2"
-     ]
+     ],
+     "scope": "federation"
     }
    ],
    "placement": {
@@ -5745,7 +5805,8 @@
      "kind": "genesis",
      "records": [
       "rec.n1"
-     ]
+     ],
+     "scope": "federation"
     },
     {
      "name": "n4",
@@ -5757,7 +5818,8 @@
      "kind": "genesis",
      "records": [
       "rec.n4"
-     ]
+     ],
+     "scope": "federation"
     },
     {
      "name": "o1",
@@ -5769,7 +5831,8 @@
      "kind": "genesis",
      "records": [
       "rec.o1"
-     ]
+     ],
+     "scope": "federation"
     },
     {
      "name": "o2",
@@ -5781,7 +5844,8 @@
      "kind": "genesis",
      "records": [
       "rec.o2"
-     ]
+     ],
+     "scope": "federation"
     }
    ],
    "placement": {

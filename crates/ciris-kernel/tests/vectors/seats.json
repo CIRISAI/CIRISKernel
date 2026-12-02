@@ -17,7 +17,8 @@
       "user"
      ],
      "kind": "genesis",
-     "records": "minter_supplies"
+     "records": "minter_supplies",
+     "scope": "federation"
     },
     {
      "name": "B",
@@ -27,7 +28,8 @@
       "user"
      ],
      "kind": "genesis",
-     "records": "minter_supplies"
+     "records": "minter_supplies",
+     "scope": "federation"
     },
     {
      "name": "C",
@@ -37,7 +39,8 @@
       "user"
      ],
      "kind": "genesis",
-     "records": "minter_supplies"
+     "records": "minter_supplies",
+     "scope": "federation"
     }
    ],
    "placement": {
@@ -327,7 +330,8 @@
       "user"
      ],
      "kind": "genesis",
-     "records": "minter_supplies"
+     "records": "minter_supplies",
+     "scope": "federation"
     }
    ],
    "placement": {
@@ -490,7 +494,8 @@
       "user"
      ],
      "kind": "genesis",
-     "records": "minter_supplies"
+     "records": "minter_supplies",
+     "scope": "federation"
     },
     {
      "name": "B",
@@ -500,7 +505,8 @@
       "user"
      ],
      "kind": "genesis",
-     "records": "minter_supplies"
+     "records": "minter_supplies",
+     "scope": "federation"
     },
     {
      "name": "C",
@@ -510,7 +516,8 @@
       "user"
      ],
      "kind": "genesis",
-     "records": "minter_supplies"
+     "records": "minter_supplies",
+     "scope": "federation"
     },
     {
      "name": "D",
@@ -520,7 +527,8 @@
       "user"
      ],
      "kind": "genesis",
-     "records": "minter_supplies"
+     "records": "minter_supplies",
+     "scope": "federation"
     }
    ],
    "placement": {
@@ -782,7 +790,8 @@
       "user"
      ],
      "kind": "genesis",
-     "records": "minter_supplies"
+     "records": "minter_supplies",
+     "scope": "federation"
     },
     {
      "name": "B",
@@ -792,7 +801,8 @@
       "user"
      ],
      "kind": "genesis",
-     "records": "minter_supplies"
+     "records": "minter_supplies",
+     "scope": "federation"
     },
     {
      "name": "C",
@@ -802,7 +812,8 @@
       "user"
      ],
      "kind": "genesis",
-     "records": "minter_supplies"
+     "records": "minter_supplies",
+     "scope": "federation"
     },
     {
      "name": "D",
@@ -812,7 +823,8 @@
       "user"
      ],
      "kind": "genesis",
-     "records": "minter_supplies"
+     "records": "minter_supplies",
+     "scope": "federation"
     }
    ],
    "placement": {
@@ -1199,7 +1211,8 @@
       "user"
      ],
      "kind": "genesis",
-     "records": "minter_supplies"
+     "records": "minter_supplies",
+     "scope": "federation"
     },
     {
      "name": "B",
@@ -1209,7 +1222,8 @@
       "user"
      ],
      "kind": "genesis",
-     "records": "minter_supplies"
+     "records": "minter_supplies",
+     "scope": "federation"
     },
     {
      "name": "C",
@@ -1219,7 +1233,8 @@
       "user"
      ],
      "kind": "genesis",
-     "records": "minter_supplies"
+     "records": "minter_supplies",
+     "scope": "federation"
     },
     {
      "name": "D",
@@ -1229,7 +1244,8 @@
       "user"
      ],
      "kind": "genesis",
-     "records": "minter_supplies"
+     "records": "minter_supplies",
+     "scope": "federation"
     }
    ],
    "placement": {
@@ -1741,7 +1757,8 @@
       "user"
      ],
      "kind": "genesis",
-     "records": "minter_supplies"
+     "records": "minter_supplies",
+     "scope": "federation"
     },
     {
      "name": "B",
@@ -1751,7 +1768,8 @@
       "user"
      ],
      "kind": "genesis",
-     "records": "minter_supplies"
+     "records": "minter_supplies",
+     "scope": "federation"
     },
     {
      "name": "C",
@@ -1761,7 +1779,8 @@
       "user"
      ],
      "kind": "genesis",
-     "records": "minter_supplies"
+     "records": "minter_supplies",
+     "scope": "federation"
     },
     {
      "name": "D",
@@ -1771,7 +1790,8 @@
       "user"
      ],
      "kind": "genesis",
-     "records": "minter_supplies"
+     "records": "minter_supplies",
+     "scope": "federation"
     }
    ],
    "placement": {
@@ -2206,7 +2226,8 @@
       "user"
      ],
      "kind": "genesis",
-     "records": "minter_supplies"
+     "records": "minter_supplies",
+     "scope": "federation"
     },
     {
      "name": "B",
@@ -2216,7 +2237,8 @@
       "user"
      ],
      "kind": "genesis",
-     "records": "minter_supplies"
+     "records": "minter_supplies",
+     "scope": "federation"
     },
     {
      "name": "C",
@@ -2226,7 +2248,8 @@
       "user"
      ],
      "kind": "genesis",
-     "records": "minter_supplies"
+     "records": "minter_supplies",
+     "scope": "federation"
     },
     {
      "name": "D",
@@ -2236,7 +2259,8 @@
       "user"
      ],
      "kind": "genesis",
-     "records": "minter_supplies"
+     "records": "minter_supplies",
+     "scope": "federation"
     }
    ],
    "placement": {
@@ -2801,7 +2825,8 @@
       "user"
      ],
      "kind": "genesis",
-     "records": "minter_supplies"
+     "records": "minter_supplies",
+     "scope": "federation"
     },
     {
      "name": "h1",
@@ -2851,7 +2876,8 @@
       "user"
      ],
      "kind": "genesis",
-     "records": "minter_supplies"
+     "records": "minter_supplies",
+     "scope": "federation"
     },
     {
      "name": "p2",
@@ -2861,7 +2887,8 @@
       "user"
      ],
      "kind": "genesis",
-     "records": "minter_supplies"
+     "records": "minter_supplies",
+     "scope": "federation"
     },
     {
      "name": "r:h1",
@@ -2871,7 +2898,8 @@
       "accord_holder"
      ],
      "kind": "genesis",
-     "records": "minter_supplies"
+     "records": "minter_supplies",
+     "scope": "federation"
     },
     {
      "name": "r:h2",
@@ -2881,7 +2909,8 @@
       "accord_holder"
      ],
      "kind": "genesis",
-     "records": "minter_supplies"
+     "records": "minter_supplies",
+     "scope": "federation"
     },
     {
      "name": "r:h3",
@@ -2891,7 +2920,8 @@
       "accord_holder"
      ],
      "kind": "genesis",
-     "records": "minter_supplies"
+     "records": "minter_supplies",
+     "scope": "federation"
     },
     {
      "name": "uA",
@@ -2901,7 +2931,8 @@
       "user"
      ],
      "kind": "genesis",
-     "records": "minter_supplies"
+     "records": "minter_supplies",
+     "scope": "federation"
     }
    ],
    "placement": {
@@ -3245,7 +3276,8 @@
       "user"
      ],
      "kind": "genesis",
-     "records": "minter_supplies"
+     "records": "minter_supplies",
+     "scope": "federation"
     },
     {
      "name": "h1",
@@ -3295,7 +3327,8 @@
       "user"
      ],
      "kind": "genesis",
-     "records": "minter_supplies"
+     "records": "minter_supplies",
+     "scope": "federation"
     },
     {
      "name": "p2",
@@ -3305,7 +3338,8 @@
       "user"
      ],
      "kind": "genesis",
-     "records": "minter_supplies"
+     "records": "minter_supplies",
+     "scope": "federation"
     },
     {
      "name": "r:h1",
@@ -3315,7 +3349,8 @@
       "accord_holder"
      ],
      "kind": "genesis",
-     "records": "minter_supplies"
+     "records": "minter_supplies",
+     "scope": "federation"
     },
     {
      "name": "r:h2",
@@ -3325,7 +3360,8 @@
       "accord_holder"
      ],
      "kind": "genesis",
-     "records": "minter_supplies"
+     "records": "minter_supplies",
+     "scope": "federation"
     },
     {
      "name": "r:h3",
@@ -3335,7 +3371,8 @@
       "accord_holder"
      ],
      "kind": "genesis",
-     "records": "minter_supplies"
+     "records": "minter_supplies",
+     "scope": "federation"
     },
     {
      "name": "uA",
@@ -3345,7 +3382,8 @@
       "user"
      ],
      "kind": "genesis",
-     "records": "minter_supplies"
+     "records": "minter_supplies",
+     "scope": "federation"
     }
    ],
    "placement": {
@@ -3714,7 +3752,8 @@
       "user"
      ],
      "kind": "genesis",
-     "records": "minter_supplies"
+     "records": "minter_supplies",
+     "scope": "federation"
     },
     {
      "name": "k2",
@@ -3724,7 +3763,8 @@
       "user"
      ],
      "kind": "genesis",
-     "records": "minter_supplies"
+     "records": "minter_supplies",
+     "scope": "federation"
     },
     {
      "name": "k3",
@@ -3734,7 +3774,8 @@
       "user"
      ],
      "kind": "genesis",
-     "records": "minter_supplies"
+     "records": "minter_supplies",
+     "scope": "federation"
     },
     {
      "name": "k4",
@@ -3744,7 +3785,8 @@
       "user"
      ],
      "kind": "genesis",
-     "records": "minter_supplies"
+     "records": "minter_supplies",
+     "scope": "federation"
     },
     {
      "name": "k5",
@@ -3754,7 +3796,8 @@
       "user"
      ],
      "kind": "genesis",
-     "records": "minter_supplies"
+     "records": "minter_supplies",
+     "scope": "federation"
     },
     {
      "name": "k6",
@@ -3764,7 +3807,8 @@
       "user"
      ],
      "kind": "genesis",
-     "records": "minter_supplies"
+     "records": "minter_supplies",
+     "scope": "federation"
     },
     {
      "name": "n1",
@@ -3784,7 +3828,8 @@
       "user"
      ],
      "kind": "genesis",
-     "records": "minter_supplies"
+     "records": "minter_supplies",
+     "scope": "federation"
     },
     {
      "name": "p2",
@@ -3794,7 +3839,8 @@
       "user"
      ],
      "kind": "genesis",
-     "records": "minter_supplies"
+     "records": "minter_supplies",
+     "scope": "federation"
     },
     {
      "name": "r:h1",
@@ -3804,7 +3850,8 @@
       "accord_holder"
      ],
      "kind": "genesis",
-     "records": "minter_supplies"
+     "records": "minter_supplies",
+     "scope": "federation"
     },
     {
      "name": "r:h2",
@@ -3814,7 +3861,8 @@
       "accord_holder"
      ],
      "kind": "genesis",
-     "records": "minter_supplies"
+     "records": "minter_supplies",
+     "scope": "federation"
     },
     {
      "name": "r:h3",
@@ -3824,7 +3872,8 @@
       "accord_holder"
      ],
      "kind": "genesis",
-     "records": "minter_supplies"
+     "records": "minter_supplies",
+     "scope": "federation"
     },
     {
      "name": "uA",
@@ -3834,7 +3883,8 @@
       "user"
      ],
      "kind": "genesis",
-     "records": "minter_supplies"
+     "records": "minter_supplies",
+     "scope": "federation"
     }
    ],
    "placement": {
@@ -4399,7 +4449,8 @@
       "agent"
      ],
      "kind": "genesis",
-     "records": "minter_supplies"
+     "records": "minter_supplies",
+     "scope": "federation"
     },
     {
      "name": "p1",
@@ -4409,7 +4460,8 @@
       "user"
      ],
      "kind": "genesis",
-     "records": "minter_supplies"
+     "records": "minter_supplies",
+     "scope": "federation"
     },
     {
      "name": "p2",
@@ -4419,7 +4471,8 @@
       "user"
      ],
      "kind": "genesis",
-     "records": "minter_supplies"
+     "records": "minter_supplies",
+     "scope": "federation"
     }
    ],
    "placement": {
@@ -4736,7 +4789,8 @@
      "kind": "genesis",
      "records": [
       "rag"
-     ]
+     ],
+     "scope": "federation"
     },
     {
      "name": "N",
@@ -4746,7 +4800,8 @@
       "user"
      ],
      "kind": "genesis",
-     "records": "minter_supplies"
+     "records": "minter_supplies",
+     "scope": "federation"
     },
     {
      "name": "OW",
@@ -4756,7 +4811,8 @@
       "user"
      ],
      "kind": "genesis",
-     "records": "minter_supplies"
+     "records": "minter_supplies",
+     "scope": "federation"
     },
     {
      "name": "p1",
@@ -4766,7 +4822,8 @@
       "user"
      ],
      "kind": "genesis",
-     "records": "minter_supplies"
+     "records": "minter_supplies",
+     "scope": "federation"
     },
     {
      "name": "p2",
@@ -4776,7 +4833,8 @@
       "user"
      ],
      "kind": "genesis",
-     "records": "minter_supplies"
+     "records": "minter_supplies",
+     "scope": "federation"
     },
     {
      "name": "p3",
@@ -4786,7 +4844,8 @@
       "user"
      ],
      "kind": "genesis",
-     "records": "minter_supplies"
+     "records": "minter_supplies",
+     "scope": "federation"
     }
    ],
    "placement": {
@@ -5295,7 +5354,11 @@
      "records": [
       "rec.AG"
      ],
-     "room": "g"
+     "room": "g",
+     "scope": "community",
+     "community_id": {
+      "$group": "g"
+     }
     },
     {
      "name": "m1",
@@ -5308,7 +5371,11 @@
      "records": [
       "rec.m1"
      ],
-     "room": "g"
+     "room": "g",
+     "scope": "community",
+     "community_id": {
+      "$group": "g"
+     }
     },
     {
      "name": "m2",
@@ -5321,7 +5388,11 @@
      "records": [
       "rec.m2"
      ],
-     "room": "g"
+     "room": "g",
+     "scope": "community",
+     "community_id": {
+      "$group": "g"
+     }
     },
     {
      "name": "m3",
@@ -5334,7 +5405,11 @@
      "records": [
       "rec.m3"
      ],
-     "room": "g"
+     "room": "g",
+     "scope": "community",
+     "community_id": {
+      "$group": "g"
+     }
     },
     {
      "name": "m4",
@@ -5347,7 +5422,11 @@
      "records": [
       "rec.m4"
      ],
-     "room": "g"
+     "room": "g",
+     "scope": "community",
+     "community_id": {
+      "$group": "g"
+     }
     },
     {
      "name": "q",
@@ -5360,7 +5439,11 @@
      "records": [
       "rec.q"
      ],
-     "room": "g"
+     "room": "g",
+     "scope": "community",
+     "community_id": {
+      "$group": "g"
+     }
     },
     {
      "name": "person.AG",
@@ -5370,7 +5453,8 @@
       "user"
      ],
      "kind": "genesis",
-     "records": "minter_supplies"
+     "records": "minter_supplies",
+     "scope": "federation"
     },
     {
      "name": "person.m1",
@@ -5380,7 +5464,8 @@
       "user"
      ],
      "kind": "genesis",
-     "records": "minter_supplies"
+     "records": "minter_supplies",
+     "scope": "federation"
     },
     {
      "name": "person.m2",
@@ -5390,7 +5475,8 @@
       "user"
      ],
      "kind": "genesis",
-     "records": "minter_supplies"
+     "records": "minter_supplies",
+     "scope": "federation"
     },
     {
      "name": "person.m3",
@@ -5400,7 +5486,8 @@
       "user"
      ],
      "kind": "genesis",
-     "records": "minter_supplies"
+     "records": "minter_supplies",
+     "scope": "federation"
     },
     {
      "name": "person.m4",
@@ -5410,7 +5497,8 @@
       "user"
      ],
      "kind": "genesis",
-     "records": "minter_supplies"
+     "records": "minter_supplies",
+     "scope": "federation"
     },
     {
      "name": "person.q",
@@ -5420,7 +5508,8 @@
       "user"
      ],
      "kind": "genesis",
-     "records": "minter_supplies"
+     "records": "minter_supplies",
+     "scope": "federation"
     }
    ],
    "placement": {
@@ -6519,7 +6608,8 @@
       "user"
      ],
      "kind": "genesis",
-     "records": "minter_supplies"
+     "records": "minter_supplies",
+     "scope": "federation"
     },
     {
      "name": "B",
@@ -6529,7 +6619,8 @@
       "user"
      ],
      "kind": "genesis",
-     "records": "minter_supplies"
+     "records": "minter_supplies",
+     "scope": "federation"
     },
     {
      "name": "C",
@@ -6539,7 +6630,8 @@
       "user"
      ],
      "kind": "genesis",
-     "records": "minter_supplies"
+     "records": "minter_supplies",
+     "scope": "federation"
     }
    ],
    "placement": {
@@ -6751,7 +6843,8 @@
       "user"
      ],
      "kind": "genesis",
-     "records": "minter_supplies"
+     "records": "minter_supplies",
+     "scope": "federation"
     },
     {
      "name": "B",
@@ -6761,7 +6854,8 @@
       "user"
      ],
      "kind": "genesis",
-     "records": "minter_supplies"
+     "records": "minter_supplies",
+     "scope": "federation"
     },
     {
      "name": "C",
@@ -6771,7 +6865,8 @@
       "user"
      ],
      "kind": "genesis",
-     "records": "minter_supplies"
+     "records": "minter_supplies",
+     "scope": "federation"
     },
     {
      "name": "D",
@@ -6781,7 +6876,8 @@
       "user"
      ],
      "kind": "genesis",
-     "records": "minter_supplies"
+     "records": "minter_supplies",
+     "scope": "federation"
     },
     {
      "name": "E",
@@ -6791,7 +6887,8 @@
       "user"
      ],
      "kind": "genesis",
-     "records": "minter_supplies"
+     "records": "minter_supplies",
+     "scope": "federation"
     },
     {
      "name": "F",
@@ -6801,7 +6898,8 @@
       "user"
      ],
      "kind": "genesis",
-     "records": "minter_supplies"
+     "records": "minter_supplies",
+     "scope": "federation"
     },
     {
      "name": "X",
@@ -6811,7 +6909,8 @@
       "user"
      ],
      "kind": "genesis",
-     "records": "minter_supplies"
+     "records": "minter_supplies",
+     "scope": "federation"
     }
    ],
    "placement": {
@@ -7348,7 +7447,8 @@
       "user"
      ],
      "kind": "genesis",
-     "records": "minter_supplies"
+     "records": "minter_supplies",
+     "scope": "federation"
     },
     {
      "name": "B",
@@ -7358,7 +7458,8 @@
       "user"
      ],
      "kind": "genesis",
-     "records": "minter_supplies"
+     "records": "minter_supplies",
+     "scope": "federation"
     },
     {
      "name": "C",
@@ -7368,7 +7469,8 @@
       "user"
      ],
      "kind": "genesis",
-     "records": "minter_supplies"
+     "records": "minter_supplies",
+     "scope": "federation"
     },
     {
      "name": "D",
@@ -7378,7 +7480,8 @@
       "user"
      ],
      "kind": "genesis",
-     "records": "minter_supplies"
+     "records": "minter_supplies",
+     "scope": "federation"
     },
     {
      "name": "X",
@@ -7388,7 +7491,8 @@
       "user"
      ],
      "kind": "genesis",
-     "records": "minter_supplies"
+     "records": "minter_supplies",
+     "scope": "federation"
     }
    ],
    "placement": {

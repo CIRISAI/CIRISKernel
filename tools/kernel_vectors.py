@@ -2428,6 +2428,27 @@ def build_vr_set():
 SETS = {"seats": (SEATS, REPLACED)}
 
 
+def place_keys(case):
+    """Each key entry's own placement, for the `key:record` Verify's minter mints (`records: minter_supplies`) and for any
+    other: `scope` `federation` (a person, node, agent or accord-holder key), or `community` with `community_id` for a room
+    key (one with `room`). Omitted for a key the case's first genesis bundle names (a holder or a seat: the minted root's
+    records stay unplaced, CC 2.6.1.11). A serve node's binding occurrence the minter supplies is `federation`."""
+    named = set()
+    for o in (case.get("objects") or {}).values():
+        pay = o.get("payload") or {}
+        for m in ("holders", "serve_nodes"):
+            named |= {x.get("$identity") for x in (pay.get(m) or {}).get("$set", ())}
+    for k in case["keys"]:
+        if k["name"] in named or k.get("identity") in named:
+            continue
+        k.pop("scope", None)
+        if "room" in k:
+            k["scope"], k["community_id"] = "community", {"$group": k["room"]}
+        else:
+            k["scope"] = "federation"
+    return case
+
+
 def render(obj):
     return json.dumps(obj, indent=1, sort_keys=False) + "\n"
 
@@ -2443,6 +2464,8 @@ def main(argv):
             if n.get("differs"):
                 print("kernel_vectors: FINDING: replacement of case %d answers %r where the old case answered %r"
                       % (n["vector"], n["differs"]["new"], n["differs"]["old"]))
+        for c in doc["cases"]:
+            place_keys(c)
         text = render(doc)
         path = os.path.join(OUT, name + ".json")
         if check:
