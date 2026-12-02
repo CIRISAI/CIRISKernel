@@ -992,6 +992,7 @@ def root_forward(case, grants):
                 out_rows[g["id"]] = {"row_type": "delegates_to", "family": "trust:.job:.version",
                                      "dimension": "trust:confers:v1", "sub": ident(g["to"]), "authorship": "counted",
                                      "payload": {"scope": {"$set": [g["duty"], "{group:%s}" % g["scope"]]},
+                                                 "cohort_scope": "federation",      # CC 2.6.1.4, CC 3.1.2.1
                                                  "asserted_at": ms(now())},
                                      "refs": {"head": ref(g["bundle"], "object")}}
                 stmts += [{"of": g["id"], "key": h, "as": "self"} for h in g["signers"]]

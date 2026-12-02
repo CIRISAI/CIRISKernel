@@ -3024,6 +3024,7 @@
         "{group:room}"
        ]
       },
+      "cohort_scope": "federation",
       "asserted_at": {
        "$ms": 2000
       }
@@ -3463,6 +3464,7 @@
         "{group:room}"
        ]
       },
+      "cohort_scope": "federation",
       "asserted_at": {
        "$ms": 2000
       }
@@ -3947,6 +3949,7 @@
         "{group:room}"
        ]
       },
+      "cohort_scope": "federation",
       "asserted_at": {
        "$ms": 2000
       }
