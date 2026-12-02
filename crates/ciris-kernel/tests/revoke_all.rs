@@ -4,7 +4,7 @@
 
 mod common;
 use ciris_kernel::key_end::{
-    bytes_retained, conclude_rule, counts_by, counts_for, ended, live, record_in_force, revoked_at, well_formed,
+    bytes_retained, conclude_rule, counts_by, counts_for, ended, live, own_row, record_in_force, revoked_at, well_formed,
     EndRule,
 };
 use ciris_kernel::layers::{conclude, kept};
@@ -77,4 +77,27 @@ fn revoke_all_cases() {
     }
     report("a key's revocation with no revoked_after is revoke-all (check_revoke_all.py case table)", n, bad);
     assert_eq!(bad, 0);
+}
+
+/// The reader's own line reads revoke-all too (`key_end::own_row`): under a presented bound the key's row in the
+/// revocation's past is its own row and the later one is not; under revoke-all neither is, though both are in its past.
+#[test]
+fn revoke_all_own_row() {
+    let fx = fixture("revoke_all.json");
+    let ceil = fx.at("ceil").i();
+    let cases = fx.at("cases").arr();
+    for (ci, want) in [(0usize, [true, false]), (1, [false, false])] {
+        let mut rows = rows_of(cases[ci].at("rows").arr());
+        for r in rows.iter_mut() {
+            if r.kind == "rec" {
+                r.end = EndRule::Required;
+            }
+        }
+        let c = conclude(kept(&rows, |r| well_formed(r, ceil)), conclude_rule, None);
+        let k = "K".to_string();
+        for (id, w) in ["a1", "a2"].iter().zip(want) {
+            let i = c.g.idx(&id.to_string()).expect("row");
+            assert_eq!(own_row(&c, i, &k, &BTreeSet::new()), w, "{}: {id}", cases[ci].at("name").s());
+        }
+    }
 }

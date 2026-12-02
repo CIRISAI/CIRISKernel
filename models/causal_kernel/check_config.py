@@ -61,6 +61,8 @@ CASES = [
      [R("o1", "O", "config", K, (), SUB, "a", None, ("nb2",))], WB2, "value a"),
     ("a node's own row names no head and counts", [N1], WO, "value b"),
     ("a withdrawal is not read for a head", [O1, R("w", "O", "withdraws", K, ("o1",))], WO, "none"),
+    ("a withdrawal about the node, naming no head, is still read (no head is asked of it)",
+     [O1, R("w", "O", "withdraws", K, ("o1",), SUB)], WO, "none"),
     ("a signer that owns no subject node is not read for a head (the signer rule is another door's)",
      [R("x1", "X", "config", K, (), SUB, "z")], WO, "value z"),
     ("another slot's row is not read", [O1, R("x1", "N", "config", "n1/other", (), SUB, "z")], WO, "value a"),
