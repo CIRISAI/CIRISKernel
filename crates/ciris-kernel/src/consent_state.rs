@@ -1,31 +1,45 @@
-//! **A subject's stance toward a target** (CC 3.3.1: `consent:state:{stance}`): the fold of the stance rows one
-//! subject has made about one target. `models/causal_kernel/consent_state.py`.
+//! **A party's stance toward a target** (CC 3.3.1: `consent:state:{stance}`; the fold of `consent:community_trust`): the
+//! per-party boundary fold, as the Constitution corrected it on 2026-12-01. `models/causal_kernel/consent_state.py`.
+//! It replaces the 0.6.9 fold by causal-past frontier, which was wrong.
 //!
-//! `consent:scope:{kind}` is not a row: it is the `scope` member of a `consent:state:granted` row (CC 3.3.1), so a
-//! grant's scope is read from the grant, here ([`stance_fold`]'s `scope`).
+//! > Each party's consent is its own, and each party's rows are folded apart from every other party's. A `withdraws` /
+//! > `recants` is a boundary, not a deletion: a party's latest admitted revocation's `asserted_at` is that party's `R`.
+//! > That party's own grants with `asserted_at ≤ R` are out of the fold, whichever row the revocation named, so revoking
+//! > the newest grant never resurrects an older one. A party's revocation ends that party's consent, and only that
+//! > party's own later grant, naming the revocation it follows, undoes it. A grant by another party does not restore it.
+//! > ... no grant means no consent. `consent:state:*` rows on one subject use the same boundary fold.
 //!
-//! The reading is the slot's ([`derived::slot_spoken`], rules 2 and 3 of CC 2.7.7) and nothing more:
+//! The rows are the concluded rows of one subject on one target, the caller's. A row's [`Word::Revoked`] is a
+//! `consent:state:revoked` row or an admitted `withdraws` / `recants` of one of the party's grants
+//! ([`crate::withdraws::admits`]; the caller presents it so). [`stance_fold`] answers for one party, `whose`:
 //!
-//! - **Winners by causal past.** Only the frontier of the stance rows speaks: a row with another in its past is
-//!   overridden by it. "`revoked` overrides prior `granted`" is the causal case, a revocation with the grant in its
-//!   past; a grant with the revocation in its past is a later grant, and consent stands again.
-//! - **Concurrent `granted` and `revoked` of one subject on one target: neither counts** (rule 2). No grant counting
-//!   means no consent, so the answer is restrictive with no "most restrictive wins" rule: it is [`Stance::None`]. A
-//!   revocation that is concurrent with a grant revokes nothing the grant says.
-//! - **Concurrent grants both count** (rule 2, "both count"): consent stands for each, and the scope in force is the
-//!   union of their `scope` members; the grants differ in scope only, never in kind.
-//! - **A later row of the subject that names both decides** (rule 3): it has both in its past, so it is the frontier.
-//!   A deciding row may also name the stance it speaks for (`picks`, as [`derived::slot`]).
-//! - **The target's own end is separate** (CC 2.4.1.1 rule 2): the subject's `withdraws` of the target ends the
-//!   target itself, whatever its stances say, and is read by the caller where it reads who may withdraw
-//!   ([`crate::withdraws::admits`]; `target_ended`). It is [`Stance::Ended`], not a revocation, and no stance row
-//!   revives a target that has ended.
+//! - **`R`** is the greatest `asserted_at` among the party's revocations ([`Stance::Revoked`] where one stands and no
+//!   grant counts). The latest revocations are those at `R`. A revocation stating no instant is a latest one and
+//!   leaves `R` unbounded (fail closed: no grant counts unless it names that revocation).
+//! - **A grant counts** where the party has no revocation, or where it names a latest revocation (directly or through
+//!   the chain of rows it extends: the revocation is in its causal past, "naming the revocation it follows") and its own
+//!   `asserted_at` is after `R`. A grant at or before `R` is out whatever it names; one stating no instant, with `R`
+//!   stated, is out. A grant that names no revocation, or only an earlier one, does not undo the revocation, and a grant
+//!   concurrent with a revocation that does not name it is out.
+//! - **Between one party's own counting grants** the frontier by causal past speaks (CC 3.5.1: a row replaces every row
+//!   it has in its causal past); concurrent grants both count and the scope in force is the union of their `scope`
+//!   members. There is no "both or neither" and no deciding row (rules 2 and 3 of CC 2.7.7 are not this fold).
+//! - **Another party's rows are not read**: its grant restores nothing and its revocation ends nothing of this party's.
+//!   A caller folds each party apart ([`stance_fold`] once per party) and reads the conjunction its family states (for
+//!   `consent:community_trust`: capture runs only while every party a grant binds has a live consent, with the rows
+//!   grouped by `attested_key_id`; the grouping and the conjunction are the caller's, the per-party fold is this one).
+//! - **The target's own end is separate** (CC 2.4.1.1 rule 2): the subject's `withdraws` of the target ends the target
+//!   itself, whatever its stances say, and is read by the caller ([`crate::withdraws::admits`]; `target_ended`). It is
+//!   [`Stance::Ended`], not a revocation, and no stance row revives a target that has ended.
+//! - **`consent:scope:{kind}`** is not a row of this fold: it is the `scope` member of a `consent:state:granted` row
+//!   (read here as the grant's `scope`), and a `consent:scope:{kind}` row, if anyone emits one, is admitted and read by
+//!   nothing (CC 3.3.1: "descriptive — no fold reads it and it confers nothing"). A `granted` without its `scope` member
+//!   is malformed (the door's, not this fold's).
 //!
-//! A stance word that is neither `granted` nor `revoked` ([`Word::Other`]) is no consent: where it is on the frontier
-//! the answer is [`Stance::None`] (fail closed). The rows are the concluded rows of one (subject, target), the
-//! caller's; a row not concluded is not read. No clock, rank or id is read.
+//! A stance word that is neither `granted` nor `revoked` ([`Word::Other`]) is not read. The answer is a function of the
+//! concluded rows and the boundary instants they state (each party's own); no clock, rank or id is read, and no instant
+//! of one party is compared with another's.
 
-use crate::derived;
 use crate::layers::Concluded;
 use crate::Row;
 use alloc::collections::BTreeSet;
@@ -36,47 +50,67 @@ use alloc::vec::Vec;
 pub enum Word {
     /// `consent:state:granted`.
     Granted,
-    /// `consent:state:revoked`.
+    /// `consent:state:revoked`, or an admitted `withdraws` / `recants` of the party's grant.
     Revoked,
-    /// Any other stance word: read as no consent.
+    /// Any other stance word: not read.
     Other,
 }
 
-/// What a subject's stance rows conclude toward one target.
+/// What a party's rows conclude toward one target.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Stance<T> {
-    /// No grant counts: no row, a concurrent grant and revocation (neither counts), or a stance word not read.
+    /// No grant counts and the party has no revocation: no row, or only words not read. No consent.
     None,
     /// Consent stands, with the scope the counting grants state (their union).
     Granted(BTreeSet<T>),
-    /// The frontier of the stance rows is revocations alone.
+    /// The party's revocation stands: no grant of its own names it and follows it. No consent.
     Revoked,
     /// The target itself has ended (its withdrawal by the subject): no stance is read.
     Ended,
 }
 
-/// The stance of the rows `rows` (concluded stance rows of one subject on one target). `word(r)` is the row's
-/// stance, `scope(r)` the `scope` members of a grant, `picks(r)` the stance a deciding row speaks for, and
-/// `target_ended` whether the target has ended ([`Stance::Ended`]).
-pub fn stance_fold<R: Row, T: Ord + Clone>(
+/// The stance of party `whose` over `rows` (concluded rows of one subject on one target, of every party). `party(r)` is
+/// whose consent a row states, `word(r)` its stance, `at(r)` its own `asserted_at` (`None` where it states none),
+/// `scope(r)` the `scope` members of a grant, and `target_ended` whether the target has ended ([`Stance::Ended`]).
+#[allow(clippy::too_many_arguments)]
+pub fn stance_fold<R: Row, P: PartialEq, T: Ord + Clone, I: Ord + Copy>(
     c: &Concluded<'_, R>,
     rows: &[usize],
+    whose: &P,
+    party: impl Fn(&R) -> P,
     word: impl Fn(&R) -> Word,
+    at: impl Fn(&R) -> Option<I>,
     scope: impl Fn(&R) -> BTreeSet<T>,
-    picks: impl Fn(&R) -> Option<R::Id>,
     target_ended: bool,
 ) -> Stance<T> {
     if target_ended {
         return Stance::Ended;
     }
-    let held: Vec<usize> = rows.iter().copied().filter(|&i| c.concluded(i)).collect();
-    let spoken = derived::slot_spoken(c, &held, picks, |r| (word(r), scope(r)));
-    let words: BTreeSet<Word> = spoken.iter().map(|(_, (w, _))| *w).collect();
-    match words.iter().next() {
-        Some(Word::Granted) if words.len() == 1 => {
-            Stance::Granted(spoken.iter().flat_map(|(_, (_, s))| s.iter().cloned()).collect())
-        }
-        Some(Word::Revoked) if words.len() == 1 => Stance::Revoked,
-        _ => Stance::None,
+    let mine: Vec<usize> = rows.iter().copied().filter(|&i| c.concluded(i) && party(c.g.row(i)) == *whose).collect();
+    let grants: Vec<usize> = mine.iter().copied().filter(|&i| word(c.g.row(i)) == Word::Granted).collect();
+    let revs: Vec<usize> = mine.iter().copied().filter(|&i| word(c.g.row(i)) == Word::Revoked).collect();
+    let counting: Vec<usize> = if revs.is_empty() {
+        grants
+    } else {
+        let unbounded = revs.iter().any(|&v| at(c.g.row(v)).is_none());
+        let bound: Option<I> = if unbounded { None } else { revs.iter().filter_map(|&v| at(c.g.row(v))).max() };
+        let latest: Vec<usize> =
+            revs.iter().copied().filter(|&v| at(c.g.row(v)).is_none() || at(c.g.row(v)) == bound).collect();
+        grants
+            .into_iter()
+            .filter(|&g| {
+                let follows = latest.iter().any(|&v| c.g.in_past(v, g));
+                let after = match (bound, at(c.g.row(g))) {
+                    (None, _) => true,
+                    (Some(b), Some(t)) => t > b,
+                    (Some(_), None) => false,
+                };
+                follows && after
+            })
+            .collect()
+    };
+    if counting.is_empty() {
+        return if revs.is_empty() { Stance::None } else { Stance::Revoked };
     }
+    Stance::Granted(c.g.frontier(&counting).into_iter().flat_map(|i| scope(c.g.row(i))).collect())
 }

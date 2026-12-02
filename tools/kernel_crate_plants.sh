@@ -1431,8 +1431,10 @@ plant "config: another slot's claim is read" src/config.rs '.filter(|((_, k), _)
 plant "config: a signer that says two things speaks" src/config.rs 'Claim::Ended(_) | Claim::Split(_) => None,' 'Claim::Ended(_) => None, Claim::Split(v) => Some(v[0]),'
 plant "config: a later row naming both decides nothing" src/config.rs 'let spoken = derived::slot_spoken(c, &cands, picks, &value);' 'let spoken: Vec<(usize, V)> = cands.iter().map(|&i| (i, value(c.g.row(i)))).collect(); let _ = picks;'
 plant "claims_withdrawn: an admitted foreign withdrawal stays a claim of its own signer" src/derived.rs '        if let (Some(k), false) = (key(w), names_own) {' '        if let (Some(k), true) = (key(w), false && names_own) {'
-plant "consent_state: a revoked beats a concurrent granted" src/consent_state.rs 'Some(Word::Revoked) if words.len() == 1 => Stance::Revoked,' '_ if words.contains(&Word::Revoked) => Stance::Revoked,'
-plant "consent_state: a granted counts beside a concurrent revoked" src/consent_state.rs 'Some(Word::Granted) if words.len() == 1 => {' '_ if words.contains(&Word::Granted) => {'
+plant "consent_state: another party's rows are read in this party's fold" src/consent_state.rs '    let mine: Vec<usize> = rows.iter().copied().filter(|&i| c.concluded(i) && party(c.g.row(i)) == *whose).collect();' '    let mine: Vec<usize> = rows.iter().copied().filter(|&i| c.concluded(i) && (party(c.g.row(i)) == *whose || true)).collect();'
+plant "consent_state: a regrant that names no revocation counts" src/consent_state.rs '                follows && after' '                after'
+plant "consent_state: a grant at the boundary counts" src/consent_state.rs '                    (Some(b), Some(t)) => t > b,' '                    (Some(b), Some(t)) => t >= b,'
+plant "consent_state: a regrant naming any revocation, not the latest, counts" src/consent_state.rs 'revs.iter().copied().filter(|&v| at(c.g.row(v)).is_none() || at(c.g.row(v)) == bound).collect();' 'revs.iter().copied().filter(|&v| at(c.g.row(v)).is_none() || at(c.g.row(v)) == bound || true).collect();'
 plant "consent_state: the target's end is unread" src/consent_state.rs '    if target_ended {' '    if false {'
 plant "signers: self unread" src/signers.rs 'Who::SelfKey => subject.is_none_or(|s| s == signer),' 'Who::SelfKey => false,'
 plant "signers: owner_of_subject unread" src/signers.rs 'Who::OwnerOfSubject => owner_of_subject == Some(signer),' 'Who::OwnerOfSubject => false,'
@@ -1569,6 +1571,21 @@ plant "k06-fix-s F9: a deciding row of another group decides a contested pair" s
 ' '                        && (g.row(m).obj() == o || true)
 '
 plant "k06-fix-s F9: a contested deciding row decides" src/seat.rs '                        && !contested.contains(&m)' '                        && (!contested.contains(&m) || true)'
+
+# 0.6.10 A1: the leaves of a room's MLS group
+plant "mls: a node key is a leaf" src/mls.rs '        if !persons.contains(m) || nodes.contains(m) || nodes.contains(d) {' '        if !persons.contains(m) {'
+plant "mls: a member not seated at the head keeps its leaves" src/mls.rs '        if !persons.contains(m) || nodes.contains(m) || nodes.contains(d) {' '        if nodes.contains(m) || nodes.contains(d) {'
+plant "mls: a lapsed vouch is a leaf" src/mls.rs '        if !covers_at(Some(from), Some(until), &t) {' '        if false && !covers_at(Some(from), Some(until), &t) {'
+plant "mls: a vouch under a key that is not the member's counts" src/mls.rs '        if !keys.entry(m.clone()).or_insert_with(|| seat::person_keys(c, law, spec, m)).contains(d) {' '        if false && !keys.entry(m.clone()).or_insert_with(|| seat::person_keys(c, law, spec, m)).contains(d) {'
+plant "mls: a withdrawn vouch stays live" src/mls.rs '        if key_end::revoked_at(c, d, Some(t)) || withdrawn(c, v, who) {' '        if key_end::revoked_at(c, d, Some(t)) {'
+plant "mls: a superseded vouch stays live" src/mls.rs '        if vouches.iter().any(|&w| w != v && c.g.row(w).signer() == d && c.g.in_past(v, w)) {' '        if false && vouches.iter().any(|&w| w != v && c.g.row(w).signer() == d && c.g.in_past(v, w)) {'
+plant "mls: a vouch live in the room is read where no member is seated" src/mls.rs '    let roster = seat::live_roster(c, law, spec, room);' '    let roster = seat::live_roster(c, law, spec, room).into_iter().chain(c.cs().iter().map(|&i| c.g.row(i).signer().clone())).collect();'
+plant "mls: delta reports no removal" src/mls.rs 'removes: a.difference(&b).cloned().collect() })' 'removes: BTreeSet::new() })'
+
+# 0.6.10 A3: an owner's config row names its owner-binding as its head
+plant "config: an owner's row naming no owner-binding as its head counts" src/config.rs '    !bound.is_empty() && !head.iter().any(|h| bound.contains(h))' '    !bound.is_empty() && !head.iter().any(|h| bound.contains(h)) && false'
+plant "config: a withdrawal is read for a head" src/config.rs '            ends(r) || slot_key(r).is_none() || !names_no_head(r, &subjects(r), head(r), &binding)' '            slot_key(r).is_none() || !names_no_head(r, &subjects(r), head(r), &binding)'
+plant "config: an owner's row naming only another row than its bindings is read as headed" src/config.rs '    !bound.is_empty() && !head.iter().any(|h| bound.contains(h))' '    !bound.is_empty() && head.is_empty()'
 
 if [ "$n" -eq 1 ]; then
   echo "ciris-kernel plants: $caught of $total caught"

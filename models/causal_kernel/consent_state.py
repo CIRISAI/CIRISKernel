@@ -1,31 +1,48 @@
 """
-consent_state.py: a subject's stance toward a target (CC 3.3.1, `consent:state:{stance}`); the Rust twin is
-`consent_state::stance_fold`.
+consent_state.py: a party's stance toward a target (CC 3.3.1, `consent:state:{stance}`; `consent:community_trust`'s fold);
+the Rust twin is `consent_state::stance_fold`. The boundary fold, CC 3.3.1 as the Constitution corrected it on
+2026-12-01 (it replaces the 0.6.9 fold by causal-past frontier, which was wrong).
 
-`consent:scope:{kind}` is not a row: it is the `scope` member of a `consent:state:granted` row. Rows: {id, names, stance
-("granted" | "revoked" | other), scope (a set), picks}, the concluded stance rows of one subject on one target.
+    Each party's consent is its own, and each party's rows are folded apart from every other party's. A `withdraws` /
+    `recants` is a boundary, not a deletion: a party's latest admitted revocation's `asserted_at` is that party's `R`. That
+    party's own grants with `asserted_at <= R` are out of the fold, whichever row the revocation named, so revoking the
+    newest grant never resurrects an older one. A party's revocation ends that party's consent, and only that party's own
+    later grant, naming the revocation it follows, undoes it. A grant by another party does not restore it. ... no grant
+    means no consent. `consent:state:*` rows on one subject use the same boundary fold.
 
-    winners by causal past   only the frontier (no other stance row in its past) speaks; a row with a pick speaks the picked
-                             row's stance and scope. "revoked overrides prior granted" is the causal case.
-    concurrent kinds         a granted and a revoked on the frontier: neither counts (rule 2), so no grant counts: "none"
-                             (restrictive with no "most restrictive wins")
-    concurrent grants        both count: "granted" with the union of their scopes
-    a later row naming both  has both in its past, so it is the frontier (rule 3)
-    the target's own end     `target_ended`: the subject's withdrawal of the target ends the target itself (CC 2.4.1.1 rule 2):
-                             "ended", whatever the stances say
-    other stance words       no consent: "none"
-The answer: "none", "granted s1,s2", "revoked", "ended".
+Rows: {id, names, party (the signer: whose consent it is), stance ("granted" | "revoked" | other), at (its `asserted_at`,
+None where it states none), scope (a set)}, the concluded rows of one subject (one target); a row's stance "revoked" is a
+`consent:state:revoked` row or an admitted `withdraws` / `recants` of one of the party's grants (the caller presents it so).
+`consent:scope:{kind}` is admitted and read by nothing (CC 3.3.1: descriptive, it confers nothing): not a row of this fold.
+
+For the party `whose`:
+    revocations   the party's rows stating "revoked"; R is the greatest `at` among them; the latest are those at R (a
+                  revocation stating no instant is a latest one and leaves R unbounded: fail closed)
+    a grant       counts when the party has no revocation, or when it names a latest revocation, directly or through
+                  the chain of rows it extends (the revocation is in its causal past: "naming the revocation it
+                  follows"), and its own `at` is after R (a grant at or before R is out; one stating no instant, with R
+                  stated, is out)
+    several       the counting grants' frontier by causal past speaks (a grant with another counting grant in its past is
+                  replaced, CC 3.5.1; concurrent grants both count), their scopes uniting
+    answer        "granted s1,s2" | "revoked" (the party revoked and no grant counts) | "none" (no grant, no revocation)
+                  | "ended" (the target itself has ended: CC 2.4.1.1 rule 2, whatever the stances say)
+    other words   a row of another stance word is not read; another party's rows are not read
 
 Planted breaks (MUT), each must change a case of check_consent_state.py:
-    restrictive_rank      a revoked on the frontier wins over a concurrent granted (a rank on stances)
-    concurrent_counts     a granted on the frontier counts beside a concurrent revoked
-    target_withdraw_unread  the target's end is not read: the stances speak as if it stood
+    boundary_unread          only a grant in a revocation's causal past is out (the boundary by `at` unread): the older
+                             grant a revocation did not name is resurrected
+    boundary_open            a grant stated at R counts (the boundary is `<`, not `<=`)
+    unnamed_regrant_counts   a later grant that names no revocation counts
+    latest_unread            a grant naming any revocation of the party, not the latest, counts
+    other_party_restores     another party's grant counts in this party's fold
+    other_party_revokes      another party's revocation ends this party's grants
+    target_withdraw_unread   the target's end is not read: the stances speak as if it stood
 """
 MUT = set()
 
 
-def row(id, stance, names=(), scope=(), picks=None):
-    return {"id": id, "stance": stance, "names": tuple(names), "scope": tuple(scope), "picks": picks}
+def row(id, party, stance, at=None, names=(), scope=()):
+    return {"id": id, "party": party, "stance": stance, "at": at, "names": tuple(names), "scope": tuple(scope)}
 
 
 def _past(rows):
@@ -42,21 +59,36 @@ def _past(rows):
     return {r["id"]: up(r["id"]) for r in rows}
 
 
-def stance_fold(rows, target_ended=False):
+def stance_fold(rows, whose, target_ended=False):
     if target_ended and "target_withdraw_unread" not in MUT:
         return "ended"
     anc = _past(rows)
-    by = {r["id"]: r for r in rows}
-    ok = [r["id"] for r in rows if r["picks"] is None or r["picks"] in anc[r["id"]]]
-    front = [i for i in ok if not any(i in anc[j] for j in ok if j != i)]
-    spoken = [by[by[i]["picks"]] if by[i]["picks"] is not None else by[i] for i in front]
-    words = {r["stance"] if r["stance"] in ("granted", "revoked") else "other" for r in spoken}
-    if "restrictive_rank" in MUT and "revoked" in words:
-        words = {"revoked"}
-    if "concurrent_counts" in MUT and "granted" in words:
-        words = {"granted"}
-    if words == {"granted"}:
-        return "granted " + ",".join(sorted({s for r in spoken if r["stance"] == "granted" for s in r["scope"]}))
-    if words == {"revoked"}:
-        return "revoked"
-    return "none"
+    revs = [r for r in rows if r["stance"] == "revoked" and (r["party"] == whose or "other_party_revokes" in MUT)]
+    grants = [r for r in rows if r["stance"] == "granted" and (r["party"] == whose or "other_party_restores" in MUT)]
+    if not revs:
+        counting = grants
+    else:
+        ats = [r["at"] for r in revs]
+        bound = None if any(a is None for a in ats) else max(ats)
+        latest = {r["id"] for r in revs if r["at"] is None or r["at"] == bound}
+        if "latest_unread" in MUT:
+            latest = {r["id"] for r in revs}
+        counting = []
+        for g in grants:
+            if "boundary_unread" in MUT:         # only a grant in a revocation's causal past is out
+                if not any(g["id"] in anc[v["id"]] for v in revs):
+                    counting.append(g)
+                continue
+            if bound is None:
+                after = True
+            elif g["at"] is None:
+                after = False
+            else:
+                after = g["at"] >= bound if "boundary_open" in MUT else g["at"] > bound
+            named = bool(anc[g["id"]] & latest) or "unnamed_regrant_counts" in MUT
+            if after and named:
+                counting.append(g)
+    if not counting:
+        return "revoked" if revs else "none"
+    front = [g for g in counting if not any(g["id"] in anc[h["id"]] for h in counting if h is not g)]
+    return "granted " + ",".join(sorted({s for g in front for s in g["scope"]}))

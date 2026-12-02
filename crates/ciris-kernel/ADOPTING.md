@@ -1632,7 +1632,7 @@ ids]))`. A store reads nothing through the reference while it is `Rivals`; a ref
 
 - **A config key is a slot** (`config::config_value`, CC 2.7.7 as ruled 2026-12-01: "A config key is a slot: one node,
   one leaf."). One call over the rows you hold (claims and withdrawals; other slots' rows may be in the list):
-  `config_value(&c, &rows, &slot, slot_key, ends, is_withdrawal, subjects, &parties, picks, value, can_remove)`. It
+  `config_value(&c, &rows, &slot, slot_key, ends, is_withdrawal, subjects, &parties, picks, value, can_remove, head, binding)`. It
   answers `ConfigValue::{Value(v), Contested, None}`; persist's `Undecided` is `Contested`. It is `claims_withdrawn`
   (each signer's one claim; the node's withdrawal of its owner's row) then `derived::slot` rules 2 and 3 (concurrent
   claims are both or neither; a row naming both decides; `picks` is a deciding row's choice, `derived::slot_spoken`
@@ -1642,16 +1642,32 @@ ids]))`. A store reads nothing through the reference while it is `Rivals`; a ref
   a contest with the node's; two nodes, or two voices that remove each other, stay contested, so no signer is ranked.
   `slot_key(row)` is the (node, config key) a claim or a withdrawal speaks to; give a withdrawal of another's row the
   key too, as `claims_withdrawn` asks. A withdrawal by the node that names its owner's row ends the owner's claim only;
-  it is no claim of the node's own, so the node's value row stands beside it.
-- **A consent stance** (`consent_state::stance_fold`, CC 3.3.1). `consent:scope:{kind}` is not a row: it is the `scope`
-  member of a `consent:state:granted` row, so there is nothing to fold for it. Call `stance_fold(&c, &rows, word,
-  scope, picks, target_ended)` over the concluded `consent:state:*` rows of one subject on one target. `Stance::
-  {Granted(scopes), Revoked, None, Ended}`. Winners are by causal past (a revoke with the grant in its past is
-  `Revoked`; a later grant is `Granted` again); a concurrent grant and revoke: neither counts, so `None`, which is no
-  consent (restrictive, with no "most restrictive wins" rule); concurrent grants both count and their scopes unite; a
-  later row naming both decides. `target_ended` is your reading that the subject withdrew the target
-  (`withdraws::admits`, CC 2.4.1.1 rule 2): the answer is `Ended`, apart from any revocation. A stance word other than
-  `granted` and `revoked` is `Word::Other` and counts as no consent.
+  it is no claim of the node's own, so the node's value row stands beside it. **An owner's row names its head** (0.6.10,
+  CC 2.4.1.1 "An act names its head"; CC 3.4.5): `head(row)` is the row's `refs.head`, and `binding(owner, node)` the
+  owner's live owner-binding rows of the node (`seat::live_binding`, filtered to the owner; empty where the key is not
+  the node's owner). A claim row whose signer is not among its subjects, owns a subject node and names none of those
+  binding rows is refused `config::ACT_NAMES_NO_HEAD` (`act_names_no_head`): it concludes nothing, is no claim and
+  contests nothing (`config::names_no_head` is the same test for a door). A node's own row names no head; a withdrawal
+  is not read for one; any one of the owner's several live binding rows is the head.
+- **A consent stance** (`consent_state::stance_fold`, CC 3.3.1; 0.6.10 replaces the 0.6.9 fold, which was wrong). The
+  per-party BOUNDARY fold, as the Constitution corrected it on 2026-12-01: "Each party's consent is its own, and each
+  party's rows are folded apart from every other party's." Call `stance_fold(&c, &rows, &whose, party, word, at, scope,
+  target_ended)` over the concluded `consent:state:*` rows of one subject on one target, once per party. `Stance::
+  {Granted(scopes), Revoked, None, Ended}`. A `withdraws` / `recants` is a boundary, not a deletion: present it as
+  `Word::Revoked` (it is the same as a `revoked` row, once `withdraws::admits` admits it) and the party's latest
+  revocation's `at` (its `asserted_at`) is that party's `R`. The party's own grants at or before `R` are out whatever the
+  revocation named, so revoking the newest grant never resurrects an older one; only the party's own later grant that
+  names the revocation it follows (directly or through the rows it extends: the revocation is in its causal past) and
+  is stated after `R` undoes it. A grant that names no revocation, a grant by another party, or a grant stating no
+  instant (with `R` stated) does not. There is no "both or neither" and no deciding row; between the counting grants
+  the frontier by causal past speaks and concurrent grants unite their scopes. `Revoked` is a party that revoked and has
+  no counting grant; `None` is no row or no grant. `target_ended` is your reading that the subject withdrew the target
+  (`withdraws::admits`, CC 2.4.1.1 rule 2): `Ended`, apart from any revocation. `consent:scope:{kind}` is the `scope`
+  member of a `consent:state:granted` row; a `consent:scope:{kind}` row of its own is admitted and read by nothing
+  (CC 3.3.1: descriptive, it confers nothing). `consent:community_trust` uses the same per-party fold: group its rows by
+  `attested_key_id`, call it for each party (the node, its owner, the agent key), and read the conjunction CC 3.3.1
+  states (capture runs only while every party a grant binds has a live consent); that grouping and conjunction are not
+  built here. The `at` of one party is never compared with another's.
 - **Who may sign a row of a family** (`signers::may_sign(family, signer, subject, owner_of_subject, &facts)`, persist K9).
   The family model's `signer_rule` column is now generated into the crate (`signers::SIGNER_RULE`, from
   `tools/family_placement.py`, in `signers_table.rs`; the placement table `audience_table.rs` is unchanged). The model
@@ -1662,3 +1678,47 @@ ids]))`. A store reads nothing through the reference while it is `Rivals`; a ref
   facts by the `SignerFacts` trait (the seat, roster, steward, registration and live delegation are your readings over
   your concluded rows). A cell that is prose, a gap, or uses any other word is `Answer::Undecided(pattern)`, never
   admitted: 33 of the 189 cells are undecided at this pin, and a family no pattern matches is `Refused(FamilyUnknown)`.
+
+### The leaves of a room's MLS group (Server, persist M-c and M-d; `mls`, 0.6.10)
+
+MLS keys only addressing and live call media (CC 5.1, CC 5.4.4). A leaf is a seated member's DEVICE key, never a node
+key; its door is the `mls:leaf_vouch` check. The crate answers three questions over the concluded rows, and computes no
+group id: the chat group's id is `SHA-256` over the deterministic encoding of `["CEG-mls-group/2", room]` and a call
+group's of `["CEG-mls-call-group/2", room, call]` (CC 2.6.1.11); the crate has no crypto, so you compute them and a door
+recomputes from a group id that the group is of the room the vouch names.
+
+- **Present the vouch** by `mls::LeafVouchRow` (beside `SeatRow` and `KeyEndRow`; every default fails closed):
+  `is_leaf_vouch`, `vouch_member` (the row's `author`: the person, the agent, or in a private room the voice; the
+  device key is the row's signer), `vouch_room` (the room the presented entry discloses, as an `Obj`; the entry's blinded
+  `leaf_key` and `suite` are the door's, read from the presentation, not here), `vouch_from`, `vouch_until` (in
+  `KeyEndRow::T`; the text requires an end, and a vouch stating none is not live), and on a `withdraws` of a vouch,
+  `vouch_withdraws` (the vouch it names). Give each `Parties` as for any withdrawal (`who`): the vouch's signer withdraws
+  under rule 1 and its member (its subject) under rule 2.
+- **`mls::leaf_vouch_live(&c, &law, &spec, &who, &room, &device, &t) -> BTreeSet<Id>`**: the live vouches of `device`
+  for `room` at the instant `t` you read, over the whole concluded set: concluded, for that room, `valid_from <= t <
+  valid_until`, its member seated in the room (`seat::live_roster`, by person), the device one of the member's live
+  keys (`seat::person_keys`: a vouch under a key that is not the member's is `leaf_vouch_not_by_member`), the device key
+  not revoked (`key_end::revoked_at`), not withdrawn (`withdraws::admits`) and not superseded (a vouch of the same
+  device for the room that has it in its causal past replaces it, and a newer vouch that is itself withdrawn or lapsed
+  still replaces it, so a withdrawn renewal leaves no leaf). Two concurrent vouches of one device are BOTH live: both ids
+  are returned and none is picked (the answer is a set, not one id). Empty is no live vouch.
+- **`mls::members_at(&c, &law, &spec, &who, &room, &head) -> Result<BTreeSet<Key>, Wait<Id>>`**: the leaves at a roster
+  head: the device keys with a live vouch whose member is seated there. `head` is the row that names the roster head, as
+  `seat::members_at_row` reads it (the Commit or Add row). Everything is read in that row's concluded past, so a vouch,
+  a withdrawal or a revocation not in it is not read: the row you present must name the vouch it relies on. The instant
+  is that row's own `asserted_at` (`Dated`; no clock), and a row stating none has no leaf. A person with three vouched
+  devices has three leaves (the person's own key has none unless it is a vouched device); a key holding a `node` seat
+  over the room is never a leaf, as member or as device. The keys returned are the DEVICE keys (the vouch's signer), not
+  the vouched MLS leaf keys; map a device to its leaf key through its live vouch.
+- **`mls::delta(&c, &law, &spec, &who, &room, from: Option<&Id>, &to) -> Result<Delta { adds, removes }, Wait<Id>>`**:
+  the leaves added and removed between two heads (`from` `None` is the empty group; `to` is read first for a `Wait`). A
+  removal is a seat that ended or a resignation, a device key revoked, a vouch that lapsed or was withdrawn. A Commit
+  stands only where it realises every removal concluded in its roster head's past (the Constitution's ruling of
+  2026-12-01; the text is owed), so a node refuses the call key and the addressing key under an epoch while `delta`
+  from that epoch's head to the current head holds a removal.
+- **What persist gathers** for each reading: the concluded seat-lane rows for the room (its founding record, offers,
+  acceptances, withdrawals and removals; the members' self rosters and their key records and revocations, as for
+  `seat::members_at_row`); every `mls:leaf_vouch` row for the room and every `withdraws` of one (not only the live ones:
+  a superseding or withdrawn vouch is read); the key-lane revocations of the device keys; and the head rows. The
+  reading of a device's revocation is `seat::person_keys`', which reads no instant (a key-lane revocation whose
+  `revoked_after` is later than `t` already leaves no leaf), and `key_end::revoked_at` at `t`.
