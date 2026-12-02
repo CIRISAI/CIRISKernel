@@ -42,6 +42,8 @@ CASES = [
     ("a deciding row speaks the claim it picks", [O1, N1, R("d", "O", "config", K, ("o1", "n1"), SUB, "x", "n1")], WO, "value b"),
     ("a pick not in the row's past: the row is no claim, and the owner says two things", [O1, N1, R("d", "O", "config", K, (), SUB, "x", "n1")], WO, "value b"),
     ("the node withdraws its owner's row", [O1, R("w", "N", "withdraws", K, ("o1",))], WR, "none"),
+    ("the node's value row concurrent with its withdrawal of the owner's row keeps its claim",
+     [O1, N1, R("w", "N", "withdraws", K, ("o1",))], WR, "value b"),
     ("the owner's next row after the withdrawal stands", [O1, R("w", "N", "withdraws", K, ("o1",)),
                                                           R("o2", "O", "config", K, ("w",), SUB, "f")], WR, "value f"),
     ("a stranger's withdrawal ends nothing", [O1, R("w", "X", "withdraws", K, ("o1",))], WR, "value a"),

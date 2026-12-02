@@ -1620,10 +1620,8 @@ ids]))`. A store reads nothing through the reference while it is `Rivals`; a ref
   owner reading (the owner of a node removes that node; the node cannot remove the owner). The owner's row then settles
   a contest with the node's; two nodes, or two voices that remove each other, stay contested, so no signer is ranked.
   `slot_key(row)` is the (node, config key) a claim or a withdrawal speaks to; give a withdrawal of another's row the
-  key too, as `claims_withdrawn` asks. A withdrawal by the node that names its owner's row ends the owner's claim and,
-  as `claims_withdrawn` reads a signer's rows, it is also a row of the node's own group: a node that withdraws its
-  owner's row and states its own value in rows that do not name each other says two things, so name the value row in
-  the withdrawal's `names` (or state it after).
+  key too, as `claims_withdrawn` asks. A withdrawal by the node that names its owner's row ends the owner's claim only;
+  it is no claim of the node's own, so the node's value row stands beside it.
 - **A consent stance** (`consent_state::stance_fold`, CC 3.3.1). `consent:scope:{kind}` is not a row: it is the `scope`
   member of a `consent:state:granted` row, so there is nothing to fold for it. Call `stance_fold(&c, &rows, word,
   scope, picks, target_ended)` over the concluded `consent:state:*` rows of one subject on one target. `Stance::

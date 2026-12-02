@@ -15,6 +15,11 @@ Planted breaks (MUT), each must change a case of check_claims.py:
     any_signer         any other signer's withdrawal that names the claim ends it
     recant_foreign     another signer's `recants` ends a claim as its withdrawal does
     names_unread       a withdrawal of another signer ends every claim of the group's key, named or not
+    foreign_withdraw_is_claim  an admitted withdrawal of another's claim also stays a claim in its own signer's group
+                       (the reading before 0.6.9b: a node's value row concurrent with it was "two things")
+
+An admitted withdrawal of another signer's claim ends that claim and is no claim of its own signer's: it leaves its own
+signer's group for the key, unless it also names a row of that group.
 """
 import os
 import sys
@@ -54,6 +59,7 @@ def claims(rows, W=None, withdrawn=False):
     for r in rows:
         if r["key"] is not None:
             groups.setdefault((r["signer"], r["key"]), []).append(r["id"])
+    foreign = set()
     if withdrawn and "subject_unread" not in MUT:
         for w in rows:
             ends = w["kind"] == "withdraws" or ("recant_foreign" in MUT and w["kind"] == "recants")
@@ -67,6 +73,16 @@ def claims(rows, W=None, withdrawn=False):
                 ok = "any_signer" in MUT or WD.admits(WD.row(w["id"], w["signer"]), WD.row(t["id"], t["signer"], t["subjects"]), W or {})[0] == "admitted"
                 if ok and w["id"] not in groups.setdefault((t["signer"], t["key"]), []):
                     groups[(t["signer"], t["key"])].append(w["id"])
+                if ok:
+                    foreign.add(w["id"])
+        for wid in sorted(foreign):
+            w = by[wid]
+            own_named = any(r["signer"] == w["signer"] and r["id"] != wid and r["key"] is not None and r["id"] in w["names"] for r in rows)
+            g = groups.get((w["signer"], w["key"]))
+            if "foreign_withdraw_is_claim" not in MUT and w["key"] is not None and not own_named and g is not None:
+                g.remove(wid)
+                if not g:
+                    del groups[(w["signer"], w["key"])]
     out = {}
     for k, g in sorted(groups.items()):
         heads = sorted(i for i in g if not any(i in anc[j] for j in g if j != i))

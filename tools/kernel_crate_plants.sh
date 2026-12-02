@@ -1430,6 +1430,7 @@ plant "config: rule 5 reads the removal backwards" src/config.rs 'can_remove(c.g
 plant "config: another slot's claim is read" src/config.rs '.filter(|((_, k), _)| k == want)' '.filter(|((_, _), _)| true)'
 plant "config: a signer that says two things speaks" src/config.rs 'Claim::Ended(_) | Claim::Split(_) => None,' 'Claim::Ended(_) => None, Claim::Split(v) => Some(v[0]),'
 plant "config: a later row naming both decides nothing" src/config.rs 'let spoken = derived::slot_spoken(c, &cands, picks, &value);' 'let spoken: Vec<(usize, V)> = cands.iter().map(|&i| (i, value(c.g.row(i)))).collect(); let _ = picks;'
+plant "claims_withdrawn: an admitted foreign withdrawal stays a claim of its own signer" src/derived.rs '        if let (Some(k), false) = (key(w), names_own) {' '        if let (Some(k), true) = (key(w), false && names_own) {'
 plant "consent_state: a revoked beats a concurrent granted" src/consent_state.rs 'Some(Word::Revoked) if words.len() == 1 => Stance::Revoked,' '_ if words.contains(&Word::Revoked) => Stance::Revoked,'
 plant "consent_state: a granted counts beside a concurrent revoked" src/consent_state.rs 'Some(Word::Granted) if words.len() == 1 => {' '_ if words.contains(&Word::Granted) => {'
 plant "consent_state: the target's end is unread" src/consent_state.rs '    if target_ended {' '    if false {'
