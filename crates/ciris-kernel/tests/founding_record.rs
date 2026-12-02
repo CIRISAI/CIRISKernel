@@ -238,5 +238,7 @@ fn concluded_by_the_key_rule_alone_a_failed_add_seats_its_device() {
     assert_eq!(x.keys, set(&["G", "D"]), "the proposal has not landed, so E is seated nowhere");
     let (y, concl) = read(&extra, "at", &[], true);
     assert_eq!(concl.iter().find(|(i, _)| i == "ae").map(|x| x.1), Some(true), "{concl:?}");
-    assert_eq!(y.keys, set(&["G", "D", "E"]));
+    // under the key rule alone the add still concludes, and since 0.6.12 the seats are gated on the quorum reading too
+    // (`Seats` marks an unlanded self-roster change stale), so a failed add seats its device under neither rule
+    assert_eq!(y.keys, set(&["G", "D"]));
 }
