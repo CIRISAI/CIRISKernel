@@ -270,7 +270,7 @@ where
 /// vouches ... The vouch is the leaf's door, checked by whoever reads the tree"; a vouch cannot be a cited row, since
 /// "A row that vouches for several rooms is placed at `self`, and each room sees only its presentation", so a room's
 /// node would wait for ever on a row it is never served. A vouch counts where it is held, live for the room at the
-/// Commit's own `asserted_at` (the rule [`live_in`] applies: term, the member's own device, not revoked, not withdrawn,
+/// Commit's own `asserted_at` (the rule `live_in` applies: term, the member's own device, not revoked, not withdrawn,
 /// not superseded) and its member is seated at the head. The seat side (who is seated, the removals concluded, the
 /// device revocations) stays read in the head's past, as [`members_at`]. Never a node key. Monotone in the held rows as
 /// [`members_at`] is, inputs only. `Err(Wait(x))` as [`members_at`]. The reference is `mls.members_for_commit`.

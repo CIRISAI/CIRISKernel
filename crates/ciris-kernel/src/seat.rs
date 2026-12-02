@@ -179,7 +179,7 @@ pub enum SeatKind {
     /// [`Row::names`]), [`SeatRow::says`] the state (`assent` or `raised`), and [`SeatRow::obj`] the identity key of the
     /// roster it votes in (`Obj::Key`, the answer's `cohort_key_id`). An answer whose object is not the proposal's
     /// roster is not read. The strict majority of the roster approving, the proposer counted, lands the proposal at
-    /// once (an `assent` is a voice of it, through the key view like every voice: [`answer_voices`]); a strict majority
+    /// once (an `assent` is a voice of it, through the key view like every voice: [`answer_keys`]); a strict majority
     /// of the others raising refuses it. A key that answers both ways says nothing.
     Answer,
     /// Anything else.
@@ -7232,8 +7232,8 @@ pub enum Quorum {
 /// added adds assents and raised, never takes a seat of the count away; the one clause that is not monotone is the
 /// text's own, a key that answers both ways says nothing ([`answer_keys`]). A self-roster change concludes as a
 /// proposal ([`seat_rule`]) and seats, cuts and counts as a head only where this says landed: [`Seats`] reads it for
-/// every concluded change of its set, the head rules over the row's own past ([`newer_head_in_past_g`]),
-/// [`members_at`] for the answers of the changes in the heads' past, [`person_at`] and [`rosters_by_key`] through
+/// every concluded change of its set, the head rules over the row's own past (`newer_head_in_past_g`),
+/// [`members_at`] for the answers of the changes in the heads' past, [`person_at`] and `rosters_by_key` through
 /// [`Seats`], and [`person_at`]'s rule 4 for a concurrent eviction. The reference is `seat.quorum_standing`.
 pub fn quorum_standing<R: SeatRow, S: CutSpec<R>>(
     c: &Concluded<'_, R>,

@@ -87,6 +87,12 @@ fn want(j: &J) -> Vec<String> {
 fn placement_of_cases_and_worlds() {
     let fx = fixture("root_placement.json");
     let (mut n, mut bad) = (0, 0);
+    // no rooms, no persons, no member changes: only the stated-nothing reading is asked of `place`
+    let no_room = |_: &String| BTreeSet::<String>::new();
+    let vo = |_: &String| None::<String>;
+    let pk = |_: &String| BTreeSet::<String>::new();
+    let person = PersonsOf { voice: &vo, keys: &pk };
+    let joins = Joins { history: &|_| None, at_head: &|_, _| Ok(BTreeSet::new()) };
     for c in fx.at("cases").arr() {
         let r = row(c.at("family").s(), c.at("stated").opt_s().as_deref(), c.at("genesis").s());
         let got = enc(ciris_kernel::audience::placement_of(&r, r.genesis));

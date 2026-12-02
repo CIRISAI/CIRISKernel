@@ -209,6 +209,7 @@ fn every_family_in_every_scope() {
     for g in fx.at("generated").arr() {
         let room = g.get("room").and_then(|v| v.opt_s());
         let r = ARow {
+            recipient: None,
             id: "x".into(),
             family: g.at("name").s().to_string(),
             scope: g.at("scope").s().to_string(),
@@ -424,6 +425,7 @@ fn history_on_join_words() {
     for h in fx.at("history").arr() {
         let rec = h.get("record").and_then(|v| v.opt_s());
         let r = ARow {
+            recipient: None,
             id: "m".into(),
             family: "chat:general".into(),
             scope: "community".into(),
@@ -581,6 +583,7 @@ fn undecided_path() {
     for c in u.at("cases").arr() {
         let scope = c.at("scope").s().to_string();
         let r = ARow {
+            recipient: None,
             id: "u".into(),
             family: c.at("family").s().to_string(),
             room: if scope == "community" { Some("r1".into()) } else { None },
@@ -685,6 +688,7 @@ fn persons_from_the_seat_model() {
 #[test]
 fn a_missing_head_waits() {
     let row = ARow {
+        recipient: None,
         id: "m".into(),
         family: "chat:message".into(),
         scope: "community".into(),
