@@ -900,6 +900,66 @@ pub fn purge<I: Ord + Clone, K: Ord + Clone, T: Ord + Copy + core::ops::Add<Outp
     (out, tips)
 }
 
+/// What a node may do with one held row beneath its own checkpoint (K29; CC 2.7.10).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Drop<I, K, T> {
+    /// Keep the row whole: it is not beneath the node's own signed checkpoint, or it is an act not final at the
+    /// node's own head (with its receipts and cuts), or another section keeps its bytes.
+    Keep,
+    /// Drop the bytes. The stub keeps the digest, the digests the row names, the fields a rule reads and its
+    /// conclusion (and, for an act, what purge records of its receipts).
+    Stub(alloc::boxed::Box<Entry<I, K, T>>),
+}
+
+/// For every row `store` holds, whether the node signing under `own` may drop its bytes beneath `checkpoint`
+/// (K29, CC 2.7.10: "It MAY then drop the bytes of rows beneath a checkpoint, as this section allows"). A
+/// checkpoint is "a row under its own key that names the held rows no held row names", so the licence is its
+/// past: only a checkpoint signed by `own` licenses a drop ("A checkpoint binds nobody"), and a row above or
+/// concurrent with it is kept. Beneath it the answer is [`purge`]'s: a stub, or whole where the row is an act not
+/// final at the node's own head (with its receipts and cuts: "Any other act is kept whole"), a window still open,
+/// or a row another section keeps (`Entry::duty`; a deletion duty outranks it). `checkpoint` is the caller's
+/// own row (`id`, `signer`, `names`; it need not be in `store`). Inputs only: `now` is purge's, for windows.
+pub fn drops<I: Ord + Clone, K: Ord + Clone, T: Ord + Copy + core::ops::Add<Output = T>>(
+    store: &BTreeMap<I, Entry<I, K, T>>,
+    own: K,
+    now: T,
+    reading: Reading,
+    checkpoint: &Entry<I, K, T>,
+) -> BTreeMap<I, Drop<I, K, T>> {
+    let mut out: BTreeMap<I, Drop<I, K, T>> = store.keys().map(|i| (i.clone(), Drop::Keep)).collect();
+    if checkpoint.signer != own {
+        return out;
+    }
+    let mut beneath: BTreeSet<I> = BTreeSet::new();
+    let mut todo: Vec<I> = checkpoint.names.clone();
+    while let Some(n) = todo.pop() {
+        if n != checkpoint.id && store.contains_key(&n) && beneath.insert(n.clone()) {
+            todo.extend(store[&n].names.iter().cloned());
+        }
+    }
+    let held: BTreeMap<I, Entry<I, K, T>> = store.iter().filter(|(i, _)| **i != checkpoint.id).map(|(i, e)| (i.clone(), e.clone())).collect();
+    let (after, _) = purge(&held, own, now, reading);
+    for i in beneath {
+        if let Some(e) = after.get(&i).filter(|e| e.stub) {
+            out.insert(i, Drop::Stub(alloc::boxed::Box::new(e.clone())));
+        }
+    }
+    out
+}
+
+/// One row's answer of [`drops`] (it reads the whole store each call; ask [`drops`] for many rows). A row the
+/// store does not hold is kept.
+pub fn may_drop<I: Ord + Clone, K: Ord + Clone, T: Ord + Copy + core::ops::Add<Output = T>>(
+    store: &BTreeMap<I, Entry<I, K, T>>,
+    own: K,
+    now: T,
+    reading: Reading,
+    checkpoint: &Entry<I, K, T>,
+    row: &I,
+) -> Drop<I, K, T> {
+    drops(store, own, now, reading, checkpoint).remove(row).unwrap_or(Drop::Keep)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

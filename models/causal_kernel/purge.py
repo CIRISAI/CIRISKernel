@@ -505,3 +505,44 @@ def measure(store):
     whole = sum(1 for i, s in store.items() if i != "ck" and not s.get("stub"))
     stubs = sum(1 for i, s in store.items() if i != "ck" and s.get("stub"))
     return whole, stubs
+
+
+# ---- K29: what a store may drop beneath its OWN checkpoint ----------------------------------------------------------
+# CC 2.7.10: "It MAY then drop the bytes of rows beneath a checkpoint, as this section allows." The checkpoint is "a
+# row under its own key that names the held rows no held row names": a node's drop licence is its own checkpoint's
+# past. "A checkpoint binds nobody": another node's checkpoint licenses nothing here. "Any other act is kept whole,
+# with its receipts and every cut of it": purge() above already keeps an act not final at the node's own head whole;
+# may_drop adds only the gate (beneath the node's own checkpoint) and the per-row answer.
+MAY_DROP_PLANTS = ("others_checkpoint_drops", "concurrent_drops", "unfinal_dropped", "stub_drops_names", "kept_set_unread")
+STUB_KEEPS = ("names", "kind", "signer", "head", "of")   # with the digest, the rule fields and the conclusion
+
+
+def may_drop(store, own, now, ck_id, reading="broad", plant=None):
+    """For every held row, 'keep' or ('stub', what the stub keeps): the answer of a node signing under `own`, holding
+    `store` (which holds its checkpoint row `ck_id`, kind 'checkpoint'). Inputs only: no clock beyond `now`, which
+    purge reads for windows."""
+    ck = store.get(ck_id)
+    out = {i: "keep" for i in store}
+    if ck is None or ck["kind"] != "checkpoint":
+        return out
+    if ck["signer"] != own and plant != "others_checkpoint_drops":
+        return out
+    if plant == "concurrent_drops":
+        beneath = set(store) - {ck_id}
+    else:
+        beneath, todo = set(), list(ck["names"])
+        while todo:
+            n = todo.pop()
+            if n in store and n not in beneath and n != ck_id:
+                beneath.add(n); todo.extend(store[n]["names"])
+    p = {"unfinal_dropped": "drop_unsettled", "kept_set_unread": "drop_duty"}.get(plant)
+    P = purge({i: r for i, r in store.items() if i != ck_id}, own, now, reading, p)
+    for i in beneath:
+        s = P[i]
+        if s.get("stub"):
+            kept = {k: s[k] for k in STUB_KEEPS if k in s}
+            if plant == "stub_drops_names":
+                kept.pop("names", None)
+            kept["concl"] = s["concl"]
+            out[i] = ("stub", kept)
+    return out
