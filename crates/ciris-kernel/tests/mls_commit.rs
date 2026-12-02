@@ -174,15 +174,8 @@ fn a_key_package_is_spent_by_a_standing_commit() {
         let package = case.at("package").s().to_string();
         let got = with_who(|who| key_package_spent_by(c, &law, &DictCut, who, room, &commits, &package));
         let spent = with_who(|who| key_package_spent(c, &law, &DictCut, who, room, &commits, &package));
-        let want = case.at("want");
-        let ok = match &got {
-            Ok(ids) => {
-                !is_wait(want)
-                    && ids.iter().cloned().collect::<Vec<_>>() == want.strs()
-                    && spent == Ok(!want.arr().is_empty())
-            }
-            Err(w) => is_wait(want) && want.arr()[1].s() == w.0 && spent.as_ref().err() == Some(w),
-        };
+        let want = case.at("want").str_set();
+        let ok = got == want && spent == !want.is_empty();
         cases += 1;
         if !ok {
             bad += 1;

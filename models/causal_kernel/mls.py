@@ -49,10 +49,13 @@ states none)}` and `{kind: "key_package"}`. A Commit is authored, never counted;
     commit_head   over the Commits the caller names: the standing Commits no standing Commit names (prev or further).
                   ("empty",) where none stands (the group's first epoch is the head), ("one", id), ("fork", [ids]): two
                   Commits on one predecessor are both branches until a later Commit names both; no instant, arrival order or
-                  digest picks. ("wait", id) where a Commit named, or a row one cites, is not held.
+                  digest picks. A Commit with an unheld name (head, prev, further, a cite) does not stand and is no
+                  candidate (RULE.md: "simply does not stand until that arrives"; no one's Commit freezes the head).
+                  ("wait", least id) only where none stands and one waits; ("empty",) where none stands and none waits.
     commit_delta  the leaves added and removed from the Commit it extends to the Commit (delta; from None on the first).
     branch_standing  whether the Commit stands: a call key is derived only from a standing branch.
-    key_package_spent_by  the standing Commits that cite the KeyPackage (consume-once): spent when not empty.
+    key_package_spent_by  the standing Commits that cite the KeyPackage (consume-once): spent when not empty. A waiting
+                  Commit does not spend.
 
 Planted breaks of the Commit readings (MUT), each must change a case of check_commit.py (the first seven are the TLA
 model's mutations):
@@ -64,7 +67,8 @@ model's mutations):
     names_need_not_stand    a Commit stands on Commits it names that do not
     join_reads_prev_only    a deciding Commit shadows only its prev: the other branch stays a head
     spent_by_held           a KeyPackage is spent by any held Commit that cites it
-    wait_unread             a cited row not held leaves the Commit out instead of waiting
+    wait_unread             none standing and one waiting reads as no head instead of a wait
+    wait_blocks_all         one waiting Commit makes the whole head a wait (the first reading of this lane)
 """
 import os
 import sys
@@ -198,11 +202,8 @@ class _Stands:
         if r["kind"] != "commit":
             return False
         self.memo[i] = False          # a cycle of fields (not of names) fails closed
-        cited = list(r.get("head") or ()) + _names(r)
+        cited = list(r.get("head") or ()) + _names(r) + list(r.get("cites") or ())
         waits = sorted(x for x in cited if not _held(S, x))
-        if waits and "wait_unread" in MUT:
-            self.memo[i] = False
-            return False
         if waits:
             self.memo[i] = ("wait", waits[0])
             return self.memo[i]
@@ -232,11 +233,12 @@ def branch_standing(S, room, commit):
 
 
 def commit_head(S, room, commits):
-    """The heads of the Commits `commits` names: ("empty",), ("one", id), ("fork", [ids]) or ("wait", id)."""
+    """The heads of the Commits `commits` names: ("empty",), ("one", id), ("fork", [ids]) or ("wait", id). A Commit that
+    waits on a name (or is not held) is no candidate; ("wait", least id) only where none stands and one waits."""
     st = _Stands(S, room)
     res = {i: st.stands(i) for i in commits}
     waits = sorted(r[1] for r in res.values() if isinstance(r, tuple))
-    if waits and "wait_unread" not in MUT:
+    if waits and "wait_blocks_all" in MUT:
         return ("wait", waits[0])
     up = sorted(i for i, r in res.items() if r is True)
     shadowed = set()
@@ -253,6 +255,8 @@ def commit_head(S, room, commits):
         elif "rank_by_digest" in MUT:
             heads = [min(heads, key=lambda i: S.by[i].get("digest"))]
     if not heads:
+        if waits and "wait_unread" not in MUT:
+            return ("wait", waits[0])
         return ("empty",)
     return ("one", heads[0]) if len(heads) == 1 else ("fork", heads)
 
@@ -265,24 +269,15 @@ def commit_delta(S, room, commit):
 
 
 def key_package_spent_by(S, room, commits, package):
-    """The sorted standing Commits among `commits` that cite `package`, or ("wait", id)."""
+    """The sorted standing Commits among `commits` that cite `package`; a Commit not held or waiting does not spend."""
     st = _Stands(S, room)
-    out, waits = [], []
+    out = []
     for i in sorted(commits):
         if not _held(S, i):
-            waits.append(i)
             continue
         r = S.by[i]
         if r["kind"] != "commit" or package not in (r.get("cites") or ()):
             continue
-        if "spent_by_held" in MUT:
+        if "spent_by_held" in MUT or st.stands(i) is True:
             out.append(i)
-            continue
-        x = st.stands(i)
-        if isinstance(x, tuple):
-            waits.append(x[1])
-        elif x:
-            out.append(i)
-    if waits:
-        return ("wait", sorted(waits)[0])
     return out

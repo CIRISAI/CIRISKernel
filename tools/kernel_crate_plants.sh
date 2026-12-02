@@ -1613,16 +1613,10 @@ plant "mls commit: a Commit stands without realising a removal concluded in its 
 plant "mls commit: a Commit stands on Commits it names that do not" src/mls.rs 'let subs: Vec<Result<bool, R::Id>> = names.iter().map(|n| self.stands(n)).collect();' 'let subs: Vec<Result<bool, R::Id>> = names.iter().map(|n| self.stands(n).map(|_| true)).collect();'
 plant "mls commit: a deciding Commit shadows only its prev" src/mls.rs 'shadowed.extend(r.commit_prev().into_iter().chain(r.commit_further_prev()));' 'shadowed.extend(r.commit_prev());'
 plant "mls commit: a call key from a held Commit that does not stand" src/mls.rs 'Stands::new(c, law, spec, who, room).stands(commit).map_err(Wait)' 'Stands::new(c, law, spec, who, room).stands(commit).map(|_| true).map_err(Wait)'
-plant "mls commit: a KeyPackage is spent by a Commit that does not stand" src/mls.rs '            Ok(true) => {
-                out.insert(id.clone());
-            }
-            Ok(false) => {}
-' '            Ok(_) => {
-                out.insert(id.clone());
-            }
-'
+plant "mls commit: a KeyPackage is spent by a Commit that does not stand" src/mls.rs '        if matches!(st.stands(id), Ok(true)) {' '        if st.stands(id).is_ok() {'
 plant "mls commit: a fork keeps one branch" src/mls.rs '        _ => CommitHead::Fork(heads),' '        _ => CommitHead::One(heads.pop_first().expect("a head")),'
-plant "mls commit: a Commit not held is not waited on" src/mls.rs '        return CommitHead::Waits(w);' '        let _ = w;'
+plant "mls commit: a Commit waiting on a name is no wait where none stands" src/mls.rs '            Some(w) => CommitHead::Waits(w),' '            Some(_) => CommitHead::Empty,'
+plant "mls commit: one Commit waiting on a name blocks the head" src/mls.rs '    if up.is_empty() {' '    if up.is_empty() || !waits.is_empty() {'
 plant "mls commit: a Commit's delta is read from the empty group" src/mls.rs 'Some(r) if r.is_commit() => delta(c, law, spec, who, room, r.commit_prev(), commit),' 'Some(r) if r.is_commit() => delta(c, law, spec, who, room, None, commit),'
 plant "mls commit: a Commit stating no tree stands" src/mls.rs '                    .map_err(|w| w.0)
             } else {

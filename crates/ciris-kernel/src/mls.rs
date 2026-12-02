@@ -66,8 +66,10 @@
 //! - **A KeyPackage is spent** ([`key_package_spent_by`]) by each standing Commit that cites it; consume-once.
 //! - **[`commit_delta`]** is [`delta`] from the Commit it extends to the Commit.
 //!
-//! A cited row not held is `Wait`, never a no: the caller names the Commits of the group, and an unheld one, or an
-//! unheld row a Commit names, waits. The group ids are the caller's.
+//! **A Commit that arrives before something it names does not stand until that arrives** (RULE.md: "No refusal is named
+//! for it"): a Commit with an unheld name (head, prev, further_prev or a cite) is no candidate in [`commit_head`] and
+//! spends no KeyPackage, so no Commit of anyone's can freeze a group's head by naming a row nobody holds. On a single
+//! Commit ([`branch_standing`], [`commit_delta`]) the unheld name is `Wait`. The group ids are the caller's.
 
 use crate::cut::CutSpec;
 use crate::graph::Graph;
@@ -316,7 +318,7 @@ pub enum CommitHead<I> {
     One(I),
     /// Two or more branches, none decided. No instant, arrival order or digest picks.
     Fork(BTreeSet<I>),
-    /// A Commit named, or a row one cites, is not held.
+    /// No Commit stands and at least one waits on a name not held (the least missing id).
     Waits(I),
 }
 
@@ -361,7 +363,8 @@ where
         }
         self.memo.insert(id.clone(), Ok(false)); // a cycle of fields (not of names) fails closed
         let names: Vec<R::Id> = r.commit_prev().into_iter().chain(r.commit_further_prev()).cloned().collect();
-        let waits: BTreeSet<&R::Id> = r.head().iter().chain(&names).filter(|x| self.held(x).is_none()).collect();
+        let waits: BTreeSet<&R::Id> =
+            r.head().iter().chain(&names).chain(r.commit_cites()).filter(|x| self.held(x).is_none()).collect();
         let out = if let Some(w) = waits.into_iter().next() {
             Err(w.clone())
         } else {
@@ -384,7 +387,8 @@ where
 }
 
 /// Whether the Commit `commit` stands (see the module): a call key is derived only from a standing branch. A standing
-/// Commit need not be a head. `Err(Wait(x))` where the Commit, a row it cites or a Commit it names is not held. The
+/// Commit need not be a head. `Err(Wait(x))` (the least missing id) where the Commit, a row it cites (head, prev,
+/// further_prev, a KeyPackage) or a Commit it names, through its lineage, is not held; that is per Commit. The
 /// reference is `mls.branch_standing`.
 pub fn branch_standing<R, S>(
     c: &Concluded<'_, R>,
@@ -404,7 +408,8 @@ where
 /// The heads of the Commits `commits` (the group's, as the caller gathered them): the standing Commits that no standing
 /// Commit names in `prev` or `further_prev`. [`CommitHead::Empty`] where none stands. Two Commits on one predecessor are
 /// both heads ([`CommitHead::Fork`]) until a later Commit names both; no instant, arrival order or digest picks one.
-/// [`CommitHead::Waits`] where a Commit named is not held or one of them waits (fail closed). The reference is
+/// A Commit with an unheld name (or not held itself) does not stand and is no candidate: the others are decided without
+/// it. [`CommitHead::Waits`] (the least missing id) only where none stands and one waits. The reference is
 /// `mls.commit_head`.
 pub fn commit_head<R, S>(
     c: &Concluded<'_, R>,
@@ -430,8 +435,11 @@ where
             }
         }
     }
-    if let Some(w) = waits.into_iter().next() {
-        return CommitHead::Waits(w);
+    if up.is_empty() {
+        return match waits.into_iter().next() {
+            Some(w) => CommitHead::Waits(w),
+            None => CommitHead::Empty,
+        };
     }
     let mut shadowed: BTreeSet<&R::Id> = BTreeSet::new();
     for &id in &up {
@@ -470,9 +478,8 @@ where
 }
 
 /// The standing Commits among `commits` that cite the KeyPackage `package` (`refs.also.cites`): it is SPENT where this is
-/// not empty (consume-once). Two standing Commits on one KeyPackage (a fork) are both named; none is picked.
-/// `Err(Wait(x))` where a Commit named is not held, or a Commit that cites the package waits. The reference is
-/// `mls.key_package_spent_by`.
+/// not empty (consume-once). Two standing Commits on one KeyPackage (a fork) are both named; none is picked. A Commit
+/// that is not held, or waits on a name, does not spend. The reference is `mls.key_package_spent_by`.
 pub fn key_package_spent_by<R, S>(
     c: &Concluded<'_, R>,
     law: &SeatLaw,
@@ -481,36 +488,24 @@ pub fn key_package_spent_by<R, S>(
     room: &Obj<R::Id, R::Key>,
     commits: &BTreeSet<R::Id>,
     package: &R::Id,
-) -> Result<BTreeSet<R::Id>, Wait<R::Id>>
+) -> BTreeSet<R::Id>
 where
     R: CommitRow + Dated<Instant = <R as KeyEndRow>::T>,
     S: CutSpec<R>,
 {
     let mut st = Stands::new(c, law, spec, who, room);
-    let (mut out, mut waits) = (BTreeSet::new(), BTreeSet::new());
+    let mut out = BTreeSet::new();
     for id in commits {
-        let Some(i) = st.held(id) else {
-            waits.insert(id.clone());
-            continue;
-        };
+        let Some(i) = st.held(id) else { continue };
         let r = c.g.row(i);
         if !r.is_commit() || !r.commit_cites().contains(package) {
             continue;
         }
-        match st.stands(id) {
-            Ok(true) => {
-                out.insert(id.clone());
-            }
-            Ok(false) => {}
-            Err(w) => {
-                waits.insert(w);
-            }
+        if matches!(st.stands(id), Ok(true)) {
+            out.insert(id.clone());
         }
     }
-    match waits.into_iter().next() {
-        Some(w) => Err(Wait(w)),
-        None => Ok(out),
-    }
+    out
 }
 
 /// Whether the KeyPackage `package` is spent: [`key_package_spent_by`] names a Commit.
@@ -522,10 +517,10 @@ pub fn key_package_spent<R, S>(
     room: &Obj<R::Id, R::Key>,
     commits: &BTreeSet<R::Id>,
     package: &R::Id,
-) -> Result<bool, Wait<R::Id>>
+) -> bool
 where
     R: CommitRow + Dated<Instant = <R as KeyEndRow>::T>,
     S: CutSpec<R>,
 {
-    key_package_spent_by(c, law, spec, who, room, commits, package).map(|s| !s.is_empty())
+    !key_package_spent_by(c, law, spec, who, room, commits, package).is_empty()
 }

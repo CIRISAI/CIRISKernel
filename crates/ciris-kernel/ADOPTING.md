@@ -1741,21 +1741,25 @@ yours (see above) and you gather the Commits of a group.
   its head's past (a seat ended, a resignation, a revoked device, a lapsed or withdrawn vouch). **Derive a call key only
   from a standing branch.** A standing Commit need not be a head. A row that is not a Commit does not stand.
 - **`mls::commit_head(&c, &law, &spec, &who, &room, &commits) -> CommitHead<Id>`**: over the Commit ids you name, the standing
-  Commits that no standing Commit names in `prev` or `further_prev`: `Empty` (none stands; the first epoch is the head),
-  `One(id)`, `Fork(set)` (two Commits on one predecessor are both branches until a later Commit names both), `Waits(id)` (a
-  Commit you name, or a row a Commit cites, is not held). No instant, arrival order or digest picks a branch. A deciding
+  Commits that no standing Commit names in `prev` or `further_prev`: `Empty` (none stands and none waits; the first epoch is
+  the head), `One(id)`, `Fork(set)` (two Commits on one predecessor are both branches until a later Commit names both),
+  `Waits(id)` (the least missing id: none stands and at least one waits). **A Commit with an unheld name (head, prev,
+  further_prev or a cite) does not stand and is no candidate** (RULE.md: "simply does not stand until that arrives"; no
+  refusal is named), so a stranger's Commit naming a row nobody holds cannot freeze the head: a standing branch beside it
+  is still `One`. No instant, arrival order or digest picks a branch. A deciding
   Commit that does not stand decides nothing: the fork stays open.
 - **`mls::commit_delta(&c, &law, &spec, &who, &room, &commit) -> Result<Delta, Wait<Id>>`**: `delta` from the Commit it extends
-  (`prev`; none is the empty group) to the Commit; a Commit that does not stand has one too. A node holding a key under the
+  (`prev`; none is the empty group) to the Commit; a Commit that does not stand has one too; `Wait` on that Commit's own unheld names. A node holding a key under the
   epoch of the earlier Commit refuses it while `removes` is not empty.
-- **`mls::key_package_spent_by(&c, &law, &spec, &who, &room, &commits, &package) -> Result<BTreeSet<Id>, Wait<Id>>`** and
-  `key_package_spent(..) -> Result<bool, Wait<Id>>`: a KeyPackage is spent by each standing Commit among `commits` that
-  cites it (consume-once); a fork whose branches cite one KeyPackage names both. The KeyPackage row itself need not be held.
+- **`mls::key_package_spent_by(&c, &law, &spec, &who, &room, &commits, &package) -> BTreeSet<Id>`** and
+  `key_package_spent(..) -> bool`: a KeyPackage is spent by each standing Commit among `commits` that cites it
+  (consume-once); a fork whose branches cite one KeyPackage names both. A Commit not held, or waiting on a name (a cited
+  KeyPackage not held included), does not spend.
 - **Judgement calls** (RULE.md leaves them open): the tree is presented by the caller (`commit_leaves`) and the removals owed are
   read as the leaves in it that are no leaf at the head, where the model inherits trees along `prev` and removes; the order
-  of roster heads along a branch is not checked (the model does not either); the model's "a Commit that arrives before what
-  it names does not stand until it arrives" is a `Wait` here (fail closed), so a node reads no head over a Commit set that
-  holds an unheld name.
+  of roster heads along a branch is not checked (the model does not either); RULE.md's "a Commit that arrives before what it
+  names does not stand until it arrives" is read as written: the Commit is no candidate, and `Waits` is returned only when
+  nothing stands (a first reading, `Waits` over any unheld name, would let one stranger's Commit freeze a room's head).
 
 ### Erasure, the kept table, revoke-all, an in-room owner binding (persist, 0.6.10)
 

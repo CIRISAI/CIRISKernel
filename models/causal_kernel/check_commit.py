@@ -11,7 +11,8 @@ the revocation of d3) and R1 (a Commit that names it: its past concludes the rem
     c6       removes d3 but extends c3, which does not stand           c7, c8  one Commit each on c1 and on c2 (R0)
     c9       names c7 and c8: decides that fork
 
-Part 1  commit_head: One, Fork, Empty, Waits (a Commit not held, a row a Commit cites not held), a Commit with no head or no
+Part 1  commit_head: One, Fork, Empty, Waits only where none stands (a waiting Commit is no candidate beside a standing
+        one), a Commit with no head or no
         tree or not a Commit, a decided fork, a deciding Commit that does not stand, the rows in reverse.
 Part 2  branch_standing.   Part 3  commit_delta.   Part 4  key_package_spent_by (consume-once).
 Part 5  planted breaks (mls.MUT), each of which must change a case's answer; the seven of the TLA model among them.
@@ -84,13 +85,28 @@ HEADS = [
     ("a fork of two Commits on the two branches", world(C1, C2, C7, C8), ["c1", "c2", "c7", "c8"], ("fork", ["c7", "c8"])),
     ("a join of the two decides it", world(C1, C2, C7, C8, C9), ["c1", "c2", "c7", "c8", "c9"], ("one", "c9")),
     ("only the Commits named are read", world(C1, C2), ["c1"], ("one", "c1")),
-    ("a Commit named that is not held waits", world(C1), ["c1", "cx"], ("wait", "cx")),
-    ("a Commit citing a Commit not held waits on it",
-     world(C1, commit("c4", NR + ("c1",), prev="c1", further=("c2",), leaves=("d1", "d2"))), ["c1", "c4"], ("wait", "c2")),
+    ("a Commit named that is not held is no candidate: the standing branch is still the head", world(C1), ["c1", "cx"],
+     ("one", "c1")),
+    ("only a Commit named that is not held waits", world(), ["cx"], ("wait", "cx")),
+    ("a stranger's Commit naming a further_prev not held beside a standing branch: that branch is still One",
+     world(C1, commit("c4", NR + ("c1",), prev="c1", further=("c2",), leaves=("d1", "d2"))), ["c1", "c4"], ("one", "c1")),
+    ("a stranger's Commit naming an unheld prev beside a standing branch: that branch is still One",
+     world(C1, commit("c7", NV, prev="zz")), ["c1", "c7"], ("one", "c1")),
+    ("a stranger's Commit naming an unheld prev beside a standing fork: the fork stays",
+     world(C1, C2, commit("c7", NV, prev="zz")), ["c1", "c2", "c7"], ("fork", ["c1", "c2"])),
+    ("a Commit citing a KeyPackage not held does not stand", world(C1, commit("c7", NV, prev="c1", cites=("kpx",))),
+     ["c1", "c7"], ("one", "c1")),
+    ("only a Commit citing a KeyPackage not held waits on it", world(commit("c7", NV, cites=("kpx",))), ["c7"],
+     ("wait", "kpx")),
+    ("of two waiting Commits and none standing, the least missing id", world(commit("c7", NV, prev="zz"),
+                                                                           commit("c8", NV, prev="yy")), ["c7", "c8"],
+     ("wait", "yy")),
     ("a Commit citing a prev not held waits on it", world(commit("c7", NV, prev="zz")), ["c7"], ("wait", "zz")),
     ("a Commit whose roster head is not held waits on it", world(commit("c1", NV, head=("zz",))), ["c1"], ("wait", "zz")),
-    ("a Commit on one that waits waits on it",
-     world(commit("c7", NV, prev="c1"), C8), ["c7", "c8"], ("wait", "c1")),
+    ("a Commit on one that waits waits on it too",
+     world(commit("c7", NV, prev="c1")), ["c7"], ("wait", "c1")),
+    ("a Commit on one that waits is no candidate beside a standing branch",
+     world(C2, commit("c7", NV, prev="c1")), ["c2", "c7"], ("one", "c2")),
     ("a Commit stating no head does not stand", world(commit("c1", NV, head=())), ["c1"], ("empty",)),
     ("a Commit stating no tree does not stand", world(commit("c1", NV, leaves=None)), ["c1"], ("empty",)),
     ("a row that is not a Commit does not stand", world(commit("c1", NV, kind="note")), ["c1"], ("empty",)),
@@ -137,10 +153,12 @@ SPENT = [
     ("two standing Commits on one KeyPackage are both named", world(C1, C2), ["c1", "c2"], "kp1", ["c1", "c2"]),
     ("only the standing Commits are named", world(C1, C3, C4, C2), ["c1", "c2", "c3", "c4"], "kp2", ["c4"]),
     ("a Commit not read does not spend", world(C1, C2), ["c2"], "kp1", ["c2"]),
-    ("a Commit named that is not held waits", world(C1), ["c1", "cx"], "kp1", ("wait", "cx")),
-    ("a citing Commit that waits waits",
+    ("a Commit named that is not held does not spend", world(C1), ["c1", "cx"], "kp1", ["c1"]),
+    ("a citing Commit that waits does not spend",
      world(commit("c4", NR + ("c1",), prev="c1", further=("c2",), cites=("kp2",), leaves=("d1", "d2")), C1), ["c4"], "kp2",
-     ("wait", "c2")),
+     []),
+    ("a Commit citing a KeyPackage not held does not stand, so spends nothing",
+     world(commit("c7", NV, prev="c1", cites=("kpx", "kp2")), C1), ["c7"], "kp2", []),
     ("a Commit that waits but does not cite is not read", world(C1, commit("c4", NR + ("c1",), prev="c1", further=("c2",),
                                                                            leaves=("d1", "d2"))), ["c1", "c4"], "kp1",
      ["c1"]),
@@ -193,7 +211,7 @@ def problems():
 
 
 PLANTS = ["rank_by_arrival", "rank_by_instant", "rank_by_digest", "skip_removal", "key_from_held", "names_need_not_stand",
-          "join_reads_prev_only", "spent_by_held", "wait_unread"]
+          "join_reads_prev_only", "spent_by_held", "wait_unread", "wait_blocks_all"]
 
 
 def main():
