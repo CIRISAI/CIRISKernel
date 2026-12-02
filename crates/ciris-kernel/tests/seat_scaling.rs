@@ -130,3 +130,52 @@ fn a_seat_question_over_a_store_of_fifty_rooms() {
     run(false, &[0, 5, 20, 50], 3);
     run(true, &[0, 5, 20, 50], 3);
 }
+
+/// Persist's hang (kernel-v0.6.10): a person's self roster (its genesis key record, the founding) with `n` CONCURRENT
+/// counted adds at the founding head, each cosigned by the device it adds (an `identity:occurrence` presented as a
+/// counted self-roster offer). `same`: every add names the same device (repeated test runs); else distinct devices.
+fn self_roster(n: usize, same: bool) -> (Vec<TRow>, String) {
+    let hex = format!("{:064x}", 7);
+    let obj = format!("[-16,\"{hex}\"]");
+    let mut rows = vec![format!(
+        "{{\"conf\":\"self\",\"cosigners\":[],\"family\":\"offer\",\"id\":\"g\",\"kind\":\"offer\",\"names\":[],\
+         \"obj\":{obj},\"on\":[[\"seat\",\"A\",\"self\",\"g\"]],\"scope\":\"self\",\"signer\":\"A\",\"to\":[\"A\"]}}"
+    )];
+    for i in 0..n {
+        let d = if same { "D".to_string() } else { format!("D{i}") };
+        rows.push(format!(
+            "{{\"asserted_at\":{i},\"conf\":\"group\",\"counted\":\"self\",\"cosigners\":[\"{d}\"],\"family\":\"offer\",\
+             \"head\":[\"g\"],\"id\":\"o{i}\",\"kind\":\"offer\",\"names\":[\"g\"],\"obj\":{obj},\
+             \"on\":[[\"seat\",\"{d}\",\"self\",\"g\"]],\"policy\":\"self_roster_add\",\"scope\":\"self\",\
+             \"signer\":\"A\",\"to\":[\"{d}\"]}}"
+        ));
+    }
+    let js = parse(&format!("[{}]", rows.join(",")));
+    let refs: BTreeMap<String, String> = [(format!("-16|{hex}"), "g".to_string())].into_iter().collect();
+    (rows_with_refs(js.arr(), &refs), "g".to_string())
+}
+
+fn run_self(same: bool, ns: &[usize]) {
+    let law = law_of(fixture("seat.json").at("law"));
+    for &n in ns {
+        let (rows, room) = self_roster(n, same);
+        let t0 = Instant::now();
+        let cc = conclude(rows.iter(), &law, &DictCut, &|_| true, None);
+        let seats = Seats::new(&cc, &law, &DictCut, None);
+        let got = seats.holders("self", &Obj::Row(room.clone()), None);
+        eprintln!(
+            "seat_scaling (self roster, {}): n = {n:>2} concurrent adds: {} holders in {:?}",
+            if same { "same device" } else { "distinct devices" },
+            got.len(),
+            t0.elapsed()
+        );
+    }
+}
+
+/// Persist's 13-row hang. Run with `--ignored --nocapture` under a timeout: the time per `n` shows the growth.
+#[test]
+#[ignore]
+fn concurrent_adds_to_one_self_roster() {
+    run_self(true, &[1, 2, 3, 4, 5, 6, 7, 8, 9]);
+    run_self(false, &[1, 2, 3, 4, 5, 6, 7, 8, 9]);
+}
