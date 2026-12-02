@@ -74,6 +74,16 @@ family's reference (the ruling G34, `audience::FOLLOWS_REF`): a custody report b
 (a permission), whose family the crate reads from the rows given; give the cited rows too. An owner binding (an
 ownership row, `seat::owner_binding`) follows nothing: it is placed by its own scope (0.5.1).
 Resolving an address or a stream id to a row is the caller's; the row is placed at that row's scope.
+**0.6.9 (persist K16/K17).** A follows-`Same` row (a `custody:ack` receipt, a stream head) takes its followed row's
+placement AND audience: its own placement must equal the followed row's (`follows_mismatch`), its own audience (its
+signer, the keys it names) lie within the followed row's by persons (`follows_wider`), and its ANSWER is the followed
+row's placement and audience, so a receipt reaches whoever its file row reaches, carriage included (`audiences` keeps
+it tracking the followed row's final audience through the fixed point). `Narrower` is unchanged. A row of a `follows`
+family is placed ONLY by `follow` over its followed row's answer as `audiences` gives it: `place` alone is its OWN
+scope and is never its answer, so persist's per-row read must not serve a receipt from `place`. For one row use
+`audience::place_following(r, place(r..), by, followed_answer, person)`: `by` the held rows by id (it resolves the
+family's rule and `followed_of`, and reads the followed row as held only if it concludes), `followed_answer` the
+answer `audiences` gives the row `followed_of` names (carriage included).
 A key row states no `cohort_scope` (0.5.3, CC 3.1.3): present `AudienceRow::key_room` on every `key:record` and
 `key:revocation` and the crate places it by that, not by `scope`. On a record: `KeyRoom::Room(room)` where its
 payload carries `room` (a room key's record, placed in that room as a targeted row and served to the room's
@@ -242,7 +252,7 @@ room's whole named reply chain as ciphertext it cannot read; the tier gives it t
   and a say-majority there (which can include holders the honest line removed, plus one of its own signers turning)
   can decide it the other way, overturning the settled device."
 - A community's protocol is a word of the set under which no one voice decides (`seat::community_protocol`): not
-  `quorum:1/{n}`, not `founder_only` (a family's; families are not built), not a weighted record one of whose
+  `quorum:1/{n}`, not `founder_only` (a family's: `seat::CommunityKind::Family`, `seat::kind_of`), not a weighted record one of whose
   weights reaches its threshold. A change of its record states no policy and meets both the protocol in force and
   `default_standing`.
 - There is no open admission (Eric cut `open:self_admit` for 1.0): a public room is an ordinary invitation-only
@@ -250,7 +260,11 @@ room's whole named reply chain as ciphertext it cannot read; the tier gives it t
   `open:self_admit` names no protocol. A key's own signature on the row that seats it is its acceptance, never a
   voice of the count (CC 2.7.5).
 - A family: present its founding record with `group_kind()` `family`, its founders as the `duty_holders` entry
-  `founder` (no other entry: a duty map refuses the family), and its `consensus_protocol` (any of the set). Nothing
+  `founder` (no other entry: a duty map refuses the family), and its `consensus_protocol` (any of the set). The
+  WIRE carries no `duty_holders` on a family (CC 2.6.1.4: the map is on a community's founding record only; CC
+  3.3.4): its founders are the `members[]` entries whose `role` is `founder` (every other member's role is `member`;
+  a roster member's role is `founder` or `member`, absent never null). The caller DERIVES `SeatRow::duty_holders()` =
+  `[("founder", the members whose role is founder)]` from `members[].role`, and presents it so. Nothing
   signs as the family. Under `founder_only` state `counted()` `founder`; a promotion is an offer of scope `founder`
   the member accepts, a demotion an unseat of `founder`; a one-row admission with the role is an offer of `member`
   carrying `role()` `founder`. Present `protocol_entrenched()` and `dissolves()` where the
@@ -665,7 +679,9 @@ trusting an adapter.
 - A founder is whatever scope the caller seats it in. `members_at(.., scope)` answers for the scope asked.
 - `SeatRow::regime`: the protocol and policy in force at each counted act, on every counted act.
 
-**A community's founding and its duty seats**, for `seat::Seats` (unreleased; see the CHANGELOG).
+**A community's founding and its duty seats**, for `seat::Seats` (unreleased; see the CHANGELOG). This is a
+community's record: a family's wire carries no `duty_holders` (its founders are the `members[]` entries with `role`
+`founder`, presented as the one `founder` entry, above).
 - The founding record (CC 4.5.4): one Offer, `Conf::Own`, scope `member`, whose object is its own id, `to` the
   listed members, each a cosigner (the signer one of them), and `SeatRow::duty_holders` the record's
   `duty_holders` map: per duty, the members who hold it. It seats each listed member who signed it in
@@ -1008,12 +1024,13 @@ class. A grant permits and never obliges: a node may always send less, with no r
 - Present each grant as `Kind::Grant` (`attesting_key_id` the signer, `peer()` the one `subject_key_ids` entry,
   `classes()` the `attestation_prefixes` as signed, `at()` its `asserted_at`, `until()` its `valid_until`,
   `federation()` its `cohort_scope`), each `withdraws` or `recants` of one as `Kind::Withdrawal` naming it, each
-  node's announcement as `Kind::Announcement`, and every other row (the node's own rows a reading is at among them)
+  node's announcement as `Kind::Announcement` (the node's OWNER-binding placed at `cohort_scope: federation`: signed by
+  the owner, `announces()` the node), and every other row (the node's own rows a reading is at among them)
   as `Kind::Other`; conclude them with `consent::conclude_rule` beside the families' own rules.
 - Pass a `consent::Reading` (REQUIRED; no default counts every voice), over the key lane, the seat rows and these
   rows in one causal order, for the reading node: `counts` is `key_end::KeyReading` (its reader, final counts and
   self roster), `person` is `seat::Persons::voice` over the concluded rows in the row's past, and `owner` is
-  `seat::live_binding_at` (the raw `seat::Seats::owner` less revocations) over the concluded rows in the row's past (with the row where asked; every held row for
+  `seat::Seats::owner` over the concluded rows in the row's past (NOT `live_binding_at`: a key's revocation is read once, by `counts`, so an honest revocation keeps the voice of the owner's rows in its past; reading it again by instant silences them) (with the row where asked; every held row for
   none). Conclude every lane ONCE, in one causal order: the key lane by `key_end::conclude_rule`, the consent rows by
   `consent::conclude_rule`, the rest by the seat rule; build the `KeyReading`, the `Persons` and the `Seats` over
   that one conclusion, and give `Persons` a cut that carries the key view (a key's key-lane revocation is read
@@ -1025,8 +1042,21 @@ class. A grant permits and never obliges: a node may always send less, with no r
   whatever instant it states; one a reader took up stands for it until a withdrawer ends it. The signer's own
   concurrent regrants that name neither settle nothing (no grant in force); the next regrant naming both does.
 - A grant held between the two (`federation()` false) reads no announcement: holding it between the two nodes and
-  serving it to no other is Edge's duty. One at federation scope needs both parties announced in its past, each
-  announcement counting by the key view.
+  serving it to no other is Edge's duty. One at federation scope (CC 3.3.7 as ruled) presents `cites()`, its
+  `refs.also.cites`, naming each of its two nodes' federation owner-bindings (their announcements). Each cited
+  announcement must be held, count by the key view (its signer, the owner) and be live: a `withdraws` of it
+  (`Kind::Withdrawal` naming it; concluded like a grant's) un-announces the node, the self binding standing. A cited
+  row not held: the grant WAITS (`consent::federation_of` gives `Federation::Waits(id)`; `consent::waits(at)` lists the
+  rows to fetch), in force nowhere until it is held. A grant that cites no live announcement for a node, or cites a
+  binding that is ended or is not at federation (no `Kind::Announcement`), is `Federation::Unplaced`: it counts as no
+  federation grant. `consent::placed` takes the reading row's index (`at`) since the announcement's end is read there.
+- **0.6.9 (CC 3.4.7.3, CC 4.4.3.19, ruled 2026-12-01).** `Reading::delegator` is REMOVED: the steward arm is the node
+  key's own person (`Reading::person`: the person consenting in their own voice for their own device), never custody;
+  custody of a machine comes only from its owner (a principal), and an unmarked `delegates_to` confers a job, not
+  custody. An agent's key is its own person (`seat::Persons::voice`), so it has no steward. An owner's grant names
+  the node it moves in `for_key`; one that names none is malformed and moves nothing (the node's own grant carries
+  none and moves the node's own rows). Set `ConsentRow::announces` on an announcement and `ConsentRow::cites` on a
+  federation grant.
 - Read at the row being sent, or the node's own latest row, never at a clock; `now` is the caller's instant for the
   term only, so nodes agree on a term's answer only at the same `now`.
 - Not read here: the `cohorts` allow list of an owner's grant for its own node (CC 6.1.5.3), and whether the class
@@ -1342,9 +1372,9 @@ FAIL-CLOSED as in the CHANGELOG's 0.6.0 section. A fresh mesh: nothing translate
   different: its signer MAY keep its row and the `withdraws` at `cohort_scope` `self`, a named party that held it may
   too. A host's byte cut on a withdrawal MUST NOT reach that self-kept copy; it cuts the audience copies only. A
   deletion duty (a committed deletion window, a decay protocol, a legal duty) does reach it.
-- **Consent**: set `ConsentRow::for_key` on a grant naming one machine. The steward arm needs `Reading::delegator`
-  (a SET of granters, several stewards none picked; default empty: a steward counts only through `Reading::person`
-  until you supply it), read only where `at` names a row. `consent::send_grants` lists every grant that moves a row;
+- **Consent**: set `ConsentRow::for_key` on a grant naming one machine (an owner's grant MUST name the node it moves;
+  0.6.9). The steward arm is `Reading::person` of the node key alone (0.6.9: no delegator), read only where `at` names
+  a row. `consent::send_grants` lists every grant that moves a row;
   `may_send` names the first of the node's own grants, else the least id of the stewards' grants.
 
 ### What a node does with a row for a party (Edge and persist: `copy`)
@@ -1514,7 +1544,7 @@ This replaces the 0.5.x resignation text above and WIRE_MAP G9's presentation.
   <R as KeyEndRow>::T>`), and read revocations through the ONE reading `key_end::revoked_at` (a key-lane revocation
   takes effect at its `revoked_after`; a seat-lane unseat of `registered` states no bound). `Seats::owner` is the raw
   reading: do not pass it as the owner.
-- `Parties::owner_at_head` returns `(owner, BTreeSet<rows>)`; `Reading::delegator` returns a set.
+- `Parties::owner_at_head` returns `(owner, BTreeSet<rows>)`.
 
 **A resignation (P12(d)).** `SeatRow::resigns()`: true on a `membership:resignation:v1` presented as a `Withdraw` with
 no `target()` and no scope; give it `obj()` (the group) and `head()` (the roster head it names, also in `names()`).
@@ -1546,3 +1576,89 @@ ids]))`. A store reads nothing through the reference while it is `Rivals`; a ref
   stands while any one of its signer's standings does.
 - A `Root::pinned` over a partly contested chain answers what stood before the contest (the latest re-bind every
   in-play re-bind has in its past), else `Pin::Cited`; several unordered candidates give `Pin::Cited` (FAIL-CLOSED).
+
+### A proposal's state, and `role: member` (persist, 0.6.8)
+
+- `seat::proposal_state(&concluded, &law, &spec, &proposal_id, now)` answers where an invitation stands, for a
+  list of invitations: `ProposalState::{Waits(id), NotAProposal, Withdrawn, Contested, Declined, Joined(id),
+  Accepted(id), Expired, Pending}`, `as_str()` `waits`, `not_a_proposal`, `withdrawn`, `contested`, `declined`,
+  `joined`, `accepted`, `expired`, `pending`. Server's states map one to one (pending, accepted, joined, declined,
+  expired, withdrawn; `contested` is shown as the text says: both replies held). Present the rows as for
+  `widening_enabled` (above); the answer reads the same replies, withdrawal and vouch.
+- `now` is YOUR instant, in the unit of `expires()` (the crate has no clock): `Expired` is `now >= expires`, or a
+  proposal that states no end. The answer is a reading AT `now`: the same rows can answer `pending` and later
+  `expired`. Precedence: waits and not_a_proposal, withdrawn, contested, declined, joined, accepted, expired,
+  pending: a terminal reply is read before time (declined after its end is declined), a join is final, an
+  acceptance is read before time (accepted, then past its end, is accepted).
+- A withdrawal of a proposal is the ordinary one: a concluded `SeatKind::Withdraw` with `target()` the proposal,
+  signed by the proposal's own signer (what `widening_enabled` reads as `membership_proposal_expired`). The crate
+  has no other reading of ending a proposal; a withdrawal by anyone else is none.
+- `Joined(id)` names the least concluded widening that cites an acceptance of the proposal, a listing choice. A
+  widening of a contested pair seats no one and is not read as a join (`Accepted` then). A proposal whose emitter is
+  no active member at the head it names is `NotAProposal`.
+- `role: member` on a row of scope `member` is no role: the role equals the scope (Server's invite states it), so
+  the seat rule reads it as none on a proposal, an admission, and the acceptance-to-widening comparison alike. Any
+  other role is read as stated (`founder` on a community still concludes nothing).
+
+### Config, files and consent (persist, 0.6.8)
+
+- **A config claim's withdrawal by its subject** (`derived::claims_withdrawn`). `derived::claims` reads a signer's own
+  rows only, so a withdrawal by another key ended nothing. The family model's `withdraws_by` for `config:{scope}` is
+  `{attester, subject}`: call `claims_withdrawn(&c, &rows, key, ends, is_withdrawal, subjects, &parties)`, where
+  `subjects(row)` is the keys a claim row is about (its `sub`) and `parties` is the `withdraws::Parties` you already
+  build for `withdraws::admits` (persons, affiliations, delegations; the table `withdraws_by` is not data the crate
+  reads: it is the caller's to say which families call this). A withdrawal of another signer joins the claim's group
+  where `admits` admits it (rule 2 for the subject, by person, no affiliation) and the owner's later claim naming it
+  stands. A withdrawal not admitted, or not yet placed, ends nothing. The conclusion rule and node-against-owner
+  precedence are unchanged (they wait on the Constitution).
+- **A file's revision head** (`content::revision_head(&rows, &chain, &parties)`): `RevisionHead::{Head(id),
+  Contested(set), Waits(id)}`, tokens `head`, `contested`, `waits`. A `file:v1` names the revision it replaces in
+  `refs.prev` (`ContentRow::prev`; rename, replacement and move all ride it). The heads are the members of the chain no
+  held revision succeeds; two concurrent successors are contested, both or neither, and a row naming both in `prev`
+  is the one head. A `prev` not held waits on the least such id. Only `prev` names a predecessor here (a content row
+  has no `cites` accessor), so a deciding row must name both heads in `prev`.
+- **Who may extend a chain is a person, not a signing key** (K11): a successor counts only where its signer is a key of
+  its predecessor's author, read by `Parties::same_author` (give it the person reading you give `withdraws::admits`,
+  `seat::Persons::voice` over the rows). A successor by another person is not a revision of that chain: ignored for
+  its head, it begins a chain of its own.
+- **The consent steward arm has no delegator (0.6.9).** `consent::Reading::delegator` is removed (CC 3.4.7.3: the
+  granter of an unmarked `delegates_to` confers a job, not custody; custody is the owner's, a principal).
+- The consent reading's `owner` is `seat::Seats::owner` over the row's past, NOT `live_binding_at`: the key lane's
+  `counts` reads a revocation once, by causal past; reading it again by instant silences the owner's grants an
+  honest revocation keeps (the kernel's consent test, `end_to_end`, shows the four cases that move).
+
+
+### A config key, a consent stance, and who may sign (persist, 0.6.9)
+
+- **A config key is a slot** (`config::config_value`, CC 2.7.7 as ruled 2026-12-01: "A config key is a slot: one node,
+  one leaf."). One call over the rows you hold (claims and withdrawals; other slots' rows may be in the list):
+  `config_value(&c, &rows, &slot, slot_key, ends, is_withdrawal, subjects, &parties, picks, value, can_remove)`. It
+  answers `ConfigValue::{Value(v), Contested, None}`; persist's `Undecided` is `Contested`. It is `claims_withdrawn`
+  (each signer's one claim; the node's withdrawal of its owner's row) then `derived::slot` rules 2 and 3 (concurrent
+  claims are both or neither; a row naming both decides; `picks` is a deciding row's choice, `derived::slot_spoken`
+  is the frontier it reads). **Rule 5** ("A voice that the other cannot remove settles them") is the one thing you
+  supply: `can_remove(a, b)` is true where key `a` can end `b`'s standing on the node, derived from the seat lane's
+  owner reading (the owner of a node removes that node; the node cannot remove the owner). The owner's row then settles
+  a contest with the node's; two nodes, or two voices that remove each other, stay contested, so no signer is ranked.
+  `slot_key(row)` is the (node, config key) a claim or a withdrawal speaks to; give a withdrawal of another's row the
+  key too, as `claims_withdrawn` asks. A withdrawal by the node that names its owner's row ends the owner's claim only;
+  it is no claim of the node's own, so the node's value row stands beside it.
+- **A consent stance** (`consent_state::stance_fold`, CC 3.3.1). `consent:scope:{kind}` is not a row: it is the `scope`
+  member of a `consent:state:granted` row, so there is nothing to fold for it. Call `stance_fold(&c, &rows, word,
+  scope, picks, target_ended)` over the concluded `consent:state:*` rows of one subject on one target. `Stance::
+  {Granted(scopes), Revoked, None, Ended}`. Winners are by causal past (a revoke with the grant in its past is
+  `Revoked`; a later grant is `Granted` again); a concurrent grant and revoke: neither counts, so `None`, which is no
+  consent (restrictive, with no "most restrictive wins" rule); concurrent grants both count and their scopes unite; a
+  later row naming both decides. `target_ended` is your reading that the subject withdrew the target
+  (`withdraws::admits`, CC 2.4.1.1 rule 2): the answer is `Ended`, apart from any revocation. A stance word other than
+  `granted` and `revoked` is `Word::Other` and counts as no consent.
+- **Who may sign a row of a family** (`signers::may_sign(family, signer, subject, owner_of_subject, &facts)`, persist K9).
+  The family model's `signer_rule` column is now generated into the crate (`signers::SIGNER_RULE`, from
+  `tools/family_placement.py`, in `signers_table.rs`; the placement table `audience_table.rs` is unchanged). The model
+  has no `withdraws_by` column in `v1.0-rc23-pre10` (its `subject_may_withdraw` is a boolean map; `withdraws_by` is
+  the caller's table, as above), so none is generated. The kernel reads the words the model uses: `self`,
+  `owner_of_subject` (and `owner_of_subject(for_key_id)`), `seat_role(duty)`, `roster_member(at)`, `steward`,
+  `any_registered`, and `minter`, with `via` `delegates_to(args)` and the condition `not_subject`. You give the
+  facts by the `SignerFacts` trait (the seat, roster, steward, registration and live delegation are your readings over
+  your concluded rows). A cell that is prose, a gap, or uses any other word is `Answer::Undecided(pattern)`, never
+  admitted: 33 of the 189 cells are undecided at this pin, and a family no pattern matches is `Refused(FamilyUnknown)`.

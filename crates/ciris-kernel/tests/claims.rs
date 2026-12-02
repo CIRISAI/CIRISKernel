@@ -2,10 +2,12 @@
 //! cases, and every order of a mixed set of rows.
 
 mod common;
-use ciris_kernel::derived::{claims, Claim};
+use ciris_kernel::derived::{claims, claims_withdrawn, Claim};
 use ciris_kernel::graph::Graph;
 use ciris_kernel::layers::Concluded;
-use common::report;
+use ciris_kernel::withdraws::Parties;
+use common::{fixture, report};
+use std::collections::BTreeMap;
 
 #[derive(Clone, Debug, PartialEq)]
 struct C {
@@ -166,4 +168,91 @@ fn heap<T: Clone>(a: &mut Vec<T>, k: usize, f: &mut dyn FnMut(&[T])) {
             a.swap(0, k - 1)
         }
     }
+}
+
+#[derive(Clone, Debug)]
+struct F {
+    id: String,
+    signer: String,
+    kind: String,
+    key: Option<String>,
+    names: Vec<String>,
+    subjects: Vec<String>,
+}
+impl ciris_kernel::Row for F {
+    type Id = String;
+    type Key = String;
+    fn id(&self) -> &String {
+        &self.id
+    }
+    fn names(&self) -> &[String] {
+        &self.names
+    }
+    fn signer(&self) -> &String {
+        &self.signer
+    }
+}
+
+/// A withdrawal by another key (`derived::claims_withdrawn`, through `withdraws::admits`), against
+/// `models/causal_kernel/check_claims.py` (fixture `claims_withdrawn.json`).
+#[test]
+fn claims_withdrawn_replay() {
+    let fx = fixture("claims_withdrawn.json");
+    let (mut n, mut bad) = (0, 0);
+    for case in fx.at("cases").arr() {
+        let name = case.at("name").s();
+        let rows: Vec<F> = case
+            .at("rows")
+            .arr()
+            .iter()
+            .map(|r| F {
+                id: r.at("id").s().to_string(),
+                signer: r.at("signer").s().to_string(),
+                kind: r.at("kind").s().to_string(),
+                key: r.at("key").opt_s(),
+                names: r.at("names").strs(),
+                subjects: r.at("subjects").strs(),
+            })
+            .collect();
+        let persons: BTreeMap<String, String> =
+            case.at("persons").obj().iter().map(|(k, v)| (k.clone(), v.s().to_string())).collect();
+        let affiliations = case.at("affiliations").str_set();
+        let cs = Concluded::with(Graph::new(rows.iter()), None);
+        let all: Vec<usize> = (0..rows.len()).collect();
+        // the persons reading, as the model reads it: a key is its own person's, or another key of one person
+        let one = |a: &String, b: &String| a == b || persons.get(a).is_some_and(|p| Some(p) == persons.get(b));
+        let not_aff = |k: &String| !affiliations.contains(k);
+        Parties::inert(|inert| {
+            let who = Parties { not_affiliation: &not_aff, same_person: &one, same_author: &one, ..*inert };
+            let got = claims_withdrawn(
+                &cs,
+                &all,
+                |r| r.key.clone(),
+                |r| matches!(r.kind.as_str(), "recants" | "withdraws"),
+                |r| r.kind == "withdraws",
+                |r| r.subjects.clone(),
+                &who,
+            );
+            let id = |i: &usize| cs.g.row(*i).id.clone();
+            let got: Vec<Vec<String>> = got
+                .into_iter()
+                .map(|((s, k), a)| {
+                    let a = match a {
+                        Claim::Stands(i) => format!("stands {}", id(&i)),
+                        Claim::Ended(i) => format!("ended {}", id(&i)),
+                        Claim::Split(v) => format!("split {}", v.iter().map(id).collect::<Vec<_>>().join("+")),
+                    };
+                    vec![s, k, a]
+                })
+                .collect();
+            let want: Vec<Vec<String>> = case.at("want").arr().iter().map(|w| w.strs()).collect();
+            n += 1;
+            if got != want {
+                bad += 1;
+                eprintln!("{name}: {got:?}, want {want:?}");
+            }
+        });
+    }
+    report("a claim's withdrawal by another key (check_claims.py, claims_withdrawn)", n, bad);
+    assert_eq!(bad, 0);
 }

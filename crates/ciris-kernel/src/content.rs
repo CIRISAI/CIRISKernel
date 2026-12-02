@@ -867,3 +867,92 @@ pub fn changed_named<R: ContentRow, P: Past<R::Id>>(
     now.retain(|x, a| was.get(x) != Some(a));
     now
 }
+
+/// Where a file's revision chain stands ([`revision_head`]).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum RevisionHead<I> {
+    /// The one head of the chain: the revision no held revision succeeds.
+    Head(I),
+    /// Two or more heads, none a successor of another (concurrent successors of one predecessor, or of
+    /// predecessors on separate branches), and no held row names them all as `prev`: both or neither, none picked.
+    /// A later revision naming every one of them in `prev` is the one head again.
+    Contested(BTreeSet<I>),
+    /// A revision of the chain names a `prev` that is not held (the least such id): the head cannot be told until
+    /// it is. A named wait, never a guess.
+    Waits(I),
+}
+
+impl<I> RevisionHead<I> {
+    /// The answer's token: `head`, `contested`, `waits`.
+    pub fn as_str(&self) -> &'static str {
+        match self {
+            RevisionHead::Head(_) => "head",
+            RevisionHead::Contested(_) => "contested",
+            RevisionHead::Waits(_) => "waits",
+        }
+    }
+}
+
+/// The head of the revision chain `chain` belongs to, over the held content rows `rows` (a `file:v1` names the file it
+/// revises in `refs.prev`: a rename, a replacement and a move each ride it; [`ContentRow::prev`]). `chain` is any
+/// member of the chain, its root or a later revision. Only [`Kind::Content`] rows are read.
+///
+/// **Who may extend a chain: a person, never a signing key** (persist's K11). A row `r` is a revision of its
+/// predecessor `p` (an id in [`ContentRow::prev`]) only where `r`'s signer is a key of `p`'s author, read by
+/// [`Parties::same_author`] (the caller's reading of the person: [`crate::seat::Persons::voice`] over the rows, as the
+/// one author reading of [`withdraws::admits`] rule 1): two keys of one person extend one chain, a second person's key
+/// does not. A row by another person that names `p` as `prev` is NOT a revision of `p`'s chain: it is ignored for the
+/// head (it neither extends the chain nor contests it; read as a row of its own, it begins a chain of its own).
+///
+/// The chain is the rows joined by such revision edges, walked in both directions from `chain`. Its heads are its
+/// members no held revision of the chain succeeds. One head is the answer; several are [`RevisionHead::Contested`]
+/// (both or neither, as two concurrent claims are in [`crate::derived::slot`]); a row naming all of them in `prev`
+/// is a successor of each, so it is the one head. A `prev` that is not held, on any member of the chain, makes the
+/// answer [`RevisionHead::Waits`] on the least such id (the person of an unheld predecessor cannot be read), before
+/// any other. `chain` itself not held is `Waits(chain)`. The `cites` of a row decides nothing here: a content row has
+/// no `names` accessor, so only `prev` names a predecessor. No instant and no id order but the listing of a set.
+pub fn revision_head<R: ContentRow>(
+    rows: &[&R],
+    chain: &R::Id,
+    who: &Parties<'_, R::Key, R::Id>,
+) -> RevisionHead<R::Id> {
+    let by: BTreeMap<&R::Id, &R> = rows.iter().filter(|r| r.kind() == Kind::Content).map(|r| (r.id(), *r)).collect();
+    if !by.contains_key(chain) {
+        return RevisionHead::Waits(chain.clone());
+    }
+    // a revision edge: `r` names `p` and is by a key of `p`'s author
+    let edge = |r: &R, p: &R| r.prev().contains(p.id()) && (who.same_author)(p.signer(), r.signer());
+    let mut members: BTreeSet<&R::Id> = BTreeSet::new();
+    let mut missing: Option<R::Id> = None;
+    let mut todo: Vec<&R::Id> = alloc::vec![chain];
+    while let Some(i) = todo.pop() {
+        if !members.insert(i) {
+            continue;
+        }
+        let r = by[i];
+        for p in r.prev() {
+            match by.get(p) {
+                // an unheld predecessor: the person who authored it cannot be read
+                None => {
+                    if missing.as_ref().is_none_or(|m| p < m) {
+                        missing = Some(p.clone());
+                    }
+                }
+                Some(x) if edge(r, x) => todo.push(x.id()),
+                Some(_) => {}
+            }
+        }
+        // the revisions of `r`
+        todo.extend(by.values().filter(|s| edge(s, r)).map(|s| s.id()));
+    }
+    if let Some(m) = missing {
+        return RevisionHead::Waits(m);
+    }
+    let heads: BTreeSet<R::Id> =
+        members.iter().filter(|i| !members.iter().any(|j| edge(by[*j], by[*i]))).map(|i| (*i).clone()).collect();
+    let mut it = heads.iter();
+    match (it.next(), it.next()) {
+        (Some(h), None) => RevisionHead::Head(h.clone()),
+        _ => RevisionHead::Contested(heads),
+    }
+}

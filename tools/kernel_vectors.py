@@ -195,12 +195,20 @@ def forward(module, case, rows):
 
     def record_payload(r, version, at):
         members = [{"key": ident(k), "joined_at": ms(found_at)} for k in sorted(found["to"])]
+        if gkind == "family":
+            # a family carries no duty_holders on the wire (CC 2.6.1.4, 3.3.4): its founders are its members whose
+            # `role` is founder, every other member's role is member (a roster member's role is founder or member)
+            fdrs = set(dict(found.get("duty_holders") or ()).get("founder", ()))
+            for m, k in zip(members, sorted(found["to"])):
+                m["role"] = "founder" if k in fdrs else "member"
         p = {"group_kind": gkind, "group": {"$group": gname}, "name": gname, "version": version,
              "members": {"$set": members}, "founded_at": ms(found_at),
              "consensus_protocol": found.get("consensus_protocol", ST.DEFAULT_PROTOCOL), "asserted_at": ms(at)}
         if version == 1:
             p["nonce"] = NONCE
             dh = dict(r.get("duty_holders") or ())
+            if gkind == "family":
+                dh.pop("founder", None)      # carried by members[].role above; no other duty has a family wire form
             if dh:
                 p["duty_holders"] = {d: iset(ks) for d, ks in sorted(dh.items())}
             if r.get("duties"):
@@ -343,7 +351,7 @@ def forward(module, case, rows):
                 refs["also"] = {"cites": refset(rest)}
             emit(r["id"], {"row_type": "scores", "family": "membership:.stage", "dimension": "membership:resignation:v1",
                            "sub": ident(r["signer"]), "authorship": "authored", "author": r["signer"],
-                           "payload": {"group_kind": gkind, "group": {"$group": gname}, "member": ident(r["signer"]),
+                           "payload": {"group_kind": gkind, "group": {"$group": gname}, **at_group, "member": ident(r["signer"]),
                                        "asserted_at": ms(now())}, "refs": refs}, (r["signer"],))
         elif r["kind"] == "offer" and r.get("scope") == "registered" and r.get("conf") == "self":
             (k,) = r["to"]
@@ -527,6 +535,11 @@ def present(neutral, signer_pick=0):
             if p.get("membership"):
                 kw["membership"] = p["membership"]
             dh = {d: tuple(x["$identity"] for x in v["$set"]) for d, v in p.get("duty_holders", {}).items()}
+            if p.get("group_kind") == "family":
+                # a family's founders are the members whose role is founder (no duty_holders on its wire)
+                fs = tuple(m["key"]["$identity"] for m in p["members"]["$set"] if m.get("role") == "founder")
+                if fs:
+                    dh["founder"] = fs
             to = tuple(m["key"]["$identity"] for m in p["members"]["$set"])
             out.append(ST.found(label, signer, to, dh, cosigners=cos, **kw))
         elif w["family"] == "group:roster" and w["row_type"] == "scores":

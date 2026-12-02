@@ -7,6 +7,7 @@
 
 use crate::layers::Concluded;
 use crate::ops;
+use crate::withdraws::{self, Parties, WithdrawRow};
 use crate::Row;
 use alloc::collections::{BTreeMap, BTreeSet};
 use alloc::vec::Vec;
@@ -51,6 +52,19 @@ pub fn slot<R: Row, V: Ord + Clone>(
     picks: impl Fn(&R) -> Option<R::Id>,
     value: impl Fn(&R) -> V,
 ) -> (Option<V>, usize) {
+    let spoken: Vec<V> = slot_spoken(c, cands, picks, value).into_iter().map(|(_, v)| v).collect();
+    (ops::one(spoken.iter().cloned()), ops::count(spoken))
+}
+
+/// What the frontier of a slot speaks, row by row ([`slot`] reads it, and so does rule 5 of `crate::config`, which
+/// needs to know whose voice each value is): each row of the frontier with the value it speaks, its own or that of
+/// the claim it picks, in the order of `cands`.
+pub fn slot_spoken<R: Row, V: Ord + Clone>(
+    c: &Concluded<'_, R>,
+    cands: &[usize],
+    picks: impl Fn(&R) -> Option<R::Id>,
+    value: impl Fn(&R) -> V,
+) -> Vec<(usize, V)> {
     let ok: Vec<usize> = cands
         .iter()
         .copied()
@@ -59,18 +73,16 @@ pub fn slot<R: Row, V: Ord + Clone>(
             Some(p) => c.g.id_in_past(&p, i) && c.concluded_id(&p),
         })
         .collect();
-    let spoken: Vec<V> =
-        c.g.frontier(&ok)
-            .into_iter()
-            .map(|i| {
-                let r = c.g.row(i);
-                match picks(r).and_then(|p| c.g.idx(&p)) {
-                    Some(p) => value(c.g.row(p)),
-                    None => value(r),
-                }
-            })
-            .collect();
-    (ops::one(spoken.iter().cloned()), ops::count(spoken))
+    c.g.frontier(&ok)
+        .into_iter()
+        .map(|i| {
+            let r = c.g.row(i);
+            match picks(r).and_then(|p| c.g.idx(&p)) {
+                Some(p) => (i, value(c.g.row(p))),
+                None => (i, value(r)),
+            }
+        })
+        .collect()
 }
 
 /// Removal by causal past (`Causal.counts`): row `i` counts iff it concluded and it is in the past of every
@@ -242,13 +254,23 @@ pub enum Claim {
 ///
 /// Each signer's group is read on its own: a row of another signer is in no group but its own, and neither
 /// voids nor replaces a claim, whatever it names. It may still lie on the path by which one row of a signer
-/// has another in its past. The answer is a function of the set of rows, in any order.
+/// has another in its past. The answer is a function of the set of rows, in any order. A withdrawal by a key
+/// that is not the claim's own is read by [`claims_withdrawn`].
 pub fn claims<R: Row, N: Ord + Clone>(
     c: &Concluded<'_, R>,
     rows: &[usize],
     key: impl Fn(&R) -> Option<N>,
     ends: impl Fn(&R) -> bool,
 ) -> BTreeMap<(R::Key, N), Claim> {
+    read_claims(c, own_groups(c, rows, key), ends)
+}
+
+// each signer's rows for each key: the groups [`claims`] reads
+fn own_groups<R: Row, N: Ord + Clone>(
+    c: &Concluded<'_, R>,
+    rows: &[usize],
+    key: impl Fn(&R) -> Option<N>,
+) -> BTreeMap<(R::Key, N), Vec<usize>> {
     let mut groups: BTreeMap<(R::Key, N), Vec<usize>> = BTreeMap::new();
     for &i in rows {
         let r = c.g.row(i);
@@ -256,6 +278,15 @@ pub fn claims<R: Row, N: Ord + Clone>(
             groups.entry((r.signer().clone(), k)).or_default().push(i);
         }
     }
+    groups
+}
+
+// the heads of each group: the ONE reading of a claim, [`claims`] and [`claims_withdrawn`] alike
+fn read_claims<R: Row, N: Ord + Clone>(
+    c: &Concluded<'_, R>,
+    groups: BTreeMap<(R::Key, N), Vec<usize>>,
+    ends: impl Fn(&R) -> bool,
+) -> BTreeMap<(R::Key, N), Claim> {
     let mut out = BTreeMap::new();
     for (k, g) in groups {
         let mut heads: Vec<usize> =
@@ -270,4 +301,92 @@ pub fn claims<R: Row, N: Ord + Clone>(
         out.insert(k, claim);
     }
     out
+}
+
+// a claim row and a withdrawal as [`withdraws::admits`] reads them: the claim's `subjects` are the keys it is about
+struct AsClaim<'a, R: Row>(&'a R, &'a [R::Key]);
+
+impl<R: Row> WithdrawRow for AsClaim<'_, R> {
+    type Id = R::Id;
+    type Key = R::Key;
+    fn id(&self) -> &R::Id {
+        self.0.id()
+    }
+    fn signer(&self) -> &R::Key {
+        self.0.signer()
+    }
+    fn subjects(&self) -> &[R::Key] {
+        self.1
+    }
+}
+
+/// [`claims`] where a withdrawal by a key that is not the claim's signer may also end it, as CC 2.4.1.1 admits it
+/// ([`withdraws::admits`], the one reading): the family model's `withdraws_by` for a config claim is `{attester,
+/// subject}`, so the node a `config:{scope}` row is about (its subject) withdraws its owner's row. `subjects(row)` is
+/// the keys a claim row names as its subject (the caller's: `sub`, `subject_key_ids`); `who` is the caller's
+/// readings of the parties, as for any withdrawal ([`Parties`]: persons, affiliations, delegations; an inert `who`
+/// admits nobody). A row `w` of another signer that `is_withdrawal` says is one (a `recants` is the signer's own,
+/// never another's), naming claim row `t` in its `names`, joins the claim's group (as the signer's own withdrawal
+/// does) where `admits(w, t)` is `Ok`, read over the held rows' past; a refusal, a wait or a row not held leaves the
+/// claim standing (a withdrawal not yet admitted ends nothing; fail closed). The signer's later claim naming the
+/// withdrawal stands, as after its own. It changes neither the conclusion rule nor which signer's claim wins
+/// (node against owner is the caller's, pending the Constitution): it ends a claim and nothing else. A withdrawal so admitted is no claim of its own signer's: it leaves that signer's own group for the key (a node's value row concurrent with its withdrawal of its owner's row keeps its claim), unless it also names a row of its own group.
+pub fn claims_withdrawn<R: Row, N: Ord + Clone>(
+    c: &Concluded<'_, R>,
+    rows: &[usize],
+    key: impl Fn(&R) -> Option<N>,
+    ends: impl Fn(&R) -> bool,
+    is_withdrawal: impl Fn(&R) -> bool,
+    subjects: impl Fn(&R) -> Vec<R::Key>,
+    who: &Parties<'_, R::Key, R::Id>,
+) -> BTreeMap<(R::Key, N), Claim> {
+    let past = |a: &R::Id, b: &R::Id| match (c.g.idx(a), c.g.idx(b)) {
+        (Some(x), Some(y)) => Ok(c.g.in_past(x, y)),
+        (None, _) => Err(a.clone()),
+        (_, None) => Err(b.clone()),
+    };
+    let mut groups = own_groups(c, rows, &key);
+    // admitted withdrawals of another signer's claim: they end that claim and are no claim of their own signer's
+    let mut foreign: Vec<usize> = Vec::new();
+    for &wi in rows {
+        let w = c.g.row(wi);
+        if !is_withdrawal(w) {
+            continue;
+        }
+        for &ti in rows {
+            let t = c.g.row(ti);
+            let Some(k) = key(t) else { continue };
+            if t.signer() == w.signer() || !w.names().contains(t.id()) {
+                continue;
+            }
+            let subs = subjects(t);
+            if withdraws::admits(&AsClaim(w, &[]), &AsClaim(t, &subs), &past, who).is_ok() {
+                let g = groups.entry((t.signer().clone(), k)).or_default();
+                if !g.contains(&wi) {
+                    g.push(wi);
+                }
+                if !foreign.contains(&wi) {
+                    foreign.push(wi);
+                }
+            }
+        }
+    }
+    for wi in foreign {
+        let w = c.g.row(wi);
+        // a withdrawal that also names a row of its own signer's group keeps today's reading there
+        let names_own = rows.iter().any(|&x| {
+            let r = c.g.row(x);
+            r.signer() == w.signer() && x != wi && key(r).is_some() && w.names().contains(r.id())
+        });
+        if let (Some(k), false) = (key(w), names_own) {
+            let own = (w.signer().clone(), k);
+            if let Some(g) = groups.get_mut(&own) {
+                g.retain(|&x| x != wi);
+                if g.is_empty() {
+                    groups.remove(&own);
+                }
+            }
+        }
+    }
+    read_claims(c, groups, ends)
 }

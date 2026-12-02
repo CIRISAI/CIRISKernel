@@ -12,7 +12,9 @@ Rows (dicts of causal_kernel.row):
                attestation_prefixes, a CC 2.6.1.2 set: sorted ascending, deduplicated), `at` (asserted_at), `until`
                (valid_until, optional: the term), `fed` (cohort_scope is federation; default True).
     withdraws  kind "withdraws" (or "recants"): signer, `of` the grant it retracts, whole (CC 3.3.7 Revocation).
-    announce   kind "announce": a node's announcement of itself (CC 5.4.6), signer the node.
+    announce   kind "announce": a node's announcement (CC 5.4.6 as ruled): the node's OWNER-binding placed at
+               cohort_scope federation: the owner's row (signer the owner, not the node), `node` the node it announces.
+               Live while not withdrawn: a withdrawal of it un-announces, the self binding standing.
     key lane   key_end rows (records, rotations, a key's own revocation), concluded by key_end.RULE in the same
                causal order: the key view reads them.
     seat rows  the owner binding (seat.py: an offer of scope `owner` over the node, and the owner's acceptance), and
@@ -22,7 +24,7 @@ Rows (dicts of causal_kernel.row):
 Concluded (RULE, the row and its past):
     a grant concludes when it is well formed: one peer, and its classes non-empty strings, sorted ascending with
         no duplicate (CC 3.3.7: "sorted ascending + deduplicated", so two holders agree byte for byte).
-    a withdrawal concludes when the row it names is a concluded grant. WHO may withdraw is derived (below).
+    a withdrawal concludes when the row it names is a concluded grant or announcement. WHO may withdraw is derived (below).
     the key lane as key_end.RULE concludes it; every other row as seat.seat_rule concludes it.
 
 Derived, read AT A ROW (`at_row`; None reads every held row, the reader's whole holding):
@@ -32,11 +34,15 @@ Derived, read AT A ROW (`at_row`; None reads every held row, the reader's whole 
                  (revocation, rotation), or taken up on the reader's own line before it held the end, or part of a
                  count final by acknowledgement. A stated instant never helps a grant concurrent with an end. The
                  reader, its final counts and the self roster are the caller's (`kv`; default: no reader).
-    placement    a grant at federation scope is a grant only where its signer and its peer each have an announcement
-                 in its past whose signature counts by the key view ("A grant that an unannounced node signs or is
-                 named in is never placed at federation"). A grant held between the two (`fed` False) reads no
-                 announcement: its placement, holding it between the two nodes and serving it to no other, is the
-                 replication layer's (Edge's duty).
+    placement    a grant at federation scope (CC 3.3.7 as ruled) names each of its two nodes' federation owner-bindings
+                 (their announcements) under `cites`, and is a grant only where each cited announcement is held,
+                 counts by the key view (its signer, the owner) and is live (not withdrawn) at the reading. A cited
+                 row not held: the grant WAITS on it (("waits", id): in force nowhere until it is held; `waits`).
+                 A grant that cites no live announcement for a node, or cites a binding that is ended or not at
+                 federation, is not placed at federation: it counts as no federation grant ("A grant that an
+                 unannounced node signs or is named in is never placed at federation"). A grant held between the two
+                 (`fed` False) reads no announcement: its placement, holding it between the two nodes and serving it
+                 to no other, is the replication layer's (Edge's duty).
     the fold     THE ONE DEFAULT FOLD (fold_default, the twin of derived::fold_default): causal first, and a row
                  beats every row something in its own past beat (r97 CF1: a fork cannot revive a beaten branch);
                  of the rows left, the latest asserted_at, then the lowest id.
@@ -95,6 +101,9 @@ Planted breaks (MUT), each must change a case of check_consent.py:
     term_closed             the term read as closed: in force at until itself
     owner_any               any key's grant moves the node's rows
     for_key_unread          an owner's grant that names one machine moves every node of the owner's (Q12)
+    owner_grant_all_nodes   an owner's grant that names no for_key moves every node of the owner's (Q12 ruled: moves none)
+    federation_cites_unread a federation grant's cites are unread: any announcement of the node in its past places it
+    cited_binding_wait_unread  a cited announcement not held is no wait (the grant is read on the cites it has)
     steward_unread          a steward's grant naming a machine counts for nothing (Q13)
     steward_any_unnamed     a steward's grant counts for a machine it does not name (Q13)
     steward_bound_unread    a steward's grant does not bound the machine's own stance (Q13)
@@ -105,6 +114,8 @@ Planted breaks (MUT), each must change a case of check_consent.py:
     future_grant            a grant not in at_row's past is read
     federation_unannounced  a grant at federation scope is placed with an unannounced party
     announcement_unviewed   an announcement counts without the key view
+    announcement_withdrawn_unread  a withdrawn announcement still announces
+    announces_unread        an announcement of another node announces
 """
 import os
 import sys
@@ -123,17 +134,18 @@ SEAT_KINDS = ("offer", "accept", "withdraw", "unseat")
 
 
 # ---- rows ------------------------------------------------------------------------------------------------
-def grant(id, signer, peer, classes, at=None, names=(), until=None, fed=True, for_key=None):
+def grant(id, signer, peer, classes, at=None, names=(), until=None, fed=True, for_key=None, cites=()):
     return CK.row(id, "grant", signer, names, peer=peer, classes=tuple(classes), at=at, until=until, fed=fed,
-                  for_key=for_key)
+                  for_key=for_key, cites=tuple(cites))
 
 
 def withdraws(id, signer, of, names=(), kind="withdraws"):
     return CK.row(id, kind, signer, tuple(names) + ((of,) if of not in names else ()), of=of)
 
 
-def announce(id, node, names=()):
-    return CK.row(id, "announce", node, names)
+def announce(id, owner, node, names=()):
+    """A node's announcement: the owner's federation owner-binding row, `node` the node it announces."""
+    return CK.row(id, "announce", owner, names, node=node)
 
 
 def note(id, signer, names=()):
@@ -159,7 +171,7 @@ def consent_rule(r, P, past):
         return well_formed(r)
     if k in ENDS:
         g = next((q for q in P if q["id"] == r.get("of")), None)
-        return g is not None and g["kind"] == "grant"
+        return g is not None and g["kind"] in ("grant", "announce")
     return True
 
 
@@ -250,7 +262,7 @@ def may_withdraw(S, w, g, kv=None):
     if pw is not None and pw == pg and "withdraw_person_unread" not in MUT \
             and _person_stands(S, w, k, pw, kv or key_view(S)):
         return True
-    if k == g["peer"]:
+    if g.get("peer") is not None and k == g["peer"]:
         return True
     o = owner_over(rows, k)                                  # w's signer a node the grant is for
     if o is not None and person_over(rows, o) == pg and pg is not None and "withdraw_node_unread" not in MUT \
@@ -301,16 +313,43 @@ def voice(S, g, kv):
     return kv(g["id"], g["peer"] if "voice_wrong_key" in MUT else g["signer"])
 
 
-def placed(S, g, kv):
-    """A grant at federation scope only where both parties announced in its past, each announcement counting by the
-    key view."""
+def placement(S, g, kv, at_row=None):
+    """("placed",), ("unplaced",) or ("waits", id): a grant held between the two is placed; a grant at federation
+    scope names each of its two nodes' announcements under `cites` (CC 3.3.7 as ruled) and is placed only where each
+    is held, counts by the key view (its signer, the owner) and is live (not withdrawn at at_row). A cited row not
+    held is a wait (the least id), ahead of any other answer. Cited rows that are no announcement are not read.
+    MUTATIONS federation_unannounced (always placed), federation_cites_unread (any announcement of the node in the
+    grant's past), cited_binding_wait_unread (an unheld cite is no wait), announcement_unviewed,
+    announcement_withdrawn_unread, announces_unread."""
     if not g.get("fed", True) or "federation_unannounced" in MUT:
-        return True
-    anc = S.anc[g["id"]]
+        return ("placed",)
+    cites = g.get("cites", ())
+    unheld = sorted(c for c in cites if c not in S.by)
+    if unheld and "cited_binding_wait_unread" not in MUT and "federation_cites_unread" not in MUT:
+        return ("waits", unheld[0])
+    if "federation_cites_unread" in MUT:
+        anc = S.anc[g["id"]]
+        pool = [a for a in S.Cs if a["id"] in anc]
+    else:
+        pool = [S.by[c] for c in cites if c in S.by]
+
     def announced(k):
-        return any(a["kind"] == "announce" and a["signer"] == k and a["id"] in anc
-                   and ("announcement_unviewed" in MUT or kv(a["id"], k)) for a in S.Cs)
-    return announced(g["signer"]) and announced(g["peer"])
+        return any(a["kind"] == "announce" and ("announces_unread" in MUT or a.get("node") == k) and S.C.get(a["id"])
+                   and ("announcement_unviewed" in MUT or kv(a["id"], a["signer"]))
+                   and ("announcement_withdrawn_unread" in MUT or not withdrawn(S, a, at_row, kv)) for a in pool)
+    return ("placed",) if announced(g["signer"]) and announced(g["peer"]) else ("unplaced",)
+
+
+def placed(S, g, kv, at_row=None):
+    return placement(S, g, kv, at_row) == ("placed",)
+
+
+def waits(S, at_row=None, kv=None):
+    """The cited rows the grants read at at_row wait on: the not-held announcements of the grants in at_row's past
+    with a voice."""
+    kv = kv or key_view(S)
+    return frozenset(p[1] for g in K.sel(S.Cs, kind="grant") if g["id"] in _past(S, at_row) and voice(S, g, kv)
+                     for p in [placement(S, g, kv, at_row)] if p[0] == "waits")
 
 
 def withdrawn(S, g, at_row, kv=None):
@@ -339,7 +378,7 @@ def in_term(g, now):
 
 def _grants(S, at_row, kv):
     past = frozenset(S.by) if "future_grant" in MUT and _held(S, at_row) else _past(S, at_row)
-    return [g for g in K.sel(S.Cs, kind="grant") if g["id"] in past and voice(S, g, kv) and placed(S, g, kv)]
+    return [g for g in K.sel(S.Cs, kind="grant") if g["id"] in past and voice(S, g, kv) and placed(S, g, kv, at_row)]
 
 
 def _instant_key(g):
@@ -433,17 +472,23 @@ def principals(S, node, at_row=None):
 
 
 def for_node(g, p, node):
-    """A grant by principal p moves node's rows: the node's own always; an owner's, unless it names (`for_key`) a
-    machine other than the node (Q12, pending the Constitution's ruling: the narrowing is the fail-closed reading).
-    MUTATION for_key_unread: an owner's grant moves every node of the owner's, named or not."""
-    return p == node or g.get("for_key") is None or g["for_key"] == node or "for_key_unread" in MUT
+    """A grant by principal p moves node's rows: the node's own always; an owner's only where it names (`for_key`) this
+    node (Q12, ruled 2026-12-01): an owner's grant that names NO for_key is malformed and moves
+    nothing; the node's own grant carries none and moves the node's own rows. MUTATIONS for_key_unread: an owner's
+    grant moves every node of the owner's, named or not; owner_grant_all_nodes: one that names none moves every node
+    (the reading before the ruling)."""
+    return (p == node or g.get("for_key") == node or "for_key_unread" in MUT
+            or (g.get("for_key") is None and "owner_grant_all_nodes" in MUT))
 
 
 def steward(S, node, at_row=None):
     """The node's steward at at_row (CC 4.4.3.19; TEXT + as shipped, persist v44.6 consent_by_humans.rs): the person
     its key is occurrence-bound to (the person map over at_row's past with it), where that is neither the node nor
-    its owner. None where no row is read (at_row None: fail closed). The granter of a live `delegates_to` to the
-    node is the caller's reading in the crate (`Reading::delegator`) and is not modelled.
+    its owner. The one arm: the node KEY's own person, the person consenting in their own voice for their own device,
+    never custody (CC 3.4.7.3: "An `identity_occurrence` binds nothing and is no anchor"; the granter of a
+    `delegates_to` confers a job, not custody, and is no steward: custody of a machine comes only from its owner, a
+    principal). An agent's key is its own person (rep_of, CC 4.4.3.19: "never an occurrence of theirs"), so none.
+    None where no row is read (at_row None: fail closed).
     MUTATION steward_unread: no steward."""
     if at_row is None or at_row not in S.anc or "steward_unread" in MUT:
         return None

@@ -22,11 +22,17 @@
 //!   held reads nothing (no grant in force, an empty set, `None`).
 //! - *Voice*: the grant's signer's signature counts by the key view (the end rule every count reads: a key end is
 //!   a cut). A stated instant never helps a grant concurrent with an end.
-//! - *Placement*: a grant at federation scope is a grant only where its signer and its peer each have an
-//!   announcement in its past whose signature counts by the key view (CC 3.3.7: "A grant that an unannounced node
-//!   signs or is named in is never placed at federation"). A grant held between the two (`federation()` false) reads
-//!   no announcement: holding it between the two nodes and serving it to no other is the replication layer's
-//!   (**Edge's duty**).
+//! - *Placement* ([`federation_of`]; CC 3.3.7 and CC 5.4.6 as ruled): a node's ANNOUNCEMENT is its OWNER-binding
+//!   placed at `cohort_scope: federation` ([`Kind::Announcement`]): the owner's row, not the node's; live while not
+//!   withdrawn (withdrawing the federation row un-announces, the node's self row standing). A grant at federation
+//!   scope names each of its two nodes' announcements under `refs.also.cites` ([`ConsentRow::cites`]) and is a
+//!   grant only where each cited announcement is held, counts by the key view (its signer, the owner) and is live at
+//!   the reading. A cited row not held: the grant WAITS on it ([`Federation::Waits`], [`waits`]), in force nowhere
+//!   until it is held. A grant that cites no live announcement for a node, or only a binding that is ended or not at
+//!   federation (no announcement), is [`Federation::Unplaced`]: it counts as no federation grant ("A grant that an
+//!   unannounced node signs or is named in is never placed at federation"). A grant held between the two
+//!   (`federation()` false) reads no announcement: holding it between the two nodes and serving it to no other is
+//!   the replication layer's (**Edge's duty**).
 //! - *The fold* ([`winners`]): [`crate::derived::fold_default`], the one default fold, per (signer, peer): causal
 //!   first, a row beating every row something in its own past beat, then the latest `asserted_at`, then the lowest
 //!   id. A withdrawal or the term of the latest grant revives no earlier one (CC 3.3.7: on revoke the node "MUST
@@ -47,11 +53,14 @@
 //! [`Reading::owner`] at `at` (A7, as ruled: the owner is read at the reading row, so a grant an owner made before
 //! it owned the node moves the node's rows once the binding is in `at`'s past). A grant by any other key moves none
 //! of the node's rows. An owner's grant that names one machine ([`ConsentRow::for_key`]) moves only that machine's
-//! rows (Q12, pending: the narrowing is the fail-closed reading); the node's own grant, and an owner's grant that
-//! names none, are read as before. **The steward arm** (Q13; TEXT CC 4.4.3.19 + as shipped, persist v44.6
+//! rows; the node's own grant, which carries no `for_key`, moves the node's own rows. An
+//! owner's grant that names NO `for_key` is malformed and moves nothing (Q12, ruled by the Constitution 2026-12-01: the
+//! owner's grant names the node it moves). **The steward arm** (Q13; TEXT CC 4.4.3.19 + as shipped, persist v44.6
 //! `consent_by_humans.rs`): a human's grant naming a machine in `for_key` counts for that machine where the human is
-//! its steward (the person its key is occurrence-bound to, or the granter of a live `delegates_to` to it,
-//! [`Reading::delegator`]), and it folds with the machine's own stance: it bounds it.
+//! its steward (the person the node KEY's own person reading gives, [`Reading::person`]: the person consenting in
+//! their own voice for their own device; never custody), and it folds with the machine's own stance: it bounds it.
+//! Custody of a machine comes only from its owner (CC 3.4.7.3): the owner is a principal, and an unmarked
+//! `delegates_to` confers a job, not custody, so no granter of one is a steward.
 //!
 //! Edge's replication set is the operator-addressed peers that are in the [`peer_set`] of a principal of the
 //! node ([`replication_set`]), and [`may_send`] gates each row.
@@ -78,7 +87,9 @@ pub enum Kind {
     Grant,
     /// A `withdraws` or `recants` of the grant [`ConsentRow::withdraws`] names.
     Withdrawal,
-    /// A node's announcement of itself (CC 5.4.6), signed by the node.
+    /// A node's announcement (CC 5.4.6 as ruled): the node's OWNER-binding placed at `cohort_scope: federation`: the
+    /// owner's row, signed by the owner, not by the node. The node it announces is [`ConsentRow::announces`]. Live
+    /// while not withdrawn: a [`Kind::Withdrawal`] of it un-announces, the node's self binding standing.
     Announcement,
     /// Any other row: read only as a place in the causal order (and by the caller's readings).
     Other,
@@ -119,11 +130,20 @@ pub trait ConsentRow: Row {
     }
     /// On a grant: the one machine it is for (`for_key`), where an owner's grant names the node it moves rows for.
     /// Read in [`may_send`] and [`replication_set`] for a grant by a principal that is not the node itself: such a
-    /// grant that names a `for_key` moves only that machine's rows; one that names none moves every node of the
-    /// owner's, as before. Q12, pending the Constitution's ruling: the narrowing is the fail-closed reading. `None`
-    /// where the caller does not say.
+    /// grant that names a `for_key` moves only that machine's rows; one that names none is malformed and moves
+    /// nothing (Q12, ruled 2026-12-01). A grant signed by the node itself carries none and moves the node's own
+    /// rows. `None` where the row states none.
     fn for_key(&self) -> Option<&Self::Key> {
         None
+    }
+    /// On an announcement: the node it announces (the node of the owner-binding it is). `None` on every other row.
+    fn announces(&self) -> Option<&Self::Key> {
+        None
+    }
+    /// On a grant: the rows it cites (`refs.also.cites`); at federation scope, each of its two nodes' announcements
+    /// ([`federation_of`]). Empty where it cites none.
+    fn cites(&self) -> &[Self::Id] {
+        &[]
     }
 }
 
@@ -139,13 +159,6 @@ pub trait Reading<I, K> {
     /// `node`'s one owner ([`crate::seat::Seats::owner`]) over the concluded rows in `row`'s past, with `row` itself
     /// where `inclusive`; over every held row where `row` is `None`. `None` with none or two.
     fn owner(&self, node: &K, row: Option<&I>, inclusive: bool) -> Option<K>;
-    /// The granters of every live `delegates_to` to `node` over the rows in `row`'s past, with `row` itself where
-    /// `inclusive` (CC 4.4.3.19: a steward of a machine is its occurrence-bound identity, or a granter of a live
-    /// delegation to it; several granters are several stewards, none picked). The caller's reading; empty where it
-    /// does not say, which fails closed (that steward arm is not read).
-    fn delegator(&self, _node: &K, _row: &I, _inclusive: bool) -> BTreeSet<K> {
-        BTreeSet::new()
-    }
 }
 
 /// The reading a call takes.
@@ -161,13 +174,15 @@ pub fn well_formed<R: ConsentRow>(r: &R) -> bool {
 }
 
 /// The conclusion rule for the consent rows: a grant concludes when [`well_formed`]; a withdrawal when it names a
-/// concluded grant (who may withdraw is [`may_withdraw`]). Every other row concludes here; the caller's own rule
-/// decides it.
+/// concluded grant or announcement (who may withdraw is [`may_withdraw`]). Every other row concludes here; the
+/// caller's own rule decides it.
 pub fn conclude_rule<R: ConsentRow>(p: &Past<'_, '_, R>) -> bool {
     let r = p.row();
     match r.kind() {
         Kind::Grant => well_formed(r),
-        Kind::Withdrawal => r.withdraws().and_then(|g| p.get(g)).is_some_and(|g| g.kind() == Kind::Grant),
+        Kind::Withdrawal => {
+            r.withdraws().and_then(|g| p.get(g)).is_some_and(|g| matches!(g.kind(), Kind::Grant | Kind::Announcement))
+        }
         Kind::Announcement | Kind::Other => true,
     }
 }
@@ -204,20 +219,71 @@ pub fn voice<R: ConsentRow>(c: &Concluded<'_, R>, g: usize, rd: Rd<'_, R>) -> bo
     rd.counts(r.id(), r.signer())
 }
 
-/// Whether grant `g` is placed: held between the two, or at federation scope with both parties announced in its
-/// past, each announcement counting by the key view.
-pub fn placed<R: ConsentRow>(c: &Concluded<'_, R>, g: usize, rd: Rd<'_, R>) -> bool {
+/// Where a federation-scope grant stands against the announcements it cites ([`federation_of`]).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Federation<I> {
+    /// Placed: held between the two nodes, or each of its two nodes' announcements cited, held and live.
+    Placed,
+    /// Not placed at federation: a node with no cited live announcement (none cited, or the cited binding is ended,
+    /// or is not at federation). It counts as no federation grant.
+    Unplaced,
+    /// Waits on the cited row `I`, not held: in force nowhere until it is.
+    Waits(I),
+}
+
+/// Where grant `g` is placed at `at` (`None`: every held row): held between the two (`federation()` false), or at
+/// federation scope with a live announcement cited for each of its two nodes (its signer and its peer): a held cited
+/// [`Kind::Announcement`] that announces the node ([`ConsentRow::announces`]), counts by the key view (its signer, the
+/// owner, counts) and is not withdrawn at `at` ([`withdrawn`]). A cited row that is not held is a Wait, the least such
+/// id, ahead of any other answer. Cited rows that are not announcements are not read.
+pub fn federation_of<R: ConsentRow>(
+    c: &Concluded<'_, R>,
+    g: usize,
+    at: Option<usize>,
+    rd: Rd<'_, R>,
+) -> Federation<R::Id> {
     let r = c.g.row(g);
     if !r.federation() {
-        return true;
+        return Federation::Placed;
+    }
+    if let Some(w) = r.cites().iter().filter(|x| c.g.idx(x).is_none()).min() {
+        return Federation::Waits(w.clone());
     }
     let announced = |k: &R::Key| {
-        c.cs().iter().any(|&a| {
+        r.cites().iter().filter_map(|x| c.g.idx(x)).any(|a| {
             let q = c.g.row(a);
-            q.kind() == Kind::Announcement && q.signer() == k && c.g.in_past(a, g) && rd.counts(q.id(), k)
+            q.kind() == Kind::Announcement
+                && q.announces() == Some(k)
+                && c.concluded(a)
+                && rd.counts(q.id(), q.signer())
+                && !withdrawn(c, a, at, rd)
         })
     };
-    r.peer().is_some_and(|peer| announced(r.signer()) && announced(peer))
+    if r.peer().is_some_and(|peer| announced(r.signer()) && announced(peer)) {
+        Federation::Placed
+    } else {
+        Federation::Unplaced
+    }
+}
+
+/// Whether grant `g` is placed at `at` ([`federation_of`] is [`Federation::Placed`]).
+pub fn placed<R: ConsentRow>(c: &Concluded<'_, R>, g: usize, at: Option<usize>, rd: Rd<'_, R>) -> bool {
+    federation_of(c, g, at, rd) == Federation::Placed
+}
+
+/// The cited rows the grants read at `at` wait on ([`Federation::Waits`]): the not-held announcements of the grants in
+/// `at`'s past with a voice. Empty where `at` is not held.
+pub fn waits<R: ConsentRow>(c: &Concluded<'_, R>, at: Option<&R::Id>, rd: Rd<'_, R>) -> BTreeSet<R::Id> {
+    let Some(at) = reading(c, at) else { return BTreeSet::new() };
+    c.cs()
+        .iter()
+        .copied()
+        .filter(|&i| c.g.row(i).kind() == Kind::Grant && at.is_none_or(|a| upto(c, i, a)) && voice(c, i, rd))
+        .filter_map(|i| match federation_of(c, i, at, rd) {
+            Federation::Waits(w) => Some(w),
+            _ => None,
+        })
+        .collect()
 }
 
 /// The held rows that end `owner`'s ownership of `node`: one where `owner` is the node's owner over its past and not
@@ -383,7 +449,7 @@ pub fn winners<R: ConsentRow>(
                 && r.peer().is_some()
                 && at.is_none_or(|a| upto(c, i, a))
                 && voice(c, i, rd)
-                && placed(c, i, rd)
+                && placed(c, i, at, rd)
         })
         .collect();
     Some(crate::derived::fold_default(c, &rows, |r: &R| r.peer().cloned(), |_| 0, |r: &R| r.at()))
@@ -447,15 +513,18 @@ pub fn principals<R: ConsentRow>(node: &R::Key, at: Option<&R::Id>, rd: Rd<'_, R
     core::iter::once(node.clone()).chain(rd.owner(node, at, true)).collect()
 }
 
-/// The node's stewards at `at` (CC 4.4.3.19; **TEXT + as shipped**, persist v44.6 `consent_by_humans.rs`): the
-/// person its key is occurrence-bound to ([`Reading::person`] over `at`'s past with it, the one person reading) and
-/// the granter of a live delegation to it ([`Reading::delegator`]), neither the node itself nor its owner (the owner
-/// is a principal). Empty where no row is read (`at` `None`: fail closed).
+/// The node's stewards at `at` (CC 4.4.3.19; **TEXT + as shipped**, persist v44.6 `consent_by_humans.rs`): the one
+/// arm left is the node KEY's own person ([`Reading::person`] over `at`'s past with it, the one person reading,
+/// [`crate::seat::Persons::voice`]): the person consenting in their own voice for their own device, never custody
+/// ("An `identity_occurrence` binds nothing and is no anchor", CC 3.4.7.3). Custody of a machine comes only from its
+/// owner, a principal ([`principals`]); the granter of a `delegates_to` is no steward (CC 3.4.7.3: an unmarked
+/// `delegates_to` "confers a job, not custody, and MUST NOT satisfy this clause"). Neither the node itself nor its
+/// owner. An agent's key is its own person ([`crate::seat::Persons::voice`]: "never an occurrence of theirs", CC
+/// 4.4.3.19), so it has none. Empty where no row is read (`at` `None`: fail closed).
 fn stewards<R: ConsentRow>(node: &R::Key, at: Option<&R::Id>, rd: Rd<'_, R>) -> BTreeSet<R::Key> {
     let Some(at) = at else { return BTreeSet::new() };
     let owner = rd.owner(node, Some(at), true);
-    let found = rd.person(node, at, true).into_iter().chain(rd.delegator(node, at, true));
-    found.filter(|s| s != node && Some(s) != owner.as_ref()).collect()
+    rd.person(node, at, true).into_iter().filter(|s| s != node && Some(s) != owner.as_ref()).collect()
 }
 
 /// A steward's grants in force to `peer` that name `node` (`for_key`): a steward's grant counts for a machine only
@@ -547,10 +616,10 @@ fn send_fold<'a, R: ConsentRow>(
     Some((own, sg.iter().map(|g| g.id()).collect()))
 }
 
-// a grant by principal `p` moves `node`'s rows: the node's own grant always; an owner's, unless it names (`for_key`) a
-// machine other than the node
+// a grant by principal `p` moves `node`'s rows: the node's own grant always; an owner's only where it names (`for_key`)
+// this node (Q12 ruled: one naming none is malformed and moves nothing)
 fn for_node<R: ConsentRow>(g: &R, p: &R::Key, node: &R::Key) -> bool {
-    p == node || g.for_key().is_none_or(|f| f == node)
+    p == node || g.for_key() == Some(node)
 }
 
 /// Edge's fan-out: the operator-addressed peers to which some class moves from the node ([`may_send`]'s fold: the

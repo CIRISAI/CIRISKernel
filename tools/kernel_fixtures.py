@@ -37,6 +37,16 @@ Sources (all under models/):
               model's answer. tests/consent.rs replays it through consent::in_force, peer_set and may_send.
     withdraws causal_kernel/check_withdraws.py: who may withdraw a row (CC 2.4.1.1, rules 0 to 4): its case table and a
               sample of its bounded sweep. tests/withdraws.rs replays it through withdraws::admits.
+    claims_withdrawn causal_kernel/check_claims.py: a claim's withdrawal by another key (the subject of a config row), through
+              withdraws::admits. tests/claims.rs replays it through derived::claims_withdrawn.
+    config    causal_kernel/check_config.py: a config key is a slot (CC 2.7.7): one value, contested or none; rule 5 by the removal
+              test. tests/config.rs replays it through config::config_value.
+    consent_state causal_kernel/check_consent_state.py: a subject's stance toward a target (CC 3.3.1): granted, revoked, none,
+              ended. tests/consent_state.rs replays it through consent_state::stance_fold.
+    signers   causal_kernel/check_signers.py: who may sign a row of a family (CC 3.1, the signer_rule column). tests/signers.rs
+              replays it through signers::may_sign and signers::reads.
+    revision  causal_kernel/check_revision.py: the head of a file's revision chain (prev), a fork contested, who may extend it
+              (a person). tests/revision.rs replays it through content::revision_head.
     copy      causal_kernel/check_copy.py: what a node does with a row for a party (hold, offer, serve, park, discard), what the
               answer read, and the standing between two node keys (kernel 0.6): its case table and a sample of its
               sweep. tests/copy.rs replays it through copy::route and copy::between.
@@ -1253,6 +1263,16 @@ def main():
     dump("consent.json", consent_cases(), out)
     import check_withdraws as WDC
     dump("withdraws.json", WDC.fixture(), out)
+    import check_claims as CLC
+    dump("claims_withdrawn.json", CLC.fixture(), out)
+    import check_revision as RVC
+    dump("revision.json", RVC.fixture(), out)
+    import check_config as CFC
+    dump("config.json", CFC.fixture(), out)
+    import check_consent_state as CSC
+    dump("consent_state.json", CSC.fixture(), out)
+    import check_signers as SGC
+    dump("signers.json", SGC.fixture(), out)
     import check_copy as CPC
     dump("copy.json", CPC.fixture(), out)
     import check_planes as PLC
