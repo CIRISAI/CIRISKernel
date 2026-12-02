@@ -176,10 +176,10 @@ def cited_class(row):
     v = c.get("value") if isinstance(c, dict) else c
     if not isinstance(v, dict):
         return None
-    # CC 3.3.1: a `consent:scope:{kind}` row "is descriptive — no fold reads it and it confers nothing", so a duty never
-    # cites it as its permission. The model's cell for it is wrong at v1.0-rc23-pre11 (CC, 2026-12-01: fixed in the next
-    # tag); this exclusion goes when the kernel re-pins past it.
-    if row.get("family") == "consent:scope:{kind}":
+    # a family of kind `Facts` is descriptive and confers nothing (CC 3.3.1, the `consent:scope:{kind}` kind cell at
+    # v1.0-rc23-pre12): it is no permission a duty follows, whatever its confers cell names
+    k = row.get("kind")
+    if (k.get("value") if isinstance(k, dict) else k) == "Facts":
         return None
     return "permission" if "permission" in str(v.get("relation", "")).split("|") else None
 
