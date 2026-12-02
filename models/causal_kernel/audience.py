@@ -484,7 +484,11 @@ def follow(r, own, followed, rule, person=None, by=None):
     refusal. The followed row must be held and concluded (follows_not_held otherwise). rule "same": the
     placement and the audience of the followed row; "narrower": every person of its audience is a person of the
     followed row's (the Constitution's ruling: over persons, not keys and not the placement word; `person` is the
-    person contract, the person's current key roster). MUTATION follows_unread."""
+    person contract, the person's current key roster). rule "same": the placement must equal the followed row's
+    (follows_mismatch) and the row's own audience lie within the followed row's by persons (follows_wider); the answer
+    is the followed row's placement and audience (a custody receipt reaches whoever its file row reaches; K16/K17). A
+    row of a follows family is placed ONLY by this, over its followed row's answer from `audiences`; `place` alone
+    is its own scope, never its answer. MUTATIONS follows_unread, follows_exact (the old equality)."""
     if own[0] != "placed" or "follows_unread" in MUT:
         return own
     fid, why = followed_of(r, by)
@@ -499,7 +503,13 @@ def follow(r, own, followed, rule, person=None, by=None):
     if followed[0] != "placed":
         return ("refused", "follows_unplaced")
     if rule == "same":
-        return own if own[1] == followed[1] and own[2] == followed[2] else ("refused", "follows_mismatch")
+        if "follows_exact" in MUT:                         # MUTATION: the old equality of placement and audience
+            return own if own[1] == followed[1] and own[2] == followed[2] else ("refused", "follows_mismatch")
+        if own[1] != followed[1]:
+            return ("refused", "follows_mismatch")
+        if not _persons_within(own[2], followed[2], person or Persons(lambda k: k, lambda p: (p,))):
+            return ("refused", "follows_wider")
+        return ("placed", followed[1], followed[2])         # the answer is the followed row's: it inherits its audience
     person = person or Persons(lambda k: k, lambda p: (p,))
     return own if _persons_within(own[2], followed[2], person) else ("refused", "follows_wider")
 
@@ -511,6 +521,7 @@ def audiences(rows, roster, person, joins=NO_JOINS):
     out = {r["id"]: place(r, roster, person, joins) for r in rows}
     # follows, along chains of followers: each against its followed row's answer, once that one is settled
     followers = [r for r in rows if out[r["id"]][0] == "placed" and family_of(r["family"]) in FOLLOWS]
+    tracking = []                       # the Same followers with the row each follows: they track its audience below
     while followers:
         ready = [r for r in followers if followed_of(r, by)[0] not in {f["id"] for f in followers}]
         if not ready:                                          # a cycle of followers: none is placed
@@ -520,6 +531,8 @@ def audiences(rows, roster, person, joins=NO_JOINS):
         for r in ready:
             out[r["id"]] = follow(r, out[r["id"]], out.get(followed_of(r, by)[0]), FOLLOWS[family_of(r["family"])],
                                   person, by)
+            if out[r["id"]][0] == "placed" and FOLLOWS[family_of(r["family"])] == "same" and followed_of(r, by)[0] in out:
+                tracking.append((r["id"], followed_of(r, by)[0]))
         followers = [r for r in followers if r not in ready]
     by = {r["id"]: r for r in rows}
     namers = {i: [] for i in by}
@@ -530,6 +543,11 @@ def audiences(rows, roster, person, joins=NO_JOINS):
     changed = True
     while changed:
         changed = False
+        for i, f in tracking:           # a Same follower holds its followed row's audience as carriage has widened it
+            if out[f][0] == "placed" and "follows_exact" not in MUT and "follows_untracked" not in MUT:   # MUTATION follows_untracked
+                grown = _union(out[i][2], out[f][2])
+                if grown != out[i][2]:
+                    out[i] = ("placed", out[i][1], grown); changed = True
         for i, a in out.items():
             if a[0] != "placed":
                 continue

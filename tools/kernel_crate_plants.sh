@@ -1012,8 +1012,8 @@ plant "consent: a class entry covers by raw prefix, colon or not" src/consent.rs
 plant "consent: a grant whose classes are no sorted set concludes" src/consent.rs '        Kind::Grant => well_formed(r),' '        Kind::Grant => true,'
 plant "consent: the key view unread" src/consent.rs '    rd.counts(r.id(), r.signer())' '    rd.counts(r.id(), r.signer()) || true'
 plant "consent: the key view asked about the peer's key" src/consent.rs '    rd.counts(r.id(), r.signer())' '    rd.counts(r.id(), r.peer().unwrap_or(r.signer()))'
-plant "consent: a federation grant with an unannounced party placed" src/consent.rs '                && placed(c, i, rd)' '                && (placed(c, i, rd) || true)'
-plant "consent: an announcement counted without the key view" src/consent.rs 'c.g.in_past(a, g) && rd.counts(q.id(), k)' 'c.g.in_past(a, g)'
+plant "consent: a federation grant with an unannounced party placed" src/consent.rs '                && placed(c, i, at, rd)' '                && (placed(c, i, at, rd) || true)'
+plant "consent: an announcement counted without the key view" src/consent.rs '                && rd.counts(q.id(), q.signer())' '                && true'
 plant "consent: a grant not in the reading row's past read" src/consent.rs '                && at.is_none_or(|a| upto(c, i, a))' '                && at.is_none_or(|_| true)'
 plant "consent: the signer's other device no withdrawer" src/consent.rs '&& person_stands(c, w, b, p, rd))' '&& person_stands(c, w, b, p, rd) && false)'
 plant "consent: the peer no withdrawer" src/consent.rs 'self.0.peer().map(core::slice::from_ref).unwrap_or(&[])' '&[]'
@@ -1212,7 +1212,7 @@ plant "an owner binding by any family"               src/seat.rs 'crate::audienc
 plant "an owner binding follows a row"                src/audience.rs '    ("stream:head", FollowsRef::Stream),' '    ("stream:head", FollowsRef::Stream),
     ("ownership:{relation}:{target_kind}:{version}", FollowsRef::Cites(&[])),'
 plant "a key of no person read as its own person"    src/audience.rs 'k == of || (person.voice)(of).is_some_and(|p| (person.voice)(k) == Some(p))' 'k == of || (person.voice)(of).is_some_and(|p| (person.voice)(k).is_none_or(|q| q == p))'
-plant "a follows row follows an unconcluded row"      src/audience.rs '.filter(|f| by.get(*f).is_some_and(|x| x.concluded()))' '.filter(|f| by.get(*f).is_some())'
+plant "a follows row follows an unconcluded row"      src/audience.rs 'by.get(*f).is_some_and(|x| x.concluded()))' 'by.get(*f).is_some())'
 plant "a tie takes the first pattern"                 src/audience.rs 'Some((b, _)) if k == b => tie = true,' 'Some((b, _)) if k == b => {}'
 plant "the first matching family pattern decides"       src/audience.rs 'Some((b, _)) if k < b => {}' 'Some(_) => {}'
 plant "a duty seat seats an outsider"                 src/audience.rs 'let duty = DUTY_SEAT_FAMILIES.contains(&fam);' 'let duty = false && DUTY_SEAT_FAMILIES.contains(&fam);'
@@ -1383,7 +1383,7 @@ plant "withdraws: a delegation outside the past counts"  src/withdraws.rs '     
 plant "withdraws: a past that cannot tell reads as none" src/withdraws.rs 'note_wait(&mut wait, i);' 'let _ = i;'
 plant "withdraws: an affiliation's key withdraws"        src/withdraws.rs 'if (who.not_affiliation)(s) && subjects' 'if subjects'
 plant "withdraws: a delegate of an affiliation acts"     src/withdraws.rs '.filter(|n| (who.not_affiliation)(*n))' '.filter(|_| true)'
-plant "consent: an owner's grant for one machine moves every node" src/consent.rs 'p == node || g.for_key().is_none_or(|f| f == node)' 'true'
+plant "consent: an owner's grant for one machine moves every node" src/consent.rs 'p == node || g.for_key() == Some(node)' 'true'
 plant "content: a retraction's admitting rule unrecorded" src/content.rs 'admitted: Some(*r) });' 'admitted: None });'
 plant "withdraws: a competing binding admits the proxy"  src/withdraws.rs '.filter(|n| !(who.competing)(*n))' '.filter(|n| (who.competing)(*n))'
 plant "withdraws: owner-binding recovery read for any row" src/withdraws.rs '    if target.owner_binding() {' '    if true {'
@@ -1513,6 +1513,21 @@ plant "blob: the receive's plane is asked of a small size" src/blob.rs 'match pl
 plant "blob: a small file is asked as a blob" src/blob.rs 'link.whole_size <= planes::SHAPED_FILE_MAX_BYTES' 'false'
 plant "copy: one side's grant alone is a contact" src/copy.rs '(Some(x), Some(y)) => BTreeSet::from([x, y]),' '(Some(x), _) => BTreeSet::from([x]),'
 plant "copy: a contact outranks nothing" src/copy.rs '    } else if !contact.is_empty() {' '    } else if false {'
+# 0.6.9 L1 (K16/K17): a follows-Same row takes its followed row's placement and audience
+plant "follows: a Same follower keeps its own audience"  src/audience.rs 'Follows::Same if within(a, fa, person) => Placed::Placed(*fp, fa.clone()),' 'Follows::Same if within(a, fa, person) => own,'
+plant "follows: a Same follower outside the followed audience placed" src/audience.rs 'Follows::Same if within(a, fa, person) =>' 'Follows::Same if true =>'
+plant "follows: a Same follower at another placement placed" src/audience.rs 'Follows::Same if p != fp =>' 'Follows::Same if false && p != fp =>'
+plant "follows: a Same follower does not track its followed row's carriage" src/audience.rs '        for (r, f) in &tracking {' '        for (r, f) in &tracking[..0] {'
+
+plant "consent: an owner's grant naming no node moves every node" src/consent.rs 'p == node || g.for_key() == Some(node)' 'p == node || g.for_key().is_none_or(|f| f == node)'
+plant "consent: a federation grant's cites unread (any announcement of the node placed)" src/consent.rs '        r.cites().iter().filter_map(|x| c.g.idx(x)).any(|a| {' '        c.cs().iter().copied().any(|a| {'
+plant "consent: a cited announcement not held is no wait" src/consent.rs '    if let Some(w) = r.cites().iter().filter(|x| c.g.idx(x).is_none()).min() {' '    if let Some(w) = r.cites().iter().filter(|x| c.g.idx(x).is_none()).min().filter(|_| false) {'
+plant "consent: a withdrawn announcement still announces" src/consent.rs '                && !withdrawn(c, a, at, rd)' '                && true'
+plant "consent: an announcement of another node announces" src/consent.rs '            q.kind() == Kind::Announcement
+                && q.announces() == Some(k)' '            q.kind() == Kind::Announcement
+                && q.announces().is_some()'
+plant "consent: a withdrawal of an announcement concludes nothing" src/consent.rs 'matches!(g.kind(), Kind::Grant | Kind::Announcement))' 'matches!(g.kind(), Kind::Grant))'
+
 if [ "$n" -eq 1 ]; then
   echo "ciris-kernel plants: $caught of $total caught"
 else

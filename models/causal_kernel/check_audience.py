@@ -21,7 +21,7 @@ over the family model's placement cells (data/family_placement.json).
     bundle       (0.5.3) a genesis bundle is placed at the commons (check_bundle), and a row any held bundle of the lineage
                  cites, marked by its caller, is placed there ahead of its family's cell
 
-    Planted breaks (audience.MUT), each caught: key_room_unread, key_room_any_family, key_unheld_commons,
+    Planted breaks (audience.MUT), each caught: follows_exact (a follows-same row inherits its followed row's audience), key_room_unread, key_room_any_family, key_unheld_commons,
     key_room_from_row, key_room_default_absent, producer_checked, producer_person_checked, occ_unowned_by_empty, occ_left_out_widens, occ_any_row, occ_owner_unread,
     occ_owner_person_unread, occ_owner_nodes_unread,
     key_records_widest, key_records_first_room,
@@ -573,7 +573,8 @@ PLANTS = [(("undecided_defaulted",), "undecided"), (("pinned_unread",), "pinned_
           (("seats_person_level",), "seats_not_person_level"),
           (("named_within_current",), "named_at_own_head"),
           (("history_unread",), "history"), (("word_read",), "history"),
-          (("tie_first",), "ties"), (("follows_unread",), "follow"), (("narrower_by_keys",), "follow"),
+          (("tie_first",), "ties"), (("follows_unread",), "follow"), (("follows_exact",), "custody_receipt_by_a_named_outsider"),
+          (("follows_untracked",), "custody_receipt_follows_carriage"), (("narrower_by_keys",), "follow"),
           (("follows_any_ref",), "custody_by_cites_is_not_named"),
           (("cites_any_family",), "duty_cites_its_permission_and_more"),
           (("binding_by_purpose",), "recogniser"),
@@ -688,7 +689,12 @@ RM = ("placed", "targeted_room", frozenset("abc"))
 FOLLOW = [
     (True, RM, RM, "same", RM),
     (True, RM, ("placed", "targeted_family", frozenset("abc")), "same", ("refused", "follows_mismatch")),
-    (True, RM, ("placed", "targeted_room", frozenset("ae")), "same", ("refused", "follows_mismatch")),
+    (True, RM, ("placed", "targeted_room", frozenset("ae")), "same", ("refused", "follows_wider")),
+    # same: the follower inherits the followed row's audience where its own lies within it (K16/K17)
+    (True, RM, ("placed", "targeted_room", frozenset("abcd")), "same", ("placed", "targeted_room", frozenset("abcd"))),
+    (True, ("placed", "targeted_room", frozenset("ab")), RM, "same", RM),
+    (True, ("placed", "commons", AU.EVERYONE), RM, "same", ("refused", "follows_mismatch")),
+    (True, ("placed", "commons", AU.EVERYONE), ("placed", "commons", AU.EVERYONE), "same", ("placed", "commons", AU.EVERYONE)),
     (True, ("placed", "self_collective", frozenset({"a", "a2"})), ("placed", "targeted_room", frozenset({"a", "a2", "b", "c"})),
      "narrower", ("placed", "self_collective", frozenset({"a", "a2"}))),
     (True, ("placed", "commons", AU.EVERYONE), RM, "narrower", ("refused", "follows_wider")),
@@ -728,6 +734,30 @@ FOLLOWS_CASES = [
      [row("b", "file:blob", "federation", concluded=False),
       dict(row("c", "custody:blob", "federation", names=["b"]), evidence="b")],
      {"b": P("commons", AU.EVERYONE), "c": REF("follows_not_held")}),
+    ("custody_receipt_by_a_named_outsider", "a custody receipt of a file in r1 by k, a key the file names that is off "
+     "the roster (its member at the file's head): the receipt's own audience is the roster and k, the file's is the "
+     "roster, k and j; the receipt takes the file's whole audience (K16/K17: it reaches j too)",
+     [dict(row("b", "file:blob", "community", room="r1", named=["k", "j"])),
+      dict(row("c", "custody:blob", "community", signer="k", room="r1", names=["b"]), evidence="b")],
+     {"b": P("targeted_room", ROOM + ["j", "k"]), "c": P("targeted_room", ROOM + ["j", "k"])},
+     {"at_head": {"b": ["a", "b", "c", "j", "k"]}}),
+    ("custody_receipt_follows_carriage", "a file at a's self naming k, carried to r1's roster by a's own room row "
+     "naming it (c.3); k's receipt of it (at the file's self placement) reaches the roster too, tracking the file's "
+     "audience as the copy rule widens it",
+     [row("b", "file:blob", "self", named=["k"]),
+      row("m", "chat:general", "community", room="r1", names=["b"]),
+      dict(row("c", "custody:blob", "self", signer="k", names=["b"]), evidence="b")],
+     {"b": P("self_collective", ROOM + ["a2", "k"]), "c": P("self_collective", ROOM + ["a2", "k"])}),
+    ("custody_receipt_at_another_placement", "a custody receipt at the family's scope of a file in r1's community "
+     "scope: another placement, refused",
+     [row("b", "file:blob", "community", room="r1"),
+      dict(row("c", "custody:blob", "family", room="r1", names=["b"]), evidence="b")],
+     {"b": P("targeted_room", ROOM), "c": REF("follows_mismatch")}),
+    ("custody_receipt_by_a_stranger", "a custody receipt of a file in r1 by z, a key off the file's audience: its "
+     "signer is outside the followed row's audience, refused",
+     [row("b", "file:blob", "community", room="r1"),
+      dict(row("c", "custody:blob", "community", signer="z", room="r1", names=["b"]), evidence="b")],
+     {"b": P("targeted_room", ROOM), "c": REF("follows_wider")}),
     ("custody_wider_than_its_content", "a custody row at the commons of a blob placed in r1: refused",
      [row("b", "file:blob", "community", room="r1"),
       dict(row("c", "custody:blob", "federation", names=["b"]), evidence="b")],

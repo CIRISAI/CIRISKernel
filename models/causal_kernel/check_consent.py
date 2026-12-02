@@ -30,7 +30,13 @@ import consent as C  # noqa: E402
 import key_end as KE  # noqa: E402
 
 ST = C.ST
-W, N_, B, AN = C.withdraws, C.note, C.binding, C.announce
+W, N_, B = C.withdraws, C.note, C.binding
+
+
+def AN(i, node, names=(), owner=None):
+    """A node's announcement: its owner's federation owner-binding row (signed by the owner, "O" + the node unless
+    given), naming the node it announces."""
+    return C.announce(i, owner or "O" + node, node, names)
 
 
 def G(*a, fed=False, **kw):
@@ -72,11 +78,11 @@ def rev_by(id, signer, key, ra):
     return C.CK.row(id, "revoke", signer, (), key=key, ra=ra)
 
 
-S_, P_, F_, BI, RP = "send", "peers", "force", "bilateral", "repl"
+S_, P_, F_, BI, RP, WT = "send", "peers", "force", "bilateral", "repl", "waits"
 
 # A3: N owned by O; O's key stolen and revoked (its last row g0 named); the thief's grant gt to A, concurrent with the
 # revocation, taken up by N's row n. A3 with O's self roster and a second device O2; A3_ONE with O's key alone.
-_A3 = lambda: [G("g0", "O", "Q", ("x:",), 1, ("ab",)), rev("rv", "O", 3, ("g0",)), G("gt", "O", "A", ("trace:",), 1, ("g0",)),
+_A3 = lambda: [G("g0", "O", "Q", ("x:",), 1, ("ab",), for_key="N"), rev("rv", "O", 3, ("g0",)), G("gt", "O", "A", ("trace:",), 1, ("g0",), for_key="N"),
                N_("n", "N", ("ab", "gt"))]
 
 PE = [found_self("SO", "O"), add_self("aO2", "SO", "O2", "O", ("SO",)),
@@ -181,7 +187,7 @@ CASES = [
              N_("n", "N", ("wo",))],
      [(S_, "N", "P", CAP, "n", None, "gn")]),
     ("the owner withdraws its own grant for its node as its signer",
-     ob() + [G("go", "O", "P", ("capacity:",), 1), W("wo", "O", "go"), N_("n", "N", ("ab", "wo"))],
+     ob() + [G("go", "O", "P", ("capacity:",), 1, for_key="N"), W("wo", "O", "go"), N_("n", "N", ("ab", "wo"))],
      [(S_, "N", "P", CAP, "n", None, None)]),
     ("withdrawing the narrowing revives no earlier grant",
      [G("g1", "N", "P", ("capacity:", "trace:"), 1), G("g2", "N", "P", ("capacity:",), 2, ("g1",)),
@@ -220,18 +226,28 @@ CASES = [
 
     # ---- the owner: a grant from a key that does not own the node moves nothing ----
     ("the owner's grant moves the node's rows; a third key's grant moves nothing",
-     ob() + [G("go", "O", "P", ("capacity:",), 1), G("gx", "X", "Q", ("capacity:",), 1),
+     ob() + [G("go", "O", "P", ("capacity:",), 1, for_key="N"), G("gx", "X", "Q", ("capacity:",), 1),
              N_("n", "N", ("ab", "go", "gx"))],
      [(S_, "N", "P", CAP, "n", None, "go"), (S_, "N", "Q", CAP, "n", None, None),
       (P_, "X", "n", None, {"Q"})]),
-    ("Q12: an owner's grant naming one machine (for_key) moves only that machine's rows; one naming none moves every node of the owner's; the node's own grant is not narrowed",
+    ("Q12 (ruled 2026-12-01): an owner's grant naming one machine (for_key) moves only that machine's rows; one naming "
+     "NO for_key is malformed and moves nothing, for any node of the owner's; the node's own grant carries none and is "
+     "not narrowed",
      ob() + ob("O", "b2", "M") + [G("gk", "O", "P", ("capacity:",), 1, for_key="M"),
-                                   G("gn", "O", "Q", ("capacity:",), 1), G("gm", "N", "R", ("capacity:",), 1, for_key="M"),
-                                   N_("n", "N", ("ab", "gk", "gn", "gm")),
-                                   N_("m", "M", ("ab", "gk", "gn", "gm", "ab2"))],
+                                   G("gn", "O", "Q", ("capacity:",), 1), G("gm", "N", "R", ("capacity:",), 1),
+                                   G("gx", "O", "S", ("capacity:",), 1, for_key="N"),
+                                   N_("n", "N", ("ab", "gk", "gn", "gm", "gx")),
+                                   N_("m", "M", ("ab", "gk", "gn", "gm", "gx", "ab2"))],
      [(S_, "N", "P", CAP, "n", None, None), (S_, "M", "P", CAP, "m", None, "gk"),
-      (S_, "N", "Q", CAP, "n", None, "gn"), (S_, "M", "Q", CAP, "m", None, "gn"),
-      (S_, "N", "R", CAP, "n", None, "gm"), (P_, "O", "n", None, {"P", "Q"})]),
+      (S_, "N", "Q", CAP, "n", None, None), (S_, "M", "Q", CAP, "m", None, None),
+      (S_, "N", "R", CAP, "n", None, "gm"), (S_, "N", "S", CAP, "n", None, "gx"), (S_, "M", "S", CAP, "m", None, None),
+      (P_, "O", "n", None, {"P", "Q", "S"}), (RP, "N", ("P", "Q", "R", "S"), "n", None, {"R", "S"})]),
+    ("Q13 (TEXT CC 4.4.3.19, CC 3.4.7.3): a key that is an AI agent's, though a person's roster lists it, is its own "
+     "person (never an occurrence of theirs): the person's grant naming it counts for nothing",
+     [found_self("SH", "H"), add_self("aAG", "SH", "AG", "H", ("SH",)),
+      ST.offer("rag", "AG", "AG", "registered", "AG", "self", identity=("agent",)),
+      G("gs", "H", "P", ("capacity:",), 1, ("aAG",), for_key="AG"), N_("n", "AG", ("gs", "rag"))],
+     [(S_, "AG", "P", CAP, "n", None, None), (RP, "AG", ("P",), "n", None, set())]),
     ("Q13 (TEXT CC 4.4.3.19 + as shipped, consent_by_humans): a human's grant naming a machine counts for it where the "
      "human is its steward (the machine's key is on the human's self roster); unnamed it counts for nothing; and it "
      "bounds the machine's own grant to the same peer",
@@ -256,37 +272,37 @@ CASES = [
       (S_, "N", "U", CAP, "n", None, "gm"), (S_, "N", "U", TRC, "n", None, None),
       (RP, "N", ("T", "U", "V"), "n", None, {"T", "U"})]),
     ("with no owner binding, the would-be owner's grant moves nothing",
-     [G("go", "O", "P", ("capacity:",), 1), N_("n", "N", ("go",))],
+     [G("go", "O", "P", ("capacity:",), 1, for_key="N"), N_("n", "N", ("go",))],
      [(S_, "N", "P", CAP, "n", None, None)]),
     ("an owner binding not accepted by the owner gives no owner",
-     [ST.offer("b", "N", "O", "owner", "N", "self"), G("go", "O", "P", ("capacity:",), 1), N_("n", "N", ("b", "go"))],
+     [ST.offer("b", "N", "O", "owner", "N", "self"), G("go", "O", "P", ("capacity:",), 1, for_key="N"), N_("n", "N", ("b", "go"))],
      [(S_, "N", "P", CAP, "n", None, None)]),
     ("A7: the owner is read at the reading row: a grant O made before it owned N moves nothing at a row without the "
      "binding, and moves N's rows once the binding is in the reading row's past",
-     ob() + [G("go", "O", "P", ("capacity:",), 1), N_("n0", "N", ("go",)), N_("n1", "N", ("n0", "ab"))],
+     ob() + [G("go", "O", "P", ("capacity:",), 1, for_key="N"), N_("n0", "N", ("go",)), N_("n1", "N", ("n0", "ab"))],
      [(S_, "N", "P", CAP, "n0", None, None), (S_, "N", "P", CAP, "n1", None, "go")]),
     ("after the owner's acceptance is withdrawn, the former owner's grant moves nothing; the node's own still does",
-     ob() + [G("go", "O", "P", ("capacity:",), 1), G("gn", "N", "Q", ("trace:",), 1),
+     ob() + [G("go", "O", "P", ("capacity:",), 1, for_key="N"), G("gn", "N", "Q", ("trace:",), 1),
              ST.withdraw("wb", "O", "ab"), N_("n", "N", ("wb", "go", "gn"))],
      [(S_, "N", "P", CAP, "n", None, None), (S_, "N", "Q", TRC, "n", None, "gn")]),
     ("a grant by the owner to the peer covers what the node's own grant to it does not",
-     ob() + [G("go", "O", "P", ("capacity:",), 1), G("gn", "N", "P", ("trace:",), 1), N_("n", "N", ("ab", "go", "gn"))],
+     ob() + [G("go", "O", "P", ("capacity:",), 1, for_key="N"), G("gn", "N", "P", ("trace:",), 1), N_("n", "N", ("ab", "go", "gn"))],
      [(S_, "N", "P", CAP, "n", None, "go"), (S_, "N", "P", TRC, "n", None, "gn"), (S_, "N", "P", "x:y", "n", None, None)]),
 
     # ---- a re-binding moves the owner (the one owner reading, seat.Seats.owner) ----
     ("a re-binding moves the owner: O2's grant moves N's rows and O1's no longer does",
      ob("O1", "b1") + [ST.offer("b2", "N", "O2", "owner", "N", "self", ("ab1",)), ST.accept("ab2", "O2", "b2"),
-                       G("g1", "O1", "P", ("capacity:",), 1), G("g2", "O2", "Q", ("capacity:",), 1),
+                       G("g1", "O1", "P", ("capacity:",), 1, for_key="N"), G("g2", "O2", "Q", ("capacity:",), 1, for_key="N"),
                        N_("n", "N", ("ab2", "g1", "g2"))],
      [(S_, "N", "P", CAP, "n", None, None), (S_, "N", "Q", CAP, "n", None, "g2")]),
     ("before the re-binding is in the reading row's past, the first owner's grant moves N's rows",
-     ob("O1", "b1") + [G("g1", "O1", "P", ("capacity:",), 1), N_("n0", "N", ("ab1", "g1")),
+     ob("O1", "b1") + [G("g1", "O1", "P", ("capacity:",), 1, for_key="N"), N_("n0", "N", ("ab1", "g1")),
                        ST.offer("b2", "N", "O2", "owner", "N", "self", ("n0",)), ST.accept("ab2", "O2", "b2"),
                        N_("n1", "N", ("ab2",))],
      [(S_, "N", "P", CAP, "n0", None, "g1"), (S_, "N", "P", CAP, "n1", None, None)]),
     ("a re-binding not yet accepted ends the first binding: no owner until the new owner accepts",
-     ob("O1", "b1") + [ST.offer("b2", "N", "O2", "owner", "N", "self", ("ab1",)), G("g1", "O1", "P", ("capacity:",), 1),
-                       G("g2", "O2", "P", ("trace:",), 1), N_("n", "N", ("b2", "g1", "g2"))],
+     ob("O1", "b1") + [ST.offer("b2", "N", "O2", "owner", "N", "self", ("ab1",)), G("g1", "O1", "P", ("capacity:",), 1, for_key="N"),
+                       G("g2", "O2", "P", ("trace:",), 1, for_key="N"), N_("n", "N", ("b2", "g1", "g2"))],
      [(S_, "N", "P", CAP, "n", None, None), (S_, "N", "P", TRC, "n", None, None)]),
     ("the re-bound owner withdraws the node's grant; the former owner's withdrawal concludes nothing",
      ob("O1", "b1") + [ST.offer("b2", "N", "O2", "owner", "N", "self", ("ab1",)), ST.accept("ab2", "O2", "b2"),
@@ -296,18 +312,18 @@ CASES = [
 
     # ---- a node owned by two principals: two owners is none ----
     ("two live owner bindings: neither owner's grant moves the node's rows; the node's own grant does",
-     ob("O1", "b1") + ob("O2", "b2") + [G("g1", "O1", "P", ("capacity:",), 1), G("g2", "O2", "Q", ("capacity:",), 1),
+     ob("O1", "b1") + ob("O2", "b2") + [G("g1", "O1", "P", ("capacity:",), 1, for_key="N"), G("g2", "O2", "Q", ("capacity:",), 1, for_key="N"),
                                          G("gn", "N", "R", ("capacity:",), 1), N_("n", "N", ("ab1", "ab2", "g1", "g2", "gn"))],
      [(S_, "N", "P", CAP, "n", None, None), (S_, "N", "Q", CAP, "n", None, None), (S_, "N", "R", CAP, "n", None, "gn")]),
     ("two owner bindings, one withdrawn by its owner: the other owner's grant moves the node's rows",
-     ob("O1", "b1") + ob("O2", "b2") + [ST.withdraw("w2", "O2", "ab2"), G("g1", "O1", "P", ("capacity:",), 1),
+     ob("O1", "b1") + ob("O2", "b2") + [ST.withdraw("w2", "O2", "ab2"), G("g1", "O1", "P", ("capacity:",), 1, for_key="N"),
                                          N_("n", "N", ("ab1", "w2", "g1"))],
      [(S_, "N", "P", CAP, "n", None, "g1")]),
 
     # ---- a grant by a revoked, stolen or rotated key: the key view (a key end is a cut) ----
     ("an honest revocation names the key's last rows: the owner's grant in its past keeps its voice; one after it is "
      "no grant",
-     ob() + [G("g1", "O", "P", ("capacity:",), 1), rev("rv", "O", 3, ("g1",)), G("g2", "O", "Q", ("capacity:",), 5, ("rv",)),
+     ob() + [G("g1", "O", "P", ("capacity:",), 1, for_key="N"), rev("rv", "O", 3, ("g1",)), G("g2", "O", "Q", ("capacity:",), 5, ("rv",), for_key="N"),
              N_("n", "N", ("ab", "g1", "g2"))],
      [(S_, "N", "P", CAP, "n", None, "g1"), (S_, "N", "Q", CAP, "n", None, None)]),
     ("A1: a thief's grant concurrent with the revocation, back-dated before revoked_after, is no grant",
@@ -319,7 +335,7 @@ CASES = [
       G("gt", "N", "P", ("capacity:", "trace:"), 2), N_("n", "P", ("rv", "gt"))],
      [(S_, "N", "P", TRC, "n", None, None), (S_, "N", "P", CAP, "n", None, "g1")]),
     ("A3: the owner's key revoked: its thief's grant concurrent with the revocation moves none of the node's rows",
-     ob() + [KE.revoke("rv", "O", 3), G("gt", "O", "A", ("trace:",), 1), N_("n", "N", ("ab", "gt", "rv"))],
+     ob() + [KE.revoke("rv", "O", 3), G("gt", "O", "A", ("trace:",), 1, for_key="N"), N_("n", "N", ("ab", "gt", "rv"))],
      [(S_, "N", "A", TRC, "n", None, None)]),
     ("a grant the reader took up before it held the revocation stands for that reader (taken up on its line)",
      [G("gt", "N", "P", ("capacity:",), 2), N_("n0", "P", ("gt",)), KE.revoke("rv", "N", 3), N_("n", "P", ("n0", "rv"))],
@@ -369,15 +385,17 @@ CASES = [
      [G("gq", "N", "Q", ("trace:",), 1), W("wp", "P", "gq"), N_("n", "N", ("wp",))],
      [(S_, "N", "Q", TRC, "n", None, "gq")]),
     ("P2: the peer withdraws the owner's grant to it: it ends for every node the owner owns",
-     ob() + ob("O", "c", "M") + [G("go", "O", "P", ("trace:",), 1), W("wp", "P", "go"), N_("n", "N", ("ab", "ac", "wp"))],
+     ob() + ob("O", "c", "M") + [G("go", "O", "P", ("trace:",), 1, for_key="N"), W("wp", "P", "go"), N_("n", "N", ("ab", "ac", "wp"))],
      [(S_, "N", "P", TRC, "n", None, None), (S_, "M", "P", TRC, "n", None, None)]),
-    ("AN2: a federation grant to a peer revoked after announcing: the announcement is in the end's past and counts",
-     [AN("aN", "N"), AN("aP", "P"), rev("rvp", "P", 1, ("aP",)),
-      G("g", "N", "P", ("trace:",), 2, ("aN", "aP", "rvp"), fed=True), N_("n", "N", ("g",))],
+    ("AN2: a federation grant to a peer whose owner revoked its key after announcing: the announcement is in the end's "
+     "past and counts",
+     [AN("aN", "N"), AN("aP", "P"), rev("rvp", "OP", 1, ("aP",)),
+      G("g", "N", "P", ("trace:",), 2, ("aN", "aP", "rvp"), fed=True, cites=("aN", "aP")), N_("n", "N", ("g",))],
      [(S_, "N", "P", TRC, "n", None, "g")]),
-    ("r97 AN4: an announcement by a thief of P's key, concurrent with P's revocation, places nothing at federation",
-     [AN("aN", "N"), rev("rvp", "P", 1), AN("aP", "P"), G("g", "N", "P", ("trace:",), 2, ("aN", "aP"), fed=True),
-      N_("n", "N", ("g",))],
+    ("r97 AN4: an announcement by a thief of the owner's key, concurrent with the owner's revocation, places nothing at "
+     "federation",
+     [AN("aN", "N"), rev("rvp", "OP", 1), AN("aP", "P"),
+      G("g", "N", "P", ("trace:",), 2, ("aN", "aP"), fed=True, cites=("aN", "aP")), N_("n", "N", ("g",))],
      [(S_, "N", "P", TRC, "n", None, None)]),
 
     # ---- A3 ruled: the withdrawers are one rule (the signer as a person, any named party, the owner) ----
@@ -444,21 +462,47 @@ CASES = [
      [G("gNP", "N", "P", ("capacity:",), 1), N_("n", "N", ("gNP",))],
      [(BI, "N", "P", "n", None, False), (BI, "P", "N", "n", None, False), (S_, "N", "P", CAP, "n", None, "gNP")]),
 
-    # ---- a grant an unannounced node signs or is named in is never at federation scope ----
-    ("at federation scope, both parties announced in the grant's past: the grant concludes",
-     [AN("aN", "N"), AN("aP", "P"), G("g", "N", "P", ("capacity:",), 1, ("aN", "aP"), fed=True), N_("n", "N", ("g",))],
-     [(S_, "N", "P", CAP, "n", None, "g")]),
-    ("at federation scope, signed by an unannounced node: the grant concludes nothing",
-     [AN("aP", "P"), G("g", "N", "P", ("capacity:",), 1, ("aP",), fed=True), N_("n", "N", ("g",))],
+    # ---- a grant an unannounced node signs or is named in is never at federation scope; CC 3.3.7 as ruled: it cites
+    # each node's announcement (the owner's federation owner-binding) ----
+    ("at federation scope, both nodes' announcements cited, held and live: the grant concludes and is placed",
+     [AN("aN", "N"), AN("aP", "P"), G("g", "N", "P", ("capacity:",), 1, ("aN", "aP"), fed=True, cites=("aN", "aP")),
+      N_("n", "N", ("g",))],
+     [(S_, "N", "P", CAP, "n", None, "g"), (WT, "n", None, set())]),
+    ("at federation scope, signed by an unannounced node (only the peer's announcement cited): not placed",
+     [AN("aP", "P"), G("g", "N", "P", ("capacity:",), 1, ("aP",), fed=True, cites=("aP",)), N_("n", "N", ("g",))],
      [(S_, "N", "P", CAP, "n", None, None), (F_, "g", "n", None, False)]),
-    ("at federation scope, naming an unannounced peer: the grant concludes nothing; held between the two, it does",
-     [AN("aN", "N"), G("gf", "N", "P", ("capacity:",), 1, ("aN",), fed=True),
+    ("at federation scope, naming an unannounced peer: not placed; held between the two, it is",
+     [AN("aN", "N"), G("gf", "N", "P", ("capacity:",), 1, ("aN",), fed=True, cites=("aN",)),
       G("gt", "N", "Q", ("capacity:",), 1, ("aN",)), N_("n", "N", ("gf", "gt"))],
      [(S_, "N", "P", CAP, "n", None, None), (S_, "N", "Q", CAP, "n", None, "gt")]),
-    ("an announcement that is not in the grant's past does not place it at federation",
-     [G("g", "N", "P", ("capacity:",), 1, fed=True), AN("aN", "N", ("g",)), AN("aP", "P", ("g",)),
-      N_("n", "N", ("aN", "aP"))],
+    ("a federation grant that cites nothing is not placed though both nodes' announcements are in its past (the cites "
+     "are read, not the past)",
+     [AN("aN", "N"), AN("aP", "P"), G("g", "N", "P", ("capacity:",), 1, ("aN", "aP"), fed=True), N_("n", "N", ("g",))],
+     [(S_, "N", "P", CAP, "n", None, None), (F_, "g", "n", None, False), (WT, "n", None, set())]),
+    ("a grant citing the node's own self owner-binding (not at federation: no announcement) is not placed",
+     B("bN", "N", "ON") + [AN("aP", "P"), G("g", "N", "P", ("capacity:",), 1, ("bN", "aP"), fed=True, cites=("bN", "aP")),
+                           N_("n", "N", ("g",))],
      [(S_, "N", "P", CAP, "n", None, None)]),
+    ("a cited announcement of another node announces nothing for this one: the grant is not placed",
+     [AN("aN", "N"), AN("aQ", "Q"), G("g", "N", "P", ("capacity:",), 1, ("aN", "aQ"), fed=True, cites=("aN", "aQ")),
+      N_("n", "N", ("g",))],
+     [(S_, "N", "P", CAP, "n", None, None)]),
+    ("a cited announcement withdrawn by its owner: un-announced where the withdrawal is read (the self binding "
+     "standing); a reading before it still reads the grant placed",
+     [AN("aN", "N"), AN("aP", "P"), G("g", "N", "P", ("capacity:",), 1, ("aN", "aP"), fed=True, cites=("aN", "aP")),
+      W("wa", "OP", "aP", ("g",)), N_("n", "N", ("wa",))],
+     [(S_, "N", "P", CAP, "g", None, "g"), (S_, "N", "P", CAP, "n", None, None), (F_, "g", "n", None, False)]),
+    ("a cited announcement withdrawn by a key that is not its owner ends nothing",
+     [AN("aN", "N"), AN("aP", "P"), G("g", "N", "P", ("capacity:",), 1, ("aN", "aP"), fed=True, cites=("aN", "aP")),
+      W("wa", "X", "aP", ("g",)), N_("n", "N", ("wa",))],
+     [(S_, "N", "P", CAP, "n", None, "g")]),
+    ("a cited announcement not held: the grant WAITS on it, in force nowhere; once it is held it is placed",
+     [AN("aN", "N"), G("g", "N", "P", ("capacity:",), 1, ("aN",), fed=True, cites=("aN", "aP")), N_("n", "N", ("g",))],
+     [(S_, "N", "P", CAP, "n", None, None), (F_, "g", "n", None, False), (WT, "n", None, {"aP"}), (WT, None, None, {"aP"})]),
+    ("the cited announcement held: nothing waits and the grant is placed",
+     [AN("aN", "N"), AN("aP", "P"), G("g", "N", "P", ("capacity:",), 1, ("aN", "aP"), fed=True, cites=("aN", "aP")),
+      N_("n", "N", ("g",))],
+     [(S_, "N", "P", CAP, "n", None, "g"), (WT, "n", None, set())]),
 ]
 
 READERS = {
@@ -476,8 +520,9 @@ PLANTS = ("classes_unread", "prefix_no_colon", "fold_earliest", "fold_highest_id
           "revoked_unread", "voice_wrong_key", "withdrawn_none_unread", "future_grant", "federation_unannounced",
           "rebinding_unread", "fold_inherit_unread", "withdraw_person_unread", "withdraw_node_unread",
           "ownership_end_unread", "announcement_unviewed", "person_end_unread", "for_key_unread", "steward_unread", "steward_any_unnamed",
-          "steward_bound_unread")
-SEAT_PLANTS = ("rebinding_unread",)       # planted in seat.py: the one owner reading
+          "steward_bound_unread", "owner_grant_all_nodes", "federation_cites_unread", "cited_binding_wait_unread",
+          "announcement_withdrawn_unread", "announces_unread", "agent_speaks")
+SEAT_PLANTS = ("rebinding_unread", "agent_speaks")       # planted in seat.py: the one owner reading
 KE_PLANTS = ("registered_end_unread", "person_key_lane_unread")   # planted in key_end.py: the one set of a key's ends
 PLANTS = PLANTS + KE_PLANTS
 
@@ -490,6 +535,9 @@ def ask(S, a, kv):
     if k == P_:
         _, p, at, now, _w = a
         return set(C.peer_set(S, p, at, now, kv))
+    if k == WT:
+        _, at, _now, _w = a
+        return set(C.waits(S, at, kv))
     if k == BI:
         _, x, y, at, now, _w = a
         return C.bilateral(S, x, y, at, now, kv)
@@ -592,6 +640,9 @@ def fixture():
             elif a[0] == BI:
                 _, x, y, at, now, _w = a
                 js.append({"ask": "bilateral", "a": x, "b": y, "at": at, "now": now, "want": got})
+            elif a[0] == WT:
+                _, at, now, _w = a
+                js.append({"ask": "waits", "at": at, "now": now, "want": sorted(got)})
             elif a[0] == RP:
                 _, node, addressed, at, now, _w = a
                 js.append({"ask": "repl", "node": node, "addressed": sorted(addressed), "at": at, "now": now,
@@ -612,11 +663,11 @@ def _row_json(r):
     j = {"id": r["id"], "signer": r["signer"], "names": list(r["names"])}
     if k == "grant":
         j.update(kind="grant", peer=r["peer"], classes=list(r["classes"]), at=r["at"], until=r["until"],
-                 federation=r.get("fed", True), for_key=r.get("for_key"))
+                 federation=r.get("fed", True), for_key=r.get("for_key"), cites=list(r.get("cites", ())))
     elif k in C.ENDS:
         j.update(kind="withdrawal", of=r["of"])
     elif k == "announce":
-        j.update(kind="announcement")
+        j.update(kind="announcement", announces=r["node"])
     else:
         j.update(kind="other")
     return j

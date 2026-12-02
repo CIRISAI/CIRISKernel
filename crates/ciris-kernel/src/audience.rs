@@ -69,8 +69,10 @@ pub use table::{
 /// How a row of a `follows` family is placed against the row it follows ([`FOLLOWS`], [`follow`]).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Follows {
-    /// At the followed row's own scope: its placement and audience (the content a custody row holds, the stream a
-    /// head heads).
+    /// At the followed row's own scope: its placement and its audience (the content a custody row holds, the stream a
+    /// head heads). The follower's own placement must equal the followed row's and its own audience lie within the
+    /// followed row's (by persons); its ANSWER is the followed row's: it inherits the followed row's audience
+    /// ([`follow`]), and [`audiences`] keeps it tracking that audience as the copy rule widens it.
     Same,
     /// At that scope or narrower: an audience within the followed row's (a duty on the permission it attaches to).
     Narrower,
@@ -251,9 +253,9 @@ pub enum Refusal {
     FollowsUnplaced,
     /// It cites several rows, so names no one row it follows.
     FollowsAmbiguous,
-    /// It is not at the scope of the row it follows.
+    /// It is not at the placement of the row it follows.
     FollowsMismatch,
-    /// Its audience is wider than the row it follows.
+    /// Its audience is wider than the row it follows (its signer or a key it names is outside it).
     FollowsWider,
 }
 
@@ -513,6 +515,11 @@ pub fn seats_of<R: AudienceRow>(r: &R) -> &[R::Key] {
 
 /// The placement and audience of one row, before the copy rule. `roster` is the room's roster as
 /// [`crate::seat::Seats::roster`] reads it over the rows held; `person` the keys of the signer's person.
+///
+/// For a row of a `follows` family ([`FOLLOWS`]) this is its OWN scope and never its answer: such a row is placed only
+/// by [`follow`] over its followed row's answer (as [`audiences`] gives it, carriage included), which
+/// [`place_following`] resolves for one row. A caller that reads `place` alone for a custody receipt or a stream head
+/// serves it to the wrong keys (K17).
 pub fn place<R: AudienceRow>(
     r: &R,
     roster: &dyn Fn(&R::Id) -> BTreeSet<R::Key>,
@@ -686,11 +693,16 @@ fn within<K: Ord>(a: &Audience<K>, b: &Audience<K>, person: &PersonsOf<'_, K>) -
     }
 }
 
-/// A row of a `follows` family placed at the scope of the row it follows: its own answer where `rule` holds against
-/// the followed row's answer, else the refusal. `named` is whether the row names the row it follows, or why not
-/// ([`followed_of`]). `Narrower` is over persons (the Constitution's ruling): every person
-/// of its audience is a person of the followed row's, by `person`, the person contract. `named` is whether the row names a row it follows; `followed` that
-/// row's answer, `None` where it is not held.
+/// A row of a `follows` family placed at the scope of the row it follows, where `rule` holds against the followed
+/// row's answer, else the refusal. `named` is whether the row names the row it follows, or why not ([`followed_of`]);
+/// `followed` that row's answer, `None` where it is not held. A row of a `follows` family is placed ONLY by this
+/// (through [`audiences`] or [`place_following`]): [`place`] alone is its own scope and is never its answer.
+/// * [`Follows::Same`]: the placement must equal the followed row's ([`Refusal::FollowsMismatch`]) and the row's own
+///   audience lie within the followed row's, over persons ([`Refusal::FollowsWider`]: its signer or a key it names
+///   is outside the followed row's audience); the ANSWER is the followed row's placement and audience, so a receipt
+///   reaches whoever its file row reaches (K16/K17).
+/// * [`Follows::Narrower`]: the row's own audience, where every person of it is a person of the followed row's, by
+///   `person` (the Constitution's ruling), else [`Refusal::FollowsWider`].
 pub fn follow<I: Clone, K: Ord + Clone>(
     named: Result<(), Refusal>,
     own: Placed<I, K>,
@@ -709,11 +721,31 @@ pub fn follow<I: Clone, K: Ord + Clone>(
     }
     let Placed::Placed(fp, fa) = f else { return Placed::Refused(Refusal::FollowsUnplaced) };
     match rule {
-        Follows::Same if p == fp && a == fa => own,
-        Follows::Same => Placed::Refused(Refusal::FollowsMismatch),
+        Follows::Same if p != fp => Placed::Refused(Refusal::FollowsMismatch),
+        Follows::Same if within(a, fa, person) => Placed::Placed(*fp, fa.clone()),
+        Follows::Same => Placed::Refused(Refusal::FollowsWider),
         Follows::Narrower if within(a, fa, person) => own,
         Follows::Narrower => Placed::Refused(Refusal::FollowsWider),
     }
+}
+
+/// The answer of ONE row of a `follows` family (K17, persist's per-row read): `own` is [`place`]'s answer for it,
+/// `by` the held rows by id, `followed_answer` the answer of the row [`followed_of`] names, AS [`audiences`] GIVES
+/// IT (carriage included; `None` where the caller has none). The rule is the family's ([`FOLLOWS`]) and the followed
+/// row must conclude, as [`audiences`] reads them; a row of no `follows` family gets `own`. [`audiences`] places its
+/// followers through this.
+pub fn place_following<R: AudienceRow>(
+    r: &R,
+    own: Placed<R::Id, R::Key>,
+    by: &BTreeMap<&R::Id, &R>,
+    followed_answer: Option<&Placed<R::Id, R::Key>>,
+    person: &PersonsOf<'_, R::Key>,
+) -> Placed<R::Id, R::Key> {
+    let Some(rule) = follows_rule(r.family()) else { return own };
+    let target = followed_of(r, by);
+    // the followed row must conclude, as a carrier must: a held row that concludes nothing is no row to follow
+    let held = target.as_ref().ok().is_some_and(|f| by.get(*f).is_some_and(|x| x.concluded()));
+    follow(target.map(|_| ()), own, followed_answer.filter(|_| held), rule, person)
 }
 
 /// The reference by which a row of a `follows` family names the row it follows (the ruling G34).
@@ -933,33 +965,47 @@ pub fn audiences<R: AudienceRow>(
     let by: BTreeMap<&R::Id, &R> = rows.iter().map(|r| (r.id(), *r)).collect();
     // follows, along chains of followers: each against its followed row's answer once that one is settled; a cycle
     // of followers places none
-    let mut waiting: Vec<(&R, Follows)> = rows
+    let mut waiting: Vec<&R> = rows
         .iter()
         .filter(|r| matches!(out.get(r.id()), Some(Placed::Placed(..))))
-        .filter_map(|r| follows_rule(r.family()).map(|f| (*r, f)))
+        .filter(|r| follows_rule(r.family()).is_some())
+        .copied()
         .collect();
+    // the followers at the SAME scope, with the row each follows: their audience tracks the followed row's below
+    let mut tracking: Vec<(&R::Id, &R::Id)> = Vec::new();
     while !waiting.is_empty() {
-        let pending: BTreeSet<&R::Id> = waiting.iter().map(|(r, _)| r.id()).collect();
+        let pending: BTreeSet<&R::Id> = waiting.iter().map(|r| r.id()).collect();
         let (ready, rest): (Vec<_>, Vec<_>) =
-            waiting.into_iter().partition(|(r, _)| followed_of(*r, &by).map_or(true, |f| !pending.contains(f)));
+            waiting.into_iter().partition(|r| followed_of(*r, &by).map_or(true, |f| !pending.contains(f)));
         if ready.is_empty() {
-            for (r, _) in &rest {
+            for r in &rest {
                 out.insert(r.id().clone(), Placed::Refused(Refusal::FollowsUnplaced));
             }
             break;
         }
-        for (r, rule) in ready {
+        for r in ready {
             let own = out.get(r.id()).cloned().expect("placed");
-            let target = followed_of(r, &by);
-            // the followed row must conclude, as a carrier must: a held row that concludes nothing is no row to follow
-            let followed =
-                target.ok().filter(|f| by.get(*f).is_some_and(|x| x.concluded())).and_then(|f| out.get(f)).cloned();
-            out.insert(r.id().clone(), follow(target.map(|_| ()), own, followed.as_ref(), rule, person));
+            let target = followed_of(r, &by).ok();
+            let followed = target.and_then(|f| out.get(f)).cloned();
+            let got = place_following(r, own, &by, followed.as_ref(), person);
+            if let (Placed::Placed(..), Some(Follows::Same), Some(f)) = (&got, follows_rule(r.family()), target) {
+                tracking.push((r.id(), f));
+            }
+            out.insert(r.id().clone(), got);
         }
         waiting = rest;
     }
     loop {
         let mut changed = false;
+        // a Same follower holds its followed row's audience as the copy rule has widened it
+        for (r, f) in &tracking {
+            let Some(Placed::Placed(_, fa)) = out.get(*f).cloned() else { continue };
+            if let Some(Placed::Placed(_, a)) = out.get_mut(*r) {
+                if a.join(&fa) {
+                    changed = true;
+                }
+            }
+        }
         for d in rows.iter() {
             let Some(ad) = out.get(d.id()).cloned() else { continue };
             for n in d.names() {

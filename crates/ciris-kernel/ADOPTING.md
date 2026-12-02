@@ -74,6 +74,16 @@ family's reference (the ruling G34, `audience::FOLLOWS_REF`): a custody report b
 (a permission), whose family the crate reads from the rows given; give the cited rows too. An owner binding (an
 ownership row, `seat::owner_binding`) follows nothing: it is placed by its own scope (0.5.1).
 Resolving an address or a stream id to a row is the caller's; the row is placed at that row's scope.
+**0.6.9 (persist K16/K17).** A follows-`Same` row (a `custody:ack` receipt, a stream head) takes its followed row's
+placement AND audience: its own placement must equal the followed row's (`follows_mismatch`), its own audience (its
+signer, the keys it names) lie within the followed row's by persons (`follows_wider`), and its ANSWER is the followed
+row's placement and audience, so a receipt reaches whoever its file row reaches, carriage included (`audiences` keeps
+it tracking the followed row's final audience through the fixed point). `Narrower` is unchanged. A row of a `follows`
+family is placed ONLY by `follow` over its followed row's answer as `audiences` gives it: `place` alone is its OWN
+scope and is never its answer, so persist's per-row read must not serve a receipt from `place`. For one row use
+`audience::place_following(r, place(r..), by, followed_answer, person)`: `by` the held rows by id (it resolves the
+family's rule and `followed_of`, and reads the followed row as held only if it concludes), `followed_answer` the
+answer `audiences` gives the row `followed_of` names (carriage included).
 A key row states no `cohort_scope` (0.5.3, CC 3.1.3): present `AudienceRow::key_room` on every `key:record` and
 `key:revocation` and the crate places it by that, not by `scope`. On a record: `KeyRoom::Room(room)` where its
 payload carries `room` (a room key's record, placed in that room as a targeted row and served to the room's
@@ -1014,7 +1024,8 @@ class. A grant permits and never obliges: a node may always send less, with no r
 - Present each grant as `Kind::Grant` (`attesting_key_id` the signer, `peer()` the one `subject_key_ids` entry,
   `classes()` the `attestation_prefixes` as signed, `at()` its `asserted_at`, `until()` its `valid_until`,
   `federation()` its `cohort_scope`), each `withdraws` or `recants` of one as `Kind::Withdrawal` naming it, each
-  node's announcement as `Kind::Announcement`, and every other row (the node's own rows a reading is at among them)
+  node's announcement as `Kind::Announcement` (the node's OWNER-binding placed at `cohort_scope: federation`: signed by
+  the owner, `announces()` the node), and every other row (the node's own rows a reading is at among them)
   as `Kind::Other`; conclude them with `consent::conclude_rule` beside the families' own rules.
 - Pass a `consent::Reading` (REQUIRED; no default counts every voice), over the key lane, the seat rows and these
   rows in one causal order, for the reading node: `counts` is `key_end::KeyReading` (its reader, final counts and
@@ -1031,8 +1042,21 @@ class. A grant permits and never obliges: a node may always send less, with no r
   whatever instant it states; one a reader took up stands for it until a withdrawer ends it. The signer's own
   concurrent regrants that name neither settle nothing (no grant in force); the next regrant naming both does.
 - A grant held between the two (`federation()` false) reads no announcement: holding it between the two nodes and
-  serving it to no other is Edge's duty. One at federation scope needs both parties announced in its past, each
-  announcement counting by the key view.
+  serving it to no other is Edge's duty. One at federation scope (CC 3.3.7 as ruled) presents `cites()`, its
+  `refs.also.cites`, naming each of its two nodes' federation owner-bindings (their announcements). Each cited
+  announcement must be held, count by the key view (its signer, the owner) and be live: a `withdraws` of it
+  (`Kind::Withdrawal` naming it; concluded like a grant's) un-announces the node, the self binding standing. A cited
+  row not held: the grant WAITS (`consent::federation_of` gives `Federation::Waits(id)`; `consent::waits(at)` lists the
+  rows to fetch), in force nowhere until it is held. A grant that cites no live announcement for a node, or cites a
+  binding that is ended or is not at federation (no `Kind::Announcement`), is `Federation::Unplaced`: it counts as no
+  federation grant. `consent::placed` takes the reading row's index (`at`) since the announcement's end is read there.
+- **0.6.9 (CC 3.4.7.3, CC 4.4.3.19, ruled 2026-12-01).** `Reading::delegator` is REMOVED: the steward arm is the node
+  key's own person (`Reading::person`: the person consenting in their own voice for their own device), never custody;
+  custody of a machine comes only from its owner (a principal), and an unmarked `delegates_to` confers a job, not
+  custody. An agent's key is its own person (`seat::Persons::voice`), so it has no steward. An owner's grant names
+  the node it moves in `for_key`; one that names none is malformed and moves nothing (the node's own grant carries
+  none and moves the node's own rows). Set `ConsentRow::announces` on an announcement and `ConsentRow::cites` on a
+  federation grant.
 - Read at the row being sent, or the node's own latest row, never at a clock; `now` is the caller's instant for the
   term only, so nodes agree on a term's answer only at the same `now`.
 - Not read here: the `cohorts` allow list of an owner's grant for its own node (CC 6.1.5.3), and whether the class
@@ -1348,9 +1372,9 @@ FAIL-CLOSED as in the CHANGELOG's 0.6.0 section. A fresh mesh: nothing translate
   different: its signer MAY keep its row and the `withdraws` at `cohort_scope` `self`, a named party that held it may
   too. A host's byte cut on a withdrawal MUST NOT reach that self-kept copy; it cuts the audience copies only. A
   deletion duty (a committed deletion window, a decay protocol, a legal duty) does reach it.
-- **Consent**: set `ConsentRow::for_key` on a grant naming one machine. The steward arm needs `Reading::delegator`
-  (a SET of granters, several stewards none picked; default empty: a steward counts only through `Reading::person`
-  until you supply it), read only where `at` names a row. `consent::send_grants` lists every grant that moves a row;
+- **Consent**: set `ConsentRow::for_key` on a grant naming one machine (an owner's grant MUST name the node it moves;
+  0.6.9). The steward arm is `Reading::person` of the node key alone (0.6.9: no delegator), read only where `at` names
+  a row. `consent::send_grants` lists every grant that moves a row;
   `may_send` names the first of the node's own grants, else the least id of the stewards' grants.
 
 ### What a node does with a row for a party (Edge and persist: `copy`)
@@ -1520,7 +1544,7 @@ This replaces the 0.5.x resignation text above and WIRE_MAP G9's presentation.
   <R as KeyEndRow>::T>`), and read revocations through the ONE reading `key_end::revoked_at` (a key-lane revocation
   takes effect at its `revoked_after`; a seat-lane unseat of `registered` states no bound). `Seats::owner` is the raw
   reading: do not pass it as the owner.
-- `Parties::owner_at_head` returns `(owner, BTreeSet<rows>)`; `Reading::delegator` returns a set.
+- `Parties::owner_at_head` returns `(owner, BTreeSet<rows>)`.
 
 **A resignation (P12(d)).** `SeatRow::resigns()`: true on a `membership:resignation:v1` presented as a `Withdraw` with
 no `target()` and no scope; give it `obj()` (the group) and `head()` (the roster head it names, also in `names()`).
@@ -1597,11 +1621,8 @@ ids]))`. A store reads nothing through the reference while it is `Rivals`; a ref
   its predecessor's author, read by `Parties::same_author` (give it the person reading you give `withdraws::admits`,
   `seat::Persons::voice` over the rows). A successor by another person is not a revision of that chain: ignored for
   its head, it begins a chain of its own.
-- **The consent steward arm's delegator is NOT wired by the crate.** `consent::Reading::delegator` stays the
-  caller's reading (default empty, so the arm never counts). Reading it from the seat lane needs a rule the crate does
-  not have: which `self:delegates_to` scopes make a granter a steward (any scope, or one named purpose), whether the
-  granter's own revocation ends it, and whether an owner-binding counts; CC 4.4.3.19 says only "a granter of a live
-  delegation to it". Rule it, and the reading is `Seats::recs` for the node over a granter's key.
+- **The consent steward arm has no delegator (0.6.9).** `consent::Reading::delegator` is removed (CC 3.4.7.3: the
+  granter of an unmarked `delegates_to` confers a job, not custody; custody is the owner's, a principal).
 - The kernel's own consent test now reads the owner by `seat::live_binding_at` at the reading row's own instant
   (`live_binding` where it states none), as persist should (K14), not by `Seats::owner`, which reads no revocation or
   term.

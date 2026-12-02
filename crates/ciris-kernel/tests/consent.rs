@@ -29,6 +29,8 @@ struct CRow {
     of: Option<String>,
     federation: bool,
     for_key: Option<String>,
+    announces: Option<String>,
+    cites: Vec<String>,
 }
 
 impl ciris_kernel::Row for CRow {
@@ -72,6 +74,12 @@ impl ConsentRow for CRow {
     fn for_key(&self) -> Option<&String> {
         self.for_key.as_ref()
     }
+    fn announces(&self) -> Option<&String> {
+        self.announces.as_ref()
+    }
+    fn cites(&self) -> &[String] {
+        &self.cites
+    }
 }
 
 fn opt_i(j: &J, k: &str) -> Option<i64> {
@@ -99,6 +107,12 @@ fn row(j: &J) -> CRow {
         of: if kind == Kind::Withdrawal { j.get("of").and_then(|v| v.opt_s()) } else { None },
         federation: j.get("federation").or_else(|| j.get("fed")).is_none_or(|v| v.b()),
         for_key: if grant { j.get("for_key").and_then(|v| v.opt_s()) } else { None },
+        announces: if kind == Kind::Announcement {
+            j.get("announces").or_else(|| j.get("node")).and_then(|v| v.opt_s())
+        } else {
+            None
+        },
+        cites: if grant { j.get("cites").map(|v| v.strs()).unwrap_or_default() } else { vec![] },
     }
 }
 
@@ -204,6 +218,7 @@ fn ask(c: &Concluded<'_, CRow>, a: &J, rd: &dyn Reading<String, String>) -> J {
             J::Arr(set.into_iter().map(J::Str).collect())
         }
         "bilateral" => J::Bool(consent::bilateral(c, &s("a"), &s("b"), at.as_ref(), now, rd)),
+        "waits" => J::Arr(consent::waits(c, at.as_ref(), rd).into_iter().map(J::Str).collect()),
         "force" => J::Bool(consent::in_force(c, &s("grant"), at.as_ref(), now, rd)),
         k => panic!("ask {k}"),
     }
@@ -305,7 +320,10 @@ fn classes_and_fan_out() {
         until: None,
         of: None,
         federation: false,
-        for_key: None,
+        // an owner's grant names the node it moves rows for (Q12, ruled): the owner's is for N
+        for_key: (s == "O").then(|| "N".to_string()),
+        announces: None,
+        cites: vec![],
     };
     let rows = vec![g("g1", "N", "P"), g("g2", "O", "Q"), g("g3", "X", "R")];
     let c = conclude(kept(&rows, |_| true), rule, None);
