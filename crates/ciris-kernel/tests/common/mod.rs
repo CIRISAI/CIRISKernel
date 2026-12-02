@@ -529,6 +529,11 @@ impl SeatRow for TRow {
             "ack" => SeatKind::Ack,
             "election_open" => SeatKind::ElectionOpen,
             "proposal" => SeatKind::Proposal,
+            // a self roster's vote on a proposal (objection:assent / objection:raised, CC 3.3.6.4): the model's
+            // `answer` over a roster, `obj` the roster's identity key; a window's answer (no `obj`) stays Other
+            "answer" if self.m.contains_key("obj") && self.says.as_deref().is_some_and(|s| s == "assent" || s == "raised") => {
+                SeatKind::Answer
+            }
             // an objection in a window is presented as a voice for the row it answers (seat::lift_voices)
             "answer" if self.says.as_deref() == Some("object") => SeatKind::Cosign,
             _ => SeatKind::Other,
@@ -678,6 +683,9 @@ impl SeatRow for TRow {
     fn target(&self) -> Option<&String> {
         self.target.as_ref()
     }
+    fn says(&self) -> Option<&String> {
+        self.says.as_ref()
+    }
     fn content(&self) -> Option<&String> {
         self.content.as_ref()
     }
@@ -806,9 +814,6 @@ impl WindowRow for TRow {
     fn proposes(&self) -> Option<(ciris_kernel::seat::Act, ciris_kernel::seat::ScopeClass)> {
         let a = self.m.get("proposes")?.arr();
         Some((ciris_kernel::seat::Act::from_word(a[0].s())?, ciris_kernel::seat::ScopeClass::from_word(a[1].s())?))
-    }
-    fn says(&self) -> Option<&String> {
-        self.says.as_ref()
     }
     fn receipt(&self) -> Option<&String> {
         self.receipt.as_ref()

@@ -54,8 +54,9 @@ def head(i, names, h, at=5):
 F = ST.found("f", "a", ["a", "b"], cosigners=("b",))                          # the room f
 ADDP = ST.offer("addp", "a", "p1", "member", "f", "group", ("f",), head=("f",), cosigners=("p1", "a", "b"))   # p1 seated
 S = found("S", "p1")                                                          # p1's self roster
-A1, A2, A3 = (add("a1", "S", "d1", ("p1",), ("S",)), add("a2", "S", "d2", ("p1",), ("a1",)),
-              add("a3", "S", "d3", ("p1",), ("a2",)))
+# (each add is signed by a strict majority of the roster at its head: the self roster's count is read at the reading, 0.6.12)
+A1, A2, A3 = (add("a1", "S", "d1", ("p1",), ("S",)), add("a2", "S", "d2", ("p1", "d1"), ("a1",)),
+              add("a3", "S", "d3", ("p1", "d1"), ("a2",)))
 BASE = [F, ADDP, S, A1, A2, A3]
 BN = ("addp", "a3")
 V1, V2, V3 = (M.vouch("v1", "d1", "p1", "f", 0, 10), M.vouch("v2", "d2", "p1", "f", 0, 10),

@@ -916,6 +916,16 @@ def key_person_cases():
     for name, rows, k, keys in KP.PERSON_KEYS_CASES:
         refs = {}
         pkeys.append({"name": name, "rows": with_refs(rows, refs), "refs": refs, "person": k, "keys": keys})
+    # 0.6.12 (CC 3.3.6.4): a self roster's answers: the person's live keys read over the answers, and a proposal's
+    # standing at the current reading (quorum_standing: landed / refused / open / nochange)
+    for name, rows, k, keys in KP.ANSWER_KEYS_CASES:
+        refs = {}
+        pkeys.append({"name": name, "rows": with_refs(rows, refs), "refs": refs, "person": k, "keys": keys})
+    answers = []
+    for name, rows, rid, want in KP.ANSWER_CASES:
+        refs = {}
+        assert KP.stand_of(KP.answer_state(rows), rid) == want, name
+        answers.append({"name": name, "rows": with_refs(rows, refs), "refs": refs, "row": rid, "standing": want})
     nodes = []
     for name, rows, k, ns in KP.NODES_CASES:
         refs = {}
@@ -942,7 +952,8 @@ def key_person_cases():
                         "uncounted": None if kv is None else [list(x) for x in KP._KV_UNCOUNTED]})
     return {"law": law, "cases": out, "counts": counts, "windows": windows, "window_cases": wcases,
             "line_key_view": kv_line,
-            "person_keys": pkeys, "nodes_of": nodes, "receives": receives, "receives_cases": rcases}
+            "person_keys": pkeys, "answers": answers, "nodes_of": nodes, "receives": receives,
+            "receives_cases": rcases}
 
 
 def key_end_cases():

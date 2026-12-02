@@ -5,7 +5,7 @@ mod common;
 use ciris_kernel::cut::{Cut, CutSpec};
 use ciris_kernel::key_end::KeyView;
 use ciris_kernel::layers::{conclude, kept};
-use ciris_kernel::seat::{nodes_of, person_at, person_keys, seat_rule, Obj};
+use ciris_kernel::seat::{nodes_of, person_at, person_keys, quorum_standing, seat_rule, stands, Obj, Quorum};
 use ciris_kernel::window::{self, Outcome};
 use common::*;
 use std::collections::{BTreeMap, BTreeSet};
@@ -57,7 +57,9 @@ fn a_count_is_over_persons() {
                 rs.reverse();
             }
             let c = conclude(kept(&rs, |_| true), |p| seat_rule(p, &law, &DictCut, &|_| true), None);
-            let got = c.g.idx(&rid).is_some_and(|i| c.concluded(i));
+            // a self roster's counted change concludes as a proposal; it stands where its count is met at the reading
+            // (quorum_standing, the 0.6.12 quorum path), the reading of "concludes" the fixture records
+            let got = c.g.idx(&rid).is_some_and(|i| stands(&c, &law, &DictCut, i));
             cases += 1;
             if got != want {
                 bad += 1;
@@ -149,6 +151,48 @@ fn a_persons_keys_and_an_owners_nodes() {
         }
     }
     report("a person's keys and an owner's nodes (check_key_person.py)", cases, bad);
+    assert_eq!(bad, 0);
+}
+
+/// A self roster's answers (0.6.12, CC 3.3.6.4, the quorum path): each case of `check_key_person.py`'s `ANSWER_CASES`
+/// reads a proposal's standing at the current reading (`quorum_standing`: landed, refused, open, or no change), in
+/// either arrival order. The answers are bounded causally (an answer whose own past holds the met count is ignored); a
+/// key that answers both ways says nothing; an occurrence of a key already seated is no roster change.
+#[test]
+fn a_self_roster_change_stands_by_its_answers() {
+    let fx = fixture("key_person.json");
+    let law = law_of(fx.at("law"));
+    let (mut cases, mut bad) = (0usize, 0usize);
+    for case in fx.at("answers").arr() {
+        let refs: BTreeMap<String, String> =
+            case.at("refs").obj().iter().map(|(k, v)| (k.clone(), v.s().to_string())).collect();
+        let rows = rows_with_refs(case.at("rows").arr(), &refs);
+        let rid = case.at("row").s().to_string();
+        let want = case.at("standing").s().to_string();
+        for reversed in [false, true] {
+            let mut rs = rows.clone();
+            if reversed {
+                rs.reverse();
+            }
+            let c = conclude(kept(&rs, |_| true), |p| seat_rule(p, &law, &DictCut, &|_| true), None);
+            let got = match c.g.idx(&rid) {
+                Some(i) if c.concluded(i) => match quorum_standing(&c, &law, &DictCut, None, i) {
+                    Quorum::Landed => "landed",
+                    Quorum::Refused => "refused",
+                    Quorum::Open => "open",
+                    Quorum::NoChange => "nochange",
+                },
+                _ => "unconcluded",
+            };
+            cases += 1;
+            if got != want {
+                bad += 1;
+                eprintln!("  {}: standing {got}, expected {want}", case.at("name").s());
+            }
+        }
+    }
+    report("a self roster change stands by its answers (check_key_person.py)", cases, bad);
+    assert!(cases > 0);
     assert_eq!(bad, 0);
 }
 
@@ -305,7 +349,7 @@ fn the_person_line_reads_the_key_view() {
             }
             let c = conclude(kept(&rs, |_| true), |p| seat_rule(p, &law, &spec, &|_| true), None);
             let (rc, _) = ciris_kernel::seat::for_reader(&c, &law, &spec, Some(&reader));
-            let got = rc.g.idx(&rid).is_some_and(|i| rc.concluded(i));
+            let got = rc.g.idx(&rid).is_some_and(|i| stands(&rc, &law, &spec, i));
             cases += 1;
             if got != want {
                 bad += 1;

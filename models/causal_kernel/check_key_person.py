@@ -138,6 +138,8 @@ CASES = [
     ("an eviction concurrent with the row, the row at the eviction's head: the key is out from that head on",
      [S, A2, A3, E2, at(("a3",))], "k2", None),
     ("the same eviction, the row at an earlier head: the key's person then", [S, A2, A3, E2, at(("a2",))], "k2", "k1"),
+    ("0.6.12: the eviction concluded as a proposal, one voice of three and no answers: it has not landed, so the key is "
+     "still its person at that head", [S, A2, A3, evict("e2u", "S", "k2", ("k1",), ("a3",)), at(("a3",))], "k2", "k1"),
     ("the other keys at the eviction's head keep their person", [S, A2, A3, E2, at(("a3",))], "k3", "k1"),
     # G5: a self roster's object is the identity key, not one key record: a genesis key with two key records and two
     # rosters is one person, whichever roster seats the key
@@ -188,7 +190,7 @@ COUNT_CASES = [
 
 
 def concludes(rows, rid):
-    return bool(CK.concluded(CK.kept(list(ELW.opened(rows))), RULE).C.get(rid))
+    return ST.stands(CK.concluded(CK.kept(list(ELW.opened(rows))), RULE), rid)
 
 
 # ---- the review r74's rows (CIRISConstitution#224, counts over persons) --------------------------------------------
@@ -719,11 +721,15 @@ LANDED_CASES = [
     # the add twin: a landed self_roster_add seats its key, which consented (its own approving answer)
     ("the add twin: k1's proposal to add k2 (k2 signing it) lands: k2 is a live key of the person",
      ADDED, lambda S: sorted(ST.person_keys(S, "g1")), ["g1", "k1", "k2"]),
+    ("0.6.12: a second lone-path addition of k2, seated at the head it names, is no roster change: only the first lands",
+     ADDED + [dict(WN.opener("opb", "k1", "self_roster_add", "S", ("La",)), to=("k2",), cosigners=("k2",)),
+              WN.receipt("rb", "k1", "opb", 0), WN.landing("Lb", "k1", "opb", "rb", "landed", AW)],
+     lambda S: [L["id"] for L, _, _, _ in ST.landed_adds(S, S.Cs)], ["La"]),
     ("and k2's later row is the person's", ADDED + [R("k2n", "note", "k2", ("La",))],
      lambda S: ST.person_of(S, "k2n", "k2"), "g1"),
     ("after the landed eviction k1 alone is the roster: its addition of k3 at the landing, its head, concludes",
-     LANDED + [add("d3", "S", "k3", ("k1",), ("L",))], lambda S: bool(S.C.get("d3")), True),
-    ("and g1, evicted, adds nothing", LANDED + [add("d3", "S", "k3", ("g1",), ("L",))], lambda S: bool(S.C.get("d3")),
+     LANDED + [add("d3", "S", "k3", ("k1",), ("L",))], lambda S: ST.stands(S, "d3"), True),
+    ("and g1, evicted, adds nothing", LANDED + [add("d3", "S", "k3", ("g1",), ("L",))], lambda S: ST.stands(S, "d3"),
      False),
     ("r99 M1: two concurrent lone-path evictions of each other, both silent, are contested: neither lands",
      [GS, GD1] + lone_evict("k1", "g1", False) + lone_evict("g1", "k1", False, "op2", "2"),
@@ -1121,6 +1127,124 @@ COUNT_CASES += [
 ]
 
 
+# 0.6.12 (CC 3.3.6.4, the Constitution's ruling of 2026-12-02): an addition is the proposer's occurrence (one live roster
+# key authors it, the new key cosigns it), an eviction the proposer's revocation; every other roster key votes by an
+# answer row (`objection:assent:v1` / `objection:raised:v1`, `refs.answers` the proposal, over the roster). The change
+# LANDS at a reading whose past holds the proposal and the assents, once a strict majority of the roster at the head it
+# names approves, the proposer counted: no clock, no concluder, no landing row. A strict majority of the OTHERS raising
+# refuses it at once. A key counts once however it speaks; a row naming a seated key is no roster change.
+def ans(i, signer, p, says, roster="S"):
+    """An answer row: signer's `objection:{says}` over the roster, naming proposal p."""
+    return R(i, "answer", signer, (p,), of=p, says=says, obj=roster)
+
+
+def nm(r, *ids):
+    """Row r also naming rows (the answers that landed its head, which a row naming a head holds)."""
+    return dict(r, names=tuple(dict.fromkeys(tuple(r["names"]) + ids)))
+
+
+def answer_state(rows):
+    return CK.concluded(CK.kept(list(ELW.opened(rows))), RULE)
+
+
+def stand_of(S, rid):
+    return ST.quorum_standing(S.Cs, lambda i: S.anc[i], S.by[rid]) if S.C.get(rid) else "unconcluded"
+
+
+# a roster k1 (genesis), k2 (added alone at one key: landed at once), k3 (added by k1, k2's assent); every later row naming
+# q3 as head names the answer that landed it
+Q2 = [S, A2]
+Q3 = [S, A2, add("q3", "S", "k3", ("k1",), ("a2",)), ans("n2", "k2", "q3", "assent")]
+P4 = nm(add("p4", "S", "k4", ("k1",), ("q3",)), "n2")                           # k1 proposes k4 over three keys
+E3 = nm(evict("e3", "S", "k3", ("k1",), ("q3",)), "n2")                          # k1 proposes to evict k3
+Q5 = Q3 + [nm(add("q4", "S", "k4", ("k1",), ("q3",)), "n2"), ans("n3", "k3", "q4", "assent"),
+           nm(add("q5", "S", "k5", ("k1",), ("q4",)), "n2", "n3"), ans("n4", "k2", "q5", "assent"), ans("n5", "k3", "q5", "assent")]
+P6 = nm(add("p6", "S", "k6", ("k1",), ("q5",)), "n2", "n3", "n4", "n5")          # k1 proposes k6 over five keys
+ANSWER_CASES = [
+    # (name, rows, proposal, outcome)
+    ("a one-key roster adds at once: the proposer is the whole roster", [S, A2], "a2", "landed"),
+    ("a pair: the proposer alone is one of two, open", Q2 + [add("p3", "S", "k3", ("k1",), ("a2",))], "p3", "open"),
+    ("a pair lands at once on one assent (both keys)",
+     Q2 + [add("p3", "S", "k3", ("k1",), ("a2",)), ans("w", "k2", "p3", "assent")], "p3", "landed"),
+    ("a pair: the other key's raised refuses it at once",
+     Q2 + [add("p3", "S", "k3", ("k1",), ("a2",)), ans("w", "k2", "p3", "raised")], "p3", "refused"),
+    ("three keys: the proposer and one assent are two of three, landed", Q3 + [P4, ans("w", "k3", "p4", "assent")], "p4", "landed"),
+    ("three keys: no assent, open", Q3 + [P4], "p4", "open"),
+    ("three keys: one of the two others raising is not a strict majority of them, open",
+     Q3 + [P4, ans("w", "k3", "p4", "raised")], "p4", "open"),
+    ("three keys: both others raising refuse it", Q3 + [P4, ans("w", "k2", "p4", "raised"), ans("v", "k3", "p4", "raised")],
+     "p4", "refused"),
+    ("three keys: one assents and one raises, landed (the assent and the proposer are a majority)",
+     Q3 + [P4, ans("w", "k2", "p4", "assent"), ans("v", "k3", "p4", "raised")], "p4", "landed"),
+    ("a stranger's assent is not read", Q3 + [P4, ans("w", "k9", "p4", "assent")], "p4", "open"),
+    ("an assent naming another proposal is not read for this one",
+     Q3 + [P4, nm(add("p5", "S", "k5", ("k2",), ("q3",)), "n2"), ans("w", "k3", "p5", "assent")], "p4", "open"),
+    ("an assent over another roster is not read", Q3 + [P4, ans("w", "k3", "p4", "assent", "T")], "p4", "open"),
+    ("one signer that answers both ways says nothing",
+     Q3 + [P4, ans("w", "k3", "p4", "assent"), ans("v", "k3", "p4", "raised")], "p4", "open"),
+    ("an eviction lands on the proposer and one assent of three", Q3 + [E3, ans("w", "k2", "e3", "assent")], "e3", "landed"),
+    ("an eviction: the target's own raised is no voice", Q3 + [E3, ans("w", "k3", "e3", "raised")], "e3", "open"),
+    ("a key counts once: k2's statement on the revocation row and its assent are one voice (two of five, open)",
+     Q5 + [nm(evict("e5", "S", "k5", ("k1", "k2"), ("q5",)), "n2", "n3", "n4", "n5"), ans("w", "k2", "e5", "assent")],
+     "e5", "open"),
+    # the causal bound (CC 3.3.6.4: "An answer that names the landing came after it and changes nothing")
+    ("a key assents and then raises before the count is met: it says nothing (k2 out, k1 and k3 are two of five)",
+     Q5 + [P6, ans("w", "k2", "p6", "assent"), nm(ans("v", "k2", "p6", "raised"), "w"), ans("x", "k3", "p6", "assent")],
+     "p6", "open"),
+    ("a raise whose past already holds the met count is ignored: still landed",
+     Q3 + [P4, ans("w", "k2", "p4", "assent"), nm(ans("v", "k2", "p4", "raised"), "w")], "p4", "landed"),
+    ("an assent whose past already holds the cancel count is ignored: still refused",
+     Q3 + [P4, ans("w", "k2", "p4", "raised"), ans("v", "k3", "p4", "raised"), nm(ans("u", "k2", "p4", "assent"), "w", "v")],
+     "p4", "refused"),
+    ("an assent and a raise by one key, neither in the other's past, say nothing, however the others answer",
+     Q3 + [P4, ans("w", "k2", "p4", "assent"), ans("v", "k2", "p4", "raised")], "p4", "open"),
+    ("and the same pair, the third key assenting: the proposer and it land",
+     Q3 + [P4, ans("w", "k2", "p4", "assent"), ans("v", "k2", "p4", "raised"), ans("x", "k3", "p4", "assent")], "p4", "landed"),
+    ("an occurrence of a key already seated at the head it names is no roster change: no count, nothing seated anew",
+     Q3 + [nm(add("r2", "S", "k2", ("k1",), ("q3",)), "n2"), ans("w", "k3", "r2", "assent")], "r2", "nochange"),
+    ("and answers to it change nothing: still no change with every key assenting",
+     Q3 + [nm(add("r2", "S", "k2", ("k1",), ("q3",)), "n2"), ans("w", "k3", "r2", "assent"), ans("v", "k2", "r2", "assent")],
+     "r2", "nochange"),
+]
+# (name, rows, person, its live keys)
+ANSWER_KEYS_CASES = [
+    ("a pair's addition lands at once on the other key's assent: k3 is a key",
+     Q2 + [add("p3", "S", "k3", ("k1",), ("a2",)), ans("w", "k2", "p3", "assent")], "k1", ["k1", "k2", "k3"]),
+    ("without the assent k3 is no key", Q2 + [add("p3", "S", "k3", ("k1",), ("a2",))], "k1", ["k1", "k2"]),
+    ("with the other key's raised, k3 is no key",
+     Q2 + [add("p3", "S", "k3", ("k1",), ("a2",)), ans("w", "k2", "p3", "raised")], "k1", ["k1", "k2"]),
+    ("a stranger's assent seats nobody", Q3 + [P4, ans("w", "k9", "p4", "assent")], "k1", ["k1", "k2", "k3"]),
+    ("three keys, one assent: k4 is a key", Q3 + [P4, ans("w", "k3", "p4", "assent")], "k1", ["k1", "k2", "k3", "k4"]),
+    ("an eviction by one assent ends the key", Q3 + [E3, ans("w", "k2", "e3", "assent")], "k1", ["k1", "k2"]),
+    ("a rebind of the evicted key concurrent with its eviction revives nothing (it is no roster change)",
+     Q3 + [E3, ans("w", "k2", "e3", "assent"), nm(add("r3", "S", "k3", ("k2",), ("q3",)), "n2"), ans("v", "k1", "r3", "assent")],
+     "k1", ["k1", "k2"]),
+]
+ANSWER_PLANTS = ("answers_unread", "raised_unread", "stranger_assent", "other_proposal_assent", "double_count",
+                 "seated_rebind_counts", "late_raise_withdraws", "late_assent_withdraws")
+
+
+def answer_problems():
+    out = []
+    for name, rows, rid, want in ANSWER_CASES:
+        got = stand_of(answer_state(rows), rid)
+        if got != want:
+            out.append("%s: got %r, expected %r" % (name, got, want))
+        for o in orders(rows)[:41]:
+            if stand_of(CK.arrive(ELW.opened(o), RULE), rid) != got:
+                out.append("%s: order %s differs" % (name, [r["id"] for r in o]))
+                break
+    for name, rows, k, want in ANSWER_KEYS_CASES:
+        got = sorted(ST.person_keys(answer_state(rows), k))
+        if got != want:
+            out.append("%s: got %r, expected %r" % (name, got, want))
+        for o in orders(rows)[:21]:
+            if sorted(ST.person_keys(CK.arrive(ELW.opened(o), RULE), k)) != got:
+                out.append("%s: order %s differs" % (name, [r["id"] for r in o]))
+                break
+    return out
+
+
 PLANTS = ("person_evict_unread", "person_first", "person_any_kind", "person_end_unread", "concurrent_eviction_unread",
           "persons_unread", "base_by_key", "revoked_voice_kept", "agent_speaks", "lift_author_device", "genesis_unread",
           "fold_lift_by_key", "fold_author_by_key", "remover_counted_over", "opener_withdrawal_voter",
@@ -1129,7 +1253,7 @@ PLANTS = ("person_evict_unread", "person_first", "person_any_kind", "person_end_
           "rebinding_unread", "landed_eviction_unread", "landed_add_unread",
           "self_founding_family", "mutual_evictions_land", "rival_line_unread", "line_order_unread",
           "claimed_cosigner_counted", "seat_voice_counted", "line_key_end_unread", "agent_by_seat_only", "person_key_lane_unread",
-          "registered_by_past", "voice_founder_unread", "voice_key_reseats", "agent_voice_adds", "agent_voice_counted", "agent_founds_alone", "room_key_no_person") + RCV_PLANTS + LIVE_OWNER_PLANTS
+          "registered_by_past", "voice_founder_unread", "voice_key_reseats", "agent_voice_adds", "agent_voice_counted", "agent_founds_alone", "room_key_no_person") + ANSWER_PLANTS + RCV_PLANTS + LIVE_OWNER_PLANTS
 KE_PLANTS = ("person_key_lane_unread",)   # planted in key_end: a key's one set of ends
 
 
@@ -1170,11 +1294,11 @@ def main():
             problems.append("%s: got %r, expected %r" % (name, got, want))
         for o in orders(rows)[:41]:
             n += 1
-            if bool(CK.arrive(ELW.opened(o), RULE).C.get(rid)) != got:
+            if ST.stands(CK.arrive(ELW.opened(o), RULE), rid) != got:
                 problems.append("%s: order %s differs" % (name, [r["id"] for r in o]))
                 break
     for name, rows, rid, want, rule in R74_CASES:
-        got = bool(CK.concluded(CK.kept(list(ELW.opened(rows))), rule).C.get(rid))
+        got = ST.stands(CK.concluded(CK.kept(list(ELW.opened(rows))), rule), rid)
         if got != want:
             problems.append("%s: got %r, expected %r" % (name, got, want))
     for name, rows, want in WINDOW_CASES:
@@ -1233,7 +1357,7 @@ def main():
         got = line_concludes(rows, rd, rid, kv)
         if got != want:
             problems.append("%s: got %r, expected %r" % (name, got, want))
-    problems += rcv_problems()
+    problems += rcv_problems() + answer_problems()
     caught = 0
     for plant in PLANTS:
         (KE.MUT if plant in KE_PLANTS else AU.MUT if plant in RCV_PLANTS else ST.MUT).add(plant)
@@ -1242,7 +1366,7 @@ def main():
                   [c[0] for c in COUNT_CASES if concludes(c[1], c[2]) != c[3]] + \
                   [c[0] for c in WINDOW_CASES if window_outcome(c[1]) != c[2]] + \
                   [c[0] for c in BALLOT_CASES if concludes(c[1], c[2]) != c[3]] + \
-                  [c[0] for c in R74_CASES if bool(CK.concluded(CK.kept(list(ELW.opened(c[1]))), c[4]).C.get(c[2])) != c[3]] + \
+                  [c[0] for c in R74_CASES if ST.stands(CK.concluded(CK.kept(list(ELW.opened(c[1]))), c[4]), c[2]) != c[3]] + \
                   [c[0] for c in R78K_CASES if ag_held(c[1]) != c[2]] + \
                   [c[0] for c in LATENT_CASES if latent_outcome(c[1]) != c[2]] + \
                   [c[0] for c in PERSON_KEYS_CASES if sorted(ST.person_keys(concluded_set(c[1]), c[2])) != c[3]] + \
@@ -1250,7 +1374,7 @@ def main():
                   [c[0] for c in LANDED_CASES if c[2](landed_state(c[1])) != c[3]] + \
                   [c[0] for c in LINE_CASES if line_concludes(c[1], c[2], c[3]) != c[4]] + \
                   [c[0] for c in KV_LINE_CASES if line_concludes(c[1], c[2], c[3], c[5]) != c[4]] + \
-                  [c[0] for c in RCV_CASES if rcv_case(c) != c[4]] + rcv_problems()
+                  [c[0] for c in RCV_CASES if rcv_case(c) != c[4]] + rcv_problems() + answer_problems()
         finally:
             ST.MUT.discard(plant)
             KE.MUT.discard(plant)
@@ -1263,13 +1387,13 @@ def main():
         print(p)
     print("RESULT: %s: %d cases (%d of a key's person, %d of a count over persons, %d of a window's answers, %d of "
           "ballots, %d of the review r74, %d of the review r78k, %d of the opener's withdrawal, %d of a person's keys, "
-          "%d of an owner's nodes, %d of a node's reception), %d arrival orders, "
+          "%d of an owner's nodes, %d of a node's reception, %d of a self roster's answers), %d arrival orders, "
           "%d of %d planted breaks caught"
           % ("ok" if not problems else "%d problems" % len(problems),
              len(CASES) + len(COUNT_CASES) + len(WINDOW_CASES) + len(BALLOT_CASES) + len(R74_CASES) + len(R78K_CASES)
-             + len(LATENT_CASES) + len(PERSON_KEYS_CASES) + len(NODES_CASES) + len(RCV_CASES), len(CASES),
+             + len(LATENT_CASES) + len(PERSON_KEYS_CASES) + len(NODES_CASES) + len(RCV_CASES) + len(ANSWER_CASES) + len(ANSWER_KEYS_CASES), len(CASES),
              len(COUNT_CASES), len(WINDOW_CASES), len(BALLOT_CASES), len(R74_CASES), len(R78K_CASES), len(LATENT_CASES),
-             len(PERSON_KEYS_CASES), len(NODES_CASES), len(RCV_CASES), n, caught, len(PLANTS)))
+             len(PERSON_KEYS_CASES), len(NODES_CASES), len(RCV_CASES), len(ANSWER_CASES) + len(ANSWER_KEYS_CASES), n, caught, len(PLANTS)))
     return 1 if problems else 0
 
 
