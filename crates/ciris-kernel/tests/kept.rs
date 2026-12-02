@@ -12,10 +12,8 @@ fn cell(j: &J) -> WithdrawCell {
         return WithdrawCell::Undecided;
     }
     if let J::Arr(arms) = j {
-        let v: Vec<(&'static str, bool)> = arms
-            .iter()
-            .map(|a| (&*Box::leak(a.arr()[0].s().to_string().into_boxed_str()), a.arr()[1].b()))
-            .collect();
+        let v: Vec<(&'static str, bool)> =
+            arms.iter().map(|a| (&*Box::leak(a.arr()[0].s().to_string().into_boxed_str()), a.arr()[1].b())).collect();
         return WithdrawCell::PerSelector(Box::leak(v.into_boxed_slice()));
     }
     if j.b() {

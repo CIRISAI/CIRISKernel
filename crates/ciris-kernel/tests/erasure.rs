@@ -86,14 +86,22 @@ fn may_erase_replay() {
         let triples = |k: &str| -> BTreeMap<(String, String), String> {
             act.get(k)
                 .map(|a| {
-                    a.arr().iter().map(|r| ((r.arr()[0].s().to_string(), r.arr()[1].s().to_string()), r.arr()[2].s().to_string())).collect()
+                    a.arr()
+                        .iter()
+                        .map(|r| ((r.arr()[0].s().to_string(), r.arr()[1].s().to_string()), r.arr()[2].s().to_string()))
+                        .collect()
                 })
                 .unwrap_or_default()
         };
         let delegates = triples("delegates");
         let past: BTreeMap<(String, String), bool> = act
             .get("past")
-            .map(|a| a.arr().iter().map(|r| ((r.arr()[0].s().to_string(), r.arr()[1].s().to_string()), r.arr()[2].b())).collect())
+            .map(|a| {
+                a.arr()
+                    .iter()
+                    .map(|r| ((r.arr()[0].s().to_string(), r.arr()[1].s().to_string()), r.arr()[2].b()))
+                    .collect()
+            })
             .unwrap_or_default();
         let same_person = |a: &String, b: &String| persons.contains_key(a) && persons.get(a) == persons.get(b);
         let same_author = |a: &String, b: &String| a == b || same_person(a, b);

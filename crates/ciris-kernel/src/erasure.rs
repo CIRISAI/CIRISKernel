@@ -261,7 +261,7 @@ pub fn may_erase<R: WithdrawRow, P: Past<R::Id>>(
         }
         Act::StewardPurge(counted) => {
             if let Err(why) = counted {
-                return Erase::Refuse(Reason::PurgeNotCounted(*why));
+                return Erase::Refuse(Reason::PurgeNotCounted(why));
             }
         }
     }

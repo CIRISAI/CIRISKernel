@@ -446,7 +446,7 @@ fn before<R: KeyEndRow>(c: &Concluded<'_, R>, x: usize, e: usize, ra: Reach<R::T
     match ra {
         Reach::All => false,
         Reach::Past => c.g.in_past(x, e),
-        Reach::After(a) => c.g.in_past(x, e) && !c.g.row(x).instant().is_some_and(|t| t >= a),
+        Reach::After(a) => c.g.in_past(x, e) && c.g.row(x).instant().is_none_or(|t| t < a),
     }
 }
 

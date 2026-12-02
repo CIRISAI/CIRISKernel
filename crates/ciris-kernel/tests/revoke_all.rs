@@ -4,7 +4,8 @@
 
 mod common;
 use ciris_kernel::key_end::{
-    bytes_retained, conclude_rule, counts_by, counts_for, ended, live, record_in_force, revoked_at, well_formed, EndRule,
+    bytes_retained, conclude_rule, counts_by, counts_for, ended, live, record_in_force, revoked_at, well_formed,
+    EndRule,
 };
 use ciris_kernel::layers::{conclude, kept};
 use common::*;
@@ -66,7 +67,11 @@ fn revoke_all_cases() {
             n += 1;
             if !ok {
                 bad += 1;
-                eprintln!("{}: {:?} crate {got}", case.at("name").s(), q.iter().map(|x| format!("{x:?}")).collect::<Vec<_>>());
+                eprintln!(
+                    "{}: {:?} crate {got}",
+                    case.at("name").s(),
+                    q.iter().map(|x| format!("{x:?}")).collect::<Vec<_>>()
+                );
             }
         }
     }

@@ -789,20 +789,20 @@ FOLLOWS_CASES = [
      {"b": P("targeted_room", ROOM), "c": REF("follows_mismatch")}),
     ("duty_within_its_permission", "a duty at the family r1 on a permission placed in room r1: its audience is "
      "within the permission's, placed",
-     [row("p", "consent:scope:read", "community", room="r1"),
+     [row("p", "consent:state:granted", "community", room="r1"),
       dict(row("d", "duty:keep", "family", room="r1", names=["p"]), cites=["p"])],
      {"p": P("targeted_room", ROOM), "d": P("targeted_family", ROOM)}),
     ("duty_at_self_within_its_permission", "a duty at self on a permission in r1, by a, whose device a2 is off r1's "
      "roster: narrower is over persons, and a is on the roster, so it is within (the ruling)",
-     [row("p", "consent:scope:read", "community", room="r1"),
+     [row("p", "consent:state:granted", "community", room="r1"),
       dict(row("d", "duty:keep", "self", names=["p"]), cites=["p"])],
      {"p": P("targeted_room", ROOM), "d": P("self_collective", ["a", "a2"])}),
     ("duty_at_self_of_an_outsider", "a duty at self by d, a person off r1's roster, on a permission in r1: refused",
-     [row("p", "consent:scope:read", "community", room="r1"),
+     [row("p", "consent:state:granted", "community", room="r1"),
       dict(row("d", "duty:keep", "self", signer="d", names=["p"]), cites=["p"])],
      {"p": P("targeted_room", ROOM), "d": REF("follows_wider")}),
     ("duty_wider_than_its_permission", "a duty at the commons on a permission placed in r1: refused",
-     [row("p", "consent:scope:read", "community", room="r1"),
+     [row("p", "consent:state:granted", "community", room="r1"),
       dict(row("d", "duty:keep", "federation", names=["p"]), cites=["p"])],
      {"p": P("targeted_room", ROOM), "d": REF("follows_wider")}),
     # G34: each family names the row it follows by its own reference
@@ -830,7 +830,7 @@ FOLLOWS_CASES = [
      {"dl": P("self_collective", ["a", "a2", "k"])}),
     ("duty_cites_its_permission_and_more", "a duty cites its permission and an evidence row: the cited row of the "
      "right family is the followed row, the other is not read: placed",
-     [row("p", "consent:scope:read", "community", room="r1"), row("ev", "chat:general", "community", room="r1"),
+     [row("p", "consent:state:granted", "community", room="r1"), row("ev", "chat:general", "community", room="r1"),
       dict(row("d", "duty:keep", "family", room="r1", names=["p", "ev"]), cites=["p", "ev"])],
      {"p": P("targeted_room", ROOM), "ev": P("targeted_room", ROOM), "d": P("targeted_family", ROOM)}),
     ("custody_by_cites_is_not_named", "a custody row names its content by evidence_refs; a cite of the blob row is "
@@ -839,9 +839,14 @@ FOLLOWS_CASES = [
       dict(row("c", "custody:blob", "community", room="r1", names=["b"]), cites=["b"])],
      {"b": P("targeted_room", ROOM), "c": REF("follows_not_named")}),
     ("duty_citing_two_rows", "a duty that cites two rows names no one permission: refused",
-     [row("p", "consent:scope:read", "community", room="r1"), row("p2", "consent:scope:write", "community", room="r1"),
+     [row("p", "consent:state:granted", "community", room="r1"), row("p2", "consent:state:granted", "community", room="r1"),
       dict(row("d", "duty:keep", "family", room="r1", names=["p", "p2"]), cites=["p", "p2"])],
      {"p": P("targeted_room", ROOM), "p2": P("targeted_room", ROOM), "d": REF("follows_ambiguous")}),
+    ("duty_on_a_consent_scope_row", "a consent:scope row is descriptive and confers nothing (CC 3.3.1): a duty that "
+     "cites one names no permission: refused",
+     [row("p", "consent:scope:read", "community", room="r1"),
+      dict(row("d", "duty:keep", "family", room="r1", names=["p"]), cites=["p"])],
+     {"p": P("targeted_room", ROOM), "d": REF("follows_not_named")}),
     ("stream_head_names_no_stream", "a stream head that names no stream it heads: refused",
      [row("h", "stream:head", "community", room="r1")], {"h": REF("follows_not_named")}),
 ]
