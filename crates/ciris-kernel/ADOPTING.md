@@ -1722,6 +1722,43 @@ recomputes from a group id that the group is of the room the vouch names.
   a superseding or withdrawn vouch is read); the key-lane revocations of the device keys; and the head rows. The
   reading of a device's revocation is `seat::person_keys`', which reads no instant (a key-lane revocation whose
   `revoked_after` is later than `t` already leaves no leaf), and `key_end::revoked_at` at `t`.
+### Location proofs and geographic admission (Server 0.6.0, persist K37 to K40; `location`, 0.6.11)
+
+A geographic community admits a member only on a location proof (CC 3.3.3, family `location_proof:v1`: placement
+subject-only, rule 1 only, descends `row`; CC 3.2, CC 0.8.2). The crate reads the proof's `cell`, the 64-bit H3 index you
+verified and decoded; it reads no coordinate, no clock, no hash. Every instant is yours.
+
+- **Present the rows** by `location::LocationRow` (beside `Row`; every default fails closed): `is_location_proof`,
+  `proof_subject` (the member it locates), `proof_cell` (`u64`), `proof_from` (the instant the proof states for itself,
+  if any), `proof_until` (`valid_until`, required: none is not in force), `proof_withdraws` (on a `withdraws`: the proof it
+  names), and on a roster version `version_instant` (its `asserted_at`) and `version_cites` (`refs.also.cites`). A
+  geographic community's record presents its constraint cell by `location::GeographicRoom::geographic_cell` (default
+  none: not geographic).
+- **`location::h3::contains(constraint, cell) -> Option<bool>`** (K38): the crate computes H3 containment. The constraint
+  contains the cell iff its resolution is not finer and the cell's parent at that resolution is the constraint.
+  `None` refuses an index that is no cell (mode other than 1, bit 63 or bits 56-58 set, base cell past 121, a used digit
+  of 7, an unused digit that is not 7); a refused index is contained in nothing. `h3::resolution(h) -> Option<u8>` and
+  `h3::parent(h, res) -> Option<u64>` are the pieces. The pentagon rule (no digit 1 after a pentagon base cell's leading
+  zeros) is not read.
+- **`location::in_force(&c, &same_author, &proof, &at) -> Result<bool, Wait<Id>>`** (K37): in force iff it states a
+  `valid_until` with `at < valid_until` (half-open), `at` is not before its own stated instant, and no admitted
+  `withdraws` of it is among the concluded rows. The withdrawal is `withdraws::admits` (rule 1 only: the proof names no
+  subject, so its subject withdraws nothing; `same_author(proof_signer, withdrawal_signer)` is your reading of the
+  attester's keys). `Err(Wait(proof))` where it is not held.
+- **`location::admits_member(&c, &same_author, &version, constraint_cell, &new_members) -> Result<bool, Wait<Id>>`**
+  (K39, **as shipped a pure check you apply, not an arm of the seat lane**: the seat lane reads no community constraint
+  cell). Apply it to a `group:roster` version of a `geographic` community that the seat lane has concluded, with the
+  members it adds (its roster less its heads', as the seat lane reads them). It admits only if each new member has a
+  proof cited under `refs.also.cites` and EVERY cited proof naming the member is in force at the version's own
+  `asserted_at` (a version stating none admits nothing) and contained in the constraint cell. A member with one good
+  proof and one bad one cited is not admitted. Uncited or uncontained is `Ok(false)`: treat the version as concluding
+  nothing. A cited proof not held is `Err(Wait(least id))`. Only withdrawals in the version's own causal past are read,
+  so a version must name the withdrawal it relies on to be affected by it.
+- **`location::rooms_containing(records, cell) -> BTreeSet<Id>`** (K40): the ids of the geographic community records
+  whose constraint cell contains `cell`; a record with no constraint cell, or one that is no cell, is in no room.
+- **What persist gathers**: the concluded proof rows and `withdraws` of them for the members in question, the version and
+  its cited proofs, and the community's record for its constraint cell.
+
 ### Erasure, the kept table, revoke-all, an in-room owner binding (persist, 0.6.10)
 
 - **Revoke-all is a value, not a missing one** (`KeyEndRow::revocation()` now returns `Option<(&Key, Option<T>)>`).

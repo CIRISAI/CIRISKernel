@@ -1608,6 +1608,29 @@ plant "erasure: a route none erases" src/erasure.rs '        Route::Nothing => r
 plant "erasure: a gap route erases" src/erasure.rs '        Route::Undecided => return Erase::Refuse(Reason::RouteUndecided),' '        Route::Undecided => false,'
 plant "erasure: a steward purge naming a bundle not in force counts" src/erasure.rs '    if !hs.contains(head) {' '    if false {'
 
+# 0.6.11: location proofs, H3 containment, geographic admission (tests/location.rs)
+plant "location: a reserved bit set is a cell" src/location.rs 'if (h >> 63) & 1 != 0 || (h >> 56) & 7 != 0 || (h >> 59) & 0xF != 1 {' 'if (h >> 59) & 0xF != 1 {'
+plant "location: an index of another mode is a cell" src/location.rs 'if (h >> 63) & 1 != 0 || (h >> 56) & 7 != 0 || (h >> 59) & 0xF != 1 {' 'if (h >> 63) & 1 != 0 || (h >> 56) & 7 != 0 {'
+plant "location: a base cell past 121 is a cell" src/location.rs 'if (h >> 45) & 0x7F > MAX_BASE {' 'if false {'
+plant "location: an unused digit that is not 7 is a cell" src/location.rs 'if (r <= res) == (d == 7) {' 'if r <= res && d == 7 {'
+plant "location: a used digit of 7 is a cell" src/location.rs 'if (r <= res) == (d == 7) {' 'if r > res && d != 7 {'
+plant "location: a parent keeps the next digit" src/location.rs 'let low = (1u64 << (3 * (15 - res as u32))) - 1;' 'let low = (1u64 << (3 * 14u32.saturating_sub(res as u32))) - 1;'
+plant "location: a parent keeps the child's resolution" src/location.rs 'Some(((h | low) & !(0xFu64 << 52)) | ((res as u64) << 52))' 'Some(h | low)'
+plant "location: containment is read the wrong way round" src/location.rs 'Some(cr <= r && parent(cell, cr) == Some(constraint))' 'Some(r <= cr && parent(constraint, r) == Some(cell))'
+plant "location: a constraint that is no cell is read" src/location.rs 'let cr = resolution(constraint)?;' 'let cr = resolution(constraint).unwrap_or(0);'
+plant "location: a withdrawn proof stays in force" src/location.rs 'Ok(covers_at(r.proof_from(), Some(until), at) && !withdrawn(c, same_author, p, within))' 'Ok(covers_at(r.proof_from(), Some(until), at))'
+plant "location: a proof is in force at its valid_until" src/location.rs 'Ok(covers_at(r.proof_from(), Some(until), at) && !withdrawn(c, same_author, p, within))' 'Ok(covers_at(r.proof_from(), None, at) && *at <= until && !withdrawn(c, same_author, p, within))'
+plant "location: a proof is in force before its own instant" src/location.rs 'Ok(covers_at(r.proof_from(), Some(until), at) && !withdrawn(c, same_author, p, within))' 'Ok(covers_at(None, Some(until), at) && !withdrawn(c, same_author, p, within))'
+plant "location: a proof stating no end is in force" src/location.rs 'let Some(until) = r.proof_until() else { return Ok(false) };' 'let Some(until) = r.proof_until() else { return Ok(!withdrawn(c, same_author, p, within)) };'
+plant "location: a withdrawal outside the version's past is read" src/location.rs '&& within.is_none_or(|v| c.g.in_past(w, v))' '&& true'
+plant "location: a new member with no cited proof is admitted" src/location.rs '        if !cited {' '        if false {'
+plant "location: a cited proof of another member stands for this one" src/location.rs 'if p.proof_subject() != Some(m) {' 'if false {'
+plant "location: a proof outside the constraint cell admits" src/location.rs 'if !contained || !in_force_at(c, same_author, id, &at, Some(vi))? {' 'if !in_force_at(c, same_author, id, &at, Some(vi))? {'
+plant "location: a lapsed or withdrawn proof admits" src/location.rs 'if !contained || !in_force_at(c, same_author, id, &at, Some(vi))? {' 'if !contained {'
+plant "location: a cited proof not held is read as uncited" src/location.rs '        return Err(Wait(missing.clone()));' '        let _ = missing;'
+plant "location: a version stating no instant admits" src/location.rs 'let Some(at) = v.version_instant() else { return Ok(false) };' 'let Some(at) = v.version_instant() else { return Ok(true) };'
+plant "location: the rooms are the cells a cell contains" src/location.rs 'h3::contains(k, cell)) == Some(true))' 'h3::contains(cell, k)) == Some(true))'
+
 if [ "$n" -eq 1 ]; then
   echo "ciris-kernel plants: $caught of $total caught"
 else

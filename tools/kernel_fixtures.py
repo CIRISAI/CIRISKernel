@@ -41,6 +41,9 @@ Sources (all under models/):
               withdraws::admits. tests/claims.rs replays it through derived::claims_withdrawn.
     config    causal_kernel/check_config.py: a config key is a slot (CC 2.7.7): one value, contested or none; rule 5 by the removal
               test. tests/config.rs replays it through config::config_value.
+    location  causal_kernel/check_location.py: location proofs and geographic admission (CC 3.3.3, CC 3.2): H3 containment, a
+              proof in force, a roster version's admission by its members' cited proofs, the rooms containing a cell.
+              tests/location.rs replays it through location::h3, in_force, admits_member and rooms_containing.
     mls       causal_kernel/check_mls.py: the leaves of a room's MLS group (CC 5.1, CC 5.4.4): the leaves at a roster head, the live
               vouches of a device, the delta between two heads. tests/mls.rs replays it through mls::members_at,
               mls::leaf_vouch_live and mls::delta.
@@ -1233,6 +1236,13 @@ def mls_cases():
     return out
 
 
+def location_cases():
+    """check_location.py's cases (CC 3.3.3, CC 3.2): H3 containment, a proof in force, geographic admission, the rooms."""
+    import check_location as LC
+    assert not LC.problems()
+    return LC.fixture(with_refs)
+
+
 def main():
     out = {}
     dump("lib.json", lib_cases(), out)
@@ -1254,6 +1264,7 @@ def main():
     dump("key_person.json", key_person_cases(), out)
     dump("owner_lane.json", owner_lane_cases(), out)
     dump("mls.json", mls_cases(), out)
+    dump("location.json", location_cases(), out)
     dump("key_end_counts.json", key_view_cases(), out)
     dump("election_close.json", election_close_cases(), out)
     dump("acts.json", acts_cases(), out)

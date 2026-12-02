@@ -1,5 +1,13 @@
 # Changelog — ciris-kernel
 
+## [0.6.11]
+
+- **Added: `location`** (CC 3.3.3 `location_proof:v1`, CC 3.2, CC 0.8.2; persist K37 to K40), inputs only (no clock, no hash, no crypto):
+  - `location::h3::{resolution, parent, contains}` (K38): H3 cell containment as bit arithmetic on the 64-bit index. An index that is no cell (wrong mode, a reserved bit set, a base cell past 121, a used digit of 7, an unused digit that is not 7) is refused (`None`); `contains(constraint, cell)` is `Some(constraint res <= cell res && parent(cell, constraint res) == constraint)`. The pentagon rule is not read.
+  - `location::in_force` (K37): a proof is in force at the caller's `at` iff it states a `valid_until` with `at < valid_until` (half-open; none is not in force), `at` is not before its own asserted instant, and no `withdraws::admits` of it is concluded (rule 1 only; the proof names no subject). `Err(Wait(id))` where the proof is not held. `LocationRow` carries every default closed.
+  - `location::admits_member` (K39): a `group:roster` version of a geographic community concludes as to its new members only if each one's proof is cited, every cited proof naming it is in force at the version's own `asserted_at` and contained in the community's constraint cell; uncited or uncontained is `Ok(false)`, a cited proof not held `Err(Wait(least id))`. **As shipped: a pure check the caller applies, not an arm of the seat lane** (the seat lane reads no community constraint cell). Only withdrawals in the version's causal past are read.
+  - `location::rooms_containing` (K40): the ids of the geographic community records whose constraint cell contains a cell (`GeographicRoom::geographic_cell`, default none).
+
 ## [0.6.10]
 
 Pins Constitution `v1.0-rc23-pre11` (c43bf0a, family_model sha256 73ee34a1). Does NOT read the charter `suites` member.

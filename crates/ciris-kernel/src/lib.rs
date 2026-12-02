@@ -42,6 +42,7 @@
 //! | [`root`] | CC 3.2 (T6), CC 2.7.8 | the trust root's lineage: its count, the fold at tips, bundles in force, grants |
 //! | [`copy`] | CC 5, CC 2.1, CC 3.3.7 | what a node does with a row for a party (hold, offer, serve, park, discard), what is read, and standing between two keys |
 //! | [`mls`] | CC 5.1, CC 5.4.4 | a room's MLS leaves: the live `mls:leaf_vouch`, the leaves at a roster head, the delta between two heads |
+//! | [`location`] | CC 3.3.3, CC 3.2 | location proofs: H3 containment, a proof in force, geographic admission of a roster version, the rooms containing a cell |
 //! | [`route`] | CC 3.3.6.2, CC 5.3.4 | the route row in force for a node key: in force, contested, none, pinned |
 #![no_std]
 #![forbid(unsafe_code)]
@@ -73,6 +74,7 @@ pub mod held_view;
 pub mod key_end;
 pub mod layers;
 pub mod line;
+pub mod location;
 pub mod mls;
 pub mod ops;
 pub mod planes;
