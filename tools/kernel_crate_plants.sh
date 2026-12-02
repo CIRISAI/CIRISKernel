@@ -1130,14 +1130,12 @@ plant "growth the reader holds is not read for the act" src/trust_rows.rs '    i
         if let Some(o) = authority_act_over(c, c.g.row(i)) {'
 plant "a concurrent lone seat is not re-counted"       src/trust_rows.rs '|| (qr.licence_authority().is_none() && !recounted(seats, q, &o))' '|| false'
 plant "a holder's own lone conferrals regrow each other" src/seat.rs '                && !one_batch(c, q, x)' ''
-plant "counted_recount_unread: a counted conferral from an old past not re-counted on growth" src/seat.rs '    count_met(&past, law, spec, Some(&local))
-}' '    true
-}'
+plant "counted_recount_unread: a counted conferral from an old past not re-counted on growth" src/seat.rs '    let m = count_met(&past, law, spec, Some(&local));' '    let m = true;'
 plant "growth_ends_read: an end read as body growth" src/seat.rs '    let grows = |q: &R| q.seat_kind() == SeatKind::Offer && body_change(q, o);' '    let grows = |q: &R| body_change(q, o);'
 plant "growth_any_body: a counted conferral re-counted against any growth" src/seat.rs '.filter(|&x| offer_of(x).is_some_and(|xr| seats_body(xr) && !same_batch(xr)))' '.filter(|&x| offer_of(x).is_some())'
 plant "behind_grows: a row from behind the act is growth against it (r97 A1, r98)" src/seat.rs '                && !behind_act(c, x, q)' ''
 plant "ahead_unread: a row behind its signers' own later row is not re-counted (r97 B6, r99)" src/seat.rs '            if signers(xr).iter().any(|k| mine.contains(k)) && !stale_line {' '            if false {'
-plant "ahead_changes_only: only the signers' later counted changes put their old-head row behind (B10, B11)" src/seat.rs '            let on_room = xr.obj().as_ref() == Some(o)' '            let on_room = change(law, xr, o, room.as_deref()) && xr.obj().as_ref() == Some(o)'
+plant "ahead_changes_only: only the signers' later counted changes put their old-head row behind (B10, B11)" src/seat.rs '            let direct = xr.obj().as_ref() == Some(o)' '            let direct = change(law, xr, o, room.as_deref()) && xr.obj().as_ref() == Some(o)'
 plant "reader_void_unread: the lane's cut keeps a row the reader's Seats voids (B10, B11)" src/trust_rows.rs '&& !held_void.contains(j)' ''
 plant "stale_line_ahead: a change built on a row from behind the act counts as ahead of it (r99 k3)" src/seat.rs '.any(|k| mine.contains(k)) && !stale_line {' '.any(|k| mine.contains(k)) {'
 plant "growth_ends_unread: the grown body keeps the ends the reader holds (r97 V1, V2)" src/seat.rs 'with_growth_ends(c, q, o, void, with_growth(c, q, &growth))' 'with_growth(c, q, &growth)'
