@@ -1627,3 +1627,38 @@ ids]))`. A store reads nothing through the reference while it is `Rivals`; a ref
   (`live_binding` where it states none), as persist should (K14), not by `Seats::owner`, which reads no revocation or
   term.
 
+
+### A config key, a consent stance, and who may sign (persist, 0.6.9)
+
+- **A config key is a slot** (`config::config_value`, CC 2.7.7 as ruled 2026-12-01: "A config key is a slot: one node,
+  one leaf."). One call over the rows you hold (claims and withdrawals; other slots' rows may be in the list):
+  `config_value(&c, &rows, &slot, slot_key, ends, is_withdrawal, subjects, &parties, picks, value, can_remove)`. It
+  answers `ConfigValue::{Value(v), Contested, None}`; persist's `Undecided` is `Contested`. It is `claims_withdrawn`
+  (each signer's one claim; the node's withdrawal of its owner's row) then `derived::slot` rules 2 and 3 (concurrent
+  claims are both or neither; a row naming both decides; `picks` is a deciding row's choice, `derived::slot_spoken`
+  is the frontier it reads). **Rule 5** ("A voice that the other cannot remove settles them") is the one thing you
+  supply: `can_remove(a, b)` is true where key `a` can end `b`'s standing on the node, derived from the seat lane's
+  owner reading (the owner of a node removes that node; the node cannot remove the owner). The owner's row then settles
+  a contest with the node's; two nodes, or two voices that remove each other, stay contested, so no signer is ranked.
+  `slot_key(row)` is the (node, config key) a claim or a withdrawal speaks to; give a withdrawal of another's row the
+  key too, as `claims_withdrawn` asks. A withdrawal by the node that names its owner's row ends the owner's claim only;
+  it is no claim of the node's own, so the node's value row stands beside it.
+- **A consent stance** (`consent_state::stance_fold`, CC 3.3.1). `consent:scope:{kind}` is not a row: it is the `scope`
+  member of a `consent:state:granted` row, so there is nothing to fold for it. Call `stance_fold(&c, &rows, word,
+  scope, picks, target_ended)` over the concluded `consent:state:*` rows of one subject on one target. `Stance::
+  {Granted(scopes), Revoked, None, Ended}`. Winners are by causal past (a revoke with the grant in its past is
+  `Revoked`; a later grant is `Granted` again); a concurrent grant and revoke: neither counts, so `None`, which is no
+  consent (restrictive, with no "most restrictive wins" rule); concurrent grants both count and their scopes unite; a
+  later row naming both decides. `target_ended` is your reading that the subject withdrew the target
+  (`withdraws::admits`, CC 2.4.1.1 rule 2): the answer is `Ended`, apart from any revocation. A stance word other than
+  `granted` and `revoked` is `Word::Other` and counts as no consent.
+- **Who may sign a row of a family** (`signers::may_sign(family, signer, subject, owner_of_subject, &facts)`, persist K9).
+  The family model's `signer_rule` column is now generated into the crate (`signers::SIGNER_RULE`, from
+  `tools/family_placement.py`, in `signers_table.rs`; the placement table `audience_table.rs` is unchanged). The model
+  has no `withdraws_by` column in `v1.0-rc23-pre10` (its `subject_may_withdraw` is a boolean map; `withdraws_by` is
+  the caller's table, as above), so none is generated. The kernel reads the words the model uses: `self`,
+  `owner_of_subject` (and `owner_of_subject(for_key_id)`), `seat_role(duty)`, `roster_member(at)`, `steward`,
+  `any_registered`, and `minter`, with `via` `delegates_to(args)` and the condition `not_subject`. You give the
+  facts by the `SignerFacts` trait (the seat, roster, steward, registration and live delegation are your readings over
+  your concluded rows). A cell that is prose, a gap, or uses any other word is `Answer::Undecided(pattern)`, never
+  admitted: 33 of the 189 cells are undecided at this pin, and a family no pattern matches is `Refused(FamilyUnknown)`.

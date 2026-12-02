@@ -52,6 +52,19 @@ pub fn slot<R: Row, V: Ord + Clone>(
     picks: impl Fn(&R) -> Option<R::Id>,
     value: impl Fn(&R) -> V,
 ) -> (Option<V>, usize) {
+    let spoken: Vec<V> = slot_spoken(c, cands, picks, value).into_iter().map(|(_, v)| v).collect();
+    (ops::one(spoken.iter().cloned()), ops::count(spoken))
+}
+
+/// What the frontier of a slot speaks, row by row ([`slot`] reads it, and so does rule 5 of `crate::config`, which
+/// needs to know whose voice each value is): each row of the frontier with the value it speaks, its own or that of
+/// the claim it picks, in the order of `cands`.
+pub fn slot_spoken<R: Row, V: Ord + Clone>(
+    c: &Concluded<'_, R>,
+    cands: &[usize],
+    picks: impl Fn(&R) -> Option<R::Id>,
+    value: impl Fn(&R) -> V,
+) -> Vec<(usize, V)> {
     let ok: Vec<usize> = cands
         .iter()
         .copied()
@@ -60,18 +73,16 @@ pub fn slot<R: Row, V: Ord + Clone>(
             Some(p) => c.g.id_in_past(&p, i) && c.concluded_id(&p),
         })
         .collect();
-    let spoken: Vec<V> =
-        c.g.frontier(&ok)
-            .into_iter()
-            .map(|i| {
-                let r = c.g.row(i);
-                match picks(r).and_then(|p| c.g.idx(&p)) {
-                    Some(p) => value(c.g.row(p)),
-                    None => value(r),
-                }
-            })
-            .collect();
-    (ops::one(spoken.iter().cloned()), ops::count(spoken))
+    c.g.frontier(&ok)
+        .into_iter()
+        .map(|i| {
+            let r = c.g.row(i);
+            match picks(r).and_then(|p| c.g.idx(&p)) {
+                Some(p) => (i, value(c.g.row(p))),
+                None => (i, value(r)),
+            }
+        })
+        .collect()
 }
 
 /// Removal by causal past (`Causal.counts`): row `i` counts iff it concluded and it is in the past of every
@@ -319,7 +330,7 @@ impl<R: Row> WithdrawRow for AsClaim<'_, R> {
 /// does) where `admits(w, t)` is `Ok`, read over the held rows' past; a refusal, a wait or a row not held leaves the
 /// claim standing (a withdrawal not yet admitted ends nothing; fail closed). The signer's later claim naming the
 /// withdrawal stands, as after its own. It changes neither the conclusion rule nor which signer's claim wins
-/// (node against owner is the caller's, pending the Constitution): it ends a claim and nothing else.
+/// (node against owner is the caller's, pending the Constitution): it ends a claim and nothing else. A withdrawal so admitted is no claim of its own signer's: it leaves that signer's own group for the key (a node's value row concurrent with its withdrawal of its owner's row keeps its claim), unless it also names a row of its own group.
 pub fn claims_withdrawn<R: Row, N: Ord + Clone>(
     c: &Concluded<'_, R>,
     rows: &[usize],
@@ -335,6 +346,8 @@ pub fn claims_withdrawn<R: Row, N: Ord + Clone>(
         (_, None) => Err(b.clone()),
     };
     let mut groups = own_groups(c, rows, &key);
+    // admitted withdrawals of another signer's claim: they end that claim and are no claim of their own signer's
+    let mut foreign: Vec<usize> = Vec::new();
     for &wi in rows {
         let w = c.g.row(wi);
         if !is_withdrawal(w) {
@@ -351,6 +364,26 @@ pub fn claims_withdrawn<R: Row, N: Ord + Clone>(
                 let g = groups.entry((t.signer().clone(), k)).or_default();
                 if !g.contains(&wi) {
                     g.push(wi);
+                }
+                if !foreign.contains(&wi) {
+                    foreign.push(wi);
+                }
+            }
+        }
+    }
+    for wi in foreign {
+        let w = c.g.row(wi);
+        // a withdrawal that also names a row of its own signer's group keeps today's reading there
+        let names_own = rows.iter().any(|&x| {
+            let r = c.g.row(x);
+            r.signer() == w.signer() && x != wi && key(r).is_some() && w.names().contains(r.id())
+        });
+        if let (Some(k), false) = (key(w), names_own) {
+            let own = (w.signer().clone(), k);
+            if let Some(g) = groups.get_mut(&own) {
+                g.retain(|&x| x != wi);
+                if g.is_empty() {
+                    groups.remove(&own);
                 }
             }
         }
