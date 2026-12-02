@@ -2317,14 +2317,18 @@ fn recount_on_growth_c<R: SeatRow, S: CutSpec<R>>(
             if xr.scope().is_some_and(|s| s.as_ref() == "record") {
                 continue;
             }
-            let named_changes: Vec<usize> = xr
-                .names()
-                .iter()
-                .filter_map(|n| g.idx(n))
-                .filter(|&n| change(law, g.row(n), o, room.as_deref()))
-                .collect();
-            let on_room = xr.obj().as_ref() == Some(o) || xr.room().as_ref() == Some(o) || !named_changes.is_empty();
-            if !on_room {
+            // (the named changes are read only where the row is not on the room by its own object, or states no head:
+            // a row of another room is rejected by the cheap tests first, and the answer is the same)
+            let named = || -> Vec<usize> {
+                xr.names()
+                    .iter()
+                    .filter_map(|n| g.idx(n))
+                    .filter(|&n| change(law, g.row(n), o, room.as_deref()))
+                    .collect()
+            };
+            let direct = xr.obj().as_ref() == Some(o) || xr.room().as_ref() == Some(o);
+            let named_changes = if direct && !xr.head().is_empty() { Vec::new() } else { named() };
+            if !direct && named_changes.is_empty() {
                 continue;
             }
             let later: Vec<usize> =
@@ -2376,9 +2380,23 @@ fn recount_on_growth_c<R: SeatRow, S: CutSpec<R>>(
     if lone {
         return authority_gate_at_c(law, spec, &past, Some(&local));
     }
-    // the count at the newest counted changes over `o` among the grown rows
+    // the count at the newest counted changes over `o` among the grown rows. Its answer is a function of the
+    // conferral and exactly these rows (the graph is built from them in id order, `q` last; the reading state is
+    // fresh and `recount_heads` is read off the rows), so it is kept as the lone gate's is, in `regates` under the
+    // same key (a row is lone or counted, never both: the keys never meet). Without it every Seats build re-ran the
+    // whole count of each counted change it held, each count building Seats over its own past again: the cost grew
+    // with the changes held, whatever room they were on, and exponentially with their nesting.
+    let mut ids: Vec<R::Id> = rows.iter().map(|&j| g.row(j).id().clone()).collect();
+    ids.sort();
+    let key = (r.id().clone(), ids);
+    let kept = local.regates.borrow().get(&key).copied();
+    if let Some(m) = kept {
+        return m;
+    }
     *local.recount_heads.borrow_mut() = Some(act_heads_over(&past, law, o));
-    count_met(&past, law, spec, Some(&local))
+    let m = count_met(&past, law, spec, Some(&local));
+    local.regates.borrow_mut().insert(key, m);
+    m
 }
 
 /// The affiliation a counted act is of: its `obj`, or for an onward trust edge its [`SeatRow::edge_body`].
