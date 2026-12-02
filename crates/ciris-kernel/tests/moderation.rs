@@ -1,0 +1,287 @@
+//! Differential: moderation readings (`moderation::report_state`, `moderation::Vote::read`, `moderation::held_for`,
+//! `moderation::lift_standing`, `moderation::objections_missing`), against `models/causal_kernel/check_moderation.py`
+//! (fixture `moderation.json`). A viewer's case reads rows concluded by the accept-all rule, as listed and reversed.
+
+mod common;
+use ciris_kernel::layers::{conclude, kept};
+use ciris_kernel::moderation::{
+    held_for, lift_standing, objections_missing, report_state, voices_needed, LiftStanding, ModerationRow, Objection,
+    Readings, ReportState, Viewer, Vote,
+};
+use ciris_kernel::seat::{group_count, GroupCount, Policy};
+use ciris_kernel::window::{Outcome, WindowSpec};
+use common::*;
+use std::collections::BTreeSet;
+
+// a view-consent as the model's dicts state it: `sub`, `flag`, `cites`, `placed`; a withdrawal's `target`
+impl ModerationRow for TRow {
+    fn is_view_consent(&self) -> bool {
+        self.kind == "view_consent"
+    }
+    fn view_class(&self) -> Option<&str> {
+        if self.kind == "view_consent" {
+            self.fs("flag")
+        } else {
+            None
+        }
+    }
+    fn view_sub(&self) -> Option<&String> {
+        match self.m.get("sub") {
+            Some(J::Str(s)) if self.kind == "view_consent" => Some(s),
+            _ => None,
+        }
+    }
+    fn view_cites(&self) -> &[String] {
+        if self.kind == "view_consent" {
+            &self.cites
+        } else {
+            &[]
+        }
+    }
+    fn view_placed(&self) -> bool {
+        self.kind == "view_consent" && matches!(self.m.get("placed"), Some(J::Bool(true)))
+    }
+    fn view_withdraws(&self) -> Option<&String> {
+        if self.kind == "view_withdraw" {
+            self.target.as_ref()
+        } else {
+            None
+        }
+    }
+}
+
+fn spec(secs: i64) -> WindowSpec<i64> {
+    WindowSpec {
+        counted: "member".into(),
+        concluder: "member".into(),
+        opener: None,
+        opener_says: None,
+        at_once: vec![],
+        silent: None,
+        at_close: vec![],
+        default: "refused".into(),
+        target_votes: false,
+        secs,
+    }
+}
+
+fn outcome(s: &str) -> Outcome {
+    match s {
+        "open" => Outcome::Open,
+        "contested" => Outcome::Contested,
+        "none" => Outcome::None,
+        w => Outcome::Landed(w.to_string()),
+    }
+}
+
+fn vote_word(v: Vote) -> &'static str {
+    match v {
+        Vote::None => "none",
+        Vote::For => "for",
+        Vote::Against => "against",
+    }
+}
+
+fn state_word(s: ReportState) -> &'static str {
+    match s {
+        ReportState::Open => "open",
+        ReportState::Keep => "keep",
+        ReportState::Gated => "gated",
+        ReportState::Removed => "removed",
+        ReportState::TakenDown => "taken_down",
+    }
+}
+
+fn state_of(s: &str) -> ReportState {
+    match s {
+        "open" => ReportState::Open,
+        "keep" => ReportState::Keep,
+        "gated" => ReportState::Gated,
+        "removed" => ReportState::Removed,
+        "taken_down" => ReportState::TakenDown,
+        x => panic!("a state {x}"),
+    }
+}
+
+fn viewer_word(v: Viewer) -> &'static str {
+    match v {
+        Viewer::Shown => "shown",
+        Viewer::Held => "held",
+        Viewer::ShownByChoice => "shown_by_choice",
+    }
+}
+
+fn same(a: &String, b: &String) -> bool {
+    a == b
+}
+
+fn objections(case: &J) -> Vec<Objection<String, i64>> {
+    case.at("objections")
+        .arr()
+        .iter()
+        .map(|o| {
+            let o = o.arr();
+            Objection { by: o[0].s().to_string(), signed: o[1].i(), first_held: o[2].i() }
+        })
+        .collect()
+}
+
+#[test]
+fn the_vote_from_two_window_outcomes() {
+    let fx = fixture("moderation.json");
+    let (mut cases, mut bad) = (0usize, 0usize);
+    for case in fx.at("vote").arr() {
+        let got = vote_word(Vote::read(&outcome(case.at("keep").s()), &outcome(case.at("against").s())));
+        cases += 1;
+        if got != case.at("want").s() {
+            bad += 1;
+            eprintln!("  {}: got {got:?}", case.at("name").s());
+        }
+    }
+    report("the vote from two window outcomes (check_moderation.py)", cases, bad);
+    assert_eq!(bad, 0);
+}
+
+#[test]
+fn a_reports_state_at_an_instant() {
+    let fx = fixture("moderation.json");
+    let w = spec(fx.at("secs").i());
+    let (mut cases, mut bad) = (0usize, 0usize);
+    for case in fx.at("report").arr() {
+        let r = case.at("readings");
+        let readings = Readings {
+            opened: if r.at("opened").is_null() { None } else { Some(r.at("opened").i()) },
+            keep: r.at("keep").b(),
+            withhold: r.at("withhold").b(),
+            lifted: r.at("lifted").b(),
+            taken_down: r.at("taken_down").b(),
+            vote: match r.at("vote").s() {
+                "for" => Vote::For,
+                "against" => Vote::Against,
+                _ => Vote::None,
+            },
+        };
+        let got = state_word(report_state(&w, &readings, case.at("now").i()));
+        cases += 1;
+        if got != case.at("want").s() {
+            bad += 1;
+            eprintln!("  {}: got {got:?}", case.at("name").s());
+        }
+    }
+    report("a report's state at an instant (check_moderation.py)", cases, bad);
+    assert_eq!(bad, 0);
+}
+
+#[test]
+fn what_a_viewer_is_shown() {
+    let fx = fixture("moderation.json");
+    let (item, flag) = (fx.at("item").s().to_string(), fx.at("flag").s().to_string());
+    let (mut cases, mut bad) = (0usize, 0usize);
+    for case in fx.at("viewer").arr() {
+        for reversed in [false, true] {
+            let refs: std::collections::BTreeMap<String, String> =
+                case.at("refs").obj().iter().map(|(k, v)| (k.clone(), v.s().to_string())).collect();
+            let mut rows = rows_with_refs(case.at("rows").arr(), &refs);
+            if reversed {
+                rows.reverse();
+            }
+            let c = conclude(kept(&rows, |_| true), |_| true, None);
+            let got = viewer_word(held_for(
+                &c,
+                &same,
+                state_of(case.at("state").s()),
+                &case.at("viewer").s().to_string(),
+                &item,
+                &flag,
+            ));
+            cases += 1;
+            if got != case.at("want").s() {
+                bad += 1;
+                eprintln!("  {}: got {got:?}", case.at("name").s());
+            }
+        }
+    }
+    report("what a viewer is shown (check_moderation.py)", cases, bad);
+    assert_eq!(bad, 0);
+}
+
+#[test]
+fn the_members_lift_standing() {
+    let fx = fixture("moderation.json");
+    let (mut cases, mut bad) = (0usize, 0usize);
+    for case in fx.at("lift").arr() {
+        let members: BTreeSet<String> = case.at("members").str_set();
+        let got = lift_standing(
+            &members,
+            &case.at("author").s().to_string(),
+            &objections(case),
+            case.at("act_held").i(),
+            &spec(case.at("secs").i()),
+            case.at("fresh").i(),
+            case.at("now").i(),
+        );
+        let want = case.at("want").arr();
+        let ok = match got {
+            LiftStanding::Lifted => want.len() == 1 && want[0].s() == "lifted",
+            LiftStanding::Stands { open } => want.len() == 2 && want[0].s() == "stands" && want[1].b() == open,
+        };
+        cases += 1;
+        if !ok {
+            bad += 1;
+            eprintln!("  {}: got {got:?}", case.at("name").s());
+        }
+    }
+    report("the members' lift standing (check_moderation.py)", cases, bad);
+    assert_eq!(bad, 0);
+}
+
+#[test]
+fn the_objections_missing() {
+    let fx = fixture("moderation.json");
+    let (mut cases, mut bad) = (0usize, 0usize);
+    for case in fx.at("missing").arr() {
+        let members: BTreeSet<String> = case.at("members").str_set();
+        let got = objections_missing(
+            &members,
+            &case.at("author").s().to_string(),
+            &objections(case),
+            case.at("act_held").i(),
+            &spec(case.at("secs").i()),
+            case.at("fresh").i(),
+            case.at("now").i(),
+        );
+        let want = case.at("want").arr();
+        let ok = got.needed as i64 == want[0].i() && got.unheard == want[1].str_set();
+        cases += 1;
+        if !ok {
+            bad += 1;
+            eprintln!("  {}: got {got:?}", case.at("name").s());
+        }
+    }
+    report("the objections missing (check_moderation.py)", cases, bad);
+    assert_eq!(bad, 0);
+}
+
+// the voices a lift needs are the seat lane's own count (`seat::group_count` under `Policy::Lift`): more than a half,
+// never fewer than two
+#[test]
+fn voices_needed_is_the_seat_lanes_lift_count() {
+    for n in 0u32..30 {
+        let members: BTreeSet<u32> = (0..n).collect();
+        for y in 0..=n {
+            let voices: BTreeSet<u32> = (0..y).collect();
+            let got = group_count(
+                &GroupCount {
+                    policy: Some(Policy::Lift),
+                    offer: true,
+                    to: &[],
+                    members: &members,
+                    voices: &voices,
+                    need: None,
+                },
+                |_| 1,
+            );
+            assert_eq!(got, Some(y as usize >= voices_needed(n as usize)), "{y} voices of {n}");
+        }
+    }
+}

@@ -1802,6 +1802,59 @@ verified and decoded; it reads no coordinate, no clock, no hash. Every instant i
 - **What persist gathers**: the concluded proof rows and `withdraws` of them for the members in question, the version and
   its cited proofs, and the community's record for its constraint cell.
 
+### Moderation readings: a report's state, held for a viewer, the members' lift (Server #911, #914; `moderation`, 0.6.11)
+
+Read from CC 4.5.13 and CC 4.5.5 at `v1.0-rc23-pre12` (family `view_consent:{class}` is new there). Inputs only: no clock, no
+hash, no crypto; every instant is yours. Each function takes what another lane of the crate already concludes and adds the one
+reading CC 4.5.13 states over it. `models/causal_kernel/moderation.py` is the reference (`check_moderation.py`, fixture
+`moderation.json`).
+
+- **`moderation::report_state(&window_spec, &Readings, now) -> ReportState::{Open, Keep, Gated, Removed, TakenDown}`** (#914).
+  A `content_class:reported` row raised in the room opens a 48 h window ("The proposal opens a 48-hour participation
+  window"); `window_spec` is the `moderation_action` table (`window::spec_from_policy`), of which only `secs` is read. You
+  present `Readings`: `opened` (the instant your node's window opened; `None` for a report filed privately with the duty
+  holder, which "opens no window" and changes no state), `keep` (a moderator's approve-to-keep is held:
+  `seat::act_in_force`), `withhold` (a moderator's withhold stands: `act_in_force`, which already drops a lifted act),
+  `lifted` (`LiftStanding::Lifted` of a withhold or of a takedown inside its window), `taken_down`
+  (`withdraws::taken_down` is not empty: a duty holder's notice under a legal basis, "executed without a window"), and `vote`
+  (`Vote::read` over two outcomes of the window lane, below). The order: `TakenDown`; `Gated` for a withhold or a lift
+  ("An item restored by a lift returns consent-gated ... and is never restored to plain view"); `Open` with no window;
+  `Keep` for an approve-to-keep or a carried vote-to-keep; `Gated` for a carried vote against ("auto-hidden behind an active
+  interstitial, and that vote never deletes it": no tombstone, and nothing later reverses it); `Removed` once the window has
+  closed (`now - opened >= secs`, half-open) with none of these ("report undefended ... each node reads the removal from the
+  closed window; content does not survive"; the tombstone names the proposal, the `content_class:reported` row); else `Open`.
+  **The vote**: run `window::outcome_bound` over the proposal twice, with the `moderation_action` table and with its two
+  ballot words swapped (`ballot:moderation_action` `against` as the value); `Vote::read(&keep, &against)` is `For` when only
+  the first landed (`landed`), `Against` when only the second did, `None` otherwise. The window lane's strict majority of the
+  voted with its floor of two voices is read there, not here.
+- **`moderation::held_for(&c, &same_author, state, &viewer, &item, class) -> Viewer::{Shown, Held, ShownByChoice}`** (#911).
+  Present rows by `ModerationRow` (beside `Row`; every default fails closed): `is_view_consent`, `view_class` (the `{class}`,
+  the flag it answers: `reported`), `view_sub`, `view_cites` (`refs.also.cites`), `view_placed` (your `audience` reading: it
+  is placed where the item is placed), `view_withdraws` (on a `withdraws`: the row it names). `Gated` is `Held` unless the
+  viewer's own live view-consent naming the item is held (`ShownByChoice`): signer **and** `sub` both the viewer, the class,
+  the item among its cites, placed, and not ended by an admitted `withdraws` of its signer (`withdraws::admits`, rule 1;
+  `same_author` is your reading of the signer's keys). "Gates only that viewer's own reading and is no input to any fold": it
+  enters no count, and another person's consent never counts. `Open` and `Keep` are `Shown`; `Removed` and `TakenDown` are
+  `Held` whatever the consent (nothing is left to show). `moderation::consented` is the same reading as a bool.
+- **`moderation::lift_standing(&members, &author, &objections, act_held, &window_spec, fresh, now) -> LiftStanding::{Stands { open },
+  Lifted}`** and **`moderation::objections_missing(...) -> Missing { needed, unheard }`**: the members' check on a duty holder's
+  lone act (`moderation_overturn`). `members` are the persons seated at the head the act names (`seat::members_at` less
+  the agents), `author` the act's author (apart: no voice and not counted over), `objections` the `objection:raised` rows
+  naming the act, each as `Objection { by, signed, first_held }` (its signed instant and the instant your node first held
+  it), `act_held` the instant your node first held the act (the window opens there: "the clock of a window ... nodes may
+  differ while it is open"), `window_spec` the `moderation_overturn` table, `fresh` the freshness window `W` (CC 2.6.7). An
+  objection counts only if its signer is a member other than the author, it was first held within `W` of its signed
+  instant, and before `act_held + secs`. The count is `seat::group_count` under `Policy::Lift` (more than a half of the
+  members, the author apart, never fewer than two voices), never a second count; `Lifted` stays lifted. `needed` is
+  `voices_needed(members less author)` less the voices counted (`0` once lifted); `unheard` the members with no counted
+  objection while the window is open (a stale or late objection leaves its signer unheard), none after it closed; where
+  `needed` exceeds `unheard.len()` no lift is possible ("Where the author is one of two members no lift is possible").
+- **What the lift does not reach**: an immediate-removal basis and a ruling on a privately filed report are not objectable
+  (CC 4.5.13); the caller does not present them.
+- **What persist gathers**: the proposal, its ballots and the moderator acts for the window lane and the seat lane; the
+  takedown notices of the item; the objections with the instants your node first held them; the viewer's view-consents and
+  withdrawals of them.
+
 ### Erasure, the kept table, revoke-all, an in-room owner binding (persist, 0.6.10)
 
 - **Revoke-all is a value, not a missing one** (`KeyEndRow::revocation()` now returns `Option<(&Key, Option<T>)>`).

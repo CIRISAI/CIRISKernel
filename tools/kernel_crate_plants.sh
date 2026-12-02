@@ -1654,6 +1654,40 @@ plant "counted_batch_unread: one body's concurrent counted changes by the same v
                 && counted_change(x)' '|| (false
                 && counted_change(x)'
 
+# 0.6.11: moderation readings (tests/moderation.rs)
+plant "moderation: a vote against removes the item" src/moderation.rs '        Vote::Against => ReportState::Gated,' '        Vote::Against => ReportState::Removed,'
+plant "moderation: a window closed undefended leaves the item in plain view" src/moderation.rs 'Vote::None if elapsed(opened, w.secs, now) =>' 'Vote::None if false =>'
+plant "moderation: a vote to keep is not read" src/moderation.rs '        Vote::For => ReportState::Keep,' '        Vote::For => ReportState::Open,'
+plant "moderation: a moderator's approve-to-keep is not read" src/moderation.rs '    if r.keep {' '    if false {'
+plant "moderation: a moderator's withhold is not read" src/moderation.rs '    if r.withhold || r.lifted {' '    if r.lifted {'
+plant "moderation: a lifted act returns to plain view" src/moderation.rs '    if r.withhold || r.lifted {' '    if r.withhold {'
+plant "moderation: a report filed privately opens a window" src/moderation.rs 'let Some(opened) = r.opened else { return ReportState::Open };' 'let opened = r.opened.unwrap_or(w.secs - w.secs);'
+plant "moderation: a takedown notice is not read" src/moderation.rs '    if r.taken_down {' '    if false {'
+plant "moderation: the window closes only after its length (not at it)" src/moderation.rs '    now >= from && now - from >= secs' '    now >= from && now - from > secs'
+plant "moderation: a vote landed on both counts is a vote to keep" src/moderation.rs '            (true, false) => Vote::For,' '            (true, _) => Vote::For,'
+plant "moderation: any landed outcome word is a landing" src/moderation.rs 'Outcome::Landed(w) if w.as_str() == LANDED' 'Outcome::Landed(w) if w.as_str() == w.as_str()'
+plant "moderation: a consent signed by another viewer shows the item" src/moderation.rs '            && r.signer() == viewer' '            && true'
+plant "moderation: a consent about another viewer shows the item" src/moderation.rs '            && r.view_sub() == Some(viewer)' '            && true'
+plant "moderation: a withdrawn consent still shows the item" src/moderation.rs '            && !withdrawn(c, same_author, i)' '            && true'
+plant "moderation: a stranger's withdrawal ends a consent" src/moderation.rs 'wr.view_withdraws() == Some(pr.id()) && withdraws::admits(&AsWithdraw(wr), &AsWithdraw(pr), &past, &who).is_ok()' 'wr.view_withdraws() == Some(pr.id())'
+plant "moderation: a consent not placed where the item is shows it" src/moderation.rs '            && r.view_placed()' '            && true'
+plant "moderation: a consent naming another item shows this one" src/moderation.rs '            && r.view_cites().contains(item)' '            && true'
+plant "moderation: a consent of another flag shows the item" src/moderation.rs '            && r.view_class() == Some(class)' '            && true'
+plant "moderation: a removed or taken-down item is shown" src/moderation.rs '        ReportState::Removed | ReportState::TakenDown => Viewer::Held,' '        ReportState::Removed | ReportState::TakenDown => Viewer::Shown,'
+plant "moderation: a gated item is never shown by choice" src/moderation.rs '        ReportState::Gated if consented(c, same_author, viewer, item, class) => Viewer::ShownByChoice,' '        ReportState::Gated if false => Viewer::ShownByChoice,'
+plant "moderation: a gated item is shown to every viewer" src/moderation.rs '        ReportState::Gated => Viewer::Held,' '        ReportState::Gated => Viewer::Shown,'
+plant "moderation: the lift's author is counted over" src/moderation.rs 'members.iter().filter(|k| *k != author).cloned().collect()' 'members.iter().cloned().collect()'
+plant "moderation: a stale objection counts" src/moderation.rs '        .filter(|o| o.first_held <= o.signed || o.first_held - o.signed <= fresh)' '        .filter(|_| true)'
+plant "moderation: a late objection counts" src/moderation.rs '        .filter(|o| o.first_held < act_held || o.first_held - act_held < secs)' '        .filter(|_| true)'
+plant "moderation: an objection by one not seated at the head counts" src/moderation.rs '        .filter(|o| base.contains(&o.by))' '        .filter(|_| true)'
+plant "moderation: the lift has no floor of two voices (a plain majority)" src/moderation.rs 'Policy::Lift), offer: true' 'Policy::Strict(1, 2)), offer: true'
+plant "moderation: the voices a lift needs have no floor" src/moderation.rs '    core::cmp::max(base / 2 + 1, 2)' '    base / 2 + 1'
+plant "moderation: half of the members is a majority of a lift" src/moderation.rs '    core::cmp::max(base / 2 + 1, 2)' '    core::cmp::max(base.div_ceil(2), 2)'
+plant "moderation: a closed window is read as open" src/moderation.rs '    !elapsed(act_held, secs, now)' '    true'
+plant "moderation: a closed lift window leaves members unheard" src/moderation.rs '    let unheard = if window_open(act_held, window.secs, now) {' '    let unheard = if true {'
+plant "moderation: the author is among the unheard" src/moderation.rs '        base.iter().filter(|k| !voices.contains(*k)).cloned().collect()' '        members.iter().filter(|k| !voices.contains(*k)).cloned().collect()'
+plant "moderation: a lift's open flag is always open" src/moderation.rs 'LiftStanding::Stands { open: window_open(act_held, window.secs, now) }' 'LiftStanding::Stands { open: true }'
+
 if [ "$n" -eq 1 ]; then
   echo "ciris-kernel plants: $caught of $total caught"
 else

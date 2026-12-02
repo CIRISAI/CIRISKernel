@@ -67,6 +67,9 @@ Sources (all under models/):
               bound at the least (kernel 0.6.10). tests/revoke_all.rs replays it through key_end.
     kept      causal_kernel/check_kept.py: the family model's kept cell (subject_may_withdraw) and the signer's kept copy (kernel
               0.6.10). tests/kept.rs replays it through withdraws::kept, read_cell and keeps_copy.
+    moderation causal_kernel/check_moderation.py: moderation readings (CC 4.5.13, CC 4.5.5): a report's state at an instant, what
+              a viewer is shown (view consent), the members' lift (standing, objections missing). tests/moderation.rs replays
+              it through moderation::{report_state, held_for, lift_standing, objections_missing} (kernel 0.6.11).
     erasure   causal_kernel/check_erasure.py: may a row be erased: the family model's erasure route, a withdrawal, a takedown
               (bytes only), a steward purge, the legal-hold freeze (kernel 0.6.10). tests/erasure.rs replays it through
               erasure::may_erase; a steward purge's count is root.json's `purge`, replayed by tests/root.rs.
@@ -1257,6 +1260,13 @@ def location_cases():
     return LC.fixture(with_refs)
 
 
+def moderation_cases():
+    """check_moderation.py's cases (CC 4.5.13, CC 4.5.5): a report's state, held for a viewer, the members' lift."""
+    import check_moderation as MDC
+    assert not MDC.problems()
+    return MDC.fixture(with_refs)
+
+
 def main():
     out = {}
     dump("lib.json", lib_cases(), out)
@@ -1282,6 +1292,7 @@ def main():
 
 
     dump("location.json", location_cases(), out)
+    dump("moderation.json", moderation_cases(), out)
     dump("key_end_counts.json", key_view_cases(), out)
     dump("election_close.json", election_close_cases(), out)
     dump("acts.json", acts_cases(), out)
