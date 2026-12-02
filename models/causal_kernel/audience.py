@@ -100,7 +100,7 @@ The rules.
    door refusal.
 
 Rows: `id`, `family`, `scope` (a cohort scope word, or "addressed"; None where the row states none, rule 8), `genesis` (rule 8), `room` (the room or family a targeted row is
-in; None elsewhere), `key_room` (on a key row, as rule 5; absent elsewhere), `bundle_cited` (rule 6; absent is False), `signer`, `named` (the keys it names: attested, subjects, for_key_id), `kind`, `obj`, `to` (on
+in; None elsewhere), `key_room` (on a key row, as rule 5; absent elsewhere), `bundle_cited` (rule 6; absent is False), `signer`, `named` (the keys it names: attested, subjects, for_key_id), `recipient` (the one key a row stating `self` is addressed to: its `for_key_id`, else its `sub`; absent where it names none or more than one, rule 9), `kind`, `obj`, `to` (on
 a seat offer or unseat), `names` (the rows it names), `concluded` (bool), `history_on_join`. `roster(room)` and
 `person` (a Persons) are the caller's: the room's roster as Seats.roster reads it, and the persons as the seat
 model's one persons function reads them (persons_over: seat.rep_of and seat.person_keys).
@@ -389,7 +389,17 @@ def place(row, roster, person, joins=NO_JOINS, families=None):
         allowed = list(PLACEMENTS[:4])                 # MUTATION: a silent default
     else:
         allowed = cell["allowed"] if "pinned_unread" not in MUT else list(PLACEMENTS[:4])
-    if placement not in allowed:
+    # rule 9 (CC 5.1, CC 6.1.9; the Constitution's ruling of 2026-12-02): "There is no `addressed` value of `cohort_scope`,
+    # so an addressed row is, on the wire, a row that states `self` and names one recipient." A row stating `self` whose
+    # family allows `addressed` and not `self_collective`, and that presents its one `recipient`, is placed addressed:
+    # its audience is the signer's self and the recipient. MUTATIONS addressed_self_refused: refused as before;
+    # recipient_unread: the recipient is not in the audience; any_family_addressed: any family places it addressed
+    as_self = False
+    if placement == "self_collective" and row.get("scope") == "self" and row.get("recipient") is not None \
+            and "addressed_self_refused" not in MUT:
+        if "any_family_addressed" in MUT or ("self_collective" not in allowed and "addressed" in allowed):
+            placement, as_self = "addressed", True
+    if placement not in allowed and not (as_self and "any_family_addressed" in MUT):
         return ("refused", "placement_not_allowed")
     if cited:
         return ("placed", "commons", EVERYONE)
@@ -400,6 +410,10 @@ def place(row, roster, person, joins=NO_JOINS, families=None):
     if placement == "self_collective":
         p = person.voice(row["signer"])
         return ("placed", placement, me | (frozenset(person.keys(p)) if p is not None else frozenset()) | named)
+    if placement == "addressed" and as_self:
+        p = person.voice(row["signer"])
+        to = frozenset() if "recipient_unread" in MUT else frozenset({row["recipient"]})
+        return ("placed", placement, me | (frozenset(person.keys(p)) if p is not None else frozenset()) | to)
     if placement == "addressed":
         return ("placed", placement, me | named)
     room = placed_room(row, fam)

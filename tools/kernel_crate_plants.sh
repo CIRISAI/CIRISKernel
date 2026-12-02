@@ -1575,8 +1575,8 @@ plant "mls: a node key is a leaf" src/mls.rs '        if !persons.contains(m) ||
 plant "mls: a member not seated at the head keeps its leaves" src/mls.rs '        if !persons.contains(m) || nodes.contains(m) || nodes.contains(d) {' '        if nodes.contains(m) || nodes.contains(d) {'
 plant "mls: a lapsed vouch is a leaf" src/mls.rs '        if !covers_at(Some(from), Some(until), &t) {' '        if false && !covers_at(Some(from), Some(until), &t) {'
 plant "mls: a vouch under a key that is not the member's counts" src/mls.rs '        if !keys.entry(m.clone()).or_insert_with(|| seat::person_keys(c, law, spec, m)).contains(d) {' '        if false && !keys.entry(m.clone()).or_insert_with(|| seat::person_keys(c, law, spec, m)).contains(d) {'
-plant "mls: a withdrawn vouch stays live" src/mls.rs '        if key_end::revoked_at(c, d, Some(t)) || withdrawn(c, v, who) {' '        if key_end::revoked_at(c, d, Some(t)) {'
-plant "mls: a superseded vouch stays live" src/mls.rs '        if vouches.iter().any(|&w| w != v && c.g.row(w).signer() == d && c.g.in_past(v, w)) {' '        if false && vouches.iter().any(|&w| w != v && c.g.row(w).signer() == d && c.g.in_past(v, w)) {'
+plant "mls: a withdrawn vouch stays live" src/mls.rs '        if key_end::revoked_at(c, d, Some(t)) || withdrawn(vc, v, who) {' '        if key_end::revoked_at(c, d, Some(t)) {'
+plant "mls: a superseded vouch stays live" src/mls.rs '        if vouches.iter().any(|&w| w != v && vc.g.row(w).signer() == d && vc.g.in_past(v, w)) {' '        if false && vouches.iter().any(|&w| w != v && c.g.row(w).signer() == d && c.g.in_past(v, w)) {'
 plant "mls: a vouch live in the room is read where no member is seated" src/mls.rs '    let roster = seat::live_roster(c, law, spec, room);' '    let roster = seat::live_roster(c, law, spec, room).into_iter().chain(c.cs().iter().map(|&i| c.g.row(i).signer().clone())).collect();'
 plant "mls: delta reports no removal" src/mls.rs 'removes: a.difference(&b).cloned().collect() })' 'removes: BTreeSet::new() })'
 
@@ -1615,7 +1615,11 @@ plant "mls commit: a KeyPackage is spent by a Commit that does not stand" src/ml
 plant "mls commit: a fork keeps one branch" src/mls.rs '        _ => CommitHead::Fork(heads),' '        _ => CommitHead::One(heads.pop_first().expect("a head")),'
 plant "mls commit: a Commit waiting on a name is no wait where none stands" src/mls.rs '            Some(w) => CommitHead::Waits(w),' '            Some(_) => CommitHead::Empty,'
 plant "mls commit: one Commit waiting on a name blocks the head" src/mls.rs '    if up.is_empty() {' '    if up.is_empty() || !waits.is_empty() {'
-plant "mls commit: a Commit's delta is read from the empty group" src/mls.rs 'Some(r) if r.is_commit() => delta(c, law, spec, who, room, r.commit_prev(), commit),' 'Some(r) if r.is_commit() => delta(c, law, spec, who, room, None, commit),'
+plant "mls commit: a Commit's delta is read from the empty group" src/mls.rs 'Some(r) if r.is_commit() => {
+            delta_by(r.commit_prev(), commit, |h| members_for_commit(c, law, spec, who, room, h))
+        }' 'Some(r) if r.is_commit() => {
+            delta_by(None, commit, |h| members_for_commit(c, law, spec, who, room, h))
+        }'
 plant "mls commit: a Commit stating no tree stands" src/mls.rs '                    .map_err(|w| w.0)
             } else {
                 Ok(false)
@@ -1719,6 +1723,17 @@ plant "a root seat is asked for the grantee's own consent" src/seat.rs '        
 plant "acceptance_by_grantee unread: the grantee's own acceptance is named another binding's" src/standing.rs '    if (grant.role)(a.signer()) == Role::Grantee {' '    if false {'
 plant "no_owner_read: a person's key is bound as a node's" src/root.rs '        if id.user && !id.node {' '        if false {'
 plant "a refusal carries no detail" src/audience.rs '            Refusal::PayloadInvalid(d) => Some(d),' '            Refusal::PayloadInvalid(_) => None,'
+# 0.6.12: a Commit's vouches are those held (tests/mls_commit.rs); an addressed row states self (tests/audience.rs)
+plant "mls commit: a Commit's vouches are read only in its causal past" src/mls.rs 'live_in(&sub, c, law, spec, who, &roster, room, t).into_keys().collect())' 'live_in(&sub, &sub, law, spec, who, &roster, room, t).into_keys().collect())'
+plant "mls commit: a held withdrawal of a vouch counts for nothing" src/mls.rs 'key_end::revoked_at(c, d, Some(t)) || withdrawn(vc, v, who)' 'key_end::revoked_at(c, d, Some(t))'
+plant "mls commit: a vouch for another room counts" src/mls.rs 'r.is_leaf_vouch() && r.vouch_room().as_ref() == Some(room)' 'r.is_leaf_vouch()'
+plant "audience: a row stating self of an addressed-only family is refused" src/audience.rs '        && r.recipient().is_some()
+        && r.stated_scope() == Some("self");' '        && r.recipient().is_some()
+        && r.stated_scope() == Some("self")
+        && false;'
+plant "audience: an addressed row does not name its recipient" src/audience.rs '        keys.extend(r.recipient().cloned());' '        let _ = r.recipient();'
+plant "audience: any family places a row stating self with a recipient addressed" src/audience.rs '        && !allowed.contains(&Placement::SelfCollective)
+        && allowed.contains(&Placement::Addressed)' '        && true'
 if [ "$n" -eq 1 ]; then
   echo "ciris-kernel plants: $caught of $total caught"
 else

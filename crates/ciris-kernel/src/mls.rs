@@ -26,8 +26,10 @@
 //! person with three vouched devices has three leaves, and the person's own key has none unless it is a vouched device.
 //! A node key is never a leaf: a key that holds a `node` seat over the room, as member or as device, is out. Every row
 //! is read in the concluded past of `head`, the row that names the roster head: **a vouch, a withdrawal or a
-//! revocation not in that past is not read there**, so the row a caller presents (a Commit, an Add) must name the
-//! vouch it relies on. The instant is that row's own `asserted_at` ([`Dated`]; no clock): a head stating none reads no
+//! revocation not in that past is not read there**, so a row a caller presents to [`members_at`] (an Add) must name
+//! the vouch it relies on. **A Commit does not** (0.6.12, CC 5.1: "A Commit does not name vouches ... The vouch is
+//! the leaf's door, checked by whoever reads the tree"): [`members_for_commit`] reads the vouches the caller holds,
+//! the seat side still in the head's past. The instant is that row's own `asserted_at` ([`Dated`]; no clock): a head stating none reads no
 //! term, so it has no leaf. `Err(Wait(x))` where the head or a head it names is not held.
 //!
 //! **[`delta`]** is the leaves added and removed between two heads (`from` `None` is the empty group). A removal is a
@@ -58,13 +60,13 @@
 //! ([`CommitRow`]).
 //!
 //! - **A Commit STANDS** ([`branch_standing`]) where every row it cites is held, every Commit it names stands, it states
-//!   a roster head and its tree, and its tree holds no leaf that is not a leaf at its roster head ([`members_at`] of the
-//!   Commit row): it realises every removal concluded in its head's past (a seat ended, a resignation, a revoked
+//!   a roster head and its tree, and its tree holds no leaf that is not a leaf at its roster head ([`members_for_commit`] of the
+//!   Commit row; no tree stated, it does not stand, so it spends no KeyPackage): it realises every removal concluded in its head's past (a seat ended, a resignation, a revoked
 //!   device, a lapsed or withdrawn vouch). **A call key is derived only from a standing branch.**
 //! - **The heads** ([`commit_head`]): two Commits on one predecessor both stand, as two branches ([`CommitHead::Fork`])
 //!   until a later Commit names both (`prev` and `further_prev`). No instant, arrival order or digest picks one.
 //! - **A KeyPackage is spent** ([`key_package_spent_by`]) by each standing Commit that cites it; consume-once.
-//! - **[`commit_delta`]** is [`delta`] from the Commit it extends to the Commit.
+//! - **[`commit_delta`]** is [`delta`] from the Commit it extends to the Commit, each read by [`members_for_commit`].
 //!
 //! **A Commit that arrives before something it names does not stand until that arrives** (RULE.md: "No refusal is named
 //! for it"): a Commit with an unheld name (head, prev, further_prev or a cite) is no candidate in [`commit_head`] and
@@ -155,8 +157,14 @@ fn withdrawn<R: LeafVouchRow>(c: &Concluded<'_, R>, v: usize, who: &Parties<'_, 
 
 // the live vouches over the concluded set `c`: each device key with the ids of its live vouches for `room` at `t`,
 // for the members `roster` counts as. The one reading [`leaf_vouch_live`] and [`members_at`] share.
-fn live_in<'a, R, S>(
+//
+// The seat side (persons, node seats, a device's keys and revocation) is read over `c`; the vouches, their withdrawals and
+// their supersession over `vc`. They are the same set for [`members_at`]; for a Commit's tree ([`members_for_commit`]) `vc`
+// is the whole held set, `c` the Commit's past.
+#[allow(clippy::too_many_arguments)]
+fn live_in<'a, 'b, R, S>(
     c: &Concluded<'a, R>,
+    vc: &Concluded<'b, R>,
     law: &SeatLaw,
     spec: &S,
     who: &Parties<'_, R::Key, R::Id>,
@@ -173,19 +181,19 @@ where
     let kv = spec.key_view().unwrap_or(key_end::none());
     let persons = Persons::over(&rows, law, spec, None, kv).base(roster);
     let nodes = Seats::new(c, law, spec, None).holders(seat::NODE, room, None);
-    let vouches: Vec<usize> = c
+    let vouches: Vec<usize> = vc
         .cs()
         .iter()
         .copied()
         .filter(|&i| {
-            let r = c.g.row(i);
+            let r = vc.g.row(i);
             r.is_leaf_vouch() && r.vouch_room().as_ref() == Some(room)
         })
         .collect();
     let mut keys: BTreeMap<R::Key, BTreeSet<R::Key>> = BTreeMap::new();
     let mut out: BTreeMap<R::Key, BTreeSet<R::Id>> = BTreeMap::new();
     for &v in &vouches {
-        let r = c.g.row(v);
+        let r = vc.g.row(v);
         let Some(m) = r.vouch_member() else { continue };
         let d = r.signer();
         if !persons.contains(m) || nodes.contains(m) || nodes.contains(d) {
@@ -198,11 +206,11 @@ where
         if !keys.entry(m.clone()).or_insert_with(|| seat::person_keys(c, law, spec, m)).contains(d) {
             continue;
         }
-        if key_end::revoked_at(c, d, Some(t)) || withdrawn(c, v, who) {
+        if key_end::revoked_at(c, d, Some(t)) || withdrawn(vc, v, who) {
             continue;
         }
         // superseded: a vouch of the same device for the room that has this one in its past
-        if vouches.iter().any(|&w| w != v && c.g.row(w).signer() == d && c.g.in_past(v, w)) {
+        if vouches.iter().any(|&w| w != v && vc.g.row(w).signer() == d && vc.g.in_past(v, w)) {
             continue;
         }
         out.entry(d.clone()).or_default().insert(r.id().clone());
@@ -229,7 +237,7 @@ where
     S: CutSpec<R>,
 {
     let roster = seat::live_roster(c, law, spec, room);
-    live_in(c, law, spec, who, &roster, room, Some(*t)).remove(device).unwrap_or_default()
+    live_in(c, c, law, spec, who, &roster, room, Some(*t)).remove(device).unwrap_or_default()
 }
 
 /// The leaves of `room` at the roster head of the held row `head` (the row that names it, as
@@ -254,7 +262,37 @@ where
         c.g.ancestors(i).iter().filter(|q| c.cs().binary_search(q).is_ok()).map(|q| c.g.row(q)).collect();
     let sub = Concluded::with(Graph::new(past.iter().copied()), None);
     let t = c.g.row(i).asserted_at();
-    Ok(live_in(&sub, law, spec, who, &roster, room, t).into_keys().collect())
+    Ok(live_in(&sub, &sub, law, spec, who, &roster, room, t).into_keys().collect())
+}
+
+/// The leaves a Commit's tree may hold: [`members_at`] of the Commit row, except that the vouches (their withdrawals,
+/// their supersession) are those HELD in `c`, not those in the Commit's causal past. CC 5.1: "A Commit does not name
+/// vouches ... The vouch is the leaf's door, checked by whoever reads the tree"; a vouch cannot be a cited row, since
+/// "A row that vouches for several rooms is placed at `self`, and each room sees only its presentation", so a room's
+/// node would wait for ever on a row it is never served. A vouch counts where it is held, live for the room at the
+/// Commit's own `asserted_at` (the rule [`live_in`] applies: term, the member's own device, not revoked, not withdrawn,
+/// not superseded) and its member is seated at the head. The seat side (who is seated, the removals concluded, the
+/// device revocations) stays read in the head's past, as [`members_at`]. Never a node key. Monotone in the held rows as
+/// [`members_at`] is, inputs only. `Err(Wait(x))` as [`members_at`]. The reference is `mls.members_for_commit`.
+pub fn members_for_commit<R, S>(
+    c: &Concluded<'_, R>,
+    law: &SeatLaw,
+    spec: &S,
+    who: &Parties<'_, R::Key, R::Id>,
+    room: &Obj<R::Id, R::Key>,
+    commit: &R::Id,
+) -> Result<BTreeSet<R::Key>, Wait<R::Id>>
+where
+    R: LeafVouchRow + Dated<Instant = <R as KeyEndRow>::T>,
+    S: CutSpec<R>,
+{
+    let roster = seat::members_at_row(c, law, spec, commit, room)?;
+    let i = c.g.idx(commit).ok_or_else(|| Wait(commit.clone()))?;
+    let past: Vec<&R> =
+        c.g.ancestors(i).iter().filter(|q| c.cs().binary_search(q).is_ok()).map(|q| c.g.row(q)).collect();
+    let sub = Concluded::with(Graph::new(past.iter().copied()), None);
+    let t = c.g.row(i).asserted_at();
+    Ok(live_in(&sub, c, law, spec, who, &roster, room, t).into_keys().collect())
 }
 
 /// The leaves added and removed between two heads of `room`: [`members_at`] at `to` less [`members_at`] at `from`, and
@@ -274,9 +312,17 @@ where
     R: LeafVouchRow + Dated<Instant = <R as KeyEndRow>::T>,
     S: CutSpec<R>,
 {
-    let b = members_at(c, law, spec, who, room, to)?;
+    delta_by(from, to, |h| members_at(c, law, spec, who, room, h))
+}
+
+// the delta between two heads, the leaves of a head read by `at`
+fn delta_by<K: Ord + Clone, I, F>(from: Option<&I>, to: &I, at: F) -> Result<Delta<K>, Wait<I>>
+where
+    F: Fn(&I) -> Result<BTreeSet<K>, Wait<I>>,
+{
+    let b = at(to)?;
     let a = match from {
-        Some(f) => members_at(c, law, spec, who, room, f)?,
+        Some(f) => at(f)?,
         None => BTreeSet::new(),
     };
     Ok(Delta { adds: b.difference(&a).cloned().collect(), removes: a.difference(&b).cloned().collect() })
@@ -374,7 +420,7 @@ where
             } else if !subs.iter().all(|x| matches!(x, Ok(true))) || r.head().is_empty() {
                 Ok(false)
             } else if let Some(tree) = r.commit_leaves() {
-                members_at(self.c, self.law, self.spec, self.who, self.room, id)
+                members_for_commit(self.c, self.law, self.spec, self.who, self.room, id)
                     .map(|at| tree.iter().all(|k| at.contains(k)))
                     .map_err(|w| w.0)
             } else {
@@ -472,7 +518,9 @@ where
 {
     let r = c.g.idx(commit).filter(|i| c.cs().binary_search(i).is_ok()).map(|i| c.g.row(i));
     match r {
-        Some(r) if r.is_commit() => delta(c, law, spec, who, room, r.commit_prev(), commit),
+        Some(r) if r.is_commit() => {
+            delta_by(r.commit_prev(), commit, |h| members_for_commit(c, law, spec, who, room, h))
+        }
         _ => Err(Wait(commit.clone())),
     }
 }

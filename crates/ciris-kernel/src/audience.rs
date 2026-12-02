@@ -12,7 +12,9 @@
 //!   [`Refusal::FamilyUnknown`]; two that tie: [`Refusal::FamilyAmbiguous`] ([`family_in`]).
 //! * **Placement.** The cohort scope a row states is its placement ([`SCOPES`]): `self` is self_collective,
 //!   `family` targeted_family, `community` and `affiliations` targeted_room, `species`, `biosphere` and
-//!   `federation` commons, and `addressed` a row for the keys it names. A family on the default takes any of the
+//!   `federation` commons, and `addressed` a row for the keys it names (0.6.12: on the wire an addressed row states
+//!   `self` and names one recipient, [`AudienceRow::recipient`]; where its family's cell allows `addressed` and not
+//!   `self` it is placed addressed, at the signer's self and the recipient). A family on the default takes any of the
 //!   first four, chosen for each row; a family the CC table pins takes only the placements its cell names
 //!   ([`Refusal::PlacementNotAllowed`]). A family whose cell is not table data is [`Placed::Undecided`], naming
 //!   the family: no default is taken for it.
@@ -403,6 +405,14 @@ pub trait AudienceRow {
     fn signer(&self) -> &Self::Key;
     /// The keys the row names: attested, subjects, `for_key_id`.
     fn named(&self) -> &[Self::Key];
+    /// The one key a row that states `self` is addressed to (0.6.12; CC 5.1: "There is no `addressed` value of
+    /// `cohort_scope`, so an addressed row is, on the wire, a row that states `self` and names one recipient"): its
+    /// `for_key_id` where it carries one, else its `sub` (a Welcome's joiner). `None` where it names none, or more than
+    /// one: this crate cannot tell a recipient from the other keys [`AudienceRow::named`] lists. Default: none, so a row
+    /// of an addressed-only family stating `self` is refused ([`Refusal::PlacementNotAllowed`]), as before.
+    fn recipient(&self) -> Option<&Self::Key> {
+        None
+    }
     /// The rows it names.
     fn names(&self) -> &[Self::Id];
     /// On a seat row: whether it is an offer or an unseat. `None` on every other row.
@@ -677,7 +687,7 @@ pub fn place_in<R: AudienceRow>(
     // a key row the caller presents `key_room` for: the presence of the record's `room` selects (CC 3.1.3), and the
     // scope word is not read; any other row: its scope, and the room it states
     let key = if KEY_FAMILIES.contains(&fam) { r.key_room() } else { None };
-    let (placement, room) = match key {
+    let (mut placement, room) = match key {
         Some(KeyRoom::Absent) => (Placement::Commons, None),
         Some(KeyRoom::Room(id)) => (Placement::TargetedRoom, Some(id)),
         Some(KeyRoom::RecordNotHeld) => return Placed::Refused(Refusal::FollowsNotHeld),
@@ -701,11 +711,31 @@ pub fn place_in<R: AudienceRow>(
         FamilyPlacement::Undecided => return Placed::Undecided(fam),
         FamilyPlacement::Allowed(a) => a,
     };
+    // an ADDRESSED row is, on the wire, a row that states `self` and names one recipient (CC 5.1: "It is placed at
+    // `self` with the joiner named, and is held by the committer's own nodes and the joiner alone"): where the family's
+    // cell allows `addressed` and not `self`, such a row is placed addressed, at the signer's self and its recipient
+    let as_self = placement == Placement::SelfCollective
+        && !allowed.contains(&Placement::SelfCollective)
+        && allowed.contains(&Placement::Addressed)
+        && r.recipient().is_some()
+        && r.stated_scope() == Some("self");
+    if as_self {
+        placement = Placement::Addressed;
+    }
     if !allowed.contains(&placement) {
         return Placed::Refused(Refusal::PlacementNotAllowed);
     }
     let mut keys: BTreeSet<R::Key> = r.named().iter().cloned().collect();
     keys.insert(r.signer().clone());
+    if as_self {
+        keys = BTreeSet::new();
+        keys.insert(r.signer().clone());
+        keys.extend(r.recipient().cloned());
+        if let Some(p) = (person.voice)(r.signer()) {
+            keys.extend((person.keys)(&p));
+        }
+        return Placed::Placed(placement, Audience::Keys(keys));
+    }
     match placement {
         Placement::Commons => return Placed::Placed(placement, Audience::Everyone),
         Placement::SelfCollective => {

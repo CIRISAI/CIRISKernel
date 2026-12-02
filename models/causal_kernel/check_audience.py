@@ -70,7 +70,7 @@ SCOPES = (("self", None), ("family", "r1"), ("community", "r1"), ("federation", 
 
 
 def row(i, family, scope, signer="a", room=None, named=(), names=(), concluded=True, kind=None, obj=None, to=(),
-        history=None, seats=(), key_room=None, bundle_cited=False):
+        history=None, seats=(), key_room=None, bundle_cited=False, recipient=None):
     """A row. `kind` "offer", "unseat" or "proposal", with `obj` and `to`, makes it a seat row: the keys it seats or removes
     are derived from it (audience.seats_of), never stated."""
     r = {"id": i, "family": family, "scope": scope, "signer": signer, "room": room, "named": list(named),
@@ -85,6 +85,8 @@ def row(i, family, scope, signer="a", room=None, named=(), names=(), concluded=T
         r["key_room"] = list(key_room)
     if bundle_cited:
         r["bundle_cited"] = True
+    if recipient is not None:
+        r["recipient"] = recipient
     return r
 
 
@@ -141,6 +143,21 @@ CASES = [
     ("pinned_addressed", "a member's census share is addressed: its audience is the keys it names and its signer",
      [row("s", "census:member:share", "addressed", named=["d"]), row("t", "census:member:share", "community", room="r1")],
      {"s": P("addressed", ["a", "d"]), "t": REF("placement_not_allowed")}),
+    ("addressed_self_welcome", "a Welcome states self and names the joiner: placed addressed, held by the committer's own "
+     "keys and the joiner alone (CC 5.1; \"an addressed row is, on the wire, a row that states `self` and names one recipient\")",
+     [row("w", "mls:welcome", "self", named=["d"], recipient="d")], {"w": P("addressed", ["a", "a2", "d"])}),
+    ("addressed_self_share", "a census share states self and names its recipient, not every key it names: self and the "
+     "recipient", [row("s", "census:member:share", "self", named=["d", "x"], recipient="d"),
+                   row("t", "census:share:ballot", "self", named=["x"], recipient="x")],
+     {"s": P("addressed", ["a", "a2", "d"]), "t": P("addressed", ["a", "a2", "x"])}),
+    ("addressed_self_no_recipient", "a row stating self of an addressed-only family that names no one recipient is refused",
+     [row("w", "mls:welcome", "self", named=["d", "x"]), row("v", "census:member:share", "self")],
+     {"w": REF("placement_not_allowed"), "v": REF("placement_not_allowed")}),
+    ("addressed_self_keeps_self", "a family that allows self keeps self_collective, a recipient or not",
+     [row("m", "chat:general", "self", named=["d"], recipient="d"), row("n", "device:label", "self", recipient="d")],
+     {"m": P("self_collective", ["a", "a2", "d"]), "n": P("self_collective", ["a", "a2"])}),
+    ("addressed_self_neither", "a row stating self of a family allowing neither self nor addressed is refused",
+     [row("m", "ballot:moderator", "self", named=["d"], recipient="d")], {"m": REF("placement_not_allowed")}),
     ("pinned_commons", "a holon claim is pinned to the commons",
      [row("s", "holon:claim", "federation"), row("t", "holon:claim", "family", room="r1")],
      {"s": P("commons", AU.EVERYONE), "t": REF("placement_not_allowed")}),
@@ -585,6 +602,8 @@ TIES = [
 # (planted breaks switched on together, the case that catches them). The copy rule's three gates are planted with
 # its bound lifted (copy_unbounded): under the bound they are not observable
 PLANTS = [(("undecided_defaulted",), "undecided"), (("pinned_unread",), "pinned_self"),
+          (("addressed_self_refused",), "addressed_self_welcome"), (("recipient_unread",), "addressed_self_welcome"),
+          (("any_family_addressed",), "addressed_self_neither"),
           (("named_within_unread",), "named_outside_audience"),
           (("copy_any_carrier",), "copy_same_room"), (("copy_any_signer",), "copy_signer_outside"),
           (("copy_unconcluded",), "copy_unconcluded"), (("copy_off_roster",), "copy_not_off_roster"),

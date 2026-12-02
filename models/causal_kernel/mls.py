@@ -18,6 +18,12 @@ withdrawal `{kind: "leaf_withdraw", signer, target: the vouch}`. Read over the C
                   device for the same room that has it in its causal past replaces it, and a newer vouch that is itself
                   withdrawn or lapsed still replaces it (fail closed; no instant decides). Two concurrent vouches of one
                   device are BOTH live and both are reported: no rank.
+    members_for_commit  the leaves a Commit's tree may hold (CC 5.1: "A Commit does not name vouches ... The vouch is the
+                  leaf's door, checked by whoever reads the tree"; it cannot be a cited row, a room's node never being served
+                  a row placed at `self`): members_at, except the vouches (their withdrawals, their supersession) are those
+                  HELD, not those in the Commit's past; a vouch counts where it is live for the room at the Commit's own
+                  `asserted_at` and its member is seated at the head. Seats, removals and revocations stay read in the past
+                  of the head. Monotone in the held vouches' liveness only as members_at is; inputs only.
     members_at    the leaves at a roster head: the device keys with a live vouch whose member is seated at that head
                   (seat.members_at_row, by person: seat.as_persons), read over the head row's own concluded past and at
                   the head row's own `asserted_at`; never a node key (a key holding a `node` seat over the room, whether
@@ -43,8 +49,8 @@ states none)}` and `{kind: "key_package"}`. A Commit is authored, never counted;
 `mls::commit_delta`, `mls::branch_standing`, `mls::key_package_spent_by`.
 
     stands        a Commit STANDS where every row it cites (head, prev, further) is held, every Commit it names stands, it
-                  states a roster head and its tree, and its tree holds no leaf that is not a leaf at its roster head
-                  (members_at of the Commit row): it realises every removal concluded in the past of its head. A cited row
+                  states a roster head and its tree (none stated: it does not stand, so it spends no KeyPackage), and its
+                  tree holds no leaf that is not a leaf at its roster head (members_for_commit of the Commit row): it realises every removal concluded in the past of its head. A cited row
                   not held is a wait, never a no.
     commit_head   over the Commits the caller names: the standing Commits no standing Commit names (prev or further).
                   ("empty",) where none stands (the group's first epoch is the head), ("one", id), ("fork", [ids]): two
@@ -69,6 +75,9 @@ model's mutations):
     spent_by_held           a KeyPackage is spent by any held Commit that cites it
     wait_unread             none standing and one waiting reads as no head instead of a wait
     wait_blocks_all         one waiting Commit makes the whole head a wait (the first reading of this lane)
+    vouch_in_past_only      a Commit's vouches are read only in its causal past (0.6.11)
+    withdrawn_vouch_counts  a held withdrawal of a vouch is not read on the Commit path
+    other_room_vouch        a vouch for another room counts on the Commit path
 """
 import os
 import sys
@@ -105,14 +114,18 @@ def _withdrawn(S, v):
                and WD.admits(WD.row(w["id"], w["signer"]), t, {})[0] == "admitted" for w in S.Cs)
 
 
-def _live(S, room, roster, t):
-    """{device: ids of its live vouches} over the concluded state S, for the members `roster` counts as, at `t`."""
+def _live(S, room, roster, t, V=None, commit=False):
+    """{device: ids of its live vouches} over the concluded state S, for the members `roster` counts as, at `t`. The seat
+    side (persons, node seats, the device's keys, its revocation) is read over S; the vouches, their withdrawals and
+    their supersession over V (default S): a Commit's tree reader presents the vouches it holds (`commit`)."""
     if t is None:
         return {}
+    V = S if V is None else V
     P = list(S.Cs)
     persons = ST.as_persons(roster, P)
     nodes = frozenset() if "node_leaf" in MUT else ST.Seats(S).holders(ST.NODE, room)
-    vs = [q for q in P if q["kind"] == "leaf_vouch" and q.get("room") == room]
+    vs = [q for q in V.Cs if q["kind"] == "leaf_vouch"
+          and (q.get("room") == room or (commit and "other_room_vouch" in MUT))]
     keys, out = {}, {}
     for v in vs:
         m, d = v.get("member"), v["signer"]
@@ -133,9 +146,9 @@ def _live(S, room, roster, t):
                 continue
         if "revocation_unread" not in MUT and ST.key_revoked(P, d, t):
             continue
-        if "withdraw_unread" not in MUT and _withdrawn(S, v):
+        if "withdraw_unread" not in MUT and not (commit and "withdrawn_vouch_counts" in MUT) and _withdrawn(V, v):
             continue
-        if "supersede_unread" not in MUT and any(w["id"] != v["id"] and w["signer"] == d and v["id"] in S.anc[w["id"]]
+        if "supersede_unread" not in MUT and any(w["id"] != v["id"] and w["signer"] == d and v["id"] in V.anc[w["id"]]
                                                  for w in vs):
             continue
         out.setdefault(d, set()).add(v["id"])
@@ -161,14 +174,29 @@ def members_at(S, room, row):
     return sorted(_live(sub, room, roster, t))
 
 
-def delta(S, room, frm, to):
-    """(adds, removes) between two heads, each sorted; `frm` None is the empty group; ("wait", id) as members_at."""
-    b = members_at(S, room, to)
+def members_for_commit(S, room, commit):
+    """The leaves a Commit's tree may hold: the device keys with a vouch HELD in S (not only in the Commit's past: "a Commit
+    does not name vouches ... The vouch is the leaf's door, checked by whoever reads the tree") that is live for the room at
+    the Commit's own `asserted_at`, whose member is seated at the Commit's roster head, the seats, the removals and the
+    revocations read as `members_at` reads them (the head's past). A sorted list, or ("wait", id)."""
+    roster = ST.members_at_row(S, commit, room)
+    if isinstance(roster, tuple):
+        return roster
+    sub = _sub(S, commit)
+    t = S.by[commit].get("asserted_at")
+    return sorted(_live(sub, room, roster, t, V=S if "vouch_in_past_only" not in MUT else sub, commit=True))
+
+
+def delta(S, room, frm, to, at=None):
+    """(adds, removes) between two heads, each sorted; `frm` None is the empty group; ("wait", id) as members_at (`at`
+    reads the leaves of a head row: `members_for_commit` for Commits)."""
+    at = at or members_at
+    b = at(S, room, to)
     if isinstance(b, tuple):
         return b
     a = []
     if frm is not None:
-        a = members_at(S, room, frm)
+        a = at(S, room, frm)
         if isinstance(a, tuple):
             return a
     adds, removes = sorted(set(b) - set(a)), sorted(set(a) - set(b))
@@ -220,7 +248,7 @@ class _Stands:
         elif "skip_removal" in MUT:
             self.memo[i] = True
         else:
-            at = members_at(S, self.room, i)
+            at = members_for_commit(S, self.room, i)
             self.memo[i] = ("wait", at[1]) if isinstance(at, tuple) else set(r["leaves"]) <= set(at)
         return self.memo[i]
 
@@ -265,7 +293,7 @@ def commit_delta(S, room, commit):
     """The leaves added and removed from the Commit `commit` extends to `commit`: (adds, removes), or ("wait", id)."""
     if not _held(S, commit) or S.by[commit]["kind"] != "commit":
         return ("wait", commit)
-    return delta(S, room, S.by[commit].get("prev"), commit)
+    return delta(S, room, S.by[commit].get("prev"), commit, members_for_commit)
 
 
 def key_package_spent_by(S, room, commits, package):

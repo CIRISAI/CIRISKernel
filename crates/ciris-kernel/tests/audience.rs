@@ -39,6 +39,8 @@ struct ARow {
     binding_owner: Option<String>,
     // on an owner binding: the key it owns
     owned: Option<String>,
+    // the one key a row stating self is addressed to
+    recipient: Option<String>,
 }
 
 impl AudienceRow for ARow {
@@ -61,6 +63,9 @@ impl AudienceRow for ARow {
     }
     fn named(&self) -> &[String] {
         &self.named
+    }
+    fn recipient(&self) -> Option<&String> {
+        self.recipient.as_ref()
     }
     fn names(&self) -> &[String] {
         &self.names
@@ -143,6 +148,7 @@ fn arow(j: &J) -> ARow {
         bundle_cited: j.get("bundle_cited").is_some_and(|v| v.b()),
         binding_owner: j.get("binding_owner").and_then(|v| v.opt_s()),
         owned: j.get("owned_key").and_then(|v| v.opt_s()),
+        recipient: j.get("recipient").and_then(|v| v.opt_s()),
     }
 }
 

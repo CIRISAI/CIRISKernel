@@ -104,6 +104,14 @@ seats' key records, the named transparency services' key records, the seats' bin
 verifier follows `prev` back to the first bundle and needs each predecessor and the records it cites, so a row
 cited by a superseded bundle stays public (ruled 2026-11-30). Which bundles are held and of the lineage is the
 store's reading (`root`); the audience lane never reads the trust root.
+An addressed row (0.6.12, CC 5.1, CC 6.1.9: "There is no `addressed` value of `cohort_scope`, so an addressed row is, on the
+wire, a row that states `self` and names one recipient"): present `AudienceRow::recipient` (default none) on a row that
+states `self`: its `for_key_id` where it carries one, else its `sub` (the Welcome's joiner); none where it names none or more
+than one. For a family whose cell allows `addressed` and not `self` (`mls:welcome`, `census:member:share`,
+`census:share:{class}`) `place` answers `Placement::Addressed` with the signer's self (its person's keys) and the recipient
+alone; with no recipient it still refuses `PlacementNotAllowed`. A family that allows `self` keeps `SelfCollective`. The
+`addressed` word in `SCOPES` is kept for rows that state it.
+
 A row that states no `cohort_scope` (0.6.11, CC 2.6.1.11). Present absence with `AudienceRow::stated_scope` (default
 `Some(scope())`: a store that never presents it keeps every answer) and what the reader holds of the genesis bundles that
 name the row with `AudienceRow::genesis` (`Genesis::Valid`: a bundle Valid under the reader's anchor names it;
@@ -1760,11 +1768,19 @@ yours (see above) and you gather the Commits of a group.
 - **Present the Commit** by `mls::CommitRow` (beside `LeafVouchRow`; every default fails closed): `is_commit`,
   `commit_prev` (none on the first epoch), `commit_further_prev`, `commit_cites`, and `commit_leaves`, the device keys the
   group's tree holds once the Commit is applied, as you read the group (the crate reads no MLS bytes; none stated, so the
-  Commit does not stand). The Commit's roster head is its `SeatRow::head()` (`refs.head`), and the row is its own head row
-  for `members_at`: it must name the vouches and revocations it relies on, and states its `asserted_at`.
+  Commit does not stand, and it spends no KeyPackage: CC 3 and 4 ruled exactly that). The Commit's roster head is its `SeatRow::head()` (`refs.head`), and the row is its own head row
+  for the seat side (who is seated, the removals concluded, the device revocations, all read in that head's past), and
+  states its `asserted_at`. **It names no vouch** (0.6.12, CC 5.1: "A Commit does not name vouches ... The vouch is the
+  leaf's door, checked by whoever reads the tree"; a vouch cannot be a cited row, since "A row that vouches for several
+  rooms is placed at `self`, and each room sees only its presentation"): the vouches are the `mls:leaf_vouch` rows you
+  hold, which you present in `c` from the leaf credentials of the tree you read.
 - **`mls::branch_standing(&c, &law, &spec, &who, &room, &commit) -> Result<bool, Wait<Id>>`**: the Commit STANDS where every
   row it cites (head, prev, further_prev) is held, every Commit it names stands, it states a head and a tree, and its tree
-  holds no leaf that is not a leaf at its roster head (`members_at` of the Commit): it realises every removal concluded in
+  holds no leaf that is not a leaf at its roster head (`mls::members_for_commit` of the Commit, new in 0.6.12: `members_at`,
+  except that the vouches, their withdrawals and their supersession are the rows HELD in `c`, not only those in the
+  Commit's past; a vouch counts where it is live for the room at the Commit's own `asserted_at`, as `leaf_vouch_live`
+  reads it, and its member is seated at the head; a node key is never a leaf; `members_at` itself is unchanged for the
+  Add row): it realises every removal concluded in
   its head's past (a seat ended, a resignation, a revoked device, a lapsed or withdrawn vouch). **Derive a call key only
   from a standing branch.** A standing Commit need not be a head. A row that is not a Commit does not stand.
 - **`mls::commit_head(&c, &law, &spec, &who, &room, &commits) -> CommitHead<Id>`**: over the Commit ids you name, the standing
