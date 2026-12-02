@@ -902,7 +902,7 @@ pub fn purge<I: Ord + Clone, K: Ord + Clone, T: Ord + Copy + core::ops::Add<Outp
 
 /// What a node may do with one held row beneath its own checkpoint (K29; CC 2.7.10).
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub enum Drop<I, K, T> {
+pub enum Retain<I, K, T> {
     /// Keep the row whole: it is not beneath the node's own signed checkpoint, or it is an act not final at the
     /// node's own head (with its receipts and cuts), or another section keeps its bytes.
     Keep,
@@ -925,8 +925,8 @@ pub fn drops<I: Ord + Clone, K: Ord + Clone, T: Ord + Copy + core::ops::Add<Outp
     now: T,
     reading: Reading,
     checkpoint: &Entry<I, K, T>,
-) -> BTreeMap<I, Drop<I, K, T>> {
-    let mut out: BTreeMap<I, Drop<I, K, T>> = store.keys().map(|i| (i.clone(), Drop::Keep)).collect();
+) -> BTreeMap<I, Retain<I, K, T>> {
+    let mut out: BTreeMap<I, Retain<I, K, T>> = store.keys().map(|i| (i.clone(), Retain::Keep)).collect();
     if checkpoint.signer != own {
         return out;
     }
@@ -941,7 +941,7 @@ pub fn drops<I: Ord + Clone, K: Ord + Clone, T: Ord + Copy + core::ops::Add<Outp
     let (after, _) = purge(&held, own, now, reading);
     for i in beneath {
         if let Some(e) = after.get(&i).filter(|e| e.stub) {
-            out.insert(i, Drop::Stub(alloc::boxed::Box::new(e.clone())));
+            out.insert(i, Retain::Stub(alloc::boxed::Box::new(e.clone())));
         }
     }
     out
@@ -956,8 +956,8 @@ pub fn may_drop<I: Ord + Clone, K: Ord + Clone, T: Ord + Copy + core::ops::Add<O
     reading: Reading,
     checkpoint: &Entry<I, K, T>,
     row: &I,
-) -> Drop<I, K, T> {
-    drops(store, own, now, reading, checkpoint).remove(row).unwrap_or(Drop::Keep)
+) -> Retain<I, K, T> {
+    drops(store, own, now, reading, checkpoint).remove(row).unwrap_or(Retain::Keep)
 }
 
 #[cfg(test)]

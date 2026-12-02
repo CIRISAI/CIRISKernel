@@ -139,8 +139,8 @@ room's whole named reply chain as ciphertext it cannot read; the tier gives it t
 
 `head::purge` already says what a checkpoint may reduce to a stub, over the whole store; K29 adds the gate and the
 per-row answer. `head::drops(store, own, now, reading, &checkpoint)` answers for every held row, and
-`head::may_drop(.., &checkpoint, &row)` for one (it reads the whole store each call), with `Drop::Keep` or
-`Drop::Stub(entry)`. As CC 2.7.10 says: "It MAY then drop the bytes of rows beneath a checkpoint, as this section
+`head::may_drop(.., &checkpoint, &row)` for one (it reads the whole store each call), with `Retain::Keep` or
+`Retain::Stub(entry)`. As CC 2.7.10 says: "It MAY then drop the bytes of rows beneath a checkpoint, as this section
 allows." A checkpoint is "a row under its own key that names the held rows no held row names", so the licence is its
 past, and only the node's own: "A checkpoint binds nobody". A checkpoint whose `signer` is not `own` licenses nothing;
 a row above or concurrent with the checkpoint is kept. Beneath it the answer is `purge`'s: the stub keeps "the row's

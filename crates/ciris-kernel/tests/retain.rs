@@ -2,7 +2,7 @@
 //! `models/causal_kernel/check_retain.py` runs over `purge.py`'s histories (fixture `retain.json`).
 
 mod common;
-use ciris_kernel::head::{drops, may_drop, Drop, Entry, Kind, Reading};
+use ciris_kernel::head::{drops, may_drop, Entry, Retain, Kind, Reading};
 use common::*;
 use std::collections::BTreeMap;
 
@@ -28,8 +28,8 @@ fn retain_cases() {
         for (id, w) in c.at("want").obj() {
             cases += 1;
             let ok = match (&got[id], w) {
-                (Drop::Keep, J::Str(s)) => s == "keep",
-                (Drop::Stub(e), J::Obj(_)) => {
+                (Retain::Keep, J::Str(s)) => s == "keep",
+                (Retain::Stub(e), J::Obj(_)) => {
                     stubs += 1;
                     let w = w.at("stub");
                     e.stub && e.names == w.at("names").strs() && e.concl == w.at("concl").b()
