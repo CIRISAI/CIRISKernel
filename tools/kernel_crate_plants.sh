@@ -1653,6 +1653,16 @@ plant "location: the rooms are the cells a cell contains" src/location.rs 'h3::c
 plant "counted_batch_unread: one body's concurrent counted changes by the same voices at one head are growth against each other (CC 2026-12-01; seat_scaling)" src/seat.rs '|| (counted_change(qr)
                 && counted_change(x)' '|| (false
                 && counted_change(x)'
+# 0.6.11: what a store may drop beneath its own checkpoint (K29; tests/retain.rs)
+plant "retain: another node's checkpoint licenses a drop" src/head.rs '    if checkpoint.signer != own {' '    if false {'
+plant "retain: a row above or concurrent with the checkpoint is dropped" src/head.rs '    let mut beneath: BTreeSet<I> = BTreeSet::new();
+    let mut todo: Vec<I> = checkpoint.names.clone();' '    let mut beneath: BTreeSet<I> = store.keys().cloned().collect();
+    let mut todo: Vec<I> = Vec::new();'
+plant "retain: an act not final at the node's own head is dropped" src/head.rs 'after.get(&i).filter(|e| e.stub)' 'after.get(&i).filter(|e| e.stub || e.kind == Kind::Act)'
+plant "retain: a stub drops the digests the row names" src/head.rs 'out.insert(i, Retain::Stub(alloc::boxed::Box::new(e.clone())));' 'let mut e = e.clone();
+            e.names = Vec::new();
+            out.insert(i, Retain::Stub(alloc::boxed::Box::new(e)));'
+plant "retain: the kept set is not read" src/head.rs 'after.get(&i).filter(|e| e.stub)' 'after.get(&i).filter(|e| e.stub || !e.duty.is_empty())'
 
 # 0.6.11: moderation readings (tests/moderation.rs)
 plant "moderation: a vote against removes the item" src/moderation.rs '        Vote::Against => ReportState::Gated,' '        Vote::Against => ReportState::Removed,'

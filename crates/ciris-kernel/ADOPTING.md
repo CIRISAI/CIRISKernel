@@ -135,6 +135,23 @@ room's whole named reply chain as ciphertext it cannot read; the tier gives it t
 `history_on_join: full` acts only on a kept stream, through the producer's own key grants within the catch-up bound
 (`audience::history_of` reads the word; the bound is the caller's).
 
+## What a store may drop beneath its own checkpoint (K29, 0.6.11)
+
+`head::purge` already says what a checkpoint may reduce to a stub, over the whole store; K29 adds the gate and the
+per-row answer. `head::drops(store, own, now, reading, &checkpoint)` answers for every held row, and
+`head::may_drop(.., &checkpoint, &row)` for one (it reads the whole store each call), with `Retain::Keep` or
+`Retain::Stub(entry)`. As CC 2.7.10 says: "It MAY then drop the bytes of rows beneath a checkpoint, as this section
+allows." A checkpoint is "a row under its own key that names the held rows no held row names", so the licence is its
+past, and only the node's own: "A checkpoint binds nobody". A checkpoint whose `signer` is not `own` licenses nothing;
+a row above or concurrent with the checkpoint is kept. Beneath it the answer is `purge`'s: the stub keeps "the row's
+digest, the digests it names, the fields a rule reads, and its conclusion"; "Any other act is kept whole, with its
+receipts and every cut of it" (an act not final at the node's own head); an open window, and a row `Entry::duty`
+names (the never-purge list; a deletion duty outranks it) are kept. Caller duties: pass `checkpoint` as your own
+row (`id`, `signer`, `names`; it need not be in `store`); set `Entry::duty` and `delete` from the sections that keep
+bytes (the crate cannot see them; `key_end::bytes_retained` and `withdraws::kept` say two of them). No clock beyond
+`now`, which purge reads for windows. Model: `purge.may_drop`, `check_retain.py` (mutations
+`others_checkpoint_drops`, `concurrent_drops`, `unfinal_dropped`, `stub_drops_names`, `kept_set_unread`).
+
 ## What the crate does not cover
 
 - **Signature verification.** A row reaches the kernel verified (`verify_federation_tier_ingest`,

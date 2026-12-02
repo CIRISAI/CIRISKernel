@@ -19,6 +19,7 @@ Sources (all under models/):
               line, holders, tips and window outcomes; with the cases of check_delegation.py and
               check_agent_removal.py and check_readmit.py
     purge     causal_kernel/purge.py: every replay check_purge.py runs, under both readings
+    retain    causal_kernel/check_retain.py: what a store may drop beneath its own checkpoint (K29)
     key_end   causal_kernel/check_key_end.py: every generated world at every instant
     conferral_end causal_kernel/conferral_end.py: the case table of the end of a conferral (CC 2.4.1.1, CC 4.5.5),
               with every act's `counted`, `in_force` and deciding `rule`. tests/conferral_end.rs replays it
@@ -785,6 +786,12 @@ def purge_cases():
     return out
 
 
+# ---- retain: what a store may drop beneath its own checkpoint (K29, check_retain.py) -------------------------------
+def retain_cases():
+    import check_retain as RT
+    return [dict(c, rows=[row_enc(r) for r in c["rows"]]) for c in RT.fixture()]
+
+
 # ---- the key view: the end rule at the voices step (check_key_view.py) -------------------------------------------------
 def key_view_cases():
     import check_key_view as KV
@@ -1280,6 +1287,7 @@ def main():
         return 1
     dump("seat.json", seat, out)
     dump("purge.json", purge_cases(), out)
+    dump("retain.json", retain_cases(), out)
     import seat as _ST
     with _ST.binding(False):   # the roster instances are not bound to acts (Spec.bound): this law carries no acts table
         dump("tables.json", table_cases(), out)
