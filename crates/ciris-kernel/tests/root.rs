@@ -593,3 +593,36 @@ fn rebind_replay() {
     report("a seat's pinned binding, the canonical re-bind, against check_root.py", cases, bad);
     assert_eq!(bad, 0);
 }
+
+/// A steward purge counts (0.6.10): `refs.head` names a bundle in force, and a strict majority of its holders sign it
+/// (`erasure::purge_counted`), against `check_root.py`'s purge cases.
+#[test]
+fn purge_replay() {
+    let fx = fixture("root.json");
+    let (mut cases, mut bad) = (0, 0);
+    for c in fx.at("purge").arr() {
+        let bs = bundles(c.at("bundles"));
+        let revs: Vec<Revocation<String, String>> = Vec::new();
+        let gs: Vec<TG> = Vec::new();
+        let root = Root::new(&bs, &revs, &gs);
+        let got = ciris_kernel::erasure::purge_counted(
+            &root,
+            &c.at("head").s().to_string(),
+            &c.at("signers").strs(),
+            &reader(c.at("reader")),
+        );
+        let want = c.at("answer").arr();
+        let want_ok = want[0].b();
+        let ok = match &got {
+            Ok(()) => want_ok && want[1].is_null(),
+            Err(r) => !want_ok && want[1].s() == *r,
+        };
+        cases += 1;
+        if !ok {
+            bad += 1;
+            eprintln!("root purge {}: got {got:?}", c.at("name").s());
+        }
+    }
+    report("a steward purge's count, against check_root.py", cases, bad);
+    assert_eq!(bad, 0);
+}

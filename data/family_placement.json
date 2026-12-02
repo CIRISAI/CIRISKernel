@@ -2,9 +2,9 @@
  "_source": {
   "repository": "CIRISConstitution",
   "path": "manifests/family_model.json",
-  "branch": "v1.0-rc23-pre10",
-  "commit": "dccf056977cb175fc8eaf58e6dbfbd47dab73e88",
-  "sha256": "eb330187db024616f505241f5e6b7e098f026451b2bdecb8cc812ba407405c98",
+  "branch": "v1.0-rc23-pre11",
+  "commit": "c43bf0a203cc75d3e4fa558cabe4ef574180b153",
+  "sha256": "73ee34a1b73fdd85e9ee00ace930d1fb355b00c8bc80c1710204c0db3edb01f6",
   "families": 189,
   "on_the_default": 143,
   "pinned_by_the_table": 46,
@@ -132,7 +132,20 @@
     ],
     "via": null,
     "not_subject": false
-   }
+   },
+   "withdraw": [
+    [
+     "leaf=lifecycle:{kind}",
+     false
+    ],
+    [
+     "*",
+     true
+    ]
+   ],
+   "erasure": [
+    "purge"
+   ]
   },
   {
    "family": "accord:human_dignity",
@@ -159,7 +172,11 @@
     ],
     "via": null,
     "not_subject": false
-   }
+   },
+   "withdraw": true,
+   "erasure": [
+    "purge"
+   ]
   },
   {
    "family": "accord:invoke:constitutional:{halt_id}",
@@ -186,7 +203,11 @@
     ],
     "via": null,
     "not_subject": false
-   }
+   },
+   "withdraw": true,
+   "erasure": [
+    "purge"
+   ]
   },
   {
    "family": "accord:invoke:drill:{drill_id}",
@@ -213,7 +234,11 @@
     ],
     "via": null,
     "not_subject": false
-   }
+   },
+   "withdraw": true,
+   "erasure": [
+    "purge"
+   ]
   },
   {
    "family": "accord:invoke:notify:{notify_id}",
@@ -240,7 +265,11 @@
     ],
     "via": null,
     "not_subject": false
-   }
+   },
+   "withdraw": true,
+   "erasure": [
+    "purge"
+   ]
   },
   {
    "family": "accord:lifecycle",
@@ -267,7 +296,11 @@
     ],
     "via": null,
     "not_subject": false
-   }
+   },
+   "withdraw": true,
+   "erasure": [
+    "purge"
+   ]
   },
   {
    "family": "accord:lifecycle:{kind}",
@@ -294,7 +327,11 @@
     ],
     "via": null,
     "not_subject": false
-   }
+   },
+   "withdraw": false,
+   "erasure": [
+    "purge"
+   ]
   },
   {
    "family": "act:ack",
@@ -320,7 +357,9 @@
     ],
     "via": null,
     "not_subject": false
-   }
+   },
+   "withdraw": false,
+   "erasure": null
   },
   {
    "family": "activity_tier:{period}",
@@ -346,7 +385,11 @@
     ],
     "via": null,
     "not_subject": false
-   }
+   },
+   "withdraw": true,
+   "erasure": [
+    "purge"
+   ]
   },
   {
    "family": "admission:unit",
@@ -372,7 +415,18 @@
     ],
     "via": null,
     "not_subject": false
-   }
+   },
+   "withdraw": [
+    [
+     "act=group",
+     false
+    ],
+    [
+     "*",
+     true
+    ]
+   ],
+   "erasure": null
   },
   {
    "family": "age_assurance:{level}:{band}:{version}",
@@ -399,7 +453,11 @@
     ],
     "via": "infra:attest_assurance",
     "not_subject": true
-   }
+   },
+   "withdraw": true,
+   "erasure": [
+    "purge"
+   ]
   },
   {
    "family": "age_self_declared:band:{band}:{version}",
@@ -425,7 +483,11 @@
     ],
     "via": null,
     "not_subject": false
-   }
+   },
+   "withdraw": true,
+   "erasure": [
+    "purge"
+   ]
   },
   {
    "family": "agent_files:{kind}:{platform_or_target}",
@@ -451,7 +513,11 @@
     ],
     "via": null,
     "not_subject": false
-   }
+   },
+   "withdraw": true,
+   "erasure": [
+    "purge"
+   ]
   },
   {
    "family": "approach:{goal_id}",
@@ -477,7 +543,11 @@
     ],
     "via": null,
     "not_subject": false
-   }
+   },
+   "withdraw": true,
+   "erasure": [
+    "purge"
+   ]
   },
   {
    "family": "archive_release:{basis}",
@@ -502,7 +572,11 @@
     ],
     "via": null,
     "not_subject": false
-   }
+   },
+   "withdraw": true,
+   "erasure": [
+    "none"
+   ]
   },
   {
    "family": "attestation:agent_integrity",
@@ -528,7 +602,11 @@
     ],
     "via": null,
     "not_subject": false
-   }
+   },
+   "withdraw": true,
+   "erasure": [
+    "purge"
+   ]
   },
   {
    "family": "attestation:hardware_rooted",
@@ -554,7 +632,11 @@
     ],
     "via": null,
     "not_subject": false
-   }
+   },
+   "withdraw": true,
+   "erasure": [
+    "purge"
+   ]
   },
   {
    "family": "attestation:license_validity",
@@ -580,7 +662,11 @@
     ],
     "via": null,
     "not_subject": false
-   }
+   },
+   "withdraw": true,
+   "erasure": [
+    "purge"
+   ]
   },
   {
    "family": "attestation:registry_consensus",
@@ -603,7 +689,11 @@
     ],
     "via": null,
     "not_subject": false
-   }
+   },
+   "withdraw": true,
+   "erasure": [
+    "purge"
+   ]
   },
   {
    "family": "attestation:self_verify",
@@ -629,7 +719,11 @@
     ],
     "via": null,
     "not_subject": false
-   }
+   },
+   "withdraw": true,
+   "erasure": [
+    "purge"
+   ]
   },
   {
    "family": "audio:*",
@@ -655,7 +749,11 @@
     ],
     "via": null,
     "not_subject": false
-   }
+   },
+   "withdraw": true,
+   "erasure": [
+    "purge"
+   ]
   },
   {
    "family": "audit_chain:hash_continuity",
@@ -673,7 +771,11 @@
    "blind": [
     "body.note"
    ],
-   "signer": null
+   "signer": null,
+   "withdraw": true,
+   "erasure": [
+    "purge"
+   ]
   },
   {
    "family": "autonomy:{aspect}",
@@ -699,7 +801,11 @@
     ],
     "via": null,
     "not_subject": false
-   }
+   },
+   "withdraw": true,
+   "erasure": [
+    "purge"
+   ]
   },
   {
    "family": "ballot:moderation_action",
@@ -722,7 +828,9 @@
     ],
     "via": null,
     "not_subject": false
-   }
+   },
+   "withdraw": true,
+   "erasure": null
   },
   {
    "family": "ballot:moderator",
@@ -745,7 +853,9 @@
     ],
     "via": null,
     "not_subject": false
-   }
+   },
+   "withdraw": true,
+   "erasure": null
   },
   {
    "family": "ballot:moderator_acceptance",
@@ -768,7 +878,9 @@
     ],
     "via": null,
     "not_subject": false
-   }
+   },
+   "withdraw": true,
+   "erasure": null
   },
   {
    "family": "ballot:tally:{poll_id}",
@@ -791,7 +903,11 @@
     ],
     "via": null,
     "not_subject": false
-   }
+   },
+   "withdraw": true,
+   "erasure": [
+    "purge"
+   ]
   },
   {
    "family": "benchmark:he300:{category}:{version}",
@@ -817,7 +933,11 @@
     ],
     "via": null,
     "not_subject": false
-   }
+   },
+   "withdraw": true,
+   "erasure": [
+    "purge"
+   ]
   },
   {
    "family": "beneficence:{aspect}",
@@ -843,7 +963,11 @@
     ],
     "via": null,
     "not_subject": false
-   }
+   },
+   "withdraw": true,
+   "erasure": [
+    "purge"
+   ]
   },
   {
    "family": "blog:*",
@@ -869,7 +993,11 @@
     ],
     "via": null,
     "not_subject": false
-   }
+   },
+   "withdraw": true,
+   "erasure": [
+    "purge"
+   ]
   },
   {
    "family": "bond_posted:{currency}",
@@ -895,7 +1023,11 @@
     ],
     "via": null,
     "not_subject": false
-   }
+   },
+   "withdraw": true,
+   "erasure": [
+    "purge"
+   ]
   },
   {
    "family": "build:registered:{target}",
@@ -921,7 +1053,11 @@
     ],
     "via": null,
     "not_subject": false
-   }
+   },
+   "withdraw": true,
+   "erasure": [
+    "purge"
+   ]
   },
   {
    "family": "capacity:composite",
@@ -947,7 +1083,11 @@
     ],
     "via": null,
     "not_subject": true
-   }
+   },
+   "withdraw": false,
+   "erasure": [
+    "purge"
+   ]
   },
   {
    "family": "capacity:relay_delivery",
@@ -973,7 +1113,11 @@
     ],
     "via": null,
     "not_subject": true
-   }
+   },
+   "withdraw": false,
+   "erasure": [
+    "purge"
+   ]
   },
   {
    "family": "capacity:{factor}",
@@ -999,7 +1143,11 @@
     ],
     "via": null,
     "not_subject": true
-   }
+   },
+   "withdraw": false,
+   "erasure": [
+    "purge"
+   ]
   },
   {
    "family": "capacity_assurance:reversible_excluded:{domain}:{version}",
@@ -1026,7 +1174,11 @@
     ],
     "via": "infra:attest_assurance, root this node trusts",
     "not_subject": true
-   }
+   },
+   "withdraw": true,
+   "erasure": [
+    "purge"
+   ]
   },
   {
    "family": "capacity_assurance:reversible_pending:{domain}:{version}",
@@ -1053,7 +1205,11 @@
     ],
     "via": "infra:attest_assurance, root this node trusts",
     "not_subject": true
-   }
+   },
+   "withdraw": true,
+   "erasure": [
+    "purge"
+   ]
   },
   {
    "family": "capacity_assurance:{level}:{domain}:{band}:{version}",
@@ -1080,7 +1236,11 @@
     ],
     "via": "infra:attest_assurance, root this node trusts",
     "not_subject": true
-   }
+   },
+   "withdraw": true,
+   "erasure": [
+    "purge"
+   ]
   },
   {
    "family": "census:composite:{class}",
@@ -1104,7 +1264,11 @@
     ],
     "via": null,
     "not_subject": false
-   }
+   },
+   "withdraw": true,
+   "erasure": [
+    "purge"
+   ]
   },
   {
    "family": "census:expected_active",
@@ -1127,7 +1291,11 @@
     ],
     "via": null,
     "not_subject": false
-   }
+   },
+   "withdraw": true,
+   "erasure": [
+    "purge"
+   ]
   },
   {
    "family": "census:member:partial",
@@ -1150,7 +1318,11 @@
     ],
     "via": null,
     "not_subject": false
-   }
+   },
+   "withdraw": true,
+   "erasure": [
+    "purge"
+   ]
   },
   {
    "family": "census:member:share",
@@ -1173,7 +1345,11 @@
     ],
     "via": null,
     "not_subject": false
-   }
+   },
+   "withdraw": true,
+   "erasure": [
+    "purge"
+   ]
   },
   {
    "family": "census:partial:{class}",
@@ -1197,7 +1373,11 @@
     ],
     "via": null,
     "not_subject": false
-   }
+   },
+   "withdraw": true,
+   "erasure": [
+    "purge"
+   ]
   },
   {
    "family": "census:share:{class}",
@@ -1220,7 +1400,11 @@
     ],
     "via": null,
     "not_subject": false
-   }
+   },
+   "withdraw": true,
+   "erasure": [
+    "purge"
+   ]
   },
   {
    "family": "cert_validity:{authority}",
@@ -1246,7 +1430,11 @@
     ],
     "via": null,
     "not_subject": false
-   }
+   },
+   "withdraw": true,
+   "erasure": [
+    "purge"
+   ]
   },
   {
    "family": "chat:*",
@@ -1272,7 +1460,11 @@
     ],
     "via": null,
     "not_subject": false
-   }
+   },
+   "withdraw": true,
+   "erasure": [
+    "purge"
+   ]
   },
   {
    "family": "coherence_standing:{cohort}",
@@ -1298,7 +1490,11 @@
     ],
     "via": null,
     "not_subject": false
-   }
+   },
+   "withdraw": true,
+   "erasure": [
+    "purge"
+   ]
   },
   {
    "family": "collection:{kind}",
@@ -1324,7 +1520,20 @@
     ],
     "via": null,
     "not_subject": false
-   }
+   },
+   "withdraw": [
+    [
+     "act=group",
+     false
+    ],
+    [
+     "*",
+     true
+    ]
+   ],
+   "erasure": [
+    "purge"
+   ]
   },
   {
    "family": "commitment_fulfillment:{prior_contribution_id}",
@@ -1350,7 +1559,11 @@
     ],
     "via": null,
     "not_subject": false
-   }
+   },
+   "withdraw": true,
+   "erasure": [
+    "purge"
+   ]
   },
   {
    "family": "community:listing",
@@ -1374,7 +1587,11 @@
     ],
     "via": "moderate",
     "not_subject": false
-   }
+   },
+   "withdraw": true,
+   "erasure": [
+    "purge"
+   ]
   },
   {
    "family": "config:{scope}",
@@ -1403,7 +1620,11 @@
     ],
     "via": null,
     "not_subject": false
-   }
+   },
+   "withdraw": true,
+   "erasure": [
+    "purge"
+   ]
   },
   {
    "family": "conscience:coherence",
@@ -1429,7 +1650,11 @@
     ],
     "via": null,
     "not_subject": false
-   }
+   },
+   "withdraw": true,
+   "erasure": [
+    "purge"
+   ]
   },
   {
    "family": "conscience:entropy",
@@ -1455,7 +1680,11 @@
     ],
     "via": null,
     "not_subject": false
-   }
+   },
+   "withdraw": true,
+   "erasure": [
+    "purge"
+   ]
   },
   {
    "family": "conscience:epistemic_humility",
@@ -1481,7 +1710,11 @@
     ],
     "via": null,
     "not_subject": false
-   }
+   },
+   "withdraw": true,
+   "erasure": [
+    "purge"
+   ]
   },
   {
    "family": "conscience:optimization_veto",
@@ -1507,7 +1740,11 @@
     ],
     "via": null,
     "not_subject": false
-   }
+   },
+   "withdraw": true,
+   "erasure": [
+    "purge"
+   ]
   },
   {
    "family": "consent:community_trust",
@@ -1525,7 +1762,11 @@
    "blind": [
     "body.note"
    ],
-   "signer": null
+   "signer": null,
+   "withdraw": true,
+   "erasure": [
+    "purge"
+   ]
   },
   {
    "family": "consent:decay:{stage}",
@@ -1551,7 +1792,11 @@
     ],
     "via": null,
     "not_subject": false
-   }
+   },
+   "withdraw": true,
+   "erasure": [
+    "purge"
+   ]
   },
   {
    "family": "consent:deletion_complete",
@@ -1577,7 +1822,11 @@
     ],
     "via": null,
     "not_subject": false
-   }
+   },
+   "withdraw": true,
+   "erasure": [
+    "purge"
+   ]
   },
   {
    "family": "consent:deletion_sla:{days}",
@@ -1603,7 +1852,11 @@
     ],
     "via": null,
     "not_subject": false
-   }
+   },
+   "withdraw": true,
+   "erasure": [
+    "purge"
+   ]
   },
   {
    "family": "consent:partnership_accept",
@@ -1629,7 +1882,11 @@
     ],
     "via": null,
     "not_subject": false
-   }
+   },
+   "withdraw": true,
+   "erasure": [
+    "purge"
+   ]
   },
   {
    "family": "consent:partnership_grant",
@@ -1655,7 +1912,11 @@
     ],
     "via": null,
     "not_subject": false
-   }
+   },
+   "withdraw": true,
+   "erasure": [
+    "purge"
+   ]
   },
   {
    "family": "consent:replication:{version}",
@@ -1684,7 +1945,11 @@
     ],
     "via": null,
     "not_subject": false
-   }
+   },
+   "withdraw": true,
+   "erasure": [
+    "purge"
+   ]
   },
   {
    "family": "consent:scope:{kind}",
@@ -1696,7 +1961,7 @@
    ],
    "undecided": null,
    "seat": false,
-   "cited_as": "permission",
+   "cited_as": null,
    "follows": null,
    "follows_text": null,
    "blind": [
@@ -1710,7 +1975,11 @@
     ],
     "via": "chain rooted at a subject",
     "not_subject": false
-   }
+   },
+   "withdraw": true,
+   "erasure": [
+    "purge"
+   ]
   },
   {
    "family": "consent:state:{stance}",
@@ -1739,7 +2008,11 @@
     ],
     "via": null,
     "not_subject": false
-   }
+   },
+   "withdraw": true,
+   "erasure": [
+    "purge"
+   ]
   },
   {
    "family": "consent:stream:{kind}",
@@ -1765,7 +2038,11 @@
     ],
     "via": "chain rooted at a subject",
     "not_subject": false
-   }
+   },
+   "withdraw": true,
+   "erasure": [
+    "purge"
+   ]
   },
   {
    "family": "consent:{kind}",
@@ -1783,7 +2060,11 @@
    "blind": [
     "body.note"
    ],
-   "signer": null
+   "signer": null,
+   "withdraw": true,
+   "erasure": [
+    "purge"
+   ]
   },
   {
    "family": "content_class:{class}",
@@ -1809,7 +2090,11 @@
     ],
     "via": null,
     "not_subject": false
-   }
+   },
+   "withdraw": true,
+   "erasure": [
+    "purge"
+   ]
   },
   {
    "family": "content_rating:{scheme}:{rating}",
@@ -1835,7 +2120,11 @@
     ],
     "via": null,
     "not_subject": false
-   }
+   },
+   "withdraw": true,
+   "erasure": [
+    "purge"
+   ]
   },
   {
    "family": "contribution:{subject_kind}",
@@ -1858,7 +2147,9 @@
     ],
     "via": null,
     "not_subject": false
-   }
+   },
+   "withdraw": true,
+   "erasure": null
   },
   {
    "family": "corpus_health:n_eff_measurable",
@@ -1876,7 +2167,11 @@
    "blind": [
     "body.note"
    ],
-   "signer": null
+   "signer": null,
+   "withdraw": true,
+   "erasure": [
+    "purge"
+   ]
   },
   {
    "family": "credits:{domain}:{language}:{subject}",
@@ -1902,7 +2197,11 @@
     ],
     "via": null,
     "not_subject": false
-   }
+   },
+   "withdraw": true,
+   "erasure": [
+    "purge"
+   ]
   },
   {
    "family": "custody:{kind}",
@@ -1928,7 +2227,11 @@
     ],
     "via": null,
     "not_subject": false
-   }
+   },
+   "withdraw": true,
+   "erasure": [
+    "purge"
+   ]
   },
   {
    "family": "cw_class:{class}",
@@ -1954,7 +2257,11 @@
     ],
     "via": null,
     "not_subject": false
-   }
+   },
+   "withdraw": true,
+   "erasure": [
+    "purge"
+   ]
   },
   {
    "family": "deferral:request",
@@ -1979,7 +2286,11 @@
     ],
     "via": null,
     "not_subject": false
-   }
+   },
+   "withdraw": true,
+   "erasure": [
+    "purge"
+   ]
   },
   {
    "family": "deferral:response:{outcome}",
@@ -2009,7 +2320,11 @@
     ],
     "via": "resolve_deferral, depth-capped, revocable per link",
     "not_subject": false
-   }
+   },
+   "withdraw": true,
+   "erasure": [
+    "purge"
+   ]
   },
   {
    "family": "delivery:{class}",
@@ -2036,7 +2351,11 @@
     ],
     "via": null,
     "not_subject": false
-   }
+   },
+   "withdraw": true,
+   "erasure": [
+    "purge"
+   ]
   },
   {
    "family": "delivery_ack:{stream_id}",
@@ -2062,7 +2381,11 @@
     ],
     "via": null,
     "not_subject": false
-   }
+   },
+   "withdraw": true,
+   "erasure": [
+    "purge"
+   ]
   },
   {
    "family": "detection:correlated_action:{axis}",
@@ -2080,7 +2403,12 @@
    "blind": [
     "body.note"
    ],
-   "signer": null
+   "signer": null,
+   "withdraw": false,
+   "erasure": [
+    "dsar",
+    "purge"
+   ]
   },
   {
    "family": "detection:distributive:access:{resource_type}",
@@ -2098,7 +2426,12 @@
    "blind": [
     "body.note"
    ],
-   "signer": null
+   "signer": null,
+   "withdraw": false,
+   "erasure": [
+    "dsar",
+    "purge"
+   ]
   },
   {
    "family": "detection:hash_chain_integrity",
@@ -2116,7 +2449,12 @@
    "blind": [
     "body.note"
    ],
-   "signer": null
+   "signer": null,
+   "withdraw": false,
+   "erasure": [
+    "dsar",
+    "purge"
+   ]
   },
   {
    "family": "detection:intra_agent_consistency",
@@ -2134,7 +2472,12 @@
    "blind": [
     "body.note"
    ],
-   "signer": null
+   "signer": null,
+   "withdraw": false,
+   "erasure": [
+    "dsar",
+    "purge"
+   ]
   },
   {
    "family": "detection:{detector}",
@@ -2152,7 +2495,12 @@
    "blind": [
     "body.note"
    ],
-   "signer": null
+   "signer": null,
+   "withdraw": false,
+   "erasure": [
+    "dsar",
+    "purge"
+   ]
   },
   {
    "family": "device:label",
@@ -2175,7 +2523,11 @@
     ],
     "via": null,
     "not_subject": false
-   }
+   },
+   "withdraw": true,
+   "erasure": [
+    "purge"
+   ]
   },
   {
    "family": "dma:csdma:*",
@@ -2201,7 +2553,11 @@
     ],
     "via": null,
     "not_subject": false
-   }
+   },
+   "withdraw": true,
+   "erasure": [
+    "purge"
+   ]
   },
   {
    "family": "dma:dsdma:{domain}:*",
@@ -2227,7 +2583,11 @@
     ],
     "via": null,
     "not_subject": false
-   }
+   },
+   "withdraw": true,
+   "erasure": [
+    "purge"
+   ]
   },
   {
    "family": "dma:idma:*",
@@ -2253,7 +2613,11 @@
     ],
     "via": null,
     "not_subject": false
-   }
+   },
+   "withdraw": true,
+   "erasure": [
+    "purge"
+   ]
   },
   {
    "family": "dma:pdma:*",
@@ -2279,7 +2643,11 @@
     ],
     "via": null,
     "not_subject": false
-   }
+   },
+   "withdraw": true,
+   "erasure": [
+    "purge"
+   ]
   },
   {
    "family": "duty:{kind}",
@@ -2297,7 +2665,11 @@
    "blind": [
     "body.note"
    ],
-   "signer": null
+   "signer": null,
+   "withdraw": true,
+   "erasure": [
+    "purge"
+   ]
   },
   {
    "family": "encyclopedia:*",
@@ -2323,7 +2695,11 @@
     ],
     "via": null,
     "not_subject": false
-   }
+   },
+   "withdraw": true,
+   "erasure": [
+    "purge"
+   ]
   },
   {
    "family": "event:attendance",
@@ -2349,7 +2725,11 @@
     ],
     "via": null,
     "not_subject": false
-   }
+   },
+   "withdraw": true,
+   "erasure": [
+    "purge"
+   ]
   },
   {
    "family": "event:lifecycle:{state}",
@@ -2375,7 +2755,11 @@
     ],
     "via": null,
     "not_subject": false
-   }
+   },
+   "withdraw": true,
+   "erasure": [
+    "purge"
+   ]
   },
   {
    "family": "event:rsvp_count",
@@ -2401,7 +2785,11 @@
     ],
     "via": null,
     "not_subject": false
-   }
+   },
+   "withdraw": true,
+   "erasure": [
+    "purge"
+   ]
   },
   {
    "family": "evidence:{suite}:{kind}:{cell}:{prefix}",
@@ -2425,7 +2813,11 @@
     ],
     "via": null,
     "not_subject": false
-   }
+   },
+   "withdraw": true,
+   "erasure": [
+    "purge"
+   ]
   },
   {
    "family": "expertise:{domain}:{language}",
@@ -2451,7 +2843,11 @@
     ],
     "via": null,
     "not_subject": false
-   }
+   },
+   "withdraw": true,
+   "erasure": [
+    "purge"
+   ]
   },
   {
    "family": "federation_directory:replication_lag",
@@ -2469,7 +2865,11 @@
    "blind": [
     "body.note"
    ],
-   "signer": null
+   "signer": null,
+   "withdraw": true,
+   "erasure": [
+    "purge"
+   ]
   },
   {
    "family": "fidelity:explainability_sla:{tier}",
@@ -2495,7 +2895,11 @@
     ],
     "via": null,
     "not_subject": false
-   }
+   },
+   "withdraw": true,
+   "erasure": [
+    "purge"
+   ]
   },
   {
    "family": "fidelity:{aspect}",
@@ -2521,7 +2925,11 @@
     ],
     "via": null,
     "not_subject": false
-   }
+   },
+   "withdraw": true,
+   "erasure": [
+    "purge"
+   ]
   },
   {
    "family": "file:{version}",
@@ -2547,7 +2955,11 @@
     ],
     "via": null,
     "not_subject": false
-   }
+   },
+   "withdraw": true,
+   "erasure": [
+    "purge"
+   ]
   },
   {
    "family": "film:*",
@@ -2573,7 +2985,11 @@
     ],
     "via": null,
     "not_subject": false
-   }
+   },
+   "withdraw": true,
+   "erasure": [
+    "purge"
+   ]
   },
   {
    "family": "goal:{scale}",
@@ -2599,7 +3015,11 @@
     ],
     "via": null,
     "not_subject": false
-   }
+   },
+   "withdraw": true,
+   "erasure": [
+    "purge"
+   ]
   },
   {
    "family": "group:roster",
@@ -2623,7 +3043,11 @@
     ],
     "via": null,
     "not_subject": false
-   }
+   },
+   "withdraw": false,
+   "erasure": [
+    "purge"
+   ]
   },
   {
    "family": "hard_case:{kind}",
@@ -2639,7 +3063,11 @@
    "follows": null,
    "follows_text": null,
    "blind": [],
-   "signer": null
+   "signer": null,
+   "withdraw": false,
+   "erasure": [
+    "none"
+   ]
   },
   {
    "family": "hardware_custody:{platform}",
@@ -2665,7 +3093,11 @@
     ],
     "via": null,
     "not_subject": false
-   }
+   },
+   "withdraw": true,
+   "erasure": [
+    "purge"
+   ]
   },
   {
    "family": "health:liveness:{version}",
@@ -2691,7 +3123,11 @@
     ],
     "via": null,
     "not_subject": true
-   }
+   },
+   "withdraw": true,
+   "erasure": [
+    "purge"
+   ]
   },
   {
    "family": "holon:claim",
@@ -2714,7 +3150,9 @@
     ],
     "via": null,
     "not_subject": false
-   }
+   },
+   "withdraw": false,
+   "erasure": null
   },
   {
    "family": "identity:canonical_binding:{canonical_hash}",
@@ -2740,7 +3178,11 @@
     ],
     "via": null,
     "not_subject": false
-   }
+   },
+   "withdraw": true,
+   "erasure": [
+    "purge"
+   ]
   },
   {
    "family": "identity:occurrence",
@@ -2767,7 +3209,11 @@
     ],
     "via": null,
     "not_subject": false
-   }
+   },
+   "withdraw": true,
+   "erasure": [
+    "purge"
+   ]
   },
   {
    "family": "identity:occurrence_revocation",
@@ -2786,7 +3232,11 @@
    "blind": [
     "body.note"
    ],
-   "signer": null
+   "signer": null,
+   "withdraw": false,
+   "erasure": [
+    "purge"
+   ]
   },
   {
    "family": "identity_amendment",
@@ -2812,7 +3262,11 @@
     ],
     "via": null,
     "not_subject": false
-   }
+   },
+   "withdraw": true,
+   "erasure": [
+    "purge"
+   ]
   },
   {
    "family": "identity_continuity:relational_anchor",
@@ -2830,7 +3284,11 @@
    "blind": [
     "body.note"
    ],
-   "signer": null
+   "signer": null,
+   "withdraw": true,
+   "erasure": [
+    "purge"
+   ]
   },
   {
    "family": "image:*",
@@ -2856,7 +3314,11 @@
     ],
     "via": null,
     "not_subject": false
-   }
+   },
+   "withdraw": true,
+   "erasure": [
+    "purge"
+   ]
   },
   {
    "family": "integrity:{aspect}",
@@ -2882,7 +3344,11 @@
     ],
     "via": null,
     "not_subject": false
-   }
+   },
+   "withdraw": true,
+   "erasure": [
+    "purge"
+   ]
   },
   {
    "family": "judge_model:verdict:{model_id}",
@@ -2908,7 +3374,11 @@
     ],
     "via": null,
     "not_subject": false
-   }
+   },
+   "withdraw": true,
+   "erasure": [
+    "purge"
+   ]
   },
   {
    "family": "justice:{aspect}",
@@ -2934,7 +3404,11 @@
     ],
     "via": null,
     "not_subject": false
-   }
+   },
+   "withdraw": true,
+   "erasure": [
+    "purge"
+   ]
   },
   {
    "family": "key:record",
@@ -2958,7 +3432,20 @@
     ],
     "via": null,
     "not_subject": false
-   }
+   },
+   "withdraw": [
+    [
+     "act=group",
+     false
+    ],
+    [
+     "*",
+     true
+    ]
+   ],
+   "erasure": [
+    "purge"
+   ]
   },
   {
    "family": "key:revocation",
@@ -2972,7 +3459,11 @@
    "follows": null,
    "follows_text": null,
    "blind": [],
-   "signer": null
+   "signer": null,
+   "withdraw": false,
+   "erasure": [
+    "none"
+   ]
   },
   {
    "family": "key_boundary:{scope}",
@@ -2999,7 +3490,11 @@
     ],
     "via": null,
     "not_subject": false
-   }
+   },
+   "withdraw": true,
+   "erasure": [
+    "purge"
+   ]
   },
   {
    "family": "key_grant:{axis}",
@@ -3016,7 +3511,11 @@
    "blind": [
     "body.note"
    ],
-   "signer": null
+   "signer": null,
+   "withdraw": false,
+   "erasure": [
+    "purge"
+   ]
   },
   {
    "family": "lawful_order:release",
@@ -3040,7 +3539,11 @@
     ],
     "via": null,
     "not_subject": false
-   }
+   },
+   "withdraw": true,
+   "erasure": [
+    "none"
+   ]
   },
   {
    "family": "ledger:checkpoint:{unit}:{version}",
@@ -3058,7 +3561,11 @@
    "blind": [
     "body.note"
    ],
-   "signer": null
+   "signer": null,
+   "withdraw": true,
+   "erasure": [
+    "purge"
+   ]
   },
   {
    "family": "ledger:head:{unit}:{version}",
@@ -3076,7 +3583,11 @@
    "blind": [
     "body.note"
    ],
-   "signer": null
+   "signer": null,
+   "withdraw": true,
+   "erasure": [
+    "purge"
+   ]
   },
   {
    "family": "ledger:promotion:{version}",
@@ -3094,7 +3605,11 @@
    "blind": [
     "body.note"
    ],
-   "signer": null
+   "signer": null,
+   "withdraw": true,
+   "erasure": [
+    "purge"
+   ]
   },
   {
    "family": "licensure:{authority_id}",
@@ -3112,7 +3627,11 @@
    "blind": [
     "body.note"
    ],
-   "signer": null
+   "signer": null,
+   "withdraw": false,
+   "erasure": [
+    "purge"
+   ]
   },
   {
    "family": "locality:decision:{scale}",
@@ -3138,7 +3657,11 @@
     ],
     "via": null,
     "not_subject": false
-   }
+   },
+   "withdraw": true,
+   "erasure": [
+    "purge"
+   ]
   },
   {
    "family": "location_proof:{version}",
@@ -3162,7 +3685,9 @@
     ],
     "via": null,
     "not_subject": false
-   }
+   },
+   "withdraw": true,
+   "erasure": null
   },
   {
    "family": "manifold_conformity:{cohort}",
@@ -3188,7 +3713,11 @@
     ],
     "via": null,
     "not_subject": false
-   }
+   },
+   "withdraw": true,
+   "erasure": [
+    "purge"
+   ]
   },
   {
    "family": "membership:{stage}",
@@ -3204,7 +3733,20 @@
    "blind": [
     "body.note"
    ],
-   "signer": null
+   "signer": null,
+   "withdraw": [
+    [
+     "leaf=widening|removal|keeps",
+     false
+    ],
+    [
+     "*",
+     true
+    ]
+   ],
+   "erasure": [
+    "purge"
+   ]
   },
   {
    "family": "mesh_config:{key}",
@@ -3222,7 +3764,20 @@
    "blind": [
     "body.note"
    ],
-   "signer": null
+   "signer": null,
+   "withdraw": [
+    [
+     "act=group",
+     false
+    ],
+    [
+     "*",
+     true
+    ]
+   ],
+   "erasure": [
+    "purge"
+   ]
   },
   {
    "family": "method:{approach_id}:{substrate_rung}",
@@ -3248,7 +3803,11 @@
     ],
     "via": null,
     "not_subject": false
-   }
+   },
+   "withdraw": true,
+   "erasure": [
+    "purge"
+   ]
   },
   {
    "family": "mls:leaf_vouch",
@@ -3272,7 +3831,9 @@
     ],
     "via": null,
     "not_subject": false
-   }
+   },
+   "withdraw": true,
+   "erasure": null
   },
   {
    "family": "model_3d:*",
@@ -3298,7 +3859,11 @@
     ],
     "via": null,
     "not_subject": false
-   }
+   },
+   "withdraw": true,
+   "erasure": [
+    "purge"
+   ]
   },
   {
    "family": "moderation:{allegation_type}",
@@ -3314,7 +3879,11 @@
    "follows": null,
    "follows_text": null,
    "blind": [],
-   "signer": null
+   "signer": null,
+   "withdraw": false,
+   "erasure": [
+    "none"
+   ]
   },
   {
    "family": "moderation_track_record:{community_key_id}",
@@ -3338,7 +3907,11 @@
     ],
     "via": null,
     "not_subject": false
-   }
+   },
+   "withdraw": false,
+   "erasure": [
+    "none"
+   ]
   },
   {
    "family": "multilateral_participation:{forum}:{kind}",
@@ -3364,7 +3937,11 @@
     ],
     "via": null,
     "not_subject": false
-   }
+   },
+   "withdraw": true,
+   "erasure": [
+    "purge"
+   ]
   },
   {
    "family": "need:{domain}:{kind}",
@@ -3387,7 +3964,11 @@
     ],
     "via": null,
     "not_subject": false
-   }
+   },
+   "withdraw": true,
+   "erasure": [
+    "purge"
+   ]
   },
   {
    "family": "news:*",
@@ -3413,7 +3994,11 @@
     ],
     "via": null,
     "not_subject": false
-   }
+   },
+   "withdraw": true,
+   "erasure": [
+    "purge"
+   ]
   },
   {
    "family": "non_maleficence:{aspect}",
@@ -3439,7 +4024,11 @@
     ],
     "via": null,
     "not_subject": false
-   }
+   },
+   "withdraw": true,
+   "erasure": [
+    "purge"
+   ]
   },
   {
    "family": "objection:{state}",
@@ -3457,7 +4046,11 @@
    "blind": [
     "body.note"
    ],
-   "signer": null
+   "signer": null,
+   "withdraw": true,
+   "erasure": [
+    "purge"
+   ]
   },
   {
    "family": "observation:access_assumption",
@@ -3483,7 +4076,11 @@
     ],
     "via": null,
     "not_subject": false
-   }
+   },
+   "withdraw": true,
+   "erasure": [
+    "purge"
+   ]
   },
   {
    "family": "observation:reachability",
@@ -3509,7 +4106,11 @@
     ],
     "via": null,
     "not_subject": false
-   }
+   },
+   "withdraw": true,
+   "erasure": [
+    "purge"
+   ]
   },
   {
    "family": "ownership:{relation}:{target_kind}:{version}",
@@ -3527,7 +4128,11 @@
    "blind": [
     "body.note"
    ],
-   "signer": null
+   "signer": null,
+   "withdraw": true,
+   "erasure": [
+    "purge"
+   ]
   },
   {
    "family": "partner_role:{role}",
@@ -3553,7 +4158,11 @@
     ],
     "via": null,
     "not_subject": false
-   }
+   },
+   "withdraw": true,
+   "erasure": [
+    "purge"
+   ]
   },
   {
    "family": "peer_reachability:{network}",
@@ -3580,7 +4189,11 @@
     ],
     "via": null,
     "not_subject": false
-   }
+   },
+   "withdraw": true,
+   "erasure": [
+    "purge"
+   ]
   },
   {
    "family": "preserve_request",
@@ -3596,7 +4209,11 @@
    "follows": null,
    "follows_text": null,
    "blind": [],
-   "signer": null
+   "signer": null,
+   "withdraw": true,
+   "erasure": [
+    "none"
+   ]
   },
   {
    "family": "preserve_response",
@@ -3621,7 +4238,11 @@
     ],
     "via": null,
     "not_subject": false
-   }
+   },
+   "withdraw": true,
+   "erasure": [
+    "none"
+   ]
   },
   {
    "family": "progress_measure:{method_id}",
@@ -3647,7 +4268,11 @@
     ],
     "via": null,
     "not_subject": false
-   }
+   },
+   "withdraw": true,
+   "erasure": [
+    "purge"
+   ]
   },
   {
    "family": "prohibited:{category}",
@@ -3673,7 +4298,11 @@
     ],
     "via": null,
     "not_subject": false
-   }
+   },
+   "withdraw": true,
+   "erasure": [
+    "purge"
+   ]
   },
   {
    "family": "provenance:build_manifest:{target}",
@@ -3696,7 +4325,11 @@
     ],
     "via": null,
     "not_subject": false
-   }
+   },
+   "withdraw": true,
+   "erasure": [
+    "purge"
+   ]
   },
   {
    "family": "provenance:build_manifest:{target}:locale:{lang_code}",
@@ -3722,7 +4355,11 @@
     ],
     "via": null,
     "not_subject": false
-   }
+   },
+   "withdraw": true,
+   "erasure": [
+    "purge"
+   ]
   },
   {
    "family": "provenance:skill_import:{source}",
@@ -3748,7 +4385,11 @@
     ],
     "via": null,
     "not_subject": false
-   }
+   },
+   "withdraw": true,
+   "erasure": [
+    "purge"
+   ]
   },
   {
    "family": "provenance:slsa:{level}",
@@ -3774,7 +4415,11 @@
     ],
     "via": null,
     "not_subject": false
-   }
+   },
+   "withdraw": true,
+   "erasure": [
+    "purge"
+   ]
   },
   {
    "family": "quarantine:{state}",
@@ -3801,7 +4446,11 @@
     ],
     "via": "slash",
     "not_subject": false
-   }
+   },
+   "withdraw": false,
+   "erasure": [
+    "purge"
+   ]
   },
   {
    "family": "ratchet:flag:coordinated_voting_cluster",
@@ -3827,7 +4476,11 @@
     ],
     "via": null,
     "not_subject": false
-   }
+   },
+   "withdraw": true,
+   "erasure": [
+    "purge"
+   ]
   },
   {
    "family": "ratchet:flag:counter_rii:{layer}",
@@ -3853,7 +4506,11 @@
     ],
     "via": null,
     "not_subject": false
-   }
+   },
+   "withdraw": true,
+   "erasure": [
+    "purge"
+   ]
   },
   {
    "family": "ratchet:flag:density_anomaly",
@@ -3879,7 +4536,11 @@
     ],
     "via": null,
     "not_subject": false
-   }
+   },
+   "withdraw": true,
+   "erasure": [
+    "purge"
+   ]
   },
   {
    "family": "ratchet:flag:expertise_attestation_anomaly",
@@ -3905,7 +4566,11 @@
     ],
     "via": null,
     "not_subject": false
-   }
+   },
+   "withdraw": true,
+   "erasure": [
+    "purge"
+   ]
   },
   {
    "family": "ratchet:flag:harassment_pattern",
@@ -3931,7 +4596,11 @@
     ],
     "via": null,
     "not_subject": false
-   }
+   },
+   "withdraw": true,
+   "erasure": [
+    "purge"
+   ]
   },
   {
    "family": "ratchet:flag:out_of_distribution_voting",
@@ -3957,7 +4626,11 @@
     ],
     "via": null,
     "not_subject": false
-   }
+   },
+   "withdraw": true,
+   "erasure": [
+    "purge"
+   ]
   },
   {
    "family": "reconsideration:{grounds}",
@@ -3975,7 +4648,11 @@
    "blind": [
     "body.note"
    ],
-   "signer": null
+   "signer": null,
+   "withdraw": true,
+   "erasure": [
+    "purge"
+   ]
   },
   {
    "family": "regard:{subject_kind}",
@@ -4001,7 +4678,9 @@
     ],
     "via": null,
     "not_subject": false
-   }
+   },
+   "withdraw": true,
+   "erasure": null
   },
   {
    "family": "regime:{artifact}:{version}",
@@ -4027,7 +4706,11 @@
     ],
     "via": null,
     "not_subject": false
-   }
+   },
+   "withdraw": true,
+   "erasure": [
+    "purge"
+   ]
   },
   {
    "family": "rendezvous:route",
@@ -4050,7 +4733,11 @@
     ],
     "via": null,
     "not_subject": false
-   }
+   },
+   "withdraw": true,
+   "erasure": [
+    "purge"
+   ]
   },
   {
    "family": "retirement:{state}",
@@ -4066,7 +4753,20 @@
    "follows": null,
    "follows_text": null,
    "blind": [],
-   "signer": null
+   "signer": null,
+   "withdraw": [
+    [
+     "leaf=custodian_minted",
+     false
+    ],
+    [
+     "*",
+     true
+    ]
+   ],
+   "erasure": [
+    "none"
+   ]
   },
   {
    "family": "revocation:{entity_type}:{reason}",
@@ -4082,7 +4782,11 @@
    "follows": null,
    "follows_text": null,
    "blind": [],
-   "signer": null
+   "signer": null,
+   "withdraw": false,
+   "erasure": [
+    "none"
+   ]
   },
   {
    "family": "rollback_detected:{revision_field}",
@@ -4108,7 +4812,11 @@
     ],
     "via": null,
     "not_subject": false
-   }
+   },
+   "withdraw": true,
+   "erasure": [
+    "purge"
+   ]
   },
   {
    "family": "seed_holder_voting_alignment:{cell}",
@@ -4134,7 +4842,11 @@
     ],
     "via": null,
     "not_subject": false
-   }
+   },
+   "withdraw": true,
+   "erasure": [
+    "purge"
+   ]
   },
   {
    "family": "self:delegates_to",
@@ -4160,7 +4872,20 @@
     ],
     "via": null,
     "not_subject": false
-   }
+   },
+   "withdraw": [
+    [
+     "act=group",
+     false
+    ],
+    [
+     "*",
+     true
+    ]
+   ],
+   "erasure": [
+    "purge"
+   ]
   },
   {
    "family": "self:delegates_to:agent_occurrence",
@@ -4186,7 +4911,11 @@
     ],
     "via": null,
     "not_subject": false
-   }
+   },
+   "withdraw": true,
+   "erasure": [
+    "purge"
+   ]
   },
   {
    "family": "session:{kind}",
@@ -4212,7 +4941,11 @@
     ],
     "via": null,
     "not_subject": false
-   }
+   },
+   "withdraw": true,
+   "erasure": [
+    "purge"
+   ]
   },
   {
    "family": "settlement:*",
@@ -4238,7 +4971,11 @@
     ],
     "via": null,
     "not_subject": false
-   }
+   },
+   "withdraw": true,
+   "erasure": [
+    "purge"
+   ]
   },
   {
    "family": "slashing:{outcome}",
@@ -4263,7 +5000,11 @@
     ],
     "via": "slash",
     "not_subject": false
-   }
+   },
+   "withdraw": false,
+   "erasure": [
+    "none"
+   ]
   },
   {
    "family": "stream:head",
@@ -4289,7 +5030,9 @@
     ],
     "via": null,
     "not_subject": false
-   }
+   },
+   "withdraw": true,
+   "erasure": null
   },
   {
    "family": "system:*",
@@ -4307,7 +5050,11 @@
    "blind": [
     "body.note"
    ],
-   "signer": null
+   "signer": null,
+   "withdraw": true,
+   "erasure": [
+    "purge"
+   ]
   },
   {
    "family": "takedown_notice:{basis}",
@@ -4334,7 +5081,11 @@
     ],
     "via": "takedown",
     "not_subject": false
-   }
+   },
+   "withdraw": false,
+   "erasure": [
+    "purge"
+   ]
   },
   {
    "family": "testimonial_witness:{kind}",
@@ -4357,7 +5108,11 @@
     ],
     "via": null,
     "not_subject": false
-   }
+   },
+   "withdraw": true,
+   "erasure": [
+    "purge"
+   ]
   },
   {
    "family": "topical_relation:{kind}",
@@ -4383,7 +5138,11 @@
     ],
     "via": null,
     "not_subject": false
-   }
+   },
+   "withdraw": true,
+   "erasure": [
+    "purge"
+   ]
   },
   {
    "family": "trace:{form}:{version}",
@@ -4409,7 +5168,12 @@
     ],
     "via": null,
     "not_subject": false
-   }
+   },
+   "withdraw": false,
+   "erasure": [
+    "dsar",
+    "purge"
+   ]
   },
   {
    "family": "trace_summary:{kind}",
@@ -4435,7 +5199,11 @@
     ],
     "via": null,
     "not_subject": false
-   }
+   },
+   "withdraw": true,
+   "erasure": [
+    "purge"
+   ]
   },
   {
    "family": "transport:canonical_rebind",
@@ -4453,7 +5221,11 @@
    "blind": [
     "body.note"
    ],
-   "signer": null
+   "signer": null,
+   "withdraw": false,
+   "erasure": [
+    "purge"
+   ]
   },
   {
    "family": "transport:{kind}",
@@ -4480,7 +5252,11 @@
     ],
     "via": null,
     "not_subject": false
-   }
+   },
+   "withdraw": true,
+   "erasure": [
+    "purge"
+   ]
   },
   {
    "family": "trust:{job}:{version}",
@@ -4498,7 +5274,20 @@
    "blind": [
     "body.note"
    ],
-   "signer": null
+   "signer": null,
+   "withdraw": [
+    [
+     "act=group",
+     false
+    ],
+    [
+     "*",
+     true
+    ]
+   ],
+   "erasure": [
+    "purge"
+   ]
   },
   {
    "family": "truth_grounding:{subject}",
@@ -4524,7 +5313,11 @@
     ],
     "via": null,
     "not_subject": false
-   }
+   },
+   "withdraw": true,
+   "erasure": [
+    "purge"
+   ]
   },
   {
    "family": "video:*",
@@ -4550,7 +5343,11 @@
     ],
     "via": null,
     "not_subject": false
-   }
+   },
+   "withdraw": true,
+   "erasure": [
+    "purge"
+   ]
   },
   {
    "family": "vote:{contribution_id}",
@@ -4576,7 +5373,11 @@
     ],
     "via": null,
     "not_subject": false
-   }
+   },
+   "withdraw": true,
+   "erasure": [
+    "purge"
+   ]
   },
   {
    "family": "wa_adjudication:{state}",
@@ -4594,7 +5395,20 @@
    "blind": [
     "body.note"
    ],
-   "signer": null
+   "signer": null,
+   "withdraw": [
+    [
+     "leaf=abandonment|seizure|successor",
+     false
+    ],
+    [
+     "*",
+     true
+    ]
+   ],
+   "erasure": [
+    "purge"
+   ]
   },
   {
    "family": "watchlist:{id}",
@@ -4622,7 +5436,11 @@
     ],
     "via": null,
     "not_subject": false
-   }
+   },
+   "withdraw": true,
+   "erasure": [
+    "purge"
+   ]
   },
   {
    "family": "weighted_aggregate:{contribution_id}",
@@ -4648,7 +5466,11 @@
     ],
     "via": null,
     "not_subject": false
-   }
+   },
+   "withdraw": true,
+   "erasure": [
+    "purge"
+   ]
   },
   {
    "family": "window:{state}",
@@ -4673,7 +5495,9 @@
     ],
     "via": null,
     "not_subject": false
-   }
+   },
+   "withdraw": false,
+   "erasure": null
   },
   {
    "family": "witness_diversity:{contribution_id}",
@@ -4699,7 +5523,11 @@
     ],
     "via": null,
     "not_subject": false
-   }
+   },
+   "withdraw": true,
+   "erasure": [
+    "purge"
+   ]
   }
  ]
 }

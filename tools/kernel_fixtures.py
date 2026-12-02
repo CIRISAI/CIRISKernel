@@ -56,6 +56,13 @@ Sources (all under models/):
     blob      causal_kernel/check_blob.py: no byte of a blob moves without a receipt at its source (CC 3.1.3.3, CC 5.3.2; kernel
               0.6.6): the offer's and the receive's gates over file rows and custody:ack:v1 rows, and the receipt's
               own held reading. tests/blob.rs replays it through blob::may_offer, blob::may_receive and blob::held_here.
+    revoke_all causal_kernel/check_revoke_all.py: a key's revocation with no revoked_after is revoke-all, several revocations
+              bound at the least (kernel 0.6.10). tests/revoke_all.rs replays it through key_end.
+    kept      causal_kernel/check_kept.py: the family model's kept cell (subject_may_withdraw) and the signer's kept copy (kernel
+              0.6.10). tests/kept.rs replays it through withdraws::kept, read_cell and keeps_copy.
+    erasure   causal_kernel/check_erasure.py: may a row be erased: the family model's erasure route, a withdrawal, a takedown
+              (bytes only), a steward purge, the legal-hold freeze (kernel 0.6.10). tests/erasure.rs replays it through
+              erasure::may_erase; a steward purge's count is root.json's `purge`, replayed by tests/root.rs.
     route_row causal_kernel/route_row.py: the route row in force for a node key (CC 3.3.6.2, CC 5.3.4): its case
               table, and (route_row_worlds) every history of up to three rows check_route_row.py builds.
               tests/route.rs replays both through route::in_force.
@@ -1294,6 +1301,12 @@ def main():
     dump("blind.json", BLC.fixture(), out)
     import check_blob as BBC
     dump("blob.json", BBC.fixture(), out)
+    import check_revoke_all as RAC
+    dump("revoke_all.json", RAC.fixture(), out)
+    import check_kept as KPC
+    dump("kept.json", KPC.fixture(), out)
+    import check_erasure as ERC
+    dump("erasure.json", ERC.fixture(), out)
     import check_route_row as RRC
     import route_row as RRM
     dump("route_row.json", RRM.fixture(), out)

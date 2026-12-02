@@ -47,6 +47,9 @@ def receive(name, files, custody, want, row=None, holding=("alice",), lk=RCV, w=
 
 
 THEIRS = cust("c2", holder="alice")
+# a statement that is no file of that blob (its own digest is another): its `redacted_claim_keys` holds the blob's digest
+# (CC C18), so it is the naming row. The caller presents it as a file row of the gate (`FileRow`)
+STMT = dict(file_row("s1", "d9", signer="alice"), redacted_claim_keys=["d1"])
 CASES = [
     # the offer
     offer("offer: a held own receipt, the file standing, the bytes held", [F], [HAVE], "go"),
@@ -89,6 +92,10 @@ CASES = [
           lk=link(attributed="bob", size=BIG, shaping="shaped_only")),
     offer("offer: a stranger link is not in the audience", [ROOMF], [cust("c1", scope="community", room="r1")],
           "not_audience", lk=link(attributed=None, size=BIG), w=W(roster=R1)),
+    # a statement whose redacted_claim_keys holds the digest names it (CC C18)
+    offer("offer: a statement naming the digest in redacted_claim_keys is the naming row", [STMT], [HAVE], "go"),
+    offer("offer: a statement names only the digests it holds", [STMT], [HAVE], "no_file_row", digest="d2"),
+    receive("receive: a statement naming the digest in redacted_claim_keys is the naming row", [STMT], [THEIRS], "go"),
     # the 16 KiB boundary, both sides
     offer("offer: a file of 16,384 bytes has no blob", [F], [HAVE], "bytes_in_row", lk=link(attributed="bob", size=16384)),
     offer("offer: a file of 16,385 bytes proceeds", [F], [HAVE], "go", lk=link(attributed="bob", size=16385)),
@@ -165,6 +172,7 @@ PLANTS = [
     ("node_key_in_room", "offer: a private room, a receipt under the node key"),
     ("small_file_blob", "offer: a file of 16,384 bytes has no blob"),
     ("receive_wait", "receive: the sender has no receipt, a refusal not a wait"),
+    ("redacted_unread", "offer: a statement naming the digest in redacted_claim_keys is the naming row"),
 ]
 
 

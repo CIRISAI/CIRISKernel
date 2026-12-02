@@ -462,6 +462,28 @@ def check_occurrence():
     return problems
 
 
+# an in-room owner binding (0.6.10; persist K21; CC 3.1.3.2: a node's room key "is a key owned in the room by a member's
+# room key, through the in-room owner-binding", and is "neither a voice nor a member"; CC 3.2 "The owner of a room key": the
+# owner signs the binding under its room key). The binding names the key it owns, which is no member of the room: the owned
+# key is within its audience (never held to named_within), and only that key. r1's members are a, b, c; n is a node room key
+OWNED_CASES = [
+    ("in_room_binding_owns_a_non_member", "an in-room owner binding signed by a (the owner's room key) names the node room "
+     "key n it owns, which is no member of r1: n is within its audience, so it is placed, the roster and n",
+     [dict(row("o", OWN, "community", room="r1", named=["n"]), owned_key="n")], {"o": P("targeted_room", ROOM + ["n"])}),
+    ("in_room_binding_names_no_other_outsider", "the same binding naming another outsider z beside the key it owns: z is "
+     "held to named_within, and the row is refused",
+     [dict(row("o", OWN, "community", room="r1", named=["n", "z"]), owned_key="n")],
+     {"o": REF("named_outside_audience")}),
+    ("owned_key_only_for_an_owner_binding", "a chat row that presents an owned key is no binding: n is held to named_within, "
+     "and the row is refused",
+     [dict(row("m", "chat:general", "community", room="r1", named=["n"]), owned_key="n")],
+     {"m": REF("named_outside_audience")}),
+    ("owner_binding_no_owned_key_presented", "an owner binding that presents no owned key is read as before: n is held to "
+     "named_within, and the row is refused",
+     [row("o", OWN, "community", room="r1", named=["n"])], {"o": REF("named_outside_audience")}),
+]
+
+
 # the producer written as its person (0.5.4, ruled 2026-11-30): a row naming the person its signer counts as names
 # its producer, outside the named-party check. At m's head r1's members are b and c only (a is not one)
 PRODUCER_CASES = [
@@ -593,7 +615,10 @@ PLANTS = [(("undecided_defaulted",), "undecided"), (("pinned_unread",), "pinned_
           (("key_records_widest",), "key_records"), (("key_records_first_room",), "key_records"),
           (("bundle_cite_unread",), "bundle_seat_binding_at_self"),
           (("bundle_cite_after_cell",), "bundle_cite_ahead_of_cell"),
-          (("bundle_kept",), "bundle")]
+          (("bundle_kept",), "bundle"),
+          (("owned_unread",), "in_room_binding_owns_a_non_member"),
+          (("owned_any_row",), "owned_key_only_for_an_owner_binding"),
+          (("owned_all_named",), "in_room_binding_names_no_other_outsider")]
 
 
 def generated():
@@ -896,7 +921,7 @@ def cases_now():
     roster_seats = AU.FAMILIES.get(ROSTER_SEAT_FAMILY, {}).get("undecided") is None and ROSTER_SEAT_FAMILY in AU.FAMILIES
     follows = "custody:{kind}" in AU.FOLLOWS
     return CASES + (REGARD_CASES if REGARD in AU.FAMILIES else []) + (ROSTER_SEAT_CASES if roster_seats else []) \
-        + (FOLLOWS_CASES if follows else []) + KEY_CASES + BUNDLE_CASES + PRODUCER_CASES
+        + (FOLLOWS_CASES if follows else []) + KEY_CASES + BUNDLE_CASES + PRODUCER_CASES + OWNED_CASES
 
 
 def check_cases():

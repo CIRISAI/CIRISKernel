@@ -522,7 +522,7 @@ plant "the members at a head leave out the head"        src/seat.rs 'hs.iter().a
 plant "a window's counted scope read as moderate"       src/window.rs 'cache.insert("all".into(), persons(sets[0].clone(), &agents));' 'cache.insert("all".into(), persons(sets[1].clone(), &agents));'
 plant "the trust walk's index skips a key's own edges" src/trust.rs 'let lo = by_src.partition_point(|&x| edges[x].src < *k);' 'let lo = by_src.partition_point(|&x| edges[x].src <= *k);'
 plant "reach walks one layer too many"                  src/derived.rs '    for _ in 0..depth {' '    for _ in 0..=depth {'
-plant "a key's end read from any key"                   src/key_end.rs 'let ended = |k: &R::Key| rev.get(k).is_some_and(|a| now >= *a) || !open.contains(k);' 'let ended = |k: &R::Key| rev.get(k).is_some_and(|a| now >= *a) || open.is_empty();'
+plant "a key's end read from any key"                   src/key_end.rs 'let ended = |k: &R::Key| revoke_all.contains(k) || rev.get(k).is_some_and(|a| now >= *a) || !open.contains(k);' 'let ended = |k: &R::Key| revoke_all.contains(k) || rev.get(k).is_some_and(|a| now >= *a) || open.is_empty();'
 plant "retained marks no past below a row"              src/key_end.rs 'todo.push(p);' ''
 plant "a view reads another act's receipts"             src/head.rs 'let lo = v.partition_point(|(o, _)| o < a);' 'let lo = v.partition_point(|(o, _)| o <= a);'
 plant "a view's member set read as its complement"      src/head.rs 'Members::Set(m) => m.contains(k),' 'Members::Set(m) => !m.contains(k),'
@@ -1030,7 +1030,7 @@ plant "the fold default reads the instant before the past" src/derived.rs '.filt
 plant "the fold default: a row beats only its own past, not what its past beat" src/derived.rs '            st.extend(inherited);' '            let _ = inherited;'
 plant "the fold default: the earliest instant wins among the concurrent" src/derived.rs '&& c.g.concurrent(x, y) && ikey(y) > ikey(x)' '&& c.g.concurrent(x, y) && ikey(y) < ikey(x)'
 plant "the fold default: an instant tie to the highest id" src/derived.rs '        (at(r), core::cmp::Reverse(r.id()))' '        (at(r), core::cmp::Reverse(core::cmp::Reverse(r.id())))'
-plant "key_end: an ended key's vote counted because a live row cites it (ended_vote_retained_by_cite)" src/key_end.rs '        before(c, i, e, ra)' '        (before(c, i, e, ra) || c.cs().iter().any(|&x| c.g.in_past(i, x) && c.g.row(x).signer() != k))'
+plant "key_end: an ended key's vote counted because a live row cites it (ended_vote_retained_by_cite)" src/key_end.rs '&& (before(c, i, e, ra)' '&& (before(c, i, e, ra) || c.cs().iter().any(|&x| c.g.in_past(i, x) && c.g.row(x).signer() != k)'
 plant "key_end: the bytes of a counted row of an ended key kept (no stub reading)" src/key_end.rs '|| (stubs && r.statement().is_some() && counts(c, i))' '|| (r.statement().is_some() && counts(c, i))'
 plant "seat: the key view not read at the voices step (key_view_unread)" src/seat.rs 'let Some(kv) = spec.key_view() else { return voices(r, p) };' 'let Some(kv) = spec.key_view().filter(|_| false) else { return voices(r, p) };'
 plant "seat: only the counted row's signer read by the key view (cosigner_key_unchecked)" src/seat.rs '.filter(|k| kv.counts(r.id(), k))' '.filter(|k| k != r.signer() || kv.counts(r.id(), k))'
@@ -1372,12 +1372,12 @@ plant "a conferral naming no under stands on nothing" src/seat.rs '} else if let
 plant "live holders read no revocation" src/seat.rs '    let mut hs = Seats::new(c, law, spec, None).holders(s, o, None);
     hs.retain(|k| !crate::key_end::revoked_at(c, k, None));' '    let mut hs = Seats::new(c, law, spec, None).holders(s, o, None);
     hs.retain(|_| true);'
-plant "a key record in force past its own key revocation" src/key_end.rs ' && revoked_from(c, x.key).is_none_or(|a| now < a)' ''
+plant "a key record in force past its own key revocation" src/key_end.rs ' && !revoked_by(c, x.key, now)' ''
 plant "the greatest end read as the least" src/key_end.rs 'best = Some(best.map_or(u, |b| b.max(u)));' 'best = Some(best.map_or(u, |b| b.min(u)));'
 # who may withdraw a row (0.6; check_withdraws.py): the one reading
 plant "withdraws: a stranger's withdrawal is admitted"   src/withdraws.rs 'if (who.same_author)(target.signer(), s) {' 'if true {'
 plant "withdraws: a cosigned row is withdrawn by a lone key" src/withdraws.rs '    if target.cosigned() {' '    if false {'
-plant "withdraws: the kept list bars nothing"            src/withdraws.rs 'let kept = (who.kept)(target.id());' 'let kept = false;'
+plant "withdraws: the kept list bars nothing"            src/withdraws.rs 'let kept = (who.kept)(target.id()) || target.family().is_some_and(|f| self::kept(f, target.selectors()));' 'let kept = false;'
 plant "withdraws: a proxy while two bindings compete"    src/withdraws.rs '.filter(|n| !(who.competing)(*n))' '.filter(|_| true)'
 plant "withdraws: a delegation outside the past counts"  src/withdraws.rs '            Ok(b) => b,' '            Ok(_) => true,'
 plant "withdraws: a past that cannot tell reads as none" src/withdraws.rs 'note_wait(&mut wait, i);' 'let _ = i;'
@@ -1586,6 +1586,20 @@ plant "mls: delta reports no removal" src/mls.rs 'removes: a.difference(&b).clon
 plant "config: an owner's row naming no owner-binding as its head counts" src/config.rs '    !bound.is_empty() && !head.iter().any(|h| bound.contains(h))' '    !bound.is_empty() && !head.iter().any(|h| bound.contains(h)) && false'
 plant "config: a withdrawal is read for a head" src/config.rs '            ends(r) || slot_key(r).is_none() || !names_no_head(r, &subjects(r), head(r), &binding)' '            slot_key(r).is_none() || !names_no_head(r, &subjects(r), head(r), &binding)'
 plant "config: an owner's row naming only another row than its bindings is read as headed" src/config.rs '    !bound.is_empty() && !head.iter().any(|h| bound.contains(h))' '    !bound.is_empty() && head.is_empty()'
+# 0.6.10: revoke-all, the naming row of a blob, an in-room owner binding, the kept table and copy, erasure (tests/revoke_all.rs, blob.rs, audience.rs, kept.rs, erasure.rs, root.rs)
+plant "revoke-all: an absent revoked_after revokes nothing" src/key_end.rs 'r.revocation().is_some_and(|(rk, a)| rk == k && a.is_none_or(|a| now >= a))' 'r.revocation().is_some_and(|(rk, a)| rk == k && a.is_some_and(|a| now >= a))'
+plant "revoke-all: a revoke-all end keeps the rows it signed" src/key_end.rs '        Reach::All => false,' '        Reach::All => true,'
+plant "blob: the naming row is the own digest only" src/blob.rs '.filter(|f| f.names_digest(digest))' '.filter(|f| f.digest() == digest)'
+plant "audience: the key an owner binding owns is held to the named-within check" src/audience.rs 'k != signer && producer.as_ref() != Some(k) && owned != Some(k);' 'k != signer && producer.as_ref() != Some(k);'
+plant "withdraws: the family model's kept cell is not read" src/withdraws.rs '|| target.family().is_some_and(|f| self::kept(f, target.selectors()));' '|| false;'
+plant "withdraws: a gap in the cell is not kept" src/withdraws.rs 'WithdrawCell::Barred | WithdrawCell::Undecided => true,' 'WithdrawCell::Barred => true, WithdrawCell::Undecided => false,'
+plant "withdraws: a per-selector cell with no selector is not kept" src/withdraws.rs 'if selectors.is_empty() {' 'if false {'
+plant "withdraws: the signer's person keeps no copy" src/withdraws.rs '    (who.same_author)(row.signer(), node)' '    row.signer() == node'
+plant "erasure: a takedown reaches the statement plane" src/erasure.rs '            if plane != Plane::Bytes {' '            if false {'
+plant "erasure: a held record is erased" src/erasure.rs '    if held {' '    if false {'
+plant "erasure: a route none erases" src/erasure.rs '        Route::Nothing => return Erase::Refuse(Reason::RouteNone),' '        Route::Nothing => false,'
+plant "erasure: a gap route erases" src/erasure.rs '        Route::Undecided => return Erase::Refuse(Reason::RouteUndecided),' '        Route::Undecided => false,'
+plant "erasure: a steward purge naming a bundle not in force counts" src/erasure.rs '    if !hs.contains(head) {' '    if false {'
 
 if [ "$n" -eq 1 ]; then
   echo "ciris-kernel plants: $caught of $total caught"

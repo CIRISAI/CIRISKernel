@@ -10,6 +10,11 @@ Writes, from the parent's file:
     crates/ciris-kernel/src/signers_table.rs   the signer-rule column as Rust constants (`signers::SIGNER_RULE`),
                                                read by `signers::may_sign`; a cell that is not one of the words the
                                                kernel reads is undecided and fails closed
+    crates/ciris-kernel/src/kept_table.rs      the `subject_may_withdraw` column (`withdraws::KEPT`), read by
+                                               `withdraws::kept`: a bool, or a per-selector dict; a gap is kept
+    crates/ciris-kernel/src/erasure_table.rs   the `erasure_route` column (`erasure::ERASURE_ROUTE`), read by
+                                               `erasure::may_erase`: the routes the cell names (purge, dsar, none);
+                                               a gap is undecided. Legal hold is no route (CC 2.7.10)
 
 For each family the placement cell gives one of:
     allowed     the placements a row of the family may take: the default (rule `default`: any of
@@ -43,6 +48,8 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DATA = os.path.join(ROOT, "data", "family_placement.json")
 RUST = os.path.join(ROOT, "crates", "ciris-kernel", "src", "audience_table.rs")
 SIGNERS = os.path.join(ROOT, "crates", "ciris-kernel", "src", "signers_table.rs")
+KEPT = os.path.join(ROOT, "crates", "ciris-kernel", "src", "kept_table.rs")
+ERASURE = os.path.join(ROOT, "crates", "ciris-kernel", "src", "erasure_table.rs")
 PLACEMENTS = ("self_collective", "targeted_family", "targeted_room", "commons", "addressed")
 RUST_NAME = {"self_collective": "SelfCollective", "targeted_family": "TargetedFamily",
              "targeted_room": "TargetedRoom", "commons": "Commons", "addressed": "Addressed"}
@@ -167,6 +174,11 @@ def cited_class(row):
     v = c.get("value") if isinstance(c, dict) else c
     if not isinstance(v, dict):
         return None
+    # CC 3.3.1: a `consent:scope:{kind}` row "is descriptive — no fold reads it and it confers nothing", so a duty never
+    # cites it as its permission. The model's cell for it is wrong at v1.0-rc23-pre11 (CC, 2026-12-01: fixed in the next
+    # tag); this exclusion goes when the kernel re-pins past it.
+    if row.get("family") == "consent:scope:{kind}":
+        return None
     return "permission" if "permission" in str(v.get("relation", "")).split("|") else None
 
 
@@ -224,6 +236,41 @@ def signer_of(row):
     return {"who": words, "via": arg, "not_subject": "not_subject" in conds}
 
 
+def withdraw_of(row):
+    """The `subject_may_withdraw` cell (CC 2.4.1.1): True or False (the value), or a per-selector dict as a list of
+    [selector, bool] arms in the model's order (`value` a dict), or None where the cell is a gap, missing, or holds
+    anything else. A quote-sourced cell's `derived` per-selector dict is not read: its `value` is."""
+    c = row.get("subject_may_withdraw")
+    v = c.get("value") if isinstance(c, dict) else c
+    if isinstance(v, bool):
+        return v
+    if isinstance(v, dict) and v and all(isinstance(k, str) and isinstance(b, bool) for k, b in v.items()):
+        return [[k, b] for k, b in v.items()]
+    return None
+
+
+ROUTE_WORDS = ("purge", "dsar", "none")
+
+
+def erasure_of(row):
+    """The `erasure_route` cell (CC 4.5.3) as the sorted routes it names, from the leading word of its value (or of each
+    item of a list value): a subset of ["dsar", "none", "purge"], or None where the value is a gap, missing, or any
+    item leads with another word. `none` stands alone. `legal_hold` in a value's text is no route: it is a freeze the
+    routes read (CC 2.7.10)."""
+    c = row.get("erasure_route")
+    v = c.get("value") if isinstance(c, dict) else None
+    items = v if isinstance(v, list) else [v] if isinstance(v, str) else []
+    words = set()
+    for it in items:
+        m = re.match(r"(purge|dsar|none)\b", it.strip()) if isinstance(it, str) else None
+        if not m:
+            return None
+        words.add(m.group(1))
+    if not words or ("none" in words and len(words) > 1):
+        return None
+    return sorted(words)
+
+
 def placement_of(row):
     """(allowed placements, None) or (None, why it is undecided)."""
     p = row["placement"]
@@ -247,7 +294,8 @@ def derive(path):
                      "cited_as": cited_class(row),
                      "follows": follows_of(row) if allowed is not None else None,
                      "follows_text": row["placement"].get("follows") if allowed is not None else None,
-                     "blind": blind_of(row), "signer": signer_of(row)})
+                     "blind": blind_of(row), "signer": signer_of(row),
+                     "withdraw": withdraw_of(row), "erasure": erasure_of(row)})
     fams.sort(key=lambda f: f["family"])
     tied = ties([f["family"] for f in fams])
     if tied:
@@ -364,6 +412,56 @@ def rust_signers(table):
     return "\n".join(out) + "\n"
 
 
+def rust_kept(table):
+    """kept_table.rs: the `subject_may_withdraw` column, `withdraws::KEPT` (a child module of `withdraws`)."""
+    s = table["_source"]
+    out = ["// @generated by tools/family_placement.py from the Constitution's manifests/family_model.json",
+           "// (branch %s, commit %s, sha256 %s%s). Do not edit: re-pin with that script."
+           % (s["branch"], s["commit"], s["sha256"], ", provisional" if s.get("provisional") else ""),
+           "",
+           "use super::WithdrawCell;",
+           "",
+           "/// Every family of the family model with its `subject_may_withdraw` cell (CC 2.4.1.1): whether a named party's",
+           "/// withdrawal reaches a row of the family (`May`), never does (`Barred`: the kept list), does by selector, or is",
+           "/// undecided (a gap): [`super::kept`] reads it, and a gap is kept. Sorted by family pattern.",
+           "pub const KEPT: &[(&str, WithdrawCell)] = &["]
+    for f in table["families"]:
+        w = f.get("withdraw")
+        if w is None:
+            cell = "WithdrawCell::Undecided"
+        elif isinstance(w, bool):
+            cell = "WithdrawCell::May" if w else "WithdrawCell::Barred"
+        else:
+            cell = "WithdrawCell::PerSelector(&[%s])" % ", ".join("(%s, %s)" % (json.dumps(k), "true" if b else "false")
+                                                                 for k, b in w)
+        out.append("    (%s, %s)," % (json.dumps(f["family"]), cell))
+    out.append("];")
+    return "\n".join(out) + "\n"
+
+
+ROUTE_VARIANT = {("purge",): "Purge", ("dsar",): "Dsar", ("dsar", "purge"): "Both", ("none",): "Nothing"}
+
+
+def rust_erasure(table):
+    """erasure_table.rs: the `erasure_route` column, `erasure::ERASURE_ROUTE` (a child module of `erasure`)."""
+    s = table["_source"]
+    out = ["// @generated by tools/family_placement.py from the Constitution's manifests/family_model.json",
+           "// (branch %s, commit %s, sha256 %s%s). Do not edit: re-pin with that script."
+           % (s["branch"], s["commit"], s["sha256"], ", provisional" if s.get("provisional") else ""),
+           "",
+           "use super::Route;",
+           "",
+           "/// Every family of the family model with its `erasure_route` cell (CC 4.5.3): the routes by which a row of the",
+           "/// family is erased, or undecided (a gap, or a value outside the vocabulary). Legal hold is no route. Sorted by",
+           "/// family pattern.",
+           "pub const ERASURE_ROUTE: &[(&str, Route)] = &["]
+    for f in table["families"]:
+        e = f.get("erasure")
+        out.append("    (%s, Route::%s)," % (json.dumps(f["family"]), ROUTE_VARIANT[tuple(e)] if e else "Undecided"))
+    out.append("];")
+    return "\n".join(out) + "\n"
+
+
 def main():
     if "--check" in sys.argv:
         # the Rust constant is the vendored table's; with a source path given, the table is that file's too
@@ -371,6 +469,9 @@ def main():
         bad = [] if open(RUST).read() == rust(table) else [RUST]
         if not os.path.exists(SIGNERS) or open(SIGNERS).read() != rust_signers(table):
             bad.append(SIGNERS)
+        for p, fn in ((KEPT, rust_kept), (ERASURE, rust_erasure)):
+            if not os.path.exists(p) or open(p).read() != fn(table):
+                bad.append(p)
         if any(not a.startswith("--") and a not in {opt(sys.argv, "--branch"), opt(sys.argv, "--commit")}
                for a in sys.argv[1:]):
             fresh = derive(source_path(sys.argv))
@@ -391,6 +492,8 @@ def main():
     open(DATA, "w", newline="\n").write(text)
     open(RUST, "w", newline="\n").write(rs)
     open(SIGNERS, "w", newline="\n").write(rust_signers(table))
+    open(KEPT, "w", newline="\n").write(rust_kept(table))
+    open(ERASURE, "w", newline="\n").write(rust_erasure(table))
     s = table["_source"]
     print("family_placement: %d families (%d on the default, %d pinned by the table, %d undecided) from %s at %s, "
           "sha256 %s" % (s["families"], s["on_the_default"], s["pinned_by_the_table"], s["undecided"], s["branch"],

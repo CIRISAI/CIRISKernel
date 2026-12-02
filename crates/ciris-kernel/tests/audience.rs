@@ -36,6 +36,8 @@ struct ARow {
     bundle_cited: bool,
     // on an owner binding: its author, the owner
     binding_owner: Option<String>,
+    // on an owner binding: the key it owns
+    owned: Option<String>,
 }
 
 impl AudienceRow for ARow {
@@ -104,6 +106,9 @@ impl AudienceRow for ARow {
     fn binding_owner(&self) -> Option<&String> {
         self.binding_owner.as_ref()
     }
+    fn owned_key(&self) -> Option<&String> {
+        self.owned.as_ref()
+    }
 }
 
 fn arow(j: &J) -> ARow {
@@ -136,6 +141,7 @@ fn arow(j: &J) -> ARow {
         }),
         bundle_cited: j.get("bundle_cited").is_some_and(|v| v.b()),
         binding_owner: j.get("binding_owner").and_then(|v| v.opt_s()),
+        owned: j.get("owned_key").and_then(|v| v.opt_s()),
     }
 }
 
@@ -214,6 +220,7 @@ fn every_family_in_every_scope() {
             key_room: None,
             bundle_cited: false,
             binding_owner: None,
+            owned: None,
         };
         n += 1;
         // the generated rows: no member changes, so the members at a row's head are the roster
@@ -428,6 +435,7 @@ fn history_on_join_words() {
             key_room: None,
             bundle_cited: false,
             binding_owner: None,
+            owned: None,
         };
         let hi = |_: &String| rec.as_deref().and_then(History::from_word);
         let got = history_of(&r, &Joins { history: &hi, at_head: &|_, _| Ok(BTreeSet::new()) });
@@ -584,6 +592,7 @@ fn undecided_path() {
             key_room: None,
             bundle_cited: false,
             binding_owner: None,
+            owned: None,
         };
         let got = enc(&place_in(table, &r, &ro, &pe, &joins));
         n += 1;
@@ -687,6 +696,7 @@ fn a_missing_head_waits() {
         key_room: None,
         bundle_cited: false,
         binding_owner: None,
+        owned: None,
     };
     let ro = |_: &String| -> BTreeSet<String> { ["a".to_string(), "b".to_string()].into() };
     let vo = |k: &String| Some(k.clone());

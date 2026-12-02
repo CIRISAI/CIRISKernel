@@ -1,5 +1,19 @@
 # Changelog — ciris-kernel
 
+## [0.6.10]
+
+Pins Constitution `v1.0-rc23-pre11` (c43bf0a, family_model sha256 73ee34a1). Does NOT read the charter `suites` member.
+
+- **Added: `mls`** (CC 5.1, CC 5.4.4): `LeafVouchRow`, `leaf_vouch_live` (every live vouch of a device; concurrent ones all returned), `members_at` (the vouched device keys of members seated at a roster head, never a node key), `delta` (leaves added and removed between two heads). Group ids are the caller's (the crate has no hash).
+- **Changed (breaking): `consent_state::stance_fold` is the per-party boundary fold** (CC 3.3.1; the 0.6.9 fold was wrong): a party's grant counts only where every admitted revocation of that party is in its causal past and it is stated after the latest; another party's grant restores nothing. `consent:scope:{kind}` rows are admitted and read by nothing, and are no permission a duty follows (excluded by hand until the model's cell is fixed).
+- **Changed (breaking): `config::config_value`** takes `head` and `binding`: an owner's config row about its node names the owner-binding in `refs.head`, else `act_names_no_head`.
+- **Changed (breaking): `key_end::KeyEndRow::revocation()`'s bound is `Option<T>`**: `None` is revoke-all (CC 2.4.1.1: "Absent member = revoke-all"); several revocations take the least bound. `key_end::Reach`.
+- **Added: `erasure`**: generated `ERASURE_ROUTE`, `may_erase` (an admitted withdrawal; a room's takedown notice, bytes plane only; a steward purge counted at a strict majority of the bundle-in-force holders, any plane), legal hold as the caller's input (an erasure that would reach a held record waits; `hard_case:legal_hold_violation_attempt`), `purge_counted`.
+- **Added: `withdraws::KEPT`, `kept`, `keeps_copy`**: the kept list generated from `subject_may_withdraw` (binds rules 2 to 4; a gap is kept); a signer's or named party's own `self` copy keeps its disclosures, served to no one.
+- **Added: `blob::FileRow::names_digest`** (default `digest() == d`): a statement whose `redacted_claim_keys` holds the digest names a disclosure for the blob gates.
+- **Added: `AudienceRow::owned_key`**: an in-room owner binding's owned key is within its audience.
+- **Docs:** `SeatRow::room()` on a content row a notice names.
+
 ## [0.6.9]
 
 Pins Constitution `v1.0-rc23-pre10` (dccf056). Does NOT read the charter `suites` member. Carries 0.6.8 (not tagged on its own).
