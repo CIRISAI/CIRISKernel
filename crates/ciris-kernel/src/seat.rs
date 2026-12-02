@@ -8831,7 +8831,7 @@ fn count_under<R: SeatRow, S: CutSpec<R>>(
         let seating: Vec<&R> = amends
             .iter()
             .copied()
-            .filter(|q| role_of(q).is_some_and(|x| x.as_ref() == "founder") && !q.to().is_empty())
+            .filter(|q| role_of(*q).is_some_and(|x| x.as_ref() == "founder") && !q.to().is_empty())
             .collect();
         let mut pair_keys: BTreeSet<R::Key> = BTreeSet::new();
         for (i, a) in seating.iter().enumerate() {

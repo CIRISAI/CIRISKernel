@@ -1019,7 +1019,7 @@ class. A grant permits and never obliges: a node may always send less, with no r
 - Pass a `consent::Reading` (REQUIRED; no default counts every voice), over the key lane, the seat rows and these
   rows in one causal order, for the reading node: `counts` is `key_end::KeyReading` (its reader, final counts and
   self roster), `person` is `seat::Persons::voice` over the concluded rows in the row's past, and `owner` is
-  `seat::live_binding_at` (the raw `seat::Seats::owner` less revocations) over the concluded rows in the row's past (with the row where asked; every held row for
+  `seat::Seats::owner` over the concluded rows in the row's past (NOT `live_binding_at`: a key's revocation is read once, by `counts`, so an honest revocation keeps the voice of the owner's rows in its past; reading it again by instant silences them) (with the row where asked; every held row for
   none). Conclude every lane ONCE, in one causal order: the key lane by `key_end::conclude_rule`, the consent rows by
   `consent::conclude_rule`, the rest by the seat rule; build the `KeyReading`, the `Persons` and the `Seats` over
   that one conclusion, and give `Persons` a cut that carries the key view (a key's key-lane revocation is read
@@ -1597,12 +1597,10 @@ ids]))`. A store reads nothing through the reference while it is `Rivals`; a ref
   its predecessor's author, read by `Parties::same_author` (give it the person reading you give `withdraws::admits`,
   `seat::Persons::voice` over the rows). A successor by another person is not a revision of that chain: ignored for
   its head, it begins a chain of its own.
-- **The consent steward arm's delegator is NOT wired by the crate.** `consent::Reading::delegator` stays the
-  caller's reading (default empty, so the arm never counts). Reading it from the seat lane needs a rule the crate does
-  not have: which `self:delegates_to` scopes make a granter a steward (any scope, or one named purpose), whether the
-  granter's own revocation ends it, and whether an owner-binding counts; CC 4.4.3.19 says only "a granter of a live
-  delegation to it". Rule it, and the reading is `Seats::recs` for the node over a granter's key.
-- The kernel's own consent test now reads the owner by `seat::live_binding_at` at the reading row's own instant
-  (`live_binding` where it states none), as persist should (K14), not by `Seats::owner`, which reads no revocation or
-  term.
+- **The consent steward arm's delegator is NOT wired by the crate.** `consent::Reading::delegator` stays empty
+  (CC 3.4.7.3: the steward is the granter of the one live owner-binding, the owner, already a principal; an unmarked
+  `delegates_to` never makes one). 0.6.9 removes the hook.
+- The consent reading's `owner` is `seat::Seats::owner` over the row's past, NOT `live_binding_at`: the key lane's
+  `counts` reads a revocation once, by causal past; reading it again by instant silences the owner's grants an
+  honest revocation keeps (the kernel's consent test, `end_to_end`, shows the four cases that move).
 

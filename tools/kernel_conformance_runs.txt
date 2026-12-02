@@ -65,7 +65,7 @@ stalled recovery against the trust root, against check_root.py
 the Undecided path over a synthetic table (audience.py)
 the act-to-policy refusal against check_acts.py
 the consent peer set (check_consent.py case table)
-the consent peer set end to end (KeyReading, Persons, live_binding_at)
+the consent peer set end to end (KeyReading, Persons, Seats::owner)
 the counts CC 3.3.4 and CC 4.4.3.6 state, on their own cases
 the cycle reading: a walk that passes no key twice, against the Lean walk
 the end of a conferral (conferral_end.py case table)

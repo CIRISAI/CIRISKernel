@@ -12,7 +12,7 @@ use ciris_kernel::consent::{self, ConsentRow, Kind, Reading};
 use ciris_kernel::graph::Graph;
 use ciris_kernel::key_end::{self, KeyReading, KeyView};
 use ciris_kernel::layers::{arrive, conclude, kept, Concluded};
-use ciris_kernel::seat::{live_binding, live_binding_at, seat_rule, Persons, SeatLaw};
+use ciris_kernel::seat::{seat_rule, Persons, SeatLaw, Seats};
 use common::*;
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -177,14 +177,10 @@ impl Reading<String, String> for Crate<'_, '_> {
     fn owner(&self, node: &String, row: Option<&String>, inclusive: bool) -> Option<String> {
         let rows = self.past(row, inclusive);
         let c = Concluded::with(Graph::new(rows.iter().copied()), None);
-        // the one owner reading, the binding AT the reading row's own stated instant (`live_binding_at`; persist K14),
-        // else over every row given (`live_binding`): never the raw `Seats::owner`, which reads no revocation or term
-        let at = row.and_then(|r| self.seats.g.instant_of(r));
-        match at {
-            Some(t) => live_binding_at(&c, self.law, &DictCut, node, &t),
-            None => live_binding(&c, self.law, &DictCut, node),
-        }
-        .map(|(o, _)| o)
+        // the one owner reading over the row's past, `Seats::owner`: a revocation is read ONCE, by the key lane's
+        // `counts` (an honest revocation keeps the voice of the rows in its past); `live_binding_at` would read it a
+        // second time, by instant, and silence the owner's grants the revocation names
+        Seats::new(&c, self.law, &DictCut, None).owner(node)
     }
 }
 
@@ -281,7 +277,7 @@ fn end_to_end() {
         };
         run(case, &c, &rd, &mut n, &mut bad, "end to end");
     }
-    report("the consent peer set end to end (KeyReading, Persons, live_binding_at)", n, bad);
+    report("the consent peer set end to end (KeyReading, Persons, Seats::owner)", n, bad);
     assert_eq!(bad, 0);
 }
 
