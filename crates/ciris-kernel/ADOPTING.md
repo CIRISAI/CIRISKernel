@@ -1657,8 +1657,8 @@ ids]))`. A store reads nothing through the reference while it is `Rivals`; a ref
   `Word::Revoked` (it is the same as a `revoked` row, once `withdraws::admits` admits it) and the party's latest
   revocation's `at` (its `asserted_at`) is that party's `R`. The party's own grants at or before `R` are out whatever the
   revocation named, so revoking the newest grant never resurrects an older one; only the party's own later grant that
-  names the revocation it follows (directly or through the rows it extends: the revocation is in its causal past) and
-  is stated after `R` undoes it. A grant that names no revocation, a grant by another party, or a grant stating no
+  follows EVERY admitted revocation of the party (each is in its causal past, directly or through the rows it extends; a
+  regrant concurrent with a newer revocation is out) and is stated after `R` undoes it. A grant that names no revocation, a grant by another party, or a grant stating no
   instant (with `R` stated) does not. There is no "both or neither" and no deciding row; between the counting grants
   the frontier by causal past speaks and concurrent grants unite their scopes. `Revoked` is a party that revoked and has
   no counting grant; `None` is no row or no grant. `target_ended` is your reading that the subject withdrew the target

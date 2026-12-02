@@ -14,10 +14,11 @@
 //! ([`crate::withdraws::admits`]; the caller presents it so). [`stance_fold`] answers for one party, `whose`:
 //!
 //! - **`R`** is the greatest `asserted_at` among the party's revocations ([`Stance::Revoked`] where one stands and no
-//!   grant counts). The latest revocations are those at `R`. A revocation stating no instant is a latest one and
+//!   grant counts). A revocation stating no instant
 //!   leaves `R` unbounded (fail closed: no grant counts unless it names that revocation).
-//! - **A grant counts** where the party has no revocation, or where it names a latest revocation (directly or through
-//!   the chain of rows it extends: the revocation is in its causal past, "naming the revocation it follows") and its own
+//! - **A grant counts** where the party has no revocation, or where EVERY admitted revocation of the party is in its causal
+//!   past (directly or through the chain of rows it extends, "naming the revocation it follows"; a regrant concurrent with a
+//!   newer revocation is out though it has an older one in its past) and its own
 //!   `asserted_at` is after `R`. A grant at or before `R` is out whatever it names; one stating no instant, with `R`
 //!   stated, is out. A grant that names no revocation, or only an earlier one, does not undo the revocation, and a grant
 //!   concurrent with a revocation that does not name it is out.
@@ -94,12 +95,10 @@ pub fn stance_fold<R: Row, P: PartialEq, T: Ord + Clone, I: Ord + Copy>(
     } else {
         let unbounded = revs.iter().any(|&v| at(c.g.row(v)).is_none());
         let bound: Option<I> = if unbounded { None } else { revs.iter().filter_map(|&v| at(c.g.row(v))).max() };
-        let latest: Vec<usize> =
-            revs.iter().copied().filter(|&v| at(c.g.row(v)).is_none() || at(c.g.row(v)) == bound).collect();
         grants
             .into_iter()
             .filter(|&g| {
-                let follows = latest.iter().any(|&v| c.g.in_past(v, g));
+                let follows = revs.iter().all(|&v| c.g.in_past(v, g));
                 let after = match (bound, at(c.g.row(g))) {
                     (None, _) => true,
                     (Some(b), Some(t)) => t > b,

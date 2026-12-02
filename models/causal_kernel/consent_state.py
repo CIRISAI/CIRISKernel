@@ -18,9 +18,9 @@ None where it states none), scope (a set)}, the concluded rows of one subject (o
 For the party `whose`:
     revocations   the party's rows stating "revoked"; R is the greatest `at` among them; the latest are those at R (a
                   revocation stating no instant is a latest one and leaves R unbounded: fail closed)
-    a grant       counts when the party has no revocation, or when it names a latest revocation, directly or through
-                  the chain of rows it extends (the revocation is in its causal past: "naming the revocation it
-                  follows"), and its own `at` is after R (a grant at or before R is out; one stating no instant, with R
+    a grant       counts when the party has no revocation, or when EVERY admitted revocation of the party is in its
+                  causal past, directly or through the chain of rows it extends ("naming the revocation it follows"; a
+                  regrant concurrent with a newer revocation is out, though it has an older one in its past), and its own `at` is after R (a grant at or before R is out; one stating no instant, with R
                   stated, is out)
     several       the counting grants' frontier by causal past speaks (a grant with another counting grant in its past is
                   replaced, CC 3.5.1; concurrent grants both count), their scopes uniting
@@ -33,7 +33,8 @@ Planted breaks (MUT), each must change a case of check_consent_state.py:
                              grant a revocation did not name is resurrected
     boundary_open            a grant stated at R counts (the boundary is `<`, not `<=`)
     unnamed_regrant_counts   a later grant that names no revocation counts
-    latest_unread            a grant naming any revocation of the party, not the latest, counts
+    latest_revocation_only   the old reading: a grant with one latest revocation in its past counts, though another is
+                             concurrent with it
     other_party_restores     another party's grant counts in this party's fold
     other_party_revokes      another party's revocation ends this party's grants
     target_withdraw_unread   the target's end is not read: the stances speak as if it stood
@@ -71,8 +72,7 @@ def stance_fold(rows, whose, target_ended=False):
         ats = [r["at"] for r in revs]
         bound = None if any(a is None for a in ats) else max(ats)
         latest = {r["id"] for r in revs if r["at"] is None or r["at"] == bound}
-        if "latest_unread" in MUT:
-            latest = {r["id"] for r in revs}
+        allrevs = {r["id"] for r in revs}
         counting = []
         for g in grants:
             if "boundary_unread" in MUT:         # only a grant in a revocation's causal past is out
@@ -85,7 +85,11 @@ def stance_fold(rows, whose, target_ended=False):
                 after = False
             else:
                 after = g["at"] >= bound if "boundary_open" in MUT else g["at"] > bound
-            named = bool(anc[g["id"]] & latest) or "unnamed_regrant_counts" in MUT
+            if "latest_revocation_only" in MUT:        # the old reading: one latest revocation in its past is enough
+                named = bool(anc[g["id"]] & latest)
+            else:                                      # every admitted revocation of the party is in its past
+                named = allrevs <= anc[g["id"]]
+            named = named or "unnamed_regrant_counts" in MUT
             if after and named:
                 counting.append(g)
     if not counting:

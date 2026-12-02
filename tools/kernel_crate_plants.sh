@@ -1434,7 +1434,7 @@ plant "claims_withdrawn: an admitted foreign withdrawal stays a claim of its own
 plant "consent_state: another party's rows are read in this party's fold" src/consent_state.rs '    let mine: Vec<usize> = rows.iter().copied().filter(|&i| c.concluded(i) && party(c.g.row(i)) == *whose).collect();' '    let mine: Vec<usize> = rows.iter().copied().filter(|&i| c.concluded(i) && (party(c.g.row(i)) == *whose || true)).collect();'
 plant "consent_state: a regrant that names no revocation counts" src/consent_state.rs '                follows && after' '                after'
 plant "consent_state: a grant at the boundary counts" src/consent_state.rs '                    (Some(b), Some(t)) => t > b,' '                    (Some(b), Some(t)) => t >= b,'
-plant "consent_state: a regrant naming any revocation, not the latest, counts" src/consent_state.rs 'revs.iter().copied().filter(|&v| at(c.g.row(v)).is_none() || at(c.g.row(v)) == bound).collect();' 'revs.iter().copied().filter(|&v| at(c.g.row(v)).is_none() || at(c.g.row(v)) == bound || true).collect();'
+plant "consent_state: a regrant with one revocation in its past counts, though another is concurrent" src/consent_state.rs '                let follows = revs.iter().all(|&v| c.g.in_past(v, g));' '                let follows = revs.iter().any(|&v| c.g.in_past(v, g));'
 plant "consent_state: the target's end is unread" src/consent_state.rs '    if target_ended {' '    if false {'
 plant "signers: self unread" src/signers.rs 'Who::SelfKey => subject.is_none_or(|s| s == signer),' 'Who::SelfKey => false,'
 plant "signers: owner_of_subject unread" src/signers.rs 'Who::OwnerOfSubject => owner_of_subject == Some(signer),' 'Who::OwnerOfSubject => false,'

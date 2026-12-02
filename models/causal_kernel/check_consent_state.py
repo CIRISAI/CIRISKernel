@@ -50,6 +50,12 @@ CASES = [
      [G1, RV, R("rv2", "A", "revoked", 6, ("rv",)), R("g2", "A", "granted", 7, ("rv2",), ("b",))], "A", False, "granted b"),
     ("a regrant naming only the earlier of two revocations does not undo",
      [G1, RV, R("rv2", "A", "revoked", 6, ("rv",)), R("g2", "A", "granted", 7, ("rv",), ("b",))], "A", False, "revoked"),
+    ("a regrant with the older revocation in its past, concurrent with a newer one, is out",
+     [G1, RV, R("g2", "A", "granted", 5, ("rv",), ("b",)), R("rv2", "A", "revoked", 4, ("g1",))], "A", False, "revoked"),
+    ("a regrant with the latest revocation in its past, concurrent with an earlier one, is out too",
+     [G1, RV, R("rv0", "A", "revoked", 2, ("g1",)), R("g2", "A", "granted", 5, ("rv",), ("b",))], "A", False, "revoked"),
+    ("a regrant extending the regrant that named the revocation still counts",
+     [G1, RV, R("g2", "A", "granted", 5, ("rv",), ("b",)), R("g3", "A", "granted", 6, ("g2",), ("c",))], "A", False, "granted c"),
     ("a revocation stating no instant: a grant naming it counts",
      [G1, R("rv", "A", "revoked", None, ("g1",)), R("g2", "A", "granted", 4, ("rv",), ("b",))], "A", False, "granted b"),
     ("a revocation stating no instant: a grant not naming it does not",
@@ -64,7 +70,7 @@ CASES = [
     ("the target ended over a revocation: ended", [G1, RV], "A", True, "ended"),
     ("a stance word not read is no consent", [R("x", "A", "pending", 1)], "A", False, "none"),
 ]
-PLANTS = ("boundary_unread", "boundary_open", "unnamed_regrant_counts", "latest_unread", "other_party_restores",
+PLANTS = ("boundary_unread", "boundary_open", "unnamed_regrant_counts", "latest_revocation_only", "other_party_restores",
           "other_party_revokes", "target_withdraw_unread")
 
 
