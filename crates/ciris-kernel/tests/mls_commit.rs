@@ -175,7 +175,7 @@ fn a_key_package_is_spent_by_a_standing_commit() {
         let got = with_who(|who| key_package_spent_by(c, &law, &DictCut, who, room, &commits, &package));
         let spent = with_who(|who| key_package_spent(c, &law, &DictCut, who, room, &commits, &package));
         let want = case.at("want").str_set();
-        let ok = got == want && spent == !want.is_empty();
+        let ok = got == want && spent != want.is_empty();
         cases += 1;
         if !ok {
             bad += 1;
