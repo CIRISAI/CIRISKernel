@@ -1551,12 +1551,6 @@ plant "consent: an announcement of another node announces" src/consent.rs '     
                 && q.announces().is_some()'
 plant "consent: a withdrawal of an announcement concludes nothing" src/consent.rs 'matches!(g.kind(), Kind::Grant | Kind::Announcement))' 'matches!(g.kind(), Kind::Grant))'
 
-if [ "$n" -eq 1 ]; then
-  echo "ciris-kernel plants: $caught of $total caught"
-else
-  echo "ciris-kernel plants: $caught of $total caught (shard $k of $n; $seen plants in all)"
-fi
-[ $total -gt 0 ] && [ $caught -eq $total ]
 
 # 0.6 fix lane W (F2, F5, F10, F11)
 plant "withdraws: the owner's one picked row, not the set"   src/withdraws.rs 'if o == *s && rows.contains(h) {' 'if o == *s && rows.iter().next() == Some(h) {'
@@ -1576,3 +1570,10 @@ plant "k06-fix-s F9: a deciding row of another group decides a contested pair" s
 ' '                        && (g.row(m).obj() == o || true)
 '
 plant "k06-fix-s F9: a contested deciding row decides" src/seat.rs '                        && !contested.contains(&m)' '                        && (!contested.contains(&m) || true)'
+
+if [ "$n" -eq 1 ]; then
+  echo "ciris-kernel plants: $caught of $total caught"
+else
+  echo "ciris-kernel plants: $caught of $total caught (shard $k of $n; $seen plants in all)"
+fi
+[ $total -gt 0 ] && [ $caught -eq $total ]
