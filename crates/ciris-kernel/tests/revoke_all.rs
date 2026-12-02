@@ -4,8 +4,8 @@
 
 mod common;
 use ciris_kernel::key_end::{
-    bytes_retained, conclude_rule, counts_by, counts_for, ended, live, own_row, record_in_force, revoked_at, well_formed,
-    EndRule,
+    bytes_retained, conclude_rule, counts_by, counts_for, ended, live, own_row, record_in_force, revoked_at,
+    well_formed, EndRule,
 };
 use ciris_kernel::layers::{conclude, kept};
 use common::*;

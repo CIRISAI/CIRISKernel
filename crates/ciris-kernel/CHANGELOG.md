@@ -13,6 +13,7 @@ Pins Constitution `v1.0-rc23-pre11` (c43bf0a, family_model sha256 73ee34a1). Doe
 - **Added: `blob::FileRow::names_digest`** (default `digest() == d`): a statement whose `redacted_claim_keys` holds the digest names a disclosure for the blob gates.
 - **Added: `AudienceRow::owned_key`**: an in-room owner binding's owned key is within its audience.
 - **Docs:** `SeatRow::room()` on a content row a notice names.
+- **Vectors:** every membership reply in `seats.json` carries `cohort_scope`, placed as the row it answers (CC 2.1; a reply to a root grant at `federation`), as Verify's pre11 door checks.
 
 ## [0.6.9]
 
