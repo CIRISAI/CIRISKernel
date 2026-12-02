@@ -96,7 +96,7 @@ The rules.
    of the bundles that name it: "valid", "held" or "absent"; absent is "absent"): an accord invocation or lifecycle row at
    federation FIRST, never waiting and never refused; a key record or seat binding at federation where a bundle Valid under
    the reader's anchor names it, else ("wait", "genesis_bundle"), no end and no refusal; any other family refused,
-   `placement_unstated`. A row that states a scope is placed by it as before, whatever its value: a placement value is no
+   `edition2_payload_invalid` with detail `cohort_scope` (CC 2.6.1.11). A row that states a scope is placed by it as before, whatever its value: a placement value is no
    door refusal.
 
 Rows: `id`, `family`, `scope` (a cohort scope word, or "addressed"; None where the row states none, rule 8), `genesis` (rule 8), `room` (the room or family a targeted row is
@@ -229,6 +229,9 @@ def placed_room(row, fam=None):
 DUTY_SEAT_FAMILIES = frozenset(f["family"] for f in TABLE["families"] if f.get("seat") == "duty")
 KEY_GRANT = "key_grant:{axis}"            # the key grant family's pattern, read as the resolved family
 EVERYONE = "everyone"
+# a refusal that carries a detail: the member at fault (CC 2.6.1.11: a row stating no placement is refused
+# `edition2_payload_invalid`, detail `cohort_scope`)
+PAYLOAD_DETAIL = {"edition2_payload_invalid": "cohort_scope"}
 TARGETED = ("targeted_family", "targeted_room")
 MUT = set()            # planted breaks, switched on by check_audience.py
 
@@ -374,7 +377,7 @@ def place(row, roster, person, joins=NO_JOINS, families=None):
         if reading[0] == "wait":
             return ("wait", "genesis_bundle")
         if reading[0] == "invalid":
-            return ("refused", "placement_unstated")
+            return ("refused", "edition2_payload_invalid")   # detail PAYLOAD_DETAIL: `cohort_scope`
         placement = SCOPE_PLACEMENT.get(reading[1])
     else:
         placement = SCOPE_PLACEMENT.get(row["scope"])

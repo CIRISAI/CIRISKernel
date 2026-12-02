@@ -2,6 +2,7 @@
 //! `models/causal_kernel/audience.py` (fixture `audience.json`, written by `check_audience.py`): every family
 //! pattern of the table in every cohort scope, and the hand-written cases, the copy rule among them.
 #![allow(clippy::type_complexity)]
+#![allow(deprecated)] // place_occurrence_in, OccurrenceOwner, OccurrencePlaced: deprecated for `place`, still replayed
 
 mod common;
 use ciris_kernel::audience::{

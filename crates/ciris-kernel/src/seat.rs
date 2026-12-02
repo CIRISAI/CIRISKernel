@@ -117,6 +117,9 @@ pub enum Conf {
     Group,
     /// A root grant ([`SeatRow::bundle`] the grant's id): the seat the grant gives its key in the room it names, for
     /// its duty, read against the trust root this node reads ([`CutSpec::trust_root`], [`crate::root::RootView::seat_grant`]).
+    /// The row is the owner's acceptance of the grant: signed by the owner of the grantee's key, `to` the grantee, citing
+    /// the owner binding it is made under ([`SeatRow::cites`]); the seat lane reads it through the standing reading
+    /// ([`root_reading`]).
     Root,
 }
 
@@ -1582,13 +1585,115 @@ pub fn affiliation_removal<'r, R: SeatRow + 'r>(law: &SeatLaw, get: &dyn Fn(&R::
         && r.obj().is_some_and(|obj| kind_of(law, get, &obj) == Some(CommunityKind::Affiliation))
 }
 
-/// Whether a `Conf::Root` offer `r` over `obj` is the seat a root grant gives (cross-object rest 5): it names the
-/// grant ([`SeatRow::bundle`]), is to and signed by the key the grant names, over the room the grant names, of the
-/// grant's duty, and the grant resolves at this node ([`crate::root::RootView::seat_grant`]); with no root read it seats
-/// nothing.
-fn root_seat<R: SeatRow, S: CutSpec<R>>(spec: &S, r: &R, obj: &ObjOf<R>) -> bool {
-    let (Some(view), Some(gid), Some(scope)) = (spec.trust_root(), r.bundle(), r.scope()) else { return false };
-    view.seat_grant(gid, obj, scope.as_ref()).is_ok_and(|k| r.to() == [k.clone()].as_slice() && *r.signer() == k)
+/// A row as the standing lane reads it, for a root grant's acceptance ([`root_reading`]): the acceptance itself, or an
+/// owner binding of the grantee's key (an offer of scope `owner` over the key, `to` the owner).
+struct StandsOn<'a, R: SeatRow> {
+    row: &'a R,
+    kind: crate::standing::Kind,
+    on: Option<R::Id>,
+    node: Option<R::Key>,
+    owner: Option<R::Key>,
+}
+
+impl<R: SeatRow> crate::standing::StandingRow for StandsOn<'_, R> {
+    type Id = R::Id;
+    type Key = R::Key;
+    fn id(&self) -> &R::Id {
+        self.row.id()
+    }
+    fn kind(&self) -> crate::standing::Kind {
+        self.kind
+    }
+    fn signer(&self) -> &R::Key {
+        self.row.signer()
+    }
+    fn head(&self) -> Option<&R::Id> {
+        None
+    }
+    fn on(&self) -> Option<&R::Id> {
+        self.on.as_ref()
+    }
+    fn cites(&self) -> Option<&[R::Id]> {
+        (self.kind == crate::standing::Kind::Acceptance).then(|| self.row.cites())
+    }
+    fn node(&self) -> Option<&R::Key> {
+        self.node.as_ref()
+    }
+    fn owner(&self) -> Option<&R::Key> {
+        self.owner.as_ref()
+    }
+}
+
+/// Why a `Conf::Root` offer `r` is, or is not, the seat a root grant gives (cross-object rest 5; CC 3.1.2.1, CC 2.6.1.9:
+/// "On a reply to a root's grant (trust:confers), the author is the owner of the key the grant names and the sub is the
+/// grantee"). `r` is the grant's acceptance, as the seat lane reads it: it names the grant ([`SeatRow::bundle`]), is to
+/// the key the grant names, over the room the grant names, of the grant's duty, and the grant resolves at this node
+/// ([`crate::root::RootView::seat_grant`], which refuses a grant naming a person's key, `grantee_has_no_owner`). It
+/// stands on the owner's acceptance the standing reading accepts: [`crate::standing::owner_of`] over `rows` (the rows
+/// the reader holds, concluded) and `past` (is the first row in the past of the second). `Err` is the registered
+/// outcome's name, which concludes nothing: `acceptance_by_grantee` (signed by the grantee's own key, named first),
+/// `acceptance_other_binding`, or a seat-grant reason. With no root read it seats nothing (`no_root_read`).
+pub fn root_reading<R: SeatRow, S: CutSpec<R>>(
+    spec: &S,
+    r: &R,
+    rows: &[&R],
+    past: &dyn Fn(&R::Id, &R::Id) -> bool,
+) -> Result<(), &'static str> {
+    use crate::conferral::{Role, Who};
+    use crate::standing::{Kind, StandingRow};
+    let (Some(view), Some(gid), Some(scope), Some(obj)) = (spec.trust_root(), r.bundle(), r.scope(), r.obj()) else {
+        return Err("no_root_read");
+    };
+    let k = view.seat_grant(gid, &obj, scope.as_ref())?;
+    if r.to() != [k.clone()].as_slice() {
+        return Err("acceptance_other_grantee");
+    }
+    // the owner bindings of the grantee's key among the rows, and the acceptance, as the standing lane reads them
+    let of_key: ObjOf<R> = Obj::Key(k.clone());
+    let is_binding = |q: &R| {
+        q.seat_kind() == SeatKind::Offer
+            && q.scope().is_some_and(|s| s.as_ref() == "owner")
+            && q.obj().as_ref() == Some(&of_key)
+    };
+    let bound: Vec<&R> = rows.iter().copied().filter(|q| is_binding(*q)).collect();
+    let mut seen: Vec<StandsOn<'_, R>> = bound
+        .iter()
+        .map(|&b| StandsOn {
+            row: b,
+            kind: Kind::Binding,
+            // a binding that names an earlier binding of the key re-binds it and ends it
+            on: b.names().iter().find(|n| *n != b.id() && bound.iter().any(|x| x.id() == *n)).cloned(),
+            node: Some(k.clone()),
+            owner: match b.to() {
+                [o] => Some(o.clone()),
+                _ => None,
+            },
+        })
+        .collect();
+    seen.push(StandsOn { row: r, kind: Kind::Acceptance, on: None, node: None, owner: None });
+    let held: Vec<&StandsOn<'_, R>> = seen.iter().collect();
+    let index: BTreeMap<&R::Id, &StandsOn<'_, R>> = held.iter().map(|x| (x.id(), *x)).collect();
+    let role = |x: &R::Key| if *x == k { Role::Grantee } else { Role::Other };
+    let grant = crate::conferral::Standing {
+        role: &role,
+        other_standing: false,
+        who: Who::ConferrerOnly,
+        reader_acks: &[],
+        deputy_depth: 0,
+    };
+    let asked = |a: &R::Id, b: &R::Id| -> Result<bool, R::Id> { Ok(past(a, b)) };
+    let me = held.last().copied().ok_or("no_root_read")?;
+    match crate::standing::owner_of(me, &index, &held, &asked, &grant) {
+        Ok(Ok(_)) => Ok(()),
+        Ok(Err(why)) => Err(why.as_str()),
+        Err(_) => Err("cited_binding_not_held"),
+    }
+}
+
+/// Whether a `Conf::Root` offer `r` is the seat a root grant gives ([`root_reading`]: it seats only where the
+/// acceptance reads as the owner's).
+fn root_seat<R: SeatRow, S: CutSpec<R>>(spec: &S, r: &R, rows: &[&R], past: &dyn Fn(&R::Id, &R::Id) -> bool) -> bool {
+    root_reading(spec, r, rows, past).is_ok()
 }
 
 /// The duty that authorises a duty holder's lone act against a key or content (CC 4.5.5; CC 3.1.9.2): `slash` for a
@@ -3833,7 +3938,9 @@ impl<'c, 'a, R: SeatRow, S: CutSpec<R>> Seats<'c, 'a, R, S> {
             if o.merge() {
                 return true;
             }
-            if signed {
+            // a root grant's seat stands on the owner's acceptance of the grant (the offer's signer, read by
+            // `root_seat`), not on the grantee's own: the grantee node consents by its owner's
+            if signed || o.conf() == Some(Conf::Root) {
                 return !own_void(oi, o, k);
             }
             // a node's seat over an infrastructure community stands on the founders' count alone (a node has no
@@ -3883,6 +3990,16 @@ impl<'c, 'a, R: SeatRow, S: CutSpec<R>> Seats<'c, 'a, R, S> {
             .filter(|q| is_dissolve(*q) && !dropped.contains(q.id()))
             .filter_map(|q| q.obj())
             .collect();
+        // a root grant's acceptance is read through the standing reading over the rows concluded here
+        let root_rows: Vec<&'a R> = if cs.iter().any(|&i| g.row(i).conf() == Some(Conf::Root)) {
+            cs.iter().map(|&i| g.row(i)).collect()
+        } else {
+            Vec::new()
+        };
+        let root_past = |a: &R::Id, b: &R::Id| match (g.idx(a), g.idx(b)) {
+            (Some(a), Some(b)) => g.in_past(a, b),
+            _ => false,
+        };
         for &oi in cs {
             let o = g.row(oi);
             if o.seat_kind() != SeatKind::Offer
@@ -3895,7 +4012,7 @@ impl<'c, 'a, R: SeatRow, S: CutSpec<R>> Seats<'c, 'a, R, S> {
             }
             // a root grant's seat is re-read at the reader: held only while its grant resolves in this node's root view
             // now, whatever it concluded under
-            if o.conf() == Some(Conf::Root) && !o.obj().is_some_and(|ob| root_seat(spec, o, &ob)) {
+            if o.conf() == Some(Conf::Root) && !root_seat(spec, o, &root_rows, &root_past) {
                 continue;
             }
             if !gone.is_empty() && o.obj().is_some_and(|ob| gone.contains(&ob)) {
@@ -9708,7 +9825,8 @@ fn authority_gate_read<R: SeatRow, S: CutSpec<R>>(
 ) -> bool {
     let cache = Some(cache);
     if r.conf() == Some(Conf::Root) {
-        return r.obj().is_some_and(|obj| root_seat(spec, r, &obj));
+        let rows: Vec<&R> = p.rows().collect();
+        return root_seat(spec, r, &rows, &|a: &R::Id, b: &R::Id| p.past(a, b));
     }
     if duty {
         return lone(law, spec, r, p, cache);

@@ -773,7 +773,7 @@ plant "release_unread: a release naming a withhold lifts nothing" src/seat.rs ' 
 plant "unproven_fires: a not_proven verdict fires" src/seat.rs '    !(r.seat_kind() == SeatKind::Slashing && r.family_param().is_none_or(|o| o.as_ref() != "proven_rogue"))' '    !(false && r.seat_kind() == SeatKind::Slashing)'
 plant "a one-officer affiliation's lone act decided without a countersign" src/seat.rs '        if needs_countersign(&p, law, spec) && !decided_over(g, c.cs(), &p, law, spec) {' '        if false {'
 plant "root_gate_unread: a root chain's gate read from the row's mark" src/seat.rs '    if top.conf() == Some(Conf::Root) {' '    if false && top.conf() == Some(Conf::Root) {'
-plant "root_seat_unchecked: a root seat stands without its grant" src/seat.rs '        return r.obj().is_some_and(|obj| root_seat(spec, r, &obj));' '        return r.obj().is_some();'
+plant "root_seat_unchecked: a root seat stands without its grant" src/seat.rs '        return root_seat(spec, r, &rows, &|a: &R::Id, b: &R::Id| p.past(a, b));' '        return r.obj().is_some();'
 plant "root_seat_any_duty: a root seat of any duty" src/root.rs 'if g.duty().as_ref() != duty {' 'if false {'
 plant "owner_acceptance_unread: the owner's cosignature on the agent's acceptance not read" src/seat.rs '                        .chain(c.cs().iter().copied().filter(|&a| {' '                        .chain(c.cs().iter().copied().filter(|&a| false && {'
 plant "root_through_lone_gate: a root seat read by the lone-holder gate" src/seat.rs '    if r.conf() == Some(Conf::Root) {' '    if false && r.conf() == Some(Conf::Root) {'
@@ -828,7 +828,7 @@ plant "release_end_read: a release falls with its author's standing" src/seat.rs
             if end_never_revived(c, &by, i, duty, &counts) {' '        if false {
             if end_never_revived(c, &by, i, duty, &counts) {'
 plant "release_concurrent_kept: an end concurrent with a release does not cut it" src/seat.rs 'k == r.signer() && ob == obj && sc.is_none_or(|s| s == scope || roster_word(s))' 'false && k == r.signer() && ob == obj && sc.is_none_or(|s| s == scope || roster_word(s))'
-plant "root_seat_stored: a lapsed root seat held from its conclusion" src/seat.rs '            if o.conf() == Some(Conf::Root) && !o.obj().is_some_and(|ob| root_seat(spec, o, &ob)) {' '            if false && o.conf() == Some(Conf::Root) {'
+plant "root_seat_stored: a lapsed root seat held from its conclusion" src/seat.rs '            if o.conf() == Some(Conf::Root) && !root_seat(spec, o, &root_rows, &root_past) {' '            if false && o.conf() == Some(Conf::Root) {'
 plant "founder_raw_head: is_founder read at the heads the row states" src/seat.rs '    let heads: Vec<R::Id> = {
         let room = room_in(&p, obj);' '    let heads: Vec<R::Id> = if !p.row().head().is_empty() {
         p.row().head().to_vec()
@@ -1710,8 +1710,15 @@ plant "a bundle merely held places a row" src/audience.rs '        Genesis::Vali
 plant "an unplaced key record is refused, not waiting" src/audience.rs '        Genesis::Held | Genesis::Absent => Reading::Wait(Needs::GenesisBundle),' '        Genesis::Held | Genesis::Absent => Reading::Invalid,'
 plant "an unplaced row of any family waits" src/audience.rs '    if !BUNDLE_NAMED_FAMILIES.contains(&r.family()) {' '    if false && !BUNDLE_NAMED_FAMILIES.contains(&r.family()) {'
 plant "a Valid bundle places a row of any family" src/audience.rs '    if !BUNDLE_NAMED_FAMILIES.contains(&r.family()) {' '    if genesis != Genesis::Valid && !BUNDLE_NAMED_FAMILIES.contains(&r.family()) {'
-plant "place reads a waiting row as refused" src/audience.rs '            Reading::Wait(_) => return Placed::WaitBundle,' '            Reading::Wait(_) => return Placed::Refused(Refusal::PlacementUnstated),'
-plant "place reads an Invalid row as waiting" src/audience.rs '            Reading::Invalid => return Placed::Refused(Refusal::PlacementUnstated),' '            Reading::Invalid => return Placed::WaitBundle,'
+plant "place reads a waiting row as refused" src/audience.rs '            Reading::Wait(_) => return Placed::WaitBundle,' '            Reading::Wait(_) => return Placed::Refused(Refusal::PayloadInvalid(DETAIL_COHORT_SCOPE)),'
+plant "place reads an Invalid row as waiting" src/audience.rs '            Reading::Invalid => return Placed::Refused(Refusal::PayloadInvalid(DETAIL_COHORT_SCOPE)),' '            Reading::Invalid => return Placed::WaitBundle,'
+plant "a root seat stands on an acceptance the standing reading refuses" src/seat.rs '        Ok(Err(why)) => Err(why.as_str()),' '        Ok(Err(_)) => Ok(()),'
+plant "grantee_signs_root: the grantee's own signature seats it" src/seat.rs '        Ok(Err(why)) => Err(why.as_str()),' '        Ok(Err(_)) if *r.signer() == k => Ok(()),
+        Ok(Err(why)) => Err(why.as_str()),'
+plant "a root seat is asked for the grantee's own consent" src/seat.rs '            if signed || o.conf() == Some(Conf::Root) {' '            if signed {'
+plant "acceptance_by_grantee unread: the grantee's own acceptance is named another binding's" src/standing.rs '    if (grant.role)(a.signer()) == Role::Grantee {' '    if false {'
+plant "no_owner_read: a person's key is bound as a node's" src/root.rs '        if id.user && !id.node {' '        if false {'
+plant "a refusal carries no detail" src/audience.rs '            Refusal::PayloadInvalid(d) => Some(d),' '            Refusal::PayloadInvalid(_) => None,'
 if [ "$n" -eq 1 ]; then
   echo "ciris-kernel plants: $caught of $total caught"
 else

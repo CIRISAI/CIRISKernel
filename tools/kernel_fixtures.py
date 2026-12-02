@@ -1402,13 +1402,15 @@ def main():
                        # the bundles as the model reads them: every later bundle signed by the holders it adds
                        "bundles": [CR.benc(b) for b in CR.resign(bs)] if bs is not None else None,
                        "grants": [CR.genc(g) for g in grants],
-                       "reader": CR.renc(rd), "stands": [[k, sc, w] for (k, sc, _), w in zip(asks, got)]})
+                       "reader": CR.renc(rd), "stands": [[k, sc, w] for (k, sc, _), w in zip(asks, got)],
+                       # the registered outcome of each root seat the case names (None: it seats)
+                       "why": CD.root_why(case) if len(case) > 6 else None})
     reread = []
     for case in CD.REREAD:
         name, at, now, asks = case
         refs = {}
         got = CD.reread_answers(case)
-        reread.append({"name": name, "rows": with_refs([CD.ROOM, CD.RS, CD.RD1], refs), "refs": refs,
+        reread.append({"name": name, "rows": with_refs(CD.REREAD_ROWS, refs), "refs": refs,
                        "at": {"bundles": [CR.benc(b) for b in CR.resign(at[0])], "reader": CR.renc(at[1])},
                        "now": {"bundles": [CR.benc(b) for b in CR.resign(now[0])], "reader": CR.renc(now[1])},
                        "grants": [CR.genc(CD.GA)], "stands": [[k, sc, w] for (k, sc, _), w in zip(asks, got)]})

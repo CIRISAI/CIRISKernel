@@ -25,7 +25,10 @@ Planted breaks, each of which must change a case's answer:
     one_consent    the delegate's acceptance is not asked
 
 Root chains (ROOT_CASES, cross-object rest 5): the grantee's seat from a root grant (conf `root`, `bundle` the grant)
-stands while the grant resolves at the reader of the root view; the onward gate reads the charter in force there
+stands while the grant resolves at the reader of the root view and the acceptance reads as the OWNER's through the
+standing reading (CC 3.1.2.1, CC 2.6.1.9: the grantee is a node, nA, owned by uA; the root row is uA's acceptance, `to` nA,
+citing the owner-binding; check_conferral_two.owner_of_acceptance): outcomes acceptance_by_grantee, grantee_has_no_owner,
+acceptance_other_binding. Plants grantee_signs_root, no_owner_read; the onward gate reads the charter in force there
 (Root.sub_delegation), and closes with no root read. Plants root_gate_unread, root_seat_unchecked, root_seat_any_duty, root_through_lone_gate (the root seat read by the
 lone-holder gate, not as the one gate's other path).
 
@@ -106,56 +109,59 @@ CASES = [
 
 # ---- a chain from a ROOT grant (cross-object rest 5): the grantee's seat names the grant (`bundle`) and stands while
 # it resolves at the reader of the root view; the onward gate reads the charter in force there (Root.sub_delegation),
-# closed with no root read. The room `room`; root grant gA (b0's holders h1 and h2 of three) names uA for it, duty infra
+# closed with no root read. The room `room`; root grant gA (b0's holders h1 and h2 of three) names nA for it, duty infra
 sys.path.insert(0, os.path.join(HERE, "..", "trust_root"))
 import root as RT  # noqa: E402
 
 ROOM = ST.found("room", "p1", ("p1", "p2"), cosigners=("p2",))
-ROOMD = ST.found("room", "p1", ("p1", "p2", "uA"), {"moderate": ("p1",)}, cosigners=("p2", "uA"),
-                 duties=("infra",))                              # infra declared; uA a member (a duty seat stands on one)
-RS = ST.offer("rs", "uA", "uA", "infra", "room", "root", ("room",), bundle="gA", sub=True)   # the grantee's root seat
-RD1 = ST.offer("rd1", "uA", "B", "infra:detect", "room", "seat", ("rs",), under="rs", cosigners=("B",))
+ROOMD = ST.found("room", "p1", ("p1", "p2", "nA"), {"moderate": ("p1",)}, cosigners=("p2", "nA"),
+                 duties=("infra",))                              # infra declared; nA a member (a duty seat stands on one)
+# the grantee is a node, nA, owned by uA (CC 3.1.2.1, CC 2.6.1.9): its owner-binding OB (the node's statement and the owner's),
+# and the root seat RS, the OWNER's acceptance of the grant: signed by uA, to the grantee nA, citing the binding it rests on
+OB = ST.offer("ob", "nA", "uA", "owner", "nA", "self", (), cosigners=("uA",))
+RS = ST.offer("rs", "uA", "nA", "infra", "room", "root", ("room", "ob"), bundle="gA", sub=True, cites=("ob",))
+RD1 = ST.offer("rd1", "nA", "B", "infra:detect", "room", "seat", ("rs",), under="rs", cosigners=("B",))
 CSUB = {"name": "c0s", "duties": ("infra",), "sub_delegation": ("infra",)}
 B0R = RT.bundle("b0", "fam", 0, ("h1", "h2", "h3"), seats=("n1",))
-GA = RT.grant("gA", "b0", "uA", "room", ("h1", "h2"))
+GA = RT.grant("gA", "b0", "nA", "room", ("h1", "h2"), identity=("node",))   # a node key: its grant needs an owner's acceptance
 GROW = RT.bundle("b1", "fam", 1, ("h1", "h2", "h3", "h4", "h5"), prev=("b0",), charter=CSUB, seats=("n1",),
                  stmts=[("h1", 0), ("h2", 0), ("h3", 0)])                     # holders grow to five: gA's two lapse
 ANCHOR = RT.reader(anchor="b0")
 import check_root as CR  # noqa: E402   (CR.resign: every later bundle signed by the holders it adds)
 AOW = CR.AO                                                      # root-fold's AO world: b0, b1, b2, and the sibling s0
-GS = RT.grant("gs", "s0", "uA", "room", ("h1", "h2", "X"))
+GS = RT.grant("gs", "s0", "nA", "room", ("h1", "h2", "X"), identity=("node",))
 RSS = dict(RS, bundle="gs")
 # (name, bundles or None for no root read, reader, rows, [(key, scope, stands)])
 ROOT_CASES = [
     ("a root grant in force seats its grantee, and the charter's sub_delegation lets it pass the duty on",
-     [dict(B0R, charter=CSUB)], ANCHOR, [ROOM, RS, RD1], [("uA", "infra", T), ("B", "infra:detect", T)]),
+     [dict(B0R, charter=CSUB)], ANCHOR, [ROOM, OB, RS, RD1], [("nA", "infra", T), ("B", "infra:detect", T)]),
     ("the charter in force carries no sub_delegation: the onward hop is refused, the row's own `sub` mark not read",
-     [B0R], ANCHOR, [ROOM, RS, RD1], [("uA", "infra", T), ("B", "infra:detect", F)]),
+     [B0R], ANCHOR, [ROOM, OB, RS, RD1], [("nA", "infra", T), ("B", "infra:detect", F)]),
     ("the holders grow to five at the reader (b1 acknowledged): gA's two voices lapse, and the seat ends with it",
-     [dict(B0R, charter=CSUB), GROW], RT.reader(anchor="b0", acks=("b1",)), [ROOM, RS, RD1],
-     [("uA", "infra", F), ("B", "infra:detect", F)]),
+     [dict(B0R, charter=CSUB), GROW], RT.reader(anchor="b0", acks=("b1",)), [ROOM, OB, RS, RD1],
+     [("nA", "infra", F), ("B", "infra:detect", F)]),
     ("a reader whose anchor is not the genesis: the grant does not resolve for it, and the seat is nothing",
-     [dict(B0R, charter=CSUB)], RT.reader(anchor="zz"), [ROOM, RS, RD1], [("uA", "infra", F)]),
-    ("no root read: the root seat seats nothing and the gate is closed", None, None, [ROOM, RS, RD1],
-     [("uA", "infra", F), ("B", "infra:detect", F)]),
+     [dict(B0R, charter=CSUB)], RT.reader(anchor="zz"), [ROOM, OB, RS, RD1], [("nA", "infra", F)]),
+    ("no root read: the root seat seats nothing and the gate is closed", None, None, [ROOM, OB, RS, RD1],
+     [("nA", "infra", F), ("B", "infra:detect", F)]),
     ("a root seat of another duty than the grant's seats nothing",
-     [dict(B0R, charter=CSUB)], ANCHOR, [ROOM, dict(RS, scope="other")], [("uA", "other", F)]),
-    ("a root grant's seat of a duty the room's record declares (uA a member): not the lone holder's act, the one gate's other "
+     [dict(B0R, charter=CSUB)], ANCHOR, [ROOM, OB, dict(RS, scope="other")], [("nA", "other", F)]),
+    ("a root grant's seat of a duty the room's record declares (nA a member): not the lone holder's act, the one gate's other "
      "path (a resolving grant whose scope carries the duty); it stands",
-     [dict(B0R, charter=CSUB)], ANCHOR, [ROOMD, RS], [("uA", "infra", T)]),
+     [dict(B0R, charter=CSUB)], ANCHOR, [ROOMD, OB, RS], [("nA", "infra", T)]),
     # the reader's monotone line (root-fold's AO world): gs is a grant on s0 (h1, h2 and X: h1 and h2's sibling at b0)
     ("the reader's line: a grant on a bundle the reader's line holds void (it acknowledged s0, then b2, which s0 is "
-     "behind) seats nothing for that reader", AOW, RT.reader(anchor="b0", acks=("s0", "b2")), [ROOM, RSS],
-     [("uA", "infra", F)], (GS,)),
+     "behind) seats nothing for that reader", AOW, RT.reader(anchor="b0", acks=("s0", "b2")), [ROOM, OB, RSS],
+     [("nA", "infra", F)], (GS,)),
     # root-fold's rule 6 (every count at the head): h1 and h2 signed s0 and b1, so a reader that acknowledged only s0
     # is at b0, where they have no say (check_root's "capture ... closed"): the grant on s0 seats nothing there either
     ("and a reader that acknowledged only s0, with b1 known: rule 6 holds it at b0, and the same rows seat nothing",
-     AOW, RT.reader(anchor="b0", acks=("s0",)), [ROOM, RSS], [("uA", "infra", F)], (GS,)),
-    ("and for a reader whose line holds s0 with no rival (b0 and s0 only, it acknowledged s0) the same rows seat uA",
-     [b for b in AOW if b["id"] in ("b0", "s0")], RT.reader(anchor="b0", acks=("s0",)), [ROOM, RSS],
-     [("uA", "infra", T)], (GS,)),
+     AOW, RT.reader(anchor="b0", acks=("s0",)), [ROOM, OB, RSS], [("nA", "infra", F)], (GS,)),
+    ("and for a reader whose line holds s0 with no rival (b0 and s0 only, it acknowledged s0) the same rows seat nA",
+     [b for b in AOW if b["id"] in ("b0", "s0")], RT.reader(anchor="b0", acks=("s0",)), [ROOM, OB, RSS],
+     [("nA", "infra", T)], (GS,)),
     ("a root seat signed by a key the grant does not name seats nothing",
-     [dict(B0R, charter=CSUB)], ANCHOR, [ROOM, dict(RS, signer="X", to=("X",))], [("X", "infra", F)]),
+     [dict(B0R, charter=CSUB)], ANCHOR, [ROOM, OB, dict(RS, signer="X", to=("X",))], [("X", "infra", F)]),
 ]
 # 0.5.1, the real seed and its successor (Eric, first-hand): the genesis g (three holders, one seat c1 that is no
 # holder, six duties, no sub_delegation) and b1 on it by two of three, its charter adding sub_delegation (on the
@@ -165,25 +171,60 @@ DUT6 = ("assure:age", "infra:serve", "infra:attest", "infra:detect", "assure:cap
 GSEED = RT.bundle("g", "humanity-accord", 1, ("h1", "h2", "h3"), seats=("c1",), charter={"name": "accord", "duties": DUT6})
 GSUCC = RT.bundle("b1", "humanity-accord", 2, ("h1", "h2", "h3"), prev=("g",), seats=("c1",),
                   charter={"name": "accord", "duties": DUT6, "sub_delegation": DUT6}, stmts=[("h1", 0), ("h2", 0)])
-GSG = RT.grant("gS", "g", "uA", "room", ("h1", "h2"), duty="infra:serve")      # named on the genesis
-GSB = RT.grant("gS", "b1", "uA", "room", ("h1", "h2"), duty="infra:serve")     # named on the successor
+GSG = RT.grant("gS", "g", "nA", "room", ("h1", "h2"), duty="infra:serve", identity=("node",))      # named on the genesis
+GSB = RT.grant("gS", "b1", "nA", "room", ("h1", "h2"), duty="infra:serve", identity=("node",))     # named on the successor
 RSS1 = dict(RS, scope="infra:serve", bundle="gS")
-HOP = ST.offer("hop", "uA", "B", "infra:serve", "room", "seat", ("rs",), under="rs", cosigners=("B",))
+HOP = ST.offer("hop", "nA", "B", "infra:serve", "room", "seat", ("rs",), under="rs", cosigners=("B",))
 ROOT_CASES += [
-    ("(vii) the seed alone: a grant on g seats uA for infra:serve, and the onward hop seats nobody (g's charter carries "
-     "no sub_delegation)", [GSEED, GSUCC], RT.reader(anchor="g"), [ROOM, RSS1, HOP],
-     [("uA", "infra:serve", T), ("B", "infra:serve", F)], (GSG,)),
-    ("(vii) the reader acknowledged b1: the same grant on g (issued before b1) keeps uA's seat, and the onward hop "
-     "stands under b1's sub_delegation", [GSEED, GSUCC], RT.reader(anchor="g", acks=("b1",)), [ROOM, RSS1, HOP],
-     [("uA", "infra:serve", T), ("B", "infra:serve", T)], (GSG,)),
-    ("(vii) a grant named on b1, for a reader that acknowledged b1: uA, and the hop stands",
-     [GSEED, GSUCC], RT.reader(anchor="g", acks=("b1",)), [ROOM, RSS1, HOP],
-     [("uA", "infra:serve", T), ("B", "infra:serve", T)], (GSB,)),
-    ("(vii) the grant named on b1, for a reader still at g: it resolves there (g's charter carries infra:serve), uA is "
+    ("(vii) the seed alone: a grant on g seats nA for infra:serve, and the onward hop seats nobody (g's charter carries "
+     "no sub_delegation)", [GSEED, GSUCC], RT.reader(anchor="g"), [ROOM, OB, RSS1, HOP],
+     [("nA", "infra:serve", T), ("B", "infra:serve", F)], (GSG,)),
+    ("(vii) the reader acknowledged b1: the same grant on g (issued before b1) keeps nA's seat, and the onward hop "
+     "stands under b1's sub_delegation", [GSEED, GSUCC], RT.reader(anchor="g", acks=("b1",)), [ROOM, OB, RSS1, HOP],
+     [("nA", "infra:serve", T), ("B", "infra:serve", T)], (GSG,)),
+    ("(vii) a grant named on b1, for a reader that acknowledged b1: nA, and the hop stands",
+     [GSEED, GSUCC], RT.reader(anchor="g", acks=("b1",)), [ROOM, OB, RSS1, HOP],
+     [("nA", "infra:serve", T), ("B", "infra:serve", T)], (GSB,)),
+    ("(vii) the grant named on b1, for a reader still at g: it resolves there (g's charter carries infra:serve), nA is "
      "seated, and the hop is closed (the charter in force at the reader, g's, carries no sub_delegation)",
-     [GSEED, GSUCC], RT.reader(anchor="g"), [ROOM, RSS1, HOP], [("uA", "infra:serve", T), ("B", "infra:serve", F)], (GSB,)),
+     [GSEED, GSUCC], RT.reader(anchor="g"), [ROOM, OB, RSS1, HOP], [("nA", "infra:serve", T), ("B", "infra:serve", F)], (GSB,)),
 ]
-ROOT_PLANTS = ("root_gate_unread", "root_seat_unchecked", "root_seat_any_duty", "root_through_lone_gate")
+# the acceptance read through the standing reading (CC 3.1.2.1, CC 2.6.1.9; check_conferral_two.owner_of_acceptance): it is
+# the owner's, citing the owner-binding of the grantee's key. Each case names the registered outcome of the root seat `rs`
+# (None: it seats), which concludes nothing
+RS_GRANTEE = dict(RS, signer="nA")                        # the grantee's own key signs the acceptance
+RS_NO_CITE = dict(RS, cites=())                           # it cites no owner-binding
+RS_OTHER = dict(RS, signer="uB")                          # signed by a key that is not the binding's owner
+OB2 = ST.offer("ob2", "nA", "uB", "owner", "nA", "self", ("ob",), cosigners=("uB",))   # a re-binding of nA to uB, naming ob
+RS_STALE = dict(RS, names=("room", "ob", "ob2"))          # uA's acceptance, with the re-binding to uB in its past
+PERSON = RT.grant("gP", "b0", "uP", "room", ("h1", "h2"), identity=("user",))          # a grant naming a person's key
+OBP = ST.offer("obp", "uP", "uA", "owner", "uP", "self", (), cosigners=("uA",))        # a binding no owner-binding can make
+RSP = dict(RS, to=("uP",), bundle="gP", names=("room", "obp"), cites=("obp",))
+RSPB = dict(RS, signer="uP", to=("uP",), bundle="gP", names=("room",), cites=())      # a bare person key accepts its own grant
+ROOT_CASES += [
+    ("the acceptance is signed by the grantee's own key: acceptance_by_grantee, and it seats nothing",
+     [dict(B0R, charter=CSUB)], ANCHOR, [ROOM, OB, RS_GRANTEE], [("nA", "infra", F)], (GA,), {"rs": "acceptance_by_grantee"}),
+    ("the acceptance cites no owner-binding: acceptance_other_binding",
+     [dict(B0R, charter=CSUB)], ANCHOR, [ROOM, OB, RS_NO_CITE], [("nA", "infra", F)], (GA,),
+     {"rs": "acceptance_other_binding"}),
+    ("the acceptance is signed by a key that is not the binding's owner: acceptance_other_binding",
+     [dict(B0R, charter=CSUB)], ANCHOR, [ROOM, OB, RS_OTHER], [("nA", "infra", F)], (GA,),
+     {"rs": "acceptance_other_binding"}),
+    ("the owner's acceptance, with a re-binding of the key to another owner in its past: the binding it cites is ended",
+     [dict(B0R, charter=CSUB)], ANCHOR, [ROOM, OB, OB2, RS_STALE], [("nA", "infra", F)], (GA,),
+     {"rs": "acceptance_other_binding"}),
+    ("a grant naming a person's key: no owner-binding binds it, the grant has no acceptance and confers nothing "
+     "(grantee_has_no_owner), though a binding is cited",
+     [dict(B0R, charter=CSUB)], ANCHOR, [ROOM, OBP, RSP], [("uP", "infra", F)], (PERSON,), {"rs": "grantee_has_no_owner"}),
+    ("a grant naming a bare person's key, accepted by that key (no owner-binding at all): grantee_has_no_owner, and it "
+     "seats nothing",
+     [dict(B0R, charter=CSUB)], ANCHOR, [ROOM, RSPB], [("uP", "infra", F)], (PERSON,), {"rs": "grantee_has_no_owner"}),
+    ("the control: the owner's acceptance of the node's grant seats it",
+     [dict(B0R, charter=CSUB)], ANCHOR, [ROOM, OB, RS], [("nA", "infra", T)], (GA,), {"rs": None}),
+]
+REREAD_ROWS = [ROOM, OB, RS, RD1]
+ROOT_PLANTS = ("root_gate_unread", "root_seat_unchecked", "root_seat_any_duty", "root_through_lone_gate",
+               "grantee_signs_root", "no_owner_read")
 
 
 def root_answers(case, plant=None, order=None):
@@ -205,14 +246,27 @@ def root_answers(case, plant=None, order=None):
         ST.MUT.clear(); ST.MUT |= saved
 
 
+def root_why(case):
+    """{row id: the registered outcome of the root seat it is (None: it seats)} for the rows a case names (its seventh
+    member), read over every row it holds."""
+    _name, bundles, rd, rows, _asks, grants, why = case[:7]
+    with ST.root_view(RT.Root(CR.resign(bundles), (), grants), rd):
+        S = CK.concluded(CK.kept(list(rows)), lambda r, P, past: ST.seat_rule(r, P, past))
+        out = {}
+        for i in why:
+            r = next(q for q in rows if q["id"] == i)
+            out[i] = ST.root_seat_reason(r, list(S.Cs), lambda x: S.anc[x])[1]
+        return out
+
+
 # r75: standing is re-read at the reader. Rows concluded while the grant resolved are read after it lapsed (the holders
 # grew at the reader): the seat is not held. (concluded under, read under, [(key, scope, stands)])
 LIVE_VIEW = ([dict(B0R, charter=CSUB)], ANCHOR)
 LAPSED_VIEW = ([dict(B0R, charter=CSUB), GROW], RT.reader(anchor="b0", acks=("b1",)))
 REREAD = [("concluded while the grant resolved, read after it lapsed: no seat, and no onward hop", LIVE_VIEW, LAPSED_VIEW,
-           [("uA", "infra", F), ("B", "infra:detect", F)]),
+           [("nA", "infra", F), ("B", "infra:detect", F)]),
           ("the control: concluded and read while it resolves", LIVE_VIEW, LIVE_VIEW,
-           [("uA", "infra", T), ("B", "infra:detect", T)])]
+           [("nA", "infra", T), ("B", "infra:detect", T)])]
 
 
 def reread_answers(case, plant=None):
@@ -221,7 +275,7 @@ def reread_answers(case, plant=None):
     if plant: ST.MUT.add(plant)
     try:
         with ST.root_view(RT.Root(CR.resign(at[0]), (), (GA,)), at[1]):
-            S = CK.concluded(CK.kept([ROOM, RS, RD1]), lambda r, P, past: ST.seat_rule(r, P, past))
+            S = CK.concluded(CK.kept(list(REREAD_ROWS)), lambda r, P, past: ST.seat_rule(r, P, past))
         with ST.root_view(RT.Root(CR.resign(now[0]), (), (GA,)), now[1]):
             Q = ST.Seats(S)
             return [Q.stands(k, sc, "room") for k, sc, _ in asks]
@@ -273,6 +327,9 @@ def main():
             if root_answers(case, order=[case[3][0]] + list(o)) != want:
                 problems.append("root %s: got %s, expected %s" % (case[0], root_answers(case), want))
                 break
+    for case in ROOT_CASES:
+        if len(case) > 6 and root_why(case) != case[6]:
+            problems.append("root %s: the outcome is %s, expected %s" % (case[0], root_why(case), case[6]))
     for case in REREAD:
         if reread_answers(case) != [w for _, _, w in case[3]]:
             problems.append("reread %s: got %s" % (case[0], reread_answers(case)))

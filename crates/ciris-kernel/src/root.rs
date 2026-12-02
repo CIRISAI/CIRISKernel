@@ -1967,6 +1967,13 @@ where
         if g.duty().as_ref() != duty {
             return Err("grant_duty_not_this_seat");
         }
+        // CC 3.1.2.1: "A pipeline's key is a `node` or an `agent` key, because its grant needs an owner's acceptance and
+        // an owner-binding binds only those": a person's key has no owner, so its grant has no acceptance and confers
+        // nothing
+        let id = (self.identity)(g.to());
+        if id.user && !id.node {
+            return Err("grantee_has_no_owner");
+        }
         Ok(g.to().clone())
     }
 }
@@ -1992,7 +1999,9 @@ pub trait RootView<I, K, O> {
         None
     }
     /// The key a root grant seats in room `room` for duty `duty` (the seat a root grant gives, cross-object rest 5),
-    /// where the grant resolves here, names this room and this duty; or why not. Default: no root is read.
+    /// where the grant resolves here, names this room and this duty, and names a key an owner-binding can bind (not a
+    /// person's: `grantee_has_no_owner`); or why not. The seat lane reads the grant's acceptance beside it, through the
+    /// standing reading ([`crate::standing::owner_of`]). Default: no root is read.
     fn seat_grant(&self, _grant: &I, _room: &O, _duty: &str) -> Result<K, Reason> {
         Err("no_root_read")
     }

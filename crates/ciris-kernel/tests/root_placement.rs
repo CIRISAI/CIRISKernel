@@ -90,7 +90,16 @@ fn placement_of_cases_and_worlds() {
     for c in fx.at("cases").arr() {
         let r = row(c.at("family").s(), c.at("stated").opt_s().as_deref(), c.at("genesis").s());
         let got = enc(ciris_kernel::audience::placement_of(&r, r.genesis));
+        // the refusal's detail, where it carries one (`edition2_payload_invalid`: `cohort_scope`)
+        let detail = match place(&r, &no_room, &person, &joins) {
+            Placed::Refused(x) => x.detail().map(String::from),
+            _ => None,
+        };
         n += 1;
+        if detail != c.get("detail").and_then(|d| d.opt_s()) {
+            bad += 1;
+            eprintln!("place {} {}: the detail is {detail:?}", c.at("family").s(), c.at("genesis").s());
+        }
         if got != want(c.at("answer")) {
             bad += 1;
             eprintln!("{}: got {got:?}, want {:?}", c.at("name").s(), want(c.at("answer")));

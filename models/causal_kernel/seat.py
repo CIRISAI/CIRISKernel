@@ -972,20 +972,49 @@ class root_view:
     def __exit__(self, *a): TRUST_ROOT.pop()
 
 
-def root_seat_rule(r):
-    """The seat a root grant gives (CC 3.2, cross-object rest 5): an offer of conf `root`, naming the grant (`bundle`),
-    of the grant's duty (its scope), over the room the grant names, to and signed by the key the grant names. It
-    stands while the grant resolves at the reader of the root view (root.grant_in_force: its voices a strict majority
-    of the holders in force there, and the scope in force carrying its duty); with no root read it seats nothing.
-    MUTATIONS root_seat_unchecked (no grant read), root_seat_any_duty (the duty not read)."""
-    if "root_seat_unchecked" in MUT: return True
+def root_seat_reason(r, rows, anc):
+    """(True, None), or (False, reason): is `r` the seat a root grant gives (CC 3.2, cross-object rest 5; CC 3.1.2.1, CC
+    2.6.1.9: on a reply to a root's grant "the author is the owner of the key the grant names and the sub is the grantee")?
+    `r`, an offer of conf `root`, is the OWNER's acceptance of the grant: it names the grant (`bundle`), is to the key the
+    grant names, of the grant's duty (its scope), over the room the grant names, and cites (`cites`) the owner binding of
+    that key it is made under. It stands while the grant resolves at the reader of the root view (root.grant_in_force:
+    its voices a strict majority of the holders in force there, and the scope in force carrying its duty), names a key
+    an owner-binding can bind (not a person's: `grantee_has_no_owner`), and the acceptance reads as the owner's through
+    the standing reading (check_conferral_two.owner_of_acceptance, the one reading the crate's standing::owner_of
+    states): `acceptance_by_grantee` (signed by the grantee's own key, named first), `acceptance_other_binding`. With no
+    root read it seats nothing. `rows`: the concluded rows read; `anc(id)`: the ids in a row's past.
+    MUTATIONS root_seat_unchecked (no grant read), root_seat_any_duty (the duty not read), grantee_signs_root (the
+    grantee's own signature seats it, no acceptance read), no_owner_read (a person's key is bound as a node's)."""
+    if "root_seat_unchecked" in MUT: return True, None
     view = TRUST_ROOT[-1]
-    if view is None: return False
+    if view is None: return False, "no_root_read"
     Rt, rd = view
     g = Rt.grants.get(r.get("bundle"))
-    if g is None or not Rt.grant_in_force(r["bundle"], rd)[0]: return False
-    if tuple(r.get("to", ())) != (g["to"],) or r["signer"] != g["to"] or g["scope"] != r.get("obj"): return False
-    return g["duty"] == r.get("scope") or "root_seat_any_duty" in MUT
+    if g is None or not Rt.grant_in_force(r["bundle"], rd)[0]: return False, "grant_not_in_force"
+    if g["scope"] != r.get("obj"): return False, "grant_scope_not_this_room"
+    if g["duty"] != r.get("scope") and "root_seat_any_duty" not in MUT: return False, "grant_duty_not_this_seat"
+    ident = tuple(g.get("identity", ()))
+    if "user" in ident and "node" not in ident and "no_owner_read" not in MUT: return False, "grantee_has_no_owner"
+    if tuple(r.get("to", ())) != (g["to"],): return False, "acceptance_other_grantee"
+    if "grantee_signs_root" in MUT:
+        return (True, None) if r["signer"] == g["to"] else (False, "acceptance_other_grantee")
+    import check_conferral_two as CT
+    node = g["to"]
+    bound = [q for q in rows if q["kind"] == "offer" and q.get("scope") == "owner" and q.get("obj") == node]
+    ids = {q["id"] for q in bound}
+    held = [{"id": q["id"], "kind": "binding", "signer": q["signer"], "node": node,
+             "owner": q["to"][0] if len(q["to"]) == 1 else None,
+             "on": next((n for n in q["names"] if n in ids and n != q["id"]), None)} for q in bound]
+    acc = {"id": r["id"], "kind": "acceptance", "signer": r["signer"], "cites": list(r.get("cites") or ())}
+    held.append(acc)
+    by = {q["id"]: q for q in held}
+    why = CT.owner_of_acceptance(acc, by, held, anc, {node: CT.CE.GRANTEE})
+    return (False, why[0]) if isinstance(why, tuple) else (True, None)
+
+
+def root_seat_rule(r, rows, anc):
+    """The seat a root grant gives, as a bool (root_seat_reason)."""
+    return root_seat_reason(r, rows, anc)[0]
 
 
 def recovery_verdict(r, P, past):
@@ -1878,7 +1907,8 @@ def authority_gate(r, P, by):
     obj, sc = r.get("obj"), r.get("scope")
     # the one other path to a seat of a group's authority: a root grant's seat (conf `root`), only where the grant
     # resolves at the reader of the root view, its scope carrying the duty, for this room and this key (root_seat_rule)
-    if r.get("conf") == "root" and "root_through_lone_gate" not in MUT: return root_seat_rule(r)   # MUTATION: none
+    if r.get("conf") == "root" and "root_through_lone_gate" not in MUT:   # MUTATION: none
+        return root_seat_rule(r, P, lambda i, _ids=frozenset(q["id"] for q in P): _ids)
     if duty_seat(by, r) or ("own_duty_ungated" not in MUT and community(by, obj) and is_duty(sc, declared(by, obj))):
         return _lone(r, P, by)
     if sc in (OFFICER, "license") and founding_row(by, obj) and \
@@ -2963,7 +2993,9 @@ class Seats:
         def accepted(o, k):
             # a roster merge restates seats each key already took by its own consent on a named tip
             if is_merge(o) and "merge_consent_asked" not in MUT: return True
-            if k in signers(o): return not own_void(o, o, k)
+            # a root grant's seat stands on the owner's acceptance of the grant (the offer's signer, read by
+            # root_seat_rule), not on the grantee's own: the grantee node consents by its owner's
+            if k in signers(o) or o.get("conf") == "root": return not own_void(o, o, k)
             # a node's seat over an infrastructure community stands on the founders' count alone (a node has no agency):
             # by its scope and the object's kind; every other seat needs the seated key's own acceptance
             if o["scope"] == NODE and o.get("conf") == "group" and "node_consent_asked" not in MUT \
@@ -2992,7 +3024,8 @@ class Seats:
         # now, whatever it concluded under (MUTATION root_seat_stored)
         base = [(o, k, sc) for o in K.sel(Cs, kind="offer") if C.counts(o) and o["id"] not in V and o["obj"] not in gone
                 and o["id"] not in self.dropped
-                and o["id"] not in beaten and (o.get("conf") != "root" or "root_seat_stored" in MUT or root_seat_rule(o))
+                and o["id"] not in beaten and (o.get("conf") != "root" or "root_seat_stored" in MUT
+                                              or root_seat_rule(o, Cs, lambda i: S.anc[i]))
                 for k in o["to"] if accepted(o, k) for sc in seat_scopes(o, k)
                 if not off_ended(o, k, sc) and not unseated(o, k, sc) and not resigned(o, k, sc) and not merged_out(o, k, sc)]
 

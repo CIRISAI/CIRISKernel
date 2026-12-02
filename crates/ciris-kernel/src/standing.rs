@@ -33,6 +33,8 @@
 //! the grant's grantee ([`Role::Grantee`]): a deputy that names the acceptance itself stands on nothing
 //! ([`Nobody::NotTheGrantee`]). The binding names no node, so the grant's grantee is the node read here.
 //!
+//! The seat lane reads a root grant's acceptance through [`owner_of`] ([`crate::seat::root_reading`]): the one reading.
+//!
 //! Not read here: a receipt by a co-holder of the binding (only the binding's owner receipts under it). The
 //! caller presents the rows of one node under one grant.
 
@@ -126,6 +128,10 @@ pub enum Nobody {
     NamesBinding,
     /// The row it names is neither an acceptance nor a binding.
     NotAnAcceptance,
+    /// `acceptance_by_grantee` (CC 3.1.2.1: "The pipeline's own key MUST NOT sign the acceptance"): the acceptance is signed
+    /// by the grantee's own key ([`Role::Grantee`]). It is named first, before [`Nobody::AcceptanceOtherBinding`]: a
+    /// grantee's key is no owner of itself, and the reading says so by name.
+    AcceptanceByGrantee,
     /// `acceptance_other_binding` (N7, the text's refusal): the acceptance it names cites no owner-binding of the
     /// grantee's key, or cites two, or the one it cites is ended (a re-binding of it in the acceptance's past: it does
     /// not follow the owner's newer binding) or is another owner's. A cited binding not held is no refusal: the act
@@ -151,6 +157,7 @@ impl Nobody {
             Nobody::NoAcceptance => "no_acceptance",
             Nobody::NamesBinding => "names_binding",
             Nobody::NotAnAcceptance => "not_an_acceptance",
+            Nobody::AcceptanceByGrantee => "acceptance_by_grantee",
             Nobody::AcceptanceOtherBinding => "acceptance_other_binding",
             Nobody::NotTheGrantee => "not_the_grantee",
             Nobody::EdgeNotAnAct => "edge_not_an_act",
@@ -236,7 +243,8 @@ impl<R: StandingRow> ConferralRow for As<'_, R> {
 }
 
 /// The validator of the owner binding acceptance `a` cites (N7, CC Part 3 "The owner's acceptance": an owner's
-/// acceptance names the binding it is made under in `refs.also.cites`): exactly one cited row ([`StandingRow::cites`],
+/// acceptance names the binding it is made under in `refs.also.cites`): signed by a key that is not the grantee's own
+/// ([`Nobody::AcceptanceByGrantee`], named first), exactly one cited row ([`StandingRow::cites`],
 /// else [`StandingRow::on`]), an owner binding whose owner signed `a`, of the grant's grantee's key where the binding
 /// names its key ([`StandingRow::node`]), and live at `a` (no re-binding of it in `a`'s past). `Ok(Ok(b))`: the
 /// binding; `Ok(Err(why))`: it stands for nothing; `Err(id)`: the row to fetch (a cited binding not held waits,
@@ -250,6 +258,10 @@ pub fn owner_of<'a, R: StandingRow, P: Past<R::Id>>(
     past: &P,
     grant: &conferral::Standing<'_, R::Id, R::Key>,
 ) -> Result<Result<&'a R, Nobody>, R::Id> {
+    // the grantee's own key signs no acceptance of its grant: named first (CC 3.1.2.1)
+    if (grant.role)(a.signer()) == Role::Grantee {
+        return Ok(Err(Nobody::AcceptanceByGrantee));
+    }
     let one = a.on().map(core::slice::from_ref);
     let cites: &[R::Id] = a.cites().or(one).unwrap_or(&[]);
     let b = match cites {

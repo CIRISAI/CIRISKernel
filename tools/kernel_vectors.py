@@ -1036,27 +1036,42 @@ def build_case(num, cid, module, name, replaces=False):
 
 
 # ---- the root lane: cases 8 to 10, replaced by chains from a root grant (check_delegation.py's ROOT_CASES) -----------
-# A root grant to a PERSON, accepted under the person's GENESIS key (kid = iss = the grant's `to`): the crate's
-# root_seat compares the presented signer to the grant's key, so only this path seats in 0.5.0. No device-key case.
+# A root grant to a NODE (a key whose identity type is `node`), owned by a person: the grant `gA` names the node key nA;
+# the owner-binding (`ownership:responsible_party:node:v1`, author uA, sub nA) is at `federation`; the OWNER's
+# `membership:acceptance:v1` (author uA, sub nA, `refs.answers` the grant, `refs.also.cites` the binding, `federation`)
+# seats the node (CC 3.1.2.1, CC 2.6.1.9). Onward hops are signed by the seat holder nA. Two cases beside r8 are negative:
+# the acceptance authored by nA itself, and a grant naming a bare person key: nA / the person are not seated.
 def root_replacements():
     M = importlib.import_module("check_delegation")
     base = M.ROOT_CASES[0]
     name0 = base[0]
+
+    def named(prefix):
+        (c,) = [c for c in M.ROOT_CASES if c[0].startswith(prefix)]
+        return c
+    by_grantee = named("the acceptance is signed by the grantee's own key")
+    bare = named("a grant naming a bare person's key")
     unacc = [r if r["id"] != "rd1" else dict(r, cosigners=()) for r in base[3]]
-    chain, under, by = [], "rs", "uA"
+    chain, under, by = [], "rs", "nA"
     for i in range(1, ST.DEPTH + 2):
         k = "k%d" % i
         chain.append(ST.offer("c%d" % i, by, k, "infra:detect", "room", "seat", (under,), under=under, sub=True,
                               cosigners=(k,)))
         by, under = k, "c%d" % i
-    depth_rows = [base[3][0], base[3][1]] + chain
+    depth_rows = list(base[3][:3]) + chain
     kd, kn = "k%d" % ST.DEPTH, "k%d" % (ST.DEPTH + 1)
     return M, [
         (8, "seat.root.r8_grant_seats_grantee", "replaces 8 (a holder seat concluded by fiat, no wire form): the "
-         "counted grant seats its grantee; as check_delegation.py's ROOT_CASES %r" % name0, base),
+         "counted grant to a node seats it on its owner's acceptance; as check_delegation.py's ROOT_CASES %r" % name0,
+         base),
+        (8, "seat.root.r8_acceptance_by_grantee_not_seated", "beside 8: the same grant, the acceptance authored by the "
+         "grantee nA itself (acceptance_by_grantee): nA is not seated; check_delegation.py's ROOT_CASES %r"
+         % by_grantee[0], by_grantee),
+        (8, "seat.root.r8_person_grantee_not_seated", "beside 8: a grant naming a bare person key, accepted by that key "
+         "(grantee_has_no_owner): it is not seated; check_delegation.py's ROOT_CASES %r" % bare[0], bare),
         (9, "seat.root.r9_hop_not_accepted", "replaces 9 (a holder seat concluded by fiat, no wire form): two consents, "
          "a hop the delegate has not accepted; check_delegation.py's ROOT_CASES %r with rd1 unaccepted" % name0,
-         (base[0], base[1], base[2], unacc, [("uA", "infra", True), ("B", "infra:detect", False)])),
+         (base[0], base[1], base[2], unacc, [("nA", "infra", True), ("B", "infra:detect", False)])),
         (10, "seat.root.r10_depth_cap", "replaces 10 (a holder seat concluded by fiat, no wire form): depth, the link "
          "after the cap does not stand; a chain of %d hops under check_delegation.py's ROOT_CASES %r root seat"
          % (ST.DEPTH + 1, name0),
@@ -1126,14 +1141,31 @@ def root_forward(case, grants):
                 stmts += [{"of": g["id"], "key": h, "as": "self"} for h in g["signers"]]
         elif r.get("conf") == "root":
             g = next(x for x in grants if x["id"] == r["bundle"])
-            if r["signer"] != g["to"] or tuple(r["to"]) != (g["to"],):
-                raise SystemExit("kernel_vectors: a root seat not signed by its grantee has no 0.5.0 wire form")
-            # the grantee person's acceptance of the grant, under its genesis key (kid = iss = the grant's `to`)
+            if tuple(r["to"]) != (g["to"],):
+                raise SystemExit("kernel_vectors: a root seat to another key than the grant's has no wire form")
+            # the acceptance of the grant: authored by its signer (the grantee's owner; or, in a negative case, the
+            # grantee itself), its `sub` the grantee, `refs.answers` the grant, `refs.also.cites` the owner-binding
+            key(r["signer"], ["user"])
+            refs = {"answers": ref(g["id"])}
+            if r.get("cites"):
+                refs["also"] = {"cites": [ref(c) for c in r["cites"]]}
             out_rows[r["id"]] = {"row_type": "scores", "family": "membership:.stage",
                                  "dimension": "membership:acceptance:v1", "sub": ident(g["to"]),
-                                 "authorship": "authored", "author": g["to"],
-                                 "payload": {"asserted_at": ms(now())}, "refs": {"answers": ref(g["id"])}}
-            stmts.append({"of": r["id"], "key": g["to"], "as": "self"})
+                                 "authorship": "authored", "author": r["signer"],
+                                 "payload": {"cohort_scope": "federation", "asserted_at": ms(now())}, "refs": refs}
+            stmts.append({"of": r["id"], "key": r["signer"], "as": "self"})
+        elif r["kind"] == "offer" and r.get("scope") == "owner" and r.get("conf") == "self":
+            # the owner-binding of the grantee node: the owner's and the node's statements, placed at federation
+            (owner,) = r["to"]
+            node = r["obj"]
+            key(owner, ["user"])
+            key(node, ["node"])
+            out_rows[r["id"]] = {"row_type": "delegates_to", "family": "ownership:.relation:.target_kind:.version",
+                                 "dimension": "ownership:responsible_party:node:v1", "sub": ident(node),
+                                 "authorship": "authored", "author": owner,
+                                 "payload": {"delegation_purpose": "owner_binding", "cohort_scope": "federation",
+                                             "asserted_at": ms(now())}}
+            stmts += [{"of": r["id"], "key": owner, "as": "self"}, {"of": r["id"], "key": node, "as": "self"}]
         elif r.get("conf") == "seat":
             (k,) = r["to"]
             key(r["signer"], ["user"]); key(k, ["user"])
@@ -1200,8 +1232,13 @@ def root_present(neutral, signer_pick=0):
         elif w.get("dimension") == "membership:acceptance:v1":
             g = next(x for x in grants if x["id"] == refs["answers"]["label"])
             # presented as the seat the grant gives: an Offer of the grant's duty over the grant's room, the grant as
-            # its bundle, for the grantee; its signer the statement's key (here the genesis key: kid = iss)
-            rows.append(ST.offer(label, vs[0], g["to"], g["duty"], g["scope"], "root", (), bundle=g["id"]))
+            # its bundle, for the grantee; its signer the statement's key (the acceptance's author), and the owner-binding
+            # it cites among the rows it names
+            cites = tuple(c["label"] for c in (refs.get("also") or {}).get("cites", ()))
+            rows.append(ST.offer(label, vs[0], g["to"], g["duty"], g["scope"], "root", cites, bundle=g["id"], cites=cites))
+        elif w["family"] == "ownership:.relation:.target_kind:.version":
+            node = w["sub"]["$identity"]
+            rows.append(ST.offer(label, node, w["author"], "owner", node, "self", (), cosigners=(w["author"],)))
         elif w["family"] == "self:delegates_to":
             k = w["sub"]["$identity"]
             sc = p["scope"]["$set"]

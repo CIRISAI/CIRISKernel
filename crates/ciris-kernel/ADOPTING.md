@@ -115,33 +115,14 @@ that states a scope at that scope, whatever its value (a placement value is no d
 (`BUNDLE_NAMED_FAMILIES`: `key:record`, `identity:occurrence`) stating none at `federation` where `Genesis::Valid`, else
 `Reading::Wait(Needs::GenesisBundle)`; any other family stating none `Reading::Invalid`. `place` calls it for a row
 whose `stated_scope` is `None`: `Placed::WaitBundle` (no end, no refusal, no row to name: ask again when a bundle Valid
-under the anchor naming the row is held; `copy::route` parks the row on its own id) or `Refusal::PlacementUnstated`
-(`placement_unstated`). Which bundle is Valid under which anchor, that it is the FIRST of its lineage or names the row
+under the anchor naming the row is held; `copy::route` parks the row on its own id) or `Refusal::PayloadInvalid("cohort_scope")`
+(`edition2_payload_invalid`, detail `cohort_scope`). Which bundle is Valid under which anchor, that it is the FIRST of its lineage or names the row
 again (a row a LATER bundle names for the first time states a scope or its bundle concludes nothing), and that a record
 a later record supersedes still serves the bundle that names it, are the trust root's (`genesis`'s input): this lane
 reads the answer, never the bundle. `cited_by_bundle` (serving, above) is a different mark and unchanged.
-An `identity:occurrence` that states no `cohort_scope` is a seat's binding where a bundle names it (above); otherwise it is placed at its owner's bindings' cohorts (0.5.4, CC 5.4.6).
-Place it with `audience::place_occurrence`, not `place` (which still refuses it `scope_unknown` with no scope, and
-which `audiences` still uses: the copy rule does not carry an occurrence). Pass `OccurrenceOwner::Unowned` only where
-the node is KNOWN to have no owner (the commons). Otherwise pass `OccurrenceOwner::Bindings` with the LIVE
-owner-binding rows you hold, by the seat lane's one owner reading (`seat::live_owner`, `seat::live_binding`; `seat::nodes_of` for a
-person's nodes): for an occurrence of a node's own identity (its route row), the bindings of THAT node key; for a
-person's own occurrence (a device), the bindings of every node that person owns. Do not pass a withdrawn or
-superseded binding, and do not pass a binding you hold only because it arrived inside a contact envelope (carried
-sealed in a contact request or acceptance, CC 5.4.6: placed nowhere for serving); where you cannot tell how you came
-to hold a binding, pass it, and its stated scope decides (`self` is the owner's own keys, so a contact still serves
-it to nobody). A binding at `self` is the OWNER's self (ruled 2026-11-30; CC 5.4.6, rc23
-`part_5_transport_substrate.md:1123`: "It is the `self` cohort over the owner-binding graph that decides who reaches
-the unannounced remainder"): present `AudienceRow::binding_owner` on every owner binding (the `kid` of the owner's
-statement; the presented `signer` is the node key), and give `place_occurrence` `nodes`, the node keys a key owns
-(`seat::nodes_of` for that key). The crate then serves the binding's cohort to the owner's person's live keys and
-every node any of them owns (`audience::owner_self`). A binding presented with no author is served to `place`'s own
-audience (the node key and the keys it names), narrower. For every other row at `self` the author is the signer, and
+An `identity:occurrence` is placed by `place` at the `cohort_scope` it states, like every row (CC ruling 2026-12-02); where it states none and a bundle names it, it is a seat's binding (above). CC 5.4.6's sentence that it is placed at the cohorts its owner's bindings are placed at is the PRODUCER's duty: the producer states the scope. `audience::place_occurrence`, `place_occurrence_in`, `OccurrenceOwner` and `OccurrencePlaced` (0.5.4: a set of cohorts derived from the owner-binding rows the caller passed, `left_out`, the owner's self composition) are `#[deprecated]` in favour of `place`; a caller that still uses them `#[allow(deprecated)]`s them and moves to `place`. Their text, until removed: pass `OccurrenceOwner::Unowned` only where
+the node is KNOWN to have no owner (the commons), else `OccurrenceOwner::Bindings` with the LIVE owner-binding rows by the seat lane's one owner reading (`seat::live_owner`, `seat::live_binding`; `seat::nodes_of`), never a withdrawn or superseded binding; a binding at `self` is the OWNER's self (`AudienceRow::binding_owner`, `nodes`, `audience::owner_self`); serve `OccurrencePlaced::served()`, an empty set to no one. For every other row at `self` the author is the signer, and
 the nodes are `audience::receives` (below), not a composition of your own: call it with `seat::live_owner` as the owner.
-Serve the occurrence to `OccurrencePlaced::served()`, the union of the cohorts. An empty set is no
-placement known: serve it to no one, never the commons; it grows as bindings land. `left_out` names each binding
-passed that contributes nothing and why: refused (its own refusal) or undecided; fetch or decide those, which never
-widens or blocks the answer meanwhile.
 Give `audience` its persons as `audience::PersonsOf` over the seat model's one persons function: `voice` is
 `seat::Persons::voice` and `keys` is `seat::person_keys`. A key of two persons, an agent's key, a key that revoked
 itself or an evicted genesis key counts as no person: its rows carry none of a person's self or addressed rows. Decode `history_on_join` with `audience::History::from_word`: a
@@ -368,14 +349,22 @@ counted changes in its past, and the members' `moderation_overturn` window named
 lift of any of them as an Offer of scope `act`, `cites()` the act, under `moderation_overturn`, naming the
 objections. Ask `seat::act_in_force` whether one is in force for a reader.
 
-**A seat from a root grant.** Present it as an Offer of `Conf::Root`, `bundle()` the grant's id, `scope()` the
-grant's duty, `obj()` the room the grant names, `to()` and `signer()` the key the grant names; and give the seat rule
-the trust root this node reads (`CutSpec::trust_root`, a `root::RootReading`). Onward hops under it are ordinary
-`Conf::Seat` offers; whether they pass is the charter's (`RootView::sub_delegation`), never the row's `sub` mark.
-
-A root grant naming an owned key is accepted by its owner, and the crate does not read that acceptance in 0.5.0; such a grant seats nobody until 0.5.1. A store does not present the owner's acceptance as the key's own.
-
-A root grant naming a person is accepted under that person's genesis key in 0.5.0: the crate reads the root seat by the key that signed, so an acceptance signed by another live key of the person's roster seats nobody until 0.5.1. A person whose genesis key is lost or evicted from their roster cannot take a root seat in 0.5.0.
+**A seat from a root grant.** Present it as an Offer of `Conf::Root`: the OWNER's acceptance of the grant (CC 3.1.2.1; CC
+2.6.1.9: "On a reply to a root's grant (trust:confers), the author is the owner of the key the grant names and the sub is the
+grantee"). `bundle()` the grant's id, `scope()` the grant's duty, `obj()` the room the grant names, `to()` the key the grant
+names (the grantee, a node or an agent), `signer()` the owner of that key (the acceptance's author), and `cites()` the one
+owner-binding of the grantee's key it is made under (`refs.also.cites`; present that binding among the rows as an Offer of
+scope `owner` over the key, `to()` the owner). Give the seat rule the trust root this node reads (`CutSpec::trust_root`, a
+`root::RootReading` whose `identity` is each key's identity type from its key record). The seat lane reads a root grant's
+acceptance through the standing reading (`standing::owner_of`, via `seat::root_reading`), so a root seat stands only on an
+acceptance that reading accepts. Each refusal is a registered outcome and concludes nothing: `acceptance_by_grantee` (the
+acceptance is signed by the grantee's own key; named first), `grantee_has_no_owner` (the grant names a person's key, which no
+owner-binding binds: `Identity { user: true, node: false }`; "A pipeline with no owner has no acceptance, and its grant
+confers nothing"), `acceptance_other_binding` (it cites no binding of the grantee's key, or two, or one that is ended or is
+another owner's). A cited binding not held seats nothing yet (`cited_binding_not_held`): name it among the row's `names()` so the row waits on it. The grantee, not the owner, holds
+the seat: onward hops under it are ordinary `Conf::Seat` offers signed by the grantee; whether they pass is the charter's
+(`RootView::sub_delegation`), never the row's `sub` mark. The grantee does not accept the seat itself: the owner's acceptance
+is the consent (`seat::root_reading` is public, for the reason of a refusal).
 
 **The moderator election** (C1 to C5, E1 to E3, F1 to F4; CHANGELOG). Present:
 - each ballot as `SeatKind::Ballot`, its `ranking()` best first (up to three), `of()` its election's id row: the
