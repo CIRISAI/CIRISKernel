@@ -454,7 +454,17 @@ impl TRow {
             admission_quorum_basis: opt(&m, "admission_quorum_basis"),
             counted: opt(&m, "counted"),
             of: opt(&m, "of"),
-            answers: opt(&m, "answers"),
+            // a self roster's vote (the model's `answer` row over a roster) answers the proposal its `of` names
+            answers: opt(&m, "answers").or_else(|| {
+                let vote = matches!(m.get("kind"), Some(J::Str(k)) if k == "answer")
+                    && m.contains_key("obj")
+                    && matches!(m.get("says"), Some(J::Str(w)) if w == "assent" || w == "raised");
+                if vote {
+                    opt(&m, "of")
+                } else {
+                    None
+                }
+            }),
             target: if m.get("target").is_some_and(|t| matches!(t, J::Str(_))) { opt(&m, "target") } else { None },
             content: opt(&m, "content"),
             cites: strs(&m, "cites"),

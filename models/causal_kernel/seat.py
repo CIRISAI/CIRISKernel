@@ -5278,6 +5278,8 @@ def self_roster_ends(S):
     out = set()
     for e in S.Cs:
         if e["kind"] != "unseat" or e.get("conf") != "group" or len(e.get("to", ())) != 1: continue
+        # a self roster's eviction concluded as a proposal is an end only where it landed at the reading (0.6.12)
+        if self_roster_change(e) and "answers_unread" not in MUT and not stands(S, e["id"]): continue
         P = [q for q in S.Cs if q["id"] in S.anc[e["id"]]]
         by = {q["id"]: q for q in P}
         g = by.get(e.get("obj"))

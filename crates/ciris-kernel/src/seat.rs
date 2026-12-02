@@ -7698,7 +7698,7 @@ pub fn final_by_ack<R: SeatRow + crate::key_end::KeyEndRow, S: CutSpec<R>>(
     rec.len() >= core::cmp::max(1, (n + 1).saturating_sub(t))
 }
 
-/// The evictions from a person's self roster that concluded in `c`: a counted unseat over a self roster (an object of
+/// The evictions from a person's self roster that concluded in `c` and landed at its reading ([`quorum_standing`]): a counted unseat over a self roster (an object of
 /// kind [`CommunityKind::SelfRoster`]) of exactly one key, which held a live seat of that roster in the row's past
 /// (it removes the key itself, from its own self roster), or the rotated-to key of a rotation it cites whose old key
 /// holds a seat there (the roster's void of the rotation, T3). Read `c` as the rows concluded with no key view; the
@@ -7709,6 +7709,10 @@ pub fn self_roster_ends<R: SeatRow, S: CutSpec<R>>(c: &Concluded<'_, R>, law: &S
     for &e in c.cs() {
         let er = g.row(e);
         if er.seat_kind() != SeatKind::Unseat || er.conf() != Some(Conf::Group) || er.to().len() != 1 {
+            continue;
+        }
+        // a self roster's eviction concluded as a proposal is an end only where it landed at the reading (0.6.12)
+        if self_roster_change(er) && quorum_standing(c, law, spec, None, e) != Quorum::Landed {
             continue;
         }
         let Some(obj) = er.obj() else { continue };
