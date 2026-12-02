@@ -2219,7 +2219,21 @@ pub(crate) fn deciding_growth<R: SeatRow>(
     let duty = |x: &R| cls(x.scope().map(|w| w.as_ref())).as_deref() == Some("duty");
     // one batch: the same deciding voices' duty conferrals (the lead's ruling on r97 B4/B5); one at a later head is
     // no batch with one behind it: the row from behind is re-counted against its signers' own later change
-    let same_batch = |x: &R| duty(qr) && duty(x) && own(x) == own(qr);
+    // and one body's concurrent COUNTED changes (offer, `Conf::Group`, stating a head) by the same deciding voices at
+    // the SAME head set, of the same seat of the same body, are one batch, each read at the head it names (the
+    // Constitution's ruling, 2026-12-01, CC 2.7.7 and 2.7.8: the lone-conferral batch carried to counted changes of
+    // the roster itself); a different voice set or a different head is no batch
+    let counted_change = |x: &R| x.seat_kind() == SeatKind::Offer && x.conf() == Some(Conf::Group) && !x.head().is_empty();
+    let head_set = |x: &R| -> BTreeSet<R::Id> { x.head().iter().cloned().collect() };
+    let same_batch = |x: &R| {
+        (duty(qr) && duty(x) && own(x) == own(qr))
+            || (counted_change(qr)
+                && counted_change(x)
+                && own(x) == own(qr)
+                && x.obj() == qr.obj()
+                && cls(x.scope().map(|w| w.as_ref())) == cls(qr.scope().map(|w| w.as_ref()))
+                && head_set(x) == head_set(qr))
+    };
     concurrent_growth(c, law, q, o, void)
         .into_iter()
         .filter(|&x| offer_of(x).is_some_and(|xr| seats_body(xr) && !same_batch(xr)))

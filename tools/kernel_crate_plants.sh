@@ -1650,6 +1650,9 @@ plant "location: a lapsed or withdrawn proof admits" src/location.rs 'if !contai
 plant "location: a cited proof not held is read as uncited" src/location.rs '        return Err(Wait(missing.clone()));' '        let _ = missing;'
 plant "location: a version stating no instant admits" src/location.rs 'let Some(at) = v.version_instant() else { return Ok(false) };' 'let Some(at) = v.version_instant() else { return Ok(true) };'
 plant "location: the rooms are the cells a cell contains" src/location.rs 'h3::contains(k, cell)) == Some(true))' 'h3::contains(cell, k)) == Some(true))'
+plant "counted_batch_unread: one body's concurrent counted changes by the same voices at one head are growth against each other (CC 2026-12-01; seat_scaling)" src/seat.rs '|| (counted_change(qr)
+                && counted_change(x)' '|| (false
+                && counted_change(x)'
 
 if [ "$n" -eq 1 ]; then
   echo "ciris-kernel plants: $caught of $total caught"

@@ -156,6 +156,7 @@ fn self_roster(n: usize, same: bool) -> (Vec<TRow>, String) {
 }
 
 fn run_self(same: bool, ns: &[usize]) {
+    let a = |s: &str| s.to_string();
     let law = law_of(fixture("seat.json").at("law"));
     for &n in ns {
         let (rows, room) = self_roster(n, same);
@@ -169,12 +170,20 @@ fn run_self(same: bool, ns: &[usize]) {
             got.len(),
             t0.elapsed()
         );
+        // the ruling of 2026-12-01: one body's concurrent counted changes by the same voices at one head are one
+        // batch, so every add stands (no alternation, no cost growth)
+        let want: BTreeSet<String> = if same {
+            [a("A"), a("D")].into_iter().collect()
+        } else {
+            std::iter::once(a("A")).chain((0..n).map(|i| format!("D{i}"))).collect()
+        };
+        let got: BTreeSet<String> = got.into_iter().collect();
+        assert_eq!(got, want, "n = {n} concurrent adds (same device: {same})");
     }
 }
 
-/// Persist's 13-row hang. Run with `--ignored --nocapture` under a timeout: the time per `n` shows the growth.
+/// Persist's 13-row hang (kernel-v0.6.10): all of A's concurrent adds stand, quickly.
 #[test]
-#[ignore]
 fn concurrent_adds_to_one_self_roster() {
     run_self(true, &[1, 2, 3, 4, 5, 6, 7, 8, 9]);
     run_self(false, &[1, 2, 3, 4, 5, 6, 7, 8, 9]);

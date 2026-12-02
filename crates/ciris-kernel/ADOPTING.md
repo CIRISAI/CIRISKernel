@@ -1124,6 +1124,11 @@ only: the crate reads the edges, the charter and the issuer's standing from them
   self-fork for a reader that holds a later row by the same signers. The residual is only a fresh reader that holds
   no later row by them. That reader reads the late row as part of the batch, which is the stated cost of the head
   rule. The same voices at a later head, or other voices, are re-counted.
+  The same batch holds for counted changes of one body's roster itself (CC ruling 2026-12-01, CC 2.7.7 and 2.7.8): its
+  concurrent counted changes signed by the same deciding voices (their signers less the seated keys' own yes) at the
+  same head set are one batch, each read at the head it names. A person's n concurrent device adds to its own self roster
+  all stand, with no re-count against one another. A different voice set at one head, or the same voices at a different
+  head, are re-counted as above.
 - **Named residual (the term).** Within its term a licence's instant is its holder's word, bounded below by the latest
   instant in its own past (`licensure_instant_before_its_past`). So a holder whose term has run can sign a licence
   dated inside the term, as long as nothing later-dated is in its past; the crate cannot tell it from one signed in
