@@ -948,11 +948,8 @@ pub fn revision_head<R: ContentRow>(
     if let Some(m) = missing {
         return RevisionHead::Waits(m);
     }
-    let heads: BTreeSet<R::Id> = members
-        .iter()
-        .filter(|i| !members.iter().any(|j| edge(by[**j], by[**i])))
-        .map(|i| (*i).clone())
-        .collect();
+    let heads: BTreeSet<R::Id> =
+        members.iter().filter(|i| !members.iter().any(|j| edge(by[*j], by[*i]))).map(|i| (*i).clone()).collect();
     let mut it = heads.iter();
     match (it.next(), it.next()) {
         (Some(h), None) => RevisionHead::Head(h.clone()),

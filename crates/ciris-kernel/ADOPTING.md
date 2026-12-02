@@ -1030,7 +1030,7 @@ class. A grant permits and never obliges: a node may always send less, with no r
 - Pass a `consent::Reading` (REQUIRED; no default counts every voice), over the key lane, the seat rows and these
   rows in one causal order, for the reading node: `counts` is `key_end::KeyReading` (its reader, final counts and
   self roster), `person` is `seat::Persons::voice` over the concluded rows in the row's past, and `owner` is
-  `seat::live_binding_at` (the raw `seat::Seats::owner` less revocations) over the concluded rows in the row's past (with the row where asked; every held row for
+  `seat::Seats::owner` over the concluded rows in the row's past (NOT `live_binding_at`: a key's revocation is read once, by `counts`, so an honest revocation keeps the voice of the owner's rows in its past; reading it again by instant silences them) (with the row where asked; every held row for
   none). Conclude every lane ONCE, in one causal order: the key lane by `key_end::conclude_rule`, the consent rows by
   `consent::conclude_rule`, the rest by the seat rule; build the `KeyReading`, the `Persons` and the `Seats` over
   that one conclusion, and give `Persons` a cut that carries the key view (a key's key-lane revocation is read
@@ -1623,9 +1623,9 @@ ids]))`. A store reads nothing through the reference while it is `Rivals`; a ref
   its head, it begins a chain of its own.
 - **The consent steward arm has no delegator (0.6.9).** `consent::Reading::delegator` is removed (CC 3.4.7.3: the
   granter of an unmarked `delegates_to` confers a job, not custody; custody is the owner's, a principal).
-- The kernel's own consent test now reads the owner by `seat::live_binding_at` at the reading row's own instant
-  (`live_binding` where it states none), as persist should (K14), not by `Seats::owner`, which reads no revocation or
-  term.
+- The consent reading's `owner` is `seat::Seats::owner` over the row's past, NOT `live_binding_at`: the key lane's
+  `counts` reads a revocation once, by causal past; reading it again by instant silences the owner's grants an
+  honest revocation keeps (the kernel's consent test, `end_to_end`, shows the four cases that move).
 
 
 ### A config key, a consent stance, and who may sign (persist, 0.6.9)
