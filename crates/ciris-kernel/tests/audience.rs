@@ -2,6 +2,7 @@
 //! `models/causal_kernel/audience.py` (fixture `audience.json`, written by `check_audience.py`): every family
 //! pattern of the table in every cohort scope, and the hand-written cases, the copy rule among them.
 #![allow(clippy::type_complexity)]
+#![allow(deprecated)] // place_occurrence_in, OccurrenceOwner, OccurrencePlaced: deprecated for `place`, still replayed
 
 mod common;
 use ciris_kernel::audience::{
@@ -38,6 +39,8 @@ struct ARow {
     binding_owner: Option<String>,
     // on an owner binding: the key it owns
     owned: Option<String>,
+    // the one key a row stating self is addressed to
+    recipient: Option<String>,
 }
 
 impl AudienceRow for ARow {
@@ -60,6 +63,9 @@ impl AudienceRow for ARow {
     }
     fn named(&self) -> &[String] {
         &self.named
+    }
+    fn recipient(&self) -> Option<&String> {
+        self.recipient.as_ref()
     }
     fn names(&self) -> &[String] {
         &self.names
@@ -142,6 +148,7 @@ fn arow(j: &J) -> ARow {
         bundle_cited: j.get("bundle_cited").is_some_and(|v| v.b()),
         binding_owner: j.get("binding_owner").and_then(|v| v.opt_s()),
         owned: j.get("owned_key").and_then(|v| v.opt_s()),
+        recipient: j.get("recipient").and_then(|v| v.opt_s()),
     }
 }
 
@@ -202,6 +209,7 @@ fn every_family_in_every_scope() {
     for g in fx.at("generated").arr() {
         let room = g.get("room").and_then(|v| v.opt_s());
         let r = ARow {
+            recipient: None,
             id: "x".into(),
             family: g.at("name").s().to_string(),
             scope: g.at("scope").s().to_string(),
@@ -417,6 +425,7 @@ fn history_on_join_words() {
     for h in fx.at("history").arr() {
         let rec = h.get("record").and_then(|v| v.opt_s());
         let r = ARow {
+            recipient: None,
             id: "m".into(),
             family: "chat:general".into(),
             scope: "community".into(),
@@ -574,6 +583,7 @@ fn undecided_path() {
     for c in u.at("cases").arr() {
         let scope = c.at("scope").s().to_string();
         let r = ARow {
+            recipient: None,
             id: "u".into(),
             family: c.at("family").s().to_string(),
             room: if scope == "community" { Some("r1".into()) } else { None },
@@ -678,6 +688,7 @@ fn persons_from_the_seat_model() {
 #[test]
 fn a_missing_head_waits() {
     let row = ARow {
+        recipient: None,
         id: "m".into(),
         family: "chat:message".into(),
         scope: "community".into(),

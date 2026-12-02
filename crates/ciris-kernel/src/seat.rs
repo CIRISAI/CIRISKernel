@@ -117,6 +117,9 @@ pub enum Conf {
     Group,
     /// A root grant ([`SeatRow::bundle`] the grant's id): the seat the grant gives its key in the room it names, for
     /// its duty, read against the trust root this node reads ([`CutSpec::trust_root`], [`crate::root::RootView::seat_grant`]).
+    /// The row is the owner's acceptance of the grant: signed by the owner of the grantee's key, `to` the grantee, citing
+    /// the owner binding it is made under ([`SeatRow::cites`]); the seat lane reads it through the standing reading
+    /// ([`root_reading`]).
     Root,
 }
 
@@ -171,6 +174,14 @@ pub enum SeatKind {
     /// active in the group reads it through the key's acceptance ([`SeatRow::answers`], [`widening_enabled`]). A
     /// proposal naming nobody concludes nothing (no open door).
     Proposal,
+    /// An answer to a self roster's proposal (`objection:assent:v1` or `objection:raised:v1`, CC 3.3.6.4 and 3.1.9.2):
+    /// [`Row::signer`] is the voting key, [`SeatRow::answers`] the proposal it answers (the proposal's id is also among
+    /// [`Row::names`]), [`SeatRow::says`] the state (`assent` or `raised`), and [`SeatRow::obj`] the identity key of the
+    /// roster it votes in (`Obj::Key`, the answer's `cohort_key_id`). An answer whose object is not the proposal's
+    /// roster is not read. The strict majority of the roster approving, the proposer counted, lands the proposal at
+    /// once (an `assent` is a voice of it, through the key view like every voice: [`answer_keys`]); a strict majority
+    /// of the others raising refuses it. A key that answers both ways says nothing.
+    Answer,
     /// Anything else.
     Other,
 }
@@ -435,6 +446,12 @@ pub trait SeatRow: Row {
     /// ([`SeatKind::Proposal`]) for that group ([`widening_enabled`]). Default `None`: an acceptance that answers none
     /// admits no one.
     fn answers(&self) -> Option<&Self::Id> {
+        None
+    }
+    /// What an answer or a landing says (one method for the seat and the window): a window answer's word (`assent`,
+    /// `raised`, `for`, `against`, `cosign`, `ballot`, `object`, `withdraw`), a landing's outcome, and an
+    /// [`SeatKind::Answer`]'s state (`assent` or `raised`). Default `None`.
+    fn says(&self) -> Option<&Self::Word> {
         None
     }
     /// A proposal's `expires_at`, in the unit [`SeatRow::asserted`] states its own instant in (the crate compares the
@@ -1582,13 +1599,115 @@ pub fn affiliation_removal<'r, R: SeatRow + 'r>(law: &SeatLaw, get: &dyn Fn(&R::
         && r.obj().is_some_and(|obj| kind_of(law, get, &obj) == Some(CommunityKind::Affiliation))
 }
 
-/// Whether a `Conf::Root` offer `r` over `obj` is the seat a root grant gives (cross-object rest 5): it names the
-/// grant ([`SeatRow::bundle`]), is to and signed by the key the grant names, over the room the grant names, of the
-/// grant's duty, and the grant resolves at this node ([`crate::root::RootView::seat_grant`]); with no root read it seats
-/// nothing.
-fn root_seat<R: SeatRow, S: CutSpec<R>>(spec: &S, r: &R, obj: &ObjOf<R>) -> bool {
-    let (Some(view), Some(gid), Some(scope)) = (spec.trust_root(), r.bundle(), r.scope()) else { return false };
-    view.seat_grant(gid, obj, scope.as_ref()).is_ok_and(|k| r.to() == [k.clone()].as_slice() && *r.signer() == k)
+/// A row as the standing lane reads it, for a root grant's acceptance ([`root_reading`]): the acceptance itself, or an
+/// owner binding of the grantee's key (an offer of scope `owner` over the key, `to` the owner).
+struct StandsOn<'a, R: SeatRow> {
+    row: &'a R,
+    kind: crate::standing::Kind,
+    on: Option<R::Id>,
+    node: Option<R::Key>,
+    owner: Option<R::Key>,
+}
+
+impl<R: SeatRow> crate::standing::StandingRow for StandsOn<'_, R> {
+    type Id = R::Id;
+    type Key = R::Key;
+    fn id(&self) -> &R::Id {
+        self.row.id()
+    }
+    fn kind(&self) -> crate::standing::Kind {
+        self.kind
+    }
+    fn signer(&self) -> &R::Key {
+        self.row.signer()
+    }
+    fn head(&self) -> Option<&R::Id> {
+        None
+    }
+    fn on(&self) -> Option<&R::Id> {
+        self.on.as_ref()
+    }
+    fn cites(&self) -> Option<&[R::Id]> {
+        (self.kind == crate::standing::Kind::Acceptance).then(|| self.row.cites())
+    }
+    fn node(&self) -> Option<&R::Key> {
+        self.node.as_ref()
+    }
+    fn owner(&self) -> Option<&R::Key> {
+        self.owner.as_ref()
+    }
+}
+
+/// Why a `Conf::Root` offer `r` is, or is not, the seat a root grant gives (cross-object rest 5; CC 3.1.2.1, CC 2.6.1.9:
+/// "On a reply to a root's grant (trust:confers), the author is the owner of the key the grant names and the sub is the
+/// grantee"). `r` is the grant's acceptance, as the seat lane reads it: it names the grant ([`SeatRow::bundle`]), is to
+/// the key the grant names, over the room the grant names, of the grant's duty, and the grant resolves at this node
+/// ([`crate::root::RootView::seat_grant`], which refuses a grant naming a person's key, `grantee_has_no_owner`). It
+/// stands on the owner's acceptance the standing reading accepts: [`crate::standing::owner_of`] over `rows` (the rows
+/// the reader holds, concluded) and `past` (is the first row in the past of the second). `Err` is the registered
+/// outcome's name, which concludes nothing: `acceptance_by_grantee` (signed by the grantee's own key, named first),
+/// `acceptance_other_binding`, or a seat-grant reason. With no root read it seats nothing (`no_root_read`).
+pub fn root_reading<R: SeatRow, S: CutSpec<R>>(
+    spec: &S,
+    r: &R,
+    rows: &[&R],
+    past: &dyn Fn(&R::Id, &R::Id) -> bool,
+) -> Result<(), &'static str> {
+    use crate::conferral::{Role, Who};
+    use crate::standing::{Kind, StandingRow};
+    let (Some(view), Some(gid), Some(scope), Some(obj)) = (spec.trust_root(), r.bundle(), r.scope(), r.obj()) else {
+        return Err("no_root_read");
+    };
+    let k = view.seat_grant(gid, &obj, scope.as_ref())?;
+    if r.to() != [k.clone()].as_slice() {
+        return Err("acceptance_other_grantee");
+    }
+    // the owner bindings of the grantee's key among the rows, and the acceptance, as the standing lane reads them
+    let of_key: ObjOf<R> = Obj::Key(k.clone());
+    let is_binding = |q: &R| {
+        q.seat_kind() == SeatKind::Offer
+            && q.scope().is_some_and(|s| s.as_ref() == "owner")
+            && q.obj().as_ref() == Some(&of_key)
+    };
+    let bound: Vec<&R> = rows.iter().copied().filter(|q| is_binding(q)).collect();
+    let mut seen: Vec<StandsOn<'_, R>> = bound
+        .iter()
+        .map(|&b| StandsOn {
+            row: b,
+            kind: Kind::Binding,
+            // a binding that names an earlier binding of the key re-binds it and ends it
+            on: b.names().iter().find(|n| *n != b.id() && bound.iter().any(|x| x.id() == *n)).cloned(),
+            node: Some(k.clone()),
+            owner: match b.to() {
+                [o] => Some(o.clone()),
+                _ => None,
+            },
+        })
+        .collect();
+    seen.push(StandsOn { row: r, kind: Kind::Acceptance, on: None, node: None, owner: None });
+    let held: Vec<&StandsOn<'_, R>> = seen.iter().collect();
+    let index: BTreeMap<&R::Id, &StandsOn<'_, R>> = held.iter().map(|x| (x.id(), *x)).collect();
+    let role = |x: &R::Key| if *x == k { Role::Grantee } else { Role::Other };
+    let grant = crate::conferral::Standing {
+        role: &role,
+        other_standing: false,
+        who: Who::ConferrerOnly,
+        reader_acks: &[],
+        deputy_depth: 0,
+    };
+    let asked = |a: &R::Id, b: &R::Id| -> Result<bool, R::Id> { Ok(past(a, b)) };
+    let me = held.last().copied().ok_or("no_root_read")?;
+    match crate::standing::owner_of(me, &index, &held, &asked, &grant) {
+        Ok(Ok(_)) => Ok(()),
+        Ok(Err(why)) => Err(why.as_str()),
+        Err(_) => Err("cited_binding_not_held"),
+    }
+}
+
+/// Whether a `Conf::Root` offer `r` is the seat a root grant gives ([`root_reading`]: it seats only where the
+/// acceptance reads as the owner's).
+fn root_seat<R: SeatRow, S: CutSpec<R>>(spec: &S, r: &R, rows: &[&R], past: &dyn Fn(&R::Id, &R::Id) -> bool) -> bool {
+    root_reading(spec, r, rows, past).is_ok()
 }
 
 /// The duty that authorises a duty holder's lone act against a key or content (CC 4.5.5; CC 3.1.9.2): `slash` for a
@@ -2849,7 +2968,7 @@ pub enum SeatSlot<I, K> {
 pub enum SeatSay<I, W> {
     /// An unseat: the seat is ended.
     Out,
-    /// A window row's word ([`crate::window::WindowRow::says`]).
+    /// A window row's word ([`SeatRow::says`]).
     Word(W),
     /// Any other row.
     Row(I),
@@ -3554,6 +3673,23 @@ impl<'c, 'a, R: SeatRow, S: CutSpec<R>> Seats<'c, 'a, R, S> {
             .collect();
         // a seating behind the reader's line does not stand for it and takes no part in C4
         let beaten = if elections { ecx.beaten(&stale) } else { BTreeSet::new() };
+        // a self roster's counted change stands at this reading only where its count is met over the rows of the reading,
+        // the answers among them ([`quorum_standing`], CC 3.3.6.4: "a strict majority of the roster approving gives
+        // landed at once"); one that does not seats nothing and cuts nothing, and a row built on it is void with it
+        let pend: Vec<usize> = cs
+            .iter()
+            .copied()
+            .filter(|&i| {
+                self_roster_change(g.row(i))
+                    && !stale.contains(&i)
+                    && quorum_over(g, cs, law, spec, i, cache) != Quorum::Landed
+            })
+            .collect();
+        if !pend.is_empty() {
+            let built: Vec<usize> = cs.iter().copied().filter(|&x| pend.iter().any(|&q| g.in_past(q, x))).collect();
+            stale.extend(pend);
+            stale.extend(built);
+        }
         // each unseat that counts, with its object read once
         // a one-officer affiliation's act is a proposal: decided only by an eligible outside voice on its own row
         // ([`decided_over`], G15)
@@ -3833,7 +3969,9 @@ impl<'c, 'a, R: SeatRow, S: CutSpec<R>> Seats<'c, 'a, R, S> {
             if o.merge() {
                 return true;
             }
-            if signed {
+            // a root grant's seat stands on the owner's acceptance of the grant (the offer's signer, read by
+            // `root_seat`), not on the grantee's own: the grantee node consents by its owner's
+            if signed || o.conf() == Some(Conf::Root) {
                 return !own_void(oi, o, k);
             }
             // a node's seat over an infrastructure community stands on the founders' count alone (a node has no
@@ -3883,6 +4021,16 @@ impl<'c, 'a, R: SeatRow, S: CutSpec<R>> Seats<'c, 'a, R, S> {
             .filter(|q| is_dissolve(*q) && !dropped.contains(q.id()))
             .filter_map(|q| q.obj())
             .collect();
+        // a root grant's acceptance is read through the standing reading over the rows concluded here
+        let root_rows: Vec<&'a R> = if cs.iter().any(|&i| g.row(i).conf() == Some(Conf::Root)) {
+            cs.iter().map(|&i| g.row(i)).collect()
+        } else {
+            Vec::new()
+        };
+        let root_past = |a: &R::Id, b: &R::Id| match (g.idx(a), g.idx(b)) {
+            (Some(a), Some(b)) => g.in_past(a, b),
+            _ => false,
+        };
         for &oi in cs {
             let o = g.row(oi);
             if o.seat_kind() != SeatKind::Offer
@@ -3895,7 +4043,7 @@ impl<'c, 'a, R: SeatRow, S: CutSpec<R>> Seats<'c, 'a, R, S> {
             }
             // a root grant's seat is re-read at the reader: held only while its grant resolves in this node's root view
             // now, whatever it concluded under
-            if o.conf() == Some(Conf::Root) && !o.obj().is_some_and(|ob| root_seat(spec, o, &ob)) {
+            if o.conf() == Some(Conf::Root) && !root_seat(spec, o, &root_rows, &root_past) {
                 continue;
             }
             if !gone.is_empty() && o.obj().is_some_and(|ob| gone.contains(&ob)) {
@@ -5450,7 +5598,15 @@ fn revoked_itself<'r, R: SeatRow + 'r>(rows: impl IntoIterator<Item = &'r R>, k:
 /// scope `s` over `g`) that concluded, neither in the row's past nor having the row in its own, counts at its own
 /// head and is out of force from that head on: the key is out for a row that has every head the eviction names in
 /// its past.
-fn evicted_from<R: SeatRow>(c: &Concluded<'_, R>, at: usize, g: &ObjOf<R>, s: &str, k: &R::Key) -> bool {
+fn evicted_from<R: SeatRow, S: CutSpec<R>>(
+    c: &Concluded<'_, R>,
+    law: &SeatLaw,
+    spec: &S,
+    at: usize,
+    g: &ObjOf<R>,
+    s: &str,
+    k: &R::Key,
+) -> bool {
     c.cs().iter().copied().any(|e| {
         let er = c.g.row(e);
         er.seat_kind() == SeatKind::Unseat
@@ -5460,6 +5616,9 @@ fn evicted_from<R: SeatRow>(c: &Concluded<'_, R>, at: usize, g: &ObjOf<R>, s: &s
             && c.g.concurrent(e, at)
             && !er.head().is_empty()
             && er.head().iter().all(|h| c.g.idx(h).is_some_and(|h| h == at || c.g.in_past(h, at)))
+            // a self roster's eviction concluded as a proposal counts as one only where it has landed at the current
+            // reading ([`quorum_standing`]); an unlanded one cuts nothing, concurrent or not
+            && (!self_roster_change(er) || quorum_standing(c, law, spec, None, e) == Quorum::Landed)
     })
 }
 
@@ -5734,7 +5893,7 @@ pub fn person_at<R: SeatRow, S: CutSpec<R>>(
         return None;
     }
     let rows: Vec<&R> = c.cs().iter().copied().filter(|&q| c.g.in_past(q, at)).map(|q| c.g.row(q)).collect();
-    let keep = |g: &ObjOf<R>, s: &str, key: &R::Key| key != k || !evicted_from(c, at, g, s, k);
+    let keep = |g: &ObjOf<R>, s: &str, key: &R::Key| key != k || !evicted_from(c, law, spec, at, g, s, k);
     let hit = rosters_by_key(&rows, law, spec, &keep).0.remove(k).unwrap_or_default();
     // the person is its IDENTITY key, the genesis key that signed its rosters' founding records (the self roster's
     // object is the identity key, never one roster row or one key record): two rosters of one genesis key are one
@@ -6301,7 +6460,27 @@ fn members_at_c<R: SeatRow, S: CutSpec<R>>(
     // laying down: a withdrawal is no counted change, so no head is read through)
     let at_row = |q: &R| g.idx(q.id()).is_some_and(at);
     let acc: BTreeSet<&R::Id> = completing(&rows, law, &by, obj, &at_row, &in_past).iter().map(|q| q.id()).collect();
-    let read = |q: usize| at(q) || g.row(q).seat_kind() == SeatKind::Withdraw || acc.contains(g.row(q).id());
+    // a self roster's change in the heads' past stands by its answers ([`quorum_standing`]), which are after it: the
+    // answers the row holds of those changes are read with them (a head is the last landed row, and the row naming it
+    // holds the answers that landed it)
+    let ans: BTreeSet<&R::Id> = anc
+        .iter()
+        .copied()
+        .filter(|&q| {
+            let a = g.row(q);
+            a.seat_kind() == SeatKind::Answer
+                && !at(q)
+                && !void.contains(a.id())
+                && a.answers().and_then(|o| g.idx(o)).is_some_and(&at)
+        })
+        .map(|q| g.row(q).id())
+        .collect();
+    let read = |q: usize| {
+        at(q)
+            || g.row(q).seat_kind() == SeatKind::Withdraw
+            || acc.contains(g.row(q).id())
+            || ans.contains(g.row(q).id())
+    };
     let sc = concluded_over(anc.iter().filter(|&&q| read(q)).map(|&q| g.row(q)));
     Seats::build(&sc, law, spec, None, None, cache).holders(scope, obj, None)
 }
@@ -6953,6 +7132,9 @@ pub fn stay_ended_in_past<R: SeatRow>(p: &Past<'_, '_, R>, law: &SeatLaw, obj: &
 /// names that themselves name every head it is counted over.
 pub fn voices<R: SeatRow>(r: &R, p: &Past<'_, '_, R>) -> BTreeSet<R::Key> {
     let mut v = voices_raw(r, p);
+    // a self roster's counted change: the keys that assent to it by an answer row held in `p` (CC 3.3.6.4, the quorum
+    // path); a key that spoke by a statement on the row and by an assent is one voice (a set)
+    v.extend(answer_keys(r, p, &|_| true).0);
     // a counted row citing a rotation of a key (the self roster's void of it, T3): the old key the rotation claims to
     // succeed is the subject of the dispute and no voice of it
     for n in r.names() {
@@ -6961,6 +7143,289 @@ pub fn voices<R: SeatRow>(r: &R, p: &Past<'_, '_, R>) -> BTreeSet<R::Key> {
         }
     }
     v
+}
+
+/// A counted change of a self roster: the proposer's `identity:occurrence` (an offer) or revocation (an unseat) under
+/// the policy rows `self_roster_add` and `self_roster_evict` (CC 3.3.6.4, 4.5.13).
+fn self_roster_change<R: SeatRow>(r: &R) -> bool {
+    matches!(r.seat_kind(), SeatKind::Offer | SeatKind::Unseat)
+        && r.conf() == Some(Conf::Group)
+        && r.policy().is_some_and(|w| matches!(w.as_ref(), "self_roster_add" | "self_roster_evict"))
+}
+
+/// The keys that answer counted self-roster change `r` by the [`SeatKind::Answer`] rows held in `p`, as
+/// (assenting, raising): each answer names `r` in [`SeatRow::answers`], is over `r`'s roster ([`SeatRow::obj`] is the
+/// roster's own object, or the identity key that signed the roster's founding row, the answer's `cohort_key_id`), and
+/// counts only where `counts` says its signer's signature on that row does (the key view, [`voices_with`]). A key that
+/// answered both ways says nothing and is in neither. Empty for a row that is no self-roster change (CC 3.3.6.4).
+///
+/// **The reading.** A count reads the answers in the past `p` it is given, so a proposal's count at a row `at` is the
+/// count over `at`'s past, the answers in it among the rows, and at the current reading over every answer held: more
+/// held answers can only add voices (a strict majority approving lands the change once, a strict majority of the
+/// others raising refuses it once). The one clause that is not monotone is the text's own: the key that answers both
+/// ways.
+pub fn answer_keys<R: SeatRow>(
+    r: &R,
+    p: &Past<'_, '_, R>,
+    counts: &dyn Fn(&R) -> bool,
+) -> (BTreeSet<R::Key>, BTreeSet<R::Key>) {
+    let (mut yes, mut no): (BTreeSet<R::Key>, BTreeSet<R::Key>) = (BTreeSet::new(), BTreeSet::new());
+    if !self_roster_change(r) {
+        return (yes, no);
+    }
+    let roster = r.obj();
+    for a in p.rows() {
+        if a.seat_kind() != SeatKind::Answer || a.answers() != Some(r.id()) || !counts(a) {
+            continue;
+        }
+        // the answer's object is the proposal's roster: the roster's own object, or its identity key
+        let over = match (a.obj(), &roster) {
+            (Some(x), Some(y)) if x == *y => true,
+            (Some(Obj::Key(k)), Some(Obj::Row(g))) => p.get(g).is_some_and(|f| *f.signer() == k),
+            _ => false,
+        };
+        if !over {
+            continue;
+        }
+        match a.says().map(|w| w.as_ref()) {
+            Some("assent") => {
+                yes.insert(a.signer().clone());
+            }
+            Some("raised") => {
+                no.insert(a.signer().clone());
+            }
+            _ => {}
+        }
+    }
+    let both: BTreeSet<R::Key> = yes.intersection(&no).cloned().collect();
+    yes.retain(|k| !both.contains(k));
+    no.retain(|k| !both.contains(k));
+    (yes, no)
+}
+
+/// Where a self roster's counted change stands at a reading ([`quorum_standing`], CC 3.3.6.4: the quorum path).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Quorum {
+    /// A strict majority of the roster at the head the change names approves it, the proposer counted (its own signers
+    /// and the keys that assent by an answer row in the reading): it lands at once, seats and cuts from here on.
+    Landed,
+    /// A strict majority of the others raised: refused at once.
+    Refused,
+    /// Neither: a proposal, seating and cutting nothing, that more answers in the reading can still land or refuse.
+    Open,
+    /// An occurrence of a key already seated at the head it names, in a person's own roster: no roster change (no
+    /// count, no window, nothing seated anew).
+    NoChange,
+}
+
+/// THE ONE READING of a self roster's counted change `q` (a row of `c`) at a reading (CC 3.3.6.4, the quorum path),
+/// the crate's `seat.quorum_standing`: [`Quorum::Landed`] where a strict majority of the roster at the head `q` names
+/// approves, the proposer counted; [`Quorum::Refused`] where a strict majority of the others raised;
+/// [`Quorum::NoChange`] where `q` is an occurrence of a key already seated at the head it names of a person's own
+/// roster; [`Quorum::Open`] otherwise (and for a row that is no self-roster change, or did not conclude: it stands by
+/// its own conclusion and this reading says nothing of it).
+///
+/// `at`: `None` reads the current reading, every concluded row of `c`; `Some(a)` reads `a`'s past (the concluded rows
+/// in the past of row `a`), the reading a row `a` that names `q` as a head holds. The count is the seat rule's own
+/// ([`seat_rule`]'s group count) over `q`'s past and the answers of the reading ([`SeatKind::Answer`], named
+/// by [`SeatRow::answers`]), so the voices read through the key view like every voice. Monotone in the reading: a row
+/// added adds assents and raised, never takes a seat of the count away; the one clause that is not monotone is the
+/// text's own, a key that answers both ways says nothing ([`answer_keys`]). A self-roster change concludes as a
+/// proposal ([`seat_rule`]) and seats, cuts and counts as a head only where this says landed: [`Seats`] reads it for
+/// every concluded change of its set, the head rules over the row's own past (`newer_head_in_past_g`),
+/// [`members_at`] for the answers of the changes in the heads' past, [`person_at`] and `rosters_by_key` through
+/// [`Seats`], and [`person_at`]'s rule 4 for a concurrent eviction. The reference is `seat.quorum_standing`.
+pub fn quorum_standing<R: SeatRow, S: CutSpec<R>>(
+    c: &Concluded<'_, R>,
+    law: &SeatLaw,
+    spec: &S,
+    at: Option<usize>,
+    q: usize,
+) -> Quorum {
+    quorum_standing_with(c, law, spec, at, q, None)
+}
+
+/// Whether row `i` of `c` concluded and, where it is a self roster's counted change, stands at the current reading
+/// ([`quorum_standing`] says [`Quorum::Landed`]): the reading of "its count is met" for a concluded set. Every other row
+/// stands as it concluded. The reference is `seat.stands` (the checks' reading of a concluded set).
+pub fn stands<R: SeatRow, S: CutSpec<R>>(c: &Concluded<'_, R>, law: &SeatLaw, spec: &S, i: usize) -> bool {
+    c.concluded(i) && (!self_roster_change(c.g.row(i)) || quorum_standing(c, law, spec, None, i) == Quorum::Landed)
+}
+
+/// [`quorum_standing`], its answer kept in `cache` (per proposal, the rows it is read over and the reading state: the
+/// model's `_STAND_MEMO`).
+fn quorum_standing_with<R: SeatRow, S: CutSpec<R>>(
+    c: &Concluded<'_, R>,
+    law: &SeatLaw,
+    spec: &S,
+    at: Option<usize>,
+    q: usize,
+    cache: Option<&MembersAt<R>>,
+) -> Quorum {
+    if !c.concluded(q) || !self_roster_change(c.g.row(q)) {
+        return Quorum::Open;
+    }
+    // the reading's concluded rows, ascending: all of them, or the concluded rows in the past of `at`
+    let rows: Vec<usize> = match at {
+        None => c.cs().to_vec(),
+        Some(a) => c.cs().iter().copied().filter(|&x| c.g.in_past(x, a)).collect(),
+    };
+    if rows.binary_search(&q).is_err() {
+        return Quorum::Open; // the proposal is not in the reading
+    }
+    quorum_over(&c.g, &rows, law, spec, q, cache)
+}
+
+/// [`quorum_standing`] over the reading `rows` (concluded rows of `g`, ascending) for the self-roster change `qi`
+/// among them: the proposal's concluded past and the answers naming it, read as the past of the proposal
+/// (`Past::new` over exactly those rows, the answers among the voices). The answers are bounded causally
+/// ([`effective_answers`]). The reference is `seat.quorum_standing`.
+fn quorum_over<R: SeatRow, S: CutSpec<R>>(
+    g: &Graph<'_, R>,
+    rows: &[usize],
+    law: &SeatLaw,
+    spec: &S,
+    qi: usize,
+    cache: Option<&MembersAt<R>>,
+) -> Quorum {
+    let q = g.row(qi);
+    // P: the reading's rows in the proposal's past; the answers: the reading's answer rows naming the proposal
+    let anc = g.ancestors(qi);
+    let base: Vec<usize> = rows.iter().copied().filter(|&x| anc.has(x)).collect();
+    let ans: Vec<usize> = rows
+        .iter()
+        .copied()
+        .filter(|&a| {
+            let r = g.row(a);
+            r.seat_kind() == SeatKind::Answer && r.answers() == Some(q.id())
+        })
+        .collect();
+    // the count reads through the pass's cache, a cache of its own where the caller gave none
+    let local = MembersAt::<R>::default();
+    let cache = cache.unwrap_or(&local);
+    // the changes void for the proposal (S''), as the seat rule reads them for its count (the model's `_VOID.append`)
+    let void = void_changes(&Past::new(g, qi, &base), law, spec, Some(cache));
+    cache.void.borrow_mut().push(void);
+    let eff = effective_answers(g, qi, &base, &ans, law, spec, cache);
+    let out = standing_over(g, qi, &base, &eff, law, spec, cache);
+    cache.void.borrow_mut().pop();
+    out
+}
+
+/// The answers read for proposal `qi` (CC 3.3.6.4, the causal bound: "An answer that names the landing came after it
+/// and changes nothing"): an answer is DISREGARDED where its own causal past already holds the proposal and effective
+/// answers that meet the enact count (landed) or the cancel count (refused) without it. Read in causal order (fewest
+/// ancestors first), each answer against the effective answers in its own past. So an assent then a raise by one key
+/// before the count is met say nothing (both ways, [`answer_keys`]), a raise whose past holds the met count is ignored
+/// (it unseats nobody: removal is by eviction), and two answers of one key with neither in the other's past say
+/// nothing, always. The reference is `seat.effective_answers`.
+fn effective_answers<R: SeatRow, S: CutSpec<R>>(
+    g: &Graph<'_, R>,
+    qi: usize,
+    base: &[usize],
+    ans: &[usize],
+    law: &SeatLaw,
+    spec: &S,
+    cache: &MembersAt<R>,
+) -> Vec<usize> {
+    let mut order: Vec<usize> = ans.to_vec();
+    order.sort_by(|&a, &b| (g.level(a), g.row(a).id()).cmp(&(g.level(b), g.row(b).id())));
+    let mut eff: Vec<usize> = Vec::new();
+    for a in order {
+        let before: Vec<usize> = eff.iter().copied().filter(|&b| g.in_past(b, a)).collect();
+        if matches!(standing_over(g, qi, base, &before, law, spec, cache), Quorum::Landed | Quorum::Refused) {
+            continue; // it came after the landing (or the refusal) and changes nothing
+        }
+        eff.push(a);
+    }
+    eff
+}
+
+/// The standing of proposal `qi` over its past `base` and the answers `ans` (all by index): kept per (proposal, those
+/// rows, the reading state) in `cache`, as the model keeps it per (proposal, the rows read, the planted breaks and
+/// tables). The caller has pushed the proposal's void.
+fn standing_over<R: SeatRow, S: CutSpec<R>>(
+    g: &Graph<'_, R>,
+    qi: usize,
+    base: &[usize],
+    ans: &[usize],
+    law: &SeatLaw,
+    spec: &S,
+    cache: &MembersAt<R>,
+) -> Quorum {
+    let mut pp: Vec<usize> = base.iter().chain(ans.iter()).copied().collect();
+    pp.sort_unstable();
+    pp.dedup();
+    let past = Past::new(g, qi, &pp);
+    let mut ids: Vec<R::Id> = pp.iter().map(|&x| g.row(x).id().clone()).collect();
+    ids.sort();
+    let key = cache.gate_key(g.row(qi).id(), false, ids);
+    let kept = cache.stands.borrow().get(&key).copied();
+    match kept {
+        Some(v) => v,
+        None => {
+            let v = quorum_read(&past, law, spec, cache);
+            cache.stands.borrow_mut().insert(key, v);
+            v
+        }
+    }
+}
+
+/// [`quorum_over`]'s reading, `p` the proposal's past with the answers among its rows (`p.row()` the proposal).
+fn quorum_read<R: SeatRow, S: CutSpec<R>>(
+    p: &Past<'_, '_, R>,
+    law: &SeatLaw,
+    spec: &S,
+    cache: &MembersAt<R>,
+) -> Quorum {
+    let q = p.row();
+    let Some(obj) = q.obj() else { return Quorum::Open };
+    // an occurrence of a key already seated at the head it names, in a person's own roster (a voice's roster of room
+    // keys keeps its own rule): no count, no window, it seats nothing new
+    let get = |i: &R::Id| p.get(i);
+    if q.seat_kind() == SeatKind::Offer
+        && !q.to().is_empty()
+        && kind_of(law, &get, &obj) == Some(CommunityKind::SelfRoster)
+    {
+        let scope = q.scope().map(|s| s.as_ref()).unwrap_or("member");
+        let seated = members_at_with(p, law, spec, &obj, q.head(), scope, Some(cache));
+        if q.to().iter().all(|k| seated.contains(k)) {
+            return Quorum::NoChange;
+        }
+    }
+    if count_met(p, law, spec, Some(cache)) {
+        return Quorum::Landed;
+    }
+    // a strict majority of the others raising refuses it: the persons of the roster at the head (less the keys that
+    // left, as the count reads them), the proposer apart, the target of an eviction no voter
+    let mem = count_members_with(p, law, spec, Some(cache));
+    let mut vot = mem.clone();
+    if q.seat_kind() == SeatKind::Unseat {
+        vot.retain(|k| !q.to().contains(k));
+    }
+    let rows: Vec<&R> = p.rows().collect();
+    let pp = Persons::over_in(&rows, law, spec, Some(&obj), kv_of::<R, _>(spec), Some(cache));
+    let raised = answer_keys(q, p, &|_| true).1;
+    let (base, said) = pp.count(&mem, &raised, Some(&vot), core::slice::from_ref(q.signer()));
+    if !base.is_empty() && 2 * said.len() > base.len() {
+        Quorum::Refused
+    } else {
+        Quorum::Open
+    }
+}
+
+/// Whether self-roster change `q` (a row of `p`'s concluded past) has landed over `p` as the reading: the one reading
+/// the head rules ask of a change ([`newer_head_in_past_g`]). The reference is `seat.landed_in`.
+fn change_landed<R: SeatRow, S: CutSpec<R>>(
+    p: &Past<'_, '_, R>,
+    law: &SeatLaw,
+    spec: &S,
+    q: &R,
+    cache: Option<&MembersAt<R>>,
+) -> bool {
+    let g = p.graph();
+    let Some(qi) = g.idx(q.id()) else { return false };
+    quorum_over(g, p.ancestors(), law, spec, qi, cache) == Quorum::Landed
 }
 
 fn voices_raw<R: SeatRow>(r: &R, p: &Past<'_, '_, R>) -> BTreeSet<R::Key> {
@@ -6997,6 +7462,8 @@ pub fn voices_with<R: SeatRow, S: CutSpec<R>>(r: &R, p: &Past<'_, '_, R>, spec: 
             v.insert(c.signer().clone());
         }
     }
+    // a self roster's counted change: each assent by the key view, its signer's signature on that answer row
+    v.extend(answer_keys(r, p, &|a| kv.counts(a.id(), a.signer())).0);
     // the old key a cited rotation claims to succeed is no voice (as in [`voices`])
     let all = voices(r, p);
     v.retain(|k| all.contains(k));
@@ -7231,7 +7698,7 @@ pub fn final_by_ack<R: SeatRow + crate::key_end::KeyEndRow, S: CutSpec<R>>(
     rec.len() >= core::cmp::max(1, (n + 1).saturating_sub(t))
 }
 
-/// The evictions from a person's self roster that concluded in `c`: a counted unseat over a self roster (an object of
+/// The evictions from a person's self roster that concluded in `c` and landed at its reading ([`quorum_standing`]): a counted unseat over a self roster (an object of
 /// kind [`CommunityKind::SelfRoster`]) of exactly one key, which held a live seat of that roster in the row's past
 /// (it removes the key itself, from its own self roster), or the rotated-to key of a rotation it cites whose old key
 /// holds a seat there (the roster's void of the rotation, T3). Read `c` as the rows concluded with no key view; the
@@ -7242,6 +7709,10 @@ pub fn self_roster_ends<R: SeatRow, S: CutSpec<R>>(c: &Concluded<'_, R>, law: &S
     for &e in c.cs() {
         let er = g.row(e);
         if er.seat_kind() != SeatKind::Unseat || er.conf() != Some(Conf::Group) || er.to().len() != 1 {
+            continue;
+        }
+        // a self roster's eviction concluded as a proposal is an end only where it landed at the reading (0.6.12)
+        if self_roster_change(er) && quorum_standing(c, law, spec, None, e) != Quorum::Landed {
             continue;
         }
         let Some(obj) = er.obj() else { continue };
@@ -8334,6 +8805,9 @@ struct MembersAt<R: SeatRow> {
     persons: RefCell<BTreeMap<(Vec<<R as Row>::Id>, bool), Rc<PersonsCore<R>>>>,
     // [`lone_act`] per row, its past and the reading state (as `gates`)
     lone_acts: RefCell<BTreeMap<GateKey<R>, bool>>,
+    // [`quorum_standing`] per self-roster change, the rows it is read over (its past and its answers) and the reading
+    // state (as `gates`): the model's `_STAND_MEMO`
+    stands: RefCell<BTreeMap<GateKey<R>, Quorum>>,
 }
 
 /// What [`Persons`] reads of its rows, by id: the rosters, the revoked keys, the agents and the founders.
@@ -8397,6 +8871,7 @@ impl<R: SeatRow> Default for MembersAt<R> {
             regates: Rc::default(),
             persons: RefCell::default(),
             lone_acts: RefCell::default(),
+            stands: RefCell::default(),
         }
     }
 }
@@ -8726,6 +9201,21 @@ fn newer_head_in_past_v<R: SeatRow>(
     _keys: &BTreeSet<R::Key>,
     void: &BTreeSet<R::Id>,
 ) -> bool {
+    newer_head_in_past_g(p, law, obj, heads, void, &|_| true)
+}
+
+/// [`newer_head_in_past_v`], a counted change standing only where `stands` says it does: the head rules' one reading
+/// of a self roster's change (a head only where it has landed over `p`, [`change_landed`]; the model's `change(q, obj,
+/// by)` with `by`). Every other change stands as it concluded. A change that does not stand is no head of the row and
+/// need not be named; a row naming it as a head names a row that is no change, and is refused.
+fn newer_head_in_past_g<R: SeatRow>(
+    p: &Past<'_, '_, R>,
+    law: &SeatLaw,
+    obj: &ObjOf<R>,
+    heads: &[R::Id],
+    void: &BTreeSet<R::Id>,
+    stands: &dyn Fn(&R) -> bool,
+) -> bool {
     // the named heads are an antichain: a named head in another named head's past is refused, not dropped
     if heads.iter().any(|a| heads.iter().any(|b| a != b && p.past(a, b))) {
         return true;
@@ -8734,12 +9224,14 @@ fn newer_head_in_past_v<R: SeatRow>(
     let room = room_in(p, obj);
     if heads.iter().any(|&h| {
         *obj != Obj::Row(h.clone())
-            && !p.get(h).is_some_and(|q| change(law, q, obj, room.as_deref()) || landed_change(p, q, obj))
+            && !p
+                .get(h)
+                .is_some_and(|q| (change(law, q, obj, room.as_deref()) && stands(q)) || landed_change(p, q, obj))
     }) {
         return true;
     }
     p.rows().any(|q| {
-        (change(law, q, obj, room.as_deref()) || landed_change(p, q, obj))
+        ((change(law, q, obj, room.as_deref()) && stands(q)) || landed_change(p, q, obj))
             && !heads.iter().any(|&h| h == q.id() || p.past(q.id(), h))
             && !void.contains(q.id())
     })
@@ -9201,7 +9693,9 @@ fn seat_rule_with<R: SeatRow, S: CutSpec<R>>(
                     // H1, H4: every counted row names the newest counted changes over its object in its own past, a
                     // lone removal, a self-admission, a lift and an election's seating included
                     // (CC 3.1.3.2 Admission: a key not active is seated only through its admitted acceptance)
-                    let ok = if newer_head_in_past_v(p, law, &obj, r.head(), &signers(r), &cache.current_void())
+                    // (a self roster's change is a head only where it has landed over this past: `change_landed`)
+                    let landed = |q: &R| !self_roster_change(q) || change_landed(p, law, spec, q, Some(cache));
+                    let ok = if newer_head_in_past_g(p, law, &obj, r.head(), &cache.current_void(), &landed)
                         || (is_offer && !admission_stands(p, law, spec, r, &obj, cache))
                     {
                         false
@@ -9210,6 +9704,10 @@ fn seat_rule_with<R: SeatRow, S: CutSpec<R>>(
                     } else if affiliation_removal(law, &|i: &R::Id| by.get(i).copied(), r) {
                         // CC 4.4.3.12: the body's signature, and its seats' floor
                         policy_in_force(law, spec, p, r).is_ok() && affiliation_count(p, law, spec)
+                    } else if self_roster_change(r) {
+                        // a self roster's counted change concludes as a proposal: its count is read at the reading, over
+                        // the answers ([`quorum_standing`], CC 3.3.6.4), and it stands only where that says landed
+                        true
                     } else {
                         count_met(p, law, spec, Some(cache))
                     };
@@ -9708,7 +10206,8 @@ fn authority_gate_read<R: SeatRow, S: CutSpec<R>>(
 ) -> bool {
     let cache = Some(cache);
     if r.conf() == Some(Conf::Root) {
-        return r.obj().is_some_and(|obj| root_seat(spec, r, &obj));
+        let rows: Vec<&R> = p.rows().collect();
+        return root_seat(spec, r, &rows, &|a: &R::Id, b: &R::Id| p.past(a, b));
     }
     if duty {
         return lone(law, spec, r, p, cache);
@@ -10024,6 +10523,9 @@ mod tests {
         target: Option<u32>,
         obj: Option<Obj<u32, u32>>,
         user: bool,
+        policy: Option<String>,
+        answers: Option<u32>,
+        says: Option<String>,
     }
 
     impl Row for T {
@@ -10063,10 +10565,22 @@ mod tests {
             self.scope.as_ref()
         }
         fn obj(&self) -> Option<Obj<u32, u32>> {
+            if self.kind == SeatKind::Answer {
+                return self.obj.clone();
+            }
             (self.kind == SeatKind::Offer).then(|| self.obj.clone().unwrap_or(Obj::Row(0)))
         }
         fn conf(&self) -> Option<Conf> {
-            (self.kind == SeatKind::Offer).then_some(Conf::Own)
+            (self.kind == SeatKind::Offer).then_some(if self.policy.is_some() { Conf::Group } else { Conf::Own })
+        }
+        fn policy(&self) -> Option<&String> {
+            self.policy.as_ref()
+        }
+        fn answers(&self) -> Option<&u32> {
+            self.answers.as_ref()
+        }
+        fn says(&self) -> Option<&String> {
+            self.says.as_ref()
         }
         fn target(&self) -> Option<&u32> {
             self.target.as_ref()
@@ -10093,7 +10607,21 @@ mod tests {
     }
 
     fn row(id: u32, names: Vec<u32>, signer: u32, kind: SeatKind) -> T {
-        T { id, names, signer, kind, to: vec![], cosigners: vec![], scope: None, target: None, obj: None, user: false }
+        T {
+            id,
+            names,
+            signer,
+            kind,
+            to: vec![],
+            cosigners: vec![],
+            scope: None,
+            target: None,
+            obj: None,
+            user: false,
+            policy: None,
+            answers: None,
+            says: None,
+        }
     }
 
     // key `who`'s own `user` registration: the record an owner reading asks of an owner
@@ -10391,5 +10919,67 @@ mod tests {
         }
         assert!(differ > 1_000, "only {differ} reads where a later head changes the members");
         assert_eq!(bad, 0, "{bad} of {cases} cached reads differ");
+    }
+    /// A self roster's counted change is voiced by the keys that assent to it by an answer row (CC 3.3.6.4, the quorum
+    /// path): the proposer and each assenting key, a key once however it speaks; an answer over another roster, one that
+    /// answers another proposal and one by a key that answered both ways are not read; a raised answer is read apart.
+    #[test]
+    fn a_self_roster_change_is_voiced_by_its_assents() {
+        // 0: the roster's founding (key 1); 1: key 1 proposes key 2's addition (key 2 cosigns); answers 2.. by keys 3 and 4
+        let mut founding = row(0, vec![], 1, SeatKind::Offer);
+        founding.to = vec![1];
+        founding.scope = Some("self".into());
+        let mut proposal = row(1, vec![0], 1, SeatKind::Offer);
+        proposal.to = vec![2];
+        proposal.cosigners = vec![2];
+        proposal.scope = Some("self".into());
+        proposal.policy = Some("self_roster_add".into());
+        proposal.obj = Some(Obj::Row(0));
+        let answer = |id: u32, by: u32, of: u32, says: &str, obj: Obj<u32, u32>| {
+            let mut a = row(id, vec![of], by, SeatKind::Answer);
+            a.answers = Some(of);
+            a.says = Some(says.into());
+            a.obj = Some(obj);
+            a
+        };
+        let keys = |rows: &[T]| -> (BTreeSet<u32>, BTreeSet<u32>, BTreeSet<u32>) {
+            let g = crate::graph::Graph::new(rows.iter());
+            let c = Concluded::with(g, Some(alloc::vec![true; rows.len()]));
+            let qi = c.g.idx(&1).unwrap();
+            // the reading: every other row held (the answers are after the proposal)
+            let anc: Vec<usize> = (0..rows.len()).filter(|&i| i != qi).collect();
+            let p = Past::new(&c.g, qi, &anc);
+            let (yes, no) = answer_keys(&rows[qi], &p, &|_| true);
+            (voices(&rows[qi], &p), yes, no)
+        };
+        let base = |extra: Vec<T>| {
+            let mut v = vec![founding.clone(), proposal.clone()];
+            v.extend(extra);
+            v
+        };
+        let identity = Obj::Key(1);
+        let (v, yes, no) = keys(&base(vec![answer(2, 3, 1, "assent", identity.clone())]));
+        let set = |xs: &[u32]| -> BTreeSet<u32> { xs.iter().copied().collect() };
+        assert_eq!((v, yes, no), (set(&[1, 2, 3]), set(&[3]), set(&[])), "an assent over the identity is a voice");
+        let (v, _, _) = keys(&base(vec![answer(2, 3, 1, "assent", Obj::Row(0))]));
+        assert!(v.contains(&3), "an assent over the roster's own object is a voice");
+        let (v, _, _) = keys(&base(vec![answer(2, 3, 1, "assent", Obj::Key(9))]));
+        assert!(!v.contains(&3), "an answer over another roster is not read");
+        let mut other = answer(2, 3, 5, "assent", identity.clone());
+        other.names = vec![1];
+        let (v, _, _) = keys(&base(vec![other]));
+        assert!(!v.contains(&3), "an answer to another proposal is not read");
+        let (v, yes, no) =
+            keys(&base(vec![answer(2, 3, 1, "assent", identity.clone()), answer(3, 3, 1, "raised", identity.clone())]));
+        assert!(!v.contains(&3) && yes.is_empty() && no.is_empty(), "a key that answers both ways says nothing");
+        let (v, yes, no) =
+            keys(&base(vec![answer(2, 3, 1, "raised", identity.clone()), answer(3, 4, 1, "assent", identity.clone())]));
+        assert_eq!(
+            (v.contains(&3), yes, no),
+            (false, set(&[4]), set(&[3])),
+            "a raised answer is no voice, and is read apart"
+        );
+        let (v, _, _) = keys(&base(vec![answer(2, 1, 1, "assent", identity)]));
+        assert_eq!(v, set(&[1, 2]), "a key that signed the row and assented is one voice");
     }
 }

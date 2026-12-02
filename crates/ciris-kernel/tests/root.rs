@@ -7,7 +7,7 @@ mod common;
 use ciris_kernel::cut::CutSpec;
 use ciris_kernel::layers::{conclude, kept, Past};
 use ciris_kernel::root::{Identity, Reader, Revocation, Root, RootBundle, RootGrant, RootReading, RootView};
-use ciris_kernel::seat::{recovery_verdict, seat_rule, Obj, Seats};
+use ciris_kernel::seat::{recovery_verdict, root_reading, seat_rule, Obj, Seats};
 use common::{fixture, law_of, report, rows_with_refs, DictCut, TRow, J};
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -488,7 +488,11 @@ fn root_chain_replay() {
         let bs = c.get("bundles").filter(|b| !b.is_null()).map(bundles);
         let gs = grants(c.at("grants"));
         let revs: Vec<Revocation<String, String>> = Vec::new();
-        let identity = |_: &String| Identity { user: true, node: false };
+        // the store's one fact: a key's identity type, from its key record (here, the grant naming it)
+        let identity = |k: &String| {
+            let ids: Vec<String> = gs.iter().find(|g| &g.to == k).map(|g| g.identity.clone()).unwrap_or_default();
+            Identity { user: ids.iter().any(|i| i == "user"), node: ids.iter().any(|i| i == "node") }
+        };
         let root = bs.as_ref().map(|bs| Root::new(bs, &revs, &gs));
         let view = root.as_ref().map(|root| RootReading { root, reader: reader(c.at("reader")), identity: &identity });
         let spec = RootCut(view.as_ref().map(|v| v as &dyn RootView<String, String, Obj<String, String>>));
@@ -511,7 +515,10 @@ fn root_chain_replay() {
         let rows = rows_with_refs(c.at("rows").arr(), &refs);
         let gs = grants(c.at("grants"));
         let revs: Vec<Revocation<String, String>> = Vec::new();
-        let identity = |_: &String| Identity { user: true, node: false };
+        let identity = |k: &String| {
+            let ids: Vec<String> = gs.iter().find(|g| &g.to == k).map(|g| g.identity.clone()).unwrap_or_default();
+            Identity { user: ids.iter().any(|i| i == "user"), node: ids.iter().any(|i| i == "node") }
+        };
         let (b_at, b_now) = (bundles(c.at("at").at("bundles")), bundles(c.at("now").at("bundles")));
         let (r_at, r_now) = (Root::new(&b_at, &revs, &gs), Root::new(&b_now, &revs, &gs));
         let v_at = RootReading { root: &r_at, reader: reader(c.at("at").at("reader")), identity: &identity };
@@ -531,6 +538,50 @@ fn root_chain_replay() {
         }
     }
     report("chains from a root grant, against check_delegation.py", cases, bad);
+    assert_eq!(bad, 0);
+}
+
+/// A root grant's acceptance is the owner's: the seat lane reads it through the standing reading, and each refusal is a
+/// registered outcome that concludes nothing (`acceptance_by_grantee`, `grantee_has_no_owner`,
+/// `acceptance_other_binding`), against `check_delegation.py`'s `ROOT_CASES`.
+#[test]
+fn root_acceptance_is_the_owners() {
+    let fx = fixture("root_chains.json");
+    let law = law_of(fixture("seat.json").at("law"));
+    let (mut cases, mut bad) = (0, 0);
+    for c in fx.at("cases").arr() {
+        let Some(why) = c.get("why").filter(|w| !w.is_null()) else { continue };
+        let refs: BTreeMap<String, String> =
+            c.at("refs").obj().iter().map(|(k, v)| (k.clone(), v.s().to_string())).collect();
+        let rows = rows_with_refs(c.at("rows").arr(), &refs);
+        let bs = c.get("bundles").filter(|b| !b.is_null()).map(bundles);
+        let gs = grants(c.at("grants"));
+        let revs: Vec<Revocation<String, String>> = Vec::new();
+        let identity = |k: &String| {
+            let ids: Vec<String> = gs.iter().find(|g| &g.to == k).map(|g| g.identity.clone()).unwrap_or_default();
+            Identity { user: ids.iter().any(|i| i == "user"), node: ids.iter().any(|i| i == "node") }
+        };
+        let root = bs.as_ref().map(|bs| Root::new(bs, &revs, &gs));
+        let view = root.as_ref().map(|root| RootReading { root, reader: reader(c.at("reader")), identity: &identity });
+        let spec = RootCut(view.as_ref().map(|v| v as &dyn RootView<String, String, Obj<String, String>>));
+        let cc = conclude(kept(&rows, |_| true), |p| seat_rule(p, &law, &spec, &|_| true), None);
+        let held: Vec<&TRow> = cc.cs().iter().map(|&i| cc.g.row(i)).collect();
+        let past = |a: &String, b: &String| match (cc.g.idx(a), cc.g.idx(b)) {
+            (Some(a), Some(b)) => cc.g.in_past(a, b),
+            _ => false,
+        };
+        for (id, want) in why.obj() {
+            let r = rows.iter().find(|r| &r.id == id).expect("a row the case holds");
+            let got = root_reading(&spec, r, &held, &past).err().map(String::from);
+            cases += 1;
+            if got != want.opt_s() {
+                bad += 1;
+                eprintln!("root acceptance {}: {id}: got {got:?}, want {:?}", c.at("name").s(), want.opt_s());
+            }
+        }
+    }
+    report("a root grant's acceptance is the owner's, against check_delegation.py", cases, bad);
+    assert!(cases > 0);
     assert_eq!(bad, 0);
 }
 

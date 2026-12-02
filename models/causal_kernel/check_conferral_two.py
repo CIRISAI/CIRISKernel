@@ -199,6 +199,38 @@ def judge(reading, acts, held, named=None, opt=None):
 ROLE = {"count": CE.CONFERRER, "N": CE.GRANTEE}     # who a key is to the grant: the count confers, the node holds
 
 
+def owner_of_acceptance(a, by, rows, anc, role, plant=()):
+    """The validator of acceptance a's cited binding (N7): its id, or (reason, row) why it stands on none. The ONE reading
+    of an owner's acceptance of a root grant (the crate's standing::owner_of), which the seat lane calls too
+    (seat.root_seat_reason). `by`: the held rows by id; `rows`: the held rows; `anc(id)`: the ids in that row's past;
+    `role`: the key's role to the grant. The text's refusals, in order: acceptance_by_grantee (CC 3.1.2.1: the pipeline's own
+    key MUST NOT sign the acceptance), then acceptance_other_binding: it cites no owner-binding of the grantee's key, or
+    cites two, or the one it cites is ended or is another owner's. Not held: a wait naming the row, not this refusal."""
+    if role.get(a["signer"]) == CE.GRANTEE and "acceptance_by_grantee_unread" not in plant:
+        return "acceptance_by_grantee", None
+    cites = a.get("cites") if a.get("cites") is not None else ([a["on"]] if a.get("on") is not None else [])
+    if len(cites) > 1 and "acceptance_check_unread" not in plant:
+        return "acceptance_other_binding", None
+    if not cites:
+        return "acceptance_other_binding", None
+    b = cites[0]
+    if b not in by:
+        return "undecided", b
+    if by[b]["kind"] != "binding":
+        return "acceptance_other_binding", None
+    if a["signer"] != by[b]["owner"]:
+        return "acceptance_other_binding", None
+    if "acceptance_check_unread" not in plant:
+        # an owner binding of the grantee's key: the binding names the key it binds (`node`, its CWT sub), and it is
+        # the grantee; a binding naming none is refused, not passed (r99 A4)
+        if by[b].get("node") is None or role.get(by[b]["node"]) != CE.GRANTEE:
+            return "acceptance_other_binding", None
+        # live at the acceptance: no re-binding of it in the acceptance's past
+        if any(e["kind"] == "binding" and e.get("on") == b and e["id"] in anc(a["id"]) for e in rows):
+            return "acceptance_other_binding", None
+    return b
+
+
 def chain_answers(rows, reader_acks=(), role=None):
     """{act: {"reason", "binding", "owner", "grant", "under", "counted", "in_force"}} over the held rows.
 
@@ -256,29 +288,7 @@ def chain_answers(rows, reader_acks=(), role=None):
         return "stands", b
 
     def owner_of(x, a):
-        """The validator of acceptance a's cited binding (N7): its id, or (reason, row) why it stands on none. The text's
-        one refusal, acceptance_other_binding: it cites no owner-binding of the grantee's key, or cites two, or the
-        one it cites is ended or is another owner's. Not held: a wait naming the row, not this refusal."""
-        cites = a.get("cites") if a.get("cites") is not None else ([a["on"]] if a.get("on") is not None else [])
-        if len(cites) > 1 and "acceptance_check_unread" not in PLANT:
-            return "acceptance_other_binding", None
-        if not cites:
-            return "acceptance_other_binding", None
-        b = cites[0]
-        if b not in by:
-            return "undecided", b
-        if by[b]["kind"] != "binding":
-            return "acceptance_other_binding", None
-        if a["signer"] != by[b]["owner"]:
-            return "acceptance_other_binding", None
-        if "acceptance_check_unread" not in PLANT:
-            # an owner binding of the grantee's key: the binding names the key it binds (`node`, its CWT sub), and it is
-            # the grantee; a binding naming none is refused, not passed (r99 A4)
-            if by[b].get("node") is None or role.get(by[b]["node"]) != CE.GRANTEE:
-                return "acceptance_other_binding", None
-            # live at the acceptance: no re-binding of it in the acceptance's past
-            if any(e["kind"] == "binding" and e.get("on") == b and e["id"] in anc(a["id"]) for e in rows):
-                return "acceptance_other_binding", None
+        b = owner_of_acceptance(a, by, rows, anc, role, PLANT)
         return b
 
     def rebinds(c, b):
@@ -515,11 +525,14 @@ N7_CASES = [
      {"x1": "acceptance_other_binding"}),
     ("n7_binding_names_no_node", "N7 (r99 A4): the cited binding names no key it binds (no CWT sub): refused, not a "
      "pass", _n7("O1", ["B0"], no_node=True), {"x1": NOBODY}, {"x1": "acceptance_other_binding"}),
+    ("n7_acceptance_by_grantee", "N7 (CC 3.1.2.1: the pipeline's own key MUST NOT sign the acceptance): the acceptance "
+     "is signed by the grantee N, citing its binding B0: acceptance_by_grantee, named before acceptance_other_binding",
+     _n7("N", ["B0"]), {"x1": NOBODY}, {"x1": "acceptance_by_grantee"}),
     ("n7_binding_of_another_key", "N7: the cited binding binds another key (M, not the grantee N): refused",
      _n7("O1", ["B0"], other=True), {"x1": NOBODY}, {"x1": "acceptance_other_binding"}),
 ]
 TWO_CASES += N7_CASES
-N7_PLANTS = ("acceptance_check_unread",)
+N7_PLANTS = ("acceptance_check_unread", "acceptance_by_grantee_unread")
 # A deputy under two standings (CIRISConstitution#218, in no issue): the node's edge s1 is its own act, at G0, on
 # O1's acceptance A0; the deputy C's act c1 stands on it (`via`) and names no acceptance. Optional: s1 carries
 # sub_delegation and C's onward edge s2 carries C2's act c2; the grant's end EG; a re-binding B1 of B0 to O2;
@@ -780,7 +793,8 @@ def fixture():
             "why": "per act: `reason` is `stands` (the act names an acceptance its binding's owner signed; "
                    "`binding` is that binding, `grant` and `under` the conferral-end rules that decide it "
                    "under the grant and under the binding) or why it counts for nobody: `no_acceptance`, "
-                   "`names_binding`, `not_an_acceptance`, "
+                   "`names_binding`, `not_an_acceptance`, `acceptance_by_grantee` (CC 3.1.2.1: the acceptance is signed by the grantee's "
+                   "own key, named first), "
                    "`acceptance_other_binding` (N7: the acceptance cites no owner-binding of the grantee's key, or cites two, or the one it cites is ended or is another owner's), `two_owners` (a second live binding of the node to another owner, "
                    "concurrent with the one the acceptance names and not re-bound in the act's past)",
             "cases": cases}

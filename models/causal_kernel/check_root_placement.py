@@ -213,13 +213,14 @@ WIRED = [(f, g) for f in ("key:record", "identity:occurrence", "chat:msg", "grou
 
 def wired():
     """`audience::place` over a row that states no scope (audience.py rule 8): placed at federation (the commons),
-    waiting on a bundle, or refused `placement_unstated`."""
+    waiting on a bundle, or refused `edition2_payload_invalid` (detail `cohort_scope`)."""
     import audience as AU
     out = []
     for f, g in WIRED:
         row = {"id": "x", "family": f, "scope": None, "genesis": g, "signer": "a", "named": []}
         a = AU.place(row, lambda room: (), None)
-        out.append({"family": f, "genesis": g, "answer": ["placed", a[1]] if a[0] == "placed" else list(a)})
+        out.append({"family": f, "genesis": g, "answer": ["placed", a[1]] if a[0] == "placed" else list(a),
+                    "detail": AU.PAYLOAD_DETAIL.get(a[1]) if a[0] == "refused" else None})
     return out
 
 
@@ -228,9 +229,11 @@ def check_wired():
     for w in wired():
         f, g, a = w["family"], w["genesis"], w["answer"]
         r = RP.placement_of(f, None, g)
-        want = ["placed", "commons"] if r == AT_FED else ["wait", "genesis_bundle"] if r == W else ["refused", "placement_unstated"]
+        want = ["placed", "commons"] if r == AT_FED else ["wait", "genesis_bundle"] if r == W else ["refused", "edition2_payload_invalid"]
         if a != want:
             bad.append("wired: %s %s: %r, expected %r" % (f, g, a, want))
+        if w["detail"] != ("cohort_scope" if want[0] == "refused" else None):
+            bad.append("wired: %s %s: the detail is %r" % (f, g, w["detail"]))
     return bad
 
 

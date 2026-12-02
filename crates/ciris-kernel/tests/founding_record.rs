@@ -226,15 +226,19 @@ fn concluded_by_the_key_rule_alone_the_renewal_breaks_the_person() {
 
 #[test]
 fn concluded_by_the_key_rule_alone_a_failed_add_seats_its_device() {
-    // an addition of E signed by X, no key of the roster: its count is not met, and under the seat rule it seats no one
+    // an addition of E signed by X, no key of the roster: its count is not met. Since 0.6.12 (CC 3.3.6.4) a self roster's
+    // change concludes as a PROPOSAL whatever its count and stands only where the quorum reading says it landed
+    // (`quorum_standing`), so under the seat rule `ae` concludes and seats no one (the person's keys are unchanged)
     let add = format!(
         r#"{{"id":"ae","kind":"offer","signer":"X","to":["E"],"cosigners":["E"],"scope":"self","conf":"group","policy":"self_roster_add","counted":"self","head":["ad"],"names":["ad"],"obj":[-16,"{HG}"],"on":[["seat","E","self","rg"]]}}"#
     );
     let extra = [add, r#"{"id":"at","kind":"note","signer":"x","names":["n1","ae"]}"#.to_string()];
     let (x, concl) = read(&extra, "at", &[], false);
-    assert_eq!(concl.iter().find(|(i, _)| i == "ae").map(|x| x.1), Some(false), "{concl:?}");
-    assert_eq!(x.keys, set(&["G", "D"]));
+    assert_eq!(concl.iter().find(|(i, _)| i == "ae").map(|x| x.1), Some(true), "{concl:?}");
+    assert_eq!(x.keys, set(&["G", "D"]), "the proposal has not landed, so E is seated nowhere");
     let (y, concl) = read(&extra, "at", &[], true);
     assert_eq!(concl.iter().find(|(i, _)| i == "ae").map(|x| x.1), Some(true), "{concl:?}");
-    assert_eq!(y.keys, set(&["G", "D", "E"]));
+    // under the key rule alone the add still concludes, and since 0.6.12 the seats are gated on the quorum reading too
+    // (`Seats` marks an unlanded self-roster change stale), so a failed add seats its device under neither rule
+    assert_eq!(y.keys, set(&["G", "D"]));
 }

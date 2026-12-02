@@ -12,7 +12,9 @@
 //!   [`Refusal::FamilyUnknown`]; two that tie: [`Refusal::FamilyAmbiguous`] ([`family_in`]).
 //! * **Placement.** The cohort scope a row states is its placement ([`SCOPES`]): `self` is self_collective,
 //!   `family` targeted_family, `community` and `affiliations` targeted_room, `species`, `biosphere` and
-//!   `federation` commons, and `addressed` a row for the keys it names. A family on the default takes any of the
+//!   `federation` commons, and `addressed` a row for the keys it names (0.6.12: on the wire an addressed row states
+//!   `self` and names one recipient, [`AudienceRow::recipient`]; where its family's cell allows `addressed` and not
+//!   `self` it is placed addressed, at the signer's self and the recipient). A family on the default takes any of the
 //!   first four, chosen for each row; a family the CC table pins takes only the placements its cell names
 //!   ([`Refusal::PlacementNotAllowed`]). A family whose cell is not table data is [`Placed::Undecided`], naming
 //!   the family: no default is taken for it.
@@ -34,11 +36,13 @@
 //!   moves for an implementer that does not present it), and [`placement_of`] reads it over [`AudienceRow::genesis`]: an
 //!   accord invocation or lifecycle row at `federation` FIRST (never waiting, never refused); a key record or seat binding
 //!   at `federation` where a [`Genesis::Valid`] bundle names it, else [`Placed::WaitBundle`]; any other row
-//!   [`Refusal::PlacementUnstated`]. A placement VALUE is no door refusal: a row that states one is placed by it.
-//! * **An identity occurrence** (0.5.4; CC 5.4.6: "An identity occurrence is placed at the cohorts its owner's
-//!   bindings are placed at"). [`place_occurrence`] gives a SET of cohorts from the live owner-binding rows the
-//!   caller passes ([`OccurrenceOwner`]), each placed by [`place`]; a known-unowned node's is the commons, and an
-//!   empty set is no placement known. [`place`] and [`audiences`] are unchanged.
+//!   [`Refusal::PayloadInvalid`] (`edition2_payload_invalid`, detail `cohort_scope`, CC 2.6.1.11). A placement VALUE is no door refusal: a row that states one is placed by it.
+//! * **An identity occurrence** (0.5.4; ruling 2026-12-02). An identity occurrence's audience is the `cohort_scope` it
+//!   states, like every row: [`place`] reads it so. CC 5.4.6's sentence that it "is placed at the cohorts its owner's
+//!   bindings are placed at" is the PRODUCER's duty (it states the scope its bindings are placed at), not a reader's
+//!   derivation. [`place_occurrence`] (0.5.4, which derived a set of cohorts from the owner-binding rows the caller
+//!   passes, [`OccurrenceOwner`]) is deprecated in favour of [`place`]; the placement set, the `left_out` list and the
+//!   owner's self composition it carried are kept for callers that still use them.
 //! * **Audience.** Every audience holds the signer and the keys the row names. Self_collective: the signer's own
 //!   keys. Targeted: the room's roster; a row there may name only keys that were members at its own head
 //!   ([`Joins::at_head`]; [`Refusal::NamedOutsideAudience`]), so its placement never changes with a later removal
@@ -251,9 +255,11 @@ pub enum Refusal {
     ScopeUnknown,
     /// The family's cell does not take this placement.
     PlacementNotAllowed,
-    /// The row states no cohort scope, and its family is none a genesis bundle may name unplaced (CC 2.6.1.11):
-    /// Invalid, never waiting ([`placement_of`]).
-    PlacementUnstated,
+    /// A row's payload is invalid at the door, `edition2_payload_invalid`, with the member that is the fault as its
+    /// detail ([`Refusal::detail`]). A row that states no `cohort_scope`, in a family none a genesis bundle may name
+    /// unplaced (CC 2.6.1.11), is refused so with detail [`DETAIL_COHORT_SCOPE`]: Invalid, never waiting
+    /// ([`placement_of`]).
+    PayloadInvalid(&'static str),
     /// A targeted row names a key off the room's roster (CC 5.2).
     NamedOutsideAudience,
     /// A targeted row names no room.
@@ -274,14 +280,26 @@ pub enum Refusal {
     FollowsWider,
 }
 
+/// The detail of an `edition2_payload_invalid` refusal for a row stating no placement: the member at fault (CC 2.6.1.11).
+pub const DETAIL_COHORT_SCOPE: &str = "cohort_scope";
+
 impl Refusal {
+    /// The refusal's detail, where it carries one: for `edition2_payload_invalid` the member at fault
+    /// ([`DETAIL_COHORT_SCOPE`] for a row stating no placement).
+    pub fn detail(self) -> Option<&'static str> {
+        match self {
+            Refusal::PayloadInvalid(d) => Some(d),
+            _ => None,
+        }
+    }
+
     /// The refusal's name in the reference and the fixture.
     pub fn as_str(self) -> &'static str {
         match self {
             Refusal::FamilyUnknown => "family_unknown",
             Refusal::ScopeUnknown => "scope_unknown",
             Refusal::PlacementNotAllowed => "placement_not_allowed",
-            Refusal::PlacementUnstated => "placement_unstated",
+            Refusal::PayloadInvalid(_) => "edition2_payload_invalid",
             Refusal::NamedOutsideAudience => "named_outside_audience",
             Refusal::NoRoom => "no_room",
             Refusal::FamilyAmbiguous => "family_ambiguous",
@@ -387,6 +405,14 @@ pub trait AudienceRow {
     fn signer(&self) -> &Self::Key;
     /// The keys the row names: attested, subjects, `for_key_id`.
     fn named(&self) -> &[Self::Key];
+    /// The one key a row that states `self` is addressed to (0.6.12; CC 5.1: "There is no `addressed` value of
+    /// `cohort_scope`, so an addressed row is, on the wire, a row that states `self` and names one recipient"): its
+    /// `for_key_id` where it carries one, else its `sub` (a Welcome's joiner). `None` where it names none, or more than
+    /// one: this crate cannot tell a recipient from the other keys [`AudienceRow::named`] lists. Default: none, so a row
+    /// of an addressed-only family stating `self` is refused ([`Refusal::PlacementNotAllowed`]), as before.
+    fn recipient(&self) -> Option<&Self::Key> {
+        None
+    }
     /// The rows it names.
     fn names(&self) -> &[Self::Id];
     /// On a seat row: whether it is an offer or an unseat. `None` on every other row.
@@ -661,7 +687,7 @@ pub fn place_in<R: AudienceRow>(
     // a key row the caller presents `key_room` for: the presence of the record's `room` selects (CC 3.1.3), and the
     // scope word is not read; any other row: its scope, and the room it states
     let key = if KEY_FAMILIES.contains(&fam) { r.key_room() } else { None };
-    let (placement, room) = match key {
+    let (mut placement, room) = match key {
         Some(KeyRoom::Absent) => (Placement::Commons, None),
         Some(KeyRoom::Room(id)) => (Placement::TargetedRoom, Some(id)),
         Some(KeyRoom::RecordNotHeld) => return Placed::Refused(Refusal::FollowsNotHeld),
@@ -677,7 +703,7 @@ pub fn place_in<R: AudienceRow>(
                     None => return Placed::Refused(Refusal::ScopeUnknown),
                 },
                 Reading::Wait(_) => return Placed::WaitBundle,
-                Reading::Invalid => return Placed::Refused(Refusal::PlacementUnstated),
+                Reading::Invalid => return Placed::Refused(Refusal::PayloadInvalid(DETAIL_COHORT_SCOPE)),
             }
         }
     };
@@ -685,11 +711,31 @@ pub fn place_in<R: AudienceRow>(
         FamilyPlacement::Undecided => return Placed::Undecided(fam),
         FamilyPlacement::Allowed(a) => a,
     };
+    // an ADDRESSED row is, on the wire, a row that states `self` and names one recipient (CC 5.1: "It is placed at
+    // `self` with the joiner named, and is held by the committer's own nodes and the joiner alone"): where the family's
+    // cell allows `addressed` and not `self`, such a row is placed addressed, at the signer's self and its recipient
+    let as_self = placement == Placement::SelfCollective
+        && !allowed.contains(&Placement::SelfCollective)
+        && allowed.contains(&Placement::Addressed)
+        && r.recipient().is_some()
+        && r.stated_scope() == Some("self");
+    if as_self {
+        placement = Placement::Addressed;
+    }
     if !allowed.contains(&placement) {
         return Placed::Refused(Refusal::PlacementNotAllowed);
     }
     let mut keys: BTreeSet<R::Key> = r.named().iter().cloned().collect();
     keys.insert(r.signer().clone());
+    if as_self {
+        keys = BTreeSet::new();
+        keys.insert(r.signer().clone());
+        keys.extend(r.recipient().cloned());
+        if let Some(p) = (person.voice)(r.signer()) {
+            keys.extend((person.keys)(&p));
+        }
+        return Placed::Placed(placement, Audience::Keys(keys));
+    }
     match placement {
         Placement::Commons => return Placed::Placed(placement, Audience::Everyone),
         Placement::SelfCollective => {
@@ -908,6 +954,9 @@ pub fn is_owner_binding<R: AudienceRow>(x: &R) -> bool {
 }
 
 /// Who owns the node an identity occurrence is of, as the caller reads it, for [`place_occurrence`].
+#[deprecated(
+    note = "an identity occurrence is placed by `place` at the cohort_scope it states, like every row (CC ruling 2026-12-02); CC 5.4.6's bindings sentence is the producer's duty"
+)]
 pub enum OccurrenceOwner<'a, R> {
     /// The node is KNOWN to have no owner (the caller says so): the commons.
     Unowned,
@@ -967,6 +1016,9 @@ pub fn receives<K: Ord + Clone>(a: &Audience<K>, node: &K, person: &PersonsOf<'_
 
 /// Where an identity occurrence is placed: a SET of cohorts ([`place_occurrence`]).
 #[derive(Clone, Debug, PartialEq, Eq)]
+#[deprecated(
+    note = "an identity occurrence is placed by `place` at the cohort_scope it states, like every row (CC ruling 2026-12-02); CC 5.4.6's bindings sentence is the producer's duty"
+)]
 pub enum OccurrencePlaced<I, K> {
     /// The node is known unowned: the commons, served to everyone.
     Unowned,
@@ -982,6 +1034,7 @@ pub enum OccurrencePlaced<I, K> {
     },
 }
 
+#[allow(deprecated)]
 impl<I, K: Ord + Clone> OccurrencePlaced<I, K> {
     /// Who the occurrence is served to: everyone where unowned, else the union of its cohorts' audiences (no key
     /// where no placement is known).
@@ -999,7 +1052,8 @@ impl<I, K: Ord + Clone> OccurrencePlaced<I, K> {
     }
 }
 
-/// Where an identity occurrence is placed (0.5.4; CC 5.4.6, rc23 `part_5_transport_substrate.md:1115`, ruled
+/// DEPRECATED (use [`place`]; CC ruling 2026-12-02: an identity occurrence's audience is the `cohort_scope` it states, like
+/// every row, and CC 5.4.6's bindings sentence is the producer's duty). Where an identity occurrence is placed (0.5.4; CC 5.4.6, rc23 `part_5_transport_substrate.md:1115`, ruled
 /// 2026-11-30): "An identity occurrence is placed at the cohorts its owner's bindings are placed at", that is the
 /// scopes its bindings STATE: `self`, each family or group the owner re-signed a binding at, and `federation` where
 /// the owner announced the node; an unowned node's is the commons; "A seat in a room places no device there". Each
@@ -1009,6 +1063,10 @@ impl<I, K: Ord + Clone> OccurrencePlaced<I, K> {
 /// [`owner_self`] of [`AudienceRow::binding_owner`] (`nodes`: the node keys a key owns, [`crate::seat::nodes_of`]);
 /// where the caller presents no author, [`place`]'s, narrower. [`place`] and [`audiences`] are unchanged: the caller serves
 /// the set, and the copy rule does not carry an occurrence (a row naming it in a room would place a device there).
+#[deprecated(
+    note = "use `place`: an identity occurrence is placed at the cohort_scope it states, like every row (CC ruling 2026-12-02)"
+)]
+#[allow(deprecated)]
 pub fn place_occurrence<R: AudienceRow>(
     owner: OccurrenceOwner<'_, R>,
     roster: &dyn Fn(&R::Id) -> BTreeSet<R::Key>,
@@ -1020,6 +1078,10 @@ pub fn place_occurrence<R: AudienceRow>(
 }
 
 /// [`place_occurrence`] over another table of family patterns, as [`place_in`] is (a synthetic table in a test).
+#[deprecated(
+    note = "use `place_in`: an identity occurrence is placed at the cohort_scope it states, like every row (CC ruling 2026-12-02)"
+)]
+#[allow(deprecated)]
 pub fn place_occurrence_in<R: AudienceRow>(
     table: &'static [(&'static str, FamilyPlacement)],
     owner: OccurrenceOwner<'_, R>,

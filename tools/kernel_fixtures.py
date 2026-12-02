@@ -916,6 +916,16 @@ def key_person_cases():
     for name, rows, k, keys in KP.PERSON_KEYS_CASES:
         refs = {}
         pkeys.append({"name": name, "rows": with_refs(rows, refs), "refs": refs, "person": k, "keys": keys})
+    # 0.6.12 (CC 3.3.6.4): a self roster's answers: the person's live keys read over the answers, and a proposal's
+    # standing at the current reading (quorum_standing: landed / refused / open / nochange)
+    for name, rows, k, keys in KP.ANSWER_KEYS_CASES:
+        refs = {}
+        pkeys.append({"name": name, "rows": with_refs(rows, refs), "refs": refs, "person": k, "keys": keys})
+    answers = []
+    for name, rows, rid, want in KP.ANSWER_CASES:
+        refs = {}
+        assert KP.stand_of(KP.answer_state(rows), rid) == want, name
+        answers.append({"name": name, "rows": with_refs(rows, refs), "refs": refs, "row": rid, "standing": want})
     nodes = []
     for name, rows, k, ns in KP.NODES_CASES:
         refs = {}
@@ -942,7 +952,8 @@ def key_person_cases():
                         "uncounted": None if kv is None else [list(x) for x in KP._KV_UNCOUNTED]})
     return {"law": law, "cases": out, "counts": counts, "windows": windows, "window_cases": wcases,
             "line_key_view": kv_line,
-            "person_keys": pkeys, "nodes_of": nodes, "receives": receives, "receives_cases": rcases}
+            "person_keys": pkeys, "answers": answers, "nodes_of": nodes, "receives": receives,
+            "receives_cases": rcases}
 
 
 def key_end_cases():
@@ -1402,13 +1413,15 @@ def main():
                        # the bundles as the model reads them: every later bundle signed by the holders it adds
                        "bundles": [CR.benc(b) for b in CR.resign(bs)] if bs is not None else None,
                        "grants": [CR.genc(g) for g in grants],
-                       "reader": CR.renc(rd), "stands": [[k, sc, w] for (k, sc, _), w in zip(asks, got)]})
+                       "reader": CR.renc(rd), "stands": [[k, sc, w] for (k, sc, _), w in zip(asks, got)],
+                       # the registered outcome of each root seat the case names (None: it seats)
+                       "why": CD.root_why(case) if len(case) > 6 else None})
     reread = []
     for case in CD.REREAD:
         name, at, now, asks = case
         refs = {}
         got = CD.reread_answers(case)
-        reread.append({"name": name, "rows": with_refs([CD.ROOM, CD.RS, CD.RD1], refs), "refs": refs,
+        reread.append({"name": name, "rows": with_refs(CD.REREAD_ROWS, refs), "refs": refs,
                        "at": {"bundles": [CR.benc(b) for b in CR.resign(at[0])], "reader": CR.renc(at[1])},
                        "now": {"bundles": [CR.benc(b) for b in CR.resign(now[0])], "reader": CR.renc(now[1])},
                        "grants": [CR.genc(CD.GA)], "stands": [[k, sc, w] for (k, sc, _), w in zip(asks, got)]})

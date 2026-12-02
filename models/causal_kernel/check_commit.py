@@ -15,6 +15,7 @@ Part 1  commit_head: One, Fork, Empty, Waits only where none stands (a waiting C
         one), a Commit with no head or no
         tree or not a Commit, a decided fork, a deciding Commit that does not stand, the rows in reverse.
 Part 2  branch_standing.   Part 3  commit_delta.   Part 4  key_package_spent_by (consume-once).
+        A Commit names no vouch (CC 5.1): its tree's vouches are the held rows, not those in its past (STANDING).
 Part 5  planted breaks (mls.MUT), each of which must change a case's answer; the seven of the TLA model among them.
 
     python3 -I check_commit.py      exit 1 on any difference
@@ -117,8 +118,24 @@ HEADS = [
      world(commit("c1", NV, at=11)), ["c1"], ("empty",)),
 ]
 
+# a Commit names no vouch (CC 5.1: "A Commit does not name vouches"): the vouches are held, the tree reader presents them
+CN = commit("c10", MC.BN)
+WD3 = M.withdraws("wd3", "d3", "v3")
+V3G = M.vouch("v3g", "d3", "p1", "g", 0, 10)
+VN = M.vouch("vn", "nn", "nn", "f", 0, 10)
+
 # (name, rows, commit, want): True, False or ("wait", id)
 STANDING = [
+    ("a Commit whose vouches are held but not in its past stands", world(CN), "c10", True),
+    ("a held vouch withdrawn (the withdrawal held, not in the Commit's past) does not count",
+     world(CN, extra=[WD3]), "c10", False),
+    ("a Commit that leaves out the withdrawn vouch's leaf stands", world(commit("c10", MC.BN, leaves=("d1", "d2")),
+                                                                        extra=[WD3]), "c10", True),
+    ("a vouch for another room beside the right one does not change the answer", world(CN, extra=[V3G]), "c10", True),
+    ("a vouch for another room only: its leaf is not one", [x for x in W if x["id"] != "v3"] + KP + [V3G, CN], "c10",
+     False),
+    ("a node key is never a leaf", world(commit("c10", MC.BN, leaves=("nn",)), extra=[VN]), "c10", False),
+    ("a vouch held but lapsed at the Commit's instant does not count", world(commit("c10", MC.BN, at=11)), "c10", False),
     ("a Commit on g that realises its head stands", world(C1), "c1", True),
     ("a Commit that skips a concluded removal does not", world(C3), "c3", False),
     ("the deciding Commit stands on two standing branches", world(C1, C2, C4), "c4", True),
@@ -211,7 +228,8 @@ def problems():
 
 
 PLANTS = ["rank_by_arrival", "rank_by_instant", "rank_by_digest", "skip_removal", "key_from_held", "names_need_not_stand",
-          "join_reads_prev_only", "spent_by_held", "wait_unread", "wait_blocks_all"]
+          "join_reads_prev_only", "spent_by_held", "wait_unread", "wait_blocks_all", "vouch_in_past_only",
+          "withdrawn_vouch_counts", "other_room_vouch"]
 
 
 def main():

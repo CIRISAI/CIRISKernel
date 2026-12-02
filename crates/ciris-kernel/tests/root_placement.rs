@@ -87,10 +87,28 @@ fn want(j: &J) -> Vec<String> {
 fn placement_of_cases_and_worlds() {
     let fx = fixture("root_placement.json");
     let (mut n, mut bad) = (0, 0);
+    // no rooms, no persons, no member changes: only the stated-nothing reading is asked of `place`
+    let no_room = |_: &String| BTreeSet::<String>::new();
+    let vo = |_: &String| None::<String>;
+    let pk = |_: &String| BTreeSet::<String>::new();
+    let person = PersonsOf { voice: &vo, keys: &pk };
+    let joins = Joins { history: &|_| None, at_head: &|_, _| Ok(BTreeSet::new()) };
     for c in fx.at("cases").arr() {
         let r = row(c.at("family").s(), c.at("stated").opt_s().as_deref(), c.at("genesis").s());
         let got = enc(ciris_kernel::audience::placement_of(&r, r.genesis));
+        // the refusal's detail, where it carries one (`edition2_payload_invalid`: `cohort_scope`)
+        let detail = match place(&r, &no_room, &person, &joins) {
+            Placed::Refused(x) => x.detail().map(String::from),
+            _ => None,
+        };
         n += 1;
+        // a row the reading finds Invalid is refused at the door with the detail `cohort_scope` (CC 2.1); any other
+        // row carries no such detail here
+        let invalid = want(c.at("answer")) == ["invalid"];
+        if invalid != (detail.as_deref() == Some("cohort_scope")) {
+            bad += 1;
+            eprintln!("place {} {}: the detail is {detail:?}", c.at("family").s(), c.at("genesis").s());
+        }
         if got != want(c.at("answer")) {
             bad += 1;
             eprintln!("{}: got {got:?}, want {:?}", c.at("name").s(), want(c.at("answer")));

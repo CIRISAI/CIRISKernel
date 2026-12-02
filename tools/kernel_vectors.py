@@ -1036,27 +1036,42 @@ def build_case(num, cid, module, name, replaces=False):
 
 
 # ---- the root lane: cases 8 to 10, replaced by chains from a root grant (check_delegation.py's ROOT_CASES) -----------
-# A root grant to a PERSON, accepted under the person's GENESIS key (kid = iss = the grant's `to`): the crate's
-# root_seat compares the presented signer to the grant's key, so only this path seats in 0.5.0. No device-key case.
+# A root grant to a NODE (a key whose identity type is `node`), owned by a person: the grant `gA` names the node key nA;
+# the owner-binding (`ownership:responsible_party:node:v1`, author uA, sub nA) is at `federation`; the OWNER's
+# `membership:acceptance:v1` (author uA, sub nA, `refs.answers` the grant, `refs.also.cites` the binding, `federation`)
+# seats the node (CC 3.1.2.1, CC 2.6.1.9). Onward hops are signed by the seat holder nA. Two cases beside r8 are negative:
+# the acceptance authored by nA itself, and a grant naming a bare person key: nA / the person are not seated.
 def root_replacements():
     M = importlib.import_module("check_delegation")
     base = M.ROOT_CASES[0]
     name0 = base[0]
+
+    def named(prefix):
+        (c,) = [c for c in M.ROOT_CASES if c[0].startswith(prefix)]
+        return c
+    by_grantee = named("the acceptance is signed by the grantee's own key")
+    bare = named("a grant naming a bare person's key")
     unacc = [r if r["id"] != "rd1" else dict(r, cosigners=()) for r in base[3]]
-    chain, under, by = [], "rs", "uA"
+    chain, under, by = [], "rs", "nA"
     for i in range(1, ST.DEPTH + 2):
         k = "k%d" % i
         chain.append(ST.offer("c%d" % i, by, k, "infra:detect", "room", "seat", (under,), under=under, sub=True,
                               cosigners=(k,)))
         by, under = k, "c%d" % i
-    depth_rows = [base[3][0], base[3][1]] + chain
+    depth_rows = list(base[3][:3]) + chain
     kd, kn = "k%d" % ST.DEPTH, "k%d" % (ST.DEPTH + 1)
     return M, [
         (8, "seat.root.r8_grant_seats_grantee", "replaces 8 (a holder seat concluded by fiat, no wire form): the "
-         "counted grant seats its grantee; as check_delegation.py's ROOT_CASES %r" % name0, base),
+         "counted grant to a node seats it on its owner's acceptance; as check_delegation.py's ROOT_CASES %r" % name0,
+         base),
+        (8, "seat.root.r8_acceptance_by_grantee_not_seated", "beside 8: the same grant, the acceptance authored by the "
+         "grantee nA itself (acceptance_by_grantee): nA is not seated; check_delegation.py's ROOT_CASES %r"
+         % by_grantee[0], by_grantee),
+        (8, "seat.root.r8_person_grantee_not_seated", "beside 8: a grant naming a bare person key, accepted by that key "
+         "(grantee_has_no_owner): it is not seated; check_delegation.py's ROOT_CASES %r" % bare[0], bare),
         (9, "seat.root.r9_hop_not_accepted", "replaces 9 (a holder seat concluded by fiat, no wire form): two consents, "
          "a hop the delegate has not accepted; check_delegation.py's ROOT_CASES %r with rd1 unaccepted" % name0,
-         (base[0], base[1], base[2], unacc, [("uA", "infra", True), ("B", "infra:detect", False)])),
+         (base[0], base[1], base[2], unacc, [("nA", "infra", True), ("B", "infra:detect", False)])),
         (10, "seat.root.r10_depth_cap", "replaces 10 (a holder seat concluded by fiat, no wire form): depth, the link "
          "after the cap does not stand; a chain of %d hops under check_delegation.py's ROOT_CASES %r root seat"
          % (ST.DEPTH + 1, name0),
@@ -1126,14 +1141,31 @@ def root_forward(case, grants):
                 stmts += [{"of": g["id"], "key": h, "as": "self"} for h in g["signers"]]
         elif r.get("conf") == "root":
             g = next(x for x in grants if x["id"] == r["bundle"])
-            if r["signer"] != g["to"] or tuple(r["to"]) != (g["to"],):
-                raise SystemExit("kernel_vectors: a root seat not signed by its grantee has no 0.5.0 wire form")
-            # the grantee person's acceptance of the grant, under its genesis key (kid = iss = the grant's `to`)
+            if tuple(r["to"]) != (g["to"],):
+                raise SystemExit("kernel_vectors: a root seat to another key than the grant's has no wire form")
+            # the acceptance of the grant: authored by its signer (the grantee's owner; or, in a negative case, the
+            # grantee itself), its `sub` the grantee, `refs.answers` the grant, `refs.also.cites` the owner-binding
+            key(r["signer"], ["user"])
+            refs = {"answers": ref(g["id"])}
+            if r.get("cites"):
+                refs["also"] = {"cites": [ref(c) for c in r["cites"]]}
             out_rows[r["id"]] = {"row_type": "scores", "family": "membership:.stage",
                                  "dimension": "membership:acceptance:v1", "sub": ident(g["to"]),
-                                 "authorship": "authored", "author": g["to"],
-                                 "payload": {"asserted_at": ms(now())}, "refs": {"answers": ref(g["id"])}}
-            stmts.append({"of": r["id"], "key": g["to"], "as": "self"})
+                                 "authorship": "authored", "author": r["signer"],
+                                 "payload": {"cohort_scope": "federation", "asserted_at": ms(now())}, "refs": refs}
+            stmts.append({"of": r["id"], "key": r["signer"], "as": "self"})
+        elif r["kind"] == "offer" and r.get("scope") == "owner" and r.get("conf") == "self":
+            # the owner-binding of the grantee node: the owner's and the node's statements, placed at federation
+            (owner,) = r["to"]
+            node = r["obj"]
+            key(owner, ["user"])
+            key(node, ["node"])
+            out_rows[r["id"]] = {"row_type": "delegates_to", "family": "ownership:.relation:.target_kind:.version",
+                                 "dimension": "ownership:responsible_party:node:v1", "sub": ident(node),
+                                 "authorship": "authored", "author": owner,
+                                 "payload": {"delegation_purpose": "owner_binding", "cohort_scope": "federation",
+                                             "asserted_at": ms(now())}}
+            stmts += [{"of": r["id"], "key": owner, "as": "self"}, {"of": r["id"], "key": node, "as": "self"}]
         elif r.get("conf") == "seat":
             (k,) = r["to"]
             key(r["signer"], ["user"]); key(k, ["user"])
@@ -1200,8 +1232,13 @@ def root_present(neutral, signer_pick=0):
         elif w.get("dimension") == "membership:acceptance:v1":
             g = next(x for x in grants if x["id"] == refs["answers"]["label"])
             # presented as the seat the grant gives: an Offer of the grant's duty over the grant's room, the grant as
-            # its bundle, for the grantee; its signer the statement's key (here the genesis key: kid = iss)
-            rows.append(ST.offer(label, vs[0], g["to"], g["duty"], g["scope"], "root", (), bundle=g["id"]))
+            # its bundle, for the grantee; its signer the statement's key (the acceptance's author), and the owner-binding
+            # it cites among the rows it names
+            cites = tuple(c["label"] for c in (refs.get("also") or {}).get("cites", ()))
+            rows.append(ST.offer(label, vs[0], g["to"], g["duty"], g["scope"], "root", cites, bundle=g["id"], cites=cites))
+        elif w["family"] == "ownership:.relation:.target_kind:.version":
+            node = w["sub"]["$identity"]
+            rows.append(ST.offer(label, node, w["author"], "owner", node, "self", (), cosigners=(w["author"],)))
         elif w["family"] == "self:delegates_to":
             k = w["sub"]["$identity"]
             sc = p["scope"]["$set"]
@@ -1815,12 +1852,28 @@ def ps_forward(rows):
         emit("rec." + k, {"row_type": "scores", "family": "key:record", "sub": {"$key_ref": k}, "authorship": "authored",
                           "author": k, "payload": rec_payload(k, idt)}, (k,))
 
+    answers = {}                     # an occurrence's label -> the answer rows (objection:assent) that landed it
+
+    def landed_by(ids):
+        """The answers of every change among `ids` and in their past (a row that names a head holds the answers that
+        landed it: a change stands by them, CC 3.3.6.4)."""
+        seen, todo, out = set(), list(ids), []
+        while todo:
+            i = todo.pop()
+            if i in seen or i not in by:
+                continue
+            seen.add(i)
+            out += answers.get(i, [])
+            todo += list(by[i].get("names", ()))
+        return out
+
     def refs_of(names, heads=()):
         refs = {}
         if heads:
             refs["head"] = ref(heads[0])
             if heads[1:]:
                 refs["further_heads"] = refset(heads[1:])
+        names = tuple(names) + tuple(a for a in landed_by(tuple(names) + tuple(heads)) if a not in names)
         rest = [n for n in names if n not in heads]
         if rest:
             refs["also"] = {"cites": refset(rest)}
@@ -1832,8 +1885,13 @@ def ps_forward(rows):
         heads = tuple(r.get("head") or ())
         voices = (r["signer"],) + tuple(r.get("cosigners", ()))
         admitted = tuple(r["to"]) if r.get("policy") == "self_roster_add" else ()
+        # 0.6.12 (CC 3.3.6.4): an occurrence carries the proposer's statement and the new key's alone; every other
+        # approving roster key answers by an `objection:assent:v1` row naming the occurrence
+        approvers = tuple(v for v in voices if v not in admitted and v != r["signer"]) if admitted else ()
+        if admitted:
+            voices = (r["signer"],) + admitted
         later = []                       # a device's own record is timed AFTER the occurrence that admits it
-        for v in voices + admitted:
+        for v in voices + approvers + admitted:
             if v not in added or v in founding:
                 ensure(v)
             elif v not in record and not (v in regs and regs[v] is not r and rows.index(regs[v]) < rows.index(r)) \
@@ -1879,6 +1937,13 @@ def ps_forward(rows):
                            "payload": {"identity_key_id": ident(person), "occurrence_key_id": {"$key_ref": k},
                                        "device_class": "phone", "asserted_at": ms(now())}, "refs": refs_of(names, heads)},
                  voices)
+            for v in approvers:
+                al = "as.%s.%s" % (r["id"], v)
+                emit(al, {"row_type": "scores", "family": "objection:.state", "dimension": "objection:assent:v1",
+                          "sub": ident(person), "authorship": "authored", "author": v,
+                          "payload": {"cohort": "self", "cohort_key_id": ident(person), "cohort_scope": "self",
+                                      "asserted_at": ms(now())}, "refs": {"answers": ref(r["id"])}}, (v,))
+                answers.setdefault(r["id"], []).append(al)
         elif r.get("policy") == "self_roster_evict":
             (k,) = r["to"]
             person = by[r["obj"]]["signer"]
@@ -1901,7 +1966,8 @@ def ps_forward(rows):
             # the row asked at: the asker's receipt of the rows it names (seat lane: Other)
             emit(r["id"], {"row_type": "scores", "family": "act:ack", "dimension": "act:ack:v1", "sub": ident(r["signer"]),
                            "authorship": "authored", "author": r["signer"], "payload": {"asserted_at": ms(now())},
-                           "refs": {"also": {"ack": refset(names)}}}, (r["signer"],))
+                           "refs": {"also": {"ack": refset(tuple(names) + tuple(a for a in landed_by(names) if a not in names))}}},
+                 (r["signer"],))
         elif r["kind"] == "offer" and r.get("scope") == "owner" and r.get("conf") == "self":
             (owner,) = r["to"]
             node = r["obj"]
@@ -2051,9 +2117,15 @@ def ps_present(neutral, pick=0, held=False):
             seat_rec = {x["label"] for x in refs.get("also", {}).get("cites", ()) if W[x["label"]]["family"] == "key:record"
                         and subk(W[x["label"]]) == k}
             names = tuple(n for n in names if n not in seat_rec)
-            i = pick % len(vs)
-            out.append(ST.offer(label, vs[i], k, sc, roster, "group", names, head=heads, policy="self_roster_add",
-                                counted=sc, cosigners=tuple(vs[:i] + vs[i + 1:])))
+            a = author_key(neutral, label)                      # the proposer (the occurrence's author); the new key cosigns
+            out.append(ST.offer(label, a, k, sc, roster, "group", names, head=heads, policy="self_roster_add",
+                                counted=sc, cosigners=tuple(v for v in vs if v != a)))
+        elif w["family"] == "objection:.state":
+            # an answer (CC 3.3.6.4): the voter's `objection:{state}` over the roster, naming its proposal in refs.answers
+            tgt = refs["answers"]["label"]
+            roster = roster_of[W[tgt]["payload"]["identity_key_id"]["$identity"]]
+            out.append(ST.R(label, "answer", author_key(neutral, label), names, of=tgt,
+                         says=w["dimension"].split(":")[1], obj=roster))
         elif w["family"] == "identity:occurrence_revocation":
             k = refkey(p["occurrence_key_id"])
             roster = roster_of[p["identity_key_id"]["$identity"]]
