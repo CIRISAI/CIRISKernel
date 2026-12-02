@@ -14,6 +14,12 @@ or None). `key` is the slot (the node and the config key). Over the rows held (a
                another value can remove it (`W["remove"]`, a set of (a, b): key a can end key b's standing on the node, the
                caller's reading of the seat lane's owner) and some voice that speaks is removable; the voices that settle
                must speak one value. No ranking: two nodes, or two voices removing each other, stay contested.
+    owner head CC 2.4.1.1: an owner's row about its node names the owner-binding in `refs.head` ("where one row between two
+               keys is the whole record, as an owner-binding is, that row is the head"), else it is refused
+               `act_names_no_head` and concludes nothing (it is no claim and contests nothing). An owner's row is a claim
+               row whose signer is not among its subjects and owns a subject node (`W["bindings"]`: {(owner, node): the live
+               owner-binding rows}); a node's own row and a withdrawal are not read for a head. Any one of the owner's
+               binding rows is the head.
 The answer is "none", "contested" or "value v".
 
 Planted breaks (MUT), each must change a case of check_config.py:
@@ -22,6 +28,7 @@ Planted breaks (MUT), each must change a case of check_config.py:
     naming_both_unread  every standing claim speaks, whatever a later row has in its past
     subject_unread    the node's withdrawal of its owner's row is not read (claims.py's `subject_unread`)
     split_speaks      a signer that says two things speaks the first of them
+    owner_config_headless  an owner's row naming no owner-binding as its head counts (act_names_no_head unread)
 """
 import os
 import sys
@@ -34,15 +41,30 @@ import claims as CL  # noqa: E402
 MUT = set()
 
 
-def row(id, signer, kind, key=None, names=(), subjects=(), value=None, picks=None):
+def row(id, signer, kind, key=None, names=(), subjects=(), value=None, picks=None, head=()):
     r = CL.row(id, signer, kind, key, names, subjects)
     r["value"] = value
     r["picks"] = picks
+    r["head"] = tuple(head)
     return r
+
+
+def names_no_head(r, W):
+    """The owner's claim row `r` is refused `act_names_no_head`: its signer is no subject, owns a subject node, and its
+    head names none of its owner-binding rows."""
+    if "owner_config_headless" in MUT or r["signer"] in r["subjects"]:
+        return False
+    bound = set()
+    for n in r["subjects"]:
+        bound |= set((W.get("bindings") or {}).get((r["signer"], n), ()))
+    return bool(bound) and not (set(r.get("head", ())) & bound)
 
 
 def config_value(rows, want, W=None):
     W = W or {}
+    # a refused claim row concludes nothing: it is no claim (key None: not read), though it stays in the graph
+    rows = [dict(r, key=None) if r["kind"] not in ("withdraws", "recants") and r["key"] is not None
+            and names_no_head(r, W) else r for r in rows]
     CL.MUT.clear()
     if "subject_unread" in MUT:
         CL.MUT.add("subject_unread")

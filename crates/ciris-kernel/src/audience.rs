@@ -45,6 +45,11 @@
 //!   is the roster as it stands (CC 5.2:
 //!   a member removed later is owed nothing further; one admitted later is owed the older rows too, sealed by keys
 //!   it lacks: see below). Commons: everyone. Addressed: the keys it names.
+//! * **An in-room owner binding** (0.6.10; persist K21; CC 3.1.3.2, CC 3.2): a node's or an agent's room key is no voice
+//!   and no member, and the binding that owns it is a row of the room that names it. The key a binding owns
+//!   ([`AudienceRow::owned_key`], on a row [`is_owner_binding`] recognises) is within its audience, ahead of
+//!   `named_within`, and so is reached by [`receives`] as a key of the audience; any other key the binding names is held
+//!   to `named_within` as before.
 //! * **Copy** ([`audiences`], [`carried`]: the Constitution's proposal c). Carriage is of rows: a room row is
 //!   carried by a concluded room row of its room to that row's audience on the room's current roster; nothing
 //!   reaches a key off the roster; a self or addressed row is carried only by a concluded row of its own signer or
@@ -419,6 +424,16 @@ pub trait AudienceRow {
     fn binding_owner(&self) -> Option<&Self::Key> {
         None
     }
+    /// On an owner binding (CC 3.2): the key it owns, the binding's subject (a node's or an agent's key). Read by
+    /// [`place`] on an owner binding placed in a room: an IN-ROOM owner binding (CC 3.1.3.2: a node's room key "is a key
+    /// owned in the room by a member's room key, through the in-room owner-binding", and "is neither a voice nor a
+    /// member"; the owner signs it under its room key and the key owned cosigns) names a key that is on no roster, and
+    /// that key is within the binding's audience, ahead of `named_within`. Only that key, and only on a row
+    /// [`is_owner_binding`] recognises. `None` (the default): not presented, and every key the row names is held to
+    /// [`Refusal::NamedOutsideAudience`] as before.
+    fn owned_key(&self) -> Option<&Self::Key> {
+        None
+    }
 }
 
 /// Where a genesis bundle (typ `ceg-genesis-bundle/2`, CC 2.6.1.11) is placed: the commons, served to anyone. CC
@@ -598,7 +613,9 @@ pub fn place_in<R: AudienceRow>(
             // signer counts as, by the seat model's one persons function
             let signer = r.signer();
             let producer = (person.voice)(signer);
-            let party = |k: &R::Key| k != signer && producer.as_ref() != Some(k);
+            // the key an in-room owner binding owns is no member of the room, and is within its audience
+            let owned = if is_owner_binding(r) { r.owned_key() } else { None };
+            let party = |k: &R::Key| k != signer && producer.as_ref() != Some(k) && owned != Some(k);
             if !r.named().iter().all(|k| !party(k) || within.contains(k) || seats.contains(&k)) {
                 return Placed::Refused(Refusal::NamedOutsideAudience);
             }

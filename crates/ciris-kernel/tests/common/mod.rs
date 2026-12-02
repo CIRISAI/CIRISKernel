@@ -846,9 +846,10 @@ impl KeyEndRow for TRow {
     fn cosigned_by(&self) -> &[String] {
         &self.cosigners
     }
-    fn revocation(&self) -> Option<(&String, i64)> {
+    fn revocation(&self) -> Option<(&String, Option<i64>)> {
         if self.kind == "revoke" {
-            Some((self.m_key(), self.fi("ra").unwrap()))
+            // no `ra` (null or absent) is revoke-all
+            Some((self.m_key(), self.fi("ra")))
         } else {
             None
         }

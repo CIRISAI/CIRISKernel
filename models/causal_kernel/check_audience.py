@@ -462,6 +462,28 @@ def check_occurrence():
     return problems
 
 
+# an in-room owner binding (0.6.10; persist K21; CC 3.1.3.2: a node's room key "is a key owned in the room by a member's
+# room key, through the in-room owner-binding", and is "neither a voice nor a member"; CC 3.2 "The owner of a room key": the
+# owner signs the binding under its room key). The binding names the key it owns, which is no member of the room: the owned
+# key is within its audience (never held to named_within), and only that key. r1's members are a, b, c; n is a node room key
+OWNED_CASES = [
+    ("in_room_binding_owns_a_non_member", "an in-room owner binding signed by a (the owner's room key) names the node room "
+     "key n it owns, which is no member of r1: n is within its audience, so it is placed, the roster and n",
+     [dict(row("o", OWN, "community", room="r1", named=["n"]), owned_key="n")], {"o": P("targeted_room", ROOM + ["n"])}),
+    ("in_room_binding_names_no_other_outsider", "the same binding naming another outsider z beside the key it owns: z is "
+     "held to named_within, and the row is refused",
+     [dict(row("o", OWN, "community", room="r1", named=["n", "z"]), owned_key="n")],
+     {"o": REF("named_outside_audience")}),
+    ("owned_key_only_for_an_owner_binding", "a chat row that presents an owned key is no binding: n is held to named_within, "
+     "and the row is refused",
+     [dict(row("m", "chat:general", "community", room="r1", named=["n"]), owned_key="n")],
+     {"m": REF("named_outside_audience")}),
+    ("owner_binding_no_owned_key_presented", "an owner binding that presents no owned key is read as before: n is held to "
+     "named_within, and the row is refused",
+     [row("o", OWN, "community", room="r1", named=["n"])], {"o": REF("named_outside_audience")}),
+]
+
+
 # the producer written as its person (0.5.4, ruled 2026-11-30): a row naming the person its signer counts as names
 # its producer, outside the named-party check. At m's head r1's members are b and c only (a is not one)
 PRODUCER_CASES = [
@@ -593,7 +615,10 @@ PLANTS = [(("undecided_defaulted",), "undecided"), (("pinned_unread",), "pinned_
           (("key_records_widest",), "key_records"), (("key_records_first_room",), "key_records"),
           (("bundle_cite_unread",), "bundle_seat_binding_at_self"),
           (("bundle_cite_after_cell",), "bundle_cite_ahead_of_cell"),
-          (("bundle_kept",), "bundle")]
+          (("bundle_kept",), "bundle"),
+          (("owned_unread",), "in_room_binding_owns_a_non_member"),
+          (("owned_any_row",), "owned_key_only_for_an_owner_binding"),
+          (("owned_all_named",), "in_room_binding_names_no_other_outsider")]
 
 
 def generated():
@@ -764,20 +789,20 @@ FOLLOWS_CASES = [
      {"b": P("targeted_room", ROOM), "c": REF("follows_mismatch")}),
     ("duty_within_its_permission", "a duty at the family r1 on a permission placed in room r1: its audience is "
      "within the permission's, placed",
-     [row("p", "consent:scope:read", "community", room="r1"),
+     [row("p", "consent:state:granted", "community", room="r1"),
       dict(row("d", "duty:keep", "family", room="r1", names=["p"]), cites=["p"])],
      {"p": P("targeted_room", ROOM), "d": P("targeted_family", ROOM)}),
     ("duty_at_self_within_its_permission", "a duty at self on a permission in r1, by a, whose device a2 is off r1's "
      "roster: narrower is over persons, and a is on the roster, so it is within (the ruling)",
-     [row("p", "consent:scope:read", "community", room="r1"),
+     [row("p", "consent:state:granted", "community", room="r1"),
       dict(row("d", "duty:keep", "self", names=["p"]), cites=["p"])],
      {"p": P("targeted_room", ROOM), "d": P("self_collective", ["a", "a2"])}),
     ("duty_at_self_of_an_outsider", "a duty at self by d, a person off r1's roster, on a permission in r1: refused",
-     [row("p", "consent:scope:read", "community", room="r1"),
+     [row("p", "consent:state:granted", "community", room="r1"),
       dict(row("d", "duty:keep", "self", signer="d", names=["p"]), cites=["p"])],
      {"p": P("targeted_room", ROOM), "d": REF("follows_wider")}),
     ("duty_wider_than_its_permission", "a duty at the commons on a permission placed in r1: refused",
-     [row("p", "consent:scope:read", "community", room="r1"),
+     [row("p", "consent:state:granted", "community", room="r1"),
       dict(row("d", "duty:keep", "federation", names=["p"]), cites=["p"])],
      {"p": P("targeted_room", ROOM), "d": REF("follows_wider")}),
     # G34: each family names the row it follows by its own reference
@@ -805,7 +830,7 @@ FOLLOWS_CASES = [
      {"dl": P("self_collective", ["a", "a2", "k"])}),
     ("duty_cites_its_permission_and_more", "a duty cites its permission and an evidence row: the cited row of the "
      "right family is the followed row, the other is not read: placed",
-     [row("p", "consent:scope:read", "community", room="r1"), row("ev", "chat:general", "community", room="r1"),
+     [row("p", "consent:state:granted", "community", room="r1"), row("ev", "chat:general", "community", room="r1"),
       dict(row("d", "duty:keep", "family", room="r1", names=["p", "ev"]), cites=["p", "ev"])],
      {"p": P("targeted_room", ROOM), "ev": P("targeted_room", ROOM), "d": P("targeted_family", ROOM)}),
     ("custody_by_cites_is_not_named", "a custody row names its content by evidence_refs; a cite of the blob row is "
@@ -814,9 +839,14 @@ FOLLOWS_CASES = [
       dict(row("c", "custody:blob", "community", room="r1", names=["b"]), cites=["b"])],
      {"b": P("targeted_room", ROOM), "c": REF("follows_not_named")}),
     ("duty_citing_two_rows", "a duty that cites two rows names no one permission: refused",
-     [row("p", "consent:scope:read", "community", room="r1"), row("p2", "consent:scope:write", "community", room="r1"),
+     [row("p", "consent:state:granted", "community", room="r1"), row("p2", "consent:state:granted", "community", room="r1"),
       dict(row("d", "duty:keep", "family", room="r1", names=["p", "p2"]), cites=["p", "p2"])],
      {"p": P("targeted_room", ROOM), "p2": P("targeted_room", ROOM), "d": REF("follows_ambiguous")}),
+    ("duty_on_a_consent_scope_row", "a consent:scope row is descriptive and confers nothing (CC 3.3.1): a duty that "
+     "cites one names no permission: refused",
+     [row("p", "consent:scope:read", "community", room="r1"),
+      dict(row("d", "duty:keep", "family", room="r1", names=["p"]), cites=["p"])],
+     {"p": P("targeted_room", ROOM), "d": REF("follows_not_named")}),
     ("stream_head_names_no_stream", "a stream head that names no stream it heads: refused",
      [row("h", "stream:head", "community", room="r1")], {"h": REF("follows_not_named")}),
 ]
@@ -896,7 +926,7 @@ def cases_now():
     roster_seats = AU.FAMILIES.get(ROSTER_SEAT_FAMILY, {}).get("undecided") is None and ROSTER_SEAT_FAMILY in AU.FAMILIES
     follows = "custody:{kind}" in AU.FOLLOWS
     return CASES + (REGARD_CASES if REGARD in AU.FAMILIES else []) + (ROSTER_SEAT_CASES if roster_seats else []) \
-        + (FOLLOWS_CASES if follows else []) + KEY_CASES + BUNDLE_CASES + PRODUCER_CASES
+        + (FOLLOWS_CASES if follows else []) + KEY_CASES + BUNDLE_CASES + PRODUCER_CASES + OWNED_CASES
 
 
 def check_cases():

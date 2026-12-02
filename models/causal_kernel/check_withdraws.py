@@ -53,6 +53,21 @@ CASES = [
     ("rule 2: an affiliation's key it names is barred", R("w", "S"), T, W(affiliations=("S",)), NOTADM),
     ("rule 2: a kept row: the named party may not", R("w", "S"), T, W(kept=("t",)), ("kept",)),
     ("the kept list never bars the author", R("w", "A"), T, W(kept=("t",)), adm(1)),
+    # the family model's kept cell (0.6.10, `subject_may_withdraw`: withdraws::kept) is read beside the caller's kept ids
+    ("kept table: a named party may not withdraw a row of a family the model keeps (act:ack)",
+     R("w", "S"), R("t", "A", ("S", H), family="act:ack"), W(), ("kept",)),
+    ("kept table: a named party may withdraw a row of a family the model lets the subject withdraw (chat:general)",
+     R("w", "S"), R("t", "A", ("S", H), family="chat:general"), W(), adm(2)),
+    ("kept table: the author withdraws a row of a kept family",
+     R("w", "A"), R("t", "A", ("S", H), family="act:ack"), W(), adm(1)),
+    ("kept table: a per-selector family, the counted arm (admission:unit act=group): kept",
+     R("w", "S"), R("t", "A", ("S",), family="admission:unit", selectors=("act=group",)), W(), ("kept",)),
+    ("kept table: a per-selector family, no selector presented: kept (unresolvable, fail closed)",
+     R("w", "S"), R("t", "A", ("S",), family="admission:unit"), W(), ("kept",)),
+    ("kept table: a per-selector family, another arm (the `*` arm lets the subject withdraw)",
+     R("w", "S"), R("t", "A", ("S",), family="admission:unit", selectors=("act=person",)), W(), adm(2)),
+    ("kept table: a family no pattern matches is kept (fail closed)",
+     R("w", "S"), R("t", "A", ("S",), family="no_such_family:x:y:z:w"), W(), ("kept",)),
     ("rule 3: a proxy with a live delegation chain to the hash, in w's past",
      R("w", "P"), T, W(proxies=PROXY, past=PAST_T), adm(3)),
     ("rule 3: the delegation is not in w's past: not admitted",
@@ -143,7 +158,8 @@ PLANTS = ("stranger_admitted", "owner_node_reached", "owner_past_unread", "owner
           "owner_arm_unread", "quorum_open", "rule0_any_cosigner", "person_unread",
           "affiliation_read", "kept_unread", "kept_binds_author", "kept_unbinds_delegate", "proxy_unread",
           "proxy_competing_unread", "delegate_unread", "delegate_past_unread", "wait_unread", "rule_highest",
-          "delegate_of_stranger", "takedown_unforced", "binding_admits", "recovery_unscoped")
+          "delegate_of_stranger", "takedown_unforced", "binding_admits", "recovery_unscoped",
+          "table_kept_unread")
 
 
 # ---- the oracle: the candidates read once -------------------------------------------------------------------

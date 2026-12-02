@@ -172,8 +172,8 @@ impl KeyEndRow for S {
             end: EndRule::Optional,
         })
     }
-    fn revocation(&self) -> Option<(&u32, i64)> {
-        self.revokes.as_ref().map(|(k, a)| (k, *a))
+    fn revocation(&self) -> Option<(&u32, Option<i64>)> {
+        self.revokes.as_ref().map(|(k, a)| (k, Some(*a)))
     }
 }
 

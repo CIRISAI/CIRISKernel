@@ -1,4 +1,4 @@
-//! A subject's stance toward a target (`consent_state::stance_fold`) against
+//! A party's stance toward a target, the per-party boundary fold (`consent_state::stance_fold`) against
 //! `models/causal_kernel/check_consent_state.py` (fixture `consent_state.json`).
 
 mod common;
@@ -11,10 +11,11 @@ use std::collections::BTreeSet;
 #[derive(Clone, Debug)]
 struct S {
     id: String,
+    party: String,
+    at: Option<i64>,
     stance: String,
     names: Vec<String>,
     scope: Vec<String>,
-    picks: Option<String>,
 }
 impl ciris_kernel::Row for S {
     type Id = String;
@@ -26,7 +27,7 @@ impl ciris_kernel::Row for S {
         &self.names
     }
     fn signer(&self) -> &String {
-        &self.id // one subject: the signer is no part of the fold
+        &self.party // the party whose consent the row states
     }
 }
 
@@ -42,10 +43,11 @@ fn stance_fold_replay() {
             .iter()
             .map(|r| S {
                 id: r.at("id").s().to_string(),
+                party: r.at("party").s().to_string(),
+                at: if r.at("at").is_null() { None } else { Some(r.at("at").i()) },
                 stance: r.at("stance").s().to_string(),
                 names: r.at("names").strs(),
                 scope: r.at("scope").strs(),
-                picks: r.at("picks").opt_s(),
             })
             .collect();
         let cs = Concluded::with(Graph::new(rows.iter()), None);
@@ -53,13 +55,15 @@ fn stance_fold_replay() {
         let got = stance_fold(
             &cs,
             &all,
+            &case.at("whose").s().to_string(),
+            |r| r.party.clone(),
             |r| match r.stance.as_str() {
                 "granted" => Word::Granted,
                 "revoked" => Word::Revoked,
                 _ => Word::Other,
             },
+            |r| r.at,
             |r| r.scope.iter().cloned().collect::<BTreeSet<String>>(),
-            |r| r.picks.clone(),
             case.at("target_ended").b(),
         );
         let got = match got {
@@ -75,6 +79,6 @@ fn stance_fold_replay() {
             eprintln!("{name}: {got}, want {want}");
         }
     }
-    report("a subject's stance toward a target (check_consent_state.py, stance_fold)", n, bad);
+    report("a party's stance toward a target (check_consent_state.py, stance_fold)", n, bad);
     assert_eq!(bad, 0);
 }

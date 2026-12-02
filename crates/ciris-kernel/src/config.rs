@@ -19,6 +19,17 @@
 //!   voices that remove each other, leave it contested. [`derived::counts`] reads a removal that is a row; this is
 //!   the power to remove, which is no row, so it is a parameter and not a second reading of the rows.
 //!
+//! **An owner's row names its head** (CC 2.4.1.1: "A row signed in exercise of a standing names the head it is at, in
+//! `refs.head`... Where one row between two keys is the whole record, as an owner-binding is, that row is the head. A row
+//! that exercises a standing and names no head concludes nothing, `act_names_no_head`"; CC 3.4.5: "An owner's row about
+//! its node is signed under the owner-binding and names it in `refs.head`"; "A node's own row exercises no standing and
+//! names no head"). A claim row signed by a key that is not its subject, where that key is the owner of a subject node
+//! (the caller's `binding(owner, node)`: the live owner-binding rows, [`crate::seat::live_binding`]), and whose `head`
+//! names none of those binding rows, is refused [`ACT_NAMES_NO_HEAD`] ([`names_no_head`]): it concludes nothing, so it
+//! is no claim and contests nothing. A node's own row, and a withdrawal, are not read for a head. Any one of the
+//! owner's several live binding rows of the node (the same owner's row re-signed at room scope and at federation) is
+//! the head; naming them all is the as-shipped trace and is not required here.
+//!
 //! The answer is [`ConfigValue`]: one value, [`ConfigValue::Contested`] (both or neither: nothing is held, and
 //! persist's `Undecided` is this), or [`ConfigValue::None`]. It is a function of the concluded rows and of
 //! `can_remove`; a concurrent row arriving may turn a value into a contest, as it does for every slot (the row is a
@@ -30,6 +41,25 @@ use crate::withdraws::Parties;
 use crate::Row;
 use alloc::collections::BTreeSet;
 use alloc::vec::Vec;
+
+/// The refusal of an owner's config row that names no owner-binding as its head (CC 2.4.1.1).
+pub const ACT_NAMES_NO_HEAD: &str = "act_names_no_head";
+
+/// Whether the claim row `r` is refused [`ACT_NAMES_NO_HEAD`]: its signer is not among its `subjects` (a node's own
+/// self-report names no head), the signer owns a subject node (`binding(owner, node)` is not empty for one of them),
+/// and `head` (the row's `refs.head`) names none of those owner-binding rows.
+pub fn names_no_head<R: Row>(
+    r: &R,
+    subjects: &[R::Key],
+    head: &[R::Id],
+    binding: impl Fn(&R::Key, &R::Key) -> BTreeSet<R::Id>,
+) -> bool {
+    if subjects.contains(r.signer()) {
+        return false;
+    }
+    let bound: BTreeSet<R::Id> = subjects.iter().flat_map(|n| binding(r.signer(), n)).collect();
+    !bound.is_empty() && !head.iter().any(|h| bound.contains(h))
+}
 
 /// What a config key holds on a node.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -51,6 +81,8 @@ pub enum ConfigValue<V> {
 ///   readings of the parties, as for any withdrawal ([`derived::claims_withdrawn`]).
 /// - `picks(r)`: the claim a deciding row speaks for ([`derived::slot`]); `value(r)`: the value a claim states.
 /// - `can_remove(a, b)`: key `a` can end `b`'s standing on the node (rule 5), the caller's.
+/// - `head(r)`: the row's `refs.head`; `binding(owner, node)`: the live owner-binding rows of `owner` over `node` (empty
+///   where `owner` is not its owner): an owner's claim naming none of them is refused ([`names_no_head`]).
 #[allow(clippy::too_many_arguments)]
 pub fn config_value<R: Row, S: Ord + Clone, V: Ord + Clone>(
     c: &Concluded<'_, R>,
@@ -64,8 +96,18 @@ pub fn config_value<R: Row, S: Ord + Clone, V: Ord + Clone>(
     picks: impl Fn(&R) -> Option<R::Id>,
     value: impl Fn(&R) -> V,
     can_remove: impl Fn(&R::Key, &R::Key) -> bool,
+    head: impl Fn(&R) -> &[R::Id],
+    binding: impl Fn(&R::Key, &R::Key) -> BTreeSet<R::Id>,
 ) -> ConfigValue<V> {
-    let held: Vec<usize> = rows.iter().copied().filter(|&i| c.concluded(i)).collect();
+    let held: Vec<usize> = rows
+        .iter()
+        .copied()
+        .filter(|&i| c.concluded(i))
+        .filter(|&i| {
+            let r = c.g.row(i);
+            ends(r) || slot_key(r).is_none() || !names_no_head(r, &subjects(r), head(r), &binding)
+        })
+        .collect();
     let mut cands: Vec<usize> = derived::claims_withdrawn(c, &held, &slot_key, ends, is_withdrawal, subjects, who)
         .into_iter()
         .filter(|((_, k), _)| k == want)

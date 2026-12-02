@@ -44,6 +44,26 @@ PROPOSAL_MS = 30 * DAY_MS                 # a proposal's expires_at, after its o
 NONCE = {"$fill": {"byte": 7, "len": 32}}
 
 
+def place_replies(rows):
+    """A reply is placed as the row it answers (CC 2.1: `cohort_scope` on every row; the `membership-reply` table at
+    pre11; CC's rule for Verify's door): a reply with no `cohort_scope` of its own takes its answered row's
+    `cohort_scope` and group id; a reply to a root grant, which states none, is at `federation`."""
+    for r in rows.values():
+        ans = (r.get("refs") or {}).get("answers")
+        pay = r.setdefault("payload", {})
+        if not ans or "cohort_scope" in pay:
+            continue
+        a = rows.get(ans["label"], {}).get("payload", {})
+        if "cohort_scope" in a:
+            pay["cohort_scope"] = a["cohort_scope"]
+            for k in ("community_id", "family_id", "room_id"):
+                if k in a:
+                    pay[k] = a[k]
+        else:
+            pay["cohort_scope"] = "federation"
+    return rows
+
+
 def placement_of(rows):
     """The placement's founding inputs, read from each first group:roster version's own payload (one source)."""
     groups = {}
@@ -427,6 +447,7 @@ def forward(module, case, rows):
     for n, k in enumerate(sorted(persons.values()), len(names) + 1):
         key_list.append({"name": k, "seed": n, "identity": k, "identity_type": ["user"], "kind": "genesis",
                          "records": "minter_supplies"})
+    place_replies(out_rows)
     placement = placement_of(out_rows)
     return {"keys": key_list, "placement": placement, "rows": out_rows, "statements": stmts,
             "reader": {"identity": None}}
@@ -1005,6 +1026,7 @@ def root_forward(case, grants):
         reader["anchor"] = {"bundle": ref(rd["anchor"], "object")}
         if rd.get("acks"):
             raise SystemExit("kernel_vectors: a reader's acknowledgements are not written here")
+    place_replies(out_rows)
     placement = placement_of(out_rows)
     return {"keys": key_list, "placement": placement, "objects": objects, "rows": out_rows, "statements": stmts,
             "reader": reader}

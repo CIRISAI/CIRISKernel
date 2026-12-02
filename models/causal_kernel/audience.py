@@ -403,6 +403,16 @@ def place(row, roster, person, joins=NO_JOINS, families=None):
     if "producer_checked" in MUT:
         producer = frozenset()
     parties = named - producer
+    # an IN-ROOM OWNER BINDING owns a node's (or an agent's) room key, which is no member of the room (CC 3.1.3.2, "A node's
+    # room key is neither a voice nor a member"; CC 3.2 "The owner of a room key": the owner signs it under its room key
+    # and the key owned cosigns): the key it owns is within its audience, and only that key. MUTATIONS owned_unread (the
+    # owned key is held to named_within), owned_any_row (any row naming an owned key), owned_all_named (every key a
+    # binding names)
+    if "owned_unread" not in MUT and row.get("owned_key") is not None and (
+            is_owner_binding(row) or "owned_any_row" in MUT):
+        parties = parties - {row["owned_key"]}
+    if "owned_all_named" in MUT and is_owner_binding(row):
+        parties = frozenset()
     if at is None and parties - seats_of(row):
         raise ValueError("audience: the members at %s's own head are the caller's (joins['at_head'])" % row["id"])
     within = members if "named_within_current" in MUT else frozenset(at or ())

@@ -35,6 +35,11 @@ Planted breaks (MUT), each must change a case of check_blob.py:
     node_key_in_room         a receipt under a key outside the holding set counts
     small_file_blob          a file of at most 16,384 bytes is asked as a blob
     receive_wait             sender_no_receipt is answered as a wait
+    redacted_unread          a statement's `redacted_claim_keys` does not name the digest (only a file row's own digest)
+
+A file row is any row the caller presents as naming a blob: `FileRow::names_digest` is its own digest, and a statement
+(`redacted_claim_keys`, CC C18: the claim keys the statement redacted, the blob's digest among them) is the naming row too;
+every gate reads through it.
 """
 import os
 import sys
@@ -70,8 +75,14 @@ def _word(outcome):
     return w[len("refused_"):] if w.startswith("refused_") else w
 
 
+def names_digest(f, digest):
+    """Whether row f names `digest` as its blob (the Rust `FileRow::names_digest`; CC C18): a file row by its own digest,
+    and a statement whose `redacted_claim_keys` holds the digest is the naming row too. MUTATION redacted_unread."""
+    return f["digest"] == digest or ("redacted_unread" not in MUT and digest in f.get("redacted_claim_keys", ()))
+
+
 def _ruled(files, digest, party, lk, W, wanted):
-    rows = sorted((f for f in files if f["digest"] == digest), key=lambda f: f["id"])
+    rows = sorted((f for f in files if names_digest(f, digest)), key=lambda f: f["id"])
     if not rows:
         return ("none",)
     answers = [(f, CP.route(f, party, lk, W)[0]) for f in rows]

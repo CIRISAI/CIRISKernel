@@ -41,8 +41,11 @@ Sources (all under models/):
               withdraws::admits. tests/claims.rs replays it through derived::claims_withdrawn.
     config    causal_kernel/check_config.py: a config key is a slot (CC 2.7.7): one value, contested or none; rule 5 by the removal
               test. tests/config.rs replays it through config::config_value.
-    consent_state causal_kernel/check_consent_state.py: a subject's stance toward a target (CC 3.3.1): granted, revoked, none,
-              ended. tests/consent_state.rs replays it through consent_state::stance_fold.
+    mls       causal_kernel/check_mls.py: the leaves of a room's MLS group (CC 5.1, CC 5.4.4): the leaves at a roster head, the live
+              vouches of a device, the delta between two heads. tests/mls.rs replays it through mls::members_at,
+              mls::leaf_vouch_live and mls::delta.
+    consent_state causal_kernel/check_consent_state.py: a party's stance toward a target, the per-party boundary fold (CC 3.3.1): granted,
+              revoked, none, ended. tests/consent_state.rs replays it through consent_state::stance_fold.
     signers   causal_kernel/check_signers.py: who may sign a row of a family (CC 3.1, the signer_rule column). tests/signers.rs
               replays it through signers::may_sign and signers::reads.
     revision  causal_kernel/check_revision.py: the head of a file's revision chain (prev), a fork contested, who may extend it
@@ -53,6 +56,13 @@ Sources (all under models/):
     blob      causal_kernel/check_blob.py: no byte of a blob moves without a receipt at its source (CC 3.1.3.3, CC 5.3.2; kernel
               0.6.6): the offer's and the receive's gates over file rows and custody:ack:v1 rows, and the receipt's
               own held reading. tests/blob.rs replays it through blob::may_offer, blob::may_receive and blob::held_here.
+    revoke_all causal_kernel/check_revoke_all.py: a key's revocation with no revoked_after is revoke-all, several revocations
+              bound at the least (kernel 0.6.10). tests/revoke_all.rs replays it through key_end.
+    kept      causal_kernel/check_kept.py: the family model's kept cell (subject_may_withdraw) and the signer's kept copy (kernel
+              0.6.10). tests/kept.rs replays it through withdraws::kept, read_cell and keeps_copy.
+    erasure   causal_kernel/check_erasure.py: may a row be erased: the family model's erasure route, a withdrawal, a takedown
+              (bytes only), a steward purge, the legal-hold freeze (kernel 0.6.10). tests/erasure.rs replays it through
+              erasure::may_erase; a steward purge's count is root.json's `purge`, replayed by tests/root.rs.
     route_row causal_kernel/route_row.py: the route row in force for a node key (CC 3.3.6.2, CC 5.3.4): its case
               table, and (route_row_worlds) every history of up to three rows check_route_row.py builds.
               tests/route.rs replays both through route::in_force.
@@ -1214,6 +1224,15 @@ def owner_lane_cases():
     return out
 
 
+def mls_cases():
+    """check_mls.py's cases (CC 5.1, CC 5.4.4): the leaves at a roster head, the live vouches of a device, the delta."""
+    import check_mls as MLC
+    assert not MLC.problems()
+    out = MLC.fixture(with_refs)
+    out["law"] = key_person_cases()["law"]
+    return out
+
+
 def main():
     out = {}
     dump("lib.json", lib_cases(), out)
@@ -1234,6 +1253,7 @@ def main():
     dump("key_end.json", key_end_cases(), out)
     dump("key_person.json", key_person_cases(), out)
     dump("owner_lane.json", owner_lane_cases(), out)
+    dump("mls.json", mls_cases(), out)
     dump("key_end_counts.json", key_view_cases(), out)
     dump("election_close.json", election_close_cases(), out)
     dump("acts.json", acts_cases(), out)
@@ -1281,6 +1301,12 @@ def main():
     dump("blind.json", BLC.fixture(), out)
     import check_blob as BBC
     dump("blob.json", BBC.fixture(), out)
+    import check_revoke_all as RAC
+    dump("revoke_all.json", RAC.fixture(), out)
+    import check_kept as KPC
+    dump("kept.json", KPC.fixture(), out)
+    import check_erasure as ERC
+    dump("erasure.json", ERC.fixture(), out)
     import check_route_row as RRC
     import route_row as RRM
     dump("route_row.json", RRM.fixture(), out)

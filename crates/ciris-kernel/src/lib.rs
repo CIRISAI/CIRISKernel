@@ -24,6 +24,7 @@
 //! | [`consent`] | CC 3.3.7, CC 5.2 | the consent peer set: grants in force, a principal's peers, may a node send |
 //! | [`content`] | CC 2.4.1.1 | room content after a member's seat ends: the rows the end holds good |
 //! | [`epoch`] | CC 2.7.8, CC 4.4.3.22 | a room's content epochs: a minter's next epoch, and the writer's own key that covers the removals held |
+//! | [`erasure`] | CC 4.5.3, CC 4.5.5, CC 2.7.10 | may a row be erased: the family model's erasure route, a withdrawal, a takedown (bytes), a steward purge, a legal-hold freeze |
 //! | [`audience`] | 7, CC 3.4.5.1, CC 5.2 | where a row is placed and who it is for (keys), family by family; the copy rule |
 //! | [`standing`] | CC 3.1.2.1 | one row under a root grant and an owner binding: the chain of names, per owner |
 //! | [`mod@line`] | 7, 8a | built on, and the reader's own acknowledged line |
@@ -40,6 +41,7 @@
 //! | [`ranked`] | 5 (the door's parameters) | the ranked count, with and without a declared order |
 //! | [`root`] | CC 3.2 (T6), CC 2.7.8 | the trust root's lineage: its count, the fold at tips, bundles in force, grants |
 //! | [`copy`] | CC 5, CC 2.1, CC 3.3.7 | what a node does with a row for a party (hold, offer, serve, park, discard), what is read, and standing between two keys |
+//! | [`mls`] | CC 5.1, CC 5.4.4 | a room's MLS leaves: the live `mls:leaf_vouch`, the leaves at a roster head, the delta between two heads |
 //! | [`route`] | CC 3.3.6.2, CC 5.3.4 | the route row in force for a node key: in force, contested, none, pinned |
 #![no_std]
 #![forbid(unsafe_code)]
@@ -63,6 +65,7 @@ pub mod copy;
 pub mod cut;
 pub mod derived;
 pub mod epoch;
+pub mod erasure;
 pub mod graph;
 pub mod head;
 pub mod held;
@@ -70,6 +73,7 @@ pub mod held_view;
 pub mod key_end;
 pub mod layers;
 pub mod line;
+pub mod mls;
 pub mod ops;
 pub mod planes;
 pub mod ranked;

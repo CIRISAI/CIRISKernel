@@ -41,8 +41,14 @@ pub trait KeyEndRow: Row {
     fn statement(&self) -> Option<(Self::T, &Self::Id)> {
         None
     }
-    /// For a revocation: the key and its `revoked_after`.
-    fn revocation(&self) -> Option<(&Self::Key, Self::T)> {
+    /// For a revocation: the key and its `revoked_after`, `None` where the revocation states none. An absent
+    /// `revoked_after` is REVOKE-ALL (CC 2.4.1.1: "Absent member = revoke-all", "every row the key signed is then
+    /// void"): no statement of the key counts, in the revocation's past or not, and the key is never live. Where a key
+    /// carries several revocations the effective bound is their minimum, an absent one sorting as negative infinity
+    /// (a later revocation may lower the bound and never raise it): the key lane's revocation reading and [`ends`] read every revocation
+    /// held, so no revocation raises what another lowered. An adapter that cannot state an absent bound presented a
+    /// number for every revocation, which answers as before.
+    fn revocation(&self) -> Option<(&Self::Key, Option<Self::T>)> {
         None
     }
     /// The row's own signed instant, where it states one: a statement's, or a seat row's (read by [`counts`] and
@@ -171,20 +177,20 @@ where
     c.cs().iter().filter_map(move |&i| c.g.row(i).record()).filter(move |x| *x.key == k)
 }
 
-fn revoked_from<R: KeyEndRow>(c: &Concluded<'_, R>, k: &R::Key) -> Option<R::T> {
-    c.cs()
-        .iter()
-        .filter_map(|&i| {
-            let r = c.g.row(i);
-            r.revocation().filter(|(rk, _)| *rk == k && r.signer() == k).map(|(_, a)| a)
-        })
-        .min()
+/// Whether key `k` has revoked itself by `now`: some self-revocation states no `revoked_after` (revoke-all, negative
+/// infinity) or states one at or before `now`. That is the minimum of the bounds read against `now`: a later
+/// revocation may lower the bound and never raise it.
+fn revoked_by<R: KeyEndRow>(c: &Concluded<'_, R>, k: &R::Key, now: R::T) -> bool {
+    c.cs().iter().any(|&i| {
+        let r = c.g.row(i);
+        r.signer() == k && r.revocation().is_some_and(|(rk, a)| rk == k && a.is_none_or(|a| now >= a))
+    })
 }
 
 /// Whether key `k` is live at `now`: one of its own concluded records covers now, and it has not revoked
 /// itself by now.
 pub fn live<R: KeyEndRow>(c: &Concluded<'_, R>, k: &R::Key, now: R::T) -> bool {
-    if revoked_from(c, k).is_some_and(|a| now >= a) {
+    if revoked_by(c, k, now) {
         return false;
     }
     records(c, k).any(|x| crate::covers_at(Some(x.from), x.until, &now))
@@ -193,7 +199,7 @@ pub fn live<R: KeyEndRow>(c: &Concluded<'_, R>, k: &R::Key, now: R::T) -> bool {
 /// Whether key `k` has ended at `now`: no record of it states an end after now, or it revoked itself by now.
 /// A record not yet begun is not ended.
 pub fn ended<R: KeyEndRow>(c: &Concluded<'_, R>, k: &R::Key, now: R::T) -> bool {
-    if revoked_from(c, k).is_some_and(|a| now >= a) {
+    if revoked_by(c, k, now) {
         return true;
     }
     records(c, k).all(|x| x.until.is_some_and(|u| u <= now))
@@ -263,6 +269,19 @@ pub fn closing_voids<R: KeyEndRow + SeatRow>(c: &Concluded<'_, R>, k: &R::Key, r
         .collect()
 }
 
+/// How an end of a key reaches the statements the key signed ([`ends`], [`key_ends`]).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Reach<T> {
+    /// A rotation, the roster's void of a rotation, or a seat-lane revocation: judged by the end's causal past alone.
+    Past,
+    /// A key-lane revocation stating `revoked_after`: a row counts where it is in the end's past and, where it states
+    /// an instant, that instant is before this one.
+    After(T),
+    /// A key-lane revocation stating no `revoked_after`: REVOKE-ALL (CC 2.4.1.1). No statement of the key counts, in
+    /// the revocation's past or not, and neither the reader's own line nor a final count keeps one.
+    All,
+}
+
 /// Whether a revocation of key `k` (either form) is an end of `k` against `k`'s unvoided rotations `rots` (the
 /// Constitution's ruling (1) on r114): none while a rotation stands, in the revocation's past or concurrent with it,
 /// so the key's history counts. A rotation with the revocation in ITS past concludes nothing ([`conclude_rule`]), so
@@ -271,7 +290,7 @@ pub fn revocation_stands(rots: &[usize]) -> bool {
     rots.is_empty()
 }
 
-/// Key `k`'s ends, as rows of `c`, each with the instant it ends rows from (if it states one): its LIVENESS (G33:
+/// Key `k`'s ends, as rows of `c`, each with how far back it reaches ([`Reach`]): its LIVENESS (G33:
 /// only the key's own acts end it):
 /// - its self-revocations, none while a rotation of `k` stands ([`revocation_stands`], ruled (1) on r114);
 /// - every concluded rotation naming `k`'s record not [`voided`] by the person's self roster. Two rotations of one
@@ -290,7 +309,7 @@ pub fn ends<R: KeyEndRow + SeatRow>(
     c: &Concluded<'_, R>,
     k: &R::Key,
     roster: &BTreeSet<R::Id>,
-) -> Vec<(usize, Option<R::T>)> {
+) -> Vec<(usize, Reach<R::T>)> {
     let mut rots: Vec<usize> = c
         .cs()
         .iter()
@@ -301,12 +320,12 @@ pub fn ends<R: KeyEndRow + SeatRow>(
     // the revocation are k's end: a rotation of k without that void in its past retires nothing
     let closing = closing_voids(c, k, roster);
     rots.retain(|&r| closing.iter().all(|&v| c.g.in_past(v, r)));
-    let mut out: Vec<(usize, Option<R::T>)> = rots.iter().map(|&e| (e, None)).collect();
+    let mut out: Vec<(usize, Reach<R::T>)> = rots.iter().map(|&e| (e, Reach::Past)).collect();
     for &e in c.cs() {
         let q = c.g.row(e);
         if let Some((rk, ra)) = q.revocation() {
             if rk == k && q.signer() == k && revocation_stands(&rots) {
-                out.push((e, Some(ra)));
+                out.push((e, ra.map_or(Reach::All, Reach::After)));
             }
         }
     }
@@ -319,7 +338,7 @@ pub fn ends<R: KeyEndRow + SeatRow>(
                 .filter_map(|n| c.g.idx(n))
                 .any(|n| c.g.row(n).record().is_some_and(|x| x.succ_of.is_some() && x.key == k))
         {
-            out.push((e, None));
+            out.push((e, Reach::Past));
         }
     }
     out
@@ -337,14 +356,14 @@ pub fn key_ends<R: KeyEndRow + SeatRow>(
     c: &Concluded<'_, R>,
     k: &R::Key,
     roster: &BTreeSet<R::Id>,
-) -> Vec<(usize, Option<R::T>)> {
+) -> Vec<(usize, Reach<R::T>)> {
     let mut out = ends(c, k, roster);
     // the seat lane's revocation ordered against k's rotations by the same rule (r110 RK2, r114): revocation_stands
     let rots: Vec<usize> =
         out.iter().map(|&(e, _)| e).filter(|&e| c.g.row(e).record().is_some_and(|x| x.succ_of == Some(k))).collect();
     for e in crate::seat::registered_ends(c, k, &|_| revocation_stands(&rots)) {
         if !out.iter().any(|&(x, _)| x == e) {
-            out.push((e, None));
+            out.push((e, Reach::Past));
         }
     }
     out
@@ -363,7 +382,10 @@ pub fn revoked_at<R: KeyEndRow + SeatRow>(c: &Concluded<'_, R>, k: &R::Key, at: 
     key_ends(c, k, &BTreeSet::new()).into_iter().any(|(e, bound)| {
         let r = c.g.row(e);
         match r.revocation() {
-            Some(_) => at.is_none_or(|t| bound.is_none_or(|a| t >= a)),
+            Some(_) => at.is_none_or(|t| match bound {
+                Reach::After(a) => t >= a,
+                _ => true,
+            }),
             None => registered_self_unseat(r, k),
         }
     })
@@ -419,8 +441,13 @@ pub fn counts_for<R: KeyEndRow + SeatRow>(
 }
 
 // the plain end rule, limb (a): row `x` is in end `e`'s past (and, where both state an instant, before it)
-fn before<R: KeyEndRow>(c: &Concluded<'_, R>, x: usize, e: usize, ra: Option<R::T>) -> bool {
-    c.g.in_past(x, e) && !matches!((c.g.row(x).instant(), ra), (Some(t), Some(a)) if t >= a)
+// (a revoke-all end, [`Reach::All`], keeps no row: the text voids every row the key signed)
+fn before<R: KeyEndRow>(c: &Concluded<'_, R>, x: usize, e: usize, ra: Reach<R::T>) -> bool {
+    match ra {
+        Reach::All => false,
+        Reach::Past => c.g.in_past(x, e),
+        Reach::After(a) => c.g.in_past(x, e) && c.g.row(x).instant().is_none_or(|t| t < a),
+    }
 }
 
 /// THE READER'S OWN ROW, one definition for every reader's line (limb (b) of [`counts_for`], and the line
@@ -463,9 +490,11 @@ fn counts_with<R: KeyEndRow + SeatRow>(
         .filter(|&fi| fi == i || c.g.row(fi).names().contains(r.id()))
         .collect();
     key_ends(c, k, roster).into_iter().all(|(e, ra)| {
-        before(c, i, e, ra)
-            || own.iter().any(|&a| (a == i || c.g.in_past(i, a)) && !c.g.in_past(e, a))
-            || finals.iter().any(|&fi| !c.g.in_past(e, fi))
+        // revoke-all voids every row of the key: neither the reader's own line nor a final count keeps one
+        ra != Reach::All
+            && (before(c, i, e, ra)
+                || own.iter().any(|&a| (a == i || c.g.in_past(i, a)) && !c.g.in_past(e, a))
+                || finals.iter().any(|&fi| !c.g.in_past(e, fi)))
     })
 }
 
@@ -543,12 +572,20 @@ pub fn bytes_retained<R: KeyEndRow + SeatRow>(c: &Concluded<'_, R>, now: R::T) -
 fn keep<R: KeyEndRow + SeatRow>(c: &Concluded<'_, R>, now: R::T, stubs: bool) -> BTreeSet<usize> {
     // `ended` for every key at once: its earliest self-revocation, and whether every record of it ends by now
     let mut rev: BTreeMap<&R::Key, R::T> = BTreeMap::new();
+    let mut revoke_all: BTreeSet<&R::Key> = BTreeSet::new();
     let mut open: BTreeSet<&R::Key> = BTreeSet::new();
     for &i in c.cs() {
         let r = c.g.row(i);
         if let Some((rk, a)) = r.revocation() {
             if rk == r.signer() {
-                rev.entry(rk).and_modify(|x| *x = core::cmp::min(*x, a)).or_insert(a);
+                match a {
+                    Some(a) => {
+                        rev.entry(rk).and_modify(|x| *x = core::cmp::min(*x, a)).or_insert(a);
+                    }
+                    None => {
+                        revoke_all.insert(rk);
+                    }
+                }
             }
         }
         if let Some(x) = r.record() {
@@ -557,7 +594,7 @@ fn keep<R: KeyEndRow + SeatRow>(c: &Concluded<'_, R>, now: R::T, stubs: bool) ->
             }
         }
     }
-    let ended = |k: &R::Key| rev.get(k).is_some_and(|a| now >= *a) || !open.contains(k);
+    let ended = |k: &R::Key| revoke_all.contains(k) || rev.get(k).is_some_and(|a| now >= *a) || !open.contains(k);
     // the seeds and everything in their past, by one walk down what rows name
     let mut b = Bits::new(c.g.len());
     let mut todo: Vec<usize> = Vec::new();
@@ -648,7 +685,7 @@ pub fn successor<R: KeyEndRow + SeatRow>(
 pub fn record_in_force<R: KeyEndRow>(c: &Concluded<'_, R>, id: &R::Id, now: R::T) -> bool {
     let Some(i) = c.g.idx(id).filter(|&i| c.cs().contains(&i)) else { return false };
     let Some(x) = c.g.row(i).record() else { return false };
-    crate::covers_at(Some(x.from), x.until, &now) && revoked_from(c, x.key).is_none_or(|a| now < a)
+    crate::covers_at(Some(x.from), x.until, &now) && !revoked_by(c, x.key, now)
 }
 
 /// Whether the revocation row `id` is in force: it is concluded and it is a revocation. A revocation never lapses
@@ -661,7 +698,7 @@ pub fn revocation_in_force<R: KeyEndRow>(c: &Concluded<'_, R>, id: &R::Id) -> bo
 /// The latest end among key `k`'s live (concluded) records: the greatest `valid_until` they state. `None` where `k`
 /// has no record, or where one of its records states no end (the key then has no greatest end, it is open: a caller
 /// that must tell the two apart reads [`live`]). No revocation is read: the revocation is its own reading
-/// (`revoked_from`, [`revocation_in_force`]). The reference is `key_end.greatest_end`.
+/// (`revoked_by`, [`revocation_in_force`]). The reference is `key_end.greatest_end`.
 pub fn greatest_end<R: KeyEndRow>(c: &Concluded<'_, R>, k: &R::Key) -> Option<R::T> {
     let mut best: Option<R::T> = None;
     for x in records(c, k) {

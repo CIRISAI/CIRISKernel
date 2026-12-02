@@ -1469,6 +1469,35 @@ def rebind_planted(plant):
         RT.MUT.discard(plant)
 
 
+# a steward purge's count (0.6.10): (name, bundles, reader, head, signers, answer)
+PURGE_CASES = [
+    ("the bundle in force, a strict majority of its holders", LIN, L1, "b1", H123, (True, None)),
+    ("a bare majority short: 2 of 4", LIN, L1, "b1", ("h1", "h2"), (False, "rebind_count_short")),
+    ("an older bundle on the line is not the bundle in force", LIN, L1, "b0", H123, (False, "purge_head_not_in_force")),
+    ("the reader at b2: the holders of b2 (h1, h2, h4), two of three", LIN, L2, "b2", ("h1", "h2"), (True, None)),
+    ("the reader at b2: b1 is no longer in force", LIN, L2, "b1", H123, (False, "purge_head_not_in_force")),
+    ("a bundle not held", LIN, L1, "bz", H123, (False, "purge_head_not_in_force")),
+    ("the reader anchored nowhere", LIN, RD(), "b1", H123, (False, "genesis_bundle_not_anchored")),
+]
+PURGE_CASES = [(n, resign(bs), rd, h, sg, w) for n, bs, rd, h, sg, w in PURGE_CASES]
+
+
+PURGE_PLANTS = ("purge_any_head",)
+
+
+def run_purge():
+    return ["purge %s: got %s" % (n, got) for n, bs, rd, h, sg, w in PURGE_CASES
+            for got in [RT.Root(bs).purge_counts(h, sg, rd)] if got != w]
+
+
+def purge_planted(plant):
+    RT.MUT.add(plant)
+    try:
+        return run_purge()
+    finally:
+        RT.MUT.discard(plant)
+
+
 def penc(table):
     return [{"a": a, "b": b, "v": ({"need": v[1]} if isinstance(v, tuple) else v)} for (a, b), v in table.items()]
 
@@ -1562,6 +1591,8 @@ def fixture(with_refs):
                "rebinds": [{"id": i, "head": h, "signers": list(sg)} for i, h, sg in rb], "past": penc(pa),
                "renames": list(rn), "seat": "n1", "cited": "cb", "answer": list(w)}
               for n, bs, rd, rb, pa, rn, w in REBIND_CASES]
+    purge = [{"name": n, "bundles": [benc(b) for b in bs], "reader": renc(rd), "head": h, "signers": list(sg),
+              "answer": [w[0], w[1]]} for n, bs, rd, h, sg, w in PURGE_CASES]
     waits = []
     for case in WAITS:
         name, rows, root, bs, gs, rd, rid, want = case
@@ -1571,7 +1602,7 @@ def fixture(with_refs):
         waits.append({"name": name, "rows": with_refs(rows, refs), "refs": refs, "root": root, "items": items,
                       "reader": renc(rd), "row": rid,
                       "orders": [{"order": list(o), "trace": [wenc(a) for a in tr]} for o, tr in waits_traces(case)]})
-    return {"cases": cases, "recovery": rec, "sub_delegation": sub, "waits": waits, "rebind": rebind}
+    return {"cases": cases, "recovery": rec, "sub_delegation": sub, "waits": waits, "rebind": rebind, "purge": purge}
 
 
 def wenc(a):
@@ -1581,7 +1612,7 @@ def wenc(a):
 
 
 def main():
-    bad = run() + run_recovery() + run_sub() + run_waits() + run_rebind()
+    bad = run() + run_recovery() + run_sub() + run_waits() + run_rebind() + run_purge()
     for b in bad: print(b)
     missed = []
     for p in PLANTS:
@@ -1610,8 +1641,12 @@ def main():
         hit = rebind_planted(p)
         print("  plant %-22s %s" % (p, ("caught by: " + hit[0][:90]) if hit else "NOT CAUGHT"))
         if not hit: missed.append(p)
+    for p in PURGE_PLANTS:
+        hit = purge_planted(p)
+        print("  plant %-22s %s" % (p, ("caught by: " + hit[0][:90]) if hit else "NOT CAUGHT"))
+        if not hit: missed.append(p)
     ok = not bad and not missed
-    n = len(PLANTS) + len(RECOVERY_PLANTS) + len(WAITS_PLANTS) + len(REBIND_PLANTS)
+    n = len(PLANTS) + len(RECOVERY_PLANTS) + len(WAITS_PLANTS) + len(REBIND_PLANTS) + len(PURGE_PLANTS)
     orders = sum(len(waits_orders(len(waits_items(c[1], c[3], c[4])), len(c[1]))) for c in WAITS)
     print("RESULT: %s: %d cases, %d of stalled recovery, %d of waiting (%d arrival orders), %d of %d planted breaks caught" % (
         "ok" if ok else "%d problems" % (len(bad) + len(missed)), len(CASES), len(RECOVERY), len(WAITS), orders,

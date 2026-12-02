@@ -6,7 +6,7 @@ use ciris_kernel::graph::Graph;
 use ciris_kernel::layers::Concluded;
 use ciris_kernel::withdraws::Parties;
 use common::{fixture, report};
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 #[derive(Clone, Debug)]
 struct F {
@@ -18,6 +18,7 @@ struct F {
     subjects: Vec<String>,
     value: Option<String>,
     picks: Option<String>,
+    head: Vec<String>,
 }
 impl ciris_kernel::Row for F {
     type Id = String;
@@ -52,6 +53,7 @@ fn config_slot_replay() {
                 subjects: r.at("subjects").strs(),
                 value: r.at("value").opt_s(),
                 picks: r.at("picks").opt_s(),
+                head: r.at("head").strs(),
             })
             .collect();
         let persons: BTreeMap<String, String> =
@@ -64,6 +66,12 @@ fn config_slot_replay() {
                 let p = p.strs();
                 (p[0].clone(), p[1].clone())
             })
+            .collect();
+        let bindings: Vec<(String, String, BTreeSet<String>)> = case
+            .at("bindings")
+            .arr()
+            .iter()
+            .map(|b| (b.arr()[0].s().to_string(), b.arr()[1].s().to_string(), b.arr()[2].str_set()))
             .collect();
         let slot = case.at("slot").s().to_string();
         let cs = Concluded::with(Graph::new(rows.iter()), None);
@@ -84,6 +92,14 @@ fn config_slot_replay() {
                 |r| r.picks.clone(),
                 |r| r.value.clone().unwrap_or_default(),
                 |a, b| remove.iter().any(|(x, y)| x == a && y == b),
+                |r| r.head.as_slice(),
+                |o, n| {
+                    bindings
+                        .iter()
+                        .filter(|(x, y, _)| x == o && y == n)
+                        .flat_map(|(_, _, ids)| ids.iter().cloned())
+                        .collect()
+                },
             );
             let got = match got {
                 ConfigValue::None => "none".to_string(),

@@ -15,7 +15,9 @@ Rows (dicts of causal_kernel.row):
     att      an attestation by `signer` at its own instant `at`, naming the record it was signed under (`cover`),
              optionally `about` a key and naming further rows.
     edge     a trust edge `signer -> to`, an att with `to`.
-    revoke   the key's own revocation, `ra` = revoked_after (statements after it do not count; never withdrawn).
+    revoke   the key's own revocation, `ra` = revoked_after (statements after it do not count; never withdrawn). `ra` None
+             is REVOKE-ALL (CC 2.4.1.1, "Absent member = revoke-all": every row the key signed is void, in the revocation's
+             past or not). Several revocations of a key: the bound is their minimum, an absent one negative infinity.
 
 Layers
     kept       CK.kept with WF below (the row alone).
@@ -61,7 +63,8 @@ def edge(id, signer, to, at, cover, names=()):
 
 
 def revoke(id, key, ra, names=()):
-    """A revocation of `key` by itself after its own instant `ra`; `names`: the key's rows it has in its past."""
+    """A revocation of `key` by itself after its own instant `ra` (None: REVOKE-ALL, no `revoked_after`); `names`: the
+    key's rows it has in its past."""
     return CK.row(id, "revoke", key, tuple(names), key=key, ra=ra)
 
 
@@ -165,7 +168,16 @@ def recs(S, k):
 
 
 def rev_bound(S, k):
-    ras = [r["ra"] for r in K.sel(S.Cs, kind="revoke") if r["key"] == k and r["signer"] == k]
+    """The effective bound of k's revocations: the MINIMUM, an absent `revoked_after` sorting as negative infinity (CC
+    2.4.1.1: a later revocation may lower it and never raise it). MUTATIONS revoke_all_unread (an absent bound is no
+    bound: the revocation reads as past-only, the key stays live), revoke_bound_last (the LAST revocation's bound,
+    in id order, not the minimum: a later one may raise it)."""
+    ras = [r["ra"] for r in sorted(K.sel(S.Cs, kind="revoke"), key=lambda r: r["id"]) if r["key"] == k and r["signer"] == k]
+    if "revoke_all_unread" in MUT:
+        ras = [a for a in ras if a is not None]
+    ras = [-INF if a is None else a for a in ras]
+    if ras and "revoke_bound_last" in MUT:
+        return ras[-1]
     return min(ras) if ras else INF
 
 
@@ -305,6 +317,8 @@ def _before(S, rid, e):
     """THE PLAIN END RULE, limb (a): row rid is in end e's past (and, for an end stating an instant, its own instant
     before it)."""
     r = S.by[rid]
+    if e["kind"] == "revoke" and e.get("ra") is None and "revoke_all_past_counts" not in MUT:
+        return False                      # REVOKE-ALL: no statement of the key counts, in the revocation's past or not
     return rid in S.anc[e["id"]] and not (e.get("ra") is not None and instant(r) is not None and not instant(r) < e["ra"])
 
 
@@ -383,6 +397,8 @@ def stands(S, rid, e, reader=None, final=frozenset(), roster=frozenset()):
     not reopened by a later cut."""
     if _before(S, rid, e):
         return True
+    if e["kind"] == "revoke" and e.get("ra") is None and "revoke_all_own_line" not in MUT:
+        return False                      # REVOKE-ALL voids every row: neither the reader's line nor a final count keeps one
     if reader is not None and "taken_up_unread" not in MUT and any(
             (a["id"] == rid or rid in S.anc[a["id"]]) and e["id"] not in S.anc[a["id"]]
             for a in _own_rows(S, reader, roster)):

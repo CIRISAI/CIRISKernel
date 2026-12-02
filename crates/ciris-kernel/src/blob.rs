@@ -26,7 +26,8 @@
 //!
 //! 0. **Bytes in the row.** A file whose declared whole size is at most [`planes::SHAPED_FILE_MAX_BYTES`] has no blob:
 //!    its bytes ride in its row. Refused [`Refusal::BytesInRow`], before anything else.
-//! 1. **The content's own rows.** [`copy::route`] of a file row naming the digest, for the peer, over the link asking
+//! 1. **The content's own rows.** [`copy::route`] of a file row naming the digest ([`FileRow::names_digest`]: a file
+//!    row's own digest, or a statement whose `redacted_claim_keys` holds it, CC C18), for the peer, over the link asking
 //!    for [`Want::Bytes`]: it applies withdrawal, takedown, lapse, a missing row, placement, audience, the plane and
 //!    consent. `Serve` passes; `Park(x)` is [`Pending::Row`]; `Discard` refuses with [`copy::Reason::as_str`]'s word.
 //!    With several file rows, [`Verdict::Go`] if any serves, else wait on the least parked id, else refuse with the
@@ -79,6 +80,13 @@ pub trait FileRow: AudienceRow {
     type Digest: Ord;
     /// The digest of the blob the row describes.
     fn digest(&self) -> &Self::Digest;
+    /// Whether this row names `d` as its blob: the naming row of the content (CC C18). By default its own
+    /// [`FileRow::digest`]; a caller presenting a STATEMENT whose `redacted_claim_keys` holds the digest overrides it
+    /// to say so (`self.digest() == d || redacted_claim_keys.contains(d)`). Every gate reads a row's digest through
+    /// this and never through [`FileRow::digest`] alone, so such a statement is the row that decides.
+    fn names_digest(&self, d: &Self::Digest) -> bool {
+        self.digest() == d
+    }
 }
 
 /// A caller-decoded `custody:ack:v1` row.
@@ -224,7 +232,7 @@ fn ruled<'a, R: FileRow>(
     rd: &Readings<'_, R>,
     want: impl Fn(&Route<R::Id>) -> bool,
 ) -> Option<Ruled<'a, R>> {
-    let mut rows: Vec<&'a R> = files.iter().copied().filter(|f| f.digest() == digest).collect();
+    let mut rows: Vec<&'a R> = files.iter().copied().filter(|f| f.names_digest(digest)).collect();
     rows.sort_by(|a, b| a.id().cmp(b.id()));
     let answers: Vec<(&'a R, Route<R::Id>)> =
         rows.into_iter().map(|f| (f, copy::route(f, party, link, rd).0)).collect();

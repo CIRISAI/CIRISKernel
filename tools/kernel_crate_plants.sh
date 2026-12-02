@@ -522,7 +522,7 @@ plant "the members at a head leave out the head"        src/seat.rs 'hs.iter().a
 plant "a window's counted scope read as moderate"       src/window.rs 'cache.insert("all".into(), persons(sets[0].clone(), &agents));' 'cache.insert("all".into(), persons(sets[1].clone(), &agents));'
 plant "the trust walk's index skips a key's own edges" src/trust.rs 'let lo = by_src.partition_point(|&x| edges[x].src < *k);' 'let lo = by_src.partition_point(|&x| edges[x].src <= *k);'
 plant "reach walks one layer too many"                  src/derived.rs '    for _ in 0..depth {' '    for _ in 0..=depth {'
-plant "a key's end read from any key"                   src/key_end.rs 'let ended = |k: &R::Key| rev.get(k).is_some_and(|a| now >= *a) || !open.contains(k);' 'let ended = |k: &R::Key| rev.get(k).is_some_and(|a| now >= *a) || open.is_empty();'
+plant "a key's end read from any key"                   src/key_end.rs 'let ended = |k: &R::Key| revoke_all.contains(k) || rev.get(k).is_some_and(|a| now >= *a) || !open.contains(k);' 'let ended = |k: &R::Key| revoke_all.contains(k) || rev.get(k).is_some_and(|a| now >= *a) || open.is_empty();'
 plant "retained marks no past below a row"              src/key_end.rs 'todo.push(p);' ''
 plant "a view reads another act's receipts"             src/head.rs 'let lo = v.partition_point(|(o, _)| o < a);' 'let lo = v.partition_point(|(o, _)| o <= a);'
 plant "a view's member set read as its complement"      src/head.rs 'Members::Set(m) => m.contains(k),' 'Members::Set(m) => !m.contains(k),'
@@ -1030,7 +1030,7 @@ plant "the fold default reads the instant before the past" src/derived.rs '.filt
 plant "the fold default: a row beats only its own past, not what its past beat" src/derived.rs '            st.extend(inherited);' '            let _ = inherited;'
 plant "the fold default: the earliest instant wins among the concurrent" src/derived.rs '&& c.g.concurrent(x, y) && ikey(y) > ikey(x)' '&& c.g.concurrent(x, y) && ikey(y) < ikey(x)'
 plant "the fold default: an instant tie to the highest id" src/derived.rs '        (at(r), core::cmp::Reverse(r.id()))' '        (at(r), core::cmp::Reverse(core::cmp::Reverse(r.id())))'
-plant "key_end: an ended key's vote counted because a live row cites it (ended_vote_retained_by_cite)" src/key_end.rs '        before(c, i, e, ra)' '        (before(c, i, e, ra) || c.cs().iter().any(|&x| c.g.in_past(i, x) && c.g.row(x).signer() != k))'
+plant "key_end: an ended key's vote counted because a live row cites it (ended_vote_retained_by_cite)" src/key_end.rs '&& (before(c, i, e, ra)' '&& (before(c, i, e, ra) || c.cs().iter().any(|&x| c.g.in_past(i, x) && c.g.row(x).signer() != k)'
 plant "key_end: the bytes of a counted row of an ended key kept (no stub reading)" src/key_end.rs '|| (stubs && r.statement().is_some() && counts(c, i))' '|| (r.statement().is_some() && counts(c, i))'
 plant "seat: the key view not read at the voices step (key_view_unread)" src/seat.rs 'let Some(kv) = spec.key_view() else { return voices(r, p) };' 'let Some(kv) = spec.key_view().filter(|_| false) else { return voices(r, p) };'
 plant "seat: only the counted row's signer read by the key view (cosigner_key_unchecked)" src/seat.rs '.filter(|k| kv.counts(r.id(), k))' '.filter(|k| k != r.signer() || kv.counts(r.id(), k))'
@@ -1372,12 +1372,12 @@ plant "a conferral naming no under stands on nothing" src/seat.rs '} else if let
 plant "live holders read no revocation" src/seat.rs '    let mut hs = Seats::new(c, law, spec, None).holders(s, o, None);
     hs.retain(|k| !crate::key_end::revoked_at(c, k, None));' '    let mut hs = Seats::new(c, law, spec, None).holders(s, o, None);
     hs.retain(|_| true);'
-plant "a key record in force past its own key revocation" src/key_end.rs ' && revoked_from(c, x.key).is_none_or(|a| now < a)' ''
+plant "a key record in force past its own key revocation" src/key_end.rs ' && !revoked_by(c, x.key, now)' ''
 plant "the greatest end read as the least" src/key_end.rs 'best = Some(best.map_or(u, |b| b.max(u)));' 'best = Some(best.map_or(u, |b| b.min(u)));'
 # who may withdraw a row (0.6; check_withdraws.py): the one reading
 plant "withdraws: a stranger's withdrawal is admitted"   src/withdraws.rs 'if (who.same_author)(target.signer(), s) {' 'if true {'
 plant "withdraws: a cosigned row is withdrawn by a lone key" src/withdraws.rs '    if target.cosigned() {' '    if false {'
-plant "withdraws: the kept list bars nothing"            src/withdraws.rs 'let kept = (who.kept)(target.id());' 'let kept = false;'
+plant "withdraws: the kept list bars nothing"            src/withdraws.rs 'let kept = (who.kept)(target.id()) || target.family().is_some_and(|f| self::kept(f, target.selectors()));' 'let kept = false;'
 plant "withdraws: a proxy while two bindings compete"    src/withdraws.rs '.filter(|n| !(who.competing)(*n))' '.filter(|_| true)'
 plant "withdraws: a delegation outside the past counts"  src/withdraws.rs '            Ok(b) => b,' '            Ok(_) => true,'
 plant "withdraws: a past that cannot tell reads as none" src/withdraws.rs 'note_wait(&mut wait, i);' 'let _ = i;'
@@ -1431,8 +1431,10 @@ plant "config: another slot's claim is read" src/config.rs '.filter(|((_, k), _)
 plant "config: a signer that says two things speaks" src/config.rs 'Claim::Ended(_) | Claim::Split(_) => None,' 'Claim::Ended(_) => None, Claim::Split(v) => Some(v[0]),'
 plant "config: a later row naming both decides nothing" src/config.rs 'let spoken = derived::slot_spoken(c, &cands, picks, &value);' 'let spoken: Vec<(usize, V)> = cands.iter().map(|&i| (i, value(c.g.row(i)))).collect(); let _ = picks;'
 plant "claims_withdrawn: an admitted foreign withdrawal stays a claim of its own signer" src/derived.rs '        if let (Some(k), false) = (key(w), names_own) {' '        if let (Some(k), true) = (key(w), false && names_own) {'
-plant "consent_state: a revoked beats a concurrent granted" src/consent_state.rs 'Some(Word::Revoked) if words.len() == 1 => Stance::Revoked,' '_ if words.contains(&Word::Revoked) => Stance::Revoked,'
-plant "consent_state: a granted counts beside a concurrent revoked" src/consent_state.rs 'Some(Word::Granted) if words.len() == 1 => {' '_ if words.contains(&Word::Granted) => {'
+plant "consent_state: another party's rows are read in this party's fold" src/consent_state.rs '    let mine: Vec<usize> = rows.iter().copied().filter(|&i| c.concluded(i) && party(c.g.row(i)) == *whose).collect();' '    let mine: Vec<usize> = rows.iter().copied().filter(|&i| c.concluded(i) && (party(c.g.row(i)) == *whose || true)).collect();'
+plant "consent_state: a regrant that names no revocation counts" src/consent_state.rs '                follows && after' '                after'
+plant "consent_state: a grant at the boundary counts" src/consent_state.rs '                    (Some(b), Some(t)) => t > b,' '                    (Some(b), Some(t)) => t >= b,'
+plant "consent_state: a regrant with one revocation in its past counts, though another is concurrent" src/consent_state.rs '                let follows = revs.iter().all(|&v| c.g.in_past(v, g));' '                let follows = revs.iter().any(|&v| c.g.in_past(v, g));'
 plant "consent_state: the target's end is unread" src/consent_state.rs '    if target_ended {' '    if false {'
 plant "signers: self unread" src/signers.rs 'Who::SelfKey => subject.is_none_or(|s| s == signer),' 'Who::SelfKey => false,'
 plant "signers: owner_of_subject unread" src/signers.rs 'Who::OwnerOfSubject => owner_of_subject == Some(signer),' 'Who::OwnerOfSubject => false,'
@@ -1569,6 +1571,42 @@ plant "k06-fix-s F9: a deciding row of another group decides a contested pair" s
 ' '                        && (g.row(m).obj() == o || true)
 '
 plant "k06-fix-s F9: a contested deciding row decides" src/seat.rs '                        && !contested.contains(&m)' '                        && (!contested.contains(&m) || true)'
+
+# 0.6.10 A1: the leaves of a room's MLS group
+plant "mls: a node key is a leaf" src/mls.rs '        if !persons.contains(m) || nodes.contains(m) || nodes.contains(d) {' '        if !persons.contains(m) {'
+plant "mls: a member not seated at the head keeps its leaves" src/mls.rs '        if !persons.contains(m) || nodes.contains(m) || nodes.contains(d) {' '        if nodes.contains(m) || nodes.contains(d) {'
+plant "mls: a lapsed vouch is a leaf" src/mls.rs '        if !covers_at(Some(from), Some(until), &t) {' '        if false && !covers_at(Some(from), Some(until), &t) {'
+plant "mls: a vouch under a key that is not the member's counts" src/mls.rs '        if !keys.entry(m.clone()).or_insert_with(|| seat::person_keys(c, law, spec, m)).contains(d) {' '        if false && !keys.entry(m.clone()).or_insert_with(|| seat::person_keys(c, law, spec, m)).contains(d) {'
+plant "mls: a withdrawn vouch stays live" src/mls.rs '        if key_end::revoked_at(c, d, Some(t)) || withdrawn(c, v, who) {' '        if key_end::revoked_at(c, d, Some(t)) {'
+plant "mls: a superseded vouch stays live" src/mls.rs '        if vouches.iter().any(|&w| w != v && c.g.row(w).signer() == d && c.g.in_past(v, w)) {' '        if false && vouches.iter().any(|&w| w != v && c.g.row(w).signer() == d && c.g.in_past(v, w)) {'
+plant "mls: a vouch live in the room is read where no member is seated" src/mls.rs '    let roster = seat::live_roster(c, law, spec, room);' '    let roster = seat::live_roster(c, law, spec, room).into_iter().chain(c.cs().iter().map(|&i| c.g.row(i).signer().clone())).collect();'
+plant "mls: delta reports no removal" src/mls.rs 'removes: a.difference(&b).cloned().collect() })' 'removes: BTreeSet::new() })'
+
+# 0.6.10 A3: an owner's config row names its owner-binding as its head
+plant "config: an owner's row naming no owner-binding as its head counts" src/config.rs '    !bound.is_empty() && !head.iter().any(|h| bound.contains(h))' '    !bound.is_empty() && !head.iter().any(|h| bound.contains(h)) && false'
+plant "config: a withdrawal is read for a head" src/config.rs '            ends(r) || slot_key(r).is_none() || !names_no_head(r, &subjects(r), head(r), &binding)' '            slot_key(r).is_none() || !names_no_head(r, &subjects(r), head(r), &binding)'
+plant "config: an owner's row naming only another row than its bindings is read as headed" src/config.rs '    !bound.is_empty() && !head.iter().any(|h| bound.contains(h))' '    !bound.is_empty() && head.is_empty()'
+# 0.6.10: revoke-all, the naming row of a blob, an in-room owner binding, the kept table and copy, erasure (tests/revoke_all.rs, blob.rs, audience.rs, kept.rs, erasure.rs, root.rs)
+plant "revoke-all: an absent revoked_after revokes nothing" src/key_end.rs 'r.revocation().is_some_and(|(rk, a)| rk == k && a.is_none_or(|a| now >= a))' 'r.revocation().is_some_and(|(rk, a)| rk == k && a.is_some_and(|a| now >= a))'
+plant "revoke-all: a revoke-all end keeps the rows it signed" src/key_end.rs '        Reach::All => false,' '        Reach::All => true,'
+plant "blob: the naming row is the own digest only" src/blob.rs '.filter(|f| f.names_digest(digest))' '.filter(|f| f.digest() == digest)'
+plant "audience: the key an owner binding owns is held to the named-within check" src/audience.rs 'k != signer && producer.as_ref() != Some(k) && owned != Some(k);' 'k != signer && producer.as_ref() != Some(k);'
+plant "withdraws: the family model's kept cell is not read" src/withdraws.rs '|| target.family().is_some_and(|f| self::kept(f, target.selectors()));' '|| false;'
+plant "withdraws: a gap in the cell is not kept" src/withdraws.rs 'WithdrawCell::Barred | WithdrawCell::Undecided => true,' 'WithdrawCell::Barred => true, WithdrawCell::Undecided => false,'
+plant "withdraws: a per-selector cell with no selector is not kept" src/withdraws.rs 'if selectors.is_empty() {' 'if false {'
+plant "withdraws: the signer's person keeps no copy" src/withdraws.rs '    (who.same_author)(row.signer(), node)' '    row.signer() == node'
+plant "erasure: a takedown reaches the statement plane" src/erasure.rs '            if plane != Plane::Bytes {' '            if false {'
+plant "erasure: a held record is erased by a withdrawal" src/erasure.rs '        } else if held {' '        } else if false {'
+plant "erasure: a record another section keeps is erased by a notice or a purge" src/erasure.rs '    if kept_elsewhere {' '    if false {'
+plant "erasure: a withdrawal of a nothing family drops the bytes" src/erasure.rs '        Descent::Nothing => Erase::Keeps,' '        Descent::Nothing => Erase::Erase(Plane::Bytes),'
+plant "erasure: a withdrawal of a row family drops the bytes only" src/erasure.rs '        Descent::Row => Erase::Erase(Plane::Row),' '        Descent::Row => Erase::Erase(Plane::Bytes),'
+plant "erasure: a gap descent erases the row" src/erasure.rs '        Descent::Undecided => Erase::Refuse(Reason::DescentUndecided),' '        Descent::Undecided => Erase::Erase(Plane::Row),'
+plant "erasure: the signer's own copy is dropped by its withdrawal" src/erasure.rs 'if descent == Descent::Nothing || keeps_copy(row, node, who) {' 'if descent == Descent::Nothing {'
+plant "erasure: a withdrawal is gated by the route" src/erasure.rs '    // (a) is read from the descent cell, never the route' '    if row.family().and_then(route_of) == Some(Route::Nothing) { return Erase::Refuse(Reason::RouteNone); }'
+
+plant "erasure: a route none erases" src/erasure.rs '        Route::Nothing => return Erase::Refuse(Reason::RouteNone),' '        Route::Nothing => false,'
+plant "erasure: a gap route erases" src/erasure.rs '        Route::Undecided => return Erase::Refuse(Reason::RouteUndecided),' '        Route::Undecided => false,'
+plant "erasure: a steward purge naming a bundle not in force counts" src/erasure.rs '    if !hs.contains(head) {' '    if false {'
 
 if [ "$n" -eq 1 ]; then
   echo "ciris-kernel plants: $caught of $total caught"

@@ -472,7 +472,9 @@ pub trait SeatRow: Row {
     fn signing_key(&self) -> Option<&Self::Key> {
         None
     }
-    /// An acknowledgement: the object (room) whose head it acknowledges.
+    /// An acknowledgement: the object (room) whose head it acknowledges. On a CONTENT row a notice names (`of()`: a
+    /// takedown, quarantine or slashing notice's content), the room the content is in: the lone-act rule reads
+    /// `room()`, else `obj()`, there (persist K32). Default `None`.
     fn room(&self) -> Option<Obj<Self::Id, Self::Key>> {
         None
     }
