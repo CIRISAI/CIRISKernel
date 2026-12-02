@@ -1815,12 +1815,28 @@ def ps_forward(rows):
         emit("rec." + k, {"row_type": "scores", "family": "key:record", "sub": {"$key_ref": k}, "authorship": "authored",
                           "author": k, "payload": rec_payload(k, idt)}, (k,))
 
+    answers = {}                     # an occurrence's label -> the answer rows (objection:assent) that landed it
+
+    def landed_by(ids):
+        """The answers of every change among `ids` and in their past (a row that names a head holds the answers that
+        landed it: a change stands by them, CC 3.3.6.4)."""
+        seen, todo, out = set(), list(ids), []
+        while todo:
+            i = todo.pop()
+            if i in seen or i not in by:
+                continue
+            seen.add(i)
+            out += answers.get(i, [])
+            todo += list(by[i].get("names", ()))
+        return out
+
     def refs_of(names, heads=()):
         refs = {}
         if heads:
             refs["head"] = ref(heads[0])
             if heads[1:]:
                 refs["further_heads"] = refset(heads[1:])
+        names = tuple(names) + tuple(a for a in landed_by(tuple(names) + tuple(heads)) if a not in names)
         rest = [n for n in names if n not in heads]
         if rest:
             refs["also"] = {"cites": refset(rest)}
@@ -1832,8 +1848,13 @@ def ps_forward(rows):
         heads = tuple(r.get("head") or ())
         voices = (r["signer"],) + tuple(r.get("cosigners", ()))
         admitted = tuple(r["to"]) if r.get("policy") == "self_roster_add" else ()
+        # 0.6.12 (CC 3.3.6.4): an occurrence carries the proposer's statement and the new key's alone; every other
+        # approving roster key answers by an `objection:assent:v1` row naming the occurrence
+        approvers = tuple(v for v in voices if v not in admitted and v != r["signer"]) if admitted else ()
+        if admitted:
+            voices = (r["signer"],) + admitted
         later = []                       # a device's own record is timed AFTER the occurrence that admits it
-        for v in voices + admitted:
+        for v in voices + approvers + admitted:
             if v not in added or v in founding:
                 ensure(v)
             elif v not in record and not (v in regs and regs[v] is not r and rows.index(regs[v]) < rows.index(r)) \
@@ -1879,6 +1900,13 @@ def ps_forward(rows):
                            "payload": {"identity_key_id": ident(person), "occurrence_key_id": {"$key_ref": k},
                                        "device_class": "phone", "asserted_at": ms(now())}, "refs": refs_of(names, heads)},
                  voices)
+            for v in approvers:
+                al = "as.%s.%s" % (r["id"], v)
+                emit(al, {"row_type": "scores", "family": "objection:.state", "dimension": "objection:assent:v1",
+                          "sub": ident(person), "authorship": "authored", "author": v,
+                          "payload": {"cohort": "self", "cohort_key_id": ident(person), "cohort_scope": "self",
+                                      "asserted_at": ms(now())}, "refs": {"answers": ref(r["id"])}}, (v,))
+                answers.setdefault(r["id"], []).append(al)
         elif r.get("policy") == "self_roster_evict":
             (k,) = r["to"]
             person = by[r["obj"]]["signer"]
@@ -1901,7 +1929,8 @@ def ps_forward(rows):
             # the row asked at: the asker's receipt of the rows it names (seat lane: Other)
             emit(r["id"], {"row_type": "scores", "family": "act:ack", "dimension": "act:ack:v1", "sub": ident(r["signer"]),
                            "authorship": "authored", "author": r["signer"], "payload": {"asserted_at": ms(now())},
-                           "refs": {"also": {"ack": refset(names)}}}, (r["signer"],))
+                           "refs": {"also": {"ack": refset(tuple(names) + tuple(a for a in landed_by(names) if a not in names))}}},
+                 (r["signer"],))
         elif r["kind"] == "offer" and r.get("scope") == "owner" and r.get("conf") == "self":
             (owner,) = r["to"]
             node = r["obj"]
@@ -2051,9 +2080,15 @@ def ps_present(neutral, pick=0, held=False):
             seat_rec = {x["label"] for x in refs.get("also", {}).get("cites", ()) if W[x["label"]]["family"] == "key:record"
                         and subk(W[x["label"]]) == k}
             names = tuple(n for n in names if n not in seat_rec)
-            i = pick % len(vs)
-            out.append(ST.offer(label, vs[i], k, sc, roster, "group", names, head=heads, policy="self_roster_add",
-                                counted=sc, cosigners=tuple(vs[:i] + vs[i + 1:])))
+            a = author_key(neutral, label)                      # the proposer (the occurrence's author); the new key cosigns
+            out.append(ST.offer(label, a, k, sc, roster, "group", names, head=heads, policy="self_roster_add",
+                                counted=sc, cosigners=tuple(v for v in vs if v != a)))
+        elif w["family"] == "objection:.state":
+            # an answer (CC 3.3.6.4): the voter's `objection:{state}` over the roster, naming its proposal in refs.answers
+            tgt = refs["answers"]["label"]
+            roster = roster_of[W[tgt]["payload"]["identity_key_id"]["$identity"]]
+            out.append(ST.R(label, "answer", author_key(neutral, label), names, of=tgt,
+                         says=w["dimension"].split(":")[1], obj=roster))
         elif w["family"] == "identity:occurrence_revocation":
             k = refkey(p["occurrence_key_id"])
             roster = roster_of[p["identity_key_id"]["$identity"]]

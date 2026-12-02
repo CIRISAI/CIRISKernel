@@ -77,10 +77,6 @@ pub trait WindowRow: SeatRow {
     fn target_key(&self) -> Option<&Self::Key> {
         None
     }
-    /// An answer or a landing: what it says.
-    fn says(&self) -> Option<&Self::Word> {
-        None
-    }
     /// A landing: the receipt it names.
     fn receipt(&self) -> Option<&Self::Id> {
         None
@@ -1663,6 +1659,9 @@ mod tests {
         fn target(&self) -> Option<&u32> {
             self.target.as_ref()
         }
+        fn says(&self) -> Option<&String> {
+            self.says.as_ref()
+        }
     }
 
     impl WindowRow for W {
@@ -1672,9 +1671,6 @@ mod tests {
         }
         fn window(&self) -> Option<&String> {
             self.window.as_ref()
-        }
-        fn says(&self) -> Option<&String> {
-            self.says.as_ref()
         }
         fn receipt(&self) -> Option<&u32> {
             self.receipt.as_ref()

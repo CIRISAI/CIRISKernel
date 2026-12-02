@@ -2825,6 +2825,15 @@ class Seats:
             self.beaten = beaten = election_beaten(Cs, past_, V) if any(is_election(o) for o in Cs) else frozenset()
         finally:
             _RENDS.pop()
+        # a self roster's counted change stands at this reading only where its count is met over the rows of the reading,
+        # the answers among them (quorum_standing, CC 3.3.6.4: "a strict majority of the roster approving gives landed at
+        # once"); one that does not seats nothing and cuts nothing, and a row built on it is void with it
+        # (MUTATION answers_unread: the count read over the proposal's own past alone, as before 0.6.12)
+        if "answers_unread" not in MUT:
+            pend = frozenset(q["id"] for q in Cs if self_roster_change(q) and q["id"] not in V
+                             and quorum_standing(Cs, lambda i: S.anc[i], q) != "landed")
+            if pend:
+                self.stale = V = V | pend | frozenset(x["id"] for x in Cs if S.anc[x["id"]] & pend)
         unseats = [u for u in K.sel(Cs, kind="unseat") if C.counts(u) and u["id"] not in V]
 
         def decided(u):
@@ -4343,7 +4352,12 @@ def members_at(P, past, obj, heads, scope="member"):
     sids = {q["id"] for q in sub}
     by = {q["id"]: q for q in P}
     ends = [] if "ends_at_heads_unread" in MUT else [w for w in P if w["kind"] == "withdraw" and w["id"] not in sids]
-    return seats_of(sub + ends + [by[a] for a in completing(sids, P, by, obj, past)]).holders(scope, obj)
+    # a self roster's change in the heads' past stands by its answers (quorum_standing), which are after it: the answers
+    # the row holds of those changes are read with them (a head is the last landed row, and the row naming it holds the
+    # answers that landed it)
+    ans = [] if "answers_unread" in MUT else [q for q in P if q["kind"] == "answer" and q["id"] not in sids
+                                                and q.get("of") in sids and q["id"] not in void]
+    return seats_of(sub + ends + [by[a] for a in completing(sids, P, by, obj, past)] + ans).holders(scope, obj)
 
 
 def _members_meet(P, past, obj, heads, scope="member"):
@@ -4816,8 +4830,14 @@ def landed_adds(S, Cs, V=frozenset()):
     signature on the opener (a seat is two consents)."""
     out = []
     for L, p, sc, obj in landed_windows(S, Cs, "self_roster_add", V):
+        # a key already seated at the head the opener names is no roster change: no window lands it, it seats nothing new
+        # (CC 3.3.6.4; MUTATION seated_rebind_counts)
+        P = [q for q in Cs if q["id"] in S.anc[p["id"]]]
+        past = lambda a, b: a in S.anc.get(b, ())
+        seated = frozenset() if "seated_rebind_counts" in MUT or kind_of(S.by, obj) != "self" else \
+            members_at(P, past, obj, p.get("head", ()), sc)
         for k in tuple(p.get("to") or ()):                         # the opener's `to` alone (no `target` fallback)
-            if k in signers(p): out.append((L, k, sc, obj))            # its own signature on the opener
+            if k in signers(p) and k not in seated: out.append((L, k, sc, obj))   # its own signature on the opener
     return out
 
 
@@ -5006,7 +5026,106 @@ def voices(r, P, past=None):
         c["signer"] for c in K.sel(P, kind="cosign", of=r.get("content", r["id"]))
         if c["id"] in r["names"] and heads <= set(c["names"])
         and (ok(c["id"], c["signer"]) or "cosigner_key_unchecked" in MUT))
+    # a self roster's counted change: the keys that assent to it by an answer row (CC 3.3.6.4, the quorum path), each
+    # through the key view like every voice; a key counts once however it speaks (a set), and one that answers both
+    # ways says nothing (answer_keys)
+    v = v | answer_keys(r, ok)[0]
     return v - disputed
+
+
+SELF_ROSTER_POLICIES = ("self_roster_add", "self_roster_evict")
+_ANS = [()]        # the answer rows of the reading a self roster's change is counted at (quorum_standing)
+
+
+def self_roster_change(r):
+    """A counted change of a self roster: the proposer's `identity:occurrence` (an offer) or revocation (an unseat) under
+    the policy rows `self_roster_add` and `self_roster_evict` (CC 3.3.6.4, 4.5.13)."""
+    return r["kind"] in ("offer", "unseat") and r.get("conf") == "group" and r.get("policy") in SELF_ROSTER_POLICIES
+
+
+def answer_keys(r, ok=None):
+    """(assenting keys, raising keys) of the answers read for counted self-roster change r (the rows of `_ANS`: the
+    answer rows `objection:assent` and `objection:raised` of the reading, each answering r in `refs.answers`, over r's
+    roster object, `obj`): a key that answered both ways says nothing, in neither (CC 3.3.6.4, "One signer that answers
+    both ways says nothing"). Each answer by the key view (`ok`: its signer's signature on that row counts by the end
+    rule). MUTATIONS answers_unread: none read; stranger_assent: read as any, whoever signed;
+    other_proposal_assent: an answer to any proposal over the roster counts for this one; raised_unread: no
+    raised row is read."""
+    if "answers_unread" in MUT or not self_roster_change(r): return frozenset(), frozenset()
+    ok = ok or (lambda row, k: True)
+    yes, no = set(), set()
+    for a in _ANS[-1]:
+        if a["kind"] != "answer" or a.get("obj") != r["obj"]: continue
+        if a.get("of") != r["id"] and "other_proposal_assent" not in MUT: continue
+        if not ok(a["id"], a["signer"]): continue
+        if a.get("says") == "assent": yes.add(a["signer"])
+        elif a.get("says") == "raised" and "raised_unread" not in MUT: no.add(a["signer"])
+    both = yes & no
+    return frozenset(yes - both), frozenset(no - both)
+
+
+def quorum_standing(rows, anc, q):
+    """THE ONE READING of a self roster's counted change q at a reading (CC 3.3.6.4, the quorum path): "landed" where a
+    strict majority of the roster at the head q names approves, the proposer counted (its own signers and the keys
+    that assent by an answer row in the reading: voices); "refused" where a strict majority of the others raised; "open"
+    otherwise; "nochange" where q is an occurrence of a key already seated at the head it names of a PERSON's self
+    roster (no count, no window, it seats nothing new; a voice's roster of room keys keeps its own rule). `rows`: the concluded rows of the reading, `anc(id)`: a row's ancestors in it. Read at a
+    row `at`, the reading is `at`'s past (its answers); at the current reading, every concluded row held. Monotone:
+    a row added to the reading adds voices and raised, never removes a seat of the proposal's count; the one
+    non-monotone clause is the text's: a key that answers both ways says nothing. The answers are read only through
+    this count: q itself concludes as a proposal and stands only where this says landed."""
+    ids = anc(q["id"])
+    P = [x for x in rows if x["id"] in ids]
+    past = lambda a, b: a in anc(b)
+    ans = [a for a in rows if a["kind"] == "answer" and a.get("obj") == q["obj"]
+           and (a.get("of") == q["id"] or "other_proposal_assent" in MUT)]
+    _ANS.append(ans)
+    _VOID.append(void_changes(q, P))
+    try:
+        if q["kind"] == "offer" and "seated_rebind_counts" not in MUT and q.get("to") \
+                and kind_of({x["id"]: x for x in P}, q["obj"]) == "self" \
+                and set(q["to"]) <= members_at(P, past, q["obj"], q.get("head", ()), q.get("scope")):
+            return "nochange"
+        if count_met(q, P, past): return "landed"
+        if "raised_unread" in MUT: return "open"
+        mem, vot = counted_keys(P, past, q["obj"], q.get("head", ()), q.get("counted", "member"))
+        left = count_left(P, past, q["obj"], q.get("counted", "member"))
+        mem, vot = mem - left, vot - left
+        if q["kind"] == "unseat": vot = vot - frozenset(q.get("to", ()))
+        b, rv = count_persons(P, q["obj"], mem, answer_keys(q)[1], vot, apart=q["signer"])
+        return "refused" if len(b) and 2 * len(rv) > len(b) else "open"
+    finally:
+        _VOID.pop()
+        _ANS.pop()
+
+
+def stands(S, rid):
+    """Row `rid` concluded in S and, where it is a self roster's counted change, stands at the reading S is
+    (quorum_standing says landed): the reading of "its count is met" the checks ask of a concluded set."""
+    r = S.by.get(rid)
+    return r is not None and bool(S.C.get(rid)) and (
+        not self_roster_change(r) or "answers_unread" in MUT
+        or quorum_standing(S.Cs, lambda i: S.anc[i], r) == "landed")
+
+
+_STAND_MEMO = {}
+
+
+def landed_in(by, q):
+    """Whether self-roster change q stands over the concluded rows `by` (a row's past): quorum_standing says landed
+    (kept by the rows read, since a head's past is read again by every row that names it)."""
+    anc = {}
+    def up(i):
+        if i not in anc: anc[i] = K.ancestors(by, i)
+        return anc[i]
+    rows = list(by.values())
+    ids = up(q["id"])
+    key = (id(q), frozenset(id(x) for x in rows if x["id"] in ids or x["kind"] == "answer"), frozenset(MUT),
+           id(KEY_VIEW[-1]), repr(sorted(POLICY.items())))
+    got = _STAND_MEMO.get(key)
+    if got is None:
+        got = _STAND_MEMO[key] = (rows, quorum_standing(rows, up, q) == "landed")
+    return got[1]
 
 
 def cut_threshold(r, P, M):
@@ -5145,7 +5264,9 @@ def change(q, obj, by=None):
     (checkpoint.is_counted_act); and a duty holder's own conferral of a duty over the room (an offer `self` or `seat`,
     the lone holder's: it concludes on one voice; MUTATION own_conferral_no_change: it is none). (An outsider's own
     admission to an open room, the one head a single key wrote, went with open:self_admit.)"""
-    if CP.is_counted_act(q, obj): return True
+    if CP.is_counted_act(q, obj):
+        # a self roster's counted change is a head only where it stands at the reading (quorum_standing)
+        return not (self_roster_change(q) and by is not None and "answers_unread" not in MUT and not landed_in(by, q))
     return by is not None and own_conferral(q, obj, by) and "own_conferral_no_change" not in MUT
 
 
@@ -5406,6 +5527,7 @@ def _count_under(r, P, past, by, table=None):
     left = count_left(P, past, obj, r.get("counted", "member"))
     mem, vot = mem - left, vot - left
     vot = vot - r.get("void_voices", frozenset())    # voices voided by a concurrent counted removal (contested_out)
+    if "stranger_assent" in MUT and self_roster_change(r): vot = vot | answer_keys(r)[0]   # MUTATION: a non-key's assent counts
     if r.get("infra_mn") is not None:
         m, n = r["infra_mn"]
         # CC 2.7.8's wait for founders' amendments: two concurrent ones are concurrent versions of the record. Until a
@@ -5497,6 +5619,9 @@ def _count_under(r, P, past, by, table=None):
         if "recall_holder_voice" in MUT: yes_j = yes
         yes = yes_j
         return met(r.get("policy"), len(yes), len(base), r.get("need"), table)
+    # (MUTATION double_count: a key that speaks by a statement on the row and by an assent counts twice)
+    if "double_count" in MUT and self_roster_change(r):
+        yes = frozenset(yes) | frozenset(("dup", x) for x in answer_keys(r)[0] & signers(r))
     return count_of(r.get("policy"), k == "offer", r.get("to", ()), mem, yes, r.get("need"),
                     r.get("weights"), table, signed=voices(r, P))
 
@@ -5627,6 +5752,9 @@ def seat_rule(r, P, past, table=None, other=None):
                 if affiliation_removal(r, by):                # CC 4.4.3.12: the body's signature, its seats' floor
                     f = in_force(r, by)
                     return f is not REFUSED and affiliation_count(r, P, past)
+                # a self roster's counted change concludes as a proposal; its count is read at the reading, over the
+                # answers (quorum_standing), and it stands only where that says landed (Seats, `change`)
+                if self_roster_change(r) and "answers_unread" not in MUT: return True
                 return count_met(r, P, past, table)
             finally:
                 _VOID.pop()

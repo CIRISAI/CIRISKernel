@@ -1712,6 +1712,13 @@ plant "an unplaced row of any family waits" src/audience.rs '    if !BUNDLE_NAME
 plant "a Valid bundle places a row of any family" src/audience.rs '    if !BUNDLE_NAMED_FAMILIES.contains(&r.family()) {' '    if genesis != Genesis::Valid && !BUNDLE_NAMED_FAMILIES.contains(&r.family()) {'
 plant "place reads a waiting row as refused" src/audience.rs '            Reading::Wait(_) => return Placed::WaitBundle,' '            Reading::Wait(_) => return Placed::Refused(Refusal::PlacementUnstated),'
 plant "place reads an Invalid row as waiting" src/audience.rs '            Reading::Invalid => return Placed::Refused(Refusal::PlacementUnstated),' '            Reading::Invalid => return Placed::WaitBundle,'
+plant "self roster: an assent answer is no voice of the change" src/seat.rs '    v.extend(answer_keys(r, p, &|_| true).0);' '    let _ = &v;'
+plant "self roster: an answer over another roster counts" src/seat.rs '            (Some(x), Some(y)) if x == *y => true,' '            (Some(_), Some(_)) => true,'
+plant "self roster: an answer to another proposal counts" src/seat.rs 'a.seat_kind() != SeatKind::Answer || a.answers() != Some(r.id()) || !counts(a)' 'a.seat_kind() != SeatKind::Answer || !counts(a)'
+plant "self roster: a key that answers both ways keeps its assent" src/seat.rs '    yes.retain(|k| !both.contains(k));' '    yes.retain(|_| true);'
+plant "self roster: a raised answer is unread" src/seat.rs '            Some("raised") => {
+                no.insert(a.signer().clone());
+            }' '            Some("raised") => {}'
 if [ "$n" -eq 1 ]; then
   echo "ciris-kernel plants: $caught of $total caught"
 else

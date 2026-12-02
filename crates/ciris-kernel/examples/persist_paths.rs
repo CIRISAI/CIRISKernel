@@ -186,6 +186,9 @@ impl SeatRow for B {
     fn consensus_protocol(&self) -> Option<&String> {
         self.protocol.as_ref()
     }
+    fn says(&self) -> Option<&String> {
+        self.says.as_ref()
+    }
 }
 
 impl WindowRow for B {
@@ -195,9 +198,6 @@ impl WindowRow for B {
     }
     fn window(&self) -> Option<&String> {
         self.window.as_ref()
-    }
-    fn says(&self) -> Option<&String> {
-        self.says.as_ref()
     }
     fn receipt(&self) -> Option<&Id> {
         self.receipt.as_ref()

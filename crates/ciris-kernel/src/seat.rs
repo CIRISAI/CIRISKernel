@@ -171,6 +171,14 @@ pub enum SeatKind {
     /// active in the group reads it through the key's acceptance ([`SeatRow::answers`], [`widening_enabled`]). A
     /// proposal naming nobody concludes nothing (no open door).
     Proposal,
+    /// An answer to a self roster's proposal (`objection:assent:v1` or `objection:raised:v1`, CC 3.3.6.4 and 3.1.9.2):
+    /// [`Row::signer`] is the voting key, [`SeatRow::answers`] the proposal it answers (the proposal's id is also among
+    /// [`Row::names`]), [`SeatRow::says`] the state (`assent` or `raised`), and [`SeatRow::obj`] the identity key of the
+    /// roster it votes in (`Obj::Key`, the answer's `cohort_key_id`). An answer whose object is not the proposal's
+    /// roster is not read. The strict majority of the roster approving, the proposer counted, lands the proposal at
+    /// once (an `assent` is a voice of it, through the key view like every voice: [`answer_voices`]); a strict majority
+    /// of the others raising refuses it. A key that answers both ways says nothing.
+    Answer,
     /// Anything else.
     Other,
 }
@@ -435,6 +443,12 @@ pub trait SeatRow: Row {
     /// ([`SeatKind::Proposal`]) for that group ([`widening_enabled`]). Default `None`: an acceptance that answers none
     /// admits no one.
     fn answers(&self) -> Option<&Self::Id> {
+        None
+    }
+    /// What an answer or a landing says (one method for the seat and the window): a window answer's word (`assent`,
+    /// `raised`, `for`, `against`, `cosign`, `ballot`, `object`, `withdraw`), a landing's outcome, and an
+    /// [`SeatKind::Answer`]'s state (`assent` or `raised`). Default `None`.
+    fn says(&self) -> Option<&Self::Word> {
         None
     }
     /// A proposal's `expires_at`, in the unit [`SeatRow::asserted`] states its own instant in (the crate compares the
@@ -2849,7 +2863,7 @@ pub enum SeatSlot<I, K> {
 pub enum SeatSay<I, W> {
     /// An unseat: the seat is ended.
     Out,
-    /// A window row's word ([`crate::window::WindowRow::says`]).
+    /// A window row's word ([`SeatRow::says`]).
     Word(W),
     /// Any other row.
     Row(I),
@@ -6953,6 +6967,9 @@ pub fn stay_ended_in_past<R: SeatRow>(p: &Past<'_, '_, R>, law: &SeatLaw, obj: &
 /// names that themselves name every head it is counted over.
 pub fn voices<R: SeatRow>(r: &R, p: &Past<'_, '_, R>) -> BTreeSet<R::Key> {
     let mut v = voices_raw(r, p);
+    // a self roster's counted change: the keys that assent to it by an answer row held in `p` (CC 3.3.6.4, the quorum
+    // path); a key that spoke by a statement on the row and by an assent is one voice (a set)
+    v.extend(answer_keys(r, p, &|_| true).0);
     // a counted row citing a rotation of a key (the self roster's void of it, T3): the old key the rotation claims to
     // succeed is the subject of the dispute and no voice of it
     for n in r.names() {
@@ -6961,6 +6978,64 @@ pub fn voices<R: SeatRow>(r: &R, p: &Past<'_, '_, R>) -> BTreeSet<R::Key> {
         }
     }
     v
+}
+
+/// A counted change of a self roster: the proposer's `identity:occurrence` (an offer) or revocation (an unseat) under
+/// the policy rows `self_roster_add` and `self_roster_evict` (CC 3.3.6.4, 4.5.13).
+fn self_roster_change<R: SeatRow>(r: &R) -> bool {
+    matches!(r.seat_kind(), SeatKind::Offer | SeatKind::Unseat)
+        && r.conf() == Some(Conf::Group)
+        && r.policy().is_some_and(|w| matches!(w.as_ref(), "self_roster_add" | "self_roster_evict"))
+}
+
+/// The keys that answer counted self-roster change `r` by the [`SeatKind::Answer`] rows held in `p`, as
+/// (assenting, raising): each answer names `r` in [`SeatRow::answers`], is over `r`'s roster ([`SeatRow::obj`] is the
+/// roster's own object, or the identity key that signed the roster's founding row, the answer's `cohort_key_id`), and
+/// counts only where `counts` says its signer's signature on that row does (the key view, [`voices_with`]). A key that
+/// answered both ways says nothing and is in neither. Empty for a row that is no self-roster change (CC 3.3.6.4).
+///
+/// **The reading.** A count reads the answers in the past `p` it is given, so a proposal's count at a row `at` is the
+/// count over `at`'s past, the answers in it among the rows, and at the current reading over every answer held: more
+/// held answers can only add voices (a strict majority approving lands the change once, a strict majority of the
+/// others raising refuses it once). The one clause that is not monotone is the text's own: the key that answers both
+/// ways.
+pub fn answer_keys<R: SeatRow>(
+    r: &R,
+    p: &Past<'_, '_, R>,
+    counts: &dyn Fn(&R) -> bool,
+) -> (BTreeSet<R::Key>, BTreeSet<R::Key>) {
+    let (mut yes, mut no): (BTreeSet<R::Key>, BTreeSet<R::Key>) = (BTreeSet::new(), BTreeSet::new());
+    if !self_roster_change(r) {
+        return (yes, no);
+    }
+    let roster = r.obj();
+    for a in p.rows() {
+        if a.seat_kind() != SeatKind::Answer || a.answers() != Some(r.id()) || !counts(a) {
+            continue;
+        }
+        // the answer's object is the proposal's roster: the roster's own object, or its identity key
+        let over = match (a.obj(), &roster) {
+            (Some(x), Some(y)) if x == *y => true,
+            (Some(Obj::Key(k)), Some(Obj::Row(g))) => p.get(g).is_some_and(|f| *f.signer() == k),
+            _ => false,
+        };
+        if !over {
+            continue;
+        }
+        match a.says().map(|w| w.as_ref()) {
+            Some("assent") => {
+                yes.insert(a.signer().clone());
+            }
+            Some("raised") => {
+                no.insert(a.signer().clone());
+            }
+            _ => {}
+        }
+    }
+    let both: BTreeSet<R::Key> = yes.intersection(&no).cloned().collect();
+    yes.retain(|k| !both.contains(k));
+    no.retain(|k| !both.contains(k));
+    (yes, no)
 }
 
 fn voices_raw<R: SeatRow>(r: &R, p: &Past<'_, '_, R>) -> BTreeSet<R::Key> {
@@ -6997,6 +7072,8 @@ pub fn voices_with<R: SeatRow, S: CutSpec<R>>(r: &R, p: &Past<'_, '_, R>, spec: 
             v.insert(c.signer().clone());
         }
     }
+    // a self roster's counted change: each assent by the key view, its signer's signature on that answer row
+    v.extend(answer_keys(r, p, &|a| kv.counts(a.id(), a.signer())).0);
     // the old key a cited rotation claims to succeed is no voice (as in [`voices`])
     let all = voices(r, p);
     v.retain(|k| all.contains(k));
@@ -10024,6 +10101,9 @@ mod tests {
         target: Option<u32>,
         obj: Option<Obj<u32, u32>>,
         user: bool,
+        policy: Option<String>,
+        answers: Option<u32>,
+        says: Option<String>,
     }
 
     impl Row for T {
@@ -10063,10 +10143,22 @@ mod tests {
             self.scope.as_ref()
         }
         fn obj(&self) -> Option<Obj<u32, u32>> {
+            if self.kind == SeatKind::Answer {
+                return self.obj.clone();
+            }
             (self.kind == SeatKind::Offer).then(|| self.obj.clone().unwrap_or(Obj::Row(0)))
         }
         fn conf(&self) -> Option<Conf> {
-            (self.kind == SeatKind::Offer).then_some(Conf::Own)
+            (self.kind == SeatKind::Offer).then_some(if self.policy.is_some() { Conf::Group } else { Conf::Own })
+        }
+        fn policy(&self) -> Option<&String> {
+            self.policy.as_ref()
+        }
+        fn answers(&self) -> Option<&u32> {
+            self.answers.as_ref()
+        }
+        fn says(&self) -> Option<&String> {
+            self.says.as_ref()
         }
         fn target(&self) -> Option<&u32> {
             self.target.as_ref()
@@ -10093,7 +10185,21 @@ mod tests {
     }
 
     fn row(id: u32, names: Vec<u32>, signer: u32, kind: SeatKind) -> T {
-        T { id, names, signer, kind, to: vec![], cosigners: vec![], scope: None, target: None, obj: None, user: false }
+        T {
+            id,
+            names,
+            signer,
+            kind,
+            to: vec![],
+            cosigners: vec![],
+            scope: None,
+            target: None,
+            obj: None,
+            user: false,
+            policy: None,
+            answers: None,
+            says: None,
+        }
     }
 
     // key `who`'s own `user` registration: the record an owner reading asks of an owner
@@ -10391,5 +10497,67 @@ mod tests {
         }
         assert!(differ > 1_000, "only {differ} reads where a later head changes the members");
         assert_eq!(bad, 0, "{bad} of {cases} cached reads differ");
+    }
+    /// A self roster's counted change is voiced by the keys that assent to it by an answer row (CC 3.3.6.4, the quorum
+    /// path): the proposer and each assenting key, a key once however it speaks; an answer over another roster, one that
+    /// answers another proposal and one by a key that answered both ways are not read; a raised answer is read apart.
+    #[test]
+    fn a_self_roster_change_is_voiced_by_its_assents() {
+        // 0: the roster's founding (key 1); 1: key 1 proposes key 2's addition (key 2 cosigns); answers 2.. by keys 3 and 4
+        let mut founding = row(0, vec![], 1, SeatKind::Offer);
+        founding.to = vec![1];
+        founding.scope = Some("self".into());
+        let mut proposal = row(1, vec![0], 1, SeatKind::Offer);
+        proposal.to = vec![2];
+        proposal.cosigners = vec![2];
+        proposal.scope = Some("self".into());
+        proposal.policy = Some("self_roster_add".into());
+        proposal.obj = Some(Obj::Row(0));
+        let answer = |id: u32, by: u32, of: u32, says: &str, obj: Obj<u32, u32>| {
+            let mut a = row(id, vec![of], by, SeatKind::Answer);
+            a.answers = Some(of);
+            a.says = Some(says.into());
+            a.obj = Some(obj);
+            a
+        };
+        let keys = |rows: &[T]| -> (BTreeSet<u32>, BTreeSet<u32>, BTreeSet<u32>) {
+            let g = crate::graph::Graph::new(rows.iter());
+            let c = Concluded::with(g, Some(alloc::vec![true; rows.len()]));
+            let qi = c.g.idx(&1).unwrap();
+            // the reading: every other row held (the answers are after the proposal)
+            let anc: Vec<usize> = (0..rows.len()).filter(|&i| i != qi).collect();
+            let p = Past::new(&c.g, qi, &anc);
+            let (yes, no) = answer_keys(&rows[qi], &p, &|_| true);
+            (voices(&rows[qi], &p), yes, no)
+        };
+        let base = |extra: Vec<T>| {
+            let mut v = vec![founding.clone(), proposal.clone()];
+            v.extend(extra);
+            v
+        };
+        let identity = Obj::Key(1);
+        let (v, yes, no) = keys(&base(vec![answer(2, 3, 1, "assent", identity.clone())]));
+        let set = |xs: &[u32]| -> BTreeSet<u32> { xs.iter().copied().collect() };
+        assert_eq!((v, yes, no), (set(&[1, 2, 3]), set(&[3]), set(&[])), "an assent over the identity is a voice");
+        let (v, _, _) = keys(&base(vec![answer(2, 3, 1, "assent", Obj::Row(0))]));
+        assert!(v.contains(&3), "an assent over the roster's own object is a voice");
+        let (v, _, _) = keys(&base(vec![answer(2, 3, 1, "assent", Obj::Key(9))]));
+        assert!(!v.contains(&3), "an answer over another roster is not read");
+        let mut other = answer(2, 3, 5, "assent", identity.clone());
+        other.names = vec![1];
+        let (v, _, _) = keys(&base(vec![other]));
+        assert!(!v.contains(&3), "an answer to another proposal is not read");
+        let (v, yes, no) = keys(&base(vec![
+            answer(2, 3, 1, "assent", identity.clone()),
+            answer(3, 3, 1, "raised", identity.clone()),
+        ]));
+        assert!(!v.contains(&3) && yes.is_empty() && no.is_empty(), "a key that answers both ways says nothing");
+        let (v, yes, no) = keys(&base(vec![
+            answer(2, 3, 1, "raised", identity.clone()),
+            answer(3, 4, 1, "assent", identity.clone()),
+        ]));
+        assert_eq!((v.contains(&3), yes, no), (false, set(&[4]), set(&[3])), "a raised answer is no voice, and is read apart");
+        let (v, _, _) = keys(&base(vec![answer(2, 1, 1, "assent", identity)]));
+        assert_eq!(v, set(&[1, 2]), "a key that signed the row and assented is one voice");
     }
 }

@@ -246,7 +246,7 @@ and the shape of `refs`. One wire row can be read by several views; each view's 
 | `ballot:moderator_acceptance:v1` (the winner's seating, the winner's own row) | `Offer`, scope `moderate`, `Conf::Group`, policy `moderator_election` **D**; `of()` the opening (`refs.answers`); it cites under `refs.also.cites` each ballot, withdrawal and decline it counts (read through `names()`) (names ruled 2026-11-29; in the registry with the rc23 text; a store keeps the close shut until then) | | `Head` | `Act` |
 | an election decline: `membership:decline:v1` by the key the count would seat, answering the opening | `Decline`, `of()` the opening under `refs.answers`; no head, no target (names ruled 2026-11-29; in the registry with the rc23 text; a store keeps the close shut until then) | | | |
 | `ballot:moderation_action` | `Other` | `Answer` (`says` `for` or `against`) | | `Answer` |
-| `objection:{state}` (`assent`, `raised`) | `Other` | `Answer`, `says` the state leaf | | `Answer` |
+| `objection:{state}` (`assent`, `raised`) | `Answer` (0.6.12): `signer()` the voting key, `answers()` the proposal (`refs.answers`, also in `names()`), `says()` the state leaf, `obj()` `Obj::Key` of `cohort_key_id` (cohort `self`, `cohort_scope` `self` for the self-roster door; CC 3.3.6.4) | `Answer`, `says` the state leaf | | `Answer` |
 | `window:held:v1` | `Other` | `Receipt` | | `Other` |
 | `window:landed:v1` | `Other` | `Landing` | | `Other` |
 | `window:refused:v1` | `Other` | `Landing` stating refused [G14] | | `Other` |
@@ -964,7 +964,7 @@ rulings.
 | N3 | `SeatRow::bundle` | the recovery widening carries `refs.also.stands_on` naming the counted grant; the bundle is the grant's `refs.head`, so the field is **D** | RULED; checked twice |
 | N4 | `SeatRow::options` | an election's options are the roster it names; a poll's opening row and options have no family yet | RULED (election); open for polls; checked twice |
 | N5 | `SeatRow::merge_duties` | a merge carries no duty seats: they fold; the accessor is removed | RULED; the text's support: the shapes table (a version naming several heads is open on the wire) |
-| N6 | `WindowRow::says` on a landing | derived from the leaf: `landed` lands the change, `refused` is every other outcome; a tally's direction is recomputed from the cited rows | RULED; checked twice |
+| N6 | `SeatRow::says` on a landing | derived from the leaf: `landed` lands the change, `refused` is every other outcome; a tally's direction is recomputed from the cited rows | RULED; checked twice |
 | N7 | `StandingRow::on` on an acceptance | the owner binding the acceptance carries in `refs.also.cites` (exactly one live owner binding of the grantee's key, at federation); not held: wait; withdrawn: it ends. One that cites no owner-binding of the grantee's key, or two, or one ended or another owner's, is refused `acceptance_other_binding` | TEXT (corrected: an earlier reading had the acceptance name no binding) |
 | N8 | `RootBundle::names` | a settler names its other contested siblings under `refs.also.cites` | PROVISIONAL; checked twice |
 | N9 | `RootBundle::settles` | a settler names the sibling that stands under `refs.target` | PROVISIONAL; checked twice |
