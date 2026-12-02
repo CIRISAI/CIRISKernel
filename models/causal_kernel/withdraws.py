@@ -49,7 +49,29 @@ tombstone that cuts bytes. `taken_down(S, content)` is the held takedown notices
 reads in force. What the signer keeps (Q5): the signer MAY keep its withdrawn row and its `withdraws` at `cohort_scope`
 self; a host's byte cut on a withdrawal must not reach that copy, while a takedown (a tombstone) cuts bytes.
 
-Planted breaks (MUT), each must change a case of check_withdraws.py:
+THE KEPT TABLE (0.6.10; CC 2.4.1.1 "the kept list", the family model's `subject_may_withdraw` cell, pinned by
+tools/family_placement.py as `withdraws::KEPT`). `kept(family, selectors)`: whether a named party's withdrawal of a row of
+the family is barred. A cell is true (the subject may: not kept), false (kept), a per-selector dict of arms (selector ->
+bool, `*` the rest), or a gap (undecided). Fail closed: a gap, an unknown or ambiguous family, a per-selector cell the row
+presents no selectors for, a selector no arm names and no `*` arm are all KEPT. An arm's key is a conjunction `a & b` of
+terms `name=alt|alt`; `{x}` in an alternative matches any one `:` segment. The row's selectors are the caller's (`act=group`,
+`leaf=lifecycle:foo`). Of several selectors the row is kept if ANY resolves to kept. A target's table cell and the caller's
+`kept` ids are one list: either bars. `row(..., family=, selectors=)` presents them.
+
+`keeps_copy(t, node, W)` (persist K25, CC C20: "What the signer keeps"): this node's copy of target `t` is the signer's own
+or a named party's own `self` copy, by person: `node` is the signer, a key of the signer's person, a key `t` names, or a
+key of a named party's person (an affiliation's key is no party). Such a copy keeps its disclosures and serves them to no
+one; any other copy is not the signer's own to keep.
+
+Planted breaks (MUT), each must change a case of check_withdraws.py (the first four are check_kept.py's):
+    table_kept_unread      the family model's kept cell is not read
+    table_gap_may          a gap, an unknown family or an unresolvable per-selector cell is not kept (the fail-open)
+    table_star_unread      a per-selector cell with no matching arm is kept (the `*` arm is not read)
+    table_any_selector     a per-selector row is kept only if EVERY presented selector is kept
+    copy_person_unread     keeps_copy reads keys, not persons
+    copy_subject_unread    a key the target names does not keep a copy
+    copy_any_node          every node keeps a copy
+    copy_affiliation_read  an affiliation's key keeps a copy as a named party
     stranger_admitted      any signer is admitted (rule 1)
     owner_node_reached     rule 5 reaches a row signed by a node key (not an agent)
     owner_past_unread      rule 5 ignores the binding-in-the-target's-past guard
@@ -87,9 +109,77 @@ NOT_ADMITTED = "federation_withdraws_not_admitted"
 OWNER = 5
 
 
-def row(id, signer, subjects=(), cosigned=False, quorum=False, owner_binding=False, head=None, agent=False):
+def row(id, signer, subjects=(), cosigned=False, quorum=False, owner_binding=False, head=None, agent=False,
+        family=None, selectors=()):
     return {"id": id, "signer": signer, "subjects": tuple(subjects), "cosigned": cosigned, "quorum": quorum,
-            "owner_binding": owner_binding, "head": head, "agent": agent}
+            "owner_binding": owner_binding, "head": head, "agent": agent, "family": family,
+            "selectors": tuple(selectors)}
+
+
+def _cells():
+    import audience as AU
+    return {f["family"]: f.get("withdraw") for f in AU.TABLE["families"]}
+
+
+CELLS = _cells()
+
+
+def _term(term, selectors):
+    """Whether one `name=alt|alt` term of an arm matches a presented selector."""
+    name, _, alts = term.strip().partition("=")
+    for sel in selectors:
+        n, _, v = sel.partition("=")
+        if n != name:
+            continue
+        for alt in alts.split("|"):
+            a, b = alt.split(":"), v.split(":")
+            if len(a) == len(b) and all(x == y or (x.startswith("{") and x.endswith("}")) for x, y in zip(a, b)):
+                return True
+    return False
+
+
+def _arm(key, selectors):
+    return all(_term(t, selectors) for t in key.split(" & "))
+
+
+def kept(family, selectors=(), cells=None):
+    """Whether the family model bars a named party's withdrawal of a row of `family` presenting `selectors` (see the
+    module). True is kept."""
+    import audience as AU
+    if "table_kept_unread" in MUT or family is None:
+        return False
+    pat = AU.family_of(family)
+    cell = (CELLS if cells is None else cells).get(pat) if pat not in (None, AU.AMBIGUOUS) else None
+    if pat in (None, AU.AMBIGUOUS) or cell is None:
+        return "table_gap_may" not in MUT
+    if isinstance(cell, bool):
+        return not cell
+    arms = [(k, b) for k, b in cell if k != "*"]
+    star = [b for k, b in cell if k == "*"]
+    sels = list(selectors)
+    if not sels:
+        return "table_gap_may" not in MUT
+    hits = [b for k, b in arms if _arm(k, sels)]
+    if hits:
+        return (all(not b for b in hits)) if "table_any_selector" in MUT else any(not b for b in hits)
+    if "table_star_unread" in MUT or not star:
+        return True
+    return not star[0]
+
+
+def keeps_copy(t, node, W):
+    """Whether `node`'s copy of target `t` is the signer's or a named party's own self copy (see the module)."""
+    if "copy_any_node" in MUT:
+        return True
+    if "copy_person_unread" in MUT:
+        same = lambda a, b: a == b
+    else:
+        same = lambda a, b: same_author(W, a, b)
+    if same(t["signer"], node):
+        return True
+    if "copy_subject_unread" in MUT:
+        return False
+    return any(same(n, node) and (not_affiliation(W, n) or "copy_affiliation_read" in MUT) for n in t["subjects"])
 
 
 def _person(W, k):
@@ -111,13 +201,17 @@ def not_affiliation(W, k):
     return k not in (W.get("affiliations") or ())
 
 
+def kept_row(t):
+    return bool(t.get("family")) and kept(t["family"], t.get("selectors", ()))
+
+
 def admits(w, t, W):
     """The answer for withdrawal w of target t, over the readings W."""
     rules = []                   # admitting rules, not barred by the kept list: (rule)
     barred = False
     pending = []                 # delegation rows the past cannot place: the answer waits on the LEAST (F11)
     s = w["signer"]
-    kept = t["id"] in (W.get("kept") or ()) and "kept_unread" not in MUT
+    kept = (t["id"] in (W.get("kept") or ()) or kept_row(t)) and "kept_unread" not in MUT
     if t["cosigned"] and "quorum_open" not in MUT:
         if w["quorum"] or ("rule0_any_cosigner" in MUT and s == t["signer"]):
             return ("admitted", t["id"], 0)

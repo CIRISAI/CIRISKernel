@@ -1662,3 +1662,30 @@ ids]))`. A store reads nothing through the reference while it is `Rivals`; a ref
   facts by the `SignerFacts` trait (the seat, roster, steward, registration and live delegation are your readings over
   your concluded rows). A cell that is prose, a gap, or uses any other word is `Answer::Undecided(pattern)`, never
   admitted: 33 of the 189 cells are undecided at this pin, and a family no pattern matches is `Refused(FamilyUnknown)`.
+
+### Erasure, the kept table, revoke-all, an in-room owner binding (persist, 0.6.10)
+
+- **Revoke-all is a value, not a missing one** (`KeyEndRow::revocation()` now returns `Option<(&Key, Option<T>)>`).
+  `Some((key, None))` is a revocation with no `revoked_after`: revoke-all, which voids every row the key signed (its past,
+  the reader's own line and a final count alike). With several revocations of one key the bound is the least, an absent
+  bound the least of all; a later revocation may lower it, never raise it. Update every `revocation()` implementation:
+  return `Some((key, Some(t)))` where you returned `Some((key, t))`, and `Some((key, None))` for an absent bound. Answers for
+  presented bounds do not move (`fast_paths.rs`, `key_end.json`); `check_revoke_all.py`'s cases are `revoke_all.json`.
+- **The kept table** (`withdraws::kept(family, &selectors)`, `withdraws::KEPT`). The family model's `subject_may_withdraw`
+  column is generated into the crate (`kept_table.rs`, by `tools/family_placement.py`). `admits` reads it beside
+  `Parties::kept` when your `WithdrawRow::family()` returns the target's family (default `None`: your list alone) and
+  `selectors()` its selectors (`act=group`, `leaf=lifecycle:foo`). A per-selector cell with no selector presented, a gap
+  and an unknown family are KEPT (fail closed); of several selectors the row is kept if any resolves to kept.
+- **A kept copy** (`withdraws::keeps_copy(row, node, &parties)`, persist K25): this node's copy is the signer's own or a
+  named party's own `self` copy, by person; it keeps its disclosures and serves them to no one.
+- **May a row be erased** (`erasure::may_erase(row, &act, plane, &past, &parties, held)`, persist K18 and K19).
+  `ERASURE_ROUTE` is the model's `erasure_route` column: 160 families purge, 6 dsar and purge, 11 none, 12 undecided (the
+  gaps). Legal hold is NO route: pass it as `held`, and an erasure that would stand WAITS (`Hold::LegalHold`; record
+  `erasure::LEGAL_HOLD_VIOLATION_ATTEMPT`, `hard_case:legal_hold_violation_attempt`, if it was asked to drop anyway). The acts:
+  `Act::Withdraws(w)` (needs a dsar route), `Act::Takedown(&notices)` (the ids `withdraws::taken_down` reads in force; the BYTES
+  plane only), `Act::StewardPurge(erasure::purge_counted(&root, &head, &signers, &reader))` (the head must be a bundle in force
+  and the signers a strict majority of its holders).
+- **A blob's naming row**: override `blob::FileRow::names_digest(&self, d)` so a statement whose `redacted_claim_keys`
+  holds the digest names it (CC C18); the default is the row's own digest.
+- **An in-room owner binding** names the key it owns, which is on no roster: present it as `AudienceRow::owned_key()` and the
+  binding is placed in its room with that key within its audience (any other named outsider still refuses it).

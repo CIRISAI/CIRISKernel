@@ -1266,6 +1266,16 @@ class Root:
         if not self.majority(signers, self.live(self.fold((head,))[0]), (head,)): return (False, "rebind_count_short")
         return (True, None)
 
+    def purge_counts(self, head, signers, rd):
+        """(True|False, reason): a `steward_purge` (a `takedown_notice` with that basis, CC 3.3.2: counted, no author, naming
+        the bundle in `refs.head`) COUNTS at a strict majority of the holders of the bundle IN FORCE (0.6.10; CC 4.5.3). `head`
+        is one of the reader's bundles in force (`heads`; MUTATION purge_any_head: any bundle the re-bind reads, a bundle
+        in the past of every head in force too), and `signers` a strict majority of its holders (rebind_counts' own count)."""
+        hs = self.heads(rd)
+        if hs is None: return (False, "genesis_bundle_not_anchored")
+        if "purge_any_head" not in MUT and head not in hs: return (False, "purge_head_not_in_force")
+        return self.rebind_counts(head, signers, rd)
+
     def rebind_stands(self, head, seat, rd, renames):
         """A counted re-bind over `head` stays in force under every later bundle on the reader's line that seats the
         same node and names no new transit keys for it; a later bundle that names keys for the seat (`renames(id)`,

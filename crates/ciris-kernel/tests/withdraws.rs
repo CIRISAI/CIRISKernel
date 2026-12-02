@@ -17,6 +17,8 @@ struct WRow {
     owner_binding: bool,
     agent: bool,
     head: Option<String>,
+    family: Option<String>,
+    selectors: Vec<String>,
 }
 
 impl WithdrawRow for WRow {
@@ -46,6 +48,12 @@ impl WithdrawRow for WRow {
     fn head(&self) -> Option<&String> {
         self.head.as_ref()
     }
+    fn family(&self) -> Option<&str> {
+        self.family.as_deref()
+    }
+    fn selectors(&self) -> &[String] {
+        &self.selectors
+    }
 }
 
 fn wrow(j: &J) -> WRow {
@@ -58,6 +66,8 @@ fn wrow(j: &J) -> WRow {
         owner_binding: j.at("owner_binding").b(),
         agent: j.at("agent").b(),
         head: j.at("head").opt_s(),
+        family: j.get("family").and_then(|v| v.opt_s()),
+        selectors: j.get("selectors").map(|v| v.strs()).unwrap_or_default(),
     }
 }
 

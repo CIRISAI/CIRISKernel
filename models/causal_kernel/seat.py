@@ -4418,7 +4418,7 @@ def key_revoked(P, k, t=None):
     bound and counts at any instant. MUTATION revoked_after_unread: a key-lane revocation counts at any instant."""
     import key_end as _KE
     P = list(P)
-    return any(e["kind"] == "unseat" or t is None or "revoked_after_unread" in MUT or t >= e["ra"]
+    return any(e["kind"] == "unseat" or t is None or "revoked_after_unread" in MUT or e["ra"] is None or t >= e["ra"]
                for e in _KE.revocations(CK.State(P, {q["id"]: True for q in P}), k))
 
 

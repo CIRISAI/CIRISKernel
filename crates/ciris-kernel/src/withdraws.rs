@@ -68,6 +68,21 @@
 //! [`Parties::proxy_live`] reports; a trace's "only the signer withdraws" and the kept list's classes are the
 //! caller's ([`Parties::same_author`], [`Parties::kept`]).
 //!
+//! **The kept table** (0.6.10; [`KEPT`], [`kept`]). The kept list is the family model's `subject_may_withdraw` cell,
+//! derived and pinned by `tools/family_placement.py` into `kept_table.rs`: a family's cell is `May` (a named party's
+//! withdrawal reaches a row of it), `Barred` (it never does), a per-selector cell (arms by selector, `*` the rest), or
+//! `Undecided` (a gap). [`kept`] answers for a row's family and the selectors it presents ([`WithdrawRow::selectors`]:
+//! `act=group`, `leaf=lifecycle:foo`): **fail closed**, a gap, an unknown or tied family, a per-selector cell with no
+//! selector presented, and a selector no arm and no `*` arm names are all kept. An arm's key is a conjunction `a & b` of
+//! terms `name=alt|alt`; a `{x}` in an alternative matches one `:` segment. Of several selectors a row is kept if ANY
+//! resolves to kept. [`admits`] reads the table beside [`Parties::kept`]: either bars rules 2 to 4, never the author. A
+//! row whose [`WithdrawRow::family`] is `None` (the default) reads the caller's list alone, as before.
+//!
+//! **A kept copy** ([`keeps_copy`]; persist K25, CC C20): a node's copy of a row is the signer's or a named party's own
+//! `self` copy where the node's key is the signer, a key of the signer's person ([`Parties::same_author`]), a key the row
+//! names or a key of a named party's person ([`Parties::same_person`]; an affiliation's key is no party). That copy keeps
+//! its disclosures and serves them to no one; any other node's copy is not the signer's to keep.
+//!
 //! The reference is `models/causal_kernel/withdraws.py`, checked by `check_withdraws.py`; `tests/withdraws.rs`
 //! replays its case table (`tests/fixtures/withdraws.json`).
 
@@ -78,6 +93,83 @@ use crate::seat::{self, SeatKind, SeatLaw, SeatRow};
 use alloc::collections::BTreeSet;
 use alloc::vec::Vec;
 use core::fmt::Debug;
+
+use crate::audience::family_of;
+
+#[rustfmt::skip]
+#[path = "kept_table.rs"]
+mod table;
+pub use table::KEPT;
+
+/// A family's `subject_may_withdraw` cell (the family model, CC 2.4.1.1).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum WithdrawCell {
+    /// True: a named party's withdrawal reaches a row of the family (not kept).
+    May,
+    /// False: it never does (kept).
+    Barred,
+    /// Per selector: arms `(selector, may)` in the model's order, `*` the rest.
+    PerSelector(&'static [(&'static str, bool)]),
+    /// A gap: no default is taken, and the row is kept.
+    Undecided,
+}
+
+/// Whether one `name=alt|alt` term of an arm matches a presented selector.
+fn term_matches<S: AsRef<str>>(term: &str, selectors: &[S]) -> bool {
+    let (name, alts) = term.trim().split_once('=').unwrap_or((term.trim(), ""));
+    selectors.iter().any(|sel| {
+        let (n, v) = sel.as_ref().split_once('=').unwrap_or((sel.as_ref(), ""));
+        n == name
+            && alts.split('|').any(|alt| {
+                let (mut a, mut b) = (alt.split(':'), v.split(':'));
+                loop {
+                    match (a.next(), b.next()) {
+                        (None, None) => break true,
+                        (Some(x), Some(y)) if x == y || (x.starts_with('{') && x.ends_with('}')) => {}
+                        _ => break false,
+                    }
+                }
+            })
+    })
+}
+
+/// Whether the cell bars a named party's withdrawal of a row presenting `selectors` (see the module): true is kept.
+pub fn read_cell<S: AsRef<str>>(cell: &WithdrawCell, selectors: &[S]) -> bool {
+    match cell {
+        WithdrawCell::May => false,
+        WithdrawCell::Barred | WithdrawCell::Undecided => true,
+        WithdrawCell::PerSelector(arms) => {
+            if selectors.is_empty() {
+                return true;
+            }
+            let hits: Vec<bool> = arms
+                .iter()
+                .filter(|(k, _)| *k != "*" && k.split(" & ").all(|t| term_matches(t, selectors)))
+                .map(|(_, b)| *b)
+                .collect();
+            if !hits.is_empty() {
+                return hits.iter().any(|may| !may);
+            }
+            arms.iter().find(|(k, _)| *k == "*").is_none_or(|(_, may)| !may)
+        }
+    }
+}
+
+/// Whether the family model keeps a row of `family` presenting `selectors`: a named party's withdrawal of it is barred
+/// (rules 2 to 4; never the author's). Fail closed: an unknown or tied family is kept. See the module.
+pub fn kept<S: AsRef<str>>(family: &str, selectors: &[S]) -> bool {
+    match family_of(family).and_then(|(p, _)| KEPT.iter().find(|(q, _)| q == p)) {
+        None => true,
+        Some((_, cell)) => read_cell(cell, selectors),
+    }
+}
+
+/// Whether `node`'s copy of `row` is the signer's or a named party's own `self` copy (persist K25, CC C20): see the
+/// module. It keeps its disclosures and serves them to no one.
+pub fn keeps_copy<R: WithdrawRow>(row: &R, node: &R::Key, who: &Parties<'_, R::Key, R::Id>) -> bool {
+    (who.same_author)(row.signer(), node)
+        || row.subjects().iter().any(|n| (who.not_affiliation)(n) && (n == node || (who.same_author)(n, node)))
+}
 
 /// A row as [`admits`] reads it, the withdrawal or its target. The caller has verified and decoded it.
 pub trait WithdrawRow {
@@ -117,6 +209,16 @@ pub trait WithdrawRow {
     /// `false` where the caller does not say.
     fn owner_binding(&self) -> bool {
         false
+    }
+    /// On a target: its family name, read for the kept table ([`kept`]). `None` where the caller does not say: only
+    /// [`Parties::kept`] bars.
+    fn family(&self) -> Option<&str> {
+        None
+    }
+    /// On a target: the selectors it presents for a per-selector kept cell (`act=group`, `leaf=lifecycle:foo`). Empty
+    /// where the caller does not say.
+    fn selectors(&self) -> &[alloc::string::String] {
+        &[]
     }
 }
 
@@ -247,7 +349,7 @@ pub fn admits<R: WithdrawRow, P: Past<R::Id>>(
     if (who.same_author)(target.signer(), s) {
         return admitted(1);
     }
-    let kept = (who.kept)(target.id());
+    let kept = (who.kept)(target.id()) || target.family().is_some_and(|f| self::kept(f, target.selectors()));
     let mut barred = false;
     // the rows the past cannot place; the answer waits on the LEAST (deterministic, whatever order the rules read in)
     let mut wait: Option<R::Id> = None;
