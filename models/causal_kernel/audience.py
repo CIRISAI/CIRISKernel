@@ -91,8 +91,15 @@ The rules.
    device there: only bindings place, and the copy rule does not carry an occurrence (`audiences` is unchanged; the
    caller serves the set). A binding at `self` is the OWNER's self (ruled 2026-11-30): the binding's author's person's
    keys and every node that person's keys own (owner_self), the node keys from the caller (`nodes`, seat.nodes_of).
+8. A ROW THAT STATES NO PLACEMENT (0.6.11; CC 2.6.1.11, "What a bundle carries and names"; root_placement.py,
+   RootPlacement.tla). A row whose `scope` is None is read by RP.placement_of over its `genesis` (what the reader holds
+   of the bundles that name it: "valid", "held" or "absent"; absent is "absent"): an accord invocation or lifecycle row at
+   federation FIRST, never waiting and never refused; a key record or seat binding at federation where a bundle Valid under
+   the reader's anchor names it, else ("wait", "genesis_bundle"), no end and no refusal; any other family refused,
+   `placement_unstated`. A row that states a scope is placed by it as before, whatever its value: a placement value is no
+   door refusal.
 
-Rows: `id`, `family`, `scope` (a cohort scope word, or "addressed"), `room` (the room or family a targeted row is
+Rows: `id`, `family`, `scope` (a cohort scope word, or "addressed"; None where the row states none, rule 8), `genesis` (rule 8), `room` (the room or family a targeted row is
 in; None elsewhere), `key_room` (on a key row, as rule 5; absent elsewhere), `bundle_cited` (rule 6; absent is False), `signer`, `named` (the keys it names: attested, subjects, for_key_id), `kind`, `obj`, `to` (on
 a seat offer or unseat), `names` (the rows it names), `concluded` (bool), `history_on_join`. `roster(room)` and
 `person` (a Persons) are the caller's: the room's roster as Seats.roster reads it, and the persons as the seat
@@ -100,8 +107,12 @@ model's one persons function reads them (persons_over: seat.rep_of and seat.pers
 """
 import json
 import os
+import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+if HERE not in sys.path:
+    sys.path.insert(0, HERE)
+import root_placement as RP  # noqa: E402
 ROOT = os.path.dirname(os.path.dirname(HERE))
 TABLE = json.load(open(os.path.join(ROOT, "data", "family_placement.json"), encoding="utf-8"))
 PLACEMENTS = tuple(TABLE["placements"])
@@ -118,11 +129,14 @@ FOLLOWS = {f["family"]: f["follows"] for f in TABLE["families"] if f.get("follow
 # head's sub, the stream it heads), else refs.also.cites (a duty cites the permission it attaches to). An owner binding
 # (the ownership family) follows nothing (the Constitution's ruling for 0.5.1). The caller resolves a reference to the
 # row id
-FOLLOWS_REF = {"custody:{kind}": "evidence", "stream:head": "stream", "duty:{kind}": "cites"}
+FOLLOWS_REF = {"custody:{kind}": "evidence", "stream:head": "stream", "duty:{kind}": "cites",
+               # a viewer's view consent (CC 4.5.13, pre12) is "placed where the item is placed" and names the item
+               # under refs.also.cites: exactly one cited row that is no permission (the item; any content family)
+               "view_consent:{class}": "cites"}
 # for a `cites` reference, the family a cited row must be of: `cites` is the general role and a row may cite other
 # things; the followed row is the one cited row of the right family
 CITED_AS = {f["family"]: f["cited_as"] for f in TABLE["families"] if f.get("cited_as")}
-CITES_CLASS = {"duty:{kind}": "permission"}
+CITES_CLASS = {"duty:{kind}": "permission", "view_consent:{class}": None}   # None: a row of no cited class (the item)
 def is_owner_binding(x):
     """An owner binding (CC 3.2), by seat.owner_binding, the one recogniser: its family alone (the ownership family,
     the Constitution's ruling for 0.5.1). It is placed by its own scope and follows nothing. MUTATION
@@ -353,6 +367,15 @@ def place(row, roster, person, joins=NO_JOINS, families=None):
         if kr[0] == "two_rooms":
             return ("refused", "follows_ambiguous")
         placement = "targeted_room" if kr[0] == "room" else "commons"
+    elif row.get("scope") is None:
+        # rule 8: a row that states no `cohort_scope`: placed by RP.placement_of (an accord row at federation; a key
+        # record or seat binding at federation where a Valid bundle names it, else waiting; any other family refused)
+        reading = RP.placement_of(row["family"], None, row.get("genesis", "absent"))
+        if reading[0] == "wait":
+            return ("wait", "genesis_bundle")
+        if reading[0] == "invalid":
+            return ("refused", "placement_unstated")
+        placement = SCOPE_PLACEMENT.get(reading[1])
     else:
         placement = SCOPE_PLACEMENT.get(row["scope"])
     if placement is None:

@@ -782,8 +782,17 @@ def deciding_growth(S, q, o, void=frozenset()):
     # one batch: the same deciding voices' duty conferrals (causally one row at that head, which those voices could
     # write anyway; the lead's ruling on r97 B4/B5); one at a later head is no batch with one behind it: the row from
     # behind is re-counted against its signers' own later change (recount_on_growth, the Constitution's ruling, B6)
+    # and one body's concurrent COUNTED changes (offer, conf "group", stating a head) by the same deciding voices at the
+    # SAME head set, of the same seat of the same body, are one batch, each read at the head it names, not growth
+    # against each other (the Constitution's ruling, 2026-12-01, CC 2.7.7 and 2.7.8: the lone-conferral batch carried to counted changes of the roster itself;
+    # a person's concurrent device adds all stand). Another voice set at the head (r95 f5 Q8), or the same voices at
+    # another head (r97 B6, r99 k3-k4), is no batch. MUTATION counted_batch_unread: the reading before the ruling.
+    def counted_change(x):
+        return x["kind"] == "offer" and x.get("conf") == "group" and bool(x.get("head"))
     def same_batch(x):
-        return cls(q.get("scope")) == "duty" and cls(x.get("scope")) == "duty" and own(x) == own(q)
+        if cls(q.get("scope")) == "duty" and cls(x.get("scope")) == "duty" and own(x) == own(q): return True
+        return "counted_batch_unread" not in MUT and counted_change(q) and counted_change(x) and own(x) == own(q) \
+            and x.get("obj") == q.get("obj") and cls(x.get("scope")) == cls(q.get("scope")) and set(x["head"]) == set(q["head"])
     return [c for c in g if seats_body(offer_of(c)) and not same_batch(offer_of(c))]
 
 

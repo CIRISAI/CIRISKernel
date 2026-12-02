@@ -104,7 +104,23 @@ seats' key records, the named transparency services' key records, the seats' bin
 verifier follows `prev` back to the first bundle and needs each predecessor and the records it cites, so a row
 cited by a superseded bundle stays public (ruled 2026-11-30). Which bundles are held and of the lineage is the
 store's reading (`root`); the audience lane never reads the trust root.
-An `identity:occurrence` states no `cohort_scope` and is placed at its owner's bindings' cohorts (0.5.4, CC 5.4.6).
+A row that states no `cohort_scope` (0.6.11, CC 2.6.1.11). Present absence with `AudienceRow::stated_scope` (default
+`Some(scope())`: a store that never presents it keeps every answer) and what the reader holds of the genesis bundles that
+name the row with `AudienceRow::genesis` (`Genesis::Valid`: a bundle Valid under the reader's anchor names it;
+`Held`: held, none Valid, which places nothing; `Absent`). `audience::placement_of(row, genesis)` reads it, in this
+order: an accord invocation (`accord:invoke:*`) or accord lifecycle row (`accord:lifecycle`, `accord:lifecycle:*`) at
+`federation`, whatever it carries, FIRST (a halt never waits on a bundle and is never refused for its placement); a row
+that states a scope at that scope, whatever its value (a placement value is no door refusal: the one door rule is
+`cohort_scope` present and paired with its group id, CC 2.1, and is the door's); a key record or seat binding
+(`BUNDLE_NAMED_FAMILIES`: `key:record`, `identity:occurrence`) stating none at `federation` where `Genesis::Valid`, else
+`Reading::Wait(Needs::GenesisBundle)`; any other family stating none `Reading::Invalid`. `place` calls it for a row
+whose `stated_scope` is `None`: `Placed::WaitBundle` (no end, no refusal, no row to name: ask again when a bundle Valid
+under the anchor naming the row is held; `copy::route` parks the row on its own id) or `Refusal::PlacementUnstated`
+(`placement_unstated`). Which bundle is Valid under which anchor, that it is the FIRST of its lineage or names the row
+again (a row a LATER bundle names for the first time states a scope or its bundle concludes nothing), and that a record
+a later record supersedes still serves the bundle that names it, are the trust root's (`genesis`'s input): this lane
+reads the answer, never the bundle. `cited_by_bundle` (serving, above) is a different mark and unchanged.
+An `identity:occurrence` that states no `cohort_scope` is a seat's binding where a bundle names it (above); otherwise it is placed at its owner's bindings' cohorts (0.5.4, CC 5.4.6).
 Place it with `audience::place_occurrence`, not `place` (which still refuses it `scope_unknown` with no scope, and
 which `audiences` still uses: the copy rule does not carry an occurrence). Pass `OccurrenceOwner::Unowned` only where
 the node is KNOWN to have no owner (the commons). Otherwise pass `OccurrenceOwner::Bindings` with the LIVE
@@ -134,6 +150,23 @@ joiner is served the room's older rows, and through the copy rule (`audience::ca
 room's whole named reply chain as ciphertext it cannot read; the tier gives it the current epoch's key only, and
 `history_on_join: full` acts only on a kept stream, through the producer's own key grants within the catch-up bound
 (`audience::history_of` reads the word; the bound is the caller's).
+
+## What a store may drop beneath its own checkpoint (K29, 0.6.11)
+
+`head::purge` already says what a checkpoint may reduce to a stub, over the whole store; K29 adds the gate and the
+per-row answer. `head::drops(store, own, now, reading, &checkpoint)` answers for every held row, and
+`head::may_drop(.., &checkpoint, &row)` for one (it reads the whole store each call), with `Retain::Keep` or
+`Retain::Stub(entry)`. As CC 2.7.10 says: "It MAY then drop the bytes of rows beneath a checkpoint, as this section
+allows." A checkpoint is "a row under its own key that names the held rows no held row names", so the licence is its
+past, and only the node's own: "A checkpoint binds nobody". A checkpoint whose `signer` is not `own` licenses nothing;
+a row above or concurrent with the checkpoint is kept. Beneath it the answer is `purge`'s: the stub keeps "the row's
+digest, the digests it names, the fields a rule reads, and its conclusion"; "Any other act is kept whole, with its
+receipts and every cut of it" (an act not final at the node's own head); an open window, and a row `Entry::duty`
+names (the never-purge list; a deletion duty outranks it) are kept. Caller duties: pass `checkpoint` as your own
+row (`id`, `signer`, `names`; it need not be in `store`); set `Entry::duty` and `delete` from the sections that keep
+bytes (the crate cannot see them; `key_end::bytes_retained` and `withdraws::kept` say two of them). No clock beyond
+`now`, which purge reads for windows. Model: `purge.may_drop`, `check_retain.py` (mutations
+`others_checkpoint_drops`, `concurrent_drops`, `unfinal_dropped`, `stub_drops_names`, `kept_set_unread`).
 
 ## What the crate does not cover
 
@@ -1124,6 +1157,11 @@ only: the crate reads the edges, the charter and the issuer's standing from them
   self-fork for a reader that holds a later row by the same signers. The residual is only a fresh reader that holds
   no later row by them. That reader reads the late row as part of the batch, which is the stated cost of the head
   rule. The same voices at a later head, or other voices, are re-counted.
+  The same batch holds for counted changes of one body's roster itself (CC ruling 2026-12-01, CC 2.7.7 and 2.7.8): its
+  concurrent counted changes signed by the same deciding voices (their signers less the seated keys' own yes) at the
+  same head set are one batch, each read at the head it names. A person's n concurrent device adds to its own self roster
+  all stand, with no re-count against one another. A different voice set at one head, or the same voices at a different
+  head, are re-counted as above.
 - **Named residual (the term).** Within its term a licence's instant is its holder's word, bounded below by the latest
   instant in its own past (`licensure_instant_before_its_past`). So a holder whose term has run can sign a licence
   dated inside the term, as long as nothing later-dated is in its past; the crate cannot tell it from one signed in
@@ -1722,6 +1760,134 @@ recomputes from a group id that the group is of the room the vouch names.
   a superseding or withdrawn vouch is read); the key-lane revocations of the device keys; and the head rows. The
   reading of a device's revocation is `seat::person_keys`', which reads no instant (a key-lane revocation whose
   `revoked_after` is later than `t` already leaves no leaf), and `key_end::revoked_at` at `t`.
+### The MLS Commit readings (Edge 2b, 2c, 2d; `mls`, 0.6.11)
+
+Read from the Constitution's checked TLA+ model `formal/mls_commit` (`MlsCommit.tla`, RULE.md); no sentence of the Parts
+states the rule yet, so the text is owed and this is as shipped there. An `mls:commit:v1` row is authored, never counted.
+It names in `refs.head` the roster head it realises, in `refs.prev` the Commit it extends, in `refs.further_prev` the other
+branches it decides, and in `refs.also.cites` each KeyPackage it spends. No clock, no hash, no crypto: the group ids are
+yours (see above) and you gather the Commits of a group.
+
+- **Present the Commit** by `mls::CommitRow` (beside `LeafVouchRow`; every default fails closed): `is_commit`,
+  `commit_prev` (none on the first epoch), `commit_further_prev`, `commit_cites`, and `commit_leaves`, the device keys the
+  group's tree holds once the Commit is applied, as you read the group (the crate reads no MLS bytes; none stated, so the
+  Commit does not stand). The Commit's roster head is its `SeatRow::head()` (`refs.head`), and the row is its own head row
+  for `members_at`: it must name the vouches and revocations it relies on, and states its `asserted_at`.
+- **`mls::branch_standing(&c, &law, &spec, &who, &room, &commit) -> Result<bool, Wait<Id>>`**: the Commit STANDS where every
+  row it cites (head, prev, further_prev) is held, every Commit it names stands, it states a head and a tree, and its tree
+  holds no leaf that is not a leaf at its roster head (`members_at` of the Commit): it realises every removal concluded in
+  its head's past (a seat ended, a resignation, a revoked device, a lapsed or withdrawn vouch). **Derive a call key only
+  from a standing branch.** A standing Commit need not be a head. A row that is not a Commit does not stand.
+- **`mls::commit_head(&c, &law, &spec, &who, &room, &commits) -> CommitHead<Id>`**: over the Commit ids you name, the standing
+  Commits that no standing Commit names in `prev` or `further_prev`: `Empty` (none stands and none waits; the first epoch is
+  the head), `One(id)`, `Fork(set)` (two Commits on one predecessor are both branches until a later Commit names both),
+  `Waits(id)` (the least missing id: none stands and at least one waits). **A Commit with an unheld name (head, prev,
+  further_prev or a cite) does not stand and is no candidate** (RULE.md: "simply does not stand until that arrives"; no
+  refusal is named), so a stranger's Commit naming a row nobody holds cannot freeze the head: a standing branch beside it
+  is still `One`. No instant, arrival order or digest picks a branch. A deciding
+  Commit that does not stand decides nothing: the fork stays open.
+- **`mls::commit_delta(&c, &law, &spec, &who, &room, &commit) -> Result<Delta, Wait<Id>>`**: `delta` from the Commit it extends
+  (`prev`; none is the empty group) to the Commit; a Commit that does not stand has one too; `Wait` on that Commit's own unheld names. A node holding a key under the
+  epoch of the earlier Commit refuses it while `removes` is not empty.
+- **`mls::key_package_spent_by(&c, &law, &spec, &who, &room, &commits, &package) -> BTreeSet<Id>`** and
+  `key_package_spent(..) -> bool`: a KeyPackage is spent by each standing Commit among `commits` that cites it
+  (consume-once); a fork whose branches cite one KeyPackage names both. A Commit not held, or waiting on a name (a cited
+  KeyPackage not held included), does not spend.
+- **Judgement calls** (RULE.md leaves them open): the tree is presented by the caller (`commit_leaves`) and the removals owed are
+  read as the leaves in it that are no leaf at the head, where the model inherits trees along `prev` and removes; the order
+  of roster heads along a branch is not checked (the model does not either); RULE.md's "a Commit that arrives before what it
+  names does not stand until it arrives" is read as written: the Commit is no candidate, and `Waits` is returned only when
+  nothing stands (a first reading, `Waits` over any unheld name, would let one stranger's Commit freeze a room's head).
+### Location proofs and geographic admission (Server 0.6.0, persist K37 to K40; `location`, 0.6.11)
+
+A geographic community admits a member only on a location proof (CC 3.3.3, family `location_proof:v1`: placement
+subject-only, rule 1 only, descends `row`; CC 3.2, CC 0.8.2). The crate reads the proof's `cell`, the 64-bit H3 index you
+verified and decoded; it reads no coordinate, no clock, no hash. Every instant is yours.
+
+- **Present the rows** by `location::LocationRow` (beside `Row`; every default fails closed): `is_location_proof`,
+  `proof_subject` (the member it locates), `proof_cell` (`u64`), `proof_from` (the instant the proof states for itself,
+  if any), `proof_until` (`valid_until`, required: none is not in force), `proof_withdraws` (on a `withdraws`: the proof it
+  names), and on a roster version `version_instant` (its `asserted_at`) and `version_cites` (`refs.also.cites`). A
+  geographic community's record presents its constraint cell by `location::GeographicRoom::geographic_cell` (default
+  none: not geographic).
+- **`location::h3::contains(constraint, cell) -> Option<bool>`** (K38): the crate computes H3 containment. The constraint
+  contains the cell iff its resolution is not finer and the cell's parent at that resolution is the constraint.
+  `None` refuses an index that is no cell (mode other than 1, bit 63 or bits 56-58 set, base cell past 121, a used digit
+  of 7, an unused digit that is not 7); a refused index is contained in nothing. `h3::resolution(h) -> Option<u8>` and
+  `h3::parent(h, res) -> Option<u64>` are the pieces. The pentagon rule (no digit 1 after a pentagon base cell's leading
+  zeros) is not read.
+- **`location::in_force(&c, &same_author, &proof, &at) -> Result<bool, Wait<Id>>`** (K37): in force iff it states a
+  `valid_until` with `at < valid_until` (half-open), `at` is not before its own stated instant, and no admitted
+  `withdraws` of it is among the concluded rows. The withdrawal is `withdraws::admits` (rule 1 only: the proof names no
+  subject, so its subject withdraws nothing; `same_author(proof_signer, withdrawal_signer)` is your reading of the
+  attester's keys). `Err(Wait(proof))` where it is not held.
+- **`location::admits_member(&c, &same_author, &version, constraint_cell, &new_members) -> Result<bool, Wait<Id>>`**
+  (K39, **as shipped a pure check you apply, not an arm of the seat lane**: the seat lane reads no community constraint
+  cell). Apply it to a `group:roster` version of a `geographic` community that the seat lane has concluded, with the
+  members it adds (its roster less its heads', as the seat lane reads them). It admits only if each new member has a
+  proof cited under `refs.also.cites` and EVERY cited proof naming the member is in force at the version's own
+  `asserted_at` (a version stating none admits nothing) and contained in the constraint cell. A member with one good
+  proof and one bad one cited is not admitted. Uncited or uncontained is `Ok(false)`: treat the version as concluding
+  nothing. A cited proof not held is `Err(Wait(least id))`. Only withdrawals in the version's own causal past are read,
+  so a version must name the withdrawal it relies on to be affected by it.
+- **`location::rooms_containing(records, cell) -> BTreeSet<Id>`** (K40): the ids of the geographic community records
+  whose constraint cell contains `cell`; a record with no constraint cell, or one that is no cell, is in no room.
+- **What persist gathers**: the concluded proof rows and `withdraws` of them for the members in question, the version and
+  its cited proofs, and the community's record for its constraint cell.
+
+### Moderation readings: a report's state, held for a viewer, the members' lift (Server #911, #914; `moderation`, 0.6.11)
+
+Read from CC 4.5.13 and CC 4.5.5 at `v1.0-rc23-pre12` (family `view_consent:{class}` is new there). Inputs only: no clock, no
+hash, no crypto; every instant is yours. Each function takes what another lane of the crate already concludes and adds the one
+reading CC 4.5.13 states over it. `models/causal_kernel/moderation.py` is the reference (`check_moderation.py`, fixture
+`moderation.json`).
+
+- **`moderation::report_state(&window_spec, &Readings, now) -> ReportState::{Open, Keep, Gated, Removed, TakenDown}`** (#914).
+  A `content_class:reported` row raised in the room opens a 48 h window ("The proposal opens a 48-hour participation
+  window"); `window_spec` is the `moderation_action` table (`window::spec_from_policy`), of which only `secs` is read. You
+  present `Readings`: `opened` (the instant your node's window opened; `None` for a report filed privately with the duty
+  holder, which "opens no window" and changes no state), `keep` (a moderator's approve-to-keep is held:
+  `seat::act_in_force`), `withhold` (a moderator's withhold stands: `act_in_force`, which already drops a lifted act),
+  `lifted` (`LiftStanding::Lifted` of a withhold or of a takedown inside its window), `taken_down`
+  (`withdraws::taken_down` is not empty: a duty holder's notice under a legal basis, "executed without a window"), and `vote`
+  (`Vote::read` over two outcomes of the window lane, below). The order: `TakenDown`; `Gated` for a withhold or a lift
+  ("An item restored by a lift returns consent-gated ... and is never restored to plain view"); `Open` with no window;
+  `Keep` for an approve-to-keep or a carried vote-to-keep; `Gated` for a carried vote against ("auto-hidden behind an active
+  interstitial, and that vote never deletes it": no tombstone, and nothing later reverses it); `Removed` once the window has
+  closed (`now - opened >= secs`, half-open) with none of these ("report undefended ... each node reads the removal from the
+  closed window; content does not survive"; the tombstone names the proposal, the `content_class:reported` row); else `Open`.
+  **The vote**: run `window::outcome_bound` over the proposal twice, with the `moderation_action` table and with its two
+  ballot words swapped (`ballot:moderation_action` `against` as the value); `Vote::read(&keep, &against)` is `For` when only
+  the first landed (`landed`), `Against` when only the second did, `None` otherwise. The window lane's strict majority of the
+  voted with its floor of two voices is read there, not here.
+- **`moderation::held_for(&c, &same_author, state, &viewer, &item, class) -> Viewer::{Shown, Held, ShownByChoice}`** (#911).
+  Present rows by `ModerationRow` (beside `Row`; every default fails closed): `is_view_consent`, `view_class` (the `{class}`,
+  the flag it answers: `reported`), `view_sub`, `view_cites` (`refs.also.cites`), `view_placed` (your `audience` reading: it
+  is placed where the item is placed), `view_withdraws` (on a `withdraws`: the row it names). `Gated` is `Held` unless the
+  viewer's own live view-consent naming the item is held (`ShownByChoice`): signer **and** `sub` both the viewer, the class,
+  the item among its cites, placed, and not ended by an admitted `withdraws` of its signer (`withdraws::admits`, rule 1;
+  `same_author` is your reading of the signer's keys). "Gates only that viewer's own reading and is no input to any fold": it
+  enters no count, and another person's consent never counts. `Open` and `Keep` are `Shown`; `Removed` and `TakenDown` are
+  `Held` whatever the consent (nothing is left to show). `moderation::consented` is the same reading as a bool.
+- **`moderation::lift_standing(&members, &author, &objections, act_held, &window_spec, fresh, now) -> LiftStanding::{Stands { open },
+  Lifted}`** and **`moderation::objections_missing(...) -> Missing { needed, unheard }`**: the members' check on a duty holder's
+  lone act (`moderation_overturn`). `members` are the persons seated at the head the act names (`seat::members_at` less
+  the agents), `author` the act's author (apart: no voice and not counted over), `objections` the `objection:raised` rows
+  naming the act, each as `Objection { by, signed, first_held }` (its signed instant and the instant your node first held
+  it), `act_held` the instant your node first held the act (the window opens there: "the clock of a window ... nodes may
+  differ while it is open"), `window_spec` the `moderation_overturn` table, `fresh` the freshness window `W` (CC 2.6.7). An
+  objection counts only if its signer is a member other than the author, it was first held within `W` of its signed
+  instant, and before `act_held + secs`. The count is `seat::group_count` under `Policy::Lift` (more than a half of the
+  members, the author apart, never fewer than two voices), never a second count; `Lifted` stays lifted. `needed` is
+  `voices_needed(members less author)` less the voices counted (`0` once lifted); `unheard` the members with no counted
+  objection while the window is open (a stale or late objection leaves its signer unheard), none after it closed; where
+  `needed` exceeds `unheard.len()` no lift is possible ("Where the author is one of two members no lift is possible").
+- **What the lift does not reach**: an immediate-removal basis and a ruling on a privately filed report are not objectable
+  (CC 4.5.13); the caller does not present them.
+- **What persist gathers**: the proposal, its ballots and the moderator acts for the window lane and the seat lane; the
+  takedown notices of the item; the objections with the instants your node first held them; the viewer's view-consents and
+  withdrawals of them.
+
 ### Erasure, the kept table, revoke-all, an in-room owner binding (persist, 0.6.10)
 
 - **Revoke-all is a value, not a missing one** (`KeyEndRow::revocation()` now returns `Option<(&Key, Option<T>)>`).

@@ -431,6 +431,9 @@ fn decide<R: AudienceRow>(
             rid(&w.0);
             return Route::Park(w);
         }
+        // a row that states no scope waits on a genesis bundle Valid under the anchor (CC 2.6.1.11): no row to name, so it
+        // parks on its own id; the store asks again when such a bundle is held
+        Placed::WaitBundle => return Route::Park(Wait(row.id().clone())),
     };
     let owner_of = |k: &R::Key| {
         rkey(k);

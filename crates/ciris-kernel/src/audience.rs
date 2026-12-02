@@ -28,6 +28,13 @@
 //!   bundle of the lineage cites, the one in force or a superseded one, marked by its caller
 //!   ([`AudienceRow::cited_by_bundle`]), is placed at the commons ahead of its family's cell; a family no pattern
 //!   matches is still refused. Which bundles are held is the caller's.
+//! * **A row that states no placement** (0.6.11; CC 2.6.1.11: "A row the first bundle of a lineage names MAY state no
+//!   `cohort_scope` ... A bundle Valid under the reader's anchor places such a row at `federation`, and a bundle merely
+//!   held places nothing"). [`AudienceRow::stated_scope`] answers `None` for such a row (default `Some(scope())`: nothing
+//!   moves for an implementer that does not present it), and [`placement_of`] reads it over [`AudienceRow::genesis`]: an
+//!   accord invocation or lifecycle row at `federation` FIRST (never waiting, never refused); a key record or seat binding
+//!   at `federation` where a [`Genesis::Valid`] bundle names it, else [`Placed::WaitBundle`]; any other row
+//!   [`Refusal::PlacementUnstated`]. A placement VALUE is no door refusal: a row that states one is placed by it.
 //! * **An identity occurrence** (0.5.4; CC 5.4.6: "An identity occurrence is placed at the cohorts its owner's
 //!   bindings are placed at"). [`place_occurrence`] gives a SET of cohorts from the live owner-binding rows the
 //!   caller passes ([`OccurrenceOwner`]), each placed by [`place`]; a known-unowned node's is the commons, and an
@@ -244,6 +251,9 @@ pub enum Refusal {
     ScopeUnknown,
     /// The family's cell does not take this placement.
     PlacementNotAllowed,
+    /// The row states no cohort scope, and its family is none a genesis bundle may name unplaced (CC 2.6.1.11):
+    /// Invalid, never waiting ([`placement_of`]).
+    PlacementUnstated,
     /// A targeted row names a key off the room's roster (CC 5.2).
     NamedOutsideAudience,
     /// A targeted row names no room.
@@ -271,6 +281,7 @@ impl Refusal {
             Refusal::FamilyUnknown => "family_unknown",
             Refusal::ScopeUnknown => "scope_unknown",
             Refusal::PlacementNotAllowed => "placement_not_allowed",
+            Refusal::PlacementUnstated => "placement_unstated",
             Refusal::NamedOutsideAudience => "named_outside_audience",
             Refusal::NoRoom => "no_room",
             Refusal::FamilyAmbiguous => "family_ambiguous",
@@ -297,6 +308,9 @@ pub enum Placed<I, K> {
     /// ([`Joins::at_head`]'s `Err`). Never a verdict: no refusal, and no audience, is concluded from a row not held;
     /// hold the row and ask again when the named row arrives.
     Wait(Wait<I>),
+    /// The row states no cohort scope, and no bundle Valid under the reader's anchor names it yet ([`placement_of`],
+    /// [`Needs::GenesisBundle`]): no refusal and no end, and no row to name. Ask again when such a bundle is held.
+    WaitBundle,
 }
 
 /// What a later member receives of the rows before its join (CC 2.1, CC 4.4.3.16).
@@ -353,8 +367,20 @@ pub trait AudienceRow {
     fn id(&self) -> &Self::Id;
     /// The row's family name.
     fn family(&self) -> &str;
-    /// The cohort scope the row states, or `addressed`.
+    /// The cohort scope the row states, or `addressed`. Where the row states none ([`AudienceRow::stated_scope`]
+    /// answers `None`) this is not read: [`placement_of`] reads the row.
     fn scope(&self) -> &str;
+    /// The cohort scope the row states, `None` where it states none (0.6.11; CC 2.6.1.11: a row a genesis bundle names
+    /// MAY state none; an accord invocation and an accord lifecycle row state none). Default: `Some(self.scope())`, so
+    /// an implementer that does not present absence keeps every answer.
+    fn stated_scope(&self) -> Option<&str> {
+        Some(self.scope())
+    }
+    /// What the reader holds of the genesis bundles that name this row ([`Genesis`]), read by [`place`] only for a row
+    /// that [`AudienceRow::stated_scope`] says states none. Default [`Genesis::Absent`].
+    fn genesis(&self) -> Genesis {
+        Genesis::Absent
+    }
     /// The room or family a targeted row is in.
     fn room(&self) -> Option<&Self::Id>;
     /// The key that signed it.
@@ -443,6 +469,76 @@ pub trait AudienceRow {
 /// [`AudienceRow::cited_by_bundle`].
 pub fn bundle_placed<I, K>() -> Placed<I, K> {
     Placed::Placed(Placement::Commons, Audience::Everyone)
+}
+
+/// What a reader holds of the genesis bundles that name a row (CC 2.6.1.11).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Genesis {
+    /// A bundle Valid under the reader's anchor names the row: it places the row at `federation`.
+    Valid,
+    /// A bundle is held that names the row and none is Valid under the anchor: "a bundle merely held places nothing".
+    Held,
+    /// No held bundle names the row.
+    Absent,
+}
+
+/// What an unplaced row waits for.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Needs {
+    /// A genesis bundle Valid under the reader's anchor that names the row.
+    GenesisBundle,
+}
+
+/// Where a row's placement is read from ([`placement_of`]).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Reading<'a> {
+    /// The scope the row is read at: the one it states, or `federation` (an accord row, or a row a Valid bundle names).
+    At(&'a str),
+    /// The row waits: no end, no refusal, until what it needs is held.
+    Wait(Needs),
+    /// The row is Invalid: it states no scope and may state none.
+    Invalid,
+}
+
+/// The families that may state no `cohort_scope` where a genesis bundle names them: a key record, and a seat's binding
+/// (an `identity:occurrence`). CC 2.6.1.11: "A key record or seat binding that states no `cohort_scope` waits on a Valid
+/// bundle that names it; a row of any other family that states none is Invalid." `holders`, `serve_nodes` and
+/// `transparency_services` are disjoint, so a bundle places each named row by its family and its author alone.
+pub const BUNDLE_NAMED_FAMILIES: &[&str] = &["key:record", "identity:occurrence"];
+
+/// An accord invocation (`accord:invoke:*`) or an accord lifecycle row (`accord:lifecycle`, `accord:lifecycle:*`):
+/// closed payloads that state no `cohort_scope` (CC 2.6.1.11), read at `federation`.
+pub fn is_accord_row(family: &str) -> bool {
+    family == "accord:lifecycle" || family.starts_with("accord:invoke:") || family.starts_with("accord:lifecycle:")
+}
+
+/// Where a row's placement is read from, for a row that states a scope or none (0.6.11; CC 2.6.1.11, "What a bundle
+/// carries and names"; the checked model `formal/root_placement/RootPlacement.tla`, `models/causal_kernel/root_placement.py`).
+/// In this order:
+/// 1. an accord invocation or accord lifecycle row is read at `federation` (the pre-signed halts never wait on a
+///    bundle and are never refused for their placement);
+/// 2. a row that states a scope is read at it: a placement value is no door refusal here (the one door rule is
+///    `cohort_scope` present and paired with its group id, CC 2.1), so nothing in this reading refuses one;
+/// 3. a row of [`BUNDLE_NAMED_FAMILIES`] stating none is read at `federation` where [`Genesis::Valid`], and otherwise
+///    waits ([`Needs::GenesisBundle`]): no end and no refusal, a bundle merely held ([`Genesis::Held`]) places nothing;
+/// 4. any other row stating none is Invalid (a bundle that names one concludes nothing, so no Valid bundle places it).
+///
+/// Which bundle is Valid under which anchor, and that it is the first of its lineage or names the row again, is the
+/// trust root's (`genesis`'s input), never read here.
+pub fn placement_of<R: AudienceRow>(r: &R, genesis: Genesis) -> Reading<'_> {
+    if is_accord_row(r.family()) {
+        return Reading::At("federation");
+    }
+    if let Some(s) = r.stated_scope() {
+        return Reading::At(s);
+    }
+    if !BUNDLE_NAMED_FAMILIES.contains(&r.family()) {
+        return Reading::Invalid;
+    }
+    match genesis {
+        Genesis::Valid => Reading::At("federation"),
+        Genesis::Held | Genesis::Absent => Reading::Wait(Needs::GenesisBundle),
+    }
 }
 
 // the number of literal segments by which `pattern` matches `name`
@@ -570,10 +666,20 @@ pub fn place_in<R: AudienceRow>(
         Some(KeyRoom::Room(id)) => (Placement::TargetedRoom, Some(id)),
         Some(KeyRoom::RecordNotHeld) => return Placed::Refused(Refusal::FollowsNotHeld),
         Some(KeyRoom::TwoRooms) => return Placed::Refused(Refusal::FollowsAmbiguous),
-        None => match Placement::of_scope(r.scope()) {
-            Some(p) => (p, r.room()),
-            None => return Placed::Refused(Refusal::ScopeUnknown),
-        },
+        // a row that states no scope is read by `placement_of` (an accord row, a row a Valid bundle names, or none);
+        // a row that states one is placed by it as before, whatever its value
+        None => {
+            let reading =
+                if r.stated_scope().is_some() { Reading::At(r.scope()) } else { placement_of(r, r.genesis()) };
+            match reading {
+                Reading::At(s) => match Placement::of_scope(s) {
+                    Some(p) => (p, r.room()),
+                    None => return Placed::Refused(Refusal::ScopeUnknown),
+                },
+                Reading::Wait(_) => return Placed::WaitBundle,
+                Reading::Invalid => return Placed::Refused(Refusal::PlacementUnstated),
+            }
+        }
     };
     let allowed = match cell {
         FamilyPlacement::Undecided => return Placed::Undecided(fam),
@@ -736,6 +842,10 @@ pub fn follow<I: Clone, K: Ord + Clone>(
     if let Placed::Wait(w) = f {
         return Placed::Wait(w.clone());
     }
+    // a followed row that waits on a genesis bundle: so does this one
+    if matches!(f, Placed::WaitBundle) {
+        return Placed::WaitBundle;
+    }
     let Placed::Placed(fp, fa) = f else { return Placed::Refused(Refusal::FollowsUnplaced) };
     match rule {
         Follows::Same if p != fp => Placed::Refused(Refusal::FollowsMismatch),
@@ -775,6 +885,9 @@ pub enum FollowsRef {
     /// `refs.also.cites` ([`AudienceRow::cites`]): exactly one cited row of the given families (a duty's permission,
     /// [`PERMISSION_FAMILIES`]); cited rows of other families are not read.
     Cites(&'static [&'static str]),
+    /// `refs.also.cites`: exactly one cited row of a family that is no permission ([`PERMISSION_FAMILIES`]): the item
+    /// a viewer's `view_consent:{class}` names.
+    CitesItem,
 }
 
 /// Each `follows` family's reference: the role the family already uses for the row it follows, where one exists,
@@ -783,6 +896,9 @@ pub const FOLLOWS_REF: &[(&str, FollowsRef)] = &[
     ("custody:{kind}", FollowsRef::Evidence),
     ("stream:head", FollowsRef::Stream),
     ("duty:{kind}", FollowsRef::Cites(PERMISSION_FAMILIES)),
+    // a viewer's view consent (CC 4.5.13, v1.0-rc23-pre12) is "placed where the item is placed", the item under
+    // `refs.also.cites`: exactly one cited row that is no permission
+    ("view_consent:{class}", FollowsRef::CitesItem),
 ];
 
 /// An owner binding (CC 3.2), by [`crate::seat::owner_binding`], the one recogniser: its family alone (the
@@ -948,9 +1064,13 @@ pub fn followed_of<'r, R: AudienceRow>(r: &'r R, by: &BTreeMap<&R::Id, &R>) -> R
     match role {
         Some(FollowsRef::Evidence) => r.evidence().ok_or(Refusal::FollowsNotNamed),
         Some(FollowsRef::Stream) => r.stream().ok_or(Refusal::FollowsNotNamed),
-        Some(FollowsRef::Cites(of)) => {
-            let right =
-                |c: &&R::Id| by.get(*c).is_some_and(|x| family_of(x.family()).is_some_and(|f| of.contains(&f.0)));
+        Some(FollowsRef::Cites(_)) | Some(FollowsRef::CitesItem) => {
+            let right = |c: &&R::Id| {
+                by.get(*c).is_some_and(|x| match role {
+                    Some(FollowsRef::Cites(of)) => family_of(x.family()).is_some_and(|f| of.contains(&f.0)),
+                    _ => !family_of(x.family()).is_some_and(|f| PERMISSION_FAMILIES.contains(&f.0)),
+                })
+            };
             let mut hits = r.cites().iter().filter(right);
             match (hits.next(), hits.next()) {
                 (Some(one), None) => Ok(one),

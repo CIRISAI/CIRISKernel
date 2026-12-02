@@ -19,6 +19,7 @@ Sources (all under models/):
               line, holders, tips and window outcomes; with the cases of check_delegation.py and
               check_agent_removal.py and check_readmit.py
     purge     causal_kernel/purge.py: every replay check_purge.py runs, under both readings
+    retain    causal_kernel/check_retain.py: what a store may drop beneath its own checkpoint (K29)
     key_end   causal_kernel/check_key_end.py: every generated world at every instant
     conferral_end causal_kernel/conferral_end.py: the case table of the end of a conferral (CC 2.4.1.1, CC 4.5.5),
               with every act's `counted`, `in_force` and deciding `rule`. tests/conferral_end.rs replays it
@@ -41,9 +42,16 @@ Sources (all under models/):
               withdraws::admits. tests/claims.rs replays it through derived::claims_withdrawn.
     config    causal_kernel/check_config.py: a config key is a slot (CC 2.7.7): one value, contested or none; rule 5 by the removal
               test. tests/config.rs replays it through config::config_value.
+    location  causal_kernel/check_location.py: location proofs and geographic admission (CC 3.3.3, CC 3.2): H3 containment, a
+              proof in force, a roster version's admission by its members' cited proofs, the rooms containing a cell.
+              tests/location.rs replays it through location::h3, in_force, admits_member and rooms_containing.
     mls       causal_kernel/check_mls.py: the leaves of a room's MLS group (CC 5.1, CC 5.4.4): the leaves at a roster head, the live
               vouches of a device, the delta between two heads. tests/mls.rs replays it through mls::members_at,
               mls::leaf_vouch_live and mls::delta.
+    mls_commit causal_kernel/check_commit.py: the MLS Commit readings (kernel 0.6.11), read from the Constitution's
+              formal/mls_commit model: the heads of a group's Commits (one, a fork, none, a wait), whether a Commit stands, the
+              delta a Commit makes, whether a KeyPackage is spent. tests/mls_commit.rs replays it through mls::commit_head,
+              mls::branch_standing, mls::commit_delta and mls::key_package_spent_by.
     consent_state causal_kernel/check_consent_state.py: a party's stance toward a target, the per-party boundary fold (CC 3.3.1): granted,
               revoked, none, ended. tests/consent_state.rs replays it through consent_state::stance_fold.
     signers   causal_kernel/check_signers.py: who may sign a row of a family (CC 3.1, the signer_rule column). tests/signers.rs
@@ -60,6 +68,9 @@ Sources (all under models/):
               bound at the least (kernel 0.6.10). tests/revoke_all.rs replays it through key_end.
     kept      causal_kernel/check_kept.py: the family model's kept cell (subject_may_withdraw) and the signer's kept copy (kernel
               0.6.10). tests/kept.rs replays it through withdraws::kept, read_cell and keeps_copy.
+    moderation causal_kernel/check_moderation.py: moderation readings (CC 4.5.13, CC 4.5.5): a report's state at an instant, what
+              a viewer is shown (view consent), the members' lift (standing, objections missing). tests/moderation.rs replays
+              it through moderation::{report_state, held_for, lift_standing, objections_missing} (kernel 0.6.11).
     erasure   causal_kernel/check_erasure.py: may a row be erased: the family model's erasure route, a withdrawal, a takedown
               (bytes only), a steward purge, the legal-hold freeze (kernel 0.6.10). tests/erasure.rs replays it through
               erasure::may_erase; a steward purge's count is root.json's `purge`, replayed by tests/root.rs.
@@ -775,6 +786,12 @@ def purge_cases():
     return out
 
 
+# ---- retain: what a store may drop beneath its own checkpoint (K29, check_retain.py) -------------------------------
+def retain_cases():
+    import check_retain as RT
+    return [dict(c, rows=[row_enc(r) for r in c["rows"]]) for c in RT.fixture()]
+
+
 # ---- the key view: the end rule at the voices step (check_key_view.py) -------------------------------------------------
 def key_view_cases():
     import check_key_view as KV
@@ -1039,6 +1056,13 @@ def audience_cases():
     return fx
 
 
+def root_placement_cases():
+    """check_root_placement.py's fixture: `audience::placement_of` over every case of the rule and over the rows of
+    RootPlacement's worlds (each row's genesis input and answer), and `audience::place` over a row stating none."""
+    import check_root_placement as RPC
+    return RPC.fixture()
+
+
 def acts_cases():
     """check_acts.py: the act each counted row is (seat.act_of) and the policy rows each act may take (seat.policy_for),
     with the acts table and the kinds table they read."""
@@ -1233,6 +1257,30 @@ def mls_cases():
     return out
 
 
+def mls_commit_cases():
+    """check_commit.py's cases (kernel 0.6.11): the heads of a group's Commits, whether a Commit stands, its delta, a
+    KeyPackage spent."""
+    import check_commit as MCC
+    assert not MCC.problems()
+    out = MCC.fixture(with_refs)
+    out["law"] = key_person_cases()["law"]
+    return out
+
+
+def location_cases():
+    """check_location.py's cases (CC 3.3.3, CC 3.2): H3 containment, a proof in force, geographic admission, the rooms."""
+    import check_location as LC
+    assert not LC.problems()
+    return LC.fixture(with_refs)
+
+
+def moderation_cases():
+    """check_moderation.py's cases (CC 4.5.13, CC 4.5.5): a report's state, held for a viewer, the members' lift."""
+    import check_moderation as MDC
+    assert not MDC.problems()
+    return MDC.fixture(with_refs)
+
+
 def main():
     out = {}
     dump("lib.json", lib_cases(), out)
@@ -1246,6 +1294,7 @@ def main():
         return 1
     dump("seat.json", seat, out)
     dump("purge.json", purge_cases(), out)
+    dump("retain.json", retain_cases(), out)
     import seat as _ST
     with _ST.binding(False):   # the roster instances are not bound to acts (Spec.bound): this law carries no acts table
         dump("tables.json", table_cases(), out)
@@ -1254,6 +1303,11 @@ def main():
     dump("key_person.json", key_person_cases(), out)
     dump("owner_lane.json", owner_lane_cases(), out)
     dump("mls.json", mls_cases(), out)
+    dump("mls_commit.json", mls_commit_cases(), out)
+
+
+    dump("location.json", location_cases(), out)
+    dump("moderation.json", moderation_cases(), out)
     dump("key_end_counts.json", key_view_cases(), out)
     dump("election_close.json", election_close_cases(), out)
     dump("acts.json", acts_cases(), out)
@@ -1264,6 +1318,7 @@ def main():
     dump("../vectors/policy_dump.json", PS.dump(), out)
     dump("resignation.json", resignation_cases(), out)
     dump("audience.json", audience_cases(), out)
+    dump("root_placement.json", root_placement_cases(), out)
     import conferral_end as CE
     dump("conferral_end.json", CE.fixture(), out)
     out["conferral_end.tsv"] = CE.table()          # the same cases as a plain table, for the Constitution

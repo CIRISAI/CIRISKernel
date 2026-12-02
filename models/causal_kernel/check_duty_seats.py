@@ -514,6 +514,43 @@ CASES += [
      [_LG, _CB, _CC], [("B", "moderate", T), ("C", "moderate", T)], None),
 ]
 PLANTS += ("lone_regrowth_unread", "counted_recount_unread", "growth_any_body")
+# the ruling of 2026-12-01 (CC 2.7.7, 2.7.8): one body's concurrent COUNTED changes by the same deciding voices at the
+# same head are one batch, each read at the head it names (MUTATION counted_batch_unread: re-counted against each other,
+# n even none stand, n odd all stand). A's self roster, founded by A alone, with n adds each signed by A and cosigned by
+# the device it adds.
+_SG = ST.offer("g", "A", ("A",), "self", "@", "self")
+def _sadd(i, k, head=("g",), co=()):
+    return ST.offer(i, "A", k, "self", OBJ, "group", tuple(head), head=tuple(head), policy="self_roster_add",
+                    counted="self", cosigners=tuple(co) + (k,))
+for _n in (1, 2, 3, 4):
+    CASES += [
+        ("A's %d concurrent adds of the same device D to its self roster are one batch: D stands" % _n,
+         [_SG] + [_sadd("o%d" % i, "D") for i in range(_n)], [("A", "self", T), ("D", "self", T)], None),
+        ("A's %d concurrent adds of distinct devices to its self roster are one batch: all stand" % _n,
+         [_SG] + [_sadd("o%d" % i, "D%d" % i) for i in range(_n)],
+         [("A", "self", T)] + [("D%d" % i, "self", T) for i in range(_n)], None),
+    ]
+# the same voices at a DIFFERENT head: not a batch (an add at A's later head is the change; the row from behind is
+# re-counted against it, r97 B6); the answers are the ones read before the ruling, whichever reading is in force
+_SD1 = _sadd("o1", "D1")
+_SD2 = _sadd("o2", "D2", head=("o1",), co=("D1",))     # at A's later head, with D1 (now seated) signing
+CASES += [
+    ("a row at a later head is no batch with one at g: D1 at g, D2 at o1 (a later head of A's, D1 signing): each read at "
+     "its own head, all stand (as before the ruling)",
+     [_SG, _SD1, _SD2], [("A", "self", T), ("D1", "self", T), ("D2", "self", T)], None),
+]
+# different voice sets at one head (the r95 shape): re-counted against each other, unchanged by the ruling. A, B and C
+# hold moderate; {A,B} seat D and {B,C} seat E, both from g: neither stands (the answer for two siblings; three siblings
+# by pairs all stand, four none: the alternation the ruling leaves for different voice sets, reported to the CC)
+_G6 = ST.found("g", "A", ("A", "B", "C", "D", "E"), {"moderate": ("A", "B", "C")}, cosigners=("B", "C", "D", "E"))
+def _vc(i, k, voices):
+    return ST.offer(i, voices[0], k, "moderate", OBJ, "group", ("g",), head=("g",), cosigners=tuple(voices[1:]) + (k,),
+                    counted="duty", policy="duty_confer")
+CASES += [
+    ("different voice sets at one head are not a batch: {A,B} seating D and {B,C} seating E are re-counted (unchanged)",
+     [_G6, _vc("x1", "D", "AB"), _vc("x2", "E", "BC")], [("D", "moderate", F), ("E", "moderate", F)], None),
+]
+PLANTS += ("counted_batch_unread",)
 
 
 @contextlib.contextmanager

@@ -2,12 +2,12 @@
  "_source": {
   "repository": "CIRISConstitution",
   "path": "manifests/family_model.json",
-  "branch": "v1.0-rc23-pre11",
-  "commit": "c43bf0a203cc75d3e4fa558cabe4ef574180b153",
-  "sha256": "73ee34a1b73fdd85e9ee00ace930d1fb355b00c8bc80c1710204c0db3edb01f6",
-  "families": 189,
+  "branch": "v1.0-rc23-pre12",
+  "commit": "8bf8e0d98156bb157e80cc65fa1bc1e3ecbc95a6",
+  "sha256": "cc147cd284d08cf82dc933ad2f4e8b2f6f972ca610a0db3b6d4aada5bc7db94f",
+  "families": 193,
   "on_the_default": 143,
-  "pinned_by_the_table": 46,
+  "pinned_by_the_table": 50,
   "undecided": 0,
   "provisional": false
  },
@@ -759,7 +759,8 @@
    "follows": null,
    "follows_text": null,
    "blind": [
-    "body.note"
+    "body.note",
+    "body.sealed"
    ],
    "signer": {
     "who": [
@@ -1012,7 +1013,8 @@
    "follows": null,
    "follows_text": null,
    "blind": [
-    "body.note"
+    "body.note",
+    "body.sealed"
    ],
    "signer": {
     "who": [
@@ -1495,7 +1497,10 @@
    "follows": null,
    "follows_text": null,
    "blind": [
-    "body.note"
+    "body.emoji",
+    "body.note",
+    "body.sealed",
+    "body.text"
    ],
    "signer": {
     "who": [
@@ -1557,7 +1562,8 @@
    "follows": null,
    "follows_text": null,
    "blind": [
-    "body.note"
+    "body.note",
+    "body.sealed"
    ],
    "signer": {
     "who": [
@@ -2773,7 +2779,8 @@
    "follows": null,
    "follows_text": null,
    "blind": [
-    "body.note"
+    "body.note",
+    "body.sealed"
    ],
    "signer": {
     "who": [
@@ -3042,7 +3049,9 @@
    "follows": null,
    "follows_text": null,
    "blind": [
-    "body.note"
+    "body.name",
+    "body.note",
+    "body.sealed"
    ],
    "signer": {
     "who": [
@@ -3073,7 +3082,8 @@
    "follows": null,
    "follows_text": null,
    "blind": [
-    "body.note"
+    "body.note",
+    "body.sealed"
    ],
    "signer": {
     "who": [
@@ -3414,7 +3424,8 @@
    "follows": null,
    "follows_text": null,
    "blind": [
-    "body.note"
+    "body.note",
+    "body.sealed"
    ],
    "signer": {
     "who": [
@@ -3799,6 +3810,7 @@
    "follows": null,
    "follows_text": null,
    "blind": [
+    "attestation_evidence",
     "body.note"
    ],
    "signer": {
@@ -3811,7 +3823,10 @@
     "not_subject": false
    },
    "withdraw": true,
-   "erasure": null,
+   "erasure": [
+    "dsar",
+    "purge"
+   ],
    "descends": "row"
   },
   {
@@ -3939,10 +3954,88 @@
    "descends": "bytes_and_words"
   },
   {
+   "family": "mls:commit",
+   "allowed": [
+    "targeted_room"
+   ],
+   "undecided": null,
+   "seat": false,
+   "cited_as": null,
+   "follows": null,
+   "follows_text": null,
+   "blind": [
+    "body.note"
+   ],
+   "signer": {
+    "who": [
+     [
+      "self"
+     ]
+    ],
+    "via": null,
+    "not_subject": false
+   },
+   "withdraw": true,
+   "erasure": null,
+   "descends": "row"
+  },
+  {
+   "family": "mls:key_package",
+   "allowed": [
+    "targeted_room"
+   ],
+   "undecided": null,
+   "seat": false,
+   "cited_as": null,
+   "follows": null,
+   "follows_text": null,
+   "blind": [
+    "body.note"
+   ],
+   "signer": {
+    "who": [
+     [
+      "self"
+     ]
+    ],
+    "via": null,
+    "not_subject": false
+   },
+   "withdraw": true,
+   "erasure": null,
+   "descends": "row"
+  },
+  {
    "family": "mls:leaf_vouch",
    "allowed": [
     "self_collective",
     "targeted_room"
+   ],
+   "undecided": null,
+   "seat": false,
+   "cited_as": null,
+   "follows": null,
+   "follows_text": null,
+   "blind": [
+    "body.note"
+   ],
+   "signer": {
+    "who": [
+     [
+      "self"
+     ]
+    ],
+    "via": null,
+    "not_subject": false
+   },
+   "withdraw": true,
+   "erasure": null,
+   "descends": "row"
+  },
+  {
+   "family": "mls:welcome",
+   "allowed": [
+    "addressed"
    ],
    "undecided": null,
    "seat": false,
@@ -3979,7 +4072,8 @@
    "follows": null,
    "follows_text": null,
    "blind": [
-    "body.note"
+    "body.note",
+    "body.sealed"
    ],
    "signer": {
     "who": [
@@ -4119,7 +4213,8 @@
    "follows": null,
    "follows_text": null,
    "blind": [
-    "body.note"
+    "body.note",
+    "body.sealed"
    ],
    "signer": {
     "who": [
@@ -5515,7 +5610,8 @@
    "follows": null,
    "follows_text": null,
    "blind": [
-    "body.note"
+    "body.note",
+    "body.sealed"
    ],
    "signer": {
     "who": [
@@ -5531,6 +5627,35 @@
     "purge"
    ],
    "descends": "bytes_and_words"
+  },
+  {
+   "family": "view_consent:{class}",
+   "allowed": [
+    "self_collective",
+    "targeted_family",
+    "targeted_room",
+    "commons"
+   ],
+   "undecided": null,
+   "seat": false,
+   "cited_as": null,
+   "follows": "same",
+   "follows_text": "the item's scope",
+   "blind": [
+    "body.note"
+   ],
+   "signer": {
+    "who": [
+     [
+      "self"
+     ]
+    ],
+    "via": null,
+    "not_subject": false
+   },
+   "withdraw": true,
+   "erasure": null,
+   "descends": "row"
   },
   {
    "family": "vote:{contribution_id}",

@@ -1,0 +1,232 @@
+"""
+moderation.py: moderation readings (CC 4.5.13, CC 4.5.5; Server #911 and #914): what a reported item is at an instant,
+whether it is shown to one viewer, and the members' lift of a duty holder's act. The Rust twin is `moderation`
+(`report_state`, `held_for`, `lift_standing`, `objections_missing`).
+
+Inputs only: no clock (every instant is the caller's), no hash, no crypto. The readings take what the other lanes already
+conclude (the window lane's outcome, seat.act_in_force, withdraws.taken_down, the members at a head) and add the one reading
+CC 4.5.13 states over them.
+
+report_state(secs, r, now)   r: opened (the window's opening instant, None for a report filed privately: no window), keep (a
+                  moderator's approve-to-keep is held), withhold (a moderator's withhold stands), lifted (the members' lift
+                  undid a withhold or a takedown inside its window), taken_down (a duty holder's takedown notice under a
+                  legal basis stands), vote ("none" | "for" | "against"). In this order:
+                    taken_down                      "taken_down"  ("a takedown ... executed without a window")
+                    withhold or lifted              "gated"       ("An item restored by a lift returns consent-gated ... never
+                                                                   restored to plain view"; a withhold is immediate)
+                    no window (private report)      "open"        ("opens no window")
+                    keep, or the vote to keep       "keep"        ("a moderator's unilateral approve-to-keep", "a vote-to-keep")
+                    the vote against                "gated"       ("auto-hidden behind an active interstitial, and that vote
+                                                                   never deletes it": no tombstone, no later count reverses it)
+                    window closed, none of these    "removed"     ("report undefended ... content does not survive")
+                    otherwise                       "open"
+                  The window closes at opened + secs (half-open: now - opened >= secs, the window lane's reading).
+read_vote(keep, against)     the vote from two window outcomes ("landed", "refused", "open", "contested"): the count with the
+                  ballot word `for` landed and the same ballots with the words swapped; one side landed only.
+held_for(S, state, viewer, item, flag)   "shown" | "held" | "shown_by_choice". `view_consent` rows (dicts): {kind:
+                  "view_consent", signer, sub, flag, cites: [item ids], placed: bool}; `view_withdraw` {signer, target}. A
+                  Gated item is held unless the viewer's own live view-consent naming the item is held: signer and sub both the
+                  viewer, the flag the gate answers, the item under cites, placed where the item is, no admitted withdrawal
+                  (withdraws.admits, rule 1: the signer's). open/keep: shown. removed/taken_down: held (nothing to show).
+lift_standing(members, author, objections, act_held, secs, fresh, now)   ("lifted",) or ("stands", open). members: the persons
+                  seated at the head the act names; author apart. objections: [(by, signed, first_held)]. An objection counts
+                  where its signer is a member (author apart), it was first held within `fresh` of its signed instant, and
+                  before the window closed (first_held - act_held < secs, the window opening where the node first held the act).
+                  Lifted: more than 1/2 of the members (author apart), never fewer than two voices (policy Lift, seat.group_count).
+objections_missing(...)      (needed, unheard): needed = voices_needed(n) less the voices counted; unheard = the members (author
+                  apart) with no counted objection while the window is open, none after it closed.
+
+Planted breaks (MUT), each must change a case of check_moderation.py:
+    vote_against_deletes     the vote against removes the item
+    undefended_survives      a window closed with no keep-decision leaves the item in plain view
+    vote_reversed_by_close   the vote against is read as removal once the window closes
+    keep_unread              a moderator's approve-to-keep is not read
+    withhold_unread          a moderator's withhold is not read
+    lift_restores_open       a lifted withhold or takedown returns to plain view
+    private_opens_window      a report filed privately opens the window and removes at its close
+    takedown_unread          a takedown notice is not read
+    other_viewer_consents    a view-consent signed by another viewer shows the item
+    sub_unread               a view-consent about another viewer shows the item
+    withdrawn_consent_reads  a withdrawn view-consent still shows the item
+    stranger_withdraws       a stranger's withdrawal ends a view-consent
+    unplaced_consent_reads   a view-consent not placed where the item is shows it
+    other_item_consent       a view-consent citing another item shows this one
+    class_unread             a view-consent of another flag shows the item
+    removed_viewable         a removed or taken-down item is shown to a viewer who consented
+    author_objection_counts  the author's own objection is a voice, and the author is counted over
+    stale_objection_counts   an objection first held later than W after its signed instant counts
+    late_objection_counts    an objection first held after the window closed counts
+    floor_unread             the floor of two voices is not read
+    nonmember_objection_counts   an objection by one not seated at the head counts
+    duplicate_counts         one signer's several objections count each
+    half_is_majority         exactly half of the members is a majority
+    window_open_unread       a closed window is read as open
+    unheard_author           the author is among the unheard
+"""
+import os
+import sys
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.dont_write_bytecode = True
+sys.path.insert(0, HERE)
+import causal_kernel as CK  # noqa: E402
+import withdraws as WD  # noqa: E402
+
+MUT = set()
+
+LANDED = "landed"
+
+
+# ---- rows ------------------------------------------------------------------------------------------------------
+def view_consent(id, signer, sub, flag, cites, placed=True):
+    """A `view_consent:{flag}` row: signed by `signer`, about `sub`, citing the items `cites`."""
+    return CK.row(id, "view_consent", signer, (), sub=sub, flag=flag, cites=tuple(cites), placed=placed)
+
+
+def view_withdraw(id, signer, target):
+    """A `withdraws` of the view-consent `target`."""
+    return CK.row(id, "view_withdraw", signer, (target,), target=target)
+
+
+# ---- a report's state ------------------------------------------------------------------------------------------
+def read_vote(keep, against):
+    """The vote from two window outcomes of the moderation_action count (the ballot words as the table reads them, and swapped)."""
+    k, a = keep == LANDED, against == LANDED
+    if k and not a:
+        return "for"
+    if a and not k:
+        return "against"
+    return "none"
+
+
+def closed(opened, secs, now):
+    return now >= opened and now - opened >= secs
+
+
+def report_state(secs, r, now):
+    if r.get("taken_down") and "takedown_unread" not in MUT:
+        return "taken_down"
+    if r.get("withhold") and "withhold_unread" not in MUT:
+        return "gated"
+    if r.get("lifted"):
+        return "open" if "lift_restores_open" in MUT else "gated"
+    opened = r.get("opened")
+    if opened is None:
+        if "private_opens_window" in MUT:
+            return "removed" if closed(0, secs, now) and r.get("vote", "none") == "none" else "open"
+        return "open"
+    if r.get("keep") and "keep_unread" not in MUT:
+        return "keep"
+    vote = r.get("vote", "none")
+    if vote == "for":
+        return "keep"
+    if vote == "against":
+        if "vote_against_deletes" in MUT:
+            return "removed"
+        if "vote_reversed_by_close" in MUT and closed(opened, secs, now):
+            return "removed"
+        return "gated"
+    if closed(opened, secs, now):
+        return "open" if "undefended_survives" in MUT else "removed"
+    return "open"
+
+
+# ---- held for a viewer -----------------------------------------------------------------------------------------
+def _withdrawn(S, p):
+    t = WD.row(p["id"], p["signer"])
+    for w in S.Cs:
+        if w["kind"] != "view_withdraw" or w.get("target") != p["id"]:
+            continue
+        if "stranger_withdraws" in MUT:
+            return True
+        if WD.admits(WD.row(w["id"], w["signer"]), t, {})[0] == "admitted":
+            return True
+    return False
+
+
+def consented(S, viewer, item, flag):
+    for r in S.Cs:
+        if r["kind"] != "view_consent":
+            continue
+        if r.get("flag") != flag and "class_unread" not in MUT:
+            continue
+        if r["signer"] != viewer and "other_viewer_consents" not in MUT:
+            continue
+        if r.get("sub") != viewer and "sub_unread" not in MUT:
+            continue
+        if item not in r.get("cites", ()) and "other_item_consent" not in MUT:
+            continue
+        if not r.get("placed") and "unplaced_consent_reads" not in MUT:
+            continue
+        if "withdrawn_consent_reads" not in MUT and _withdrawn(S, r):
+            continue
+        return True
+    return False
+
+
+def held_for(S, state, viewer, item, flag):
+    if state in ("open", "keep"):
+        return "shown"
+    if state in ("removed", "taken_down"):
+        if "removed_viewable" in MUT and consented(S, viewer, item, flag):
+            return "shown_by_choice"
+        return "held"
+    if consented(S, viewer, item, flag):
+        return "shown_by_choice"
+    return "held"
+
+
+# ---- the members' lift -----------------------------------------------------------------------------------------
+def voices_needed(n):
+    """More than a half of n, never fewer than two."""
+    if "floor_unread" in MUT:
+        return n // 2 + 1
+    return max(n // 2 + 1, 2)
+
+
+def _base(members, author):
+    if "author_objection_counts" in MUT:
+        return set(members)
+    return set(members) - {author}
+
+
+def _voices(base, objections, act_held, secs, fresh):
+    out = []
+    for (by, signed, held) in objections:
+        if by not in base and "nonmember_objection_counts" not in MUT:
+            continue
+        if not (held <= signed or held - signed <= fresh) and "stale_objection_counts" not in MUT:
+            continue
+        if not (held < act_held or held - act_held < secs) and "late_objection_counts" not in MUT:
+            continue
+        out.append(by)
+    return out if "duplicate_counts" in MUT else sorted(set(out))
+
+
+def _opened(act_held, secs, now):
+    if "window_open_unread" in MUT:
+        return True
+    return not closed(act_held, secs, now)
+
+
+def lift_standing(members, author, objections, act_held, secs, fresh, now):
+    base = _base(members, author)
+    voices = _voices(base, objections, act_held, secs, fresh)
+    yes = len(voices)
+    if "half_is_majority" in MUT:
+        met = 2 * yes >= len(base) and yes >= (1 if "floor_unread" in MUT else 2)
+    else:
+        met = yes >= voices_needed(len(base)) if base else False
+    if met:
+        return ("lifted",)
+    return ("stands", _opened(act_held, secs, now))
+
+
+def objections_missing(members, author, objections, act_held, secs, fresh, now):
+    base = _base(members, author)
+    voices = set(_voices(base, objections, act_held, secs, fresh))
+    needed = max(voices_needed(len(base)) - len(voices), 0)
+    unheard = sorted(k for k in base if k not in voices) if _opened(act_held, secs, now) else []
+    if "unheard_author" in MUT and author not in unheard and _opened(act_held, secs, now):
+        unheard = sorted(unheard + [author])
+    return (needed, unheard)

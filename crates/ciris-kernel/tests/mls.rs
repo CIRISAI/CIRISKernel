@@ -3,46 +3,12 @@
 //! seats read what the rows say, the door is not under test. Each case is read with the rows as listed and reversed.
 
 mod common;
-use ciris_kernel::key_end::KeyEndRow;
 use ciris_kernel::layers::{conclude, kept};
-use ciris_kernel::mls::{delta, leaf_vouch_live, members_at, LeafVouchRow};
+use ciris_kernel::mls::{delta, leaf_vouch_live, members_at};
 use ciris_kernel::seat::Obj;
 use ciris_kernel::withdraws::Parties;
 use common::*;
 use std::collections::{BTreeMap, BTreeSet};
-
-// the vouch as the model's dicts state it: `member`, `room`, `valid_from`, `valid_until`; a withdrawal's `target`
-impl LeafVouchRow for TRow {
-    fn is_leaf_vouch(&self) -> bool {
-        self.kind == "leaf_vouch"
-    }
-    fn vouch_member(&self) -> Option<&String> {
-        match self.m.get("member") {
-            Some(J::Str(s)) if self.kind == "leaf_vouch" => Some(s),
-            _ => None,
-        }
-    }
-    fn vouch_room(&self) -> Option<Obj<String, String>> {
-        if self.kind == "leaf_vouch" {
-            self.room.clone()
-        } else {
-            None
-        }
-    }
-    fn vouch_from(&self) -> Option<<TRow as KeyEndRow>::T> {
-        self.fi("valid_from")
-    }
-    fn vouch_until(&self) -> Option<<TRow as KeyEndRow>::T> {
-        self.fi("valid_until")
-    }
-    fn vouch_withdraws(&self) -> Option<&String> {
-        if self.kind == "leaf_withdraw" {
-            self.target.as_ref()
-        } else {
-            None
-        }
-    }
-}
 
 fn refs_of(case: &J) -> BTreeMap<String, String> {
     case.at("refs").obj().iter().map(|(k, v)| (k.clone(), v.s().to_string())).collect()

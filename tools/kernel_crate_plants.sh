@@ -1130,14 +1130,12 @@ plant "growth the reader holds is not read for the act" src/trust_rows.rs '    i
         if let Some(o) = authority_act_over(c, c.g.row(i)) {'
 plant "a concurrent lone seat is not re-counted"       src/trust_rows.rs '|| (qr.licence_authority().is_none() && !recounted(seats, q, &o))' '|| false'
 plant "a holder's own lone conferrals regrow each other" src/seat.rs '                && !one_batch(c, q, x)' ''
-plant "counted_recount_unread: a counted conferral from an old past not re-counted on growth" src/seat.rs '    count_met(&past, law, spec, Some(&local))
-}' '    true
-}'
+plant "counted_recount_unread: a counted conferral from an old past not re-counted on growth" src/seat.rs '    let m = count_met(&past, law, spec, Some(&local));' '    let m = true;'
 plant "growth_ends_read: an end read as body growth" src/seat.rs '    let grows = |q: &R| q.seat_kind() == SeatKind::Offer && body_change(q, o);' '    let grows = |q: &R| body_change(q, o);'
 plant "growth_any_body: a counted conferral re-counted against any growth" src/seat.rs '.filter(|&x| offer_of(x).is_some_and(|xr| seats_body(xr) && !same_batch(xr)))' '.filter(|&x| offer_of(x).is_some())'
 plant "behind_grows: a row from behind the act is growth against it (r97 A1, r98)" src/seat.rs '                && !behind_act(c, x, q)' ''
 plant "ahead_unread: a row behind its signers' own later row is not re-counted (r97 B6, r99)" src/seat.rs '            if signers(xr).iter().any(|k| mine.contains(k)) && !stale_line {' '            if false {'
-plant "ahead_changes_only: only the signers' later counted changes put their old-head row behind (B10, B11)" src/seat.rs '            let on_room = xr.obj().as_ref() == Some(o)' '            let on_room = change(law, xr, o, room.as_deref()) && xr.obj().as_ref() == Some(o)'
+plant "ahead_changes_only: only the signers' later counted changes put their old-head row behind (B10, B11)" src/seat.rs '            let direct = xr.obj().as_ref() == Some(o)' '            let direct = change(law, xr, o, room.as_deref()) && xr.obj().as_ref() == Some(o)'
 plant "reader_void_unread: the lane's cut keeps a row the reader's Seats voids (B10, B11)" src/trust_rows.rs '&& !held_void.contains(j)' ''
 plant "stale_line_ahead: a change built on a row from behind the act counts as ahead of it (r99 k3)" src/seat.rs '.any(|k| mine.contains(k)) && !stale_line {' '.any(|k| mine.contains(k)) {'
 plant "growth_ends_unread: the grown body keeps the ends the reader holds (r97 V1, V2)" src/seat.rs 'with_growth_ends(c, q, o, void, with_growth(c, q, &growth))' 'with_growth(c, q, &growth)'
@@ -1207,7 +1205,7 @@ plant "a follows row unchecked"                       src/audience.rs '    if le
 plant "a follows row read by any reference"           src/audience.rs '        Some(FollowsRef::Evidence) => r.evidence().ok_or(Refusal::FollowsNotNamed),' '        Some(FollowsRef::Evidence) => r.evidence().or(r.cites().first()).ok_or(Refusal::FollowsNotNamed),'
 plant "a follows row wider than its own"              src/audience.rs 'Follows::Narrower if within(a, fa, person) => own,' 'Follows::Narrower => own,'
 plant "narrower read by keys, not persons"            src/audience.rs 'a.iter().all(|k| b.contains(k) || (person.voice)(k).is_some_and(|p| held.contains(&p)))' '{ let _ = &held; a.is_subset(b) }'
-plant "a cited row of any family is followed"         src/audience.rs 'by.get(*c).is_some_and(|x| family_of(x.family()).is_some_and(|f| of.contains(&f.0)))' '{ let _ = of; by.contains_key(*c) }'
+plant "a cited row of any family is followed"         src/audience.rs 'Some(FollowsRef::Cites(of)) => family_of(x.family()).is_some_and(|f| of.contains(&f.0)),' 'Some(FollowsRef::Cites(of)) => { let _ = of; true }'
 plant "an owner binding by any family"               src/seat.rs 'crate::audience::family_of(family).is_some_and(|f| f.0 == OWNER_BINDING_FAMILY)' 'crate::audience::family_of(family).is_some()'
 plant "an owner binding follows a row"                src/audience.rs '    ("stream:head", FollowsRef::Stream),' '    ("stream:head", FollowsRef::Stream),
     ("ownership:{relation}:{target_kind}:{version}", FollowsRef::Cites(&[])),'
@@ -1608,6 +1606,112 @@ plant "erasure: a route none erases" src/erasure.rs '        Route::Nothing => r
 plant "erasure: a gap route erases" src/erasure.rs '        Route::Undecided => return Erase::Refuse(Reason::RouteUndecided),' '        Route::Undecided => false,'
 plant "erasure: a steward purge naming a bundle not in force counts" src/erasure.rs '    if !hs.contains(head) {' '    if false {'
 
+# 0.6.11: the MLS Commit readings (tests/mls_commit.rs)
+plant "mls commit: a Commit stands without realising a removal concluded in its head's past" src/mls.rs '.map(|at| tree.iter().all(|k| at.contains(k)))' '.map(|_| tree.iter().all(|_| true))'
+plant "mls commit: a Commit stands on Commits it names that do not" src/mls.rs 'let subs: Vec<Result<bool, R::Id>> = names.iter().map(|n| self.stands(n)).collect();' 'let subs: Vec<Result<bool, R::Id>> = names.iter().map(|n| self.stands(n).map(|_| true)).collect();'
+plant "mls commit: a deciding Commit shadows only its prev" src/mls.rs 'shadowed.extend(r.commit_prev().into_iter().chain(r.commit_further_prev()));' 'shadowed.extend(r.commit_prev());'
+plant "mls commit: a call key from a held Commit that does not stand" src/mls.rs 'Stands::new(c, law, spec, who, room).stands(commit).map_err(Wait)' 'Stands::new(c, law, spec, who, room).stands(commit).map(|_| true).map_err(Wait)'
+plant "mls commit: a KeyPackage is spent by a Commit that does not stand" src/mls.rs '        if matches!(st.stands(id), Ok(true)) {' '        if st.stands(id).is_ok() {'
+plant "mls commit: a fork keeps one branch" src/mls.rs '        _ => CommitHead::Fork(heads),' '        _ => CommitHead::One(heads.pop_first().expect("a head")),'
+plant "mls commit: a Commit waiting on a name is no wait where none stands" src/mls.rs '            Some(w) => CommitHead::Waits(w),' '            Some(_) => CommitHead::Empty,'
+plant "mls commit: one Commit waiting on a name blocks the head" src/mls.rs '    if up.is_empty() {' '    if up.is_empty() || !waits.is_empty() {'
+plant "mls commit: a Commit's delta is read from the empty group" src/mls.rs 'Some(r) if r.is_commit() => delta(c, law, spec, who, room, r.commit_prev(), commit),' 'Some(r) if r.is_commit() => delta(c, law, spec, who, room, None, commit),'
+plant "mls commit: a Commit stating no tree stands" src/mls.rs '                    .map_err(|w| w.0)
+            } else {
+                Ok(false)
+            }' '                    .map_err(|w| w.0)
+            } else {
+                Ok(true)
+            }'
+plant "mls commit: a row that is not a Commit stands" src/mls.rs '        if !r.is_commit() {
+            return Ok(false);
+        }' '        if false {
+            return Ok(false);
+        }'
+# 0.6.11: location proofs, H3 containment, geographic admission (tests/location.rs)
+plant "location: a reserved bit set is a cell" src/location.rs 'if (h >> 63) & 1 != 0 || (h >> 56) & 7 != 0 || (h >> 59) & 0xF != 1 {' 'if (h >> 59) & 0xF != 1 {'
+plant "location: an index of another mode is a cell" src/location.rs 'if (h >> 63) & 1 != 0 || (h >> 56) & 7 != 0 || (h >> 59) & 0xF != 1 {' 'if (h >> 63) & 1 != 0 || (h >> 56) & 7 != 0 {'
+plant "location: a base cell past 121 is a cell" src/location.rs 'if (h >> 45) & 0x7F > MAX_BASE {' 'if false {'
+plant "location: an unused digit that is not 7 is a cell" src/location.rs 'if (r <= res) == (d == 7) {' 'if r <= res && d == 7 {'
+plant "location: a used digit of 7 is a cell" src/location.rs 'if (r <= res) == (d == 7) {' 'if r > res && d != 7 {'
+plant "location: a parent keeps the next digit" src/location.rs 'let low = (1u64 << (3 * (15 - res as u32))) - 1;' 'let low = (1u64 << (3 * 14u32.saturating_sub(res as u32))) - 1;'
+plant "location: a parent keeps the child's resolution" src/location.rs 'Some(((h | low) & !(0xFu64 << 52)) | ((res as u64) << 52))' 'Some(h | low)'
+plant "location: containment is read the wrong way round" src/location.rs 'Some(cr <= r && parent(cell, cr) == Some(constraint))' 'Some(r <= cr && parent(constraint, r) == Some(cell))'
+plant "location: a constraint that is no cell is read" src/location.rs 'let cr = resolution(constraint)?;' 'let cr = resolution(constraint).unwrap_or(0);'
+plant "location: a withdrawn proof stays in force" src/location.rs 'Ok(covers_at(r.proof_from(), Some(until), at) && !withdrawn(c, same_author, p, within))' 'Ok(covers_at(r.proof_from(), Some(until), at))'
+plant "location: a proof is in force at its valid_until" src/location.rs 'Ok(covers_at(r.proof_from(), Some(until), at) && !withdrawn(c, same_author, p, within))' 'Ok(covers_at(r.proof_from(), None, at) && *at <= until && !withdrawn(c, same_author, p, within))'
+plant "location: a proof is in force before its own instant" src/location.rs 'Ok(covers_at(r.proof_from(), Some(until), at) && !withdrawn(c, same_author, p, within))' 'Ok(covers_at(None, Some(until), at) && !withdrawn(c, same_author, p, within))'
+plant "location: a proof stating no end is in force" src/location.rs 'let Some(until) = r.proof_until() else { return Ok(false) };' 'let Some(until) = r.proof_until() else { return Ok(!withdrawn(c, same_author, p, within)) };'
+plant "location: a withdrawal outside the version's past is read" src/location.rs '&& within.is_none_or(|v| c.g.in_past(w, v))' '&& true'
+plant "location: a new member with no cited proof is admitted" src/location.rs '        if !cited {' '        if false {'
+plant "location: a cited proof of another member stands for this one" src/location.rs 'if p.proof_subject() != Some(m) {' 'if false {'
+plant "location: a proof outside the constraint cell admits" src/location.rs 'if !contained || !in_force_at(c, same_author, id, &at, Some(vi))? {' 'if !in_force_at(c, same_author, id, &at, Some(vi))? {'
+plant "location: a lapsed or withdrawn proof admits" src/location.rs 'if !contained || !in_force_at(c, same_author, id, &at, Some(vi))? {' 'if !contained {'
+plant "location: a cited proof not held is read as uncited" src/location.rs '        return Err(Wait(missing.clone()));' '        let _ = missing;'
+plant "location: a version stating no instant admits" src/location.rs 'let Some(at) = v.version_instant() else { return Ok(false) };' 'let Some(at) = v.version_instant() else { return Ok(true) };'
+plant "location: the rooms are the cells a cell contains" src/location.rs 'h3::contains(k, cell)) == Some(true))' 'h3::contains(cell, k)) == Some(true))'
+plant "counted_batch_unread: one body's concurrent counted changes by the same voices at one head are growth against each other (CC 2026-12-01; seat_scaling)" src/seat.rs '|| (counted_change(qr)
+                && counted_change(x)' '|| (false
+                && counted_change(x)'
+# 0.6.11: what a store may drop beneath its own checkpoint (K29; tests/retain.rs)
+plant "retain: another node's checkpoint licenses a drop" src/head.rs '    if checkpoint.signer != own {' '    if false {'
+plant "retain: a row above or concurrent with the checkpoint is dropped" src/head.rs '    let mut beneath: BTreeSet<I> = BTreeSet::new();
+    let mut todo: Vec<I> = checkpoint.names.clone();' '    let mut beneath: BTreeSet<I> = store.keys().cloned().collect();
+    let mut todo: Vec<I> = Vec::new();'
+plant "retain: an act not final at the node's own head is dropped" src/head.rs 'after.get(&i).filter(|e| e.stub)' 'after.get(&i).filter(|e| e.stub || e.kind == Kind::Act)'
+plant "retain: a stub drops the digests the row names" src/head.rs 'out.insert(i, Retain::Stub(alloc::boxed::Box::new(e.clone())));' 'let mut e = e.clone();
+            e.names = Vec::new();
+            out.insert(i, Retain::Stub(alloc::boxed::Box::new(e)));'
+plant "retain: the kept set is not read" src/head.rs 'after.get(&i).filter(|e| e.stub)' 'after.get(&i).filter(|e| e.stub || !e.duty.is_empty())'
+
+# 0.6.11: moderation readings (tests/moderation.rs)
+plant "moderation: a vote against removes the item" src/moderation.rs '        Vote::Against => ReportState::Gated,' '        Vote::Against => ReportState::Removed,'
+plant "moderation: a window closed undefended leaves the item in plain view" src/moderation.rs 'Vote::None if elapsed(opened, w.secs, now) =>' 'Vote::None if false =>'
+plant "moderation: a vote to keep is not read" src/moderation.rs '        Vote::For => ReportState::Keep,' '        Vote::For => ReportState::Open,'
+plant "moderation: a moderator's approve-to-keep is not read" src/moderation.rs '    if r.keep {' '    if false {'
+plant "moderation: a moderator's withhold is not read" src/moderation.rs '    if r.withhold || r.lifted {' '    if r.lifted {'
+plant "moderation: a lifted act returns to plain view" src/moderation.rs '    if r.withhold || r.lifted {' '    if r.withhold {'
+plant "moderation: a report filed privately opens a window" src/moderation.rs 'let Some(opened) = r.opened else { return ReportState::Open };' 'let opened = r.opened.unwrap_or(w.secs - w.secs);'
+plant "moderation: a takedown notice is not read" src/moderation.rs '    if r.taken_down {' '    if false {'
+plant "moderation: the window closes only after its length (not at it)" src/moderation.rs '    now >= from && now - from >= secs' '    now >= from && now - from > secs'
+plant "moderation: a vote landed on both counts is a vote to keep" src/moderation.rs '            (true, false) => Vote::For,' '            (true, _) => Vote::For,'
+plant "moderation: any landed outcome word is a landing" src/moderation.rs 'Outcome::Landed(w) if w.as_str() == LANDED' 'Outcome::Landed(w) if w.as_str() == w.as_str()'
+plant "moderation: a consent signed by another viewer shows the item" src/moderation.rs '            && r.signer() == viewer' '            && true'
+plant "moderation: a consent about another viewer shows the item" src/moderation.rs '            && r.view_sub() == Some(viewer)' '            && true'
+plant "moderation: a withdrawn consent still shows the item" src/moderation.rs '            && !withdrawn(c, same_author, i)' '            && true'
+plant "moderation: a stranger's withdrawal ends a consent" src/moderation.rs 'wr.view_withdraws() == Some(pr.id()) && withdraws::admits(&AsWithdraw(wr), &AsWithdraw(pr), &past, &who).is_ok()' 'wr.view_withdraws() == Some(pr.id())'
+plant "moderation: a consent not placed where the item is shows it" src/moderation.rs '            && r.view_placed()' '            && true'
+plant "moderation: a consent naming another item shows this one" src/moderation.rs '            && r.view_cites().contains(item)' '            && true'
+plant "moderation: a consent of another flag shows the item" src/moderation.rs '            && r.view_class() == Some(class)' '            && true'
+plant "moderation: a removed or taken-down item is shown" src/moderation.rs '        ReportState::Removed | ReportState::TakenDown => Viewer::Held,' '        ReportState::Removed | ReportState::TakenDown => Viewer::Shown,'
+plant "moderation: a gated item is never shown by choice" src/moderation.rs '        ReportState::Gated if consented(c, same_author, viewer, item, class) => Viewer::ShownByChoice,' '        ReportState::Gated if false => Viewer::ShownByChoice,'
+plant "moderation: a gated item is shown to every viewer" src/moderation.rs '        ReportState::Gated => Viewer::Held,' '        ReportState::Gated => Viewer::Shown,'
+plant "moderation: the lift's author is counted over" src/moderation.rs 'members.iter().filter(|k| *k != author).cloned().collect()' 'members.iter().cloned().collect()'
+plant "moderation: a stale objection counts" src/moderation.rs '        .filter(|o| o.first_held <= o.signed || o.first_held - o.signed <= fresh)' '        .filter(|_| true)'
+plant "moderation: a late objection counts" src/moderation.rs '        .filter(|o| o.first_held < act_held || o.first_held - act_held < secs)' '        .filter(|_| true)'
+plant "moderation: an objection by one not seated at the head counts" src/moderation.rs '        .filter(|o| base.contains(&o.by))' '        .filter(|_| true)'
+plant "moderation: the lift has no floor of two voices (a plain majority)" src/moderation.rs 'Policy::Lift), offer: true' 'Policy::Strict(1, 2)), offer: true'
+plant "moderation: the voices a lift needs have no floor" src/moderation.rs '    core::cmp::max(base / 2 + 1, 2)' '    base / 2 + 1'
+plant "moderation: half of the members is a majority of a lift" src/moderation.rs '    core::cmp::max(base / 2 + 1, 2)' '    core::cmp::max(base.div_ceil(2), 2)'
+plant "moderation: a closed window is read as open" src/moderation.rs '    !elapsed(act_held, secs, now)' '    true'
+plant "moderation: a closed lift window leaves members unheard" src/moderation.rs '    let unheard = if window_open(act_held, window.secs, now) {' '    let unheard = if true {'
+plant "moderation: the author is among the unheard" src/moderation.rs '        base.iter().filter(|k| !voices.contains(*k)).cloned().collect()' '        members.iter().filter(|k| !voices.contains(*k)).cloned().collect()'
+plant "moderation: a lift's open flag is always open" src/moderation.rs 'LiftStanding::Stands { open: window_open(act_held, window.secs, now) }' 'LiftStanding::Stands { open: true }'
+
+plant "an accord row read by its stated scope, not at federation" src/audience.rs '    if is_accord_row(r.family()) {
+        return Reading::At("federation");' '    if false && is_accord_row(r.family()) {
+        return Reading::At("federation");'
+plant "an accord lifecycle row is no accord row" src/audience.rs 'family == "accord:lifecycle" || family.starts_with' 'family.starts_with'
+plant "an accord invocation is no accord row" src/audience.rs ' || family.starts_with("accord:invoke:")' ''
+plant "a stated scope is not read as stated" src/audience.rs '    if let Some(s) = r.stated_scope() {
+        return Reading::At(s);' '    if let Some(s) = r.stated_scope().filter(|_| false) {
+        return Reading::At(s);'
+plant "a bundle merely held places a row" src/audience.rs '        Genesis::Valid => Reading::At("federation"),' '        Genesis::Valid | Genesis::Held => Reading::At("federation"),'
+plant "an unplaced key record is refused, not waiting" src/audience.rs '        Genesis::Held | Genesis::Absent => Reading::Wait(Needs::GenesisBundle),' '        Genesis::Held | Genesis::Absent => Reading::Invalid,'
+plant "an unplaced row of any family waits" src/audience.rs '    if !BUNDLE_NAMED_FAMILIES.contains(&r.family()) {' '    if false && !BUNDLE_NAMED_FAMILIES.contains(&r.family()) {'
+plant "a Valid bundle places a row of any family" src/audience.rs '    if !BUNDLE_NAMED_FAMILIES.contains(&r.family()) {' '    if genesis != Genesis::Valid && !BUNDLE_NAMED_FAMILIES.contains(&r.family()) {'
+plant "place reads a waiting row as refused" src/audience.rs '            Reading::Wait(_) => return Placed::WaitBundle,' '            Reading::Wait(_) => return Placed::Refused(Refusal::PlacementUnstated),'
+plant "place reads an Invalid row as waiting" src/audience.rs '            Reading::Invalid => return Placed::Refused(Refusal::PlacementUnstated),' '            Reading::Invalid => return Placed::WaitBundle,'
 if [ "$n" -eq 1 ]; then
   echo "ciris-kernel plants: $caught of $total caught"
 else
