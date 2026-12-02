@@ -138,6 +138,8 @@ CASES = [
     ("an eviction concurrent with the row, the row at the eviction's head: the key is out from that head on",
      [S, A2, A3, E2, at(("a3",))], "k2", None),
     ("the same eviction, the row at an earlier head: the key's person then", [S, A2, A3, E2, at(("a2",))], "k2", "k1"),
+    ("0.6.12: the eviction concluded as a proposal, one voice of three and no answers: it has not landed, so the key is "
+     "still its person at that head", [S, A2, A3, evict("e2u", "S", "k2", ("k1",), ("a3",)), at(("a3",))], "k2", "k1"),
     ("the other keys at the eviction's head keep their person", [S, A2, A3, E2, at(("a3",))], "k3", "k1"),
     # G5: a self roster's object is the identity key, not one key record: a genesis key with two key records and two
     # rosters is one person, whichever roster seats the key
@@ -1157,6 +1159,7 @@ P4 = nm(add("p4", "S", "k4", ("k1",), ("q3",)), "n2")                           
 E3 = nm(evict("e3", "S", "k3", ("k1",), ("q3",)), "n2")                          # k1 proposes to evict k3
 Q5 = Q3 + [nm(add("q4", "S", "k4", ("k1",), ("q3",)), "n2"), ans("n3", "k3", "q4", "assent"),
            nm(add("q5", "S", "k5", ("k1",), ("q4",)), "n2", "n3"), ans("n4", "k2", "q5", "assent"), ans("n5", "k3", "q5", "assent")]
+P6 = nm(add("p6", "S", "k6", ("k1",), ("q5",)), "n2", "n3", "n4", "n5")          # k1 proposes k6 over five keys
 ANSWER_CASES = [
     # (name, rows, proposal, outcome)
     ("a one-key roster adds at once: the proposer is the whole roster", [S, A2], "a2", "landed"),
@@ -1184,6 +1187,19 @@ ANSWER_CASES = [
     ("a key counts once: k2's statement on the revocation row and its assent are one voice (two of five, open)",
      Q5 + [nm(evict("e5", "S", "k5", ("k1", "k2"), ("q5",)), "n2", "n3", "n4", "n5"), ans("w", "k2", "e5", "assent")],
      "e5", "open"),
+    # the causal bound (CC 3.3.6.4: "An answer that names the landing came after it and changes nothing")
+    ("a key assents and then raises before the count is met: it says nothing (k2 out, k1 and k3 are two of five)",
+     Q5 + [P6, ans("w", "k2", "p6", "assent"), nm(ans("v", "k2", "p6", "raised"), "w"), ans("x", "k3", "p6", "assent")],
+     "p6", "open"),
+    ("a raise whose past already holds the met count is ignored: still landed",
+     Q3 + [P4, ans("w", "k2", "p4", "assent"), nm(ans("v", "k2", "p4", "raised"), "w")], "p4", "landed"),
+    ("an assent whose past already holds the cancel count is ignored: still refused",
+     Q3 + [P4, ans("w", "k2", "p4", "raised"), ans("v", "k3", "p4", "raised"), nm(ans("u", "k2", "p4", "assent"), "w", "v")],
+     "p4", "refused"),
+    ("an assent and a raise by one key, neither in the other's past, say nothing, however the others answer",
+     Q3 + [P4, ans("w", "k2", "p4", "assent"), ans("v", "k2", "p4", "raised")], "p4", "open"),
+    ("and the same pair, the third key assenting: the proposer and it land",
+     Q3 + [P4, ans("w", "k2", "p4", "assent"), ans("v", "k2", "p4", "raised"), ans("x", "k3", "p4", "assent")], "p4", "landed"),
     ("an occurrence of a key already seated at the head it names is no roster change: no count, nothing seated anew",
      Q3 + [nm(add("r2", "S", "k2", ("k1",), ("q3",)), "n2"), ans("w", "k3", "r2", "assent")], "r2", "nochange"),
     ("and answers to it change nothing: still no change with every key assenting",
@@ -1205,7 +1221,7 @@ ANSWER_KEYS_CASES = [
      "k1", ["k1", "k2"]),
 ]
 ANSWER_PLANTS = ("answers_unread", "raised_unread", "stranger_assent", "other_proposal_assent", "double_count",
-                 "seated_rebind_counts")
+                 "seated_rebind_counts", "late_raise_withdraws", "late_assent_withdraws")
 
 
 def answer_problems():

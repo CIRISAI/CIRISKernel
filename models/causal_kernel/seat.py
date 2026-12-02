@@ -4455,6 +4455,9 @@ def evicted_from(S, rid, g, k):
     for e in list(S.Cs) + landed:
         if e["kind"] != "unseat" or e.get("obj") != g["id"] or e.get("scope") != g["scope"] or k not in e["to"]: continue
         if e["id"] in anc or rid in S.anc[e["id"]]: continue       # in the row's past (read by the walk), or after it
+        # a self roster's eviction concluded as a proposal counts as one only where it stands at the reading (landed:
+        # quorum_standing); an unlanded one cuts nothing, concurrent or not (0.6.12)
+        if self_roster_change(e) and "answers_unread" not in MUT and e["id"] in S.C and not stands(S, e["id"]): continue
         heads = e.get("head", ())
         if heads and all(h == rid or h in anc for h in heads): return True
     return False
@@ -5072,15 +5075,25 @@ def quorum_standing(rows, anc, q):
     roster (no count, no window, it seats nothing new; a voice's roster of room keys keeps its own rule). `rows`: the concluded rows of the reading, `anc(id)`: a row's ancestors in it. Read at a
     row `at`, the reading is `at`'s past (its answers); at the current reading, every concluded row held. Monotone:
     a row added to the reading adds voices and raised, never removes a seat of the proposal's count; the one
-    non-monotone clause is the text's: a key that answers both ways says nothing. The answers are read only through
-    this count: q itself concludes as a proposal and stands only where this says landed."""
+    non-monotone clause is the text's: a key that answers both ways says nothing, BOUNDED causally (effective_answers):
+    an answer whose own past already holds the met count (or the cancel count) is disregarded, it "came after the
+    landing and changes nothing". The answers are read only through this count: q itself concludes as a proposal and
+    stands only where this says landed."""
     ids = anc(q["id"])
     P = [x for x in rows if x["id"] in ids]
     past = lambda a, b: a in anc(b)
     ans = [a for a in rows if a["kind"] == "answer" and a.get("obj") == q["obj"]
            and (a.get("of") == q["id"] or "other_proposal_assent" in MUT)]
-    _ANS.append(ans)
     _VOID.append(void_changes(q, P))
+    try:
+        return _standing_over(q, P, past, effective_answers(q, P, past, ans, anc))
+    finally:
+        _VOID.pop()
+
+
+def _standing_over(q, P, past, ans):
+    """quorum_standing's reading of q over its past P with the answers `ans` read (already bounded)."""
+    _ANS.append(ans)
     try:
         if q["kind"] == "offer" and "seated_rebind_counts" not in MUT and q.get("to") \
                 and kind_of({x["id"]: x for x in P}, q["obj"]) == "self" \
@@ -5095,8 +5108,27 @@ def quorum_standing(rows, anc, q):
         b, rv = count_persons(P, q["obj"], mem, answer_keys(q)[1], vot, apart=q["signer"])
         return "refused" if len(b) and 2 * len(rv) > len(b) else "open"
     finally:
-        _VOID.pop()
         _ANS.pop()
+
+
+def effective_answers(q, P, past, ans, anc):
+    """The answers read for q (CC 3.3.6.4, the causal bound: "An answer that names the landing came after it and
+    changes nothing"): an answer is DISREGARDED where its own causal past already holds the proposal and effective
+    answers that meet the enact count (landed) or the cancel count (refused) without it. Read in causal order, each
+    answer against the effective answers in its own past. So an assent then a raise by one key before the count is met
+    say nothing (both ways, answer_keys), a raise whose past holds the met count is ignored (it unseats nobody:
+    removal is by eviction), and two answers of one key with neither in the other's past say nothing, always.
+    MUTATIONS late_raise_withdraws: a raise with the met count in its past is read (withdraws weight);
+    late_assent_withdraws: so is an assent with the cancel count in its past."""
+    eff = []
+    for a in sorted(ans, key=lambda x: (len(anc(x["id"])), x["id"])):
+        before = [b for b in eff if b["id"] in anc(a["id"])]
+        if _standing_over(q, P, past, before) in ("landed", "refused"):
+            if a.get("says") == "raised" and "late_raise_withdraws" in MUT: eff.append(a)
+            elif a.get("says") == "assent" and "late_assent_withdraws" in MUT: eff.append(a)
+            continue
+        eff.append(a)
+    return eff
 
 
 def stands(S, rid):
