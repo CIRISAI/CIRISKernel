@@ -64,6 +64,133 @@ def place_replies(rows):
     return rows
 
 
+# ---- placement: every row states `cohort_scope` (CC 2.1) --------------------------------------------------------------
+# A row states its placement and, paired with it, its group's id: `family_id` at `family`, `community_id` at `community`
+# (a room and an affiliation are communities). Accord rows state none (closed payloads, CC 2.6.1.11), and the rows a
+# genesis bundle names in a root story are left unplaced as the real root's are (CC 2.6.1.11: "A row the first bundle of a
+# lineage names MAY state no `cohort_scope`"); no vector holds either, and the assertion below exempts them by name.
+KEY_FAMILIES = ("key:record", "key:revocation")
+OCC_FAMILIES = ("identity:occurrence", "identity:occurrence_revocation")
+
+
+def at_scope(scope, gref=None):
+    """The members a row states to be placed at `scope`, with its paired group id."""
+    if scope in ("self", "federation"):
+        return {"cohort_scope": scope}
+    return {"cohort_scope": scope, ("family_id" if scope == "family" else "community_id"): gref}
+
+
+def stated_of(w):
+    """The placement a row states, as the members `at_scope` writes (None where it states none)."""
+    p = w.get("payload") or {}
+    if "cohort_scope" not in p:
+        return None
+    return {k: p[k] for k in ("cohort_scope", "family_id", "community_id") if k in p}
+
+
+def is_accord(w):
+    return w["family"].startswith("accord:")
+
+
+def place_all(rows, stmts, objects=None):
+    """Write each row's `cohort_scope` where it states none, by the family's rule (the Constitution's, as ruled for honest
+    vectors), then assert that every row states one except an accord row and a row a genesis bundle names. A row that
+    already states its own is left as it is.
+
+    group:roster: its own group (a family's at `family`, every other group's at `community`). key:record: `federation`;
+    a room key's record (it carries `room`) at `community` in its room. key:revocation: as its key's record. act:ack: at
+    the scope of the acts it names. identity:occurrence: where the rows its key signs must verify: `community` in the
+    room those rows are in, `federation` for a row at federation, else `self` (among the person's own devices); its
+    revocation as the occurrence it ends. An owner binding: `self`. key_grant:epoch: `community` in its room. A withdraws:
+    as its target. The rows a key signs that decide an occurrence are the story's: a key record, a revocation, another
+    occurrence and the asker's receipt (`act:ack`, the harness's own question) are not."""
+    def put(w, at):
+        w["payload"].update({k: v for k, v in at.items() if k not in w["payload"]})
+
+    def key_of(w):
+        sub = w.get("sub")
+        return (sub.get("$identity") or sub.get("$key_ref")) if isinstance(sub, dict) else None
+
+    # 1. rows whose own payload says where they are
+    for w in rows.values():
+        p = w.setdefault("payload", {})
+        if "cohort_scope" in p:
+            continue
+        fam = w["family"]
+        if fam == "group:roster":
+            put(w, at_scope("family" if p["group_kind"] == "family" else "community", p["group"]))
+        elif fam == "key:record":
+            put(w, at_scope("community", p["room"]) if "room" in p else at_scope("federation"))
+        elif fam == "key_grant:.axis":
+            put(w, at_scope("community", p["community"]))
+        elif fam.startswith("ownership:") and w["row_type"] != "withdraws":
+            put(w, at_scope("self"))
+    # 2. a withdraws takes its target's; a revocation its key's record's
+    for w in rows.values():
+        p = w["payload"]
+        if "cohort_scope" in p:
+            continue
+        if w["row_type"] == "withdraws":
+            t = rows.get(((w.get("refs") or {}).get("target") or {}).get("label"))
+            if t is not None and stated_of(t):
+                put(w, stated_of(t))
+        elif w["family"] == "key:revocation":
+            rec = next((x for x in rows.values() if x["family"] == "key:record" and key_of(x) == key_of(w)), None)
+            put(w, stated_of(rec) if rec is not None and stated_of(rec) else at_scope("federation"))
+    # 3. an occurrence, where the rows its key signs must verify
+    signed = {}
+    for st in stmts:
+        signed.setdefault(st["key"], []).append(st["of"])
+    for lab, w in rows.items():
+        if w["family"] != "identity:occurrence" or "cohort_scope" in w["payload"]:
+            continue
+        k = refkey(w["payload"]["occurrence_key_id"])
+        seen = []
+        for of in signed.get(k, ()):
+            x = rows.get(of)
+            if x is None or of == lab or x["family"] in KEY_FAMILIES + OCC_FAMILIES + ("act:ack",) or not stated_of(x):
+                continue
+            seen.append(stated_of(x))
+        rooms = {json.dumps(a, sort_keys=True) for a in seen if a["cohort_scope"] in ("community", "family")}
+        if len(rooms) > 1:
+            raise SystemExit("kernel_vectors: %s: the key signs rows in two groups, no one placement serves" % lab)
+        if rooms:
+            put(w, json.loads(rooms.pop()))
+        else:
+            put(w, at_scope("federation") if any(a["cohort_scope"] == "federation" for a in seen) else at_scope("self"))
+    for lab, w in rows.items():
+        if w["family"] != "identity:occurrence_revocation" or "cohort_scope" in w["payload"]:
+            continue
+        k = refkey(w["payload"]["occurrence_key_id"])
+        occ = next((x for x in rows.values() if x["family"] == "identity:occurrence"
+                    and refkey(x["payload"]["occurrence_key_id"]) == k and stated_of(x)), None)
+        put(w, stated_of(occ) if occ is not None else at_scope("self"))
+    # 4. a receipt, at the scope of the acts it names
+    for lab, w in rows.items():
+        if w["family"] != "act:ack" or "cohort_scope" in w["payload"]:
+            continue
+        named = [rows[x["label"]] for x in w["refs"]["also"]["ack"] if x["label"] in rows]
+        ats = {json.dumps(stated_of(x), sort_keys=True) for x in named if stated_of(x)}
+        if len(ats) != 1:
+            raise SystemExit("kernel_vectors: %s: a receipt names acts at %d placements, and one receipt acknowledges "
+                             "acts of one scope" % (lab, len(ats)))
+        put(w, json.loads(ats.pop()))
+    # every row states one, but an accord row and a row a genesis bundle names; each paired with its group id
+    named = {x["label"] for o in (objects or {}).values() for x in (o.get("cites") or ())}
+    bad = sorted(l for l, w in rows.items() if "cohort_scope" not in w["payload"] and not is_accord(w) and l not in named)
+    if bad:
+        raise SystemExit("kernel_vectors: rows that state no cohort_scope: %s" % ", ".join(
+            "%s (%s)" % (l, rows[l]["family"]) for l in bad))
+    for l, w in rows.items():
+        p = w["payload"]
+        sc = p.get("cohort_scope")
+        want = {"family": "family_id", "community": "community_id"}.get(sc)
+        have = [k for k in ("family_id", "community_id") if k in p]
+        if sc is not None and have != ([want] if want else []):
+            raise SystemExit("kernel_vectors: %s: cohort_scope %r is not paired with its group id (%s)" % (l, sc, have))
+    return rows
+
+
 def placement_of(rows):
     """The placement's founding inputs, read from each first group:roster version's own payload (one source)."""
     groups = {}
@@ -448,6 +575,7 @@ def forward(module, case, rows):
         key_list.append({"name": k, "seed": n, "identity": k, "identity_type": ["user"], "kind": "genesis",
                          "records": "minter_supplies"})
     place_replies(out_rows)
+    place_all(out_rows, stmts)
     placement = placement_of(out_rows)
     return {"keys": key_list, "placement": placement, "rows": out_rows, "statements": stmts,
             "reader": {"identity": None}}
@@ -1028,6 +1156,7 @@ def root_forward(case, grants):
         if rd.get("acks"):
             raise SystemExit("kernel_vectors: a reader's acknowledgements are not written here")
     place_replies(out_rows)
+    place_all(out_rows, stmts, objects)
     placement = placement_of(out_rows)
     return {"keys": key_list, "placement": placement, "objects": objects, "rows": out_rows, "statements": stmts,
             "reader": reader}
@@ -1125,6 +1254,10 @@ KV_CASES = [
     (72, "key.view.reader_took_up", "CUT", "and for F, whose receipt took x up"),
     (72, "key.view.reader_never_took_up", "CUT", "and for G, which never took x up"),
     (73, "key.view.final_by_ack", "CUT", "and with x final by acknowledgement"),
+    # the same, one receipt placed elsewhere than the scope of the act it names (CC 2.7.5: "A receipt placed elsewhere than
+    # the scope of an act it names is kept, and is no receipt of that act"): four of seven receipts become three, and x is
+    # final for no one. The model's answer is over the rows with that receipt left out, as a store presents them
+    (73, "key.view.final_by_ack_elsewhere", "CUT", "and with x final by acknowledgement", ("rA",)),
     (74, "key.view.rotation_unvoided", "CUT", "N2a:"),
     (74, "key.view.eviction_voids_rotation", "CUT", "N2b:"),
 ]
@@ -1182,7 +1315,7 @@ def subk(w):
     return w["sub"].get("$identity") or w["sub"].get("$key_ref")
 
 
-def kv_forward(seat_rows, key_rows, reader):
+def kv_forward(seat_rows, key_rows, reader, elsewhere=()):
     rows, stmts, keys = {}, [], {}
     by = {r["id"]: r for r in list(seat_rows) + list(key_rows)}
 
@@ -1240,7 +1373,8 @@ def kv_forward(seat_rows, key_rows, reader):
             emit(r["id"], w, (k,))
         elif r["kind"] == "ack":
             w = {"row_type": "scores", "family": "act:ack", "dimension": "act:ack:v1", "sub": ident(r["signer"]),
-                 "authorship": "authored", "author": r["signer"], "payload": {"asserted_at": ms(inst(r))},
+                 "authorship": "authored", "author": r["signer"],
+                 "payload": dict({"asserted_at": ms(inst(r))}, **({"cohort_scope": "federation"} if r["id"] in elsewhere else {})),
                  "refs": {"also": {"ack": refset(names)}}}
             assert set(names) == {r["of"]}, "kernel_vectors: a receipt naming other rows than its act"
             emit(r["id"], w, (r["signer"],))
@@ -1349,6 +1483,7 @@ def kv_forward(seat_rows, key_rows, reader):
         if k["name"] in {subk(w) for w in rows.values() if w["family"] == "key:record"
                          and w["payload"]["identity_type"]["$set"] == ["user"]}:
             k["identity_type"] = ["user"]
+    place_all(rows, stmts)
     return own_authors({"keys": key_list, "placement": placement_of(rows), "rows": rows, "statements": stmts,
                         "reader": {"identity": reader}})
 
@@ -1409,6 +1544,8 @@ def kv_present(neutral, pick=0):
             keyrows.append(KE.revoke(label, subk(w), p["revoked_after"]["$ms"] // 1000, names=names))
         elif w.get("dimension") == "act:ack:v1":
             (of,) = [x["label"] for x in refs["also"]["ack"]]
+            if stated_of(w) != stated_of(W[of]):
+                continue         # a receipt placed elsewhere than the act it names is kept, and is no receipt of it (CC 2.7.5)
             seat.append(CK.row(label, "ack", author_key(neutral, label), names, of=of, at=at))
         else:
             seat += [r for r in present({"keys": neutral["keys"], "statements": neutral["statements"],
@@ -1465,11 +1602,14 @@ def build_kv_set():
         c["questions"] = [{"fn": "key_end::conclude_rule", "subject": {"label": "qB", "id": "row"}, "expected": want["concluded"]},
                           {"fn": "key_end::successor", "subject": {"key": "A"}, "expected": want["successor"]}]
         out.append((num, c))
-    for num, cid, lst, pre in KV_CASES:
+    for num, cid, lst, pre, *opt in KV_CASES:
+        elsewhere = set(opt[0]) if opt else set()
         M, case = kv_case(lst, pre)
-        want = kv_answer(M, lst, case, list(case[2]), list(case[3]))
+        want = kv_answer(M, lst, case, [r for r in case[2] if r["id"] not in elsewhere], list(case[3]))
+        if elsewhere and want == kv_answer(M, lst, case, list(case[2]), list(case[3])):
+            raise SystemExit("kernel_vectors: %s: the receipt placed elsewhere changes no answer" % cid)
         reader = case[4] if lst == "CUT" else None
-        n = kv_forward(case[2], case[3], reader)
+        n = kv_forward(case[2], case[3], reader, elsewhere)
         npick = max(sum(1 for st in n["statements"] if st["of"] == l) for l in n["rows"])
         for pick in range(npick):
             sr, kr = kv_present(n, pick)
@@ -1479,6 +1619,10 @@ def build_kv_set():
                                  % (num, cid, got, want, pick))
         prose(n); covered(n); founding_agrees(n); family_check(n)
         c = {"id": cid, "source": {"check": "models/causal_kernel/check_key_view.py", "case": case[0]}}
+        if elsewhere:
+            c["source"]["note"] = ("receipts %s are placed at federation, elsewhere than the community scope of x: kept, and no "
+                                   "receipt of x (CC 2.7.5); the model's answer is over the rows with them left out"
+                                   % ", ".join(sorted(elsewhere)))
         c.update(n)
         qs = [{"fn": "seat::conclude", "subject": {"label": "x", "id": "row"}, "reader": n["reader"],
                "expected": want["concluded"]}]
@@ -1842,6 +1986,7 @@ def ps_forward(rows):
     kinds = {k["name"]: k["kind"] for k in key_list}
     for st in stmts:
         st["as"] = "self" if kinds[st["key"]] == "genesis" else kinds[st["key"]]
+    place_all(out, stmts)
     return own_authors({"keys": key_list, "placement": placement_of(out), "rows": out, "statements": stmts,
                         "reader": {"identity": None}})
 
@@ -2170,6 +2315,7 @@ def vr_forward(rows):
                          "records": "minter_supplies"})
     for st in stmts:
         st["as"] = "room"
+    place_all(out, stmts)
     return own_authors({"keys": key_list, "placement": placement_of(out), "rows": out, "statements": stmts,
                         "reader": {"identity": None}})
 
@@ -2282,6 +2428,27 @@ def build_vr_set():
 SETS = {"seats": (SEATS, REPLACED)}
 
 
+def place_keys(case):
+    """Each key entry's own placement, for the `key:record` Verify's minter mints (`records: minter_supplies`) and for any
+    other: `scope` `federation` (a person, node, agent or accord-holder key), or `community` with `community_id` for a room
+    key (one with `room`). Omitted for a key the case's first genesis bundle names (a holder or a seat: the minted root's
+    records stay unplaced, CC 2.6.1.11). A serve node's binding occurrence the minter supplies is `federation`."""
+    named = set()
+    for o in (case.get("objects") or {}).values():
+        pay = o.get("payload") or {}
+        for m in ("holders", "serve_nodes"):
+            named |= {x.get("$identity") for x in (pay.get(m) or {}).get("$set", ())}
+    for k in case["keys"]:
+        if k["name"] in named or k.get("identity") in named:
+            continue
+        k.pop("scope", None)
+        if "room" in k:
+            k["scope"], k["community_id"] = "community", {"$group": k["room"]}
+        else:
+            k["scope"] = "federation"
+    return case
+
+
 def render(obj):
     return json.dumps(obj, indent=1, sort_keys=False) + "\n"
 
@@ -2297,6 +2464,8 @@ def main(argv):
             if n.get("differs"):
                 print("kernel_vectors: FINDING: replacement of case %d answers %r where the old case answered %r"
                       % (n["vector"], n["differs"]["new"], n["differs"]["old"]))
+        for c in doc["cases"]:
+            place_keys(c)
         text = render(doc)
         path = os.path.join(OUT, name + ".json")
         if check:

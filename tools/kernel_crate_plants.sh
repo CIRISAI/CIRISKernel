@@ -1698,6 +1698,20 @@ plant "moderation: a closed lift window leaves members unheard" src/moderation.r
 plant "moderation: the author is among the unheard" src/moderation.rs '        base.iter().filter(|k| !voices.contains(*k)).cloned().collect()' '        members.iter().filter(|k| !voices.contains(*k)).cloned().collect()'
 plant "moderation: a lift's open flag is always open" src/moderation.rs 'LiftStanding::Stands { open: window_open(act_held, window.secs, now) }' 'LiftStanding::Stands { open: true }'
 
+plant "an accord row read by its stated scope, not at federation" src/audience.rs '    if is_accord_row(r.family()) {
+        return Reading::At("federation");' '    if false && is_accord_row(r.family()) {
+        return Reading::At("federation");'
+plant "an accord lifecycle row is no accord row" src/audience.rs 'family == "accord:lifecycle" || family.starts_with' 'family.starts_with'
+plant "an accord invocation is no accord row" src/audience.rs ' || family.starts_with("accord:invoke:")' ''
+plant "a stated scope is not read as stated" src/audience.rs '    if let Some(s) = r.stated_scope() {
+        return Reading::At(s);' '    if let Some(s) = r.stated_scope().filter(|_| false) {
+        return Reading::At(s);'
+plant "a bundle merely held places a row" src/audience.rs '        Genesis::Valid => Reading::At("federation"),' '        Genesis::Valid | Genesis::Held => Reading::At("federation"),'
+plant "an unplaced key record is refused, not waiting" src/audience.rs '        Genesis::Held | Genesis::Absent => Reading::Wait(Needs::GenesisBundle),' '        Genesis::Held | Genesis::Absent => Reading::Invalid,'
+plant "an unplaced row of any family waits" src/audience.rs '    if !BUNDLE_NAMED_FAMILIES.contains(&r.family()) {' '    if false && !BUNDLE_NAMED_FAMILIES.contains(&r.family()) {'
+plant "a Valid bundle places a row of any family" src/audience.rs '    if !BUNDLE_NAMED_FAMILIES.contains(&r.family()) {' '    if genesis != Genesis::Valid && !BUNDLE_NAMED_FAMILIES.contains(&r.family()) {'
+plant "place reads a waiting row as refused" src/audience.rs '            Reading::Wait(_) => return Placed::WaitBundle,' '            Reading::Wait(_) => return Placed::Refused(Refusal::PlacementUnstated),'
+plant "place reads an Invalid row as waiting" src/audience.rs '            Reading::Invalid => return Placed::Refused(Refusal::PlacementUnstated),' '            Reading::Invalid => return Placed::WaitBundle,'
 if [ "$n" -eq 1 ]; then
   echo "ciris-kernel plants: $caught of $total caught"
 else

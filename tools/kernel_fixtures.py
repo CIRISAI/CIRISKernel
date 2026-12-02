@@ -1056,6 +1056,13 @@ def audience_cases():
     return fx
 
 
+def root_placement_cases():
+    """check_root_placement.py's fixture: `audience::placement_of` over every case of the rule and over the rows of
+    RootPlacement's worlds (each row's genesis input and answer), and `audience::place` over a row stating none."""
+    import check_root_placement as RPC
+    return RPC.fixture()
+
+
 def acts_cases():
     """check_acts.py: the act each counted row is (seat.act_of) and the policy rows each act may take (seat.policy_for),
     with the acts table and the kinds table they read."""
@@ -1311,6 +1318,7 @@ def main():
     dump("../vectors/policy_dump.json", PS.dump(), out)
     dump("resignation.json", resignation_cases(), out)
     dump("audience.json", audience_cases(), out)
+    dump("root_placement.json", root_placement_cases(), out)
     import conferral_end as CE
     dump("conferral_end.json", CE.fixture(), out)
     out["conferral_end.tsv"] = CE.table()          # the same cases as a plain table, for the Constitution

@@ -91,8 +91,15 @@ The rules.
    device there: only bindings place, and the copy rule does not carry an occurrence (`audiences` is unchanged; the
    caller serves the set). A binding at `self` is the OWNER's self (ruled 2026-11-30): the binding's author's person's
    keys and every node that person's keys own (owner_self), the node keys from the caller (`nodes`, seat.nodes_of).
+8. A ROW THAT STATES NO PLACEMENT (0.6.11; CC 2.6.1.11, "What a bundle carries and names"; root_placement.py,
+   RootPlacement.tla). A row whose `scope` is None is read by RP.placement_of over its `genesis` (what the reader holds
+   of the bundles that name it: "valid", "held" or "absent"; absent is "absent"): an accord invocation or lifecycle row at
+   federation FIRST, never waiting and never refused; a key record or seat binding at federation where a bundle Valid under
+   the reader's anchor names it, else ("wait", "genesis_bundle"), no end and no refusal; any other family refused,
+   `placement_unstated`. A row that states a scope is placed by it as before, whatever its value: a placement value is no
+   door refusal.
 
-Rows: `id`, `family`, `scope` (a cohort scope word, or "addressed"), `room` (the room or family a targeted row is
+Rows: `id`, `family`, `scope` (a cohort scope word, or "addressed"; None where the row states none, rule 8), `genesis` (rule 8), `room` (the room or family a targeted row is
 in; None elsewhere), `key_room` (on a key row, as rule 5; absent elsewhere), `bundle_cited` (rule 6; absent is False), `signer`, `named` (the keys it names: attested, subjects, for_key_id), `kind`, `obj`, `to` (on
 a seat offer or unseat), `names` (the rows it names), `concluded` (bool), `history_on_join`. `roster(room)` and
 `person` (a Persons) are the caller's: the room's roster as Seats.roster reads it, and the persons as the seat
@@ -100,8 +107,12 @@ model's one persons function reads them (persons_over: seat.rep_of and seat.pers
 """
 import json
 import os
+import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+if HERE not in sys.path:
+    sys.path.insert(0, HERE)
+import root_placement as RP  # noqa: E402
 ROOT = os.path.dirname(os.path.dirname(HERE))
 TABLE = json.load(open(os.path.join(ROOT, "data", "family_placement.json"), encoding="utf-8"))
 PLACEMENTS = tuple(TABLE["placements"])
@@ -353,6 +364,15 @@ def place(row, roster, person, joins=NO_JOINS, families=None):
         if kr[0] == "two_rooms":
             return ("refused", "follows_ambiguous")
         placement = "targeted_room" if kr[0] == "room" else "commons"
+    elif row.get("scope") is None:
+        # rule 8: a row that states no `cohort_scope`: placed by RP.placement_of (an accord row at federation; a key
+        # record or seat binding at federation where a Valid bundle names it, else waiting; any other family refused)
+        reading = RP.placement_of(row["family"], None, row.get("genesis", "absent"))
+        if reading[0] == "wait":
+            return ("wait", "genesis_bundle")
+        if reading[0] == "invalid":
+            return ("refused", "placement_unstated")
+        placement = SCOPE_PLACEMENT.get(reading[1])
     else:
         placement = SCOPE_PLACEMENT.get(row["scope"])
     if placement is None:

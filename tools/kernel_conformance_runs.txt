@@ -6,6 +6,8 @@ a count over persons (check_key_person.py)
 a group referenced by id against check_acts.py
 a seat's pinned binding, the canonical re-bind, against check_root.py
 a genesis bundle's placement (audience.py)
+a row that states no placement (root_placement.py)
+place over a row that states no placement (audience.py rule 8)
 a revoked key's room over its held records (audience.py)
 a group's dissolution against check_acts.py
 a key's own end (check_key_end.py worlds)

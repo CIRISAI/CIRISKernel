@@ -159,6 +159,7 @@ fn enc(a: &Placed<String, String>) -> J {
         Placed::Refused(r) => J::Arr(vec![s("refused"), s(r.as_str())]),
         Placed::Undecided(f) => J::Arr(vec![s("undecided"), s(f)]),
         Placed::Wait(w) => J::Arr(vec![s("wait"), s(&w.0)]),
+        Placed::WaitBundle => J::Arr(vec![s("wait"), s("genesis_bundle")]),
     }
 }
 
