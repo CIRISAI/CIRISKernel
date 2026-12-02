@@ -34,6 +34,37 @@ Planted breaks (MUT), each must change a case of check_mls.py:
     seat_unread             a member not seated at the head keeps its devices as leaves
     not_by_member_unread    a vouch under a key that is not the member's counts
     delta_drops_removal     delta reports no removal
+
+The Commit readings (CC 5.1; the Constitution's formal/mls_commit model, rule 2026-12-01, the text is owed), over rows
+`{kind: "commit", head: the roster head it realises (refs.head), prev: the Commit it extends (refs.prev, None on the
+first epoch), further: the other branches it names (refs.further_prev), cites: the KeyPackages it spends
+(refs.also.cites), leaves: the device keys its tree holds once applied (the caller's reading of the group; None where it
+states none)}` and `{kind: "key_package"}`. A Commit is authored, never counted; the Rust twin is `mls::commit_head`,
+`mls::commit_delta`, `mls::branch_standing`, `mls::key_package_spent_by`.
+
+    stands        a Commit STANDS where every row it cites (head, prev, further) is held, every Commit it names stands, it
+                  states a roster head and its tree, and its tree holds no leaf that is not a leaf at its roster head
+                  (members_at of the Commit row): it realises every removal concluded in the past of its head. A cited row
+                  not held is a wait, never a no.
+    commit_head   over the Commits the caller names: the standing Commits no standing Commit names (prev or further).
+                  ("empty",) where none stands (the group's first epoch is the head), ("one", id), ("fork", [ids]): two
+                  Commits on one predecessor are both branches until a later Commit names both; no instant, arrival order or
+                  digest picks. ("wait", id) where a Commit named, or a row one cites, is not held.
+    commit_delta  the leaves added and removed from the Commit it extends to the Commit (delta; from None on the first).
+    branch_standing  whether the Commit stands: a call key is derived only from a standing branch.
+    key_package_spent_by  the standing Commits that cite the KeyPackage (consume-once): spent when not empty.
+
+Planted breaks of the Commit readings (MUT), each must change a case of check_commit.py (the first seven are the TLA
+model's mutations):
+    rank_by_arrival         a fork keeps the Commit first in the rows' order
+    rank_by_instant         a fork keeps the Commit of the earliest instant
+    rank_by_digest          a fork keeps the Commit of the least digest
+    skip_removal            a Commit stands without realising the removals concluded in its head's past
+    key_from_held           a call key may be derived from a held Commit that does not stand
+    names_need_not_stand    a Commit stands on Commits it names that do not
+    join_reads_prev_only    a deciding Commit shadows only its prev: the other branch stays a head
+    spent_by_held           a KeyPackage is spent by any held Commit that cites it
+    wait_unread             a cited row not held leaves the Commit out instead of waiting
 """
 import os
 import sys
@@ -140,3 +171,118 @@ def delta(S, room, frm, to):
     if "delta_drops_removal" in MUT:
         removes = []
     return (adds, removes)
+
+
+# ---- the Commit readings -------------------------------------------------------------------------------------------
+def _held(S, i):
+    return i in S.by and bool(S.C.get(i))
+
+
+def _names(r):
+    return ([r["prev"]] if r.get("prev") is not None else []) + list(r.get("further") or ())
+
+
+class _Stands:
+    """Whether Commits stand over the concluded state S, memoised: ("wait", id), True or False."""
+
+    def __init__(self, S, room):
+        self.S, self.room, self.memo = S, room, {}
+
+    def stands(self, i):
+        if i in self.memo:
+            return self.memo[i]
+        S = self.S
+        if not _held(S, i):
+            return ("wait", i)
+        r = S.by[i]
+        if r["kind"] != "commit":
+            return False
+        self.memo[i] = False          # a cycle of fields (not of names) fails closed
+        cited = list(r.get("head") or ()) + _names(r)
+        waits = sorted(x for x in cited if not _held(S, x))
+        if waits and "wait_unread" in MUT:
+            self.memo[i] = False
+            return False
+        if waits:
+            self.memo[i] = ("wait", waits[0])
+            return self.memo[i]
+        subs = [self.stands(n) for n in _names(r)]
+        if "names_need_not_stand" in MUT:
+            subs = [True for _ in subs]
+        waits = sorted(x[1] for x in subs if isinstance(x, tuple))
+        if waits:
+            self.memo[i] = ("wait", waits[0])
+        elif not all(x is True for x in subs):
+            self.memo[i] = False
+        elif not r.get("head") or r.get("leaves") is None:
+            self.memo[i] = False
+        elif "skip_removal" in MUT:
+            self.memo[i] = True
+        else:
+            at = members_at(S, self.room, i)
+            self.memo[i] = ("wait", at[1]) if isinstance(at, tuple) else set(r["leaves"]) <= set(at)
+        return self.memo[i]
+
+
+def branch_standing(S, room, commit):
+    """True or False whether `commit` stands, or ("wait", id)."""
+    if "key_from_held" in MUT and _held(S, commit) and S.by[commit]["kind"] == "commit":
+        return True
+    return _Stands(S, room).stands(commit)
+
+
+def commit_head(S, room, commits):
+    """The heads of the Commits `commits` names: ("empty",), ("one", id), ("fork", [ids]) or ("wait", id)."""
+    st = _Stands(S, room)
+    res = {i: st.stands(i) for i in commits}
+    waits = sorted(r[1] for r in res.values() if isinstance(r, tuple))
+    if waits and "wait_unread" not in MUT:
+        return ("wait", waits[0])
+    up = sorted(i for i, r in res.items() if r is True)
+    shadowed = set()
+    for i in up:
+        r = S.by[i]
+        shadowed |= {r["prev"]} if "join_reads_prev_only" in MUT else set(_names(r))
+    heads = [i for i in up if i not in shadowed]
+    if len(heads) > 1:
+        rows = [r["id"] for r in S.rows]
+        if "rank_by_arrival" in MUT:
+            heads = [min(heads, key=rows.index)]
+        elif "rank_by_instant" in MUT:
+            heads = [min(heads, key=lambda i: S.by[i].get("asserted_at"))]
+        elif "rank_by_digest" in MUT:
+            heads = [min(heads, key=lambda i: S.by[i].get("digest"))]
+    if not heads:
+        return ("empty",)
+    return ("one", heads[0]) if len(heads) == 1 else ("fork", heads)
+
+
+def commit_delta(S, room, commit):
+    """The leaves added and removed from the Commit `commit` extends to `commit`: (adds, removes), or ("wait", id)."""
+    if not _held(S, commit) or S.by[commit]["kind"] != "commit":
+        return ("wait", commit)
+    return delta(S, room, S.by[commit].get("prev"), commit)
+
+
+def key_package_spent_by(S, room, commits, package):
+    """The sorted standing Commits among `commits` that cite `package`, or ("wait", id)."""
+    st = _Stands(S, room)
+    out, waits = [], []
+    for i in sorted(commits):
+        if not _held(S, i):
+            waits.append(i)
+            continue
+        r = S.by[i]
+        if r["kind"] != "commit" or package not in (r.get("cites") or ()):
+            continue
+        if "spent_by_held" in MUT:
+            out.append(i)
+            continue
+        x = st.stands(i)
+        if isinstance(x, tuple):
+            waits.append(x[1])
+        elif x:
+            out.append(i)
+    if waits:
+        return ("wait", sorted(waits)[0])
+    return out

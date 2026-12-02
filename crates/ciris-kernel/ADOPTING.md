@@ -1722,6 +1722,41 @@ recomputes from a group id that the group is of the room the vouch names.
   a superseding or withdrawn vouch is read); the key-lane revocations of the device keys; and the head rows. The
   reading of a device's revocation is `seat::person_keys`', which reads no instant (a key-lane revocation whose
   `revoked_after` is later than `t` already leaves no leaf), and `key_end::revoked_at` at `t`.
+### The MLS Commit readings (Edge 2b, 2c, 2d; `mls`, 0.6.11)
+
+Read from the Constitution's checked TLA+ model `formal/mls_commit` (`MlsCommit.tla`, RULE.md); no sentence of the Parts
+states the rule yet, so the text is owed and this is as shipped there. An `mls:commit:v1` row is authored, never counted.
+It names in `refs.head` the roster head it realises, in `refs.prev` the Commit it extends, in `refs.further_prev` the other
+branches it decides, and in `refs.also.cites` each KeyPackage it spends. No clock, no hash, no crypto: the group ids are
+yours (see above) and you gather the Commits of a group.
+
+- **Present the Commit** by `mls::CommitRow` (beside `LeafVouchRow`; every default fails closed): `is_commit`,
+  `commit_prev` (none on the first epoch), `commit_further_prev`, `commit_cites`, and `commit_leaves`, the device keys the
+  group's tree holds once the Commit is applied, as you read the group (the crate reads no MLS bytes; none stated, so the
+  Commit does not stand). The Commit's roster head is its `SeatRow::head()` (`refs.head`), and the row is its own head row
+  for `members_at`: it must name the vouches and revocations it relies on, and states its `asserted_at`.
+- **`mls::branch_standing(&c, &law, &spec, &who, &room, &commit) -> Result<bool, Wait<Id>>`**: the Commit STANDS where every
+  row it cites (head, prev, further_prev) is held, every Commit it names stands, it states a head and a tree, and its tree
+  holds no leaf that is not a leaf at its roster head (`members_at` of the Commit): it realises every removal concluded in
+  its head's past (a seat ended, a resignation, a revoked device, a lapsed or withdrawn vouch). **Derive a call key only
+  from a standing branch.** A standing Commit need not be a head. A row that is not a Commit does not stand.
+- **`mls::commit_head(&c, &law, &spec, &who, &room, &commits) -> CommitHead<Id>`**: over the Commit ids you name, the standing
+  Commits that no standing Commit names in `prev` or `further_prev`: `Empty` (none stands; the first epoch is the head),
+  `One(id)`, `Fork(set)` (two Commits on one predecessor are both branches until a later Commit names both), `Waits(id)` (a
+  Commit you name, or a row a Commit cites, is not held). No instant, arrival order or digest picks a branch. A deciding
+  Commit that does not stand decides nothing: the fork stays open.
+- **`mls::commit_delta(&c, &law, &spec, &who, &room, &commit) -> Result<Delta, Wait<Id>>`**: `delta` from the Commit it extends
+  (`prev`; none is the empty group) to the Commit; a Commit that does not stand has one too. A node holding a key under the
+  epoch of the earlier Commit refuses it while `removes` is not empty.
+- **`mls::key_package_spent_by(&c, &law, &spec, &who, &room, &commits, &package) -> Result<BTreeSet<Id>, Wait<Id>>`** and
+  `key_package_spent(..) -> Result<bool, Wait<Id>>`: a KeyPackage is spent by each standing Commit among `commits` that
+  cites it (consume-once); a fork whose branches cite one KeyPackage names both. The KeyPackage row itself need not be held.
+- **Judgement calls** (RULE.md leaves them open): the tree is presented by the caller (`commit_leaves`) and the removals owed are
+  read as the leaves in it that are no leaf at the head, where the model inherits trees along `prev` and removes; the order
+  of roster heads along a branch is not checked (the model does not either); the model's "a Commit that arrives before what
+  it names does not stand until it arrives" is a `Wait` here (fail closed), so a node reads no head over a Commit set that
+  holds an unheld name.
+
 ### Erasure, the kept table, revoke-all, an in-room owner binding (persist, 0.6.10)
 
 - **Revoke-all is a value, not a missing one** (`KeyEndRow::revocation()` now returns `Option<(&Key, Option<T>)>`).

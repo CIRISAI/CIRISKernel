@@ -7,6 +7,7 @@ pub mod eager;
 use ciris_kernel::cut::CutSpec;
 use ciris_kernel::head::{Duty, Entry, Kind};
 use ciris_kernel::key_end::{EndRule, KeyEndRow, Record};
+use ciris_kernel::mls::LeafVouchRow;
 use ciris_kernel::seat::{is_identity_reference, Conf, Obj, Reference, SeatKind, SeatRow};
 use ciris_kernel::window::{WinKind, WindowRow};
 use ciris_kernel::Row;
@@ -329,6 +330,10 @@ pub struct TRow {
     pub target: Option<String>,
     pub content: Option<String>,
     pub cites: Vec<String>,
+    /// A Commit's `prev`, `further` (`refs.further_prev`) and the `leaves` of its tree (mls).
+    pub prev: Option<String>,
+    pub further: Vec<String>,
+    pub leaves: Option<Vec<String>>,
     pub under: Option<String>,
     pub window: Option<String>,
     pub says: Option<String>,
@@ -453,6 +458,9 @@ impl TRow {
             target: if m.get("target").is_some_and(|t| matches!(t, J::Str(_))) { opt(&m, "target") } else { None },
             content: opt(&m, "content"),
             cites: strs(&m, "cites"),
+            prev: opt(&m, "prev"),
+            further: strs(&m, "further"),
+            leaves: m.get("leaves").filter(|x| matches!(x, J::Arr(_))).map(|x| x.strs()),
             under: opt(&m, "under"),
             window: opt(&m, "window"),
             says: if m.get("says").is_some_and(|t| matches!(t, J::Str(_))) { opt(&m, "says") } else { None },
@@ -1069,4 +1077,37 @@ pub fn windows_of(j: &J) -> BTreeMap<String, WindowSpec<i64>> {
             )
         })
         .collect()
+}
+
+// the vouch as the model's dicts state it: `member`, `room`, `valid_from`, `valid_until`; a withdrawal's `target`
+impl LeafVouchRow for TRow {
+    fn is_leaf_vouch(&self) -> bool {
+        self.kind == "leaf_vouch"
+    }
+    fn vouch_member(&self) -> Option<&String> {
+        match self.m.get("member") {
+            Some(J::Str(s)) if self.kind == "leaf_vouch" => Some(s),
+            _ => None,
+        }
+    }
+    fn vouch_room(&self) -> Option<Obj<String, String>> {
+        if self.kind == "leaf_vouch" {
+            self.room.clone()
+        } else {
+            None
+        }
+    }
+    fn vouch_from(&self) -> Option<<TRow as KeyEndRow>::T> {
+        self.fi("valid_from")
+    }
+    fn vouch_until(&self) -> Option<<TRow as KeyEndRow>::T> {
+        self.fi("valid_until")
+    }
+    fn vouch_withdraws(&self) -> Option<&String> {
+        if self.kind == "leaf_withdraw" {
+            self.target.as_ref()
+        } else {
+            None
+        }
+    }
 }

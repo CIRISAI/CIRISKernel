@@ -1,5 +1,9 @@
 # Changelog — ciris-kernel
 
+## [0.6.11]
+
+- **Added: the MLS Commit readings** (`mls`, CC 5.1; read from the Constitution's checked TLA+ model `formal/mls_commit`, `MlsCommit.tla` and RULE.md, as shipped there; no sentence of the Parts states the rule yet): `CommitRow` (beside `LeafVouchRow`; every default fails closed), `commit_head` (`CommitHead::{Empty, One, Fork, Waits}`: two Commits on one predecessor both stand as branches until a later Commit names both in `prev` and `further_prev`; no instant, arrival order or digest picks), `branch_standing` (a Commit stands where every row it cites is held, every Commit it names stands, and its tree holds no leaf that is not a leaf at its roster head, `members_at` of the Commit row: it realises every removal concluded in its head's past; a call key is derived only from a standing branch), `commit_delta` (`delta` from the Commit it extends), `key_package_spent_by` / `key_package_spent` (a KeyPackage is spent by each standing Commit citing it in `refs.also.cites`; consume-once). A cited row not held is `Wait`. Reference `models/causal_kernel/mls.py`, `check_commit.py` (fixture `mls_commit.json`, `tests/mls_commit.rs`).
+
 ## [0.6.10]
 
 Pins Constitution `v1.0-rc23-pre11` (c43bf0a, family_model sha256 73ee34a1). Does NOT read the charter `suites` member.

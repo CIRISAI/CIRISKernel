@@ -44,6 +44,10 @@ Sources (all under models/):
     mls       causal_kernel/check_mls.py: the leaves of a room's MLS group (CC 5.1, CC 5.4.4): the leaves at a roster head, the live
               vouches of a device, the delta between two heads. tests/mls.rs replays it through mls::members_at,
               mls::leaf_vouch_live and mls::delta.
+    mls_commit causal_kernel/check_commit.py: the MLS Commit readings (kernel 0.6.11), read from the Constitution's
+              formal/mls_commit model: the heads of a group's Commits (one, a fork, none, a wait), whether a Commit stands, the
+              delta a Commit makes, whether a KeyPackage is spent. tests/mls_commit.rs replays it through mls::commit_head,
+              mls::branch_standing, mls::commit_delta and mls::key_package_spent_by.
     consent_state causal_kernel/check_consent_state.py: a party's stance toward a target, the per-party boundary fold (CC 3.3.1): granted,
               revoked, none, ended. tests/consent_state.rs replays it through consent_state::stance_fold.
     signers   causal_kernel/check_signers.py: who may sign a row of a family (CC 3.1, the signer_rule column). tests/signers.rs
@@ -1233,6 +1237,16 @@ def mls_cases():
     return out
 
 
+def mls_commit_cases():
+    """check_commit.py's cases (kernel 0.6.11): the heads of a group's Commits, whether a Commit stands, its delta, a
+    KeyPackage spent."""
+    import check_commit as MCC
+    assert not MCC.problems()
+    out = MCC.fixture(with_refs)
+    out["law"] = key_person_cases()["law"]
+    return out
+
+
 def main():
     out = {}
     dump("lib.json", lib_cases(), out)
@@ -1254,6 +1268,7 @@ def main():
     dump("key_person.json", key_person_cases(), out)
     dump("owner_lane.json", owner_lane_cases(), out)
     dump("mls.json", mls_cases(), out)
+    dump("mls_commit.json", mls_commit_cases(), out)
     dump("key_end_counts.json", key_view_cases(), out)
     dump("election_close.json", election_close_cases(), out)
     dump("acts.json", acts_cases(), out)

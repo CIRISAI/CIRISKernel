@@ -49,6 +49,25 @@
 //!
 //! Read as a function of the concluded rows and the head's own instant, no arrival order is read. As shipped: not
 //! yet; this is the reading the text states, for persist's M-c and M-d.
+//!
+//! **The Commit readings** (0.6.11; the Constitution's checked model `formal/mls_commit`, `MlsCommit.tla` and its
+//! RULE.md; no sentence of the Parts states the rule yet, so none is quoted here): `models/causal_kernel/mls.py`,
+//! `check_commit.py`. An `mls:commit:v1` row is authored, never counted. It names in `refs.head` the roster head it
+//! realises (the row is its own head row for [`members_at`]), in `refs.prev` the Commit it extends, in
+//! `refs.further_prev` the other branches it decides, and in `refs.also.cites` each KeyPackage it spends
+//! ([`CommitRow`]).
+//!
+//! - **A Commit STANDS** ([`branch_standing`]) where every row it cites is held, every Commit it names stands, it states
+//!   a roster head and its tree, and its tree holds no leaf that is not a leaf at its roster head ([`members_at`] of the
+//!   Commit row): it realises every removal concluded in its head's past (a seat ended, a resignation, a revoked
+//!   device, a lapsed or withdrawn vouch). **A call key is derived only from a standing branch.**
+//! - **The heads** ([`commit_head`]): two Commits on one predecessor both stand, as two branches ([`CommitHead::Fork`])
+//!   until a later Commit names both (`prev` and `further_prev`). No instant, arrival order or digest picks one.
+//! - **A KeyPackage is spent** ([`key_package_spent_by`]) by each standing Commit that cites it; consume-once.
+//! - **[`commit_delta`]** is [`delta`] from the Commit it extends to the Commit.
+//!
+//! A cited row not held is `Wait`, never a no: the caller names the Commits of the group, and an unheld one, or an
+//! unheld row a Commit names, waits. The group ids are the caller's.
 
 use crate::cut::CutSpec;
 use crate::graph::Graph;
@@ -259,4 +278,254 @@ where
         None => BTreeSet::new(),
     };
     Ok(Delta { adds: b.difference(&a).cloned().collect(), removes: a.difference(&b).cloned().collect() })
+}
+
+/// An `mls:commit:v1` row (and a KeyPackage it spends) as this module reads it, beside [`LeafVouchRow`]. The Commit's
+/// roster head is [`SeatRow::head`] (`refs.head`). Every default fails closed: a row that does not say is no Commit, and a
+/// Commit that states no head or no tree does not stand.
+pub trait CommitRow: LeafVouchRow {
+    /// The row is an `mls:commit:v1`. Default: no.
+    fn is_commit(&self) -> bool {
+        false
+    }
+    /// On a Commit: the Commit it extends (`refs.prev`); none on the group's first epoch. Default: none.
+    fn commit_prev(&self) -> Option<&Self::Id> {
+        None
+    }
+    /// On a Commit: the other branches it names (`refs.further_prev`). Default: none.
+    fn commit_further_prev(&self) -> &[Self::Id] {
+        &[]
+    }
+    /// On a Commit: each KeyPackage it spends (`refs.also.cites`). Default: none.
+    fn commit_cites(&self) -> &[Self::Id] {
+        &[]
+    }
+    /// On a Commit: the device keys the group's tree holds once it is applied, as the caller reads the group (this crate
+    /// reads no MLS bytes). Default: none stated, so the Commit does not stand.
+    fn commit_leaves(&self) -> Option<&[Self::Key]> {
+        None
+    }
+}
+
+/// The head of a group's Commits ([`commit_head`]).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum CommitHead<I> {
+    /// No Commit stands: the group's first epoch is the head.
+    Empty,
+    /// One head.
+    One(I),
+    /// Two or more branches, none decided. No instant, arrival order or digest picks.
+    Fork(BTreeSet<I>),
+    /// A Commit named, or a row one cites, is not held.
+    Waits(I),
+}
+
+// whether Commits stand over the concluded set `c`, memoised: `Err(id)` is a wait on `id`
+struct Stands<'a, 'b, 'w, R: CommitRow, S> {
+    c: &'b Concluded<'a, R>,
+    law: &'b SeatLaw,
+    spec: &'b S,
+    who: &'b Parties<'w, R::Key, R::Id>,
+    room: &'b Obj<R::Id, R::Key>,
+    memo: BTreeMap<R::Id, Result<bool, R::Id>>,
+}
+
+impl<'a, 'b, 'w, R, S> Stands<'a, 'b, 'w, R, S>
+where
+    R: CommitRow + Dated<Instant = <R as KeyEndRow>::T>,
+    S: CutSpec<R>,
+{
+    fn new(
+        c: &'b Concluded<'a, R>,
+        law: &'b SeatLaw,
+        spec: &'b S,
+        who: &'b Parties<'w, R::Key, R::Id>,
+        room: &'b Obj<R::Id, R::Key>,
+    ) -> Self {
+        Stands { c, law, spec, who, room, memo: BTreeMap::new() }
+    }
+
+    // the index of a row that is held and concluded
+    fn held(&self, id: &R::Id) -> Option<usize> {
+        self.c.g.idx(id).filter(|i| self.c.cs().binary_search(i).is_ok())
+    }
+
+    fn stands(&mut self, id: &R::Id) -> Result<bool, R::Id> {
+        if let Some(m) = self.memo.get(id) {
+            return m.clone();
+        }
+        let Some(i) = self.held(id) else { return Err(id.clone()) };
+        let r = self.c.g.row(i);
+        if !r.is_commit() {
+            return Ok(false);
+        }
+        self.memo.insert(id.clone(), Ok(false)); // a cycle of fields (not of names) fails closed
+        let names: Vec<R::Id> = r.commit_prev().into_iter().chain(r.commit_further_prev()).cloned().collect();
+        let waits: BTreeSet<&R::Id> = r.head().iter().chain(&names).filter(|x| self.held(x).is_none()).collect();
+        let out = if let Some(w) = waits.into_iter().next() {
+            Err(w.clone())
+        } else {
+            let subs: Vec<Result<bool, R::Id>> = names.iter().map(|n| self.stands(n)).collect();
+            if let Some(w) = subs.iter().filter_map(|x| x.as_ref().err()).min() {
+                Err(w.clone())
+            } else if !subs.iter().all(|x| matches!(x, Ok(true))) || r.head().is_empty() {
+                Ok(false)
+            } else if let Some(tree) = r.commit_leaves() {
+                members_at(self.c, self.law, self.spec, self.who, self.room, id)
+                    .map(|at| tree.iter().all(|k| at.contains(k)))
+                    .map_err(|w| w.0)
+            } else {
+                Ok(false)
+            }
+        };
+        self.memo.insert(id.clone(), out.clone());
+        out
+    }
+}
+
+/// Whether the Commit `commit` stands (see the module): a call key is derived only from a standing branch. A standing
+/// Commit need not be a head. `Err(Wait(x))` where the Commit, a row it cites or a Commit it names is not held. The
+/// reference is `mls.branch_standing`.
+pub fn branch_standing<R, S>(
+    c: &Concluded<'_, R>,
+    law: &SeatLaw,
+    spec: &S,
+    who: &Parties<'_, R::Key, R::Id>,
+    room: &Obj<R::Id, R::Key>,
+    commit: &R::Id,
+) -> Result<bool, Wait<R::Id>>
+where
+    R: CommitRow + Dated<Instant = <R as KeyEndRow>::T>,
+    S: CutSpec<R>,
+{
+    Stands::new(c, law, spec, who, room).stands(commit).map_err(Wait)
+}
+
+/// The heads of the Commits `commits` (the group's, as the caller gathered them): the standing Commits that no standing
+/// Commit names in `prev` or `further_prev`. [`CommitHead::Empty`] where none stands. Two Commits on one predecessor are
+/// both heads ([`CommitHead::Fork`]) until a later Commit names both; no instant, arrival order or digest picks one.
+/// [`CommitHead::Waits`] where a Commit named is not held or one of them waits (fail closed). The reference is
+/// `mls.commit_head`.
+pub fn commit_head<R, S>(
+    c: &Concluded<'_, R>,
+    law: &SeatLaw,
+    spec: &S,
+    who: &Parties<'_, R::Key, R::Id>,
+    room: &Obj<R::Id, R::Key>,
+    commits: &BTreeSet<R::Id>,
+) -> CommitHead<R::Id>
+where
+    R: CommitRow + Dated<Instant = <R as KeyEndRow>::T>,
+    S: CutSpec<R>,
+{
+    let mut st = Stands::new(c, law, spec, who, room);
+    let mut up: Vec<&R::Id> = Vec::new();
+    let mut waits: BTreeSet<R::Id> = BTreeSet::new();
+    for id in commits {
+        match st.stands(id) {
+            Ok(true) => up.push(id),
+            Ok(false) => {}
+            Err(w) => {
+                waits.insert(w);
+            }
+        }
+    }
+    if let Some(w) = waits.into_iter().next() {
+        return CommitHead::Waits(w);
+    }
+    let mut shadowed: BTreeSet<&R::Id> = BTreeSet::new();
+    for &id in &up {
+        let r = c.g.row(c.g.idx(id).expect("a standing Commit is held"));
+        shadowed.extend(r.commit_prev().into_iter().chain(r.commit_further_prev()));
+    }
+    let mut heads: BTreeSet<R::Id> = up.into_iter().filter(|i| !shadowed.contains(i)).cloned().collect();
+    match heads.len() {
+        0 => CommitHead::Empty,
+        1 => CommitHead::One(heads.pop_first().expect("one head")),
+        _ => CommitHead::Fork(heads),
+    }
+}
+
+/// The leaves added and removed from the Commit `commit` extends (`refs.prev`; none on the first epoch is the empty
+/// group) to `commit`: [`delta`] between the roster heads the two Commits name, each read at the Commit row. A Commit
+/// that does not stand has a delta too. `Err(Wait(x))` where `commit` is not a held Commit, or as [`delta`]. The
+/// reference is `mls.commit_delta`.
+pub fn commit_delta<R, S>(
+    c: &Concluded<'_, R>,
+    law: &SeatLaw,
+    spec: &S,
+    who: &Parties<'_, R::Key, R::Id>,
+    room: &Obj<R::Id, R::Key>,
+    commit: &R::Id,
+) -> Result<Delta<R::Key>, Wait<R::Id>>
+where
+    R: CommitRow + Dated<Instant = <R as KeyEndRow>::T>,
+    S: CutSpec<R>,
+{
+    let r = c.g.idx(commit).filter(|i| c.cs().binary_search(i).is_ok()).map(|i| c.g.row(i));
+    match r {
+        Some(r) if r.is_commit() => delta(c, law, spec, who, room, r.commit_prev(), commit),
+        _ => Err(Wait(commit.clone())),
+    }
+}
+
+/// The standing Commits among `commits` that cite the KeyPackage `package` (`refs.also.cites`): it is SPENT where this is
+/// not empty (consume-once). Two standing Commits on one KeyPackage (a fork) are both named; none is picked.
+/// `Err(Wait(x))` where a Commit named is not held, or a Commit that cites the package waits. The reference is
+/// `mls.key_package_spent_by`.
+pub fn key_package_spent_by<R, S>(
+    c: &Concluded<'_, R>,
+    law: &SeatLaw,
+    spec: &S,
+    who: &Parties<'_, R::Key, R::Id>,
+    room: &Obj<R::Id, R::Key>,
+    commits: &BTreeSet<R::Id>,
+    package: &R::Id,
+) -> Result<BTreeSet<R::Id>, Wait<R::Id>>
+where
+    R: CommitRow + Dated<Instant = <R as KeyEndRow>::T>,
+    S: CutSpec<R>,
+{
+    let mut st = Stands::new(c, law, spec, who, room);
+    let (mut out, mut waits) = (BTreeSet::new(), BTreeSet::new());
+    for id in commits {
+        let Some(i) = st.held(id) else {
+            waits.insert(id.clone());
+            continue;
+        };
+        let r = c.g.row(i);
+        if !r.is_commit() || !r.commit_cites().contains(package) {
+            continue;
+        }
+        match st.stands(id) {
+            Ok(true) => {
+                out.insert(id.clone());
+            }
+            Ok(false) => {}
+            Err(w) => {
+                waits.insert(w);
+            }
+        }
+    }
+    match waits.into_iter().next() {
+        Some(w) => Err(Wait(w)),
+        None => Ok(out),
+    }
+}
+
+/// Whether the KeyPackage `package` is spent: [`key_package_spent_by`] names a Commit.
+pub fn key_package_spent<R, S>(
+    c: &Concluded<'_, R>,
+    law: &SeatLaw,
+    spec: &S,
+    who: &Parties<'_, R::Key, R::Id>,
+    room: &Obj<R::Id, R::Key>,
+    commits: &BTreeSet<R::Id>,
+    package: &R::Id,
+) -> Result<bool, Wait<R::Id>>
+where
+    R: CommitRow + Dated<Instant = <R as KeyEndRow>::T>,
+    S: CutSpec<R>,
+{
+    key_package_spent_by(c, law, spec, who, room, commits, package).map(|s| !s.is_empty())
 }

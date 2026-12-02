@@ -1608,6 +1608,35 @@ plant "erasure: a route none erases" src/erasure.rs '        Route::Nothing => r
 plant "erasure: a gap route erases" src/erasure.rs '        Route::Undecided => return Erase::Refuse(Reason::RouteUndecided),' '        Route::Undecided => false,'
 plant "erasure: a steward purge naming a bundle not in force counts" src/erasure.rs '    if !hs.contains(head) {' '    if false {'
 
+# 0.6.11: the MLS Commit readings (tests/mls_commit.rs)
+plant "mls commit: a Commit stands without realising a removal concluded in its head's past" src/mls.rs '.map(|at| tree.iter().all(|k| at.contains(k)))' '.map(|_| tree.iter().all(|_| true))'
+plant "mls commit: a Commit stands on Commits it names that do not" src/mls.rs 'let subs: Vec<Result<bool, R::Id>> = names.iter().map(|n| self.stands(n)).collect();' 'let subs: Vec<Result<bool, R::Id>> = names.iter().map(|n| self.stands(n).map(|_| true)).collect();'
+plant "mls commit: a deciding Commit shadows only its prev" src/mls.rs 'shadowed.extend(r.commit_prev().into_iter().chain(r.commit_further_prev()));' 'shadowed.extend(r.commit_prev());'
+plant "mls commit: a call key from a held Commit that does not stand" src/mls.rs 'Stands::new(c, law, spec, who, room).stands(commit).map_err(Wait)' 'Stands::new(c, law, spec, who, room).stands(commit).map(|_| true).map_err(Wait)'
+plant "mls commit: a KeyPackage is spent by a Commit that does not stand" src/mls.rs '            Ok(true) => {
+                out.insert(id.clone());
+            }
+            Ok(false) => {}
+' '            Ok(_) => {
+                out.insert(id.clone());
+            }
+'
+plant "mls commit: a fork keeps one branch" src/mls.rs '        _ => CommitHead::Fork(heads),' '        _ => CommitHead::One(heads.pop_first().expect("a head")),'
+plant "mls commit: a Commit not held is not waited on" src/mls.rs '        return CommitHead::Waits(w);' '        let _ = w;'
+plant "mls commit: a Commit's delta is read from the empty group" src/mls.rs 'Some(r) if r.is_commit() => delta(c, law, spec, who, room, r.commit_prev(), commit),' 'Some(r) if r.is_commit() => delta(c, law, spec, who, room, None, commit),'
+plant "mls commit: a Commit stating no tree stands" src/mls.rs '                    .map_err(|w| w.0)
+            } else {
+                Ok(false)
+            }' '                    .map_err(|w| w.0)
+            } else {
+                Ok(true)
+            }'
+plant "mls commit: a row that is not a Commit stands" src/mls.rs '        if !r.is_commit() {
+            return Ok(false);
+        }' '        if false {
+            return Ok(false);
+        }'
+
 if [ "$n" -eq 1 ]; then
   echo "ciris-kernel plants: $caught of $total caught"
 else
