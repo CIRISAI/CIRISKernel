@@ -211,6 +211,8 @@ fn the_owners_several_rows_end_to_end() {
                 owner_binding: false,
                 agent: true,
                 head: None,
+                family: None,
+                selectors: vec![],
             };
             let w = |signer: &str, head: &str| WRow {
                 id: "w".into(),
@@ -250,5 +252,7 @@ fn t_like(t: &WRow) -> WRow {
         owner_binding: false,
         agent: false,
         head: None,
+        family: None,
+        selectors: vec![],
     }
 }

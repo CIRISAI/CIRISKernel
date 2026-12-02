@@ -45,7 +45,7 @@ pub trait KeyEndRow: Row {
     /// `revoked_after` is REVOKE-ALL (CC 2.4.1.1: "Absent member = revoke-all", "every row the key signed is then
     /// void"): no statement of the key counts, in the revocation's past or not, and the key is never live. Where a key
     /// carries several revocations the effective bound is their minimum, an absent one sorting as negative infinity
-    /// (a later revocation may lower the bound and never raise it): [`revoked_by`] and [`ends`] read every revocation
+    /// (a later revocation may lower the bound and never raise it): the key lane's revocation reading and [`ends`] read every revocation
     /// held, so no revocation raises what another lowered. An adapter that cannot state an absent bound presented a
     /// number for every revocation, which answers as before.
     fn revocation(&self) -> Option<(&Self::Key, Option<Self::T>)> {
