@@ -137,6 +137,10 @@
          }
         ]
        }
+      },
+      "cohort_scope": "community",
+      "community_id": {
+       "$group": "g"
       }
      }
     }
@@ -402,6 +406,10 @@
          }
         ]
        }
+      },
+      "cohort_scope": "community",
+      "community_id": {
+       "$group": "g"
       }
      }
     }
@@ -612,6 +620,10 @@
          }
         ]
        }
+      },
+      "cohort_scope": "community",
+      "community_id": {
+       "$group": "g"
       }
      }
     },
@@ -900,6 +912,10 @@
          }
         ]
        }
+      },
+      "cohort_scope": "community",
+      "community_id": {
+       "$group": "g"
       }
      }
     },
@@ -1313,6 +1329,10 @@
          }
         ]
        }
+      },
+      "cohort_scope": "community",
+      "community_id": {
+       "$group": "g"
       }
      }
     },
@@ -1851,6 +1871,10 @@
          }
         ]
        }
+      },
+      "cohort_scope": "community",
+      "community_id": {
+       "$group": "g"
       }
      }
     },
@@ -2312,6 +2336,10 @@
          }
         ]
        }
+      },
+      "cohort_scope": "community",
+      "community_id": {
+       "$group": "g"
       }
      }
     },
@@ -3006,6 +3034,10 @@
       "consensus_protocol": "majority",
       "asserted_at": {
        "$ms": 1000
+      },
+      "cohort_scope": "community",
+      "community_id": {
+       "$group": "room"
       }
      }
     },
@@ -3446,6 +3478,10 @@
       "consensus_protocol": "majority",
       "asserted_at": {
        "$ms": 1000
+      },
+      "cohort_scope": "community",
+      "community_id": {
+       "$group": "room"
       }
      }
     },
@@ -3931,6 +3967,10 @@
       "consensus_protocol": "majority",
       "asserted_at": {
        "$ms": 1000
+      },
+      "cohort_scope": "community",
+      "community_id": {
+       "$group": "room"
       }
      }
     },
@@ -4460,6 +4500,10 @@
          }
         ]
        }
+      },
+      "cohort_scope": "community",
+      "community_id": {
+       "$group": "g"
       }
      }
     },
@@ -4791,7 +4835,8 @@
       },
       "valid_until": {
        "$ms": 7776000000
-      }
+      },
+      "cohort_scope": "federation"
      }
     },
     "g": {
@@ -4860,6 +4905,10 @@
          }
         ]
        }
+      },
+      "cohort_scope": "community",
+      "community_id": {
+       "$group": "g"
       }
      }
     },
@@ -5439,6 +5488,10 @@
       },
       "asserted_at": {
        "$ms": 600
+      },
+      "cohort_scope": "community",
+      "community_id": {
+       "$group": "g"
       }
      }
     },
@@ -5482,6 +5535,10 @@
       },
       "asserted_at": {
        "$ms": 500
+      },
+      "cohort_scope": "community",
+      "community_id": {
+       "$group": "g"
       }
      }
     },
@@ -5525,6 +5582,10 @@
       },
       "asserted_at": {
        "$ms": 400
+      },
+      "cohort_scope": "community",
+      "community_id": {
+       "$group": "g"
       }
      }
     },
@@ -5568,6 +5629,10 @@
       },
       "asserted_at": {
        "$ms": 300
+      },
+      "cohort_scope": "community",
+      "community_id": {
+       "$group": "g"
       }
      }
     },
@@ -5611,6 +5676,10 @@
       },
       "asserted_at": {
        "$ms": 200
+      },
+      "cohort_scope": "community",
+      "community_id": {
+       "$group": "g"
       }
      }
     },
@@ -5654,6 +5723,10 @@
       },
       "asserted_at": {
        "$ms": 100
+      },
+      "cohort_scope": "community",
+      "community_id": {
+       "$group": "g"
       }
      }
     },
@@ -5738,7 +5811,11 @@
         ]
        }
       },
-      "membership": "private"
+      "membership": "private",
+      "cohort_scope": "community",
+      "community_id": {
+       "$group": "g"
+      }
      },
      "refs": {
       "also": {
@@ -6546,6 +6623,10 @@
         "byte": 7,
         "len": 32
        }
+      },
+      "cohort_scope": "family",
+      "family_id": {
+       "$group": "g"
       }
      }
     },
@@ -6603,6 +6684,10 @@
       },
       "dissolved_at": {
        "$ms": 100
+      },
+      "cohort_scope": "family",
+      "family_id": {
+       "$group": "g"
       }
      },
      "refs": {
@@ -6843,6 +6928,10 @@
          }
         ]
        }
+      },
+      "cohort_scope": "community",
+      "community_id": {
+       "$group": "g"
       }
      }
     },
@@ -7398,6 +7487,10 @@
          }
         ]
        }
+      },
+      "cohort_scope": "community",
+      "community_id": {
+       "$group": "g"
       }
      }
     },

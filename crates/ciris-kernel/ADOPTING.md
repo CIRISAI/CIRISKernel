@@ -104,7 +104,23 @@ seats' key records, the named transparency services' key records, the seats' bin
 verifier follows `prev` back to the first bundle and needs each predecessor and the records it cites, so a row
 cited by a superseded bundle stays public (ruled 2026-11-30). Which bundles are held and of the lineage is the
 store's reading (`root`); the audience lane never reads the trust root.
-An `identity:occurrence` states no `cohort_scope` and is placed at its owner's bindings' cohorts (0.5.4, CC 5.4.6).
+A row that states no `cohort_scope` (0.6.11, CC 2.6.1.11). Present absence with `AudienceRow::stated_scope` (default
+`Some(scope())`: a store that never presents it keeps every answer) and what the reader holds of the genesis bundles that
+name the row with `AudienceRow::genesis` (`Genesis::Valid`: a bundle Valid under the reader's anchor names it;
+`Held`: held, none Valid, which places nothing; `Absent`). `audience::placement_of(row, genesis)` reads it, in this
+order: an accord invocation (`accord:invoke:*`) or accord lifecycle row (`accord:lifecycle`, `accord:lifecycle:*`) at
+`federation`, whatever it carries, FIRST (a halt never waits on a bundle and is never refused for its placement); a row
+that states a scope at that scope, whatever its value (a placement value is no door refusal: the one door rule is
+`cohort_scope` present and paired with its group id, CC 2.1, and is the door's); a key record or seat binding
+(`BUNDLE_NAMED_FAMILIES`: `key:record`, `identity:occurrence`) stating none at `federation` where `Genesis::Valid`, else
+`Reading::Wait(Needs::GenesisBundle)`; any other family stating none `Reading::Invalid`. `place` calls it for a row
+whose `stated_scope` is `None`: `Placed::WaitBundle` (no end, no refusal, no row to name: ask again when a bundle Valid
+under the anchor naming the row is held; `copy::route` parks the row on its own id) or `Refusal::PlacementUnstated`
+(`placement_unstated`). Which bundle is Valid under which anchor, that it is the FIRST of its lineage or names the row
+again (a row a LATER bundle names for the first time states a scope or its bundle concludes nothing), and that a record
+a later record supersedes still serves the bundle that names it, are the trust root's (`genesis`'s input): this lane
+reads the answer, never the bundle. `cited_by_bundle` (serving, above) is a different mark and unchanged.
+An `identity:occurrence` that states no `cohort_scope` is a seat's binding where a bundle names it (above); otherwise it is placed at its owner's bindings' cohorts (0.5.4, CC 5.4.6).
 Place it with `audience::place_occurrence`, not `place` (which still refuses it `scope_unknown` with no scope, and
 which `audiences` still uses: the copy rule does not carry an occurrence). Pass `OccurrenceOwner::Unowned` only where
 the node is KNOWN to have no owner (the commons). Otherwise pass `OccurrenceOwner::Bindings` with the LIVE

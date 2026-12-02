@@ -72,6 +72,17 @@ The founding inputs MUST equal the first `group:roster` version's members of the
 places itself by its own payload members (`cohort_scope`, `community_id`, `family_id`), written with
 `{"$group": "g"}`.
 
+**Placement (0.6.11).** Every row states `cohort_scope`, paired with its group id (`family_id` at `family`, `community_id`
+at `community`), except an accord row (closed payload) and a row a genesis bundle names (the minted root's holder and seat
+records and binding, which the minter supplies), and `kernel_vectors.py` asserts it. A `group:roster` is at its own group
+(a family's at `family`, every other group's at `community`); a `key:record` at `federation`, a room key's record (it
+carries `room`) at `community` in that room, a `key:revocation` as its key's record; an `act:ack` at the scope of the acts
+it names; an `identity:occurrence` and its revocation where the rows its key signs must verify (`community` in a room,
+`federation`, or `self` among the person's own devices); an owner binding at `self` (at `federation` only where a story
+needs the node announced); a `key_grant:epoch` at `community` in its room; a `withdraws` as its target. A receipt placed
+elsewhere than the act it names is kept and is no receipt of it (CC 2.7.5): the keyview case `key.view.final_by_ack_elsewhere`
+presents it as no receipt, so x is final for no one.
+
 ## Rows
 
 ```json
@@ -347,7 +358,7 @@ predecessor). A node or agent `key:record` states `valid_until` unless it carrie
 | `seats` | 3, 4, 5, 6, 7 | REPLACED (`seat.duty.r3_…` to `r7_…`): the cases are written over a founding row of scope `duty` with no `duty_holders` map, the older presentation, and a `group:roster` first version has no scope. Each replacement is the same situation over `check_duty_seats.py`'s F3 founding record (a `duty_holders` map). Its expected answers are the model's over those rows, and they equal the old cases' answers |
 | `seats` | 8, 9, 10 | REPLACED (`seat.root.r8_grant_seats_grantee`, `r9_hop_not_accepted`, `r10_depth_cap`): the old cases stand the accord as a seat row of scope `holder` and are concluded by fiat. Each replacement is the same situation as a chain from a root grant (`check_delegation.py`'s `ROOT_CASES`): a genesis bundle, a `trust:confers:v1` grant counted over its holders, and the root seat, the grantee person's `membership:acceptance:v1` answering the grant. They pin the GENESIS-KEY path only: the acceptance is signed under the person's genesis key (kid = iss = the grant's `to`), which the crate's `root_seat` needs in 0.5.0 (it compares the presented signer to the grant's key). No acceptance under another key of the person is emitted. A grant naming an owned key (an agent's or a node's) waits on CC/0.5.1 |
 | `seats` | 13 | emitted (`seat.private.removed_room_key_not_reseated`) under the private-room rulings: each room key is a one-key voice, named by its first (and only) room key's identity reference; each voice's seat commitment names a distinct test person's identity reference, given in the case; no binding is exchanged, and no answer in this case reads one. Each room key's `key:record` (with `room`, `kem_xwing_pubkey` and `seat_commitment`) is a row of the case; the founding record carries `refs.also.voice` (the proposer's key record) and `refs.also.cites` (each founding key's record), and every later row its proposing voice's head |
-| `keyview` | 31, 32, 35, 36, 71, 72 (two readers), 73, 74 (N2a, N2b) | emitted; notes below |
+| `keyview` | 31, 32, 35, 36, 71, 72 (two readers), 73 (and `final_by_ack_elsewhere`), 74 (N2a, N2b) | emitted; notes below |
 | `keyview` | 33 | NOT EMITTED: P3b is a property over generated worlds (compaction keeps a dead key's row a live row names), with no single case to restate; it waits for a chosen instance |
 | `keyview` | 34 | NOT EMITTED, STOPPED: T2 ("live when first held") is a candidate reading in `check_key_end.py`'s time section, not the model's rule; the crate's `key_end::live` reads `now` |
 | `persons` | 26, 27, 30, 75 to 78 (75 with the revoke-all twin) | emitted; notes below |

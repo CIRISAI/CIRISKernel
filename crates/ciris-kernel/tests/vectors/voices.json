@@ -132,6 +132,10 @@
       },
       "asserted_at": {
        "$ms": 0
+      },
+      "cohort_scope": "community",
+      "community_id": {
+       "$group": "room"
       }
      }
     },
@@ -175,6 +179,10 @@
       },
       "asserted_at": {
        "$ms": 0
+      },
+      "cohort_scope": "community",
+      "community_id": {
+       "$group": "room"
       }
      }
     },
@@ -225,6 +233,10 @@
       "membership": "private",
       "asserted_at": {
        "$ms": 0
+      },
+      "cohort_scope": "community",
+      "community_id": {
+       "$group": "room"
       }
      },
      "refs": {
@@ -288,6 +300,10 @@
       },
       "asserted_at": {
        "$ms": 0
+      },
+      "cohort_scope": "community",
+      "community_id": {
+       "$group": "room"
       }
      }
     },
@@ -342,6 +358,10 @@
      "payload": {
       "asserted_at": {
        "$ms": 0
+      },
+      "cohort_scope": "community",
+      "community_id": {
+       "$group": "room"
       }
      },
      "refs": {
@@ -565,6 +585,10 @@
       },
       "asserted_at": {
        "$ms": 0
+      },
+      "cohort_scope": "community",
+      "community_id": {
+       "$group": "room"
       }
      }
     },
@@ -607,6 +631,10 @@
       "membership": "private",
       "asserted_at": {
        "$ms": 0
+      },
+      "cohort_scope": "community",
+      "community_id": {
+       "$group": "room"
       }
      },
      "refs": {
@@ -666,6 +694,10 @@
       },
       "asserted_at": {
        "$ms": 0
+      },
+      "cohort_scope": "community",
+      "community_id": {
+       "$group": "room"
       }
      }
     },
@@ -748,6 +780,10 @@
       },
       "asserted_at": {
        "$ms": 0
+      },
+      "cohort_scope": "community",
+      "community_id": {
+       "$group": "room"
       }
      }
     },
@@ -974,6 +1010,10 @@
       },
       "asserted_at": {
        "$ms": 0
+      },
+      "cohort_scope": "community",
+      "community_id": {
+       "$group": "room"
       }
      }
     },
@@ -1016,6 +1056,10 @@
       "membership": "private",
       "asserted_at": {
        "$ms": 0
+      },
+      "cohort_scope": "community",
+      "community_id": {
+       "$group": "room"
       }
      },
      "refs": {
@@ -1075,6 +1119,10 @@
       },
       "asserted_at": {
        "$ms": 0
+      },
+      "cohort_scope": "community",
+      "community_id": {
+       "$group": "room"
       }
      }
     },
@@ -1157,6 +1205,10 @@
       },
       "asserted_at": {
        "$ms": 0
+      },
+      "cohort_scope": "community",
+      "community_id": {
+       "$group": "room"
       }
      }
     },
@@ -1447,6 +1499,10 @@
       },
       "asserted_at": {
        "$ms": 0
+      },
+      "cohort_scope": "community",
+      "community_id": {
+       "$group": "room"
       }
      }
     },
@@ -1489,6 +1545,10 @@
       "membership": "private",
       "asserted_at": {
        "$ms": 0
+      },
+      "cohort_scope": "community",
+      "community_id": {
+       "$group": "room"
       }
      },
      "refs": {
@@ -1548,6 +1608,10 @@
       },
       "asserted_at": {
        "$ms": 0
+      },
+      "cohort_scope": "community",
+      "community_id": {
+       "$group": "room"
       }
      }
     },
@@ -1630,6 +1694,10 @@
       },
       "asserted_at": {
        "$ms": 0
+      },
+      "cohort_scope": "community",
+      "community_id": {
+       "$group": "room"
       }
      }
     },
@@ -1940,6 +2008,10 @@
       },
       "asserted_at": {
        "$ms": 0
+      },
+      "cohort_scope": "community",
+      "community_id": {
+       "$group": "room"
       }
      }
     },
@@ -1983,6 +2055,10 @@
       },
       "asserted_at": {
        "$ms": 0
+      },
+      "cohort_scope": "community",
+      "community_id": {
+       "$group": "room"
       }
      }
     },
@@ -2033,6 +2109,10 @@
       "membership": "private",
       "asserted_at": {
        "$ms": 0
+      },
+      "cohort_scope": "community",
+      "community_id": {
+       "$group": "room"
       }
      },
      "refs": {
@@ -2096,6 +2176,10 @@
       },
       "asserted_at": {
        "$ms": 0
+      },
+      "cohort_scope": "community",
+      "community_id": {
+       "$group": "room"
       }
      }
     },
@@ -2178,6 +2262,10 @@
       },
       "asserted_at": {
        "$ms": 0
+      },
+      "cohort_scope": "community",
+      "community_id": {
+       "$group": "room"
       }
      }
     },
@@ -2287,6 +2375,10 @@
      "payload": {
       "asserted_at": {
        "$ms": 0
+      },
+      "cohort_scope": "community",
+      "community_id": {
+       "$group": "room"
       }
      },
      "refs": {
@@ -2564,6 +2656,10 @@
       },
       "asserted_at": {
        "$ms": 0
+      },
+      "cohort_scope": "community",
+      "community_id": {
+       "$group": "room"
       }
      }
     },
@@ -2607,6 +2703,10 @@
       },
       "asserted_at": {
        "$ms": 0
+      },
+      "cohort_scope": "community",
+      "community_id": {
+       "$group": "room"
       }
      }
     },
@@ -2657,6 +2757,10 @@
       "membership": "private",
       "asserted_at": {
        "$ms": 0
+      },
+      "cohort_scope": "community",
+      "community_id": {
+       "$group": "room"
       }
      },
      "refs": {
@@ -2720,6 +2824,10 @@
       },
       "asserted_at": {
        "$ms": 0
+      },
+      "cohort_scope": "community",
+      "community_id": {
+       "$group": "room"
       }
      }
     },
@@ -3013,6 +3121,10 @@
       },
       "asserted_at": {
        "$ms": 0
+      },
+      "cohort_scope": "community",
+      "community_id": {
+       "$group": "room"
       }
      }
     },
@@ -3056,6 +3168,10 @@
       },
       "asserted_at": {
        "$ms": 0
+      },
+      "cohort_scope": "community",
+      "community_id": {
+       "$group": "room"
       }
      }
     },
@@ -3106,6 +3222,10 @@
       "membership": "private",
       "asserted_at": {
        "$ms": 0
+      },
+      "cohort_scope": "community",
+      "community_id": {
+       "$group": "room"
       }
      },
      "refs": {
@@ -3169,6 +3289,10 @@
       },
       "asserted_at": {
        "$ms": 0
+      },
+      "cohort_scope": "community",
+      "community_id": {
+       "$group": "room"
       }
      }
     },
@@ -3249,6 +3373,10 @@
       },
       "asserted_at": {
        "$ms": 0
+      },
+      "cohort_scope": "community",
+      "community_id": {
+       "$group": "room"
       }
      },
      "refs": {

@@ -57,7 +57,8 @@
       },
       "asserted_at": {
        "$ms": 1000
-      }
+      },
+      "cohort_scope": "federation"
      }
     },
     "rec.x": {
@@ -79,7 +80,8 @@
       },
       "asserted_at": {
        "$ms": 2000
-      }
+      },
+      "cohort_scope": "federation"
      }
     },
     "at": {
@@ -94,7 +96,8 @@
      "payload": {
       "asserted_at": {
        "$ms": 3000
-      }
+      },
+      "cohort_scope": "federation"
      },
      "refs": {
       "also": {
@@ -220,7 +223,8 @@
       },
       "asserted_at": {
        "$ms": 1000
-      }
+      },
+      "cohort_scope": "federation"
      }
     },
     "a2": {
@@ -241,7 +245,8 @@
       "device_class": "phone",
       "asserted_at": {
        "$ms": 2000
-      }
+      },
+      "cohort_scope": "self"
      },
      "refs": {
       "head": {
@@ -269,7 +274,8 @@
       },
       "asserted_at": {
        "$ms": 2000
-      }
+      },
+      "cohort_scope": "federation"
      }
     },
     "rec.x": {
@@ -291,7 +297,8 @@
       },
       "asserted_at": {
        "$ms": 3000
-      }
+      },
+      "cohort_scope": "federation"
      }
     },
     "at": {
@@ -306,7 +313,8 @@
      "payload": {
       "asserted_at": {
        "$ms": 4000
-      }
+      },
+      "cohort_scope": "self"
      },
      "refs": {
       "also": {
@@ -461,7 +469,8 @@
       },
       "asserted_at": {
        "$ms": 1000
-      }
+      },
+      "cohort_scope": "federation"
      }
     },
     "a2": {
@@ -482,7 +491,8 @@
       "device_class": "phone",
       "asserted_at": {
        "$ms": 2000
-      }
+      },
+      "cohort_scope": "self"
      },
      "refs": {
       "head": {
@@ -510,7 +520,8 @@
       },
       "asserted_at": {
        "$ms": 2000
-      }
+      },
+      "cohort_scope": "federation"
      }
     },
     "rec.x": {
@@ -532,7 +543,8 @@
       },
       "asserted_at": {
        "$ms": 3000
-      }
+      },
+      "cohort_scope": "federation"
      }
     },
     "at": {
@@ -547,7 +559,8 @@
      "payload": {
       "asserted_at": {
        "$ms": 4000
-      }
+      },
+      "cohort_scope": "federation"
      },
      "refs": {
       "also": {
@@ -714,7 +727,8 @@
       },
       "asserted_at": {
        "$ms": 1000
-      }
+      },
+      "cohort_scope": "federation"
      }
     },
     "a2": {
@@ -735,7 +749,8 @@
       "device_class": "phone",
       "asserted_at": {
        "$ms": 2000
-      }
+      },
+      "cohort_scope": "self"
      },
      "refs": {
       "head": {
@@ -763,7 +778,8 @@
       },
       "asserted_at": {
        "$ms": 2000
-      }
+      },
+      "cohort_scope": "federation"
      }
     },
     "a3": {
@@ -784,7 +800,8 @@
       "device_class": "phone",
       "asserted_at": {
        "$ms": 3000
-      }
+      },
+      "cohort_scope": "self"
      },
      "refs": {
       "head": {
@@ -812,7 +829,8 @@
       },
       "asserted_at": {
        "$ms": 3000
-      }
+      },
+      "cohort_scope": "federation"
      }
     },
     "e3": {
@@ -837,7 +855,8 @@
       },
       "asserted_at": {
        "$ms": 4000
-      }
+      },
+      "cohort_scope": "self"
      },
      "refs": {
       "head": {
@@ -877,7 +896,8 @@
       },
       "asserted_at": {
        "$ms": 5000
-      }
+      },
+      "cohort_scope": "federation"
      }
     },
     "at": {
@@ -892,7 +912,8 @@
      "payload": {
       "asserted_at": {
        "$ms": 6000
-      }
+      },
+      "cohort_scope": "self"
      },
      "refs": {
       "also": {
@@ -1102,7 +1123,8 @@
       },
       "asserted_at": {
        "$ms": 1000
-      }
+      },
+      "cohort_scope": "federation"
      }
     },
     "a2": {
@@ -1123,7 +1145,8 @@
       "device_class": "phone",
       "asserted_at": {
        "$ms": 2000
-      }
+      },
+      "cohort_scope": "self"
      },
      "refs": {
       "head": {
@@ -1151,7 +1174,8 @@
       },
       "asserted_at": {
        "$ms": 2000
-      }
+      },
+      "cohort_scope": "federation"
      }
     },
     "a3": {
@@ -1172,7 +1196,8 @@
       "device_class": "phone",
       "asserted_at": {
        "$ms": 3000
-      }
+      },
+      "cohort_scope": "self"
      },
      "refs": {
       "head": {
@@ -1200,7 +1225,8 @@
       },
       "asserted_at": {
        "$ms": 3000
-      }
+      },
+      "cohort_scope": "federation"
      }
     },
     "e3": {
@@ -1225,7 +1251,8 @@
       },
       "asserted_at": {
        "$ms": 4000
-      }
+      },
+      "cohort_scope": "self"
      },
      "refs": {
       "head": {
@@ -1265,7 +1292,8 @@
       },
       "asserted_at": {
        "$ms": 5000
-      }
+      },
+      "cohort_scope": "federation"
      }
     },
     "at": {
@@ -1280,7 +1308,8 @@
      "payload": {
       "asserted_at": {
        "$ms": 6000
-      }
+      },
+      "cohort_scope": "self"
      },
      "refs": {
       "also": {
@@ -1467,7 +1496,8 @@
       },
       "asserted_at": {
        "$ms": 1000
-      }
+      },
+      "cohort_scope": "federation"
      }
     },
     "rec": {
@@ -1489,7 +1519,8 @@
       },
       "asserted_at": {
        "$ms": 2000
-      }
+      },
+      "cohort_scope": "federation"
      },
      "refs": {
       "also": {
@@ -1516,7 +1547,8 @@
       },
       "asserted_at": {
        "$ms": 3000
-      }
+      },
+      "cohort_scope": "federation"
      },
      "refs": {
       "trusted_through": [
@@ -1550,7 +1582,8 @@
       },
       "asserted_at": {
        "$ms": 4000
-      }
+      },
+      "cohort_scope": "federation"
      }
     },
     "at": {
@@ -1565,7 +1598,8 @@
      "payload": {
       "asserted_at": {
        "$ms": 5000
-      }
+      },
+      "cohort_scope": "federation"
      },
      "refs": {
       "also": {
@@ -1688,7 +1722,8 @@
       },
       "asserted_at": {
        "$ms": 1000
-      }
+      },
+      "cohort_scope": "federation"
      }
     },
     "rec": {
@@ -1710,7 +1745,8 @@
       },
       "asserted_at": {
        "$ms": 2000
-      }
+      },
+      "cohort_scope": "federation"
      },
      "refs": {
       "also": {
@@ -1737,7 +1773,8 @@
       },
       "asserted_at": {
        "$ms": 3000
-      }
+      },
+      "cohort_scope": "federation"
      },
      "refs": {
       "trusted_through": [
@@ -1771,7 +1808,8 @@
       },
       "asserted_at": {
        "$ms": 4000
-      }
+      },
+      "cohort_scope": "federation"
      }
     },
     "at": {
@@ -1786,7 +1824,8 @@
      "payload": {
       "asserted_at": {
        "$ms": 5000
-      }
+      },
+      "cohort_scope": "federation"
      },
      "refs": {
       "also": {
@@ -1977,7 +2016,8 @@
       },
       "asserted_at": {
        "$ms": 1000
-      }
+      },
+      "cohort_scope": "federation"
      }
     },
     "S2": {
@@ -1999,7 +2039,8 @@
       },
       "asserted_at": {
        "$ms": 2000
-      }
+      },
+      "cohort_scope": "federation"
      }
     },
     "S3": {
@@ -2021,7 +2062,8 @@
       },
       "asserted_at": {
        "$ms": 3000
-      }
+      },
+      "cohort_scope": "federation"
      }
     },
     "S4": {
@@ -2043,7 +2085,8 @@
       },
       "asserted_at": {
        "$ms": 4000
-      }
+      },
+      "cohort_scope": "federation"
      }
     },
     "a1b": {
@@ -2064,6 +2107,10 @@
       "device_class": "phone",
       "asserted_at": {
        "$ms": 5000
+      },
+      "cohort_scope": "community",
+      "community_id": {
+       "$group": "gc"
       }
      },
      "refs": {
@@ -2092,7 +2139,8 @@
       },
       "asserted_at": {
        "$ms": 5000
-      }
+      },
+      "cohort_scope": "federation"
      }
     },
     "gc": {
@@ -2205,7 +2253,8 @@
       },
       "asserted_at": {
        "$ms": 7000
-      }
+      },
+      "cohort_scope": "federation"
      }
     },
     "prop.az": {
@@ -2539,7 +2588,8 @@
       },
       "asserted_at": {
        "$ms": 1000
-      }
+      },
+      "cohort_scope": "federation"
      }
     },
     "a1b": {
@@ -2560,7 +2610,8 @@
       "device_class": "phone",
       "asserted_at": {
        "$ms": 2000
-      }
+      },
+      "cohort_scope": "self"
      },
      "refs": {
       "head": {
@@ -2588,7 +2639,8 @@
       },
       "asserted_at": {
        "$ms": 2000
-      }
+      },
+      "cohort_scope": "federation"
      }
     },
     "a1c": {
@@ -2609,7 +2661,8 @@
       "device_class": "phone",
       "asserted_at": {
        "$ms": 3000
-      }
+      },
+      "cohort_scope": "self"
      },
      "refs": {
       "head": {
@@ -2637,7 +2690,8 @@
       },
       "asserted_at": {
        "$ms": 3000
-      }
+      },
+      "cohort_scope": "federation"
      }
     },
     "a1d": {
@@ -2658,7 +2712,8 @@
       "device_class": "phone",
       "asserted_at": {
        "$ms": 4000
-      }
+      },
+      "cohort_scope": "self"
      },
      "refs": {
       "head": {
@@ -2686,7 +2741,8 @@
       },
       "asserted_at": {
        "$ms": 4000
-      }
+      },
+      "cohort_scope": "federation"
      }
     },
     "e1d": {
@@ -2711,7 +2767,8 @@
       },
       "asserted_at": {
        "$ms": 5000
-      }
+      },
+      "cohort_scope": "self"
      },
      "refs": {
       "head": {
@@ -2911,7 +2968,8 @@
       },
       "asserted_at": {
        "$ms": 1000
-      }
+      },
+      "cohort_scope": "federation"
      }
     },
     "a1b": {
@@ -2932,7 +2990,8 @@
       "device_class": "phone",
       "asserted_at": {
        "$ms": 2000
-      }
+      },
+      "cohort_scope": "self"
      },
      "refs": {
       "head": {
@@ -2960,7 +3019,8 @@
       },
       "asserted_at": {
        "$ms": 2000
-      }
+      },
+      "cohort_scope": "federation"
      }
     },
     "a1c": {
@@ -2981,7 +3041,8 @@
       "device_class": "phone",
       "asserted_at": {
        "$ms": 3000
-      }
+      },
+      "cohort_scope": "self"
      },
      "refs": {
       "head": {
@@ -3009,7 +3070,8 @@
       },
       "asserted_at": {
        "$ms": 3000
-      }
+      },
+      "cohort_scope": "federation"
      }
     },
     "a1d": {
@@ -3030,7 +3092,8 @@
       "device_class": "phone",
       "asserted_at": {
        "$ms": 4000
-      }
+      },
+      "cohort_scope": "self"
      },
      "refs": {
       "head": {
@@ -3058,7 +3121,8 @@
       },
       "asserted_at": {
        "$ms": 4000
-      }
+      },
+      "cohort_scope": "federation"
      }
     },
     "e1d": {
@@ -3083,7 +3147,8 @@
       },
       "asserted_at": {
        "$ms": 5000
-      }
+      },
+      "cohort_scope": "self"
      },
      "refs": {
       "head": {
@@ -3127,7 +3192,8 @@
       },
       "asserted_at": {
        "$ms": 6000
-      }
+      },
+      "cohort_scope": "federation"
      }
     },
     "brv": {
@@ -3144,7 +3210,8 @@
       },
       "asserted_at": {
        "$ms": 7000
-      }
+      },
+      "cohort_scope": "federation"
      },
      "refs": {
       "trusted_through": [
@@ -3343,7 +3410,8 @@
       },
       "asserted_at": {
        "$ms": 1000
-      }
+      },
+      "cohort_scope": "federation"
      }
     },
     "a1b": {
@@ -3364,7 +3432,8 @@
       "device_class": "phone",
       "asserted_at": {
        "$ms": 2000
-      }
+      },
+      "cohort_scope": "self"
      },
      "refs": {
       "head": {
@@ -3392,7 +3461,8 @@
       },
       "asserted_at": {
        "$ms": 2000
-      }
+      },
+      "cohort_scope": "federation"
      }
     },
     "a1c": {
@@ -3413,7 +3483,8 @@
       "device_class": "phone",
       "asserted_at": {
        "$ms": 3000
-      }
+      },
+      "cohort_scope": "self"
      },
      "refs": {
       "head": {
@@ -3441,7 +3512,8 @@
       },
       "asserted_at": {
        "$ms": 3000
-      }
+      },
+      "cohort_scope": "federation"
      }
     },
     "a1d": {
@@ -3462,7 +3534,8 @@
       "device_class": "phone",
       "asserted_at": {
        "$ms": 4000
-      }
+      },
+      "cohort_scope": "self"
      },
      "refs": {
       "head": {
@@ -3490,7 +3563,8 @@
       },
       "asserted_at": {
        "$ms": 4000
-      }
+      },
+      "cohort_scope": "federation"
      }
     },
     "e1d": {
@@ -3515,7 +3589,8 @@
       },
       "asserted_at": {
        "$ms": 5000
-      }
+      },
+      "cohort_scope": "self"
      },
      "refs": {
       "head": {
@@ -3559,7 +3634,8 @@
       },
       "asserted_at": {
        "$ms": 6000
-      }
+      },
+      "cohort_scope": "federation"
      }
     },
     "brv": {
@@ -3573,7 +3649,8 @@
      "payload": {
       "asserted_at": {
        "$ms": 7000
-      }
+      },
+      "cohort_scope": "federation"
      },
      "refs": {
       "trusted_through": [
@@ -3771,7 +3848,8 @@
       },
       "asserted_at": {
        "$ms": 1000
-      }
+      },
+      "cohort_scope": "federation"
      }
     },
     "a1b": {
@@ -3792,7 +3870,8 @@
       "device_class": "phone",
       "asserted_at": {
        "$ms": 2000
-      }
+      },
+      "cohort_scope": "self"
      },
      "refs": {
       "head": {
@@ -3820,7 +3899,8 @@
       },
       "asserted_at": {
        "$ms": 2000
-      }
+      },
+      "cohort_scope": "federation"
      }
     },
     "a1c": {
@@ -3841,7 +3921,8 @@
       "device_class": "phone",
       "asserted_at": {
        "$ms": 3000
-      }
+      },
+      "cohort_scope": "self"
      },
      "refs": {
       "head": {
@@ -3869,7 +3950,8 @@
       },
       "asserted_at": {
        "$ms": 3000
-      }
+      },
+      "cohort_scope": "federation"
      }
     },
     "a1d": {
@@ -3890,7 +3972,8 @@
       "device_class": "phone",
       "asserted_at": {
        "$ms": 4000
-      }
+      },
+      "cohort_scope": "self"
      },
      "refs": {
       "head": {
@@ -3918,7 +4001,8 @@
       },
       "asserted_at": {
        "$ms": 4000
-      }
+      },
+      "cohort_scope": "federation"
      }
     },
     "e1d": {
@@ -3943,7 +4027,8 @@
       },
       "asserted_at": {
        "$ms": 5000
-      }
+      },
+      "cohort_scope": "self"
      },
      "refs": {
       "head": {
@@ -3987,7 +4072,8 @@
       },
       "asserted_at": {
        "$ms": 6000
-      }
+      },
+      "cohort_scope": "federation"
      },
      "refs": {
       "also": {
@@ -4014,7 +4100,8 @@
       },
       "asserted_at": {
        "$ms": 7000
-      }
+      },
+      "cohort_scope": "federation"
      },
      "refs": {
       "trusted_through": [
@@ -4221,7 +4308,8 @@
       },
       "asserted_at": {
        "$ms": 1000
-      }
+      },
+      "cohort_scope": "federation"
      }
     },
     "a1b": {
@@ -4242,7 +4330,8 @@
       "device_class": "phone",
       "asserted_at": {
        "$ms": 2000
-      }
+      },
+      "cohort_scope": "self"
      },
      "refs": {
       "head": {
@@ -4270,7 +4359,8 @@
       },
       "asserted_at": {
        "$ms": 2000
-      }
+      },
+      "cohort_scope": "federation"
      }
     },
     "a1c": {
@@ -4291,7 +4381,8 @@
       "device_class": "phone",
       "asserted_at": {
        "$ms": 3000
-      }
+      },
+      "cohort_scope": "self"
      },
      "refs": {
       "head": {
@@ -4319,7 +4410,8 @@
       },
       "asserted_at": {
        "$ms": 3000
-      }
+      },
+      "cohort_scope": "federation"
      }
     },
     "a1d": {
@@ -4340,7 +4432,8 @@
       "device_class": "phone",
       "asserted_at": {
        "$ms": 4000
-      }
+      },
+      "cohort_scope": "self"
      },
      "refs": {
       "head": {
@@ -4368,7 +4461,8 @@
       },
       "asserted_at": {
        "$ms": 4000
-      }
+      },
+      "cohort_scope": "federation"
      }
     },
     "e1d": {
@@ -4393,7 +4487,8 @@
       },
       "asserted_at": {
        "$ms": 5000
-      }
+      },
+      "cohort_scope": "self"
      },
      "refs": {
       "head": {
@@ -4440,7 +4535,8 @@
       },
       "valid_until": {
        "$ms": 7776000000
-      }
+      },
+      "cohort_scope": "federation"
      }
     },
     "aag": {
@@ -4461,7 +4557,8 @@
       "device_class": "phone",
       "asserted_at": {
        "$ms": 7000
-      }
+      },
+      "cohort_scope": "self"
      },
      "refs": {
       "head": {
@@ -4640,7 +4737,8 @@
       },
       "asserted_at": {
        "$ms": 1000
-      }
+      },
+      "cohort_scope": "federation"
      }
     },
     "occ": {
@@ -4661,7 +4759,8 @@
       "device_class": "server",
       "asserted_at": {
        "$ms": 2000
-      }
+      },
+      "cohort_scope": "self"
      },
      "refs": {
       "head": {
@@ -4689,7 +4788,8 @@
       },
       "asserted_at": {
        "$ms": 3000
-      }
+      },
+      "cohort_scope": "federation"
      }
     },
     "at": {
@@ -4704,7 +4804,8 @@
      "payload": {
       "asserted_at": {
        "$ms": 4000
-      }
+      },
+      "cohort_scope": "self"
      },
      "refs": {
       "also": {
@@ -4838,7 +4939,8 @@
       },
       "valid_until": {
        "$ms": 7776000000
-      }
+      },
+      "cohort_scope": "federation"
      }
     },
     "rec.o1": {
@@ -4860,7 +4962,8 @@
       },
       "asserted_at": {
        "$ms": 2000
-      }
+      },
+      "cohort_scope": "federation"
      }
     },
     "nb1": {
@@ -4902,7 +5005,8 @@
       },
       "valid_until": {
        "$ms": 7776000000
-      }
+      },
+      "cohort_scope": "federation"
      }
     },
     "nb2": {
@@ -5072,7 +5176,8 @@
       },
       "valid_until": {
        "$ms": 7776000000
-      }
+      },
+      "cohort_scope": "federation"
      }
     },
     "rec.o1": {
@@ -5094,7 +5199,8 @@
       },
       "asserted_at": {
        "$ms": 2000
-      }
+      },
+      "cohort_scope": "federation"
      }
     },
     "nb1": {
@@ -5136,7 +5242,8 @@
       },
       "valid_until": {
        "$ms": 7776000000
-      }
+      },
+      "cohort_scope": "federation"
      }
     },
     "nb2": {
@@ -5167,7 +5274,8 @@
      "payload": {
       "asserted_at": {
        "$ms": 6000
-      }
+      },
+      "cohort_scope": "self"
      },
      "refs": {
       "target": {
@@ -5195,7 +5303,8 @@
       },
       "asserted_at": {
        "$ms": 7000
-      }
+      },
+      "cohort_scope": "federation"
      }
     },
     "nb": {
@@ -5384,7 +5493,8 @@
       },
       "valid_until": {
        "$ms": 7776000000
-      }
+      },
+      "cohort_scope": "federation"
      }
     },
     "rec.o1": {
@@ -5406,7 +5516,8 @@
       },
       "asserted_at": {
        "$ms": 2000
-      }
+      },
+      "cohort_scope": "federation"
      }
     },
     "nb1": {
@@ -5448,7 +5559,8 @@
       },
       "valid_until": {
        "$ms": 7776000000
-      }
+      },
+      "cohort_scope": "federation"
      }
     },
     "nb2": {
@@ -5479,7 +5591,8 @@
      "payload": {
       "asserted_at": {
        "$ms": 6000
-      }
+      },
+      "cohort_scope": "self"
      },
      "refs": {
       "target": {
@@ -5507,7 +5620,8 @@
       },
       "asserted_at": {
        "$ms": 7000
-      }
+      },
+      "cohort_scope": "federation"
      }
     },
     "nb": {
@@ -5696,7 +5810,8 @@
       },
       "valid_until": {
        "$ms": 7776000000
-      }
+      },
+      "cohort_scope": "federation"
      }
     },
     "rec.o1": {
@@ -5718,7 +5833,8 @@
       },
       "asserted_at": {
        "$ms": 2000
-      }
+      },
+      "cohort_scope": "federation"
      }
     },
     "nb1": {
@@ -5760,7 +5876,8 @@
       },
       "valid_until": {
        "$ms": 7776000000
-      }
+      },
+      "cohort_scope": "federation"
      }
     },
     "nb4a": {
@@ -5799,7 +5916,8 @@
       },
       "asserted_at": {
        "$ms": 6000
-      }
+      },
+      "cohort_scope": "federation"
      }
     },
     "nb4b": {
