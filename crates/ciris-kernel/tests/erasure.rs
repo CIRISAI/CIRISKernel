@@ -2,7 +2,10 @@
 //! (fixture `erasure.json`). A steward purge's count (`erasure::purge_counted`) is checked in `root.rs`.
 
 mod common;
-use ciris_kernel::erasure::{may_erase, Act, Erase, Hold, Plane, Reason, Route, ERASURE_ROUTE, LEGAL_HOLD_VIOLATION_ATTEMPT};
+use ciris_kernel::erasure::{
+    may_erase, reach, Act, Descent, Erase, Hold, Plane, Reason, Route, DESCENDS_ON_WITHDRAWAL, ERASURE_ROUTE,
+    LEGAL_HOLD_VIOLATION_ATTEMPT,
+};
 use ciris_kernel::withdraws::{Parties, WithdrawRow};
 use common::{fixture, report, J};
 use std::collections::{BTreeMap, BTreeSet};
@@ -48,10 +51,21 @@ fn plane(s: &str) -> Plane {
 }
 
 fn word(p: Plane) -> &'static str {
-    if p == Plane::Bytes {
-        "bytes"
-    } else {
-        "statement"
+    match p {
+        Plane::Bytes => "bytes",
+        Plane::Row => "row",
+        Plane::Statement => "statement",
+    }
+}
+
+fn render(e: Erase<String>) -> Vec<String> {
+    match e {
+        Erase::Erase(p) => vec!["erase".to_string(), word(p).to_string()],
+        Erase::Keeps => vec!["keeps".to_string()],
+        Erase::Wait(Hold::LegalHold) => vec!["wait".to_string(), "legal_hold".to_string()],
+        Erase::Wait(Hold::Row(i)) => vec!["wait".to_string(), i],
+        Erase::Refuse(Reason::PurgeNotCounted(why)) => vec!["refuse".to_string(), format!("purge_not_counted:{why}")],
+        Erase::Refuse(r) => vec!["refuse".to_string(), r.as_str().to_string()],
     }
 }
 
@@ -113,13 +127,17 @@ fn may_erase_replay() {
             "takedown" => Act::Takedown(&notices),
             _ => Act::StewardPurge(counted),
         };
-        let got = match may_erase(&t, &a, plane(c.at("plane").s()), &in_past, &who, c.at("held").b()) {
-            Erase::Erase(p) => vec!["erase".to_string(), word(p).to_string()],
-            Erase::Wait(Hold::LegalHold) => vec!["wait".to_string(), "legal_hold".to_string()],
-            Erase::Wait(Hold::Row(i)) => vec!["wait".to_string(), i],
-            Erase::Refuse(Reason::PurgeNotCounted(why)) => vec!["refuse".to_string(), format!("purge_not_counted:{why}")],
-            Erase::Refuse(r) => vec!["refuse".to_string(), r.as_str().to_string()],
-        };
+        let node = c.at("node").opt_s().unwrap_or_else(|| "nobody".to_string());
+        let got = render(may_erase(
+            &t,
+            &a,
+            plane(c.at("plane").s()),
+            &in_past,
+            &who,
+            &node,
+            c.at("held").b(),
+            c.at("kept_elsewhere").b(),
+        ));
         n += 1;
         let want = c.at("want").strs();
         if got != want {
@@ -148,6 +166,16 @@ fn erasure_route_table() {
             ["none"] => Route::Nothing,
             other => panic!("{fam}: {other:?}"),
         };
+        let descent = match t.at("descends").opt_s().as_deref() {
+            Some("bytes_and_words") => Descent::BytesAndWords,
+            Some("row") => Descent::Row,
+            Some("nothing") => Descent::Nothing,
+            _ => Descent::Undecided,
+        };
+        if DESCENDS_ON_WITHDRAWAL.iter().find(|(p, _)| *p == fam).map(|(_, d)| *d) != Some(descent) {
+            bad += 1;
+            eprintln!("{fam}: descent differs from the fixture's {descent:?}");
+        }
         n += 1;
         match ERASURE_ROUTE.iter().find(|(p, _)| *p == fam) {
             Some((p, r)) if *r == want => {
@@ -160,6 +188,20 @@ fn erasure_route_table() {
         }
     }
     assert_eq!(seen.len(), ERASURE_ROUTE.len());
+    assert_eq!(ERASURE_ROUTE.len(), DESCENDS_ON_WITHDRAWAL.len());
+    for r in fx.at("reach").arr() {
+        let d = match r.at("descent").s() {
+            "bytes_and_words" => Descent::BytesAndWords,
+            "row" => Descent::Row,
+            "nothing" => Descent::Nothing,
+            _ => Descent::Undecided,
+        };
+        n += 1;
+        if render(reach::<String>(d)) != r.at("want").strs() {
+            bad += 1;
+            eprintln!("reach {d:?}");
+        }
+    }
     report("the erasure route column (check_erasure.py table)", n, bad);
     assert_eq!(bad, 0);
 }

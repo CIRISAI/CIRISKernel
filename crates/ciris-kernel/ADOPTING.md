@@ -1737,13 +1737,23 @@ recomputes from a group id that the group is of the room the vouch names.
   and an unknown family are KEPT (fail closed); of several selectors the row is kept if any resolves to kept.
 - **A kept copy** (`withdraws::keeps_copy(row, node, &parties)`, persist K25): this node's copy is the signer's own or a
   named party's own `self` copy, by person; it keeps its disclosures and serves them to no one.
-- **May a row be erased** (`erasure::may_erase(row, &act, plane, &past, &parties, held)`, persist K18 and K19).
-  `ERASURE_ROUTE` is the model's `erasure_route` column: 160 families purge, 6 dsar and purge, 11 none, 12 undecided (the
-  gaps). Legal hold is NO route: pass it as `held`, and an erasure that would stand WAITS (`Hold::LegalHold`; record
-  `erasure::LEGAL_HOLD_VIOLATION_ATTEMPT`, `hard_case:legal_hold_violation_attempt`, if it was asked to drop anyway). The acts:
-  `Act::Withdraws(w)` (needs a dsar route), `Act::Takedown(&notices)` (the ids `withdraws::taken_down` reads in force; the BYTES
-  plane only), `Act::StewardPurge(erasure::purge_counted(&root, &head, &signers, &reader))` (the head must be a bundle in force
-  and the signers a strict majority of its holders).
+- **May a row be erased** (`erasure::may_erase(row, &act, plane, &past, &parties, node, held, kept_elsewhere)`, persist K18
+  and K19). `ERASURE_ROUTE` is the model's `erasure_route` column: 160 families purge, 6 dsar and purge, 11 none, 12
+  undecided (the gaps). It gates a notice and a purge only. **An admitted withdrawal (`Act::Withdraws(w)`) is read from the
+  model's `descends_on_withdrawal` column, `erasure::DESCENDS_ON_WITHDRAWAL`, never from the route** (CC ruling 2026-12-01;
+  CC 6.1.5 N5): `bytes_and_words` answers `Erase(Plane::Bytes)` (drop the row's disclosures and blob, keep the statement),
+  `row` answers `Erase(Plane::Row)` (drop the whole row and its disclosures, keep the withdrawal as the record), `nothing`
+  answers `Keeps` (standing changes only; the disclosures stay until a notice or a purge reaches them). The same cell applies
+  to a route-`none` family. A gap or an unknown value is `Descent::Undecided` and REFUSES (`Reason::DescentUndecided`): the
+  store drops nothing. Pass `node`, the key whose copy this is: the signer's own or a named party's own `self` copy
+  (`withdraws::keeps_copy`) answers `Keeps`. `kept_elsewhere` is yours, as `held` is: a record another section keeps (CC
+  2.7.10: "a purge never drops bytes another section keeps"; a withdrawal's descent is bound the same) refuses
+  (`Reason::KeptElsewhere`) for every act, and does not wait. Legal hold is NO route: pass it as `held`, and an erasure that
+  would stand WAITS (`Hold::LegalHold`; record `erasure::LEGAL_HOLD_VIOLATION_ATTEMPT`,
+  `hard_case:legal_hold_violation_attempt`, if it was asked to drop anyway). The other acts: `Act::Takedown(&notices)` (the
+  ids `withdraws::taken_down` reads in force; the BYTES plane only, whatever the descent cell),
+  `Act::StewardPurge(erasure::purge_counted(&root, &head, &signers, &reader))` (the head must be a bundle in force and the
+  signers a strict majority of its holders; any plane).
 - **A blob's naming row**: override `blob::FileRow::names_digest(&self, d)` so a statement whose `redacted_claim_keys`
   holds the digest names it (CC C18); the default is the row's own digest.
 - **An in-room owner binding** names the key it owns, which is on no roster: present it as `AudienceRow::owned_key()` and the

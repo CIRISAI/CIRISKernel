@@ -14,6 +14,8 @@ Writes, from the parent's file:
                                                `withdraws::kept`: a bool, or a per-selector dict; a gap is kept
     crates/ciris-kernel/src/erasure_table.rs   the `erasure_route` column (`erasure::ERASURE_ROUTE`), read by
                                                `erasure::may_erase`: the routes the cell names (purge, dsar, none);
+                                               and the `descends_on_withdrawal` column (`erasure::DESCENDS_ON_WITHDRAWAL`:
+                                               bytes_and_words, row, nothing; a gap is undecided), read for a withdrawal;
                                                a gap is undecided. Legal hold is no route (CC 2.7.10)
 
 For each family the placement cell gives one of:
@@ -271,6 +273,19 @@ def erasure_of(row):
     return sorted(words)
 
 
+DESCENT_WORDS = ("bytes_and_words", "row", "nothing")
+DESCENT_VARIANT = {"bytes_and_words": "BytesAndWords", "row": "Row", "nothing": "Nothing"}
+
+
+def descent_of(row):
+    """The `descends_on_withdrawal` cell (CC 6.1.5 N5): what a holder other than the signer drops when a row of the family
+    is withdrawn: "bytes_and_words" (its bytes-plane objects, the statement kept), "row" (the whole row, its disclosures
+    with it), "nothing"; None where the cell is a gap, missing or any other value (undecided: the kernel refuses)."""
+    c = row.get("descends_on_withdrawal")
+    v = c.get("value") if isinstance(c, dict) else None
+    return v if v in DESCENT_WORDS else None
+
+
 def placement_of(row):
     """(allowed placements, None) or (None, why it is undecided)."""
     p = row["placement"]
@@ -295,7 +310,8 @@ def derive(path):
                      "follows": follows_of(row) if allowed is not None else None,
                      "follows_text": row["placement"].get("follows") if allowed is not None else None,
                      "blind": blind_of(row), "signer": signer_of(row),
-                     "withdraw": withdraw_of(row), "erasure": erasure_of(row)})
+                     "withdraw": withdraw_of(row), "erasure": erasure_of(row),
+                     "descends": descent_of(row)})
     fams.sort(key=lambda f: f["family"])
     tied = ties([f["family"] for f in fams])
     if tied:
@@ -449,7 +465,7 @@ def rust_erasure(table):
            "// (branch %s, commit %s, sha256 %s%s). Do not edit: re-pin with that script."
            % (s["branch"], s["commit"], s["sha256"], ", provisional" if s.get("provisional") else ""),
            "",
-           "use super::Route;",
+           "use super::{Descent, Route};",
            "",
            "/// Every family of the family model with its `erasure_route` cell (CC 4.5.3): the routes by which a row of the",
            "/// family is erased, or undecided (a gap, or a value outside the vocabulary). Legal hold is no route. Sorted by",
@@ -458,6 +474,14 @@ def rust_erasure(table):
     for f in table["families"]:
         e = f.get("erasure")
         out.append("    (%s, Route::%s)," % (json.dumps(f["family"]), ROUTE_VARIANT[tuple(e)] if e else "Undecided"))
+    out.append("];")
+    out += ["", "/// Every family of the family model with its `descends_on_withdrawal` cell (CC 6.1.5 N5): what a holder other than",
+            "/// the signer drops when a row of the family is withdrawn, or undecided (a gap, or a value outside the vocabulary:",
+            "/// the kernel refuses, fail closed). Independent of the route. Sorted by family pattern.",
+            "pub const DESCENDS_ON_WITHDRAWAL: &[(&str, Descent)] = &["]
+    for f in table["families"]:
+        d = f.get("descends")
+        out.append("    (%s, Descent::%s)," % (json.dumps(f["family"]), DESCENT_VARIANT[d] if d else "Undecided"))
     out.append("];")
     return "\n".join(out) + "\n"
 

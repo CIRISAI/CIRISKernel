@@ -13,9 +13,18 @@
 //! it, a copy served):
 //!
 //! * [`Act::Withdraws`]: (a) an admitted `withdraws` of the row, by [`crate::withdraws::admits`] (rules 0 to 5) over the
-//!   caller's [`Parties`]. Any plane. It is the producer's dsar, so it needs a family whose route has `dsar`; a refused
-//!   withdrawal carries its own reason ([`Reason::Kept`], [`Reason::NotAdmitted`]), or waits on the delegation row the past
-//!   cannot place ([`Hold::Row`]).
+//!   caller's [`Parties`]. **What it drops is read from the family model's `descends_on_withdrawal` column
+//!   ([`DESCENDS_ON_WITHDRAWAL`], CC 6.1.5 N5) and never from the route** (the Constitution's ruling, 2026-12-01): what a
+//!   holder other than the signer drops when a row of the family is withdrawn. [`Descent::BytesAndWords`]: the row's
+//!   bytes-plane objects (its disclosures and blob), the statement kept ([`Erase::Erase`] at [`Plane::Bytes`]);
+//!   [`Descent::Row`]: the whole row, its disclosures with it, the withdrawal kept as the record ([`Plane::Row`]);
+//!   [`Descent::Nothing`]: nothing ([`Erase::Keeps`]: the withdrawal changes standing only, and the disclosures stay until
+//!   a notice or a purge reaches them). It is independent of the route and applies to a route-`none` family by the same
+//!   cell; a gap or an unknown value is [`Descent::Undecided`] and refuses ([`Reason::DescentUndecided`]): no erasure, fail
+//!   closed for the store. **The signer's own copy is exempt** ([`crate::withdraws::keeps_copy`] of the `node` presented:
+//!   the signer's, or a named party's, own `self` copy keeps everything: [`Erase::Keeps`]). A refused withdrawal carries
+//!   its own reason ([`Reason::Kept`], [`Reason::NotAdmitted`]), or waits on the delegation row the past cannot place
+//!   ([`Hold::Row`]).
 //! * [`Act::Takedown`]: (b) a duty-holder's `takedown_notice` admitted under CC 4.5.5 on a live chain bearing `takedown`:
 //!   the notices [`crate::withdraws::taken_down`] reads in force against the row (by [`crate::seat::act_in_force`], the
 //!   crate's duty-chain reading). None: [`Reason::NoTakedown`]. It reaches the **bytes plane only**: a room's takedown
@@ -26,8 +35,14 @@
 //!   reads the count through [`purge_counted`] (the root's holders and count); a refused count is
 //!   [`Reason::PurgeNotCounted`]. Any plane.
 //!
-//! The route gates the acts: `Nothing`, `Undecided` and an unknown family refuse every act; `Purge` admits (b) and (c);
-//! `Dsar` and `Both` admit (a), (b) and (c).
+//! The route gates (b) and (c) only: `Nothing`, `Undecided` and an unknown family refuse them; `Purge`, `Dsar` and `Both`
+//! admit them. A duty holder's notice reaches bytes-plane objects whatever the descent cell; a steward purge reaches any
+//! plane.
+//!
+//! **What another section keeps** (`kept_elsewhere`, the caller's property of the record, as legal hold is): CC 2.7.10, "a
+//! purge never drops bytes another section keeps", binds a withdrawal's descent and the notice and the purge alike. An
+//! erasure that would otherwise stand is [`Reason::KeptElsewhere`] and drops nothing; unlike a legal hold it does not wait
+//! (nothing lifts it). A hold on a record that is also kept elsewhere refuses first.
 //!
 //! **Legal hold** (`held`, the caller's property of the record; CC 2.7.10, CC 4.4.3.12) is a freeze: an erasure that would
 //! otherwise reach a held record **waits** ([`Erase::Wait`] with [`Hold::LegalHold`]) and drops nothing; the caller records
@@ -40,12 +55,12 @@
 use crate::audience::family_of;
 use crate::conferral::Past;
 use crate::root::{Reader, Root, RootBundle, RootGrant};
-use crate::withdraws::{admits, Parties, Refusal, WithdrawRow};
+use crate::withdraws::{admits, keeps_copy, Parties, Refusal, WithdrawRow};
 
 #[rustfmt::skip]
 #[path = "erasure_table.rs"]
 mod table;
-pub use table::ERASURE_ROUTE;
+pub use table::{DESCENDS_ON_WITHDRAWAL, ERASURE_ROUTE};
 
 /// The token a caller records where it was asked to drop a legal-hold record (CC 4.4.3.12).
 pub const LEGAL_HOLD_VIOLATION_ATTEMPT: &str = "hard_case:legal_hold_violation_attempt";
@@ -65,6 +80,20 @@ pub enum Route {
     Undecided,
 }
 
+/// A family's `descends_on_withdrawal` cell (CC 6.1.5 N5): what a holder other than the signer drops when a row of the
+/// family is withdrawn.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Descent {
+    /// `bytes_and_words`: the row's bytes-plane objects (its disclosures and blob); the statement is kept.
+    BytesAndWords,
+    /// `row`: the whole row, its disclosures with it; the withdrawal is kept as the record.
+    Row,
+    /// `nothing`: nothing is dropped; the withdrawal changes standing only.
+    Nothing,
+    /// A gap, or a value outside the vocabulary: no default is taken, and the store drops nothing.
+    Undecided,
+}
+
 /// The plane an erasure reaches.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Plane {
@@ -72,6 +101,8 @@ pub enum Plane {
     Statement,
     /// The bytes: a disclosure of the row, a copy served.
     Bytes,
+    /// The whole row, its disclosures with it (a withdrawal of a [`Descent::Row`] family): an answer only, never asked.
+    Row,
 }
 
 /// The ways an erasure is asked of a row.
@@ -102,8 +133,10 @@ pub enum Reason {
     RouteNone,
     /// The family's route is undecided.
     RouteUndecided,
-    /// A withdrawal erases only on a family whose route has `dsar`.
-    RouteNoDsar,
+    /// The family's `descends_on_withdrawal` cell is undecided: a withdrawal drops nothing.
+    DescentUndecided,
+    /// Another section keeps the record (CC 2.7.10): the erasure would drop what it keeps.
+    KeptElsewhere,
     /// No rule admits the withdrawal.
     NotAdmitted,
     /// Only a rule the kept list bars would admit the withdrawal.
@@ -123,7 +156,8 @@ impl Reason {
             Reason::FamilyUnknown => "family_unknown",
             Reason::RouteNone => "route_none",
             Reason::RouteUndecided => "route_undecided",
-            Reason::RouteNoDsar => "route_no_dsar",
+            Reason::DescentUndecided => "descent_undecided",
+            Reason::KeptElsewhere => "kept_elsewhere",
             Reason::NotAdmitted => "not_admitted",
             Reason::Kept => "kept",
             Reason::NoTakedown => "no_takedown",
@@ -138,6 +172,8 @@ impl Reason {
 pub enum Erase<I> {
     /// The erasure stands at this plane.
     Erase(Plane),
+    /// The act stands and drops nothing: a withdrawal of a `nothing` family, or the signer's own copy.
+    Keeps,
     /// It would stand and waits: nothing is dropped.
     Wait(Hold<I>),
     /// It does not stand.
@@ -150,37 +186,71 @@ pub fn route_of(family: &str) -> Option<Route> {
     ERASURE_ROUTE.iter().find(|(p, _)| p == pattern).map(|(_, r)| *r)
 }
 
-/// Whether `row` may be erased at `plane` by `act`, the record being `held` or not. See the module.
+/// The family's descent cell: [`Descent::Undecided`] for a gap; `None` for a family no pattern matches (or two tie on).
+pub fn descent_of(family: &str) -> Option<Descent> {
+    let (pattern, _) = family_of(family)?;
+    DESCENDS_ON_WITHDRAWAL.iter().find(|(p, _)| p == pattern).map(|(_, d)| *d)
+}
+
+/// What a withdrawal of a row of descent cell `d` drops: [`Erase::Erase`] at [`Plane::Bytes`] (`bytes_and_words`) or
+/// [`Plane::Row`] (`row`), [`Erase::Keeps`] (`nothing`), or [`Reason::DescentUndecided`] (a gap: nothing is dropped).
+pub fn reach<I>(d: Descent) -> Erase<I> {
+    match d {
+        Descent::BytesAndWords => Erase::Erase(Plane::Bytes),
+        Descent::Row => Erase::Erase(Plane::Row),
+        Descent::Nothing => Erase::Keeps,
+        Descent::Undecided => Erase::Refuse(Reason::DescentUndecided),
+    }
+}
+
+/// Whether `row` may be erased by `act`, at `plane` for a notice or a purge (a withdrawal's reach is its family's
+/// descent), at `node`'s copy, the record being `held` (a legal hold: waits) or `kept_elsewhere` (CC 2.7.10: refused). See
+/// the module.
+#[allow(clippy::too_many_arguments)]
 pub fn may_erase<R: WithdrawRow, P: Past<R::Id>>(
     row: &R,
     act: &Act<'_, R>,
     plane: Plane,
     p: &P,
     who: &Parties<'_, R::Key, R::Id>,
+    node: &R::Key,
     held: bool,
+    kept_elsewhere: bool,
 ) -> Erase<R::Id> {
+    // (a) is read from the descent cell, never the route
+    if let Act::Withdraws(w) = act {
+        let Some(descent) = row.family().and_then(descent_of) else { return Erase::Refuse(Reason::FamilyUnknown) };
+        if let r @ Erase::Refuse(_) = reach(descent) {
+            return r;
+        }
+        match admits(*w, row, p, who) {
+            Ok(_) => {}
+            Err(Refusal::Wait(i)) => return Erase::Wait(Hold::Row(i)),
+            Err(Refusal::Kept) => return Erase::Refuse(Reason::Kept),
+            Err(Refusal::NotAdmitted) => return Erase::Refuse(Reason::NotAdmitted),
+        }
+        if descent == Descent::Nothing || keeps_copy(row, node, who) {
+            return Erase::Keeps;
+        }
+        return if kept_elsewhere {
+            Erase::Refuse(Reason::KeptElsewhere)
+        } else if held {
+            Erase::Wait(Hold::LegalHold)
+        } else {
+            reach(descent)
+        };
+    }
     let route = match row.family().and_then(route_of) {
         None => return Erase::Refuse(Reason::FamilyUnknown),
         Some(r) => r,
     };
-    let dsar = match route {
+    match route {
         Route::Undecided => return Erase::Refuse(Reason::RouteUndecided),
         Route::Nothing => return Erase::Refuse(Reason::RouteNone),
-        Route::Dsar | Route::Both => true,
-        Route::Purge => false,
-    };
+        Route::Purge | Route::Dsar | Route::Both => {}
+    }
     match act {
-        Act::Withdraws(w) => {
-            if !dsar {
-                return Erase::Refuse(Reason::RouteNoDsar);
-            }
-            match admits(*w, row, p, who) {
-                Ok(_) => {}
-                Err(Refusal::Wait(i)) => return Erase::Wait(Hold::Row(i)),
-                Err(Refusal::Kept) => return Erase::Refuse(Reason::Kept),
-                Err(Refusal::NotAdmitted) => return Erase::Refuse(Reason::NotAdmitted),
-            }
-        }
+        Act::Withdraws(_) => unreachable!("read above"),
         Act::Takedown(notices) => {
             if notices.is_empty() {
                 return Erase::Refuse(Reason::NoTakedown);
@@ -195,7 +265,9 @@ pub fn may_erase<R: WithdrawRow, P: Past<R::Id>>(
             }
         }
     }
-    if held {
+    if kept_elsewhere {
+        Erase::Refuse(Reason::KeptElsewhere)
+    } else if held {
         Erase::Wait(Hold::LegalHold)
     } else {
         Erase::Erase(plane)

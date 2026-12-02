@@ -9,10 +9,21 @@ a row never stored: unpurgeable). A gap or a word outside the vocabulary is unde
 ROUTE (CC 2.7.10: purge never drops an accountability or legal-hold record): a cell's `legal_hold: none in code` text is a
 note, never a word; the hold is a freeze the routes read (below).
 
+WHAT A WITHDRAWAL DROPS (act a; the Constitution's ruling 2026-12-01): read from the family model's `descends_on_withdrawal`
+column (CC 6.1.5 N5), pinned as `erasure::DESCENDS_ON_WITHDRAWAL`, NEVER from the route: what a holder other than the signer
+drops when a row of the family is withdrawn. `bytes_and_words`: the row's bytes-plane objects (disclosures, blob), the
+statement kept ("erase", "bytes"); `row`: the whole row, its disclosures with it, the withdrawal kept as the record ("erase",
+"row"); `nothing`: nothing ("keeps"): standing changes only. It is independent of the route (a route-`none` family reads its
+cell the same way); a gap or unknown value refuses ("refuse", "descent_undecided"). The signer's own copy (keeps_copy of the
+`node` presented) keeps everything ("keeps"). The CC 2.7.10 keep-list outranks the descent: `kept_elsewhere` (the caller's
+property of the record, as legal hold is) refuses ("refuse", "kept_elsewhere"), for a notice and a purge too; a legal hold
+waits as before, and a record that is both refuses first.
+
 THREE ACTS (K18), each a way an erasure is asked of a row `row`, at a PLANE: `statement` (the row, its claim) or `bytes` (a
 disclosure of it, a copy served):
-    ("withdraws", w, W)    (a) an admitted `withdraws` of the row (withdraws.admits, rules 0 to 5, over the readings W). Any
-                           plane. A refused withdrawal's reason is its own: kept, not_admitted, or the delegation row to wait on
+    ("withdraws", w, W)    (a) an admitted `withdraws` of the row (withdraws.admits, rules 0 to 5, over the readings W). Its
+                           reach is the family's descent cell, whatever the plane asked. A refused withdrawal's reason is its
+                           own: kept, not_admitted, or the delegation row to wait on
     ("takedown", notices)  (b) a duty-holder's `takedown_notice` in force on a live chain bearing `takedown` (CC 4.5.5; the
                            ids withdraws.taken_down reads through seat.act_in_force; none: refused). It reaches the BYTES
                            plane only: a room's takedown holder may erase a disclosure of a row in that room, never the
@@ -21,25 +32,30 @@ disclosure of it, a copy served):
                            holders of the bundle in force, naming that bundle in `refs.head` (accord holders, no claimant;
                            CC 3.3.2): `counted` is root.purge_counts' answer, None where it counts, else the root's reason.
                            Any plane
-The route gates them: `none` and undecided refuse every act; `purge` admits (b) and (c); `dsar` (and a list of dsar and purge)
-admits (a), (b) and (c). A withdrawal is the producer's dsar, and no other family has it.
+The route gates (b) and (c) only: `none`, undecided and an unknown family refuse them; `purge`, `dsar` and a list admit them.
 
 LEGAL HOLD (`held`, the caller's property of the record, CC 2.7.10, CC 4.4.3.12): an erasure that would otherwise reach a held
 record WAITS and drops nothing: ("wait", "legal_hold") with the token `hard_case:legal_hold_violation_attempt` the caller
 records when it was asked to drop anyway. It waits only where the erasure would stand: a refused act refuses, held or not.
 
-may_erase(row, act, plane, held, cells=None) -> one of
-    ("erase", plane)           the erasure stands at that plane
+may_erase(row, act, plane, held, cells=None, node=None, kept_elsewhere=False, descents=None) -> one of
+    ("erase", plane)           the erasure stands at that plane (a withdrawal: "bytes" or "row")
+    ("keeps",)                 the act stands and drops nothing (descent `nothing`, or the signer's own copy)
     ("wait", "legal_hold")     it would stand, and the record is held
     ("wait", row id)           the withdrawal waits on a delegation row the past cannot place (withdraws.admits)
-    ("refuse", reason)         reason: route_none, route_undecided, family_unknown, route_no_dsar, not_admitted, kept,
-                               no_takedown, plane_not_reached, purge_not_counted:<root reason>
+    ("refuse", reason)         reason: route_none, route_undecided, family_unknown, descent_undecided, kept_elsewhere,
+                               not_admitted, kept, no_takedown, plane_not_reached, purge_not_counted:<root reason>
 
 Planted breaks (MUT), each must change a case of check_erasure.py:
     undecided_erases       an undecided route erases
     none_erases            a `none` route erases
     unknown_erases         a family no pattern matches erases
-    purge_route_withdraws  a withdrawal erases on a purge-only route (the producer's dsar read for every family)
+    route_gates_withdrawal a withdrawal is gated by the route (none and undecided refuse it; purge-only refuses it)
+    descends_unread        a withdrawal drops the bytes of every family, whatever its cell
+    descent_gap_erases     an undecided descent drops the row
+    nothing_drops          a `nothing` family drops the bytes
+    own_copy_unread        the signer's own copy is dropped too
+    kept_elsewhere_unread  a record another section keeps is erased
     withdraw_unread        a withdrawal of the row is not read: nothing admits it
     withdraw_any           any withdrawal erases (the admits reading is not asked)
     takedown_any_plane     a takedown notice reaches the statement plane too
@@ -64,6 +80,7 @@ TOKEN = "hard_case:legal_hold_violation_attempt"
 STATEMENT, BYTES = "statement", "bytes"
 ROUTES = {"purge", "dsar", "none"}
 CELLS = {f["family"]: f.get("erasure") for f in AU.TABLE["families"]}
+DESCENTS = {f["family"]: f.get("descends") for f in AU.TABLE["families"]}
 
 
 def route(family, cells=None):
@@ -77,9 +94,59 @@ def route(family, cells=None):
     return tuple(sorted(cell))
 
 
-def may_erase(row, act, plane, held, cells=None):
+def descent(family, descents=None):
+    """"bytes_and_words" | "row" | "nothing" | "undecided" (a gap) | "unknown" (no family)."""
+    pat = AU.family_of(family) if family is not None else None
+    if pat is None or pat == AU.AMBIGUOUS:
+        return "unknown"
+    return (DESCENTS if descents is None else descents).get(pat) or "undecided"
+
+
+def reach(d):
+    """What a withdrawal of a row of descent cell `d` drops (erasure::reach)."""
+    return {"bytes_and_words": ("erase", BYTES), "row": ("erase", "row"), "nothing": ("keeps",)}.get(
+        d, ("refuse", "descent_undecided"))
+
+
+def _withdrawal(row, act, held, node, kept_elsewhere, cells, descents):
+    d = descent(row.get("family"), descents)
+    if "route_gates_withdrawal" in MUT:
+        r = route(row.get("family"), cells)
+        if r in ("unknown", "undecided", ("none",)) or r == ("purge",):
+            return ("refuse", "route_none")
+    if d == "unknown":
+        return ("refuse", "family_unknown")
+    if d == "undecided" and "descent_gap_erases" not in MUT:
+        return ("refuse", "descent_undecided")
+    if "withdraw_unread" in MUT:
+        return ("refuse", "not_admitted")
+    _, w, W = act
+    a = ("admitted",) if "withdraw_any" in MUT else WD.admits(w, row, W)
+    if a[0] == "wait":
+        return ("wait", a[1])
+    if a[0] != "admitted":
+        return ("refuse", "kept" if a[0] == "kept" else "not_admitted")
+    if "descends_unread" in MUT:
+        d = "bytes_and_words"
+    if d == "nothing" and "nothing_drops" not in MUT:
+        return ("keeps",)
+    if node is not None and "own_copy_unread" not in MUT and WD.keeps_copy(row, node, W):
+        return ("keeps",)
+    reach = "row" if d in ("row", "undecided") else BYTES
+    if "nothing_drops" in MUT and d == "nothing":
+        reach = BYTES
+    if kept_elsewhere and "kept_elsewhere_unread" not in MUT:
+        return ("refuse", "kept_elsewhere")
+    if held and "held_ignored" not in MUT:
+        return ("refuse", "legal_hold") if "held_refuses" in MUT else ("wait", "legal_hold")
+    return ("erase", reach)
+
+
+def may_erase(row, act, plane, held, cells=None, node=None, kept_elsewhere=False, descents=None):
     if "held_before_refusal" in MUT and held:
         return ("wait", "legal_hold")
+    if act[0] == "withdraws":
+        return _withdrawal(row, act, held, node, kept_elsewhere, cells, descents)
     r = route(row.get("family"), cells)
     if r == "unknown" and "unknown_erases" not in MUT:
         return ("refuse", "family_unknown")
@@ -87,22 +154,9 @@ def may_erase(row, act, plane, held, cells=None):
         return ("refuse", "route_undecided")
     if r == ("none",) and "none_erases" not in MUT:
         return ("refuse", "route_none")
-    dsar = isinstance(r, tuple) and "dsar" in r
     kind = act[0]
     out = None
-    if kind == "withdraws":
-        if "withdraw_unread" in MUT:
-            return ("refuse", "not_admitted")
-        if not dsar and "purge_route_withdraws" not in MUT:
-            return ("refuse", "route_no_dsar")
-        _, w, W = act
-        a = ("admitted",) if "withdraw_any" in MUT else WD.admits(w, row, W)
-        if a[0] == "wait":
-            return ("wait", a[1])
-        if a[0] != "admitted" and "withdraw_any" not in MUT:
-            return ("refuse", "kept" if a[0] == "kept" else "not_admitted")
-        out = plane
-    elif kind == "takedown":
+    if kind == "takedown":
         if not act[1] and "takedown_unforced" not in MUT:
             return ("refuse", "no_takedown")
         if plane != BYTES and "takedown_any_plane" not in MUT:
@@ -116,6 +170,8 @@ def may_erase(row, act, plane, held, cells=None):
         out = plane
     else:
         return ("refuse", "not_admitted")
+    if kept_elsewhere and "kept_elsewhere_unread" not in MUT:
+        return ("refuse", "kept_elsewhere")
     if held and "held_ignored" not in MUT:
         return ("refuse", "legal_hold") if "held_refuses" in MUT else ("wait", "legal_hold")
     return ("erase", out)

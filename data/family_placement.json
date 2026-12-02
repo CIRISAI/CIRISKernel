@@ -145,7 +145,8 @@
    ],
    "erasure": [
     "purge"
-   ]
+   ],
+   "descends": "row"
   },
   {
    "family": "accord:human_dignity",
@@ -176,7 +177,8 @@
    "withdraw": true,
    "erasure": [
     "purge"
-   ]
+   ],
+   "descends": "row"
   },
   {
    "family": "accord:invoke:constitutional:{halt_id}",
@@ -207,7 +209,8 @@
    "withdraw": true,
    "erasure": [
     "purge"
-   ]
+   ],
+   "descends": "nothing"
   },
   {
    "family": "accord:invoke:drill:{drill_id}",
@@ -238,7 +241,8 @@
    "withdraw": true,
    "erasure": [
     "purge"
-   ]
+   ],
+   "descends": "bytes_and_words"
   },
   {
    "family": "accord:invoke:notify:{notify_id}",
@@ -269,7 +273,8 @@
    "withdraw": true,
    "erasure": [
     "purge"
-   ]
+   ],
+   "descends": "bytes_and_words"
   },
   {
    "family": "accord:lifecycle",
@@ -300,7 +305,8 @@
    "withdraw": true,
    "erasure": [
     "purge"
-   ]
+   ],
+   "descends": "row"
   },
   {
    "family": "accord:lifecycle:{kind}",
@@ -331,7 +337,8 @@
    "withdraw": false,
    "erasure": [
     "purge"
-   ]
+   ],
+   "descends": "nothing"
   },
   {
    "family": "act:ack",
@@ -359,7 +366,8 @@
     "not_subject": false
    },
    "withdraw": false,
-   "erasure": null
+   "erasure": null,
+   "descends": "row"
   },
   {
    "family": "activity_tier:{period}",
@@ -389,7 +397,8 @@
    "withdraw": true,
    "erasure": [
     "purge"
-   ]
+   ],
+   "descends": "row"
   },
   {
    "family": "admission:unit",
@@ -426,7 +435,8 @@
      true
     ]
    ],
-   "erasure": null
+   "erasure": null,
+   "descends": "row"
   },
   {
    "family": "age_assurance:{level}:{band}:{version}",
@@ -457,7 +467,8 @@
    "withdraw": true,
    "erasure": [
     "purge"
-   ]
+   ],
+   "descends": "row"
   },
   {
    "family": "age_self_declared:band:{band}:{version}",
@@ -487,7 +498,8 @@
    "withdraw": true,
    "erasure": [
     "purge"
-   ]
+   ],
+   "descends": "row"
   },
   {
    "family": "agent_files:{kind}:{platform_or_target}",
@@ -517,7 +529,8 @@
    "withdraw": true,
    "erasure": [
     "purge"
-   ]
+   ],
+   "descends": "row"
   },
   {
    "family": "approach:{goal_id}",
@@ -547,7 +560,8 @@
    "withdraw": true,
    "erasure": [
     "purge"
-   ]
+   ],
+   "descends": "bytes_and_words"
   },
   {
    "family": "archive_release:{basis}",
@@ -576,7 +590,8 @@
    "withdraw": true,
    "erasure": [
     "none"
-   ]
+   ],
+   "descends": "nothing"
   },
   {
    "family": "attestation:agent_integrity",
@@ -606,7 +621,8 @@
    "withdraw": true,
    "erasure": [
     "purge"
-   ]
+   ],
+   "descends": "row"
   },
   {
    "family": "attestation:hardware_rooted",
@@ -636,7 +652,8 @@
    "withdraw": true,
    "erasure": [
     "purge"
-   ]
+   ],
+   "descends": "row"
   },
   {
    "family": "attestation:license_validity",
@@ -666,7 +683,8 @@
    "withdraw": true,
    "erasure": [
     "purge"
-   ]
+   ],
+   "descends": "row"
   },
   {
    "family": "attestation:registry_consensus",
@@ -693,7 +711,8 @@
    "withdraw": true,
    "erasure": [
     "purge"
-   ]
+   ],
+   "descends": "row"
   },
   {
    "family": "attestation:self_verify",
@@ -723,7 +742,8 @@
    "withdraw": true,
    "erasure": [
     "purge"
-   ]
+   ],
+   "descends": "row"
   },
   {
    "family": "audio:*",
@@ -753,7 +773,8 @@
    "withdraw": true,
    "erasure": [
     "purge"
-   ]
+   ],
+   "descends": "bytes_and_words"
   },
   {
    "family": "audit_chain:hash_continuity",
@@ -775,7 +796,8 @@
    "withdraw": true,
    "erasure": [
     "purge"
-   ]
+   ],
+   "descends": "row"
   },
   {
    "family": "autonomy:{aspect}",
@@ -805,7 +827,8 @@
    "withdraw": true,
    "erasure": [
     "purge"
-   ]
+   ],
+   "descends": "row"
   },
   {
    "family": "ballot:moderation_action",
@@ -830,7 +853,8 @@
     "not_subject": false
    },
    "withdraw": true,
-   "erasure": null
+   "erasure": null,
+   "descends": "nothing"
   },
   {
    "family": "ballot:moderator",
@@ -855,7 +879,8 @@
     "not_subject": false
    },
    "withdraw": true,
-   "erasure": null
+   "erasure": null,
+   "descends": "nothing"
   },
   {
    "family": "ballot:moderator_acceptance",
@@ -880,7 +905,8 @@
     "not_subject": false
    },
    "withdraw": true,
-   "erasure": null
+   "erasure": null,
+   "descends": "nothing"
   },
   {
    "family": "ballot:tally:{poll_id}",
@@ -907,7 +933,8 @@
    "withdraw": true,
    "erasure": [
     "purge"
-   ]
+   ],
+   "descends": "nothing"
   },
   {
    "family": "benchmark:he300:{category}:{version}",
@@ -937,7 +964,8 @@
    "withdraw": true,
    "erasure": [
     "purge"
-   ]
+   ],
+   "descends": "row"
   },
   {
    "family": "beneficence:{aspect}",
@@ -967,7 +995,8 @@
    "withdraw": true,
    "erasure": [
     "purge"
-   ]
+   ],
+   "descends": "row"
   },
   {
    "family": "blog:*",
@@ -997,7 +1026,8 @@
    "withdraw": true,
    "erasure": [
     "purge"
-   ]
+   ],
+   "descends": "bytes_and_words"
   },
   {
    "family": "bond_posted:{currency}",
@@ -1027,7 +1057,8 @@
    "withdraw": true,
    "erasure": [
     "purge"
-   ]
+   ],
+   "descends": "row"
   },
   {
    "family": "build:registered:{target}",
@@ -1057,7 +1088,8 @@
    "withdraw": true,
    "erasure": [
     "purge"
-   ]
+   ],
+   "descends": "row"
   },
   {
    "family": "capacity:composite",
@@ -1087,7 +1119,8 @@
    "withdraw": false,
    "erasure": [
     "purge"
-   ]
+   ],
+   "descends": "row"
   },
   {
    "family": "capacity:relay_delivery",
@@ -1117,7 +1150,8 @@
    "withdraw": false,
    "erasure": [
     "purge"
-   ]
+   ],
+   "descends": "row"
   },
   {
    "family": "capacity:{factor}",
@@ -1147,7 +1181,8 @@
    "withdraw": false,
    "erasure": [
     "purge"
-   ]
+   ],
+   "descends": "row"
   },
   {
    "family": "capacity_assurance:reversible_excluded:{domain}:{version}",
@@ -1178,7 +1213,8 @@
    "withdraw": true,
    "erasure": [
     "purge"
-   ]
+   ],
+   "descends": "row"
   },
   {
    "family": "capacity_assurance:reversible_pending:{domain}:{version}",
@@ -1209,7 +1245,8 @@
    "withdraw": true,
    "erasure": [
     "purge"
-   ]
+   ],
+   "descends": "row"
   },
   {
    "family": "capacity_assurance:{level}:{domain}:{band}:{version}",
@@ -1240,7 +1277,8 @@
    "withdraw": true,
    "erasure": [
     "purge"
-   ]
+   ],
+   "descends": "row"
   },
   {
    "family": "census:composite:{class}",
@@ -1268,7 +1306,8 @@
    "withdraw": true,
    "erasure": [
     "purge"
-   ]
+   ],
+   "descends": "nothing"
   },
   {
    "family": "census:expected_active",
@@ -1295,7 +1334,8 @@
    "withdraw": true,
    "erasure": [
     "purge"
-   ]
+   ],
+   "descends": "row"
   },
   {
    "family": "census:member:partial",
@@ -1322,7 +1362,8 @@
    "withdraw": true,
    "erasure": [
     "purge"
-   ]
+   ],
+   "descends": "nothing"
   },
   {
    "family": "census:member:share",
@@ -1349,7 +1390,8 @@
    "withdraw": true,
    "erasure": [
     "purge"
-   ]
+   ],
+   "descends": "nothing"
   },
   {
    "family": "census:partial:{class}",
@@ -1377,7 +1419,8 @@
    "withdraw": true,
    "erasure": [
     "purge"
-   ]
+   ],
+   "descends": "nothing"
   },
   {
    "family": "census:share:{class}",
@@ -1404,7 +1447,8 @@
    "withdraw": true,
    "erasure": [
     "purge"
-   ]
+   ],
+   "descends": "nothing"
   },
   {
    "family": "cert_validity:{authority}",
@@ -1434,7 +1478,8 @@
    "withdraw": true,
    "erasure": [
     "purge"
-   ]
+   ],
+   "descends": "row"
   },
   {
    "family": "chat:*",
@@ -1464,7 +1509,8 @@
    "withdraw": true,
    "erasure": [
     "purge"
-   ]
+   ],
+   "descends": "bytes_and_words"
   },
   {
    "family": "coherence_standing:{cohort}",
@@ -1494,7 +1540,8 @@
    "withdraw": true,
    "erasure": [
     "purge"
-   ]
+   ],
+   "descends": "row"
   },
   {
    "family": "collection:{kind}",
@@ -1533,7 +1580,8 @@
    ],
    "erasure": [
     "purge"
-   ]
+   ],
+   "descends": "bytes_and_words"
   },
   {
    "family": "commitment_fulfillment:{prior_contribution_id}",
@@ -1563,7 +1611,8 @@
    "withdraw": true,
    "erasure": [
     "purge"
-   ]
+   ],
+   "descends": "row"
   },
   {
    "family": "community:listing",
@@ -1591,7 +1640,8 @@
    "withdraw": true,
    "erasure": [
     "purge"
-   ]
+   ],
+   "descends": "bytes_and_words"
   },
   {
    "family": "config:{scope}",
@@ -1624,7 +1674,8 @@
    "withdraw": true,
    "erasure": [
     "purge"
-   ]
+   ],
+   "descends": "row"
   },
   {
    "family": "conscience:coherence",
@@ -1654,7 +1705,8 @@
    "withdraw": true,
    "erasure": [
     "purge"
-   ]
+   ],
+   "descends": "row"
   },
   {
    "family": "conscience:entropy",
@@ -1684,7 +1736,8 @@
    "withdraw": true,
    "erasure": [
     "purge"
-   ]
+   ],
+   "descends": "row"
   },
   {
    "family": "conscience:epistemic_humility",
@@ -1714,7 +1767,8 @@
    "withdraw": true,
    "erasure": [
     "purge"
-   ]
+   ],
+   "descends": "row"
   },
   {
    "family": "conscience:optimization_veto",
@@ -1744,7 +1798,8 @@
    "withdraw": true,
    "erasure": [
     "purge"
-   ]
+   ],
+   "descends": "row"
   },
   {
    "family": "consent:community_trust",
@@ -1766,7 +1821,8 @@
    "withdraw": true,
    "erasure": [
     "purge"
-   ]
+   ],
+   "descends": "nothing"
   },
   {
    "family": "consent:decay:{stage}",
@@ -1796,7 +1852,8 @@
    "withdraw": true,
    "erasure": [
     "purge"
-   ]
+   ],
+   "descends": "nothing"
   },
   {
    "family": "consent:deletion_complete",
@@ -1826,7 +1883,8 @@
    "withdraw": true,
    "erasure": [
     "purge"
-   ]
+   ],
+   "descends": "row"
   },
   {
    "family": "consent:deletion_sla:{days}",
@@ -1856,7 +1914,8 @@
    "withdraw": true,
    "erasure": [
     "purge"
-   ]
+   ],
+   "descends": "nothing"
   },
   {
    "family": "consent:partnership_accept",
@@ -1886,7 +1945,8 @@
    "withdraw": true,
    "erasure": [
     "purge"
-   ]
+   ],
+   "descends": "nothing"
   },
   {
    "family": "consent:partnership_grant",
@@ -1916,7 +1976,8 @@
    "withdraw": true,
    "erasure": [
     "purge"
-   ]
+   ],
+   "descends": "nothing"
   },
   {
    "family": "consent:replication:{version}",
@@ -1949,7 +2010,8 @@
    "withdraw": true,
    "erasure": [
     "purge"
-   ]
+   ],
+   "descends": "nothing"
   },
   {
    "family": "consent:scope:{kind}",
@@ -1979,7 +2041,8 @@
    "withdraw": true,
    "erasure": [
     "purge"
-   ]
+   ],
+   "descends": "nothing"
   },
   {
    "family": "consent:state:{stance}",
@@ -2012,7 +2075,8 @@
    "withdraw": true,
    "erasure": [
     "purge"
-   ]
+   ],
+   "descends": "nothing"
   },
   {
    "family": "consent:stream:{kind}",
@@ -2042,7 +2106,8 @@
    "withdraw": true,
    "erasure": [
     "purge"
-   ]
+   ],
+   "descends": "nothing"
   },
   {
    "family": "consent:{kind}",
@@ -2064,7 +2129,8 @@
    "withdraw": true,
    "erasure": [
     "purge"
-   ]
+   ],
+   "descends": "nothing"
   },
   {
    "family": "content_class:{class}",
@@ -2094,7 +2160,8 @@
    "withdraw": true,
    "erasure": [
     "purge"
-   ]
+   ],
+   "descends": "nothing"
   },
   {
    "family": "content_rating:{scheme}:{rating}",
@@ -2124,7 +2191,8 @@
    "withdraw": true,
    "erasure": [
     "purge"
-   ]
+   ],
+   "descends": "row"
   },
   {
    "family": "contribution:{subject_kind}",
@@ -2149,7 +2217,8 @@
     "not_subject": false
    },
    "withdraw": true,
-   "erasure": null
+   "erasure": null,
+   "descends": "row"
   },
   {
    "family": "corpus_health:n_eff_measurable",
@@ -2171,7 +2240,8 @@
    "withdraw": true,
    "erasure": [
     "purge"
-   ]
+   ],
+   "descends": "row"
   },
   {
    "family": "credits:{domain}:{language}:{subject}",
@@ -2201,7 +2271,8 @@
    "withdraw": true,
    "erasure": [
     "purge"
-   ]
+   ],
+   "descends": "row"
   },
   {
    "family": "custody:{kind}",
@@ -2231,7 +2302,8 @@
    "withdraw": true,
    "erasure": [
     "purge"
-   ]
+   ],
+   "descends": "row"
   },
   {
    "family": "cw_class:{class}",
@@ -2261,7 +2333,8 @@
    "withdraw": true,
    "erasure": [
     "purge"
-   ]
+   ],
+   "descends": "row"
   },
   {
    "family": "deferral:request",
@@ -2290,7 +2363,8 @@
    "withdraw": true,
    "erasure": [
     "purge"
-   ]
+   ],
+   "descends": "nothing"
   },
   {
    "family": "deferral:response:{outcome}",
@@ -2324,7 +2398,8 @@
    "withdraw": true,
    "erasure": [
     "purge"
-   ]
+   ],
+   "descends": "nothing"
   },
   {
    "family": "delivery:{class}",
@@ -2355,7 +2430,8 @@
    "withdraw": true,
    "erasure": [
     "purge"
-   ]
+   ],
+   "descends": "row"
   },
   {
    "family": "delivery_ack:{stream_id}",
@@ -2385,7 +2461,8 @@
    "withdraw": true,
    "erasure": [
     "purge"
-   ]
+   ],
+   "descends": "row"
   },
   {
    "family": "detection:correlated_action:{axis}",
@@ -2408,7 +2485,8 @@
    "erasure": [
     "dsar",
     "purge"
-   ]
+   ],
+   "descends": "row"
   },
   {
    "family": "detection:distributive:access:{resource_type}",
@@ -2431,7 +2509,8 @@
    "erasure": [
     "dsar",
     "purge"
-   ]
+   ],
+   "descends": "row"
   },
   {
    "family": "detection:hash_chain_integrity",
@@ -2454,7 +2533,8 @@
    "erasure": [
     "dsar",
     "purge"
-   ]
+   ],
+   "descends": "row"
   },
   {
    "family": "detection:intra_agent_consistency",
@@ -2477,7 +2557,8 @@
    "erasure": [
     "dsar",
     "purge"
-   ]
+   ],
+   "descends": "row"
   },
   {
    "family": "detection:{detector}",
@@ -2500,7 +2581,8 @@
    "erasure": [
     "dsar",
     "purge"
-   ]
+   ],
+   "descends": "row"
   },
   {
    "family": "device:label",
@@ -2527,7 +2609,8 @@
    "withdraw": true,
    "erasure": [
     "purge"
-   ]
+   ],
+   "descends": "bytes_and_words"
   },
   {
    "family": "dma:csdma:*",
@@ -2557,7 +2640,8 @@
    "withdraw": true,
    "erasure": [
     "purge"
-   ]
+   ],
+   "descends": "row"
   },
   {
    "family": "dma:dsdma:{domain}:*",
@@ -2587,7 +2671,8 @@
    "withdraw": true,
    "erasure": [
     "purge"
-   ]
+   ],
+   "descends": "row"
   },
   {
    "family": "dma:idma:*",
@@ -2617,7 +2702,8 @@
    "withdraw": true,
    "erasure": [
     "purge"
-   ]
+   ],
+   "descends": "row"
   },
   {
    "family": "dma:pdma:*",
@@ -2647,7 +2733,8 @@
    "withdraw": true,
    "erasure": [
     "purge"
-   ]
+   ],
+   "descends": "row"
   },
   {
    "family": "duty:{kind}",
@@ -2669,7 +2756,8 @@
    "withdraw": true,
    "erasure": [
     "purge"
-   ]
+   ],
+   "descends": "nothing"
   },
   {
    "family": "encyclopedia:*",
@@ -2699,7 +2787,8 @@
    "withdraw": true,
    "erasure": [
     "purge"
-   ]
+   ],
+   "descends": "bytes_and_words"
   },
   {
    "family": "event:attendance",
@@ -2729,7 +2818,8 @@
    "withdraw": true,
    "erasure": [
     "purge"
-   ]
+   ],
+   "descends": "row"
   },
   {
    "family": "event:lifecycle:{state}",
@@ -2759,7 +2849,8 @@
    "withdraw": true,
    "erasure": [
     "purge"
-   ]
+   ],
+   "descends": "bytes_and_words"
   },
   {
    "family": "event:rsvp_count",
@@ -2789,7 +2880,8 @@
    "withdraw": true,
    "erasure": [
     "purge"
-   ]
+   ],
+   "descends": "row"
   },
   {
    "family": "evidence:{suite}:{kind}:{cell}:{prefix}",
@@ -2817,7 +2909,8 @@
    "withdraw": true,
    "erasure": [
     "purge"
-   ]
+   ],
+   "descends": "row"
   },
   {
    "family": "expertise:{domain}:{language}",
@@ -2847,7 +2940,8 @@
    "withdraw": true,
    "erasure": [
     "purge"
-   ]
+   ],
+   "descends": "row"
   },
   {
    "family": "federation_directory:replication_lag",
@@ -2869,7 +2963,8 @@
    "withdraw": true,
    "erasure": [
     "purge"
-   ]
+   ],
+   "descends": "row"
   },
   {
    "family": "fidelity:explainability_sla:{tier}",
@@ -2899,7 +2994,8 @@
    "withdraw": true,
    "erasure": [
     "purge"
-   ]
+   ],
+   "descends": "row"
   },
   {
    "family": "fidelity:{aspect}",
@@ -2929,7 +3025,8 @@
    "withdraw": true,
    "erasure": [
     "purge"
-   ]
+   ],
+   "descends": "row"
   },
   {
    "family": "file:{version}",
@@ -2959,7 +3056,8 @@
    "withdraw": true,
    "erasure": [
     "purge"
-   ]
+   ],
+   "descends": "bytes_and_words"
   },
   {
    "family": "film:*",
@@ -2989,7 +3087,8 @@
    "withdraw": true,
    "erasure": [
     "purge"
-   ]
+   ],
+   "descends": "bytes_and_words"
   },
   {
    "family": "goal:{scale}",
@@ -3019,7 +3118,8 @@
    "withdraw": true,
    "erasure": [
     "purge"
-   ]
+   ],
+   "descends": "bytes_and_words"
   },
   {
    "family": "group:roster",
@@ -3047,7 +3147,8 @@
    "withdraw": false,
    "erasure": [
     "purge"
-   ]
+   ],
+   "descends": "nothing"
   },
   {
    "family": "hard_case:{kind}",
@@ -3067,7 +3168,8 @@
    "withdraw": false,
    "erasure": [
     "none"
-   ]
+   ],
+   "descends": "row"
   },
   {
    "family": "hardware_custody:{platform}",
@@ -3097,7 +3199,8 @@
    "withdraw": true,
    "erasure": [
     "purge"
-   ]
+   ],
+   "descends": "row"
   },
   {
    "family": "health:liveness:{version}",
@@ -3127,7 +3230,8 @@
    "withdraw": true,
    "erasure": [
     "purge"
-   ]
+   ],
+   "descends": "row"
   },
   {
    "family": "holon:claim",
@@ -3152,7 +3256,8 @@
     "not_subject": false
    },
    "withdraw": false,
-   "erasure": null
+   "erasure": null,
+   "descends": "row"
   },
   {
    "family": "identity:canonical_binding:{canonical_hash}",
@@ -3182,7 +3287,8 @@
    "withdraw": true,
    "erasure": [
     "purge"
-   ]
+   ],
+   "descends": "row"
   },
   {
    "family": "identity:occurrence",
@@ -3213,7 +3319,8 @@
    "withdraw": true,
    "erasure": [
     "purge"
-   ]
+   ],
+   "descends": "nothing"
   },
   {
    "family": "identity:occurrence_revocation",
@@ -3236,7 +3343,8 @@
    "withdraw": false,
    "erasure": [
     "purge"
-   ]
+   ],
+   "descends": "nothing"
   },
   {
    "family": "identity_amendment",
@@ -3266,7 +3374,8 @@
    "withdraw": true,
    "erasure": [
     "purge"
-   ]
+   ],
+   "descends": "bytes_and_words"
   },
   {
    "family": "identity_continuity:relational_anchor",
@@ -3288,7 +3397,8 @@
    "withdraw": true,
    "erasure": [
     "purge"
-   ]
+   ],
+   "descends": "row"
   },
   {
    "family": "image:*",
@@ -3318,7 +3428,8 @@
    "withdraw": true,
    "erasure": [
     "purge"
-   ]
+   ],
+   "descends": "bytes_and_words"
   },
   {
    "family": "integrity:{aspect}",
@@ -3348,7 +3459,8 @@
    "withdraw": true,
    "erasure": [
     "purge"
-   ]
+   ],
+   "descends": "row"
   },
   {
    "family": "judge_model:verdict:{model_id}",
@@ -3378,7 +3490,8 @@
    "withdraw": true,
    "erasure": [
     "purge"
-   ]
+   ],
+   "descends": "row"
   },
   {
    "family": "justice:{aspect}",
@@ -3408,7 +3521,8 @@
    "withdraw": true,
    "erasure": [
     "purge"
-   ]
+   ],
+   "descends": "row"
   },
   {
    "family": "key:record",
@@ -3445,7 +3559,8 @@
    ],
    "erasure": [
     "purge"
-   ]
+   ],
+   "descends": "nothing"
   },
   {
    "family": "key:revocation",
@@ -3463,7 +3578,8 @@
    "withdraw": false,
    "erasure": [
     "none"
-   ]
+   ],
+   "descends": "nothing"
   },
   {
    "family": "key_boundary:{scope}",
@@ -3494,7 +3610,8 @@
    "withdraw": true,
    "erasure": [
     "purge"
-   ]
+   ],
+   "descends": "row"
   },
   {
    "family": "key_grant:{axis}",
@@ -3515,7 +3632,8 @@
    "withdraw": false,
    "erasure": [
     "purge"
-   ]
+   ],
+   "descends": "bytes_and_words"
   },
   {
    "family": "lawful_order:release",
@@ -3543,7 +3661,8 @@
    "withdraw": true,
    "erasure": [
     "none"
-   ]
+   ],
+   "descends": "row"
   },
   {
    "family": "ledger:checkpoint:{unit}:{version}",
@@ -3565,7 +3684,8 @@
    "withdraw": true,
    "erasure": [
     "purge"
-   ]
+   ],
+   "descends": "row"
   },
   {
    "family": "ledger:head:{unit}:{version}",
@@ -3587,7 +3707,8 @@
    "withdraw": true,
    "erasure": [
     "purge"
-   ]
+   ],
+   "descends": "row"
   },
   {
    "family": "ledger:promotion:{version}",
@@ -3609,7 +3730,8 @@
    "withdraw": true,
    "erasure": [
     "purge"
-   ]
+   ],
+   "descends": "row"
   },
   {
    "family": "licensure:{authority_id}",
@@ -3631,7 +3753,8 @@
    "withdraw": false,
    "erasure": [
     "purge"
-   ]
+   ],
+   "descends": "row"
   },
   {
    "family": "locality:decision:{scale}",
@@ -3661,7 +3784,8 @@
    "withdraw": true,
    "erasure": [
     "purge"
-   ]
+   ],
+   "descends": "row"
   },
   {
    "family": "location_proof:{version}",
@@ -3687,7 +3811,8 @@
     "not_subject": false
    },
    "withdraw": true,
-   "erasure": null
+   "erasure": null,
+   "descends": "row"
   },
   {
    "family": "manifold_conformity:{cohort}",
@@ -3717,7 +3842,8 @@
    "withdraw": true,
    "erasure": [
     "purge"
-   ]
+   ],
+   "descends": "row"
   },
   {
    "family": "membership:{stage}",
@@ -3746,7 +3872,8 @@
    ],
    "erasure": [
     "purge"
-   ]
+   ],
+   "descends": "nothing"
   },
   {
    "family": "mesh_config:{key}",
@@ -3777,7 +3904,8 @@
    ],
    "erasure": [
     "purge"
-   ]
+   ],
+   "descends": "row"
   },
   {
    "family": "method:{approach_id}:{substrate_rung}",
@@ -3807,7 +3935,8 @@
    "withdraw": true,
    "erasure": [
     "purge"
-   ]
+   ],
+   "descends": "bytes_and_words"
   },
   {
    "family": "mls:leaf_vouch",
@@ -3833,7 +3962,8 @@
     "not_subject": false
    },
    "withdraw": true,
-   "erasure": null
+   "erasure": null,
+   "descends": "row"
   },
   {
    "family": "model_3d:*",
@@ -3863,7 +3993,8 @@
    "withdraw": true,
    "erasure": [
     "purge"
-   ]
+   ],
+   "descends": "bytes_and_words"
   },
   {
    "family": "moderation:{allegation_type}",
@@ -3883,7 +4014,8 @@
    "withdraw": false,
    "erasure": [
     "none"
-   ]
+   ],
+   "descends": "nothing"
   },
   {
    "family": "moderation_track_record:{community_key_id}",
@@ -3911,7 +4043,8 @@
    "withdraw": false,
    "erasure": [
     "none"
-   ]
+   ],
+   "descends": "row"
   },
   {
    "family": "multilateral_participation:{forum}:{kind}",
@@ -3941,7 +4074,8 @@
    "withdraw": true,
    "erasure": [
     "purge"
-   ]
+   ],
+   "descends": "row"
   },
   {
    "family": "need:{domain}:{kind}",
@@ -3968,7 +4102,8 @@
    "withdraw": true,
    "erasure": [
     "purge"
-   ]
+   ],
+   "descends": "bytes_and_words"
   },
   {
    "family": "news:*",
@@ -3998,7 +4133,8 @@
    "withdraw": true,
    "erasure": [
     "purge"
-   ]
+   ],
+   "descends": "bytes_and_words"
   },
   {
    "family": "non_maleficence:{aspect}",
@@ -4028,7 +4164,8 @@
    "withdraw": true,
    "erasure": [
     "purge"
-   ]
+   ],
+   "descends": "row"
   },
   {
    "family": "objection:{state}",
@@ -4050,7 +4187,8 @@
    "withdraw": true,
    "erasure": [
     "purge"
-   ]
+   ],
+   "descends": "nothing"
   },
   {
    "family": "observation:access_assumption",
@@ -4080,7 +4218,8 @@
    "withdraw": true,
    "erasure": [
     "purge"
-   ]
+   ],
+   "descends": "row"
   },
   {
    "family": "observation:reachability",
@@ -4110,7 +4249,8 @@
    "withdraw": true,
    "erasure": [
     "purge"
-   ]
+   ],
+   "descends": "row"
   },
   {
    "family": "ownership:{relation}:{target_kind}:{version}",
@@ -4132,7 +4272,8 @@
    "withdraw": true,
    "erasure": [
     "purge"
-   ]
+   ],
+   "descends": "nothing"
   },
   {
    "family": "partner_role:{role}",
@@ -4162,7 +4303,8 @@
    "withdraw": true,
    "erasure": [
     "purge"
-   ]
+   ],
+   "descends": "nothing"
   },
   {
    "family": "peer_reachability:{network}",
@@ -4193,7 +4335,8 @@
    "withdraw": true,
    "erasure": [
     "purge"
-   ]
+   ],
+   "descends": "row"
   },
   {
    "family": "preserve_request",
@@ -4213,7 +4356,8 @@
    "withdraw": true,
    "erasure": [
     "none"
-   ]
+   ],
+   "descends": "nothing"
   },
   {
    "family": "preserve_response",
@@ -4242,7 +4386,8 @@
    "withdraw": true,
    "erasure": [
     "none"
-   ]
+   ],
+   "descends": "nothing"
   },
   {
    "family": "progress_measure:{method_id}",
@@ -4272,7 +4417,8 @@
    "withdraw": true,
    "erasure": [
     "purge"
-   ]
+   ],
+   "descends": "row"
   },
   {
    "family": "prohibited:{category}",
@@ -4302,7 +4448,8 @@
    "withdraw": true,
    "erasure": [
     "purge"
-   ]
+   ],
+   "descends": "row"
   },
   {
    "family": "provenance:build_manifest:{target}",
@@ -4329,7 +4476,8 @@
    "withdraw": true,
    "erasure": [
     "purge"
-   ]
+   ],
+   "descends": "row"
   },
   {
    "family": "provenance:build_manifest:{target}:locale:{lang_code}",
@@ -4359,7 +4507,8 @@
    "withdraw": true,
    "erasure": [
     "purge"
-   ]
+   ],
+   "descends": "row"
   },
   {
    "family": "provenance:skill_import:{source}",
@@ -4389,7 +4538,8 @@
    "withdraw": true,
    "erasure": [
     "purge"
-   ]
+   ],
+   "descends": "row"
   },
   {
    "family": "provenance:slsa:{level}",
@@ -4419,7 +4569,8 @@
    "withdraw": true,
    "erasure": [
     "purge"
-   ]
+   ],
+   "descends": "row"
   },
   {
    "family": "quarantine:{state}",
@@ -4450,7 +4601,8 @@
    "withdraw": false,
    "erasure": [
     "purge"
-   ]
+   ],
+   "descends": "nothing"
   },
   {
    "family": "ratchet:flag:coordinated_voting_cluster",
@@ -4480,7 +4632,8 @@
    "withdraw": true,
    "erasure": [
     "purge"
-   ]
+   ],
+   "descends": "row"
   },
   {
    "family": "ratchet:flag:counter_rii:{layer}",
@@ -4510,7 +4663,8 @@
    "withdraw": true,
    "erasure": [
     "purge"
-   ]
+   ],
+   "descends": "row"
   },
   {
    "family": "ratchet:flag:density_anomaly",
@@ -4540,7 +4694,8 @@
    "withdraw": true,
    "erasure": [
     "purge"
-   ]
+   ],
+   "descends": "row"
   },
   {
    "family": "ratchet:flag:expertise_attestation_anomaly",
@@ -4570,7 +4725,8 @@
    "withdraw": true,
    "erasure": [
     "purge"
-   ]
+   ],
+   "descends": "row"
   },
   {
    "family": "ratchet:flag:harassment_pattern",
@@ -4600,7 +4756,8 @@
    "withdraw": true,
    "erasure": [
     "purge"
-   ]
+   ],
+   "descends": "row"
   },
   {
    "family": "ratchet:flag:out_of_distribution_voting",
@@ -4630,7 +4787,8 @@
    "withdraw": true,
    "erasure": [
     "purge"
-   ]
+   ],
+   "descends": "row"
   },
   {
    "family": "reconsideration:{grounds}",
@@ -4652,7 +4810,8 @@
    "withdraw": true,
    "erasure": [
     "purge"
-   ]
+   ],
+   "descends": "nothing"
   },
   {
    "family": "regard:{subject_kind}",
@@ -4680,7 +4839,8 @@
     "not_subject": false
    },
    "withdraw": true,
-   "erasure": null
+   "erasure": null,
+   "descends": "row"
   },
   {
    "family": "regime:{artifact}:{version}",
@@ -4710,7 +4870,8 @@
    "withdraw": true,
    "erasure": [
     "purge"
-   ]
+   ],
+   "descends": "row"
   },
   {
    "family": "rendezvous:route",
@@ -4737,7 +4898,8 @@
    "withdraw": true,
    "erasure": [
     "purge"
-   ]
+   ],
+   "descends": "row"
   },
   {
    "family": "retirement:{state}",
@@ -4766,7 +4928,8 @@
    ],
    "erasure": [
     "none"
-   ]
+   ],
+   "descends": "nothing"
   },
   {
    "family": "revocation:{entity_type}:{reason}",
@@ -4786,7 +4949,8 @@
    "withdraw": false,
    "erasure": [
     "none"
-   ]
+   ],
+   "descends": "nothing"
   },
   {
    "family": "rollback_detected:{revision_field}",
@@ -4816,7 +4980,8 @@
    "withdraw": true,
    "erasure": [
     "purge"
-   ]
+   ],
+   "descends": "row"
   },
   {
    "family": "seed_holder_voting_alignment:{cell}",
@@ -4846,7 +5011,8 @@
    "withdraw": true,
    "erasure": [
     "purge"
-   ]
+   ],
+   "descends": "row"
   },
   {
    "family": "self:delegates_to",
@@ -4885,7 +5051,8 @@
    ],
    "erasure": [
     "purge"
-   ]
+   ],
+   "descends": "nothing"
   },
   {
    "family": "self:delegates_to:agent_occurrence",
@@ -4915,7 +5082,8 @@
    "withdraw": true,
    "erasure": [
     "purge"
-   ]
+   ],
+   "descends": "nothing"
   },
   {
    "family": "session:{kind}",
@@ -4945,7 +5113,8 @@
    "withdraw": true,
    "erasure": [
     "purge"
-   ]
+   ],
+   "descends": "row"
   },
   {
    "family": "settlement:*",
@@ -4975,7 +5144,8 @@
    "withdraw": true,
    "erasure": [
     "purge"
-   ]
+   ],
+   "descends": "row"
   },
   {
    "family": "slashing:{outcome}",
@@ -5004,7 +5174,8 @@
    "withdraw": false,
    "erasure": [
     "none"
-   ]
+   ],
+   "descends": "nothing"
   },
   {
    "family": "stream:head",
@@ -5032,7 +5203,8 @@
     "not_subject": false
    },
    "withdraw": true,
-   "erasure": null
+   "erasure": null,
+   "descends": "row"
   },
   {
    "family": "system:*",
@@ -5054,7 +5226,8 @@
    "withdraw": true,
    "erasure": [
     "purge"
-   ]
+   ],
+   "descends": "row"
   },
   {
    "family": "takedown_notice:{basis}",
@@ -5085,7 +5258,8 @@
    "withdraw": false,
    "erasure": [
     "purge"
-   ]
+   ],
+   "descends": "nothing"
   },
   {
    "family": "testimonial_witness:{kind}",
@@ -5112,7 +5286,8 @@
    "withdraw": true,
    "erasure": [
     "purge"
-   ]
+   ],
+   "descends": "row"
   },
   {
    "family": "topical_relation:{kind}",
@@ -5142,7 +5317,8 @@
    "withdraw": true,
    "erasure": [
     "purge"
-   ]
+   ],
+   "descends": "row"
   },
   {
    "family": "trace:{form}:{version}",
@@ -5173,7 +5349,8 @@
    "erasure": [
     "dsar",
     "purge"
-   ]
+   ],
+   "descends": "bytes_and_words"
   },
   {
    "family": "trace_summary:{kind}",
@@ -5203,7 +5380,8 @@
    "withdraw": true,
    "erasure": [
     "purge"
-   ]
+   ],
+   "descends": "bytes_and_words"
   },
   {
    "family": "transport:canonical_rebind",
@@ -5225,7 +5403,8 @@
    "withdraw": false,
    "erasure": [
     "purge"
-   ]
+   ],
+   "descends": "nothing"
   },
   {
    "family": "transport:{kind}",
@@ -5256,7 +5435,8 @@
    "withdraw": true,
    "erasure": [
     "purge"
-   ]
+   ],
+   "descends": "row"
   },
   {
    "family": "trust:{job}:{version}",
@@ -5287,7 +5467,8 @@
    ],
    "erasure": [
     "purge"
-   ]
+   ],
+   "descends": "nothing"
   },
   {
    "family": "truth_grounding:{subject}",
@@ -5317,7 +5498,8 @@
    "withdraw": true,
    "erasure": [
     "purge"
-   ]
+   ],
+   "descends": "row"
   },
   {
    "family": "video:*",
@@ -5347,7 +5529,8 @@
    "withdraw": true,
    "erasure": [
     "purge"
-   ]
+   ],
+   "descends": "bytes_and_words"
   },
   {
    "family": "vote:{contribution_id}",
@@ -5377,7 +5560,8 @@
    "withdraw": true,
    "erasure": [
     "purge"
-   ]
+   ],
+   "descends": "row"
   },
   {
    "family": "wa_adjudication:{state}",
@@ -5408,7 +5592,8 @@
    ],
    "erasure": [
     "purge"
-   ]
+   ],
+   "descends": "nothing"
   },
   {
    "family": "watchlist:{id}",
@@ -5440,7 +5625,8 @@
    "withdraw": true,
    "erasure": [
     "purge"
-   ]
+   ],
+   "descends": "row"
   },
   {
    "family": "weighted_aggregate:{contribution_id}",
@@ -5470,7 +5656,8 @@
    "withdraw": true,
    "erasure": [
     "purge"
-   ]
+   ],
+   "descends": "row"
   },
   {
    "family": "window:{state}",
@@ -5497,7 +5684,8 @@
     "not_subject": false
    },
    "withdraw": false,
-   "erasure": null
+   "erasure": null,
+   "descends": "nothing"
   },
   {
    "family": "witness_diversity:{contribution_id}",
@@ -5527,7 +5715,8 @@
    "withdraw": true,
    "erasure": [
     "purge"
-   ]
+   ],
+   "descends": "row"
   }
  ]
 }
