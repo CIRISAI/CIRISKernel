@@ -44,7 +44,7 @@
 //! | [`mls`] | CC 5.1, CC 5.4.4 | a room's MLS leaves: the live `mls:leaf_vouch`, the leaves at a roster head, the delta between two heads |
 //! | [`location`] | CC 3.3.3, CC 3.2 | location proofs: H3 containment, a proof in force, geographic admission of a roster version, the rooms containing a cell |
 //! | [`moderation`] | CC 4.5.13, CC 4.5.5 | a report's state at an instant, what a viewer is shown (view consent), the members' lift: standing and objections missing |
-| [`route`] | CC 3.3.6.2, CC 5.3.4 | the route row in force for a node key: in force, contested, none, pinned |
+//! | [`route`] | CC 3.3.6.2, CC 5.3.4 | the route row in force for a node key: in force, contested, none, pinned |
 #![no_std]
 #![forbid(unsafe_code)]
 #![warn(missing_docs)]

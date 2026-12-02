@@ -2,7 +2,7 @@
 //! `models/causal_kernel/check_retain.py` runs over `purge.py`'s histories (fixture `retain.json`).
 
 mod common;
-use ciris_kernel::head::{drops, may_drop, Entry, Retain, Kind, Reading};
+use ciris_kernel::head::{drops, may_drop, Entry, Kind, Reading, Retain};
 use common::*;
 use std::collections::BTreeMap;
 
@@ -16,9 +16,15 @@ fn retain_cases() {
         let reading = if c.at("reading").s() == "broad" { Reading::Broad } else { Reading::Narrow };
         let own = c.at("own").s().to_string();
         let name = format!("{} [{}] {}", c.at("name").s(), c.at("reading").s(), c.at("label").s());
-        let store: BTreeMap<String, E> = c.at("rows").arr().iter().map(|r| (r.at("id").s().to_string(), head_entry(r))).collect();
+        let store: BTreeMap<String, E> =
+            c.at("rows").arr().iter().map(|r| (r.at("id").s().to_string(), head_entry(r))).collect();
         let ck = c.at("ck");
-        let ck = Entry::new(ck.at("id").s().to_string(), Kind::Other, ck.at("signer").s().to_string(), ck.at("names").strs());
+        let ck = Entry::new(
+            ck.at("id").s().to_string(),
+            Kind::Other,
+            ck.at("signer").s().to_string(),
+            ck.at("names").strs(),
+        );
         let got = drops(&store, own.clone(), c.at("now").i(), reading, &ck);
         cases += 1;
         if got.len() != store.len() {
