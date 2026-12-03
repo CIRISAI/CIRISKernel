@@ -1,6 +1,8 @@
 # Changelog — ciris-kernel
 
-## [0.6.13] (unreleased)
+## [0.6.13]
+
+Pins Constitution `v1.0-rc23-pre12` (8bf8e0d, family_model sha256 cc147cd2, 193 families), unchanged from 0.6.12. Does NOT read the charter `suites` member.
 
 Trust-root bundle count, the Constitution's ruling (CC 2.6.1.11, CC 4.5.13: "one voice never decides who is in a room, whatever the size").
 
