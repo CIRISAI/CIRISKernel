@@ -839,6 +839,14 @@ CASES += [
                "the base is empty, and nothing settles (a stall)",
      STL + [SETTLE("st", "b1", ("h3",), STS), SETTLE("su", "s0", ("h3",), STS)], (), (),
      RD(anchor="b0", acks=("s0", "b2", "b3", "st", "su")), {"concluded": {"st": Fa, "su": Fa}, "heads": ("b0",)}),
+    ("settle", "R6 a settle adds nothing: h2 and h3 self-revoked leave b0 a base of one (h1) of three seats; sibling d "
+               "(by h1 and Y) met only a bare majority on one voice, fails the floor and concludes nothing, so it is "
+               "no candidate: h1's settler toward d (a rival s0 by the revoked h2 and X) concludes nothing and d does not stand",
+     [B0, nxt("d", "b0", H3 + ("Y",), ("h1", "Y")), nxt("s0", "b0", ("h1", "h2", "X"), ("h2", "X")),
+      SETTLE("st", "d", ("h1",), {"d": nxt("d", "b0", H3 + ("Y",), ("h1", "Y")),
+                                  "s0": nxt("s0", "b0", ("h1", "h2", "X"), ("h2", "X"))})],
+     (RV("h2"), RV("h3")), (), RD(anchor="b0", acks=("d", "s0", "st")),
+     {"concluded": {"d": Fa, "s0": Fa, "st": Fa}, "heads": ("b0",)}),
     ("settle", "a dummy target: a settler toward d, a sibling at b0 that did not conclude on its own count (h3 alone, "
                "one of three), concludes nothing, and the head is not wiped: the reader stays at b0",
      STL + [nxt("d", "b0", ("h3", "Y"), ("h3",)), SETTLE("st", "d", ("h3",), dict(STS, d=nxt("d", "b0", ("h3", "Y"), ("h3",))))],
@@ -1352,7 +1360,7 @@ def waits_planted(where, plant):
         mut.discard(plant)
 
 
-PLANTS = ("rotation_first_only", "rotation_all_or_none", "bound_any", "first_bound_read", "first_majority", "count_over_own", "iat_unread", "revoked_counts", "foreign_revocation", "one_voice_concludes", "one_voice_grants", "bound_unread", "version_unread",
+PLANTS = ("rotation_first_only", "rotation_all_or_none", "bound_any", "first_bound_read", "first_majority", "count_over_own", "iat_unread", "revoked_counts", "foreign_revocation", "one_voice_concludes", "one_voice_grants", "settle_adds", "bound_unread", "version_unread",
           "family_unread", "commitments_unread", "recovery_other_seat", "spent_unread", "fold_common", "fold_union",
           "charter_folds", "anchor_unread", "inforce_global", "root_sf_unread", "root_t_unread",
           "grant_count_unread", "grant_charter_unread", "grant_scope_unread", "recovery_fork_both", "joins_fork_both",

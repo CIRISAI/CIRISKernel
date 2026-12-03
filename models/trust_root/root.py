@@ -597,9 +597,10 @@ class Root:
         return (True, None) if self.meets(b, v) else (False, "genesis_bundle_count_unmet")
 
     def head_successors(self, prev):
-        """The successors at head `prev` that concluded on their own count, settlers apart, in id order."""
+        """The successors at head `prev` that concluded on their own count (the floor included: CC 2.6.1.11, ruling R6),
+        settlers apart, in id order (MUTATION settle_adds: any successor, counted or not)."""
         return [self.by[i] for i in sorted(self.by) if _same_prev(self.by[i]["prev"], prev)
-                and not self.bounded_settler(self.by[i]) and self.counted(i)[0]]
+                and not self.bounded_settler(self.by[i]) and ("settle_adds" in MUT or self.counted(i)[0])]
 
     def settler_double_signers(self, prev, at=None):
         """Rule 6 read over settlers: the holders (owner classes) that signed two bounded settlers at head `prev`
