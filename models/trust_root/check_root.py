@@ -135,6 +135,44 @@ CASES = [
      LIN, (RV("h4", bound="b2"), RV("h4", bound="b1")), (), ANC, {"concluded": {"b2": Fa}}),
     ("count", "the later bound alone leaves the statement standing: h4 bound at b2, b2 by h1 h2 h4 is three of four",
      LIN, (RV("h4", bound="b2"),), (), ANC, {"concluded": {"b2": T}}),
+    ("count", "R2 a foreign revocation takes nobody out of the base: h1 revokes h2 and h3 (by h1), so b1 by h1 alone is "
+              "one of three, not one of one (CC 2.6.1.11: a key counts as revoked only through its own row)",
+     [B0, nxt("b1", "b0", H3 + ("h4",), ("h1",))], (RV("h2", by="h1"), RV("h3", by="h1")), (), ANC,
+     {"concluded": {"b1": Fa}}),
+    ("count", "R2 a foreign revocation leaves the base whole: h3 revoked by h1, b1 by h1 and h2 is two of three",
+     [B0, nxt("b1", "b0", H3 + ("h4",), ("h1", "h2"))], (RV("h3", by="h1"),), (), ANC, {"concluded": {"b1": T}}),
+    ("count", "R2 a foreign bound voids nothing: h2's statement on b1 counts despite a revocation of h2 with bound b0 "
+              "signed by h1 (h1 and h2 are two of three)",
+     [B0, nxt("b1", "b0", H3 + ("h4",), ("h1", "h2"))], (RV("h2", bound="b0", by="h1"),), (), ANC,
+     {"concluded": {"b1": T}}),
+    ("count", "R3 the floor: three seats, h2 and h3 self-revoked with no bound, b1 by h1 alone is one voice of a base of "
+              "one, and concludes nothing (min(2, seats) = 2)",
+     [B0, nxt("b1", "b0", H3 + ("h4",), ("h1",))], (RV("h2"), RV("h3")), (), ANC, {"concluded": {"b1": Fa}}),
+    ("count", "R3 the Constitution's named case: genesis of two seats (h1, h2), h2 self-revokes with no bound, b1 by h1 "
+              "alone concludes nothing",
+     [B("b0", F, 0, ("h1", "h2"), seats=("n1",)), nxt("b1", "b0", ("h1", "h2", "h4"), ("h1",))], (RV("h2"),), (), ANC,
+     {"concluded": {"b0": T, "b1": Fa}}),
+    ("count", "R3 a predecessor seating one holder passes on that one voice (min(2, 1) = 1)",
+     [B("b0", F, 0, ("h1",), seats=("n1",)), nxt("b1", "b0", ("h1", "h2"), ("h1", "h2"))], (), (), ANC,
+     {"concluded": {"b0": T, "b1": T}}),
+    ("count", "R3 the seats are the holders listed, not the live ones: b0 lists two, h2 self-revoked, so the base is h1 "
+              "alone and h1 with h2's statement is one voice, short of min(2, 2)",
+     [B("b0", F, 0, ("h1", "h2"), seats=("n1",)), nxt("b1", "b0", ("h1", "h2", "h4"), ("h1", "h2"))], (RV("h2"),), (), ANC,
+     {"concluded": {"b1": Fa}}),
+    ("count", "R3 the floor does not touch the first bundle: three holders all sign b0, a revocation of two changes nothing",
+     [B0], (RV("h2"), RV("h3")), (), ANC, {"concluded": {"b0": T}}),
+    ("join", "R3 the floor in a join, per named predecessor: h2, h3 and h4 self-revoked leave s1 a base of one (h1) "
+             "though s2 keeps h1 and h5; the join by h1 and h5 is one voice of s1's four seats and concludes nothing",
+     FORK + [nxt("j", ("s1", "s2"), ("h1", "h5"), ("h1", "h5"), version=2)], (RV("h2"), RV("h3"), RV("h4")), (), ANC,
+     {"concluded": {"j": Fa}}),
+    ("grant", "R5 the floor in a grant's count: b0 seats three, h2 and h3 self-revoked, a grant by h1 alone is one voice "
+              "of a base of one and is no row",
+     [B0], (RV("h2"), RV("h3")), (GR("gA", "b0", "uA", "room", ("h1",)),), ANC, {"row": {"gA": False}}),
+    ("grant", "R5 the floor in a grant's standing at a reader: the grant by h1 and h2 under b0 exists; b1 seats h1 and "
+              "h4 (h4 self-revoked), so the reader at b1 has one voice (h1) of a base of one and two seats: "
+              "grant_voices_not_in_force",
+     [B0, nxt("b1", "b0", ("h1", "h4"), ("h1", "h2", "h4"))], (RV("h4"),), (GR("gA", "b0", "uA", "room", ("h1", "h2")),),
+     RD(anchor="b0", acks=("b1",)), {"row": {"gA": True}, "grant": {"gA": (False, "grant_voices_not_in_force")}}),
     ("heads", "version is prev's plus one: a bundle on b0 at version 2 is Invalid", [B0, nxt("b1", "b0", H3, ("h1", "h2"), version=2)],
      (), (), ANC, {"concluded": {"b1": Fa}}),
     ("heads", "family is prev's: a bundle on b0 under another family_key_id is Invalid",
@@ -1314,7 +1352,7 @@ def waits_planted(where, plant):
         mut.discard(plant)
 
 
-PLANTS = ("rotation_first_only", "rotation_all_or_none", "bound_any", "first_bound_read", "first_majority", "count_over_own", "iat_unread", "revoked_counts", "bound_unread", "version_unread",
+PLANTS = ("rotation_first_only", "rotation_all_or_none", "bound_any", "first_bound_read", "first_majority", "count_over_own", "iat_unread", "revoked_counts", "foreign_revocation", "one_voice_concludes", "one_voice_grants", "bound_unread", "version_unread",
           "family_unread", "commitments_unread", "recovery_other_seat", "spent_unread", "fold_common", "fold_union",
           "charter_folds", "anchor_unread", "inforce_global", "root_sf_unread", "root_t_unread",
           "grant_count_unread", "grant_charter_unread", "grant_scope_unread", "recovery_fork_both", "joins_fork_both",
@@ -1522,7 +1560,7 @@ def reader_vectors():
                                  "charter": json.dumps(b["charter"], sort_keys=True), "recovers": list(b["recovers"]) if b.get("recovers") else None,
                                  "rotates": [list(r) for r in b.get("rotates") or ()],
                                  "stmts": [[k, i] for k, i in b["stmts"]], "iat": b["iat"]} for b in bs],
-                    "revokes": [{"key": r["key"], "bound": r["bound"]} for r in rv],
+                    "revokes": [{"key": r["key"], "by": r.get("by", r["key"]), "bound": r["bound"]} for r in rv],
                     "reader": {"anchor": rd["anchor"], "acks": list(rd["acks"]),
                                "after": [list(a) for a in rd["after"]] if rd.get("after") is not None else None},
                     "tips": list(hs), "holders": sorted(f[0]), "seats": sorted(f[1]),
@@ -1567,7 +1605,7 @@ def fixture(with_refs):
         f = R.in_force(rd)
         hs = R.heads(rd)
         cases.append({"name": rule + ": " + name, "bundles": [benc(b) for b in bs],
-                      "revokes": [{"key": r["key"], "bound": r["bound"]} for r in rv], "grants": [genc(g) for g in gs],
+                      "revokes": [{"key": r["key"], "by": r.get("by", r["key"]), "bound": r["bound"]} for r in rv], "grants": [genc(g) for g in gs],
                       "reader": renc(rd), "concluded": {b["id"]: R.counted(b["id"])[0] for b in bs},
                       "refusal": {b["id"]: (list(R.refusal(b["id"])) if R.refusal(b["id"]) else None) for b in bs},
                       "void": sorted(R.void()), "heads": list(hs) if hs is not None else None,
