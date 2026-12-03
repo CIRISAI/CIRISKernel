@@ -131,9 +131,10 @@ def bundle(id, family, version, holders, prev=(), charter=C0, seats=(), stmts=No
             "names": tuple(names), "settles": settles, "rotates": tuple(tuple(r) for r in rotates) if rotates else ()}
 
 
-def revoke(key, bound=None):
-    """A revocation of `key`; `bound` the last bundle its statements are good on (None: no bound)."""
-    return {"kind": "revoke", "key": key, "bound": bound}
+def revoke(key, bound=None, by=None):
+    """A revocation of `key`; `bound` the last bundle its statements are good on (None: no bound); `by` the key that
+    signed the row (default: `key` itself). Only a key's OWN revocation counts (CC 2.6.1.11, ruling 0.6.13)."""
+    return {"kind": "revoke", "key": key, "bound": bound, "by": key if by is None else by}
 
 
 def ack(id, head, names=()):
@@ -275,8 +276,12 @@ class Root:
         return self.past(i) | {i}
 
     # ---- the count ----------------------------------------------------------------------------------------
+    def own_revokes(self):
+        """The revocations that count: a key's own rows (MUTATION foreign_revocation: any signer's)."""
+        return [r for r in self.revokes if r.get("by", r["key"]) == r["key"] or "foreign_revocation" in MUT]
+
     def unbounded(self):
-        return frozenset(r["key"] for r in self.revokes if r["bound"] is None)
+        return frozenset(r["key"] for r in self.own_revokes() if r["bound"] is None)
 
     def live(self, holders):
         if "revoked_counts" in MUT: return frozenset(holders)
@@ -291,7 +296,7 @@ class Root:
             # the first bundle's count stands against any bound (CC 2.6.1.11; MUTATION first_bound_read). The
             # effective bound is the MINIMUM across a key's revocations (CC 2.4.1.1): the statement counts only
             # on a bundle at or before every bound (MUTATION bound_any: before any one of them)
-            bounds = [r["bound"] for r in self.revokes if r["key"] == k and r["bound"] is not None]
+            bounds = [r["bound"] for r in self.own_revokes() if r["key"] == k and r["bound"] is not None]
             within = lambda x: x in self.by and b["id"] in self.line(x)
             ok = any(within(x) for x in bounds) if "bound_any" in MUT else all(within(x) for x in bounds)
             if bounds and (b["prev"] or "first_bound_read" in MUT) and "bound_unread" not in MUT and not ok:
@@ -403,7 +408,7 @@ class Root:
                 if a != c: own[max(a, c)] = min(a, c)
         return find
 
-    def meets(self, b, voices, within=None, prevs=None, consent=None):
+    def meets(self, b, voices, within=None, prevs=None, consent=None, floor=True):
         """b's count on `voices`: one predecessor, a strict majority of its live holders; a JOIN, a strict majority
         of EACH named predecessor's live holders, each voice a key that predecessor seats under the same key, less the
         keys retired across its branches (MUTATION join_common_base: a strict majority of the holders common to
@@ -421,7 +426,12 @@ class Root:
             gone = self.retired(prevs) if len(prevs) >= 2 else frozenset()
             bases = [self.live(self.by[p]["holders"]) - gone for p in prevs]
         if within is not None: bases = [x & within for x in bases]
-        if not all(2 * len(frozenset(voices) & x) > len(x) for x in bases): return False
+        # a later bundle also needs min(2, seats) voices in each predecessor's base, `seats` the holders that
+        # predecessor LISTS (CC 2.6.1.11, 4.5.13; MUTATION one_voice_concludes: the floor dropped)
+        floors = [1 if "one_voice_concludes" in MUT or not floor else min(2, len(frozenset(self.by[p]["holders"]))) for p in prevs] \
+            if len(bases) == len(prevs) else [1] * len(bases)
+        if not all(2 * len(frozenset(voices) & x) > len(x) and len(frozenset(voices) & x) >= f
+                   for x, f in zip(bases, floors)): return False
         # who else signs a join (CIRISVerify's per-bundle read, the Constitution's reading 1; MUTATION
         # join_signers_unread: nobody else)
         # each holder a later bundle adds signs it too, as does each holder whose recovery commitment it changes (CC
@@ -582,14 +592,15 @@ class Root:
             D = {} if "settler_double_signers_in_base" in MUT else self.double_signers(over, at=b["id"])
             d = set(D.get(frozenset(b["prev"]), set())) | self.settler_double_signers(b["prev"], at=b["id"])
             base = frozenset(k for k in self.live(self.by[b["prev"][0]]["holders"]) if self.owner(k, at=b["id"]) not in d)
-            ok = bool(base) and self.meets(b, v, within=base)
+            ok = bool(base) and self.meets(b, v, within=base, floor=False)  # a settler's reduced base: no floor (flagged)
             return (True, None) if ok else (False, "genesis_bundle_count_unmet")
         return (True, None) if self.meets(b, v) else (False, "genesis_bundle_count_unmet")
 
     def head_successors(self, prev):
-        """The successors at head `prev` that concluded on their own count, settlers apart, in id order."""
+        """The successors at head `prev` that concluded on their own count (the floor included: CC 2.6.1.11, ruling R6),
+        settlers apart, in id order (MUTATION settle_adds: any successor, counted or not)."""
         return [self.by[i] for i in sorted(self.by) if _same_prev(self.by[i]["prev"], prev)
-                and not self.bounded_settler(self.by[i]) and self.counted(i)[0]]
+                and not self.bounded_settler(self.by[i]) and ("settle_adds" in MUT or self.counted(i)[0])]
 
     def settler_double_signers(self, prev, at=None):
         """Rule 6 read over settlers: the holders (owner classes) that signed two bounded settlers at head `prev`
@@ -1120,16 +1131,21 @@ class Root:
         if "grant_head_unread" not in MUT:
             lines = set().union(*[self.line(n) for n in named])
             if any(x not in lines for x in seen): return False
-        base = self.live(self.fold(named)[0])
+        listed = self.fold(named)[0]
+        base = self.live(listed)
         # counted over holders, not keys (0.5.2): a holder seated under two keys at unjoined tips is one
-        return self.majority(g["signers"], base, named)
+        return self.majority(g["signers"], base, named, listed)
 
-    def majority(self, voices, held, tips):
+    def majority(self, voices, held, tips, seats):
         """The voices among `held` (the holders in force at `tips`, as keys) are a strict majority of them, counted by
-        holder: the keys of one holder (holder_ident) are one (MUTATION grant_count_by_key: counted by key)."""
+        holder: the keys of one holder (holder_ident) are one (MUTATION grant_count_by_key: counted by key). It
+        also needs min(2, seats) distinct voices, `seats` the keys the fold LISTS before live() (CC 2.6.1.11, 4.5.13;
+        MUTATION one_voice_grants: the floor dropped)."""
         idn = (lambda k: k) if "grant_count_by_key" in MUT else self.holder_ident(tips)
         hs = {idn(k) for k in held}
-        return 2 * len({idn(k) for k in voices if k in held}) > len(hs)
+        vs = len({idn(k) for k in voices if k in held})
+        floor = 1 if "one_voice_grants" in MUT else min(2, len({idn(k) for k in seats}))
+        return 2 * vs > len(hs) and vs >= floor
 
     def antichain(self, named):
         """The bundles a grant names are an antichain: none in another's past (MUTATION grant_antichain_unread)."""
@@ -1236,14 +1252,15 @@ class Root:
         if any(n not in self.valid() for n in g["bundles"]): return (False, "grant_bundle_void")
         if not self.antichain(g["bundles"]): return (False, "grant_bundles_not_antichain")
         if not self.grant_row(gid): return (False, "grant_count_short")
-        H = self.live(self.fold(hs)[0])
+        listed = self.fold(hs)[0]
+        H = self.live(listed)
         # rule 6: a double signer at the reader's head has no say in a count there, under either key (MUTATION
         # double_signer_grant_voices: it is a voice)
         gv = self.grant_voices(gid)
         if "double_signer_grant_voices" not in MUT:
             ns = self.no_say(rd)
             gv = frozenset(k for k in gv if self.owner(k) not in ns)
-        if not self.majority(gv, H, hs) and "grant_count_unread" not in MUT:
+        if not self.majority(gv, H, hs, listed) and "grant_count_unread" not in MUT:
             return (False, "grant_voices_not_in_force")
         if g["duty"] not in self.scope_in_force(rd) and "grant_scope_unread" not in MUT:
             return (False, "grant_scope_not_in_force")
@@ -1263,7 +1280,7 @@ class Root:
         if head not in self.valid(): return (False, "rebind_bundle_void")
         if "rebind_any_line" not in MUT and not all(head == h or head in self.past(h) for h in hs):
             return (False, "rebind_bundle_not_in_line")
-        if not self.majority(signers, self.live(self.fold((head,))[0]), (head,)): return (False, "rebind_count_short")
+        if not self.majority(signers, self.live(self.fold((head,))[0]), (head,), self.fold((head,))[0]): return (False, "rebind_count_short")
         return (True, None)
 
     def purge_counts(self, head, signers, rd):

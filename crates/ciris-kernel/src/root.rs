@@ -12,6 +12,13 @@
 //!   key's bound does not count. A holder's own key recovery (a bundle under its recovery key changing only its own
 //!   seat) concludes on that key alone; one changing another seat concludes nothing
 //!   (`recovery_changes_other_seat`), nor does a spent commitment.
+//!   A key counts as revoked only through its OWN revocation row (`Revocation::by == key`, 0.6.13, CC 2.6.1.11): a
+//!   revocation of K that another key signed takes K out of no base and voids no statement of K, as in the key lane
+//!   (`key_end`). A LATER bundle also needs, per predecessor it names, at least `min(2, seats)` voices in that
+//!   predecessor's base (`seats` the holders it LISTS, live or not), beside the strict majority: a lineage worn down
+//!   to one live holder concludes no later bundle (CC 4.5.13, "one voice never decides who is in a room, whatever
+//!   the size"; no carve-out for honest revocation). A predecessor listing one holder passes on that voice. The
+//!   first bundle is not subject to the floor.
 //! - **The heads.** `version` is the predecessor's plus one (a join: the greater plus one) and `family` is its: a
 //!   consistency check, never ranked. A later bundle is a counted change of the holders' roster, and S'' and T at
 //!   the fork point apply to it as to a roster change. Two recoveries of one seat, neither in the other's past, are
@@ -23,6 +30,9 @@
 //!   names both, and grants are counted by holder ([`Root::holder_at`]).
 //! - **In force**, per reader: its anchor names its first bundle (else `genesis_bundle_not_anchored`); the bundles
 //!   in force are the newest it acknowledged, folded where several; none acknowledged, the anchor.
+//! - **Floor on every root majority** (0.6.13): a grant's and a re-bind's count, and a grant's standing at a reader,
+//!   also need `min(2, seats)` distinct voices (`seats` the fold's holders before `live()`). A halt and a holder's own
+//!   recovery are outside it.
 //! - **Grants.** A grant exists where it is counted at a strict majority over the live holders of the bundles it
 //!   names (their fold where several), under charters carrying its duty, naming the newest bundles in its signers'
 //!   own past. It resolves for a reader while its bundle is in the reader's lineage
@@ -54,6 +64,15 @@ use crate::Wait;
 use alloc::collections::{BTreeMap, BTreeSet};
 use alloc::vec::Vec;
 use core::cell::RefCell;
+
+/// A predecessor's count: `n` voices in its base of `base` keys is a strict majority AND at least `min(2, seats)`
+/// voices, `seats` the distinct holders it lists, live or not (CC 2.6.1.11, 4.5.13: one voice never decides who is in
+/// a room, whatever the size). Applied to a later bundle only, per named predecessor. `root.py`'s `meets`.
+/// `floor` is false only for a bounded settler's count over its reduced base (see `root.py`'s `meets(floor=False)`).
+fn floor_met<K: Ord>(n: usize, base: usize, listed: &[K], floor: bool) -> bool {
+    let seats = listed.iter().collect::<BTreeSet<_>>().len();
+    2 * n > base && (!floor || n >= core::cmp::min(2, seats))
+}
 
 /// Two slices of equal length hold the same members, in any order (a bundle's holders, seats, recovery commitments
 /// and predecessors are sets on the wire: no order is asked of a store, 0.5.1). `root.py`'s `_same`.
@@ -165,13 +184,29 @@ pub trait RootGrant: crate::Row {
 /// revocation's `trusted_through` bounds nothing today, so the store must not present it as `bound` (ruled
 /// 2026-11-30, Q20). A key revoked with no bound leaves the live holders and unmakes nothing; a bound never unmakes
 /// the lineage's first bundle (CC 2.6.1.11, "The first bundle's count stands").
+///
+/// A revocation reads only through the key's OWN row (0.6.13, CC 2.6.1.11): one with `by != key` takes `key` out of
+/// no base and its bound voids nothing, as in the key lane (`key_end`: a key ends only by its own rows). A later
+/// bundle's count also holds a floor of `min(2, seats)` voices per predecessor (CC 4.5.13, "one voice never decides
+/// who is in a room, whatever the size"), so revoking holders down to one live voice lets that voice conclude nothing.
 #[derive(Clone, Debug)]
 pub struct Revocation<I, K> {
     /// The key revoked.
     pub key: K,
+    /// The key that signed the revocation row. Only `by == key` counts (CC 2.6.1.11): the store presents the
+    /// signer, the kernel does not guess it. Breaking change in 0.6.13: callers building a `Revocation` pass it, or
+    /// use [`Revocation::own`] for a self-signed one.
+    pub by: K,
     /// The bound: the last bundle of the lineage the key's statements are good on, chosen by the store from
     /// `revoked_after` (a bundle whose payload `iat` is not after it); `None` where the revocation states none.
     pub bound: Option<I>,
+}
+
+impl<I, K: Clone> Revocation<I, K> {
+    /// A self-signed revocation: `by` is `key`.
+    pub fn own(key: K, bound: Option<I>) -> Self {
+        Self { by: key.clone(), key, bound }
+    }
 }
 
 /// A reader: its anchor (a first bundle's id, or the holders' thumbprints) and the bundles it acknowledged
@@ -346,8 +381,13 @@ where
     }
 
     // ---- the count ----------------------------------------------------------------------------------------
+    /// The revocations that count: a key's own rows (`by == key`, CC 2.6.1.11). A foreign one counts for nothing.
+    fn own_revs(&self) -> impl Iterator<Item = &Revocation<B::Id, B::Key>> {
+        self.revs.iter().filter(|r| r.by == r.key)
+    }
+
     fn unbounded(&self) -> BTreeSet<B::Key> {
-        self.revs.iter().filter(|r| r.bound.is_none()).map(|r| r.key.clone()).collect()
+        self.own_revs().filter(|r| r.bound.is_none()).map(|r| r.key.clone()).collect()
     }
 
     fn live(&self, hs: impl IntoIterator<Item = B::Key>) -> BTreeSet<B::Key> {
@@ -366,7 +406,7 @@ where
             // statement counts only on a bundle at or before every bound. The first bundle's count stands against
             // any bound (CC 2.6.1.11)
             let bounds: Vec<&B::Id> =
-                self.revs.iter().filter(|r| &r.key == k).filter_map(|r| r.bound.as_ref()).collect();
+                self.own_revs().filter(|r| &r.key == k).filter_map(|r| r.bound.as_ref()).collect();
             let first = b.prev().is_empty();
             if !first && !bounds.iter().all(|x| self.by.contains_key(*x) && self.line(x).contains(b.id())) {
                 continue; // after the bound
@@ -507,11 +547,14 @@ where
     }
 
     /// The voices among `held` (the holders in force at `tips`, as keys) are a strict majority of them, counted by
-    /// holder: the keys of one holder ([`Root::holder_ident`]) are one (0.5.2).
+    /// holder: the keys of one holder ([`Root::holder_ident`]) are one (0.5.2). Wherever the text counts a strict
+    /// majority of a root's holders, the count also needs `min(2, seats)` distinct voices (CC 2.6.1.11, 4.5.13; 0.6.13
+    /// ruling): `seats` the keys the fold LISTS before `live()` (counted by holder), never derived from `held`.
     fn majority<'k>(
         &self,
         voices: impl IntoIterator<Item = &'k B::Key>,
         held: &BTreeSet<B::Key>,
+        seats: &BTreeSet<B::Key>,
         tips: &[B::Id],
     ) -> bool
     where
@@ -521,7 +564,8 @@ where
         let hs: BTreeSet<B::Key> = held.iter().map(|k| Self::find_in(&idn, k)).collect();
         let vs: BTreeSet<B::Key> =
             voices.into_iter().filter(|k| held.contains(*k)).map(|k| Self::find_in(&idn, k)).collect();
-        2 * vs.len() > hs.len()
+        let listed: BTreeSet<B::Key> = seats.iter().map(|k| Self::find_in(&idn, k)).collect();
+        2 * vs.len() > hs.len() && vs.len() >= core::cmp::min(2, listed.len())
     }
 
     /// The holder a key is at `tips`, as the fold and the grant counts read it: its holder's least key, linked by the
@@ -549,7 +593,7 @@ where
     /// EACH named predecessor's live holders, each voice a key that predecessor seats under the same key, less the
     /// keys retired across its branches, whatever the charters. `within`: only these holders (the fold's).
     fn meets(&self, b: &B, voices: &BTreeSet<B::Key>, within: Option<&BTreeSet<B::Key>>) -> bool {
-        self.meets_with(b, voices, within, None)
+        self.meets_with(b, voices, within, None, true)
     }
 
     /// [`Root::meets`], with `consent` the voices read for the holders that must sign `b` (default: `voices`).
@@ -559,6 +603,7 @@ where
         voices: &BTreeSet<B::Key>,
         within: Option<&BTreeSet<B::Key>>,
         consent: Option<&BTreeSet<B::Key>>,
+        floor: bool,
     ) -> bool {
         let cv = consent.unwrap_or(voices);
         let prevs = b.prev();
@@ -573,7 +618,7 @@ where
                 .into_iter()
                 .filter(|k| !gone.contains(k) && within.is_none_or(|w| w.contains(k)))
                 .collect();
-            2 * voices.intersection(&base).count() > base.len()
+            floor_met(voices.intersection(&base).count(), base.len(), q.holders(), floor)
             // each holder a later bundle adds signs it too, as does each holder whose recovery commitment it changes (CC
             // 2.6.1.11, "How a bundle is counted"; a join reads it over each predecessor)
             // a bounded settler adds nobody: it states nothing of its own and names which contested sibling stands, whose
@@ -782,7 +827,7 @@ where
             let head = self.b(&b.prev()[0]).map(|h| h.holders().to_vec()).unwrap_or_default();
             let base: BTreeSet<B::Key> =
                 self.live(head).into_iter().filter(|k| !d.contains(&self.owner_at(k, b.id()))).collect();
-            return if !base.is_empty() && self.meets(b, &v, Some(&base)) {
+            return if !base.is_empty() && self.meets_with(b, &v, Some(&base), None, false) {
                 Ok(())
             } else {
                 Err("genesis_bundle_count_unmet")
@@ -1398,7 +1443,7 @@ where
                 for (old, _) in self.signed_rotations(b).into_iter().filter(|(old, _)| ks.contains(*old)) {
                     cons.insert(old.clone());
                 }
-                if b.recovers().is_some() || !self.meets_with(b, &v, None, Some(&cons)) {
+                if b.recovers().is_some() || !self.meets_with(b, &v, None, Some(&cons), true) {
                     out.insert(b.id().clone());
                 }
             }
@@ -1644,8 +1689,9 @@ where
     /// over holders, not keys (0.5.2): a holder seated under two keys at unjoined tips is one. The count of a grant
     /// ([`Root::grant_row`]) and of a canonical re-bind ([`Root::rebind_counts`]).
     fn counted_over(&self, signers: &[B::Key], named: &[B::Id]) -> bool {
-        let base = self.live(self.fold(named).0);
-        self.majority(signers, &base, named)
+        let listed = self.fold(named).0;
+        let base = self.live(listed.clone());
+        self.majority(signers, &base, &listed, named)
     }
 
     /// The bundles a grant names are an antichain: none in another's past.
@@ -1728,12 +1774,13 @@ where
         // (i) its voices (its issuance and every cosignature since) are a strict majority of ALL the holders in force
         // at this reader (live, under the same key)
         // rule 6: a double signer at the reader's head has no say in a count there, under either key
-        let held = self.live(self.fold(&hs).0);
+        let listed = self.fold(&hs).0;
+        let held = self.live(listed.clone());
         let ns = self.no_say(rd);
         let voices: Vec<B::Key> =
             self.grant_voices(gid).into_iter().filter(|k| held.contains(k) && !ns.contains(&self.owner(k))).collect();
         // counted over holders, not keys (0.5.2): a holder in force under two keys at unjoined tips is one
-        if !self.majority(&voices, &held, &hs) {
+        if !self.majority(&voices, &held, &listed, &hs) {
             return Err("grant_voices_not_in_force");
         }
         if !self.scope_in_force(rd).contains(g.duty()) {

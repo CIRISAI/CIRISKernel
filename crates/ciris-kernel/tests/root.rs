@@ -228,7 +228,11 @@ fn root_replay() {
             .at("revokes")
             .arr()
             .iter()
-            .map(|r| Revocation { key: r.at("key").s().into(), bound: r.get("bound").and_then(|b| b.opt_s()) })
+            .map(|r| Revocation {
+                key: r.at("key").s().into(),
+                by: r.get("by").and_then(|b| b.opt_s()).unwrap_or_else(|| r.at("key").s().into()),
+                bound: r.get("bound").and_then(|b| b.opt_s()),
+            })
             .collect();
         let gs = grants(c.at("grants"));
         let rd = reader(c.at("reader"));

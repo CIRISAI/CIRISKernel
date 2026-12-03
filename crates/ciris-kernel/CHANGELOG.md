@@ -1,5 +1,14 @@
 # Changelog — ciris-kernel
 
+## [0.6.13]
+
+Pins Constitution `v1.0-rc23-pre12` (8bf8e0d, family_model sha256 cc147cd2, 193 families), unchanged from 0.6.12. Does NOT read the charter `suites` member.
+
+Trust-root bundle count, the Constitution's ruling (CC 2.6.1.11, CC 4.5.13: "one voice never decides who is in a room, whatever the size").
+
+- **Changed (breaking): `root::Revocation` has a new field `by: K`, the key that signed the revocation row.** A key counts as revoked for the count ONLY through its own row (`by == key`): a revocation of K that another key signed takes K out of no base and its bound voids nothing, as in the key lane (`key_end`). Callers building a `Revocation` (persist) must pass the signer; `Revocation::own(key, bound)` builds a self-signed one. Model `revoke(key, bound, by=None)` (default: `key`); fixture `root.json` revokes carry `by` (the crate test adapter defaults it to `key`).
+- **Changed: a floor of `min(2, seats)` voices on every root strict majority.** A later bundle needs, for each predecessor it names (a join: each one), at least `min(2, seats)` voices in that predecessor's base beside the strict majority, `seats` the distinct holders the predecessor LISTS (live or not). A lineage worn down to one live holder concludes no later bundle; a predecessor listing one holder passes on that voice. No carve-out for honest revocation. The first bundle is not subject to it. The same floor applies to `Root::majority`: a grant's count (`grant_row`), a canonical re-bind's (`rebind_counts`), and a grant's standing at a reader (`grant_in_force`), `seats` being the fold's holders before `live()`. Not touched: a halt (one holder by name), a holder's own recovery, and a bounded settler's count over its reduced base (per the Constitution's ruling, the floor applies wherever a count confers: a later bundle, a grant, a rebind; a settle confers nothing and is counted over the holders with a say, with no floor; the contested siblings it chooses between must themselves have concluded, floor included). Model `root.py` (`meets`, `majority`), `check_root.py` (cases `R2`/`R3`/`R5`; plants `foreign_revocation`, `one_voice_concludes`, `one_voice_grants`).
+
 ## [0.6.12]
 
 Pins Constitution `v1.0-rc23-pre12` (8bf8e0d, family_model sha256 cc147cd2, 193 families), unchanged from 0.6.11. Does NOT read the charter `suites` member.
