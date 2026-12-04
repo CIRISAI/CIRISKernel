@@ -168,31 +168,68 @@ K_GR = rr("k1", "K", "K", "granted", 1, (), ("analyze",))
 P_GR = rr("p1", "A", "P", "granted", 1, (), ("analyze",))
 X_REV = rr("x1", "X", None, "revoked", 2)
 # the consent read (C1.8): (name, rows, principals, want scope, expected evidence ids or None)
+C19_R1 = rr("r1", "A", "P", "revoked", 1)
+C19_W1 = rr("w1", "A", "P", "revoked", 2, ("r1",))         # the withdrawal of r1, presented as a revoked word naming it
+OK, NONE = ("ok", None), ("none", None)
+# the consent read (C1.8): (name, rows, principals, want scope, expected evidence ids or None, expected why (reason, ids or
+# None), target_end ids)
 READ = [
     ("C1.8 (j) A revokes, A is evicted later; B of the same self grants naming it: granted, B's grant is the evidence",
-     [A_REV, B_GR], ["P", "K"], "analyze:capacity", ["g1"]),
+     [A_REV, B_GR], ["P", "K"], "analyze:capacity", ["g1"], OK, ()),
     ("C1.8 (k) A revokes, A is evicted later, no grant by B: not granted though K granted (the party is read at the row)",
-     [rr("r1", "A", "P", "revoked", 2, (), (), "Q"), K_GR], ["P", "K"], "analyze:capacity", None),
+     [rr("r1", "A", "P", "revoked", 2, (), (), "Q"), K_GR], ["P", "K"], "analyze:capacity", None, ("revoked", ["r1"]), ()),
     ("C1.8 (l) A revokes, B of the same self grants after, naming it: granted",
      [rr("r1", "A", "P", "revoked", 1), rr("g1", "B", "P", "granted", 2, ("r1",), ("analyze",))],
-     ["P", "K"], "analyze:capacity", ["g1"]),
+     ["P", "K"], "analyze:capacity", ["g1"], OK, ()),
     ("C1.8 (m) a grant by a key whose person at the row is none counts for no one",
-     [rr("x1", "X", None, "granted", 1, (), ("analyze",))], ["P", "K"], "analyze:capacity", None),
+     [rr("x1", "X", None, "granted", 1, (), ("analyze",))], ["P", "K"], "analyze:capacity", None, NONE, ()),
     ("C1.8 (n) a revoke by a key with no person blocks, beside a good grant by the owner",
-     [P_GR, X_REV], ["P", "K"], "analyze:capacity", None),
+     [P_GR, X_REV], ["P", "K"], "analyze:capacity", None, ("revoked", ["x1"]), ()),
     ("C1.8 (n2) X revokes (no person), X grants later naming it: the block is lifted, X's grant is no evidence",
-     [P_GR, X_REV, rr("x2", "X", None, "granted", 3, ("x1",), ("analyze",))], ["P", "K"], "analyze:capacity", ["p1"]),
+     [P_GR, X_REV, rr("x2", "X", None, "granted", 3, ("x1",), ("analyze",))], ["P", "K"], "analyze:capacity", ["p1"], OK, ()),
     ("C1.8 (o) a key whose person is itself, in no roster, granting alone: not a party, not granted",
-     [rr("z1", "Z", "Z", "granted", 1, (), ("analyze",))], ["P", "K"], "analyze:capacity", None),
+     [rr("z1", "Z", "Z", "granted", 1, (), ("analyze",))], ["P", "K"], "analyze:capacity", None, NONE, ()),
     ("C1.8 (o2) the same key revoking beside the owner's grant: not a party, still granted",
-     [P_GR, rr("z1", "Z", "Z", "revoked", 2)], ["P", "K"], "analyze:capacity", ["p1"]),
+     [P_GR, rr("z1", "Z", "Z", "revoked", 2)], ["P", "K"], "analyze:capacity", ["p1"], OK, ()),
     ("C1.8 an expired grant is dropped from the evidence",
-     [P_GR, rr("k1", "K", "K", "granted", 1, (), ("analyze",), expired=True)], ["P", "K"], "analyze:capacity", ["p1"]),
+     [P_GR, rr("k1", "K", "K", "granted", 1, (), ("analyze",), expired=True)], ["P", "K"], "analyze:capacity", ["p1"], OK, ()),
+    ("why Expired: a Granted owner whose only covering grant is expired",
+     [rr("p1", "A", "P", "granted", 1, (), ("analyze",), expired=True)], ["P", "K"], "analyze:capacity", None,
+     ("expired", ["p1"]), ()),
+    ("why NotCovered: a Granted owner with scope analyze:train, want analyze:capacity",
+     [rr("p1", "A", "P", "granted", 1, (), ("analyze:train",))], ["P", "K"], "analyze:capacity", None,
+     ("not_covered", None), ()),
+    ("why None: no rows", [], ["P", "K"], "analyze:capacity", None, NONE, ()),
+    ("why Ended: the target ended, whatever the grants say",
+     [P_GR, rr("e1", "P", "P", "ended", 2)], ["P", "K"], "analyze:capacity", None, ("ended", None), ("e1",)),
+    ("why Revoked: the rows equal the blocking revocation",
+     [P_GR, rr("r1", "A", "P", "revoked", 2)], ["P", "K"], "analyze:capacity", None, ("revoked", ["r1"]), ()),
+    ("C1.9 (p) a party revokes at t1 and withdraws the revoke at t2 (a revoked-word row naming it); no later grant: revoked",
+     [C19_R1, C19_W1], ["P", "K"], "analyze:capacity", None, ("revoked", ["w1"]), ()),
+    ("C1.9 (q) the same, then the party grants at t3 naming the withdrawal: granted",
+     [C19_R1, C19_W1, rr("g3", "A", "P", "granted", 3, ("w1",), ("analyze",))], ["P", "K"], "analyze:capacity",
+     ["g3"], OK, ()),
+    ("C1.9 (q-) the same, but the grant at t3 names only the revocation: the withdrawal is not in its past, revoked",
+     [C19_R1, C19_W1, rr("g3", "A", "P", "granted", 3, ("r1",), ("analyze",))], ["P", "K"], "analyze:capacity",
+     None, ("revoked", ["w1"]), ()),
+    ("C1.9 (r) an unresolved key X revokes and withdraws its revoke (both unresolved); P has a standing grant: still blocks",
+     [P_GR, rr("x1", "X", None, "revoked", 2), rr("x2", "X", None, "revoked", 3, ("x1",))], ["P", "K"],
+     "analyze:capacity", None, ("revoked", ["x2"]), ()),
+    ("C1.9 (s) the withdrawal states an earlier instant than the revoke (t3 < t5): R is the later, t5; a grant at t4 naming "
+     "the withdrawal is out",
+     [rr("r1", "A", "P", "revoked", 5), rr("w1", "A", "P", "revoked", 3, ("r1",)),
+      rr("g4", "A", "P", "granted", 4, ("w1",), ("analyze",))], ["P", "K"], "analyze:capacity", None,
+     ("revoked", ["w1"]), ()),
 ]
 
 
-def read_run(rows, principals, want):
-    return CS.consent_read(rows, principals, want, (), {r["id"] for r in rows if r["expired"]})
+def read_run(rows, principals, want, te=()):
+    return CS.consent_read(rows, principals, want, te, {r["id"] for r in rows if r["expired"]})
+
+
+def why_run(rows, principals, want, te=()):
+    why, ids = CS.consent_read_why(rows, principals, want, te, {r["id"] for r in rows if r["expired"]})
+    return why, ids
 
 
 def joint_run(rows, want):
@@ -208,7 +245,7 @@ def joint_run(rows, want):
 
 
 PLANTS = ("party_head_read", "party_signer_key", "unresolved_grant_counts", "unresolved_revoke_ignored",
-          "outsider_party", "joint_revoke_ignored", "joint_any_scope", "scope_prefix_bare", "scope_colon_rule", "boundary_unread", "boundary_open", "unnamed_regrant_counts", "latest_revocation_only", "other_party_restores",
+          "outsider_party", "why_expired_as_none", "why_revoked_rows_wrong", "withdrawn_revoke_dropped", "joint_revoke_ignored", "joint_any_scope", "scope_prefix_bare", "scope_colon_rule", "boundary_unread", "boundary_open", "unnamed_regrant_counts", "latest_revocation_only", "other_party_restores",
           "other_party_revokes", "target_withdraw_unread", "basis_all_grants", "basis_union_scope",
           "basis_all_revocations")
 
@@ -230,10 +267,14 @@ def check(plant=None):
             got = joint_run(rows, want)
             if got != exp:
                 out.append("%s: got %s, want %s" % (n, got, exp))
-        for n, rows, pr, want, exp in READ:
-            got = read_run(rows, pr, want)
+        for n, rows, pr, want, exp, why, te in READ:
+            got = read_run(rows, pr, want, te)
             if got != exp:
                 out.append("%s: got %s, want %s" % (n, got, exp))
+            got = why_run(rows, pr, want, te)
+            why = ("ok", exp) if why == OK else why        # OK: the reason ok, with the evidence rows
+            if got != why:
+                out.append("%s: why got %s, want %s" % (n, got, why))
         for have, want, exp in SCOPES:
             if CS.scope_covers(have, want) != exp:
                 out.append("scope_covers(%r, %r): got %s, want %s" % (have, want, not exp, exp))
@@ -252,7 +293,9 @@ def fixture():
             "joint": [{"name": n, "rows": [enc(r) for r in rows], "want_scope": want, "want": joint_run(rows, want)}
                       for n, rows, want, exp in JOINT],
             "read": [{"name": n, "rows": [enc(r) for r in rows], "principals": list(pr), "want_scope": want,
-                      "want": read_run(rows, pr, want)} for n, rows, pr, want, exp in READ],
+                      "target_end": list(te), "want": read_run(rows, pr, want, te),
+                      "why": {"reason": why_run(rows, pr, want, te)[0], "rows": why_run(rows, pr, want, te)[1]}}
+                     for n, rows, pr, want, exp, why, te in READ],
             "scopes": [{"have": h, "want": w, "covers": c} for h, w, c in SCOPES]}
 
 
