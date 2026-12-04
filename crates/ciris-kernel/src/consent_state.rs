@@ -25,6 +25,11 @@
 //! - **Between one party's own counting grants** the frontier by causal past speaks (CC 3.5.1: a row replaces every row
 //!   it has in its causal past); concurrent grants both count and the scope in force is the union of their `scope`
 //!   members. There is no "both or neither" and no deciding row (rules 2 and 3 of CC 2.7.7 are not this fold).
+//!   [`stance_fold`] names no row. [`stance_fold_with_basis`] answers the same stance and also names the rows it rests
+//!   on, as evidence for a caller such as a capacity row's `evidence_refs` (CC 3.4.5): the frontier counting grants, each
+//!   with its own `scope` (their union is the `Granted` set), or the frontier revocations of the party (no scope), or
+//!   the caller's end rows of the target. It names no row that DECIDES between grants: rules 2 and 3 of CC 2.7.7 are
+//!   still not this fold. A caller filtering by scope keeps the [`Basis`] rows whose scope covers its scope.
 //! - **Another party's rows are not read**: its grant restores nothing and its revocation ends nothing of this party's.
 //!   A caller folds each party apart ([`stance_fold`] once per party) and reads the conjunction its family states (for
 //!   `consent:community_trust`: capture runs only while every party a grant binds has a live consent, with the rows
@@ -70,9 +75,20 @@ pub enum Stance<T> {
     Ended,
 }
 
+/// A row a stance rests on (see [`stance_fold_with_basis`]): its index in the caller's graph and, for a counting grant,
+/// that row's own `scope` (empty for a revocation or an end row).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Basis<T> {
+    /// The row's index in the graph the fold read (`c.g.row(row)`).
+    pub row: usize,
+    /// For a counting grant, its own `scope` members; empty for a revocation or an end row.
+    pub scope: BTreeSet<T>,
+}
+
 /// The stance of party `whose` over `rows` (concluded rows of one subject on one target, of every party). `party(r)` is
 /// whose consent a row states, `word(r)` its stance, `at(r)` its own `asserted_at` (`None` where it states none),
 /// `scope(r)` the `scope` members of a grant, and `target_ended` whether the target has ended ([`Stance::Ended`]).
+/// Names no row; see [`stance_fold_with_basis`].
 #[allow(clippy::too_many_arguments)]
 pub fn stance_fold<R: Row, P: PartialEq, T: Ord + Clone, I: Ord + Copy>(
     c: &Concluded<'_, R>,
@@ -84,8 +100,46 @@ pub fn stance_fold<R: Row, P: PartialEq, T: Ord + Clone, I: Ord + Copy>(
     scope: impl Fn(&R) -> BTreeSet<T>,
     target_ended: bool,
 ) -> Stance<T> {
+    fold(c, rows, whose, party, word, at, scope, target_ended).0
+}
+
+/// [`stance_fold`]'s stance (unchanged) and the rows it rests on, in ascending row index. `target_end` are the caller's
+/// admitted end rows of the target: non-empty gives [`Stance::Ended`] with one [`Basis`] each (empty scope). Otherwise:
+/// `Granted` names each frontier counting grant with its own scope; `Revoked` each revocation of the party on the
+/// frontier of the party's revocations (empty scope); `None` names nothing.
+#[allow(clippy::too_many_arguments)]
+pub fn stance_fold_with_basis<R: Row, P: PartialEq, T: Ord + Clone, I: Ord + Copy>(
+    c: &Concluded<'_, R>,
+    rows: &[usize],
+    whose: &P,
+    party: impl Fn(&R) -> P,
+    word: impl Fn(&R) -> Word,
+    at: impl Fn(&R) -> Option<I>,
+    scope: impl Fn(&R) -> BTreeSet<T>,
+    target_end: &[usize],
+) -> (Stance<T>, Vec<Basis<T>>) {
+    let (stance, basis) = fold(c, rows, whose, party, word, at, scope, !target_end.is_empty());
+    if target_end.is_empty() {
+        return (stance, basis);
+    }
+    let ends: BTreeSet<usize> = target_end.iter().copied().collect();
+    (stance, ends.into_iter().map(|row| Basis { row, scope: BTreeSet::new() }).collect())
+}
+
+/// The one fold body: the stance and its basis (none for `Ended`, which the caller fills from its end rows).
+#[allow(clippy::too_many_arguments)]
+fn fold<R: Row, P: PartialEq, T: Ord + Clone, I: Ord + Copy>(
+    c: &Concluded<'_, R>,
+    rows: &[usize],
+    whose: &P,
+    party: impl Fn(&R) -> P,
+    word: impl Fn(&R) -> Word,
+    at: impl Fn(&R) -> Option<I>,
+    scope: impl Fn(&R) -> BTreeSet<T>,
+    target_ended: bool,
+) -> (Stance<T>, Vec<Basis<T>>) {
     if target_ended {
-        return Stance::Ended;
+        return (Stance::Ended, Vec::new());
     }
     let mine: Vec<usize> = rows.iter().copied().filter(|&i| c.concluded(i) && party(c.g.row(i)) == *whose).collect();
     let grants: Vec<usize> = mine.iter().copied().filter(|&i| word(c.g.row(i)) == Word::Granted).collect();
@@ -109,7 +163,15 @@ pub fn stance_fold<R: Row, P: PartialEq, T: Ord + Clone, I: Ord + Copy>(
             .collect()
     };
     if counting.is_empty() {
-        return if revs.is_empty() { Stance::None } else { Stance::Revoked };
+        if revs.is_empty() {
+            return (Stance::None, Vec::new());
+        }
+        let mut front = c.g.frontier(&revs);
+        front.sort_unstable();
+        return (Stance::Revoked, front.into_iter().map(|row| Basis { row, scope: BTreeSet::new() }).collect());
     }
-    Stance::Granted(c.g.frontier(&counting).into_iter().flat_map(|i| scope(c.g.row(i))).collect())
+    let mut front = c.g.frontier(&counting);
+    front.sort_unstable();
+    let basis: Vec<Basis<T>> = front.into_iter().map(|row| Basis { row, scope: scope(c.g.row(row)) }).collect();
+    (Stance::Granted(basis.iter().flat_map(|b| b.scope.iter().cloned()).collect()), basis)
 }
