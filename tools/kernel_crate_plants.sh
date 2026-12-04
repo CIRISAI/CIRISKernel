@@ -1363,7 +1363,7 @@ plant "finality's t read from the row's stated word" src/seat.rs '    let fs = p
 plant "a row built on a void change is never rescued" src/seat.rs 'built_closure(g, &acts, &tv, &rescued)' 'built_closure(g, &acts, &tv, &|_| false)'
 plant "a voice of a self-forked change rescues" src/seat.rs '.any(|k| !forked_voices.contains(&k) && forks.iter().all(|&f| !both_sides(&k, f, b)))' '.any(|k| forks.iter().all(|&f| !both_sides(&k, f, b)))'
 # the owner lane (kernel 0.6, lane A; check_owner_lane.py's plants)
-plant "several binding rows of one owner: the least id alone" src/seat.rs '    binding_of(c, law, spec, node, None, &|_, _| true).filter(|x| !x.1.is_empty())' '    binding_of(c, law, spec, node, None, &|_, _| true).filter(|x| !x.1.is_empty()).map(|(k, ids)| (k, ids.into_iter().take(1).collect()))'
+plant "several binding rows of one owner: the least id alone" src/seat.rs '    binding_of(c, law, spec, node, None, &|_, _| true, None).filter(|x| !x.1.is_empty())' '    binding_of(c, law, spec, node, None, &|_, _| true, None).filter(|x| !x.1.is_empty()).map(|(k, ids)| (k, ids.into_iter().take(1).collect()))'
 plant "an owner's conferral matched by equal scopes only" src/seat.rs '.filter(|r| r.k == *caller && r.obj == o && covers(r.scope.as_ref(), scope))' '.filter(|r| r.k == *caller && r.obj == o && r.scope.as_ref() == scope)'
 plant "an owner's delegation to its own key confers" src/seat.rs '    if owner == *caller {
         return None;
@@ -1380,9 +1380,11 @@ plant "live holders read no revocation" src/seat.rs '    let mut hs = Seats::new
 plant "a key record in force past its own key revocation" src/key_end.rs ' && !revoked_by(c, x.key, now)' ''
 plant "the greatest end read as the least" src/key_end.rs 'best = Some(best.map_or(u, |b| b.max(u)));' 'best = Some(best.map_or(u, |b| b.min(u)));'
 # the owner at a row's own causal past (0.6.18; check_owner_lane.py's owner_read_at_head, owner_split_unseen)
-plant "the owner read over the whole set, not each row's past" src/seat.rs '            let at = Concluded::with(c.g.clone(), Some(mask));
-            live_binding(&at, law, spec, node)' '            let _ = mask;
+plant "the owner read over the whole set, not each row's past" src/seat.rs '            binding_of(&at, law, spec, node, None, &|_, _| true, Some(c)).filter(|x| !x.1.is_empty())' '            let _ = &at;
             live_binding(c, law, spec, node)'
+# the person-registration gate beside the cut (0.6.19, T1 clarification; check_owner_lane.py's gate_in_past_only, gate_reads_end_whole)
+plant "owner_at_rows: the registration gate read in the row's past only" src/seat.rs '            binding_of(&at, law, spec, node, None, &|_, _| true, Some(c)).filter(|x| !x.1.is_empty())' '            binding_of(&at, law, spec, node, None, &|_, _| true, None).filter(|x| !x.1.is_empty())'
+plant "owner_at_rows: an end read from the whole set beside the gate" src/seat.rs '            binding_of(&at, law, spec, node, None, &|_, _| true, Some(c)).filter(|x| !x.1.is_empty())' '            binding_of(&at, law, spec, node, None, &|_, _| true, Some(c)).filter(|x| !x.1.is_empty()).filter(|x| !crate::key_end::revoked_at(c, &x.0, None))'
 plant "one owner ignores a change of owner" src/seat.rs '            Some(a) if *a != o => return Err(OwnerSplit::Two(a.clone(), o)),' '            Some(a) if false && *a != o => return Err(OwnerSplit::Two(a.clone(), o)),'
 # who may withdraw a row (0.6; check_withdraws.py): the one reading
 plant "withdraws: a stranger's withdrawal is admitted"   src/withdraws.rs 'if (who.same_author)(target.signer(), s) {' 'if true {'
@@ -1417,9 +1419,9 @@ plant "a proposal naming nobody admits" src/seat.rs 'if pr.to() != core::slice::
 plant "a decline of the proposal is unread" src/seat.rs 'if reply_held(g, rows, k, pid, SeatKind::Decline) {' 'if false {'
 plant "a withdrawn proposal still admits" src/seat.rs 'q.seat_kind() == SeatKind::Withdraw && q.target() == Some(pid) && q.signer() == pr.signer()' 'false'
 plant "the owner reading ignores person-ness" src/seat.rs 'or_insert_with(|| self.owner_qualifies(&r.k))' 'or_insert_with(|| true)'
-plant "the owner reading is not gated by the registration held in the set" src/seat.rs '    if owner_is_person(law, rows, owner) {
+plant "the owner reading is not gated by the registration held in the set" src/seat.rs '    if owner_is_person(law, rows, gate.unwrap_or(rows), owner) {
         return true;
-    }' '    if owner_is_person(law, rows, owner) || true {
+    }' '    if owner_is_person(law, rows, gate.unwrap_or(rows), owner) || true {
         return true;
     }'
 plant "k06-owner-person: the founding of a person's self roster is no owner registration" src/seat.rs '|| (q.conf() == Some(Conf::Own)
@@ -1480,7 +1482,7 @@ plant "proposal_state: a withdrawal of the proposal unread" src/seat.rs '    if 
 plant "proposal_state: a proposal past its end is not expired" src/seat.rs '    if pr.expires().is_none_or(|e| now >= e) {' '    if pr.expires().is_none_or(|e| now > e) {'
 plant "an ended room key owns" src/seat.rs 'voice_holds(&obj, sc.as_ref(), owner)' '{ let _ = (&voice_holds, sc); g.to().contains(owner) }'
 plant "a room key owns by no voice seat (the room-key reading dropped)" src/seat.rs '            && kind_of(law, get, &obj) == Some(CommunityKind::Voice)' '            && kind_of(law, get, &obj) != Some(CommunityKind::Voice)'
-plant "the agent duty seat's owner need not be a person" src/seat.rs 'if sc.s() == "owner" && owner_qualifies_in(law, &all_rows, &get_row, &voice_holds, k2) {' 'if sc.s() == "owner" && (true || owner_qualifies_in(law, &all_rows, &get_row, &voice_holds, k2)) {'
+plant "the agent duty seat's owner need not be a person" src/seat.rs 'if sc.s() == "owner" && owner_qualifies_in(law, &all_rows, None, &get_row, &voice_holds, k2) {' 'if sc.s() == "owner" && (true || owner_qualifies_in(law, &all_rows, None, &get_row, &voice_holds, k2)) {'
 plant "two concurrent widenings spending one acceptance both seat" src/seat.rs '        stale.extend(pairs.iter().flat_map(|&(i, j)| [i, j]));' '        let _ = &pairs;'
 plant "an owner may itself be steward-bound" src/seat.rs '    registered && !bound' '    registered'
 plant "a resignation concludes where no stay stands at its head" src/seat.rs '    stands && !resigned_stays(by, &|a, b| p.past(a, b), r).is_empty()' '    !resigned_stays(by, &|a, b| p.past(a, b), r).is_empty()'
@@ -1583,7 +1585,7 @@ plant "content: a member's retraction of another seat's row"  src/content.rs '  
             note(&mut retracted, *t, 1);'
 plant "consent: replication_set reads no class (a fan-out of nothing)" src/consent.rs '            classes.into_iter().any(|cl| {' '            classes.into_iter().take(0).any(|cl| {'
 plant "k06-fix-s F3: a root-qualified query reads the least root only" src/seat.rs 'root.is_none_or(|x| r.roots.contains(x))' 'root.is_none_or(|x| r.root == *x)'
-plant "k06-fix-s F4: an owner's revocation at an instant ignores its revoked_after" src/seat.rs 'binding_of(c, law, spec, node, Some(*t), &|seats, id| seats.offer_covers(id, t))' 'binding_of(c, law, spec, node, None, &|seats, id| seats.offer_covers(id, t))'
+plant "k06-fix-s F4: an owner's revocation at an instant ignores its revoked_after" src/seat.rs 'binding_of(c, law, spec, node, Some(*t), &|seats, id| seats.offer_covers(id, t), None)' 'binding_of(c, law, spec, node, None, &|seats, id| seats.offer_covers(id, t), None)'
 plant "k06-fix-s F7: the live roster keeps a key that revoked itself" src/seat.rs '    let mut hs = Seats::new(c, law, spec, None).roster(room);
     hs.retain(|k| !crate::key_end::revoked_at(c, k, None));' '    let mut hs = Seats::new(c, law, spec, None).roster(room);
     hs.retain(|_| true);'
