@@ -156,6 +156,45 @@ SCOPES = [  # (have, want, covers)
 ]
 
 
+def rr(id, signer, person, stance, at, names=(), scope=(), head="same", expired=False):
+    """A READ row: the signer key, the person it speaks for AT that row (None: none), and at the head (planted only)."""
+    return dict(R(id, None, stance, at, names, scope), signer=signer, person=person,
+                person_at_head=person if head == "same" else head, expired=expired)
+
+
+A_REV = rr("r1", "A", "P", "revoked", 1, (), (), None)      # A revokes for P; A is evicted later (no person at the head)
+B_GR = rr("g1", "B", "P", "granted", 3, ("r1",), ("analyze",))
+K_GR = rr("k1", "K", "K", "granted", 1, (), ("analyze",))
+P_GR = rr("p1", "A", "P", "granted", 1, (), ("analyze",))
+X_REV = rr("x1", "X", None, "revoked", 2)
+# the consent read (C1.8): (name, rows, principals, want scope, expected evidence ids or None)
+READ = [
+    ("C1.8 (j) A revokes, A is evicted later; B of the same self grants naming it: granted, B's grant is the evidence",
+     [A_REV, B_GR], ["P", "K"], "analyze:capacity", ["g1"]),
+    ("C1.8 (k) A revokes, A is evicted later, no grant by B: not granted though K granted (the party is read at the row)",
+     [rr("r1", "A", "P", "revoked", 2, (), (), "Q"), K_GR], ["P", "K"], "analyze:capacity", None),
+    ("C1.8 (l) A revokes, B of the same self grants after, naming it: granted",
+     [rr("r1", "A", "P", "revoked", 1), rr("g1", "B", "P", "granted", 2, ("r1",), ("analyze",))],
+     ["P", "K"], "analyze:capacity", ["g1"]),
+    ("C1.8 (m) a grant by a key whose person at the row is none counts for no one",
+     [rr("x1", "X", None, "granted", 1, (), ("analyze",))], ["P", "K"], "analyze:capacity", None),
+    ("C1.8 (n) a revoke by a key with no person blocks, beside a good grant by the owner",
+     [P_GR, X_REV], ["P", "K"], "analyze:capacity", None),
+    ("C1.8 (n2) X revokes (no person), X grants later naming it: the block is lifted, X's grant is no evidence",
+     [P_GR, X_REV, rr("x2", "X", None, "granted", 3, ("x1",), ("analyze",))], ["P", "K"], "analyze:capacity", ["p1"]),
+    ("C1.8 (o) a key whose person is itself, in no roster, granting alone: not a party, not granted",
+     [rr("z1", "Z", "Z", "granted", 1, (), ("analyze",))], ["P", "K"], "analyze:capacity", None),
+    ("C1.8 (o2) the same key revoking beside the owner's grant: not a party, still granted",
+     [P_GR, rr("z1", "Z", "Z", "revoked", 2)], ["P", "K"], "analyze:capacity", ["p1"]),
+    ("C1.8 an expired grant is dropped from the evidence",
+     [P_GR, rr("k1", "K", "K", "granted", 1, (), ("analyze",), expired=True)], ["P", "K"], "analyze:capacity", ["p1"]),
+]
+
+
+def read_run(rows, principals, want):
+    return CS.consent_read(rows, principals, want, (), {r["id"] for r in rows if r["expired"]})
+
+
 def joint_run(rows, want):
     """The caller's work: select rows per party, fold each apart, drop expired basis rows, combine."""
     owner = [r for r in rows if r["party"] == "O" and r["for_key_id"] == "K"]
@@ -168,7 +207,8 @@ def joint_run(rows, want):
     return CS.joint(folds, want)
 
 
-PLANTS = ("joint_revoke_ignored", "joint_any_scope", "scope_prefix_bare", "scope_colon_rule", "boundary_unread", "boundary_open", "unnamed_regrant_counts", "latest_revocation_only", "other_party_restores",
+PLANTS = ("party_head_read", "party_signer_key", "unresolved_grant_counts", "unresolved_revoke_ignored",
+          "outsider_party", "joint_revoke_ignored", "joint_any_scope", "scope_prefix_bare", "scope_colon_rule", "boundary_unread", "boundary_open", "unnamed_regrant_counts", "latest_revocation_only", "other_party_restores",
           "other_party_revokes", "target_withdraw_unread", "basis_all_grants", "basis_union_scope",
           "basis_all_revocations")
 
@@ -190,6 +230,10 @@ def check(plant=None):
             got = joint_run(rows, want)
             if got != exp:
                 out.append("%s: got %s, want %s" % (n, got, exp))
+        for n, rows, pr, want, exp in READ:
+            got = read_run(rows, pr, want)
+            if got != exp:
+                out.append("%s: got %s, want %s" % (n, got, exp))
         for have, want, exp in SCOPES:
             if CS.scope_covers(have, want) != exp:
                 out.append("scope_covers(%r, %r): got %s, want %s" % (have, want, not exp, exp))
@@ -207,6 +251,8 @@ def fixture():
                        "basis": [[i, list(sc)] for i, sc in CS.stance_fold_with_basis(rows, who, te)[1]]} for n, rows, who, te, want in CASES],
             "joint": [{"name": n, "rows": [enc(r) for r in rows], "want_scope": want, "want": joint_run(rows, want)}
                       for n, rows, want, exp in JOINT],
+            "read": [{"name": n, "rows": [enc(r) for r in rows], "principals": list(pr), "want_scope": want,
+                      "want": read_run(rows, pr, want)} for n, rows, pr, want, exp in READ],
             "scopes": [{"have": h, "want": w, "covers": c} for h, w, c in SCOPES]}
 
 
@@ -221,8 +267,8 @@ def main():
             problems.append("plant %s not caught" % p)
     for p in problems:
         print(p)
-    print("RESULT: %s: %d cases (+%d joint, %d scope), %d of %d planted breaks caught"
-          % ("ok" if not problems else "%d problems" % len(problems), len(CASES), len(JOINT), len(SCOPES), caught, len(PLANTS)))
+    print("RESULT: %s: %d cases (+%d joint, %d read, %d scope), %d of %d planted breaks caught"
+          % ("ok" if not problems else "%d problems" % len(problems), len(CASES), len(JOINT), len(READ), len(SCOPES), caught, len(PLANTS)))
     return 1 if problems else 0
 
 

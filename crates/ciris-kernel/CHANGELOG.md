@@ -1,5 +1,11 @@
 # Changelog — ciris-kernel
 
+## [0.6.16]
+
+Pins Constitution `v1.0-rc23-pre12` (8bf8e0d, family_model sha256 cc147cd2, 193 families), unchanged from 0.6.15. Does NOT read the charter `suites` member.
+
+- **Added: `consent_state::Party`, `party_of`, `consent_read`** (Constitution C1.8, ruling of 2026-12-04). A consent row's party is the person its signer speaks for AT THAT ROW (`Reading::person(signer, row, true)`), never the signer key and never the person read at the head: an owner's revoke by roster key A keeps its party after A is evicted, so a grant by key B of the same self naming it is Granted. `Party::Person(p)` where the signer resolves, else `Party::Unresolved(signer)`. A grant whose signer resolves to no person counts for no one; a revoke whose signer resolves to no person BLOCKS, until that same key grants again naming it (a per-key fold) or the revoke is withdrawn, and even then that key's grant grants nothing and is no evidence. `consent_read(c, rows, principals, rd, word, at, scope, target_end, expired, want)` folds each `Person(p)` for `p` in `principals` (the person ids of the consenting parties; a person not in `principals` is no party and is never read) and each unresolved key with a revoking row, drops expired basis rows, and combines with `joint`; `None` is not granted, `Some(rows)` the evidence. Persist writes no mapping. Model `consent_state.party_of` / `consent_read`, `check_consent_state.py` (cases C1.8 (j) to (o); plants `party_head_read`, `party_signer_key`, `unresolved_grant_counts`, `unresolved_revoke_ignored`, `outsider_party`), fixture `consent_state.json` (`read`).
+
 ## [0.6.15]
 
 Pins Constitution `v1.0-rc23-pre12` (8bf8e0d, family_model sha256 cc147cd2, 193 families), unchanged from 0.6.14. Does NOT read the charter `suites` member.
