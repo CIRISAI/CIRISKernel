@@ -56,6 +56,17 @@ apart (`stance_fold_with_basis`); granted where at least one Granted party has a
 no party is Revoked or Ended (any standing revoke wins; None neither grants nor blocks). The caller drops expired basis
 rows first and selects the rows (an owner's row counts toward K only with for_key_id == K). The scope rule (C1.3) is
 segment narrowing, `seat::covers`: `analyze` covers `analyze:capacity`, not the reverse (rust `scope_covers`).
+
+Whose consent a row states (Constitution C1.8, ruling of 2026-12-04; rust `consent_state::Party`, `party_of`, `consent_read`):
+    (a) a row's party is the person its signer speaks for AT THAT ROW (`Reading::person(signer, row, true)`): a self's roster
+        keys are one party; never the signer key, never the person read at the head (the owner revokes with roster key A, A is
+        evicted, the same self grants with key B naming it: Granted)
+    (b) a grant whose signer resolves to no person at that row counts for no one
+    (c) a revoke whose signer resolves to no person at that row BLOCKS; it stands until that same key grants again naming it
+        (a per-key fold) or the revoke is withdrawn; even then that key's grant grants nothing, it only lifts its own block
+`consent_read` is the one reading a capacity row's consent calls. A case row carries `signer`, `person` (what person()
+answers at that row, or None) and `person_at_head` (used ONLY by the party_head_read plant). More plants: party_head_read,
+party_signer_key, unresolved_grant_counts, unresolved_revoke_ignored, outsider_party.
 """
 MUT = set()
 
@@ -157,3 +168,41 @@ def joint(folds, want):
             if "joint_any_scope" in MUT or any(scope_covers(t, want) for t in sc):
                 rows.add(i)
     return sorted(rows) if rows else None
+
+
+def party_of(person_at_row, signer):
+    """("P", person) where the person at the row resolves, else ("U", signer)."""
+    return ("P", person_at_row) if person_at_row is not None else ("U", signer)
+
+
+def _party(r):
+    if "party_signer_key" in MUT:
+        return ("P", r["signer"])
+    if "party_head_read" in MUT:
+        return party_of(r["person_at_head"], r["signer"])
+    return party_of(r["person"], r["signer"])
+
+
+def consent_read(rows, principals, want, target_end=(), expired=()):
+    """rows: dicts with id, signer, person, person_at_head, stance, at, names, scope. None, or the sorted evidence ids."""
+    pr = [dict(r, party=_party(r)) for r in rows]
+    who = [("P", p) for p in principals]
+    if "outsider_party" in MUT:
+        who += sorted({r["party"] for r in pr if r["party"][0] == "P"} - set(who))
+    for r in pr:
+        if r["party"][0] == "U" and r["party"] not in who:
+            if ("unresolved_grant_counts" in MUT and r["stance"] in ("granted", "revoked")) or (
+                    r["stance"] == "revoked" and "unresolved_revoke_ignored" not in MUT):
+                who.append(r["party"])
+    folds = []
+    for w in who:
+        st, basis = stance_fold_with_basis(pr, w, target_end)
+        if w[0] == "P":
+            folds.append((st, [b for b in basis if b[0] not in expired]))
+        elif "unresolved_grant_counts" in MUT:
+            folds.append((st, basis))
+        elif st in ("revoked", "ended"):
+            folds.append((st, []))
+        else:
+            folds.append(("none", []))
+    return joint(folds, want)

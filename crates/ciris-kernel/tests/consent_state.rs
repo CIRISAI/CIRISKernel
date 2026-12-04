@@ -2,7 +2,7 @@
 //! `models/causal_kernel/check_consent_state.py` (fixture `consent_state.json`).
 
 mod common;
-use ciris_kernel::consent_state::{joint, scope_covers, stance_fold, stance_fold_with_basis, Basis, Stance, Word};
+use ciris_kernel::consent_state::{consent_read, joint, scope_covers, stance_fold, stance_fold_with_basis, Basis, Stance, Word};
 use ciris_kernel::graph::Graph;
 use ciris_kernel::layers::Concluded;
 use common::{fixture, report};
@@ -209,5 +209,107 @@ fn joint_replay() {
         }
     }
     report("the joint consent reading and the consent-scope rule (check_consent_state.py, joint)", n, bad);
+    assert_eq!(bad, 0);
+}
+
+#[derive(Clone, Debug)]
+struct RR {
+    id: String,
+    signer: String,
+    person: Option<String>,
+    at: Option<i64>,
+    stance: String,
+    names: Vec<String>,
+    scope: Vec<String>,
+    expired: bool,
+}
+impl ciris_kernel::Row for RR {
+    type Id = String;
+    type Key = String;
+    fn id(&self) -> &String {
+        &self.id
+    }
+    fn names(&self) -> &[String] {
+        &self.names
+    }
+    fn signer(&self) -> &String {
+        &self.signer
+    }
+}
+
+/// `person` answers from the case data: the row's own `person` where the key is that row's signer.
+struct CaseReading(Vec<RR>);
+impl ciris_kernel::consent::Reading<String, String> for CaseReading {
+    fn counts(&self, _row: &String, _key: &String) -> bool {
+        true
+    }
+    fn person(&self, key: &String, row: &String, _inclusive: bool) -> Option<String> {
+        self.0.iter().find(|r| &r.id == row && &r.signer == key).and_then(|r| r.person.clone())
+    }
+    fn owner(&self, _node: &String, _row: Option<&String>, _inclusive: bool) -> Option<String> {
+        None
+    }
+}
+
+#[test]
+fn consent_read_replay() {
+    let fx = fixture("consent_state.json");
+    let (mut n, mut bad) = (0, 0);
+    for case in fx.at("read").arr() {
+        let name = case.at("name").s();
+        let rows: Vec<RR> = case
+            .at("rows")
+            .arr()
+            .iter()
+            .map(|r| RR {
+                id: r.at("id").s().to_string(),
+                signer: r.at("signer").s().to_string(),
+                person: if r.at("person").is_null() { None } else { Some(r.at("person").s().to_string()) },
+                at: if r.at("at").is_null() { None } else { Some(r.at("at").i()) },
+                stance: r.at("stance").s().to_string(),
+                names: r.at("names").strs(),
+                scope: r.at("scope").strs(),
+                expired: r.at("expired").b(),
+            })
+            .collect();
+        let rd = CaseReading(rows.clone());
+        let cs = Concluded::with(Graph::new(rows.iter()), None);
+        let idxs: Vec<usize> = (0..rows.len()).collect();
+        let principals: BTreeSet<String> = case.at("principals").strs().into_iter().collect();
+        let got = consent_read(
+            &cs,
+            &idxs,
+            &principals,
+            &rd,
+            |r: &RR| match r.stance.as_str() {
+                "granted" => Word::Granted,
+                "revoked" => Word::Revoked,
+                _ => Word::Other,
+            },
+            |r| r.at,
+            |r| r.scope.iter().cloned().collect::<BTreeSet<String>>(),
+            &[],
+            |i| rows[i].expired,
+            case.at("want_scope").s(),
+        );
+        let want: Option<Vec<usize>> = if case.at("want").is_null() {
+            None
+        } else {
+            let mut v: Vec<usize> = case
+                .at("want")
+                .arr()
+                .iter()
+                .map(|i| rows.iter().position(|r| r.id == i.s()).expect("evidence id is a row"))
+                .collect();
+            v.sort_unstable();
+            Some(v)
+        };
+        n += 1;
+        if got != want {
+            bad += 1;
+            eprintln!("{name}: {got:?}, want {want:?}");
+        }
+    }
+    report("the consent read, a row's party is the person at that row (check_consent_state.py, consent_read)", n, bad);
     assert_eq!(bad, 0);
 }

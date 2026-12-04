@@ -50,6 +50,15 @@
 //! - **A consent `scope` follows segment narrowing** (C1.3, CC 3.3.1 sub-scoping): [`scope_covers`], which is
 //!   [`crate::seat::covers`] and not the replication-class rule [`crate::consent::covers_class`].
 //!
+//! - **Whose consent a row states** (Constitution C1.8, ruling of 2026-12-04): (a) a consent row's party is the person its
+//!   signer speaks for AT THAT ROW, `Reading::person(signer, row, true)`: a self's roster keys are one party; the party
+//!   is never the signer key and never the person read at the head (an owner revokes with roster key A, A is later
+//!   evicted, the same self grants with key B naming that revocation: Granted). (b) A grant whose signer resolves to no
+//!   person at that row counts for no one. (c) A revoke whose signer resolves to no person at that row BLOCKS (a
+//!   principal's key in doubt): it stands until that same key grants again naming it (a per-key fold of the unresolved
+//!   key) or the revoke is withdrawn, and even then that key's grant grants nothing, it only lifts its own block.
+//!   [`Party`], [`party_of`]; [`consent_read`] is the one reading a capacity row's consent calls.
+//!
 //! A stance word that is neither `granted` nor `revoked` ([`Word::Other`]) is not read. The answer is a function of the
 //! concluded rows and the boundary instants they state (each party's own); no clock, rank or id is read, and no instant
 //! of one party is compared with another's.
@@ -218,4 +227,78 @@ pub fn joint<T: AsRef<str>>(folds: &[(Stance<T>, Vec<Basis<T>>)], want: &str) ->
     } else {
         Some(rows.into_iter().collect())
     }
+}
+
+/// Whose consent a row states (Constitution C1.8, ruling of 2026-12-04).
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub enum Party<K> {
+    /// The person the row's signer speaks for at that row.
+    Person(K),
+    /// A row whose signer resolves to no person at that row (the signer key).
+    Unresolved(K),
+}
+
+/// The party of a row signed by `signer`, read AT `row` (inclusive): `Person(p)` where `rd.person(signer, row, true)`
+/// is `Some(p)`, else `Unresolved(signer)` (C1.8 a).
+pub fn party_of<I, K: Clone>(rd: &dyn crate::consent::Reading<I, K>, signer: &K, row: &I) -> Party<K> {
+    match rd.person(signer, row, true) {
+        Some(p) => Party::Person(p),
+        None => Party::Unresolved(signer.clone()),
+    }
+}
+
+/// The one reading a capacity row's consent calls (Constitution C1.8 on C1.1). `principals` are the PERSON ids of the
+/// consenting parties (the caller maps [`crate::consent::principals`] through the person reading at its cut: for an
+/// agent K, K itself and its owner's person). Each row's party is [`party_of`] at that row. Folded apart
+/// ([`stance_fold_with_basis`]): each `Party::Person(p)` for `p` in `principals` (a person not in `principals` is no
+/// party and its rows are never read), and each `Party::Unresolved(k)` that has a revoking row among `rows`. Expired
+/// basis rows (`expired(row index)`) are dropped. An unresolved party contributes only a block: `Revoked` or `Ended`
+/// blocks, `Granted` (it lifted its own block) contributes no grant and no evidence (C1.8 b, c). The combination is
+/// [`joint`]. `None` is not granted; `Some(rows)` the evidence rows, ascending.
+#[allow(clippy::too_many_arguments)]
+pub fn consent_read<R: Row, T: Ord + Clone + AsRef<str>, I: Ord + Copy>(
+    c: &Concluded<'_, R>,
+    rows: &[usize],
+    principals: &BTreeSet<R::Key>,
+    rd: &dyn crate::consent::Reading<R::Id, R::Key>,
+    word: impl Fn(&R) -> Word,
+    at: impl Fn(&R) -> Option<I>,
+    scope: impl Fn(&R) -> BTreeSet<T>,
+    target_end: &[usize],
+    expired: impl Fn(usize) -> bool,
+    want: &str,
+) -> Option<Vec<usize>> {
+    let mut who: BTreeSet<Party<R::Key>> = principals.iter().cloned().map(Party::Person).collect();
+    for &i in rows.iter().filter(|&&i| c.concluded(i)) {
+        let r = c.g.row(i);
+        if word(r) == Word::Revoked {
+            let p = party_of(rd, r.signer(), r.id());
+            if matches!(p, Party::Unresolved(_)) {
+                who.insert(p);
+            }
+        }
+    }
+    let folds: Vec<(Stance<T>, Vec<Basis<T>>)> = who
+        .iter()
+        .map(|w| {
+            let (st, basis) = stance_fold_with_basis(
+                c,
+                rows,
+                w,
+                |r| party_of(rd, r.signer(), r.id()),
+                &word,
+                &at,
+                &scope,
+                target_end,
+            );
+            match w {
+                Party::Person(_) => (st, basis.into_iter().filter(|b| !expired(b.row)).collect()),
+                Party::Unresolved(_) => match st {
+                    Stance::Revoked | Stance::Ended => (st, Vec::new()),
+                    _ => (Stance::None, Vec::new()),
+                },
+            }
+        })
+        .collect();
+    joint(&folds, want)
 }
