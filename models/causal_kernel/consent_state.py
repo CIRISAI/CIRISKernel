@@ -1,6 +1,6 @@
 """
 consent_state.py: a party's stance toward a target (CC 3.3.1, `consent:state:{stance}`; `consent:community_trust`'s fold);
-the Rust twin is `consent_state::stance_fold`. The boundary fold, CC 3.3.1 as the Constitution corrected it on
+the Rust twin is `consent_state::stance_fold` (and `stance_fold_with_basis`). The boundary fold, CC 3.3.1 as the Constitution corrected it on
 2026-12-01 (it replaces the 0.6.9 fold by causal-past frontier, which was wrong).
 
     Each party's consent is its own, and each party's rows are folded apart from every other party's. A `withdraws` /
@@ -26,6 +26,10 @@ For the party `whose`:
                   replaced, CC 3.5.1; concurrent grants both count), their scopes uniting
     answer        "granted s1,s2" | "revoked" (the party revoked and no grant counts) | "none" (no grant, no revocation)
                   | "ended" (the target itself has ended: CC 2.4.1.1 rule 2, whatever the stances say)
+    basis         `stance_fold_with_basis` answers the same stance and the rows it rests on, as evidence (CC 3.4.5
+                  `evidence_refs`): the frontier counting grants each with its own scope, or the frontier of the party's
+                  revocations (no scope), or the target's end rows (no scope); none for "none". It names no row that
+                  decides between grants. Sorted by row id.
     other words   a row of another stance word is not read; another party's rows are not read
 
 Planted breaks (MUT), each must change a case of check_consent_state.py:
@@ -38,6 +42,9 @@ Planted breaks (MUT), each must change a case of check_consent_state.py:
     other_party_restores     another party's grant counts in this party's fold
     other_party_revokes      another party's revocation ends this party's grants
     target_withdraw_unread   the target's end is not read: the stances speak as if it stood
+    basis_all_grants         the basis lists every counting grant, not only the frontier
+    basis_union_scope        each basis row carries the union scope instead of its own
+    basis_all_revocations    the basis lists every revocation of the party, not only the frontier
 """
 MUT = set()
 
@@ -61,8 +68,19 @@ def _past(rows):
 
 
 def stance_fold(rows, whose, target_ended=False):
+    return _fold(rows, whose, target_ended)[0]
+
+
+def stance_fold_with_basis(rows, whose, target_end=()):
+    stance, basis = _fold(rows, whose, bool(target_end))
+    if stance == "ended":
+        return stance, sorted((i, ()) for i in set(target_end))
+    return stance, basis
+
+
+def _fold(rows, whose, target_ended):
     if target_ended and "target_withdraw_unread" not in MUT:
-        return "ended"
+        return "ended", []
     anc = _past(rows)
     revs = [r for r in rows if r["stance"] == "revoked" and (r["party"] == whose or "other_party_revokes" in MUT)]
     grants = [r for r in rows if r["stance"] == "granted" and (r["party"] == whose or "other_party_restores" in MUT)]
@@ -93,6 +111,13 @@ def stance_fold(rows, whose, target_ended=False):
             if after and named:
                 counting.append(g)
     if not counting:
-        return "revoked" if revs else "none"
+        if not revs:
+            return "none", []
+        front = revs if "basis_all_revocations" in MUT else [
+            v for v in revs if not any(v["id"] in anc[w["id"]] for w in revs if w is not v)]
+        return "revoked", sorted((v["id"], ()) for v in front)
     front = [g for g in counting if not any(g["id"] in anc[h["id"]] for h in counting if h is not g)]
-    return "granted " + ",".join(sorted({s for g in front for s in g["scope"]}))
+    union = tuple(sorted({s for g in front for s in g["scope"]}))
+    shown = counting if "basis_all_grants" in MUT else front
+    basis = sorted((g["id"], union if "basis_union_scope" in MUT else tuple(sorted(g["scope"]))) for g in shown)
+    return "granted " + ",".join(union), basis
