@@ -80,6 +80,13 @@ sibling folder here. Nine lines changed, listed in [`../PROVENANCE.md`](../PROVE
 changed. Comments, docstrings and printed source strings still name the parent's paths, so the verdict lines are
 the parent's verbatim.
 
+## Model status newer than the carried checks
+
+M2 (a room's MLS group and suite change, CC M1 follow-up): modelled in `causal_kernel/mls.py` and
+`causal_kernel/check_commit.py` Part 6; not in the crate. The general suite check (a head's suite in
+`suites_in_force`) depends on the suites cut and lands with it; for the one composite-leaf move the check is the
+constant pair S0 to S1 with no going back.
+
 ## Not carried
 
 Checks whose dependency closure reaches most of the parent's toolchain (the rule tables, the expression language

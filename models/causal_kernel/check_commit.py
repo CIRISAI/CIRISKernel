@@ -17,6 +17,11 @@ Part 1  commit_head: One, Fork, Empty, Waits only where none stands (a waiting C
 Part 2  branch_standing.   Part 3  commit_delta.   Part 4  key_package_spent_by (consume-once).
         A Commit names no vouch (CC 5.1): its tree's vouches are the held rows, not those in its past (STANDING).
 Part 5  planted breaks (mls.MUT), each of which must change a case's answer; the seven of the TLA model among them.
+Part 6  the group and suite change (M2, mls.py; model only, not in the crate fixture): a Commit stands on the group and
+        suite its head row states, a successor group ends the Commits not in its past, a group once left never returns,
+        no going back to the present suite, no suite change in place, two concurrent successors wait; plants group_unread,
+        suite_unread, end_by_own_past_only, cross_group_prev, group_reused, concurrent_successor_picks, suite_back,
+        suite_in_place (M2.1 to M2.14 and the suite cases). A Welcome is not modelled (the door/signers tables read it).
 
     python3 -I check_commit.py      exit 1 on any difference
 """
@@ -182,6 +187,127 @@ SPENT = [
 ]
 
 
+# ---- Part 6: the group and suite change (M2) -- not in fixture() ----------------------------------------------------
+def rh(id, names, group, suite, at=6):
+    """A roster head row of the room stating its MLS group and suite (`mls_group`, `mls_suite`)."""
+    return CK.row(id, "roster_head", "a", tuple(names), head=("addp",), asserted_at=at, mls_group=group, mls_suite=suite)
+
+
+def mc(id, names, group, suite, head=("addp",), **kw):
+    """A Commit stating its MLS `group` and `suite`."""
+    return dict(commit(id, names, head=head, leaves=kw.pop("leaves", ("d1",)), **kw), group=group, suite=suite)
+
+
+def kpg(id, group):
+    return dict(kp(id), group=group)
+
+
+H1 = dict(MC.ADDP, mls_group="G1", mls_suite="s0")            # the room's first roster head: its seat row, stating G1/S0
+H1_NOGROUP = dict(MC.ADDP, mls_group=None, mls_suite="s0")
+W2 = [H1 if x["id"] == "addp" else x for x in W] + KP + [kpg("kg1", "G1"), kpg("kg2", "G2")]
+H2 = rh("h2", ("addp",), "G2", "s1")
+H2A, H2B = rh("h2a", ("addp",), "G2", "s1"), rh("h2b", ("addp",), "G3", "s1")
+G1C = mc("g1", NV, "G1", "s0")                                 # a G1 Commit on H1
+G1PAST = mc("g1", NV, "G1", "s0")
+H2P = rh("h2", ("addp", "g1"), "G2", "s1")                     # H2 naming the G1 Commit: it is in H2's past
+
+
+def w2(*xs, base=None):
+    return (base or W2) + list(xs)
+
+
+NV2 = NV + ("h2",)
+M2 = [
+    ("M2.1 a Commit of the head's group and suite stands", w2(G1C), "g1", True),
+    ("M2.2 a Commit of another group than its head states does not stand", w2(mc("g1", NV, "G2", "s0")), "g1", False),
+    ("M2.3 a Commit of another suite than its head states does not stand", w2(mc("g1", NV, "G1", "s1")), "g1", False),
+    ("M2.4 a head stating no group: no Commit on it stands", w2(G1C, base=[H1_NOGROUP if x["id"] == "addp" else x
+                                                                         for x in W2]), "g1", False),
+    ("M2.5 a G1 Commit in the successor head's past stands", w2(G1C, H2P), "g1", True),
+    ("M2.6 a G1 Commit concurrent with the successor head, for a reader holding it, does not stand", w2(G1C, H2), "g1",
+     False),
+    ("M2.6b the same world without the successor head held: it stands", w2(G1C), "g1", True),
+    ("M2.7 a G1 Commit that has the successor head in its past does not stand", w2(mc("g1", NV2, "G1", "s0"), H2), "g1",
+     False),
+    ("M2.8a a G2 Commit on the successor head, no prev, stands", w2(mc("g2", NV2, "G2", "s1", head=("h2",)), H2), "g2", True),
+    ("M2.8b a G2 Commit extending a G1 Commit does not stand", w2(G1C, H2P, mc("g2", NV2 + ("g1",), "G2", "s1", head=("h2",),
+                                                                              prev="g1")), "g2", False),
+    ("M2.9 a G2 Commit citing a G1 KeyPackage does not stand", w2(H2, mc("g2", NV2, "G2", "s1", head=("h2",),
+                                                                        cites=("kg1",))), "g2", False),
+    ("M2.9b the same citing a G2 KeyPackage stands", w2(H2, mc("g2", NV2, "G2", "s1", head=("h2",), cites=("kg2",))), "g2",
+     True),
+    ("M2.10 a head stating G1 again after G2 is ill-formed: no Commit on it stands",
+     w2(rh("h2", ("addp",), "G2", "s0"), rh("h3", ("h2",), "G1", "s0"), mc("g1b", NV + ("h3",), "G1", "s0", head=("h3",))),
+     "g1b", False),
+    ("M2.10b the same head stating a suite too: no Commit on it stands (also ill-formed in place)",
+     w2(H2, rh("h3", ("h2",), "G1", "s1"), mc("g1b", NV + ("h3",), "G1", "s1", head=("h3",))), "g1b", False),
+    ("M2.11a a Commit of the one concurrent successor waits", w2(H2A, H2B, mc("c2a", NV + ("h2a",), "G2", "s1",
+                                                                              head=("h2a",))), "c2a", ("wait", "h2a")),
+    ("M2.11b a Commit of the other concurrent successor waits too", w2(H2A, H2B, mc("c2b", NV + ("h2b",), "G3", "s1",
+                                                                                    head=("h2b",))), "c2b", ("wait", "h2a")),
+    ("M2.11c a head descending from both, stating G2: a G2 Commit on it stands",
+     w2(H2A, H2B, rh("h4", ("h2a", "h2b"), "G2", "s1"), mc("c4", NV + ("h4",), "G2", "s1", head=("h4",))), "c4", True),
+    ("M2.13 a head keeping G1 but stating S1: no suite change in place",
+     w2(rh("h2", ("addp",), "G1", "s1"), mc("c2", NV2, "G1", "s1", head=("h2",))), "c2", False),
+    ("M2.14a a reader holding H2: a G1 Commit authored after it (not in its past) does not stand",
+     w2(H2, mc("g1late", NV, "G1", "s0")), "g1late", False),
+    ("M2.14b a G2 Commit not held changes nothing for a G1 Commit in H2's past", w2(G1C, H2P), "g1", True),
+    ("M2.d1 a head after S1 stating S0 (another group): no going back",
+     w2(H2, rh("h3", ("h2",), "G3", "s0"), mc("c3", NV + ("h3",), "G3", "s0", head=("h3",))), "c3", False),
+    ("M2.d2 a head stating a suite that is not S0 or S1 is ill-formed",
+     w2(rh("h2", ("addp",), "G2", "s9"), mc("c2", NV2, "G2", "s9", head=("h2",))), "c2", False),
+    ("M2.d3 a head stating a new group and the same suite is well-formed",
+     w2(rh("h2", ("addp",), "G2", "s0"), mc("c2", NV2, "G2", "s0", head=("h2",))), "c2", True),
+]
+M2_HEADS = [
+    ("M2.14c commit_head over a held Commit and one not held: the held one in H2's past is the head",
+     w2(G1C, H2P), ["g1", "cx"], ("one", "g1")),
+    ("M2.11d commit_head with two waiting successors and none standing waits, never picks",
+     w2(H2A, H2B, mc("c2a", NV + ("h2a",), "G2", "s1", head=("h2a",)), mc("c2b", NV + ("h2b",), "G3", "s1", head=("h2b",))),
+     ["c2a", "c2b"], ("wait", "h2a")),
+]
+M2_SPENT = [
+    ("M2.9c a G1 KeyPackage is spent only by the G1 Commit among two citing it",
+     w2(H2P, mc("g1", NV, "G1", "s0", cites=("kg1",)), mc("g2", NV2, "G2", "s1", head=("h2",), cites=("kg1",))),
+     ["g1", "g2"], "kg1", ["g1"]),
+]
+
+
+def m2_answers():
+    out = [M.branch_standing(conclude(rows), "f", c) for _, rows, c, _ in M2]
+    out += [M.commit_head(conclude(rows), "f", cs) for _, rows, cs, _ in M2_HEADS]
+    out += [M.key_package_spent_by(conclude(rows), "f", cs, p) for _, rows, cs, p, _ in M2_SPENT]
+    return out
+
+
+def m2_wants():
+    return [norm(c[-1]) for c in M2 + M2_HEADS + M2_SPENT]
+
+
+def m2_names():
+    return [c[0] for c in M2 + M2_HEADS + M2_SPENT]
+
+
+def m2_problems():
+    out = []
+    REV[0] = False
+    fwd = [norm(a) for a in m2_answers()]
+    REV[0] = True
+    try:
+        if [norm(a) for a in m2_answers()] != fwd:
+            out.append("M2 ORDER: an answer differs with the rows in reverse")
+    finally:
+        REV[0] = False
+    for n, g, w in zip(m2_names(), fwd, m2_wants()):
+        if g != w:
+            out.append("%s: got %r, want %r" % (n, g, w))
+    return out
+
+
+M2_PLANTS = ["group_unread", "suite_unread", "end_by_own_past_only", "cross_group_prev", "group_reused",
+             "concurrent_successor_picks", "suite_back", "suite_in_place"]
+
+
 def answers():
     out = []
     for _, rows, cs, _ in HEADS:
@@ -246,9 +372,23 @@ def main():
             M.MUT.discard(name)
         print("  plant %-22s %s" % (name, "caught" if caught else "NOT CAUGHT"))
         missed += not caught
-    n = len(HEADS) + len(STANDING) + len(DELTAS) + len(SPENT)
+    bad2 = m2_problems()
+    for p in bad2:
+        print("DIFF", p)
+    base2 = [norm(a) for a in m2_answers()]
+    for name in M2_PLANTS:
+        M.MUT.add(name)
+        try:
+            caught = [norm(a) for a in m2_answers()] != base2 or [norm(a) for a in answers()] != base
+        finally:
+            M.MUT.discard(name)
+        print("  plant %-26s %s" % (name, "caught" if caught else "NOT CAUGHT"))
+        missed += not caught
+    bad = bad + bad2
+    n = len(HEADS) + len(STANDING) + len(DELTAS) + len(SPENT) + len(M2) + len(M2_HEADS) + len(M2_SPENT)
+    total = len(PLANTS) + len(M2_PLANTS)
     print("RESULT: %s: %d cases, %d of %d planted breaks caught"
-          % ("ok" if not bad and not missed else "%d problems" % (len(bad) + missed), n, len(PLANTS) - missed, len(PLANTS)))
+          % ("ok" if not bad and not missed else "%d problems" % (len(bad) + missed), n, total - missed, total))
     return 1 if bad or missed else 0
 
 
