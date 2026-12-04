@@ -213,5 +213,9 @@ pub fn joint<T: AsRef<str>>(folds: &[(Stance<T>, Vec<Basis<T>>)], want: &str) ->
         .filter(|b| b.scope.iter().any(|t| scope_covers(t.as_ref(), want)))
         .map(|b| b.row)
         .collect();
-    if rows.is_empty() { None } else { Some(rows.into_iter().collect()) }
+    if rows.is_empty() {
+        None
+    } else {
+        Some(rows.into_iter().collect())
+    }
 }
