@@ -2879,7 +2879,8 @@ pub fn policy_for(law: &SeatLaw, act: Act, scope: ScopeClass, kind: CommunityKin
         .map(|a| (a.policies.as_slice(), a.choice))
 }
 
-/// Whether a scope held covers the scope wanted: equal, or the wanted one narrower by a `:` segment.
+/// Whether a scope held covers the scope wanted: equal, or the wanted one narrower by a `:` segment. This is also the
+/// consent-scope rule (`consent_state::scope_covers`, Constitution C1.3).
 pub fn covers(have: &str, want: &str) -> bool {
     have == want || (want.len() > have.len() && want.starts_with(have) && want.as_bytes()[have.len()] == b':')
 }

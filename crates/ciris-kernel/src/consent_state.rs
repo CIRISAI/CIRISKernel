@@ -42,6 +42,14 @@
 //!   nothing (CC 3.3.1: "descriptive — no fold reads it and it confers nothing"). A `granted` without its `scope` member
 //!   is malformed (the door's, not this fold's).
 //!
+//! - **The joint reading of a `capacity:*` row** (Constitution C1.1, ruling of 2026-12-04): [`joint`] combines the parties'
+//!   folds (for an agent K: K and its owner, the owner's row counting toward K only with `for_key_id == K`, the
+//!   caller's selection). Granted where at least one party's fold is `Granted` with a basis row covering the want and
+//!   NO party's fold is `Revoked` (any party's standing revoke wins) or `Ended` (fail closed). A party that is `None`
+//!   neither grants nor blocks; expiry is the caller's (it drops expired [`Basis`] rows before combining).
+//! - **A consent `scope` follows segment narrowing** (C1.3, CC 3.3.1 sub-scoping): [`scope_covers`], which is
+//!   [`crate::seat::covers`] and not the replication-class rule [`crate::consent::covers_class`].
+//!
 //! A stance word that is neither `granted` nor `revoked` ([`Word::Other`]) is not read. The answer is a function of the
 //! concluded rows and the boundary instants they state (each party's own); no clock, rank or id is read, and no instant
 //! of one party is compared with another's.
@@ -174,4 +182,40 @@ fn fold<R: Row, P: PartialEq, T: Ord + Clone, I: Ord + Copy>(
     front.sort_unstable();
     let basis: Vec<Basis<T>> = front.into_iter().map(|row| Basis { row, scope: scope(c.g.row(row)) }).collect();
     (Stance::Granted(basis.iter().flat_map(|b| b.scope.iter().cloned()).collect()), basis)
+}
+
+/// Whether a consent `scope` token held covers the scope wanted: the consent-scope vocabulary's covers rule
+/// (Constitution C1.3, ruling of 2026-12-04; CC 3.3.1 sub-scoping). Segment narrowing: `analyze` covers
+/// `analyze:capacity`; `analyze:capacity` covers itself and NOT a bare `analyze`; `analyze:train` does not cover
+/// `analyze:capacity`. It is [`crate::seat::covers`] (delegated, one rule), NOT [`crate::consent::covers_class`]
+/// (the replication-class vocabulary's trailing-colon namespace rule).
+pub fn scope_covers(have: &str, want: &str) -> bool {
+    crate::seat::covers(have, want)
+}
+
+/// The joint consent reading for a `capacity:*` row (Constitution C1.1, ruling of 2026-12-04). `folds` is each party's
+/// [`stance_fold_with_basis`] result (the stance and its [`Basis`] rows), in any order. `None` (not granted) where any
+/// fold is [`Stance::Revoked`] or [`Stance::Ended`] (any party's standing revoke wins; an ended target fails closed),
+/// or where no [`Stance::Granted`] fold has a basis row with a scope entry that covers `want` ([`scope_covers`]).
+/// Otherwise `Some(rows)`: the ascending, deduplicated row indices of every such covering basis row across the
+/// granted folds, the evidence for `evidence_refs`. A [`Stance::None`] party neither grants nor blocks.
+///
+/// Expiry is the caller's: it drops expired [`Basis`] rows before combining, so a party whose grants have all
+/// expired contributes nothing (its fold, rebuilt without them, is `None`, or its basis is empty) and blocks nothing.
+pub fn joint<T: AsRef<str>>(folds: &[(Stance<T>, Vec<Basis<T>>)], want: &str) -> Option<Vec<usize>> {
+    if folds.iter().any(|(s, _)| matches!(s, Stance::Revoked | Stance::Ended)) {
+        return None;
+    }
+    let rows: BTreeSet<usize> = folds
+        .iter()
+        .filter(|(s, _)| matches!(s, Stance::Granted(_)))
+        .flat_map(|(_, b)| b.iter())
+        .filter(|b| b.scope.iter().any(|t| scope_covers(t.as_ref(), want)))
+        .map(|b| b.row)
+        .collect();
+    if rows.is_empty() {
+        None
+    } else {
+        Some(rows.into_iter().collect())
+    }
 }

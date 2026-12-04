@@ -2,7 +2,7 @@
 //! `models/causal_kernel/check_consent_state.py` (fixture `consent_state.json`).
 
 mod common;
-use ciris_kernel::consent_state::{stance_fold, stance_fold_with_basis, Basis, Stance, Word};
+use ciris_kernel::consent_state::{joint, scope_covers, stance_fold, stance_fold_with_basis, Basis, Stance, Word};
 use ciris_kernel::graph::Graph;
 use ciris_kernel::layers::Concluded;
 use common::{fixture, report};
@@ -16,6 +16,8 @@ struct S {
     stance: String,
     names: Vec<String>,
     scope: Vec<String>,
+    for_key_id: Option<String>,
+    expired: bool,
 }
 impl ciris_kernel::Row for S {
     type Id = String;
@@ -48,6 +50,8 @@ fn stance_fold_replay() {
                 stance: r.at("stance").s().to_string(),
                 names: r.at("names").strs(),
                 scope: r.at("scope").strs(),
+                for_key_id: None,
+                expired: false,
             })
             .collect();
         // the target's end rows the case names are rows of the graph too (a word this fold does not read)
@@ -61,6 +65,8 @@ fn stance_fold_replay() {
                     stance: "ended".to_string(),
                     names: Vec::new(),
                     scope: Vec::new(),
+                    for_key_id: None,
+                    expired: false,
                 });
             }
         }
@@ -122,5 +128,86 @@ fn stance_fold_replay() {
         }
     }
     report("a party's stance toward a target (check_consent_state.py, stance_fold)", n, bad);
+    assert_eq!(bad, 0);
+}
+
+#[test]
+fn joint_replay() {
+    let fx = fixture("consent_state.json");
+    let (mut n, mut bad) = (0, 0);
+    let word = |r: &S| match r.stance.as_str() {
+        "granted" => Word::Granted,
+        "revoked" => Word::Revoked,
+        _ => Word::Other,
+    };
+    for case in fx.at("joint").arr() {
+        let name = case.at("name").s();
+        let all_rows: Vec<S> = case
+            .at("rows")
+            .arr()
+            .iter()
+            .map(|r| S {
+                id: r.at("id").s().to_string(),
+                party: r.at("party").s().to_string(),
+                at: if r.at("at").is_null() { None } else { Some(r.at("at").i()) },
+                stance: r.at("stance").s().to_string(),
+                names: r.at("names").strs(),
+                scope: r.at("scope").strs(),
+                for_key_id: if r.at("for_key_id").is_null() { None } else { Some(r.at("for_key_id").s().to_string()) },
+                expired: r.at("expired").b(),
+            })
+            .collect();
+        // the caller's selection: party K's rows, and party O's only with for_key_id == K
+        let rows: Vec<S> = all_rows
+            .iter()
+            .filter(|r| r.party == "K" || (r.party == "O" && r.for_key_id.as_deref() == Some("K")))
+            .cloned()
+            .collect();
+        let cs = Concluded::with(Graph::new(rows.iter()), None);
+        let idxs: Vec<usize> = (0..rows.len()).collect();
+        let folds: Vec<(Stance<String>, Vec<Basis<String>>)> = ["K", "O"]
+            .iter()
+            .map(|who| {
+                let (st, basis) = stance_fold_with_basis(
+                    &cs,
+                    &idxs,
+                    &who.to_string(),
+                    |r| r.party.clone(),
+                    word,
+                    |r| r.at,
+                    |r| r.scope.iter().cloned().collect::<BTreeSet<String>>(),
+                    &[],
+                );
+                // expiry is the caller's: drop the expired basis rows
+                (st, basis.into_iter().filter(|b| !rows[b.row].expired).collect())
+            })
+            .collect();
+        let got = joint(&folds, case.at("want_scope").s());
+        let want: Option<Vec<usize>> = if case.at("want").is_null() {
+            None
+        } else {
+            let mut v: Vec<usize> = case
+                .at("want")
+                .arr()
+                .iter()
+                .map(|i| rows.iter().position(|r| r.id == i.s()).expect("evidence id is a counted row"))
+                .collect();
+            v.sort_unstable();
+            Some(v)
+        };
+        n += 1;
+        if got != want {
+            bad += 1;
+            eprintln!("{name}: {got:?}, want {want:?}");
+        }
+    }
+    for c in fx.at("scopes").arr() {
+        n += 1;
+        if scope_covers(c.at("have").s(), c.at("want").s()) != c.at("covers").b() {
+            bad += 1;
+            eprintln!("scope_covers({}, {}) disagrees", c.at("have").s(), c.at("want").s());
+        }
+    }
+    report("the joint consent reading and the consent-scope rule (check_consent_state.py, joint)", n, bad);
     assert_eq!(bad, 0);
 }
