@@ -50,6 +50,20 @@ fn stance_fold_replay() {
                 scope: r.at("scope").strs(),
             })
             .collect();
+        // the target's end rows the case names are rows of the graph too (a word this fold does not read)
+        let mut rows = rows;
+        for e in case.at("target_end").strs() {
+            if !rows.iter().any(|r| r.id == e) {
+                rows.push(S {
+                    id: e.clone(),
+                    party: String::new(),
+                    at: None,
+                    stance: "ended".to_string(),
+                    names: Vec::new(),
+                    scope: Vec::new(),
+                });
+            }
+        }
         let cs = Concluded::with(Graph::new(rows.iter()), None);
         let all: Vec<usize> = (0..rows.len()).collect();
         let got = stance_fold(

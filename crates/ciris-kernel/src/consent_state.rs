@@ -79,7 +79,9 @@ pub enum Stance<T> {
 /// that row's own `scope` (empty for a revocation or an end row).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Basis<T> {
+    /// The row's index in the graph the fold read (`c.g.row(row)`).
     pub row: usize,
+    /// For a counting grant, its own `scope` members; empty for a revocation or an end row.
     pub scope: BTreeSet<T>,
 }
 
