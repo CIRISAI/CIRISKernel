@@ -345,8 +345,11 @@ fn classify<T: AsRef<str>>(
     if folds.iter().any(|(_, s, _)| matches!(s, Stance::Ended)) {
         return Err(NotGranted::Ended);
     }
-    let revoked: BTreeSet<usize> =
-        folds.iter().filter(|(_, s, _)| matches!(s, Stance::Revoked)).flat_map(|(_, _, b)| b.iter().map(|b| b.row)).collect();
+    let revoked: BTreeSet<usize> = folds
+        .iter()
+        .filter(|(_, s, _)| matches!(s, Stance::Revoked))
+        .flat_map(|(_, _, b)| b.iter().map(|b| b.row))
+        .collect();
     if folds.iter().any(|(_, s, _)| matches!(s, Stance::Revoked)) {
         return Err(NotGranted::Revoked(revoked.into_iter().collect()));
     }
