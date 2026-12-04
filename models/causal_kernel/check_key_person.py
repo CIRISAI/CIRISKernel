@@ -1271,8 +1271,12 @@ AUTHOR_CASES = [
      [S, A2, A3, E2, RA], "ra", "k2", None),
     ("M10.4b the same reader without the eviction reads the row at the named head: the person",
      [S, A2, A3, RA], "ra", "k2", "k1"),
-    ("M10.4 the evicting row's own eviction in the row's past: no party either",
+    ("M10.4 the row has the eviction in its past: the end does not reach it (it is after the end): no party",
      [S, A2, A3, E2, authored("rb", "k2", ("e2",))], "rb", "k2", None),
+    ("M10.11 an agent key in no roster signs a consent row: it reads as itself",
+     [S, A2, A3, authored("ag1", "ag", ("a3",))], "ag1", "ag", "ag"),
+    ("M10.11b the agent key revoked, a row the end does not reach: none",
+     [S, A2, A3, KE.revoke("rvag", "ag", 3), authored("ag1", "ag", ("a3",))], "ag1", "ag", None),
     ("M10.5 the eviction names the row in trusted_through: the row is the person's",
      [S, A2, A3, E2NAMED, RA], "ra", "k2", "k1"),
     ("M10.6 the eviction omits the row: no party (a grant counts for no one, a revocation blocks as an unresolved key's)",
@@ -1296,10 +1300,21 @@ AUTHOR_CASES = [
     ("a key with no end held: the person", [S, A2, A3, RA, authored("rz", "k3", ("a3",))], "rz", "k3", "k1"),
     ("another key's end ends nothing of this key's rows", [S, A2, A3, E3, authored("rk", "k2", ("a2",))], "rk", "k2", "k1"),
 ]
+# M10.6' (CC): a REVOCATION by an ended key that the end does not reach keeps the voice read in its own past (author_revoker_at),
+# for one purpose: the person's later grant from a live key lifts it. (name, rows, row, key, voice expected)
+REVOKER_CASES = [
+    ("M10.6' the eviction omits A's revocation: it keeps A's person", [S, A2, A3, E2, RA], "ra", "k2", "k1"),
+    ("M10.6'c a revocation signed through A after A's eviction (a thief's), not reached: still the person's, to be lifted",
+     [S, A2, A3, E2, authored("rt", "k2", ("a2",))], "rt", "k2", "k1"),
+]
 CASES += [
     ("M10.10 a counted voice of a key concurrent with its eviction (rule 4: the eviction's head not in the row's past) still "
      "counts as today: the person", [S, A2, A3, E2, at(("a2",))], "k2", "k1"),
 ]
+
+
+def revoker_answer(rows, rid, k):
+    return ST.author_revoker_at(CK.concluded(CK.kept(list(ELW.opened(rows))), RULE), rid, k)
 
 
 def author_answer(rows, rid, k):
@@ -1314,7 +1329,7 @@ PLANTS = ("person_evict_unread", "person_first", "person_any_kind", "person_end_
           "rebinding_unread", "landed_eviction_unread", "landed_add_unread",
           "self_founding_family", "mutual_evictions_land", "rival_line_unread", "line_order_unread",
           "claimed_cosigner_counted", "seat_voice_counted", "line_key_end_unread", "agent_by_seat_only", "person_key_lane_unread",
-          "end_in_past_only", "trusted_through_ignored", "counts_take_author_end",
+          "end_in_past_only", "softened_revocation_grants", "trusted_through_ignored", "counts_take_author_end",
           "registered_by_past", "voice_founder_unread", "voice_key_reseats", "agent_voice_adds", "agent_voice_counted", "agent_founds_alone", "room_key_no_person") + ANSWER_PLANTS + RCV_PLANTS + LIVE_OWNER_PLANTS
 KE_PLANTS = ("person_key_lane_unread",)   # planted in key_end: a key's one set of ends
 
@@ -1359,6 +1374,10 @@ def main():
             if ST.author_person_at(CK.arrive(ELW.opened(o), RULE), rid, k) != got:
                 problems.append("%s: order %s differs" % (name, [r["id"] for r in o]))
                 break
+    for name, rows, rid, k, want in REVOKER_CASES:
+        got = revoker_answer(rows, rid, k)
+        if got != want:
+            problems.append("%s: got %r, expected %r" % (name, got, want))
     for name, rows, rid, want in COUNT_CASES:
         got = concludes(rows, rid)
         if got != want:
@@ -1435,6 +1454,7 @@ def main():
         try:
             hit = [c[0] for c in CASES if answer(c[1], c[2]) != c[3]] + \
                   [c[0] for c in AUTHOR_CASES if author_answer(c[1], c[2], c[3]) != c[4]] + \
+                  [c[0] for c in REVOKER_CASES if revoker_answer(c[1], c[2], c[3]) != c[4]] + \
                   [c[0] for c in COUNT_CASES if concludes(c[1], c[2]) != c[3]] + \
                   [c[0] for c in WINDOW_CASES if window_outcome(c[1]) != c[2]] + \
                   [c[0] for c in BALLOT_CASES if concludes(c[1], c[2]) != c[3]] + \

@@ -234,7 +234,9 @@ def _authored(world, consent):
     import check_key_person as KP
     state = CK.concluded(CK.kept(list(KP.ELW.opened(list(world) + [KP.authored(i, sg, nm) for i, sg, st, at, nm, sc in consent]))),
                          KP.RULE)
-    return [rr(i, sg, ST.author_person_at(state, i, sg), st, at, nm, sc) for i, sg, st, at, nm, sc in consent]
+    # a REVOCATION is read by author_revoker_at (M10.6'), every other row by author_person_at
+    return [rr(i, sg, (ST.author_revoker_at if st == "revoked" else ST.author_person_at)(state, i, sg), st, at, nm, sc)
+            for i, sg, st, at, nm, sc in consent]
 
 
 def _m10():
@@ -248,8 +250,13 @@ def _m10():
     return [
         ("M10.5 A revokes consent; the eviction names that revocation in trusted_through; B (same person) grants naming it: granted",
          _authored(base + [KP.E2NAMED], [g0, ra, gb]), ["k1"], want, ["gb"], OK, ()),
-        ("M10.6 the eviction omits A's revocation: it blocks (an unresolved key's) and B's grant does not lift it",
-         _authored(base + [KP.E2], [g0, ra, gb]), ["k1"], want, None, ("revoked", ["ra"]), ()),
+        ("M10.6' the eviction omits A's revocation: it blocks, and B's grant naming it lifts it",
+         _authored(base + [KP.E2], [g0, ra, gb]), ["k1"], want, ["gb"], OK, ()),
+        ("M10.6' the revocation alone blocks: it never grants and nobody else lifts it",
+         _authored(base + [KP.E2], [g0, ra]), ["k1"], want, None, ("revoked", ["ra"]), ()),
+        ("M10.6'c a revocation signed through A after A's eviction (a thief's) blocks, and the person's grant from B lifts it",
+         _authored(base + [KP.E2], [g0, ("rt", "k2", "revoked", 1, ("a2",), ()), ("gt", "k3", "granted", 3, ("a3", "rt"), ("analyze",))]),
+         ["k1"], want, ["gt"], OK, ()),
         ("M10.7 A's grant after its eviction, not reached: it grants nothing",
          _authored(base + [KP.E2], [ga]), ["k1"], want, None, NONE, ()),
         ("M10.8 a revocation by A evicted LATER (the eviction has it among its ancestors): still A's person, it blocks",

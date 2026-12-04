@@ -4590,15 +4590,33 @@ def author_unreached(S, rid, k):
     return any(not end_reaches(S, e, rid) for e in key_evictions(S, k) + key_revocations(S, k))
 
 
+def voice_at(S, rid, k):
+    """The voice key k speaks as over the concluded rows in rid's causal past, rid itself included (as Persist's
+    Reading.person reads it: Persons.voice, rep_of): its person's key, k itself for a key of no roster (an agent's key
+    too), None for a key of two persons or one that revoked itself in that past."""
+    if not S.C.get(rid): return None
+    anc = S.anc[rid]
+    return rep_of([q for q in S.Cs if q["id"] in anc or q["id"] == rid], k)
+
+
 def author_person_at(S, rid, k):
-    """The party of an AUTHORED row (M10.5, ruled by the Constitution session 2026-12-04): the person key k is at row rid
-    (person_of), unless some end of k's voice the reader holds does not reach the row (end_reaches): then no person.
-    Call this for the party of a row k signed (a consent row's party, a vouch's member-to-device link); call person_of
-    for a COUNT over persons, which keeps the head-wise rule 4 reading (an end concurrent with the row cuts nothing
-    there). MUTATION end_in_past_only: the ends are read in the row's past only (person_of's reading)."""
-    p = person_of(S, rid, k)
-    if p is None or "end_in_past_only" in MUT: return p
+    """The party of an AUTHORED row (M10.5, ruled by the Constitution session 2026-12-04, as Persist reads a voice): the
+    voice k speaks as in rid's past (voice_at), unless some end of k's voice the reader holds does not reach the row
+    (author_unreached): then none. A key with no held end passes through unchanged (a key in no roster reads as itself).
+    For a GRANT, a vote, a vouch's link. For a REVOCATION of consent use author_revoker_at (M10.6'); for a COUNT over
+    persons, person_of (head-wise rule 4). MUTATION end_in_past_only: the ends unread (the row's past alone);
+    softened_revocation_grants: the revocation's reading given to every row (M10.6')."""
+    p = voice_at(S, rid, k)
+    if p is None or "end_in_past_only" in MUT or "softened_revocation_grants" in MUT: return p
     return None if author_unreached(S, rid, k) else p
+
+
+def author_revoker_at(S, rid, k):
+    """The party of a REVOCATION of consent an ended key authored (M10.6', CC): the voice k speaks as in the revocation's
+    OWN past, the end read not at all. A revocation the end does not reach still blocks, and keeps its person for ONE
+    purpose: that person's later grant from a live key, with the revocation in its past, lifts it. It never grants and
+    counts as the person for nothing else. A GRANT by the same key is author_person_at's (none where unreached)."""
+    return voice_at(S, rid, k)
 
 
 _PERSON_IN = {}

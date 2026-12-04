@@ -5,7 +5,7 @@ mod common;
 use ciris_kernel::cut::{Cut, CutSpec};
 use ciris_kernel::key_end::KeyView;
 use ciris_kernel::layers::{conclude, kept};
-use ciris_kernel::seat::{author_person_at, nodes_of, person_at, person_keys, quorum_standing, seat_rule, stands, Obj, Quorum};
+use ciris_kernel::seat::{author_person_at, author_revoker_at, nodes_of, person_at, person_keys, quorum_standing, seat_rule, stands, Obj, Quorum};
 use ciris_kernel::window::{self, Outcome};
 use common::*;
 use std::collections::{BTreeMap, BTreeSet};
@@ -53,7 +53,7 @@ fn the_party_of_an_authored_row() {
         let rows = rows_with_refs(case.at("rows").arr(), &refs);
         let key = case.at("key").s().to_string();
         let rid = case.at("row").s().to_string();
-        let want = case.at("person").opt_s().map(Obj::Key);
+        let want = case.at("person").opt_s().map(|x| x.to_string());
         for reversed in [false, true] {
             let mut rs = rows.clone();
             if reversed {
@@ -70,6 +70,38 @@ fn the_party_of_an_authored_row() {
         }
     }
     report("the party of an authored row (check_key_person.py)", cases, bad);
+    assert_eq!(bad, 0);
+}
+
+/// M10.6': a consent revocation an ended key authored keeps the voice read in its own past (`seat::author_revoker_at`).
+#[test]
+fn the_party_of_a_revocation_an_ended_key_authored() {
+    let fx = fixture("key_person.json");
+    let law = law_of(fx.at("law"));
+    let (mut cases, mut bad) = (0usize, 0usize);
+    for case in fx.at("revoker").arr() {
+        let refs: BTreeMap<String, String> =
+            case.at("refs").obj().iter().map(|(k, v)| (k.clone(), v.s().to_string())).collect();
+        let rows = rows_with_refs(case.at("rows").arr(), &refs);
+        let key = case.at("key").s().to_string();
+        let rid = case.at("row").s().to_string();
+        let want = case.at("person").opt_s().map(|x| x.to_string());
+        for reversed in [false, true] {
+            let mut rs = rows.clone();
+            if reversed {
+                rs.reverse();
+            }
+            let c = conclude(kept(&rs, |_| true), |p| seat_rule(p, &law, &DictCut, &|_| true), None);
+            let i = c.g.idx(&rid).expect("the row asked at");
+            let got = author_revoker_at(&c, i, &law, &DictCut, &key);
+            cases += 1;
+            if got != want {
+                bad += 1;
+                eprintln!("  {}: got {got:?}, expected {want:?}", case.at("name").s());
+            }
+        }
+    }
+    report("the party of an ended key's revocation (check_key_person.py)", cases, bad);
     assert_eq!(bad, 0);
 }
 

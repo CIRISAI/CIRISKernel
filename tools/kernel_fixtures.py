@@ -899,6 +899,10 @@ def key_person_cases():
     for name, rows, rid, k, person in KP.AUTHOR_CASES:
         refs = {}
         author.append({"name": name, "rows": with_refs(rows, refs), "refs": refs, "row": rid, "key": k, "person": person})
+    revoker = []
+    for name, rows, rid, k, person in KP.REVOKER_CASES:
+        refs = {}
+        revoker.append({"name": name, "rows": with_refs(rows, refs), "refs": refs, "row": rid, "key": k, "person": person})
     counts = []
     for name, rows, rid, concludes in KP.COUNT_CASES:
         refs = {}
@@ -959,7 +963,7 @@ def key_person_cases():
         kv_line.append({"name": name, "rows": with_refs(rows, refs), "refs": refs, "reader": rd, "row": rid,
                         "concludes": want,
                         "uncounted": None if kv is None else [list(x) for x in KP._KV_UNCOUNTED]})
-    return {"law": law, "cases": out, "author": author, "counts": counts, "windows": windows, "window_cases": wcases,
+    return {"law": law, "cases": out, "author": author, "revoker": revoker, "counts": counts, "windows": windows, "window_cases": wcases,
             "line_key_view": kv_line,
             "person_keys": pkeys, "answers": answers, "nodes_of": nodes, "receives": receives,
             "receives_cases": rcases}

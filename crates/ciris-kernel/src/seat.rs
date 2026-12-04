@@ -5929,30 +5929,61 @@ pub fn person_at<R: SeatRow, S: CutSpec<R>>(
     }
 }
 
-/// The party of a row the key AUTHORED (M10.5, M10.6, ruled by the Constitution session 2026-12-04): [`person_at`], unless
-/// some END of key `k`'s voice that the reader holds (a self roster's concluded eviction of `k` that has landed, or a
-/// revocation of `k` in either lane) does not reach row `at`: the row is neither among the end's ancestors nor named by
-/// the end's [`SeatRow::trusted_through`] (or in the past of a row it names: the `prev` chain). Then no person. No
-/// instant: nothing waits on a clock, and a later end never un-counts a row it reaches.
+/// The party of a row the key AUTHORED (M10.5, ruled by the Constitution session 2026-12-04, read as Persist reads a voice):
+/// the voice `k` speaks as over the concluded rows in `at`'s causal past, `at` included ([`Persons::voice`]: the person's
+/// genesis key, `k` itself for a key of no roster, an agent's key too, `None` for a key of two persons or one that revoked
+/// itself in that past), unless some END of key `k`'s voice that the reader holds (a self roster's concluded eviction of `k`
+/// that has landed, or a revocation of `k` in either lane) does not reach row `at`: the row is neither among the end's
+/// ancestors nor named by the end's [`SeatRow::trusted_through`] (or in the past of a row it names: the `prev` chain). Then
+/// `None`. A key with no held end passes through unchanged. No instant.
 ///
-/// Which to call: THIS for the party of a row `k` signed (a consent row's party, [`crate::consent::Reading::person`]; a
-/// leaf vouch's member-to-device link, [`crate::mls::members_for_commit`]); [`person_at`] for a COUNT over persons, which
-/// keeps its head-wise rule 4 (an eviction concurrent with the row cuts the key only for a row that has every head the
-/// eviction names in its past). For an authored row the end that does not reach it leaves it no party: a grant counts for no
-/// one, a revocation blocks as an unresolved key's (CC C1.8c) and the same person's other key does not lift it. The
-/// reference is `seat.author_person_at`.
+/// Which to call: THIS for the party of a GRANT or a vote a key signed (a consent grant's party,
+/// [`crate::consent::Reading::person`]; a leaf vouch's member-to-device link, [`crate::mls::members_for_commit`]);
+/// [`author_revoker_at`] for a consent REVOCATION (M10.6'); [`person_at`] for a COUNT over persons, which keeps its head-wise
+/// rule 4 and is unchanged. A grant the end does not reach counts for no one. The reference is `seat.author_person_at`.
 pub fn author_person_at<R: SeatRow + crate::key_end::KeyEndRow, S: CutSpec<R>>(
     c: &Concluded<'_, R>,
     at: usize,
     law: &SeatLaw,
     spec: &S,
     k: &R::Key,
-) -> Option<ObjOf<R>> {
-    let p = person_at(c, at, law, spec, k)?;
-    if author_unreached(c, law, spec, at, k) {
+) -> Option<R::Key> {
+    author_party_at(c, at, law, spec, k, false)
+}
+
+/// The party of a consent REVOCATION an ended key authored (M10.6', the Constitution's ruling): the voice `k` speaks as in
+/// the revocation's OWN past, whatever end of `k` does not reach it. Such a revocation still blocks, and keeps its person
+/// for ONE purpose: that person's later grant from a live key, with the revocation in its past, lifts it. It never grants,
+/// counts as the person for nothing else, and nobody else lifts it. A GRANT by the same key is [`author_person_at`]'s.
+/// The reference is `seat.author_revoker_at`.
+pub fn author_revoker_at<R: SeatRow + crate::key_end::KeyEndRow, S: CutSpec<R>>(
+    c: &Concluded<'_, R>,
+    at: usize,
+    law: &SeatLaw,
+    spec: &S,
+    k: &R::Key,
+) -> Option<R::Key> {
+    author_party_at(c, at, law, spec, k, true)
+}
+
+// the one body: `revoking` is the M10.6' branch (a revocation reads no end), kept apart from the grant's
+fn author_party_at<R: SeatRow + crate::key_end::KeyEndRow, S: CutSpec<R>>(
+    c: &Concluded<'_, R>,
+    at: usize,
+    law: &SeatLaw,
+    spec: &S,
+    k: &R::Key,
+    revoking: bool,
+) -> Option<R::Key> {
+    if !c.concluded(at) {
+        return None;
+    }
+    let rows: Vec<&R> = c.cs().iter().copied().filter(|&q| q == at || c.g.in_past(q, at)).map(|q| c.g.row(q)).collect();
+    let v = Persons::over(&rows, law, spec, None, kv_of::<R, _>(spec)).voice(k)?;
+    if !revoking && author_unreached(c, law, spec, at, k) {
         None
     } else {
-        Some(p)
+        Some(v)
     }
 }
 

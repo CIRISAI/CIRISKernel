@@ -257,7 +257,7 @@ where
             // add is never in the Commit's past), through the authored-row reading (M10.5: an end of the device's voice
             // held in `vc` that does not reach the vouch ends the link); an eviction of the device in the Commit's own
             // past still removes the leaf. The vouch's past is read in `vc`, the whole held set.
-            if seat::author_person_at(vc, v, law, spec, d) != Some(Obj::Key(m.clone())) || seat::key_evicted(c, law, spec, d) {
+            if seat::author_person_at(vc, v, law, spec, d).as_ref() != Some(m) || seat::key_evicted(c, law, spec, d) {
                 continue;
             }
         } else if !keys.entry(m.clone()).or_insert_with(|| seat::person_keys(c, law, spec, m)).contains(d) {

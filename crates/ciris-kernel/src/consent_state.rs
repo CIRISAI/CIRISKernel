@@ -236,10 +236,20 @@ pub enum Party<K> {
 
 /// The party of a row signed by `signer`, read AT `row` (inclusive): `Person(p)` where `rd.person(signer, row, true)`
 /// is `Some(p)`, else `Unresolved(signer)` (C1.8 a). The row is AUTHORED by `signer`, so the reading's `person` is
-/// [`crate::seat::author_person_at`] (M10.5, M10.6): a row the key's ended voice does not reach is `Unresolved`: a grant
-/// counts for no one and a revocation blocks (C1.8 c), and the same person's other key does not lift it.
+/// [`crate::seat::author_person_at`] (M10.5): a GRANT the key's ended voice does not reach is `Unresolved` and counts for no
+/// one. A revocation is read by [`revoker_party_of`] (M10.6').
 pub fn party_of<I, K: Clone>(rd: &dyn crate::consent::Reading<I, K>, signer: &K, row: &I) -> Party<K> {
     match rd.person(signer, row, true) {
+        Some(p) => Party::Person(p),
+        None => Party::Unresolved(signer.clone()),
+    }
+}
+
+/// The party of a consent REVOCATION signed by `signer` at `row` (M10.6'): `Person(p)` where `rd.revoker(signer, row)` is
+/// `Some(p)`, else `Unresolved(signer)`. A revocation an ended key's end does not reach still blocks as that person's, and
+/// only that person's later grant naming it lifts it; it is never more than a block ([`Reading::revoker`]).
+pub fn revoker_party_of<I, K: Clone>(rd: &dyn crate::consent::Reading<I, K>, signer: &K, row: &I) -> Party<K> {
+    match rd.revoker(signer, row) {
         Some(p) => Party::Person(p),
         None => Party::Unresolved(signer.clone()),
     }
