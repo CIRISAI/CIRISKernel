@@ -79,29 +79,32 @@ model's mutations):
     withdrawn_vouch_counts  a held withdrawal of a vouch is not read on the Commit path
     other_room_vouch        a vouch for another room counts on the Commit path
 
-M2, a room's MLS group and suite change (CC M1 follow-up, rulings M4 and M5; model only, no Rust twin yet). Read only in
-a room flagged by an `m2_room` row `{kind: "m2_room", room}` (every reading above is untouched elsewhere). Inputs only:
-a roster head row states `mls: {gen: int, suite: int, group: group_id(room, gen)}`, or no `mls` (no group); a Commit
-row states `group` (the derived id) and optionally `suite` (absent: a non-member reader supplied none); a `key_package`
-row may state `group` (the id). A higher gen is the successor group. S0 = 77, S1 = 0xF0A1 (a placeholder). `stands`
-adds, after the checks above:
-    (a)  a Commit stands only where its `group` equals its head version's `mls.group` (no group, or a head with no `mls`:
-         it does not stand); a suite stated must equal the head's (absent: the group alone decides)
+M2, a room's MLS group and suite change (CC rulings M4 to M6; model only, no Rust twin yet). Inputs only. A roster head
+version row states `mls: {gen: int, suite: int}` or has no `mls`; a Commit row states `mls: {gen, suite}` or none, and an
+optional `call` (an opaque string: the id of the call the host minted; absent is the room's chat group; NOT a name, it
+never makes a Commit wait); a `key_package` row may state `mls` and `call`. A higher gen is the successor group, so "a
+different group" is a different gen. S0 = 77, S1 = 0xF04D (61517). Read only where the Commit's head row states `mls` or
+the Commit does (the gate; old rows state neither, so every reading above is untouched). `stands` adds, after the checks
+above:
+    (a)  a Commit stands only where its `mls` (gen and suite) equals its head version's; no `mls` on the Commit or on the
+         head: it does not stand
     (b)  successor end: a held concluded roster head H2 with the Commit's head in its past and another gen: the Commit
          stands only if it is in H2's causal past (a reader not holding H2 reads it as before)
-    (c)  a head's gen is never lower than a gen in its own past (a group once left never returns)
-    (d)  a head states only S0 or S1; S0 where a head in its past states S1 is ill-formed (no going back); the same gen
-         as a head in its past requires the same suite (no suite change in place). An ill-formed head: no Commit on it
-    (11) two held heads from one fork point, neither in the other's past, of different gens: a Commit of either gen waits
-         for a held head that descends from both: ("wait", the least id of the two); never one picked
-    a Commit's prev and further are Commits of its own group; a KeyPackage it cites that states a group is of it;
-    key_package_spent_by counts only Commits of the KeyPackage's group (a KeyPackage stating none matches any).
+    (c)  a version's gen is never lower than a gen in its own past
+    (d)  a version states only S0 or S1; S0 where a version in its past states S1 is refused (no going back); the same
+         gen as a version in its past requires the same suite (no suite change in place). An ill-formed head: no Commit on it
+    (11) two held versions from one fork point, neither in the other's past, of different gens: a Commit of either gen
+         waits for a held version that descends from both: ("wait", the least id of the two); never one picked
+    prev and further Commits must state the same gen and the same `call` (absent equals absent); a KeyPackage stating
+    `mls` is of a Commit only with an equal `mls` and the same `call` (none stated: matches any); key_package_spent_by
+    counts only those Commits.
     welcome_counts  `{kind: "welcome", signer, sub, cites: commit id}` counts only where the cited Commit stands (its
                   waits propagate), the Welcome's signer is the Commit's signer, and `sub` is seated at the head the
                   Commit names (seat.members_at_row of the Commit row).
 Planted breaks (MUT), each must change a case of check_commit.py Part 6:
-    group_unread  suite_unread  suite_required  end_by_own_past_only  cross_group_prev  group_reused
-    concurrent_successor_picks  suite_back  suite_in_place  welcome_any_signer  welcome_joiner_unseated
+    commit_mls_unread (the whole equality of (a))  group_unread (gen only)  suite_unread (suite only)
+    end_by_own_past_only  cross_group_prev (the call comparison)  group_reused  concurrent_successor_picks  suite_back
+    suite_in_place  welcome_any_signer  welcome_joiner_unseated  key_package_mls_unread
 """
 import os
 import sys
@@ -114,12 +117,7 @@ import seat as ST  # noqa: E402
 import withdraws as WD  # noqa: E402
 
 MUT = set()
-S0, S1 = 77, 0xF0A1        # M2: the present suite and its one successor (Edge's private-use id, a placeholder)
-
-
-def group_id(room, gen):
-    """The derived group id the caller presents (opaque): ("gid", room, gen)."""
-    return ("gid", room, gen)
+S0, S1 = 77, 0xF04D        # M2: the present suite and its one successor (61517); no other suite is allowed
 
 
 def vouch(id, device, member, room, vf, vu, names=()):
@@ -285,27 +283,23 @@ class _Stands:
         return self.memo[i]
 
     def _m2(self, i, r):
-        """M2 (a room's MLS group and suite change), read only in a room flagged by a `m2_room` row. A roster head row
-        carries `mls: {gen, suite, group}` or no `mls` (no group); a Commit row `group` (the derived id) and an optional
-        `suite`. True, False or ("wait", id)."""
+        """M2 (a room's MLS group and suite change). Read where the Commit's head row states `mls` or the Commit does
+        (an old row states neither: untouched). True, False or ("wait", id)."""
         S = self.S
-        if not any(x["kind"] == "m2_room" and x.get("room") == self.room for x in S.Cs):
+        hr = next((S.by[x] for x in r["head"] if "mls" in S.by[x]), S.by[r["head"][0]])
+        if "mls" not in hr and "mls" not in r:
             return True
-        hr = next((S.by[x] for x in r["head"] if "mls" in S.by[x]), None)
-        if hr is None:
+        if "mls" not in hr or "mls" not in r:
             return False
-        mv, g, h = hr["mls"], r.get("group"), hr["id"]
-        heads = [x for x in S.Cs if "mls" in x]
+        mv, cv, h = hr["mls"], r["mls"], hr["id"]
+        heads = [x for x in S.Cs if "mls" in x and x["kind"] not in ("commit", "key_package")]
         past = lambda a, b: a in S.anc[b]
-        if "group_unread" not in MUT and (g is None or g != mv["group"]):
-            return False
-        sv = r.get("suite")
-        if sv is None:
-            if "suite_required" in MUT:
+        if "commit_mls_unread" not in MUT:
+            if "group_unread" not in MUT and cv["gen"] != mv["gen"]:
                 return False
-        elif "suite_unread" not in MUT and sv != mv["suite"]:
-            return False
-        # a head that is ill-formed: no Commit on it stands (c, d)
+            if "suite_unread" not in MUT and cv["suite"] != mv["suite"]:
+                return False
+        # a version that is ill-formed: no Commit on it stands (c, d)
         st = mv["suite"]
         if st not in (S0, S1):
             return False
@@ -317,10 +311,14 @@ class _Stands:
                 return False
             if "suite_in_place" not in MUT and pv["gen"] == mv["gen"] and pv["suite"] != st:
                 return False
-        # prev and further are Commits of its own group; a KeyPackage cited that states a group is of it
-        if "cross_group_prev" not in MUT and any(S.by[n].get("group") != g for n in _names(r)):
-            return False
-        if "group_unread" not in MUT and any(S.by[k].get("group") not in (None, g) for k in r.get("cites") or ()):
+        # prev and further are Commits of its own group: the same gen and the same call (absent equals absent)
+        for n in _names(r):
+            nr = S.by[n]
+            if "mls" not in nr or nr["mls"]["gen"] != cv["gen"]:
+                return False
+            if "cross_group_prev" not in MUT and nr.get("call") != r.get("call"):
+                return False
+        if not all(_kp_matches(S.by[k], r) for k in r.get("cites") or ()):
             return False
         # two concurrent successors (gens differ, neither in the other's past, one fork point): a Commit of either waits
         for a in heads:
@@ -346,6 +344,11 @@ class _Stands:
                 elif not past(i, h2["id"]):
                     return False
         return True
+
+
+def _kp_matches(kp, r):
+    """A KeyPackage stating `mls` is of the Commit only where the Commit's `mls` is equal and its `call` the same."""
+    return "mls" not in kp or "key_package_mls_unread" in MUT or (kp["mls"] == r.get("mls") and kp.get("call") == r.get("call"))
 
 
 def branch_standing(S, room, commit):
@@ -401,8 +404,7 @@ def key_package_spent_by(S, room, commits, package):
         r = S.by[i]
         if r["kind"] != "commit" or package not in (r.get("cites") or ()):
             continue
-        kg = S.by[package].get("group") if package in S.by else None
-        if kg is not None and r.get("group") != kg and "group_unread" not in MUT:
+        if package in S.by and not _kp_matches(S.by[package], r):
             continue
         if "spent_by_held" in MUT or st.stands(i) is True:
             out.append(i)

@@ -17,11 +17,11 @@ Part 1  commit_head: One, Fork, Empty, Waits only where none stands (a waiting C
 Part 2  branch_standing.   Part 3  commit_delta.   Part 4  key_package_spent_by (consume-once).
         A Commit names no vouch (CC 5.1): its tree's vouches are the held rows, not those in its past (STANDING).
 Part 5  planted breaks (mls.MUT), each of which must change a case's answer; the seven of the TLA model among them.
-Part 6  the group and suite change (M2, mls.py; model only, not in the crate fixture): a Commit stands on the group and
-        suite its head row states, a successor group ends the Commits not in its past, a group once left never returns,
-        no going back to the present suite, no suite change in place, two concurrent successors wait; plants group_unread,
-        suite_unread, end_by_own_past_only, cross_group_prev, group_reused, concurrent_successor_picks, suite_back,
-        suite_in_place, suite_required, welcome_any_signer, welcome_joiner_unseated (M2.1 to M2.14, the suite cases and
+Part 6  the group and suite change (M2, mls.py; model only, not in the crate fixture): a Commit stands on the mls {gen, suite}
+        its head version states, a successor group ends the Commits not in its past, a group once left never returns,
+        no going back to the present suite, no suite change in place, two concurrent successors wait; plants commit_mls_unread,
+        group_unread, suite_unread, key_package_mls_unread, end_by_own_past_only, cross_group_prev, group_reused, concurrent_successor_picks, suite_back,
+        suite_in_place, welcome_any_signer, welcome_joiner_unseated (M2.1 to M2.14, the suite cases and
         mls.welcome_counts).
 
     python3 -I check_commit.py      exit 1 on any difference
@@ -189,41 +189,42 @@ SPENT = [
 
 
 # ---- Part 6: the group and suite change (M2) -- not in fixture() ----------------------------------------------------
-def gid(gen):
-    return M.group_id("f", gen)
-
-
 def mv(gen, suite):
-    return {"gen": gen, "suite": suite, "group": gid(gen)}
+    return {"gen": gen, "suite": suite}
 
 
 def rh(id, names, gen, suite, at=6):
-    """A roster head row of the room carrying its version `mls: {gen, suite, group}`."""
+    """A roster head version row of the room carrying `mls: {gen, suite}`."""
     return CK.row(id, "roster_head", "a", tuple(names), head=("addp",), asserted_at=at, mls=mv(gen, suite))
 
 
-def mc(id, names, gen, suite, head=("addp",), **kw):
-    """A Commit stating its derived `group` and `suite`."""
-    return dict(commit(id, names, head=head, leaves=kw.pop("leaves", ("d1",)), **kw), group=gid(gen), suite=suite)
+def mc(id, names, gen, suite, head=("addp",), call=None, **kw):
+    """A Commit stating `mls: {gen, suite}` and, for a call, `call` (an opaque string)."""
+    r = dict(commit(id, names, head=head, leaves=kw.pop("leaves", ("d1",)), **kw), mls=mv(gen, suite))
+    if call is not None:
+        r["call"] = call
+    return r
 
 
 def without(row, key):
     return {k: v for k, v in row.items() if k != key}
 
 
-def kpg(id, gen):
-    return dict(kp(id), group=gid(gen))
+def kpg(id, gen, suite, call=None):
+    r = dict(kp(id), mls=mv(gen, suite))
+    if call is not None:
+        r["call"] = call
+    return r
 
 
 S0, S1 = M.S0, M.S1
-M2ROOM = CK.row("m2", "m2_room", "a", (), room="f")                  # the room is read by M2
 H1 = dict(MC.ADDP, mls=mv(1, S0))                                     # the room's first roster head: its seat row
-H1_NOGROUP = MC.ADDP                                                  # a head stating no group (no `mls`)
-W2 = [H1 if x["id"] == "addp" else x for x in W] + KP + [kpg("kg1", 1), kpg("kg2", 2), M2ROOM]
+H1_NOMLS = MC.ADDP                                                    # a head version stating no `mls`
+W2 = [H1 if x["id"] == "addp" else x for x in W] + KP + [kpg("kg1", 1, S0), kpg("kg2", 2, S1)]
 H2 = rh("h2", ("addp",), 2, S1)
 H2A, H2B = rh("h2a", ("addp",), 2, S1), rh("h2b", ("addp",), 3, S1)
-G1C = mc("g1", NV, 1, S0)                                             # a G1 Commit on H1
-H2P = rh("h2", ("addp", "g1"), 2, S1)                                 # H2 naming the G1 Commit: it is in H2's past
+G1C = mc("g1", NV, 1, S0)                                             # a gen 1 Commit on H1
+H2P = rh("h2", ("addp", "g1"), 2, S1)                                 # H2 naming the gen 1 Commit: it is in H2's past
 WEL = lambda id, signer, sub, c: CK.row(id, "welcome", signer, (c,), sub=sub, cites=c)
 
 
@@ -234,12 +235,10 @@ def w2(*xs, base=None):
 NV2 = NV + ("h2",)
 M2 = [
     ("M2.1 a Commit of the head's group and suite stands", w2(G1C), "g1", True),
-    ("M2.2 a Commit of another group than its head states does not stand", w2(mc("g1", NV, 2, S0)), "g1", False),
-    ("M2.2b a Commit stating no group does not stand", w2(without(G1C, "group")), "g1", False),
+    ("M2.2 a Commit of another gen than its head states does not stand", w2(mc("g1", NV, 2, S0)), "g1", False),
+    ("M2.2b a Commit stating no mls does not stand", w2(without(G1C, "mls")), "g1", False),
     ("M2.3 a Commit of another suite than its head states does not stand", w2(mc("g1", NV, 1, S1)), "g1", False),
-    ("M2.3b the same with no suite supplied stands: the group alone decides", w2(without(mc("g1", NV, 1, S1), "suite")), "g1",
-     True),
-    ("M2.4 a head stating no group: no Commit on it stands", w2(G1C, base=[H1_NOGROUP if x["id"] == "addp" else x
+    ("M2.4 a head version stating no mls: no Commit on it stands", w2(G1C, base=[H1_NOMLS if x["id"] == "addp" else x
                                                                          for x in W2]), "g1", False),
     ("M2.5 a G1 Commit in the successor head's past stands", w2(G1C, H2P), "g1", True),
     ("M2.6 a G1 Commit concurrent with the successor head, for a reader holding it, does not stand", w2(G1C, H2), "g1",
@@ -247,7 +246,13 @@ M2 = [
     ("M2.6b the same world without the successor head held: it stands", w2(G1C), "g1", True),
     ("M2.7 a G1 Commit that has the successor head in its past does not stand", w2(mc("g1", NV2, 1, S0), H2), "g1", False),
     ("M2.8a a G2 Commit on the successor head, no prev, stands", w2(mc("g2", NV2, 2, S1, head=("h2",)), H2), "g2", True),
-    ("M2.8b a G2 Commit extending a G1 Commit does not stand", w2(G1C, H2P, mc("g2", NV2 + ("g1",), 2, S1, head=("h2",),
+    ("M2.8b a call Commit whose prev is a chat Commit of the same gen does not stand",
+     w2(mc("g2", NV2, 2, S1, head=("h2",)), H2, mc("g3", NV2 + ("g2",), 2, S1, head=("h2",), prev="g2", call="k1")), "g3",
+     False),
+    ("M2.8e a call Commit whose prev is a Commit of the same call stands",
+     w2(mc("g2", NV2, 2, S1, head=("h2",), call="k1"), H2, mc("g3", NV2 + ("g2",), 2, S1, head=("h2",), prev="g2",
+                                                              call="k1")), "g3", True),
+    ("M2.8d a gen 2 Commit extending a gen 1 Commit does not stand", w2(G1C, H2P, mc("g2", NV2 + ("g1",), 2, S1, head=("h2",),
                                                                               prev="g1")), "g2", False),
     ("M2.9 a G2 Commit citing a G1 KeyPackage does not stand", w2(H2, mc("g2", NV2, 2, S1, head=("h2",),
                                                                         cites=("kg1",))), "g2", False),
@@ -333,7 +338,7 @@ def m2_problems():
     return out
 
 
-M2_PLANTS = ["group_unread", "suite_unread", "suite_required", "welcome_any_signer", "welcome_joiner_unseated", "end_by_own_past_only", "cross_group_prev", "group_reused",
+M2_PLANTS = ["group_unread", "suite_unread", "commit_mls_unread", "key_package_mls_unread", "welcome_any_signer", "welcome_joiner_unseated", "end_by_own_past_only", "cross_group_prev", "group_reused",
              "concurrent_successor_picks", "suite_back", "suite_in_place"]
 
 
