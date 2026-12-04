@@ -7,8 +7,8 @@ mod common;
 use ciris_kernel::key_end::{conclude_rule, greatest_end, record_in_force, revocation_in_force, well_formed, EndRule};
 use ciris_kernel::layers::{conclude, kept};
 use ciris_kernel::seat::{
-    live_binding, live_binding_at, live_holders, live_roster, members_at_row, one_owner, owner_at_rows, owner_confers, Obj,
-    OwnerSplit, Root, Seats,
+    live_binding, live_binding_at, live_holders, live_roster, members_at_row, one_owner, owner_at_rows, owner_confers,
+    Obj, OwnerSplit, Root, Seats,
 };
 use common::*;
 use std::collections::BTreeMap;
