@@ -3,7 +3,8 @@
 
 mod common;
 use ciris_kernel::consent_state::{
-    consent_read, consent_read_why, joint, NotGranted, scope_covers, stance_fold, stance_fold_with_basis, Basis, Stance, Word,
+    consent_read, consent_read_why, joint, scope_covers, stance_fold, stance_fold_with_basis, Basis, NotGranted,
+    Stance, Word,
 };
 use ciris_kernel::graph::Graph;
 use ciris_kernel::layers::Concluded;

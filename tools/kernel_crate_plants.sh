@@ -1444,7 +1444,7 @@ plant "consent_state: the target's end is unread" src/consent_state.rs '    if t
 plant "a stance's basis lists every counting grant, not the frontier" src/consent_state.rs 'let mut front = c.g.frontier(&counting);' 'let mut front = counting.clone();'
 plant "a stance's basis lists every revocation, not the frontier" src/consent_state.rs 'let mut front = c.g.frontier(&revs);' 'let mut front = revs.clone();'
 plant "a granted basis row loses its own scope" src/consent_state.rs 'Basis { row, scope: scope(c.g.row(row)) }' 'Basis { row, scope: BTreeSet::new() }'
-plant "the joint consent: a party's revocation does not block (C1.1)" src/consent_state.rs '    if folds.iter().any(|(_, s, _)| *s == Stance::Revoked) {' '    if false {'
+plant "the joint consent: a party's revocation does not block (C1.1)" src/consent_state.rs '    if folds.iter().any(|(_, s, _)| matches!(s, Stance::Revoked)) {' '    if false {'
 plant "the joint consent: a grant of any scope counts (C1.3)" src/consent_state.rs '.filter(|b| b.scope.iter().any(|t| scope_covers(t.as_ref(), want)))' '.filter(|_b| true)'
 plant "the consent scope: the replication-class rule is read (C1.3)" src/consent_state.rs '    crate::seat::covers(have, want)' '    crate::consent::covers_class(&[have], want)'
 plant "the consent read: an unresolved revoke does not block (C1.8c)" src/consent_state.rs '            if matches!(p, Party::Unresolved(_)) {' '            if false {'

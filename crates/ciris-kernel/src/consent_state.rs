@@ -342,15 +342,12 @@ fn classify<T: AsRef<str>>(
     want: &str,
     expired: impl Fn(usize) -> bool,
 ) -> Result<Vec<usize>, NotGranted> {
-    if folds.iter().any(|(_, s, _)| *s == Stance::Ended) {
+    if folds.iter().any(|(_, s, _)| matches!(s, Stance::Ended)) {
         return Err(NotGranted::Ended);
     }
-    let revoked: BTreeSet<usize> = folds
-        .iter()
-        .filter(|(_, s, _)| *s == Stance::Revoked)
-        .flat_map(|(_, _, b)| b.iter().map(|b| b.row))
-        .collect();
-    if folds.iter().any(|(_, s, _)| *s == Stance::Revoked) {
+    let revoked: BTreeSet<usize> =
+        folds.iter().filter(|(_, s, _)| matches!(s, Stance::Revoked)).flat_map(|(_, _, b)| b.iter().map(|b| b.row)).collect();
+    if folds.iter().any(|(_, s, _)| matches!(s, Stance::Revoked)) {
         return Err(NotGranted::Revoked(revoked.into_iter().collect()));
     }
     // only person folds grant (an unresolved key that lifted its own block grants nothing and is no evidence)
