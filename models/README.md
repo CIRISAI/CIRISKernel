@@ -85,7 +85,7 @@ the parent's verbatim.
 M2 (a room's MLS group and suite change, CC M1 follow-up): modelled in `causal_kernel/mls.py` and
 `causal_kernel/check_commit.py` Part 6; not in the crate. The general suite check (a head's suite in
 `suites_in_force`) depends on the suites cut and lands with it; for the one composite-leaf move the check is the
-constant pair S0 to S1 with no going back.
+constant pair S0 to S1 with no going back (rulings M4, M5: the head version `mls: {gen, suite, group}`, a Commit's derived `group` and optional `suite`, `welcome_counts`).
 
 ## Not carried
 
