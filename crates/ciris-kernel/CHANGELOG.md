@@ -1,5 +1,9 @@
 # Changelog — ciris-kernel
 
+## [0.6.18] (unreleased)
+
+- **Added: `seat::owner_at_rows`, `seat::one_owner`, `OwnerSplit`** (Constitution T1, 2026-12-04; CC 2.4.1.1 rule 5, CC 3.1.8.1). A trace counts for the owner its binding names, read in the trace's own causal past, never by instant; the traces a capacity row counts must all name one owner (`Two` refuses a count spanning an owner change). Reference: `seat.owner_at_rows`, `seat.one_owner`; cases O9 in `check_owner_lane.py`.
+
 ## [0.6.17]
 
 Pins Constitution `v1.0-rc23-pre12` (8bf8e0d, family_model sha256 cc147cd2, 193 families), unchanged from 0.6.16. Does NOT read the charter `suites` member.

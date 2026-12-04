@@ -5989,6 +5989,75 @@ pub fn live_binding<R: SeatRow + crate::key_end::KeyEndRow, S: CutSpec<R>>(
     binding_of(c, law, spec, node, None, &|_, _| true).filter(|x| !x.1.is_empty())
 }
 
+/// The owner-binding of `node` read at each of the rows `rows` (graph indices), each in that row's OWN causal past
+/// (Constitution T1, 2026-12-04; CC 2.4.1.1 rule 5: a trace counts for the owner its binding names, read in the
+/// trace's own causal past): for each row, [`live_binding`] over the concluded rows in the row's past, the row itself
+/// included. A row not concluded in `c` gives `None`. The reading is by causal past, never by instant: no two keys'
+/// instants are compared, and a withdrawal or re-binding held in `c` but not in a row's past changes nothing for that
+/// row. Cost: one masked [`Concluded`] over a clone of the graph per row, then the one reading. The reference is
+/// `seat.owner_at_rows`.
+pub fn owner_at_rows<R: SeatRow + crate::key_end::KeyEndRow, S: CutSpec<R>>(
+    c: &Concluded<'_, R>,
+    law: &SeatLaw,
+    spec: &S,
+    node: &R::Key,
+    rows: &[usize],
+) -> Vec<Option<(R::Key, BTreeSet<R::Id>)>> {
+    rows.iter()
+        .map(|&i| {
+            if i >= c.g.len() || !c.concluded(i) {
+                return None;
+            }
+            let mut mask = alloc::vec![false; c.g.len()];
+            for q in c.g.ancestors(i).iter() {
+                mask[q] = c.concluded(q);
+            }
+            mask[i] = true;
+            let at = Concluded::with(c.g.clone(), Some(mask));
+            live_binding(&at, law, spec, node)
+        })
+        .collect()
+}
+
+/// Why [`one_owner`] names no one owner (Constitution T1; CC 3.1.8.1: a count's traces must all name one owner).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum OwnerSplit<K> {
+    /// No rows were given.
+    NoRows,
+    /// The first row (in the order given; its graph index) whose own causal past reads no owner. A row with no owner
+    /// is named before any split of owners.
+    NoOwner(usize),
+    /// The first two distinct owners met, in the order of the rows given: a count spanning an owner change.
+    Two(K, K),
+}
+
+/// The ONE owner every row of `rows` names for `node`, each read in its own causal past ([`owner_at_rows`]; Constitution
+/// T1; CC 2.4.1.1 rule 5; CC 3.1.8.1: a people count spanning an owner change is refused). `Err(NoRows)` for no rows;
+/// `Err(NoOwner(i))` for the first row whose past reads no owner; `Err(Two(a, b))` for the first two distinct owners
+/// met; otherwise the one owner. By causal past, never by instant. Cost as [`owner_at_rows`]. The reference is
+/// `seat.one_owner`.
+pub fn one_owner<R: SeatRow + crate::key_end::KeyEndRow, S: CutSpec<R>>(
+    c: &Concluded<'_, R>,
+    law: &SeatLaw,
+    spec: &S,
+    node: &R::Key,
+    rows: &[usize],
+) -> Result<R::Key, OwnerSplit<R::Key>> {
+    let got = owner_at_rows(c, law, spec, node, rows);
+    if let Some(k) = got.iter().position(|x| x.is_none()) {
+        return Err(OwnerSplit::NoOwner(rows[k]));
+    }
+    let mut one: Option<R::Key> = None;
+    for (o, _) in got.into_iter().flatten() {
+        match &one {
+            None => one = Some(o),
+            Some(a) if *a != o => return Err(OwnerSplit::Two(a.clone(), o)),
+            Some(_) => {}
+        }
+    }
+    one.ok_or(OwnerSplit::NoRows)
+}
+
 /// [`live_binding`] at the instant `t` a row states: only binding rows whose offer covers `t` ([`crate::covers_at`]).
 /// The owner is read as [`live_owner`] reads it, its revocation read AT `t` ([`crate::key_end::revoked_at`]: a key
 /// whose `revoked_after` is after `t` is still live at `t`); no row covering `t` is `None`.
