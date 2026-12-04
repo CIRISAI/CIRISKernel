@@ -7,7 +7,8 @@ mod common;
 use ciris_kernel::key_end::{conclude_rule, greatest_end, record_in_force, revocation_in_force, well_formed, EndRule};
 use ciris_kernel::layers::{conclude, kept};
 use ciris_kernel::seat::{
-    live_binding, live_binding_at, live_holders, live_roster, members_at_row, owner_confers, Obj, Root, Seats,
+    live_binding, live_binding_at, live_holders, live_roster, members_at_row, one_owner, owner_at_rows, owner_confers,
+    Obj, OwnerSplit, Root, Seats,
 };
 use common::*;
 use std::collections::BTreeMap;
@@ -135,6 +136,64 @@ fn members_at_a_rows_own_head() {
         }
     }
     report("members at a row's own head (check_owner_lane.py)", cases, bad);
+    assert_eq!(bad, 0);
+}
+
+#[test]
+fn the_owner_at_a_rows_own_causal_past() {
+    let fx = fixture("owner_lane.json");
+    let law = law_of(fx.at("law"));
+    let (mut cases, mut bad) = (0usize, 0usize);
+    for reversed in [false, true] {
+        for case in fx.at("owner_at_rows").arr() {
+            let mut rows = rows_with_refs(case.at("rows").arr(), &refs_of(case));
+            if reversed {
+                rows.reverse();
+            }
+            let c = conclude(kept(&rows, |_| true), |_| true, None);
+            let node = case.at("node").s().to_string();
+            // a row not held reads none: an index past the graph
+            let idx: Vec<usize> = case.at("at").strs().iter().map(|id| c.g.idx(id).unwrap_or(usize::MAX)).collect();
+            let got = owner_at_rows(&c, &law, &DictCut, &node, &idx);
+            let want = case.at("want").arr();
+            let ok = got.len() == want.len()
+                && got.iter().zip(want).all(|(g, w)| match (g, w.is_null()) {
+                    (None, true) => true,
+                    (Some((o, b)), false) => w.at("owner").s() == o.as_str() && w.at("bindings").str_set() == *b,
+                    _ => false,
+                });
+            cases += 1;
+            if !ok {
+                bad += 1;
+                eprintln!("  {} (reversed {reversed}): got {got:?}", case.at("name").s());
+            }
+        }
+        for case in fx.at("one_owner").arr() {
+            let mut rows = rows_with_refs(case.at("rows").arr(), &refs_of(case));
+            if reversed {
+                rows.reverse();
+            }
+            let c = conclude(kept(&rows, |_| true), |_| true, None);
+            let node = case.at("node").s().to_string();
+            let ids = case.at("at").strs();
+            let idx: Vec<usize> = ids.iter().map(|id| c.g.idx(id).unwrap()).collect();
+            let got = one_owner(&c, &law, &DictCut, &node, &idx);
+            let w = case.at("want").strs();
+            let ok = match (&got, w[0].as_str()) {
+                (Ok(o), "ok") => *o == w[1],
+                (Err(OwnerSplit::NoRows), "no_rows") => true,
+                (Err(OwnerSplit::NoOwner(i)), "no_owner") => c.g.idx(&w[1]) == Some(*i),
+                (Err(OwnerSplit::Two(a, b)), "two") => *a == w[1] && *b == w[2],
+                _ => false,
+            };
+            cases += 1;
+            if !ok {
+                bad += 1;
+                eprintln!("  {} (reversed {reversed}): got {got:?}, want {w:?}", case.at("name").s());
+            }
+        }
+    }
+    report("an owner read at a row's own causal past (check_owner_lane.py)", cases, bad);
     assert_eq!(bad, 0);
 }
 

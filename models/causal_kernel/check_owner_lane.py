@@ -12,6 +12,7 @@ P14).
     O4  a conferral naming no `under` stands on any live standing of its signer that authorises it (CC 2.4.1.1
         "Another standing", ruled Q21; CONFERRAL_END E7).
     O5  live_holders: Seats.holders less the keys that revoked themselves.
+    O9  owner_at_rows, one_owner: the owner read in each trace's own causal past (T1; CC 2.4.1.1 rule 5; CC 3.1.8.1).
     O6  a key record's life: record_in_force, revocation_in_force, greatest_end (CC 2.4.1.1 "A key's own end").
 
 Every case is read over rows concluded by the accept-all rule (the seats read what the rows say; the door is not under
@@ -185,6 +186,35 @@ AR = [
      "operator", "n1", "n1", []),
     ("and the other's root still does", [NB, NB2, AU, ST.withdraw("w", "o1", "nb1", ("nb1",))], "operator", "n1", "n9", ["x"]),
 ]
+# O9: the owner at a row's own causal past (Constitution T1; CC 2.4.1.1 rule 5; CC 3.1.8.1). Agent K; W1 binds it (b1);
+# trace t1 names b1 as its head; W1 withdraws (w1); t2 names the withdrawal and no head (no live binding, so none to
+# name); W2 binds K (b2, W2's own cosignature its acceptance) with the withdrawal in its past; t3 and t3b name b2.
+W1B = bind("b1", "K", "W1")
+W1W = ST.withdraw("w1", "W1", "b1", ("b1",))
+W2B = ST.offer("b2", "K", "W2", "owner", "K", "self", ("w1",), cosigners=("W2",))
+def trace(i, names, head): return CK.row(i, "trace:complete", "K", names, head=head)
+T1, T2, T3, T3B = trace("t1", ("b1",), ("b1",)), trace("t2", ("w1",), ()), trace("t3", ("b2",), ("b2",)), trace("t3b", ("b2",), ("b2",))
+CHG = [W1B, T1, W1W, T2, W2B, T3, T3B]
+B1, B2 = {"owner": "W1", "bindings": ["b1"]}, {"owner": "W2", "bindings": ["b2"]}
+# (name, rows, at_rows, expect per row)
+OW = [
+    ("each trace reads the owner its own past names", CHG, ["t1", "t2", "t3"], [B1, None, B2]),
+    ("a row not held reads none", CHG, ["t1", "zz"], [B1, None]),
+    ("the binding row itself reads its own binding", CHG, ["b1", "w1", "b2"], [B1, None, B2]),
+]
+# (name, rows, ids, expect): ("ok", o) | ("no_rows",) | ("no_owner", id) | ("two", a, b)
+OO = [
+    ("one trace under W1", CHG, ["t1"], ("ok", "W1")),
+    ("a trace before and one after the change: two owners", CHG, ["t1", "t3"], ("two", "W1", "W2")),
+    ("in the other order", CHG, ["t3", "t1"], ("two", "W2", "W1")),
+    ("a trace reading no owner", CHG, ["t2"], ("no_owner", "t2")),
+    ("no traces", CHG, [], ("no_rows",)),
+    ("two traces under W2", CHG, ["t3", "t3b"], ("ok", "W2")),
+    ("a row with no owner is named before the split", CHG, ["t1", "t3", "t2"], ("no_owner", "t2")),
+    ("two traces under W1, the withdrawal held but in neither past", [W1B, trace("u1", ("b1",), ("b1",)),
+                                                                       trace("u2", ("b1",), ("b1",)), W1W],
+     ["u1", "u2"], ("ok", "W1")),
+]
 # O6: key record life: (name, rows, checks): ("rec", id, now, bool) | ("rv", id, bool) | ("end", key, value)
 PA, R2 = KE.rec("pA", "A", 0, 10), KE.rec("r2", "A", 5, 14, names=("pA",))
 VR = KE.revoke("v", "A", 12)
@@ -198,6 +228,14 @@ KL = [
     ("the greatest end of a key's records", [PA, R2], [("end", "A", 14), ("end", "B", None)]),
     ("a record stating no end leaves no greatest end", [KE.rec("pU", "U", 0, None, typ="pseudonym")], [("end", "U", None)]),
 ]
+
+
+def ans_ow():
+    return [ST.owner_at_rows(conclude(rows), "K", ids) for _, rows, ids, _ in OW]
+
+
+def ans_oo():
+    return [ST.one_owner(conclude(rows), "K", ids) for _, rows, ids, _ in OO]
 
 
 def kstate(rows):
@@ -278,20 +316,25 @@ def problems():
         if g != w: out.append("O7 %s: got %r, want %r" % (n, g, w))
     for (n, *_, w), g in zip(AR, ans_ar()):
         if g != w: out.append("O8 %s: got %r, want %r" % (n, g, w))
+    for (n, *_, w), g in zip(OW, ans_ow()):
+        if g != w: out.append("O9 %s: got %r, want %r" % (n, g, w))
+    for (n, *_, w), g in zip(OO, ans_oo()):
+        if g != w: out.append("O9 %s: got %r, want %r" % (n, g, w))
     for g, w in zip(ans_kl(), want_kl()):
         if g != w: out.append("O6: got %r, want %r" % (g, w))
     return out
 
 
 def everything():
-    return (ans_ob(), ans_oc(), ans_ma(), ans_au(), ans_lh(), ans_lr(), ans_ar(), ans_kl())
+    return (ans_ob(), ans_oc(), ans_ma(), ans_au(), ans_lh(), ans_lr(), ans_ar(), ans_kl(), ans_ow(), ans_oo())
 
 
 PLANTS = [(ST, "binding_picks_least"), (ST, "owner_confers_exact"), (ST, "owner_confers_reversed"),
           (ST, "owner_confers_self"), (ST, "members_at_row_self"), (ST, "members_at_row_member_only"),
           (ST, "members_at_row_nodes_anywhere"), (ST, "authored_unread"), (ST, "authored_one_standing"),
           (ST, "live_holders_unread"), (ST, "revoked_after_unread"), (ST, "live_roster_unread"),
-          (ST, "members_at_row_revoked_unread"), (ST, "authored_root_least"), (KE, "record_revocation_unread"), (KE, "greatest_end_least")]
+          (ST, "members_at_row_revoked_unread"), (ST, "authored_root_least"), (KE, "record_revocation_unread"), (KE, "greatest_end_least"),
+          (ST, "owner_read_at_head"), (ST, "owner_split_unseen")]
 
 
 def main():
@@ -307,7 +350,7 @@ def main():
             mod.MUT.discard(name)
         print("%-30s %s" % (name, "caught" if caught else "NOT CAUGHT"))
         missed += not caught
-    n = len(OB) + len(OC) + len(MA) + len(AU4) + len(LH) + len(LR) + len(AR) + len(want_kl())
+    n = len(OB) + len(OC) + len(MA) + len(AU4) + len(LH) + len(LR) + len(AR) + len(want_kl()) + len(OW) + len(OO)
     print("check_owner_lane: %d cases, %d disagreements, %d plants not caught" % (n, len(bad), missed))
     return 1 if bad or missed else 0
 
@@ -320,7 +363,7 @@ def fixture(with_refs, key_end_enc):
         enc = with_refs(rows, refs)
         return enc, refs
     out = {"binding": [], "confers": [], "members_at_row": [], "authored": [], "live_holders": [], "key_life": [],
-           "live_roster": [], "rooted": []}
+           "live_roster": [], "rooted": [], "owner_at_rows": [], "one_owner": []}
     for (name, rows, node, t, want) in OB:
         r, refs = rows_of(rows)
         out["binding"].append({"name": name, "rows": r, "refs": refs, "node": node, "t": t, "want": want})
@@ -343,6 +386,12 @@ def fixture(with_refs, key_end_enc):
     for (name, rows, sc, o, root, want) in AR:
         r, refs = rows_of(rows)
         out["rooted"].append({"name": name, "rows": r, "refs": refs, "scope": sc, "obj": o, "root": root, "want": want})
+    for (name, rows, ids, want) in OW:
+        r, refs = rows_of(rows)
+        out["owner_at_rows"].append({"name": name, "rows": r, "refs": refs, "node": "K", "at": ids, "want": want})
+    for (name, rows, ids, want) in OO:
+        r, refs = rows_of(rows)
+        out["one_owner"].append({"name": name, "rows": r, "refs": refs, "node": "K", "at": ids, "want": list(want)})
     for (name, rows, checks) in KL:
         r, refs = rows_of(rows)
         out["key_life"].append({"name": name, "rows": r, "refs": refs, "checks": [list(c) for c in checks]})

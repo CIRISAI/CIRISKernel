@@ -4766,6 +4766,36 @@ def live_binding(S, node, t=None):
     return {"owner": o, "bindings": ids}
 
 
+def owner_at_rows(S, node, at_rows):
+    """The owner-binding of `node` read at each row of `at_rows` (ids), each in that row's OWN causal past (Constitution
+    T1, 2026-12-04; CC 2.4.1.1 rule 5): live_binding over the concluded rows in the row's past, the row itself included.
+    A row not held or not concluded gives None. By causal past, never by instant. MUTATION owner_read_at_head: every
+    row reads the owner over the whole set."""
+    out = []
+    for rid in at_rows:
+        if rid not in S.by or not S.C.get(rid):
+            out.append(None); continue
+        if "owner_read_at_head" in MUT:
+            out.append(live_binding(S, node)); continue
+        keep = {q["id"] for q in S.Cs if q["id"] in S.anc[rid]} | {rid}
+        out.append(live_binding(CK.concluded(S.rows, lambda r, P, past: r["id"] in keep), node))
+    return out
+
+
+def one_owner(S, node, rows):
+    """The one owner every row of `rows` names for `node`, each read in its own causal past (T1; CC 3.1.8.1): ("ok", o),
+    ("no_rows",), ("no_owner", id) the first row reading no owner (before any split), ("two", a, b) the first two
+    distinct owners met. MUTATION owner_split_unseen: the first owner is the answer whatever the others read."""
+    if not rows: return ("no_rows",)
+    got = owner_at_rows(S, node, rows)
+    for rid, g in zip(rows, got):
+        if g is None: return ("no_owner", rid)
+    one = got[0]["owner"]
+    for g in got:
+        if g["owner"] != one and "owner_split_unseen" not in MUT: return ("two", one, g["owner"])
+    return ("ok", one)
+
+
 def owner_confers(S, node, caller, scope, t=None):
     """Whether the live owner of `node` has conferred `scope` on `caller` (CC 2.6.1.9: a scoped delegation seats only
     with that statement: the owner's offer and the delegate's own acceptance, both read by Seats): {"owner", "offers"}

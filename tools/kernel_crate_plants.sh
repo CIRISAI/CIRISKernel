@@ -1379,6 +1379,11 @@ plant "live holders read no revocation" src/seat.rs '    let mut hs = Seats::new
     hs.retain(|_| true);'
 plant "a key record in force past its own key revocation" src/key_end.rs ' && !revoked_by(c, x.key, now)' ''
 plant "the greatest end read as the least" src/key_end.rs 'best = Some(best.map_or(u, |b| b.max(u)));' 'best = Some(best.map_or(u, |b| b.min(u)));'
+# the owner at a row's own causal past (0.6.18; check_owner_lane.py's owner_read_at_head, owner_split_unseen)
+plant "the owner read over the whole set, not each row's past" src/seat.rs '            let at = Concluded::with(c.g.clone(), Some(mask));
+            live_binding(&at, law, spec, node)' '            let _ = mask;
+            live_binding(c, law, spec, node)'
+plant "one owner ignores a change of owner" src/seat.rs '            Some(a) if *a != o => return Err(OwnerSplit::Two(a.clone(), o)),' '            Some(a) if false && *a != o => return Err(OwnerSplit::Two(a.clone(), o)),'
 # who may withdraw a row (0.6; check_withdraws.py): the one reading
 plant "withdraws: a stranger's withdrawal is admitted"   src/withdraws.rs 'if (who.same_author)(target.signer(), s) {' 'if true {'
 plant "withdraws: a cosigned row is withdrawn by a lone key" src/withdraws.rs '    if target.cosigned() {' '    if false {'
