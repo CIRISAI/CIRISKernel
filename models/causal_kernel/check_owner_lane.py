@@ -12,7 +12,8 @@ P14).
     O4  a conferral naming no `under` stands on any live standing of its signer that authorises it (CC 2.4.1.1
         "Another standing", ruled Q21; CONFERRAL_END E7).
     O5  live_holders: Seats.holders less the keys that revoked themselves.
-    O9  owner_at_rows, one_owner: the owner read in each trace's own causal past (T1; CC 2.4.1.1 rule 5; CC 3.1.8.1).
+    O9  owner_at_rows, one_owner: the owner read in each trace's own causal past (T1; CC 2.4.1.1 rule 5; CC 3.1.8.1); only
+        the person-registration gate is read from the whole set beside the cut (T1 clarification, 2026-12-04).
     O6  a key record's life: record_in_force, revocation_in_force, greatest_end (CC 2.4.1.1 "A key's own end").
 
 Every case is read over rows concluded by the accept-all rule (the seats read what the rows say; the door is not under
@@ -189,18 +190,37 @@ AR = [
 # O9: the owner at a row's own causal past (Constitution T1; CC 2.4.1.1 rule 5; CC 3.1.8.1). Agent K; W1 binds it (b1);
 # trace t1 names b1 as its head; W1 withdraws (w1); t2 names the withdrawal and no head (no live binding, so none to
 # name); W2 binds K (b2, W2's own cosignature its acceptance) with the withdrawal in its past; t3 and t3b name b2.
+# The binding names NO row, as on the wire (WIRE_MAP 4): the owners' person registrations (RG1, RG2: the key's own
+# `registered` offer typed `user`) are rows of the set, in no trace's past; the owner reading's person gate reads them from
+# the whole set a reader holds, beside the row's cut (T1 clarification, 2026-12-04). These cases state their own rows, so
+# they are read with the presentation (seat.present) off, which would name the registration from the binding.
 W1B = bind("b1", "K", "W1")
 W1W = ST.withdraw("w1", "W1", "b1", ("b1",))
 W2B = ST.offer("b2", "K", "W2", "owner", "K", "self", ("w1",), cosigners=("W2",))
 def trace(i, names, head): return CK.row(i, "trace:complete", "K", names, head=head)
 T1, T2, T3, T3B = trace("t1", ("b1",), ("b1",)), trace("t2", ("w1",), ()), trace("t3", ("b2",), ("b2",)), trace("t3b", ("b2",), ("b2",))
-CHG = [W1B, T1, W1W, T2, W2B, T3, T3B]
+RG1 = ST.offer("rg1", "W1", "W1", "registered", "W1", "self", identity=("user",))
+RG2 = ST.offer("rg2", "W2", "W2", "registered", "W2", "self", identity=("user",))
+CHG = [W1B, T1, W1W, T2, W2B, T3, T3B, RG1, RG2]
+# the gate (O9.reg_a): the same rows with and without the registration; (O9.reg_end): an end read only in the row's past
+TW = trace("t4", ("b1", "v1"), ("b1",))        # names the owner's revocation: in its past
+REV1 = KE.revoke("v1", "W1", 12)
 B1, B2 = {"owner": "W1", "bindings": ["b1"]}, {"owner": "W2", "bindings": ["b2"]}
 # (name, rows, at_rows, expect per row)
 OW = [
     ("each trace reads the owner its own past names", CHG, ["t1", "t2", "t3"], [B1, None, B2]),
     ("a row not held reads none", CHG, ["t1", "zz"], [B1, None]),
     ("the binding row itself reads its own binding", CHG, ["b1", "w1", "b2"], [B1, None, B2]),
+    # O9.reg_a: the registration is read from the whole set a reader holds, beside each row's cut
+    ("reg_a: the reader holds the registration: the trace reads the owner", [W1B, T1, RG1], ["t1"], [B1]),
+    ("reg_a: the reader without it: none", [W1B, T1], ["t1"], [None]),
+    ("reg_a: the same reader with it added reads the same owner", [W1B, T1, RG1], ["t1", "b1"], [B1, B1]),
+    # O9.reg_end: an end is read only in the row's own past
+    ("reg_end: the owner's revocation concluded in the set, not in the trace's past: still the owner",
+     [W1B, T1, RG1, REV1], ["t1"], [B1]),
+    ("reg_end: the same revocation in the trace's past: none", [W1B, TW, RG1, REV1], ["t4"], [None]),
+    ("reg_end: held registration, the binding withdrawn in the set but not in the past: still the owner",
+     [W1B, T1, RG1, W1W], ["t1"], [B1]),
 ]
 # (name, rows, ids, expect): ("ok", o) | ("no_rows",) | ("no_owner", id) | ("two", a, b)
 OO = [
@@ -211,8 +231,14 @@ OO = [
     ("no traces", CHG, [], ("no_rows",)),
     ("two traces under W2", CHG, ["t3", "t3b"], ("ok", "W2")),
     ("a row with no owner is named before the split", CHG, ["t1", "t3", "t2"], ("no_owner", "t2")),
+    ("reg_a: a reader holding the registration: the trace names the owner", [W1B, T1, RG1], ["t1"], ("ok", "W1")),
+    ("reg_a: a reader without it: no owner", [W1B, T1], ["t1"], ("no_owner", "t1")),
+    ("reg_a: that reader with the registration added: the same owner as the first", [W1B, T1, RG1], ["t1", "b1"],
+     ("ok", "W1")),
+    ("reg_end: the revocation held but in no trace's past: one owner", [W1B, T1, trace("u1", ("b1",), ("b1",)), RG1, REV1],
+     ["t1", "u1"], ("ok", "W1")),
     ("two traces under W1, the withdrawal held but in neither past", [W1B, trace("u1", ("b1",), ("b1",)),
-                                                                       trace("u2", ("b1",), ("b1",)), W1W],
+                                                                       trace("u2", ("b1",), ("b1",)), W1W, RG1],
      ["u1", "u2"], ("ok", "W1")),
 ]
 # O6: key record life: (name, rows, checks): ("rec", id, now, bool) | ("rv", id, bool) | ("end", key, value)
@@ -231,11 +257,19 @@ KL = [
 
 
 def ans_ow():
-    return [ST.owner_at_rows(conclude(rows), "K", ids) for _, rows, ids, _ in OW]
+    ST.PRESENT.append(False)
+    try:
+        return [ST.owner_at_rows(conclude(rows), "K", ids) for _, rows, ids, _ in OW]
+    finally:
+        ST.PRESENT.pop()
 
 
 def ans_oo():
-    return [ST.one_owner(conclude(rows), "K", ids) for _, rows, ids, _ in OO]
+    ST.PRESENT.append(False)
+    try:
+        return [ST.one_owner(conclude(rows), "K", ids) for _, rows, ids, _ in OO]
+    finally:
+        ST.PRESENT.pop()
 
 
 def kstate(rows):
@@ -334,7 +368,7 @@ PLANTS = [(ST, "binding_picks_least"), (ST, "owner_confers_exact"), (ST, "owner_
           (ST, "members_at_row_nodes_anywhere"), (ST, "authored_unread"), (ST, "authored_one_standing"),
           (ST, "live_holders_unread"), (ST, "revoked_after_unread"), (ST, "live_roster_unread"),
           (ST, "members_at_row_revoked_unread"), (ST, "authored_root_least"), (KE, "record_revocation_unread"), (KE, "greatest_end_least"),
-          (ST, "owner_read_at_head"), (ST, "owner_split_unseen")]
+          (ST, "owner_read_at_head"), (ST, "owner_split_unseen"), (ST, "gate_in_past_only"), (ST, "gate_reads_end_whole")]
 
 
 def main():
@@ -386,12 +420,16 @@ def fixture(with_refs, key_end_enc):
     for (name, rows, sc, o, root, want) in AR:
         r, refs = rows_of(rows)
         out["rooted"].append({"name": name, "rows": r, "refs": refs, "scope": sc, "obj": o, "root": root, "want": want})
-    for (name, rows, ids, want) in OW:
-        r, refs = rows_of(rows)
-        out["owner_at_rows"].append({"name": name, "rows": r, "refs": refs, "node": "K", "at": ids, "want": want})
-    for (name, rows, ids, want) in OO:
-        r, refs = rows_of(rows)
-        out["one_owner"].append({"name": name, "rows": r, "refs": refs, "node": "K", "at": ids, "want": list(want)})
+    ST.PRESENT.append(False)       # the O9 cases state their own rows: the binding names no registration row
+    try:
+        for (name, rows, ids, want) in OW:
+            r, refs = rows_of(rows)
+            out["owner_at_rows"].append({"name": name, "rows": r, "refs": refs, "node": "K", "at": ids, "want": want})
+        for (name, rows, ids, want) in OO:
+            r, refs = rows_of(rows)
+            out["one_owner"].append({"name": name, "rows": r, "refs": refs, "node": "K", "at": ids, "want": list(want)})
+    finally:
+        ST.PRESENT.pop()
     for (name, rows, checks) in KL:
         r, refs = rows_of(rows)
         out["key_life"].append({"name": name, "rows": r, "refs": refs, "checks": [list(c) for c in checks]})

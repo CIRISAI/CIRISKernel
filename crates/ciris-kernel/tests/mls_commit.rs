@@ -6,12 +6,42 @@
 mod common;
 use ciris_kernel::layers::{conclude, kept};
 use ciris_kernel::mls::{
-    branch_standing, commit_delta, commit_head, key_package_spent, key_package_spent_by, CommitHead, CommitRow,
+    branch_standing, commit_delta, commit_head, key_package_spent, key_package_spent_by, welcome_counts, CommitHead,
+    CommitRow, Mls, WelcomeRow, SUITE_CLASSICAL,
 };
 use ciris_kernel::seat::Obj;
 use ciris_kernel::withdraws::Parties;
 use common::*;
+use std::cell::Cell;
 use std::collections::{BTreeMap, BTreeSet};
+
+thread_local! {
+    // whether the test on this thread reads `mls_m2.json`: its rows state their own `mls`, a row stating none presents none.
+    // In the older fixtures no row states `mls`, and the crate always applies M2, so every row is presented as stating
+    // gen 0 and the classical suite: a Commit or KeyPackage its `commit_mls`, every other row its `version_mls`.
+    static STATES_MLS: Cell<bool> = const { Cell::new(false) };
+}
+
+fn stated_mls(row: &TRow) -> Option<Mls> {
+    match row.m.get("mls") {
+        Some(J::Obj(o)) => Some(Mls { gen: o["gen"].i() as u64, suite: o["suite"].i() as u64 }),
+        _ => None,
+    }
+}
+
+fn presented_mls(row: &TRow) -> Option<Mls> {
+    stated_mls(row).or_else(|| {
+        if STATES_MLS.with(|c| c.get()) {
+            None
+        } else {
+            Some(Mls { gen: 0, suite: SUITE_CLASSICAL })
+        }
+    })
+}
+
+fn is_commit_or_package(row: &TRow) -> bool {
+    row.kind == "commit" || row.kind == "key_package"
+}
 
 // the Commit as the model's dicts state it: `prev`, `further`, `cites`, `leaves`; its roster head is `head`
 impl CommitRow for TRow {
@@ -37,6 +67,65 @@ impl CommitRow for TRow {
     }
     fn commit_leaves(&self) -> Option<&[String]> {
         self.leaves.as_deref()
+    }
+    fn key_package_suite(&self) -> Option<u64> {
+        if self.kind != "key_package" {
+            return None;
+        }
+        match self.m.get("suite") {
+            Some(J::Int(i)) => Some(*i as u64),
+            _ if STATES_MLS.with(|c| c.get()) => None,
+            _ => Some(SUITE_CLASSICAL),
+        }
+    }
+    fn commit_names_tree(&self) -> bool {
+        matches!(self.m.get("tree"), Some(J::Bool(true)))
+    }
+    fn commit_mls(&self) -> Option<Mls> {
+        if is_commit_or_package(self) {
+            presented_mls(self)
+        } else {
+            None
+        }
+    }
+    fn commit_call(&self) -> Option<[u8; 32]> {
+        if !is_commit_or_package(self) {
+            return None;
+        }
+        // a `call` is written as the 64 hex digits of its 32 bytes
+        let hex = self.fs("call")?;
+        let mut out = [0u8; 32];
+        for (i, b) in out.iter_mut().enumerate() {
+            *b = u8::from_str_radix(&hex[2 * i..2 * i + 2], 16).expect("a hex call id");
+        }
+        Some(out)
+    }
+    fn version_mls(&self) -> Option<Mls> {
+        if is_commit_or_package(self) {
+            None
+        } else {
+            presented_mls(self)
+        }
+    }
+}
+
+// the Welcome as the model's dicts state it: `cites` the Commit, `sub` the joiner
+impl WelcomeRow for TRow {
+    fn is_welcome(&self) -> bool {
+        self.kind == "welcome"
+    }
+    fn welcome_commit(&self) -> Option<&String> {
+        if self.kind == "welcome" {
+            self.cites.first()
+        } else {
+            None
+        }
+    }
+    fn welcome_joiner(&self) -> Option<&String> {
+        match self.m.get("sub") {
+            Some(J::Str(s)) if self.kind == "welcome" => Some(s),
+            _ => None,
+        }
     }
 }
 
@@ -183,5 +272,61 @@ fn a_key_package_is_spent_by_a_standing_commit() {
         }
     });
     report("a KeyPackage is spent by a standing Commit (check_commit.py)", cases, bad);
+    assert_eq!(bad, 0);
+}
+
+fn standing_matches(got: &Result<bool, ciris_kernel::Wait<String>>, want: &J) -> bool {
+    match got {
+        Ok(b) => !is_wait(want) && want.b() == *b,
+        Err(w) => is_wait(want) && want.arr()[1].s() == w.0,
+    }
+}
+
+#[test]
+fn the_group_and_suite_change() {
+    STATES_MLS.with(|c| c.set(true));
+    let fx = fixture("mls_m2.json");
+    let law = law_of(fx.at("law"));
+    let (mut cases, mut bad) = (0usize, 0usize);
+    each(fx.at("standing").arr(), |case, c, room| {
+        let id = case.at("commit").s().to_string();
+        let got = with_who(|who| branch_standing(c, &law, &DictCut, who, room, &id));
+        cases += 1;
+        if !standing_matches(&got, case.at("want")) {
+            bad += 1;
+            eprintln!("  {}: got {got:?}, want {:?}", case.at("name").s(), case.at("want"));
+        }
+    });
+    each(fx.at("heads").arr(), |case, c, room| {
+        let commits = case.at("commits").str_set();
+        let got = with_who(|who| commit_head(c, &law, &DictCut, who, room, &commits));
+        let want = head_want(case.at("want"));
+        cases += 1;
+        if got != want {
+            bad += 1;
+            eprintln!("  {}: got {got:?}, want {want:?}", case.at("name").s());
+        }
+    });
+    each(fx.at("spent").arr(), |case, c, room| {
+        let commits = case.at("commits").str_set();
+        let package = case.at("package").s().to_string();
+        let got = with_who(|who| key_package_spent_by(c, &law, &DictCut, who, room, &commits, &package));
+        let want = case.at("want").str_set();
+        cases += 1;
+        if got != want {
+            bad += 1;
+            eprintln!("  {}: got {got:?}, want {want:?}", case.at("name").s());
+        }
+    });
+    each(fx.at("welcome").arr(), |case, c, room| {
+        let id = case.at("welcome").s().to_string();
+        let got = with_who(|who| welcome_counts(c, &law, &DictCut, who, room, &id));
+        cases += 1;
+        if !standing_matches(&got, case.at("want")) {
+            bad += 1;
+            eprintln!("  {}: got {got:?}, want {:?}", case.at("name").s(), case.at("want"));
+        }
+    });
+    report("a room's MLS group and suite change (check_commit.py Part 6)", cases, bad);
     assert_eq!(bad, 0);
 }

@@ -2779,8 +2779,9 @@ def owner_binding(family):
 
 class Seats:
     def __init__(self, S, holds=HOLDS, confers=CONFERS, depth=DEPTH, by_arrival=False, own=None, checkpoint=False, drop=None,
-                 roster=True, pairs=True):
-        """`roster`: a reader's roster (the public reading): S'' is read over the rows it holds, as if a row had them all
+                 roster=True, pairs=True, gate=None):
+        """`gate`: the concluded set the person-registration gate of the owner reading is read from (T1 clarification,
+        2026-12-04; owner_at_rows passes the whole set a reader holds); None reads it over S. `roster`: a reader's roster (the public reading): S'' is read over the rows it holds, as if a row had them all
         in its past, and a change void there neither adds nor removes members (the second review of 58b). The readings
         of a line inside the kernel (one tip, a head's past) pass False."""
         # the reader's roster is read over the rows as they conclude FOR THIS READER (reader_state)
@@ -2789,6 +2790,7 @@ class Seats:
                 own is not None or (pairs and "wait_reader_unread" not in MUT and held_pairs(S))):
             S = reader_state(S, own)
         self.S, self.holds, self.confers, self.own = S, holds, confers, own
+        self.gate = gate
         # the reader's line is read before the cut: a counted act void for this reader cuts nothing for it (CC 2.7.8).
         # L: the acts behind the reader's line and those built on them, every row taken as counting; then the cut
         # without them, and the acts built on one the cut voids (MUTATION cut_before_line: the cut reads them too)
@@ -3398,7 +3400,8 @@ class Seats:
         # (MUTATION owner_any_key)
         if "owner_any_key" not in MUT:
             P = list(self.S.Cs)
-            ok = {k: owner_qualifies(P, k) for k in {r["k"] for r in recs}}
+            G = list(self.gate.Cs) if getattr(self, "gate", None) is not None and "gate_in_past_only" not in MUT else None
+            ok = {k: owner_qualifies(P, k, gate=G) for k in {r["k"] for r in recs}}
             recs = [r for r in recs if ok[r["k"]]]
         if "rebinding_unread" not in MUT:
             S = self.S
@@ -4728,7 +4731,7 @@ def nodes_of(S, owner):
     return frozenset(out)
 
 
-def live_owner(S, node, t=None):
+def live_owner(S, node, t=None, gate=None):
     """The live owner of key `node` over the concluded set S, with no instant: the one owner reading, Seats.owner, as
     nodes_of reads it (its inverse: n is in nodes_of(S, o) exactly when live_owner(S, n) is o). None where no owner
     offer is over the key, where the node key or its owner revoked itself, or where there is no one owner (two live
@@ -4739,7 +4742,7 @@ def live_owner(S, node, t=None):
         return None
     if key_revoked(P, node, t):
         return None
-    o = Seats(S).owner(node)
+    o = Seats(S, gate=gate).owner(node)
     if o is None or (key_revoked(P, o, t) and "live_owner_revocation_unread" not in MUT):
         return None
     return o
@@ -4750,16 +4753,16 @@ def _row_covers(q, t):
     return (q.get("asserted_at") is None or q["asserted_at"] <= t) and (q.get("expires_at") is None or t < q["expires_at"])
 
 
-def live_binding(S, node, t=None):
+def live_binding(S, node, t=None, gate=None):
     """The live owner of `node` with EVERY binding row that seats it (CC 2.4.1.1: where one row between two keys is the
     whole record, that row is the head; CC 3.4.7.3: a same-owner refresh is idempotent): {"owner", "bindings"}; None
     where live_owner is None. Several live rows of the SAME owner (re-signed at room scope and at federation) are one
     owner, all returned, none picked (TEXT + as shipped: persist owner_of; a trace names them all in refs.head); only
-    distinct owners give no owner. With `t`, only binding rows whose offer covers t. MUTATION binding_picks_least: the
+    distinct owners give no owner. `gate`: see Seats. With `t`, only binding rows whose offer covers t. MUTATION binding_picks_least: the
     least row id alone."""
-    o = live_owner(S, node, t)
+    o = live_owner(S, node, t, gate)
     if o is None: return None
-    Q = Seats(S)
+    Q = Seats(S, gate=gate)
     ids = sorted({r["offer"] for r in Q.owner_rows(node) if r["k"] == o and (t is None or _row_covers(S.by[r["offer"]], t))})
     if not ids: return None
     if "binding_picks_least" in MUT: ids = ids[:1]
@@ -4770,7 +4773,14 @@ def owner_at_rows(S, node, at_rows):
     """The owner-binding of `node` read at each row of `at_rows` (ids), each in that row's OWN causal past (Constitution
     T1, 2026-12-04; CC 2.4.1.1 rule 5): live_binding over the concluded rows in the row's past, the row itself included.
     A row not held or not concluded gives None. By causal past, never by instant. MUTATION owner_read_at_head: every
-    row reads the owner over the whole set."""
+    row reads the owner over the whole set; gate_in_past_only: the registration read in the row's past only; gate_reads_end_whole:
+    the owner key's revocation read from the whole set.
+
+    Which owner comes from the row's own past (the binding, its withdrawal, the key ends). ONLY the person-registration gate
+    (that a registration of the owner key as a person is HELD) is read from the whole concluded set `S` beside the cut: on the
+    wire an owner-binding names no row, so the registration is never in a trace's past (Constitution, T1 clarification,
+    2026-12-04). The gate reads no end of anything: it can only move a reading from no owner to the one owner the binding
+    names. Readers holding different sets differ only as none vs answer."""
     out = []
     for rid in at_rows:
         if rid not in S.by or not S.C.get(rid):
@@ -4778,7 +4788,9 @@ def owner_at_rows(S, node, at_rows):
         if "owner_read_at_head" in MUT:
             out.append(live_binding(S, node)); continue
         keep = {q["id"] for q in S.Cs if q["id"] in S.anc[rid]} | {rid}
-        out.append(live_binding(CK.concluded(S.rows, lambda r, P, past: r["id"] in keep), node))
+        got = live_binding(CK.concluded(S.rows, lambda r, P, past: r["id"] in keep), node, gate=S)
+        if got is not None and "gate_reads_end_whole" in MUT and key_revoked(list(S.Cs), got["owner"], None): got = None
+        out.append(got)
     return out
 
 
@@ -6060,10 +6072,13 @@ def contested_spends(S):
     return frozenset(x for pr in contested_pairs(S) for x in pr)
 
 
-def owner_is_person(P, owner):
+def owner_is_person(P, owner, gate=None):
     """CC 3.2 "Who owns a key": the owner has a concluded `user` registration, SIGNED BY THE OWNER KEY ITSELF, in the past (`user` among its identity
     types: {user, accord_holder} counts, {accord_holder} alone does not) and is not itself steward-bound: no concluded
     owner offer of its own over itself naming another key as owner, not withdrawn. No band on record counts."""
+    # `gate`: the rows the registration is read over, where the reader holds more than the row's past (owner_at_rows, T1
+    # clarification 2026-12-04); only that a registration is HELD is read there, every end (the binding's withdrawal) stays in P
+    G = P if gate is None else gate
     # the registration is the key's OWN record: its signer is the key (CC 3.2: the key's `identity_type` includes `user`)
     # (MUTATION owner_registration_any_signer: any key's registration over it)
     # (the shape is the registered offer over the key, or, for a person's own genesis record, the FOUNDING of their self
@@ -6075,7 +6090,7 @@ def owner_is_person(P, owner):
     reg = any(q["kind"] == "offer" and "user" in (q.get("identity") or ())
               and (q["signer"] == owner or "owner_registration_any_signer" in MUT)
               and ((q.get("scope") == "registered" and q.get("obj") == owner)
-                   or (q["signer"] == owner and founds(q) and "owner_founding_unread" not in MUT)) for q in P)
+                   or (q["signer"] == owner and founds(q) and "owner_founding_unread" not in MUT)) for q in G)
     # a withdrawal frees the binding only where admitted: its signer signed the binding or is a key it seats
     # (MUTATION owner_withdrawal_any: any row of the kind, whoever signed it)
     admitted = lambda q, w: "owner_withdrawal_any" in MUT or w["signer"] in signers(q) or w["signer"] in q["to"]
@@ -6085,14 +6100,14 @@ def owner_is_person(P, owner):
     return reg and not bound
 
 
-def owner_qualifies(P, owner, voice_holds=None):
+def owner_qualifies(P, owner, voice_holds=None, gate=None):
     """The owner of a binding qualifies (CC 3.2 "Who owns a key"): (a) a person (owner_is_person), or (b) in a private room,
     "the same, under room keys": a room key that holds a live `key` seat in a voice roster of the set read, is no
     agent's (registered_agents holds an agent voice's room key, G40) and whose seat has not ended (room_key_ended, G41,
     G42). TEXT (CC 3.2 under room keys) + the steward: room keys belong to members' devices, never to nodes
     (MUTATION owner_room_key_unread: (b) dropped; owner_agent_room_key: an agent's room key owns; owner_ended_room_key:
     owner_seat_ends_unread: an ended one owns)."""
-    if owner_is_person(P, owner): return True
+    if owner_is_person(P, owner, gate): return True
     # a scenario read without its presentation: the owner is registered as a user unless it is an agent (present)
     if PRESENT[-1] and not any(q["kind"] == "offer" and q.get("scope") == "registered" and q.get("obj") == owner
                                and NOT_PERSON.intersection(q.get("identity") or ()) for q in P): return True

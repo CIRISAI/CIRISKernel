@@ -17,6 +17,12 @@ Part 1  commit_head: One, Fork, Empty, Waits only where none stands (a waiting C
 Part 2  branch_standing.   Part 3  commit_delta.   Part 4  key_package_spent_by (consume-once).
         A Commit names no vouch (CC 5.1): its tree's vouches are the held rows, not those in its past (STANDING).
 Part 5  planted breaks (mls.MUT), each of which must change a case's answer; the seven of the TLA model among them.
+Part 6  the group and suite change (M2, mls.py; the crate fixture mls_m2.json, `fixture_m2`): a Commit stands on the mls {gen, suite}
+        its head version states, a successor group ends the Commits not in its past, a group once left never returns,
+        no going back to the present suite, no suite change in place, two concurrent successors wait; plants commit_mls_unread,
+        group_unread, suite_unread, key_package_suite_unread, welcome_tree_unread, end_by_own_past_only, cross_group_prev, group_reused, concurrent_successor_picks, suite_back,
+        suite_in_place, welcome_any_signer, welcome_joiner_unseated (M2.1 to M2.14, the suite cases and
+        mls.welcome_counts).
 
     python3 -I check_commit.py      exit 1 on any difference
 """
@@ -182,6 +188,169 @@ SPENT = [
 ]
 
 
+# ---- Part 6: the group and suite change (M2) -- not in fixture() ----------------------------------------------------
+def mv(gen, suite):
+    return {"gen": gen, "suite": suite}
+
+
+def rh(id, names, gen, suite, at=6):
+    """A roster head version row of the room carrying `mls: {gen, suite}`."""
+    return CK.row(id, "roster_head", "a", tuple(names), head=("addp",), asserted_at=at, mls=mv(gen, suite))
+
+
+def mc(id, names, gen, suite, head=("addp",), call=None, tree=None, **kw):
+    """A Commit stating `mls: {gen, suite}` and, for a call, `call` (an opaque string)."""
+    r = dict(commit(id, names, head=head, leaves=kw.pop("leaves", ("d1",)), **kw), mls=mv(gen, suite))
+    if call is not None:
+        r["call"] = call
+    if tree is not None:
+        r["tree"] = tree
+    return r
+
+
+def without(row, key):
+    return {k: v for k, v in row.items() if k != key}
+
+
+def kpg(id, suite=None):
+    """A KeyPackage stating `suite` (M9); none stated if `suite` is None."""
+    return dict(kp(id), suite=suite) if suite is not None else kp(id)
+
+
+S0, S1 = M.S0, M.S1
+H1 = dict(MC.ADDP, mls=mv(1, S0))                                     # the room's first roster head: its seat row
+H1_NOMLS = MC.ADDP                                                    # a head version stating no `mls`
+W2 = [H1 if x["id"] == "addp" else x for x in W] + KP + [kpg("kg1", S0), kpg("kg2", S1), kpg("kgn")]
+H2 = rh("h2", ("addp",), 2, S1)
+H2A, H2B = rh("h2a", ("addp",), 2, S1), rh("h2b", ("addp",), 3, S1)
+G1C = mc("g1", NV, 1, S0)                                             # a gen 1 Commit on H1
+H2P = rh("h2", ("addp", "g1"), 2, S1)                                 # H2 naming the gen 1 Commit: it is in H2's past
+WEL = lambda id, signer, sub, c: CK.row(id, "welcome", signer, (c,), sub=sub, cites=c)
+
+
+def w2(*xs, base=None):
+    return (base or W2) + list(xs)
+
+
+NV2 = NV + ("h2",)
+M2 = [
+    ("M2.1 a Commit of the head's group and suite stands", w2(G1C), "g1", True),
+    ("M2.2 a Commit of another gen than its head states does not stand", w2(mc("g1", NV, 2, S0)), "g1", False),
+    ("M2.2b a Commit stating no mls does not stand", w2(without(G1C, "mls")), "g1", False),
+    ("M2.3 a Commit of another suite than its head states does not stand", w2(mc("g1", NV, 1, S1)), "g1", False),
+    ("M2.4 a head version stating no mls: no Commit on it stands", w2(G1C, base=[H1_NOMLS if x["id"] == "addp" else x
+                                                                         for x in W2]), "g1", False),
+    ("M2.5 a G1 Commit in the successor head's past stands", w2(G1C, H2P), "g1", True),
+    ("M2.6 a G1 Commit concurrent with the successor head, for a reader holding it, does not stand", w2(G1C, H2), "g1",
+     False),
+    ("M2.6b the same world without the successor head held: it stands", w2(G1C), "g1", True),
+    ("M2.7 a G1 Commit that has the successor head in its past does not stand", w2(mc("g1", NV2, 1, S0), H2), "g1", False),
+    ("M2.8a a G2 Commit on the successor head, no prev, stands", w2(mc("g2", NV2, 2, S1, head=("h2",)), H2), "g2", True),
+    ("M2.8b a call Commit whose prev is a chat Commit of the same gen does not stand",
+     w2(mc("g2", NV2, 2, S1, head=("h2",)), H2, mc("g3", NV2 + ("g2",), 2, S1, head=("h2",), prev="g2", call="k1")), "g3",
+     False),
+    ("M2.8e a call Commit whose prev is a Commit of the same call stands",
+     w2(mc("g2", NV2, 2, S1, head=("h2",), call="k1"), H2, mc("g3", NV2 + ("g2",), 2, S1, head=("h2",), prev="g2",
+                                                              call="k1")), "g3", True),
+    ("M2.8d a gen 2 Commit extending a gen 1 Commit does not stand", w2(G1C, H2P, mc("g2", NV2 + ("g1",), 2, S1, head=("h2",),
+                                                                              prev="g1")), "g2", False),
+    ("M2.9 a Commit of suite S1 citing a KeyPackage of S0 does not stand", w2(H2, mc("g2", NV2, 2, S1, head=("h2",),
+                                                                        cites=("kg1",))), "g2", False),
+    ("M2.9b the same citing a KeyPackage of S1 stands", w2(H2, mc("g2", NV2, 2, S1, head=("h2",), cites=("kg2",))), "g2", True),
+    ("M2.9d a Commit citing a KeyPackage that states no suite does not stand",
+     w2(H2, mc("g2", NV2, 2, S1, head=("h2",), cites=("kgn",))), "g2", False),
+    ("M2.10 a head of a lower gen than one in its past is ill-formed: no Commit on it stands",
+     w2(rh("h2", ("addp",), 2, S0), rh("h3", ("h2",), 1, S0), mc("g1b", NV + ("h3",), 1, S0, head=("h3",))), "g1b", False),
+    ("M2.10b the same head stating a suite too: no Commit on it stands (also ill-formed in place)",
+     w2(H2, rh("h3", ("h2",), 1, S1), mc("g1b", NV + ("h3",), 1, S1, head=("h3",))), "g1b", False),
+    ("M2.11a a Commit of the one concurrent successor waits", w2(H2A, H2B, mc("c2a", NV + ("h2a",), 2, S1, head=("h2a",))),
+     "c2a", ("wait", "h2a")),
+    ("M2.11b a Commit of the other concurrent successor waits too",
+     w2(H2A, H2B, mc("c2b", NV + ("h2b",), 3, S1, head=("h2b",))), "c2b", ("wait", "h2a")),
+    ("M2.11f two concurrent versions of one gen and different suites: a Commit of either waits",
+     w2(rh("h2a", ("addp",), 2, S0), rh("h2b", ("addp",), 2, S1), mc("c2a", NV + ("h2a",), 2, S0, head=("h2a",))), "c2a",
+     ("wait", "h2a")),
+    ("M2.11c a head descending from both, of the higher gen: a Commit of it stands",
+     w2(H2A, H2B, rh("h4", ("h2a", "h2b"), 3, S1), mc("c4", NV + ("h4",), 3, S1, head=("h4",))), "c4", True),
+    ("M2.11e a head descending from both but of the lower gen is ill-formed: no Commit on it stands",
+     w2(H2A, H2B, rh("h4", ("h2a", "h2b"), 2, S1), mc("c4", NV + ("h4",), 2, S1, head=("h4",))), "c4", False),
+    ("M2.13 a head keeping its gen but stating S1: no suite change in place",
+     w2(rh("h2", ("addp",), 1, S1), mc("c2", NV2, 1, S1, head=("h2",))), "c2", False),
+    ("M2.14a a reader holding H2: a G1 Commit authored after it (not in its past) does not stand",
+     w2(H2, mc("g1late", NV, 1, S0)), "g1late", False),
+    ("M2.14b a G2 Commit not held changes nothing for a G1 Commit in H2's past", w2(G1C, H2P), "g1", True),
+    ("M2.d1 a head after S1 stating S0 (a later gen): no going back",
+     w2(H2, rh("h3", ("h2",), 3, S0), mc("c3", NV + ("h3",), 3, S0, head=("h3",))), "c3", False),
+    ("M2.d2 a head stating a suite that is not S0 or S1 is ill-formed",
+     w2(rh("h2", ("addp",), 2, 9), mc("c2", NV2, 2, 9, head=("h2",))), "c2", False),
+    ("M2.d3 a head stating a later gen and the same suite is well-formed",
+     w2(rh("h2", ("addp",), 2, S0), mc("c2", NV2, 2, S0, head=("h2",))), "c2", True),
+]
+M2_HEADS = [
+    ("M2.14c commit_head over a held Commit and one not held: the held one in H2's past is the head",
+     w2(G1C, H2P), ["g1", "cx"], ("one", "g1")),
+    ("M2.11d commit_head with two waiting successors and none standing waits, never picks",
+     w2(H2A, H2B, mc("c2a", NV + ("h2a",), 2, S1, head=("h2a",)), mc("c2b", NV + ("h2b",), 3, S1, head=("h2b",))),
+     ["c2a", "c2b"], ("wait", "h2a")),
+]
+M2_SPENT = [
+    ("M2.9c a KeyPackage of S0 is spent only by the S0 Commit among two citing it",
+     w2(H2P, mc("g1", NV, 1, S0, cites=("kg1",)), mc("g2", NV2, 2, S1, head=("h2",), cites=("kg1",))),
+     ["g1", "g2"], "kg1", ["g1"]),
+]
+# (name, rows, welcome, want)
+M2_WELCOME = [
+    ("M2.12a a Welcome by the committer for a seated joiner, citing a standing Commit, counts",
+     w2(G1C, WEL("w1", "a", "p1", "g1")), "w1", True),
+    ("M2.12b a Welcome whose signer is not the committer does not count", w2(G1C, WEL("w1", "b", "p1", "g1")), "w1", False),
+    ("M2.12c a Welcome for a joiner not seated at the Commit's head does not count",
+     w2(G1C, WEL("w1", "a", "zz", "g1")), "w1", False),
+    ("M2.12d a Welcome citing a Commit that does not stand does not count",
+     w2(mc("g1", NV, 2, S0), WEL("w1", "a", "p1", "g1")), "w1", False),
+    ("M2.12f a Welcome citing an S1 Commit that names no tree does not count",
+     w2(H2, mc("g2", NV2, 2, S1, head=("h2",)), WEL("w1", "a", "p1", "g2")), "w1", False),
+    ("M2.12g a Welcome citing an S1 Commit that names its tree counts",
+     w2(H2, mc("g2", NV2, 2, S1, head=("h2",), tree=True), WEL("w1", "a", "p1", "g2")), "w1", True),
+    ("M2.12e a Welcome citing a Commit not held waits on it", w2(CK.row("w1", "welcome", "a", (), sub="p1", cites="cx")), "w1", ("wait", "cx")),
+]
+
+
+def m2_answers():
+    out = [M.branch_standing(conclude(rows), "f", c) for _, rows, c, _ in M2]
+    out += [M.commit_head(conclude(rows), "f", cs) for _, rows, cs, _ in M2_HEADS]
+    out += [M.key_package_spent_by(conclude(rows), "f", cs, p) for _, rows, cs, p, _ in M2_SPENT]
+    out += [M.welcome_counts(conclude(rows), "f", w) for _, rows, w, _ in M2_WELCOME]
+    return out
+
+
+def m2_wants():
+    return [norm(c[-1]) for c in M2 + M2_HEADS + M2_SPENT + M2_WELCOME]
+
+
+def m2_names():
+    return [c[0] for c in M2 + M2_HEADS + M2_SPENT + M2_WELCOME]
+
+
+def m2_problems():
+    out = []
+    REV[0] = False
+    fwd = [norm(a) for a in m2_answers()]
+    REV[0] = True
+    try:
+        if [norm(a) for a in m2_answers()] != fwd:
+            out.append("M2 ORDER: an answer differs with the rows in reverse")
+    finally:
+        REV[0] = False
+    for n, g, w in zip(m2_names(), fwd, m2_wants()):
+        if g != w:
+            out.append("%s: got %r, want %r" % (n, g, w))
+    return out
+
+
+M2_PLANTS = ["group_unread", "suite_unread", "commit_mls_unread", "key_package_suite_unread", "welcome_tree_unread", "welcome_any_signer", "welcome_joiner_unseated", "end_by_own_past_only", "cross_group_prev", "group_reused",
+             "concurrent_successor_picks", "suite_back", "suite_in_place"]
+
+
 def answers():
     out = []
     for _, rows, cs, _ in HEADS:
@@ -246,9 +415,23 @@ def main():
             M.MUT.discard(name)
         print("  plant %-22s %s" % (name, "caught" if caught else "NOT CAUGHT"))
         missed += not caught
-    n = len(HEADS) + len(STANDING) + len(DELTAS) + len(SPENT)
+    bad2 = m2_problems()
+    for p in bad2:
+        print("DIFF", p)
+    base2 = [norm(a) for a in m2_answers()]
+    for name in M2_PLANTS:
+        M.MUT.add(name)
+        try:
+            caught = [norm(a) for a in m2_answers()] != base2 or [norm(a) for a in answers()] != base
+        finally:
+            M.MUT.discard(name)
+        print("  plant %-26s %s" % (name, "caught" if caught else "NOT CAUGHT"))
+        missed += not caught
+    bad = bad + bad2
+    n = len(HEADS) + len(STANDING) + len(DELTAS) + len(SPENT) + len(M2) + len(M2_HEADS) + len(M2_SPENT) + len(M2_WELCOME)
+    total = len(PLANTS) + len(M2_PLANTS)
     print("RESULT: %s: %d cases, %d of %d planted breaks caught"
-          % ("ok" if not bad and not missed else "%d problems" % (len(bad) + missed), n, len(PLANTS) - missed, len(PLANTS)))
+          % ("ok" if not bad and not missed else "%d problems" % (len(bad) + missed), n, total - missed, total))
     return 1 if bad or missed else 0
 
 
@@ -271,6 +454,34 @@ def fixture(with_refs):
         r, refs = enc(rows)
         out["spent"].append({"name": name, "rows": r, "refs": refs, "room": "f", "commits": cs, "package": p,
                              "want": norm(want)})
+    return out
+
+
+def fixture_m2(with_refs):
+    """The fixture `mls_m2.json` (Part 6): each case's rows (objects written as references by `with_refs`), question, answer.
+    A row's `call`, an opaque string in the model, is written as the 64 hex digits of SHA-256("call:" + the string): the 32
+    bytes of the wire's `call`. A row without `mls` states none."""
+    import hashlib
+
+    def enc(rows):
+        rows = [dict(r, call=hashlib.sha256(("call:" + r["call"]).encode()).hexdigest()) if r.get("call") is not None else r
+                for r in rows]
+        refs = {}
+        return with_refs(rows, refs), refs
+    out = {"standing": [], "heads": [], "spent": [], "welcome": []}
+    for (name, rows, c, want) in M2:
+        r, refs = enc(rows)
+        out["standing"].append({"name": name, "rows": r, "refs": refs, "room": "f", "commit": c, "want": norm(want)})
+    for (name, rows, cs, want) in M2_HEADS:
+        r, refs = enc(rows)
+        out["heads"].append({"name": name, "rows": r, "refs": refs, "room": "f", "commits": cs, "want": norm(want)})
+    for (name, rows, cs, p, want) in M2_SPENT:
+        r, refs = enc(rows)
+        out["spent"].append({"name": name, "rows": r, "refs": refs, "room": "f", "commits": cs, "package": p,
+                             "want": norm(want)})
+    for (name, rows, w, want) in M2_WELCOME:
+        r, refs = enc(rows)
+        out["welcome"].append({"name": name, "rows": r, "refs": refs, "room": "f", "welcome": w, "want": norm(want)})
     return out
 
 

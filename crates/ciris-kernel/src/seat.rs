@@ -3512,6 +3512,10 @@ pub struct Seats<'c, 'a, R: SeatRow, S: CutSpec<R>> {
     /// The contested pairs of widenings ([`Seats::contested`]).
     contested: BTreeSet<(R::Id, R::Id)>,
     recs: Vec<Live<R::Id, R::Key, R::Word>>,
+    /// The rows the person-registration gate of the owner reading is read over, where the reader holds more than the
+    /// set read ([`owner_at_rows`], T1 clarification, 2026-12-04): `None` reads it over `c`. Only that a registration
+    /// is HELD is read there; every end stays in `c`.
+    gate: Option<Vec<&'a R>>,
     /// Per live seat, whether it is a duty seat proper ([`duty_held`]): such a seat follows the folded roster.
     duty: Vec<bool>,
     /// [`Seats::tips`] and [`Seats::tips_common`] by object (and scope), kept once asked: the seats are fixed
@@ -4179,7 +4183,7 @@ impl<'c, 'a, R: SeatRow, S: CutSpec<R>> Seats<'c, 'a, R, S> {
                 };
                 let mut owners: BTreeMap<ObjOf<R>, Vec<(&R::Key, &R::Id)>> = BTreeMap::new();
                 for &(oid, k2, sc) in at.keys() {
-                    if sc.s() == "owner" && owner_qualifies_in(law, &all_rows, &get_row, &voice_holds, k2) {
+                    if sc.s() == "owner" && owner_qualifies_in(law, &all_rows, None, &get_row, &voice_holds, k2) {
                         if let Some(x) = by[oid].obj() {
                             owners.entry(x).or_default().push((k2, oid));
                         }
@@ -4304,6 +4308,7 @@ impl<'c, 'a, R: SeatRow, S: CutSpec<R>> Seats<'c, 'a, R, S> {
             ended: taken_ends,
             contested,
             recs,
+            gate: None,
             duty,
             tips_memo: RefCell::default(),
             common_memo: RefCell::default(),
@@ -4526,7 +4531,18 @@ impl<'c, 'a, R: SeatRow, S: CutSpec<R>> Seats<'c, 'a, R, S> {
         let g = &self.c.g;
         let rows: Vec<&'a R> = self.c.cs().iter().map(|&q| g.row(q)).collect();
         let get = |i: &R::Id| self.by.get(i).copied();
-        owner_qualifies_in(self.law, &rows, &get, &|obj, sc, k| self.holders(sc, obj, None).contains(k), owner)
+        let gate: Option<&[&'a R]> = self.gate.as_deref();
+        owner_qualifies_in(self.law, &rows, gate, &get, &|obj, sc, k| self.holders(sc, obj, None).contains(k), owner)
+    }
+
+    /// This reading with the person-registration gate of the owner reading read over `rows` (the concluded rows of the
+    /// whole set a reader holds) beside the cut it reads everything else over (T1 clarification, 2026-12-04):
+    /// [`owner_at_rows`] passes it. Only that a registration of the owner key as a person is HELD is read from `rows`;
+    /// the binding, its withdrawal and every end stay in the set read, so the gate can only move a reading from no
+    /// owner to the one owner the binding names.
+    fn with_gate(mut self, rows: Vec<&'a R>) -> Self {
+        self.gate = Some(rows);
+        self
     }
 
     /// Who key `k` is over the deferrals of the agent whose key is `agent`, at this reading of the seats (CC 4.3), for
@@ -5971,7 +5987,7 @@ pub fn live_owner<R: SeatRow + crate::key_end::KeyEndRow, S: CutSpec<R>>(
     spec: &S,
     node: &R::Key,
 ) -> Option<R::Key> {
-    binding_of(c, law, spec, node, None, &|_, _| true).map(|x| x.0)
+    binding_of(c, law, spec, node, None, &|_, _| true, None).map(|x| x.0)
 }
 
 /// The live owner of `node` and every binding row that seats it over the concluded set `c`, with no instant (CC
@@ -5986,7 +6002,7 @@ pub fn live_binding<R: SeatRow + crate::key_end::KeyEndRow, S: CutSpec<R>>(
     spec: &S,
     node: &R::Key,
 ) -> Option<(R::Key, BTreeSet<R::Id>)> {
-    binding_of(c, law, spec, node, None, &|_, _| true).filter(|x| !x.1.is_empty())
+    binding_of(c, law, spec, node, None, &|_, _| true, None).filter(|x| !x.1.is_empty())
 }
 
 /// The owner-binding of `node` read at each of the rows `rows` (graph indices), each in that row's OWN causal past
@@ -5994,7 +6010,17 @@ pub fn live_binding<R: SeatRow + crate::key_end::KeyEndRow, S: CutSpec<R>>(
 /// trace's own causal past): for each row, [`live_binding`] over the concluded rows in the row's past, the row itself
 /// included. A row not concluded in `c` gives `None`. The reading is by causal past, never by instant: no two keys'
 /// instants are compared, and a withdrawal or re-binding held in `c` but not in a row's past changes nothing for that
-/// row. Cost: one masked [`Concluded`] over a clone of the graph per row, then the one reading. The reference is
+/// row.
+///
+/// WHICH owner comes from the row's own past: the binding, its withdrawal, the key ends. ONLY the person-registration
+/// gate (that a registration of the owner key as a person is HELD, [`SeatRow::user_registration`]) is read from the whole
+/// concluded set `c` beside each row's cut (Constitution, T1 clarification, 2026-12-04): on the wire an owner-binding
+/// names no row, so the registration is never in a trace's past and every trace would read no owner. The gate reads no end
+/// of anything (a revocation, eviction or withdrawal that would change the answer stays a read of the row's past), so it
+/// can only move a reading from no owner to the one owner the binding names, never to another owner, never back; readers
+/// holding different sets differ only as none and an answer.
+///
+/// Cost: one masked [`Concluded`] over a clone of the graph per row, then the one reading. The reference is
 /// `seat.owner_at_rows`.
 pub fn owner_at_rows<R: SeatRow + crate::key_end::KeyEndRow, S: CutSpec<R>>(
     c: &Concluded<'_, R>,
@@ -6014,7 +6040,9 @@ pub fn owner_at_rows<R: SeatRow + crate::key_end::KeyEndRow, S: CutSpec<R>>(
             }
             mask[i] = true;
             let at = Concluded::with(c.g.clone(), Some(mask));
-            live_binding(&at, law, spec, node)
+            // the gate beside the cut: only that the owner key's person registration is HELD is read from the whole
+            // set `c`; the binding, its withdrawal, every end stay in the row's past
+            binding_of(&at, law, spec, node, None, &|_, _| true, Some(c)).filter(|x| !x.1.is_empty())
         })
         .collect()
 }
@@ -6034,7 +6062,9 @@ pub enum OwnerSplit<K> {
 /// The ONE owner every row of `rows` names for `node`, each read in its own causal past ([`owner_at_rows`]; Constitution
 /// T1; CC 2.4.1.1 rule 5; CC 3.1.8.1: a people count spanning an owner change is refused). `Err(NoRows)` for no rows;
 /// `Err(NoOwner(i))` for the first row whose past reads no owner; `Err(Two(a, b))` for the first two distinct owners
-/// met; otherwise the one owner. By causal past, never by instant. Cost as [`owner_at_rows`]. The reference is
+/// met; otherwise the one owner. By causal past, never by instant; the person-registration gate is read from the whole
+/// set `c` beside each cut ([`owner_at_rows`]), so a reader without the registration reads no owner (`NoOwner`) where a
+/// reader holding it reads the one. Cost as [`owner_at_rows`]. The reference is
 /// `seat.one_owner`.
 pub fn one_owner<R: SeatRow + crate::key_end::KeyEndRow, S: CutSpec<R>>(
     c: &Concluded<'_, R>,
@@ -6072,18 +6102,22 @@ where
     R: SeatRow + crate::key_end::KeyEndRow + crate::Dated<Instant = <R as crate::key_end::KeyEndRow>::T>,
     S: CutSpec<R>,
 {
-    binding_of(c, law, spec, node, Some(*t), &|seats, id| seats.offer_covers(id, t)).filter(|x| !x.1.is_empty())
+    binding_of(c, law, spec, node, Some(*t), &|seats, id| seats.offer_covers(id, t), None).filter(|x| !x.1.is_empty())
 }
 
 /// The live owner of `node` and every binding row (offer) that seats it and passes `keep`: the one reading
 /// [`live_owner`], [`live_binding`] and [`live_binding_at`] share.
-fn binding_of<R: SeatRow + crate::key_end::KeyEndRow, S: CutSpec<R>>(
-    c: &Concluded<'_, R>,
+///
+/// `gate`: the whole concluded set a reader holds, where the person-registration gate of the owner reading is read
+/// beside `c` ([`owner_at_rows`], T1 clarification, 2026-12-04); `None` reads it over `c`. Nothing else is read from it.
+fn binding_of<'a, R: SeatRow + crate::key_end::KeyEndRow, S: CutSpec<R>>(
+    c: &Concluded<'a, R>,
     law: &SeatLaw,
     spec: &S,
     node: &R::Key,
     at: Option<<R as crate::key_end::KeyEndRow>::T>,
     keep: &dyn Fn(&Seats<'_, '_, R, S>, &R::Id) -> bool,
+    gate: Option<&Concluded<'a, R>>,
 ) -> Option<(R::Key, BTreeSet<R::Id>)> {
     let rows: Vec<&R> = c.cs().iter().map(|&q| c.g.row(q)).collect();
     let o: ObjOf<R> = Obj::Key(node.clone());
@@ -6094,7 +6128,10 @@ fn binding_of<R: SeatRow + crate::key_end::KeyEndRow, S: CutSpec<R>>(
     }) {
         return None;
     }
-    let seats = Seats::new(c, law, spec, None);
+    let mut seats = Seats::new(c, law, spec, None);
+    if let Some(w) = gate {
+        seats = seats.with_gate(w.cs().iter().map(|&q| w.g.row(q)).collect());
+    }
     let owner = owner_of_node(&seats, node, &|k| crate::key_end::revoked_at(c, k, at))?;
     let ids = seats.owner_rows(node).into_iter().filter(|x| x.0 == owner && keep(&seats, &x.1)).map(|x| x.1).collect();
     Some((owner, ids))
@@ -8695,11 +8732,12 @@ fn contested_pairs<R: SeatRow>(c: &Concluded<'_, R>, void: &dyn Fn(usize) -> boo
 fn owner_qualifies_in<'r, R: SeatRow + 'r>(
     law: &SeatLaw,
     rows: &[&'r R],
+    gate: Option<&[&'r R]>,
     get: &dyn Fn(&R::Id) -> Option<&'r R>,
     voice_holds: &dyn Fn(&ObjOf<R>, &str, &R::Key) -> bool,
     owner: &R::Key,
 ) -> bool {
-    if owner_is_person(law, rows, owner) {
+    if owner_is_person(law, rows, gate.unwrap_or(rows), owner) {
         return true;
     }
     if registered_agents(law, rows.iter().copied()).contains(owner) {
@@ -8728,10 +8766,14 @@ fn owner_qualifies_in<'r, R: SeatRow + 'r>(
 /// an agent's, a later record's), or, for a person's own genesis `key:record`, the FOUNDING of their self roster
 /// ([`self_founding`] of scope `self`: an `Offer` of `Conf::Own` over its own row, `to` the key, signed by it; a
 /// voice's founding is no person's federation record: room keys own by their own route, [`Seats::owner_qualifies`] (b)).
-/// Each states [`SeatRow::user_registration`] and is the owner key's own.
-fn owner_is_person<R: SeatRow>(law: &SeatLaw, rows: &[&R], owner: &R::Key) -> bool {
+/// Each states [`SeatRow::user_registration`] and is the owner key's own. `gate` is the set the registration is read
+/// over (`rows` unless [`owner_at_rows`] gives the whole concluded set a reader holds: T1 clarification, 2026-12-04); it
+/// reads that a registration is HELD and no end of anything.
+fn owner_is_person<R: SeatRow>(law: &SeatLaw, rows: &[&R], gate: &[&R], owner: &R::Key) -> bool {
     let o: ObjOf<R> = Obj::Key(owner.clone());
-    let registered = rows.iter().any(|&q| {
+    // `gate`: the rows the registration is read over (the set read, or the whole set a reader holds); the binding and its
+    // withdrawal stay in `rows`
+    let registered = gate.iter().any(|&q| {
         q.user_registration()
             && q.signer() == owner
             && ((q.seat_kind() == SeatKind::Offer
