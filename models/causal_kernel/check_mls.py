@@ -59,8 +59,10 @@ A1, A2, A3 = (add("a1", "S", "d1", ("p1",), ("S",)), add("a2", "S", "d2", ("p1",
               add("a3", "S", "d3", ("p1", "d1"), ("a2",)))
 BASE = [F, ADDP, S, A1, A2, A3]
 BN = ("addp", "a3")
-V1, V2, V3 = (M.vouch("v1", "d1", "p1", "f", 0, 10), M.vouch("v2", "d2", "p1", "f", 0, 10),
-              M.vouch("v3", "d3", "p1", "f", 0, 10))
+# (M10: a device-signed vouch names, as `refs.also.voice`, the newest head of its person's key roster that seats the device:
+# a3 seats d1, d2 and d3, so the Commit reader finds the member-to-device link in the vouch's own past)
+V1, V2, V3 = (M.vouch("v1", "d1", "p1", "f", 0, 10, ("a3",)), M.vouch("v2", "d2", "p1", "f", 0, 10, ("a3",)),
+              M.vouch("v3", "d3", "p1", "f", 0, 10, ("a3",)))
 ALL3 = [V1, V2, V3]
 N3 = head("n", BN + ("v1", "v2", "v3"), ("addp",))
 INF = ST.offer("i", "a", ("a",), "founder", "@", "self", cohort_subkind="infrastructure")
@@ -68,7 +70,8 @@ ADDIN = ST.offer("addin", "a", "nn", "node", "i", "group", ("i",), head=("i",), 
 RESIGN = ST.withdraw("wp", "p1", "addp", ("addp",))
 REMOVE = ST.unseat("x", "a", "p1", "member", "f", "group", ("addp",), head=("addp",), policy="community_remove",
                    cosigners=("b",))
-RV3 = KE.revoke("rv3", "d3", 3, names=("a3",))
+# d3's revocation names the rows it holds good, `trusted_through` (M10.6): the vouch v3, which the revocation does not have in its past
+RV3 = dict(KE.revoke("rv3", "d3", 3, names=("a3",)), tt=("v3",))
 
 # (name, rows, row, room, want): want a sorted list of device keys, or ["wait", id]
 MEMBERS = [

@@ -290,6 +290,13 @@ pub trait SeatRow: Row {
     fn edge_body(&self) -> Option<Obj<Self::Id, Self::Key>> {
         None
     }
+    /// On an END of a key's voice (a self roster's eviction of the key, a revocation of the key in either lane): the rows
+    /// it names in `refs.trusted_through`, "the last rows of the revoked key held good" (at most 64). A row the key signed
+    /// counts for its person only where every end the reader holds reaches it: it is among the end's ancestors, or among
+    /// these or in their past ([`author_person_at`], M10.5). Default empty: the end holds no row good.
+    fn trusted_through(&self) -> &[Self::Id] {
+        &[]
+    }
     /// The key a quarantine marker or a slashing verdict is about. Default `None`.
     fn target_key(&self) -> Option<&Self::Key> {
         None
@@ -5920,6 +5927,104 @@ pub fn person_at<R: SeatRow, S: CutSpec<R>>(
     } else {
         None
     }
+}
+
+/// The party of a row the key AUTHORED (M10.5, M10.6, ruled by the Constitution session 2026-12-04): [`person_at`], unless
+/// some END of key `k`'s voice that the reader holds (a self roster's concluded eviction of `k` that has landed, or a
+/// revocation of `k` in either lane) does not reach row `at`: the row is neither among the end's ancestors nor named by
+/// the end's [`SeatRow::trusted_through`] (or in the past of a row it names: the `prev` chain). Then no person. No
+/// instant: nothing waits on a clock, and a later end never un-counts a row it reaches.
+///
+/// Which to call: THIS for the party of a row `k` signed (a consent row's party, [`crate::consent::Reading::person`]; a
+/// leaf vouch's member-to-device link, [`crate::mls::members_for_commit`]); [`person_at`] for a COUNT over persons, which
+/// keeps its head-wise rule 4 (an eviction concurrent with the row cuts the key only for a row that has every head the
+/// eviction names in its past). For an authored row the end that does not reach it leaves it no party: a grant counts for no
+/// one, a revocation blocks as an unresolved key's (CC C1.8c) and the same person's other key does not lift it. The
+/// reference is `seat.author_person_at`.
+pub fn author_person_at<R: SeatRow + crate::key_end::KeyEndRow, S: CutSpec<R>>(
+    c: &Concluded<'_, R>,
+    at: usize,
+    law: &SeatLaw,
+    spec: &S,
+    k: &R::Key,
+) -> Option<ObjOf<R>> {
+    let p = person_at(c, at, law, spec, k)?;
+    if author_unreached(c, law, spec, at, k) {
+        None
+    } else {
+        Some(p)
+    }
+}
+
+/// Whether `c` holds a concluded, landed eviction of `k` from a self roster (an end of `k`'s voice, whatever row it reaches).
+/// [`crate::mls::members_for_commit`] reads it over the Commit's own past: an evicted device is no leaf.
+pub fn key_evicted<R: SeatRow, S: CutSpec<R>>(c: &Concluded<'_, R>, law: &SeatLaw, spec: &S, k: &R::Key) -> bool {
+    !key_evictions(c, law, spec, k).is_empty()
+}
+
+/// Whether some end of key `k`'s voice held in `c` does not reach row `at` ([`author_person_at`]).
+fn author_unreached<R: SeatRow + crate::key_end::KeyEndRow, S: CutSpec<R>>(
+    c: &Concluded<'_, R>,
+    law: &SeatLaw,
+    spec: &S,
+    at: usize,
+    k: &R::Key,
+) -> bool {
+    eviction_unreached(c, law, spec, at, k) || revocation_unreached(c, at, k)
+}
+
+/// Whether a concluded, landed eviction of `k` from a self roster does not reach row `at`.
+fn eviction_unreached<R: SeatRow, S: CutSpec<R>>(c: &Concluded<'_, R>, law: &SeatLaw, spec: &S, at: usize, k: &R::Key) -> bool {
+    key_evictions(c, law, spec, k).into_iter().any(|e| !end_reaches(c, e, at))
+}
+
+/// Whether a revocation of `k` (either lane) does not reach row `at`. This is the ONE place the revocation case of M10.6 is
+/// read: a row of `k` its revocation does not reach is no one's, a REVOCATION of consent among them blocks as an
+/// unresolved key's (C1.8c) and is not lifted by the same person's other key (a softening is pending).
+fn revocation_unreached<R: SeatRow + crate::key_end::KeyEndRow>(c: &Concluded<'_, R>, at: usize, k: &R::Key) -> bool {
+    key_revocations(c, k).into_iter().any(|e| !end_reaches(c, e, at))
+}
+
+/// The concluded evictions of `k` from a self roster that have landed (the set [`evicted_from`] reads): an unseat of `k`
+/// over a self roster's founding row, in the roster's own scope; a counted one only where it stands at the reading
+/// ([`quorum_standing`]).
+fn key_evictions<R: SeatRow, S: CutSpec<R>>(c: &Concluded<'_, R>, law: &SeatLaw, spec: &S, k: &R::Key) -> Vec<usize> {
+    c.cs()
+        .iter()
+        .copied()
+        .filter(|&e| {
+            let er = c.g.row(e);
+            er.seat_kind() == SeatKind::Unseat
+                && er.to().contains(k)
+                && matches!(er.obj(), Some(Obj::Row(g)) if c.g.idx(&g).is_some_and(|gi| {
+                    let gr = c.g.row(gi);
+                    self_founding(law, gr) && gr.scope() == er.scope()
+                }))
+                && (!self_roster_change(er) || Quorum::Landed == quorum_standing(c, law, spec, None, e))
+        })
+        .collect()
+}
+
+/// The concluded revocations of `k`, either lane: a key-lane revocation, a concluded registered self-unseat
+/// ([`crate::key_end::key_ends`] filtered as [`crate::key_end::revoked_at`] reads them).
+fn key_revocations<R: SeatRow + crate::key_end::KeyEndRow>(c: &Concluded<'_, R>, k: &R::Key) -> Vec<usize> {
+    crate::key_end::key_ends(c, k, &BTreeSet::new())
+        .into_iter()
+        .map(|(e, _)| e)
+        .filter(|&e| {
+            let r = c.g.row(e);
+            r.revocation().is_some() || registered_self_unseat(r, k)
+        })
+        .collect()
+}
+
+/// End `e` reaches row `at`: `at` is `e` itself or among its ancestors, or `e` names it in `trusted_through` or names a row
+/// that has it in its past (the `prev` chain puts the rest of a series in the end's past).
+fn end_reaches<R: SeatRow>(c: &Concluded<'_, R>, e: usize, at: usize) -> bool {
+    if e == at || c.g.in_past(at, e) {
+        return true;
+    }
+    c.g.row(e).trusted_through().iter().filter_map(|t| c.g.idx(t)).any(|t| t == at || c.g.in_past(at, t))
 }
 
 /// A person's live keys over the concluded set `c`, with no instant: the inverse of [`persons_of`]. The keys of the

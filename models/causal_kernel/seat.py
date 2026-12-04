@@ -4548,7 +4548,57 @@ def person_of(S, rid, k):
     if not S.C.get(rid): return None
     anc = S.anc[rid]
     P = [q for q in S.Cs if q["id"] in anc]
-    return person_in(P, k, keep=lambda g: not evicted_from(S, rid, g, k))
+    # MUTATION counts_take_author_end: the party of a counted voice reads the authored-row ends too (M10.10)
+    return person_in(P, k, keep=lambda g: not evicted_from(S, rid, g, k)
+                     and not ("counts_take_author_end" in MUT and author_unreached(S, rid, k)))
+
+
+def key_evictions(S, k):
+    """The concluded evictions of key k from a self roster that have landed (rule 4's own set: evicted_from reads these):
+    an unseat of k over a self roster, in the roster's own scope; a counted one only where it stands at the reading."""
+    landed = landed_evictions(S, S.Cs) if "landed_eviction_unread" not in MUT else []
+    out = []
+    for e in list(S.Cs) + landed:
+        if e["kind"] != "unseat" or k not in e["to"]: continue
+        g = S.by.get(e.get("obj"))
+        if g is None or g["kind"] != "offer" or g.get("obj") != g["id"] or kind_of(S.by, g["id"]) not in SELF_KINDS \
+                or e.get("scope") != g.get("scope"): continue
+        if self_roster_change(e) and "answers_unread" not in MUT and e["id"] in S.C and not stands(S, e["id"]): continue
+        out.append(e)
+    return out
+
+
+def key_revocations(S, k):
+    """The concluded revocations of key k, either form (key_end.revocations: a key-lane revoke row, a registered
+    self-unseat)."""
+    import key_end as _KE
+    return list(_KE.revocations(S, k))
+
+
+def end_reaches(S, e, rid):
+    """The end e of a key's voice reaches the row rid: rid is among e's ancestors, or e names it in `trusted_through`
+    (the row `tt` of e, "the last rows of the revoked key held good"; a named row's own past is among e's reach, the
+    `prev` chain). The end row itself is its own. MUTATION trusted_through_ignored: only e's ancestors."""
+    if e["id"] == rid or rid in S.anc[e["id"]]: return True
+    if "trusted_through_ignored" in MUT: return False
+    return any(t == rid or (t in S.anc and rid in S.anc[t]) for t in e.get("tt", ()))
+
+
+def author_unreached(S, rid, k):
+    """Some end of key k that the reader holds (a landed eviction from a self roster, or a revocation of either form)
+    does not reach row rid (M10.5)."""
+    return any(not end_reaches(S, e, rid) for e in key_evictions(S, k) + key_revocations(S, k))
+
+
+def author_person_at(S, rid, k):
+    """The party of an AUTHORED row (M10.5, ruled by the Constitution session 2026-12-04): the person key k is at row rid
+    (person_of), unless some end of k's voice the reader holds does not reach the row (end_reaches): then no person.
+    Call this for the party of a row k signed (a consent row's party, a vouch's member-to-device link); call person_of
+    for a COUNT over persons, which keeps the head-wise rule 4 reading (an end concurrent with the row cuts nothing
+    there). MUTATION end_in_past_only: the ends are read in the row's past only (person_of's reading)."""
+    p = person_of(S, rid, k)
+    if p is None or "end_in_past_only" in MUT: return p
+    return None if author_unreached(S, rid, k) else p
 
 
 _PERSON_IN = {}

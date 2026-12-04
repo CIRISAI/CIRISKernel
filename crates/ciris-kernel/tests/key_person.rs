@@ -5,7 +5,7 @@ mod common;
 use ciris_kernel::cut::{Cut, CutSpec};
 use ciris_kernel::key_end::KeyView;
 use ciris_kernel::layers::{conclude, kept};
-use ciris_kernel::seat::{nodes_of, person_at, person_keys, quorum_standing, seat_rule, stands, Obj, Quorum};
+use ciris_kernel::seat::{author_person_at, nodes_of, person_at, person_keys, quorum_standing, seat_rule, stands, Obj, Quorum};
 use ciris_kernel::window::{self, Outcome};
 use common::*;
 use std::collections::{BTreeMap, BTreeSet};
@@ -37,6 +37,39 @@ fn a_key_to_its_person_at_a_row() {
         }
     }
     report("a key's person at a row (check_key_person.py)", cases, bad);
+    assert_eq!(bad, 0);
+}
+
+/// M10.5, M10.6: the party of a row a key AUTHORED (`seat::author_person_at`): the person, unless an end of the key's voice
+/// the reader holds (a landed eviction, a revocation) does not reach the row (its ancestors, or `trusted_through`).
+#[test]
+fn the_party_of_an_authored_row() {
+    let fx = fixture("key_person.json");
+    let law = law_of(fx.at("law"));
+    let (mut cases, mut bad) = (0usize, 0usize);
+    for case in fx.at("author").arr() {
+        let refs: BTreeMap<String, String> =
+            case.at("refs").obj().iter().map(|(k, v)| (k.clone(), v.s().to_string())).collect();
+        let rows = rows_with_refs(case.at("rows").arr(), &refs);
+        let key = case.at("key").s().to_string();
+        let rid = case.at("row").s().to_string();
+        let want = case.at("person").opt_s().map(Obj::Key);
+        for reversed in [false, true] {
+            let mut rs = rows.clone();
+            if reversed {
+                rs.reverse();
+            }
+            let c = conclude(kept(&rs, |_| true), |p| seat_rule(p, &law, &DictCut, &|_| true), None);
+            let i = c.g.idx(&rid).expect("the row asked at");
+            let got = author_person_at(&c, i, &law, &DictCut, &key);
+            cases += 1;
+            if got != want {
+                bad += 1;
+                eprintln!("  {}: got {got:?}, expected {want:?}", case.at("name").s());
+            }
+        }
+    }
+    report("the party of an authored row (check_key_person.py)", cases, bad);
     assert_eq!(bad, 0);
 }
 

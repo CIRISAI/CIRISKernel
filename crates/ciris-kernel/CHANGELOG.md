@@ -1,5 +1,13 @@
 # Changelog — ciris-kernel
 
+## [0.6.20]
+
+CC pin: TODO
+
+- **Added: `also.voice` on the MLS families, and the vouch's link read in the vouch's past** (M10, Constitution session 2026-12-04). `mls:commit`, `mls:key_package`, `mls:welcome` and `mls:leaf_vouch` rows signed by a self-roster key that is not the roster's genesis key name in `refs.also.voice` the newest head of that self's key roster in which the signing key is seated (WIRE_MAP.md, ADOPTING.md). `mls::members_for_commit` reads each vouch's member-to-device link in the VOUCH's own causal past (through `seat::author_person_at`), where it read it in the Commit head's past, in which a device's self-roster add never is; evictions of the device and device revocations are still read in the Commit head's past. `members_at` and `leaf_vouch_live` are unchanged. Cases M10.1, M10.2 in `check_commit.py`; the old cases state each vouch's voice (`also.voice`) in its names and the device's revocation names the vouch in `trusted_through`, so no old answer changed. Plant `vouch_link_in_head_past`.
+- **Added: `seat::author_person_at`, `SeatRow::trusted_through`** (M10.5, scoped). The party of an AUTHORED row (a consent row, a vouch's member-to-device link) is `person_at`, unless an end of the key's voice the reader holds (a landed self-roster eviction, a revocation in either lane) neither has the row among its ancestors nor names it in `trusted_through`: then none. No instant. Counts over persons keep `person_at` (head-wise rule 4), unchanged: M10.10. `consent::Reading::person` documents that an implementor reads `author_person_at`. Cases M10.3 to M10.10 in `check_key_person.py` (fixture `key_person.json` `author`), the consent outcomes M10.5 to M10.8 in `check_consent_state.py`; plants `end_in_past_only`, `trusted_through_ignored`, `counts_take_author_end`.
+- **Added: an end names the ended key's newest rows held good** (M10.6). `trusted_through` on an eviction or a revocation (for consent, the newest row of each consent series; the `prev` chain puts the rest in the end's past, which `author_person_at` reads: a row in the past of a named row is reached). A row of the ended key the end does not reach: a grant counts for no one; a revocation blocks as an unresolved key's (C1.8 c) and the same person's other key does not lift it. That last point is one clearly separated branch (`seat::revocation_unreached`); a softening is pending.
+
 ## [0.6.19]
 
 Pins Constitution `v1.0-rc23-pre12` (8bf8e0d, family_model sha256 cc147cd2, 193 families), unchanged from 0.6.18. Does NOT read the charter `suites` member. The MLS rulings M4, M5′ and M6 (2026-12-04) are read from the Constitution session, ahead of their text.

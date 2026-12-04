@@ -333,6 +333,8 @@ pub struct TRow {
     /// A Commit's `prev`, `further` (`refs.further_prev`) and the `leaves` of its tree (mls).
     pub prev: Option<String>,
     pub further: Vec<String>,
+    /// An end's `trusted_through` (`tt`): the rows it holds good (M10.5).
+    pub trusted: Vec<String>,
     pub leaves: Option<Vec<String>>,
     pub under: Option<String>,
     pub window: Option<String>,
@@ -470,6 +472,7 @@ impl TRow {
             cites: strs(&m, "cites"),
             prev: opt(&m, "prev"),
             further: strs(&m, "further"),
+            trusted: strs(&m, "tt"),
             leaves: m.get("leaves").filter(|x| matches!(x, J::Arr(_))).map(|x| x.strs()),
             under: opt(&m, "under"),
             window: opt(&m, "window"),
@@ -595,6 +598,9 @@ impl SeatRow for TRow {
     }
     fn sub(&self) -> bool {
         self.f("sub").is_some_and(|x| x.b())
+    }
+    fn trusted_through(&self) -> &[String] {
+        &self.trusted
     }
     fn head(&self) -> &[String] {
         &self.head

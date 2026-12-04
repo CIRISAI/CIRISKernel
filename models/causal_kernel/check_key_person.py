@@ -1245,6 +1245,67 @@ def answer_problems():
     return out
 
 
+# ---- M10.5 / M10.6 (Constitution session, 2026-12-04): an END of a key's voice ends an authored row's party.
+# seat.author_person_at: the party of a row the key SIGNED (a consent row, a vouch's member-to-device link) is its person
+# (person_of) only where every end of the key the reader holds (a landed eviction from a self roster, a revocation of either
+# form) reaches the row: the row is among the end's ancestors, or the end names it in `trusted_through` (`tt`). A COUNT keeps
+# person_of's head-wise rule 4 (M10.10). No instant.
+def authored(i, signer, names):
+    """A row `signer` authored (a consent row, a vouch): it names the voice head it reads (`also.voice`)."""
+    return R(i, "note", signer, tuple(names))
+
+
+E2NAMED = dict(E2, tt=("ra",))                                                    # k2's eviction holds the row `ra` good
+E2LATER = ST.unseat("e2l", "k1", "k2", "self", "S", "group", ("a3", "ra"), head=("a3",), policy="self_roster_evict",
+                    counted="self", cosigners=("k3",))                            # an eviction that has `ra` in its past
+RA = authored("ra", "k2", ("a2",))                                                # k2's row, concurrent with its eviction
+RV2 = dict(KE.revoke("rv2", "k2", 3, names=("a2",)), tt=("ra",))                 # k2's revocation of its own key
+RV2N = KE.revoke("rv2", "k2", 3, names=("a2",))                                   # the same naming no row held good
+# (name, rows, row asked at, key, person expected)
+AUTHOR_CASES = [
+    ("M10.3 two devices of one person sign rows: the first is the person's",
+     [S, A2, A3, authored("n2", "k2", ("a2",)), authored("n3", "k3", ("a3",))], "n2", "k2", "k1"),
+    ("M10.3 the second device's row is the same person's (R1: one person both sides)",
+     [S, A2, A3, authored("n2", "k2", ("a2",)), authored("n3", "k3", ("a3",))], "n3", "k3", "k1"),
+    ("M10.4 device k2 evicted; its row after the eviction names an older voice head: a reader holding the eviction reads no party",
+     [S, A2, A3, E2, RA], "ra", "k2", None),
+    ("M10.4b the same reader without the eviction reads the row at the named head: the person",
+     [S, A2, A3, RA], "ra", "k2", "k1"),
+    ("M10.4 the evicting row's own eviction in the row's past: no party either",
+     [S, A2, A3, E2, authored("rb", "k2", ("e2",))], "rb", "k2", None),
+    ("M10.5 the eviction names the row in trusted_through: the row is the person's",
+     [S, A2, A3, E2NAMED, RA], "ra", "k2", "k1"),
+    ("M10.6 the eviction omits the row: no party (a grant counts for no one, a revocation blocks as an unresolved key's)",
+     [S, A2, A3, E2, RA], "ra", "k2", None),
+    ("M10.7 a grant after the eviction that the eviction does not reach: no party",
+     [S, A2, A3, E2, authored("ga", "k2", ("a3",))], "ga", "k2", None),
+    ("M10.7 the same grant before any eviction is held: the person",
+     [S, A2, A3, authored("ga", "k2", ("a3",))], "ga", "k2", "k1"),
+    ("M10.8 a row evicted LATER (the eviction has it among its ancestors) is still the person's",
+     [S, A2, A3, E2LATER, RA], "ra", "k2", "k1"),
+    ("M10.9 the eviction names a row concurrent with it in trusted_through: it counts",
+     [S, A2, A3, dict(E2, tt=("rc",)), authored("rc", "k2", ("a2",))], "rc", "k2", "k1"),
+    ("M10.9 a row in the past of a trusted_through row counts too (the prev chain)",
+     [S, A2, A3, dict(E2, tt=("rd",)), authored("rc", "k2", ("a2",)), authored("rd", "k2", ("rc",))], "rc", "k2", "k1"),
+    ("M10.9 a row of the key the eviction neither names nor has in its past: no party",
+     [S, A2, A3, dict(E2, tt=("rd",)), authored("rc", "k2", ("a2",)), authored("rd", "k2", ("a2",))], "rc", "k2", None),
+    ("M10.5 a revocation of the key (key lane) naming the row in trusted_through: the row is the person's",
+     [S, A2, A3, RV2, RA], "ra", "k2", "k1"),
+    ("M10.6 a revocation of the key that omits the row: no party",
+     [S, A2, A3, RV2N, RA], "ra", "k2", None),
+    ("a key with no end held: the person", [S, A2, A3, RA, authored("rz", "k3", ("a3",))], "rz", "k3", "k1"),
+    ("another key's end ends nothing of this key's rows", [S, A2, A3, E3, authored("rk", "k2", ("a2",))], "rk", "k2", "k1"),
+]
+CASES += [
+    ("M10.10 a counted voice of a key concurrent with its eviction (rule 4: the eviction's head not in the row's past) still "
+     "counts as today: the person", [S, A2, A3, E2, at(("a2",))], "k2", "k1"),
+]
+
+
+def author_answer(rows, rid, k):
+    return ST.author_person_at(CK.concluded(CK.kept(list(ELW.opened(rows))), RULE), rid, k)
+
+
 PLANTS = ("person_evict_unread", "person_first", "person_any_kind", "person_end_unread", "concurrent_eviction_unread",
           "persons_unread", "base_by_key", "revoked_voice_kept", "agent_speaks", "lift_author_device", "genesis_unread",
           "fold_lift_by_key", "fold_author_by_key", "remover_counted_over", "opener_withdrawal_voter",
@@ -1253,6 +1314,7 @@ PLANTS = ("person_evict_unread", "person_first", "person_any_kind", "person_end_
           "rebinding_unread", "landed_eviction_unread", "landed_add_unread",
           "self_founding_family", "mutual_evictions_land", "rival_line_unread", "line_order_unread",
           "claimed_cosigner_counted", "seat_voice_counted", "line_key_end_unread", "agent_by_seat_only", "person_key_lane_unread",
+          "end_in_past_only", "trusted_through_ignored", "counts_take_author_end",
           "registered_by_past", "voice_founder_unread", "voice_key_reseats", "agent_voice_adds", "agent_voice_counted", "agent_founds_alone", "room_key_no_person") + ANSWER_PLANTS + RCV_PLANTS + LIVE_OWNER_PLANTS
 KE_PLANTS = ("person_key_lane_unread",)   # planted in key_end: a key's one set of ends
 
@@ -1286,6 +1348,15 @@ def main():
         for o in orders(rows):
             n += 1
             if answer_in(o, k) != got:
+                problems.append("%s: order %s differs" % (name, [r["id"] for r in o]))
+                break
+    for name, rows, rid, k, want in AUTHOR_CASES:
+        got = author_answer(rows, rid, k)
+        if got != want:
+            problems.append("%s: got %r, expected %r" % (name, got, want))
+        for o in orders(rows)[:21]:
+            n += 1
+            if ST.author_person_at(CK.arrive(ELW.opened(o), RULE), rid, k) != got:
                 problems.append("%s: order %s differs" % (name, [r["id"] for r in o]))
                 break
     for name, rows, rid, want in COUNT_CASES:
@@ -1363,6 +1434,7 @@ def main():
         (KE.MUT if plant in KE_PLANTS else AU.MUT if plant in RCV_PLANTS else ST.MUT).add(plant)
         try:
             hit = [c[0] for c in CASES if answer(c[1], c[2]) != c[3]] + \
+                  [c[0] for c in AUTHOR_CASES if author_answer(c[1], c[2], c[3]) != c[4]] + \
                   [c[0] for c in COUNT_CASES if concludes(c[1], c[2]) != c[3]] + \
                   [c[0] for c in WINDOW_CASES if window_outcome(c[1]) != c[2]] + \
                   [c[0] for c in BALLOT_CASES if concludes(c[1], c[2]) != c[3]] + \
@@ -1390,7 +1462,7 @@ def main():
           "%d of an owner's nodes, %d of a node's reception, %d of a self roster's answers), %d arrival orders, "
           "%d of %d planted breaks caught"
           % ("ok" if not problems else "%d problems" % len(problems),
-             len(CASES) + len(COUNT_CASES) + len(WINDOW_CASES) + len(BALLOT_CASES) + len(R74_CASES) + len(R78K_CASES)
+             len(CASES) + len(AUTHOR_CASES) + len(COUNT_CASES) + len(WINDOW_CASES) + len(BALLOT_CASES) + len(R74_CASES) + len(R78K_CASES)
              + len(LATENT_CASES) + len(PERSON_KEYS_CASES) + len(NODES_CASES) + len(RCV_CASES) + len(ANSWER_CASES) + len(ANSWER_KEYS_CASES), len(CASES),
              len(COUNT_CASES), len(WINDOW_CASES), len(BALLOT_CASES), len(R74_CASES), len(R78K_CASES), len(LATENT_CASES),
              len(PERSON_KEYS_CASES), len(NODES_CASES), len(RCV_CASES), len(ANSWER_CASES) + len(ANSWER_KEYS_CASES), n, caught, len(PLANTS)))

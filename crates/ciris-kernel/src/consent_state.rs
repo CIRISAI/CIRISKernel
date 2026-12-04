@@ -235,7 +235,9 @@ pub enum Party<K> {
 }
 
 /// The party of a row signed by `signer`, read AT `row` (inclusive): `Person(p)` where `rd.person(signer, row, true)`
-/// is `Some(p)`, else `Unresolved(signer)` (C1.8 a).
+/// is `Some(p)`, else `Unresolved(signer)` (C1.8 a). The row is AUTHORED by `signer`, so the reading's `person` is
+/// [`crate::seat::author_person_at`] (M10.5, M10.6): a row the key's ended voice does not reach is `Unresolved`: a grant
+/// counts for no one and a revocation blocks (C1.8 c), and the same person's other key does not lift it.
 pub fn party_of<I, K: Clone>(rd: &dyn crate::consent::Reading<I, K>, signer: &K, row: &I) -> Party<K> {
     match rd.person(signer, row, true) {
         Some(p) => Party::Person(p),

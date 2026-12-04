@@ -219,6 +219,7 @@ fn live_in<'a, 'b, R, S>(
     roster: &BTreeSet<R::Key>,
     room: &Obj<R::Id, R::Key>,
     t: Option<<R as KeyEndRow>::T>,
+    vouch_link: bool,
 ) -> BTreeMap<R::Key, BTreeSet<R::Id>>
 where
     R: LeafVouchRow,
@@ -251,7 +252,15 @@ where
         if !covers_at(Some(from), Some(until), &t) {
             continue;
         }
-        if !keys.entry(m.clone()).or_insert_with(|| seat::person_keys(c, law, spec, m)).contains(d) {
+        if vouch_link {
+            // M10: a Commit reads each vouch's member-to-device link in the VOUCH's own causal past (the device's self-roster
+            // add is never in the Commit's past), through the authored-row reading (M10.5: an end of the device's voice
+            // held in `vc` that does not reach the vouch ends the link); an eviction of the device in the Commit's own
+            // past still removes the leaf. The vouch's past is read in `vc`, the whole held set.
+            if seat::author_person_at(vc, v, law, spec, d) != Some(Obj::Key(m.clone())) || seat::key_evicted(c, law, spec, d) {
+                continue;
+            }
+        } else if !keys.entry(m.clone()).or_insert_with(|| seat::person_keys(c, law, spec, m)).contains(d) {
             continue;
         }
         if key_end::revoked_at(c, d, Some(t)) || withdrawn(vc, v, who) {
@@ -285,7 +294,7 @@ where
     S: CutSpec<R>,
 {
     let roster = seat::live_roster(c, law, spec, room);
-    live_in(c, c, law, spec, who, &roster, room, Some(*t)).remove(device).unwrap_or_default()
+    live_in(c, c, law, spec, who, &roster, room, Some(*t), false).remove(device).unwrap_or_default()
 }
 
 /// The leaves of `room` at the roster head of the held row `head` (the row that names it, as
@@ -310,7 +319,7 @@ where
         c.g.ancestors(i).iter().filter(|q| c.cs().binary_search(q).is_ok()).map(|q| c.g.row(q)).collect();
     let sub = Concluded::with(Graph::new(past.iter().copied()), None);
     let t = c.g.row(i).asserted_at();
-    Ok(live_in(&sub, &sub, law, spec, who, &roster, room, t).into_keys().collect())
+    Ok(live_in(&sub, &sub, law, spec, who, &roster, room, t, false).into_keys().collect())
 }
 
 /// The leaves a Commit's tree may hold: [`members_at`] of the Commit row, except that the vouches (their withdrawals,
@@ -340,7 +349,7 @@ where
         c.g.ancestors(i).iter().filter(|q| c.cs().binary_search(q).is_ok()).map(|q| c.g.row(q)).collect();
     let sub = Concluded::with(Graph::new(past.iter().copied()), None);
     let t = c.g.row(i).asserted_at();
-    Ok(live_in(&sub, c, law, spec, who, &roster, room, t).into_keys().collect())
+    Ok(live_in(&sub, c, law, spec, who, &roster, room, t, true).into_keys().collect())
 }
 
 /// The leaves added and removed between two heads of `room`: [`members_at`] at `to` less [`members_at`] at `from`, and
