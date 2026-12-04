@@ -67,6 +67,18 @@ Whose consent a row states (Constitution C1.8, ruling of 2026-12-04; rust `conse
 `consent_read` is the one reading a capacity row's consent calls. A case row carries `signer`, `person` (what person()
 answers at that row, or None) and `person_at_head` (used ONLY by the party_head_read plant). More plants: party_head_read,
 party_signer_key, unresolved_grant_counts, unresolved_revoke_ignored, outsider_party.
+
+`consent_read_why` (rust `consent_state::consent_read_why`, `NotGranted`) answers the reading with the reason it did not
+grant: ("ok", rows), ("ended", None), ("revoked", the union of the Revoked folds' basis rows), ("expired", the expired
+covering rows), ("not_covered", None), ("none", None); `consent_read` is it. Plants why_expired_as_none,
+why_revoked_rows_wrong.
+
+A withdrawn revocation (C1.9, Constitution ruling): a revoke later withdrawn still sets its party's boundary, at the later
+of its own instant and the withdrawal's; only the party's own later grant undoes it, a withdrawal never does. The caller
+MUST NOT drop a withdrawn revoke: it presents it unchanged (stance "revoked" at its own instant) and presents the
+`withdraws` / `recants` row that targets it ALSO as stance "revoked", at the withdrawal's instant, naming the revoke. The
+fold needs no change; a grant must name the WITHDRAWAL (a grant naming only the revocation does not have the withdrawal in
+its past and stays out). Plant withdrawn_revoke_dropped (the caller drops a revoke that a later revoked row names).
 """
 MUT = set()
 
@@ -105,6 +117,9 @@ def _fold(rows, whose, target_ended):
         return "ended", []
     anc = _past(rows)
     revs = [r for r in rows if r["stance"] == "revoked" and (r["party"] == whose or "other_party_revokes" in MUT)]
+    if "withdrawn_revoke_dropped" in MUT:      # a caller that deletes a revoke some later revoked row names (C1.9 forbids it)
+        named = {n for r in rows if r["stance"] == "revoked" for n in r["names"]}
+        revs = [r for r in revs if r["id"] not in named]
     grants = [r for r in rows if r["stance"] == "granted" and (r["party"] == whose or "other_party_restores" in MUT)]
     if not revs:
         counting = grants
@@ -183,8 +198,10 @@ def _party(r):
     return party_of(r["person"], r["signer"])
 
 
-def consent_read(rows, principals, want, target_end=(), expired=()):
-    """rows: dicts with id, signer, person, person_at_head, stance, at, names, scope. None, or the sorted evidence ids."""
+def consent_read_why(rows, principals, want, target_end=(), expired=()):
+    """Same args as consent_read. ("ok", sorted evidence ids) or (reason, rows or None): "ended" None; "revoked" the union of
+    the Revoked folds' basis rows; "expired" the expired covering rows; "not_covered" None; "none" None.
+    Precedence: ended, revoked, ok (an unexpired covering row), expired, not_covered, none."""
     pr = [dict(r, party=_party(r)) for r in rows]
     who = [("P", p) for p in principals]
     if "outsider_party" in MUT:
@@ -194,15 +211,34 @@ def consent_read(rows, principals, want, target_end=(), expired=()):
             if ("unresolved_grant_counts" in MUT and r["stance"] in ("granted", "revoked")) or (
                     r["stance"] == "revoked" and "unresolved_revoke_ignored" not in MUT):
                 who.append(r["party"])
-    folds = []
+    folds = []   # (is a person, stance, basis) with expired rows still in
     for w in who:
         st, basis = stance_fold_with_basis(pr, w, target_end)
-        if w[0] == "P":
-            folds.append((st, [b for b in basis if b[0] not in expired]))
-        elif "unresolved_grant_counts" in MUT:
-            folds.append((st, basis))
-        elif st in ("revoked", "ended"):
-            folds.append((st, []))
-        else:
-            folds.append(("none", []))
-    return joint(folds, want)
+        if w[0] == "U" and "unresolved_grant_counts" not in MUT and st not in ("revoked", "ended"):
+            st, basis = "none", []
+        folds.append((w[0] == "P" or "unresolved_grant_counts" in MUT, st, basis))
+    if any(st == "ended" for _, st, _ in folds):
+        return "ended", None
+    if "joint_revoke_ignored" not in MUT and any(st == "revoked" for _, st, _ in folds):
+        if "why_revoked_rows_wrong" in MUT:
+            return "revoked", []
+        return "revoked", sorted({i for _, st, b in folds if st == "revoked" for i, _ in b})
+    granted, live, dead = False, set(), set()
+    for person, st, basis in folds:
+        if not (person and st.startswith("granted")):
+            continue
+        granted = True
+        for i, sc in basis:
+            if "joint_any_scope" in MUT or any(scope_covers(t, want) for t in sc):
+                (dead if i in expired else live).add(i)
+    if live:
+        return "ok", sorted(live)
+    if dead:
+        return ("none", None) if "why_expired_as_none" in MUT else ("expired", sorted(dead))
+    return ("not_covered", None) if granted else ("none", None)
+
+
+def consent_read(rows, principals, want, target_end=(), expired=()):
+    """rows: dicts with id, signer, person, person_at_head, stance, at, names, scope. None, or the sorted evidence ids."""
+    why, ids = consent_read_why(rows, principals, want, target_end, expired)
+    return ids if why == "ok" else None

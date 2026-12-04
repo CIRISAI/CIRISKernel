@@ -3,7 +3,8 @@
 
 mod common;
 use ciris_kernel::consent_state::{
-    consent_read, joint, scope_covers, stance_fold, stance_fold_with_basis, Basis, Stance, Word,
+    consent_read, consent_read_why, joint, scope_covers, stance_fold, stance_fold_with_basis, Basis, NotGranted,
+    Stance, Word,
 };
 use ciris_kernel::graph::Graph;
 use ciris_kernel::layers::Concluded;
@@ -278,6 +279,12 @@ fn consent_read_replay() {
         let cs = Concluded::with(Graph::new(rows.iter()), None);
         let idxs: Vec<usize> = (0..rows.len()).collect();
         let principals: BTreeSet<String> = case.at("principals").strs().into_iter().collect();
+        let end: Vec<usize> = case
+            .at("target_end")
+            .strs()
+            .iter()
+            .map(|i| rows.iter().position(|r| &r.id == i).expect("end id is a row"))
+            .collect();
         let got = consent_read(
             &cs,
             &idxs,
@@ -290,10 +297,50 @@ fn consent_read_replay() {
             },
             |r| r.at,
             |r| r.scope.iter().cloned().collect::<BTreeSet<String>>(),
-            &[],
+            &end,
             |i| rows[i].expired,
             case.at("want_scope").s(),
         );
+        let why = consent_read_why(
+            &cs,
+            &idxs,
+            &principals,
+            &rd,
+            |r: &RR| match r.stance.as_str() {
+                "granted" => Word::Granted,
+                "revoked" => Word::Revoked,
+                _ => Word::Other,
+            },
+            |r| r.at,
+            |r| r.scope.iter().cloned().collect::<BTreeSet<String>>(),
+            &end,
+            |i| rows[i].expired,
+            case.at("want_scope").s(),
+        );
+        let idx = |v: &common::J| -> Vec<usize> {
+            let mut v: Vec<usize> = v
+                .arr()
+                .iter()
+                .map(|i| rows.iter().position(|r| r.id == i.s()).expect("evidence id is a row"))
+                .collect();
+            v.sort_unstable();
+            v
+        };
+        let w = case.at("why");
+        let rs = w.at("rows");
+        let want_why: Result<Vec<usize>, NotGranted> = match (w.at("reason").s(), rs.is_null()) {
+            ("ok", _) => Ok(idx(rs)),
+            ("ended", _) => Err(NotGranted::Ended),
+            ("revoked", _) => Err(NotGranted::Revoked(idx(rs))),
+            ("expired", _) => Err(NotGranted::Expired(idx(rs))),
+            ("not_covered", _) => Err(NotGranted::NotCovered),
+            ("none", _) => Err(NotGranted::None),
+            (other, _) => panic!("{name}: unknown why {other}"),
+        };
+        if why != want_why {
+            bad += 1;
+            eprintln!("{name}: why {why:?}, want {want_why:?}");
+        }
         let want: Option<Vec<usize>> = if case.at("want").is_null() {
             None
         } else {

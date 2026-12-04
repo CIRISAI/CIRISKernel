@@ -1,5 +1,15 @@
 # Changelog — ciris-kernel
 
+## [0.6.17]
+
+Pins Constitution `v1.0-rc23-pre12` (8bf8e0d, family_model sha256 cc147cd2, 193 families), unchanged from 0.6.16. Does NOT read the charter `suites` member.
+
+- **Changed (internal): `joint` and `consent_read_why` read one combination (`classify`)**; `joint`'s answers are unchanged.
+- **Documented: a `consent:state:*` row's `refs`** (WIRE_MAP.md section 3, the Constitution's ruling C2): `head`, `also.voice` (widened to a self's roster key), `prev`, `also.cites`.
+- **Added: `consent_state::NotGranted` and `consent_read_why`** (asked by Persist, whose scorer reports Granted, Revoked, Expired or Unspecified and must not re-derive the fold). `consent_read_why` takes `consent_read`'s arguments and answers `Result<Vec<usize>, NotGranted>`: `Ok(rows)` is exactly what `consent_read` returns; `Err` says why not. `NotGranted::Ended` (any fold ended), `Revoked(rows)` (some party's fold is Revoked; the rows are the union of those folds' basis rows, their frontier revocations, ascending, unresolved parties' included), `Expired(rows)` (no party blocks and a Granted person fold has covering basis rows, but every covering row is expired; the rows are those), `NotCovered` (no block, a person fold is Granted, no basis row covers `want`), `None` (no block, no Granted person fold). Precedence: Ended, Revoked, Ok (an unexpired covering row), Expired, NotCovered, None. `consent_read` is now `consent_read_why(..).ok()`: one body, the folds computed once, the expired rows classified before they are dropped. `joint` is unchanged. Model `consent_state.consent_read_why`, `check_consent_state.py` (read cases with a `why`; plants `why_expired_as_none`, `why_revoked_rows_wrong`), fixture `consent_state.json` (`read` gains `why` and `target_end`).
+- **Documented: a withdrawn revocation (Constitution C1.9)**. A revoke later withdrawn still sets its party's boundary, at the later of its own instant and the withdrawal's; only that party's own later grant undoes it, a withdrawal never does. No logic change: the caller MUST NOT drop a withdrawn revoke. It presents the revoke unchanged (`Word::Revoked` at its own instant) and the `withdraws` / `recants` row that targets it ALSO as `Word::Revoked`, at the withdrawal's own instant, naming the revoke. A grant must name the withdrawal to follow it; one naming only the revocation stays out. Module doc; cases `C1.9 (p)` to `(s)`; plant `withdrawn_revoke_dropped`.
+- **Changed (tests): the seat chain test's wall-clock bound is now 60 s** (a loaded box ran it at 23 to 48 s; any blow-up still fails).
+
 ## [0.6.16]
 
 Pins Constitution `v1.0-rc23-pre12` (8bf8e0d, family_model sha256 cc147cd2, 193 families), unchanged from 0.6.15. Does NOT read the charter `suites` member.

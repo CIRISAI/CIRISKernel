@@ -152,7 +152,14 @@ statement over the same payload, counted; never a payload member"). A store does
 | `also.cites` | a set | a cited row: a widening's acceptance, a keeps row's end, a landing's counted rows, a bundle's key records and bindings, an eviction's voices' key records | `ContentRow::extends`; the standing acceptance a widening names |
 | `also.under` | a set of exactly one | the edge a deputy's edge hangs from; on a node's row in a private room, the in-room owner-binding | `SeatRow::under`, `ConferralRow::via`, `StandingRow::via` |
 | `also.stands_on` | a set of exactly one | the acceptance a row under a root grant stands on | `StandingRow::on` of an act |
-| `also.voice` | a set of exactly one | the head of the key roster of the voice a room key signs for | the private-room door (`roomkey.py`); a store reads it before presenting the row as its voice's. No accessor of its own: it is one of `Row::names`, and so puts the voice's roster in the row's past, where the person map reads it (section 6.4). A voice-roster row names its head in `head` instead [G35] |
+| `also.voice` | a set of exactly one | the head of the key roster of the voice a room key signs for; on a `consent:state:*` row signed by a roster key of a self, the newest head of that self's key roster the signer holds in which the signing key is seated (the Constitution's ruling C2.2, 2026-12-04) | the private-room door (`roomkey.py`); a store reads it before presenting the row as its voice's. No accessor of its own: it is one of `Row::names`, and so puts the voice's roster in the row's past, where the person map reads it (section 6.4). A voice-roster row names its head in `head` instead [G35] |
+
+**A `consent:state:*` row's `refs`** (the Constitution's ruling C2, 2026-12-04; read by `consent_state::consent_read`):
+`head` names the owner-binding on an owner's row for a key it owns, and nothing on a key's own row; `also.voice` as
+above (a key of no roster names none); `prev` names the party's latest earlier consent row for that key (grants,
+revokes and their withdrawals; the series is the person's, not the key's; the first names none); `also.cites` names
+the party's other standing revocations only where they are concurrent, so every one is in a grant's past. A
+withdrawn revocation and its `withdraws` / `recants` are both presented as `Word::Revoked` (C1.9).
 
 Two members name a bundle outside `refs` and still belong in `names()`, because the crate derives a row's causal
 past from `names()` alone:

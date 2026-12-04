@@ -57,7 +57,16 @@
 //!   person at that row counts for no one. (c) A revoke whose signer resolves to no person at that row BLOCKS (a
 //!   principal's key in doubt): it stands until that same key grants again naming it (a per-key fold of the unresolved
 //!   key) or the revoke is withdrawn, and even then that key's grant grants nothing, it only lifts its own block.
-//!   [`Party`], [`party_of`]; [`consent_read`] is the one reading a capacity row's consent calls.
+//!   [`Party`], [`party_of`]; [`consent_read`] is the one reading a capacity row's consent calls, and
+//!   [`consent_read_why`] the same reading with the reason it did not grant ([`NotGranted`]).
+//!
+//! - **A withdrawn revocation (C1.9)** (Constitution ruling): a revoke that is later withdrawn still sets its party's
+//!   boundary, at the later of its own instant and the withdrawal's. Only that party's own later grant, naming what it
+//!   follows, undoes it; a withdrawal never does. This needs no logic here, only a contract on the caller: it MUST NOT
+//!   drop a withdrawn revoke. It presents the withdrawn revoke unchanged ([`Word::Revoked`] at its own instant), and it
+//!   presents the `withdraws` / `recants` row that targets it ALSO as [`Word::Revoked`], at the withdrawal's own
+//!   instant, naming the revoke. A withdrawal is one of the party's revoked rows like any other: a grant that names
+//!   only the revocation does not have the withdrawal in its past and stays out.
 //!
 //! A stance word that is neither `granted` nor `revoked` ([`Word::Other`]) is not read. The answer is a function of the
 //! concluded rows and the boundary instants they state (each party's own); no clock, rank or id is read, and no instant
@@ -212,21 +221,8 @@ pub fn scope_covers(have: &str, want: &str) -> bool {
 /// Expiry is the caller's: it drops expired [`Basis`] rows before combining, so a party whose grants have all
 /// expired contributes nothing (its fold, rebuilt without them, is `None`, or its basis is empty) and blocks nothing.
 pub fn joint<T: AsRef<str>>(folds: &[(Stance<T>, Vec<Basis<T>>)], want: &str) -> Option<Vec<usize>> {
-    if folds.iter().any(|(s, _)| matches!(s, Stance::Revoked | Stance::Ended)) {
-        return None;
-    }
-    let rows: BTreeSet<usize> = folds
-        .iter()
-        .filter(|(s, _)| matches!(s, Stance::Granted(_)))
-        .flat_map(|(_, b)| b.iter())
-        .filter(|b| b.scope.iter().any(|t| scope_covers(t.as_ref(), want)))
-        .map(|b| b.row)
-        .collect();
-    if rows.is_empty() {
-        None
-    } else {
-        Some(rows.into_iter().collect())
-    }
+    let all: Vec<(bool, &Stance<T>, &[Basis<T>])> = folds.iter().map(|(s, b)| (true, s, b.as_slice())).collect();
+    classify(&all, want, |_| false).ok()
 }
 
 /// Whose consent a row states (Constitution C1.8, ruling of 2026-12-04).
@@ -247,6 +243,25 @@ pub fn party_of<I, K: Clone>(rd: &dyn crate::consent::Reading<I, K>, signer: &K,
     }
 }
 
+/// Why [`consent_read_why`] did not grant (Persist's scorer reports Granted, Revoked, Expired or Unspecified from it
+/// and never re-derives the fold). Precedence: `Ended`, `Revoked`, (granted if any unexpired covering row exists),
+/// `Expired`, `NotCovered`, `None`.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum NotGranted {
+    /// The target ended (any party's fold is [`Stance::Ended`]).
+    Ended,
+    /// Some party's fold is [`Stance::Revoked`] (an unresolved party's included). The rows are the union of those folds'
+    /// basis rows (their frontier revocations), ascending, deduplicated.
+    Revoked(Vec<usize>),
+    /// No party blocks, and some [`Stance::Granted`] person fold has basis rows whose scope covers `want`, but every
+    /// covering row is expired. The rows are those expired covering rows, ascending, deduplicated.
+    Expired(Vec<usize>),
+    /// No party blocks, some person fold is [`Stance::Granted`], but no basis row's scope covers `want`.
+    NotCovered,
+    /// No party blocks and no person fold is [`Stance::Granted`]: unspecified.
+    None,
+}
+
 /// The one reading a capacity row's consent calls (Constitution C1.8 on C1.1). `principals` are the PERSON ids of the
 /// consenting parties (the caller maps [`crate::consent::principals`] through the person reading at its cut: for an
 /// agent K, K itself and its owner's person). Each row's party is [`party_of`] at that row. Folded apart
@@ -254,7 +269,7 @@ pub fn party_of<I, K: Clone>(rd: &dyn crate::consent::Reading<I, K>, signer: &K,
 /// party and its rows are never read), and each `Party::Unresolved(k)` that has a revoking row among `rows`. Expired
 /// basis rows (`expired(row index)`) are dropped. An unresolved party contributes only a block: `Revoked` or `Ended`
 /// blocks, `Granted` (it lifted its own block) contributes no grant and no evidence (C1.8 b, c). The combination is
-/// [`joint`]. `None` is not granted; `Some(rows)` the evidence rows, ascending.
+/// [`joint`]. `None` is not granted; `Some(rows)` the evidence rows, ascending. It is [`consent_read_why`]`.ok()`.
 #[allow(clippy::too_many_arguments)]
 pub fn consent_read<R: Row, T: Ord + Clone + AsRef<str>, I: Ord + Copy>(
     c: &Concluded<'_, R>,
@@ -268,6 +283,25 @@ pub fn consent_read<R: Row, T: Ord + Clone + AsRef<str>, I: Ord + Copy>(
     expired: impl Fn(usize) -> bool,
     want: &str,
 ) -> Option<Vec<usize>> {
+    consent_read_why(c, rows, principals, rd, word, at, scope, target_end, expired, want).ok()
+}
+
+/// [`consent_read`] with the reason it did not grant: `Ok(rows)` is exactly what `consent_read` returns (the unexpired
+/// covering basis rows, ascending); `Err(`[`NotGranted`]`)` says why not. The one body: the folds are computed once, and
+/// the expired rows are classified before they are dropped.
+#[allow(clippy::too_many_arguments)]
+pub fn consent_read_why<R: Row, T: Ord + Clone + AsRef<str>, I: Ord + Copy>(
+    c: &Concluded<'_, R>,
+    rows: &[usize],
+    principals: &BTreeSet<R::Key>,
+    rd: &dyn crate::consent::Reading<R::Id, R::Key>,
+    word: impl Fn(&R) -> Word,
+    at: impl Fn(&R) -> Option<I>,
+    scope: impl Fn(&R) -> BTreeSet<T>,
+    target_end: &[usize],
+    expired: impl Fn(usize) -> bool,
+    want: &str,
+) -> Result<Vec<usize>, NotGranted> {
     let mut who: BTreeSet<Party<R::Key>> = principals.iter().cloned().map(Party::Person).collect();
     for &i in rows.iter().filter(|&&i| c.concluded(i)) {
         let r = c.g.row(i);
@@ -278,7 +312,8 @@ pub fn consent_read<R: Row, T: Ord + Clone + AsRef<str>, I: Ord + Copy>(
             }
         }
     }
-    let folds: Vec<(Stance<T>, Vec<Basis<T>>)> = who
+    // each party's fold, once: (is a person, stance, basis rows with expired ones still in)
+    let folds: Vec<(bool, Stance<T>, Vec<Basis<T>>)> = who
         .iter()
         .map(|w| {
             let (st, basis) = stance_fold_with_basis(
@@ -291,14 +326,53 @@ pub fn consent_read<R: Row, T: Ord + Clone + AsRef<str>, I: Ord + Copy>(
                 &scope,
                 target_end,
             );
-            match w {
-                Party::Person(_) => (st, basis.into_iter().filter(|b| !expired(b.row)).collect()),
-                Party::Unresolved(_) => match st {
-                    Stance::Revoked | Stance::Ended => (st, Vec::new()),
-                    _ => (Stance::None, Vec::new()),
-                },
-            }
+            (matches!(w, Party::Person(_)), st, basis)
         })
         .collect();
-    joint(&folds, want)
+    let all: Vec<(bool, &Stance<T>, &[Basis<T>])> = folds.iter().map(|(p, s, b)| (*p, s, b.as_slice())).collect();
+    classify(&all, want, expired)
+}
+
+/// THE one combination of the parties' folds (C1.1, C1.8, C1.9): [`joint`] and [`consent_read_why`] both read it.
+/// Each fold is (whether it is a person's, its stance, its basis rows with any expired ones still in). Ended blocks
+/// first, then Revoked (its rows: the Revoked folds' basis); only a person's Granted fold grants, by its rows whose
+/// scope covers `want`; an expired covering row is no evidence.
+fn classify<T: AsRef<str>>(
+    folds: &[(bool, &Stance<T>, &[Basis<T>])],
+    want: &str,
+    expired: impl Fn(usize) -> bool,
+) -> Result<Vec<usize>, NotGranted> {
+    if folds.iter().any(|(_, s, _)| matches!(s, Stance::Ended)) {
+        return Err(NotGranted::Ended);
+    }
+    let revoked: BTreeSet<usize> = folds
+        .iter()
+        .filter(|(_, s, _)| matches!(s, Stance::Revoked))
+        .flat_map(|(_, _, b)| b.iter().map(|b| b.row))
+        .collect();
+    if folds.iter().any(|(_, s, _)| matches!(s, Stance::Revoked)) {
+        return Err(NotGranted::Revoked(revoked.into_iter().collect()));
+    }
+    // only person folds grant (an unresolved key that lifted its own block grants nothing and is no evidence)
+    let mut granted = false;
+    let (mut live, mut dead): (BTreeSet<usize>, BTreeSet<usize>) = (BTreeSet::new(), BTreeSet::new());
+    for (_, _, basis) in folds.iter().filter(|(p, s, _)| *p && matches!(s, Stance::Granted(_))) {
+        granted = true;
+        for b in basis.iter().filter(|b| b.scope.iter().any(|t| scope_covers(t.as_ref(), want))) {
+            if expired(b.row) {
+                dead.insert(b.row);
+            } else {
+                live.insert(b.row);
+            }
+        }
+    }
+    if !live.is_empty() {
+        Ok(live.into_iter().collect())
+    } else if !dead.is_empty() {
+        Err(NotGranted::Expired(dead.into_iter().collect()))
+    } else if granted {
+        Err(NotGranted::NotCovered)
+    } else {
+        Err(NotGranted::None)
+    }
 }
