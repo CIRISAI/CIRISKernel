@@ -1,6 +1,8 @@
 # Changelog — ciris-kernel
 
-## [0.6.14] (unreleased)
+## [0.6.14]
+
+Pins Constitution `v1.0-rc23-pre12` (8bf8e0d, family_model sha256 cc147cd2, 193 families), unchanged from 0.6.13. Does NOT read the charter `suites` member.
 
 - **Added: `consent_state::stance_fold_with_basis` and `Basis { row, scope }`** (CC 3.4.5 `evidence_refs`). The same stance as `stance_fold`, plus the rows it rests on, ascending by row index: `target_end` (the caller's admitted end rows of the target) non-empty gives `Ended` with one `Basis` per end row, empty scope; `Granted` gives one `Basis` per FRONTIER counting grant (exactly what `frontier(&counting)` returns), each with its own `scope` (their union is the `Granted` set); `Revoked` gives one `Basis` per revocation of the party on the frontier of the party's revocations (no other revocation of the party has it in its past), empty scope; `None` gives none. It names no row that decides between grants (CC 2.7.7 rules 2 and 3 are still not this fold); a caller filtering by scope keeps the rows whose scope covers its scope. `stance_fold` is unchanged (one shared fold body). Model `consent_state.stance_fold_with_basis`, `check_consent_state.py` (a basis for every case; plants `basis_all_grants`, `basis_union_scope`, `basis_all_revocations`), fixture `consent_state.json` (`basis`, `target_end`).
 
