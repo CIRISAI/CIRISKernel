@@ -1655,6 +1655,21 @@ plant "mls commit: a row that is not a Commit stands" src/mls.rs '        if !r.
         }' '        if false {
             return Ok(false);
         }'
+# 0.6.19: a room's MLS group and suite change (tests/mls_commit.rs, the_group_and_suite_change)
+plant 'mls m2: a Commit'\''s gen is not compared with its head version'\''s' src/mls.rs '    if cv.gen != mv.gen {' '    if false {'
+plant 'mls m2: a Commit'\''s suite is not compared with its head version'\''s' src/mls.rs '    if cv.suite != mv.suite {' '    if false {'
+plant 'mls m2: a Commit stating no mls stands' src/mls.rs 'let Some(cv) = r.commit_mls() else { return Ok(false) };' 'let cv = r.commit_mls().unwrap_or(mv);'
+plant 'mls m2: a suite that is not one of the two is well-formed' src/mls.rs 'if mv.suite != SUITE_CLASSICAL && mv.suite != SUITE_COMPOSITE {' 'if false {'
+plant 'mls m2: a prev of another call stands' src/mls.rs 'if nr.commit_call() != r.commit_call() {' 'if false {'
+plant 'mls m2: a prev of another gen stands' src/mls.rs 'if nr.commit_mls().map(|m| m.gen) != Some(cv.gen) {' 'if false {'
+plant 'mls m2: a KeyPackage of another mls or call is of the Commit' src/mls.rs 'Some(m) => commit.commit_mls() == Some(m) && kp.commit_call() == commit.commit_call(),' 'Some(_) => true,'
+plant 'mls m2: a version of a lower gen than one in its past is well-formed' src/mls.rs 'if pv.gen > mv.gen {' 'if false {'
+plant 'mls m2: the classical suite after the composite is well-formed' src/mls.rs 'if mv.suite == SUITE_CLASSICAL && pv.suite == SUITE_COMPOSITE {' 'if false {'
+plant 'mls m2: a suite change in place is well-formed' src/mls.rs 'if pv.gen == mv.gen && pv.suite != mv.suite {' 'if false {'
+plant 'mls m2: two concurrent successors: one is picked' src/mls.rs 'if let Some(w) = wait {' 'if let Some(w) = wait.filter(|_| false) {'
+plant 'mls m2: a successor group'\''s end reads the Commit'\''s own past, not the successor'\''s' src/mls.rs '&& !g.in_past(i, h2) {' '&& g.in_past(h2, i) {'
+plant 'mls m2: a Welcome signed by another key than the Commit'\''s counts' src/mls.rs 'if row.signer() != commit.signer() {' 'if false {'
+plant 'mls m2: a Welcome for a joiner not seated at the Commit'\''s head counts' src/mls.rs 'Ok(row.welcome_joiner().is_some_and(|j| at.contains(j)))' 'Ok(at.len() < usize::MAX)'
 # 0.6.11: location proofs, H3 containment, geographic admission (tests/location.rs)
 plant "location: a reserved bit set is a cell" src/location.rs 'if (h >> 63) & 1 != 0 || (h >> 56) & 7 != 0 || (h >> 59) & 0xF != 1 {' 'if (h >> 59) & 0xF != 1 {'
 plant "location: an index of another mode is a cell" src/location.rs 'if (h >> 63) & 1 != 0 || (h >> 56) & 7 != 0 || (h >> 59) & 0xF != 1 {' 'if (h >> 63) & 1 != 0 || (h >> 56) & 7 != 0 {'

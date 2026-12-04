@@ -1720,9 +1720,10 @@ ids]))`. A store reads nothing through the reference while it is `Rivals`; a ref
 
 MLS keys only addressing and live call media (CC 5.1, CC 5.4.4). A leaf is a seated member's DEVICE key, never a node
 key; its door is the `mls:leaf_vouch` check. The crate answers three questions over the concluded rows, and computes no
-group id: the chat group's id is `SHA-256` over the deterministic encoding of `["CEG-mls-group/2", room]` and a call
-group's of `["CEG-mls-call-group/2", room, call]` (CC 2.6.1.11); the crate has no crypto, so you compute them and a door
-recomputes from a group id that the group is of the room the vouch names.
+group id: the chat group's id is `SHA-256` over the deterministic encoding of `["CEG-mls-group/3", room, gen]` and a call
+group's of `["CEG-mls-call-group/3", room, call, gen]` (CC 2.6.1.11; `gen` is the group generation of the room's
+`mls`, 0.6.19); the crate has no crypto, so you compute them and a door recomputes from a group id that the group is of
+the room the vouch names.
 
 - **Present the vouch** by `mls::LeafVouchRow` (beside `SeatRow` and `KeyEndRow`; every default fails closed):
   `is_leaf_vouch`, `vouch_member` (the row's `author`: the person, the agent, or in a private room the voice; the
@@ -1805,6 +1806,38 @@ yours (see above) and you gather the Commits of a group.
   of roster heads along a branch is not checked (the model does not either); RULE.md's "a Commit that arrives before what it
   names does not stand until it arrives" is read as written: the Commit is no candidate, and `Waits` is returned only when
   nothing stands (a first reading, `Waits` over any unheld name, would let one stranger's Commit freeze a room's head).
+### A room's MLS group and suite change (`mls`, 0.6.19; Constitution rulings M4, M5', M6)
+
+A `group:roster` version row carries `mls = {gen, suite}`; an `mls:commit` row carries `mls` always, and a call group's
+Commit also `call` (32 bytes, the call id; not a ref, in no `Row::names`, nothing waits on it); a KeyPackage may carry
+`mls` and `call`. A higher `gen` is the successor group. `suite` is `mls::SUITE_CLASSICAL` (77) or `mls::SUITE_COMPOSITE`
+(0xF04D, 61517), nothing else. The 32-byte `group` member of a Commit is gone: the group id is derived, as above. The crate
+always applies these rules and does not gate them: a row that states no `mls` fails closed.
+
+- **Present** by `mls::CommitRow`, each default `None`: `commit_mls() -> Option<Mls>` (the `mls` a Commit or a KeyPackage
+  states; `Mls { gen, suite }`), `commit_call() -> Option<[u8; 32]>` (the call id; none is the room's chat group) and
+  `version_mls() -> Option<Mls>` (the `mls` of a `group:roster` version row; none on every other row).
+- **A Commit stands** (`branch_standing`, `commit_head`, `key_package_spent_by`) only where, beside the readings above:
+  its `mls` equals its head version's (a Commit stating none, or a head version stating none, does not stand); its head
+  version is well-formed (its suite is one of the two; no version in its past states a higher gen; a version in its
+  past of the same gen states the same suite, so no suite change in place; the classical suite is not stated once a
+  version in its past states the composite); the Commits it names (`prev`, `further_prev`) state the same gen and the
+  same `call` (none equals none); and every KeyPackage it cites that states `mls` states an equal `mls` and the same
+  `call` (one stating none matches any). `key_package_spent_by` counts only such Commits.
+- **A successor group ends the Commits of the group it leaves**: where a held concluded version of another gen has the
+  Commit's head version in its past, the Commit stands only if it is in that version's causal past. A reader not holding
+  that version reads the Commit as before.
+- **Two concurrent successors wait**: two held versions of different gens from one fork point, neither in the other's past,
+  with no held version descending from both: a Commit of either gen is `Wait` (on the least id that is the lesser of such
+  a pair), never one picked; a version descending from both of the higher gen ends the wait. No instant, arrival order,
+  digest or ranking decides.
+- **`mls::welcome_counts(&c, &law, &spec, &who, &room, &welcome) -> Result<bool, Wait<Id>>`**, with the trait
+  `mls::WelcomeRow: CommitRow` (`is_welcome`, `welcome_commit`, `welcome_joiner`, each default none): a Welcome counts only
+  where the Commit it cites stands (a wait propagates; a Commit not held is a wait on it), the Welcome's signer is the
+  Commit's signer, and its joiner is seated at the head the Commit names (`seat::members_at_row` of the Commit). It is read
+  at read time, not at admission: a Welcome may arrive before its Commit.
+- **The door checks that stay yours**: a message's group id and suite against the row; a vouch's suite equal to its group
+  head's; a call group's suite the room head's. The crate has no crypto and reads no MLS bytes.
 ### Location proofs and geographic admission (Server 0.6.0, persist K37 to K40; `location`, 0.6.11)
 
 A geographic community admits a member only on a location proof (CC 3.3.3, family `location_proof:v1`: placement

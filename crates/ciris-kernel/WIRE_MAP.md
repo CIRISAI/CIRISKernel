@@ -54,7 +54,7 @@ A row is one `COSE_Sign1` statement, or several over one payload (CC 2.6.1.1, 2.
 
 | Wire element | Where | What the crate takes from it |
 |---|---|---|
-| `alg` | protected label 1 | Nothing. The constant `-70100`, the composite ML-DSA-65 with Ed25519. This is the only signature suite of a row; there is no other suite member on a row. (`suite` in an `mls:leaf_vouch` payload is the MLS ciphersuite, the constant 77, and no crate view reads it.) |
+| `alg` | protected label 1 | Nothing. The constant `-70100`, the composite ML-DSA-65 with Ed25519. This is the only signature suite of a row; there is no other suite member on a row. (`suite` in an `mls:leaf_vouch` payload is the MLS ciphersuite, 77 or 61517 (0xF04D), and no crate view reads it; the `suite` of an `mls` member, below, is the same ciphersuite and the crate reads it.) |
 | `cty` | protected label 3 | Nothing. The constant `application/vnd.ciris.row+cbor`. |
 | `kid` | protected label 4 | The signing key: a 32-byte RFC 9679 thumbprint. Presented as the key's identity reference (`urn:ietf:params:oauth:ckt:sha-256:` + base64url of the 32 bytes). This is `Row::signer` on every view, the root lane's included [G1]. |
 | `iss` | CWT label 1 | The signer's stable identity: its genesis key's identity reference; under a room key, the voice (the identity reference of the voice's first room key). Not `Row::signer` [G1]: it MUST name the person the persons map gives for `kid` (`seat::Persons`, from the self roster), and a statement whose `iss` disagrees is refused at the door. The root lane reads `kid` too (`RootBundle::statements`, `RootGrant::signer`, `RootGrant::signers`): its fold judges the key, and the holder a key speaks for is resolved from the bundle's `holders` and its cited key records [G1]. |
@@ -224,8 +224,8 @@ and the shape of `refs`. One wire row can be read by several views; each view's 
 
 | Wire row | `SeatKind` | `WinKind` | `content::Kind` | `head::Kind` |
 |---|---|---|---|---|
-| `group:roster`, first version (no `refs.head`, carries `nonce`; a cosigned `scores` row). In a PRIVATE room it carries `refs`: `refs.also.voice`, exactly one, the proposing voice's head (at founding every voice is its first key, so that head is the proposer's own key record), and `refs.also.cites`, the key record of each founding room key; no `refs.head`. Its statements are read as a widening's are: the proposer's key at the named head, every further founding voice through step 8 and the key view. A public room's first version stays without `refs` (RULED; the table note follows from the Constitution after the tag) | `Offer`, `Conf::Own`, the founding row | | `Head` | `Seat` |
-| `group:roster`, later version (a cosigned `scores` row naming its predecessor under `refs.head`, never `target`, never `prev`; TEXT) | `Offer`, `Conf::Group`, scope `record` (a change of the record); with two or more heads, `merge()` | | `Head` | `Seat` |
+| `group:roster`, first version (no `refs.head`, carries `nonce`; a cosigned `scores` row; every version row of a room also carries `mls = {gen: uint, suite: uint}`, the room's MLS group and suite, read as `mls::CommitRow::version_mls`). In a PRIVATE room it carries `refs`: `refs.also.voice`, exactly one, the proposing voice's head (at founding every voice is its first key, so that head is the proposer's own key record), and `refs.also.cites`, the key record of each founding room key; no `refs.head`. Its statements are read as a widening's are: the proposer's key at the named head, every further founding voice through step 8 and the key view. A public room's first version stays without `refs` (RULED; the table note follows from the Constitution after the tag) | `Offer`, `Conf::Own`, the founding row | | `Head` | `Seat` |
+| `group:roster`, later version (a cosigned `scores` row naming its predecessor under `refs.head`, never `target`, never `prev`; TEXT; it too carries `mls = {gen, suite}`, the same member) | `Offer`, `Conf::Group`, scope `record` (a change of the record); with two or more heads, `merge()` | | `Head` | `Seat` |
 | `membership:proposal:v1` (authored, names the roster head under `refs.head`) | `Proposal`: `to()` the one key it invites (`subject_key_ids`; none or several: it admits no one), `obj()` the group, `role()` the offered role, `head()` the roster head its emitter read, `expires()` its `expires_at` and `asserted()` its `asserted_at` (the same unit); it seats no one: a widening reads it through the key's acceptance (0.6, G7) | | `Other` | `Other` |
 | `membership:acceptance:v1` answering a proposal | `Accept`, `of()` `None`, `answers()` the proposal (`refs.answers`, its whole binding to it): the standing acceptance the widening names under `refs.also.cites`, which admits only through an admitted proposal (`seat::widening_enabled`, the seat rule's widening arm; 0.6, G7). A returning member's acceptance names the end of its own last stay (its resignation, or the removal) under `refs.also.cites`; `answers` stays the whole binding to the proposal, `cites` binds nothing, and a reply still names no head and no target. A returning member's acceptance without its end in its past is no consent to a new stay (RULED; a private room has no such case). An acceptance is spent by the widening that seats it | | `Other` | `Other` |
 | `membership:acceptance:v1` answering a grant (`self:delegates_to`, `trust:confers`) | `Accept`, `of()` the grant (`refs.answers`) | | `Other` | `Other` |
@@ -477,6 +477,16 @@ for these in 0.5.2) and checked against the Python model (`check_key_person.py`'
 `registered` Offer over `Obj::Key` naming `node`, never as a founding. The crate founds only an `Offer` whose `obj()`
 is its own row id (`seat.rs` 2816) and does not read `identity_type` for it, so presented so it founds nothing, and a
 key of no roster counts as itself (`Persons::voice`).
+
+### 6.5 MLS rows (`mls`, 0.6.19)
+
+| Wire row | Members the crate reads | View |
+|---|---|---|
+| `mls:commit:v1` (authored) | `refs.head` (the roster head version it realises), `refs.prev`, `refs.further_prev`, `refs.also.cites` (each KeyPackage it spends); payload `mls = {gen: uint, suite: uint}` always, and for a call group's Commit `call` (`bstr .size 32`, the call id the host minted). `call` is NOT a ref: it is in no `Row::names` and nothing waits on it; absent is the room's chat group. The 32-byte `group` member is removed: the group is derived from `["CEG-mls-group/3", room, gen]`, a call group from `["CEG-mls-call-group/3", room, call, gen]`. | `mls::CommitRow`: `commit_mls`, `commit_call`, `commit_prev`, `commit_further_prev`, `commit_cites`, `commit_leaves` |
+| KeyPackage | payload `mls = {gen, suite}` and `call` (`bstr .size 32`) where it is for a group; either absent matches any Commit | `CommitRow::commit_mls`, `commit_call` |
+| `mls:welcome` | the Commit it cites, the joiner's key, and the row's signer | `mls::WelcomeRow`: `is_welcome`, `welcome_commit`, `welcome_joiner` |
+
+`suite` is 77 or 61517 (0xF04D) and nothing else.
 
 ## 7. Each view, field by field
 

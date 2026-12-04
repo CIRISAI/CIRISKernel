@@ -17,7 +17,7 @@ Part 1  commit_head: One, Fork, Empty, Waits only where none stands (a waiting C
 Part 2  branch_standing.   Part 3  commit_delta.   Part 4  key_package_spent_by (consume-once).
         A Commit names no vouch (CC 5.1): its tree's vouches are the held rows, not those in its past (STANDING).
 Part 5  planted breaks (mls.MUT), each of which must change a case's answer; the seven of the TLA model among them.
-Part 6  the group and suite change (M2, mls.py; model only, not in the crate fixture): a Commit stands on the mls {gen, suite}
+Part 6  the group and suite change (M2, mls.py; the crate fixture mls_m2.json, `fixture_m2`): a Commit stands on the mls {gen, suite}
         its head version states, a successor group ends the Commits not in its past, a group once left never returns,
         no going back to the present suite, no suite change in place, two concurrent successors wait; plants commit_mls_unread,
         group_unread, suite_unread, key_package_mls_unread, end_by_own_past_only, cross_group_prev, group_reused, concurrent_successor_picks, suite_back,
@@ -445,6 +445,34 @@ def fixture(with_refs):
         r, refs = enc(rows)
         out["spent"].append({"name": name, "rows": r, "refs": refs, "room": "f", "commits": cs, "package": p,
                              "want": norm(want)})
+    return out
+
+
+def fixture_m2(with_refs):
+    """The fixture `mls_m2.json` (Part 6): each case's rows (objects written as references by `with_refs`), question, answer.
+    A row's `call`, an opaque string in the model, is written as the 64 hex digits of SHA-256("call:" + the string): the 32
+    bytes of the wire's `call`. A row without `mls` states none."""
+    import hashlib
+
+    def enc(rows):
+        rows = [dict(r, call=hashlib.sha256(("call:" + r["call"]).encode()).hexdigest()) if r.get("call") is not None else r
+                for r in rows]
+        refs = {}
+        return with_refs(rows, refs), refs
+    out = {"standing": [], "heads": [], "spent": [], "welcome": []}
+    for (name, rows, c, want) in M2:
+        r, refs = enc(rows)
+        out["standing"].append({"name": name, "rows": r, "refs": refs, "room": "f", "commit": c, "want": norm(want)})
+    for (name, rows, cs, want) in M2_HEADS:
+        r, refs = enc(rows)
+        out["heads"].append({"name": name, "rows": r, "refs": refs, "room": "f", "commits": cs, "want": norm(want)})
+    for (name, rows, cs, p, want) in M2_SPENT:
+        r, refs = enc(rows)
+        out["spent"].append({"name": name, "rows": r, "refs": refs, "room": "f", "commits": cs, "package": p,
+                             "want": norm(want)})
+    for (name, rows, w, want) in M2_WELCOME:
+        r, refs = enc(rows)
+        out["welcome"].append({"name": name, "rows": r, "refs": refs, "room": "f", "welcome": w, "want": norm(want)})
     return out
 
 

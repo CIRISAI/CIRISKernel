@@ -1,5 +1,13 @@
 # Changelog — ciris-kernel
 
+## [0.6.19]
+
+CC pin: TODO
+
+- **Added: a room's MLS group and suite change** (Constitution rulings M4, M5', M6; `models/causal_kernel/mls.py`, `check_commit.py` Part 6). `mls::Mls { gen, suite }`, `SUITE_CLASSICAL` (77), `SUITE_COMPOSITE` (0xF04D); `CommitRow::commit_mls`, `commit_call` (32 bytes) and `version_mls`, each default `None`. Always applied, no gate: a Commit stands only where its `mls` equals its head version's (none stated on either: it does not stand), its head version is well-formed (gen never lower than one in its past, the same gen the same suite, the classical suite not after the composite, suite one of the two), the Commits it names state the same gen and `call`, and a KeyPackage it cites that states `mls` states an equal `mls` and `call`; a successor group ends the Commits not in its causal past; two concurrent successors of different gens make a Commit of either `Wait` (never one picked). `key_package_spent_by` counts only Commits a KeyPackage's `mls` and `call` match. Cases M2 in `check_commit.py`, fixture `mls_m2.json`, test `the_group_and_suite_change`, fourteen plants.
+- **Added: `mls::welcome_counts` and `mls::WelcomeRow`** (M6): a Welcome counts only where the Commit it cites stands (a wait propagates), its signer is the Commit's signer and its joiner is seated at the Commit's head (`seat::members_at_row`). Read at read time, not at admission.
+- **Changed (docs): the group ids are `["CEG-mls-group/3", room, gen]` and `["CEG-mls-call-group/3", room, call, gen]`**; the `group` member of a Commit is gone; WIRE_MAP 6.5 states the `mls:commit`, KeyPackage and Welcome members and the `mls` member of a `group:roster` version row.
+
 ## [0.6.18]
 
 Pins Constitution `v1.0-rc23-pre12` (8bf8e0d, family_model sha256 cc147cd2, 193 families), unchanged from 0.6.17. Does NOT read the charter `suites` member.

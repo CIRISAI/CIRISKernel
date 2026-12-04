@@ -79,7 +79,7 @@ model's mutations):
     withdrawn_vouch_counts  a held withdrawal of a vouch is not read on the Commit path
     other_room_vouch        a vouch for another room counts on the Commit path
 
-M2, a room's MLS group and suite change (CC rulings M4 to M6; model only, no Rust twin yet). Inputs only. A roster head
+M2, a room's MLS group and suite change (CC rulings M4 to M6; the Rust twin is `mls::branch_standing`, `welcome_counts`; always applied there). Inputs only. A roster head
 version row states `mls: {gen: int, suite: int}` or has no `mls`; a Commit row states `mls: {gen, suite}` or none, and an
 optional `call` (an opaque string: the id of the call the host minted; absent is the room's chat group; NOT a name, it
 never makes a Commit wait); a `key_package` row may state `mls` and `call`. A higher gen is the successor group, so "a

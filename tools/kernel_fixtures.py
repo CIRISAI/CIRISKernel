@@ -52,6 +52,10 @@ Sources (all under models/):
               formal/mls_commit model: the heads of a group's Commits (one, a fork, none, a wait), whether a Commit stands, the
               delta a Commit makes, whether a KeyPackage is spent. tests/mls_commit.rs replays it through mls::commit_head,
               mls::branch_standing, mls::commit_delta and mls::key_package_spent_by.
+    mls_m2    causal_kernel/check_commit.py Part 6 (kernel 0.6.19): a room's MLS group and suite change (rulings M4, M5', M6): whether a
+              Commit stands on its `mls`, the heads, a KeyPackage spent, a Welcome counted; a row's `call` is the 64 hex digits of its
+              32 bytes. tests/mls_commit.rs replays it through mls::branch_standing, commit_head, key_package_spent_by and
+              welcome_counts.
     consent_state causal_kernel/check_consent_state.py: a party's stance toward a target, the per-party boundary fold (CC 3.3.1): granted,
               revoked, none, ended, and the rows each rests on. tests/consent_state.rs replays it through consent_state::stance_fold and stance_fold_with_basis; "joint" and "scopes": the joint reading (C1.1) and the scope rule (C1.3), consent_state::joint and scope_covers; "read": the consent read, a row's party is the person its signer speaks for at that row (C1.8), consent_state::consent_read.
     signers   causal_kernel/check_signers.py: who may sign a row of a family (CC 3.1, the signer_rule column). tests/signers.rs
@@ -1278,6 +1282,16 @@ def mls_commit_cases():
     return out
 
 
+def mls_m2_cases():
+    """check_commit.py Part 6's cases (kernel 0.6.19): a room's MLS group and suite change: whether a Commit stands on its
+    `mls`, the heads, a KeyPackage spent, a Welcome counted. A `call` is the 64 hex digits of its 32 bytes."""
+    import check_commit as MCC
+    assert not MCC.m2_problems()
+    out = MCC.fixture_m2(with_refs)
+    out["law"] = key_person_cases()["law"]
+    return out
+
+
 def location_cases():
     """check_location.py's cases (CC 3.3.3, CC 3.2): H3 containment, a proof in force, geographic admission, the rooms."""
     import check_location as LC
@@ -1315,6 +1329,7 @@ def main():
     dump("owner_lane.json", owner_lane_cases(), out)
     dump("mls.json", mls_cases(), out)
     dump("mls_commit.json", mls_commit_cases(), out)
+    dump("mls_m2.json", mls_m2_cases(), out)
 
 
     dump("location.json", location_cases(), out)
