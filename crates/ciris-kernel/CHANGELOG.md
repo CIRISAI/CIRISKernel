@@ -1,5 +1,10 @@
 # Changelog — ciris-kernel
 
+## [0.6.15] (unreleased)
+
+- **Added: `consent_state::joint` and `consent_state::scope_covers`** (Constitution C1.1 and C1.3, ruling of 2026-12-04: the consent read for a `capacity:*` row). `joint(folds, want)` takes each party's `stance_fold_with_basis` result and answers `None` (not granted) where any party is `Revoked` or `Ended` (any standing revoke wins; fail closed), or where no `Granted` party has a basis row whose scope covers `want`; else `Some(rows)`, the ascending deduplicated row indices of every covering basis row (the `evidence_refs`). A `None` party neither grants nor blocks; expiry and the selection of the owner's rows (`for_key_id == K`) are the caller's. `scope_covers(have, want)` is segment narrowing (`analyze` covers `analyze:capacity`, not the reverse), delegating to `seat::covers`. Model `consent_state.joint` / `scope_covers`, `check_consent_state.py` (cases C1 (a) to (i); plants `joint_revoke_ignored`, `joint_any_scope`, `scope_prefix_bare`, `scope_colon_rule`), fixture `consent_state.json` (`joint`, `scopes`).
+- **Deprecated: `consent::covers`**, renamed `consent::covers_class` (the replication-class vocabulary, a trailing colon is a namespace prefix). A consent `scope` uses `consent_state::scope_covers`; one covers rule per vocabulary.
+
 ## [0.6.14]
 
 Pins Constitution `v1.0-rc23-pre12` (8bf8e0d, family_model sha256 cc147cd2, 193 families), unchanged from 0.6.13. Does NOT read the charter `suites` member.

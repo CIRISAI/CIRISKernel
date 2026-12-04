@@ -187,9 +187,10 @@ pub fn conclude_rule<R: ConsentRow>(p: &Past<'_, '_, R>) -> bool {
     }
 }
 
-/// Whether the classes cover `class`: an entry ending in `:` is a namespace prefix and covers every class it
-/// begins (the trailing colon is significant); any other entry is a corpus class name and covers itself only.
-pub fn covers<C: AsRef<str>>(classes: &[C], class: &str) -> bool {
+/// Whether the classes cover `class`: the replication-class vocabulary's rule. An entry ending in `:` is a namespace
+/// prefix and covers every class it begins (the trailing colon is significant); any other entry is a corpus class name
+/// and covers itself only. NOT the consent-scope rule: a consent `scope` uses [`crate::consent_state::scope_covers`].
+pub fn covers_class<C: AsRef<str>>(classes: &[C], class: &str) -> bool {
     classes.iter().any(|e| {
         let e = e.as_ref();
         if e.ends_with(":") {
@@ -198,6 +199,12 @@ pub fn covers<C: AsRef<str>>(classes: &[C], class: &str) -> bool {
             class == e
         }
     })
+}
+
+/// The old name of [`covers_class`].
+#[deprecated(since = "0.6.15", note = "renamed covers_class (the replication-class vocabulary); a consent scope uses consent_state::scope_covers")]
+pub fn covers<C: AsRef<str>>(classes: &[C], class: &str) -> bool {
+    covers_class(classes, class)
 }
 
 // `a` is `b` or in its past
@@ -545,7 +552,7 @@ fn steward_grants<'a, R: ConsentRow>(
 }
 
 /// The grant under which `node` may send `peer` a row of `class` at `at`: one in force from a principal of the
-/// node to that peer whose classes [`covers`] the class. `None`: the row does not move.
+/// node to that peer whose classes [`covers_class`] the class. `None`: the row does not move.
 ///
 /// A steward's grant naming the node ([`ConsentRow::for_key`]; **TEXT + as shipped**, Q13) folds with the node's
 /// own stance: where one is in force to the peer it bounds the node's (the class must be covered by it), and it
@@ -600,7 +607,7 @@ fn send_fold<'a, R: ConsentRow>(
 ) -> Option<Fold<'a, R>> {
     reading(c, at)?;
     let sg = steward_grants(c, node, peer, at, now, rd);
-    if sg.iter().any(|g| !covers(g.classes(), class)) {
+    if sg.iter().any(|g| !covers_class(g.classes(), class)) {
         return None;
     }
     let own = principals::<R>(node, at, rd)
@@ -609,7 +616,7 @@ fn send_fold<'a, R: ConsentRow>(
             grants_in_force(c, p, at, now, rd)
                 .get(peer)
                 .map(|&g| c.g.row(g))
-                .filter(|g| for_node(*g, p, node) && covers(g.classes(), class))
+                .filter(|g| for_node(*g, p, node) && covers_class(g.classes(), class))
                 .map(|g| g.id())
         })
         .collect();

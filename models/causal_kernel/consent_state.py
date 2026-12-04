@@ -45,6 +45,17 @@ Planted breaks (MUT), each must change a case of check_consent_state.py:
     basis_all_grants         the basis lists every counting grant, not only the frontier
     basis_union_scope        each basis row carries the union scope instead of its own
     basis_all_revocations    the basis lists every revocation of the party, not only the frontier
+    joint_revoke_ignored     a Revoked party does not block the joint reading
+    joint_any_scope          any Granted party counts, whatever the scope of its basis rows
+    scope_prefix_bare        a narrow grant covers a bare want (have startswith want)
+    scope_colon_rule         the trailing-colon rule (consent::covers_class) is used for a scope: a bare `analyze`
+                             grant does not cover `analyze:capacity`
+
+The joint reading of a `capacity:*` row (Constitution C1.1, 2026-12-04; rust `consent_state::joint`): each party is folded
+apart (`stance_fold_with_basis`); granted where at least one Granted party has a basis row whose scope covers the want and
+no party is Revoked or Ended (any standing revoke wins; None neither grants nor blocks). The caller drops expired basis
+rows first and selects the rows (an owner's row counts toward K only with for_key_id == K). The scope rule (C1.3) is
+segment narrowing, `seat::covers`: `analyze` covers `analyze:capacity`, not the reverse (rust `scope_covers`).
 """
 MUT = set()
 
@@ -121,3 +132,28 @@ def _fold(rows, whose, target_ended):
     shown = counting if "basis_all_grants" in MUT else front
     basis = sorted((g["id"], union if "basis_union_scope" in MUT else tuple(sorted(g["scope"]))) for g in shown)
     return "granted " + ",".join(union), basis
+
+
+def scope_covers(have, want):
+    """The consent-scope vocabulary's covers (C1.3): seat::covers, segment narrowing."""
+    if "scope_colon_rule" in MUT:
+        return have == want or (have.endswith(":") and want.startswith(have))
+    if "scope_prefix_bare" in MUT:
+        return have.startswith(want)
+    return have == want or (len(want) > len(have) and want.startswith(have) and want[len(have)] == ":")
+
+
+def joint(folds, want):
+    """folds: each party's stance_fold_with_basis result (stance, [(row id, scope tuple)]). None, or the sorted row ids."""
+    if "joint_revoke_ignored" not in MUT and any(st in ("revoked", "ended") for st, _ in folds):
+        return None
+    if "joint_revoke_ignored" in MUT and any(st == "ended" for st, _ in folds):
+        return None
+    rows = set()
+    for st, basis in folds:
+        if not st.startswith("granted"):
+            continue
+        for i, sc in basis:
+            if "joint_any_scope" in MUT or any(scope_covers(t, want) for t in sc):
+                rows.add(i)
+    return sorted(rows) if rows else None

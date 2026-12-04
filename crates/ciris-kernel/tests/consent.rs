@@ -299,11 +299,11 @@ fn end_to_end() {
 #[test]
 fn classes_and_fan_out() {
     // covers: a namespace prefix by its trailing colon, a corpus class by itself
-    assert!(consent::covers(&["capacity:"], "capacity:cpu:v1"));
-    assert!(!consent::covers(&["trace:"], "trace_summary:v1"));
-    assert!(!consent::covers(&["capacity"], "capacity:cpu:v1"));
-    assert!(consent::covers(&["post"], "post"));
-    assert!(!consent::covers(&["post"], "posting"));
+    assert!(consent::covers_class(&["capacity:"], "capacity:cpu:v1"));
+    assert!(!consent::covers_class(&["trace:"], "trace_summary:v1"));
+    assert!(!consent::covers_class(&["capacity"], "capacity:cpu:v1"));
+    assert!(consent::covers_class(&["post"], "post"));
+    assert!(!consent::covers_class(&["post"], "posting"));
     // Edge's fan-out: the addressed peers in the principals' peer sets
     let g = |id: &str, s: &str, p: &str| CRow {
         id: id.into(),

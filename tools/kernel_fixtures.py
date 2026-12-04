@@ -53,7 +53,7 @@ Sources (all under models/):
               delta a Commit makes, whether a KeyPackage is spent. tests/mls_commit.rs replays it through mls::commit_head,
               mls::branch_standing, mls::commit_delta and mls::key_package_spent_by.
     consent_state causal_kernel/check_consent_state.py: a party's stance toward a target, the per-party boundary fold (CC 3.3.1): granted,
-              revoked, none, ended, and the rows each rests on. tests/consent_state.rs replays it through consent_state::stance_fold and stance_fold_with_basis.
+              revoked, none, ended, and the rows each rests on. tests/consent_state.rs replays it through consent_state::stance_fold and stance_fold_with_basis; "joint" and "scopes": the joint reading (C1.1) and the scope rule (C1.3), consent_state::joint and scope_covers.
     signers   causal_kernel/check_signers.py: who may sign a row of a family (CC 3.1, the signer_rule column). tests/signers.rs
               replays it through signers::may_sign and signers::reads.
     revision  causal_kernel/check_revision.py: the head of a file's revision chain (prev), a fork contested, who may extend it
