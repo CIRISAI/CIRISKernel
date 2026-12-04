@@ -221,21 +221,8 @@ pub fn scope_covers(have: &str, want: &str) -> bool {
 /// Expiry is the caller's: it drops expired [`Basis`] rows before combining, so a party whose grants have all
 /// expired contributes nothing (its fold, rebuilt without them, is `None`, or its basis is empty) and blocks nothing.
 pub fn joint<T: AsRef<str>>(folds: &[(Stance<T>, Vec<Basis<T>>)], want: &str) -> Option<Vec<usize>> {
-    if folds.iter().any(|(s, _)| matches!(s, Stance::Revoked | Stance::Ended)) {
-        return None;
-    }
-    let rows: BTreeSet<usize> = folds
-        .iter()
-        .filter(|(s, _)| matches!(s, Stance::Granted(_)))
-        .flat_map(|(_, b)| b.iter())
-        .filter(|b| b.scope.iter().any(|t| scope_covers(t.as_ref(), want)))
-        .map(|b| b.row)
-        .collect();
-    if rows.is_empty() {
-        None
-    } else {
-        Some(rows.into_iter().collect())
-    }
+    let all: Vec<(bool, &Stance<T>, &[Basis<T>])> = folds.iter().map(|(s, b)| (true, s, b.as_slice())).collect();
+    classify(&all, want, |_| false).ok()
 }
 
 /// Whose consent a row states (Constitution C1.8, ruling of 2026-12-04).
@@ -342,6 +329,19 @@ pub fn consent_read_why<R: Row, T: Ord + Clone + AsRef<str>, I: Ord + Copy>(
             (matches!(w, Party::Person(_)), st, basis)
         })
         .collect();
+    let all: Vec<(bool, &Stance<T>, &[Basis<T>])> = folds.iter().map(|(p, s, b)| (*p, s, b.as_slice())).collect();
+    classify(&all, want, expired)
+}
+
+/// THE one combination of the parties' folds (C1.1, C1.8, C1.9): [`joint`] and [`consent_read_why`] both read it.
+/// Each fold is (whether it is a person's, its stance, its basis rows with any expired ones still in). Ended blocks
+/// first, then Revoked (its rows: the Revoked folds' basis); only a person's Granted fold grants, by its rows whose
+/// scope covers `want`; an expired covering row is no evidence.
+fn classify<T: AsRef<str>>(
+    folds: &[(bool, &Stance<T>, &[Basis<T>])],
+    want: &str,
+    expired: impl Fn(usize) -> bool,
+) -> Result<Vec<usize>, NotGranted> {
     if folds.iter().any(|(_, s, _)| *s == Stance::Ended) {
         return Err(NotGranted::Ended);
     }
