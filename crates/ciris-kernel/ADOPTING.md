@@ -1827,8 +1827,8 @@ always applies these rules and does not gate them: a row that states no `mls` fa
 - **A successor group ends the Commits of the group it leaves**: where a held concluded version of another gen has the
   Commit's head version in its past, the Commit stands only if it is in that version's causal past. A reader not holding
   that version reads the Commit as before.
-- **Two concurrent successors wait**: two held versions of different gens from one fork point, neither in the other's past,
-  with no held version descending from both: a Commit of either gen is `Wait` (on the least id that is the lesser of such
+- **Two concurrent successors wait**: two held versions of a different gen or suite from one fork point, neither in the other's past,
+  with no held version descending from both: a Commit of either version is `Wait` (on the least id that is the lesser of such
   a pair), never one picked; a version descending from both of the higher gen ends the wait. No instant, arrival order,
   digest or ranking decides.
 - **`mls::welcome_counts(&c, &law, &spec, &who, &room, &welcome) -> Result<bool, Wait<Id>>`**, with the trait

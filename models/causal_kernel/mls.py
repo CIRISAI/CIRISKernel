@@ -93,8 +93,8 @@ above:
     (c)  a version's gen is never lower than a gen in its own past
     (d)  a version states only S0 or S1; S0 where a version in its past states S1 is refused (no going back); the same
          gen as a version in its past requires the same suite (no suite change in place). An ill-formed head: no Commit on it
-    (11) two held versions from one fork point, neither in the other's past, of different gens: a Commit of either gen
-         waits for a held version that descends from both: ("wait", the least id of the two); never one picked
+    (11) two held versions from one fork point, neither in the other's past, of a different gen or suite: a Commit of either
+         waits for a held version that descends from both: ("wait", the least of the lesser ids of such pairs); never one picked
     prev and further Commits must state the same gen and the same `call` (absent equals absent); a KeyPackage stating
     `mls` is of a Commit only with an equal `mls` and the same `call` (none stated: matches any); key_package_spent_by
     counts only those Commits.
@@ -320,21 +320,24 @@ class _Stands:
                 return False
         if not all(_kp_matches(S.by[k], r) for k in r.get("cites") or ()):
             return False
-        # two concurrent successors (gens differ, neither in the other's past, one fork point): a Commit of either waits
+        # two concurrent successors (gen or suite differ, neither in the other's past, one fork point): a Commit of either
+        # waits, the least id of the lesser of such pairs
+        waits = []
         for a in heads:
             for b in heads:
-                if a["id"] >= b["id"] or a["mls"]["gen"] == b["mls"]["gen"]:
+                if a["id"] >= b["id"] or a["mls"] == b["mls"]:
                     continue
                 if past(a["id"], b["id"]) or past(b["id"], a["id"]):
                     continue
                 if not any(past(p["id"], a["id"]) and past(p["id"], b["id"]) for p in heads):
                     continue
-                if mv["gen"] not in (a["mls"]["gen"], b["mls"]["gen"]):
+                if mv not in (a["mls"], b["mls"]):
                     continue
                 if any(past(a["id"], j["id"]) and past(b["id"], j["id"]) for j in heads):
                     continue
-                if "concurrent_successor_picks" not in MUT:
-                    return ("wait", a["id"])
+                waits.append(a["id"])
+        if waits and "concurrent_successor_picks" not in MUT:
+            return ("wait", min(waits))
         # a successor group ends the Commits of the group it leaves: only those in its past stand (b)
         for h2 in heads:
             if past(h, h2["id"]) and h2["mls"]["gen"] != mv["gen"]:

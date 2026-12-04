@@ -90,8 +90,8 @@
 //! - the Commits it names (`prev`, `further_prev`) state the same gen and the same `call` (none equals none);
 //! - a KeyPackage it cites that states `mls` states an equal `mls` and the same `call` (one stating none matches
 //!   any), and [`key_package_spent_by`] counts only those Commits;
-//! - no two held versions of different gens from one fork point, neither in the other's past, lack a held version
-//!   that descends from both, where the Commit's gen is one of the two: the Commit waits (`Wait` on the least id
+//! - no two held versions of a different gen or suite from one fork point, neither in the other's past, lack a held version
+//!   that descends from both, where the Commit's `mls` is one of the two: the Commit waits (`Wait` on the least id
 //!   that is the lesser of such a pair), never one picked;
 //! - (M6) where a held concluded version of another gen has the Commit's head in its past, the Commit is in that
 //!   version's causal past: the successor group ends the Commits it does not hold.
@@ -561,19 +561,19 @@ where
                 return Ok(false);
             }
         }
-        // two concurrent successors (gens differ, neither in the other's past, one fork point, no version
+        // two concurrent successors (gen or suite differ, neither in the other's past, one fork point, no version
         // descending from both): a Commit of either gen waits, the least id of the pair; never one picked
         let mut wait: Option<&R::Id> = None;
         for &(a, av) in &versions {
             for &(b, bv) in &versions {
                 let (ai, bi) = (g.row(a).id(), g.row(b).id());
-                if ai >= bi || av.gen == bv.gen || g.in_past(a, b) || g.in_past(b, a) {
+                if ai >= bi || av == bv || g.in_past(a, b) || g.in_past(b, a) {
                     continue;
                 }
                 if !versions.iter().any(|&(p, _)| g.in_past(p, a) && g.in_past(p, b)) {
                     continue;
                 }
-                if mv.gen != av.gen && mv.gen != bv.gen {
+                if mv != av && mv != bv {
                     continue;
                 }
                 if versions.iter().any(|&(j, _)| g.in_past(a, j) && g.in_past(b, j)) {
