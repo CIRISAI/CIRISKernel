@@ -68,6 +68,19 @@ impl CommitRow for TRow {
     fn commit_leaves(&self) -> Option<&[String]> {
         self.leaves.as_deref()
     }
+    fn key_package_suite(&self) -> Option<u64> {
+        if self.kind != "key_package" {
+            return None;
+        }
+        match self.m.get("suite") {
+            Some(J::Int(i)) => Some(*i as u64),
+            _ if STATES_MLS.with(|c| c.get()) => None,
+            _ => Some(SUITE_CLASSICAL),
+        }
+    }
+    fn commit_names_tree(&self) -> bool {
+        matches!(self.m.get("tree"), Some(J::Bool(true)))
+    }
     fn commit_mls(&self) -> Option<Mls> {
         if is_commit_or_package(self) {
             presented_mls(self)

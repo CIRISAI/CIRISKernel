@@ -65,8 +65,8 @@
 //!   device, a lapsed or withdrawn vouch). **A call key is derived only from a standing branch.**
 //! - **The heads** ([`commit_head`]): two Commits on one predecessor both stand, as two branches ([`CommitHead::Fork`])
 //!   until a later Commit names both (`prev` and `further_prev`). No instant, arrival order or digest picks one.
-//! - **A KeyPackage is spent** ([`key_package_spent_by`]) by each standing Commit that cites it and whose `mls` and
-//!   `call` it matches; consume-once.
+//! - **A KeyPackage is spent** ([`key_package_spent_by`]) by each standing Commit that cites it and whose suite it
+//!   states; consume-once.
 //! - **[`commit_delta`]** is [`delta`] from the Commit it extends to the Commit, each read by [`members_for_commit`].
 //!
 //! **A Commit that arrives before something it names does not stand until that arrives** (RULE.md: "No refusal is named
@@ -78,7 +78,7 @@
 //! `models/causal_kernel/mls.py`, `check_commit.py` Part 6). A `group:roster` version row states
 //! `mls = {gen, suite}` ([`CommitRow::version_mls`]); an `mls:commit` row states `mls` always
 //! ([`CommitRow::commit_mls`]) and a call group's Commit also `call`, the call id ([`CommitRow::commit_call`]; it is
-//! no name, nothing waits on it); a KeyPackage may state either. A higher `gen` is the successor group. The suites
+//! no name, nothing waits on it); a KeyPackage states its `suite`. A higher `gen` is the successor group. The suites
 //! are [`SUITE_CLASSICAL`] (77) and [`SUITE_COMPOSITE`] (0xF04D), no others. Always applied, no gate: a row that does
 //! not state its `mls` fails closed. After the checks above, a Commit **stands** only where:
 //!
@@ -88,8 +88,9 @@
 //!   a version in its past of the same gen states the same suite (no suite change in place); the classical suite is
 //!   not stated once a version in its past states the composite (no going back);
 //! - the Commits it names (`prev`, `further_prev`) state the same gen and the same `call` (none equals none);
-//! - a KeyPackage it cites that states `mls` states an equal `mls` and the same `call` (one stating none matches
-//!   any), and [`key_package_spent_by`] counts only those Commits;
+//! - (M9) every KeyPackage it cites states a `suite` ([`CommitRow::key_package_suite`], required) equal to the
+//!   Commit's `mls.suite`; one stating none, and the Commit does not stand; [`key_package_spent_by`] counts only those
+//!   Commits;
 //! - no two held versions of a different gen or suite from one fork point, neither in the other's past, lack a held version
 //!   that descends from both, where the Commit's `mls` is one of the two: the Commit waits (`Wait` on the least id
 //!   that is the lesser of such a pair), never one picked;
@@ -98,7 +99,10 @@
 //!
 //! **[`welcome_counts`]** reads a Welcome ([`WelcomeRow`]): it counts only where the Commit it cites stands (a wait
 //! propagates; a Commit not held is a wait on it), its signer is the Commit's signer, and its joiner is seated at the
-//! head the Commit names ([`crate::seat::members_at_row`] of the Commit). It is read at read time, not at
+//! head the Commit names ([`crate::seat::members_at_row`] of the Commit), and, where the Commit's suite is the
+//! composite, the Commit names its tree ([`CommitRow::commit_names_tree`]: its `evidence_refs` holds exactly the
+//! tree-blob digest, at most one entry and only under 61517, admission refusing anything else, so non-empty names the
+//! tree; under 77 nothing changes). It is read at read time, not at
 //! admission: a Welcome may arrive before its Commit. The door checks stay the caller's: the message's group id and
 //! suite against the row, a vouch's suite equal to its group head's, a call group's suite the room head's.
 
@@ -397,15 +401,24 @@ pub trait CommitRow: LeafVouchRow {
     fn commit_leaves(&self) -> Option<&[Self::Key]> {
         None
     }
-    /// On a Commit or a KeyPackage: the `mls = {gen, suite}` it states. Default: none stated, so a Commit does not stand
-    /// and a KeyPackage matches any Commit.
+    /// On a Commit: the `mls = {gen, suite}` it states. Default: none stated, so a Commit does not stand.
     fn commit_mls(&self) -> Option<Mls> {
         None
     }
-    /// On a Commit or a KeyPackage: the call id (`call`, 32 bytes) of a call group's row; none is the room's chat group.
-    /// Not a name: nothing waits on it. Default: none.
+    /// On a Commit: the call id (`call`, 32 bytes) of a call group's Commit; none is the room's chat group. Not a name:
+    /// nothing waits on it. Default: none.
     fn commit_call(&self) -> Option<[u8; 32]> {
         None
+    }
+    /// On a KeyPackage: the `suite` it states (77 or 61517; M9, required). Default: none, so a Commit citing it does not
+    /// stand.
+    fn key_package_suite(&self) -> Option<u64> {
+        None
+    }
+    /// On a Commit: whether its `evidence_refs` is non-empty, which names the tree blob (at most one entry, and only under
+    /// the composite suite: admission refuses anything else). Default: no.
+    fn commit_names_tree(&self) -> bool {
+        false
     }
     /// On a `group:roster` version row: its `mls = {gen, suite}`; none on every other row. Default: none, so no Commit
     /// on a head stating none stands.
@@ -430,12 +443,9 @@ pub trait WelcomeRow: CommitRow {
     }
 }
 
-// whether a KeyPackage's stated `mls` and `call` are those of the Commit; one stating no `mls` matches any Commit
-fn kp_matches<R: CommitRow>(kp: &R, commit: &R) -> bool {
-    match kp.commit_mls() {
-        None => true,
-        Some(m) => commit.commit_mls() == Some(m) && kp.commit_call() == commit.commit_call(),
-    }
+// whether a cited KeyPackage states the suite of the Commit (M9); one stating none is of no Commit
+fn kp_suite_is<R: CommitRow>(kp: &R, commit: &R) -> bool {
+    kp.key_package_suite().is_some() && kp.key_package_suite() == commit.commit_mls().map(|m| m.suite)
 }
 
 /// The head of a group's Commits ([`commit_head`]).
@@ -557,7 +567,7 @@ where
             }
         }
         for k in r.commit_cites() {
-            if g.idx(k).is_some_and(|x| !kp_matches(g.row(x), r)) {
+            if g.idx(k).is_some_and(|x| !kp_suite_is(g.row(x), r)) {
                 return Ok(false);
             }
         }
@@ -712,7 +722,7 @@ where
         if !r.is_commit() || !r.commit_cites().contains(package) {
             continue;
         }
-        if c.g.idx(package).is_some_and(|x| !kp_matches(c.g.row(x), r)) {
+        if c.g.idx(package).is_some_and(|x| !kp_suite_is(c.g.row(x), r)) {
             continue;
         }
         if matches!(st.stands(id), Ok(true)) {
@@ -766,6 +776,9 @@ where
     }
     let commit = c.g.row(c.g.idx(cited).expect("a standing Commit is held"));
     if row.signer() != commit.signer() {
+        return Ok(false);
+    }
+    if commit.commit_mls().is_some_and(|m| m.suite == SUITE_COMPOSITE) && !commit.commit_names_tree() {
         return Ok(false);
     }
     let at = seat::members_at_row(c, law, spec, cited, room)?;

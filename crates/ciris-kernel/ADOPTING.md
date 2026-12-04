@@ -1809,21 +1809,22 @@ yours (see above) and you gather the Commits of a group.
 ### A room's MLS group and suite change (`mls`, 0.6.19; Constitution rulings M4, M5', M6)
 
 A `group:roster` version row carries `mls = {gen, suite}`; an `mls:commit` row carries `mls` always, and a call group's
-Commit also `call` (32 bytes, the call id; not a ref, in no `Row::names`, nothing waits on it); a KeyPackage may carry
-`mls` and `call`. A higher `gen` is the successor group. `suite` is `mls::SUITE_CLASSICAL` (77) or `mls::SUITE_COMPOSITE`
+Commit also `call` (32 bytes, the call id; not a ref, in no `Row::names`, nothing waits on it); a KeyPackage states `suite` (M9, required). A higher `gen` is the successor group. `suite` is `mls::SUITE_CLASSICAL` (77) or `mls::SUITE_COMPOSITE`
 (0xF04D, 61517), nothing else. The 32-byte `group` member of a Commit is gone: the group id is derived, as above. The crate
 always applies these rules and does not gate them: a row that states no `mls` fails closed.
 
-- **Present** by `mls::CommitRow`, each default `None`: `commit_mls() -> Option<Mls>` (the `mls` a Commit or a KeyPackage
-  states; `Mls { gen, suite }`), `commit_call() -> Option<[u8; 32]>` (the call id; none is the room's chat group) and
-  `version_mls() -> Option<Mls>` (the `mls` of a `group:roster` version row; none on every other row).
+- **Present** by `mls::CommitRow`, each default `None`: `commit_mls() -> Option<Mls>` (the `mls` a Commit
+  states; `Mls { gen, suite }`), `commit_call() -> Option<[u8; 32]>` (the call id; none is the room's chat group) 
+  `version_mls() -> Option<Mls>` (the `mls` of a `group:roster` version row; none on every other row),
+  `key_package_suite() -> Option<u64>` (a KeyPackage's `suite`) and `commit_names_tree() -> bool` (a Commit's
+  `evidence_refs` is non-empty).
 - **A Commit stands** (`branch_standing`, `commit_head`, `key_package_spent_by`) only where, beside the readings above:
   its `mls` equals its head version's (a Commit stating none, or a head version stating none, does not stand); its head
   version is well-formed (its suite is one of the two; no version in its past states a higher gen; a version in its
   past of the same gen states the same suite, so no suite change in place; the classical suite is not stated once a
   version in its past states the composite); the Commits it names (`prev`, `further_prev`) state the same gen and the
-  same `call` (none equals none); and every KeyPackage it cites that states `mls` states an equal `mls` and the same
-  `call` (one stating none matches any). `key_package_spent_by` counts only such Commits.
+  same `call` (none equals none); and (M9) every KeyPackage it cites states a `suite` equal to the Commit's `mls.suite` (one stating
+  none: the Commit does not stand). `key_package_spent_by` counts only such Commits.
 - **A successor group ends the Commits of the group it leaves**: where a held concluded version of another gen has the
   Commit's head version in its past, the Commit stands only if it is in that version's causal past. A reader not holding
   that version reads the Commit as before.
@@ -1834,7 +1835,10 @@ always applies these rules and does not gate them: a row that states no `mls` fa
 - **`mls::welcome_counts(&c, &law, &spec, &who, &room, &welcome) -> Result<bool, Wait<Id>>`**, with the trait
   `mls::WelcomeRow: CommitRow` (`is_welcome`, `welcome_commit`, `welcome_joiner`, each default none): a Welcome counts only
   where the Commit it cites stands (a wait propagates; a Commit not held is a wait on it), the Welcome's signer is the
-  Commit's signer, and its joiner is seated at the head the Commit names (`seat::members_at_row` of the Commit). It is read
+  Commit's signer, its joiner is seated at the head the Commit names (`seat::members_at_row` of the Commit), and, where the Commit's suite
+  is 61517, the Commit names its tree (`commit_names_tree`: `evidence_refs` holds exactly the tree-blob digest, at most
+  one entry and only under 61517; admission refuses anything else, so non-empty means it names the tree). Under 77
+  nothing changes. It is read
   at read time, not at admission: a Welcome may arrive before its Commit.
 - **The door checks that stay yours**: a message's group id and suite against the row; a vouch's suite equal to its group
   head's; a call group's suite the room head's. The crate has no crypto and reads no MLS bytes.

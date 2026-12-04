@@ -20,7 +20,7 @@ Part 5  planted breaks (mls.MUT), each of which must change a case's answer; the
 Part 6  the group and suite change (M2, mls.py; the crate fixture mls_m2.json, `fixture_m2`): a Commit stands on the mls {gen, suite}
         its head version states, a successor group ends the Commits not in its past, a group once left never returns,
         no going back to the present suite, no suite change in place, two concurrent successors wait; plants commit_mls_unread,
-        group_unread, suite_unread, key_package_mls_unread, end_by_own_past_only, cross_group_prev, group_reused, concurrent_successor_picks, suite_back,
+        group_unread, suite_unread, key_package_suite_unread, welcome_tree_unread, end_by_own_past_only, cross_group_prev, group_reused, concurrent_successor_picks, suite_back,
         suite_in_place, welcome_any_signer, welcome_joiner_unseated (M2.1 to M2.14, the suite cases and
         mls.welcome_counts).
 
@@ -198,11 +198,13 @@ def rh(id, names, gen, suite, at=6):
     return CK.row(id, "roster_head", "a", tuple(names), head=("addp",), asserted_at=at, mls=mv(gen, suite))
 
 
-def mc(id, names, gen, suite, head=("addp",), call=None, **kw):
+def mc(id, names, gen, suite, head=("addp",), call=None, tree=None, **kw):
     """A Commit stating `mls: {gen, suite}` and, for a call, `call` (an opaque string)."""
     r = dict(commit(id, names, head=head, leaves=kw.pop("leaves", ("d1",)), **kw), mls=mv(gen, suite))
     if call is not None:
         r["call"] = call
+    if tree is not None:
+        r["tree"] = tree
     return r
 
 
@@ -210,17 +212,15 @@ def without(row, key):
     return {k: v for k, v in row.items() if k != key}
 
 
-def kpg(id, gen, suite, call=None):
-    r = dict(kp(id), mls=mv(gen, suite))
-    if call is not None:
-        r["call"] = call
-    return r
+def kpg(id, suite=None):
+    """A KeyPackage stating `suite` (M9); none stated if `suite` is None."""
+    return dict(kp(id), suite=suite) if suite is not None else kp(id)
 
 
 S0, S1 = M.S0, M.S1
 H1 = dict(MC.ADDP, mls=mv(1, S0))                                     # the room's first roster head: its seat row
 H1_NOMLS = MC.ADDP                                                    # a head version stating no `mls`
-W2 = [H1 if x["id"] == "addp" else x for x in W] + KP + [kpg("kg1", 1, S0), kpg("kg2", 2, S1)]
+W2 = [H1 if x["id"] == "addp" else x for x in W] + KP + [kpg("kg1", S0), kpg("kg2", S1), kpg("kgn")]
 H2 = rh("h2", ("addp",), 2, S1)
 H2A, H2B = rh("h2a", ("addp",), 2, S1), rh("h2b", ("addp",), 3, S1)
 G1C = mc("g1", NV, 1, S0)                                             # a gen 1 Commit on H1
@@ -254,9 +254,11 @@ M2 = [
                                                               call="k1")), "g3", True),
     ("M2.8d a gen 2 Commit extending a gen 1 Commit does not stand", w2(G1C, H2P, mc("g2", NV2 + ("g1",), 2, S1, head=("h2",),
                                                                               prev="g1")), "g2", False),
-    ("M2.9 a G2 Commit citing a G1 KeyPackage does not stand", w2(H2, mc("g2", NV2, 2, S1, head=("h2",),
+    ("M2.9 a Commit of suite S1 citing a KeyPackage of S0 does not stand", w2(H2, mc("g2", NV2, 2, S1, head=("h2",),
                                                                         cites=("kg1",))), "g2", False),
-    ("M2.9b the same citing a G2 KeyPackage stands", w2(H2, mc("g2", NV2, 2, S1, head=("h2",), cites=("kg2",))), "g2", True),
+    ("M2.9b the same citing a KeyPackage of S1 stands", w2(H2, mc("g2", NV2, 2, S1, head=("h2",), cites=("kg2",))), "g2", True),
+    ("M2.9d a Commit citing a KeyPackage that states no suite does not stand",
+     w2(H2, mc("g2", NV2, 2, S1, head=("h2",), cites=("kgn",))), "g2", False),
     ("M2.10 a head of a lower gen than one in its past is ill-formed: no Commit on it stands",
      w2(rh("h2", ("addp",), 2, S0), rh("h3", ("h2",), 1, S0), mc("g1b", NV + ("h3",), 1, S0, head=("h3",))), "g1b", False),
     ("M2.10b the same head stating a suite too: no Commit on it stands (also ill-formed in place)",
@@ -292,7 +294,7 @@ M2_HEADS = [
      ["c2a", "c2b"], ("wait", "h2a")),
 ]
 M2_SPENT = [
-    ("M2.9c a G1 KeyPackage is spent only by the G1 Commit among two citing it",
+    ("M2.9c a KeyPackage of S0 is spent only by the S0 Commit among two citing it",
      w2(H2P, mc("g1", NV, 1, S0, cites=("kg1",)), mc("g2", NV2, 2, S1, head=("h2",), cites=("kg1",))),
      ["g1", "g2"], "kg1", ["g1"]),
 ]
@@ -305,6 +307,10 @@ M2_WELCOME = [
      w2(G1C, WEL("w1", "a", "zz", "g1")), "w1", False),
     ("M2.12d a Welcome citing a Commit that does not stand does not count",
      w2(mc("g1", NV, 2, S0), WEL("w1", "a", "p1", "g1")), "w1", False),
+    ("M2.12f a Welcome citing an S1 Commit that names no tree does not count",
+     w2(H2, mc("g2", NV2, 2, S1, head=("h2",)), WEL("w1", "a", "p1", "g2")), "w1", False),
+    ("M2.12g a Welcome citing an S1 Commit that names its tree counts",
+     w2(H2, mc("g2", NV2, 2, S1, head=("h2",), tree=True), WEL("w1", "a", "p1", "g2")), "w1", True),
     ("M2.12e a Welcome citing a Commit not held waits on it", w2(CK.row("w1", "welcome", "a", (), sub="p1", cites="cx")), "w1", ("wait", "cx")),
 ]
 
@@ -341,7 +347,7 @@ def m2_problems():
     return out
 
 
-M2_PLANTS = ["group_unread", "suite_unread", "commit_mls_unread", "key_package_mls_unread", "welcome_any_signer", "welcome_joiner_unseated", "end_by_own_past_only", "cross_group_prev", "group_reused",
+M2_PLANTS = ["group_unread", "suite_unread", "commit_mls_unread", "key_package_suite_unread", "welcome_tree_unread", "welcome_any_signer", "welcome_joiner_unseated", "end_by_own_past_only", "cross_group_prev", "group_reused",
              "concurrent_successor_picks", "suite_back", "suite_in_place"]
 
 

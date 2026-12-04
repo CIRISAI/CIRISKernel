@@ -82,7 +82,7 @@ model's mutations):
 M2, a room's MLS group and suite change (CC rulings M4 to M6; the Rust twin is `mls::branch_standing`, `welcome_counts`; always applied there). Inputs only. A roster head
 version row states `mls: {gen: int, suite: int}` or has no `mls`; a Commit row states `mls: {gen, suite}` or none, and an
 optional `call` (an opaque string: the id of the call the host minted; absent is the room's chat group; NOT a name, it
-never makes a Commit wait); a `key_package` row may state `mls` and `call`. A higher gen is the successor group, so "a
+never makes a Commit wait); a `key_package` row states `suite` (M9, required) and a Commit may carry `tree: bool` (its `evidence_refs` names the tree blob; admitted only under S1). A higher gen is the successor group, so "a
 different group" is a different gen. S0 = 77, S1 = 0xF04D (61517). Read only where the Commit's head row states `mls` or
 the Commit does (the gate; old rows state neither, so every reading above is untouched). `stands` adds, after the checks
 above:
@@ -95,16 +95,15 @@ above:
          gen as a version in its past requires the same suite (no suite change in place). An ill-formed head: no Commit on it
     (11) two held versions from one fork point, neither in the other's past, of a different gen or suite: a Commit of either
          waits for a held version that descends from both: ("wait", the least of the lesser ids of such pairs); never one picked
-    prev and further Commits must state the same gen and the same `call` (absent equals absent); a KeyPackage stating
-    `mls` is of a Commit only with an equal `mls` and the same `call` (none stated: matches any); key_package_spent_by
-    counts only those Commits.
+    prev and further Commits must state the same gen and the same `call` (absent equals absent); every KeyPackage it cites states a `suite` equal to the Commit's `mls.suite` (M9; none stated: the Commit does not stand);
+    key_package_spent_by counts only those Commits.
     welcome_counts  `{kind: "welcome", signer, sub, cites: commit id}` counts only where the cited Commit stands (its
-                  waits propagate), the Welcome's signer is the Commit's signer, and `sub` is seated at the head the
-                  Commit names (seat.members_at_row of the Commit row).
+                  waits propagate), the Welcome's signer is the Commit's signer, `sub` is seated at the head the
+                  Commit names (seat.members_at_row of the Commit row), and a Commit of S1 names its tree (`tree`).
 Planted breaks (MUT), each must change a case of check_commit.py Part 6:
     commit_mls_unread (the whole equality of (a))  group_unread (gen only)  suite_unread (suite only)
     end_by_own_past_only  cross_group_prev (the call comparison)  group_reused  concurrent_successor_picks  suite_back
-    suite_in_place  welcome_any_signer  welcome_joiner_unseated  key_package_mls_unread
+    suite_in_place  welcome_any_signer  welcome_joiner_unseated  key_package_suite_unread  welcome_tree_unread
 """
 import os
 import sys
@@ -350,8 +349,9 @@ class _Stands:
 
 
 def _kp_matches(kp, r):
-    """A KeyPackage stating `mls` is of the Commit only where the Commit's `mls` is equal and its `call` the same."""
-    return "mls" not in kp or "key_package_mls_unread" in MUT or (kp["mls"] == r.get("mls") and kp.get("call") == r.get("call"))
+    """M9: a KeyPackage states its `suite` (required); it is of the Commit only where that equals the Commit's `mls.suite`.
+    One stating no suite is of no Commit."""
+    return "mls" not in r or "key_package_suite_unread" in MUT or (kp.get("suite") is not None and kp["suite"] == r["mls"]["suite"])
 
 
 def branch_standing(S, room, commit):
@@ -429,6 +429,8 @@ def welcome_counts(S, room, welcome):
     if st is not True:
         return st
     if "welcome_any_signer" not in MUT and w["signer"] != S.by[c]["signer"]:
+        return False
+    if ("welcome_tree_unread" not in MUT and S.by[c].get("mls", {}).get("suite") == S1 and not S.by[c].get("tree")):
         return False
     if "welcome_joiner_unseated" not in MUT:
         at = ST.members_at_row(S, c, room)
