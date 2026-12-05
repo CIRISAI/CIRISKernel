@@ -350,7 +350,8 @@ def forward(module, case, rows):
                 m["role"] = "founder" if k in fdrs else "member"
         p = {"group_kind": gkind, "group": {"$group": gname}, "name": gname, "version": version,
              "members": {"$set": members}, "founded_at": ms(found_at),
-             "consensus_protocol": found.get("consensus_protocol", ST.DEFAULT_PROTOCOL), "asserted_at": ms(at)}
+             "consensus_protocol": found.get("consensus_protocol", ST.DEFAULT_PROTOCOL), "asserted_at": ms(at),
+             "mls": {"gen": 0, "suite": 77}}      # every roster version carries the room's MLS group and suite (CC M4)
         if version == 1:
             p["nonce"] = NONCE
             dh = dict(r.get("duty_holders") or ())

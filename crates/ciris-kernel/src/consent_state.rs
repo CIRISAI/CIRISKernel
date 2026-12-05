@@ -247,7 +247,7 @@ pub fn party_of<I, K: Clone>(rd: &dyn crate::consent::Reading<I, K>, signer: &K,
 
 /// The party of a consent REVOCATION signed by `signer` at `row` (M10.6'): `Person(p)` where `rd.revoker(signer, row)` is
 /// `Some(p)`, else `Unresolved(signer)`. A revocation an ended key's end does not reach still blocks as that person's, and
-/// only that person's later grant naming it lifts it; it is never more than a block ([`Reading::revoker`]).
+/// only that person's later grant naming it lifts it; it is never more than a block ([`crate::consent::Reading::revoker`]).
 pub fn revoker_party_of<I, K: Clone>(rd: &dyn crate::consent::Reading<I, K>, signer: &K, row: &I) -> Party<K> {
     match rd.revoker(signer, row) {
         Some(p) => Party::Person(p),

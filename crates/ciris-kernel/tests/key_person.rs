@@ -5,7 +5,10 @@ mod common;
 use ciris_kernel::cut::{Cut, CutSpec};
 use ciris_kernel::key_end::KeyView;
 use ciris_kernel::layers::{conclude, kept};
-use ciris_kernel::seat::{author_person_at, author_revoker_at, nodes_of, person_at, person_keys, quorum_standing, seat_rule, stands, Obj, Quorum};
+use ciris_kernel::seat::{
+    author_person_at, author_revoker_at, nodes_of, person_at, person_keys, quorum_standing, seat_rule, stands, Obj,
+    Quorum,
+};
 use ciris_kernel::window::{self, Outcome};
 use common::*;
 use std::collections::{BTreeMap, BTreeSet};

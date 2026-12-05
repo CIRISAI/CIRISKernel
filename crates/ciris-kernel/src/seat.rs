@@ -6005,7 +6005,13 @@ fn author_unreached<R: SeatRow + crate::key_end::KeyEndRow, S: CutSpec<R>>(
 }
 
 /// Whether a concluded, landed eviction of `k` from a self roster does not reach row `at`.
-fn eviction_unreached<R: SeatRow, S: CutSpec<R>>(c: &Concluded<'_, R>, law: &SeatLaw, spec: &S, at: usize, k: &R::Key) -> bool {
+fn eviction_unreached<R: SeatRow, S: CutSpec<R>>(
+    c: &Concluded<'_, R>,
+    law: &SeatLaw,
+    spec: &S,
+    at: usize,
+    k: &R::Key,
+) -> bool {
     key_evictions(c, law, spec, k).into_iter().any(|e| !end_reaches(c, e, at))
 }
 

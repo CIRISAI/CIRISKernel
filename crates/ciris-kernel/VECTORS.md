@@ -73,6 +73,8 @@ The founding inputs MUST equal the first `group:roster` version's members of the
 places itself by its own payload members (`cohort_scope`, `community_id`, `family_id`), written with
 `{"$group": "g"}`.
 
+**MLS on a roster version (0.6.20, CC M4).** Every `group:roster` version, the founding and each later one, carries `mls = {gen, suite}` in its payload; the neutral cases write `{"gen": 0, "suite": 77}` (the room's first group, the classical suite). The schema leaves payload members open, so it is unchanged.
+
 **Placement (0.6.11).** Every row states `cohort_scope`, paired with its group id (`family_id` at `family`, `community_id`
 at `community`), except an accord row (closed payload) and a row a genesis bundle names (the minted root's holder and seat
 records and binding, which the minter supplies), and `kernel_vectors.py` asserts it. A `group:roster` is at its own group

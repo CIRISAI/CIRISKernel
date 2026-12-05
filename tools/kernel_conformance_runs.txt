@@ -150,3 +150,5 @@ the objections missing (check_moderation.py)
 a steward purge's count, against check_root.py
 a root grant's acceptance is the owner's, against check_delegation.py
 a self roster change stands by its answers (check_key_person.py)
+the party of an authored row (check_key_person.py)
+the party of an ended key's revocation (check_key_person.py)
