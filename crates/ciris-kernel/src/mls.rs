@@ -1046,9 +1046,9 @@ where
             };
             let asked = |ci: usize| {
                 c.cs().iter().copied().filter(|&a| a != ci && c.g.in_past(a, ci) && is_ask(a)).any(|a| {
-                    let b1 = !commits
-                        .iter()
-                        .any(|&e| e != ci && cites_mine(e) && c.g.in_past(a, e) && (c.g.in_past(e, ci) || standing.contains(&e)));
+                    let b1 = !commits.iter().any(|&e| {
+                        e != ci && cites_mine(e) && c.g.in_past(a, e) && (c.g.in_past(e, ci) || standing.contains(&e))
+                    });
                     let b3 = !mine.iter().any(|&y| c.g.in_past(a, y));
                     b1 && b3
                 })
