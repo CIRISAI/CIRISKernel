@@ -90,6 +90,8 @@ model's mutations):
     welcome_reads_ancestry  a Welcome counts only where its Commit stands by the full reading (M13)
     welcome_kp_unread       a Welcome counts without a KeyPackage of the joiner cited by the Commit (M13)
     start_reads_ancestry    a start does not stop the recursion: its own ancestors are read (M13)
+    start_shadows           a Commit that stands only as a start shadows the Commits it names (M13')
+    member_starts           a counting Welcome makes a start though the reader reads a Commit of its group standing (M13')
     start_free              any Commit that stands alone is taken as a start (M13)
     last_resort_always_served  a last-resort KeyPackage is served though another KeyPackage of its device is unspent (M12)
     last_resort_spent       a KeyPackage stating `last_resort` is spent like any other (M12)
@@ -438,7 +440,7 @@ def commit_head(S, room, commits):
     return _head(S, commits, _Stands(S, room).stands)
 
 
-def _head(S, commits, stands):
+def _head(S, commits, stands, only_start=lambda i: False):
     res = {i: stands(i) for i in commits}
     waits = sorted(r[1] for r in res.values() if isinstance(r, tuple))
     if waits and "wait_blocks_all" in MUT:
@@ -447,6 +449,8 @@ def _head(S, commits, stands):
     shadowed = set()
     for i in up:
         r = S.by[i]
+        if only_start(i) and "start_shadows" not in MUT:
+            continue              # M13': a Commit that stands only as a start shadows none of the Commits it names
         shadowed |= {r["prev"]} if "join_reads_prev_only" in MUT else set(_names(r))
     heads = [i for i in up if i not in shadowed]
     if len(heads) > 1:
@@ -542,22 +546,37 @@ def welcome_counts(S, room, welcome):
 def welcome_starts(S, room, me):
     """The starts for the reader holding the device keys `me` (a SET: the union over all of them): the Commits cited by a held
     Welcome whose `sub` is one of `me` and which counts (welcome_counts True; a wait does not make a start). One pass over
-    the held rows to find the candidate Welcomes; none: the empty set."""
+    the held rows to find the candidate Welcomes; none: the empty set.
+
+    M13' ("a member is not a joiner", CC ruling pending, 2026-12-05): a counting Welcome makes a start only where the reader
+    reads NO held Commit of the same group as standing by the full reading (`_Stands.stands` True); the group is the cited
+    Commit's `mls.gen` and `call` (absent equals absent). Otherwise it makes no start and the reader reads by the full
+    reading. Found once per call."""
     me = frozenset(me)
-    return {w["cites"] for w in S.Cs if w["kind"] == "welcome" and w.get("sub") in me and w.get("cites") is not None
-            and welcome_counts(S, room, w["id"]) is True}
+    cands = [w for w in S.Cs if w["kind"] == "welcome" and w.get("sub") in me and w.get("cites") is not None
+             and welcome_counts(S, room, w["id"]) is True]
+    if not cands:
+        return set()
+    group = lambda r: ((r.get("mls") or {}).get("gen"), r.get("call"))
+    full = _Stands(S, room)
+    followed = set() if "member_starts" in MUT else {group(r) for r in S.Cs if r["kind"] == "commit" and full.stands(r["id"]) is True}
+    return {w["cites"] for w in cands if group(S.by[w["cites"]]) not in followed}
 
 
 class _StandsFrom:
     """Whether Commits stand FOR a reader whose Welcomes start it (M13), memoised. A Commit stands for the reader where it
     stands by the full reading, OR it is a start, OR it stands alone and every Commit it names stands for the reader. The
     recursion stops at a start. No start: exactly the full reading (the cost of the plain forms: one pass over the held rows
-    for the candidate Welcomes)."""
+    for the candidate Welcomes). `only_start`: the Commit stands for the reader ONLY because it is a start (M13': it shadows
+    none of the Commits it names in the head reading)."""
 
     def __init__(self, S, room, me):
         self.base = _Stands(S, room)
         self.S, self.memo = S, {}
         self.starts = welcome_starts(S, room, me)       # found once per call
+
+    def only_start(self, i):
+        return i in self.starts and self.base.stands(i) is not True
 
     def stands(self, i):
         free = "start_free" in MUT
@@ -591,7 +610,8 @@ def branch_standing_from(S, room, me, commit):
 
 def commit_head_from(S, room, me, commits):
     """commit_head with standing for the reader (M13)."""
-    return _head(S, commits, _StandsFrom(S, room, me).stands)
+    sf = _StandsFrom(S, room, me)
+    return _head(S, commits, sf.stands, sf.only_start)
 
 
 def commit_delta_from(S, room, me, commit):

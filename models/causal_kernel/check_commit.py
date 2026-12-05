@@ -404,6 +404,14 @@ W1 = lambda id, sub, c: WEL(id, "a", sub, c)
 DEC = mc("dec", NV + ("addp2", "st", "sq"), 1, S0, prev="st", further=("sq",), head=("addp2",))
 
 
+DM = mc("dm", NV, 1, S0, prev="ghost", further=("g1",), cites=("kj0",))       # D: an unheld prev, further_prev the real head
+DM0 = mc("dm", NV, 1, S0, prev="ghost", cites=("kj0",))
+D13 = mc("d13", NV, 1, S0, prev="gp", further=("x1",), cites=("kj0",))      # a start naming another start's extension
+X13 = mc("x1", NV + ("addp2", "sq"), 1, S0, prev="sq", head=("addp2",))
+G2 = mc("g2", NV + ("g1",), 1, S0, prev="g1", leaves=("d2", "d3"))         # g2 removes the member's leaf d1
+RR = mc("r", NV + ("g2",), 1, S0, prev="g2", cites=("kj0",), leaves=("d1", "d2", "d3"))   # R adds it again, citing a KeyPackage
+
+
 def w13(*xs):
     return W13 + list(xs)
 
@@ -412,7 +420,7 @@ def w13(*xs):
 M13 = [
     ("M13.4s a later Commit extending the start, no ancestor held, stands for the joiner",
      w13(STA, W1("w1", "p1", "st"), LA), ["p1"], "l1", True),
-    ("M13.5 a Commit not descending from the start, its ancestors standing by the full reading, stands",
+    ("M13.5 (M13': no start beside a fully standing branch of that gen) a Commit whose ancestors stand by the full reading stands",
      w13(STA, W1("w1", "p1", "st"), GA, GB), ["p1"], "g1", True),
     ("M13.5b one whose ancestor is not held does not stand: it waits on it",
      w13(STA, W1("w1", "p1", "st"), mc("u1", NV, 1, S0, prev="zz")), ["p1"], "u1", ("wait", "zz")),
@@ -426,16 +434,39 @@ M13 = [
      w13(STA, STP, W1("w1", "p1", "st"), W1("w2", "p2", "sq"), DEC), ["p1", "p2"], "dec", True),
     ("M13.9a the same with me = the first key alone: it does not stand",
      w13(STA, STP, W1("w1", "p1", "st"), W1("w2", "p2", "sq"), DEC), ["p1"], "dec", ("wait", "gq")),
+    ("M13.11s D with an unheld prev, beside a fully standing branch, waits on the prev",
+     w13(GA, GB, DM, W1("wm", "p1", "dm")), ["p1"], "dm", ("wait", "ghost")),
+    ("M13.11t the same without further_prev",
+     w13(GA, GB, DM0, W1("wm", "p1", "dm")), ["p1"], "dm", ("wait", "ghost")),
+    ("M13.14s the re-added R stands for the member by the full reading",
+     w13(GA, GB, G2, RR, W1("wr", "p1", "r")), ["p1"], "r", True),
     ("M13.9b the same with me = the second key alone: it does not stand",
      w13(STA, STP, W1("w1", "p1", "st"), W1("w2", "p2", "sq"), DEC), ["p2"], "dec", ("wait", "gp")),
 ]
 M13_HEADS = [
     ("M13.4 the head for the joiner is the later Commit extending the start",
      w13(STA, W1("w1", "p1", "st"), LA), ["p1"], ["st", "l1"], ("one", "l1")),
-    ("M13.6 a Welcome onto a branch nobody extends, beside another branch: a fork",
-     w13(STA, W1("w1", "p1", "st"), GA, GB), ["p1"], ["st", "g1"], ("fork", ["g1", "st"])),
+    ("M13.6 (M13', changed from a fork) a Welcome onto a branch beside a fully standing branch of that gen: no start, the head is g1",
+     w13(STA, W1("w1", "p1", "st"), GA, GB), ["p1"], ["st", "g1"], ("one", "g1")),
+    ("M13.6b a Welcome onto a branch nobody extends, beside another start: a fork",
+     w13(STA, STB, W1("w1", "p1", "st"), W1("w2", "p1", "st2")), ["p1"], ["st", "st2"], ("fork", ["st", "st2"])),
+    ("M13.11 a member reading g0 <- g1 in full: a Commit with an unheld prev naming g1 is no start; the head is g1",
+     w13(GA, GB, DM, W1("wm", "p1", "dm")), ["p1"], ["g0", "g1", "dm"], ("one", "g1")),
+    ("M13.11b the same without further_prev: the head is g1",
+     w13(GA, GB, DM0, W1("wm", "p1", "dm")), ["p1"], ["g0", "g1", "dm"], ("one", "g1")),
+    ("M13.12 a joiner holding nothing of gen 1 but D and its Welcome: D is a start, the head is D (the insider case, recorded)",
+     w13(DM, W1("wm", "p1", "dm")), ["p1"], ["dm"], ("one", "dm")),
+    ("M13.12b the same with g0 and g1 held: no start, the head is g1",
+     w13(GA, GB, DM, W1("wm", "p1", "dm")), ["p1"], ["g0", "g1", "dm"], ("one", "g1")),
+    ("M13.13 a start that stands only as a start shadows none of what it names: a Commit standing by recursion from another "
+     "start stays a head",
+     w13(D13, STP, X13, W1("w1", "p1", "d13"), W1("w2", "p2", "sq")), ["p1", "p2"], ["d13", "x1"], ("fork", ["d13", "x1"])),
+    ("M13.14 the stranded re-add: R stands by the full reading and is the head",
+     w13(GA, GB, G2, RR, W1("wr", "p1", "r")), ["p1"], ["g0", "g1", "g2", "r"], ("one", "r")),
 ]
 M13_DELTA = [
+    ("M13.14d R is no start (the full reading covers it): its delta is the plain one, read from the members", w13(GA, GB, G2, RR, W1("wr", "p1", "r")), ["p1"], "r",
+     ([], [])),
     ("M13.10 a start's delta is from its own tree", w13(STA, W1("w1", "p1", "st"), LA), ["p1"], "st", (["d1"], [])),
     ("M13.10b a Commit on the start: the delta as commit_delta reads it", w13(STA, W1("w1", "p1", "st"), LA), ["p1"], "l1",
      ([], [])),
@@ -483,7 +514,7 @@ def m13_problems():
     return out
 
 
-M13_PLANTS = ["welcome_reads_ancestry", "welcome_kp_unread", "start_reads_ancestry", "start_free"]
+M13_PLANTS = ["welcome_reads_ancestry", "welcome_kp_unread", "start_reads_ancestry", "start_free", "start_shadows", "member_starts"]
 
 
 def m11_answers():
