@@ -739,19 +739,25 @@ where
     S: CutSpec<R>,
 {
     let mut st = Stands::new(c, law, spec, who, room);
-    head_by(c, commits, |id| st.stands(id))
+    head_by(c, commits, |id| (st.stands(id), false))
 }
 
-// the heads of `commits`, standing read by `stands` ([`commit_head`], [`commit_head_from`])
+// the heads of `commits`, standing read by `stands` ([`commit_head`], [`commit_head_from`]): the answer, and whether the
+// Commit stands ONLY as a start (M13'), which shadows none of the Commits it names
 fn head_by<R: CommitRow>(
     c: &Concluded<'_, R>,
     commits: &BTreeSet<R::Id>,
-    mut stands: impl FnMut(&R::Id) -> Result<bool, R::Id>,
+    mut stands: impl FnMut(&R::Id) -> (Result<bool, R::Id>, bool),
 ) -> CommitHead<R::Id> {
     let mut up: Vec<&R::Id> = Vec::new();
+    let mut solo: BTreeSet<&R::Id> = BTreeSet::new();
     let mut waits: BTreeSet<R::Id> = BTreeSet::new();
     for id in commits {
-        match stands(id) {
+        let (res, only) = stands(id);
+        if only {
+            solo.insert(id);
+        }
+        match res {
             Ok(true) => up.push(id),
             Ok(false) => {}
             Err(w) => {
@@ -766,7 +772,7 @@ fn head_by<R: CommitRow>(
         };
     }
     let mut shadowed: BTreeSet<&R::Id> = BTreeSet::new();
-    for &id in &up {
+    for &id in up.iter().filter(|id| !solo.contains(**id)) {
         let r = c.g.row(c.g.idx(id).expect("a standing Commit is held"));
         shadowed.extend(r.commit_prev().into_iter().chain(r.commit_further_prev()));
     }
@@ -990,6 +996,7 @@ where
         // the starts, found once per call: one pass over the held rows for the Welcomes of a key of `me`, then each such
         // Welcome is read by [`welcome_counts`]; a wait makes no start
         let mut starts = BTreeSet::new();
+        let mut base = Stands::new(c, law, spec, who, room);
         for &w in c.cs() {
             let row = c.g.row(w);
             if row.is_welcome() && row.welcome_joiner().is_some_and(|j| me.contains(j)) {
@@ -1000,7 +1007,25 @@ where
                 }
             }
         }
-        StandsFrom { base: Stands::new(c, law, spec, who, room), starts, memo: BTreeMap::new() }
+        // M13' ("a member is not a joiner", CC ruling pending, 2026-12-05): a counting Welcome makes a start only where the
+        // reader reads NO held Commit of the same group (the cited Commit's `mls.gen` and `call`) as standing by the full
+        // reading; otherwise it makes no start. Found once per call, and only where a Welcome counts.
+        if !starts.is_empty() {
+            let group = |r: &R| (r.commit_mls().map(|m| m.gen), r.commit_call());
+            let followed: BTreeSet<_> = c
+                .cs()
+                .iter()
+                .filter(|&&q| c.g.row(q).is_commit() && base.stands(c.g.row(q).id()) == Ok(true))
+                .map(|&q| group(c.g.row(q)))
+                .collect();
+            starts.retain(|s| c.g.idx(s).is_some_and(|x| !followed.contains(&group(c.g.row(x)))));
+        }
+        StandsFrom { base, starts, memo: BTreeMap::new() }
+    }
+
+    // whether the Commit stands for the reader ONLY because it is a start (the full reading does not give true)
+    fn only_start(&mut self, id: &R::Id) -> bool {
+        self.starts.contains(id) && self.base.stands(id) != Ok(true)
     }
 
     fn stands(&mut self, id: &R::Id) -> Result<bool, R::Id> {
@@ -1044,8 +1069,11 @@ where
 /// by a held Welcome whose joiner is one of `me` and for which [`welcome_counts`] is true (a wait makes no start); there may
 /// be several. A Commit stands for the reader where it stands by the full reading, OR it is a start, OR it stands alone
 /// ([`commit_stands_alone`]) and every Commit it names stands for the reader by this same rule, so recursion stops at a
-/// start. **Cost:** one pass over the held rows for the candidate Welcomes, once per call; where none is a Welcome of a key
-/// of `me`, exactly [`branch_standing`]. The reference is `mls.branch_standing_from`.
+/// start. **M13' ("a member is not a joiner", CC ruling pending, 2026-12-05):** a counting Welcome makes a start only where
+/// the reader reads NO held Commit of the same group (the cited Commit's `mls.gen` and `call`, absent equals absent) as
+/// standing by the full reading; otherwise the reader reads by the full reading. **Cost:** one pass over the held rows for
+/// the candidate Welcomes, once per call (the full standing of the held Commits only where a Welcome counts); where none is
+/// a Welcome of a key of `me`, exactly [`branch_standing`]. The reference is `mls.branch_standing_from`.
 pub fn branch_standing_from<R, S>(
     c: &Concluded<'_, R>,
     law: &SeatLaw,
@@ -1062,7 +1090,9 @@ where
     StandsFrom::new(c, law, spec, who, room, me).stands(commit).map_err(Wait)
 }
 
-/// [`commit_head`] with standing for the reader holding `me` ([`branch_standing_from`]; M13). **Cost** as
+/// [`commit_head`] with standing for the reader holding `me` ([`branch_standing_from`]; M13). A Commit that stands for the
+/// reader ONLY because it is a start shadows none of the Commits it names (M13'); one that stands by the recursion shadows as
+/// before. **Cost** as
 /// [`branch_standing_from`]: the starts are found once per call. The reference is `mls.commit_head_from`.
 pub fn commit_head_from<R, S>(
     c: &Concluded<'_, R>,
@@ -1078,7 +1108,7 @@ where
     S: CutSpec<R>,
 {
     let mut st = StandsFrom::new(c, law, spec, who, room, me);
-    head_by(c, commits, |id| st.stands(id))
+    head_by(c, commits, |id| (st.stands(id), st.only_start(id)))
 }
 
 /// [`commit_delta`] for the reader holding `me` (M13). A Commit that is a start whose `prev` is not held has no earlier

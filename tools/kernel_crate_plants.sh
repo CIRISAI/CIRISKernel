@@ -1677,6 +1677,9 @@ plant "mls m13: a Welcome counts only where its Commit stands by the full readin
 plant "mls m13: a Welcome counts without a KeyPackage of the joiner cited" src/mls.rs 'Ok(joiner_kp)' 'Ok(joiner_kp || true)'
 plant "mls m13: a start does not stop the recursion" src/mls.rs '        if is_start {' '        if false {'
 plant "mls m13: any Commit that stands alone is a start" src/mls.rs '        let free = false;' '        let free = true;'
+# 0.6.22 M13': a member is not a joiner
+plant "mls m13': a start shadows the Commits it names" src/mls.rs '        if only {' '        if false {'
+plant "mls m13': a Welcome makes a start beside a fully standing Commit of its group" src/mls.rs '            starts.retain(|s| c.g.idx(s).is_some_and(|x| !followed.contains(&group(c.g.row(x)))));' '            starts.retain(|_| true);'
 # 0.6.11: location proofs, H3 containment, geographic admission (tests/location.rs)
 plant "location: a reserved bit set is a cell" src/location.rs 'if (h >> 63) & 1 != 0 || (h >> 56) & 7 != 0 || (h >> 59) & 0xF != 1 {' 'if (h >> 59) & 0xF != 1 {'
 plant "location: an index of another mode is a cell" src/location.rs 'if (h >> 63) & 1 != 0 || (h >> 56) & 7 != 0 || (h >> 59) & 0xF != 1 {' 'if (h >> 63) & 1 != 0 || (h >> 56) & 7 != 0 {'
