@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """
 check_root_placement.py: root_placement.py, where a row that states no `cohort_scope` is placed (CC 2.6.1.11, CC 2.1),
-against RootPlacement.tla's rules (the Constitution's formal/root_placement/RULE.md, v1.0-rc23-pre13).
+against RootPlacement.tla's rules (the Constitution's formal/root_placement/RULE.md, v1.0-rc23-pre14).
 
     cases     hand-written answers of `placement_of(family, stated, genesis)`: an accord row first (never waits, never
               refused for its placement); a stated scope is read as stated, whatever its value (no door refusal);
