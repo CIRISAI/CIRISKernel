@@ -2,9 +2,9 @@
  "_source": {
   "repository": "CIRISConstitution",
   "path": "manifests/family_model.json",
-  "branch": "v1.0-rc23-pre12",
-  "commit": "8bf8e0d98156bb157e80cc65fa1bc1e3ecbc95a6",
-  "sha256": "cc147cd284d08cf82dc933ad2f4e8b2f6f972ca610a0db3b6d4aada5bc7db94f",
+  "branch": "v1.0-rc23-pre13",
+  "commit": "835509a21d1fed916596778384b462461477e51a",
+  "sha256": "d57f63dd46130d1e7f06dca48f441b0c54b359ab13467c561b3c0bc0b977fad2",
   "families": 193,
   "on_the_default": 143,
   "pinned_by_the_table": 50,
@@ -3246,6 +3246,9 @@
   {
    "family": "holon:claim",
    "allowed": [
+    "self_collective",
+    "targeted_family",
+    "targeted_room",
     "commons"
    ],
    "undecided": null,
@@ -3538,6 +3541,7 @@
   {
    "family": "key:record",
    "allowed": [
+    "targeted_family",
     "targeted_room",
     "commons"
    ],
@@ -3576,6 +3580,7 @@
   {
    "family": "key:revocation",
    "allowed": [
+    "targeted_family",
     "targeted_room",
     "commons"
    ],
@@ -3956,6 +3961,7 @@
   {
    "family": "mls:commit",
    "allowed": [
+    "targeted_family",
     "targeted_room"
    ],
    "undecided": null,
@@ -3963,9 +3969,7 @@
    "cited_as": null,
    "follows": null,
    "follows_text": null,
-   "blind": [
-    "body.note"
-   ],
+   "blind": [],
    "signer": {
     "who": [
      [
@@ -3982,6 +3986,7 @@
   {
    "family": "mls:key_package",
    "allowed": [
+    "targeted_family",
     "targeted_room"
    ],
    "undecided": null,
@@ -3989,9 +3994,7 @@
    "cited_as": null,
    "follows": null,
    "follows_text": null,
-   "blind": [
-    "body.note"
-   ],
+   "blind": [],
    "signer": {
     "who": [
      [
@@ -4009,6 +4012,7 @@
    "family": "mls:leaf_vouch",
    "allowed": [
     "self_collective",
+    "targeted_family",
     "targeted_room"
    ],
    "undecided": null,
@@ -4017,7 +4021,7 @@
    "follows": null,
    "follows_text": null,
    "blind": [
-    "body.note"
+    "leaves"
    ],
    "signer": {
     "who": [
@@ -4042,17 +4046,15 @@
    "cited_as": null,
    "follows": null,
    "follows_text": null,
-   "blind": [
-    "body.note"
-   ],
+   "blind": [],
    "signer": {
     "who": [
      [
-      "self"
+      "roster_member(at)"
      ]
     ],
     "via": null,
-    "not_subject": false
+    "not_subject": true
    },
    "withdraw": true,
    "erasure": null,
@@ -4353,7 +4355,8 @@
     "self_collective",
     "targeted_family",
     "targeted_room",
-    "commons"
+    "commons",
+    "addressed"
    ],
    "undecided": null,
    "seat": false,
