@@ -1681,6 +1681,7 @@ plant "mls m13: any Commit that stands alone is a start" src/mls.rs '        let
 plant "mls m13': a start shadows the Commits it names" src/mls.rs '        if only {' '        if false {'
 plant "mls m13': a Welcome makes a start whatever the reader has signed" src/mls.rs '                (!founded && !acked) || acknowledged || asked(ci)' '                true'
 plant "mls m13': arm (a) is no Commit of the group standing by the full reading" src/mls.rs '(!founded && !acked) ||' '!standing.iter().any(|&q| group(c.g.row(q)) == grp) ||'
+plant "mls m13': arm (a) reads the heads of the group (the a' form)" src/mls.rs '(!founded && !acked) ||' '!standing.iter().any(|&h| group(c.g.row(h)) == grp && !standing.iter().any(|&o| c.g.row(o).commit_prev() == Some(c.g.row(h).id()) || c.g.row(o).commit_further_prev().contains(c.g.row(h).id())) && c.g.row(h).commit_leaves().is_some_and(|ls| ls.iter().any(|k| me.contains(k)))) ||'
 plant "mls m13': arm (a) does not read the Commits the reader signed" src/mls.rs 'let founded = commits.iter().any(|&e| group(c.g.row(e)) == grp && own(e));' 'let founded = false;'
 plant "mls m13': arm (a) does not read the rows the reader signed after a Commit citing its KeyPackage" src/mls.rs 'let acked = mine.iter()' 'let acked = false && mine.iter()'
 plant "mls m13': the ack of C is not read" src/mls.rs 'let acknowledged = !own(ci) &&' 'let acknowledged = false &&'

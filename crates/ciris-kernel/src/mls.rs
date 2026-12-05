@@ -1108,6 +1108,24 @@ where
     }
 }
 
+/// The starts of the reader holding the device keys `me` (M13'): the Commits cited by a held Welcome for one of its keys that
+/// counts ([`welcome_counts`]) and for which (a), (b) or (c) holds (see [`branch_standing_from`]). Cost as there. The reference
+/// is `mls.welcome_starts`.
+pub fn welcome_starts<R, S>(
+    c: &Concluded<'_, R>,
+    law: &SeatLaw,
+    spec: &S,
+    who: &Parties<'_, R::Key, R::Id>,
+    room: &Obj<R::Id, R::Key>,
+    me: &[R::Key],
+) -> BTreeSet<R::Id>
+where
+    R: WelcomeRow + Dated<Instant = <R as KeyEndRow>::T>,
+    S: CutSpec<R>,
+{
+    StandsFrom::new(c, law, spec, who, room, me).starts
+}
+
 /// [`branch_standing`] for a reader holding the device keys `me` (a SET: a node re-added under a new device key holds
 /// Welcomes to two of its keys, and the starts are the union over all of them), M13. The starts are derived: the Commits cited
 /// by a held Welcome whose joiner is one of `me` and for which [`welcome_counts`] is true (a wait makes no start); there may

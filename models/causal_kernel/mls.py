@@ -93,6 +93,7 @@ model's mutations):
     start_shadows           a Commit that stands only as a start shadows the Commits it names (M13')
     member_starts           a counting Welcome makes a start though the reader reads a Commit of its group standing (M13')
     joiner_by_full_reading  arm (a) is "no held Commit of C's group stands by the full reading" (the first form)
+    joiner_reads_heads      arm (a) is "no head of the reader's full reading of the group carries a leaf of the reader"
     joiner_founder_unread   arm (a) does not read the Commits the reader signed
     joiner_ack_unread       arm (a) does not read the rows the reader signed after a Commit citing its KeyPackage
     ack_unread              arm (c), the reader's ack of C, is not read
@@ -595,6 +596,11 @@ def welcome_start_arms(S, room, me, w, ctx):
         return True
     if "joiner_by_full_reading" in MUT:
         a = not any(_group(x) == grp for x in ctx.commits if x["id"] in ctx.standing)
+    elif "joiner_reads_heads" in MUT:
+        gid = [x["id"] for x in ctx.commits if _group(x) == grp]
+        h = _head(S, gid, ctx.full.stands)
+        heads = [h[1]] if h[0] == "one" else list(h[1]) if h[0] == "fork" else []
+        a = not any(set(S.by[x].get("leaves") or ()) & me for x in heads)
     else:
         founder = "joiner_founder_unread" in MUT or not any(_group(x) == grp for x in ctx.commits if x["signer"] in me)
         acked = "joiner_ack_unread" in MUT or not any(

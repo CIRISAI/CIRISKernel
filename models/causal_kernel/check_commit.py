@@ -695,7 +695,7 @@ def m13_problems():
 
 
 M13_PLANTS = ["welcome_reads_ancestry", "welcome_kp_unread", "start_reads_ancestry", "start_free", "start_shadows", "member_starts",
-              "joiner_by_full_reading", "joiner_founder_unread", "joiner_ack_unread", "ack_unread", "asked_unread",
+              "joiner_by_full_reading", "joiner_reads_heads", "joiner_founder_unread", "joiner_ack_unread", "ack_unread", "asked_unread",
               "asked_any_signer", "asked_reused", "asked_answer_by_full_only", "asked_own_row_unread", "asked_own_row_standing",
               "asked_acceptance_unread"]
 
@@ -930,21 +930,45 @@ def fixture_m13(with_refs):
         refs = {}
         return with_refs(rows, refs), refs
     out = {"welcome": [], "standing": [], "heads": [], "delta": []}
+
+    def derived(rows, me):
+        """The derived seating (fixture-only): `starts` (the final rule), `seated` {commit: members at its head} and `seat_by`
+        {commit: {key of me: the id of the PLACED acceptance row it holds its seat by, or null (a derived acceptance only)}}."""
+        S = conclude(rows)
+        seated, seat_by = {}, {}
+        for x in S.Cs:
+            if x["kind"] != "commit":
+                continue
+            at = M.ST.members_at_row(S, x["id"], "f")
+            seated[x["id"]] = [at[0], at[1]] if isinstance(at, tuple) else sorted(at)
+            hs = list(x.get("head") or ())
+            past = set().union(*[S.anc[h] | {h} for h in hs]) if hs else set()
+            seat_by[x["id"]] = {k: (None if isinstance(at, tuple) or k not in at else next(
+                iter(sorted(q["id"] for q in S.Cs if q["kind"] == "accept" and "~" not in q["id"] and q["signer"] == k
+                            and q["id"] in past)), None)) for k in me}
+        return sorted(M.welcome_starts(S, "f", me)), seated, seat_by
+
+    def extra(rows, me):
+        st, seated, seat_by = derived(rows, me)
+        return {"starts": st, "seated": seated, "seat_by": seat_by}
     for (name, rows, w, want) in M13_WELCOME:
         r, refs = enc(rows)
-        out["welcome"].append({"name": name, "rows": r, "refs": refs, "room": "f", "welcome": w, "want": norm(want)})
+        sub = next((q.get("sub") for q in rows if q["id"] == w), None)
+        d = derived(rows, [sub] if sub else [])
+        out["welcome"].append({"name": name, "rows": r, "refs": refs, "room": "f", "welcome": w, "want": norm(want),
+                               "seated": d[1], "seat_by": d[2]})
     for (name, rows, me, c, want) in M13:
         r, refs = enc(rows)
-        out["standing"].append({"name": name, "rows": r, "refs": refs, "room": "f", "me": me, "commit": c,
-                                "want": norm(want)})
+        out["standing"].append(dict({"name": name, "rows": r, "refs": refs, "room": "f", "me": me, "commit": c,
+                                     "want": norm(want)}, **extra(rows, me)))
     for (name, rows, me, cs, want) in M13_HEADS:
         r, refs = enc(rows)
-        out["heads"].append({"name": name, "rows": r, "refs": refs, "room": "f", "me": me, "commits": cs,
-                             "want": norm(want)})
+        out["heads"].append(dict({"name": name, "rows": r, "refs": refs, "room": "f", "me": me, "commits": cs,
+                                  "want": norm(want)}, **extra(rows, me)))
     for (name, rows, me, c, want) in M13_DELTA:
         r, refs = enc(rows)
-        out["delta"].append({"name": name, "rows": r, "refs": refs, "room": "f", "me": me, "commit": c,
-                             "want": norm(want)})
+        out["delta"].append(dict({"name": name, "rows": r, "refs": refs, "room": "f", "me": me, "commit": c,
+                                  "want": norm(want)}, **extra(rows, me)))
     return out
 
 

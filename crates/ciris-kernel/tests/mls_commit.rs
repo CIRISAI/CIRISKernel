@@ -6,7 +6,7 @@
 mod common;
 use ciris_kernel::layers::{conclude, kept};
 use ciris_kernel::mls::{
-    branch_standing, branch_standing_from, commit_delta, commit_delta_from, commit_head, commit_head_from,
+    branch_standing, branch_standing_from, welcome_starts, commit_delta, commit_delta_from, commit_head, commit_head_from,
     key_package_served, key_package_spent, key_package_spent_by, welcome_counts, CommitHead, CommitRow, Mls,
     WelcomeRow, SUITE_CLASSICAL,
 };
@@ -411,7 +411,17 @@ fn the_joiner_reads_from_its_welcome() {
             eprintln!("  {}: got {got:?}, want {:?}", case.at("name").s(), case.at("want"));
         }
     });
+    // the derived start set, fixture and crate
+    let starts_ok = |case: &J, c: &ciris_kernel::layers::Concluded<'_, TRow>, room: &Obj<String, String>| {
+        let me = case.at("me").arr().iter().map(|k| k.s().to_string()).collect::<Vec<_>>();
+        let got = with_who(|who| welcome_starts(c, &law, &DictCut, who, room, &me));
+        got == case.at("starts").str_set()
+    };
     each(fx.at("standing").arr(), |case, c, room| {
+        if !starts_ok(case, c, room) {
+            bad += 1;
+            eprintln!("  {}: starts differ", case.at("name").s());
+        }
         let id = case.at("commit").s().to_string();
         let me = me_of(case);
         let got = with_who(|who| branch_standing_from(c, &law, &DictCut, who, room, &me, &id));
@@ -422,6 +432,10 @@ fn the_joiner_reads_from_its_welcome() {
         }
     });
     each(fx.at("heads").arr(), |case, c, room| {
+        if !starts_ok(case, c, room) {
+            bad += 1;
+            eprintln!("  {}: starts differ", case.at("name").s());
+        }
         let commits = case.at("commits").str_set();
         let me = me_of(case);
         let got = with_who(|who| commit_head_from(c, &law, &DictCut, who, room, &me, &commits));
