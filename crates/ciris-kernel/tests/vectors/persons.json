@@ -2303,6 +2303,10 @@
       "cohort_scope": "community",
       "community_id": {
        "$group": "gc"
+      },
+      "mls": {
+       "gen": 0,
+       "suite": 77
       }
      },
      "refs": {
