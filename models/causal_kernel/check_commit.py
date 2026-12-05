@@ -408,8 +408,37 @@ DM = mc("dm", NV, 1, S0, prev="ghost", further=("g1",), cites=("kj0",))       # 
 DM0 = mc("dm", NV, 1, S0, prev="ghost", cites=("kj0",))
 D13 = mc("d13", NV, 1, S0, prev="gp", further=("x1",), cites=("kj0",))      # a start naming another start's extension
 X13 = mc("x1", NV + ("addp2", "sq"), 1, S0, prev="sq", head=("addp2",))
-G2 = mc("g2", NV + ("g1",), 1, S0, prev="g1", leaves=("d2", "d3"))         # g2 removes the member's leaf d1
-RR = mc("r", NV + ("g2",), 1, S0, prev="g2", cites=("kj0",), leaves=("d1", "d2", "d3"))   # R adds it again, citing a KeyPackage
+# M13' worlds: the reader Bob is the device p1, a leaf of the trees (LV) under the vouch vp1 (and a fresh vouch vp1b placed
+# before his withdrawal wdp of vp1); his acceptance acb is a row, in the past of g0
+LV = ("d1", "d2", "d3", "p1")
+NVA = NV + ("acb",)
+VP1 = M.vouch("vp1", "p1", "p1", "f", 0, 10, ("S",))
+VP1B = M.vouch("vp1b", "p1", "p1", "f", 0, 10, ("S",))
+ACB = M.ST.accept("acb", "p1", "addp", ("addp",))
+WDP = M.withdraws("wdp", "p1", "vp1")
+WB = W13 + [VP1, VP1B, ACB, WDP]
+B0 = mc("g0", NVA, 1, S0, leaves=LV)                                    # Bob in the tree
+B1 = mc("g1", NVA + ("g0",), 1, S0, prev="g0", leaves=LV)               # the line he follows by the full reading
+BX = mc("x", NVA + ("g0",), 1, S0, prev="g0", leaves=LV)
+BY = mc("y", NVA + ("g0",), 1, S0, prev="g0", leaves=None)               # held, no tree: does not stand for Bob
+BZ = mc("z", NVA + ("y",), 1, S0, prev="y", leaves=None)
+BR = mc("r", NVA + ("z", "wdp"), 1, S0, prev="z", cites=("kj0",), leaves=LV)   # R: wd in its past, Adds Bob from a fresh KeyPackage
+BR0 = mc("r", NVA + ("z",), 1, S0, prev="z", cites=("kj0",), leaves=LV)        # the same without wd in its past
+BL = mc("l", NVA + ("r", "wdp"), 1, S0, prev="r", leaves=LV)
+BDA = mc("dm", NVA + ("l",), 1, S0, prev="ghost", further=("l",), cites=("kj0",), leaves=LV)   # D names L (A3)
+BDB = mc("dm", NVA + ("wdp",), 1, S0, prev="ghost", cites=("kj0",), leaves=LV)               # D names nothing of Bob's line (18b)
+BU = dict(mc("u", NVA + ("r", "wdp"), 1, S0, prev="r", leaves=LV), signer="p1")              # Bob's own Update on R
+BU2 = mc("u2", NVA + ("r",), 1, S0, prev="r", leaves=LV)
+BU3 = mc("u3", NVA + ("u2",), 1, S0, prev="u2", leaves=LV)
+BR2 = mc("r2", NVA + ("r", "wdp"), 1, S0, prev="r", cites=("kj0",), leaves=LV)               # M13.19: a second re-add
+BREAL = dict(mc("b1", NVA + ("x",), 1, S0, prev="x", leaves=LV), signer="p1")                # Bob's Commit on the real head
+# the removed member re-admitted: g1 removes p1 (stands), g2 and g3 held with no tree, a new acceptance, A Adds p1
+RG1 = mc("g1", NVA + ("g0",), 1, S0, prev="g0", leaves=("d1", "d2", "d3"))
+RG2 = mc("g2", NVA + ("g1",), 1, S0, prev="g1", leaves=None)
+RG3 = mc("g3", NVA + ("g2",), 1, S0, prev="g2", leaves=None)
+ACB2 = M.ST.accept("acb2", "p1", "addp", ("addp",))
+RA = mc("a", NVA + ("g3", "acb2"), 1, S0, prev="g3", cites=("kj0",), leaves=LV)
+RA0 = mc("a", NVA + ("g3",), 1, S0, prev="g3", cites=("kj0",), leaves=LV)
 
 
 def w13(*xs):
@@ -438,8 +467,6 @@ M13 = [
      w13(GA, GB, DM, W1("wm", "p1", "dm")), ["p1"], "dm", ("wait", "ghost")),
     ("M13.11t the same without further_prev",
      w13(GA, GB, DM0, W1("wm", "p1", "dm")), ["p1"], "dm", ("wait", "ghost")),
-    ("M13.14s the re-added R stands for the member by the full reading",
-     w13(GA, GB, G2, RR, W1("wr", "p1", "r")), ["p1"], "r", True),
     ("M13.9b the same with me = the second key alone: it does not stand",
      w13(STA, STP, W1("w1", "p1", "st"), W1("w2", "p2", "sq"), DEC), ["p2"], "dec", ("wait", "gp")),
 ]
@@ -450,9 +477,9 @@ M13_HEADS = [
      w13(STA, W1("w1", "p1", "st"), GA, GB), ["p1"], ["st", "g1"], ("one", "g1")),
     ("M13.6b a Welcome onto a branch nobody extends, beside another start: a fork",
      w13(STA, STB, W1("w1", "p1", "st"), W1("w2", "p1", "st2")), ["p1"], ["st", "st2"], ("fork", ["st", "st2"])),
-    ("M13.11 a member reading g0 <- g1 in full: a Commit with an unheld prev naming g1 is no start; the head is g1",
+    ("M13.11o (p1 in no tree, no acceptance row placed) a member reading g0 <- g1 in full: a Commit with an unheld prev naming g1 is no start; the head is g1",
      w13(GA, GB, DM, W1("wm", "p1", "dm")), ["p1"], ["g0", "g1", "dm"], ("one", "g1")),
-    ("M13.11b the same without further_prev: the head is g1",
+    ("M13.11bo the same without further_prev: the head is g1",
      w13(GA, GB, DM0, W1("wm", "p1", "dm")), ["p1"], ["g0", "g1", "dm"], ("one", "g1")),
     ("M13.12 a joiner holding nothing of gen 1 but D and its Welcome: D is a start, the head is D (the insider case, recorded)",
      w13(DM, W1("wm", "p1", "dm")), ["p1"], ["dm"], ("one", "dm")),
@@ -461,15 +488,93 @@ M13_HEADS = [
     ("M13.13 a start that stands only as a start shadows none of what it names: a Commit standing by recursion from another "
      "start stays a head",
      w13(D13, STP, X13, W1("w1", "p1", "d13"), W1("w2", "p2", "sq")), ["p1", "p2"], ["d13", "x1"], ("fork", ["d13", "x1"])),
-    ("M13.14 the stranded re-add: R stands by the full reading and is the head",
-     w13(GA, GB, G2, RR, W1("wr", "p1", "r")), ["p1"], ["g0", "g1", "g2", "r"], ("one", "r")),
+]
+WSTR = M.withdraws("wdz", "z", "vp1")                                   # a stranger's withdrawal of Bob's vouch
+EE = mc("e", NVA + ("x", "wdp"), 1, S0, prev="x", leaves=LV)           # stands by the full reading, carries Bob's leaf, wd in its past
+DA = mc("dm", NVA + ("g1",), 1, S0, prev="ghost", further=("g1",), cites=("kj0",), leaves=LV)
+DA0 = mc("dm", NVA, 1, S0, prev="ghost", cites=("kj0",), leaves=LV)
+DB = mc("dm", NVA, 1, S0, prev="ghost", further=("g1",), cites=("kj0",), leaves=LV)
+DST = mc("dm", NVA, 1, S0, prev="ghost", cites=("kj0",), leaves=LV)
+MST = mc("st", NVA, 1, S0, prev="gp", cites=("kj0",), leaves=LV)
+MU = dict(mc("u", NVA + ("st",), 1, S0, prev="st", leaves=LV), signer="p1")
+MG0 = mc("g0", NV, 1, S0, leaves=("d1", "d2", "d3"))
+NOTREE0 = mc("g0", NVA, 1, S0, leaves=None)
+NOTREE1 = mc("g1", NVA + ("g0",), 1, S0, prev="g0", leaves=None)
+WBW = lambda *xs: WB + list(xs)
+M13_HEADS += [
+    ("M13.11 (A) Bob follows g0 <- g1 by the full reading, his acceptance in g1's past: D (prev ghost, further g1) is no start; head g1",
+     WBW(B0, B1, DA, W1("wm", "p1", "dm")), ["p1"], ["g0", "g1", "dm"], ("one", "g1")),
+    ("M13.11b (A) the same without further_prev: no start; head g1",
+     WBW(B0, B1, DA0, W1("wm", "p1", "dm")), ["p1"], ["g0", "g1", "dm"], ("one", "g1")),
+    ("M13.12c (B) Carol holds only D and its Welcome: a start by (a); head D (the insider limit)",
+     WBW(DB, W1("wm", "p1", "dm")), ["p1"], ["dm"], ("one", "dm")),
+    ("M13.16 (B2) Mallory's start dm, then an honest W2 on st2 whose prev Carol lacks: W2 makes a start too; a fork",
+     WBW(DST, mc("st2", NV, 1, S0, prev="gq", cites=("kj0",)), W1("wm", "p1", "dm"), W1("w2", "p1", "st2")), ["p1"],
+     ["dm", "st2"], ("fork", ["dm", "st2"])),
+    ("M13.14 the stranded world (Y and Z held with no tree), no withdrawal in R's past: no start; head X",
+     WBW(B0, BX, BY, BZ, BR0, W1("wr", "p1", "r")), ["p1"], ["g0", "x", "y", "z", "r"], ("one", "x")),
+    ("M13.14b the same with Bob's withdrawal in R's past: R is a start by (b-wd), and shadows nothing: fork [R, X]",
+     WBW(B0, BX, BY, BZ, BR, W1("wr", "p1", "r")), ["p1"], ["g0", "x", "y", "z", "r"], ("fork", ["r", "x"])),
+    ("M13.18 (A3) R re-adds Bob, L extends R, D names L: W_D makes no start (b1); the head is as without W_D, fork [L, X]",
+     WBW(B0, BX, BY, BZ, BR, BL, BDA, W1("wr", "p1", "r"), W1("wd", "p1", "dm")), ["p1"],
+     ["g0", "x", "y", "z", "r", "l", "dm"], ("fork", ["l", "x"])),
+    ("M13.18b D names nothing of Bob's line and cites wd1, before Bob's Update: D is a start, shadows nothing: fork [D, R, X]",
+     WBW(B0, BX, BY, BZ, BR, BDB, W1("wr", "p1", "r"), W1("wd", "p1", "dm")), ["p1"],
+     ["g0", "x", "y", "z", "r", "dm"], ("fork", ["dm", "r", "x"])),
+    ("M13.18r the same with Bob's own Commit on the real head, not naming D: a head beside the starts",
+     WBW(B0, BX, BY, BZ, BR, BDB, BREAL, W1("wr", "p1", "r"), W1("wd", "p1", "dm")), ["p1"],
+     ["g0", "x", "y", "z", "r", "dm", "b1"], ("fork", ["b1", "dm", "r"])),
+    ("M13.18bu the same after Bob's Update U (wd1 in its past): no start for D (b3), and R stops being one: head X",
+     WBW(B0, BX, BY, BZ, BR, BDB, BU, W1("wr", "p1", "r"), W1("wd", "p1", "dm")), ["p1"],
+     ["g0", "x", "y", "z", "r", "u", "dm"], ("one", "x")),
+    ("M13.18u U loses a race (U2 on R, U3 on U2, nothing on U): U is held and b3 reads it: no start for D; head X",
+     WBW(B0, BX, BY, BZ, BR, BDB, BU, BU2, BU3, W1("wr", "p1", "r"), W1("wd", "p1", "dm")), ["p1"],
+     ["g0", "x", "y", "z", "r", "u", "u2", "u3", "dm"], ("one", "x")),
+    ("M13.19 one withdrawal, one re-add: R2 on R also Adds Bob; W_R2 makes no start; fork [R2, X]",
+     WBW(B0, BX, BY, BZ, BR, BR2, W1("wr", "p1", "r"), W1("wr2", "p1", "r2")), ["p1"],
+     ["g0", "x", "y", "z", "r", "r2"], ("fork", ["r2", "x"])),
+    ("M13.20 a removed member re-admitted by an ordinary Add with a new acceptance: a start by (b-acc); fork [A, g1]",
+     WBW(B0, RG1, RG2, RG3, ACB2, RA, W1("wa", "p1", "a")), ["p1"], ["g0", "g1", "g2", "g3", "a"], ("fork", ["a", "g1"])),
+    ("M13.20x the same with no new acceptance: no start (the old acceptance is answered by g0); head g1 (a start under (a'))",
+     WBW(B0, RG1, RG2, RG3, RA0, W1("wa", "p1", "a")), ["p1"], ["g0", "g1", "g2", "g3", "a"], ("one", "g1")),
+    ("M13.21 a second device holding the group's rows with no trees reads nothing as standing: (a) holds, D is a start",
+     WBW(NOTREE0, NOTREE1, DST, W1("wm", "p1", "dm")), ["p1"], ["g0", "g1", "dm"], ("one", "dm")),
+    ("M13.22 a member joined by start st (acceptance in st's past), a ghost D with it in its past, before M's Update: both starts",
+     WBW(MG0, MST, DST, W1("ws", "p1", "st"), W1("wd", "p1", "dm")), ["p1"], ["g0", "st", "dm"], ("fork", ["dm", "g0", "st"])),
+    ("M13.22u the same after M's Update on st: no start for D (b3), and st stops being one: head g0",
+     WBW(MG0, MST, DST, MU, W1("ws", "p1", "st"), W1("wd", "p1", "dm")), ["p1"], ["g0", "st", "u", "dm"], ("one", "g0")),
+    ("M13.23 an ask by a stranger (a withdrawal of Bob's vouch signed by z) is no ask: no start; head g1",
+     WBW(B0, B1, WSTR, mc("dm", NVA + ("wdz",), 1, S0, prev="ghost", cites=("kj0",), leaves=LV), W1("wm", "p1", "dm")),
+     ["p1"], ["g0", "g1", "dm"], ("one", "g1")),
+    ("M13.24 a Commit E standing by the full reading, carrying Bob's leaf with wd1 in its past, outside D's past, answers the ask",
+     WBW(B0, BX, EE, mc("dm", NVA + ("wdp",), 1, S0, prev="ghost", cites=("kj0",), leaves=LV), W1("wm", "p1", "dm")),
+     ["p1"], ["g0", "x", "e", "dm"], ("one", "e")),
+]
+M13 += [
+    ("M13.11s (A) D with an unheld prev beside the fully standing line waits on it", WBW(B0, B1, DA, W1("wm", "p1", "dm")),
+     ["p1"], "dm", ("wait", "ghost")),
+    ("M13.14c the stranded world, no wd: R does not stand for Bob (Z does not)",
+     WBW(B0, BX, BY, BZ, BR0, W1("wr", "p1", "r")), ["p1"], "r", False),
+    ("M13.14d the stranded world with wd in R's past: R stands for Bob, a start by (b-wd)",
+     WBW(B0, BX, BY, BZ, BR, W1("wr", "p1", "r")), ["p1"], "r", True),
+    ("M13.18s Bob's own Commit on the real head stands for Bob (the from reading)",
+     WBW(B0, BX, BY, BZ, BR, BDB, BREAL, W1("wr", "p1", "r"), W1("wd", "p1", "dm")), ["p1"], "b1", True),
+    ("M13.18t the same for Alice (me empty: the plain reading)",
+     WBW(B0, BX, BY, BZ, BR, BDB, BREAL, W1("wr", "p1", "r"), W1("wd", "p1", "dm")), [], "b1", True),
+    ("M13.19s R2 stands for Bob by recursion from R",
+     WBW(B0, BX, BY, BZ, BR, BR2, W1("wr", "p1", "r"), W1("wr2", "p1", "r2")), ["p1"], "r2", True),
+    ("M13.20s A stands for the re-admitted member as a start",
+     WBW(B0, RG1, RG2, RG3, ACB2, RA, W1("wa", "p1", "a")), ["p1"], "a", True),
 ]
 M13_DELTA = [
-    ("M13.14d R is no start (the full reading covers it): its delta is the plain one, read from the members", w13(GA, GB, G2, RR, W1("wr", "p1", "r")), ["p1"], "r",
-     ([], [])),
     ("M13.10 a start's delta is from its own tree", w13(STA, W1("w1", "p1", "st"), LA), ["p1"], "st", (["d1"], [])),
     ("M13.10b a Commit on the start: the delta as commit_delta reads it", w13(STA, W1("w1", "p1", "st"), LA), ["p1"], "l1",
      ([], [])),
+]
+M13_DELTA += [
+    ("M13.14e R (a start with prev Z held): the plain delta", WBW(B0, BX, BY, BZ, BR, W1("wr", "p1", "r")), ["p1"], "r", ([], [])),
+    ("M13.18d D (a start, prev ghost not held): its own tree", WBW(B0, BX, BY, BZ, BR, BDB, W1("wr", "p1", "r"), W1("wd", "p1", "dm")),
+     ["p1"], "dm", (["d1", "d2", "d3", "p1"], [])),
 ]
 # (name, rows, welcome, want): welcome_counts
 M13_WELCOME = [
@@ -514,7 +619,9 @@ def m13_problems():
     return out
 
 
-M13_PLANTS = ["welcome_reads_ancestry", "welcome_kp_unread", "start_reads_ancestry", "start_free", "start_shadows", "member_starts"]
+M13_PLANTS = ["welcome_reads_ancestry", "welcome_kp_unread", "start_reads_ancestry", "start_free", "start_shadows", "member_starts",
+              "joiner_reads_heads", "asked_unread", "asked_any_signer", "asked_reused", "asked_answer_by_full_only",
+              "asked_own_commit_unread", "asked_own_commit_standing", "asked_acceptance_unread"]
 
 
 def m11_answers():
