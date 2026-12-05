@@ -1,5 +1,11 @@
 # Changelog — ciris-kernel
 
+## [0.6.22]
+
+Pins Constitution `v1.0-rc23-pre14` (tag object 4bfa7f0, commit 4007c95, family_model sha256 b436228e, 194 families), unchanged from 0.6.21. Does NOT read the charter `suites` member.
+
+- **Fixed: a member's Welcome moved its head onto a Commit nobody else reads** (M13', "a member is not a joiner", CC ruling pending, 2026-12-05; `mls::branch_standing_from`, `commit_head_from`, `commit_delta_from`; `check_commit.py` Part 8). Two rules. (i) In `commit_head_from`, a Commit that stands for the reader only because it is a start shadows none of the Commits it names; one that stands by the recursion shadows as before. (ii) A counting Welcome for a key of `me` makes a start only where the reader reads no held Commit of the same group (the cited Commit's `mls.gen` and `call`, absent equals absent) as standing by the full reading; otherwise it makes no start and the reader reads by the full reading. The starts are still found once per call. Cases M13.11, M13.11b, M13.12, M13.12b, M13.13, M13.14 (and M13.6b, M13.11s, M13.11t, M13.14s, M13.14d). Changed answer: M13.6 is now `One(g1)` (no start beside a fully standing branch of its gen), where it was a fork. Plants `start_shadows`, `member_starts`.
+
 ## [0.6.21]
 
 Pins Constitution `v1.0-rc23-pre14` (tag object 4bfa7f0, commit 4007c95, family_model sha256 b436228e, 194 families), moved from pre13: it carries the text of M11″ (CC 5.1, "The end of a vouch"), M12 (the KeyPackage paragraph) and M13 (the Welcome paragraph), and adds `holon:stake` (tables regenerated). Does NOT read the charter `suites` member. This is the roll's kernel, frozen with pre14.
