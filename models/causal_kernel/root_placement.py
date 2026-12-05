@@ -1,7 +1,7 @@
 """
 root_placement.py: a row that states no `cohort_scope`, and where a reader places it (CC 2.6.1.11, "What a bundle
 carries and names"; CC 2.1). A reference for `ciris_kernel::audience::placement_of`, with the checked model's world
-(the Constitution's formal/root_placement/RootPlacement.tla, v1.0-rc23-pre14) beside it so the crate's answer is
+(the Constitution's formal/root_placement/RootPlacement.tla, v1.0-rc23-pre15) beside it so the crate's answer is
 read where the model reads it.
 
 THE RULE, as the text (pre12) has it, and RootPlacement's RULE.md reads it:
