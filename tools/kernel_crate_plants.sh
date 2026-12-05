@@ -1645,13 +1645,7 @@ plant "mls commit: a Commit's delta is read from the empty group" src/mls.rs 'So
         }' 'Some(r) if r.is_commit() => {
             delta_by(None, commit, |h| members_for_commit(c, law, spec, who, room, h))
         }'
-plant "mls commit: a Commit stating no tree stands" src/mls.rs '                    .map_err(|w| w.0)
-            } else {
-                Ok(false)
-            }' '                    .map_err(|w| w.0)
-            } else {
-                Ok(true)
-            }'
+plant "mls commit: a Commit stating no tree stands" src/mls.rs '        let Some(tree) = r.commit_leaves() else { return Ok(false) };' '        let Some(tree) = r.commit_leaves() else { return Ok(true) };'
 plant "mls commit: a row that is not a Commit stands" src/mls.rs '        if !r.is_commit() {
             return Ok(false);
         }' '        if false {
@@ -1672,12 +1666,17 @@ plant 'mls m2: a suite change in place is well-formed' src/mls.rs 'if pv.gen == 
 plant 'mls m2: two concurrent successors: one is picked' src/mls.rs 'if let Some(w) = wait {' 'if let Some(w) = wait.filter(|_| false) {'
 plant 'mls m2: a successor group'\''s end reads the Commit'\''s own past, not the successor'\''s' src/mls.rs '&& !g.in_past(i, h2) {' '&& g.in_past(h2, i) {'
 plant 'mls m2: a Welcome signed by another key than the Commit'\''s counts' src/mls.rs 'if row.signer() != commit.signer() {' 'if false {'
-plant 'mls m2: a Welcome for a joiner not seated at the Commit'\''s head counts' src/mls.rs 'Ok(row.welcome_joiner().is_some_and(|j| at.contains(j)))' 'Ok(at.len() < usize::MAX)'
+plant 'mls m2: a Welcome for a joiner not seated at the Commit'\''s head counts' src/mls.rs 'if !row.welcome_joiner().is_some_and(|j| at.contains(j)) {' 'if at.len() >= usize::MAX {'
 # 0.6.21: a vouch's end binds only the Commits it is in the past of (M11''), a last-resort KeyPackage (M12)
 plant "mls m11: a vouch's ends are read over the held set, not the Commit's past" src/mls.rs 'let ends = vouch_link.then_some(c);' 'let ends: Option<&Concluded<'\''_, R>> = None;'
 plant "mls m11: a vouch's withdrawal is not read on the Commit's reading" src/mls.rs 'if key_end::revoked_at(c, d, Some(t)) || withdrawn(vc, v, who, ends) {' 'if key_end::revoked_at(c, d, Some(t)) || (!vouch_link && withdrawn(vc, v, who, ends)) {'
 plant "mls m12: a last-resort KeyPackage is served though another of its device is unspent" src/mls.rs 'others.all(spent)' 'others.all(|_| true)'
 plant "mls m12: a last-resort KeyPackage is spent" src/mls.rs 'if c.g.idx(package).is_some_and(|x| c.g.row(x).key_package_last_resort()) {' 'if false {'
+# 0.6.21 M13: the joiner reads from its Welcome's Commit
+plant "mls m13: a Welcome counts only where its Commit stands by the full reading" src/mls.rs '.alone(cited).map_err(Wait)? {' '.stands(cited).map_err(Wait)? {'
+plant "mls m13: a Welcome counts without a KeyPackage of the joiner cited" src/mls.rs 'Ok(joiner_kp)' 'Ok(joiner_kp || true)'
+plant "mls m13: a start does not stop the recursion" src/mls.rs '        if is_start {' '        if false {'
+plant "mls m13: any Commit that stands alone is a start" src/mls.rs '        let free = false;' '        let free = true;'
 # 0.6.11: location proofs, H3 containment, geographic admission (tests/location.rs)
 plant "location: a reserved bit set is a cell" src/location.rs 'if (h >> 63) & 1 != 0 || (h >> 56) & 7 != 0 || (h >> 59) & 0xF != 1 {' 'if (h >> 59) & 0xF != 1 {'
 plant "location: an index of another mode is a cell" src/location.rs 'if (h >> 63) & 1 != 0 || (h >> 56) & 7 != 0 || (h >> 59) & 0xF != 1 {' 'if (h >> 63) & 1 != 0 || (h >> 56) & 7 != 0 {'

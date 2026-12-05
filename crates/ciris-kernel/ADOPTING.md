@@ -1841,6 +1841,25 @@ yours (see above) and you gather the Commits of a group.
 - **A last-resort KeyPackage (0.6.21, M12).** An `mls:key_package` row may state `last_resort` (literal true):
   `CommitRow::key_package_last_resort() -> bool`, default false. Several standing Commits may cite it and
   `key_package_spent_by` names none: it is never spent. A KeyPackage that states none is consume-once as before.
+- **A joiner reads from its Welcome's Commit (0.6.21, M13).** A joiner holds no trees for the Commits before the one its
+  Welcome cites, so the full standing reading (every named Commit held and standing) never held for it.
+  `mls::commit_stands_alone(&c, &law, &spec, &who, &room, &commit) -> Result<bool, Wait<Id>>` reads ONE Commit against its
+  own tree, never `prev` or `further_prev`: held, a Commit, states `mls` and a tree, its `mls` is its head version's (a
+  well-formed one), its tree is a subset of `members_for_commit` (removals in the head's past, vouch ends in the Commit's past,
+  vouches in force), its cited KeyPackages state its suite; `Wait` on an unheld head or cited KeyPackage. `branch_standing`
+  is every named Commit standing AND this. **`mls::welcome_counts` now reads the cited Commit by it**, and additionally
+  needs the Commit to cite a KeyPackage row signed by the Welcome's `sub` (the joiner's device); the signer, the seated
+  joiner and the composite tree digest are as before. **The starts are derived**: the Commits cited by a held Welcome whose
+  `sub` is one of `me` and for which `welcome_counts` is true (a wait makes no start; there may be several).
+  `mls::branch_standing_from(&c, &law, &spec, &who, &room, me: &[Key], &commit)`, `commit_head_from(.., me, &commits)` and
+  `commit_delta_from(.., me, &commit)`: a Commit stands for the reader where it stands by the full reading, OR it is a
+  start, OR it stands alone and every Commit it names stands for the reader by this rule, so recursion stops at a start.
+  **`me` is a SET** (a node re-added under a new device key holds Welcomes to two of its keys; the starts are the union, and
+  joining per-key answers outside is not equivalent: a deciding Commit naming a branch that reaches start 1 and another that
+  reaches start 2 stands under the union, not under either key alone). Cost: one pass over the held rows for the candidate
+  Welcomes, once per call; no Welcome for `me`, exactly the plain reading. `commit_delta_from` differs from `commit_delta`
+  only for a start whose `prev` is not held: its delta is from its own tree (its stated leaves added, none removed).
+  A KeyPackage row is told by `CommitRow::is_key_package` (default: states a `suite` or `last_resort`).
 - **`mls::key_package_served(&c, &law, &spec, &who, &room, &commits, &package) -> bool`** (0.6.21, M12): whether a store
   serves the KeyPackage. It is held and a KeyPackage (`CommitRow::is_key_package`, default: it states a `suite` or
   `last_resort`); an ordinary one is served while unspent (`key_package_spent_by` empty); one stating `last_resort` is

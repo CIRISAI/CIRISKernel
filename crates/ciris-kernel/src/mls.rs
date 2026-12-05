@@ -76,6 +76,15 @@
 //!   states; consume-once. A KeyPackage stating `last_resort` ([`CommitRow::key_package_last_resort`], M12) is never spent.
 //! - **[`commit_delta`]** is [`delta`] from the Commit it extends to the Commit, each read by [`members_for_commit`].
 //!
+//! **The joiner's reading** (M13). A joiner holds no trees for the Commits before the one its Welcome cites, so the Welcome
+//! counts on [`commit_stands_alone`] (the Commit read against its own tree, no ancestry: the full reading is every Commit it
+//! names standing AND that, the checks written once), a KeyPackage of the joiner's device cited by the Commit, the committer's
+//! signature and the joiner seated at the head. The reader's **starts** are derived, not a free input: the Commits cited by a
+//! held Welcome for one of the reader's device keys `me` (a set; the union over its keys) that counts. [`branch_standing_from`],
+//! [`commit_head_from`] and [`commit_delta_from`] read standing FOR the reader: the full reading, OR a start, OR standing alone
+//! with every Commit it names standing for the reader; recursion stops at a start. No counting Welcome for `me`: exactly the
+//! plain readings, at the cost of one pass over the held rows.
+//!
 //! **A Commit that arrives before something it names does not stand until that arrives** (RULE.md: "No refusal is named
 //! for it"): a Commit with an unheld name (head, prev, further_prev or a cite) is no candidate in [`commit_head`] and
 //! spends no KeyPackage, so no Commit of anyone's can freeze a group's head by naming a row nobody holds. On a single
@@ -556,24 +565,70 @@ where
             let subs: Vec<Result<bool, R::Id>> = names.iter().map(|n| self.stands(n)).collect();
             if let Some(w) = subs.iter().filter_map(|x| x.as_ref().err()).min() {
                 Err(w.clone())
-            } else if !subs.iter().all(|x| matches!(x, Ok(true))) || r.head().is_empty() {
+            } else if !subs.iter().all(|x| matches!(x, Ok(true))) {
                 Ok(false)
-            } else if let Some(tree) = r.commit_leaves() {
-                members_for_commit(self.c, self.law, self.spec, self.who, self.room, id)
-                    .map(|at| tree.iter().all(|k| at.contains(k)))
-                    .map_err(|w| w.0)
             } else {
-                Ok(false)
+                self.core(id, i, true)
             }
         };
-        let out = if out == Ok(true) { self.group_and_suite(i) } else { out };
         self.memo.insert(id.clone(), out.clone());
         out
     }
 
+    // the checks of one Commit read against its own tree, written once ([`commit_stands_alone`], M13): it states a head and
+    // a tree, its tree holds no leaf that is not a leaf at its head, its `mls` is its head version's (well-formed), the
+    // KeyPackages it cites state its suite. `with_names` adds what it reads of the Commits it names (gen and call).
+    fn core(&self, id: &R::Id, i: usize, with_names: bool) -> Result<bool, R::Id> {
+        let r = self.c.g.row(i);
+        if r.head().is_empty() {
+            return Ok(false);
+        }
+        let Some(tree) = r.commit_leaves() else { return Ok(false) };
+        let out = members_for_commit(self.c, self.law, self.spec, self.who, self.room, id)
+            .map(|at| tree.iter().all(|k| at.contains(k)))
+            .map_err(|w| w.0);
+        if out == Ok(true) {
+            self.group_and_suite(i, with_names)
+        } else {
+            out
+        }
+    }
+
+    // the Commit read against its own tree alone, never its prev or further: `Err(id)` a head or a KeyPackage it cites
+    // that is not held
+    fn alone(&self, id: &R::Id) -> Result<bool, R::Id> {
+        let Some(i) = self.held(id) else { return Err(id.clone()) };
+        let r = self.c.g.row(i);
+        if !r.is_commit() {
+            return Ok(false);
+        }
+        let waits: BTreeSet<&R::Id> = r.head().iter().chain(r.commit_cites()).filter(|x| self.held(x).is_none()).collect();
+        if let Some(w) = waits.into_iter().next() {
+            return Err(w.clone());
+        }
+        self.core(id, i, false)
+    }
+
+    // the Commits the row at `i` names are of its own group: the same gen and the same call (absent equals absent)
+    fn names_ok(&self, i: usize) -> bool {
+        let g = &self.c.g;
+        let r = g.row(i);
+        let Some(cv) = r.commit_mls() else { return false };
+        for n in r.commit_prev().into_iter().chain(r.commit_further_prev()) {
+            let Some(nr) = g.idx(n).map(|x| g.row(x)) else { return false };
+            if nr.commit_mls().map(|m| m.gen) != Some(cv.gen) {
+                return false;
+            }
+            if nr.commit_call() != r.commit_call() {
+                return false;
+            }
+        }
+        true
+    }
+
     // M2 (rulings M4, M5', M6): a room's MLS group and suite change, read for the Commit at index `i` that stands on
     // every other count. `Err(id)` is a wait on `id` (two concurrent successors).
-    fn group_and_suite(&self, i: usize) -> Result<bool, R::Id> {
+    fn group_and_suite(&self, i: usize, with_names: bool) -> Result<bool, R::Id> {
         let g = &self.c.g;
         let r = g.row(i);
         let hs: Vec<usize> = r.head().iter().filter_map(|x| g.idx(x)).collect();
@@ -603,14 +658,8 @@ where
                 return Ok(false);
             }
         }
-        for n in r.commit_prev().into_iter().chain(r.commit_further_prev()) {
-            let Some(nr) = g.idx(n).map(|x| g.row(x)) else { return Ok(false) };
-            if nr.commit_mls().map(|m| m.gen) != Some(cv.gen) {
-                return Ok(false);
-            }
-            if nr.commit_call() != r.commit_call() {
-                return Ok(false);
-            }
+        if with_names && !self.names_ok(i) {
+            return Ok(false);
         }
         for k in r.commit_cites() {
             if g.idx(k).is_some_and(|x| !kp_suite_is(g.row(x), r)) {
@@ -689,10 +738,19 @@ where
     S: CutSpec<R>,
 {
     let mut st = Stands::new(c, law, spec, who, room);
+    head_by(c, commits, |id| st.stands(id))
+}
+
+// the heads of `commits`, standing read by `stands` ([`commit_head`], [`commit_head_from`])
+fn head_by<R: CommitRow>(
+    c: &Concluded<'_, R>,
+    commits: &BTreeSet<R::Id>,
+    mut stands: impl FnMut(&R::Id) -> Result<bool, R::Id>,
+) -> CommitHead<R::Id> {
     let mut up: Vec<&R::Id> = Vec::new();
     let mut waits: BTreeSet<R::Id> = BTreeSet::new();
     for id in commits {
-        match st.stands(id) {
+        match stands(id) {
             Ok(true) => up.push(id),
             Ok(false) => {}
             Err(w) => {
@@ -833,8 +891,9 @@ where
     !key_package_spent_by(c, law, spec, who, room, commits, package).is_empty()
 }
 
-/// Whether the Welcome `welcome` counts (M6): the Commit it cites stands ([`branch_standing`]; its waits propagate, a
-/// Commit not held is a wait on it), the Welcome's signer is the Commit's signer, and its joiner is seated at the head
+/// Whether the Welcome `welcome` counts (M6, M13): the Commit it cites stands read against its own tree alone
+/// ([`commit_stands_alone`], not its ancestry: a joiner holds no trees before it; its waits propagate, a Commit not held is a
+/// wait on it), the Commit cites a KeyPackage row signed by the Welcome's joiner (M13), the Welcome's signer is the Commit's signer, and its joiner is seated at the head
 /// the Commit names ([`crate::seat::members_at_row`] of the Commit row). `Err(Wait(welcome))` where the Welcome is not
 /// held; a row that is not a Welcome, or cites no Commit, does not count. Read at read time, not at admission: a
 /// Welcome may arrive before its Commit. The reference is `mls.welcome_counts`.
@@ -855,7 +914,8 @@ where
     };
     let row = c.g.row(w);
     let Some(cited) = row.welcome_commit().filter(|_| row.is_welcome()) else { return Ok(false) };
-    if !Stands::new(c, law, spec, who, room).stands(cited).map_err(Wait)? {
+    // M13: the cited Commit stands read against its own tree alone: a joiner holds no trees before it
+    if !Stands::new(c, law, spec, who, room).alone(cited).map_err(Wait)? {
         return Ok(false);
     }
     let commit = c.g.row(c.g.idx(cited).expect("a standing Commit is held"));
@@ -866,5 +926,176 @@ where
         return Ok(false);
     }
     let at = seat::members_at_row(c, law, spec, cited, room)?;
-    Ok(row.welcome_joiner().is_some_and(|j| at.contains(j)))
+    if !row.welcome_joiner().is_some_and(|j| at.contains(j)) {
+        return Ok(false);
+    }
+    // M13: the Commit cites a KeyPackage of the joiner's device: a KeyPackage row signed by the Welcome's joiner
+    let joiner_kp = commit.commit_cites().iter().any(|k| {
+        c.g.idx(k).is_some_and(|x| {
+            let kp = c.g.row(x);
+            kp.is_key_package() && row.welcome_joiner().is_some_and(|j| kp.signer() == j)
+        })
+    });
+    Ok(joiner_kp)
+}
+
+/// Whether the Commit `commit` stands read against its own tree alone, with NO ancestry: it never reads `prev` or
+/// `further_prev` (M13). It is held and a Commit, states its `mls` and a tree, its `mls` equals its head version's and that
+/// version is well-formed, its tree is a subset of [`members_for_commit`] (the removals in its head's past, the vouch ends
+/// in its own past, the vouches in force), and the KeyPackages it cites state its suite. `Err(Wait(x))` where its head or a
+/// KeyPackage it cites is not held, or the Commit itself. The full reading, [`branch_standing`], is every Commit it names
+/// standing AND this one; the checks are written once. The reference is `mls.commit_stands_alone`.
+pub fn commit_stands_alone<R, S>(
+    c: &Concluded<'_, R>,
+    law: &SeatLaw,
+    spec: &S,
+    who: &Parties<'_, R::Key, R::Id>,
+    room: &Obj<R::Id, R::Key>,
+    commit: &R::Id,
+) -> Result<bool, Wait<R::Id>>
+where
+    R: CommitRow + Dated<Instant = <R as KeyEndRow>::T>,
+    S: CutSpec<R>,
+{
+    Stands::new(c, law, spec, who, room).alone(commit).map_err(Wait)
+}
+
+// whether Commits stand FOR a reader whose Welcomes start it (M13), memoised. A Commit stands for the reader where it stands
+// by the full reading, OR it is a start, OR it stands alone and every Commit it names stands for the reader: the recursion
+// stops at a start. With no start the answer is the full reading's and nothing more is read.
+struct StandsFrom<'a, 'b, 'w, R: CommitRow, S> {
+    base: Stands<'a, 'b, 'w, R, S>,
+    starts: BTreeSet<R::Id>,
+    memo: BTreeMap<R::Id, Result<bool, R::Id>>,
+}
+
+impl<'a, 'b, 'w, R, S> StandsFrom<'a, 'b, 'w, R, S>
+where
+    R: WelcomeRow + Dated<Instant = <R as KeyEndRow>::T>,
+    S: CutSpec<R>,
+{
+    fn new(
+        c: &'b Concluded<'a, R>,
+        law: &'b SeatLaw,
+        spec: &'b S,
+        who: &'b Parties<'w, R::Key, R::Id>,
+        room: &'b Obj<R::Id, R::Key>,
+        me: &[R::Key],
+    ) -> Self {
+        // the starts, found once per call: one pass over the held rows for the Welcomes of a key of `me`, then each such
+        // Welcome is read by [`welcome_counts`]; a wait makes no start
+        let mut starts = BTreeSet::new();
+        for &w in c.cs() {
+            let row = c.g.row(w);
+            if row.is_welcome() && row.welcome_joiner().is_some_and(|j| me.contains(j)) {
+                if let (Some(cited), Ok(true)) = (row.welcome_commit(), welcome_counts(c, law, spec, who, room, row.id())) {
+                    starts.insert(cited.clone());
+                }
+            }
+        }
+        StandsFrom { base: Stands::new(c, law, spec, who, room), starts, memo: BTreeMap::new() }
+    }
+
+    fn stands(&mut self, id: &R::Id) -> Result<bool, R::Id> {
+        let free = false;
+        if self.starts.is_empty() && !free {
+            return self.base.stands(id);
+        }
+        if let Some(m) = self.memo.get(id) {
+            return m.clone();
+        }
+        let full = self.base.stands(id);
+        if full == Ok(true) {
+            return full;
+        }
+        let alone = self.base.alone(id);
+        let is_start = self.starts.contains(id) || (free && alone == Ok(true));
+        if is_start {
+            return Ok(true);
+        }
+        if alone != Ok(true) {
+            return full;
+        }
+        let i = self.base.held(id).expect("a Commit that stands alone is held");
+        self.memo.insert(id.clone(), Ok(false)); // a cycle fails closed
+        let c = self.base.c;
+        let r = c.g.row(i);
+        let names: Vec<R::Id> = r.commit_prev().into_iter().chain(r.commit_further_prev()).cloned().collect();
+        let subs: Vec<Result<bool, R::Id>> = names.iter().map(|n| self.stands(n)).collect();
+        let out = if let Some(w) = subs.iter().filter_map(|x| x.as_ref().err()).min() {
+            Err(w.clone())
+        } else {
+            Ok(subs.iter().all(|x| matches!(x, Ok(true))) && self.base.names_ok(i))
+        };
+        self.memo.insert(id.clone(), out.clone());
+        out
+    }
+}
+
+/// [`branch_standing`] for a reader holding the device keys `me` (a SET: a node re-added under a new device key holds
+/// Welcomes to two of its keys, and the starts are the union over all of them), M13. The starts are derived: the Commits cited
+/// by a held Welcome whose joiner is one of `me` and for which [`welcome_counts`] is true (a wait makes no start); there may
+/// be several. A Commit stands for the reader where it stands by the full reading, OR it is a start, OR it stands alone
+/// ([`commit_stands_alone`]) and every Commit it names stands for the reader by this same rule, so recursion stops at a
+/// start. **Cost:** one pass over the held rows for the candidate Welcomes, once per call; where none is a Welcome of a key
+/// of `me`, exactly [`branch_standing`]. The reference is `mls.branch_standing_from`.
+pub fn branch_standing_from<R, S>(
+    c: &Concluded<'_, R>,
+    law: &SeatLaw,
+    spec: &S,
+    who: &Parties<'_, R::Key, R::Id>,
+    room: &Obj<R::Id, R::Key>,
+    me: &[R::Key],
+    commit: &R::Id,
+) -> Result<bool, Wait<R::Id>>
+where
+    R: WelcomeRow + Dated<Instant = <R as KeyEndRow>::T>,
+    S: CutSpec<R>,
+{
+    StandsFrom::new(c, law, spec, who, room, me).stands(commit).map_err(Wait)
+}
+
+/// [`commit_head`] with standing for the reader holding `me` ([`branch_standing_from`]; M13). **Cost** as
+/// [`branch_standing_from`]: the starts are found once per call. The reference is `mls.commit_head_from`.
+pub fn commit_head_from<R, S>(
+    c: &Concluded<'_, R>,
+    law: &SeatLaw,
+    spec: &S,
+    who: &Parties<'_, R::Key, R::Id>,
+    room: &Obj<R::Id, R::Key>,
+    me: &[R::Key],
+    commits: &BTreeSet<R::Id>,
+) -> CommitHead<R::Id>
+where
+    R: WelcomeRow + Dated<Instant = <R as KeyEndRow>::T>,
+    S: CutSpec<R>,
+{
+    let mut st = StandsFrom::new(c, law, spec, who, room, me);
+    head_by(c, commits, |id| st.stands(id))
+}
+
+/// [`commit_delta`] for the reader holding `me` (M13). A Commit that is a start whose `prev` is not held has no earlier
+/// group to read: its delta is from its own tree, its stated leaves added and none removed. Any other Commit: as
+/// [`commit_delta`]. **Cost** as [`branch_standing_from`]. The reference is `mls.commit_delta_from`.
+pub fn commit_delta_from<R, S>(
+    c: &Concluded<'_, R>,
+    law: &SeatLaw,
+    spec: &S,
+    who: &Parties<'_, R::Key, R::Id>,
+    room: &Obj<R::Id, R::Key>,
+    me: &[R::Key],
+    commit: &R::Id,
+) -> Result<Delta<R::Key>, Wait<R::Id>>
+where
+    R: WelcomeRow + Dated<Instant = <R as KeyEndRow>::T>,
+    S: CutSpec<R>,
+{
+    let held = c.g.idx(commit).filter(|i| c.cs().binary_search(i).is_ok()).map(|i| c.g.row(i));
+    if let Some(r) = held.filter(|r| r.is_commit()) {
+        let prev_unheld = r.commit_prev().is_some_and(|p| c.g.idx(p).filter(|i| c.cs().binary_search(i).is_ok()).is_none());
+        if prev_unheld && StandsFrom::new(c, law, spec, who, room, me).starts.contains(commit) {
+            return Ok(Delta { adds: r.commit_leaves().unwrap_or(&[]).iter().cloned().collect(), removes: BTreeSet::new() });
+        }
+    }
+    commit_delta(c, law, spec, who, room, commit)
 }

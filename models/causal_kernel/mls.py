@@ -87,6 +87,10 @@ model's mutations):
     names_need_not_stand    a Commit stands on Commits it names that do not
     join_reads_prev_only    a deciding Commit shadows only its prev: the other branch stays a head
     spent_by_held           a KeyPackage is spent by any held Commit that cites it
+    welcome_reads_ancestry  a Welcome counts only where its Commit stands by the full reading (M13)
+    welcome_kp_unread       a Welcome counts without a KeyPackage of the joiner cited by the Commit (M13)
+    start_reads_ancestry    a start does not stop the recursion: its own ancestors are read (M13)
+    start_free              any Commit that stands alone is taken as a start (M13)
     last_resort_always_served  a last-resort KeyPackage is served though another KeyPackage of its device is unspent (M12)
     last_resort_spent       a KeyPackage stating `last_resort` is spent like any other (M12)
     wait_unread             none standing and one waiting reads as no head instead of a wait
@@ -300,18 +304,51 @@ class _Stands:
             self.memo[i] = ("wait", waits[0])
         elif not all(x is True for x in subs):
             self.memo[i] = False
-        elif not r.get("head") or r.get("leaves") is None:
-            self.memo[i] = False
-        elif "skip_removal" in MUT:
-            self.memo[i] = True
         else:
-            at = members_for_commit(S, self.room, i)
-            self.memo[i] = ("wait", at[1]) if isinstance(at, tuple) else set(r["leaves"]) <= set(at)
-        if self.memo[i] is True:
-            self.memo[i] = self._m2(i, r)
+            self.memo[i] = self._core(i, r, True)
         return self.memo[i]
 
-    def _m2(self, i, r):
+    def _core(self, i, r, with_names):
+        """The checks of one Commit read against its own tree (M13: `commit_stands_alone`), written once: it states a head and
+        a tree, its tree holds no leaf that is not a leaf at its head, its mls is its head version's and well-formed, its
+        cited KeyPackages state its suite. `with_names` adds what it reads of the Commits it names (gen and call)."""
+        S = self.S
+        if not r.get("head") or r.get("leaves") is None:
+            return False
+        if "skip_removal" in MUT:
+            ok = True
+        else:
+            at = members_for_commit(S, self.room, i)
+            ok = ("wait", at[1]) if isinstance(at, tuple) else set(r["leaves"]) <= set(at)
+        return self._m2(i, r, with_names) if ok is True else ok
+
+    def alone(self, i):
+        """M13: whether the Commit `i` stands read against its own tree alone, never its prev or further: True, False or
+        ("wait", id) (its head or a KeyPackage it cites not held)."""
+        S = self.S
+        if not _held(S, i):
+            return ("wait", i)
+        r = S.by[i]
+        if r["kind"] != "commit":
+            return False
+        waits = sorted(x for x in list(r.get("head") or ()) + list(r.get("cites") or ()) if not _held(S, x))
+        if waits:
+            return ("wait", waits[0])
+        return self._core(i, r, False)
+
+    def names_ok(self, r):
+        """The Commits a Commit names are of its own group: the same gen and the same call (absent equals absent)."""
+        if "mls" not in r:
+            return True
+        for n in _names(r):
+            nr = self.S.by[n]
+            if "mls" not in nr or nr["mls"]["gen"] != r["mls"]["gen"]:
+                return False
+            if "cross_group_prev" not in MUT and nr.get("call") != r.get("call"):
+                return False
+        return True
+
+    def _m2(self, i, r, with_names=True):
         """M2 (a room's MLS group and suite change). Read where the Commit's head row states `mls` or the Commit does
         (an old row states neither: untouched). True, False or ("wait", id)."""
         S = self.S
@@ -341,12 +378,8 @@ class _Stands:
             if "suite_in_place" not in MUT and pv["gen"] == mv["gen"] and pv["suite"] != st:
                 return False
         # prev and further are Commits of its own group: the same gen and the same call (absent equals absent)
-        for n in _names(r):
-            nr = S.by[n]
-            if "mls" not in nr or nr["mls"]["gen"] != cv["gen"]:
-                return False
-            if "cross_group_prev" not in MUT and nr.get("call") != r.get("call"):
-                return False
+        if with_names and not self.names_ok(r):
+            return False
         if not all(_kp_matches(S.by[k], r) for k in r.get("cites") or ()):
             return False
         # two concurrent successors (gen or suite differ, neither in the other's past, one fork point): a Commit of either
@@ -391,11 +424,22 @@ def branch_standing(S, room, commit):
     return _Stands(S, room).stands(commit)
 
 
+def commit_stands_alone(S, room, commit):
+    """M13: whether the Commit stands read against its own tree, with no ancestry (never its prev or further): it is held and
+    a Commit, states its mls and a tree, its mls is its head version's (well-formed), its tree is a subset of
+    members_for_commit, its cited KeyPackages state its suite. True, False or ("wait", id): its head or a KeyPackage it cites
+    not held. The full reading (branch_standing) is: every Commit it names stands AND this."""
+    return _Stands(S, room).alone(commit)
+
+
 def commit_head(S, room, commits):
     """The heads of the Commits `commits` names: ("empty",), ("one", id), ("fork", [ids]) or ("wait", id). A Commit that
     waits on a name (or is not held) is no candidate; ("wait", least id) only where none stands and one waits."""
-    st = _Stands(S, room)
-    res = {i: st.stands(i) for i in commits}
+    return _head(S, commits, _Stands(S, room).stands)
+
+
+def _head(S, commits, stands):
+    res = {i: stands(i) for i in commits}
     waits = sorted(r[1] for r in res.values() if isinstance(r, tuple))
     if waits and "wait_blocks_all" in MUT:
         return ("wait", waits[0])
@@ -472,7 +516,8 @@ def welcome_counts(S, room, welcome):
     if w["kind"] != "welcome" or w.get("cites") is None:
         return False
     c = w["cites"]
-    st = _Stands(S, room).stands(c)
+    st = _Stands(S, room)
+    st = st.stands(c) if "welcome_reads_ancestry" in MUT else st.alone(c)
     if st is not True:
         return st
     if "welcome_any_signer" not in MUT and w["signer"] != S.by[c]["signer"]:
@@ -485,4 +530,75 @@ def welcome_counts(S, room, welcome):
             return at
         if w.get("sub") not in at:
             return False
+    # M13: the Commit cites a KeyPackage of the joiner's device (a KeyPackage row signed by the Welcome's `sub`)
+    if "welcome_kp_unread" not in MUT and not any(
+            k in S.by and S.by[k]["kind"] == "key_package" and S.by[k]["signer"] == w.get("sub")
+            for k in S.by[c].get("cites") or ()):
+        return False
     return True
+
+
+# ---- the joiner's reading (M13) ----------------------------------------------------------------------------------------
+def welcome_starts(S, room, me):
+    """The starts for the reader holding the device keys `me` (a SET: the union over all of them): the Commits cited by a held
+    Welcome whose `sub` is one of `me` and which counts (welcome_counts True; a wait does not make a start). One pass over
+    the held rows to find the candidate Welcomes; none: the empty set."""
+    me = frozenset(me)
+    return {w["cites"] for w in S.Cs if w["kind"] == "welcome" and w.get("sub") in me and w.get("cites") is not None
+            and welcome_counts(S, room, w["id"]) is True}
+
+
+class _StandsFrom:
+    """Whether Commits stand FOR a reader whose Welcomes start it (M13), memoised. A Commit stands for the reader where it
+    stands by the full reading, OR it is a start, OR it stands alone and every Commit it names stands for the reader. The
+    recursion stops at a start. No start: exactly the full reading (the cost of the plain forms: one pass over the held rows
+    for the candidate Welcomes)."""
+
+    def __init__(self, S, room, me):
+        self.base = _Stands(S, room)
+        self.S, self.memo = S, {}
+        self.starts = welcome_starts(S, room, me)       # found once per call
+
+    def stands(self, i):
+        free = "start_free" in MUT
+        if not self.starts and not free:
+            return self.base.stands(i)
+        if i in self.memo:
+            return self.memo[i]
+        full = self.base.stands(i)
+        if full is True:
+            return True
+        alone = self.base.alone(i)
+        if "start_reads_ancestry" not in MUT and (i in self.starts or (free and alone is True)):
+            return True
+        if alone is not True:
+            return full
+        self.memo[i] = False                 # a cycle fails closed
+        r = self.S.by[i]
+        subs = [self.stands(n) for n in _names(r)]
+        waits = sorted(x[1] for x in subs if isinstance(x, tuple))
+        if waits:
+            self.memo[i] = ("wait", waits[0])
+        else:
+            self.memo[i] = all(x is True for x in subs) and self.base.names_ok(r)
+        return self.memo[i]
+
+
+def branch_standing_from(S, room, me, commit):
+    """branch_standing for a reader holding the device keys `me`, its starts derived from its counting Welcomes (M13)."""
+    return _StandsFrom(S, room, me).stands(commit)
+
+
+def commit_head_from(S, room, me, commits):
+    """commit_head with standing for the reader (M13)."""
+    return _head(S, commits, _StandsFrom(S, room, me).stands)
+
+
+def commit_delta_from(S, room, me, commit):
+    """commit_delta for the reader (M13): a Commit that is a start whose prev is not held has no earlier group to read:
+    its delta is from its own tree, (its leaves, []); any other Commit as commit_delta."""
+    if _held(S, commit) and S.by[commit]["kind"] == "commit":
+        r = S.by[commit]
+        if r.get("prev") is not None and not _held(S, r["prev"]) and commit in welcome_starts(S, room, me):
+            return (sorted(r["leaves"] or ()), [])
+    return commit_delta(S, room, commit)

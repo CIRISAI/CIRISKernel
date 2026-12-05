@@ -59,6 +59,10 @@ Sources (all under models/):
     mls_m11   causal_kernel/check_commit.py Part 7 (kernel 0.6.21): a vouch's end (its withdrawal, a replacing vouch) binds only the
               Commits it is in the past of (M11''), a last-resort KeyPackage is not spent (M12). tests/mls_commit.rs replays it
               (`the_end_of_a_vouch`) through mls::branch_standing, commit_head and key_package_spent_by.
+    mls_m13   causal_kernel/check_commit.py Part 8 (kernel 0.6.21): a joiner reads from its Welcome's Commit (M13): a Welcome counts with no
+              ancestry held, the starts it makes, and the `_from` readings (`me` a set of device keys). tests/mls_commit.rs replays it
+              (`the_joiner_reads_from_its_welcome`) through mls::welcome_counts, branch_standing_from, commit_head_from and
+              commit_delta_from.
     consent_state causal_kernel/check_consent_state.py: a party's stance toward a target, the per-party boundary fold (CC 3.3.1): granted,
               revoked, none, ended, and the rows each rests on. tests/consent_state.rs replays it through consent_state::stance_fold and stance_fold_with_basis; "joint" and "scopes": the joint reading (C1.1) and the scope rule (C1.3), consent_state::joint and scope_covers; "read": the consent read, a row's party is the person its signer speaks for at that row (C1.8), consent_state::consent_read.
     signers   causal_kernel/check_signers.py: who may sign a row of a family (CC 3.1, the signer_rule column). tests/signers.rs
@@ -1314,6 +1318,16 @@ def mls_m11_cases():
     return out
 
 
+def mls_m13_cases():
+    """check_commit.py Part 8's cases (kernel 0.6.21): a joiner reads from its Welcome's Commit (M13): welcome_counts with no
+    ancestry, the starts, `branch_standing_from`, `commit_head_from`, `commit_delta_from`; `me` is a list of device keys."""
+    import check_commit as MCC
+    assert not MCC.m13_problems()
+    out = MCC.fixture_m13(with_refs)
+    out["law"] = key_person_cases()["law"]
+    return out
+
+
 def location_cases():
     """check_location.py's cases (CC 3.3.3, CC 3.2): H3 containment, a proof in force, geographic admission, the rooms."""
     import check_location as LC
@@ -1353,6 +1367,7 @@ def main():
     dump("mls_commit.json", mls_commit_cases(), out)
     dump("mls_m2.json", mls_m2_cases(), out)
     dump("mls_m11.json", mls_m11_cases(), out)
+    dump("mls_m13.json", mls_m13_cases(), out)
 
 
     dump("location.json", location_cases(), out)
