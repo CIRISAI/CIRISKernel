@@ -223,6 +223,54 @@ READ = [
 ]
 
 
+# M10.5 / M10.6 (Constitution session, 2026-12-04): the party of a row the key AUTHORED is read by seat.author_person_at: an
+# end of the key's voice the reader holds (a landed eviction from the self roster, a revocation) that does not reach the row
+# (the row is neither among its ancestors nor named in its `trusted_through`) leaves the row no party. The persons below are
+# computed over the seat rows, never stated.
+def _authored(world, consent):
+    """The READ rows of `consent` ((id, signer, stance, at, names, scope)), each with the person author_person_at reads."""
+    import causal_kernel as CK
+    import seat as ST
+    import check_key_person as KP
+    state = CK.concluded(CK.kept(list(KP.ELW.opened(list(world) + [KP.authored(i, sg, nm) for i, sg, st, at, nm, sc in consent]))),
+                         KP.RULE)
+    # a REVOCATION is read by author_revoker_at (M10.6'), every other row by author_person_at
+    return [rr(i, sg, (ST.author_revoker_at if st == "revoked" else ST.author_person_at)(state, i, sg), st, at, nm, sc)
+            for i, sg, st, at, nm, sc in consent]
+
+
+def _m10():
+    import check_key_person as KP
+    base = [KP.S, KP.A2, KP.A3]
+    ra = ("ra", "k2", "revoked", 1, ("a2",), ())
+    gb = ("gb", "k3", "granted", 3, ("a3", "ra"), ("analyze",))
+    g0 = ("g0", "k1", "granted", 0, ("a3",), ("analyze",))
+    ga = ("ga", "k2", "granted", 2, ("a3",), ("analyze",))
+    want = "analyze:capacity"
+    return [
+        ("M10.5 A revokes consent; the eviction names that revocation in trusted_through; B (same person) grants naming it: granted",
+         _authored(base + [KP.E2NAMED], [g0, ra, gb]), ["k1"], want, ["gb"], OK, ()),
+        ("M10.6' the eviction omits A's revocation: it blocks, and B's grant naming it lifts it",
+         _authored(base + [KP.E2], [g0, ra, gb]), ["k1"], want, ["gb"], OK, ()),
+        ("M10.6' the revocation alone blocks: it never grants and nobody else lifts it",
+         _authored(base + [KP.E2], [g0, ra]), ["k1"], want, None, ("revoked", ["ra"]), ()),
+        ("M10.6'c a revocation signed through A after A's eviction (a thief's) blocks, and the person's grant from B lifts it",
+         _authored(base + [KP.E2], [g0, ("rt", "k2", "revoked", 1, ("a2",), ()), ("gt", "k3", "granted", 3, ("a3", "rt"), ("analyze",))]),
+         ["k1"], want, ["gt"], OK, ()),
+        ("M10.7 A's grant after its eviction, not reached: it grants nothing",
+         _authored(base + [KP.E2], [ga]), ["k1"], want, None, NONE, ()),
+        ("M10.8 a revocation by A evicted LATER (the eviction has it among its ancestors): still A's person, it blocks",
+         _authored(base + [KP.E2LATER], [g0, ra]), ["k1"], want, None, ("revoked", ["ra"]), ()),
+        ("M10.8 and B's grant naming it lifts it",
+         _authored(base + [KP.E2LATER], [g0, ra, gb]), ["k1"], want, ["gb"], OK, ()),
+        ("M10.5 with no eviction held, B's grant lifts A's revocation as before",
+         _authored(base, [g0, ra, gb]), ["k1"], want, ["gb"], OK, ()),
+    ]
+
+
+READ += _m10()
+
+
 def read_run(rows, principals, want, te=()):
     return CS.consent_read(rows, principals, want, te, {r["id"] for r in rows if r["expired"]})
 

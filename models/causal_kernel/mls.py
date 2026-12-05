@@ -18,6 +18,12 @@ withdrawal `{kind: "leaf_withdraw", signer, target: the vouch}`. Read over the C
                   device for the same room that has it in its causal past replaces it, and a newer vouch that is itself
                   withdrawn or lapsed still replaces it (fail closed; no instant decides). Two concurrent vouches of one
                   device are BOTH live and both are reported: no rank.
+    M10 (2026-12-04): `mls:commit`, `mls:key_package`, `mls:welcome` and `mls:leaf_vouch` rows signed by a self-roster key that is
+                  not the roster's genesis key name in `refs.also.voice` the newest head of that self's key roster in which the
+                  signing key is seated; the vouch's `names` carry it here. members_for_commit reads each vouch's member-to-device
+                  link in the VOUCH's own causal past, through seat.author_person_at (M10.5: an end of the device's voice the reader
+                  holds that does not reach the vouch ends the link); evictions of the device and revocations stay read in the
+                  Commit's past. Plant vouch_link_in_head_past.
     members_for_commit  the leaves a Commit's tree may hold (CC 5.1: "A Commit does not name vouches ... The vouch is the
                   leaf's door, checked by whoever reads the tree"; it cannot be a cited row, a room's node never being served
                   a row placed at `self`): members_at, except the vouches (their withdrawals, their supersession) are those
@@ -32,6 +38,7 @@ withdrawal `{kind: "leaf_withdraw", signer, target: the vouch}`. Read over the C
 
 Planted breaks (MUT), each must change a case of check_mls.py:
     node_leaf               a node key is a leaf
+    vouch_link_in_head_past a Commit reads each vouch's member-to-device link in its own past, not in the vouch's (M10)
     vouch_unread            every device of every seated member is a leaf: no vouch read
     revocation_unread       a revoked device key stays a leaf
     withdraw_unread         a withdrawn vouch stays live
@@ -161,7 +168,13 @@ def _live(S, room, roster, t, V=None, commit=False):
         vf, vu = v.get("valid_from"), v.get("valid_until")
         if "term_unread" not in MUT and (vf is None or vu is None or not (vf <= t < vu)):
             continue
-        if "not_by_member_unread" not in MUT:
+        if "not_by_member_unread" not in MUT and commit and "vouch_link_in_head_past" not in MUT:
+            # M10: a Commit reads each vouch's member-to-device link in the VOUCH's own causal past (the device's self-roster
+            # add is never in the Commit's past), through the authored-row reading (M10.5: a held end that does not reach
+            # the vouch ends the link); an eviction of the device in the Commit's own past still removes the leaf
+            if ST.author_person_at(V, v["id"], d) != m or ST.key_evictions(S, d):
+                continue
+        elif "not_by_member_unread" not in MUT:
             if m not in keys:
                 if "revocation_unread" in MUT:
                     ST.MUT.add("person_end_unread")

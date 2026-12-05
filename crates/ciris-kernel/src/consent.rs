@@ -155,7 +155,21 @@ pub trait Reading<I, K> {
     fn counts(&self, row: &I, key: &K) -> bool;
     /// The person `key` speaks for over the concluded rows in `row`'s past, with `row` itself where `inclusive`
     /// ([`crate::seat::Persons::voice`] over them): `None` for none (a key of two persons, a revoked key).
+    ///
+    /// **An implementor reads the party of an AUTHORED grant through [`crate::seat::author_person_at`]** (M10.5, ruled
+    /// 2026-12-04): [`crate::consent_state::party_of`] calls this with the row's own signer at the row itself
+    /// (`inclusive`), and a key's party is `None` there where an end of the key's voice the reader holds (a landed
+    /// self-roster eviction, a revocation of either form) neither has the row among its ancestors nor names it in
+    /// `trusted_through`. The head-wise [`crate::seat::person_at`] is for counts over persons, not for a row's party.
     fn person(&self, key: &K, row: &I, inclusive: bool) -> Option<K>;
+    /// The party of a consent REVOCATION `key` authored at `row` (M10.6', the Constitution's ruling): read through
+    /// [`crate::seat::author_revoker_at`], the voice in the revocation's own past, an end of the key not read. The revocation
+    /// still blocks and keeps its person for one purpose only, that the person's later grant from a live key, with it in its
+    /// past, lifts it. Default: [`Reading::person`] at the row, inclusive (an implementor that reads `author_person_at` there
+    /// MUST override this, or a revocation an end does not reach is unresolved and no grant of the person lifts it).
+    fn revoker(&self, key: &K, row: &I) -> Option<K> {
+        self.person(key, row, true)
+    }
     /// `node`'s one owner ([`crate::seat::Seats::owner`]) over the concluded rows in `row`'s past, with `row` itself
     /// where `inclusive`; over every held row where `row` is `None`. `None` with none or two.
     fn owner(&self, node: &K, row: Option<&I>, inclusive: bool) -> Option<K>;

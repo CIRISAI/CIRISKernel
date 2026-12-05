@@ -1777,6 +1777,35 @@ yours (see above) and you gather the Commits of a group.
   leaf's door, checked by whoever reads the tree"; a vouch cannot be a cited row, since "A row that vouches for several
   rooms is placed at `self`, and each room sees only its presentation"): the vouches are the `mls:leaf_vouch` rows you
   hold, which you present in `c` from the leaf credentials of the tree you read.
+- **`also.voice` on the four MLS families, and the vouch's link (0.6.20, M10, ruled 2026-12-04).** An `mls:commit`,
+  `mls:key_package`, `mls:welcome` or `mls:leaf_vouch` row signed by a self-roster key that is not the roster's genesis key
+  names in `refs.also.voice` (exactly one) the newest head of that self's key roster in which the signing key is seated
+  (as a consent row does, ruling C2.2; it is one of `Row::names`, so the roster sits in the row's past). The kernel reads:
+  (i) the signer's party in the row's own past (unchanged, C1.8); (ii) in `mls::members_for_commit` each VOUCH's
+  member-to-device link in the VOUCH's own causal past (it was read in the Commit head's past, where a device's self-roster
+  add never is), through `seat::author_person_at`; evictions of the device and device revocations are still read in the
+  Commit head's past too. So present each vouch with the voice head it names among its `names()`; a vouch naming no voice
+  has no member-to-device link and its leaf is not live. `members_at` and `leaf_vouch_live` are unchanged (the vouch is in
+  the head's past there).
+- **The party of an authored row: `seat::author_person_at`, `seat::author_revoker_at` or `seat::person_at` (0.6.20, M10.5,
+  M10.6, M10.6').** `seat::author_person_at(c, at, law, spec, k) -> Option<Key>` is the party of a GRANT (or vote, or a
+  vouch's member-to-device link) the key `k` SIGNED, and what `consent::Reading::person` must give for
+  `consent_state::party_of`. It is the voice `k` speaks as over the concluded rows in `at`'s past, `at` included
+  (`Persons::over(..).voice(k)`, as Persist reads it: the person's genesis key; `k` itself for a key of no roster, an agent's
+  key too; none for a key of two persons or one revoked in that past), THEN none unless EVERY end of `k`'s voice the reader
+  holds (a landed self-roster eviction of `k`, or a revocation of `k` in either lane) reaches row `at`: the row is among the
+  end's ancestors, or the end names it (or a row with it in its past) in `trusted_through` (`SeatRow::trusted_through`, the
+  end's `refs.trusted_through`, at most 64: the newest rows of the ended key held good; for consent, the newest row of each
+  consent series, the `prev` chain putting the rest in the end's past). No instant. A key with no held end passes through
+  unchanged. A grant the end does not reach counts for no one.
+  **M10.6' (CC):** a consent REVOCATION by an ended key that the end does not reach still blocks. `seat::author_revoker_at`
+  gives it the voice read in its OWN past (no end read), via `Reading::revoker` and `consent_state::revoker_party_of`, for
+  one purpose: that person's later grant from a live key, with the revocation in its past, lifts it. It never grants, counts
+  as the person for nothing else, and nobody else lifts it (the crate keeps this as the one `revoking` branch of
+  `author_party_at`). A `Reading` implementor that reads `author_person_at` MUST override `revoker` with
+  `author_revoker_at`. Call `seat::person_at` for a COUNT over persons: it keeps its head-wise rule 4 (an eviction
+  concurrent with the row cuts the key only for a row that has every head the eviction names in its past); counts are
+  unchanged.
 - **`mls::branch_standing(&c, &law, &spec, &who, &room, &commit) -> Result<bool, Wait<Id>>`**: the Commit STANDS where every
   row it cites (head, prev, further_prev) is held, every Commit it names stands, it states a head and a tree, and its tree
   holds no leaf that is not a leaf at its roster head (`mls::members_for_commit` of the Commit, new in 0.6.12: `members_at`,

@@ -1599,7 +1599,7 @@ plant "k06-fix-s F9: a contested deciding row decides" src/seat.rs '            
 plant "mls: a node key is a leaf" src/mls.rs '        if !persons.contains(m) || nodes.contains(m) || nodes.contains(d) {' '        if !persons.contains(m) {'
 plant "mls: a member not seated at the head keeps its leaves" src/mls.rs '        if !persons.contains(m) || nodes.contains(m) || nodes.contains(d) {' '        if nodes.contains(m) || nodes.contains(d) {'
 plant "mls: a lapsed vouch is a leaf" src/mls.rs '        if !covers_at(Some(from), Some(until), &t) {' '        if false && !covers_at(Some(from), Some(until), &t) {'
-plant "mls: a vouch under a key that is not the member's counts" src/mls.rs '        if !keys.entry(m.clone()).or_insert_with(|| seat::person_keys(c, law, spec, m)).contains(d) {' '        if false && !keys.entry(m.clone()).or_insert_with(|| seat::person_keys(c, law, spec, m)).contains(d) {'
+plant "mls: a vouch under a key that is not the member's counts" src/mls.rs '        } else if !keys.entry(m.clone()).or_insert_with(|| seat::person_keys(c, law, spec, m)).contains(d) {' '        } else if false && !keys.entry(m.clone()).or_insert_with(|| seat::person_keys(c, law, spec, m)).contains(d) {'
 plant "mls: a withdrawn vouch stays live" src/mls.rs '        if key_end::revoked_at(c, d, Some(t)) || withdrawn(vc, v, who) {' '        if key_end::revoked_at(c, d, Some(t)) {'
 plant "mls: a superseded vouch stays live" src/mls.rs '        if vouches.iter().any(|&w| w != v && vc.g.row(w).signer() == d && vc.g.in_past(v, w)) {' '        if false && vouches.iter().any(|&w| w != v && c.g.row(w).signer() == d && c.g.in_past(v, w)) {'
 plant "mls: a vouch live in the room is read where no member is seated" src/mls.rs '    let roster = seat::live_roster(c, law, spec, room);' '    let roster = seat::live_roster(c, law, spec, room).into_iter().chain(c.cs().iter().map(|&i| c.g.row(i).signer().clone())).collect();'
@@ -1765,7 +1765,7 @@ plant "acceptance_by_grantee unread: the grantee's own acceptance is named anoth
 plant "no_owner_read: a person's key is bound as a node's" src/root.rs '        if id.user && !id.node {' '        if false {'
 plant "a refusal carries no detail" src/audience.rs '            Refusal::PayloadInvalid(d) => Some(d),' '            Refusal::PayloadInvalid(_) => None,'
 # 0.6.12: a Commit's vouches are those held (tests/mls_commit.rs); an addressed row states self (tests/audience.rs)
-plant "mls commit: a Commit's vouches are read only in its causal past" src/mls.rs 'live_in(&sub, c, law, spec, who, &roster, room, t).into_keys().collect())' 'live_in(&sub, &sub, law, spec, who, &roster, room, t).into_keys().collect())'
+plant "mls commit: a Commit's vouches are read only in its causal past" src/mls.rs 'live_in(&sub, c, law, spec, who, &roster, room, t, true).into_keys().collect())' 'live_in(&sub, &sub, law, spec, who, &roster, room, t, true).into_keys().collect())'
 plant "mls commit: a held withdrawal of a vouch counts for nothing" src/mls.rs 'key_end::revoked_at(c, d, Some(t)) || withdrawn(vc, v, who)' 'key_end::revoked_at(c, d, Some(t))'
 plant "mls commit: a vouch for another room counts" src/mls.rs 'r.is_leaf_vouch() && r.vouch_room().as_ref() == Some(room)' 'r.is_leaf_vouch()'
 plant "audience: a row stating self of an addressed-only family is refused" src/audience.rs '        && r.recipient().is_some()
@@ -1788,6 +1788,11 @@ plant "self roster: an unlanded change is a head of the rows after it" src/seat.
 plant "self roster: an answer after the met count still counts (no causal bound)" src/seat.rs '        if matches!(standing_over(g, qi, base, &before, law, spec, cache), Quorum::Landed | Quorum::Refused) {' '        if false {'
 plant "self roster: the heads read no answers (members_at leaves out the answers that landed a head)" src/seat.rs '                && a.answers().and_then(|o| g.idx(o)).is_some_and(&at)' '                && false'
 plant "self roster: an eviction that has not landed cuts a concurrent row's person" src/seat.rs '            && (!self_roster_change(er) || quorum_standing(c, law, spec, None, e) == Quorum::Landed)' '            && true'
+plant "M10.5: an end is read in the authored row's past only (the ends unread)" src/seat.rs '    eviction_unreached(c, law, spec, at, k) || revocation_unreached(c, at, k)' '    false'
+plant "M10.6': a softened revocation's person is also given to the ended key's grants" src/seat.rs '    if !revoking && author_unreached(c, law, spec, at, k) {' '    if author_unreached(c, law, spec, at, k) && false {'
+plant "M10.5: an end's trusted_through is unread" src/seat.rs '    c.g.row(e).trusted_through().iter().filter_map(|t| c.g.idx(t)).any(|t| t == at || c.g.in_past(at, t))' '    false'
+plant "M10: a Commit reads a vouch's member-to-device link in its own past, not in the vouch's" src/mls.rs '        if vouch_link {' '        if false && vouch_link {'
+plant "M10.10: a count's voice takes the authored row's end (person_at reads author ends)" src/seat.rs 'let keep = |g: &ObjOf<R>, s: &str, key: &R::Key| key != k || !evicted_from(c, law, spec, at, g, s, k);' 'let keep = |g: &ObjOf<R>, s: &str, key: &R::Key| key != k || (!evicted_from(c, law, spec, at, g, s, k) && !eviction_unreached(c, law, spec, at, k));'
 if [ "$n" -eq 1 ]; then
   echo "ciris-kernel plants: $caught of $total caught"
 else

@@ -14,7 +14,7 @@ below that the schema cannot state is marked **(prose)**; a minter checks it and
 ```json
 {
   "form": "ciris-kernel-cases/1",
-  "constitution": "CIRISConstitution rc23-next d5d42bf",
+  "constitution": "CIRISConstitution v1.0-rc23-pre13 835509a",
   "cases": [ ... ]
 }
 ```
@@ -72,6 +72,8 @@ A group is given by its founding inputs, from which the minter derives its id (`
 The founding inputs MUST equal the first `group:roster` version's members of the same names **(prose)**. A row
 places itself by its own payload members (`cohort_scope`, `community_id`, `family_id`), written with
 `{"$group": "g"}`.
+
+**MLS on a roster version (0.6.20, CC M4).** Every `group:roster` version, the founding and each later one, carries `mls = {gen, suite}` in its payload; the neutral cases write `{"gen": 0, "suite": 77}` (the room's first group, the classical suite). The schema leaves payload members open, so it is unchanged.
 
 **Placement (0.6.11).** Every row states `cohort_scope`, paired with its group id (`family_id` at `family`, `community_id`
 at `community`), except an accord row (closed payload) and a row a genesis bundle names (the minted root's holder and seat

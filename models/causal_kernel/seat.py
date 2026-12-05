@@ -4548,7 +4548,75 @@ def person_of(S, rid, k):
     if not S.C.get(rid): return None
     anc = S.anc[rid]
     P = [q for q in S.Cs if q["id"] in anc]
-    return person_in(P, k, keep=lambda g: not evicted_from(S, rid, g, k))
+    # MUTATION counts_take_author_end: the party of a counted voice reads the authored-row ends too (M10.10)
+    return person_in(P, k, keep=lambda g: not evicted_from(S, rid, g, k)
+                     and not ("counts_take_author_end" in MUT and author_unreached(S, rid, k)))
+
+
+def key_evictions(S, k):
+    """The concluded evictions of key k from a self roster that have landed (rule 4's own set: evicted_from reads these):
+    an unseat of k over a self roster, in the roster's own scope; a counted one only where it stands at the reading."""
+    landed = landed_evictions(S, S.Cs) if "landed_eviction_unread" not in MUT else []
+    out = []
+    for e in list(S.Cs) + landed:
+        if e["kind"] != "unseat" or k not in e["to"]: continue
+        g = S.by.get(e.get("obj"))
+        if g is None or g["kind"] != "offer" or g.get("obj") != g["id"] or kind_of(S.by, g["id"]) not in SELF_KINDS \
+                or e.get("scope") != g.get("scope"): continue
+        if self_roster_change(e) and "answers_unread" not in MUT and e["id"] in S.C and not stands(S, e["id"]): continue
+        out.append(e)
+    return out
+
+
+def key_revocations(S, k):
+    """The concluded revocations of key k, either form (key_end.revocations: a key-lane revoke row, a registered
+    self-unseat)."""
+    import key_end as _KE
+    return list(_KE.revocations(S, k))
+
+
+def end_reaches(S, e, rid):
+    """The end e of a key's voice reaches the row rid: rid is among e's ancestors, or e names it in `trusted_through`
+    (the row `tt` of e, "the last rows of the revoked key held good"; a named row's own past is among e's reach, the
+    `prev` chain). The end row itself is its own. MUTATION trusted_through_ignored: only e's ancestors."""
+    if e["id"] == rid or rid in S.anc[e["id"]]: return True
+    if "trusted_through_ignored" in MUT: return False
+    return any(t == rid or (t in S.anc and rid in S.anc[t]) for t in e.get("tt", ()))
+
+
+def author_unreached(S, rid, k):
+    """Some end of key k that the reader holds (a landed eviction from a self roster, or a revocation of either form)
+    does not reach row rid (M10.5)."""
+    return any(not end_reaches(S, e, rid) for e in key_evictions(S, k) + key_revocations(S, k))
+
+
+def voice_at(S, rid, k):
+    """The voice key k speaks as over the concluded rows in rid's causal past, rid itself included (as Persist's
+    Reading.person reads it: Persons.voice, rep_of): its person's key, k itself for a key of no roster (an agent's key
+    too), None for a key of two persons or one that revoked itself in that past."""
+    if not S.C.get(rid): return None
+    anc = S.anc[rid]
+    return rep_of([q for q in S.Cs if q["id"] in anc or q["id"] == rid], k)
+
+
+def author_person_at(S, rid, k):
+    """The party of an AUTHORED row (M10.5, ruled by the Constitution session 2026-12-04, as Persist reads a voice): the
+    voice k speaks as in rid's past (voice_at), unless some end of k's voice the reader holds does not reach the row
+    (author_unreached): then none. A key with no held end passes through unchanged (a key in no roster reads as itself).
+    For a GRANT, a vote, a vouch's link. For a REVOCATION of consent use author_revoker_at (M10.6'); for a COUNT over
+    persons, person_of (head-wise rule 4). MUTATION end_in_past_only: the ends unread (the row's past alone);
+    softened_revocation_grants: the revocation's reading given to every row (M10.6')."""
+    p = voice_at(S, rid, k)
+    if p is None or "end_in_past_only" in MUT or "softened_revocation_grants" in MUT: return p
+    return None if author_unreached(S, rid, k) else p
+
+
+def author_revoker_at(S, rid, k):
+    """The party of a REVOCATION of consent an ended key authored (M10.6', CC): the voice k speaks as in the revocation's
+    OWN past, the end read not at all. A revocation the end does not reach still blocks, and keeps its person for ONE
+    purpose: that person's later grant from a live key, with the revocation in its past, lifts it. It never grants and
+    counts as the person for nothing else. A GRANT by the same key is author_person_at's (none where unreached)."""
+    return voice_at(S, rid, k)
 
 
 _PERSON_IN = {}

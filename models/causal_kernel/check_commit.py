@@ -58,7 +58,8 @@ def kp(id):
 
 NV = MC.BN + ("v1", "v2", "v3")
 NR = NV + ("rv3",)
-W = MC.BASE + MC.ALL3 + [MC.RV3]
+# d3's revocation holds its vouches good (`trusted_through`, M10.6): v3, and the vouch for another room v3g of some cases
+W = MC.BASE + MC.ALL3 + [dict(MC.RV3, tt=("v3", "v3g"))]
 KP = [kp("kp1"), kp("kp2"), kp("kp3")]
 C1 = commit("c1", NV, cites=("kp1",), at=5, digest=7)
 C2 = commit("c2", NV, cites=("kp1",), at=6, digest=9)
@@ -127,7 +128,9 @@ HEADS = [
 # a Commit names no vouch (CC 5.1: "A Commit does not name vouches"): the vouches are held, the tree reader presents them
 CN = commit("c10", MC.BN)
 WD3 = M.withdraws("wd3", "d3", "v3")
-V3G = M.vouch("v3g", "d3", "p1", "g", 0, 10)
+M10C = commit("m10", ("addp",), leaves=("d1",))         # names the room head only: no device's add is in its past
+V1U = M.vouch("v1", "d1", "p1", "f", 0, 10)              # v1 naming no voice
+V3G = M.vouch("v3g", "d3", "p1", "g", 0, 10, ("a3",))
 VN = M.vouch("vn", "nn", "nn", "f", 0, 10)
 
 # (name, rows, commit, want): True, False or ("wait", id)
@@ -155,6 +158,12 @@ STANDING = [
                                                                                                 leaves=None)), "c7",
      ("wait", "zz")),
     ("a row that is not a Commit is not a standing branch", world(commit("c1", NV, kind="note")), "c1", False),
+    # M10 (2026-12-04): a device-signed vouch names its roster head (`also.voice`); its member-to-device link is read in the
+    # vouch's own past, where the device's self-roster add is, not in the Commit's (which names the room head only)
+    ("M10.1 a device-signed vouch naming its roster head: the leaf is live and the Commit holding it stands",
+     world(M10C), "m10", True),
+    ("M10.2 the same vouch naming no voice: the leaf is not live and the Commit does not stand",
+     [x for x in W if x["id"] != "v1"] + KP + [V1U, M10C], "m10", False),
 ]
 
 # (name, rows, commit, want (adds, removes) or ("wait", id))
@@ -398,7 +407,7 @@ def problems():
 
 PLANTS = ["rank_by_arrival", "rank_by_instant", "rank_by_digest", "skip_removal", "key_from_held", "names_need_not_stand",
           "join_reads_prev_only", "spent_by_held", "wait_unread", "wait_blocks_all", "vouch_in_past_only",
-          "withdrawn_vouch_counts", "other_room_vouch"]
+          "withdrawn_vouch_counts", "other_room_vouch", "vouch_link_in_head_past"]
 
 
 def main():
