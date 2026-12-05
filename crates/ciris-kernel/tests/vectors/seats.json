@@ -1,6 +1,6 @@
 {
  "form": "ciris-kernel-cases/1",
- "constitution": "CIRISConstitution v1.0-rc23-pre13 835509a",
+ "constitution": "CIRISConstitution v1.0-rc23-pre14 4007c95",
  "cases": [
   {
    "id": "seat.duty.three_founders",
@@ -3105,6 +3105,10 @@
       "asserted_at": {
        "$ms": 1000
       },
+      "mls": {
+       "gen": 0,
+       "suite": 77
+      },
       "cohort_scope": "community",
       "community_id": {
        "$group": "room"
@@ -3591,6 +3595,10 @@
       "asserted_at": {
        "$ms": 1000
       },
+      "mls": {
+       "gen": 0,
+       "suite": 77
+      },
       "cohort_scope": "community",
       "community_id": {
        "$group": "room"
@@ -4002,6 +4010,10 @@
       "asserted_at": {
        "$ms": 1000
       },
+      "mls": {
+       "gen": 0,
+       "suite": 77
+      },
       "cohort_scope": "community",
       "community_id": {
        "$group": "room"
@@ -4399,6 +4411,10 @@
       "consensus_protocol": "majority",
       "asserted_at": {
        "$ms": 1000
+      },
+      "mls": {
+       "gen": 0,
+       "suite": 77
       },
       "cohort_scope": "community",
       "community_id": {
@@ -4946,6 +4962,10 @@
       "consensus_protocol": "majority",
       "asserted_at": {
        "$ms": 1000
+      },
+      "mls": {
+       "gen": 0,
+       "suite": 77
       },
       "cohort_scope": "community",
       "community_id": {

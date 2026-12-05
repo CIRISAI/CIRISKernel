@@ -1809,10 +1809,11 @@ yours (see above) and you gather the Commits of a group.
 - **`mls::branch_standing(&c, &law, &spec, &who, &room, &commit) -> Result<bool, Wait<Id>>`**: the Commit STANDS where every
   row it cites (head, prev, further_prev) is held, every Commit it names stands, it states a head and a tree, and its tree
   holds no leaf that is not a leaf at its roster head (`mls::members_for_commit` of the Commit, new in 0.6.12: `members_at`,
-  except that the vouches, their withdrawals and their supersession are the rows HELD in `c`, not only those in the
-  Commit's past; a vouch counts where it is live for the room at the Commit's own `asserted_at`, as `leaf_vouch_live`
-  reads it, and its member is seated at the head; a node key is never a leaf; `members_at` itself is unchanged for the
-  Add row): it realises every removal concluded in
+  except that the vouches are the rows HELD in `c`, not only those in the Commit's past, and (0.6.21, M11'') an END of
+  a vouch, its withdrawal or a later vouch of the same device that replaces it, binds a Commit only where the end is in
+  the Commit's causal past; a vouch counts where it is live for the room at the Commit's own `asserted_at`, as
+  `leaf_vouch_live` reads it, and its member is seated at the head; a node key is never a leaf; `members_at` itself is
+  unchanged for the Add row): it realises every removal concluded in
   its head's past (a seat ended, a resignation, a revoked device, a lapsed or withdrawn vouch). **Derive a call key only
   from a standing branch.** A standing Commit need not be a head. A row that is not a Commit does not stand.
 - **`mls::commit_head(&c, &law, &spec, &who, &room, &commits) -> CommitHead<Id>`**: over the Commit ids you name, the standing
@@ -1826,6 +1827,44 @@ yours (see above) and you gather the Commits of a group.
 - **`mls::commit_delta(&c, &law, &spec, &who, &room, &commit) -> Result<Delta, Wait<Id>>`**: `delta` from the Commit it extends
   (`prev`; none is the empty group) to the Commit; a Commit that does not stand has one too; `Wait` on that Commit's own unheld names. A node holding a key under the
   epoch of the earlier Commit refuses it while `removes` is not empty.
+- **A vouch's end binds only the Commits it is in the past of (0.6.21, M11'', Constitution 2026-12-05).** The vouches are
+  read from the rows held (a Commit does not name vouches), but an END of a vouch, its `withdraws` or a later vouch of the
+  same device that replaces it, counts for a Commit only where that end is in the Commit's causal past. A Commit with the
+  end in its past stands only where its tree does not carry that leaf under that vouch (the removal rule extended to a
+  vouch's end; a device whose leaf is live under another vouch keeps it); a Commit without the end in its past is
+  untouched. A vouch's withdrawal is placed at the room's scope, one per room, and a committer names it under
+  `refs.also.cites`, so it is in the Commit's past; a Commit that names in `prev` a Commit with the withdrawal in its past
+  has it in its own. A vouch's withdrawal carries no `trusted_through`. A term's lapse (`valid_from`/`valid_until` against
+  the Commit's `asserted_at`) is read as before. Since 0.6.12 and before 0.6.21 the ends were read over the held set, so a
+  held withdrawal ended the vouch for every Commit carrying the leaf, past ones included, and the room's chain stopped
+  standing for that reader. `members_at` (the Add row) and `leaf_vouch_live` (the instant) are unchanged.
+- **A last-resort KeyPackage (0.6.21, M12).** An `mls:key_package` row may state `last_resort` (literal true):
+  `CommitRow::key_package_last_resort() -> bool`, default false. Several standing Commits may cite it and
+  `key_package_spent_by` names none: it is never spent. A KeyPackage that states none is consume-once as before.
+- **A joiner reads from its Welcome's Commit (0.6.21, M13).** A joiner holds no trees for the Commits before the one its
+  Welcome cites, so the full standing reading (every named Commit held and standing) never held for it.
+  `mls::commit_stands_alone(&c, &law, &spec, &who, &room, &commit) -> Result<bool, Wait<Id>>` reads ONE Commit against its
+  own tree, never `prev` or `further_prev`: held, a Commit, states `mls` and a tree, its `mls` is its head version's (a
+  well-formed one), its tree is a subset of `members_for_commit` (removals in the head's past, vouch ends in the Commit's past,
+  vouches in force), its cited KeyPackages state its suite; `Wait` on an unheld head or cited KeyPackage. `branch_standing`
+  is every named Commit standing AND this. **`mls::welcome_counts` now reads the cited Commit by it**, and additionally
+  needs the Commit to cite a KeyPackage row signed by the Welcome's `sub` (the joiner's device); the signer, the seated
+  joiner and the composite tree digest are as before. **The starts are derived**: the Commits cited by a held Welcome whose
+  `sub` is one of `me` and for which `welcome_counts` is true (a wait makes no start; there may be several).
+  `mls::branch_standing_from(&c, &law, &spec, &who, &room, me: &[Key], &commit)`, `commit_head_from(.., me, &commits)` and
+  `commit_delta_from(.., me, &commit)`: a Commit stands for the reader where it stands by the full reading, OR it is a
+  start, OR it stands alone and every Commit it names stands for the reader by this rule, so recursion stops at a start.
+  **`me` is a SET** (a node re-added under a new device key holds Welcomes to two of its keys; the starts are the union, and
+  joining per-key answers outside is not equivalent: a deciding Commit naming a branch that reaches start 1 and another that
+  reaches start 2 stands under the union, not under either key alone). Cost: one pass over the held rows for the candidate
+  Welcomes, once per call; no Welcome for `me`, exactly the plain reading. `commit_delta_from` differs from `commit_delta`
+  only for a start whose `prev` is not held: its delta is from its own tree (its stated leaves added, none removed).
+  A KeyPackage row is told by `CommitRow::is_key_package` (default false, like `is_commit`: the adopter presents it).
+- **`mls::key_package_served(&c, &law, &spec, &who, &room, &commits, &package) -> bool`** (0.6.21, M12): whether a store
+  serves the KeyPackage. It is held and a KeyPackage (`CommitRow::is_key_package`, default false: the adopter
+  presents it); an ordinary one is served while unspent (`key_package_spent_by` empty); one stating `last_resort` is
+  served only while no other held KeyPackage with the same signer (the device) is unspent among `commits`. Unspent is
+  spent by no standing Commit among `commits`. **The store serves through this function and does not decide itself.**
 - **`mls::key_package_spent_by(&c, &law, &spec, &who, &room, &commits, &package) -> BTreeSet<Id>`** and
   `key_package_spent(..) -> bool`: a KeyPackage is spent by each standing Commit among `commits` that cites it
   (consume-once); a fork whose branches cite one KeyPackage names both. A Commit not held, or waiting on a name (a cited

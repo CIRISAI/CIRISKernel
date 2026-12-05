@@ -6,8 +6,9 @@
 mod common;
 use ciris_kernel::layers::{conclude, kept};
 use ciris_kernel::mls::{
-    branch_standing, commit_delta, commit_head, key_package_spent, key_package_spent_by, welcome_counts, CommitHead,
-    CommitRow, Mls, WelcomeRow, SUITE_CLASSICAL,
+    branch_standing, branch_standing_from, commit_delta, commit_delta_from, commit_head, commit_head_from,
+    key_package_served, key_package_spent, key_package_spent_by, welcome_counts, CommitHead, CommitRow, Mls,
+    WelcomeRow, SUITE_CLASSICAL,
 };
 use ciris_kernel::seat::Obj;
 use ciris_kernel::withdraws::Parties;
@@ -77,6 +78,12 @@ impl CommitRow for TRow {
             _ if STATES_MLS.with(|c| c.get()) => None,
             _ => Some(SUITE_CLASSICAL),
         }
+    }
+    fn is_key_package(&self) -> bool {
+        self.kind == "key_package"
+    }
+    fn key_package_last_resort(&self) -> bool {
+        self.kind == "key_package" && matches!(self.m.get("last_resort"), Some(J::Bool(true)))
     }
     fn commit_names_tree(&self) -> bool {
         matches!(self.m.get("tree"), Some(J::Bool(true)))
@@ -328,5 +335,118 @@ fn the_group_and_suite_change() {
         }
     });
     report("a room's MLS group and suite change (check_commit.py Part 6)", cases, bad);
+    assert_eq!(bad, 0);
+}
+
+#[test]
+fn the_end_of_a_vouch() {
+    // M11'' and M12 (check_commit.py Part 7): a vouch's end binds a Commit only where it is in the Commit's past; a
+    // last-resort KeyPackage is never spent. The rows state their own `mls` (none: none presented), as mls_m2.json.
+    STATES_MLS.with(|c| c.set(false));
+    let fx = fixture("mls_m11.json");
+    let law = law_of(fx.at("law"));
+    let (mut cases, mut bad) = (0usize, 0usize);
+    each(fx.at("standing").arr(), |case, c, room| {
+        let id = case.at("commit").s().to_string();
+        let got = with_who(|who| branch_standing(c, &law, &DictCut, who, room, &id));
+        cases += 1;
+        if !standing_matches(&got, case.at("want")) {
+            bad += 1;
+            eprintln!("  {}: got {got:?}, want {:?}", case.at("name").s(), case.at("want"));
+        }
+    });
+    each(fx.at("heads").arr(), |case, c, room| {
+        let commits = case.at("commits").str_set();
+        let got = with_who(|who| commit_head(c, &law, &DictCut, who, room, &commits));
+        let want = head_want(case.at("want"));
+        cases += 1;
+        if got != want {
+            bad += 1;
+            eprintln!("  {}: got {got:?}, want {want:?}", case.at("name").s());
+        }
+    });
+    each(fx.at("spent").arr(), |case, c, room| {
+        let commits = case.at("commits").str_set();
+        let package = case.at("package").s().to_string();
+        let got = with_who(|who| key_package_spent_by(c, &law, &DictCut, who, room, &commits, &package));
+        let want = case.at("want").str_set();
+        cases += 1;
+        if got != want {
+            bad += 1;
+            eprintln!("  {}: got {got:?}, want {want:?}", case.at("name").s());
+        }
+    });
+    each(fx.at("served").arr(), |case, c, room| {
+        let commits: Vec<String> = case.at("commits").str_set().into_iter().collect();
+        let package = case.at("package").s().to_string();
+        let got = with_who(|who| key_package_served(c, &law, &DictCut, who, room, &commits, &package));
+        cases += 1;
+        if got != case.at("want").b() {
+            bad += 1;
+            eprintln!("  {}: got {got:?}, want {:?}", case.at("name").s(), case.at("want"));
+        }
+    });
+    report("a vouch's end and a last-resort KeyPackage (check_commit.py Part 7)", cases, bad);
+    assert_eq!(bad, 0);
+}
+
+#[test]
+fn the_joiner_reads_from_its_welcome() {
+    // M13 (check_commit.py Part 8): a Welcome counts with no ancestry held, the starts it makes, and the `_from` readings
+    // for a reader holding the device keys `me` (a set).
+    STATES_MLS.with(|c| c.set(true));
+    let fx = fixture("mls_m13.json");
+    let law = law_of(fx.at("law"));
+    let (mut cases, mut bad) = (0usize, 0usize);
+    let me_of = |case: &J| -> Vec<String> { case.at("me").arr().iter().map(|k| k.s().to_string()).collect() };
+    each(fx.at("welcome").arr(), |case, c, room| {
+        let id = case.at("welcome").s().to_string();
+        let got = with_who(|who| welcome_counts(c, &law, &DictCut, who, room, &id));
+        cases += 1;
+        if !standing_matches(&got, case.at("want")) {
+            bad += 1;
+            eprintln!("  {}: got {got:?}, want {:?}", case.at("name").s(), case.at("want"));
+        }
+    });
+    each(fx.at("standing").arr(), |case, c, room| {
+        let id = case.at("commit").s().to_string();
+        let me = me_of(case);
+        let got = with_who(|who| branch_standing_from(c, &law, &DictCut, who, room, &me, &id));
+        cases += 1;
+        if !standing_matches(&got, case.at("want")) {
+            bad += 1;
+            eprintln!("  {}: got {got:?}, want {:?}", case.at("name").s(), case.at("want"));
+        }
+    });
+    each(fx.at("heads").arr(), |case, c, room| {
+        let commits = case.at("commits").str_set();
+        let me = me_of(case);
+        let got = with_who(|who| commit_head_from(c, &law, &DictCut, who, room, &me, &commits));
+        let want = head_want(case.at("want"));
+        cases += 1;
+        if got != want {
+            bad += 1;
+            eprintln!("  {}: got {got:?}, want {want:?}", case.at("name").s());
+        }
+    });
+    each(fx.at("delta").arr(), |case, c, room| {
+        let id = case.at("commit").s().to_string();
+        let me = me_of(case);
+        let got = with_who(|who| commit_delta_from(c, &law, &DictCut, who, room, &me, &id));
+        let want = case.at("want").arr();
+        let ok = match &got {
+            Ok(d) => {
+                d.adds.iter().cloned().collect::<Vec<_>>() == want[0].strs()
+                    && d.removes.iter().cloned().collect::<Vec<_>>() == want[1].strs()
+            }
+            Err(_) => false,
+        };
+        cases += 1;
+        if !ok {
+            bad += 1;
+            eprintln!("  {}: got {got:?}, want {want:?}", case.at("name").s());
+        }
+    });
+    report("a joiner reads from its Welcome's Commit (check_commit.py Part 8)", cases, bad);
     assert_eq!(bad, 0);
 }

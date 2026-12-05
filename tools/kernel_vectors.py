@@ -37,12 +37,15 @@ import seat as ST  # noqa: E402
 
 CK = ST.CK
 FORM = "ciris-kernel-cases/1"
-CONSTITUTION = "CIRISConstitution v1.0-rc23-pre13 835509a"
+CONSTITUTION = "CIRISConstitution v1.0-rc23-pre14 4007c95"
 DAY_MS = 86400000
 SUPPLIED_UNTIL_MS = 90 * DAY_MS          # a TEST CONSTANT (VECTORS.md): a node or agent key's record ends here
 PROPOSAL_MS = 30 * DAY_MS                 # a proposal's expires_at, after its own asserted_at
 NONCE = {"$fill": {"byte": 7, "len": 32}}
 
+
+# every group:roster version carries the room's MLS group generation and suite (CC M4; 77 = classical)
+MLS_V0 = {"gen": 0, "suite": 77}
 
 def place_replies(rows):
     """A reply is placed as the row it answers (CC 2.1: `cohort_scope` on every row; the `membership-reply` table at
@@ -351,7 +354,7 @@ def forward(module, case, rows):
         p = {"group_kind": gkind, "group": {"$group": gname}, "name": gname, "version": version,
              "members": {"$set": members}, "founded_at": ms(found_at),
              "consensus_protocol": found.get("consensus_protocol", ST.DEFAULT_PROTOCOL), "asserted_at": ms(at),
-             "mls": {"gen": 0, "suite": 77}}      # every roster version carries the room's MLS group and suite (CC M4)
+             "mls": dict(MLS_V0)}      # every roster version carries the room's MLS group and suite (CC M4)
         if version == 1:
             p["nonce"] = NONCE
             dh = dict(r.get("duty_holders") or ())
@@ -1129,7 +1132,7 @@ def root_forward(case, grants):
                                              "version": 1, "members": {"$set": members}, "founded_at": ms(fat),
                                              "nonce": NONCE,
                                              "consensus_protocol": r.get("consensus_protocol", ST.DEFAULT_PROTOCOL),
-                                             "asserted_at": ms(fat)}}
+                                             "asserted_at": ms(fat), "mls": dict(MLS_V0)}}
             stmts += [{"of": r["id"], "key": k, "as": "self"} for k in voices]
             for g in grants:                          # the grants, counted over the bundles, after the room exists
                 key(g["to"], list(g["identity"]))
@@ -1462,7 +1465,7 @@ def kv_forward(seat_rows, key_rows, reader, elsewhere=()):
             p = {"group_kind": "community", "group": {"$group": gname}, "name": gname, "version": 1,
                  "members": {"$set": [{"key": ident(k), "joined_at": ms(inst(r))} for k in sorted(r["to"])]},
                  "founded_at": ms(inst(r)), "nonce": NONCE, "consensus_protocol": r.get("consensus_protocol", ST.DEFAULT_PROTOCOL),
-                 "asserted_at": ms(inst(r))}
+                 "asserted_at": ms(inst(r)), "mls": dict(MLS_V0)}
             if dh:
                 p["duty_holders"] = {d: iset(ks) for d, ks in sorted(dh.items())}
             emit(r["id"], {"row_type": "scores", "family": "group:roster", "sub": {"$group": gname},
@@ -1996,7 +1999,7 @@ def ps_forward(rows):
                  "members": {"$set": [{"key": ident(k), "joined_at": ms(at)} for k in sorted(r["to"])]},
                  "founded_at": ms(at), "nonce": NONCE,
                  "consensus_protocol": r.get("consensus_protocol", ST.DEFAULT_PROTOCOL), "asserted_at": ms(at),
-                 "cohort_scope": "community", "community_id": {"$group": gname}}
+                 "cohort_scope": "community", "community_id": {"$group": gname}, "mls": dict(MLS_V0)}
             w = {"row_type": "scores", "family": "group:roster", "sub": {"$group": gname}, "authorship": "counted",
                  "payload": p}
             if names:
@@ -2300,7 +2303,7 @@ def vr_forward(rows):
                 "payload": {"group_kind": "community", "group": {"$group": ROOM}, "name": ROOM, "version": 1,
                             "members": {"$set": [{"key": ident(v), "joined_at": ms(0)} for v in members]},
                             "founded_at": ms(0), "nonce": ROOM_NONCE, "consensus_protocol": ST.DEFAULT_PROTOCOL,
-                            "membership": "private", "asserted_at": ms(0)},
+                            "membership": "private", "asserted_at": ms(0), "mls": dict(MLS_V0)},
                 "refs": {"also": {"voice": [ref(head[founders[0]])], "cites": refset(record[v] for v in founders)}}},
          founders)
     # 3. the voice rosters' changes and the row asked at, in the world's order

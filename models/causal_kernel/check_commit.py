@@ -17,6 +17,10 @@ Part 1  commit_head: One, Fork, Empty, Waits only where none stands (a waiting C
 Part 2  branch_standing.   Part 3  commit_delta.   Part 4  key_package_spent_by (consume-once).
         A Commit names no vouch (CC 5.1): its tree's vouches are the held rows, not those in its past (STANDING).
 Part 5  planted breaks (mls.MUT), each of which must change a case's answer; the seven of the TLA model among them.
+Part 7  a vouch's end binds only the Commits it is in the past of (M11''), a last-resort KeyPackage (M12): M11.1 to M11.7, M12.1,
+        M12.2; the crate fixture mls_m11.json; plants vouch_end_held_whole, vouch_end_unread, last_resort_spent.
+Part 8  the joiner reads from its Welcome's Commit (M13): commit_stands_alone, welcome_counts, the starts and the `_from` forms;
+        the crate fixture mls_m13.json; plants welcome_reads_ancestry, welcome_kp_unread, start_reads_ancestry, start_free.
 Part 6  the group and suite change (M2, mls.py; the crate fixture mls_m2.json, `fixture_m2`): a Commit stands on the mls {gen, suite}
         its head version states, a successor group ends the Commits not in its past, a group once left never returns,
         no going back to the present suite, no suite change in place, two concurrent successors wait; plants commit_mls_unread,
@@ -136,8 +140,9 @@ VN = M.vouch("vn", "nn", "nn", "f", 0, 10)
 # (name, rows, commit, want): True, False or ("wait", id)
 STANDING = [
     ("a Commit whose vouches are held but not in its past stands", world(CN), "c10", True),
-    ("a held vouch withdrawn (the withdrawal held, not in the Commit's past) does not count",
-     world(CN, extra=[WD3]), "c10", False),
+    # M11'' (2026-12-05; as 0.6.12 to 0.6.20 answered False): a held withdrawal that is not in the Commit's past does not end the vouch for it
+    ("a held vouch withdrawn (the withdrawal held, not in the Commit's past) still counts for a Commit made before it",
+     world(CN, extra=[WD3]), "c10", True),
     ("a Commit that leaves out the withdrawn vouch's leaf stands", world(commit("c10", MC.BN, leaves=("d1", "d2")),
                                                                         extra=[WD3]), "c10", True),
     ("a vouch for another room beside the right one does not change the answer", world(CN, extra=[V3G]), "c10", True),
@@ -308,20 +313,212 @@ M2_SPENT = [
      ["g1", "g2"], "kg1", ["g1"]),
 ]
 # (name, rows, welcome, want)
+# (M13: a counting Welcome's Commit cites a KeyPackage signed by the joiner's device, here the joiner p1)
+KJ0, KJ1 = dict(kpg("kj0", S0), signer="p1"), dict(kpg("kj1", S1), signer="p1")
+G1K = mc("g1", NV, 1, S0, cites=("kj0",))
 M2_WELCOME = [
     ("M2.12a a Welcome by the committer for a seated joiner, citing a standing Commit, counts",
-     w2(G1C, WEL("w1", "a", "p1", "g1")), "w1", True),
-    ("M2.12b a Welcome whose signer is not the committer does not count", w2(G1C, WEL("w1", "b", "p1", "g1")), "w1", False),
+     w2(G1K, KJ0, WEL("w1", "a", "p1", "g1")), "w1", True),
+    ("M2.12b a Welcome whose signer is not the committer does not count", w2(G1K, KJ0, WEL("w1", "b", "p1", "g1")), "w1", False),
     ("M2.12c a Welcome for a joiner not seated at the Commit's head does not count",
-     w2(G1C, WEL("w1", "a", "zz", "g1")), "w1", False),
+     w2(G1K, dict(KJ0, signer="zz"), WEL("w1", "a", "zz", "g1")), "w1", False),
     ("M2.12d a Welcome citing a Commit that does not stand does not count",
      w2(mc("g1", NV, 2, S0), WEL("w1", "a", "p1", "g1")), "w1", False),
     ("M2.12f a Welcome citing an S1 Commit that names no tree does not count",
-     w2(H2, mc("g2", NV2, 2, S1, head=("h2",)), WEL("w1", "a", "p1", "g2")), "w1", False),
+     w2(H2, KJ1, mc("g2", NV2, 2, S1, head=("h2",), cites=("kj1",)), WEL("w1", "a", "p1", "g2")), "w1", False),
     ("M2.12g a Welcome citing an S1 Commit that names its tree counts",
-     w2(H2, mc("g2", NV2, 2, S1, head=("h2",), tree=True), WEL("w1", "a", "p1", "g2")), "w1", True),
+     w2(H2, KJ1, mc("g2", NV2, 2, S1, head=("h2",), tree=True, cites=("kj1",)), WEL("w1", "a", "p1", "g2")), "w1", True),
     ("M2.12e a Welcome citing a Commit not held waits on it", w2(CK.row("w1", "welcome", "a", (), sub="p1", cites="cx")), "w1", ("wait", "cx")),
 ]
+
+
+# ---- Part 7: a vouch's end binds only the Commits it is in the past of (M11''), a last-resort KeyPackage (M12) ----------
+V3R = M.vouch("v3r", "d3", "p1", "f", 6, 20, ("a3", "v3"))     # replaces v3 (v3 is in its past); begins after C1's instant
+V3B = M.vouch("v3b", "d3", "p1", "f", 0, 10, ("a3", "v3"))     # replaces v3, live over the instants read
+V3C = M.vouch("v3c", "d3", "p1", "f", 0, 10, ("a3",))          # a fresh vouch of the device, replacing nothing
+WNR = [x for x in W if x["id"] != "rv3"]                       # d3 not revoked: a fresh vouch of it is a live one (M10.5)
+KPL = dict(kp("kl"), last_resort=True)
+KPN = kp("kn")
+LR1, LR2 = commit("l1", NV, cites=("kl", ), at=5, digest=7), commit("l2", NV, cites=("kl",), at=6, digest=9)
+LN1, LN2 = commit("l1", NV, cites=("kn",), at=5, digest=7), commit("l2", NV, cites=("kn",), at=6, digest=9)
+M11 = [
+    ("M11.1 a Commit made before the withdrawal, carrying the leaf: stands for a reader holding the withdrawal",
+     world(C1, commit("m111", NV + ("c1",), prev="c1", at=6), extra=[WD3]), "m111", True),
+    ("M11.2 a Commit citing the withdrawal and still carrying the leaf does not stand",
+     world(commit("m112", NV + ("wd3",)), extra=[WD3]), "m112", False),
+    ("M11.3 a Commit citing the withdrawal and removing the leaf stands, with its prev chain",
+     world(C1, commit("m113", NV + ("wd3", "c1"), prev="c1", leaves=("d1", "d2"), at=6), extra=[WD3]), "m113", True),
+    ("M11.4 a replacing vouch beginning after an earlier Commit's instant, not in its past: the Commit still stands",
+     world(C1, extra=[V3R]), "c1", True),
+    ("M11.6 Edge's order: a fresh vouch while the old one is in force, then the old one withdrawn, a Commit citing the "
+     "withdrawal: every Commit stands",
+     WNR + KP + [V3B, WD3, C1, commit("m116b", NV + ("c1", "v3b"), prev="c1", at=6),
+                 commit("m116c", NV + ("m116b", "v3b", "wd3"), prev="m116b", at=7)], "m116c", True),
+    ("M11.7 the stranded device: a fresh vouch and a KeyPackage, the withdrawal cited, the leaf Added again: stands",
+     WNR + KP + [V3C, WD3, C1, commit("m117", NV + ("c1", "wd3", "v3c"), prev="c1", cites=("kp3",), at=6)], "m117", True),
+]
+M11_HEADS = [
+    ("M11.3h the room's head after the withdrawal is the Commit that cites it and removes the leaf",
+     world(C1, commit("m113", NV + ("wd3", "c1"), prev="c1", leaves=("d1", "d2"), at=6), extra=[WD3]),
+     ["c1", "m113"], ("one", "m113")),
+    ("M11.5 the room's head after the withdrawal, no Commit citing it yet: the last Commit carrying the leaf",
+     world(C1, commit("m115", NV + ("c1",), prev="c1", at=6), extra=[WD3]), ["c1", "m115"], ("one", "m115")),
+]
+M12_SPENT = [
+    ("M12.1 a last-resort KeyPackage cited by two standing Commits is not spent", world(LR1, LR2, extra=[KPL]),
+     ["l1", "l2"], "kl", []),
+    ("M12.2 the same KeyPackage without last_resort is spent by both (consume-once, as before)",
+     world(LN1, LN2, extra=[KPN]), ["l1", "l2"], "kn", ["l1", "l2"]),
+]
+
+
+# (name, rows, commits, package, want): whether the store serves the KeyPackage (M12); rows built without the shared KP
+KSO = dict(CK.row("ko", "key_package", "d1", ()))
+KSL = dict(CK.row("kl", "key_package", "d1", ()), last_resort=True)
+CS1 = commit("s1", NV, cites=("ko",), at=5, digest=7)
+CS2 = commit("s2", NV, cites=("kl",), at=6, digest=9)
+M12_SERVED = [
+    ("M12.3 the device has an unspent ordinary KeyPackage: its last-resort one is not served", W + [KSO, KSL], [], "kl",
+     False),
+    ("M12.4 the ordinary one spent: the last-resort one is served, and still served after it is used once",
+     W + [KSO, KSL, CS1, CS2], ["s1", "s2"], "kl", True),
+    ("M12.5 an ordinary KeyPackage, once spent, is not served", W + [KSO, KSL, CS1], ["s1"], "ko", False),
+]
+
+
+# ---- Part 8: the joiner reads from its Welcome's Commit (M13) ---------------------------------------------------------
+# The joiner is the seated p1 (and p2 for M13.9), its device key its own; a start is a Commit the joiner holds a counting
+# Welcome for, whose prev (an earlier epoch) it does not hold.
+ADDP2 = M.ST.offer("addp2", "a", "p2", "member", "f", "group", ("addp",), head=("addp",), cosigners=("p2", "a", "b"))
+H1B = dict(ADDP2, mls=mv(1, S0))
+KJ2 = dict(kpg("kj2", S0), signer="p2")
+W13 = [H1 if x["id"] == "addp" else x for x in W] + KP + [KJ0, KJ2, H1B]
+STA = mc("st", NV, 1, S0, prev="gp", cites=("kj0",))               # a start: its prev gp is not held
+STB = mc("st2", NV, 1, S0, prev="gq", cites=("kj0",))
+STP = mc("sq", NV + ("addp2",), 1, S0, prev="gq", cites=("kj2",), head=("addp2",))
+LA = mc("l1", NV + ("st",), 1, S0, prev="st")                      # extends the start; no ancestor of st held
+LB = mc("l2", NV + ("st2",), 1, S0, prev="st2")
+GA = mc("g0", NV, 1, S0)                                          # a branch whose ancestors all stand by the full reading
+GB = mc("g1", NV + ("g0",), 1, S0, prev="g0", leaves=("d1", "d2"))
+W1 = lambda id, sub, c: WEL(id, "a", sub, c)
+DEC = mc("dec", NV + ("addp2", "st", "sq"), 1, S0, prev="st", further=("sq",), head=("addp2",))
+
+
+def w13(*xs):
+    return W13 + list(xs)
+
+
+# (name, rows, me, commit, want): branch_standing_from
+M13 = [
+    ("M13.4s a later Commit extending the start, no ancestor held, stands for the joiner",
+     w13(STA, W1("w1", "p1", "st"), LA), ["p1"], "l1", True),
+    ("M13.5 a Commit not descending from the start, its ancestors standing by the full reading, stands",
+     w13(STA, W1("w1", "p1", "st"), GA, GB), ["p1"], "g1", True),
+    ("M13.5b one whose ancestor is not held does not stand: it waits on it",
+     w13(STA, W1("w1", "p1", "st"), mc("u1", NV, 1, S0, prev="zz")), ["p1"], "u1", ("wait", "zz")),
+    ("M13.7 no counting Welcome for the joiner (the Welcome is for another device): the same later Commit does not stand",
+     w13(STA, W1("w1", "p2", "st"), LA), ["p1"], "l1", ("wait", "gp")),
+    ("M13.8 two counting Welcomes: a Commit extending the first start stands", 
+     w13(STA, STB, W1("w1", "p1", "st"), W1("w2", "p1", "st2"), LA, LB), ["p1"], "l1", True),
+    ("M13.8b a Commit extending the second start stands",
+     w13(STA, STB, W1("w1", "p1", "st"), W1("w2", "p1", "st2"), LA, LB), ["p1"], "l2", True),
+    ("M13.9 two keys, two starts on two branches: a deciding Commit naming both stands with me = both",
+     w13(STA, STP, W1("w1", "p1", "st"), W1("w2", "p2", "sq"), DEC), ["p1", "p2"], "dec", True),
+    ("M13.9a the same with me = the first key alone: it does not stand",
+     w13(STA, STP, W1("w1", "p1", "st"), W1("w2", "p2", "sq"), DEC), ["p1"], "dec", ("wait", "gq")),
+    ("M13.9b the same with me = the second key alone: it does not stand",
+     w13(STA, STP, W1("w1", "p1", "st"), W1("w2", "p2", "sq"), DEC), ["p2"], "dec", ("wait", "gp")),
+]
+M13_HEADS = [
+    ("M13.4 the head for the joiner is the later Commit extending the start",
+     w13(STA, W1("w1", "p1", "st"), LA), ["p1"], ["st", "l1"], ("one", "l1")),
+    ("M13.6 a Welcome onto a branch nobody extends, beside another branch: a fork",
+     w13(STA, W1("w1", "p1", "st"), GA, GB), ["p1"], ["st", "g1"], ("fork", ["g1", "st"])),
+]
+M13_DELTA = [
+    ("M13.10 a start's delta is from its own tree", w13(STA, W1("w1", "p1", "st"), LA), ["p1"], "st", (["d1"], [])),
+    ("M13.10b a Commit on the start: the delta as commit_delta reads it", w13(STA, W1("w1", "p1", "st"), LA), ["p1"], "l1",
+     ([], [])),
+]
+# (name, rows, welcome, want): welcome_counts
+M13_WELCOME = [
+    ("M13.1 a Welcome for the joiner, only the cited Commit, its head and its KeyPackage held: it counts",
+     w13(STA, W1("w1", "p1", "st")), "w1", True),
+    ("M13.2 the cited Commit does not cite the joiner's KeyPackage: it does not count",
+     w13(mc("st", NV, 1, S0, prev="gp"), W1("w1", "p1", "st")), "w1", False),
+    ("M13.3 the cited Commit's tree carries a leaf removed in its head's past: it does not count",
+     w13(mc("st", NR, 1, S0, prev="gp", cites=("kj0",), leaves=("d1", "d2", "d3")), W1("w1", "p1", "st")), "w1", False),
+]
+
+
+def m13_answers():
+    out = [M.welcome_counts(conclude(rows), "f", w) for _, rows, w, _ in M13_WELCOME]
+    out += [M.branch_standing_from(conclude(rows), "f", me, c) for _, rows, me, c, _ in M13]
+    out += [M.commit_head_from(conclude(rows), "f", me, cs) for _, rows, me, cs, _ in M13_HEADS]
+    out += [M.commit_delta_from(conclude(rows), "f", me, c) for _, rows, me, c, _ in M13_DELTA]
+    return out
+
+
+def m13_wants():
+    return [norm(c[-1]) for c in M13_WELCOME + M13 + M13_HEADS + M13_DELTA]
+
+
+def m13_names():
+    return [c[0] for c in M13_WELCOME + M13 + M13_HEADS + M13_DELTA]
+
+
+def m13_problems():
+    out = []
+    REV[0] = False
+    fwd = [norm(a) for a in m13_answers()]
+    REV[0] = True
+    try:
+        if [norm(a) for a in m13_answers()] != fwd:
+            out.append("M13 ORDER: an answer differs with the rows in reverse")
+    finally:
+        REV[0] = False
+    for n, g, w in zip(m13_names(), fwd, m13_wants()):
+        if g != w:
+            out.append("%s: got %r, want %r" % (n, g, w))
+    return out
+
+
+M13_PLANTS = ["welcome_reads_ancestry", "welcome_kp_unread", "start_reads_ancestry", "start_free"]
+
+
+def m11_answers():
+    out = [M.branch_standing(conclude(rows), "f", c) for _, rows, c, _ in M11]
+    out += [M.commit_head(conclude(rows), "f", cs) for _, rows, cs, _ in M11_HEADS]
+    out += [M.key_package_spent_by(conclude(rows), "f", cs, p) for _, rows, cs, p, _ in M12_SPENT]
+    out += [M.key_package_served(conclude(rows), "f", cs, p) for _, rows, cs, p, _ in M12_SERVED]
+    return out
+
+
+def m11_wants():
+    return [norm(c[-1]) for c in M11 + M11_HEADS + M12_SPENT + M12_SERVED]
+
+
+def m11_names():
+    return [c[0] for c in M11 + M11_HEADS + M12_SPENT + M12_SERVED]
+
+
+def m11_problems():
+    out = []
+    REV[0] = False
+    fwd = [norm(a) for a in m11_answers()]
+    REV[0] = True
+    try:
+        if [norm(a) for a in m11_answers()] != fwd:
+            out.append("M11 ORDER: an answer differs with the rows in reverse")
+    finally:
+        REV[0] = False
+    for n, g, w in zip(m11_names(), fwd, m11_wants()):
+        if g != w:
+            out.append("%s: got %r, want %r" % (n, g, w))
+    return out
+
+
+M11_PLANTS = ["vouch_end_held_whole", "vouch_end_unread", "last_resort_spent", "last_resort_always_served"]
 
 
 def m2_answers():
@@ -415,11 +612,12 @@ def main():
     for p in bad:
         print("DIFF", p)
     base = [norm(a) for a in answers()]
+    base11 = [norm(a) for a in m11_answers()]
     missed = 0
     for name in PLANTS:
         M.MUT.add(name)
         try:
-            caught = [norm(a) for a in answers()] != base
+            caught = [norm(a) for a in answers()] != base or [norm(a) for a in m11_answers()] != base11
         finally:
             M.MUT.discard(name)
         print("  plant %-22s %s" % (name, "caught" if caught else "NOT CAUGHT"))
@@ -436,9 +634,32 @@ def main():
             M.MUT.discard(name)
         print("  plant %-26s %s" % (name, "caught" if caught else "NOT CAUGHT"))
         missed += not caught
-    bad = bad + bad2
-    n = len(HEADS) + len(STANDING) + len(DELTAS) + len(SPENT) + len(M2) + len(M2_HEADS) + len(M2_SPENT) + len(M2_WELCOME)
-    total = len(PLANTS) + len(M2_PLANTS)
+    bad3 = m11_problems()
+    for p in bad3:
+        print("DIFF", p)
+    for name in M11_PLANTS:
+        M.MUT.add(name)
+        try:
+            caught = [norm(a) for a in m11_answers()] != base11
+        finally:
+            M.MUT.discard(name)
+        print("  plant %-26s %s" % (name, "caught" if caught else "NOT CAUGHT"))
+        missed += not caught
+    bad4 = m13_problems()
+    for p in bad4:
+        print("DIFF", p)
+    base13 = [norm(a) for a in m13_answers()]
+    for name in M13_PLANTS:
+        M.MUT.add(name)
+        try:
+            caught = [norm(a) for a in m13_answers()] != base13
+        finally:
+            M.MUT.discard(name)
+        print("  plant %-26s %s" % (name, "caught" if caught else "NOT CAUGHT"))
+        missed += not caught
+    bad = bad + bad2 + bad3 + bad4
+    n = len(M13_WELCOME) + len(M13) + len(M13_HEADS) + len(M13_DELTA) + len(M11) + len(M11_HEADS) + len(M12_SPENT) + len(M12_SERVED) + len(HEADS) + len(STANDING) + len(DELTAS) + len(SPENT) + len(M2) + len(M2_HEADS) + len(M2_SPENT) + len(M2_WELCOME)
+    total = len(PLANTS) + len(M2_PLANTS) + len(M11_PLANTS) + len(M13_PLANTS)
     print("RESULT: %s: %d cases, %d of %d planted breaks caught"
           % ("ok" if not bad and not missed else "%d problems" % (len(bad) + missed), n, total - missed, total))
     return 1 if bad or missed else 0
@@ -462,6 +683,53 @@ def fixture(with_refs):
     for (name, rows, cs, p, want) in SPENT:
         r, refs = enc(rows)
         out["spent"].append({"name": name, "rows": r, "refs": refs, "room": "f", "commits": cs, "package": p,
+                             "want": norm(want)})
+    return out
+
+
+def fixture_m11(with_refs):
+    """The fixture `mls_m11.json` (Part 7): the standing, heads and spent cases of M11'' and M12."""
+    def enc(rows):
+        refs = {}
+        return with_refs(rows, refs), refs
+    out = {"standing": [], "heads": [], "spent": [], "served": []}
+    for (name, rows, c, want) in M11:
+        r, refs = enc(rows)
+        out["standing"].append({"name": name, "rows": r, "refs": refs, "room": "f", "commit": c, "want": norm(want)})
+    for (name, rows, cs, want) in M11_HEADS:
+        r, refs = enc(rows)
+        out["heads"].append({"name": name, "rows": r, "refs": refs, "room": "f", "commits": cs, "want": norm(want)})
+    for (name, rows, cs, p, want) in M12_SPENT:
+        r, refs = enc(rows)
+        out["spent"].append({"name": name, "rows": r, "refs": refs, "room": "f", "commits": cs, "package": p,
+                             "want": norm(want)})
+    for (name, rows, cs, p, want) in M12_SERVED:
+        r, refs = enc(rows)
+        out["served"].append({"name": name, "rows": r, "refs": refs, "room": "f", "commits": cs, "package": p,
+                              "want": norm(want)})
+    return out
+
+
+def fixture_m13(with_refs):
+    """The fixture `mls_m13.json` (Part 8): the joiner's reading. `me` is a list of device keys."""
+    def enc(rows):
+        refs = {}
+        return with_refs(rows, refs), refs
+    out = {"welcome": [], "standing": [], "heads": [], "delta": []}
+    for (name, rows, w, want) in M13_WELCOME:
+        r, refs = enc(rows)
+        out["welcome"].append({"name": name, "rows": r, "refs": refs, "room": "f", "welcome": w, "want": norm(want)})
+    for (name, rows, me, c, want) in M13:
+        r, refs = enc(rows)
+        out["standing"].append({"name": name, "rows": r, "refs": refs, "room": "f", "me": me, "commit": c,
+                                "want": norm(want)})
+    for (name, rows, me, cs, want) in M13_HEADS:
+        r, refs = enc(rows)
+        out["heads"].append({"name": name, "rows": r, "refs": refs, "room": "f", "me": me, "commits": cs,
+                             "want": norm(want)})
+    for (name, rows, me, c, want) in M13_DELTA:
+        r, refs = enc(rows)
+        out["delta"].append({"name": name, "rows": r, "refs": refs, "room": "f", "me": me, "commit": c,
                              "want": norm(want)})
     return out
 

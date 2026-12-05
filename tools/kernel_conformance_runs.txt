@@ -152,3 +152,5 @@ a root grant's acceptance is the owner's, against check_delegation.py
 a self roster change stands by its answers (check_key_person.py)
 the party of an authored row (check_key_person.py)
 the party of an ended key's revocation (check_key_person.py)
+a vouch's end and a last-resort KeyPackage (check_commit.py Part 7)
+a joiner reads from its Welcome's Commit (check_commit.py Part 8)
