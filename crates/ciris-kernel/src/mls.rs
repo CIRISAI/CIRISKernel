@@ -602,18 +602,19 @@ where
         if !r.is_commit() {
             return Ok(false);
         }
-        let waits: BTreeSet<&R::Id> = r.head().iter().chain(r.commit_cites()).filter(|x| self.held(x).is_none()).collect();
+        let waits: BTreeSet<&R::Id> =
+            r.head().iter().chain(r.commit_cites()).filter(|x| self.held(x).is_none()).collect();
         if let Some(w) = waits.into_iter().next() {
             return Err(w.clone());
         }
         self.core(id, i, false)
     }
 
-    // the Commits the row at `i` names are of its own group: the same gen and the same call (absent equals absent)
-    fn names_ok(&self, i: usize) -> bool {
+    // the Commits the row at `i` (stating `cv`) names are of its own group: the same gen and the same call (absent
+    // equals absent)
+    fn names_ok(&self, i: usize, cv: Mls) -> bool {
         let g = &self.c.g;
         let r = g.row(i);
-        let Some(cv) = r.commit_mls() else { return false };
         for n in r.commit_prev().into_iter().chain(r.commit_further_prev()) {
             let Some(nr) = g.idx(n).map(|x| g.row(x)) else { return false };
             if nr.commit_mls().map(|m| m.gen) != Some(cv.gen) {
@@ -658,7 +659,7 @@ where
                 return Ok(false);
             }
         }
-        if with_names && !self.names_ok(i) {
+        if with_names && !self.names_ok(i, cv) {
             return Ok(false);
         }
         for k in r.commit_cites() {
@@ -867,9 +868,13 @@ where
     if !pr.key_package_last_resort() {
         return key_package_spent_by(c, law, spec, who, room, &set, package).is_empty();
     }
-    let mut others = c.cs().iter().copied().filter(|&q| q != p).map(|q| c.g.row(q)).filter(|q| {
-        q.is_key_package() && q.signer() == pr.signer()
-    });
+    let mut others = c
+        .cs()
+        .iter()
+        .copied()
+        .filter(|&q| q != p)
+        .map(|q| c.g.row(q))
+        .filter(|q| q.is_key_package() && q.signer() == pr.signer());
     let spent = |q: &R| !key_package_spent_by(c, law, spec, who, room, &set, q.id()).is_empty();
     others.all(spent)
 }
@@ -988,7 +993,9 @@ where
         for &w in c.cs() {
             let row = c.g.row(w);
             if row.is_welcome() && row.welcome_joiner().is_some_and(|j| me.contains(j)) {
-                if let (Some(cited), Ok(true)) = (row.welcome_commit(), welcome_counts(c, law, spec, who, room, row.id())) {
+                if let (Some(cited), Ok(true)) =
+                    (row.welcome_commit(), welcome_counts(c, law, spec, who, room, row.id()))
+                {
                     starts.insert(cited.clone());
                 }
             }
@@ -1025,7 +1032,7 @@ where
         let out = if let Some(w) = subs.iter().filter_map(|x| x.as_ref().err()).min() {
             Err(w.clone())
         } else {
-            Ok(subs.iter().all(|x| matches!(x, Ok(true))) && self.base.names_ok(i))
+            Ok(subs.iter().all(|x| matches!(x, Ok(true))) && r.commit_mls().is_some_and(|cv| self.base.names_ok(i, cv)))
         };
         self.memo.insert(id.clone(), out.clone());
         out
@@ -1092,9 +1099,13 @@ where
 {
     let held = c.g.idx(commit).filter(|i| c.cs().binary_search(i).is_ok()).map(|i| c.g.row(i));
     if let Some(r) = held.filter(|r| r.is_commit()) {
-        let prev_unheld = r.commit_prev().is_some_and(|p| c.g.idx(p).filter(|i| c.cs().binary_search(i).is_ok()).is_none());
+        let prev_unheld =
+            r.commit_prev().is_some_and(|p| c.g.idx(p).filter(|i| c.cs().binary_search(i).is_ok()).is_none());
         if prev_unheld && StandsFrom::new(c, law, spec, who, room, me).starts.contains(commit) {
-            return Ok(Delta { adds: r.commit_leaves().unwrap_or(&[]).iter().cloned().collect(), removes: BTreeSet::new() });
+            return Ok(Delta {
+                adds: r.commit_leaves().unwrap_or(&[]).iter().cloned().collect(),
+                removes: BTreeSet::new(),
+            });
         }
     }
     commit_delta(c, law, spec, who, room, commit)
