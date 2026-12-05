@@ -465,6 +465,10 @@ pub trait CommitRow: LeafVouchRow {
     fn is_key_package(&self) -> bool {
         false
     }
+    /// Whether the row is a `membership:acceptance` placed as a row (the ask of M13' (b)). Default: no.
+    fn is_acceptance(&self) -> bool {
+        false
+    }
     /// On a KeyPackage: whether it states `last_resort` (literal true; M12). A last-resort KeyPackage is never spent:
     /// several standing Commits may cite it ([`key_package_spent_by`] names none). Default: no.
     fn key_package_last_resort(&self) -> bool {
@@ -1007,18 +1011,45 @@ where
                 }
             }
         }
-        // M13' ("a member is not a joiner", CC ruling pending, 2026-12-05): a counting Welcome makes a start only where the
-        // reader reads NO held Commit of the same group (the cited Commit's `mls.gen` and `call`) as standing by the full
-        // reading; otherwise it makes no start. Found once per call, and only where a Welcome counts.
+        // M13' ("a member is not a joiner", CC ruling pending, 2026-12-05): a counting Welcome for a key of `me`, citing the
+        // Commit C, makes a start only where (a) the reader reads NO held Commit of C's group (the cited Commit's `mls.gen`
+        // and `call`, absent equals absent) as standing by the full reading, OR (b) C has in its causal past an ASK row signed
+        // by a key of `me` (an acceptance placed as a row, or a `withdraws` of the reader's leaf vouch for this room, its
+        // device in `me`) that is unanswered: (b1) no Commit E other than C carrying a leaf of `me` has the ask in its past,
+        // where E stands for the reader by the full reading or is in C's past; (b3) no held Commit signed by a key of `me`
+        // has the ask in its past, standing or not. Found once per call, and only where a Welcome counts.
         if !starts.is_empty() {
+            let c = base.c;
             let group = |r: &R| (r.commit_mls().map(|m| m.gen), r.commit_call());
-            let followed: BTreeSet<_> = c
-                .cs()
-                .iter()
-                .filter(|&&q| c.g.row(q).is_commit() && base.stands(c.g.row(q).id()) == Ok(true))
-                .map(|&q| group(c.g.row(q)))
-                .collect();
-            starts.retain(|s| c.g.idx(s).is_some_and(|x| !followed.contains(&group(c.g.row(x)))));
+            let commits: Vec<usize> = c.cs().iter().copied().filter(|&q| c.g.row(q).is_commit()).collect();
+            let standing: BTreeSet<usize> =
+                commits.iter().copied().filter(|&q| base.stands(c.g.row(q).id()) == Ok(true)).collect();
+            let followed: BTreeSet<_> = standing.iter().map(|&q| group(c.g.row(q))).collect();
+            let signed = |r: &R| me.contains(r.signer());
+            let own = |e: usize| me.contains(c.g.row(e).signer());
+            let carries = |e: usize| c.g.row(e).commit_leaves().is_some_and(|ls| ls.iter().any(|k| me.contains(k)));
+            let is_ask = |q: usize| {
+                let r = c.g.row(q);
+                (r.is_acceptance() && signed(r))
+                    || (signed(r)
+                        && r.vouch_withdraws().and_then(|t| c.g.idx(t)).is_some_and(|ti| {
+                            let v = c.g.row(ti);
+                            v.is_leaf_vouch() && v.vouch_room().as_ref() == Some(room) && signed(v)
+                        }))
+            };
+            let asked = |ci: usize| {
+                c.cs().iter().copied().filter(|&a| a != ci && c.g.in_past(a, ci) && is_ask(a)).any(|a| {
+                    let b1 = !commits
+                        .iter()
+                        .any(|&e| e != ci && carries(e) && c.g.in_past(a, e) && (c.g.in_past(e, ci) || standing.contains(&e)));
+                    let b3 = !commits.iter().any(|&e| own(e) && c.g.in_past(a, e));
+                    b1 && b3
+                })
+            };
+            starts.retain(|s| {
+                let Some(ci) = c.g.idx(s) else { return false };
+                !followed.contains(&group(c.g.row(ci))) || asked(ci)
+            });
         }
         StandsFrom { base, starts, memo: BTreeMap::new() }
     }
@@ -1069,9 +1100,13 @@ where
 /// by a held Welcome whose joiner is one of `me` and for which [`welcome_counts`] is true (a wait makes no start); there may
 /// be several. A Commit stands for the reader where it stands by the full reading, OR it is a start, OR it stands alone
 /// ([`commit_stands_alone`]) and every Commit it names stands for the reader by this same rule, so recursion stops at a
-/// start. **M13' ("a member is not a joiner", CC ruling pending, 2026-12-05):** a counting Welcome makes a start only where
-/// the reader reads NO held Commit of the same group (the cited Commit's `mls.gen` and `call`, absent equals absent) as
-/// standing by the full reading; otherwise the reader reads by the full reading. **Cost:** one pass over the held rows for
+/// start. **M13' ("a member is not a joiner", CC ruling pending, 2026-12-05):** a counting Welcome for a key of `me`, citing
+/// the Commit C, makes a start only where (a) the reader reads NO held Commit of C's group (the cited Commit's `mls.gen` and
+/// `call`, absent equals absent) as standing by the full reading, OR (b) C has in its causal past an ASK row signed by a key of
+/// `me`, an acceptance placed as a row ([`CommitRow::is_acceptance`]) or a `withdraws` of the reader's mls:leaf_vouch for this
+/// room (its device in `me`), that is unanswered: (b1) no Commit E other than C carrying a leaf of `me` has the ask in its
+/// past, where E stands for the reader by the full reading or is in C's past; (b3) no held Commit signed by a key of `me` has
+/// the ask in its past (read over held rows, standing or not). Otherwise the reader reads by the full reading. **Cost:** one pass over the held rows for
 /// the candidate Welcomes, once per call (the full standing of the held Commits only where a Welcome counts); where none is
 /// a Welcome of a key of `me`, exactly [`branch_standing`]. The reference is `mls.branch_standing_from`.
 pub fn branch_standing_from<R, S>(

@@ -79,6 +79,9 @@ impl CommitRow for TRow {
             _ => Some(SUITE_CLASSICAL),
         }
     }
+    fn is_acceptance(&self) -> bool {
+        self.kind == "accept"
+    }
     fn is_key_package(&self) -> bool {
         self.kind == "key_package"
     }

@@ -1679,7 +1679,15 @@ plant "mls m13: a start does not stop the recursion" src/mls.rs '        if is_s
 plant "mls m13: any Commit that stands alone is a start" src/mls.rs '        let free = false;' '        let free = true;'
 # 0.6.22 M13': a member is not a joiner
 plant "mls m13': a start shadows the Commits it names" src/mls.rs '        if only {' '        if false {'
-plant "mls m13': a Welcome makes a start beside a fully standing Commit of its group" src/mls.rs '            starts.retain(|s| c.g.idx(s).is_some_and(|x| !followed.contains(&group(c.g.row(x)))));' '            starts.retain(|_| true);'
+plant "mls m13': a Welcome makes a start beside a fully standing Commit of its group" src/mls.rs '                !followed.contains(&group(c.g.row(ci))) || asked(ci)' '                true'
+plant "mls m13': arm (a) reads the heads of the group (the a' form)" src/mls.rs '!followed.contains(&group(c.g.row(ci)))' '!standing.iter().copied().any(|h| group(c.g.row(h)) == group(c.g.row(ci)) && !standing.iter().any(|&o| c.g.row(o).commit_prev() == Some(c.g.row(h).id()) || c.g.row(o).commit_further_prev().contains(c.g.row(h).id())) && carries(h))'
+plant "mls m13': the ask is not read" src/mls.rs ' || asked(ci)' ''
+plant "mls m13': an ask by any signer counts" src/mls.rs 'let signed = |r: &R| me.contains(r.signer());' 'let signed = |_r: &R| true;'
+plant "mls m13': one ask serves a second re-add in C's past" src/mls.rs '&& (c.g.in_past(e, ci) || standing.contains(&e))' '&& standing.contains(&e)'
+plant "mls m13': an answer counts only in C's past" src/mls.rs '&& (c.g.in_past(e, ci) || standing.contains(&e))' '&& c.g.in_past(e, ci)'
+plant "mls m13': an own Commit does not answer the ask" src/mls.rs 'let b3 = !commits.iter().any(|&e| own(e) && c.g.in_past(a, e));' 'let b3 = true;'
+plant "mls m13': only a standing own Commit answers the ask" src/mls.rs 'own(e) && c.g.in_past(a, e)' 'own(e) && c.g.in_past(a, e) && standing.contains(&e)'
+plant "mls m13': an acceptance is no ask" src/mls.rs '(r.is_acceptance() && signed(r))' 'false'
 # 0.6.11: location proofs, H3 containment, geographic admission (tests/location.rs)
 plant "location: a reserved bit set is a cell" src/location.rs 'if (h >> 63) & 1 != 0 || (h >> 56) & 7 != 0 || (h >> 59) & 0xF != 1 {' 'if (h >> 59) & 0xF != 1 {'
 plant "location: an index of another mode is a cell" src/location.rs 'if (h >> 63) & 1 != 0 || (h >> 56) & 7 != 0 || (h >> 59) & 0xF != 1 {' 'if (h >> 63) & 1 != 0 || (h >> 56) & 7 != 0 {'
