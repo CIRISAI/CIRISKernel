@@ -1859,10 +1859,10 @@ yours (see above) and you gather the Commits of a group.
   reaches start 2 stands under the union, not under either key alone). Cost: one pass over the held rows for the candidate
   Welcomes, once per call; no Welcome for `me`, exactly the plain reading. `commit_delta_from` differs from `commit_delta`
   only for a start whose `prev` is not held: its delta is from its own tree (its stated leaves added, none removed).
-  A KeyPackage row is told by `CommitRow::is_key_package` (default: states a `suite` or `last_resort`).
+  A KeyPackage row is told by `CommitRow::is_key_package` (default false, like `is_commit`: the adopter presents it).
 - **`mls::key_package_served(&c, &law, &spec, &who, &room, &commits, &package) -> bool`** (0.6.21, M12): whether a store
-  serves the KeyPackage. It is held and a KeyPackage (`CommitRow::is_key_package`, default: it states a `suite` or
-  `last_resort`); an ordinary one is served while unspent (`key_package_spent_by` empty); one stating `last_resort` is
+  serves the KeyPackage. It is held and a KeyPackage (`CommitRow::is_key_package`, default false: the adopter
+  presents it); an ordinary one is served while unspent (`key_package_spent_by` empty); one stating `last_resort` is
   served only while no other held KeyPackage with the same signer (the device) is unspent among `commits`. Unspent is
   spent by no standing Commit among `commits`. **The store serves through this function and does not decide itself.**
 - **`mls::key_package_spent_by(&c, &law, &spec, &who, &room, &commits, &package) -> BTreeSet<Id>`** and

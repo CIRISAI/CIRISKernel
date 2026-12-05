@@ -461,9 +461,9 @@ pub trait CommitRow: LeafVouchRow {
     fn key_package_suite(&self) -> Option<u64> {
         None
     }
-    /// Whether the row is an `mls:key_package`. Default: it states a suite or `last_resort`.
+    /// Whether the row is an `mls:key_package`. Default: no (fails closed; an adopter presents it, as `is_commit`).
     fn is_key_package(&self) -> bool {
-        self.key_package_suite().is_some() || self.key_package_last_resort()
+        false
     }
     /// On a KeyPackage: whether it states `last_resort` (literal true; M12). A last-resort KeyPackage is never spent:
     /// several standing Commits may cite it ([`key_package_spent_by`] names none). Default: no.
