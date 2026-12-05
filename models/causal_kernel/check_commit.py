@@ -367,19 +367,34 @@ M12_SPENT = [
 ]
 
 
+# (name, rows, commits, package, want): whether the store serves the KeyPackage (M12); rows built without the shared KP
+KSO = dict(CK.row("ko", "key_package", "d1", ()))
+KSL = dict(CK.row("kl", "key_package", "d1", ()), last_resort=True)
+CS1 = commit("s1", NV, cites=("ko",), at=5, digest=7)
+CS2 = commit("s2", NV, cites=("kl",), at=6, digest=9)
+M12_SERVED = [
+    ("M12.3 the device has an unspent ordinary KeyPackage: its last-resort one is not served", W + [KSO, KSL], [], "kl",
+     False),
+    ("M12.4 the ordinary one spent: the last-resort one is served, and still served after it is used once",
+     W + [KSO, KSL, CS1, CS2], ["s1", "s2"], "kl", True),
+    ("M12.5 an ordinary KeyPackage, once spent, is not served", W + [KSO, KSL, CS1], ["s1"], "ko", False),
+]
+
+
 def m11_answers():
     out = [M.branch_standing(conclude(rows), "f", c) for _, rows, c, _ in M11]
     out += [M.commit_head(conclude(rows), "f", cs) for _, rows, cs, _ in M11_HEADS]
     out += [M.key_package_spent_by(conclude(rows), "f", cs, p) for _, rows, cs, p, _ in M12_SPENT]
+    out += [M.key_package_served(conclude(rows), "f", cs, p) for _, rows, cs, p, _ in M12_SERVED]
     return out
 
 
 def m11_wants():
-    return [norm(c[-1]) for c in M11 + M11_HEADS + M12_SPENT]
+    return [norm(c[-1]) for c in M11 + M11_HEADS + M12_SPENT + M12_SERVED]
 
 
 def m11_names():
-    return [c[0] for c in M11 + M11_HEADS + M12_SPENT]
+    return [c[0] for c in M11 + M11_HEADS + M12_SPENT + M12_SERVED]
 
 
 def m11_problems():
@@ -398,7 +413,7 @@ def m11_problems():
     return out
 
 
-M11_PLANTS = ["vouch_end_held_whole", "vouch_end_unread", "last_resort_spent"]
+M11_PLANTS = ["vouch_end_held_whole", "vouch_end_unread", "last_resort_spent", "last_resort_always_served"]
 
 
 def m2_answers():
@@ -526,7 +541,7 @@ def main():
         print("  plant %-26s %s" % (name, "caught" if caught else "NOT CAUGHT"))
         missed += not caught
     bad = bad + bad2 + bad3
-    n = len(M11) + len(M11_HEADS) + len(M12_SPENT) + len(HEADS) + len(STANDING) + len(DELTAS) + len(SPENT) + len(M2) + len(M2_HEADS) + len(M2_SPENT) + len(M2_WELCOME)
+    n = len(M11) + len(M11_HEADS) + len(M12_SPENT) + len(M12_SERVED) + len(HEADS) + len(STANDING) + len(DELTAS) + len(SPENT) + len(M2) + len(M2_HEADS) + len(M2_SPENT) + len(M2_WELCOME)
     total = len(PLANTS) + len(M2_PLANTS) + len(M11_PLANTS)
     print("RESULT: %s: %d cases, %d of %d planted breaks caught"
           % ("ok" if not bad and not missed else "%d problems" % (len(bad) + missed), n, total - missed, total))
@@ -560,7 +575,7 @@ def fixture_m11(with_refs):
     def enc(rows):
         refs = {}
         return with_refs(rows, refs), refs
-    out = {"standing": [], "heads": [], "spent": []}
+    out = {"standing": [], "heads": [], "spent": [], "served": []}
     for (name, rows, c, want) in M11:
         r, refs = enc(rows)
         out["standing"].append({"name": name, "rows": r, "refs": refs, "room": "f", "commit": c, "want": norm(want)})
@@ -571,6 +586,10 @@ def fixture_m11(with_refs):
         r, refs = enc(rows)
         out["spent"].append({"name": name, "rows": r, "refs": refs, "room": "f", "commits": cs, "package": p,
                              "want": norm(want)})
+    for (name, rows, cs, p, want) in M12_SERVED:
+        r, refs = enc(rows)
+        out["served"].append({"name": name, "rows": r, "refs": refs, "room": "f", "commits": cs, "package": p,
+                              "want": norm(want)})
     return out
 
 

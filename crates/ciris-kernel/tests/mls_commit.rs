@@ -6,7 +6,7 @@
 mod common;
 use ciris_kernel::layers::{conclude, kept};
 use ciris_kernel::mls::{
-    branch_standing, commit_delta, commit_head, key_package_spent, key_package_spent_by, welcome_counts, CommitHead,
+    branch_standing, commit_delta, commit_head, key_package_served, key_package_spent, key_package_spent_by, welcome_counts, CommitHead,
     CommitRow, Mls, WelcomeRow, SUITE_CLASSICAL,
 };
 use ciris_kernel::seat::Obj;
@@ -77,6 +77,9 @@ impl CommitRow for TRow {
             _ if STATES_MLS.with(|c| c.get()) => None,
             _ => Some(SUITE_CLASSICAL),
         }
+    }
+    fn is_key_package(&self) -> bool {
+        self.kind == "key_package"
     }
     fn key_package_last_resort(&self) -> bool {
         self.kind == "key_package" && matches!(self.m.get("last_resort"), Some(J::Bool(true)))
@@ -370,6 +373,16 @@ fn the_end_of_a_vouch() {
         if got != want {
             bad += 1;
             eprintln!("  {}: got {got:?}, want {want:?}", case.at("name").s());
+        }
+    });
+    each(fx.at("served").arr(), |case, c, room| {
+        let commits: Vec<String> = case.at("commits").str_set().into_iter().collect();
+        let package = case.at("package").s().to_string();
+        let got = with_who(|who| key_package_served(c, &law, &DictCut, who, room, &commits, &package));
+        cases += 1;
+        if got != case.at("want").b() {
+            bad += 1;
+            eprintln!("  {}: got {got:?}, want {:?}", case.at("name").s(), case.at("want"));
         }
     });
     report("a vouch's end and a last-resort KeyPackage (check_commit.py Part 7)", cases, bad);

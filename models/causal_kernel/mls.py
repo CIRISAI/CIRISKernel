@@ -74,7 +74,8 @@ states none)}` and `{kind: "key_package"}`. A Commit is authored, never counted;
     branch_standing  whether the Commit stands: a call key is derived only from a standing branch.
     key_package_spent_by  the standing Commits that cite the KeyPackage (consume-once): spent when not empty. A waiting
                   Commit does not spend. M12: a KeyPackage row stating `last_resort: True` is never spent: several standing
-                  Commits may cite it.
+                  Commits may cite it. key_package_served: an ordinary KeyPackage is served while unspent; a last-resort one
+                  only while no other held KeyPackage of its signer is unspent among the Commits read.
 
 Planted breaks of the Commit readings (MUT), each must change a case of check_commit.py (the first seven are the TLA
 model's mutations):
@@ -86,6 +87,7 @@ model's mutations):
     names_need_not_stand    a Commit stands on Commits it names that do not
     join_reads_prev_only    a deciding Commit shadows only its prev: the other branch stays a head
     spent_by_held           a KeyPackage is spent by any held Commit that cites it
+    last_resort_always_served  a last-resort KeyPackage is served though another KeyPackage of its device is unspent (M12)
     last_resort_spent       a KeyPackage stating `last_resort` is spent like any other (M12)
     wait_unread             none standing and one waiting reads as no head instead of a wait
     wait_blocks_all         one waiting Commit makes the whole head a wait (the first reading of this lane)
@@ -442,6 +444,21 @@ def key_package_spent_by(S, room, commits, package):
         if "spent_by_held" in MUT or st.stands(i) is True:
             out.append(i)
     return out
+
+
+def key_package_served(S, room, commits, package):
+    """M12: whether a store serves the KeyPackage `package`: it is held and a KeyPackage, and an ordinary one is served while
+    it is unspent; a last-resort one (`last_resort: True`) is served only while no other held KeyPackage of its signer (the
+    device) is unspent among `commits`."""
+    if not _held(S, package) or S.by[package]["kind"] != "key_package":
+        return False
+    r = S.by[package]
+    if r.get("last_resort") is not True:
+        return not key_package_spent_by(S, room, commits, package)
+    if "last_resort_always_served" in MUT:
+        return True
+    return all(key_package_spent_by(S, room, commits, q["id"]) for q in S.Cs
+               if q["kind"] == "key_package" and q["id"] != package and q["signer"] == r["signer"])
 
 
 def welcome_counts(S, room, welcome):

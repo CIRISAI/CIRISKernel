@@ -452,6 +452,10 @@ pub trait CommitRow: LeafVouchRow {
     fn key_package_suite(&self) -> Option<u64> {
         None
     }
+    /// Whether the row is an `mls:key_package`. Default: it states a suite or `last_resort`.
+    fn is_key_package(&self) -> bool {
+        self.key_package_suite().is_some() || self.key_package_last_resort()
+    }
     /// On a KeyPackage: whether it states `last_resort` (literal true; M12). A last-resort KeyPackage is never spent:
     /// several standing Commits may cite it ([`key_package_spent_by`] names none). Default: no.
     fn key_package_last_resort(&self) -> bool {
@@ -776,6 +780,40 @@ where
         }
     }
     out
+}
+
+/// Whether a store serves the KeyPackage `package` (M12): it is held and a KeyPackage ([`CommitRow::is_key_package`]), and
+/// an ordinary one is served while it is not spent ([`key_package_spent_by`] empty); one stating `last_resort` is served
+/// only while no other held KeyPackage with the same signer (the device) is unspent among `commits`. The store serves
+/// through this and does not decide itself. (A KeyPackage names no room in this crate's reading: the signer is the device.)
+/// The reference is `mls.key_package_served`.
+pub fn key_package_served<R, S>(
+    c: &Concluded<'_, R>,
+    law: &SeatLaw,
+    spec: &S,
+    who: &Parties<'_, R::Key, R::Id>,
+    room: &Obj<R::Id, R::Key>,
+    commits: &[R::Id],
+    package: &R::Id,
+) -> bool
+where
+    R: CommitRow + Dated<Instant = <R as KeyEndRow>::T>,
+    S: CutSpec<R>,
+{
+    let set: BTreeSet<R::Id> = commits.iter().cloned().collect();
+    let Some(p) = c.g.idx(package).filter(|x| c.cs().binary_search(x).is_ok()) else { return false };
+    let pr = c.g.row(p);
+    if !pr.is_key_package() {
+        return false;
+    }
+    if !pr.key_package_last_resort() {
+        return key_package_spent_by(c, law, spec, who, room, &set, package).is_empty();
+    }
+    let mut others = c.cs().iter().copied().filter(|&q| q != p).map(|q| c.g.row(q)).filter(|q| {
+        q.is_key_package() && q.signer() == pr.signer()
+    });
+    let spent = |q: &R| !key_package_spent_by(c, law, spec, who, room, &set, q.id()).is_empty();
+    others.all(spent)
 }
 
 /// Whether the KeyPackage `package` is spent: [`key_package_spent_by`] names a Commit.

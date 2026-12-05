@@ -1676,6 +1676,7 @@ plant 'mls m2: a Welcome for a joiner not seated at the Commit'\''s head counts'
 # 0.6.21: a vouch's end binds only the Commits it is in the past of (M11''), a last-resort KeyPackage (M12)
 plant "mls m11: a vouch's ends are read over the held set, not the Commit's past" src/mls.rs 'let ends = vouch_link.then_some(c);' 'let ends: Option<&Concluded<'\''_, R>> = None;'
 plant "mls m11: a vouch's withdrawal is not read on the Commit's reading" src/mls.rs 'if key_end::revoked_at(c, d, Some(t)) || withdrawn(vc, v, who, ends) {' 'if key_end::revoked_at(c, d, Some(t)) || (!vouch_link && withdrawn(vc, v, who, ends)) {'
+plant "mls m12: a last-resort KeyPackage is served though another of its device is unspent" src/mls.rs 'others.all(spent)' 'others.all(|_| true)'
 plant "mls m12: a last-resort KeyPackage is spent" src/mls.rs 'if c.g.idx(package).is_some_and(|x| c.g.row(x).key_package_last_resort()) {' 'if false {'
 # 0.6.11: location proofs, H3 containment, geographic admission (tests/location.rs)
 plant "location: a reserved bit set is a cell" src/location.rs 'if (h >> 63) & 1 != 0 || (h >> 56) & 7 != 0 || (h >> 59) & 0xF != 1 {' 'if (h >> 59) & 0xF != 1 {'

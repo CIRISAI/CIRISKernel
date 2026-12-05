@@ -1841,6 +1841,11 @@ yours (see above) and you gather the Commits of a group.
 - **A last-resort KeyPackage (0.6.21, M12).** An `mls:key_package` row may state `last_resort` (literal true):
   `CommitRow::key_package_last_resort() -> bool`, default false. Several standing Commits may cite it and
   `key_package_spent_by` names none: it is never spent. A KeyPackage that states none is consume-once as before.
+- **`mls::key_package_served(&c, &law, &spec, &who, &room, &commits, &package) -> bool`** (0.6.21, M12): whether a store
+  serves the KeyPackage. It is held and a KeyPackage (`CommitRow::is_key_package`, default: it states a `suite` or
+  `last_resort`); an ordinary one is served while unspent (`key_package_spent_by` empty); one stating `last_resort` is
+  served only while no other held KeyPackage with the same signer (the device) is unspent among `commits`. Unspent is
+  spent by no standing Commit among `commits`. **The store serves through this function and does not decide itself.**
 - **`mls::key_package_spent_by(&c, &law, &spec, &who, &room, &commits, &package) -> BTreeSet<Id>`** and
   `key_package_spent(..) -> bool`: a KeyPackage is spent by each standing Commit among `commits` that cites it
   (consume-once); a fork whose branches cite one KeyPackage names both. A Commit not held, or waiting on a name (a cited
