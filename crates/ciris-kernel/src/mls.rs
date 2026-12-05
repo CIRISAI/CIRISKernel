@@ -1012,22 +1012,29 @@ where
             }
         }
         // M13' ("a member is not a joiner", CC ruling pending, 2026-12-05): a counting Welcome for a key of `me`, citing the
-        // Commit C, makes a start only where (a) the reader reads NO held Commit of C's group (the cited Commit's `mls.gen`
-        // and `call`, absent equals absent) as standing by the full reading, OR (b) C has in its causal past an ASK row signed
-        // by a key of `me` (an acceptance placed as a row, or a `withdraws` of the reader's leaf vouch for this room, its
-        // device in `me`) that is unanswered: (b1) no Commit E other than C carrying a leaf of `me` has the ask in its past,
-        // where E stands for the reader by the full reading or is in C's past; (b3) no held Commit signed by a key of `me`
-        // has the ask in its past, standing or not. Found once per call, and only where a Welcome counts.
+        // Commit C, makes a start where (a) OR (b) OR (c). (a) Joiner, BOTH: the reader has signed no held Commit of C's
+        // group (the cited Commit's `mls.gen` and `call`, absent equals absent), and has signed no held row whose causal
+        // past (inclusive) holds a Commit of that group that CITES a key_package row signed by a key of `me`. (b) Asked: C's
+        // past holds a row signed by `me` that is its acceptance (placed as a row) or its `withdraws` of its own leaf vouch
+        // for this room (no liveness is read), AND (b1) no Commit that cites a KeyPackage of `me` has the ask in its past,
+        // among those that stand for the reader by the full reading or are in C's past (C excluded), and (b3) no held row
+        // signed by `me` (any family, standing or not) has the ask in its past. (c) Acknowledged: some held row signed by `me`
+        // other than C has C in its past (C itself not signed by `me`). Found once per call, and only where a Welcome counts.
         if !starts.is_empty() {
             let c = base.c;
             let group = |r: &R| (r.commit_mls().map(|m| m.gen), r.commit_call());
             let commits: Vec<usize> = c.cs().iter().copied().filter(|&q| c.g.row(q).is_commit()).collect();
             let standing: BTreeSet<usize> =
                 commits.iter().copied().filter(|&q| base.stands(c.g.row(q).id()) == Ok(true)).collect();
-            let followed: BTreeSet<_> = standing.iter().map(|&q| group(c.g.row(q))).collect();
             let signed = |r: &R| me.contains(r.signer());
             let own = |e: usize| me.contains(c.g.row(e).signer());
-            let carries = |e: usize| c.g.row(e).commit_leaves().is_some_and(|ls| ls.iter().any(|k| me.contains(k)));
+            let mine: Vec<usize> = c.cs().iter().copied().filter(|&q| own(q)).collect();
+            let cites_mine = |e: usize| {
+                c.g.row(e).is_commit()
+                    && c.g.row(e).commit_cites().iter().any(|k| {
+                        c.g.idx(k).is_some_and(|x| c.g.row(x).is_key_package() && me.contains(c.g.row(x).signer()))
+                    })
+            };
             let is_ask = |q: usize| {
                 let r = c.g.row(q);
                 (r.is_acceptance() && signed(r))
@@ -1041,14 +1048,20 @@ where
                 c.cs().iter().copied().filter(|&a| a != ci && c.g.in_past(a, ci) && is_ask(a)).any(|a| {
                     let b1 = !commits
                         .iter()
-                        .any(|&e| e != ci && carries(e) && c.g.in_past(a, e) && (c.g.in_past(e, ci) || standing.contains(&e)));
-                    let b3 = !commits.iter().any(|&e| own(e) && c.g.in_past(a, e));
+                        .any(|&e| e != ci && cites_mine(e) && c.g.in_past(a, e) && (c.g.in_past(e, ci) || standing.contains(&e)));
+                    let b3 = !mine.iter().any(|&y| c.g.in_past(a, y));
                     b1 && b3
                 })
             };
             starts.retain(|s| {
                 let Some(ci) = c.g.idx(s) else { return false };
-                !followed.contains(&group(c.g.row(ci))) || asked(ci)
+                let grp = group(c.g.row(ci));
+                let founded = commits.iter().any(|&e| group(c.g.row(e)) == grp && own(e));
+                let acked = mine.iter().any(|&y| {
+                    commits.iter().any(|&z| group(c.g.row(z)) == grp && cites_mine(z) && (z == y || c.g.in_past(z, y)))
+                });
+                let acknowledged = !own(ci) && mine.iter().any(|&y| y != ci && c.g.in_past(ci, y));
+                (!founded && !acked) || acknowledged || asked(ci)
             });
         }
         StandsFrom { base, starts, memo: BTreeMap::new() }
@@ -1101,12 +1114,15 @@ where
 /// be several. A Commit stands for the reader where it stands by the full reading, OR it is a start, OR it stands alone
 /// ([`commit_stands_alone`]) and every Commit it names stands for the reader by this same rule, so recursion stops at a
 /// start. **M13' ("a member is not a joiner", CC ruling pending, 2026-12-05):** a counting Welcome for a key of `me`, citing
-/// the Commit C, makes a start only where (a) the reader reads NO held Commit of C's group (the cited Commit's `mls.gen` and
-/// `call`, absent equals absent) as standing by the full reading, OR (b) C has in its causal past an ASK row signed by a key of
-/// `me`, an acceptance placed as a row ([`CommitRow::is_acceptance`]) or a `withdraws` of the reader's mls:leaf_vouch for this
-/// room (its device in `me`), that is unanswered: (b1) no Commit E other than C carrying a leaf of `me` has the ask in its
-/// past, where E stands for the reader by the full reading or is in C's past; (b3) no held Commit signed by a key of `me` has
-/// the ask in its past (read over held rows, standing or not). Otherwise the reader reads by the full reading. **Cost:** one pass over the held rows for
+/// the Commit C, makes a start where (a) OR (b) OR (c). (a) Joiner, both: the reader has signed no held Commit of C's group
+/// (the cited Commit's `mls.gen` and `call`, absent equals absent; this covers the founder), and has signed no held row whose
+/// causal past (inclusive) holds a Commit of that group that cites a key_package row signed by a key of `me` (it has never
+/// acknowledged a seat in the group). (b) Asked: C's past holds a row signed by `me` that is its acceptance of the seat at C's
+/// roster head ([`CommitRow::is_acceptance`], placed as a row) or its `withdraws` of its own mls:leaf_vouch for this room (no
+/// liveness is read); AND (b1) no Commit that cites a KeyPackage row signed by `me` has the ask in its own past, among the
+/// Commits that stand for the reader by the full reading or are in C's past (C excluded); and (b3) no held row signed by `me`
+/// (any family, standing or not) has the ask in its past. (c) Acknowledged: some held row signed by a key of `me`, other than
+/// C, has C in its causal past (C itself not signed by `me`). Otherwise the reader reads by the full reading. **Cost:** one pass over the held rows for
 /// the candidate Welcomes, once per call (the full standing of the held Commits only where a Welcome counts); where none is
 /// a Welcome of a key of `me`, exactly [`branch_standing`]. The reference is `mls.branch_standing_from`.
 pub fn branch_standing_from<R, S>(

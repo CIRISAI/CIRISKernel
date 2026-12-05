@@ -92,13 +92,16 @@ model's mutations):
     start_reads_ancestry    a start does not stop the recursion: its own ancestors are read (M13)
     start_shadows           a Commit that stands only as a start shadows the Commits it names (M13')
     member_starts           a counting Welcome makes a start though the reader reads a Commit of its group standing (M13')
-    joiner_reads_heads      arm (a) reads the heads of the group: none carries a leaf of the reader (the a' form)
+    joiner_by_full_reading  arm (a) is "no held Commit of C's group stands by the full reading" (the first form)
+    joiner_founder_unread   arm (a) does not read the Commits the reader signed
+    joiner_ack_unread       arm (a) does not read the rows the reader signed after a Commit citing its KeyPackage
+    ack_unread              arm (c), the reader's ack of C, is not read
     asked_unread            arm (b), the ask, is not read
     asked_any_signer        an ask by any signer counts
     asked_reused            (b1) counts only Commits that stand fully: one ask serves a second re-add in C's past
     asked_answer_by_full_only  (b1) counts only Commits in C's past
-    asked_own_commit_unread (b3) is not read
-    asked_own_commit_standing  (b3) counts only Commits that stand by the full reading
+    asked_own_row_unread    (b3) is not read
+    asked_own_row_standing  (b3) counts only rows that stand by the full reading
     asked_acceptance_unread an acceptance is no ask
     start_free              any Commit that stands alone is taken as a start (M13)
     last_resort_always_served  a last-resort KeyPackage is served though another KeyPackage of its device is unspent (M12)
@@ -559,33 +562,49 @@ def _group(r):
 class _ArmsCtx:
     """What the start arms read over S, found once per call: the Commits that stand by the full reading."""
 
-    def __init__(self, S, room):
+    def __init__(self, S, room, me):
         full = _Stands(S, room)
-        self.S, self.room, self.full = S, room, full
+        self.S, self.room, self.full, self.me = S, room, full, me
         self.commits = [r for r in S.Cs if r["kind"] == "commit"]
         self.standing = {r["id"] for r in self.commits if full.stands(r["id"]) is True}
+        self.mine = [r for r in S.Cs if r["signer"] in me]                    # every held row signed by a key of `me`
+
+    def cites_mine(self, x):
+        """Whether the Commit x CITES a key_package row signed by a key of `me`."""
+        return x["kind"] == "commit" and any(k in self.S.by and self.S.by[k]["kind"] == "key_package"
+                                             and self.S.by[k]["signer"] in self.me for k in x.get("cites") or ())
 
 
 def welcome_start_arms(S, room, me, w, ctx):
     """M13' ("a member is not a joiner", CC ruling pending, 2026-12-05): whether the counting Welcome `w` (for a key in `me`,
-    citing the Commit C) makes a start: (a) OR (b).
-    (a) Joiner: the reader reads NO held Commit of C's group (same mls.gen, same call) as standing by the FULL reading.
-    (b) Asked: C has in its causal past an ASK row signed by a key in `me`: a membership:acceptance (the seat the reader holds
-        at C's roster head), or a `withdraws` whose target is the reader's mls:leaf_vouch for this room (its device in `me`);
-        AND the ask is unanswered: (b1) no Commit E (other than C) carrying a leaf of `me` has the ask in its causal past,
-        where E stands for the reader by the FULL reading or is in C's causal past; and (b3) no held Commit signed by a key
-        in `me` has the ask in its causal past (no standing test)."""
+    citing the Commit C) makes a start: (a) OR (b) OR (c). (i) holds for every start.
+    (a) Joiner. BOTH: the reader has signed no held Commit of C's group (same mls.gen, same call; this covers the founder);
+        and the reader has signed no held row whose causal past (inclusive) holds a Commit of that group that CITES a
+        key_package row signed by a key of `me` (it has never acknowledged a seat in the group).
+    (b) Asked. C's causal past holds a row signed by `me` that is its membership:acceptance (placed as a row) of the seat at
+        C's roster head, or its `withdraws` of its own mls:leaf_vouch for this room (no liveness is read); AND both of
+        (b1) no Commit that CITES a key_package row signed by `me` has the ask in its own past, among the Commits that stand
+        for the reader by the full reading or are in C's causal past (C excluded); and (b3) no held row signed by `me`
+        (any family, standing or not) has the ask in its causal past.
+    (c) Acknowledged. Some held row signed by a key of `me`, other than C, has C in its causal past (C itself not signed by
+        `me`): the reader joined at C and has said so."""
     c = w["cites"]
     r = S.by[c]
+    grp = _group(r)
     if "member_starts" in MUT:
         return True
-    if "joiner_reads_heads" in MUT:
-        grp = [x["id"] for x in ctx.commits if _group(x) == _group(r)]
-        h = _head(S, grp, ctx.full.stands)
-        heads = [h[1]] if h[0] == "one" else list(h[1]) if h[0] == "fork" else []
-        if not any(set(S.by[x].get("leaves") or ()) & me for x in heads):
-            return True
-    elif not any(_group(x) == _group(r) for x in ctx.commits if x["id"] in ctx.standing):
+    if "joiner_by_full_reading" in MUT:
+        a = not any(_group(x) == grp for x in ctx.commits if x["id"] in ctx.standing)
+    else:
+        founder = "joiner_founder_unread" in MUT or not any(_group(x) == grp for x in ctx.commits if x["signer"] in me)
+        acked = "joiner_ack_unread" in MUT or not any(
+            any(z["kind"] == "commit" and _group(z) == grp and ctx.cites_mine(z)
+                for z in ctx.commits if z["id"] == y["id"] or z["id"] in S.anc[y["id"]])
+            for y in ctx.mine)
+        a = founder and acked
+    if a:
+        return True
+    if "ack_unread" not in MUT and r["signer"] not in me and any(y["id"] != c and c in S.anc[y["id"]] for y in ctx.mine):
         return True
     if "asked_unread" in MUT:
         return False
@@ -604,12 +623,11 @@ def welcome_start_arms(S, room, me, w, ctx):
                 asks.append(q["id"])
     for a in asks:
         b1 = not any(
-            x["id"] != c and set(x.get("leaves") or ()) & me and a in S.anc[x["id"]]
+            x["id"] != c and ctx.cites_mine(x) and a in S.anc[x["id"]]
             and ((x["id"] in anc and "asked_reused" not in MUT) or (x["id"] in ctx.standing and "asked_answer_by_full_only" not in MUT))
             for x in ctx.commits)
-        b3 = "asked_own_commit_unread" in MUT or not any(
-            x["signer"] in me and a in S.anc[x["id"]] and ("asked_own_commit_standing" not in MUT or x["id"] in ctx.standing)
-            for x in ctx.commits)
+        b3 = "asked_own_row_unread" in MUT or not any(
+            a in S.anc[y["id"]] and ("asked_own_row_standing" not in MUT or y["id"] in ctx.standing) for y in ctx.mine)
         if b1 and b3:
             return True
     return False
@@ -625,7 +643,7 @@ def welcome_starts(S, room, me):
              and welcome_counts(S, room, w["id"]) is True]
     if not cands:
         return set()
-    ctx = _ArmsCtx(S, room)
+    ctx = _ArmsCtx(S, room, me)
     return {w["cites"] for w in cands if welcome_start_arms(S, room, me, w, ctx)}
 
 
