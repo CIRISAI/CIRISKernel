@@ -78,6 +78,9 @@ impl CommitRow for TRow {
             _ => Some(SUITE_CLASSICAL),
         }
     }
+    fn key_package_last_resort(&self) -> bool {
+        self.kind == "key_package" && matches!(self.m.get("last_resort"), Some(J::Bool(true)))
+    }
     fn commit_names_tree(&self) -> bool {
         matches!(self.m.get("tree"), Some(J::Bool(true)))
     }
@@ -328,5 +331,47 @@ fn the_group_and_suite_change() {
         }
     });
     report("a room's MLS group and suite change (check_commit.py Part 6)", cases, bad);
+    assert_eq!(bad, 0);
+}
+
+#[test]
+fn the_end_of_a_vouch() {
+    // M11'' and M12 (check_commit.py Part 7): a vouch's end binds a Commit only where it is in the Commit's past; a
+    // last-resort KeyPackage is never spent. The rows state their own `mls` (none: none presented), as mls_m2.json.
+    STATES_MLS.with(|c| c.set(false));
+    let fx = fixture("mls_m11.json");
+    let law = law_of(fx.at("law"));
+    let (mut cases, mut bad) = (0usize, 0usize);
+    each(fx.at("standing").arr(), |case, c, room| {
+        let id = case.at("commit").s().to_string();
+        let got = with_who(|who| branch_standing(c, &law, &DictCut, who, room, &id));
+        cases += 1;
+        if !standing_matches(&got, case.at("want")) {
+            bad += 1;
+            eprintln!("  {}: got {got:?}, want {:?}", case.at("name").s(), case.at("want"));
+        }
+    });
+    each(fx.at("heads").arr(), |case, c, room| {
+        let commits = case.at("commits").str_set();
+        let got = with_who(|who| commit_head(c, &law, &DictCut, who, room, &commits));
+        let want = head_want(case.at("want"));
+        cases += 1;
+        if got != want {
+            bad += 1;
+            eprintln!("  {}: got {got:?}, want {want:?}", case.at("name").s());
+        }
+    });
+    each(fx.at("spent").arr(), |case, c, room| {
+        let commits = case.at("commits").str_set();
+        let package = case.at("package").s().to_string();
+        let got = with_who(|who| key_package_spent_by(c, &law, &DictCut, who, room, &commits, &package));
+        let want = case.at("want").str_set();
+        cases += 1;
+        if got != want {
+            bad += 1;
+            eprintln!("  {}: got {got:?}, want {want:?}", case.at("name").s());
+        }
+    });
+    report("a vouch's end and a last-resort KeyPackage (check_commit.py Part 7)", cases, bad);
     assert_eq!(bad, 0);
 }

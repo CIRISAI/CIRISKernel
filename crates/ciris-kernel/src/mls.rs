@@ -21,6 +21,13 @@
 //! leaves no leaf: fail closed, as the route lane's Q5). **Two concurrent vouches of one device are both live, and
 //! both are returned, none picked**: no rank.
 //!
+//! **A vouch's end binds a Commit only where it is in the Commit's causal past** (M11'', [`members_for_commit`]): the
+//! vouches are the rows held (CC 5.1: a Commit does not name vouches), but their withdrawal and a later vouch of the same
+//! device that replaces them are read in the Commit's past alone. A Commit with such an end in its past stands only where
+//! its tree does not carry that leaf under that vouch; a Commit without it is untouched. The withdrawal is placed at the
+//! room's scope, one per room, and a committer names it under `refs.also.cites`; no `trusted_through` on it. A term's lapse
+//! is read at the Commit's own `asserted_at`, as before. [`members_at`] and [`leaf_vouch_live`] are unchanged.
+//!
 //! **The leaves at a roster head** ([`members_at`]) are the device keys with a live vouch whose member is seated at
 //! that head: the members [`crate::seat::members_at_row`] gives, by person ([`crate::seat::Persons::base`]), so a
 //! person with three vouched devices has three leaves, and the person's own key has none unless it is a vouched device.
@@ -66,7 +73,7 @@
 //! - **The heads** ([`commit_head`]): two Commits on one predecessor both stand, as two branches ([`CommitHead::Fork`])
 //!   until a later Commit names both (`prev` and `further_prev`). No instant, arrival order or digest picks one.
 //! - **A KeyPackage is spent** ([`key_package_spent_by`]) by each standing Commit that cites it and whose suite it
-//!   states; consume-once.
+//!   states; consume-once. A KeyPackage stating `last_resort` ([`CommitRow::key_package_last_resort`], M12) is never spent.
 //! - **[`commit_delta`]** is [`delta`] from the Commit it extends to the Commit, each read by [`members_for_commit`].
 //!
 //! **A Commit that arrives before something it names does not stand until that arrives** (RULE.md: "No refusal is named
@@ -187,8 +194,14 @@ impl<R: LeafVouchRow> WithdrawRow for AsWithdraw<'_, R> {
     }
 }
 
-// whether vouch `v` has an admitted withdrawal among the concluded rows of `c`
-fn withdrawn<R: LeafVouchRow>(c: &Concluded<'_, R>, v: usize, who: &Parties<'_, R::Key, R::Id>) -> bool {
+// whether vouch `v` has an admitted withdrawal among the concluded rows of `c`; `only` limits it to the withdrawals that
+// are rows of that set (M11'': a Commit's past)
+fn withdrawn<R: LeafVouchRow>(
+    c: &Concluded<'_, R>,
+    v: usize,
+    who: &Parties<'_, R::Key, R::Id>,
+    only: Option<&Concluded<'_, R>>,
+) -> bool {
     let vr = c.g.row(v);
     let past = |a: &R::Id, b: &R::Id| -> Result<bool, R::Id> {
         match (c.g.idx(a), c.g.idx(b)) {
@@ -199,7 +212,9 @@ fn withdrawn<R: LeafVouchRow>(c: &Concluded<'_, R>, v: usize, who: &Parties<'_, 
     };
     c.cs().iter().any(|&w| {
         let wr = c.g.row(w);
-        wr.vouch_withdraws() == Some(vr.id()) && withdraws::admits(&AsWithdraw(wr), &AsWithdraw(vr), &past, who).is_ok()
+        wr.vouch_withdraws() == Some(vr.id())
+            && only.is_none_or(|p| p.g.idx(wr.id()).is_some())
+            && withdraws::admits(&AsWithdraw(wr), &AsWithdraw(vr), &past, who).is_ok()
     })
 }
 
@@ -207,8 +222,8 @@ fn withdrawn<R: LeafVouchRow>(c: &Concluded<'_, R>, v: usize, who: &Parties<'_, 
 // for the members `roster` counts as. The one reading [`leaf_vouch_live`] and [`members_at`] share.
 //
 // The seat side (persons, node seats, a device's keys and revocation) is read over `c`; the vouches, their withdrawals and
-// their supersession over `vc`. They are the same set for [`members_at`]; for a Commit's tree ([`members_for_commit`]) `vc`
-// is the whole held set, `c` the Commit's past.
+// their ends over `vc`. They are the same set for [`members_at`]; for a Commit's tree ([`members_for_commit`]) `vc` is the
+// whole held set, `c` the Commit's past, and an end (a withdrawal, a replacing vouch) counts only where it is in `c` (M11'').
 #[allow(clippy::too_many_arguments)]
 fn live_in<'a, 'b, R, S>(
     c: &Concluded<'a, R>,
@@ -263,11 +278,19 @@ where
         } else if !keys.entry(m.clone()).or_insert_with(|| seat::person_keys(c, law, spec, m)).contains(d) {
             continue;
         }
-        if key_end::revoked_at(c, d, Some(t)) || withdrawn(vc, v, who) {
+        // M11'': a Commit reads an END of a vouch (its withdrawal, a later vouch of the device that replaces it) only where
+        // it is a row of the Commit's causal past `c`; the instant reading (`vouch_link` false) reads `vc`, the same set
+        let ends = vouch_link.then_some(c);
+        if key_end::revoked_at(c, d, Some(t)) || withdrawn(vc, v, who, ends) {
             continue;
         }
         // superseded: a vouch of the same device for the room that has this one in its past
-        if vouches.iter().any(|&w| w != v && vc.g.row(w).signer() == d && vc.g.in_past(v, w)) {
+        if vouches.iter().any(|&w| {
+            w != v
+                && vc.g.row(w).signer() == d
+                && vc.g.in_past(v, w)
+                && ends.is_none_or(|p| p.g.idx(vc.g.row(w).id()).is_some())
+        }) {
             continue;
         }
         out.entry(d.clone()).or_default().insert(r.id().clone());
@@ -322,13 +345,18 @@ where
     Ok(live_in(&sub, &sub, law, spec, who, &roster, room, t, false).into_keys().collect())
 }
 
-/// The leaves a Commit's tree may hold: [`members_at`] of the Commit row, except that the vouches (their withdrawals,
-/// their supersession) are those HELD in `c`, not those in the Commit's causal past. CC 5.1: "A Commit does not name
+/// The leaves a Commit's tree may hold: [`members_at`] of the Commit row, except that the vouches are those HELD in `c`,
+/// not those in the Commit's causal past. M11'' (Constitution, 2026-12-05): an END of a vouch, its withdrawal or a later
+/// vouch of the same device that replaces it, binds a Commit only where the end is in the Commit's causal past: a Commit
+/// with the end in its past stands only where its tree does not carry that leaf under that vouch, a Commit without it is
+/// untouched. The withdrawal is placed at the room's scope, one per room, and a committer names it under `refs.also.cites`
+/// (a Commit that names a Commit with it in its past has it in its own); no `trusted_through` on it. A term's lapse
+/// stays read at the Commit's own `asserted_at`. CC 5.1: "A Commit does not name
 /// vouches ... The vouch is the leaf's door, checked by whoever reads the tree"; a vouch cannot be a cited row, since
 /// "A row that vouches for several rooms is placed at `self`, and each room sees only its presentation", so a room's
 /// node would wait for ever on a row it is never served. A vouch counts where it is held, live for the room at the
 /// Commit's own `asserted_at` (the rule `live_in` applies: term, the member's own device, not revoked, not withdrawn,
-/// not superseded) and its member is seated at the head. The seat side (who is seated, the removals concluded, the
+/// not ended in the Commit's past) and its member is seated at the head. The seat side (who is seated, the removals concluded, the
 /// device revocations) stays read in the head's past, as [`members_at`]. Never a node key. Monotone in the held rows as
 /// [`members_at`] is, inputs only. `Err(Wait(x))` as [`members_at`]. The reference is `mls.members_for_commit`.
 pub fn members_for_commit<R, S>(
@@ -423,6 +451,11 @@ pub trait CommitRow: LeafVouchRow {
     /// stand.
     fn key_package_suite(&self) -> Option<u64> {
         None
+    }
+    /// On a KeyPackage: whether it states `last_resort` (literal true; M12). A last-resort KeyPackage is never spent:
+    /// several standing Commits may cite it ([`key_package_spent_by`] names none). Default: no.
+    fn key_package_last_resort(&self) -> bool {
+        false
     }
     /// On a Commit: whether its `evidence_refs` is non-empty, which names the tree blob (at most one entry, and only under
     /// the composite suite: admission refuses anything else). Default: no.
@@ -723,8 +756,12 @@ where
     R: CommitRow + Dated<Instant = <R as KeyEndRow>::T>,
     S: CutSpec<R>,
 {
-    let mut st = Stands::new(c, law, spec, who, room);
     let mut out = BTreeSet::new();
+    // M12: a last-resort KeyPackage is never spent: several standing Commits may cite it
+    if c.g.idx(package).is_some_and(|x| c.g.row(x).key_package_last_resort()) {
+        return out;
+    }
+    let mut st = Stands::new(c, law, spec, who, room);
     for id in commits {
         let Some(i) = st.held(id) else { continue };
         let r = c.g.row(i);

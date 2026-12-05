@@ -1,5 +1,12 @@
 # Changelog — ciris-kernel
 
+## [0.6.21]
+
+CC pin: TODO. The Constitution rulings M11'' (2026-12-05) and M12.
+
+- **Fixed: a vouch's end collapsed a room's Commits** (M11''; `mls::members_for_commit`, `models/causal_kernel/mls.py`, `check_commit.py` Part 7). Since 0.6.12 the ends of a vouch, its withdrawal and its replacement by a later vouch of the same device, were read over the held set, so a held end ended the vouch for every Commit carrying that device's leaf, past ones included, and the Commits that name them stopped standing. Now the vouches are read from the rows held and an end binds a Commit only where it is in the Commit's causal past: a Commit with the end in its past stands only where its tree does not carry that leaf under that vouch; one without it is untouched. The withdrawal is placed at the room's scope, one per room, and a committer names it under `refs.also.cites`; no `trusted_through` on it. A term's lapse is read as before. `members_at` and `leaf_vouch_live` are unchanged. Cases M11.1 to M11.7, fixture `mls_m11.json`, test `the_end_of_a_vouch`; the case "a held vouch withdrawn" of `mls_commit.json` now answers true.
+- **Added: a last-resort KeyPackage** (M12). `CommitRow::key_package_last_resort` (default false): an `mls:key_package` stating `last_resort` (literal true) is never spent; `key_package_spent_by` names none of the Commits that cite it. Cases M12.1, M12.2.
+
 ## [0.6.20]
 
 Pins Constitution `v1.0-rc23-pre13` (tag object be5a2d4, commit 835509a, family_model sha256 d57f63dd, 193 families), moved from pre12. It carries M10 and M10.5/M10.6′ ("A key that has ended", CC 4.4.3.30), the corrected `mls:welcome` signer cell (`RosterMember`, not_subject), and wider placements for `holon:claim`, `key:*`, `mls:*` and ownership, with new blind cells for the MLS families. Does NOT read the charter `suites` member.

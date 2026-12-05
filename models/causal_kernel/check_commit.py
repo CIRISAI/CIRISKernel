@@ -17,6 +17,8 @@ Part 1  commit_head: One, Fork, Empty, Waits only where none stands (a waiting C
 Part 2  branch_standing.   Part 3  commit_delta.   Part 4  key_package_spent_by (consume-once).
         A Commit names no vouch (CC 5.1): its tree's vouches are the held rows, not those in its past (STANDING).
 Part 5  planted breaks (mls.MUT), each of which must change a case's answer; the seven of the TLA model among them.
+Part 7  a vouch's end binds only the Commits it is in the past of (M11''), a last-resort KeyPackage (M12): M11.1 to M11.7, M12.1,
+        M12.2; the crate fixture mls_m11.json; plants vouch_end_held_whole, vouch_end_unread, last_resort_spent.
 Part 6  the group and suite change (M2, mls.py; the crate fixture mls_m2.json, `fixture_m2`): a Commit stands on the mls {gen, suite}
         its head version states, a successor group ends the Commits not in its past, a group once left never returns,
         no going back to the present suite, no suite change in place, two concurrent successors wait; plants commit_mls_unread,
@@ -136,8 +138,9 @@ VN = M.vouch("vn", "nn", "nn", "f", 0, 10)
 # (name, rows, commit, want): True, False or ("wait", id)
 STANDING = [
     ("a Commit whose vouches are held but not in its past stands", world(CN), "c10", True),
-    ("a held vouch withdrawn (the withdrawal held, not in the Commit's past) does not count",
-     world(CN, extra=[WD3]), "c10", False),
+    # M11'' (2026-12-05; as 0.6.12 to 0.6.20 answered False): a held withdrawal that is not in the Commit's past does not end the vouch for it
+    ("a held vouch withdrawn (the withdrawal held, not in the Commit's past) still counts for a Commit made before it",
+     world(CN, extra=[WD3]), "c10", True),
     ("a Commit that leaves out the withdrawn vouch's leaf stands", world(commit("c10", MC.BN, leaves=("d1", "d2")),
                                                                         extra=[WD3]), "c10", True),
     ("a vouch for another room beside the right one does not change the answer", world(CN, extra=[V3G]), "c10", True),
@@ -324,6 +327,80 @@ M2_WELCOME = [
 ]
 
 
+# ---- Part 7: a vouch's end binds only the Commits it is in the past of (M11''), a last-resort KeyPackage (M12) ----------
+V3R = M.vouch("v3r", "d3", "p1", "f", 6, 20, ("a3", "v3"))     # replaces v3 (v3 is in its past); begins after C1's instant
+V3B = M.vouch("v3b", "d3", "p1", "f", 0, 10, ("a3", "v3"))     # replaces v3, live over the instants read
+V3C = M.vouch("v3c", "d3", "p1", "f", 0, 10, ("a3",))          # a fresh vouch of the device, replacing nothing
+WNR = [x for x in W if x["id"] != "rv3"]                       # d3 not revoked: a fresh vouch of it is a live one (M10.5)
+KPL = dict(kp("kl"), last_resort=True)
+KPN = kp("kn")
+LR1, LR2 = commit("l1", NV, cites=("kl", ), at=5, digest=7), commit("l2", NV, cites=("kl",), at=6, digest=9)
+LN1, LN2 = commit("l1", NV, cites=("kn",), at=5, digest=7), commit("l2", NV, cites=("kn",), at=6, digest=9)
+M11 = [
+    ("M11.1 a Commit made before the withdrawal, carrying the leaf: stands for a reader holding the withdrawal",
+     world(C1, commit("m111", NV + ("c1",), prev="c1", at=6), extra=[WD3]), "m111", True),
+    ("M11.2 a Commit citing the withdrawal and still carrying the leaf does not stand",
+     world(commit("m112", NV + ("wd3",)), extra=[WD3]), "m112", False),
+    ("M11.3 a Commit citing the withdrawal and removing the leaf stands, with its prev chain",
+     world(C1, commit("m113", NV + ("wd3", "c1"), prev="c1", leaves=("d1", "d2"), at=6), extra=[WD3]), "m113", True),
+    ("M11.4 a replacing vouch beginning after an earlier Commit's instant, not in its past: the Commit still stands",
+     world(C1, extra=[V3R]), "c1", True),
+    ("M11.6 Edge's order: a fresh vouch while the old one is in force, then the old one withdrawn, a Commit citing the "
+     "withdrawal: every Commit stands",
+     WNR + KP + [V3B, WD3, C1, commit("m116b", NV + ("c1", "v3b"), prev="c1", at=6),
+                 commit("m116c", NV + ("m116b", "v3b", "wd3"), prev="m116b", at=7)], "m116c", True),
+    ("M11.7 the stranded device: a fresh vouch and a KeyPackage, the withdrawal cited, the leaf Added again: stands",
+     WNR + KP + [V3C, WD3, C1, commit("m117", NV + ("c1", "wd3", "v3c"), prev="c1", cites=("kp3",), at=6)], "m117", True),
+]
+M11_HEADS = [
+    ("M11.3h the room's head after the withdrawal is the Commit that cites it and removes the leaf",
+     world(C1, commit("m113", NV + ("wd3", "c1"), prev="c1", leaves=("d1", "d2"), at=6), extra=[WD3]),
+     ["c1", "m113"], ("one", "m113")),
+    ("M11.5 the room's head after the withdrawal, no Commit citing it yet: the last Commit carrying the leaf",
+     world(C1, commit("m115", NV + ("c1",), prev="c1", at=6), extra=[WD3]), ["c1", "m115"], ("one", "m115")),
+]
+M12_SPENT = [
+    ("M12.1 a last-resort KeyPackage cited by two standing Commits is not spent", world(LR1, LR2, extra=[KPL]),
+     ["l1", "l2"], "kl", []),
+    ("M12.2 the same KeyPackage without last_resort is spent by both (consume-once, as before)",
+     world(LN1, LN2, extra=[KPN]), ["l1", "l2"], "kn", ["l1", "l2"]),
+]
+
+
+def m11_answers():
+    out = [M.branch_standing(conclude(rows), "f", c) for _, rows, c, _ in M11]
+    out += [M.commit_head(conclude(rows), "f", cs) for _, rows, cs, _ in M11_HEADS]
+    out += [M.key_package_spent_by(conclude(rows), "f", cs, p) for _, rows, cs, p, _ in M12_SPENT]
+    return out
+
+
+def m11_wants():
+    return [norm(c[-1]) for c in M11 + M11_HEADS + M12_SPENT]
+
+
+def m11_names():
+    return [c[0] for c in M11 + M11_HEADS + M12_SPENT]
+
+
+def m11_problems():
+    out = []
+    REV[0] = False
+    fwd = [norm(a) for a in m11_answers()]
+    REV[0] = True
+    try:
+        if [norm(a) for a in m11_answers()] != fwd:
+            out.append("M11 ORDER: an answer differs with the rows in reverse")
+    finally:
+        REV[0] = False
+    for n, g, w in zip(m11_names(), fwd, m11_wants()):
+        if g != w:
+            out.append("%s: got %r, want %r" % (n, g, w))
+    return out
+
+
+M11_PLANTS = ["vouch_end_held_whole", "vouch_end_unread", "last_resort_spent"]
+
+
 def m2_answers():
     out = [M.branch_standing(conclude(rows), "f", c) for _, rows, c, _ in M2]
     out += [M.commit_head(conclude(rows), "f", cs) for _, rows, cs, _ in M2_HEADS]
@@ -415,11 +492,12 @@ def main():
     for p in bad:
         print("DIFF", p)
     base = [norm(a) for a in answers()]
+    base11 = [norm(a) for a in m11_answers()]
     missed = 0
     for name in PLANTS:
         M.MUT.add(name)
         try:
-            caught = [norm(a) for a in answers()] != base
+            caught = [norm(a) for a in answers()] != base or [norm(a) for a in m11_answers()] != base11
         finally:
             M.MUT.discard(name)
         print("  plant %-22s %s" % (name, "caught" if caught else "NOT CAUGHT"))
@@ -436,9 +514,20 @@ def main():
             M.MUT.discard(name)
         print("  plant %-26s %s" % (name, "caught" if caught else "NOT CAUGHT"))
         missed += not caught
-    bad = bad + bad2
-    n = len(HEADS) + len(STANDING) + len(DELTAS) + len(SPENT) + len(M2) + len(M2_HEADS) + len(M2_SPENT) + len(M2_WELCOME)
-    total = len(PLANTS) + len(M2_PLANTS)
+    bad3 = m11_problems()
+    for p in bad3:
+        print("DIFF", p)
+    for name in M11_PLANTS:
+        M.MUT.add(name)
+        try:
+            caught = [norm(a) for a in m11_answers()] != base11
+        finally:
+            M.MUT.discard(name)
+        print("  plant %-26s %s" % (name, "caught" if caught else "NOT CAUGHT"))
+        missed += not caught
+    bad = bad + bad2 + bad3
+    n = len(M11) + len(M11_HEADS) + len(M12_SPENT) + len(HEADS) + len(STANDING) + len(DELTAS) + len(SPENT) + len(M2) + len(M2_HEADS) + len(M2_SPENT) + len(M2_WELCOME)
+    total = len(PLANTS) + len(M2_PLANTS) + len(M11_PLANTS)
     print("RESULT: %s: %d cases, %d of %d planted breaks caught"
           % ("ok" if not bad and not missed else "%d problems" % (len(bad) + missed), n, total - missed, total))
     return 1 if bad or missed else 0
@@ -460,6 +549,25 @@ def fixture(with_refs):
         r, refs = enc(rows)
         out["delta"].append({"name": name, "rows": r, "refs": refs, "room": "f", "commit": c, "want": norm(want)})
     for (name, rows, cs, p, want) in SPENT:
+        r, refs = enc(rows)
+        out["spent"].append({"name": name, "rows": r, "refs": refs, "room": "f", "commits": cs, "package": p,
+                             "want": norm(want)})
+    return out
+
+
+def fixture_m11(with_refs):
+    """The fixture `mls_m11.json` (Part 7): the standing, heads and spent cases of M11'' and M12."""
+    def enc(rows):
+        refs = {}
+        return with_refs(rows, refs), refs
+    out = {"standing": [], "heads": [], "spent": []}
+    for (name, rows, c, want) in M11:
+        r, refs = enc(rows)
+        out["standing"].append({"name": name, "rows": r, "refs": refs, "room": "f", "commit": c, "want": norm(want)})
+    for (name, rows, cs, want) in M11_HEADS:
+        r, refs = enc(rows)
+        out["heads"].append({"name": name, "rows": r, "refs": refs, "room": "f", "commits": cs, "want": norm(want)})
+    for (name, rows, cs, p, want) in M12_SPENT:
         r, refs = enc(rows)
         out["spent"].append({"name": name, "rows": r, "refs": refs, "room": "f", "commits": cs, "package": p,
                              "want": norm(want)})

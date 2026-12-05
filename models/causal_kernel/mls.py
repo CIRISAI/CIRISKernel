@@ -26,9 +26,14 @@ withdrawal `{kind: "leaf_withdraw", signer, target: the vouch}`. Read over the C
                   Commit's past. Plant vouch_link_in_head_past.
     members_for_commit  the leaves a Commit's tree may hold (CC 5.1: "A Commit does not name vouches ... The vouch is the
                   leaf's door, checked by whoever reads the tree"; it cannot be a cited row, a room's node never being served
-                  a row placed at `self`): members_at, except the vouches (their withdrawals, their supersession) are those
-                  HELD, not those in the Commit's past; a vouch counts where it is live for the room at the Commit's own
-                  `asserted_at` and its member is seated at the head. Seats, removals and revocations stay read in the past
+                  a row placed at `self`): members_at, except the vouches are those HELD, not those in the Commit's past.
+                  M11'' (2026-12-05): an END of a vouch, its withdrawal or a later vouch of the same device that replaces it,
+                  binds a Commit only where the end is in the Commit's causal past (a Commit with the end in its past stands
+                  only where its tree does not carry that leaf under that vouch; one without it is untouched); the
+                  withdrawal is placed at the room's scope, one per room, and a committer names it under `refs.also.cites`;
+                  a Commit that names a Commit with it in its past has it in its own; no `trusted_through` on it. A term's
+                  lapse stays read at the Commit's own `asserted_at`. A vouch counts where it is live for the room at the
+                  Commit's own `asserted_at` and its member is seated at the head. Seats, removals and revocations stay read in the past
                   of the head. Monotone in the held vouches' liveness only as members_at is; inputs only.
     members_at    the leaves at a roster head: the device keys with a live vouch whose member is seated at that head
                   (seat.members_at_row, by person: seat.as_persons), read over the head row's own concluded past and at
@@ -68,7 +73,8 @@ states none)}` and `{kind: "key_package"}`. A Commit is authored, never counted;
     commit_delta  the leaves added and removed from the Commit it extends to the Commit (delta; from None on the first).
     branch_standing  whether the Commit stands: a call key is derived only from a standing branch.
     key_package_spent_by  the standing Commits that cite the KeyPackage (consume-once): spent when not empty. A waiting
-                  Commit does not spend.
+                  Commit does not spend. M12: a KeyPackage row stating `last_resort: True` is never spent: several standing
+                  Commits may cite it.
 
 Planted breaks of the Commit readings (MUT), each must change a case of check_commit.py (the first seven are the TLA
 model's mutations):
@@ -80,10 +86,13 @@ model's mutations):
     names_need_not_stand    a Commit stands on Commits it names that do not
     join_reads_prev_only    a deciding Commit shadows only its prev: the other branch stays a head
     spent_by_held           a KeyPackage is spent by any held Commit that cites it
+    last_resort_spent       a KeyPackage stating `last_resort` is spent like any other (M12)
     wait_unread             none standing and one waiting reads as no head instead of a wait
     wait_blocks_all         one waiting Commit makes the whole head a wait (the first reading of this lane)
     vouch_in_past_only      a Commit's vouches are read only in its causal past (0.6.11)
     withdrawn_vouch_counts  a held withdrawal of a vouch is not read on the Commit path
+    vouch_end_held_whole    a Commit reads the ends of a vouch over the whole held set, not its own past (as 0.6.12 to 0.6.20)
+    vouch_end_unread        a Commit reads no end of a vouch: neither a withdrawal nor a replacement
     other_room_vouch        a vouch for another room counts on the Commit path
 
 M2, a room's MLS group and suite change (CC rulings M4 to M6; the Rust twin is `mls::branch_standing`, `welcome_counts`; always applied there). Inputs only. A roster head
@@ -142,16 +151,18 @@ def _sub(S, row):
     return CK.State(P, {q["id"]: True for q in P})
 
 
-def _withdrawn(S, v):
+def _withdrawn(S, v, only=None):
+    """Whether the vouch v has an admitted withdrawal among S; `only` (a set of ids) limits it to the withdrawals in it."""
     t = WD.row(v["id"], v["signer"], subjects=(v["member"],) if v.get("member") is not None else ())
-    return any(w["kind"] == "leaf_withdraw" and w.get("target") == v["id"]
+    return any(w["kind"] == "leaf_withdraw" and w.get("target") == v["id"] and (only is None or w["id"] in only)
                and WD.admits(WD.row(w["id"], w["signer"]), t, {})[0] == "admitted" for w in S.Cs)
 
 
 def _live(S, room, roster, t, V=None, commit=False):
     """{device: ids of its live vouches} over the concluded state S, for the members `roster` counts as, at `t`. The seat
     side (persons, node seats, the device's keys, its revocation) is read over S; the vouches, their withdrawals and
-    their supersession over V (default S): a Commit's tree reader presents the vouches it holds (`commit`)."""
+    their ends (M11'': the withdrawal, a later vouch of the device) over V (default S): a Commit's tree reader presents the
+    vouches it holds, and reads their ends only where they are in the Commit's past, S (`commit`)."""
     if t is None:
         return {}
     V = S if V is None else V
@@ -161,6 +172,8 @@ def _live(S, room, roster, t, V=None, commit=False):
     vs = [q for q in V.Cs if q["kind"] == "leaf_vouch"
           and (q.get("room") == room or (commit and "other_room_vouch" in MUT))]
     keys, out = {}, {}
+    # M11'': a Commit reads an END of a vouch (its withdrawal, its replacement) only where it is in the Commit's causal past
+    past = None if commit and "vouch_end_held_whole" in MUT else ({q["id"] for q in P} if commit else None)
     for v in vs:
         m, d = v.get("member"), v["signer"]
         if m is None or (m not in persons and "seat_unread" not in MUT) or m in nodes or d in nodes:
@@ -186,10 +199,12 @@ def _live(S, room, roster, t, V=None, commit=False):
                 continue
         if "revocation_unread" not in MUT and ST.key_revoked(P, d, t):
             continue
-        if "withdraw_unread" not in MUT and not (commit and "withdrawn_vouch_counts" in MUT) and _withdrawn(V, v):
+        if "withdraw_unread" not in MUT and not (commit and ("withdrawn_vouch_counts" in MUT or "vouch_end_unread" in MUT)) \
+                and _withdrawn(V, v, past):
             continue
-        if "supersede_unread" not in MUT and any(w["id"] != v["id"] and w["signer"] == d and v["id"] in V.anc[w["id"]]
-                                                 for w in vs):
+        if "supersede_unread" not in MUT and not (commit and "vouch_end_unread" in MUT) \
+                and any(w["id"] != v["id"] and w["signer"] == d and v["id"] in V.anc[w["id"]]
+                        and (past is None or w["id"] in past) for w in vs):
             continue
         out.setdefault(d, set()).add(v["id"])
     return out
@@ -412,6 +427,8 @@ def commit_delta(S, room, commit):
 
 def key_package_spent_by(S, room, commits, package):
     """The sorted standing Commits among `commits` that cite `package`; a Commit not held or waiting does not spend."""
+    if package in S.by and S.by[package].get("last_resort") is True and "last_resort_spent" not in MUT:
+        return []        # M12: a last-resort KeyPackage is never spent
     st = _Stands(S, room)
     out = []
     for i in sorted(commits):

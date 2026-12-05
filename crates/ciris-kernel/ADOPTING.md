@@ -1809,10 +1809,11 @@ yours (see above) and you gather the Commits of a group.
 - **`mls::branch_standing(&c, &law, &spec, &who, &room, &commit) -> Result<bool, Wait<Id>>`**: the Commit STANDS where every
   row it cites (head, prev, further_prev) is held, every Commit it names stands, it states a head and a tree, and its tree
   holds no leaf that is not a leaf at its roster head (`mls::members_for_commit` of the Commit, new in 0.6.12: `members_at`,
-  except that the vouches, their withdrawals and their supersession are the rows HELD in `c`, not only those in the
-  Commit's past; a vouch counts where it is live for the room at the Commit's own `asserted_at`, as `leaf_vouch_live`
-  reads it, and its member is seated at the head; a node key is never a leaf; `members_at` itself is unchanged for the
-  Add row): it realises every removal concluded in
+  except that the vouches are the rows HELD in `c`, not only those in the Commit's past, and (0.6.21, M11'') an END of
+  a vouch, its withdrawal or a later vouch of the same device that replaces it, binds a Commit only where the end is in
+  the Commit's causal past; a vouch counts where it is live for the room at the Commit's own `asserted_at`, as
+  `leaf_vouch_live` reads it, and its member is seated at the head; a node key is never a leaf; `members_at` itself is
+  unchanged for the Add row): it realises every removal concluded in
   its head's past (a seat ended, a resignation, a revoked device, a lapsed or withdrawn vouch). **Derive a call key only
   from a standing branch.** A standing Commit need not be a head. A row that is not a Commit does not stand.
 - **`mls::commit_head(&c, &law, &spec, &who, &room, &commits) -> CommitHead<Id>`**: over the Commit ids you name, the standing
@@ -1826,6 +1827,20 @@ yours (see above) and you gather the Commits of a group.
 - **`mls::commit_delta(&c, &law, &spec, &who, &room, &commit) -> Result<Delta, Wait<Id>>`**: `delta` from the Commit it extends
   (`prev`; none is the empty group) to the Commit; a Commit that does not stand has one too; `Wait` on that Commit's own unheld names. A node holding a key under the
   epoch of the earlier Commit refuses it while `removes` is not empty.
+- **A vouch's end binds only the Commits it is in the past of (0.6.21, M11'', Constitution 2026-12-05).** The vouches are
+  read from the rows held (a Commit does not name vouches), but an END of a vouch, its `withdraws` or a later vouch of the
+  same device that replaces it, counts for a Commit only where that end is in the Commit's causal past. A Commit with the
+  end in its past stands only where its tree does not carry that leaf under that vouch (the removal rule extended to a
+  vouch's end; a device whose leaf is live under another vouch keeps it); a Commit without the end in its past is
+  untouched. A vouch's withdrawal is placed at the room's scope, one per room, and a committer names it under
+  `refs.also.cites`, so it is in the Commit's past; a Commit that names in `prev` a Commit with the withdrawal in its past
+  has it in its own. A vouch's withdrawal carries no `trusted_through`. A term's lapse (`valid_from`/`valid_until` against
+  the Commit's `asserted_at`) is read as before. Since 0.6.12 and before 0.6.21 the ends were read over the held set, so a
+  held withdrawal ended the vouch for every Commit carrying the leaf, past ones included, and the room's chain stopped
+  standing for that reader. `members_at` (the Add row) and `leaf_vouch_live` (the instant) are unchanged.
+- **A last-resort KeyPackage (0.6.21, M12).** An `mls:key_package` row may state `last_resort` (literal true):
+  `CommitRow::key_package_last_resort() -> bool`, default false. Several standing Commits may cite it and
+  `key_package_spent_by` names none: it is never spent. A KeyPackage that states none is consume-once as before.
 - **`mls::key_package_spent_by(&c, &law, &spec, &who, &room, &commits, &package) -> BTreeSet<Id>`** and
   `key_package_spent(..) -> bool`: a KeyPackage is spent by each standing Commit among `commits` that cites it
   (consume-once); a fork whose branches cite one KeyPackage names both. A Commit not held, or waiting on a name (a cited
