@@ -10,7 +10,10 @@ set -u
 root="$(cd "$(dirname "$0")/.." && pwd)"
 work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT
-cp -a "$root/crates/ciris-kernel" "$work/ciris-kernel"
+# the copy keeps the layout the crate reads: its vendored tables at ../../data beside it (tests/policy_spec.rs)
+mkdir -p "$work/crates"
+cp -a "$root/crates/ciris-kernel" "$work/crates/ciris-kernel"
+cp -a "$root/data" "$work/data"
 export CARGO_TARGET_DIR="$work/target"
 # no wall-clock bound in this run (tests/seat.rs's chain test): shards run side by side on a loaded machine, and a
 # plant counts as caught only by a wrong answer
@@ -26,11 +29,11 @@ mine() {  # true when the next plant in the list belongs to this shard
 }
 plant() {  # plant <name> <file> <old> <new>
   mine || return 0
-  local name="$1" f="$work/ciris-kernel/$2"
+  local name="$1" f="$work/crates/ciris-kernel/$2"
   cp "$f" "$f.orig"
   python3 -I -c 'import sys; p,a,b=sys.argv[1:4]; s=open(p).read(); assert a in s, a; open(p,"w").write(s.replace(a,b,1))' "$f" "$3" "$4" || { echo "plant $name: text not found"; exit 1; }
   total=$((total + 1))
-  if (cd "$work/ciris-kernel" && cargo test --offline --release -q > "$work/log" 2>&1); then
+  if (cd "$work/crates/ciris-kernel" && cargo test --offline --release -q > "$work/log" 2>&1); then
     echo "NOT CAUGHT  $name"
   else
     caught=$((caught + 1)); echo "caught      $name"
@@ -39,18 +42,18 @@ plant() {  # plant <name> <file> <old> <new>
 }
 plant_run() {  # plant_run <name> <file> <old> <new>: the conformance step must fail on the copy
   mine || return 0
-  local name="$1" f="$work/ciris-kernel/$2"
+  local name="$1" f="$work/crates/ciris-kernel/$2"
   cp "$f" "$f.orig"
   python3 -I -c 'import sys; p,a,b=sys.argv[1:4]; s=open(p).read(); assert a in s, a; open(p,"w").write(s.replace(a,b,1))' "$f" "$3" "$4" || { echo "plant $name: text not found"; exit 1; }
   total=$((total + 1))
-  if KERNEL_CRATE_DIR="$work/ciris-kernel" bash "$root/tools/kernel_conformance.sh" > "$work/log" 2>&1; then
+  if KERNEL_CRATE_DIR="$work/crates/ciris-kernel" bash "$root/tools/kernel_conformance.sh" > "$work/log" 2>&1; then
     echo "NOT CAUGHT  $name"
   else
     caught=$((caught + 1)); echo "caught      $name"
   fi
   mv "$f.orig" "$f"
 }
-(cd "$work/ciris-kernel" && cargo test --offline --release -q > "$work/log" 2>&1) || { echo "the unbroken copy fails"; exit 1; }
+(cd "$work/crates/ciris-kernel" && cargo test --offline --release -q > "$work/log" 2>&1) || { echo "the unbroken copy fails"; exit 1; }
 plant "a removal voids rows in its own past"          src/derived.rs '|| c.g.in_past(i, x))' ')'
 plant "two cuts saying the same thing contest"         src/cut.rs 'if as_cut && self.spec.says(xr) == self.spec.says(rr) {' 'if false {'
 plant "a counted offer's proposer ends it alone"      src/seat.rs '&& o.conf() != Some(Conf::Group) && !eq(o)))' '&& !eq(o)))'
