@@ -161,20 +161,21 @@ states it (`fork_stands_on_row_count`).
 
 ## Move 6. Forgetting can be certified
 
-**Claim.** A node may cache, checkpoint and purge so that every answer under every later set equals the answer it
-would give had it kept everything, and dropping the rows of an act not yet settled is shown unsafe by a witness
-pair.
+**Claim.** A node may cache, checkpoint and purge so that the answer for an act and its count under every later
+set equals the answer it would give had it kept everything, and dropping the rows of an act not yet settled is
+shown unsafe by a witness pair. That purge preserves every answer of the kernel is a model run, not a proof.
 
-**Status.** PROVED for a sufficient set ([`Settled.lean`](proofs/Settled.lean)): `closed_iff_no_witness_pair`,
+**Status.** PROVED for one act and its count, with the members and the count as parameters
+([`Settled.lean`](proofs/Settled.lean)): `closed_iff_no_witness_pair`,
 `full_view_closed`, `pruned_view_closed`, `pruned_view_answers`, `concl_ext_local`, `checkpoint_resume`,
 `checkpoint_conclusions`; the unsafe case, `count_view_not_closed`, `Rows2.unsettled_drop_has_witness_pair`.
 PROVED for repeated purges, by composition ([`Repurge.lean`](proofs/Repurge.lean)): `closedBy_comp`,
 `any_schedule` (the same purge again under any schedule of arrivals equals one purge of the full store),
 `two_purges_closedBy`, `two_purges_read`, `two_purges_commute` (two acts, one purge after the other, in either order,
 when each act's answer reads no row the other's purge drops); the condition is needed, `shared_drop_misreads` (a
-receipt two acts share). RUN: `check_purge.py` prints `broad reading: 240 replays over 11 histories; 14 rows kept whole, 43 reduced to a
-stub` and `narrow reading: 240 replays over 11 histories; 18 rows kept whole, 39 reduced to a stub`, every answer
-equal to keeping everything, no duty breached, nine plants caught. OPEN: the least set that suffices; three or
+receipt two acts share). RUN over hand-built histories, every answer: `check_purge.py` prints `broad reading: 240 replays over 11 histories; 14 rows kept whole, 45 reduced to a
+stub at the first checkpoint` and `narrow reading: 240 replays over 11 histories; 18 rows kept whole, 41 reduced to
+a stub at the first checkpoint`, every answer equal to keeping everything, no duty breached, ten plants caught. OPEN: the least set that suffices; three or
 more acts (one more composition each, not mechanized); whether the rule tables' `blocked` answers meet the
 separation condition (a receipt row naming two acts breaks it); stubs as the store; own end, key end and
 `revoked_after` over stubs.
