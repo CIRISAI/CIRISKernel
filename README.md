@@ -202,9 +202,12 @@ curl -sSfL https://github.com/leanprover/elan/releases/latest/download/elan-x86_
 ./elan-init -y --default-toolchain leanprover/lean4:v4.14.0
 ```
 
-Then, from the repository root, `./check.sh`. It compiles the thirty-three proof files, runs ten model checks
-one after another and counts the divergence list, one line per step. It prints
-`proofs: 33 files, 754 theorems reported, 5022 declarations audited, plant caught, rc=0`, in about two minutes. Some checks use three worker processes.
+Then, from the repository root, `./check.sh`. It runs fifty-six steps one after another and prints one line per
+step: the proof build, forty-seven model checks, four checks of the data and tools (the pinned family table, the
+divergence list, the fixtures, the plants' targets), three crate steps and one TLA+ step. The proof step compiles
+the thirty-three proof files and prints
+`proofs: 33 files, 753 theorems reported, 5020 declarations audited, plant caught, rc=0` in about half a minute.
+Some checks use three worker processes.
 Nineteen files are carried from the parent's `formal/causal_order`. Sixteen are byte for byte the parent's at
 `v1.0-rc23-pre15`, `Reader.lean` among them with the sibling of the acknowledged head read as CC 2.7.8 reads it.
 `KeyEnd.lean` and `TwoMechanisms.lean` are the parent's at `v1.0-rc19`. `Settled.lean` is the parent's with one
@@ -218,10 +221,13 @@ a statement is Valid only when its key is a key of its issuer (CC 2.6.1.7), and 
 agent derives is shown only to those who may see every piece of it (CC 1.13.3.4), and `Held.lean` that the crate's
 held view, admitting a row by its dirty cone or resuming a checkpoint, answers as the full fold.
 
-Four steps build and test the Rust crate [`crates/ciris-kernel`](crates/ciris-kernel/README.md), the kernel as
-pure functions with no dependencies, against the Python models' own cases; they need cargo. The last step
-model-checks the eight TLA+ specs of [`models/tla/`](models/tla) with TLC, each with a planted break it must
-catch, and needs Java. The run ends `all 28 steps passed`.
+Three steps build and test the Rust crate [`crates/ciris-kernel`](crates/ciris-kernel/README.md), the kernel as
+pure functions with no dependencies, against the Python models' own cases; they need cargo. The first builds it
+for the host, `no_std` and wasm targets; the second runs its conformance runs; the third plants 1272 breaks,
+one at a time, in a copy of the crate, and each must be caught. Each plant is a release rebuild and the full test
+suite, so the plants step takes many hours on one machine. `PLANTS_SHARD=k/n` runs every n-th plant from the k-th,
+so n runs with k = 1 to n run every plant once. The last step model-checks the nine TLA+ specs of
+[`models/tla/`](models/tla) with TLC, each with a planted break it must catch, and needs Java.
 
 ## Lineage
 
