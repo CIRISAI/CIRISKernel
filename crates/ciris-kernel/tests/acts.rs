@@ -309,3 +309,58 @@ fn no_table_binds_nothing() {
     let law = SeatLaw::default();
     assert_eq!(policy_for(&law, Act::Admit, ScopeClass::Member, CommunityKind::Community), None);
 }
+
+/// The halt's confirmation names a halt on its own object. An `accord:lifecycle:confirmed` row counts as
+/// `halt_confirm`, and concludes, only when the one row it cites is a halt seat row (`accord:invoke:constitutional:*`)
+/// over the same accord. Citing a row of another kind (here the accord's own seat offer), or a halt over another
+/// object, it is no act and concludes nothing, whoever signs it. Each case is beside the fixture's confirmation by
+/// two of three holders, which confirms.
+#[test]
+fn a_confirmation_names_a_halt_on_its_own_object() {
+    use ciris_kernel::layers::{conclude, kept};
+    use ciris_kernel::seat::seat_rule;
+    use common::{parse, DictCut};
+    let law = law_of(fixture("seat.json").at("law"));
+    let accord = r#"[-16, "11e387a44fc20668d913038925287bee84ecb229ed2af59ed61f914a87cf1092"]"#;
+    let other = r#"[-16, "22e387a44fc20668d913038925287bee84ecb229ed2af59ed61f914a87cf1092"]"#;
+    // the other object is a group with no rows here
+    let refs: BTreeMap<String, String> = [
+        ("-16|11e387a44fc20668d913038925287bee84ecb229ed2af59ed61f914a87cf1092".to_string(), "g".to_string()),
+        ("-16|22e387a44fc20668d913038925287bee84ecb229ed2af59ed61f914a87cf1092".to_string(), "o".to_string()),
+    ]
+    .into();
+    // (name, the row the confirmation cites, whether it is halt_confirm and concludes)
+    let cases = [
+        ("citing the halt on its own accord, it confirms", "h", true),
+        ("citing the accord's seat offer, no halt, it does not confirm", "g", false),
+        ("citing a halt over another object, it does not confirm", "x", false),
+    ];
+    let mut bad = 0;
+    for (name, cite, want) in cases {
+        let text = format!(
+            r#"[
+  {{"conf": "self", "cosigners": ["h2", "h3"], "family": "offer", "id": "g", "kind": "offer", "names": [],
+    "obj": {accord}, "on": [["seat", "h1", "holder", "g"], ["seat", "h2", "holder", "g"], ["seat", "h3", "holder", "g"]],
+    "scope": "holder", "signer": "h1", "to": ["h1", "h2", "h3"]}},
+  {{"family": "accord:invoke:constitutional:x1", "head": ["g"], "id": "h", "kind": "accord:invoke:constitutional:x1",
+    "names": ["g"], "obj": {accord}, "signer": "h1"}},
+  {{"family": "accord:invoke:constitutional:x1", "head": ["g"], "id": "x", "kind": "accord:invoke:constitutional:x1",
+    "names": ["g"], "obj": {other}, "signer": "h1"}},
+  {{"cites": ["{cite}"], "cosigners": ["h2"], "family": "accord:lifecycle:confirmed", "head": ["g"], "id": "c",
+    "kind": "accord:lifecycle:confirmed", "names": ["g", "h", "x"], "obj": {accord}, "signer": "h1"}}
+]"#
+        );
+        let rows = rows_with_refs(parse(&text).arr(), &refs);
+        let by: BTreeMap<&String, &common::TRow> = rows.iter().map(|r| (&r.id, r)).collect();
+        let get = |i: &String| by.get(i).copied();
+        let c = rows.iter().find(|r| r.id == "c").expect("the confirmation");
+        let is_act = act_of(&law, &get, c).is_some_and(|(a, _, _)| a == Act::HaltConfirm);
+        let cc = conclude(kept(&rows, |_| true), |p| seat_rule(p, &law, &DictCut, &|_| true), None);
+        let i = cc.g.rows().iter().position(|r| r.id == "c").expect("the confirmation");
+        if is_act != want || cc.concluded(i) != want {
+            bad += 1;
+            eprintln!("{name}: halt_confirm {is_act}, concluded {}, want {want}", cc.concluded(i));
+        }
+    }
+    assert_eq!(bad, 0);
+}
