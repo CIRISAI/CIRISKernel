@@ -17,6 +17,7 @@ The rule (final; quoted where the model leans on the words):
   nothing and records the reason token `session_renewal_mismatch`. The renewed row must itself have concluded. A
   row with held_since and no supersedes, or supersedes and no held_since, concludes nothing, `session_renewal_mismatch`
   ("A row that carries `supersedes` without `held_since`, or `held_since` without `supersedes`, concludes nothing").
+  "So does a row that supersedes a row which concluded nothing."
   "A reader drops only a claim row that concluded." "A stub is never dropped." 
   F1: "A superseded row stays live until its successor's `claimed_at`, never before." Row r is live at t iff
   claimed_at <= t < valid_until and no concluded renewal s of r (keeping a place) has s.claimed_at <= t.
@@ -86,6 +87,8 @@ class Reader:
         if hs is None and sup is None: return "fresh", r["claimed_at"]
         if hs is None or sup is None: return MISMATCH                  # half a renewal (CC 3.1.3.1)
         p = self.held.get(sup) or self.stubs.get(sup)
+        if p is not None and sup not in self.concluded and (sup in self.reasons or not bound_ok(p)):
+            return MISMATCH                     # it supersedes a row which concluded nothing (CC 3.1.3.1)
         if p is None or sup not in self.concluded: return None          # absent or unconcluded: waits
         a = "same_signer_unread" in MUT or r["signer"] == p["signer"]
         b = "gap_unread" in MUT or r["claimed_at"] < p["valid_until"]
