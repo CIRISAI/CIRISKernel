@@ -266,6 +266,35 @@ def kind_of(by, obj, is_key=False):
     return k
 
 
+# RECALL_UNION (experiment): a counted unseat of a duty seat whose row states no `counted` ends the seat where its voices
+# meet EITHER the duty holders' withdrawal count (CC 4.5.4) or the members' recall count (CC 4.5.13), each over the row's
+# own head. None: today's reading (absent `counted` is the members'). "by_count": its line is the duty holders' where the
+# withdrawal count is met, else the members' where the recall count is. "both_lines": it is on both lines.
+RECALL_UNION = os.environ.get("RECALL_UNION") or None
+
+
+def union_row(r, by):
+    """r is a counted unseat of a duty seat that states no `counted` (RECALL_UNION on), read as either count."""
+    if RECALL_UNION is None or "counted" in r or r["kind"] != "unseat" or r.get("conf") != "group": return False
+    if MUT & {"body_free", "recall_by_policy"}: return False
+    obj, sc = r.get("obj"), r.get("scope")
+    return sc is not None and kind_of(by, obj) == "community" and is_duty(sc, declared(by, obj)) \
+        and sc not in ROSTER_SEATS and sc != "license" and not (sc == "detect" or sc.startswith("detect:")) \
+        and sc not in ("record", "founder", "member")
+
+
+def union_bodies(S, r):
+    """The bodies (`counted` values) a row sits on for the readers of its line: its own, or under RECALL_UNION the
+    duty holders' and/or the members' as the mode says (by_count reads the count over the row's own past)."""
+    if "counted" in r or not union_row(r, S.by): return (r.get("counted", "member"),)
+    if RECALL_UNION == "both_lines": return ("duty", "member")
+    P = [q for q in S.Cs if q["id"] in S.anc.get(r["id"], ())]
+    past = lambda a, b: a in S.anc.get(b, ())
+    by = {q["id"]: q for q in P}
+    if count_met(dict(r, counted="duty", policy="duty_withdraw"), P, past): return ("duty",)
+    return ("member",)
+
+
 def act_of(r, by, is_key=False):
     """The act a counted row is, decided from its kind, its scope and its object, never from the policy it states:
     (act, scope class, kind) as the acts table writes them, or None (not a counted act, or an object with no kind).
@@ -769,7 +798,8 @@ def deciding_growth(S, q, o, void=frozenset()):
     g = concurrent_growth(S, q, o, void)
     if "growth_any_body" in MUT: return g
     by = S.by
-    body = q.get("counted", "member")
+    bodies = union_bodies(S, q)
+    body = bodies[0]
     cls = lambda sc: "duty" if _duty_scope(S, o, sc) else sc
     def offer_of(c):
         return by.get(c.get("of")) if c["kind"] == "accept" else c
@@ -777,7 +807,7 @@ def deciding_growth(S, q, o, void=frozenset()):
         if x is None or x.get("scope") == "record": return False      # (an end is no growth: growth_of)
         if body == OFFICER: return role_of(x) == OFFICER or x.get("scope") == OFFICER
         if body == "founder": return role_of(x) == "founder" or x.get("scope") == "founder"
-        return cls(x.get("scope")) == cls(body)
+        return any(cls(x.get("scope")) == cls(b) for b in bodies)
     own = lambda x: signers(x) - frozenset(x.get("to", ()))           # its deciding voices: not the seated keys' own yes
     # one batch: the same deciding voices' duty conferrals (causally one row at that head, which those voices could
     # write anyway; the lead's ruling on r97 B4/B5); one at a later head is no batch with one behind it: the row from
@@ -1379,6 +1409,9 @@ def in_force(r, by):
         a = act_of(r, by, is_key)
         if a is None:
             return REFUSED if kind_of(by, r.get("obj"), is_key) is not None else dict(policy=stated, need=need, weights=weights)
+        if union_row(r, by) and a[0] == "recall" and stated in (None, "duty_withdraw", "moderator_recall"):
+            return dict(policy="moderator_recall", all=[dict(policy="duty_withdraw", need=None, weights=None, counted="duty"),
+                        dict(policy="moderator_recall", need=need, weights=weights, counted="member")], any=True)
         rule = policy_for(*a)
         if rule is None: return REFUSED
         pols, choice = rule
@@ -4198,11 +4231,11 @@ def t_void(S, P, obj, acts, past, info, q, forked=frozenset()):
         """k's voice on a relies on a seat it held at the fork point, or one seated by a change that is neither on q's
         side nor self-forked."""
         if "t_counts_sided_seat" in MUT: return True
-        sc = "duty" if a.get("counted") == "duty" else "member"
-        if k in held_fp(sc): return True
+        scs = ["duty" if b == "duty" else "member" for b in union_bodies(S, a)]
+        if any(k in held_fp(sc) for sc in scs): return True
         if "t_strict_standing" in MUT: return False
         dec = declared(S.by, obj)
-        fits = (lambda x: x is not None and is_duty(x, dec)) if sc == "duty" else (lambda x: x == "member")
+        fits = lambda x: x is not None and any(is_duty(x, dec) if c == "duty" else x == "member" for c in scs)
         return any(o.get("kind") == "offer" and fits(o.get("scope")) and k in _tuple(o.get("to"))
                    and o["id"] != qid and not past(qid, o["id"]) and o["id"] not in forked and past(o["id"], a["id"])
                    for o in P)

@@ -245,7 +245,7 @@ def rests_on(S, q, o):
     body = ST.OFFICER if ST.kind_of(S.by, o) == "affiliation" else "duty"
     if q["kind"] in ("offer", "unseat"):
         if q.get("conf") == "group":
-            return {scope_class(S, o, q.get("counted", "member"))}
+            return {scope_class(S, o, b) for b in ST.union_bodies(S, q)}
         if q.get("conf") == "seat":
             up = S.by.get(q.get("under"))
             return {scope_class(S, o, up.get("scope"))} if up else set()
