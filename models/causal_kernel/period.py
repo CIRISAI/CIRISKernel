@@ -39,10 +39,11 @@ def binding_owner(sub, bindings, replaced, ended, pa):
     return b["author"], b["id"] in pa
 
 
-def ranking_nodes(rows, facts, pid, period_start=None):
+def ranking_nodes(rows, facts, pid, period_start=None, pa=None):
     """Nodes that rank under the period fixed by row pid, read from a reader's rows. facts: kid -> plain eligibility facts."""
     byid = index(rows)
-    pa = C.past(byid, pid)
+    if pa is None:
+        pa = C.past(byid, pid)
     bnd = {}
     for r in rows:
         if r["fam"] == "ownership:binding":
@@ -62,6 +63,19 @@ def ranking_nodes(rows, facts, pid, period_start=None):
             out.append(C.node(kid, owner, **{k: v for k, v in f.items() if k in
                               ("occurrence_live", "transport_destination", "opted_out", "device_class", "holds_serve_seat")}))
     return sorted(out, key=lambda n: n["kid"])
+
+
+def standing_nodes(rows, facts, commit_ids):
+    """alpha: standing read from the UNION of the causal pasts of the seats' commitments (the commitments included)."""
+    byid = index(rows)
+    pasts = [C.past(byid, c) | {c} for c in commit_ids]
+    pa = set.intersection(*pasts) if "anchor_common_past" in MUT else set.union(*pasts)
+    return ranking_nodes(rows, facts, None, pa=pa)
+
+
+def commit_cites(seat_nodes, known):
+    """What a commitment cites: everything its seat knows (mainline); plant: only the seat's own nodes."""
+    return list(seat_nodes) if "commitment_cites_own_only" in MUT else list(known)
 
 
 def value_in_force(rows):
@@ -122,9 +136,13 @@ def alpha_new(seats, held):
     return hashlib.sha256(b"".join(held[k] for k in sorted(seats))).digest()
 
 
-def alpha_value(seats, commits, held, stay, eq="void"):
+def alpha_value(seats, commits, held, stay, eq=None):
     """The value in force: the digest of all openings in kid order where every seat's opening is held and matches its
     commitment; otherwise the last value stays. eq: how a seat that committed twice is read."""
+    if eq is None:
+        eq = "either" if "equivocation_accepted" in MUT else "void"      # equivocation voids: two commitments = none
+    if "value_over_held" in MUT:                                           # plant: a digest over whatever openings are held
+        return alpha_new(sorted(held), held) if held else stay
     for k in seats:
         cs = [d for kk, d in commits if kk == k]
         if (eq == "void" and len(cs) != 1) or not cs:
@@ -186,3 +204,57 @@ def introducing_rows(sub, rows):
 def key_salt(sub, rows):
     m = introducing_rows(sub, rows)
     return m[0] if len(m) == 1 else None
+
+
+# ---- the hold: a seat withholds its openings across periods; the seat set is read by rule A or B ---------------------------
+def hold_sim(rule, p0, tw, P=10, nseats=5, read_at=None):
+    """Periods 1..P. Commitments for period p at time p-0.9, openings at p+0.1, read at p+0.5 (or read_at). Seat s0 withholds every
+    opening from period p0 on. Its withdrawal (a counted duty withdrawal) lands at time tw, cited by every later row. Rule A: the
+    seat set is read from the UNION of the pasts of the period's commitments. Rule B: from the reader's own rows.
+    Returns [(p, stands)]."""
+    seats = ["s%d" % i for i in range(nseats)]
+    h = seats[0]
+    ids, log = [], []
+    def add(t, fam, **kw):
+        r = C.row("%s%d" % (fam, len(log)), fam, deps=list(ids), claimed_at=t, **kw)
+        log.append((t, r)); ids.append(r["id"]); return r
+    ops = {}
+    timeline = []
+    for p in range(1, P + 1):
+        timeline.append((p - 0.9, "commit", p)); timeline.append((p + 0.1, "open", p))
+    timeline.append((tw, "wd", 0))
+    timeline.sort()
+    for t, kind, p in timeline:
+        if kind == "wd":
+            add(t, "withdraw", target="seat" + h, sub=h); continue
+        byid = {r["id"]: r for _, r in log}
+        for s in seats:
+            gone = any(r["fam"] == "withdraw" and r["sub"] == s for r in byid.values())
+            if gone: continue
+            if kind == "commit":
+                o = ("%s-%d" % (s, p)).encode()
+                ops[(s, p)] = o
+                add(t, "commit", sub=s, value=commit_of(s, o), prev=str(p))
+            elif not (s == h and p >= p0):
+                add(t, "open", sub=s, value=ops[(s, p)], prev=str(p))
+    stay, out = b"v0", []
+    for p in range(1, P + 1):
+        rt = (p + 0.5) if read_at is None else read_at
+        rows = [r for t, r in log if t <= rt]
+        byid = index(rows)
+        cm = [r for r in rows if r["fam"] == "commit" and r["prev"] == str(p)]
+        ops_held = {r["sub"]: r["value"] for r in rows if r["fam"] == "open" and r["prev"] == str(p)}
+        wds = {r["sub"] for r in rows if r["fam"] == "withdraw"}
+        if rule == "A":
+            pa = set()
+            for c in cm: pa |= C.past(byid, c["id"]) | {c["id"]}
+            gone = {r["sub"] for r in rows if r["fam"] == "withdraw" and r["id"] in pa}
+        else:
+            gone = wds
+        need = [s for s in seats if s not in gone]
+        ok = all(any(c["sub"] == s for c in cm) for s in need) and all(
+            s in ops_held and any(c["sub"] == s and c["value"] == commit_of(s, ops_held[s]) for c in cm) for s in need)
+        if ok:
+            stay = alpha_new(need, ops_held)
+        out.append((p, ok, stay))
+    return out

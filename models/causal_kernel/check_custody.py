@@ -47,7 +47,8 @@ def check_keys(out):
     def want(label, got, exp):
         if got != exp: out.append(("keys", "%s: %s != %s" % (label, sorted(got), sorted(exp))))
     want("ordinary row", C.keys_of(R("a", "msg")), {("row", "a")})
-    want("replacing row", C.keys_of(R("b", "msg", target="a")), {("row", "b"), ("row", "a")})
+    want("replacing row", C.keys_of(R("b", "replace", target="a")), {("row", "b"), ("row", "a")})
+    want("a non-composer naming a row is not placed at its places", C.keys_of(R("x", "msg", target="a")), {("row", "x")})
     want("withdraw", C.keys_of(R("w", "withdraw", target="a")), {("row", "w"), ("row", "a")})
     want("withdraw of a key row", C.keys_of(R("w", "recant", target="x", target_fam="key:record", sub="K")),
          {("row", "w"), ("row", "x"), ("key", "K")})
@@ -102,7 +103,7 @@ def check_order(out):
 
 def check_order_free(out):
     rng = random.Random(1)
-    rows = [R("a", "msg"), R("b", "msg", target="a"), R("w", "withdraw", target="b"),
+    rows = [R("a", "msg"), R("b", "replace", target="a"), R("w", "withdraw", target="b"),
             R("x", "key:record", sub="K"), R("y", "ownership:binding", sub="K", author="O"),
             R("z", "identity:occurrence", sub="K", identity="I")]
     ref = C.Store(NODES, TARGET, rows).held
@@ -224,6 +225,11 @@ def check_fetch_default(out):
     # consequence: W is kept back only where every answering place withholds
     if "W" in st.fetch(("row", "R"), withhold=set(cs)): out.append(("fetch", "all places withhold yet W returned"))
     if st.PLACES != 10: out.append(("fetch", "ten places"))
+    # the ask is for the three composers carrying refs.target, not every row naming R
+    Rm = R("M", "msg", target="R")      # a row that names R but is no composer
+    st2 = C.Store(NODES, TARGET, [Rr, W, R("S", "replace", target="R"), R("Q", "recant", target="R"), Rm])
+    if set(st2.fetch_naming("R")) != {"W", "S", "Q"}: out.append(("fetch", "naming set %s" % sorted(st2.fetch_naming("R"))))
+    if "M" in st2.fetch(("row", "R")): out.append(("fetch", "a non-composer is asked for"))
 
 
 # ---- anchor (i) on the binding, the world of the period row ------------------------------------------------------
@@ -377,9 +383,16 @@ def alpha_report(out):
     # equivocation: a seat commits two openings. void rule: two values; "either" rule: three (a kill if adopted)
     alt = b"\x99" * 8
     eqc = commits + [("s2", PR.commit_of("s2", alt))]
-    r_void = {PR.alpha_value(seats, eqc, h, stay, "void") for h in (op, dict(op, s2=alt), {k: v for k, v in op.items() if k != "s2"})}
+    r_void = {PR.alpha_value(seats, eqc, h, stay) for h in (op, dict(op, s2=alt), {k: v for k, v in op.items() if k != "s2"})}
     r_either = {PR.alpha_value(seats, eqc, h, stay, "either") for h in (op, dict(op, s2=alt), {k: v for k, v in op.items() if k != "s2"})}
-    if len(r_void) > 2: out.append(("alpha", "void rule reaches %d" % len(r_void)))
+    if len(r_void) > 1: out.append(("alpha", "equivocation does not void: %d values" % len(r_void)))
+    for m in (1, 2, 3, 4):       # collusion: m seats, every open/withhold pattern: exactly two values
+        reach = set()
+        for cs in itertools.combinations(seats, m):
+            for k in range(m + 1):
+                for wh in itertools.combinations(cs, k):
+                    reach.add(PR.alpha_value(seats, commits, {x: v for x, v in op.items() if x not in wh}, stay))
+        if reach != {new, stay}: out.append(("alpha", "%d colluding seats reach %d values" % (m, len(reach))))
     if len(r_either) != 3: out.append(("alpha", "either rule: %d" % len(r_either)))
     # standing set is read from the commitments' past: the same in every causally closed view of openings and late rows
     rows = [R("b" + k, "ownership:binding", sub=k, author="o" + k, claimed_at=1) for k in seats]
@@ -408,8 +421,94 @@ def alpha_report(out):
         honest_open += cn
         last += max(cn, cs)                 # opens last: sees every other opening, so knows the new value exactly
         first += cn if pm >= cs else cs     # opens before the others: knows only the stay value and the prior mean
-    return dict(last_gain=(last - honest_open) / T, first_gain=(first - honest_open) / T, honest=honest_open / T,
+    A_hold = alpha_hold(out)
+    return dict(hold=A_hold, union=alpha_union(out), last_gain=(last - honest_open) / T, first_gain=(first - honest_open) / T, honest=honest_open / T,
                 reach_void=len(r_void), reach_either=len(r_either))
+
+
+def alpha_hold(out):
+    """The hold across periods: duration (periods) as a function of when the withdrawal lands, rules A and B."""
+    p0, P, table = 3, 10, {}
+    for tw in (1.5, 2.5, 3.5, 4.5, 5.5, 6.5, 7.5, 8.5, 20.0):
+        row = {}
+        for rule in ("A", "B"):
+            sim = PR.hold_sim(rule, p0, tw, P)
+            allheld = [p for p, ok, _ in sim if not ok]
+            exp = [p for p in range(1, P + 1) if ((tw > p - 0.9 and (p >= p0 or tw < p + 0.1)) if rule == "A" else (tw > p + 0.5 and p >= p0))]
+            if allheld != exp: out.append(("hold", "rule %s tw %s held %s expected %s" % (rule, tw, allheld, exp)))
+            row[rule] = len([p for p in allheld if p >= p0])
+            row[rule + "_pre"] = len([p for p in allheld if p < p0])    # held although the seat withheld nothing: it withdrew between its commitment and its opening
+        table[tw] = row
+    # ends exactly when the withdrawal is in the reader's past: fix period p, move the reader's time
+    p, tw = 5, 5.2
+    for rule in ("A", "B"):
+        flips = []
+        for r in (4.0, 5.0, 5.15, 5.25, 5.5, 6.5, 9.5):
+            ok = [o for q, o, _ in PR.hold_sim(rule, 3, tw, 8, read_at=r) if q == p][0]
+            flips.append((r, ok))
+        if rule == "B" and any(ok != (tw <= r) for r, ok in flips): out.append(("hold", "B does not end at the reader's past: %s" % flips))
+        if rule == "A" and any(ok for r, ok in flips): out.append(("hold", "A ends for a reader holding the withdrawal %s" % flips))
+    # what rule B costs: readers with and without the withdrawal read different values of one period, and a seat that opened
+    # reaches a third value (new without its own opening)
+    return table
+
+
+def alpha_union(out):
+    """Standing from the UNION of the pasts of the commitments, and what the seats can do with it."""
+    seats = ["H0", "H1", "H2", "H3", "H4"]
+    hon = ["H%d" % i for i in range(8)]
+    rows = [R("b" + k, "ownership:binding", sub=k, author="o" + k) for k in hon]
+    facts = {k: dict(FACT) for k in hon}
+    known = ["b" + k for k in hon]
+
+    def build(cites_own_only_seat=None, adds=()):
+        cm = []
+        for s in seats:
+            own = ["b" + s]
+            deps = PR.commit_cites(own, known)
+            if s == cites_own_only_seat: deps = own
+            if s == "H1": deps = deps + [r["id"] for r in adds]
+            cm.append(R("c" + s, "msg", deps=deps))
+        late = [R("bL", "ownership:binding", sub="L", author="oL", deps=[])]
+        facts["L"] = dict(FACT)
+        return rows + list(adds) + cm + late, [c["id"] for c in cm]
+
+    for k in ("H5",):
+        pass
+    full, cids = build()
+    st_full = {n["kid"] for n in PR.standing_nodes(full, facts, cids)}
+    if st_full != set(hon): out.append(("union", "standing %s" % sorted(st_full)))
+    one, cids1 = build(cites_own_only_seat="H4")
+    st_one = {n["kid"] for n in PR.standing_nodes(one, facts, cids1)}
+    if st_one != st_full: out.append(("union", "one seat citing its own only changed standing: %s" % sorted(st_one ^ st_full)))
+    # a seat adds its own late nodes at commitment time: under union they stand
+    sy = [R("bY%d" % i, "ownership:binding", sub="Y%d" % i, author="oY%d" % i) for i in range(12)]
+    for r in sy: facts[r["sub"]] = dict(FACT)
+    pick = sy[:3]
+    wadd, cadd = build(adds=pick)
+    st_add = {n["kid"] for n in PR.standing_nodes(wadd, facts, cadd)}
+    if not {r["sub"] for r in pick} <= st_add: out.append(("union", "added nodes do not stand"))
+    if "L" in st_add: out.append(("union", "a node after the commitments stands"))
+    # the gain: choose 3 of 12 candidate nodes at commitment time (value unknown) vs at random
+    rng = random.Random(3)
+    base_nodes = [C.node(k, "o" + k) for k in hon]
+    cands = [C.node("Y%d" % i, "oY%d" % i) for i in range(12)]
+    own = {"oH0"} | {n["owner"] for n in cands}
+    keys = KEYS[:40]
+    guess = b"guess"
+    dil = sel = rnd = 0.0
+    T = 300
+    for t in range(T):
+        v = b"val%d" % rng.randrange(10**9)
+        score = lambda chosen, vv: PR.own_count(vv, keys, base_nodes + chosen, own, TARGET)
+        by_guess = sorted(cands, key=lambda n: -score([n], guess))[:3]
+        by_value = sorted(cands, key=lambda n: -score([n], v))[:3]          # a value known: not available at commitment time
+        use = by_value if "seat_adds_at_commitment" in C.MUT else by_guess
+        rand = rng.sample(cands, 3)
+        sel += score(use, v); rnd += score(rand, v); dil += score([], v)
+    gain_sel, gain_dil = (sel - rnd) / T, (rnd - dil) / T
+    if abs(gain_sel) > 0.6: out.append(("union", "choosing added nodes gains %.2f over random" % gain_sel))
+    return dict(selection_gain=gain_sel, sybil_dilution_gain=gain_dil, baseline=dil / T)
 
 
 def index_rows(rows):
@@ -518,7 +617,8 @@ def check(plant=None):
 
 PLANTS = ("chain_root", "target_unread", "family_in_key", "occurrence_no_identity", "binding_no_owner", "two_per_owner",
           "tie_higher_kid", "stop_at_first", "anchor_claimed", "rebound_after_period", "ended_after_still_ranks", "genesis_set",
-          "signer_picks_period_row")
+          "signer_picks_period_row", "equivocation_accepted", "value_over_held", "anchor_common_past", "commitment_cites_own_only",
+          "seat_adds_at_commitment")
 
 
 def main():
@@ -553,6 +653,12 @@ def main():
           "keys: honest open %.2f, last opener %.2f (+%.2f), first opener %.2f (+%.2f). A silent seat freezes the value."
           % ("KILLED" if ao else "SURVIVES", A["reach_void"], A["reach_either"], A["honest"], A["honest"] + A["last_gain"], A["last_gain"],
              A["honest"] + A["first_gain"], A["first_gain"]))
+    print("  HOLD (seat s0 withholds every opening from period 3; periods held as a function of when its withdrawal lands; rule A reads the "
+          "seat set from the commitments' past, rule B from the reader's rows): %s"
+          % "; ".join("tw=%s A=%d(+%d) B=%d" % (tw, r["A"], r["A_pre"], r["B"]) for tw, r in sorted(A["hold"].items())))
+    print("  UNION anchor: choosing the added nodes at commitment time gains %+.2f own places over random (baseline with no added nodes %.2f, "
+          "added at random %+.2f over baseline: the cost of extra owners, not of knowledge)"
+          % (A["union"]["selection_gain"], A["union"]["baseline"], A["union"]["sybil_dilution_gain"]))
     print("  BETA %s: circle broken by fetching R from anyone (id checks bytes; liar rejected %s; %d fetches; places match the full reader %s); "
           "rank-order walk steps by minted nodes %s, readers capped at 10 disagree on keys %s, past-walk cost %d rows regardless; key plane: "
           "introducing rows one in a chain (%d), %d when concurrent, and a reader holding only the key has no salt; grinding tries to take "

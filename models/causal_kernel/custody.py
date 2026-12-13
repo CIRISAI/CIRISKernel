@@ -8,7 +8,7 @@ Custody keys of a row, a function of that row ALONE (ruling a). A custody key is
 distinct domains; its bytes are
     key  : sha256("ciris-custody/v1/key" || thumbprint[32])      (label is 20 ASCII bytes, no terminator)
     row  : sha256(row id)                                         (the 32-byte digest of the row id)
-    - an ordinary row, or a replacing row: its own row id, and the row id it names under refs.target;
+    - an ordinary row: its own row id; a replacing row: its own id and the row id it names under refs.target;
     - key:record, key:revocation: ("key", sub);
     - ownership:binding: ("key", sub) and ("key", author)          (the key bound, and its owner);
       (every row, key-plane included, also has its own ("row", id))
@@ -28,6 +28,7 @@ LABEL = b"ciris-custody/v1/key"
 assert len(LABEL) == 20
 KEYPLANE = ("key:record", "ownership:binding", "key:revocation", "identity:occurrence")
 WITHDRAWS = ("withdraw", "recant")
+COMPOSERS = ("replace", "withdraw", "recant")     # the composers carrying refs.target: supersede, withdraw, recant
 SERVE = ("server", "embedded", "service")
 
 
@@ -56,7 +57,7 @@ def keys_of(r):
         if r["fam"] == "ownership:binding" and "binding_no_owner" not in MUT:
             ks.add(sub(r["fam"], r["author"]))
         return ks
-    if r["target"] and "target_unread" not in MUT:
+    if r["target"] and r["fam"] in COMPOSERS and "target_unread" not in MUT:
         ks.add(("row", r["target"]))
         # a withdraw/recant carries its target's family id and sub on the wire (WIRE_MAP line 67): a key-plane target is
         # ranked under ("key", sub), read off the withdraw alone. The owner's key of a binding is NOT on the withdraw.
@@ -159,6 +160,11 @@ class Store:
                 out[r["id"]] = r
         return out
 
+    def fetch_naming(self, rid, withhold=(), m=None, down=()):
+        """The rows that supersede, withdraw or recant R (composers carrying refs.target = R), asked of every place of R."""
+        return {i: r for i, r in self.fetch(("row", rid), withhold, m, down).items()
+                if r["target"] == rid and r["fam"] in COMPOSERS}
+
     def fetch_row_bytes(self, rid, withhold=(), down=()):
         """R's own bytes: the first custodian that serves (the id checks the bytes). A withholder serves the row."""
         for c in custodians(self.nodes, ("row", rid), self.PLACES, self.rank, self.period):
@@ -175,8 +181,8 @@ def walk_forward(store, rid):
     seen, cur, todo = set(), [rid], [rid]
     while todo:
         x = todo.pop()
-        for r in store.fetch(("row", x)).values():
-            if r["target"] == x and r["id"] not in seen:
+        for r in store.fetch_naming(x).values():
+            if r["id"] not in seen:
                 seen.add(r["id"]); todo.append(r["id"])
     return seen
 
