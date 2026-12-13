@@ -135,7 +135,9 @@ plant "a self-forked change void, T unread (S'')" src/seat.rs '    let tv: BTree
 plant "the fork decided by depth (S' form)" src/seat.rs '    let tv: BTreeSet<usize> = out.iter().copied().filter(|&q| t_void(q)).collect();' '    let tv: BTreeSet<usize> = out.iter().copied().filter(|&q| !acts.iter().any(|&c| behind(q, c) && out.contains(&c))).collect();'
 plant "a beneficiary counted for its side (T)" src/seat.rs '                ks.retain(|k| !r.to().contains(k)); // the beneficiary is no evidence for its side' ''
 plant "T counts posts and acknowledgements" src/seat.rs '        let pool: &[usize] = &acts;' '        let pool: &[usize] = anc;'
-plant "T counts a seat from the forked side" src/seat.rs '            ks.into_iter().filter(|k| mem.contains(k) && standing(k, a)).collect()' '            ks.into_iter().filter(|k| mem.contains(k) && (standing(k, a) || mem.contains(k))).collect()'
+plant "T counts a seat from the forked side" src/seat.rs '                return ks.into_iter().filter(|k| mem.contains(k) && standing(k, a, &bodies)).collect();' '                return ks.into_iter().filter(|k| mem.contains(k) && (standing(k, a, &bodies) || mem.contains(k))).collect();'
+plant "T counts a union row's door by the other door's seat" src/seat.rs 'mem.contains(*k) && standing(k, a, &[d])' 'mem.contains(*k) && standing(k, a, &bodies)'
+plant "T counts a union row's door without its count" src/seat.rs 'if !vs.is_empty() && door_met(&pa, law, spec, d, &void, None) {' 'if !vs.is_empty() {'
 plant "T reads only seats held at the fork point" src/seat.rs '                    && (o != q && !g.in_past(q, o) && !out.contains(&o) && g.in_past(o, a))' '                    && false'
 plant "the tips intersected, not folded" src/seat.rs 'hs.iter().any(|&hi| q == hi || g.ancestors(hi).has(q))' 'hs.iter().all(|&hi| q == hi || g.ancestors(hi).has(q))'
 plant "a record-change tip read in its past (regime)" src/seat.rs '                if is_amendment(g.row(t), o) {' '                if false {'
@@ -647,10 +649,17 @@ plant "(2): a re-seating after the first end not read" src/seat.rs '            
                     seated_after(p, o, k, q.id(), |m| {' '                && !obj.as_ref().is_some_and(|o| false && {
                     seated_after(p, o, k, q.id(), |m| {'
 plant 'act_of: a detector seat read as no act'          src/seat.rs '            if sc == "detect" || sc.starts_with("detect:") {' '            if false {'
-plant 'act_of: the recall read as the withdrawal'       src/seat.rs '"member" => Some((Act::Recall, ScopeClass::Duty, kind)),' '"member" => Some((Act::DutyWithdraw, ScopeClass::Duty, kind)),'
-plant 'act_of: a recall or withdrawal counts any body'  src/seat.rs '                "member" => Some((Act::Recall, ScopeClass::Duty, kind)),
-                _ => None,' '                "member" => Some((Act::Recall, ScopeClass::Duty, kind)),
-                _ => Some((Act::Recall, ScopeClass::Duty, kind)),'
+plant 'act_of: a duty unseat read as the withdrawal'   src/seat.rs '            Some((Act::Recall, ScopeClass::Duty, kind))' '            Some((Act::DutyWithdraw, ScopeClass::Duty, kind))'
+plant 'act_of: the stated counted narrows a duty unseat' src/seat.rs '            Some((Act::Recall, ScopeClass::Duty, kind))' '            match r.counted().map_or("member", |c| c.as_ref()) {
+                "duty" => Some((Act::DutyWithdraw, ScopeClass::Duty, kind)),
+                _ => Some((Act::Recall, ScopeClass::Duty, kind)),
+            }'
+plant 'union: a stated counted narrows the union'       src/seat.rs '                    && matches!(stated, None | Some("duty_withdraw") | Some("moderator_recall"))' '                    && r.counted().is_none()
+                    && matches!(stated, None | Some("duty_withdraw") | Some("moderator_recall"))'
+plant 'union: either count read as both'                src/seat.rs '    if fs.iter().any(|f| f.body.is_some()) {' '    if false {'
+plant 'union: the duty door line dropped'               src/seat.rs '        alloc::vec!["duty", "member"]' '        alloc::vec!["member"]'
+plant 'union: the member door line dropped'             src/seat.rs '        alloc::vec!["duty", "member"]' '        alloc::vec!["duty"]'
+plant "the duty withdrawal's holder apart by key, not by person" src/seat.rs '        apart_to = pp.apart_keys(to);' '        apart_to = to.to_vec();'
 plant 'act_of: every founding row a community'          src/seat.rs '    let kind = g.scope().and_then(|sc| law.kinds.get(sc.as_ref()).copied()).unwrap_or(CommunityKind::Community);' '    let kind = CommunityKind::Community;'
 plant 'kind_of: a founding scope the map names not no kind' src/seat.rs '    let kind = g.scope().and_then(|sc| law.kinds.get(sc.as_ref()).copied()).unwrap_or(CommunityKind::Community);' '    let kind = law.kinds.get(g.scope()?.as_ref()).copied()?;'
 plant 'the protocol set open: any word read as majority' src/seat.rs '        community_protocol(word.as_ref(), rec.need(), rec.weights()).ok_or(())?' '        community_protocol(word.as_ref(), rec.need(), rec.weights()).unwrap_or(RoomProtocol::Majority)'
@@ -1364,7 +1373,7 @@ plant "a table fraction read as at least, not strictly more" src/tables.rs '("fr
 plant "finality's t read from the row's stated word" src/seat.rs '    let fs = policy_in_force(law, spec, p, r).ok()?;' '    let fs = alloc::vec![InForce::plain(law.policy_of(r.policy().map(|w| w.as_ref())), None)];'
 # the rescue (the head rules, ruled 2026-11-30; check_count_heads.py's rescue_unread, rescue_by_merge)
 plant "a row built on a void change is never rescued" src/seat.rs 'built_closure(g, &acts, &tv, &rescued)' 'built_closure(g, &acts, &tv, &|_| false)'
-plant "a voice of a self-forked change rescues" src/seat.rs '.any(|k| !forked_voices.contains(&k) && forks.iter().all(|&f| !both_sides(&k, f, b)))' '.any(|k| forks.iter().all(|&f| !both_sides(&k, f, b)))'
+plant "a voice of a self-forked change rescues" src/seat.rs 'let usable = |k: &R::Key| !forked_voices.contains(k) && forks.iter().all(|&f| !both_sides(k, f, b));' 'let usable = |k: &R::Key| forks.iter().all(|&f| !both_sides(k, f, b));'
 # the owner lane (kernel 0.6, lane A; check_owner_lane.py's plants)
 plant "several binding rows of one owner: the least id alone" src/seat.rs '    binding_of(c, law, spec, node, None, &|_, _| true, None).filter(|x| !x.1.is_empty())' '    binding_of(c, law, spec, node, None, &|_, _| true, None).filter(|x| !x.1.is_empty()).map(|(k, ids)| (k, ids.into_iter().take(1).collect()))'
 plant "an owner's conferral matched by equal scopes only" src/seat.rs '.filter(|r| r.k == *caller && r.obj == o && covers(r.scope.as_ref(), scope))' '.filter(|r| r.k == *caller && r.obj == o && r.scope.as_ref() == scope)'

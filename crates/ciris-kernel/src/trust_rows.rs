@@ -40,8 +40,8 @@ use crate::graph::Graph;
 use crate::layers::{Concluded, Past};
 use crate::seat::{
     affiliation_path_at, body_change, concurrent_growth, countersigned, declared_count, ended_seats, for_reader,
-    kind_of, policy_for, recount_on_growth, scope_class, still_met, voices, Act, CommunityKind, Conf, Obj, ScopeClass,
-    SeatKind, SeatLaw, SeatRow, Seats, OFFICER,
+    kind_of, line_bodies, policy_for, recount_on_growth, scope_class, still_met, voices, Act, CommunityKind, Conf, Obj,
+    ScopeClass, SeatKind, SeatLaw, SeatRow, Seats, OFFICER,
 };
 use crate::trust::{reaches, Accepts, Charters, HOP_CAP};
 use crate::{Dated, Row};
@@ -231,7 +231,17 @@ fn rests_on<R: TrustRow>(c: &Concluded<'_, R>, law: &SeatLaw, q: &R, o: &ObjOf<R
     match q.seat_kind() {
         SeatKind::Offer | SeatKind::Unseat => match q.conf() {
             Some(Conf::Group) => {
-                scope_class(c, law, o, Some(q.counted().map_or("member", |w| w.as_ref()))).into_iter().collect()
+                // the classes of the bodies the row sits on: its `counted`, and for a union row (CC 4.5.13: "it
+                // states neither") both the duty holders' and the members'
+                let mut out: Vec<String> = Vec::new();
+                for b in line_bodies(law, &get, q) {
+                    if let Some(sc) = scope_class(c, law, o, Some(b)) {
+                        if !out.contains(&sc) {
+                            out.push(sc);
+                        }
+                    }
+                }
+                out
             }
             Some(Conf::Seat) => {
                 let up = q.under().and_then(|u| c.g.idx(u)).map(|x| c.g.row(x));

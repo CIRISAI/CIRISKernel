@@ -972,7 +972,7 @@ PLANTS = (("count_heads_unread", ST.MUT), ("all_heads_read", ST.MUT), ("head_any
           ("self_fork_unread", ST.MUT), ("t_unread", ST.MUT), ("rescue_unread", ST.MUT), ("rescue_by_merge", ST.MUT),
           ("rescue_reads_void_seats", ST.MUT), ("fork_by_depth", ST.MUT), ("meet_tips", ST.MUT),
           ("regime_before_change", ST.MUT), ("reader_exclusion_unread", ST.MUT),           ("ack_unvoids", CP.MUT), ("void_cuts_in_roster", ST.MUT),
-          ("t_counts_beneficiary", ST.MUT), ("ack_self_fork_unread", CP.MUT), ("t_counts_posts", ST.MUT), ("t_counts_sided_seat", ST.MUT),
+          ("t_counts_beneficiary", ST.MUT), ("ack_self_fork_unread", CP.MUT), ("t_counts_posts", ST.MUT), ("t_counts_sided_seat", ST.MUT), ("union_no_member_line", ST.MUT), ("union_no_duty_line", ST.MUT), ("union_one_line", ST.MUT),
           ("t_strict_standing", ST.MUT), ("regime_protocol_only", ST.MUT))
 # retired with the acceptance fix (k06-fix-accept): acceptance_ends_unread (completing's withdrawal-in-P test: the seat build now
 # reads the same withdrawal in an acceptance's past, so no case tells them apart; a counted conferral's concurrent
@@ -1015,6 +1015,32 @@ def orders(rows):
         rnd.shuffle(p)
         out.append(p)
     return out
+
+
+# a duty withdrawal that states no count is a union row (CC 4.5.13: "it states neither"), judged at the fork PER DOOR:
+# the duty door's voices rest on the self-forked siblings (void, as WT3), the recall door's on genuine members. A, C, D,
+# E and F, five of the six others of B, meet the recall (more than two thirds): the row stands by that door alone, and
+# B's seat ends; dropping the member door's line voids it wrongly (MUTATION union_no_member_line)
+_WWR = ST.unseat("wb", "A", "B", "moderate", OBJ, "group", WWB["head"] + ("kB", "kC", "kD", "kE"), head=WWB["head"],
+                 cosigners=("C", "D", "E", "F"))
+CASES += [
+    (LO, "WR1: the same row with F's voice too (A, C, D, E, F: five of the six others of B) states no count: the duty "
+         "door's voices rest on the siblings and count for nothing, the recall door's are genuine members: the row "
+         "stands by the recall and B's seat ends",
+     WT1 + [_WWR], None, {"zC": T, "wb": T}, {"moderate": frozenset("AF")},
+     {"wb", "zC", "zD", "zE", "kC", "kD", "kE"}),
+    (LO, "WR2: WT3's row stating `counted: member` is read as WT3 reads it: it states neither count, so the stated count "
+         "narrows nothing and the row is void as before (MUTATION union_one_line: read on the member line alone it "
+         "stands)",
+     WT1 + [dict(WWB, counted="member", policy=None)], None, {"zC": T, "wb": T}, {"moderate": frozenset("ABF")},
+     {"wb", "zC", "zD", "zE"}),
+    (LO, "WR3: A, B and F withdraw C's seat (A and B hold a duty at the fork point or by the other line's own non-forked "
+         "change, F by the closer): the recall door is not met (three of six), the duty door is met by genuine "
+         "voices: the row stands by the duty door alone (MUTATION union_no_duty_line: it is void)",
+     WT1 + [ST.unseat("wb", "A", "C", "moderate", OBJ, "group", ("c", "zC", "kB", "kC", "kD", "kE", "kF"),
+                      head=("c", "zC"), cosigners=("B", "F"))], None, {"zC": T, "wb": T},
+     {"moderate": frozenset("ABF")}, {"zC", "zD", "zE"}),
+]
 
 
 def want(concl, holds, stale):

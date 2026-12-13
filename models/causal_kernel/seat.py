@@ -266,16 +266,12 @@ def kind_of(by, obj, is_key=False):
     return k
 
 
-# RECALL_UNION (experiment): a counted unseat of a duty seat whose row states no `counted` ends the seat where its voices
-# meet EITHER the duty holders' withdrawal count (CC 4.5.4) or the members' recall count (CC 4.5.13), each over the row's
-# own head. None: today's reading (absent `counted` is the members'). "by_count": its line is the duty holders' where the
-# withdrawal count is met, else the members' where the recall count is. "both_lines": it is on both lines.
-RECALL_UNION = os.environ.get("RECALL_UNION") or None
-
-
 def union_row(r, by):
-    """r is a counted unseat of a duty seat that states no `counted` (RECALL_UNION on), read as either count."""
-    if RECALL_UNION is None or "counted" in r or r["kind"] != "unseat" or r.get("conf") != "group": return False
+    """r is a counted unseat of a duty seat. CC 4.5.13: "A counted withdrawal of a seat ends it where its voices meet
+    either count, the members' recall or the duty holders' own, and it states neither." So every such row is read by
+    the union of the two counts, each over the row's own head, whatever `counted` or duty policy it states: the stated
+    `counted` narrows nothing. MUTATION union_one_count: only the stated (or defaulted) count is read."""
+    if "union_one_count" in MUT or r["kind"] != "unseat" or r.get("conf") != "group": return False
     if MUT & {"body_free", "recall_by_policy"}: return False
     obj, sc = r.get("obj"), r.get("scope")
     return sc is not None and kind_of(by, obj) == "community" and is_duty(sc, declared(by, obj)) \
@@ -283,16 +279,39 @@ def union_row(r, by):
         and sc not in ("record", "founder", "member")
 
 
+DOORS = ("duty", "member")
+
+
+def door_met(S, r, door, void=frozenset(), P=None):
+    """Union row r's count at ONE door ("duty": the duty holders' withdrawal, CC 4.5.4; "member": the members' recall,
+    CC 4.5.13), over r's own past and head (or over the rows P, r's head as given), with the keys `void` taken out of
+    its voices."""
+    memo = S.__dict__.setdefault("_doorc", {})
+    key = (r["id"], door, frozenset(void), None if P is None else (tuple(r.get("head", ())), frozenset(q["id"] for q in P)))
+    if key not in memo:
+        if P is None: P = [q for q in S.Cs if q["id"] in S.anc.get(r["id"], ())]
+        past = lambda a, b: a in S.anc.get(b, ())
+        by = {q["id"]: q for q in P}
+        f = in_force(r, by)
+        g = next((g for g in f["all"] if g.get("counted") == door), None) if f is not REFUSED and "all" in f else None
+        memo[key] = g is not None and _count_under(
+            dict(r, **g, void_voices=frozenset(void) | r.get("void_voices", frozenset())), P, past, by)
+    return memo[key]
+
+
+def union_doors_all(S, r):
+    """The doors read for a union row's voices (all, less a dropped line under the union_no_*_line mutations)."""
+    return tuple(d for d in DOORS if not (d == "member" and "union_no_member_line" in MUT)
+                 and not (d == "duty" and "union_no_duty_line" in MUT))
+
+
 def union_bodies(S, r):
-    """The bodies (`counted` values) a row sits on for the readers of its line: its own, or under RECALL_UNION the
-    duty holders' and/or the members' as the mode says (by_count reads the count over the row's own past)."""
-    if "counted" in r or not union_row(r, S.by): return (r.get("counted", "member"),)
-    if RECALL_UNION == "both_lines": return ("duty", "member")
-    P = [q for q in S.Cs if q["id"] in S.anc.get(r["id"], ())]
-    past = lambda a, b: a in S.anc.get(b, ())
-    by = {q["id"]: q for q in P}
-    if count_met(dict(r, counted="duty", policy="duty_withdraw"), P, past): return ("duty",)
-    return ("member",)
+    """The bodies (`counted` values) a row sits on for the readers of its line (rule 4, head work, the tips): its own,
+    and for a union row (union_row) BOTH doors' lines ("the row is on both lines"); whether a voice's standing on one
+    door's line carries a count is judged per door where rule 4 reads it (t_void: door_met). MUTATIONS union_one_line:
+    the line its stated `counted` names only; union_no_member_line, union_no_duty_line: that door's line dropped."""
+    if "union_one_line" in MUT or not union_row(r, S.by): return (r.get("counted", "member"),)
+    return union_doors_all(S, r)
 
 
 def act_of(r, by, is_key=False):
@@ -303,9 +322,8 @@ def act_of(r, by, is_key=False):
                    or a removal of that seat; one of a detector seat (`detect:*`) is the holders' conferral or
                    withdrawal of that seat; an offer of `moderate` under the ranked count is the election's seating
                    (THE ONE ACT READ FROM THE STATED POLICY, for this tag: the election is not answered safely by it);
-                   another offer of a duty is the duty holders' conferral; an unseat of a duty counted over all the
-                   duty holders (`counted` `duty`) is their withdrawal, one counted over the members (`member`, or
-                   none) is the recall, and one counting any other body is no act. Any other scope, or none, is no
+                   another offer of a duty is the duty holders' conferral; an unseat of a duty is the recall, read
+                   by the union of the two counts (CC 4.5.13: "it states neither"; `counted` is ignored, union_row). Any other scope, or none, is no
                    act.
         accord     a counted row over the selection (`selection`) is a steward purge; any other is a standing act.
         self, voice  an offer or unseat of a key, or of the roster's own seat, admits or removes a key (a voice's room
@@ -363,6 +381,9 @@ def act_of(r, by, is_key=False):
             return ("duty_withdraw" if holders else "recall", "duty", kind)
         # the body counted is the act's (CC 4.5.4 (iv), 4.5.13): the duty holders exactly (`duty`) withdraw a duty, the
         # members exactly (persons: agents and nodes are in no base) recall its holder; any other body is no act
+        # CC 4.5.13: a counted withdrawal of a seat "states neither" count: the union of the two counts reads it, and
+        # the `counted` it states is ignored (union_row; MUTATION union_one_count reads it as before)
+        if union_row(r, by): return ("recall", "duty", kind)
         counted = r.get("counted", "member")
         if "body_free" in MUT: return ("duty_withdraw" if is_duty(counted, dec) else "recall", "duty", kind)
         if counted == "duty": return ("duty_withdraw", "duty", kind)
@@ -1409,7 +1430,7 @@ def in_force(r, by):
         a = act_of(r, by, is_key)
         if a is None:
             return REFUSED if kind_of(by, r.get("obj"), is_key) is not None else dict(policy=stated, need=need, weights=weights)
-        if union_row(r, by) and a[0] == "recall" and stated in (None, "duty_withdraw", "moderator_recall"):
+        if union_row(r, by) and stated in (None, "duty_withdraw", "moderator_recall"):
             return dict(policy="moderator_recall", all=[dict(policy="duty_withdraw", need=None, weights=None, counted="duty"),
                         dict(policy="moderator_recall", need=need, weights=weights, counted="member")], any=True)
         rule = policy_for(*a)
@@ -1956,7 +1977,12 @@ def duty_count(r, P, yes, mem):
     A lone duty holder with an offer of a duty seat standing confers no other alone until that offer is accepted or
     withdrawn (lone_offer_stands)."""
     withdraw = DUTY_POLICY[r["policy"]] == "withdraw"
-    base = mem - set(r["to"]) if withdraw and "count_target" not in MUT else mem
+    # CC 4.5.4: "The holder concerned is its person: no key of that person is a voice of the withdrawal, and that person
+    # is not in its base" (MUTATION holder_by_key: the holder's own key alone; count_target: the holder not apart)
+    if withdraw and "count_target" not in MUT:
+        base = mem - (frozenset(r["to"]) if "holder_by_key" in MUT else apart_persons(P, r["obj"], r["to"]))
+    else:
+        base = mem
     y = yes & base
     lone = len(mem) < 2 and (withdraw or not lone_offer_stands(r, P, mem))
     return 2 * len(y) > len(base) and (len(y) >= 2 or lone or "no_duty_floor" in MUT)
@@ -4165,6 +4191,15 @@ def _void_changes(r, P):
             heads = tuple(h for h in b["head"] if not gone(h))
             # a member of the body the row counts (`counted`: a duty withdrawal's duty holders) at those heads
             ks = voices(b, bP) & members_at(bP, past, obj, heads, b.get("counted", "member")) if heads else frozenset()
+            if heads and union_row(b, S.by) and "union_one_line" not in MUT:
+                # a union row (CC 4.5.13: "either count") is rescued door by door: the voices of a member of THAT
+                # door's body, never forking, rescue it only where that door's count is met with them alone
+                vb = voices(b, bP)
+                for d in union_doors_all(S, b):
+                    ud = {k for k in vb & members_at(bP, past, obj, heads, d)
+                          if k not in forked_voices and all(len(side(k, f, b)) < 2 for f in forks)}
+                    if ud and door_met(S, dict(b, head=heads), d, vb - ud, bP): return True
+                return False
         return any(k not in forked_voices and all(len(side(k, f, b)) < 2 for f in forks) for k in ks)
     keep = set()
     def stop(b):
@@ -4227,11 +4262,11 @@ def t_void(S, P, obj, acts, past, info, q, forked=frozenset()):
         if sc not in held:
             held[sc] = mem if sc == "member" else members_at(qP, past, obj, q["head"], sc)
         return held[sc]
-    def standing(k, a):
+    def standing(k, a, scs=None):
         """k's voice on a relies on a seat it held at the fork point, or one seated by a change that is neither on q's
-        side nor self-forked."""
+        side nor self-forked. A union row's voice relies on the seat of ONE door at a time (`scs`)."""
         if "t_counts_sided_seat" in MUT: return True
-        scs = ["duty" if b == "duty" else "member" for b in union_bodies(S, a)]
+        scs = scs or ["duty" if b == "duty" else "member" for b in union_bodies(S, a)]
         if any(k in held_fp(sc) for sc in scs): return True
         if "t_strict_standing" in MUT: return False
         dec = declared(S.by, obj)
@@ -4239,6 +4274,15 @@ def t_void(S, P, obj, acts, past, info, q, forked=frozenset()):
         return any(o.get("kind") == "offer" and fits(o.get("scope")) and k in _tuple(o.get("to"))
                    and o["id"] != qid and not past(qid, o["id"]) and o["id"] not in forked and past(o["id"], a["id"])
                    for o in P)
+    def door_voices(a, ks, allv):
+        """A union row's voices at the fork: for each door, the keys standing on THAT door's line, kept only where the
+        door's count is met with them alone (CC 4.5.13 "either count", judged per door: a standing on one line never
+        carries a count on the other)."""
+        out = set()
+        for d in union_doors_all(S, a):
+            vs = {k for k in ks if standing(k, a, [d])}
+            if vs and door_met(S, a, d, allv - vs): out |= vs
+        return out
     def keys(rs):
         ben = "t_counts_beneficiary" not in MUT
         out = set()
@@ -4246,7 +4290,11 @@ def t_void(S, P, obj, acts, past, info, q, forked=frozenset()):
             if ben and a.get("kind") == "accept": continue
             ks = (set(info[a["id"]][0]) if not posts and a["id"] in info else {a["signer"], *a.get("cosigners", ())})
             ks -= set(_tuple(a.get("to"))) if ben and a.get("kind") == "offer" else set()
-            out |= {k for k in ks & mem if standing(k, a)}
+            allv, ks = set(ks), ks & mem
+            if union_row(a, S.by) and "union_one_line" not in MUT and "t_counts_sided_seat" not in MUT:
+                out |= door_voices(a, ks, allv)
+            else:
+                out |= {k for k in ks if standing(k, a)}
         return out
     km, ko = keys(mine), keys(other)
     return len(ko - km) > len(km - ko)
@@ -5005,10 +5053,17 @@ def count_persons(P, obj, base, vs, voters=None, apart=None):
     b = as_persons(base, P, obj)
     v = persons_of(vs, base if voters is None else voters, P, obj)
     if apart is None: return b, v
+    ks = apart_persons(P, obj, apart)
+    return b - ks, v - ks
+
+
+def apart_persons(P, obj, apart):
+    """The keys a count sets apart BY PERSON: the named keys and every counted key of their persons (the representative
+    and the member key of each), so a person's other devices are it; by key alone where the room counts keys."""
     ks = frozenset({apart}) if isinstance(apart, str) else frozenset(apart)
     if not keys_counted(P, obj) and "apart_by_key" not in MUT:   # MUTATION apart_by_key: only the key itself apart
         ks = ks | {rep_of(P, k) for k in ks} | {rep_of(P, k, member=True) for k in ks}
-    return b - ks, v - ks
+    return ks
 
 
 def landed_windows(S, Cs, window, V=frozenset()):
