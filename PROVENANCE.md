@@ -1,7 +1,7 @@
 # Provenance
 
 **Source.** <https://github.com/CIRISAI/CIRISConstitution>. The extract is at edition 1.0-rc23-pre15 (tag
-`v1.0-rc23-pre15`, commit `ee06cae`), the tag crate 0.6.22 pins. The carry is from branch `rc19`, commit `60c741e`
+`v1.0-rc23-pre15`, commit `ee06cae`), the tag crate 0.6.22 pins (crate 0.6.23 pins `v1.0-rc24-pre1`, commit `ac10449`, for its generated tables only; the files below are as checked at pre15). The carry is from branch `rc19`, commit `60c741e`
 ("The decimal re-cut: four levels, gaps closed"), edition 1.0-rc19, on 2026-11-13. The table below gives each
 carried file against both.
 
