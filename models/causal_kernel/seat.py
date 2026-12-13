@@ -6002,6 +6002,16 @@ def proposal_vouched(pr, P, past, obj):
     return body is not None and emitter_active(pr["signer"], sub, past, obj, pr.get("head", ()), body)
 
 
+def live_replies(P, k, pid, kind):
+    """K's live replies of `kind` (accept or decline) to proposal `pid` among the rows `P` (rust `live_replies`): a reply
+    is withdrawn where `P` holds a withdraw row naming it as target, signed by the reply's own signer (CC 3.1.3.2: "K's
+    withdrawal of one reply ends the difference"; #121); a stranger's withdrawal is none. MUTATION
+    reply_withdrawal_unread: no withdrawal is read (every reply live)."""
+    return [q for q in P if q["kind"] == kind and q["signer"] == k and q.get("answers") == pid
+            and ("reply_withdrawal_unread" in MUT or not any(
+                w["kind"] == "withdraw" and w.get("target") == q["id"] and w["signer"] == q["signer"] for w in P))]
+
+
 def admission(r, P, past, k, a):
     """Why acceptance `a` of key `k` does not admit it through widening `r` (None: it does), a token of the text's:
     `membership_*`. r None: the door's question (widening_enabled): no widening to read the role or instant of."""
@@ -6015,9 +6025,10 @@ def admission(r, P, past, k, a):
     if tuple(pr.get("to", ())) != (k,) and "proposal_names_nobody" not in MUT: return "membership_acceptance_mismatch"
     if r is not None and (r.get("obj") != obj or (role_of(r) is not None and role_of(r) != role_of(pr))):
         return "membership_acceptance_mismatch"
-    if any(q["kind"] == "decline" and q["signer"] == k and q.get("answers") == pid for q in P) \
-            and "decline_unread" not in MUT:
-        return "membership_reply_conflict"
+    declined = bool(live_replies(P, k, pid, "decline")) and "decline_unread" not in MUT
+    if a["id"] not in [q["id"] for q in live_replies(P, k, pid, "accept")]:       # the cited acceptance was withdrawn
+        return "membership_declined" if declined else "membership_acceptance_withdrawn"
+    if declined: return "membership_reply_conflict"
     if any(q["kind"] == "withdraw" and q.get("target") == pid and q["signer"] == pr["signer"] for q in P) \
             and "withdrawn_unread" not in MUT:
         return "membership_proposal_expired"
@@ -6059,10 +6070,9 @@ def proposal_state(S, pid, now):
     if pr["kind"] != "proposal" or obj is None or len(to) != 1: return ("not_a_proposal", None)
     k = to[0]
     if not proposal_vouched(pr, P, past, obj): return ("not_a_proposal", None)
-    reply = lambda kind: any(q["kind"] == kind and q["signer"] == k and q.get("answers") == pid for q in P)
-    accepted = reply("accept")
-    declined = reply("decline") and "decline_not_terminal" not in MUT
-    accs = [q for q in P if q["kind"] == "accept" and q["signer"] == k and q.get("answers") == pid]
+    accepted = bool(live_replies(P, k, pid, "accept"))
+    declined = bool(live_replies(P, k, pid, "decline")) and "decline_not_terminal" not in MUT
+    accs = [q for q in P if q["kind"] == "accept" and q["signer"] == k and q.get("answers") == pid]   # the cited ones
     e = pr.get("expires_at")
     expired = e is None or now >= e
     if "expiry_beats_accept" in MUT and expired: return ("expired", None)
@@ -6076,7 +6086,8 @@ def proposal_state(S, pid, now):
         return ("withdrawn", None)
     if accepted and declined: return ("contested", None)
     if declined: return ("declined", None)
-    ok = sorted(a["id"] for a in accs if admission(None, P, past, k, a) in (None, "membership_acceptance_unresolved"))
+    ok = sorted(a["id"] for a in live_replies(P, k, pid, "accept")
+                if admission(None, P, past, k, a) in (None, "membership_acceptance_unresolved"))
     if ok: return ("accepted", ok[0])
     return ("expired", None) if expired else ("pending", None)
 
