@@ -1,5 +1,14 @@
 # Changelog — ciris-kernel
 
+## [0.6.25]
+
+Pins Constitution `v1.0-rc24-pre1` (unchanged). One fix (CIRISKernel#114; CC 2.4.1.1 "Who may revoke a key").
+
+- **Fixed: the owner's revocation of an owned key ended nothing** (`seat::Seats::owner`, and through it `live_owner`, `live_binding`, `live_binding_at`, `owner_at_rows`, `one_owner`, `nodes_of`; `check_owner_lane.py`). CC 2.4.1.1: "Its owner revokes it under the owner-binding, and that ends the owner-binding's standing"; "The owner's revocation leaves the key live and unowned and its statements standing, and the key MAY take a new first binding by its own signature." A `key:revocation` of node key N, naming an owner-binding of N in `refs.head`, signed by that binding's owner key or by a key of the owner's person (read in the revocation's own past), ends that binding and no other. A later or concurrent first binding stands. Its `revoked_after` is not read; the key's liveness is untouched (`key_end` reads only the key's own revocation). Any other signer ends nothing (the door's `key_revocation_no_standing`, from the signer table at the next rc24 tag).
+- **Added: `SeatRow::key_revocation()`** (default `None`): on a `key:revocation` row, the key it revokes (the same key `KeyEndRow::revocation` gives). **An adapter must present it**, or an owner's revocation ends nothing (fail closed). WIRE_MAP section 7.
+- **Changed: `key_end::revocation_in_force`** answers only for a revocation signed by the key it revokes.
+- Fifteen cases (`owner_revoke`, `owner_at_rows`, `key_life`); two model plants and two crate plants.
+
 ## [0.6.24]
 
 Pins Constitution `v1.0-rc24-pre1` (unchanged from 0.6.23). One fix to the seat law (CIRISKernel#121; CC 3.1.3.2, the text after the refusal list on `rc24`).

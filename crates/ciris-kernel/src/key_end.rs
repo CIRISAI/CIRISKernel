@@ -688,11 +688,16 @@ pub fn record_in_force<R: KeyEndRow>(c: &Concluded<'_, R>, id: &R::Id, now: R::T
     crate::covers_at(Some(x.from), x.until, &now) && !revoked_by(c, x.key, now)
 }
 
-/// Whether the revocation row `id` is in force: it is concluded and it is a revocation. A revocation never lapses
-/// (CC 2.4.1.1: "A revocation never lapses"): it has no instant at which it stops, so there is no `now`. `false` for
-/// a row that is not held, not concluded, or no revocation. The reference is `key_end.revocation_in_force`.
+/// Whether the revocation row `id` is in force: it is concluded and it is a revocation SIGNED BY THE KEY IT REVOKES (CC
+/// 2.4.1.1 "Who may revoke a key": only the key's own revocation ends its liveness; its owner's ends one binding and is
+/// not a revocation in this sense, [`crate::seat::Seats::owner`]). A revocation never lapses (CC 2.4.1.1: "A revocation
+/// never lapses"): it has no instant at which it stops, so there is no `now`. `false` for a row that is not held, not
+/// concluded, no revocation, or one signed by another key. The reference is `key_end.revocation_in_force`.
 pub fn revocation_in_force<R: KeyEndRow>(c: &Concluded<'_, R>, id: &R::Id) -> bool {
-    c.g.idx(id).is_some_and(|i| c.cs().contains(&i) && c.g.row(i).revocation().is_some())
+    c.g.idx(id).is_some_and(|i| {
+        let r = c.g.row(i);
+        c.cs().contains(&i) && r.revocation().is_some_and(|(k, _)| k == r.signer())
+    })
 }
 
 /// The latest end among key `k`'s live (concluded) records: the greatest `valid_until` they state. `None` where `k`

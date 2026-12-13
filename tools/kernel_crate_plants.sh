@@ -1117,7 +1117,7 @@ plant "seat: the old key a cited rotation claims to succeed a voice (disputed_ke
 plant "seat: finality's clean test reads the row's own signers only (clean_signers_only)" src/seat.rs '    let voices = voices(r, &p);' '    let voices = signers(r);'
 plant "seat: a roster act over any object read as the self roster's (roster_end_any_object)" src/seat.rs 'if kind_of(law, &|i| by.get(i).copied(), &obj) != Some(CommunityKind::SelfRoster) {' 'if false && kind_of(law, &|i| by.get(i).copied(), &obj) != Some(CommunityKind::SelfRoster) {'
 plant "seat: a withdrawal of the act in a receipt's past left clean" src/seat.rs '|| g.row(x).target() == Some(r.id()))' '|| (g.row(x).target() == Some(r.id()) && false))'
-plant "seat: the one owner reading ignores a re-binding" src/seat.rs '&& self.has(r, "owner") && !rebound(&r.offer))' '&& self.has(r, "owner"))'
+plant "seat: the one owner reading ignores a re-binding" src/seat.rs 'self.has(r, "owner") && !rebound(&r.offer) && !self' 'self.has(r, "owner") && !self'
 plant "an affiliation's edge is a duty conferral"      src/trust_rows.rs 'if kind_of(seats.law(), &get, src) == Some(CommunityKind::Affiliation) {' 'if false {'
 plant "a dissolved authority's edges are walked"       src/trust_rows.rs 'if matches!(e.src, Obj::Row(_)) && seats.dissolved(&e.src) {' 'if false {'
 plant "a dissolved authority's licence is live"        src/trust_rows.rs 'if is_community(seats, &auth) && seats.dissolved(&auth) {' 'if false {'
@@ -1816,6 +1816,8 @@ plant "M10.6': a softened revocation's person is also given to the ended key's g
 plant "M10.5: an end's trusted_through is unread" src/seat.rs '    c.g.row(e).trusted_through().iter().filter_map(|t| c.g.idx(t)).any(|t| t == at || c.g.in_past(at, t))' '    false'
 plant "M10: a Commit reads a vouch's member-to-device link in its own past, not in the vouch's" src/mls.rs '        if vouch_link {' '        if false && vouch_link {'
 plant "M10.10: a count's voice takes the authored row's end (person_at reads author ends)" src/seat.rs 'let keep = |g: &ObjOf<R>, s: &str, key: &R::Key| key != k || !evicted_from(c, law, spec, at, g, s, k);' 'let keep = |g: &ObjOf<R>, s: &str, key: &R::Key| key != k || (!evicted_from(c, law, spec, at, g, s, k) && !eviction_unreached(c, law, spec, at, k));'
+plant "CC 2.4.1.1: the owner's revocation of the node key ends no binding (owner_revocation_unread)" src/seat.rs '!self.owner_revoked(&revokers, &r.k, &r.offer)' '!(false && self.owner_revoked(&revokers, &r.k, &r.offer))'
+plant "CC 2.4.1.1: the owner's revocation ends every binding of the owner, not the one it names (owner_revocation_any_binding)" src/seat.rs 'if !qr.head().contains(offer) {' 'if false && !qr.head().contains(offer) {'
 if [ "$n" -eq 1 ]; then
   echo "ciris-kernel plants: $caught of $total caught"
 else

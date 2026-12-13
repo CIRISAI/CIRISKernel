@@ -236,6 +236,15 @@ pub trait SeatRow: Row {
     fn head(&self) -> &[Self::Id] {
         &[]
     }
+    /// The key this row revokes, where it is a `key:revocation` (the key of [`crate::key_end::KeyEndRow::revocation`];
+    /// an adapter that implements both returns the same key from each), whoever signed it. The owner reading
+    /// ([`Seats::owner`]) reads it with [`SeatRow::signer`] and [`SeatRow::head`] to tell the OWNER's revocation (the
+    /// binding it names in `refs.head` ends, CC 2.4.1.1 "Who may revoke a key", #114) from the key's own, which
+    /// [`crate::key_end`] reads by `signer == key`. Default: none, so a row type that presents no revocation ends no
+    /// binding.
+    fn key_revocation(&self) -> Option<&Self::Key> {
+        None
+    }
     /// A community's record: the protocol it declares (CC 3.3.4: its `consensus_protocol`), a word of the closed
     /// set ([`RoomProtocol::parse`]; a word outside it is no protocol). Read on the founding record and on a change
     /// of the record (a counted offer of scope `record`). The protocol rows of the policy table (`cosigned_act`,
@@ -4479,7 +4488,10 @@ impl<'c, 'a, R: SeatRow, S: CutSpec<R>> Seats<'c, 'a, R, S> {
     /// owner has accepted yet. The owner must be a person (or a room key, `owner_qualifies`) over THE SET READ:
     /// a binding concludes without it, and owns once the registration is held (no wire row names it); read at a head's
     /// past that lacks the registration, there is no owner (fail closed). Read over the rows the caller concluded (a
-    /// reading row's past). `seat.Seats.owner`.
+    /// reading row's past). A binding is also ended by the OWNER's revocation of the node key (CC 2.4.1.1 "Who may
+    /// revoke a key", #114): a `key:revocation` of `node` that names the binding in `refs.head`, signed by the owner or
+    /// by a live key of its person read in the revocation's own past ([`Seats::owner_revoked`]); the node key stays
+    /// live and its statements stand, and a later first binding is a new owner. `seat.Seats.owner`.
     pub fn owner(&self, node: &R::Key) -> Option<R::Key> {
         crate::ops::one(self.owner_rows(node).iter().map(|x| &x.0)).cloned()
     }
@@ -4495,7 +4507,9 @@ impl<'c, 'a, R: SeatRow, S: CutSpec<R>> Seats<'c, 'a, R, S> {
     }
 
     /// The live `owner` seats over key `node`, each with the offer (binding row) that seats it, after the re-binding
-    /// rule: the one reading [`Seats::owner`] and [`Seats::owner_binding`] share.
+    /// rule and the owner's revocation (CC 2.4.1.1 "Who may revoke a key", #114: the revocation ends the one binding it
+    /// names in `refs.head`, [`Seats::owner_revoked`]): the one reading [`Seats::owner`] and [`Seats::owner_binding`]
+    /// share.
     fn owner_rows(&self, node: &R::Key) -> Vec<(R::Key, R::Id)> {
         let o: ObjOf<R> = Obj::Key(node.clone());
         let c = self.c;
@@ -4512,17 +4526,46 @@ impl<'c, 'a, R: SeatRow, S: CutSpec<R>> Seats<'c, 'a, R, S> {
             .collect();
         let rebound =
             |offer: &R::Id| c.g.idx(offer).is_some_and(|oi| rebinds.iter().any(|&q| q != oi && c.g.in_past(oi, q)));
+        // the revocations of the node key (CC 2.4.1.1 "Who may revoke a key"): each ends the binding it names, if its
+        // signer is a key of the owner's person (`owner_revoked`)
+        let revokers: Vec<usize> =
+            c.cs().iter().copied().filter(|&q| c.g.row(q).key_revocation() == Some(node)).collect();
         // "the owner must be a person" gates THIS reading, not the binding's conclusion (the wire binding names no
         // row, so the owner's registration is never in its past): each candidate owner is read once over the set
         let mut known: BTreeMap<R::Key, bool> = BTreeMap::new();
         let mut out = Vec::new();
-        for r in self.recs.iter().filter(|r| r.obj == o && self.has(r, "owner") && !rebound(&r.offer)) {
+        for r in self.recs.iter().filter(|r| {
+            r.obj == o && self.has(r, "owner") && !rebound(&r.offer) && !self.owner_revoked(&revokers, &r.k, &r.offer)
+        }) {
             let ok = *known.entry(r.k.clone()).or_insert_with(|| self.owner_qualifies(&r.k));
             if ok {
                 out.push((r.k.clone(), r.offer.clone()));
             }
         }
         out
+    }
+
+    /// Whether the owner `owner`'s binding `offer` is ended by one of `revokers` (the node key's revocations, as rows of
+    /// the set read): the revocation names `offer` in its `refs.head`, and its signer is `owner` or a key of `owner`'s
+    /// person read in the revocation's OWN past (the same voice, [`Persons::voice`]). It ends that binding only (CC
+    /// 2.4.1.1 "Who may revoke a key", #114); any other signer concludes nothing here (the signer table's
+    /// `key_revocation_no_standing`). `seat.owner_revoked`.
+    fn owner_revoked(&self, revokers: &[usize], owner: &R::Key, offer: &R::Id) -> bool {
+        let c = self.c;
+        revokers.iter().any(|&q| {
+            let qr = c.g.row(q);
+            if !qr.head().contains(offer) {
+                return false;
+            }
+            if qr.signer() == owner {
+                return true;
+            }
+            let rows: Vec<&R> =
+                c.cs().iter().copied().filter(|&p| p == q || c.g.in_past(p, q)).map(|p| c.g.row(p)).collect();
+            let pp = Persons::over(&rows, self.law, self.spec, None, kv_of::<R, _>(self.spec));
+            let v = pp.voice(qr.signer());
+            v.is_some() && v == pp.voice(owner)
+        })
     }
 
     /// An owner qualifies over the set this reading reads (CC 3.2 "Who owns a key": "a binding whose owner is not a
@@ -6120,7 +6163,8 @@ pub fn nodes_of<R: SeatRow + crate::key_end::KeyEndRow, S: CutSpec<R>>(
 /// as [`nodes_of`] reads it, of which it is the inverse (`n` is in `nodes_of(c, law, spec, o)` exactly when
 /// `live_owner(c, law, spec, n)` is `Some(o)`). `None` where no `owner` offer is over the key, where the node key or
 /// its owner revoked itself, or where there is no one owner (two live owners; a withdrawn or unseated binding; an
-/// unaccepted re-binding). It is the `owner` [`crate::audience::receives`] takes: pass this, never [`Seats::owner`]
+/// unaccepted re-binding, a binding the owner revoked: CC 2.4.1.1 "Who may revoke a key", #114; the node key itself
+/// stays live). It is the `owner` [`crate::audience::receives`] takes: pass this, never [`Seats::owner`]
 /// alone, which reads no revocation. Revocation is [`crate::key_end::revoked_at`], with no instant. The reference is
 /// `seat.live_owner`.
 pub fn live_owner<R: SeatRow + crate::key_end::KeyEndRow, S: CutSpec<R>>(

@@ -3389,11 +3389,14 @@ class Seats:
         the one holder of the `owner` seat over key `node` (one(): two live owners is none), after the re-binding rule
         of standing.answers: a concluded owner offer over the node that has an earlier binding's offer in its past
         re-binds it and ends it (a stint, not a rival), whether or not the new owner has accepted yet. Read over the
-        rows the caller gives (a reading row's past). MUTATION rebinding_unread: one() alone."""
+        rows the caller gives (a reading row's past). A binding is also ended by the OWNER's revocation of the node key
+        (CC 2.4.1.1, #114; owner_revoked): the node key stays live. MUTATION rebinding_unread: one() alone."""
         return K.group(self.owner_rows(node), None, "one", "k")
 
     def owner_rows(self, node):
-        """The live owner seats over key `node` after the re-binding rule: the one reading owner and owner_binding share."""
+        """The live owner seats over key `node` after the re-binding rule and the owner's revocation (CC 2.4.1.1 "Who may
+        revoke a key", #114: the revocation ends the one binding it names in its head, owner_revoked): the one reading
+        owner and owner_binding share. MUTATION owner_revocation_unread: the owner's revocation not read."""
         recs = [r for r in K.sel(self.recs, obj=node) if self._has(r, "owner")]
         # the owner must be a person (or a room key) over THE SET READ: monotone in the held rows, so a registration
         # arriving later can only make an owner qualify; read at a head's past, a past without it gives no owner
@@ -3407,6 +3410,8 @@ class Seats:
             S = self.S
             rebinds = [q["id"] for q in S.Cs if q["kind"] == "offer" and q.get("scope") == "owner" and q.get("obj") == node]
             recs = [r for r in recs if not any(q != r["offer"] and r["offer"] in S.anc[q] for q in rebinds)]
+        if "owner_revocation_unread" not in MUT:
+            recs = [r for r in recs if not owner_revoked(self.S, node, r)]
         return recs
 
     def owner_binding(self, node):
@@ -4804,6 +4809,7 @@ def live_owner(S, node, t=None, gate=None):
     nodes_of reads it (its inverse: n is in nodes_of(S, o) exactly when live_owner(S, n) is o). None where no owner
     offer is over the key, where the node key or its owner revoked itself, or where there is no one owner (two live
     owners, a withdrawn or revoked binding, an unaccepted re-binding). audience.receives reads it.
+    The owner's revocation of the node key (CC 2.4.1.1, #114) ends the binding it names: no owner, the node key live.
     MUTATION live_owner_revocation_unread: the owner's own revocation not read."""
     P = list(S.Cs)
     if node in S.by or not any(q["kind"] == "offer" and q.get("scope") == "owner" and q.get("obj") == node for q in P):
@@ -4835,6 +4841,23 @@ def live_binding(S, node, t=None, gate=None):
     if not ids: return None
     if "binding_picks_least" in MUT: ids = ids[:1]
     return {"owner": o, "bindings": ids}
+
+
+def owner_revoked(S, node, r):
+    """The owner seat `r` (owner key r["k"], binding offer r["offer"], over `node`) is ended by the OWNER's revocation of
+    the node key (CC 2.4.1.1 "Who may revoke a key", ruled 2026-12-13; #114): a concluded `revoke` row of `node` that
+    names the binding in its head, signed by the owner or by a key of the owner's person read in the revocation's OWN
+    past (the same voice, rep_of). It ends that binding only; any other signer concludes nothing here (the signer
+    table's key_revocation_no_standing). A `revoked_after` on it is ignored (key_revoked reads only the key's own).
+    MUTATION owner_revocation_any_binding: it ends every binding of the owner over the node, not the one it names."""
+    for q in S.Cs:
+        if q["kind"] != "revoke" or q.get("key") != node: continue
+        if "owner_revocation_any_binding" not in MUT and r["offer"] not in q.get("head", ()): continue
+        if q["signer"] == r["k"]: return True
+        P = [x for x in S.Cs if x["id"] in S.anc[q["id"]] or x["id"] == q["id"]]
+        v = rep_of(P, q["signer"])
+        if v is not None and v == rep_of(P, r["k"]): return True
+    return False
 
 
 def owner_at_rows(S, node, at_rows):

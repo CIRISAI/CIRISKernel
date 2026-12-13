@@ -4,7 +4,9 @@
 //! accept-all rule: the seats read what the rows say, the door is not under test.
 
 mod common;
-use ciris_kernel::key_end::{conclude_rule, greatest_end, record_in_force, revocation_in_force, well_formed, EndRule};
+use ciris_kernel::key_end::{
+    conclude_rule, greatest_end, record_in_force, revocation_in_force, revoked_at, well_formed, EndRule,
+};
 use ciris_kernel::layers::{conclude, kept};
 use ciris_kernel::seat::{
     live_binding, live_binding_at, live_holders, live_roster, members_at_row, one_owner, owner_at_rows, owner_confers,
@@ -66,6 +68,47 @@ fn the_owner_binding_row() {
         }
     }
     report("an owner's binding row (check_owner_lane.py)", cases, bad);
+    assert_eq!(bad, 0);
+}
+
+// the OWNER's revocation of the node key (CC 2.4.1.1 "Who may revoke a key", #114; check_owner_lane.py O10): the rows are
+// `revoke` rows of the node key (`key`), their `head` the binding they end, their `ra` a revoked_after the owner's ignores
+#[test]
+fn an_owners_revocation_ends_its_binding() {
+    let fx = fixture("owner_lane.json");
+    let law = law_of(fx.at("law"));
+    let (mut cases, mut bad) = (0usize, 0usize);
+    for case in fx.at("owner_revoke").arr() {
+        for reversed in [false, true] {
+            let mut rows = rows_with_refs(case.at("rows").arr(), &refs_of(case));
+            if reversed {
+                rows.reverse();
+            }
+            let c = conclude(kept(&rows, |_| true), |_| true, None);
+            let node = case.at("node").s().to_string();
+            let got = match opt_t(case) {
+                Some(t) => live_binding_at(&c, &law, &DictCut, &node, &t),
+                None => live_binding(&c, &law, &DictCut, &node),
+            };
+            let want = case.at("want");
+            let ok = match (&got, want.is_null()) {
+                (None, true) => true,
+                (Some((o, b)), false) => want.at("owner").s() == o.as_str() && want.at("bindings").str_set() == *b,
+                _ => false,
+            };
+            // the node key's own liveness: only its own revocation ends it, never its owner's
+            let revoked = revoked_at(&c, &node, opt_t(case)) == case.at("revoked").b();
+            cases += 1;
+            if !ok || !revoked {
+                bad += 1;
+                eprintln!(
+                    "  {} (reversed {reversed}): got {got:?}, want {want:?}, revoked ok {revoked}",
+                    case.at("name").s()
+                );
+            }
+        }
+    }
+    report("an owner's revocation of its node key (check_owner_lane.py)", cases, bad);
     assert_eq!(bad, 0);
 }
 

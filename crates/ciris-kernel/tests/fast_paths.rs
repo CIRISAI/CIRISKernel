@@ -124,6 +124,9 @@ impl SeatRow for S {
     fn head(&self) -> &[u32] {
         &self.head
     }
+    fn key_revocation(&self) -> Option<&u32> {
+        self.revokes.as_ref().map(|(k, _)| k)
+    }
     fn policy(&self) -> Option<&String> {
         self.policy.as_ref()
     }
