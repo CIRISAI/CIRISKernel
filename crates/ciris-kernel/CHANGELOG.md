@@ -2,7 +2,7 @@
 
 ## [0.6.27]
 
-Text: CIRISConstitution rc24 (CC 5.4.6 item 1, CC 2.6.1.3, CC 2.6.1.7, CC 3.2); tables still pinned at `v1.0-rc24-pre1`.
+Text: CIRISConstitution rc24 99fd50a2 (CC 5.4.6 item 1, CC 2.6.1.3, CC 2.6.1.7, CC 3.2); tables still pinned at `v1.0-rc24-pre1`.
 
 - `route::ever_bound(rows, key)`: the caller holds a binding of the key at any scope but `self`, withdrawn,
   superseded or ended included ("anonymous from its first run or never ... no later act unlearns them"). New REQUIRED
