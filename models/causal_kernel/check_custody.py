@@ -34,6 +34,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.dont_write_bytecode = True
 sys.path.insert(0, HERE)
 import custody as C  # noqa: E402
+import period as PR  # noqa: E402
 
 R, N = C.row, C.node
 TIE = lambda ck, kid, period=b"": b""
@@ -203,16 +204,47 @@ def check_withhold(out):
     return q
 
 
-def anchor_fixture():
-    rows = [R("b0", "ownership:binding", sub="N0", author="O0", claimed_at=100), R("o0", "identity:occurrence", sub="N0", identity="I0", claimed_at=100, deps=["b0"]),
-            R("b1", "ownership:binding", sub="N1", author="O1", claimed_at=800), R("o1", "identity:occurrence", sub="N1", identity="I1", claimed_at=800, deps=["b1"]),
-            R("P", "period", claimed_at=900, deps=["o0", "o1"])]
-    late = [R("b2", "ownership:binding", sub="N2", author="O2", claimed_at=500, deps=["P"]),
-            R("o2", "identity:occurrence", sub="N2", identity="I2", claimed_at=500, deps=["P", "b2"]),   # backdated, causally after P
-            R("b3", "ownership:binding", sub="N3", author="O3", claimed_at=100),
-            R("o3", "identity:occurrence", sub="N3", identity="I3", claimed_at=100, deps=["b3"])]       # backdated, concurrent with P
-    joins = {"N0": ("b0", "o0"), "N1": ("b1", "o1"), "N2": ("b2", "o2"), "N3": ("b3", "o3")}
-    return rows, late, joins
+# ---- fetch default (ruling 1): rows naming R from every place, a silent place passed over ----------------------
+def check_fetch_default(out):
+    Rr, W = R("R", "msg"), R("W", "withdraw", target="R")
+    st = C.Store(NODES, TARGET, [Rr, W])
+    cs = st.custodians(("row", "R"))
+    # R's bytes: the first custodian that serves (a withholder serves R)
+    if (st.fetch_row_bytes("R", withhold={cs[0]}) or {}).get("id") != "R": out.append(("fetch", "R's bytes"))
+    if st.fetch_row_bytes("R", down={cs[0], cs[1]}) is None: out.append(("fetch", "R's bytes past silent places"))
+    # a silent place is passed over; W returned while an answering holder is honest (any down/withholder split)
+    for d in range(0, TARGET + 1):
+        for down in itertools.combinations(cs, d):
+            for w in range(0, TARGET + 1):
+                for ws in itertools.combinations(cs, w):
+                    honest_up = [c for c in cs if c not in down and c not in ws]
+                    got = st.fetch(("row", "R"), withhold=set(ws), down=set(down))
+                    if bool(honest_up) != ("W" in got):
+                        out.append(("fetch", "down %s withhold %s: W %s, honest up %s" % (down, ws, "W" in got, honest_up)))
+    # consequence: W is kept back only where every answering place withholds
+    if "W" in st.fetch(("row", "R"), withhold=set(cs)): out.append(("fetch", "all places withhold yet W returned"))
+    if st.PLACES != 10: out.append(("fetch", "ten places"))
+
+
+# ---- anchor (i) on the binding, the world of the period row ------------------------------------------------------
+HONEST = ["H%d" % i for i in range(8)]
+ATT = ["A1", "A2", "A3"]
+FACT = dict(occurrence_live=True, transport_destination=True, opted_out=False, device_class="server", holds_serve_seat=False)
+
+
+def world():
+    rows, facts = [], {}
+    for i, k in enumerate(HONEST):
+        rows.append(R("b" + k, "ownership:binding", sub=k, author="oH%d" % i, claimed_at=100)); facts[k] = dict(FACT, claimed_at=100)
+    for k in ATT:
+        rows.append(R("b" + k, "ownership:binding", sub=k, author="OA", claimed_at=100)); facts[k] = dict(FACT, claimed_at=100)
+    rows.append(R("P1", "period", value=b"v1", claimed_at=900, signer="H0", deps=[r["id"] for r in rows]))
+    late = [R("r" + k, "ownership:binding", sub=k, author="F" + k, target="b" + k, claimed_at=1200, deps=["P1"]) for k in ATT]
+    late.append(R("wd", "withdraw", target="bH0", target_fam="ownership:binding", sub="H0", author="oH0", deps=["P1"]))
+    late.append(R("bL1", "ownership:binding", sub="L1", author="oL1", claimed_at=500, deps=["P1"]))   # backdated claim
+    late.append(R("occH1", "identity:occurrence", sub="H1", identity="iH1", deps=["P1"]))              # occurrence after P
+    facts["L1"] = dict(FACT, claimed_at=500)
+    return rows, late, facts
 
 
 def views(rows, late):
@@ -221,35 +253,254 @@ def views(rows, late):
         for sub in itertools.combinations(late, k):
             ids = {r["id"] for r in sub}
             if all(d in ids or d not in byid for r in sub for d in r["deps"]):
-                yield dict(rows=rows + list(sub))
+                yield ids, rows + list(sub)
 
 
-def check_period(out):
-    rows, late, joins = anchor_fixture()
-    res = {}
-    for v in views(rows, late):
-        ns = C.ranking_nodes(v, joins, "P", 1000)
-        res.setdefault(tuple(ns), 0); res[tuple(ns)] += 1
-        pool = [N(x, "ow" + x) for x in ns]
-        for k in KEYS[:6]:   # the custodian list is a function of the nodes that rank, hence of the view only through them
-            res.setdefault(("cust", k, tuple(C.custodians(pool, k, 2, C.rank_sha, b"P"))), 0)
-    outcomes = {k for k in res if k and k[0] != "cust"}
-    custs = {}
-    for k in res:
-        if k and k[0] == "cust": custs.setdefault(k[1], set()).add(k[2])
-    if outcomes != {("N0", "N1")}: out.append(("period", "readers holding P disagree or a late node ranks: %s" % sorted(outcomes)))
-    if any(len(v) != 1 for v in custs.values()): out.append(("period", "custodian lists differ between readers"))
-    return outcomes
+def expected_ranking(ids):
+    ex = {k for k in HONEST[1:]}
+    if "wd" not in ids: ex.add("H0")
+    ex |= {k for k in ATT if "r" + k not in ids}
+    return ex
 
 
-def period_demo():
-    """Anchor (ii): what it does with the same views."""
+def check_anchor(out):
+    rows, late, facts = world()
+    seen, prev = [], {}
+    for ids, vrows in views(rows, late):
+        ns = PR.ranking_nodes(vrows, facts, "P1", 1000)
+        got = {n["kid"] for n in ns}
+        if got != expected_ranking(ids):
+            out.append(("anchor", "view %s ranks %s, expected %s" % (sorted(ids), sorted(got), sorted(expected_ranking(ids)))))
+        if "L1" in got: out.append(("anchor", "late node entered"))
+        if {n["kid"] for n in ns if n["kid"] in ATT and n["owner"] != "OA"}:
+            out.append(("anchor", "a re-bound node ranks under a fresh owner"))
+        seen.append((ids, got))
+    # monotone: a view holding more rows ranks a subset (late rows only take nodes away)
+    for i1, g1 in seen:
+        for i2, g2 in seen:
+            if i1 <= i2 and not g2 <= g1: out.append(("anchor", "late rows added a node"))
+    # the owner of A1..A3 holds at most one place per key, rebound or not; the attack (three fresh owners) takes none
+    full = rows + late
+    att_nodes = PR.ranking_nodes(full, facts, "P1", 1000)
+    for k in KEYS[:30]:
+        if set(C.custodians(att_nodes, k, TARGET, C.rank_sha, b"v1")) & set(ATT):
+            out.append(("anchor", "rebound nodes hold places"))
+    return len(seen)
+
+
+def anchor_ii_demo():
     C.MUT.add("anchor_claimed")
     try:
-        rows, late, joins = anchor_fixture()
-        return {tuple(C.ranking_nodes(v, joins, "P", 1000)) for v in views(rows, late)}
+        rows, late, facts = world()
+        return {tuple(sorted(n["kid"] for n in PR.ranking_nodes(v, facts, "P1", 1000))) for _, v in views(rows, late)}
     finally:
         C.MUT.discard("anchor_claimed")
+
+
+def check_novalue(out):
+    rows, late, facts = world()
+    nodes_all = [C.node(k, "o" + k, device_class="server", holds_serve_seat=(k == "H3")) for k in HONEST]
+    p0 = R("P0", "period", value=None, signer="H0", deps=[r["id"] for r in rows[:-1]])
+    base = rows[:-1] + [p0]
+    for k in KEYS[:30]:
+        if PR.places(base, facts, k, TARGET): out.append(("novalue", "a node holds a place with no period value"))
+    if PR.fallback_holders("H0", nodes_all) != ["H0", "H3"]: out.append(("novalue", "fallback is the signer plus a serve seat"))
+    # a later period with no value keeps the last value; salt and standing set from the same row (P1)
+    p2 = R("P2", "period", value=None, prev="P1", signer="H1", deps=["P1", "bL1x"])
+    nb = R("bL1x", "ownership:binding", sub="L1", author="oL1", claimed_at=500, deps=["P1"])
+    w2 = rows + [nb, p2]
+    if PR.value_in_force(w2) != (b"v1", "P1"): out.append(("novalue", "last value not kept: %s" % (PR.value_in_force(w2),)))
+    for k in KEYS[:30]:
+        if PR.places(w2, facts, k, TARGET, 1000) != PR.places(rows, facts, k, TARGET, 1000):
+            out.append(("novalue", "standing set read from the later row, not the row carrying the value"))
+    # a later period WITH a value reads its own set (same row for salt and set): L1 stands under P3
+    p3 = R("P3", "period", value=b"v3", prev="P2", signer="H2", deps=["P2"])
+    if PR.value_in_force(w2 + [p3]) != (b"v3", "P3"): out.append(("novalue", "new value"))
+    if "L1" not in {n["kid"] for n in PR.ranking_nodes(w2 + [p3], facts, "P3")}: out.append(("novalue", "set at P3"))
+    # a frozen value admits no late entry: every view holding P1 has the same places
+    ref = None
+    for ids, v in views(rows, late):
+        pl = tuple(tuple(PR.places(v, facts, k, TARGET)) for k in KEYS[:10])
+        # views may drop nodes (late endings/rebinds); late ENTRY is the property: places never include a late node
+        for t in pl:
+            if "L1" in t: out.append(("novalue", "late entry in a frozen value"))
+
+
+def check_signer(out):
+    rng = random.Random(7)
+    DN = [C.node("d%02d" % i, "q%02d" % i) for i in range(14)]
+    own = {"q00", "q01", "q02", "q03"}
+    keys = KEYS[:40]
+    gain, trials = 0, 60
+    for t in range(trials):
+        va, vb = b"va%d" % rng.randrange(10**9), b"vb%d" % rng.randrange(10**9)
+        sc = lambda v: PR.own_count(v, keys, DN, own, TARGET)
+        got = PR.chosen_value([va, vb], va, sc)
+        gain += sc(got) - sc(va)
+    nv, cg = composite_demo()
+    if not (nv > 1 and cg > 0): out.append(("signer", "composite does not give the aggregator a choice"))
+    if gain != 0: out.append(("signer", "the period row's signer steers the value: gain %d over %d" % (gain, trials)))
+    return gain
+
+
+def composite_demo():
+    rng = random.Random(11)
+    DN = [C.node("d%02d" % i, "q%02d" % i) for i in range(14)]
+    own, keys = {"q00", "q01", "q02", "q03"}, KEYS[:40]
+    g, n = 0, 40
+    for t in range(n):
+        shares = [b"share%d_%d" % (i, rng.randrange(10**9)) for i in range(5)]
+        vals = PR.composite_values(shares, 3)
+        honest = PR.composite_values(shares, 5)
+        h = next(iter(honest))
+        sc = lambda v: PR.own_count(v, keys, DN, own, TARGET)
+        g += max(sc(v) for v in vals) - sc(h)
+    return len(vals), g / n
+
+
+# ---- wager alpha ------------------------------------------------------------------------------------------------
+def alpha_report(out):
+    rng = random.Random(5)
+    seats = ["s%d" % i for i in range(5)]
+    op = {k: bytes([i + 1]) * 8 for i, k in enumerate(seats)}
+    commits = [(k, PR.commit_of(k, op[k])) for k in seats]
+    stay = b"stay-value"
+    new = PR.alpha_new(seats, op)
+    # one seat's reachable values (others open honestly): open or withhold
+    for s in seats:
+        reach = {PR.alpha_value(seats, commits, op, stay), PR.alpha_value(seats, commits, {k: v for k, v in op.items() if k != s}, stay)}
+        if reach != {new, stay}: out.append(("alpha", "seat %s reaches %d values" % (s, len(reach))))
+    # a coalition of two: still two values
+    reach = {PR.alpha_value(seats, commits, {k: v for k, v in op.items() if k not in cs}, stay)
+             for cs in itertools.chain([()], itertools.combinations(seats, 2))}
+    if reach != {new, stay}: out.append(("alpha", "coalition reaches %d values" % len(reach)))
+    # equivocation: a seat commits two openings. void rule: two values; "either" rule: three (a kill if adopted)
+    alt = b"\x99" * 8
+    eqc = commits + [("s2", PR.commit_of("s2", alt))]
+    r_void = {PR.alpha_value(seats, eqc, h, stay, "void") for h in (op, dict(op, s2=alt), {k: v for k, v in op.items() if k != "s2"})}
+    r_either = {PR.alpha_value(seats, eqc, h, stay, "either") for h in (op, dict(op, s2=alt), {k: v for k, v in op.items() if k != "s2"})}
+    if len(r_void) > 2: out.append(("alpha", "void rule reaches %d" % len(r_void)))
+    if len(r_either) != 3: out.append(("alpha", "either rule: %d" % len(r_either)))
+    # standing set is read from the commitments' past: the same in every causally closed view of openings and late rows
+    rows = [R("b" + k, "ownership:binding", sub=k, author="o" + k, claimed_at=1) for k in seats]
+    cm = [R("c" + k, "msg", deps=["b" + k]) for k in seats]
+    late = [R("o" + k, "msg", deps=["c" + k]) for k in seats] + [R("bX", "ownership:binding", sub="X", author="oX", deps=["c" + seats[0]])]
+    standing, vals = set(), set()
+    for ids, v in views(rows + cm, late):
+        byid = index_rows(v)
+        pa = set()
+        for k in seats: pa |= C.past(byid, "c" + k) | {"c" + k}
+        standing.add(frozenset(r["sub"] for r in v if r["fam"] == "ownership:binding" and r["id"] in pa))
+        held = {k: op[k] for k in seats if "o" + k in ids}
+        vals.add(PR.alpha_value(seats, commits, held, stay))
+    if len(standing) != 1: out.append(("alpha", "views give %d standing sets" % len(standing)))
+    if vals != {new, stay}: out.append(("alpha", "values across views: %d" % len(vals)))
+    # the withholding seat's option: gain by publication order
+    DN = [C.node("d%02d" % i, "q%02d" % i) for i in range(14)]
+    keys, own = KEYS[:40], {"q00"}
+    sc = lambda v: PR.own_count(v, keys, DN, own, TARGET)
+    pm = sum(sc(b"prior%d" % i) for i in range(200)) / 200.0
+    T, honest_open, last, first = 400, 0, 0, 0
+    for t in range(T):
+        stay_t = b"stay%d" % rng.randrange(10**9)
+        newv = PR.alpha_new(seats, {k: bytes([rng.randrange(256)]) * 8 for k in seats})
+        cn, cs = sc(newv), sc(stay_t)
+        honest_open += cn
+        last += max(cn, cs)                 # opens last: sees every other opening, so knows the new value exactly
+        first += cn if pm >= cs else cs     # opens before the others: knows only the stay value and the prior mean
+    return dict(last_gain=(last - honest_open) / T, first_gain=(first - honest_open) / T, honest=honest_open / T,
+                reach_void=len(r_void), reach_either=len(r_either))
+
+
+def index_rows(rows):
+    return {r["id"]: r for r in rows}
+
+
+# ---- wager beta -------------------------------------------------------------------------------------------------
+def beta_report(out):
+    P = PR
+    n = 12
+    bs = [P.mkrow("ownership:binding", sub="N%02d" % i, author="o%02d" % i) for i in range(n)]
+    facts = {"N%02d" % i: dict(FACT) for i in range(n)}
+    Rr = P.mkrow("msg", deps=[b["id"] for b in bs[:10]])         # R: nodes 10, 11 bind after it (not in its past)
+    laterb = [P.mkrow("ownership:binding", sub=s, author="o" + s, deps=[Rr["id"]]) for s in ("N10", "N11")]
+    allrows = bs[:10] + [Rr]
+    W = P.mkrow("withdraw", deps=[Rr["id"]], target=Rr["id"])
+    # circular: a reader holding only R's id needs R to compute the places
+    try:
+        P.beta_places([], facts, Rr["id"], ("row", Rr["id"]), TARGET); circular = False
+    except P.NeedRow:
+        circular = True
+    # break the circle: R from anyone (the id checks the bytes), then its ancestry, then the places for rows naming R
+    holders = {"liar": ("lie", {}), "mute": ("none", {}), "ok": ("honest", {r["id"]: r for r in allrows + laterb})}
+    def get(rid):
+        for mode, held in holders.values():
+            r = held.get(rid)
+            if mode == "lie" and rid in holders["ok"][1]: r = dict(holders["ok"][1][rid], author="evil", signer="evil")
+            if mode == "none": r = None
+            if r is not None and P.digest_of(r) == rid:
+                return r
+        return None
+    liar_rejected = P.digest_of(dict(Rr, signer="evil")) != Rr["id"]
+    got, todo, fetches = {}, [Rr["id"]], 0
+    while todo:
+        x = todo.pop()
+        if x in got: continue
+        r = get(x); fetches += 1
+        if r is None: break
+        got[x] = r; todo += [d for d in r["deps"]]
+    reader_places = {k: P.beta_places(list(got.values()), facts, Rr["id"], ("row", Rr["id"]), TARGET)[0] for k in ("a",)}
+    full_places = P.beta_places(allrows + laterb, facts, Rr["id"], ("row", Rr["id"]), TARGET)[0]
+    resolved = reader_places["a"] == full_places and "N10" not in full_places
+    if not (circular and liar_rejected and resolved): out.append(("beta", "circle %s liar %s resolved %s" % (circular, liar_rejected, resolved)))
+    # the rank-order walk under minted later nodes
+    steps, disagree = {}, {}
+    ten = [P.mkrow("ownership:binding", sub="N%02d" % i, author="o%02d" % i) for i in range(30)]
+    for M in (0, 10, 100, 1000):
+        f = {"N%02d" % i: dict(FACT) for i in range(30)}
+        rows = list(ten)
+        rr = P.mkrow("msg", deps=[b["id"] for b in ten])
+        rows.append(rr)
+        for j in range(M):
+            s = "m%04d" % j
+            rows.append(P.mkrow("ownership:binding", sub=s, author="om" + s, deps=[rr["id"]])); f[s] = dict(FACT)
+        tot, dis = 0, 0
+        ks = [("row", "k%d" % i) for i in range(20)]
+        for k in ks:
+            pl, st = P.beta_places(rows, f, rr["id"], k, TARGET)
+            pc, _ = P.beta_places(rows, f, rr["id"], k, TARGET, cap=10)
+            tot += st; dis += (pl != pc)
+        steps[M], disagree[M] = tot / len(ks), dis
+    unbounded = steps[1000] > 20 * max(steps[0], 1) and disagree[1000] > 0
+    past_cost = len(C.past(index_rows(rows), rr["id"]))
+    if not unbounded: out.append(("beta", "walk not unbounded: %s" % steps))
+    # key planes: the salt of a key's custody is the row that introduces it
+    rec = P.mkrow("key:record", sub="K"); bd = P.mkrow("ownership:binding", sub="K", author="O", deps=[rec["id"]])
+    oc = P.mkrow("identity:occurrence", sub="K", identity="I", deps=[bd["id"]])
+    chain1 = P.introducing_rows("K", [rec, bd, oc])
+    rec2 = P.mkrow("key:record", sub="K", author="issuer2"); bdc = P.mkrow("ownership:binding", sub="K", author="O")
+    conc = P.introducing_rows("K", [rec2, bdc, rec])
+    held_only_key = P.key_salt("K", [])
+    if not (len(chain1) == 1 and len(conc) == 3 and held_only_key is None):
+        out.append(("beta", "key plane salts %s %s %s" % (chain1, conc, held_only_key)))
+    # grinding: a signer mints candidate R ids and keeps the one whose places are all its own owners
+    DN = [C.node("d%02d" % i, "q%02d" % i) for i in range(20)]
+    own = {"q%02d" % i for i in range(6)}
+    byk = {x["kid"]: x["owner"] for x in DN}
+    def tries(salt_of, start):
+        for t in range(1, 20001):
+            rid = "g%d_%d" % (start, t)
+            cs = C.custodians(DN, ("row", rid), TARGET, C.rank_sha, salt_of(rid))
+            if all(byk[c] in own for c in cs): return t, rid
+        return 20000, None
+    tb = [tries(lambda r: r.encode(), s)[0] for s in range(20)]
+    tp = [tries(lambda r: b"v1", s)[0] for s in range(20)]
+    tr, rid = tries(lambda r: r.encode(), 99)
+    st = C.Store(DN, TARGET, [R(rid, "msg"), R("Wg", "withdraw", target=rid)])
+    hidden = "Wg" not in st.fetch(("row", rid), withhold=set(st.custodians(("row", rid))))
+    return dict(circular=circular, liar_rejected=liar_rejected, resolved=resolved, fetches=fetches, steps=steps, disagree=disagree,
+                past_cost=past_cost, chain1=len(chain1), conc=len(conc), grind_beta=sum(tb) / len(tb), grind_period=sum(tp) / len(tp),
+                expected=1140 / 20.0, hidden=hidden)
 
 
 def check(plant=None):
@@ -258,14 +509,16 @@ def check(plant=None):
     out = []
     try:
         check_keys(out); check_order(out); check_order_free(out); n = check_chain(out); check_keyplane(out)
-        check_withhold(out); check_period(out)
+        check_withhold(out); check_fetch_default(out); check_anchor(out); check_novalue(out); check_signer(out)
+        alpha_report(out); beta_report(out)
     finally:
         C.MUT.clear()
     return out
 
 
 PLANTS = ("chain_root", "target_unread", "family_in_key", "occurrence_no_identity", "binding_no_owner", "two_per_owner",
-          "tie_higher_kid", "stop_at_first", "anchor_claimed")
+          "tie_higher_kid", "stop_at_first", "anchor_claimed", "rebound_after_period", "ended_after_still_ranks", "genesis_set",
+          "signer_picks_period_row")
 
 
 def main():
@@ -275,7 +528,7 @@ def main():
     for plant in PLANTS:
         b = check(plant)
         caught += bool(b)
-        print("  plant %-24s %s (%s)" % (plant, "caught" if b else "NOT CAUGHT", ", ".join(sorted({p for p, _ in b}))))
+        print("  plant %-26s %s (%s)" % (plant, "caught" if b else "NOT CAUGHT", ", ".join(sorted({p for p, _ in b}))))
         if not b: problems.append(("plant", plant))
     C.MUT.clear()
     o = []
@@ -283,13 +536,34 @@ def main():
     q = check_withhold([])
     print("  open point for CC: a reader holding only an owner's key finds the owner's bindings but %s a withdrawal of one"
           % ("ALSO finds" if OPEN_POINT.get("owner finds withdrawal of its binding") else "does NOT find"))
-    print("  withholding: stop-at-first misses W when the first custodian withholds; every-custodian never misses; quorum misses (withholders w, asked m): %s"
+    print("  fetch: R's bytes from the first custodian that serves; rows naming R from every answering place of the target (a silent "
+          "place passed over, at most ten tried); W is kept back only where every answering place withholds")
+    print("  withholding, stop-at-first and quorum (withholders w, asked m) misses: %s"
           % ", ".join("w=%d,m=%d:%d" % (w, m, b) for (w, m), b in sorted(q.items()) if b))
-    print("  period views: anchor (i) outcomes %s ; anchor (ii) outcomes %s"
-          % (sorted(check_period([])), sorted(period_demo())))
+    print("  anchor (i) on the binding: %d views, ranking set exact in each; anchor (ii) outcomes over the same views: %d distinct sets"
+          % (check_anchor([]), len(anchor_ii_demo())))
+    nv, cg = composite_demo()
+    print("  census composite (CC 6.1.9): the aggregator reaches %d values, mean gain %.2f own places over 40 keys: the composite FAILS "
+          "(signer gets a choice); derived value: gain 0" % (nv, cg))
+    ao, bo = [], []
+    A = alpha_report(ao)
+    B = beta_report(bo)
+    print("  ALPHA %s: any seat or pair reaches {new, stay} only (2 values); equivocation reaches %d (void rule) or %d (either rule: a kill "
+          "if adopted); one standing set in every closed view; values across views {new, stay}. Withholding option, own places over 40 "
+          "keys: honest open %.2f, last opener %.2f (+%.2f), first opener %.2f (+%.2f). A silent seat freezes the value."
+          % ("KILLED" if ao else "SURVIVES", A["reach_void"], A["reach_either"], A["honest"], A["honest"] + A["last_gain"], A["last_gain"],
+             A["honest"] + A["first_gain"], A["first_gain"]))
+    print("  BETA %s: circle broken by fetching R from anyone (id checks bytes; liar rejected %s; %d fetches; places match the full reader %s); "
+          "rank-order walk steps by minted nodes %s, readers capped at 10 disagree on keys %s, past-walk cost %d rows regardless; key plane: "
+          "introducing rows one in a chain (%d), %d when concurrent, and a reader holding only the key has no salt; grinding tries to take "
+          "all places with 6 of 20 owners: beta %.0f, period %.0f (expected %.0f), W kept back after the grind: %s"
+          % ("KILLED" if (B["steps"][1000] > 20 * B["steps"][0] or B["conc"] != 1) else "SURVIVES", B["liar_rejected"],
+             B["fetches"], B["resolved"], {m: round(s, 1) for m, s in B["steps"].items()}, B["disagree"], B["past_cost"], B["chain1"],
+             B["conc"], B["grind_beta"], B["grind_period"], B["expected"], B["hidden"]))
     print("RESULT: %s: key cases, eligibility and order, is_custodian agreement, order-free, %d chains (replace/withdraw/recant, length <= 5) walked "
-          "forward, key plane one-fetch with owner and identity, withholding (every-custodian closes it), period anchors (i) vs (ii); "
-          "%d of %d planted breaks caught" % ("ok" if not problems else "FAIL", nchains, caught, len(PLANTS)))
+          "forward, key plane one-fetch with owner and identity, default fetch (every answering place, silent places passed over), anchor (i) "
+          "on the binding vs (ii), no period value, signer choice, alpha, beta; %d of %d planted breaks caught"
+          % ("ok" if not problems else "FAIL", nchains, caught, len(PLANTS)))
     return 1 if problems else 0
 
 

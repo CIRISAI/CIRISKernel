@@ -18,7 +18,8 @@ distinct domains; its bytes are
 Nothing from an index, no chain root. A chain is walked forward one fetch a link.
 
 Plants (MUT): chain_root, target_unread, family_in_key, occurrence_no_identity, binding_no_owner, two_per_owner,
-tie_higher_kid, stop_at_first, anchor_claimed.
+tie_higher_kid, stop_at_first (period.py adds anchor_claimed, rebound_after_period, ended_after_still_ranks,
+genesis_set, signer_picks_period_row).
 """
 import hashlib
 
@@ -30,9 +31,10 @@ WITHDRAWS = ("withdraw", "recant")
 SERVE = ("server", "embedded", "service")
 
 
-def row(id, fam, sub=None, target=None, identity=None, author=None, target_fam=None, deps=(), claimed_at=None, root=None):
+def row(id, fam, sub=None, target=None, identity=None, author=None, target_fam=None, deps=(), claimed_at=None, root=None, value=None, prev=None,
+        signer=None):
     return dict(id=id, fam=fam, sub=sub, target=target, identity=identity, author=author,
-                target_fam=target_fam, deps=tuple(deps), claimed_at=claimed_at, root=root or id)
+                target_fam=target_fam, deps=tuple(deps), claimed_at=claimed_at, root=root or id, value=value, prev=prev, signer=signer)
 
 
 def node(kid, owner, occurrence_live=True, transport_destination=True, opted_out=False, device_class="server",
@@ -135,15 +137,37 @@ class Store:
             rs = [r for r in rs if r["target"] != key[1]]
         return rs
 
-    def fetch(self, key, withhold=(), m=None):
-        cs = self.custodians(key)
+    PLACES = 10     # at most ten places are tried
+
+    def fetch(self, key, withhold=(), m=None, down=()):
+        """Rows under a key: ask every node holding one of its `target` places; a place that does not answer (down) is
+        passed over in the order, at most ten places tried. m caps how many answering places are asked (quorum)."""
+        want = self.target if m is None else m
         if "stop_at_first" in MUT:
-            m = 1
+            want = 1
+        order = custodians(self.nodes, key, self.PLACES, self.rank, self.period)
+        asked = []
+        for c in order:
+            if c in down:
+                continue
+            asked.append(c)
+            if len(asked) == want:
+                break
         out = {}
-        for c in (cs if m is None else cs[:m]):
+        for c in asked:
             for r in self.fetch_one(c, key, withhold):
                 out[r["id"]] = r
         return out
+
+    def fetch_row_bytes(self, rid, withhold=(), down=()):
+        """R's own bytes: the first custodian that serves (the id checks the bytes). A withholder serves the row."""
+        for c in custodians(self.nodes, ("row", rid), self.PLACES, self.rank, self.period):
+            if c in down:
+                continue
+            for r in self.held.get((c, ("row", rid)), []):
+                if r["id"] == rid:
+                    return r
+        return None
 
 
 def walk_forward(store, rid):
@@ -164,22 +188,3 @@ def past(rows_by_id, pid):
             if d not in out and d in rows_by_id:
                 out.add(d); todo.append(d)
     return out
-
-
-def ranking_nodes(view, joins, pid, period_start):
-    """(c): the nodes that rank under the period fixed by row pid, as read from a reader's view (set of row ids).
-    joins: node -> (binding row id, occurrence row id). Anchor (i): both rows in the causal past of pid.
-    Anchor (ii): the node's occurrence claimed_at is earlier than the period start."""
-    byid = {r["id"]: r for r in view["rows"]}
-    pa = past(byid, pid)
-    out = []
-    for n, (b, o) in joins.items():
-        if b not in byid or o not in byid:
-            continue
-        if "anchor_claimed" in MUT:
-            ok = byid[o]["claimed_at"] < period_start
-        else:
-            ok = b in pa and o in pa
-        if ok:
-            out.append(n)
-    return sorted(out)
