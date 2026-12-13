@@ -193,8 +193,11 @@ CASES = [
     ("an offer of moderate naming a row, under an admission's policy, is a conferral by its shape (no structural "
      "election in this tag)",
      [GM, grp("r", "offer", "B", "moderate", "community_invite", of="g")], "r", ("duty_confer", "duty", "community")),
-    ("the holders' withdrawal: an unseat of a duty counted over the duty holders",
-     [FH, grp("r", "unseat", "A", "moderate", "moderator_recall", counted="duty")], "r", ("duty_withdraw", "duty", "community")),
+    # CC 4.5.13: "A counted withdrawal of a seat ends it where its voices meet either count, the members' recall or the
+    # duty holders' own, and it states neither": the `counted` a duty unseat states is ignored (seat.union_row), the act
+    # is the recall's, read by the union of the two counts
+    ("an unseat of a duty counted over the duty holders is the same act: `counted` is ignored (it states neither count)",
+     [FH, grp("r", "unseat", "A", "moderate", "moderator_recall", counted="duty")], "r", ("recall", "duty", "community")),
     ("the recall: an unseat of a duty counted over the members, whatever it states",
      [FH, grp("r", "unseat", "A", "moderate", "duty_withdraw")], "r", ("recall", "duty", "community")),
     ("the holders' conferral of a detector seat (CC 4.5.7)",
@@ -274,10 +277,10 @@ CASES = [
      [GM, grp("r", "offer", "X", None, "accord_halt")], "r", None),
     ("a ranked offer of review is review's conferral: the election seats moderate alone (CC 4.5.13)",
      [FH, grp("r", "offer", "B", "review", "moderator_election", counted="member")], "r", ("duty_confer", "duty", "community")),
-    ("an unseat of a duty counted over the agents is no act: a recall counts the members exactly",
-     [FH, grp("r", "unseat", "A", "moderate", "moderator_recall", counted="agent")], "r", None),
-    ("an unseat of a duty counted over one duty's holders is no act: a withdrawal counts the duty holders exactly",
-     [FH, grp("r", "unseat", "A", "moderate", "duty_withdraw", counted="moderate")], "r", None),
+    ("an unseat of a duty counted over the agents is the same act: `counted` is ignored (CC 4.5.13: it states neither)",
+     [FH, grp("r", "unseat", "A", "moderate", "moderator_recall", counted="agent")], "r", ("recall", "duty", "community")),
+    ("an unseat of a duty counted over one duty's holders is the same act: `counted` is ignored (CC 4.5.13)",
+     [FH, grp("r", "unseat", "A", "moderate", "duty_withdraw", counted="moderate")], "r", ("recall", "duty", "community")),
     ("a founding row of a scope KINDS does not name founds a community: the binding reaches every room",
      [GC, grp("r", "offer", "X", "member", "community_invite", counted="club")], "r", ("admit", "member", "community")),
     ("an object that is a row and no founding row has no kind",
@@ -593,10 +596,11 @@ CONCLUDE = [
      [FH4, grp("r", "unseat", "A", "moderate", "moderator_recall", signer="B", cosigners=("C",))], "r", False, False),
     ("and B, C and D do", [FH4, grp("r", "unseat", "A", "moderate", "moderator_recall", signer="B", cosigners=("C", "D"))],
      "r", True, True),
-    ("a duty holders' unseat stating moderator_recall is no recall (its act is the withdrawal, fixed duty_withdraw): "
-     "with the table it concludes nothing",
+    ("a duty unseat stating counted duty and moderator_recall: `counted` is ignored (CC 4.5.13, it states neither), so "
+     "B, C and D, three of the three other members, end A's seat under the table; without it the stated policy is read "
+     "over the duty holders alone and concludes nothing",
      [FH4, grp("r", "unseat", "A", "moderate", "moderator_recall", signer="B", counted="duty", cosigners=("C", "D"))],
-     "r", False, False),
+     "r", True, False),
     ("a members' unseat of a duty stating another policy (community_remove) is refused: the recall's row is fixed",
      [FH4, grp("r", "unseat", "A", "moderate", "community_remove", signer="B", cosigners=("C", "D"))], "r", False, True),
     # ---- step 5: the protocol change; Q1: a change meets the protocol in force and the standing default (both) -

@@ -970,9 +970,9 @@ PLANTS = (("count_heads_unread", ST.MUT), ("all_heads_read", ST.MUT), ("head_any
           ("lone_offer_unread", ST.MUT), ("lone_offer_same_scope", ST.MUT), ("fold_acceptance_unread", ST.MUT),
           ("heads_not_antichain", ST.MUT), ("window_opener_old_head", ST.MUT), ("lone_offer_self_path", ST.MUT),
           ("self_fork_unread", ST.MUT), ("t_unread", ST.MUT), ("rescue_unread", ST.MUT), ("rescue_by_merge", ST.MUT),
-          ("rescue_reads_void_seats", ST.MUT), ("fork_by_depth", ST.MUT), ("meet_tips", ST.MUT),
+          ("rescue_reads_void_seats", ST.MUT), ("rescue_counts_forked_voice", ST.MUT), ("fork_by_depth", ST.MUT), ("meet_tips", ST.MUT),
           ("regime_before_change", ST.MUT), ("reader_exclusion_unread", ST.MUT),           ("ack_unvoids", CP.MUT), ("void_cuts_in_roster", ST.MUT),
-          ("t_counts_beneficiary", ST.MUT), ("ack_self_fork_unread", CP.MUT), ("t_counts_posts", ST.MUT), ("t_counts_sided_seat", ST.MUT),
+          ("t_counts_beneficiary", ST.MUT), ("ack_self_fork_unread", CP.MUT), ("t_counts_posts", ST.MUT), ("t_counts_sided_seat", ST.MUT), ("union_no_member_line", ST.MUT), ("union_no_duty_line", ST.MUT), ("union_one_line", ST.MUT),
           ("t_strict_standing", ST.MUT), ("regime_protocol_only", ST.MUT))
 # retired with the acceptance fix (k06-fix-accept): acceptance_ends_unread (completing's withdrawal-in-P test: the seat build now
 # reads the same withdrawal in an acceptance's past, so no case tells them apart; a counted conferral's concurrent
@@ -1015,6 +1015,48 @@ def orders(rows):
         rnd.shuffle(p)
         out.append(p)
     return out
+
+
+# a duty withdrawal that states no count is a union row (CC 4.5.13: "it states neither"), judged at the fork PER DOOR:
+# the duty door's voices rest on the self-forked siblings (void, as WT3), the recall door's on genuine members. A, C, D,
+# E and F, five of the six others of B, meet the recall (more than two thirds): the row stands by that door alone, and
+# B's seat ends; dropping the member door's line voids it wrongly (MUTATION union_no_member_line)
+_WWR = ST.unseat("wb", "A", "B", "moderate", OBJ, "group", WWB["head"] + ("kB", "kC", "kD", "kE"), head=WWB["head"],
+                 cosigners=("C", "D", "E", "F"))
+CASES += [
+    (LO, "WR1: the same row with F's voice too (A, C, D, E, F: five of the six others of B) states no count: the duty "
+         "door's voices rest on the siblings and count for nothing, the recall door's are genuine members: the row "
+         "stands by the recall and B's seat ends",
+     WT1 + [_WWR], None, {"zC": T, "wb": T}, {"moderate": frozenset("AF")},
+     {"wb", "zC", "zD", "zE", "kC", "kD", "kE"}),
+    (LO, "WR2: WT3's row stating `counted: member` is read as WT3 reads it: it states neither count, so the stated count "
+         "narrows nothing and the row is void as before (MUTATION union_one_line: read on the member line alone it "
+         "stands)",
+     WT1 + [dict(WWB, counted="member", policy=None)], None, {"zC": T, "wb": T}, {"moderate": frozenset("ABF")},
+     {"wb", "zC", "zD", "zE"}),
+    (LO, "WR3: A, B and F withdraw C's seat (A and B hold a duty at the fork point or by the other line's own non-forked "
+         "change, F by the closer): the recall door is not met (three of six), the duty door is met by genuine "
+         "voices: the row stands by the duty door alone (MUTATION union_no_duty_line: it is void)",
+     WT1 + [ST.unseat("wb", "A", "C", "moderate", OBJ, "group", ("c", "zC", "kB", "kC", "kD", "kE", "kF"),
+                      head=("c", "zC"), cosigners=("B", "F"))], None, {"zC": T, "wb": T},
+     {"moderate": frozenset("ABF")}, {"zC", "zD", "zE"}),
+    # the rescue reads no voice of a self-forked change (MUTATION rescue_counts_forked_voice): E and C sign w1 at aG and
+    # w2 at the older head aF, so w2 is self-forked and E, C are forked voices (w2 is kept by T: a tie)
+    (SF, "RF1: an admission of Z naming xd and aG, signed by A, B (both sides of xd's fork) and E, a member at its heads "
+         "who signed only the honest line of xd's fork but voiced the self-forked w2: E is no rescuing voice, so it is "
+         "void with xd and Z is not seated",
+     lprime(("A", "B"), ("A", "B", "C", "D")) + [QA("w1", "P", ("E", "C"), ("aG",)), QA("w2", "Q", ("E", "C"), ("aF",)),
+                                                  QA("mz", "Z", ("A", "B", "E"), ("xd", "aG"))],
+     None, {"mz": T, "w1": T, "w2": T}, {"member": frozenset("ABCDEFGP")}, {"dc", "mz", "w2", "xd"}),
+    (LO, "RF2: the union door path: A, B, C and D sign w1 at aG and w2 at the older aF (w2 self-forked, so they are forked "
+         "voices), then F and B withdraw A's seat naming the void sibling zC: B is a duty holder and no rescuing voice, F "
+         "alone is under the floor of two, so the row is void with zC and A keeps moderate",
+     WT1 + [admit("w1", "P", ("A", "B", "C", "D"), ("aG",)), admit("w2", "Q", ("A", "B", "C", "D"), ("aF",)),
+            ST.unseat("wb", "F", "A", "moderate", OBJ, "group", ("c", "zC", "kB", "kC", "kD", "kE", "kF"),
+                      head=("c", "zC"), cosigners=("B",))],
+     None, {"wb": T, "zC": T}, {"moderate": frozenset("ABF"), "member": SEVEN | {"P"}},
+     {"w2", "wb", "zC", "zD", "zE"}),
+]
 
 
 def want(concl, holds, stale):

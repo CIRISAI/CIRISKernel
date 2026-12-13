@@ -1,5 +1,18 @@
 # Changelog — ciris-kernel
 
+## [0.6.26]
+
+Text: CIRISConstitution `rc24` 1ca8bf0 (CC 4.5.13, CC 4.5.4, CC 3.1.3.1); tables still pinned at `v1.0-rc24-pre1`.
+
+- A counted withdrawal of a duty seat ends it where its voices meet either count, the members' recall or the duty
+  holders' own, and it states neither (CC 4.5.13). Each count is judged on its own line, and the withdrawal stands
+  where one of them stands: under rule 4 a door's voices count only by standing on that door's line, and the row cuts
+  on the line of the door that survives. `SeatRow::counted()` is no longer read for a duty unseat; `act_of` returns
+  `Act::Recall` for every counted duty unseat (`Act::DutyWithdraw` is no longer produced for an unseat).
+- The duty holders' withdrawal leaves out the holder concerned by its person: no key of that person is a voice, and
+  that person is not in its base (CC 4.5.4). New `Persons::apart_keys`.
+- Adapters: a duty unseat needs no `counted` member; present the row as is.
+
 ## [0.6.25]
 
 Pins Constitution `v1.0-rc24-pre1` (unchanged). One fix (CIRISKernel#114; CC 2.4.1.1 "Who may revoke a key").

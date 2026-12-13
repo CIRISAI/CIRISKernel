@@ -75,6 +75,11 @@ CASES = [
      "base and a voice (2 of 3 is not more than two thirds)", [room(3), recall("rc", "A", "BC", policy=PLAIN_FLOOR)], MOD("A")),
 ]
 
+# a counted unseat of a duty seat is read by the union of the two counts (CC 4.5.13: "it states neither"), the holder
+# concerned by person (CC 4.5.4): check_recall_union.py's cases, replayed by the crate with these
+import check_recall_union as RU  # noqa: E402
+CASES += RU.RECALL_CASES
+
 PLANTS = ("recall_at_least", "floor_unread", "recall_holder_in_base", "recall_holder_voice", "recall_as_strictfloor")
 
 

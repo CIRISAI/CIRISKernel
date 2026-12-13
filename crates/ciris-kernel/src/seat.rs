@@ -957,9 +957,10 @@ fn lifted<'r, R: SeatRow + 'r>(r: &R, get: &dyn Fn(&R::Id) -> Option<&'r R>) -> 
 ///   (`detect:*`) is the holders' conferral or withdrawal of that seat; an offer of a duty under the ranked count
 ///   ([`Policy::Ranked`]) of `moderate` is the election's seating, THE ONE ACT READ FROM THE STATED POLICY in this
 ///   tag (the election is not answered safely by it: a caller must not rely on a ranked seating); another offer of
-///   a duty is the duty holders' conferral; an unseat of a duty counted over all the duty holders (`counted()`
-///   `duty`) is their withdrawal, and one counted over the members (`member`, or none) is the recall; an unseat of
-///   a duty counting any other body is no act. Any other scope, or none, is no act.
+///   a duty is the duty holders' conferral; an unseat of a duty is the recall, whatever `counted()` it states: CC
+///   4.5.13, "A counted withdrawal of a seat ends it where its voices meet either count, the members' recall or the
+///   duty holders' own, and it states neither", so the row is read by the union of the two counts (`union_row`).
+///   Any other scope, or none, is no act.
 /// - Over an accord: any counted row is a standing act.
 /// - Over a self roster: an offer or unseat of a key, or of the roster's own seat, admits or removes a key.
 ///
@@ -1049,14 +1050,10 @@ pub fn act_of<'r, R: SeatRow + 'r>(
                 }
                 return Some((Act::DutyConfer, ScopeClass::Duty, kind));
             }
-            // the body counted is the act's (CC 4.5.4 (iv), 4.5.13): the duty holders exactly (`duty`) withdraw a
-            // duty, the members exactly (persons: agents and nodes are in no base) recall its holder; any other body
-            // is no act
-            match r.counted().map_or("member", |c| c.as_ref()) {
-                "duty" => Some((Act::DutyWithdraw, ScopeClass::Duty, kind)),
-                "member" => Some((Act::Recall, ScopeClass::Duty, kind)),
-                _ => None,
-            }
+            // CC 4.5.13: "A counted withdrawal of a seat ends it where its voices meet either count, the members'
+            // recall or the duty holders' own, and it states neither": the `counted` the row states is ignored, and
+            // the row is the recall act, read by the union of the two counts (`union_row`, `policy_in_force`)
+            Some((Act::Recall, ScopeClass::Duty, kind))
         }
         CommunityKind::Infrastructure => {
             // the founders' own roster, a node's seat (placed and removed by the founders' count), and a change of
@@ -1297,6 +1294,10 @@ struct InForce<'a, R: SeatRow> {
     /// A removal under the room's protocol (`community_remove`: "the member being removed is not counted"): the key
     /// it removes is neither counted over nor a voice.
     base_excludes_target: bool,
+    /// The body this part of a union row counts over (`duty`: the duty holders' withdrawal, CC 4.5.4; `member`: the
+    /// members' recall, CC 4.5.13), in place of the `counted` the row states; `None` for every other row. A row
+    /// whose parts carry a body is met where ANY part is, not all ([`union_row`]).
+    body: Option<&'static str>,
 }
 
 impl<'a, R: SeatRow> InForce<'a, R> {
@@ -1310,7 +1311,54 @@ impl<'a, R: SeatRow> InForce<'a, R> {
             exclude_target: false,
             no_self_removal: false,
             base_excludes_target: false,
+            body: None,
         }
+    }
+}
+
+/// CC 4.5.13: "A counted withdrawal of a seat ends it where its voices meet either count, the members' recall or the
+/// duty holders' own, and it states neither." Whether `r` is such a row: a counted unseat of a duty seat over a
+/// community (the act [`Act::Recall`] over [`ScopeClass::Duty`]), whatever `counted` or duty policy it states. It is
+/// read by the union of the two counts, each over the row's own head, and sits on BOTH lines ([`line_bodies`]).
+pub(crate) fn union_row<'r, R: SeatRow + 'r>(law: &SeatLaw, get: &dyn Fn(&R::Id) -> Option<&'r R>, r: &R) -> bool {
+    r.seat_kind() == SeatKind::Unseat
+        && matches!(act_of(law, get, r), Some((Act::Recall, ScopeClass::Duty, CommunityKind::Community)))
+}
+
+/// Union row `p.row()`'s count at ONE door (`duty`: the duty holders' withdrawal, CC 4.5.4; `member`: the members'
+/// recall, CC 4.5.13) over its own past and head, with the keys `void` taken out of its voices. The per-door
+/// survival rule 4 reads: a row stands at a fork where some door's count is met by that door's own voices.
+fn door_met<R: SeatRow, S: CutSpec<R>>(
+    p: &Past<'_, '_, R>,
+    law: &SeatLaw,
+    spec: &S,
+    door: &str,
+    void: &BTreeSet<R::Key>,
+    heads: Option<&[R::Id]>,
+) -> bool {
+    let Ok(fs) = policy_in_force(law, spec, p, p.row()) else { return false };
+    // the heads the count is read at: the row's own, or those given (a rescue's, without the void changes)
+    let local = MembersAt::<R>::default();
+    if let Some(h) = heads {
+        *local.recount_heads.borrow_mut() = Some(h.to_vec());
+    }
+    let cache = heads.map(|_| &local);
+    fs.iter().filter(|f| f.body == Some(door)).any(|f| count_under(p, law, spec, cache, f, void))
+}
+
+/// The bodies (`counted` values) a row sits on for the readers of its line (rule 4, head work, the tips): its own
+/// `counted` (default `member`), and for a [`union_row`] BOTH the duty holders' and the members' ("the row is on both
+/// lines"), the duty holders' first. Whether a voice's standing on one door's line carries a count is judged per
+/// door where rule 4 reads it (`door_met`).
+pub(crate) fn line_bodies<'r, R: SeatRow + 'r>(
+    law: &SeatLaw,
+    get: &dyn Fn(&R::Id) -> Option<&'r R>,
+    r: &'r R,
+) -> Vec<&'r str> {
+    if union_row(law, get, r) {
+        alloc::vec!["duty", "member"]
+    } else {
+        alloc::vec![r.counted().map_or("member", |c| c.as_ref())]
     }
 }
 
@@ -1383,6 +1431,22 @@ fn policy_in_force<'a, R: SeatRow, S: CutSpec<R>>(
             }
             (None, None) => {}
             (Some((act, sc, kind)), _) => {
+                // CC 4.5.13 "it states neither": a counted unseat of a duty is read by BOTH counts, the duty holders'
+                // withdrawal (CC 4.5.4) and the members' recall, each over its own body; the row's stated `counted`
+                // narrows neither. It states no policy, or one of the two the union is made of; any other word is
+                // refused as a fixed act refuses it
+                if act == Act::Recall
+                    && kind == CommunityKind::Community
+                    && matches!(stated, None | Some("duty_withdraw") | Some("moderator_recall"))
+                {
+                    return Ok(alloc::vec![
+                        InForce { body: Some("duty"), ..InForce::plain(law.policy_of(Some("duty_withdraw")), None) },
+                        InForce {
+                            body: Some("member"),
+                            ..InForce::plain(law.policy_of(Some("moderator_recall")), r.need())
+                        },
+                    ]);
+                }
                 let (pols, choice) = policy_for(law, act, sc, kind).ok_or(())?;
                 match choice {
                     Choice::Fixed => {
@@ -2327,7 +2391,9 @@ pub(crate) fn deciding_growth<R: SeatRow>(
 ) -> Vec<usize> {
     let g = &c.g;
     let qr = g.row(q);
-    let body = qr.counted().map_or("member", |w| w.as_ref());
+    // the bodies q sits on: its own, and a union row's (CC 4.5.13) both the duty holders' and the members'
+    let bodies = line_bodies(law, &|i: &R::Id| g.idx(i).map(|j| g.row(j)), qr);
+    let body = bodies[0];
     let cls = |sc: Option<&str>| scope_class(c, law, o, sc);
     let offer_of = |x: usize| {
         let xr = g.row(x);
@@ -2346,7 +2412,7 @@ pub(crate) fn deciding_growth<R: SeatRow>(
         match body {
             OFFICER => role == Some(OFFICER) || sc == Some(OFFICER),
             "founder" => role == Some("founder") || sc == Some("founder"),
-            _ => cls(sc) == cls(Some(body)),
+            _ => bodies.iter().any(|b| cls(sc) == cls(Some(b))),
         }
     };
     // its deciding voices: not the seated keys' own yes
@@ -6665,18 +6731,27 @@ impl<'r, R: SeatRow + 'r> Persons<'r, R> {
     ) -> (BTreeSet<R::Key>, BTreeSet<R::Key>) {
         let mut b = self.base(base);
         let mut v = self.voices(voices, voters.unwrap_or(base));
+        for x in self.apart_keys(apart) {
+            b.remove(&x);
+            v.remove(&x);
+        }
+        (b, v)
+    }
+
+    /// The keys a count sets apart BY PERSON for the named keys: each key, its member and its voice, so the person's
+    /// other devices are it (a count over keys, a self roster's, sets the key alone apart). The one reading of "the
+    /// holder concerned is its person" (CC 4.5.4: "no key of that person is a voice of the withdrawal, and that
+    /// person is not in its base"), for the recall's [`Persons::count`] and the duty withdrawal's `to`.
+    pub fn apart_keys(&self, apart: &[R::Key]) -> Vec<R::Key> {
+        let mut ks = Vec::new();
         for k in apart {
-            let mut ks = alloc::vec![k.clone()];
+            ks.push(k.clone());
             if !self.keys {
                 ks.push(self.member(k));
                 ks.extend(self.voice(k));
             }
-            for x in &ks {
-                b.remove(x);
-                v.remove(x);
-            }
         }
-        (b, v)
+        ks
     }
 
     /// The persons of `base` the keys `voices` speak for, one voice each.
@@ -6976,19 +7051,22 @@ fn void_changes_in<R: SeatRow, S: CutSpec<R>>(
             .copied()
             .filter(|&a| !at_fp(a) && object_of(g.row(a), &|i| by.get(i).copied()).as_ref() == Some(obj))
             .collect();
-        let standing = |k: &R::Key, a: usize| -> bool {
-            let duty = g.row(a).counted().is_some_and(|c| c.as_ref() == "duty");
-            if (duty && duty_fp.contains(k)) || (!duty && mem.contains(k)) {
+        // k's voice on `a` relies on the seat of the bodies given: a row's own, or ONE door of a union row at a time
+        let standing = |k: &R::Key, a: usize, bodies: &[&str]| -> bool {
+            let duty = |b: &str| b == "duty";
+            if bodies.iter().any(|&b| if duty(b) { duty_fp.contains(k) } else { mem.contains(k) }) {
                 return true;
             }
             anc.iter().copied().any(|o| {
                 let or = g.row(o);
                 let fits = or.scope().is_some_and(|s| {
-                    if duty {
-                        law.is_duty(s.as_ref(), &declared_here)
-                    } else {
-                        s.as_ref() == "member"
-                    }
+                    bodies.iter().any(|&b| {
+                        if duty(b) {
+                            law.is_duty(s.as_ref(), &declared_here)
+                        } else {
+                            s.as_ref() == "member"
+                        }
+                    })
                 });
                 or.seat_kind() == SeatKind::Offer
                     && fits
@@ -7008,7 +7086,25 @@ fn void_changes_in<R: SeatRow, S: CutSpec<R>>(
             if r.seat_kind() == SeatKind::Offer {
                 ks.retain(|k| !r.to().contains(k)); // the beneficiary is no evidence for its side
             }
-            ks.into_iter().filter(|k| mem.contains(k) && standing(k, a)).collect()
+            let bodies = line_bodies(law, &|i: &R::Id| g.idx(i).map(|j| g.row(j)), r);
+            if !union_row(law, &|i: &R::Id| g.idx(i).map(|j| g.row(j)), r) {
+                return ks.into_iter().filter(|k| mem.contains(k) && standing(k, a, &bodies)).collect();
+            }
+            // a union row (CC 4.5.13: "either count"): each door is judged on its own. The voices standing on THAT
+            // door's line count for the row, and only where that door's count is met with them alone; a standing
+            // on one line never carries a count on the other
+            let qa: Vec<usize> = in_past_of(g, anc.iter().copied(), a);
+            let pa = Past::new(g, a, &qa);
+            let mut out: BTreeSet<R::Key> = BTreeSet::new();
+            for &d in &bodies {
+                let vs: BTreeSet<R::Key> =
+                    ks.iter().filter(|k| mem.contains(*k) && standing(k, a, &[d])).cloned().collect();
+                let void: BTreeSet<R::Key> = ks.difference(&vs).cloned().collect();
+                if !vs.is_empty() && door_met(&pa, law, spec, d, &void, None) {
+                    out.extend(vs);
+                }
+            }
+            out
         };
         let mut km: BTreeSet<R::Key> = BTreeSet::new();
         let mut ko: BTreeSet<R::Key> = BTreeSet::new();
@@ -7063,13 +7159,23 @@ fn void_changes_in<R: SeatRow, S: CutSpec<R>>(
         }
         let ba: Vec<usize> = anc.iter().copied().filter(|&x| g.in_past(x, b) && !gone(x)).collect();
         let pb = Past::new(g, b, &ba);
-        let body = br.counted().map_or("member", |c| c.as_ref());
+        let bodies = line_bodies(law, &|i: &R::Id| g.idx(i).map(|j| g.row(j)), br);
         // (no cache: the members here are read over a past without the void changes)
-        let mem = members_at(&pb, law, spec, obj, &heads, body);
-        voices_with(br, &pb, spec)
-            .into_iter()
-            .filter(|k| mem.contains(k))
-            .any(|k| !forked_voices.contains(&k) && forks.iter().all(|&f| !both_sides(&k, f, b)))
+        let usable = |k: &R::Key| !forked_voices.contains(k) && forks.iter().all(|&f| !both_sides(k, f, b));
+        let vb = voices_with(br, &pb, spec);
+        if union_row(law, &|i: &R::Id| g.idx(i).map(|j| g.row(j)), br) {
+            // a union row (CC 4.5.13: "either count") is rescued door by door: the voices of a member of THAT door's
+            // body, never forking, rescue it only where that door's count is met with them alone
+            return bodies.iter().any(|&d| {
+                let md = members_at(&pb, law, spec, obj, &heads, d);
+                let ud: BTreeSet<R::Key> = vb.iter().filter(|k| md.contains(*k) && usable(k)).cloned().collect();
+                let void: BTreeSet<R::Key> = vb.difference(&ud).cloned().collect();
+                !ud.is_empty() && door_met(&pb, law, spec, d, &void, Some(&heads))
+            });
+        }
+        let mem: BTreeSet<R::Key> =
+            bodies.iter().flat_map(|&body| members_at(&pb, law, spec, obj, &heads, body)).collect();
+        vb.into_iter().filter(|k| mem.contains(k)).any(|k| usable(&k))
     };
     built_closure(g, &acts, &tv, &rescued).into_iter().map(|i| g.row(i).id().clone()).collect()
 }
@@ -9342,10 +9448,22 @@ fn count_members_with<R: SeatRow, S: CutSpec<R>>(
     spec: &S,
     cache: Option<&MembersAt<R>>,
 ) -> BTreeSet<R::Key> {
+    count_members_in(p, law, spec, cache, None)
+}
+
+/// [`count_members_with`] over `body` where given (a part of a union row, [`union_row`]), else over the row's own
+/// `counted`.
+fn count_members_in<R: SeatRow, S: CutSpec<R>>(
+    p: &Past<'_, '_, R>,
+    law: &SeatLaw,
+    spec: &S,
+    cache: Option<&MembersAt<R>>,
+    body: Option<&str>,
+) -> BTreeSet<R::Key> {
     let r = p.row();
     let Some(obj) = r.obj() else { return BTreeSet::new() };
     let over = obj; // H2: a counted row is counted over its own object
-    let counted = r.counted().map(|c| c.as_ref()).unwrap_or("member");
+    let counted = body.unwrap_or_else(|| r.counted().map(|c| c.as_ref()).unwrap_or("member"));
     let tip: Option<R::Id> = cache.and_then(|c| c.merge_tip.borrow().clone());
     let recount: Option<Vec<R::Id>> = cache.and_then(|c| c.recount_heads.borrow().clone());
     let heads: &[R::Id] = match (&tip, &recount) {
@@ -9633,7 +9751,12 @@ fn count_met_void<R: SeatRow, S: CutSpec<R>>(
     // the count reads the policy in force (the acts table, the room's protocol), never the stated one; policies the
     // table joins by `&` are each met (a change of the record: the protocol in force and the standing default)
     let Ok(fs) = policy_in_force(law, spec, p, p.row()) else { return false };
-    !fs.is_empty() && fs.iter().all(|f| count_under(p, law, spec, cache, f, void))
+    // a union row (CC 4.5.13: "either count") is met where any of its parts is; every other row's parts, all
+    if fs.iter().any(|f| f.body.is_some()) {
+        fs.iter().any(|f| count_under(p, law, spec, cache, f, void))
+    } else {
+        !fs.is_empty() && fs.iter().all(|f| count_under(p, law, spec, cache, f, void))
+    }
 }
 
 /// [`count_met`]'s count under one policy in force `f`.
@@ -9672,7 +9795,7 @@ fn count_under<R: SeatRow, S: CutSpec<R>>(
         // the election's seating (C1 to C5): its electorate read at its election's vacancy, not at a head
         return is_offer && election::count(p, law, spec, cache);
     }
-    let mut mem = count_members_with(p, law, spec, cache);
+    let mut mem = count_members_in(p, law, spec, cache, f.body);
     if let Some((m, n)) = f.infra {
         // CC 2.7.8's wait for founders' amendments: two concurrent ones are concurrent versions of the record. Until a
         // version names both (and restates the word for the founders it leaves), no founders' count concludes over a
@@ -9807,6 +9930,15 @@ fn count_under<R: SeatRow, S: CutSpec<R>>(
         mem.iter().filter(|k| !(void.contains(*k) || drop_to && to.contains(*k))).cloned().collect();
     let key_mem = mem;
     let (mem, v) = pp.count(&key_mem, &voices_with(r, p, spec), Some(&vot), &[]);
+    // CC 4.5.4: "The holder concerned is its person: no key of that person is a voice of the withdrawal, and that
+    // person is not in its base": the duty holders' withdrawal reads the keys it removes as their persons
+    let apart_to: Vec<R::Key>;
+    let to: &[R::Key] = if pol == Some(Policy::DutyWithdraw) {
+        apart_to = pp.apart_keys(to);
+        &apart_to
+    } else {
+        to
+    };
     // a family's removal naming only its own signer, on that signature alone, concludes nothing (F3)
     if f.no_self_removal && v.iter().all(|k| to.contains(k)) {
         return false;

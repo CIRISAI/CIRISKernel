@@ -470,7 +470,9 @@ CASES += [("the lone holder confers again on a key that accepted and left: the f
 # grown body, confer a license on Y at dc1 (gy); A alone, from the old past, confers moderate on B (dc2), concurrent
 # with gy. Re-counted against gy, dc2 is no lone holder's act (the body is {A, C} there), so B holds nothing, and A
 # and B's withdrawal of C's duty resting on dc2 decides nothing (MUTATION lone_regrowth_unread)
-_BG = ST.found("g", "A", ("A", "B", "C"), {"moderate": ("A",)}, cosigners=("B", "C"))
+# (five members: a withdrawal counted `duty` is read by the members' recall too, CC 4.5.13, and A and B, two of the
+# four members besides C, are not that count; with three members they would be, and C would end by it)
+_BG = ST.found("g", "A", ("A", "B", "C", "D", "E"), {"moderate": ("A",)}, cosigners=("B", "C", "D", "E"))
 _BDC1, _BDA1 = ST.offer("dc1", "A", "C", "moderate", OBJ, "self", ("g",)), ST.accept("da1", "C", "dc1")
 _BGY = ST.offer("gy", "A", ("Y",), "license", OBJ, "group", ("da1",), head=("dc1",), cosigners=("C",), counted="duty")
 _BDC2, _BDA2 = ST.offer("dc2", "A", "B", "moderate", OBJ, "self", ("g",)), ST.accept("da2", "B", "dc2")
