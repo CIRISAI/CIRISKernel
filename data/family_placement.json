@@ -2,12 +2,12 @@
  "_source": {
   "repository": "CIRISConstitution",
   "path": "manifests/family_model.json",
-  "branch": "v1.0-rc23-pre15",
-  "commit": "ee06cae20819c987c6572300b9513c62e1f0941c",
-  "sha256": "69f1dbf0191c76aa8e2ab60388643c32132316446b72f19379826dcc1b6d4289",
-  "families": 194,
-  "on_the_default": 143,
-  "pinned_by_the_table": 51,
+  "branch": "v1.0-rc24-pre1",
+  "commit": "ac10449b12a71c9614a77efb0e6a625106156c71",
+  "sha256": "2490da3e7333a9f99ebdfa948cf44dcf03ace2c597e3f820ada8057070187f23",
+  "families": 195,
+  "on_the_default": 142,
+  "pinned_by_the_table": 53,
   "undecided": 0,
   "provisional": false
  },
@@ -473,10 +473,7 @@
   {
    "family": "age_self_declared:band:{band}:{version}",
    "allowed": [
-    "self_collective",
-    "targeted_family",
-    "targeted_room",
-    "commons"
+    "self_collective"
    ],
    "undecided": null,
    "seat": false,
@@ -4635,6 +4632,32 @@
    "erasure": [
     "purge"
    ],
+   "descends": "row"
+  },
+  {
+   "family": "provenance:file_manifest:{target}",
+   "allowed": [
+    "commons"
+   ],
+   "undecided": null,
+   "seat": false,
+   "cited_as": null,
+   "follows": null,
+   "follows_text": null,
+   "blind": [
+    "body.note"
+   ],
+   "signer": {
+    "who": [
+     [
+      "any_registered"
+     ]
+    ],
+    "via": null,
+    "not_subject": false
+   },
+   "withdraw": true,
+   "erasure": null,
    "descends": "row"
   },
   {
