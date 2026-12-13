@@ -1419,7 +1419,8 @@ plant "a spent acceptance admits again" src/seat.rs '&& q.names().contains(a.id(
     if spent {'
 plant "a proposal's emitter is not asked to be a member" src/seat.rs '    if !vouched {' '    if false {'
 plant "a proposal naming nobody admits" src/seat.rs 'if pr.to() != core::slice::from_ref(k) {' 'if pr.to().iter().any(|x| x != k) {'
-plant "a decline of the proposal is unread" src/seat.rs 'if reply_held(g, rows, k, pid, SeatKind::Decline) {' 'if false {'
+plant "a decline of the proposal is unread" src/seat.rs 'let declined = reply_held(g, rows, k, pid, SeatKind::Decline);' 'let declined = false;'
+plant "a reply's withdrawal by its key is unread" src/seat.rs 'w.seat_kind() == SeatKind::Withdraw && w.target() == Some(q.id()) && w.signer() == q.signer()' 'false'
 plant "a withdrawn proposal still admits" src/seat.rs 'q.seat_kind() == SeatKind::Withdraw && q.target() == Some(pid) && q.signer() == pr.signer()' 'false'
 plant "the owner reading ignores person-ness" src/seat.rs 'or_insert_with(|| self.owner_qualifies(&r.k))' 'or_insert_with(|| true)'
 plant "the owner reading is not gated by the registration held in the set" src/seat.rs '    if owner_is_person(law, rows, gate.unwrap_or(rows), owner) {

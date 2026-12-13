@@ -8461,14 +8461,14 @@ pub fn group_at<'r, R: SeatRow + 'r>(get: &dyn Fn(&R::Id) -> Option<&'r R>, head
 /// "joins by vouch only": the vouch is the proposal's emitter being an active member at the head the proposal names.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Refusal {
-    /// `membership_acceptance_unresolved`: no acceptance is held, or the one named is spent: a widening in the past
-    /// already seated its key by it (Admission (5)).
+    /// `membership_acceptance_unresolved`: no acceptance is held, or the one named is spent (a widening in the past
+    /// already seated its key by it, Admission (5)).
     AcceptanceUnresolved,
     /// `membership_proposal_unresolved`: the proposal the acceptance answers is not held, or is no admitted one: not a
     /// proposal naming one key, or its emitter is no active member at the head it names (a founder under
     /// `founder_only`, the body the group counts: [`counted_body`]).
     ProposalUnresolved,
-    /// `membership_declined`: the key declined the proposal.
+    /// `membership_declined`: the key declined the proposal, and withdrew the acceptance the widening cites.
     Declined,
     /// `membership_proposal_expired`: the widening is not before the proposal's `expires_at`, the proposal states none,
     /// or its emitter withdrew it (a withdrawn proposal counts as expired).
@@ -8476,7 +8476,12 @@ pub enum Refusal {
     /// `membership_acceptance_mismatch`: the acceptance answers no proposal, is not the key's, or names another group
     /// or role than the proposal.
     AcceptanceMismatch,
-    /// `membership_reply_conflict`: both an acceptance and a decline by the key to one proposal.
+    /// `membership_acceptance_withdrawn`: terminal: the acceptance the widening names is withdrawn by its key in the
+    /// widening's causal past, and no decline stands there (CC 3.1.3.2, #121). Not retryable: nothing arrives in a
+    /// widening's own past.
+    AcceptanceWithdrawn,
+    /// `membership_reply_conflict`: both a live acceptance and a live decline by the key to one proposal in the
+    /// widening's past (a reply its key withdrew in that past is not read).
     ReplyConflict,
 }
 
@@ -8490,14 +8495,39 @@ impl Refusal {
             Refusal::ProposalExpired => "membership_proposal_expired",
             Refusal::AcceptanceMismatch => "membership_acceptance_mismatch",
             Refusal::ReplyConflict => "membership_reply_conflict",
+            Refusal::AcceptanceWithdrawn => "membership_acceptance_withdrawn",
         }
     }
 }
 
-/// Whether key `k` holds a reply of `kind` (an acceptance or a decline) to proposal `pid` among the concluded `rows`:
-/// the ONE reading of a reply, for [`admission`] and [`proposal_state`].
+/// Whether the reply `q` (an acceptance or a decline) is withdrawn among `rows`: a withdrawal row naming it as target,
+/// signed by the reply's own signer (CC 3.1.3.2: "K's withdrawal of one reply ends the difference"; #121). A stranger's
+/// withdrawal of it is none.
+fn reply_withdrawn<R: SeatRow>(g: &Graph<'_, R>, rows: &[usize], q: &R) -> bool {
+    rows.iter().any(|&w| {
+        let w = g.row(w);
+        w.seat_kind() == SeatKind::Withdraw && w.target() == Some(q.id()) && w.signer() == q.signer()
+    })
+}
+
+/// Key `k`'s live replies of `kind` (an acceptance or a decline) to proposal `pid` among the concluded `rows`: the
+/// replies not withdrawn by `k` among those rows ([`reply_withdrawn`]), the ONE reading of a reply, for [`admission`] and
+/// [`proposal_state`]. A widening is judged over its own causal past, so `rows` there are that past.
+fn live_replies<'a, R: SeatRow>(
+    g: &'a Graph<'_, R>,
+    rows: &'a [usize],
+    k: &'a R::Key,
+    pid: &'a R::Id,
+    kind: SeatKind,
+) -> impl Iterator<Item = &'a R> {
+    rows.iter().map(move |&q| g.row(q)).filter(move |q| {
+        q.seat_kind() == kind && q.signer() == k && q.answers() == Some(pid) && !reply_withdrawn(g, rows, q)
+    })
+}
+
+/// Whether key `k` holds a live reply of `kind` to proposal `pid` among the concluded `rows` ([`live_replies`]).
 fn reply_held<R: SeatRow>(g: &Graph<'_, R>, rows: &[usize], k: &R::Key, pid: &R::Id, kind: SeatKind) -> bool {
-    rows.iter().any(|&q| g.row(q).seat_kind() == kind && g.row(q).signer() == k && g.row(q).answers() == Some(pid))
+    live_replies(g, rows, k, pid, kind).next().is_some()
 }
 
 /// Whether the proposal's emitter withdrew it (the ordinary `withdraws`: a concluded withdrawal naming it as target,
@@ -8561,8 +8591,14 @@ fn admission<R: SeatRow, S: CutSpec<R>>(
     if widening.is_some_and(|w| w.obj().as_ref() != Some(&obj) || (role_of(w).is_some() && role_of(w) != role_of(pr))) {
         return Err(Refusal::AcceptanceMismatch);
     }
-    // the key's replies to the proposal: a decline is terminal, and both replies are contested
-    if reply_held(g, rows, k, pid, SeatKind::Decline) {
+    // the key's live replies to the proposal, judged over these rows (CC 3.1.3.2, #121): a withdrawn acceptance is
+    // no acceptance (a live decline then declines; none: `membership_acceptance_withdrawn`, terminal), and a live
+    // decline beside a live acceptance is both replies in the past
+    let declined = reply_held(g, rows, k, pid, SeatKind::Decline);
+    if reply_withdrawn(g, rows, a) {
+        return Err(if declined { Refusal::Declined } else { Refusal::AcceptanceWithdrawn });
+    }
+    if declined {
         return Err(Refusal::ReplyConflict);
     }
     // (2): not withdrawn by its emitter (the ordinary `withdraws`), and (3), (4): the widening before its end
@@ -8626,9 +8662,11 @@ pub enum ProposalState<I> {
     /// The proposal's emitter withdrew it (a concluded [`SeatKind::Withdraw`] naming it as target, signed by its own
     /// signer: the one reading [`widening_enabled`] has as `membership_proposal_expired`).
     Withdrawn,
-    /// The invitee holds both an acceptance and a decline of it (`membership_reply_conflict` as the text says).
+    /// The invitee holds both a live (unwithdrawn) acceptance and a live decline of it (`membership_reply_conflict` as
+    /// the text says).
     Contested,
-    /// The invitee's decline of it is held, with no acceptance: terminal (`membership_declined`).
+    /// The invitee's live (unwithdrawn) decline of it is held, with no live acceptance: terminal
+    /// (`membership_declined`).
     Declined,
     /// A concluded widening seats the invitee through this proposal: it cites an acceptance of the proposal, over the
     /// proposal's group, and is not one of a contested pair. Several can stand (two acceptances of one proposal, each
@@ -8673,7 +8711,8 @@ impl<I> ProposalState<I> {
 /// answerable of a row not held or no proposal), `Joined` (a concluded widening seated the invitee through it: the
 /// admission was checked over the widening's own past, so a withdrawal or a decline it did not see changes nothing
 /// it gave; a join is final), `Withdrawn` (the emitter ended the invitation: nothing the invitee does after or before
-/// reopens it), `Contested` (both replies held: neither is read), `Declined` (a terminal reply is read before time: an
+/// reopens it), `Contested` (both live replies held: neither is read; a reply its key withdrew is not read, CC 3.1.3.2,
+/// #121, so withdrawing one reply ends the difference), `Declined` (a terminal reply is read before time: an
 /// invitation declined after its end is declined), `Accepted` (an acceptance is read before time: accepted, then
 /// past its end, is accepted), `Expired`, `Pending`.
 ///
@@ -8698,15 +8737,10 @@ pub fn proposal_state<R: SeatRow, S: CutSpec<R>>(
         return ProposalState::NotAProposal;
     }
     // the acceptances of this proposal that admit (the door's `Ok`), and the widenings that cite one and seat
-    let admitting: Vec<&R> = rows
-        .iter()
-        .map(|&q| g.row(q))
+    let admitting: Vec<&R> = live_replies(g, rows, k, proposal, SeatKind::Accept)
         .filter(|a| {
-            a.seat_kind() == SeatKind::Accept
-                && a.signer() == k
-                && a.answers() == Some(proposal)
-                // spent (`AcceptanceUnresolved`) only by a widening of a contested pair: held and valid still
-                && matches!(admission(g, rows, law, spec, k, a, None), Ok(()) | Err(Refusal::AcceptanceUnresolved))
+            // spent (`AcceptanceUnresolved`) only by a widening of a contested pair: held and valid still
+            matches!(admission(g, rows, law, spec, k, a, None), Ok(()) | Err(Refusal::AcceptanceUnresolved))
         })
         .collect();
     let cites_any = |w: &R| {

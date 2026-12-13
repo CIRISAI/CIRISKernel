@@ -27,7 +27,8 @@ Properties, over every history of the bounded admission room (emitter, expiry, r
     seats_iff_concludes the key is a member afterwards exactly where the widening concludes
 Planted breaks (MUT names of seat.py), each caught by a history or a case:
     admission_unread, proposal_names_nobody, decline_unread, withdrawn_unread, expiry_unread, vouch_unread,
-    spent_unread, owner_any_key, member_role_blocks, expiry_beats_accept, decline_not_terminal, joined_unread, withdraw_unread
+    spent_unread, owner_any_key, member_role_blocks, expiry_beats_accept, decline_not_terminal, joined_unread, withdraw_unread,
+    reply_withdrawal_unread
 
 The crate replays the cases (tools/kernel_fixtures.py writes admission.json; tests/admission.rs reads it).
 
@@ -97,6 +98,17 @@ def admission_cases():
         ("a proposal for another group", [G, ST.found("h", "a", ("a", "b", "c"), cosigners=("b", "c")), prop(obj="h"), a_, W]),
         ("the key declined the proposal and accepted it: both replies are contested", [G, p, a_, ST.decline("dc", "d", "p"), widen("w", "d", ("g",), ("ac", "dc"), 50)]),
         ("the emitter withdrew the proposal", [G, p, a_, ST.withdraw("wd", "a", "p", ("p",)), widen("w", "d", ("g",), ("ac", "wd"), 50)]),
+        # CC 3.1.3.2 (#121): a widening is judged over its own causal past; K's withdrawal of one reply ends the difference
+        ("the key's decline withdrawn by the key in the widening's past: it seats",
+         [G, p, a_, ST.decline("dc", "d", "p"), ST.withdraw("wr", "d", "dc", ("dc",)), widen("w", "d", ("g",), ("ac", "wr"), 50)]),
+        ("the key's decline withdrawn, the withdrawal outside the widening's past: both replies",
+         [G, p, a_, ST.decline("dc", "d", "p"), ST.withdraw("wr", "d", "dc", ("dc",)), widen("w", "d", ("g",), ("ac", "dc"), 50)]),
+        ("a stranger's withdrawal of the key's decline is none: both replies",
+         [G, p, a_, ST.decline("dc", "d", "p"), ST.withdraw("wr", "z", "dc", ("dc",)), widen("w", "d", ("g",), ("ac", "dc", "wr"), 50)]),
+        ("the key's acceptance withdrawn, its decline standing: declined",
+         [G, p, a_, ST.decline("dc", "d", "p"), ST.withdraw("wr", "d", "ac", ("ac",)), widen("w", "d", ("g",), ("ac", "dc", "wr"), 50)]),
+        ("the key's acceptance withdrawn, no decline: withdrawn (terminal)",
+         [G, p, a_, ST.withdraw("wr", "d", "ac", ("ac",)), widen("w", "d", ("g",), ("ac", "wr"), 50)]),
         ("the widening after the proposal's end", [G, p, a_, widen("w", "d", ("g",), ("ac",), 150)]),
         ("the widening at the proposal's end", [G, p, a_, widen("w", "d", ("g",), ("ac",), 100)]),
         ("the widening states no instant", [G, p, a_, widen("w", "d", ("g",), ("ac",), None)]),
@@ -148,6 +160,13 @@ def state_cases():
         ("both replies held: contested", [G, p, a_, dc], "p", 50, "contested", None),
         ("both replies held, past its end: contested", [G, p, a_, dc], "p", 500, "contested", None),
         ("withdrawn by its emitter", [G, p, wd], "p", 50, "withdrawn", None),
+        # CC 3.1.3.2 (#121): a reply its key withdrew is not read
+        ("decline withdrawn by its key, acceptance held: accepted", [G, p, a_, dc, ST.withdraw("wr", "d", "dc", ("dc",))], "p", 50, "accepted", "ac"),
+        ("acceptance withdrawn by its key, decline held: declined", [G, p, a_, dc, ST.withdraw("wr", "d", "ac", ("ac",))], "p", 50, "declined", None),
+        ("both replies withdrawn by their key: pending",
+         [G, p, a_, dc, ST.withdraw("wr", "d", "ac", ("ac",)), ST.withdraw("wq", "d", "dc", ("dc",))], "p", 50, "pending", None),
+        ("acceptance withdrawn by its key, no decline: pending", [G, p, a_, ST.withdraw("wr", "d", "ac", ("ac",))], "p", 50, "pending", None),
+        ("a stranger's withdrawal of the decline is none: contested", [G, p, a_, dc, ST.withdraw("wz", "z", "dc", ("dc",))], "p", 50, "contested", None),
         ("a stranger's withdrawal is none", [G, p, ST.withdraw("wz", "z", "p", ("p",))], "p", 50, "pending", None),
         ("withdrawn after an acceptance", [G, p, a_, wd], "p", 50, "withdrawn", None),
         ("withdrawn beats a decline", [G, p, dc, wd], "p", 50, "withdrawn", None),
@@ -390,6 +409,11 @@ EXPECTED = {
     "a proposal for another group": False,
     "the key declined the proposal and accepted it: both replies are contested": False,
     "the emitter withdrew the proposal": False,
+    "the key's decline withdrawn by the key in the widening's past: it seats": True,
+    "the key's decline withdrawn, the withdrawal outside the widening's past: both replies": False,
+    "a stranger's withdrawal of the key's decline is none: both replies": False,
+    "the key's acceptance withdrawn, its decline standing: declined": False,
+    "the key's acceptance withdrawn, no decline: withdrawn (terminal)": False,
     "the widening after the proposal's end": False,
     "the widening at the proposal's end": False,
     "the widening states no instant": False,
@@ -440,7 +464,8 @@ def case_expected(name):
 PLANTS = ("owner_founding_unread", "owner_voice_founding_read", "contested_decider_any_obj", "contested_decider_contested", "owner_registration_any_signer",
           "owner_withdrawal_any", "owner_room_key_unread", "owner_agent_room_key", "owner_seat_ends_unread", "contested_unread", "admission_unread", "proposal_names_nobody", "decline_unread", "withdrawn_unread", "expiry_unread",
           "vouch_unread", "spent_unread", "owner_any_key", "member_role_blocks",
-          "expiry_beats_accept", "decline_not_terminal", "joined_unread", "withdraw_unread")
+          "expiry_beats_accept", "decline_not_terminal", "joined_unread", "withdraw_unread",
+          "reply_withdrawal_unread")
 
 
 def main():
