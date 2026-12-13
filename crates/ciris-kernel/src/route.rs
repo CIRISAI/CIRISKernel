@@ -73,6 +73,10 @@
 //! No instant is compared and no arrival order is read: the answer is a function of the rows given, the key,
 //! its [`KeyState`] and `pinned`.
 //!
+//! Beside it, two readings of whether a key ever announced (CC 5.4.6 item 1, ruled 2026-12-13): [`ever_bound`], whether
+//! the caller holds any binding of the key at a scope that is not `self`, ended or not; and [`linked_bound`], whether a
+//! key reached from it through the links of the seat lane (`seat::linked_keys`) is.
+//!
 //! The reference is `models/causal_kernel/route_row.py`, checked by `check_route_row.py` over every history to a
 //! bound. `tests/route.rs` replays its case table (`tests/fixtures/route_row.json`) and its histories
 //! (`route_row_worlds.json`) through this module.
@@ -196,6 +200,10 @@ pub trait RouteRow {
     fn identity(&self) -> Option<&Self::Key> {
         None
     }
+    /// On a binding: its scope (`cohort_scope`) is `self`, the key's own roster. **Required**, so an adapter cannot leave
+    /// it unsaid (a default would read a self-scoped binding as one that announces). Read only by [`ever_bound`]: a
+    /// binding at scope `self` announces nothing; one at any other scope does. `false` on any other row.
+    fn self_scoped(&self) -> bool;
 }
 
 /// The route row in force for a node key.
@@ -256,6 +264,40 @@ fn behind<R: RouteRow, P: Past<R::Id>>(past: &P, u: &R, v: &R) -> Result<bool, R
         return Ok(true);
     }
     past.in_past(u.id(), v.id())
+}
+
+/// Whether `key` was ever bound (CC 5.4.6 item 1: an identity is anonymous "from its first run or never ... no later act
+/// unlearns them"; the Constitution's ruling of 2026-12-13): `rows` hold any binding of the key, read exactly as
+/// [`in_force`] reads one (a [`Kind::Route`] or [`Kind::Supersedes`] row that binds the key and carries the key's own
+/// statement), at any scope but `self` ([`RouteRow::self_scoped`]). A withdrawn, superseded, ended, past-its-end or
+/// evicted binding counts: the key announced, and an end is no unannouncing. A binding at scope `self` does not count.
+/// The key's own state (revoked or lapsed) is not read: a revoked key still announced.
+pub fn ever_bound<R: RouteRow>(rows: &[&R], key: &R::Key) -> bool {
+    rows.iter().any(|r| binds(*r, key) && !r.self_scoped())
+}
+
+/// Whether some key other than `key`, in the closure from `key` under `links`, was ever bound ([`ever_bound`]; CC 5.4.6
+/// item 1: "a fresh user key and node key with no self roster shared with, and no row linking it to, any announced
+/// identity of the person"; ruled 2026-12-13). `links` gives the keys one step from a key: the seat lane's
+/// `seat::linked_keys` (its owners by an owner-binding, live or ended; the keys of a self roster it is or was seated in;
+/// the keys of its person). Each key is visited once and the closure is followed to its end, so a node under an agent
+/// under a person reaches the person. A statement signed under both keys is no link: `links` does not give it.
+pub fn linked_bound<R: RouteRow>(rows: &[&R], key: &R::Key, links: &dyn Fn(&R::Key) -> BTreeSet<R::Key>) -> bool {
+    let mut seen: BTreeSet<R::Key> = BTreeSet::new();
+    seen.insert(key.clone());
+    let mut todo: Vec<R::Key> = alloc::vec![key.clone()];
+    while let Some(x) = todo.pop() {
+        for l in links(&x) {
+            if !seen.insert(l.clone()) {
+                continue;
+            }
+            if ever_bound(rows, &l) {
+                return true;
+            }
+            todo.push(l);
+        }
+    }
+    false
 }
 
 /// The route row in force for the node key `key` over `rows`: the rows the caller holds that bear on that key's

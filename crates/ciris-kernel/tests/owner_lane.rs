@@ -9,8 +9,8 @@ use ciris_kernel::key_end::{
 };
 use ciris_kernel::layers::{conclude, kept};
 use ciris_kernel::seat::{
-    live_binding, live_binding_at, live_holders, live_roster, members_at_row, one_owner, owner_at_rows, owner_confers,
-    Obj, OwnerSplit, Root, Seats,
+    linked_keys, live_binding, live_binding_at, live_holders, live_roster, members_at_row, one_owner, owner_at_rows,
+    owner_confers, Obj, OwnerSplit, Root, Seats,
 };
 use common::*;
 use std::collections::BTreeMap;
@@ -344,5 +344,34 @@ fn a_key_records_life() {
         }
     }
     report("a key record's life (check_owner_lane.py)", cases, bad);
+    assert_eq!(bad, 0);
+}
+
+// the keys one step from a key by which an identity is announced (CC 5.4.6 item 1; check_owner_lane.py O12): its owners by
+// an owner-binding, live or ended; every key of a self roster it is or was seated in; every key of its person
+#[test]
+fn the_keys_one_step_from_a_key() {
+    let fx = fixture("owner_lane.json");
+    let law = law_of(fx.at("law"));
+    let (mut cases, mut bad) = (0usize, 0usize);
+    for case in fx.at("linked_keys").arr() {
+        for reversed in [false, true] {
+            let mut rows = rows_with_refs(case.at("rows").arr(), &refs_of(case));
+            if reversed {
+                rows.reverse();
+            }
+            let c = conclude(kept(&rows, |_| true), |_| true, None);
+            let got: Vec<String> =
+                linked_keys(&c, &law, &DictCut, &case.at("key").s().to_string()).into_iter().collect();
+            let want = case.at("want").strs();
+            cases += 1;
+            if got != want {
+                bad += 1;
+                eprintln!("  {} (reversed {reversed}): got {got:?}, want {want:?}", case.at("name").s());
+            }
+        }
+    }
+    report("the keys one step from a key (check_owner_lane.py O12)", cases, bad);
+    assert!(cases > 0);
     assert_eq!(bad, 0);
 }

@@ -198,6 +198,14 @@ pub trait SeatRow: Row {
     /// declares). For a `String` word: `fn word(s: &'static str) -> String { s.into() }`; for a `&'a str` word:
     /// `fn word(s: &'static str) -> &'a str { s }`.
     fn word(s: &'static str) -> Self::Word;
+    /// On an owner-binding (an offer of scope `owner`): the `author` of its payload, the `iss` of the one who authors the
+    /// row (CC 2.6.1.3: "An authored family's payload carries `author`"); `None` on any other row, and on a binding
+    /// whose payload states none. **Required**, so an adapter cannot leave it unsaid (with a default a binding naming no
+    /// author would read as one). The owner a binding names is its author, and the binding seats only where its owner
+    /// statement ([`SeatRow::to`]) is the author's key or a key of the author's person read in the binding's own past
+    /// (CC 2.6.1.7: "A statement's key MUST be a key of its `iss`"); with no author the binding concludes nothing
+    /// ([`Seats::owner`]).
+    fn author(&self) -> Option<&Self::Key>;
     /// The keys an offer or unseat names.
     fn to(&self) -> &[Self::Key] {
         &[]
@@ -3732,6 +3740,8 @@ impl<'c, 'a, R: SeatRow, S: CutSpec<R>> Seats<'c, 'a, R, S> {
         let off_ended = |o: &R, k: &R::Key, sc: Sc<'a, R::Word>| {
             let own = |w: &&R| {
                 w.target().is_none_or(|t| t == o.id()) // (a resignation names none: it is in `wd` under what it ends)
+                    // an owner-binding is ended only by a voice of it: a cosigner presented beside them ends nothing
+                    && (!binding_row(o) || binding_voice(law, spec, o, w, &|| past_rows(c, w)))
                     && (w.signer() == k || (!o.to().contains(w.signer()) && o.conf() != Some(Conf::Group) && !eq(o)))
                     && w.scope().is_none_or(|ws| ws.as_ref() == sc.s())
             };
@@ -4600,15 +4610,40 @@ impl<'c, 'a, R: SeatRow, S: CutSpec<R>> Seats<'c, 'a, R, S> {
         // row, so the owner's registration is never in its past): each candidate owner is read once over the set
         let mut known: BTreeMap<R::Key, bool> = BTreeMap::new();
         let mut out = Vec::new();
-        for r in self.recs.iter().filter(|r| {
-            r.obj == o && self.has(r, "owner") && !rebound(&r.offer) && !self.owner_revoked(&revokers, &r.k, &r.offer)
-        }) {
-            let ok = *known.entry(r.k.clone()).or_insert_with(|| self.owner_qualifies(&r.k));
+        for r in self.recs.iter().filter(|r| r.obj == o && self.has(r, "owner") && !rebound(&r.offer)) {
+            // the owner is the binding's author, and the binding seats only where its statement is the author's
+            let Some(owner) = self.binding_author(&r.offer, &r.k) else { continue };
+            if self.owner_revoked(&revokers, &owner, &r.offer) {
+                continue;
+            }
+            let ok = *known.entry(owner.clone()).or_insert_with(|| self.owner_qualifies(&owner));
             if ok {
-                out.push((r.k.clone(), r.offer.clone()));
+                out.push((owner, r.offer.clone()));
             }
         }
         out
+    }
+
+    /// The owner binding `offer` read as its author names it (CC 2.6.1.3, CC 2.6.1.7): `kid` is the key of its owner
+    /// statement ([`SeatRow::to`]); the owner is the binding's [`SeatRow::author`], and the binding seats only where
+    /// `kid` is the author or a key of the author's person read in the binding's OWN past (the same voice,
+    /// [`Persons::voice`]). `None`, the binding concluding nothing, where the row states no author or `kid` is neither.
+    /// `seat.binding_authored`.
+    fn binding_author(&self, offer: &R::Id, kid: &R::Key) -> Option<R::Key> {
+        let c = self.c;
+        let o = *self.by.get(offer)?;
+        let a = o.author()?;
+        if kid != a {
+            let oi = c.g.idx(offer)?;
+            let rows: Vec<&R> =
+                c.cs().iter().copied().filter(|&p| p == oi || c.g.in_past(p, oi)).map(|p| c.g.row(p)).collect();
+            let pp = Persons::over(&rows, self.law, self.spec, None, kv_of::<R, _>(self.spec));
+            let v = pp.voice(kid);
+            if v.is_none() || v != pp.voice(a) {
+                return None;
+            }
+        }
+        Some(a.clone())
     }
 
     /// Whether the owner `owner`'s binding `offer` is ended by one of `revokers` (the node key's revocations, as rows of
@@ -6223,6 +6258,80 @@ pub fn nodes_of<R: SeatRow + crate::key_end::KeyEndRow, S: CutSpec<R>>(
     // the inverse of the one owner reading ([`Seats::owner`]: two live owners is none, a re-binding ends the
     // binding before it), read through the one function [`live_owner`] reads
     objs.into_iter().filter(|n| owner_of_node(&seats, n, &revoked).as_ref() == Some(owner)).collect()
+}
+
+/// Every key that ever owned `node` by an owner-binding over the concluded set `c`, with no instant: the owner each
+/// concluded binding of `node` names, read as [`Seats::owner`] reads a binding's owner (its [`SeatRow::author`], where its
+/// owner statement is the author's or a key of the author's person in the binding's own past), whether the binding is
+/// live or ended (withdrawn, re-bound, revoked by its owner, past its term). No end, no person gate and no instant is
+/// read: a link once made stays. The one-step link (i) of [`linked_keys`]. The reference is `seat.owners_ever`.
+pub fn owners_ever<R: SeatRow, S: CutSpec<R>>(
+    c: &Concluded<'_, R>,
+    law: &SeatLaw,
+    spec: &S,
+    node: &R::Key,
+) -> BTreeSet<R::Key> {
+    let seats = Seats::new(c, law, spec, None);
+    let o: ObjOf<R> = Obj::Key(node.clone());
+    let mut out = BTreeSet::new();
+    for &q in c.cs() {
+        let r = c.g.row(q);
+        if !binding_row(r) || r.obj().as_ref() != Some(&o) {
+            continue;
+        }
+        for kid in r.to().iter().filter(|k| signed_by(r, k)) {
+            out.extend(seats.binding_author(r.id(), kid));
+        }
+    }
+    out
+}
+
+/// Every key seated, ever, in a self roster that `key` was ever seated in, over the concluded set `c`: the rosters read
+/// with no end (no eviction, withdrawal or revocation), so an evicted key stays a mate. The one-step link (ii) of
+/// [`linked_keys`]. The reference is `seat.roster_mates`.
+fn roster_mates<R: SeatRow, S: CutSpec<R>>(
+    c: &Concluded<'_, R>,
+    law: &SeatLaw,
+    spec: &S,
+    key: &R::Key,
+) -> BTreeSet<R::Key> {
+    let rows: Vec<&R> = c
+        .cs()
+        .iter()
+        .map(|&q| c.g.row(q))
+        .filter(|r| !matches!(r.seat_kind(), SeatKind::Unseat | SeatKind::Withdraw))
+        .collect();
+    let (rosters, _) = rosters_by_key(&rows, law, spec, &|_, _, _| true);
+    let Some(mine) = rosters.get(key) else { return BTreeSet::new() };
+    rosters
+        .iter()
+        .filter(|(_, gs)| gs.iter().any(|g| mine.iter().any(|m| m.id() == g.id())))
+        .map(|(k, _)| k.clone())
+        .collect()
+}
+
+/// The keys one step from `key` over the concluded set `c`, the links by which an identity is announced (CC 5.4.6: "a
+/// fresh user key and node key with no self roster shared with, and no row linking it to, any announced identity of the
+/// person"): (i) its owners by an owner-binding, live or ended ([`owners_ever`]); (ii) every key of a self roster it is
+/// or was seated in, evicted keys included; (iii) every key of the person the key records put it in ([`Persons`],
+/// [`person_keys`], and the person's own key). A statement signed under two keys is no link. Hand it to
+/// [`crate::route::linked_bound`], which follows it to its end. The reference is `seat.linked_keys`.
+pub fn linked_keys<R: SeatRow, S: CutSpec<R>>(
+    c: &Concluded<'_, R>,
+    law: &SeatLaw,
+    spec: &S,
+    key: &R::Key,
+) -> BTreeSet<R::Key> {
+    let mut out = owners_ever(c, law, spec, key);
+    out.extend(roster_mates(c, law, spec, key));
+    let rows: Vec<&R> = c.cs().iter().map(|&q| c.g.row(q)).collect();
+    let pp = Persons::over(&rows, law, spec, None, kv_of::<R, _>(spec));
+    if let Some(p) = pp.voice(key) {
+        out.extend(person_keys(c, law, spec, &p));
+        out.insert(p);
+    }
+    out.remove(key);
+    out
 }
 
 /// The live owner of key `node` over the concluded set `c`, with no instant: the one owner reading, [`Seats::owner`],
@@ -9118,7 +9227,9 @@ fn owner_is_person<R: SeatRow>(law: &SeatLaw, rows: &[&R], gate: &[&R], owner: &
             && !q.to().is_empty()
             && !q.to().contains(owner)
             && !rows.iter().any(|&w| {
-                w.seat_kind() == SeatKind::Withdraw && w.target() == Some(q.id()) && withdrawal_admitted(q, w)
+                w.seat_kind() == SeatKind::Withdraw
+                    && w.target() == Some(q.id())
+                    && (w.signer() == q.signer() || q.to().contains(w.signer()) || q.author() == Some(w.signer()))
             })
     });
     registered && !bound
@@ -9128,6 +9239,40 @@ fn owner_is_person<R: SeatRow>(law: &SeatLaw, rows: &[&R], gate: &[&R], owner: &
 /// seats (the one test the Withdraw arm of [`seat_rule`] applies before it concludes one).
 fn withdrawal_admitted<R: SeatRow>(t: &R, w: &R) -> bool {
     signed_by(t, w.signer()) || (t.seat_kind() == SeatKind::Offer && t.to().contains(w.signer()))
+}
+
+/// An owner-binding row: an offer of scope `owner` (one row, the owned key's statement and the owner's).
+fn binding_row<R: SeatRow>(t: &R) -> bool {
+    t.seat_kind() == SeatKind::Offer && t.scope().is_some_and(|s| s.as_ref() == "owner")
+}
+
+/// The rows of `w`'s own past that concluded in `c` (`w` itself is not among them: a reading of persons over a past
+/// that held the withdrawal would read the withdrawal again).
+fn past_rows<'a, R: SeatRow>(c: &Concluded<'a, R>, w: &R) -> Vec<&'a R> {
+    let wi = c.g.idx(w.id());
+    c.cs().iter().copied().filter(|&q| wi.is_some_and(|wi| c.g.in_past(q, wi))).map(|q| c.g.row(q)).collect()
+}
+
+/// The signer of withdrawal `w` is a voice of owner-binding `t` (CC 2.4.1.1; CC 2.6.1.3): the node key (the row's
+/// signer), its owner statement's key ([`SeatRow::to`]), its [`SeatRow::author`], or a key of the author's person read in
+/// `w`'s own past (`past`, the rows of it without `w`, [`Persons::voice`]). A cosigner presented beside them is no voice of the
+/// binding: its withdrawal ends nothing.
+fn binding_voice<'r, R: SeatRow + 'r, S: CutSpec<R>>(
+    law: &SeatLaw,
+    spec: &S,
+    t: &R,
+    w: &R,
+    past: &dyn Fn() -> Vec<&'r R>,
+) -> bool {
+    let s = w.signer();
+    if s == t.signer() || t.to().contains(s) || t.author() == Some(s) {
+        return true;
+    }
+    let Some(a) = t.author() else { return false };
+    let rows = past();
+    let pp = Persons::over(&rows, law, spec, None, kv_of::<R, _>(spec));
+    let v = pp.voice(s);
+    v.is_some() && v == pp.voice(a)
 }
 
 /// An infrastructure room's liveness (CC 3.2, "Live and stalled"), as [`infra_live`] reads it.
@@ -10199,7 +10344,12 @@ fn seat_rule_with<R: SeatRow, S: CutSpec<R>>(
         SeatKind::Withdraw if r.target().is_none() && r.resigns() => resignation_concludes(p, law, spec, &by, r, cache),
         SeatKind::Withdraw => match r.target().and_then(|t| by.get(t)) {
             Some(t) => {
-                if !withdrawal_admitted(*t, r) {
+                let admitted = if binding_row(*t) {
+                    binding_voice(law, spec, *t, r, &|| p.rows().collect())
+                } else {
+                    withdrawal_admitted(*t, r)
+                };
+                if !admitted {
                     return false;
                 }
                 // H4: a withdrawal of a seat over a community (a resignation, a laying down) names the newest
@@ -10982,6 +11132,7 @@ mod tests {
         signer: u32,
         kind: SeatKind,
         to: Vec<u32>,
+        author: Option<u32>,
         cosigners: Vec<u32>,
         scope: Option<String>,
         target: Option<u32>,
@@ -11015,6 +11166,9 @@ mod tests {
         type Word = String;
         fn word(s: &'static str) -> String {
             s.into()
+        }
+        fn author(&self) -> Option<&u32> {
+            self.author.as_ref()
         }
         fn seat_kind(&self) -> SeatKind {
             self.kind
@@ -11077,6 +11231,7 @@ mod tests {
             signer,
             kind,
             to: vec![],
+            author: None,
             cosigners: vec![],
             scope: None,
             target: None,
@@ -11101,6 +11256,7 @@ mod tests {
     fn binding(id: u32, owner: u32, names: Vec<u32>) -> T {
         let mut b = row(id, names, 7, SeatKind::Offer);
         b.to = vec![owner];
+        b.author = Some(owner);
         b.cosigners = vec![owner];
         b.scope = Some("owner".into());
         b.obj = Some(Obj::Key(7));
@@ -11247,6 +11403,7 @@ mod tests {
             t.signer = w.stmts.iter().find(|s| s.1 == w.sub).map_or(w.sub, |s| s.0);
             t.cosigners = w.stmts.iter().filter(|s| s.1 != w.sub).map(|s| s.0).collect();
             t.to = vec![w.author];
+            t.author = Some(w.author);
             t.scope = Some("owner".into());
             t.obj = Some(Obj::Key(w.sub));
         }
