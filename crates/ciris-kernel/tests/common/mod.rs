@@ -605,6 +605,10 @@ impl SeatRow for TRow {
     fn head(&self) -> &[String] {
         &self.head
     }
+    // the key a `revoke` row revokes, whoever signed it (the same as `KeyEndRow::revocation`'s first element)
+    fn key_revocation(&self) -> Option<&String> {
+        KeyEndRow::revocation(self).map(|(k, _)| k)
+    }
     fn lifts(&self) -> bool {
         self.f("lifts").is_some_and(|x| x.b())
     }

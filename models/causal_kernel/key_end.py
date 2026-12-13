@@ -217,7 +217,7 @@ def record_in_force(S, rid, now):
 def revocation_in_force(S, rid):
     """A revocation is in force once concluded and never lapses (CC 2.4.1.1: "A revocation never lapses")."""
     r = S.by.get(rid)
-    return r is not None and r["kind"] == "revoke" and bool(S.C.get(rid))
+    return r is not None and r["kind"] == "revoke" and r["signer"] == r.get("key") and bool(S.C.get(rid))
 
 
 def greatest_end(S, k):

@@ -86,6 +86,39 @@ OB = [
     ("a seat-lane revocation states no bound: none at any instant", [NB, rec_("nrec", "n1", ("nb1",)),
                                                                  rv_("nrv", "n1", ("nrec",))], "n1", 7, None),
 ]
+# O10: the OWNER's revocation of the node key (CC 2.4.1.1 "Who may revoke a key", ruled 2026-12-13; #114). It names the
+# binding it ends in its head, is signed by a live key of the owner's person (read in its own past), ends that binding only,
+# leaves the node key live (its `revoked_after` is ignored), and a stranger's concludes nothing here. Kept apart from O1
+# (not written to the fixture): (name, rows, node, t, expect live_binding, expect node key revoked at t)
+def orv(i, signer, head=("nb1",), ra=None, names=("nb1",)):
+    return CK.row(i, "revoke", signer, names, key="n1", ra=ra, head=tuple(head))
+
+
+PER = ST.offer("per", "o1", ("o1",), "self", "@", "self")           # the owner's person: self roster founded by o1
+PERB = ST.offer("perb", "o1", "o1b", "self", "per", "group", ("per",), head=("per",), policy="self_roster_add", counted="self",
+                cosigners=("o1b",))                                  # its key o1b, added by the roster's own count
+OR = [
+    ("the owner's revocation naming the binding: no owner, the node key still live", [NB, orv("rv", "o1")], "n1", None,
+     None, False),
+    ("signed by another live key of the owner's person: no owner", [PER, PERB, NB, orv("rv", "o1b", names=("nb1", "perb"))], "n1", None, None, False),
+    ("a stranger's revocation naming the binding ends nothing here", [NB, orv("rv", "z")], "n1", None,
+     {"owner": "o1", "bindings": ["nb1"]}, False),
+    ("a revocation naming no head: still the owner", [NB, orv("rv", "o1", head=())], "n1", None,
+     {"owner": "o1", "bindings": ["nb1"]}, False),
+    ("a revocation naming another row: still the owner", [NB, CK.row("nx", "note", "o1", ()), orv("rv", "o1", head=("nx",))],
+     "n1", None, {"owner": "o1", "bindings": ["nb1"]}, False),
+    ("a new first binding with the revocation in its past: the new owner", [NB, orv("rv", "o1"),
+     ST.offer("nb2", "n1", "o2", "owner", "n1", "self", ("rv",), cosigners=("o2",))], "n1", None,
+     {"owner": "o2", "bindings": ["nb2"]}, False),
+    ("a concurrent first binding: the revocation ends the old one only, the new owner stands", [NB, orv("rv", "o1"),
+     bind("nb3", "n1", "o2")], "n1", None, {"owner": "o2", "bindings": ["nb3"]}, False),
+    ("it ends the binding it names only: the owner's other binding stands", [NB, bind("nb1b", "n1", "o1"), orv("rv", "o1")],
+     "n1", None, {"owner": "o1", "bindings": ["nb1b"]}, False),
+    ("a revoked_after on it is ignored: no owner, the node live at every instant", [NB, orv("rv", "o1", ra=12)], "n1", 7,
+     None, False),
+    ("and at its revoked_after", [NB, orv("rv", "o1", ra=12)], "n1", 12, None, False),
+    ("and with no instant", [NB, orv("rv", "o1", ra=12)], "n1", None, None, False),
+]
 # O2: (name, rows, node, caller, scope, t, expect)
 D1 = deleg("d1", "o1", "x", "secrets:reader")
 OC = [
@@ -241,6 +274,15 @@ OO = [
                                                                        trace("u2", ("b1",), ("b1",)), W1W, RG1],
      ["u1", "u2"], ("ok", "W1")),
 ]
+# O10 at rows: the owner's revocation in a trace's own past ends the binding for that trace; one without it there reads
+# the owner (T1; a revocation held but outside the past changes nothing). Own rows, the presentation off (as O9).
+ORV = CK.row("orv", "revoke", "W1", ("b1",), key="K", ra=None, head=("b1",))
+TIN, TOUT = trace("tin", ("b1", "orv"), ("b1",)), trace("tout", ("b1",), ("b1",))
+OA = [
+    ("the owner's revocation in the trace's past: none", [W1B, RG1, ORV, TIN], ["tin"], [None]),
+    ("a trace without it in its past: the owner", [W1B, RG1, ORV, TOUT], ["tout"], [B1]),
+    ("both traces in one set: each reads its own past", [W1B, RG1, ORV, TIN, TOUT], ["tin", "tout"], [None, B1]),
+]
 # O6: key record life: (name, rows, checks): ("rec", id, now, bool) | ("rv", id, bool) | ("end", key, value)
 PA, R2 = KE.rec("pA", "A", 0, 10), KE.rec("r2", "A", 5, 14, names=("pA",))
 VR = KE.revoke("v", "A", 12)
@@ -251,6 +293,8 @@ KL = [
     ("a key's own revocation takes effect at its revoked_after", [PA, R2, VR],
      [("rec", "r2", 11, True), ("rec", "r2", 12, False), ("rec", "pA", 9, True)]),
     ("a revocation never lapses", [PA, VR], [("rv", "v", True), ("rv", "pA", False), ("rv", "nope", False)]),
+    ("a revocation of A signed by another key (its owner's) is no revocation in force (CC 2.4.1.1, #114)",
+     [PA, CK.row("vo", "revoke", "B", (), key="A", ra=12)], [("rv", "vo", False), ("rec", "pA", 9, True)]),
     ("the greatest end of a key's records", [PA, R2], [("end", "A", 14), ("end", "B", None)]),
     ("a record stating no end leaves no greatest end", [KE.rec("pU", "U", 0, None, typ="pseudonym")], [("end", "U", None)]),
 ]
@@ -282,6 +326,22 @@ def ans_ob():
         r = ST.live_binding(conclude(rows), node, t)
         out.append(r)
     return out
+
+
+def ans_or():
+    out = []
+    for _, rows, node, t, _, _ in OR:
+        S = conclude(rows)
+        out.append((ST.live_binding(S, node, t), ST.key_revoked(list(S.Cs), node, t)))
+    return out
+
+
+def ans_oa():
+    ST.PRESENT.append(False)
+    try:
+        return [ST.owner_at_rows(conclude(rows), "K", ids) for _, rows, ids, _ in OA]
+    finally:
+        ST.PRESENT.pop()
 
 
 def ans_oc():
@@ -338,6 +398,10 @@ def problems():
         REV[0] = False
     for (n, *_, w), g in zip(OB, ans_ob()):
         if g != w: out.append("O1 %s: got %r, want %r" % (n, g, w))
+    for (n, _, _, _, w1, w2), g in zip(OR, ans_or()):
+        if g != (w1, w2): out.append("O10 %s: got %r, want %r" % (n, g, (w1, w2)))
+    for (n, *_, w), g in zip(OA, ans_oa()):
+        if g != w: out.append("O10 %s: got %r, want %r" % (n, g, w))
     for (n, *_, w), g in zip(OC, ans_oc()):
         if g != w: out.append("O2 %s: got %r, want %r" % (n, g, w))
     for (n, *_, w), g in zip(MA, ans_ma()):
@@ -360,7 +424,7 @@ def problems():
 
 
 def everything():
-    return (ans_ob(), ans_oc(), ans_ma(), ans_au(), ans_lh(), ans_lr(), ans_ar(), ans_kl(), ans_ow(), ans_oo())
+    return (ans_ob(), ans_or(), ans_oa(), ans_oc(), ans_ma(), ans_au(), ans_lh(), ans_lr(), ans_ar(), ans_kl(), ans_ow(), ans_oo())
 
 
 PLANTS = [(ST, "binding_picks_least"), (ST, "owner_confers_exact"), (ST, "owner_confers_reversed"),
@@ -368,7 +432,8 @@ PLANTS = [(ST, "binding_picks_least"), (ST, "owner_confers_exact"), (ST, "owner_
           (ST, "members_at_row_nodes_anywhere"), (ST, "authored_unread"), (ST, "authored_one_standing"),
           (ST, "live_holders_unread"), (ST, "revoked_after_unread"), (ST, "live_roster_unread"),
           (ST, "members_at_row_revoked_unread"), (ST, "authored_root_least"), (KE, "record_revocation_unread"), (KE, "greatest_end_least"),
-          (ST, "owner_read_at_head"), (ST, "owner_split_unseen"), (ST, "gate_in_past_only"), (ST, "gate_reads_end_whole")]
+          (ST, "owner_read_at_head"), (ST, "owner_split_unseen"), (ST, "gate_in_past_only"), (ST, "gate_reads_end_whole"),
+          (ST, "owner_revocation_unread"), (ST, "owner_revocation_any_binding")]
 
 
 def main():
@@ -384,7 +449,7 @@ def main():
             mod.MUT.discard(name)
         print("%-30s %s" % (name, "caught" if caught else "NOT CAUGHT"))
         missed += not caught
-    n = len(OB) + len(OC) + len(MA) + len(AU4) + len(LH) + len(LR) + len(AR) + len(want_kl()) + len(OW) + len(OO)
+    n = len(OB) + len(OR) + len(OA) + len(OC) + len(MA) + len(AU4) + len(LH) + len(LR) + len(AR) + len(want_kl()) + len(OW) + len(OO)
     print("check_owner_lane: %d cases, %d disagreements, %d plants not caught" % (n, len(bad), missed))
     return 1 if bad or missed else 0
 
@@ -397,7 +462,7 @@ def fixture(with_refs, key_end_enc):
         enc = with_refs(rows, refs)
         return enc, refs
     out = {"binding": [], "confers": [], "members_at_row": [], "authored": [], "live_holders": [], "key_life": [],
-           "live_roster": [], "rooted": [], "owner_at_rows": [], "one_owner": []}
+           "live_roster": [], "rooted": [], "owner_at_rows": [], "one_owner": [], "owner_revoke": []}
     for (name, rows, node, t, want) in OB:
         r, refs = rows_of(rows)
         out["binding"].append({"name": name, "rows": r, "refs": refs, "node": node, "t": t, "want": want})
@@ -417,12 +482,19 @@ def fixture(with_refs, key_end_enc):
     for (name, rows, room, want) in LR:
         r, refs = rows_of(rows)
         out["live_roster"].append({"name": name, "rows": r, "refs": refs, "room": room, "want": want})
+    for (name, rows, node, t, want, revoked) in OR:     # O10: the owner's revocation (live_binding, node key revoked_at)
+        r, refs = rows_of(rows)
+        out["owner_revoke"].append({"name": name, "rows": r, "refs": refs, "node": node, "t": t, "want": want,
+                                    "revoked": revoked})
     for (name, rows, sc, o, root, want) in AR:
         r, refs = rows_of(rows)
         out["rooted"].append({"name": name, "rows": r, "refs": refs, "scope": sc, "obj": o, "root": root, "want": want})
     ST.PRESENT.append(False)       # the O9 cases state their own rows: the binding names no registration row
     try:
         for (name, rows, ids, want) in OW:
+            r, refs = rows_of(rows)
+            out["owner_at_rows"].append({"name": name, "rows": r, "refs": refs, "node": "K", "at": ids, "want": want})
+        for (name, rows, ids, want) in OA:    # O10 at rows: replayed with owner_at_rows beside O9
             r, refs = rows_of(rows)
             out["owner_at_rows"].append({"name": name, "rows": r, "refs": refs, "node": "K", "at": ids, "want": want})
         for (name, rows, ids, want) in OO:
