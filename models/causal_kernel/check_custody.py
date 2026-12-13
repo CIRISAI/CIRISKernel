@@ -393,6 +393,15 @@ def alpha_report(out):
                 for wh in itertools.combinations(cs, k):
                     reach.add(PR.alpha_value(seats, commits, {x: v for x, v in op.items() if x not in wh}, stay))
         if reach != {new, stay}: out.append(("alpha", "%d colluding seats reach %d values" % (m, len(reach))))
+        # openings by withdrawn seats count: any colluders withdrawn after committing, any open/withhold pattern
+        reach = set()
+        for cs in itertools.combinations(seats, m):
+            for k in range(m + 1):
+                for wh in itertools.combinations(cs, k):
+                    for j in range(m + 1):
+                        for wd in itertools.combinations(cs, j):
+                            reach.add(PR.alpha_value(seats, commits, {x: v for x, v in op.items() if x not in wh}, stay, withdrawn=wd))
+        if reach != {new, stay}: out.append(("alpha", "%d colluding seats, openings by withdrawn seats: %d values" % (m, len(reach))))
     if len(r_either) != 3: out.append(("alpha", "either rule: %d" % len(r_either)))
     # standing set is read from the commitments' past: the same in every causally closed view of openings and late rows
     rows = [R("b" + k, "ownership:binding", sub=k, author="o" + k, claimed_at=1) for k in seats]
@@ -427,29 +436,24 @@ def alpha_report(out):
 
 
 def alpha_hold(out):
-    """The hold across periods: duration (periods) as a function of when the withdrawal lands, rules A and B."""
+    """The hold across periods (rule A: the seat set from the union of the pasts of the period's commitments; an opening counts by its
+    commitment). Duration as a function of when the withdrawal lands; and an honest seat withdrawn between commitment and opening."""
     p0, P, table = 3, 10, {}
     for tw in (1.5, 2.5, 3.5, 4.5, 5.5, 6.5, 7.5, 8.5, 20.0):
-        row = {}
-        for rule in ("A", "B"):
-            sim = PR.hold_sim(rule, p0, tw, P)
-            allheld = [p for p, ok, _ in sim if not ok]
-            exp = [p for p in range(1, P + 1) if ((tw > p - 0.9 and (p >= p0 or tw < p + 0.1)) if rule == "A" else (tw > p + 0.5 and p >= p0))]
-            if allheld != exp: out.append(("hold", "rule %s tw %s held %s expected %s" % (rule, tw, allheld, exp)))
-            row[rule] = len([p for p in allheld if p >= p0])
-            row[rule + "_pre"] = len([p for p in allheld if p < p0])    # held although the seat withheld nothing: it withdrew between its commitment and its opening
-        table[tw] = row
-    # ends exactly when the withdrawal is in the reader's past: fix period p, move the reader's time
+        sim = PR.hold_sim("A", p0, tw, P)
+        held = [p for p, ok, _ in sim if not ok]
+        exp = [p for p in range(p0, P + 1) if tw > p - 0.9]   # withholding from p0 on; the withdrawal is not yet in the commitments' pasts
+        if held != exp: out.append(("hold", "tw %s held %s expected %s" % (tw, held, exp)))
+        table[tw] = len(held)
+    # 2. an honest seat withdrawn between its commitment and its opening, which then opens: no hold (nobody withholds)
+    for tw in [x / 10.0 for x in range(5, 105, 3)] + [2.5, 3.0]:
+        held = [p for p, ok, _ in PR.hold_sim("A", P + 5, tw, P) if not ok]
+        if held: out.append(("hold", "honest seat withdrawn at %s causes a hold in %s" % (tw, held)))
+    # ends exactly when the withdrawal is in the commitments' past: fix period p, move the reader's time (the value of p once opened
+    # does not depend on the reader's clock; the hold of p does not end for a reader that merely holds the withdrawal)
     p, tw = 5, 5.2
-    for rule in ("A", "B"):
-        flips = []
-        for r in (4.0, 5.0, 5.15, 5.25, 5.5, 6.5, 9.5):
-            ok = [o for q, o, _ in PR.hold_sim(rule, 3, tw, 8, read_at=r) if q == p][0]
-            flips.append((r, ok))
-        if rule == "B" and any(ok != (tw <= r) for r, ok in flips): out.append(("hold", "B does not end at the reader's past: %s" % flips))
-        if rule == "A" and any(ok for r, ok in flips): out.append(("hold", "A ends for a reader holding the withdrawal %s" % flips))
-    # what rule B costs: readers with and without the withdrawal read different values of one period, and a seat that opened
-    # reaches a third value (new without its own opening)
+    flips = [(r, [o for q, o, _ in PR.hold_sim("A", 3, tw, 8, read_at=r) if q == p][0]) for r in (4.0, 5.0, 5.15, 5.25, 5.5, 6.5, 9.5)]
+    if any(ok for r, ok in flips): out.append(("hold", "a reader holding the withdrawal ends the hold of a period committed before it %s" % flips))
     return table
 
 
@@ -618,7 +622,7 @@ def check(plant=None):
 PLANTS = ("chain_root", "target_unread", "family_in_key", "occurrence_no_identity", "binding_no_owner", "two_per_owner",
           "tie_higher_kid", "stop_at_first", "anchor_claimed", "rebound_after_period", "ended_after_still_ranks", "genesis_set",
           "signer_picks_period_row", "equivocation_accepted", "value_over_held", "anchor_common_past", "commitment_cites_own_only",
-          "seat_adds_at_commitment")
+          "seat_adds_at_commitment", "opening_needs_standing")
 
 
 def main():
@@ -653,9 +657,10 @@ def main():
           "keys: honest open %.2f, last opener %.2f (+%.2f), first opener %.2f (+%.2f). A silent seat freezes the value."
           % ("KILLED" if ao else "SURVIVES", A["reach_void"], A["reach_either"], A["honest"], A["honest"] + A["last_gain"], A["last_gain"],
              A["honest"] + A["first_gain"], A["first_gain"]))
-    print("  HOLD (seat s0 withholds every opening from period 3; periods held as a function of when its withdrawal lands; rule A reads the "
-          "seat set from the commitments' past, rule B from the reader's rows): %s"
-          % "; ".join("tw=%s A=%d(+%d) B=%d" % (tw, r["A"], r["A_pre"], r["B"]) for tw, r in sorted(A["hold"].items())))
+    print("  HOLD (seat s0 withholds every opening from period 3; periods held, by the time its withdrawal lands; the seat set is the union of the "
+          "pasts of the period's commitments; an opening counts by its commitment): %s; an honest seat withdrawn between commitment and "
+          "opening, then opening: no hold"
+          % "; ".join("tw=%s: %d" % (tw, n) for tw, n in sorted(A["hold"].items())))
     print("  UNION anchor: choosing the added nodes at commitment time gains %+.2f own places over random (baseline with no added nodes %.2f, "
           "added at random %+.2f over baseline: the cost of extra owners, not of knowledge)"
           % (A["union"]["selection_gain"], A["union"]["baseline"], A["union"]["sybil_dilution_gain"]))

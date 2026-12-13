@@ -136,9 +136,11 @@ def alpha_new(seats, held):
     return hashlib.sha256(b"".join(held[k] for k in sorted(seats))).digest()
 
 
-def alpha_value(seats, commits, held, stay, eq=None):
+def alpha_value(seats, commits, held, stay, eq=None, withdrawn=()):
     """The value in force: the digest of all openings in kid order where every seat's opening is held and matches its
     commitment; otherwise the last value stays. eq: how a seat that committed twice is read."""
+    if "opening_needs_standing" in MUT:    # plant: an opening counts only while its signer is seated
+        held = {k: v for k, v in held.items() if k not in withdrawn}
     if eq is None:
         eq = "either" if "equivocation_accepted" in MUT else "void"      # equivocation voids: two commitments = none
     if "value_over_held" in MUT:                                           # plant: a digest over whatever openings are held
@@ -230,12 +232,12 @@ def hold_sim(rule, p0, tw, P=10, nseats=5, read_at=None):
         byid = {r["id"]: r for _, r in log}
         for s in seats:
             gone = any(r["fam"] == "withdraw" and r["sub"] == s for r in byid.values())
-            if gone: continue
+            if gone and kind == "commit": continue       # a withdrawn seat commits no more, but may open what it committed
             if kind == "commit":
                 o = ("%s-%d" % (s, p)).encode()
                 ops[(s, p)] = o
                 add(t, "commit", sub=s, value=commit_of(s, o), prev=str(p))
-            elif not (s == h and p >= p0):
+            elif not (s == h and p >= p0) and any(r["fam"] == "commit" and r["sub"] == s and r["prev"] == str(p) for _, r in log):
                 add(t, "open", sub=s, value=ops[(s, p)], prev=str(p))
     stay, out = b"v0", []
     for p in range(1, P + 1):
@@ -243,7 +245,9 @@ def hold_sim(rule, p0, tw, P=10, nseats=5, read_at=None):
         rows = [r for t, r in log if t <= rt]
         byid = index(rows)
         cm = [r for r in rows if r["fam"] == "commit" and r["prev"] == str(p)]
-        ops_held = {r["sub"]: r["value"] for r in rows if r["fam"] == "open" and r["prev"] == str(p)}
+        ops_held = {r["sub"]: r["value"] for r in rows if r["fam"] == "open" and r["prev"] == str(p)
+                    and not ("opening_needs_standing" in MUT and any(
+                        w["fam"] == "withdraw" and w["sub"] == r["sub"] and w["id"] in C.past(byid, r["id"]) for w in rows))}
         wds = {r["sub"] for r in rows if r["fam"] == "withdraw"}
         if rule == "A":
             pa = set()
