@@ -136,11 +136,12 @@ MUT = set()          # planted breaks, switched on by check_route_row.py (PLANTS
 
 
 def row(id, kind, signer=N, of=None, target=None, names=(), expired=False, concludes=False, cosigners=(),
-        waits=None, pair=False, identity=None):
+        waits=None, pair=False, identity=None, self_scoped=False):
     """A row as the reference reads it. A binding binds `of` (its signer's own key by default); a supersession
     and a withdrawal name their target. `voices`: the signer and each cosigner (a further verified statement
     over the same payload). `identity`: on a binding, the identity it is an occurrence of (its `identity_key_id`),
-    or None where the caller does not say."""
+    or None where the caller does not say. `self_scoped`: on a binding, its scope (`cohort_scope`) is `self`, the key's
+    own roster: such a binding announces nothing (`ever_bound`)."""
     names = tuple(names)
     if target is not None and target not in names:
         names = (target,) + names
@@ -151,6 +152,8 @@ def row(id, kind, signer=N, of=None, target=None, names=(), expired=False, concl
            "expired": expired, "concludes": concludes, "voices": voices}
     if kind in BINDS and identity is not None:
         out["identity"] = identity
+    if kind in BINDS and self_scoped:
+        out["self_scoped"] = True
     if kind == "evicts":
         out["waits"] = waits
         if pair:
@@ -345,7 +348,54 @@ def answer(rows, key=N, key_state="live", pinned=None, past=None, pin_kind="cite
     return ("none",)
 
 
+def ever_bound(rows, key=N):
+    """The key was EVER bound (CC 5.4.6 item 1: an identity is anonymous "from its first run or never ... no later act
+    unlearns them"; ruled 2026-12-13): the caller holds any binding of the key, read exactly as `answer` reads one
+    (`binds`: a route or supersession row that binds the key and carries the key's own statement), at any scope except
+    `self`. A withdrawn, superseded, ended, past-its-end or evicted binding counts: the key announced, and its end is
+    no unannouncing. A binding at scope `self` does not count. The key's own state is not read.
+    MUTATIONS ever_bound_in_force_only (the key's route in force: a binding that ended is forgotten),
+    ever_bound_self_counts (a self-scoped binding counts), ever_bound_foreign_read (a row of the key without its own
+    statement counts)."""
+    if "ever_bound_in_force_only" in MUT:
+        return answer(rows, key=key)[0] in ("in_force", "contested", "pinned")
+    for r in rows:
+        if "ever_bound_foreign_read" in MUT:
+            if r["kind"] in BINDS and r["of"] == key and not (r.get("self_scoped") and "ever_bound_self_counts" not in MUT):
+                return True
+            continue
+        if binds(r, key) and (not r.get("self_scoped") or "ever_bound_self_counts" in MUT):
+            return True
+    return False
+
+
+def linked_bound(rows, key, step):
+    """Some key L other than `key`, in the closure from `key` under the links `step` (a function from a key to the keys
+    one step from it: the seat lane's `linked_keys`: its owners by an owner-binding live or ended, the keys of a self
+    roster it is or was seated in, the keys of its person), has `ever_bound(L)` (CC 5.4.6 item 1: "a fresh user key and
+    node key with no self roster shared with, and no row linking it to, any announced identity of the person"; ruled
+    2026-12-13). Each key is visited once and the closure is followed to its end: a node under an agent under a person
+    reaches the person. A statement signed under both keys is no link: `step` does not give it.
+    MUTATIONS linked_bound_one_hop (only the keys one step from `key`), linked_bound_key_counts (`key` itself counts
+    where it is bound)."""
+    seen, todo = {key}, [key]
+    if "linked_bound_key_counts" in MUT and ever_bound(rows, key):
+        return True
+    while todo:
+        x = todo.pop()
+        for l in sorted(step(x)):
+            if l in seen:
+                continue
+            seen.add(l)
+            if ever_bound(rows, l):
+                return True
+            if "linked_bound_one_hop" not in MUT:
+                todo.append(l)
+    return False
+
+
 A, B, C, D = "A", "B", "C", "D"
+U, V, W = "U", "V", "W"      # other keys: an owner, an agent, a person
 # (name, about, rows, params, answer)
 CASES = [
     ("none_held", "no binding of the key: none", [], {}, ("none",)),
@@ -490,6 +540,63 @@ CASES = [
 ]
 
 
+# ever_bound: (name, about, rows, expected)
+EVER = [
+    ("unbound", "no binding of the key: never bound", [], False),
+    ("live_binding", "a binding at a scope that is not `self`: bound", [route(A)], True),
+    ("withdrawn_binding", "a withdrawn binding still counts: the key announced", [route(A), wd(D, A)], True),
+    ("superseded_binding", "a superseded binding counts", [route(A), sup(B, A)], True),
+    ("withdrawn_replacement", "a binding replaced by one that was then withdrawn counts", [route(A), sup(B, A), wd(D, B)],
+     True),
+    ("ended_binding", "a binding past its own end counts", [route(A, expired=True)], True),
+    ("evicted_binding", "a binding its occurrence's eviction ended counts", [route(A), ev("E", N, (A,))], True),
+    ("self_scoped_only", "a binding at scope `self` does not count", [route(A, self_scoped=True)], False),
+    ("self_scoped_withdrawn", "nor does a withdrawn one", [route(A, self_scoped=True), wd(D, A)], False),
+    ("group_scoped_beside_self", "a binding at another scope beside a self-scoped one: bound",
+     [route(A, self_scoped=True), route(B)], True),
+    ("self_scoped_supersedes_group", "a self-scoped supersession of a group binding: the group binding counts",
+     [route(A), sup(B, A, self_scoped=True)], True),
+    ("group_supersedes_self_scoped", "a group binding superseding a self-scoped one: bound",
+     [route(A, self_scoped=True), sup(B, A)], True),
+    ("other_signer_alone", "a binding of the key without the key's own statement is no binding of it",
+     [route(A, signer=X, of=N)], False),
+    ("cosigned_by_the_node", "one that carries the key's own statement is", [route(A, signer=X, of=N, cosigners=(N,))],
+     True),
+    ("binding_of_another_key", "a binding of another key is none of this key's", [route(A, of=X)], False),
+    ("withdrawal_alone", "a withdrawal naming nothing held binds nothing", [wd(D, "Z")], False),
+]
+
+# linked_bound: (name, about, rows, links, expected). `links`: the keys one step from each key (the seat lane's
+# `linked_keys`, given here as a table); the key asked about is N. U owns N, V is an agent, W a person.
+LINKED = [
+    ("no_links", "a key with no link: false, whatever is bound elsewhere", [route(A, signer=U, of=U)], {}, False),
+    ("owner_bound", "a key linked to a key that was bound: true", [route(A, signer=U, of=U)], {N: [U]}, True),
+    ("owner_bound_then_withdrawn", "the linked key's binding withdrawn: still true",
+     [route(A, signer=U, of=U), wd(D, A, signer=U)], {N: [U]}, True),
+    ("owner_unbound", "a linked key never bound: false", [], {N: [U]}, False),
+    ("owner_self_scoped", "a linked key bound at scope `self` only: false",
+     [route(A, signer=U, of=U, self_scoped=True)], {N: [U]}, False),
+    ("owner_group_scoped", "a linked key bound at a group scope: true", [route(A, signer=U, of=U)], {N: [U]}, True),
+    ("chain_of_two", "a node under an agent under a person reaches the person",
+     [route(A, signer=W, of=W)], {N: [V], V: [W]}, True),
+    ("chain_of_two_unbound", "the same chain with no one bound: false", [], {N: [V], V: [W]}, False),
+    ("chain_middle_bound", "a bound key in the middle of the chain is reached", [route(A, signer=V, of=V)],
+     {N: [V], V: [W]}, True),
+    ("loop", "a closure that loops visits each key once and ends: false", [], {N: [V], V: [N, W], W: [V]}, False),
+    ("loop_bound", "and reaches a bound key beyond the loop", [route(A, signer=W, of=W)], {N: [V], V: [N, W], W: [V]}, True),
+    ("key_itself_bound", "the key's own binding is not a link: only another key counts", [route(A)], {}, False),
+    ("key_itself_linked_to_itself", "a key linked to itself is no other key", [route(A)], {N: [N]}, False),
+    ("key_bound_linked_unbound", "the key bound, its linked key not: false", [route(A)], {N: [U]}, False),
+    ("fresh_anonymous", "a fresh identity: its node key linked only to its user key, bound at scope `self` alone",
+     [route(A, signer=U, of=U, self_scoped=True), route(B, self_scoped=True)], {N: [U], U: []}, False),
+    ("announced_person_linked", "a node key whose owner's person announced: true",
+     [route(A, signer=W, of=W)], {N: [U], U: [W]}, True),
+    ("unreached_bound_key", "a bound key nothing reaches: false", [route(A, signer=W, of=W)], {N: [U], U: []}, False),
+    ("no_statement_by_the_linked_key", "a binding of the linked key without its own statement: false",
+     [route(A, signer=X, of=U)], {N: [U]}, False),
+]
+
+
 def orders(rows, cap=120):
     """Arrival orders of the rows: every permutation up to `cap` (the answer is a function of the set)."""
     out = []
@@ -515,7 +622,18 @@ def check_cases():
         for o in orders(rows):
             if answer([by[i] for i in o], **params) != got:
                 problems.append("%s: order %s differs" % (name, o))
-    return len(CASES), problems
+    for name, about, rows, want in EVER:
+        if ever_bound(rows) != want:
+            problems.append("ever_bound %s: expected %s, reference %s" % (name, want, ever_bound(rows)))
+        by = {r["id"]: r for r in rows}
+        for o in orders(rows):
+            if ever_bound([by[i] for i in o]) != want:
+                problems.append("ever_bound %s: order %s differs" % (name, o))
+    for name, about, rows, links, want in LINKED:
+        got = linked_bound(rows, N, lambda k, links=links: links.get(k, ()))
+        if got != want:
+            problems.append("linked_bound %s: expected %s, reference %s" % (name, want, got))
+    return len(CASES) + len(EVER) + len(LINKED), problems
 
 
 def enc_answer(a):
@@ -550,9 +668,14 @@ def fixture():
                    "on, or null); pair (on an eviction only, present and true where it is of the genesis pair: its "
                    "identity_key_id equal to its occurrence_key_id); identity (on a binding only, present where "
                    "stated: the identity it is an occurrence of, its identity_key_id; absent, the caller does not "
-                   "say, read as the genesis pair's)",
+                   "say, read as the genesis pair's); self_scoped (on a binding only, present and true where its scope is "
+                   "`self`: read only by ever_bound); ever_bound and linked_bound: cases of the two readings, each "
+                   "with its rows, the key asked about, and for linked_bound the keys one step from each key",
             "key_state": "live | lapsed (its records' valid_until passed) | revoked (its own revocation)",
             "answer": "kind in_force | contested | none | pinned | undecided, with its ids",
+            "ever_bound": [{"name": name, "rows": rows, "key": N, "answer": want} for name, _, rows, want in EVER],
+            "linked_bound": [{"name": name, "rows": rows, "key": N, "links": {k: list(v) for k, v in links.items()},
+                              "answer": want} for name, _, rows, links, want in LINKED],
             "cases": cases}
 
 

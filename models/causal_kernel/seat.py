@@ -1667,6 +1667,11 @@ def offer(id, signer, to, scope, obj, conf, names=(), **kw):
     if obj == "@" and KINDS.get(scope) == "community":
         kw.setdefault("consensus_protocol", DEFAULT_PROTOCOL)   # a community's record declares its protocol (CC 3.3.4)
     obj = id if obj == "@" else obj                 # "@": the object is this row (a group is its founding row)
+    if scope == "owner" and "author" not in kw and to:
+        # an owner-binding's payload `author` (CC 2.6.1.3): the owner's own key by default, the one `to` names that
+        # signed the row (a scenario written before `author` meant that key); `author=None` states none
+        tk = (to,) if isinstance(to, str) else tuple(to)
+        kw["author"] = next((k for k in tk if k in tuple(kw.get("cosigners", ())) or k == signer), tk[0])
     return R(id, "offer", signer, names, to=(to,) if isinstance(to, str) else tuple(to), scope=scope, obj=obj,
              conf=conf, on=_slots(to, scope, obj), **kw)
 
@@ -2898,7 +2903,9 @@ class Seats:
         # Constitution's ruling 1). A placer that is one key and no body (a delegation, owner-binding, or grant by the object's
         # own key; the object is no community's duty room, so `eq` is false) is ended by its conferrer's withdrawal from its
         # head on (ruling 4). MUTATION duty_ranked: no exemption for a duty seat.
-        off_ended = lambda o, k, sc: any(tgt(w, o) and (w["signer"] == k or (w["signer"] not in o["to"] and o["conf"] != "group"
+        # an owner-binding is ended only by a voice of it (binding_voice): a cosigner presented beside its voices ends nothing
+        voice_ = lambda o, w: not is_binding(o) or binding_voice(o, w, [x for x in Cs if x["id"] in S.anc[w["id"]]])
+        off_ended = lambda o, k, sc: any(tgt(w, o) and voice_(o, w) and (w["signer"] == k or (w["signer"] not in o["to"] and o["conf"] != "group"
                                                                  and not eq(o)))
                                          and (w.get("scope") in (None, sc) or "scope_unread" in MUT) and not late(w, o) for w in wd)
         # (MUTATION line_void_unlisted: the acts of the first pass not listed as void)
@@ -3457,6 +3464,11 @@ class Seats:
         revoke a key", #114: the revocation ends the one binding it names in its head, owner_revoked): the one reading
         owner and owner_binding share. MUTATION owner_revocation_unread: the owner's revocation not read."""
         recs = [r for r in K.sel(self.recs, obj=node) if self._has(r, "owner")]
+        # the owner is the binding's payload `author` (CC 2.6.1.3), and the binding seats only where its owner statement
+        # is the author's, or a key of the author's person read in the binding's own past (CC 2.6.1.7: a statement's
+        # key is a key of its `iss`); any other binding concludes nothing here. MUTATIONS binding_owner_from_kid (the
+        # owner is the statement's key, `author` ignored), binding_author_unchecked (any statement key seats)
+        recs = [r2 for r2 in (binding_authored(self.S, r) for r in recs) if r2 is not None]
         # the owner must be a person (or a room key) over THE SET READ: monotone in the held rows, so a registration
         # arriving later can only make an owner qualify; read at a head's past, a past without it gives no owner
         # (MUTATION owner_any_key)
@@ -4862,6 +4874,61 @@ def person_keys(S, person):
     return frozenset(k for k in cand if rep_of(P, k) == person)
 
 
+def owners_ever(S, node):
+    """Every key that ever owned `node` by an owner-binding over the concluded set S, with no instant: the owner each
+    concluded binding of `node` names, read as Seats.owner reads a binding's owner (binding_authored: its `author`, where
+    its owner statement is the author's or a key of the author's person in the binding's own past), whether the binding
+    is live or ended (withdrawn, re-bound, revoked by its owner). No end and no person gate is read: a link once made
+    stays. The one-step link (i) of linked_keys. MUTATION link_owner_live_only: the live owner only."""
+    if "link_owner_live_only" in MUT:
+        o = Seats(S).owner(node)
+        return frozenset() if o is None else frozenset((o,))
+    out = set()
+    for q in S.Cs:
+        if is_binding(q) and q.get("obj") == node:
+            for k in q["to"]:
+                if k in signers(q):
+                    r = binding_authored(S, {"offer": q["id"], "k": k})
+                    if r is not None: out.add(r["k"])
+    return frozenset(out)
+
+
+def roster_mates(S, key):
+    """Every key seated, ever, in a self roster that `key` was ever seated in, over the concluded set S: the rosters read
+    with no end (no eviction, withdrawal or revocation), so an evicted key stays a mate. The one-step link (ii) of
+    linked_keys. MUTATION link_roster_live_only: the live rosters (an evicted key is no mate)."""
+    P = list(S.Cs)
+    if "link_roster_live_only" not in MUT:
+        P = [q for q in P if q["kind"] not in ("unseat", "withdraw")]
+    by = {q["id"]: q for q in P}
+    Q = seats_of(P)
+    out = set()
+    for g in rosters_of(P, key):
+        out |= set(Q.holders(by[g]["scope"], g))
+    return frozenset(out)
+
+
+def linked_keys(S, key):
+    """The keys one step from `key` over the concluded set S, the links by which an identity is announced (CC 5.4.6: "a
+    fresh user key and node key with no self roster shared with, and no row linking it to, any announced identity of the
+    person"): (i) its owners by an owner-binding, live or ended (owners_ever); (ii) every key of a self roster it is or was
+    seated in, evicted keys included (roster_mates); (iii) every key of the person the key records put it in (rep_of,
+    person_keys, and the person's own key). A statement signed under two keys is no link (MUTATION link_both_signed: it is).
+    MUTATION link_person_unread: (iii) dropped."""
+    out = set(owners_ever(S, key)) | set(roster_mates(S, key))
+    if "link_person_unread" not in MUT:
+        P = list(S.Cs)
+        p = rep_of(P, key)
+        if p is not None:
+            out |= set(person_keys(S, p)) | {p}
+    if "link_both_signed" in MUT:
+        for q in S.Cs:
+            sg = signers(q)
+            if key in sg: out |= set(sg)
+    out.discard(key)
+    return frozenset(out)
+
+
 def nodes_of(S, owner):
     """The node keys `owner` owns over the concluded set S, with no instant: the inverse of THE ONE OWNER READING,
     Seats.owner (a key holds the owner seat only by its own signature or acceptance; the binding's withdrawal or the
@@ -4925,6 +4992,43 @@ def live_binding(S, node, t=None, gate=None):
     if not ids: return None
     if "binding_picks_least" in MUT: ids = ids[:1]
     return {"owner": o, "bindings": ids}
+
+
+def is_binding(t):
+    """t is an owner-binding row: an offer of scope `owner` (one row, the owned key's statement and the owner's)."""
+    return t["kind"] == "offer" and t.get("scope") == "owner"
+
+
+def binding_authored(S, r):
+    """The owner seat `r` (owner statement key r["k"], binding offer r["offer"]) read as the binding's `author` (CC
+    2.6.1.3: "An authored family's payload carries `author`, the `iss` of the one who authors the row"; CC 2.6.1.7: "A
+    statement's key MUST be a key of its `iss`"): the seat with its owner the AUTHOR, where the statement's key is the
+    author or a key of the author's person read in the binding's own past; None (the binding concludes nothing) where
+    the row states no author or the statement's key is neither. MUTATIONS binding_owner_from_kid (the owner is the
+    statement's key and `author` is never read), binding_author_unchecked (any statement key seats, its owner the author)."""
+    if "binding_owner_from_kid" in MUT: return r
+    o = S.by[r["offer"]]
+    a = o.get("author")
+    if a is None: return None
+    if r["k"] != a and "binding_author_unchecked" not in MUT:
+        P = [x for x in S.Cs if x["id"] == o["id"] or x["id"] in S.anc[o["id"]]]
+        v = rep_of(P, r["k"])
+        if v is None or v != rep_of(P, a): return None
+    return dict(r, k=a)
+
+
+def binding_voice(t, w, P):
+    """The signer of withdrawal `w` is a voice of owner-binding `t` (CC 2.4.1.1; CC 2.6.1.3): the node key (the row's
+    signer), the owner's statement key, the author, or a key of the author's person read in `w`'s own past `P`. A cosigner presented beside them is no voice of the binding, so its withdrawal ends
+    nothing. MUTATION binding_stray_cosigner: every presented cosigner is a voice. `P`: the rows of `w`'s past (`w` not
+    among them: the past of a withdrawal does not hold it)."""
+    s = w["signer"]
+    if "binding_stray_cosigner" in MUT: return s in signers(t) or s in t["to"]
+    if s == t["signer"] or s in t["to"] or s == t.get("author"): return True
+    a = t.get("author")
+    if a is None: return False
+    v = rep_of(P, s)
+    return v is not None and v == rep_of(P, a)
 
 
 def owner_revoked(S, node, r):
@@ -6063,7 +6167,10 @@ def seat_rule(r, P, past, table=None, other=None):
         if "family_last_founder_refused" in MUT and t is not None and kind_of(by, t.get("obj")) == "family" and \
                 seats_of(P).holders("founder", t["obj"]) == frozenset((r["signer"],)):
             return False
-        if t is None or not (r["signer"] in signers(t) or (t["kind"] == "offer" and r["signer"] in t["to"])): return False
+        if t is None: return False
+        if is_binding(t):               # an owner-binding is withdrawn only by a voice of it (a stray cosigner is none)
+            if not binding_voice(t, r, [x for x in P if past(x["id"], r["id"])]): return False
+        elif not (r["signer"] in signers(t) or (t["kind"] == "offer" and r["signer"] in t["to"])): return False
         # H4: a withdrawal of a seat over a community (a resignation, a laying down) names the newest counted changes
         # over the room in its own past among the rows it names (MUTATION resign_exempt: it need not)
         room = CP.object_of(t, by) if t["kind"] in ("offer", "accept") else None     # a seat's end, not a ballot's
@@ -6286,7 +6393,7 @@ def owner_is_person(P, owner, gate=None):
                    or (q["signer"] == owner and founds(q) and "owner_founding_unread" not in MUT)) for q in G)
     # a withdrawal frees the binding only where admitted: its signer signed the binding or is a key it seats
     # (MUTATION owner_withdrawal_any: any row of the kind, whoever signed it)
-    admitted = lambda q, w: "owner_withdrawal_any" in MUT or w["signer"] in signers(q) or w["signer"] in q["to"]
+    admitted = lambda q, w: "owner_withdrawal_any" in MUT or binding_voice(q, w, [w])
     bound = any(q["kind"] == "offer" and q.get("scope") == "owner" and q.get("obj") == owner and q["signer"] == owner
                 and q["to"] and owner not in q["to"]
                 and not any(w["kind"] == "withdraw" and w.get("target") == q["id"] and admitted(q, w) for w in P) for q in P)
@@ -6398,7 +6505,7 @@ def present(rows):
                 if r.get("asserted_at") is None: r["asserted_at"] = 1
         if r["kind"] == "offer" and r.get("scope") == "owner" and r.get("conf") == "self":
             names = tuple(r["names"])
-            for o in r["to"]:
+            for o in ((r["author"],) if r.get("author") is not None else r["to"]):
                 reg = next((q for q in rows if q["kind"] == "offer" and q.get("scope") == "registered"
                             and q.get("obj") == o and q["id"] not in (r["id"],)), None)
                 if reg is not None and "user" in (reg.get("identity") or ()) and reg["id"] in names: continue
@@ -6423,7 +6530,8 @@ def present(rows):
     out = [dict(q, answers=rewrite[q["id"]], names=tuple(q["names"]) + (rewrite[q["id"]],))
            if q["id"] in rewrite and q.get("answers") is None else q for q in out]
     # a registration row of an owner gains `user` (an existing key record is the owner's registration)
-    owners = {o for r in out if r["kind"] == "offer" and r.get("scope") == "owner" for o in r["to"]}
+    owners = {o for r in out if r["kind"] == "offer" and r.get("scope") == "owner"
+              for o in ((r["author"],) if r.get("author") is not None else r["to"])}
     return [dict(q, identity=tuple(q.get("identity") or ()) + ("user",))
             if q["kind"] == "offer" and q.get("scope") == "registered" and q.get("obj") in owners
             and "user" not in (q.get("identity") or ()) and not NOT_PERSON.intersection(q.get("identity") or ()) else q

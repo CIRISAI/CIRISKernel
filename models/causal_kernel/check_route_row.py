@@ -45,6 +45,10 @@ check_route_row.py: the route row in force for a node key (route_row.py; CC 3.3.
                         undecided naming that row, or the answer over the rows held with a past that stops there;
                         the run reports how often it is undecided
 
+    ever_bound, linked_bound   the case tables route_row.EVER and route_row.LINKED (CC 5.4.6 item 1, ruled 2026-12-13): a key
+                 ever bound at a scope that is not `self`, and a key from which a key ever bound is reached through
+                 the links, each key once, the closure followed to its end
+
     Plants in the reference (PLANTS, route_row.MUT), each caught by the case it names.
 
     python3 -I check_route_row.py [--rows N]      exit 1 on any difference
@@ -88,6 +92,11 @@ PLANTS = [
     ("own_pair_final", "own_pair_revocation_not_final"),   # the key's own pair revocation is final
     ("pair_blanket", "genesis_pair_later_add_under_another_identity"),   # the pair's eviction ends X's later seat
     ("rebind_must_bind", "pinned_rebind"),             # a re-bind is read as a binding of the key (it is none)
+    ("ever_bound_in_force_only", "ever_bound withdrawn_binding"),    # a binding that ended is forgotten
+    ("ever_bound_self_counts", "ever_bound self_scoped_only"),       # a binding at scope `self` announces
+    ("ever_bound_foreign_read", "ever_bound other_signer_alone"),    # a row of the key without its own statement counts
+    ("linked_bound_one_hop", "linked_bound chain_of_two"),           # the closure stops at the first link
+    ("linked_bound_key_counts", "linked_bound key_itself_bound"),    # the key's own binding is a link's
 ]
 
 

@@ -280,6 +280,7 @@ pub struct TRow {
     pub signer: String,
     pub kind: String,
     pub to: Vec<String>,
+    pub author: Option<String>,
     pub cosigners: Vec<String>,
     pub identity: Vec<String>,
     pub subjects: Vec<String>,
@@ -404,6 +405,8 @@ impl TRow {
             signer: opt(&m, "signer").unwrap_or_default(),
             kind: opt(&m, "kind").unwrap_or_default(),
             to: strs(&m, "to"),
+            // an owner-binding's payload `author` (the model's `author`; null or absent states none)
+            author: opt(&m, "author"),
             cosigners: strs(&m, "cosigners"),
             identity: strs(&m, "identity"),
             subjects: strs(&m, "subjects"),
@@ -554,6 +557,9 @@ impl SeatRow for TRow {
             "answer" if self.says.as_deref() == Some("object") => SeatKind::Cosign,
             _ => SeatKind::Other,
         }
+    }
+    fn author(&self) -> Option<&String> {
+        self.author.as_ref()
     }
     fn to(&self) -> &[String] {
         &self.to

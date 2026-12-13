@@ -97,6 +97,47 @@ def orv(i, signer, head=("nb1",), ra=None, names=("nb1",)):
 PER = ST.offer("per", "o1", ("o1",), "self", "@", "self")           # the owner's person: self roster founded by o1
 PERB = ST.offer("perb", "o1", "o1b", "self", "per", "group", ("per",), head=("per",), policy="self_roster_add", counted="self",
                 cosigners=("o1b",))                                  # its key o1b, added by the roster's own count
+PERC = ST.offer("perc", "o1", "o1c", "self", "per", "group", ("perb",), head=("perb",), policy="self_roster_add", counted="self",
+                cosigners=("o1b", "o1c"))                             # its key o1c, added by the count of o1 and o1b
+EVB = ST.unseat("evb", "o1", "o1b", "self", "per", "group", ("perc",), head=("perc",), policy="self_roster_evict",
+                counted="self", cosigners=("o1c",))                   # o1b evicted by the count of o1 and o1c
+
+
+def authored(i, node, kid, author, names=(), cos=None, **kw):
+    """An owner-binding whose owner statement is `kid`'s and whose payload `author` is `author` (None: states none)."""
+    return ST.offer(i, node, kid, "owner", node, "self", tuple(names), cosigners=(kid,) if cos is None else tuple(cos),
+                    author=author, **kw)
+
+
+# O11: the owner of a binding is its payload `author` (CC 2.6.1.3: "An authored family's payload carries `author`, the `iss`
+# of the one who authors the row"; CC 2.6.1.7: "A statement's key MUST be a key of its `iss`"). It seats only where its owner
+# statement is the author's key or a key of the author's person read in the binding's own past; otherwise it concludes
+# nothing. The only voices of a binding are the node key, the owner (the author, or a key of its person) and, where an
+# affiliation cosigns, that count's voices: any other presented cosigner is no voice of it, and its withdrawal ends nothing.
+NBX = authored("nbx", "n1", "o1", "o1", cos=("o1", "x"))                  # a stray cosigner x beside the owner
+OB += [
+    ("O11: the statement is the author's key: the owner is the author", [authored("nba", "n1", "o1", "o1")], "n1", None,
+     {"owner": "o1", "bindings": ["nba"]}),
+    ("O11: the statement is a later key of the author's person: the owner is the author",
+     [PER, PERB, authored("nbk", "n1", "o1b", "o1", ("perb",))], "n1", None, {"owner": "o1", "bindings": ["nbk"]}),
+    ("O11: the statement is another person's key: the binding concludes nothing",
+     [PER, PERB, authored("nbz", "n1", "z", "o1", ("perb",))], "n1", None, None),
+    ("O11: a key of the author's person that is not so in the binding's own past: concludes nothing",
+     [PER, PERB, authored("nbc", "n1", "o1b", "o1")], "n1", None, None),
+    ("O11: no author: the binding concludes nothing", [authored("nbn", "n1", "o1", None)], "n1", None, None),
+    ("O11: a binding naming a stray cosigner, and that cosigner's withdrawal of it: the binding stands",
+     [NBX, ST.withdraw("w", "x", "nbx", ("nbx",))], "n1", None, {"owner": "o1", "bindings": ["nbx"]}),
+    ("O11: the same withdrawal signed by the author: it ends", [NBX, ST.withdraw("w", "o1", "nbx", ("nbx",))], "n1", None,
+     None),
+    ("O11: the same withdrawal signed by the author's later key: it ends",
+     [PER, PERB, authored("nb1", "n1", "o1", "o1", ("perb",)), ST.withdraw("w", "o1b", "nb1", ("nb1", "perb"))], "n1", None,
+     None),
+    ("O11: the same withdrawal signed by the node key: it ends", [NBX, ST.withdraw("w", "n1", "nbx", ("nbx",))], "n1", None,
+     None),
+    ("O11: the same withdrawal signed by a stranger to it: the binding stands",
+     [authored("nb1", "n1", "o1", "o1"), ST.withdraw("w", "z", "nb1", ("nb1",))], "n1", None,
+     {"owner": "o1", "bindings": ["nb1"]}),
+]
 OR = [
     ("the owner's revocation naming the binding: no owner, the node key still live", [NB, orv("rv", "o1")], "n1", None,
      None, False),
@@ -283,6 +324,32 @@ OA = [
     ("a trace without it in its past: the owner", [W1B, RG1, ORV, TOUT], ["tout"], [B1]),
     ("both traces in one set: each reads its own past", [W1B, RG1, ORV, TIN, TOUT], ["tin", "tout"], [None, B1]),
 ]
+# O12: linked_keys, the keys one step from a key by which an identity is announced (CC 5.4.6): its owners by an owner-binding,
+# live or ended; every key of a self roster it is or was seated in, evicted keys included; every key of its person. A
+# statement signed under two keys is no link. (name, rows, key, linked keys)
+LK = [
+    ("an owner by a live binding", [NB], "n1", ["o1"]),
+    ("an owner by a withdrawn binding", [NB, ST.withdraw("w", "o1", "nb1", ("nb1",))], "n1", ["o1"]),
+    ("an owner by a binding re-bound to another owner: both", [NB, ST.offer("nrb", "n1", "o2", "owner", "n1", "self", ("nb1",),
+                                                                             cosigners=("o2",))], "n1", ["o1", "o2"]),
+    ("an owner by a binding its owner revoked", [NB, orv("rv", "o1")], "n1", ["o1"]),
+    ("the owner is the binding's author, not the statement's key", [PER, PERB, authored("nbk", "n1", "o1b", "o1", ("perb",))],
+     "n1", ["o1"]),
+    ("a binding that concludes nothing links no one", [PER, PERB, authored("nbz", "n1", "z", "o1", ("perb",))], "n1", []),
+    ("the owner links no further down: the owner's key reaches no node", [NB], "o1", []),
+    ("a key of a self roster: its mates", [PER, PERB], "o1", ["o1b"]),
+    ("and from the added key", [PER, PERB], "o1b", ["o1"]),
+    ("an evicted key of the roster is still a mate", [PER, PERB, PERC, EVB], "o1", ["o1b", "o1c"]),
+    ("and the evicted key reaches the roster", [PER, PERB, PERC, EVB], "o1b", ["o1", "o1c"]),
+    ("a key of no roster and no binding", [PER, PERB], "zz", []),
+    ("a statement signed under two keys is no link", [CK.row("sx", "note", "n1", (), cosigners=("u9",))], "n1", []),
+]
+
+
+def ans_lk():
+    return [sorted(ST.linked_keys(conclude(rows), key)) for _, rows, key, _ in LK]
+
+
 # O6: key record life: (name, rows, checks): ("rec", id, now, bool) | ("rv", id, bool) | ("end", key, value)
 PA, R2 = KE.rec("pA", "A", 0, 10), KE.rec("r2", "A", 5, 14, names=("pA",))
 VR = KE.revoke("v", "A", 12)
@@ -420,11 +487,13 @@ def problems():
         if g != w: out.append("O9 %s: got %r, want %r" % (n, g, w))
     for g, w in zip(ans_kl(), want_kl()):
         if g != w: out.append("O6: got %r, want %r" % (g, w))
+    for (n, _, _, w), g in zip(LK, ans_lk()):
+        if g != w: out.append("O12 %s: got %r, want %r" % (n, g, w))
     return out
 
 
 def everything():
-    return (ans_ob(), ans_or(), ans_oa(), ans_oc(), ans_ma(), ans_au(), ans_lh(), ans_lr(), ans_ar(), ans_kl(), ans_ow(), ans_oo())
+    return (ans_ob(), ans_or(), ans_oa(), ans_oc(), ans_ma(), ans_au(), ans_lh(), ans_lr(), ans_ar(), ans_kl(), ans_ow(), ans_oo(), ans_lk())
 
 
 PLANTS = [(ST, "binding_picks_least"), (ST, "owner_confers_exact"), (ST, "owner_confers_reversed"),
@@ -433,7 +502,9 @@ PLANTS = [(ST, "binding_picks_least"), (ST, "owner_confers_exact"), (ST, "owner_
           (ST, "live_holders_unread"), (ST, "revoked_after_unread"), (ST, "live_roster_unread"),
           (ST, "members_at_row_revoked_unread"), (ST, "authored_root_least"), (KE, "record_revocation_unread"), (KE, "greatest_end_least"),
           (ST, "owner_read_at_head"), (ST, "owner_split_unseen"), (ST, "gate_in_past_only"), (ST, "gate_reads_end_whole"),
-          (ST, "owner_revocation_unread"), (ST, "owner_revocation_any_binding")]
+          (ST, "owner_revocation_unread"), (ST, "owner_revocation_any_binding"), (ST, "binding_owner_from_kid"),
+          (ST, "binding_author_unchecked"), (ST, "binding_stray_cosigner"), (ST, "link_owner_live_only"),
+          (ST, "link_roster_live_only"), (ST, "link_both_signed")]
 
 
 def main():
@@ -449,7 +520,7 @@ def main():
             mod.MUT.discard(name)
         print("%-30s %s" % (name, "caught" if caught else "NOT CAUGHT"))
         missed += not caught
-    n = len(OB) + len(OR) + len(OA) + len(OC) + len(MA) + len(AU4) + len(LH) + len(LR) + len(AR) + len(want_kl()) + len(OW) + len(OO)
+    n = len(OB) + len(OR) + len(OA) + len(OC) + len(MA) + len(AU4) + len(LH) + len(LR) + len(AR) + len(want_kl()) + len(OW) + len(OO) + len(LK)
     print("check_owner_lane: %d cases, %d disagreements, %d plants not caught" % (n, len(bad), missed))
     return 1 if bad or missed else 0
 
@@ -462,7 +533,7 @@ def fixture(with_refs, key_end_enc):
         enc = with_refs(rows, refs)
         return enc, refs
     out = {"binding": [], "confers": [], "members_at_row": [], "authored": [], "live_holders": [], "key_life": [],
-           "live_roster": [], "rooted": [], "owner_at_rows": [], "one_owner": [], "owner_revoke": []}
+           "live_roster": [], "rooted": [], "owner_at_rows": [], "one_owner": [], "owner_revoke": [], "linked_keys": []}
     for (name, rows, node, t, want) in OB:
         r, refs = rows_of(rows)
         out["binding"].append({"name": name, "rows": r, "refs": refs, "node": node, "t": t, "want": want})
@@ -502,6 +573,9 @@ def fixture(with_refs, key_end_enc):
             out["one_owner"].append({"name": name, "rows": r, "refs": refs, "node": "K", "at": ids, "want": list(want)})
     finally:
         ST.PRESENT.pop()
+    for (name, rows, key, want) in LK:      # O12: linked_keys
+        r, refs = rows_of(rows)
+        out["linked_keys"].append({"name": name, "rows": r, "refs": refs, "key": key, "want": want})
     for (name, rows, checks) in KL:
         r, refs = rows_of(rows)
         out["key_life"].append({"name": name, "rows": r, "refs": refs, "checks": [list(c) for c in checks]})

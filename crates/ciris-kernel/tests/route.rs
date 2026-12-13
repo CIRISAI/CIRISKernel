@@ -5,7 +5,7 @@
 //! withdrawal of each binding it reaches), and what a past that cannot tell does.
 
 mod common;
-use ciris_kernel::route::{in_force, Answer, KeyState, Kind, Pin, RouteRow};
+use ciris_kernel::route::{ever_bound, in_force, linked_bound, Answer, KeyState, Kind, Pin, RouteRow};
 use common::*;
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -33,6 +33,7 @@ struct RRow {
     waits: Option<String>,
     pair: bool,
     identity: Option<String>,
+    self_scoped: bool,
 }
 
 impl RouteRow for RRow {
@@ -79,6 +80,9 @@ impl RouteRow for RRow {
     fn concludes(&self) -> bool {
         self.concludes
     }
+    fn self_scoped(&self) -> bool {
+        self.self_scoped
+    }
 }
 
 fn row(j: &J) -> RRow {
@@ -103,6 +107,7 @@ fn row(j: &J) -> RRow {
         waits: j.get("waits").and_then(|v| v.opt_s()),
         pair: j.get("pair").is_some_and(|v| v.b()),
         identity: j.get("identity").and_then(|v| v.opt_s()),
+        self_scoped: j.get("self_scoped").is_some_and(|v| v.b()),
     }
 }
 
@@ -314,6 +319,7 @@ fn an_eviction_presented_as_withdrawals() {
                         waits: None,
                         pair: false,
                         identity: None,
+                        self_scoped: false,
                     });
                 }
             }
@@ -329,5 +335,54 @@ fn an_eviction_presented_as_withdrawals() {
     }
     assert!(n > 0, "no history holds an eviction");
     report("the route row in force, an eviction presented as withdrawals (check_route_row.py histories)", n, bad);
+    assert_eq!(bad, 0);
+}
+
+/// A key ever bound (CC 5.4.6 item 1, ruled 2026-12-13): any binding of the key at a scope that is not `self`, ended or
+/// not (`route_row.py` EVER, the fixture's `ever_bound`), in the rows as given and reversed.
+#[test]
+fn a_key_ever_bound() {
+    let fx = fixture("route_row.json");
+    let (mut n, mut bad) = (0, 0);
+    for c in fx.at("ever_bound").arr() {
+        let key = c.at("key").s().to_string();
+        let rows: Vec<RRow> = c.at("rows").arr().iter().map(row).collect();
+        let want = c.at("answer").b();
+        for list in [rows.iter().collect::<Vec<_>>(), rows.iter().rev().collect()] {
+            n += 1;
+            if ever_bound(&list, &key) != want {
+                bad += 1;
+                eprintln!("{}: want {want}", c.at("name").s());
+            }
+        }
+    }
+    report("a key ever bound (route_row.py EVER)", n, bad);
+    assert!(n > 0);
+    assert_eq!(bad, 0);
+}
+
+/// A key linked to a key ever bound (CC 5.4.6 item 1, ruled 2026-12-13): the closure from the key under the links the
+/// fixture gives, each key once, followed to its end (`route_row.py` LINKED, the fixture's `linked_bound`).
+#[test]
+fn a_key_linked_to_a_bound_key() {
+    let fx = fixture("route_row.json");
+    let (mut n, mut bad) = (0, 0);
+    for c in fx.at("linked_bound").arr() {
+        let key = c.at("key").s().to_string();
+        let rows: Vec<RRow> = c.at("rows").arr().iter().map(row).collect();
+        let links: BTreeMap<String, BTreeSet<String>> =
+            c.at("links").obj().iter().map(|(k, v)| (k.clone(), v.strs().into_iter().collect())).collect();
+        let step = |k: &String| links.get(k).cloned().unwrap_or_default();
+        let want = c.at("answer").b();
+        for list in [rows.iter().collect::<Vec<_>>(), rows.iter().rev().collect()] {
+            n += 1;
+            if linked_bound(&list, &key, &step) != want {
+                bad += 1;
+                eprintln!("{}: want {want}", c.at("name").s());
+            }
+        }
+    }
+    report("a key linked to a bound key (route_row.py LINKED)", n, bad);
+    assert!(n > 0);
     assert_eq!(bad, 0);
 }

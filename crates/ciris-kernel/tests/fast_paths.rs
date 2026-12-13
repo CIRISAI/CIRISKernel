@@ -103,6 +103,10 @@ impl SeatRow for S {
     fn word(s: &'static str) -> String {
         s.into()
     }
+    // an owner binding names its owner in `to`: that key is its author
+    fn author(&self) -> Option<&u32> {
+        self.to.first()
+    }
     fn seat_kind(&self) -> SeatKind {
         self.kind
     }

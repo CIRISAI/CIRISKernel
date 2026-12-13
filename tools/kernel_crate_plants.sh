@@ -1126,7 +1126,7 @@ plant "seat: the old key a cited rotation claims to succeed a voice (disputed_ke
 plant "seat: finality's clean test reads the row's own signers only (clean_signers_only)" src/seat.rs '    let voices = voices(r, &p);' '    let voices = signers(r);'
 plant "seat: a roster act over any object read as the self roster's (roster_end_any_object)" src/seat.rs 'if kind_of(law, &|i| by.get(i).copied(), &obj) != Some(CommunityKind::SelfRoster) {' 'if false && kind_of(law, &|i| by.get(i).copied(), &obj) != Some(CommunityKind::SelfRoster) {'
 plant "seat: a withdrawal of the act in a receipt's past left clean" src/seat.rs '|| g.row(x).target() == Some(r.id()))' '|| (g.row(x).target() == Some(r.id()) && false))'
-plant "seat: the one owner reading ignores a re-binding" src/seat.rs 'self.has(r, "owner") && !rebound(&r.offer) && !self' 'self.has(r, "owner") && !self'
+plant "seat: the one owner reading ignores a re-binding" src/seat.rs 'r.obj == o && self.has(r, "owner") && !rebound(&r.offer))' 'r.obj == o && self.has(r, "owner"))'
 plant "an affiliation's edge is a duty conferral"      src/trust_rows.rs 'if kind_of(seats.law(), &get, src) == Some(CommunityKind::Affiliation) {' 'if false {'
 plant "a dissolved authority's edges are walked"       src/trust_rows.rs 'if matches!(e.src, Obj::Row(_)) && seats.dissolved(&e.src) {' 'if false {'
 plant "a dissolved authority's licence is live"        src/trust_rows.rs 'if is_community(seats, &auth) && seats.dissolved(&auth) {' 'if false {'
@@ -1431,7 +1431,7 @@ plant "a proposal naming nobody admits" src/seat.rs 'if pr.to() != core::slice::
 plant "a decline of the proposal is unread" src/seat.rs 'let declined = reply_held(g, rows, k, pid, SeatKind::Decline);' 'let declined = false;'
 plant "a reply's withdrawal by its key is unread" src/seat.rs 'w.seat_kind() == SeatKind::Withdraw && w.target() == Some(q.id()) && w.signer() == q.signer()' 'false'
 plant "a withdrawn proposal still admits" src/seat.rs 'q.seat_kind() == SeatKind::Withdraw && q.target() == Some(pid) && q.signer() == pr.signer()' 'false'
-plant "the owner reading ignores person-ness" src/seat.rs 'or_insert_with(|| self.owner_qualifies(&r.k))' 'or_insert_with(|| true)'
+plant "the owner reading ignores person-ness" src/seat.rs 'or_insert_with(|| self.owner_qualifies(&owner))' 'or_insert_with(|| true)'
 plant "the owner reading is not gated by the registration held in the set" src/seat.rs '    if owner_is_person(law, rows, gate.unwrap_or(rows), owner) {
         return true;
     }' '    if owner_is_person(law, rows, gate.unwrap_or(rows), owner) || true {
@@ -1505,6 +1505,19 @@ plant_run "a conformance run that never reports"          tests/trust.rs 'report
 # a seat's pinned binding and a revocation's bound (0.6, lane E; check_route_row.py's rebind_must_bind, check_root.py's
 # REBIND_PLANTS, bound_any, first_bound_read)
 plant "route: a re-bind pin is read as a binding of the key" src/route.rs 'Some(r) if rebind || binds(*r, key) =>' 'Some(r) if binds(*r, key) =>'
+# a key ever bound, and a key linked to one (0.6.27; check_route_row.py's ever_bound_* and linked_bound_* plants)
+plant "route: a binding that ended is no longer ever bound" src/route.rs '    rows.iter().any(|r| binds(*r, key) && !r.self_scoped())' '    in_force(rows, key, KeyState::Live, None, &|_: &R::Id, _: &R::Id| Ok::<bool, R::Id>(false)) != Answer::None'
+plant "route: a binding at scope self announces" src/route.rs 'rows.iter().any(|r| binds(*r, key) && !r.self_scoped())' 'rows.iter().any(|r| binds(*r, key))'
+plant "route: a row of the key without its own statement is ever bound" src/route.rs 'rows.iter().any(|r| binds(*r, key) && !r.self_scoped())' 'rows.iter().any(|r| matches!(r.kind(), Kind::Route | Kind::Supersedes(_)) && r.of() == Some(key) && !r.self_scoped())'
+plant "route: the closure stops at the first link" src/route.rs '            todo.push(l);' '            let _ = l;'
+plant "route: the key's own binding is a link's" src/route.rs '    let mut todo: Vec<R::Key> = alloc::vec![key.clone()];' '    if ever_bound(rows, key) { return true; } let mut todo: Vec<R::Key> = alloc::vec![key.clone()];'
+# the owner of an owner-binding is its payload author (CC 2.6.1.3, CC 2.6.1.7; check_owner_lane.py's binding_* and link_* plants)
+plant "seat: an owner-binding's owner is its statement's key, the author never read" src/seat.rs '        let a = o.author()?;' '        let a = kid;'
+plant "seat: an owner-binding seats whatever key its statement is" src/seat.rs '        if kid != a {' '        if false && kid != a {'
+plant "seat: a cosigner presented beside a binding's voices is a voice of it" src/seat.rs '    if s == t.signer() || t.to().contains(s) || t.author() == Some(s) {' '    if s == t.signer() || t.to().contains(s) || t.author() == Some(s) || signed_by(t, s) {'
+plant "seat: only the live owner is linked" src/seat.rs '    let mut out = owners_ever(c, law, spec, key);' '    let mut out: BTreeSet<R::Key> = Seats::new(c, law, spec, None).owner(key).into_iter().collect();'
+plant "seat: an evicted key of a roster is no mate" src/seat.rs '        .filter(|r| !matches!(r.seat_kind(), SeatKind::Unseat | SeatKind::Withdraw))' '        .filter(|_| true)'
+plant "seat: a statement signed under two keys links them" src/seat.rs '    out.remove(key);' '    out.extend(c.cs().iter().map(|&q| c.g.row(q)).filter(|r| signed_by(*r, key)).flat_map(|r| signers(r))); out.remove(key);'
 plant "root: a re-bind counted at a bundle off the reader's line" src/root.rs 'if !hs.iter().all(|h| h == rebind_head || self.past(h).contains(rebind_head)) {' 'if false {'
 plant "root: a re-bind counted with no majority of its head's holders" src/root.rs 'if !self.counted_over(signers, core::slice::from_ref(rebind_head)) {' 'if false {'
 plant "root: a re-bind stands over a later bundle naming new keys" src/root.rs '.all(|x| x.seats().contains(seat) && !renames(x.id()))' '.all(|x| x.seats().contains(seat))'
@@ -1825,7 +1838,7 @@ plant "M10.6': a softened revocation's person is also given to the ended key's g
 plant "M10.5: an end's trusted_through is unread" src/seat.rs '    c.g.row(e).trusted_through().iter().filter_map(|t| c.g.idx(t)).any(|t| t == at || c.g.in_past(at, t))' '    false'
 plant "M10: a Commit reads a vouch's member-to-device link in its own past, not in the vouch's" src/mls.rs '        if vouch_link {' '        if false && vouch_link {'
 plant "M10.10: a count's voice takes the authored row's end (person_at reads author ends)" src/seat.rs 'let keep = |g: &ObjOf<R>, s: &str, key: &R::Key| key != k || !evicted_from(c, law, spec, at, g, s, k);' 'let keep = |g: &ObjOf<R>, s: &str, key: &R::Key| key != k || (!evicted_from(c, law, spec, at, g, s, k) && !eviction_unreached(c, law, spec, at, k));'
-plant "CC 2.4.1.1: the owner's revocation of the node key ends no binding (owner_revocation_unread)" src/seat.rs '!self.owner_revoked(&revokers, &r.k, &r.offer)' '!(false && self.owner_revoked(&revokers, &r.k, &r.offer))'
+plant "CC 2.4.1.1: the owner's revocation of the node key ends no binding (owner_revocation_unread)" src/seat.rs 'if self.owner_revoked(&revokers, &owner, &r.offer) {' 'if false && self.owner_revoked(&revokers, &owner, &r.offer) {'
 plant "CC 2.4.1.1: the owner's revocation ends every binding of the owner, not the one it names (owner_revocation_any_binding)" src/seat.rs 'if !qr.head().contains(offer) {' 'if false && !qr.head().contains(offer) {'
 if [ "$n" -eq 1 ]; then
   echo "ciris-kernel plants: $caught of $total caught"
