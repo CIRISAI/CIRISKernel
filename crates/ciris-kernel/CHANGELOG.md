@@ -1,5 +1,20 @@
 # Changelog — ciris-kernel
 
+## [0.6.27]
+
+Text: CIRISConstitution rc24 (CC 5.4.6 item 1, CC 2.6.1.3, CC 2.6.1.7, CC 3.2); tables still pinned at `v1.0-rc24-pre1`.
+
+- `route::ever_bound(rows, key)`: the caller holds a binding of the key at any scope but `self`, withdrawn,
+  superseded or ended included ("anonymous from its first run or never ... no later act unlearns them"). New REQUIRED
+  `RouteRow::self_scoped()`.
+- `route::linked_bound(rows, key, links)` with `seat::linked_keys`: some key the rows link to the key (its owners by
+  any owner-binding, live or ended; its self roster mates, evicted included; the keys of its person), followed to the
+  end of the closure, is ever bound. A statement under both keys is no link.
+- An owner-binding's owner is its payload's `author` (CC 2.6.1.3): the binding seats only where its owner statement
+  is the author's or a key of the author's person read in the binding's own past; every owner reading reports the
+  author. Its voices are the node key, the author and a key of the author's person; a withdrawal by any other
+  presented cosigner ends nothing. New REQUIRED `SeatRow::author()`.
+
 ## [0.6.26]
 
 Text: CIRISConstitution `rc24` 1ca8bf0 (CC 4.5.13, CC 4.5.4, CC 3.1.3.1); tables still pinned at `v1.0-rc24-pre1`.
