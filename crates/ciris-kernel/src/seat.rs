@@ -238,7 +238,7 @@ pub trait SeatRow: Row {
     }
     /// The key this row revokes, where it is a `key:revocation` (the key of [`crate::key_end::KeyEndRow::revocation`];
     /// an adapter that implements both returns the same key from each), whoever signed it. The owner reading
-    /// ([`Seats::owner`]) reads it with [`SeatRow::signer`] and [`SeatRow::head`] to tell the OWNER's revocation (the
+    /// ([`Seats::owner`]) reads it with [`crate::Row::signer`] and [`SeatRow::head`] to tell the OWNER's revocation (the
     /// binding it names in `refs.head` ends, CC 2.4.1.1 "Who may revoke a key", #114) from the key's own, which
     /// [`crate::key_end`] reads by `signer == key`. Default: none, so a row type that presents no revocation ends no
     /// binding.
@@ -4490,7 +4490,7 @@ impl<'c, 'a, R: SeatRow, S: CutSpec<R>> Seats<'c, 'a, R, S> {
     /// past that lacks the registration, there is no owner (fail closed). Read over the rows the caller concluded (a
     /// reading row's past). A binding is also ended by the OWNER's revocation of the node key (CC 2.4.1.1 "Who may
     /// revoke a key", #114): a `key:revocation` of `node` that names the binding in `refs.head`, signed by the owner or
-    /// by a live key of its person read in the revocation's own past ([`Seats::owner_revoked`]); the node key stays
+    /// by a live key of its person read in the revocation's own past (`Seats::owner_revoked`); the node key stays
     /// live and its statements stand, and a later first binding is a new owner. `seat.Seats.owner`.
     pub fn owner(&self, node: &R::Key) -> Option<R::Key> {
         crate::ops::one(self.owner_rows(node).iter().map(|x| &x.0)).cloned()
