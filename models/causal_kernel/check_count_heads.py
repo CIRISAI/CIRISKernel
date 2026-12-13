@@ -970,7 +970,7 @@ PLANTS = (("count_heads_unread", ST.MUT), ("all_heads_read", ST.MUT), ("head_any
           ("lone_offer_unread", ST.MUT), ("lone_offer_same_scope", ST.MUT), ("fold_acceptance_unread", ST.MUT),
           ("heads_not_antichain", ST.MUT), ("window_opener_old_head", ST.MUT), ("lone_offer_self_path", ST.MUT),
           ("self_fork_unread", ST.MUT), ("t_unread", ST.MUT), ("rescue_unread", ST.MUT), ("rescue_by_merge", ST.MUT),
-          ("rescue_reads_void_seats", ST.MUT), ("fork_by_depth", ST.MUT), ("meet_tips", ST.MUT),
+          ("rescue_reads_void_seats", ST.MUT), ("rescue_counts_forked_voice", ST.MUT), ("fork_by_depth", ST.MUT), ("meet_tips", ST.MUT),
           ("regime_before_change", ST.MUT), ("reader_exclusion_unread", ST.MUT),           ("ack_unvoids", CP.MUT), ("void_cuts_in_roster", ST.MUT),
           ("t_counts_beneficiary", ST.MUT), ("ack_self_fork_unread", CP.MUT), ("t_counts_posts", ST.MUT), ("t_counts_sided_seat", ST.MUT), ("union_no_member_line", ST.MUT), ("union_no_duty_line", ST.MUT), ("union_one_line", ST.MUT),
           ("t_strict_standing", ST.MUT), ("regime_protocol_only", ST.MUT))
@@ -1040,6 +1040,22 @@ CASES += [
      WT1 + [ST.unseat("wb", "A", "C", "moderate", OBJ, "group", ("c", "zC", "kB", "kC", "kD", "kE", "kF"),
                       head=("c", "zC"), cosigners=("B", "F"))], None, {"zC": T, "wb": T},
      {"moderate": frozenset("ABF")}, {"zC", "zD", "zE"}),
+    # the rescue reads no voice of a self-forked change (MUTATION rescue_counts_forked_voice): E and C sign w1 at aG and
+    # w2 at the older head aF, so w2 is self-forked and E, C are forked voices (w2 is kept by T: a tie)
+    (SF, "RF1: an admission of Z naming xd and aG, signed by A, B (both sides of xd's fork) and E, a member at its heads "
+         "who signed only the honest line of xd's fork but voiced the self-forked w2: E is no rescuing voice, so it is "
+         "void with xd and Z is not seated",
+     lprime(("A", "B"), ("A", "B", "C", "D")) + [QA("w1", "P", ("E", "C"), ("aG",)), QA("w2", "Q", ("E", "C"), ("aF",)),
+                                                  QA("mz", "Z", ("A", "B", "E"), ("xd", "aG"))],
+     None, {"mz": T, "w1": T, "w2": T}, {"member": frozenset("ABCDEFGP")}, {"dc", "mz", "w2", "xd"}),
+    (LO, "RF2: the union door path: A, B, C and D sign w1 at aG and w2 at the older aF (w2 self-forked, so they are forked "
+         "voices), then F and B withdraw A's seat naming the void sibling zC: B is a duty holder and no rescuing voice, F "
+         "alone is under the floor of two, so the row is void with zC and A keeps moderate",
+     WT1 + [admit("w1", "P", ("A", "B", "C", "D"), ("aG",)), admit("w2", "Q", ("A", "B", "C", "D"), ("aF",)),
+            ST.unseat("wb", "F", "A", "moderate", OBJ, "group", ("c", "zC", "kB", "kC", "kD", "kE", "kF"),
+                      head=("c", "zC"), cosigners=("B",))],
+     None, {"wb": T, "zC": T}, {"moderate": frozenset("ABF"), "member": SEVEN | {"P"}},
+     {"w2", "wb", "zC", "zD", "zE"}),
 ]
 
 

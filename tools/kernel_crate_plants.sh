@@ -135,7 +135,7 @@ plant "a self-forked change void, T unread (S'')" src/seat.rs '    let tv: BTree
 plant "the fork decided by depth (S' form)" src/seat.rs '    let tv: BTreeSet<usize> = out.iter().copied().filter(|&q| t_void(q)).collect();' '    let tv: BTreeSet<usize> = out.iter().copied().filter(|&q| !acts.iter().any(|&c| behind(q, c) && out.contains(&c))).collect();'
 plant "a beneficiary counted for its side (T)" src/seat.rs '                ks.retain(|k| !r.to().contains(k)); // the beneficiary is no evidence for its side' ''
 plant "T counts posts and acknowledgements" src/seat.rs '        let pool: &[usize] = &acts;' '        let pool: &[usize] = anc;'
-plant "T counts a seat from the forked side" src/seat.rs '                return ks.into_iter().filter(|k| mem.contains(k) && standing(k, a, &bodies)).collect();' '                return ks.into_iter().filter(|k| mem.contains(k) && (standing(k, a, &bodies) || mem.contains(k))).collect();'
+plant "T counts a seat from the forked side" src/seat.rs '            if bodies.iter().any(|&b| if duty(b) { duty_fp.contains(k) } else { mem.contains(k) }) {' '            if true {'
 plant "T counts a union row's door by the other door's seat" src/seat.rs 'mem.contains(*k) && standing(k, a, &[d])' 'mem.contains(*k) && standing(k, a, &bodies)'
 plant "T counts a union row's door without its count" src/seat.rs 'if !vs.is_empty() && door_met(&pa, law, spec, d, &void, None) {' 'if !vs.is_empty() {'
 plant "T reads only seats held at the fork point" src/seat.rs '                    && (o != q && !g.in_past(q, o) && !out.contains(&o) && g.in_past(o, a))' '                    && false'

@@ -4180,6 +4180,7 @@ def _void_changes(r, P):
     def rescued(b):
         if "rescue_unread" in MUT: return False
         if "rescue_by_merge" in MUT: return merge(b)
+        # MUTATION rescue_counts_forked_voice: a voice of a self-forked change may rescue (both paths)
         forks = [f for f in tv if past(f, b["id"])]
         # a member at its heads read without the void changes and what is built on them (naming a void change as a
         # head adopts nothing: a seat it gives is no standing for the rescue; MUTATION rescue_reads_void_seats)
@@ -4197,10 +4198,12 @@ def _void_changes(r, P):
                 vb = voices(b, bP)
                 for d in union_doors_all(S, b):
                     ud = {k for k in vb & members_at(bP, past, obj, heads, d)
-                          if k not in forked_voices and all(len(side(k, f, b)) < 2 for f in forks)}
+                          if (k not in forked_voices or "rescue_counts_forked_voice" in MUT)
+                          and all(len(side(k, f, b)) < 2 for f in forks)}
                     if ud and door_met(S, dict(b, head=heads), d, vb - ud, bP): return True
                 return False
-        return any(k not in forked_voices and all(len(side(k, f, b)) < 2 for f in forks) for k in ks)
+        return any((k not in forked_voices or "rescue_counts_forked_voice" in MUT) and all(len(side(k, f, b)) < 2 for f in forks)
+                   for k in ks)
     keep = set()
     def stop(b):
         if rescued(b):
