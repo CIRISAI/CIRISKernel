@@ -7,7 +7,17 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
+    # Nothing a check reads is markdown, docs/ or the licence: a change to those alone runs no check.
+    paths-ignore:
+      - '**/*.md'
+      - 'docs/**'
+      - 'LICENSE'
   pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+    paths-ignore:
+      - '**/*.md'
+      - 'docs/**'
+      - 'LICENSE'
 
 # One run per branch or PR: a newer push cancels the run of an older one, whose tree the newer one holds.
 # A push runs on main only; a branch is checked through its pull request, so a PR's commit runs once, not twice
@@ -20,8 +30,33 @@ permissions:
   contents: read
 
 jobs:
+  # A push to main whose tree its pull request already built green is not built again (tools/ci_pr_built_green.sh).
+  gate:
+    name: gate (built green on the pull request?)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      run: ${{ steps.gate.outputs.run }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - id: gate
+        run: bash tools/ci_pr_built_green.sh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EVENT: ${{ github.event_name }}
+          BEFORE: ${{ github.event.before }}
+          WORKFLOW: ${{ github.workflow }}
+
+  # The whole build is heavy: it runs once the pull request is ready, not on a draft.
   check:
     name: proofs, models and crate (./check.sh)
+    needs: gate
+    if: needs.gate.outputs.run == 'true' && github.event.pull_request.draft != true
     runs-on: ubuntu-latest
     # Raised 45 -> 75 on 2026-11-21, from the clock. The plants step alone took 1,730 s (29 min) on 2026-11-20
     # (49 plants, each a release rebuild and the whole test suite); with eight TLA specs and 31 proof files the job
