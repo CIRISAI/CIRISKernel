@@ -597,6 +597,68 @@ def boundary_plant():
         KE.MUT.discard("end_closed")
 
 
+# ---- the first key of a rotation chain (first_key) ---------------------------------------------------------------
+def _rot(i, new, old, vf=2, at=2, names=None, sigs=None):
+    return rec(i, new, vf, vf + 8, names=names or ("p" + old,), succ_of=old, at_old=at, sigs=sigs)
+
+
+def _void(i, new, rot):
+    """The self roster's act that voids rotation `rot` into `new` (as `voided` reads it: it removes `new`, cites the rotation)."""
+    return KE.CK.row(i, "unseat", "R", (rot,), to=(new,))
+
+
+FK_A, FK_B = rec("pA", "A", 0, 10), rec("pB", "B", 0, 10)
+FK_AB = _rot("qB", "B", "A")
+FK_BC = _rot("qC", "C", "B", vf=3, at=3, names=("qB",))
+FK_REVOKE_A = revoke("rvA", "A", 5)
+# name, rows, key, roster (ids), want
+FK = [
+    ("a key no rotation enters is its own first key", [FK_A], "A", (), "A"),
+    ("one concluded rotation A to B: the first key of B is A", [FK_A, FK_AB], "B", (), "A"),
+    ("one concluded rotation A to B: the first key of A is A", [FK_A, FK_AB], "A", (), "A"),
+    ("a chain A to B to C: the first key of C is A", [FK_A, FK_AB, FK_BC], "C", (), "A"),
+    ("a renewal of B (same key, naming B's record) does not move it", [FK_A, FK_AB, rec("rB", "B", 5, 13, names=("qB",))], "B", (), "A"),
+    ("two concurrent rotations of A, to B and to C (a fork): the first key of B is none", [FK_A, FK_AB, _rot("qC", "C", "A")], "B", (), None),
+    ("two concurrent rotations of A, to B and to C (a fork): the first key of C is none", [FK_A, FK_AB, _rot("qC", "C", "A")], "C", (), None),
+    ("a rotation the self roster voided: the first key of its new key is none", [FK_A, FK_AB, _void("u", "B", "qB")], "B", ("u",), None),
+    ("a key rotated into from two different predecessors: none", [FK_A, FK_B, _rot("qAC", "C", "A"), _rot("qBC", "C", "B", names=("pB",))], "C", (), None),
+    ("a rotation without the old key's signature is not kept: the new key is its own first key", [FK_A, _rot("qB", "B", "A", sigs={"B"})], "B", (), "B"),
+    ("a rotation whose old-key instant is past the old record's end concludes nothing: the new key is its own first key",
+     [FK_A, _rot("qB", "B", "A", at=12)], "B", (), "B"),
+    ("a rotation with the old key's revocation in its past concludes nothing: the new key is its own first key",
+     [FK_A, FK_REVOKE_A, _rot("qB", "B", "A", names=("pA", "rvA"))], "B", (), "B"),
+    ("TR1v2: a rotation of A without the closing void in its past names no successor: none",
+     [FK_A, FK_AB, _void("u", "B", "qB"), FK_REVOKE_A, _rot("q2", "C", "A", vf=3)], "C", ("u",), None),
+    ("a cycle of rotations (A to B, B to A) shows no first key", [FK_A, FK_AB, _rot("qA2", "A", "B", vf=3, at=3, names=("qB",))], "A", (), None),
+]
+FK_PLANTS = ("first_key_fork_ranked", "first_key_successor_unread", "first_key_one_step", "first_key_voided_skipped")
+
+
+def fk_run(rows, k, roster, orders=True):
+    """first_key over the rows, and over every arrival order (up to seven rows; a sample beyond); (answer, orders agree)."""
+    f = lambda S: KE.first_key(S, k, None, frozenset(roster))
+    want = f(KE.state(rows))
+    if not orders:
+        return want, True
+    return want, all(f(KE.arrived(list(o))) == want for i, o in enumerate(itertools.permutations(rows)) if i < 5040)
+
+
+def fk_section():
+    """(name, answer, wanted, every order agrees) per case; and per plant whether some case differs from its wanted answer."""
+    out = []
+    for name, rows, k, roster, want in FK:
+        got, agree = fk_run(rows, k, roster)
+        out.append((name, got, want, agree))
+    caught = {}
+    for plant in FK_PLANTS:
+        KE.MUT.add(plant)
+        try:
+            caught[plant] = any(fk_run(rows, k, roster, orders=False)[0] != want for _, rows, k, roster, want in FK)
+        finally:
+            KE.MUT.discard(plant)
+    return out, caught
+
+
 # ---- numbers ---------------------------------------------------------------------------------------------------
 def numbers():
     m, atts = 230, 1650
@@ -670,6 +732,17 @@ def main():
     say("  plant ended_vote_retained_by_cite %s" % ("caught" if caught else "NOT CAUGHT"))
     lines.append("plant\tended_vote_retained_by_cite\t%s" % ("caught" if caught else "not caught"))
     ok = ok and caught
+    say("FIRST KEY: the first key of a rotation chain (every arrival order)")
+    fk, fkc = fk_section()
+    for name, got, want, agree in fk:
+        good = got == want and agree
+        say("  %s: %s%s" % (name, got, "" if good else "  NOT AS WANTED (%s)%s" % (want, "" if agree else ", orders differ")))
+        ok = ok and good
+        lines.append("first_key\t%s\t%s" % (name, got))
+    for plant in FK_PLANTS:
+        say("  plant %s %s" % (plant, "caught" if fkc[plant] else "NOT CAUGHT"))
+        lines.append("plant\t%s\t%s" % (plant, "caught" if fkc[plant] else "not caught"))
+        ok = ok and fkc[plant]
     say("NUMBERS (formulas over stated rates; the rates are shape, not measured here)")
     for label, v in numbers():
         say("  %s: %s" % (label, v))

@@ -1050,6 +1050,16 @@ plant "the fold default: a row beats only its own past, not what its past beat" 
 plant "the fold default: the earliest instant wins among the concurrent" src/derived.rs '&& c.g.concurrent(x, y) && ikey(y) > ikey(x)' '&& c.g.concurrent(x, y) && ikey(y) < ikey(x)'
 plant "the fold default: an instant tie to the highest id" src/derived.rs '        (at(r), core::cmp::Reverse(r.id()))' '        (at(r), core::cmp::Reverse(core::cmp::Reverse(r.id())))'
 plant "key_end: an ended key's vote counted because a live row cites it (ended_vote_retained_by_cite)" src/key_end.rs '&& (before(c, i, e, ra)' '&& (before(c, i, e, ra) || c.cs().iter().any(|&x| c.g.in_past(i, x) && c.g.row(x).signer() != k)'
+plant "key_end: the first key of a fork is the lower id (first_key_fork_ranked)" src/key_end.rs 'if preds.len() > 1 {' 'if preds.len() > 1 && false {'
+plant "key_end: a rotation step is taken without asking the predecessor's successor (first_key_successor_unread)" src/key_end.rs 'let stands = successor(c, &p, ret, roster).as_ref() == Some(&k);' 'let stands = true;'
+plant "key_end: the first key stops after one step (first_key_one_step)" src/key_end.rs '        k = p;
+    }
+}' '        return Some(p);
+    }
+}'
+plant "key_end: a held rotation that does not stand is ignored, the key is its own first key (first_key_voided_skipped)" src/key_end.rs 'if !stands {
+            return None;' 'if !stands {
+            return Some(k);'
 plant "key_end: the bytes of a counted row of an ended key kept (no stub reading)" src/key_end.rs '|| (stubs && r.statement().is_some() && counts(c, i))' '|| (r.statement().is_some() && counts(c, i))'
 plant "seat: the key view not read at the voices step (key_view_unread)" src/seat.rs 'let Some(kv) = spec.key_view() else { return voices(r, p) };' 'let Some(kv) = spec.key_view().filter(|_| false) else { return voices(r, p) };'
 plant "seat: only the counted row's signer read by the key view (cosigner_key_unchecked)" src/seat.rs '.filter(|k| kv.counts(r.id(), k))' '.filter(|k| k != r.signer() || kv.counts(r.id(), k))'

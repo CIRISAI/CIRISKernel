@@ -676,6 +676,47 @@ pub fn successor<R: KeyEndRow + SeatRow>(
     }
 }
 
+/// The first key of the rotation chain `k` descends from: "A stored secret MUST be named by the identity reference of
+/// the first key of the peer's occurrence: the key from which the key that signs the handshake descends by concluded
+/// rotations." "A reader MAY refuse a session where the rows it holds do not show that descent, or show no route in
+/// force for the signing key." Each step back reads the concluded rotations into the key (among `ret`, when given;
+/// renewals are none): with one predecessor the step stands only where [`successor`] of it is the key (not voided by
+/// the self roster, the closing-void rule, no fork). A key no rotation enters is its own first key. `None` where the
+/// rows do not show one descent (fail closed): two predecessors, a held rotation into a key that is not its
+/// predecessor's successor, a cycle. The reference is `key_end.first_key`.
+pub fn first_key<R: KeyEndRow + SeatRow>(
+    c: &Concluded<'_, R>,
+    k: &R::Key,
+    ret: Option<&BTreeSet<usize>>,
+    roster: &BTreeSet<R::Id>,
+) -> Option<R::Key> {
+    let mut seen: BTreeSet<R::Key> = BTreeSet::new();
+    let mut k = k.clone();
+    loop {
+        if !seen.insert(k.clone()) {
+            return None;
+        }
+        let preds: BTreeSet<R::Key> = c
+            .cs()
+            .iter()
+            .copied()
+            .filter(|i| ret.is_none_or(|s| s.contains(i)))
+            .filter_map(|i| c.g.row(i).record())
+            .filter(|x| x.key == &k)
+            .filter_map(|x| x.succ_of.cloned())
+            .collect();
+        let Some(p) = preds.iter().next().cloned() else { return Some(k) };
+        if preds.len() > 1 {
+            return None;
+        }
+        let stands = successor(c, &p, ret, roster).as_ref() == Some(&k);
+        if !stands {
+            return None;
+        }
+        k = p;
+    }
+}
+
 /// Whether the key record `id` is in force at `now` (a key's record life, CC 2.4.1.1 "A key's own end": "A key is
 /// live at an instant when one of its records covers that instant and its own revocation has not taken effect by
 /// then"): the record is concluded, covers `now` ([`crate::covers_at`] over its own `from` and `until`), and its key

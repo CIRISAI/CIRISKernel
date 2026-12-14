@@ -40,6 +40,24 @@ attack	K14 the stub pin: a stub keeping ONLY its header (id, kind, signer), name
 plant	end_closed	caught
 plant	stub_drops_counted	caught
 plant	ended_vote_retained_by_cite	caught
+first_key	a key no rotation enters is its own first key	A
+first_key	one concluded rotation A to B: the first key of B is A	A
+first_key	one concluded rotation A to B: the first key of A is A	A
+first_key	a chain A to B to C: the first key of C is A	A
+first_key	a renewal of B (same key, naming B's record) does not move it	A
+first_key	two concurrent rotations of A, to B and to C (a fork): the first key of B is none	None
+first_key	two concurrent rotations of A, to B and to C (a fork): the first key of C is none	None
+first_key	a rotation the self roster voided: the first key of its new key is none	None
+first_key	a key rotated into from two different predecessors: none	None
+first_key	a rotation without the old key's signature is not kept: the new key is its own first key	B
+first_key	a rotation whose old-key instant is past the old record's end concludes nothing: the new key is its own first key	B
+first_key	a rotation with the old key's revocation in its past concludes nothing: the new key is its own first key	B
+first_key	TR1v2: a rotation of A without the closing void in its past names no successor: none	None
+first_key	a cycle of rotations (A to B, B to A) shows no first key	None
+plant	first_key_fork_ranked	caught
+plant	first_key_successor_unread	caught
+plant	first_key_one_step	caught
+plant	first_key_voided_skipped	caught
 numbers	no end (today), after one year	770150 rows, growing 2110 a day for ever
 numbers	no end (today), after five years	3850750 rows, growing 2110 a day for ever
 numbers	default end, 365 days	steady state m*e*r = 770150 rows (83950.0 keys)
