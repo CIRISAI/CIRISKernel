@@ -244,6 +244,38 @@ def successor(S, k, ret=None, roster=frozenset()):
     return keys[0] if len(keys) == 1 else None
 
 
+def first_key(S, k, ret=None, roster=frozenset()):
+    """The first key of a rotation chain: the key from which `k` descends by concluded rotations (Constitution: "A
+    stored secret MUST be named by the identity reference of the first key of the peer's occurrence: the key from
+    which the key that signs the handshake descends by concluded rotations"; "A reader MAY refuse a session where the
+    rows it holds do not show that descent, or show no route in force for the signing key"). Each step back reads the
+    rotations into the key (renewals are none): one predecessor only, and the step stands only where `successor` of
+    that predecessor is the key (not voided by the self roster, the closing-void rule, no fork). None where the rows
+    do not show one descent: two predecessors, a held rotation that does not stand, a cycle. A key no rotation
+    enters is its own first key.
+    MUTATIONS first_key_fork_ranked (two predecessors: the lower id), first_key_successor_unread (the step is taken
+    without asking successor), first_key_one_step (stops after one step), first_key_voided_skipped (a held rotation
+    that does not stand is ignored: the key is its own first key)."""
+    seen = set()
+    while True:
+        if k in seen:
+            return None
+        seen.add(k)
+        into = [r for r in K.sel(S.Cs, kind="rec") if r["key"] == k and r["succ_of"] is not None
+                and (ret is None or r["id"] in ret)]
+        if not into:
+            return k
+        preds = sorted({r["succ_of"] for r in into})
+        if len(preds) > 1 and "first_key_fork_ranked" not in MUT:
+            return None
+        p = preds[0]
+        if "first_key_successor_unread" not in MUT and successor(S, p, ret, roster) != k:
+            return k if "first_key_voided_skipped" in MUT else None
+        if "first_key_one_step" in MUT:
+            return p
+        k = p
+
+
 def voided(S, rot, roster=frozenset()):
     """A rotation of a key is VOIDED by the person's self roster (the Constitution's ruling, T3): a concluded eviction
     from the person's self roster (an id of `roster`: seat.self_roster_ends, the roster's own count, read by the

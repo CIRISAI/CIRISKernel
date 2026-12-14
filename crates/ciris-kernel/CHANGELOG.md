@@ -1,5 +1,23 @@
 # Changelog — ciris-kernel
 
+## [0.7.0]
+
+Text: CIRISConstitution rc24 99fd50a2, as at 0.6.27; tables still at `v1.0-rc24-pre2`.
+
+The first lock-capable cut (CIRISLock; CIRISVerify FSD-009), with CIRISVerify 24.1.0.
+
+- `key_end::first_key(c, k, ret, roster)`: the first key of `k`'s rotation chain, the key from which `k` descends by
+  concluded rotations. It reads the chain of rotation records and its rivals: a key "reaches the genesis key's record
+  through rotation records" (CC 2.6.1.7), and "two rotations of one key, neither naming the other, hand on nothing
+  until a rotation names both" (CC 2.4.1.1). A key with no rotation into it is its own first key. A step from a
+  predecessor `p` stands only where `key_end::successor(p)` is `k`, so a rotation voided by the self roster, one
+  without the closing void, and a fork of `p` stand for no step. `None` where the rows show no single descent: two
+  predecessors, a step that does not stand, or a cycle. A renewal is no step.
+- It serves CIRISVerify FSD-009's naming rule (section 5.7): a stored secret is named by the first key of the peer's
+  occurrence. The sentence "A reader MAY refuse a session where the rows it holds do not show that descent" is not
+  yet in the Constitution's text. `None` leads only to a refusal, never to a session without the link.
+- No new trait method; no existing reading changed.
+
 ## [0.6.28]
 
 Tables only: regenerated from CIRISConstitution `v1.0-rc24-pre2` (commit a6405c2, `family_model.json` sha256 c777e658,

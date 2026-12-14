@@ -4,7 +4,7 @@
 mod common;
 use ciris_kernel::derived;
 use ciris_kernel::key_end::{
-    bytes_retained, conclude_rule, counts, ended, live, retained, successor, well_formed, EndRule,
+    bytes_retained, conclude_rule, counts, ended, first_key, live, retained, successor, well_formed, EndRule,
 };
 use ciris_kernel::layers::{conclude, kept};
 use common::*;
@@ -109,6 +109,18 @@ fn key_end_worlds() {
                 bad += 1;
                 eprintln!("stub pin ({which}): counts_by({row}, {key}) = {got}");
             }
+        }
+    }
+    // the first key of a rotation chain (key_end.first_key): the rows as the model concludes them, the roster's ids given
+    for d in fx.at("first_key").arr() {
+        let rows = rows_of(d.at("rows").arr());
+        let c = conclude(kept(&rows, |r| well_formed(r, ceil)), conclude_rule, None);
+        let roster: std::collections::BTreeSet<String> = d.at("roster").strs().into_iter().collect();
+        let got = first_key(&c, &d.at("key").s().to_string(), None, &roster);
+        cases += 1;
+        if got != d.at("want").opt_s() {
+            bad += 1;
+            eprintln!("{}: first_key = {got:?}", d.at("name").s());
         }
     }
     report("a key's own end (check_key_end.py worlds)", cases, bad);

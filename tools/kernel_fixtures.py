@@ -1012,7 +1012,9 @@ def key_end_cases():
            "answers": [[r["id"], k, KE.counts_by(S, r["id"], k)] for r in rows for k in ("K", "F", "X")]}
     return {"ceil": KE.CEIL, "keys": list(CKE.KEYS), "parties": list(CKE.PARTIES), "subjects": list(CKE.SUBJECTS),
             "nows": list(CKE.NOWS), "required": sorted(KE.END_REQUIRED), "forbidden": sorted(KE.END_FORBIDDEN),
-            "pool": pool, "worlds": worlds, "pin": pin}
+            "pool": pool, "worlds": worlds, "pin": pin,
+            "first_key": [{"name": n, "rows": [row_enc(r) for r in rows], "key": k, "roster": list(ro), "want": w}
+                          for n, rows, k, ro, w in CKE.FK]}
 
 
 def undecided_cases(AC):
