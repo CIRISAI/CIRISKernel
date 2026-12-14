@@ -63,7 +63,14 @@ CASES = [
     ("capacity:{factor}: registered, not about itself", "capacity:composite", None, "A", "B", None, {"registered": True}, "admitted"),
     ("capacity:{factor}: registered, about itself", "capacity:composite", None, "A", "A", None, {"registered": True}, "refused signer_is_subject"),
     ("age_assurance: a delegate of an attester", "age_assurance:over18:adult:v1", None, "D", "B", None, {"delegated": {"infra:attest_assurance"}}, "admitted"),
-    ("a family whose cell is prose is undecided", "key:revocation", None, "A", None, None, {"registered": True}, "undecided key:revocation"),
+    ("a family whose cell is prose is undecided", "audit_chain:hash_continuity", None, "A", None, None, {"registered": True}, "undecided audit_chain:hash_continuity"),
+    # key:revocation (CC 2.4.1.1, a table cell from v1.0-rc24-pre2). The cell is wider than the rule: that the owner names
+    # its binding in refs.head is the seat lane's reading. A refusal here is a row that concludes nothing
+    # (key_revocation_no_standing), not one refused at admission.
+    ("key:revocation: the key itself", "key:revocation", None, "K", "K", "O", NOF, "admitted"),
+    ("key:revocation: the key's owner", "key:revocation", None, "O", "K", "O", NOF, "admitted"),
+    ("key:revocation: any other key", "key:revocation", None, "X", "K", "O", {"registered": True, "steward": True, "roster": True}, "refused not_the_signer"),
+    ("key:revocation: a key with no owner read, by another", "key:revocation", None, "X", "K", None, {"registered": True}, "refused not_the_signer"),
 ]
 PLANTS = ("self_unread", "owner_unread", "seat_unread", "roster_unread", "minter_unread", "steward_unread",
           "registered_unread", "delegate_unread", "delegate_any", "not_subject_unread", "any_of_all",
