@@ -26,6 +26,16 @@
 //! `not_subject` refuses a signer that is the subject, a delegate included. `adult`, `capacitated` and `not_author`
 //! are in the model's vocabulary and in no cell: a cell that used one would be undecided here.
 //!
+//! **`key:revocation`** (CC 2.4.1.1, "Who may revoke a key"; a table cell from `v1.0-rc24-pre2`: `self`,
+//! `owner_of_subject`). Two things the cell does not say, and a caller must:
+//!
+//! - The cell is wider than the rule. The owner "names its binding in `refs.head` and ends that binding only": that
+//!   is the seat lane's reading (`SeatRow::key_revocation`), not this module's. [`Answer::Admitted`] for an owner says
+//!   only that the owner may sign such a row.
+//! - [`Refusal::NotTheSigner`] for this family is not a refusal at admission. "A revocation signed by any other key
+//!   revokes nothing: it concludes nothing, `key_revocation_no_standing`." The row is admitted and no lane reads it:
+//!   the key lane reads only the key's own revocation, and the seat lane only the owner's of the binding it names.
+//!
 //! No ranking and no clock: the answer is a function of the family and the facts, and with every fact held it does
 //! not change when another row arrives. A fact that needs rows (the owner, the seat, the roster, the delegation) is
 //! the caller's reading, over its own concluded past.

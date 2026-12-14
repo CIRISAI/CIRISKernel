@@ -1,5 +1,21 @@
 # Changelog — ciris-kernel
 
+## [0.6.28]
+
+Tables only: regenerated from CIRISConstitution `v1.0-rc24-pre2` (commit a6405c2, `family_model.json` sha256 c777e658,
+195 families). Text as at 0.6.27. No crate reading changed.
+
+- `key:revocation`'s signer cell is now a table cell, `self` or `owner_of_subject`; it was prose, so
+  `signers::may_sign` answered `Undecided` for the family and now answers. The cell is wider than the rule: that the
+  owner names its binding in `refs.head` and ends that binding only stays the seat lane's reading
+  (`SeatRow::key_revocation`, 0.6.25). For this family `Refusal::NotTheSigner` is a row that concludes nothing
+  (`key_revocation_no_standing`), not a row refused at admission (CC 2.4.1.1).
+- The family model also carries, and this crate does not yet read: the optional `refs` of `key_grant:{axis}` and the
+  sealer proven through the roster on each axis (CC 3.3.2, #124); `held_since` on a `session:*` renewal (CC 2.1,
+  CC 3.1.3.1). Three refusal names are new in the Constitution's table: `key_grant_signer_not_sealer`,
+  `membership_acceptance_withdrawn` (returned since 0.6.24) and `session_renewal_mismatch`.
+- `data/divergences*`, `data/transitions.json` and `data/ui_primitives.json` are not re-pinned here (#106).
+
 ## [0.6.27]
 
 Text: CIRISConstitution rc24 99fd50a2 (CC 5.4.6 item 1, CC 2.6.1.3, CC 2.6.1.7, CC 3.2); tables still pinned at `v1.0-rc24-pre1`.
