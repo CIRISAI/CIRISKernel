@@ -6,8 +6,30 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
+    # The crate's inputs: its sources and tests, the generators of its fixtures (tools/, models/, data/), the
+    # workspace manifests and the licence policy. A change elsewhere (proofs/, the TLA specs' docs) runs nothing here.
+    paths:
+      - 'crates/**'
+      - 'tools/**'
+      - 'models/**'
+      - 'data/**'
+      - 'Cargo.toml'
+      - 'Cargo.lock'
+      - 'deny.toml'
+      - 'rustfmt.toml'
+      - '.github/workflows/crate.yml'
   pull_request:
     types: [opened, synchronize, reopened, ready_for_review]
+    paths:
+      - 'crates/**'
+      - 'tools/**'
+      - 'models/**'
+      - 'data/**'
+      - 'Cargo.toml'
+      - 'Cargo.lock'
+      - 'deny.toml'
+      - 'rustfmt.toml'
+      - '.github/workflows/crate.yml'
 
 # One run per branch or PR: a newer push cancels the run of an older one, whose tree the newer one holds.
 # A push runs on main only; a branch is checked through its pull request, so a PR's commit runs once, not twice
@@ -26,8 +48,32 @@ env:
 # Every job has a timeout: a hung job otherwise runs to GitHub's six-hour default. Each is about twice the
 # job's longest run so far.
 jobs:
+  # A push to main whose tree its pull request already built green is not built again (tools/ci_pr_built_green.sh).
+  gate:
+    name: gate (built green on the pull request?)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      run: ${{ steps.gate.outputs.run }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - id: gate
+        run: bash tools/ci_pr_built_green.sh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EVENT: ${{ github.event_name }}
+          BEFORE: ${{ github.event.before }}
+          WORKFLOW: ${{ github.workflow }}
+
   lint:
     name: fmt and clippy
+    needs: gate
+    if: needs.gate.outputs.run == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -41,6 +87,8 @@ jobs:
 
   test:
     name: cargo test --release
+    needs: gate
+    if: needs.gate.outputs.run == 'true' && github.event.pull_request.draft != true
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
@@ -64,6 +112,8 @@ jobs:
     timeout-minutes: 70
     strategy:
       fail-fast: false
+      # at most five of the organisation's twenty job slots, a quarter
+      max-parallel: 5
       matrix:
         shard: [1, 2, 3, 4, 5, 6]
     steps:
@@ -76,6 +126,8 @@ jobs:
 
   fixtures:
     name: fixtures current (regenerate, then git diff)
+    needs: gate
+    if: needs.gate.outputs.run == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -93,6 +145,8 @@ jobs:
 
   nostd:
     name: no_std and wasm builds, docs
+    needs: gate
+    if: needs.gate.outputs.run == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -110,6 +164,8 @@ jobs:
 
   msrv:
     name: minimum supported Rust version
+    needs: gate
+    if: needs.gate.outputs.run == 'true' && github.event.pull_request.draft != true
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
@@ -125,6 +181,8 @@ jobs:
 
   deny:
     name: cargo deny (persist's licence policy)
+    needs: gate
+    if: needs.gate.outputs.run == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
