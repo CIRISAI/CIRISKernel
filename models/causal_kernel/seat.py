@@ -5004,16 +5004,20 @@ def binding_authored(S, r):
     2.6.1.3: "An authored family's payload carries `author`, the `iss` of the one who authors the row"; CC 2.6.1.7: "A
     statement's key MUST be a key of its `iss`"): the seat with its owner the AUTHOR, where the statement's key is the
     author or a key of the author's person read in the binding's own past; None (the binding concludes nothing) where
-    the row states no author or the statement's key is neither. MUTATIONS binding_owner_from_kid (the owner is the
-    statement's key and `author` is never read), binding_author_unchecked (any statement key seats, its owner the author)."""
+    the row states no author or the statement's key is neither. The rule (CC 2.6.1.3, CC 3.2, CC 4.4.3): the binding
+    concludes only where the party its statement's key speaks for, read in the binding's own past (the binding
+    included), is the one its `author` names: rep_of(P, kid) is not none and is the author; a key that is its own
+    author is asked the same. MUTATIONS binding_owner_from_kid (the owner is the statement's key and `author` is never
+    read), binding_author_unchecked (any statement key seats, its owner the author), binding_author_own_party_unread
+    (a statement key that is the author is not asked what party it speaks for)."""
     if "binding_owner_from_kid" in MUT: return r
     o = S.by[r["offer"]]
     a = o.get("author")
     if a is None: return None
-    if r["k"] != a and "binding_author_unchecked" not in MUT:
+    if "binding_author_unchecked" not in MUT and not (r["k"] == a and "binding_author_own_party_unread" in MUT):
         P = [x for x in S.Cs if x["id"] == o["id"] or x["id"] in S.anc[o["id"]]]
         v = rep_of(P, r["k"])
-        if v is None or v != rep_of(P, a): return None
+        if v is None or v != a: return None
     return dict(r, k=a)
 
 

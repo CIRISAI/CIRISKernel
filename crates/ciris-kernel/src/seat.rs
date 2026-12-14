@@ -4624,24 +4624,22 @@ impl<'c, 'a, R: SeatRow, S: CutSpec<R>> Seats<'c, 'a, R, S> {
         out
     }
 
-    /// The owner binding `offer` read as its author names it (CC 2.6.1.3, CC 2.6.1.7): `kid` is the key of its owner
-    /// statement ([`SeatRow::to`]); the owner is the binding's [`SeatRow::author`], and the binding seats only where
-    /// `kid` is the author or a key of the author's person read in the binding's OWN past (the same voice,
-    /// [`Persons::voice`]). `None`, the binding concluding nothing, where the row states no author or `kid` is neither.
+    /// The owner binding `offer` read as its author names it (CC 2.6.1.3, CC 2.6.1.7, CC 3.2, CC 4.4.3): `kid` is the key of
+    /// its owner statement ([`SeatRow::to`]); the owner is the binding's [`SeatRow::author`], and the binding concludes
+    /// only where the party `kid` speaks for, read in the binding's OWN past (the binding included, [`Persons::voice`]),
+    /// is the one the author names: that voice is not none and is the author. A `kid` that is its own author is asked
+    /// the same. `None`, the binding concluding nothing, where the row states no author or the party is another.
     /// `seat.binding_authored`.
     fn binding_author(&self, offer: &R::Id, kid: &R::Key) -> Option<R::Key> {
         let c = self.c;
         let o = *self.by.get(offer)?;
         let a = o.author()?;
-        if kid != a {
-            let oi = c.g.idx(offer)?;
-            let rows: Vec<&R> =
-                c.cs().iter().copied().filter(|&p| p == oi || c.g.in_past(p, oi)).map(|p| c.g.row(p)).collect();
-            let pp = Persons::over(&rows, self.law, self.spec, None, kv_of::<R, _>(self.spec));
-            let v = pp.voice(kid);
-            if v.is_none() || v != pp.voice(a) {
-                return None;
-            }
+        let oi = c.g.idx(offer)?;
+        let rows: Vec<&R> =
+            c.cs().iter().copied().filter(|&p| p == oi || c.g.in_past(p, oi)).map(|p| c.g.row(p)).collect();
+        let pp = Persons::over(&rows, self.law, self.spec, None, kv_of::<R, _>(self.spec));
+        if pp.voice(kid).as_ref() != Some(a) {
+            return None;
         }
         Some(a.clone())
     }

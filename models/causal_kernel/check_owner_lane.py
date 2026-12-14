@@ -138,6 +138,29 @@ OB += [
      [authored("nb1", "n1", "o1", "o1"), ST.withdraw("w", "z", "nb1", ("nb1",))], "n1", None,
      {"owner": "o1", "bindings": ["nb1"]}),
 ]
+# O13: a binding concludes only where the party its statement's key speaks for, read in the binding's own past, is the one
+# its `author` names (CC 2.6.1.3, CC 3.2, CC 4.4.3); a key that is its own author is asked the same.
+def reg13(i, k, names=()):
+    return ST.offer(i, k, k, "registered", k, "self", tuple(names), identity=("user",))
+RGX13 = reg13("rgx", "o1")                                   # X's own user registration
+RGK13 = reg13("rgk", "o1b", ("perb",))                       # the later key's own user record, after it is seated under X
+RGL13 = reg13("rgl", "o1b")                                  # the later key's user record, its past holding no seating
+PERK13 = ST.offer("perk", "o1b", ("o1b",), "self", "@", "self", identity=("user",))   # its own user record as a self roster founding
+OB += [
+    ("O13: the statement is the author and its own party in the binding's past: the owner is the author",
+     [reg13("rg", "o1"), authored("nb1", "n1", "o1", "o1", ("rg",))], "n1", None, {"owner": "o1", "bindings": ["nb1"]}),
+    ("O13: the statement is a later key of the author's person seating in the binding's past: the owner is the author",
+     [PER, PERB, RGX13, authored("nbx", "n1", "o1b", "o1", ("perb",))], "n1", None, {"owner": "o1", "bindings": ["nbx"]}),
+    ("O13: the statement is a later key of person X, its author, seating in the binding's past: the party is X, not the author",
+     [PER, PERB, RGX13, RGK13, authored("nbk", "n2", "o1b", "o1b", ("perb", "rgk"))], "n2", None, None),
+    ("O13: the same where that key's own user record is a self roster founding: it speaks for no one, no owner",
+     [PER, PERB, RGX13, PERK13, authored("nbk", "n2", "o1b", "o1b", ("perb", "perk"))], "n2", None, None),
+    ("O13: the same key as its author, the seating not read at the binding's own past: its own party, the owner is the key",
+     [PER, PERB, RGL13, authored("nbl", "n2", "o1b", "o1b", ("rgl",))], "n2", None, {"owner": "o1b", "bindings": ["nbl"]}),
+    ("O13: one node bound by X and by X's later key as itself: the owner is X, the one binding",
+     [PER, PERB, RGX13, RGK13, authored("b1", "n1", "o1", "o1", ("rgx",)),
+      authored("b2", "n1", "o1b", "o1b", ("perb", "rgk"))], "n1", None, {"owner": "o1", "bindings": ["b1"]}),
+]
 OR = [
     ("the owner's revocation naming the binding: no owner, the node key still live", [NB, orv("rv", "o1")], "n1", None,
      None, False),
@@ -503,7 +526,7 @@ PLANTS = [(ST, "binding_picks_least"), (ST, "owner_confers_exact"), (ST, "owner_
           (ST, "members_at_row_revoked_unread"), (ST, "authored_root_least"), (KE, "record_revocation_unread"), (KE, "greatest_end_least"),
           (ST, "owner_read_at_head"), (ST, "owner_split_unseen"), (ST, "gate_in_past_only"), (ST, "gate_reads_end_whole"),
           (ST, "owner_revocation_unread"), (ST, "owner_revocation_any_binding"), (ST, "binding_owner_from_kid"),
-          (ST, "binding_author_unchecked"), (ST, "binding_stray_cosigner"), (ST, "link_owner_live_only"),
+          (ST, "binding_author_unchecked"), (ST, "binding_author_own_party_unread"), (ST, "binding_stray_cosigner"), (ST, "link_owner_live_only"),
           (ST, "link_roster_live_only"), (ST, "link_both_signed")]
 
 
