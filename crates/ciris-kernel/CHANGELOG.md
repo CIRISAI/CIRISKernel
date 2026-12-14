@@ -14,6 +14,10 @@ Tables only: regenerated from CIRISConstitution `v1.0-rc24-pre2` (commit a6405c2
   sealer proven through the roster on each axis (CC 3.3.2, #124); `held_since` on a `session:*` renewal (CC 2.1,
   CC 3.1.3.1). Three refusal names are new in the Constitution's table: `key_grant_signer_not_sealer`,
   `membership_acceptance_withdrawn` (returned since 0.6.24) and `session_renewal_mismatch`.
+- WIRE_MAP, the `iss` rule: on every `identity:occurrence` row the bound key's proof of possession has `iss` equal to
+  the key's own reference, and the door MUST NOT refuse it under the persons-map rule (ruled 2026-12-14, CC 3.3.6).
+  Whether a seated key may sign any other row as itself is under review with the Constitution; the sentence stands
+  as it was. No crate reading changes: the crate reads `kid`.
 - `data/divergences*`, `data/transitions.json` and `data/ui_primitives.json` are not re-pinned here (#106).
 
 ## [0.6.27]
