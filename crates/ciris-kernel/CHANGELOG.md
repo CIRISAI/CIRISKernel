@@ -1,8 +1,10 @@
 # Changelog — ciris-kernel
 
-## [0.6.29]
+## [0.7.0]
 
 Text: CIRISConstitution rc24 99fd50a2, as at 0.6.27; tables still at `v1.0-rc24-pre2`.
+
+The first lock-capable cut (CIRISLock; CIRISVerify FSD-009), with CIRISVerify 24.1.0.
 
 - `key_end::first_key(c, k, ret, roster)`: the first key of `k`'s rotation chain, the key from which `k` descends by
   concluded rotations. It reads the chain of rotation records and its rivals: a key "reaches the genesis key's record
