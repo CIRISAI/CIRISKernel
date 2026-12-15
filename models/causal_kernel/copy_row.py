@@ -3,7 +3,8 @@ copy_row.py: WHAT A NODE DOES WITH A ROW FOR A PARTY, and who is no stranger to 
 CC 5 "What moves to a peer", "What a node holds from a stranger", "Who carries what"; CC 2.1; CC 3.3.7; CC 2.4.1.1).
 The Rust twin is `copy::route`, `copy::between` and `copy::owner_confers_reads`.
 
-route(row, party, link, W) -> (outcome, reads). `party` is "me" or ("peer", key). The outcome, a string:
+route(row, party, link, W) -> (outcome, reads); route_live(row, party, link, W, consent_rows, now): the same with the
+grant as a fourth arm (see `_grant_arm`). `party` is "me" or ("peer", key). The outcome, a string:
     hold                 keep it (Keep::Bound)
     hold_evictable       keep it, a stranger's commons row no trusted row names: MAY be evicted at any time
     offer                send the row to the peer
@@ -80,6 +81,11 @@ Planted breaks (MUT), each must change a case of check_copy.py:
     between_seat_unread    a serve seat is no standing
     between_contact_one_side  one side's grant alone makes a contact (it is only a request)
     between_contact_unread  a mutual contact is no standing
+    grant_arm_not_own_row   the grant arm moves a row the node did not sign
+    grant_arm_superseded_moves  the grant arm reads a grant a later grant supersedes
+    grant_arm_past_valid_until  the grant arm ignores the grant's valid_until
+    grant_arm_inside_audience   a row inside the audience needs a grant too (route_live)
+    grant_arm_steward_moves     a steward's grant naming the node moves its row (consent.may_send's steward arm)
 """
 import os
 import sys
@@ -88,6 +94,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.dont_write_bytecode = True
 sys.path.insert(0, HERE)
 import audience as AU  # noqa: E402
+import consent as CN  # noqa: E402
 
 MUT = set()
 EVERYONE = AU.EVERYONE
@@ -119,7 +126,9 @@ def _holds(a, k):
     return a == EVERYONE or k in a
 
 
-def route(row, party, lk, W):
+def route(row, party, lk, W, live=None):
+    """`live` None: the old route (consent read as the sending gate inside the audience). `live` {"rows": the held consent
+    rows, "now": the sender's instant}: route_live, the grant read as the fourth arm and never inside the audience."""
     ids, keys = set(), set()
     me = W.get("me", "me")
     ids.add(row["id"])
@@ -233,6 +242,11 @@ def route(row, party, lk, W):
         fam = AU.family_of(row["family"])
         carried = fam in STRANGER or row["id"] in (W.get("stranger_public") or ())
         ok = _holds(aud, peer) and (carried or "stranger_gets_audience" in MUT)
+    if not ok and live is not None and attributed:
+        g = _grant_arm(row, peer, me, live, keys)
+        if g is not None:
+            ids.add(g)
+            ok = True
     if not ok:
         return out("not_audience")
     big = lk["size"] > MAX_FILE
@@ -248,7 +262,12 @@ def route(row, party, lk, W):
             return out("refused_shaped_frame_limit")
     if lk["shaping"] == "offering" and big and "plane_offering" in MUT:
         return out("refused_too_large")
-    if attributed or "stranger_consent" in MUT:
+    if live is not None:
+        # the grant is read live: inside the audience it is never asked, so it refuses nothing there
+        if "grant_arm_inside_audience" in MUT and attributed and receives(peer) and \
+                _grant_arm(row, peer, me, live, keys) is None:
+            return out("no_consent")
+    elif attributed or "stranger_consent" in MUT:
         if row["id"] in (W.get("replicated") or ()) and "consent_unread" not in MUT:
             g = (W.get("grants") or {}).get((peer, row["id"]))
             if g is None:
@@ -258,6 +277,51 @@ def route(row, party, lk, W):
             (is_file or "serve_any_family" in MUT):
         return out("serve")
     return out("offer")
+
+
+def _grant_arm(row, peer, me, live, keys):
+    """The grant under which the node `me` sends the peer a row outside its audience, or None (CC 3.3.7, CC 5.2): the
+    row is the node's own (its signer), a live `consent:replication` grant to the peer covers its family or dimension
+    (the newest of its signer to that peer, not withdrawn, inside its `valid_until` at the sender's `now`): the
+    node's own grant with no for_key, or its owner's whose for_key names the node. A steward's grant moves nothing."""
+    if row["signer"] != me and "grant_arm_not_own_row" not in MUT:
+        return None
+    S = live.get("S") or CN.state(live["rows"])
+    live["S"] = S
+    o = CN.owner(S, me)
+    if o is not None:
+        keys.add(o)
+    now = -10 ** 18 if "grant_arm_past_valid_until" in MUT else live["now"]
+    for cl in [row["family"]] + ([row["dimension"]] if row.get("dimension") else []):
+        if "grant_arm_superseded_moves" in MUT:
+            kv = CN.key_view(S)
+            for p in sorted(CN.principals(S, me)):
+                for g in sorted(S.Cs, key=lambda r: r["id"]):
+                    if (g["kind"] == "grant" and g["signer"] == p and g["peer"] == peer and CN.covers(g["classes"], cl)
+                            and CN.for_node(g, p, me) and CN.voice(S, g, kv) and CN.placed(S, g, kv)
+                            and not CN.withdrawn(S, g, None, kv) and CN.in_term(g, now)):
+                        return g["id"]
+            continue
+        if "grant_arm_steward_moves" in MUT:
+            g = CN.may_send(S, me, peer, cl, next((r["id"] for r in reversed(live["rows"]) if r["kind"] == "note"), None), now)  # the steward arm reads at a row
+            if g is not None:
+                return g
+            continue
+        # the arm's own read: the node's grant with no for_key, or its owner's naming the node; a steward's moves nothing
+        for p in sorted(CN.principals(S, me)):
+            for g in CN.grants_in_force(S, p, None, now):
+                if g["peer"] == peer and CN.covers(g["classes"], cl) and \
+                        (g.get("for_key") is None if p == me else g.get("for_key") == me):
+                    return g["id"]
+    return None
+
+
+def route_live(row, party, lk, W, consent_rows, now):
+    """Route with the grant read live (the Rust twin is `copy::route_live`). A row moves to a peer where the peer
+    requested it, it is required, or it is appropriate for the peer (the audience), OR a live `consent:replication`
+    grant of the sender to the peer covers it and it is the sender's own row (the grant arm). Inside the audience
+    no grant is read; placement never reads one. The readings `W` carry no `replicated` or `grants`."""
+    return route(row, party, lk, W, {"rows": list(consent_rows), "now": now})
 
 
 def withdrawn_by(ws):

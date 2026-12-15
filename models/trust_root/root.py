@@ -1136,6 +1136,21 @@ class Root:
         # counted over holders, not keys (0.5.2): a holder seated under two keys at unjoined tips is one
         return self.majority(g["signers"], base, named, listed)
 
+    def threshold(self, rd):
+        """(live, listed, m) at the reader, or None (`genesis_bundle_not_anchored`): the live holders in force and the
+        holders the fold lists, one entry per holder (its least key, holder_ident), and m, the least number of distinct
+        holder voices `majority` accepts: max(len(live) // 2 + 1, min(2, len(listed))), the count grant_in_force
+        uses (CC 2.6.1.11, 4.5.13). Empty live: m is max(1, min(2, len(listed))), which no count meets (MUTATION
+        threshold_counts_listed: live counted over the listed holders)."""
+        hs = self.heads(rd)
+        if hs is None: return None
+        listed_keys = self.fold(hs)[0]
+        idn = self.holder_ident(hs)
+        held = frozenset(listed_keys) if "threshold_counts_listed" in MUT else self.live(listed_keys)
+        live = tuple(sorted({idn(k) for k in held}))
+        listed = tuple(sorted({idn(k) for k in listed_keys}))
+        return (live, listed, max(len(live) // 2 + 1, min(2, len(listed))))
+
     def majority(self, voices, held, tips, seats):
         """The voices among `held` (the holders in force at `tips`, as keys) are a strict majority of them, counted by
         holder: the keys of one holder (holder_ident) are one (MUTATION grant_count_by_key: counted by key). It

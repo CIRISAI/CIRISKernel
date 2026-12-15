@@ -1397,6 +1397,36 @@ def answer(bs, rv, gs, rd, want):
     return got
 
 
+def threshold_checks(bs, rv, gs, rd):
+    """Problems where `threshold` and `majority` disagree on this reader: for every count v of distinct live holders,
+    majority accepts a v-voice set iff v >= m."""
+    R = RT.Root(bs, rv, gs)
+    t = R.threshold(rd)
+    hs = R.heads(rd)
+    if t is None: return [] if hs is None else ["threshold None where heads are held"]
+    if hs is None: return ["threshold given where heads are None"]
+    live, listed, m = t
+    listed_keys = R.fold(hs)[0]
+    held = R.live(listed_keys)
+    idn = R.holder_ident(hs)
+    rep = {}
+    for k in sorted(held): rep.setdefault(idn(k), k)
+    out = []
+    if set(live) != {idn(k) for k in held}: out.append("live %s" % (live,))
+    for v in range(0, len(rep) + 1):
+        voices = [rep[h] for h in sorted(rep)[:v]]
+        if R.majority(voices, held, hs, listed_keys) != (v >= m): out.append("v=%d m=%d" % (v, m))
+    return out
+
+
+def run_threshold():
+    return ["threshold %s %s: %s" % (rule, name, p) for rule, name, bs, rv, gs, rd, _ in CASES
+            for p in threshold_checks(bs, rv, gs, rd)]
+
+
+THRESHOLD_PLANTS = ("threshold_counts_listed",)
+
+
 def norm(want):
     return {k: (set(v) if isinstance(v, (set, frozenset)) else v) for k, v in want.items()}
 
@@ -1548,6 +1578,10 @@ def penc(table):
     return [{"a": a, "b": b, "v": ({"need": v[1]} if isinstance(v, tuple) else v)} for (a, b), v in table.items()]
 
 
+def tenc(t):
+    return None if t is None else {"live": list(t[0]), "listed": list(t[1]), "m": t[2]}
+
+
 def reader_vectors():
     """For Verify: what a reader acts on at UNJOINED tips, per case: the bundles, the reader, the tips in force, and
     the holders and seats in force, with the reason (one regime: the guarded fold; regimes differ: the common holders
@@ -1571,7 +1605,7 @@ def reader_vectors():
                     "revokes": [{"key": r["key"], "by": r.get("by", r["key"]), "bound": r["bound"]} for r in rv],
                     "reader": {"anchor": rd["anchor"], "acks": list(rd["acks"]),
                                "after": [list(a) for a in rd["after"]] if rd.get("after") is not None else None},
-                    "tips": list(hs), "holders": sorted(f[0]), "seats": sorted(f[1]),
+                    "tips": list(hs), "holders": sorted(f[0]), "seats": sorted(f[1]), "threshold": tenc(R.threshold(rd)),
                     "reason": "one regime: the guarded fold" if same else "regimes differ: the common holders and seats",
                     "intersect": {"holders": sorted(meet), "seats": sorted(meet_s)},
                     "intersect_differs": sorted(meet) != sorted(f[0]) or sorted(meet_s) != sorted(f[1])})
@@ -1619,6 +1653,7 @@ def fixture(with_refs):
                       "void": sorted(R.void()), "heads": list(hs) if hs is not None else None,
                       "void_reasons": {i: R.void_reason(i) for i in sorted(R.void())},
                       "holders": sorted(f[0]) if f else None, "seats": sorted(f[1]) if f else None,
+                      "threshold": tenc(R.threshold(rd)),
                       "grant": {g["id"]: list(R.grant_in_force(g["id"], rd)) for g in gs if g["kind"] == "grant"},
                       "row": {g["id"]: R.grant_row(g["id"]) for g in gs if g["kind"] == "grant"},
                       "halt": {g["id"]: list(R.halt_in_force(g["id"], rd)) for g in gs if g["kind"] == "halt"},
@@ -1658,7 +1693,7 @@ def wenc(a):
 
 
 def main():
-    bad = run() + run_recovery() + run_sub() + run_waits() + run_rebind() + run_purge()
+    bad = run() + run_threshold() + run_recovery() + run_sub() + run_waits() + run_rebind() + run_purge()
     for b in bad: print(b)
     missed = []
     for p in PLANTS:
@@ -1666,6 +1701,14 @@ def main():
         try:
             hit = next((name for rule, name, bs, rv, gs, rd, want in CASES
                         if not any(name in b for b in bad) and answer(bs, rv, gs, rd, want) != norm(want)), None)
+        finally:
+            RT.MUT.discard(p)
+        print("  plant %-22s %s" % (p, ("caught by: " + hit[:90]) if hit else "NOT CAUGHT"))
+        if not hit: missed.append(p)
+    for p in THRESHOLD_PLANTS:
+        RT.MUT.add(p)
+        try:
+            hit = next((name for rule, name, bs, rv, gs, rd, want in CASES if threshold_checks(bs, rv, gs, rd)), None)
         finally:
             RT.MUT.discard(p)
         print("  plant %-22s %s" % (p, ("caught by: " + hit[:90]) if hit else "NOT CAUGHT"))
@@ -1692,7 +1735,7 @@ def main():
         print("  plant %-22s %s" % (p, ("caught by: " + hit[0][:90]) if hit else "NOT CAUGHT"))
         if not hit: missed.append(p)
     ok = not bad and not missed
-    n = len(PLANTS) + len(RECOVERY_PLANTS) + len(WAITS_PLANTS) + len(REBIND_PLANTS) + len(PURGE_PLANTS)
+    n = len(PLANTS) + len(THRESHOLD_PLANTS) + len(RECOVERY_PLANTS) + len(WAITS_PLANTS) + len(REBIND_PLANTS) + len(PURGE_PLANTS)
     orders = sum(len(waits_orders(len(waits_items(c[1], c[3], c[4])), len(c[1]))) for c in WAITS)
     print("RESULT: %s: %d cases, %d of stalled recovery, %d of waiting (%d arrival orders), %d of %d planted breaks caught" % (
         "ok" if ok else "%d problems" % (len(bad) + len(missed)), len(CASES), len(RECOVERY), len(WAITS), orders,

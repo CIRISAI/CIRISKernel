@@ -231,6 +231,12 @@ bytes (the crate cannot see them; `key_end::bytes_retained` and `withdraws::kept
   residual: "a reader stalled at b0 leaves it by acknowledging a bundle that counts over its own past without the
   double signers, or by re-rooting. So a strict majority that double-signs can stall a reader that saw the bad
   side first, and cannot capture it."
+- A store reads the accord's live-holder count from `Root::threshold(rd)`, never over the listed keys: `live` the live
+  holders in force for the reader (one entry per holder, its least key), `listed` the holders the fold lists, and `m`
+  the least number of distinct holder voices a count needs, `max(live.len() / 2 + 1, min(2, listed.len()))`, a strict
+  majority of the live holders and never fewer than `min(2, listed)` (CC 2.6.1.11, CC 4.5.13). Count the distinct
+  holders among the voices (`Root::holder_at`) and compare with `m`. With no live holder, `m` is
+  `max(1, min(2, listed.len()))` and no count meets it. None where `Root::heads` is None.
 - The root fold is over holders by identity (0.5.2, CIRISKernel#63): a signed routine rotation of a holder's key
   (`RootBundle::rotates`, the old key signing the bundle) is no removal of that holder. Beside an open sibling bundle
   that keeps the old key, the two are no cut (rules 5 and 6 do not read it), a reader holding both is at both tips,
@@ -1456,6 +1462,18 @@ FAIL-CLOSED as in the CHANGELOG's 0.6.0 section. A fresh mesh: nothing translate
   (`HeldSpec::keys` MUST list the keys a row carries: a binding row, node and owner; a grant, principal and peer).
   Two limits: a lapse moves with the clock, so re-ask `Discard(Lapsed)` and the rows near a lapse on the retention
   tick; and a room's roster is woken by the rows that name the room, which seat rows do.
+
+**The send gate is `copy::route_live` (0.7.4; `copy::route` is deprecated).** A store moves its send gate to
+`route_live(row, party, link, readings, &Live { grants, reading, now, dimension })`: `grants` the concluded consent rows
+(`consent::conclude_rule`), `reading` the `consent::Reading` (key view, person map, `Seats::owner`), `now` the SENDER's
+own instant, `dimension` the row's dimension where it has one beside its family. A consent grant moves a row only as the
+fourth arm, outside the audience, and only the node's own row (CC 3.3.7, CC 5.2); it adds nothing inside the audience, so
+`Readings::sending` is not read there (pass `&|_, _| Sending::NotReplicated`) and `NoConsent` is never answered.
+Placement never reads a grant: a row's audience is the same with or without one. Read the answer's `Reads` as before: it
+now names the grant row read, and the key of the node's owner. An owner's grant's `cohorts` allow list (CC 6.1.5.3) is a
+separate rule. The arm reads only the node's own grant (no `for_key`) and its owner's grant whose `for_key` names the node;
+a steward's grant moves nothing there. A node whose only principal is a steward has no out-of-audience replication
+until an owner is bound or the node signs its own grant.
 
 ### The plane table (Edge)
 

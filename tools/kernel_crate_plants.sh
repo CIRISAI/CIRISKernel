@@ -925,6 +925,7 @@ plant "the root: an iat mismatch read (count)" src/root.rs 'if *iat != b.iat() {
 plant "the root: a first bundle counted by any holder" src/root.rs 'b.holders().iter().all(|k| v.contains(k))' 'b.holders().iter().any(|k| v.contains(k))'
 plant "the root: a later bundle counted over its own holders" src/root.rs '.live(q.holders().iter().cloned())' '.live(b.holders().iter().cloned())'
 plant "the root: a recovery's holders compared in slice order" src/root.rs 'let same = same_set(b.holders(), &want)' 'let same = b.holders() == want.as_slice()'
+plant "root: the threshold counts listed holders" src/root.rs 'self.live(listed_keys.clone())' 'self.live(listed_keys.clone()).into_iter().chain(listed_keys.clone()).collect()'
 plant "the root: another key's revocation counts (R2)" src/root.rs 'self.revs.iter().filter(|r| r.by == r.key)' 'self.revs.iter().filter(|r| r.by == r.key || true)'
 plant "the root: one voice of several seats concludes a later bundle (R3)" src/root.rs '2 * n > base && (!floor || n >= core::cmp::min(2, seats))' '2 * n > base && (!floor || n >= core::cmp::min(1, seats))'
 plant "the root: one voice of several seats carries a root majority (R5)" src/root.rs '2 * vs.len() > hs.len() && vs.len() >= core::cmp::min(2, listed.len())' '2 * vs.len() > hs.len() && vs.len() >= core::cmp::min(1, listed.len())'
@@ -1652,6 +1653,15 @@ plant "mls: delta reports no removal" src/mls.rs 'removes: a.difference(&b).clon
 plant "config: an owner's row naming no owner-binding as its head counts" src/config.rs '    !bound.is_empty() && !head.iter().any(|h| bound.contains(h))' '    !bound.is_empty() && !head.iter().any(|h| bound.contains(h)) && false'
 plant "config: a withdrawal is read for a head" src/config.rs '            ends(r) || slot_key(r).is_none() || !names_no_head(r, &subjects(r), head(r), &binding)' '            slot_key(r).is_none() || !names_no_head(r, &subjects(r), head(r), &binding)'
 plant "config: an owner's row naming only another row than its bindings is read as headed" src/config.rs '    !bound.is_empty() && !head.iter().any(|h| bound.contains(h))' '    !bound.is_empty() && head.is_empty()'
+# 0.7.4: the grant as the fourth arm of route_live (CC 3.3.7, CC 5.2; check_copy.py grant_arm_* plants; tests/copy.rs `live`)
+plant "copy: the grant arm moves a row the node did not sign" src/copy.rs '        if row.signer() != rd.me {' '        if false {'
+plant "copy: the grant arm reads a grant a later grant supersedes" src/copy.rs '        let &g = consent::grants_in_force(c, p, None, now, rd).get(peer)?;' '        let g = c.cs().iter().copied().find(|&i| { let r = c.g.row(i); r.kind() == consent::Kind::Grant && r.signer() == p && r.peer() == Some(peer) && !consent::withdrawn(c, i, None, rd) && consent::in_term(c, i, now) })?;'
+plant "copy: the grant arm ignores valid_until" src/copy.rs '        let &g = consent::grants_in_force(c, p, None, now, rd).get(peer)?;' '        let &g = consent::grants_in_force(c, p, None, c.cs().iter().filter_map(|&i| c.g.row(i).at()).min(), rd).get(peer)?;'
+plant "copy: the grant arm reads a steward's grant naming the node" src/copy.rs 'own_grant(live.grants, live.reading, live.now, rd.me, peer, &class)' 'consent::may_send(live.grants, rd.me, peer, &class, None, live.now, live.reading).cloned()'
+plant "copy: a row inside the audience needs a grant under route_live" src/copy.rs '            if attributed && live.is_none() {' '            if attributed && live.is_some_and(|a| a(row, p).is_none()) {
+                return Route::Discard(Reason::NoConsent);
+            }
+            if attributed && live.is_none() {'
 # 0.6.10: revoke-all, the naming row of a blob, an in-room owner binding, the kept table and copy, erasure (tests/revoke_all.rs, blob.rs, audience.rs, kept.rs, erasure.rs, root.rs)
 plant "revoke-all: an absent revoked_after revokes nothing" src/key_end.rs 'r.revocation().is_some_and(|(rk, a)| rk == k && a.is_none_or(|a| now >= a))' 'r.revocation().is_some_and(|(rk, a)| rk == k && a.is_some_and(|a| now >= a))'
 plant "revoke-all: a revoke-all end keeps the rows it signed" src/key_end.rs '        Reach::All => false,' '        Reach::All => true,'

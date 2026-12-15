@@ -1,5 +1,36 @@
 # Changelog — ciris-kernel
 
+## [0.7.4]
+
+Text: CC 2.6.1.11, CC 4.5.13.
+
+- New: `root::Root::threshold(&self, rd: &Reader) -> Option<Threshold<Key>>` and `root::Threshold<K> { live, listed, m }`.
+  It is the count `grant_in_force` uses: `live` the live holders in force for the reader, `listed` the holders the
+  fold lists, each one entry per holder (its least key), and `m = max(live.len() / 2 + 1, min(2, listed.len()))`, the
+  least number of distinct holder voices `majority` accepts (a strict majority of the live holders, never fewer than
+  `min(2, listed)`). Where `live` is empty, `m` is `max(1, min(2, listed.len()))` and no count meets it. None where
+  `heads` is None (`genesis_bundle_not_anchored`). A store reads the count here and counts distinct holders
+  (`Root::holder_at`) among its voices, never over the listed keys.
+- No change to `majority`, `live`, `in_force` or any other answer.
+- New: `copy::route_live(row, party, link, readings, &Live) -> (Route, Reads)` and `copy::Live { grants, reading, now,
+  dimension }` (CC 3.3.7, CC 5.2; model `copy_row.route_live`, `check_copy.py`). The grant is a FOURTH arm. A row moves
+  to a peer where it is requested by the peer, required, or appropriate for the peer (its audience names the peer), OR
+  a live `consent:replication` grant of this node to the peer covers it: the row is the node's own (its signer is
+  `readings.me`; an owner's grant moves the node its `for_key` names), one of the grant's `attestation_prefixes` covers
+  the row's family or dimension (`consent::covers_class`), the grant is concluded, not withdrawn and the newest in force
+  for that node to the peer (a grant a later grant supersedes moves nothing), and `Live::now`, the sender's own instant,
+  is inside its `valid_until`. The link must be attributed to the peer. Every other send is refused (`NotAudience`) for
+  every family. Gone, taken-down, lapsed, parked and unplaced verdicts, and the plane, apply as before.
+- A grant adds nothing inside the audience: `route_live` never answers `NoConsent` and never reads `Readings::sending`
+  (pass `&|_, _| Sending::NotReplicated`). Placement never reads a grant. An owner's grant's `cohorts` allow list (CC
+  6.1.5.3) is a separate rule and is not read here.
+- The grant arm reads only (a) a grant by the node itself with no `for_key`, and (b) a grant by the node's owner whose
+  `for_key` names the node (CC 2.6.1.5, CC 3.3.7). A steward's grant moves nothing and bounds nothing here
+  (`consent::may_send` is unchanged and still reads stewards for its other callers). A node whose only principal is a
+  steward has no out-of-audience replication until an owner is bound or the node signs its own grant.
+- Deprecated: `copy::route` (behaviour unchanged): it reads the grant as a gate inside the audience and discards a row
+  outside it before any grant is read. `blob::may_offer` and `blob::may_receive` still read it.
+
 ## [0.7.2]
 
 Text: CC 5.3.2 "An inline file publishes no head", CC 3.1.3.4, CC 3.1.2.1 "The file-tree manifest".

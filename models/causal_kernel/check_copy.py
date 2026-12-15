@@ -20,6 +20,8 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.dont_write_bytecode = True
 sys.path.insert(0, HERE)
 import copy_row as CP  # noqa: E402
+import consent as CN  # noqa: E402
+import check_consent as CCS  # noqa: E402
 
 row, link = CP.row, CP.link
 BOB = ("peer", "bob")
@@ -179,6 +181,81 @@ CASES = [
      ["t1"], [], [], []),
 ]
 
+# route_live: the grant read live as the fourth arm (CC 3.3.7, CC 5.2). The node is "me"; Bob is the peer.
+# (name, row, party, link, W, consent rows, now, want, reads: ids, keys that must be read, ids, keys that must not)
+MINE = row("c1", "chat:msg", signer="me", scope="community", room="r1", names=["r1"])    # the node's own room row
+THEIRS = row("c1", "chat:msg", signer="alice", scope="community", room="r1", names=["r1"])
+G1 = CN.grant("g1", "me", "bob", ("chat:",), 1, fed=False)
+G2 = CN.grant("g2", "me", "bob", ("chat:",), 2, names=("g1",), fed=False)
+LIVE = [
+    ("live: in the audience with no grant", MINE, BOB, ATT, W(roster=R1), [], None, "offer", [], [], ["g1"], []),
+    ("live: in the audience, a replication-class row needs no grant", MINE, BOB, ATT, W(roster=R1, replicated=["c1"]),
+     [], None, "offer", [], [], [], []),
+    ("live: in the audience, a grant that does not cover it changes nothing", MINE, BOB, ATT, W(roster=R1),
+     [CN.grant("g1", "me", "bob", ("trace:",), 1, fed=False)], None, "offer", [], [], ["g1"], []),
+    ("live: outside the audience, no grant", MINE, BOB, ATT, W(roster=OUT), [], None, "not_audience", [], [], [], []),
+    ("live: the node's own row, a live grant covers it", MINE, BOB, ATT, W(roster=OUT), [G1], None, "offer",
+     ["g1"], ["me", "bob"], [], []),
+    ("live: the same row signed by another key", THEIRS, BOB, ATT, W(roster=OUT), [G1], None, "not_audience",
+     [], [], ["g1"], []),
+    ("live: the grant is withdrawn", MINE, BOB, ATT, W(roster=OUT), [G1, CN.withdraws("w1", "me", "g1")], None,
+     "not_audience", [], [], [], []),
+    ("live: a later grant supersedes it and no longer covers the row", MINE, BOB, ATT, W(roster=OUT),
+     [G1, CN.grant("g2", "me", "bob", ("trace:",), 2, names=("g1",), fed=False)], None, "not_audience", [], [], [],
+     []),
+    ("live: a later grant that still covers it moves it, and is the one read", MINE, BOB, ATT, W(roster=OUT),
+     [G1, G2], None, "offer", ["g2"], [], ["g1"], []),
+    ("live: past valid_until at the sender's instant", MINE, BOB, ATT, W(roster=OUT),
+     [CN.grant("g1", "me", "bob", ("chat:",), 1, until=5, fed=False)], 9, "not_audience", [], [], [], []),
+    ("live: inside valid_until", MINE, BOB, ATT, W(roster=OUT),
+     [CN.grant("g1", "me", "bob", ("chat:",), 1, until=5, fed=False)], 3, "offer", ["g1"], [], [], []),
+    ("live: a term and no instant moves nothing", MINE, BOB, ATT, W(roster=OUT),
+     [CN.grant("g1", "me", "bob", ("chat:",), 1, until=5, fed=False)], None, "not_audience", [], [], [], []),
+    ("live: a prefix that does not cover", MINE, BOB, ATT, W(roster=OUT),
+     [CN.grant("g1", "me", "bob", ("trace:",), 1, fed=False)], None, "not_audience", [], [], [], []),
+    ("live: a corpus class covers itself only", MINE, BOB, ATT, W(roster=OUT),
+     [CN.grant("g1", "me", "bob", ("chat",), 1, fed=False)], None, "not_audience", [], [], [], []),
+    ("live: a grant to another peer", MINE, BOB, ATT, W(roster=OUT),
+     [CN.grant("g1", "me", "carol", ("chat:",), 1, fed=False)], None, "not_audience", [], [], [], []),
+    ("live: the row's dimension is covered", row("c1", "chat:msg", signer="me", scope="community", room="r1",
+                                                  names=["r1"], dimension="capacity:cpu:v1"),
+     BOB, ATT, W(roster=OUT), [CN.grant("g1", "me", "bob", ("capacity:",), 1, fed=False)], None, "offer", ["g1"], [],
+     [], []),
+    ("live: a stranger link reads no grant", MINE, BOB, STR, W(roster=OUT), [G1], None, "not_audience", [], [], ["g1"],
+     []),
+    ("live: a transit key that is not the route row's", MINE, BOB, link(attributed="bob", key_matches_row=False),
+     W(roster=OUT), [G1], None, "not_audience", [], [], [], []),
+    ("live: a withdrawn row is gone whatever the grant", MINE, BOB, ATT, W(roster=OUT, withdrawn={"c1": [("w1", 1)]}),
+     [G1], None, "withdrawn:w1=1", [], [], ["g1"], []),
+    ("live: a takedown is a verdict whatever the grant", MINE, BOB, ATT, W(roster=OUT, taken_down={"c1": ["t1"]}),
+     [G1], None, "taken_down:t1", [], [], ["g1"], []),
+    ("live: the plane still applies to a row the grant moves", MINE, BOB,
+     link(attributed="bob", shaping="shaped_only", size=70000), W(roster=OUT), [G1], None,
+     "refused_shaped_frame_limit", [], [], [], []),
+    ("live: placement reads no grant", row("z1", "nosuch:family", signer="me"), BOB, ATT, W(),
+     [CN.grant("g1", "me", "bob", ("nosuch:",), 1, fed=False)], None, "unplaced:family_unknown", [], [], ["g1"], []),
+    # an owner's grant (CC 6.1.5.3's allow list is another rule): it moves the node its for_key names
+    ("live: an owner's grant for the node moves the node's row", MINE, BOB, ATT, W(roster=OUT),
+     CN.binding("b", "me", "boss") + [CN.grant("g1", "boss", "bob", ("chat:",), 1, fed=False, for_key="me")], None,
+     "offer", ["g1"], ["boss"], [], []),
+    ("live: an owner's grant for the node does not move another node's row", THEIRS, BOB, ATT, W(roster=OUT),
+     CN.binding("b", "me", "boss") + [CN.grant("g1", "boss", "bob", ("chat:",), 1, fed=False, for_key="me")], None,
+     "not_audience", [], [], ["g1"], []),
+    ("live: an owner's grant that names another node moves nothing for this one", MINE, BOB, ATT, W(roster=OUT),
+     CN.binding("b", "me", "boss") + [CN.grant("g1", "boss", "bob", ("chat:",), 1, fed=False, for_key="other")], None,
+     "not_audience", [], [], [], []),
+    ("live: an owner's grant that names no node moves nothing", MINE, BOB, ATT, W(roster=OUT),
+     CN.binding("b", "me", "boss") + [CN.grant("g1", "boss", "bob", ("chat:",), 1, fed=False)], None,
+     "not_audience", [], [], [], []),
+    ("live: a steward's grant naming the node moves nothing (CC 2.6.1.5)", MINE, BOB, ATT, W(roster=OUT),
+     [CCS.found_self("SH", "stew"), CCS.add_self("aN", "SH", "me", "stew", ("SH",)),
+      CN.grant("g1", "stew", "bob", ("chat:",), 1, ("aN",), fed=False, for_key="me"), CN.note("n", "me", ("g1",))], None,
+     "not_audience", [], [], ["g1"], []),
+    ("live: the other node, sending its own row, under the same owner's grant for the first", MINE, BOB, ATT,
+     {"me": "n2", "roster": OUT}, CN.binding("b", "n2", "boss")
+     + [CN.grant("g1", "boss", "bob", ("chat:",), 1, fed=False, for_key="me")], None, "not_audience", [], [], [], []),
+]
+
 # (name, readings, a, b, want, ids and keys that must be read)
 TIES = [
     ("between: a room both are members of", {"rooms": {"a": ["r1"], "b": ["r1"]}, "members": {"r1": ["a", "b"]}},
@@ -243,6 +320,8 @@ PLANTS = [
     "between_contact_unread", "takedown_settled_unread", "head_wait_unplaced", "frame_limit_fixed",
     "wb_first_admitted", "wb_wait_wins", "wb_last_wait",
 ]
+LIVE_PLANTS = ["grant_arm_not_own_row", "grant_arm_superseded_moves", "grant_arm_past_valid_until",
+               "grant_arm_inside_audience", "grant_arm_steward_moves"]
 
 
 def problems_of_cases():
@@ -263,6 +342,14 @@ def problems_of_cases():
         for k in nk:
             if k in reads["keys"]:
                 bad.append("%s: key %s read" % (name, k))
+    for name, r, party, lk, w, rows, now, want, mi, mk, ni, nk in LIVE:
+        got, reads = CP.route_live(r, party, lk, w, rows, now)
+        if got != want:
+            bad.append("%s: got %s, want %s" % (name, got, want))
+        bad += ["%s: id %s not read (%s)" % (name, i, reads["ids"]) for i in mi if i not in reads["ids"]]
+        bad += ["%s: key %s not read (%s)" % (name, k, reads["keys"]) for k in mk if k not in reads["keys"]]
+        bad += ["%s: id %s read" % (name, i) for i in ni if i in reads["ids"]]
+        bad += ["%s: key %s read" % (name, k) for k in nk if k in reads["keys"]]
     for target, ws in wb_worlds():
         got, want = CP.withdrawn_by(ws), wb_oracle(ws)
         if got != want:
@@ -400,6 +487,15 @@ def fixture():
             routes.append({"name": "sweep %d" % i, "row": r, "party": party if party == "me" else party[1], "link": lk,
                            "w": enc(w), "want": CP.route(r, party, lk, w)[0], "ids": [], "keys": [], "no_ids": [],
                            "no_keys": []})
+    live = []
+    for n, r, p, lk, w, rows, now, want, mi, mk, ni, nk in LIVE:
+        S = CN.state(rows)
+        voiced, persons, owners = CCS.readings(S, rows, None)
+        live.append({"name": n, "row": r, "party": p if p == "me" else p[1], "link": lk, "w": enc(w),
+                     "consent": {"rows": [CCS._row_json(x) for x in rows], "voiced": voiced, "persons": persons,
+                                 "owners": owners},
+                     "now": now, "want": CP.route_live(r, p, lk, w, rows, now)[0], "ids": mi, "keys": mk,
+                     "no_ids": ni, "no_keys": nk})
     ties = [{"name": n, "t": {"rooms": t.get("rooms", {}), "members": t.get("members", {}),
                              "persons": t.get("persons", {}), "owners": t.get("owners", {}), "seats": t.get("seats", {}),
                              "grants": t.get("grants", {})},
@@ -410,13 +506,13 @@ def fixture():
                 "wait": {"k": "wait", "x": got[1]} if got[0] == "wait" else None,
                 "none": {"k": "none"}}[got[0]]
     wbs = [{"target": t, "ws": [[i, list(o)] for i, o in ws], "want": wb_want(ws)} for t, ws in wb_worlds()]
-    return {"source": "models/causal_kernel/check_copy.py", "routes": routes, "ties": ties, "withdrawn_by": wbs}
+    return {"source": "models/causal_kernel/check_copy.py", "routes": routes, "live": live, "ties": ties, "withdrawn_by": wbs}
 
 
 def main():
     problems = problems_of_cases() + sweep_problems()
     caught = 0
-    for p in PLANTS:
+    for p in PLANTS + LIVE_PLANTS:
         h = misses(p)
         caught += bool(h)
         print("  plant %-24s %s" % (p, "caught by %d cases, first: %s" % (len(h), h[0][:110]) if h else "NOT CAUGHT"))
@@ -425,8 +521,8 @@ def main():
     for p in problems:
         print(p)
     print("RESULT: %s: %d cases, %d ties, %d sweep worlds, %d of %d planted breaks caught"
-          % ("ok" if not problems else "%d problems" % len(problems), len(CASES), len(TIES), sum(1 for _ in sweep()),
-             caught, len(PLANTS)))
+          % ("ok" if not problems else "%d problems" % len(problems), len(CASES) + len(LIVE), len(TIES),
+             sum(1 for _ in sweep()), caught, len(PLANTS) + len(LIVE_PLANTS)))
     return 1 if problems else 0
 
 

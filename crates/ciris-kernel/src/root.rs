@@ -225,6 +225,19 @@ pub struct Reader<I: Ord, K: Ord> {
     pub after: Option<Vec<Vec<usize>>>,
 }
 
+/// The accord's live-holder count at a reader ([`Root::threshold`]): the live holders in force, one entry per holder
+/// (its least key), the listed holders the same way, and `m`, the least number of distinct holder voices a count
+/// needs.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Threshold<K> {
+    /// The live holders in force for the reader, by holder.
+    pub live: BTreeSet<K>,
+    /// The holders the fold lists, before `live` drops any, by holder.
+    pub listed: BTreeSet<K>,
+    /// `max(live.len() / 2 + 1, min(2, listed.len()))`.
+    pub m: usize,
+}
+
 impl<I: Ord, K: Ord> Reader<I, K> {
     /// Per acknowledgement row, the positions of the reader's rows in its own causal past (closed).
     pub fn ack_pasts(&self) -> Vec<BTreeSet<usize>> {
@@ -1510,6 +1523,25 @@ where
     pub fn in_force(&self, rd: &Reader<B::Id, B::Key>) -> Option<(BTreeSet<B::Key>, BTreeSet<B::Key>)> {
         let hs = self.heads(rd)?;
         Some(self.fold(&hs))
+    }
+
+    /// The count a store reads for the accord's live holders at the reader: the count [`Root::grant_in_force`] uses,
+    /// a strict majority of the live holders in force, counted by holder, and never fewer than `min(2, listed
+    /// holders)` distinct holder voices (CC 2.6.1.11, CC 4.5.13). A store takes `m` from here and counts the distinct
+    /// holders ([`Root::holder_at`]) among its voices; it does not count over the listed keys. None:
+    /// `genesis_bundle_not_anchored`.
+    ///
+    /// `m` is the least number of distinct holder voices [`Root::majority`] accepts. Where `live` is empty, `m` is
+    /// `max(1, min(2, listed.len()))`: no count of voices among no holders can meet it.
+    pub fn threshold(&self, rd: &Reader<B::Id, B::Key>) -> Option<Threshold<B::Key>> {
+        let hs = self.heads(rd)?;
+        let listed_keys = self.fold(&hs).0;
+        let idn = self.holder_ident(&hs);
+        let by_holder = |ks: &BTreeSet<B::Key>| -> BTreeSet<B::Key> { ks.iter().map(|k| Self::find_in(&idn, k)).collect() };
+        let live = by_holder(&self.live(listed_keys.clone()));
+        let listed = by_holder(&listed_keys);
+        let m = core::cmp::max(live.len() / 2 + 1, core::cmp::min(2, listed.len()));
+        Some(Threshold { live, listed, m })
     }
 
     // ---- the fold ----------------------------------------------------------------------------------------

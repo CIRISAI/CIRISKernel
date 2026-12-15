@@ -232,7 +232,10 @@ enum Ruled<'a, R: AudienceRow> {
     No(Refusal),
 }
 
-// every row naming the digest answers; Go if any does, else the least parked id, else the least-id row's reason
+// every row naming the digest answers; Go if any does, else the least parked id, else the least-id row's reason.
+// Still the old `copy::route` (a consent gate inside the audience): a blob's move is read through route_live when a
+// store moves its send gate (ADOPTING.md)
+#[allow(deprecated)]
 fn ruled<'a, R: FileRow>(
     files: &[&'a R],
     digest: &R::Digest,

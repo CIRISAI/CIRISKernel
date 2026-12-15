@@ -286,6 +286,13 @@ fn root_replay() {
         {
             fail("in force", format!("{f:?}"));
         }
+        if let Some(t) = c.get("threshold") {
+            let got = root.threshold(&rd).map(|t| (sorted(t.live.iter().cloned()), sorted(t.listed.iter().cloned()), t.m));
+            let want = (!t.is_null()).then(|| (t.at("live").strs(), t.at("listed").strs(), t.at("m").i() as usize));
+            if got != want {
+                fail("threshold", format!("{got:?}"));
+            }
+        }
         for (g, want) in c.at("grant").obj() {
             let got = root.grant_in_force(g, &rd);
             let w = want.arr();

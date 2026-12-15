@@ -91,6 +91,7 @@
 
 use crate::audience::{self, Audience, AudienceRow, Joins, PersonsOf, Placed};
 use crate::conferral::Past;
+use crate::consent::{self, ConsentRow};
 use crate::cut::CutSpec;
 use crate::held::Reads;
 use crate::key_end::KeyEndRow;
@@ -98,7 +99,7 @@ use crate::layers::Concluded;
 use crate::planes::{self, LinkShaping};
 use crate::seat::{self, Conferral, SeatLaw, SeatRow};
 use crate::withdraws::{self, Parties, Refusal, WithdrawRow};
-use crate::{Dated, Wait};
+use crate::{Dated, Row, Wait};
 use alloc::collections::{BTreeMap, BTreeSet};
 use alloc::vec::Vec;
 use core::cell::RefCell;
@@ -334,6 +335,12 @@ pub fn withdrawn_by<'r, R: WithdrawRow + 'r, P: Past<R::Id>>(
 
 /// What to do with `row` for `party`, over `link` and the caller's `rd`, and what the answer read ([`Reads`]). See
 /// the module for the gates and their order.
+///
+/// Deprecated for [`route_live`]: this reads a consent grant as a gate INSIDE the audience ([`Readings::sending`],
+/// [`Reason::NoConsent`]), which the Constitution's ruling does not have (CC 3.3.7, CC 5.2: a grant is a fourth arm
+/// that moves the sender's own row to a peer OUTSIDE the audience, and adds nothing inside it). Its behaviour is
+/// unchanged.
+#[deprecated(note = "route_live: the grant is read live as the fourth arm (CC 3.3.7, CC 5.2)")]
 pub fn route<R: AudienceRow>(
     row: &R,
     party: &Party<R::Key>,
@@ -341,9 +348,88 @@ pub fn route<R: AudienceRow>(
     rd: &Readings<'_, R>,
 ) -> (Route<R::Id>, Reads<R::Id, R::Key>) {
     let reads = RefCell::new(Reads::new());
-    let out = decide(row, party, link, rd, &reads);
+    let out = decide(row, party, link, rd, &reads, None);
     (out, reads.into_inner())
 }
+
+/// The consent rows [`route_live`] reads the grant arm over: the one concluded set of the grants and withdrawals the
+/// caller holds, [`consent`]'s own reading of it, and the SENDER's instant.
+pub struct Live<'a, 'b, R: AudienceRow, G: ConsentRow> {
+    /// The concluded consent rows (grants, their withdrawals, the owner bindings' announcements).
+    pub grants: &'a crate::layers::Concluded<'b, G>,
+    /// The readings [`consent`] takes (the key view's verdicts, the person map, the one owner reading).
+    pub reading: consent::Rd<'a, G>,
+    /// The sender's own instant: a grant moves nothing at or after its `valid_until` (`None`: a grant with a term
+    /// moves nothing).
+    pub now: Option<G::T>,
+    /// The row's dimension, where it has one beside its family (a grant's `attestation_prefixes` cover either).
+    pub dimension: &'a dyn Fn(&R) -> Option<alloc::string::String>,
+}
+
+/// What to do with `row` for `party`, with the consent grant read live as the FOURTH arm (CC 3.3.7, CC 5.2; the
+/// model is `copy_row.route_live`). A row moves to a peer where it is requested by the peer, required, or appropriate
+/// for the peer (its audience names the peer): the three arms of [`route`]; OR a live `consent:replication` grant
+/// from this node to the peer covers it, and the row is the node's own. Every other send is refused
+/// ([`Reason::NotAudience`]) for every family.
+///
+/// The grant arm holds where ALL of: the row's signer is this node (`rd.me`), and the grant is the node's own with no
+/// `for_key`, or its owner's with `for_key` naming the node (a steward's grant moves nothing); one of the grant's `attestation_prefixes` covers the row's family or
+/// dimension ([`consent::covers_class`]); the grant is concluded, not withdrawn and the NEWEST in force for this
+/// node to the peer (a grant a later grant supersedes moves nothing); and `live.now` is inside its `valid_until`. The
+/// link must be attributed to the peer (a stranger link reads no grant).
+///
+/// A grant adds nothing inside the audience: nothing here ever answers [`Reason::NoConsent`], and
+/// [`Readings::sending`] is NOT read (pass `&|_, _| Sending::NotReplicated`). Placement never reads a grant. The
+/// grant read is in the answer's [`Reads`] (its id, and the node's owner's key). An owner's grant's `cohorts` allow
+/// list (CC 6.1.5.3) is a separate rule and is not read here.
+pub fn route_live<R, G>(
+    row: &R,
+    party: &Party<R::Key>,
+    link: &LinkFacts<R::Key>,
+    rd: &Readings<'_, R>,
+    live: &Live<'_, '_, R, G>,
+) -> (Route<R::Id>, Reads<R::Id, R::Key>)
+where
+    R: AudienceRow,
+    G: ConsentRow + Row<Id = <R as AudienceRow>::Id, Key = <R as AudienceRow>::Key>,
+{
+    let reads = RefCell::new(Reads::new());
+    let arm = |row: &R, peer: &R::Key| -> Option<R::Id> {
+        if row.signer() != rd.me {
+            return None;
+        }
+        if let Some(o) = live.reading.owner(rd.me, None, true) {
+            reads.borrow_mut().add_key(o);
+        }
+        let dim = (live.dimension)(row);
+        [Some(row.family().into()), dim].into_iter().flatten().find_map(|class: alloc::string::String| {
+            own_grant(live.grants, live.reading, live.now, rd.me, peer, &class)
+        })
+    };
+    let out = decide(row, party, link, rd, &reads, Some(&arm));
+    (out, reads.into_inner())
+}
+
+// the grant arm's own read (CC 2.6.1.5, CC 3.3.7): a live grant to `peer` covering `class` by the node itself with no
+// `for_key`, or by the node's owner with `for_key` naming the node. A steward's grant moves nothing here, and bounds
+// nothing ([`consent::may_send`] reads stewards for its other callers).
+fn own_grant<G: ConsentRow>(
+    c: &crate::layers::Concluded<'_, G>,
+    rd: consent::Rd<'_, G>,
+    now: Option<G::T>,
+    me: &G::Key,
+    peer: &G::Key,
+    class: &str,
+) -> Option<G::Id> {
+    consent::principals::<G>(me, None, rd).iter().find_map(|p| {
+        let &g = consent::grants_in_force(c, p, None, now, rd).get(peer)?;
+        let r = c.g.row(g);
+        let named = if p == me { r.for_key().is_none() } else { r.for_key() == Some(me) };
+        (named && consent::covers_class(r.classes(), class)).then(|| r.id().clone())
+    })
+}
+
+type Arm<'x, R> = &'x dyn Fn(&R, &<R as AudienceRow>::Key) -> Option<<R as AudienceRow>::Id>;
 
 fn decide<R: AudienceRow>(
     row: &R,
@@ -351,6 +437,7 @@ fn decide<R: AudienceRow>(
     link: &LinkFacts<R::Key>,
     rd: &Readings<'_, R>,
     reads: &RefCell<Reads<R::Id, R::Key>>,
+    live: Option<Arm<'_, R>>,
 ) -> Route<R::Id> {
     let rid = |i: &R::Id| reads.borrow_mut().add_id(i.clone());
     let rkey = |k: &R::Key| reads.borrow_mut().add_key(k.clone());
@@ -451,11 +538,18 @@ fn decide<R: AudienceRow>(
         }
         Party::Peer(p) => {
             let attributed = link.attributed.as_ref() == Some(p) && link.key_matches_row;
-            let in_audience = if attributed {
+            let mut in_audience = if attributed {
                 audience::receives(&aud, p, &person, owner_of(p).as_ref())
             } else {
                 aud.holds(p) && stranger_carries(row, rd)
             };
+            // the grant arm (route_live): outside the audience, the node's own row under a live grant to the peer
+            if let (false, true, Some(arm)) = (in_audience, attributed, live) {
+                if let Some(g) = arm(row, p) {
+                    rid(&g);
+                    in_audience = true;
+                }
+            }
             if !in_audience {
                 return Route::Discard(Reason::NotAudience);
             }
@@ -468,7 +562,7 @@ fn decide<R: AudienceRow>(
             if let Err(r) = on {
                 return Route::Discard(Reason::Refused(r));
             }
-            if attributed {
+            if attributed && live.is_none() {
                 match (rd.sending)(p, row) {
                     Sending::NotGranted => return Route::Discard(Reason::NoConsent),
                     Sending::Granted(g) => rid(&g),

@@ -4,13 +4,15 @@
 //! `owner_lane.json`. The reads are checked as a subset (what must be read, and what must not): the model names the
 //! reads each gate is owed, and the crate may read more through `audience::place`.
 #![allow(clippy::type_complexity)]
+#![allow(deprecated)] // copy::route, deprecated for route_live, is still replayed over its own cases
 
 mod common;
 use ciris_kernel::audience::{AudienceRow, Joins, PersonsOf};
 use ciris_kernel::copy::{
-    between, owner_confers_reads, route, withdrawn_by, Gone, LinkFacts, Party, Readings, Reason, Route, Sending,
-    Standing, Ties, Want,
+    between, owner_confers_reads, route, route_live, withdrawn_by, Gone, LinkFacts, Live, Party, Readings, Reason, Route,
+    Sending, Standing, Ties, Want,
 };
+use ciris_kernel::consent::{self, ConsentRow, Kind, Reading};
 use ciris_kernel::layers::{conclude, kept};
 use ciris_kernel::planes::LinkShaping;
 use ciris_kernel::seat::owner_confers;
@@ -28,6 +30,127 @@ struct CRow {
     named: Vec<String>,
     names: Vec<String>,
     concluded: bool,
+    dimension: Option<String>,
+}
+
+// a consent row as route_live reads the grant arm (the fixture's `consent.rows`, check_consent.py's row json)
+#[derive(Clone, Debug)]
+struct GRow {
+    id: String,
+    kind: Kind,
+    signer: String,
+    names: Vec<String>,
+    peer: Option<String>,
+    classes: Vec<String>,
+    at: Option<i64>,
+    until: Option<i64>,
+    of: Option<String>,
+    federation: bool,
+    for_key: Option<String>,
+    announces: Option<String>,
+    cites: Vec<String>,
+}
+
+impl ciris_kernel::Row for GRow {
+    type Id = String;
+    type Key = String;
+    fn id(&self) -> &String {
+        &self.id
+    }
+    fn names(&self) -> &[String] {
+        &self.names
+    }
+    fn signer(&self) -> &String {
+        &self.signer
+    }
+}
+
+impl ConsentRow for GRow {
+    type Class = String;
+    type T = i64;
+    fn kind(&self) -> Kind {
+        self.kind
+    }
+    fn peer(&self) -> Option<&String> {
+        self.peer.as_ref()
+    }
+    fn classes(&self) -> &[String] {
+        &self.classes
+    }
+    fn at(&self) -> Option<i64> {
+        self.at
+    }
+    fn until(&self) -> Option<i64> {
+        self.until
+    }
+    fn federation(&self) -> bool {
+        self.federation
+    }
+    fn withdraws(&self) -> Option<&String> {
+        self.of.as_ref()
+    }
+    fn for_key(&self) -> Option<&String> {
+        self.for_key.as_ref()
+    }
+    fn announces(&self) -> Option<&String> {
+        self.announces.as_ref()
+    }
+    fn cites(&self) -> &[String] {
+        &self.cites
+    }
+}
+
+fn opt_i(j: &J, k: &str) -> Option<i64> {
+    j.get(k).filter(|v| !v.is_null()).map(|v| v.i())
+}
+
+fn grant_rule(p: &ciris_kernel::layers::Past<'_, '_, GRow>) -> bool {
+    consent::conclude_rule(p)
+}
+
+fn grow(j: &J) -> GRow {
+    let kind = match j.at("kind").s() {
+        "grant" => Kind::Grant,
+        "withdrawal" => Kind::Withdrawal,
+        "announcement" => Kind::Announcement,
+        _ => Kind::Other,
+    };
+    let grant = kind == Kind::Grant;
+    GRow {
+        id: j.at("id").s().to_string(),
+        kind,
+        signer: j.at("signer").s().to_string(),
+        names: j.at("names").strs(),
+        peer: if grant { j.get("peer").and_then(|v| v.opt_s()) } else { None },
+        classes: if grant { j.get("classes").map(|v| v.strs()).unwrap_or_default() } else { vec![] },
+        at: if grant { opt_i(j, "at") } else { None },
+        until: if grant { opt_i(j, "until") } else { None },
+        of: if kind == Kind::Withdrawal { j.get("of").and_then(|v| v.opt_s()) } else { None },
+        federation: j.get("federation").is_none_or(|v| v.b()),
+        for_key: if grant { j.get("for_key").and_then(|v| v.opt_s()) } else { None },
+        announces: if kind == Kind::Announcement { j.get("announces").and_then(|v| v.opt_s()) } else { None },
+        cites: if grant { j.get("cites").map(|v| v.strs()).unwrap_or_default() } else { vec![] },
+    }
+}
+
+// the model's consent readings, carried in the fixture (consent.json's `Tables`)
+struct Tables {
+    voiced: BTreeSet<(String, String)>,
+    persons: BTreeMap<String, String>,
+    owners: BTreeMap<String, String>,
+}
+
+impl Reading<String, String> for Tables {
+    fn counts(&self, row: &String, key: &String) -> bool {
+        self.voiced.contains(&(row.clone(), key.clone()))
+    }
+    fn person(&self, key: &String, row: &String, inclusive: bool) -> Option<String> {
+        self.persons.get(&format!("{key}|{row}|{}", u8::from(inclusive))).cloned()
+    }
+    fn owner(&self, node: &String, row: Option<&String>, inclusive: bool) -> Option<String> {
+        let at = row.map_or(String::new(), |r| r.clone());
+        self.owners.get(&format!("{node}|{at}|{}", u8::from(inclusive))).cloned()
+    }
 }
 
 impl AudienceRow for CRow {
@@ -69,6 +192,7 @@ fn crow(j: &J) -> CRow {
         named: j.at("named").strs(),
         names: j.at("names").strs(),
         concluded: j.at("concluded").b(),
+        dimension: j.get("dimension").and_then(|v| v.opt_s()),
     }
 }
 
@@ -120,7 +244,7 @@ fn link_of(j: &J) -> LinkFacts<String> {
 fn what_a_node_does_with_a_row() {
     let fx = fixture("copy.json");
     let (mut n, mut bad) = (0usize, 0usize);
-    for case in fx.at("routes").arr() {
+    for case in fx.at("routes").arr().iter().chain(fx.at("live").arr()) {
         let row = crow(case.at("row"));
         let w = case.at("w");
         let me = w.at("me").s().to_string();
@@ -214,7 +338,23 @@ fn what_a_node_does_with_a_row() {
             "me" => Party::Me,
             p => Party::Peer(p.to_string()),
         };
-        let (got, reads) = route(&row, &party, &link_of(case.at("link")), &rd);
+        let (got, reads) = match case.get("consent") {
+            // route_live: the grant read live as the fourth arm, over the model's consent rows and readings
+            Some(cs) => {
+                let rows: Vec<GRow> = cs.at("rows").arr().iter().map(grow).collect();
+                let c = conclude(kept(&rows, |_| true), grant_rule, None);
+                let pairs = |p: &J| (p.arr()[0].s().to_string(), p.arr()[1].s().to_string());
+                let tables = Tables {
+                    voiced: cs.at("voiced").arr().iter().map(pairs).collect(),
+                    persons: strmap(cs.get("persons")),
+                    owners: strmap(cs.get("owners")),
+                };
+                let dimension = |r: &CRow| r.dimension.clone();
+                let live = Live { grants: &c, reading: &tables, now: opt_i(case, "now"), dimension: &dimension };
+                route_live(&row, &party, &link_of(case.at("link")), &rd, &live)
+            }
+            None => route(&row, &party, &link_of(case.at("link")), &rd),
+        };
         let got = render(&got);
         let want = case.at("want").s();
         let no_id = case.at("ids").strs().into_iter().filter(|i| !reads.reads_id(i)).collect::<Vec<_>>();
