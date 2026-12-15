@@ -50,6 +50,10 @@ THEIRS = cust("c2", holder="alice")
 # a statement that is no file of that blob (its own digest is another): its `redacted_claim_keys` holds the blob's digest
 # (CC C18), so it is the naming row. The caller presents it as a file row of the gate (`FileRow`)
 STMT = dict(file_row("s1", "d9", signer="alice"), redacted_claim_keys=["d1"])
+# a row that cites its blob by digest (a file-tree manifest's, CC 3.1.2.1): its bytes are never in the row (CC 5.3.2)
+CITED = dict(file_row("m1", "d1", signer="alice"), carries_bytes=False)
+SMALLK = link(attributed="bob", size=100)
+SMALLR = link(attributed="alice", size=100)
 CASES = [
     # the offer
     offer("offer: a held own receipt, the file standing, the bytes held", [F], [HAVE], "go"),
@@ -103,6 +107,19 @@ CASES = [
     receive("receive: a file of 16,384 bytes has no blob", [F], [THEIRS], "bytes_in_row",
             lk=link(attributed="alice", size=16384)),
     receive("receive: a file of 16,385 bytes proceeds", [F], [THEIRS], "go", lk=link(attributed="alice", size=16385)),
+    # a row that cites its blob by digest carries no bytes: the blob is a blob at any size (CC 5.3.2, CC 3.1.3.4)
+    offer("offer: a small blob, one file row naming it, is in its row", [F], [HAVE], "bytes_in_row", lk=SMALLK),
+    receive("receive: a small blob, one file row naming it, is in its row", [F], [THEIRS], "bytes_in_row", lk=SMALLR),
+    offer("offer: a small blob cited only by a non-carrying row is Go", [CITED], [HAVE], "go", lk=SMALLK),
+    receive("receive: a small blob cited only by a non-carrying row proceeds", [CITED], [THEIRS], "go", lk=SMALLR),
+    receive("receive: a small cited blob proceeds to the sender's receipt", [CITED], [], "sender_no_receipt", lk=SMALLR),
+    offer("offer: a small cited blob proceeds to the bytes held", [CITED], [HAVE], "bytes_not_held", lk=SMALLK, held=False),
+    offer("offer: a small blob, a carrying and a non-carrying row, is in its row", [F, CITED], [HAVE], "bytes_in_row",
+          lk=SMALLK),
+    receive("receive: a small blob, a carrying and a non-carrying row, is in its row", [F, CITED], [THEIRS],
+            "bytes_in_row", lk=SMALLR),
+    offer("offer: a large blob with a non-carrying row is as a large blob", [CITED], [HAVE], "go"),
+    receive("receive: a large blob with a non-carrying row is as a large blob", [CITED], [THEIRS], "go"),
     # two file rows
     offer("offer: two rows, one withdrawn, one standing", [F, file_row("f0", "d1", signer="alice")], [HAVE], "go",
           w=W(withdrawn={"f0": [("w1", 1)]})),
@@ -172,6 +189,7 @@ PLANTS = [
     ("node_key_in_room", "offer: a private room, a receipt under the node key"),
     ("small_file_blob", "offer: a file of 16,384 bytes has no blob"),
     ("receive_wait", "receive: the sender has no receipt, a refusal not a wait"),
+    ("bytes_in_row_ignores_carrier", "offer: a small blob cited only by a non-carrying row is Go"),
     ("redacted_unread", "offer: a statement naming the digest in redacted_claim_keys is the naming row"),
 ]
 

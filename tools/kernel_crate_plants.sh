@@ -1601,6 +1601,7 @@ plant "blob: a missing sender receipt is a wait" src/blob.rs 'return Verdict::Re
 plant "blob: a withdrawn receipt counts" src/blob.rs '.filter(|c| c.here() && !c.withdrawn() &&' '.filter(|c| c.here() &&'
 plant "blob: the receive's plane is asked of a small size" src/blob.rs 'match planes::plane_bytes(link.whole_size, link.shaping) {' 'match planes::plane_bytes(0, link.shaping) {'
 plant "blob: a small file is asked as a blob" src/blob.rs 'link.whole_size <= planes::SHAPED_FILE_MAX_BYTES' 'false'
+plant "blob: a small cited blob is held to be in its row" src/blob.rs 'f.names_digest(digest) && f.carries_bytes()' 'f.names_digest(digest)'
 plant "copy: one side's grant alone is a contact" src/copy.rs '(Some(x), Some(y)) => BTreeSet::from([x, y]),' '(Some(x), _) => BTreeSet::from([x]),'
 plant "copy: a contact outranks nothing" src/copy.rs '    } else if !contact.is_empty() {' '    } else if false {'
 # 0.6.9 L1 (K16/K17): a follows-Same row takes its followed row's placement and audience

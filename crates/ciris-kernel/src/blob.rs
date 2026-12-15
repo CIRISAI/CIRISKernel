@@ -25,7 +25,10 @@
 //! The first gate that fails decides.
 //!
 //! 0. **Bytes in the row.** A file whose declared whole size is at most [`planes::SHAPED_FILE_MAX_BYTES`] has no blob:
-//!    its bytes ride in its row. Refused [`Refusal::BytesInRow`], before anything else.
+//!    its bytes ride in its row, where no row names the digest or a file row naming it carries them
+//!    ([`FileRow::carries_bytes`]; CC 5.3.2, CC 3.1.3.4). Refused [`Refusal::BytesInRow`], before anything else. A blob
+//!    that a row cites by digest (a file-tree manifest's, CC 3.1.2.1) is a blob at any size: a small blob passes this
+//!    gate only where some row names it and none of those rows carries bytes.
 //! 1. **The content's own rows.** [`copy::route`] of a file row naming the digest ([`FileRow::names_digest`]: a file
 //!    row's own digest, or a statement whose `redacted_claim_keys` holds it, CC C18), for the peer, over the link asking
 //!    for [`Want::Bytes`]: it applies withdrawal, takedown, lapse, a missing row, placement, audience, the plane and
@@ -39,7 +42,7 @@
 //!
 //! # [`may_receive`]: the receiver's gate, before it pulls and again when the bytes arrive
 //!
-//! 0. As above: [`Refusal::BytesInRow`].
+//! 0. As above: [`Refusal::BytesInRow`], where the declared size is small and no row names the digest or a row naming it carries bytes.
 //! 1. **The receiver holds a standing file row** naming the digest and is in its audience: [`copy::route`] for
 //!    [`Party::Me`] answering `Hold`. Several rows as above; `Park` waits on the row; no file row is
 //!    [`Refusal::UnsolicitedBlob`]; `Discard` refuses with its reason.
@@ -86,6 +89,12 @@ pub trait FileRow: AudienceRow {
     /// this and never through [`FileRow::digest`] alone, so such a statement is the row that decides.
     fn names_digest(&self, d: &Self::Digest) -> bool {
         self.digest() == d
+    }
+    /// Whether the row's family carries a blob of at most [`planes::SHAPED_FILE_MAX_BYTES`] in the row as `bytes`
+    /// (CC 5.3.2, CC 3.1.3.4): a `file:v1` row does (the default); a row that cites its blob by digest, such as a
+    /// file-tree manifest's (CC 3.1.2.1), does not, at any size.
+    fn carries_bytes(&self) -> bool {
+        true
     }
 }
 
@@ -256,6 +265,14 @@ fn small(link: &LinkFacts<impl Ord>) -> bool {
     link.whole_size <= planes::SHAPED_FILE_MAX_BYTES
 }
 
+// gate 0: a small blob has no blob where no row names it, or a row naming it carries its bytes in the row; it passes
+// only where some row names it and none of those carries bytes
+fn in_row<R: FileRow>(files: &[&R], digest: &R::Digest, link: &LinkFacts<R::Key>) -> bool {
+    small(link)
+        && (!files.iter().any(|f| f.names_digest(digest))
+            || files.iter().any(|f| f.names_digest(digest) && f.carries_bytes()))
+}
+
 /// The sender's gate before it offers or serves the bytes of the blob `digest` to `peer`. See the module for the
 /// gates. `files` are the file rows the caller holds (every one naming the digest is read), `custody` its decoded
 /// `custody:ack:v1` rows, `sender_holding` the keys the sender holds this content under (its own key at a clear scope,
@@ -275,7 +292,7 @@ where
     R: FileRow,
     C: CustodyRow<Id = R::Id, Key = R::Key, Digest = R::Digest>,
 {
-    if small(link) {
+    if in_row(files, digest, link) {
         return Verdict::Refuse(Refusal::BytesInRow);
     }
     let link = LinkFacts { wants: Want::Bytes, ..link.clone() };
@@ -308,7 +325,7 @@ where
     R: FileRow,
     C: CustodyRow<Id = R::Id, Key = R::Key, Digest = R::Digest>,
 {
-    if small(link) {
+    if in_row(files, digest, link) {
         return Verdict::Refuse(Refusal::BytesInRow);
     }
     let f = match ruled(files, digest, &Party::Me, link, rd, |r| matches!(r, Route::Hold(_))) {
