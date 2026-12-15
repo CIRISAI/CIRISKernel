@@ -15,7 +15,8 @@ verdict = (word, row): word is "go", "wait_row" (row: the id waited on), "own_re
     row's route word (withdrawn, taken_down, lapsed, unplaced, not_audience, no_consent; the plane's refusal is its
     own word, too_large, on both sides)
 may_offer(files, custody, peer, holding, digest, link, bytes_held, W):
-    0 a file of at most 16,384 bytes has no blob -> bytes_in_row
+    0 a file of at most 16,384 bytes has no blob, where no row names the digest or a row naming it carries_bytes (default True; a row
+      citing its blob by digest, as a file-tree manifest's, does not) -> bytes_in_row
     1 copy_row.route(file, ("peer", peer), link with wants=bytes) -> serve (Go to gate 2), park (wait_row), else the
       route's word; several rows: Go if any serves, else the least parked id, else the least-id row's word; none:
       no_file_row
@@ -34,6 +35,7 @@ Planted breaks (MUT), each must change a case of check_blob.py:
     other_scope_receipt      a `here` at another scope or room counts
     node_key_in_room         a receipt under a key outside the holding set counts
     small_file_blob          a file of at most 16,384 bytes is asked as a blob
+    bytes_in_row_ignores_carrier a small blob is held to be in its row whether or not a row carries bytes (size alone)
     receive_wait             sender_no_receipt is answered as a wait
     redacted_unread          a statement's `redacted_claim_keys` does not name the digest (only a file row's own digest)
 
@@ -81,6 +83,16 @@ def names_digest(f, digest):
     return f["digest"] == digest or ("redacted_unread" not in MUT and digest in f.get("redacted_claim_keys", ()))
 
 
+def in_row(files, digest, lk):
+    """Gate 0 (the Rust `in_row`): small, and no row names the digest or a row naming it carries its bytes (CC 5.3.2, CC 3.1.3.4)."""
+    if lk["size"] > SMALL:
+        return False
+    if "bytes_in_row_ignores_carrier" in MUT:
+        return True
+    naming = [f for f in files if names_digest(f, digest)]
+    return not naming or any(f.get("carries_bytes", True) for f in naming)
+
+
 def _ruled(files, digest, party, lk, W, wanted):
     rows = sorted((f for f in files if names_digest(f, digest)), key=lambda f: f["id"])
     if not rows:
@@ -96,7 +108,7 @@ def _ruled(files, digest, party, lk, W, wanted):
 
 
 def may_offer(files, custody, peer, holding, digest, lk, bytes_held, W):
-    if lk["size"] <= SMALL and "small_file_blob" not in MUT:
+    if in_row(files, digest, lk) and "small_file_blob" not in MUT:
         return ("bytes_in_row", None)
     lk = dict(lk, wants="bytes")
     r = _ruled(files, digest, ("peer", peer), lk, W, lambda o: o == "serve")
@@ -115,7 +127,7 @@ def may_offer(files, custody, peer, holding, digest, lk, bytes_held, W):
 
 
 def may_receive(files, custody, from_holding, digest, lk, W):
-    if lk["size"] <= SMALL and "small_file_blob" not in MUT:
+    if in_row(files, digest, lk) and "small_file_blob" not in MUT:
         return ("bytes_in_row", None)
     r = _ruled(files, digest, "me", lk, W, lambda o: o.startswith("hold"))
     if r[0] == "none":

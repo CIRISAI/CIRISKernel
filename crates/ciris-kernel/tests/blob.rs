@@ -23,6 +23,7 @@ struct FRow {
     names: Vec<String>,
     digest: String,
     redacted: Vec<String>,
+    carries: bool,
 }
 
 impl AudienceRow for FRow {
@@ -62,6 +63,9 @@ impl FileRow for FRow {
     // a statement whose `redacted_claim_keys` holds the digest is the naming row (CC C18)
     fn names_digest(&self, d: &String) -> bool {
         self.digest == *d || self.redacted.contains(d)
+    }
+    fn carries_bytes(&self) -> bool {
+        self.carries
     }
 }
 
@@ -118,6 +122,7 @@ fn frow(j: &J) -> FRow {
         names: j.at("names").strs(),
         digest: j.at("digest").s().to_string(),
         redacted: j.get("redacted_claim_keys").map(|v| v.strs()).unwrap_or_default(),
+        carries: j.get("carries_bytes").map(|v| v.b()).unwrap_or(true),
     }
 }
 

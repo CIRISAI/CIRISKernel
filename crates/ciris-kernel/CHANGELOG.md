@@ -1,5 +1,18 @@
 # Changelog — ciris-kernel
 
+## [0.7.2]
+
+Text: CC 5.3.2 "An inline file publishes no head", CC 3.1.3.4, CC 3.1.2.1 "The file-tree manifest".
+
+- An inline file (a `file:v1` row) of at most 16,384 bytes carries its bytes in its row and has no separate blob. A blob
+  that a row cites by digest, such as the file-tree manifest blob in `evidence_refs[]` of a
+  `provenance:file_manifest:{target}` row, is a separate blob at any size.
+- New: `blob::FileRow::carries_bytes(&self) -> bool`, defaulted to `true` (a `file:v1` row); a row citing its blob by
+  digest answers `false`. Not a break: an adapter that does not override it answers as before.
+- Gate 0 of `blob::may_offer` and `blob::may_receive` reads it: a small blob is `bytes_in_row` where no row names the
+  digest or some row naming it carries bytes; it passes to the later gates only where some row names it and none of
+  those rows carries bytes. A large blob is unchanged.
+
 ## [0.7.1]
 
 Text: CIRISConstitution rc24 at `0465e0c1`, the sentences on how a key bound under an identity signs (CC 2.6.1.7, CC 2.4.1.1 "Which
