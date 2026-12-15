@@ -4759,6 +4759,34 @@ def agent_keys(P):
     return agent_keys_of(P, ((x["k"], x["scope"]) for x in seats_of(P).recs))
 
 
+def statement_voice(P, kid, iss, own_row=False):
+    """What a statement speaks for, given the identity it signed as (CC 2.6.1.7: "A statement's key MUST be a key of its
+    `iss`"; a key that a live occurrence of an identity binds MUST sign as that identity, under its own `kid`; it signs
+    under its own reference on two rows only, its proof of possession on an occurrence row and its own revocation of
+    itself (on an occurrence row its proof of possession MUST be so signed; its own revocation of itself MAY be, and is then
+    judged with no other row); any other statement such a key signs under its own reference is no voice of anyone; whether an occurrence
+    binds the key is read in that row's own causal past). `P`: the rows of the statement row's own past, the row
+    included; `kid` the statement's key; `iss` the identity it signed as (equal to `kid` where it signed under its own
+    reference); `own_row`: the row is one of those two rows for this key. The answer is (tag, party): ("speaks_for", p);
+    ("kid_not_of_iss", None): `iss` is not `kid` and `kid` does not speak for `iss` over `P`; ("seated_key_signs_as_itself",
+    None): `iss` is `kid`, `kid` speaks for another party, and the row is not one of the two; ("own_row", None): the
+    same on one of the two, read in its role and no voice of that party; ("no_voice", None): `kid` has no voice over `P`
+    (rep_of is none), whatever `iss`. It follows rep_of with no case of its own: an agent's key, a room key, a revoked
+    key and a key of two persons are what rep_of makes them. MUTATIONS as_itself_speaks (an as-itself statement of a
+    seated key speaks for its person), as_itself_own_party (it speaks for the key itself), own_row_unread (the two rows
+    are not told apart), iss_unread (any `iss` is admitted)."""
+    v = rep_of(P, kid)
+    if v is None: return ("no_voice", None)
+    if iss != kid:
+        if "iss_unread" in MUT: return ("speaks_for", iss)
+        return ("speaks_for", iss) if v == iss else ("kid_not_of_iss", None)
+    if v == kid: return ("speaks_for", kid)
+    if "as_itself_speaks" in MUT: return ("speaks_for", v)
+    if "as_itself_own_party" in MUT: return ("speaks_for", kid)
+    if own_row and "own_row_unread" not in MUT: return ("own_row", None)
+    return ("seated_key_signs_as_itself", None)
+
+
 def rep_of(P, k, member=False):
     """The one voice and one member key k counts as in a count read over P (ruled on CIRISConstitution#224: "one
     voice however many live keys sign", one member however many keys are seated): the key its person is named by
@@ -5004,16 +5032,21 @@ def binding_authored(S, r):
     2.6.1.3: "An authored family's payload carries `author`, the `iss` of the one who authors the row"; CC 2.6.1.7: "A
     statement's key MUST be a key of its `iss`"): the seat with its owner the AUTHOR, where the statement's key is the
     author or a key of the author's person read in the binding's own past; None (the binding concludes nothing) where
-    the row states no author or the statement's key is neither. MUTATIONS binding_owner_from_kid (the owner is the
-    statement's key and `author` is never read), binding_author_unchecked (any statement key seats, its owner the author)."""
+    the row states no author or the statement's key is neither. The rule (CC 2.6.1.3, CC 3.2, CC 4.4.3): the binding
+    concludes only where the party its statement's key speaks for, read in the binding's own past (the binding
+    included), is the one its `author` names: rep_of(P, kid) is not none and is the author; a key that is its own
+    author is asked the same. So a key bound under an identity owns nothing by a binding it authors under its own
+    reference. MUTATIONS binding_owner_from_kid (the owner is the statement's key and `author` is never
+    read), binding_author_unchecked (any statement key seats, its owner the author), binding_author_own_party_unread
+    (a statement key that is the author is not asked what party it speaks for)."""
     if "binding_owner_from_kid" in MUT: return r
     o = S.by[r["offer"]]
     a = o.get("author")
     if a is None: return None
-    if r["k"] != a and "binding_author_unchecked" not in MUT:
+    if "binding_author_unchecked" not in MUT and not (r["k"] == a and "binding_author_own_party_unread" in MUT):
         P = [x for x in S.Cs if x["id"] == o["id"] or x["id"] in S.anc[o["id"]]]
         v = rep_of(P, r["k"])
-        if v is None or v != rep_of(P, a): return None
+        if v is None or v != a: return None
     return dict(r, k=a)
 
 
@@ -6107,6 +6140,15 @@ def seat_rule(r, P, past, table=None, other=None):
                 if k == "offer" and is_self_founding(r) and "rival_roster_kept" not in MUT and any(
                         is_self_founding(q) and q["signer"] == r["signer"] for q in P): return False
                 if k == "offer" and agents_only_founding(r, P): return False   # no person signs: moderate unheld
+                # a key's record is the genesis record of a self only where it is typed `user`, carries no `room`, and its `author` is
+                # its `sub`; a `user` record of a key that a live occurrence of another identity binds MUST be authored by that
+                # identity, and one the key authors as itself is the genesis record of nothing (CC 3.3.6.4): a key that speaks for another identity in
+                # the founding's own past (a live key of a self roster another key founded; the founding itself is not in
+                # P) founds no self roster of its own; one evicted from that roster, or whose past holds no seating, founds
+                # (MUTATION seated_key_founds: it is a genesis record)
+                if k == "offer" and is_self_founding(r) and KINDS.get(r.get("scope")) == "self" \
+                        and "seated_key_founds" not in MUT \
+                        and any(g != r["signer"] for g in persons_named(P, r["signer"])): return False
                 return k == "offer"
             # over infrastructure a founder seat comes only by a founders' amendment: an own offer of one seats nothing
             if r.get("scope") == "founder" and kind_of(by, r["obj"]) == "infrastructure" and "role_on_own_offer" not in MUT:

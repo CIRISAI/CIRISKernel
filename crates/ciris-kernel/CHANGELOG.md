@@ -1,5 +1,26 @@
 # Changelog — ciris-kernel
 
+## [0.7.1]
+
+Text: CIRISConstitution rc24 at `0465e0c1`, the sentences on how a key bound under an identity signs (CC 2.6.1.7, CC 2.4.1.1 "Which
+record begins a self", CC 3.2 "Who owns a key": "The owner is a self", CC 3.3.6.4); tables still at `v1.0-rc24-pre2`.
+
+- The owner of a binding is a self (CC 3.2): a binding concludes only where the party its owner statement's key speaks
+  for, in the binding's own past, is its `author`. So a key bound under an identity owns nothing by a binding it
+  authors under its own reference. A key whose binding's past holds no seating of it reads there as a key in no
+  roster (the cost the text states).
+- A key's record is the genesis record of a self only where it is typed `user`, carries no `room`, and its `author` is
+  its `sub` (CC 2.4.1.1). A self-roster founding signed by a key that, in the founding's own past, is a live key of
+  another identity's roster is the genesis record of nothing. The rule of one self roster per identity is unchanged.
+- New: `seat::Persons::statement_voice(kid, iss, own_row) -> StatementVoice` and `seat::statement_voice_at`, what a
+  statement speaks for given the identity it signed as (CC 2.6.1.7): `SpeaksFor(party)`, `KidNotOfIss`,
+  `SeatedKeySignsAsItself` (`seated_key_signs_as_itself`: a key bound under another identity that signs under its own
+  reference outside its two rows is no voice of anyone; the row stands or not on its other statements), `OwnRow` (its
+  proof of possession on an occurrence row, which MUST be so signed, or its own revocation of itself, which MAY be),
+  `NoVoice`. Read over the statement row's own causal past; a caller whose past is not held waits.
+- No new trait method. An adapter calls `statement_voice` at its door with the statement's `iss`; the crate's other
+  readings still read `kid`.
+
 ## [0.7.0]
 
 Text: CIRISConstitution rc24 99fd50a2, as at 0.6.27; tables still at `v1.0-rc24-pre2`.
