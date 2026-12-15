@@ -4629,6 +4629,7 @@ impl<'c, 'a, R: SeatRow, S: CutSpec<R>> Seats<'c, 'a, R, S> {
     /// only where the party `kid` speaks for, read in the binding's OWN past (the binding included, [`Persons::voice`]),
     /// is the one the author names: that voice is not none and is the author. A `kid` that is its own author is asked
     /// the same. `None`, the binding concluding nothing, where the row states no author or the party is another.
+    /// So a key bound under an identity owns nothing by a binding it authors under its own reference.
     /// `seat.binding_authored`.
     fn binding_author(&self, offer: &R::Id, kid: &R::Key) -> Option<R::Key> {
         let c = self.c;
@@ -6037,6 +6038,55 @@ fn rosters_by_key<'r, R: SeatRow + 'r, S: CutSpec<R>>(
     (out, agents)
 }
 
+/// What a statement speaks for ([`Persons::statement_voice`]): the answer of one statement row.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum StatementVoice<K> {
+    /// The statement speaks for this party.
+    SpeaksFor(K),
+    /// `iss` is not the key's own and the key does not speak for `iss` over the row's past.
+    KidNotOfIss,
+    /// The key signed under its own reference, speaks for another party, and the row is not one of the two it may sign
+    /// on: no voice of anyone.
+    SeatedKeySignsAsItself,
+    /// The same on one of the two rows (its proof of possession, its own revocation of itself): read in its role, no
+    /// voice of that party.
+    OwnRow,
+    /// The key has no voice over the past, whatever `iss`.
+    NoVoice,
+}
+
+impl<K> StatementVoice<K> {
+    /// The answer's name: `speaks_for`, `kid_not_of_iss`, `seated_key_signs_as_itself`, `own_row`, `no_voice`.
+    pub fn as_str(&self) -> &'static str {
+        match self {
+            StatementVoice::SpeaksFor(_) => "speaks_for",
+            StatementVoice::KidNotOfIss => "kid_not_of_iss",
+            StatementVoice::SeatedKeySignsAsItself => "seated_key_signs_as_itself",
+            StatementVoice::OwnRow => "own_row",
+            StatementVoice::NoVoice => "no_voice",
+        }
+    }
+}
+
+/// What the statement of key `kid` signed as `iss` on row `at` of `c` speaks for, read over the row's own past, the
+/// row included ([`Persons::statement_voice`]); `own_row` is the caller's word that the row is one of the two a seated
+/// key may sign under its own reference. `None` where `at` did not conclude. The reference is `seat.statement_voice`.
+pub fn statement_voice_at<R: SeatRow, S: CutSpec<R>>(
+    c: &Concluded<'_, R>,
+    at: usize,
+    law: &SeatLaw,
+    spec: &S,
+    kid: &R::Key,
+    iss: &R::Key,
+    own_row: bool,
+) -> Option<StatementVoice<R::Key>> {
+    if !c.concluded(at) {
+        return None;
+    }
+    let rows: Vec<&R> = c.cs().iter().copied().filter(|&q| q == at || c.g.in_past(q, at)).map(|q| c.g.row(q)).collect();
+    Some(Persons::over(&rows, law, spec, None, kv_of::<R, _>(spec)).statement_voice(kid, iss, own_row))
+}
+
 /// The person key `k` is at row `at` of `c`, as a function of rows (ruled on CIRISConstitution#224), with no
 /// instant: the self roster (an object of kind [`CommunityKind::SelfRoster`]: a person's own key roster, CC
 /// 3.3.6.4, or a voice's room keys in a private room, CC 3.1.3.2) where, in the row's own past, `k` is the genesis
@@ -6796,6 +6846,30 @@ impl<'r, R: SeatRow + 'r> Persons<'r, R> {
             [] => Some(k.clone()),
             [g] if !self.revoked.contains(g) => Some(g.clone()),
             _ => None,
+        }
+    }
+
+    /// What a statement speaks for, given the identity it signed as. A statement's key MUST be a key of its `iss`; a
+    /// key that a live occurrence of an identity binds MUST sign as that identity, its `iss` the identity's reference
+    /// and its `kid` its own. It signs under its own reference on two rows only: on an occurrence row its proof of
+    /// possession MUST be so signed, and its own revocation of itself MAY be, and is then judged with no other row
+    /// (`own_row` covers both). Any other statement such a key signs under its own
+    /// reference is no voice of anyone ([`StatementVoice::SeatedKeySignsAsItself`]). Whether an occurrence binds the
+    /// key is read in that row's own causal past: `self` is built over the statement row's past, the row included.
+    /// It reads [`Persons::voice`] and nothing else, so an agent's key, a room key, a revoked key and a key of two
+    /// persons are what `voice` makes them. The reference is `seat.statement_voice`.
+    pub fn statement_voice(&self, kid: &R::Key, iss: &R::Key, own_row: bool) -> StatementVoice<R::Key> {
+        let Some(v) = self.voice(kid) else { return StatementVoice::NoVoice };
+        if iss != kid {
+            return if &v == iss { StatementVoice::SpeaksFor(iss.clone()) } else { StatementVoice::KidNotOfIss };
+        }
+        if &v == kid {
+            return StatementVoice::SpeaksFor(kid.clone());
+        }
+        if own_row {
+            StatementVoice::OwnRow
+        } else {
+            StatementVoice::SeatedKeySignsAsItself
         }
     }
 
@@ -10236,6 +10310,21 @@ fn seat_rule_with<R: SeatRow, S: CutSpec<R>>(
                         }
                         if is_offer && agents_only_founding(law, r, p) {
                             return false; // no person signs: its `moderate` is unheld
+                        }
+                        // a `user` record of a key that a live occurrence of another identity binds MUST be authored by that identity; one
+                        // the key authors as itself is the genesis record of nothing (CC 3.3.6.4): a key that speaks for another
+                        // identity in the founding's own past (a live key of a self roster another key founded) founds no
+                        // self roster of its own. `seat.seat_rule`'s self founding.
+                        if is_offer
+                            && self_founding(law, r)
+                            && kind_of(law, &|i: &R::Id| if i == r.id() { Some(r) } else { None }, &obj)
+                                == Some(CommunityKind::SelfRoster)
+                        {
+                            let rows: Vec<&R> = p.rows().collect();
+                            let pp = Persons::over(&rows, law, spec, None, kv_of::<R, _>(spec));
+                            if pp.named(r.signer()).iter().any(|g| g != r.signer()) {
+                                return false;
+                            }
                         }
                         return is_offer; // a founding row is its own object
                     }

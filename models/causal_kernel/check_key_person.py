@@ -37,6 +37,8 @@ Part 2. Planted breaks (seat.MUT), each of which must change a case's answer:
     voice_founder_unread  a voice's first room key its roster evicted still speaks as the voice (0.5.1; 0.5.0's reading)
     evicted_key_votes     the key a self roster evicts is a voice of its own eviction (the one-key residual evicts)
     rival_roster_kept     a second self roster of one identity is kept (r96 G1: re-founding, a device by founding)
+    as_itself_speaks / as_itself_own_party / own_row_unread / iss_unread  statement_voice's four plants (SV)
+    seated_key_founds     a key seated in another identity's self roster authors its own `user` record as a genesis record
     rebinding_unread      Seats.owner reads no re-binding: a re-bound node has two owners, none (consent-set's plant)
     landed_eviction_unread  a self roster's landed lone-path eviction ends nothing (the window an outcome only)
     landed_add_unread     a self roster's landed lone-path addition seats nothing
@@ -148,6 +150,17 @@ CASES = [
     ("G1 (the reader's line): a fresh reader holding both of k1's rosters, its line taking up neither, waits: a key of "
      "either is no person", [S, A2, REC, REC2, SX, AX, at(("a2", "ax", "rec2"))], "k2", None),
     ("G1: and a key in both of them", [S, A2, REC, REC2, SX, AX2, at(("a2", "ax2", "rec2"))], "k2", None),
+    # a seated key's own `user` record is the genesis record of nothing (CC 3.3.6.4): a key speaking for another identity in the founding's
+    # own past founds no self roster; where its past holds no seating, or the key was evicted there, it founds
+    ("a later key founding its own self roster with its seating in the founding's past: it is the genesis record of nothing, the key still "
+     "speaks for the identity", [S, A2, ST.offer("SK", "k2", ("k2",), "self", "@", "self", ("a2",)), at(("SK",))], "k2", "k1"),
+    ("the same founding with the seating not in its past: it founds, and a row holding both rosters finds the key of two "
+     "persons: no one", [S, A2, found("SK", "k2"), at(("a2", "SK"))], "k2", None),
+    ("the same founding alone in the row's past: the key is its own person there", [S, A2, found("SK", "k2"), at(("SK",))],
+     "k2", "k2"),
+    ("a key evicted from the identity's roster before the founding, the eviction in the founding's past: it founds, and is "
+     "its own person", [S, A2, A3, E2, ST.offer("SK", "k2", ("k2",), "self", "@", "self", ("e2",)), at(("SK",))], "k2", "k2"),
+    ("a genesis key's ordinary founding is untouched", [S, T, at(("S", "T"))], "t1", "t1"),
 ]
 # ---- Part 3: counts over persons (ruled on CIRISConstitution#224: one voice however many live keys sign) ------------
 # four persons, each a self roster named by its genesis key; p1 has a second device key p1b. They found a room whose
@@ -1321,16 +1334,82 @@ def author_answer(rows, rid, k):
     return ST.author_person_at(CK.concluded(CK.kept(list(ELW.opened(rows))), RULE), rid, k)
 
 
+# SV: what a statement speaks for given the identity it signed as (seat.statement_voice): (name, rows, the row whose past
+# is read, kid, iss, own_row, (tag, party)). The row's past is read with the row itself.
+AGK = ST.offer("ragk", "AG", "AG", "registered", "AG", "self", identity=("agent",))        # AG's agent registration
+SV_CASES = [
+    ("SV: a genesis key signing as itself speaks for itself", [S, at(("S",))], "at", "k1", "k1", False, ("speaks_for", "k1")),
+    ("SV: a seated key signing as its identity speaks for it", [S, A2, at(("a2",))], "at", "k2", "k1", False,
+     ("speaks_for", "k1")),
+    ("SV: a seated key signing under its own reference: no voice of anyone", [S, A2, at(("a2",))], "at", "k2", "k2", False,
+     ("seated_key_signs_as_itself", None)),
+    ("SV: the same on one of the two rows: read in its role, no voice of the identity", [S, A2, at(("a2",))], "at", "k2",
+     "k2", True, ("own_row", None)),
+    ("SV: a seated key signing as another seated key: not a key of that identity", [S, A2, A3, at(("a3",))], "at", "k2", "k3",
+     False, ("kid_not_of_iss", None)),
+    ("SV: the identity's key signing as a device of it: not a key of that identity", [S, A2, at(("a2",))], "at", "k1", "k2",
+     False, ("kid_not_of_iss", None)),
+    ("SV: a seated key signing as a stranger: not a key of that identity", [S, A2, at(("a2",))], "at", "k2", "zz", False,
+     ("kid_not_of_iss", None)),
+    ("SV: the seating not in the row's past: the key is its own party there, signing as itself it speaks for itself",
+     [S, A2, at(("S",))], "at", "k2", "k2", False, ("speaks_for", "k2")),
+    ("SV: and signing as its identity there is not a key of that identity", [S, A2, at(("S",))], "at", "k2", "k1", False,
+     ("kid_not_of_iss", None)),
+    ("SV: a key its roster evicted is its own party: signing as itself it speaks for itself", [S, A2, A3, E2, at(("e2",))],
+     "at", "k2", "k2", False, ("speaks_for", "k2")),
+    ("SV: and signing as the identity it was evicted from, it is not a key of it", [S, A2, A3, E2, at(("e2",))], "at", "k2",
+     "k1", False, ("kid_not_of_iss", None)),
+    ("SV: a key of two persons has no voice, signing as itself", [S, A2, T, T2, at(("a2", "b2"))], "at", "k2", "k2", False,
+     ("no_voice", None)),
+    ("SV: a key of two persons has no voice, signing as an identity", [S, A2, T, T2, at(("a2", "b2"))], "at", "k2", "k1",
+     False, ("no_voice", None)),
+    ("SV: a key that revoked itself has no voice", [S, REC, RV, at(("rv",))], "at", "k1", "k1", False, ("no_voice", None)),
+    ("SV: a voice's later room key signing under its own reference: no voice of anyone", VA + [at((HA,))], "at", "rk:a1",
+     "rk:a1", False, ("seated_key_signs_as_itself", None)),
+    ("SV: a voice's later room key signing as the voice speaks for it", VA + [at((HA,))], "at", "rk:a1", "rk:a0", False,
+     ("speaks_for", "rk:a0")),
+    ("SV: a voice's first room key signing as itself speaks for the voice", VA + [at((HA,))], "at", "rk:a0", "rk:a0", False,
+     ("speaks_for", "rk:a0")),
+    ("SV: an agent's key is its own party: signing as itself it speaks for itself", [AGK, at(("ragk",))], "at", "AG", "AG",
+     False, ("speaks_for", "AG")),
+    ("SV: an agent's key signing as an identity is not a key of it", [AGK, at(("ragk",))], "at", "AG", "k1", False,
+     ("kid_not_of_iss", None)),
+]
+SV_PLANTS = ("as_itself_speaks", "as_itself_own_party", "own_row_unread", "iss_unread")
+
+
+def sv_answer(rows, rid, kid, iss, own):
+    S_ = CK.concluded(CK.kept(list(ELW.opened(rows))), RULE)
+    anc = S_.anc[rid]
+    return ST.statement_voice([q for q in S_.Cs if q["id"] in anc or q["id"] == rid], kid, iss, own)
+
+
+def sv_problems():
+    out = []
+    for name, rows, rid, kid, iss, own, want in SV_CASES:
+        got = sv_answer(rows, rid, kid, iss, own)
+        if got != want: out.append("%s: got %r, expected %r" % (name, got, want))
+        for o in orders(rows)[:21]:
+            if sv_answer(o, rid, kid, iss, own) != got:
+                out.append("%s: order %s differs" % (name, [r["id"] for r in o]))
+                break
+    return out
+
+
+def sv_hit():
+    return [c[0] for c in SV_CASES if sv_answer(c[1], c[2], c[3], c[4], c[5]) != c[6]]
+
+
 PLANTS = ("person_evict_unread", "person_first", "person_any_kind", "person_end_unread", "concurrent_eviction_unread",
           "persons_unread", "base_by_key", "revoked_voice_kept", "agent_speaks", "lift_author_device", "genesis_unread",
           "fold_lift_by_key", "fold_author_by_key", "remover_counted_over", "opener_withdrawal_voter",
           "apart_by_key", "person_keys_by_offer", "nodes_by_offer", "nodes_two_owners_kept", "nodes_revocation_unread",
-          "evicted_genesis_speaks", "evicted_key_votes", "rival_roster_kept",
+          "evicted_genesis_speaks", "evicted_key_votes", "rival_roster_kept", "seated_key_founds",
           "rebinding_unread", "landed_eviction_unread", "landed_add_unread",
           "self_founding_family", "mutual_evictions_land", "rival_line_unread", "line_order_unread",
           "claimed_cosigner_counted", "seat_voice_counted", "line_key_end_unread", "agent_by_seat_only", "person_key_lane_unread",
           "end_in_past_only", "softened_revocation_grants", "trusted_through_ignored", "counts_take_author_end",
-          "registered_by_past", "voice_founder_unread", "voice_key_reseats", "agent_voice_adds", "agent_voice_counted", "agent_founds_alone", "room_key_no_person") + ANSWER_PLANTS + RCV_PLANTS + LIVE_OWNER_PLANTS
+          "registered_by_past", "voice_founder_unread", "voice_key_reseats", "agent_voice_adds", "agent_voice_counted", "agent_founds_alone", "room_key_no_person") + SV_PLANTS + ANSWER_PLANTS + RCV_PLANTS + LIVE_OWNER_PLANTS
 KE_PLANTS = ("person_key_lane_unread",)   # planted in key_end: a key's one set of ends
 
 
@@ -1447,7 +1526,7 @@ def main():
         got = line_concludes(rows, rd, rid, kv)
         if got != want:
             problems.append("%s: got %r, expected %r" % (name, got, want))
-    problems += rcv_problems() + answer_problems()
+    problems += rcv_problems() + answer_problems() + sv_problems()
     caught = 0
     for plant in PLANTS:
         (KE.MUT if plant in KE_PLANTS else AU.MUT if plant in RCV_PLANTS else ST.MUT).add(plant)
@@ -1466,7 +1545,7 @@ def main():
                   [c[0] for c in LANDED_CASES if c[2](landed_state(c[1])) != c[3]] + \
                   [c[0] for c in LINE_CASES if line_concludes(c[1], c[2], c[3]) != c[4]] + \
                   [c[0] for c in KV_LINE_CASES if line_concludes(c[1], c[2], c[3], c[5]) != c[4]] + \
-                  [c[0] for c in RCV_CASES if rcv_case(c) != c[4]] + rcv_problems() + answer_problems()
+                  [c[0] for c in RCV_CASES if rcv_case(c) != c[4]] + rcv_problems() + answer_problems() + sv_hit()
         finally:
             ST.MUT.discard(plant)
             KE.MUT.discard(plant)
@@ -1482,7 +1561,7 @@ def main():
           "%d of an owner's nodes, %d of a node's reception, %d of a self roster's answers), %d arrival orders, "
           "%d of %d planted breaks caught"
           % ("ok" if not problems else "%d problems" % len(problems),
-             len(CASES) + len(AUTHOR_CASES) + len(COUNT_CASES) + len(WINDOW_CASES) + len(BALLOT_CASES) + len(R74_CASES) + len(R78K_CASES)
+             len(CASES) + len(SV_CASES) + len(AUTHOR_CASES) + len(COUNT_CASES) + len(WINDOW_CASES) + len(BALLOT_CASES) + len(R74_CASES) + len(R78K_CASES)
              + len(LATENT_CASES) + len(PERSON_KEYS_CASES) + len(NODES_CASES) + len(RCV_CASES) + len(ANSWER_CASES) + len(ANSWER_KEYS_CASES), len(CASES),
              len(COUNT_CASES), len(WINDOW_CASES), len(BALLOT_CASES), len(R74_CASES), len(R78K_CASES), len(LATENT_CASES),
              len(PERSON_KEYS_CASES), len(NODES_CASES), len(RCV_CASES), len(ANSWER_CASES) + len(ANSWER_KEYS_CASES), n, caught, len(PLANTS)))

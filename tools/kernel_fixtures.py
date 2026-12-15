@@ -910,6 +910,11 @@ def key_person_cases():
     for name, rows, rid, k, person in KP.REVOKER_CASES:
         refs = {}
         revoker.append({"name": name, "rows": with_refs(rows, refs), "refs": refs, "row": rid, "key": k, "person": person})
+    statements = []
+    for name, rows, rid, kid, iss, own, want in KP.SV_CASES:      # SV: what a statement speaks for (seat.statement_voice)
+        refs = {}
+        statements.append({"name": name, "rows": with_refs(rows, refs), "refs": refs, "row": rid, "kid": kid, "iss": iss,
+                           "own_row": own, "tag": want[0], "party": want[1]})
     counts = []
     for name, rows, rid, concludes in KP.COUNT_CASES:
         refs = {}
@@ -970,7 +975,7 @@ def key_person_cases():
         kv_line.append({"name": name, "rows": with_refs(rows, refs), "refs": refs, "reader": rd, "row": rid,
                         "concludes": want,
                         "uncounted": None if kv is None else [list(x) for x in KP._KV_UNCOUNTED]})
-    return {"law": law, "cases": out, "author": author, "revoker": revoker, "counts": counts, "windows": windows, "window_cases": wcases,
+    return {"law": law, "cases": out, "author": author, "revoker": revoker, "counts": counts, "statements": statements, "windows": windows, "window_cases": wcases,
             "line_key_view": kv_line,
             "person_keys": pkeys, "answers": answers, "nodes_of": nodes, "receives": receives,
             "receives_cases": rcases}

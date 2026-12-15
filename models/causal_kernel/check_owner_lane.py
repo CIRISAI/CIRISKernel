@@ -146,6 +146,7 @@ RGX13 = reg13("rgx", "o1")                                   # X's own user regi
 RGK13 = reg13("rgk", "o1b", ("perb",))                       # the later key's own user record, after it is seated under X
 RGL13 = reg13("rgl", "o1b")                                  # the later key's user record, its past holding no seating
 PERK13 = ST.offer("perk", "o1b", ("o1b",), "self", "@", "self", identity=("user",))   # its own user record as a self roster founding
+PERKS13 = ST.offer("perks", "o1b", ("o1b",), "self", "@", "self", ("perb",), identity=("user",))   # the same, the seating in its past
 OB += [
     ("O13: the statement is the author and its own party in the binding's past: the owner is the author",
      [reg13("rg", "o1"), authored("nb1", "n1", "o1", "o1", ("rg",))], "n1", None, {"owner": "o1", "bindings": ["nb1"]}),
@@ -153,8 +154,11 @@ OB += [
      [PER, PERB, RGX13, authored("nbx", "n1", "o1b", "o1", ("perb",))], "n1", None, {"owner": "o1", "bindings": ["nbx"]}),
     ("O13: the statement is a later key of person X, its author, seating in the binding's past: the party is X, not the author",
      [PER, PERB, RGX13, RGK13, authored("nbk", "n2", "o1b", "o1b", ("perb", "rgk"))], "n2", None, None),
-    ("O13: the same where that key's own user record is a self roster founding: it speaks for no one, no owner",
+    ("O13: the same where that key's own user record is a self roster founding whose own past holds no seating: it founds, "
+     "the key is then of two persons and speaks for no one, no owner",
      [PER, PERB, RGX13, PERK13, authored("nbk", "n2", "o1b", "o1b", ("perb", "perk"))], "n2", None, None),
+    ("O13: the same founding with the seating in its own past: it founds nothing, the key speaks for X, no owner",
+     [PER, PERB, RGX13, PERKS13, authored("nbk", "n2", "o1b", "o1b", ("perb", "perks"))], "n2", None, None),
     ("O13: the same key as its author, the seating not read at the binding's own past: its own party, the owner is the key",
      [PER, PERB, RGL13, authored("nbl", "n2", "o1b", "o1b", ("rgl",))], "n2", None, {"owner": "o1b", "bindings": ["nbl"]}),
     ("O13: one node bound by X and by X's later key as itself: the owner is X, the one binding",
