@@ -1,5 +1,25 @@
 # Changelog — ciris-kernel
 
+## [0.7.3]
+
+Text: CIRISConstitution rc24 at `4d8e7e11` (CC 2.6.1.7, step 8, "A statement's key MUST be a key of its `iss`", and "What seats a key is read in the row's past, and what ends it from the rows held"; CC 5.1). Tables still at `v1.0-rc24-pre2`.
+
+- A key that is in no roster and whose concluded rotation chain reaches a key a person's self roster seats is a key of
+  that person: the statement it signs as that person speaks for the person. A link stands where its predecessor's
+  statement stands; a link through a rotation with a rival hands on nothing, a rotation the self roster voided hands on
+  nothing, and a cycle hands on nothing: the statement is `KidNotOfIss` until a rotation names both.
+- New: `seat::statement_voice_with_rotation_at`, with the arguments of `seat::statement_voice_at` and the added bound
+  `R: key_end::KeyEndRow`. It answers as `statement_voice_at` does, except that a `KidNotOfIss` for a key of no roster is
+  `SpeaksFor(iss)` where `key_end::first_key` of that key, read over the row's own past with the self roster's concluded
+  acts, is a key the person's roster seats. `statement_voice_at` and `Persons::statement_voice` are unchanged (they read
+  no key records).
+- `seat::statement_voice_at` reads one negative from the reader's holdings: where a key signs under its own reference (not
+  on one of the two own rows) and the reader holds a seating that binds the key to another identity, with no concluded
+  eviction of the key from that roster in the row's past, the answer is `SeatedKeySignsAsItself`, whether or not the seating
+  is in the row's past. The positive (`SpeaksFor`) still reads the row's own past. A key evicted in the row's past reads as a
+  bare key. `Persons::statement_voice` is unchanged, and no count reads either.
+- Text: CIRISConstitution rc24 at `4d8e7e11`, CC 2.6.1.7 "What seats a key is read in the row's past, and what ends it from the rows held": (i) the chain is read in the statement row's own causal past, and a concluded void, a rival rotation, or the predecessor's own revocation that the reader holds cuts it; a statement as the identity stands against a concluded eviction only where the eviction has its row in its past; (ii) a void (a concluded eviction by the identity's key roster that names the rotated-into key and cites the rotation) hands on nothing, whenever the statement was signed, as in `successor`.
+
 ## [0.7.2]
 
 Text: CC 5.3.2 "An inline file publishes no head", CC 3.1.3.4, CC 3.1.2.1 "The file-tree manifest".

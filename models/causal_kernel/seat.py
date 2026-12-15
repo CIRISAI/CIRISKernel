@@ -4787,6 +4787,97 @@ def statement_voice(P, kid, iss, own_row=False):
     return ("seated_key_signs_as_itself", None)
 
 
+def statement_voice_at(S, rid, kid, iss, own_row=False):
+    """statement_voice over the row's own causal past in S, with the rotation way (CC 2.6.1.7, step 8: "A statement's
+    key MUST be a key of its `iss`"; "the reader holds a record of that key whose own `iss` is the statement's, and that
+    record reaches the genesis key's record through rotation records"; "A link stands where its predecessor's statement
+    stands"; "A link through a rotation with a rival hands on nothing, and the statement is `kid_not_of_iss` until a
+    rotation names both"). S: every row the reader holds; rid: the statement row. Where the plain answer is
+    `kid_not_of_iss` and `kid` is a key of no roster (its voice is itself):
+      positive: the first key `fk` of its concluded rotation chain (key_end.first_key, read over the row's own past, the
+        self roster's concluded acts voiding a rotation) speaks for `iss`: the rotation records of the chain are in the
+        row's own past;
+      negative: the chain is cut, the answer `kid_not_of_iss`, where the rows the reader holds show, for a link p to q:
+        (a) a concluded void of it by the self roster (a void has no "after"), (b) a rival rotation of p (first_key over the holdings shows
+        another first key or none), (c) p's own revocation with a bound not after the link's instant. 
+    Rule 2 (an eviction is forward-only): a statement `kid` signed as `iss` with its seating in the row's past is
+    `kid_not_of_iss` where the reader holds a concluded eviction of `kid` from `iss`'s self roster that does not have the row
+    in its own past, unless a later occurrence (a counted addition of `kid` with the eviction in its past) is in the row's
+    past (eviction_cuts; MUTATION eviction_cut_unread). The second negative: where `kid` signs under its own reference (`iss` is `kid`, the row not one of the two own rows) and
+    the reader holds a seating that binds `kid` to another identity and is live at the row (no concluded eviction of `kid`
+    from that roster is in the row's past), the answer is `seated_key_signs_as_itself`, though the seating is not in the
+    row's past; a key evicted in the row's past reads as a bare key (G33). MUTATION seated_key_negative_past_only.
+    A fork, a voided rotation or a cycle shows no first key. MUTATIONS statement_voice_rotation_unread (the rotation
+    way is not read), statement_voice_rotation_any_chain (a chain is taken even where first_key shows none: the first
+    predecessor each step), statement_voice_rotation_past_only (the holdings beyond the row's past are not read), eviction_cut_unread."""
+    anc = S.anc[rid]
+    P = [q for q in S.Cs if q["id"] in anc or q["id"] == rid]
+    got = statement_voice(P, kid, iss, own_row)
+    if got == ("speaks_for", kid) and iss == kid and not own_row and "seated_key_negative_past_only" not in MUT:
+        # NEGATIVE, read from the holdings: a seating the reader holds that binds kid to another identity, live at the row
+        # (no concluded eviction of kid from that roster is in the row's past), makes the statement kid signed under its own
+        # reference no voice of anyone, whether or not the seating is in the row's own past
+        drop = {e["id"] for e in key_evictions(S, kid) if e["id"] not in anc and e["id"] != rid}
+        v = rep_of([q for q in S.Cs if q["id"] not in drop], kid)
+        if v is not None and v != kid: return ("seated_key_signs_as_itself", None)
+    if got == ("speaks_for", iss) and iss != kid and "eviction_cut_unread" not in MUT and eviction_cuts(S, rid, kid, iss):
+        return ("kid_not_of_iss", None)
+    if got[0] != "kid_not_of_iss" or "statement_voice_rotation_unread" in MUT or rep_of(P, kid) != kid:
+        return got
+    import key_end as _KE
+    SP = CK.State(P, {q["id"]: True for q in P})
+    if "statement_voice_rotation_any_chain" in MUT:
+        fk, seen = kid, set()
+        while fk not in seen:
+            seen.add(fk)
+            into = sorted(q["succ_of"] for q in P if q["kind"] == "rec" and q["key"] == fk and q.get("succ_of") is not None)
+            if not into: break
+            fk = into[0]
+    else:
+        fk = _KE.first_key(SP, kid, None, self_roster_ends(SP))
+    if fk is None or fk == kid: return got
+    if statement_voice(P, fk, iss, own_row) != ("speaks_for", iss): return got
+    if not MUT & {"statement_voice_rotation_past_only", "statement_voice_rotation_any_chain"} \
+            and rotation_chain_cut(S, rid, kid, fk, P):
+        return got
+    return ("speaks_for", iss)
+
+
+def rotation_chain_cut(S, rid, kid, fk, P):
+    """The rows the reader holds (S) cut the rotation chain fk .. kid that the statement row's past (P) shows: a link's
+    rotation voided by a concluded void of the self roster (a void has no "after": it cuts every row, whenever the reader
+    holds it), a rival rotation of a link's old key, or the old key's own revocation with a bound not after the link's
+    instant."""
+    import key_end as _KE
+    steps, k = [], kid                                           # (old key, new key, the rotation row), kid back to fk
+    while k != fk:
+        r = next((q for q in P if q["kind"] == "rec" and q["key"] == k and q.get("succ_of") is not None), None)
+        if r is None: return True
+        steps.append((r["succ_of"], k, r))
+        k = r["succ_of"]
+    if _KE.first_key(S, kid, None, self_roster_ends(S)) != fk: return True
+    for p, q, r in steps:
+        b = _KE.rev_bound(S, p)
+        if r.get("at_old") is not None and b != _KE.INF and r["at_old"] >= b: return True
+    return False
+
+
+def eviction_cuts(S, rid, kid, iss):
+    """Rule 2 (an eviction is forward-only), for a statement kid signed as the identity `iss` with its seating in the row's
+    past: the reader holds a concluded eviction of kid from the self roster of `iss`, and the row is not in the eviction's
+    own past, and no later occurrence binds kid again within the row's past (a counted addition of kid to that roster
+    that has the eviction in its past). Then the statement stands as `iss` nowhere: it is `kid_not_of_iss`."""
+    anc = S.anc[rid]
+    for e in key_evictions(S, kid):
+        g = S.by.get(e.get("obj"))
+        if g is None or person_key(S.Cs, g["id"]) != iss: continue
+        if rid in S.anc[e["id"]]: continue
+        if any(q["kind"] == "offer" and q.get("obj") == g["id"] and kid in q["to"] and q["id"] in anc and e["id"] in S.anc[q["id"]]
+               for q in S.Cs): continue
+        return True
+    return False
+
+
 def rep_of(P, k, member=False):
     """The one voice and one member key k counts as in a count read over P (ruled on CIRISConstitution#224: "one
     voice however many live keys sign", one member however many keys are seated): the key its person is named by

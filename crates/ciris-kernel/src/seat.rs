@@ -6071,6 +6071,11 @@ impl<K> StatementVoice<K> {
 /// What the statement of key `kid` signed as `iss` on row `at` of `c` speaks for, read over the row's own past, the
 /// row included ([`Persons::statement_voice`]); `own_row` is the caller's word that the row is one of the two a seated
 /// key may sign under its own reference. `None` where `at` did not conclude. The reference is `seat.statement_voice`.
+/// A statement a key signs under its own reference (`iss` is `kid`, not one of the two rows) is `SeatedKeySignsAsItself` where the
+/// reader holds (`c`) a seating that binds `kid` to another identity and no concluded eviction of `kid` from that roster is in
+/// the row's past, whether or not the seating is in the row's past; a key evicted in the row's past reads as a bare key.
+/// A statement signed as `iss` with the seating in the row's past is `KidNotOfIss` where the reader holds a concluded eviction of `kid`
+/// from `iss`'s self roster that has not the row in its past, unless a later occurrence is in the row's past (`eviction_cuts`).
 pub fn statement_voice_at<R: SeatRow, S: CutSpec<R>>(
     c: &Concluded<'_, R>,
     at: usize,
@@ -6084,7 +6089,132 @@ pub fn statement_voice_at<R: SeatRow, S: CutSpec<R>>(
         return None;
     }
     let rows: Vec<&R> = c.cs().iter().copied().filter(|&q| q == at || c.g.in_past(q, at)).map(|q| c.g.row(q)).collect();
-    Some(Persons::over(&rows, law, spec, None, kv_of::<R, _>(spec)).statement_voice(kid, iss, own_row))
+    let got = Persons::over(&rows, law, spec, None, kv_of::<R, _>(spec)).statement_voice(kid, iss, own_row);
+    if got == StatementVoice::SpeaksFor(iss.clone()) && iss != kid && eviction_cuts(c, law, spec, at, kid, iss) {
+        return Some(StatementVoice::KidNotOfIss);
+    }
+    if got == StatementVoice::SpeaksFor(kid.clone()) && iss == kid && !own_row {
+        // a NEGATIVE, read from the holdings (`c`): a seating the reader holds that binds `kid` to another identity and is
+        // live at the row (no concluded eviction of `kid` from that roster is in the row's past) makes the statement `kid`
+        // signed under its own reference no voice of anyone, whether or not the seating is in the row's own past
+        let dropped: Vec<usize> =
+            key_evictions(c, law, spec, kid).into_iter().filter(|&e| e != at && !c.g.in_past(e, at)).collect();
+        let held: Vec<&R> = c.cs().iter().copied().filter(|q| !dropped.contains(q)).map(|q| c.g.row(q)).collect();
+        if Persons::over(&held, law, spec, None, kv_of::<R, _>(spec)).voice(kid).is_some_and(|v| &v != kid) {
+            return Some(StatementVoice::SeatedKeySignsAsItself);
+        }
+    }
+    Some(got)
+}
+
+/// Rule 2, an eviction is forward-only: for a statement `kid` signed as `iss` with its seating in the row's past, the reader
+/// holds (`c`) a concluded eviction of `kid` from the self roster of `iss`, the row is not in the eviction's own past, and no
+/// later occurrence binds `kid` again within the row's past (a counted addition of `kid` to that roster that has the eviction
+/// in its past). The reference is `seat.eviction_cuts`.
+fn eviction_cuts<R: SeatRow, S: CutSpec<R>>(
+    c: &Concluded<'_, R>,
+    law: &SeatLaw,
+    spec: &S,
+    at: usize,
+    kid: &R::Key,
+    iss: &R::Key,
+) -> bool {
+    key_evictions(c, law, spec, kid).into_iter().any(|e| {
+        let Some(Obj::Row(g)) = c.g.row(e).obj() else { return false };
+        let Some(gi) = c.g.idx(&g) else { return false };
+        if c.g.row(gi).signer() != iss || c.g.in_past(at, e) {
+            return false;
+        }
+        !c.cs().iter().any(|&q| {
+            let qr = c.g.row(q);
+            qr.seat_kind() == SeatKind::Offer
+                && qr.to().contains(kid)
+                && qr.obj().is_some_and(|o| matches!(o, Obj::Row(h) if c.g.idx(&h) == Some(gi)))
+                && c.g.in_past(q, at)
+                && c.g.in_past(e, q)
+        })
+    })
+}
+
+/// [`statement_voice_at`] with the rotation way (CC 2.6.1.7, step 8: "A statement's key MUST be a key of its `iss`"; the
+/// reader "holds a record of that key whose own `iss` is the statement's, and that record reaches the genesis key's record
+/// through rotation records"; "A link stands where its predecessor's statement stands"; "A link through a rotation with a
+/// rival hands on nothing, and the statement is `kid_not_of_iss` until a rotation names both"). Where [`statement_voice_at`]
+/// answers [`StatementVoice::KidNotOfIss`] and `kid` is a key of no roster (its voice is itself), the first key of its
+/// concluded rotation chain ([`crate::key_end::first_key`], read over the same past, the self roster's concluded acts
+/// ([`self_roster_ends`]) voiding a rotation) speaks for `iss`: then `kid` does, as [`StatementVoice::SpeaksFor`]. A fork,
+/// a voided rotation or a cycle shows no first key, and the answer stays `KidNotOfIss`. Every other answer is
+/// [`statement_voice_at`]'s. It needs the rows to be [`crate::key_end::KeyEndRow`]s, which [`statement_voice_at`] does not.
+/// Text: CIRISConstitution rc24 `4d8e7e11`, CC 2.6.1.7 (i) the chain is read in the statement row's own causal past, and a concluded void, a rival rotation, or
+/// the predecessor's own revocation that the reader holds (`c`) cuts it; a statement as the identity stands against a concluded eviction
+/// only where the eviction has its row in its past; (ii) a void (a concluded eviction by the
+/// identity's key roster naming the rotated-into key and citing the rotation) hands on nothing, as in [`crate::key_end::successor`].
+/// The reference is `seat.statement_voice_at`.
+pub fn statement_voice_with_rotation_at<R: SeatRow + crate::key_end::KeyEndRow, S: CutSpec<R>>(
+    c: &Concluded<'_, R>,
+    at: usize,
+    law: &SeatLaw,
+    spec: &S,
+    kid: &R::Key,
+    iss: &R::Key,
+    own_row: bool,
+) -> Option<StatementVoice<R::Key>> {
+    let got = statement_voice_at(c, at, law, spec, kid, iss, own_row)?;
+    if got != StatementVoice::KidNotOfIss {
+        return Some(got);
+    }
+    let rows: Vec<&R> = c.cs().iter().copied().filter(|&q| q == at || c.g.in_past(q, at)).map(|q| c.g.row(q)).collect();
+    let persons = Persons::over(&rows, law, spec, None, kv_of::<R, _>(spec));
+    if persons.voice(kid).as_ref() != Some(kid) {
+        return Some(got);
+    }
+    let past = concluded_over(rows.iter().copied());
+    let roster = self_roster_ends(&past, law, spec);
+    let Some(fk) = crate::key_end::first_key(&past, kid, None, &roster) else { return Some(got) };
+    if &fk == kid {
+        return Some(got);
+    }
+    match persons.statement_voice(&fk, iss, own_row) {
+        StatementVoice::SpeaksFor(p) if !rotation_chain_cut(c, law, spec, kid, &fk, &rows) => {
+            Some(StatementVoice::SpeaksFor(p))
+        }
+        _ => Some(got),
+    }
+}
+
+/// Whether the rows the reader holds (`c`) cut the rotation chain `fk` .. `kid` that the statement row's past (`rows`)
+/// shows: a link's rotation voided by a concluded void of the self roster (a void has no "after"), a rival rotation of a link's old key (the first key over `c` is not `fk`), or the old key's
+/// own revocation with a bound not after the link's instant. The reference is `seat.rotation_chain_cut`.
+fn rotation_chain_cut<R: SeatRow + crate::key_end::KeyEndRow, S: CutSpec<R>>(
+    c: &Concluded<'_, R>,
+    law: &SeatLaw,
+    spec: &S,
+    kid: &R::Key,
+    fk: &R::Key,
+    rows: &[&R],
+) -> bool {
+    let mut steps: Vec<(R::Key, R::Key, &R)> = Vec::new(); // (old key, new key, the rotation row), kid back to fk
+    let mut k = kid.clone();
+    while &k != fk {
+        let Some(r) = rows.iter().copied().find(|r| r.record().is_some_and(|x| x.key == &k && x.succ_of.is_some()))
+        else {
+            return true;
+        };
+        let p = r.record().and_then(|x| x.succ_of.cloned()).expect("a rotation");
+        steps.push((p.clone(), k.clone(), r));
+        k = p;
+    }
+    let cutting: BTreeSet<R::Id> = self_roster_ends(c, law, spec); // a void has no "after": every concluded void cuts
+    if crate::key_end::first_key(c, kid, None, &cutting).as_ref() != Some(fk) {
+        return true;
+    }
+    steps.iter().any(|(p, _, r)| {
+        let Some(ao) = r.record().and_then(|x| x.at_old) else { return false };
+        c.cs().iter().any(|&i| {
+            let w = c.g.row(i);
+            w.signer() == p && w.revocation().is_some_and(|(rk, a)| rk == p && a.is_none_or(|a| ao >= a))
+        })
+    })
 }
 
 /// The person key `k` is at row `at` of `c`, as a function of rows (ruled on CIRISConstitution#224), with no

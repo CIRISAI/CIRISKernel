@@ -38,6 +38,9 @@ Part 2. Planted breaks (seat.MUT), each of which must change a case's answer:
     evicted_key_votes     the key a self roster evicts is a voice of its own eviction (the one-key residual evicts)
     rival_roster_kept     a second self roster of one identity is kept (r96 G1: re-founding, a device by founding)
     as_itself_speaks / as_itself_own_party / own_row_unread / iss_unread  statement_voice's four plants (SV)
+    statement_voice_rotation_unread / statement_voice_rotation_any_chain / statement_voice_rotation_past_only  the rotation way (a chain from a seated key) unread / a chain taken where first_key shows none / the holdings beyond the row's past unread
+    eviction_cut_unread  a statement as the identity stands against a held eviction that does not have its row in its past
+    seated_key_negative_past_only  a seating the reader holds that is not in the row's past does not make a key's own-reference statement no voice
     seated_key_founds     a key seated in another identity's self roster authors its own `user` record as a genesis record
     rebinding_unread      Seats.owner reads no re-binding: a re-bound node has two owners, none (consent-set's plant)
     landed_eviction_unread  a self roster's landed lone-path eviction ends nothing (the window an outcome only)
@@ -1351,8 +1354,16 @@ SV_CASES = [
      False, ("kid_not_of_iss", None)),
     ("SV: a seated key signing as a stranger: not a key of that identity", [S, A2, at(("a2",))], "at", "k2", "zz", False,
      ("kid_not_of_iss", None)),
-    ("SV: the seating not in the row's past: the key is its own party there, signing as itself it speaks for itself",
-     [S, A2, at(("S",))], "at", "k2", "k2", False, ("speaks_for", "k2")),
+    ("SV: the seating held but not in the row's past: signing as itself the key is no voice of anyone",
+     [S, A2, at(("S",))], "at", "k2", "k2", False, ("seated_key_signs_as_itself", None)),
+    ("SV: the reader does not yet hold the seating: signing as itself the key speaks for itself", [S, at(("S",))], "at", "k2",
+     "k2", False, ("speaks_for", "k2")),
+    ("SV: a key never seated signs as itself: speaks for itself", [S, A2, at(("S",))], "at", "ag", "ag", False,
+     ("speaks_for", "ag")),
+    ("SV: the eviction held but not in the row's past: the seating is live at the row, no voice of anyone",
+     [S, A2, A3, E2, at(("a3",))], "at", "k2", "k2", False, ("seated_key_signs_as_itself", None)),
+    ("SV: the seating held, not in the row's past, on one of the two rows: read in its role, unchanged",
+     [S, A2, at(("S",))], "at", "k2", "k2", True, ("speaks_for", "k2")),
     ("SV: and signing as its identity there is not a key of that identity", [S, A2, at(("S",))], "at", "k2", "k1", False,
      ("kid_not_of_iss", None)),
     ("SV: a key its roster evicted is its own party: signing as itself it speaks for itself", [S, A2, A3, E2, at(("e2",))],
@@ -1375,13 +1386,76 @@ SV_CASES = [
     ("SV: an agent's key signing as an identity is not a key of it", [AGK, at(("ragk",))], "at", "AG", "k1", False,
      ("kid_not_of_iss", None)),
 ]
-SV_PLANTS = ("as_itself_speaks", "as_itself_own_party", "own_row_unread", "iss_unread")
+def _rot(i, new, old, names):
+    """A concluded rotation of key `old` to `new` (key_end's record shape), naming `names`."""
+    return CK.row(i, "rec", new, tuple(names), key=new, vf=2, vu=10, typ="node", succ_of=old, at_old=2,
+                  sigs=frozenset({new, old}), room=False)
+
+
+def _krec(i, key):
+    return CK.row(i, "rec", key, (), key=key, vf=0, vu=10, typ="node", succ_of=None, at_old=None, sigs=frozenset({key}),
+                  room=False)
+
+
+R2K = _krec("r2k", "k2")                                                      # k2's key record (k2 seated in S by a2)
+RQ4 = _rot("q4", "k4", "k2", ("r2k",))                                       # k2 rotated to k4
+RQ5 = _rot("q5", "k5", "k4", ("q4",))                                        # k4 rotated to k5
+RQ6 = _rot("q6", "k6", "k2", ("r2k",))                                       # a rival rotation of k2, to k6
+R3K = _krec("r3k", "k3")                                                      # k3's key record (k3 seated in S by a3)
+RQ8 = _rot("q8", "k8", "k3", ("r3k",))                                       # k3 rotated to k8
+EV8 = dict(evict("ev8", "S", "k8", ("k1", "k2"), ("a3",)), names=("a3", "q8"))   # two of three keys void the rotation to k8
+RT = [S, A2, R2K]
+RB2 = add("rb2", "S", "k2", ("k1", "k3"), ("e2",))                              # k2 bound again after its eviction e2
+T3 = add("b3", "T", "t9", ("t1",), ("T",))                                   # t9 seated in another person's roster
+SV_CASES += [
+    ("SV: a key rotated from a seated key signs as the person: it speaks for the person", RT + [RQ4, at(("a2", "q4"))],
+     "at", "k4", "k1", False, ("speaks_for", "k1")),
+    ("SV: the rotation not in the row's past: not a key of the person", RT + [RQ4, at(("a2",))], "at", "k4", "k1", False,
+     ("kid_not_of_iss", None)),
+    ("SV: two rotations out of the seated key (a rival): not a key of the person", RT + [RQ4, RQ6, at(("a2", "q4", "q6"))],
+     "at", "k4", "k1", False, ("kid_not_of_iss", None)),
+    ("SV: the rotation voided by the person's roster: not a key of the person", [S, A2, A3, R3K, RQ8, EV8, at(("a3", "q8", "ev8"))],
+     "at", "k8", "k1", False, ("kid_not_of_iss", None)),
+    ("SV: the same rotation, not voided: a key of the person", [S, A2, A3, R3K, RQ8, at(("a3", "q8"))], "at", "k8", "k1", False,
+     ("speaks_for", "k1")),
+    ("SV: a void the reader holds, not in the row's past: the chain is cut", [S, A2, A3, R3K, RQ8, EV8, at(("a3", "q8"))], "at",
+     "k8", "k1", False, ("kid_not_of_iss", None)),
+    ("SV: a rival rotation the reader holds, not in the row's past: the chain is cut", RT + [RQ4, RQ6, at(("a2", "q4"))], "at",
+     "k4", "k1", False, ("kid_not_of_iss", None)),
+    ("SV: the old key's own revocation the reader holds, its bound before the link: the chain is cut",
+     RT + [RQ4, KE.revoke("rvk2", "k2", 1, names=("r2k",)), at(("a2", "q4"))], "at", "k4", "k1", False,
+     ("kid_not_of_iss", None)),
+    ("SV: the same revocation with a bound after the link: the chain stands",
+     RT + [RQ4, KE.revoke("rvk2", "k2", 5, names=("r2k",)), at(("a2", "q4"))], "at", "k4", "k1", False, ("speaks_for", "k1")),
+    ("SV: a void the reader holds, a live row having the row in its past: a void has no after, the chain is cut",
+     [S, A2, A3, R3K, RQ8, EV8, at(("a3", "q8")), R("w", "note", "k1", ("at",))], "at", "k8", "k1", False,
+     ("kid_not_of_iss", None)),
+    ("SV: a void that has the row in its own past: the chain is cut",
+     [S, A2, A3, R3K, RQ8, at(("a3", "q8")), nm(EV8, "at")], "at", "k8", "k1", False, ("kid_not_of_iss", None)),
+    ("SV: seating in the row's past, the eviction held and the row not in its past: not a key of the person",
+     [S, A2, A3, E2, at(("a3",))], "at", "k2", "k1", False, ("kid_not_of_iss", None)),
+    ("SV: the same with the row in the eviction's past: the key speaks for the person", [S, A2, A3, at(("a3",)), nm(E2, "at")],
+     "at", "k2", "k1", False, ("speaks_for", "k1")),
+    ("SV: a re-binding occurrence after the eviction in the row's past: the key speaks for the person again",
+     [S, A2, A3, E2, RB2, at(("rb2",))], "at", "k2", "k1", False, ("speaks_for", "k1")),
+    ("SV: the same without the re-binding in the row's past: not a key of the person", [S, A2, A3, E2, RB2, at(("a3",))], "at",
+     "k2", "k1", False, ("kid_not_of_iss", None)),
+    ("SV: the rotated-to key signing as its own reference speaks for itself", RT + [RQ4, at(("a2", "q4"))], "at", "k4", "k4",
+     False, ("speaks_for", "k4")),
+    ("SV: a chain of two rotations from a seated key signs as the person: it speaks for the person",
+     RT + [RQ4, RQ5, at(("a2", "q5"))], "at", "k5", "k1", False, ("speaks_for", "k1")),
+    ("SV: a rotation from a key of another person signs as this one: not a key of it",
+     [S, A2, T, T3, _krec("r2t", "t9"), _rot("qt", "k7", "t9", ("r2t",)), at(("a2", "qt", "b3"))], "at", "k7", "k1", False,
+     ("kid_not_of_iss", None)),
+]
+SV_PLANTS = ("as_itself_speaks", "as_itself_own_party", "own_row_unread", "iss_unread", "statement_voice_rotation_unread",
+             "statement_voice_rotation_any_chain", "statement_voice_rotation_past_only", "seated_key_negative_past_only", "eviction_cut_unread")
 
 
 def sv_answer(rows, rid, kid, iss, own):
     S_ = CK.concluded(CK.kept(list(ELW.opened(rows))), RULE)
     anc = S_.anc[rid]
-    return ST.statement_voice([q for q in S_.Cs if q["id"] in anc or q["id"] == rid], kid, iss, own)
+    return ST.statement_voice_at(S_, rid, kid, iss, own)
 
 
 def sv_problems():

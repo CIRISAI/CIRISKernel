@@ -1061,6 +1061,25 @@ plant "key_end: a held rotation that does not stand is ignored, the key is its o
             return None;' 'if !stands {
             return Some(k);'
 plant "key_end: the bytes of a counted row of an ended key kept (no stub reading)" src/key_end.rs '|| (stubs && r.statement().is_some() && counts(c, i))' '|| (r.statement().is_some() && counts(c, i))'
+plant "seat: a statement's rotation way unread (statement_voice_rotation_unread)" src/seat.rs 'let Some(fk) = crate::key_end::first_key(&past, kid, None, &roster) else { return Some(got) };' 'let Some(fk) = None::<R::Key> else { return Some(got) };'
+plant "seat: a statement's rotation chain taken where first_key shows none (statement_voice_rotation_any_chain)" src/seat.rs '    let Some(fk) = crate::key_end::first_key(&past, kid, None, &roster) else { return Some(got) };
+    if &fk == kid {
+        return Some(got);
+    }
+    match persons.statement_voice(&fk, iss, own_row) {
+        StatementVoice::SpeaksFor(p) if !rotation_chain_cut(c, law, spec, kid, &fk, &rows) => {' '    let Some(fk) = crate::key_end::first_key(&past, kid, None, &roster).or_else(|| {
+        rows.iter().find_map(|q| crate::key_end::KeyEndRow::record(*q).filter(|x| x.key == kid).and_then(|x| x.succ_of.cloned()))
+    }) else {
+        return Some(got);
+    };
+    if &fk == kid {
+        return Some(got);
+    }
+    match persons.statement_voice(&fk, iss, own_row) {
+        StatementVoice::SpeaksFor(p) if !(false && rotation_chain_cut(c, law, spec, kid, &fk, &rows)) => {'
+plant "seat: a statement's rotation chain read in the row's past only (statement_voice_rotation_past_only)" src/seat.rs 'StatementVoice::SpeaksFor(p) if !rotation_chain_cut(c, law, spec, kid, &fk, &rows) => {' 'StatementVoice::SpeaksFor(p) if !(false && rotation_chain_cut(c, law, spec, kid, &fk, &rows)) => {'
+plant "seat: a key's own-reference statement reads the seating in the row's past only (seated_key_negative_past_only)" src/seat.rs 'if got == StatementVoice::SpeaksFor(kid.clone()) && iss == kid && !own_row {' 'if got == StatementVoice::SpeaksFor(kid.clone()) && iss == kid && !own_row && false {'
+plant "seat: a statement as the identity ignores a held eviction that has not its row in its past (eviction_cut_unread)" src/seat.rs 'if got == StatementVoice::SpeaksFor(iss.clone()) && iss != kid && eviction_cuts(c, law, spec, at, kid, iss) {' 'if got == StatementVoice::SpeaksFor(iss.clone()) && iss != kid && false && eviction_cuts(c, law, spec, at, kid, iss) {'
 plant "seat: the key view not read at the voices step (key_view_unread)" src/seat.rs 'let Some(kv) = spec.key_view() else { return voices(r, p) };' 'let Some(kv) = spec.key_view().filter(|_| false) else { return voices(r, p) };'
 plant "seat: only the counted row's signer read by the key view (cosigner_key_unchecked)" src/seat.rs '.filter(|k| kv.counts(r.id(), k))' '.filter(|k| k != r.signer() || kv.counts(r.id(), k))'
 plant "window: the key view not read for answers (window_key_view_unread)" src/window.rs 'kept = answers.iter().copied().filter(|a| kv.counts(a.id(), a.signer())).collect();' 'kept = answers.iter().copied().filter(|a| kv.counts(a.id(), a.signer()) || true).collect();'

@@ -19,8 +19,10 @@ const IGNORED: [&str; 6] = ["consent", "device_label", "family", "family_key_id"
 /// carry too (`conferral_content.receipt`). No rule reads `of`: a receipt keeps nothing, it is `Kind::Other` here,
 /// and only the model's planted break `receipt_keeps` reads it.
 /// (`of` is read where a rule reads it: a ballot's, a decline's or a seating's election, in `seat.json`.)
-const IGNORED_IN: [(&str, &[&str]); 2] =
-    [("conferral_content.json", &["of"]), ("conferral_content_worlds.json", &["of"])];
+// `typ` on key_person.json's key records: their identity type sets the end rule of the key lane's door, and the
+// statement-voice worlds conclude under the seat rule, so no answer of theirs reads it
+const IGNORED_IN: [(&str, &[&str]); 3] =
+    [("conferral_content.json", &["of"]), ("conferral_content_worlds.json", &["of"]), ("key_person.json", &["typ"])];
 
 /// Each fixture whose rows a crate rule reads, with the sources of the adapters that read them. (`tables.json`
 /// replays recorded verdicts, not its rows.)

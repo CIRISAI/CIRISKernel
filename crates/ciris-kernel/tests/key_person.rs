@@ -7,7 +7,7 @@ use ciris_kernel::key_end::KeyView;
 use ciris_kernel::layers::{conclude, kept};
 use ciris_kernel::seat::{
     author_person_at, author_revoker_at, nodes_of, person_at, person_keys, quorum_standing, seat_rule, stands,
-    statement_voice_at, Obj, Quorum, StatementVoice,
+    statement_voice_with_rotation_at, Obj, Quorum, StatementVoice,
 };
 use ciris_kernel::window::{self, Outcome};
 use common::*;
@@ -43,7 +43,7 @@ fn a_key_to_its_person_at_a_row() {
     assert_eq!(bad, 0);
 }
 
-/// What a statement speaks for given the identity it signed as (`seat::statement_voice_at`), against check_key_person.py's
+/// What a statement speaks for given the identity it signed as (`seat::statement_voice_with_rotation_at`), against check_key_person.py's
 /// SV group: a party, or one of `kid_not_of_iss`, `seated_key_signs_as_itself`, `own_row`, `no_voice`.
 #[test]
 fn what_a_statement_speaks_for() {
@@ -66,7 +66,8 @@ fn what_a_statement_speaks_for() {
             }
             let c = conclude(kept(&rs, |_| true), |p| seat_rule(p, &law, &DictCut, &|_| true), None);
             let i = c.g.idx(&rid).expect("the row asked at");
-            let got = statement_voice_at(&c, i, &law, &DictCut, &kid, &iss, own).expect("the row concluded");
+            let got =
+                statement_voice_with_rotation_at(&c, i, &law, &DictCut, &kid, &iss, own).expect("the row concluded");
             let got_party = match &got {
                 StatementVoice::SpeaksFor(p) => Some(p.clone()),
                 _ => None,
