@@ -2,8 +2,8 @@
 
 ## [0.7.1]
 
-Text: CIRISConstitution rc24, the sentences on how a key bound under an identity signs (CC 2.6.1.7, CC 2.4.1.1 "Which
-record begins a self", CC 3.2 "The owner is a self", CC 3.3.6.4); tables still at `v1.0-rc24-pre2`.
+Text: CIRISConstitution rc24 at `0465e0c1`, the sentences on how a key bound under an identity signs (CC 2.6.1.7, CC 2.4.1.1 "Which
+record begins a self", CC 3.2 "Who owns a key": "The owner is a self", CC 3.3.6.4); tables still at `v1.0-rc24-pre2`.
 
 - The owner of a binding is a self (CC 3.2): a binding concludes only where the party its owner statement's key speaks
   for, in the binding's own past, is its `author`. So a key bound under an identity owns nothing by a binding it
