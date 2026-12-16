@@ -1856,6 +1856,7 @@ plant "M10.5: an end's trusted_through is unread" src/seat.rs '    c.g.row(e).tr
 plant "M10: a Commit reads a vouch's member-to-device link in its own past, not in the vouch's" src/mls.rs '        if vouch_link {' '        if false && vouch_link {'
 plant "M10.10: a count's voice takes the authored row's end (person_at reads author ends)" src/seat.rs 'let keep = |g: &ObjOf<R>, s: &str, key: &R::Key| key != k || !evicted_from(c, law, spec, at, g, s, k);' 'let keep = |g: &ObjOf<R>, s: &str, key: &R::Key| key != k || (!evicted_from(c, law, spec, at, g, s, k) && !eviction_unreached(c, law, spec, at, k));'
 plant "CC 2.4.1.1: the owner's revocation of the node key ends no binding (owner_revocation_unread)" src/seat.rs 'if self.owner_revoked(&revokers, &owner, &r.offer) {' 'if false && self.owner_revoked(&revokers, &owner, &r.offer) {'
+plant "erasure: a withdrawn MLS commit is dropped whole (mls_commit_descends_row)" src/erasure_table.rs '("mls:commit", Descent::Nothing),' '("mls:commit", Descent::Row),'
 plant "CC 2.4.1.1: the owner's revocation ends every binding of the owner, not the one it names (owner_revocation_any_binding)" src/seat.rs 'if !qr.head().contains(offer) {' 'if false && !qr.head().contains(offer) {'
 if [ "$n" -eq 1 ]; then
   echo "ciris-kernel plants: $caught of $total caught"

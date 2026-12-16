@@ -2,9 +2,9 @@
  "_source": {
   "repository": "CIRISConstitution",
   "path": "manifests/family_model.json",
-  "branch": "v1.0-rc24-pre2",
-  "commit": "a6405c2c1015d5a5f7cb3b3453d299a384d9ddc1",
-  "sha256": "c777e658afbcb6f44641cf675b7003dd08578d208091a91ed74058d9d7e7d164",
+  "branch": "rc24",
+  "commit": "be9ff192b9d2c91b794a34a839363e1a879db538",
+  "sha256": "6256a7cfdee7a1eaf6ff66d73e0765418a66d71a999b45232deb546e13b2b6de",
   "families": 195,
   "on_the_default": 142,
   "pinned_by_the_table": 53,
@@ -4018,7 +4018,7 @@
    },
    "withdraw": true,
    "erasure": null,
-   "descends": "row"
+   "descends": "nothing"
   },
   {
    "family": "mls:key_package",
@@ -4043,7 +4043,7 @@
    },
    "withdraw": true,
    "erasure": null,
-   "descends": "row"
+   "descends": "nothing"
   },
   {
    "family": "mls:leaf_vouch",
@@ -4071,7 +4071,7 @@
    },
    "withdraw": true,
    "erasure": null,
-   "descends": "row"
+   "descends": "nothing"
   },
   {
    "family": "mls:welcome",
@@ -4095,7 +4095,7 @@
    },
    "withdraw": true,
    "erasure": null,
-   "descends": "row"
+   "descends": "nothing"
   },
   {
    "family": "model_3d:*",

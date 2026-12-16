@@ -1,5 +1,16 @@
 # Changelog — ciris-kernel
 
+## [0.7.3]
+
+Tables only: regenerated from CIRISConstitution `rc24` at `be9ff19` (`family_model.json` sha256 6256a7cf, 195 families).
+Text: CC 2.7.10. No function changed.
+
+- `descends_on_withdrawal` is `nothing`, was `row`, for `mls:commit`, `mls:key_package`, `mls:leaf_vouch` and
+  `mls:welcome`. A withdrawn row of these families is still held and served to its own audience, and the withdrawal ends
+  its effect only. `erasure::may_erase` for a withdrawal of one answers `Keeps`, was `Erase(Plane::Row)`.
+- For an adapter: a store that passed `kept_elsewhere = true` for these four families to keep them through a withdrawal no
+  longer needs to. `kept_elsewhere` still reads as before for every other act.
+
 ## [0.7.2]
 
 Text: CC 5.3.2 "An inline file publishes no head", CC 3.1.3.4, CC 3.1.2.1 "The file-tree manifest".

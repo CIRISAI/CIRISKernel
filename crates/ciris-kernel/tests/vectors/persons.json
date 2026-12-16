@@ -1,6 +1,6 @@
 {
  "form": "ciris-kernel-cases/1",
- "constitution": "CIRISConstitution v1.0-rc24-pre2 a6405c2",
+ "constitution": "CIRISConstitution rc24 be9ff19",
  "cases": [
   {
    "id": "persons.first_key",
