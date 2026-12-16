@@ -6075,7 +6075,8 @@ impl<K> StatementVoice<K> {
 /// reader holds (`c`) a seating that binds `kid` to another identity and no concluded eviction of `kid` from that roster is in
 /// the row's past, whether or not the seating is in the row's past; a key evicted in the row's past reads as a bare key.
 /// A statement signed as `iss` with the seating in the row's past is `KidNotOfIss` where the reader holds a concluded eviction of `kid`
-/// from `iss`'s self roster that has not the row in its past, unless a later occurrence is in the row's past (`eviction_cuts`).
+/// from `iss`'s self roster that does not reach the row (it has not the row in its past, nor holds it good in `trusted_through`),
+/// unless a later occurrence is in the row's past (`eviction_cuts`).
 pub fn statement_voice_at<R: SeatRow, S: CutSpec<R>>(
     c: &Concluded<'_, R>,
     at: usize,
@@ -6108,7 +6109,8 @@ pub fn statement_voice_at<R: SeatRow, S: CutSpec<R>>(
 }
 
 /// Rule 2, an eviction is forward-only: for a statement `kid` signed as `iss` with its seating in the row's past, the reader
-/// holds (`c`) a concluded eviction of `kid` from the self roster of `iss`, the row is not in the eviction's own past, and no
+/// holds (`c`) a concluded eviction of `kid` from the self roster of `iss` that does not reach the row ([`end_reaches`]: the row is
+/// in the eviction's own past, or the eviction holds it good in `trusted_through`, CC 4.4.3.30), and no
 /// later occurrence binds `kid` again within the row's past (a counted addition of `kid` to that roster that has the eviction
 /// in its past). The reference is `seat.eviction_cuts`.
 fn eviction_cuts<R: SeatRow, S: CutSpec<R>>(
@@ -6122,7 +6124,7 @@ fn eviction_cuts<R: SeatRow, S: CutSpec<R>>(
     key_evictions(c, law, spec, kid).into_iter().any(|e| {
         let Some(Obj::Row(g)) = c.g.row(e).obj() else { return false };
         let Some(gi) = c.g.idx(&g) else { return false };
-        if c.g.row(gi).signer() != iss || c.g.in_past(at, e) {
+        if c.g.row(gi).signer() != iss || end_reaches(c, e, at) {
             return false;
         }
         !c.cs().iter().any(|&q| {

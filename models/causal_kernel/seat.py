@@ -4864,14 +4864,14 @@ def rotation_chain_cut(S, rid, kid, fk, P):
 
 def eviction_cuts(S, rid, kid, iss):
     """Rule 2 (an eviction is forward-only), for a statement kid signed as the identity `iss` with its seating in the row's
-    past: the reader holds a concluded eviction of kid from the self roster of `iss`, and the row is not in the eviction's
-    own past, and no later occurrence binds kid again within the row's past (a counted addition of kid to that roster
+    past: the reader holds a concluded eviction of kid from the self roster of `iss`, and the eviction does not reach the row
+    (`end_reaches`: the row is in its own past, or it holds it good in `trusted_through`), and no later occurrence binds kid again within the row's past (a counted addition of kid to that roster
     that has the eviction in its past). Then the statement stands as `iss` nowhere: it is `kid_not_of_iss`."""
     anc = S.anc[rid]
     for e in key_evictions(S, kid):
         g = S.by.get(e.get("obj"))
         if g is None or person_key(S.Cs, g["id"]) != iss: continue
-        if rid in S.anc[e["id"]]: continue
+        if end_reaches(S, e, rid): continue      # in its past, or held good in `trusted_through` (CC 4.4.3.30)
         if any(q["kind"] == "offer" and q.get("obj") == g["id"] and kid in q["to"] and q["id"] in anc and e["id"] in S.anc[q["id"]]
                for q in S.Cs): continue
         return True

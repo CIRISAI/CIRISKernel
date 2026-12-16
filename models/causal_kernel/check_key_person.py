@@ -1436,6 +1436,14 @@ SV_CASES += [
      [S, A2, A3, E2, at(("a3",))], "at", "k2", "k1", False, ("kid_not_of_iss", None)),
     ("SV: the same with the row in the eviction's past: the key speaks for the person", [S, A2, A3, at(("a3",)), nm(E2, "at")],
      "at", "k2", "k1", False, ("speaks_for", "k1")),
+    ("SV: the eviction holds the row good in `trusted_through`: the key speaks for the person",
+     [S, A2, A3, dict(E2, tt=("at",)), at(("a3",))], "at", "k2", "k1", False, ("speaks_for", "k1")),
+    ("SV: the eviction holds good a later row that has this one in its past: the key speaks for the person",
+     [S, A2, A3, dict(E2, tt=("lt",)), at(("a3",)), R("lt", "note", "k2", ("at",))], "at", "k2", "k1", False,
+     ("speaks_for", "k1")),
+    ("SV: the eviction holds good another row only: not a key of the person",
+     [S, A2, A3, dict(E2, tt=("ot",)), at(("a3",)), R("ot", "note", "k2", ("a3",))], "at", "k2", "k1", False,
+     ("kid_not_of_iss", None)),
     ("SV: a re-binding occurrence after the eviction in the row's past: the key speaks for the person again",
      [S, A2, A3, E2, RB2, at(("rb2",))], "at", "k2", "k1", False, ("speaks_for", "k1")),
     ("SV: the same without the re-binding in the row's past: not a key of the person", [S, A2, A3, E2, RB2, at(("a3",))], "at",
@@ -1449,7 +1457,8 @@ SV_CASES += [
      ("kid_not_of_iss", None)),
 ]
 SV_PLANTS = ("as_itself_speaks", "as_itself_own_party", "own_row_unread", "iss_unread", "statement_voice_rotation_unread",
-             "statement_voice_rotation_any_chain", "statement_voice_rotation_past_only", "seated_key_negative_past_only", "eviction_cut_unread")
+             "statement_voice_rotation_any_chain", "statement_voice_rotation_past_only", "seated_key_negative_past_only", "eviction_cut_unread",
+             "trusted_through_ignored")
 
 
 def sv_answer(rows, rid, kid, iss, own):
