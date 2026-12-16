@@ -11,7 +11,9 @@ planted break for each rule.
     D5  a wait names a bundle that is not held, or m itself marked "voices" (held, short of voices).
     D6  the manifest stands exactly where the answer is Stands and the grant is in force at the reader's own heads.
 D+ is D with "m is not void by the reader's line".
-Run: python3 -I models/trust_root/check_head_descends.py   (a minute or two)
+Run: python3 -I models/trust_root/check_head_descends.py          bounded: a reader acknowledges at most one bundle
+     python3 -I models/trust_root/check_head_descends.py --full   every ordered pair of acknowledgements too (minutes)
+The bounded run leaves out only the readers that acknowledge two bundles; D1 to D6 and every plant are still run.
 """
 import itertools
 import os
@@ -102,8 +104,11 @@ def t_fork():
 TEMPLATES = [t_join(), t_leave(), t_rotate(), t_invalid(), t_fork()]
 
 
+MAX_ACKS = [1]
+
+
 def readers(held_bundles):
-    acks = [()] + [(a,) for a in held_bundles] + list(itertools.permutations(held_bundles, 2))
+    acks = [()] + [(a,) for a in held_bundles] + (list(itertools.permutations(held_bundles, 2)) if MAX_ACKS[-1] > 1 else [])
     return [RT.reader(anchor="b0", acks=a) for a in acks]
 
 
@@ -292,7 +297,46 @@ def required_worlds():
     return out
 
 
+def enc(a):
+    """An answer for the crate: ["stands"], ["refused"], ["waits", id] or ["voices", id]."""
+    if a[0] == HD.WAITS and len(a) == 3: return ["voices", a[1]]
+    return [a[0]] if a[1] is None else [a[0], a[1]]
+
+
+def fixture():
+    """The cases for the crate (tests/head_descends.rs): a bounded sample of the held subsets of every template, each
+    with every head asked against every grant's bundles, and the model's answer. Kept: the world with everything held,
+    every subset that gives an answer (by template, head and kind of answer, with the bundle a wait names) not yet
+    given, and every eighth subset."""
+    import check_root as CR
+    cases = []
+    for tpl in TEMPLATES:
+        S = Search(tpl)
+        HD.TABLE[-1] = S.table
+        seen = set()
+        subs = [frozenset(c) for n in range(len(S.items) + 1) for c in itertools.combinations(S.items, n)]
+        for k, sub in enumerate(sorted(subs, key=lambda x: (len(x), sorted(map(str, x))))):
+            R = S.root(sub)
+            asks = []
+            for G in tpl["gids"]:
+                gs = list(R.grants[G]["bundles"])
+                for m in S.bids + ["zz"]:
+                    asks.append({"m": m, "gs": gs, "answer": enc(HD.head_descends(R, m, gs))})
+            kinds = {(tpl["name"], a["m"], tuple(a["gs"]), a["answer"][0], a["answer"][-1] if len(a["answer"]) > 1 else None)
+                     for a in asks}
+            if sub == frozenset(S.items) or k % 8 == 0 or not kinds <= seen:
+                seen |= kinds
+                cases.append({"name": "%s %s" % (tpl["name"], sorted(str(i[1]) if i[0] == "b" else "r%d" % i[1] for i in sub)),
+                              "bundles": [CR.benc(b) for b in tpl["bundles"] if ("b", b["id"]) in sub],
+                              "revokes": [{"key": r["key"], "by": r.get("by", r["key"]), "bound": r["bound"]}
+                                          for i, r in enumerate(tpl["revokes"]) if ("r", i) in sub],
+                              "asks": asks})
+    return {"about": "check_head_descends.py: head_descends(m, the grant's bundles) over held subsets of every template",
+            "cases": cases}
+
+
 def main():
+    if "--full" in sys.argv: MAX_ACKS.append(2)
     bad = sanity()
     for x in bad: print("  template: " + x)
     lines = ["RESULT line below"]

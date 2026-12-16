@@ -86,6 +86,7 @@ step "fold_check (the fold at tips)"      fold      python3 -I models/roster_for
 step "check_root (the trust root's fold)"  root      python3 -I models/trust_root/check_root.py
 step "check_root under six hash seeds"   rootseed  python3 -I models/trust_root/check_root_seeds.py
 step "check_verify_join (Verify joins)"  verifyjoin python3 -I models/trust_root/check_verify_join.py
+step "check_head_descends (a manifest head)" headdesc python3 -I models/trust_root/check_head_descends.py
 step "key_plane_model (writer's keys)"    keyplane  python3 -I models/key_plane/key_plane_model.py --check
 step "divergence list (counts)"           diverge   python3 -I tools/divergence_counts.py
 step "kernel_fixtures (fixtures current)"   fixtures  python3 -I tools/kernel_fixtures.py --check

@@ -265,6 +265,33 @@ pub fn detail_of(d: Reason) -> Option<Reason> {
     }
 }
 
+/// A build-manifest row's head against its pipeline's grant ([`Root::head_descends`], CC 3.1.2.1).
+#[derive(Clone, Debug, PartialEq, Eq)]
+#[non_exhaustive]
+pub enum HeadDescends<I> {
+    /// The head is held and counted, and is a bundle the grant names or has one in its past.
+    Stands,
+    /// The head is on another lineage, or older than the grant's, or is Invalid or built on an Invalid bundle:
+    /// refused, `build_row_other_head`.
+    OtherHead,
+    /// A bundle is not held; the answer is re-read when it lands.
+    Waits(Wait<I>),
+    /// The head is held, descends, and is short of voices: re-read when a statement or a revocation lands.
+    WaitsVoices(I),
+}
+
+impl<I> HeadDescends<I> {
+    /// The answer's name: `stands`, `build_row_other_head`, `waits` or `waits_voices`.
+    pub fn as_str(&self) -> &'static str {
+        match self {
+            HeadDescends::Stands => "stands",
+            HeadDescends::OtherHead => "build_row_other_head",
+            HeadDescends::Waits(_) => "waits",
+            HeadDescends::WaitsVoices(_) => "waits_voices",
+        }
+    }
+}
+
 /// One root: its bundles, revocations, and the rows of its lane (grants and acceptance edges).
 pub struct Root<'a, B: RootBundle, G: RootGrant> {
     by: BTreeMap<&'a B::Id, &'a B>,
@@ -1840,6 +1867,67 @@ where
     /// The grant of this id, whether or not it stands.
     pub fn grant(&self, gid: &B::Id) -> Option<&'a G> {
         self.grants.get(gid).copied()
+    }
+
+    // ---- a build-manifest row's head against its pipeline's grant (CC 3.1.2.1) ----------------------------
+    /// Whether a build-manifest row's head `m` is the bundle the pipeline's grant names, or a later bundle of the
+    /// same lineage (CC 3.1.2.1: "That bundle is the one the pipeline's grant names or a later bundle of the same
+    /// lineage. A row whose head is on another lineage, or is older than the grant's, is refused,
+    /// `build_row_other_head`"). `grant_heads` are the bundles the grant names (several: an antichain); `m` descends
+    /// where it is one of them or has any one of them in its past by `prev`.
+    ///
+    /// - [`HeadDescends::Stands`]: `m` is held and counted, and descends.
+    /// - [`HeadDescends::OtherHead`]: every bundle behind `m` is held and `m` does not descend; or a bundle at or
+    ///   behind `m` is Invalid (`version_prev_mismatch` and the like), which can never count and is no bundle of the
+    ///   lineage. The bundles behind `m` are fixed by their `prev`, so no later row ends this answer.
+    /// - [`HeadDescends::Waits`]: a bundle is not held: `m` itself; or, where descent is not yet shown, the least
+    ///   bundle a held bundle behind `m` names that is not held; or, where descent is shown but `m` cannot count for
+    ///   want of one, that bundle.
+    /// - [`HeadDescends::WaitsVoices`]: `m` is held with everything behind it, descends, and is short of voices.
+    ///
+    /// This is half of the manifest's standing. The caller must ALSO ask [`Root::grant_in_force`] for the pipeline's
+    /// grant at the reader's own heads (its voices and its scope there): `m` adds no voice and no scope. No
+    /// acknowledgement of the reader is read (CC 2.7.8: the reader's line "does not reach an authored act that names
+    /// its head, which counts at that head whatever head a reader has acknowledged"), and whether `m` is void by
+    /// the reader's line is not asked. Two readers holding the same rows get the same answer.
+    ///
+    /// A revocation arriving later can end a `Stands` (a count that read a statement the revocation's bound voids
+    /// stops counting): ask again where a revocation lands, and cache nothing. `OtherHead` is not ended by any row.
+    pub fn head_descends(&self, m: &B::Id, grant_heads: &[B::Id]) -> HeadDescends<B::Id> {
+        let Some(mb) = self.b(m) else { return HeadDescends::Waits(Wait(m.clone())) };
+        // `past` walks the held bundles only; a `prev` not held is named by the held bundle that cites it
+        let behind = self.past(m);
+        let missing: BTreeSet<B::Id> = behind
+            .iter()
+            .filter_map(|i| self.b(i))
+            .chain(core::iter::once(mb))
+            .flat_map(|b| b.prev().iter())
+            .filter(|p| self.b(p).is_none())
+            .cloned()
+            .collect();
+        // a bundle Invalid on its own (CC 2.6.1.11), at or behind m: m is no bundle of the lineage
+        let invalid = behind
+            .iter()
+            .filter_map(|i| self.b(i))
+            .chain(core::iter::once(mb))
+            .any(|b| self.inconsistency(b).is_some_and(|why| why != "waiting"));
+        if invalid {
+            return HeadDescends::OtherHead;
+        }
+        let shown = grant_heads.iter().any(|g| g == m || behind.contains(g) || missing.contains(g));
+        if shown {
+            if self.counted(m).is_ok() {
+                return HeadDescends::Stands;
+            }
+            return match missing.iter().next() {
+                Some(x) => HeadDescends::Waits(Wait(x.clone())),
+                None => HeadDescends::WaitsVoices(m.clone()),
+            };
+        }
+        match missing.iter().next() {
+            Some(x) => HeadDescends::Waits(Wait(x.clone())),
+            None => HeadDescends::OtherHead,
+        }
     }
 
     // ---- a seat's pinned binding: the canonical re-bind (0.6) ---------------------------------------------

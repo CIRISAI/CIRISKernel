@@ -33,6 +33,9 @@ Sources (all under models/):
               root grant), and a later bundle version: its case table, per act and owner, with why.
               tests/conferral_two.rs replays it through standing::answers; it is also for Verify's standing
               walk and an adopter's own code.
+    head_descends trust_root/check_head_descends.py: whether a build-manifest row's head is the bundle its pipeline's grant
+              names or a later bundle of the lineage (CC 3.1.2.1): a bounded sample of held subsets of every template, each
+              head asked against each grant's bundles. tests/head_descends.rs replays it through Root::head_descends.
     consent   causal_kernel/check_consent.py: the consent peer set (CC 3.3.7): each case's rows and every ask (a
               grant in force, a principal's peer set, whether a node may send a peer a row of a class) with the
               model's answer. tests/consent.rs replays it through consent::in_force, peer_set and may_send.
@@ -1449,6 +1452,8 @@ def main():
     import check_root as CR
     dump("root.json", CR.fixture(with_refs), out)
     dump("root_reader.json", CR.reader_vectors(), out)
+    import check_head_descends as CHD
+    dump("head_descends.json", CHD.fixture(), out)
     import check_roster_merge as RM
     dump("roster_merge.json", RM.fixture(with_refs), out)
     # the kind of a concluded roster change (0.5.2): check_roster_change.py's cases and every set of its community rows
