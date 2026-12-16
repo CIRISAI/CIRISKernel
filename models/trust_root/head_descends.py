@@ -12,9 +12,12 @@
                             changes it; whether m counts does not enter.
                  Waits      a named bundle is not held: m itself; or, where descent is not yet shown, a bundle behind
                             m; or, where descent is shown but m cannot count for want of one, that bundle.
-                 Uncounted  m is held, every bundle behind it is held, it descends, and it does not count. The head is
-                            no bundle of the lineage for the reader that holds it; the row does not stand. No bundle
-                            is awaited.
+                 Waits for voices
+                            m is held, every bundle behind it is held, it descends, and it is short of voices. The
+                            wait names m itself, marked "voices": the answer is (waits, m, "voices").
+                 Invalid    a bundle at or behind m is Invalid (version_prev_mismatch and the like): it can never
+                            count and is no bundle of the lineage, so m is Refused, build_row_other_head.
+                 Several    a grant that names several bundles (an antichain): m descends from ANY one of them.
     what it reads  the held bundles, their prev, and `counted` (which reads the held revocations). It does not read the
                  reader's acknowledgements, the reader's line, or whether m is void by it: two readers holding the same
                  rows get the same answer.
@@ -31,7 +34,7 @@ sys.dont_write_bytecode = True
 import root as RT  # noqa: E402
 
 MUT = set()
-STANDS, REFUSED, WAITS, UNCOUNTED, VOID = "stands", "refused", "waits", "uncounted", "void"
+STANDS, REFUSED, WAITS, VOID = "stands", "refused", "waits", "void"
 
 
 def named_behind(R, m):
@@ -45,23 +48,31 @@ def named_behind(R, m):
     return out
 
 
+def invalid_behind(R, m):
+    """A held bundle at or behind m that is Invalid on its own: a refusal other than waiting (CC 2.6.1.11)."""
+    return any(x in R.by and R.inconsistency(R.by[x]) not in (None, "waiting") for x in named_behind(R, m) | {m})
+
+
 def head_descends(R, m, gs, rd=None):
     """(answer, bundle): the bundle a wait names, or None. `rd` is read only by a planted break."""
     gs = frozenset(gs)
     if m not in R.by:
         return (REFUSED, None) if "missing_as_no_descent" in MUT else (WAITS, m)
     behind = named_behind(R, m)
+    if invalid_behind(R, m): return (REFUSED, None)
     missing = sorted(x for x in behind if x not in R.by)
     if "sibling_as_descendant" in MUT:
         shown = m in gs or any(TABLE[-1][g]["family"] == R.by[m]["family"]
                                and R.by[m]["version"] >= TABLE[-1][g]["version"] for g in gs)
+    elif "descent_from_all" in MUT:
+        shown = bool(gs) and all(g == m or g in behind for g in gs)
     else:
         shown = m in gs or bool(gs & behind)
     if shown:
         if R.counted(m)[0]:
             if "ack_required" in MUT and m not in (rd["acks"] if rd else ()): return (WAITS, m)
             return (STANDS, None)
-        return (WAITS, missing[0]) if missing else (UNCOUNTED, None)
+        return (WAITS, missing[0]) if missing else (WAITS, m, "voices")
     if missing:
         return (REFUSED, None) if "missing_as_no_descent" in MUT else (WAITS, missing[0])
     return (REFUSED, None)

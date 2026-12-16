@@ -8,7 +8,7 @@ planted break for each rule.
         `counted` of a held head is checked across every arrival, a revocation's included.
     D3  a manifest that stands through m stands, for the same grant and reader, if m were a bundle the grant names.
     D4  a reader that holds a counted descendant it has not acknowledged does not wait.
-    D5  a wait names a bundle that is not held.
+    D5  a wait names a bundle that is not held, or m itself marked "voices" (held, short of voices).
     D6  the manifest stands exactly where the answer is Stands and the grant is in force at the reader's own heads.
 D+ is D with "m is not void by the reader's line".
 Run: python3 -I models/trust_root/check_head_descends.py   (a minute or two)
@@ -32,9 +32,9 @@ def nb(id, prev, holders, signers, v, charter=C0, family="fam", rotates=None):
                      stmts=[(k, 0) for k in signers], rotates=rotates)
 
 
-def template(name, bundles, revokes, grants, cosigns=(), expect=None):
+def template(name, bundles, revokes, grants, cosigns=(), expect_bad=()):
     return {"name": name, "bundles": bundles, "revokes": revokes, "rows": list(grants) + list(cosigns),
-            "gids": [g["id"] for g in grants], "expect": expect}
+            "gids": [g["id"] for g in grants], "bad": tuple(expect_bad)}
 
 
 def t_join():
@@ -74,7 +74,32 @@ def t_rotate():
     return template("rotate", bs, [RT.revoke("h2", bound="b1")], gs)
 
 
-TEMPLATES = [t_join(), t_leave(), t_rotate()]
+def t_invalid():
+    """A descendant that is Invalid (its version is not its predecessor's plus one) and one built on it; a descendant
+    short of voices; the lineage's own."""
+    bs = [nb("b0", (), ("h1", "h2", "h3"), ("h1", "h2", "h3"), 0),
+          nb("b1", ("b0",), ("h1", "h2", "h3"), ("h1", "h2", "h3"), 1),
+          nb("bad", ("b1",), ("h1", "h2", "h3"), ("h1", "h2", "h3"), 5),
+          nb("bad2", ("bad",), ("h1", "h2", "h3"), ("h1", "h2", "h3"), 6),
+          nb("thin", ("b1",), ("h1", "h2", "h3"), ("h1",), 2),
+          nb("x0", (), ("h1", "h2", "h3"), ("h1", "h2", "h3"), 0, family="fam2")]
+    return template("invalid", bs, [RT.revoke("h3")], [RT.grant("G", "b1", "p1", "build", ("h1", "h2"))],
+                    expect_bad=("bad", "bad2", "thin"))
+
+
+def t_fork():
+    """A grant naming two tips (an antichain): the fork open, then joined, and a bundle after the join."""
+    bs = [nb("b0", (), ("h1", "h2", "h3"), ("h1", "h2", "h3"), 0),
+          nb("g1", ("b0",), ("h1", "h2", "h3"), ("h1", "h2", "h3"), 1),
+          nb("g2", ("b0",), ("h1", "h2", "h3"), ("h1", "h2", "h3"), 1),
+          nb("j", ("g1", "g2"), ("h1", "h2", "h3"), ("h1", "h2", "h3"), 2),
+          nb("k", ("j",), ("h1", "h2", "h3"), ("h1", "h2", "h3"), 3),
+          nb("x0", (), ("h1", "h2", "h3"), ("h1", "h2", "h3"), 0, family="fam2")]
+    gs = [RT.grant("Ga", ("g1", "g2"), "p1", "build", ("h1", "h2")), RT.grant("G1", "g1", "p1", "build", ("h1", "h2"))]
+    return template("fork", bs, [RT.revoke("h3")], gs)
+
+
+TEMPLATES = [t_join(), t_leave(), t_rotate(), t_invalid(), t_fork()]
 
 
 def readers(held_bundles):
@@ -104,6 +129,16 @@ class Search:
 
     def stands(self, sub, rd, m, G):
         return HD.stands_for(self.root(sub), rd, m, G, plus=self.plus)
+
+
+def tpl_closure(tpl, m):
+    by = {b["id"]: b for b in tpl["bundles"]}
+    seen, todo = set(), [m]
+    while todo:
+        x = todo.pop()
+        if x in seen: continue
+        seen.add(x); todo.extend(by[x]["prev"])
+    return seen
 
 
 def descends_truth(tpl, m, gs):
@@ -144,7 +179,7 @@ def run(plus, only=None):
                     for rd in rds:
                         a = S.ans(sub, rd, m, G)
                         outs[rd["acks"]] = a
-                        if a[0] == HD.WAITS and a[1] in R.by: fail("D5", sub, desc(rd, str(a)))
+                        if a[0] == HD.WAITS and a[1] in R.by and not (len(a) == 3 and a[1] == m and not R.counted(m)[0]): fail("D5", sub, desc(rd, str(a)))
                         if m in R.by and R.counted(m)[0] and (m in gs or set(gs) & HD.named_behind(R, m)) \
                                 and a[0] == HD.WAITS and m not in rd["acks"]:
                             fail("D4", sub, desc(rd, str(a)))
@@ -157,7 +192,8 @@ def run(plus, only=None):
                     if len(set(outs.values())) > 1: fail("D1", sub, desc(None, str(sorted(set(outs.values())))))
                     if sub == allsub:
                         a = outs[()] if not plus else S.ans(sub, RT.reader(anchor="b0"), m, G)
-                        truth = ("stands" if R.counted(m)[0] else "uncounted") if descends_truth(tpl, m, gs) else "refused"
+                        truth = "refused" if not descends_truth(tpl, m, gs) else "stands" if R.counted(m)[0] else \
+                            "refused" if any(R.inconsistency(R.by[x]) not in (None, "waiting") for x in tpl_closure(tpl, m)) else "waits"
                         if not plus and a[0] != truth: fail("D0", sub, desc(None, "%s vs %s" % (a, truth)))
                         if plus:
                             a = HD.head_descends(R, m, gs)
@@ -195,6 +231,7 @@ PROPS = ("D0", "D1", "D2", "D3", "D4", "D5", "D6")
 PLANTS = [("ack_required", "the reader's acknowledgement required of m"),
           ("missing_as_no_descent", "a missing bundle read as no descent"),
           ("sibling_as_descendant", "a sibling read as a descendant"),
+          ("descent_from_all", "a grant naming several read as descent from all of them"),
           ("grant_at_m", "the grant judged at m, not at the reader's heads")]
 
 
@@ -204,10 +241,28 @@ def sanity():
         S = Search(tpl)
         R = S.root(frozenset(i for i in S.items if i[0] == "b"))
         for b in tpl["bundles"]:
+            if b["id"] in tpl["bad"]: continue
             if not R.counted(b["id"])[0]: bad.append("%s: %s does not count: %s" % (tpl["name"], b["id"], R.counted(b["id"])))
+        for x in tpl["bad"]:
+            if R.counted(x)[0]: bad.append("%s: %s counts" % (tpl["name"], x))
         for G in tpl["gids"]:
             if not R.grant_row(G): bad.append("%s: grant %s is no row" % (tpl["name"], G))
     return bad
+
+
+def extra_worlds():
+    out = []
+    S = Search(t_invalid()); HD.TABLE[-1] = S.table
+    sub = frozenset(i for i in S.items if i[0] == "b"); R = S.root(sub)
+    for m in ("b1", "bad", "bad2", "thin", "x0"):
+        out.append("  invalid world, head %-4s inconsistency %-22s counted %s: D %s" % (
+            m, R.inconsistency(R.by[m]), R.counted(m)[0], HD.head_descends(R, m, ("b1",))))
+    S = Search(t_fork()); HD.TABLE[-1] = S.table
+    for label, sub in (("fork open", {"b0", "g1", "g2"}), ("joined", {"b0", "g1", "g2", "j"}), ("after the join", {"b0", "g1", "g2", "j", "k"})):
+        R = S.root(frozenset(("b", x) for x in sub))
+        out.append("  grant Ga names g1 and g2, %-14s %s" % (label + ":", ", ".join(
+            "%s %s" % (m, HD.head_descends(R, m, ("g1", "g2"))[0]) for m in S.bids if m in sub)))
+    return out
 
 
 def required_worlds():
@@ -232,7 +287,7 @@ def required_worlds():
     # the grant without its cosignatures: its voices h1 h2 are not holders in force at c
     nocos = RT.Root([b for b in tpl["bundles"]], [], [r for r in tpl["rows"] if r["kind"] != "cosign"])
     out.append("  the same grant without the cosignatures: in force at the reader's heads %s; D for s2 %s; "
-               "the grant read at s2 would say %s" % (nocos.grant_in_force("G", rd), HD.head_descends(nocos, "s2", ("b1",)),
+               "the grant read at s2 would say %s" % (nocos.grant_in_force("G", rd), HD.head_descends(nocos, "s2", ("b1",))[0],
                                                         HD.grant_at_m(nocos, "G", "s2")))
     return out
 
@@ -257,6 +312,8 @@ def main():
     diffs = sorted(base[False][2])
     print("worlds where D and D+ differ in the final answer: %d" % len(diffs))
     for d in diffs[:4]: print("   ", d[1])
+    print("invalid, short-of-voices and antichain worlds:")
+    for l in extra_worlds(): print(l)
     print("required worlds:")
     for l in required_worlds(): print(l)
     missed = []
