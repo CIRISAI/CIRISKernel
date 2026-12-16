@@ -3,7 +3,7 @@
   "cc_section": "3.1 (the family model manifest, CIRISConstitution#189)",
   "version": "0-draft",
   "taxonomy_version": "11+1 v1",
-  "registry_sha256": "5411d3fc67599240ddc3b8de4939314d8a7f47c66c169e7355b68dbd2b70cb35",
+  "registry_sha256": "30867f97a71e6ed5d1ef7f37a3e998aa13a5e7807a816353f0011419545bba28",
   "census": "CIRISPersist release-61.0.0 ea6ab724, #1130 comment 6563875341",
   "census_names": {
    "source": "formal/derivation/census_names.tsv",
@@ -61305,10 +61305,12 @@
     "from": "formal/derivation/family_shapes.tsv"
    },
    "descends_on_withdrawal": {
-    "value": "row",
-    "source": "derived",
-    "from": "shape",
-    "cc_ref": "CC 6.1.5"
+    "value": "nothing",
+    "source": "ruled",
+    "from": "formal/derivation/descends_text.tsv",
+    "note": "A later Commit is read through the Commits it extends.",
+    "derived": "row",
+    "cc_ref": "CC 2.7.10"
    },
    "subject_may_withdraw": {
     "value": true,
@@ -61677,10 +61679,12 @@
     "from": "formal/derivation/family_shapes.tsv"
    },
    "descends_on_withdrawal": {
-    "value": "row",
-    "source": "derived",
-    "from": "shape",
-    "cc_ref": "CC 6.1.5"
+    "value": "nothing",
+    "source": "ruled",
+    "from": "formal/derivation/descends_text.tsv",
+    "note": "A Commit names the KeyPackages it spends, and a reader's start is read through them.",
+    "derived": "row",
+    "cc_ref": "CC 2.7.10"
    },
    "subject_may_withdraw": {
     "value": true,
@@ -62051,10 +62055,12 @@
     "from": "formal/derivation/family_shapes.tsv"
    },
    "descends_on_withdrawal": {
-    "value": "row",
-    "source": "derived",
-    "from": "shape",
-    "cc_ref": "CC 6.1.5"
+    "value": "nothing",
+    "source": "ruled",
+    "from": "formal/derivation/descends_text.tsv",
+    "note": "A Commit names a withdrawal it follows, and the term, room and member are read from the vouch that withdrawal names.",
+    "derived": "row",
+    "cc_ref": "CC 2.7.10"
    },
    "subject_may_withdraw": {
     "value": true,
@@ -62382,10 +62388,12 @@
     "from": "formal/derivation/family_shapes.tsv"
    },
    "descends_on_withdrawal": {
-    "value": "row",
-    "source": "derived",
-    "from": "shape",
-    "cc_ref": "CC 6.1.5"
+    "value": "nothing",
+    "source": "ruled",
+    "from": "formal/derivation/descends_text.tsv",
+    "note": "A Welcome that counts makes a Commit a start for its reader.",
+    "derived": "row",
+    "cc_ref": "CC 2.7.10"
    },
    "subject_may_withdraw": {
     "value": true,
