@@ -1,5 +1,11 @@
 # Changelog — ciris-kernel
 
+## [0.7.6]
+
+- An owner binding signed by a device that is later removed stands where the removal reaches it: in its request's past, or named
+  in its `trusted_through`, as for any act of the device (R3). Was: only in its past. `seat::live_owner`, `live_binding`,
+  `nodes_of` and the owner reading answer so. No signature changed.
+
 ## [0.7.5]
 
 No function changed; no answer changed. The checks run after 0.7.4's tag, and what they asked for:

@@ -5767,7 +5767,12 @@ def binding_authored(S, r, gate=None):
             # live_owner, revoked_at, with its stated moment)
             Pa = gate.Cs if gate is not None else S.Cs
             anc = (gate if gate is not None else S).anc
-            gone = any(o["id"] not in anc.get(e["id"], ()) for e in key_evictions(gate if gate is not None else S, r["k"]))
+            # (what an eviction reaches is the one reading, end_reaches_in: its request's past and its trusted_through; MUTATION
+            # binding_end_past_only: its past alone)
+            Sg = gate if gate is not None else S
+            pst = lambda x, y: x in Sg.anc.get(y, ())
+            gone = any((o["id"] not in anc.get(e["id"], ())) if "binding_end_past_only" in MUT
+                       else not end_reaches_in(Sg.by, pst, e, o["id"]) for e in key_evictions(Sg, r["k"]))
             v = None if gone else v0
         else:
             # R3 (PERSONS_AND_DEVICES.md): a device claims a node for its person. The link comes from everything the reader

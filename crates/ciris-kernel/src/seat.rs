@@ -5108,7 +5108,8 @@ impl<'c, 'a, R: SeatRow, S: CutSpec<R>> Seats<'c, 'a, R, S> {
             // what concluded in the binding's own past stays (a link only adds): an EVICTION of the key that does not
             // reach the binding takes it away (a removed device's act, R3); a key's own revocation never does here
             // (`live_owner` reads it, with its stated moment)
-            let gone = key_evictions(c, self.law, self.spec, kid).into_iter().any(|e| !c.g.in_past(oi, e));
+            // (what an eviction reaches is the one reading, [`end_reaches`]: its request's past and its `trusted_through`)
+            let gone = key_evictions(c, self.law, self.spec, kid).into_iter().any(|e| !end_reaches(c, e, oi));
             if gone {
                 None
             } else {
