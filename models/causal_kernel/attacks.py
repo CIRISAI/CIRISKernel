@@ -181,13 +181,17 @@ def t01(t):
     t.note("honest twin: the same three rows signed offline in good faith are the same rows; 3 of 3 are void, as every row is that the removal's past had not named (cut.py: the price)")
     title, cases = WN.moderation_world()
     fb = cases[5][1]                                                    # absent moderator: the members' majority landed the fallback
-    um = ST.withdraw("um", "m1", "md", ("L",))                         # the appointment is then withdrawn by its conferrer, naming the landing
+    # the moderator then lays the appointment down itself, naming the landing (0.7.4: one of the duty's conferrers ends an accepted
+    # duty seat alone no more: duty holders are equals)
+    um = ST.withdraw("um", "MOD", "md", ("L",))
     A = WN.answer("A", "MOD", "p", "answered")                          # the former moderator answers, naming only the opener
     o1, bad = win(fb + [um, A]); t.order(bad)
-    t.fact("moderation fallback landed, the moderator's appointment withdrawn after it, then the former moderator answers naming only the opener: recount=%s (rule ii contest=%s)"
+    t.fact("moderation fallback landed, the moderator lays its appointment down after it, then the former moderator answers naming only the opener: recount=%s (rule ii contest=%s)"
            % (o1["recount"], o1["contest"]), o1["recount"] == "fallback")
     Ain = WN.answer("A", "MOD", "p", "answered")
-    o2, bad = win(fb[:-1] + [Ain, dict(um, names=("md", "A"), target="md"), fb[-1]]); t.order(bad)
+    # (a conferrer's own withdrawal ends the accepted duty seat no more, so the answer is counted; the holder's own leaving with the
+    # answer in its past is a question on the 0.7.5 list)
+    o2, bad = win(fb[:-1] + [Ain, dict(ST.withdraw("um", "m1", "md", ("L",)), names=("md", "A"), target="md"), fb[-1]]); t.order(bad)
     t.fact("contrast: an answer the withdrawal has in its past is still counted: recount=%s" % o2["recount"], o2["recount"] == "contested")
     g = ST.offer("g", "h1", ("h1", "h2", "h3"), "holder", "@", "self", cosigners=("h2", "h3"))
     W = WN.secs("holders@count")

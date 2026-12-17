@@ -5143,6 +5143,7 @@ def rep_of(P, k, member=False):
         P = list(P) + [q for q in LINKS[-1] if q["id"] not in have]
     key = (frozenset(id(q) for q in P), k, member, frozenset(MUT), frozenset(_KE.MUT))
     if key not in _PERSON_IN:
+        if len(_PERSON_IN) > 4096: _PERSON_IN.clear()       # a bounded memo: each act reads its own set (act_rows), so the keys never repeat
         _PERSON_IN[key] = (tuple(P), _rep(P, k) if not member else _member_rep(P, k))
     return _PERSON_IN[key][1]
 
@@ -6137,6 +6138,7 @@ def group_void(S):
         out = _group_void(S)
     finally:
         _GROUP_BUSY.pop()
+    if len(_GROUP_MEMO) > 256: _GROUP_MEMO.clear()       # each entry keeps its state alive: a bounded memo
     _GROUP_MEMO[key] = (S, out)
     return out
 
