@@ -54,6 +54,33 @@ pub trait CutSpec<R: Row> {
     fn key_view(&self) -> Option<&dyn crate::key_end::KeyView<R::Id, R::Key>> {
         None
     }
+    /// The device links the reader holds, for a conclusion rule to read beside a row's own past ([`crate::seat::Links`], which
+    /// says how the rows are concluded twice). `None`, the default: a link counts only in a row's own past, as before.
+    fn links(&self) -> Option<&crate::seat::Links<'_, R>> {
+        None
+    }
+    /// Whether the policy row `policy` reads `counted.target_voice: assent` (CC 3.3.6.4): the key an eviction names is in
+    /// the base, its assent counts as one voice for the removal and its objection does not, and an objection it
+    /// withdrew is no answer. The rule, not an option (CC, 2026-12-16): the default is `true` for `self_roster_evict` and
+    /// `false` for every other policy, so a caller that supplies nothing reads the target's yes. A caller that wants the
+    /// old reading (the cell `no`) overrides this and says `false`.
+    fn target_assents(&self, policy: &str) -> bool {
+        policy == "self_roster_evict"
+    }
+    /// Whether landing `l` STANDS (CC 3.3.6.4, "Recount" and "The outcome"): the lone-path window it lands is landed
+    /// under the recount of the rows concurrent with it, and `l` is one of the landings that say so. A landing that
+    /// does not stand ends nothing and seats nothing. Default `true`, the earlier reading (a concluded landing that
+    /// says `landed`); [`crate::seat::SeatCut`] answers it by [`crate::window::self_roster_stands`]. `cut_counts`: which
+    /// rows count under the cut.
+    fn landing_stands(
+        &self,
+        _c: &crate::layers::Concluded<'_, R>,
+        _law: &crate::seat::SeatLaw,
+        _l: usize,
+        _cut_counts: &dyn Fn(usize) -> bool,
+    ) -> bool {
+        true
+    }
 }
 
 /// The status of a row under the cut.

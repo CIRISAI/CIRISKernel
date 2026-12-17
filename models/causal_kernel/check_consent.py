@@ -323,7 +323,7 @@ CASES = [
     # ---- a grant by a revoked, stolen or rotated key: the key view (a key end is a cut) ----
     ("an honest revocation names the key's last rows: the owner's grant in its past keeps its voice; one after it is "
      "no grant",
-     ob() + [G("g1", "O", "P", ("capacity:",), 1, for_key="N"), rev("rv", "O", 3, ("g1",)), G("g2", "O", "Q", ("capacity:",), 5, ("rv",), for_key="N"),
+     ob() + [G("g1", "O", "P", ("capacity:",), 1, for_key="N"), rev("rv", "O", 3, ("ab", "g1")), G("g2", "O", "Q", ("capacity:",), 5, ("rv",), for_key="N"),
              N_("n", "N", ("ab", "g1", "g2"))],
      [(S_, "N", "P", CAP, "n", None, "g1"), (S_, "N", "Q", CAP, "n", None, None)]),
     ("A1: a thief's grant concurrent with the revocation, back-dated before revoked_after, is no grant",
@@ -428,9 +428,10 @@ CASES = [
      [G("g1", "N", "P", ("capacity:",), 1), ST.unseat("ur", "N", "N", "registered", "N", "self", ("g1",)),
       G("gt", "N", "A", ("trace:",), 2, ("g1",)), N_("n", "P", ("ur", "gt"))],
      [(S_, "N", "A", TRC, "n", None, None), (S_, "N", "P", CAP, "n", None, "g1")]),
-    ("r106 PG1: the person's genesis key revoked in the key lane; a device's withdrawal concurrent with it is cut",
+    ("r106 PG1: the person's genesis key revoked in the key lane; a device's withdrawal concurrent with it still ends the "
+     "grant: the person goes on (CC 3.3.6.4)",
      PE + [rev("rvo", "O", 5, ("g",)), W("w2", "O2", "g"), N_("n", "O", ("rvo", "w2"))],
-     [(S_, "O", "P", TRC, "n", None, "g")]),
+     [(S_, "O", "P", TRC, "n", None, None)]),
     ("r103 FD1, the residual: the signer's own concurrent regrants, each naming one fork, settle nothing (fail closed)",
      [G("g1", "N", "P", ("capacity:",), 10), G("h1", "N", "P", ("capacity:",), 10), G("g2", "N", "P", ("capacity:",), 1, ("g1",)),
       G("h2", "N", "P", ("capacity:",), 1, ("h1",)), N_("n", "N", ("g2", "h2"))],
@@ -523,7 +524,7 @@ PLANTS = ("classes_unread", "prefix_no_colon", "fold_earliest", "fold_highest_id
           "steward_bound_unread", "owner_grant_all_nodes", "federation_cites_unread", "cited_binding_wait_unread",
           "announcement_withdrawn_unread", "announces_unread", "agent_speaks")
 SEAT_PLANTS = ("rebinding_unread", "agent_speaks")       # planted in seat.py: the one owner reading
-KE_PLANTS = ("registered_end_unread", "person_key_lane_unread")   # planted in key_end.py: the one set of a key's ends
+KE_PLANTS = ("registered_end_unread",)   # planted in key_end.py: the one set of a key's ends (person_key_lane_unread is caught in check_key_person.py: after the name outlived a revoked genesis key, no grant case here reads the key lane of the person map)
 PLANTS = PLANTS + KE_PLANTS
 
 

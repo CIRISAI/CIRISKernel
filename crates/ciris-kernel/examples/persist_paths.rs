@@ -12,6 +12,7 @@
 //! its last, would take over two seconds a call is printed as skipped.
 //! Every bench computes its answer once before timing and checks the timed calls give the same answer, so
 //! a fast wrong path cannot pass unnoticed here either.
+#![allow(deprecated)] // left_in_past: measured as persist calls it
 #[path = "../tests/common/dag.rs"]
 mod dag;
 

@@ -864,6 +864,8 @@ row's payload the store has verified (each voice is a further signed statement, 
 roster is that roster's own add (its count, or its lone path); an evicted genesis key is restored only by the
 roster's counted re-admission. **Presenting the votes of a self roster's quorum path (0.6.12; CC 3.3.6.4, the ruling of 2026-12-02).** An addition is the proposer's `identity:occurrence` at `self`: one live roster key authors it and the new key cosigns it, and no other roster key signs that row (present `cosigners()` as the new key alone). An eviction is the proposer's `identity:occurrence_revocation`. Every OTHER roster key votes by an `objection:assent:v1` or `objection:raised:v1` row (`cohort` `self`, `cohort_key_id` the identity key, `cohort_scope` `self`, the voter its author) naming the proposal in `refs.answers`. Present that row with `seat_kind()` = `SeatKind::Answer`, `signer()` the voting key, `answers()` the proposal's id (the id is also in `names()`), `says()` `"assent"` or `"raised"`, and `obj()` `Obj::Key` of the identity key (the answer's `cohort_key_id`; an answer whose object is not the proposal's roster is not read). `says()` is now a method of `SeatRow` (it moved up from `WindowRow`; a row type implements it once, and a window row inherits it). The count: a strict majority of the roster at the head the proposal names approving, the proposer counted, lands the change at once; a strict majority of the OTHERS raising refuses it at once; neither needs a clock, a concluder or a landing row. `seat::voices` and `seat::voices_with` read each held `Answer` that answers the proposal and says `assent` as a voice of it (through the key view, as every voice); `seat::answer_keys` gives (assenting, raising) keys. A key counts once however it speaks (a statement on a counted revocation row, an assent), and a key that answered both ways says nothing. The count is read over the rows of the past it is given: at a row `at`, the answers in `at`'s past; at the current reading, every answer held. More held answers only add voices, so a change lands or is refused once; the text's one non-monotone clause is the key that answers both ways. A row naming a landed change as its head holds the answers that landed it. An occurrence of a key already seated at the head it names is no roster change: no count, no window, it seats nothing new. Present only the `self`-scoped occurrence as the proposal. The lone path (the `self_roster_add` and `self_roster_evict` windows and their landings) is unchanged. **As shipped in 0.6.12:** the crate carries the reading: `seat::quorum_standing(c, law, spec, at, q)` returns `Quorum::Landed`, `Refused`, `Open` or `NoChange` (`at`: `None` the current reading, `Some(a)` the past of row `a`); `seat::stands(c, law, spec, i)` is "concluded, and landed where a self-roster change". A counted self-roster change concludes as a proposal and seats nothing until it lands; a row that names it as a head must hold the answers that landed it (`members_at` reads them with the change), and a row built on a change that has not landed is void with it. `person_at`, `person_keys`, `rosters_by_key` and every count over persons read it through `Seats`. The causal bound (CC 3.3.6.4): an answer whose own past already holds the met count (or the cancel count) is disregarded, so a late raise does not withdraw an assent that landed the change, and an assent and a raise by one key before the count is met, or concurrent, say nothing. Known gaps (also in the model): the tips fold of a forked roster and `contested_out` re-count an addition or eviction without its answers.
 
+**The one presentation of a self roster's proposal (counted path and lone path in one row).** An eviction proposal is a seat row of kind `Unseat`, and an addition proposal a seat row of kind `Offer`, each under its policy (`self_roster_evict`, `self_roster_add`; `conf()` `Group`, the roster in `obj()`, the head it names in `head()`) AND the same row opens its window: `win_kind()` is `Open`, `window()` the policy name, and `evicts()` (the one key an eviction removes) or `adds()` (the keys an addition seats) are given. The held row (`window:held`, `WinKind::Receipt`) and the landing (`window:landed` or `window:refused`, `landing()`) name the proposal (`of()`). Answers are one row kind for both paths: `seat_kind()` `Answer`, `signer()` the voting key, `of()` and `answers()` the proposal's id, `says()` `assent` (or `approve`), `raised` (or `object`) or `withdraw`, and `obj()` the identity key of the roster's person (`Obj::Key`), as for the counted path. The two vocabularies are read as one before anything is counted (`window::canon`): a key that says both says one thing. Both paths read the same rows. (1) The proposal is open and ends nothing until it lands. (2) A majority of the roster at its head approving by answer rows (the proposer counted, `cosigners()` among them), with no landing, lands it at once through `quorum_standing`; its end or seat is at the proposal. (3) A landing that STANDS (`CutSpec::landing_stands`; the recount of the rows concurrent with it, CC 3.3.6.4 "Recount") lands it alone; its end or seat is at the landing. (4) A contested landing with no majority leaves the proposal open: the target stays seated and the key of an addition is not seated. (5) With both met, the key is ended or seated once. A proposal that did not land by its count is void for what is built on it, EXCEPT its own window rows (the held row, the answers, the landing, a withdrawal of those) and what has a standing landing of it in its past; a proposal its count refused comes back through no landing. A store that presents the proposal as a plain `Open` row (kind not `Unseat` or `Offer`) still gets the lone path's answers: a majority of answers with no landing lands nothing there (a stated limit; present the one row above).
+
 A lone addition is weaker than a lone eviction, as the text has it (CC 3.3.6.4: "One
 objection of two others does not stop a lone addition... only a strict majority of the others refuses it"): a live
 genesis key in a three-key roster adds a key over one objection, a stated cost. The residual, in the
@@ -883,8 +885,8 @@ concurrent with the row by rule 4, and no instant.
 
 **The keys a row reaches** (persist). Over the concluded set, with no instant: `seat::person_keys(c, law, spec,
 person)` gives a person's live keys (named by its genesis key; the inverse of `persons_of`: a key of two persons,
-an agent's key and a key that revoked itself are none of its keys, and a person whose genesis key revoked itself
-has none), and `seat::nodes_of(c, law, spec, owner)` gives the node keys whose owner is `owner`, the inverse of
+an agent's key and a key that revoked itself are none of its keys; a person whose genesis key revoked itself
+keeps its other live keys), and `seat::nodes_of(c, law, spec, owner)` gives the node keys whose owner is `owner`, the inverse of
 the one owner reading `seat::live_owner` over `Seats::owner` (the `owner` seat over the node's key, held by the owner's own signature or
 acceptance; a withdrawn or revoked binding, two live owners, or the node's own revocation, and it is none; a
 re-binding ends the binding before it). Which keys are nodes is the key
@@ -1511,6 +1513,34 @@ window's landing); `waits()` the row that conclusion waits on, if any; `genesis_
 reach applies to a binding whose identity is the key or is not stated: the store MUST fill it). Derive no
 `Kind::Withdraws` from an eviction.
 
+### A person and their devices (0.7.4)
+
+The rules: `models/causal_kernel/PERSONS_AND_DEVICES.md`. The trait methods to present and the new functions: the two lists under
+`[0.7.4]` in `CHANGELOG.md`. The order of a reading, where the store holds key rows and device links:
+
+1. The key lane alone, as before.
+2. `c0`: the rows concluded with no key view and no links.
+3. `seat::self_roster_ends(&c0, ..)`: the ends of device keys.
+4. `c1`: concluded again with `CutSpec::links` = `Links::of(&c0)` and no key view; `key_end::final_by_ack` is read over `c1`.
+5. The key reading (`key_end`) from the key lane, those ends and those final counts.
+6. `c2`: concluded with the key view and NO links.
+7. `c3`: concluded with the key view and `Links::of(&c2)`. Every answer is asked of `c3`.
+
+- **Whether a device is a person's** is `seat::person_keys`, never whether one row that names it concluded or was delivered.
+- **Before anything that can't be undone** ask `seat::act_in_force` or `seat::author_person_at`: concluded is not in force.
+- **Writing a change of a list**: `seat::next_change_names` gives the heads and the cited rows; name all of them. Give it the key
+  that writes the row (`own`), above all for a removal.
+- **The window tables of a list**: `window::spec_from_policy` needs the `seat` the list counts (`self` over a person's list, `key` over a
+  voice's) for `self_roster_evict` and `self_roster_add`, and refuses a row that says `self+key` without one. Keep that error: with no
+  table for its window an opener concludes nothing, so no one-day change ever lands.
+- **The instants of a one-day change**: a landing or waiting row that states none has not waited, so the landing stands by its count
+  alone. `WindowRow::spans_window` left at `None` is read as a day that passed wherever the count was not met before the landing.
+- **One key on the list for each device.** The list counts keys. Where a person's first key is on a device, it is that device's key.
+- **Objecting to a one-day removal**: the answer names the first request, the one that landed, and does not have the landing in its
+  past. A one-day removal stays open to that objection: an app does not call it final.
+- **Sending**: `seat::device_list_owed` for a contact, `audience::audiences_owing` for a removal, its window and its answers. Present
+  every row of the person with its instant.
+
 ### Rosters, rivals and officers (P12)
 
 - **P12(c)**: window rows are in the seat set. Present the `landed` landing and the rows of an open window with the
@@ -1861,6 +1891,15 @@ yours (see above) and you gather the Commits of a group.
   Welcomes, once per call; no Welcome for `me`, exactly the plain reading. `commit_delta_from` differs from `commit_delta`
   only for a start whose `prev` is not held: its delta is from its own tree (its stated leaves added, none removed).
   A KeyPackage row is told by `CommitRow::is_key_package` (default false, like `is_commit`: the adopter presents it).
+- **A Welcome's `sub` is the member; a device signs the KeyPackage (0.7.4, CC 5.1).** `WelcomeRow::welcome_joiner` returns the
+  row's `sub`: the MEMBER whose device joins (a person, an agent, or in a private room a voice), not a device key.
+  `mls::welcome_counts` reads it seated at the Commit's roster head, and the Commit must spend a KeyPackage row signed under
+  ANY live device key of that member (its first key or a later one). The link from member to device is read as a leaf
+  vouch's is: in the KeyPackage row's own causal past, so a device's KeyPackage names the head of its person's key roster that
+  seats the device (as its vouch does); an eviction or revocation of the device in the Commit's past ends it. A further device
+  of a seated member takes a leaf with no change of the roster. `welcome_starts` and the `_from` readings take `me` as the
+  reader's DEVICE keys: a Welcome makes a start only where the Commit spends a KeyPackage signed by a key of `me` that serves
+  the member; a Welcome for a sibling device of the same member gives no start.
 - **`mls::key_package_served(&c, &law, &spec, &who, &room, &commits, &package) -> bool`** (0.6.21, M12): whether a store
   serves the KeyPackage. It is held and a KeyPackage (`CommitRow::is_key_package`, default false: the adopter
   presents it); an ordinary one is served while unspent (`key_package_spent_by` empty); one stating `last_resort` is

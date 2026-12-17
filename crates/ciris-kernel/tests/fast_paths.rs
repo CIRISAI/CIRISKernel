@@ -9,6 +9,8 @@
 //!   replaced;
 //! * `key_end::retained` against the per-row reading of `key_end::ended`.
 
+#![allow(deprecated)] // left_in_past, against its definition
+
 mod common;
 #[path = "common/dag.rs"]
 mod dag;

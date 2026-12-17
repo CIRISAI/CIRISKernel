@@ -193,9 +193,10 @@ fn the_genesis_key_revoked_in_the_seat_lane_with_no_registered_offer() {
     ];
     let (x, concl) = read(&extra, "at", &[], false);
     assert!(concl.iter().all(|(_, c)| *c), "{concl:?}");
-    // a person whose genesis key revoked itself has no live key, and its devices speak for no one
-    assert_eq!(x.keys, set(&[]));
-    assert_eq!((x.voice_d, x.voice_g), (None, None));
+    // the name outlives a revoked genesis key (CC 3.3.6.4): its device is still the person's, and the revoked key itself
+    // speaks for no one
+    assert_eq!(x.keys, set(&["D"]));
+    assert_eq!((x.voice_d.as_deref(), x.voice_g), (Some("G"), None));
     assert_eq!(x.at_g, None);
 }
 

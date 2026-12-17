@@ -35,8 +35,8 @@
 //!   forkers read as persons.
 use super::{
     concluded_over, for_reader, founding, kv_of, members_at_with, newer_head_in_past_v, persons_at_with, persons_of,
-    reader_ends, roster_offer, roster_word, seat_scopes, signed_by, signers, stay_end, voices_with, Conf, MembersAt,
-    Obj, ObjOf, Persons, Policy, SeatKind, SeatLaw, SeatRow, Seats, AGENT,
+    reader_ends, roster_offer, roster_word, seat_scopes, signed_by, signers, voices_with, Conf, MembersAt, Obj, ObjOf,
+    Persons, Policy, SeatKind, SeatLaw, SeatRow, Seats, AGENT,
 };
 use crate::cut::CutSpec;
 use crate::layers::{Concluded, Past};
@@ -417,10 +417,16 @@ impl<'c, 'a, R: SeatRow, S: CutSpec<R>> Ctx<'c, 'a, R, S> {
                 && q.to().iter().any(|k| el.contains(k))
                 && window;
         }
-        if q.seat_kind() == SeatKind::Withdraw && el.contains(q.signer()) {
+        // a person's own end of its stay is its person's, from any live device: the keys a withdrawal's signer signs as
+        let sg = |a: &R| match self.idx(a.id()) {
+            Some(at) => super::act_signs(self.c, self.law, self.spec, at, a.signer()),
+            None => core::iter::once(a.signer().clone()).collect::<BTreeSet<R::Key>>(),
+        };
+        let sw = sg(q);
+        if q.seat_kind() == SeatKind::Withdraw && sw.iter().any(|k| el.contains(k)) {
             let by: BTreeMap<&R::Id, &R> = p.iter().map(|&i| (self.row(i).id(), self.row(i))).collect();
             let held = |a: &R| by.contains_key(a.id()) && self.idx(a.id()).is_some_and(|ai| self.c.g.in_past(ai, qi));
-            if stay_end(self.law, &by, q, &held).as_ref() == Some(obj) {
+            if super::stay_end_by(self.law, &by, q, &sw, &held, &sg).iter().any(|(_, room)| room == obj) {
                 return window;
             }
         }

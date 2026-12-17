@@ -58,6 +58,13 @@ CASES = [
      R("w", "S"), R("t", "A", ("S", H), family="act:ack"), W(), ("kept",)),
     ("kept table: a named party may withdraw a row of a family the model lets the subject withdraw (chat:general)",
      R("w", "S"), R("t", "A", ("S", H), family="chat:general"), W(), adm(2)),
+    ("a leaf vouch (CC 5.1): the key that signed it withdraws it", R("w", "A"), R("t", "A", ("S",), family="mls:leaf_vouch"), W(), adm(1)),
+    ("a leaf vouch: the member it names, by a key that did not sign it, does not",
+     R("w", "S"), R("t", "A", ("S",), family="mls:leaf_vouch"), W(), ("not_admitted",)),
+    ("a leaf vouch: another key of its signer's person does not",
+     R("w", "A2"), R("t", "A", ("S",), family="mls:leaf_vouch"), W(persons={"A2": "A"}), ("not_admitted",)),
+    ("a leaf vouch: a delegate of its signer does not",
+     R("w", "P"), R("t", "A", ("S",), family="mls:leaf_vouch"), W(delegates={("A", "P"): "d"}, past={("d", "w"): True}), ("not_admitted",)),
     ("kept table: the author withdraws a row of a kept family",
      R("w", "A"), R("t", "A", ("S", H), family="act:ack"), W(), adm(1)),
     ("kept table: a per-selector family, the counted arm (admission:unit act=group): kept",
@@ -154,7 +161,7 @@ CASES = [
      W(recoveries={("A", "D"): "r2", ("S", "D"): "r1"}, past={}), ("wait", "r1")),
 ]
 
-PLANTS = ("stranger_admitted", "owner_node_reached", "owner_past_unread", "owner_head_unnamed", "owner_signer_unread", "owner_kept_bars",
+PLANTS = ("stranger_admitted", "leaf_vouch_by_person", "owner_node_reached", "owner_past_unread", "owner_head_unnamed", "owner_signer_unread", "owner_kept_bars",
           "owner_arm_unread", "quorum_open", "rule0_any_cosigner", "person_unread",
           "affiliation_read", "kept_unread", "kept_binds_author", "kept_unbinds_delegate", "proxy_unread",
           "proxy_competing_unread", "delegate_unread", "delegate_past_unread", "wait_unread", "rule_highest",

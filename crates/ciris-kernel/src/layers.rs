@@ -25,7 +25,7 @@ pub fn kept<R: Row>(offered: &[R], wf: impl Fn(&R) -> bool) -> Vec<&R> {
             left[i] = usize::MAX;
             continue;
         }
-        let names: BTreeSet<&R::Id> = r.names().iter().collect();
+        let names: BTreeSet<&R::Id> = crate::parents(r).collect();
         left[i] = names.len();
         for n in names {
             waiting_on.entry(n).or_default().push(i);
@@ -269,7 +269,7 @@ pub fn arrive<'a, R: Row>(
             let mut k = 0;
             while k < waiting.len() {
                 let w = waiting[k];
-                if wf(w) && w.names().iter().all(|n| ids.contains(n)) {
+                if wf(w) && crate::parents(w).all(|n| ids.contains(n)) {
                     waiting.remove(k);
                     ids.insert(w.id());
                     held.push(w);

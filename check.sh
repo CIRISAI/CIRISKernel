@@ -58,8 +58,21 @@ step "check_election (C1 to C5)"          election  python3 -I models/causal_ker
 step "check_acts (act to policy)"        acts      python3 -I models/causal_kernel/check_acts.py
 step "check_charter (licence classes)"   charter   python3 -I models/causal_kernel/check_charter.py
 step "check_lone_acts (quarantine, slash, takedown)" loneacts python3 -I models/causal_kernel/check_lone_acts.py
+step "check_acts_by_person (an act is its person's)" actsperson python3 -I models/causal_kernel/check_acts_by_person.py
+step "check_links (a device and its person)" devlinks python3 -I models/causal_kernel/check_links.py
+step "check_device_list (a person's list)" devlist python3 -I models/causal_kernel/check_device_list.py
+step "check_named_rows (what a change names)" namedrows python3 -I models/causal_kernel/check_named_rows.py
+step "check_next_names (what the next change names)" nextnames python3 -I models/causal_kernel/check_next_names.py
+step "check_node_claims (a person's nodes)" nodeclaims python3 -I models/causal_kernel/check_node_claims.py
+step "check_removal_audience (who is told)" rmaud python3 -I models/causal_kernel/check_removal_audience.py
+step "check_target_assent (the target's yes)" tassent python3 -I models/causal_kernel/check_target_assent.py
+step "check_window_person (who took it)" winperson python3 -I models/causal_kernel/check_window_person.py
+step "check_lone_silence (signs of life)" lonesil python3 -I models/causal_kernel/check_lone_silence.py
+step "check_author_device (the author's devices)" authdev python3 -I models/causal_kernel/check_author_device.py
+step "check_signers_presented (who is presented)" signpres python3 -I models/causal_kernel/check_signers_presented.py
 step "check_trust_rows (the walk)"       trustrows python3 -I models/causal_kernel/check_trust_rows.py
 step "check_resignation (wrap, dissolved)" resign   python3 -I models/causal_kernel/check_resignation.py
+step "check_cosigner_end (what a withdrawal ends)" cosignend python3 -I models/causal_kernel/check_cosigner_end.py
 step "check_audience (placement)"         audience  python3 -I models/causal_kernel/check_audience.py
 step "check_root_placement (a row stating none)" rootplace python3 -I models/causal_kernel/check_root_placement.py
 step "family_placement (the pinned table)" famtable python3 -I tools/family_placement.py --check
@@ -73,6 +86,7 @@ step "room_key_vectors (a room row's door)" rkvec  python3 -I models/causal_kern
 step "check_key_person (a key's person)"   keyperson python3 -I models/causal_kernel/check_key_person.py
 step "check_count_heads (newest heads)"    cheads    python3 -I models/causal_kernel/check_count_heads.py
 step "check_roster_merge (one roster)"   rmerge    python3 -I models/causal_kernel/check_roster_merge.py
+step "check_self_line (a device list)"   selfline   python3 -I models/causal_kernel/check_self_line.py
 step "check_roster_change (change kind)"  rchange   python3 -I models/causal_kernel/check_roster_change.py
 step "check_epoch (a room's epochs)"      epoch     python3 -I models/causal_kernel/check_epoch.py
 step "check_rosters (one roster)"         rosters   python3 -I models/causal_kernel/check_rosters.py
@@ -105,7 +119,7 @@ if [ "${CHECK_SKIP_PLANTS:-}" = 1 ]; then
 else
   step "ciris-kernel plants"                 plants    bash tools/kernel_crate_plants.sh
 fi
-step "tla (TLC, nine specs, plants)"       tla       bash tools/tla_check.sh
+step "tla (TLC, ten specs, plants)"       tla       bash tools/tla_check.sh
 
 echo "---"
 if [ $rc -eq 0 ]; then

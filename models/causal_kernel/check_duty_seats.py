@@ -517,7 +517,7 @@ CASES += [
 ]
 PLANTS += ("lone_regrowth_unread", "counted_recount_unread", "growth_any_body")
 # the ruling of 2026-12-01 (CC 2.7.7, 2.7.8): one body's concurrent COUNTED changes by the same deciding voices at the
-# same head are one batch, each read at the head it names (MUTATION counted_batch_unread: re-counted against each other,
+# same head are one batch, each read at the head it names (re-counted against each other,
 # n even none stand, n odd all stand). A's self roster, founded by A alone, with n adds each signed by A and cosigned by
 # the device it adds.
 _SG = ST.offer("g", "A", ("A",), "self", "@", "self")
@@ -552,7 +552,8 @@ CASES += [
     ("different voice sets at one head are not a batch: {A,B} seating D and {B,C} seating E are re-counted (unchanged)",
      [_G6, _vc("x1", "D", "AB"), _vc("x2", "E", "BC")], [("D", "moderate", F), ("E", "moderate", F)], None),
 ]
-PLANTS += ("counted_batch_unread",)
+# (no planted fault for the batch of counted changes of a list: a list's change is judged at its own past, D11, so the batch
+# no longer decides one; the cases above stay)
 
 
 @contextlib.contextmanager

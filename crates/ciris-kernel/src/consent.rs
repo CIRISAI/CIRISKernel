@@ -99,7 +99,7 @@ pub enum Kind {
 pub trait ConsentRow: Row {
     /// An entry of `attestation_prefixes`.
     type Class: AsRef<str>;
-    /// An instant (persist: `Micros`).
+    /// An instant, in any one unit the caller uses throughout.
     type T: Ord + Copy;
     /// What the row is.
     fn kind(&self) -> Kind;

@@ -105,6 +105,22 @@ pub trait Row {
     fn names(&self) -> &[Self::Id];
     /// The key that signed it.
     fn signer(&self) -> &Self::Key;
+    /// Whether `id`, one of [`names`](Row::names), is a PARENT of this row: a row that must be held before this one is
+    /// read, and in its past. Default: every id it names. On the wire `names` carries every id a row names under any
+    /// role, flattened; for a change of a device list or a voice's list, an id that is only there as a row the end
+    /// holds good (`trusted_through`) or a row a waiting row cites is no parent and is not waited for. A row type that
+    /// reads those fields implements this with [`window::is_parent_of`]; the layers, [`Held`](held::Held) and
+    /// [`HeldView`](held_view::HeldView) all read the parents through [`parents`].
+    fn is_parent(&self, _id: &Self::Id) -> bool {
+        true
+    }
+}
+
+/// The ids that must be held before row `r` is read: its [`names`](Row::names) that are [`parents`](Row::is_parent).
+/// The one place the layers, `Held`, `HeldView` and the graph read what a row waits for, and the one function a caller
+/// that collects and waits on its own side asks.
+pub fn parents<R: Row>(r: &R) -> impl Iterator<Item = &R::Id> + '_ {
+    r.names().iter().filter(move |n| r.is_parent(n))
 }
 
 /// What an answer waits on: the row it reads that the caller does not hold. An answer that is `Err(Wait(x))`
@@ -124,7 +140,7 @@ pub struct Wait<I>(pub I);
 /// row, never from a clock, so two nodes holding the same rows give the same answer (CC 2.7.9: a reading at a
 /// node's own present binds only that node).
 pub trait Dated: Row {
-    /// An instant (persist: `Micros`).
+    /// An instant, in any one unit the caller uses throughout.
     type Instant: Ord + Copy;
     /// The instant the row's signer states for it (persist: `asserted_at`), when it states one.
     fn asserted_at(&self) -> Option<Self::Instant>;

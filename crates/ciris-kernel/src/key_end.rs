@@ -30,7 +30,7 @@ pub enum EndRule {
 
 /// The fields of a key's records and statements.
 pub trait KeyEndRow: Row {
-    /// An instant (persist: `Micros`).
+    /// An instant, in any one unit the caller uses throughout.
     type T: Ord + Copy + core::ops::Sub<Output = Self::T>;
     /// For a key record: the key, its from, its until, the old key (rotation), the old key's instant, the
     /// signatures carried and whether an end is required.
@@ -440,9 +440,25 @@ pub fn counts_for<R: KeyEndRow + SeatRow>(
     counts_with(c, i, k, &own, final_, roster)
 }
 
+// how an end `e` of a key reads row `x` by its kind, where it does: the key's own revocation
+// ([`crate::seat::revoked_row_stands`]), and a rotation, which replaces the key and takes back no founding record or accepted
+// seat it signed (R3a); `None`: the plain end rule
+fn read_by_kind<R: KeyEndRow + SeatRow>(c: &Concluded<'_, R>, e: usize, x: usize) -> Option<bool> {
+    if let Some(old) = c.g.row(e).record().and_then(|q| q.succ_of) {
+        let xr = c.g.row(x);
+        let seat = matches!(crate::seat::key_row_class(c, xr), Some(crate::seat::KeyRowClass::Seat));
+        return (seat && crate::seat::signed_by(xr, old)).then_some(true);
+    }
+    crate::seat::revoked_row_stands(c, e, x)
+}
+
 // the plain end rule, limb (a): row `x` is in end `e`'s past (and, where both state an instant, before it)
 // (a revoke-all end, [`Reach::All`], keeps no row: the text voids every row the key signed)
-fn before<R: KeyEndRow>(c: &Concluded<'_, R>, x: usize, e: usize, ra: Reach<R::T>) -> bool {
+fn before<R: KeyEndRow + SeatRow>(c: &Concluded<'_, R>, x: usize, e: usize, ra: Reach<R::T>) -> bool {
+    // a key's own revocation reads a device-list row, a founding record and an accepted seat by kind (D12, R3a)
+    if let Some(v) = read_by_kind(c, e, x) {
+        return v;
+    }
     match ra {
         Reach::All => false,
         Reach::Past => c.g.in_past(x, e),
@@ -483,14 +499,20 @@ fn counts_with<R: KeyEndRow + SeatRow>(
         return false;
     }
     let r = c.g.row(i);
-    // the final counts this row is part of: the count itself, or a row it names
+    // the final counts this row is part of: the count itself, a row it names, or a founding record or an accepted seat in its
+    // past (R3a: the seats it was counted over)
+    let seat = matches!(crate::seat::key_row_class(c, r), Some(crate::seat::KeyRowClass::Seat));
     let finals: Vec<usize> = final_
         .iter()
         .filter_map(|f| c.g.idx(f))
-        .filter(|&fi| fi == i || c.g.row(fi).names().contains(r.id()))
+        .filter(|&fi| fi == i || c.g.row(fi).names().contains(r.id()) || (seat && c.g.in_past(i, fi)))
         .collect();
     key_ends(c, k, roster).into_iter().all(|(e, ra)| {
-        // revoke-all voids every row of the key: neither the reader's own line nor a final count keeps one
+        // a key's own revocation reads some rows by kind ([`crate::seat::revoked_row_stands`]); revoke-all voids every other
+        // row of the key: neither the reader's own line nor a final count keeps one
+        if let Some(v) = read_by_kind(c, e, i) {
+            return v;
+        }
         ra != Reach::All
             && (before(c, i, e, ra)
                 || own.iter().any(|&a| (a == i || c.g.in_past(i, a)) && !c.g.in_past(e, a))

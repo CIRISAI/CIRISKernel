@@ -247,6 +247,9 @@ def w2(*xs, base=None):
 
 
 NV2 = NV + ("h2",)
+# admissions on the version h2, stating no `mls`
+ADM2 = M.ST.offer("adm2", "a", "p2", "member", "f", "group", ("h2",), head=("h2",), cosigners=("p2", "a", "b"))
+ADM3 = M.ST.offer("adm3", "a", "p3", "member", "f", "group", ("adm2",), head=("adm2",), cosigners=("p3", "a", "b"))
 M2 = [
     ("M2.1 a Commit of the head's group and suite stands", w2(G1C), "g1", True),
     ("M2.2 a Commit of another gen than its head states does not stand", w2(mc("g1", NV, 2, S0)), "g1", False),
@@ -273,6 +276,23 @@ M2 = [
     ("M2.9b the same citing a KeyPackage of S1 stands", w2(H2, mc("g2", NV2, 2, S1, head=("h2",), cites=("kg2",))), "g2", True),
     ("M2.9d a Commit citing a KeyPackage that states no suite does not stand",
      w2(H2, mc("g2", NV2, 2, S1, head=("h2",), cites=("kgn",))), "g2", False),
+    ("M2.9e a Commit citing the withdrawal it follows and removing that leaf stands: a withdrawal states no suite",
+     w2(H2, WD3, mc("g2", NV2 + ("wd3",), 2, S1, head=("h2",), cites=("kg2", "wd3"), leaves=("d1", "d2"))), "g2", True),
+    ("M2.9f the same keeping the leaf does not stand",
+     w2(H2, WD3, mc("g2", NV2 + ("wd3",), 2, S1, head=("h2",), cites=("kg2", "wd3"), leaves=("d1", "d2", "d3"))), "g2", False),
+    ("M2.15a a Commit whose head is an admission stands on the group of the version beneath it",
+     w2(H2, ADM2, mc("g2", NV2 + ("adm2",), 2, S1, head=("adm2",))), "g2", True),
+    ("M2.15b the same of another group than that version's does not",
+     w2(H2, ADM2, mc("g2", NV2 + ("adm2",), 1, S0, head=("adm2",))), "g2", False),
+    ("M2.15c two admissions, one on the other, above the version: the same", w2(H2, ADM2, ADM3, mc("g2", NV2 + ("adm3",), 2, S1,
+                                                                                head=("adm3",))), "g2", True),
+    ("M2.15d a version that states no mls is not passed: no Commit on an admission above it stands",
+     w2(H2, without(rh("h3", ("h2",), 2, S1), "mls") | {"head": ("h2",)}, dict(ADM2, head=("h3",), names=("h3",)),
+        mc("g2", NV2 + ("adm2",), 2, S1, head=("adm2",))), "g2", False),
+    ("M2.15e a successor group written on the version beside the admission ends a Commit on the admission",
+     w2(H2, ADM2, rh("h3", ("h2",), 3, S1), mc("g2", NV2 + ("adm2",), 2, S1, head=("adm2",))), "g2", False),
+    ("M2.15f two admissions beside each other on one version: a Commit naming both stands",
+     w2(H2, ADM2, dict(ADM3, head=("h2",), names=("h2",)), mc("g2", NV2 + ("adm2", "adm3"), 2, S1, head=("adm2", "adm3"))), "g2", True),
     ("M2.10 a head of a lower gen than one in its past is ill-formed: no Commit on it stands",
      w2(rh("h2", ("addp",), 2, S0), rh("h3", ("h2",), 1, S0), mc("g1b", NV + ("h3",), 1, S0, head=("h3",))), "g1b", False),
     ("M2.10b the same head stating a suite too: no Commit on it stands (also ill-formed in place)",
@@ -375,6 +395,9 @@ M12_SPENT = [
 # (name, rows, commits, package, want): whether the store serves the KeyPackage (M12); rows built without the shared KP
 KSO = dict(CK.row("ko", "key_package", "d1", ()))
 KSL = dict(CK.row("kl", "key_package", "d1", ()), last_resort=True)
+K3O = CK.row("k3o", "key_package", "d3", ("a3",))
+EV3 = M.ST.unseat("ev3", "p1", "d3", "self", "S", "group", ("a3",), head=("a3",), policy="self_roster_evict", counted="self",
+                  cosigners=("d1", "d2"))
 CS1 = commit("s1", NV, cites=("ko",), at=5, digest=7)
 CS2 = commit("s2", NV, cites=("kl",), at=6, digest=9)
 M12_SERVED = [
@@ -383,6 +406,11 @@ M12_SERVED = [
     ("M12.4 the ordinary one spent: the last-resort one is served, and still served after it is used once",
      W + [KSO, KSL, CS1, CS2], ["s1", "s2"], "kl", True),
     ("M12.5 an ordinary KeyPackage, once spent, is not served", W + [KSO, KSL, CS1], ["s1"], "ko", False),
+    ("M12.6 a live device's unspent KeyPackage is served", WNR + [K3O], [], "k3o", True),
+    ("M12.7 the KeyPackage of a device whose key is revoked is not served", W + [K3O], [], "k3o", False),
+    ("M12.8 the KeyPackage of a device removed from its person's list is not served", WNR + [K3O, EV3], [], "k3o", False),
+    ("M12.9 nor its last-resort one", WNR + [dict(K3O, last_resort=True), EV3], [], "k3o", False),
+    ("M12.10 the removal of one device leaves another's KeyPackage served", WNR + [KSO, EV3], [], "ko", True),
 ]
 
 
@@ -662,6 +690,87 @@ M13_WELCOME = [
 ]
 
 
+# ---- the member and the device (CC 5.1): a Welcome's `sub` is the MEMBER whose device joins --------------------------------
+# p1's devices d1, d2, d3 are seated in its self roster by a3. A KeyPackage of a device names that head (the link is read in
+# the KeyPackage's own past, as a vouch's is, M10); p1's first key reads as itself. The Welcome's `sub` is the member p1; the
+# KeyPackage the Commit spends may be signed under any live device key of p1, not only its first.
+KD = lambda id, dev, names=("a3",): dict(kpg(id, S0), signer=dev, names=tuple(names))
+RV2 = lambda tt: dict(MC.KE.revoke("rv2", "d2", 3, names=("a3",)), tt=tuple(tt))
+RV1 = dict(MC.KE.revoke("rv1", "d1", 3, names=("a3",)), tt=("kd1",))
+EV2 = lambda tt: dict(M.ST.unseat("ev2", "p1", "d2", "self", "S", "group", ("a3",), head=("a3",), policy="self_roster_evict",
+                                  counted="self", cosigners=("d1", "d3")), tt=tuple(tt))
+DST = lambda *cites, names=NV, **kw: mc("st", names, 1, S0, prev="gp", cites=cites, **kw)       # a start citing the KeyPackages
+AGS = dict(M.ST.offer("ag", "a", "AG", "agent", "f", "group", ("addp",), head=("addp",), policy="community_invite",
+                      cosigners=("AG", "a", "b")), mls=mv(1, S0))
+W13N = [x for x in W13 if x["id"] != "rv3"]                       # the world without d3's revocation
+LD = mc("l1", NV + ("st",), 1, S0, prev="st", leaves=("d2",))     # extends a start that holds no d1 leaf
+M13_WELCOME += [
+    ("M13.d1 CC 5.1: a Welcome for the member p1, the KeyPackage signed by its second device d2: it counts",
+     w13(KD("kd2", "d2"), DST("kd2"), W1("w1", "p1", "st")), "w1", True),
+    ("M13.d2 the same with a third device d3, in the world where d3 is not revoked",
+     W13N + [KD("kd3", "d3"), DST("kd3"), W1("w1", "p1", "st")], "w1", True),
+    ("M13.d2b d3 revoked in the held rows without reaching its KeyPackage (M10.5; rv3 holds only its vouches good): no",
+     w13(KD("kd3", "d3"), DST("kd3"), W1("w1", "p1", "st")), "w1", False),
+    ("M13.d3 the first device d1 too, and the first key p1 (M13.1) as before",
+     w13(KD("kd1", "d1"), DST("kd1"), W1("w1", "p1", "st")), "w1", True),
+    ("M13.d4 a `sub` naming the device's own key: a device is not a member, it is not seated: no",
+     w13(KD("kd2", "d2"), DST("kd2"), W1("w1", "d2", "st")), "w1", False),
+    ("M13.d5 a KeyPackage signed by a key that is not a device of p1: no",
+     w13(KD("kz", "z"), DST("kz"), W1("w1", "p1", "st")), "w1", False),
+    ("M13.d6 a KeyPackage signed by another member (p2, seated), the Welcome's `sub` p1: no",
+     w13(DST("kj2"), W1("w1", "p1", "st")), "w1", False),
+    ("M13.d7 the Commit cites a device's KeyPackage and another member's: p1's device serves",
+     w13(KD("kd2", "d2"), DST("kd2", "kj2"), W1("w1", "p1", "st")), "w1", True),
+    ("M13.d8 a device's KeyPackage that names no voice (its link is not in its past): no",
+     w13(KD("kd2", "d2", ()), DST("kd2"), W1("w1", "p1", "st")), "w1", False),
+    ("M13.d9 the device revoked before its KeyPackage (the revocation in its past): no",
+     w13(RV2(("kd2",)), KD("kd2", "d2", ("a3", "rv2")), DST("kd2", names=NV + ("rv2",)), W1("w1", "p1", "st")), "w1", False),
+    ("M13.d10 the device revoked after its KeyPackage, the revocation in the Commit's past: no",
+     w13(RV2(("kd2",)), KD("kd2", "d2"), DST("kd2", names=NV + ("rv2",)), W1("w1", "p1", "st")), "w1", False),
+    ("M13.d11 the same revocation held, not in the Commit's past, and holding the KeyPackage good: it counts",
+     w13(RV2(("kd2",)), KD("kd2", "d2"), DST("kd2"), W1("w1", "p1", "st")), "w1", True),
+    ("M13.d12 a revocation held that does not reach the KeyPackage and holds nothing good (M10.5): no",
+     w13(RV2(()), KD("kd2", "d2"), DST("kd2"), W1("w1", "p1", "st")), "w1", False),
+    ("M13.d13 the device evicted from p1's roster before its KeyPackage (the eviction in its past): no",
+     w13(EV2(()), KD("kd2", "d2", ("a3", "ev2")), DST("kd2", names=NV + ("ev2",)), W1("w1", "p1", "st")), "w1", False),
+    ("M13.d14 the device evicted after its KeyPackage, the eviction in the Commit's past: no",
+     w13(EV2(("kd2",)), KD("kd2", "d2"), DST("kd2", names=NV + ("ev2",)), W1("w1", "p1", "st")), "w1", False),
+    ("M13.d15 the same eviction held, not in the Commit's past, holding the KeyPackage good: it counts",
+     w13(EV2(("kd2",)), KD("kd2", "d2"), DST("kd2"), W1("w1", "p1", "st")), "w1", True),
+    ("M13.d16 p1 not seated at the Commit's head: its device's Welcome does not count",
+     w13(KD("kd2", "d2"), DST("kd2", names=("f",), head=("f",), leaves=()), W1("w1", "p1", "st")), "w1", False),
+    ("M13.d17 an agent: its own key signs the KeyPackage and is the `sub`, seated at the head: it counts",
+     w13(AGS, dict(kpg("kag", S0), signer="AG"), DST("kag", names=("addp", "ag"), head=("ag",), leaves=()),
+         W1("w1", "AG", "st")), "w1", True),
+    ("M13.d18 an agent's Welcome whose KeyPackage is signed by another key: no",
+     w13(AGS, dict(kpg("kag", S0), signer="z"), DST("kag", names=("addp", "ag"), head=("ag",), leaves=()),
+         W1("w1", "AG", "st")), "w1", False),
+]
+# (name, rows, me, commit, want): branch_standing_from (a start: the Commit stands for the reader with its prev not held)
+WDEV = w13(KD("kd2", "d2"), DST("kd2"), W1("w1", "p1", "st"), LA)
+M13 += [
+    ("M13.ds1 the device d2 that signed the KeyPackage: the Welcome for p1 is its start", WDEV, ["d2"], "l1", True),
+    ("M13.ds2 its sibling device d1 holds no start from that Welcome (same `sub`, another device)", WDEV, ["d1"], "l1",
+     ("wait", "gp")),
+    ("M13.ds3 the member's own first key p1 holds none either", WDEV, ["p1"], "l1", ("wait", "gp")),
+    ("M13.ds4 a reader holding both keys, d1 and d2: the start is d2's", WDEV, ["d1", "d2"], "l1", True),
+    ("M13.ds5 a Commit that spends the KeyPackages of two devices starts for each", w13(KD("kd1", "d1"), KD("kd2", "d2"),
+     DST("kd1", "kd2"), W1("w1", "p1", "st"), LA), ["d2"], "l1", True),
+    ("M13.ds6 and for the other", w13(KD("kd1", "d1"), KD("kd2", "d2"), DST("kd1", "kd2"), W1("w1", "p1", "st"), LA),
+     ["d1"], "l1", True),
+    ("M13.ds7 a third device that signed none of them: no start", w13(KD("kd1", "d1"), KD("kd2", "d2"), DST("kd1", "kd2"),
+     W1("w1", "p1", "st"), LA), ["d3"], "l1", ("wait", "gp")),
+    ("M13.ds8 a device whose KeyPackage the Commit cites but whose link ended (revoked in the Commit's past): no start for it",
+     w13(RV1, KD("kd1", "d1"), KD("kd2", "d2"), DST("kd1", "kd2", names=NV + ("rv1",), leaves=("d2",)),
+         W1("w1", "p1", "st"), LD), ["d1"], "l1", ("wait", "gp")),
+    ("M13.ds9 and the sibling whose link stands has it",
+     w13(RV1, KD("kd1", "d1"), KD("kd2", "d2"), DST("kd1", "kd2", names=NV + ("rv1",), leaves=("d2",)),
+         W1("w1", "p1", "st"), LD), ["d2"], "l1", True),
+    ("M13.ds10 a Welcome naming the device as `sub` (not a member): no start for it",
+     w13(KD("kd2", "d2"), DST("kd2"), W1("w1", "d2", "st"), LA), ["d2"], "l1", ("wait", "gp")),
+]
+
+
 def m13_answers():
     out = [M.welcome_counts(conclude(rows), "f", w) for _, rows, w, _ in M13_WELCOME]
     out += [M.branch_standing_from(conclude(rows), "f", me, c) for _, rows, me, c, _ in M13]
@@ -697,7 +806,8 @@ def m13_problems():
 M13_PLANTS = ["welcome_reads_ancestry", "welcome_kp_unread", "start_reads_ancestry", "start_free", "start_shadows", "member_starts",
               "joiner_by_full_reading", "joiner_reads_heads", "joiner_founder_unread", "joiner_ack_unread", "ack_unread", "asked_unread",
               "asked_any_signer", "asked_reused", "asked_answer_by_full_only", "asked_own_row_unread", "asked_own_row_standing",
-              "asked_acceptance_unread"]
+              "asked_acceptance_unread",
+              "welcome_joiner_is_key", "sibling_starts"]
 
 
 def m11_answers():
@@ -732,7 +842,7 @@ def m11_problems():
     return out
 
 
-M11_PLANTS = ["vouch_end_held_whole", "vouch_end_unread", "last_resort_spent", "last_resort_always_served"]
+M11_PLANTS = ["ended_device_served", "vouch_end_held_whole", "vouch_end_unread", "last_resort_spent", "last_resort_always_served"]
 
 
 def m2_answers():
@@ -767,7 +877,7 @@ def m2_problems():
     return out
 
 
-M2_PLANTS = ["group_unread", "suite_unread", "commit_mls_unread", "key_package_suite_unread", "welcome_tree_unread", "welcome_any_signer", "welcome_joiner_unseated", "end_by_own_past_only", "cross_group_prev", "group_reused",
+M2_PLANTS = ["admission_head_unread", "below_any_version", "cited_any_row", "group_unread", "suite_unread", "commit_mls_unread", "key_package_suite_unread", "welcome_tree_unread", "welcome_any_signer", "welcome_joiner_unseated", "end_by_own_past_only", "cross_group_prev", "group_reused",
              "concurrent_successor_picks", "suite_back", "suite_in_place"]
 
 

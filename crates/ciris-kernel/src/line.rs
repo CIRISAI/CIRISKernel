@@ -40,6 +40,35 @@ pub trait LineSpec<R: Row> {
         let _ = r;
         false
     }
+    /// Whether counted act `r` is behind acknowledged act `m` by the STRICT line: every head `r` names strictly in the
+    /// past of `m` itself, so a sibling of `m` at its own head is behind it too. By default none (the line leaves a
+    /// sibling alone, `older` over `m`'s own heads); a person's device list and a voice's list of room keys read it
+    /// for a change in force.
+    fn strict(&self, c: &Concluded<'_, R>, r: usize, m: usize) -> bool {
+        let _ = (c, r, m);
+        false
+    }
+    /// Whether counted act `r` stands beside acknowledged act `m` although the strict line leaves it behind (asked only
+    /// where [`LineSpec::strict`] holds and every head of `r` is in the past of `m`). By default never.
+    fn spares(&self, c: &Concluded<'_, R>, r: usize, m: usize) -> bool {
+        let _ = (c, r, m);
+        false
+    }
+}
+
+/// Whether counted act `r` is behind line act `m`: sibling-safe (every head of `r` strictly in the past of `m`'s own
+/// heads), or, where `spec` says the line is strict for `m`, every head of `r` strictly in the past of `m` itself.
+fn behind_by<R: Row, L: LineSpec<R>>(
+    c: &Concluded<'_, R>,
+    spec: &L,
+    (hr, hm): (&[R::Id], &[R::Id]),
+    (r, m): (usize, usize),
+) -> bool {
+    if spec.strict(c, r, m) {
+        older(c, hr, core::slice::from_ref(c.g.row(m).id())) && !spec.spares(c, r, m)
+    } else {
+        older(c, hr, hm)
+    }
 }
 
 fn older<R: Row>(c: &Concluded<'_, R>, heads: &[R::Id], than: &[R::Id]) -> bool {
@@ -94,13 +123,22 @@ pub fn own_line_with<R: Row, L: LineSpec<R>>(
         }
     }
     rows.sort_by_key(|&(a, _)| c.g.level(a));
+    // the changes the reader marked itself, by an acknowledgement naming them: a marked change puts no other marked one
+    // behind it by the strict line alone (D15)
+    let marked: BTreeSet<usize> = rows.iter().flat_map(|(_, named)| named.iter().copied()).collect();
     // the counted acts behind a line (sibling-safe), and those built on them, the line's own acts apart
     let void_for = |line: &BTreeSet<usize>| -> BTreeSet<usize> {
         let mut out: BTreeSet<usize> = acts
             .iter()
             .copied()
             .filter(|&r| {
-                !line.contains(&r) && line.iter().any(|&m| m != r && !c.g.in_past(r, m) && older(c, heads(r), heads(m)))
+                !line.contains(&r)
+                    && line.iter().any(|&m| {
+                        m != r
+                            && !c.g.in_past(r, m)
+                            && behind_by(c, spec, (heads(r), heads(m)), (r, m))
+                            && !(marked.contains(&r) && marked.contains(&m) && !older(c, heads(r), heads(m)))
+                    })
             })
             .collect();
         loop {
@@ -186,7 +224,7 @@ pub fn settle_except<R: Row, L: LineSpec<R>>(
     // in the past of `m`'s own heads is behind `m`, with no test of concurrency. A sibling of `m` is not.
     let behind = |r: usize, m: usize| {
         let beside = !c.g.in_past(r, m);
-        m != r && beside && !never_behind(r) && older(c, heads(r), heads(m))
+        m != r && beside && !never_behind(r) && behind_by(c, spec, (heads(r), heads(m)), (r, m))
     };
     let mut out: BTreeSet<usize> = BTreeSet::new();
     let mut out_ids: BTreeSet<&R::Id> = BTreeSet::new();

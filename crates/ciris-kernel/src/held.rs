@@ -396,7 +396,7 @@ impl<'a, R: Row, S: HeldSpec<R>> Held<'a, R, S> {
             return Err(Refused::NotWellFormed);
         }
         let mut visited = r.names().len();
-        let mut lacks: Vec<&R::Id> = r.names().iter().filter(|n| self.con.g.idx(n).is_none()).collect();
+        let mut lacks: Vec<&R::Id> = crate::parents(r).filter(|n| self.con.g.idx(n).is_none()).collect();
         lacks.sort_unstable();
         lacks.dedup();
         if !lacks.is_empty() {
@@ -664,7 +664,7 @@ impl<'a, R: Row, S: HeldSpec<R>> Held<'a, R, S> {
     /// arrives; the arrival of any other row leaves it waiting on the same ids.
     pub fn lacks(&self, id: &R::Id) -> Vec<R::Id> {
         let Some(w) = self.waiting.get(id) else { return Vec::new() };
-        let mut v: Vec<R::Id> = w.row.names().iter().filter(|n| self.con.g.idx(n).is_none()).cloned().collect();
+        let mut v: Vec<R::Id> = crate::parents(w.row).filter(|n| self.con.g.idx(n).is_none()).cloned().collect();
         v.sort_unstable();
         v.dedup();
         v

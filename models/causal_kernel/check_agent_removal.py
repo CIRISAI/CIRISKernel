@@ -38,8 +38,6 @@ Part 2. Planted breaks in the seat rule, each of which must change a case's answ
                        lone removal's own test that the key holds an agent's seat there, seen from the lift)
     agent_counted_over an agent is counted over, in the window and in the re-seating (the removed key with it)
     lift_no_floor      the re-seating has no floor of two voices
-    window_scope_roster_only  the window takes a withdrawal's scope at its word: a roster scope departs its signer
-                       and any other does not (laying down a founding seat of scope `duty` departs no one)
 
 Part 3. The window adversary table (window.adversary_table) under recount reads no property broken, and planted
 breaks in the tables, each of which must break a row of it:
@@ -319,7 +317,7 @@ CASES += [
      {"x": "open"}),
 ]
 SEAT_PLANTS = ("agent_unread", "moderator_unread", "author_voice", "agent_voice", "lift_over_all", "restores_unseated", "agent_counted_over",
-               "lift_no_floor", "window_scope_roster_only", "lift_base_lift_head", "lift_base_removal_head")
+               "lift_no_floor", "lift_base_lift_head", "lift_base_removal_head")
 
 
 def read(S, concl, wins):

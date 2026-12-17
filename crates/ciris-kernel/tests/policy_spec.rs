@@ -146,6 +146,18 @@ fn policy_rows_give_the_models_tables() {
                 let mut m = BTreeMap::new();
                 m.insert("w".to_string(), c.at("spec").clone());
                 let want = windows_of(&J::Obj(m)).remove("w").unwrap();
+                // a self roster's words: the model states its table as `approve` and `object`, the crate as the row's own
+                // `assent` and `raised`; every reading takes them as one (window::canon)
+                let own = |w: &str| match w {
+                    "approve" if s.opener_says.as_deref() == Some("assent") => "assent".to_string(),
+                    "object" if s.opener_says.as_deref() == Some("assent") => "raised".to_string(),
+                    _ => w.to_string(),
+                };
+                let mut want = want;
+                if name.contains("self_roster_") {
+                    want.opener_says = want.opener_says.as_deref().map(own);
+                    want.at_once.iter_mut().chain(want.at_close.iter_mut()).for_each(|c| c.value = own(&c.value));
+                }
                 *s == want
             }
             (Err(rs), J::Null) => {

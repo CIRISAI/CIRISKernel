@@ -84,6 +84,7 @@ Planted breaks (MUT), each must change a case of check_withdraws.py (the first f
     person_unread          two keys of one person are two parties (rule 1 and rule 2 read by key)
     affiliation_read       an affiliation's withdrawal under rule 2 is admitted
     kept_unread            the kept list bars nothing
+    leaf_vouch_by_person   a leaf vouch is withdrawn by any key the rules name, not its signer's alone
     kept_binds_author      the kept list bars the author too
     kept_unbinds_delegate  the kept list does not bind a delegate of a named party
     proxy_unread           rule 3 is not read
@@ -193,6 +194,9 @@ def same_person(W, a, b):
     return p is not None and p == _person(W, b)
 
 
+LEAF_VOUCH = "mls:leaf_vouch"
+
+
 def same_author(W, a, b):
     return a == b or same_person(W, a, b)
 
@@ -218,6 +222,10 @@ def admits(w, t, W):
         return ("not_admitted",)
     if "stranger_admitted" in MUT:
         return ("admitted", t["id"], 1)
+    # CC 5.1: a vouch for a leaf is withdrawn by the key that signed it, and by no other key, its person's included
+    # (MUTATION leaf_vouch_by_person: read by the rules of any other row)
+    if t.get("family") == LEAF_VOUCH and "leaf_vouch_by_person" not in MUT:
+        return ("admitted", t["id"], 1) if s == t["signer"] else ("not_admitted",)
     if same_author(W, t["signer"], s):
         if kept and "kept_binds_author" in MUT:
             return ("kept",)

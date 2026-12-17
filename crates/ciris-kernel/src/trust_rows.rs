@@ -39,7 +39,7 @@ use crate::cut::CutSpec;
 use crate::graph::Graph;
 use crate::layers::{Concluded, Past};
 use crate::seat::{
-    affiliation_path_at, body_change, concurrent_growth, countersigned, declared_count, ended_seats, for_reader,
+    affiliation_path_at, body_change, concurrent_growth, countersigned, declared_count, ended_seats_under, for_reader,
     kind_of, line_bodies, policy_for, recount_on_growth, scope_class, still_met, voices, Act, CommunityKind, Conf, Obj,
     ScopeClass, SeatKind, SeatLaw, SeatRow, Seats, OFFICER,
 };
@@ -207,7 +207,7 @@ fn founding_row<R: SeatRow>(t: &R) -> bool {
 /// One seat an end ends: its key, its object, its scope.
 type Ended<R> = (<R as Row>::Key, ObjOf<R>, Option<String>);
 
-/// The (key, object, scope) seats end `e` ends, read as the seat model reads ends ([`crate::seat::ended_seats`], the
+/// The (key, object, scope) seats end `e` ends, read as the seat model reads ends ([`crate::seat::ended_seats_under`], the
 /// one read: an unseat's keys in its scope, a withdrawal's seat), and only where the end is in force for the reader: a
 /// removal the reader's seats hold out of force or contested ([`Seats::dropped`]: a lone removal lifted, rule 5) ends
 /// nothing. A change of the record ends no seat.
@@ -217,7 +217,7 @@ fn ends_keys<R: TrustRow, S: CutSpec<R>>(seats: &Seats<'_, '_, R, S>, e: &R) -> 
     }
     let c = seats.c();
     let by: BTreeMap<&R::Id, &R> = c.g.rows().iter().map(|q| (q.id(), *q)).collect();
-    ended_seats(&by, e).into_iter().filter_map(|(k, sc, o)| o.map(|o| (k, o, sc))).collect()
+    ended_seats_under(seats.law(), &by, e).into_iter().filter_map(|(k, sc, o)| o.map(|o| (k, o, sc))).collect()
 }
 
 /// The standings act `q` over `o` rests on (the classes [`scope_class`] gives): a counted row's body (`counted`); a
