@@ -1533,6 +1533,27 @@ def node_claims_cases():
     return out
 
 
+def signer_links_cases():
+    """Who is presented as a counted row's signer changes no answer (G2), read the way an adopter reads (the window rule first,
+    the seat rule for the rest, the device links of a first pass): a first key A removed by B and H at H's own addition, which
+    landed by B's answer, either of them presented as the signer; A's later withdrawal of its own post is no one's."""
+    import check_key_person as K
+    ST = K.ST
+    L = [K.found("S", "A"), K.add("b", "S", "B", ("A",), ("S",)), dict(K.add("h", "S", "H", ("A",), ("b",)), window="self_roster_add"),
+         K.ans("y", "B", "h", "assent"), K.R("post", "note", "A", ("S",), family="chat:message")]
+    out = []
+    for sg in (("B", "H"), ("H", "B")):
+        x = dict(K.nm(K.evict("x", "S", "A", sg, ("h",)), "y"), window="self_roster_evict")
+        rows = L + [x, ST.withdraw("wp", "A", "post", ("post", "x"))]
+        S_ = ST.concluded_linked(K.CK.kept(list(rows)), K.RULE_W)
+        assert S_.C.get("x") and ST.author_person_at(S_, "wp", "A") is None, sg
+        refs = {}
+        out.append({"name": "the first key removed by B and H at H's own addition, %s presented as the signer" % sg[0],
+                    "rows": with_refs(rows, refs), "refs": refs, "row": "wp", "key": "A", "want": None, "removal": "x"})
+    sl = seat_law_json()
+    return {"cases": out, "law": sl["law"], "windows": sl["landed_windows"]}
+
+
 def acts_person_cases():
     """check_acts_by_person.py's cases (R1, R3, R3a): any live device acts for its person; a removed one does not."""
     import check_acts_by_person as AP
@@ -1584,6 +1605,7 @@ def main():
     dump("links.json", links_cases(), out)
     dump("node_claims.json", node_claims_cases(), out)
     dump("acts_person.json", acts_person_cases(), out)
+    dump("signer_links.json", signer_links_cases(), out)
     dump("device_list.json", device_list_cases(), out)
     dump("next_names.json", next_names_cases(), out)
     dump("owner_lane.json", owner_lane_cases(), out)

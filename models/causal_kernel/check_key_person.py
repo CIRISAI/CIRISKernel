@@ -1488,7 +1488,15 @@ def _signed_again():
     ]
 
 
-PERSON_KEYS_CASES += _undone() + _beside_lone_add() + _phone_with_two_keys() + _seen_not_built() + _signed_again()
+def _first_key_removed_by_two():
+    """The first key P removed by its two devices, whichever of them is presented as the row's signer (G2): d3 was added by P with
+    d2's assent, and the removal names that assent."""
+    L = [found("S", "P"), add("a2", "S", "d2", ("P",), ("S",)), add("a3", "S", "d3", ("P",), ("a2",)), ans("y", "d2", "a3", "assent")]
+    return [("the first key removed by its two devices, %s presented as the signer" % sg[0], L + [nm(evict("x", "S", "P", sg, ("a3",)), "a3", "y")],
+             "P", ["d2", "d3"]) for sg in (("d2", "d3"), ("d3", "d2"))]
+
+
+PERSON_KEYS_CASES += _undone() + _beside_lone_add() + _phone_with_two_keys() + _seen_not_built() + _signed_again() + _first_key_removed_by_two()
 ANSWER_KEYS_CASES = [
     ("a pair's addition lands at once on the other key's assent: k3 is a key",
      Q2 + [add("p3", "S", "k3", ("k1",), ("a2",)), ans("w", "k2", "p3", "assent")], "k1", ["k1", "k2", "k3"]),
@@ -2314,6 +2322,28 @@ def _ra_cases():
 
 
 _ra_cases()
+
+# the same with a room the post is in, founded by A or by another member W (the withdrawal headed at the room)
+for _f in ("A", "W"):
+    for _sg in (("B", "H"), ("H", "B")):
+        _L = [found("S", "A"), add("b", "S", "B", ("A",), ("S",)), add("h", "S", "H", ("A", "B"), ("b",))]
+        _g = ST.offer("g", _f, ("A", "W"), "member", "@", "self", cosigners=("W",) if _f == "A" else ("A",))
+        _p = R("post", "note", "A", ("g",), room="g", head=("g",))
+        _w = dict(ST.withdraw("wp", "A", "post", ("post", "g", "x")), head=("g",))
+        LANDED_FX.append(("the first key removed by its two devices, %s presented as the signer, in a room %s founded: its withdrawal is no one's"
+                          % (_sg[0], _f), _L + [_g, _p, evict("x", "S", "A", _sg, ("h",)), _w], "author", "wp", "A", None, False, None))
+
+
+# the first key A removed by B and H, whichever is presented as the removal's signer (G2): A's later withdrawal of its post is no one's
+for _seen in (True, False):
+    for _sg in (("B", "H"), ("H", "B")):
+        _L = [found("S", "A"), add("b", "S", "B", ("A",), ("S",)), add("h", "S", "H", ("A", "B"), ("b",)), R("post", "note", "A", ("S",), family="chat:message")]
+        _w = ST.withdraw("wp", "A", "post", ("post",) + (("x",) if _seen else ()))
+        LANDED_FX.append(("the first key removed by its two devices, %s presented as the signer: its withdrawal %s is no one's"
+                          % (_sg[0], "after the removal" if _seen else "beside it"), _L + [evict("x", "S", "A", _sg, ("h",)), _w],
+                          "author", "wp", "A", None, False, None))
+
+
 
 # A row several keys signed reads the same whichever of them is presented as its signer, and one signer of a counted row
 # cannot undo it alone (rules page F3, F4, D14): the cases, each presentation its own entry (check_signers_presented.py reads

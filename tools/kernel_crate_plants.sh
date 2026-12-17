@@ -2214,6 +2214,9 @@ plant "R3a: an acceptance that has the removal in its past seats" src/seat.rs ' 
     false'
 plant "R3a: a removal that does not name an acceptance takes the seat (by the link)" src/seat.rs '    let taken = room_acceptance(c, law, at);' '    let taken = false;'
 plant "node claims: a removal that names a binding as trusted takes it all the same" src/seat.rs '.any(|e| !end_reaches(c, e, oi));' '.any(|e| !c.g.in_past(oi, e));'
+# caught by: tests/signer_links.rs
+plant "window: an opener is opened by its presented signer alone" src/window.rs '        return Some(Ok(any || seated(r, &rows, &past, law, spec, &ms, &obj)));' '        let _ = any;
+        return Some(Ok(seated(r, &rows, &past, law, spec, &ms, &obj)));'
 if [ "$n" -eq 1 ]; then
   echo "ciris-kernel plants: $caught of $total caught"
 else

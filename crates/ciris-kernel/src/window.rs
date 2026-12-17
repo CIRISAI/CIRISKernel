@@ -970,7 +970,10 @@ fn rule_with<R: WindowRow, S: CutSpec<R>>(
         }
         let scope = w.opener.as_ref().unwrap_or(&w.counted);
         let ms = members_in(&rows, &past, law, spec, &obj, r.head(), scope);
-        return Some(Ok(seated(r, &rows, &past, law, spec, &ms, &obj)));
+        // any counted signer of the opener seated there opens it: who is presented as its signer changes nothing (G2)
+        let any = proposers(r).iter().any(|k| k != r.signer() && ms.contains(k))
+            && seat::Persons::over(&rows, law, spec, Some(&obj), crate::key_end::none()).keys();
+        return Some(Ok(any || seated(r, &rows, &past, law, spec, &ms, &obj)));
     }
     let Some(o) = r.of().and_then(|o| p.get(o)) else { return Some(Ok(false)) };
     if o.win_kind() != Some(WinKind::Open) {
