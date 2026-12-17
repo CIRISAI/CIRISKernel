@@ -238,10 +238,12 @@ pub struct Parties<'a, K, I> {
     /// named in peer speech retracts it). `false` bars the key's withdrawals under rules 2 and 4.
     pub not_affiliation: &'a dyn Fn(&K) -> bool,
     /// The two keys are keys of one party (a person, or an agent): the party a row names by one key withdraws by
-    /// the other. Rule 2 only.
+    /// the other. Rule 2 only.  Read a device as for rule 1, at the withdrawal row ([`crate::seat::author_person_at`]).
     pub same_person: &'a dyn Fn(&K, &K) -> bool,
     /// Rule 1: the second key (the withdrawal's signer) is a key of the first's author (the target's signer). The
-    /// key itself, and any other key of the member, as the caller reads the member.
+    /// key itself, and any other key of the member, as the caller reads the member: a device by who it signed for AT the
+    /// withdrawal row ([`crate::seat::author_person_at`]), never by the member's live keys, so a device that ended itself
+    /// after the withdrawal still withdrew for its member.
     pub same_author: &'a dyn Fn(&K, &K) -> bool,
     /// Rule 3: `proxy_live(hash, signer)` is the live `delegates_to` row from the canonical hash (a subject the row
     /// names) to the signer whose scope includes `consent_revocation`, over the caller's reading; `None` for none.

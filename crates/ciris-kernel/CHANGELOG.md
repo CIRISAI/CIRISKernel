@@ -1,5 +1,15 @@
 # Changelog — ciris-kernel
 
+## [0.7.7]
+
+- A one-day request that is also a counted change (a list change with `evicts` or `adds`, the one row ADOPTING describes) is opened
+  by any of its counted signers seated at its head. Was: by its presented signer alone, so a removal led by the key whose own
+  addition was its head concluded nothing, and the removed key kept its authority (G2: who is presented as signer changes no
+  answer). `window::rule`. No signature changed.
+- `withdraws::Parties`: `same_author` and `same_person` read a device by `seat::author_person_at` at the withdrawal row, never by
+  the person's live keys.
+- New test `signer_links.rs`: the presented signer changes nothing, read with the window rule and the device links.
+
 ## [0.7.6]
 
 - An owner binding signed by a device that is later removed stands where the removal reaches it: in its request's past, or named
