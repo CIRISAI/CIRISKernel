@@ -2300,6 +2300,17 @@ def _ra_cases():
                   cosigners=("rk:a1", "rk:a2"), **kw)
     LANDED_FX.append(("a voice: a later occurrence of an evicted room key is refused, its seat stays ended", base + [ev, re], "holders", None,
                       "vA", "key", False, ["rk:a0", "rk:a1"]))
+    # who is presented as the removal's signer changes nothing (G2): the voice's first key and a later key remove the third
+    for sg, cos in (("rk:a0", ("rk:a1",)), ("rk:a1", ("rk:a0",))):
+        ev2 = ST.unseat("ev", sg, "rk:a2", "key", "vA", "group", (head,), head=(head,), policy="self_roster_evict", counted="key",
+                        cosigners=cos, **kw)
+        LANDED_FX.append(("a voice: two of three room keys remove the third, %s presented as the signer" % sg, base + [ev2], "holders",
+                          None, "vA", "key", False, ["rk:a0", "rk:a1"]))
+    for sg, cos in (("x:a0", ("x:a1",)), ("x:a1", ("x:a0",))):
+        pb, ph = vroster("self", "S", ["x:a0", "x:a1", "x:a2"])
+        ev3 = ST.unseat("ev", sg, "x:a2", "self", "S", "group", (ph,), head=(ph,), policy="self_roster_evict", counted="self", cosigners=cos)
+        LANDED_FX.append(("a person: two of three devices remove the third, %s presented as the signer" % sg, pb + [ev3], "holders",
+                          None, "S", "self", False, ["x:a0", "x:a1"]))
 
 
 _ra_cases()

@@ -1,5 +1,15 @@
 # Changelog — ciris-kernel
 
+## [0.7.5]
+
+No function changed; no answer changed. The checks run after 0.7.4's tag, and what they asked for:
+
+- `tools/kernel_conformance_runs.txt` lists the ten conformance runs 0.7.4 added (0 disagreements in 7,116,882 cases).
+- The attack model's memos are bounded, so `check_attacks` stays inside its 2 GB per process again.
+- Attack 1 ends the moderator's seat by the moderator's own withdrawal: since 0.7.4 one of a duty's conferrers ends an accepted
+  duty seat alone no more.
+- New cases: who is presented as a list removal's signer changes nothing, for a person's devices and a voice's room keys.
+
 ## [0.7.4]
 
 Text: CC 5.1 (a Welcome's `sub` is the member whose device joins). Fixes `mls::welcome_counts` and `mls::welcome_starts`
