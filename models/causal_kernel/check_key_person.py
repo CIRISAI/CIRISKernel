@@ -35,15 +35,21 @@ Part 2. Planted breaks (seat.MUT), each of which must change a case's answer:
     nodes_revocation_unread  the node key's (or the owner's) own revocation not read
     evicted_genesis_speaks  a genesis key its own roster evicted still speaks as its person (r95 P1b)
     voice_founder_unread  a voice's first room key its roster evicted still speaks as the voice (0.5.1; 0.5.0's reading)
-    evicted_key_votes     the key a self roster evicts is a voice of its own eviction (the one-key residual evicts)
     rival_roster_kept     a second self roster of one identity is kept (r96 G1: re-founding, a device by founding)
     as_itself_speaks / as_itself_own_party / own_row_unread / iss_unread  statement_voice's four plants (SV)
     seated_key_founds     a key seated in another identity's self roster authors its own `user` record as a genesis record
     rebinding_unread      Seats.owner reads no re-binding: a re-bound node has two owners, none (consent-set's plant)
     landed_eviction_unread  a self roster's landed lone-path eviction ends nothing (the window an outcome only)
     landed_add_unread     a self roster's landed lone-path addition seats nothing
+    answer_words_unread   the wire's answer words (assent, raised) are no approval or objection of a self roster's window
+    empty_head_concludes  a counted occurrence or revocation naming no head concludes (act_names_no_head unread)
+    landing_head_stale_unread  a landing seats or ends at a head that is no longer the newest, or beside another landing at its head
+    list_beside_bars  a change at an older head bars a later one that has seen it and doesn't name it
+    built_by_past  a change is built on every row in its past, not only on the heads it names
+    removal_on_landing_silences  a removal in force only through a landing drops the removed key's answer to that landing
+    open_window_void_all  every row built on a proposal not landed by its count is void, its window's rows too
+    gone_unstanding_unread  a proposal that does not stand has ended its target's voice
     self_founding_family  a family's founding read as a self roster's (a rival of the person's roster)
-    mutual_evictions_land two concurrent lone evictions of each other both land (r99 M1: the roster emptied)
     rival_line_unread     no reader's line is read: a reader on the first roster waits with a fresh one (the rival stalls)
     line_order_unread     the line read out of order: a later row over the rival takes it up too, and the reader waits (P1)
     line_key_end_unread   the line reads no key end: a thief's row with the reader's revoked key seeds it (K1)
@@ -161,6 +167,30 @@ CASES = [
     ("a key evicted from the identity's roster before the founding, the eviction in the founding's past: it founds, and is "
      "its own person", [S, A2, A3, E2, ST.offer("SK", "k2", ("k2",), "self", "@", "self", ("e2",)), at(("SK",))], "k2", "k2"),
     ("a genesis key's ordinary founding is untouched", [S, T, at(("S", "T"))], "t1", "t1"),
+    # CC 3.3.6.4: "a seat in a self roster ends only by the roster's count". A withdrawal of the offer that seats a key ends
+    # no seat, whoever signs it, and a roster row of another head stands beside it
+    ("a key's own withdrawal of its only seating: the seat stands", [S, A2, ST.withdraw("wx", "k2", "a2", ("a2",)), at(("wx",))],
+     "k2", "k1"),
+    ("the founding key's withdrawal of a key's seating: the seat stands",
+     [S, A2, ST.withdraw("wx", "k1", "a2", ("a2",)), at(("wx",))], "k2", "k1"),
+    ("a seating written at an older head, withdrawn by its signer: it ends no seat, and the keys seated beside it stand",
+     [S, A2, A3, add("w3", "S", "k3", ("k1",), ("S",)), ST.withdraw("wx", "k1", "w3", ("w3",)), at(("wx", "a3"))], "k2", "k1"),
+    ("the same, the key it seated", [S, A2, A3, add("w3", "S", "k3", ("k1",), ("S",)), ST.withdraw("wx", "k1", "w3", ("w3",)),
+                                     at(("wx", "a3"))], "k3", "k1"),
+    ("D12c: the roster's first key withdrawing the founding row ends nothing: it keeps its place",
+     [S, ST.withdraw("wx", "k1", "S", ("S",)), at(("wx",))], "k1", "k1"),
+    ("D12c: and another key's withdrawal of the founding row ends nothing either",
+     [S, A2, ST.withdraw("wx", "k2", "S", ("S",)), at(("wx",))], "k1", "k1"),
+    # CC 3.1.3.2: a room key's seat in the voice "is ended by the voice's own count or by the key's own withdrawal"
+    ("a room key of a voice: its own withdrawal of the offer that seats it ends its seat",
+     VA + [ST.withdraw("wx", "rk:a1", "vA+1", ("vA+1",)), at(("wx", HA))], "rk:a1", None),
+    ("a room key of a voice: another key's withdrawal of that offer ends no seat",
+     VA + [ST.withdraw("wx", "rk:a0", "vA+1", ("vA+1",)), at(("wx", HA))], "rk:a1", "rk:a0"),
+    ("a seat in a self roster ends by the roster's count after the withdrawal", [S, A2, A3, ST.withdraw("wx", "k3", "a3", ("a3",)),
+                                                                              E3, at(("wx", "e3"))], "k3", None),
+    ("and where the count's row has that withdrawal in its past: the withdrawal ended nothing, so it is no earlier end",
+     [S, A2, A3, ST.withdraw("wx", "k3", "a3", ("a3",)), dict(evict("e3w", "S", "k3", ("k1", "k2"), ("a3",)), names=("a3", "wx")),
+      at(("e3w",))], "k3", None),
 ]
 # ---- Part 3: counts over persons (ruled on CIRISConstitution#224: one voice however many live keys sign) ------------
 # four persons, each a self roster named by its genesis key; p1 has a second device key p1b. They found a room whose
@@ -233,8 +263,13 @@ R74_CASES = [
      BASE + [AB, admit_y(("p1", "p2", "p3"))], "ay", True, RULE),
     ("KP4: and its two keys signing are one voice: p1, p1b and p2 are two of four persons, short",
      BASE + [AB, admit_y(("p1", "p1b", "p2"))], "ay", False, RULE),
-    ("KP6: p1 revoked itself: its device p1b speaks for no one, so p1b, p2 and p3 are two voices of four",
-     BASE + [REC1, RV1, admit_z(("p1b", "p2", "p3"), ("rv",))], "az", False, RULE),
+    ("KP6: p1 revoked itself: its device p1b still speaks for the person (CC 3.3.6.4: nothing is reserved to the genesis "
+     "key), so p1b, p2 and p3 are three voices of four",
+     BASE + [REC1, RV1, admit_z(("p1b", "p2", "p3"), ("rv",))], "az", True, RULE),
+    ("KP6: a device p1b that revoked itself speaks for no one: p1b, p2 and p3 are two voices of four",
+     BASE + [ST.offer("rec1b", "p1b", "p1b", "registered", "p1b", "self"),
+             ST.unseat("rv1b", "p1b", "p1b", "registered", "p1b", "self", ("rec1b", "a1b")),
+             admit_z(("p1b", "p2", "p3"), ("rv1b",))], "az", False, RULE),
     ("KP6: and p1's own signature is no voice though p1 is still a member", BASE + [REC1, RV1, admit_z(("p1", "p2", "p3"), ("rv",))],
      "az", False, RULE),
     ("KP5: the room's agent key, also a key of m1's roster, never speaks for m1: AG, m2, m3 are two of five (were AG "
@@ -391,7 +426,23 @@ PERSON_KEYS_CASES = [
      ["p1", "p1c"]),
     ("and none of p2's", PKW + [SP[2], X1B], "p2", ["p2"]),
     ("a device that revoked itself is no live key", PKW + [BREC, BRV], "p1", ["p1", "p1c"]),
-    ("a person whose genesis key revoked itself has no live key", PKW + [PREC, PRV], "p1", []),
+    ("a person whose genesis key revoked itself in the seat lane keeps its devices (CC 3.3.6.4: nothing is reserved to the "
+     "genesis key)", PKW + [PREC, PRV], "p1", ["p1b", "p1c"]),
+    ("the same in the key lane", PKW + [CK.row("prk", "revoke", "p1", ("e1d",), key="p1", ra=5)], "p1", ["p1b", "p1c"]),
+    ("one key, revoked: no live key", [S, REC, RV], "k1", []),
+    ("one key, revoked in the key lane: no live key", [S, CK.row("rvk", "revoke", "k1", ("S",), key="k1", ra=5)], "k1", []),
+    ("two keys, the genesis key revoked: the second is the person's", [S, A2, REC, RV], "k1", ["k2"]),
+    ("two keys, the genesis key revoked in the key lane", [S, A2, CK.row("rvk", "revoke", "k1", ("a2",), key="k1", ra=5)],
+     "k1", ["k2"]),
+    ("two keys, the second revoked: the genesis key alone", [S, A2, ST.offer("rec2b", "k2", "k2", "registered", "k2", "self"),
+                                                          ST.unseat("rv2b", "k2", "k2", "registered", "k2", "self", ("rec2b", "a2"))],
+     "k1", ["k1"]),
+    ("three keys, the genesis key revoked: the other two", [S, A2, A3, REC, RV], "k1", ["k2", "k3"]),
+    ("three keys, the genesis key revoked in the key lane", [S, A2, A3, CK.row("rvk", "revoke", "k1", ("a3",), key="k1", ra=5)],
+     "k1", ["k2", "k3"]),
+    ("three keys, two revoked, the genesis key among them: the third", [S, A2, A3, REC, RV,
+     ST.offer("rec3b", "k2", "k2", "registered", "k2", "self"),
+     ST.unseat("rv3b", "k2", "k2", "registered", "k2", "self", ("rec3b", "a3"))], "k1", ["k3"]),
     ("a key of no roster is its own person", PKW, "zz", ["zz"]),
     ("G5: a genesis key with two key records and one roster: one person, its keys", [S, A2, REC, REC2], "k1",
      ["k1", "k2"]),
@@ -542,12 +593,22 @@ R74_CASES += [
     ("r95: the evicted genesis key's own self-signed key record concludes, as a bare key's",
      BASE + [P1C, EVG, GREC], "grec", True, RULE),
     # confirmed by the Constitution: no exemption for the first key; the identity outlives its genesis key
-    ("the genesis key is no voice of the count that evicts it: p1 and p1b are one voice of three keys",
-     [SP[1], P1B, P1C, evict("evg", "S1", "p1", ("p1", "p1b"), ("a1c",))], "evg", False, RULE),
+    ("the genesis key's yes counts (D8, the target's yes is a voice): p1 and p1b are one voice of three keys, and it evicts p1 when its other devices stay",
+     [SP[1], P1B, P1C, evict("evg", "S1", "p1", ("p1", "p1b"), ("a1c",))], "evg", True, RULE),
     ("and p1b and p1c, two of three, evict it", [SP[1], P1B, P1C, evict("evg", "S1", "p1", ("p1b", "p1c"), ("a1c",))],
      "evg", True, RULE),
     ("the one-key residual: a roster whose only live key is the genesis key cannot evict it",
      [SP[1], evict("evg", "S1", "p1", ("p1",), ("S1",))], "evg", False, RULE),
+    ("one row naming all three keys of the list as targets, all three approving: it concludes nothing",
+     [SP[1], P1B, P1C, dict(evict("evall", "S1", "p1", ("p1", "p1b", "p1c"), ("a1c",)), to=("p1", "p1b", "p1c"), cuts=ST._slots(("p1", "p1b", "p1c"), "self", "S1"))],
+     "evall", False, RULE),
+]
+R74_CASES += [
+    # CC 3.3.6.4: a change of a list names the answers its head landed by in `refs.also.cites`: on a change they are parents, in its
+    # past (a waiting row's `cites` alone are references). The wire form: `names` holds them too.
+    ("a change on a landed head names the answers it landed by in cites: they are in its past and it counts",
+     [S, A2, A3, add("p4", "S", "k4", ("k1",), ("a3",)), R("w2", "answer", "k2", ("p4",), of="p4", says="assent", obj="S"), R("w3", "answer", "k3", ("p4",), of="p4", says="assent", obj="S"),
+      dict(add("p5", "S", "k5", ("k1", "k2", "k3"), ("p4",)), names=("p4", "w2", "w3"), cites=("w2", "w3"))], "p5", True, RULE),
 ]
 CASES += [
     ("r95: the genesis key its devices evicted, at a row naming the eviction: no person (a bare key)",
@@ -582,8 +643,8 @@ R74_CASES += [
      GW + [S1C, GAN, admit_z(("p1n", "p2", "p3"), ("an", "a1c"))], "az", False, RULE),
     ("r96: and p1 itself, of two rival rosters, waits too", GW + [S1C, GAN, admit_z(("p1", "p2", "p3"), ("an", "a1c"))],
      "az", False, RULE),
-    ("r96 E4: the roster's own counted re-admission restores p1: p1, p2 and p3 admit z",
-     GW + [GEV, GRE, admit_z(("p1", "p2", "p3"), ("re",))], "az", True, RULE),
+    ("r96 E4 (D9): the roster's own counted re-admission does not restore the first key p1: an admission that names it as its head concludes nothing",
+     GW + [GEV, GRE, admit_z(("p1", "p2", "p3"), ("re",))], "az", False, RULE),
     # a two-key roster by the COUNT: the key evicted is no voice, so neither key evicts the other this way (the lone
     # path, below, does where the other key is silent)
     ("r96 V1: a two-key roster: the device k1 alone cannot evict the genesis key g1",
@@ -662,12 +723,15 @@ R74_CASES += [
                          names=("tx2",)), tadm(("g1", "m2", "m3"), ("tx2",))], "az", True, RULE),
 ]
 WINDOW_CASES += [
-    ("r99c T4: k1 lone-evicts g1 and the thief objects: refused (the target-silence clause), but no eviction is needed",
+    ("r99c T4: k1 lone-evicts g1 and the thief objects: open (the target's objection is no voice, nothing is refused; as a row of the target it stops the one-day path)",
      TB + [WN.opener("op", "k1", "self_roster_evict", "S", ("d1",), target="g1"), WN.answer("og", "g1", "op", "object", ("op",)),
            WN.receipt("r", "k1", "op", 0), WN.landing("L", "k1", "op", "r", "landed", WN.secs("self_roster_evict"), ("og",))],
-     "refused"),
+     "open"),
 ]
 PERSON_KEYS_CASES += [
+    ("the ruling of 2026-12-16: the only key proposes its own removal and the window lands: the list is not emptied, the key stays",
+     [GS, WN.opener("op", "g1", "self_roster_evict", "S", ("S",), target="g1"), WN.receipt("r", "g1", "op", 0),
+      WN.landing("L", "g1", "op", "r", "landed", WN.secs("self_roster_evict"), ())], "g1", ["g1"]),
     ("r99 D3, the reader's line: a fresh reader holding the rival waits: no live key", GW + [GEV, RIV], "p1", []),
 ]
 # the lone path in a two-key roster (CC 4.5.13; Eric's correction): one key proposes the other's eviction, and after
@@ -685,11 +749,11 @@ def lone_evict(opener, target, objects, pid="op", tag=""):
 WINDOW_CASES += [
     ("two keys: k1 proposes evicting g1, and g1 is silent through the window: the eviction lands",
      [GS, GD1] + lone_evict("k1", "g1", False), "landed"),
-    ("two keys: the same with g1 objecting within the window: refused", [GS, GD1] + lone_evict("k1", "g1", True),
-     "refused"),
+    ("two keys: the same with g1 objecting within the window: open", [GS, GD1] + lone_evict("k1", "g1", True),
+     "open"),
     ("two keys proposing against each other, each objecting: neither lands (k1's proposal)",
-     [GS, GD1] + lone_evict("k1", "g1", True) + lone_evict("g1", "k1", True, "op2", "2"), "refused"),
-    ("and g1's proposal", [GS, GD1] + lone_evict("g1", "k1", True) + lone_evict("k1", "g1", True, "op2", "2"), "refused"),
+     [GS, GD1] + lone_evict("k1", "g1", True) + lone_evict("g1", "k1", True, "op2", "2"), "open"),
+    ("and g1's proposal", [GS, GD1] + lone_evict("g1", "k1", True) + lone_evict("k1", "g1", True, "op2", "2"), "open"),
 ]
 
 # a landed lone-path eviction TAKES EFFECT (one ends reading): after k1's proposal lands with g1 silent, g1 is out of
@@ -716,9 +780,23 @@ def landed_state(rows):
     return CK.concluded(CK.kept(list(rows)), RULE_W)
 # (name, rows, what is read, want)
 LANDED_CASES = [
+    # the ruling of 2026-12-16: a removal that would leave a device list with nobody on it concludes nothing, by any path
+    ("the lone path: the only key proposes its own removal, silent through the day: the window lands, no eviction stands",
+     [GS, WN.opener("op", "g1", "self_roster_evict", "S", ("S",), target="g1"), WN.receipt("r", "g1", "op", 0),
+      WN.landing("L", "g1", "op", "r", "landed", EW, ())], lambda S_: len(ST.landed_evictions(S_, S_.Cs)), 0),
+    ("the lone path: two keys, one's removal leaves the other: the eviction stands",
+     [GS, GD1] + lone_evict("k1", "g1", False), lambda S_: len(ST.landed_evictions(S_, S_.Cs)), 1),
     # r106 PG1: the person map reads a key's own revocation in EITHER lane (key_end.revocations over key_end.key_ends)
-    ("r106 PG1: the genesis key revoked in the key lane: its device speaks for no one",
-     [S, A2, CK.row("rvk", "revoke", "k1", ("S",), key="k1", ra=5)], lambda S_: ST.rep_of(list(S_.Cs), "k2"), None),
+    ("r106 PG1: the genesis key revoked in the key lane: its device still speaks for the person (CC 3.3.6.4: nothing is "
+     "reserved to the genesis key)",
+     [S, A2, CK.row("rvk", "revoke", "k1", ("S",), key="k1", ra=5)], lambda S_: ST.rep_of(list(S_.Cs), "k2"), "k1"),
+    ("a device that revoked itself in the key lane speaks for no one",
+     [S, A2, CK.row("rvk2", "revoke", "k2", ("a2",), key="k2", ra=5)], lambda S_: ST.rep_of(list(S_.Cs), "k2"), None),
+    ("and the revoked genesis key itself speaks for no one",
+     [S, A2, CK.row("rvk", "revoke", "k1", ("S",), key="k1", ra=5)], lambda S_: ST.rep_of(list(S_.Cs), "k1"), None),
+    ("the seat lane's revocation of the genesis key: the device speaks for the person",
+     [S, A2, REC, RV], lambda S_: ST.rep_of(list(S_.Cs), "k2"), "k1"),
+    ("and a person of one key that revokes it has no voice", [S, REC, RV], lambda S_: ST.rep_of(list(S_.Cs), "k1"), None),
     ("and with no revocation the device speaks for its person", [S, A2], lambda S_: ST.rep_of(list(S_.Cs), "k2"), "k1"),
     ("the landed eviction ends g1's seat: the roster's live keys", LANDED,
      lambda S: sorted(ST.Seats(S).holders("self", "S")), ["k1"]),
@@ -728,9 +806,10 @@ LANDED_CASES = [
     ("and k1's later row is the person's", LANDED + [LNOTE_K], lambda S: ST.person_of(S, "lk", "k1"), "g1"),
     ("an eviction the target objected to is refused and ends nothing", [GS, GD1] + lone_evict("k1", "g1", True),
      lambda S: sorted(ST.Seats(S).holders("self", "S")), ["g1", "k1"]),
-    # rule 4: g1's row concurrent with the landing, at its head (it names what the landing names, not the landing)
-    ("a row of g1 concurrent with the landed eviction, at its head: g1 is out from that head on (rule 4)",
-     LANDED + [R("lc", "note", "g1", ("r",))], lambda S: ST.person_of(S, "lc", "g1"), None),
+    # g1's row concurrent with the landing recounts the proposal: the target is no longer silent, so it is contested and
+    # g1 stays seated (CC 3.3.6.4, "Recount")
+    ("a row of g1 concurrent with the landing: the proposal is contested and g1 stays the person's",
+     LANDED + [R("lc", "note", "g1", ("r",))], lambda S: ST.person_of(S, "lc", "g1"), "g1"),
     # the add twin: a landed self_roster_add seats its key, which consented (its own approving answer)
     ("the add twin: k1's proposal to add k2 (k2 signing it) lands: k2 is a live key of the person",
      ADDED, lambda S: sorted(ST.person_keys(S, "g1")), ["g1", "k1", "k2"]),
@@ -1220,6 +1299,196 @@ ANSWER_CASES = [
      "r2", "nochange"),
 ]
 # (name, rows, person, its live keys)
+# a change of the list read beside another add of a device that is on it, and an add its proposer withdrew
+_WD = ST.withdraw("wd", "k1", "q3")
+_OFF = [nm(evict("e2", "S", "k2", ("k1",), ("q3",)), "n2"), ans("ea", "k3", "e2", "assent")]
+PERSON_KEYS_CASES = list(PERSON_KEYS_CASES) + [
+    ("D11 a second add of k2 at the founding head, beside the first: k3, added on top of the first, stays on the list",
+     Q3 + [add("b2", "S", "k2", ("k1",), ("S",))], "k1", ["k1", "k2", "k3"]),
+    ("D11 the same, the second add placed at the federation",
+     Q3 + [dict(add("b2", "S", "k2", ("k1",), ("S",)), cohort="federation")], "k1", ["k1", "k2", "k3"]),
+    ("D12c the first key withdraws the list's founding row: nothing ends, every device stays",
+     Q3 + [ST.withdraw("wf", "k1", "S", ("S",))], "k1", ["k1", "k2", "k3"]),
+    ("D12c another key withdraws it: the same",
+     Q3 + [ST.withdraw("wf", "k2", "S", ("S",))], "k1", ["k1", "k2", "k3"]),
+    ("D5 k1 withdraws its request for k3, the assent beside the withdrawal: a majority met stands",
+     Q3 + [_WD], "k1", ["k1", "k2", "k3"]),
+    ("a removal that does not have the answer that landed k3 in its past is not counted with k3's vote",
+     Q3 + [evict("e2", "S", "k2", ("k1", "k3"), ("q3",))], "k1", ["k1", "k2", "k3"]),
+    ("the same removal, the answer in its past: it stands",
+     Q3 + [nm(evict("e2", "S", "k2", ("k1", "k3"), ("q3",)), "n2")], "k1", ["k1", "k3"]),
+    ("D9 k2 removed by k1 with k3's answer, then added back by k1 with k3's answer, the answer to the removal in its past",
+     Q3 + _OFF + [nm(add("bk", "S", "k2", ("k1",), ("e2",)), "ea"), ans("eb", "k3", "bk", "assent")], "k1", ["k1", "k2", "k3"]),
+    ("D9 the same, the answer that landed the removal not in its past: the removal is not read as landed there",
+     Q3 + _OFF + [add("bk", "S", "k2", ("k1",), ("e2",)), ans("eb", "k3", "bk", "assent")], "k1", ["k1", "k3"]),
+    ("the same with a new key", Q3 + _OFF + [nm(add("bk", "S", "k4", ("k1",), ("e2",)), "ea"), ans("eb", "k3", "bk", "assent")],
+     "k1", ["k1", "k3", "k4"]),
+    ("the same with a new key, the answer not in its past", Q3 + _OFF + [add("bk", "S", "k4", ("k1",), ("e2",)),
+     ans("eb", "k3", "bk", "assent")], "k1", ["k1", "k3"]),
+]
+
+
+def _beside_lone_add():
+    """Three devices g1, k2, k3; g1 adds kt by itself in a day. k2 and k3 take g1 off together at the older head. The landing in the
+    removal's past does not stop it (a one-day addition gives nobody a voice against the count); their objections, not naming the
+    landing, take kt off as well. And no row at an older head gets past a COUNTED change, or a landed removal, in its own past."""
+    d, a = WN.secs("self_roster_evict"), WN.secs("self_roster_add")
+    base = [GS, add("b", "S", "k2", ("g1",), ("S",)), add("c", "S", "k3", ("g1", "k2"), ("b",))]
+    T = base + [dict(WN.opener("F", "g1", "self_roster_add", "S", ("c",), target="kt"), to=("kt",), cosigners=("kt",), at=2 * d),
+                WN.receipt("hF", "g1", "F", 3 * d), WN.landing("lF", "g1", "F", "hF", "landed", 3 * d + a)]
+    no = lambda i, k, *n: nm(dict(WN.answer(i, k, "F", "raised"), at=3 * d + 10), *n)
+    out = lambda *n: [nm(evict("E", "S", "g1", ("k2", "k3"), ("c",)), *n)]
+    n1, n2 = no("n1", "k2"), no("n2", "k3")
+    off = lambda i, t, h, at: [dict(WN.opener(i, "k3", "self_roster_evict", "S", (h,), target=t), at=at * d), WN.receipt("h" + i, "k3", i, (at + 1) * d),
+                               WN.landing("l" + i, "k3", i, "h" + i, "landed", (at + 2) * d)]
+    both = base + off("R1", "g1", "c", 2) + off("R2", "k2", "lR1", 5)
+    new = lambda sg, h, *n: [nm(add("ad", "S", "kt", sg, (h,)), *n)]
+    return [
+        ("a one-day addition stands", T, "g1", ["g1", "k2", "k3", "kt"]),
+        ("the adder removed by count at the older head, the landing named, nobody objected", T + out("lF"), "g1", ["k2", "k3", "kt"]),
+        ("the same, both objected, all named", T + [n1, n2] + out("lF", "n1", "n2"), "g1", ["k2", "k3"]),
+        ("the same, one objected", T + [n1] + out("lF", "n1"), "g1", ["k2", "k3", "kt"]),
+        ("the same, both objections name the landing", T + [no("n1", "k2", "lF"), no("n2", "k3", "lF")] + out("lF", "n1", "n2"), "g1", ["k2", "k3", "kt"]),
+        ("the same, the removal does not name the objections", T + [n1, n2] + out("lF"), "g1", ["k2", "k3"]),
+        ("the same, the removal does not name the landing", T + out(), "g1", ["k2", "k3"]),
+        ("two devices taken off by a day each, adding one together at the older head and naming both landings: two of three, as if it named neither (a stated cost)", both + new(("g1", "k2"), "c", "lR1", "lR2"), "g1", ["k3", "kt"]),
+        ("a removed device's own one-day request, naming its removal: nothing", both[:6] + [dict(WN.opener("X", "g1", "self_roster_evict", "S", ("c",), target="k3", names=("lR1",)), at=8 * d),
+            WN.receipt("hX", "g1", "X", 9 * d), WN.landing("lX", "g1", "X", "hX", "landed", 10 * d)], "g1", ["k2", "k3"]),
+        ("the first device takes k2 off by a day; k2 and k3 remove it together, naming that landing",
+         base + [dict(WN.opener("X", "g1", "self_roster_evict", "S", ("c",), target="k2"), at=2 * d), WN.receipt("hX", "g1", "X", 3 * d),
+                 WN.landing("lX", "g1", "X", "hX", "landed", 4 * d)] + out("lX"), "g1", ["k3"]),
+        ("the first device taken off by a day, adding one alone at the first head and naming the landing", both[:6] + new(("g1",), "S", "lR1"), "g1", ["k2", "k3"]),
+        ("the first device alone at the first head, naming the counted addition after it", base[:2] + new(("g1",), "S", "b"), "g1", ["g1", "k2"]),
+        ("the first device removed by count, alone at the first head, naming its removal", base + out() + new(("g1",), "S", "E"), "g1", ["k2", "k3"]),
+    ]
+
+
+def _undone():
+    """Two devices, g1 (the owner's) and k1 (stolen). k1 takes g1 off by a day (F, hF, lF); g1 objects (N); k1 then says nothing more.
+    (Read by the seat's rule alone; that a waiting row citing an older row than the landing is refused is check_lone_silence.py's.)
+    What g1 can still do about k1, and what the two together can still change (the ruling of 2026-12-16: a landing that was undone
+    is no change of the list, judged over the past of the row that reads it). Instants are days."""
+    d = WN.secs("self_roster_evict")
+    note_ = lambda i, k, at: R(i, "note", k, (), at=at, family="chat:message")
+    op = lambda i, k, t, at, names=(): dict(WN.opener(i, k, "self_roster_evict", "S", ("d1",), target=t, names=names), at=at)
+    F = [GS, GD1, note_("XA", "g1", d), note_("XB", "k1", d), op("F", "k1", "g1", 2 * d),
+         dict(WN.receipt("hF", "k1", "F", 3 * d), names=("F", "XA"), cites=("XA",)), WN.landing("lF", "k1", "F", "hF", "landed", 4 * d)]
+    N = dict(WN.answer("N", "g1", "F", "raised"), at=5 * d)
+    def asks(prev, cite="lF"):
+        return [op("E", "g1", "k1", 6 * d),
+                dict(WN.receipt("h", "g1", "E", 7 * d), names=tuple(dict.fromkeys(("E",) + prev + (cite,))), cites=(cite,), parents=prev),
+                WN.landing("l", "g1", "E", "h", "landed", 8 * d, prev)]
+    both = lambda head, names: [nm(add("ad", "S", "d9", ("g1", "k1"), (head,)), *names)]
+    alone = lambda head, i, k: [add(i, "S", k, ("k1",), (head,))]
+    yes = dict(WN.answer("Y", "g1", "F", "assent"), at=3 * d)
+    counted = [dict(r, names=tuple(r["names"]) + ("Y",)) if r["id"] == "lF" else r for r in F] + [yes]
+    # g1 takes k1 off by a day (no objection), adds it back with its old key, and is then lost itself
+    off = [GS, GD1, op("E", "g1", "k1", 2 * d), note_("XB", "k1", d),
+           dict(WN.receipt("h", "g1", "E", 3 * d), names=("E", "XB"), cites=("XB",)), WN.landing("l", "g1", "E", "h", "landed", 4 * d)]
+    again = add("bk", "S", "k1", ("g1",), ("l",))
+    def takes(head, prev, seen=()):
+        return [op("F", "k1", "g1", 6 * d, (head,) + seen) | {"head": (head,)},
+                dict(WN.receipt("hF", "k1", "F", 7 * d), names=("F",) + prev), WN.landing("lF", "k1", "F", "hF", "landed", 8 * d, prev)]
+    back = off + [again] + takes("bk", ("bk",))
+    return [
+        ("undone: the thief's day removed the owner's device", F, "g1", ["k1"]),
+        ("undone: the owner's device objects: both are on the list", F + [N], "g1", ["g1", "k1"]),
+        ("undone: it then removes the thief's by a day, naming the thief's landing and its own objection", F + [N] + asks(("lF", "N")), "g1", ["g1"]),
+        ("undone: the same, the objection not named: both stay", F + [N] + asks(("lF",)), "g1", ["g1", "k1"]),
+        ("undone: it never objected, only asked itself: both stay", F + asks(("lF", "E")), "g1", ["g1", "k1"]),
+        ("undone: the owner's device agreed to its own removal: no landing of its own counts after it", counted + asks(("lF", "Y")), "g1", ["k1"]),
+        ("undone: both devices add a third at the old head, the undone landing and the objection in its past", F + [N] + both("d1", ("lF", "N")), "g1", ["d9", "g1", "k1"]),
+        ("undone: the same, not having seen the landing", F + [N] + both("d1", ()), "g1", ["d9", "g1", "k1"]),
+        ("undone: the same, naming the undone landing as the head: counted over the list as it reads now", F + [N] + both("lF", ("N",)), "g1", ["d9", "g1", "k1"]),
+        ("undone: the thief alone adds a device on its landing, before the objection", F + alone("lF", "ad", "d9") + [N], "g1", ["g1", "k1"]),
+        ("undone: the same, and a second on top of it, the two signing together", F + alone("lF", "ad", "d9") + [add("ae", "S", "d8", ("k1", "d9"), ("ad",)), N], "g1", ["g1", "k1"]),
+        ("the same with nobody objecting: the thief's own list", F + alone("lF", "ad", "d9"), "g1", ["d9", "k1"]),
+        ("a device taken off by a day, added back by the other, then takes the lost other off by a day", back, "g1", ["k1"]),
+        ("the same, not added back, its request made after its removal: nothing", off + takes("d1", ("l",), ("l",)), "g1", ["g1"]),
+        ("the same, its request beside its removal: a sign of life, so it is back, and its own landing does nothing", off + takes("d1", ("l",)),
+         "g1", ["g1", "k1"]),
+    ]
+
+
+def _phone_with_two_keys():
+    """The first phone holds two keys of the list: P, the person's first key, and dA, its own. The second phone holds dB. The
+    kernel counts keys (D1), so the first phone has two votes of three. Instants are days."""
+    d = WN.secs("self_roster_evict")
+    note_ = lambda i, k, at: R(i, "note", k, (), at=at, family="chat:message")
+    L = [found("S", "P"), add("a1", "S", "dA", ("P",), ("S",)), add("a2", "S", "dB", ("P", "dA"), ("a1",)),
+         note_("XP", "P", d), note_("XA", "dA", d)]
+    def off(n, t, cite, head, day, seen=()):
+        o = dict(WN.opener("E" + n, "dB", "self_roster_evict", "S", (head,), target=t), at=day * d, head=(head,))
+        return [o, dict(WN.receipt("h" + n, "dB", "E" + n, (day + 1) * d), names=("E" + n, cite), cites=(cite,)),
+                WN.landing("l" + n, "dB", "E" + n, "h" + n, "landed", (day + 2) * d, seen)]
+    side = off("p", "P", "XP", "a2", 2) + off("a", "dA", "XA", "a2", 2)
+    two = off("p", "P", "XP", "a2", 2) + off("a", "dA", "XA", "lp", 5)
+    no = lambda at: dict(WN.answer("N", "P", "Ea", "raised"), at=at * d)
+    rv = KE.revoke("rv", "P", None, ("a2",))
+    return [
+        ("two keys on the first phone: it is lost, the other takes off P and then dA, a day each", L + two, "P", ["dB"]),
+        ("two keys on the first phone: the same, dA first", L + off("a", "dA", "XA", "a2", 2) + off("p", "P", "XP", "la", 5), "P", ["dB"]),
+        ("two keys on the first phone: both asked at one head, neither landing naming the other: neither goes", L + side, "P", ["P", "dA", "dB"]),
+        ("two keys on the first phone: P says no to the removal of dA while it is on the list: dA stays", L + side + [no(3)], "P", ["P", "dB"]),
+        ("two keys on the first phone: P says no after it was taken off: dA goes", L + two + [no(6)], "P", ["dB"]),
+        ("two keys on the first phone: the two together take the other off at once", L + [evict("x", "S", "dB", ("P", "dA"), ("a2",))], "P", ["P", "dA"]),
+        ("the first key is kept elsewhere: it and the other device take the lost dA off at once", L + [evict("x", "S", "dA", ("P", "dB"), ("a2",))], "P", ["P", "dB"]),
+        ("the first key revokes itself: the person goes on with the other two", L + [rv], "P", ["dA", "dB"]),
+        ("the first key taken off the list by the others: the same", L + [evict("x", "S", "P", ("dA", "dB"), ("a2",))], "P", ["dA", "dB"]),
+    ]
+
+
+def _seen_not_built():
+    """A change that has seen another one, and does not name it as a head, is not built on it (D7): what is not in force, or
+    changes nothing, stands in nobody's way, also where it is seen only through another row. B's own rows are of that kind here."""
+    L = [found("S", "A"), add("b", "S", "B", ("A",), ("S",)), add("c", "S", "C", ("A", "B"), ("b",))]
+    off = lambda seen: evict("x", "S", "B", ("A", "C"), ("c",)) if seen is None else nm(evict("x", "S", "B", ("A", "C"), ("c",)), seen)
+    more = lambda seen: nm(add("y", "S", "D", ("A", "C"), ("c",)), seen)
+    chat = lambda: R("m", "note", "C", ("q",), family="chat:message")
+    out = []
+    for n, q in (("B is added again by its own row", add("q", "S", "B", ("B",), ("c",))),
+                 ("B is added again by two others", add("q", "S", "B", ("A", "C"), ("c",))),
+                 ("B alone asks to add T", add("q", "S", "T", ("B",), ("c",))),
+                 ("B alone asks to remove A", evict("q", "S", "A", ("B",), ("c",)))):
+        out += [("%s, then removed by a row that has seen it" % n, L + [q, off("q")], "A", ["A", "C"]),
+                ("%s, then removed by a row that has seen it through a post" % n, L + [q, chat(), off("m")], "A", ["A", "C"]),
+                ("%s, then D is added by a row that has seen it" % n, L + [q, more("q")], "A", ["A", "B", "C", "D"])]
+    out.append(("B is added again at the list's first head, then removed by a row that names it too", L + [
+        add("q", "S", "B", ("A",), ("S",)), evict("x", "S", "B", ("A", "C"), ("c", "q"))], "A", ["A", "C"]))
+    # a change at an older head, beside the head named: seen and not named it bars no more than unseen
+    old = lambda k: add("q", "S", k, ("A",), ("S",))
+    out += [("B is added again at the list's first head, then removed by a row that has seen it and doesn't name it", L + [old("B"), off("q")], "A", ["A", "C"]),
+            ("T is added at the list's first head by A alone, then A is removed by a row that has seen it and doesn't name it", L + [
+                old("T"), nm(evict("x", "S", "A", ("B", "C"), ("c",)), "q")], "A", ["B", "C", "T"]),
+            ("T is added at the head the removal names, and seen by it: the removal is asked again at the newer head", L + [
+                add("q", "S", "T", ("A", "B"), ("c",)), off("q")], "A", ["A", "B", "C", "T"])]
+    return out
+
+
+def _signed_again():
+    """A one-day removal signed again on its own landing, over the list it left, is in force only through that landing: it
+    doesn't keep the removed device from undoing it (D3b, D8, D11b). A majority of the list as it was does."""
+    d = WN.secs("self_roster_evict")
+    L = [found("S", "P"), add("a1", "S", "dB", ("P",), ("S",)), R("XP", "note", "P", (), at=d, family="chat:message")]
+    def off(head):
+        o = dict(WN.opener("Ep", "dB", "self_roster_evict", "S", (head,), target="P"), at=2 * d, head=(head,))
+        return [o, dict(WN.receipt("hp", "dB", "Ep", 3 * d), names=("Ep", "XP"), cites=("XP",)),
+                WN.landing("lp", "dB", "Ep", "hp", "landed", 4 * d, ())]
+    no = dict(WN.answer("N", "P", "Ep", "raised"), at=6 * d)
+    z = evict("z", "S", "P", ("dB",), ("lp",))
+    n1 = add("n1", "S", "dN", ("dB",), ("lp",))
+    T3 = L + [add("a2", "S", "dC", ("P", "dB"), ("a1",))]
+    return [
+        ("removed by a day, and signed again on the landing: off", L + off("a1") + [z], "P", ["dB"]),
+        ("... the removed device objects: it is back", L + off("a1") + [z, no], "P", ["P", "dB"]),
+        ("... a post of it from inside the day turns up: it is back", L + off("a1") + [z, R("BK", "note", "P", (), at=3 * d + 1, family="chat:message")], "P", ["P", "dB"]),
+        ("... signed again with a device added on the landing: the same", L + off("a1") + [n1, evict("z", "S", "P", ("dB", "dN"), ("n1",)), no], "P", ["P", "dB"]),
+        ("of three, signed again by the other two: final, its objection changes nothing", T3 + off("a2") + [
+            evict("z", "S", "P", ("dB", "dC"), ("lp",)), no], "P", ["dB", "dC"]),
+    ]
+
+
+PERSON_KEYS_CASES += _undone() + _beside_lone_add() + _phone_with_two_keys() + _seen_not_built() + _signed_again()
 ANSWER_KEYS_CASES = [
     ("a pair's addition lands at once on the other key's assent: k3 is a key",
      Q2 + [add("p3", "S", "k3", ("k1",), ("a2",)), ans("w", "k2", "p3", "assent")], "k1", ["k1", "k2", "k3"]),
@@ -1400,16 +1669,808 @@ def sv_hit():
     return [c[0] for c in SV_CASES if sv_answer(c[1], c[2], c[3], c[4], c[5]) != c[6]]
 
 
+# ---- a landed lone-path eviction is an end EVERYWHERE the roster's ends are read (CC 3.3.6.4, "A landed eviction ends
+# the key's seat") -------------------------------------------------------------------------------------------------
+# (name, rows, read, row, key, iss, own_row, want): `read` is one of person_at (the key's person at the row), author (the
+# party of a row the key authored), voice (what the key's statement as `iss` speaks for), person_keys (the person `key`'s
+# live keys), stands (the row concludes). Each over the concluded set under the window rule; every row of the evicted key
+# g1 is (a) before the landing and in its past, (b) concurrent with it, (c) after it.
+def lone_evict_n(opener, target, names, objects=False, pid="op", tag=""):
+    rows = [WN.opener(pid, opener, "self_roster_evict", "S", ("d1",), target=target, names=names)]
+    if objects:
+        rows.append(WN.answer("ob" + tag, target, pid, "object", (pid,)))
+    rows += [WN.receipt("r" + tag, opener, pid, 0),
+             WN.landing("L" + tag, opener, pid, "r" + tag, "landed", EW, ("ob" + tag,) if objects else ())]
+    return rows
+FXB = R("lb", "note", "g1", ("d1",))                                      # g1's row, in the eviction's past
+FXLAND = [GS, GD1, FXB] + lone_evict_n("k1", "g1", ("lb",))
+FXHEAD = R("lc", "note", "g1", ("r",))                                    # concurrent, with the landing's head in its past
+FXCONC = R("ld", "note", "g1", ("d1",))                                   # concurrent, the head not in its past
+FXAFTER = R("la", "note", "g1", ("L",))                                   # after the landing
+GD2 = add("d2", "S", "k2", ("g1", "k1"), ("d1",))                          # a third key: a majority is two
+FXQ = [GS, GD1, GD2] + [WN.opener("op", "k1", "self_roster_evict", "S", ("d2",), target="g1"),
+                        WN.answer("a1", "k2", "op", "approve", ("op",)), WN.receipt("r", "k1", "op", 0),
+                        WN.landing("L", "k1", "op", "r", "landed", EW, ("a1",))]
+FXQT = FXQ[:3] + [dict(FXQ[3], tt=("lq",))] + FXQ[4:]                     # the proposal names `lq` in trusted_through
+FXLQ = R("lq", "note", "g1", ("d2",))
+FXQS = FXQ[:3] + [FXLQ] + FXQ[3:6] + [WN.landing("L", "k1", "op", "r", "landed", EW, ("a1", "lq"))]      # the landing has seen lq
+FXQP = FXQ[:3] + [FXLQ, dict(FXQ[3], names=tuple(FXQ[3]["names"]) + ("lq",))] + FXQ[4:]                  # the request has
+FXMUT = [GS, GD1] + lone_evict("k1", "g1", False) + lone_evict("g1", "k1", False, "op2", "2")
+FXREF = [GS, GD1] + lone_evict("k1", "g1", True)
+LANDED_FX = [
+    ("landed lone eviction, g1's row before it and in its past: its person", FXLAND, "person_at", "lb", "g1", None, False, "g1"),
+    ("the same row's authored party: the end reaches it (it is among the end's ancestors)", FXLAND, "author", "lb", "g1", None, False, "g1"),
+    ("the same row's statement as g1: speaks for the person", FXLAND, "voice", "lb", "g1", "g1", False, ("speaks_for", "g1")),
+    ("the landed eviction removes g1 from the person's live keys", FXLAND, "person_keys", None, "g1", None, False, ["k1"]),
+    # a row of the target concurrent with the landing recounts the proposal: the target is no longer silent, the
+    # proposal is contested, and the target stays seated (CC 3.3.6.4, "Recount", "The outcome")
+    ("a row of g1 concurrent with the landing: the proposal is contested and g1 stays the person's",
+     FXLAND + [FXHEAD], "person_at", "lc", "g1", None, False, "g1"),
+    ("and its authored party: no end to reach it", FXLAND + [FXHEAD], "author", "lc", "g1", None, False, "g1"),
+    ("and g1 stays a live key", FXLAND + [FXHEAD], "person_keys", None, "g1", None, False, ["g1", "k1"]),
+    ("a row of g1 concurrent with the landing, the receipt not in its past: the same",
+     FXLAND + [FXCONC], "person_at", "ld", "g1", None, False, "g1"),
+    ("and its authored party", FXLAND + [FXCONC], "author", "ld", "g1", None, False, "g1"),
+    ("a concurrent objection of the target: contested, g1 stays", FXLAND + [WN.answer("ob", "g1", "op", "object", ("op",))],
+     "person_keys", None, "g1", None, False, ["g1", "k1"]),
+    # the count that is met needs no clock and no silence: a strict majority approving lands at once, whatever the target
+    # signed beside the landing
+    ("a majority approving lands at once: g1's row concurrent with the landing does not recount it",
+     FXQ + [R("lq", "note", "g1", ("d2",))], "person_keys", None, "g1", None, False, ["k1", "k2"]),
+    ("and that row's authored party: the end does not reach it", FXQ + [R("lq", "note", "g1", ("d2",))], "author", "lq", "g1",
+     None, False, None),
+    # trusted_through is a field of the proposal (a landing carries no other role): the end reaches the row it names
+    ("the proposal holds g1's concurrent row good: the end reaches it", FXQT + [R("lq", "note", "g1", ("d2",))], "author",
+     "lq", "g1", None, False, "g1"),
+    # the end reaches what is in the past of the eviction's REQUEST (R3 of PERSONS_AND_DEVICES.md): a landing that has seen
+    # the key's row adds nothing to that
+    ("a row of g1 beside the request, the landing has seen it: no party", FXQS, "author", "lq", "g1", None, False, None),
+    ("the same row in the request's past: the person's", FXQP, "author", "lq", "g1", None, False, "g1"),
+    ("a row of g1 after the landing: no person", FXLAND + [FXAFTER], "person_at", "la", "g1", None, False, None),
+    ("the same row's authored party: no party", FXLAND + [FXAFTER], "author", "la", "g1", None, False, None),
+    ("the same row's statement as g1: speaks for no one", FXLAND + [FXAFTER], "voice", "la", "g1", "g1", False, ("no_voice", None)),
+    ("an addition by g1 after the landing concludes nothing", FXLAND + [add("d3", "S", "k3", ("g1",), ("L",))], "stands",
+     "d3", None, None, False, False),
+    ("two concurrent landed evictions of each other are contested: g1's row with both landings in its past is the person's",
+     FXMUT + [R("la", "note", "g1", ("L", "L2"))], "person_at", "la", "g1", None, False, "g1"),
+    ("and the authored party", FXMUT + [R("la", "note", "g1", ("L", "L2"))], "author", "la", "g1", None, False, "g1"),
+    ("a row with only one of the two landings in its past reads that landing alone (the other is not in its past)",
+     FXMUT + [R("la", "note", "g1", ("L",))], "person_at", "la", "g1", None, False, None),
+    ("and the person's live keys: both", FXMUT, "person_keys", None, "g1", None, False, ["g1", "k1"]),
+    ("and a row concurrent with one landing", FXMUT + [R("lc", "note", "g1", ("r",))], "person_at", "lc", "g1", None, False, "g1"),
+    ("a landing that says refused: g1's row after it is the person's", FXREF + [R("la", "note", "g1", ("L",))], "person_at",
+     "la", "g1", None, False, "g1"),
+    ("and the authored party", FXREF + [R("la", "note", "g1", ("L",))], "author", "la", "g1", None, False, "g1"),
+    ("and the person's live keys: both", FXREF, "person_keys", None, "g1", None, False, ["g1", "k1"]),
+]
+
+
+def lone_world(evict, pool, names_l, l2, pres="plain", vocab="win", prop="k1"):
+    """A three-key roster and a lone-path proposal by `prop` (the eviction of g1, or the addition of k3), the pool rows
+    answering or following it, and the landing L that states `landed` (naming the answers present, or none); `l2`: no
+    second landing, one that names L (after it), or one that does not (concurrent): by the other key, stating
+    `refused`. `pres`: the proposal a plain `open` row (`plain`), or the counted `Unseat` (an eviction) or `Offer` (an
+    addition) under its self-roster policy that also opens its window (`dual`: the one presentation). `vocab`: the
+    answers say the window's words (`win`: approve, object) or the wire's (`wire`: assent, raised)."""
+    win = "self_roster_evict" if evict else "self_roster_add"
+    oth = "k2" if prop == "k1" else "k1"
+    yes, no = ("approve", "object") if vocab == "win" else ("assent", "raised")
+    if pres == "dual":
+        op = dict(evict_("op", "S", "g1", (prop,), ("d2",)) if evict else add("op", "S", "k3", (prop,), ("d2",)),
+                  window=win, slot=("win", "op"), target="g1" if evict else None)
+        if not evict: op.pop("target")
+    else:
+        op = WN.opener("op", prop, win, "S", ("d2",), target="g1") if evict else \
+            dict(WN.opener("op", prop, win, "S", ("d2",)), to=("k3",), cosigners=("k3",))
+    ans_ = lambda i, who, w: dict(WN.answer(i, who, "op", w, ("op",)), obj="S")
+    rows_ = {"a1": ans_("a1", oth, yes), "o1": ans_("o1", "g1", no), "o2": ans_("o2", oth, no),
+             "w1": ans_("w1", prop, "withdraw"), "n1": R("n1", "note", "g1", ("r",))}
+    ans = [i for i in ("a1", "o1", "o2", "w1") if i in pool]
+    rows = [GS, GD1, GD2, op, WN.receipt("r", prop, "op", 0), WN.landing("L", prop, "op", "r", "landed", WN.secs(win),
+                                                                          tuple(ans) if names_l else ())]
+    rows += [rows_[i] for i in pool]
+    if l2:
+        rows += [WN.receipt("r2", oth, "op", 0), WN.landing("L2", oth, "op", "r2", "refused", 0, ("L",) if l2 == "after" else ())]
+    return rows
+
+
+evict_ = evict
+LONE_PRES = (("plain", "win", "k1"), ("plain", "wire", "k1"), ("dual", "win", "k1"), ("dual", "wire", "k1"),
+             ("dual", "wire", "k2"))
+
+
+def landed_worlds():
+    out = []
+    for pres, vocab, prop in LONE_PRES:
+        for evict in (True, False):
+            items = ("a1", "o1", "o2", "w1") + (("n1",) if evict else ())
+            for mask in range(1 << len(items)):
+                pool = tuple(i for j, i in enumerate(items) if mask >> j & 1)
+                for names_l in (True, False):
+                    for l2 in (None, "after", "conc"):
+                        out.append(("%s %s %s by %s: %s world %s landing names %s second landing %s" % (
+                            pres, vocab, prop, prop, "eviction" if evict else "addition", "+".join(pool) or "alone",
+                            names_l, l2), evict, lone_world(evict, pool, names_l, l2, pres, vocab, prop)))
+    return out
+
+
+def landed_world_read(evict, rows):
+    """(the key set of the person g1 as the seat reads it, whether the change landed: through a landing that stands
+    (the recount, `window.outcome`), or by its count (`quorum_standing`) where the proposal is the counted row)."""
+    S_ = landed_state(rows)
+    got = WN.outcome(S_, "op", "recount", landings=True) if S_.C.get("op") else "none"
+    through = isinstance(got, tuple) and got[0] == "landed" and bool(got[1])
+    op = S_.by["op"]
+    counted = ST.self_roster_change(op) and ST.quorum_standing(S_.Cs, lambda i: S_.anc[i], op) == "landed"
+    return sorted(ST.person_keys(S_, "g1")), through or counted
+
+
+def landed_world_problems():
+    out = []
+    for name, evict, rows in landed_worlds():
+        keys, through = landed_world_read(evict, rows)
+        # the seat ends the key (eviction) or seats it (addition) exactly where the change landed
+        if ("g1" not in keys) != through if evict else ("k3" in keys) != through:
+            out.append("%s: the seat reads %s, the change landed %s" % (name, keys, through))
+    return out
+
+
+def dual_evict(cos=()):
+    """The one presentation of an eviction proposal: the counted `Unseat` that also opens its window."""
+    return dict(evict_("op", "S", "g1", ("k1",) + tuple(cos), ("d2",)), window="self_roster_evict", slot=("win", "op"))
+
+
+FXDUAL = [GS, GD1, GD2]
+LANDED_FX += [
+    ("the one presentation, no answers: open, g1 stays", FXDUAL + [dual_evict()], "person_keys", None, "g1", None, False,
+     ["g1", "k1", "k2"]),
+    ("a cosigner on the row is a voice: a majority lands it at once", FXDUAL + [dual_evict(("k2",))], "person_keys", None, "g1",
+     None, False, ["k1", "k2"]),
+    ("the held row and a landing that stands: the end is at the landing", FXDUAL + [dual_evict(), WN.receipt("r", "k1", "op", 0),
+     WN.landing("L", "k1", "op", "r", "landed", EW, ())], "person_keys", None, "g1", None, False, ["k1", "k2"]),
+    ("a majority of wire answers and no landing lands at once", FXDUAL + [dual_evict(), dict(WN.answer("a1", "k2", "op", "assent",
+     ("op",)), obj="S")], "person_keys", None, "g1", None, False, ["k1", "k2"]),
+    ("the same on a plain opener lands nothing without a landing (the stated limit)", FXDUAL + [WN.opener("op", "k1",
+     "self_roster_evict", "S", ("d2",), target="g1"), dict(WN.answer("a1", "k2", "op", "assent", ("op",)), obj="S")],
+     "person_keys", None, "g1", None, False, ["g1", "k1", "k2"]),
+    ("every other key raised, and a landing: the count refused it, the landing does not stand", FXDUAL + [dual_evict(),
+     dict(WN.answer("o1", "k2", "op", "raised", ("op",)), obj="S"), dict(WN.answer("o2", "g1", "op", "raised", ("op",)), obj="S"),
+     WN.receipt("r", "k1", "op", 0),
+     WN.landing("L", "k1", "op", "r", "landed", EW, ())], "person_keys", None, "g1", None, False, ["g1", "k1", "k2"]),
+]
+
+
+def dual_ev(oid, who, tgt, head, names=()):
+    o = evict_(oid, "S", tgt, (who,), head)
+    return dict(o, window="self_roster_evict", slot=("win", oid), names=tuple(names) + tuple(h for h in head if h not in names))
+
+
+FXH = [GS, GD1, dual_ev("op", "k1", "g1", ("d1",)), WN.receipt("r", "k1", "op", 0), WN.landing("L", "k1", "op", "r", "landed", EW, ())]
+FXHC = add("c", "S", "kc", ("k1",), ("L",))
+FXHD = add("d", "S", "kd", ("k1", "kc"), ("c",))
+FXHO = dict(WN.answer("ob", "g1", "op", "raised", ("op",)), obj="S")
+LANDED_FX += [
+    ("after a lone landing the tip is the landing", FXH, "tips", None, "S", None, False, ["L"]),
+    ("a change that names the landing as its head seats its key and is the tip", FXH + [FXHC], "person_keys", None, "g1", None, False,
+     ["k1", "kc"]),
+    ("and its tip is that change", FXH + [FXHC], "tips", None, "S", None, False, ["c"]),
+    ("two changes on the landing: the keys both seat", FXH + [FXHC, FXHD], "person_keys", None, "g1", None, False, ["k1", "kc", "kd"]),
+    ("the target objects after the landing, naming only the proposal: contested, g1 and k1 are live and the changes are not in force",
+     FXH + [FXHC, FXHD, FXHO], "person_keys", None, "g1", None, False, ["g1", "k1"]),
+    ("and the tip is the roster's, as before the proposal", FXH + [FXHC, FXHD, FXHO], "tips", None, "S", None, False, ["d1"]),
+    ("the same objection with the landing in its past changes nothing: g1 stays out",
+     FXH + [dict(FXHO, names=("op", "L"))], "person_keys", None, "g1", None, False, ["k1"]),
+]
+
+
+def two_adds(d_names, d_extra=(), rd_names=()):
+    c = dict(WN.opener("c", "k1", "self_roster_add", "S", ("d1",)), to=("kc",), cosigners=("kc",))
+    d = dict(WN.opener("d", "k1", "self_roster_add", "S", ("d1",)), to=("kd",), cosigners=("kd",), names=("d1",) + tuple(d_names))
+    return [GS, GD1, c, d, WN.receipt("rc", "k1", "c", 0), WN.landing("Lc", "k1", "c", "rc", "landed", EW, ()),
+            dict(WN.receipt("rd", "k1", "d", 0), names=("d",) + tuple(rd_names)), WN.landing("Ld", "k1", "d", "rd", "landed", EW, ())]
+
+
+LANDED_FX += [
+    ("one key, two additions at one head, the second's receipt names the first's landing: the first seats, the second does not",
+     two_adds(("c",), rd_names=("Lc",)), "person_keys", None, "g1", None, False, ["g1", "k1", "kc"]),
+    ("the second proposal names the first's landing: refused at the door, the first seats",
+     two_adds(("c", "Lc")), "person_keys", None, "g1", None, False, ["g1", "k1", "kc"]),
+    ("the second names only the first proposal: two landings at one head, neither seats",
+     two_adds(("c",)), "person_keys", None, "g1", None, False, ["g1", "k1"]),
+    ("two concurrent additions at one head: neither seats",
+     two_adds(()), "person_keys", None, "g1", None, False, ["g1", "k1"]),
+]
+
+
+def double_speaker(at, names_both):
+    """k2 opens the eviction of g1; k1 approves and objects (it says both, so nothing); the landing names the approval
+    and the held row (and the objection where `names_both`); `at`: the landing's instant (None: no instant anywhere)."""
+    op = WN.opener("op", "k2", "self_roster_evict", "S", ("d2",), target="g1")
+    a1, o1 = WN.answer("a1", "k1", "op", "approve", ("op",)), WN.answer("o1", "k1", "op", "object", ("op",))
+    rec = WN.receipt("r", "k2", "op", None if at is None else 0)
+    return [GS, GD1, GD2, op, a1, o1, rec,
+            WN.landing("L", "k2", "op", "r", "landed", at, ("a1", "o1") if names_both else ("a1",))]
+
+
+LANDED_FX += [
+    ("a landing with no instant anywhere stands by its count alone: a key that approved and objected counts for nothing, g1 stays",
+     double_speaker(None, False), "person_keys", None, "g1", None, False, ["g1", "k1", "k2"]),
+    ("the same with the objection in the landing's past: the landing concludes nothing, g1 stays",
+     double_speaker(None, True), "person_keys", None, "g1", None, False, ["g1", "k1", "k2"]),
+    ("the same with instants and the window elapsed: it stands by the close, g1 is out",
+     double_speaker(EW, False), "person_keys", None, "g1", None, False, ["k1", "k2"]),
+    ("and with the objection in the landing's past: it still stands by the close, g1 is out",
+     double_speaker(EW, True), "person_keys", None, "g1", None, False, ["k1", "k2"]),
+    ("an addition whose landing is concurrent with a majority of raises (the wire's word): refused, k3 is not seated",
+     [GS, GD1, GD2, dict(WN.opener("op", "k1", "self_roster_add", "S", ("d2",)), to=("k3",), cosigners=("k3",)),
+      WN.receipt("r", "k1", "op", 0), WN.landing("L", "k1", "op", "r", "landed", EW, ()),
+      dict(WN.answer("o1", "g1", "op", "raised", ("op",)), obj="S"), dict(WN.answer("o2", "k2", "op", "raised", ("op",)), obj="S")],
+     "person_keys", None, "g1", None, False, ["g1", "k1", "k2"]),
+]
+
+
+def lone_chg(i, who, win, key=None, head=("d2",)):
+    o = WN.opener(i, who, win, "S", head, target=key) if win == "self_roster_evict" else \
+        dict(WN.opener(i, who, win, "S", head), to=(key,), cosigners=(key,))
+    return [o, WN.receipt("r" + i, who, i, 0), WN.landing("L" + i, who, i, "r" + i, "landed", EW, ())]
+
+
+FXCB = [GS, GD1, GD2]
+LANDED_FX += [
+    # a change landed by COUNT and a concurrent lone landing at one head: the lone landing never knocks out the counted one
+    ("a counted addition and a concurrent lone addition at one head: both stand (the counted one is not knocked out)",
+     FXCB + [add("c", "S", "kc", ("k1", "k2"), ("d2",))] + lone_chg("x", "k1", "self_roster_add", "kd"), "person_keys", None, "g1",
+     None, False, ["g1", "k1", "k2", "kc", "kd"]),
+    ("a counted eviction and a concurrent lone addition", FXCB + [evict("c", "S", "g1", ("k1", "k2"), ("d2",))]
+     + lone_chg("x", "k1", "self_roster_add", "kd"), "person_keys", None, "g1", None, False, ["k1", "k2", "kd"]),
+    ("a counted addition and a concurrent lone eviction", FXCB + [add("c", "S", "kc", ("k1", "k2"), ("d2",))]
+     + lone_chg("x", "k1", "self_roster_evict", "g1"), "person_keys", None, "g1", None, False, ["k1", "k2", "kc"]),
+    ("a counted eviction and a concurrent lone eviction of another key", FXCB + [evict("c", "S", "g1", ("k1", "k2"), ("d2",))]
+     + lone_chg("x", "k1", "self_roster_evict", "k2"), "person_keys", None, "g1", None, False, ["k1", "k2"]),
+    # (k2 signed the counted row, as its cosigner: a row of the target is any row it signed, so the lone eviction of k2 stands
+    # refused; whoever is presented as the counted row's signer, k2's own signature is its sign of life)
+    # the honest version: after the target's late objection a new held row cannot name it (the receipt rule), so the second
+    # landing concludes nothing; TODAY'S answer, which the silence rule changes (the new held row will name the target's
+    # newest row, and then the second landing stands and the changes on the first come back)
+    ("TODAY: the target objected after the first landing; a new held row naming it concludes nothing: the changes stay out",
+     FXH + [FXHC, FXHD, FXHO, dict(WN.receipt("r2", "k1", "op", 0), names=("op", "ob")), WN.landing("L2", "k1", "op", "r2", "landed", EW, ("ob",))],
+     "person_keys", None, "g1", None, False, ["g1", "k1"]),
+]
+
+
+LANDED_FX += [
+    ("an eviction and an addition by one key at one head, concurrent: neither stands",
+     [GS, GD1] + lone_chg("c", "k1", "self_roster_evict", "g1", ("d1",)) + lone_chg("d", "k1", "self_roster_add", "kd", ("d1",)),
+     "person_keys", None, "g1", None, False, ["g1", "k1"]),
+    ("two evictions of different keys by one key at one head, concurrent: neither stands",
+     [GS, GD1, GD2] + lone_chg("c", "k1", "self_roster_evict", "g1") + lone_chg("d", "k1", "self_roster_evict", "k2"),
+     "person_keys", None, "g1", None, False, ["g1", "k1", "k2"]),
+]
+
+
+TA, TB, TC = "k1", "g1", "k2"
+tbase = [GS, GD1, GD2]
+def t_ev(i,t,head,names=(),rn=()):
+    o=WN.opener(i, TA, "self_roster_evict","S",head,target=t,names=names)
+    return [o, dict(WN.receipt("r" + i, TA, i,0),names=(i,)+tuple(rn)), WN.landing("L" + i, TA, i,"r"+i,"landed",EW,())]
+def t_ad(i,key,head,names=()):
+    o=dict(WN.opener(i, TA, "self_roster_add","S",head,names=names),to=(key,),cosigners=(key,))
+    return [o, WN.receipt("r" + i, TA, i,0), WN.landing("L" + i, TA, i,"r"+i,"landed",EW,())]
+def thief_world(shape,obs,adds):
+    if shape==1: r=t_ev("b", TB, ("d2",))+t_ev("c", TC,("Lb",),names=("Lb",),rn=("Lb",)); last="Lc"
+    elif shape==2: r=t_ev("b", TB, ("d2",))+t_ev("c", TC,("d2",),names=("Lb",),rn=("Lb",)); last="Lc"
+    else: r=t_ev("b", TB, ("d2",))+t_ev("c", TC,("d2",)); last=("Lb","Lc")
+    head=last if isinstance(last,tuple) else (last,)
+    if adds>=1: r+=t_ad("d","kd",head,names=head); 
+    if adds>=2: r+=t_ad("e","ke",("Ld",),names=("Ld",))
+    if "B" in obs: r.append(dict(WN.answer("obB", TB,"b","object",("b",)),obj="S"))
+    if "C" in obs: r.append(dict(WN.answer("obC", TC,"c","object",("c",)),obj="S"))
+    return tbase + r
+
+
+def thief_oracle(shape, obs, adds):
+    """What the text says (CC 3.3.6.4 as of 2026-12-16): each objection brings its own device back and nothing
+    else, so in shape 1 C stays off until C objects although B's removal, which C's was built on, fell. A one-day addition built on a
+    removal that fell stands by itself: the device that comes back objects to it separately."""
+    b, c = "B" in obs, "C" in obs
+    if shape == 1:
+        keys = {"k1"} | ({"g1"} if b else set()) | ({"k2"} if c else set())
+        tips = ["d2"] if b and c else ["Lb"] if c else ["Lc"]
+    elif shape == 2:                                   # C's proposal has B's landing in its past at an older head: refused
+        keys = {"k1", "k2"} | ({"g1"} if b else set())
+        tips = ["d2"] if b else ["Lb"]
+    else:                                              # concurrent removals at one head: neither stands until both are signed again
+        keys = {"k1"} | ({"g1", "k2"} if b and c else {"g1"} if b else {"k2"} if c else {"g1", "k2"})
+        tips = ["d2"] if b and c or not (b or c) else ["Lc"] if b else ["Lb"]
+    if adds: keys, tips = keys | {"kd"} | ({"ke"} if adds > 1 else set()), [["Ld", "Le"][adds - 1]]
+    return sorted(keys), tips
+
+
+for _sh in (1, 2, 3):
+    for _ob in ((), ("B",), ("C",), ("B", "C")):
+        for _ad in (0, 1, 2):
+            _nm = "thief: shape %d, objections %s, %d additions" % (_sh, "+".join(_ob) or "none", _ad)
+            _w = thief_world(_sh, _ob, _ad)
+            _k, _t = thief_oracle(_sh, _ob, _ad)
+            LANDED_FX.append((_nm + ": the roster", _w, "person_keys", None, "g1", None, False, _k))
+            LANDED_FX.append((_nm + ": the tips", _w, "tips", None, "S", None, False, _t))
+
+
+LANDED_FX += [
+    # an occurrence that names no head concludes nothing (act_names_no_head): counted and lone, its count met or not
+    ("a counted addition naming no head concludes nothing, though its count is met (one key)",
+     [GS, add("e", "S", "ke", ("g1",), ())], "person_keys", None, "g1", None, False, ["g1"]),
+    ("the same naming the founding row as its head seats the key",
+     [GS, add("e", "S", "ke", ("g1",), ("S",))], "person_keys", None, "g1", None, False, ["g1", "ke"]),
+    ("a counted addition naming no head, its count not met: nothing",
+     [GS, GD1, add("e", "S", "ke", ("k1",), ())], "person_keys", None, "g1", None, False, ["g1", "k1"]),
+    ("a lone addition naming no head concludes nothing, though its landing stands",
+     [GS, GD1] + lone_chg("x", "k1", "self_roster_add", "ke", head=()), "person_keys", None, "g1", None, False, ["g1", "k1"]),
+    ("the same naming its head lands",
+     [GS, GD1] + lone_chg("x", "k1", "self_roster_add", "ke", head=("d1",)), "person_keys", None, "g1", None, False, ["g1", "k1", "ke"]),
+]
+
+
+# ---- the proposer's withdrawal around the landing, and answers that come after it (CC 3.3.6.4) ----------------------
+WB3 = [GS, GD1, GD2]
+WGD3 = add("d3", "S", "k3", ("g1", "k1", "k2"), ("d2",))
+WB4 = WB3 + [WGD3]
+
+
+def w_op():
+    return WN.opener("op", "k1", "self_roster_evict", "S", ("d2",), target="g1"), WN.receipt("r", "k1", "op", 0)
+
+
+def w_ans(i, who, word, names=()):
+    """An answer on the proposal; the proposal is always named (it is the row answered)."""
+    return dict(WN.answer(i, who, "op", word, ("op",)), names=tuple(dict.fromkeys(("op",) + tuple(names))), obj="S")
+
+
+def w_land(names=()):
+    return WN.landing("L", "k1", "op", "r", "landed", EW, tuple(names))
+
+
+def w_dual(head):
+    return dual_ev("op", "k1", "g1", head)
+
+
+def w_case(name, rows, want, tips=None):
+    LANDED_FX.append((name, rows, "person_keys", None, "g1", None, False, want))
+    if tips is not None:
+        LANDED_FX.append((name + ": the tip", rows, "tips", None, "S", None, False, tips))
+
+
+_o, _r = w_op()
+w_case("the proposer withdraws before the landing and the landing names it: the landing concludes nothing, g1 stays",
+       WB3 + [_o, _r, w_ans("w1", "k1", "withdraw"), w_land(("w1",))], ["g1", "k1", "k2"])
+w_case("the proposer's withdrawal concurrent with the landing: contested, g1 stays",
+       WB3 + [_o, _r, w_ans("w1", "k1", "withdraw"), w_land()], ["g1", "k1", "k2"])
+w_case("the proposer's withdrawal with the landing in its past changes nothing: g1 is out",
+       WB3 + [_o, _r, w_land(), w_ans("w1", "k1", "withdraw", ("L",))], ["k1", "k2"])
+w_case("a majority approved and then the proposer withdrew: the approval stands, g1 is out",
+       WB3 + [_o, _r, w_ans("a1", "k2", "approve"), w_ans("w1", "k1", "withdraw", ("a1",)), w_land(("a1", "w1"))], ["k1", "k2"])
+w_case("an approval that has the withdrawal in its past approves nothing: g1 stays",
+       WB3 + [_o, _r, w_ans("w1", "k1", "withdraw"), w_ans("a1", "k2", "approve", ("w1",)), w_land(("a1", "w1"))], ["g1", "k1", "k2"])
+w_case("a withdrawal signed by another key is no voice: the landing stands, g1 is out",
+       WB3 + [_o, _r, w_ans("w1", "k2", "withdraw"), w_land(("w1",))], ["k1", "k2"])
+
+# late answers after a landing that stands: the removal lands by count too, and C is out for good
+_dp = lambda h: [w_dual(h), _r, w_land()]
+w_case("A removes C alone, the landing stands; B assents concurrent with it and C objects: landed by count, C out; the tip is the proposal",
+       WB3 + _dp(("d2",)) + [w_ans("a1", "k2", "assent"), w_ans("ob", "g1", "raised")], ["k1", "k2"], ["op"])
+w_case("the assent has the landing in its past (not named among its answers): the same",
+       WB3 + _dp(("d2",)) + [w_ans("a1", "k2", "assent", ("L",)), w_ans("ob", "g1", "raised")], ["k1", "k2"], ["op"])
+w_case("four keys, one late assent and C's objection: not landed by count, the landing is contested, C stays",
+       WB4 + _dp(("d3",)) + [w_ans("a1", "k2", "assent"), w_ans("ob", "g1", "raised")], ["g1", "k1", "k2", "k3"], ["d3"])
+w_case("four keys, two late assents: landed by count, C is out",
+       WB4 + _dp(("d3",)) + [w_ans("a1", "k2", "assent"), w_ans("a2", "k3", "assent"), w_ans("ob", "g1", "raised")],
+       ["k1", "k2", "k3"], ["op"])
+w_case("B assents and later raises, the met count in the raise's past: the raise is disregarded, C is out",
+       WB3 + _dp(("d2",)) + [w_ans("a1", "k2", "assent"), w_ans("a2", "k2", "raised", ("a1",)), w_ans("ob", "g1", "raised")], ["k1", "k2"], ["op"])
+w_case("B assents and raises concurrently: B says nothing, the landing is contested, C stays",
+       WB3 + _dp(("d2",)) + [w_ans("a1", "k2", "assent"), w_ans("a2", "k2", "raised"), w_ans("ob", "g1", "raised")], ["g1", "k1", "k2"], ["d2"])
+# a new phone headed at the landing keeps its seat when a second device then confirms the removal by count
+_ph = dict(add("ph", "S", "kp", ("k1", "k2"), ("L",)))
+_ph = dict(_ph, names=tuple(_ph["names"]) + ("L",))
+w_case("a new phone headed at the landing: seated, and the landing is the tip", WB3 + _dp(("d2",)) + [_ph], ["k1", "k2", "kp"], ["ph"])
+w_case("then B assents (the count is met after the landing): the phone keeps its seat",
+       WB3 + _dp(("d2",)) + [_ph, w_ans("a1", "k2", "assent")], ["k1", "k2", "kp"], ["ph"])
+w_case("the assent has the phone in its past: the same",
+       WB3 + _dp(("d2",)) + [_ph, w_ans("a1", "k2", "assent", ("ph",))], ["k1", "k2", "kp"], ["ph"])
+
+
+# ---- the lone path over a voice's roster of room keys (CC 3.1.3.2): the seat the object counts is `key`, and the window's
+# counted scope, concluder and opener are that seat. Each scenario is built over a voice and, beside it, over a person's
+# roster of the same shape; the two read the same, in every order the rows arrive in. ----
+def vroster(sc, v, devs, agent=False):
+    """(rows, head) of a roster of scope `sc` (`self` or `key`) founded by devs[0], each further key added by a strict
+    majority of the keys live at the head named."""
+    kw = dict(room=RK.ROOM) if sc == "key" else {}
+    f = ST.offer(v, devs[0], (devs[0],), sc, "@", "self", **(dict(kw, identity=("agent",)) if agent else kw))
+    rows, head = [f], v
+    for i, d in enumerate(devs[1:], 1):
+        rid = "%s+%d" % (v, i)
+        rows.append(ST.offer(rid, devs[0], d, sc, v, "group", (head,), head=(head,), policy="self_roster_add", counted=sc,
+                             cosigners=tuple(devs[1:i // 2 + 1]) + (d,), **kw))
+        head = rid
+    return rows, head
+
+
+def vchg(sc, v, head, who, win, key, tag="", names=()):
+    """A lone change's window rows: the opener, its receipt and its landing."""
+    kw = dict(room=RK.ROOM) if sc == "key" else {}
+    o = WN.opener("op" + tag, who, win, v, (head,), target=key, names=names) if win == "self_roster_evict" else \
+        dict(WN.opener("op" + tag, who, win, v, (head,), names=names), to=(key,), cosigners=(key,))
+    return [dict(o, **kw), WN.receipt("r" + tag, who, "op" + tag, 0),
+            WN.landing("L" + tag, who, "op" + tag, "r" + tag, "landed", WN.secs(win), ())]
+
+
+def vans(v, i, who, word, p="op", names=()):
+    return dict(WN.answer(i, who, p, word, tuple(names)), obj=v)
+
+
+def voice_scenarios(sc, v, devs, head):
+    """name -> (window rows, want of the roster's holders as indexes into devs, or None where only the twin is compared)."""
+    n, d = len(devs), devs
+    ev = lambda tgt, who=None: vchg(sc, v, head, who or d[1], "self_roster_evict", tgt)
+    out = {}
+    last = d[-1]
+    first = d[0]
+    kwr = dict(room=RK.ROOM) if sc == "key" else {}
+    drop = lambda *ix: [i for i in range(n) if i not in ix]
+    out["a lone removal"] = (ev(last, d[0]) if n > 2 else ev(first), drop(n - 1) if n > 2 else drop(0))
+    out["a lone removal and the target's objection"] = (ev(last, d[0]) + [vans(v, "ob", last, "object", names=("op",))], list(range(n)))
+    out["the objection and its withdrawal"] = (ev(last, d[0]) + [vans(v, "ob", last, "object", names=("op",)),
+                                                           vans(v, "obw", last, "withdraw", names=("op", "ob"))], None)
+    out["a late second approval"] = (ev(last, d[0]) + [vans(v, "ap", d[1], "approve", names=("op",))], None)
+    out["the proposer withdraws"] = (ev(last, d[0]) + [vans(v, "pw", d[0], "withdraw", names=("op",))], None)
+    out["the voice's first room key removed alone"] = (ev(first, d[1]), drop(0))
+    out["a lone removal, the target's objection voids it: the key stays seated"] = (
+        ev(last, d[0]) + [vans(v, "ob", last, "object", names=("op",)),
+                          WN.landing("L2", d[0], "op", "r", "landed", WN.secs("self_roster_evict"), ("ob",))], None)
+    out["a lone addition"] = (vchg(sc, v, head, d[0], "self_roster_add", "kn"), list(range(n)) + [n])
+    out["a removal then an addition headed at its landing"] = (
+        ev(last, d[0]) + [dict(WN.opener("opb", d[0], "self_roster_add", v, ("Lop" if False else "L",), names=("L",)), to=("kn",),
+                               cosigners=("kn",), **kwr), WN.receipt("rb", d[0], "opb", 0),
+                          WN.landing("Lb", d[0], "opb", "rb", "landed", WN.secs("self_roster_add"), ())], None)
+    out["a key of another voice as the opener"] = (vchg(sc, v, head, "x:other", "self_roster_evict", last), list(range(n)))
+    return out
+
+
+def voice_hold(sc, v, base, rows):
+    S_ = landed_state(base + rows)
+    return sorted(ST.Seats(S_).holders(sc, v))
+
+
+def voice_problems(agent_too=True):
+    """Every scenario over a voice of two and of three room keys, in every order the window rows arrive in, read the same as
+    over a person's roster of the same shape, and where a result is stated, that one."""
+    out = []
+    for n in (2, 3):
+        devs = {"key": ["rk:a%d" % i for i in range(n)], "self": ["x:a%d" % i for i in range(n)]}
+        built = {}
+        for sc, v in (("key", "vA"), ("self", "S")):
+            base, head = vroster(sc, v, devs[sc])
+            built[sc] = (base, voice_scenarios(sc, v, devs[sc], head))
+        for name in built["key"][1]:
+            vrows, want = built["key"][1][name]
+            srows, _ = built["self"][1][name]
+            got = set()
+            for perm in itertools.permutations(range(len(vrows))):
+                h = tuple(voice_hold("key", "vA", built["key"][0], [vrows[i] for i in perm]))
+                got.add(h)
+                tw = tuple(voice_hold("self", "S", built["self"][0], [srows[i] for i in perm]))
+                if [x.replace("rk:", "x:") for x in h] != [x.replace("rk:", "x:") for x in tw]:
+                    out.append("%d keys: %s: the voice reads %s, the person's roster %s" % (n, name, h, tw))
+            if len(got) != 1:
+                out.append("%d keys: %s: the order changes the reading: %s" % (n, name, sorted(got)))
+            if want is not None and got != {tuple(sorted(devs["key"][i] if i < n else "kn" for i in want))}:
+                out.append("%d keys: %s: reads %s, expected %s" % (n, name, sorted(got), want))
+    # an agent's voice: neither path runs (CC 3.1.3.2): its one key stays, whoever opens
+    ab, ah = vroster("key", "vG", ["rk:g0"], agent=True)
+    for name, rows in (("a lone removal", vchg("key", "vG", ah, "rk:g0", "self_roster_evict", "rk:g0")),
+                       ("a lone addition", vchg("key", "vG", ah, "rk:g0", "self_roster_add", "rk:g1"))):
+        got = voice_hold("key", "vG", ab, rows)
+        if got != ["rk:g0"]:
+            out.append("an agent's voice, %s: reads %s" % (name, got))
+    # a person's roster and a voice held together: neither's change reaches the other
+    pb, ph = vroster("self", "S", ["x:a0", "x:a1", "x:a2"])
+    vb, vh = vroster("key", "vA", ["rk:a0", "rk:a1", "rk:a2"])
+    both = pb + vb + vchg("self", "S", ph, "x:a0", "self_roster_evict", "x:a2", tag="s") + \
+        vchg("key", "vA", vh, "rk:a0", "self_roster_evict", "rk:a1", tag="v")
+    S_ = landed_state(both)
+    got = (sorted(ST.Seats(S_).holders("self", "S")), sorted(ST.Seats(S_).holders("key", "vA")))
+    if got != (["x:a0", "x:a1"], ["rk:a0", "rk:a2"]):
+        out.append("a person's roster and a voice together: %s" % (got,))
+    return out
+
+
+def _voice_fx():
+    for n in (2, 3):
+        devs = ["rk:a%d" % i for i in range(n)]
+        base, head = vroster("key", "vA", devs)
+        for name, (rows, want) in voice_scenarios("key", "vA", devs, head).items():
+            got = voice_hold("key", "vA", base, rows)
+            LANDED_FX.append(("a voice of %d room keys, %s" % (n, name), base + rows, "holders", None, "vA", "key", False, got))
+    ab, ah = vroster("key", "vG", ["rk:g0"], agent=True)
+    LANDED_FX.append(("an agent's voice: a lone removal of its key concludes nothing",
+                      ab + vchg("key", "vG", ah, "rk:g0", "self_roster_evict", "rk:g0"), "holders", None, "vG", "key", False, ["rk:g0"]))
+    LANDED_FX.append(("an agent's voice: a lone addition concludes nothing",
+                      ab + vchg("key", "vG", ah, "rk:g0", "self_roster_add", "rk:g1"), "holders", None, "vG", "key", False, ["rk:g0"]))
+
+
+_voice_fx()
+
+
+# ---- a later occurrence seats a key again for the rows that have it in their past (CC 2.6.1.7), after a counted eviction
+# and after a landed lone one. The rows: `old` (in the eviction's past), `mid` (the eviction in its past, no occurrence),
+# `post` (the occurrence in its past), `conc` (concurrent with the eviction). ----
+def _ra_world(lone_evict, lone_add, tag, T="k2"):
+    """T, a device (k2) or the list's first key (g1), removed and added again. A device comes back; the first key never does."""
+    names_old = ("old",)
+    sg = ("k1", "k2") if T == "g1" else ("g1", "k1")
+    if lone_evict:
+        ev = [dict(dual_ev("op", "k1", T, ("d2",), names_old))] + [WN.receipt("r", "k1", "op", 0), w_land()]
+        end = "L"
+    else:
+        ev = [dict(evict("e", "S", T, sg, ("d2",)), names=("d2", "old"))]
+        end = "e"
+    if lone_add:
+        ra = lone_chg("x", "k1", "self_roster_add", T, head=(end,))
+        ra[0] = dict(ra[0], names=ra[0]["names"] + (end,))
+        again = "Lx"
+    else:
+        ra = [dict(add("re", "S", T, sg, (end,)))]
+        ra[0] = dict(ra[0], names=tuple(dict.fromkeys(tuple(ra[0]["names"]) + (end,))))
+        again = "re"
+    rows = WB3 + [R("old", "note", T, ("d2",))] + ev + ra + [
+        R("mid", "note", T, (end,)), R("post", "note", T, (again,))]
+    if not lone_evict:        # (a row of the target concurrent with a lone landing refuses it: the window's silence)
+        rows.append(R("conc", "note", T, ("d2",)))
+    return rows, end, again
+
+
+def _ra_cases():
+    # a device (k2) comes back by a re-add; the list's first key (g1) never does (D9: a removed first key stays out, by count
+    # and by waiting; its device comes back with a new key)
+    for T in ("k2", "g1"):
+        for le, la in ((False, False), (True, False), (False, True), (True, True)):
+            rows, end, again = _ra_world(le, la, "", T)
+            t = "%s %seviction, %s re-add" % ("a lone" if le else "a counted", "first key " if T == "g1" else "", "a lone" if la else "a counted")
+            back = T != "g1"
+            for r, pa, au, sv in (("old", "g1", "g1", ("speaks_for", "g1")), ("mid", None, None, ("no_voice", None) if T == "g1" else ("kid_not_of_iss", None)),
+                                  ("post", "g1" if back else None, "g1" if back else None,
+                                   ("speaks_for", "g1") if back else ("no_voice", None)),
+                                  ("conc", None, None, ("speaks_for", "g1"))):
+                for read, want in (("person_at", pa), ("author", au), ("voice", sv)):
+                    if r == "conc" and le: continue
+                    LANDED_FX.append(("%s: the row `%s` read by %s" % (t, r, read), rows, read, r, T, "g1" if read == "voice" else None,
+                                      False, want))
+            LANDED_FX.append(("%s: the person's keys at the end" % t, rows, "person_keys", None, "g1", None, False,
+                              ["g1", "k1", "k2"] if back else ["k1", "k2"]))
+    T = "k2"
+    # evicted, added again, evicted again: a row after the second eviction is nobody's
+    rows, end, again = _ra_world(False, False, "")
+    e2 = evict("e2", "S", T, ("g1", "k1"), (again,))
+    e2 = dict(e2, names=tuple(dict.fromkeys(tuple(e2["names"]) + (again, "post"))))
+    z = R("z", "note", T, ("e2",))
+    for read, want in (("person_at", None), ("author", None)):
+        LANDED_FX.append(("evicted, added again, evicted again: a row after the second eviction (%s)" % read, rows + [e2, z], read, "z", T,
+                          None, False, want))
+    LANDED_FX.append(("the second eviction does not undo the first re-add for a row between them", rows + [e2, z], "author", "post", T, None,
+                      False, "g1"))
+    # a re-add that does not stand lifts nothing: its landing says `refused`
+    rows, end, again = _ra_world(False, True, "")
+    rows = [dict(q, says="refused") if q["id"] == "Lx" else q for q in rows]
+    for read, want in (("person_at", None), ("author", None)):
+        LANDED_FX.append(("a lone re-add whose landing is refused lifts nothing (%s)" % read, rows, read, "post", T, None, False, want))
+    # an occurrence that seats the key but has the eviction concurrent with it lifts nothing
+    rows, end, again = _ra_world(False, False, "")
+    conc_re = dict(add("re2", "S", T, ("g1", "k1"), ("d2",)))
+    both = R("both", "note", T, ("e", "re2"))
+    LANDED_FX.append(("an occurrence without the eviction in its past lifts nothing for a row that has both", rows + [conc_re, both],
+                      "author", "both", T, None, False, None))
+    # a consent revocation by the key reads as it does (M10.6'): the revocation ends the key's voice, a re-add does not undo it
+    rows, end, again = _ra_world(False, False, "")
+    rvk = CK.row("rvk", "revoke", T, (again,), key=T, ra=5)
+    after = R("after", "note", T, ("rvk",))
+    LANDED_FX.append(("a key's own revocation after the re-add: a row after it is nobody's", rows + [rvk, after], "author", "after", T, None,
+                      False, None))
+    # the device comes back, another device is removed by waiting after it: k1 goes, k2 stays (every one-day request after the first
+    # is read: newer_landed_head_in_past)
+    rows, end, again = _ra_world(True, True, "")
+    rows = rows + [WN.opener("op2", "g1", "self_roster_evict", "S", (again,), target="k1"), WN.receipt("r2", "g1", "op2", 0),
+                   WN.landing("L2", "g1", "op2", "r2", "landed", EW, ()), R("last", "note", "g1", ("L2",))]
+    LANDED_FX.append(("a device removed by waiting, added back by waiting, then another device removed by waiting: the roster", rows,
+                      "person_keys", None, "g1", None, False, ["g1", "k2"]))
+    # a new key for the device: the old key stays ended, its old rows keep their reading
+    rows = WB3 + [R("old", "note", "g1", ("d2",)), dict(evict("e", "S", "g1", ("k1", "k2"), ("d2",)), names=("d2", "old")),
+                  add("nk", "S", "g9", ("k1", "k2"), ("e",))]
+    rows = rows[:-1] + [dict(rows[-1], names=tuple(dict.fromkeys(tuple(rows[-1]["names"]) + ("e",)))), R("newn", "note", "g9", ("nk",))]
+    for r, k, want in (("old", "g1", "g1"), ("newn", "g9", "g1")):
+        LANDED_FX.append(("a new key for the device (%s): the old rows keep their reading" % k, rows, "author", r, k, None, False, want))
+    LANDED_FX.append(("a new key for the device: g1 stays out of the person's keys", rows, "person_keys", None, "g1", None, False, ["g9", "k1", "k2"]))
+    # a voice: a later occurrence of an evicted room key is refused
+    devs = ["rk:a0", "rk:a1", "rk:a2"]
+    base, head = vroster("key", "vA", devs)
+    kw = dict(room=RK.ROOM)
+    ev = ST.unseat("ev", "rk:a0", "rk:a2", "key", "vA", "group", (head,), head=(head,), policy="self_roster_evict", counted="key",
+                   cosigners=("rk:a1",), **kw)
+    re = ST.offer("re", "rk:a0", "rk:a2", "key", "vA", "group", ("ev",), head=("ev",), policy="self_roster_add", counted="key",
+                  cosigners=("rk:a1", "rk:a2"), **kw)
+    LANDED_FX.append(("a voice: a later occurrence of an evicted room key is refused, its seat stays ended", base + [ev, re], "holders", None,
+                      "vA", "key", False, ["rk:a0", "rk:a1"]))
+
+
+_ra_cases()
+
+# A row several keys signed reads the same whichever of them is presented as its signer, and one signer of a counted row
+# cannot undo it alone (rules page F3, F4, D14): the cases, each presentation its own entry (check_signers_presented.py reads
+# them in every order of their rows, and the planted breaks)
+SP_FX = []
+
+
+def presented(r, sg):
+    """r with `sg` presented as its signer and the others, in order, as its cosigners."""
+    allk = [r["signer"]] + list(r.get("cosigners", ()))
+    return dict(r, signer=sg, cosigners=tuple(x for x in allk if x != sg))
+
+
+def _sp_lone():
+    return [WN.opener("x", "k1", "self_roster_evict", "S", ("d2",), target="k2"), WN.receipt("rx", "k1", "x", 0),
+            WN.landing("Lx", "k1", "x", "rx", "landed", EW, ())]
+
+
+def _sp_dual(signer, cos, answers):
+    names = ["g1", "k1", "k2", "k3", "k4"]
+    rows, head = [found("S", "g1")], "S"
+    for i, k in enumerate(names[1:], 1):
+        rid = "d%d" % i
+        rows.append(add(rid, "S", k, tuple(names[:i // 2 + 1]), (head,)))
+        head = rid
+    op = dict(evict_("op", "S", "g1", (signer,) + tuple(cos), (head,)), window="self_roster_evict", slot=("win", "op"))
+    op = dict(op, names=tuple(dict.fromkeys(tuple(op["names"]) + (head,))))
+    rec = WN.receipt("r", signer, "op", 0)
+    land = WN.landing("L", signer, "op", "r", "landed", EW, ())
+    ans = [dict(WN.answer("a%d" % i, w, "op", s_, ("op",)), obj="S") for i, (w, s_) in enumerate(answers)]
+    return rows + [op, rec, land] + ans
+
+
+def _sp_gone(who, d2=None):
+    x = [WN.opener("x", "k1", "self_roster_evict", "S", ("d2",), target="k2"), WN.receipt("rx", "k1", "x", 0),
+         dict(WN.answer("ob", "k2", "x", "object", ("x",)), obj="S"), WN.landing("Lx", "k1", "x", "rx", "landed", EW, ())]
+    return [GS, GD1, d2 if d2 is not None else GD2] + x + ([ST.withdraw("w", who, "d2", ("d2",))] if who else [])
+
+
+def _sp_cases():
+    import check_acts as A
+    out = []
+    keys = lambda name, rows, want: out.append(("signers: " + name, rows, "person_keys", None, "g1", None, False, want))
+    base = [GS, GD1, GD2]
+    keys("a lone removal alone lands", base + _sp_lone(), ["g1", "k1"])
+    for pres in ("k1", "k2"):
+        c = presented(dict(evict("c", "S", "g1", ("k1", "k2"), ("d2",)), signer="k1", cosigners=("k2",)), pres)
+        pre = presented(dict(add("pre", "S", "kz", ("k1", "k2"), ("d2",)), signer="k1", cosigners=("k2", "kz")), pres)
+        keys("a counted row the target cosigned beside the landing (%s presented) refuses it" % pres,
+             base + _sp_lone() + [c], ["k1", "k2"])
+        keys("a counted row the target signed before the opener (%s presented)" % pres, base + [pre] + _sp_lone(),
+             ["g1", "k1", "k2", "kz"])
+    z = dict(evict("z", "S", "g1", ("k1", "ZZ"), ("d2",)), signer="k1", cosigners=("ZZ",))
+    keys("a row the target did not sign is no sign of life", base + _sp_lone() + [z], ["g1", "k1"])
+    five = ["g1", "k1", "k2", "k3", "k4"]
+    for name, ans, want in (
+            ("the other signer objects, and two more", [("k2", "object"), ("k3", "object"), ("k4", "object")], five),
+            ("two others object", [("k3", "object"), ("k4", "object")], five),
+            ("the other signer approves", [("k2", "approve")], five[1:]),
+            ("the first signer withdraws: one of two counted voices, it does nothing", [("k1", "withdraw")], five[1:]),
+            ("the second signer withdraws: it does nothing", [("k2", "withdraw")], five[1:])):
+        for sg, co in (("k1", ("k2",)), ("k2", ("k1",))):
+            keys("a proposal signed by two, %s presented: %s" % (sg, name), _sp_dual(sg, co, ans), want)
+    keys("a stranger cosigner changes nothing", _sp_dual("k1", ("k2", "ZZ"), []), five[1:])
+    keys("a proposal signed by one: its withdrawal ends it", _sp_dual("k1", (), [("k1", "withdraw")]), five)
+    keys("the target's objection stands", _sp_gone(None), ["g1", "k1", "k2"])
+    for who in ("g1", "k1", "k2"):
+        keys("%s withdraws the counted row that seated k2: nobody is gone" % who, _sp_gone(who), ["g1", "k1", "k2"])
+    for sg, co in (("g1", ("k1", "k2")), ("k1", ("g1", "k2"))):
+        keys("the same, %s presented" % sg, _sp_gone("k1", dict(GD2, signer=sg, cosigners=co)), ["g1", "k1", "k2"])
+    # one who asks alone for an addition (the row carries their signature and the new key's) withdraws it until the count is met
+    # (D14, D14b); an assent that has the withdrawal in its past approves nothing, one beside it counts
+    roster2 = [GS, GD1]
+    def add_world(yes_names, w_by, w_names=("op",)):
+        o = dict(WN.opener("op", "k1", "self_roster_add", "S", ("d1",)), to=("kn",), cosigners=("kn",))
+        rows = roster2 + [o, WN.receipt("rop", "k1", "op", 0)]
+        if yes_names is not None:
+            rows.append(dict(WN.answer("yes", "g1", "op", "approve", yes_names), obj="S"))
+        if w_by:
+            rows.append(dict(WN.answer("w", w_by, "op", "withdraw", w_names), obj="S"))
+        return rows + [WN.landing("Lop", "k1", "op", "rop", "landed", EW, ())]
+    keys("a lone request to add a key, withdrawn by its asker, the yes naming the withdrawal: the key is not on the list",
+         add_world(("op", "w"), "k1"), ["g1", "k1"])
+    keys("the same, the yes beside the withdrawal: the key is on the list", add_world(("op",), "k1"), ["g1", "k1", "kn"])
+    keys("the same, the count met before the withdrawal: the key is on the list", add_world(("op",), "k1", ("op", "yes")),
+         ["g1", "k1", "kn"])
+    keys("the key being added withdraws: it changes nothing", add_world(("op",), "kn"), ["g1", "k1", "kn"])
+    # a withdrawal before the joiner accepts ends the offer only where the withdrawer is its lone conferrer
+    for name, rows, rid, wb, wu in A.CONCLUDE:
+        if name.startswith("and h1 and h2, counted over the holders"):
+            base_rows = rows
+    r = next(x for x in base_rows if x["id"] == "r")
+    j = r["to"][0]
+    others = [x for x in base_rows if x["id"] != "r"]
+    sg_all = [x for x in [r["signer"]] + list(r.get("cosigners", ())) if x != j]
+    for stranger in (False, True):
+        for pres in sg_all:
+            rr = dict(r, signer=pres, cosigners=tuple([x for x in sg_all if x != pres] + (["ZZ"] if stranger else [])))
+            for who in sg_all + (["ZZ"] if stranger else []):
+                out.append(("signers: %s withdraws a counted offer (%s presented%s) before %s accepts" % (
+                    who, pres, ", a stranger beside" if stranger else "", j),
+                    others + [rr, ST.withdraw("w", who, "r", ("r",)), ST.accept("acc", j, "r", ("r", "w"))],
+                    "holders", None, "g", "holder", False, ["X", "h1", "h2", "h3"]))
+    SP_FX.extend(out)
+    LANDED_FX.extend(out)
+
+
+_sp_cases()
+
+
+# ---- the window's real length: a landing that came early on a count the recount no longer meets does not stand; one that came
+# after the day stands by time; with nobody approving, only the day lets it stand. The crate reads the length from the
+# adapter, and where it has none from the count (the cases marked "the adapter states no length"). ----
+def _len_fx():
+    o, r = w_op()
+    early = lambda at, names=(): WN.landing("L", "k1", "op", "r", "landed", at, tuple(names))
+    for sfx in ("", " (the adapter states no length)"):
+        tag = lambda n: n + sfx
+        LANDED_FX.append((tag("landed by count early, then the approval undone: the landing does not stand, g1 stays"),
+                          WB3 + [o, r, w_ans("a1", "k2", "approve"), w_ans("e2", "k2", "object"), early(0, ("a1",))],
+                          "person_keys", None, "g1", None, False, ["g1", "k1", "k2"]))
+        LANDED_FX.append((tag("landed by time, nobody approving: the landing stands, g1 is out"),
+                          WB3 + [o, r, early(EW)], "person_keys", None, "g1", None, False, ["k1", "k2"]))
+        LANDED_FX.append((tag("landed early with nobody approving: the day has not passed, g1 stays"),
+                          WB3 + [o, r, early(0)], "person_keys", None, "g1", None, False, ["g1", "k1", "k2"]))
+    LANDED_FX.append(("the approval undone, but the day really passed: the landing stands, g1 is out",
+                      WB3 + [o, r, w_ans("a1", "k2", "approve"), w_ans("e2", "k2", "object"), early(EW, ("a1",))],
+                      "person_keys", None, "g1", None, False, ["k1", "k2"]))
+
+
+_len_fx()
+
+
+def landed_fx(c):
+    _, rows, read, rid, key, iss, own, _ = c
+    S_ = landed_state(rows)
+    if read == "person_at": return ST.person_of(S_, rid, key)
+    if read == "author": return ST.author_person_at(S_, rid, key)
+    if read == "person_keys": return sorted(ST.person_keys(S_, key))
+    if read == "stands": return ST.stands(S_, rid)
+    if read == "roster_ends": return sorted(ST.self_roster_ends(S_))
+    if read == "tips": return sorted(t["id"] for t in ST.Seats(S_).tips(key))
+    if read == "holders": return sorted(ST.Seats(S_).holders(iss, key))
+    anc = S_.anc[rid]
+    got = ST.statement_voice([q for q in S_.Cs if q["id"] in anc or q["id"] == rid], key, iss, own)
+    return got if isinstance(got, tuple) else tuple(got)
+
+
+def landed_fx_problems():
+    out = []
+    for c in LANDED_FX:
+        got = landed_fx(c)
+        if got != c[-1]:
+            out.append("%s: got %r, expected %r" % (c[0], got, c[-1]))
+    return out
+
+
 PLANTS = ("person_evict_unread", "person_first", "person_any_kind", "person_end_unread", "concurrent_eviction_unread",
           "persons_unread", "base_by_key", "revoked_voice_kept", "agent_speaks", "lift_author_device", "genesis_unread",
           "fold_lift_by_key", "fold_author_by_key", "remover_counted_over", "opener_withdrawal_voter",
           "apart_by_key", "person_keys_by_offer", "nodes_by_offer", "nodes_two_owners_kept", "nodes_revocation_unread",
-          "evicted_genesis_speaks", "evicted_key_votes", "rival_roster_kept", "seated_key_founds",
-          "rebinding_unread", "landed_eviction_unread", "landed_add_unread",
-          "self_founding_family", "mutual_evictions_land", "rival_line_unread", "line_order_unread",
+          "evicted_genesis_speaks", "rival_roster_kept", "seated_key_founds",
+          "rebinding_unread", "landed_eviction_unread", "landed_add_unread", "landing_recount_unread", "landing_tt_read", "end_reach_at_landing", "answer_words_unread", "empty_head_concludes", "landing_head_stale_unread", "open_window_void_all", "gone_unstanding_unread", "voice_scope_self", "reseat_unread", "day_always_passed",
+          "self_founding_family", "rival_line_unread", "line_order_unread",
           "claimed_cosigner_counted", "seat_voice_counted", "line_key_end_unread", "agent_by_seat_only", "person_key_lane_unread",
           "end_in_past_only", "softened_revocation_grants", "trusted_through_ignored", "counts_take_author_end",
-          "registered_by_past", "voice_founder_unread", "voice_key_reseats", "agent_voice_adds", "agent_voice_counted", "agent_founds_alone", "room_key_no_person") + SV_PLANTS + ANSWER_PLANTS + RCV_PLANTS + LIVE_OWNER_PLANTS
+          "registered_by_past", "voice_founder_unread", "voice_key_reseats", "agent_voice_adds", "agent_voice_counted", "agent_founds_alone", "room_key_no_person",
+          "roster_seat_ended", "founding_withdrawal_ends", "room_key_stays", "genesis_revoked_ends_person", "empty_list_removal_stands", "landed_addition_bars", "landed_removal_bars", "undone_head_voids", "undone_head_own_past", "built_by_past", "list_beside_bars", "removal_on_landing_silences", "first_key_readded", "fold_seated_base_self", "fold_answers_unread") + SV_PLANTS + ANSWER_PLANTS + RCV_PLANTS + LIVE_OWNER_PLANTS
 KE_PLANTS = ("person_key_lane_unread",)   # planted in key_end: a key's one set of ends
 
 
@@ -1431,6 +2492,14 @@ def orders(rows):
 
 def answer_in(order, k):
     return ST.person_of(CK.arrive(ELW.opened(order), RULE), "at", k)
+
+
+# the row itself, not who is seated by it: the count at the reading also stops a row with no head (CC 2.4.1.1)
+LANDED_CASES += [
+    ("a counted addition naming no head concludes nothing, whoever it would seat",
+     [SP[1], ST.offer("adn", "p1", "kn", "self", "S1", "group", ("S1",), head=(), policy="self_roster_add", counted="self",
+                      cosigners=("kn",))], lambda s: bool(s.C.get("adn")), False),
+]
 
 
 def main():
@@ -1474,6 +2543,9 @@ def main():
         got = window_outcome(rows)
         if got != want:
             problems.append("%s: got %r, expected %r" % (name, got, want))
+        if want != "landed" and ST.landed_evictions(CK.concluded(CK.kept(list(ELW.opened(rows))), RULE_W),
+                                                    CK.concluded(CK.kept(list(ELW.opened(rows))), RULE_W).Cs):
+            problems.append("%s: a landing after the day stands" % name)
     for name, rows, rid, want in BALLOT_CASES:
         got = concludes(rows, rid)
         if got != want:
@@ -1526,7 +2598,7 @@ def main():
         got = line_concludes(rows, rd, rid, kv)
         if got != want:
             problems.append("%s: got %r, expected %r" % (name, got, want))
-    problems += rcv_problems() + answer_problems() + sv_problems()
+    problems += rcv_problems() + answer_problems() + sv_problems() + landed_fx_problems() + landed_world_problems() + voice_problems()
     caught = 0
     for plant in PLANTS:
         (KE.MUT if plant in KE_PLANTS else AU.MUT if plant in RCV_PLANTS else ST.MUT).add(plant)
@@ -1545,7 +2617,7 @@ def main():
                   [c[0] for c in LANDED_CASES if c[2](landed_state(c[1])) != c[3]] + \
                   [c[0] for c in LINE_CASES if line_concludes(c[1], c[2], c[3]) != c[4]] + \
                   [c[0] for c in KV_LINE_CASES if line_concludes(c[1], c[2], c[3], c[5]) != c[4]] + \
-                  [c[0] for c in RCV_CASES if rcv_case(c) != c[4]] + rcv_problems() + answer_problems() + sv_hit()
+                  [c[0] for c in RCV_CASES if rcv_case(c) != c[4]] + rcv_problems() + answer_problems() + sv_hit() + landed_fx_problems()
         finally:
             ST.MUT.discard(plant)
             KE.MUT.discard(plant)

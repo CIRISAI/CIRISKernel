@@ -486,6 +486,18 @@ pub trait AudienceRow {
     fn owned_key(&self) -> Option<&Self::Key> {
         None
     }
+    /// On a self roster's removal PROPOSAL ([`REMOVAL_PROPOSALS`]): the key it names as removed, which the caller reads from
+    /// the proposal. The proposal, its held rows and landings, the answers over it and their withdrawals are owed to this
+    /// key, live or not ([`audiences_owing`]); without it a removed key, no longer a key of its person, is owed none of
+    /// them. `None` (the default): every answer as before.
+    fn removal_target(&self) -> Option<&Self::Key> {
+        None
+    }
+    /// The row is a withdrawal of the rows it names. Read only to find the withdrawals of an answer over a removal
+    /// ([`audiences_owing`]). `false` (the default): none is read, and a withdrawal of an answer is owed as every row is.
+    fn is_withdrawal(&self) -> bool {
+        false
+    }
 }
 
 /// Where a genesis bundle (typ `ceg-genesis-bundle/2`, CC 2.6.1.11) is placed: the commons, served to anyone. CC
@@ -1154,6 +1166,106 @@ fn follows_rule(family: &str) -> Option<Follows> {
 /// concluded placed row naming it carries it to; the least fixed point, which only grows. The consequence: a
 /// joiner may hold the room's whole named reply chain, as ciphertext it cannot read.
 pub fn audiences<R: AudienceRow>(
+    rows: &[&R],
+    roster: &dyn Fn(&R::Id) -> BTreeSet<R::Key>,
+    person: &PersonsOf<'_, R::Key>,
+    joins: &Joins<'_, R::Id, R::Key>,
+) -> BTreeMap<R::Id, Placed<R::Id, R::Key>> {
+    audiences_owing(rows, roster, person, joins, &|_| BTreeSet::new())
+}
+
+/// The families whose row, where the caller presents [`AudienceRow::removal_target`], is a self roster's removal proposal.
+pub const REMOVAL_PROPOSALS: &[&str] = &["identity:occurrence", "identity:occurrence_revocation"];
+/// The family of a proposal's held rows and landings.
+const REMOVAL_WINDOW: &str = "window:{state}";
+/// The family of the answers over a proposal.
+const REMOVAL_ANSWERS: &str = "objection:{state}";
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Over {
+    Proposal,
+    Window,
+    Answer,
+    Withdrawal,
+}
+
+/// [`audiences`], and then the rows of a self roster's removal owed beyond the audience they have (the ONE place it is
+/// stated; reference `audience.removal_owed`). A PROPOSAL (a row of [`REMOVAL_PROPOSALS`] with a
+/// [`AudienceRow::removal_target`]) is owed to the key it names, live or not, and to `owed(proposal)`, the node keys the
+/// caller gives (every node a key of the person ever bound, [`crate::seat::nodes_ever_of`]). The rows over it are owed the
+/// same: its held rows and landings (`window:{state}`) and the answers over it (`objection:{state}`) and their withdrawals,
+/// found by the rows each names, transitively; an answer and a withdrawal of one are owed to everyone the proposal is owed
+/// to, whoever signed them. Nothing else is owed, and the copy rule is not widened by it. For delivery only: no count, seat
+/// or ownership answer reads it.
+pub fn audiences_owing<R: AudienceRow>(
+    rows: &[&R],
+    roster: &dyn Fn(&R::Id) -> BTreeSet<R::Key>,
+    person: &PersonsOf<'_, R::Key>,
+    joins: &Joins<'_, R::Id, R::Key>,
+    owed: &dyn Fn(&R) -> BTreeSet<R::Key>,
+) -> BTreeMap<R::Id, Placed<R::Id, R::Key>> {
+    let mut out = audiences_base(rows, roster, person, joins);
+    removal_owed(rows, &mut out, owed);
+    out
+}
+
+fn removal_owed<R: AudienceRow>(
+    rows: &[&R],
+    out: &mut BTreeMap<R::Id, Placed<R::Id, R::Key>>,
+    owed: &dyn Fn(&R) -> BTreeSet<R::Key>,
+) {
+    let base = out.clone();
+    let live = |i: &R::Id| matches!(base.get(i), Some(Placed::Placed(_, Audience::Keys(_))));
+    let pattern = |r: &R| family_of(r.family()).map(|f| f.0);
+    for p in rows.iter().copied() {
+        let Some(target) = p.removal_target() else { continue };
+        if !live(p.id()) || !pattern(p).is_some_and(|f| REMOVAL_PROPOSALS.contains(&f)) {
+            continue;
+        }
+        let mut keys = owed(p);
+        keys.insert(target.clone());
+        let extra = Audience::Keys(keys);
+        let Some(Placed::Placed(_, pa)) = base.get(p.id()) else { continue };
+        let mut whole = pa.clone();
+        whole.join(&extra);
+        let mut over: BTreeMap<&R::Id, Over> = BTreeMap::new();
+        over.insert(p.id(), Over::Proposal);
+        loop {
+            let mut grew = false;
+            for r in rows.iter().copied() {
+                if over.contains_key(r.id()) || !live(r.id()) || !r.names().iter().any(|n| over.contains_key(n)) {
+                    continue;
+                }
+                let role = match pattern(r) {
+                    Some(f) if f == REMOVAL_WINDOW => Some(Over::Window),
+                    Some(f) if f == REMOVAL_ANSWERS => Some(Over::Answer),
+                    _ if r.is_withdrawal() && r.names().iter().any(|n| over.get(n) == Some(&Over::Answer)) => {
+                        Some(Over::Withdrawal)
+                    }
+                    _ => None,
+                };
+                if let Some(role) = role {
+                    over.insert(r.id(), role);
+                    grew = true;
+                }
+            }
+            if !grew {
+                break;
+            }
+        }
+        for (i, role) in over {
+            let add = match role {
+                Over::Proposal | Over::Answer | Over::Withdrawal => &whole,
+                Over::Window => &extra,
+            };
+            if let Some(Placed::Placed(_, a)) = out.get_mut(i) {
+                a.join(add);
+            }
+        }
+    }
+}
+
+fn audiences_base<R: AudienceRow>(
     rows: &[&R],
     roster: &dyn Fn(&R::Id) -> BTreeSet<R::Key>,
     person: &PersonsOf<'_, R::Key>,

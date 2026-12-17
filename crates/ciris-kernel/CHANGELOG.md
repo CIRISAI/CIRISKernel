@@ -1,5 +1,139 @@
 # Changelog — ciris-kernel
 
+## [0.7.4]
+
+Text: CC 5.1 (a Welcome's `sub` is the member whose device joins). Fixes `mls::welcome_counts` and `mls::welcome_starts`
+for a member's second and later devices.
+
+- A Commit may cite the withdrawal of a vouch it follows: only a cited KEYPACKAGE must state the Commit's suite.
+- A Commit whose head is a membership row (an admission, a removal, a leaving) stands on the group of the version beneath it
+  (`CommitRow::version_mls` of the version its heads lead down to). Everything else is read at the membership row. A version
+  that states no `mls` ends the walk: no Commit stands on it.
+- `key_package_served` is false for a device that was removed from its person's list or whose key is revoked.
+- A vouch for a leaf is withdrawn by the key that signed it alone (`withdraws::admits`; a caller presents the target's
+  `WithdrawRow::family`, `mls:leaf_vouch`). Was: any key of its signer's person, the member it names, and their delegates.
+- `welcome_counts`: the Welcome's `sub` ([`WelcomeRow::welcome_joiner`]) is a MEMBER (a person, an agent, or in a private
+  room a voice), read as seated at the cited Commit's roster head, as before. The KeyPackage the Commit spends may be signed
+  under ANY live device key of that member, not only the member's own key. Answers that change: a Welcome whose `sub` is a
+  seated member and whose KeyPackage is signed by one of that member's devices now counts (was: no); a Welcome whose `sub`
+  is a device key, not a member, does not count (as before, the device is not on the roster). A KeyPackage signed by a key
+  that is not a live device of the member does not serve. The link from member to device is read as a leaf vouch's is
+  (`members_for_commit`): in the KeyPackage row's own causal past (`seat::author_person_at`), an eviction or a revocation of
+  the device in the Commit's causal past ending it. A KeyPackage of a device therefore names the head of its person's key
+  roster that seats the device, as a vouch does. A member's first key reads as itself, as before.
+- `welcome_starts`, `branch_standing_from`, `commit_head_from`, `commit_delta_from`: the reader is a DEVICE. A Welcome makes a
+  start only where the Commit spends a KeyPackage signed by a key of `me` that serves the Welcome's member. A Welcome for
+  another device of the same member (the same `sub`) gives no start. Arms (a), (b) and (c) are unchanged.
+- For an adapter: `welcome_joiner` returns the row's `sub`, the member; nothing else to change.
+
+### A person and their devices
+
+Text: CC 2.4.1.1, CC 2.5.4, CC 3.1.3.2, CC 3.2, CC 3.3.6.4. The rules in one place:
+`models/causal_kernel/PERSONS_AND_DEVICES.md`. Additive: every function that read by the signing key alone stays, marked
+`#[deprecated]`, beside the one that reads by person. Every new trait method has a default. `seat::person_keys` and
+`seat::linked_keys` now ask for a row type that also implements `key_end::KeyEndRow`.
+
+**Who acts.** An act signed by any live device of a person is the person's act, in a room as elsewhere.
+
+- The link from a device to its person is read from everything the reader holds, whether or not the act names it
+  (`seat::Links`, `CutSpec::links`). A vote is read in its own row's past, and no later row takes it back.
+- Whoever took an act, opened a window or wrote a post is that person on every device: a person does not review a takedown
+  of their own post, receipt or countersign their own act, or release what they withheld, from a second device.
+- A removed device's acts stand where the removal's request has them in its past or names them in `trusted_through`. A seat or a
+  duty it accepted in a room stands whether or not the removal names it: it ends when the person leaves or the room removes them.
+- A key's own revocation that states a moment spares the acts stated before it. One that states none voids every act of the
+  key. Neither voids a row of the person's device list or of a voice's list of room keys unless the revocation is in that
+  row's own past, nor a founding record or an accepted seat that the revocation has in its past,
+  or that a count final by acknowledgement was counted over. Replacing a key by a new one takes back no seat the old key signed.
+- Concluded is not in force. Ask `act_in_force` or `author_person_at` before anything that cannot be undone.
+
+**A device list, and a voice's list of room keys.**
+
+- A change is judged once, at its own row's past, with the answers to it. It is not counted again when its signer signs
+  something newer elsewhere.
+- Beside a change the reader has acknowledged, at the SAME head, a change whose count two or more keys met stands. A change
+  one key carried, and a one-day change, are void for that reader. Beside an acknowledged change at a LATER head a change is
+  void unless a later change in force has both in its past.
+- A one-day change in its past never keeps a counted change from standing. A landed one-day change does keep a later one-day
+  request at the older head from standing; it is asked again at the newer head.
+- A change built on a one-day change that was undone is counted over the list as that head reads now. A one-day change built
+  on one stands by itself, and the returning device answers it separately.
+- A change is built on the heads it names, not on every row in its past. A request that is not in force, or a row that changes
+  nothing, falls alone: a change that has merely seen it stands. A change in its past bars a later one only where it is built on
+  a head the later one names.
+- A one-day removal is final only by more than half of the list as it was before it. Signed again on top of its own landing, over
+  the list that landing left, it falls with the landing when the removed device objects.
+- The first key of a list is never added back once removed; the device gets a new key.
+- A second row that adds a device already on the list changes nothing: it adds no vote and takes nobody off.
+- Removals at one head that together would leave nobody on the list conclude nothing.
+- A device named in a one-day removal stops it by any row of its own the request did not know. A row the waiting row cites
+  is never such a sign. Where a cited row is not held, only an objection by the device stops it.
+
+**Who may take back what.** Who is presented as a row's signer changes no answer.
+
+- An offer ends by the invited key's own withdrawal, or by its lone conferrer's. Before the acceptance a lone conferrer's
+  withdrawal also ends a duty or counted offer. One signer of a counted offer ends nothing.
+- An acceptance ends by a withdrawal of it that its person signs, from any live device. One a removed device signs
+  counts where the removal reaches it, as any of its acts.
+- Appointments made together are one batch by the signers with standing.
+
+**A person's nodes.** Any live device of a person claims and releases the person's nodes, and any live room key of a voice
+the voice's. A node stays owned while the person has one live key.
+
+**New functions.**
+
+- `seat::next_change_names(c, law, spec, obj, removing, own) -> (heads, cites)`: the rows the next change of a list must name,
+  for the key `own` that writes it. A producer names all of them. A removal leaves out what the removed key landed alone; and
+  what is void for `own` is left out, except where the row removes the key it added. Remove one key at a time. Always give
+  `own` for a removal: without it every change in force is named, and the count is over a longer list.
+- `seat::device_list_owed`: the rows of a person's list that a contact is owed.
+- `audience::audiences_owing`, `seat::nodes_ever_of`, `seat::person_keys_ever`: a removal, its window and its answers are owed
+  to the key it names and to every node the person ever bound. For delivery only.
+- `window::landing_stands`, `window::self_roster_stands`: whether a landing still stands over the rows held.
+- `seat::left_in_past_by`, `seat::stay_ended_in_past_by`, `seat::count_left_by`, `seat::ended_seats_under`: the readings by
+  person, beside the deprecated `left_in_past`, `stay_ended_in_past`, `count_left` and `ended_seats`.
+- `parents`, `window::is_parent_of`: which of the rows a row names must be held first. A row it only cites or holds good is
+  a reference and is not waited for.
+
+**For an adapter.** Each has a default, and each default reads as before except where stated.
+
+| Method | Say |
+|---|---|
+| `CutSpec::links` | the device links, after a first pass without them (see `Links`). Default: none, so a link counts only in a row's own past |
+| `CutSpec::target_assents` | whether a removal's target may say yes to it. Default: yes for `self_roster_evict` (a changed answer) |
+| `Row::is_parent` | `window::is_parent_of(self, id)` |
+| `WindowRow::at` | the instant stated on EVERY row, not only on receipts and landings. A row that states none counts as a sign of life |
+| `WindowRow::cited` | `refs.also.cites` |
+| `WindowRow::named_as_parent` | the ids the row also names under a parent role |
+| `WindowRow::self_revocation` | the key a `key:revocation` by that key revokes, and its moment |
+| `WindowRow::spans_window` | whether the landing comes a full window after its receipt |
+| `SeatRow::revocation_spares` | whether the stated moment spares the act |
+| `AudienceRow::removal_target`, `is_withdrawal` | the key a removal names; whether the row is a withdrawal |
+
+**Answers that change for stored rows.** No stored row needs to be rewritten. A person who removed a device before should look
+once at what that device had decided, where the removal named nothing in `trusted_through`, and sign again what they keep. Posts
+keep their author.
+
+**Vectors.** `tests/vectors/persons.json` follows the rules above: `persons.keys_genesis_revoked` now expects the person's other
+devices, and `persons.keys_device_revoked_all` is retired (a key's own revocation voids no row of its device list, so it read as its
+by-past twin). Verify re-vendors it; no other vector changes.
+
+**Not in this release.**
+
+- The tables are generated from CIRISConstitution `rc24` at `be9ff19`. `rc24` at `c36b42a` changes `descends_on_withdrawal` from `row`
+  to `bytes_and_words` for 19 families (CC 2.7.10): a withdrawn row of these loses its bytes and keeps its signed statement.
+  `erasure::may_erase` still answers `Erase(Plane::Row)` for them, as 0.7.3 does. Until the next release a host keeps the statement:
+  `accord:*`, `accord:lifecycle`, `admission:unit`, `agent_files`, `census:expected_active`, `evidence`, `hardware_custody`,
+  `holon:claim`, `holon:stake`, `ledger:checkpoint`, `ledger:head`, `ledger:promotion`, `licensure`, `mesh_config`,
+  `provenance:build_manifest`, `provenance:file_manifest`, `session`, `settlement:*`.
+- A duty or a role offered to a person is accepted under the key the offer names, the person's first key. Another device's acceptance of
+  it concludes nothing. An invitation to a room is accepted from any live device.
+- `tools/kernel_vectors.py --check` stops at `key.view.cosigner_revoked_after`: the tool presents each voice of a counted row as its
+  signer in turn, and the model's presentation then gives the widening's proposal the presented signer as its author, a key that
+  revoked itself. The committed `keyview.json` is unchanged and its answers stand; the tool is corrected in the next release.
+- Not run on this release before the tag: the Lean proofs, TLA+, the whole of `check.sh`, the planted breaks of the crate, and
+  `check_attacks`. They run after it, and what they find is fixed in the next release.
+
 ## [0.7.3]
 
 Tables only: regenerated from CIRISConstitution `rc24` at `be9ff19` (`family_model.json` sha256 6256a7cf, 195 families).

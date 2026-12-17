@@ -19,12 +19,14 @@ const IGNORED: [&str; 6] = ["consent", "device_label", "family", "family_key_id"
 /// carry too (`conferral_content.receipt`). No rule reads `of`: a receipt keeps nothing, it is `Kind::Other` here,
 /// and only the model's planted break `receipt_keeps` reads it.
 /// (`of` is read where a rule reads it: a ballot's, a decline's or a seating's election, in `seat.json`.)
-const IGNORED_IN: [(&str, &[&str]); 2] =
-    [("conferral_content.json", &["of"]), ("conferral_content_worlds.json", &["of"])];
+/// `cohort` in `key_person.json`: the scope a row is sent at, read by the placement rules (`tests/seat.rs`); the case carries it
+/// to show that a device list's count does not read it.
+const IGNORED_IN: [(&str, &[&str]); 3] =
+    [("conferral_content.json", &["of"]), ("conferral_content_worlds.json", &["of"]), ("key_person.json", &["cohort"])];
 
 /// Each fixture whose rows a crate rule reads, with the sources of the adapters that read them. (`tables.json`
 /// replays recorded verdicts, not its rows.)
-const FIXTURES: [(&str, &[&str]); 7] = [
+const FIXTURES: [(&str, &[&str]); 8] = [
     ("seat.json", &[include_str!("common/mod.rs"), include_str!("seat.rs")]),
     ("acts.json", &[include_str!("common/mod.rs"), include_str!("acts.rs")]),
     ("conferral_two.json", &[include_str!("conferral_two.rs")]),
@@ -32,6 +34,7 @@ const FIXTURES: [(&str, &[&str]); 7] = [
     ("conferral_content.json", &[include_str!("content.rs")]),
     ("conferral_content_worlds.json", &[include_str!("content.rs")]),
     ("key_person.json", &[include_str!("common/mod.rs"), include_str!("key_person.rs")]),
+    ("node_claims.json", &[include_str!("common/mod.rs"), include_str!("node_claims.rs")]),
 ];
 
 /// The keys of every row in `j`: an object with an `id` and a `kind` (or `k`).

@@ -85,7 +85,7 @@ pub mod h3 {
 /// A row as this module reads it: a location proof, a withdrawal of one, a `group:roster` version. Every default fails
 /// closed: a row that does not say is no proof, and a proof that does not say its cell or its end is not in force.
 pub trait LocationRow: Row {
-    /// The caller's instant (persist: `Micros`).
+    /// The caller's instant, in any one unit the caller uses throughout.
     type T: Ord + Copy;
     /// The row is a `location_proof:v1`. Default: no.
     fn is_location_proof(&self) -> bool {

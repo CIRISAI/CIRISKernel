@@ -12,6 +12,8 @@
 //!   it, and `w` is admitted only where the caller says it concluded as that quorum ([`WithdrawRow::quorum`]).
 //!   Fail closed: no other row admits.
 //! * **Rule 1**, the key that signed `t`: [`Parties::same_author`], any key of the author as the caller reads it.
+//!   A vouch for a leaf (`mls:leaf_vouch`, told by [`WithdrawRow::family`]) is withdrawn by the key that signed it alone
+//!   (CC 5.1), and rules 2 to 4 do not reach it.
 //! * **Rule 2**, a key `t` names in `subject_key_ids`: matched by person ([`Parties::same_person`]), an
 //!   affiliation barred ([`Parties::not_affiliation`]); `t` not on the kept list.
 //! * **Rule 3**, a proxy for a party `t` names by canonical hash: [`Parties::proxy_live`], a live `delegates_to`
@@ -171,6 +173,9 @@ pub fn keeps_copy<R: WithdrawRow>(row: &R, node: &R::Key, who: &Parties<'_, R::K
         || row.subjects().iter().any(|n| (who.not_affiliation)(n) && (n == node || (who.same_author)(n, node)))
 }
 
+/// The family of a vouch for a leaf: only the key that signed one withdraws it (CC 5.1).
+pub(crate) const LEAF_VOUCH: &str = "mls:leaf_vouch";
+
 /// A row as [`admits`] reads it, the withdrawal or its target. The caller has verified and decoded it.
 pub trait WithdrawRow {
     /// The row's digest.
@@ -211,7 +216,7 @@ pub trait WithdrawRow {
         false
     }
     /// On a target: its family name, read for the kept table ([`kept`]). `None` where the caller does not say: only
-    /// [`Parties::kept`] bars.
+    /// [`Parties::kept`] bars, and a vouch for a leaf (`mls:leaf_vouch`) is not told apart.
     fn family(&self) -> Option<&str> {
         None
     }
@@ -346,6 +351,10 @@ pub fn admits<R: WithdrawRow, P: Past<R::Id>>(
         return if w.quorum() { admitted(0) } else { Err(Refusal::NotAdmitted) };
     }
     let s = w.signer();
+    // CC 5.1: a vouch for a leaf is withdrawn by the key that signed it, and by no other key, its person's included
+    if target.family() == Some(LEAF_VOUCH) {
+        return if s == target.signer() { admitted(1) } else { Err(Refusal::NotAdmitted) };
+    }
     if (who.same_author)(target.signer(), s) {
         return admitted(1);
     }

@@ -115,7 +115,9 @@ WINDOWS = {
     "self_roster_evict": {"policy": "self_roster_evict", "counted": "self", "concluder": "self", "opener_says": "approve",
                           "at_once": (("approve", "strict", "all", "landed"), ("withdraw", "one", "opener", "refused"),
                                       ("object", "strict", "others", "refused")),
-                          "silent": "refused", "at_close": (), "default": "landed"},
+                          "silent": "refused", "at_close": (), "default": "landed",
+                          # the target of a removal assents and only assents (the cell `target_voice: assent`, the default)
+                          "target_apart": True, "target_assents": True},
     # the same policy for adding a key: the eviction's table without the target's silence
     "self_roster_add": {"policy": "self_roster_add", "counted": "self", "concluder": "self", "opener_says": "approve",
                         "at_once": (("approve", "strict", "all", "landed"), ("withdraw", "one", "opener", "refused"),
@@ -233,6 +235,12 @@ def whole(rule):
     return isinstance(n, int) and isinstance(d, int) and not isinstance(n, bool) and d > 0
 
 
+SELF_ROSTER_WINDOWS = ("self_roster_evict", "self_roster_add")
+# the counted path's words and the window's, one vocabulary: an assent approves, a raise objects (the wire's words are
+# `assent` and `raised`; the table's `approve` and `object`). A key that uses both says one thing, so counts once.
+CANON = {"assent": "approve", "raised": "object"}
+
+
 def spec_from_policy(row, table=None, active=None, seat=None, ticks_per_second=1):
     """The window table (WINDOWS' shape) one row of the policy table gives, every cell read and none defaulted
     but where the Constitution's text states it (cited below); or PolicyRefusal naming every cell that stops it.
@@ -312,7 +320,7 @@ def spec_from_policy(row, table=None, active=None, seat=None, ticks_per_second=1
     scope = seat if seat in incl else incl[0]
     if any(e != "proposer" for e in excl): no("counted.count_set", "unknown")
     others = "proposer" in excl
-    named = lambda w: w.split("-")[0] in incl           # a scope word of the count set
+    named = lambda w: w.split("-")[0] in incl or w.split("-")[0] == "+".join(incl)   # a scope word of the count set, or all of them (`self+key`: the seat the object counts)
     conc = row["concluder"]
     if not named(conc): no("concluder", "unknown")
     if conc.endswith("-proposer") != others: no("concluder", "disagrees", "counted.count_set")
@@ -330,6 +338,8 @@ def spec_from_policy(row, table=None, active=None, seat=None, ticks_per_second=1
     else:
         yes_w = no_w = None
         if voices != "unstated": no("counted.voices", "disagrees", "answer_words")
+    if row["family"] in SELF_ROSTER_WINDOWS and "answer_words_unread" not in ST.MUT:
+        yes_w, no_w = CANON.get(yes_w, yes_w), CANON.get(no_w, no_w)       # the one vocabulary (canon): the table speaks it too
     says = {"approve": yes_w, "nothing": None}.get(row["opener_says"], "?")
     if says == "?": no("opener_says", "unknown"); says = None
     # the base
@@ -416,11 +426,17 @@ def spec_from_policy(row, table=None, active=None, seat=None, ticks_per_second=1
         silent = leaf("refused")
     tv = val("target_voice") == "yes"
     if tv and val("changes_set") != "adds": no("counted.target_voice", "disagrees", "counted.changes_set")
+    # `assent`: the target of a removal approves it and only approves (its raised counts for nothing, and a raised it withdrew
+    # is no answer). `no` reads as before: the window counts the target's answers as any key's. `yes` stays the target of
+    # an addition, a full voice.
+    ta = val("target_voice") == "assent"
+    if ta and val("changes_set") != "removes": no("counted.target_voice", "disagrees", "counted.changes_set")
+    apart = ta
     if why:
         raise PolicyRefusal(why)
     out = {"policy": row["family"], "counted": scope, "concluder": scope, "opener_says": says,
            "at_once": tuple(at_once), "silent": silent, "at_close": tuple(at_close), "default": default,
-           "target_votes": tv, "secs": row["window_secs"] * ticks_per_second}
+           "target_votes": tv, "target_apart": apart, "target_assents": ta, "secs": row["window_secs"] * ticks_per_second}
     if opener is not None: out["opener"] = opener
     return out
 
@@ -464,13 +480,36 @@ def spec_of(p, P):
         by = {q["id"]: q for q in P}
         fam = bound_family(p, by)
         # the seat the object's founding row seats, for a row whose count set names several
-        return FAMILIES(fam, p["obj"], by.get(p["obj"], {}).get("scope")) if fam is not None else None
-    return WINDOWS.get(p.get("window"))
+        if fam is None: return None
+        w = FAMILIES(fam, p["obj"], by.get(p["obj"], {}).get("scope"))
+        return seat_scoped(w, p, P) if w is not None and fam in SELF_ROSTER_WINDOWS else w
+    w = WINDOWS.get(p.get("window"))
+    return seat_scoped(w, p, P) if w is not None and p.get("window") in SELF_ROSTER_WINDOWS else w
+
+
+def seat_scoped(w, p, P):
+    """The table of a self-roster window, its counted scope, concluder and opener the seat the object counts: `self` over a
+    person's roster, `key` over a voice's (CC 3.1.3.2). An agent's voice has no lone path: no table.
+    MUTATION voice_scope_self: `self` over every roster."""
+    if "voice_scope_self" in ST.MUT: return w
+    g = next((q for q in P if q["id"] == p.get("obj")), None)
+    if g is None: return w
+    if g.get("scope") != "key": return w
+    if ST.is_agent_voice({q["id"]: q for q in P}, g["id"]): return None
+    return dict(w, counted="key", concluder="key")
+
+
+def target_of(p):
+    """The key a proposal acts on: an `open` row's `target`, or the one key an eviction `Unseat` removes (its `to`)."""
+    t = p.get("target")
+    if t is None and p["kind"] == "unseat" and len(p.get("to", ())) == 1: return p["to"][0]
+    return t
 
 
 def is_opener(r):
-    """A row that opens a window: an `open` row, or a counted act that names a window."""
-    return r["kind"] == "open" or ((r["kind"] == "unseat" or ST.family(r) in ST.LONE_ACTS) and r.get("window") in WINDOWS)
+    """A row that opens a window: an `open` row, or a counted act (an unseat, an offer) that names a window: the one
+    presentation of a self roster's eviction (an `Unseat`) and addition (an `Offer`)."""
+    return r["kind"] == "open" or ((r["kind"] in ("unseat", "offer") or ST.family(r) in ST.LONE_ACTS) and r.get("window") in WINDOWS)
 
 
 def secs(name):
@@ -503,15 +542,55 @@ def landing(id, signer, p, rec, says, at, names=()):
 
 
 # ---- the table -----------------------------------------------------------------------------------------
+def canon(policy, answers):
+    """The answers of a self roster's window with their words normalised (CANON); any other window's untouched.
+    MUTATION answer_words_unread: only the table's own words are read."""
+    if policy not in SELF_ROSTER_WINDOWS or "answer_words_unread" in ST.MUT: return answers
+    return [dict(a, says=CANON.get(a.get("says"), a.get("says"))) if a.get("says") in CANON else a for a in answers]
+
+
+def signed_by_(q, k):
+    """Row q is a row of key k: k signed it, as signer or cosigner (a presented signer is no one's more than another's).
+    MUTATION sign_of_life_signer: the presented signer alone."""
+    return q["signer"] == k if "sign_of_life_signer" in ST.MUT else k in ST.signers(q)
+
+
+def proposers(p):
+    """The counted signers of an opener: every key that signed it, less the keys it is about (a newcomer's consenting signature
+    is no proposer's, nor is the target of a removal). Who is presented as the row's signer never changes it. A plain `open` row
+    has its one signer. MUTATION proposer_is_signer: the presented signer alone."""
+    if "proposer_is_signer" in ST.MUT: return frozenset({p["signer"]})
+    # the key BEING ADDED is no proposer: one who asks alone for an addition (its row carries their signature and the new
+    # key's) can withdraw it until the count is met (D14b). MUTATION added_signer_counts: its signature is a second signer.
+    got = ST.signers(p) - (frozenset() if "added_signer_counts" in ST.MUT else frozenset(p.get("to") or ())) \
+        - ({p["target"]} if p.get("target") is not None else set())
+    return frozenset(got) or frozenset({p["signer"]})
+
+
 def table_outcome(spec, p, answers, inside, base, elapsed):
     """The outcome the table gives. answers: rows answering p; inside: rows read for the target's silence;
     base(name) -> the keys counted; elapsed: whether the concluder's two instants span the window."""
+    answers = canon(spec.get("policy"), answers)
     # the key view (seat.KEY_VIEW): an answer counts only where its signer's signature on it counts by the end rule
     # (MUTATION window_key_view_unread: every answer counts)
     kv = ST.KEY_VIEW[-1]
     if kv is not None and "window_key_view_unread" not in ST.MUT:
         answers = [a for a in answers if kv(a["id"], a["signer"])]
-    tv = {p.get("target")} if spec.get("target_votes") else set()   # the joiner's own yes is a voice of the floor (CC 3.1.3.2)
+    # a removal's target: its answers are no voice, but its assent where the row reads `target_voice: assent` (the value its
+    # table counts yes over `all`); its raised counts for nothing (MUTATIONS window_target_raised_counts: read as any key's;
+    # window_target_assent_unread: its assent counted for nothing)
+    tgt_ = target_of(p)
+    if spec.get("target_apart") and tgt_ is not None:
+        yes_w = next((v for v, how, over, out in spec["at_once"] if over == "all" and out == "landed"), None)
+        cancel_w = {v for v, how, over, out in spec["at_once"] if over == "others"}
+        said_ = {a["says"] for a in answers if a["signer"] == tgt_}
+        if yes_w in said_ and said_ & cancel_w and "window_both_ways_unread" not in MUT:
+            answers = [a for a in answers if a["signer"] != tgt_]     # a key that answers both ways says nothing
+        keep = lambda a: a["signer"] != tgt_ or (spec.get("target_assents") and a["says"] == yes_w
+                                                       and "window_target_assent_unread" not in MUT)
+        answers = [a for a in answers if keep(a) or "window_target_raised_counts" in MUT]
+    prop = prop_keys = proposers(p)
+    tv = {target_of(p)} if spec.get("target_votes") else set()   # the joiner's own yes is a voice of the floor (CC 3.1.3.2)
     # an answer is its person's (ruled on CIRISConstitution#224: one voice however many live keys sign): a key that is
     # no member answers for the member it is a live key of (seat.person_for); a key with no person stays as it signed,
     # and is no voice of any base. Two answers of one person that differ say two things, and so nothing.
@@ -519,29 +598,40 @@ def table_outcome(spec, p, answers, inside, base, elapsed):
     if rows is not None and "persons_unread" not in ST.MUT and not ST.keys_counted(rows, p["obj"]):
         # one member and one voice per person: the bases by person, each answer its signer's person (rep_of; a key that
         # counts as none answers for nobody), the opener its own person
-        key_base, NONE = base, ("no person",)
+        # the LINK from a device to its person is read from every row held; the END of a key is read at the past of the row its
+        # voice is on (the answer's own past, the opener's own), and a base's members read no end (seat.link_rows)
+        key_base, NONE, past_ = base, ("no person",), getattr(base, "past", None)
+        links = rows if "window_member_ends_read" in MUT else ST.link_rows(rows)       # MUTATION: a base's members read the ends
         def base(name):
-            return ST.as_persons(key_base(name), rows, p["obj"])
-        base.raw = lambda name: ST.as_persons(key_base.raw(name), rows, p["obj"])
-        rep = lambda k: ST.rep_of(rows, k) or (NONE, k)
-        answers = [dict(a, signer=rep(a["signer"])) for a in answers]
-        p = dict(p, signer=rep(p["signer"]))
-        tv = {rep(t) for t in tv}
+            return ST.as_persons(key_base(name), links, p["obj"])
+        base.raw = lambda name: ST.as_persons(key_base.raw(name), links, p["obj"])
+        rep_row = lambda x, k: ST.rep_at(rows, past_, x.get("id"), k) or (NONE, k)
+        answers = [dict(a, signer=rep_row(a, a["signer"]), key=a["signer"]) for a in answers]
+        tv = {rep_row(p, t) for t in tv}
+        prop = frozenset(rep_row(p, k) for k in prop_keys)
+        p = dict(p, signer=rep_row(p, p["signer"]), key=p["signer"])
     # the opener's own withdrawal: its signer read as the opener is, a key of no person as itself (no voter needed;
     # MUTATION opener_withdrawal_voter: a key of no person withdraws nothing)
     own = (lambda k: not (isinstance(k, tuple) and k[:1] == (("no person",),))) if "opener_withdrawal_voter" in ST.MUT \
         else (lambda k: True)
-    withdrawn = any(a["signer"] == p["signer"] and own(a["signer"]) and a["says"] == "withdraw" for a in answers)
+    # the proposer's withdrawal works only where exactly one counted voice signed the proposal; with two or more, one signer's
+    # withdrawal does nothing (F4, D14). MUTATION withdraw_any_signer: any signer withdraws
+    counted_prop = prop if "added_signer_counts" in ST.MUT else (prop & base("all") if len(prop) > 1 else prop)
+    one_voice = len(counted_prop) == 1 or "withdraw_any_signer" in ST.MUT
+    # the opener's own: the person it was at its opener row, or the very key (it may have ended its key since: still its own)
+    is_op = lambda a: a["signer"] in prop or ("key" in a and a["key"] in prop_keys)
+    withdrawn = one_voice and any(is_op(a) and own(a["signer"]) and a["says"] == "withdraw" for a in answers)
     heard = [a for a in answers if a["signer"] in base("all") | base.raw("moderate") | tv
-             and not (a["signer"] == p["signer"] and a["says"] == "withdraw")]
+             and not (is_op(a) and a["says"] == "withdraw")]
     # a duty holder's single-signature answer is what that key said: its vote is moot
     duty = {value: over for value, how, over, _ in spec["at_once"] if how == "one" and over not in BASES}
     acted = {a["signer"] for a in heard if a["says"] in duty and a["signer"] in base.raw(duty[a["says"]])}
     if "vote_beside_answer" in MUT: acted = set()
     said = K.group([a for a in heard if a["signer"] not in acted or a["says"] in duty], "signer", "one", "says")
-    if spec["opener_says"]: said.setdefault(p["signer"], spec["opener_says"])       # a voice that says two things says nothing
+    if spec["opener_says"]:                                                # every counted signer's signature is a yes
+        for s_ in (prop if len(prop) == 1 or "proposer_is_signer" in MUT else prop & base("all")): said.setdefault(s_, spec["opener_says"])
     def count_met(value, how, over, floor=False):
-        if over == "opener": return withdrawn if value == "withdraw" else said.get(p["signer"]) == value
+        if over == "opener": return withdrawn if value == "withdraw" else any(said.get(s_) == value for s_ in prop)
         stated = over[1] if isinstance(over, tuple) and over[0] == "stated" else None
         if stated is not None and "stated_truncates" in MUT: stated %= 2 ** 32   # MUTATION: a 32-bit cast of the count
         # the voices of the stated base are the members at the head (MUTATION stated_voices_others: the opener apart)
@@ -571,7 +661,12 @@ def table_outcome(spec, p, answers, inside, base, elapsed):
         if how == "one" and over not in BASES and len(ones(over)) > 1 and "holders_disagree_unread" not in MUT: continue
         return out
     if not elapsed: return "open"
-    if spec["silent"] and K.sel(inside, signer=p.get("target")): return spec["silent"]
+    # any row the target signed inside the window refuses the lone path, an assent among them (CC 3.3.6.4: "any row of the
+    # target refuses"; MUTATION window_assent_no_row: an assent is no such row)
+    if "window_assent_no_row" in MUT:
+        yes_w = next((v for v, how, over, out in spec["at_once"] if over == "all" and out == "landed"), None)
+        inside = [x for x in inside if not (x["kind"] == "answer" and CANON.get(x.get("says"), x.get("says")) == yes_w)]
+    if spec["silent"] and any(signed_by_(q, target_of(p)) for q in inside): return spec["silent"]
     for value, how, over, out in spec["at_close"]:
         if count_met(value, how, over, floor=True): return out
     return spec["default"]
@@ -589,7 +684,7 @@ def _base(rows, past, p, spec=None):
             # 2026-11-25; MUTATION scope_keeps_agents: a named scope keeps its agents)
             m = ST.members_at(rows, past, p["obj"], p["head"], scope) if name not in ("all", "others") and "scope_keeps_agents" in MUT \
                 else ST.counted_keys(rows, past, p["obj"], p["head"], scope)[0]
-            cache[name] = m - {p["signer"]} if name == "others" else m
+            cache[name] = m - proposers(p) if name == "others" else m
         return cache[name]
 
     def raw(name):
@@ -601,6 +696,7 @@ def _base(rows, past, p, spec=None):
         return cache[("raw", name)]
     base.raw = raw
     base.rows = rows
+    base.past = past
     return base
 
 
@@ -608,6 +704,7 @@ def elapsed(landing_, rec, p, spec=None):
     """The concluder's own two instants span the window. With either instant missing it has not elapsed. A table built
     from its row carries its own length (`secs`)."""
     a, b = landing_.get("at"), rec.get("at")
+    if "day_always_passed" in ST.MUT: return a is not None and b is not None     # MUTATION: the window's length is read as passed
     n = spec["secs"] if spec is not None and "secs" in spec else secs(p["window"])
     return a is not None and b is not None and a - b >= n
 
@@ -622,8 +719,11 @@ def unwithdrawn(spec, answers, rows):
     """The answers less each ballot its own signer withdrew by a row among `rows` (CIRISConstitution#221: one ballot a
     person, folded as `ballot:moderator`; a withdrawal of one's own row, CC 2.4.1.1 rule 1)."""
     if "ballot_withdrawal_unread" in MUT: return answers
+    answers = canon(spec.get("policy"), answers)
     # MUTATION any_word_withdrawn: every answer is read as withdrawn, not only a ballot
     words = ballot_words(spec) if "any_word_withdrawn" not in MUT else {a["says"] for a in answers}
+    if spec.get("target_assents") and "window_objection_withdrawal_unread" not in MUT:
+        words = words | {c[0] for c in spec["at_once"] if c[2] == "others"}     # `assent`: a raised its signer withdrew is no answer
     # a cosigner's withdrawal of a ballot concludes (seat.seat_rule reads every signer of the row); it is no withdrawal
     # of the ballot: only the ballot's own signer's is (MUTATION withdrawal_id_only: the id alone matched)
     own = (lambda x: None) if "withdrawal_id_only" in MUT else (lambda x: x["signer"])
@@ -648,8 +748,27 @@ def author_apart(spec):
 
 def voices_of(answers, p, past):
     """The answers that are voices: an approval that has the proposer's withdrawal in its past approves nothing."""
-    wd = [a["id"] for a in answers if a["signer"] == p["signer"] and a["says"] == "withdraw"]
-    return [a for a in answers if not (a["says"] == "approve" and any(past(w, a["id"]) for w in wd))]
+    answers = canon(p.get("window"), answers)
+    word = "approve"
+    wd = [a["id"] for a in answers if a["signer"] in proposers(p) and a["says"] == "withdraw"] if len(proposers(p)) == 1 \
+        or "withdraw_any_signer" in ST.MUT else []
+    return [a for a in answers if not (a["says"] == word and any(past(w, a["id"]) for w in wd))]
+
+
+def seated(r, P, past, ms, obj):
+    """Whether the signer of row `r` is one of the seated `ms` for a count over `obj`: by KEY over a device list or a voice's key
+    list (a count of keys); by PERSON over a room (the seats there are persons): any live device of a seated person, the link read
+    from every row held and the end at `r`'s own past (seat.link_rows; R3b). A key that counts as no person is no one.
+    MUTATION window_room_by_key: the key itself, over a room too."""
+    if "window_room_by_key" in MUT or ST.keys_counted(P, obj): return r["signer"] in ms
+    me = ST.rep_at(P, past, r["id"], r["signer"])
+    return me is not None and me in ST.as_persons(ms, ST.link_rows(P), obj)
+
+
+def same_person(a, b, P, past):
+    """Whether rows `a` and `b` are signed as one person (each read at its own past), a key of no person as itself."""
+    pa, pb = (ST.rep_at(P, past, x["id"], x["signer"]) or ("no person", x["signer"]) for x in (a, b))
+    return pa == pb
 
 
 def rule_why(r, P, past):
@@ -682,7 +801,7 @@ def rule(r, P, past):
         # MUTATION window_opener_old_head: an opening at an older head is read there)
         if k == "open" and "window_opener_old_head" not in ST.MUT \
                 and ST.newer_head_in_past(r.get("head", ()), None, P, past, r["obj"], ST.signers(r)): return False
-        return r["signer"] in ST.members_at(P, past, r["obj"], r["head"], w.get("opener", w["counted"]))
+        return seated(r, P, past, ST.members_at(P, past, r["obj"], r["head"], w.get("opener", w["counted"])), r["obj"])
     p = by.get(r["of"])
     if p is None or not is_opener(p): return False
     if k == "answer": return True                              # whether its voice counts is read against the roster at p's head
@@ -694,22 +813,105 @@ def rule(r, P, past):
         if "local_lands" not in MUT: return False
         spec = dict(spec, concluder=spec["counted"])        # the planted break: a holder of the count lands it
     base = _base(P, past, p, spec)
-    if r["signer"] not in ST.members_at(P, past, p["obj"], p["head"], spec["concluder"]): return False
-    if r["signer"] == p["signer"] and author_apart(spec): return False     # out of every count, so no concluder of it
+    if not seated(r, P, past, ST.members_at(P, past, p["obj"], p["head"], spec["concluder"]), p["obj"]): return False
+    # out of every count, so no concluder of it: the author of the act as a person, with all its devices (MUTATION
+    # window_author_by_key: the key alone)
+    if author_apart(spec) and any((r["signer"] == k if "window_author_by_key" in MUT or ST.keys_counted(P, p["obj"])
+                                   else same_person(r, dict(p, signer=k, id=p["id"]), P, past)) for k in proposers(p)): return False
     if k == "receipt":
         # a receipt puts no row of the target before the window: none in its past that the opener's past does not hold
-        t = p.get("target")
-        return t is None or not any(q["signer"] == t and q["id"] != p["id"] and not past(q["id"], p["id"]) for q in P)
+        t = target_of(p)
+        ref = None if "silence_newest_unread" in MUT else newest_cited(r, p, by)
+        if ref == UNHELD: ref = None     # a stored conclusion reads its own past alone (the reading applies V1)
+        return t is None or not any(signed_by_(q, t) and q["id"] != p["id"] and not past(q["id"], p["id"])
+                                    and q["id"] not in (r.get("cites") or ()) and sign_of_life(q, p, ref, past) for q in P)
     rec = by.get(r["receipt"])
     if rec is None or rec["kind"] != "receipt" or rec["signer"] != r["signer"] or rec["of"] != p["id"]: return False
     answers = voices_of(unwithdrawn(spec, K.sel(P, kind="answer", of=p["id"]), P), p, past)
-    inside = [q for q in P if q["id"] != rec["id"] and not past(q["id"], rec["id"])]
+    inside = lively([q for q in P if q["id"] != rec["id"] and not past(q["id"], rec["id"])], p, rec, by, past, stored=True)
     return r["says"] == table_outcome(spec, p, answers, inside, base, elapsed(r, rec, p, spec))
 
 
 # ---- derived: the outcome of a window under each rule ----------------------------------------------------
-def outcome(S, pid, how, by_arrival=False, checkpoint=False):
-    """how: void | contest | recount. Returns the outcome, "open" (no landing counts yet) or "contested"."""
+UNHELD = ("unheld",)       # the reference when a row the held row cites is not held: it is unknown
+
+
+def newest_cited(rec, p, by):
+    """The instant of the newest row of the proposal's target that the held row `rec` cites (`cites`, on the wire
+    refs.also.cites), or None: no row cited, or a cited row of the target with no instant, gives no reference and every other
+    row of the target then counts. A cited row the reader does not hold (UNHELD, V1, ruled 2026-12-16): its instant is unknown and
+    only an objection of the target counts, no older row; it is a sign of life when the row arrives, as any late row is.
+    MUTATION silence_unheld_counts_all: the form before the ruling, every row of the target counts."""
+    ids = rec.get("cites") if rec is not None else None
+    t = target_of(p)
+    if ids and any(i not in by for i in ids) and "silence_unheld_counts_all" not in MUT: return UNHELD
+    rows = [by[i] for i in (ids or ()) if i in by and signed_by_(by[i], t)]
+    if not rows or any(q.get("at") is None for q in rows): return None
+    return max(q["at"] for q in rows)
+
+
+def sign_of_life(q, p, ref, past):
+    """A row of the proposal's target is a sign of life: any row that has the proposal in its past (it answers it, whatever
+    its instant); otherwise a row whose instant is LATER than the newest row of the target the held row cites; where
+    the held row cites none, every row; a row with no instant counts. With a cited row unheld (UNHELD): only an objection.
+    MUTATIONS silence_past_unread: p in its past counts
+    for nothing; silence_tie_alive: an instant equal to the cited one counts; silence_no_instant_silent: a row with no
+    instant counts for nothing."""
+    if ref == UNHELD: return q["kind"] == "answer" and q.get("says") in ("raised", "object")
+    if past(p["id"], q["id"]) and "silence_past_unread" not in MUT: return True
+    if ref is None: return True
+    if q.get("at") is None: return "silence_no_instant_silent" not in MUT
+    return q["at"] > ref or (q["at"] == ref and "silence_tie_alive" in MUT)
+
+
+def removes_signer(q, rec, by):
+    """A landing signed by the target that removes the held row's signer (its opener's target is that signer): the target's
+    own landing, the one thing the held row cannot have cited without holding it (ruled 2026-12-16, line 3)."""
+    op = by.get(q.get("of"))
+    return q["kind"] == "landing" and op is not None and target_of(op) == rec["signer"]
+
+
+def lively(rows, p, rec, by, past, stored=False):
+    """`rows` less the target's rows that are no sign of life for p, the held row being `rec`. The held row's own cited rows are
+    never one (the asker knew them). A landing of the target that removes the held row's signer and is not in the held row's
+    past is one whatever time is cited (line 3, the narrow form). MUTATIONS silence_line3_unread: that line left out;
+    silence_line3_wide: any row of the target that is a row of the list (a landing, an answer, an addition, a removal) and not
+    in the held row's past; silence_cited_row_counts: the cited row itself counts."""
+    ref = newest_cited(rec, p, by)
+    if stored and ref == UNHELD: ref = None     # a stored conclusion reads its own past alone: it cannot hold the cited row's instant
+    t = target_of(p)
+    cites = set(rec.get("cites") or ()) if rec is not None else set()
+    out = []
+    for q in rows:
+        if not signed_by_(q, t): out.append(q); continue
+        late = rec is not None and q["id"] != rec["id"] and not past(q["id"], rec["id"])
+        if late and "silence_line3_wide" in MUT:
+            alive = q["kind"] in ("landing", "answer", "offer", "unseat", "receipt", "opener")
+        elif late and "silence_line3_unread" not in MUT and removes_signer(q, rec, by):
+            alive = True                    # line 3: even the cited one (the asker did not hold it as a landing of the list)
+        elif q["id"] in cites and "silence_cited_row_counts" not in MUT:
+            continue
+        else:
+            alive = False
+        alive = alive or sign_of_life(q, p, ref, past)
+        if alive: out.append(q)
+    return out
+
+
+def target_signs(conc, p, rec=None, by=None, past=None):
+    """The rows of a proposal's target that recount it: the target's sign of life inside the window. Any row of the
+    target concurrent with the landing (`conc`) that is a sign of life against the held row's cited newest row. The one
+    place to change what counts."""
+    return lively([q for q in conc if signed_by_(q, target_of(p))], p, rec, by or {}, past or (lambda a, b: False))
+ 
+ 
+ 
+
+
+def outcome(S, pid, how, by_arrival=False, checkpoint=False, landings=False):
+    """how: void | contest | recount. Returns the outcome, "open" (no landing counts yet) or "contested". With
+    `landings`, the pair (the outcome, the ids of the landings that STAND and state it): the frontier landings the
+    recount leaves standing (a landing that does not stand is no voice, and is no end and seats nothing)."""
     p = S.by.get(pid)
     if p is None or not S.C.get(pid): return "none"
     spec = spec_of(p, S.Cs)
@@ -725,27 +927,32 @@ def outcome(S, pid, how, by_arrival=False, checkpoint=False):
     past = lambda a, b: a in S.anc[b]
     base = _base(S.Cs, past, p, spec)
     pos = {r["id"]: i for i, r in enumerate(S.rows)}
-    late = lambda r: False
+    late = lambda r, on=frozenset(): False
     if how == "recount" or not Ls:
         C = CUT.Cut(S)
         # the rows that ended a seat over the object, with the keys each ended
-        gone = [(frozenset(u["to"]), u) for u in K.sel(S.Cs, kind="unseat") if u["obj"] == p["obj"] and C.counts(u)]
+        # (a self roster's proposal that does not stand at the reading ended nothing: ST.stands)
+        gone = [(frozenset(u["to"]), u) for u in K.sel(S.Cs, kind="unseat") if u["obj"] == p["obj"] and C.counts(u)
+                and ("gone_unstanding_unread" in ST.MUT or ST.stands(S, u["id"]))]
+        off_ended = ST.ender_parts(S)[10]      # the one reading of whose withdrawal ends an offer's seat
         for w in K.sel(S.Cs, kind="withdraw"):
             # a withdrawal that names a scope ends the signer's seat on the roster only where it ends its stay as a
             # member over the object (seat.stay_ends): one naming a duty lays that seat down, and the key's voice
             # stands; the older presentation's founding seat of scope `duty` holds `member`, so laying it down ends
-            # the stay; one naming `member` of an offer that seats no member ends nothing (MUTATION
-            # window_scope_roster_only: the scope taken at its word, a roster scope departs and any other does not)
+            # the stay; one naming `member` of an offer that seats no member ends nothing
             if w.get("scope") is not None:
-                if "window_scope_roster_only" in MUT:
-                    if w["scope"] not in ST.ROSTER_SEATS: continue
-                elif not any(g == p["obj"] for _, _, g in ST.stay_ends(
+                if not any(g == p["obj"] for _, _, g in ST.stay_ends(
                         [w], S.by, lambda a, w: bool(S.C.get(a["id"])) and a["id"] in S.anc[w["id"]])): continue
             o = S.by.get(w["target"])
             if o is not None and o["kind"] == "offer" and o["obj"] == p["obj"]:
-                gone.append((frozenset({w["signer"]}) if w["signer"] in o["to"] else frozenset(o["to"]), w))
+                if "gone_any_withdrawal" in ST.MUT:
+                    gone.append((frozenset({w["signer"]}) if w["signer"] in o["to"] else frozenset(o["to"]), w))
+                else:      # nobody is gone unless the withdrawal ends that key's seat (the one reading, seat.off_ended)
+                    ks = frozenset(k for k in o["to"] if off_ended(o, k, o.get("scope"), lambda x, w=w: x is w))
+                    if ks: gone.append((ks, w))
         cps = CP.checkpoints(S, C, p["obj"], group=True) if checkpoint else []   # off by default: see the module's head
-        late = lambda r: any(r["signer"] in ks and r["id"] not in S.anc[x["id"]] for ks, x in gone) or CP.stale_answer(S, cps, p, r)
+        late = lambda r, on=frozenset(): any(r["signer"] in ks and r["id"] not in S.anc[x["id"]] for ks, x in gone if x["id"] not in on) \
+            or CP.stale_answer(S, cps, p, r)
     if not Ls:
         # no landing has concluded: a count that is met needs no clock and no concluder, so the table's at-once
         # outcome over the answers held is the outcome; short of it the window is open
@@ -759,24 +966,35 @@ def outcome(S, pid, how, by_arrival=False, checkpoint=False):
         # MUTATION by_arrival: "concurrent" read as "arrived after the landing", by list position
         conc = [r for r in S.Cs if (pos[r["id"]] > pos[L["id"]] and L["id"] not in S.anc[r["id"]]) if by_arrival] if by_arrival else \
                [r for r in S.Cs if S.concurrent(r["id"], L["id"])]
-        conc = [r for r in conc if not late(r)]
-        ans = [r for r in K.sel(conc, kind="answer", of=pid) if r["signer"] in base("all") | base.raw("moderate") | ({p.get("target")} if spec.get("target_votes") else set())]
-        tgt = K.sel(conc, signer=p.get("target")) if spec["silent"] else []
+        # a removal that is in force only through this landing silences nobody's answer to it (D8, D11b; MUTATION
+        # removal_on_landing_silences: it does)
+        on = ST.lost_with(S, S.Cs, L["id"]) if ST.self_roster_change(p) or p.get("window") in ("self_roster_evict", "self_roster_add") else frozenset()
+        if "removal_on_landing_silences" in ST.MUT: on = frozenset()
+        conc = [r for r in conc if not late(r, on)]
+        ans = [r for r in K.sel(conc, kind="answer", of=pid)
+               if seated(r, S.Cs, past, base("all") | base.raw("moderate") | ({target_of(p)} if spec.get("target_votes") else set()), p["obj"])]
+        tgt = target_signs(conc, p, S.by.get(L.get("receipt")), S.by, past) if spec["silent"] else []
         if how == "contest":
             said.append({"v": "contested" if ans or tgt else L["says"]})
         else:
             rec = S.by[L["receipt"]]
             mine = [q for q in S.Cs if q["id"] in S.anc[L["id"]]]
-            inside = [q for q in mine if q["id"] != rec["id"] and q["id"] not in S.anc[rec["id"]]] + tgt
+            inside = lively([q for q in mine if q["id"] != rec["id"] and q["id"] not in S.anc[rec["id"]]], p, rec, S.by, past) + tgt
             # a withdrawal of a ballot concurrent with the landing is recounted with it, as an answer is
             # (MUTATION withdrawal_not_recounted: only the landing's own past is read for withdrawals)
             wrows = mine + ([] if "withdrawal_not_recounted" in MUT else conc)
             heard = unwithdrawn(spec, K.sel(mine, kind="answer", of=pid) + ans, wrows)
             again = table_outcome(spec, p, voices_of(heard, p, past), inside, base, elapsed(L, rec, p, spec))
-            said.append({"v": L["says"] if again == L["says"] else "contested"})
+            # a landing by the author's own other device is not in force at a reader that holds the link, though it concluded
+            # before the link arrived (a link takes no conclusion back, concluded_linked): the author, as a person with all its
+            # devices, is no concluder of a judgment of its own act (MUTATION window_author_landing_in_force: it stands)
+            by_author = author_apart(spec) and not ST.keys_counted(S.Cs, p["obj"]) and "window_author_landing_in_force" not in MUT \
+                and same_person(L, p, S.Cs, past)
+            said.append({"v": L["says"] if again == L["says"] and not by_author else "contested", "L": L["id"]})
     if how == "recount" and any(x["v"] != "contested" for x in said):
         said = [x for x in said if x["v"] != "contested"]       # a landing that does not stand is no voice against one that does
-    return K.group(said, None, "one", "v") or "contested"
+    got = K.group(said, None, "one", "v") or "contested"
+    return (got, [x["L"] for x in said if x["v"] == got]) if landings else got
 
 
 RULES = ("void", "contest", "recount")
@@ -820,7 +1038,7 @@ def self_world():
         ("a second landing naming both: after the thief's landing, the owner's second device lands 'refused', naming the landing and the objections",
          [g, thief_p, receipt("r", "d3", "p", 0), answer("o1", "d1", "p", "object"), answer("o2", "d2", "p", "object"),
           landing("L", "d3", "p", "r", "landed", W), receipt("r2", "d2", "p", 0), landing("L2", "d2", "p", "r2", "refused", 0, ("L", "o1", "o2"))],
-         "a row naming both decides", "refused"),
+         "no landing of the thief's stands (the target's no counts for nothing, D4: one of two is no majority)", "not landed"),
         ("lost device: the owner holds one of three and evicts a lost device, which signs nothing",
          [g, own_p, receipt("r", "d1", "p", 0), landing("L", "d1", "p", "r", "landed", W)], "lost device cannot veto", "landed"),
         ("silent stolen device: the same eviction; the target is held by a thief who signs a row after the landing and leaves it unnamed",
@@ -832,7 +1050,7 @@ def self_world():
         ("the count with no landing: the owner's two devices approve the eviction of the stolen one and nobody lands",
          [g, q_p, answer("a2", "d2", "p", "approve")], "a count that is met needs no clock and no concluder", "landed"),
         ("the others refuse with no landing: the thief proposes and the owner's two devices object",
-         [g, thief_p, answer("o1", "d1", "p", "object"), answer("o2", "d2", "p", "object")], "thief cannot evict alone", "refused"),
+         [g, thief_p, answer("o1", "d1", "p", "object"), answer("o2", "d2", "p", "object")], "thief cannot evict alone", "not landed"),
         ("one approval short of the count, no landing: nothing has changed",
          [g, thief_p], "(a proposal alone is open)", "open"),
         ("the proposer withdraws its open proposal",
@@ -1289,3 +1507,22 @@ if __name__ == "__main__":
         print("  %s\n      landing concluded: %-5s  %s\n      %s: %s" % (
             t["case"], t["landing_concluded"], "  ".join("%s=%s" % (h, t["outcome"][h]) for h in RULES), t["property"],
             "-" if t["needs"] is None else "  ".join("%s:%s" % (h, "holds" if t["holds"][h] else "BROKEN") for h in RULES)))
+
+
+def parents_of(r):
+    """Which of row r's `names` are its parents, from the row alone (the crate's `window::is_parent_of`): every name,
+    except an id that is only there as a row the end holds good (`tt`, of a removal from a self roster or a voice's list:
+    policy `self_roster_evict`, or an unseat of scope `self` or `key`, or a key's own revocation) or as a row a waiting row cites (`cites`). An id that is
+    also a head, the target, the request, an object, or named in `parents` (the ids the row names as an ordinary parent) stays a
+    parent, and a landing's every name is one. The kind of the row's object is its founding row's and may not be held, so
+    it is not read. MUTATIONS revoke_tt_waited: a key's own revocation waits for its `tt` rows; references_are_parents: every name is; cites_on_every_row: `cites` are references on any row, not a waiting row's alone."""
+    if "references_are_parents" in MUT or r["kind"] == "landing": return r["names"]
+    list_end = r.get("policy") == "self_roster_evict" or (r["kind"] == "revoke" and "revoke_tt_waited" not in MUT) or (r["kind"] == "unseat" and r.get("scope") in ("self", "key")) \
+        or "tt_exempt_everywhere" in MUT         # MUTATION tt_exempt_everywhere: a row of any room, too
+    only_ref = (set(r.get("tt", ())) if list_end else set()) | (set(r.get("cites", ())) if r["kind"] == "receipt" or "cites_on_every_row" in MUT else set())
+    if not only_ref: return r["names"]
+    roles = set(r.get("head", ())) | {r.get(k) for k in ("target", "of", "obj", "receipt")} | set(r.get("parents", ()))
+    return tuple(n for n in r["names"] if n not in only_ref or n in roles)
+
+
+ST.CK.PARENTS_RULE = parents_of

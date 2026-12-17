@@ -377,13 +377,13 @@ impl<'a, R: Row> Graph<'a, R> {
         assert!(n < WAITING as usize, "more rows than a level can count");
         let find = |id: &R::Id| index.binary_search_by(|e| e.0.cmp(id)).ok().map(|k| index[k].1);
         let mut off: Vec<usize> = Vec::with_capacity(n + 1);
-        let mut names: Vec<usize> = Vec::with_capacity(v.iter().map(|r| r.names().len()).sum());
+        let mut names: Vec<usize> = Vec::with_capacity(v.iter().map(|r| crate::parents(*r).count()).sum());
         // a row naming its own id is a cycle of one: it waits, as `kept` would never keep it
         let mut level = vec![UNSET; n];
         off.push(0);
         for (i, r) in v.iter().enumerate() {
             let s = names.len();
-            names.extend(r.names().iter().filter_map(find).filter(|&p| {
+            names.extend(crate::parents(*r).filter_map(find).filter(|&p| {
                 if p == i {
                     level[i] = WAITING;
                 }
@@ -477,7 +477,7 @@ impl<'a, R: Row> Graph<'a, R> {
             return None;
         }
         let mut named: Vec<usize> = Vec::with_capacity(r.names().len());
-        for n in r.names() {
+        for n in crate::parents(r) {
             named.push(self.idx(n)?);
         }
         named.sort_unstable();
@@ -692,12 +692,12 @@ pub fn ancestor_ids<R: Row>(by: &BTreeMap<R::Id, &R>, rid: &R::Id) -> alloc::col
     let mut out = alloc::collections::BTreeSet::new();
     let mut todo: Vec<R::Id> = Vec::new();
     if let Some(r) = by.get(rid) {
-        todo.extend(r.names().iter().cloned());
+        todo.extend(crate::parents(*r).cloned());
     }
     while let Some(x) = todo.pop() {
         if out.insert(x.clone()) {
             if let Some(r) = by.get(&x) {
-                todo.extend(r.names().iter().cloned());
+                todo.extend(crate::parents(*r).cloned());
             }
         }
     }

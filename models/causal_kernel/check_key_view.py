@@ -88,11 +88,11 @@ CASES = [
     ("and the same cosign row with no key view: C's cosign counts", "seat", CH.ROOM + [CK.row("cC", "cosign", "C", ("aG",), of="x", at=3),
                                                                          x_row("ABD", cites=("cC",))],
      recs() + [KE.revoke("vC", "C", 2)], False, set("ABCDZ"), True),
-    ("a revoked key's late window answer: h2 revoked itself (naming nothing) and its confirm c2 drops; the landing of "
+    ("a revoked key's late window answer: h2 revoked itself (naming the founding record alone, so it keeps its seat) and its confirm c2 drops; the landing of "
      "'confirmed' (h1 and h2, two of three) is h1 alone: concludes nothing", "window", halt_rows(),
-     HKEYS + [KE.revoke("v2", "h2", 0)], True, None, False),
+     HKEYS + [KE.revoke("v2", "h2", 0, names=("g",))], True, None, False),
     ("and with no key view (the documented default) the late confirm counts: the landing concludes", "window", halt_rows(),
-     HKEYS + [KE.revoke("v2", "h2", 0)], False, None, True),
+     HKEYS + [KE.revoke("v2", "h2", 0, names=("g",))], False, None, True),
     ("a rotated key's late ballot: E rotated to E2, the rotation not naming E's ballot: it drops, C and B tie two to two, "
      "and C's seating concludes nothing", "seat", ELECTION, EKEYS + EROT, True, None, False),
     ("and with no key view the ballot counts: C seated", "seat", ELECTION, EKEYS + EROT, False, None, True),
@@ -198,6 +198,8 @@ CUT = [
      recs() + [QC0], None, "x", None, False),
     ("and it holds for F, which took x up: x concludes", "seat", CH.ROOM + [X5, rack("rF", "F")], recs() + [QC0], "F",
      "x", None, True),
+    ("a founder whose key was rotated, the rotation not naming the founding record, keeps its seat (R3a)", "seat",
+     CH.ROOM, recs() + [QC0], None, None, ("C", "member", "g"), True),
     ("and with x final, it holds for everyone", "seat", CH.ROOM + [X5] + REC4, recs() + [QC0], None, "x", None, True),
     ("the owner ends a stolen key after the thief voted on x (C's revocation holds C's record, not x): at F, which "
      "took x up first, the vote stands: x concludes", "seat", CH.ROOM + [X5, rack("rF", "F")],
@@ -537,7 +539,7 @@ PLANTS = (("key_view_unread", ST.MUT), ("cosigner_key_unchecked", ST.MUT), ("win
           ("ballot_key_view_unread", ST.MUT), ("lift_key_view_unread", ST.MUT), ("receipt_key_view_unread", ST.MUT),
           ("lone_key_view_unread", ST.MUT), ("retired_key_revokes", KE.MUT),
           ("taken_up_unread", KE.MUT), ("reader_line_unchecked", KE.MUT), ("own_unconcluded_unread", KE.MUT),
-          ("own_claimed_cosigner", KE.MUT), ("registered_end_unread", KE.MUT), ("retired_registered_ends", KE.MUT), ("revoked_key_rotates", KE.MUT), ("void_reopens", KE.MUT), ("registered_count_ends", CP.MUT), ("final_count_unread", KE.MUT), ("final_protects_late", KE.MUT),
+          ("own_claimed_cosigner", KE.MUT), ("registered_end_unread", KE.MUT), ("retired_registered_ends", KE.MUT), ("revoked_key_rotates", KE.MUT), ("void_reopens", KE.MUT), ("registered_count_ends", CP.MUT), ("final_count_unread", KE.MUT), ("final_seat_unread", KE.MUT), ("rotated_seat_unspared", ST.MUT), ("final_protects_late", KE.MUT),
           ("receipt_unclean_counts", ST.MUT), ("rotation_void_unread", KE.MUT), ("voided_successor_kept", KE.MUT),
           ("disputed_key_voices", ST.MUT), ("clean_signers_only", ST.MUT), ("roster_end_any_object", ST.MUT),
           ("final_reads_stated", ST.MUT))

@@ -173,7 +173,8 @@ def _sub(S, row):
 
 def _withdrawn(S, v, only=None):
     """Whether the vouch v has an admitted withdrawal among S; `only` (a set of ids) limits it to the withdrawals in it."""
-    t = WD.row(v["id"], v["signer"], subjects=(v["member"],) if v.get("member") is not None else ())
+    t = WD.row(v["id"], v["signer"], subjects=(v["member"],) if v.get("member") is not None else (),
+               family=WD.LEAF_VOUCH)
     return any(w["kind"] == "leaf_withdraw" and w.get("target") == v["id"] and (only is None or w["id"] in only)
                and WD.admits(WD.row(w["id"], w["signer"]), t, {})[0] == "admitted" for w in S.Cs)
 
@@ -362,11 +363,30 @@ class _Stands:
                 return False
         return True
 
+    def _version_below(self, heads):
+        """The roster version beneath the heads, each a membership row (an admission, a removal, a leaving): it states no `mls` and
+        names one head, and a Commit on it takes the group of the version its heads lead down to; everything else is read at
+        the membership row itself. A version that states no `mls` ends the walk (None). Of several, the one in no other's
+        past. MUTATIONS admission_head_unread: no walk; below_any_version: it passes a version that states none."""
+        S, got = self.S, []
+        if "admission_head_unread" in MUT:
+            return None
+        for x in heads:
+            while "mls" not in S.by[x]:
+                q = S.by[x]
+                member = (q["kind"] in ("offer", "unseat", "withdraw") and q.get("scope") != "record") or "below_any_version" in MUT
+                h = tuple(q.get("head") or ())
+                if not member or len(h) != 1 or h[0] not in S.anc[x]:
+                    return None
+                x = h[0]
+            got.append(x)
+        return next((S.by[v] for v in got if not any(o != v and v in S.anc[o] for o in got)), None)
+
     def _m2(self, i, r, with_names=True):
         """M2 (a room's MLS group and suite change). Read where the Commit's head row states `mls` or the Commit does
         (an old row states neither: untouched). True, False or ("wait", id)."""
         S = self.S
-        hr = next((S.by[x] for x in r["head"] if "mls" in S.by[x]), S.by[r["head"][0]])
+        hr = next((S.by[x] for x in r["head"] if "mls" in S.by[x]), None) or self._version_below(r["head"]) or S.by[r["head"][0]]
         if "mls" not in hr and "mls" not in r:
             return True
         if "mls" not in hr or "mls" not in r:
@@ -394,7 +414,10 @@ class _Stands:
         # prev and further are Commits of its own group: the same gen and the same call (absent equals absent)
         if with_names and not self.names_ok(r):
             return False
-        if not all(_kp_matches(S.by[k], r) for k in r.get("cites") or ()):
+        # (the rule is about KeyPackages: a withdrawal the Commit follows is cited too and states no suite; MUTATION
+        # cited_any_row: read of every cited row)
+        if not all(_kp_matches(S.by[k], r) for k in r.get("cites") or ()
+                   if S.by[k]["kind"] == "key_package" or "cited_any_row" in MUT):
             return False
         # two concurrent successors (gen or suite differ, neither in the other's past, one fork point): a Commit of either
         # waits, the least id of the lesser of such pairs
@@ -508,11 +531,15 @@ def key_package_spent_by(S, room, commits, package):
 
 def key_package_served(S, room, commits, package):
     """M12: whether a store serves the KeyPackage `package`: it is held and a KeyPackage, and an ordinary one is served while
-    it is unspent; a last-resort one (`last_resort: True`) is served only while no other held KeyPackage of its signer (the
+    it is unspent and its signer (the device) has not been removed or revoked; a last-resort one (`last_resort: True`) is served only while no other held KeyPackage of its signer (the
     device) is unspent among `commits`."""
     if not _held(S, package) or S.by[package]["kind"] != "key_package":
         return False
     r = S.by[package]
+    # a device that is off its person's list, or whose key is revoked, is added to no group: its KeyPackages stop serving
+    # (MUTATION ended_device_served)
+    if "ended_device_served" not in MUT and (ST.key_evictions(S, r["signer"]) or ST.key_revoked(list(S.Cs), r["signer"])):
+        return False
     if r.get("last_resort") is not True:
         return not key_package_spent_by(S, room, commits, package)
     if "last_resort_always_served" in MUT:
@@ -524,34 +551,59 @@ def key_package_served(S, room, commits, package):
 def welcome_counts(S, room, welcome):
     """Whether a Welcome counts: True, False or ("wait", id). Reads the row `{kind: "welcome", signer, sub, cites: the
     Commit id}`; the cited Commit's `signer` and `head` and whether it stands (_Stands, its waits propagated); and the
-    roster at the Commit's head (seat.members_at_row) for `sub`. Counts only where the cited Commit stands, the
-    Welcome's signer is the Commit's signer, and `sub` is seated at the Commit's head."""
+    roster at the Commit's head (seat.members_at_row) for `sub`. Counts only where the cited Commit stands, the Welcome's
+    signer is the Commit's signer, `sub` is a MEMBER seated at the Commit's head, and the Commit spends a KeyPackage of that
+    member signed under any of its live device keys (CC 5.1; `_welcome_devices`)."""
+    r = _welcome_devices(S, room, welcome)
+    return r if isinstance(r, tuple) else bool(r)
+
+
+def _welcome_devices(S, room, welcome):
+    """The device keys that serve the Welcome (CC 5.1): the signers of the KeyPackages the cited Commit spends that are live
+    devices of the Welcome's member `sub` (the member's first key or a later one; a key that is not a live device of the member
+    does not serve; a device is not itself a member). The member-to-device link is read as a vouch's is (M10, `_live`): in the
+    KeyPackage row's own causal past (author_person_at), an eviction or a revocation of the device in the Commit's causal
+    past ending it. A sorted list (empty: the Welcome does not count), or ("wait", id)."""
     if not _held(S, welcome):
         return ("wait", welcome)
     w = S.by[welcome]
     if w["kind"] != "welcome" or w.get("cites") is None:
-        return False
+        return []
     c = w["cites"]
     st = _Stands(S, room)
     st = st.stands(c) if "welcome_reads_ancestry" in MUT else st.alone(c)
     if st is not True:
-        return st
+        return st if isinstance(st, tuple) else []
     if "welcome_any_signer" not in MUT and w["signer"] != S.by[c]["signer"]:
-        return False
+        return []
     if ("welcome_tree_unread" not in MUT and S.by[c].get("mls", {}).get("suite") == S1 and not S.by[c].get("tree")):
-        return False
+        return []
+    j = w.get("sub")
     if "welcome_joiner_unseated" not in MUT:
         at = ST.members_at_row(S, c, room)
         if isinstance(at, tuple):
             return at
-        if w.get("sub") not in at:
-            return False
-    # M13: the Commit cites a KeyPackage of the joiner's device (a KeyPackage row signed by the Welcome's `sub`)
-    if "welcome_kp_unread" not in MUT and not any(
-            k in S.by and S.by[k]["kind"] == "key_package" and S.by[k]["signer"] == w.get("sub")
-            for k in S.by[c].get("cites") or ()):
-        return False
-    return True
+        if j not in at:
+            return []
+    if "welcome_kp_unread" in MUT:
+        return [j]
+    sub = _sub(S, c)
+    t = S.by[c].get("asserted_at")
+    P = list(sub.Cs)
+    out = set()
+    for k in S.by[c].get("cites") or ():
+        if k not in S.by or S.by[k]["kind"] != "key_package":
+            continue
+        d = S.by[k]["signer"]
+        if "welcome_joiner_is_key" in MUT:                    # the joiner read as a key: the KeyPackage is signed by `sub`
+            if d == j:
+                out.add(d)
+            continue
+        # M10: the link in the KeyPackage's own past; an eviction or a revocation of the device in the Commit's past ends it
+        if ST.author_person_at(S, k, d) != j or ST.key_evictions(sub, d) or ST.key_revoked(P, d, t):
+            continue
+        out.add(d)
+    return sorted(out)
 
 
 # ---- the joiner's reading (M13) ----------------------------------------------------------------------------------------
@@ -641,12 +693,25 @@ def welcome_start_arms(S, room, me, w, ctx):
 
 def welcome_starts(S, room, me):
     """The starts for the reader holding the device keys `me` (a SET: the union over all of them): the Commits cited by a held
-    Welcome whose `sub` is one of `me` and which counts (welcome_counts True; a wait does not make a start) and for which
+    Welcome whose Commit spends a KeyPackage signed by a key of `me`, that key a device serving the Welcome's member (CC 5.1:
+    a Welcome for a sibling device of the same member gives no start; `_welcome_devices`), and which counts (a wait does not make a start) and for which
     `welcome_start_arms` holds. One pass over the held rows to find the candidate Welcomes; none: the empty set, and nothing
     more is read. The full standing of the held Commits is found once per call, only where a Welcome counts."""
     me = frozenset(me)
-    cands = [w for w in S.Cs if w["kind"] == "welcome" and w.get("sub") in me and w.get("cites") is not None
-             and welcome_counts(S, room, w["id"]) is True]
+
+    def spends_mine(w):         # CC 5.1: the reader is a DEVICE; its Welcome's Commit spends a KeyPackage signed by a key of `me`
+        return any(k in S.by and S.by[k]["kind"] == "key_package" and S.by[k]["signer"] in me
+                   for k in (S.by.get(w["cites"]) or {}).get("cites") or ())
+
+    def mine(w):
+        d = _welcome_devices(S, room, w["id"])
+        return not isinstance(d, tuple) and bool(set(d) & me)
+
+    if "sibling_starts" in MUT:          # any counting Welcome of a Commit that spends a KeyPackage of `me` starts, serving it or not
+        cands = [w for w in S.Cs if w["kind"] == "welcome" and w.get("cites") is not None and spends_mine(w)
+                 and welcome_counts(S, room, w["id"]) is True]
+    else:
+        cands = [w for w in S.Cs if w["kind"] == "welcome" and w.get("cites") is not None and spends_mine(w) and mine(w)]
     if not cands:
         return set()
     ctx = _ArmsCtx(S, room, me)

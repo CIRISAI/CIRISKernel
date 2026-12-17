@@ -126,7 +126,7 @@ use crate::cut::CutSpec;
 use crate::graph::Graph;
 use crate::key_end::{self, KeyEndRow};
 use crate::layers::Concluded;
-use crate::seat::{self, Obj, Persons, SeatLaw, SeatRow, Seats};
+use crate::seat::{self, Obj, Persons, SeatKind, SeatLaw, SeatRow, Seats};
 use crate::withdraws::{self, Parties, WithdrawRow};
 use crate::{covers_at, Dated, Wait};
 use alloc::collections::{BTreeMap, BTreeSet};
@@ -200,6 +200,9 @@ impl<R: LeafVouchRow> WithdrawRow for AsWithdraw<'_, R> {
     }
     fn subjects(&self) -> &[R::Key] {
         self.0.vouch_member().map(core::slice::from_ref).unwrap_or(&[])
+    }
+    fn family(&self) -> Option<&str> {
+        self.0.vouch_member().map(|_| withdraws::LEAF_VOUCH)
     }
 }
 
@@ -479,8 +482,9 @@ pub trait CommitRow: LeafVouchRow {
     fn commit_names_tree(&self) -> bool {
         false
     }
-    /// On a `group:roster` version row: its `mls = {gen, suite}`; none on every other row. Default: none, so no Commit
-    /// on a head stating none stands.
+    /// On a `group:roster` version row: its `mls = {gen, suite}`; none on every other row. Default: none. A Commit whose
+    /// head is a membership row (an admission, a removal) takes the `mls` of the version that row's head leads down to; on a
+    /// version that states none no Commit stands.
     fn version_mls(&self) -> Option<Mls> {
         None
     }
@@ -631,6 +635,28 @@ where
         true
     }
 
+    // The roster version beneath the heads `hs`, where each is a membership row (an admission, a removal, a leaving): such a row states
+    // no `mls` and names one head, and a Commit on it takes the group of the version its heads lead down to. Everything
+    // else of the Commit is read at the membership row itself. A version that states no `mls` ends the walk: no Commit on it
+    // stands. Of several, the one in no other's past.
+    fn version_below(&self, hs: &[usize]) -> Option<usize> {
+        let g = &self.c.g;
+        let below = |mut x: usize| loop {
+            let r = g.row(x);
+            if r.version_mls().is_some() {
+                return Some(x);
+            }
+            let membership = matches!(r.seat_kind(), SeatKind::Offer | SeatKind::Unseat | SeatKind::Withdraw)
+                && r.scope().is_none_or(|s| s.as_ref() != "record");
+            match r.head() {
+                [one] if membership => x = g.idx(one).filter(|&n| n != x && g.in_past(n, x))?,
+                _ => return None,
+            }
+        };
+        let found: Vec<usize> = hs.iter().map(|&x| below(x)).collect::<Option<_>>()?;
+        found.iter().copied().find(|&v| !found.iter().any(|&o| o != v && g.in_past(v, o)))
+    }
+
     // M2 (rulings M4, M5', M6): a room's MLS group and suite change, read for the Commit at index `i` that stands on
     // every other count. `Err(id)` is a wait on `id` (two concurrent successors).
     fn group_and_suite(&self, i: usize, with_names: bool) -> Result<bool, R::Id> {
@@ -638,7 +664,7 @@ where
         let r = g.row(i);
         let hs: Vec<usize> = r.head().iter().filter_map(|x| g.idx(x)).collect();
         let stating = hs.iter().copied().find(|&x| g.row(x).version_mls().is_some());
-        let Some(h) = stating.or(hs.first().copied()) else { return Ok(false) };
+        let Some(h) = stating.or_else(|| self.version_below(&hs)) else { return Ok(false) };
         let Some(mv) = g.row(h).version_mls() else { return Ok(false) };
         let Some(cv) = r.commit_mls() else { return Ok(false) };
         let versions: Vec<(usize, Mls)> =
@@ -667,7 +693,8 @@ where
             return Ok(false);
         }
         for k in r.commit_cites() {
-            if g.idx(k).is_some_and(|x| !kp_suite_is(g.row(x), r)) {
+            // (a KeyPackage of another suite, or one stating none; a withdrawal the Commit follows is cited too and states none)
+            if g.idx(k).is_some_and(|x| g.row(x).is_key_package() && !kp_suite_is(g.row(x), r)) {
                 return Ok(false);
             }
         }
@@ -853,7 +880,8 @@ where
 
 /// Whether a store serves the KeyPackage `package` (M12): it is held and a KeyPackage ([`CommitRow::is_key_package`]), and
 /// an ordinary one is served while it is not spent ([`key_package_spent_by`] empty); one stating `last_resort` is served
-/// only while no other held KeyPackage with the same signer (the device) is unspent among `commits`. The store serves
+/// only while no other held KeyPackage with the same signer (the device) is unspent among `commits`. A KeyPackage of a device
+/// that was removed from its person's list, or whose key is revoked, is not served, whichever it is. The store serves
 /// through this and does not decide itself. (A KeyPackage names no room in this crate's reading: the signer is the device.)
 /// The reference is `mls.key_package_served`.
 pub fn key_package_served<R, S>(
@@ -873,6 +901,10 @@ where
     let Some(p) = c.g.idx(package).filter(|x| c.cs().binary_search(x).is_ok()) else { return false };
     let pr = c.g.row(p);
     if !pr.is_key_package() {
+        return false;
+    }
+    // a device that is off its person's list, or whose key is revoked, is added to no group
+    if seat::key_evicted(c, law, spec, pr.signer()) || key_end::revoked_at(c, pr.signer(), None) {
         return false;
     }
     if !pr.key_package_last_resort() {
@@ -908,10 +940,15 @@ where
 
 /// Whether the Welcome `welcome` counts (M6, M13): the Commit it cites stands read against its own tree alone
 /// ([`commit_stands_alone`], not its ancestry: a joiner holds no trees before it; its waits propagate, a Commit not held is a
-/// wait on it), the Commit cites a KeyPackage row signed by the Welcome's joiner (M13), the Welcome's signer is the Commit's signer, and its joiner is seated at the head
-/// the Commit names ([`crate::seat::members_at_row`] of the Commit row). `Err(Wait(welcome))` where the Welcome is not
-/// held; a row that is not a Welcome, or cites no Commit, does not count. Read at read time, not at admission: a
-/// Welcome may arrive before its Commit. The reference is `mls.welcome_counts`.
+/// wait on it), the Welcome's signer is the Commit's signer, its `sub` ([`WelcomeRow::welcome_joiner`]) is a MEMBER seated at
+/// the head the Commit names ([`crate::seat::members_at_row`] of the Commit row), and the Commit spends a KeyPackage of that
+/// member, signed under any of the member's live device keys (CC 5.1: the first key or a later one; a key that is not a live
+/// device of the member does not serve, and a device is not itself a member). The device-to-member link is read as a vouch's
+/// is ([`members_for_commit`], M10): in the KeyPackage row's own causal past ([`crate::seat::author_person_at`]), with an
+/// eviction or a revocation of the device in the Commit's causal past ending it. A further device of a seated member takes
+/// a leaf with no change of the roster. `Err(Wait(welcome))` where the Welcome is not held; a row that is not a Welcome, or
+/// cites no Commit, does not count. Read at read time, not at admission: a Welcome may arrive before its Commit. The
+/// reference is `mls.welcome_counts`.
 pub fn welcome_counts<R, S>(
     c: &Concluded<'_, R>,
     law: &SeatLaw,
@@ -924,34 +961,66 @@ where
     R: WelcomeRow + Dated<Instant = <R as KeyEndRow>::T>,
     S: CutSpec<R>,
 {
+    Ok(!welcome_devices(c, law, spec, who, room, welcome)?.is_empty())
+}
+
+// the device keys that serve the Welcome `welcome` (CC 5.1; see [`welcome_counts`]): the signers of the KeyPackages the cited
+// Commit spends that are live devices of the Welcome's member. Empty where the Welcome does not count.
+fn welcome_devices<R, S>(
+    c: &Concluded<'_, R>,
+    law: &SeatLaw,
+    spec: &S,
+    who: &Parties<'_, R::Key, R::Id>,
+    room: &Obj<R::Id, R::Key>,
+    welcome: &R::Id,
+) -> Result<Vec<R::Key>, Wait<R::Id>>
+where
+    R: WelcomeRow + Dated<Instant = <R as KeyEndRow>::T>,
+    S: CutSpec<R>,
+{
     let Some(w) = c.g.idx(welcome).filter(|i| c.cs().binary_search(i).is_ok()) else {
         return Err(Wait(welcome.clone()));
     };
     let row = c.g.row(w);
-    let Some(cited) = row.welcome_commit().filter(|_| row.is_welcome()) else { return Ok(false) };
+    let Some(cited) = row.welcome_commit().filter(|_| row.is_welcome()) else { return Ok(Vec::new()) };
     // M13: the cited Commit stands read against its own tree alone: a joiner holds no trees before it
     if !Stands::new(c, law, spec, who, room).alone(cited).map_err(Wait)? {
-        return Ok(false);
+        return Ok(Vec::new());
     }
-    let commit = c.g.row(c.g.idx(cited).expect("a standing Commit is held"));
+    let ci = c.g.idx(cited).expect("a standing Commit is held");
+    let commit = c.g.row(ci);
     if row.signer() != commit.signer() {
-        return Ok(false);
+        return Ok(Vec::new());
     }
     if commit.commit_mls().is_some_and(|m| m.suite == SUITE_COMPOSITE) && !commit.commit_names_tree() {
-        return Ok(false);
+        return Ok(Vec::new());
     }
     let at = seat::members_at_row(c, law, spec, cited, room)?;
-    if !row.welcome_joiner().is_some_and(|j| at.contains(j)) {
-        return Ok(false);
+    let Some(member) = row.welcome_joiner().filter(|j| at.contains(*j)) else { return Ok(Vec::new()) };
+    // the Commit's causal past, as [`members_for_commit`] reads it: where an end of a device key counts
+    let past: Vec<&R> =
+        c.g.ancestors(ci).iter().filter(|q| c.cs().binary_search(q).is_ok()).map(|q| c.g.row(q)).collect();
+    let sub = Concluded::with(Graph::new(past.iter().copied()), None);
+    let t = commit.asserted_at();
+    let mut out: Vec<R::Key> = Vec::new();
+    for k in commit.commit_cites() {
+        let Some(x) = c.g.idx(k) else { continue };
+        let kp = c.g.row(x);
+        let d = kp.signer();
+        if !kp.is_key_package() || out.contains(d) {
+            continue;
+        }
+        // M10: the member-to-device link is read in the KeyPackage's own past (the device's self-roster add is never in
+        // the Commit's past); an eviction or a revocation of the device in the Commit's own past ends it
+        if seat::author_person_at(c, x, law, spec, d).as_ref() != Some(member)
+            || seat::key_evicted(&sub, law, spec, d)
+            || key_end::revoked_at(&sub, d, t)
+        {
+            continue;
+        }
+        out.push(d.clone());
     }
-    // M13: the Commit cites a KeyPackage of the joiner's device: a KeyPackage row signed by the Welcome's joiner
-    let joiner_kp = commit.commit_cites().iter().any(|k| {
-        c.g.idx(k).is_some_and(|x| {
-            let kp = c.g.row(x);
-            kp.is_key_package() && row.welcome_joiner().is_some_and(|j| kp.signer() == j)
-        })
-    });
-    Ok(joiner_kp)
+    Ok(out)
 }
 
 /// Whether the Commit `commit` stands read against its own tree alone, with NO ancestry: it never reads `prev` or
@@ -998,16 +1067,28 @@ where
         me: &[R::Key],
     ) -> Self {
         // the starts, found once per call: one pass over the held rows for the Welcomes of a key of `me`, then each such
-        // Welcome is read by [`welcome_counts`]; a wait makes no start
+        // Welcome is read by [`welcome_devices`]; a wait makes no start
         let mut starts = BTreeSet::new();
         let mut base = Stands::new(c, law, spec, who, room);
         for &w in c.cs() {
             let row = c.g.row(w);
-            if row.is_welcome() && row.welcome_joiner().is_some_and(|j| me.contains(j)) {
-                if let (Some(cited), Ok(true)) =
-                    (row.welcome_commit(), welcome_counts(c, law, spec, who, room, row.id()))
+            // CC 5.1: the reader is a DEVICE. A Welcome is a candidate where its Commit spends a KeyPackage signed by a key of
+            // `me`; it makes a start where that key is among the devices that serve it ([`welcome_devices`]), so a Welcome
+            // for a sibling device of the same member (the same `sub`) gives no start
+            let spends_mine = |ci: &R::Id| {
+                c.g.idx(ci).is_some_and(|x| {
+                    c.g.row(x).commit_cites().iter().any(|k| {
+                        c.g.idx(k).is_some_and(|y| c.g.row(y).is_key_package() && me.contains(c.g.row(y).signer()))
+                    })
+                })
+            };
+            if row.is_welcome() && row.welcome_commit().is_some_and(spends_mine) {
+                if let (Some(cited), Ok(devs)) =
+                    (row.welcome_commit(), welcome_devices(c, law, spec, who, room, row.id()))
                 {
-                    starts.insert(cited.clone());
+                    if devs.iter().any(|d| me.contains(d)) {
+                        starts.insert(cited.clone());
+                    }
                 }
             }
         }
@@ -1108,8 +1189,10 @@ where
     }
 }
 
-/// The starts of the reader holding the device keys `me` (M13'): the Commits cited by a held Welcome for one of its keys that
-/// counts ([`welcome_counts`]) and for which (a), (b) or (c) holds (see [`branch_standing_from`]). Cost as there. The reference
+/// The starts of the reader holding the device keys `me` (M13'): the Commits cited by a held Welcome that counts
+/// ([`welcome_counts`]), whose Commit spends a KeyPackage signed by a key of `me` that serves the Welcome's member (CC 5.1:
+/// the reader is a device, so a Welcome for a sibling device of the same member gives no start), and for which (a), (b) or
+/// (c) holds (see [`branch_standing_from`]). Cost as there. The reference
 /// is `mls.welcome_starts`.
 pub fn welcome_starts<R, S>(
     c: &Concluded<'_, R>,
@@ -1128,7 +1211,7 @@ where
 
 /// [`branch_standing`] for a reader holding the device keys `me` (a SET: a node re-added under a new device key holds
 /// Welcomes to two of its keys, and the starts are the union over all of them), M13. The starts are derived: the Commits cited
-/// by a held Welcome whose joiner is one of `me` and for which [`welcome_counts`] is true (a wait makes no start); there may
+/// by a held Welcome whose Commit spends a KeyPackage signed by a key of `me` that serves the Welcome's member (CC 5.1; [`welcome_counts`] is true; a wait makes no start); there may
 /// be several. A Commit stands for the reader where it stands by the full reading, OR it is a start, OR it stands alone
 /// ([`commit_stands_alone`]) and every Commit it names stands for the reader by this same rule, so recursion stops at a
 /// start. **M13' ("a member is not a joiner", CC ruling pending, 2026-12-05):** a counting Welcome for a key of `me`, citing

@@ -6,8 +6,8 @@ use ciris_kernel::cut::{Cut, CutSpec};
 use ciris_kernel::key_end::KeyView;
 use ciris_kernel::layers::{conclude, kept};
 use ciris_kernel::seat::{
-    author_person_at, author_revoker_at, nodes_of, person_at, person_keys, quorum_standing, seat_rule, stands,
-    statement_voice_at, Obj, Quorum, StatementVoice,
+    author_person_at, author_revoker_at, nodes_of, person_at, person_keys, quorum_standing, seat_rule,
+    self_roster_ends, stands, statement_voice_at, Obj, Quorum, Seats, StatementVoice,
 };
 use ciris_kernel::window::{self, Outcome};
 use common::*;
@@ -466,5 +466,95 @@ fn the_person_line_reads_the_key_view() {
     }
     report("the person line reads the key view (check_key_person.py)", cases, bad);
     assert!(cases > 0);
+    assert_eq!(bad, 0);
+}
+
+/// A landed lone-path eviction of a self roster is an end of the key everywhere the roster's ends are read
+/// (`landed_evictions`, the one reading `Seats`, the key's ends and rule 4 share): a row of the evicted key before the
+/// landing and in its past, concurrent with it, and after it, each read by `person_at`, `author_person_at`,
+/// `statement_voice_at`, `person_keys` and a count; two evictions of each other, and a landing that says `refused`.
+/// The rows conclude under the window rule (`landed_windows`), as the model's `landed_state` reads them.
+#[test]
+fn a_landed_lone_eviction_is_an_end_everywhere() {
+    let fx = fixture("key_person.json");
+    let law = law_of(fx.at("law"));
+    let windows = windows_of(fx.at("landed_windows"));
+    let tables = |w: &String| windows.get(w).cloned();
+    let spec = DictCut;
+    let (mut cases, mut bad) = (0usize, 0usize);
+    for case in fx.at("landed").arr() {
+        let refs: BTreeMap<String, String> =
+            case.at("refs").obj().iter().map(|(k, v)| (k.clone(), v.s().to_string())).collect();
+        let rows = rows_with_refs(case.at("rows").arr(), &refs);
+        let read = case.at("read").s().to_string();
+        let rid = case.at("row").opt_s();
+        let key = case.at("key").opt_s().unwrap_or_default();
+        let iss = case.at("iss").opt_s().unwrap_or_default();
+        let own = case.at("own_row").b();
+        let want = case.at("want");
+        for reversed in [false, true] {
+            let mut rs = rows.clone();
+            if reversed {
+                rs.reverse();
+            }
+            let c = conclude(
+                kept(&rs, |_| true),
+                |p| window::rule(p, &tables, &law, &spec).unwrap_or_else(|| seat_rule(p, &law, &spec, &|_| true)),
+                None,
+            );
+            let at = rid.as_ref().map(|r| c.g.idx(r).expect("the row asked at"));
+            let (got, expected): (String, String) = match read.as_str() {
+                "person_at" => (
+                    format!("{:?}", person_at(&c, at.unwrap(), &law, &spec, &key)),
+                    format!("{:?}", want.opt_s().map(Obj::<String, _>::Key)),
+                ),
+                "author" => (
+                    format!("{:?}", author_person_at(&c, at.unwrap(), &law, &spec, &key)),
+                    format!("{:?}", want.opt_s()),
+                ),
+                "person_keys" => (
+                    format!("{:?}", person_keys(&c, &law, &spec, &key).into_iter().collect::<Vec<_>>()),
+                    format!("{:?}", want.strs()),
+                ),
+                "stands" => (format!("{}", stands(&c, &law, &spec, at.unwrap())), format!("{}", want.b())),
+                "tips" => {
+                    let q = Seats::new(&c, &law, &spec, None);
+                    let mut ids: Vec<String> =
+                        q.tips(&Obj::Row(key.clone())).into_iter().map(|i| c.g.row(i).id.clone()).collect();
+                    ids.sort();
+                    (format!("{:?}", ids), format!("{:?}", want.strs()))
+                }
+                "holders" => {
+                    let q = Seats::new(&c, &law, &spec, None);
+                    (
+                        format!("{:?}", q.holders(&iss, &Obj::Row(key.clone()), None).into_iter().collect::<Vec<_>>()),
+                        format!("{:?}", want.strs()),
+                    )
+                }
+                "roster_ends" => (
+                    format!("{:?}", self_roster_ends(&c, &law, &spec).into_iter().collect::<Vec<_>>()),
+                    format!("{:?}", want.strs()),
+                ),
+                "voice" => {
+                    let v = statement_voice_at(&c, at.unwrap(), &law, &spec, &key, &iss, own).expect("concluded");
+                    let party = match &v {
+                        StatementVoice::SpeaksFor(p) => Some(p.clone()),
+                        _ => None,
+                    };
+                    (
+                        format!("{} {:?}", v.as_str(), party),
+                        format!("{} {:?}", want.arr()[0].s(), want.arr()[1].opt_s()),
+                    )
+                }
+                other => panic!("unknown read {other}"),
+            };
+            cases += 1;
+            if got != expected {
+                bad += 1;
+                eprintln!("  {}: got {got}, expected {expected}", case.at("name").s());
+            }
+        }
+    }
+    report("a landed lone eviction is an end everywhere (check_key_person.py)", cases, bad);
     assert_eq!(bad, 0);
 }

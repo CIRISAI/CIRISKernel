@@ -54,7 +54,21 @@ def behind(S, r, c):
     MUTATION line_not_sibling_safe: every head r names strictly in the past of c itself (the text until the ruling)."""
     if c["id"] == r["id"] or r["id"] in S.anc[c["id"]]: return False
     if "line_not_sibling_safe" in MUT: return older(S, r["head"], [c["id"]])
+    # a person's device list and a voice's list of room keys: a change beside an acknowledged one that is in force is
+    # void for the reader, a sibling at the same head too (strict_line, set by seat); rooms keep the line above.
+    # MUTATIONS self_line_sibling_safe: no strict line; self_line_any_change: an open or refused proposal draws it too
+    if STRICT_LINE is not None and "self_line_sibling_safe" not in MUT and STRICT_LINE(S, r, c):
+        return older(S, r["head"], [c["id"]]) and not LINE_SPARES(S, r, c)
     return older(S, r["head"], c.get("head", ()))
+
+
+def behind_strict_only(S, r, c):
+    """r is behind c by the strict line alone: not by the sibling-safe one."""
+    return behind(S, r, c) and not (c["id"] != r["id"] and r["id"] not in S.anc[c["id"]] and older(S, r["head"], c.get("head", ())))
+
+
+LINE_SPARES = None     # seat.line_spares: whether change r stands beside acknowledged change c of a device list all the same (D7b)
+STRICT_LINE = None     # seat.strict_line: whether acknowledged change c draws the strict line over r (a device list)
 
 
 def is_counted_act(r, obj):
@@ -194,9 +208,13 @@ def own_line(S, own, obj):
         return {r["id"] for r in acts if r["id"] == a["id"] or r["id"] in S.anc[a["id"]] or r["id"] in named
                 or any(r["id"] in S.anc[h] for h in named if h in S.anc)}
     by = {r["id"]: r for r in acts}
+    # the changes the reader itself marked by an acknowledgement naming them: a marked change puts no other marked one
+    # behind it on a device list (D15; MUTATION marked_behind: it does)
+    marked = frozenset(h for a in acks if a["kind"] == "ack" for h in a.get("head", ())) if "marked_behind" not in MUT else frozenset()
     def void_for(line):
         """The counted acts behind a line (sibling-safe), and those built on them, the line's own acts apart."""
-        out = {r["id"] for r in acts if r["id"] not in line and any(behind(S, r, by[c]) for c in line)}
+        out = {r["id"] for r in acts if r["id"] not in line
+               and any(behind(S, r, by[c]) and not (r["id"] in marked and c in marked and behind_strict_only(S, r, by[c])) for c in line)}
         changed = True
         while changed:
             changed = False

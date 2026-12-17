@@ -900,6 +900,19 @@ def planted(plant):
         ST.MUT.clear(); ST.MUT |= saved[1]
 
 
+# a stranger's signature on one row of a batch changes nothing: the batch is formed from the signers with standing (the answers
+# are the same as without it)
+_BATCH = ("r97 B5", "B12 control", "r97 seat B4", "r99 k3", "r99 k4")
+for _lst in (CASES, SEATED):
+    for _c in list(_lst):
+        if not _c[0].startswith(_BATCH):
+            continue
+        for _rid in ("syb", "dde"):
+            _rows = [dict(r, cosigners=tuple(r.get("cosigners", ())) + ("ZZ",)) if r["id"] == _rid else r for r in _c[1]]
+            if _rows != _c[1]:
+                _lst.append((_c[0] + ": a stranger signs " + _rid, _rows) + tuple(_c[2:]))
+
+
 def arrive(order):
     return CK.arrive(list(order), lambda r, P, past: ST.seat_rule(r, P, past))
 

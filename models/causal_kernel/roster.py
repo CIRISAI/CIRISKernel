@@ -89,7 +89,7 @@ def window_from_table(name, family, counted, evict, declared_enact=None):
         d = WN.spec_from_policy(row, POL, None, counted)
         w = {"assent": "approve", "raised": "object"}
         cl = lambda cs: tuple((w.get(a, a), h, b, o) for a, h, b, o in cs)
-        WN.WINDOWS[name] = dict(d, opener_says=w[d["opener_says"]], at_once=cl(d["at_once"]), at_close=cl(d["at_close"]))
+        WN.WINDOWS[name] = dict(d, opener_says=w.get(d["opener_says"], d["opener_says"]), at_once=cl(d["at_once"]), at_close=cl(d["at_close"]))
         WN.WINDOWS[name].pop("secs")
         return name
     mc = MIN_COUNT["self" if row["corridor"] == "self" else "community"]

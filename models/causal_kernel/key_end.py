@@ -349,6 +349,9 @@ def _before(S, rid, e):
     """THE PLAIN END RULE, limb (a): row rid is in end e's past (and, for an end stating an instant, its own instant
     before it)."""
     r = S.by[rid]
+    import seat as _S
+    v = _S.revoked_row_stands(e, r, lambda a, b: a in S.anc[b], S.by)    # a device-list row, a founding record, an accepted seat: by kind (D12, R3a)
+    if v is not None: return v
     if e["kind"] == "revoke" and e.get("ra") is None and "revoke_all_past_counts" not in MUT:
         return False                      # REVOKE-ALL: no statement of the key counts, in the revocation's past or not
     return rid in S.anc[e["id"]] and not (e.get("ra") is not None and instant(r) is not None and not instant(r) < e["ra"])
@@ -420,13 +423,20 @@ def _own_rows(S, reader, roster=frozenset()):
     return [a for a in S.rows if own_row(S, a, reader, roster)]
 
 
+def _seat_row(S, rid):
+    """Row `rid` is a room's founding record or an accepted seat (seat.key_row_class)."""
+    import seat as _S
+    return "final_seat_unread" not in MUT and _S.key_row_class(S.by[rid], S.by) == "seat"
+
+
 def stands(S, rid, e, reader=None, final=frozenset(), roster=frozenset()):
     """Row `rid` stands against end `e` (A KEY END IS A CUT, the Constitution's ruling): (a) it is in e's past (and,
     for an end stating an instant, its own instant before it); or (b) it is on the reader's own line from before the
     reader held e: a row the reader signed or cosigned is it, or has it in its past, without e there (taken up;
     MUTATION taken_up_unread); or (c) it is part of a count FINAL BY ACKNOWLEDGEMENT (final: the counts with n - t + 1
-    clean receipts, seat.final_by_ack): that count, or a row it names (MUTATION final_count_unread). A final act is
-    not reopened by a later cut."""
+    clean receipts, seat.final_by_ack): that count, or a row it names (MUTATION final_count_unread), or a founding record or
+    accepted seat in its past (R3a: the seats it was counted over; MUTATION final_seat_unread). A final act is not reopened
+    by a later cut."""
     if _before(S, rid, e):
         return True
     if e["kind"] == "revoke" and e.get("ra") is None and "revoke_all_own_line" not in MUT:
@@ -438,7 +448,7 @@ def stands(S, rid, e, reader=None, final=frozenset(), roster=frozenset()):
     # (c) protects only a voice valid when cast: never one whose end is in the final count's own past (MUTATION
     # final_protects_late)
     if "final_count_unread" not in MUT and any(
-            f in S.by and (rid == f or rid in S.by[f]["names"])
+            f in S.by and (rid == f or rid in S.by[f]["names"] or (rid in S.anc[f] and _seat_row(S, rid)))
             and ("final_protects_late" in MUT or e["id"] not in S.anc[f]) for f in final):
         return True
     return False

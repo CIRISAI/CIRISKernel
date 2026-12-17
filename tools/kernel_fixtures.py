@@ -464,6 +464,11 @@ def seat_cases():
         record(rows, A.SEAT, founders=[(k, ACT.OBJ, at) for k, at, _ in asks])
     for _name, rows, asks, *own in ACT.TIPS:
         record(rows, A.SEAT, [(k, sc, ACT.OBJ) for k, sc, _ in asks], readers=tuple(o for o in own if o))
+    # the reader's line over a person's device list and a voice's list of room keys: check_self_line.py's cases, each
+    # read by its reader, under the seat rule
+    import check_self_line as SL
+    for _name, rows, own, _want in SL.CASES + SL.VOICE_CASES + SL.ROOM_CASES:
+        record(EW.opened(rows), A.SEAT, readers=(own,) if own else ())
     # the members' recall of a duty holder: check_recall.py's cases, under the seat rule
     import check_recall as RC
     for _name, rows, asks in RC.CASES:
@@ -511,6 +516,10 @@ def seat_cases():
         record(EW.opened(rows), A.WIN)
     for _name, rows, _rid, _want in KPC.BALLOT_CASES:
         record(EW.opened(rows), A.SEAT)
+    # what a withdrawal ends by who signed the row it withdraws: check_cosigner_end.py's founding records and counted rows
+    import check_cosigner_end as CEC
+    for _name, first, last, _members, _mods, _stand in CEC.CASES:
+        record(EW.opened(CEC.BASE + first + last), A.SEAT)
     # the review r74's rows: a person seated by two keys, a revoked key and its devices, an agent's key of a person's
     # roster, the lift's author's device, a window over a self roster
     for _name, rows, _rid, _want, rule in KPC.R74_CASES:
@@ -893,10 +902,127 @@ def election_close_cases():
 
 
 # ---- key_end: every generated world at every instant ----------------------------------------------------------------
+def target_assent_cases():
+    """check_target_assent.py's cases, each stating its policy cell (`target_voice`): the quorum path's standing, the window
+    twin's outcome under the table the cell gives, and the live keys after a proposer's own withdrawal."""
+    import check_target_assent as TA
+    import window as WN
+    kp = key_person_cases()
+    cases = []
+    for name, cell, kind, rows, row, want in TA.fx_cases():
+        refs = {}
+        cases.append({"name": name, "cell": cell, "kind": kind, "rows": with_refs(rows, refs), "refs": refs, "row": row,
+                      "want": want})
+    tables = {c: {TA.POL: dict(enc(TA.built(c)), secs=WN.secs(TA.POL))} for c in ("no", "assent")}
+    return {"law": kp["law"], "windows": kp["landed_windows"], "tables": tables, "cases": cases}
+
+
+def lone_silence_cases():
+    """check_lone_silence.py's cases: a lone removal's outcome under the window rule, the held row citing the rows of the
+    target it holds (`cites`, wire refs.also.cites); the law and the window tables are key_person's."""
+    import check_lone_silence as LS
+    import window as WN
+    kp = key_person_cases()
+    cases = []
+    for name, rows, want, *pid in LS.CASES:
+        refs = {}
+        assert LS.outcome(rows, *pid) == want, name
+        cases.append({"name": name, "rows": with_refs(rows, refs), "refs": refs, "opener": pid[0] if pid else "op", "outcome": want})
+    return {"law": kp["law"], "windows": kp["landed_windows"], "window_cases": cases}
+
+
+ 
+def seat_law_json():
+    """The seat law and the window tables a fixture of a window or a roster world carries (what key_person_cases carries, with no
+    case of key_person read)."""
+    import seat as ST
+    import window as WN
+    law = {"duties": list(ST.DUTIES), "holds": enc(ST.HOLDS), "confers": enc(ST.CONFERS), "ends": enc(ST.ENDS),
+           "final": list(ST.FINAL), "roster_seats": list(ST.ROSTER_SEATS), "depth": ST.DEPTH,
+           "removal_floor": ST.REMOVAL_FLOOR,
+           "policy": {k: list(v) for k, v in ST.POLICY.items()},
+           "acts": [[a, sc, kd, list(pol), ch] for a, sc, kd, pol, ch in ST.ACTS], "kinds": dict(ST.KINDS)}
+    return {"law": law, "landed_windows": {k: dict(enc(v), secs=WN.secs(k)) for k, v in WN.WINDOWS.items()}}
+
+
+def device_list_cases():
+    """check_device_list.py's worlds: which rows of a person's device list a peer is owed (seat.device_list_owed). Each world
+    gives the rows (the received ones among them), the person, and the ids owed."""
+    import check_device_list as DL
+    import check_key_person as KPC
+    import window as WN
+    import seat as ST
+    kp = seat_law_json()
+    out = []
+
+    def with_secs(rows):
+        by = {r["id"]: r for r in rows}
+        return [dict(r, window_secs=WN.secs(by[r["of"]]["window"])) if r["kind"] == "landing" and by.get(r.get("of"), {}).get("window") in WN.SELF_ROSTER_WINDOWS
+                else r for r in rows]
+    worlds = [(n, rows, received) for n, rows, received, _m, _n in DL.WORLDS] + [("cited private row", DL.CITED, [DL.note("nc", "k1", ("L",))])]
+    for name, rows, received in worlds:
+        allr = rows + received
+        S = DL.world(allr)
+        owed = sorted(ST.device_list_owed(S, "g1", [r["id"] for r in received]))
+        refs = {}
+        out.append({"name": name, "rows": with_refs(with_secs(allr), refs), "refs": refs, "person": "g1",
+                    "received": [r["id"] for r in received], "owed": owed})
+    return {"law": kp["law"], "windows": kp["landed_windows"], "cases": out}
+
+
+def author_device_cases():
+    """check_author_device.py's worlds: a landing by the author's second device, with and without the link held."""
+    import check_author_device as AD
+    import window as WN
+    kp = key_person_cases()
+    out = []
+    for name, rows, outcome, in_force in (("no link held", AD.BASE, "stands", True), ("the link held", AD.BASE + AD.LINK, "contested", False)):
+        refs = {}
+        out.append({"name": name, "rows": with_refs(rows, refs), "refs": refs, "opener": "p", "landing": "L",
+                    "outcome": outcome, "in_force": in_force})
+    return {"law": kp["law"], "windows": {"moderation_overturn": dict(enc(WN.WINDOWS["moderation_overturn"]), secs=WN.secs("moderation_overturn"))},
+            "cases": out}
+
+
+def next_names_cases():
+    """check_next_names.py's worlds: the rows the next change of a device list must name (seat.next_change_names): the heads
+    and the cites, for an addition and, in the D14b worlds, for a removal of the keys named."""
+    import check_next_names as NN
+    import seat as ST
+    kp = seat_law_json()
+    out = []
+    for name, rows, person, build in NN.worlds():
+        S = build(rows)
+        refs = {}
+        heads, cites = ST.next_change_names(S, "S")
+        out.append({"name": name, "rows": with_refs(rows, refs), "refs": refs, "obj": "S", "removing": [], "own": None, "heads": heads,
+                    "cites": cites})
+    for name, rows, removing, heads, cites in NN.D14B:
+        refs = {}
+        assert ST.next_change_names(NN.world(rows), "S", removing) == (heads, cites), name
+        out.append({"name": name, "rows": with_refs(rows, refs), "refs": refs, "obj": "S", "removing": list(removing), "own": None,
+                    "heads": heads, "cites": cites})
+    for name, rows, removing, own, heads, cites, _after in NN.OWN:
+        refs = {}
+        assert ST.next_change_names(NN.world(rows), "S", removing, own) == (heads, cites), name
+        out.append({"name": name, "rows": with_refs(rows, refs), "refs": refs, "obj": "S", "removing": list(removing), "own": own,
+                    "heads": heads, "cites": cites})
+    return {"law": kp["law"], "windows": kp["landed_windows"], "cases": out}
+
+
+def removal_audience_cases():
+    """check_removal_audience.py's cases: who a self roster's removal is owed to (audience.audiences, owed_over)."""
+    import check_removal_audience as RA
+    out = RA.fixture(with_refs)
+    out["law"] = key_person_cases()["law"]
+    return out
+
+
 def key_person_cases():
     """check_key_person.py's cases: a key's person at a row (seat.person_of), each with the seat law it is read under."""
     import seat as ST
     import check_key_person as KP
+    import check_named_rows      # appends its worlds to KP.PERSON_KEYS_CASES (rows as the wire carries them)
     out = []
     for name, rows, k, person in KP.CASES:
         refs = {}
@@ -904,6 +1030,13 @@ def key_person_cases():
     # M10.5, M10.6: the party of an AUTHORED row (seat.author_person_at), each case's row asked at and its signer
     author = []
     for name, rows, rid, k, person in KP.AUTHOR_CASES:
+        refs = {}
+        author.append({"name": name, "rows": with_refs(rows, refs), "refs": refs, "row": rid, "key": k, "person": person})
+    # the rows a removal names but the reader does not hold are not waited for (check_named_rows.py): the held ones
+    import check_named_rows as NR
+    for name, rows, rid, k, person in NR.CASES:
+        if person == "absent":
+            continue
         refs = {}
         author.append({"name": name, "rows": with_refs(rows, refs), "refs": refs, "row": rid, "key": k, "person": person})
     revoker = []
@@ -915,6 +1048,28 @@ def key_person_cases():
         refs = {}
         statements.append({"name": name, "rows": with_refs(rows, refs), "refs": refs, "row": rid, "kid": kid, "iss": iss,
                            "own_row": own, "tag": want[0], "party": want[1]})
+    # a landed lone-path eviction read by every reading of a roster's ends, each under the window rule (the rows' landing)
+    landed = []
+
+    def with_secs(rows, name=""):
+        """The landing rows state the window's real length (`window_secs`: the adapter's `spans_window`), except in a case
+        whose adapter states none (the crate then reads the day from the count)."""
+        if "(the adapter states no length)" in name:
+            return rows
+        by = {r["id"]: r for r in rows}
+        return [dict(r, window_secs=KP.WN.secs(by[r["of"]]["window"])) if r["kind"] == "landing" and by.get(r.get("of"), {}).get("window") in KP.WN.SELF_ROSTER_WINDOWS
+                else r for r in rows]
+    for c in KP.LANDED_FX:
+        name, rows, read, rid, key, iss, own, want = c
+        refs = {}
+        assert KP.landed_fx(c) == want, name
+        landed.append({"name": name, "rows": with_refs(with_secs(rows, name), refs), "refs": refs, "read": read, "row": rid, "key": key,
+                       "iss": iss, "own_row": own, "want": list(want) if isinstance(want, tuple) else want})
+    for name, evict, rows in KP.landed_worlds():        # every small world of a lone-path window: the person's keys
+        refs = {}
+        keys, _ = KP.landed_world_read(evict, rows)
+        landed.append({"name": name, "rows": with_refs(with_secs(rows), refs), "refs": refs, "read": "person_keys", "row": None,
+                       "key": "g1", "iss": None, "own_row": False, "want": keys})
     counts = []
     for name, rows, rid, concludes in KP.COUNT_CASES:
         refs = {}
@@ -975,7 +1130,7 @@ def key_person_cases():
         kv_line.append({"name": name, "rows": with_refs(rows, refs), "refs": refs, "reader": rd, "row": rid,
                         "concludes": want,
                         "uncounted": None if kv is None else [list(x) for x in KP._KV_UNCOUNTED]})
-    return {"law": law, "cases": out, "author": author, "revoker": revoker, "counts": counts, "statements": statements, "windows": windows, "window_cases": wcases,
+    return {"law": law, "cases": out, "author": author, "revoker": revoker, "counts": counts, "statements": statements, "landed": landed, "landed_windows": {k: dict(enc(v), secs=WN.secs(k)) for k, v in WN.WINDOWS.items()}, "windows": windows, "window_cases": wcases,
             "line_key_view": kv_line,
             "person_keys": pkeys, "answers": answers, "nodes_of": nodes, "receives": receives,
             "receives_cases": rcases}
@@ -1335,6 +1490,58 @@ def mls_m13_cases():
     return out
 
 
+def window_person_cases():
+    """check_window_person.py's cases: a finished decision read over persons, a device's later removal read at the past of
+    the row its voice is on (the link from device to person is read from every row held)."""
+    import check_window_person as WPC
+    import window as WN
+    out = {"law": key_person_cases()["law"], "cases": []}
+    out["windows"] = {n: dict(enc(WN.WINDOWS[n]), secs=WN.secs(n)) for n in ("moderation_fallback", "halt_fuse")}
+    for name, rows, want in WPC.CASES:
+        allrows = WPC.ROOT + rows
+        refs = {}
+        out["cases"].append({"name": name, "rows": with_refs(allrows, refs), "refs": refs, "opener": "pz", "want": want})
+    return out
+
+
+def links_cases():
+    """check_links.py's cases and some of its random rooms, the links held in stages: what concludes where a rule reads the
+    link from a device to its person from everything held (seat.concluded_linked)."""
+    import check_links as LKC
+    out = {"law": key_person_cases()["law"], "cases": []}
+    def case(name, rows):
+        refs = {}
+        c = LKC.concluded(rows)
+        out["cases"].append({"name": name, "rows": with_refs(rows, refs), "refs": refs, "asked": sorted(r["id"] for r in rows),
+                             "concluded": sorted(r["id"] for r in rows if c.C.get(r["id"]))})
+    for name, room, links, rows, _ in LKC.NAMED:
+        case(name, LKC.rows_of(room, links, rows))
+    for n in list(range(60)) + [1943, 2692]:
+        room, rows = LKC.world(n)
+        for links in LKC.STAGES:
+            case("room %d, links %s" % (n, "+".join(links) or "none"), LKC.rows_of(room, links, rows))
+    return out
+
+
+def node_claims_cases():
+    """check_node_claims.py's cases: a person's nodes across their devices (R1 to R3, CC 2.4.1.1, CC 3.2): the claim, its end by
+    the node key's revocation, its withdrawal, a removed device, and a voice's nodes in a private room."""
+    import check_node_claims as NCC
+    assert not NCC.problems()
+    out = NCC.fixture(with_refs)
+    out["law"] = key_person_cases()["law"]
+    return out
+
+
+def acts_person_cases():
+    """check_acts_by_person.py's cases (R1, R3, R3a): any live device acts for its person; a removed one does not."""
+    import check_acts_by_person as AP
+    assert not AP.misses()
+    out = AP.fixture(with_refs)
+    out["law"] = key_person_cases()["law"]
+    return out
+
+
 def location_cases():
     """check_location.py's cases (CC 3.3.3, CC 3.2): H3 containment, a proof in force, geographic admission, the rooms."""
     import check_location as LC
@@ -1369,6 +1576,16 @@ def main():
     dump("versions.json", versions_cases(), out)
     dump("key_end.json", key_end_cases(), out)
     dump("key_person.json", key_person_cases(), out)
+    dump("target_assent.json", target_assent_cases(), out)
+    dump("lone_silence.json", lone_silence_cases(), out)
+    dump("removal_audience.json", removal_audience_cases(), out)
+    dump("window_person.json", window_person_cases(), out)
+    dump("author_device.json", author_device_cases(), out)
+    dump("links.json", links_cases(), out)
+    dump("node_claims.json", node_claims_cases(), out)
+    dump("acts_person.json", acts_person_cases(), out)
+    dump("device_list.json", device_list_cases(), out)
+    dump("next_names.json", next_names_cases(), out)
     dump("owner_lane.json", owner_lane_cases(), out)
     dump("mls.json", mls_cases(), out)
     dump("mls_commit.json", mls_commit_cases(), out)

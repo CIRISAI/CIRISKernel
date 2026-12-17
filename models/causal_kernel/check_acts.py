@@ -576,6 +576,8 @@ CONCLUDE = [
      [GI, grp("r", "offer", "n1", "node", None, signer="f1", cosigners=("f2",))], "r", False, False),
     ("a row naming a bundle is never counted by the founders' count: in a live room, f1, f2, f3 and f4 on it admit nobody",
      [GI4, dict(RECOVER(), cosigners=("f1", "f2", "f3"))], "rv", False, False),
+    ("a bundle-named seat is judged by its bundle, whatever head it names: with no root read, naming none concludes nothing as naming one does",
+     [GI, W3, RECOVER(heads=(), cites=("w3",))], "rv", False, False),
     ("a founder's removal is an ordinary counted removal by M founders, the word left as it is",
      [GI, FRMF("f3", ("f1", "f2"))], "x", True, False),
     ("an infrastructure founding row with no founder seat (founded in `member`): its body is empty, so nothing concludes",

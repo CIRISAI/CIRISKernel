@@ -564,9 +564,78 @@ def follow(r, own, followed, rule, person=None, by=None):
     return own if _persons_within(own[2], followed[2], person) else ("refused", "follows_wider")
 
 
-def audiences(rows, roster, person, joins=NO_JOINS):
+# WHO IS OWED A SELF ROSTER'S REMOVAL, beyond the audience a row has today (the one place it is stated). After a removal
+# lands the removed key is no key of its person, so its proposal, the rows of its window and its own late answer reached it
+# by no rule. A PROPOSAL (a row of these families whose caller presents `removal_target`, the key it names) is owed to
+# the key it names, live or not, and to the nodes the caller gives (`owed`: the node keys of the person the roster
+# belongs to that a key of that person ever bound, seat.nodes_ever_of; delivery only, no count reads it). The rows over it
+# are owed the same: its held rows and landings (window:{state}) and the answers over it (objection:{state}) and their
+# withdrawals, each by the rows it names (transitively); an answer and a withdrawal of one are owed to everyone the
+# proposal is owed to, whoever signed them. Nothing else is owed, and the carriage of rows is not widened by it.
+OWED_PROPOSALS = ("identity:occurrence", "identity:occurrence_revocation")
+OWED_WINDOW = ("window:{state}",)
+OWED_ANSWERS = ("objection:{state}",)
+
+
+def removal_owed(rows, out, owed):
+    """`out` (row id: answer) with the rows of a removal's proposal grown as stated above. `owed(proposal row)`: the keys
+    the proposal is owed to beyond its audience (the key it names and the nodes). MUTATIONS owed_unread: none; owed_target_unread:
+    the key it names left out of the proposal's own; owed_window_unread: held rows and landings not owed; owed_answers_unread:
+    answers not owed; owed_withdrawals_unread: withdrawals of answers not owed; owed_answers_extras_only: an answer owed only
+    to the extras, not to the proposal's audience; owed_any_row: any row naming the proposal or a row over it is owed;
+    owed_any_family: a proposal of any family; owed_unplaced: a refused or undecided row is given an audience"""
+    if "owed_unread" in MUT:
+        return out
+    fam = lambda r: family_of(r["family"])
+    live = lambda i: out[i][0] == "placed" and out[i][2] != EVERYONE
+    grown = dict(out)
+    for p in rows:
+        if p.get("removal_target") is None or not live(p["id"]):
+            continue
+        if fam(p) not in OWED_PROPOSALS and "owed_any_family" not in MUT:
+            continue
+        extra = frozenset(owed(p)) | (frozenset() if "owed_target_unread" in MUT else frozenset({p["removal_target"]}))
+        if "owed_target_unread" in MUT:
+            extra = extra - {p["removal_target"]}
+        over = {p["id"]: "proposal"}
+        grew = True
+        while grew:
+            grew = False
+            for r in rows:
+                i = r["id"]
+                if i in over or not (set(r.get("names", ())) & set(over)) or not (live(i) or "owed_unplaced" in MUT):
+                    continue
+                f = fam(r)
+                role = ("window" if f in OWED_WINDOW else "answer" if f in OWED_ANSWERS else
+                        "withdrawal" if r.get("kind") == "withdraw"
+                        and any(over.get(n) == "answer" for n in r.get("names", ())) else
+                        "any" if "owed_any_row" in MUT else None)
+                if role is not None:
+                    over[i] = role
+                    grew = True
+        base = out[p["id"]][2]
+        whole = _union(base, extra)
+        grown[p["id"]] = ("placed", out[p["id"]][1], whole)
+        for i, role in over.items():
+            if role == "proposal" or i not in out or out[i][0] != "placed" or out[i][2] == EVERYONE:
+                continue
+            if role in ("window",) and "owed_window_unread" in MUT:
+                continue
+            if role == "answer" and "owed_answers_unread" in MUT:
+                continue
+            if role == "withdrawal" and "owed_withdrawals_unread" in MUT:
+                continue
+            add = whole if role in ("answer", "withdrawal", "any") and "owed_answers_extras_only" not in MUT else extra
+            cur = grown[i]
+            grown[i] = ("placed", cur[1], _union(cur[2], add))
+    return grown
+
+
+def audiences(rows, roster, person, joins=NO_JOINS, owed=None):
     """{row id: its answer}, the follows rule and then the copy rule applied (carried): a placed row's audience grows
-    by the keys every concluded placed row naming it carries it to; the least fixed point, which only grows."""
+    by the keys every concluded placed row naming it carries it to; the least fixed point, which only grows. Then the
+    rows of a removal are owed beyond it (removal_owed; `owed`: the keys a proposal is owed beyond its audience, by default
+    none but the key it names)."""
     by = {r["id"]: r for r in rows}
     out = {r["id"]: place(r, roster, person, joins) for r in rows}
     # follows, along chains of followers: each against its followed row's answer, once that one is settled
@@ -611,7 +680,20 @@ def audiences(rows, roster, person, joins=NO_JOINS):
                 grown = _union(out[i][2], add)
                 if grown != out[i][2]:
                     out[i] = ("placed", out[i][1], grown); changed = True
-    return out
+    return removal_owed(rows, out, owed or (lambda p: frozenset()))
+
+
+def owed_over(S):
+    """The `owed` of audiences over a concluded seat-model set S: for a removal's proposal, the node keys of the person whose
+    roster it is over that a key of that person ever bound (seat.nodes_ever_of; the person is the founding record's signer
+    of the roster `obj` names). The key the proposal names is owed by removal_owed itself."""
+    import seat as ST
+    by = {q["id"]: q for q in S.Cs}
+
+    def owed(p):
+        g = by.get(p.get("obj"))
+        return ST.nodes_ever_of(S, g["signer"]) if g is not None else frozenset()
+    return owed
 
 
 UNOWNED = "unowned"

@@ -1687,8 +1687,10 @@ PS_CASES = [
     (27, "persons.revocation_not_in_past", "CASES", "the key's revocation not in the row's past"),
     (75, "persons.keys_two_devices_one_evicted", "PERSON_KEYS_CASES", "a person with two live devices and one evicted: its genesis key and the two"),
     (75, "persons.keys_device_revoked", "PERSON_KEYS_CASES", "a device that revoked itself is no live key"),
-    (75, "persons.keys_device_revoked_all", "BUILT", "device_revoked_all"),
-    (75, "persons.keys_genesis_revoked", "PERSON_KEYS_CASES", "a person whose genesis key revoked itself has no live key"),
+    # persons.keys_device_revoked_all retired in 0.7.4: a key's own revocation voids no row of its device list (D12), so the
+    # revoke-all world reads as its by-past twin
+    (75, "persons.keys_genesis_revoked", "PERSON_KEYS_CASES", "a person whose genesis key revoked itself in the seat lane keeps its devices (CC 3.3.6.4: nothing is reserved to the "
+     "genesis key)"),
     (76, "persons.keys_agent_key", "BUILT", "agent_key"),
     (77, "persons.occurrence_of_itself", "BUILT", "occurrence_of_itself"),
     (30, "persons.device_speaks_for_person", "COUNT_CASES", "a person's device key speaks for its person: met"),

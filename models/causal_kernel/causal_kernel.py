@@ -32,12 +32,21 @@ def row(id, kind, signer, names=(), **kw):
 
 WELL_FORMED = lambda r: not r.get("malformed", False)
 
+PARENTS_RULE = None     # set by window.py: the rule that says which of a row's `names` are its parents (the crate's Row::is_parent)
+
+
+def parents(r):
+    """The ids that must be held before row r is read, and are in its past: its `names` less the ids that are only there as
+    a reference (the rows a removal holds good in `trusted_through`, the rows a waiting row cites). The crate's
+    `ciris_kernel::parents`."""
+    return r["names"] if PARENTS_RULE is None else PARENTS_RULE(r)
+
 
 # ---- layer 1: kept ---------------------------------------------------------------------------------------
 def kept(offered, wf=WELL_FORMED):
     """The least set closed under the door: a row is kept iff it is well formed alone and every row it
     names is kept. Nothing is refused because of another row."""
-    step = lambda acc: acc | frozenset(r["id"] for r in offered if wf(r) and all(n in acc for n in r["names"]))
+    step = lambda acc: acc | frozenset(r["id"] for r in offered if wf(r) and all(n in acc for n in parents(r)))
     acc = K.fix(step, frozenset(), len(offered) + 1)
     seen, out = set(), []
     for r in offered:
@@ -48,7 +57,8 @@ def kept(offered, wf=WELL_FORMED):
 
 def ancestors(by, rid):
     """The ids of the rows `rid` names, and theirs: kernel_lib.ancestors."""
-    return K.ancestors(by, rid)
+    if PARENTS_RULE is None: return K.ancestors(by, rid)
+    return K.ancestors({i: {"names": parents(r)} for i, r in by.items()}, rid)
 
 
 class State:
@@ -111,7 +121,7 @@ def arrive(order, rule, root=None, wf=WELL_FORMED, wait=True):
         while moved:
             moved = False
             for w in list(waiting):
-                if wf(w) and all(n in ids for n in w["names"]):
+                if wf(w) and all(n in ids for n in parents(w)):
                     waiting.remove(w)
                     ids[w["id"]] = w
                     held.append(w)
@@ -133,7 +143,7 @@ MUT = set()       # named mutations, switched on by a check (check_root.py's wai
 def lacks(held_ids, r):
     """The ids a waiting row still lacks: the ids it names that are not held, ascending and each once (the crate's
     Held::lacks; MUTATION lacks_first_only: only the first of them)."""
-    out = sorted(set(n for n in r["names"] if n not in held_ids))
+    out = sorted(set(n for n in parents(r) if n not in held_ids))
     return out[:1] if "lacks_first_only" in MUT else out
 
 

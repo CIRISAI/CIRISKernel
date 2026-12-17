@@ -38,7 +38,16 @@ BUILT = {"ballot@once", "proposal@others", "holders@count"}
 # Each reference table that differs from its row's (in a clause, or in an outcome over a scenario), with what differs
 # and the side the table supports. The rows of policy pin 85750784 (CIRISConstitution 0e80f21), after the rulings of
 # 2026-11-27 and 2026-11-28 (policy pin 85750784, CIRISConstitution 0e80f21, carries them).
+BOUND_UNTIL_VENDORED = {
+    "bound, remove: false landing, stated falsely: the same landing naming the objections": "refused",
+    "bound, remove: a second landing naming both: after the thief's landing, the owner's second device lands 'refused', naming the landing and the objections": "refused",
+    "bound, remove: the others refuse with no landing: the thief proposes and the owner's two devices object": "refused",
+}
 DIFFERS = {
+    "self_roster_evict": "the target's voice: the vendored row still says `no` (the target's yes and objection are no voice); "
+                         "the ruling of 2026-12-16 makes the target's yes the default (`assent`: its yes counts as one voice, "
+                         "its objection does not and, as a row of the target, only stops the one-day path). Listed until the "
+                         "new policy row is vendored",
     "moderation_fallback": "the table before the ruling of 2026-11-28 (a moderator's `answered`, the members' `fallback`, "
                            "the default `lapsed`); the row's table is moderation_action, a moderator's ballot `for` "
                            "landed and `against` refused at once, two that disagree resolving nothing, the members' "
@@ -345,10 +354,17 @@ def bound_cases():
             out.append(("bound, %s: %s" % (act, case), [bind(r, act, "key") if r["id"] == "p" and r["kind"] == "open" else r
                                                          for r in rows], rows, None))
     ST = WN.ST
+    W_EV = WN.secs("self_roster_evict")
     m = ST.offer("g", "m1", ("m1", "m2", "m3"), "member", "@", "self", cosigners=("m2", "m3"))
     op = WN.opener("p", "m1", "x", "g", ("g",))
     a = lambda i, who: WN.answer(i, who, "p", "approve")
     W = TABLE["default_content"]["window_secs"]
+    # a voice's lone path through the binding (the seat the object counts is `key`); an agent's voice runs neither path (CC 3.1.3.2)
+    for who, ident, want in (("a voice", (), "landed"), ("an agent's voice", ("agent",), "none")):
+        vg = ST.offer("vG", "rk:g0", ("rk:g0",), "key", "@", "self", **(dict(identity=ident) if ident else {}))
+        vp = bind(WN.opener("p", "rk:g0", "x", "vG", ("vG",), target="rk:g0"), "remove", "key")
+        out.append(("bound, %s: a lone removal of its one room key" % who,
+                    [vg, vp, WN.receipt("r", "rk:g0", "p", 0), WN.landing("L", "rk:g0", "p", "r", "landed", W_EV)], None, want))
     out += [
         # default_content's opener: a member (ruled 2026-11-28; pin 85750784)
         ("a room's content change, two of three approve: strictly more than 2/3 needs three",
@@ -591,6 +607,13 @@ def main():
             S = CK.concluded(CK.kept(list(ref)), WN.rule)
             exp = WN.outcome(S, "p", "recount")
             ok = got[1] == exp
+            if name in BOUND_UNTIL_VENDORED:
+                # the stated difference of self_roster_evict (the target only says yes; its objection is no answer but stays in
+                # the base): the by-name table reads what the ruling gives, the vendored row still says `no`. No landing stands
+                # in either reading.
+                stands = bool(WN.ST.landed_evictions(S, S.Cs)) or exp == "landed"
+                ok = got[1] == BOUND_UNTIL_VENDORED[name] and exp in ("open", "contested") and not stands
+                exp = "%s by name, %s while the row says no" % (exp, BOUND_UNTIL_VENDORED[name])
         else:
             exp, ok = want, got[1] == want
         nb += 1

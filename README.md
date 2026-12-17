@@ -226,7 +226,7 @@ pure functions with no dependencies, against the Python models' own cases; they 
 for the host, `no_std` and wasm targets; the second runs its conformance runs; the third plants 1272 breaks,
 one at a time, in a copy of the crate, and each must be caught. Each plant is a release rebuild and the full test
 suite, so the plants step takes many hours on one machine. `PLANTS_SHARD=k/n` runs every n-th plant from the k-th,
-so n runs with k = 1 to n run every plant once. The last step model-checks the nine TLA+ specs of
+so n runs with k = 1 to n run every plant once. The last step model-checks the ten TLA+ specs of
 [`models/tla/`](models/tla) with TLC, each with a planted break it must catch, and needs Java.
 
 ## Lineage

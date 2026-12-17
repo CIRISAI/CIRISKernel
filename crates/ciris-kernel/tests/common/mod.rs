@@ -336,6 +336,8 @@ pub struct TRow {
     pub further: Vec<String>,
     /// An end's `trusted_through` (`tt`): the rows it holds good (M10.5).
     pub trusted: Vec<String>,
+    /// The ids the row names as an ordinary parent beside citing or trusting them (`parents`).
+    pub parents: Vec<String>,
     pub leaves: Option<Vec<String>>,
     pub under: Option<String>,
     pub window: Option<String>,
@@ -463,7 +465,7 @@ impl TRow {
             answers: opt(&m, "answers").or_else(|| {
                 let vote = matches!(m.get("kind"), Some(J::Str(k)) if k == "answer")
                     && m.contains_key("obj")
-                    && matches!(m.get("says"), Some(J::Str(w)) if w == "assent" || w == "raised");
+                    && matches!(m.get("says"), Some(J::Str(w)) if matches!(w.as_str(), "assent" | "raised" | "withdraw"));
                 if vote {
                     opt(&m, "of")
                 } else {
@@ -476,6 +478,7 @@ impl TRow {
             prev: opt(&m, "prev"),
             further: strs(&m, "further"),
             trusted: strs(&m, "tt"),
+            parents: strs(&m, "parents"),
             leaves: m.get("leaves").filter(|x| matches!(x, J::Arr(_))).map(|x| x.strs()),
             under: opt(&m, "under"),
             window: opt(&m, "window"),
@@ -519,6 +522,9 @@ impl Row for TRow {
     fn signer(&self) -> &String {
         &self.signer
     }
+    fn is_parent(&self, id: &String) -> bool {
+        ciris_kernel::window::is_parent_of(self, id)
+    }
 }
 
 impl SeatRow for TRow {
@@ -545,11 +551,11 @@ impl SeatRow for TRow {
             "ack" => SeatKind::Ack,
             "election_open" => SeatKind::ElectionOpen,
             "proposal" => SeatKind::Proposal,
-            // a self roster's vote on a proposal (objection:assent / objection:raised, CC 3.3.6.4): the model's
+            // a self roster's vote on a proposal (objection:assent / objection:raised, CC 3.3.6.4), or its proposer's `withdraw`: the model's
             // `answer` over a roster, `obj` the roster's identity key; a window's answer (no `obj`) stays Other
             "answer"
                 if self.m.contains_key("obj")
-                    && self.says.as_deref().is_some_and(|s| s == "assent" || s == "raised") =>
+                    && self.says.as_deref().is_some_and(|s| matches!(s, "assent" | "raised" | "withdraw")) =>
             {
                 SeatKind::Answer
             }
@@ -614,6 +620,12 @@ impl SeatRow for TRow {
     // the key a `revoke` row revokes, whoever signed it (the same as `KeyEndRow::revocation`'s first element)
     fn key_revocation(&self) -> Option<&String> {
         KeyEndRow::revocation(self).map(|(k, _)| k)
+    }
+    fn revocation_spares(&self, act: &Self, act_in_past: bool) -> bool {
+        match KeyEndRow::revocation(self).and_then(|(_, ra)| ra) {
+            None => false,
+            Some(ra) => act.fi("at").map_or(act_in_past, |t| t < ra),
+        }
     }
     fn lifts(&self) -> bool {
         self.f("lifts").is_some_and(|x| x.b())
@@ -759,14 +771,16 @@ impl SeatRow for TRow {
         }
     }
     fn evicts(&self) -> Option<&String> {
-        if self.kind == "open" && self.window.as_deref() == Some("self_roster_evict") {
-            self.target.as_ref()
-        } else {
-            None
+        match (self.kind.as_str(), self.window.as_deref()) {
+            ("open", Some("self_roster_evict")) => self.target.as_ref(),
+            // the one presentation: an eviction `Unseat` that also opens its window
+            ("unseat", Some("self_roster_evict")) if self.to.len() == 1 => self.to.first(),
+            _ => None,
         }
     }
     fn adds(&self) -> Option<&[String]> {
-        (self.kind == "open" && self.window.as_deref() == Some("self_roster_add")).then_some(self.to.as_slice())
+        (matches!(self.kind.as_str(), "open" | "offer") && self.window.as_deref() == Some("self_roster_add"))
+            .then_some(self.to.as_slice())
     }
 }
 
@@ -834,10 +848,10 @@ impl WindowRow for TRow {
         self.window.as_ref()
     }
     fn target_key(&self) -> Option<&String> {
-        if self.kind == "open" {
-            self.target.as_ref()
-        } else {
-            None
+        match self.kind.as_str() {
+            "open" => self.target.as_ref(),
+            "unseat" if self.window.as_deref() == Some("self_roster_evict") && self.to.len() == 1 => self.to.first(),
+            _ => None,
         }
     }
     fn proposes(&self) -> Option<(ciris_kernel::seat::Act, ciris_kernel::seat::ScopeClass)> {
@@ -849,6 +863,25 @@ impl WindowRow for TRow {
     }
     fn at(&self) -> Option<i64> {
         self.fi("at")
+    }
+    fn named_as_parent(&self) -> &[String] {
+        &self.parents
+    }
+    fn self_revocation(&self) -> Option<(&String, Option<i64>)> {
+        ciris_kernel::key_end::KeyEndRow::revocation(self)
+    }
+    fn cited(&self) -> Option<&[String]> {
+        if self.kind == "receipt" && !self.cites.is_empty() {
+            Some(&self.cites)
+        } else {
+            None
+        }
+    }
+    // the window's real length, which a landing row of the fixtures states (`window_secs`): the model's `window.elapsed`.
+    // A landing that states none (or a receipt with no instant) leaves it to the crate's own reading
+    fn spans_window(&self, receipt: &Self) -> Option<bool> {
+        let (secs, a, b) = (self.fi("window_secs")?, self.fi("at")?, receipt.fi("at")?);
+        Some(a >= b && a - b >= secs)
     }
 }
 
@@ -925,6 +958,15 @@ pub struct DictCut;
 impl CutSpec<TRow> for DictCut {
     type Slot = J;
     type Say = J;
+    fn landing_stands(
+        &self,
+        c: &ciris_kernel::layers::Concluded<'_, TRow>,
+        law: &ciris_kernel::seat::SeatLaw,
+        l: usize,
+        cut_counts: &dyn Fn(usize) -> bool,
+    ) -> bool {
+        ciris_kernel::window::self_roster_stands(c, law, self, l, cut_counts)
+    }
     fn key_slot(&self, k: &String) -> J {
         J::Arr(vec![J::Str("key".into()), J::Str(k.clone())])
     }
@@ -971,6 +1013,48 @@ impl CutSpec<TRow> for DictCut {
     }
     fn is_voice_for(&self, cosign: &TRow, cut: &TRow) -> bool {
         cosign.kind == "cosign" && cosign.f("of") == cut.f("content")
+    }
+}
+
+/// [`DictCut`] with the policy cell `counted.target_voice` of `self_roster_evict` stated: `true` reads `assent`, `false`
+/// reads `no` (today's reading, exactly as [`DictCut`]).
+pub struct CellCut(pub bool);
+
+impl CutSpec<TRow> for CellCut {
+    type Slot = J;
+    type Say = J;
+    fn landing_stands(
+        &self,
+        c: &ciris_kernel::layers::Concluded<'_, TRow>,
+        law: &ciris_kernel::seat::SeatLaw,
+        l: usize,
+        cut_counts: &dyn Fn(usize) -> bool,
+    ) -> bool {
+        ciris_kernel::window::self_roster_stands(c, law, self, l, cut_counts)
+    }
+    fn target_assents(&self, policy: &str) -> bool {
+        self.0 && policy == "self_roster_evict"
+    }
+    fn key_slot(&self, k: &String) -> J {
+        DictCut.key_slot(k)
+    }
+    fn on_slots(&self, r: &TRow) -> BTreeSet<J> {
+        DictCut.on_slots(r)
+    }
+    fn cuts_of(&self, r: &TRow) -> BTreeSet<J> {
+        DictCut.cuts_of(r)
+    }
+    fn says(&self, r: &TRow) -> J {
+        DictCut.says(r)
+    }
+    fn need(&self, r: &TRow) -> usize {
+        DictCut.need(r)
+    }
+    fn rejects(&self, r: &TRow) -> Vec<String> {
+        DictCut.rejects(r)
+    }
+    fn is_voice_for(&self, cosign: &TRow, cut: &TRow) -> bool {
+        DictCut.is_voice_for(cosign, cut)
     }
 }
 
