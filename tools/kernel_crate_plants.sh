@@ -2213,6 +2213,7 @@ plant "R3a: a removal that does not name an acceptance takes the seat (by the ke
 plant "R3a: an acceptance that has the removal in its past seats" src/seat.rs '    key_evictions_of(c, law, spec, k).iter().any(|e| c.g.in_past(e.0, at) && !reseated_before(c, law, spec, e, at, k))' '    let _ = (law, spec, at, k, &c.g);
     false'
 plant "R3a: a removal that does not name an acceptance takes the seat (by the link)" src/seat.rs '    let taken = room_acceptance(c, law, at);' '    let taken = false;'
+plant "node claims: a removal that names a binding as trusted takes it all the same" src/seat.rs '.any(|e| !end_reaches(c, e, oi));' '.any(|e| !c.g.in_past(oi, e));'
 if [ "$n" -eq 1 ]; then
   echo "ciris-kernel plants: $caught of $total caught"
 else

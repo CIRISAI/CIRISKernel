@@ -149,6 +149,8 @@ PERSONS = [
      R3 + [bind("p1b", ("a1b", "a1c"))], owner, True, None),
     ("N4.10 the removal has the binding in its past: it stands",
      [S1, P1B, P1C, bind("p1b", ("a1b", "a1c")), removal_after("nb")], owner, True, "p1"),
+    ("N4.11 the removal names the binding as trusted, beside it: it stands",
+     R3[:-1] + [bind("p1b", ("a1b", "a1c")), dict(EV1B, tt=("nb",))], owner, True, "p1"),
 ]
 
 # the room: a voice V named by its first room key w1, room keys w2 and w3 added, a node nd bound by a key of the voice
@@ -280,7 +282,7 @@ def problems():
     return ["%s: got %s, want %s" % (n, sorted(map(str, g)), sorted(map(str, w))) for n, g, w in run() if g != w]
 
 
-PLANTS = ["act_link_in_past_only", "act_end_unreached_unread", "binding_link_in_past_only", "owner_revoked_link_in_past_only",
+PLANTS = ["binding_end_past_only", "act_link_in_past_only", "act_end_unreached_unread", "binding_link_in_past_only", "owner_revoked_link_in_past_only",
           "binding_withdraw_ungated_in_rule", "links_unread", "act_link_unwired", "owner_voice_first_key_only", "person_live_first_key_only"]
 
 
