@@ -5106,7 +5106,8 @@ def reseated_before(S, e, rid, k):
     """A later occurrence seats key k again for row rid after the eviction e (CC 2.6.1.7: "A later occurrence of the identity
     that binds the key, in the row's own past, seats it for that row"): a concluded row seating k over e's roster in its scope
     (a counted offer that stands, or a lone addition that landed, at its landing), in rid's own past, with e in its own past.
-    Each eviction is judged alone: one that comes after the occurrence still ends the key. MUTATION reseat_unread."""
+    Each eviction is judged alone: one that comes after the occurrence still ends the key. A seating that is concurrent with the
+    eviction, or before it, does not seat the key again (CC 3.3.6.4). MUTATION reseat_unread."""
     if "reseat_unread" in MUT: return False
     obj, sc = e.get("obj"), e.get("scope")
     # D9: the list's first key is never added back (a new key for the device). A belt: its re-addition never stands (Seats' first_back),
@@ -5116,7 +5117,25 @@ def reseated_before(S, e, rid, k):
     seat_rows = [q["id"] for q in S.Cs if q["kind"] == "offer" and q.get("obj") == obj and q.get("scope") == sc
                  and k in q.get("to", ()) and not (self_roster_change(q) and q["id"] in S.C and not stands(S, q["id"]))]
     seat_rows += [L["id"] for L, k2, sc2, obj2 in landed_adds(S, S.Cs) if k2 == k and sc2 == sc and obj2 == obj]
-    return any(q in mine and e["id"] in S.anc[q] for q in seat_rows)
+    # MUTATION later_eviction_reseated: a seating before the eviction seats the key again too
+    def after(q):
+        return e["id"] in S.anc[q] or ("later_eviction_reseated" in MUT and q in S.anc[e["id"]])
+    return any(q in mine and after(q) for q in seat_rows)
+
+
+def key_evicted_at(S, rid, k, evs=None):
+    """The key k is ended for the row rid it signed (CC 3.3.6.4 "A device added back": "Where it keeps its key, each row it signs
+    after MUST have its new occurrence in its past, by naming under `voice` a head of the roster that seats it again"): some
+    landed eviction of k that the reader holds (key_evictions) is not behind a STANDING RETURN in rid's own past (reseated_before:
+    a seating that stands, in rid's past, with that eviction in its own past). A return beside the eviction, or one that
+    comes before a later eviction, re-seats nothing for that eviction. A row of k whose past names no return after every
+    eviction speaks for nobody; the eviction still ends every leaf and vouch from before the return (M10.5). `evs`: the
+    evictions to read (default every one held); a reader of a Commit's past passes those held in it. The one reading for a
+    vouch's leaf, a KeyPackage's service and a Welcome's device; `key_evictions` stays the whole-key answer (rule 4 of
+    person_of reads it with reseated_before). MUTATION evicted_whole_key: any held eviction ends the key whatever follows."""
+    evs = key_evictions(S, k) if evs is None else evs
+    if "evicted_whole_key" in MUT: return bool(evs)
+    return any(not reseated_before(S, e, rid, k) for e in evs)
 
 
 def lists_hold_two(P, past, rid, k):

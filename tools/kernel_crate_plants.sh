@@ -2252,8 +2252,8 @@ plant "removal audience: a node a second device bound is not owed" src/seat.rs '
 plant "mls: a cited withdrawal must state the Commit's suite" src/mls.rs 'g.row(x).is_key_package() && !kp_suite_is(g.row(x), r)' '!kp_suite_is(g.row(x), r)'
 plant "mls: no Commit stands on an admission" src/mls.rs 'stating.or_else(|| self.version_below(&hs))' 'stating'
 plant "mls: a version that states no mls is passed" src/mls.rs '[one] if membership =>' '[one] if membership || true =>'
-plant "mls: a removed device's KeyPackage is served" src/mls.rs '    if seat::key_evicted(c, law, spec, pr.signer()) || key_end::revoked_at(c, pr.signer(), None) {' '    if key_end::revoked_at(c, pr.signer(), None) {'
-plant "mls: a revoked device's KeyPackage is served" src/mls.rs '    if seat::key_evicted(c, law, spec, pr.signer()) || key_end::revoked_at(c, pr.signer(), None) {' '    if seat::key_evicted(c, law, spec, pr.signer()) {'
+plant "mls: a removed device's KeyPackage is served" src/mls.rs '    if seat::key_evicted_at(c, law, spec, pr.id(), pr.signer()) || key_end::revoked_at(c, pr.signer(), None) {' '    if key_end::revoked_at(c, pr.signer(), None) {'
+plant "mls: a revoked device's KeyPackage is served" src/mls.rs '    if seat::key_evicted_at(c, law, spec, pr.id(), pr.signer()) || key_end::revoked_at(c, pr.signer(), None) {' '    if seat::key_evicted(c, law, spec, pr.signer()) {'
 plant "withdraws: a leaf vouch is withdrawn by any key of its person" src/withdraws.rs '    if target.family() == Some(LEAF_VOUCH) {' '    if false {'
 plant "next names: what is void for the writer is named" src/seat.rs '    if own.is_some() {
         let mine' '    if false {
@@ -2308,6 +2308,16 @@ plant "an infrastructure founding stands though a listed person did not sign it 
 plant "an infrastructure founding seats a listed node only where the node signed it (CC 3.1.3.2 A node at founding)" src/seat.rs '                && !signed_by(o, k) // a node never signs the founding' '                && false'
 plant "a node that signed an infrastructure founding is seated as a founder (CC 3.2 Infrastructure does not vote)" src/seat.rs '            if infra_founding(o) && node_typed(k) && !scopes.is_empty() {' '            if false {'
 plant "a key own roster of keys is read as a room: a node or an agent own founding concludes nothing (CC 3.3.6.4)" src/seat.rs '    if kind.is_none() || is_self_kind(kind) {' '    if false {'
+# CC 3.3.6.4 "A device added back": a key's rows stand only where every eviction is behind a standing return in the row's own past
+# caught by: tests/mls_commit.rs (R4.a, R5.a: a KeyPackage naming the return is served, counts), tests/mls.rs
+plant "added back: a KeyPackage is not served once any eviction of its key is held" src/mls.rs '    if seat::key_evicted_at(c, law, spec, pr.id(), pr.signer()) || key_end::revoked_at(c, pr.signer(), None) {' '    if seat::key_evicted(c, law, spec, pr.signer()) || key_end::revoked_at(c, pr.signer(), None) {'
+plant "added back: a Commit's vouch is no leaf once any eviction of its device is held" src/mls.rs '                || seat::key_evicted_for(c, vc, law, spec, r.id(), d)
+            {' '                || seat::key_evicted(c, law, spec, d)
+            {'
+plant "added back: a vouch is no leaf at a head once any eviction of its device is held" src/mls.rs '        if !vouch_link && seat::key_evicted_for(c, vc, law, spec, r.id(), d) {' '        if !vouch_link && seat::key_evicted(c, law, spec, d) {'
+plant "added back: a Welcome's KeyPackage is read without the return in its own past" src/mls.rs 'seat::key_evicted_for(&sub, c, law, spec, kp.id(), d)' 'seat::key_evicted(&sub, law, spec, d)'
+plant "added back: an eviction ends a key's row whatever return follows" src/seat.rs '        Some(ej) => !reseated_before(rows, law, spec, &(ej, e.1.clone(), e.2.clone()), ai, k),' '        Some(_) => true,'
+plant "added back: a seating before the eviction seats the key again" src/seat.rs '    counted.chain(lone).any(|q| (q == at || g.in_past(q, at)) && g.in_past(*ei, q))' '    counted.chain(lone).any(|q| (q == at || g.in_past(q, at)) && (g.in_past(*ei, q) || g.in_past(q, *ei)))'
 if [ "$n" -eq 1 ]; then
   echo "ciris-kernel plants: $caught of $total caught"
 else

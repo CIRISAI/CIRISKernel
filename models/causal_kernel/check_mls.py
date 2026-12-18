@@ -73,6 +73,13 @@ REMOVE = ST.unseat("x", "a", "p1", "member", "f", "group", ("addp",), head=("add
 # d3's revocation names the rows it holds good, `trusted_through` (M10.6): the vouch v3, which the revocation does not have in its past
 RV3 = dict(KE.revoke("rv3", "d3", 3, names=("a3",)), tt=("v3",))
 
+EV3 = ST.unseat("ev3", "p1", "d3", "self", "S", "group", ("a3",), head=("a3",), policy="self_roster_evict", counted="self",
+                cosigners=("d1", "d2"))
+RET3 = add("ret3", "S", "d3", ("p1", "d1"), ("ev3",))
+EV3B = ST.unseat("ev3b", "p1", "d3", "self", "S", "group", ("ret3",), head=("ret3",), policy="self_roster_evict", counted="self",
+                 cosigners=("d1", "d2"))
+A4 = add("a4", "S", "d4", ("p1", "d1"), ("ev3",))
+
 # (name, rows, row, room, want): want a sorted list of device keys, or ["wait", id]
 MEMBERS = [
     ("a person with three vouched devices has three leaves", BASE + ALL3 + [N3], "n", "f", ["d1", "d2", "d3"]),
@@ -118,6 +125,20 @@ MEMBERS = [
     ("a head the member is not yet seated at has none of its devices", BASE + ALL3 + [head("n", BN + ("v1", "v2", "v3"),
                                                                                            ("f",))], "n", "f", []),
     ("a vouch not in the head's past is not read", BASE + ALL3 + [head("n", BN, ("addp",))], "n", "f", []),
+    # CC 3.3.6.4 (a device added back): d3 evicted (ev3), added back (ret3); a vouch stands only with the return in its own past
+    ("a device added back: a vouch naming the return is a leaf",
+     BASE + [EV3, RET3, M.vouch("vr", "d3", "p1", "f", 0, 10, ("ret3",)), head("n", BN + ("ev3", "ret3", "vr"), ("addp",))],
+     "n", "f", ["d3"]),
+    ("a device added back: a vouch of the same key without the return in its past is no leaf",
+     BASE + [EV3, RET3, M.vouch("vr", "d3", "p1", "f", 0, 10, ("a3",)), head("n", BN + ("ev3", "ret3", "vr"), ("addp",))],
+     "n", "f", []),
+    ("a device added back: the vouch from before the eviction stays ended",
+     BASE + [V3, EV3, RET3, head("n", BN + ("v3", "ev3", "ret3"), ("addp",))], "n", "f", []),
+    ("a device added back with a NEW key: its vouch needs no return",
+     BASE + [EV3, A4, M.vouch("v4", "d4", "p1", "f", 0, 10, ("a4",)), head("n", BN + ("ev3", "a4", "v4"), ("addp",))], "n", "f", ["d4"]),
+    ("a device evicted again after the return: a vouch naming only the first return is no leaf",
+     BASE + [EV3, RET3, EV3B, M.vouch("vr", "d3", "p1", "f", 0, 10, ("ret3",)), head("n", BN + ("ev3", "ret3", "ev3b", "vr"), ("addp",))],
+     "n", "f", []),
     ("a head naming a head not held waits on it", BASE + ALL3 + [head("n", BN + ("v1",), ("zz",))], "n", "f", ["wait", "zz"]),
     ("a head row not held waits on it", BASE + ALL3, "nx", "f", ["wait", "nx"]),
     ("a head stating no instant reads no term: no leaf", BASE + ALL3 + [CK.row("n", "note", "a", BN + ("v1", "v2", "v3"),
@@ -217,7 +238,7 @@ def problems():
 
 
 PLANTS = ["node_leaf", "vouch_unread", "revocation_unread", "withdraw_unread", "supersede_unread", "term_unread",
-          "seat_unread", "not_by_member_unread", "delta_drops_removal"]
+          "seat_unread", "not_by_member_unread", "delta_drops_removal", "evicted_by_whole_key"]
 
 
 def main():

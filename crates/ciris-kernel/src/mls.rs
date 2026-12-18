@@ -284,10 +284,16 @@ where
             // add is never in the Commit's past), through the authored-row reading (M10.5: an end of the device's voice
             // held in `vc` that does not reach the vouch ends the link); an eviction of the device in the Commit's own
             // past still removes the leaf. The vouch's past is read in `vc`, the whole held set.
-            if seat::author_person_at(vc, v, law, spec, d).as_ref() != Some(m) || seat::key_evicted(c, law, spec, d) {
+            if seat::author_person_at(vc, v, law, spec, d).as_ref() != Some(m)
+                || seat::key_evicted_for(c, vc, law, spec, r.id(), d)
+            {
                 continue;
             }
         } else if !keys.entry(m.clone()).or_insert_with(|| seat::person_keys(c, law, spec, m)).contains(d) {
+            continue;
+        }
+        // CC 3.3.6.4: at a head, an eviction of the device ends the vouch unless a standing return is in the vouch's own past
+        if !vouch_link && seat::key_evicted_for(c, vc, law, spec, r.id(), d) {
             continue;
         }
         // M11'': a Commit reads an END of a vouch (its withdrawal, a later vouch of the device that replaces it) only where
@@ -904,7 +910,7 @@ where
         return false;
     }
     // a device that is off its person's list, or whose key is revoked, is added to no group
-    if seat::key_evicted(c, law, spec, pr.signer()) || key_end::revoked_at(c, pr.signer(), None) {
+    if seat::key_evicted_at(c, law, spec, pr.id(), pr.signer()) || key_end::revoked_at(c, pr.signer(), None) {
         return false;
     }
     if !pr.key_package_last_resort() {
@@ -1013,7 +1019,7 @@ where
         // M10: the member-to-device link is read in the KeyPackage's own past (the device's self-roster add is never in
         // the Commit's past); an eviction or a revocation of the device in the Commit's own past ends it
         if seat::author_person_at(c, x, law, spec, d).as_ref() != Some(member)
-            || seat::key_evicted(&sub, law, spec, d)
+            || seat::key_evicted_for(&sub, c, law, spec, kp.id(), d)
             || key_end::revoked_at(&sub, d, t)
         {
             continue;
