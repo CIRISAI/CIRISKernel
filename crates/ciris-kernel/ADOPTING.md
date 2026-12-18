@@ -1156,7 +1156,8 @@ only: the crate reads the edges, the charter and the issuer's standing from them
 - **Named residual (one batch at one head).** Duty conferrals by the same deciding voices at the same heads are one
   batch, and none is re-counted against another: a majority at a head could seat them all in one row there. A late row
   of that batch at the old head concludes nothing for a reader whose line has passed that head. It is void as a
-  self-fork for a reader that holds a later row by the same signers. The residual is only a fresh reader that holds
+  self-fork for a reader that holds a later row by the same signers: any row they signed that names a newer head, a
+  withdrawal that ends no seat included (0.7.13). The residual is only a fresh reader that holds
   no later row by them. That reader reads the late row as part of the batch, which is the stated cost of the head
   rule. The same voices at a later head, or other voices, are re-counted.
   The same batch holds for counted changes of one body's roster itself (CC ruling 2026-12-01, CC 2.7.7 and 2.7.8): its

@@ -77,6 +77,7 @@ Planted breaks, each of which must change a case's answer:
     stale_line_ahead         (seat.py) a change built on a row from behind the act counts as ahead of it (r99 k3)
     reader_void_unread       the lane's cut keeps a row the seat model over the reader's held rows voids (B10, B11)
     ahead_changes_only       (seat.py) only the signers' later counted changes put their old-head row behind (B10, B11)
+    seating_withdrawal_not_ahead (seat.py) a withdrawal of a seating in a self roster is no later row of its signer (B13)
     counted_recount_unread   (a) a counted seat conferral from an old past not re-counted against held growth (r95)
     still_holds_end_past     (d) whether the key still holds a standing is read over the end's past, not the judged rows
     growth_held_unread       (a), (b) an authority act concurrent with growth of its body the reader holds is not
@@ -755,6 +756,13 @@ CASES += [
      "l", None, NA),
     ("B12 control: with no later row by A or B, syb and dde are one batch (the residual) and glo's licence stands",
      [_R10L, _RDDE, _RSYB, _GL0, GLA, A("e", "RD", "g"), _X], "RD", "l", None, OK),
+    ("B13 at the licence (ruled 2026-12-18): and A's withdrawal of a device's seating on its own list, a row that ends "
+     "no seat (CC 3.3.6.4) and names dde, the same as B11: it is still a row A signed naming a head newer than g",
+     [_R10L, _RDDE, ST.found("la", "A", ("A",), scope="self"), ST.offer("oa2", "A", ("A2",), "self", "la", "self", ("la",)),
+      ST.withdraw("wa", "A", "oa2", names=("dde",)), _RSYB, _GL0, GLA, A("e", "RD", "g"), _X], "RD", "l", None, NA),
+    ("B13 control: the same withdrawal naming nothing of the room is no row on it, and glo's licence stands",
+     [_R10L, _RDDE, ST.found("la", "A", ("A",), scope="self"), ST.offer("oa2", "A", ("A2",), "self", "la", "self", ("la",)),
+      ST.withdraw("wa", "A", "oa2"), _RSYB, _GL0, GLA, A("e", "RD", "g"), _X], "RD", "l", None, OK),
 ]
 SEATED_R99 = [
     ("r99 k4 the signers' later row is a LICENSE conferral (c4, A, B and C at dde): their row at g is behind it all the "
@@ -883,7 +891,7 @@ PLANTS = ("edge_any_signer", "roster_unread", "duty_unread", "lock_unread", "quo
           "edge_term_unread", "amendment_as_cut",
           "instant_over_reader", "scope_unread", "termless_edge_walked",
           "growth_held_unread", "lone_batch_unread", "lone_batch_duty_only", "end_scope_keyed", "still_holds_end_past",
-          "one_end_at_a_time", "growth_ends_read", "counted_recount_unread", "behind_grows", "growth_ends_unread", "ahead_unread", "stale_line_ahead", "reader_void_unread", "ahead_changes_only",
+          "one_end_at_a_time", "growth_ends_read", "counted_recount_unread", "behind_grows", "growth_ends_unread", "ahead_unread", "stale_line_ahead", "seating_withdrawal_not_ahead", "reader_void_unread", "ahead_changes_only",
           "end_cuts_counted_row", "own_licence_uncountersigned")
 
 
