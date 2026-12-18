@@ -1632,6 +1632,28 @@ def revoker_answer(rows, rid, k):
     return ST.author_revoker_at(CK.concluded(CK.kept(list(ELW.opened(rows))), RULE), rid, k)
 
 
+# a key on two persons' lists (CC 4.4.3.30, ruled 2026-12-17): for an authored act the lists are read from the rows held; a list
+# whose removal of the key is in the act's own past does not hold it; one beside the act, or after it, frees nothing
+def _two_lists():
+    S1, SQ = found("S1", "p1"), found("SQ", "q")
+    AB, QB = add("a1b", "S1", "d", ("p1",), ("S1",)), add("qb", "SQ", "d", ("q",), ("SQ",))
+    XQ = evict("xq", "SQ", "d", ("q", "d"), ("qb",))
+    FB = found("SB", "d")
+    n = lambda *names: authored("w", "d", names)
+    return [
+        ("two lists hold the device, its act names only the first: nobody's", [S1, SQ, AB, QB, n("a1b")], "w", "d", None),
+        ("two lists hold the device, its act names both: nobody's", [S1, SQ, AB, QB, n("a1b", "qb")], "w", "d", None),
+        ("the second list removed it, the act has the removal in its past: the first person's", [S1, SQ, AB, QB, XQ, n("a1b", "xq")], "w", "d", "p1"),
+        ("the second list removed it beside the act: nobody's", [S1, SQ, AB, QB, XQ, n("a1b")], "w", "d", None),
+        ("the second list removed it after the act (the removal has the act in its past): nobody's",
+         [S1, SQ, AB, QB, n("a1b"), nm(XQ, "w")], "w", "d", None),
+        ("the device founds a list of its own with its seat in the founding's past: it founds nothing, the act is its person's",
+         [S1, AB, dict(FB, names=("a1b",)), n("a1b")], "w", "d", "p1"),
+        ("the device founds a list of its own beside its seat: two lists, nobody's", [S1, AB, FB, n("a1b")], "w", "d", None),
+        ("the device founded a list of its own before it was added: nobody's", [S1, FB, dict(AB, names=("S1", "SB")), n("a1b")], "w", "d", None),
+    ]
+
+
 def author_answer(rows, rid, k):
     return ST.author_person_at(CK.concluded(CK.kept(list(ELW.opened(rows))), RULE), rid, k)
 
@@ -2534,7 +2556,7 @@ PLANTS = ("person_evict_unread", "person_first", "person_any_kind", "person_end_
           "rebinding_unread", "landed_eviction_unread", "landed_add_unread", "landing_recount_unread", "landing_tt_read", "end_reach_at_landing", "answer_words_unread", "empty_head_concludes", "landing_head_stale_unread", "open_window_void_all", "gone_unstanding_unread", "voice_scope_self", "reseat_unread", "day_always_passed",
           "self_founding_family", "rival_line_unread", "line_order_unread",
           "claimed_cosigner_counted", "seat_voice_counted", "line_key_end_unread", "agent_by_seat_only", "person_key_lane_unread",
-          "end_in_past_only", "softened_revocation_grants", "trusted_through_ignored", "counts_take_author_end",
+          "end_in_past_only", "two_lists_by_past", "other_list_end_read", "softened_revocation_grants", "trusted_through_ignored", "counts_take_author_end",
           "registered_by_past", "voice_founder_unread", "voice_key_reseats", "agent_voice_adds", "agent_voice_counted", "agent_founds_alone", "room_key_no_person",
           "roster_seat_ended", "founding_withdrawal_ends", "room_key_stays", "genesis_revoked_ends_person", "empty_list_removal_stands", "landed_addition_bars", "landed_removal_bars", "undone_head_voids", "undone_head_own_past", "answer_identity_key_unread", "duty_holders_read_now", "built_by_past", "list_beside_bars", "removal_on_landing_silences", "first_key_readded", "fold_seated_base_self", "fold_answers_unread") + SV_PLANTS + ANSWER_PLANTS + RCV_PLANTS + LIVE_OWNER_PLANTS
 KE_PLANTS = ("person_key_lane_unread",)
@@ -2572,6 +2594,8 @@ LANDED_CASES += [
 
 WINDOW_CASES += _moderator_lays_down()
 
+
+AUTHOR_CASES += _two_lists()
 
 # D9 for the rows a removed first key signs: an addition of it after its removal re-seats it for nothing it signs
 _L9 = [found("S", "A"), add("b", "S", "B", ("A",), ("S",)), add("c", "S", "C", ("A", "B"), ("b",)), evict("x", "S", "A", ("B", "C"), ("c",))]

@@ -7251,10 +7251,23 @@ fn act_signs_held<R: SeatRow, S: CutSpec<R>>(
         r.seat_kind() == SeatKind::Offer && r.scope().is_some_and(|s| s.as_ref() == AGENT) && r.to().contains(k)
     };
     let cs = c.cs();
-    if !cs.iter().any(beside) || of_list(g.row(at)) || cs.iter().any(agent) {
+    // or an addition of `k` in the act's past that gives it no person there: it may have landed by an answer the act's past
+    // does not hold (the list is read from the rows held)
+    let bare = near.len() == 1;
+    let added = |&q: &usize| {
+        q != at && g.row(q).seat_kind() == SeatKind::Offer && g.row(q).to().contains(k) && of_list(g.row(q))
+    };
+    if of_list(g.row(at)) || cs.iter().any(agent) {
         return near;
     }
     if registered_agents(law, cs.iter().map(|&q| g.row(q))).contains(k) {
+        return near;
+    }
+    // a key that two persons' lists hold for the act signs as nobody ([`lists_hold_two`])
+    if lists_hold_two(c, law, spec, at, k, &|_| false) {
+        return BTreeSet::new();
+    }
+    if !(cs.iter().any(beside) || (bare && cs.iter().any(added))) {
         return near;
     }
     // the rows of the lists, less an end that has the act in its past (it reaches the act, so the act stands), and for an
@@ -7270,7 +7283,9 @@ fn act_signs_held<R: SeatRow, S: CutSpec<R>>(
         .iter()
         .copied()
         .filter(|&q| {
-            let spared = g.in_past(at, q) || (taken && !g.in_past(q, at));
+            // (an end that REACHES the act is spared: its request has the act in its past, or names it as trusted, the one
+            // reach reading, [`end_reaches`])
+            let spared = end_reaches(c, q, at) || (taken && !g.in_past(q, at));
             of_list(g.row(q)) && !(is_end(g.row(q)) && spared)
         })
         .map(|q| g.row(q))
@@ -7308,29 +7323,102 @@ fn author_party_at<R: SeatRow + crate::key_end::KeyEndRow, S: CutSpec<R>>(
         return None;
     }
     let rows: Vec<&R> = c.cs().iter().copied().filter(|&q| q == at || c.g.in_past(q, at)).map(|q| c.g.row(q)).collect();
-    let v = Persons::over(&rows, law, spec, None, kv_of::<R, _>(spec)).voice(k)?;
-    if !revoking && author_unreached(c, law, spec, at, k) {
-        None
-    } else {
-        Some(v)
+    let pp = Persons::over(&rows, law, spec, None, kv_of::<R, _>(spec));
+    let v = pp.voice(k)?;
+    if revoking {
+        return Some(v);
     }
+    // a key that two persons' lists hold for the act is nobody's (CC 4.4.3.30), read from the rows held
+    if lists_hold_two(c, law, spec, at, k, &|_| false) {
+        return None;
+    }
+    // the removal of `k` from ANOTHER person's list is the two-lists rule's to read, not an end of this voice
+    let own: BTreeSet<R::Key> = pp.far.as_ref().unwrap_or(&pp.near).named(k).into_iter().collect();
+    let unreached = revocation_unreached(c, at, k)
+        || key_evictions_of(c, law, spec, k).iter().any(|e| {
+            let theirs = own.is_empty()
+                || matches!(&e.1, Obj::Row(g) if c.g.idx(g).is_some_and(|gi| own.contains(c.g.row(gi).signer())));
+            theirs && !end_reaches(c, e.0, at) && !reseated_before(c, law, spec, e, at, k)
+        });
+    (!unreached).then_some(v)
+}
+
+/// An AUTHORED act and a key on two persons' lists (CC 4.4.3.30, ruled 2026-12-17: "a roster key speaks for no party where two
+/// selves' rosters hold it"): whether two persons' lists hold `k` for the act on row `at`, read from every row HELD (less
+/// `skip`). A list holds `k` where `k` has a standing seat on it over the rows held; a list whose removal of `k` is in the
+/// act's OWN past does not hold it for that act. A removal beside the act, or after it, frees nothing: otherwise a removal
+/// arriving later would give a voice to a row that had none. A vote is not read here: it is read in its counted row's own
+/// past (R3b), so that a count that concluded stays concluded. The Python twin is `seat.lists_hold_two`.
+fn lists_hold_two<R: SeatRow, S: CutSpec<R>>(
+    c: &Concluded<'_, R>,
+    law: &SeatLaw,
+    spec: &S,
+    at: usize,
+    k: &R::Key,
+    skip: &dyn Fn(usize) -> bool,
+) -> bool {
+    let g = &c.g;
+    let get = |i: &R::Id| g.idx(i).map(|j| g.row(j));
+    // a key that no two lists name is on no two lists (the cheap test first)
+    let mut named: BTreeSet<&R::Key> = BTreeSet::new();
+    for &q in c.cs() {
+        let r = g.row(q);
+        if skip(q) || !(r.seat_kind() == SeatKind::Offer || r.adds().is_some()) {
+            continue;
+        }
+        let Some(Obj::Row(o)) = r.obj() else { continue };
+        if !is_self_kind(kind_of(law, &get, &Obj::Row(o.clone()))) {
+            continue;
+        }
+        let founds = o == *r.id() && r.signer() == k;
+        if founds || r.to().contains(k) {
+            if let Some(f) = get(&o) {
+                named.insert(f.signer());
+            }
+        }
+    }
+    if named.len() < 2 {
+        return false;
+    }
+    let is_end = |r: &R| {
+        r.seat_kind() == SeatKind::Unseat
+            || r.key_revocation().is_some()
+            || r.landing().is_some_and(|(op, _)| {
+                get(op).is_some_and(|o| o.seat_kind() == SeatKind::Unseat || o.evicts().is_some())
+            })
+    };
+    // an agent's key is its own, whatever list names it
+    let agent_seat = |r: &R| {
+        r.seat_kind() == SeatKind::Offer && r.scope().is_some_and(|s| s.as_ref() == AGENT) && r.to().contains(k)
+    };
+    if c.cs().iter().any(|&q| agent_seat(g.row(q)))
+        || registered_agents(law, c.cs().iter().map(|&q| g.row(q))).contains(k)
+    {
+        return false;
+    }
+    // the rows of the lists alone (a list is read from its own rows, and a reading of them asks for no act's person again)
+    let of_list = |r: &R| {
+        let top = r.target().or(r.of()).or(r.answers()).or(r.landing().map(|(op, _)| op));
+        r.obj()
+            .or_else(|| top.and_then(&get).and_then(|t| t.obj()))
+            .is_some_and(|o| is_self_kind(kind_of(law, &get, &o)))
+    };
+    let rows: Vec<&R> = c
+        .cs()
+        .iter()
+        .copied()
+        .filter(|&q| !skip(q) && of_list(g.row(q)) && (!is_end(g.row(q)) || g.in_past(q, at)))
+        .map(|q| g.row(q))
+        .collect();
+    let mut pp = Persons::over(&rows, law, spec, None, crate::key_end::none());
+    pp.far = None;
+    !pp.near.revoked.contains(k) && pp.near.named(k).len() > 1
 }
 
 /// Whether `c` holds a concluded, landed eviction of `k` from a self roster (an end of `k`'s voice, whatever row it reaches).
 /// [`crate::mls::members_for_commit`] reads it over the Commit's own past: an evicted device is no leaf.
 pub fn key_evicted<R: SeatRow, S: CutSpec<R>>(c: &Concluded<'_, R>, law: &SeatLaw, spec: &S, k: &R::Key) -> bool {
     !key_evictions(c, law, spec, k).is_empty()
-}
-
-/// Whether some end of key `k`'s voice held in `c` does not reach row `at` ([`author_person_at`]).
-fn author_unreached<R: SeatRow + crate::key_end::KeyEndRow, S: CutSpec<R>>(
-    c: &Concluded<'_, R>,
-    law: &SeatLaw,
-    spec: &S,
-    at: usize,
-    k: &R::Key,
-) -> bool {
-    eviction_unreached(c, law, spec, at, k) || revocation_unreached(c, at, k)
 }
 
 /// Whether a concluded, landed eviction of `k` from a self roster does not reach row `at`.
@@ -10194,13 +10282,17 @@ pub fn final_by_ack<R: SeatRow + crate::key_end::KeyEndRow, S: CutSpec<R>>(
             x != i && g.in_past(x, q) && (!spec.cuts_of(g.row(x)).is_disjoint(&on) || g.row(x).target() == Some(r.id()))
         })
     };
+    // the receipts that block a cut are those of the members the cut is counted over (`Settled.ack_blocking_quorum`: the
+    // blocking list is inside the counted set): where the count leaves out the key it removes, that key's receipt blocks nothing
+    let excludes = n < m.len();
+    let in_base = |k: &R::Key| m.contains(k) && !(excludes && r.to().contains(k));
     let rec: BTreeSet<&R::Key> = c
         .cs()
         .iter()
         .copied()
         .filter(|&q| {
             let qr = g.row(q);
-            qr.seat_kind() == SeatKind::Ack && qr.of() == Some(r.id()) && m.contains(qr.signer()) && clean(q)
+            qr.seat_kind() == SeatKind::Ack && qr.of() == Some(r.id()) && in_base(qr.signer()) && clean(q)
         })
         .map(|q| g.row(q).signer())
         .collect();
@@ -11356,6 +11448,10 @@ fn act_person<R: SeatRow, S: CutSpec<R>>(
     skip: &dyn Fn(usize) -> bool,
     drop_registered: bool,
 ) -> Option<R::Key> {
+    // a key that two persons' lists hold for the act acts for nobody ([`lists_hold_two`])
+    if lists_hold_two(c, law, spec, at, k, skip) {
+        return None;
+    }
     let is_end = |r: &R| {
         r.seat_kind() == SeatKind::Unseat
             || r.landing().is_some_and(|(op, _)| {
@@ -11369,7 +11465,7 @@ fn act_person<R: SeatRow, S: CutSpec<R>>(
         .filter(|&q| {
             let r = c.g.row(q);
             !skip(q)
-                && !(is_end(r) && c.g.in_past(at, q))
+                && !(is_end(r) && end_reaches(c, q, at))
                 && !(drop_registered
                     && r.seat_kind() == SeatKind::Unseat
                     && r.scope().is_some_and(|s| s.as_ref() == "registered"))

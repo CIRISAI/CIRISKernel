@@ -1,5 +1,23 @@
 # Changelog — ciris-kernel
 
+## [0.7.9]
+
+No signature changed.
+
+- Final by acknowledgement: the receipts that settle an act are those of the members its cut is counted over. Where a count leaves
+  out the key it removes (a member's removal under the room's protocol), that key's receipt is none of the n - t + 1. Was: any
+  member's receipt at the head counted, the removed member's too, so such a removal could read final with t members of the count
+  unacknowledged. `seat::final_by_ack`.
+- A key on two persons' lists speaks for no one (CC 4.4.3.30). For an AUTHORED act (`seat::author_person_at`, an acceptance, a
+  withdrawal, a lone act) the lists are read from the rows held: a list holds the key where the key has a standing seat on it,
+  unless that list's removal of the key is in the act's own past. A removal beside the act, or after it, frees nothing. Was: read
+  from the act's own past, so an act naming one list was that person's. A VOTE is unchanged: it is read in its counted row's own
+  past, so a count that concluded stays concluded.
+- A device whose place on a list landed through an answer that its act does not have in its past is read from the rows held: its
+  acceptance or withdrawal is its person's. Was: nobody's, unless the act cited that answer. An act may still cite it.
+- A removal that names an act as trusted reaches it wherever an act's person is read (R3): a seat's withdrawal by the removed
+  device, and a binding by a device whose link the binding does not name. Was: there only a removal with the act in its past did.
+
 ## [0.7.8]
 
 The rulings of 2026-12-17 (CC 2.4.1.1, CC 3.2 (iii)). No signature changed.

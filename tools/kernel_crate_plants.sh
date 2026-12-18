@@ -1562,7 +1562,7 @@ plant "proposal_state: a withdrawal of the proposal unread" src/seat.rs '    if 
 plant "proposal_state: a proposal past its end is not expired" src/seat.rs '    if pr.expires().is_none_or(|e| now >= e) {' '    if pr.expires().is_none_or(|e| now > e) {'
 # 0.7.5 R1 to R3: a person's nodes across their devices (check_node_claims.py)
 plant "node claims: a device's claim is read in the binding's own past only" src/seat.rs '        let person = if own.as_ref() == Some(a) {' '        let person = if true {'
-plant "node claims: a removal that does not reach an act takes no authority" src/seat.rs '                && !(is_end(r) && c.g.in_past(at, q))' '                && !is_end(r)'
+plant "node claims: a removal that does not reach an act takes no authority" src/seat.rs '                && !(is_end(r) && end_reaches(c, q, at))' '                && !is_end(r)'
 plant "node claims: a device's withdrawal of a binding ends it only if it is the author" src/seat.rs '    act_person(c, law, spec, wi, s, kv_of::<R, _>(spec), &skip, false).as_ref() == Some(a)' '    s == a'
 plant "node claims: the owner's revocation of the node key is read by the signer alone" src/seat.rs '            act_person(c, self.law, self.spec, q, qr.signer(), kv_of::<R, _>(self.spec), &|_| false, false).as_ref()' '            Some(qr.signer().clone()).as_ref()'
 plant "node claims: a person with a revoked first key has no live key" src/seat.rs '    cand.iter().any(|k| !crate::key_end::revoked_at(c, k, at))' '    !crate::key_end::revoked_at(c, o, at)'
@@ -1965,8 +1965,11 @@ plant "self roster: an unlanded change is a head of the rows after it" src/seat.
 plant "self roster: an answer after the met count still counts (no causal bound)" src/seat.rs '        if matches!(standing_over(g, qi, base, &before, law, spec, cache), Quorum::Landed | Quorum::Refused) {' '        if false {'
 plant "self roster: the heads read no answers (members_at leaves out the answers that landed a head)" src/seat.rs '                && a.answers().and_then(|o| g.idx(o)).is_some_and(&at)' '                && false'
 plant "self roster: an eviction that has not landed cuts a concurrent row's person" src/seat.rs '            && (!self_roster_change(er) || quorum_standing(c, law, spec, None, e) == Quorum::Landed)' '            && true'
-plant "M10.5: an end is read in the authored row's past only (the ends unread)" src/seat.rs '    eviction_unreached(c, law, spec, at, k) || revocation_unreached(c, at, k)' '    false'
-plant "M10.6': a softened revocation's person is also given to the ended key's grants" src/seat.rs '    if !revoking && author_unreached(c, law, spec, at, k) {' '    if author_unreached(c, law, spec, at, k) && false {'
+plant "M10.5: an end is read in the authored row's past only (the ends unread)" src/seat.rs '    let unreached = revocation_unreached(c, at, k)
+        ||' '    let unreached = false
+        &&'
+plant "M10.6': a softened revocation's person is also given to the ended key's grants" src/seat.rs '    (!unreached).then_some(v)' '    let _ = unreached;
+    Some(v)'
 plant "M10.5: an end's trusted_through is unread" src/seat.rs 'at == e.id() || at == request.id() || past(at, request.id()) || good.iter().any(|t| t == at || past(at, t))' 'let _ = good;
     at == e.id() || at == request.id() || past(at, request.id())'
 plant "M10: a Commit reads a vouch's member-to-device link in its own past, not in the vouch's" src/mls.rs '        if vouch_link {' '        if false && vouch_link {'
@@ -2187,7 +2190,7 @@ plant "next names: the answers that landed a change are not cited" src/seat.rs '
 plant "seat: a stranger's signature is a voice of the batch" src/seat.rs 'let own = |x: &R| -> BTreeSet<R::Key> { standing(x) };' 'let own = |x: &R| -> BTreeSet<R::Key> { signed(x) };'
 # acts by person, and the seats a key's end keeps (acts_person.rs, key_view.rs, removal_audience.rs)
 plant "D12c: the founding row's withdrawal ends the first key's seat" src/seat.rs '        Some(Obj::Row(i)) if &i == o.id() => matches!(kind_of(law, get, &Obj::Row(i)), Some(CommunityKind::SelfRoster)),' '        Some(Obj::Row(i)) if &i == o.id() => false,'
-plant "acts by person: a link held beside the act is not read" src/seat.rs '    if !cs.iter().any(beside) || of_list(g.row(at))' '    if true || !cs.iter().any(beside) || of_list(g.row(at))'
+plant "acts by person: a link held beside the act is not read" src/seat.rs '    if !(cs.iter().any(beside) || (bare && cs.iter().any(added))) {' '    if true {'
 plant "acts by person: a reviewer linked to the author later keeps the review in force" src/seat.rs '    !who.is_disjoint(&act_signs_held(c, law, spec, t, c.g.row(t).signer()))' '    !who.is_disjoint(&act_signs_held(c, law, spec, t, c.g.row(t).signer())) && false'
 plant "acts by person: the removal of a key that speaks for nobody stands" src/seat.rs '    let nobody = sgs(xr).is_empty();' '    let nobody = false;'
 plant "key check: a final count does not keep the seats it was counted over" src/key_end.rs ' || (seat && c.g.in_past(i, fi)))' ')'
@@ -2227,6 +2230,23 @@ plant "node claims: any own revocation of the statement key ends the binding" sr
 plant "acts by person: an offer is accepted by the invited key alone" src/seat.rs '                o.to().contains(r.signer()) || {' '                o.to().contains(r.signer()) || false && {'
 # caught by: tests/key_person.rs (window cases: the moderator answers, then lays its appointment down)
 plant "window: the holders a one-holder clause reads are read over every row held" src/window.rs '            .filter(|q| self.head.iter().any(|h| q.id() == h || (self.past)(q.id(), h)))' '            .filter(|q| { let _ = q; true })'
+# caught by: tests/key_view.rs (a removal with receipts of one member and the member it removes: not final)
+plant "final by acknowledgement: the receipt of the key a count leaves out is counted" src/seat.rs '    let excludes = n < m.len();' '    let excludes = false;'
+# two lists (CC 4.4.3.30), caught by: tests/key_person.rs (the party of an authored row), tests/acts_person.rs
+plant "two lists: an authored act reads the lists from its own past alone" src/seat.rs '    if lists_hold_two(c, law, spec, at, k, &|_| false) {
+        return None;
+    }
+    // the removal of `k` from ANOTHER' '    // the removal of `k` from ANOTHER'
+plant "two lists: the removal from another person's list is an end of this voice" src/seat.rs '            let theirs = own.is_empty()
+                ||' '            let theirs = true
+                ||'
+plant "two lists: a removal beside the act frees the key" src/seat.rs '        .filter(|&q| !skip(q) && of_list(g.row(q)) && (!is_end(g.row(q)) || g.in_past(q, at)))' '        .filter(|&q| !skip(q) && of_list(g.row(q)))'
+# caught by: tests/acts_person.rs (row 9: a place landed by an answer the act's past does not hold)
+plant "acts by person: a place landed by a later answer is read from the act's past alone" src/seat.rs '    if !(cs.iter().any(beside) || (bare && cs.iter().any(added))) {' '    if !cs.iter().any(beside) {'
+# caught by: tests/acts_person.rs (a person leaves from a device removed later, the removal names the leaving as trusted) and
+# tests/node_claims.rs (N4.12)
+plant "acts by person: an end that names the act as trusted is not spared for a seat's end" src/seat.rs '            let spared = end_reaches(c, q, at) || (taken && !g.in_past(q, at));' '            let spared = g.in_past(at, q) || (taken && !g.in_past(q, at));'
+plant "node claims: an end that names the act as trusted is not spared" src/seat.rs '                && !(is_end(r) && end_reaches(c, q, at))' '                && !(is_end(r) && c.g.in_past(at, q))'
 if [ "$n" -eq 1 ]; then
   echo "ciris-kernel plants: $caught of $total caught"
 else
