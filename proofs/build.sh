@@ -1,10 +1,19 @@
 #!/usr/bin/env bash
 # Compiles the stack in order into a temporary directory. Exits 1 on any compile error, any use of
 # sorry, or an axiom beyond the three of core Lean (propext, Quot.sound, Classical.choice). Run from anywhere.
+# The Lean version is the one proofs/lean-toolchain names.
+# PROOF_LOGS=<dir> keeps the run's output there: one <File>.log per file (each printed theorem's "depends on axioms"
+# line), audit.out (the audit's count) and versions.txt (the Lean that ran). Without it nothing is kept.
 set -u
 here="$(cd "$(dirname "$0")" && pwd)"
 out="$(mktemp -d)"
-trap 'rm -rf "$out"' EXIT
+keep() {
+  [ -n "${PROOF_LOGS:-}" ] || return 0
+  mkdir -p "$PROOF_LOGS" && cp "$out"/*.log "$PROOF_LOGS"/ 2>/dev/null
+  [ -f "$out/audit.out" ] && cp "$out/audit.out" "$PROOF_LOGS"/
+  { lean --version; echo "toolchain file: $(cat "$here/lean-toolchain" 2>/dev/null)"; } > "$PROOF_LOGS/versions.txt" 2>&1
+}
+trap 'keep; rm -rf "$out"' EXIT
 rc=0
 files="Order Causal Seat Window Recount Harden Harden2 Harden3 SeatG Terms Reader Merge Consent Carry RosterHead TwoMechanisms KeyEnd Duty Settled CutFix SeatWalk SeatCount WindowTable Retained Versions Ops Repurge Admission MinorVoid KeyOfIssuer DerivedCircle Held TipsFold Persons"
 for f in $files; do

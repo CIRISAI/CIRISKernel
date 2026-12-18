@@ -6,9 +6,32 @@
 # (the crate has no dependencies, so cargo runs with --offline), and Java 11 or later for TLC (tools/tla_check.sh
 # fetches the pinned tla2tools v1.7.4 once, or reads $TLA2TOOLS_JAR).
 # The checks run one after another; some use three worker processes and the calling one.
+#
+# CHECK_LOGS=<dir> keeps the run there instead of a temporary directory: one <name>.log per step, steps.tsv (a row a step:
+# its label, log, command, seconds, peak memory in KB where GNU time is there to measure it, exit code and last line),
+# versions.txt (the tools that ran and the tree they ran on), and proofs/ (proofs/build.sh's own logs, PROOF_LOGS). The
+# paths of this checkout and of the home directory are written as <repo> and <home> in what is kept.
 set -u
 root="$(cd "$(dirname "$0")" && pwd)"
-logs="$(mktemp -d)"
+keep=0
+if [ -n "${CHECK_LOGS:-}" ]; then
+  keep=1; mkdir -p "$CHECK_LOGS"; logs="$(cd "$CHECK_LOGS" && pwd)"
+  export PROOF_LOGS="$logs/proofs"
+  printf 'label\tlog\tcommand\tseconds\tpeak_kb\texit\tlast_line\n' > "$logs/steps.tsv"
+  {
+    echo "tree: $(git -C "$root" rev-parse 'HEAD^{tree}' 2>/dev/null) (commit $(git -C "$root" rev-parse HEAD 2>/dev/null); $(git -C "$root" status --porcelain 2>/dev/null | wc -l) paths differ from it)"
+    echo "python: $(python3 --version 2>&1)"
+    echo "lean: $(lean --version 2>&1 | head -n 1)"
+    echo "rustc: $(rustc --version 2>&1)"
+    echo "cargo: $(cargo --version 2>&1)"
+    echo "java: $(java -version 2>&1 | head -n 1)"
+    echo "system: $(uname -srm), $(nproc 2>/dev/null) processors, $(awk '/MemTotal/ {printf "%.0f GB", $2/1048576}' /proc/meminfo 2>/dev/null) memory"
+    echo "run: CHECK_SKIP_CRATE=${CHECK_SKIP_CRATE:-} CHECK_SKIP_PLANTS=${CHECK_SKIP_PLANTS:-}"
+  } > "$logs/versions.txt"
+else
+  logs="$(mktemp -d)"
+fi
+timer=""; [ -x /usr/bin/time ] && /usr/bin/time -f %M true 2>/dev/null && timer=/usr/bin/time
 export GATES_TMP="$logs"
 # python3 -I ignores PYTHON* variables, so bytecode caches may appear; .gitignore covers them
 rc=0
@@ -23,13 +46,23 @@ case "$lv" in
 esac
 
 step() {  # step <label> <log name> <command...>
-  local label="$1" log="$logs/$2.log"; shift 2
-  local t0=$SECONDS
-  ( cd "$root" && "$@" ) > "$log" 2>&1
+  local label="$1" name="$2" log="$logs/$2.log"; shift 2
+  local t0=$SECONDS peak=""
+  if [ -n "$timer" ]; then
+    ( cd "$root" && "$timer" -o "$logs/$name.peak" -f %M "$@" ) > "$log" 2>&1
+  else
+    ( cd "$root" && "$@" ) > "$log" 2>&1
+  fi
   local code=$?
+  [ -f "$logs/$name.peak" ] && { peak="$(tail -n 1 "$logs/$name.peak")"; rm -f "$logs/$name.peak"; }
   local last
   last="$(grep -v '^[[:space:]]*$' "$log" | tail -n 1)"
   n=$((n + 1))
+  if [ $keep -eq 1 ]; then
+    sed -i -e "s#$root#<repo>#g" -e "s#$HOME#<home>#g" "$log"
+    printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\n' "$label" "$name.log" "$*" "$((SECONDS - t0))" "$peak" "$code" \
+      "$(printf '%s' "$last" | tr '\t' ' ')" | sed -e "s#$root#<repo>#g" -e "s#$HOME#<home>#g" >> "$logs/steps.tsv"
+  fi
   if [ $code -eq 0 ]; then
     printf 'ok    %-34s %4ss  %s\n' "$label" "$((SECONDS - t0))" "$last"
   else
@@ -122,7 +155,10 @@ fi
 step "tla (TLC, ten specs, plants)"       tla       bash tools/tla_check.sh
 
 echo "---"
-if [ $rc -eq 0 ]; then
+if [ $keep -eq 1 ]; then
+  [ -d "$logs/proofs" ] && sed -i -e "s#$root#<repo>#g" -e "s#$HOME#<home>#g" "$logs"/proofs/* 2>/dev/null
+  [ $rc -eq 0 ] && echo "all $n steps passed; the run is kept in $logs" || echo "$bad of $n steps did not pass; the run is kept in $logs"
+elif [ $rc -eq 0 ]; then
   echo "all $n steps passed"
   rm -rf "$logs"
 else

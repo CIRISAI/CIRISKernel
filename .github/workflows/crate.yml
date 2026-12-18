@@ -78,7 +78,7 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
-      - uses: dtolnay/rust-toolchain@stable
+      - uses: dtolnay/rust-toolchain@1.95.0  # pinned: change it here and in ci.yml together
         with:
           components: rustfmt, clippy
       - uses: Swatinem/rust-cache@v2
@@ -93,7 +93,7 @@ jobs:
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
-      - uses: dtolnay/rust-toolchain@stable
+      - uses: dtolnay/rust-toolchain@1.95.0  # pinned: change it here and in ci.yml together
       - uses: Swatinem/rust-cache@v2
       - run: cargo test --offline --release -p ciris-kernel
       - run: bash tools/kernel_conformance.sh
@@ -118,7 +118,7 @@ jobs:
         shard: [1, 2, 3, 4, 5, 6]
     steps:
       - uses: actions/checkout@v4
-      - uses: dtolnay/rust-toolchain@stable
+      - uses: dtolnay/rust-toolchain@1.95.0  # pinned: change it here and in ci.yml together
       - uses: Swatinem/rust-cache@v2
       - run: bash tools/kernel_crate_plants.sh
         env:
@@ -153,7 +153,7 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
-      - uses: dtolnay/rust-toolchain@stable
+      - uses: dtolnay/rust-toolchain@1.95.0  # pinned: change it here and in ci.yml together
         with:
           targets: thumbv7em-none-eabihf, wasm32-unknown-unknown
       - uses: Swatinem/rust-cache@v2
