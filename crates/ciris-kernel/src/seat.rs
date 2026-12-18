@@ -9461,8 +9461,21 @@ pub fn members_in_scopes<R: SeatRow, S: CutSpec<R>>(
     let at = |q: &R| heads.iter().any(|h| q.id() == h || past(q.id(), h));
     let sg = signs_by_past(rows, past, law, spec);
     let acc: BTreeSet<&R::Id> = completing(rows, law, &by, obj, &at, past, &sg).iter().map(|q| q.id()).collect();
-    let sub: Vec<&R> =
-        rows.iter().copied().filter(|q| at(q) || q.seat_kind() == SeatKind::Withdraw || acc.contains(q.id())).collect();
+    // a self roster's change in the heads' past stands by its answers ([`quorum_standing`]), which are after it: the
+    // answers among the rows given of those changes are read with them, as [`members_at`] reads them
+    let ans: BTreeSet<&R::Id> = rows
+        .iter()
+        .copied()
+        .filter(|a| {
+            a.seat_kind() == SeatKind::Answer && !at(a) && a.answers().and_then(|o| by.get(o)).is_some_and(|o| at(o))
+        })
+        .map(|a| a.id())
+        .collect();
+    let sub: Vec<&R> = rows
+        .iter()
+        .copied()
+        .filter(|q| at(q) || q.seat_kind() == SeatKind::Withdraw || acc.contains(q.id()) || ans.contains(q.id()))
+        .collect();
     let sc = concluded_over(sub);
     let seats = Seats::build(&sc, law, spec, None, None, None);
     scopes.iter().map(|scope| seats.holders(scope, obj, None)).collect()

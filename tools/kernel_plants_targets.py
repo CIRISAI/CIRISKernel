@@ -4,16 +4,44 @@ kernel_plants_targets.py: every planted break of tools/kernel_crate_plants.sh na
 plants into. The plants script finds a stale target only when it reaches that plant, a quarter of an hour in and
 in one shard of four; this reads the script and the sources and takes a second.
 
-    python3 -I tools/kernel_plants_targets.py     exit 1 if a plant's target is not in its file, or the script is not
+    python3 -I tools/kernel_plants_targets.py     exit 1 if a plant's target is not in its file, if it is there more
+                                                  than once and the plant is not listed below, or the script is not
                                                   valid bash (bash -n)
+
+The plants script replaces the first place its target is found. A target that is in its file more than once breaks the
+first of them, which need not be the place the plant is named for: "no reader exclusion" named seat::for_reader and
+broke seat::roster_void, the first of three places with the same line, until 0.7.14. FIRST_OF_SEVERAL lists the plants
+whose target is in its file more than once as of 0.7.14 (each breaks the first place); a plant not listed must name
+text that is there once.
 """
 import os
 import shlex
 import subprocess
 import sys
 
+FIRST_OF_SEVERAL = {
+    "route: a binding without the key's own statement is read",
+    "route: only the signer's statement is read (Q4)",
+    "a duty count counts a holder whose resignation is in its past",
+    "a recall read as a plain StrictFloor count",
+    "an infrastructure community's M recomputed from the founders",
+    "a stalled infrastructure room admits and removes",
+    "voices counts a cosignature the row does not name",
+    "a one-seat affiliation's removal decides without a countersign",
+    "the root: a join naming a reader-void predecessor blocked",
+    "the root: a rotation outlives the seat",
+    "the root: a recovery grant's resolution unread",
+    "the root: a recovery grant's room scope unread",
+    "withdraws: a delegate of an affiliation acts",
+    "seat: an evicted key of a roster is no mate",
+    "root: a bound unmakes the first bundle",
+    "planes: no shaping agreed still picks a plane",
+    "mls commit: a Commit stands on Commits it names that do not",
+    "mls commit: a row that is not a Commit stands",
+}
 root = sys.argv[1] if len(sys.argv) > 1 else os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 bad = 0
+several = 0
 n = 0
 script = os.path.join(root, 'tools/kernel_crate_plants.sh')
 syn = subprocess.run(['bash', '-n', script], capture_output=True, text=True)
@@ -33,8 +61,12 @@ while i < len(lines):
         src=open(os.path.join(root,'crates/ciris-kernel',f)).read()
         n+=1
         if old not in src: bad+=1; print("MISSING:",name,"|",old[:90])
+        elif src.count(old) > 1:
+            several+=1
+            if name not in FIRST_OF_SEVERAL: bad+=1; print("MORE THAN ONCE (%d):" % src.count(old),name,"|",old[:90])
     i+=1
-print("kernel_plants_targets: %d plants, %d with a target that is not in its file" % (n, bad))
+print("kernel_plants_targets: %d plants, %d with a target that is not in its file or is there more than once unlisted "
+      "(%d listed break the first of several places)" % (n, bad, several))
 if syn.returncode:
     print("kernel_plants_targets: the plants script is not valid bash; every plant after the error never runs")
 sys.exit(1 if bad or syn.returncode else 0)
