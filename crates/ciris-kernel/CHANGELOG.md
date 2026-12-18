@@ -1,5 +1,28 @@
 # Changelog — ciris-kernel
 
+## [0.7.13]
+
+Text: rule 2 of the batch ruling (a row from behind its signers' own later row), as the Constitution ruled on 2026-12-18.
+No change to the API. The pin is unchanged (CIRISConstitution `rc24` at `f4b36c4`).
+
+- **Any later row of its signer puts a row behind** (`seat::recount_on_growth`: the seat walk and the trust walk). A row
+  signed at an old head of a room is re-counted at the newest counted changes where the reader holds a later row of one
+  of its deciding signers that names a newer head: a vote, an admission, an acknowledgement, a post. A withdrawal of an
+  offer that seats a key in a self roster (a person's device list, a voice's list of room keys) ends no seat (CC 3.3.6.4),
+  and it is still such a row. Was, since 0.7.4: that one kind of row was set apart and did not count. No sentence of the
+  text set it apart.
+  - What moves: only a scene where such a withdrawal names a newer change of a room and its signer then signs at that
+    room's old head. The late row is now re-counted, as it is where the signer's later row is a post (cases B13 beside
+    B11 in `check_duty_seats.py` and `check_trust_rows.py`, each with a control: the same withdrawal naming nothing of
+    the room is no row on it).
+  - What does not: a device list itself, where no row gives way because its signer signed something newer (D16).
+  - It refuses more than before and admits nothing new.
+- **Planted breaks.** The crate's planted-break run of 0.7.11 found that the break removing the old exception failed no
+  test: no case isolated it. It is replaced by one that puts the exception back, which B13 catches.
+- `models/README.md`: the table of checks has a row for each of the 61 model checks `check.sh` runs, in the order it
+  runs them (it described 34, seven of them twice), with counts from the kept run of `data/runs/`; the two checks this
+  release adds cases to carry their new counts.
+
 ## [0.7.12]
 
 Tables and a kept run. No function of the crate, no model and no proof changes; the pin is unchanged (CIRISConstitution

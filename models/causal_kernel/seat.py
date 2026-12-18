@@ -298,7 +298,8 @@ def roster_seat_offer(by, o, who):
     founding row of a person's list is one (D12c): its withdrawal, by anybody, ends nothing; a voice's founding row is none. CC 3.3.6.4: "a seat in a self roster ends only by the roster's count", so nobody's
     withdrawal ends it. CC 3.1.3.2, of a room key: "Its seat in the voice is ended by the voice's own count or by the
     key's own withdrawal", so the key it seats leaves by withdrawing it and nobody else's withdrawal ends it. Such a
-    withdrawal ends no seat and is no later row of its signer on the room. MUTATIONS roster_seat_ended: it ends the seat
+    withdrawal ends no seat. It is still a row its signer signed: where it names a newer head of a room, that signer's row
+    at the old head is behind it as behind any other row (recount_on_growth). MUTATIONS roster_seat_ended: it ends the seat
     as any other offer's; room_key_stays: a room key's own withdrawal ends nothing either;
     founding_withdrawal_ends: the list's founding row is read as any other row."""
     if "roster_seat_ended" in MUT or o is None or o["kind"] != "offer": return False
@@ -940,7 +941,12 @@ def recount_on_growth(S, q, o=None, void=frozenset(), other=None):
         growth = growth + [c for c in S.Cs if c["id"] not in void and c["id"] != q["id"] and c not in growth
                            and on_room(c) and q["id"] not in S.anc[c["id"]] and signers(c) & mine
                            and later_heads(c) and behind_act(S, q, dict(c, head=later_heads(c)))
-                           and not stale_line(c) and not (c["kind"] == "withdraw" and roster_seat_offer(S.by, S.by.get(c.get("target")), c["signer"]))]
+                           and not stale_line(c)
+                           # a withdrawal of a seating in a self roster ends no seat, and is still a row its signer signed:
+                           # it counts here as any other (the Constitution's ruling of 2026-12-18; no sentence of the text
+                           # sets it apart). MUTATION seating_withdrawal_not_ahead: it is no later row of its signer
+                           and not ("seating_withdrawal_not_ahead" in MUT and c["kind"] == "withdraw"
+                                    and roster_seat_offer(S.by, S.by.get(c.get("target")), c["signer"]))]
     if not growth: return True
     T = with_growth(S, q, o, void, growth)
     byT = {x["id"]: x for x in T}

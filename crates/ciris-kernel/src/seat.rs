@@ -2677,14 +2677,8 @@ fn recount_on_growth_c<R: SeatRow, S: CutSpec<R>>(
             if xr.scope().is_some_and(|s| s.as_ref() == "record") {
                 continue;
             }
-            // a withdrawal of an offer that seats a key in a self roster ends no seat, so it is no later row either
-            if xr.seat_kind() == SeatKind::Withdraw
-                && xr.target().and_then(|t| g.idx(t)).is_some_and(|t| {
-                    roster_seat_offer(law, &|i: &R::Id| g.idx(i).map(|j| g.row(j)), g.row(t), xr.signer())
-                })
-            {
-                continue;
-            }
+            // (a withdrawal of an offer that seats a key in a self roster ends no seat, and is still a row its signer
+            // signed: it is read here as any other row; the Constitution's ruling of 2026-12-18)
             // (the named changes are read only where the row is not on the room by its own object, or states no head:
             // a row of another room is rejected by the cheap tests first, and the answer is the same)
             let named = || -> Vec<usize> {
@@ -6903,7 +6897,8 @@ fn self_founding<R: SeatRow>(law: &SeatLaw, g: &R) -> bool {
 /// D12c; a voice's founding row not), is not a key's own record, and is not `who`'s to withdraw. CC 3.3.6.4: "a seat in a self roster ends only by the
 /// roster's count", so nobody's withdrawal ends it. CC 3.1.3.2, of a room key: "Its seat in the voice is ended by the
 /// voice's own count or by the key's own withdrawal", so the key it seats leaves by withdrawing it and nobody else's
-/// withdrawal ends it. Such a withdrawal ends no seat and is no later row of its signer on the room.
+/// withdrawal ends it. Such a withdrawal ends no seat. It is still a row its signer signed: where it names a newer head
+/// of a room, that signer's row at the old head is behind it as behind any other row (`recount_on_growth`).
 fn roster_seat_offer<'r, R: SeatRow + 'r>(
     law: &SeatLaw,
     get: &dyn Fn(&R::Id) -> Option<&'r R>,

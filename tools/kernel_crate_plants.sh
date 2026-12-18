@@ -76,7 +76,7 @@ plant "a device list's change is counted again in the fold (D11, R3b)" src/seat.
 plant "a removal beside a change on a device list is contested" src/seat.rs '&& !own_list(u) && !lone_act(c, u, law, spec, cache))' '&& !lone_act(c, u, law, spec, cache))'
 plant "a marked change puts another marked one behind it" src/line.rs '&& !(marked.contains(&r) && marked.contains(&m) && !older(c, heads(r), heads(m)))' ''
 plant "a withdrawal of the offer that seats a key in a self roster ends the seat" src/seat.rs '&& !roster_seat_offer(law, &|i: &R::Id| by.get(i).copied(), o, w.signer())' ''
-plant "a withdrawal of a self roster's seating is a later row of its signer" src/seat.rs 'roster_seat_offer(law, &|i: &R::Id| g.idx(i).map(|j| g.row(j)), g.row(t), xr.signer())' 'false'
+plant "a withdrawal of a self roster's seating is no later row of its signer (B13)" src/seat.rs 'if xr.scope().is_some_and(|s| s.as_ref() == "record") {' 'if xr.scope().is_some_and(|s| s.as_ref() == "record") || (xr.seat_kind() == SeatKind::Withdraw && xr.target().and_then(|t| g.idx(t)).is_some_and(|t| roster_seat_offer(law, &|i: &R::Id| g.idx(i).map(|j| g.row(j)), g.row(t), xr.signer()))) {'
 plant "(2): a device's own withdrawal of its seat on its person's list is an earlier end of the list's count" src/seat.rs 'if law.is_some_and(|l| roster_seat_offer(l,' 'if false && law.is_some_and(|l| roster_seat_offer(l,'
 plant "CC 3.1.3.2: a room key's own withdrawal ends no seat (room_key_stays)" src/seat.rs 'Some(CommunityKind::Voice) => !o.to().contains(who),' 'Some(CommunityKind::Voice) => true,'
 plant "a person ends with its revoked genesis key" src/seat.rs '            [g] => Some(g.clone()),' '            [g] if !self.revoked.contains(g) => Some(g.clone()),'
