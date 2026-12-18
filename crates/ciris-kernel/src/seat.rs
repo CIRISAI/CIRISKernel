@@ -7537,6 +7537,43 @@ pub fn key_evicted<R: SeatRow, S: CutSpec<R>>(c: &Concluded<'_, R>, law: &SeatLa
     !key_evictions(c, law, spec, k).is_empty()
 }
 
+/// Whether the key `k` is ended for the row `at` it signed (CC 3.3.6.4 "A device added back": "Where it keeps its key, each
+/// row it signs after MUST have its new occurrence in its past, by naming under `voice` a head of the roster that seats it
+/// again"): some concluded, landed eviction of `k` that `c` holds is not behind a standing return in `at`'s own past
+/// ([`reseated_before`]: a seating that stands, in `at`'s past, with that eviction in its own past). A return beside the
+/// eviction, or before a later eviction, re-seats nothing for that eviction. A row of `k` whose past names no return after
+/// every eviction speaks for nobody; the eviction still ends every leaf, vouch and KeyPackage of `k` from before the return
+/// (M10.5). `at` is the row's id (a vouch, a KeyPackage). [`key_evicted`] stays the answer for the whole key. The twin of
+/// `seat.key_evicted_at`.
+pub fn key_evicted_at<R: SeatRow, S: CutSpec<R>>(
+    c: &Concluded<'_, R>,
+    law: &SeatLaw,
+    spec: &S,
+    at: &R::Id,
+    k: &R::Key,
+) -> bool {
+    key_evicted_for(c, c, law, spec, at, k)
+}
+
+/// [`key_evicted_at`] with the evictions read in `evs` (a Commit's past) and the row and its returns read in `rows` (everything
+/// held): a Commit's reader holds the evictions of its own past, and the return in the row's own past. The evictions of `evs`
+/// are matched to `rows` by id. The twin of `mls._evicted_for`.
+pub(crate) fn key_evicted_for<R: SeatRow, S: CutSpec<R>>(
+    evs: &Concluded<'_, R>,
+    rows: &Concluded<'_, R>,
+    law: &SeatLaw,
+    spec: &S,
+    at: &R::Id,
+    k: &R::Key,
+) -> bool {
+    let held = key_evictions_of(evs, law, spec, k);
+    let Some(ai) = rows.g.idx(at) else { return !held.is_empty() };
+    held.iter().any(|e| match rows.g.idx(evs.g.row(e.0).id()) {
+        Some(ej) => !reseated_before(rows, law, spec, &(ej, e.1.clone(), e.2.clone()), ai, k),
+        None => true,
+    })
+}
+
 /// Whether a concluded, landed eviction of `k` from a self roster does not reach row `at`.
 fn eviction_unreached<R: SeatRow, S: CutSpec<R>>(
     c: &Concluded<'_, R>,

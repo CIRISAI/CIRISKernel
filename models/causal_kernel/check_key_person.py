@@ -2359,6 +2359,28 @@ def _ra_cases():
     both = R("both", "note", T, ("e", "re2"))
     LANDED_FX.append(("an occurrence without the eviction in its past lifts nothing for a row that has both", rows + [conc_re, both],
                       "author", "both", T, None, False, None))
+    # CC 3.3.6.4 "A device added back": key_evicted_at reads each row in its own past. The key stands for a row only where every
+    # held eviction is behind a standing return in that row's own past (so the whole-key answer, key_evictions, still says "held")
+    rows, end, again = _ra_world(False, False, "")
+    for r, want, why in (("old", True, "a row before the eviction, no return in its past"), ("mid", True, "a row after the eviction without the return"),
+                         ("post", False, "a row with the return in its past"), ("conc", True, "a row beside the eviction")):
+        LANDED_FX.append(("key_evicted_at: %s (%s)" % (why, r), rows, "evicted_at", r, T, None, False, want))
+    LANDED_FX.append(("key_evicted_at: a return beside the eviction re-seats nothing", rows + [conc_re, both], "evicted_at", "both", T, None,
+                      False, True))
+    e2 = evict("e2", "S", T, ("g1", "k1"), (again,))
+    e2 = dict(e2, names=tuple(dict.fromkeys(tuple(e2["names"]) + (again, "post"))))
+    LANDED_FX.append(("key_evicted_at: evicted again after the return, a row naming only the first return is ended", rows + [e2, R("z2", "note", T, (again,))],
+                      "evicted_at", "z2", T, None, False, True))
+    # CC 3.3.6.4, the person map and the per-row reading together: the key is live again for the person, and the readers split by
+    # row (a row before the eviction or beside it is ended, a row with the return in its past is not)
+    LANDED_FX.append(("a device added back with its key: the person's live keys list it again", rows, "person_keys", None, "g1", None,
+                      False, ["g1", "k1", "k2"]))
+    LANDED_FX.append(("a device added back with its key: a row naming the return speaks for the person", rows, "author", "post", T, None,
+                      False, "g1"))
+    LANDED_FX.append(("a device added back with its key: a row beside the eviction speaks for no one", rows, "author", "conc", T, None,
+                      False, None))
+    LANDED_FX.append(("key_evicted_at: the same row before the second eviction is read as the first return reads it", rows + [e2],
+                      "evicted_at", "post", T, None, False, True))
     # a consent revocation by the key reads as it does (M10.6'): the revocation ends the key's voice, a re-add does not undo it
     rows, end, again = _ra_world(False, False, "")
     rvk = CK.row("rvk", "revoke", T, (again,), key=T, ra=5)
@@ -2563,6 +2585,7 @@ def landed_fx(c):
     S_ = landed_state(rows)
     if read == "person_at": return ST.person_of(S_, rid, key)
     if read == "author": return ST.author_person_at(S_, rid, key)
+    if read == "evicted_at": return ST.key_evicted_at(S_, rid, key)
     if read == "person_keys": return sorted(ST.person_keys(S_, key))
     if read == "stands": return ST.stands(S_, rid)
     if read == "roster_ends": return sorted(ST.self_roster_ends(S_))
@@ -2587,7 +2610,7 @@ PLANTS = ("person_evict_unread", "person_first", "person_any_kind", "person_end_
           "fold_lift_by_key", "fold_author_by_key", "remover_counted_over", "opener_withdrawal_voter", "opener_withdrawal_by_key",
           "apart_by_key", "person_keys_by_offer", "nodes_by_offer", "nodes_two_owners_kept", "nodes_revocation_unread",
           "evicted_genesis_speaks", "rival_roster_kept", "seated_key_founds",
-          "rebinding_unread", "landed_eviction_unread", "landed_add_unread", "landing_recount_unread", "landing_tt_read", "end_reach_at_landing", "answer_words_unread", "empty_head_concludes", "landing_head_stale_unread", "open_window_void_all", "gone_unstanding_unread", "voice_scope_self", "reseat_unread", "day_always_passed",
+          "rebinding_unread", "landed_eviction_unread", "landed_add_unread", "landing_recount_unread", "landing_tt_read", "end_reach_at_landing", "answer_words_unread", "empty_head_concludes", "landing_head_stale_unread", "open_window_void_all", "gone_unstanding_unread", "voice_scope_self", "reseat_unread", "evicted_whole_key", "later_eviction_reseated", "day_always_passed",
           "self_founding_family", "rival_line_unread", "line_order_unread",
           "claimed_cosigner_counted", "seat_voice_counted", "line_key_end_unread", "agent_by_seat_only", "person_key_lane_unread",
           "end_in_past_only", "two_lists_by_past", "other_list_end_read", "softened_revocation_grants", "trusted_through_ignored", "counts_take_author_end",

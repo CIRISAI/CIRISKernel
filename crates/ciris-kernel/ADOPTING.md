@@ -1544,6 +1544,24 @@ The rules: `models/causal_kernel/PERSONS_AND_DEVICES.md`. The trait methods to p
 - **Sending**: `seat::device_list_owed` for a contact, `audience::audiences_owing` for a removal, its window and its answers. Present
   every row of the person with its instant.
 
+### A device added back with its key (0.7.16; CC 3.3.6.4)
+
+"It SHOULD come with a new key, and the old key stays ended. Where it keeps its key, each row it signs after MUST have its new
+occurrence in its past, by naming under `voice` a head of the roster that seats it again." The rules: `D9` in
+`models/causal_kernel/PERSONS_AND_DEVICES.md`.
+
+- **`seat::key_evicted_at(&c, &law, &spec, &row_id, &key) -> bool`** replaces `seat::key_evicted` wherever a row of the key is asked
+  about: the vouch (`src/ask/authority.rs:289`) or the KeyPackage (`src/ask/mls.rs:1123`) by its row id. It is true where some landed
+  eviction of the key that `c` holds is not behind a standing return in that row's own past. Pass the row id the store holds; the
+  row's past is read from `c`, so `c` must hold the row and the rows it names.
+- **`seat::key_evicted` keeps its meaning** (a landed eviction of the key is held, whatever follows it). It is the right call only
+  where no row is asked about.
+- **`mls::key_package_served`, `mls::members_at` and `mls::members_for_commit`** already read the per-row answer: a device added back
+  with its key is a leaf and its KeyPackage is served only for rows whose past names the return. A row without the return in its
+  past speaks for nobody and is never a leaf. A device with a new key needs none of this.
+- **Writing a row of a returned key**: name under `voice` a head of the roster that seats the key again (as `seat::next_change_names`
+  gives it), so the return is in the row's past. `seat::person_keys` lists the key again from the return.
+
 ### Rosters, rivals and officers (P12)
 
 - **P12(c)**: window rows are in the seat set. Present the `landed` landing and the rows of an open window with the
