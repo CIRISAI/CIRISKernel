@@ -4,6 +4,8 @@ check_lone_silence.py: what counts as the target's silence in the lone path (CC 
 in `cites` (wire `refs.also.cites`), the rows of the target its signer holds; of those the newest is the reference. A row
 of the target is a sign of life only if its instant is LATER than the reference; a row that has the proposal in its past
 always is; a row with no instant is one; with no reference every row is one (the reading before a held row could cite).
+A cited row is never one, and it covers no other row: where the target saw the request and signed rows over it, a waiting
+row must cite each of them, or the asker asks anew (a new request has those rows before it; cases `asked`, 0.7.15).
 The same instants decide the held row's own validity (a row of the target in its past, beyond the proposal's, that is a
 sign of life makes it no receipt) and the landing's recount.
 
@@ -24,10 +26,7 @@ FIN = {"bad": 0, "n": 0}
 
 
 def RULE(r, P, past):
-    if r["kind"] == "answer":
-        q = next((x for x in P if x["id"] == r["of"]), None)
-        if q is not None and not WN.is_opener(q):
-            return ST.seat_rule(r, P, past)
+    # (an answer to a row that opens no window is the seat rule's: window.rule reads that itself since 0.7.14)
     return WN.rule(r, P, past)
 
 
@@ -89,8 +88,51 @@ def late_row_repair():
     return [KP.GS, KP.GD1, o0, p, r1, L1, late, r2, L2]
 
 
+def asked(cites, again=None, again_cites=(), late=False, withdrawn=False):
+    """The target saw a request and kept signing. k1 asks at day 2 (`op`); g1 then signs s0, s1 and s2, each with the request and
+    the row before it in its past (days 3, 4, 5). `cites`: what the waiting row of `op` cites (None: no waiting row and no landing of `op`).
+    `again`: k1 asks anew at day 10 (`op2`), naming `again` (the rows the new request has in its past); its waiting row cites
+    `again_cites`, and it lands a day on. `late`: g1 signs once more inside the new day. `withdrawn`: k1 first withdraws `op`."""
+    day = EW
+    rows = [KP.GS, KP.GD1, dict(WN.opener("op", "k1", POL, "S", ("d1",), target="g1"), at=2 * day)]
+    rows += [note("s%d" % i, (3 + i) * day, ("op",) + (("s%d" % (i - 1),) if i else ())) for i in range(3)]     # each on the one before
+
+    def held(i, of, at, c):
+        r = WN.receipt(i, "k1", of, at)
+        return dict(r, names=tuple(r["names"]) + tuple(c), **({"cites": tuple(c)} if c else {}))
+    if cites is not None:
+        rows += [held("r", "op", 10 * day, cites), WN.landing("L", "k1", "op", "r", "landed", 11 * day)]
+    if withdrawn:
+        rows.append(WN.answer("w", "k1", "op", "withdraw", ("op",)))
+    if again is not None:
+        rows += [dict(WN.opener("op2", "k1", POL, "S", ("d1",), target="g1", names=tuple(again) + (("w",) if withdrawn else ())),
+                      at=10 * day),
+                 held("r2", "op2", 10 * day, again_cites), WN.landing("L2", "k1", "op2", "r2", "landed", 11 * day)]
+        if late:
+            rows.append(note("s9", 10 * day + 5, ("op2",)))
+    return rows
+
+
+_SEEN = ("s0", "s1", "s2")
 # (name, rows, outcome): the proposal is "op"
 CASES = [
+    # the target saw the request and kept signing (a waiting row cites row by row; asking again starts a new day)
+    ("the target signed three rows over the request, and a waiting row cites all three: it lands a day on", asked(_SEEN), "landed"),
+    ("the waiting row cites only the newest of the three: a cited row covers no other, and the two uncited are signs of life",
+     asked(("s2",)), "contested"),
+    ("the waiting row cites two of the three: the third is a sign of life", asked(("s1", "s2")), "contested"),
+    ("the asker asks anew, the new request having the three rows in its past and its waiting row citing the newest: the new "
+     "request lands", asked(None, _SEEN, ("s2",)), "landed", "op2"),
+    ("and the first request stays open", asked(None, _SEEN, ("s2",)), "open"),
+    ("a new request that has the three rows in its past needs none of them cited: they are before it", asked(None, _SEEN),
+     "landed", "op2"),
+    ("a new request that does not have them in its past, its waiting row citing the newest: the older fall by their instants",
+     asked(None, (), ("s2",)), "landed", "op2"),
+    ("the target signs once more inside the new day: the new request is contested", asked(None, _SEEN, ("s2",), late=True),
+     "contested", "op2"),
+    ("the asker withdraws the first request and asks anew: the first is refused", asked(None, _SEEN, ("s2",), withdrawn=True),
+     "refused"),
+    ("and the new one lands", asked(None, _SEEN, ("s2",), withdrawn=True), "landed", "op2"),
     ("a lost phone: the target's rows all older than or equal to the cited one: lands", world([("o0", 0), ("o1", 5)]), "landed"),
     ("a later row, concurrent with the landing, is a sign of life", world([("o0", 0)], extra=[note("x", 9)]), "contested"),
     ("a row at the cited instant (a tie) is no sign of life", world([("o0", 5)], extra=[note("x", 5)]), "landed"),
@@ -155,7 +197,7 @@ def main():
                 break
     caught = 0
     PLANTS = ("silence_past_unread", "silence_tie_alive", "silence_no_instant_silent", "silence_unheld_counts_all",
-              "silence_line3_unread", "silence_line3_wide", "silence_cited_row_counts")
+              "silence_line3_unread", "silence_line3_wide", "silence_cited_row_counts", "silence_cite_covers_past")
     for pl in PLANTS:
         WN.MUT.add(pl)
         try:

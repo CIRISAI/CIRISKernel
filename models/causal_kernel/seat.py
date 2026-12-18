@@ -2012,7 +2012,7 @@ def withdraws_as_author(by, before, r, t):
     return pr is None and s == k and "own_key_refused" not in MUT and own_key_live(by, before, r)
 
 
-def withdrawal_by_author(S, wid):
+def withdrawal_by_author(S, wid, kept=None):
     """Whether the withdrawal on row `wid` is by the author of the row it names, read over everything the reader HOLDS (R3):
     the one answer for "may this key take that row back" (CC 2.4.1.1 rule 1), for a caller that reads content.
     The withdrawal's signer is read as an authored act reads it at the withdrawal (author_person_at: an end of the key that
@@ -2024,16 +2024,29 @@ def withdrawal_by_author(S, wid):
     (CC 2.6.1.7), for a row it signed before the removal as for one signed after.
     One key that speaks for nobody still takes back a row it signed itself: a key two persons' lists hold, which is live,
     unremoved and unrevoked (ruled 2026-12-18).
+    `kept`: for a target whose own past the reader no longer holds (it dropped it, or holds the target itself no more), what
+    it kept: (the target's signer, its instant or None, the ids of the key-end rows its past held: key_ends_before, gathered
+    while the past was held). The target's party is then read from those in place of the target's past, and the answer is the
+    one the full reading gives. A reader that kept nothing waits: an empty set read as "no end" would give a removed key's
+    later row to its person (MUTATION kept_ends_unread: the kept ids are not read).
     MUTATIONS same_key_always (the key that signed the target always takes it back), two_lists_own_refused,
     target_by_authority (the target's signer read as an act's, so a later removal beside the row takes its author)."""
     w = S.by.get(wid)
-    t = S.by.get(w.get("target")) if w is not None else None
-    if t is None or not S.C.get(wid) or not S.C.get(t["id"]): return False
-    k, s = w["signer"], t["signer"]
-    if "same_key_always" in MUT and k == s: return True
+    if w is None or not S.C.get(wid): return False
     past = lambda a, b: a in S.anc.get(b, ())
+    k = w["signer"]
+    if kept is not None:
+        s, at, ids = kept
+        if "kept_ends_unread" in MUT: ids = ()
+        pt = rep_of(link_rows(list(S.Cs), kept=(s, at, ids)), s)
+    else:
+        t = S.by.get(w.get("target"))
+        if t is None or not S.C.get(t["id"]): return False
+        s = t["signer"]
+        pt = rep_of(link_rows(list(S.Cs), past, t["id"]), s) if "target_by_authority" not in MUT \
+            else author_person_at(S, t["id"], s)
+    if "same_key_always" in MUT and k == s: return True
     pr = author_person_at(S, wid, k)
-    pt = rep_of(link_rows(list(S.Cs), past, t["id"]), s) if "target_by_authority" not in MUT else author_person_at(S, t["id"], s)
     if pr is not None and pr == pt: return True
     if pr is not None or k != s or "two_lists_own_refused" in MUT: return False
     anc = S.anc[wid]
@@ -5337,42 +5350,62 @@ def _end_rows(P):
             or (q["kind"] == "landing" and q.get("says") == "landed" and (by.get(q.get("of")) or {}).get("window") == "self_roster_evict")]
 
 
-def link_rows(P, past=None, rid=None):
+def link_rows(P, past=None, rid=None, kept=None):
     """P as the LINK from a device to its person reads it (R3b of PERSONS_AND_DEVICES.md): everything held, with no end read,
     except the ends in the past of the row `rid` the voice is on (an end is read at that row's own past, strictly: a removal
-    beside the row, or after it, takes no voice from it). rid None: no end at all (the member fold of a base). MUTATIONS
-    link_ends_all_read: every end held is read (the reading before); link_end_concurrent_read: an end beside the row is read
-    too."""
+    beside the row, or after it, takes no voice from it). rid None: no end at all (the member fold of a base).
+    `kept`: for a row whose own past the reader no longer holds, what it kept of it: (the row's signer, its instant or None,
+    the ids of the key-end rows its past held: key_ends_before). Read in place of `rid` and `past`; the answer is the one
+    the row's own past would give. MUTATIONS link_ends_all_read: every end held is read (the reading before);
+    link_end_concurrent_read: an end beside the row is read too."""
     if "link_ends_all_read" in MUT:
         return P
     ends = {e["id"] for e in _end_rows(P)}
     if not ends:
         return P
-    row = {q["id"]: q for q in P}.get(rid)
+    if kept is not None:
+        signer, at, ids = kept
+        ids = frozenset(ids)
+        on_row, in_past, beside = True, (lambda q: q in ids), (lambda q: False)
+    else:
+        row = {q["id"]: q for q in P}.get(rid)
+        signer, at = (row["signer"], row.get("at")) if row is not None else (None, None)
+        on_row = rid is not None and past is not None
+        in_past = lambda q: past(q, rid)
+        beside = lambda q: not past(rid, q) and q != rid
+        if row is None: signer = None
 
     def revoked_for_row(q):
-        """A key's own key-lane revocation, against the key's voice on row `rid`: read at the row's past and nowhere else (R3b
+        """A key's own key-lane revocation, against the key's voice on the row: read at the row's past and nowhere else (R3b
         comes before D12, or anyone could undo a finished decision by revoking their own key afterwards). In the past: with
         no moment stated the key's acts are void; with one, the rows before it stand, a row at or after it, or one stating no
         instant, is void. MUTATIONS link_revocation_outside_past: read although it is not in the past;
         link_revocation_moment_unread: any revocation in the past ends the key, whatever the moment."""
-        if row is None or q.get("key") != row["signer"]:
+        if signer is None or q.get("key") != signer:
             return False
-        if not past(q["id"], rid) and "link_revocation_outside_past" not in MUT:
+        if not in_past(q["id"]) and "link_revocation_outside_past" not in MUT:
             return False
-        if "link_revocation_moment_unread" in MUT or q.get("ra") is None or row.get("at") is None:
+        if "link_revocation_moment_unread" in MUT or q.get("ra") is None or at is None:
             return True
-        return row["at"] >= q["ra"]
+        return at >= q["ra"]
 
-    def kept(q):
+    def keep(q):
         if q["id"] not in ends:
             return True
-        if rid is None or past is None:
+        if not on_row:
             return False
         if q["kind"] == "revoke":
             return revoked_for_row(q)
-        return past(q["id"], rid) or ("link_end_concurrent_read" in MUT and not past(rid, q["id"]) and q["id"] != rid)
-    return [q for q in P if kept(q)]
+        return in_past(q["id"]) or ("link_end_concurrent_read" in MUT and beside(q["id"]))
+    return [q for q in P if keep(q)]
+
+
+def key_ends_before(S, rid):
+    """The ids of the key-end rows (an unseat, a key's revoke, the landing of a one-day eviction: _end_rows) among the concluded
+    rows in the past of row `rid`. What a holder keeps of a row's past when it drops that past: with the row's signer and
+    instant it is all withdrawal_by_author reads of a target's past (link_rows `kept`)."""
+    anc = S.anc.get(rid, ())
+    return frozenset(e["id"] for e in _end_rows(S.Cs) if e["id"] in anc)
 
 
 def rep_at(P, past, rid, k, member=False):
