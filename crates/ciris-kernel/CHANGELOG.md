@@ -1,5 +1,30 @@
 # Changelog — ciris-kernel
 
+## [0.7.8]
+
+The rulings of 2026-12-17 (CC 2.4.1.1, CC 3.2 (iii)). No signature changed.
+
+- An owner binding stated by a device that later revokes its own key stands where the revocation's moment comes after it, or has it
+  in its past; it falls under a revocation that states no moment, or one before it. Was: it fell under any own revocation.
+  `seat::live_owner`, `live_binding`, `nodes_of`.
+- An offer of a duty or a role is accepted by the person it invites from any live device. Was: by the invited key alone.
+- A one-holder clause of a window (a moderator's answer) reads the holders at the head the opener names: a holder's laying down
+  ends no answer it gave before. Was: read over every row held, so the recount dropped it. `window::outcome`.
+- A key's own revocation and a vote: outside a device list, a voice on a counted row stands only where the revocation has that row
+  in its past, or a settled act was counted over it. A stated moment spares no voice: the instant a row states is its proposer's.
+  (As 0.7.x reads it; said here.)
+- The model reads an answer that names a list by its first key, as the crate does.
+- CI: the budgets of the `check` job and of `fixtures current` follow the clock (150 and 45 minutes); from 0.7.4 both ran past
+  their limits on main and were cancelled with no step failed.
+
+**Not in this release.**
+
+- A device whose place on a list landed through an answer that one of its acts does not have in its past: the seat readings (an
+  acceptance, the withdrawal of a seat) read that act as nobody's, where `seat::author_person_at` reads the person. Until the next
+  release such an act cites that answer (the `cites` of `seat::next_change_names` for the list).
+- A key on two persons' lists speaks for no one (CC 4.4.3.30). `seat::author_person_at` reads the lists from the act's own past
+  and can still answer a person there; one reading for every function is in the next release.
+
 ## [0.7.7]
 
 - A one-day request that is also a counted change (a list change with `evicts` or `adds`, the one row ADOPTING describes) is opened

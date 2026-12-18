@@ -3670,7 +3670,17 @@ class Seats:
         # stands, at or after it (or with none stated) is void. The person's name outlives the key (the owner is the author)
         if not live: return recs
         P0 = list(self.S.Cs)
-        recs = [r for r in recs if r.get("by") is None or "live_owner_revocation_unread" in MUT or not key_revoked(P0, r["by"], t)]
+        # (CC 2.4.1.1, ruled 2026-12-17: a binding stated before the key's revoked_after stands; one stated at or after it, or under a
+        # revocation that states no moment, falls: the one act rule, revoked_after_act. MUTATION binding_key_end_by_now: any own
+        # revocation of the statement key ends the binding)
+        pst = lambda a, b: a in self.S.anc.get(b, ())
+        def spared(r):
+            if "binding_key_end_by_now" in MUT: return not key_revoked(P0, r["by"], t)
+            o = dict(self.S.by[r["offer"]], signer=r["by"])
+            return not any(e["kind"] == "revoke" and e["signer"] == r["by"] and e.get("key", e["signer"]) == r["by"]
+                           and revoked_after_act(e, o, pst, self.S.by) is False for e in P0)
+        recs = [r for r in recs if r.get("by") is None or "live_owner_revocation_unread" in MUT
+                or not key_revoked(P0, r["by"], t) or spared(r)]
         return recs
 
     def owner_binding(self, node):
@@ -4961,7 +4971,9 @@ def reseated_before(S, e, rid, k):
     Each eviction is judged alone: one that comes after the occurrence still ends the key. MUTATION reseat_unread."""
     if "reseat_unread" in MUT: return False
     obj, sc = e.get("obj"), e.get("scope")
-    if k == first_key_of(S.by, obj): return False        # D9: the list's first key is never added back (a new key for the device)
+    # D9: the list's first key is never added back (a new key for the device). A belt: its re-addition never stands (Seats' first_back),
+    # so no seat row below re-seats it
+    if k == first_key_of(S.by, obj): return False
     mine = S.anc[rid] | {rid}
     seat_rows = [q["id"] for q in S.Cs if q["kind"] == "offer" and q.get("obj") == obj and q.get("scope") == sc
                  and k in q.get("to", ()) and not (self_roster_change(q) and q["id"] in S.C and not stands(S, q["id"]))]
@@ -6428,7 +6440,12 @@ def quorum_standing(rows, anc, q):
     ids = anc(q["id"])
     P = [x for x in rows if x["id"] in ids]
     past = lambda a, b: a in anc(b)
-    ans = [a for a in rows if a["kind"] == "answer" and a.get("obj") == q["obj"]
+    # the answer's object is the roster: its own row, or its identity key (the key that signed its founding row), read as the
+    # roster (MUTATION answer_identity_key_unread: the row alone)
+    f = next((x for x in rows if x["id"] == q["obj"]), None)
+    ident = f["signer"] if f is not None and "answer_identity_key_unread" not in MUT else None
+    ans = [a if a.get("obj") == q["obj"] else dict(a, obj=q["obj"]) for a in rows if a["kind"] == "answer"
+           and (a.get("obj") == q["obj"] or (ident is not None and a.get("obj") == ident))
            and (a.get("of") == q["id"] or "other_proposal_assent" in MUT)]
     if q.get("policy") == "self_roster_evict" and target_assents(q["policy"]) and "answer_withdrawal_unread" not in MUT:
         # `target_voice: assent`: an answer its own signer withdrew is no answer (CC 2.4.1.1 rule 1), so a key that raised
@@ -7290,7 +7307,12 @@ def seat_rule(r, P, past, table=None, other=None):
         if _revoked_before(r, P, past): return False           # a room key whose seat's end stands is not seated again (FINAL)
         o = by.get(r.get("of"))
         if dissolved_in(P, o.get("obj") if o is not None else r.get("obj")): return False   # group_dissolved
-        return r["of"] is None or (r["of"] in by and r["signer"] in by[r["of"]].get("to", ()))
+        # an offer is accepted by its invited person from any live device (R1), read in the acceptance's own past
+        # (MUTATION offer_accept_by_key: the invited key alone)
+        if r["of"] is None: return True
+        if r["of"] not in by: return False
+        to = by[r["of"]].get("to", ())
+        return r["signer"] in to or ("offer_accept_by_key" not in MUT and bool(person_at_row(P, past, r, r["signer"]) & set(to)))
     if k == "withdraw" and resigns(r): return resignation_concludes(r, P, past, by)
     if k == "withdraw":
         t = by.get(r["target"])

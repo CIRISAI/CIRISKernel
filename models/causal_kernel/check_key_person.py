@@ -45,6 +45,7 @@ Part 2. Planted breaks (seat.MUT), each of which must change a case's answer:
     empty_head_concludes  a counted occurrence or revocation naming no head concludes (act_names_no_head unread)
     landing_head_stale_unread  a landing seats or ends at a head that is no longer the newest, or beside another landing at its head
     list_beside_bars  a change at an older head bars a later one that has seen it and doesn't name it
+    answer_identity_key_unread  an answer naming the list by its first key is not read
     built_by_past  a change is built on every row in its past, not only on the heads it names
     removal_on_landing_silences  a removal in force only through a landing drops the removed key's answer to that landing
     open_window_void_all  every row built on a proposal not landed by its count is void, its window's rows too
@@ -306,6 +307,28 @@ WINDOW_CASES += [
     ("KP3: another roster's key of p1 is no opener of this one (a self roster is counted by key)",
      SELF_WINDOW + [WN.answer("w", "d", "op", "withdraw", ("op", "ad"))], "open"),
 ]
+
+
+def _moderator_lays_down():
+    """The moderation fallback landed; the moderator MOD answers, then lays its appointment down. An answer the laying down has in
+    its past counts in the recount (read at the head: CC 3.2 (iii), ruled 2026-12-17); one after it does not."""
+    _t, cases = WN.moderation_world()
+    fb = cases[5][1]
+    rn = lambda x: "op" if x == "p" else x
+    def ren(r):
+        out = dict(r, id=rn(r["id"]), names=tuple(rn(n) for n in r.get("names", ())))
+        deep = lambda v: tuple(deep(x) for x in v) if isinstance(v, tuple) else rn(v) if isinstance(v, str) else v
+        for f in ("slot", "on", "cuts"):
+            if isinstance(out.get(f), tuple): out[f] = deep(out[f])
+        for f in ("of", "head"):
+            if isinstance(out.get(f), str): out[f] = rn(out[f])
+            elif isinstance(out.get(f), tuple): out[f] = tuple(rn(n) for n in out[f])
+        return out
+    A = WN.answer("A", "MOD", "p", "answered")
+    before = fb[:-1] + [A, dict(ST.withdraw("um", "MOD", "md", ("md", "A")), target="md"), fb[-1]]
+    after = fb + [ST.withdraw("um", "MOD", "md", ("L",)), A]
+    return [("the moderator answers, then lays its appointment down: its answer counts", [ren(r) for r in before], "contested"),
+            ("the moderator lays its appointment down, then answers: nothing", [ren(r) for r in after], "fallback")]
 
 
 def window_outcome(rows):
@@ -1492,7 +1515,9 @@ def _first_key_removed_by_two():
     """The first key P removed by its two devices, whichever of them is presented as the row's signer (G2): d3 was added by P with
     d2's assent, and the removal names that assent."""
     L = [found("S", "P"), add("a2", "S", "d2", ("P",), ("S",)), add("a3", "S", "d3", ("P",), ("a2",)), ans("y", "d2", "a3", "assent")]
-    return [("the first key removed by its two devices, %s presented as the signer" % sg[0], L + [nm(evict("x", "S", "P", sg, ("a3",)), "a3", "y")],
+    return [("an answer naming the list by its first key counts as one naming the list's row",
+             [found("S", "A"), add("b", "S", "B", ("A",), ("S",)), add("h", "S", "H", ("A",), ("b",)), ans("y", "B", "h", "assent", roster="A")],
+             "A", ["A", "B", "H"])] + [("the first key removed by its two devices, %s presented as the signer" % sg[0], L + [nm(evict("x", "S", "P", sg, ("a3",)), "a3", "y")],
              "P", ["d2", "d3"]) for sg in (("d2", "d3"), ("d3", "d2"))]
 
 
@@ -2511,8 +2536,9 @@ PLANTS = ("person_evict_unread", "person_first", "person_any_kind", "person_end_
           "claimed_cosigner_counted", "seat_voice_counted", "line_key_end_unread", "agent_by_seat_only", "person_key_lane_unread",
           "end_in_past_only", "softened_revocation_grants", "trusted_through_ignored", "counts_take_author_end",
           "registered_by_past", "voice_founder_unread", "voice_key_reseats", "agent_voice_adds", "agent_voice_counted", "agent_founds_alone", "room_key_no_person",
-          "roster_seat_ended", "founding_withdrawal_ends", "room_key_stays", "genesis_revoked_ends_person", "empty_list_removal_stands", "landed_addition_bars", "landed_removal_bars", "undone_head_voids", "undone_head_own_past", "built_by_past", "list_beside_bars", "removal_on_landing_silences", "first_key_readded", "fold_seated_base_self", "fold_answers_unread") + SV_PLANTS + ANSWER_PLANTS + RCV_PLANTS + LIVE_OWNER_PLANTS
-KE_PLANTS = ("person_key_lane_unread",)   # planted in key_end: a key's one set of ends
+          "roster_seat_ended", "founding_withdrawal_ends", "room_key_stays", "genesis_revoked_ends_person", "empty_list_removal_stands", "landed_addition_bars", "landed_removal_bars", "undone_head_voids", "undone_head_own_past", "answer_identity_key_unread", "duty_holders_read_now", "built_by_past", "list_beside_bars", "removal_on_landing_silences", "first_key_readded", "fold_seated_base_self", "fold_answers_unread") + SV_PLANTS + ANSWER_PLANTS + RCV_PLANTS + LIVE_OWNER_PLANTS
+KE_PLANTS = ("person_key_lane_unread",)
+WN_PLANTS = ("duty_holders_read_now",)   # planted in window: the holders a one-holder clause reads, read at the head
 
 
 def answer(rows, k):
@@ -2541,6 +2567,17 @@ LANDED_CASES += [
      [SP[1], ST.offer("adn", "p1", "kn", "self", "S1", "group", ("S1",), head=(), policy="self_roster_add", counted="self",
                       cosigners=("kn",))], lambda s: bool(s.C.get("adn")), False),
 ]
+
+
+
+WINDOW_CASES += _moderator_lays_down()
+
+
+# D9 for the rows a removed first key signs: an addition of it after its removal re-seats it for nothing it signs
+_L9 = [found("S", "A"), add("b", "S", "B", ("A",), ("S",)), add("c", "S", "C", ("A", "B"), ("b",)), evict("x", "S", "A", ("B", "C"), ("c",))]
+_A9 = add("ra", "S", "A", ("B", "C"), ("x",))
+LANDED_FX.append(("a removed first key added back by the others: a row it signs with the addition in its past is no one's",
+                  _L9 + [_A9, R("post", "note", "A", ("ra",), family="chat:message")], "author", "post", "A", None, False, None))
 
 
 def main():
@@ -2642,7 +2679,7 @@ def main():
     problems += rcv_problems() + answer_problems() + sv_problems() + landed_fx_problems() + landed_world_problems() + voice_problems()
     caught = 0
     for plant in PLANTS:
-        (KE.MUT if plant in KE_PLANTS else AU.MUT if plant in RCV_PLANTS else ST.MUT).add(plant)
+        (KE.MUT if plant in KE_PLANTS else AU.MUT if plant in RCV_PLANTS else WN.MUT if plant in WN_PLANTS else ST.MUT).add(plant)
         try:
             hit = [c[0] for c in CASES if answer(c[1], c[2]) != c[3]] + \
                   [c[0] for c in AUTHOR_CASES if author_answer(c[1], c[2], c[3]) != c[4]] + \
@@ -2663,6 +2700,7 @@ def main():
             ST.MUT.discard(plant)
             KE.MUT.discard(plant)
             AU.MUT.discard(plant)
+            WN.MUT.discard(plant)
         caught += bool(hit)
         print("  plant %-20s %s" % (plant, "caught by %d cases, first: %s" % (len(hit), hit[0]) if hit else "NOT CAUGHT"))
         if not hit:
@@ -2683,3 +2721,4 @@ def main():
 
 if __name__ == "__main__":
     sys.exit(main())
+

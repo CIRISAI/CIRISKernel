@@ -64,7 +64,9 @@ jobs:
     # independent and want running in parallel, each with a target directory of its own.
     # 2026-11-22: done across runners. The plants are crate.yml's four `plants` jobs, and this job skips the step
     # (CHECK_SKIP_PLANTS). The budget is left at 75 until the clock shows what the job now takes.
-    timeout-minutes: 75
+    # 2026-12-17: 67 minutes at 0.7.3; from 0.7.4 (eleven more check steps, check_key_person alone half an hour) every run on
+    # main ran past 75 and was cancelled, with no step failed. Raised to 150 from the clock: again a budget, not a fix.
+    timeout-minutes: 150
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5

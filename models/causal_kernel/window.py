@@ -692,7 +692,11 @@ def _base(rows, past, p, spec=None):
         included (an agent acts under its seat by the acts one signature resolves; the ruling of 2026-11-25)."""
         if name in ("all", "others", "opener") or "one_leaves_agents" in MUT: return base(name)
         if ("raw", name) not in cache:
-            cache[("raw", name)] = ST.members_at(rows, past, p["obj"], p["head"], name)
+            # read at the head the opener names (CC 3.2 (iii), R3b, ruled 2026-12-17): a holder's laying down that the head does
+            # not have in its past ends no answer it gave (MUTATION duty_holders_read_now: every row held is read)
+            at_head = rows if "duty_holders_read_now" in MUT else \
+                [q for q in rows if any(q["id"] == h or past(q["id"], h) for h in p["head"])]
+            cache[("raw", name)] = ST.members_at(at_head, past, p["obj"], p["head"], name)
         return cache[("raw", name)]
     base.raw = raw
     base.rows = rows

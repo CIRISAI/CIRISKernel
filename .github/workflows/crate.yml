@@ -129,7 +129,9 @@ jobs:
     needs: gate
     if: needs.gate.outputs.run == 'true'
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    # 2026-12-17: 1.5 minutes at 0.7.3; from 0.7.4 the generator runs the persons checks it writes from and every run on main
+    # ran past 15 and was cancelled, with no step failed. Raised to 45 from the clock: a budget, not a fix.
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5

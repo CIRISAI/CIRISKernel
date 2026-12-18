@@ -98,6 +98,15 @@ WORLDS.update({"rb_before": ([P1B, P1C, RVB], ("rvb",), "p1b"), "rb_beside": ([P
                "rb_mom_beside": ([P1B, P1C, RVM], ("a1c",), "p1b")})
 
 
+# row 9: B removed, then added back by the others; the act names the new place (r9) or only the old one (r9old)
+RA1B = add("ra1b", "S1", "p1b", ("p1", "p1c"), ("e1b",))
+WORLDS.update({"r9": ([P1B, P1C, EV, RA1B], ("ra1b",), "p1b"), "r9old": ([P1B, P1C, EV, RA1B], ("a1b",), "p1b")})
+# the add back landed by a later yes the act does not name (its own past holds the add back, not the yes)
+RA1BY = dict(add("ra1b", "S1", "p1b", ("p1",), ("e1b",)), window="self_roster_add")
+YRA = ST.R("yra", "answer", "p1c", ("ra1b",), obj="S1", of="ra1b", says="assent")
+WORLDS.update({"r9yes": ([P1B, P1C, EV, RA1BY, YRA], ("ra1b",), "p1b"), "r9yesc": ([P1B, P1C, EV, RA1BY, YRA], ("ra1b", "yra"), "p1b")})
+
+
 def stamp(kind, rows):
     """For the revocation that states a moment, the act states one before it, and the revocation does not have the act in its past."""
     at = {"rb_moment": 50, "rb_late": 150}.get(kind)
@@ -401,6 +410,10 @@ def accept_edge(kind):
     w = ST.offer("az", "p2", "p1", "member", "gcz", "group", ("gcz", "pr", "ac"), head=("gcz",),
                  policy="community_invite", cosigners=("p3", "p4"), asserted_at=50)
     return stamp(kind, r + [GZ, pr, ac, w] + after_rows(kind, "ac")), "az"
+case("row 9: a device removed and added back accepts an invitation, naming its new place or only its old one", accept_edge,
+     "seated_p1", r9=T, r9old=T)
+# (the add back landed by a later yes the act does not have in its past, worlds r9yes and r9yesc: the crate's act_signs_held reads
+# the device from the act's own past and stops there; fixed in 0.7.9 with these worlds)
 case("rows 2 to 8b: a person's device accepts an invitation to a public room", accept_edge, "seated_p1",
      unnamed={"r4": T, "r5": T}, **EDGE_WANT_ACCEPT)      # unnamed, nothing tells it from one made before the removal: the seat stands (R3a)
 
@@ -467,6 +480,19 @@ def duty_accepted(how):
         return r + [g, o, ac] + w, "od"
     return b
 case("R3a: a removal takes no duty a device accepted", duty_accepted(False), "mod_p1", r2=T, r3=T, r4=T, r5=T, r6=T)
+
+
+def duty_accepted_by(dev_kind):
+    """p1's live second device, or a removed one, accepts the duty offered to p1 (R1: any live device of the person)."""
+    def b(kind):
+        r, nm, d = world(kind)
+        g = ST.found("gd", "p2", ("p1", "p2", "p3"), {"moderate": ("p2",)}, cosigners=("p1", "p3"), names=())
+        o = ST.offer("od", "p2", "p1", "moderate", "gd", "group", ("gd",), head=("gd",), policy="duty_confer", counted="duty")
+        ac = ST.accept("acd", d, "od", tuple(nm if NAMED[0] else ()) + (("a1c",) if kind in ("r4", "r6") else ()))
+        return r + [g, o, ac], "od"
+    return b
+case("R1: the duty offered to the person is accepted from any live device", duty_accepted_by("dev"), "mod_p1",
+     unnamed={"r4": T, "r5": T}, r2=T, r3=T, r4=F, r5=F, r6=T)   # unnamed, beside the removal: it stands (R3a, row 8b)
 case("R3a: a duty is laid down by a live device, not by a removed one", duty_accepted(True), "mod_p1", r2=F, r3=F, r4=T, r5=T, r6=F)
 
 
@@ -684,7 +710,7 @@ case("after the resignation of a device, the person is not a member", leave_memb
      agent=("p1", "p2", "p3", "p4"))
 
 
-PLANTS = ("removal_takes_seat", "acceptance_ended_by_any", "founding_key_view_unread", "lone_conferral_kept", "key_row_any_window", "key_row_class_unread", "revoked_list_by_reach", "election_held_unread", "revoked_after_unread", "revoked_seat_unspared", "end_reach_at_landing", "trusted_through_ignored", "offer_withdrawn_by_key", "countersign_held_unread", "links_take", "reconsider_reader_unread", "links_unread", "act_link_in_past_only", "act_end_unreached_unread", "lone_act_by_key", "lone_removal_by_key", "reconsider_target_by_key", "review_by_key", "release_by_key",
+PLANTS = ("offer_accept_by_key", "removal_takes_seat", "acceptance_ended_by_any", "founding_key_view_unread", "lone_conferral_kept", "key_row_any_window", "key_row_class_unread", "revoked_list_by_reach", "election_held_unread", "revoked_after_unread", "revoked_seat_unspared", "end_reach_at_landing", "trusted_through_ignored", "offer_withdrawn_by_key", "countersign_held_unread", "links_take", "reconsider_reader_unread", "links_unread", "act_link_in_past_only", "act_end_unreached_unread", "lone_act_by_key", "lone_removal_by_key", "reconsider_target_by_key", "review_by_key", "release_by_key",
           "reply_by_key", "stay_by_key", "resign_by_key", "remover_by_key", "receipt_by_key", "countersign_by_key")
 
 

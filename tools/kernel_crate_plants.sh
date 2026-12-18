@@ -63,7 +63,9 @@ plant "a lone conferrer's concurrent withdrawal is unread" src/seat.rs 'g.in_pas
 plant "a device list reads the sibling-safe line" src/line.rs '    if spec.strict(c, r, m) {' '    if false && spec.strict(c, r, m) {'
 plant "an open proposal over a device list draws the strict line" src/seat.rs 'Some(o) if is_self_kind(kind_of(self.law, &get, &o)) => stands(c, self.law, self.spec, m),' 'Some(o) if is_self_kind(kind_of(self.law, &get, &o)) => true,'
 plant "a removed first key is added back (an addition seats it)" src/seat.rs '                        && !o.obj().is_some_and(|ob| first_back(oi, &ob, k))' ''
-plant "a removed first key is a re-seated key for the rows it signs" src/seat.rs '    if first_key_of::<R>(law, &|i: &R::Id| g.idx(i).map(|j| g.row(j)), obj).as_ref() == Some(k) {' '    if false {'
+# retired in 0.7.8: "a removed first key is a re-seated key for the rows it signs" (reseated_before's D9 belt): a first key's
+# re-addition never stands (Seats' first_back), so no seat row re-seats it and the belt is unreachable; the case stays in
+# check_key_person (LANDED_FX, "a removed first key added back by the others").
 plant "an opening asks the old head rule (every one-day request after the first is refused)" src/window.rs '            && seat::newer_landed_head_in_past(p, law, spec, &obj, r.head())' '            && seat::newer_head_in_past(p, law, &obj, r.head(), &Default::default())'
 plant "a device list's count is re-counted behind its signers' later change" src/seat.rs '    if is_self_kind(kind_of(law, &|i: &R::Id| g.idx(i).map(|j| g.row(j)), o)) {' '    if false {'
 plant "a device list's change is counted again in the fold (D11, R3b)" src/seat.rs '                if r.obj().is_some_and(|o| is_self_kind(kind_of(self.law, &get, &o))) {
@@ -1564,7 +1566,9 @@ plant "node claims: a removal that does not reach an act takes no authority" src
 plant "node claims: a device's withdrawal of a binding ends it only if it is the author" src/seat.rs '    act_person(c, law, spec, wi, s, kv_of::<R, _>(spec), &skip, false).as_ref() == Some(a)' '    s == a'
 plant "node claims: the owner's revocation of the node key is read by the signer alone" src/seat.rs '            act_person(c, self.law, self.spec, q, qr.signer(), kv_of::<R, _>(self.spec), &|_| false, false).as_ref()' '            Some(qr.signer().clone()).as_ref()'
 plant "node claims: a person with a revoked first key has no live key" src/seat.rs '    cand.iter().any(|k| !crate::key_end::revoked_at(c, k, at))' '    !crate::key_end::revoked_at(c, o, at)'
-plant "node claims: a binding by a key that revoked itself stands" src/seat.rs '        seats.owner_rows_by(node).into_iter().filter(|x| !crate::key_end::revoked_at(c, &x.2, at)).collect();' '        seats.owner_rows_by(node).into_iter().collect();'
+plant "node claims: a binding by a key that revoked itself stands" src/seat.rs '            !crate::key_end::revoked_at(c, &x.2, at)
+                ||' '            true
+                ||'
 plant "node claims: a voice's nodes are owned by its first room key alone" src/seat.rs '                    || (g.to().contains(owner) && {' '                    || (false && {'
 plant "an ended room key owns" src/seat.rs 'voice_holds(&obj, sc.as_ref(), owner)' '({ let _ = (&voice_holds, sc); g.to().contains(owner) })'
 plant "a room key owns by no voice seat (the room-key reading dropped)" src/seat.rs '            && kind_of(law, get, &obj) == Some(CommunityKind::Voice)' '            && kind_of(law, get, &obj) != Some(CommunityKind::Voice)'
@@ -2217,6 +2221,12 @@ plant "node claims: a removal that names a binding as trusted takes it all the s
 # caught by: tests/signer_links.rs
 plant "window: an opener is opened by its presented signer alone" src/window.rs '        return Some(Ok(any || seated(r, &rows, &past, law, spec, &ms, &obj)));' '        let _ = any;
         return Some(Ok(seated(r, &rows, &past, law, spec, &ms, &obj)));'
+# caught by: tests/node_claims.rs (N7: a binding stated before its key's revoked_after stands)
+plant "node claims: any own revocation of the statement key ends the binding" src/seat.rs '                || !c.g.idx(&x.1).is_some_and(|oi| own_revocation_voids(c, oi, &x.2))' '                || false'
+# caught by: tests/acts_person.rs (R1: the duty offered to the person is accepted from any live device)
+plant "acts by person: an offer is accepted by the invited key alone" src/seat.rs '                o.to().contains(r.signer()) || {' '                o.to().contains(r.signer()) || false && {'
+# caught by: tests/key_person.rs (window cases: the moderator answers, then lays its appointment down)
+plant "window: the holders a one-holder clause reads are read over every row held" src/window.rs '            .filter(|q| self.head.iter().any(|h| q.id() == h || (self.past)(q.id(), h)))' '            .filter(|q| { let _ = q; true })'
 if [ "$n" -eq 1 ]; then
   echo "ciris-kernel plants: $caught of $total caught"
 else
