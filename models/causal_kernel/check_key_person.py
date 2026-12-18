@@ -2592,7 +2592,7 @@ PLANTS = ("person_evict_unread", "person_first", "person_any_kind", "person_end_
           "claimed_cosigner_counted", "seat_voice_counted", "line_key_end_unread", "agent_by_seat_only", "person_key_lane_unread",
           "end_in_past_only", "two_lists_by_past", "other_list_end_read", "softened_revocation_grants", "trusted_through_ignored", "counts_take_author_end",
           "registered_by_past", "voice_founder_unread", "voice_key_reseats", "agent_voice_adds", "agent_voice_counted", "agent_founds_alone", "room_key_no_person",
-          "roster_seat_ended", "founding_withdrawal_ends", "room_key_stays", "genesis_revoked_ends_person", "empty_list_removal_stands", "landed_addition_bars", "landed_removal_bars", "undone_head_voids", "undone_head_own_past", "answer_identity_key_unread", "duty_holders_read_now", "built_by_past", "list_beside_bars", "removal_on_landing_silences", "first_key_readded", "fold_seated_base_self", "fold_answers_unread") + SV_PLANTS + ANSWER_PLANTS + RCV_PLANTS + LIVE_OWNER_PLANTS
+          "roster_seat_ended", "founding_withdrawal_ends", "room_key_stays", "genesis_revoked_ends_person", "empty_list_removal_stands", "landed_addition_bars", "landed_removal_bars", "undone_head_voids", "undone_head_own_past", "answer_identity_key_unread", "duty_holders_read_now", "built_by_past", "list_beside_bars", "removal_on_landing_silences", "first_key_readded", "fold_seated_base_self", "fold_answers_unread") + ("type_from_past", "node_signer_person", "type_any_record_unread", "node_founder_seated", "node_admitted_seated", "infra_person_unsigned_ok", "founding_node_needs_sign", "person_rule_any_roster") + SV_PLANTS + ANSWER_PLANTS + RCV_PLANTS + LIVE_OWNER_PLANTS
 KE_PLANTS = ("person_key_lane_unread",)
 WN_PLANTS = ("duty_holders_read_now",)   # planted in window: the holders a one-holder clause reads, read at the head
 
@@ -2636,6 +2636,94 @@ _L9 = [found("S", "A"), add("b", "S", "B", ("A",), ("S",)), add("c", "S", "C", (
 _A9 = add("ra", "S", "A", ("B", "C"), ("x",))
 LANDED_FX.append(("a removed first key added back by the others: a row it signs with the addition in its past is no one's",
                   _L9 + [_A9, R("post", "note", "A", ("ra",), family="chat:message")], "author", "post", "A", None, False, None))
+
+
+
+# 0.7.16 (the Constitution's reading of 2026-12-18: CC 3.1.3.2 "A node gives no acceptance" and "A node at founding"; CC 3.2
+# "Infrastructure does not vote" and Trust + serve; CC 3.2 "Who owns a key"). A founding stands only where a PERSON's
+# signature is on it, in any room kind: a founder is no person where ANY held key record of its key has an identity type
+# that includes `node` or `agent`, read from every record held, never from the founding's own past. A founding no person
+# signs is admitted, concludes nothing and seats nobody (`no_person_founder`). Over a room that is not `infrastructure` a
+# node's key is never seated, as founder or as member. Over an `infrastructure` community the founding seats its listed
+# nodes by the persons' signatures (a node never signs it) and stands only where every listed person signed.
+def _reg(i, k, ident):
+    return ST.offer(i, k, k, "registered", k, "self", identity=(ident,))
+
+
+def _fcase(name, rows, held, probes):
+    """(name, rows, the key records held beside them, [(probe, expected)]): a probe is ("c", row id): stands;
+    ("h", scope, room): the holders of that seat."""
+    return (name, rows, tuple(held), probes)
+
+
+def _probe(S, pr):
+    return ST.stands(S, pr[1]) if pr[0] == "c" else sorted(ST.Seats(S).holders(pr[1], pr[2]))
+
+
+FP_N = (_reg("ra", "a", "node"), _reg("rb", "b", "node"))
+FP_U = (_reg("ra", "a", "user"), _reg("rb", "b", "user"))
+FP_G = (_reg("ra", "a", "agent"), _reg("rb", "b", "agent"))
+FP_F = ST.found("f", "a", ["a", "b"], cosigners=("b",))
+FP_FL = ST.found("f", "a", ["a", "b"], cosigners=("b",), names=("ra", "rb"))          # the records in its past
+FP_N3 = R("n3", "note", "a", ("f",), head=("f",))
+FP_MIX = (_reg("ra", "a", "node"), _reg("rb", "b", "user"))
+FP_TWO = (_reg("ra", "a", "user"), _reg("ra2", "a", "node"))                          # one key, two held records
+FP_I = lambda **kw: ST.offer("g", "p1", kw.pop("to", ("p1", "p2", "n1")), "founder", "@", "self",
+                             cosigners=kw.pop("cosigners", ("p2",)), cohort_subkind="infrastructure",
+                             consensus_protocol="quorum:2/3", **kw)
+FP_RN = _reg("rn", "n1", "node")
+FP_RN2 = FP_RN
+FP_LONE = ST.found("f", "a", ["a"])
+FP_GO = ST.found("go", "p1", ["p1"])
+FP_ADM = ST.offer("goz", "p1", "n9", "member", "go", "group", ("go",), head=("go",), policy="community_invite",
+                  cosigners=("n9",))
+FOUNDING_CASES = [
+    _fcase("a community of two nodes, the records unlinked to it: it concludes nothing and seats nobody (world 2)",
+           list(FP_N) + [FP_F, FP_N3], FP_N, [(("c", "f"), False), (("h", "member", "f"), [])]),
+    _fcase("the same, the records in its past", list(FP_N) + [FP_FL, FP_N3], FP_N,
+           [(("c", "f"), False), (("h", "member", "f"), [])]),
+    _fcase("a community of two agents concludes nothing (as before)", list(FP_G) + [FP_FL], FP_G,
+           [(("c", "f"), False), (("h", "member", "f"), [])]),
+    _fcase("two users found it: seated both", list(FP_U) + [FP_F], FP_U, [(("c", "f"), True), (("h", "member", "f"), ["a", "b"])]),
+    _fcase("no key record held: both are persons and seated", [FP_F], (), [(("c", "f"), True), (("h", "member", "f"), ["a", "b"])]),
+    _fcase("a node signs beside a person: it concludes, and the node is not seated as a member",
+           list(FP_MIX) + [FP_F], FP_MIX, [(("c", "f"), True), (("h", "member", "f"), ["b"])]),
+    _fcase("a person's key whose second held record says node is no person: a lone founding concludes nothing",
+           list(FP_TWO) + [FP_LONE], FP_TWO, [(("c", "f"), False)]),
+    _fcase("a later admission of a node-typed key to a community seats it nowhere",
+           [_reg("rn9", "n9", "node"), FP_GO, FP_ADM], [_reg("rn9", "n9", "node")],
+           [(("c", "goz"), True), (("h", "member", "go"), ["p1"])]),
+    _fcase("an infrastructure community founded by its persons seats its listed node as a node, never a founder",
+           [FP_RN, FP_I()], [FP_RN], [(("c", "g"), True), (("h", "founder", "g"), ["p1", "p2"]), (("h", "node", "g"), ["n1"])]),
+    _fcase("the same, the node's own signature on it: it is still a node's seat, never a founder's",
+           [FP_RN, FP_I(cosigners=("p2", "n1"))], [FP_RN],
+           [(("c", "g"), True), (("h", "founder", "g"), ["p1", "p2"]), (("h", "node", "g"), ["n1"])]),
+    _fcase("an infrastructure community whose listed person did not sign stands nowhere",
+           [FP_RN, FP_I(cosigners=())], [FP_RN], [(("c", "g"), False), (("h", "node", "g"), [])]),
+    _fcase("an infrastructure community of nodes alone concludes nothing", [FP_RN, ST.offer(
+        "g", "n1", ("n1",), "founder", "@", "self", cohort_subkind="infrastructure", consensus_protocol="quorum:1/1")],
+        [FP_RN], [(("c", "g"), False)]),
+    _fcase("a node's own roster of keys is no room: its founding concludes (the person rule is a room's)",
+           [FP_RN2, ST.found("sf", "n1", ["n1"], scope="self", names=("rn",))], [FP_RN2], [(("c", "sf"), True)]),
+    _fcase("an agent's own roster of keys concludes as well", [_reg("rg", "g1", "agent"), ST.found("sg", "g1", ["g1"], scope="self", names=("rg",))],
+           [_reg("rg", "g1", "agent")], [(("c", "sg"), True)]),
+    _fcase("a node's owner binding is its own proof and its owner's: it concludes (CC 3.2, unchanged)",
+           [FP_RN, ST.offer("nb", "n1", "o1", "owner", "n1", "self", cosigners=("o1",))], [FP_RN],
+           [(("c", "nb"), True)]),
+]
+def founding_problems():
+    out = []
+    for name, rows, held, probes in FOUNDING_CASES:
+        with ST.holding(held):
+            S = CK.concluded(CK.kept(list(ELW.opened(rows))), RULE)
+            for pr, want in probes:
+                got = _probe(S, pr)
+                if got != want: out.append("%s: %r got %r, expected %r" % (name, pr, got, want))
+            for o in orders(rows)[:41]:
+                S2 = CK.arrive(ELW.opened(o), RULE)
+                if [_probe(S2, pr) for pr, _ in probes] != [_probe(S, pr) for pr, _ in probes]:
+                    out.append("%s: order %s differs" % (name, [r["id"] for r in o])); break
+    return out
 
 
 def main():
@@ -2734,7 +2822,7 @@ def main():
         got = line_concludes(rows, rd, rid, kv)
         if got != want:
             problems.append("%s: got %r, expected %r" % (name, got, want))
-    problems += rcv_problems() + answer_problems() + sv_problems() + landed_fx_problems() + landed_world_problems() + voice_problems()
+    problems += rcv_problems() + answer_problems() + sv_problems() + landed_fx_problems() + landed_world_problems() + voice_problems() + founding_problems()
     caught = 0
     for plant in PLANTS:
         (KE.MUT if plant in KE_PLANTS else AU.MUT if plant in RCV_PLANTS else WN.MUT if plant in WN_PLANTS else ST.MUT).add(plant)
@@ -2753,7 +2841,7 @@ def main():
                   [c[0] for c in LANDED_CASES if c[2](landed_state(c[1])) != c[3]] + \
                   [c[0] for c in LINE_CASES if line_concludes(c[1], c[2], c[3]) != c[4]] + \
                   [c[0] for c in KV_LINE_CASES if line_concludes(c[1], c[2], c[3], c[5]) != c[4]] + \
-                  [c[0] for c in RCV_CASES if rcv_case(c) != c[4]] + rcv_problems() + answer_problems() + sv_hit() + landed_fx_problems()
+                  [c[0] for c in RCV_CASES if rcv_case(c) != c[4]] + rcv_problems() + answer_problems() + sv_hit() + landed_fx_problems() + founding_problems()
         finally:
             ST.MUT.discard(plant)
             KE.MUT.discard(plant)

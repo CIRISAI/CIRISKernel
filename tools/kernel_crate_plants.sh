@@ -519,7 +519,7 @@ plant "a voice's evicted first room key still speaks as the voice (0.5.1, review
 plant "a voice re-seats its evicted room key (0.5.2, ruled 2026-11-30)" src/seat.rs '&& q.scope().is_some_and(|s| voice || fin(s.as_ref()))' '&& q.scope().is_some_and(|s| fin(s.as_ref()))'
 plant "an agent's voice adds a room key (0.5.2, ruled 2026-11-30)" src/seat.rs '    row_of(by, obj).is_some_and(|g| agent_voice_founding(law, g))' '    row_of(by, obj).is_some_and(|g| agent_voice_founding(law, g) && false)'
 plant "an agent's voice is a voice in a count (0.5.5, ruled 2026-11-30)" src/seat.rs '        } else if agent_voice_founding(law, q) {' '        } else if false && agent_voice_founding(law, q) {'
-plant "a room no person signs is founded (0.5.5, the answer of 2026-11-30)" src/seat.rs '                        if is_offer && agents_only_founding(law, r, p) {' '                        if false && agents_only_founding(law, r, p) {'
+plant "a founding no person signs is founded, in any room kind (CC 3.1.3.2 A node gives no acceptance; 0.7.16, no_person_founder)" src/seat.rs '                        if is_offer && no_person_founder(law, spec, r, p) {' '                        if false && no_person_founder(law, spec, r, p) {'
 plant "the key a self roster evicts is a voice of its own eviction" src/seat.rs '    let drop_to = f.exclude_target || f.base_excludes_target || evicts;' '    let drop_to = f.exclude_target || f.base_excludes_target || (evicts && false);'
 plant "a second self roster of one identity concludes (r96 G1: re-founding)" src/seat.rs '&& p.rows().any(|q| q.signer() == r.signer() && self_founding(law, q))' '&& false'
 plant "rival self rosters of one identity read as the person's (r96 G1)" src/seat.rs '        if self_founding(law, g) && founded.get(g.signer()).is_some_and(|&n| n > 1) {' '        if false {'
@@ -2297,6 +2297,17 @@ plant "acts by person: a place landed by a later answer is read from the act's p
 # tests/node_claims.rs (N4.12)
 plant "acts by person: an end that names the act as trusted is not spared for a seat's end" src/seat.rs '            let spared = end_reaches(c, q, at) || (taken && !g.in_past(q, at));' '            let spared = g.in_past(at, q) || (taken && !g.in_past(q, at));'
 plant "node claims: an end that names the act as trusted is not spared" src/seat.rs '                && !(is_end(r) && end_reaches(c, q, at))' '                && !(is_end(r) && c.g.in_past(at, q))'
+# 0.7.16, the founding rules (CC 3.1.3.2 "A node gives no acceptance" and "A node at founding"; CC 3.2 "Infrastructure does not
+# vote" and Trust + serve), caught by: tests/founding.rs
+plant "a node signature on a founding is a founder voice (CC 3.2 Infrastructure does not vote)" src/seat.rs '    recs.get(k).is_some_and(|rs| rs.iter().any(|&(n, a)| n || a)) // any held record of the key says node or agent' '    recs.get(k).is_some_and(|rs| rs.iter().any(|&(_, a)| a))'
+plant "a key is no person only where every held key record of it says node or agent" src/seat.rs '    recs.get(k).is_some_and(|rs| rs.iter().any(|&(n, a)| n || a)) // any held record of the key says node or agent' '    recs.get(k).is_some_and(|rs| !rs.is_empty() && rs.iter().all(|&(n, a)| n || a))'
+plant "a key identity type is read from the founding own past, not from the key records held" src/seat.rs '    for &q in spec.held_records() {' '    for &q in spec.held_records().iter().take(0) {'
+plant "a founder listed in a room that is not infrastructure is seated though its key is a node (CC 3.2 Trust + serve)" src/seat.rs '                return node_typed(k); // a founder listed in a room that is not infrastructure' '                return false; // a founder listed in a room that is not infrastructure'
+plant "an admission of a node key to a room that is not infrastructure seats it (CC 3.2 Trust + serve)" src/seat.rs '            node_typed(k) // a later admission of a node key' '            false // a later admission of a node key'
+plant "an infrastructure founding stands though a listed person did not sign it (CC 3.1.3.2 A node at founding)" src/seat.rs '    r.to().iter().any(|k| !not_a_person::<R>(&agents, &recs, k) && !signed_by(r, k)) // a person listed who did not sign' '    { let _ = (&agents, &recs); false }'
+plant "an infrastructure founding seats a listed node only where the node signed it (CC 3.1.3.2 A node at founding)" src/seat.rs '                && !signed_by(o, k) // a node never signs the founding' '                && false'
+plant "a node that signed an infrastructure founding is seated as a founder (CC 3.2 Infrastructure does not vote)" src/seat.rs '            if infra_founding(o) && node_typed(k) && !scopes.is_empty() {' '            if false {'
+plant "a key own roster of keys is read as a room: a node or an agent own founding concludes nothing (CC 3.3.6.4)" src/seat.rs '    if kind.is_none() || is_self_kind(kind) {' '    if false {'
 if [ "$n" -eq 1 ]; then
   echo "ciris-kernel plants: $caught of $total caught"
 else

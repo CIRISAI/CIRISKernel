@@ -48,6 +48,22 @@ What ends a seat.
                only; one that names no seat ends every seat the row gives its signer (an end of its stay).
                A founding row of scope `duty` with no map seats every key it names as a duty holder (HOLDS gives
                that seat `member`), as before.
+    person     a founding stands only where at least one signer is a PERSON, in any room kind (CC 3.1.3.2 "A node gives no
+               acceptance" and "A node at founding"; CC 3.2 "Infrastructure does not vote"; CC 3.2 "Who owns a key": "A device
+               cannot accept anything for itself"). A key is no person where ANY key record of it the reader holds has an
+               identity type that includes `node` or `agent`. That is a fact of the key, read from every held record
+               whatever order the rows came in, never from the founding's own past; a key with no such record held is a
+               person. A founding no person signs is admitted, concludes nothing and seats nobody; its one reason is
+               `no_person_founder` (it replaces `agents_only_founding`). Over a room that is not `infrastructure` a node's
+               key is never seated, as founder or as member (CC 3.2 Trust + serve: a node serves "without being a member of
+               any room"): the founding rule, every listed member signed, counts only the persons it lists, and a later
+               admission of a node's key seats nothing. Over an `infrastructure` community the founding seats its listed
+               nodes in scope `node` by the persons' signatures, a node never signs it, and it stands only where every
+               PERSON it lists signed it; a node's standing is serve, store and replicate, never a vote. An owner binding
+               is unchanged: the node's statement on it is proof of possession and the key's own signature, not an
+               acceptance (CC 3.2). Ruled divergence, not changed here: admitting a node to an `infrastructure` community
+               asks for the node's cosignature, where CC 3.1.3.2 says it "is seated by the founders' quorum on the widening
+               alone"; the kernel admits less than the text and opens nothing.
     duty       over a community the founding record seats duty holders (a `duty_holders` map, or scope `duty`),
                who are equals (CC 4.5.4).
                A duty seat is conferred by a strict majority of the holders or by the lone holder, withdrawn by a
@@ -2536,7 +2552,7 @@ def is_election(o, table=None):
 
 def _memo(tag, row, f, rows=()):
     # keyed by the row and the rows it is read over (one row object may stand in two sets of rows)
-    key = (tag, id(row), frozenset(MUT), id(KEY_VIEW[-1]), frozenset(id(x) for x in rows), _RENDS[-1])
+    key = (tag, id(row), frozenset(MUT), id(KEY_VIEW[-1]), id(HELD_RECORDS[-1]), frozenset(id(x) for x in rows), _RENDS[-1])
     got = _EMEMO.get(key)
     if got is None or got[0] is not row:
         got = _EMEMO[key] = (row, f())
@@ -3361,13 +3377,36 @@ class Seats:
 
         # a root grant's seat is re-read at the reader: held only while its grant resolves in the reader's root view
         # now, whatever it concluded under (MUTATION root_seat_stored)
+        # a node's key is seated in no room but an infrastructure community (CC 3.2 "Infrastructure does not vote", Trust
+        # + serve: a node serves "without being a member of any room"): over any other room a seat of a node-typed key,
+        # by the founding row or a later admission, is no seat (MUTATIONS node_founder_seated, node_admitted_seated).
+        # Over an infrastructure community a node's listed key is seated in scope `node` by the founding row's persons'
+        # signatures, its own signature none (CC 3.1.3.2 "A node at founding"; MUTATION founding_node_needs_sign)
+        def node_barred(o, k, sc):
+            if not o["obj"] in S.by or not community(S.by, o["obj"]) or kind_of(S.by, o["obj"]) == "infrastructure": return False
+            if sc not in ROSTER_SEATS and not covers(sc, "member") and sc != "founder": return False
+            if founds_itself(o) and "node_founder_seated" in MUT: return False
+            if not founds_itself(o) and "node_admitted_seated" in MUT: return False
+            return node_typed(Cs, k)
+
+        def founded_node(o, k):
+            return (founds_itself(o) and kind_of(S.by, o["obj"]) == "infrastructure" and k in o["to"]
+                    and k not in signers(o) and node_typed(Cs, k) and "founding_node_needs_sign" not in MUT)
+
+        def scopes_of(o, k):
+            if founded_node(o, k): return (NODE,)
+            sc_ = seat_scopes(o, k)
+            if founds_itself(o) and kind_of(S.by, o["obj"]) == "infrastructure" and node_typed(Cs, k) and sc_:
+                return (NODE,)                    # a node that signed the founding is still seated as a node, never a founder
+            return sc_
+
         base = [(o, k, sc) for o in K.sel(Cs, kind="offer") if C.counts(o) and o["id"] not in V and o["obj"] not in gone
                 and o["id"] not in self.dropped
                 and o["id"] not in beaten and (o.get("conf") != "root" or "root_seat_stored" in MUT
                                               or root_seat_rule(o, Cs, lambda i: S.anc[i]))
-                for k in o["to"] if accepted(o, k) for sc in seat_scopes(o, k)
+                for k in o["to"] if (accepted(o, k) or founded_node(o, k)) for sc in scopes_of(o, k)
                 if not off_ended(o, k, sc) and not unseated(o, k, sc) and not resigned(o, k, sc) and not merged_out(o, k, sc)
-                and not first_back(o["id"], o["obj"], k)]
+                and not first_back(o["id"], o["obj"], k) and not node_barred(o, k, sc)]
 
         def step(live):
             at = {(oid, k, sc): (d, root, roots) for oid, k, sc, d, root, roots in live}
@@ -4480,7 +4519,7 @@ def rescued_changes(r, P):
 
 def _void_memo(r, P):
     if not P or "self_fork_unread" in MUT: return frozenset(), frozenset()
-    key = (r["id"], r.get("obj"), frozenset(id(q) for q in P), frozenset(MUT) | frozenset(CP.MUT), id(KEY_VIEW[-1]), _RVOID[-1])
+    key = (r["id"], r.get("obj"), frozenset(id(q) for q in P), frozenset(MUT) | frozenset(CP.MUT), id(KEY_VIEW[-1]), id(HELD_RECORDS[-1]), _RVOID[-1])
     got = _VOID_MEMO.get(key)
     if got is None:
         got = _VOID_MEMO[key] = (tuple(P), _void_changes(r, P))
@@ -4797,7 +4836,7 @@ def reader_state(S, own, rule=None):
     for a reader with no row is in its roster, and one refused for it is not (CC 2.7.9: "A reader's own acknowledged
     head closes older heads for that reader only"). MUTATION reader_exclusion_unread: the rows as for every reader."""
     if "reader_exclusion_unread" in MUT: return S
-    key = (frozenset(id(q) for q in S.rows), frozenset(S.C.items()), own, frozenset(MUT) | frozenset(CP.MUT), id(KEY_VIEW[-1]))
+    key = (frozenset(id(q) for q in S.rows), frozenset(S.C.items()), own, frozenset(MUT) | frozenset(CP.MUT), id(KEY_VIEW[-1]), id(HELD_RECORDS[-1]))
     got = _READER_MEMO.get(key)
     if got is not None: return got[1]
     RV = reader_void(S, own) if own is not None else frozenset()
@@ -6379,7 +6418,7 @@ def seats_of(rows):
     row that names it, and a chain of lone removals reads every earlier one's (the run is polynomial in the chain,
     not exponential). The key is the rows themselves (by identity, held in the value so none is reused), the planted
     breaks switched on, and the tables a check may change (what a seat holds, the policies, the enders)."""
-    key = (frozenset(id(q) for q in rows), frozenset(MUT) | frozenset(CP.MUT), id(KEY_VIEW[-1]), repr(sorted(HOLDS.items())), repr(sorted(POLICY.items())),
+    key = (frozenset(id(q) for q in rows), frozenset(MUT) | frozenset(CP.MUT), id(KEY_VIEW[-1]), id(HELD_RECORDS[-1]), repr(sorted(HOLDS.items())), repr(sorted(POLICY.items())),
            repr(sorted(ENDS.items())))
     got = _SEATS_OF.get(key)
     if got is None:
@@ -6770,7 +6809,7 @@ def landed_in(by, q):
     rows = list(by.values())
     ids = up(q["id"])
     key = (id(q), frozenset(id(x) for x in rows if x["id"] in ids or x["kind"] == "answer"), frozenset(MUT),
-           id(KEY_VIEW[-1]), repr(sorted(POLICY.items())))
+           id(KEY_VIEW[-1]), id(HELD_RECORDS[-1]), repr(sorted(POLICY.items())))
     got = _STAND_MEMO.get(key)
     if got is None:
         got = _STAND_MEMO[key] = (rows, quorum_standing(rows, up, q) == "landed")
@@ -7065,17 +7104,65 @@ def is_agent_voice(by, obj):
     return obj in by and agent_voice_founding(by[obj])
 
 
-def agents_only_founding(r, P):
-    """r is a community's founding record that no person signs: every signer an agent's key by the one recognition
-    (registered_agents over r's past: an agent registration, or an agent's voice). It concludes nothing (the
-    Constitution's answer of 2026-11-30, from CC 4.5.4: `moderate` is a duty every record declares; an agent holds a
-    duty only with its owner's signature on the record, `founding_duty_holder_agent_owner_unsigned`; a record leaving a
-    declared duty unheld is refused, `founding_duty_unheld`). A record with no person signer has no owner's signature
-    on it, so it holds no `moderate`. Ruled sufficient: the owner requirement is on the DUTY, not the founding, so a
-    record an agent signs beside any person concludes (the seat walk gives the agent no duty without its owner).
-    MUTATION agent_founds_alone: the record concludes."""
+# The reader's held key records beyond a row's own past (CC 3.1.3.2 "A node gives no acceptance"; CC 3.2 "Infrastructure
+# does not vote"): a key's `identity_type` is a fact of the key, read from every key record the reader holds, whatever
+# the order the rows came in. A check sets it (`holding`); with none, a row's own concluded past is what is held.
+HELD_RECORDS = [()]
+
+
+class holding:
+    """Context: the key records (`registered` offers) the reader holds beside a row's own past."""
+    def __init__(self, rows): self.rows = tuple(rows)
+    def __enter__(self): HELD_RECORDS.append(self.rows)
+    def __exit__(self, *a): HELD_RECORDS.pop()
+
+
+def key_records(P, k):
+    """The identity types of every held `registered` record over key k: those of P and those the reader holds beside it
+    (HELD_RECORDS). MUTATION type_from_past: only P's (the type read from the founding's own past)."""
+    rows = tuple(P) if "type_from_past" in MUT else tuple(P) + HELD_RECORDS[-1]
+    return [frozenset(q.get("identity") or ()) for q in rows
+            if q["kind"] == "offer" and q.get("scope") == "registered" and q.get("obj") == k]
+
+
+def not_a_person(P, k):
+    """Key k is not a person: ANY held key record of it has an identity type that includes `node` or `agent` (CC 3.2
+    "Infrastructure does not vote": a `node`-bearing key is no founder; CC 3.2 "Who owns a key": a node or an agent is
+    held by one person who answers for it), or it is an agent's voice's room key (registered_agents). A key with no such
+    record held is a person. MUTATIONS node_signer_person: `node` unread (only `agent`); type_any_record_unread: a key
+    is no person only where EVERY held record says so; type_from_past: see key_records."""
+    if k in registered_agents(P): return True
+    recs = key_records(P, k)
+    kinds = ("agent",) if "node_signer_person" in MUT else ("node", "agent")
+    if "type_any_record_unread" in MUT: return bool(recs) and all(any(t in r for t in kinds) for r in recs)
+    return any(t in r for r in recs for t in kinds)
+
+
+def node_typed(P, k):
+    """Key k is a node's: ANY held key record of it has an identity type that includes `node`."""
+    return any("node" in r for r in key_records(P, k))
+
+
+def no_person_founder(r, P):
+    """r is a founding record no person's signature stands behind (CC 3.1.3.2 "A node gives no acceptance", "A node at
+    founding"; CC 3.2 "Infrastructure does not vote"): every signer is a node's or an agent's key (not_a_person), in any
+    room kind. It is admitted, concludes nothing and seats nobody (the Constitution's answer of 2026-11-30 for an agent,
+    CC 4.5.4: `moderate` is a duty every record declares and a record with no person has no owner's signature on it;
+    the ruling of 2026-12-18 for a node). Beside any person signing, a node or an agent listed is no founder (rule 4,
+    Seats) and the agent holds a duty only with its owner. MUTATION agent_founds_alone: the record concludes; person_rule_any_roster: a key's own roster read as a room."""
     if "agent_founds_alone" in MUT: return False
-    return kind_of({r["id"]: r}, r["id"]) == "community" and signers(r) <= registered_agents(P)
+    # a room's founding only: a person's own roster of keys (a self roster, a voice's roster of room keys) is no room
+    if kind_of({r["id"]: r}, r["id"]) in (None, "self", "voice") and "person_rule_any_roster" not in MUT: return False
+    return not any(not not_a_person(P, k) for k in signers(r))
+
+
+def infra_person_unsigned(r, P):
+    """r is the founding record of an `infrastructure` community that lists a PERSON who did not sign it (CC 3.1.3.2 "A
+    node at founding": the founding rule, every listed member signed, counts only the persons the record lists; a node
+    listed never signs it). MUTATION infra_person_unsigned_ok: the founding stands whoever signed."""
+    if "infra_person_unsigned_ok" in MUT: return False
+    if kind_of({r["id"]: r}, r["id"]) != "infrastructure": return False
+    return any(not not_a_person(P, k) and k not in signers(r) for k in r["to"])
 
 
 def agent_voice_founding(g):
@@ -7412,7 +7499,8 @@ def seat_rule(r, P, past, table=None, other=None):
                 # adds a device, by founding (MUTATION rival_roster_kept)
                 if k == "offer" and is_self_founding(r) and "rival_roster_kept" not in MUT and any(
                         is_self_founding(q) and q["signer"] == r["signer"] for q in P): return False
-                if k == "offer" and agents_only_founding(r, P): return False   # no person signs: moderate unheld
+                if k == "offer" and no_person_founder(r, P): return False   # no person signs (any room kind): moderate unheld
+                if k == "offer" and infra_person_unsigned(r, P): return False   # an infrastructure founding: every listed person signs
                 # a key's record is the genesis record of a self only where it is typed `user`, carries no `room`, and its `author` is
                 # its `sub`; a `user` record of a key that a live occurrence of another identity binds MUST be authored by that
                 # identity, and one the key authors as itself is the genesis record of nothing (CC 3.3.6.4): a key that speaks for another identity in

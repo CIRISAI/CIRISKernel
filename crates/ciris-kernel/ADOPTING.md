@@ -819,8 +819,21 @@ voice of any person and in no count's base. An agent's voice in a private room (
 answering `SeatRow::agent_registration`) is recognised the same way (0.5.5): its room key is seated and speaks, and is
 in no count's base or voices. An agent's voice seats no further key and evicts none by its count: its key ends by its
 own revocation or record end, and the voice leaves a room by the room's removal (the members' count, the agent not
-counted) or its own resignation. A community's founding record that no person signs (every signer an agent's key or an
-agent's voice) concludes nothing. Beside any person signing, an agent is a founding member; the owner requirement is
+counted) or its own resignation. A founding record that no person signs (every signer a key any held key record of which
+has an identity type that includes `node` or `agent`, or an agent's voice) concludes nothing and seats nobody, in any room
+kind (CC 3.1.3.2 "A node gives no acceptance"; CC 3.2 "Infrastructure does not vote"); its one reason is
+`no_person_founder`, which replaces `agents_only_founding`. The type is read from the key records held, never from the
+founding's own past, and a key with none such held is a person. In a room that is not `infrastructure` a node's key is
+never seated, as founder or as member, and the founding rule (every listed member signed) counts only the persons it
+lists; in an `infrastructure` community the founding seats its listed nodes by the persons' signatures, a node never
+signs it, and it stands only where every listed person signed. What an adopter supplies (0.7.16): `SeatRow::node_registration`
+on a `registered` offer whose identity type includes `node` (beside `agent_registration`; the default `false` reads a node's
+key as a person's, so an adopter that holds node keys MUST implement it), and, where a key's record is held but is not in a
+founding's past (a record another row of the store holds), `CutSpec::held_records`: those `registered` offers, read beside the
+past, whatever order the rows came in (the default is empty, and then a key's type is read from the rows concluded). The
+answers are the same calls as before: `seat::seat_rule` concludes the founding (or not), `Seats::holders` reads the seats.
+Admitting a node to an `infrastructure` community still asks for the node's cosignature, where CC 3.1.3.2 says a node member is
+"seated by the founders' quorum on the widening alone": a ruled divergence, not changed in 0.7.16. Beside any person signing, an agent is a founding member; the owner requirement is
 on the duty (CC 4.5.4), so the agent holds a duty only where its owner signed. In a private room an agent holds NO duty
 by the founding record (no owner's room key is recognisable at founding: the in-room owner-binding is a row of the room
 and comes after, by design); it takes one later by a conferral once that binding stands. A room whose only remaining

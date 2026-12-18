@@ -20,6 +20,8 @@ Sources (all under models/):
               check_agent_removal.py and check_readmit.py
     purge     causal_kernel/purge.py: every replay check_purge.py runs, under both readings
     retain    causal_kernel/check_retain.py: what a store may drop beneath its own checkpoint (K29)
+    founding  causal_kernel/check_key_person.py FOUNDING_CASES: a founding stands only where a person signs it (CC 3.1.3.2, CC 3.2);
+              a node's key is seated in no room but an infrastructure community. tests/founding.rs replays it.
     key_end   causal_kernel/check_key_end.py: every generated world at every instant
     conferral_end causal_kernel/conferral_end.py: the case table of the end of a conferral (CC 2.4.1.1, CC 4.5.5),
               with every act's `counted`, `in_force` and deciding `rule`. tests/conferral_end.rs replays it
@@ -1572,6 +1574,23 @@ def signer_links_cases():
     return {"cases": out, "law": sl["law"], "windows": sl["landed_windows"]}
 
 
+def founding_cases():
+    """check_key_person.py's FOUNDING_CASES (the Constitution's reading of 2026-12-18: CC 3.1.3.2 "A node gives no acceptance"
+    and "A node at founding"; CC 3.2 "Infrastructure does not vote" and Trust + serve): a founding stands only where a person
+    signs it, in any room kind; a node's key is seated in no room but an infrastructure community. Each case: its rows, the
+    key records the reader holds beside them (`held`), and what is asked (a row concluded, or the holders of a seat over a
+    room) with the model's answer. tests/founding.rs replays it in three arrival orders."""
+    import check_key_person as K
+    assert not K.founding_problems()
+    out = []
+    for name, rows, held, probes in K.FOUNDING_CASES:
+        refs = {}
+        out.append({"name": name, "rows": with_refs(rows, refs), "held": with_refs(list(held), refs), "refs": refs,
+                    "probes": [{"ask": pr[0], "row": pr[1] if pr[0] == "c" else None, "scope": pr[1] if pr[0] == "h" else None,
+                                "room": pr[2] if pr[0] == "h" else None, "want": want} for pr, want in probes]})
+    return {"cases": out, "law": key_person_cases()["law"]}
+
+
 def acts_person_cases():
     """check_acts_by_person.py's cases (R1, R3, R3a): any live device acts for its person; a removed one does not."""
     import check_acts_by_person as AP
@@ -1623,6 +1642,7 @@ def main():
     dump("links.json", links_cases(), out)
     dump("node_claims.json", node_claims_cases(), out)
     dump("acts_person.json", acts_person_cases(), out)
+    dump("founding.json", founding_cases(), out)
     dump("signer_links.json", signer_links_cases(), out)
     dump("device_list.json", device_list_cases(), out)
     dump("next_names.json", next_names_cases(), out)
