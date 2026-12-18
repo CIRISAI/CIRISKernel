@@ -352,8 +352,11 @@ OA = [
     ("both traces in one set: each reads its own past", [W1B, RG1, ORV, TIN, TOUT], ["tin", "tout"], [None, B1]),
 ]
 # O12: linked_keys, the keys one step from a key by which an identity is announced (CC 5.4.6): its owners by an owner-binding,
-# live or ended; every key of a self roster it is or was seated in, evicted keys included; every key of its person. A
-# statement signed under two keys is no link. (name, rows, key, linked keys)
+# live or ended; every key of a self roster it is or was seated in, evicted keys included; every key of its person; every
+# key it owns or owned by an owner-binding (an identity is announced where one of its nodes is). A statement signed under
+# two keys is no link. (name, rows, key, linked keys)
+NB2 = bind("nb2", "n2", "o1")
+NRB = ST.offer("nrb", "n1", "o2", "owner", "n1", "self", ("nb1",), cosigners=("o2",))
 LK = [
     ("an owner by a live binding", [NB], "n1", ["o1"]),
     ("an owner by a withdrawn binding", [NB, ST.withdraw("w", "o1", "nb1", ("nb1",))], "n1", ["o1"]),
@@ -363,7 +366,19 @@ LK = [
     ("the owner is the binding's author, not the statement's key", [PER, PERB, authored("nbk", "n1", "o1b", "o1", ("perb",))],
      "n1", ["o1"]),
     ("a binding that concludes nothing links no one", [PER, PERB, authored("nbz", "n1", "z", "o1", ("perb",))], "n1", []),
-    ("the owner links no further down: the owner's key reaches no node", [NB], "o1", []),
+    ("an owner reaches the node it bound", [NB], "o1", ["n1"]),
+    ("an owner reaches a node whose binding it withdrew", [NB, ST.withdraw("w", "o1", "nb1", ("nb1",))], "o1", ["n1"]),
+    ("an owner reaches a node whose binding it revoked", [NB, orv("rv", "o1")], "o1", ["n1"]),
+    ("an owner reaches every node it bound", [NB, NB2], "o1", ["n1", "n2"]),
+    ("a node reaches its owner in one step, and no sibling node", [NB, NB2], "n1", ["o1"]),
+    ("a node re-bound to another owner: the first owner still reaches it", [NB, NRB], "o1", ["n1"]),
+    ("and so does the second", [NB, NRB], "o2", ["n1"]),
+    ("the node's owner is the binding's author: the author reaches it", [PER, PERB, authored("nbk", "n1", "o1b", "o1", ("perb",))],
+     "o1", ["n1", "o1b"]),
+    ("and the statement's key reaches it only through its person", [PER, PERB, authored("nbk", "n1", "o1b", "o1", ("perb",))],
+     "o1b", ["o1"]),
+    ("a binding that concludes nothing gives its named owner no node", [PER, PERB, authored("nbz", "n1", "z", "o1", ("perb",))],
+     "o1", ["o1b"]),
     ("a key of a self roster: its mates", [PER, PERB], "o1", ["o1b"]),
     ("and from the added key", [PER, PERB], "o1b", ["o1"]),
     ("an evicted key of the roster is still a mate", [PER, PERB, PERC, EVB], "o1", ["o1b", "o1c"]),
@@ -373,8 +388,41 @@ LK = [
 ]
 
 
+def closure(S, key):
+    """Every key the links reach from `key`, followed to their end, each key once (route_row.linked_bound's walk)."""
+    seen, todo = {key}, [key]
+    while todo:
+        for l in sorted(ST.linked_keys(S, todo.pop())):
+            if l not in seen:
+                seen.add(l); todo.append(l)
+    return sorted(seen - {key})
+
+
+# O12, followed to its end: a node reaches its owner, the owner's person, and every node any key of that person bound
+# (CC 5.4.6 item 1: "no row linking it to, any announced identity of the person"). (name, rows, key, every key reached)
+NBD = bind("nbd", "n3", "o1b")                                        # a node bound by the person's second key
+STR = bind("nbs", "n9", "s9")                                         # a stranger's node
+LKC = [
+    ("a person's second node reaches their first", [NB, NB2], "n2", ["n1", "o1"]),
+    ("and the first reaches the second", [NB, NB2], "n1", ["n2", "o1"]),
+    ("a node bound by another key of the person reaches the first key's node", [PER, PERB, NB, NBD], "n3",
+     ["n1", "o1", "o1b"]),
+    ("a first node whose binding was withdrawn is still reached", [NB, NB2, ST.withdraw("w", "o1", "nb1", ("nb1",))], "n2",
+     ["n1", "o1"]),
+    ("a node re-bound to a second owner reaches the first owner's other node", [NB, NB2, NRB], "n1", ["n2", "o1", "o2"]),
+    ("a stranger's node is not reached", [NB, NB2, STR], "n2", ["n1", "o1"]),
+    ("and reaches none of them", [NB, NB2, STR], "n9", ["s9"]),
+    ("a key that only cosigned a statement reaches nothing", [NB, NB2, CK.row("sx", "note", "n1", (), cosigners=("u9",))],
+     "u9", []),
+]
+
+
 def ans_lk():
     return [sorted(ST.linked_keys(conclude(rows), key)) for _, rows, key, _ in LK]
+
+
+def ans_lkc():
+    return [closure(conclude(rows), key) for _, rows, key, _ in LKC]
 
 
 # O6: key record life: (name, rows, checks): ("rec", id, now, bool) | ("rv", id, bool) | ("end", key, value)
@@ -516,11 +564,13 @@ def problems():
         if g != w: out.append("O6: got %r, want %r" % (g, w))
     for (n, _, _, w), g in zip(LK, ans_lk()):
         if g != w: out.append("O12 %s: got %r, want %r" % (n, g, w))
+    for (n, _, _, w), g in zip(LKC, ans_lkc()):
+        if g != w: out.append("O12 %s: got %r, want %r" % (n, g, w))
     return out
 
 
 def everything():
-    return (ans_ob(), ans_or(), ans_oa(), ans_oc(), ans_ma(), ans_au(), ans_lh(), ans_lr(), ans_ar(), ans_kl(), ans_ow(), ans_oo(), ans_lk())
+    return (ans_ob(), ans_or(), ans_oa(), ans_oc(), ans_ma(), ans_au(), ans_lh(), ans_lr(), ans_ar(), ans_kl(), ans_ow(), ans_oo(), ans_lk(), ans_lkc())
 
 
 PLANTS = [(ST, "binding_picks_least"), (ST, "owner_confers_exact"), (ST, "owner_confers_reversed"),
@@ -531,7 +581,7 @@ PLANTS = [(ST, "binding_picks_least"), (ST, "owner_confers_exact"), (ST, "owner_
           (ST, "owner_read_at_head"), (ST, "owner_split_unseen"), (ST, "gate_in_past_only"), (ST, "gate_reads_end_whole"),
           (ST, "owner_revocation_unread"), (ST, "owner_revocation_any_binding"), (ST, "binding_owner_from_kid"),
           (ST, "binding_author_unchecked"), (ST, "binding_author_own_party_unread"), (ST, "binding_stray_cosigner"), (ST, "link_owner_live_only"),
-          (ST, "link_roster_live_only"), (ST, "link_both_signed")]
+          (ST, "link_roster_live_only"), (ST, "link_both_signed"), (ST, "link_owned_unread"), (ST, "link_owned_live_only")]
 
 
 def main():
@@ -560,7 +610,7 @@ def fixture(with_refs, key_end_enc):
         enc = with_refs(rows, refs)
         return enc, refs
     out = {"binding": [], "confers": [], "members_at_row": [], "authored": [], "live_holders": [], "key_life": [],
-           "live_roster": [], "rooted": [], "owner_at_rows": [], "one_owner": [], "owner_revoke": [], "linked_keys": []}
+           "live_roster": [], "rooted": [], "owner_at_rows": [], "one_owner": [], "owner_revoke": [], "linked_keys": [], "linked_closure": []}
     for (name, rows, node, t, want) in OB:
         r, refs = rows_of(rows)
         out["binding"].append({"name": name, "rows": r, "refs": refs, "node": node, "t": t, "want": want})
@@ -603,6 +653,9 @@ def fixture(with_refs, key_end_enc):
     for (name, rows, key, want) in LK:      # O12: linked_keys
         r, refs = rows_of(rows)
         out["linked_keys"].append({"name": name, "rows": r, "refs": refs, "key": key, "want": want})
+    for (name, rows, key, want) in LKC:     # O12, followed to its end
+        r, refs = rows_of(rows)
+        out["linked_closure"].append({"name": name, "rows": r, "refs": refs, "key": key, "want": want})
     for (name, rows, checks) in KL:
         r, refs = rows_of(rows)
         out["key_life"].append({"name": name, "rows": r, "refs": refs, "checks": [list(c) for c in checks]})

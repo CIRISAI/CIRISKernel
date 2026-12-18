@@ -132,6 +132,7 @@ sys.dont_write_bytecode = True
 
 N, X = "N", "X"      # N: the node key asked about; X: another key
 BINDS = ("route", "supersedes")
+OWNED = "owner_binding"   # an owner-binding of a node key (CC 3.2): no route, read only by ever_bound
 MUT = set()          # planted breaks, switched on by check_route_row.py (PLANTS)
 
 
@@ -141,18 +142,19 @@ def row(id, kind, signer=N, of=None, target=None, names=(), expired=False, concl
     and a withdrawal name their target. `voices`: the signer and each cosigner (a further verified statement
     over the same payload). `identity`: on a binding, the identity it is an occurrence of (its `identity_key_id`),
     or None where the caller does not say. `self_scoped`: on a binding, its scope (`cohort_scope`) is `self`, the key's
-    own roster: such a binding announces nothing (`ever_bound`)."""
+    own roster: such a binding announces nothing (`ever_bound`). An owner-binding (`owner_binding`) binds the node `of`
+    (its signer by default: the node's statement and its owner's are on the one row) and states its scope the same way."""
     names = tuple(names)
     if target is not None and target not in names:
         names = (target,) + names
-    if of is None and kind in BINDS:
+    if of is None and (kind in BINDS or kind == OWNED):
         of = signer
     voices = [signer] + [k for k in cosigners if k != signer]
     out = {"id": id, "kind": kind, "signer": signer, "of": of, "target": target, "names": list(names),
            "expired": expired, "concludes": concludes, "voices": voices}
     if kind in BINDS and identity is not None:
         out["identity"] = identity
-    if kind in BINDS and self_scoped:
+    if (kind in BINDS or kind == OWNED) and self_scoped:
         out["self_scoped"] = True
     if kind == "evicts":
         out["waits"] = waits
@@ -175,6 +177,11 @@ def wd(id, target, signer=N, **kw):
 
 def other(id, names=(), signer=N):
     return row(id, "other", signer=signer, names=names)
+
+
+def ob(id, names=(), **kw):
+    """An owner-binding of a node key (the signer's by default), its owner a cosigner where one is given."""
+    return row(id, OWNED, names=names, **kw)
 
 
 def ev(id, key, names=(), signer=X, concludes=True, waits=None, pair=False):
@@ -354,17 +361,25 @@ def ever_bound(rows, key=N):
     (`binds`: a route or supersession row that binds the key and carries the key's own statement), at any scope except
     `self`. A withdrawn, superseded, ended, past-its-end or evicted binding counts: the key announced, and its end is
     no unannouncing. A binding at scope `self` does not count. The key's own state is not read.
+    AN OWNER-BINDING COUNTS THE SAME WAY (CC 5.4.6 "An announcement is a binding"; ruled 2026-12-17): a row that is an
+    owner-binding of the key (`of`), carries the key's own statement, and is at any scope except `self`, whether it is
+    live, withdrawn, re-bound or revoked, and whether or not its owner's statement concludes: it showed the node as its
+    person's to whoever held it. The owner's key is not bound by it (it is not the row's `of`).
     MUTATIONS ever_bound_in_force_only (the key's route in force: a binding that ended is forgotten),
     ever_bound_self_counts (a self-scoped binding counts), ever_bound_foreign_read (a row of the key without its own
-    statement counts)."""
+    statement counts), ever_bound_owner_binding_unread (an owner-binding is not read), ever_bound_owner_counts (an
+    owner-binding binds every key with a statement on it, its owner too)."""
     if "ever_bound_in_force_only" in MUT:
         return answer(rows, key=key)[0] in ("in_force", "contested", "pinned")
     for r in rows:
+        kinds = BINDS if "ever_bound_owner_binding_unread" in MUT else BINDS + (OWNED,)
         if "ever_bound_foreign_read" in MUT:
-            if r["kind"] in BINDS and r["of"] == key and not (r.get("self_scoped") and "ever_bound_self_counts" not in MUT):
+            if r["kind"] in kinds and r["of"] == key and not (r.get("self_scoped") and "ever_bound_self_counts" not in MUT):
                 return True
             continue
-        if binds(r, key) and (not r.get("self_scoped") or "ever_bound_self_counts" in MUT):
+        mine = binds(r, key) or (r["kind"] == OWNED and r["kind"] in kinds and key in r["voices"]
+                                 and (r["of"] == key or "ever_bound_owner_counts" in MUT))
+        if mine and (not r.get("self_scoped") or "ever_bound_self_counts" in MUT):
             return True
     return False
 
@@ -468,6 +483,9 @@ CASES = [
      [sup(B, "Z")], {}, ("in_force", B)),
     ("other_row_inert", "another row of the key naming its binding replaces nothing",
      [route(A), other(D, (A,))], {}, ("in_force", A)),
+    ("owner_binding_no_route", "an owner-binding of the key is no route", [ob(A)], {}, ("none",)),
+    ("owner_binding_inert", "an owner-binding naming the key's binding replaces nothing",
+     [route(A), ob(D, (A,))], {}, ("in_force", A)),
     ("withdraws_foreign_binding", "a withdrawal of a row that is no binding of the key reads nothing",
      [route(A, signer=X, of=N), wd(D, A)], {}, ("none",)),
     ("contest_settled_later", "a contest, then a supersession of one naming the other",
@@ -564,6 +582,19 @@ EVER = [
      True),
     ("binding_of_another_key", "a binding of another key is none of this key's", [route(A, of=X)], False),
     ("withdrawal_alone", "a withdrawal naming nothing held binds nothing", [wd(D, "Z")], False),
+    ("owner_binding", "an owner-binding of the key at a scope that is not `self`, no route row held: bound", [ob(A)], True),
+    ("owner_binding_self_scoped", "an owner-binding at scope `self` does not count", [ob(A, self_scoped=True)], False),
+    ("owner_binding_withdrawn", "a withdrawn owner-binding still counts", [ob(A), wd(D, A)], True),
+    ("owner_binding_other_signer", "an owner-binding of the key without the key's own statement counts for nothing",
+     [ob(A, signer=X, of=N)], False),
+    ("owner_binding_cosigned_by_the_node", "one that carries the key's own statement counts",
+     [ob(A, signer=X, of=N, cosigners=(N,))], True),
+    ("owner_binding_owner_side", "the owner's key is not bound by the binding of its node",
+     [ob(A, signer=X, of=X, cosigners=(N,))], False),
+    ("owner_binding_self_beside_route_self", "a fresh identity: its route and its owner-binding both at scope `self`",
+     [route(A, self_scoped=True), ob(B, self_scoped=True)], False),
+    ("owner_binding_group_beside_route_self", "an owner-binding at a room's scope beside a self-scoped route: bound",
+     [route(A, self_scoped=True), ob(B)], True),
 ]
 
 # linked_bound: (name, about, rows, links, expected). `links`: the keys one step from each key (the seat lane's
@@ -594,6 +625,14 @@ LINKED = [
     ("unreached_bound_key", "a bound key nothing reaches: false", [route(A, signer=W, of=W)], {N: [U], U: []}, False),
     ("no_statement_by_the_linked_key", "a binding of the linked key without its own statement: false",
      [route(A, signer=X, of=U)], {N: [U]}, False),
+    ("sibling_node_owner_binding", "a person's second node: the first holds only its owner-binding, no route row: true",
+     [ob(A, signer=W, of=W, cosigners=(U,))], {N: [U], U: [N, W], W: [U]}, True),
+    ("sibling_node_owner_binding_self", "the first node's owner-binding at scope `self` alone: false",
+     [ob(A, signer=W, of=W, cosigners=(U,), self_scoped=True)], {N: [U], U: [N, W], W: [U]}, False),
+    ("sibling_node_owner_binding_withdrawn", "the first node's owner-binding withdrawn: still true",
+     [ob(A, signer=W, of=W, cosigners=(U,)), wd(D, A, signer=U)], {N: [U], U: [N, W], W: [U]}, True),
+    ("own_owner_binding_no_link", "the key's own owner-binding is not a link's: only another key counts",
+     [ob(A, cosigners=(U,))], {N: [U], U: [N]}, False),
 ]
 
 

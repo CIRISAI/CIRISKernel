@@ -1,5 +1,35 @@
 # Changelog — ciris-kernel
 
+## [0.7.11]
+
+Text: CC 5.4.6 item 1 and "An announcement is a binding" (the Constitution's rulings of 2026-12-17); CC 2.4.1.1 rule 1,
+CC 2.6.1.7 and R6 of `PERSONS_AND_DEVICES.md` (rulings of 2026-12-18). Two additions to the API:
+`route::Kind::OwnerBinding` and `seat::withdrawal_by_author`.
+
+- **Whose withdrawal it is** (`seat::withdrawal_by_author`, new; the seat rule for a withdrawal row). A withdrawal is by
+  the author of the row it names where its signer and the row's signer are one party: the withdrawal's signer read as an
+  authored act at the withdrawal, the row's signer as who it signed for at the row.
+  - A row signed on one device of a person is taken back from any live device of that person, a row signed by a device
+    removed since included. Was, in the seat rule: only where the person's first key had signed the row.
+  - A removed key's withdrawal stands only where the removal's request has it in its past or names it as trusted, for a row
+    it signed before the removal as for one signed after.
+  - A key two persons' lists hold speaks for neither, and still takes back a row it signed itself; it takes back nothing
+    another device signed.
+  - For an adapter: answer `withdraws::Parties::same_author` for a withdrawal row from `seat::withdrawal_by_author` over
+    the concluded set, and compare no keys yourself.
+
+- **An owner-binding is an announcement** (`route::ever_bound`). A row presented as `Kind::OwnerBinding` that binds the
+  key (`of`), carries the key's own statement, and is at any scope but `self` counts as a binding of the key does: live,
+  withdrawn, re-bound or revoked, and whether or not its owner's statement concludes. The owner's key is not bound by it,
+  and a row without the node's own statement counts for nothing. The rest of the route lane reads the row as any other:
+  it is no route.
+- **`linked_bound` reaches the nodes a person bound** (`seat::linked_keys`). The keys one step from a key now include the
+  keys it owns or owned by an owner-binding, live or ended (the inverse of its owners). So a node reaches its owner, the
+  owner's person, and every node any key of that person bound.
+- For an adapter: present each held owner-binding of a key among the rows handed to `ever_bound` and `linked_bound`, as
+  `Kind::OwnerBinding` with `of` the node and `self_scoped` answering for its `cohort_scope`. An adapter that presents
+  none gets the answer of the route bindings alone. A `match` on `route::Kind` with no wildcard arm needs the new arm.
+
 ## [0.7.10]
 
 Tables only: regenerated from CIRISConstitution `rc24` at `f4b36c4` (`family_model.json` sha256 043e3652, 195 families).

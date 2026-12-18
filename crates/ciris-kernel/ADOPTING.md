@@ -1390,7 +1390,9 @@ FAIL-CLOSED as in the CHANGELOG's 0.6.0 section. A fresh mesh: nothing translate
 - Call `withdraws::admits(w, target, past, &Parties) -> Result<Admitted, Refusal>`. `content::Named` is gone: build
   `withdraws::Parties` and pass it to `content::answers_named` and `changed_named`.
 - What the store reads for `Parties`, each over the withdrawal's past: `same_author(target_signer, signer)` (set it to
-  key equality; the seat's member decides rule 1 in `answers_named`); `same_person`, `not_affiliation`; `proxy_live(hash,
+  key equality; the seat's member decides rule 1 in `answers_named`; for a withdrawal row you read with `withdraws::admits`
+  yourself, answer it from `seat::withdrawal_by_author(&c, &law, &spec, &withdrawal_id)` (0.7.11) and compare no keys:
+  it reads a device as its person, a removed key by its removal, and a key two lists hold as CC 2.4.1.1 rule 1 does); `same_person`, `not_affiliation`; `proxy_live(hash,
   signer)` and `delegate_live(from, signer)` (the live `delegates_to` row whose scope includes `consent_revocation`);
   `competing(hash)` (two `identity:canonical_binding` rows for the hash by different keys); `kept(target_id)` (the kept
   list of CC 2.4.1.1); `owner_at_head(head, agent) -> Option<(owner, BTreeSet<binding rows>)>`, `seat::live_binding_at` read at the

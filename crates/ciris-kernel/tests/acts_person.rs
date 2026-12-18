@@ -6,7 +6,7 @@
 mod common;
 use ciris_kernel::cut::CutSpec;
 use ciris_kernel::layers::{conclude, kept, Concluded};
-use ciris_kernel::seat::{act_in_force, seat_rule, Links, Obj, SeatLaw, Seats};
+use ciris_kernel::seat::{act_in_force, seat_rule, withdrawal_by_author, Links, Obj, SeatLaw, Seats};
 use common::*;
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -70,6 +70,17 @@ fn any_live_device_acts_for_its_person() {
             let member = |who: &str, room: &str| {
                 Seats::new(&c, &law, &spec, None).holders("member", &Obj::Row(room.to_string()), None).contains(who)
             };
+            if case.at("query").s() == "by_author" {
+                // [the seat rule concludes the withdrawal, it is its author's over the rows held]
+                let got = [c.g.idx(&row).is_some_and(|i| c.concluded(i)), withdrawal_by_author(&c, &law, &spec, &row)];
+                let want: Vec<bool> = case.at("want").arr().iter().map(|v| v.b()).collect();
+                cases += 1;
+                if got[..] != want[..] {
+                    bad += 1;
+                    eprintln!("  {} (order {order}): crate {got:?}, want {want:?}", case.at("name").s());
+                }
+                continue;
+            }
             let got = match case.at("query").s() {
                 "concl" => c.g.idx(&row).is_some_and(|i| c.concluded(i)),
                 "force" => act_in_force(&c, &law, &spec, &row, None),

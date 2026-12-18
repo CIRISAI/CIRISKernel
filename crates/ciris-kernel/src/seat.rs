@@ -7334,13 +7334,86 @@ fn author_party_at<R: SeatRow + crate::key_end::KeyEndRow, S: CutSpec<R>>(
     }
     // the removal of `k` from ANOTHER person's list is the two-lists rule's to read, not an end of this voice
     let own: BTreeSet<R::Key> = pp.far.as_ref().unwrap_or(&pp.near).named(k).into_iter().collect();
-    let unreached = revocation_unreached(c, at, k)
+    (!voice_unreached(c, law, spec, at, k, &own)).then_some(v)
+}
+
+/// Some end of key `k`'s voice that the reader holds (a landed eviction from a self roster, or a revocation of either form)
+/// does not reach row `at`. `own`: the persons whose lists hold `k` in the row's past; where there is one, the removal of `k`
+/// from ANOTHER person's list is the two-lists rule's to read, not an end of this voice. The Python twin is
+/// `seat.author_unreached`.
+fn voice_unreached<R: SeatRow + crate::key_end::KeyEndRow, S: CutSpec<R>>(
+    c: &Concluded<'_, R>,
+    law: &SeatLaw,
+    spec: &S,
+    at: usize,
+    k: &R::Key,
+    own: &BTreeSet<R::Key>,
+) -> bool {
+    revocation_unreached(c, at, k)
         || key_evictions_of(c, law, spec, k).iter().any(|e| {
             let theirs = own.is_empty()
                 || matches!(&e.1, Obj::Row(g) if c.g.idx(g).is_some_and(|gi| own.contains(c.g.row(gi).signer())));
             theirs && !end_reaches(c, e.0, at) && !reseated_before(c, law, spec, e, at, k)
-        });
-    (!unreached).then_some(v)
+        })
+}
+
+/// A row that ends a key's seat or record: an unseat, a key's revocation, and a landing of a one-day eviction. The Python
+/// twin is `seat._end_rows`.
+fn is_key_end<R: SeatRow>(g: &Graph<'_, R>, r: &R) -> bool {
+    r.seat_kind() == SeatKind::Unseat
+        || r.key_revocation().is_some()
+        || r.landing().is_some_and(|(op, _)| {
+            g.idx(op).map(|j| g.row(j)).is_some_and(|o| o.seat_kind() == SeatKind::Unseat || o.evicts().is_some())
+        })
+}
+
+/// Whether the withdrawal on row `w` is by the author of the row it names, read over everything the reader HOLDS: the one
+/// answer for "may this key take that row back" (CC 2.4.1.1 rule 1; R6 of `PERSONS_AND_DEVICES.md`), for a caller that reads
+/// content ([`crate::withdraws::Parties::same_author`]).
+///
+/// The withdrawal's signer is read as an authored act reads it at the withdrawal ([`author_person_at`]: an end of the key
+/// that the reader holds and that does not reach the withdrawal has taken its authority). The target's signer is read as the
+/// party it signed as AT the target: the link from everything held, and only the ends in the target's own past, since a row
+/// keeps its person as its author when its device is removed later. The withdrawal is its author's where the two are one
+/// party. So any live device of a person takes back a row any of that person's devices signed, a later-removed one's
+/// included; and a removed key's withdrawal stands only where the removal's request has it in its past or names it as
+/// trusted (CC 2.6.1.7), for a row it signed before the removal as for one signed after.
+///
+/// One key that speaks for nobody still takes back a row it signed itself: a key two persons' lists hold, which is live,
+/// unremoved and unrevoked (the Constitution's ruling of 2026-12-18). `false` where either row did not conclude. The
+/// reference is `seat.withdrawal_by_author`.
+pub fn withdrawal_by_author<R: SeatRow + crate::key_end::KeyEndRow, S: CutSpec<R>>(
+    c: &Concluded<'_, R>,
+    law: &SeatLaw,
+    spec: &S,
+    w: &R::Id,
+) -> bool {
+    let g = &c.g;
+    let Some(wi) = g.idx(w) else { return false };
+    let wr = g.row(wi);
+    let Some(ti) = wr.target().and_then(|t| g.idx(t)) else { return false };
+    if !c.concluded(wi) || !c.concluded(ti) {
+        return false;
+    }
+    let (k, s) = (wr.signer(), g.row(ti).signer());
+    let pr = author_person_at(c, wi, law, spec, k);
+    // the target's signer as the party it signed as at the target: the link from everything held, the ends in its own past
+    let held: Vec<&R> =
+        c.cs().iter().copied().filter(|&q| !is_key_end(g, g.row(q)) || g.in_past(q, ti)).map(|q| g.row(q)).collect();
+    let mut at_target = Persons::over(&held, law, spec, None, kv_of::<R, _>(spec));
+    at_target.far = None;
+    if pr.is_some() && pr == at_target.voice(s) {
+        return true;
+    }
+    if pr.is_some() || k != s {
+        return false;
+    }
+    // a key two persons' lists hold takes back a row it signed itself, while it is live there
+    let past: Vec<&R> = c.cs().iter().copied().filter(|&q| q == wi || g.in_past(q, wi)).map(|q| g.row(q)).collect();
+    let pp = Persons::over(&past, law, spec, None, kv_of::<R, _>(spec));
+    let own: BTreeSet<R::Key> = pp.near.named(k).into_iter().collect();
+    let two = lists_hold_two(c, law, spec, wi, k, &|_| false) || own.len() > 1;
+    two && !pp.near.revoked.contains(k) && !voice_unreached(c, law, spec, wi, k, &own)
 }
 
 /// An AUTHORED act and a key on two persons' lists (CC 4.4.3.30, ruled 2026-12-17: "a roster key speaks for no party where two
@@ -7380,13 +7453,7 @@ fn lists_hold_two<R: SeatRow, S: CutSpec<R>>(
     if named.len() < 2 {
         return false;
     }
-    let is_end = |r: &R| {
-        r.seat_kind() == SeatKind::Unseat
-            || r.key_revocation().is_some()
-            || r.landing().is_some_and(|(op, _)| {
-                get(op).is_some_and(|o| o.seat_kind() == SeatKind::Unseat || o.evicts().is_some())
-            })
-    };
+    let is_end = |r: &R| is_key_end(g, r);
     // an agent's key is its own, whatever list names it
     let agent_seat = |r: &R| {
         r.seat_kind() == SeatKind::Offer && r.scope().is_some_and(|s| s.as_ref() == AGENT) && r.to().contains(k)
@@ -7669,6 +7736,36 @@ pub fn owners_ever<R: SeatRow, S: CutSpec<R>>(
     out
 }
 
+/// Every key that `key` ever owned by an owner-binding over the concluded set `c`, with no instant: the inverse of
+/// [`owners_ever`] (the object of each concluded binding one of whose owners, read as [`owners_ever`] reads them, is
+/// `key`), whether the binding is live or ended. The one-step link (iv) of [`linked_keys`]: an identity is announced
+/// where one of its nodes is (CC 5.4.6 "An announcement is a binding"), so the walk reaches the nodes a key bound. The
+/// reference is `seat.owned_ever`.
+fn owned_ever<R: SeatRow, S: CutSpec<R>>(
+    c: &Concluded<'_, R>,
+    law: &SeatLaw,
+    spec: &S,
+    key: &R::Key,
+) -> BTreeSet<R::Key> {
+    let seats = Seats::new(c, law, spec, None);
+    let mut out = BTreeSet::new();
+    for &q in c.cs() {
+        let r = c.g.row(q);
+        if !binding_row(r) {
+            continue;
+        }
+        let Some(Obj::Key(n)) = r.obj() else { continue };
+        if out.contains(&n) {
+            continue;
+        }
+        if r.to().iter().filter(|k| signed_by(r, k)).any(|kid| seats.binding_author(r.id(), kid).as_ref() == Some(key))
+        {
+            out.insert(n);
+        }
+    }
+    out
+}
+
 /// Every key seated, ever, in a self roster that `key` was ever seated in, over the concluded set `c`: the rosters read
 /// with no end (no eviction, withdrawal or revocation), so an evicted key stays a mate. The one-step link (ii) of
 /// [`linked_keys`]. The reference is `seat.roster_mates`.
@@ -7697,8 +7794,10 @@ fn roster_mates<R: SeatRow, S: CutSpec<R>>(
 /// fresh user key and node key with no self roster shared with, and no row linking it to, any announced identity of the
 /// person"): (i) its owners by an owner-binding, live or ended ([`owners_ever`]); (ii) every key of a self roster it is
 /// or was seated in, evicted keys included; (iii) every key of the person the key records put it in ([`Persons`],
-/// [`person_keys`], and the person's own key). A statement signed under two keys is no link. Hand it to
-/// [`crate::route::linked_bound`], which follows it to its end. The reference is `seat.linked_keys`.
+/// [`person_keys`], and the person's own key); (iv) every key it owns or owned by an owner-binding, the inverse of (i),
+/// so a node reaches its owner, the owner's person, and every node any key of that person bound. A statement signed
+/// under two keys is no link. Hand it to [`crate::route::linked_bound`], which follows it to its end. The reference is
+/// `seat.linked_keys`.
 pub fn linked_keys<R: SeatRow + crate::key_end::KeyEndRow, S: CutSpec<R>>(
     c: &Concluded<'_, R>,
     law: &SeatLaw,
@@ -7707,6 +7806,7 @@ pub fn linked_keys<R: SeatRow + crate::key_end::KeyEndRow, S: CutSpec<R>>(
 ) -> BTreeSet<R::Key> {
     let mut out = owners_ever(c, law, spec, key);
     out.extend(roster_mates(c, law, spec, key));
+    out.extend(owned_ever(c, law, spec, key));
     let rows: Vec<&R> = c.cs().iter().map(|&q| c.g.row(q)).collect();
     let pp = Persons::over(&rows, law, spec, None, kv_of::<R, _>(spec));
     if let Some(p) = pp.voice(key) {
@@ -11397,6 +11497,61 @@ fn withdrawal_admitted<R: SeatRow>(t: &R, signs: &BTreeSet<R::Key>) -> bool {
     signs.iter().any(|k| signed_by(t, k) || (t.seat_kind() == SeatKind::Offer && t.to().contains(k)))
 }
 
+/// The party a key signs as, from its [`person_set_over`] set: its person's key, itself for a key of no list, `None` for
+/// nobody. The Python twin is `seat._party`.
+fn party_of<K: Ord + Clone>(signs: &BTreeSet<K>, k: &K) -> Option<K> {
+    if signs.is_empty() {
+        return None;
+    }
+    Some(signs.iter().find(|x| *x != k).unwrap_or(k).clone())
+}
+
+/// CC 2.4.1.1 rule 1 for a key that speaks for nobody over `rows`, an act's own past: the key is still a live key of some
+/// person there and has not revoked itself. That is a key two persons' lists hold: it speaks as neither, and it is live,
+/// unremoved and unrevoked. A key removed from every list it was on takes nothing back. The Python twin is
+/// `seat.own_key_live`.
+fn own_key_live<R: SeatRow, S: CutSpec<R>>(rows: &[&R], law: &SeatLaw, spec: &S, k: &R::Key) -> bool {
+    let pp = Persons::over(rows, law, spec, None, kv_of::<R, _>(spec));
+    let core = pp.far.as_ref().unwrap_or(&pp.near);
+    !core.agents.contains(k) && !core.revoked.contains(k) && !core.named(k).is_empty()
+}
+
+/// Whether withdrawal `r` of row `t` is by `t`'s author, or by a key `t` seats, as the seat rule reads it in the rows' own
+/// pasts (R6 of `PERSONS_AND_DEVICES.md`; CC 2.4.1.1 rule 1; CC 2.6.1.7). The signer of `t` is read as the party it signed as
+/// AT `t` ([`person_at_row`]) and `r`'s signer as the party it signs as at `r`: `r` is by `t`'s author where the two are one.
+/// So a row signed on one device of a person is taken back from any live device of that person, and a key that was its
+/// person's at `t` and is not at `r` (removed, the removal in `r`'s past) takes nothing back, the rows it signed itself
+/// included. A key that speaks for nobody at `r` because two persons' lists hold it still takes back a row it signed itself
+/// ([`own_key_live`]). Over a device list or a voice's list a row is taken back only by the key that signed it: the keys are
+/// read, no person. The other keys on `t` (its cosigners, the keys an offer seats) are read as a key `r`'s signer signs as.
+/// The Python twin is `seat.withdraws_as_author`.
+fn withdraws_as_author<'a, R: SeatRow, S: CutSpec<R>>(
+    p: &Past<'_, 'a, R>,
+    law: &SeatLaw,
+    spec: &S,
+    get: &dyn Fn(&R::Id) -> Option<&'a R>,
+    t: &R,
+    r: &R,
+) -> bool {
+    let mine: Vec<&R> = p.rows().collect();
+    let signs = person_set_over(&mine, law, spec, r.signer());
+    let top = t.target().or(t.of());
+    let over = t.obj().or_else(|| top.and_then(get).and_then(|x| x.obj()));
+    if founds_itself(t) || over.is_some_and(|o| is_self_kind(kind_of(law, get, &o))) {
+        return withdrawal_admitted(t, &signs);
+    }
+    let seats = |x: &R::Key| t.seat_kind() == SeatKind::Offer && t.to().contains(x);
+    let (s, k) = (t.signer(), r.signer());
+    if signs.iter().any(|x| (x != s && signed_by(t, x)) || seats(x)) {
+        return true;
+    }
+    let pr = party_of(&signs, k);
+    if pr.is_some() && pr == party_of(&person_at_row(p, law, spec, t, s), s) {
+        return true;
+    }
+    pr.is_none() && s == k && own_key_live(&mine, law, spec, k)
+}
+
 /// An offer that is its own object: the founding record of a room or of a key roster. It is withdrawn by those it
 /// lists, each for itself (CC 3.1.3.2: it seats a listed member that signed it; CC 4.5.4); a signer it does not list
 /// has no seat in it.
@@ -12762,8 +12917,7 @@ fn seat_rule_with<R: SeatRow, S: CutSpec<R>>(
                 let admitted = if binding_row(*t) {
                     binding_voice(law, spec, *t, r, &|| p.rows().collect())
                 } else {
-                    let mine: Vec<&R> = p.rows().collect();
-                    withdrawal_admitted(*t, &person_set_over(&mine, law, spec, r.signer()))
+                    withdraws_as_author(p, law, spec, &|i: &R::Id| by.get(i).copied(), *t, r)
                 };
                 if !admitted {
                     return false;

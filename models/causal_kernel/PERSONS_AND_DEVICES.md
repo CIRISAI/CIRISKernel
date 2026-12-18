@@ -90,7 +90,11 @@ opener of a window is out of the count of the others; the holder concerned is ou
 things, and reads exactly as one key saying both: no voice, until one of the two is withdrawn. That holds when the second was
 signed after seeing the first. On a device list each device answers for itself, and D8 is the rule.
 
-**R6. Withdrawing.** Any live device of the same person withdraws that person's rows. On a device list, a request and an
+**R6. Withdrawing.** Any live device of the same person withdraws that person's rows. That holds whichever of the person's
+devices signed the row, one removed since included: a row is its person's by its own past. A removed key's own withdrawal
+stands only where the removal's request has it in its past or names it as trusted, for a row it signed before the removal as
+for one signed after. A key on two persons' lists speaks for neither, and still takes back a row it signed itself (CC 2.4.1.1
+rule 1 names the key), though nothing another device signed. On a device list, a request and an
 objection are withdrawn only by the key that signed them, and a yes by nobody. A receipt, a key grant, a cosignature already
 sent, a waiting row, a landing, a key's revocation and a removal that went through are never withdrawn by anyone. A founder's
 own signature is the exception among cosignatures (F2). A vouch for a leaf key is withdrawn only by the key that signed it.

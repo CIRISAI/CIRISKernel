@@ -95,6 +95,8 @@ PLANTS = [
     ("ever_bound_in_force_only", "ever_bound withdrawn_binding"),    # a binding that ended is forgotten
     ("ever_bound_self_counts", "ever_bound self_scoped_only"),       # a binding at scope `self` announces
     ("ever_bound_foreign_read", "ever_bound other_signer_alone"),    # a row of the key without its own statement counts
+    ("ever_bound_owner_binding_unread", "ever_bound owner_binding"),  # an owner-binding is not read
+    ("ever_bound_owner_counts", "ever_bound owner_binding_owner_side"),  # an owner-binding binds its owner's key too
     ("linked_bound_one_hop", "linked_bound chain_of_two"),           # the closure stops at the first link
     ("linked_bound_key_counts", "linked_bound key_itself_bound"),    # the key's own binding is a link's
 ]

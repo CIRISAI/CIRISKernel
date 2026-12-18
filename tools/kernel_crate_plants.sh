@@ -1583,10 +1583,16 @@ plant_run "a conformance run that never reports"          tests/trust.rs 'report
 # REBIND_PLANTS, bound_any, first_bound_read)
 plant "route: a re-bind pin is read as a binding of the key" src/route.rs 'Some(r) if rebind || binds(*r, key) =>' 'Some(r) if binds(*r, key) =>'
 # a key ever bound, and a key linked to one (0.6.27; check_route_row.py's ever_bound_* and linked_bound_* plants)
-plant "route: a binding that ended is no longer ever bound" src/route.rs '    rows.iter().any(|r| binds(*r, key) && !r.self_scoped())' '    in_force(rows, key, KeyState::Live, None, &|_: &R::Id, _: &R::Id| Ok::<bool, R::Id>(false)) != Answer::None'
-plant "route: a binding at scope self announces" src/route.rs 'rows.iter().any(|r| binds(*r, key) && !r.self_scoped())' 'rows.iter().any(|r| binds(*r, key))'
-plant "route: a row of the key without its own statement is ever bound" src/route.rs 'rows.iter().any(|r| binds(*r, key) && !r.self_scoped())' 'rows.iter().any(|r| matches!(r.kind(), Kind::Route | Kind::Supersedes(_)) && r.of() == Some(key) && !r.self_scoped())'
+plant "route: a binding that ended is no longer ever bound" src/route.rs '    rows.iter().any(|r| (binds(*r, key) || owner_binding_of(*r, key)) && !r.self_scoped())' '    in_force(rows, key, KeyState::Live, None, &|_: &R::Id, _: &R::Id| Ok::<bool, R::Id>(false)) != Answer::None'
+plant "route: a binding at scope self announces" src/route.rs 'rows.iter().any(|r| (binds(*r, key) || owner_binding_of(*r, key)) && !r.self_scoped())' 'rows.iter().any(|r| binds(*r, key) || (owner_binding_of(*r, key) && !r.self_scoped()))'
+plant "route: a row of the key without its own statement is ever bound" src/route.rs 'rows.iter().any(|r| (binds(*r, key) || owner_binding_of(*r, key)) && !r.self_scoped())' 'rows.iter().any(|r| ((matches!(r.kind(), Kind::Route | Kind::Supersedes(_)) && r.of() == Some(key)) || owner_binding_of(*r, key)) && !r.self_scoped())'
 plant "route: the closure stops at the first link" src/route.rs '            todo.push(l);' '            let _ = l;'
+# an owner-binding is an announcement (0.7.11; check_route_row.py's ever_bound_owner_* plants)
+plant "route: an owner-binding is not read as a binding of its node" src/route.rs '    rows.iter().any(|r| (binds(*r, key) || owner_binding_of(*r, key)) && !r.self_scoped())' '    rows.iter().any(|r| binds(*r, key) && !r.self_scoped())'
+plant "route: an owner-binding at scope self announces" src/route.rs '    rows.iter().any(|r| (binds(*r, key) || owner_binding_of(*r, key)) && !r.self_scoped())' '    rows.iter().any(|r| (binds(*r, key) && !r.self_scoped()) || owner_binding_of(*r, key))'
+plant "route: an owner-binding binds its owner too" src/route.rs '    r.kind() == Kind::OwnerBinding && r.voices().contains(key) && r.of() == Some(key)' '    r.kind() == Kind::OwnerBinding && r.voices().contains(key)'
+plant "route: an owner-binding of the key without its statement counts" src/route.rs '    r.kind() == Kind::OwnerBinding && r.voices().contains(key) && r.of() == Some(key)' '    r.kind() == Kind::OwnerBinding && r.of() == Some(key)'
+plant "route: an owner-binding is a route" src/route.rs '    matches!(r.kind(), Kind::Route | Kind::Supersedes(_)) && r.voices().contains(key) && r.of() == Some(key)' '    matches!(r.kind(), Kind::Route | Kind::Supersedes(_) | Kind::OwnerBinding) && r.voices().contains(key) && r.of() == Some(key)'
 plant "route: the key's own binding is a link's" src/route.rs '    let mut todo: Vec<R::Key> = alloc::vec![key.clone()];' '    if ever_bound(rows, key) { return true; } let mut todo: Vec<R::Key> = alloc::vec![key.clone()];'
 # the owner of an owner-binding is its payload author (CC 2.6.1.3, CC 2.6.1.7; check_owner_lane.py's binding_* and link_* plants)
 plant "seat: an owner-binding's owner is its statement's key, the author never read" src/seat.rs '        let a = o.author()?;' '        let a = kid;'
@@ -1603,6 +1609,17 @@ plant "statement: a seated key's own rows are not told apart from its other stat
 plant "statement: any identity is admitted as the one a statement signed as" src/seat.rs '            return if &v == iss { StatementVoice::SpeaksFor(iss.clone()) } else { StatementVoice::KidNotOfIss };' '            return if &v == iss || true { StatementVoice::SpeaksFor(iss.clone()) } else { StatementVoice::KidNotOfIss };'
 plant "seat: a cosigner presented beside a binding's voices is a voice of it" src/seat.rs '    if s == t.signer() || t.to().contains(s) || t.author() == Some(s) {' '    if s == t.signer() || t.to().contains(s) || t.author() == Some(s) || signed_by(t, s) {'
 plant "seat: only the live owner is linked" src/seat.rs '    let mut out = owners_ever(c, law, spec, key);' '    let mut out: BTreeSet<R::Key> = Seats::new(c, law, spec, None).owner(key).into_iter().collect();'
+# whose withdrawal it is (0.7.11; check_acts_by_person.py's target_by_key, own_key_refused, removed_key_takes_back, same_key_always,
+# two_lists_own_refused, target_by_authority). caught by: tests/acts_person.rs
+plant "seat: a withdrawal is read by the keys on its target" src/seat.rs '    if founds_itself(t) || over.is_some_and(|o| is_self_kind(kind_of(law, get, &o))) {' '    if true || founds_itself(t) || over.is_some_and(|o| is_self_kind(kind_of(law, get, &o))) {'
+plant "seat: a key two lists hold takes back nothing" src/seat.rs '    pr.is_none() && s == k && own_key_live(&mine, law, spec, k)' '    pr.is_none() && s == k && own_key_live(&mine, law, spec, k) && false'
+plant "seat: the key that signed a row always takes it back" src/seat.rs '    let pr = party_of(&signs, k);' '    if s == k && !signs.is_empty() { return true; } let pr = party_of(&signs, k);'
+plant "seat: the same key is always its row author over the rows held" src/seat.rs '    let pr = author_person_at(c, wi, law, spec, k);' '    if k == s { return true; } let pr = author_person_at(c, wi, law, spec, k);'
+plant "seat: a key two lists hold takes back nothing over the rows held" src/seat.rs '    two && !pp.near.revoked.contains(k) && !voice_unreached(c, law, spec, wi, k, &own)' '    two && !pp.near.revoked.contains(k) && !voice_unreached(c, law, spec, wi, k, &own) && false'
+plant "seat: the target author is read as an act author" src/seat.rs '    if pr.is_some() && pr == at_target.voice(s) {' '    if pr.is_some() && pr == author_person_at(c, ti, law, spec, s) {'
+# caught by: tests/owner_lane.rs (the keys one step from a key; the links followed to their end)
+plant "seat: a key is not linked to the keys it owns" src/seat.rs '    out.extend(owned_ever(c, law, spec, key));' '    let _ = owned_ever::<R, S>;'
+plant "seat: a key is linked only to the keys it owns now" src/seat.rs '    out.extend(owned_ever(c, law, spec, key));' '    out.extend(nodes_of(c, law, spec, key));'
 plant "seat: an evicted key of a roster is no mate" src/seat.rs '        .filter(|r| !matches!(r.seat_kind(), SeatKind::Unseat | SeatKind::Withdraw))' '        .filter(|_| true)'
 plant "seat: a statement signed under two keys links them" src/seat.rs '    out.remove(key);' '    out.extend(c.cs().iter().map(|&q| c.g.row(q)).filter(|r| signed_by(*r, key)).flat_map(|r| signers(r))); out.remove(key);'
 plant "root: a re-bind counted at a bundle off the reader's line" src/root.rs 'if !hs.iter().all(|h| h == rebind_head || self.past(h).contains(rebind_head)) {' 'if false {'
@@ -1965,10 +1982,8 @@ plant "self roster: an unlanded change is a head of the rows after it" src/seat.
 plant "self roster: an answer after the met count still counts (no causal bound)" src/seat.rs '        if matches!(standing_over(g, qi, base, &before, law, spec, cache), Quorum::Landed | Quorum::Refused) {' '        if false {'
 plant "self roster: the heads read no answers (members_at leaves out the answers that landed a head)" src/seat.rs '                && a.answers().and_then(|o| g.idx(o)).is_some_and(&at)' '                && false'
 plant "self roster: an eviction that has not landed cuts a concurrent row's person" src/seat.rs '            && (!self_roster_change(er) || quorum_standing(c, law, spec, None, e) == Quorum::Landed)' '            && true'
-plant "M10.5: an end is read in the authored row's past only (the ends unread)" src/seat.rs '    let unreached = revocation_unreached(c, at, k)
-        ||' '    let unreached = false
-        &&'
-plant "M10.6': a softened revocation's person is also given to the ended key's grants" src/seat.rs '    (!unreached).then_some(v)' '    let _ = unreached;
+plant "M10.5: an end is read in the authored row's past only (the ends unread)" src/seat.rs '    (!voice_unreached(c, law, spec, at, k, &own)).then_some(v)' '    (!(false && voice_unreached(c, law, spec, at, k, &own))).then_some(v)'
+plant "M10.6': a softened revocation's person is also given to the ended key's grants" src/seat.rs '    (!voice_unreached(c, law, spec, at, k, &own)).then_some(v)' '    let _ = &own;
     Some(v)'
 plant "M10.5: an end's trusted_through is unread" src/seat.rs 'at == e.id() || at == request.id() || past(at, request.id()) || good.iter().any(|t| t == at || past(at, t))' 'let _ = good;
     at == e.id() || at == request.id() || past(at, request.id())'

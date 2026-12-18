@@ -375,3 +375,41 @@ fn the_keys_one_step_from_a_key() {
     assert!(cases > 0);
     assert_eq!(bad, 0);
 }
+
+#[test]
+fn the_links_followed_to_their_end() {
+    let fx = fixture("owner_lane.json");
+    let law = law_of(fx.at("law"));
+    let (mut cases, mut bad) = (0usize, 0usize);
+    for case in fx.at("linked_closure").arr() {
+        for reversed in [false, true] {
+            let mut rows = rows_with_refs(case.at("rows").arr(), &refs_of(case));
+            if reversed {
+                rows.reverse();
+            }
+            let c = conclude(kept(&rows, |_| true), |_| true, None);
+            let key = case.at("key").s().to_string();
+            // every key the links reach from the key, each key once (the walk of `route::linked_bound`)
+            let mut seen: std::collections::BTreeSet<String> = [key.clone()].into();
+            let mut todo = vec![key.clone()];
+            while let Some(x) = todo.pop() {
+                for l in linked_keys(&c, &law, &DictCut, &x) {
+                    if seen.insert(l.clone()) {
+                        todo.push(l);
+                    }
+                }
+            }
+            seen.remove(&key);
+            let got: Vec<String> = seen.into_iter().collect();
+            let want = case.at("want").strs();
+            cases += 1;
+            if got != want {
+                bad += 1;
+                eprintln!("  {} (reversed {reversed}): got {got:?}, want {want:?}", case.at("name").s());
+            }
+        }
+    }
+    report("the links followed to their end (check_owner_lane.py O12)", cases, bad);
+    assert!(cases > 0);
+    assert_eq!(bad, 0);
+}

@@ -1957,6 +1957,86 @@ def signs_as(by, before, row, held=None):
         LINKS.pop()
 
 
+def own_key_live(by, before, row):
+    """CC 2.4.1.1 rule 1 for a key that speaks for nobody (ruled 2026-12-18): the key that signed a row takes it back where it
+    is still a live key of some person as the act on `row` reads it (act_rows: every end that does not reach the act has taken
+    its authority) and has not revoked itself. That is a key two persons' lists hold: it speaks as neither, and it is live,
+    unremoved and unrevoked. A key removed from every list it was on, or revoked past its bound, takes nothing back (CC 2.6.1.7:
+    its statement is "no ... withdrawal ... of the identity"); a live device of the person withdraws its old rows instead."""
+    k = row["signer"]
+    byx = dict(by)
+    byx[row["id"]] = row
+    P = [x for x in by.values() if x is not row and before(x, row)]
+    if LINKS[-1]:
+        have = {q["id"] for q in P}
+        P = P + [q for q in LINKS[-1] if q["id"] not in have]
+    rows = act_rows(P, lambda a, b: a in byx and b in byx and before(byx[a], byx[b]), row["id"])
+    return not key_record_ended(rows, k) and k not in agent_keys(rows) and bool(persons_named(rows, k))
+
+
+def _party(signs, k):
+    """The party a key signs as, from its signs_as set: its person's key, itself for a key of no list, None for nobody."""
+    if not signs: return None
+    return next((x for x in signs if x != k), k)
+
+
+def withdraws_as_author(by, before, r, t):
+    """Whether withdrawal r is by the author of row t, or by a key t seats, as the seat rule reads it in the rows' own pasts
+    (R6 of PERSONS_AND_DEVICES.md; CC 2.4.1.1 rule 1; CC 2.6.1.7).
+    The signer of t is read as the party it signed as AT t, and r's signer as the party it signs as AT r (signs_as: its person,
+    or itself for a key of no list): r is by t's author where the two parties are one. So a row signed on one device of a person
+    is taken back from any live device of that person, and a key that was its person's at t and is not at r (removed, the
+    removal in r's past) takes nothing back, the rows it signed itself included.
+    A key that speaks for nobody at r because two persons' lists hold it still takes back a row it signed itself (own_key_live).
+    Over a device list or a voice's list a row is taken back only by the key that signed it (R6): the keys are read, no person.
+    The other keys on t (its cosigners, the keys an offer seats) are read as before: a key r's signer signs as.
+    MUTATIONS target_by_key (the keys on t against the keys r's signer signs as, the reading before 0.7.11), own_key_refused
+    (a key two lists hold takes nothing back), removed_key_takes_back (the key that signed t always takes it back)."""
+    mine = signs_as(by, before, r)
+    seats = frozenset(t["to"]) if t["kind"] == "offer" else frozenset()
+    top = by.get(t.get("target") or t.get("of"))
+    over = t.get("obj") or (top.get("obj") if top is not None else None)
+    if "target_by_key" in MUT or kind_of(by, over) in SELF_KINDS:
+        return bool(mine & (signers(t) | seats))
+    s, k = t["signer"], r["signer"]
+    if mine & ((signers(t) - {s}) | seats): return True
+    if "removed_key_takes_back" in MUT and s == k and mine: return True
+    pr, pt = _party(mine, k), _party(signs_as(by, before, t), s)
+    if pr is not None and pr == pt: return True
+    return pr is None and s == k and "own_key_refused" not in MUT and own_key_live(by, before, r)
+
+
+def withdrawal_by_author(S, wid):
+    """Whether the withdrawal on row `wid` is by the author of the row it names, read over everything the reader HOLDS (R3):
+    the one answer for "may this key take that row back" (CC 2.4.1.1 rule 1), for a caller that reads content.
+    The withdrawal's signer is read as an authored act reads it at the withdrawal (author_person_at: an end of the key that
+    the reader holds and that does not reach the withdrawal has taken its authority). The target's signer is read as the party
+    it signed as AT the target: the link from everything held, and only the ends in the target's own past (link_rows), since a
+    row keeps its person as its author when its device is removed later (R2). The withdrawal is its author's where the two are
+    one party. So any live device of a person takes back a row any of that person's devices signed, a later-removed one's
+    included, and a removed key's withdrawal stands only where the removal's request has it in its past or names it as trusted
+    (CC 2.6.1.7), for a row it signed before the removal as for one signed after.
+    One key that speaks for nobody still takes back a row it signed itself: a key two persons' lists hold, which is live,
+    unremoved and unrevoked (ruled 2026-12-18).
+    MUTATIONS same_key_always (the key that signed the target always takes it back), two_lists_own_refused,
+    target_by_authority (the target's signer read as an act's, so a later removal beside the row takes its author)."""
+    w = S.by.get(wid)
+    t = S.by.get(w.get("target")) if w is not None else None
+    if t is None or not S.C.get(wid) or not S.C.get(t["id"]): return False
+    k, s = w["signer"], t["signer"]
+    if "same_key_always" in MUT and k == s: return True
+    past = lambda a, b: a in S.anc.get(b, ())
+    pr = author_person_at(S, wid, k)
+    pt = rep_of(link_rows(list(S.Cs), past, t["id"]), s) if "target_by_authority" not in MUT else author_person_at(S, t["id"], s)
+    if pr is not None and pr == pt: return True
+    if pr is not None or k != s or "two_lists_own_refused" in MUT: return False
+    anc = S.anc[wid]
+    rows = [q for q in S.Cs if q["id"] in anc or q["id"] == wid]
+    own = frozenset(persons_named(rows, k))
+    two = lists_hold_two(S.Cs, past, wid, k) or len(own) > 1
+    return two and not key_record_ended(rows, k) and not author_unreached(S, wid, k, own)
+
+
 def accepted_by(by, before, a, k):
     """Acceptance `a` is key k's own, k being the person it signs as (signs_as, read in a's own past)."""
     return a["signer"] == k or k in signs_as(by, before, a)
@@ -5467,6 +5547,21 @@ def owners_ever(S, node):
     return frozenset(out)
 
 
+def owned_ever(S, key):
+    """Every key that `key` ever owned by an owner-binding over the concluded set S, with no instant: the inverse of
+    owners_ever (the object of each concluded binding one of whose owners, read as owners_ever reads them, is `key`),
+    whether the binding is live or ended. The one-step link (iv) of linked_keys: an identity is announced where one of its
+    nodes is (CC 5.4.6 "An announcement is a binding"), so the walk reaches the nodes a key bound.
+    MUTATION link_owned_live_only: the keys it owns now (nodes_of)."""
+    if "link_owned_live_only" in MUT:
+        return frozenset(nodes_of(S, key))
+    objs = []
+    for q in S.Cs:
+        if is_binding(q) and isinstance(q.get("obj"), str) and q["obj"] not in objs:
+            objs.append(q["obj"])
+    return frozenset(n for n in objs if key in owners_ever(S, n))
+
+
 def roster_mates(S, key):
     """Every key seated, ever, in a self roster that `key` was ever seated in, over the concluded set S: the rosters read
     with no end (no eviction, withdrawal or revocation), so an evicted key stays a mate. The one-step link (ii) of
@@ -5487,9 +5582,13 @@ def linked_keys(S, key):
     fresh user key and node key with no self roster shared with, and no row linking it to, any announced identity of the
     person"): (i) its owners by an owner-binding, live or ended (owners_ever); (ii) every key of a self roster it is or was
     seated in, evicted keys included (roster_mates); (iii) every key of the person the key records put it in (rep_of,
-    person_keys, and the person's own key). A statement signed under two keys is no link (MUTATION link_both_signed: it is).
-    MUTATION link_person_unread: (iii) dropped."""
+    person_keys, and the person's own key); (iv) every key it owns or owned by an owner-binding, the inverse of (i)
+    (owned_ever), so a node reaches its owner, the owner's person, and every node any of that person's keys bound. A
+    statement signed under two keys is no link (MUTATION link_both_signed: it is).
+    MUTATIONS link_person_unread: (iii) dropped; link_owned_unread: (iv) dropped."""
     out = set(owners_ever(S, key)) | set(roster_mates(S, key))
+    if "link_owned_unread" not in MUT:
+        out |= set(owned_ever(S, key))
     if "link_person_unread" not in MUT:
         P = list(S.Cs)
         p = rep_of(P, key)
@@ -7364,7 +7463,7 @@ def seat_rule(r, P, past, table=None, other=None):
         # Each by person: any live device of a listed member
         elif founds_itself(t) and "founding_unlisted_withdraws" not in MUT:
             if not signs_as(by, lambda x, y: past(x["id"], y["id"]), r) & frozenset(t["to"]): return False
-        elif not (signs_as(by, lambda x, y: past(x["id"], y["id"]), r) & (signers(t) | (frozenset(t["to"]) if t["kind"] == "offer" else frozenset()))
+        elif not (withdraws_as_author(by, lambda x, y: past(x["id"], y["id"]), r, t)
                   if "stay_by_key" not in MUT else
                   (r["signer"] in signers(t) or (t["kind"] == "offer" and r["signer"] in t["to"]))): return False
         # H4: a withdrawal of a seat over a community (a resignation, a laying down) names the newest counted changes

@@ -16,6 +16,7 @@ enum K {
     Withdraws,
     Evicts,
     Rebind,
+    OwnerBinding,
     Other,
 }
 
@@ -59,6 +60,7 @@ impl RouteRow for RRow {
             K::Withdraws => Kind::Withdraws(t()),
             K::Evicts => Kind::Evicts,
             K::Rebind => Kind::Rebind,
+            K::OwnerBinding => Kind::OwnerBinding,
             K::Other => Kind::Other,
         }
     }
@@ -94,6 +96,7 @@ fn row(j: &J) -> RRow {
             "withdraws" => K::Withdraws,
             "evicts" => K::Evicts,
             "rebind" => K::Rebind,
+            "owner_binding" => K::OwnerBinding,
             "other" => K::Other,
             k => panic!("kind {k}"),
         },
