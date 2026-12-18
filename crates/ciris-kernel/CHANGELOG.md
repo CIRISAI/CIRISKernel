@@ -1,5 +1,26 @@
 # Changelog — ciris-kernel
 
+## [0.7.10]
+
+Tables only: regenerated from CIRISConstitution `rc24` at `f4b36c4` (`family_model.json` sha256 043e3652, 195 families).
+Text: CC 6.1.5 N5, and the person and device text (CC 2.4.1.1, 2.6.1.7, 2.7.3, 3.3.6.4, 4.4.3.30, 5.1, 5.4.6) the crate has
+read since 0.7.4. No function changed.
+
+- `descends_on_withdrawal` is `bytes_and_words`, was `row`, for 19 families: `accord:*`, `accord:lifecycle`,
+  `admission:unit`, `agent_files:{kind}:{platform_or_target}`, `census:expected_active`,
+  `evidence:{suite}:{kind}:{cell}:{prefix}`, `hardware_custody:{platform}`, `holon:claim`, `holon:stake`,
+  `ledger:checkpoint:{unit}:{version}`, `ledger:head:{unit}:{version}`, `ledger:promotion:{version}`,
+  `licensure:{authority_id}`, `mesh_config:{key}`, `provenance:build_manifest:{target}`,
+  `provenance:build_manifest:{target}:locale:{lang_code}`, `provenance:file_manifest:{target}`, `session:{kind}` and
+  `settlement:*`. A holder other than the signer drops a withdrawn row's bytes-plane objects (its disclosures and blob) and
+  keeps the signed statement. `erasure::may_erase` for a withdrawal of one answers `Erase(Plane::Bytes)`, was
+  `Erase(Plane::Row)`. No other cell changed.
+- For an adapter: a store that kept the statement of a withdrawn row of these families by its own list no longer needs the
+  list.
+- The vector files name the new pin in their `constitution` line. No vector case changed.
+- `tests/fixtures/node_claims.json` is the full generator's file again (0.7.9 shipped it from a run of that one fixture,
+  which leaves eight policy names of other fixtures out of its `law` table; no case differs).
+
 ## [0.7.9]
 
 No signature changed.

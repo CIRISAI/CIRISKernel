@@ -3,8 +3,8 @@
   "repository": "CIRISConstitution",
   "path": "manifests/family_model.json",
   "branch": "rc24",
-  "commit": "be9ff192b9d2c91b794a34a839363e1a879db538",
-  "sha256": "6256a7cfdee7a1eaf6ff66d73e0765418a66d71a999b45232deb546e13b2b6de",
+  "commit": "f4b36c488c9b3e4c248c46700e240b9471a9c564",
+  "sha256": "043e3652adfd84d66a41c55d79eb61157057f42dced4e781eb7d7aa44a07c0cd",
   "families": 195,
   "on_the_default": 142,
   "pinned_by_the_table": 53,
@@ -146,7 +146,7 @@
    "erasure": [
     "purge"
    ],
-   "descends": "row"
+   "descends": "bytes_and_words"
   },
   {
    "family": "accord:human_dignity",
@@ -306,7 +306,7 @@
    "erasure": [
     "purge"
    ],
-   "descends": "row"
+   "descends": "bytes_and_words"
   },
   {
    "family": "accord:lifecycle:{kind}",
@@ -436,7 +436,7 @@
     ]
    ],
    "erasure": null,
-   "descends": "row"
+   "descends": "bytes_and_words"
   },
   {
    "family": "age_assurance:{level}:{band}:{version}",
@@ -527,7 +527,7 @@
    "erasure": [
     "purge"
    ],
-   "descends": "row"
+   "descends": "bytes_and_words"
   },
   {
    "family": "approach:{goal_id}",
@@ -1334,7 +1334,7 @@
    "erasure": [
     "purge"
    ],
-   "descends": "row"
+   "descends": "bytes_and_words"
   },
   {
    "family": "census:member:partial",
@@ -2914,7 +2914,7 @@
    "erasure": [
     "purge"
    ],
-   "descends": "row"
+   "descends": "bytes_and_words"
   },
   {
    "family": "expertise:{domain}:{language}",
@@ -3207,7 +3207,7 @@
    "erasure": [
     "purge"
    ],
-   "descends": "row"
+   "descends": "bytes_and_words"
   },
   {
    "family": "health:liveness:{version}",
@@ -3267,7 +3267,7 @@
    },
    "withdraw": false,
    "erasure": null,
-   "descends": "row"
+   "descends": "bytes_and_words"
   },
   {
    "family": "holon:stake",
@@ -3296,7 +3296,7 @@
    },
    "withdraw": false,
    "erasure": null,
-   "descends": "row"
+   "descends": "bytes_and_words"
   },
   {
    "family": "identity:canonical_binding:{canonical_hash}",
@@ -3738,7 +3738,7 @@
    "erasure": [
     "purge"
    ],
-   "descends": "row"
+   "descends": "bytes_and_words"
   },
   {
    "family": "ledger:head:{unit}:{version}",
@@ -3761,7 +3761,7 @@
    "erasure": [
     "purge"
    ],
-   "descends": "row"
+   "descends": "bytes_and_words"
   },
   {
    "family": "ledger:promotion:{version}",
@@ -3784,7 +3784,7 @@
    "erasure": [
     "purge"
    ],
-   "descends": "row"
+   "descends": "bytes_and_words"
   },
   {
    "family": "licensure:{authority_id}",
@@ -3807,7 +3807,7 @@
    "erasure": [
     "purge"
    ],
-   "descends": "row"
+   "descends": "bytes_and_words"
   },
   {
    "family": "locality:decision:{scale}",
@@ -3962,7 +3962,7 @@
    "erasure": [
     "purge"
    ],
-   "descends": "row"
+   "descends": "bytes_and_words"
   },
   {
    "family": "method:{approach_id}:{substrate_rung}",
@@ -4612,7 +4612,7 @@
    "erasure": [
     "purge"
    ],
-   "descends": "row"
+   "descends": "bytes_and_words"
   },
   {
    "family": "provenance:build_manifest:{target}:locale:{lang_code}",
@@ -4643,7 +4643,7 @@
    "erasure": [
     "purge"
    ],
-   "descends": "row"
+   "descends": "bytes_and_words"
   },
   {
    "family": "provenance:file_manifest:{target}",
@@ -4669,7 +4669,7 @@
    },
    "withdraw": true,
    "erasure": null,
-   "descends": "row"
+   "descends": "bytes_and_words"
   },
   {
    "family": "provenance:skill_import:{source}",
@@ -5275,7 +5275,7 @@
    "erasure": [
     "purge"
    ],
-   "descends": "row"
+   "descends": "bytes_and_words"
   },
   {
    "family": "settlement:*",
@@ -5306,7 +5306,7 @@
    "erasure": [
     "purge"
    ],
-   "descends": "row"
+   "descends": "bytes_and_words"
   },
   {
    "family": "slashing:{outcome}",

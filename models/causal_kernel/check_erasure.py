@@ -27,6 +27,11 @@ R = WD.row
 PU, ROW, NOTH, NOROW, NONOTH, UN, DS = ("approach:g1", "accord:human_dignity", "accord:invoke:constitutional:h1",
                                         "hard_case:x", "key:revocation", "act:ack", "detection:hash_chain_integrity")
 BO = "trace:x:v1"
+# a name of each family whose `descends_on_withdrawal` cell is `bytes_and_words` where a withdrawn row of it once went whole
+STATEMENT_KEPT = ("accord:x", "accord:lifecycle", "admission:unit", "agent_files:k:p", "census:expected_active",
+                  "evidence:s:k:c:p", "hardware_custody:p", "holon:claim", "holon:stake", "ledger:checkpoint:u:1",
+                  "ledger:head:u:1", "ledger:promotion:1", "licensure:a", "mesh_config:k", "provenance:build_manifest:t",
+                  "provenance:build_manifest:t:locale:en", "provenance:file_manifest:t", "session:k", "settlement:x")
 PERSONS = {"A": "pA", "A2": "pA"}
 S, B, RW = "statement", "bytes", "row"
 
@@ -73,6 +78,11 @@ CASES = [
     ("descent nothing: a withdrawn MLS key package stays", t("mls:key_package"), wdr("A"), S, False, ("keeps",), X),
     ("descent nothing: a withdrawn MLS leaf vouch stays", t("mls:leaf_vouch"), wdr("A"), S, False, ("keeps",), X),
     ("descent nothing: a withdrawn MLS welcome stays", t("mls:welcome"), wdr("A"), S, False, ("keeps",), X),
+] + [
+    # the families whose withdrawn row keeps its statement (a holder drops the bytes-plane objects only): a name of each
+    ("descent bytes_and_words: a withdrawn %s row keeps its statement" % n, t(n), wdr("A"), S, False, ("erase", B), X)
+    for n in STATEMENT_KEPT
+] + [
     ("descent: the plane asked of a withdrawal changes nothing", t(PU), wdr("A"), B, False, ("erase", B), X),
     ("descent row: another key of the author's person", t(ROW), wdr("A2"), S, False, ("erase", RW), X),
     ("descent: a stranger's withdrawal is not admitted", t(ROW), wdr("Z"), S, False, ("refuse", "not_admitted"), X),
