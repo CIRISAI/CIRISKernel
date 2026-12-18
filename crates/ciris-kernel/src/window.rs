@@ -424,7 +424,15 @@ impl<'x, R: WindowRow, S: CutSpec<R>, D> Ctx<'x, R, S, D> {
         if let Some(m) = self.cache.borrow().get(&key) {
             return m.clone();
         }
-        let m = members_in(self.rows, self.past, self.law, self.spec, &self.obj, self.head, s);
+        // read at the head the opener names (CC 3.2 (iii), R3b, ruled 2026-12-17): a holder's laying down that the head does not
+        // have in its past ends no answer it gave
+        let at_head: Vec<&R> = self
+            .rows
+            .iter()
+            .copied()
+            .filter(|q| self.head.iter().any(|h| q.id() == h || (self.past)(q.id(), h)))
+            .collect();
+        let m = members_in(&at_head, self.past, self.law, self.spec, &self.obj, self.head, s);
         self.cache.borrow_mut().insert(key, m.clone());
         m
     }
@@ -465,7 +473,7 @@ impl<'x, R: WindowRow, S: CutSpec<R>, D> Ctx<'x, R, S, D> {
         for (scope, set) in scopes.iter().zip(sets).skip(1) {
             // a named scope's base leaves its agents out too; its holders, agents included, are what a clause
             // one holder's act resolves reads
-            cache.insert(alloc::format!("held|{scope}"), set.clone());
+            // (the holders a one-holder clause reads, `held|{scope}`, are read at the head by `held`, not here)
             let set = if *scope == AGENT { set } else { persons(set, &at_head) };
             cache.insert((*scope).into(), set);
         }

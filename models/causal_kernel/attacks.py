@@ -189,9 +189,8 @@ def t01(t):
     t.fact("moderation fallback landed, the moderator lays its appointment down after it, then the former moderator answers naming only the opener: recount=%s (rule ii contest=%s)"
            % (o1["recount"], o1["contest"]), o1["recount"] == "fallback")
     Ain = WN.answer("A", "MOD", "p", "answered")
-    # (a conferrer's own withdrawal ends the accepted duty seat no more, so the answer is counted; the holder's own leaving with the
-    # answer in its past is a question on the 0.7.5 list)
-    o2, bad = win(fb[:-1] + [Ain, dict(ST.withdraw("um", "m1", "md", ("L",)), names=("md", "A"), target="md"), fb[-1]]); t.order(bad)
+    # (the holder's own laying down ends no answer it gave before: read at the head, CC 3.2 (iii), ruled 2026-12-17)
+    o2, bad = win(fb[:-1] + [Ain, dict(um, names=("md", "A"), target="md"), fb[-1]]); t.order(bad)
     t.fact("contrast: an answer the withdrawal has in its past is still counted: recount=%s" % o2["recount"], o2["recount"] == "contested")
     g = ST.offer("g", "h1", ("h1", "h2", "h3"), "holder", "@", "self", cosigners=("h2", "h3"))
     W = WN.secs("holders@count")

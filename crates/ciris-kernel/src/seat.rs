@@ -11424,8 +11424,16 @@ fn live_owner_rows<R: SeatRow + crate::key_end::KeyEndRow, S: CutSpec<R>>(
     if crate::key_end::revoked_at(c, node, at) {
         return None;
     }
-    let rows: Vec<(R::Key, R::Id, R::Key)> =
-        seats.owner_rows_by(node).into_iter().filter(|x| !crate::key_end::revoked_at(c, &x.2, at)).collect();
+    let rows: Vec<(R::Key, R::Id, R::Key)> = seats
+        .owner_rows_by(node)
+        .into_iter()
+        // a binding stated before its statement key's revoked_after stands; one at or after it, or under a revocation with no
+        // moment, falls (CC 2.4.1.1, ruled 2026-12-17): the one act rule, [`own_revocation_voids`]
+        .filter(|x| {
+            !crate::key_end::revoked_at(c, &x.2, at)
+                || !c.g.idx(&x.1).is_some_and(|oi| own_revocation_voids(c, oi, &x.2))
+        })
+        .collect();
     let owner = crate::ops::one(rows.iter().map(|x| &x.0)).cloned()?;
     if !person_live(c, law, spec, &owner, at) {
         return None;
@@ -12640,9 +12648,17 @@ fn seat_rule_with<R: SeatRow, S: CutSpec<R>>(
         {
             false
         }
+        // an offer is accepted by its invited person from any live device (R1): the signer signs as the person, read in the
+        // acceptance's own past
         SeatKind::Accept => match r.of() {
             None => true,
-            Some(o) => by.get(o).is_some_and(|o| o.to().contains(r.signer())),
+            Some(o) => by.get(o).is_some_and(|o| {
+                o.to().contains(r.signer()) || {
+                    let mine: Vec<&R> = p.rows().collect();
+                    let ps = person_set_over(&mine, law, spec, r.signer());
+                    o.to().iter().any(|k| ps.contains(k))
+                }
+            }),
         },
         SeatKind::Withdraw if r.target().is_none() && r.resigns() => resignation_concludes(p, law, spec, &by, r, cache),
         SeatKind::Withdraw => match r.target().and_then(|t| by.get(t)) {

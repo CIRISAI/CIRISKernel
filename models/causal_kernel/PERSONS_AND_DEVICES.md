@@ -165,7 +165,9 @@ until it is signed again on top of the other. An addition alone never takes a de
 the reader, without the undone change. So what a lost device added alone on its own one-day removal falls when the removed device objects. A
 one-day change built on it stands by itself: the device that comes back has to object to each change that landed while it was away, and the
 app offers that for every one of them.
-**D12. A device that revokes its own key.** Its acts stand up to the moment it states; with no moment stated, all its own acts are
+**D12. A device that revokes its own key.** Its acts stand up to the moment it states, a node it bound for its person among them; its
+voice on someone else's counted row stands only where the revocation has that row in its past, or a settled act was counted over
+it, since a row's instant is its proposer's. With no moment stated, all its own acts are
 void. What it put on the list stands either way. It stays on the list until the list removes it, but it is out of the count of
 every change that has the revocation in its past, so the last device left acts alone by naming it.
 **D12c. No device leaves the list by itself.** Withdrawing the row that added it ends nothing, also for the first device and the

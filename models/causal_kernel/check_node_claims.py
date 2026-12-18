@@ -149,6 +149,13 @@ PERSONS = [
      R3 + [bind("p1b", ("a1b", "a1c"))], owner, True, None),
     ("N4.10 the removal has the binding in its past: it stands",
      [S1, P1B, P1C, bind("p1b", ("a1b", "a1c")), removal_after("nb")], owner, True, "p1"),
+    # N7 the statement key's own revocation, read by its moment (CC 2.4.1.1, ruled 2026-12-17)
+    ("N7.1 p1b binds at 35, then revokes itself stating 40: the binding stands",
+     R + [dict(bind("p1b", ("a1b",)), at=35), K.KE.revoke("rvD", "p1b", 40, ("a1b",))], owner, True, "p1"),
+    ("N7.2 the same stating 25, before the binding: it falls",
+     R + [dict(bind("p1b", ("a1b",)), at=35), K.KE.revoke("rvD", "p1b", 25, ("a1b",))], owner, True, None),
+    ("N7.3 the same stating no moment: it falls",
+     R + [dict(bind("p1b", ("a1b",)), at=35), K.KE.revoke("rvD", "p1b", None, ("a1b",))], owner, True, None),
     ("N4.11 the removal names the binding as trusted, beside it: it stands",
      R3[:-1] + [bind("p1b", ("a1b", "a1c")), dict(EV1B, tt=("nb",))], owner, True, "p1"),
 ]
@@ -223,7 +230,9 @@ for t in (7, 12, None):
             ("N6.3 %sthe same, the revocation not named" % lab,
              PEOPLE + [rk("r1", "p1", ra, LAST), bind("p1b", LAST)], at(t), True, "p1"),
             ("N6.4 %sp1b bound, then p1b revoked itself" % lab,
-             PEOPLE + [bind("p1b", LAST), rk("r1", "p1b", ra, LAST + ("nb",))], at(t), True, None if void else "p1"),
+             # the revocation has the binding in its past and states a moment: the binding was stated before it and stands (CC 2.4.1.1,
+             # ruled 2026-12-17); one stating no moment voids it
+             PEOPLE + [bind("p1b", LAST), rk("r1", "p1b", ra, LAST + ("nb",))], at(t), True, None if ra is None else "p1"),
         ]
 PERSONS += [
     ("N6.5 a lone key that revoked itself leaves no person", [bind("p1", ("S1",)), rk("r1", "p1", None, ("S1",))], at(None), True, None),
@@ -282,7 +291,7 @@ def problems():
     return ["%s: got %s, want %s" % (n, sorted(map(str, g)), sorted(map(str, w))) for n, g, w in run() if g != w]
 
 
-PLANTS = ["binding_end_past_only", "act_link_in_past_only", "act_end_unreached_unread", "binding_link_in_past_only", "owner_revoked_link_in_past_only",
+PLANTS = ["binding_key_end_by_now", "binding_end_past_only", "act_link_in_past_only", "act_end_unreached_unread", "binding_link_in_past_only", "owner_revoked_link_in_past_only",
           "binding_withdraw_ungated_in_rule", "links_unread", "act_link_unwired", "owner_voice_first_key_only", "person_live_first_key_only"]
 
 
