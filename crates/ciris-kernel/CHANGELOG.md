@@ -1,5 +1,65 @@
 # Changelog — ciris-kernel
 
+## [0.7.14]
+
+Two readings in the crate, and the cases that show them. No change to the API. The pin is unchanged (CIRISConstitution
+`rc24` at `f4b36c4`).
+
+- **`seat::members_in` reads the answers that land a device list's change** (`seat::members_in`,
+  `seat::members_in_scopes`; a window reads its counts through them). A counted change of a person's device list stands
+  by the other devices' answers, which come after it (CC 3.3.6.4; 0.6.12). Asked at such a change, the members are read
+  with the answers held: `seat::members_at` and the reference model read them, `members_in` did not, and so left out
+  the device that change seated. Its own description says it is `members_at` over any rows; now it is. Was, since
+  0.6.12: a window opened at a head that landed by an answer row read its counts over the list as it stood before that
+  head.
+  - What moves: a one-day request to add or remove a device, opened at a head that landed by another device's assent.
+    Its counts are now over the list that head gives: the device the assent seated may ask, may be asked about, and is
+    one of the others whose objections are counted.
+  - What does not: a head that landed by the signatures on its own row; every room; `seat::members_at`.
+- **An answer is a window's by the row it answers** (`window::rule` and its forms). A device's assent to a plain change
+  of its list and an objection inside a one-day request are the same kind of row on the wire. `window::rule` now
+  returns `None` (not a window row: conclude it by the seat) for an answer whose target is held and opens no window,
+  whatever `WindowRow::win_kind` says of it. Was: such a row typed as a window's answer concluded nothing, so in a set
+  read by `window::rule` first the change it assented to never landed. An adapter that already clears `win_kind` on
+  such rows (persist does) reads as before; the reference model's `window.rule` reads the same.
+  - It admits what CC 3.3.6.4 counts ("every other roster key votes by an answer row") and nothing else: an answer
+    whose target is not held still concludes nothing, and an answer to a window's opening is read as before.
+- **The members at named heads, asked directly** (`check_count_heads.py`, `MEMBERS`): 19 readings of
+  `seat.members_at` at heads a caller names, over the rows one of its rows has in its past. A counted row asks this only
+  at its own heads, after the head rule has passed them, so until now no case and no fixture asked it anywhere else.
+  - The newest of the heads named is read: one in another named head's past is dropped, whether or not it concluded. A
+    head the asking row does not hold seats nobody.
+  - An acceptance after the head completes a seat an offer placed there. An offer that ended completes none: the offer
+    or the acceptance withdrawn, or the key removed by a count that has the offer in its past.
+  - A device list's change is read with the answers the asking row holds, and without them where it holds none.
+  - Several newest heads are folded.
+  The seat fixture carries each, and `tests/seat.rs` replays it through `seat::members_at` and `seat::members_in`.
+  The model's planted break `acceptance_ends_unread`, retired because no counted row told it apart, is back with the
+  case that does.
+- **A one-day request at a head that landed by an assent** (`check_count_heads.py`, `LIST_WINDOW`): seven cases over a
+  list of three keys whose third was seated by the second's assent. The request lands where it names the assent. Where
+  it does not, it is not counted and opens nothing (CC 3.3.6.4, "The head a self-roster row names": a row that names
+  as its head a change that landed by answers must name those answers). The third key's objection is counted among the
+  others. The seat fixture carries them under the window rule. The model's two cases of a window opened at
+  the newest head and at an older one (`WINDOW`) are in the seat fixture too.
+- **Planted breaks.** The run of the 0.7.11 crate's 1,518 planted breaks is not finished. Of those run so far, thirteen
+  failed no test, each confirmed by `tools/kernel_crate_plants.sh` itself (0.7.13 dealt with a fourteenth). Four are
+  caught as of this release:
+  - "a window opened at an old head": the model caught its twin; no fixture carried the case.
+  - "a count read at every head it names, not the newest" and "an ended offer completed by an acceptance": each shows
+    only where the members are asked directly.
+  - "no reader exclusion": the line it replaces is in `seat.rs` three times, and the script replaces the first, in
+    `seat::roster_void`, not in `seat::for_reader`, which the plant is named for. Its target now carries the lines
+    around it.
+  Nine are not caught yet. Each gets its case, or is retired with the reason, in a later release, and the whole list
+  goes into `data/runs/` when the run ends.
+  `tools/kernel_plants_targets.py` now fails on a target that is in its file more than once, unless the plant is listed
+  in it: 18 are listed, each of which breaks the first of several places. Two planted breaks are added for the two
+  readings above: 1520 in all.
+- Not done here: the reader's void set as `seat::roster_void` and `seat::ack_void` read it has no planted break of its
+  own. `seat::members_at` and `seat::members_in` are still two bodies for one question; the cases above hold them to
+  the same answers.
+
 ## [0.7.13]
 
 Text: rule 2 of the batch ruling (a row from behind its signers' own later row), as the Constitution ruled on 2026-12-18.

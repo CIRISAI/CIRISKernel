@@ -891,7 +891,10 @@ fn voices_of<'r, R: WindowRow, T>(
 }
 
 /// The conclusion rule for a window row; `None` for a row that is not one (conclude it by the seat). An
-/// opener that is also an offer or an unseat is concluded here by both rules.
+/// opener that is also an offer or an unseat is concluded here by both rules. An answer is a window's by the row it
+/// answers: one whose target is held and opens no window is not a window row (`None`, since 0.7.14), whatever
+/// [`WindowRow::win_kind`] says of it, so a device's assent to a plain change of its person's list (CC 3.3.6.4) is
+/// concluded by the seat; one whose target is not held concludes nothing.
 pub fn rule<R: WindowRow, S: CutSpec<R>>(
     p: &Past<'_, '_, R>,
     windows: &Tables<'_, R>,
@@ -985,6 +988,12 @@ fn rule_with<R: WindowRow, S: CutSpec<R>>(
     }
     let Some(o) = r.of().and_then(|o| p.get(o)) else { return Some(Ok(false)) };
     if o.win_kind() != Some(WinKind::Open) {
+        // an answer to a held row that opens no window is no window row, and the caller's seat rule reads it: a
+        // device's assent to a plain change of its person's list (CC 3.3.6.4) is told from an objection inside a
+        // one-day request by the row it answers, whatever kind the adapter gave it
+        if k == WinKind::Answer {
+            return None;
+        }
         return Some(Ok(false));
     }
     if k == WinKind::Answer {

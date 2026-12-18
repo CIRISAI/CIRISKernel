@@ -163,7 +163,10 @@ plant "T counts a union row's door without its count" src/seat.rs 'if !vs.is_emp
 plant "T reads only seats held at the fork point" src/seat.rs '                    && (o != q && !g.in_past(q, o) && !out.contains(&o) && g.in_past(o, a))' '                    && false'
 plant "the tips intersected, not folded" src/seat.rs 'hs.iter().any(|&hi| q == hi || g.ancestors(hi).has(q))' 'hs.iter().all(|&hi| q == hi || g.ancestors(hi).has(q))'
 plant "a record-change tip read in its past (regime)" src/seat.rs '                if is_amendment(g.row(t), o) {' '                if false {'
-plant "no reader exclusion" src/seat.rs '    *cache.rvoid.borrow_mut() = rv.clone();' ''
+plant "no reader exclusion" src/seat.rs '    let cache = MembersAt::<R>::default();
+    *cache.rvoid.borrow_mut() = rv.clone();
+    *cache.rpairs.borrow_mut() = pairs;' '    let cache = MembersAt::<R>::default();
+    *cache.rpairs.borrow_mut() = pairs;'
 plant "acknowledging un-voids (the line not monotone)" src/line.rs '            .filter(|&r| r == *a || (!ex.contains(&r) && !held.contains(&r)))' '            .filter(|&r| r == *a || !ex.contains(&r))'
 plant "a void change cuts in the roster" src/seat.rs '            behind.extend(roster_void(c, law, spec, reader));' ''
 plant "only the protocol splits regimes" src/seat.rs '                let own = founders(t).then_some(t);' '                let own: Option<usize> = None;'
@@ -189,6 +192,12 @@ plant "a holder's own acceptance in a row's past not read (acceptances, (a))" sr
 plant "an ended offer completed by an acceptance (acceptances, bound 2)" src/seat.rs '        if stands {
             out.push(a);' '        if true {
             out.push(a);'
+plant "members_in reads no answer that lands a device list's change" src/seat.rs '        .filter(|q| at(q) || q.seat_kind() == SeatKind::Withdraw || acc.contains(q.id()) || ans.contains(q.id()))' '        .filter(|q| at(q) || q.seat_kind() == SeatKind::Withdraw || acc.contains(q.id()))'
+plant "window: an answer to a plain change is read as a window's and concludes nothing" src/window.rs '        if k == WinKind::Answer {
+            return None;
+        }' '        if k == WinKind::Answer {
+            return Some(Ok(false));
+        }'
 plant "a remover's re-acceptance of its standing unread" src/seat.rs '&& !again(*e, sc)' ''
 plant "a resignation that names no newest change (H4)" src/seat.rs '                !newer_head_in_past_v(
                     p,

@@ -200,6 +200,27 @@ fn seat_scenarios() {
                 }
             }
         }
+        // the members at the heads a caller names, asked of a row's own past (check_count_heads.py's MEMBERS): by that
+        // row's past (`seat::members_at`) and by its concluded rows (`seat::members_in`), which read the same
+        if let Some(ms) = sc.get("members") {
+            for m in ms.arr() {
+                let m = m.arr();
+                let (at, o, heads, scope, want) = (m[0].s().to_string(), m[1].s(), m[2].strs(), m[3].s(), m[4].strs());
+                let i = c.g.idx(&at).expect("the asking row");
+                let anc: Vec<usize> = c.cs().iter().copied().filter(|&q| c.g.in_past(q, i)).collect();
+                let p = Past::new(&c.g, i, &anc);
+                let ob = obj_named(&rows, o);
+                let got = sorted_ids(&members_at(&p, &w.law, &spec, &ob, &heads, scope));
+                cmp(got == want, format!("members_at {heads:?} in {scope} over {o}: crate {got:?}, fixture {want:?}"));
+                let mine: Vec<&TRow> = anc.iter().map(|&q| c.g.row(q)).collect();
+                let past = |a: &String, b: &String| match (c.g.idx(a), c.g.idx(b)) {
+                    (Some(a), Some(b)) => c.g.in_past(a, b),
+                    _ => false,
+                };
+                let got = sorted_ids(&seat::members_in(&mine, &past, &w.law, &spec, &ob, &heads, scope));
+                cmp(got == want, format!("members_in {heads:?} in {scope} over {o}: crate {got:?}, fixture {want:?}"));
+            }
+        }
         // who is a founder at a row, asked by name (check_acts.py's FOUNDERS)
         if let Some(fs) = sc.get("founder") {
             for f in fs.arr() {

@@ -400,24 +400,27 @@ def seat_cases():
     rules = {id(A.SEAT): "seat", id(A.WIN): "window", id(A.ROUTE): "route"}
     seen, scen, skipped = {}, [], {"rules": 0}
 
-    def record(rows, rule, asks=None, table=None, readers=(), closed=None, founders=(), in_force=()):
+    def record(rows, rule, asks=None, table=None, readers=(), closed=None, founders=(), in_force=(), members=()):
         """`asks`: (key, scope, object) the scenario also states `stands` for. `table`: read under another HOLDS
         (check_duty_seats.py's `persist`); the scenario then carries its own `holds`. `readers`: the readers it is
         also read for. `closed`: a seating whose
-        election's close the scenario states (`closed`)."""
+        election's close the scenario states (`closed`). `members`: (object, heads, scope, keys) the scenario also
+        states the members at those heads for, asked of its row `at` (check_count_heads.py's MEMBERS)."""
         name = rules.get(id(rule))
         if name is None:
             skipped["rules"] += 1
             return
         rows = ST.present(rows)     # the rows the admission and owner rules need (seat.present)
+        members = tuple((o, tuple(h), sc, tuple(sorted(w))) for o, h, sc, w in members)
         key = (name, table, closed, tuple(founders), tuple(in_force), json.dumps([row_enc(r) for r in rows], sort_keys=True))
         if key not in seen:
             seen[key] = len(scen)
             scen.append((name, list(rows), list(asks or ()), table, tuple(readers), closed, tuple(founders),
-                         tuple(in_force)))
-        elif readers:                                # the same rows named again with a reader: read it too
-            n, r0, a0, t0, rd, cl, fo, inf = scen[seen[key]]
-            scen[seen[key]] = (n, r0, a0, t0, tuple(sorted(set(rd) | set(readers))), cl, fo, inf)
+                         tuple(in_force), members))
+        elif readers or members:                     # the same rows named again with a reader or a question: read it too
+            n, r0, a0, t0, rd, cl, fo, inf, mem = scen[seen[key]]
+            scen[seen[key]] = (n, r0, a0, t0, tuple(sorted(set(rd) | set(readers))), cl, fo, inf,
+                               mem + tuple(m for m in members if m not in mem))
 
     orig_conc = A.conc
 
@@ -499,6 +502,15 @@ def seat_cases():
     import check_count_heads as CH
     for _rule, _name, rows, own, *_ in CH.CASES:
         record(EW.opened(rows), A.SEAT, readers=(own,) if own else ())
+    # its openings of a window at the newest head and at an older one, under the window rule
+    for _name, heads, _want in CH.WINDOW:
+        record(EW.opened(CH.window_rows(heads)), A.WIN)
+    # its one-day requests over a device list at a head that landed by an assent, under the window rule
+    for _name, rows, _out, _keys in CH.LIST_WINDOW:
+        record(EW.opened(rows), A.WIN)
+    # its direct readings of the members at named heads, each asked of the scenario's row `at`
+    for _name, rows, names, obj, heads, scope, want in CH.MEMBERS:
+        record(EW.opened(CH.members_rows(rows, names)), A.SEAT, members=[(obj, heads, scope, want)])
     # a moderator's lone removal is in force only while the end rule says so: check_removal_in_force.py's cases
     import check_removal_in_force as RF
     for case in RF.CASES:
@@ -550,7 +562,7 @@ def seat_cases():
         record(rows, A.SEAT)
     rulefn = {"seat": A.SEAT, "window": A.WIN, "route": A.ROUTE}
     problems, out = [], []
-    for i, (name, rows, asks, tab, rdrs, closed, founders, in_force) in enumerate(scen):
+    for i, (name, rows, asks, tab, rdrs, closed, founders, in_force, members) in enumerate(scen):
         check_rows(rows, problems, "scenario %d" % i)
         with DS.table(tab):
             S = CK.concluded(CK.kept(list(rows)), rulefn[name])
@@ -567,6 +579,12 @@ def seat_cases():
                 e["founder"] = [[k, o, at, ST.is_founder(S, k, o, at)] for k, o, at in founders]
             if in_force:
                 e["in_force"] = [[a, ST.act_in_force(S, a)] for a in in_force]
+            if members:
+                e["members"] = []
+                for o, heads, sc, want in members:
+                    got = sorted(CH.members_read(S, o, heads, sc))
+                    assert got == list(want), ("members at", heads, sc, got, want)
+                    e["members"].append([CH.ASKER, o, list(heads), sc, got])
         out.append(e)
     law = {"duties": list(ST.DUTIES), "holds": enc(ST.HOLDS), "confers": enc(ST.CONFERS), "ends": enc(ST.ENDS),
            "final": list(ST.FINAL), "roster_seats": list(ST.ROSTER_SEATS), "depth": ST.DEPTH, "removal_floor": ST.REMOVAL_FLOOR,

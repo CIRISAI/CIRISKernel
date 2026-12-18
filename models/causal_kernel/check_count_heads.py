@@ -55,6 +55,12 @@ by an offer in those heads' past whose holder's own acceptance of it is in the c
 leaving in the row's past; the bounds (1) to (4) each have a case (bound (3), a private room, is check_room_keys').
 Each rule has a planted break, which must change a case's answer.
 
+MEMBERS (0.7.14): seat.members_at asked directly, at heads a caller names over the rows one of its rows has in its past.
+A counted row asks it only at its own heads, after H1 has passed them, so the cases above never ask it anywhere else:
+the newest of the heads named, a head not held, an offer that ended before its acceptance, a device list's change read
+with the answers that land it, several newest heads folded. WINDOW: an opening at the newest head and at an older one.
+LIST_WINDOW (0.7.14): a one-day request over a device list, opened at a change that landed by another device's assent.
+
     python3 -I check_count_heads.py      exit 1 on any difference
 """
 import itertools
@@ -973,10 +979,12 @@ PLANTS = (("count_heads_unread", ST.MUT), ("all_heads_read", ST.MUT), ("head_any
           ("rescue_reads_void_seats", ST.MUT), ("rescue_counts_forked_voice", ST.MUT), ("fork_by_depth", ST.MUT), ("meet_tips", ST.MUT),
           ("regime_before_change", ST.MUT), ("reader_exclusion_unread", ST.MUT),           ("ack_unvoids", CP.MUT), ("void_cuts_in_roster", ST.MUT),
           ("t_counts_beneficiary", ST.MUT), ("ack_self_fork_unread", CP.MUT), ("t_counts_posts", ST.MUT), ("t_counts_sided_seat", ST.MUT), ("union_no_member_line", ST.MUT), ("union_no_duty_line", ST.MUT), ("union_one_line", ST.MUT),
-          ("t_strict_standing", ST.MUT), ("regime_protocol_only", ST.MUT))
-# retired with the acceptance fix (k06-fix-accept): acceptance_ends_unread (completing's withdrawal-in-P test: the seat build now
-# reads the same withdrawal in an acceptance's past, so no case tells them apart; a counted conferral's concurrent
-# withdrawal, where they would differ, is a limit)
+          ("t_strict_standing", ST.MUT), ("regime_protocol_only", ST.MUT), ("acceptance_ends_unread", ST.MUT),
+          ("answers_unread", ST.MUT), ("answer_by_kind", __import__("window").MUT))
+# acceptance_ends_unread was retired with the acceptance fix (k06-fix-accept): the seat build reads the same withdrawal
+# in an acceptance's past, so no counted row tells completing's withdrawal test apart. It is back with MEMBERS: asked
+# at an offer's head, a counted removal of the key with the offer in its past is no row of that head, and only
+# completing's test ends the offer there
 # retired with T at the fork point (the third attack): rescue_unread, tie_unread and rescuer_signed_both (S' 's rescue
 # and tie, which T replaces; fork_by_depth plants the S' form whole)
 # retired with the ruling of 2026-11-27: ack_excuses_none (H7, subsumed by the self-fork void), ack_reads_void (a
@@ -1085,17 +1093,161 @@ WINDOW = (("an opening at the newest admission: the seven decide it", ("aG",), "
           ("an opening at the founding head naming the newest admission: it concludes nothing", ("g",), "none"))
 
 
-def window_answer(heads):
+def window_rows(heads):
+    """The rows of a WINDOW case (the fixtures carry them too: tools/kernel_fixtures.py seat_cases)."""
     import window as WN
     p = WN.opener("p", "A", "ballot@once", OBJ, heads, names=("aG",))
-    rows = ROOM + [p] + [WN.answer("v" + k, k, "p", "for") for k in "AB"] + [WN.answer("v" + k, k, "p", "against") for k in "DEFG"]
-    return WN.outcome(CK.concluded(CK.kept(EW.opened(rows)), WN.rule), "p", "recount")
+    return ROOM + [p] + [WN.answer("v" + k, k, "p", "for") for k in "AB"] + [WN.answer("v" + k, k, "p", "against") for k in "DEFG"]
+
+
+def window_answer(heads):
+    import window as WN
+    return WN.outcome(CK.concluded(CK.kept(EW.opened(window_rows(heads))), WN.rule), "p", "recount")
+
+
+# The members at the heads a caller names, asked directly (seat.members_at; the crate's seat::members_at and
+# seat::members_in). A counted row asks this at its own heads, once the head rule has passed them (H1: the newest counted
+# changes in its past, no named head behind another). A caller may ask it at any heads, over the concluded rows one of
+# its rows has in its past, and these are the answers no counted row asks for:
+#   the newest of the heads named is read (one in another named head's past is dropped), whether or not the older one
+#     concluded; a head the asking row does not hold seats nobody;
+#   an acceptance after the heads completes a seat an offer placed there, and an offer that ended completes none (the
+#     ruling of 2026-11-26 on acceptances, bound (2): the offer or the acceptance withdrawn, or the key removed by a
+#     count that has the offer in its past);
+#   a device list's change that stands by its answers is read with the answers the asking row holds;
+#   several newest heads are folded, not intersected (the tips ruling of 2026-11-27).
+# (name, rows, the ids the asking row names or None for every row, object, heads, scope, the keys seated)
+_OB = conf("oB", "B", ("aG",), joins=False)      # A, the room's lone moderator, offers `moderate` to B: B's own acceptance completes it
+_ZZ = admit("zz", "Z", ("A",), ("aE",))          # one voice of five: it concludes nothing
+_AF = admit("aF", "F", tuple("ABCDE"), ("aE",), cites=("zz",))
+_DL = [ST.offer("S", "k1", ("k1",), "self", "@", "self"),         # a device list: k1 founds it, adds k2 alone, proposes k3
+       ST.offer("a2", "k1", "k2", "self", "S", "group", ("S",), head=("S",), policy="self_roster_add", counted="self",
+                cosigners=("k2",)),
+       ST.offer("q3", "k1", "k3", "self", "S", "group", ("a2",), head=("a2",), policy="self_roster_add", counted="self",
+                cosigners=("k3",))]
+_N2 = lambda says: ST.R("n2", "answer", "k2", ("q3",), of="q3", says=says, obj="S")
+_AH, _AI = admit("aH", "H", tuple("ABCDE"), ("aG",)), admit("aI", "I", tuple("ABCFG"), ("aG",))
+MEMBERS = (
+    ("two heads named, the founding row and the newest admission: read at the newest", ROOM, None, OBJ, ("g", "aG"), "member",
+     SEVEN),
+    ("a row that concluded nothing and the admission that has it in its past: the older is dropped, read at the admission",
+     ROOM[:3] + [_ZZ, _AF], None, OBJ, ("zz", "aF"), "member", frozenset("ABCDEF")),
+    ("the row that concluded nothing, alone: it is no head, nobody", ROOM[:3] + [_ZZ, _AF], None, OBJ, ("zz",), "member",
+     frozenset()),
+    ("a head the asking row does not have in its past: nobody", ROOM, ("aF",), OBJ, ("aG",), "member", frozenset()),
+    ("that head beside one it has: nobody", ROOM, ("aF",), OBJ, ("aF", "aG"), "member", frozenset()),
+    ("the head it has: the six", ROOM, ("aF",), OBJ, ("aF",), "member", SEVEN - {"G"}),
+    ("a duty offered at the head and accepted after it: the acceptance completes the seat there",
+     ROOM + [_OB, ST.accept("acB", "B", "oB")], None, OBJ, ("oB",), "moderate", frozenset("AB")),
+    ("the same offer not accepted: one consent, no seat", ROOM + [_OB], None, OBJ, ("oB",), "moderate", frozenset("A")),
+    ("the offer withdrawn and then accepted: an ended offer is completed by no acceptance (bound (2))",
+     ROOM + [_OB, ST.withdraw("wB", "A", "oB", ("oB",)), ST.accept("acB", "B", "oB", ("wB",))], None, OBJ, ("oB",), "moderate",
+     frozenset("A")),
+    ("accepted, and then the key withdraws its own acceptance: the leaving is read with the head",
+     ROOM + [_OB, ST.accept("acB", "B", "oB"), ST.withdraw("wB", "B", "acB", ("oB", "acB"))], None, OBJ, ("oB",), "moderate",
+     frozenset("A")),
+    ("the key removed from the room by a count that has the offer in its past, and then it accepts: the offer ended "
+     "with the removal (bound (2)), though the removal is no row of the head",
+     ROOM + [_OB, remove("xB", "B", tuple("ACDEF"), ("oB",)), ST.accept("acB", "B", "oB", ("xB",))], None, OBJ, ("oB",),
+     "moderate", frozenset("A")),
+    ("the control: the removal beside the offer (at the admission before it), then the acceptance: at the offer's head "
+     "the offer has not ended",
+     ROOM + [_OB, remove("xB", "B", tuple("ACDEF"), ("aG",)), ST.accept("acB", "B", "oB", ("xB",))], None, OBJ, ("oB",),
+     "moderate", frozenset("AB")),
+    ("the key resigns from the room with the offer in its past, and then accepts: no seat",
+     ROOM + [_OB, ST.resignation("rB", "B", OBJ, ("oB",)), ST.accept("acB", "B", "oB", ("rB",))], None, OBJ, ("oB",),
+     "moderate", frozenset("A")),
+    ("the same rows asked for the members: the resignation is read with the head",
+     ROOM + [_OB, ST.resignation("rB", "B", OBJ, ("oB",)), ST.accept("acB", "B", "oB", ("rB",))], None, OBJ, ("oB",),
+     "member", SEVEN - {"B"}),
+    ("a device list asked at an addition its second key assented to: the assent the asking row holds is read with it",
+     _DL + [_N2("assent")], None, "S", ("q3",), "self", frozenset(("k1", "k2", "k3"))),
+    ("the same list where the asking row does not hold the assent: the addition has not landed for it",
+     _DL + [_N2("assent")], ("q3",), "S", ("q3",), "self", frozenset(("k1", "k2"))),
+    ("the same list where the second key objected: not landed", _DL + [_N2("raised")], None, "S", ("q3",), "self",
+     frozenset(("k1", "k2"))),
+    ("two admissions beside each other, both named: folded, both newcomers seated", ROOM + [_AH, _AI], None, OBJ,
+     ("aH", "aI"), "member", SEVEN | {"H", "I"}),
+    ("an admission beside a removal, both named: folded", ROOM + [_AH, remove("xG", "G", tuple("ABCDE"), ("aG",))], None,
+     OBJ, ("aH", "xG"), "member", (SEVEN | {"H"}) - {"G"}),
+)
+ASKER = "at"
+
+# A one-day request over a device list, opened at a change that landed by another device's assent (CC 3.3.6.4, The
+# head a self-roster row names: "Where it landed by answers of their own, the change that names it as its head MUST
+# also name those answers ... Without them in its past, the change is not counted"). The assent answers a plain
+# change, so it is no window row and the seat rule concludes it (window.rule; MUTATION answer_by_kind), and a request
+# that names it is counted over the list its head gives, read with that assent (seat.members_at's answers; MUTATION
+# answers_unread). The list is _DL: k1 founds it, adds k2, proposes k3; k2 assents.
+# (name, the request and its rows, the request's outcome under recount, the person's live keys after it)
+_DAY = None
+
+
+def _request(opener, target, names=(), answers=()):
+    """`opener`'s one-day request to remove `target` at the addition of k3, with its waiting row and a landing a day on."""
+    import window as WN
+    global _DAY
+    _DAY = _DAY or WN.secs("self_roster_evict")
+    rows = [WN.opener("op", opener, "self_roster_evict", "S", ("q3",), target=target, names=names)]
+    rows += [WN.answer(a, who, "op", says, ("op",)) for a, who, says in answers]
+    return rows + [WN.receipt("r", opener, "op", 0), WN.landing("L", opener, "op", "r", "landed", _DAY, tuple(a for a, _, _ in answers))]
+
+
+_K = lambda *ks: tuple("k%d" % k for k in ks)
+LIST_WINDOW = (
+    ("the device the assent seated asks to remove the first key, its request naming the assent: it is on the list at "
+     "that head, and the request lands after the day", _DL + [_N2("assent")] + _request("k3", "k1", ("n2",)), "landed", _K(2, 3)),
+    ("the same request not naming the assent: a row that names as its head a change that landed by answers must name "
+     "those answers, and without them in its past it is not counted (CC 3.3.6.4, The head a self-roster row names): "
+     "it opens nothing", _DL + [_N2("assent")] + _request("k3", "k1"), "none", _K(1, 2, 3)),
+    ("the first key asks to remove the device the assent seated, naming the assent: lands",
+     _DL + [_N2("assent")] + _request("k1", "k3", ("n2",)), "landed", _K(1, 2)),
+    ("the same not naming the assent: not counted, as above, whoever asks",
+     _DL + [_N2("assent")] + _request("k1", "k3"), "none", _K(1, 2, 3)),
+    ("the first key asks to remove the second, naming the assent, and the third objects: one of the two others is no "
+     "majority of them, and it lands", _DL + [_N2("assent")] + _request("k1", "k2", ("n2",), (("o1", "k3", "object"),)),
+     "landed", _K(1, 3)),
+    ("the same where the second and the third both object: the landing does not stand",
+     _DL + [_N2("assent")] + _request("k1", "k2", ("n2",), (("o1", "k3", "object"), ("o2", "k2", "object"))), "open",
+     _K(1, 2, 3)),
+    ("the second key objected to the addition, and the first asks to remove the third at it: it never landed, nothing "
+     "to remove", _DL + [_N2("raised")] + _request("k1", "k3", ("n2",)), "none", _K(1, 2)),
+)
+
+
+def list_window_answer(rows):
+    import window as WN
+    try:
+        S = CK.concluded(CK.kept(EW.opened(list(rows))), WN.rule)
+        return WN.outcome(S, "op", "recount"), tuple(sorted(ST.person_keys(S, "k1")))
+    finally:
+        forget()
+
+
+def members_rows(rows, names):
+    """A MEMBERS case's rows with its asking row: a note naming `names` (None: every row)."""
+    return list(rows) + [CK.row(ASKER, "note", rows[0]["signer"], tuple(r["id"] for r in rows) if names is None else tuple(names))]
+
+
+def members_read(S, obj, heads, scope):
+    """seat.members_at over the concluded rows the asking row has in its past."""
+    P = [r for r in S.rows if S.C.get(r["id"]) and r["id"] in S.anc[ASKER]]
+    return frozenset(ST.members_at(P, lambda a, b: b in S.anc and a in S.anc[b], obj, tuple(heads), scope))
+
+
+def members_answer(rows, names, obj, heads, scope):
+    try:
+        return members_read(CK.concluded(CK.kept(list(EW.opened(members_rows(rows, names)))), RULE), obj, heads, scope)
+    finally:
+        forget()
 
 
 def run_all():
     return [read_case(rule, rows, own, concl, holds) for rule, _, rows, own, concl, holds, _ in CASES] + \
         [(version_answer(E, past, a), version_roster(past, R, version_answer(E, past, a))) for _, E, past, R, a, *_ in VERSIONS] + \
-        [line_answer()] + [window_answer(h) for _, h, _ in WINDOW]
+        [line_answer()] + [window_answer(h) for _, h, _ in WINDOW] + \
+        [members_answer(rows, names, obj, heads, scope) for _, rows, names, obj, heads, scope, _ in MEMBERS] + \
+        [list_window_answer(rows) for _, rows, _, _ in LIST_WINDOW]
 
 
 def main():
@@ -1118,8 +1270,17 @@ def main():
     for name, h, w in WINDOW:
         if window_answer(h) != w:
             problems.append("H1 window: %s: got %s" % (name, window_answer(h)))
+    for name, rows, names, obj, heads, scope, w in MEMBERS:
+        got = members_answer(rows, names, obj, heads, scope)
+        if got != frozenset(w):
+            problems.append("members at %s: %s: got %s" % (list(heads), name, sorted(got)))
     labels = ["%s %s" % (c[0], c[1]) for c in CASES] + ["H5 " + v[0] for v in VERSIONS] + ["H5 the seat's line read directly"] + \
-        ["H1 window: " + w[0] for w in WINDOW]
+        ["H1 window: " + w[0] for w in WINDOW] + ["members: " + m[0] for m in MEMBERS] + \
+        ["a device list's one-day request: " + w[0] for w in LIST_WINDOW]
+    for name, rows, out, keys in LIST_WINDOW:
+        got = list_window_answer(rows)
+        if got != (out, keys):
+            problems.append("a device list's one-day request: %s: got %s" % (name, got))
     now, caught = run_all(), 0
     for p, m in PLANTS:
         m.add(p)
@@ -1133,9 +1294,10 @@ def main():
             problems.append("plant %s not caught" % p)
     for p in problems:
         print(p)
-    print("RESULT: %s: %d cases (%d EDGE), %d of roster versions, the line read directly, %d arrival orders, %d of %d planted "
-          "breaks caught" % ("ok" if not problems else "%d problems" % len(problems), len(CASES),
-                             sum(c[0] == EDGE for c in CASES), len(VERSIONS), n, caught, len(PLANTS)))
+    print("RESULT: %s: %d cases (%d EDGE), %d of roster versions, the line read directly, %d of the members at named heads, "
+          "%d of a device list's one-day request, %d arrival orders, %d of %d planted breaks caught"
+          % ("ok" if not problems else "%d problems" % len(problems), len(CASES), sum(c[0] == EDGE for c in CASES),
+             len(VERSIONS), len(MEMBERS), len(LIST_WINDOW), n, caught, len(PLANTS)))
     return 1 if problems else 0
 
 

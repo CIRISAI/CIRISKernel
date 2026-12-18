@@ -794,6 +794,12 @@ def rule(r, P, past):
     if k not in ("open", "answer", "receipt", "landing") and not is_opener(r):
         return ST.seat_rule(r, P, past)
     by = {q["id"]: q for q in P}
+    # an answer to a held row that opens no window is no window row, and the seat rule reads it: a device's assent to a
+    # plain change of its person's list (CC 3.3.6.4: every other roster key votes by an answer row) is told from an
+    # objection inside a one-day request by the row it answers (MUTATION answer_by_kind: every answer row is a
+    # window's, so that assent concludes nothing and the change never lands where a window's rows are read too)
+    if k == "answer" and "answer_by_kind" not in MUT and r.get("of") in by and not is_opener(by[r["of"]]):
+        return ST.seat_rule(r, P, past)
     if is_opener(r):
         w = spec_of(r, P)                                      # the opener's signer holds the opener's scope, by default the counted one
         if w is None: return False
