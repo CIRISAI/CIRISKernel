@@ -1,0 +1,20 @@
+'Kernel.SeatG.standsG_mono' does not depend on any axioms
+'Kernel.SeatG.standsG_deeper' does not depend on any axioms
+'Kernel.SeatG.standsG_shared_mono' does not depend on any axioms
+'Kernel.SeatG.seatByG_iff_seatBy' depends on axioms: [propext]
+'Kernel.SeatG.standsG_le_stands' does not depend on any axioms
+'Kernel.SeatG.standsG_eq_stands' depends on axioms: [propext, Quot.sound]
+'Kernel.SeatG.no_offer_no_seatG' does not depend on any axioms
+'Kernel.SeatG.no_acceptance_no_seatG' does not depend on any axioms
+'Kernel.SeatG.standsG_two_voices' does not depend on any axioms
+'Kernel.SeatG.offer_withdrawal_endsG' does not depend on any axioms
+'Kernel.SeatG.third_key_cannot_endG' depends on axioms: [propext, Quot.sound]
+'Kernel.SeatG.only_withdrawals_and_cuts_endG' depends on axioms: [propext, Quot.sound]
+'Kernel.SeatG.count_not_sole' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Kernel.SeatG.count_offer_not_sole' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Kernel.SeatG.unmarked_sole' does not depend on any axioms
+'Kernel.SeatG.confDecl_mono' does not depend on any axioms
+'Kernel.SeatG.entSeatG_anti' does not depend on any axioms
+'Kernel.SeatG.seatedG_function' depends on axioms: [propext, Quot.sound]
+'Kernel.SeatG.seatedG_eq_seated' depends on axioms: [propext, Quot.sound]
+'Kernel.SeatG.Witness.unshared_not_equal' depends on axioms: [propext]

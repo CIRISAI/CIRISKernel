@@ -18,6 +18,8 @@ what happens above its bound.
 ## The checks carried, and what each prints last
 
 Each is run by `./check.sh` at the top of the repository. The last line is what `check.sh` prints for it.
+The table does not describe every check `check.sh` runs; [`../data/runs/`](../data/runs/README.md) keeps one
+whole run with a row for each step: its command, its time and its last line.
 
 | Command (from the repository root) | Checks | Last line |
 |---|---|---|
@@ -56,11 +58,11 @@ Each is run by `./check.sh` at the top of the repository. The last line is what 
 | `python3 -I models/causal_kernel/check_roster_change.py` | the kind of a concluded roster change (0.5.2, `seat.roster_change`): admission, removal, resignation, both, other, read from the roster over the row's past without and with the row, without the rows the reading holds void or out of force; 23 cases in four rooms (a community, a partitioned room read by a reader whose line voids one side, a self roster's lone-path windows, a room whose member's device is evicted: `seat.room_removals`) and every set of check_resignation.py's community rows (152), three properties (the changes fold to the roster), three planted breaks | `RESULT: ok` |
 | `python3 -I models/causal_kernel/check_epoch.py` | a room's content epochs on day one (0.5.2, `epoch.py`): the minter is a device (CC 3.3.2); its next epoch is the count of its own mints plus one, the series flagged where irregular (CC 2.7.8); a writer seals under its own current mint where every row of it has every removal held in its past, else mints first (CC 4.4.3.22); 10 cases, and two writers following the duty over every history of six events (19,531): no write after a removal is under a key the removed member was granted, the epoch rotates on a removal only, every series regular, a writer seals under its own key, answers order-free; four planted breaks | `RESULT: ok` |
 | `python3 -I models/causal_kernel/check_audience.py` | where a row is placed and who it is for, family by family (CC 3.4.5.1, CC 5.2), over the family model's placement cells (`data/family_placement.json`): every family pattern resolves to itself and is placed, refused or Undecided (naming the family) in every cohort scope as its cell says; 43 hand-written cases, the audience as keys over the roster as it stands, `history_on_join` (the row's, the room record's, the default), named_within (with the keys a seat row seats or removes within its audience) and the copy rule among them; nine planted breaks | `RESULT: ok` |
-| `python3 -I models/causal_kernel/check_rosters.py` | one roster mechanism, five instances: 90 properties, each with a break (three workers) | `90 properties, verdicts as recorded: True` |
+| `python3 -I models/causal_kernel/check_rosters.py` | one roster mechanism, five instances: 93 properties, each with a break (three workers) | `93 properties, verdicts as recorded: True` |
 | `python3 -I models/causal_kernel/check_attacks.py` | thirty-five attacks, classed HOLDS / CONCEDED / NOT EXPRESSIBLE / BROKEN (three workers) | `RESULT: ok in …s` |
 | `python3 -I models/causal_kernel/check.py` | order-freeness: every set of up to six rows from two pools in every arrival order; the seventeen witnesses (three workers) | `RESULT: ok` |
 | `python3 -I models/causal_kernel/check_cut.py` | the cut: order-freeness and that only a key that may cut a slot changes it (three workers) | `RESULT: ok` |
-| `python3 -I models/causal_kernel/check_roomkey.py` | private rooms: voices, bindings, symbolic deniability (three workers) | `RESULT: ok in …s (77 facts)` |
+| `python3 -I models/causal_kernel/check_roomkey.py` | private rooms: voices, bindings, symbolic deniability (three workers) | `RESULT: ok in …s (79 facts)` |
 | `python3 -I models/roster_fork/fork_check.py --check` | tips wait, under several counting protocols | `roster_fork: with tips waiting …` |
 | `python3 -I models/roster_fork/fold_check.py` | a proposed fold at tips (not the rule of the text, which is that tips wait): commuting membership changes seat at once, an addition only where it still meets its count without the voices any tip removed, tips that differ in policy wait; with a policy change and with heads one key can write (an outsider's own admission, a resignation); six properties over nine settings, six planted breaks | `RESULT: ok` |
 | `python3 -I models/key_plane/key_plane_model.py --check` | the key effects of the transitions table | `key_plane: …` |

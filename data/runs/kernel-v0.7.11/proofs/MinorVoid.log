@@ -1,0 +1,15 @@
+'MinorVoid.any_mem_congr' depends on axioms: [propext, Quot.sound]
+'MinorVoid.any_sub_congr' depends on axioms: [propext, Quot.sound]
+'MinorVoid.any_fun_congr' does not depend on any axioms
+'MinorVoid.void_of_same_rows' depends on axioms: [propext, Quot.sound]
+'MinorVoid.fold_minor' depends on axioms: [propext]
+'MinorVoid.fold_mem' depends on axioms: [propext]
+'MinorVoid.incremental_is_void' depends on axioms: [propext, Quot.sound]
+'MinorVoid.any_order' depends on axioms: [propext, Quot.sound]
+'MinorVoid.backdate_only_voids' depends on axioms: [propext, Quot.sound]
+'MinorVoid.minor_retraction_changes_nothing' depends on axioms: [propext, Quot.sound]
+'MinorVoid.retracted_proof_lifts_nothing' depends on axioms: [propext, Quot.sound]
+'MinorVoid.retracted_proof_voids_example' does not depend on any axioms
+'MinorVoid.self_adult_lifts_nothing' depends on axioms: [propext, Quot.sound]
+'MinorVoid.superseded_minor_voids' does not depend on any axioms
+'MinorVoid.expiry_backdate_lifts' does not depend on any axioms

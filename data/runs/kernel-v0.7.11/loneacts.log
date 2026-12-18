@@ -1,0 +1,16 @@
+  plant lone_act_counted         caught by 36 cases, first: a takedown by a takedown holder, alone, at the newest change: concluded and in force: got ({'td': False}, {'td': False}), expected ({'td': True}, {'td
+  plant lone_act_cosigned        caught by 1 cases, first: a lone act is one signature: a takedown cosigned by another holder is no lone act: got ({'td': True}, {'td': True}), expected ({'td': False}, {'td': F
+  plant lone_act_end_unread      caught by 1 cases, first: its signer lays the takedown duty down after it: counted at its own head, out of force from there (E2): got ({'td': True, 'ld': True}, {'td': True}), 
+  plant lone_act_lift_unread     caught by 3 cases, first: the members lift it: p2, p3 and p4 object, three of the three at both heads (p1, the author, apart): got ({'lf': False}, {'td': True}), expected ({'lf
+  plant reconsideration_unread   caught by 2 cases, first: a reconsideration by the review holder reversing it: the takedown is down: got ({'rc': True}, {'td': True}), expected ({'rc': True}, {'td': False})
+  plant release_unread           caught by 4 cases, first: a release naming the withhold lifts it: got ({'qr': True}, {'qw': True, 'qr': True}), expected ({'qr': True}, {'qw': False, 'qr': True})
+  plant unproven_fires           caught by 1 cases, first: not proven: the verdict concludes and fires nothing: got ({'sn': True}, {'sn': True}), expected ({'sn': True}, {'sn': False})
+  plant countersign_unread       caught by 2 cases, first: a one-officer affiliation's takedown of a member's content: a proposal, not in force: got ({'atd': True}, {'atd': True}), expected ({'atd': True}, {'a
+  plant self_release             caught by 1 cases, first: r75: the author of the content never reconsiders its own takedown: p4 (review) posts c4, p1 takes it down, p4's reversal concludes nothing: got ({'rc'
+  plant release_by_any_holder    caught by 4 cases, first: r75: the key withheld never releases its own withhold: p2 withholds p1, p1's release concludes nothing: got ({'qr1': True}, {'qw1': False}), expected 
+  plant first_cite               caught by 3 cases, first: r98 M2: a lift citing two acts (td, objected; qw, not) concludes nothing, and both stay in force: got ({'lf': True}, {'td': False, 'qw': True}), expec
+  plant release_end_read         caught by 1 cases, first: n1: a release stays in force after its author lays slash down (the end has it in its past): p2 receipts qw, p1 releases it, then p1 lays slash down; t
+  plant release_concurrent_kept  caught by 1 cases, first: a release is an END of its withhold, read by rule 4: a lay-down concurrent with it cuts it, and the receipted withhold stays: got ({'qr': True}, {'qw'
+  plant target_any_room          caught by 2 cases, first: r75: a takedown's content is the room's: p1 takes down c2, a row of another room, and concludes nothing: got ({'td': True}, {'td': True}), expected ({
+  plant lift_base_lift_head      caught by 1 cases, first: r75: the lift at both heads: p5 and p6, admitted after the takedown, object with p2; the base is the members at both heads (p2, p3, p4), so one of thr
+RESULT: ok: 52 cases, 15 of 15 planted breaks caught

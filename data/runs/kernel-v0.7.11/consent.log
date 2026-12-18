@@ -1,0 +1,38 @@
+  plant classes_unread       caught by 18 cases, first: a node's own grant moves the classes it names, by namespace prefix, and nothing else
+  plant prefix_no_colon      caught by 1 cases, first: the trailing colon is significant: 'trace:' does not cover trace_summary, and a corpus class covers itself only
+  plant fold_earliest        caught by 5 cases, first: two concurrent grants to one peer: the later asserted_at wins, whatever arrives first
+  plant fold_highest_id      caught by 1 cases, first: a tie on asserted_at goes to the lowest id
+  plant fold_instant_first   caught by 7 cases, first: causality beats the instant: a narrowing that names the grant replaces it though it states an earlier instant
+  plant fold_live_only       caught by 4 cases, first: r97 CF1: a fork, the winner withdrawn, and a regrant naming the withdrawal: the beaten branch is not revived
+  plant withdraw_any_signer  caught by 13 cases, first: a third key's withdrawal concludes nothing and ends nothing
+  plant withdraw_signer_only caught by 10 cases, first: the peer's withdrawal ends the grant: stop sending to me (CC 2.4.1.1 rule 2)
+  plant withdraw_owner_now   caught by 5 cases, first: the owner is read at the withdrawal: one that does not have the binding in its past concludes nothing
+  plant withdraw_by_past     caught by 1 cases, first: a withdrawal concurrent with the reading row ends the grant there too (the end is a cut, rule 4)
+  plant term_unread          caught by 3 cases, first: a term: in force before valid_until, ended at it (half-open), and not read without an instant
+  plant term_closed          caught by 3 cases, first: a term: in force before valid_until, ended at it (half-open), and not read without an instant
+  plant owner_any            caught by 11 cases, first: Q13 (TEXT CC 4.4.3.19, CC 3.4.7.3): a key that is an AI agent's, though a person's roster lists it, is its own person (never an occurrence of theirs): the person's grant naming it counts for nothing
+  plant owner_two_one        caught by 4 cases, first: a re-binding moves the owner: O2's grant moves N's rows and O1's no longer does
+  plant revoked_unread       caught by 7 cases, first: an honest revocation names the key's last rows: the owner's grant in its past keeps its voice; one after it is no grant
+  plant voice_wrong_key      caught by 7 cases, first: an honest revocation names the key's last rows: the owner's grant in its past keeps its voice; one after it is no grant
+  plant withdrawn_none_unread caught by 1 cases, first: a row before the withdrawal still reads the grant
+  plant future_grant         caught by 2 cases, first: a grant not in the reading row's past is not read there; it is at a row that has it
+  plant federation_unannounced caught by 8 cases, first: r97 AN4: an announcement by a thief of the owner's key, concurrent with the owner's revocation, places nothing at federation
+  plant rebinding_unread     caught by 3 cases, first: a re-binding moves the owner: O2's grant moves N's rows and O1's no longer does
+  plant fold_inherit_unread  caught by 3 cases, first: a row beats what its past beat: g1 beat the concurrent g3 by instant, so g2, which names g1, beats g3 too
+  plant withdraw_person_unread caught by 3 cases, first: A3: O's key stolen and revoked; N took up the thief's grant; O's other live device withdraws it, and it ends
+  plant withdraw_node_unread caught by 1 cases, first: A3: N's own withdrawal of a grant for N ends it (N a named party: the node the grant is for)
+  plant ownership_end_unread caught by 2 cases, first: r97 F1: a former owner withdraws N's grant from a past without its own end: the end cuts it, nothing ends
+  plant announcement_unviewed caught by 1 cases, first: r97 AN4: an announcement by a thief of the owner's key, concurrent with the owner's revocation, places nothing at federation
+  plant person_end_unread    caught by 2 cases, first: r103 PE1: an evicted device withdraws the person's grant from a past without its eviction: cut, it stands
+  plant for_key_unread       caught by 1 cases, first: Q12 (ruled 2026-12-01): an owner's grant naming one machine (for_key) moves only that machine's rows; one naming NO for_key is malformed and moves nothing, for any node of the owner's; the node's own grant carries none and is not narrowed
+  plant steward_unread       caught by 2 cases, first: Q13 (TEXT CC 4.4.3.19 + as shipped, consent_by_humans): a human's grant naming a machine counts for it where the human is its steward (the machine's key is on the human's self roster); unnamed it counts for nothing; and it bounds the machine's own grant to the same peer
+  plant steward_any_unnamed  caught by 1 cases, first: Q13 (TEXT CC 4.4.3.19 + as shipped, consent_by_humans): a human's grant naming a machine counts for it where the human is its steward (the machine's key is on the human's self roster); unnamed it counts for nothing; and it bounds the machine's own grant to the same peer
+  plant steward_bound_unread caught by 2 cases, first: Q13 (TEXT CC 4.4.3.19 + as shipped, consent_by_humans): a human's grant naming a machine counts for it where the human is its steward (the machine's key is on the human's self roster); unnamed it counts for nothing; and it bounds the machine's own grant to the same peer
+  plant owner_grant_all_nodes caught by 1 cases, first: Q12 (ruled 2026-12-01): an owner's grant naming one machine (for_key) moves only that machine's rows; one naming NO for_key is malformed and moves nothing, for any node of the owner's; the node's own grant carries none and is not narrowed
+  plant federation_cites_unread caught by 2 cases, first: a federation grant that cites nothing is not placed though both nodes' announcements are in its past (the cites are read, not the past)
+  plant cited_binding_wait_unread caught by 1 cases, first: a cited announcement not held: the grant WAITS on it, in force nowhere; once it is held it is placed
+  plant announcement_withdrawn_unread caught by 1 cases, first: a cited announcement withdrawn by its owner: un-announced where the withdrawal is read (the self binding standing); a reading before it still reads the grant placed
+  plant announces_unread     caught by 6 cases, first: r97 AN4: an announcement by a thief of the owner's key, concurrent with the owner's revocation, places nothing at federation
+  plant agent_speaks         caught by 1 cases, first: Q13 (TEXT CC 4.4.3.19, CC 3.4.7.3): a key that is an AI agent's, though a person's roster lists it, is its own person (never an occurrence of theirs): the person's grant naming it counts for nothing
+  plant registered_end_unread caught by 1 cases, first: r106 K1r: a thief's grant concurrent with the key's registered self-unseat (the seat lane's revocation) moves nothing
+RESULT: ok: 96 cases, 209 answers, 14367 orders, 37 of 37 planted breaks caught

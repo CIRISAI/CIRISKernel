@@ -1,0 +1,80 @@
+  plant confirmation_one_voice caught by 1 cases, first: a confirmation signed by the halting holder alone: one of three does not confirm
+  plant confirmation_no_act caught by 1 cases, first: a cosigned accord:lifecycle:confirmed row naming the halt is halt_confirm (the ruling of 2026-11-28)
+  plant purge_unread     caught by 1 cases, first: a counted row of the accord over the selection is the steward purge (CC 2.4.1.1, CC 3.3.2)
+  plant lift_unread      caught by 1 cases, first: the lift: an offer naming a removal of the same seat
+  plant election_unread  caught by 1 cases, first: the election's seating: an offer of a duty under the ranked count (the one act read from the stated policy, for this tag: the election is not answered safely by it)
+  plant recall_by_policy caught by 5 cases, first: the recall: an unseat of a duty counted over the members, whatever it states
+  plant kind_unread      caught by 78 cases, first: an accord's counted row is a standing act
+  plant key_kind_unread  caught by 1 cases, first: a counted row over a key object is the self roster's
+  plant detect_unread    caught by 2 cases, first: the holders' conferral of a detector seat (CC 4.5.7)
+  plant binding_off      caught by 84 cases, first: an admission stating one_voice (a stand-in of one voice) is no admission's policy: with the table it concludes nothing
+  plant stated_policy_free caught by 7 cases, first: an admission stating one_voice (a stand-in of one voice) is no admission's policy: with the table it concludes nothing
+  plant row_word_required caught by 3 cases, first: an admission stating no word is counted under the room's protocol, its shape (majority: three of four)
+  plant stated_word_read caught by 1 cases, first: and stating community_invite, the word is no input (the rulings of 2026-11-30): the same three of five admit under the room's protocol; with no acts table the word is read, and three of five are short of two thirds
+  plant enact_at_least   caught by 2 cases, first: and the standing default is strictly more than two thirds: of six, A, B, C and D (four, a majority) change nothing; two thirds is no more than two thirds
+  plant protocol_unread  caught by 76 cases, first: a removal stating none is counted under community_remove, the room's protocol: majority, three of four
+  plant gate_reads_stated caught by 1 cases, first: a duty conferral stating no policy is counted under duty_confer, its act's fixed row (step 4: the duty gate reads the policy in force); with no table the gate wants duty_confer stated
+  plant subkind_unread   caught by 34 cases, first: an infrastructure community's admission of a founder (the record's cohort_subkind)
+  plant amendment_unread caught by 8 cases, first: 3/4 is live only at four: after f4 joins and leaves, f1, f2, f3 seat no node
+  plant record_unread    caught by 22 cases, first: a change of an infrastructure community's record is record_change (P1)
+  plant regime_unread    caught by 1 cases, first: a row stating a regime other than the protocol in force concludes nothing (a consistency check); with no table the stated regime is not read
+  plant regime_stated    caught by 1 cases, first: tips: tips on either side of a change of protocol do not fold: X admitted under the new protocol at one tip, Y under two-path at another, and neither stands until a row names both
+  plant protocol_set_open caught by 42 cases, first: a family has no floor: under quorum:1/3 one member removes another
+  plant row_need         caught by 11 cases, first: a family has no floor: under quorum:1/3 one member removes another
+  plant protocol_body_free caught by 3 cases, first: its count is over the founders: a count over the members concludes nothing
+  plant disagreeing_first caught by 1 cases, first: two concurrent changes naming different protocols: none is in force, and the removal concludes nothing
+  plant any_amendment    caught by 3 cases, first: M is the record's, never recomputed: after 4/6 and one leaving (five founders), three (their majority) seat no node
+  plant record_by_founding caught by 1 cases, first: a change of the record is counted under the protocol in force in its own past, not the founding one: after a unanimous room's change to majority, A, B and C change it again (three of four: not unanimous)
+  plant body_free        caught by 5 cases, first: an unseat of a duty counted over the duty holders is the same act: `counted` is ignored (it states neither count)
+  plant kind_partial     caught by 34 cases, first: an infrastructure community's admission of a founder (the record's cohort_subkind)
+  plant election_any_duty caught by 1 cases, first: a ranked offer of review is review's conferral: the election seats moderate alone (CC 4.5.13)
+  plant node_consent_asked caught by 1 cases, first: tips: a node's seat over an infrastructure community stands on the founders' count alone, by scope and kind
+  plant consent_one_waives caught by 1 cases, first: tips: and with E's acceptance given for admission, then withdrawn by E (concurrent with the admission), the seat needs the acceptance the walk reads: the flag does not stand in for it (the plant consent_one_waives needs a row that concludes, so admission is met and only the walk's own acceptance is missing)
+  plant infra_any_quorum caught by 2 cases, first: and naming 5/7 concludes nothing (5 is not 7's strict majority)
+  plant infra_body_members caught by 1 cases, first: its count is over the founders: a count over the members concludes nothing
+  plant infra_m_recomputed caught by 1 cases, first: M is the record's, never recomputed: after 4/6 and one leaving (five founders), three (their majority) seat no node
+  plant infra_stalled_admits caught by 4 cases, first: 3/4 is live only at four: after f4 joins and leaves, f1, f2, f3 seat no node
+  plant infra_m_lowered  caught by 3 cases, first: the same version naming 4/7 is a weakening (M below 5) and concludes nothing
+  plant infra_word_n_free caught by 2 cases, first: an amendment's word states the founders it leaves: 2/3 to 3/5 at three founders is refused (no room stalls itself by a record change)
+  plant infra_unentrenched caught by 1 cases, first: an infrastructure record must be entrenched: a founding without the flag concludes nothing
+  plant infra_record_frozen caught by 13 cases, first: a change of an infrastructure community's record is record_change (P1)
+  plant infra_record_simple_majority caught by 13 cases, first: an amendment's word states the founders it leaves: 2/3 to 3/5 at three founders is refused (no room stalls itself by a record change)
+  plant body_from_row    caught by 1 cases, first: an accord's standing act counted over `infra` (A2, granted infra by h1 and h2) seats nobody: the act counts the holders, and A2 is none
+  plant record_change_either_policy caught by 5 cases, first: and the standing default is strictly more than two thirds: of six, A, B, C and D (four, a majority) change nothing; two thirds is no more than two thirds
+  plant one_voice_community_protocol caught by 4 cases, first: no community declares a one-voice protocol (CC 4.5.13): A, B and C of a majority room do not change it to quorum:1/4
+  plant founder_only_community caught by 2 cases, first: a count under the protocol is over the protocol's body: the same admission counted over the members concludes nothing
+  plant founders_all_signers caught by 1 cases, first: the founders are the founding row's signers it seats: a cosigner Z it does not name is no founder, so the word 2/3 states its three, and f1 and f2 seat a node (H5)
+  plant weights_twice_at_change caught by 1 cases, first: a change to a weighted record that weighs one key twice is refused at the change (W1)
+  plant family_founders_fixed caught by 8 cases, first: the way out (F2): A promotes B (with B's acceptance), then leaves; B admits D
+  plant family_floor_two caught by 21 cases, first: a family has no floor: under quorum:1/3 one member removes another
+  plant family_last_founder_refused caught by 3 cases, first: a resigned founder holds no authority: after A's resignation A does not admit D
+  plant entrenched_amendable caught by 3 cases, first: no weakening: an amendment moving admission_quorum_basis away from founders concludes nothing
+  plant entrenched_whole_record caught by 1 cases, first: every other amendment concludes under the protocol: a rename
+  plant dissolve_leaves_seats caught by 1 cases, first: tips: a dissolution ends every seat over the family
+  plant dissolve_unread  caught by 1 cases, first: an acceptance after the dissolution concludes nothing: D, offered membership before it, accepts after
+  plant role_unread      caught by 2 cases, first: a one-row founder admission: D, admitted with the founder role, admits E
+  plant contested_both_out caught by 13 cases, first: tips: two founders removing each other concurrently (CC 2.7.7 rule 5, the contested pair): neither is in force, and both stay; a stuck family is not reachable by two members acting in good faith at the same moment
+  plant role_on_own_offer caught by 1 cases, first: a role outside a family is read nowhere: a community's admission carrying role founder concludes nothing
+  plant entrenched_weights_free caught by 1 cases, first: under weighted, the weights and threshold are the protocol: on an entrenched record, restating them concludes nothing (E1)
+  plant concurrent_amendments_free caught by 3 cases, first: nor f1, f2, f3 remove f4
+  plant infra_word_restated_always caught by 2 cases, first: a room that lost founders refills its own seats while live, the word unchanged: of nine (5/9) six remain, and an amendment seating a seventh under 5/9 concludes
+  plant contested_scoped_to_kinds caught by 5 cases, first: tips: a contested pair in a community too (CC 2.7.7 governs every group): of four, A and C remove D while A and D remove C at one head (each two of its three others, each needing the voice the other removes); neither is in force
+  plant contested_voice_everywhere caught by 1 cases, first: tips: a pair at different heads is read from the head each cut names: of four (3/4), X (f1, f2, f3) removes f4 at g while Y (f1, f2, f4) removes f3 at the later head r; f3's voice counts at X's own head, so X stands, and f4's is void from X's head on, so Y falls
+  plant negative_weight  caught by 2 cases, first: a weight is a whole number: a record weighing D at -5 states no weights, and nothing concludes under it
+  plant removal_counts_target caught by 3 cases, first: and A and B (two of the three others, more than half) do
+  plant removal_floor_unread caught by 3 cases, first: and in a room of two, A alone removes nobody: the floor of two voices besides the member removed
+  plant removal_floor_cell_only caught by 2 cases, first: with no floor cell, A alone removes B from a room of two under majority: nobody (one of the one other) (no floor cell)
+  plant unbound_removal_floor_unread caught by 2 cases, first: with no acts table, A alone removing B from a room of two under a one-voice policy it states removes nobody (no table)
+  plant end_of_contested_end caught by 1 cases, first: tips: the settling count (S4): a removal written forward naming both contested rows as its heads, f1, f2, f3 removing f4, concludes (neither earlier row in force there): needs the heads' reading of a past holding both
+  plant dissolve_uncontested caught by 2 cases, first: tips: FA6: A demotes B and B dissolves, both at g: contested cuts (rule 5, a dissolution a cut over every seat), neither counts: the family stands and B is still a founder
+  plant wait_reader_unread caught by 1 cases, first: tips: C2: for that reader neither line's later removal stands: f3 and f1 are kept
+  plant contested_one_sided caught by 5 cases, first: tips: a pair at different heads is read from the head each cut names: of four (3/4), X (f1, f2, f3) removes f4 at g while Y (f1, f2, f4) removes f3 at the later head r; f3's voice counts at X's own head, so X stands, and f4's is void from X's head on, so Y falls
+  plant self_voice_on_offer caught by 1 cases, first: no key admits itself: B's own signature is no voice of B's re-seating; A alone of three is short of a majority
+  plant multi_target_removal caught by 2 cases, first: one target: A and B remove C, D, E, F and G in one row of a room of seven: it concludes nothing
+  plant multi_target_recall caught by 1 cases, first: a recall names one holder: C, D, E and F recall A and B together: nothing
+  plant multi_target_duty_withdraw caught by 1 cases, first: a duty withdrawal names one holder: the holders withdraw A's and B's moderate together: nothing
+  plant multi_target_demotion caught by 1 cases, first: a demotion names one founder: A demotes B and C together: nothing
+  plant live_at_m        caught by 3 cases, first: infra_live f3 leaves: stalled at its leaving, two active of M = 2, order ['g', 'w3']: got live, expected ('stalled', 2, 2)
+  plant live_at_founding caught by 1 cases, first: infra_live a founders' amendment seats f4 under quorum:3/4: four active of M = 3, live at it, order ['g', 'a4']: got ('stalled', 3, 3), expected live
+  plant group_first_founding caught by 2 cases, first: group_of: two founding records under G: a reference by G concludes nothing, naming both
+RESULT: ok: 54 cases, 35 queries, 180 refusal cases, 11 founder cases, 82 of 82 planted breaks caught

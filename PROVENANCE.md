@@ -16,8 +16,8 @@ run without the parent's toolchain. Where this repository and the parent differ,
 
 **What is new here** (written for this repository, not carried): `README.md`, `OBJECT.md`, `CHARACTERISTICS.md`,
 `GOVERNANCE.md`, `REVIEW.md`, `PROVENANCE.md`, `check.sh`, `tools/divergence_counts.py`, `.github/workflows/ci.yml`,
-`.gitignore`, fourteen proof files (`Admission`, `CutFix`, `DerivedCircle`, `Held`, `KeyOfIssuer`, `MinorVoid`,
-`Ops`, `Repurge`, `Retained`, `SeatCount`, `SeatWalk`, `TipsFold`, `Versions` and `WindowTable`, each `.lean` under
+`.gitignore`, fifteen proof files (`Admission`, `CutFix`, `DerivedCircle`, `Held`, `KeyOfIssuer`, `MinorVoid`,
+`Ops`, `Persons`, `Repurge`, `Retained`, `SeatCount`, `SeatWalk`, `TipsFold`, `Versions` and `WindowTable`, each `.lean` under
 `proofs/`, with their lines in `proofs/build.sh`), `proofs/Audit.lean`, `models/README.md`, `data/README.md`, the headers of `kernel/KERNEL.md` and `kernel/TEXT.md`, and
 the notes added to the carried READMEs.
 

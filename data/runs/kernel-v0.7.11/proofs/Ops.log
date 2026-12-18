@@ -1,0 +1,8 @@
+'Ops.loop_mem' depends on axioms: [propext]
+'Ops.loop_nodup' depends on axioms: [propext, Quot.sound]
+'Ops.mem_eraseDups' depends on axioms: [propext]
+'Ops.nodup_eraseDups' depends on axioms: [propext, Quot.sound]
+'Ops.eraseDups_singleton_iff' depends on axioms: [propext, Quot.sound]
+'Ops.leastNoTie_some_iff' depends on axioms: [propext, Quot.sound]
+'Ops.leastNoTie_perm' depends on axioms: [propext, Quot.sound]
+'Ops.leastNoTie_none_iff' depends on axioms: [propext, Classical.choice, Quot.sound]

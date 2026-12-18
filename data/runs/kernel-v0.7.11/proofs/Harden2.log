@@ -1,0 +1,47 @@
+'Kernel.Harden.F5.cut_needs_two_voices' depends on axioms: [propext]
+'Kernel.Harden.F5.one_key_cuts_nothing' depends on axioms: [propext]
+'Kernel.Harden.F5.counts_of_unopposed' does not depend on any axioms
+'Kernel.Harden.F5.no_single_founder_removes' depends on axioms: [propext]
+'Kernel.Harden.F5.two_founders_neither_removes' depends on axioms: [propext]
+'Kernel.Harden.F5.conf5_mono' does not depend on any axioms
+'Kernel.Harden.F5.removed_cannot_reseat' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Kernel.Harden.F5.self_grant_falls' does not depend on any axioms
+'Kernel.Harden.F5.under_dead_falls' does not depend on any axioms
+'Kernel.Harden.F5.emptied_founders_stay_empty' depends on axioms: [propext]
+'Kernel.Harden.F5.no_row_restores_a_founder' depends on axioms: [propext, Quot.sound]
+'Kernel.Harden.Founders.old_one_founder_removes' depends on axioms: [propext]
+'Kernel.Harden.Founders.old_removed_reseats' depends on axioms: [propext]
+'Kernel.Harden.Founders.old_grant_survives' depends on axioms: [propext]
+'Kernel.Harden.Founders.new_u2_void' depends on axioms: [propext]
+'Kernel.Harden.Founders.new_f2_keeps_seat' depends on axioms: [propext]
+'Kernel.Harden.Founders.new_removed_cannot_reseat' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Kernel.Harden.Founders.new_grant_falls' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Kernel.Harden.Founders.new_grant_live_before' depends on axioms: [propext]
+'Kernel.Harden.Two.each_alone_leaves_one' depends on axioms: [propext]
+'Kernel.Harden.Two.both_resign_none_for_ever' depends on axioms: [propext]
+'Kernel.Harden.Two.old_rule_restores' depends on axioms: [propext]
+'Kernel.Harden.F6.Aud_least' does not depend on any axioms
+'Kernel.Harden.F6.Aud_fix' does not depend on any axioms
+'Kernel.Harden.F6.Aud_function' depends on axioms: [propext, Quot.sound]
+'Kernel.Harden.F6.Aud_mono' does not depend on any axioms
+'Kernel.Harden.F6.Aud_sub_Aud0' does not depend on any axioms
+'Kernel.Harden.F6.rows_of_one_key' does not depend on any axioms
+'Kernel.Harden.F6.no_self_service' does not depend on any axioms
+'Kernel.Harden.F6.widen_needs_member' does not depend on any axioms
+'Kernel.Harden.F6.member_can_widen' does not depend on any axioms
+'Kernel.Harden.F6.only_own_rows_name_it' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Kernel.Harden.AudRows.without_rule_naming_admits' does not depend on any axioms
+'Kernel.Harden.AudRows.with_rule_naming_admits_no_one' depends on axioms: [propext]
+'Kernel.Harden.AudRows.with_rule_reply_carries' does not depend on any axioms
+'Kernel.Harden.F7.holds_function' depends on axioms: [propext, Quot.sound]
+'Kernel.Harden.F7.waiting_iff' does not depend on any axioms
+'Kernel.Harden.F7.one_tip_iff' does not depend on any axioms
+'Kernel.Harden.F7.not_seen_by_a_tip' does not depend on any axioms
+'Kernel.Harden.F7.merge_ends_wait' does not depend on any axioms
+'Kernel.Harden.F7.stands_needs_offer' does not depend on any axioms
+'Kernel.Harden.F7.backdated_conferral_seats_no_one' does not depend on any axioms
+'Kernel.Harden.TipRows.two_tips_wait' depends on axioms: [propext]
+'Kernel.Harden.TipRows.without_rule_D_seated' does not depend on any axioms
+'Kernel.Harden.TipRows.with_rule_D_not_listed' depends on axioms: [propext]
+'Kernel.Harden.TipRows.with_rule_C_not_listed' depends on axioms: [propext]
+'Kernel.Harden.TipRows.with_rule_B_listed' depends on axioms: [propext]

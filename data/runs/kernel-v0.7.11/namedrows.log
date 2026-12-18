@@ -1,0 +1,13 @@
+check_named_rows: 324 checks, 0 differences
+plant trusted_rows_waited_for      changes a case
+plant cited_row_waited_for         changes a case
+plant unheld_trusted_reaches       changes a case
+plant late_trusted_unnoticed       changes a case
+plant trusted_past_before_kept     changes a case
+plant group_removals_judged_alone  changes a case
+plant tt_exempt_everywhere         changes a case
+plant silence_unheld_counts_all    changes a case
+plant silence_line3_wide           changes a case
+plant cites_on_every_row           changes a case
+plant revoke_tt_waited             changes a case
+11 of 11 plants change a case

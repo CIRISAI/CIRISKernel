@@ -1,0 +1,6 @@
+  plant recall_at_least        caught by 5 cases, first: two members: no recall possible: the one other is below the floor of two
+  plant floor_unread           caught by 2 cases, first: two members: no recall possible: the one other is below the floor of two
+  plant recall_holder_in_base  caught by 8 cases, first: three members: both others recall (2 of 2)
+  plant recall_holder_voice    caught by 3 cases, first: two members: the holder's own voice is none, so A and B together do not recall A either
+  plant recall_as_strictfloor  caught by 11 cases, first: two members: the holder's own voice is none, so A and B together do not recall A either
+RESULT: ok: 35 cases, 36 answers, 76 orders, 5 of 5 planted breaks caught

@@ -1,0 +1,15 @@
+'Order.adm_unique' depends on axioms: [propext, Quot.sound]
+'Order.adm_congr' depends on axioms: [propext, Quot.sound]
+'Order.adm_perm' depends on axioms: [propext, Quot.sound]
+'Order.sortKernel_perm' depends on axioms: [propext]
+'Order.sortKernel_spec' depends on axioms: [propext, Quot.sound]
+'Order.Two.arrival_not_a_function' does not depend on any axioms
+'Order.late_row_keeps' depends on axioms: [propext, Quot.sound]
+'Order.late_row_reverses_only_above' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Order.final_after_window' depends on axioms: [propext, Quot.sound]
+'Order.final_after_window_gate' depends on axioms: [propext, Quot.sound]
+'Order.Roster.rank_any_order' depends on axioms: [propext]
+'Order.Roster.standing_arrival' does not depend on any axioms
+'Order.tie_admits_both' depends on axioms: [propext, Quot.sound]
+'Order.no_symmetric_choice' depends on axioms: [propext, Quot.sound]
+'Order.saturated_agree' does not depend on any axioms

@@ -1,0 +1,29 @@
+'Kernel.Duty.majority_iff' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Kernel.Duty.wdNeed_iff' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Kernel.Duty.nodup_map_inj' depends on axioms: [propext, Quot.sound]
+'Kernel.Duty.lone_holder_confers' depends on axioms: [propext]
+'Kernel.Duty.lone_count_is_own' depends on axioms: [propext]
+'Kernel.Duty.one_of_several_confers_nothing' depends on axioms: [propext, Quot.sound]
+'Kernel.Duty.one_of_several_rows' depends on axioms: [propext, Quot.sound]
+'Kernel.Duty.majority_confers' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Kernel.Duty.confers_only_by_majority' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Kernel.Duty.withdrawal_needs_two_others' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Kernel.Duty.withdrawal_counts_of' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Kernel.Duty.one_holder_unseats_nothing' depends on axioms: [propext]
+'Kernel.Duty.two_holders_neither_unseats' depends on axioms: [propext]
+'Kernel.Duty.lone_holder_not_unseated' depends on axioms: [propext]
+'Kernel.Duty.conferrer_cannot_lower_count' does not depend on any axioms
+'Kernel.Duty.conferrer_cannot_end' does not depend on any axioms
+'Kernel.Duty.body_congr' does not depend on any axioms
+'Kernel.Duty.equals_perm' depends on axioms: [propext]
+'Kernel.Duty.body_rename' depends on axioms: [propext, Quot.sound]
+'Kernel.Duty.equals_rename' depends on axioms: [propext, Quot.sound]
+'Kernel.Duty.removal_ends_duty' does not depend on any axioms
+'Kernel.Duty.removed_confers_nothing' depends on axioms: [propext]
+'Kernel.Duty.removal_cuts_duty' does not depend on any axioms
+'Kernel.Duty.none_left_members_seat' depends on axioms: [propext]
+'Kernel.Duty.holders_left_members_do_not' does not depend on any axioms
+'Kernel.Duty.one_member_seats_nothing' depends on axioms: [propext]
+'Kernel.Duty.Rejected.three_holders_lone_grant' depends on axioms: [propext, Quot.sound]
+'Kernel.Duty.Rejected.lone_grant_outlives_conferrer' depends on axioms: [propext]
+'Kernel.Duty.Rejected.members_restore' depends on axioms: [propext]

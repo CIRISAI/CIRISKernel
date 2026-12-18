@@ -1,0 +1,18 @@
+'Persons.one_answer' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Persons.any_live_device' does not depend on any axioms
+'Persons.unreached_none' does not depend on any axioms
+'Persons.after_not_reached' does not depend on any axioms
+'Persons.reached_stands' does not depend on any axioms
+'Persons.added_back' does not depend on any axioms
+'Persons.removed_twice' does not depend on any axioms
+'Persons.own_list_only' depends on axioms: [propext, Quot.sound]
+'Persons.fewer_ends' depends on axioms: [propext, Quot.sound]
+'Persons.one_voice' does not depend on any axioms
+'Persons.both_is_none' does not depend on any axioms
+'Persons.again_counts_once' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Persons.apart_as_person' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Persons.unlisted_not_seated' does not depend on any axioms
+'Persons.listed_ends_own' does not depend on any axioms
+'Persons.unlisted_ends_nothing' does not depend on any axioms
+'Persons.still_leaves' does not depend on any axioms
+'Persons.all_leave' does not depend on any axioms

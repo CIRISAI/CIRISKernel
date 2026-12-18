@@ -1,0 +1,4 @@
+  per-write (self, family): 5318 sequences of up to 6 acts, fails nothing
+  epoch     (community, affiliations): 17490 sequences of up to 6 acts, fails nothing
+  proposed  (self, family files under a group key, with a history key): 17490 sequences, fails nothing
+key_plane: the key effects of the transitions manifest hold K1-K10 at both tiers; the proposed group key for family files holds them with K5 in place of K4

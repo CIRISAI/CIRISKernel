@@ -1,0 +1,119 @@
+Part 1. the families of the policy table
+  default_content            a table
+  default_standing           a table
+  default_irreversible       a table
+  community_invite           a table
+  community_remove           refused: kind not_a_window
+  self_roster_add            a table
+  self_roster_evict          a table
+  moderation_action          a table
+  moderation_overturn        a table
+  moderator_recall           refused: kind not_a_window
+  duty_confer                refused: kind not_a_window
+  duty_withdraw              refused: kind not_a_window
+  accord_halt                refused: concluder local
+  custodian_replace          refused: counted.counted_at unstated; counted.voice unstated; kind not_a_window; window_secs no_window
+  affiliation_member_action  refused: counted.counted_at unstated; counted.voice unstated; kind not_a_window; window_secs no_window
+  moderator_election         refused: kind not_a_window
+  election_open              refused: kind not_a_window; window_secs no_window
+  cosigned_act               refused: counted.voice unstated; kind not_a_window
+  accord_majority            refused: kind not_a_window; window_secs no_window
+  poll                       refused: answer_words unstated; kind not_a_window; opener unstated; opener_says unstated; window_secs no_window
+  wa_adjudication            refused: kind not_a_window
+
+Part 2. the reference's tables against their rows' (2119 scenarios)
+  L:community_add:majority           6 scenarios, 0 differ; clauses differ: at_once
+  L:community_add:quorum:2           0 scenarios, 0 differ; clauses differ: at_once
+  L:community_add:two_thirds         0 scenarios, 0 differ; clauses differ: at_once
+  L:self_add                         5 scenarios, 0 differ
+  L:self_evict                       50 scenarios, 0 differ
+  L:voice_add                        5 scenarios, 0 differ
+  L:voice_evict                      48 scenarios, 0 differ
+  ballot@once                        built for a path, no row's table
+  default_content@active             4 scenarios, 0 differ
+  default_content@active@3           2 scenarios, 0 differ
+  default_content@active@4294967296  1 scenarios, 0 differ
+  default_content@active@4294967309  1 scenarios, 0 differ
+  default_content@active@5           1 scenarios, 0 differ
+  default_content@active@6           2 scenarios, 0 differ
+  halt_fuse                          refused (7 scenarios read it): [('concluder', 'local', None)]
+  holders@count                      built for a path, no row's table
+  moderation_action                  9 scenarios, 0 differ
+  moderation_fallback                35 scenarios, 31 differ: first window: moderation fallback (48 h, absent moderator, a majority of the members who voted): false landing: a me; clauses differ: at_once, at_close, default
+  moderation_overturn                28 scenarios, 0 differ
+  proposal@others                    built for a path, no row's table
+  self_roster_add                    9 scenarios, 0 differ
+  self_roster_evict                  21 scenarios, 3 differ: first window: self roster, lone eviction (24 h, target silent): false landing, stated falsely: the same landing nami
+
+  scenarios that part a reference table from its row's:
+    L:community_add:majority           a room of three: the proposer and one member approve, no landing: reference landed, row open
+
+  the differences, and the side the table supports:
+    self_roster_evict: the target's voice: the vendored row still says `no` (the target's yes and objection are no voice); the ruling of 2026-12-16 makes the target's yes the default (`assent`: its yes counts as one voice, its objection does not and, as a row of the target, only stops the one-day path). Listed until the new policy row is vendored
+    moderation_fallback: the table before the ruling of 2026-11-28 (a moderator's `answered`, the members' `fallback`, the default `lapsed`); the row's table is moderation_action, a moderator's ballot `for` landed and `against` refused at once, two that disagree resolving nothing, the members' count at the close, the default `refused`. The window adversary table runs both
+    halt_fuse: refused: the row's concluder is `local` (each node's own fuse, no landing), RULED 2026-11-28; the reference now has the same (no landing of it concludes; the halt fires and is no confirming voice); its confirmation, a strict majority of the standing holders, is a separate cosigned row, which the reference reads as `confirm` answers met at once
+    L:community_add:majority: the enact: the row's is strictly more than 2/3 of the base with min_count voices; the reference enacts by the room's declared protocol (CC 3.1.3.2). RULED 2026-11-27: two paths. The reference is the cosigned_act path (the declared protocol and the joiner's acceptance), 0.5.0's; the community_invite row is the window path (one proposer, the full roster, strictly more than 2/3 with its floor), post-tag. The cancel, the default and the floor are the row's now (`refused`)
+    L:community_add:two_thirds: as L:community_add:majority: the reference enacts at least 2/3 with no floor
+    L:community_add:quorum:2: as L:community_add:majority; and the reference's enact, the declared quorum read as (`atleast`, 0, 0), is no count a window can read (it divides by zero; no scenario reads the table)
+
+Part 4. the act binding (window.FAMILIES, the acts table)
+  46 bound cases
+
+Part 5. at_window is the text's description: no value of it changes what any row gives (ruled 2026-11-28)
+  21 rows x 8 words: none moves
+  every counted row (kind cosigned) is refused, not_a_window: no window, it stays open
+  plant local_lands: caught by 1 rows
+  plant holders_disagree_unread: caught by 1 rows
+
+Part 6. parity with the crate (review-53)
+  P1 two reasons of one cell, ordered by their words: disagrees before unknown ok
+  P2 a ballot's words twice the same                                     ok
+  P2 a ballot's words three                                              ok
+  P3 an enact fraction with no denominator                               ok
+  P3 a cancel fraction with no numerator                                 ok
+  P3 a floor fraction with a zero denominator                            ok
+  P3 a mirror's strict majority with no floor count                      ok
+  P3 a members' count with no floor count                                ok
+
+Part 3. plants
+  plant concluder                    self_roster_add    caught
+  plant concluder                    moderation_overturn caught
+  plant concluder                    community_invite   caught
+  plant opener                       moderation_overturn caught
+  plant opener                       community_invite   caught
+  plant opener_says                  community_invite   caught
+  plant outcome_words                community_invite   caught
+  plant answer_words                 moderation_overturn caught
+  plant answer_words                 community_invite   caught
+  plant default_at_close             community_invite   caught
+  plant comparison.enact             community_invite   caught
+  plant comparison.cancel            community_invite   caught
+  plant comparison.floor             community_invite   caught
+  plant stated_census                community_invite   caught
+  plant counted.count_set.value      self_roster_add    caught
+  plant kind                         self_roster_add    caught
+  plant standing_set                 self_roster_add    caught
+  plant base                         default_content    caught
+  plant enact                        default_content    caught
+  plant cancel                       default_content    caught
+  plant floor                        default_content    caught
+  plant enact_rule.num               default_content    caught
+  plant cancel_rule.den              default_content    caught
+  plant floor_rule.kind              self_roster_add    caught
+  plant counted.count_set.value      default_content    caught
+  plant counted.voice.value          default_content    caught
+  plant counted.counted_at.value     default_content    caught
+  plant counted.voices.value         default_content    caught
+  plant counted.target_silent.value  self_roster_evict  caught
+  plant counted.changes_set.value    self_roster_evict  caught
+  plant counted.target_voice.value   community_invite   caught
+  plant cancel_over                  self_roster_add    caught
+  plant window_secs                  default_content    caught
+  plant window_class                 default_content    caught
+  plant irreversible                 default_content    caught
+  plant reverse_path                 default_content    caught
+  plant corridor                     self_roster_add    caught
+  plant family                       default_content    caught
+  plant min_count.community          (table)            caught
+  plant window_classes.content_24h   (table)            caught
+RESULT: ok: 21 families, 8 give a table; 19 reference tables, 6 differ (all listed); 2119 scenarios; 40 of 40 plants caught

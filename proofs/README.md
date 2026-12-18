@@ -192,12 +192,12 @@ An edge is withdrawn only by its own signer.
 - The rule tables are not read. `formal/derivation/order/` (parent repository; its `witnesses.tsv` is [`data/witnesses.tsv`](../data/witnesses.tsv) here) holds the measure of the tables against this form:
   seventeen cases run through the guard cells in every arrival order, and each family's verdict.
 
-Run: `bash proofs/build.sh`, with Lean 4.14.0 on the path (installed as the top-level README says). It compiles the thirty-three files in order and exits on a compile error,
+Run: `bash proofs/build.sh`, with Lean 4.14.0 on the path (installed as the top-level README says). It compiles the thirty-four files in order and exits on a compile error,
 a `sorry`, or an axiom beyond the three of core Lean.
 
 Then it runs `Audit.lean`, the semantic audit. That file imports the whole stack and asks Lean which axioms every declaration depends on (`collectAxioms`). This covers every declaration, not only the theorems a `#print axioms` line reports. A `sorry` leaves `sorryAx` behind, and an `axiom` declared here names itself, so either fails the build, even in a lemma no printed theorem uses. The audit has a plant every run. `build.sh` writes a module with an unused `sorry` and a minted axiom, audits it with the stack, and fails unless both are refused. `build.sh` also fails on any "declaration uses 'sorry'" the compiler reports. The run line adds `N declarations audited, plant caught`.
 
-Output of the run in this repository: `proofs: 33 files, 754 theorems reported, 5022 declarations audited, plant caught, rc=0`. The nineteen files carried from the parent print 556 (548 at the commit they were carried at, two more since `Reader.lean` states `sibling_by_acknowledgement`, and six since `Settled.lean` states rule 4 from the head the cut names, `countsFrom`); the seven added for the crate (`CutFix`, `SeatWalk`, `SeatCount`, `WindowTable`, `Retained`, `Versions`, `Ops`) print 52; `Repurge.lean` prints 13; `Admission.lean` prints 76; `MinorVoid.lean` prints 15; `KeyOfIssuer.lean` prints 16; `DerivedCircle.lean` prints 12; `Held.lean` prints 7; `TipsFold.lean` prints 7. The count is of lines reporting the axioms a declaration depends on (`#print axioms`), one per theorem the files print, not of every lemma.
+Output of the run in this repository: `proofs: 34 files, 771 theorems reported, 5106 declarations audited, plant caught, rc=0`. The nineteen files carried from the parent print 556 (548 at the commit they were carried at, two more since `Reader.lean` states `sibling_by_acknowledgement`, and six since `Settled.lean` states rule 4 from the head the cut names, `countsFrom`); the seven added for the crate (`CutFix`, `SeatWalk`, `SeatCount`, `WindowTable`, `Retained`, `Versions`, `Ops`) print 51; `Repurge.lean` prints 13; `Admission.lean` prints 76; `MinorVoid.lean` prints 15; `KeyOfIssuer.lean` prints 16; `DerivedCircle.lean` prints 12; `Held.lean` prints 7; `TipsFold.lean` prints 7; `Persons.lean` prints 18. The kept run in [`../data/runs/`](../data/runs/README.md) has each file's lines (`proofs/<File>.log`). The count is of lines reporting the axioms a declaration depends on (`#print axioms`), one per theorem the files print, not of every lemma.
 
 `Repurge.lean` is written for this repository and has no counterpart in the parent or in the crate's gaps.
 
@@ -216,6 +216,36 @@ over Lean definitions of the same shape, and are built by `build.sh` like the re
 | `Retained.lean` | the rows that have not lapsed are closed downwards; revocations are kept |
 | `Versions.lean` | built on, for roster versions |
 | `Ops.lean` | the reducer that refuses a tie is a function of the set, and refuses only a real tie |
+
+## Added for persons and devices
+
+`Persons.lean` proves rows of the table in
+[`PERSONS_AND_DEVICES.md`](../models/causal_kernel/PERSONS_AND_DEVICES.md) (R1 to R5, D9, F1 to F4): who acts for whom
+over a person's list of devices. It is about rows already known to be in force: which adds and ends are in force is a
+parameter of the file, and `models/tla/DeviceList.tla` and the Constitution's `persons_devices.py` say which are. That page's own table
+says what is not proved here (R6, R3b, D12, and rows 8c and 11a to 12a). Eighteen theorems, each stated as its own
+comment states it:
+
+| Theorem | What it says |
+|---|---|
+| `one_answer` | every act has exactly one of the three answers (it waits, it has authority, it has none) |
+| `any_live_device` | rows 1, 2, 3, 6, 7: any key on the list that nothing ends acts for the person, the first key or another; what happened to the person's other keys is not read |
+| `unreached_none` | rows 4, 5, 8b, 9a, 10, 15: an end that does not reach the act, with no later place named by it, leaves it none |
+| `after_not_reached` | row 4: an act made after the end is not reached by it, where what an end trusts is in its own past or beside it and never after it |
+| `reached_stands` | rows 8 and 8a: an act every end reaches keeps its authority |
+| `added_back` | row 9: a place given after every end, in the act's past, gives the authority back |
+| `removed_twice` | row 9b: removed, added back, the act names the new place, and a second removal reaches the act: it stands |
+| `own_list_only` | row 11: the answer for a person reads that person's list alone; what another person's list says of the same key changes nothing |
+| `fewer_ends` | a further end only takes authority, and an end that falls (row 16) only gives it back |
+| `one_voice` | row 14: a person never has both voices |
+| `both_is_none` | rows 14 and 14a: a yes and a no, whichever devices signed them and whichever came first, is no voice |
+| `again_counts_once` | row 13: another row that says for a person what a row already says for that person never moves the count |
+| `apart_as_person` | R4: who a rule sets apart is set apart as a person; with the act's own person apart, no row of any device of that person moves the count |
+| `unlisted_not_seated` | one a row does not list is not seated by it (no comment in the file; read from the statement) |
+| `listed_ends_own` | F2: one the row lists ends their own seat, and nobody else's |
+| `unlisted_ends_nothing` | F3 and F4: in a founding record or a counted row, a signer it does not list ends nothing |
+| `still_leaves` | F4: the seated person's leaving, or the count's removal, made after a signer's withdrawal still ends the seat |
+| `all_leave` | when everyone listed has left, nobody is seated |
 
 ## Added for the Constitution
 

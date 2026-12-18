@@ -1,0 +1,7 @@
+'Kernel.Held.admit_eq' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Kernel.Held.admits_eq' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Kernel.Held.admit_dirty_new' does not depend on any axioms
+'Kernel.Held.admit_derived' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Kernel.Held.resume_eq' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Kernel.Held.resume_concl' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Kernel.Held.resume_admits_eq' depends on axioms: [propext, Classical.choice, Quot.sound]

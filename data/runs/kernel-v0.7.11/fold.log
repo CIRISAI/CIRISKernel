@@ -1,0 +1,21 @@
+  majority, one of four                                                                      2106 sets: holds 6 of 6; an honest member listed sooner than under M0 in 605
+  majority, a joiner                                                                         1186 sets: holds 6 of 6; an honest member listed sooner than under M0 in 0
+  three of five, two of them                                                                12385 sets: holds 6 of 6; an honest member listed sooner than under M0 in 0
+  a past count: majority of three, the adversary one seated key, one it loses, one fresh     2923 sets: holds 6 of 6; an honest member listed sooner than under M0 in 3
+  a past count: majority of four, two seated adversary keys and a fresh one                 15526 sets: holds 6 of 6; an honest member listed sooner than under M0 in 0
+  a past count and a forged line of two: majority of three, one seated, one it loses, two fresh  11340 sets: holds 6 of 6; an honest member listed sooner than under M0 in 4
+  a policy change: majority, one of four                                                     7496 sets: holds 6 of 6; an honest member listed sooner than under M0 in 1035
+  authored heads: majority of four with one adversary, an honest and an adversary outsider  44552 sets: holds 6 of 6; an honest member listed sooner than under M0 in 9738
+      cost: in 630 cases a resignation takes {h4} out of the roster until a version names both
+          G   genesis roster {h0,h1,h2,a3}
+          v1  builds on G: removes {a3}; signed {h0,h1,h2,a3} of {h0,h1,h2,a3}
+          v2  builds on G: adds {h4}; signed {h1,h2,a3} of {h0,h1,h2,a3}
+          v3  builds on G: removes {h1}; signed {h1} of {h0,h1,h2,a3}
+  authored heads and a policy change: majority of three, one adversary outsider              3233 sets: holds 6 of 6; an honest member listed sooner than under M0 in 12
+  plant plain          caught (past_count)
+  plant one_step       caught (past_count)
+  plant keeps_removed  caught (removed_out)
+  plant policy_folds   caught (policy_holds)
+  plant authored_wait  caught (authored_seats)
+  plant narrow         caught (authored_counts)
+RESULT: ok: the strict fold holds 6 properties over 9 settings; 6 of 6 planted breaks caught

@@ -1,0 +1,8 @@
+  [broad] 162 variants over 11 histories; 364 row answers of Stub; 0 violations
+  [narrow] 162 variants over 11 histories; 345 row answers of Stub; 0 violations
+  mutation others_checkpoint_drops: caught (97 violations)
+  mutation concurrent_drops: caught (475 violations)
+  mutation unfinal_dropped: caught (20 violations)
+  mutation stub_drops_names: caught (364 violations)
+  mutation kept_set_unread: caught (136 violations)
+RESULT: ok

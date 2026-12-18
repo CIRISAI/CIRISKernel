@@ -1,0 +1,38 @@
+  plant target_by_key              caught: whose withdrawal: a row signed on a person's second device is taken back from the first [first]: got [False, False], expected [Tru
+  plant own_key_refused            caught: whose withdrawal: a key two lists hold takes back a row it signed itself [first]: got [False, False], expected [True, True]
+  plant removed_key_takes_back     caught: whose withdrawal: a removed key takes back nothing it signed before, the removal in the withdrawal's past [first]: got [True, Fals
+  plant same_key_always            caught: whose withdrawal: nor with the withdrawal beside the removal: the rule concludes it, the reader that holds the removal reads no au
+  plant two_lists_own_refused      caught: whose withdrawal: a key two lists hold takes back a row it signed itself [first]: got [True, False], expected [True, True]
+  plant target_by_authority        caught: whose withdrawal: a live device takes back the row its person's removed device signed [first]: got [True, False], expected [True, 
+  plant offer_accept_by_key        caught: R1: the duty offered to the person is accepted from any live device [r3]: got False, expected True
+  plant removal_takes_seat         caught: R3a: a removal takes no seat the first device accepted, the removal doesn't name the acceptance [r5]: got False, expected True
+  plant acceptance_ended_by_any    caught: rows 2 to 6: an admitted member withdraws its acceptance from a device, the first device accepted, the removal has the acceptance 
+  plant founding_key_view_unread   caught: a founding record whose first device revoked itself [beside, key check True]: got ('p1', 'p2', 'p3', 'p4', 'z'), expected ('p2', '
+  plant lone_conferral_kept        caught: a conferral its conferrer's device withdrew before the acceptance gives the seat to nobody [first]: got True, expected False
+  plant key_row_any_window         caught: an answer to a moderation_overturn window, its key revoked: spared True, expected None
+  plant key_row_class_unread       caught: rows 2 to 8b: a person's device accepts an invitation to a public room [r7]: got False, expected True
+  plant revoked_list_by_reach      caught: a seat the first device accepted stays when that device revokes itself without a moment [first]: got False, expected True
+  plant election_held_unread       caught: an elector's own end of its stay from its device is a row of the election's set [live, unnamed]: got False, expected True
+  plant revoked_after_unread       caught: rows 2 to 8b: a person's device accepts an invitation to a public room [rb_moment]: got False, expected True
+  plant revoked_seat_unspared      caught: rows 2 to 8b: a person's device accepts an invitation to a public room [rb_after]: got False, expected True
+  plant end_reach_at_landing       caught: a removed key's withdrawal of its own post, the withdrawal beside the request, and the LANDING has seen it [first]: got True, expe
+  plant trusted_through_ignored    caught: a person resigns from a device that is removed later, the removal reaches it (trusted) [r4]: got True, expected False
+  plant offer_withdrawn_by_key     caught: a conferral its conferrer's device withdrew before the acceptance gives the seat to nobody [live]: got True, expected False
+  plant countersign_held_unread    caught: a one-officer affiliation's act is decided by the official's device [live, unnamed]: got False, expected True
+  plant links_take                 caught: the review holder reverses the takedown of its own device's post: the person it is against [live, unnamed]: got False, expected Tr
+  plant reconsider_reader_unread   caught: a reversal by the writer's person stays concluded where the link came late, and takedown stays in force [live, unnamed]: got False
+  plant links_unread               caught: row 9: a device removed and added back accepts an invitation, naming its new place or only its old one [r9yes]: got False, expecte
+  plant act_link_in_past_only      caught: row 9: a device removed and added back accepts an invitation, naming its new place or only its old one [r9yes]: got False, expecte
+  plant act_end_unreached_unread   caught: rows 2 to 8b: a person's device accepts an invitation to a public room [rb_beside]: got True, expected False
+  plant lone_act_by_key            caught: a takedown by its holder's device concludes; by a device that speaks for nobody it does not [live]: got False, expected True
+  plant lone_removal_by_key        caught: a moderator's device removes an agent's key alone [live]: got False, expected True
+  plant reconsider_target_by_key   caught: the review holder reverses the takedown of its own device's post: the person it is against [live]: got True, expected False
+  plant review_by_key              caught: a reconsideration by the holder's device of the takedown that device made concludes [live]: got False, expected True
+  plant release_by_key             caught: a release by the holder's device of the withhold its first device made concludes [live]: got False, expected True
+  plant reply_by_key               caught: the invitee accepts on another device: seated [first]: got False, expected True
+  plant stay_by_key                caught: the invitee accepts on another device: seated [first]: got False, expected True
+  plant resign_by_key              caught: rows 2 to 8b: a person's device resigns from a public room [r3]: got False, expected True
+  plant remover_by_key             caught: the same takedown is in force: the signer's standing is its person's [live]: got False, expected True
+  plant receipt_by_key             caught: a receipt from another holder's device keeps the act in force [live]: got False, expected True
+  plant countersign_by_key         caught: a one-officer affiliation's act is decided by the official's device [live]: got False, expected True
+RESULT: ok: 75 cases, 37 of 37 planted breaks caught

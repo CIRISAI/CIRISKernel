@@ -1,0 +1,4 @@
+  plant change_full_unread           caught (case, replay, void_silent)
+  plant change_resignation_unread    caught (case)
+  plant device_removals_unread       caught (case)
+RESULT: ok: 23 cases, 152 sets of rows, 3 properties; 3 of 3 planted breaks caught

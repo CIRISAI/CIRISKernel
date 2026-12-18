@@ -1,0 +1,14 @@
+  plant merge_over_fold          caught by: one side's merge (A B C D H K) is refused: on y2 it is four of nine, short of the room's m
+  plant merge_free_roster        caught by: the content is fixed: a merge dropping L (never removed) concludes nothing
+  plant merge_blocked_by_void    caught by: later changes name it: an admission of Z at m, by nine of the eleven, concludes for R1 and
+  plant merge_revives            caught by: after it R1 reads one roster, and x2 stays void for it (nothing revived)
+  plant merge_tip_reader         caught by: after it R1 reads one roster, and x2 stays void for it (nothing revived)
+  plant merge_states_nothing     caught by: a member's own end on one tip: D left on side 2 (its end in y2's line); the merge's fixed 
+  plant merge_consent_asked      caught by: a member need not sign the merge: L's seat is its own consent on y2 (all but L sign)
+  plant merge_stalled_signs      caught by: a merge from a stalled tip concludes nothing: on side B f4 and f5 left, three founders, at
+  plant merge_word_unread        caught by: and keeping the old word with six founders concludes nothing
+  plant merge_void_tip           caught by: MG6: and one dropping E (the void removal enacted) concludes nothing: E stays, Z is not se
+  plant role_left_unread         caught by: drift, one reading: a founder's own stay-end on the side. On side A f6, seated by the foun
+  plant merge_ends_duties        caught by: the merge naming y1 and y2, signed by all, stating the fixed roster: concludes
+  plant merge_two_thirds         caught by: under the room's protocol: A B C D E H K are five of y2's nine, a majority: the merge conc
+RESULT: ok: 41 cases, 13 of 13 planted breaks caught

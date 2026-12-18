@@ -1,0 +1,5 @@
+  plant mint_any_row     caught (case, forward, no_spare)
+  plant next_any_minter  caught (case)
+  plant next_by_greatest caught (case)
+  plant seal_any_mint    caught (case, no_spare, own)
+RESULT: ok: 10 cases, 19531 histories to 6 events, 5 properties; 4 of 4 planted breaks caught

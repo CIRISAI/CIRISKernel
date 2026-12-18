@@ -137,6 +137,10 @@ step "key_plane_model (writer's keys)"    keyplane  python3 -I models/key_plane/
 step "divergence list (counts)"           diverge   python3 -I tools/divergence_counts.py
 step "kernel_fixtures (fixtures current)"   fixtures  python3 -I tools/kernel_fixtures.py --check
 step "plants name text that is there"   targets   python3 -I tools/kernel_plants_targets.py
+# the three tables about this repository (data/README.md): each is held to the pages and the code it was read from
+step "claims table (data/claims.tsv)"     claims    python3 -I tools/claims_table.py --check
+step "ties table (data/ties.tsv)"         ties      python3 -I tools/ties_table.py --check
+step "parent paths (data/parent_paths.tsv)" parents python3 -I tools/parent_paths.py --check
 # CI sets CHECK_SKIP_CRATE=1: there crate.yml's own jobs build the crate (host, no_std, wasm, the docs) and run its
 # tests and this conformance step, on runners of their own; here they would be built and run a second time.
 if [ "${CHECK_SKIP_CRATE:-}" = 1 ]; then

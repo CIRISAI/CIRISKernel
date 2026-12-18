@@ -1,0 +1,5 @@
+  majority, one of four          2106 sets: tips wait holds 7 of 7, costs 2 of 2; first seen wins is not a function of the set
+  majority, a joiner             1186 sets: tips wait holds 7 of 7, no cost shown; first seen wins is not a function of the set
+  three of five, two of them    12385 sets: tips wait holds 7 of 7, costs 1 of 2; first seen wins is not a function of the set
+  unanimous removal: every other member removes without the member concerned: True; one other missing removes nothing: True
+roster_fork: with tips waiting on a version that names them, the roster is a function of the set and the adversary below the count gains nothing

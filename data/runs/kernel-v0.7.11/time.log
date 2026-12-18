@@ -1,0 +1,30 @@
+86 worlds of two rows: signed instants (10, 20, 45), first held (12, 25, 48), naming none, B names A, A names B; grouped by what the two notions and the naming read
+  own end: A live iff now is before A's stated end
+      covered by own end [every expiry member (reactions.json, 20 entries)]
+  window: the concluder's landing spans its window
+      covered by window [every clock of reactions.json read as a window (CC 4.5.13)]
+  cut: B counts iff the ending row A names it
+      covered by cut [KERNEL section 6; G3 of formal/derivation/order/witnesses.tsv]
+  invitation as a door: the widening lands inside its concluder's own window
+      covered by window [CC 3.1.3.2 (3)-(4), read on the door (check_door.py)]
+  name registration: held by what the registrations name, concurrent ones contested
+      covered by section 6 [CC 4.5.1.3]
+  cosignature attach, restated: the cosignature states its own end
+      covered by own end [CC 3.2 T4a, with a stated end (a wire member, not today's)]
+  freshness W as written: A counts iff first held within W of its signed instant
+      needs an instant beyond the two notions as written; the kernel's replacement: cut [CC 2.6.7; replaced by the cut (check_door.py, G3)]
+      witness pair: A signed 10 held 12, B signed 10 held 12 -> True | A signed 10 held 48, B signed 10 held 12 -> False (none)
+  invitation as written: B counts iff B's signed instant is not after A's stated end
+      needs an instant beyond the two notions as written; the kernel's replacement: window [CC 3.1.3.2 (3); replaced by the door with late answers closed]
+      witness pair: A signed 10 held 12, B signed 10 held 12 -> True | A signed 10 held 12, B signed 45 held 48 -> False (none)
+  cosignature attach as written: the newest cosignature no older than the attach window when first held
+      not covered: needs an instant beyond the two notions [CC 3.2 T4a; part_5 head chain]
+      witness pair: A signed 10 held 12, B signed 10 held 12 -> True | A signed 10 held 12, B signed 10 held 48 -> False (none)
+  session order as written: the earliest claimed instant of two occurrences holds the session
+      not covered: needs an instant beyond the two notions [CC 3.1.3.1]
+      witness pair: A signed 10 held 12, B signed 10 held 12 -> A | A signed 20 held 25, B signed 10 held 12 -> B (none)
+  plant: B counts iff B was signed after A
+      not covered: needs an instant beyond the two notions [made up: two signers' instants compared]
+      witness pair: A signed 10 held 12, B signed 10 held 12 -> False | A signed 10 held 12, B signed 20 held 25 -> True (none)
+  the plant (two signers' instants compared) is found and reported as not covered
+RESULT: ok

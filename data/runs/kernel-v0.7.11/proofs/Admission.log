@@ -1,0 +1,76 @@
+'Kernel.Admission.nodup_len_le' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Kernel.Admission.four_is_all' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Kernel.Admission.one_voice_is_one_signature' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Kernel.Admission.count_not_one_voice' depends on axioms: [propext]
+'Kernel.Admission.p13_one_voice_clauses' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Kernel.Admission.code_is_walk' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Kernel.Admission.code_effect_body' depends on axioms: [propext, Quot.sound]
+'Kernel.Admission.profile_is_walk' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Kernel.Admission.action_is_walk' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Kernel.Admission.action_needs_no_person' depends on axioms: [propext]
+'Kernel.Admission.three_admissions_one_walk' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Kernel.Admission.p1_runs_needs_admission' does not depend on any axioms
+'Kernel.Admission.p1_issuer_reached' does not depend on any axioms
+'Kernel.Admission.p1_no_owner_runs_nothing' does not depend on any axioms
+'Kernel.Admission.p2_digest_bound' does not depend on any axioms
+'Kernel.Admission.p2_changed_unit' does not depend on any axioms
+'Kernel.Admission.p3_program_issues_nothing' does not depend on any axioms
+'Kernel.Admission.p3_program_edges_carry_nothing' depends on axioms: [propext, Quot.sound]
+'Kernel.Admission.p3_program_voice_not_counted' does not depend on any axioms
+'Kernel.Admission.p4_effect_needs_count_or_owner' depends on axioms: [propext, Quot.sound]
+'Kernel.Admission.p4_owner_row_self' does not depend on any axioms
+'Kernel.Admission.p4_one_member_not_a_count' depends on axioms: [propext, Quot.sound]
+'Kernel.Admission.p4_head_not_held' does not depend on any axioms
+'Kernel.Admission.p4_compute_one_person' does not depend on any axioms
+'Kernel.Admission.p5_lease' does not depend on any axioms
+'Kernel.Admission.p5_stops_within_one_lease' depends on axioms: [propext, Quot.sound]
+'Kernel.Admission.p6_author_withdrawal_ends' does not depend on any axioms
+'Kernel.Admission.p6_forward' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Kernel.Admission.p6_forward_runs' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Kernel.Admission.p6_count_withdrawn_by_count' does not depend on any axioms
+'Kernel.Admission.p7_halt_stops_effects' does not depend on any axioms
+'Kernel.Admission.p7_compute_unhalted' does not depend on any axioms
+'Kernel.Admission.p7_halter_is_holder' does not depend on any axioms
+'Kernel.Admission.p7_lone_halt_lapses' does not depend on any axioms
+'Kernel.Admission.p7_one_holder_does_not_resume' depends on axioms: [propext, Quot.sound]
+'Kernel.Admission.p7_programs_do_not_resume' depends on axioms: [propext]
+'Kernel.Admission.p8_attenuate' does not depend on any axioms
+'Kernel.Admission.p8_submit_receiver' does not depend on any axioms
+'Kernel.Admission.p9_needs_four_passes' does not depend on any axioms
+'Kernel.Admission.p9_changed_call' does not depend on any axioms
+'Kernel.Admission.p9_objection_discharged' does not depend on any axioms
+'Kernel.Admission.p9_discharge_by_person' does not depend on any axioms
+'Kernel.Admission.p9_objection_carried' does not depend on any axioms
+'Kernel.Admission.p9_approval_bound' does not depend on any axioms
+'Kernel.Admission.p10_chain_unique' does not depend on any axioms
+'Kernel.Admission.p10_loads_unique' does not depend on any axioms
+'Kernel.Admission.p10_chain_authorized' depends on axioms: [propext]
+'Kernel.Admission.p10_base_is_template' does not depend on any axioms
+'Kernel.Admission.p10_fork_stops' does not depend on any axioms
+'Kernel.Admission.p10_program_approval' does not depend on any axioms
+'Kernel.Admission.p10_unanchored' does not depend on any axioms
+'Kernel.Admission.p11_least' does not depend on any axioms
+'Kernel.Admission.p11_own_trust_not_enough' depends on axioms: [propext, Quot.sound]
+'Kernel.Admission.p11_effect_gate' depends on axioms: [propext, Quot.sound]
+'Kernel.Admission.p11_trusted_needs_no_declaration' depends on axioms: [propext, Quot.sound]
+'Kernel.Admission.p11_no_role_reads_no_authority' does not depend on any axioms
+'Kernel.Admission.from_noResp' does not depend on any axioms
+'Kernel.Admission.p11_delegation_needs_no_approval' depends on axioms: [propext, Quot.sound]
+'Kernel.Admission.p11_delegation_needs' does not depend on any axioms
+'Kernel.Admission.p11_scope_must_name_duty' does not depend on any axioms
+'Kernel.Admission.p11_withdrawn_delegation' does not depend on any axioms
+'Kernel.Admission.p11_program_delegation' does not depend on any axioms
+'Kernel.Admission.p11_other_agent_delegation' does not depend on any axioms
+'Kernel.Admission.p11_delegation_licenses' does not depend on any axioms
+'Kernel.Admission.p11_authority_rooted_in_person' does not depend on any axioms
+'Kernel.Admission.delegation_any_scope_differs' depends on axioms: [propext]
+'Kernel.Admission.effect_needs_no_person' does not depend on any axioms
+'Kernel.Admission.p11_approval_other_agent' does not depend on any axioms
+'Kernel.Admission.approval_any_agent_differs' does not depend on any axioms
+'Kernel.Admission.p12_runs_perm' depends on axioms: [propext, Quot.sound]
+'Kernel.Admission.p12_may_perm' depends on axioms: [propext, Quot.sound]
+'Kernel.Admission.p12_loads_perm' depends on axioms: [propext, Quot.sound]
+'Kernel.Admission.p12_dispatch_perm' depends on axioms: [propext, Quot.sound]
+'Kernel.Admission.p12_effect_perm' depends on axioms: [propext, Quot.sound]
+'Kernel.Admission.p14_build_runs' does not depend on any axioms
+'Kernel.Admission.p14_unblessed_runs_nothing' does not depend on any axioms

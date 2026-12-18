@@ -1,0 +1,170 @@
+conformance a group referenced by id against check_acts.py: 7 cases, 0 disagreements
+conformance the protocol set against check_acts.py: 46 cases, 0 disagreements
+conformance a group's dissolution against check_acts.py: 3 cases, 0 disagreements
+conformance act_of and policy_for against check_acts.py: 89 cases, 0 disagreements
+conformance an infrastructure room's liveness against check_acts.py: 9 cases, 0 disagreements
+conformance an infrastructure room's recovery widening against check_acts.py: 2 cases, 0 disagreements
+conformance the act-to-policy refusal against check_acts.py: 368 cases, 0 disagreements
+conformance an invitation's state (check_admission.py, proposal_state): 32 cases, 0 disagreements
+conformance admission, the owner a person, a resignation's target, two key records (check_admission.py): 402 cases, 0 disagreements
+conformance an agent's identity amendments (amendment.py case table): 76 cases, 0 disagreements
+conformance an agent's identity amendments, histories (check_amendment.py): 1640 cases, 0 disagreements
+conformance history_on_join words (audience.py): 7 cases, 0 disagreements
+conformance family names that tie (audience.py): 5 cases, 0 disagreements
+conformance the follows rule (audience.py): 16 cases, 0 disagreements
+conformance a genesis bundle's placement (audience.py): 1 cases, 0 disagreements
+conformance seats derived from the seat row (audience.py): 7 cases, 0 disagreements
+conformance the Undecided path over a synthetic table (audience.py): 4 cases, 0 disagreements
+conformance a revoked key's room over its held records (audience.py): 9 cases, 0 disagreements
+conformance an identity occurrence's placement over its bindings (audience.py): 28 cases, 0 disagreements
+conformance audience cases, the copy rule among them (audience.py): 330 cases, 0 disagreements
+conformance placement and audience of every family in every scope (audience.py): 975 cases, 0 disagreements
+conformance audience over the seat model's own persons (seat::Persons, person_keys): 189 cases, 0 disagreements
+conformance a landing by the author's other device (check_author_device.py): 6 cases, 0 disagreements
+conformance the blind rule (CC 2.6.1.10, hand-written cases): 16 cases, 0 disagreements
+conformance the blind rule against blind.py (check_blind.py): 611 cases, 0 disagreements
+conformance the receipt is held, not live (check_blob.py held readings): 14 cases, 0 disagreements
+conformance a blob moves only with a receipt at its source (check_blob.py case table): 62 cases, 0 disagreements
+conformance cut (check_cut.py worlds): 20985 cases, 0 disagreements
+conformance causal (check.py worlds): 60016 cases, 0 disagreements
+conformance charter coverage against check_charter.py: 176 cases, 0 disagreements
+conformance a claim's withdrawal by another key (check_claims.py, claims_withdrawn): 12 cases, 0 disagreements
+conformance a signer's claim by what its rows name (the rule's cases and every order of seven rows): 5053 cases, 0 disagreements
+conformance lazy closure against the eager closure: 301219 cases, 0 disagreements
+conformance the end of a conferral: one receipt naming several acts, presented as one row per act: 9 cases, 0 disagreements
+conformance the end of a conferral (conferral_end.py case table): 130 cases, 0 disagreements
+conformance the end of a conferral, one row not held (undecided, never a wrong bit): 340 cases, 0 disagreements
+conformance one row under a root grant and an owner binding (check_conferral_two.py case table, acc): 102 cases, 0 disagreements
+conformance one row under a root grant and an owner binding, one row not held (undecided, never a wrong bit): 487 cases, 0 disagreements
+conformance a config key is a slot (check_config.py, config_value): 28 cases, 0 disagreements
+conformance the consent peer set (check_consent.py case table): 836 cases, 0 disagreements
+conformance the consent peer set end to end (KeyReading, Persons, Seats::owner): 209 cases, 0 disagreements
+conformance the joint consent reading and the consent-scope rule (check_consent_state.py, joint): 23 cases, 0 disagreements
+conformance a party's stance toward a target (check_consent_state.py, stance_fold): 31 cases, 0 disagreements
+conformance the consent read, a row's party is the person at that row (check_consent_state.py, consent_read): 27 cases, 0 disagreements
+conformance room content, answers against answers_named (a named party's retraction alone differs): 120 cases, 0 disagreements
+conformance room content, one row not held (undecided, never a wrong bit): 748 cases, 0 disagreements
+conformance room content after a seat ends (conferral_content.py case table): 367 cases, 0 disagreements
+conformance room content with no end held (counted where seated; in force unless retracted or cut): 37887 cases, 0 disagreements
+conformance room content, histories built row by row (conferral_content.py): 37887 cases, 0 disagreements
+conformance room content, folded row by row with changed: 35349 cases, 0 disagreements
+conformance a withdrawal in force against a row (copy::withdrawn_by, hand-written cases): 5 cases, 0 disagreements
+conformance standing between two node keys (check_copy.py ties): 14 cases, 0 disagreements
+conformance a withdrawal in force over every list (check_copy.py, withdrawn_by): 100 cases, 0 disagreements
+conformance what a node does with a row for a party (check_copy.py case table): 125 cases, 0 disagreements
+conformance a conferral's reads (owner_lane.json confers): 15 cases, 0 disagreements
+conformance conclude over rows with cycles of names, against conclude over what kept keeps: 54160 cases, 0 disagreements
+conformance a view of a store with cycles of names, against what kept keeps: 3000 cases, 0 disagreements
+conformance the device list rows owed (check_device_list.py): 92 cases, 0 disagreements
+conformance the ruled election close (check_election_close.py): 39 cases, 0 disagreements
+conformance a room's content epochs against check_epoch.py: 52 cases, 0 disagreements
+conformance the erasure route column (check_erasure.py table): 199 cases, 0 disagreements
+conformance may a row be erased (check_erasure.py case table): 69 cases, 0 disagreements
+conformance a weighted count with a further voice: 12 cases, 0 disagreements
+conformance key_end::retained against the per-row reading of ended: 18000 cases, 0 disagreements
+conformance one offer seating many: its consenting keys: 2000 cases, 0 disagreements
+conformance line::settle against the settle it replaced: 12000 cases, 0 disagreements
+conformance the frontier's walk against the pairwise frontier; duplicate ids: 24373 cases, 0 disagreements
+conformance members at a head, count_members and seat::conclude against the rows: 161395 cases, 0 disagreements
+conformance trust::reaches and derived::reach against the walks they replaced: 5277366 cases, 0 disagreements
+conformance group_count against the seat rule over the ballot's rows and the count it replaced: 40000 cases, 0 disagreements
+conformance the fold at tips: tips that differ in policy: 4 cases, 0 disagreements
+conformance fold default (CC 3.5.1 rules and every order of six rows): 727 cases, 0 disagreements
+conformance held_view::differential over purge.json histories (in order, reversed, shuffled; resumed): 1456 cases, 0 disagreements
+conformance a kept copy (check_kept.py case table): 6 cases, 0 disagreements
+conformance the kept table (check_kept.py case table): 22 cases, 0 disagreements
+conformance a key's own end (check_key_end.py worlds): 249762 cases, 0 disagreements
+conformance the party of an ended key's revocation (check_key_person.py): 4 cases, 0 disagreements
+conformance the opener's own withdrawal (check_key_person.py): 6 cases, 0 disagreements
+conformance what a statement speaks for (check_key_person.py): 38 cases, 0 disagreements
+conformance a self roster change stands by its answers (check_key_person.py): 46 cases, 0 disagreements
+conformance the person line reads the key view (check_key_person.py): 6 cases, 0 disagreements
+conformance a key's person at a row (check_key_person.py): 84 cases, 0 disagreements
+conformance the party of an authored row (check_key_person.py): 84 cases, 0 disagreements
+conformance a count over persons (check_key_person.py): 70 cases, 0 disagreements
+conformance a person's keys and an owner's nodes (check_key_person.py): 282 cases, 0 disagreements
+conformance a node's reception, the owner_self composition (check_key_person.py): 2544 cases, 0 disagreements
+conformance a landed lone eviction is an end everywhere (check_key_person.py): 3562 cases, 0 disagreements
+conformance the key view (check_key_view.py): 360 cases, 0 disagreements
+conformance kernel_lib operators: 7968 cases, 0 disagreements
+conformance reexpress.py decisions over the operators: 19566 cases, 0 disagreements
+conformance the rooms containing a cell (check_location.py): 4 cases, 0 disagreements
+conformance H3 containment and parents (check_location.py): 56 cases, 0 disagreements
+conformance a location proof in force (check_location.py): 26 cases, 0 disagreements
+conformance geographic admission of a roster version (check_location.py): 38 cases, 0 disagreements
+conformance the target's silence past the cited row (check_lone_silence.py): 54 cases, 0 disagreements
+conformance the live vouches of a device (check_mls.py): 24 cases, 0 disagreements
+conformance the leaves at a roster head (check_mls.py): 48 cases, 0 disagreements
+conformance the leaves added and removed between two heads (check_mls.py): 18 cases, 0 disagreements
+conformance the leaves a Commit adds and removes (check_commit.py): 14 cases, 0 disagreements
+conformance a Commit stands (check_commit.py): 38 cases, 0 disagreements
+conformance a KeyPackage is spent by a standing Commit (check_commit.py): 20 cases, 0 disagreements
+conformance a vouch's end and a last-resort KeyPackage (check_commit.py Part 7): 36 cases, 0 disagreements
+conformance the heads of a group's Commits (check_commit.py): 62 cases, 0 disagreements
+conformance a room's MLS group and suite change (check_commit.py Part 6): 94 cases, 0 disagreements
+conformance a joiner reads from its Welcome's Commit (check_commit.py Part 8): 178 cases, 0 disagreements
+conformance the members' lift standing (check_moderation.py): 23 cases, 0 disagreements
+conformance a report's state at an instant (check_moderation.py): 26 cases, 0 disagreements
+conformance the vote from two window outcomes (check_moderation.py): 8 cases, 0 disagreements
+conformance the objections missing (check_moderation.py): 14 cases, 0 disagreements
+conformance what a viewer is shown (check_moderation.py): 38 cases, 0 disagreements
+conformance the heads and cites the next change must name (check_next_names.py): 124 cases, 0 disagreements
+conformance a person's nodes across their devices (check_node_claims.py): 240 cases, 0 disagreements
+conformance a key record's life (check_owner_lane.py): 17 cases, 0 disagreements
+conformance a seat under an authored conferral, live holders (check_owner_lane.py): 22 cases, 0 disagreements
+conformance an owner's revocation of its node key (check_owner_lane.py): 22 cases, 0 disagreements
+conformance members at a row's own head (check_owner_lane.py): 18 cases, 0 disagreements
+conformance an owner's conferral of a scope (check_owner_lane.py): 30 cases, 0 disagreements
+conformance the links followed to their end (check_owner_lane.py O12): 16 cases, 0 disagreements
+conformance an owner read at a row's own causal past (check_owner_lane.py): 48 cases, 0 disagreements
+conformance an owner's binding row (check_owner_lane.py): 64 cases, 0 disagreements
+conformance the keys one step from a key (check_owner_lane.py O12): 44 cases, 0 disagreements
+conformance the two planes (CC 5.4.3, hand-written cases): 62 cases, 0 disagreements
+conformance the two planes against planes.py (check_planes.py): 994 cases, 0 disagreements
+conformance the counts CC 3.3.4 and CC 4.4.3.6 state, on their own cases: 17 cases, 0 disagreements
+conformance policy_spec: 132 cases, 0 disagreements
+conformance window_bound: 46 cases, 0 disagreements
+conformance law_tables: 23 cases, 0 disagreements
+conformance checkpoint and purge (check_purge.py replays): 2126 cases, 0 disagreements
+conformance head::View read through its indexes against the scanned one (purge.json histories): 6084 cases, 0 disagreements
+conformance a removal in a room (check_removal_audience.py): 6 cases, 0 disagreements
+conformance a removal is owed to the key it names and its nodes (check_removal_audience.py): 200 cases, 0 disagreements
+conformance the wrap set against check_resignation.py: 3482 cases, 0 disagreements
+conformance what a store may drop beneath its own checkpoint (check_retain.py): 5208 cases, 0 disagreements
+conformance a file's revision head (check_revision.py, content::revision_head): 19 cases, 0 disagreements
+conformance a key's revocation with no revoked_after is revoke-all (check_revoke_all.py case table): 46 cases, 0 disagreements
+conformance a seat's pinned binding, the canonical re-bind, against check_root.py: 22 cases, 0 disagreements
+conformance a steward purge's count, against check_root.py: 7 cases, 0 disagreements
+conformance the trust root's lineage against check_root.py: 250 cases, 0 disagreements
+conformance chains from a root grant, against check_delegation.py: 34 cases, 0 disagreements
+conformance stalled recovery against the trust root, against check_root.py: 17 cases, 0 disagreements
+conformance waits on a named row, in the model's arrival orders, against check_root.py: 258 cases, 0 disagreements
+conformance a root grant's acceptance is the owner's, against check_delegation.py: 7 cases, 0 disagreements
+conformance place over a row that states no placement (audience.py rule 8): 21 cases, 0 disagreements
+conformance a row that states no placement (root_placement.py): 86 cases, 0 disagreements
+conformance the kind of a roster change against check_roster_change.py: 1473 cases, 0 disagreements
+conformance the roster merge against check_roster_merge.py: 41 cases, 0 disagreements
+conformance a key ever bound (route_row.py EVER): 48 cases, 0 disagreements
+conformance a key linked to a bound key (route_row.py LINKED): 44 cases, 0 disagreements
+conformance the route row in force (route_row.py case table): 192 cases, 0 disagreements
+conformance the route row in force, an eviction presented as withdrawals (check_route_row.py histories): 10572 cases, 0 disagreements
+conformance the route row in force, histories built row by row (check_route_row.py): 44398 cases, 0 disagreements
+conformance the route row in force, a pinned seat and an ended key (check_route_row.py histories): 196023 cases, 0 disagreements
+conformance the route row in force, one row not held (undecided, never a wrong bit): 66205 cases, 0 disagreements
+conformance seat, line, tips, window (attacks.py and window.py scenarios): 44878 cases, 0 disagreements
+conformance seat::SeatCut against the fixtures' cut: 35975 cases, 0 disagreements
+conformance who may sign a row of a family (check_signers.py case table): 43 cases, 0 disagreements
+conformance line::versions (roster_fork worlds, every set to three versions, every reader): 77405 cases, 0 disagreements
+conformance recorded rules: witnesses: 484 cases, 0 disagreements
+conformance recorded rules: other_rules: 848 cases, 0 disagreements
+conformance recorded rules: rosters: 52252 cases, 0 disagreements
+conformance the policy cell target_voice (check_target_assent.py): 188 cases, 0 disagreements
+conformance TLC's reachable states of Door.tla, replayed through the crate's door: 3072 cases, 0 disagreements
+conformance trust walk, TrustSet.lean worked world: 7 cases, 0 disagreements
+conformance the cycle reading: a walk that passes no key twice, against the Lean walk: 46800 cases, 0 disagreements
+conformance trust walk against the Lean walk: 127008 cases, 0 disagreements
+conformance the trust walk from rows against check_trust_rows.py: 761 cases, 0 disagreements
+conformance a finished decision over persons (check_window_person.py): 148 cases, 0 disagreements
+conformance rule 5 over seat::live_binding, the owner's several rows: 16 cases, 0 disagreements
+conformance who may withdraw a row (check_withdraws.py case table): 1034 cases, 0 disagreements
+ciris-kernel: 169 conformance runs (of 169 listed), 7117134 cases, 0 disagreements

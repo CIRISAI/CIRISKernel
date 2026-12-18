@@ -1,0 +1,34 @@
+'Kernel.Harden.CP.not_older_of_head' does not depend on any axioms
+'Kernel.Harden.CP.same_head_not_older' does not depend on any axioms
+'Kernel.Harden.CP.cp_function' depends on axioms: [propext, Quot.sound]
+'Kernel.Harden.CP.cp_anti' does not depend on any axioms
+'Kernel.Harden.CP.stale_never_counts' does not depend on any axioms
+'Kernel.Harden.CP.backdating_bound' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Kernel.Harden.CP.backdated_after_checkpoint' depends on axioms: [propext, Quot.sound]
+'Kernel.Harden.CP.resigned_not_left_behind' does not depend on any axioms
+'Kernel.Harden.CP.built_on_void_is_void' does not depend on any axioms
+'Kernel.Harden.CP.count_is_of_keys' depends on axioms: [propext, Quot.sound]
+'Kernel.Harden.CP.resigned_is_one_voice' depends on axioms: [propext]
+'Kernel.Harden.CP.rd_function' depends on axioms: [propext, Quot.sound]
+'Kernel.Harden.CP.rdT_anti' does not depend on any axioms
+'Kernel.Harden.CP.no_line_is_group' does not depend on any axioms
+'Kernel.Harden.CP.acked_not_left_behind' does not depend on any axioms
+'Kernel.Harden.CP.line_voids_old_fork' does not depend on any axioms
+'Kernel.Harden.CP.old_fork_void_for_reader' does not depend on any axioms
+'Kernel.Harden.CP.old_fork_void_for_ever' depends on axioms: [propext, Quot.sound]
+'Kernel.Harden.CP.built_on_void_for_reader' does not depend on any axioms
+'Kernel.Harden.CP.line_no_obstacle' does not depend on any axioms
+'Kernel.Harden.CP.sibling_waits' does not depend on any axioms
+'Kernel.Harden.CP.merge_accepted' does not depend on any axioms
+'Kernel.Harden.CP.no_checkpoint_is_recount' depends on axioms: [propext, Quot.sound]
+'Kernel.Harden.CP.two_rows_make_stale' does not depend on any axioms
+'Kernel.Harden.CP.checkpoint_voids_any_answer' does not depend on any axioms
+'Kernel.Harden.CP.resigned_answer_not_stale_against' does not depend on any axioms
+'Kernel.Harden.CP.without_checkpoint_fixed' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Kernel.Harden.CP.counted_survives_others' depends on axioms: [propext, Quot.sound]
+'Kernel.Harden.ModRows.a_stale' depends on axioms: [propext]
+'Kernel.Harden.ModRows.a2_stale' depends on axioms: [propext]
+'Kernel.Harden.ModRows.off_fallback_never_stands' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Kernel.Harden.ModRows.on_two_rows_void_the_moderator' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Kernel.Harden.ModRows.on_resigned_counts' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Kernel.Harden.ModRows.on_third_row_voids_again' depends on axioms: [propext, Classical.choice, Quot.sound]

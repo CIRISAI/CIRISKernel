@@ -1,0 +1,2 @@
+first-held fallback (not part of the proposal): in 39 of 121 cases two arrival orders of one set of rows show different rooms; in 48 it shows a row the proposal keeps out
+RESULT: ok: 121 cases, 258 content answers; 863504 histories of up to 4 rows (plain 412007; rejoin 412007; gap 26973; keys 12517), 3605583 extensions compared; a member's backdated end took a kept row out by E3 in 788; plants caught 28 of 28

@@ -1,0 +1,4 @@
+'Versions.counts_built_on' depends on axioms: [propext, Quot.sound]
+'Versions.counts_valid' depends on axioms: [propext]
+'Versions.counts_fuel_mono' depends on axioms: [propext, Quot.sound]
+'Versions.void_down_the_line' depends on axioms: [propext, Quot.sound]

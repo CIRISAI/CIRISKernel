@@ -1,0 +1,70 @@
+label	log	command	seconds	peak_kb	exit	last_line
+proofs/build.sh	lean.log	bash proofs/build.sh	36	683016	0	proofs: 34 files, 771 theorems reported, 5106 declarations audited, plant caught, rc=0
+check_purge (checkpoint, purge)	purge.log	python3 -I models/causal_kernel/check_purge.py	1	16176	0	RESULT: ok
+check_retain (K29, drop beneath own checkpoint)	retain.log	python3 -I models/causal_kernel/check_retain.py	0	16084	0	RESULT: ok
+check_time (two notions of time)	time.log	python3 -I models/causal_kernel/check_time.py	0	9848	0	RESULT: ok
+check_key_end (a key's own end)	key_end.log	python3 -I models/causal_kernel/check_key_end.py	69	49832	0	RESULT: ok
+check_key_view (the end rule at the voices step)	keyview.log	python3 -I models/causal_kernel/check_key_view.py	68	56392	0	RESULT: ok: 110 cases, 29 of 29 planted breaks caught
+check_conferral_end (an end)	conferral.log	python3 -I models/causal_kernel/check_conferral_end.py	0	13764	0	RESULT: ok: 43 cases, 94 act answers, 14 rules decide them (E2.forward, E3.later_head, E3.one_say, E4.names_end, E6.depth, E6.no_sub, E6.upstream, E7.other_standing, E8.receipt, end_void.key_removed, end_void.line, end_void.stale_head, key_removed, no_end)
+check_conferral_content (tips)	content.log	python3 -I models/causal_kernel/check_conferral_content.py	165	18404	0	RESULT: ok: 121 cases, 258 content answers; 863504 histories of up to 4 rows (plain 412007; rejoin 412007; gap 26973; keys 12517), 3605583 extensions compared; a member's backdated end took a kept row out by E3 in 788; plants caught 28 of 28
+check_conferral_two (two records)	two.log	python3 -I models/causal_kernel/check_conferral_two.py	15	15464	0	RESULT: ok: named_acc and acc hold all 7 properties; the other readings break what is expected of them
+check_route_row (a node key's route)	route.log	python3 -I models/causal_kernel/check_route_row.py	12	15020	0	RESULT: ok: 110 cases; 22200 histories of up to 3 rows, undecided with one row not held 4852 times; plants caught 30 of 30
+check_amendment (an agent's profile)	amend.log	python3 -I models/causal_kernel/check_amendment.py	1	13920	0	RESULT: ok: 38 cases; 48821 histories of up to 3 amendments, undecided 17052 times; plants caught 10 of 10
+check_delegation (a chain)	deleg.log	python3 -I models/causal_kernel/check_delegation.py	1	45440	0	RESULT: ok: 14 cases, 26 answers, 823 orders, 4 of 4 planted breaks caught; 22 root-chain cases, 6 of 6 planted breaks caught
+check_duty_seats (on a member)	dutyseat.log	python3 -I models/causal_kernel/check_duty_seats.py	38	440224	0	RESULT: ok: 109 cases, 329 answers, 4962 orders, 23 of 23 planted breaks caught
+check_readmit (re-admitted counts)	readmit.log	python3 -I models/causal_kernel/check_readmit.py	1	47052	0	RESULT: ok: 10 cases, 16 answers, 74 orders, 2 of 2 planted breaks caught
+check_recall (a recall)	recall.log	python3 -I models/causal_kernel/check_recall.py	1	49492	0	RESULT: ok: 35 cases, 36 answers, 76 orders, 5 of 5 planted breaks caught
+check_ranked (ranked choice)	ranked.log	python3 -I models/causal_kernel/check_ranked.py	0	11376	0	RESULT: ok: 8 cases, 3 of 3 planted breaks caught
+check_election (C1 to C5)	election.log	python3 -I models/causal_kernel/check_election.py	184	1267600	0	RESULT: ok: 113 cases, 22 of the close, 8 of the line, 10501 orders, 32 of 32 planted breaks caught (180s)
+check_acts (act to policy)	acts.log	python3 -I models/causal_kernel/check_acts.py	16	218028	0	RESULT: ok: 54 cases, 35 queries, 180 refusal cases, 11 founder cases, 82 of 82 planted breaks caught
+check_charter (licence classes)	charter.log	python3 -I models/causal_kernel/check_charter.py	6	121412	0	RESULT: ok: 23 declared cases, 31 licence cases (each in up to 24 arrival orders), 6 edge cases, 46 countersign cases, 33 of 33 planted breaks caught
+check_lone_acts (quarantine, slash, takedown)	loneacts.log	python3 -I models/causal_kernel/check_lone_acts.py	2	60204	0	RESULT: ok: 52 cases, 15 of 15 planted breaks caught
+check_acts_by_person (an act is its person's)	actsperson.log	python3 -I models/causal_kernel/check_acts_by_person.py	70	108936	0	RESULT: ok: 75 cases, 37 of 37 planted breaks caught
+check_links (a device and its person)	devlinks.log	python3 -I models/causal_kernel/check_links.py	18	207844	0	RESULT: ok: 14 cases in 3 orders, 400 random rooms (1436 conclusions a link added, 0 taken back), 4 of 4 planted breaks caught
+check_device_list (a person's list)	devlist.log	python3 -I models/causal_kernel/check_device_list.py	2	51956	0	RESULT: ok: 22 worlds, 6 arrival orders each, 9 of 9 planted breaks caught
+check_named_rows (what a change names)	namedrows.log	python3 -I models/causal_kernel/check_named_rows.py	11	174544	0	11 of 11 plants change a case
+check_next_names (what the next change names)	nextnames.log	python3 -I models/causal_kernel/check_next_names.py	1	47532	0	RESULT: ok: 18 worlds, 6 of 6 planted breaks caught
+check_node_claims (a person's nodes)	nodeclaims.log	python3 -I models/causal_kernel/check_node_claims.py	15	144488	0	RESULT: 0 problems: 80 cases, 11 of 11 planted breaks caught
+check_removal_audience (who is told)	rmaud.log	python3 -I models/causal_kernel/check_removal_audience.py	17	182308	0	RESULT: ok: 17 cases, 3 orders worlds, 11 of 11 planted breaks caught
+check_target_assent (the target's yes)	tassent.log	python3 -I models/causal_kernel/check_target_assent.py	2	48672	0	check_target_assent: every case as pinned
+check_window_person (who took it)	winperson.log	python3 -I models/causal_kernel/check_window_person.py	2	56460	0	RESULT: ok: 37 cases in 8 orders, 5 of 5 planted breaks caught
+check_lone_silence (signs of life)	lonesil.log	python3 -I models/causal_kernel/check_lone_silence.py	1	47252	0	check_lone_silence: 27 cases, 0 differences, 7/7 plants caught
+check_author_device (the author's devices)	authdev.log	python3 -I models/causal_kernel/check_author_device.py	0	46892	0	RESULT: ok: 6 orders, 1 of 1 planted breaks caught
+check_signers_presented (who is presented)	signpres.log	python3 -I models/causal_kernel/check_signers_presented.py	73	68676	0	RESULT: ok: 41 cases, 8 of 8 planted breaks caught
+check_trust_rows (the walk)	trustrows.log	python3 -I models/causal_kernel/check_trust_rows.py	56	399424	0	RESULT: ok: 188 cases (each in up to 24 arrival orders), 22 seat cases, 9 refusal cases, 50 of 50 planted breaks caught
+check_resignation (wrap, dissolved)	resign.log	python3 -I models/causal_kernel/check_resignation.py	46	431864	0	RESULT: ok: 19 cases, 304 sets of rows over two rooms (member, holder), 6 properties and, in the member room, roster_is_wrap and seats_dissolved; 6 of 6 planted breaks caught
+check_cosigner_end (what a withdrawal ends)	cosignend.log	python3 -I models/causal_kernel/check_cosigner_end.py	4	104440	0	plant cosigner_ends_counted        caught: 4 cases
+check_audience (placement)	audience.log	python3 -I models/causal_kernel/check_audience.py	7	51572	0	RESULT: ok: 195 families (142 on the default, 53 pinned, 0 undecided; rc24 f4b36c4), 975 generated answers, 111 cases; 52 of 52 planted breaks caught (0 wait)
+check_root_placement (a row stating none)	rootplace.log	python3 -I models/causal_kernel/check_root_placement.py	7	83472	0	RESULT: ok: 40 placement cases, 74752 held sets over 3 universes, 8 invariants; 13 of 13 planted breaks caught
+family_placement (the pinned table)	famtable.log	python3 -I tools/family_placement.py --check	0	17424	0	family_placement: ok
+check_agent_removal (the lift)	agent.log	python3 -I models/causal_kernel/check_agent_removal.py	96	951880	0	RESULT: ok: 50 cases, 6274 arrival orders, 10 of 10 planted breaks in the seat rule caught; adversary table 132 rows, 120 checks, broken under recount 0, void 14, contest 3; 5 of 5 planted breaks in the tables caught
+check_window_rows (#221 ballots)	winrows.log	python3 -I models/causal_kernel/check_window_rows.py	31	391840	0	RESULT: ok: 29 rows of the adversary table name CIRISConstitution#221 (29 with a property, 0 OPEN), 4142 arrival orders, 11 of 11 planted breaks caught; 1 OPEN questions
+check_policy_spec (table to spec)	polspec.log	python3 -I models/causal_kernel/check_policy_spec.py	6	83968	0	RESULT: ok: 21 families, 8 give a table; 19 reference tables, 6 differ (all listed); 2119 scenarios; 40 of 40 plants caught
+check_agent_seat (no count)	agentseat.log	python3 -I models/causal_kernel/check_agent_seat.py	52	540268	0	RESULT: ok: 42 cases, 5005 arrival orders, 13 of 13 planted breaks caught
+check_removal_in_force (an end)	inforce.log	python3 -I models/causal_kernel/check_removal_in_force.py	149	1474396	0	RESULT: ok: 96 cases, 7025 arrival orders, 23 of 23 planted breaks caught
+check_room_keys (a room key's end)	roomkeys.log	python3 -I models/causal_kernel/check_room_keys.py	119	1682860	0	RESULT: ok: 60 cases, 0 OPEN, 7061 arrival orders, 19 of 19 planted breaks caught
+room_key_vectors (a room row's door)	rkvec.log	python3 -I models/causal_kernel/room_key_vectors.py	2	68132	0	RESULT: ok: 61 cases (16 of a voice, 45 of a node), 14 of 14 planted breaks caught
+check_key_person (a key's person)	keyperson.log	python3 -I models/causal_kernel/check_key_person.py	1422	1935176	0	RESULT: ok: 374 cases (42 of a key's person, 35 of a count over persons, 11 of a window's answers, 3 of ballots, 53 of the review r74, 6 of the review r78k, 3 of the opener's withdrawal, 98 of a person's keys, 11 of an owner's nodes, 36 of a node's reception, 30 of a self roster's answers), 10630 arrival orders, 90 of 90 planted breaks caught
+check_count_heads (newest heads)	cheads.log	python3 -I models/causal_kernel/check_count_heads.py	720	52612	0	RESULT: ok: 172 cases (19 EDGE), 3 of roster versions, the line read directly, 27506 arrival orders, 49 of 49 planted breaks caught
+check_roster_merge (one roster)	rmerge.log	python3 -I models/causal_kernel/check_roster_merge.py	27	212952	0	RESULT: ok: 41 cases, 13 of 13 planted breaks caught
+check_self_line (a device list)	selfline.log	python3 -I models/causal_kernel/check_self_line.py	15	84824	0	RESULT: ok: 50 cases, 11 of 11 planted breaks caught
+check_roster_change (change kind)	rchange.log	python3 -I models/causal_kernel/check_roster_change.py	5	94144	0	RESULT: ok: 23 cases, 152 sets of rows, 3 properties; 3 of 3 planted breaks caught
+check_epoch (a room's epochs)	epoch.log	python3 -I models/causal_kernel/check_epoch.py	2	13188	0	RESULT: ok: 10 cases, 19531 histories to 6 events, 5 properties; 4 of 4 planted breaks caught
+check_rosters (one roster)	rosters.log	python3 -I models/causal_kernel/check_rosters.py	22	290920	0	93 properties, verdicts as recorded: True
+check_consent (consent peer set)	consent.log	python3 -I models/causal_kernel/check_consent.py	41	373600	0	RESULT: ok: 96 cases, 209 answers, 14367 orders, 37 of 37 planted breaks caught
+check_attacks (35 attacks)	attacks.log	python3 -I models/causal_kernel/check_attacks.py	1612	48196	0	RESULT: ok in 1611s
+check (order-freeness)	check.log	python3 -I models/causal_kernel/check.py	29	41064	0	RESULT: ok
+check_cut (the cut)	cut.log	python3 -I models/causal_kernel/check_cut.py	14	47836	0	RESULT: ok
+check_roomkey (private rooms)	roomkey.log	python3 -I models/causal_kernel/check_roomkey.py	39	521364	0	RESULT: ok in 38s (79 facts)
+fork_check (roster tips)	fork.log	python3 -I models/roster_fork/fork_check.py --check	3	52732	0	roster_fork: with tips waiting on a version that names them, the roster is a function of the set and the adversary below the count gains nothing
+fold_check (the fold at tips)	fold.log	python3 -I models/roster_fork/fold_check.py	13	125672	0	RESULT: ok: the strict fold holds 6 properties over 9 settings; 6 of 6 planted breaks caught
+check_root (the trust root's fold)	root.log	python3 -I models/trust_root/check_root.py	7	33420	0	RESULT: ok: 246 cases, 17 of stalled recovery, 5 of waiting (54 arrival orders), 98 of 98 planted breaks caught
+check_root under six hash seeds	rootseed.log	python3 -I models/trust_root/check_root_seeds.py	49	41988	0	RESULT: ok: check_root and its fixtures under 6 hash seeds (47b5d4d64ebb)
+check_verify_join (Verify joins)	verifyjoin.log	python3 -I models/trust_root/check_verify_join.py	0	21112	0	RESULT: ok: 41 of 46 cases agree, 5 of the wire alone (not modelled), 0 differ
+key_plane_model (writer's keys)	keyplane.log	python3 -I models/key_plane/key_plane_model.py --check	0	13500	0	key_plane: the key effects of the transitions manifest hold K1-K10 at both tiers; the proposed group key for family files holds them with K5 in place of K4
+divergence list (counts)	diverge.log	python3 -I tools/divergence_counts.py	0	11704	0	divergences: 87 entries; 72 runnable, 11 stated, 4 wording-only
+kernel_fixtures (fixtures current)	fixtures.log	python3 -I tools/kernel_fixtures.py --check	462	802228	0	kernel_fixtures: 73 fixtures, 0 out of date
+plants name text that is there	targets.log	python3 -I tools/kernel_plants_targets.py	0	17420	0	kernel_plants_targets: 1518 plants, 0 with a target that is not in its file
+ciris-kernel build (no_std)	crate.log	bash tools/kernel_crate_build.sh	16	294488	0	ciris-kernel built: host, thumbv7em-none-eabihf, wasm32-unknown-unknown; dependencies: 0
+ciris-kernel conformance	conform.log	bash tools/kernel_conformance.sh	304	1215184	0	ciris-kernel: 169 conformance runs (of 169 listed), 7117134 cases, 0 disagreements
+tla (TLC, ten specs, plants)	tla.log	bash tools/tla_check.sh	234	2039664	0	tla: 10 specs, 1287115 distinct states, 10 pass with their plant caught; Door states fixture current; 2 configurations, 10250 distinct held states, 10160 act answers, 0 disagreements

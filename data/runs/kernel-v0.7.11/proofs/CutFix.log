@@ -1,0 +1,10 @@
+'CutFix.iter_below' does not depend on any axioms
+'CutFix.iter_mono' does not depend on any axioms
+'CutFix.stop_is_fixed' does not depend on any axioms
+'CutFix.counts_whatever' does not depend on any axioms
+'CutFix.stopped_counts' does not depend on any axioms
+'CutFix.total_between' depends on axioms: [propext, Quot.sound]
+'CutFix.cnt_mono' depends on axioms: [propext, Quot.sound]
+'CutFix.step_antitone' depends on axioms: [propext, Classical.choice, Quot.sound]
+'CutFix.cut_wfs' depends on axioms: [propext, Classical.choice, Quot.sound]
+'CutFix.cut_counts_not_void' depends on axioms: [propext, Classical.choice, Quot.sound]

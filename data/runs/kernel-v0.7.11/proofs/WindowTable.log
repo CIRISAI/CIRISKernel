@@ -1,0 +1,6 @@
+<repo>/proofs/WindowTable.lean:57:51: warning: unused variable `hs`
+note: this linter can be disabled with `set_option linter.unusedVariables false`
+'WindowTable.before_close' depends on axioms: [propext, Quot.sound]
+'WindowTable.at_once_ignores_close' depends on axioms: [propext]
+'WindowTable.default_needs_close' depends on axioms: [propext, Quot.sound]
+'WindowTable.landings_agree' does not depend on any axioms

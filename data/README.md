@@ -1,6 +1,8 @@
 # `data/` — what the kernel is run on
 
-Every file here is copied unchanged from the parent repository at commit `60c741e`, except `family_placement.json`
+Three tables and one folder here are about this repository itself and are written in it, not carried: `claims.tsv`,
+`ties.tsv`, `parent_paths.tsv` and `runs/` ([About this repository](#about-this-repository), below). Of the rest:
+every file here is copied unchanged from the parent repository at commit `60c741e`, except `family_placement.json`
 (derived by `tools/family_placement.py`, its pin below) and the five policy files
 (`governance_policy.tsv`, `governance_policy.json`, `governance_policy_vectors.json`, `governance_policy_acts.tsv`,
 `consensus_protocols.tsv`), copied unchanged from the Constitution's `rc23` at commit
@@ -58,3 +60,32 @@ The screen standard as the parent carries it (a draft): twenty-four primitives, 
 and the laws a screen keeps. A screen is a function of the rows a node holds, the viewer's key and the clock;
 the checks that hold a screen to the kernel run in the parent repository (`formal/screen`,
 `tools/check_ui_primitives.py`).
+
+## About this repository
+
+Three tables read from the pages and the code, each written by a tool and held current by a step of `./check.sh`
+(`--check`), and a folder of kept runs. They list what is written down. They prove nothing by themselves: where a
+link is missing the cell is empty or says so.
+
+| File | What it is | Written by |
+|---|---|---|
+| `claims.tsv` | a row for every use of a status label in the pages (the labels of [`../OBJECT.md`](../OBJECT.md)): the label, the clause and the claim word for word with their lines, the theorems a clause names resolved to `proofs/File.lean:LINE`, the names that did not resolve, the commands and the outputs a clause quotes, and the first commit that carried the text. 198 rows. The changelog and `divergences/` are not read | `python3 -I tools/claims_table.py` (its header gives the columns) |
+| `ties.tsv` | a row for every public function of the crate: the Python reference its own comment names, the Lean theorems and TLA+ specs [`FORMAL_GAPS.md`](../crates/ciris-kernel/FORMAL_GAPS.md) names for it, the test files that call it, the conformance runs of those tests, and the fixtures they load. 568 rows. All matching is by text | `python3 -I tools/ties_table.py` (its header gives the columns and the limits) |
+| `parent_paths.tsv` | every place a page writes a path and then "(parent repository)", and whether the path is in the parent's tree at the two commits [`../PROVENANCE.md`](../PROVENANCE.md) names. 29 citations of 23 paths | `python3 -I tools/parent_paths.py` (`--verify` asks GitHub again) |
+| `runs/` | whole runs of `./check.sh`, kept: each step's output, time, peak memory and exit, and the versions of the tools ([`runs/README.md`](runs/README.md)) | `CHECK_LOGS=<dir> ./check.sh` |
+
+What the tables show missing, at the commit that added this section:
+
+- `ties.tsv`: of 568 public functions, 49 name a Python function as their reference in their own comment, 99 fall
+  under a module's reference only, and 420 name none; `FORMAL_GAPS.md` has a row for 84 and names a Lean theorem
+  for 50; 292 are called by a test that reports a conformance run, and 260 have none of the three links.
+- `python3 -I tools/ties_table.py --orphans`: `FORMAL_GAPS.md` rows 30 and 31 name `trust::honours`, and the crate
+  has no public function of that name. Nine functions it lists are called by no test file, by a text match
+  (`head::View::carried`, `counts_at`, `missing` and `settled`, `key_end::conclude_rule`, `line::void`,
+  `seat::is_identity_reference`, `seat::Seats::one` and `tips_fold`). Its rows name four theorems that are in no
+  file of `proofs/` (`Election.free_perm`, `free_agrees`, `TrustSet.reaches_mono_budget`,
+  `verdict_is_the_capped_walk`).
+- `claims.tsv`, column `unresolved`: three names in clauses labelled as proved resolve to nothing in `proofs/`
+  (`revoked_after`, `free_perm`, `free_agrees`, all in `kernel/KERNEL.md`). Columns `commands` and `lean_files`:
+  five commands and one Lean file that clauses name are not carried here.
+- `parent_paths.tsv`: 27 citations are of paths present at both commits; 2 are of names, not paths.

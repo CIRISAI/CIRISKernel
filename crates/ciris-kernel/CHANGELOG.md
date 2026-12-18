@@ -1,5 +1,40 @@
 # Changelog — ciris-kernel
 
+## [0.7.12]
+
+Tables and a kept run. No function of the crate, no model and no proof changes; the pin is unchanged (CIRISConstitution
+`rc24` at `f4b36c4`).
+
+- **Three tables about this repository** (`data/README.md`, "About this repository"), each written by a tool and held
+  current by a new step of `check.sh`:
+  - `data/claims.tsv` (`tools/claims_table.py`): a row for every use of a status label in the pages, with the clause
+    and the claim word for word, the theorems a clause names resolved against `proofs/`, and the commands and outputs
+    it quotes. 198 rows.
+  - `data/ties.tsv` (`tools/ties_table.py`): a row for every public function of the crate, with the Python reference
+    it names, the theorems and specs `FORMAL_GAPS.md` names for it, and the conformance runs that call it. 568 rows.
+    `--orphans` prints what matches nothing.
+  - `data/parent_paths.tsv` (`tools/parent_paths.py`): every "(parent repository)" citation, and whether its path is in
+    the parent's tree at the two commits `PROVENANCE.md` names. `PROVENANCE.md` says what the words mean.
+- **A kept run** (`data/runs/kernel-v0.7.11/`, read with `data/runs/README.md`): one whole `./check.sh` over the 0.7.11
+  crate, models and proofs, every step but the crate's planted breaks: 69 steps, each exit 0, with each step's output,
+  time and peak memory and the versions of the tools. `CHECK_LOGS=<dir> ./check.sh` keeps a run; `PROOF_LOGS=<dir>`
+  does it for `proofs/build.sh` alone. The list of the crate's 1,518 planted breaks, each with the test that catches
+  it, is not in this release: that run has not finished.
+- **Toolchains stated once.** `proofs/lean-toolchain` names the Lean version and the workflow reads it. Both workflows
+  build with Rust 1.95.0 (were `stable`); the MSRV job is as it was.
+- **Counts on the pages, corrected from the kept run.** They were those of earlier releases.
+  - `README.md`: `check.sh` runs seventy-three steps (was "fifty-six"): sixty-one model checks (was "forty-seven") and
+    seven checks of the data and tools (was four; three are new in this release). Thirty-four proof files, 771
+    theorems reported, 5106 declarations audited (was 33, 753, 5020). 1518 planted breaks in the crate (was 1272).
+    Fifteen proof files are this repository's own (was fourteen: `Persons.lean`, added in 0.7.4, was not counted).
+  - `REVIEW.md` and `proofs/README.md`: the same proof line (was 754 theorems and 5022 declarations; in `REVIEW.md`
+    also "734" and "4,985"). The seven files added for the crate print 51 theorems (was 52). `Persons.lean` prints 18,
+    and `proofs/README.md` now lists them.
+  - `crates/ciris-kernel/README.md`: 1518 planted breaks (was 387), counted by `tools/kernel_plants_targets.py`.
+  - `models/README.md`: 93 properties for `check_rosters.py` (was 90), 79 facts for `check_roomkey.py` (was 77).
+  - `PROVENANCE.md`: `Persons` is among the proof files written here.
+  - The counts left as written are listed against the run in `data/runs/README.md`.
+
 ## [0.7.11]
 
 Text: CC 5.4.6 item 1 and "An announcement is a binding" (the Constitution's rulings of 2026-12-17); CC 2.4.1.1 rule 1,

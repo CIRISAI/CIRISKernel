@@ -1,0 +1,15 @@
+one       breaks backdated x1 signed holding ['B1'] (backdated to stint 0); the reader holds ['A0', 'A1', 'B0', 'B1', 'G0', 'x1']
+one       breaks consent   x1 signed holding B0 and A0 only; the reader holds ['A0', 'A1', 'B0', 'B1', 'G0', 'x1']
+one       breaks ended     x1 signed holding B0 and A0 only; the reader holds ['A0', 'A1', 'B0', 'B1', 'G0', 'x1']
+one       breaks old_owner x1 signed holding ['B1']; the reader holds ['A0', 'B0', 'G0', 'x1']
+one       breaks one_owner x1 signed holding B0 and A0 only; the reader holds ['A0', 'A1', 'B0', 'B1', 'G0', 'x1']
+named     breaks consent   x1 signed holding ['B1']; the reader holds ['A0', 'A1', 'B0', 'B1', 'G0', 'x1']
+named_acc holds old_owner, consent, one_owner, kept, backdated, ended, grant_end
+acc       holds old_owner, consent, one_owner, kept, backdated, ended, grant_end
+acc_bare  breaks backdated x1 signed holding ['B1'] (backdated to stint 0); the reader holds ['A0', 'B0', 'B1', 'B2', 'G0', 'x1']
+acc_bare  breaks consent   x1 signed holding B0 and A0 only; the reader holds ['A0', 'B0', 'B1', 'B2', 'G0', 'x1']
+acc_bare  breaks ended     x1 signed holding B0 and A0 only; the reader holds ['A0', 'B0', 'B1', 'B2', 'G0', 'x1']
+acc_bare  breaks old_owner x1 signed holding ['B1', 'A1', 'B2']; the reader holds ['A0', 'B0', 'G0', 'x1']
+21 cases under acc and 15 of two owners; 1344 true histories, 238140 (reading, held set) states
+the rule over the held rows against the ledgers, every state of acc: 2268 answers differ, each a backdated act with the end of its binding in its past (E4.names_end); 0 other differences
+RESULT: ok: named_acc and acc hold all 7 properties; the other readings break what is expected of them

@@ -1,0 +1,142 @@
+1. order-freeness of the cut
+   generated worlds: 4898 sets, 440291 arrival orders, 0 differ from the set function, 0 sets changed by renaming the digests
+   mutation, cuts judged one at a time in list order: caught (240 of 18730 orders differ)
+   witness worlds (rows as encoded for check.py; removals and deciding rows read as cuts): 103 worlds, 17423 orders, 0 order dependent
+2, 4, 5, 6, C1. scenarios, every arrival order
+   [2]
+   one signature: removal, then the removed member's counter-removal on the old head
+        orders=6 distinct=1 
+        -> {"contested": ["f1", "m3"], "members": ["f1", "f2", "m3"], "members_under_Causal.counts": ["f1", "f2", "m3"], "versions": {"v1": "contested", "v3": "contested"}}
+   ... then the third member names both, removes m3 and rejects the counter-removal
+        orders=24 distinct=1 NOT AS WRITTEN BEFOREHAND ({"contested": [], "members": ["f1", "f2"], "members_under_Causal.counts": ["f1", "f2", "m3"], "versions": {"v1": "counts", "v3": "void", "v5": "counts"}})
+        -> {"contested": [], "members": ["f1", "f2"], "members_under_Causal.counts": ["f1", "f2"], "versions": {"v1": "counts", "v3": "void", "v5": "counts"}}
+   ... then m3 signs, on the old head, a removal of that third member
+        orders=120 distinct=1 
+        -> {"contested": ["f1", "f2", "m3"], "members": ["f1", "f2", "m3"], "members_under_Causal.counts": ["f1", "f2", "m3"], "versions": {"v1": "contested", "v3": "contested", "v5": "contested", "v6": "contested"}}
+   one signature needed, but the removal carries a second voice; the counter-removal names only the signer
+        orders=24 distinct=1 
+        -> {"contested": [], "members": ["f1", "f2"], "members_under_Causal.counts": ["f1", "f2", "m3"], "versions": {"v1": "counts", "v3": "void"}}
+   ... and the counter-removal removes both voices
+        orders=24 distinct=1 NOT AS WRITTEN BEFOREHAND ({"contested": ["f1", "f2", "m3"], "members": ["f1", "f2", "m3"], "members_under_Causal.counts": ["f1", "f2", "m3"], "versions": {"v1": "contested", "v3": "contested"}})
+        -> {"contested": ["f1", "f2", "m3"], "members": ["f1", "f2", "m3"], "members_under_Causal.counts": "not comparable: a version here cuts two keys", "versions": {"v1": "contested", "v3": "contested"}}
+   two voices needed: the removed member's counter-removal alone
+        orders=24 distinct=1 
+        -> {"contested": [], "members": ["f1", "f2"], "members_under_Causal.counts": ["f1", "f2"], "versions": {"v1": "counts", "v3": "concludes nothing"}}
+   two voices needed: the removed member and a cosigner who signs both ways (a quorum of the old roster)
+        orders=120 distinct=1 
+        -> {"contested": ["f1", "m3"], "members": ["f1", "f2", "m3"], "members_under_Causal.counts": ["f1", "f2", "m3"], "versions": {"v1": "contested", "v3": "contested"}}
+   [4]
+   W8: a deciding row by the custodian
+        orders=24 distinct=1 
+        -> {"fate": "frozen", "status": {"dz": "counts", "frz": "counts", "wd": "counts"}}
+   W8: then the agent decides the other way, not naming the first decision
+        orders=120 distinct=1 
+        -> {"fate": "conflict", "status": {"dz": "contested", "dz2": "contested", "frz": "counts", "wd": "counts"}}
+   W8: the handover to the custodian is itself a cut on the agent's key and names both rows; then the same attempt
+        orders=720 distinct=1 
+        -> {"fate": "frozen", "status": {"cust": "counts", "dz": "counts", "dz2": "void", "frz": "counts", "wd": "counts"}}
+   G1: two replacements by one signer, each a cut on the successor
+        orders=6 distinct=1 
+        -> {"successor": "conflict"}
+   G1: a third names both and picks
+        orders=24 distinct=1 
+        -> {"successor": "sup"}
+   G1: then a fourth by the same signer names both, not the third, and picks the other
+        orders=120 distinct=1 
+        -> {"successor": "conflict"}
+   G1: another key signs a replacement
+        orders=6 distinct=1 
+        -> {"successor": "sup"}
+   W5: only the widening is a cut on the reply; it does not name the decline
+        orders=24 distinct=1 
+        -> {"K": "seated", "decline": "void", "reply": "accept"}
+   W5: K's decline is a cut on the reply as well
+        orders=24 distinct=1 
+        -> {"K": "not seated", "decline": "contested", "reply": "conflict"}
+   W11: the seating names the old pair, the node had replaced it; both are cuts on the node's transport
+        orders=6 distinct=1 
+        -> {"in_force": "conflict"}
+   W11: the seating names the pair the node now uses
+        orders=6 distinct=1 
+        -> {"in_force": "rep"}
+   W11: after the conflict the holders' rebind names both
+        orders=24 distinct=1 
+        -> {"in_force": "rep"}
+   [5]
+   removed, re-admitted on a new acceptance that names the removal, then a new row by the key
+        orders=40320 distinct=1 
+        -> {"nK_under_Causal.counts": false, "seat": "in", "status": {"a2": "counts", "nK": "counts", "w4": "counts"}}
+   the same, and a row of the key that names only the first seating (signed before the removal or as if)
+        orders=40320 distinct=1 
+        -> {"nK_under_Causal.counts": null, "seat": "in", "status": {"a2": "counts", "nOld": "void", "w4": "counts"}}
+   the new acceptance does not name the removal
+        orders=5040 distinct=1 
+        -> {"nK_under_Causal.counts": null, "seat": "in", "status": {"a2": "void", "w4": "counts"}}
+   [6]
+   price: an honest vote signed before a removal that names the old head
+        orders=24 distinct=1 
+        -> {"landed": {}, "open_tally": 0, "status": {"vm": "void"}}
+   price: a landing signed early; one honest vote is not in its past
+        orders=120 distinct=1 
+        -> {"landed": {"land": 1}, "open_tally": 1, "status": {"vm": "counts", "vu": "void"}}
+   price: the same key lands twice with different pasts
+        orders=720 distinct=1 NOT AS WRITTEN BEFOREHAND ({"landed": {}, "open_tally": 2, "status": {"vm": "counts", "vu": "counts"}})
+        -> {"landed": {}, "open_tally": 1, "status": {"vm": "counts", "vu": "contested"}}
+   price: a roster version taken as a cut on the whole room voids a concurrent honest vote
+        orders=6 distinct=1 
+        -> {"h0": "counts", "hv": "void", "v1": "counts"}
+   price: a claimant's later claim, concurrent with the decision
+        orders=120 distinct=1 
+        -> {"a": "counts", "a2": "void", "b": "counts", "c": "counts", "g": "counts"}
+   stale head: the handover names only the decision, so the agent's own earlier rows are void
+        orders=24 distinct=1 
+        -> {"fate": "empty", "status": {"cust": "counts", "frz": "void", "wd": "void"}}
+   [C1]
+   the proposer signs a landing; no objection held
+        orders=6 distinct=1 
+        -> {"window": "landed"}
+   cut early: the target's objection exists and the landing does not name it
+        orders=24 distinct=1 
+        -> {"objection": "void", "window": "landed"}
+   the objection is itself a cut on the window
+        orders=24 distinct=1 
+        -> {"objection": "contested", "window": "conflict"}
+3. what a later row still changes (every set of up to 6 rows and one more row)
+   the two pools of check.py: 50462 steps
+      base: held slot emptied or changed                                             679
+      base: open tally fell                                                          180
+      base: row stopped counting                                                     280
+      cut: ... after a counting cut on it, by a row that is not a cut on it          0
+      cut: ... after a counting cut on it, by another key that may cut it            0
+      cut: ... after a counting cut on it, by the key that cut it                    58
+      cut: ... on a slot already cut, by a row that is not a cut on it               0
+      cut: ... on a slot already cut, by another key that may cut it                 0
+      cut: ... on a slot already cut, by the key that cut it                         66
+      cut: a void row came back (to contested)                                       14
+      cut: held slot emptied or changed                                              627
+      cut: open tally fell                                                           180
+      cut: row stopped counting                                                      433
+      sets x rows: counts under `counts`, not under the cut                          19
+      sets x rows: counts under both                                                 1525
+      sets x rows: counts under the cut, not under `counts`                          0
+   the two cut pools: 4446 steps
+      base: held slot emptied or changed                                             167
+      base: open tally fell                                                          26
+      base: row stopped counting                                                     26
+      cut: ... after a counting cut on it, by a row that is not a cut on it          0
+      cut: ... after a counting cut on it, by another key that may cut it            14
+      cut: ... after a counting cut on it, by the key that cut it                    28
+      cut: ... on a slot already cut, by a first cut on another slot the row is on   8
+      cut: ... on a slot already cut, by a row that is not a cut on it               0
+      cut: ... on a slot already cut, by another key that may cut it                 14
+      cut: ... on a slot already cut, by the key that cut it                         67
+      cut: a landed tally was lost, by the key that cut it                           12
+      cut: a void row came back (to contested)                                       26
+      cut: held slot emptied or changed                                              167
+      cut: landed tallies that stayed                                                53
+      cut: open tally fell                                                           58
+      cut: row stopped counting                                                      176
+      sets x rows: counts under `counts`, not under the cut                          51
+      sets x rows: counts under both                                                 276
+      sets x rows: counts under the cut, not under `counts`                          0
+RESULT: ok

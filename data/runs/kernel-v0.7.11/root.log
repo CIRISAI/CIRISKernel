@@ -1,0 +1,99 @@
+  plant rotation_first_only    caught by: a bundle rotating two holders leaves both old keys: b1 rotates h2 to h2x and h3 to h3x (ea
+  plant rotation_all_or_none   caught by: one well-formed pair and one malformed: b1 rotates h2 to h2x and declares h3 to h1 (h1 is 
+  plant bound_any              caught by: the effective bound is the minimum across a key's revocations (CC 2.4.1.1 revoked_after): 
+  plant first_bound_read       caught by: the first bundle's count stands against a bound (CC 2.6.1.11, 'the first bundle's count st
+  plant first_majority         caught by: the first bundle is counted over every holder it lists: two of three do not make it
+  plant count_over_own         caught by: counted over the predecessor's holders, not its own: h1 and h4 of b1's four are no count o
+  plant iat_unread             caught by: an iat mismatch is Invalid on its own, and the bundle is counted on the rest: h2's stateme
+  plant revoked_counts         caught by: a revoked holder's statement does not count: h3 revoked, b1 by h1 and h3 is one of two (no
+  plant foreign_revocation     caught by: R2 a foreign bound voids nothing: h2's statement on b1 counts despite a revocation of h2 w
+  plant one_voice_concludes    caught by: R3 the floor: three seats, h2 and h3 self-revoked with no bound, b1 by h1 alone is one voi
+  plant one_voice_grants       caught by: R5 the floor in a grant's count: b0 seats three, h2 and h3 self-revoked, a grant by h1 alo
+  plant settle_adds            caught by: R6 a settle adds nothing: h2 and h3 self-revoked leave b0 a base of one (h1) of three seat
+  plant bound_unread           caught by: a statement a holder's bound voids does not count: h2 bound at b0, so its statement on b1 
+  plant version_unread         caught by: version is prev's plus one: a bundle on b0 at version 2 is Invalid
+  plant family_unread          caught by: family is prev's: a bundle on b0 under another family_key_id is Invalid
+  plant commitments_unread     caught by: recovery_commitments are keys exactly the holders: a bundle missing h3's is Invalid, genes
+  plant recovery_other_seat    caught by: a recovery that changes another seat concludes nothing (recovery_changes_other_seat)
+  plant spent_unread           caught by: a spent commitment concludes nothing: a second recovery under r:h3 on the first
+  plant fold_common            caught by: concurrent with an amend under the same charter: both tips fold; h3 is out (the recovery r
+  plant fold_union             caught by: concurrent with an amend under the same charter: both tips fold; h3 is out (the recovery r
+  plant charter_folds          caught by: concurrent with an amend that changes the charter: the tips do not fold, and the holders a
+  plant anchor_unread          caught by: under a thumbprint anchor, two first bundles that both match the holders give NEITHER (CIR
+  plant inforce_global         caught by: h1 alone is no majority of either join's holders
+  plant root_sf_unread         caught by: two recoveries of one seat, neither in the other's past (h3 forks its own recovery to h3b 
+  plant root_t_unread          caught by: the same where h3 did not sign b1: the same voices on both sides, a tie: s1 stands, and a 
+  plant grant_count_unread     caught by: R5 the floor in a grant's standing at a reader: the grant by h1 and h2 under b0 exists; b1
+  plant grant_charter_unread   caught by: a grant exists only where its bundle's charter carries its duty: a grant of `infra` under 
+  plant grant_scope_unread     caught by: the same after b2 drops the duty from its charter: the grant exists, and stops resolving
+  plant recovery_fork_both     caught by: two recoveries of one seat, neither in the other's past (h3 forks its own recovery to h3b 
+  plant joins_fork_both        caught by: a forked join: two joins of s1 and s2 under different charters are contested: neither stan
+  plant grant_head_unread      caught by: the head rule: signers who saw s2 but name only s1 conclude nothing (they must name both)
+  plant join_common_base       caught by: the common holders' base (h1 h2 h3) would take h1 and h2 (two of three); each predecessor'
+  plant recovery_t_unread      caught by: RS1: r:h3 later signs a second recovery at b0: by T between the two, h1 and h2 built only 
+  plant join_void_prev_blocks  caught by: a join concurrent with an ordinary amend on one tip (a on s1, adding h6): for a reader tha
+  plant grant_antichain_unread caught by: G2: a grant's named bundles are an antichain: h3 and h4 naming (b2, b0) conclude nothing
+  plant regime_reads_commitments caught by: concurrent with an amend under the same charter: both tips fold; h3 is out (the recovery r
+  plant reader_line_unread     caught by: a reader that acknowledged s1 and then b2: s1 is behind b2, so void for it (acknowledgemen
+  plant recovery_holders_slice caught by: 0.5.1: h3 recovers to a3, which sorts before h1; the bundle presents its holders sorted (a
+  plant recovery_seats_slice   caught by: 0.5.1: a recovery presenting b0's two seats in the other order (n2 n1) changes no seat: it
+  plant settler_holders_slice  caught by: 0.5.1: the bounded settler toward b1 stating b1's holders, seats and recovery commitments 
+  plant settler_seats_slice    caught by: 0.5.1: the bounded settler toward b1 stating b1's holders, seats and recovery commitments 
+  plant settler_recovery_slice caught by: 0.5.1: the bounded settler toward b1 stating b1's holders, seats and recovery commitments 
+  plant rotation_outlives_seat caught by: the mirror: b1 removes h3 (h1 h2), and a sibling recovery rotates h3 to h3b; read by both,
+  plant retired_unread         caught by: a join seating the key a recovery retired (review-53's A2: h3 re-seated beside h3b, signed
+  plant join_prev_unread       caught by: the wire: prev is the greatest version, least id among equals; naming s2 first is Invalid:
+  plant cosign_unread          caught by: voices are addable: h4 cosigns the same grant, and it resolves again (three of five); its 
+  plant double_signer_voices   caught by: rule 6 before the fold: s1 removes h3 (h1 h2), s2 keeps h3 and adds h5 (h2 h3); h2 signed 
+  plant ack_settles_over_all   caught by: RJ0: a removed holder's recovery at b0 (h1, removed at b2, recovers to h1x). Its prev b0 i
+  plant recovery_head_unread   caught by: a recovery takes the head rule: h3 signed b1 and b2, then its recovery key recovers it at 
+  plant double_signer_grant_voices caught by: the capture by acknowledging the bad side first, closed (rule 6, every count at the head):
+  plant double_signer_settles  caught by: and settling: h1 and h2 sign a rule-3 bundle at b0 naming s0 and b1; they have no say at b
+  plant double_signer_halt_suppressed caught by: a halt counts nobody: h1's halt at b0 still halts for that reader (losing a say never remo
+  plant double_signer_mark_carried caught by: and no mark is carried forward: the settler s (by h1, h4 and h5 of b1's five) keeps h3 (h1
+  plant concurrent_acks_chained caught by: concurrent own acknowledgements (a person's two devices, r76 q4): one acks b2, the other s
+  plant settler_states_counted_reduced caught by: (3) a settler by h3 that also seats a holder (h9) states something: counted over the full 
+  plant settler_double_signers_in_base caught by: 0.5.1: the bounded settler toward b1 stating b1's holders, seats and recovery commitments 
+  plant settler_double_sign_counted caught by: the lone-holder world: h3, the one holder with a say, settles toward b1 and toward s0: it 
+  plant settler_target_unchecked caught by: R6 a settle adds nothing: h2 and h3 self-revoked leave b0 a base of one (h1) of three seat
+  plant settler_base_from_names caught by: one base per head: h1 and h2 settle toward s0 naming only s0 (and so no double signing in 
+  plant concurrent_keep_bundle_only caught by: two devices, the attacker chain concurrent with the honest line: one device acks b2 then b
+  plant settler_closed_by_line caught by: the same settler for a stalled reader (one device at b4, the other at t1, concurrent: at b
+  plant settler_overturns_settled caught by: a late settler cannot overturn a reader settled past the contest: a reader at b4 (its line
+  plant join_signers_unread    caught by: a recovery on one branch, then a join WITHOUT the recovered holder's voice: am still carri
+  plant recovery_behind_sibling caught by: behind is the model's `behind` exactly (the Constitution's reading 3): h3 signed s1 on b0,
+  plant thumbs_pick_first      caught by: under a thumbprint anchor, two first bundles that both match the holders give NEITHER (CIR
+  plant detail_as_name         caught by: recovery_commitments are keys exactly the holders: a bundle missing h3's is Invalid, genes
+  plant retired_reseat_allowed caught by: a join seating the key a recovery retired (review-53's A2: h3 re-seated beside h3b, signed
+  plant spent_on_branch_unread caught by: a recovery commitment spent on any branch stays so: the join keeps for h3b the commitment 
+  plant added_signers_join_only caught by: each holder a later bundle adds signs it too (CC 2.6.1.11, How a bundle is counted): b1 ad
+  plant owner_any_row          caught by: K4: a junk recovery row by x9 (recovers h2 to h1) concludes nothing and merges no keys: K1
+  plant settler_signs_for_added caught by: 0.5.1: the bounded settler toward b1 stating b1's holders, seats and recovery commitments 
+  plant rotation_unsigned_leaves caught by: HOSTILE: a 'rotation' of h2 to x that h2 does not sign (h1, h3 and x) is a removal of h2 a
+  plant rotation_is_removal    caught by: a rotation beside an open sibling is no removal: the reader holding both is at r and s; h2
+  plant fold_by_key            caught by: a rotation beside an open sibling is no removal: the reader holding both is at r and s; h2
+  plant rotation_outlives_removal caught by: and a removal on the sibling's own line: s2 on s removes h2 (h1 and h3); r here signed by 
+  plant rotation_shape_unread  caught by: one well-formed pair and one malformed: b1 rotates h2 to h2x and declares h3 to h1 (h1 is 
+  plant grant_count_by_key     caught by: a rotation beside an open sibling is no removal: the reader holding both is at r and s; h2
+  plant double_rotation_say    caught by: two rotations of h2 on siblings (to h2x on r1, to h2y on r2; h1, h2 and h3 sign each) are 
+  plant double_signer_tips_unread caught by: two rotations of h2 on siblings (to h2x on r1, to h2y on r2; h1, h2 and h3 sign each) are 
+  plant double_signer_halt_by_key caught by: two rotations of h2 on siblings (to h2x on r1, to h2y on r2; h1, h2 and h3 sign each) are 
+  plant double_rotation_consent_dropped caught by: two rotations of h2 on siblings (to h2x on r1, to h2y on r2; h1, h2 and h3 sign each) are 
+  plant recovery_inforce_unread caught by: the grant names b0, and this node's bundle in force is b1 (h1..h4): h1 and h2 are two of f
+  plant recovery_scope_unread  caught by: the grant names another room
+  plant recovery_identity_unread caught by: the grant names a node key
+  plant recovery_signer_unread caught by: the widening is signed by another key than the grant names
+  plant recovery_stalled_unread caught by: live (no founder left): no recovery
+  plant recovery_more_unread   caught by: one founder seat and nothing else: a widening that also changes the protocol
+  plant waits_names_nothing    caught by: waits stalled, no trust root read: the widening waits on the grant it names, whatever the 
+  plant waits_on_grant         caught by: waits stalled, a root read: it waits on the grant, then on the reader's anchor b0, and con
+  plant waits_anchor_unread    caught by: waits stalled, a root read: it waits on the grant, then on the reader's anchor b0, and con
+  plant lacks_first_only       caught by: waits stalled, no trust root read: the widening waits on the grant it names, whatever the 
+  plant rebind_any_line        caught by: rebind a re-bind over a bundle off the reader's line does not count: got ('rebind', 'r1')
+  plant rebind_kept_over_keys  caught by: rebind a later bundle naming new keys for the seat supersedes it: the cited binding (Q18):
+  plant rebind_dropped_by_bundle caught by: rebind a re-bind counted at an older bundle stays in force under a later one that seats th
+  plant rebind_contested_least caught by: rebind concurrent re-binds are contested: before them, the cited binding stands (Q19): got
+  plant rebind_contested_cited caught by: rebind concurrent re-binds with an earlier re-bind before them: it stands, not the cited b
+  plant rebind_old_loop        caught by: rebind a partly contested chain (r1 before r3, r2 concurrent with both): the cited binding
+  plant purge_any_head         caught by: purge an older bundle on the line is not the bundle in force: got (True, None)
+RESULT: ok: 246 cases, 17 of stalled recovery, 5 of waiting (54 arrival orders), 98 of 98 planted breaks caught

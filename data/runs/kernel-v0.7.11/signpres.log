@@ -1,0 +1,9 @@
+  plant sign_of_life_signer          caught by 2
+  plant proposer_is_signer           caught by 5
+  plant withdraw_any_signer          caught by 4
+  plant withdraw_before_any_signer   caught by 10
+  plant gone_any_withdrawal          caught by 5
+  plant present_cosigners_only       caught by 1
+  plant added_signer_counts          caught by 1
+  plant batch_signers_as_presented   caught by 10
+RESULT: ok: 41 cases, 8 of 8 planted breaks caught

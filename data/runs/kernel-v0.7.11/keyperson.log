@@ -1,0 +1,91 @@
+  plant person_evict_unread  caught by 212 cases, first: the third key evicted by the roster's count, at a row naming the eviction: no person
+  plant person_first         caught by 8 cases, first: a key seated in two self rosters: two persons is none
+  plant person_any_kind      caught by 68 cases, first: a member seat of a community is no person
+  plant person_end_unread    caught by 21 cases, first: the key's own revocation in the row's past ends its person (the liveness half)
+  plant concurrent_eviction_unread caught by 6 cases, first: the evicted key at the eviction's own head, the eviction concurrent with the row: out (rule 4)
+  plant persons_unread       caught by 54 cases, first: a person's device key speaks for its person: met
+  plant base_by_key          caught by 5 cases, first: the electorate by person (KP4): D is seated only by its device d2, and D's own ballot counts for that member
+  plant revoked_voice_kept   caught by 1 cases, first: a device that revoked itself in the key lane speaks for no one
+  plant agent_speaks         caught by 2 cases, first: KP5: the room's agent key, also a key of m1's roster, never speaks for m1: AG, m2, m3 are two of five (were AG m1's voice, three of five, a majority of the room's protocol)
+  plant lift_author_device   caught by 1 cases, first: KP1: the lift's objections: the remover's device is the remover, so m1b, m2, m3 are two of the others, short
+  plant genesis_unread       caught by 59 cases, first: the first key of a self roster, at a row naming the roster
+  plant fold_lift_by_key     caught by 1 cases, first: KP-A: the fold's lift maps its objections first: m2's device m2b objects for m2; three of the five others, AG re-seated
+  plant fold_author_by_key   caught by 2 cases, first: KP-A: the fold's lift maps its objections first: m2's device m2b objects for m2; three of the five others, AG re-seated
+  plant remover_counted_over caught by 1 cases, first: KP-C: the count's receipt takes the remover out by person: p1b, a member, is p1; p2 and p3 are two of three, the removal stands
+  plant opener_withdrawal_voter caught by 1 cases, first: the opener revoked its key, a key of no person, and withdraws: still the opener's own, refused
+  plant apart_by_key         caught by 1 cases, first: the recall's holder apart by person: A's device a2 holds moderate, and A, B and C recall it; A is no voice, two of three others
+  plant person_keys_by_offer caught by 157 cases, first: a person with two live devices and one evicted: its genesis key and the two
+  plant nodes_by_offer       caught by 7 cases, first: an owner with two bound nodes, one whose binding the owner revoked
+  plant nodes_two_owners_kept caught by 8 cases, first: a node bound to two live owners is neither's
+  plant nodes_revocation_unread caught by 3 cases, first: a node key that revoked itself is no node of its owner
+  plant evicted_genesis_speaks caught by 109 cases, first: 0.5.1 a voice's evicted first room key is no voice of it: v1 and w1 do not admit z
+  plant rival_roster_kept    caught by 47 cases, first: G1 (the reader's line): a fresh reader holding both of k1's rosters, its line taking up neither, waits: a key of either is no person
+  plant seated_key_founds    caught by 2 cases, first: a later key founding its own self roster with its seating in the founding's past: it is the genesis record of nothing, the key still speaks for the identity
+  plant rebinding_unread     caught by 2 cases, first: a re-binding of n1 to o2 (its offer has o1's in its past): n1 is o2's
+  plant landed_eviction_unread caught by 149 cases, first: undone: the thief's day removed the owner's device
+  plant landed_add_unread    caught by 54 cases, first: a one-day addition stands
+  plant landing_recount_unread caught by 87 cases, first: undone: the owner's device objects: both are on the list
+  plant landing_tt_read      caught by 1 cases, first: the proposal holds g1's concurrent row good: the end reaches it: got None, expected 'g1'
+  plant end_reach_at_landing caught by 1 cases, first: a row of g1 beside the request, the landing has seen it: no party: got 'g1', expected None
+  plant answer_words_unread  caught by 4 cases, first: undone: the owner's device agreed to its own removal: no landing of its own counts after it
+  plant empty_head_concludes caught by 1 cases, first: a counted addition naming no head concludes nothing, whoever it would seat
+  plant landing_head_stale_unread caught by 25 cases, first: undone: the same, the objection not named: both stay
+  plant open_window_void_all caught by 44 cases, first: B is added again by its own row, then removed by a row that has seen it
+  plant gone_unstanding_unread caught by 8 cases, first: every other key raised, and a landing: the count refused it, the landing does not stand: got ['k1', 'k2'], expected ['g1', 'k1', 'k2']
+  plant voice_scope_self     caught by 10 cases, first: a voice of 2 room keys, a lone removal: got ['rk:a0', 'rk:a1'], expected ['rk:a1']
+  plant reseat_unread        caught by 5 cases, first: a counted eviction, a counted re-add: the row `post` read by author: got None, expected 'g1'
+  plant day_always_passed    caught by 4 cases, first: landed by count early, then the approval undone: the landing does not stand, g1 stays: got ['k1', 'k2'], expected ['g1', 'k1', 'k2']
+  plant self_founding_family caught by 1 cases, first: r99 drift: a family founding by p1 (scope self, group_kind family) after S1 is no self roster, so no rival: it concludes
+  plant rival_line_unread    caught by 32 cases, first: r100 X1, reader x
+  plant line_order_unread    caught by 6 cases, first: r100 P1, reader p4
+  plant claimed_cosigner_counted caught by 5 cases, first: r100 R2, reader p4
+  plant seat_voice_counted   caught by 3 cases, first: r100 V, reader q4
+  plant line_key_end_unread  caught by 1 cases, first: K1 on the line: the thief's row with p4's revoked key, the key view passed: p4's line takes up S1, z admitted
+  plant agent_by_seat_only   caught by 11 cases, first: 0.5.5 an agent's voice in the room is in no count: the first keys of a person's voice and an agent's do not admit z (one voice of the two persons)
+  plant person_key_lane_unread caught by 10 cases, first: M10.11b the agent key revoked, a row the end does not reach: none
+  plant end_in_past_only     caught by 26 cases, first: M10.4 device k2 evicted; its row after the eviction names an older voice head: a reader holding the eviction reads no party
+  plant two_lists_by_past    caught by 4 cases, first: two lists hold the device, its act names only the first: nobody's
+  plant other_list_end_read  caught by 1 cases, first: the second list removed it, the act has the removal in its past: the first person's
+  plant softened_revocation_grants caught by 26 cases, first: M10.4 device k2 evicted; its row after the eviction names an older voice head: a reader holding the eviction reads no party
+  plant trusted_through_ignored caught by 5 cases, first: M10.5 the eviction names the row in trusted_through: the row is the person's
+  plant counts_take_author_end caught by 4 cases, first: the key's revocation not in the row's past
+  plant registered_by_past   caught by 1 cases, first: K1 on the line with no key view: p4's registered self-unseat names p4n; the thief's concurrent row is cut
+  plant voice_founder_unread caught by 6 cases, first: 0.5.1 a voice's evicted first room key is no voice of it: v1 and w1 do not admit z
+  plant voice_key_reseats    caught by 2 cases, first: 0.5.2 a voice re-adds its evicted room key with the eviction in its past: nothing
+  plant agent_voice_adds     caught by 2 cases, first: 0.5.5 an agent's voice's founding key adds a second room key on its own signature: nothing
+  plant agent_voice_counted  caught by 7 cases, first: 0.5.5 an agent's voice in the room is in no count: the first keys of a person's voice and an agent's do not admit z (one voice of the two persons)
+  plant agent_founds_alone   caught by 2 cases, first: 0.5.5 a private room an agent's voice founds alone: refused
+  plant room_key_no_person   caught by 55 cases, first: a room key of a voice: the voice is its person
+  plant roster_seat_ended    caught by 4 cases, first: a key's own withdrawal of its only seating: the seat stands
+  plant founding_withdrawal_ends caught by 2 cases, first: D12c: the roster's first key withdrawing the founding row ends nothing: it keeps its place
+  plant room_key_stays       caught by 1 cases, first: a room key of a voice: its own withdrawal of the offer that seats it ends its seat
+  plant genesis_revoked_ends_person caught by 11 cases, first: KP6: p1 revoked itself: its device p1b still speaks for the person (CC 3.3.6.4: nothing is reserved to the genesis key), so p1b, p2 and p3 are three voices of four
+  plant empty_list_removal_stands caught by 3 cases, first: the one-key residual: a roster whose only live key is the genesis key cannot evict it
+  plant landed_addition_bars caught by 4 cases, first: the adder removed by count at the older head, the landing named, nobody objected
+  plant landed_removal_bars  caught by 18 cases, first: two devices taken off by a day each, adding one together at the older head and naming both landings: two of three, as if it named neither (a stated cost)
+  plant undone_head_voids    caught by 1 cases, first: undone: the same, naming the undone landing as the head: counted over the list as it reads now
+  plant undone_head_own_past caught by 8 cases, first: undone: the thief alone adds a device on its landing, before the objection
+  plant answer_identity_key_unread caught by 1 cases, first: an answer naming the list by its first key counts as one naming the list's row
+  plant duty_holders_read_now caught by 1 cases, first: the moderator answers, then lays its appointment down: its answer counts
+  plant built_by_past        caught by 12 cases, first: B is added again by its own row, then removed by a row that has seen it
+  plant list_beside_bars     caught by 2 cases, first: B is added again at the list's first head, then removed by a row that has seen it and doesn't name it
+  plant removal_on_landing_silences caught by 3 cases, first: ... the removed device objects: it is back
+  plant first_key_readded    caught by 18 cases, first: r96 E4 (D9): the roster's own counted re-admission does not restore the first key p1: an admission that names it as its head concludes nothing
+  plant fold_seated_base_self caught by 2 cases, first: D11 a second add of k2 at the founding head, beside the first: k3, added on top of the first, stays on the list
+  plant fold_answers_unread  caught by 2 cases, first: D11 a second add of k2 at the founding head, beside the first: k3, added on top of the first, stays on the list
+  plant as_itself_speaks     caught by 3 cases, first: SV: a seated key signing under its own reference: no voice of anyone
+  plant as_itself_own_party  caught by 3 cases, first: SV: a seated key signing under its own reference: no voice of anyone
+  plant own_row_unread       caught by 1 cases, first: SV: the same on one of the two rows: read in its role, no voice of the identity
+  plant iss_unread           caught by 10 cases, first: SV: a seated key signing as another seated key: not a key of that identity
+  plant answers_unread       caught by 93 cases, first: the one-key residual: a roster whose only live key is the genesis key cannot evict it
+  plant raised_unread        caught by 8 cases, first: a pair: the other key's raised refuses it at once: got 'open', expected 'refused'
+  plant stranger_assent      caught by 2 cases, first: a stranger's assent is not read: got 'landed', expected 'open'
+  plant other_proposal_assent caught by 15 cases, first: D9 the same, the answer that landed the removal not in its past: the removal is not read as landed there
+  plant double_count         caught by 1 cases, first: a key counts once: k2's statement on the revocation row and its assent are one voice (two of five, open): got 'landed', expected 'open'
+  plant seated_rebind_counts caught by 6 cases, first: B is added again by two others, then removed by a row that has seen it
+  plant late_raise_withdraws caught by 3 cases, first: a raise whose past already holds the met count is ignored: still landed: got 'open', expected 'landed'
+  plant late_assent_withdraws caught by 1 cases, first: an assent whose past already holds the cancel count is ignored: still refused: got 'open', expected 'refused'
+  plant receives_node_person_unread caught by 20 cases, first: a node that is a person's own device receives for that person's genesis key
+  plant receives_owner_person_unread caught by 17 cases, first: a node owned by a device key receives for the person
+  plant live_owner_revocation_unread caught by 3 cases, first: a revoked owner gives no reception through the owner
+RESULT: ok: 374 cases (42 of a key's person, 35 of a count over persons, 11 of a window's answers, 3 of ballots, 53 of the review r74, 6 of the review r78k, 3 of the opener's withdrawal, 98 of a person's keys, 11 of an owner's nodes, 36 of a node's reception, 30 of a self roster's answers), 10630 arrival orders, 90 of 90 planted breaks caught

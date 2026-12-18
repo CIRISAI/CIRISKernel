@@ -1,0 +1,9 @@
+status runnable       72
+status stated         11
+status wording-only   4
+implementer agent     1
+implementer edge      1
+implementer persist   81
+implementer tooling   4
+tsv lists the same 87 entries: True
+divergences: 87 entries; 72 runnable, 11 stated, 4 wording-only

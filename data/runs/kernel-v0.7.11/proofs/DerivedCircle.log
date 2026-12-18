@@ -1,0 +1,12 @@
+'DerivedCircle.door_within_inter' depends on axioms: [propext]
+'DerivedCircle.door_two_rooms' depends on axioms: [propext]
+'DerivedCircle.door_or_release' depends on axioms: [propext, Classical.choice, Quot.sound]
+'DerivedCircle.chain_or_release' does not depend on any axioms
+'DerivedCircle.self_stays_self' depends on axioms: [propext]
+'DerivedCircle.seen_reaches_cohort' depends on axioms: [propext, Quot.sound]
+'DerivedCircle.seen_derived_every_source' depends on axioms: [propext, Quot.sound]
+'DerivedCircle.no_check_on_self' depends on axioms: [propext]
+'DerivedCircle.no_check_on_derived_self' depends on axioms: [propext]
+'DerivedCircle.release_lifts' depends on axioms: [propext, Quot.sound]
+'DerivedCircle.union_plant' depends on axioms: [propext, Quot.sound]
+'DerivedCircle.union_breaks_chain' depends on axioms: [propext, Quot.sound]

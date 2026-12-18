@@ -1,0 +1,12 @@
+  plant binding_key_end_by_now             caught (N7.1 p1b binds at 35, then revokes itsel)
+  plant binding_end_past_only              caught (N4.11 the removal names the binding as t)
+  plant act_link_in_past_only              caught (N1.3 the second device claims, the bindi)
+  plant act_end_unreached_unread           caught (N4.1 p1b revokes, its removal beside it )
+  plant binding_link_in_past_only          caught (N1.3 the second device claims, the bindi)
+  plant owner_revoked_link_in_past_only    caught (N4.1 p1b revokes, its removal beside it )
+  plant binding_withdraw_ungated_in_rule   caught (N3.4b the withdrawal of another person's)
+  plant links_unread                       caught (N3.6 bound by p1 naming S1 only, withdra)
+  plant act_link_unwired                   caught (N3.6 bound by p1 naming S1 only, withdra)
+  plant owner_voice_first_key_only         caught (N5.4 the first key binds, then is remove)
+  plant person_live_first_key_only         caught (N6.2 at 7, revoked_after None: p1 revoke)
+RESULT: 0 problems: 80 cases, 11 of 11 planted breaks caught

@@ -1,0 +1,20 @@
+  plant room_key_unread   caught by 14 cases, first: private: the room's count removes q, and an admission of the same room key with the removal in its past concludes nothing
+  plant public_final      caught by 7 cases, first: public: the same re-admission of the same key stands as it runs
+  plant lone_final        caught by 2 cases, first: private: a moderator removes the agent's key alone and the members lift it: the re-seating restores the same key and is no new seating
+  plant resign_not_final  caught by 8 cases, first: private: q resigns (it withdraws the offer that seats it); an admission of the same key after it concludes nothing
+  plant reaccept_reseats  caught by 1 cases, first: private: q accepts its admission by its own row and withdraws that acceptance; accepting the same offer again concludes nothing
+  plant own_end_unread    caught by 6 cases, first: private: q resigns beside a re-admission of the same key (neither names the other): both conclude, and q's signature on the re-admission is concurrent with its own end, so the re-admission lacks its consent and seats nobody
+  plant own_end_any_seat  caught by 1 cases, first: private: the end is of one seat: q's resignation of its member seat leaves its own concurrent consent to a seat in another roster scope (an agent's seat) a voice, and that seat stands
+  plant stay_one_row      caught by 2 cases, first: public: the same offer accepted again concludes and seats nothing: q's withdrawal of its acceptance ends its stay in that scope, and the offer is in that end's past (derived from CC 3.1.3.2 on #224: an end is of the stay, not of a row)
+  plant class_by_name     caught by 2 cases, first: F3: a founder of scope `duty` admitted as a member too: both are one presence (the founding duty seat holds `member`); its withdrawal of the founding row ends both
+  plant decline_ends_stay caught by 3 cases, first: F5: a listed founding member who did not sign withdraws the founding row: no end of a stay; a counted admission seats it
+  plant earlier_consent_kept caught by 2 cases, first: F4: q's standing acceptance before its resignation is a consent its own end ends: a re-admission concurrent with the resignation that names it seats nobody (private)
+  plant end_scope_bound   caught by 2 cases, first: F1: the room's count removes q's member seat; an admission of q as an agent concludes nothing (a room key is one presence in one room)
+  plant ended_unread      caught by 1 cases, first: private: a counted unseat of a seat the key never held ends nothing, and is no end the admission reads
+  plant own_roster_row    caught by 2 cases, first: RK2: a member's own row (`self`) admitting a fresh key concludes nothing: a roster seat over a community is placed by a counted row, the founding record or the key's own end
+  plant own_void_any_key  caught by 25 cases, first: private: q resigns (it withdraws the offer that seats it); an admission of the same key after it concludes nothing
+  plant resigned_any_key  caught by 25 cases, first: private: q resigns (it withdraws the offer that seats it); an admission of the same key after it concludes nothing
+  plant second_row_refused caught by 17 cases, first: private: an admission of the same key concurrent with the removal is void by the cut, not refused
+  plant batch_by_key      caught by 1 cases, first: R-a: a counted admission naming two keys, one of whose stays has ended, concludes nothing for either (private)
+  plant consent_any_row   caught by 2 cases, first: N1: m4 withdraws its standing acceptance that no offer used; an outsider's offer naming it, which concludes nothing, does not make that a resignation: m4 keeps its seats (private)
+RESULT: ok: 60 cases, 0 OPEN, 7061 arrival orders, 19 of 19 planted breaks caught

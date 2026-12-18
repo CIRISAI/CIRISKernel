@@ -1,0 +1,55 @@
+'Kernel.seat_needs_offer' does not depend on any axioms
+'Kernel.seat_needs_acceptance' does not depend on any axioms
+'Kernel.no_offer_no_seat' does not depend on any axioms
+'Kernel.no_acceptance_no_seat' does not depend on any axioms
+'Kernel.one_row_only_to_self' does not depend on any axioms
+'Kernel.two_rows_unless_self' does not depend on any axioms
+'Kernel.offer_withdrawal_ends' does not depend on any axioms
+'Kernel.acceptance_withdrawal_ends' does not depend on any axioms
+'Kernel.seat_mono' does not depend on any axioms
+'Kernel.confSelf_mono' does not depend on any axioms
+'Kernel.confSingle_mono' does not depend on any axioms
+'Kernel.confGroup_mono' does not depend on any axioms
+'Kernel.conf_or_mono' does not depend on any axioms
+'Kernel.stands_mono' does not depend on any axioms
+'Kernel.stands_deeper' does not depend on any axioms
+'Kernel.stands_function' depends on axioms: [propext, Quot.sound]
+'Kernel.stands_perm' depends on axioms: [propext, Quot.sound]
+'Kernel.pair_survives' depends on axioms: [propext, Quot.sound]
+'Kernel.third_key_cannot_end' depends on axioms: [propext, Quot.sound]
+'Kernel.only_withdrawals_and_cuts_end' depends on axioms: [propext, Quot.sound]
+'Kernel.no_answer_if_withdrawal_needs_standing' does not depend on any axioms
+'Kernel.edge_is_one_row_seat' does not depend on any axioms
+'Kernel.means_is_seat_walk' depends on axioms: [propext, Quot.sound]
+'Kernel.reach_needs_own_row' does not depend on any axioms
+'Kernel.sure_iff' does not depend on any axioms
+'Kernel.sure_sub_poss' does not depend on any axioms
+'Kernel.status_least' does not depend on any axioms
+'Kernel.stable_between' does not depend on any axioms
+'Kernel.unique_when_uncontested' does not depend on any axioms
+'Kernel.stratified_uncontested' does not depend on any axioms
+'Kernel.iter_sub_sure' does not depend on any axioms
+'Kernel.iter_stops' does not depend on any axioms
+'Kernel.mutual_contested' does not depend on any axioms
+'Kernel.overruled_void' does not depend on any axioms
+'Kernel.winner_counts' does not depend on any axioms
+'Kernel.sure_swap' depends on axioms: [propext, Quot.sound]
+'Kernel.poss_swap' depends on axioms: [propext, Quot.sound]
+'Kernel.cutT_anti' does not depend on any axioms
+'Kernel.cut_status_function' depends on axioms: [propext, Quot.sound]
+'Kernel.two_cuts_contested' does not depend on any axioms
+'Kernel.named_and_overruled_void' does not depend on any axioms
+'Kernel.cutCounts_swap' depends on axioms: [propext, Quot.sound]
+'Kernel.indistinguishable_cuts_count_alike' depends on axioms: [propext, Quot.sound]
+'Kernel.indistinguishable_cuts_possible_alike' depends on axioms: [propext, Quot.sound]
+'Kernel.outsider_same_operator' depends on axioms: [propext, Quot.sound]
+'Kernel.outsider_changes_no_cut' depends on axioms: [propext, Quot.sound]
+'Kernel.outsider_changes_no_other_row' depends on axioms: [propext, Quot.sound]
+'Kernel.outsider_row_never_counts' depends on axioms: [propext, Quot.sound]
+'Kernel.counts_then_not_voided' does not depend on any axioms
+'Kernel.not_voided_then_counts' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Kernel.counts_refuses_after_removal' does not depend on any axioms
+'Kernel.cut_spares_after_removal' does not depend on any axioms
+'Kernel.contested_removal_does_not_void' does not depend on any axioms
+'Kernel.entSeat_anti' does not depend on any axioms
+'Kernel.seated_function' depends on axioms: [propext, Quot.sound]

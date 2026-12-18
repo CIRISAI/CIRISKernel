@@ -1,0 +1,13 @@
+'Kernel.Repurge.closedBy_comp' does not depend on any axioms
+'Kernel.Repurge.purge_closedBy' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Kernel.Repurge.any_schedule' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Kernel.Repurge.schedule_answers' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Kernel.Repurge.second_closedBy' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Kernel.Repurge.two_purges_closedBy' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Kernel.Repurge.two_purges_run' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Kernel.Repurge.two_purges_read' depends on axioms: [propext, Quot.sound]
+'Kernel.Repurge.two_purges_commute' depends on axioms: [propext, Quot.sound]
+'Kernel.Repurge.prunedView_is_purgeView' depends on axioms: [propext, Quot.sound]
+'Kernel.Repurge.shared_drop_misreads' does not depend on any axioms
+'Kernel.Repurge.shared_not_blind' does not depend on any axioms
+'Kernel.Repurge.pruned_view_closed_again' depends on axioms: [propext, Classical.choice, Quot.sound]
