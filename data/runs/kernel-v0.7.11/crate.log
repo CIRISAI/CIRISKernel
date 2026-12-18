@@ -1,0 +1,7 @@
+   Compiling ciris-kernel v0.7.11 (<repo>/crates/ciris-kernel)
+    Finished `release` profile [optimized] target(s) in 5.42s
+   Compiling ciris-kernel v0.7.11 (<repo>/crates/ciris-kernel)
+    Finished `release` profile [optimized] target(s) in 4.99s
+   Compiling ciris-kernel v0.7.11 (<repo>/crates/ciris-kernel)
+    Finished `release` profile [optimized] target(s) in 5.03s
+ciris-kernel built: host, thumbv7em-none-eabihf, wasm32-unknown-unknown; dependencies: 0

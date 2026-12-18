@@ -1,0 +1,76 @@
+  ok   a room key live in its voice at the head named                         admitted  view=['rk:a0', 'rk:a1', 'rk:a2']
+  ok   the voice's second key, added by the voice's count, at the head that a admitted  view=['rk:a0', 'rk:a1']
+  ok   the third key at the head that adds it                                 admitted  view=['rk:a0', 'rk:a1', 'rk:a2']
+  ok   the third key at a head before it was added: not a live key there      concludes_nothing  view=['rk:a0', 'rk:a1']
+  ok   the third key at the head of its eviction: not a live key there        concludes_nothing  view=['rk:a0', 'rk:a1']
+  ok   a key of the voice still live after another key's eviction             admitted  view=['rk:a0', 'rk:a1']
+  ok   a room key of this room that no voice seats                            concludes_nothing  view=['rk:a0', 'rk:a1', 'rk:a2']
+  ok   a key of another voice, presented as this voice's                      concludes_nothing  view=['rk:a0', 'rk:a1', 'rk:a2']
+  ok   a voice head that is another voice's roster head                       concludes_nothing  view=[]
+  ok   the one key of a voice of one key                                      admitted  view=['rk:b0']
+  ok   no head of the voice's roster named                                    refused room_row_voice_head_malformed view=[]
+  ok   two heads named under `voice` (exactly one row)                        refused room_row_voice_head_malformed view=[]
+  ok   a room key whose record names another room                             refused room_key_other_room view=['rk:a0', 'rk:a1', 'rk:a2']
+  ok   a row of the private room signed under an identity key                 refused room_row_signer_not_room_key view=['rk:a0', 'rk:a1', 'rk:a2']
+  ok   a row of the private room signed under a node key                      refused room_row_signer_not_room_key view=['rk:a0', 'rk:a1', 'rk:a2']
+  ok   a public room: a row under an identity key, the check not engaged      admitted  view=[]
+  ok   a node's row under a live owner-binding, the owner live in its voice a admitted 
+  ok   the binding withdrawn concurrently, the row before the withdrawal's he admitted 
+  ok   the binding withdrawn concurrently, the row at the withdrawal's head:  concludes_nothing 
+  ok   the binding withdrawn before the row (the withdrawal in its past)      concludes_nothing 
+  ok   two live owner-bindings of the node key in the row's past              concludes_nothing 
+  ok   the owning key evicted from its voice, the eviction in the row's past  concludes_nothing 
+  ok   the owning voice removed from the room, the removal in the row's past  concludes_nothing 
+  ok   the owning voice's removal names an old head while a newer counted cha admitted 
+  ok   a node owned by another node's room key, that key even seated in a voi concludes_nothing 
+  ok   the owning key's eviction concurrent with the row, the row at its head concludes_nothing 
+  ok   the owning voice's removal concurrent with the row, the row at its hea concludes_nothing 
+  ok   the head named is another voice's, not the owner's                     concludes_nothing 
+  ok   RV1: a binding the owner never signed (the node's own offer of the own concludes_nothing 
+  ok   RV4: a binding naming two owners, one of whom did not sign: none (each concludes_nothing 
+  ok   RV4: the same, the row naming the other owner's voice head             concludes_nothing 
+  ok   RV2: the owner revokes the owner seat (an unseat of it), the revocatio concludes_nothing 
+  ok   RV2: the owner's revocation concurrent with the row, the row at its he concludes_nothing 
+  ok   RV3: the node key revoked itself, in the row's past                    concludes_nothing 
+  ok   RV3: the owning key revoked itself, in the row's past                  concludes_nothing 
+  ok   RV3: the node key's record names another room                          refused room_key_other_room
+  ok   RV3: the node key has no record                                        refused room_row_signer_not_room_key
+  ok   RV3: iss names a voice, not the node key (a voice's row, and the node  concludes_nothing 
+  ok   no owner-binding named                                                 refused room_row_owner_binding_malformed
+  ok   two owner-bindings named                                               refused room_row_owner_binding_malformed
+  ok   no voice head named                                                    refused room_row_voice_head_malformed
+  ok   RV-A B1: an unsigned duplicate binding beside the signed one, the sign concludes_nothing 
+  ok   RV-A B1': the same with the withdrawal in the row's past               concludes_nothing 
+  ok   RV-A B1'': the unsigned duplicate beside the signed one, both in the r concludes_nothing 
+  ok   T1: a signed duplicate, the first binding withdrawn concurrently, the  admitted 
+  ok   RV-A: the owner seat held by the owner's own acceptance of the node's  admitted 
+  ok   RV-A B4: the owner's acceptance withdrawn concurrently, the row at the concludes_nothing 
+  ok   RV-A B4': the owner's acceptance withdrawn in the row's past           concludes_nothing 
+  ok   RV-A B4'': the acceptance withdrawn concurrently, the row before its h admitted 
+  ok   an end before the binding ends nothing of it: the owner withdrew, then admitted 
+  ok   T1 R2: the owner re-binds (ob2) after withdrawing ob, then withdraws a admitted 
+  ok   T1 R2': the same without the tidy-up                                   admitted 
+  ok   T1 R2'': the withdrawn old binding itself is ended                     concludes_nothing 
+  ok   T1 R3: bound by acceptance, re-bound by a signed ob2x, then the old ac admitted 
+  ok   T1 R6: a re-binding concurrent with the old binding's withdrawal, the  admitted 
+  ok   T1: a stay-level end, the owner's unseat of the owner seat after the r concludes_nothing 
+  ok   T1: the stay-level end concurrent with the row, the row at its head: o concludes_nothing 
+  ok   T1: the same, the row before its head: it counts at its own head       admitted 
+  ok   Seats.owner: the node re-bound from rk:a0 to rk:b0 (ob2b has ob in its admitted 
+  ok   Seats.owner: and a row under the re-bound ob concludes nothing         concludes_nothing 
+  ok   RV-B B2: a voice's room key (its record says person) binds an owner as concludes_nothing 
+  plant node_rule4_unread            caught by 6 cases, first: the binding withdrawn concurrently, the row at the withdrawal's head: out of force from that head on
+  plant node_binding_end_unread      caught by 4 cases, first: the binding withdrawn concurrently, the row at the withdrawal's head: out of force from that head on
+  plant node_two_owners_kept         caught by 1 cases, first: two live owner-bindings of the node key in the row's past
+  plant node_owner_kind_unread       caught by 1 cases, first: a node owned by another node's room key, that key even seated in a voice (no chains)
+  plant node_owner_eviction_unread   caught by 1 cases, first: the owning key's eviction concurrent with the row, the row at its head: out of force from that head on
+  plant node_voice_removal_unread    caught by 1 cases, first: the owning voice's removal concurrent with the row, the row at its head: out of force from that head on
+  plant node_owner_seat_unread       caught by 2 cases, first: RV-A B1: an unsigned duplicate binding beside the signed one, the signed one withdrawn concurrently, the row at the withdrawal's head under the duplicate: the duplicate seats no owner
+  plant node_owner_revocation_unread caught by 2 cases, first: RV2: the owner's revocation concurrent with the row, the row at its head: out of force from that head on
+  plant node_key_end_unread          caught by 2 cases, first: RV3: the node key revoked itself, in the row's past
+  plant node_record_unread           caught by 4 cases, first: RV3: the node key's record names another room
+  plant node_binding_signature_unread caught by 2 cases, first: RV-A B1: an unsigned duplicate binding beside the signed one, the signed one withdrawn concurrently, the row at the withdrawal's head under the duplicate: the duplicate seats no owner
+  plant node_arm_disagrees_with_seats caught by 4 cases, first: T1: a signed duplicate, the first binding withdrawn concurrently, the row at its head under the duplicate: the withdrawal ends the first binding only, and the owner holds its seat through the duplicate (as Seats reads it)
+  plant node_owner_reading_own       caught by 1 cases, first: Seats.owner: the node re-bound from rk:a0 to rk:b0 (ob2b has ob in its past): a row under ob2b, vB's head, admits
+  plant node_signer_kind_unread      caught by 1 cases, first: RV-B B2: a voice's room key (its record says person) binds an owner as a node would: no node's row
+RESULT: ok: 61 cases (16 of a voice, 45 of a node), 14 of 14 planted breaks caught

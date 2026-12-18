@@ -1,0 +1,8 @@
+tree: 7835a61623ef88effffb4c62f2d43554dc0e1eae (commit 3bbec9cbe61dae915b4b15313df54a76ff55c820; 0 paths differ from it)
+python: Python 3.12.3
+lean: Lean (version 4.14.0, x86_64-unknown-linux-gnu, commit 410fab728470, Release)
+rustc: rustc 1.95.0 (59807616e 2026-04-14)
+cargo: cargo 1.95.0 (f2d3ce0bd 2026-03-21)
+java: openjdk version "21.0.13.1" 2026-11-17
+system: Linux 7.0.0-44-generic x86_64, 32 processors, 31 GB memory
+run: CHECK_SKIP_CRATE= CHECK_SKIP_PLANTS=1

@@ -1,0 +1,13 @@
+  plant ballot_withdrawal_unread   caught by 5 rows, first: a member votes for and against and withdraws the vote against, beside a second vote for: the landing names the four
+  plant withdrawal_not_recounted   caught by 1 rows, first: a member withdraws its vote for concurrent with the landing that counted it
+  plant author_concludes           caught by 1 rows, first: the act's author lands 'stands' at the close over one objection
+  plant stated_shrinks             caught by 1 rows, first: a stated count of five, fewer than the thirteen members seated: five approve, no landing
+  plant stated_truncates           caught by 2 rows, first: a stated count of 4294967296, nine of thirteen members approve: no landing
+  plant withdrawal_id_only         caught by 1 rows, first: a member's vote for is cosigned by another member, who withdraws it: the landing names the three
+  plant any_word_withdrawn         caught by 1 rows, first: a member withdraws its objection, beside a second objection, and a member lands the lift naming the three
+  plant no_landing_withdrawal_unread caught by 1 rows, first: a ballot count met at once (ballot@once): two vote for and one of them withdraws its vote, no landing
+  plant stated_voices_others       caught by 1 rows, first: seven approve and a member lands at the close: the floor, a third of twenty
+  plant withdrawal_revives         caught by 1 rows, first: a member withdraws its vote for and then withdraws that withdrawal, the landing naming all
+  plant ballot_word_act            caught by 9 rows, first: two members answer in the word `act`, which is no ballot, and a member lands the fallback naming both
+  OPEN CIRISConstitution#221: the door model: formal/causal_kernel/door.py and door_text.tsv are the Constitution's, not this repository's
+RESULT: ok: 29 rows of the adversary table name CIRISConstitution#221 (29 with a property, 0 OPEN), 4142 arrival orders, 11 of 11 planted breaks caught; 1 OPEN questions

@@ -1,0 +1,48 @@
+'Kernel.Harden.pairwise_inj' depends on axioms: [propext]
+'Kernel.Harden.lone' does not depend on any axioms
+'Kernel.Harden.F1.standsE_function' depends on axioms: [propext, Quot.sound]
+'Kernel.Harden.F1.standsE_perm' depends on axioms: [propext, Quot.sound]
+'Kernel.Harden.F1.countedE_anti' does not depend on any axioms
+'Kernel.Harden.F1.seen_counted' does not depend on any axioms
+'Kernel.Harden.F1.all_seen_is_recount' depends on axioms: [propext, Quot.sound]
+'Kernel.Harden.F1.no_endings_is_recount' depends on axioms: [propext, Quot.sound]
+'Kernel.Harden.F1.ended_after_never_counted' depends on axioms: [propext, Quot.sound]
+'Kernel.Harden.F1.ended_keys_change_nothing' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Kernel.Harden.F1.ended_key_cannot_unseat' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Kernel.Harden.F1Rows.without_rule_removed_key_unseats' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Kernel.Harden.F1Rows.with_rule_lapse_stands' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Kernel.Harden.F1Rows.seen_confirm_still_counted' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Kernel.Harden.F2.outcomeIs_function' depends on axioms: [propext, Quot.sound]
+'Kernel.Harden.F2.outcomeIs_unique' does not depend on any axioms
+'Kernel.Harden.F2.outcomeAll_outcomeIs' does not depend on any axioms
+'Kernel.Harden.F2.veto_before' does not depend on any axioms
+'Kernel.Harden.F2.outcome_same' does not depend on any axioms
+'Kernel.Harden.F2.nonstanding_moves_nothing' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Kernel.Harden.F2.standsE_off' depends on axioms: [propext, Quot.sound]
+'Kernel.Harden.F2.rival_cannot_move' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Kernel.Harden.F2Rows.L3_honest' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Kernel.Harden.F2Rows.L3_does_not_stand' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Kernel.Harden.F2Rows.before_rival_confirmed' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Kernel.Harden.F2Rows.without_rule_vetoed' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Kernel.Harden.F2Rows.with_rule_confirmed' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Kernel.Harden.F3.two_rows_both_heads' does not depend on any axioms
+'Kernel.Harden.F3.one_head_one_count' does not depend on any axioms
+'Kernel.Harden.F3.no_replay' does not depend on any axioms
+'Kernel.Harden.F3.lone_voice_not_counted' depends on axioms: [propext, Quot.sound]
+'Kernel.Harden.F3.replay_not_counted' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Kernel.Harden.Room.without_rule_replay_counts' depends on axioms: [propext, Quot.sound]
+'Kernel.Harden.Room.with_rule_replay_not_counted' depends on axioms: [propext, Quot.sound]
+'Kernel.Harden.Room.with_rule_fresh_counts' depends on axioms: [propext, Quot.sound]
+'Kernel.Harden.F4.unshared_iff' does not depend on any axioms
+'Kernel.Harden.F4.before_proposer_ends' does not depend on any axioms
+'Kernel.Harden.F4.holder_withdrawal_ends' does not depend on any axioms
+'Kernel.Harden.F4.acceptance_withdrawal_ends' does not depend on any axioms
+'Kernel.Harden.F4.cut_ends' does not depend on any axioms
+'Kernel.Harden.F4.shared_iff' does not depend on any axioms
+'Kernel.Harden.F4.proposer_cannot_end' depends on axioms: [propext, Quot.sound]
+'Kernel.Harden.F4.standsG_function' depends on axioms: [propext, Quot.sound]
+'Kernel.Harden.Room.without_rule_proposer_removes' depends on axioms: [propext]
+'Kernel.Harden.Room.with_rule_proposer_ends_nothing' depends on axioms: [propext]
+'Kernel.Harden.Room.with_rule_holder_still_ends' depends on axioms: [propext]
+'Kernel.Harden.Leave.first_pair_ended' does not depend on any axioms
+'Kernel.Harden.Leave.second_pair_live' depends on axioms: [propext]

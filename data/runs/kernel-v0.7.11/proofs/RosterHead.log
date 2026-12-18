@@ -1,0 +1,22 @@
+'Kernel.RosterHead.mem_iff' does not depend on any axioms
+'Kernel.RosterHead.mem_congr' does not depend on any axioms
+'Kernel.RosterHead.membersAt_function' does not depend on any axioms
+'Kernel.RosterHead.counted_over_named_head' does not depend on any axioms
+'Kernel.RosterHead.rows_outside_change_nothing' does not depend on any axioms
+'Kernel.RosterHead.standing_final' does not depend on any axioms
+'Kernel.RosterHead.no_self_admission' does not depend on any axioms
+'Kernel.RosterHead.outsiders_admit_nothing' does not depend on any axioms
+'Kernel.RosterHead.not_stated_not_member' does not depend on any axioms
+'Kernel.RosterHead.not_member_at_head' does not depend on any axioms
+'Kernel.RosterHead.removed_voice_does_not_count' does not depend on any axioms
+'Kernel.RosterHead.readmission_needed' does not depend on any axioms
+'Kernel.RosterHead.old_head_still_counts' does not depend on any axioms
+'Kernel.RosterHead.one_signature_never_removes' depends on axioms: [propext]
+'Kernel.RosterHead.one_key_alone_stands_nothing' depends on axioms: [propext]
+'Kernel.RosterHead.voters_is_common' depends on axioms: [propext, Quot.sound]
+'Kernel.RosterHead.leaving_binds_by_past' does not depend on any axioms
+'Kernel.RosterHead.left_head' does not depend on any axioms
+'Kernel.RosterHead.Retro.retro_agrees' depends on axioms: [propext]
+'Kernel.RosterHead.Retro.Model.retro_reaches_back' depends on axioms: [propext]
+'Kernel.RosterHead.Rejected.Model.later_withdrawal_changes_members' depends on axioms: [propext, Quot.sound]
+'Kernel.RosterHead.Rejected.Model.head_withdrawal_ends_version' depends on axioms: [propext, Quot.sound]

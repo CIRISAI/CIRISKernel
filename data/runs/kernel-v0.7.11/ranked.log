@@ -1,0 +1,4 @@
+  plant zero_strike_off          caught by 3 cases, first: of ten options, first choices 4, 3 and 3 among three: the seven others go together, then the two at 3 tie for weakest, and the count seats nobody
+  plant runoff_tie_continues     caught by 3 cases, first: of ten options, first choices 4, 3 and 3 among three: the seven others go together, then the two at 3 tie for weakest, and the count seats nobody
+  plant runoff_from_eliminations caught by 5 cases, first: first choices 5, 3 and 2: the seven go together, then the 2, whose ballots pass to A, who wins
+RESULT: ok: 8 cases, 3 of 3 planted breaks caught

@@ -1,0 +1,205 @@
+PROPERTIES: 5670 worlds of one key, read at instants (3, 9, 11, 13, 16, 21), 8 arrival orders a world (2 workers, 2 GiB each)
+  P1 every answer is the same in every arrival order [kept, concluded, derived at six instants]
+      holds over 5670 worlds; plant arrival_clock caught
+      plant witness: (5, None, True, None, 2, None, 'revoke9'): order ['pX', 'pA', 'r2', 'a1', 'v'] at now 3
+  P2 a key whose holder signs nothing more ends at most the ceiling after the last record it signed [the door, read from the record alone]
+      holds over 5670 worlds; plant no_ceiling caught
+      plant witness: (12, None, False, None, 2, None, None): A live at 11, past every valid_from + ceiling
+  P3a compacting the lapsed rows changes no answer at that instant or later (a record not yet begun is kept) [retained = rows of keys not ended and their past]
+      holds over 5670 worlds; plant seed_live_only caught
+      plant witness: (5, (11, 20), False, None, 2, None, None): compacted at 9, differs at 9
+  P3b compacting keeps a dead key's row that a live row names [the closure over what rows name]
+      holds over 5670 worlds; plant drop_dead_signers caught
+      plant witness: (5, None, False, None, 2, None, None): compacted at 9, differs at 9
+  P3c compacting to stubs moves no answer: a row a count reads keeps its stub for good (names, read fields, conclusion), and only its bytes may drop [score by the end rule (counts); retained = stubs, bytes_retained = bytes]
+      holds over 5670 worlds; plant score_reads_lapsed caught
+      plant witness: (5, None, False, None, 2, None, 'revoke9'): compacted at 9, differs at 9
+  P4 a row's conclusion never reads now: signed while live, concluded for good [the concluded layer]
+      holds over 5670 worlds; plant conclude_reads_now caught
+      plant witness: (5, None, False, None, 2, None, None): concluded set differs at now 9
+  P5a two concurrent rotations of one key name no successor (both or neither) [the frontier of rotations]
+      holds over 5670 worlds; plant rank_successor caught
+      plant witness: (10, None, False, 'B@4+C@6', 2, None, None): two concurrent rotations, successor B
+  P5b a rotation without the old key's signature is not kept [the door]
+      holds over 5670 worlds; plant rotation_one_sig caught
+      plant witness: (5, None, False, 'B-unsigned', 2, None, None): a rotation without the old key's signature concluded: qB
+  P6 with the same rows, a key ended at an instant is live at no later instant; the end is the greatest stated end [ended over every record]
+      holds over 5670 worlds; plant end_from_newest caught
+      plant witness: (5, (4, 9), True, None, 2, None, None): A ended at 9 and live at or after it
+  P7 a key's life is moved only by rows the key signed (no other voice revives it) [live over the key's own rows]
+      holds over 5670 worlds; plant witness_revives caught
+      plant witness: (5, (11, 20, 'w'), False, None, 2, None, None): A's life at 9 moved by another voice's row
+IN TIME: a renewal of a record that has ended (P: 0..10; R states 8..18)
+  T1 self-contained: the renewal is a further record of the key naming its own earlier one, bounded alone
+      a function of the rows and now
+      function pair: -
+      a back-dated renewal counted: back-dated, signed 14, held 16, now 17, witness none, next False
+      a renewal signed in time refused: never
+  T2 live when first held: the renewal counts only if this node held it before the record's end
+      NOT a function of the rows and now
+      function pair: signed 6 held 7 -> True | signed 6 held 12 -> False (now 17, witness none)
+      a back-dated renewal counted: never
+      a renewal signed in time refused: signed in time 6, held 12, now 17, witness none, next False
+  T3 witnessed: the renewal counts only if a row by another voice names it
+      a function of the rows and now
+      function pair: -
+      a back-dated renewal counted: back-dated, signed 14, held 16, now 17, witness peer, next False
+      a renewal signed in time refused: signed in time 6, held 7, now 11, witness none, next False
+  T3' witnessed by a voice the reader trusts
+      a function of the rows and now
+      function pair: -
+      a back-dated renewal counted: back-dated, signed 14, held 16, now 17, witness peer, next False
+      a renewal signed in time refused: signed in time 6, held 7, now 11, witness none, next False
+  T4 named by the key's own next row
+      a function of the rows and now
+      function pair: -
+      a back-dated renewal counted: back-dated, signed 14, held 16, now 17, witness none, next True
+      a renewal signed in time refused: signed in time 6, held 7, now 11, witness none, next False
+  T5 the reader's own end: a renewal its acknowledgement of the end does not name is void for that reader
+      a function of the rows, the reader's own rows and now; two readers differ
+      function pair: -
+      a back-dated renewal counted: never
+      a renewal signed in time refused: signed in time 6, held 12, now 17, witness none, next False
+WORDING: which records must state an end
+  rule: an end is required by the record's own identity type: endless node record kept: False / False; record with an end kept: True -> the door reads the row alone
+  as worded: required unless an owner-binding at federation scope is held: endless node record kept: True / False; record with an end kept: True -> two seats with the same record differ: the door reads another row
+CLASSES: what the door keeps, read from the record alone
+  node key: an end is required
+  agent key: an end is required
+  room key of a private room (an agent's): an end is optional
+  person's key (user): an end is forbidden
+  accord holder's key: an end is forbidden
+  pseudonym (CC 5.4.6): an end is optional
+  every class as the rule states; plant end_on_person caught
+ATTACKS
+  K1 a thief with a still-live stolen key rotates it to a key of its own: CONCEDED
+      who: whoever holds the key's private half while it is live (as today)
+      the same rotation is open to a thief today; the end adds only that the thief must keep renewing, observably, and an owner revokes an owned key (CC 2.4.1.1); an unowned key's honest holder makes it contested (K2)
+      ok  the thief's key is the successor
+      ok  the old key still ends at its own end
+      ok  the thief's key ends at its own end unless renewed
+      ok  every arrival order agrees
+  K2 two concurrent rotations of one key: CONCEDED
+      who: the two holders of one key
+      both or neither (KERNEL 6.2): neither new key inherits; each lives as a fresh key; the old key ends at its own end; a row naming both decides, and either holder can sign one, so equal standing stays contested (KERNEL 6.5); no third key settles an unowned key, an owner settles an owned one by revocation
+      ok  two concurrent rotations name no successor
+      ok  each new key lives as a fresh key
+      ok  the old key ends at its own end
+      ok  a rotation naming both decides
+      ok  the other holder's rotation naming both empties it again
+      ok  every arrival order agrees
+  K3 a holder back-dates a renewal of an ended key: CONCEDED
+      who: whoever holds the key's private half, at any time after the end
+      a back-dated renewal is the same bytes as one signed in time (in-time section, T1), and a renewal signed honestly after the end revives the key too, so back-dating gains nothing; it revives the key alike at every node that holds it, at most CEIL past its own instant per renewal, chained without bound; only the key's own revocation (never withdrawn) makes an end final, at one row kept for good
+      ok  the back-dated renewal revives the key
+      ok  it ends at its own stated end
+      ok  a renewal signed honestly after the end revives it as well: back-dating gains nothing
+      ok  the key's own revocation at its end makes the end final
+      ok  every arrival order agrees
+  K4 a peer withholds a renewal so a node sees the key end: CONCEDED
+      who: a relay, by omission (attack 26's shape)
+      while withheld the victim reads the key ended, may drop its unreferenced rows, and holds its later rows waiting; nothing is refused and no digest is kept, so a later delivery of the renewal and the rows repairs it exactly; a seat that kept a refusal digest would differ for good
+      ok  while withheld the key reads ended at the victim
+      ok  the row signed under the renewal waits, never refused
+      ok  the victim compacts the dead record
+      ok  a later delivery repairs every answer
+      ok  every arrival order agrees
+  K5 an abuser mints throwaway keys at the greatest end: CONCEDED
+      who: any key, one record a key
+      an abandoned key is held at most CEIL: at one mint a unit the store holds m x CEIL keys and never more; a key its holder renews is held for as long as it renews, so the end bounds abandonment and not abuse (KERNEL 8a, rows signed to no purpose)
+      ok  abandoned at one mint a unit, the keys not ended at any instant past CEIL are exactly CEIL
+      ok  renewed once each, they are held about twice as long
+  K6 a harness sets a one-unit end: HOLDS
+      who: nobody
+      the end is read from the record against now, so every node holding the rows reads the harness ended at one instant (within the 5-minute skew of CC 2.6.7); a row it signed inside its record is the holder's word and counts by the end rule (key_end.counts), so its stub is kept for good, named or not, and its bytes drop unless a live row names it
+      ok  the harness key ends at its stated end
+      ok  its unnamed row, signed inside its record, keeps its stub (a count reads it)
+      ok  its row a live row names is kept, with its record
+      ok  every arrival order agrees
+  K7 a renewal read as activity to track an anonymous holder: CONCEDED
+      who: anyone who holds the key's record
+      the renewal row shows that the key's private half is still held, and when it reached a node; its signed instant is the holder's own choice, so the signed instant says nothing the holder did not choose; a fresh unlinked key instead keeps nobody's trust edge, room seat or contact
+      ok  a renewal is a row of the key, visible to every holder of its record
+      ok  every instant the holder states on the renewal gives the same life
+      ok  a fresh key is reached by no edge the old key had
+  K8 another voice revives an ended key: HOLDS
+      who: nobody but the key itself (K3)
+      a key's life reads only records the key signed; no row by another voice is read, so a witness, a truster or a seat cannot extend or revive a key
+      ok  rows of another voice naming the ended record do not revive it
+      ok  every arrival order agrees
+  K9 a stranger rotates a key it does not hold: HOLDS
+      who: nobody
+      a rotation carries the old key's signature beside the new key's proof of possession; without it the row is not kept
+      ok  no successor
+      ok  every arrival order agrees
+  K10 a row signed after its key's held end: HOLDS
+      who: nobody
+      a row whose own instant lies past the record it names concludes nothing: one voice's own instants compared; a back-dated instant is K3's concession, not a new one
+      ok  the late row concludes nothing
+  K11 a row, a rotation or a record placed exactly at an end: HOLDS
+      who: nobody
+      a record covers vf <= t < vu (CC 2.6.2): the end is outside it, for a rotation's old-key instant (CC 2.4.1.1), for a row's own instant and for the record's own
+      ok  a rotation at the old record's end concludes nothing and names no successor
+      ok  a rotation one instant before it concludes
+      ok  a row at its record's end concludes nothing
+      ok  a row one instant before it concludes
+      ok  a record whose end is its own instant is not kept
+  K12 an ended key's late vote, cited by a friendly member's live row (the count reads the end rule, never the cite): HOLDS
+      who: a friendly member citing a removed or ended key's late vote
+      a count reads an ended key's row by the end rule (key_end.counts): in the causal past of each of the key's own ends (a self-revocation, the instant before its revoked_after; a rotation), never because a live row cites it; retained keeps a cited row for storage only (the Constitution's ruling: only content may be anchored by others' rows)
+      ok  a revoked key's late vote (after its revoked_after), uncited, counts nothing
+      ok  the same vote cited by F's live row counts nothing
+      ok  and it is retained for storage
+      ok  an in-time vote in the revocation's past counts, cited or not
+      ok  an in-time vote concurrent with the revocation (not in its past), cited, counts nothing
+      ok  an expired key's vote inside its record counts (the holder's word)
+      ok  one at its record's end concludes nothing
+      ok  a rotated key's vote not in the rotation's past, cited, counts nothing
+      ok  one in the rotation's past counts
+  K13 an expired key's in-time vote, counted and settled, compacted to a stub: HOLDS
+      who: nobody
+      a row a count reads is a settled act once its key has ended: its stub (names, the fields the count reads, its conclusion) is kept for good and its bytes drop, as the purge keeps a settled act's stub (pruned_view_answers)
+      ok  the vote counts
+      ok  compacted at 6, the vote and its record keep only their stubs
+      ok  the stubbed store gives the same answers at 6 and later
+      ok  the stubbed vote still counts
+  K14 the stub pin: a stub keeping ONLY its header (id, kind, signer), names, at and conclusion gives the same counts: HOLDS
+      who: nobody
+      what a count reads of a row is its header, its names, its instant and its conclusion: a stub keeping only those (the bytes, its cover and every other field dropped) gives every per-(row, key) answer of the end rule
+      ok  every counts_by answer over the pinned stubs equals the full rows'
+      ok  the in-time vote in the revocation's past counts, stubbed
+      ok  the late vote does not, stubbed
+      ok  F's vote outside its rotation's past does not, stubbed
+  plant end_closed caught
+  plant stub_drops_counted caught
+  plant ended_vote_retained_by_cite caught
+FIRST KEY: the first key of a rotation chain (every arrival order)
+  a key no rotation enters is its own first key: A
+  one concluded rotation A to B: the first key of B is A: A
+  one concluded rotation A to B: the first key of A is A: A
+  a chain A to B to C: the first key of C is A: A
+  a renewal of B (same key, naming B's record) does not move it: A
+  two concurrent rotations of A, to B and to C (a fork): the first key of B is none: None
+  two concurrent rotations of A, to B and to C (a fork): the first key of C is none: None
+  a rotation the self roster voided: the first key of its new key is none: None
+  a key rotated into from two different predecessors: none: None
+  a rotation without the old key's signature is not kept: the new key is its own first key: B
+  a rotation whose old-key instant is past the old record's end concludes nothing: the new key is its own first key: B
+  a rotation with the old key's revocation in its past concludes nothing: the new key is its own first key: B
+  TR1v2: a rotation of A without the closing void in its past names no successor: none: None
+  a cycle of rotations (A to B, B to A) shows no first key: None
+  plant first_key_fork_ranked caught
+  plant first_key_successor_unread caught
+  plant first_key_one_step caught
+  plant first_key_voided_skipped caught
+NUMBERS (formulas over stated rates; the rates are shape, not measured here)
+  no end (today), after one year: 770150 rows, growing 2110 a day for ever
+  no end (today), after five years: 3850750 rows, growing 2110 a day for ever
+  default end, 365 days: steady state m*e*r = 770150 rows (83950.0 keys)
+  an end of 30 days: steady state m*e*r = 63300 rows (6900.0 keys)
+  a harness end of 1 day: steady state m*e*r = 2110 rows (230.0 keys)
+  a harness end of 1 minute: steady state m*e*r = 1 rows (0.2 keys)
+  per dead key after compaction: the STUBS of the rows a count reads (signed inside its record and in the past of its ends) and of the record they name; the BYTES only of the rows a live row names; nothing else; no refusal digest is kept
+  rows a key (shape only): r = 2 + 1650/230 = 9.2
+69.2 s
+RESULT: ok

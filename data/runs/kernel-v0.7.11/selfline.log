@@ -1,0 +1,12 @@
+  plant contested_self_list      caught by: beside an approved change, acknowledged, at its own head: the removal two keys carry stand
+  plant fold_seated_base_self    caught by: beside an approved change, acknowledged, at its own head: the removal two keys carry stand
+  plant self_line_sibling_safe   caught by: a contact that acknowledged k2's bind: the sibling t is void, k2 stays: got ('g1', 'k2', '
+  plant self_line_any_change     caught by: a row that adds a key already on the list, acknowledged, is no change and draws no line: k
+  plant line_not_sibling_safe    caught by: honest: two additions at one head by one pair, the reader acknowledged the first: both are
+  plant device_list_recount      caught by: honest: additions by different pairs at one head, the reader acknowledged one: both are in
+  plant marked_behind            caught by: D15: one key's change and the one beside it, the reader marked both itself: both stay: got
+  plant line_beside_one_key      caught by: a contact that acknowledged k2's bind: the sibling t is void, k2 stays: got ('g1', 'k2', '
+  plant line_beside_void         caught by: honest: two additions at one head by one pair, the reader acknowledged the first: both are
+  plant line_merge_unread        caught by: marked as they come, every order: the sibling comes after a further change, and a later ch
+  plant line_merge_own_voice     caught by: g1 and t remove k2 at both heads: void for the contact: got ('g1', 't'), expected ('g1', '
+RESULT: ok: 50 cases, 11 of 11 planted breaks caught

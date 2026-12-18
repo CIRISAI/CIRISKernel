@@ -1,0 +1,8 @@
+'SeatWalk.reached_chain' depends on axioms: [propext, Quot.sound]
+'SeatWalk.chain_reached' depends on axioms: [propext, Classical.choice, Quot.sound]
+'SeatWalk.walk_iff_chain' depends on axioms: [propext, Classical.choice, Quot.sound]
+'SeatWalk.unlive_never_reached' depends on axioms: [propext, Quot.sound]
+'SeatWalk.falls_with_upstream' depends on axioms: [propext, Quot.sound]
+'SeatWalk.holder_every_tip' does not depend on any axioms
+'SeatWalk.another_tip_adds_nobody' depends on axioms: [propext]
+'SeatWalk.tips_list_no_one_new' does not depend on any axioms

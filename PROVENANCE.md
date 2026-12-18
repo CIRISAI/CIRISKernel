@@ -5,14 +5,19 @@
 ("The decimal re-cut: four levels, gaps closed"), edition 1.0-rc19, on 2026-11-13. The table below gives each
 carried file against both.
 
+**"(parent repository)".** Where a page here writes a path and then "(parent repository)", the file is not carried:
+it is in that repository, which is public. [`data/parent_paths.tsv`](data/parent_paths.tsv) lists every such citation
+and whether the path is in the parent's tree at the carry's commit (`60c741e97cffab9fd3522eaeff1d493f9393c852`) and at the
+checked edition's (`ee06cae20819c987c6572300b9513c62e1f0941c`); `tools/parent_paths.py --verify` asks again.
+
 **Status of this repository.** The parent specification is the normative home of everything here. This
 repository is an extract for review: the kernel's text, proofs, models and data, carried so that they build and
 run without the parent's toolchain. Where this repository and the parent differ, the parent governs.
 
 **What is new here** (written for this repository, not carried): `README.md`, `OBJECT.md`, `CHARACTERISTICS.md`,
 `GOVERNANCE.md`, `REVIEW.md`, `PROVENANCE.md`, `check.sh`, `tools/divergence_counts.py`, `.github/workflows/ci.yml`,
-`.gitignore`, fourteen proof files (`Admission`, `CutFix`, `DerivedCircle`, `Held`, `KeyOfIssuer`, `MinorVoid`,
-`Ops`, `Repurge`, `Retained`, `SeatCount`, `SeatWalk`, `TipsFold`, `Versions` and `WindowTable`, each `.lean` under
+`.gitignore`, fifteen proof files (`Admission`, `CutFix`, `DerivedCircle`, `Held`, `KeyOfIssuer`, `MinorVoid`,
+`Ops`, `Persons`, `Repurge`, `Retained`, `SeatCount`, `SeatWalk`, `TipsFold`, `Versions` and `WindowTable`, each `.lean` under
 `proofs/`, with their lines in `proofs/build.sh`), `proofs/Audit.lean`, `models/README.md`, `data/README.md`, the headers of `kernel/KERNEL.md` and `kernel/TEXT.md`, and
 the notes added to the carried READMEs.
 

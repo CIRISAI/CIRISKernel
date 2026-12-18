@@ -1,0 +1,20 @@
+'Kernel.Terms.iter_bound' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Kernel.Terms.cut_iter_bound' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Kernel.Terms.mutual_contested_within' does not depend on any axioms
+'Kernel.Terms.entK_anti' does not depend on any axioms
+'Kernel.Terms.entK_single' depends on axioms: [propext, Quot.sound]
+'Kernel.Terms.outsider_not_entitled' depends on axioms: [propext, Quot.sound]
+'Kernel.Terms.entK_same_off' depends on axioms: [propext, Quot.sound]
+'Kernel.Terms.outsider_changes_no_cutK' depends on axioms: [propext, Quot.sound]
+'Kernel.Terms.outsider_concludes_nothing' does not depend on any axioms
+'Kernel.Terms.outsider_row_never_countsK' depends on axioms: [propext, Quot.sound]
+'Kernel.Terms.removal_voids_row' does not depend on any axioms
+'Kernel.Terms.removals_agree' does not depend on any axioms
+'Kernel.Terms.removal_no_clash_other' does not depend on any axioms
+'Kernel.Terms.removal_silences' does not depend on any axioms
+'Kernel.Terms.mutual_removal_contested' depends on axioms: [propext, Quot.sound]
+'Kernel.Terms.deciders_clash' does not depend on any axioms
+'Kernel.Terms.deciders_agree' does not depend on any axioms
+'Kernel.Terms.decider_voids_named' does not depend on any axioms
+'Kernel.Terms.decider_voids_concurrent' does not depend on any axioms
+'Kernel.Terms.two_deciders_contested' depends on axioms: [propext, Quot.sound]

@@ -1,0 +1,53 @@
+1. order-freeness by execution (sets of up to 6 rows from pools of 12 and 13)
+   6606 sets, 2182671 arrival orders, 0 orders differ from the set function, 0 sets where renaming the digests changed an answer
+   mutation, the door does not wait: caught (5001 of 32391 orders differ, 0 sets changed by renaming)
+   mutation, the door refuses a second claim on a slot (first held wins): caught (519 of 32391 orders differ, 0 sets changed by renaming)
+   mutation, a contested slot goes to the least digest: caught (0 of 32391 orders differ, 8 sets changed by renaming)
+2. the Lean statements as properties (every set of up to 6 rows, and one more row offered)
+   finality of the conclusion layer                 76545 cases, 0 violations; mutation (the rule denies a claim while a concurrent claim is live): caught, 297 violations
+   locality                                        169218 cases, 0 violations; mutation (the door refuses a claim because of another kept claim): caught, 520 violations
+   only removals stop counting                      67554 cases, 0 violations; mutation (a removal of any signer stops a row counting): caught, 909 violations
+   only withdrawals remove meaning                  57040 cases, 0 violations; mutation (a withdrawal by any signer ends an edge): caught, 20 violations
+   a row signed after the removal never counts        653 cases, 0 violations; mutation (only a row that names the removal is void): caught, 93 violations
+   an unrooted row concludes nothing                 1486 cases, 0 violations; mutation (the root test is dropped): caught, 1024 violations
+   for contrast, over 50462 steps a later row: changed a conclusion 0 times; emptied or changed a held slot 679; displaced a winner 221; stopped a row counting 280; removed a meaning 793; lowered a tally 180
+   worked instances (eleven of the Lean file's, five of this kernel's own): 16 of 16 hold
+   kernel_lib: group_greatest_breaks_a_tie_by_list_order=False; sel_matches_an_absent_field_against_None=False
+3. the seventeen witnesses, every arrival order
+   W1   ONE RESULT                                                 orders=24    distinct=1 matches_reasoned=yes; but the table says no two valid composites can differ; 
+   W2   ONE RESULT                                                 orders=2     distinct=1 matches_reasoned=yes
+   W3   ONE RESULT                                                 orders=2     distinct=1 matches_reasoned=yes
+   W4   ONE RESULT                                                 orders=6     distinct=1 matches_reasoned=yes
+   W5   ONE RESULT                                                 orders=24    distinct=1 matches_reasoned=yes; but the table gives the cost as none; the inviter choos
+   W6   ONE RESULT                                                 orders=24    distinct=1 matches_reasoned=yes
+   W7   ONE RESULT                                                 orders=6     distinct=1 matches_reasoned=yes; but the table says a member removed in one child keeps 
+   W8   ONE RESULT                                                 orders=6     distinct=1 matches_reasoned=yes
+   W9   ONE RESULT                                                 orders=2     distinct=1 matches_reasoned=yes
+   W10  ONE RESULT                                                 orders=24    distinct=1 matches_reasoned=yes
+   W11  ONE RESULT                                                 orders=6     distinct=1 matches_reasoned=yes; but with the head link the conferrer picks the pair in 
+   T1   ONE RESULT                                                 orders=6     distinct=1 matches_reasoned=yes
+   G1   ONE RESULT                                                 orders=6     distinct=1 matches_reasoned=yes; but for two of one kind by one signer the table ranks b
+   G2   ONE RESULT                                                 orders=2     distinct=1 matches_reasoned=yes
+   G3   ONE RESULT                                                 orders=6     distinct=1 matches_reasoned=partly: the act stands by `counts` and is void by `means`
+   C1   NOT EXPRESSIBLE WITHOUT a clock                            orders=6     distinct=1 matches_reasoned=yes
+   C2   ONE RESULT for the confirmation; the unconfirmed halt is N orders=24    distinct=1 matches_reasoned=yes
+   17 main runs, 32 variants (0 not as predicted), 27 adversary worlds; runs with more than one result: 0; orders run: 17423
+4. the same witnesses judged on arrival
+   W1   two results: True  same as witnesses.tsv: True  distinct here 2 over 2 orders (table: 2 over 2)
+   W2   two results: True  same as witnesses.tsv: True  distinct here 2 over 2 orders (table: 2 over 2)
+   W3   two results: True  same as witnesses.tsv: True  distinct here 2 over 2 orders (table: 2 over 2)
+   W4   two results: True  same as witnesses.tsv: True  distinct here 2 over 2 orders (table: 2 over 2)
+   W5   two results: True  same as witnesses.tsv: True  distinct here 3 over 6 orders (table: 4 over 6)
+   W6   two results: True  same as witnesses.tsv: True  distinct here 2 over 2 orders (table: 2 over 2)
+   W7   two results: True  same as witnesses.tsv: True  distinct here 2 over 2 orders (table: 2 over 2)
+   W8   two results: True  same as witnesses.tsv: True  distinct here 2 over 2 orders (table: 2 over 2)
+   W9   two results: True  same as witnesses.tsv: True  distinct here 2 over 2 orders (table: 2 over 2)
+   W10  two results: True  same as witnesses.tsv: True  distinct here 2 over 2 orders (table: 2 over 2)
+   W11  two results: True  same as witnesses.tsv: True  distinct here 2 over 2 orders (table: 2 over 2)
+   G1   two results: True  same as witnesses.tsv: True  distinct here 2 over 2 orders (table: 2 over 2)
+   G2   two results: True  same as witnesses.tsv: True  distinct here 2 over 2 orders (table: 2 over 2)
+   G3   two results: True  same as witnesses.tsv: True  distinct here 2 over 2 orders (table: 2 over 2)
+   C1   two results: True  same as witnesses.tsv: True  distinct here 2 over 2 orders (table: 2 over 2)
+   C2   two results: True  same as witnesses.tsv: True  distinct here 2 over 2 orders (table: 2 over 2)
+   T1   two results: True  same as witnesses.tsv: True  distinct here 2 over 2 orders (table: 2 over 2)
+RESULT: ok

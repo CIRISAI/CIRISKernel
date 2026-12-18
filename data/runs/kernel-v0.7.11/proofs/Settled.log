@@ -1,0 +1,76 @@
+'Kernel.Settled.extends_trans' does not depend on any axioms
+'Kernel.Settled.grows_extends' does not depend on any axioms
+'Kernel.Settled.past_fixed' depends on axioms: [propext, Quot.sound]
+'Kernel.Settled.kept_ext' depends on axioms: [propext, Quot.sound]
+'Kernel.Settled.concl_ext' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Kernel.Settled.concl_grows_ext' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Kernel.Settled.countsD_none' does not depend on any axioms
+'Kernel.Settled.countsD_of_rowCounts' does not depend on any axioms
+'Kernel.Settled.poss_candidate' does not depend on any axioms
+'Kernel.Settled.counts_final_of_disarmed' does not depend on any axioms
+'Kernel.Settled.settled_mono' does not depend on any axioms
+'Kernel.Settled.settled_final' does not depend on any axioms
+'Kernel.Settled.own_line_not_concurrent' does not depend on any axioms
+'Kernel.Settled.unsettled_defeated' does not depend on any axioms
+'Kernel.Settled.final_iff_settled' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Kernel.Settled.body_settled_disarms' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Kernel.Settled.body_unsettled_majority_free' depends on axioms: [propext, Quot.sound]
+'Kernel.Settled.half_disarms_majority' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Kernel.Settled.count_disarmed' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Kernel.Settled.three_ways_final' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Kernel.Settled.Rows.count_not_monotone' depends on axioms: [propext, Quot.sound]
+'Kernel.Settled.Rows.fork_voids_acknowledged' depends on axioms: [propext, Quot.sound]
+'Kernel.Settled.Rows.overrule_voids_acknowledged' depends on axioms: [propext, Quot.sound]
+'Kernel.Settled.Rows.later_seat_defeats_acknowledged' depends on axioms: [propext, Quot.sound]
+'Kernel.Settled.Rows.seat_at_head_restores' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Kernel.Settled.blocking_set_blocks_all_cuts' does not depend on any axioms
+'Kernel.Settled.unblocked_coalition_can_cut' does not depend on any axioms
+'Kernel.Settled.ack_blocking_quorum' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Kernel.Settled.five_three' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Kernel.Settled.ack_cut_three_cases' does not depend on any axioms
+'Kernel.Settled.ack_blocks_cut' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Kernel.Settled.cut_with_ack_is_ancestor' does not depend on any axioms
+'Kernel.Settled.ack_finality_future_stable' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Kernel.Settled.ack_counts_future_stable' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Kernel.Settled.effect_row_settled' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Kernel.Settled.blocked_mono' does not depend on any axioms
+'Kernel.Settled.closed_iff_no_witness_pair' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Kernel.Settled.full_view_closed' does not depend on any axioms
+'Kernel.Settled.pruned_view_closed' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Kernel.Settled.pruned_view_answers' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Kernel.Settled.kept_sub' depends on axioms: [propext, Quot.sound]
+'Kernel.Settled.concl_ext_local' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Kernel.Settled.derived_ext_local' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Kernel.Settled.checkpoint_resume' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Kernel.Settled.checkpoint_conclusions' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Kernel.Settled.Rows2.fork_recount_falls' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Kernel.Settled.Rows2.acknowledged_fork_fails' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Kernel.Settled.Rows2.unclean_ack_does_not_block' depends on axioms: [propext]
+'Kernel.Settled.Rows2.unsettled_drop_has_witness_pair' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Kernel.Settled.Rows2.count_view_not_closed' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Kernel.Settled.Rows2.fork_stands_on_row_count' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Kernel.Settled.countsAt_local' does not depend on any axioms
+'Kernel.Settled.later_head_changes_nothing' does not depend on any axioms
+'Kernel.Settled.carried_to_head' does not depend on any axioms
+'Kernel.Settled.ack_never_yes' does not depend on any axioms
+'Kernel.Settled.say_settled_final' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Kernel.Settled.countsAt_final' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Kernel.Settled.say_unblocked_can_cut' does not depend on any axioms
+'Kernel.Settled.sole_cutter_fork_stands' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Kernel.Settled.countsFrom_countsAt' does not depend on any axioms
+'Kernel.Settled.older_cut_voids' does not depend on any axioms
+'Kernel.Settled.countsFrom_local' does not depend on any axioms
+'Kernel.Settled.later_head_changes_nothing_from' does not depend on any axioms
+'Kernel.Settled.ack_never_yes_from' does not depend on any axioms
+'Kernel.Settled.older_cut_unblocked_voids' does not depend on any axioms
+'Kernel.Settled.say4_closed' does not depend on any axioms
+'Kernel.Settled.say3_witness' does not depend on any axioms
+'Kernel.Settled.say3_not_closed' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Kernel.Settled.say4_absorbing' does not depend on any axioms
+'Kernel.Settled.sayA_not_safe' does not depend on any axioms
+'Kernel.Settled.say4_symmetric' does not depend on any axioms
+'Kernel.Settled.sayC_not_symmetric' does not depend on any axioms
+'Kernel.Settled.symmetric_say_forced' does not depend on any axioms
+'Kernel.Settled.Rows.later_seat_is_forward' depends on axioms: [propext]
+'Kernel.Settled.Rows.fork_has_no_say' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Kernel.Settled.Rows.overrule_is_no_vote' depends on axioms: [propext]

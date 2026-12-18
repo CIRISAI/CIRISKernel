@@ -1,0 +1,87 @@
+THE CELL, and the word
+  target_voice today: {'default_content': 'no', 'default_standing': 'no', 'default_irreversible': 'no', 'community_invite': 'yes', 'community_remove': 'no', 'self_roster_add': 'no', 'self_roster_evict': 'no', 'moderation_action': 'no', 'moderation_overturn': 'no', 'moderator_recall': 'no', 'duty_confer': 'no', 'duty_withdraw': 'no', 'accord_halt': 'no', 'custodian_replace': 'no', 'affiliation_member_action': 'no', 'moderator_election': 'no', 'election_open': 'no', 'cosigned_act': 'no', 'accord_majority': 'no', 'poll': 'no', 'wa_adjudication': 'no'}
+  self_roster_evict `assent`: target_votes False, target_assents True; `no`: target_votes False, target_assents False
+  community_invite (target_voice yes): target_votes True
+  an addition's row reading `assent`: refused: counted.target_voice disagrees (counted.changes_set)  ok
+  a removal's row reading `yes`: refused  ok
+THE FOUR CASES (target objects, two keys)
+  r99c T4: k1 lone-evicts g1 and the thief objects: open (the target's objection is no voice, nothing  no open     ok  | assent open     ok
+  two keys: the same with g1 objecting within the window: open                                         no open     ok  | assent open     ok
+  two keys proposing against each other, each objecting: neither lands (k1's proposal)                 no open     ok  | assent open     ok
+  and g1's proposal                                                                                    no open     ok  | assent open     ok
+OBJECTION, WITHDRAWAL, ASSENT
+  two keys, quorum twin, the assent names the withdrawal         assent landed  ok | no open    | answer_withdrawal_unread planted open    ok
+  two keys, quorum twin, the assent does not name it             assent landed  ok | no open    | answer_withdrawal_unread planted open    ok
+  three keys, quorum twin                                        assent landed  ok | no open    | answer_withdrawal_unread planted open    ok
+  two keys                                                       window twin landed  ok | planted window_objection_withdrawal_unread open    ok
+  three keys                                                     window twin landed  ok | planted window_objection_withdrawal_unread open    ok
+A THIEF'S PROPOSAL THAT THE TARGET ASSENTS TO
+  two keys, k1 evicts k2, k2 assents               landed ok
+  two keys, k2 evicts k1, k1 assents               landed ok
+  three keys, k3 evicts k1, k1 assents: landed ok   (the same rows with the keys renamed read the same: the assent is the target's own signature)
+THE PROPOSER WITHDRAWS, THE TARGET ASSENTS AFTER
+  quorum twin, the assent has the withdrawal in its past: e2 reads refused ok
+  quorum twin, the assent lacks the withdrawal in its past: e2 reads landed ok
+  window twin, the assent has the withdrawal in its past: refused  ok
+  window twin, the assent lacks the withdrawal in its past: landed  ok
+  window twin, the target raised and assented, no withdrawal: open ok | plant window_both_ways_unread landed ok
+  three keys, cell no     withdrawal, then the approval  g1 stays every order ok | plant proposer_withdrawal_unread: g1 removed
+  three keys, cell no     approval, then the withdrawal  g1 removed every order ok | plant proposer_withdrawal_unread: g1 removed
+  three keys, cell no     concurrent                     g1 removed every order ok | plant proposer_withdrawal_unread: g1 removed
+  three keys, cell assent withdrawal, then the approval  g1 stays every order ok | plant proposer_withdrawal_unread: g1 removed
+  three keys, cell assent approval, then the withdrawal  g1 removed every order ok | plant proposer_withdrawal_unread: g1 removed
+  three keys, cell assent concurrent                     g1 removed every order ok | plant proposer_withdrawal_unread: g1 removed
+ONE OPEN PROPOSAL PER PROPOSER
+  quorum twin, after the withdrawal the same proposer's next eviction of k2, assented: landed
+  window twin, the withdrawn proposal p and the same proposer's next one p2, assented: p refused, p2 landed ok
+  two open proposals by one proposer at once: standings open, open (no rule here limits them)
+QUORUM twin (seat.quorum_standing, count_met)
+  two keys: the proposer alone, open                                                           today open    ok  | assent open    ok
+  two keys: both keys sign the proposal (the target cosigns)                                   today open    ok  | assent landed  ok
+  two keys: the target assents by an answer row                                                today open    ok  | assent landed  ok
+  two keys: the target raised, open                                                            today open    ok  | assent open    ok
+  two keys: the target assents and raises, it says nothing                                     today open    ok  | assent open    ok
+  two keys: the target cosigns, a raise follows: the count was met in the row, the raise chang today open    ok  | assent landed  ok
+  two keys: a stranger's assent                                                                today open    ok  | assent open    ok
+  two keys: an assent to another proposal                                                      today open    ok  | assent open    ok
+  three keys: the target assents, two of three                                                 today open    ok  | assent landed  ok
+  three keys: the target cosigns                                                               today open    ok  | assent landed  ok
+  three keys: another key assents (today's reading)                                            today landed  ok  | assent landed  ok
+  three keys: the proposer alone                                                               today open    ok  | assent open    ok
+  three keys: the target raised                                                                today open    ok  | assent open    ok
+  three keys: the target and the other key raise: the target's raised is no part of the count  today open    ok  | assent open    ok
+  three keys: the target raised, another assents                                               today landed  ok  | assent landed  ok
+  three keys: a thief holding k3 proposes to evict k1                                          today open    ok  | assent open    ok
+  three keys: the thief lists k1 as a cosigner, k1's signature is not on the row               today open    ok  | assent open    ok
+  three keys: the same row where the key view counts every listed signature                    today open    ok  | assent landed  ok
+  three keys: the thief proposes to evict k2, which signs nothing                              today open    ok  | assent open    ok
+  three keys: the thief's own assent on its proposal                                           today open    ok  | assent open    ok
+  four keys: the target assents, two of four                                                   today open    ok  | assent open    ok
+  four keys: the target and one key assent, three of four                                      today open    ok  | assent landed  ok
+  four keys: the target assents, one key assents beside it                                     today open    ok  | assent open    ok
+  two keys: the key an addition names assents to its own addition (today's reading)            today open    ok  | assent open    ok
+EXHAUSTIVE: evictions of the last key, k1 proposing; every open one that lands under `assent`
+  35 worlds; 8 change, all open -> landed: [(2, 1, 'assent'), (2, 1, 'cosign'), (3, 1, 'assent'), (3, 1, 'cosign'), (4, 2, 'assent'), (4, 2, 'cosign')]
+  every one has the target's assent or cosign and a strict majority of the roster with it: ok
+  and every open world with the target's assent or cosign and that majority flips (checked in the loop): ok
+WINDOW twin (window.table_outcome over the table the row gives)
+  two keys: the proposer alone                                                                         no open     ok  | assent open     ok
+  two keys: the target assents                                                                         no landed   ok  | assent landed   ok
+  two keys: the target raised: today refused at once, under assent open                                no refused  ok  | assent open     ok
+  three keys: the target assents                                                                       no landed   ok  | assent landed   ok
+  three keys: another assents                                                                          no landed   ok  | assent landed   ok
+  three keys: the target and one key raise                                                             no refused  ok  | assent open     ok
+  three keys: both others raised, a thief proposing to evict d1: the target's raised is out of the cou no refused  ok  | assent open     ok
+  four keys: the target assents, two of four                                                           no open     ok  | assent open     ok
+  lone path, four keys: the target's assent is a row it signed inside the window, the landing's count  no contested ok  | assent contested ok
+  lone path, four keys: the target silent, the landing stands                                          no landed   ok  | assent landed   ok
+PLANTS (each must change a case)
+  c1  target_assent_unread: the cell read as `no`                                        rule landed  planted open    ok
+  c2  cosigner_key_unchecked: a listed signature counted without the key view            rule open    planted landed  ok
+  c2  stranger_assent: a non-key's assent counted                                        rule open    planted landed  ok
+  c3  target_raised_counts: the target's raised in the cancel count                      rule open    planted refused ok
+  c4  target_out_of_base: the size without the evicted key                               rule open    planted landed  ok
+  c1  window_target_assent_unread: the target's assent counted for nothing               rule landed   planted open     ok
+  c3  window_target_raised_counts: the target's raised as any key's                      rule open     planted refused  ok
+  c3  window_assent_no_row: the target's assent is no row of the lone path               rule contested planted landed   ok
+check_target_assent: every case as pinned

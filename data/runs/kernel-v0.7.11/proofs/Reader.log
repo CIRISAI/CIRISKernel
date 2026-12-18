@@ -1,0 +1,24 @@
+<repo>/proofs/Reader.lean:228:50: warning: unused variable `hHh`
+note: this linter can be disabled with `set_option linter.unusedVariables false`
+'Kernel.Reader.rd_iff' does not depend on any axioms
+'Kernel.Reader.rd_function' depends on axioms: [propext, Quot.sound]
+'Kernel.Reader.rd_unique' depends on axioms: [propext]
+'Kernel.Reader.acked_counts' does not depend on any axioms
+'Kernel.Reader.line_voids_old_fork' does not depend on any axioms
+'Kernel.Reader.old_fork_void_for_ever' depends on axioms: [propext, Quot.sound]
+'Kernel.Reader.built_on_void' does not depend on any axioms
+'Kernel.Reader.line_void' does not depend on any axioms
+'Kernel.Reader.built_on_cut_void' does not depend on any axioms
+'Kernel.Reader.no_line_is_plain' depends on axioms: [propext]
+'Kernel.Reader.line_no_obstacle' depends on axioms: [propext]
+'Kernel.Reader.line_no_obstacle_all' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Kernel.Reader.sibling_waits' depends on axioms: [propext]
+'Kernel.Reader.sibling_void' does not depend on any axioms
+'Kernel.Reader.sibling_by_acknowledgement' depends on axioms: [propext]
+'Kernel.Reader.merge_accepted' depends on axioms: [propext]
+'Kernel.Reader.rdCounts_function' depends on axioms: [propext, Quot.sound]
+'Kernel.Reader.rdCounts_sub_cut' does not depend on any axioms
+'Kernel.Reader.rdCounts_sub_rdPoss' does not depend on any axioms
+'Kernel.Reader.depth_race' does not depend on any axioms
+'Kernel.Reader.race_one_way' does not depend on any axioms
+'Kernel.Reader.no_race_without' depends on axioms: [propext]

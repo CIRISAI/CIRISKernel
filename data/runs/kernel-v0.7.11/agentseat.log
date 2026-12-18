@@ -1,0 +1,14 @@
+  plant agent_voice          caught by 3 cases, first: two persons and an agent: one person and the agent sign an admission, one voice of two, and nothing is admitted
+  plant agent_counted_over   caught by 5 cases, first: one person and an agent: the person's one voice admits a member (one of one; with the agent counted over, one of two)
+  plant agent_unread         caught by 1 cases, first: a moderator's unseat of an agent's key in scope member (a seat it does not hold) concludes nothing
+  plant lone_any_key         caught by 1 cases, first: a moderator's lone removal in scope agent of a person's key ends nothing: the key holds no agent's seat
+  plant roster_cut_any_scope caught by 1 cases, first: the room's count unseats a person's key in scope agent, a seat it does not hold: its stay and duty seats stand
+  plant stay_scope_ungated   caught by 1 cases, first: a person's withdrawal of the founding row naming scope agent, a seat the row does not give it, ends nothing
+  plant one_leaves_agents    caught by 1 cases, first: an agent holding moderate acts under it: its answer to a fallback, a clause one holder's act resolves, closes it
+  plant agent_duty_owner_unread caught by 10 cases, first: a duty conferred on the agent's key without its owner's signature: it holds no duty
+  plant agent_owner_end_unread caught by 5 cases, first: the owner revokes its binding after the conferral: the duty seat, which has the binding in its past, stops
+  plant owner_acceptance_unread caught by 1 cases, first: the owner's signature carried on the agent's own acceptance (the agent accepts by its own row, the owner cosigning it and the acceptance naming the binding): the duty seat stands
+  plant binding_on_carrier   caught by 1 cases, first: r75: after the owner's revocation, a new binding to a sock SK revives no old conferral: AG re-accepts cr with SK cosigning, and the duty stands on nothing (the conferral's own past holds only the ended binding)
+  plant agent_by_seat_only   caught by 1 cases, first: r75: an agent is an agent by its registration, whatever seat it was admitted in: AG admitted as a member holds a conferred duty only with its owner's signature
+  plant duty_owner_any_key   caught by 2 cases, first: an agent-typed owner: its binding concludes, and the agent's duty seat under it does not stand
+RESULT: ok: 42 cases, 5005 arrival orders, 13 of 13 planted breaks caught

@@ -1,0 +1,33 @@
+  plant c2_holder_unread         caught by 2 cases, first: C2: a seating with the seated moderator in its past concludes nothing: C holds, D and E ra
+  plant c2_later_unread          caught by 1 cases, first: C2: a rerun of election 1 with a row of the next election in its past concludes nothing, w
+  plant contains_unread          caught by 30 cases, first: C4: two concurrent seatings, one set within the other: the containing one stands
+  plant twin_withdrawal_unread   caught by 2 cases, first: a row signed outside the electorate adds nothing to a set: X's ballot named beside the hon
+  plant close_unread             caught by 22 cases, first: C5, (2): a close that still holds a majority of the remaining base stands: of seven, C won
+  plant receipt_standing_unread  caught by 1 cases, first: C5: a receipt counts only where its seating stood in the receipt's past: receipts of B's s
+  plant say_any_receipt          caught by 1 cases, first: C5: a later receipt, with the first in its past, counts for nothing: D's say is B's subset
+  plant close_leavers_kept       caught by 7 cases, first: G2 (200 orders): the room of eight: B
+  plant closed_rivals_count      caught by 9 cases, first: C5, (2): a close that still holds a majority of the remaining base stands: of seven, C won
+  plant election_id_any          caught by 1 cases, first: C3: a seating naming as its election a row that is no election (A's laying down) concludes
+  plant set_any_signer           caught by 2 cases, first: a row signed outside the electorate adds nothing to a set: X's ballot named beside the hon
+  plant ballot_nonmember_ranked  caught by 1 cases, first: C1: a member admitted after the vacancy neither votes nor stands: X, admitted at lm, ranke
+  plant ballot_ranks_unbounded   caught by 1 cases, first: a ballot ranking four is void whole: without D's four-deep ballot for C, B and C tie and n
+  plant seating_any_signer       caught by 1 cases, first: the seating signed by another key than the winner, the winner accepting it: nothing
+  plant twin_ids_apart           caught by 2 cases, first: a row signed outside the electorate adds nothing to a set: X's ballot named beside the hon
+  plant fold_ranked_counted      caught by 5 cases, first: two tips, C's seating at one and X's admission at the other: the fold seats C (a seating i
+  plant fork_reopens_close       caught by 6 cases, first: C5, (2): a close that still holds a majority of the remaining base stands: of seven, C won
+  plant fork_base_kept           caught by 4 cases, first: C5, (2): a close that still holds a majority of the remaining base stands: of seven, C won
+  plant fork_across_objects      caught by 1 cases, first: (1): A's receipt in room g and its concurrent ballot in room h's election are no fork: A a
+  plant superseded_unread        caught by 1 cases, first: E3, C3: a rerun of election 1 after C's seating stood and ended concludes nothing (the nex
+  plant wait_close               caught by 1 cases, first: E3, C3: a rerun of election 1 after C's seating stood and ended concludes nothing (the nex
+  plant id_cascade_unread        caught by 5 cases, first: F3, the stated cost: C's and B's seatings of election 1, concurrent, each laid down on its
+  plant set_inputs_unread        caught by 2 cases, first: F1 (b1): B's seating over the same set as C's closed one, F's and G's withdrawals in its p
+  plant void_seating_read        caught by 1 cases, first: the line, sibling-safe: C's seating at F's admission, acknowledged by a reader; D's late s
+  plant seating_not_a_say        caught by 3 cases, first: C5, (2), the edge: closed by A, B and D (three of four); a concurrent rival over a contain
+  plant fork_per_voice           caught by 1 cases, first: (4): two devices of one voice: E's ballots through two verified room keys (`dev`, the mode
+  plant fork_cosigned            caught by 4 cases, first: F3 (b3): with each side's next election held too, each falls with its id row: nobody
+  plant fork_by_stated_device    caught by 1 cases, first: (4): a label the row body states is no key: E, signing through one verified key, states tw
+  plant two_closes_both_stand    caught by 1 cases, first: (ii), the backstop: the room of four, both held, with a seating no say: each seating meets
+  plant base_per_group           caught by 4 cases, first: G2 (200 orders): the room of eight: B
+  plant leaving_after_receipt_voids caught by 3 cases, first: H1 (H1b): C's seating closed three of five (D, E, F); F leaves after, its leaving holding 
+  plant end_of_ended_seat        caught by 4 cases, first: J1, (2): lm1, with A's own lay-down of the same seat (lm2) in its past, concludes nothing
+RESULT: ok: 113 cases, 22 of the close, 8 of the line, 10501 orders, 32 of 32 planted breaks caught (180s)

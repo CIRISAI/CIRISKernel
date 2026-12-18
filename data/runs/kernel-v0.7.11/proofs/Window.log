@@ -1,0 +1,25 @@
+'Kernel.landsI_function' depends on axioms: [propext, Quot.sound]
+'Kernel.landsII_function' depends on axioms: [propext, Quot.sound]
+'Kernel.held_before_or_after_one_outcome' depends on axioms: [propext, Quot.sound]
+'Kernel.acknowledged_objection_voids' does not depend on any axioms
+'Kernel.cannot_land_inside' does not depend on any axioms
+'Kernel.unacknowledged_is_concurrent' does not depend on any axioms
+'Kernel.ruleI_concluder_decides' does not depend on any axioms
+'Kernel.ruleI_ignored_objection_void' does not depend on any axioms
+'Kernel.ruleI_acknowledgement_binds' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Kernel.ruleII_any_objection_contests' does not depend on any axioms
+'Kernel.ruleI_only_concluder_undoes' depends on axioms: [propext, Quot.sound]
+'Kernel.ruleII_only_objection_undoes' depends on axioms: [propext, Quot.sound]
+'Kernel.ruleII_never_final' depends on axioms: [propext, Quot.sound]
+'Kernel.rosterOf_function' depends on axioms: [propext, Quot.sound]
+'Kernel.rosterOf_perm' depends on axioms: [propext, Quot.sound]
+'Kernel.tips_swap' does not depend on any axioms
+'Kernel.rosterOf_swap' does not depend on any axioms
+'Kernel.tips_both_or_neither' depends on axioms: [propext, Quot.sound]
+'Kernel.merge_one_tip' does not depend on any axioms
+'Kernel.merge_roster' does not depend on any axioms
+'Kernel.nodup_subset_length' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Kernel.disjoint_length' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Kernel.quorum_intersection' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Kernel.fork_shares_signer' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Kernel.no_double_signer_no_fork' depends on axioms: [propext, Classical.choice, Quot.sound]

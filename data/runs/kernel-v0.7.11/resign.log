@@ -1,0 +1,7 @@
+  member room: plant wrap_by_roster       caught (no_resigner_wrapped)
+  member room: plant leaving_unread       caught (cited_is_out)
+  member room: plant dissolved_by_roster  caught (dissolved_by_rows)
+  holder room: plant wrap_by_roster       caught (no_resigner_wrapped)
+  holder room: plant leaving_unread       caught (cited_is_out)
+  holder room: plant dissolved_by_roster  caught (dissolved_by_rows)
+RESULT: ok: 19 cases, 304 sets of rows over two rooms (member, holder), 6 properties and, in the member room, roster_is_wrap and seats_dissolved; 6 of 6 planted breaks caught

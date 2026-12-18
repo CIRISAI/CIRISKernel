@@ -1,0 +1,38 @@
+'Kernel.Recount.recounted_iff_notLate' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Kernel.Recount.stands_iff' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Kernel.Recount.stands_function' depends on axioms: [propext, Quot.sound]
+'Kernel.Recount.stands_perm' depends on axioms: [propext, Quot.sound]
+'Kernel.Recount.dishonest_does_not_stand' does not depend on any axioms
+'Kernel.Recount.unnamed_gains_nothing' does not depend on any axioms
+'Kernel.Recount.honest_stands_iff' does not depend on any axioms
+'Kernel.Recount.stands_is_table_over_all_not_late' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Kernel.Recount.stands_iff_table' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Kernel.Recount.late_row_concurrent_iff' depends on axioms: [propext, Quot.sound]
+'Kernel.Recount.honest_grows' depends on axioms: [propext, Quot.sound]
+'Kernel.Recount.dishonest_never_stands' depends on axioms: [propext, Quot.sound]
+'Kernel.Recount.notLate_new_row' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Kernel.Recount.stands_new_row_iff' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Kernel.Recount.stands_unchanged' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Kernel.Recount.stands_survives' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Kernel.Recount.undone_only_by_counted_answer' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Kernel.Recount.final_against' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Kernel.Recount.absorbing_honest_stands' does not depend on any axioms
+'Kernel.Recount.absorbing_stands_for_ever' depends on axioms: [propext, Quot.sound]
+'Kernel.Recount.monotone_cancelled_stands_for_ever' depends on axioms: [propext, Quot.sound]
+'Kernel.Recount.unnamed_answer_unseats' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Kernel.Recount.entitled_key_can_always_unseat' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Kernel.Recount.naming_answer_changes_nothing' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Kernel.Recount.count_door_stands' does not depend on any axioms
+'Kernel.Recount.quorum_closed_needs_two_voices' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Kernel.Recount.count_door_final' depends on axioms: [propext, Quot.sound]
+'Kernel.Recount.quorum_closed_final' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Kernel.Recount.RecountRows.thief_honest' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Kernel.Recount.RecountRows.thief_does_not_stand' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Kernel.Recount.RecountRows.thief_stands_until_unnamed_objection' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'Kernel.Recount.RecountRows.lone_confirmed_dishonest' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Kernel.Recount.RecountRows.lone_confirmed_never_stands' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Kernel.Recount.RecountRows.lone_confirmed_recount_agrees' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Kernel.Recount.RecountRows.fallback_honest' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Kernel.Recount.RecountRows.fallback_does_not_stand' depends on axioms: [propext, Classical.choice, Quot.sound]

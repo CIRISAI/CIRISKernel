@@ -1,0 +1,16 @@
+'Kernel.TwoMechanisms.edge_is_one_voice_consent' depends on axioms: [propext]
+'Kernel.TwoMechanisms.claim_is_one_voice_consent' depends on axioms: [propext, Quot.sound]
+'Kernel.TwoMechanisms.claim_lost_only_by_walk_voice' depends on axioms: [propext, Quot.sound]
+'Kernel.TwoMechanisms.ownOf_iff' does not depend on any axioms
+'Kernel.TwoMechanisms.AudR_mono' does not depend on any axioms
+'Kernel.TwoMechanisms.content_holders_are_consents' does not depend on any axioms
+'Kernel.TwoMechanisms.ownOf_congr' does not depend on any axioms
+'Kernel.TwoMechanisms.content_audience_final' does not depend on any axioms
+'Kernel.TwoMechanisms.content_audience_function' does not depend on any axioms
+'Kernel.TwoMechanisms.door_reads_now' does not depend on any axioms
+'Kernel.TwoMechanisms.door_not_function_of_rows' does not depend on any axioms
+'Kernel.TwoMechanisms.SeatModel.offer_alone_never_stands' does not depend on any axioms
+'Kernel.TwoMechanisms.SeatModel.withdrawn_falls' does not depend on any axioms
+'Kernel.TwoMechanisms.SeatModel.same_if_acceptance_answers' does not depend on any axioms
+'Kernel.TwoMechanisms.SeatModel.same_if_acceptance_does_not_answer' does not depend on any axioms
+'Kernel.TwoMechanisms.SeatModel.consent_not_door' depends on axioms: [propext, Quot.sound]

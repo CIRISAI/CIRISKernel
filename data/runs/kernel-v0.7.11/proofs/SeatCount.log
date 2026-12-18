@@ -1,0 +1,11 @@
+'SeatCount.cnt_mono' depends on axioms: [propext, Quot.sound]
+'SeatCount.cnt_congr' depends on axioms: [propext, Quot.sound]
+'SeatCount.no_key_admits_itself' depends on axioms: [propext, Classical.choice, Quot.sound]
+'SeatCount.yes_mono' depends on axioms: [propext, Classical.choice, Quot.sound]
+'SeatCount.met_mono' does not depend on any axioms
+'SeatCount.unanimous_two_removes_nobody' depends on axioms: [propext, Quot.sound]
+'SeatCount.unanimous_others_remove' depends on axioms: [propext, Quot.sound]
+'SeatCount.strict_one_voice' depends on axioms: [propext, Quot.sound]
+'SeatCount.duty_withdrawal_needs_two' depends on axioms: [propext, Quot.sound]
+'SeatCount.wsum_mono' depends on axioms: [propext, Quot.sound]
+'SeatCount.weighted_mono' depends on axioms: [propext, Classical.choice, Quot.sound]

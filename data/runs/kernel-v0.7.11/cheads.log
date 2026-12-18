@@ -1,0 +1,50 @@
+  plant count_heads_unread     caught by: H1 a counted admission names the founding head and has the newest admission in its own past
+  plant all_heads_read         caught by: H4 a moderator lays its seat down and then removes an agent's key alone at the newest head
+  plant head_any_row           caught by: H8 a removal by five names a note naming the newest admission as its head
+  plant past_disjunct_off      caught by: H1 a counted admission names the founding head and has the newest admission in its own past
+  plant changes_any_object     caught by: H1 a counted change of another room in a row's past moves no head of this one
+  plant over_allowed           caught by: H2 an admission in a second room stating that it is counted over the first room's roster
+  plant lone_exempt            caught by: H4 a moderator's lone removal of an agent's key at its seat's head, with a later admission in its own past
+  plant ends_at_heads_unread   caught by: H4 a moderator lays its seat down and then removes an agent's key alone at the newest head
+  plant resign_exempt          caught by: H4 a member resigns, its withdrawal naming its admission and a note with a later admission in its past
+  plant line_concurrent        caught by: H5 the seat's line read directly
+  plant versions_concurrent    caught by: H5 a version extends the founding version with the acknowledged one, which extends a later version, in its past: behind
+  plant cut_before_line        caught by: H5 a reader acknowledged an admission built on an admission of X; a removal of X at the head before it and a sibling adm
+  plant line_void_unlisted     caught by: H1 a removal at the founding head that has not seen the admissions (concurrent with them) concludes; no reader: A and B 
+  plant acks_only              caught by: H5 item 13 (a): the same rows for Y, which signed v2 (its own rows are its acknowledgements, H6): void for it
+  plant line_not_sibling_safe  caught by: H5 the line is sibling-safe (the ruling of 2026-11-27): a reader acknowledged one of two admissions at one head; the oth
+  plant election_exempt        caught by: election the same seating at the founding head, with the newest admission in its past: it concludes nothing (H4)
+  plant contested_unseats_only caught by: rule 5, every act item 13 (b): v1, the version that drops C, is C's counted removal at aD, concurrent with tk: C's voice
+  plant contested_takes_voice  caught by: rule 5, every act item 13 (b): a contested removal takes nothing: in the room of five, the two removals contest each oth
+  plant acceptance_unread      caught by: lone offer self-fork before B accepted: A's second lone conferral, to C, leaves its own offer to B out of its past and c
+  plant accept_after_withdraw_counts caught by: lone offer the same when B accepts only after A withdrew its offer: an acceptance of an ended offer is no standing offer
+  plant concurrent_withdraw_unread caught by: lone offer withdraw and accept concurrent (neither in the other's past), A the lone conferrer: derived by the Constituti
+  plant duty_ranked            caught by: lone offer a single key's own offer of moderate (the lone holder's, conf self), accepted FIRST, and then withdrawn by A:
+  plant lone_offer_unread      caught by: lone offer A, the lone holder, offers moderate to B (no yes yet) and then confers moderate on C alone, the offer in its 
+  plant lone_offer_same_scope  caught by: lone offer any duty: A's standing offer of `review` to B stops its lone conferral of `moderate` on C
+  plant fold_acceptance_unread caught by: lone offer self-fork before B accepted: A's second lone conferral, to C, leaves its own offer to B out of its past and c
+  plant heads_not_antichain    caught by: H1 infrastructure: four of the five naming a5 and g: met at a5, and still refused, the named heads no antichain
+  plant window_opener_old_head caught by: H1 window: an opening at the founding head naming the newest admission: it concludes nothing
+  plant lone_offer_self_path   caught by: lone offer the same on the lone holder's own path: A's own offer of moderate to B (no yes yet), then its own offer of mo
+  plant self_fork_unread       caught by: H1 a removal at the founding head that has not seen the admissions (concurrent with them) concludes; no reader: A and B 
+  plant t_unread               caught by: H7 a row built on the cheap tip, signed on that side only by A and by the keys it seats (B's yes on dc, C's on dc2): the
+  plant rescue_unread          caught by: self-fork (binding off: the removal states `majority`) L' with A and B on aE too: the fork is self-forked and void by T 
+  plant rescue_by_merge        caught by: self-fork the rescue: an admission of Z naming xd and aG (both lines) signed by A and B alone, both voices of the self-f
+  plant rescue_reads_void_seats caught by: self-fork a key that signed both chains is in neither side of T: C signed the honest admissions and cosigned the fork's 
+  plant rescue_counts_forked_voice caught by: self-fork RF1: an admission of Z naming xd and aG, signed by A, B (both sides of xd's fork) and E, a member at its heads
+  plant fork_by_depth          caught by: H7 a row built on the cheap tip, signed on that side only by A and by the keys it seats (B's yes on dc, C's on dc2): the
+  plant meet_tips              caught by: H1 two admissions at the newest head, concurrent, and a removal by five naming both tips: the fold seats both newcomers,
+  plant regime_before_change   caught by: self-fork the protocol raised after g: A and B, who signed nothing of the honest line, pack X1 and X2 from g under the o
+  plant reader_exclusion_unread caught by: H6 a minority packs the room from the founding past (two admissions chained) and removes D with them, for D
+  plant ack_unvoids            caught by: self-fork acknowledging never un-voids: D, whose line holds the chain void, then writes an explicit acknowledgement nami
+  plant void_cuts_in_roster    caught by: H1 a removal at the founding head that has not seen the admissions (concurrent with them) concludes; no reader: A and B 
+  plant t_counts_beneficiary   caught by: self-fork BN: B, who holds review at g, takes moderate at g by its own yes with A; A and B then admit D and E without it
+  plant ack_self_fork_unread   caught by: self-fork one rule for bundles and rosters: an explicit acknowledgement settles only what counts over its own past. R's 
+  plant t_counts_posts         caught by: lone offer WT2: C, D and E post on the siblings' side: a post is no voice, and counts for nothing
+  plant t_counts_sided_seat    caught by: lone offer the lone holder signs a later change with B (A and B confer moderate on F at d1): closed for every reader. Th
+  plant union_no_member_line   caught by: lone offer WR1: the same row with F's voice too (A, C, D, E, F: five of the six others of B) states no count: the duty d
+  plant union_no_duty_line     caught by: lone offer WR3: A, B and F withdraw C's seat (A and B hold a duty at the fork point or by the other line's own non-forke
+  plant union_one_line         caught by: lone offer WR2: WT3's row stating `counted: member` is read as WT3 reads it: it states neither count, so the stated coun
+  plant t_strict_standing      caught by: lone offer the lone holder signs a later change with B (A and B confer moderate on F at d1): closed for every reader. Th
+  plant regime_protocol_only   caught by: self-fork two founders seated concurrently at g (f4 by one founders' amendment, f5 by another, each restating 3/4): conc
+RESULT: ok: 172 cases (19 EDGE), 3 of roster versions, the line read directly, 27506 arrival orders, 49 of 49 planted breaks caught

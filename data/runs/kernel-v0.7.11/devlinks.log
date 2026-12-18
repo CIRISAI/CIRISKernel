@@ -1,0 +1,5 @@
+  plant links_unread           caught (6)
+  plant links_seen_read        caught (1)
+  plant links_merge_seats      caught (6)
+  plant links_head_past_read   caught (5)
+RESULT: ok: 14 cases in 3 orders, 400 random rooms (1436 conclusions a link added, 0 taken back), 4 of 4 planted breaks caught

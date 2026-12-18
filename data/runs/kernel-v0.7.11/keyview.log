@@ -1,0 +1,30 @@
+  plant key_view_unread          caught by: a cosigned row: C, one cosigner, revoked itself after 2 (naming nothing); x signed at 3: C
+  plant cosigner_key_unchecked   caught by: a cosigned row: C, one cosigner, revoked itself after 2 (naming nothing); x signed at 3: C
+  plant window_key_view_unread   caught by: a revoked key's late window answer: h2 revoked itself (naming the founding record alone, s
+  plant ballot_key_view_unread   caught by: a rotated key's late ballot: E rotated to E2, the rotation not naming E's ballot: it drops
+  plant lift_key_view_unread     caught by: K2e: a lift objection by a key revoked late: m2's revocation holds the room up to lm, not 
+  plant receipt_key_view_unread  caught by: K3c: a single key's receipt of a lone removal by a key revoked late: p2's revocation holds
+  plant lone_key_view_unread     caught by: K3e: a lone act by a revoked key: p1's revocation holds ag, not its lone removal x: x does
+  plant retired_key_revokes      caught by: and one concurrent with the rotation (naming only x) is no end either while the rotation s
+  plant taken_up_unread          caught by: and for F, whose receipt took x up before it held the wipe: x concludes (settled on F's li
+  plant reader_line_unchecked    caught by: own_row (iv), ruled strict: the reader's row concurrent with its own `registered` revocati
+  plant own_unconcluded_unread   caught by: own_row (i): a row the reader signed takes the row up though it concluded nothing: got Fal
+  plant own_claimed_cosigner     caught by: and for p3, which only cosigned xm (STRICT own_row, review-48 R2s: a cosignature listed on
+  plant registered_end_unread    caught by: r106 K1r: a key's row concurrent with its registered self-unseat (the seat lane's revocati
+  plant retired_registered_ends  caught by: r114 (c) TR1 (seat lane), ruled (1): a rotation concurrent with the owner's revocation, in
+  plant revoked_key_rotates      caught by: r114 TR2 (key lane): the thief's rotation with the revocation in its past concludes nothin
+  plant void_reopens             caught by: r118 TR1v2: after the roster's void, a second rotation without the void in its past retire
+  plant registered_count_ends    caught by: the lone act: a group-counted unseat of C's registered seat is no end of C: C's row after 
+  plant final_count_unread       caught by: and with x final by acknowledgement (four of seven receipts): x stands for everyone, a rea
+  plant final_seat_unread        caught by: and with x final by acknowledgement (four of seven receipts): x stands for everyone, a rea
+  plant rotated_seat_unspared    caught by: a founder whose key was rotated, the rotation not naming the founding record, keeps its se
+  plant final_protects_late      caught by: a voice whose own end is in the final count's past never stands, x given as final: got Tru
+  plant receipt_unclean_counts   caught by: M1d: x signed with C at 3 concurrent with C's revocation (not holding it), receipted by F,
+  plant receipt_outside_base_counts caught by: a removal with receipts of one member and the member it removes: not final: final ['x'], e
+  plant rotation_void_unread     caught by: N2b: P's roster (P1 and P2) evicts T citing the thief's rotation: the rotation is VOIDED, 
+  plant voided_successor_kept    caught by: edge (3): a voided rotation's rows by the rotated-to key fall by the cut rule: T's row aT,
+  plant disputed_key_voices      caught by: edge (2): the old key it claims to succeed is no voice of the void: P1 and the stolen C si
+  plant clean_signers_only       caught by: N3b: with receipts by F, G, A and E each holding the revocation: C is a voice of x through
+  plant roster_end_any_object    caught by: N1d: a void from a room that is not the person's self roster (Q evicts C2 citing the owner
+  plant final_reads_stated       caught by: M1d: x signed with C at 3 concurrent with C's revocation (not holding it), receipted by F,
+RESULT: ok: 110 cases, 29 of 29 planted breaks caught

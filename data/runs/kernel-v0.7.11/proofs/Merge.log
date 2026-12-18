@@ -1,0 +1,11 @@
+'Kernel.Merge.mem_common' depends on axioms: [propext, Quot.sound]
+'Kernel.Merge.common_nodup' depends on axioms: [propext]
+'Kernel.Merge.common_is_waiting_roster' depends on axioms: [propext, Quot.sound]
+'Kernel.Merge.merge_voices_in_every_tip' depends on axioms: [propext, Quot.sound]
+'Kernel.Merge.merge_counted_one_tip' does not depend on any axioms
+'Kernel.Merge.merges_share_signer' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Kernel.Merge.no_double_signer_one_merge' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Kernel.Merge.merge_on_void_tip_void' does not depend on any axioms
+'Kernel.Merge.merge_on_cut_tip_void' does not depend on any axioms
+'Kernel.Merge.merge_counts' does not depend on any axioms
+'Kernel.Merge.countedCommon_ent_anti' depends on axioms: [propext]

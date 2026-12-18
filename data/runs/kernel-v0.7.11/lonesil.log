@@ -1,0 +1,35 @@
+  a lost phone: the target's rows all older than or equal to the cited one: lands                                landed     ok
+  a later row, concurrent with the landing, is a sign of life                                                    contested  ok
+  a row at the cited instant (a tie) is no sign of life                                                          landed     ok
+  a row earlier than the cited one is no sign of life                                                            landed     ok
+  a row with no instant is a sign of life                                                                        contested  ok
+  a row with the proposal in its past is a sign of life at any instant                                           contested  ok
+  the held row cites none: every row of the target, held concurrent with the landing, counts                     contested  ok
+  the held row cites none and a later row follows                                                                contested  ok
+  a cited row of the target with no instant gives no reference: every OTHER row counts (x does), the cited one n contested  ok
+  a cited row with no instant is never a sign of life itself: the same world without x lands                     landed     ok
+  the same with the cited row not held (V1: nothing older counts): lands                                         landed     ok
+  line 3: the target's own landing that removes the asker, older than the cited row and not in the held row's pa contested  ok
+  a lost phone with an old objection to something else, cited and not named: it comes off (line 3 is narrow)     landed     ok
+  the cited row not held and the target objects: contested                                                       contested  ok
+  the cited row not held and a later plain row of the target (no objection): V1 lands                            landed     ok
+  the newest of the rows cited is the reference                                                                  landed     ok
+  the newest of the rows cited is the reference: one past it counts                                              contested  ok
+  the held row cites only an older row: a later row of the target, concurrent with the landing, counts           contested  ok
+  a later row of the target in the held row's past, beyond the cited one: no receipt                             open       ok
+  each asks to remove the other: A's landing has B's landing in its past (A's own removal landed): it concludes  open       ok
+  each asks to remove the other: B's proposal reads landed                                                       landed     ok
+  each asks to remove the other, A's second post cites nothing: A's landing has no B landing in its past, B's ro contested  ok
+  each asks to remove the other: A only CITES B's landing (no parent): nothing is waited for, and both read cont contested  ok
+  ... and B's proposal reads contested too                                                                       contested  ok
+  a late row of the target (after the cited one) beside the first landing: the first landing alone is contested  contested  ok
+  a late row of the target, then a new held row citing it and a new landing naming the first: the second landing landed     ok
+  a row of another key cited gives no reference                                                                  landed     ok
+  plant silence_past_unread        caught by 2 cases
+  plant silence_tie_alive          caught by 1 cases
+  plant silence_no_instant_silent  caught by 1 cases
+  plant silence_unheld_counts_all  caught by 1 cases
+  plant silence_line3_unread       caught by 1 cases
+  plant silence_line3_wide         caught by 1 cases
+  plant silence_cited_row_counts   caught by 1 cases
+check_lone_silence: 27 cases, 0 differences, 7/7 plants caught

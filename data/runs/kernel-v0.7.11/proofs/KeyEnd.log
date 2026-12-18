@@ -1,0 +1,7 @@
+'KeyEnd.live_perm' depends on axioms: [propext]
+'KeyEnd.live_mono' depends on axioms: [propext]
+'KeyEnd.live_own_rows' depends on axioms: [propext, Quot.sound]
+'KeyEnd.live_le_ceiling' depends on axioms: [propext, Quot.sound]
+'KeyEnd.ended_not_live' depends on axioms: [propext, Quot.sound]
+'KeyEnd.ended_stays_ended' depends on axioms: [propext, Quot.sound]
+'KeyEnd.bound_reads_row' does not depend on any axioms

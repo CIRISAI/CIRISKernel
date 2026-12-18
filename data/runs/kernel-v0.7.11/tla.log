@@ -1,0 +1,11 @@
+ok    ConferralEnd  1170592 distinct states, diameter  15,   82s   plant caught: Invariant Inv_MembersByPast is violated; after_rx: Invariant Inv_NotInForceFromEnd is violated; arrival: Invariant Inv_Fold is violated; bulk_after: Invariant Inv_NotInForceFromEnd is violated; converge: Invariant Inv_NodesAgree is violated; naming: Invariant Inv_NamingEndVoid is violated; own_head: Invariant Inv_ForwardNeverVoidsAtOwnHead is violated; receipts: Invariant Inv_ReceiptedStays is violated; say: Invariant Inv_OneSay is violated; self: Invariant Inv_NotInForceFromEnd is violated; selflift: Invariant Inv_ReceiptedStays is violated
+ok    Cut              2048 distinct states, diameter  12,    1s   plant caught: Invariant Inv_Incremental is violated
+ok    DeviceList      14871 distinct states, diameter   4,    1s   plant caught: Invariant Inv_AckedOwnerNoThiefKeyBeside is violated; any: Invariant Inv_UnapprovedBlocksNothing is violated; cancel: Invariant Inv_OnlyARemovalTakesOff is violated
+ok    Door             1024 distinct states, diameter  11,    1s   plant caught: Invariant Inv_WaitsNotRefused is violated
+ok    MinorSuspend    49152 distinct states, diameter  19,    2s   plant caught: Invariant Inv_NodesAgree is violated; equal_level_minor_wins: Invariant Inv_Ladder15Then19 is violated
+ok    MinorVoid       14336 distinct states, diameter  18,    1s   plant caught: Invariant Inv_NodesAgree is violated; retracted_adult_lifts: Invariant Inv_RetractedProofLiftsNothing is violated
+ok    Purge            2304 distinct states, diameter  13,    1s   plant caught: Invariant Inv_PurgeChangesNothing is violated
+ok    ReaderLine      13924 distinct states, diameter  19,    2s   plant caught: Invariant Inv_Function is violated
+ok    StandingProtection    16384 distinct states, diameter  15,    2s   plant caught: Invariant Inv_Fold is violated; equal_level_minor_wins: Invariant Inv_LaterAssuredAdultLifts is violated
+ok    TrustWalk        2480 distinct states, diameter   5,    1s   plant caught: Invariant Inv_AgreesWithLean is violated
+tla: 10 specs, 1287115 distinct states, 10 pass with their plant caught; Door states fixture current; 2 configurations, 10250 distinct held states, 10160 act answers, 0 disagreements
