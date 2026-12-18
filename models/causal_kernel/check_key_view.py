@@ -183,6 +183,27 @@ XCC = x_row("ABD", at=3, cites=("cC",))
 RXV = [rack("rF", "F", ("x", "vC")), rack("rG", "G", ("x", "vC")), rack("rA", "A", ("x", "vC")),
        rack("rE", "E", ("x", "vC"))]
 
+# a member's removal under the room's protocol is counted over the members less the one it removes: that member's receipt is none
+# of the n - t + 1 (five members, E removed by A, B, C: n = 4, t = 3, two receipts of A, B, C, D settle it)
+ROOM5 = ST.found("g", "A", tuple("ABCDE"), {}, cosigners=tuple("BCDE"))
+XRM = ST.unseat("x", "A", "E", "member", "g", "group", ("g",), head=("g",), policy="community_remove", cosigners=("B", "C"))
+RECS5 = [KE.rec("k" + k, k, 0, None, typ="pseudonym") for k in "ABCDE"]
+XREC = ST.offer("x", "A", (), "record", "g", "group", ("g",), head=("g",), cosigners=("B", "C", "D"), name="a new name")
+ROOM5M = ST.found("g", "A", tuple("ABCDE"), {"moderate": ("A",)}, cosigners=tuple("BCDE"))
+XRC = ST.unseat("x", "B", "A", "moderate", "g", "group", ("g",), head=("g",), policy="moderator_recall", cosigners=("C", "D"))
+# (name, seat rows, key rows, the acts final by acknowledgement)
+FINAL_CASES = [
+    ("a removal with receipts of one member and the member it removes: not final", [ROOM5, XRM, rack("r1", "A"), rack("r2", "E")], RECS5, []),
+    ("a removal with receipts of two members it is counted over: final", [ROOM5, XRM, rack("r1", "A"), rack("r2", "D")], RECS5, ["x"]),
+    ("a removal with one receipt: not final", [ROOM5, XRM, rack("r1", "A")], RECS5, []),
+    # two counts read one row. Joined so that EVERY one is met (a change of the record): a cut must meet each, so the largest t
+    # is the one receipts have to block (t = 4 of 5 here: two receipts settle). Read by EITHER (a moderator's recall: the duty
+    # holders' count or the members'): the duty holders' count has no t, so the row is never final by acknowledgement
+    ("a change of the record under two joined counts, two receipts of five: final", [ROOM5, XREC, rack("r1", "A"), rack("r2", "B")], RECS5, ["x"]),
+    ("a change of the record under two joined counts, one receipt: not final", [ROOM5, XREC, rack("r1", "A")], RECS5, []),
+    ("a moderator's recall with every other member's receipt: never final", [ROOM5M, XRC] + [rack("r" + k, k) for k in "BCDE"], RECS5, []),
+]
+
 CUT = [
     # (name, rule, seat rows, key rows, reader, probe row, seat asked or None, expected)
     ("the thief's wipe naming nothing (C's stolen key revokes itself, holding no row): for a reader with no line, "
@@ -540,7 +561,7 @@ PLANTS = (("key_view_unread", ST.MUT), ("cosigner_key_unchecked", ST.MUT), ("win
           ("lone_key_view_unread", ST.MUT), ("retired_key_revokes", KE.MUT),
           ("taken_up_unread", KE.MUT), ("reader_line_unchecked", KE.MUT), ("own_unconcluded_unread", KE.MUT),
           ("own_claimed_cosigner", KE.MUT), ("registered_end_unread", KE.MUT), ("retired_registered_ends", KE.MUT), ("revoked_key_rotates", KE.MUT), ("void_reopens", KE.MUT), ("registered_count_ends", CP.MUT), ("final_count_unread", KE.MUT), ("final_seat_unread", KE.MUT), ("rotated_seat_unspared", ST.MUT), ("final_protects_late", KE.MUT),
-          ("receipt_unclean_counts", ST.MUT), ("rotation_void_unread", KE.MUT), ("voided_successor_kept", KE.MUT),
+          ("receipt_unclean_counts", ST.MUT), ("receipt_outside_base_counts", ST.MUT), ("rotation_void_unread", KE.MUT), ("voided_successor_kept", KE.MUT),
           ("disputed_key_voices", ST.MUT), ("clean_signers_only", ST.MUT), ("roster_end_any_object", ST.MUT),
           ("final_reads_stated", ST.MUT))
 SIGNED = ("x", "cC", "c2", "be", "o2", "r2")                                   # the rows whose per-key answers the fixture carries
@@ -557,6 +578,9 @@ def run():
     for name, rule, sr, kr, reader, probe, seat, want in CUT:
         got = cut_answer(rule, sr, kr, reader, probe, seat)[0]
         if got != want: bad.append("%s: got %s" % (name, got))
+    for name, sr, kr, want in FINAL_CASES:
+        got = sorted(finals(sr, RULE, kr))
+        if got != want: bad.append("%s: final %s, expected %s" % (name, got, want))
     for name, sr, kr, rid, k, reader, want in ROSTER_DIRECT:
         KS, roster, final = plain(sr, kr, RULE)
         got = KE.counts_by(KS, rid, k, reader, final, roster)
@@ -600,6 +624,11 @@ def fixture():
         out.append({"name": name, "rule": "window", "seat": [r["id"] for r in sr], "rows": list(sr) + list(kr),
                     "view": view, "counts": per, "voices": None, "probe": probe, "concluded": c, "final": fin,
                     "stands": ["AG", "agent", "g", st]})
+    for name, sr, kr, want in FINAL_CASES:
+        got, final = cut_answer("seat", sr, kr, None, "x", None)
+        assert final == want, name
+        out.append({"name": name, "rule": "seat", "seat": [r["id"] for r in sr], "rows": list(sr) + list(kr), "view": True,
+                    "counts": [], "voices": None, "reader": None, "final": final, "probe": "x", "concluded": got})
     for name, rule, sr, kr, reader, probe, seat, want in CUT:
         got, final = cut_answer(rule, sr, kr, reader, probe, seat)
         e = {"name": name, "rule": rule, "seat": [r["id"] for r in sr], "rows": list(sr) + list(kr), "view": True,

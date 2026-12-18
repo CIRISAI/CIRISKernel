@@ -411,9 +411,12 @@ def accept_edge(kind):
                  policy="community_invite", cosigners=("p3", "p4"), asserted_at=50)
     return stamp(kind, r + [GZ, pr, ac, w] + after_rows(kind, "ac")), "az"
 case("row 9: a device removed and added back accepts an invitation, naming its new place or only its old one", accept_edge,
-     "seated_p1", r9=T, r9old=T)
-# (the add back landed by a later yes the act does not have in its past, worlds r9yes and r9yesc: the crate's act_signs_held reads
-# the device from the act's own past and stops there; fixed in 0.7.9 with these worlds)
+     "seated_p1", r9=T, r9old=T, r9yes=T, r9yesc=T)
+# (r9yes: the add back landed by a yes the act does not have in its past: the list is read from the rows held; r9yesc: the act cites
+# the yes)
+# a device that two persons' lists hold accepts for one of them, naming both lists or only that person's: nobody's (CC 4.4.3.30)
+WORLDS.update({"two_one": ([P1B, X1B], ("a1b",), "p1b")})
+case("two lists: a device on two persons' lists accepts an invitation for one of them", accept_edge, "seated_p1", two=F, two_one=F)
 case("rows 2 to 8b: a person's device accepts an invitation to a public room", accept_edge, "seated_p1",
      unnamed={"r4": T, "r5": T}, **EDGE_WANT_ACCEPT)      # unnamed, nothing tells it from one made before the removal: the seat stands (R3a)
 

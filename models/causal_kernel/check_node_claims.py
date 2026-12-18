@@ -156,6 +156,8 @@ PERSONS = [
      R + [dict(bind("p1b", ("a1b",)), at=35), K.KE.revoke("rvD", "p1b", 25, ("a1b",))], owner, True, None),
     ("N7.3 the same stating no moment: it falls",
      R + [dict(bind("p1b", ("a1b",)), at=35), K.KE.revoke("rvD", "p1b", None, ("a1b",))], owner, True, None),
+    ("N4.12 the same, the binding naming only the founding row (the link from everything held): it stands",
+     R3[:-1] + [bind("p1b", ("S1",)), dict(EV1B, tt=("nb",))], owner, True, "p1"),
     ("N4.11 the removal names the binding as trusted, beside it: it stands",
      R3[:-1] + [bind("p1b", ("a1b", "a1c")), dict(EV1B, tt=("nb",))], owner, True, "p1"),
 ]

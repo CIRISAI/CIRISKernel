@@ -4981,11 +4981,34 @@ def reseated_before(S, e, rid, k):
     return any(q in mine and e["id"] in S.anc[q] for q in seat_rows)
 
 
-def author_unreached(S, rid, k):
+def lists_hold_two(P, past, rid, k):
+    """An AUTHORED act and a key on two persons' lists (CC 4.4.3.30, ruled 2026-12-17: "a roster key speaks for no party where
+    two selves' rosters hold it"): whether two persons' lists hold key k for the act on row `rid`, read from every row HELD. A
+    list holds k where k has a standing seat on it over the rows held; a list whose removal of k is in the act's OWN past does
+    not hold it for that act. A removal beside the act, or after it, frees nothing: otherwise a removal arriving later would give
+    a voice to a row that had none. A vote is not read here: it is read in its counted row's own past (R3b), so that a count
+    that concluded stays concluded. MUTATION two_lists_by_past: the lists are read from the act's own past alone."""
+    if "two_lists_by_past" in MUT: return False
+    if k in agent_keys(P) and "agent_speaks" not in MUT: return False     # an agent's key is its own, whatever list names it
+    by = {q["id"]: q for q in P}
+    selfs = {q["id"] for q in P if q["kind"] == "offer" and q.get("obj") == q["id"] and kind_of(by, q["id"]) in SELF_KINDS}
+    # a key that no two lists name is on no two lists (the cheap test first)
+    named = {by[g]["signer"] for g in selfs if by[g]["signer"] == k} | {
+        by[q["obj"]]["signer"] for q in P if q["kind"] in ("offer", "open") and q.get("obj") in selfs and k in (q.get("to") or ())}
+    if len(named) < 2: return False
+    ends = {e["id"] for e in _end_rows(P)}
+    rows = [q for q in P if q["id"] not in ends or past(q["id"], rid)]
+    return len(persons_named(rows, k)) > 1
+
+
+def author_unreached(S, rid, k, own=frozenset()):
     """Some end of key k that the reader holds (a landed eviction from a self roster, or a revocation of either form)
-    does not reach row rid (M10.5)."""
+    does not reach row rid (M10.5). `own`: the persons whose lists hold k in the row's past; where there is one, the removal
+    of k from ANOTHER person's list is not read here (the two-lists rule reads it, lists_hold_two; MUTATION other_list_end_read)."""
+    evs = key_evictions(S, k)
+    if own and "other_list_end_read" not in MUT: evs = [e for e in evs if person_key(S.Cs, e.get("obj")) in own]
     return any(not end_reaches(S, e, rid) for e in key_revocations(S, k)) \
-        or any(not end_reaches(S, e, rid) and not reseated_before(S, e, rid, k) for e in key_evictions(S, k))
+        or any(not end_reaches(S, e, rid) and not reseated_before(S, e, rid, k) for e in evs)
 
 
 def voice_at(S, rid, k):
@@ -5006,7 +5029,10 @@ def author_person_at(S, rid, k):
     softened_revocation_grants: the revocation's reading given to every row (M10.6')."""
     p = voice_at(S, rid, k)
     if p is None or "end_in_past_only" in MUT or "softened_revocation_grants" in MUT: return p
-    return None if author_unreached(S, rid, k) else p
+    if lists_hold_two(S.Cs, lambda a, b: a in S.anc.get(b, ()), rid, k): return None
+    anc = S.anc[rid]
+    own = frozenset(persons_named([q for q in S.Cs if q["id"] in anc or q["id"] == rid], k))
+    return None if author_unreached(S, rid, k, own) else p
 
 
 def author_revoker_at(S, rid, k):
@@ -5346,7 +5372,9 @@ def room_acceptance(by, a):
 
 
 def rep_for_act(P, past, rid, k, member=False):
-    """rep_of(P, k) as the act on row `rid` reads it (act_rows): the person key `k` acts for there, or None."""
+    """rep_of(P, k) as the act on row `rid` reads it (act_rows): the person key `k` acts for there, or None. A key that two
+    persons' lists hold for the act acts for nobody (lists_hold_two)."""
+    if lists_hold_two(P, past, rid, k): return None
     return rep_of(act_rows(P, past, rid), k, member)
 
 
@@ -6683,7 +6711,11 @@ def final_by_ack(S, fid, KS=None, roster=frozenset()):
         on = set(f.get("on", ()))
         return not any(q["id"] != fid and (q.get("target") == fid or on & set(q.get("cuts", ())))
                        for q in KS.Cs if q["id"] in past_a)
-    rec = {a["signer"] for a in S.Cs if a["kind"] == "ack" and a.get("of") == fid and a["signer"] in M and clean(a)}
+    # the receipts that block a cut are those of the members the cut is counted over (Settled.ack_blocking_quorum: the blocking
+    # list is inside the counted set): where the count leaves out the key it removes, that key's receipt blocks nothing
+    # (MUTATION receipt_outside_base_counts: any member's receipt counts)
+    base = M if len(M) == n or "receipt_outside_base_counts" in MUT else M - set(f.get("to", ()))
+    rec = {a["signer"] for a in S.Cs if a["kind"] == "ack" and a.get("of") == fid and a["signer"] in base and clean(a)}
     return len(rec) >= max(1, n - t + 1)
 
 
