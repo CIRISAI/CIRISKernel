@@ -28,6 +28,7 @@ Part 2. Planted breaks (seat.MUT), each of which must change a case's answer:
                           device brings the author back into the base (KP-B)
     remover_counted_over  the count's receipt keeps the remover's person in its base (KP-C)
     opener_withdrawal_voter  the opener's own withdrawal needs a person: a revoked opener withdraws nothing (r78k)
+    opener_withdrawal_by_key the opener's own withdrawal is the signing key's alone: another device of its person withdraws nothing
     apart_by_key          a named key set apart by key only: a device-held duty's person votes on its recall (r78k)
     person_keys_by_offer  a person's keys read as every key ever offered to its rosters: an evicted device kept
     nodes_by_offer        an owner's nodes read from the offers, not the owner seat: an unsigned or ended binding binds
@@ -414,6 +415,7 @@ LATENT_SPEC = {"policy": "moderation_action", "counted": "member", "concluder": 
                "at_once": (("withdraw", "one", "opener", "refused"), ("object", ("more", 1, 2, 2), "others", "refused")),
                "silent": None, "at_close": (), "default": "landed"}
 LWB = [r for r in WBASE if r["id"] != "op"] + [WN.opener("op", "p1", LATENT, "gc", ("gc",))]
+LWB_DEV = [r for r in WBASE if r["id"] != "op"] + [WN.opener("op", "p1b", LATENT, "gc", ("gc",))]     # p1's device opens it
 LREC = ST.offer("rec", "p1", "p1", "registered", "p1", "self", ("op",))
 LRV = ST.unseat("rv", "p1", "p1", "registered", "p1", "self", ("rec",))
 LATENT_CASES = [
@@ -421,6 +423,14 @@ LATENT_CASES = [
     ("the opener revoked its key, a key of no person, and withdraws: still the opener's own, refused",
      LWB + [LREC, LRV, WN.answer("w", "p1", "op", "withdraw", ("op", "rv"))], "refused"),
     ("another member's withdrawal is none", LWB + [WN.answer("w", "p2", "op", "withdraw", ("op",))], "open"),
+    # the opener's own is its PERSON's: any live device of the person that opened it withdraws it (0.7.15; MUTATION
+    # opener_withdrawal_by_key: only the key that signed the proposal)
+    ("another device of the opener's person withdraws the proposal: the person's own, refused",
+     LWB + [WN.answer("w", "p1b", "op", "withdraw", ("op",))], "refused"),
+    ("a device opens it and the person's first key withdraws it: refused",
+     LWB_DEV + [WN.answer("w", "p1", "op", "withdraw", ("op",))], "refused"),
+    ("a device opens it and another person's device withdraws: none",
+     LWB_DEV + [WN.answer("w", "p2b", "op", "withdraw", ("op",))], "open"),
 ]
 
 
@@ -1895,6 +1905,30 @@ LANDED_FX += [
 ]
 
 
+# 0.7.15: rule 4 for a landed lone-path eviction, and a change built on one that was presented as a counted row. No
+# fixture asked either: the planted breaks of the crate at these two places failed no test.
+_FXQ_L = FXDUAL + [dual_evict(), WN.receipt("r", "k1", "op", 0), WN.landing("L", "k1", "op", "r", "landed", EW, ())]
+LANDED_FX += [
+    # an eviction that landed by its count stands whatever the target signs beside the landing (above); rule 4 then reads
+    # it as it reads a counted eviction: the key is out for a row that has every row the landing names in its past
+    ("a landing that met its count, and a row of the target beside it that holds the two rows the landing names: the "
+     "target is out at that row (rule 4, as for a counted eviction)", FXQ + [R("lz", "note", "g1", ("r", "a1"))], "person_at",
+     "lz", "g1", None, False, None),
+    ("the same where the target's row holds the held row and not the approval: not every row the landing names, so its "
+     "person still", FXQ + [R("lw", "note", "g1", ("r",))], "person_at", "lw", "g1", None, False, "g1"),
+    ("the same where the target's row holds only the request: its person still", FXQ + [R("ly", "note", "g1", ("op",))],
+     "person_at", "ly", "g1", None, False, "g1"),
+    ("another key's row beside the landing that holds the two rows it names, asked of the target: out there too",
+     FXQ + [R("lv", "note", "k2", ("r", "a1"))], "person_at", "lv", "g1", None, False, None),
+    # the one presentation (a counted removal that opens its own window) landed by its landing, not by its count: the
+    # landing is the head, and a change that names it counts
+    ("the one presentation landed by its landing, then an addition at the landing by the two keys left: it counts",
+     _FXQ_L + [add("d3", "S", "k3", ("k1", "k2"), ("L",))], "person_keys", None, "g1", None, False, ["k1", "k2", "k3"]),
+    ("the same addition naming the proposal as its head: the landing is the newest change, and it concludes nothing",
+     _FXQ_L + [add("d3", "S", "k3", ("k1", "k2"), ("op",))], "person_keys", None, "g1", None, False, ["k1", "k2"]),
+]
+
+
 def dual_ev(oid, who, tgt, head, names=()):
     o = evict_(oid, "S", tgt, (who,), head)
     return dict(o, window="self_roster_evict", slot=("win", oid), names=tuple(names) + tuple(h for h in head if h not in names))
@@ -2550,7 +2584,7 @@ def landed_fx_problems():
 
 PLANTS = ("person_evict_unread", "person_first", "person_any_kind", "person_end_unread", "concurrent_eviction_unread",
           "persons_unread", "base_by_key", "revoked_voice_kept", "agent_speaks", "lift_author_device", "genesis_unread",
-          "fold_lift_by_key", "fold_author_by_key", "remover_counted_over", "opener_withdrawal_voter",
+          "fold_lift_by_key", "fold_author_by_key", "remover_counted_over", "opener_withdrawal_voter", "opener_withdrawal_by_key",
           "apart_by_key", "person_keys_by_offer", "nodes_by_offer", "nodes_two_owners_kept", "nodes_revocation_unread",
           "evicted_genesis_speaks", "rival_roster_kept", "seated_key_founds",
           "rebinding_unread", "landed_eviction_unread", "landed_add_unread", "landing_recount_unread", "landing_tt_read", "end_reach_at_landing", "answer_words_unread", "empty_head_concludes", "landing_head_stale_unread", "open_window_void_all", "gone_unstanding_unread", "voice_scope_self", "reseat_unread", "day_always_passed",

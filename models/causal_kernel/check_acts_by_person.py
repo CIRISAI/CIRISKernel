@@ -721,8 +721,11 @@ BA_SEEN = dict(EV, names=tuple(EV["names"]) + ("wp",))          # the removal's 
 BA_TWO = ROSTERS + [P1B, X1B, room(("a1b", "x1b"))]             # p1b on p1's list and on p2's
 
 
-def by_author(rows):
+def by_author(rows, kept=None):
+    """`kept`: what a holder kept of the target's past, (signer, instant, the ids of the key-end rows it held), where the rows
+    present the target without that past; None: read from the rows (seat.key_ends_before over the target's past as held)."""
     def b(kind): return rows, "wp"
+    b.kept = kept
     return b
 for _name, _rows, _want in (
     ("a row signed on a person's second device is taken back from the first", ROSTERS + [P1B, room(("a1b",)), post("c6", "p1b"),
@@ -745,10 +748,22 @@ for _name, _rows, _want in (
      BA_TWO + [post("c1", "p1"), ST.withdraw("wp", "p1b", "c1", ("c1",))], [F, F]),
     ("and neither person's device takes back what that key signed", BA_TWO + [post("c5", "p1b"),
                                                                            ST.withdraw("wp", "p1", "c5", ("c5",))], [F, F])):
-    case("whose withdrawal: " + _name, by_author(_rows), "by_author", first=_want)
+    case("whose withdrawal: " + _name, by_author(_rows), "by_author", first=_want + _want[1:])
+# a target whose own past the holder dropped (0.7.15): the form that reads what it kept (seat.withdrawal_by_author `kept`). The
+# third answer is that form's; above it is always the second, the kept ids being the target's own past's
+BA_BARE = CK.row("c8", "post", "p1b", ("g",), room="g")         # c8 as a holder that dropped its past presents it: the removal not named
+for _name, _rows, _kept, _want in (
+    ("the person's live device takes back nothing its removed device signed after the removal",
+     BA + [EV, BA_NEW, ST.withdraw("wp", "p1c", "c8", ("c8",))], None, [F, F, F]),
+    ("the same post presented without its past reads as a row beside the removal; with the removal's id kept, as it was",
+     BA + [EV, BA_BARE, ST.withdraw("wp", "p1c", "c8", ("c8", "e1b"))], ("p1b", None, ("e1b",)), [T, T, F]),
+    ("and with nothing kept it reads as beside the removal still: a holder that kept nothing waits and does not ask",
+     BA + [EV, BA_BARE, ST.withdraw("wp", "p1c", "c8", ("c8", "e1b"))], ("p1b", None, ()), [T, T, T])):
+    case("whose withdrawal: " + _name, by_author(_rows, _kept), "by_author", first=_want)
 
 
 PLANTS = ("target_by_key", "own_key_refused", "removed_key_takes_back", "same_key_always", "two_lists_own_refused", "target_by_authority",
+          "kept_ends_unread",
           "offer_accept_by_key", "removal_takes_seat", "acceptance_ended_by_any", "founding_key_view_unread", "lone_conferral_kept", "key_row_any_window", "key_row_class_unread", "revoked_list_by_reach", "election_held_unread", "revoked_after_unread", "revoked_seat_unspared", "end_reach_at_landing", "trusted_through_ignored", "offer_withdrawn_by_key", "countersign_held_unread", "links_take", "reconsider_reader_unread", "links_unread", "act_link_in_past_only", "act_end_unreached_unread", "lone_act_by_key", "lone_removal_by_key", "reconsider_target_by_key", "review_by_key", "release_by_key",
           "reply_by_key", "stay_by_key", "resign_by_key", "remover_by_key", "receipt_by_key", "countersign_by_key")
 
@@ -758,15 +773,25 @@ def run(build, kind, query, order=None):
     if order is not None:
         rows = [rows[0]] + order(rows[1:])
     with through_keys(rows):
-        return run_rows(rows, qid, query)
+        return run_rows(rows, qid, query, getattr(build, "kept", None))
 
 
-def run_rows(rows, qid, query):
+def kept_of(S, qid, kept=None):
+    """What the kept form is given for withdrawal `qid`: `kept` as stated, else the target's signer, its instant and the key-end
+    rows of its own past as held (seat.key_ends_before). None where the target is not held and nothing is stated."""
+    if kept is not None: return kept[0], kept[1], tuple(sorted(kept[2]))
+    t = S.by.get((S.by.get(qid) or {}).get("target"))
+    return None if t is None else (t["signer"], t.get("at"), tuple(sorted(ST.key_ends_before(S, t["id"]))))
+
+
+def run_rows(rows, qid, query, kept=None):
     if query == "members": return members(rows, "gc")
     if query == "seated": return "z" in members(rows, "gc")
-    if query == "by_author":          # [the seat rule concludes the withdrawal, it is its author's over the rows held]
+    if query == "by_author":          # [the seat rule concludes the withdrawal, it is its author's over the rows held, and by what was kept]
         S = ST.concluded_linked(CK.kept(list(rows)), RULE)
-        return [bool(S.C.get(qid)), bool(ST.withdrawal_by_author(S, qid))]
+        k = kept_of(S, qid, kept)
+        return [bool(S.C.get(qid)), bool(ST.withdrawal_by_author(S, qid)),
+                bool(k is not None and ST.withdrawal_by_author(S, qid, kept=k))]
     if query == "reader_concl":       # the withdrawal of a post stands only where its signer speaks for someone at it, read at the reader
         S = ST.concluded_linked(CK.kept(list(rows)), REACH_RULE)
         w = S.by["wp"]
@@ -847,8 +872,14 @@ def fixture(with_refs):
                     KEYVIEW[0] = False
                     refs = {}
                     rs = with_refs(rows, refs)
-                    out.append({"name": "%s [%s%s]" % (name, kind, "" if named else ", unnamed"), "rows": rs, "refs": refs,
-                                "query": query, "row": qid, "want": run(build, kind, query)})
+                    e = {"name": "%s [%s%s]" % (name, kind, "" if named else ", unnamed"), "rows": rs, "refs": refs,
+                         "query": query, "row": qid, "want": run(build, kind, query)}
+                    if query == "by_author":      # what the kept form is given: the target's signer, its instant, the ids kept
+                        with through_keys(rows):
+                            k = kept_of(ST.concluded_linked(CK.kept(list(rows)), RULE), qid, getattr(build, "kept", None))
+                        e["kept"] = None if k is None else {"signer": k[0], "at": k[1], "ends": list(k[2]),
+                                                            "stated": getattr(build, "kept", None) is not None}
+                    out.append(e)
     finally:
         NAMED[0] = True; KEYVIEW[0] = True
     return {"cases": out}

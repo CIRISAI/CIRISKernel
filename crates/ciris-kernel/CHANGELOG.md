@@ -1,5 +1,38 @@
 # Changelog — ciris-kernel
 
+## [0.7.15]
+
+A reading for a holder that dropped a row's past, and cases for planted breaks that failed no test. The pin is unchanged
+(CIRISConstitution `rc24` at `f4b36c4`).
+
+- **Taking a row back when its past is no longer held** (added: `seat::key_ends_before`, `seat::withdrawal_by_author_kept`).
+  `seat::withdrawal_by_author` reads, of the target, only its signer and which key-end rows (an unseat, a key's revocation,
+  the landing of a one-day eviction) are in its own past. A holder that drops a row's past keeps those ids with it
+  (`key_ends_before`, asked of the row before the drop) and later passes them, with the target's signer, to
+  `withdrawal_by_author_kept`, which gives the answer the full reading gives. The links are still read from everything
+  held. A holder that kept nothing for a dropped past waits and does not ask: an empty set reads the target as signed with
+  no end before it, which would give a row a removed key signed after its removal to that key's person. Every case of
+  `check_acts_by_person.py` that asks whose withdrawal it is now also answers through the kept form, and three cases
+  present a target without its past.
+- **A one-day request the target saw and kept signing through** (`check_lone_silence.py`, ten cases). A row of the target
+  that has the request in its past is a sign of life unless the waiting row cites that very row; a cited row covers no
+  other. So the same request lands only where every such row is cited, and a new request (which has those rows before it)
+  lands a day on. The model's planted break `silence_cite_covers_past` reads the other way and is caught.
+- **The opener's own withdrawal is its person's** (`check_key_person.py`, three cases): any live device of the person that
+  opened a window withdraws it; another person's device does not.
+- **Rule 4 for a landed one-day eviction, and a change at its landing** (`check_key_person.py`, six cases).
+- **Planted breaks** (1521). Of the nine planted breaks of the 0.7.11 crate that failed no test:
+  - four are caught: "a window's answers read by key before the opener's withdrawal", "a resignation ends no stay" (it
+    turned off one of two routes by which a resignation ends a stay; it turns off both), and the two of `evicted_from`;
+  - one, "a voice's landing recounts over self", changed a field the recount never reads; it is replaced by a break on
+    the field it does read, which is caught;
+  - two are retired, the reason stated in the script: "two rosters of one genesis key read as two persons" (since one self
+    roster per identity no key is on two rosters of one genesis key) and "merge: the tip's departed founders by the seat's
+    own leaving only" (the two readings it swaps differ only for a duty, and an infrastructure room's founder is none);
+  - two still fail no test: "node claims: a voice's nodes are owned by its first room key alone" and "seat: a proposal's
+    window rows are void with it until its count is met". They stay in the list.
+  Three planted breaks are added for the readings above.
+
 ## [0.7.14]
 
 Two readings in the crate, and the cases that show them. No change to the API. The pin is unchanged (CIRISConstitution

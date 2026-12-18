@@ -7385,16 +7385,70 @@ pub fn withdrawal_by_author<R: SeatRow + crate::key_end::KeyEndRow, S: CutSpec<R
 ) -> bool {
     let g = &c.g;
     let Some(wi) = g.idx(w) else { return false };
-    let wr = g.row(wi);
-    let Some(ti) = wr.target().and_then(|t| g.idx(t)) else { return false };
+    let Some(ti) = g.row(wi).target().and_then(|t| g.idx(t)) else { return false };
     if !c.concluded(wi) || !c.concluded(ti) {
         return false;
     }
-    let (k, s) = (wr.signer(), g.row(ti).signer());
+    withdrawal_by_parts(c, law, spec, wi, g.row(ti).signer(), &|q| g.in_past(q, ti))
+}
+
+/// The ids of the key-end rows (an unseat, a key's revocation, the landing of a one-day eviction) among the concluded rows
+/// in the past of row `at`: what a holder keeps of a row's past when it drops that past. With the row's signer it is all
+/// [`withdrawal_by_author`] reads of its target's own past ([`withdrawal_by_author_kept`]). Empty where `at` is not held.
+/// The reference is `seat.key_ends_before`.
+pub fn key_ends_before<R: SeatRow>(c: &Concluded<'_, R>, at: &R::Id) -> BTreeSet<R::Id> {
+    let g = &c.g;
+    let Some(ai) = g.idx(at) else { return BTreeSet::new() };
+    c.cs()
+        .iter()
+        .copied()
+        .filter(|&q| g.in_past(q, ai) && is_key_end(g, g.row(q)))
+        .map(|q| g.row(q).id().clone())
+        .collect()
+}
+
+/// [`withdrawal_by_author`] for a target whose own past the reader no longer holds (it dropped that past, or holds the
+/// target itself no more): the target's signer and the ids of the key-end rows its past held are the caller's, kept from
+/// while it held that past ([`key_ends_before`], asked of the target, or of each row it dropped and gathered along the
+/// target's held past). The links are read from everything held, as there; the ends are read from `ends` in place of the
+/// target's past, so the answer is the one the full reading gives. The key-end rows named must be among the rows of `c`:
+/// one that is not held is not read.
+///
+/// A caller that kept nothing of a dropped past must wait and not ask: an empty set reads the target as signed with no
+/// end before it, which gives a row a removed key signed after its removal to that key's person. `false` where the
+/// withdrawal did not conclude. The reference is `seat.withdrawal_by_author` with `kept`.
+pub fn withdrawal_by_author_kept<R: SeatRow + crate::key_end::KeyEndRow, S: CutSpec<R>>(
+    c: &Concluded<'_, R>,
+    law: &SeatLaw,
+    spec: &S,
+    w: &R::Id,
+    target_signer: &R::Key,
+    ends: &BTreeSet<R::Id>,
+) -> bool {
+    let g = &c.g;
+    let Some(wi) = g.idx(w) else { return false };
+    if !c.concluded(wi) {
+        return false;
+    }
+    withdrawal_by_parts(c, law, spec, wi, target_signer, &|q| ends.contains(g.row(q).id()))
+}
+
+/// The one body of [`withdrawal_by_author`] and [`withdrawal_by_author_kept`]: the withdrawal on concluded row `wi`
+/// against a target signed by `s`, `end_before(q)` saying whether key-end row `q` is in the target's own past.
+fn withdrawal_by_parts<R: SeatRow + crate::key_end::KeyEndRow, S: CutSpec<R>>(
+    c: &Concluded<'_, R>,
+    law: &SeatLaw,
+    spec: &S,
+    wi: usize,
+    s: &R::Key,
+    end_before: &dyn Fn(usize) -> bool,
+) -> bool {
+    let g = &c.g;
+    let k = g.row(wi).signer();
     let pr = author_person_at(c, wi, law, spec, k);
     // the target's signer as the party it signed as at the target: the link from everything held, the ends in its own past
     let held: Vec<&R> =
-        c.cs().iter().copied().filter(|&q| !is_key_end(g, g.row(q)) || g.in_past(q, ti)).map(|q| g.row(q)).collect();
+        c.cs().iter().copied().filter(|&q| !is_key_end(g, g.row(q)) || end_before(q)).map(|q| g.row(q)).collect();
     let mut at_target = Persons::over(&held, law, spec, None, kv_of::<R, _>(spec));
     at_target.far = None;
     if pr.is_some() && pr == at_target.voice(s) {

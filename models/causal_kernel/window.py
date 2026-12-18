@@ -619,7 +619,10 @@ def table_outcome(spec, p, answers, inside, base, elapsed):
     counted_prop = prop if "added_signer_counts" in ST.MUT else (prop & base("all") if len(prop) > 1 else prop)
     one_voice = len(counted_prop) == 1 or "withdraw_any_signer" in ST.MUT
     # the opener's own: the person it was at its opener row, or the very key (it may have ended its key since: still its own)
-    is_op = lambda a: a["signer"] in prop or ("key" in a and a["key"] in prop_keys)
+    # (MUTATION opener_withdrawal_by_key: only the very key that signed the proposal, so another live device of the
+    # opener's person withdraws nothing)
+    is_op = (lambda a: a.get("key", a["signer"]) in prop_keys) if "opener_withdrawal_by_key" in ST.MUT else \
+        (lambda a: a["signer"] in prop or ("key" in a and a["key"] in prop_keys))
     withdrawn = one_voice and any(is_op(a) and own(a["signer"]) and a["says"] == "withdraw" for a in answers)
     heard = [a for a in answers if a["signer"] in base("all") | base.raw("moderate") | tv
              and not (is_op(a) and a["says"] == "withdraw")]
@@ -886,7 +889,8 @@ def lively(rows, p, rec, by, past, stored=False):
     never one (the asker knew them). A landing of the target that removes the held row's signer and is not in the held row's
     past is one whatever time is cited (line 3, the narrow form). MUTATIONS silence_line3_unread: that line left out;
     silence_line3_wide: any row of the target that is a row of the list (a landing, an answer, an addition, a removal) and not
-    in the held row's past; silence_cited_row_counts: the cited row itself counts."""
+    in the held row's past; silence_cited_row_counts: the cited row itself counts; silence_cite_covers_past: a cited row
+    covers the target's rows in its own past too (it covers no other: each row is cited, or the asker asks anew)."""
     ref = newest_cited(rec, p, by)
     if stored and ref == UNHELD: ref = None     # a stored conclusion reads its own past alone: it cannot hold the cited row's instant
     t = target_of(p)
@@ -901,6 +905,8 @@ def lively(rows, p, rec, by, past, stored=False):
             alive = True                    # line 3: even the cited one (the asker did not hold it as a landing of the list)
         elif q["id"] in cites and "silence_cited_row_counts" not in MUT:
             continue
+        elif "silence_cite_covers_past" in MUT and any(c in by and past(q["id"], c) for c in cites):
+            continue                        # MUTATION silence_cite_covers_past: a cited row covers the target's rows in its past
         else:
             alive = False
         alive = alive or sign_of_life(q, p, ref, past)

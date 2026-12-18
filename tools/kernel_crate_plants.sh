@@ -198,6 +198,9 @@ plant "window: an answer to a plain change is read as a window's and concludes n
         }' '        if k == WinKind::Answer {
             return Some(Ok(false));
         }'
+plant "window: a cited row covers the rows of the target in its past" src/window.rs '    if rec.cited().is_some_and(|c| c.contains(q.id())) {' '    if rec.cited().is_some_and(|c| c.contains(q.id()) || c.iter().any(|x| past(q.id(), x))) {'
+plant "seat: the key ends a holder kept of a target are not read" src/seat.rs '    withdrawal_by_parts(c, law, spec, wi, target_signer, &|q| ends.contains(g.row(q).id()))' '    withdrawal_by_parts(c, law, spec, wi, target_signer, &|_| false)'
+plant "seat: every key end held is one of a row's past" src/seat.rs '        .filter(|&q| g.in_past(q, ai) && is_key_end(g, g.row(q)))' '        .filter(|&q| is_key_end(g, g.row(q)))'
 plant "a remover's re-acceptance of its standing unread" src/seat.rs '&& !again(*e, sc)' ''
 plant "a resignation that names no newest change (H4)" src/seat.rs '                !newer_head_in_past_v(
                     p,
@@ -541,7 +544,10 @@ plant "a revoked genesis key's devices keep the person's voice (the name outlive
 plant "an agent's key of a person's roster speaks for that person" src/seat.rs '        if self.agents.contains(k) {
             return Some(k.clone());
         }' ''
-plant "two rosters of one genesis key read as two persons" src/seat.rs '.cloned().collect::<BTreeSet<_>>().into_iter().collect()' '.cloned().collect()'
+# retired in 0.7.15: "two rosters of one genesis key read as two persons" took the de-duplication out of
+# PersonsCore::named. Since one self roster per identity (r96 G1) the roster lookup drops every founding of a signer that
+# founded two, so no key is on two rosters of one genesis key and that line is not reached: the break failed no test and
+# no case can make it. The break above, "rival self rosters of one identity read as the person's", breaks the rule itself.
 plant "a count of keys, not persons" src/seat.rs '        let b = self.base(base);
         voices.iter().filter_map(|v| self.seat_voice(v, &b)).collect()' '        voices.intersection(base).cloned().collect()'
 plant "the base read by key: a person seated by two keys is two members" src/seat.rs '        keys.iter().map(|k| self.member(k)).collect()' '        keys.clone()'
@@ -1090,7 +1096,10 @@ plant "a roster merge ends no seat it does not state" src/seat.rs '             
 plant "a roster merge behind for a reader (its void head blocks it)" src/seat.rs '        r.merge()' '        false && r.merge()'
 plant "a roster merge asks each key's acceptance" src/seat.rs '            if o.merge() {' '            if false && o.merge() {'
 plant "merge: a void tip read (r76 MG6)" src/seat.rs 'if tips.iter().any(|&t| void.contains(g.row(t).id())) {' 'if tips.iter().any(|&t| void.contains(g.row(t).id()) && false) {'
-plant "merge: the tip's departed founders by the seat's own leaving only (drift)" src/seat.rs 'for k in count_left_by(&ps, law, spec, &obj, "founder") {' 'for k in left_in_past_by(&ps, law, spec, &obj, "founder") {'
+# retired in 0.7.15: "merge: the tip's departed founders by the seat's own leaving only (drift)" put left_in_past_by in
+# place of count_left_by at an infrastructure room's merge tip. The two differ only for a count over a duty (the law's, or
+# one the room's record declares) or a family's founder role; an infrastructure room's `founder` is a roster seat, so on
+# that line they are one reading and the break failed no test. The line keeps the count's own reading, as every count does.
 plant "left_in_past: a scopeless withdrawal of a role seat unread" src/seat.rs '&& seat_scopes(t, k, false).iter().any(|s| s.s() == scope);' '&& seat_scopes(t, k, false).iter().any(|s| s.s() == scope) && false;'
 plant "consent: a grant's classes unread" src/consent.rs '            .filter(|g| for_node(*g, p, node) && covers_class(g.classes(), class))' '            .filter(|g| for_node(*g, p, node))'
 plant "consent: a class entry covers by raw prefix, colon or not" src/consent.rs '        if e.ends_with(":") {' '        if true {'
@@ -1585,7 +1594,18 @@ plant "the agent duty seat's owner need not be a person" src/seat.rs 'if sc.s() 
 plant "two concurrent widenings spending one acceptance both seat" src/seat.rs '        stale.extend(pairs.iter().flat_map(|&(i, j)| [i, j]));' '        let _ = &pairs;'
 plant "an owner may itself be steward-bound" src/seat.rs '    registered && !bound' '    registered'
 plant "a resignation concludes where no stay stands at its head" src/seat.rs '    stands && !resigned_stays_by(by, &|a, b| p.past(a, b), r, &sgw, &sg).is_empty()' '    !resigned_stays_by(by, &|a, b| p.past(a, b), r, &sgw, &sg).is_empty()'
-plant "a resignation ends no stay" src/seat.rs 'for t in resigned_stays_by(&by, &in_past, r, &sg(r), &sg) {' 'for t in resigned_stays_by(&by, &in_past, r, &sg(r), &sg).into_iter().take(0) {'
+# (until 0.7.15 this break turned off one of the two routes by which a resignation ends its stays, the withdrawals it
+# stands for; the other, the stay's own end, gave every answer by itself, and the break failed no test. It turns both off.)
+plant "a resignation ends no stay" src/seat.rs '                    for t in resigned_stays_by(&by, &in_past, r, &sg(r), &sg) {
+                        wd.entry(t.id()).or_default().push(r);
+                    }
+                    let held_to = |a: &R| c.concluded_id(a.id()) && g.id_in_past(a.id(), i);
+                    for (k, room) in stay_end_by(law, &by, r, &sg(r), &held_to, &sg) {' '                    let _ = &in_past;
+                    let held_to = |a: &R| c.concluded_id(a.id()) && g.id_in_past(a.id(), i);
+                    for (k, room) in stay_end_by(law, &by, r, &sg(r), &held_to, &sg)
+                        .into_iter()
+                        .filter(|_| !(r.target().is_none() && r.resigns()))
+                    {'
 plant "a family under founder_only counts its members" src/seat.rs '            if founder_only {' '            if false {'
 plant_run "a conformance run that never reports"          tests/trust.rs 'report("trust walk, TrustSet.lean worked world", n, 0);' 'let _ = ("trust walk, TrustSet.lean worked world", n, 0);'
 # a seat's pinned binding and a revocation's bound (0.6, lane E; check_route_row.py's rebind_must_bind, check_root.py's
@@ -1783,7 +1803,10 @@ plant "seat: a later occurrence seats the key again for the rows that have it (C
 plant "window: a voice's lone-path window concludes by self" src/window.rs '            for f in [&mut w.counted, &mut w.concluder] {
                 if f == "self" {' '            for f in [&mut w.counted, &mut w.concluder] {
                 if false {'
-plant "window: a voice's landing recounts over self" src/window.rs '        concluder: seat,' '        concluder: "self".into(),'
+# retired in 0.7.15: "window: a voice's landing recounts over self" changed the `concluder` of the table
+# window::self_roster_stands builds. The recount reads the table's counted scope and its clauses and never its concluder
+# (the conclusion rule reads that, from the policy table), so the break changed no answer.
+plant "window: a voice's landing is recounted over the scope self, not key" src/window.rs '        counted: seat.clone(),' '        counted: "self".into(),'
 plant "window: an agent's voice's landing stands" src/window.rs '    if agent_voice_obj(g.row(pid), &get, law) {' '    if false {'
 plant "window: a landing with no instant has elapsed" src/window.rs '            _ => false,
         };
