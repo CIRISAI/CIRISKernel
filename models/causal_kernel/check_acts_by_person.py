@@ -713,7 +713,43 @@ case("after the resignation of a device, the person is not a member", leave_memb
      agent=("p1", "p2", "p3", "p4"))
 
 
-PLANTS = ("offer_accept_by_key", "removal_takes_seat", "acceptance_ended_by_any", "founding_key_view_unread", "lone_conferral_kept", "key_row_any_window", "key_row_class_unread", "revoked_list_by_reach", "election_held_unread", "revoked_after_unread", "revoked_seat_unspared", "end_reach_at_landing", "trusted_through_ignored", "offer_withdrawn_by_key", "countersign_held_unread", "links_take", "reconsider_reader_unread", "links_unread", "act_link_in_past_only", "act_end_unreached_unread", "lone_act_by_key", "lone_removal_by_key", "reconsider_target_by_key", "review_by_key", "release_by_key",
+# ---- whose withdrawal it is (R6; CC 2.4.1.1 rule 1; CC 2.6.1.7): [the seat rule concludes it, it is its author's over the rows held] ----
+BA = ROSTERS + [P1B, P1C, room(("a1c",))]                       # p1 with the devices p1b and p1c
+BA_OLD = post("c7", "p1b")                                      # a post the device signed while it was p1's
+BA_NEW = CK.row("c8", "post", "p1b", ("g", "e1b"), room="g")    # a post it signed after its removal
+BA_SEEN = dict(EV, names=tuple(EV["names"]) + ("wp",))          # the removal's request has the withdrawal in its past
+BA_TWO = ROSTERS + [P1B, X1B, room(("a1b", "x1b"))]             # p1b on p1's list and on p2's
+
+
+def by_author(rows):
+    def b(kind): return rows, "wp"
+    return b
+for _name, _rows, _want in (
+    ("a row signed on a person's second device is taken back from the first", ROSTERS + [P1B, room(("a1b",)), post("c6", "p1b"),
+                                                                              ST.withdraw("wp", "p1", "c6", ("c6",))], [T, T]),
+    ("and from a third device", BA + [BA_OLD, ST.withdraw("wp", "p1c", "c7", ("c7",))], [T, T]),
+    ("another person takes back nothing of it", BA + [BA_OLD, ST.withdraw("wp", "p3", "c7", ("c7",))], [F, F]),
+    ("a removed key takes back nothing it signed before, the removal in the withdrawal's past",
+     BA + [BA_OLD, EV, ST.withdraw("wp", "p1b", "c7", ("c7", "e1b"))], [F, F]),
+    ("nor with the withdrawal beside the removal: the rule concludes it, the reader that holds the removal reads no author",
+     BA + [BA_OLD, EV, ST.withdraw("wp", "p1b", "c7", ("c7",))], [T, F]),
+    ("a withdrawal the removal's request has in its past stands", BA + [BA_OLD, ST.withdraw("wp", "p1b", "c7", ("c7",)), BA_SEEN],
+     [T, T]),
+    ("a removed key takes back nothing it signed after its removal", BA + [EV, BA_NEW, ST.withdraw("wp", "p1b", "c8", ("c8",))],
+     [T, F]),
+    ("a live device takes back the row its person's removed device signed", BA + [BA_OLD, EV,
+                                                                            ST.withdraw("wp", "p1c", "c7", ("c7", "e1b"))], [T, T]),
+    ("a key two lists hold takes back a row it signed itself", BA_TWO + [post("c5", "p1b"), ST.withdraw("wp", "p1b", "c5", ("c5",))],
+     [T, T]),
+    ("a key two lists hold takes back nothing another device of either person signed",
+     BA_TWO + [post("c1", "p1"), ST.withdraw("wp", "p1b", "c1", ("c1",))], [F, F]),
+    ("and neither person's device takes back what that key signed", BA_TWO + [post("c5", "p1b"),
+                                                                           ST.withdraw("wp", "p1", "c5", ("c5",))], [F, F])):
+    case("whose withdrawal: " + _name, by_author(_rows), "by_author", first=_want)
+
+
+PLANTS = ("target_by_key", "own_key_refused", "removed_key_takes_back", "same_key_always", "two_lists_own_refused", "target_by_authority",
+          "offer_accept_by_key", "removal_takes_seat", "acceptance_ended_by_any", "founding_key_view_unread", "lone_conferral_kept", "key_row_any_window", "key_row_class_unread", "revoked_list_by_reach", "election_held_unread", "revoked_after_unread", "revoked_seat_unspared", "end_reach_at_landing", "trusted_through_ignored", "offer_withdrawn_by_key", "countersign_held_unread", "links_take", "reconsider_reader_unread", "links_unread", "act_link_in_past_only", "act_end_unreached_unread", "lone_act_by_key", "lone_removal_by_key", "reconsider_target_by_key", "review_by_key", "release_by_key",
           "reply_by_key", "stay_by_key", "resign_by_key", "remover_by_key", "receipt_by_key", "countersign_by_key")
 
 
@@ -728,6 +764,9 @@ def run(build, kind, query, order=None):
 def run_rows(rows, qid, query):
     if query == "members": return members(rows, "gc")
     if query == "seated": return "z" in members(rows, "gc")
+    if query == "by_author":          # [the seat rule concludes the withdrawal, it is its author's over the rows held]
+        S = ST.concluded_linked(CK.kept(list(rows)), RULE)
+        return [bool(S.C.get(qid)), bool(ST.withdrawal_by_author(S, qid))]
     if query == "reader_concl":       # the withdrawal of a post stands only where its signer speaks for someone at it, read at the reader
         S = ST.concluded_linked(CK.kept(list(rows)), REACH_RULE)
         w = S.by["wp"]
@@ -801,7 +840,7 @@ def fixture(with_refs):
         for named in (True, False):
             NAMED[0] = named
             for name, build, query, want, _ in CASES:
-                if query not in ("concl", "force", "seated", "seated_p1", "seated_p1_seat", "seated_gcz_z", "mod_p1", "left_p1"): continue
+                if query not in ("concl", "force", "by_author", "seated", "seated_p1", "seated_p1_seat", "seated_gcz_z", "mod_p1", "left_p1"): continue
                 for kind in want:
                     rows, qid = build(kind)
                     if any(r["kind"] in ("revoke", "rec") for r in rows): continue

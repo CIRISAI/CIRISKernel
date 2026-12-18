@@ -66,7 +66,9 @@ jobs:
     # (CHECK_SKIP_PLANTS). The budget is left at 75 until the clock shows what the job now takes.
     # 2026-12-17: 67 minutes at 0.7.3; from 0.7.4 (eleven more check steps, check_key_person alone half an hour) every run on
     # main ran past 75 and was cancelled, with no step failed. Raised to 150 from the clock: again a budget, not a fix.
-    timeout-minutes: 150
+    # 2026-12-18: 150 was not enough: main's run on 0.7.9 passed all 64 steps it reached and was stopped in the crate's last
+    # steps (check_attacks 42 min, check_key_person 35 min, check_count_heads 19 min of it)
+    timeout-minutes: 240
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5

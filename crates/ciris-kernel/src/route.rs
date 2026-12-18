@@ -105,6 +105,10 @@ pub enum Kind<I> {
     /// never read among the key's bindings; it is read only as the pin ([`Pin::Rebind`]), where the caller has
     /// found it the newest re-bind that counted over the bundle in force (`root::Root::pinned`).
     Rebind,
+    /// An owner-binding of a node key (CC 3.2): the one row that carries the node's statement and its owner's. Its
+    /// [`RouteRow::of`] is the node key it binds. It is no route and is never read among the key's bindings: only
+    /// [`ever_bound`] reads it, with its [`RouteRow::self_scoped`] (CC 5.4.6 "An announcement is a binding").
+    OwnerBinding,
     /// Any other row. It is not read, except as the caller's past reads what it names.
     Other,
 }
@@ -200,9 +204,10 @@ pub trait RouteRow {
     fn identity(&self) -> Option<&Self::Key> {
         None
     }
-    /// On a binding: its scope (`cohort_scope`) is `self`, the key's own roster. **Required**, so an adapter cannot leave
-    /// it unsaid (a default would read a self-scoped binding as one that announces). Read only by [`ever_bound`]: a
-    /// binding at scope `self` announces nothing; one at any other scope does. `false` on any other row.
+    /// On a binding or an owner-binding ([`Kind::OwnerBinding`]): its scope (`cohort_scope`) is `self`, the key's own
+    /// roster. **Required**, so an adapter cannot leave it unsaid (a default would read a self-scoped binding as one that
+    /// announces). Read only by [`ever_bound`]: a binding at scope `self` announces nothing; one at any other scope does.
+    /// `false` on any other row.
     fn self_scoped(&self) -> bool;
 }
 
@@ -272,16 +277,28 @@ fn behind<R: RouteRow, P: Past<R::Id>>(past: &P, u: &R, v: &R) -> Result<bool, R
 /// statement), at any scope but `self` ([`RouteRow::self_scoped`]). A withdrawn, superseded, ended, past-its-end or
 /// evicted binding counts: the key announced, and an end is no unannouncing. A binding at scope `self` does not count.
 /// The key's own state (revoked or lapsed) is not read: a revoked key still announced.
+///
+/// **An owner-binding counts the same way** (CC 5.4.6 "An announcement is a binding"; the Constitution's ruling of
+/// 2026-12-17): a [`Kind::OwnerBinding`] row that binds the key ([`RouteRow::of`]), carries the key's own statement, and is
+/// at any scope but `self`, whether it is live, withdrawn, re-bound or revoked, and whether or not its owner's statement
+/// concludes: it showed the node as its person's to whoever held it. The owner's key is not bound by it. An adapter that
+/// presents no owner-binding row gets the answer of the route bindings alone.
 pub fn ever_bound<R: RouteRow>(rows: &[&R], key: &R::Key) -> bool {
-    rows.iter().any(|r| binds(*r, key) && !r.self_scoped())
+    rows.iter().any(|r| (binds(*r, key) || owner_binding_of(*r, key)) && !r.self_scoped())
+}
+
+// an owner-binding of the key, with the key's own statement on it
+fn owner_binding_of<R: RouteRow>(r: &R, key: &R::Key) -> bool {
+    r.kind() == Kind::OwnerBinding && r.voices().contains(key) && r.of() == Some(key)
 }
 
 /// Whether some key other than `key`, in the closure from `key` under `links`, was ever bound ([`ever_bound`]; CC 5.4.6
 /// item 1: "a fresh user key and node key with no self roster shared with, and no row linking it to, any announced
 /// identity of the person"; ruled 2026-12-13). `links` gives the keys one step from a key: the seat lane's
 /// `seat::linked_keys` (its owners by an owner-binding, live or ended; the keys of a self roster it is or was seated in;
-/// the keys of its person). Each key is visited once and the closure is followed to its end, so a node under an agent
-/// under a person reaches the person. A statement signed under both keys is no link: `links` does not give it.
+/// the keys of its person; the keys it owns or owned). Each key is visited once and the closure is followed to its end,
+/// so a node under an agent under a person reaches the person, and through the person every node any of the person's
+/// keys bound. A statement signed under both keys is no link: `links` does not give it.
 pub fn linked_bound<R: RouteRow>(rows: &[&R], key: &R::Key, links: &dyn Fn(&R::Key) -> BTreeSet<R::Key>) -> bool {
     let mut seen: BTreeSet<R::Key> = BTreeSet::new();
     seen.insert(key.clone());
