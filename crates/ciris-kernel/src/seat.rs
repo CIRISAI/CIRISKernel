@@ -4593,6 +4593,11 @@ impl<'c, 'a, R: SeatRow, S: CutSpec<R>> Seats<'c, 'a, R, S> {
         };
         let node_barred = |o: &R, k: &R::Key, sc: Sc<'a, R::Word>| {
             let Some(ob) = o.obj() else { return false };
+            // a roster of keys (kind self or voice) is no room: a node's or an agent's own roster seats its key (CC 3.1.3.2;
+            // CC 3.2 Trust + serve: a node serves "without being a member of any room")
+            if is_self_kind(kind_of(law, &by_get, &ob)) {
+                return false;
+            }
             if !community(&by, &ob) || kind_of(law, &by_get, &ob) == Some(CommunityKind::Infrastructure) {
                 return false;
             }

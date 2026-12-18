@@ -519,6 +519,13 @@ plant "a voice's evicted first room key still speaks as the voice (0.5.1, review
 plant "a voice re-seats its evicted room key (0.5.2, ruled 2026-11-30)" src/seat.rs '&& q.scope().is_some_and(|s| voice || fin(s.as_ref()))' '&& q.scope().is_some_and(|s| fin(s.as_ref()))'
 plant "an agent's voice adds a room key (0.5.2, ruled 2026-11-30)" src/seat.rs '    row_of(by, obj).is_some_and(|g| agent_voice_founding(law, g))' '    row_of(by, obj).is_some_and(|g| agent_voice_founding(law, g) && false)'
 plant "an agent's voice is a voice in a count (0.5.5, ruled 2026-11-30)" src/seat.rs '        } else if agent_voice_founding(law, q) {' '        } else if false && agent_voice_founding(law, q) {'
+plant "node_barred reads a key roster as a room (CC 3.1.3.2; 0.7.16)" src/seat.rs '            if is_self_kind(kind_of(law, &by_get, &ob)) {
+                return false;
+            }
+            if !community(&by, &ob)' '            if false && is_self_kind(kind_of(law, &by_get, &ob)) {
+                return false;
+            }
+            if !community(&by, &ob)'
 plant "a founding no person signs is founded, in any room kind (CC 3.1.3.2 A node gives no acceptance; 0.7.16, no_person_founder)" src/seat.rs '                        if is_offer && no_person_founder(law, spec, r, p) {' '                        if false && no_person_founder(law, spec, r, p) {'
 plant "the key a self roster evicts is a voice of its own eviction" src/seat.rs '    let drop_to = f.exclude_target || f.base_excludes_target || evicts;' '    let drop_to = f.exclude_target || f.base_excludes_target || (evicts && false);'
 plant "a second self roster of one identity concludes (r96 G1: re-founding)" src/seat.rs '&& p.rows().any(|q| q.signer() == r.signer() && self_founding(law, q))' '&& false'

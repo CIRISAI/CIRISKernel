@@ -1,5 +1,51 @@
 # Changelog — ciris-kernel
 
+## [0.7.16]
+
+Two readings the Constitution session ruled on 2026-12-18, as rule readings. The pin is unchanged (CIRISConstitution `rc24`
+at `f4b36c4`).
+
+- **A founding stands only where a person signs it, and a node is seated in no room but an infrastructure community**
+  (`seat::seat_rule`, `seat::Seats`; added: `SeatRow::node_registration`, `CutSpec::held_records`, both with defaults;
+  `check_key_person.py` FOUNDING_CASES, `tests/founding.rs`). A founding record (a `group:roster` founding row, any room kind)
+  concludes only where at least one signer whose signature counts is a PERSON (CC 3.1.3.2 "A node gives no acceptance" and
+  "A node at founding"; CC 3.2 "Infrastructure does not vote"). A key is no person where ANY key record held of it has an
+  identity type that includes `node` or `agent`; the type is read from the records held, never from the founding's own past,
+  so it does not depend on the order the rows came in, and a key with no such record held is a person (CC 3.2 "Who owns a
+  key": "A device cannot accept anything for itself"). A founding no person signs is admitted, concludes nothing and seats
+  nobody: one reason, `no_person_founder`, which replaces `agents_only_founding` (the all-agent room of 0.5.5 is a case of
+  it). In a room that is not `infrastructure` a node's key is never seated, as founder or as member (CC 3.2 Trust + serve: a
+  node serves "without being a member of any room"): the rule "every listed member signed" counts only the persons it lists,
+  and a later admission of a node-typed key seats nothing. In an `infrastructure` community the founding seats its listed
+  node members in scope `node` by the persons' signatures, a node never signs it, and it stands only where every PERSON it
+  lists has signed. A roster of keys (kind `self` or `voice`) is no room: a node's or an agent's own roster seats its key (CC
+  3.1.3.2; CC 3.2 Trust + serve). A private room founded by its room key stands where a held record of that key is typed
+  `user` (CC 3.1.3.2 "A node's row in a private room"); the same with the record typed `node` concludes nothing. The owner
+  binding is unchanged (CC 3.2). Persist's world 2 (two node-typed keys, a community founding, consensus `majority`) now
+  concludes nothing and seats nobody; it is a case.
+- **A device added back with its key** (added: `seat::key_evicted_at`; CC 3.3.6.4 "A device added back (normative)": "It
+  SHOULD come with a new key, and the old key stays ended. Where it keeps its key, each row it signs after MUST have its new
+  occurrence in its past, by naming under `voice` a head of the roster that seats it again."). An eviction of a device's key
+  ends every leaf, vouch and KeyPackage of it from before the return (M10.5). A row the key signs stands for the person only
+  where every landed eviction of the key is behind a standing return in that row's own past; a return stands only where it
+  has its eviction in its own past, so a return beside the eviction, or before a later one, re-seats nothing.
+  `mls::key_package_served` reads this for each KeyPackage in its own past; `mls::members_at` and `mls::members_for_commit`
+  read it for each vouch, and the Welcome's KeyPackages likewise. `seat::key_evicted` keeps its meaning (a landed eviction
+  is held, whatever follows); `seat::key_evicted_at(&c, &law, &spec, &row_id, &key)` is the per-row reading for a caller
+  that holds row ids. `seat::person_keys` already listed the key again; the readers now agree with it.
+- **What Persist must do.** Implement `SeatRow::node_registration` where it holds node keys (the twin of
+  `agent_registration`; the default `false` reads a node's key as a person's), and move its two `key_evicted` calls to
+  `key_evicted_at`. For key records it holds that a founding's past does not name, give `CutSpec::held_records`.
+- **A ruled divergence, not changed** (`divergences`). Admitting a node to an `infrastructure` community asks for the node's
+  cosignature, where CC 3.1.3.2 says "A node member of an infrastructure community is seated by the founders' quorum on the
+  widening alone". The kernel admits less than the text, which opens nothing. The Constitution's divergence manifest records
+  it as a persist entry; it is fixed when infrastructure admission is next touched.
+- **Planted breaks.** The model's `type_from_past`, `node_signer_person`, `type_any_record_unread`, `node_founder_seated`,
+  `node_admitted_seated`, `infra_person_unsigned_ok`, `founding_node_needs_sign`, `person_rule_any_roster` and
+  `node_barred_any_roster`, and the four of the return (`evicted_by_whole_key`, `served_by_whole_key`, `evicted_whole_key`,
+  `later_eviction_reseated`) are caught by the cases; the crate has ten planted breaks for the founding rules and six for the
+  return (1537 in all).
+
 ## [0.7.15]
 
 A reading for a holder that dropped a row's past, and cases for planted breaks that failed no test. The pin is unchanged

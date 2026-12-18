@@ -3383,8 +3383,12 @@ class Seats:
         # Over an infrastructure community a node's listed key is seated in scope `node` by the founding row's persons'
         # signatures, its own signature none (CC 3.1.3.2 "A node at founding"; MUTATION founding_node_needs_sign)
         def node_barred(o, k, sc):
+            # a roster of keys (kind self or voice) is no room: a node's or an agent's own roster seats its key (CC 3.1.3.2,
+            # CC 3.2 Trust + serve: a node serves "without being a member of any room"; MUTATION node_barred_any_roster)
+            roster = kind_of(S.by, o["obj"]) in SELF_KINDS
+            if roster and "node_barred_any_roster" not in MUT: return False
             if not o["obj"] in S.by or not community(S.by, o["obj"]) or kind_of(S.by, o["obj"]) == "infrastructure": return False
-            if sc not in ROSTER_SEATS and not covers(sc, "member") and sc != "founder": return False
+            if sc not in ROSTER_SEATS and not covers(sc, "member") and sc != "founder" and not roster: return False
             if founds_itself(o) and "node_founder_seated" in MUT: return False
             if not founds_itself(o) and "node_admitted_seated" in MUT: return False
             return node_typed(Cs, k)

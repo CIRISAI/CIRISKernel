@@ -2615,7 +2615,7 @@ PLANTS = ("person_evict_unread", "person_first", "person_any_kind", "person_end_
           "claimed_cosigner_counted", "seat_voice_counted", "line_key_end_unread", "agent_by_seat_only", "person_key_lane_unread",
           "end_in_past_only", "two_lists_by_past", "other_list_end_read", "softened_revocation_grants", "trusted_through_ignored", "counts_take_author_end",
           "registered_by_past", "voice_founder_unread", "voice_key_reseats", "agent_voice_adds", "agent_voice_counted", "agent_founds_alone", "room_key_no_person",
-          "roster_seat_ended", "founding_withdrawal_ends", "room_key_stays", "genesis_revoked_ends_person", "empty_list_removal_stands", "landed_addition_bars", "landed_removal_bars", "undone_head_voids", "undone_head_own_past", "answer_identity_key_unread", "duty_holders_read_now", "built_by_past", "list_beside_bars", "removal_on_landing_silences", "first_key_readded", "fold_seated_base_self", "fold_answers_unread") + ("type_from_past", "node_signer_person", "type_any_record_unread", "node_founder_seated", "node_admitted_seated", "infra_person_unsigned_ok", "founding_node_needs_sign", "person_rule_any_roster") + SV_PLANTS + ANSWER_PLANTS + RCV_PLANTS + LIVE_OWNER_PLANTS
+          "roster_seat_ended", "founding_withdrawal_ends", "room_key_stays", "genesis_revoked_ends_person", "empty_list_removal_stands", "landed_addition_bars", "landed_removal_bars", "undone_head_voids", "undone_head_own_past", "answer_identity_key_unread", "duty_holders_read_now", "built_by_past", "list_beside_bars", "removal_on_landing_silences", "first_key_readded", "fold_seated_base_self", "fold_answers_unread") + ("type_from_past", "node_signer_person", "type_any_record_unread", "node_founder_seated", "node_admitted_seated", "infra_person_unsigned_ok", "founding_node_needs_sign", "person_rule_any_roster", "node_barred_any_roster") + SV_PLANTS + ANSWER_PLANTS + RCV_PLANTS + LIVE_OWNER_PLANTS
 KE_PLANTS = ("person_key_lane_unread",)
 WN_PLANTS = ("duty_holders_read_now",)   # planted in window: the holders a one-holder clause reads, read at the head
 
@@ -2730,6 +2730,23 @@ FOUNDING_CASES = [
            [FP_RN2, ST.found("sf", "n1", ["n1"], scope="self", names=("rn",))], [FP_RN2], [(("c", "sf"), True)]),
     _fcase("an agent's own roster of keys concludes as well", [_reg("rg", "g1", "agent"), ST.found("sg", "g1", ["g1"], scope="self", names=("rg",))],
            [_reg("rg", "g1", "agent")], [(("c", "sg"), True)]),
+    # a node's or an agent's own roster of keys seats its key: a roster of keys is no room (CC 3.1.3.2; CC 3.2 Trust + serve)
+    _fcase("a node's own self roster seats its key (a roster of keys is no room)",
+           [FP_RN2, ST.found("sf", "n1", ["n1"], scope="self", names=("rn",))], [FP_RN2],
+           [(("c", "sf"), True), (("h", "self", "sf"), ["n1"])]),
+    _fcase("an agent's own self roster seats its key", [_reg("rg", "g1", "agent"), ST.found("sg", "g1", ["g1"], scope="self", names=("rg",))],
+           [_reg("rg", "g1", "agent")], [(("c", "sg"), True), (("h", "self", "sg"), ["g1"])]),
+    # CC 3.1.3.2 "A node's row in a private room": Persist's `pair` (ask_room_rows.rs). The room key ra's record is typed user
+    # and issued by the person pa (modelled as a `registered` record of ra typed user: the model has no separate room-key form);
+    # ra signs a private community founding, founders [ra], duty holder ra, majority. A key typed user is a person: it stands.
+    _fcase("a private room founded by its room key, the key's record typed user: it stands and seats the key",
+           [_reg("rra", "ra", "user"), ST.found("pf", "ra", ["ra"], {"moderate": ("ra",)}, membership="private",
+                                              consensus_protocol="majority", head=("rra",), names=("rra",))], [_reg("rra", "ra", "user")],
+           [(("c", "pf"), True), (("h", "member", "pf"), ["ra"])]),
+    _fcase("the same, the room key's record typed node: it concludes nothing",
+           [_reg("rra", "ra", "node"), ST.found("pf", "ra", ["ra"], {"moderate": ("ra",)}, membership="private",
+                                              consensus_protocol="majority", head=("rra",), names=("rra",))], [_reg("rra", "ra", "node")],
+           [(("c", "pf"), False), (("h", "member", "pf"), [])]),
     _fcase("a node's owner binding is its own proof and its owner's: it concludes (CC 3.2, unchanged)",
            [FP_RN, ST.offer("nb", "n1", "o1", "owner", "n1", "self", cosigners=("o1",))], [FP_RN],
            [(("c", "nb"), True)]),
