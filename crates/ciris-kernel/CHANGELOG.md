@@ -1,5 +1,25 @@
 # Changelog — ciris-kernel
 
+## [0.8.1]
+
+Rule readings, no change to the API. The pin is unchanged (CIRISConstitution `rc24` at `7e0edf0`). One genesis head for every founding record of a key (the ruling of 2026-12-18; CC 2.4.1.1 "Which record begins a self", CC 2.6.1.1, CC 3.3.6.4, CC 3.1.3.2, CC 2.7.8 "The residual", CC 2.7.9).
+
+- Admission is unchanged: each key record is admitted alone, by possession, and concludes as its own row. Two concurrent first records of one genesis key both conclude and none is picked; both row ids stay distinct and citable.
+- A self roster, and a voice's roster of room keys, is read at one head: every founding record of a key (typed `user`, no `room`, authored by its `sub`; the first record, or a renewal of the same key that supersedes its own earlier record, CC 2.4.1.1) is the genesis head of that key's roster. A row that names either record as its head, or as its object, reads the same as the row that names the other; the roster is the genesis key plus every landed bind, less every landed eviction reachable from any head named (CC 3.3.6.4). A renewal is a genesis head like the first record ("Renewals that do not name each other all count", CC 2.4.1.1), so no record is picked and none is earliest. No instant is read.
+- Self and voice foundings are read apart. One key may be a person's genesis key (records with no room) and a voice in a room (records naming that room). A voice's records naming one room are one head; records naming different rooms are a voice in each room (CC 3.1.3.2: "The record names the key's one room in `room`, and the key has standing in that room only"). Within one room a room key that two different voices seat speaks for neither, and a voice whose removal of the key is in the row's own past no longer holds it.
+- One type rule: a key's type is what any held record of it says, toward node or agent, in any arrival order. A voice is an agent's where any held founding record of it says agent (an add under it seats nothing, whichever record carries the mark); a key is a node's where any held record says node. A single record that is typed both user (or accord_holder) and node (or agent) is refused at the door and never held (CC 2.6.1.7).
+- A reader's reading of a count over the genesis head by a key that a landed eviction already removed (CC 2.6.1.7: "A vote is read in the past of the row it is on. It counts unless that row has the eviction in its past"; CC 3.3.6.4): a reader with no acknowledgement of its own reads the count as standing; a reader that holds the landed eviction in force and has acknowledged it reads a count by one key at the genesis head as void (a sibling at the head), except a count that two or more keys met at the same head or one the acknowledged change has in its past; a count whose own row has the eviction in its past counts for no one. The reading is the same whether the count sits on the first or a second founding record of the key.
+- Withdrawn: the earlier reading in which a second founding of one key was a rival, concluded nothing, and made a fresh reader wait (CC 4.4.3.30's "never picks" stays only for one key on two different persons' rosters).
+- **In the crate** (`seat`, `line`; reference `models/causal_kernel/seat.py` `head_map`, `head_past`, `one_head_state`): a
+  roster reads every founding record of a family of two or more at its genesis head (the least id, a name only), and reads
+  the head's past as a genesis head's: a record of the family names nothing as the roster reads it. A row's own conclusion
+  reads the rows as they name them, over its own past. The tips, the lines, the fold, the members at a head, the count's
+  past, a counted eviction's cut, and a reader's line read at the head; a reader's roster leaves out the changes the reader
+  holds void by its line (`seat.rosters_of`). Existing answers that change: the cases the model lists in
+  `check_key_person.py` `ONE_HEAD_NOW` (each case name carries "[one head, CC 3.3.6.4: the answer of the one-record
+  twin]"), and in `tests/founding_record.rs` the renewal cases (a renewal presented as a founding offer is the same genesis
+  head; concluded by the key rule alone it keeps the person).
+
 ## [0.8.0]
 
 The suites in force, read from the bundles, and two readings of the root made plain. The pin moves to

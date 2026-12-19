@@ -18,6 +18,10 @@ use crate::Row;
 use alloc::collections::BTreeSet;
 use alloc::vec::Vec;
 
+/// How a line reads a past: whether the row with this id is in the past of the row at this index. The graph's own by default; a roster's
+/// reader passes the one that reads a founding record of a family of several as naming nothing (CC 2.4.1.1; `seat.head_past`).
+pub(crate) type PastOf<'a, R> = &'a dyn Fn(&<R as Row>::Id, usize) -> bool;
+
 /// What the reader's line reads of a row.
 pub trait LineSpec<R: Row> {
     /// What a counted act is on (a group's founding row, or a key).
@@ -61,18 +65,19 @@ pub trait LineSpec<R: Row> {
 fn behind_by<R: Row, L: LineSpec<R>>(
     c: &Concluded<'_, R>,
     spec: &L,
+    pa: PastOf<'_, R>,
     (hr, hm): (&[R::Id], &[R::Id]),
     (r, m): (usize, usize),
 ) -> bool {
     if spec.strict(c, r, m) {
-        older(c, hr, core::slice::from_ref(c.g.row(m).id())) && !spec.spares(c, r, m)
+        older(c, pa, hr, core::slice::from_ref(c.g.row(m).id())) && !spec.spares(c, r, m)
     } else {
-        older(c, hr, hm)
+        older(c, pa, hr, hm)
     }
 }
 
-fn older<R: Row>(c: &Concluded<'_, R>, heads: &[R::Id], than: &[R::Id]) -> bool {
-    !heads.is_empty() && heads.iter().all(|h| than.iter().any(|t| c.g.idx(t).is_some_and(|t| c.g.id_in_past(h, t))))
+fn older<R: Row>(c: &Concluded<'_, R>, pa: PastOf<'_, R>, heads: &[R::Id], than: &[R::Id]) -> bool {
+    !heads.is_empty() && heads.iter().all(|h| than.iter().any(|t| c.g.idx(t).is_some_and(|t| pa(h, t))))
 }
 
 /// The counted acts on `obj`, concluded, in index order.
@@ -102,6 +107,18 @@ pub fn own_line<R: Row, L: LineSpec<R>>(
 pub fn own_line_with<R: Row, L: LineSpec<R>>(
     c: &Concluded<'_, R>,
     spec: &L,
+    own: Option<&R::Key>,
+    obj: &L::Obj,
+    except: &dyn Fn(usize) -> BTreeSet<usize>,
+) -> Vec<usize> {
+    own_line_with_p(c, spec, &|a, b| c.g.id_in_past(a, b), own, obj, except)
+}
+
+/// [`own_line_with`], reading pasts through `pa`.
+pub(crate) fn own_line_with_p<R: Row, L: LineSpec<R>>(
+    c: &Concluded<'_, R>,
+    spec: &L,
+    pa: PastOf<'_, R>,
     own: Option<&R::Key>,
     obj: &L::Obj,
     except: &dyn Fn(usize) -> BTreeSet<usize>,
@@ -136,8 +153,8 @@ pub fn own_line_with<R: Row, L: LineSpec<R>>(
                     && line.iter().any(|&m| {
                         m != r
                             && !c.g.in_past(r, m)
-                            && behind_by(c, spec, (heads(r), heads(m)), (r, m))
-                            && !(marked.contains(&r) && marked.contains(&m) && !older(c, heads(r), heads(m)))
+                            && behind_by(c, spec, pa, (heads(r), heads(m)), (r, m))
+                            && !(marked.contains(&r) && marked.contains(&m) && !older(c, pa, heads(r), heads(m)))
                     })
             })
             .collect();
@@ -211,6 +228,21 @@ pub fn settle_except<R: Row, L: LineSpec<R>>(
     never_behind: impl Fn(usize) -> bool,
     except: &dyn Fn(usize) -> BTreeSet<usize>,
 ) -> BTreeSet<usize> {
+    settle_except_p(c, spec, &|a, b| c.g.id_in_past(a, b), obj, own, cut_counts, never_behind, except)
+}
+
+/// [`settle_except`], reading pasts through `pa`.
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn settle_except_p<R: Row, L: LineSpec<R>>(
+    c: &Concluded<'_, R>,
+    spec: &L,
+    pa: PastOf<'_, R>,
+    obj: &L::Obj,
+    own: Option<&R::Key>,
+    cut_counts: impl Fn(usize) -> bool,
+    never_behind: impl Fn(usize) -> bool,
+    except: &dyn Fn(usize) -> BTreeSet<usize>,
+) -> BTreeSet<usize> {
     let acts = counted_acts(c, spec, obj);
     let line: BTreeSet<&R::Id> = acts.iter().map(|&i| c.g.row(i).id()).collect();
     let mut live: Vec<usize> = acts.iter().copied().filter(|&i| cut_counts(i)).collect();
@@ -218,13 +250,13 @@ pub fn settle_except<R: Row, L: LineSpec<R>>(
     live.sort_by_key(|&i| c.g.level(i));
     // own_line returns counted acts on obj only, so one of them is live exactly when the cut lets it count
     let mine: BTreeSet<usize> =
-        own_line_with(c, spec, own, obj, except).into_iter().filter(|&i| cut_counts(i)).collect();
+        own_line_with_p(c, spec, pa, own, obj, except).into_iter().filter(|&i| cut_counts(i)).collect();
     let heads = |i: usize| spec.counted_act(c.g.row(i)).map(|(_, h)| h).unwrap_or(&[]);
     // CC 2.7.8 as amended (the ruling of 2026-11-27): an act not in the past of `m` every head of which is strictly
     // in the past of `m`'s own heads is behind `m`, with no test of concurrency. A sibling of `m` is not.
     let behind = |r: usize, m: usize| {
         let beside = !c.g.in_past(r, m);
-        m != r && beside && !never_behind(r) && behind_by(c, spec, (heads(r), heads(m)), (r, m))
+        m != r && beside && !never_behind(r) && behind_by(c, spec, pa, (heads(r), heads(m)), (r, m))
     };
     let mut out: BTreeSet<usize> = BTreeSet::new();
     let mut out_ids: BTreeSet<&R::Id> = BTreeSet::new();
@@ -270,10 +302,23 @@ pub fn void_except<R: Row, L: LineSpec<R>>(
     never_behind: impl Fn(usize) -> bool,
     except: &dyn Fn(usize) -> BTreeSet<usize>,
 ) -> BTreeSet<usize> {
+    void_except_p(c, spec, &|a, b| c.g.id_in_past(a, b), own, cut_counts, never_behind, except)
+}
+
+/// [`void_except`], reading pasts through `pa`.
+pub(crate) fn void_except_p<R: Row, L: LineSpec<R>>(
+    c: &Concluded<'_, R>,
+    spec: &L,
+    pa: PastOf<'_, R>,
+    own: Option<&R::Key>,
+    cut_counts: impl Fn(usize) -> bool,
+    never_behind: impl Fn(usize) -> bool,
+    except: &dyn Fn(usize) -> BTreeSet<usize>,
+) -> BTreeSet<usize> {
     let objs: BTreeSet<L::Obj> = c.cs().iter().filter_map(|&i| spec.counted_act(c.g.row(i)).map(|(o, _)| o)).collect();
     let mut out = BTreeSet::new();
     for obj in &objs {
-        let ok = settle_except(c, spec, obj, own, &cut_counts, &never_behind, except);
+        let ok = settle_except_p(c, spec, pa, obj, own, &cut_counts, &never_behind, except);
         for i in counted_acts(c, spec, obj) {
             if cut_counts(i) && !ok.contains(&i) {
                 out.insert(i);

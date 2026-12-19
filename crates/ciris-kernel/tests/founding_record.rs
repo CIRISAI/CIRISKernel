@@ -3,8 +3,8 @@
 //! own row id, `Conf::Own`, signer and `to` the genesis key). A device added by a counted `identity:occurrence` and then
 //! revoked, in the key lane and, separately, in the seat lane. One Concluded, each row by its own lane's rule and the
 //! founding record by both; the person readings and the key view read alike, but for `person_at`, which reads no
-//! key-lane revocation (stated). And the two conditions: a renewal record presented as a founding offer concludes
-//! nothing (and, concluded by the key rule alone, breaks the person); no `registered` offer is needed for a key's
+//! key-lane revocation (stated). And the two conditions: a renewal record presented as a founding offer is the same
+//! genesis head as the first record (0.8.1); no `registered` offer is needed for a key's
 //! seat-lane revocation to read.
 
 mod common;
@@ -206,23 +206,27 @@ fn renewal() -> String {
     )
 }
 
+// Every founding record of one key, first or renewal, is its genesis head (0.8.1, the Constitution's reading of
+// 2026-12-18): a roster reading, not a merge of rows. The renewal concludes, and the person reads as with the first
+// record alone. Before 0.8.1 a renewal presented as a founding offer concluded nothing under the seat rule, and under
+// the key rule alone it broke the person.
+
 #[test]
-fn a_renewal_presented_as_a_founding_offer_concludes_nothing() {
+fn a_renewal_presented_as_a_founding_offer_is_the_same_genesis_head() {
     let extra = [renewal(), r#"{"id":"at","kind":"note","signer":"x","names":["n1","rg2"]}"#.to_string()];
     let (x, concl) = read(&extra, "at", &[], false);
-    assert_eq!(concl.iter().find(|(i, _)| i == "rg2").map(|x| x.1), Some(false), "{concl:?}");
+    assert_eq!(concl.iter().find(|(i, _)| i == "rg2").map(|x| x.1), Some(true), "{concl:?}");
     assert_eq!(x.keys, set(&["G", "D"]));
     assert_eq!(x.voice_d.as_deref(), Some("G"));
 }
 
 #[test]
-fn concluded_by_the_key_rule_alone_the_renewal_breaks_the_person() {
+fn concluded_by_the_key_rule_alone_the_renewal_keeps_the_person() {
     let extra = [renewal(), r#"{"id":"at","kind":"note","signer":"x","names":["n1","rg2"]}"#.to_string()];
     let (x, concl) = read(&extra, "at", &[], true);
     assert_eq!(concl.iter().find(|(i, _)| i == "rg2").map(|x| x.1), Some(true), "{concl:?}");
-    // two foundings by one identity: neither is read, so the person has no live key and its device is its own key
-    assert_eq!(x.keys, set(&[]));
-    assert_eq!(x.voice_d.as_deref(), Some("D"));
+    assert_eq!(x.keys, set(&["G", "D"]));
+    assert_eq!(x.voice_d.as_deref(), Some("G"));
 }
 
 #[test]
