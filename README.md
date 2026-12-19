@@ -228,7 +228,7 @@ proves who acts for whom over a person's list of devices
 
 Three steps build and test the Rust crate [`crates/ciris-kernel`](crates/ciris-kernel/README.md), the kernel as
 pure functions with no dependencies, against the Python models' own cases; they need cargo. The first builds it
-for the host, `no_std` and wasm targets; the second runs its conformance runs; the third plants 1521 breaks,
+for the host, `no_std` and wasm targets; the second runs its conformance runs; the third plants 1536 breaks,
 one at a time, in a copy of the crate, and each must be caught. Each plant is a release rebuild and the full test
 suite, so the plants step takes many hours on one machine. `PLANTS_SHARD=k/n` runs every n-th plant from the k-th,
 so n runs with k = 1 to n run every plant once. The last step model-checks the ten TLA+ specs of

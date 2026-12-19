@@ -24,6 +24,13 @@ withdrawal `{kind: "leaf_withdraw", signer, target: the vouch}`. Read over the C
                   link in the VOUCH's own causal past, through seat.author_person_at (M10.5: an end of the device's voice the reader
                   holds that does not reach the vouch ends the link); evictions of the device and revocations stay read in the
                   Commit's past. Plant vouch_link_in_head_past.
+    A device added back (CC 3.3.6.4, ruled 2026-12-18): an eviction of the device's key ends every leaf, vouch and KeyPackage of it
+                  from before the return (M10.5). A vouch or a KeyPackage of the key stands only where every eviction held (the Commit's
+                  past for a Commit, the head's for members_at, everything held for service) is behind a standing return in THAT
+                  ROW'S OWN PAST, the return having the eviction in its own past (seat.key_evicted_at; a return beside the eviction, or
+                  before it, re-seats nothing). A row without the seating head in its past is never a leaf and is not served; a new
+                  key for the device needs none of this. Plants evicted_by_whole_key, served_by_whole_key (and seat's evicted_whole_key,
+                  later_eviction_reseated).
     members_for_commit  the leaves a Commit's tree may hold (CC 5.1: "A Commit does not name vouches ... The vouch is the
                   leaf's door, checked by whoever reads the tree"; it cannot be a cited row, a room's node never being served
                   a row placed at `self`): members_at, except the vouches are those HELD, not those in the Commit's past.
@@ -43,6 +50,8 @@ withdrawal `{kind: "leaf_withdraw", signer, target: the vouch}`. Read over the C
 
 Planted breaks (MUT), each must change a case of check_mls.py:
     node_leaf               a node key is a leaf
+    evicted_by_whole_key    any eviction of the device held ends its leaf, whatever return follows (CC 3.3.6.4)
+    served_by_whole_key     any eviction of the device held ends its KeyPackage's service, whatever return follows
     vouch_link_in_head_past a Commit reads each vouch's member-to-device link in its own past, not in the vouch's (M10)
     vouch_unread            every device of every seated member is a leaf: no vouch read
     revocation_unread       a revoked device key stays a leaf
@@ -179,6 +188,15 @@ def _withdrawn(S, v, only=None):
                and WD.admits(WD.row(w["id"], w["signer"]), t, {})[0] == "admitted" for w in S.Cs)
 
 
+def _evicted_for(S, V, rid, d):
+    """The device key d is ended for the row `rid` (a vouch or a KeyPackage, held in V) by an eviction held in S (CC 3.3.6.4: a
+    return stands for the row only where it is in the row's own past, after that eviction). S is the past the eviction is read
+    in (a Commit's, or the head's); V the rows the row is read in. MUTATION evicted_by_whole_key: any eviction in S ends the key."""
+    evs = ST.key_evictions(S, d)
+    if "evicted_by_whole_key" in MUT: return bool(evs)
+    return ST.key_evicted_at(V, rid, d, evs)
+
+
 def _live(S, room, roster, t, V=None, commit=False):
     """{device: ids of its live vouches} over the concluded state S, for the members `roster` counts as, at `t`. The seat
     side (persons, node seats, the device's keys, its revocation) is read over S; the vouches, their withdrawals and
@@ -206,7 +224,8 @@ def _live(S, room, roster, t, V=None, commit=False):
             # M10: a Commit reads each vouch's member-to-device link in the VOUCH's own causal past (the device's self-roster
             # add is never in the Commit's past), through the authored-row reading (M10.5: a held end that does not reach
             # the vouch ends the link); an eviction of the device in the Commit's own past still removes the leaf
-            if ST.author_person_at(V, v["id"], d) != m or ST.key_evictions(S, d):
+            # CC 3.3.6.4: an eviction of the device ends the leaf unless a standing return is in the VOUCH's own past
+            if ST.author_person_at(V, v["id"], d) != m or _evicted_for(S, V, v["id"], d):
                 continue
         elif "not_by_member_unread" not in MUT:
             if m not in keys:
@@ -216,7 +235,7 @@ def _live(S, room, roster, t, V=None, commit=False):
                     keys[m] = ST.person_keys(S, m)
                 finally:
                     ST.MUT.discard("person_end_unread")
-            if d not in keys[m]:
+            if d not in keys[m] or _evicted_for(S, V, v["id"], d):
                 continue
         if "revocation_unread" not in MUT and ST.key_revoked(P, d, t):
             continue
@@ -538,7 +557,10 @@ def key_package_served(S, room, commits, package):
     r = S.by[package]
     # a device that is off its person's list, or whose key is revoked, is added to no group: its KeyPackages stop serving
     # (MUTATION ended_device_served)
-    if "ended_device_served" not in MUT and (ST.key_evictions(S, r["signer"]) or ST.key_revoked(list(S.Cs), r["signer"])):
+    # CC 3.3.6.4: a KeyPackage is served for a key that was evicted only where, in the KeyPackage's own past, a standing return
+    # follows every eviction held (key_evicted_at); MUTATION served_by_whole_key: any eviction held ends the key whatever follows
+    ev = bool(ST.key_evictions(S, r["signer"])) if "served_by_whole_key" in MUT else ST.key_evicted_at(S, package, r["signer"])
+    if "ended_device_served" not in MUT and (ev or ST.key_revoked(list(S.Cs), r["signer"])):
         return False
     if r.get("last_resort") is not True:
         return not key_package_spent_by(S, room, commits, package)
@@ -600,7 +622,7 @@ def _welcome_devices(S, room, welcome):
                 out.add(d)
             continue
         # M10: the link in the KeyPackage's own past; an eviction or a revocation of the device in the Commit's past ends it
-        if ST.author_person_at(S, k, d) != j or ST.key_evictions(sub, d) or ST.key_revoked(P, d, t):
+        if ST.author_person_at(S, k, d) != j or _evicted_for(sub, S, k, d) or ST.key_revoked(P, d, t):
             continue
         out.add(d)
     return sorted(out)

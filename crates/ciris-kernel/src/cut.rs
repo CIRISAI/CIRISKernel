@@ -59,6 +59,14 @@ pub trait CutSpec<R: Row> {
     fn links(&self) -> Option<&crate::seat::Links<'_, R>> {
         None
     }
+    /// The key records the reader holds beside a row's own past: `registered` offers over keys, read for the identity type
+    /// of a key (CC 3.1.3.2 "A node gives no acceptance"; CC 3.2 "Infrastructure does not vote"). A key's type is a fact of
+    /// the key, read from every record held and not from a founding's own past, so a founding no person signs concludes
+    /// nothing whatever order its rows came in ([`crate::seat::SeatRow::node_registration`]). Default empty: a record
+    /// counts only in a row's own past and in the concluded set, as before.
+    fn held_records(&self) -> &[&R] {
+        &[]
+    }
     /// Whether the policy row `policy` reads `counted.target_voice: assent` (CC 3.3.6.4): the key an eviction names is in
     /// the base, its assent counts as one voice for the removal and its objection does not, and an objection it
     /// withdrew is no answer. The rule, not an option (CC, 2026-12-16): the default is `true` for `self_roster_evict` and
