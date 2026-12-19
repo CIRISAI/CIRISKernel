@@ -7,8 +7,8 @@ mod common;
 use ciris_kernel::layers::{conclude, kept};
 use ciris_kernel::mls::{
     branch_standing, branch_standing_from, commit_delta, commit_delta_from, commit_head, commit_head_from,
-    key_package_served, key_package_spent, key_package_spent_by, welcome_counts, welcome_starts, CommitHead, CommitRow,
-    Mls, WelcomeRow, SUITE_CLASSICAL,
+    key_package_served, key_package_spent, key_package_spent_by, members_for_commit, vouches_for_commit,
+    welcome_counts, welcome_starts, CommitHead, CommitRow, Mls, WelcomeRow, SUITE_CLASSICAL,
 };
 use ciris_kernel::seat::Obj;
 use ciris_kernel::withdraws::Parties;
@@ -465,5 +465,44 @@ fn the_joiner_reads_from_its_welcome() {
         }
     });
     report("a joiner reads from its Welcome's Commit (check_commit.py Part 8)", cases, bad);
+    assert_eq!(bad, 0);
+}
+
+#[test]
+fn a_commits_vouches_are_its_leaves_by_vouch() {
+    // `vouches_for_commit` (0.8.0) is `members_for_commit` with the vouches: the same devices, each with the held vouches
+    // it stands under, every one a row the device signed. Over every Commit of the Commit fixtures, both orders.
+    STATES_MLS.with(|c| c.set(false));
+    let (mut cases, mut bad) = (0usize, 0usize);
+    for name in ["mls_m11.json", "mls_commit.json"] {
+        let fx = fixture(name);
+        let law = law_of(fx.at("law"));
+        each(fx.at("standing").arr(), |case, c, room| {
+            let id = case.at("commit").s().to_string();
+            let (keys, by) = with_who(|who| {
+                (
+                    members_for_commit(c, &law, &DictCut, who, room, &id),
+                    vouches_for_commit(c, &law, &DictCut, who, room, &id),
+                )
+            });
+            cases += 1;
+            let ok = match (&keys, &by) {
+                (Ok(k), Ok(m)) => {
+                    m.keys().cloned().collect::<BTreeSet<_>>() == *k
+                        && m.iter().all(|(d, vs)| {
+                            !vs.is_empty() && vs.iter().all(|v| c.g.idx(v).is_some_and(|i| c.g.row(i).signer == *d))
+                        })
+                }
+                (Err(a), Err(b)) => a == b,
+                _ => false,
+            };
+            if !ok {
+                bad += 1;
+                eprintln!("  {name} {}: keys {keys:?}, vouches {by:?}", case.at("name").s());
+            }
+        });
+    }
+    report("a Commit's vouches by device are its leaves (vouches_for_commit)", cases, bad);
+    assert!(cases > 0);
     assert_eq!(bad, 0);
 }

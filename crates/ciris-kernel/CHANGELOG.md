@@ -4,7 +4,7 @@
 
 The suites in force, read from the bundles, and two readings of the root made plain. The pin moves to
 CIRISConstitution `rc24` at `7e0edf0` (the tables change only in the family model's sha256, now 089cbeae; no placement,
-kept or signers cell changes). The suites are additive (a default method, a new module, a new function). The
+kept or signers cell changes). The suites are additive (a default method, a new module, a new function), and so is `mls::vouches_for_commit`. The
 two readings below change existing answers, listed in the last bullet.
 
 - **A counted successor is in force without a per-bundle acknowledgement** (changed: `Root::heads`; CC 3.2 T6 "What
@@ -46,6 +46,13 @@ two readings below change existing answers, listed in the last bullet.
   carries a `suites` member the default set is in force. `suites::door(kind, alg, in_force, implemented)` is `Ok` where
   the suite is in force and implemented, else `suite_refused` with the kind and `not_in_force` or `not_implemented`,
   `not_in_force` winning where both hold. It is never a wait, and is asked for every signature, wrap and digest.
+- **A Commit's leaves by vouch** (added: `mls::vouches_for_commit`; model `mls.vouches_for_commit`). The reading of
+  `members_for_commit` with the vouches kept: each device a Commit's tree may hold, mapped to the ids of the held vouches it
+  stands under, each live for the room at the Commit's own `asserted_at`, not ended in the Commit's causal past, and, for a
+  device added back with its key, read per vouch (CC 3.3.6.4: a vouch from before the return is not among them; the
+  return stands where its landing is held). Its keys are `members_for_commit`, which now reads through it. For a reader
+  that answers per vouch (which vouch a leaf stands under, which presented vouch is at its end): a returned device has an
+  ended vouch and a live one under one key, which a key set cannot tell apart.
 - **Two refusals** (CC 2.6.1.13). A bundle whose `suites` member leaves a kind with no suite is
   `genesis_bundle_schema`; a recovery that changes `suites` is `recovery_changes_other_seat`, as a recovery that
   changes another seat is. Not in this release: the retirement rules.

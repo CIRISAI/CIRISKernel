@@ -1994,7 +1994,7 @@ plant "acceptance_by_grantee unread: the grantee's own acceptance is named anoth
 plant "no_owner_read: a person's key is bound as a node's" src/root.rs '        if id.user && !id.node {' '        if false {'
 plant "a refusal carries no detail" src/audience.rs '            Refusal::PayloadInvalid(d) => Some(d),' '            Refusal::PayloadInvalid(_) => None,'
 # 0.6.12: a Commit's vouches are those held (tests/mls_commit.rs); an addressed row states self (tests/audience.rs)
-plant "mls commit: a Commit's vouches are read only in its causal past" src/mls.rs 'live_in(&sub, c, law, spec, who, &roster, room, t, true).into_keys().collect())' 'live_in(&sub, &sub, law, spec, who, &roster, room, t, true).into_keys().collect())'
+plant "mls commit: a Commit's vouches are read only in its causal past" src/mls.rs 'Ok(live_in(&sub, c, law, spec, who, &roster, room, t, true))' 'Ok(live_in(&sub, &sub, law, spec, who, &roster, room, t, true))'
 plant "mls commit: a held withdrawal of a vouch counts for nothing" src/mls.rs 'key_end::revoked_at(c, d, Some(t)) || withdrawn(vc, v, who, ends)' 'key_end::revoked_at(c, d, Some(t))'
 plant "mls commit: a vouch for another room counts" src/mls.rs 'r.is_leaf_vouch() && r.vouch_room().as_ref() == Some(room)' 'r.is_leaf_vouch()'
 plant "audience: a row stating self of an addressed-only family is refused" src/audience.rs '        && r.recipient().is_some()
