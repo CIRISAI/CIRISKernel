@@ -177,17 +177,20 @@ RSS1 = dict(RS, scope="infra:serve", bundle="gS")
 HOP = ST.offer("hop", "nA", "B", "infra:serve", "room", "seat", ("rs",), under="rs", cosigners=("B",))
 ROOT_CASES += [
     ("(vii) the seed alone: a grant on g seats nA for infra:serve, and the onward hop seats nobody (g's charter carries "
-     "no sub_delegation)", [GSEED, GSUCC], RT.reader(anchor="g"), [ROOM, OB, RSS1, HOP],
+     "no sub_delegation)", [GSEED], RT.reader(anchor="g"), [ROOM, OB, RSS1, HOP],
      [("nA", "infra:serve", T), ("B", "infra:serve", F)], (GSG,)),
+    ("(vii) the seed with b1 held: b1 is counted on g and moves a reader with no acknowledgement (CC 3.2 T6), so the "
+     "onward hop stands under b1's sub_delegation", [GSEED, GSUCC], RT.reader(anchor="g"), [ROOM, OB, RSS1, HOP],
+     [("nA", "infra:serve", T), ("B", "infra:serve", T)], (GSG,)),
     ("(vii) the reader acknowledged b1: the same grant on g (issued before b1) keeps nA's seat, and the onward hop "
      "stands under b1's sub_delegation", [GSEED, GSUCC], RT.reader(anchor="g", acks=("b1",)), [ROOM, OB, RSS1, HOP],
      [("nA", "infra:serve", T), ("B", "infra:serve", T)], (GSG,)),
     ("(vii) a grant named on b1, for a reader that acknowledged b1: nA, and the hop stands",
      [GSEED, GSUCC], RT.reader(anchor="g", acks=("b1",)), [ROOM, OB, RSS1, HOP],
      [("nA", "infra:serve", T), ("B", "infra:serve", T)], (GSB,)),
-    ("(vii) the grant named on b1, for a reader still at g: it resolves there (g's charter carries infra:serve), nA is "
-     "seated, and the hop is closed (the charter in force at the reader, g's, carries no sub_delegation)",
-     [GSEED, GSUCC], RT.reader(anchor="g"), [ROOM, OB, RSS1, HOP], [("nA", "infra:serve", T), ("B", "infra:serve", F)], (GSB,)),
+    ("(vii) the grant named on b1, for a reader with no acknowledgement: b1 is counted and moves it, so the grant "
+     "resolves there, nA is seated, and the hop stands (b1's sub_delegation)",
+     [GSEED, GSUCC], RT.reader(anchor="g"), [ROOM, OB, RSS1, HOP], [("nA", "infra:serve", T), ("B", "infra:serve", T)], (GSB,)),
 ]
 # the acceptance read through the standing reading (CC 3.1.2.1, CC 2.6.1.9; check_conferral_two.owner_of_acceptance): it is
 # the owner's, citing the owner-binding of the grantee's key. Each case names the registered outcome of the root seat `rs`

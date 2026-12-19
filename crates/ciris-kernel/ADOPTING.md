@@ -1194,6 +1194,63 @@ only: the crate reads the edges, the charter and the issuer's standing from them
 - Cases: `models/causal_kernel/check_charter.py` and `check_trust_rows.py`, in the `charter` and `trust_rows`
   fixtures.
 
+## Which bundles are in force for a reader (`Root::heads`, 0.8.0)
+
+CC 3.2 T6 "What moves the head": "A later bundle moves it, and nothing else does"; CC 2.7.9: "A reader's own acknowledged
+head closes older heads for that reader only"; CC 3.3.4: "A sibling of the acknowledged head is behind no line, and the
+two wait as tips"; CC 3.3.6.4. The reader's line starts at the bundle it acknowledged (read by its line), else at its
+anchor. A held, counted bundle that descends from the line through counted bundles is in force with no acknowledgement
+of its own; two counted successors of one bundle are both tips (folded where their regimes are equal, common holders and
+seats where they differ); a sibling of the acknowledged head, counted on the same predecessor, is a tip too. A bundle
+strictly behind the line (a fork off a head older than the acknowledged head's predecessor, or any bundle in the
+acknowledged head's past) moves nothing. A bundle with too few statements does not count, and one whose predecessor is
+not held is not placed, as before. **Caller duty:** pass acknowledgement rows in `Reader::acks` only as rows that close
+what is behind them; the kernel no longer needs one per bundle, and an acknowledgement admits nothing ahead of it. Answers
+that change from 0.7.x are listed in the changelog.
+
+## The suites in force (`suites`, `Root::suites_in_force`, 0.8.0)
+
+CC 2.6.1.13 "Suites in force" and "Adding and retiring", CC 3.2 T6 "Two successors of one bundle". The model is
+`models/trust_root/root.py` (`suites_of`, `suites_schema_ok`, `suite_door`, `Root.suites_in_force`), its cases
+`check_root_suites.py`, replayed by `tests/root_suites.rs`. The change is additive: a default method, a new module, a new
+function.
+
+**What persist presents.** `RootBundle::suites(&self) -> Option<&suites::Suites>`: the charter's `suites` member as three
+sets, `signature` (COSE ids, `i64`), `key_exchange` (`wrap_algorithm` names, strings) and `digest` (COSE hash ids,
+`i64`); `None` where the member is absent (the default). Present a kind missing from the member as an empty set, and refuse
+any other member of it yourself: the crate sees three sets. Present the charter (`RootBundle::charter`) as before.
+The default body returns `None`, so an existing implementer compiles unchanged.
+
+**What the kernel answers.** `Root::suites_in_force(&reader, &Suites::default_set())` gives the suites in force for a
+reader: one bundle in force, its member (the default set where it has none); several tips, a criss-cross included, the
+suites EVERY tip names, an absent member read as the default set. It is never a wait and never one tip chosen. So a suite
+one tip adds is not in force until a join names the tips; one a tip retires is out at once; where the tips share no suite
+of a kind none of that kind is in force until a join. A contested join is read as `Root::heads` reads it, the tips held
+before the joins. A reader with no bundle in force (`genesis_bundle_not_anchored`) has the default set in force (CC 2.1 and
+CC 2.6.1.13: "Absent means the suites this document names"); the root's authority (holders, seats, grants) still fails
+closed for that reader. Such a reader admits a -70100 signature at the door and refuses -70101 as `not_in_force`.
+
+**Two refusals.** A bundle whose `suites` member leaves a kind with no suite is `genesis_bundle_schema` (checked before the
+bundle's predecessors). A recovery that changes `suites` is `recovery_changes_other_seat`, as a recovery that changes
+another seat is.
+
+**What persist calls.** Before it uses any signature, any wrap or any digest, ask the door:
+`suites::door(Kind::Signature | KeyExchange | Digest, Alg::Cose(id) | Alg::Wrap(name), &in_force, &implemented)`, where
+`in_force` is `Root::suites_in_force` and `implemented` is the set of suites the build implements. It is `Ok(())`, or
+`Err(SuiteRefused { kind, why })`, the refusal `suite_refused` with `why` `NotInForce` or `NotImplemented`;
+`NotInForce` wins where both hold. It is never a wait. Call it for every signature, wrap and digest (the composite
+signature rules, CC 2.6.1.7).
+
+**The default set, as wire values** (`suites::DEFAULT_SIGNATURE`, `DEFAULT_KEY_EXCHANGE`, `DEFAULT_DIGEST`):
+
+| Kind | Default | CC |
+|---|---|---|
+| signature | -70100, the composite ML-DSA-65 with Ed25519 (-70101, the hash-floor suite, is defined and not in the default set) | 2.6.1.7 |
+| key_exchange | `x25519_mlkem768_aes256_gcm_hkdf_sha256`, `xwing_hpke_aes256_gcm_hkdf_sha256` (the classical v1 string is named only as refused) | 3.3.2, 2.6.1.11 |
+| digest | -16, SHA-256 | 2.6.1.3 |
+
+Until a bundle carries a `suites` member the default set is in force. Not in this release: the retirement rules.
+
 ## The route row in force for a node key (0.5.2)
 
 `route::in_force(rows, key, key_state, pinned, past)` answers which of a node key's own `transport_destination`

@@ -282,6 +282,19 @@ def members_for_commit(S, room, commit):
     return sorted(_live(sub, room, roster, t, V=S if "vouch_in_past_only" not in MUT else sub, commit=True))
 
 
+def vouches_for_commit(S, room, commit):
+    """members_for_commit with the vouches: each device a Commit's tree may hold, mapped to the sorted ids of the vouches it
+    stands under (the same reading, `_live` with the Commit's past and every vouch held). Its keys are members_for_commit.
+    A dict, or ("wait", id)."""
+    roster = ST.members_at_row(S, commit, room)
+    if isinstance(roster, tuple):
+        return roster
+    sub = _sub(S, commit)
+    t = S.by[commit].get("asserted_at")
+    live = _live(sub, room, roster, t, V=S if "vouch_in_past_only" not in MUT else sub, commit=True)
+    return {d: sorted(v) for d, v in sorted(live.items())}
+
+
 def delta(S, room, frm, to, at=None):
     """(adds, removes) between two heads, each sorted; `frm` None is the empty group; ("wait", id) as members_at (`at`
     reads the leaves of a head row: `members_for_commit` for Commits)."""
