@@ -40,6 +40,7 @@
 //! | [`trust_rows`] | CC 4.4.3.34 | the reader's walk from acceptance edge rows, and the issuer's standing |
 //! | [`ranked`] | 5 (the door's parameters) | the ranked count, with and without a declared order |
 //! | [`root`] | CC 3.2 (T6), CC 2.7.8 | the trust root's lineage: its count, the fold at tips, bundles in force, grants |
+//! | [`suites`] | CC 2.6.1.13, CC 3.2 (T6) | the suites in force: the default set, the door for a signature, a wrap and a digest |
 //! | [`copy`] | CC 5, CC 2.1, CC 3.3.7 | what a node does with a row for a party (hold, offer, serve, park, discard), what is read, and standing between two keys |
 //! | [`mls`] | CC 5.1, CC 5.4.4 | a room's MLS leaves: the live `mls:leaf_vouch`, the leaves at a roster head, the delta between two heads |
 //! | [`location`] | CC 3.3.3, CC 3.2 | location proofs: H3 containment, a proof in force, geographic admission of a roster version, the rooms containing a cell |
@@ -86,6 +87,7 @@ pub mod route;
 pub mod seat;
 pub mod signers;
 pub mod standing;
+pub mod suites;
 pub mod tables;
 pub mod trust;
 pub mod trust_rows;
