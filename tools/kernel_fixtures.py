@@ -528,6 +528,7 @@ def seat_cases():
     # counts over persons (CIRISConstitution#224): check_key_person.py's window and ballot cases, a device key answering
     # a window and casting a ballot for its person (the window's outcome and the seating's conclusion are replayed)
     import check_key_person as KPC
+    KPC.apply_one_head()   # the expectations the one-head reading sets (2026-12-18), as the check's main does
     for _name, rows, _want in KPC.WINDOW_CASES:
         record(EW.opened(rows), A.WIN)
     for _name, rows, _rid, _want in KPC.BALLOT_CASES:
@@ -972,6 +973,7 @@ def device_list_cases():
     gives the rows (the received ones among them), the person, and the ids owed."""
     import check_device_list as DL
     import check_key_person as KPC
+    KPC.apply_one_head()   # the expectations the one-head reading sets (2026-12-18), as the check's main does
     import window as WN
     import seat as ST
     kp = seat_law_json()
@@ -1044,6 +1046,7 @@ def key_person_cases():
     """check_key_person.py's cases: a key's person at a row (seat.person_of), each with the seat law it is read under."""
     import seat as ST
     import check_key_person as KP
+    KP.apply_one_head()   # the expectations the one-head reading sets (2026-12-18), as the check's main does
     import check_named_rows      # appends its worlds to KP.PERSON_KEYS_CASES (rows as the wire carries them)
     out = []
     for name, rows, k, person in KP.CASES:
@@ -1560,6 +1563,7 @@ def signer_links_cases():
     the seat rule for the rest, the device links of a first pass): a first key A removed by B and H at H's own addition, which
     landed by B's answer, either of them presented as the signer; A's later withdrawal of its own post is no one's."""
     import check_key_person as K
+    K.apply_one_head()   # the expectations the one-head reading sets (2026-12-18), as the check's main does
     ST = K.ST
     L = [K.found("S", "A"), K.add("b", "S", "B", ("A",), ("S",)), dict(K.add("h", "S", "H", ("A",), ("b",)), window="self_roster_add"),
          K.ans("y", "B", "h", "assent"), K.R("post", "note", "A", ("S",), family="chat:message")]
@@ -1583,6 +1587,7 @@ def founding_cases():
     key records the reader holds beside them (`held`), and what is asked (a row concluded, or the holders of a seat over a
     room) with the model's answer. tests/founding.rs replays it in three arrival orders."""
     import check_key_person as K
+    K.apply_one_head()   # the expectations the one-head reading sets (2026-12-18), as the check's main does
     assert not K.founding_problems()
     out = []
     for name, rows, held, probes in K.FOUNDING_CASES:

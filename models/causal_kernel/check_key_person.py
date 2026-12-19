@@ -36,7 +36,13 @@ Part 2. Planted breaks (seat.MUT), each of which must change a case's answer:
     nodes_revocation_unread  the node key's (or the owner's) own revocation not read
     evicted_genesis_speaks  a genesis key its own roster evicted still speaks as its person (r95 P1b)
     voice_founder_unread  a voice's first room key its roster evicted still speaks as the voice (0.5.1; 0.5.0's reading)
-    rival_roster_kept     a second self roster of one identity is kept (r96 G1: re-founding, a device by founding)
+    two_records_two_rosters  the retired r96 G1 reading: two records of one key are two rosters, a rival that waits; no key then
+                          has a roster (the 0.7.17 ruling's opposite)
+    one_head_merges_rows  the records of one key merged into one row before admission (the retired rewrite): only one concludes
+    renewal_not_genesis_head  a renewal (a record naming an earlier record of its key) is no genesis head: a second roster
+    self_voice_counted_together  a key's self and voice foundings counted as one family, whatever the room
+    type_one_record      a voice is an agent's only where the one record a row names says so, not any held record
+    reader_void_roster_unread  a change void for the reader by its line still adds its key to the roster the reader reads
     as_itself_speaks / as_itself_own_party / own_row_unread / iss_unread  statement_voice's four plants (SV)
     seated_key_founds     a key seated in another identity's self roster authors its own `user` record as a genesis record
     rebinding_unread      Seats.owner reads no re-binding: a re-bound node has two owners, none (consent-set's plant)
@@ -68,6 +74,7 @@ the receipt's remover, the recall's holder) set apart by person from both (the r
 import itertools
 import os
 import random
+import re
 import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -1549,6 +1556,17 @@ ANSWER_PLANTS = ("answers_unread", "raised_unread", "stranger_assent", "other_pr
                  "seated_rebind_counts", "late_raise_withdraws", "late_assent_withdraws")
 
 
+# a count made naming a second record of its key's self is read as the same count naming the first (CC 3.3.6.4, the reading
+# of 2026-12-18): the answer is the one-record answer, whatever it is
+ANSWER_KEYS_CASES += [
+    ("a count made naming the second record is read as the same count naming the first: the one-record answer (the twin GAN1 names S1)",
+     GW + [GEV, S1N, GAN], "p1", ["p1b", "p1c", "p1n"]),
+    ("the one-record twin of the case before", GW + [GEV, add("an", "S1", "p1n", ("p1",), ("S1",))], "p1", ["p1b", "p1c", "p1n"]),
+    ("the same count before the eviction: p1n is a key of p1 (the eviction is not in its past)",
+     GW + [S1C, GAN], "p1", ["p1", "p1b", "p1c", "p1n"]),
+]
+
+
 def answer_problems():
     out = []
     for name, rows, rid, want in ANSWER_CASES:
@@ -2605,13 +2623,196 @@ def landed_fx_problems():
     return out
 
 
-PLANTS = ("person_evict_unread", "person_first", "person_any_kind", "person_end_unread", "concurrent_eviction_unread",
+# THE READING OF 2026-12-18 (the Constitution session; CC 2.4.1.1 "Which record begins a self", CC 3.3.6.4, CC 2.7.8 "The
+# residual", CC 2.7.9): EVERY FOUNDING RECORD OF ONE KEY IS THE SAME HEAD, the genesis head, and a row that names a second
+# record as its head is read exactly as the same row naming the first (seat.head_map: a roster reading, the rows stay as admitted). A second record opens no second roster
+# and no second line; binds on different records are ordinary siblings or successors at that one head, by the rules already
+# there. Renewals all count (CC 2.4.1.1); no instant is read: asserted_at and attestation_evidence may differ between the
+# records with no effect. A record with a `room` is a room key's record and stays apart. One key on two DIFFERENT persons'
+# rosters is still nobody's (CC 4.4.3.30). The deciding test is deciding_problems(): the answers for a case with two records of
+# one key equal the answers for the same case with every reference to the second replaced by the first and the second dropped.
+SB = found("S2", "k1")                                       # a second record of k1, no binds
+SE = ST.offer("S", "k1", ("k1",), "self", "@", "self", asserted_at=5)      # the first record, stated later
+SF = ST.offer("S2", "k1", ("k1",), "self", "@", "self", asserted_at=1)     # the second record, stated earlier
+VR = ST.offer("A0", "k1", ("k1",), "key", "@", "self")      # a record with a room: a room key's, apart
+B3 = add("b3", "S2", "k3", ("k1",), ("S2",))                 # k3 bound on the second record
+E3B = evict("e3b", "S", "k3", ("k1", "k2"), ("a3",))         # k3 evicted on the first record (S: k1, k2, k3 by a3)
+B3S = add("b3s", "S2", "k3", ("k1",), ("S2",))
+CASES += [
+    ("two alike records of k1, no binds: the key alone is the roster", [S, SB, at(("S", "S2"))], "k1", "k1"),
+    ("two alike records of k1, no binds: a key not on it has none", [S, SB, at(("S", "S2"))], "k2", None),
+    ("a reader holding only the second record: the key alone is the roster", [SB, at(("S2",))], "k1", "k1"),
+    ("binds on the first record, both records held", [S, SB, A2, at(("a2", "S2"))], "k2", "k1"),
+    ("binds on the second record, both records held", [S, SB, B3, at(("S", "b3"))], "k3", "k1"),
+    ("binds on each record: the first record's bind stands", [S, SB, A2, B3, at(("a2", "b3"))], "k2", "k1"),
+    ("binds on each record: the second record's bind stands (one head, two binds)", [S, SB, A2, B3, at(("a2", "b3"))], "k3", "k1"),
+    ("a reader holding only the first record reads its bind alone", [S, A2, at(("a2",))], "k2", "k1"),
+    ("a reader holding only the second record reads its bind alone", [SB, B3, at(("b3",))], "k3", "k1"),
+    ("a reader holding only the second record: the first record's bind is not held", [SB, B3, at(("b3",))], "k2", None),
+    ("the records state different instants: no effect, the first record's bind stands", [SE, SF, A2, at(("a2", "S2"))], "k2", "k1"),
+    ("the records state different instants: no effect, the second record's bind stands", [SE, SF, B3, at(("S", "b3"))], "k3", "k1"),
+    ("a record with a room beside a plain record: one founding, its bind stands", [VR, S, A2, at(("A0", "a2"))], "k2", "k1"),
+    ("a record with a room beside a plain record: the key alone", [VR, S, at(("A0", "S"))], "k1", "k1"),
+    ("one key on two persons' rosters is nobody's, though the first person has two records",
+     [S, SB, A2, T, T2, at(("a2", "b2", "S2"))], "k2", None),
+    ("the first person's two records do not make k2 a key of two persons when k2 is on one only",
+     [S, SB, A2, T, at(("a2", "S2", "T"))], "k2", "k1"),
+    ("the records state different instants: no effect, binds on each record stand",
+     [SE, SF, A2, B3, at(("a2", "b3"))], "k2", "k1"),
+    ("one key on two persons' rosters is nobody's, the first person's records both carrying binds: its other keys keep it",
+     [S, SB, A2, B3, T, T2, at(("a2", "b3", "b2"))], "k2", None),
+    ("one key on two persons' rosters is nobody's: the first person's key on its second record keeps its person",
+     [S, SB, A2, B3, T, T2, at(("a2", "b3", "b2"))], "k3", "k1"),
+    ("a key evicted on the first record is out of the roster of the second record too",
+     [S, SB, A2, A3, E3B, B3, at(("e3b", "b3"))], "k3", None),
+    ("the eviction concurrent with a bind on the second record, a row naming the head the eviction names: one head, out (CC 3.3.6.4 rule 4)",
+     [S, SB, A2, A3, E3B, B3, at(("a3", "b3"))], "k3", None),
+    ("the same twin: the bind on the first record, an eviction concurrent with it", [S, A2, A3, E3B, add("b3", "S", "k3", ("k1",), ("S",)),
+     at(("a3", "b3"))], "k3", None),
+    ("the eviction in the past of the row naming the second record's bind: out", [S, SB, A2, A3, E3B, B3, at(("e3b", "b3"))], "k3", None),
+]
+
+
+# PER-ROOM VOICE FOUNDINGS (CC 3.1.3.2: "The record names the key's one room in `room`, and the key has standing in that room
+# only"; the Constitution session, 2026-12-18). A key's voice foundings are counted PER ROOM: one room key with records naming
+# two rooms is a voice in each room, each read by its own record; records naming one room are one head (seat.head_map), one voice.
+# Within one room a room key that two DIFFERENT voices' rosters seat speaks for neither, and a voice whose removal of the key is
+# in the row's own past does not hold it for that row.
+def voice_in(v, devs, room):
+    """voice_rows with a named room."""
+    rows = [ST.offer(v, devs[0], (devs[0],), "key", "@", "self", room=room)]
+    head = v
+    for i, d in enumerate(devs[1:], 1):
+        rid = "%s+%d" % (v, i)
+        rows.append(ST.offer(rid, devs[0], d, "key", v, "group", (head,), head=(head,), policy="self_roster_add", counted="key",
+                             cosigners=tuple(devs[1:i // 2 + 1]) + (d,), room=room))
+        head = rid
+    return rows
+
+
+VG = voice_in("vG", ["rk:a0", "rk:a1"], "g")                    # rk:a0's voice in room g, rk:a1 added
+VH = voice_in("vH", ["rk:a0", "rk:b1"], "h")                    # rk:a0's voice in room h, rk:b1 added
+VG2 = voice_in("vG2", ["rk:a0", "rk:a2"], "g")                  # a second record of rk:a0 naming room g
+VC = voice_in("vC", ["rk:c0", "rk:x"], "g")                     # another voice of room g, rk:x added
+VA3 = voice_in("vA", ["rk:a0", "rk:a1", "rk:x"], "g")           # a third key x added by a0 and a1
+VX = evict("vAe", "vA", "rk:x", ("rk:a0", "rk:a1"), ("vA+2",), scope="key")      # x removed from vA
+CASES += [
+    ("one key, two rooms: the voice in the first room stands", VG + VH + [at(("vG",))], "rk:a0", "rk:a0"),
+    ("one key, two rooms: the voice in the second room stands", VG + VH + [at(("vH",))], "rk:a0", "rk:a0"),
+    ("one key, two rooms: both records named, the key is its own voice", VG + VH + [at(("vG", "vH"))], "rk:a0", "rk:a0"),
+    ("one key, two rooms: a device added in the first room speaks there", VG + VH + [at(("vG+1",))], "rk:a1", "rk:a0"),
+    ("one key, two rooms: a device added in the second room speaks there", VG + VH + [at(("vH+1",))], "rk:b1", "rk:a0"),
+    ("one key, two rooms: a device of the second room has no standing in the first (CC 3.1.3.2)", VG + VH + [at(("vG+1",))],
+     "rk:b1", None),
+    ("one key, two rooms: a device of the first room has no standing in the second", VG + VH + [at(("vH+1",))], "rk:a1", None),
+    ("one key, one room, two records: one voice, the first record's device", VG + VG2 + [at(("vG+1", "vG2"))], "rk:a1", "rk:a0"),
+    ("one key, one room, two records: one voice, the second record's device", VG + VG2 + [at(("vG", "vG2+1"))], "rk:a2", "rk:a0"),
+    ("one key, one room, two records: a reader holding only the second", VG2 + [at(("vG2+1",))], "rk:a2", "rk:a0"),
+    ("a room key seated by two voices of one room is nobody's", VA3 + VC + [at(("vA+2", "vC+1"))], "rk:x", None),
+    ("a room key seated by two voices of one room: each voice's other keys keep it", VA3 + VC + [at(("vA+2", "vC+1"))], "rk:c0", "rk:c0"),
+    ("the same room key after one voice removed it in the row's own past: the other voice's", VA3 + VC + [VX, at(("vAe", "vC+1"))],
+     "rk:x", "rk:c0"),
+]
+
+# THE RENEWAL, SELF AND VOICE APART, THE ONE TYPE RULE (the Constitution session, 2026-12-18). Each record is admitted alone and
+# concludes as its own row (two concurrent first records both conclude, none picked); every founding record of a key, first or a
+# renewal that supersedes its own earlier record (CC 2.4.1.1), is its genesis head for the roster readers.
+SR = dict(found("S2", "k1"), names=("S",))                    # a renewal of k1's record S: it names the record it supersedes
+CASES += [
+    ("a renewal of k1's record: a bind naming the renewal as its head reads as naming the first record",
+     [S, SR, B3, at(("b3",))], "k3", "k1"),
+    ("a renewal of k1's record: a bind on the first record stands beside it", [S, SR, A2, at(("a2", "S2"))], "k2", "k1"),
+    ("a renewal of k1's record: binds on each stand", [S, SR, A2, B3, at(("a2", "b3"))], "k3", "k1"),
+    ("a renewal of k1's record: the key evicted on the first record is out of the renewal's roster too",
+     [S, SR, A2, A3, E3B, B3, at(("e3b", "b3"))], "k3", None),
+    ("a key founding a self and a voice: both read, the self's bind speaks for it",
+     [S, A2] + voice_in("vk", ["k1", "k9"], "g") + [at(("a2", "vk+1"))], "k2", "k1"),
+    ("a key founding a self and a voice: both read, the voice's device speaks for it",
+     [S, A2] + voice_in("vk", ["k1", "k9"], "g") + [at(("a2", "vk+1"))], "k9", "k1"),
+    ("a key founding a self and a voice: the voice's device has no standing in the self",
+     [S, A2] + voice_in("vk", ["k1", "k9"], "g") + [at(("a2",))], "k9", None),
+    ("a key founding a self and a voice, two records of the voice in its room: one voice, the second record's device",
+     [S] + voice_in("vk", ["k1", "k9"], "g") + voice_in("vk2", ["k1", "k8"], "g") + [at(("vk+1", "vk2+1"))], "k8", "k1"),
+]
+def _typed(rows, tid): return [dict(r, identity=("agent",)) if r["id"] == tid else r for r in rows]
+_VA2 = voice_in("vA", ["rk:a0", "rk:a1"], "g")
+_VB2 = voice_in("vB", ["rk:a0", "rk:b1"], "g")
+CASES += [
+    ("same-room records disagreeing on agent typing, the first typed: an agent's voice, neither add speaks",
+     _typed(_VA2 + _VB2, "vA") + [at(("vA+1", "vB+1"))], "rk:b1", None),
+    ("same-room records disagreeing on agent typing, the second typed: an agent's voice, neither add speaks",
+     _typed(_VA2 + _VB2, "vB") + [at(("vA+1", "vB+1"))], "rk:a1", None),
+]
+FAMILY_T = dict(found("T", "k1"), group_kind="family")
+CASES += [
+    ("a family's founding is no record of a self roster: a key added to the family is no key of the person",
+     [S, FAMILY_T, add("af", "T", "k2", ("k1",), ("T",)), at(("af", "S"))], "k2", None),
+]
+COUNT_CASES += [
+    ("two concurrent first records of one key: the first concludes", [S, SB], "S", True),
+    ("two concurrent first records of one key: the second concludes too, none is picked", [S, SB], "S2", True),
+    ("a renewal of the key's record concludes", [S, SR], "S2", True),
+    ("a renewal of the key's record: a bind naming it concludes", [S, SR, B3], "b3", True),
+]
+# the one type rule: a voice is an agent's where ANY held founding record of it says agent, toward node or agent, in any order
+VAGA = ST.offer("vA1", "rk:a0", ("rk:a0",), "key", "@", "self", room="g", identity=("agent",))     # a record of the voice typed agent
+VPLN = voice_in("vB", ["rk:a0", "rk:b1"], "g")                  # a record of the same voice, not typed: and an add under it
+TYPE_CASES = [
+    ("the add under the untyped record concludes where no record typed agent is held", [VPLN[0], VPLN[1]], (), "vB+1", True),
+    ("the add under the untyped record concludes nothing where another record of the voice is typed agent (held beside)",
+     [VPLN[0], VPLN[1]], (VAGA,), "vB+1", False),
+]
+def type_problems():
+    out = []
+    for name, rows, held, rid, want in TYPE_CASES:
+        with ST.holding(held):
+            for o in [list(rows)] + orders(rows)[:7]:
+                got = bool(CK.concluded(CK.kept(list(o)), RULE).C.get(rid))
+                if got != want: out.append("%s: got %r, expected %r" % (name, got, want)); break
+    return out
+
+
+# THE r96 E3 TWIN, by READER (CC 2.6.1.7: "A vote is read in the past of the row it is on. It counts unless that row has the eviction
+# in its past"; CC 3.3.6.4): p1's lone count adds its device p1n to S1 after a landed eviction of p1. A reader with no acknowledgement
+# of its own: the count stands. A reader holding the landed eviction in force and having acknowledged it: void for it (a sibling at
+# the genesis head), unless two keys met it at the same head or the acknowledged change has it in its past. A count whose own row
+# has the eviction in its past counts for no one.
+E3_ACK = CK.row("ackn", "ack", "p1b", ("evg",), room="S1", head=("evg",))
+E3_AN0 = add("an", "S1", "p1n", ("p1",), ("S1",))                 # p1's lone count, BEFORE the eviction in the eviction's past
+E3_EVG2 = dict(GEV, names=("a1c", "an"))                        # the eviction names the count among its past
+def e3(count, ack=None):
+    return C_E3 + [count] + ([ack] if ack is not None else []) + [admit_z(("p1n", "p2", "p3"), ("an",))]
+C_E3 = GW + [GEV]
+E3_ONE = add("an", "S1", "p1n", ("p1",), ("S1",))
+E3_TWO = add("an", "S1", "p1n", ("p1", "p1b"), ("S1",))
+E3_LATE = add("an", "S1", "p1n", ("p1",), ("evg",))
+LINE_CASES += [
+    ("r96 E3 twin, a reader with no acknowledgement of its own: the count stands (z admitted by p1n, p2, p3)", e3(E3_ONE), None, "az", True),
+    ("r96 E3 twin, a reader holding the eviction and having acknowledged it: the count is void for it", e3(E3_ONE, E3_ACK), "p1b", "az", False),
+    ("r96 E3 twin, that reader, a count two keys met at the same head: it stands", e3(E3_TWO, E3_ACK), "p1b", "az", True),
+    ("r96 E3 twin, that reader, a count the acknowledged change has in its past: it stands",
+     GW + [E3_AN0, E3_EVG2, E3_ACK, admit_z(("p1n", "p2", "p3"), ("an",))], "p1b", "az", True),
+    ("r96 E3 twin, a count whose own row has the eviction in its past: no reader counts it (no acknowledgement)", e3(E3_LATE), None, "az", False),
+    ("r96 E3 twin, a count whose own row has the eviction in its past: no reader counts it (acknowledged)", e3(E3_LATE, E3_ACK), "p1b", "az", False),
+]
+
+# the same count on p1's second record (a renewal naming the eviction): one head, so the reader reads it as the one-record twin
+E3_S2 = add("an", "S1n", "p1n", ("p1",), ("S1n",))
+LINE_CASES += [
+    ("r96 E3 twin on the second record, a reader with no acknowledgement of its own: the count stands",
+     GW + [GEV, S1N, E3_S2, admit_z(("p1n", "p2", "p3"), ("an",))], None, "az", True),
+    ("r96 E3 twin on the second record, a reader holding the eviction and having acknowledged it: void for it, as on the first record",
+     GW + [GEV, S1N, E3_S2, E3_ACK, admit_z(("p1n", "p2", "p3"), ("an",))], "p1b", "az", False),
+]
+
+PLANTS = ("one_head_unread", "two_records_two_rosters", "one_head_merges_rows", "renewal_not_genesis_head", "self_voice_counted_together",
+          "type_one_record", "reader_void_roster_unread", "person_evict_unread", "person_first", "person_any_kind", "person_end_unread", "concurrent_eviction_unread",
           "persons_unread", "base_by_key", "revoked_voice_kept", "agent_speaks", "lift_author_device", "genesis_unread",
           "fold_lift_by_key", "fold_author_by_key", "remover_counted_over", "opener_withdrawal_voter", "opener_withdrawal_by_key",
           "apart_by_key", "person_keys_by_offer", "nodes_by_offer", "nodes_two_owners_kept", "nodes_revocation_unread",
-          "evicted_genesis_speaks", "rival_roster_kept", "seated_key_founds",
+          "evicted_genesis_speaks", "seated_key_founds",
           "rebinding_unread", "landed_eviction_unread", "landed_add_unread", "landing_recount_unread", "landing_tt_read", "end_reach_at_landing", "answer_words_unread", "empty_head_concludes", "landing_head_stale_unread", "open_window_void_all", "gone_unstanding_unread", "voice_scope_self", "reseat_unread", "evicted_whole_key", "later_eviction_reseated", "day_always_passed",
-          "self_founding_family", "rival_line_unread", "line_order_unread",
+          "self_founding_family", "line_order_unread",
           "claimed_cosigner_counted", "seat_voice_counted", "line_key_end_unread", "agent_by_seat_only", "person_key_lane_unread",
           "end_in_past_only", "two_lists_by_past", "other_list_end_read", "softened_revocation_grants", "trusted_through_ignored", "counts_take_author_end",
           "registered_by_past", "voice_founder_unread", "voice_key_reseats", "agent_voice_adds", "agent_voice_counted", "agent_founds_alone", "room_key_no_person",
@@ -2766,7 +2967,154 @@ def founding_problems():
     return out
 
 
-def main():
+# THE CASES THE ONE-HEAD READING CHANGES. Until 0.7.16 a second founding of one key was a rival (r96 G1): a fresh reader waited
+# and read neither. Under the reading of 2026-12-18 (CC 3.3.6.4, CC 2.7.8 "The residual", CC 2.4.1.1) the two records are one head,
+# and each of these cases has the answer of its one-record twin (the same rows, the second record replaced by the first and
+# dropped: deciding_problems). Each entry: (a case name up to its first ": ", the answer until 0.7.16, the answer now, how many
+# cases). A problem line that matches an entry is the expected change; one that does not is a problem. RETIRED_G1 is empty: the
+# cases that kept their answer (r99 D1, r100 X5 and r96 E2's second case) are live and unlisted.
+ONE_HEAD_NOW = (
+    # the key is on the one roster, so it has its person
+    ("G1 (the reader's line)", 'None', "'k1'", 1),
+    ('G1', 'None', "'k1'", 1),
+    # the reader holds one head and waits for no rival: the row stands, or the count is met, as the same row naming the first record
+    ('K7, a fresh reader (its line takes up no roster)', 'False', 'True', 1),
+    ('r96 E2: after its eviction p1 founds a second roster S1n', 'False', 'True', 1),
+    ('r96 E3', 'False', 'True', 2),
+    ('r96', 'False', 'True', 3),
+    ('r99 D2, a fresh reader (its line takes up no roster)', 'False', 'True', 1),
+    ('r99 D4, a fresh reader (its line takes up no roster)', 'False', 'True', 1),
+    ('r99 D6, a fresh reader (its line takes up no roster)', 'False', 'True', 1),
+    ('r99 D7, fresh reader', 'False', 'True', 1),
+    ('r99 D8, a fresh reader (its line takes up no roster)', 'False', 'True', 1),
+    ('r99 D9, a fresh reader (its line takes up no roster)', 'False', 'True', 1),
+    ('r99 D10, a fresh reader (its line takes up no roster)', 'False', 'True', 1),
+    ('r99c T1, a fresh reader (its line takes up no roster)', 'False', 'True', 1),
+    ('r99c T1, fresh reader', 'False', 'True', 1),
+    ('r100 X-like', 'False', 'True', 1),
+    ('r99 Y3-like, a fresh reader (its line takes up no roster)', 'False', 'True', 1),
+    ('r99c T3, a fresh reader (its line takes up no roster)', 'False', 'True', 1),
+    ('r99c T3, fresh reader', 'False', 'True', 3),
+    ('r100 X1, reader x', 'False', 'True', 1),
+    ('r100 X2, a fresh reader', 'False', 'True', 1),
+    ('r100 X3, a fresh reader', 'False', 'True', 1),
+    ('r100 X4, a fresh reader', 'False', 'True', 1),
+    ('r100 Y3, a fresh reader', 'False', 'True', 1),
+    ('r100 Y5, a fresh reader', 'False', 'True', 1),
+    ('r100 Y6, a fresh reader', 'False', 'True', 1),
+    ('r100 D2, a fresh reader', 'False', 'True', 1),
+    ('r100 D7, a fresh reader', 'False', 'True', 1),
+    ('r100 D10, a fresh reader', 'False', 'True', 1),
+    ('r100 T1, a fresh reader', 'False', 'True', 1),
+    ('r100 T1 (p1x signs), reader p4', 'False', 'True', 1),
+    ('r100 T3, a fresh reader', 'False', 'True', 1),
+    ('r100 T3 (x9 signs), reader m4', 'False', 'True', 1),
+    ('r100 P2, reader p4', 'False', 'True', 1),
+    ('r100 P3, a fresh reader', 'False', 'True', 1),
+    ('r100 Q, reader q', 'False', 'True', 1),
+    ('r100 V, reader q4', 'False', 'True', 1),
+    ('r100 restore, a fresh reader', 'False', 'True', 1),
+    ('K1 on the line', 'False', 'True', 1),
+    # the binds on both records are binds at the one head: its keys live
+    ('G1', '[]', "['k1', 'k2', 'kx']", 1),
+    ("r99 D3, the reader's line", '[]', "['p1b', 'p1c']", 1),
+    # x names its own row: read as the same row naming the first record (the one-record answer)
+    ('r100 X5 (x names its own row), reader x', 'True', 'False', 1),
+)
+RETIRED_G1 = ()
+
+
+# The cases ONE_HEAD_NOW changed, with the answers they had until 0.7.16, read under the retired reading (MUTATION
+# two_records_two_rosters: two records of one key are two rosters, a rival that waits, the reader's line choosing between them). The
+# reader's line (takes_up, own_row) is read only there, so the planted breaks of the line are caught by these cases and by no other:
+# the cases ONE_HEAD_NOW changed, and every case of the reader's line (LINE_CASES, KV_LINE_CASES).
+RETIRED_READING = []
+
+
+def retired_hits():
+    """The names of the retired-reading cases whose answer differs from the one they had, with the retired reading armed."""
+    out = []
+    ST.MUT.add("two_records_two_rosters")
+    try:
+        for table, w, c in RETIRED_READING:
+            if table is CASES: got = answer(c[1], c[2])
+            elif table is COUNT_CASES: got = concludes(c[1], c[2])
+            elif table is PERSON_KEYS_CASES: got = sorted(ST.person_keys(concluded_set(c[1]), c[2]))
+            elif table is LINE_CASES: got = line_concludes(c[1], c[2], c[3])
+            elif table is KV_LINE_CASES: got = line_concludes(c[1], c[2], c[3], c[5])
+            else: got = ST.stands(CK.concluded(CK.kept(list(ELW.opened(c[1]))), c[4]), c[2])
+            if got != c[w]: out.append("retired reading: " + c[0])
+    finally:
+        ST.MUT.discard("two_records_two_rosters")
+    return out
+
+
+def apply_one_head():
+    """Set the expectation of every case ONE_HEAD_NOW lists to the one-record answer (its twin's), and say why in its name.
+    Returns how many expectations it set; main requires the sum of the counts."""
+    n = 0
+    del RETIRED_READING[:]
+    for table, w in ((CASES, 3), (COUNT_CASES, 3), (PERSON_KEYS_CASES, 3), (LINE_CASES, 4), (KV_LINE_CASES, 4), (R74_CASES, 3)):
+        for i, c in enumerate(table):
+            if (table is LINE_CASES or table is KV_LINE_CASES) and "twin on the second record" not in c[0]:
+                RETIRED_READING.append((table, w, c))     # the whole of the reader's line (but the twins this patch added: no retired answer)
+            for lab, old, new_, _ in ONE_HEAD_NOW:
+                if (c[0].split(": ")[0] == lab or (": " in lab and c[0].startswith(lab))) and repr(c[w]) == old:
+                    if table is not LINE_CASES and table is not KV_LINE_CASES: RETIRED_READING.append((table, w, c))
+                    table[i] = (c[0] + " [one head, CC 3.3.6.4: the answer of the one-record twin]",) + tuple(c[1:w]) + (eval(new_),) + tuple(c[w + 1:])
+                    n += 1
+                    break
+    return n
+
+
+def one_record_twin(rows, keep_last=False):
+    """The rows with every record of one key but the first (the last, keep_last) dropped and every reference to it replaced by
+    the one kept: the same rows as a reader of ONE record reads them. None where no key has two records."""
+    fam = {}
+    for g in rows:
+        f = ST.founding_family(g)
+        if f is not None and all(x["id"] != g["id"] for x in fam.get(f, ())): fam.setdefault(f, []).append(g)
+    m = {}
+    for gs in fam.values():
+        keep = (max if keep_last else min)(gs, key=lambda g: g["id"])
+        for g in gs:
+            if g is not keep: m[g["id"]] = keep["id"]
+    if not m: return None
+    out = [dict(r, **{k: ST._reread(v, m) for k, v in r.items() if k not in ST._NOT_REFS}) for r in rows if r["id"] not in m]
+    return [dict(r, names=tuple(n for n in r["names"] if n != r["id"])) if r.get("names") and r["id"] in r["names"] else r for r in out]
+
+
+def deciding_problems():
+    """THE DECIDING TEST (the reading of 2026-12-18): for every reader and every arrival order, the answer for a row naming a
+    second record of a key equals the answer for the same row naming the first with the second absent. Every case with two
+    records of one key: its answers, and those of its one-record twin (the first record kept, and the last kept), equal."""
+    out = []
+    for name, rows, k, want in CASES:
+        if name.startswith("same-room records disagreeing"): continue     # the type rule reads every record's mark: a twin drops one
+        for last in (False, True):
+            tw = one_record_twin(rows, last)
+            if tw is None: break
+            if answer(rows, k) != answer(tw, k):
+                out.append("deciding test: %s: %r with two records, %r with one" % (name, answer(rows, k), answer(tw, k)))
+            for o in orders(rows)[:12]:
+                if answer_in(o, k) != answer_in(one_record_twin(o, last), k):
+                    out.append("deciding test: %s: order %s differs from the twin" % (name, [r["id"] for r in o])); break
+    for name, rows, rid, want in COUNT_CASES:
+        for last in (False, True):
+            tw = one_record_twin(rows, last)
+            if tw is None: break
+            if all(r["id"] != rid for r in tw): continue              # it asks of the dropped record's own row: it concludes, as the head does
+            if concludes(rows, rid) != concludes(tw, rid):
+                out.append("deciding test: %s: %r with two records, %r with one" % (name, concludes(rows, rid), concludes(tw, rid)))
+    for name, rows, k, want in PERSON_KEYS_CASES:
+        tw = one_record_twin(rows)
+        if tw is not None and sorted(ST.person_keys(concluded_set(rows), k)) != sorted(ST.person_keys(concluded_set(tw), k)):
+            out.append("deciding test: %s: %r with two records, %r with one" % (name, sorted(ST.person_keys(concluded_set(rows), k)),
+                                                                              sorted(ST.person_keys(concluded_set(tw), k))))
+    return out
+
+
+def case_problems():
     problems, n = [], 0
     for name, rows, k, want in CASES:
         got = answer(rows, k)
@@ -2862,26 +3210,41 @@ def main():
         got = line_concludes(rows, rd, rid, kv)
         if got != want:
             problems.append("%s: got %r, expected %r" % (name, got, want))
-    problems += rcv_problems() + answer_problems() + sv_problems() + landed_fx_problems() + landed_world_problems() + voice_problems() + founding_problems()
+    problems += rcv_problems() + answer_problems() + sv_problems() + landed_fx_problems() + landed_world_problems() + voice_problems() + founding_problems() + type_problems()
+    return problems, n
+
+
+def plant_hits():
+    return [c[0] for c in CASES if answer(c[1], c[2]) != c[3]] + \
+          [c[0] for c in AUTHOR_CASES if author_answer(c[1], c[2], c[3]) != c[4]] + \
+          [c[0] for c in REVOKER_CASES if revoker_answer(c[1], c[2], c[3]) != c[4]] + \
+          [c[0] for c in COUNT_CASES if concludes(c[1], c[2]) != c[3]] + \
+          [c[0] for c in WINDOW_CASES if window_outcome(c[1]) != c[2]] + \
+          [c[0] for c in BALLOT_CASES if concludes(c[1], c[2]) != c[3]] + \
+          [c[0] for c in R74_CASES if ST.stands(CK.concluded(CK.kept(list(ELW.opened(c[1]))), c[4]), c[2]) != c[3]] + \
+          [c[0] for c in R78K_CASES if ag_held(c[1]) != c[2]] + \
+          [c[0] for c in LATENT_CASES if latent_outcome(c[1]) != c[2]] + \
+          [c[0] for c in PERSON_KEYS_CASES if sorted(ST.person_keys(concluded_set(c[1]), c[2])) != c[3]] + \
+          [c[0] for c in NODES_CASES if sorted(ST.nodes_of(concluded_set(c[1]), c[2])) != c[3]] + \
+          [c[0] for c in LANDED_CASES if c[2](landed_state(c[1])) != c[3]] + \
+          [c[0] for c in LINE_CASES if line_concludes(c[1], c[2], c[3]) != c[4]] + \
+          [c[0] for c in KV_LINE_CASES if line_concludes(c[1], c[2], c[3], c[5]) != c[4]] + \
+          [c[0] for c in RCV_CASES if rcv_case(c) != c[4]] + rcv_problems() + answer_problems() + sv_hit() + landed_fx_problems() + founding_problems() + deciding_problems() + type_problems() + retired_hits()
+
+
+def main():
+    set_ = apply_one_head()
+    if set_ != sum(c for *_, c in ONE_HEAD_NOW):
+        print("the cases the one-head reading changes: %d expectations set, listed %d" % (set_, sum(c for *_, c in ONE_HEAD_NOW)))
+        return 1
+    problems, n = case_problems()
+    problems += deciding_problems()
+    base = set(plant_hits())      # what differs at the default: none now (the expectations are the one-record answers)
     caught = 0
     for plant in PLANTS:
         (KE.MUT if plant in KE_PLANTS else AU.MUT if plant in RCV_PLANTS else WN.MUT if plant in WN_PLANTS else ST.MUT).add(plant)
         try:
-            hit = [c[0] for c in CASES if answer(c[1], c[2]) != c[3]] + \
-                  [c[0] for c in AUTHOR_CASES if author_answer(c[1], c[2], c[3]) != c[4]] + \
-                  [c[0] for c in REVOKER_CASES if revoker_answer(c[1], c[2], c[3]) != c[4]] + \
-                  [c[0] for c in COUNT_CASES if concludes(c[1], c[2]) != c[3]] + \
-                  [c[0] for c in WINDOW_CASES if window_outcome(c[1]) != c[2]] + \
-                  [c[0] for c in BALLOT_CASES if concludes(c[1], c[2]) != c[3]] + \
-                  [c[0] for c in R74_CASES if ST.stands(CK.concluded(CK.kept(list(ELW.opened(c[1]))), c[4]), c[2]) != c[3]] + \
-                  [c[0] for c in R78K_CASES if ag_held(c[1]) != c[2]] + \
-                  [c[0] for c in LATENT_CASES if latent_outcome(c[1]) != c[2]] + \
-                  [c[0] for c in PERSON_KEYS_CASES if sorted(ST.person_keys(concluded_set(c[1]), c[2])) != c[3]] + \
-                  [c[0] for c in NODES_CASES if sorted(ST.nodes_of(concluded_set(c[1]), c[2])) != c[3]] + \
-                  [c[0] for c in LANDED_CASES if c[2](landed_state(c[1])) != c[3]] + \
-                  [c[0] for c in LINE_CASES if line_concludes(c[1], c[2], c[3]) != c[4]] + \
-                  [c[0] for c in KV_LINE_CASES if line_concludes(c[1], c[2], c[3], c[5]) != c[4]] + \
-                  [c[0] for c in RCV_CASES if rcv_case(c) != c[4]] + rcv_problems() + answer_problems() + sv_hit() + landed_fx_problems() + founding_problems()
+            hit = [h for h in plant_hits() if h not in base]
         finally:
             ST.MUT.discard(plant)
             KE.MUT.discard(plant)

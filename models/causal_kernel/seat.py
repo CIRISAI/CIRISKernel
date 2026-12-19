@@ -3123,6 +3123,10 @@ class Seats:
         2026-12-04; owner_at_rows passes the whole set a reader holds); None reads it over S. `roster`: a reader's roster (the public reading): S'' is read over the rows it holds, as if a row had them all
         in its past, and a change void there neither adds nor removes members (the second review of 58b). The readings
         of a line inside the kernel (one tip, a head's past) pass False."""
+        # every founding record of one key is the ONE genesis head of its roster (one_head_state): a roster reading, the rows
+        # stay as admitted
+        self.hm = head_map(S.Cs) if "one_head_unread" not in MUT else {}
+        if self.hm: S = one_head_state(S, self.hm)
         # the reader's roster is read over the rows as they conclude FOR THIS READER (reader_state)
         # and over the concurrent founders' amendments it holds (C2)
         if roster and (getattr(S, "_reader", None) != own or (pairs and not getattr(S, "_paired", False))) and (
@@ -3568,6 +3572,7 @@ class Seats:
         return self.holders("member", o) | self.holders(AGENT, o) | self.holders(NODE, o)
 
     def holders(self, s, o, root=None):
+        o = self.hm.get(o, o)
         got = frozenset(r["k"] for r in K.sel(self.recs, obj=o) if self._has(r, s) and (root is None or root in r["roots"]) and self._member(r))
         fold = self.tips_fold(s, o)
         return got if fold is None else got & fold
@@ -4761,7 +4766,9 @@ CP.ACK_VOID = _ack_void
 
 def reader_void(S, own):
     """The counted changes void for reader `own` by its line (checkpoint.void, every row taken as counting)."""
-    return CP.void(S, CP.EVERY, own)
+    # every founding record of one key is the one genesis head (one_head_state): the changes built on either are siblings at it
+    hm = head_map(S.Cs) if "one_head_unread" not in MUT else {}
+    return CP.void(one_head_state(S, hm) if hm else S, CP.EVERY, own)
 
 
 def reader_ends(S, own):
@@ -4809,7 +4816,7 @@ def reader_rivals(S, own):
     foundings held, the one the reader's LINE takes up (checkpoint.takes_up) is its roster, and the others are rivals
     for it. Where the line takes up neither or both, none is chosen: the reader waits (rosters_of). MUTATION
     rival_line_unread: no reader's line is read."""
-    if own is None or "rival_line_unread" in MUT: return frozenset()
+    if own is None or "rival_line_unread" in MUT or "two_records_two_rosters" not in MUT: return frozenset()
     mine = {}
     for g in S.Cs:
         if is_self_founding(g): mine.setdefault(g["signer"], []).append(g)
@@ -4988,8 +4995,9 @@ def evicted_from(S, rid, g, k):
     if "concurrent_eviction_unread" in MUT: return False          # MUTATION: a concurrent eviction is not read
     anc = S.anc[rid]
     landed = landed_evictions(S, S.Cs) if "landed_eviction_unread" not in MUT else []
+    hm = head_map(S.Cs)                                  # every founding record of a key is one head: an eviction over either is over it
     for e in list(S.Cs) + landed:
-        if e["kind"] != "unseat" or e.get("obj") != g["id"] or e.get("scope") != g["scope"] or k not in e["to"]: continue
+        if e["kind"] != "unseat" or hm.get(e.get("obj"), e.get("obj")) != hm.get(g["id"], g["id"]) or e.get("scope") != g["scope"] or k not in e["to"]: continue
         if e["id"] in anc or rid in S.anc[e["id"]]: continue       # in the row's past (read by the walk), or after it
         # a self roster's eviction concluded as a proposal counts as one only where it stands at the reading (landed:
         # quorum_standing); an unlanded one cuts nothing, concurrent or not (0.6.12)
@@ -4999,10 +5007,98 @@ def evicted_from(S, rid, g, k):
     return False
 
 
+_NOT_REFS = frozenset(("id", "kind", "signer", "to", "cosigners", "members", "scope", "family", "conf", "policy", "room",
+                       "author", "counted", "role", "says"))
+
+
+def founding_family(g):
+    """The family of a founding record of a self: the key that signed it, what it founds (a person's roster, `self`, or a
+    voice's room keys, `voice`: apart, CC 3.1.3.2) and its room (a voice's records name its one room; a person's none). Every
+    record of one family is the ONE genesis head of that key's roster (CC 2.4.1.1 "Which record begins a self": the first
+    record or a renewal of the same key that supersedes its own earlier record; the Constitution session, 2026-12-18)."""
+    if not is_self_founding(g): return None
+    if "self_voice_counted_together" in MUT:    # MUTATION: a key's self and voice foundings counted as one family, whatever the room
+        return (g["signer"], "self", None)
+    return (g["signer"], KINDS.get(g.get("scope")), g.get("room"))
+
+
+def head_map(P):
+    """id of a founding record -> the id of its genesis head, over the rows P: the least id of its family held (an
+    order-free choice of a NAME only: the records stay distinct rows, both admitted and citable; the roster readers read
+    every record of a family as the one head). Only families of two or more records appear. A reading, never a pick of
+    which record seats: every record's binds are read at the one head."""
+    fam = {}
+    for g in P:
+        f = founding_family(g)
+        if f is not None and all(x["id"] != g["id"] for x in fam.get(f, ())): fam.setdefault(f, []).append(g)
+    if "two_records_two_rosters" in MUT: return {}
+    if "renewal_not_genesis_head" in MUT:       # MUTATION: a renewal (a record naming an earlier record of its key) is no genesis head
+        for f, gs in list(fam.items()):
+            ids = {g["id"] for g in gs}
+            fam[f] = [g for g in gs if not (set(g.get("names") or ()) & ids)]
+    out = {}
+    for gs in fam.values():
+        if len(gs) > 1:
+            h = min(g["id"] for g in gs)
+            for g in gs: out[g["id"]] = h
+    return out
+
+
+def _reread(v, ids, skip_last_of_seat=False):
+    """v with every id in `ids` (a dict) replaced by what it maps to: a name, a head, an object, a slot's object."""
+    if isinstance(v, str): return ids.get(v, v)
+    if isinstance(v, (tuple, list)):
+        if v and v[0] == "seat" and len(v) == 4: return v[:3] + (ids.get(v[3], v[3]),)
+        return type(v)(_reread(x, ids) for x in v)
+    return v
+
+
+def head_past(rows):
+    """The rows by id with a founding record of a key that has several (head_map) naming nothing: a genesis head has no past
+    (CC 2.4.1.1), so the rows a renewal names are not in the past of a row naming it. None where no key has several records."""
+    gs = [g for g in rows if is_self_founding(g)]
+    if len(gs) < 2: return None
+    hm = head_map(gs)
+    if not hm: return None
+    return {r["id"]: (dict(r, names=()) if r["id"] in hm and r.get("names") else r) for r in rows}
+
+
+CK.HEAD_PAST[0] = head_past
+
+
+def one_head_state(S, hm):
+    """The state S as a roster reader reads it: every founding record of one key named by its genesis head (head_map), the other
+    records of the family read as that head (a row naming either reads the same), and the head's own past that of the first
+    record. The rows of S are untouched (each record is admitted alone and concludes as its own row); this is the copy a roster is
+    read from."""
+    rows = []
+    for r in S.rows:
+        if hm.get(r["id"], r["id"]) != r["id"]: continue
+        if any(_reread(v, hm) != v for kk, v in r.items() if kk not in _NOT_REFS):
+            r = dict(r, **{kk: _reread(v, hm) for kk, v in r.items() if kk not in _NOT_REFS})
+            if r.get("names"): r["names"] = tuple(n for n in r["names"] if n != r["id"])
+        rows.append(r)
+    # one type rule (2026-12-18): a voice is an agent's where ANY held founding record of it says agent, so an add under any record of
+    # it seats nothing as the roster reads it, whichever record carries the mark (a row concludes from its own past; the reading
+    # reads every record held). MUTATION type_one_record: only the record the add names
+    agent_heads = frozenset(hm.get(g["id"], g["id"]) for g in S.Cs if agent_voice_founding(g) and g["id"] in hm) \
+        if "type_one_record" not in MUT else frozenset()
+    def _under_agent(r):
+        o = r.get("obj")
+        return r["kind"] == "offer" and o is not None and o != r["id"] and hm.get(o, o) in agent_heads and r["id"] not in hm
+    T = CK.State(rows, {r["id"]: bool(S.C.get(r["id"])) and not _under_agent(r) if S.C.get(r["id"]) is not None else S.C.get(r["id"]) for r in rows})
+    for a in ("_reader", "_rvoid", "_paired"):
+        if hasattr(S, a): setattr(T, a, getattr(S, a))
+    return T
+
+
 def rosters_of(P, k, keep=lambda g: True):
     """The self rosters k holds a live seat of over P (a row's concluded past), in their own scope: their ids, sorted.
     `keep(g)`: a self roster still in play (person_of's rule 4). A key that revoked itself is in none."""
     if key_record_ended(P, k): return []
+    # a change void for the reader by its line (reader_void: a sibling of a head whose successor the reader holds in force and has
+    # acknowledged, CC 3.3.6.4 and CC 2.7.9) adds no key to the roster it reads (MUTATION reader_void_roster_unread: it does)
+    if _RVOID[-1] and "reader_void_roster_unread" not in MUT: P = [q for q in P if q["id"] not in _RVOID[-1]]
     by = {q["id"]: q for q in P}
     selves = [g for g in P if g["kind"] == "offer" and g.get("obj") == g["id"]
               and (kind_of(by, g["id"]) in SELF_KINDS or "person_any_kind" in MUT)]   # MUTATION person_any_kind: any group
@@ -5010,7 +5106,7 @@ def rosters_of(P, k, keep=lambda g: True):
     # (reader_rivals: the other foundings, and every row over them, conclude nothing for that reader, so they are not
     # in P). Two foundings by one identity still in P are held by a reader whose line takes up neither (a fresh
     # reader) or both: it waits and never picks, and neither is that identity's roster (MUTATION rival_roster_kept)
-    if "rival_roster_kept" not in MUT:
+    if "two_records_two_rosters" in MUT:           # the retired reading: two records of one key are two rosters, a rival that waits
         n = {}
         for g in selves: n[g["signer"]] = n.get(g["signer"], 0) + 1
         selves = [g for g in selves if n[g["signer"]] == 1]
@@ -5225,7 +5321,7 @@ def registered_agents(P):
     # an agent's voice (a private room's, ruled 2026-11-30): its founding row carries the mark, and the voice's one room
     # key is an agent's: seated and speaking, in no count (MUTATION agent_voice_counted: the voice's mark unread here)
     voices = frozenset() if "agent_voice_counted" in MUT else frozenset(
-        k for q in P if agent_voice_founding(q) for k in q["to"])
+        k for q in (tuple(P) + (HELD_RECORDS[-1] if "type_one_record" not in MUT else ())) if agent_voice_founding(q) for k in q["to"])
     return frozenset(q["obj"] for q in P if q["kind"] == "offer" and q.get("scope") == "registered"
                      and "agent" in (q.get("identity") or ())) | voices
 
@@ -5340,7 +5436,7 @@ def rep_of(P, k, member=False):
     if LINKS[-1]:                                                 # inside a rule: the device links the reader holds (R3)
         have = {q["id"] for q in P}
         P = list(P) + [q for q in LINKS[-1] if q["id"] not in have]
-    key = (frozenset(id(q) for q in P), k, member, frozenset(MUT), frozenset(_KE.MUT))
+    key = (frozenset(id(q) for q in P), k, member, frozenset(MUT), frozenset(_KE.MUT), _RVOID[-1])
     if key not in _PERSON_IN:
         if len(_PERSON_IN) > 4096: _PERSON_IN.clear()       # a bounded memo: each act reads its own set (act_rows), so the keys never repeat
         _PERSON_IN[key] = (tuple(P), _rep(P, k) if not member else _member_rep(P, k))
@@ -7124,7 +7220,14 @@ def is_agent_voice(by, obj):
     ruling of 2026-11-30 (text owed): "An agent's voice seats no further key by its own count": the voice is its one
     room key, and an add under it concludes nothing (MUTATION agent_voice_adds: the mark unread)."""
     if "agent_voice_adds" in MUT: return False
-    return obj in by and agent_voice_founding(by[obj])
+    if obj not in by: return False
+    if agent_voice_founding(by[obj]): return True
+    # one type rule (the Constitution session, 2026-12-18): a key's type is what ANY held record of it says, in any order. A voice
+    # is an agent's where any founding record of it (every founding record of one key is one head, head_map) says agent
+    # (MUTATION type_one_record: the one record the row names is read)
+    if "type_one_record" in MUT: return False
+    f = founding_family(by[obj])
+    return f is not None and any(agent_voice_founding(q) and founding_family(q) == f for q in tuple(by.values()) + HELD_RECORDS[-1])
 
 
 # The reader's held key records beyond a row's own past (CC 3.1.3.2 "A node gives no acceptance"; CC 3.2 "Infrastructure
@@ -7520,7 +7623,7 @@ def seat_rule(r, P, past, table=None, other=None):
                 # one self roster per identity (G1, ruled): a second founding of a self roster by an identity whose
                 # roster is in the row's past is a rival founding and concludes nothing; no key re-founds itself, or
                 # adds a device, by founding (MUTATION rival_roster_kept)
-                if k == "offer" and is_self_founding(r) and "rival_roster_kept" not in MUT and any(
+                if k == "offer" and is_self_founding(r) and "two_records_two_rosters" in MUT and any(
                         is_self_founding(q) and q["signer"] == r["signer"] for q in P): return False
                 if k == "offer" and no_person_founder(r, P): return False   # no person signs (any room kind): moderate unheld
                 if k == "offer" and infra_person_unsigned(r, P): return False   # an infrastructure founding: every listed person signs
@@ -8055,10 +8158,20 @@ def present(rows):
             for q in out]
 
 
+def merged_rows(rows):
+    """MUTATION one_head_merges_rows (the retired rewrite): the records of one key merged into ONE row before admission, the
+    others dropped and every reference to them rewritten, so only one concludes and the other has no id to cite."""
+    if "one_head_merges_rows" not in MUT: return rows
+    rows = list(rows)
+    hm = head_map([g for g in rows if is_self_founding(g)])
+    if not hm: return rows
+    return [dict(r, **{kk: _reread(v, hm) for kk, v in r.items() if kk not in _NOT_REFS}) for r in rows if hm.get(r["id"], r["id"]) == r["id"]]
+
+
 _kept = CK.kept
-CK.kept = lambda offered, wf=CK.WELL_FORMED: _kept(present(offered), wf)
+CK.kept = lambda offered, wf=CK.WELL_FORMED: _kept(merged_rows(present(offered)), wf)
 _arrive = CK.arrive
-CK.arrive = lambda order, rule, root=None, wf=CK.WELL_FORMED, wait=True: _arrive(present(order), rule, root, wf, wait)
+CK.arrive = lambda order, rule, root=None, wf=CK.WELL_FORMED, wait=True: _arrive(merged_rows(present(order)), rule, root, wf, wait)
 
 
 # ---- the seat law's table cells, from the Constitution's tables -----------------------------------------------------

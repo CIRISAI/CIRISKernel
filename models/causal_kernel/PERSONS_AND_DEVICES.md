@@ -217,6 +217,47 @@ row of its own, once the person has unlocked it. Nothing of a request that is st
 **D16. Signing something newer.** On a device list no row gives way because its signer signed something newer elsewhere.
 **D13. One list at a time.** Taking a device off the person's list takes it off no private room's. Each has its own removal.
 
+**D18. One key, two records** (the Constitution session's reading of 2026-12-18). Every founding record of one key is the SAME
+head: the genesis head, first record or a renewal of the same key that supersedes its own earlier record. It is a reading of the
+roster, not a merge of rows: each key record is admitted alone, by possession, and concludes as its own row, so two concurrent first
+records of one key both conclude and none is picked; both row ids stay distinct and citable. The roster readers (the seats at a set of
+heads, the person a key speaks for, a person's keys, the reader's line at the genesis head) read every record of one key as the one
+head. CC 2.4.1.1 "Which record begins a self": "A key's record is the genesis record of a self only where it is
+typed `user`, carries no `room`, and its `author` is its `sub`." CC 2.4.1.1: "Renewals that do not name each other all count, and
+the key lives to the greatest end they state." A self is named by its key (CC 2.6.1.1, CC 2.6.1.7), so a row that names a second
+record as its head is read exactly as the same row naming the first, and a second record opens no second roster and no second
+line. The roster's object is the identity key (`person_at` answers it). CC 3.3.6.4: "The roster at a set of heads is the genesis
+key, plus every landed bind, less every landed eviction reachable from any head named"; "The first bind of a new identity names the
+genesis key's own record"; a row naming a head of which the reader has acknowledged a successor in force is a sibling, void for that
+reader, and never lands a change by a count over that head. CC 2.7.8 "The residual" and CC 2.7.9 say the rest.
+- Binds that name different records are ordinary siblings or successors AT THE ONE head, by the rules already there. There is no fold
+  of two records as two heads, no count per record and no eviction pass beyond what one head gives.
+- No instant is read. `asserted_at` and `attestation_evidence` may differ between the records with no effect; a record has no past
+  of its own to read (a genesis head has none).
+- A reader that holds only one of the records answers from that record, as it would for the first.
+- A record with a `room` is a room key's record and stays apart. A record whose `author` is not its `sub` founds nothing; a single
+  record typed `user` or `accord_holder` together with `node` or `agent` is refused at the door and never held (CC 2.6.1.7), as before.
+- One type rule: everywhere a key's type is read, it is what ANY held record of the key says, toward `node` or `agent`, in any order
+  (a voice is an agent's where any held founding record of it says `agent`).
+- "Never picks" stays for one key on two DIFFERENT persons' rosters (CC 4.4.3.30): that is two heads, not two records of one key.
+- THE DECIDING TEST (`check_key_person.py`, `deciding_problems`): for every reader and every arrival order, the answer for a row
+  naming the second record equals the answer for the same row naming the first with the second absent. It is a property over every
+  case with two records of one key.
+- Self and voice are read apart: one key may be a person's genesis key (records with no room) and a voice in a room (its record naming
+  that room), each read apart, neither skipping the other. Self foundings are counted per key, voice foundings per room.
+- A change that lands over the genesis head by a key a landed eviction already removed depends on the reader (CC 2.6.1.7: "A vote is
+  read in the past of the row it is on. It counts unless that row has the eviction in its past"; CC 3.3.6.4): a reader with no
+  acknowledgement of its own reads it as any other change; a reader that holds the landed eviction in force and has acknowledged it
+  reads it as a sibling at the genesis head, void for it, unless two or more keys met it at the same head or the acknowledged change
+  has it in its past; a count whose own row has the eviction in its past counts for no one.
+- Voices, per room (CC 3.1.3.2: "The record names the key's one room in `room`, and the key has standing in that room only"). A
+  room key's founding records are counted PER ROOM: records naming one room are one head and one voice; records naming different
+  rooms are a voice in each room, each read by its own record. Within one room "never picks" stays: a room key that two DIFFERENT
+  voices' rosters seat speaks for neither, and a voice whose removal of the key is in the row's own past does not hold it for that row.
+This replaces the reading of 0.7.16 and before (a second founding of one identity was a rival: it concluded nothing, or a reader
+holding both waited and read neither). That reading stays as the plant `two_records_two_rosters`; `ONE_HEAD_NOW` in
+`check_key_person.py` lists the cases whose answer it changed, each now the answer of its one-record twin.
+
 ## 5. Encrypted groups
 
 **E1.** An invitation names the person. Any live device can answer it, and the KeyPackage its answer names is the one used. A
