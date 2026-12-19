@@ -1,5 +1,62 @@
 # Changelog — ciris-kernel
 
+## [0.8.0]
+
+The suites in force, read from the bundles, and two readings of the root made plain. The pin moves to
+CIRISConstitution `rc24` at `7e0edf0` (the tables change only in the family model's sha256, now 089cbeae; no placement,
+kept or signers cell changes). The suites are additive (a default method, a new module, a new function), and so is `mls::vouches_for_commit`. The
+two readings below change existing answers, listed in the last bullet.
+
+- **A counted successor is in force without a per-bundle acknowledgement** (changed: `Root::heads`; CC 3.2 T6 "What
+  moves the head": "A later bundle moves it, and nothing else does"; CC 2.7.9: "A reader's own acknowledged head closes
+  older heads for that reader only"; CC 3.3.4: "A sibling of the acknowledged head is behind no line, and the two wait as
+  tips"; CC 3.3.6.4). The reader's line starts at its anchor, or at the bundle it acknowledged; a held, counted bundle
+  that descends from the line through counted bundles is in force with no acknowledgement of its own, two counted
+  successors of one bundle are both tips, and so is a sibling of the acknowledged head. A bundle strictly behind the line
+  moves nothing. An acknowledgement closes what is behind it and admits nothing ahead; callers pass acknowledgement rows
+  only as rows that close what is behind them.
+- **An unanchored reader has the default suites** (changed: `Root::suites_in_force`; CC 2.1 and CC 2.6.1.13: "Absent
+  means the suites this document names"). A reader with no bundle in force gets the default set; its holders, seats and
+  grants still fail closed (`genesis_bundle_not_anchored`). It admits -70100 at the door and refuses -70101 as
+  `not_in_force`.
+- **Existing answers that change** (full list with old and new answers in `models/trust_root/` cases; from
+  `heads_changed.md`): in `check_root.py` the join cases (h1 alone no majority; a bundle naming two of three; the reader
+  that acknowledged only j1), the in-force cases (per reader; nothing acknowledged; anchor by thumbprints), S'' the tie,
+  the grant cost and the grant under s2, RS2, EDGE, ceremony (ii), the settle cases (acknowledging the settler alone, the
+  Constitution's case, one base per head, JR0, JR1, the halt residual), rules CL1, CL1b, CL2, CL6, the identity cases
+  (acknowledged r alone; the reader holding only the sibling s), recovery, rebind and purge; in `check_root_suites.py`
+  cases 4b and 13; in `check_delegation.py` the two (vii) cases. Each follows from a counted successor or a sibling
+  moving the head; the old lineage is kept as a variant where a case lost its point.
+
+- **Suites in force** (added: `RootBundle::suites`, `Root::suites_in_force`, module `suites`; CC 2.6.1.13 "Suites in
+  force" and "Adding and retiring", CC 3.2 T6 "Two successors of one bundle"; model `models/trust_root/root.py`, cases
+  `check_root_suites.py`, replayed by `tests/root_suites.rs`). `RootBundle::suites` presents the charter's `suites`
+  member (signature and digest as COSE ids, key exchange as `wrap_algorithm` names), `None` where it is absent; its
+  default body returns `None`, so every implementer compiles unchanged, and no associated type is added.
+  `Root::suites_in_force(reader, default)` reads the bundles in force for the reader as `scope_in_force` reads their
+  duties: one bundle, its suites, the default set where it has no member; several tips (a criss-cross included), the
+  suites every tip names, an absent member read as the default set, never a wait and never one tip chosen. So a suite
+  one tip adds is not in force until a join names the tips, a suite one tip retires is out at once, and where the tips
+  share no suite of a kind none of that kind is in force until a join. A contested join reads as the tips held before the
+  joins. A reader with no bundle in force (`genesis_bundle_not_anchored`) has the default set in force.
+- **The default set and the door** (added: `suites::DEFAULT_SIGNATURE`, `DEFAULT_KEY_EXCHANGE`, `DEFAULT_DIGEST`,
+  `suites::door`; CC 2.6.1.7, CC 3.3.2, CC 2.6.1.11, CC 2.6.1.3). The default set is -70100 (the composite
+  ML-DSA-65 with Ed25519; -70101, the hash-floor suite, is defined and not in it), the two hybrid key exchange names
+  `x25519_mlkem768_aes256_gcm_hkdf_sha256` and `xwing_hpke_aes256_gcm_hkdf_sha256`, and -16 (SHA-256). Until a bundle
+  carries a `suites` member the default set is in force. `suites::door(kind, alg, in_force, implemented)` is `Ok` where
+  the suite is in force and implemented, else `suite_refused` with the kind and `not_in_force` or `not_implemented`,
+  `not_in_force` winning where both hold. It is never a wait, and is asked for every signature, wrap and digest.
+- **A Commit's leaves by vouch** (added: `mls::vouches_for_commit`; model `mls.vouches_for_commit`). The reading of
+  `members_for_commit` with the vouches kept: each device a Commit's tree may hold, mapped to the ids of the held vouches it
+  stands under, each live for the room at the Commit's own `asserted_at`, not ended in the Commit's causal past, and, for a
+  device added back with its key, read per vouch (CC 3.3.6.4: a vouch from before the return is not among them; the
+  return stands where its landing is held). Its keys are `members_for_commit`, which now reads through it. For a reader
+  that answers per vouch (which vouch a leaf stands under, which presented vouch is at its end): a returned device has an
+  ended vouch and a live one under one key, which a key set cannot tell apart.
+- **Two refusals** (CC 2.6.1.13). A bundle whose `suites` member leaves a kind with no suite is
+  `genesis_bundle_schema`; a recovery that changes `suites` is `recovery_changes_other_seat`, as a recovery that
+  changes another seat is. Not in this release: the retirement rules.
+
 ## [0.7.16]
 
 Two readings the Constitution session ruled on 2026-12-18, as rule readings. The pin is unchanged (CIRISConstitution `rc24`

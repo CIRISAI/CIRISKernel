@@ -1994,7 +1994,7 @@ plant "acceptance_by_grantee unread: the grantee's own acceptance is named anoth
 plant "no_owner_read: a person's key is bound as a node's" src/root.rs '        if id.user && !id.node {' '        if false {'
 plant "a refusal carries no detail" src/audience.rs '            Refusal::PayloadInvalid(d) => Some(d),' '            Refusal::PayloadInvalid(_) => None,'
 # 0.6.12: a Commit's vouches are those held (tests/mls_commit.rs); an addressed row states self (tests/audience.rs)
-plant "mls commit: a Commit's vouches are read only in its causal past" src/mls.rs 'live_in(&sub, c, law, spec, who, &roster, room, t, true).into_keys().collect())' 'live_in(&sub, &sub, law, spec, who, &roster, room, t, true).into_keys().collect())'
+plant "mls commit: a Commit's vouches are read only in its causal past" src/mls.rs 'Ok(live_in(&sub, c, law, spec, who, &roster, room, t, true))' 'Ok(live_in(&sub, &sub, law, spec, who, &roster, room, t, true))'
 plant "mls commit: a held withdrawal of a vouch counts for nothing" src/mls.rs 'key_end::revoked_at(c, d, Some(t)) || withdrawn(vc, v, who, ends)' 'key_end::revoked_at(c, d, Some(t))'
 plant "mls commit: a vouch for another room counts" src/mls.rs 'r.is_leaf_vouch() && r.vouch_room().as_ref() == Some(room)' 'r.is_leaf_vouch()'
 plant "audience: a row stating self of an addressed-only family is refused" src/audience.rs '        && r.recipient().is_some()
@@ -2321,6 +2321,23 @@ plant "added back: a vouch is no leaf at a head once any eviction of its device 
 plant "added back: a Welcome's KeyPackage is read without the return in its own past" src/mls.rs 'seat::key_evicted_for(&sub, c, law, spec, kp.id(), d)' 'seat::key_evicted(&sub, law, spec, d)'
 plant "added back: an eviction ends a key's row whatever return follows" src/seat.rs '        Some(ej) => !reseated_before(rows, law, spec, &(ej, e.1.clone(), e.2.clone()), ai, k),' '        Some(_) => true,'
 plant "added back: a seating before the eviction seats the key again" src/seat.rs '    counted.chain(lone).any(|q| (q == at || g.in_past(q, at)) && g.in_past(*ei, q))' '    counted.chain(lone).any(|q| (q == at || g.in_past(q, at)) && (g.in_past(*ei, q) || g.in_past(q, *ei)))'
+# caught by: tests/root_suites.rs (CC 2.6.1.13 "Suites in force"; models/trust_root/check_root_suites.py). The door has no
+# wait to plant: its answer is a Result of two refusals, so "the door waits" cannot be written.
+plant "suites: several tips read as the first tip's suites" src/root.rs 'Some(o) => o.common(&s),' 'Some(o) => o,'
+plant "suites: several tips read as the union of their suites" src/root.rs 'Some(o) => o.common(&s),' 'Some(o) => Suites { signature: o.signature.union(&s.signature).copied().collect(), key_exchange: o.key_exchange.union(&s.key_exchange).cloned().collect(), digest: o.digest.union(&s.digest).copied().collect() },'
+plant "suites: an absent member read as no suite" src/root.rs '.unwrap_or_else(|| default.clone());' '.unwrap_or_default();'
+plant "suites: unanchored means nothing in force" src/root.rs 'else { return default.clone() };' 'else { return Suites::none() };'
+# caught by: tests/root.rs and tests/root_suites.rs (CC 3.2 T6 "What moves the head", CC 2.7.9, CC 3.3.4)
+plant "heads: a later bundle waits for a per-bundle acknowledgement" src/root.rs '                if moves {' '                if false {'
+plant "heads: a sibling of the acknowledged head is no tip" src/root.rs '                let moves = b.prev().iter().any(|p| line.contains(p))
+                    || line.iter().filter_map(|j| self.b(j)).any(|j| b.prev().iter().any(|p| j.prev().contains(p)));' '                let moves = b.prev().iter().any(|p| line.contains(p));'
+# retired: "suites: a recovery may change suites". A recovery that changes `suites` is refused by the whole-charter
+# compare already (CC 3.2 T6: the charter is compared as one value; `suites` is a member of it), so a break of the
+# separate suites compare changes no answer. The rule is pinned by tests/root_suites.rs case 10 through the charter.
+plant "suites: a kind with no suite allowed" src/root.rs 'if b.suites().is_some_and(|s| !s.well_formed()) {' 'if false {'
+plant "suites: the door lets a suite that is not in force pass" src/suites.rs 'if !has(in_force, kind, alg) {' 'if false {'
+plant "suites: not_implemented wins over not_in_force" src/suites.rs 'if !has(in_force, kind, alg) {' 'if !has(in_force, kind, alg) && has(implemented, kind, alg) {'
+plant "suites: the default signature set holds the hash-floor suite" src/suites.rs 'pub const DEFAULT_SIGNATURE: &[i64] = &[-70100];' 'pub const DEFAULT_SIGNATURE: &[i64] = &[-70100, -70101];'
 if [ "$n" -eq 1 ]; then
   echo "ciris-kernel plants: $caught of $total caught"
 else

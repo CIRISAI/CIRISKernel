@@ -34,10 +34,17 @@ fold at two tips, the bundle in force for one reader, and the root grants counte
                  the fold only where the holder's seat itself is in (CC 2.6.1.11).
     in force     per reader, never global: the reader's anchor (a bundle id, or the holders' thumbprints) names its
                  first bundle (else `genesis_bundle_not_anchored`), and any other first bundle is void for it; the
-                 bundle in force is the newest of the lineage the reader has acknowledged (acceptance edges with
-                 attached_head_digest), read by its line, in the order it acknowledged them: a bundle behind one it
-                 acknowledged and not on its line is void for it, and so is every bundle built on one, a join
-                 included; several acknowledged tips are folded; none, the anchor.
+                 reader's line starts at the newest bundle it acknowledged (acceptance edges with
+                 attached_head_digest), read by its line, in the order it acknowledged them, else at its anchor: a
+                 bundle behind one it acknowledged and not on its line is void for it, and so is every bundle built
+                 on one, a join included (an acknowledgement closes what is behind it and admits nothing ahead, CC
+                 2.7.9). A held, counted bundle that descends from the line through counted bundles moves the head
+                 with no acknowledgement of its own (CC 3.2 T6, "What moves the head": "A later bundle moves it, and
+                 nothing else does"); so does a sibling of a bundle on the line, counted on a predecessor it is
+                 counted on, as a tip (CC 3.3.4: "A sibling of the acknowledged head is behind no line, and the two
+                 wait as tips"). The bundles in force are the newest such bundles, several folded. A bundle with too
+                 few statements does not count; one whose predecessor is not held is not placed. Callers pass
+                 acknowledgement rows only as rows that close what is behind them.
     grants       a root grant EXISTS where it is counted at a strict majority (accord_majority) over the live
                  holders of the bundles it names, and their charters carry its duty; it names the newest bundles in
                  its signers' own past (signers who saw s2 name s1 and s2, and are counted over their fold, or the
@@ -56,8 +63,13 @@ fold at two tips, the bundle in force for one reader, and the root grants counte
                  commitment).
     the costs    a recovery concurrent with an amend that changes the charter leaves the recovering holder no seat in
                  force until a bundle names both tips; it gives a holder majority nothing it lacks: the same majority
-                 could remove that holder by an amend.
-    residual     a holder's statement over a sibling bundle is not ordered against its grant, so it is not read; a grant on one tip is judged by the rows in its own past. It can matter only where that holder's voice is the
+                 could remove that holder by an amend. While a fork stands, a key one tip rotated away still halts and
+                 still counts as that holder's voice (holders are identity references, CC 2.6.1.11, CC 2.6.1.7: "The
+                 holder is one voice under either of its keys"), in the fold and in the common holders alike; a holder
+                 that rotated because its old key was taken is exposed until a join names both tips. The halt side
+                 stops (a lift needs a majority); the count side is bounded (one voice whichever key signs); a join
+                 ends it, the key the join seats being the holder's key (the Constitution session, 2026-12-18).
+    residual    a holder's statement over a sibling bundle is not ordered against its grant, so it is not read; a grant on one tip is judged by the rows in its own past. It can matter only where that holder's voice is the
                  deciding one of an exact majority, and the statement over s2 and the grant on s1 are held evidence
                  the other holders can cite when they name both tips. A holder's own node that writes an acceptance
                  edge to each bundle it signs closes it for an honest holder.
@@ -67,6 +79,19 @@ fold at two tips, the bundle in force for one reader, and the root grants counte
                  tips' common holders (so a forked settler ends at the same holders, never fewer). Two successors
                  of one bundle are no joins and fold as tips, and two joins under the SAME charter fold as any tips
                  do: concurrent successors are not contested.
+
+    suites       the charter's `suites` member (CC 2.6.1.13): a map of exactly three members, each a non-empty set,
+                 `signature` (COSE ids), `key_exchange` (wrap_algorithm strings), `digest` (COSE hash ids). Absent, the
+                 default set (DEFAULT_SUITES: -70100; the two hybrid wraps; -16). In force for a reader: one bundle in
+                 force, its suites; several tips, what EVERY tip names, an absent member read as the default set (never
+                 a wait, never one chosen tip; CC 3.2 T6 for a contested join: the tips held before the joins). A suite
+                 a tip adds is not in force until a join names the tips; one a tip retires is out at once; where the
+                 tips share none of a kind, none of that kind is in force until a join. A reader with no bundle in
+                 force (`genesis_bundle_not_anchored`) has the default set in force (CC 2.1, CC 2.6.1.13: "Absent
+                 means the suites this document names"), while its holders, seats and grants fail closed. A recovery that changes `suites` is Invalid,
+                 `recovery_changes_other_seat`; a member with a kind empty (or any other member) is
+                 `genesis_bundle_schema`. The door (suite_door): a suite in force and implemented is ok; else
+                 `suite_refused` with the kind and the cause, `not_in_force` first, never a wait.
 
 Receipts, equivocation records and fork-attempt records move no head and are not read here.
 
@@ -108,6 +133,47 @@ DETAIL_OF = {
 # acknowledgement rows); each acknowledgement still settles only over its own past. Off: a row closes nothing a row
 # concurrent with it settled.
 UNION_VOIDING = [False]
+
+
+# The default suites, as wire values (CC 2.6.1.13 "Suites in force", by reference): the composite signature of
+# CC 2.6.1.7 (-70100; -70101, the hash-floor suite, is defined and is not among them), the hybrid key exchanges of
+# CC 3.3.2 and CC 2.6.1.11 (the classical v1 string is named only as refused), the digest of CC 2.6.1.3 (SHA-256).
+SUITE_KINDS = ("signature", "key_exchange", "digest")
+DEFAULT_SUITES = {
+    "signature": frozenset({-70100}),
+    "key_exchange": frozenset({"x25519_mlkem768_aes256_gcm_hkdf_sha256", "xwing_hpke_aes256_gcm_hkdf_sha256"}),
+    "digest": frozenset({-16}),
+}
+
+
+def suites_of(charter):
+    """The charter's `suites` member as {kind: frozenset}, or None where the member is absent."""
+    if not isinstance(charter, dict) or "suites" not in charter: return None
+    m = charter["suites"]
+    return {k: frozenset(v) for k, v in m.items()} if isinstance(m, dict) else {}
+
+
+def suites_schema_ok(charter):
+    """CC 2.6.1.13: a map of exactly three members, each a non-empty set; an empty map, a missing or empty member, or
+    any other member is `genesis_bundle_schema` (MUTATION empty_kind_allowed: a kind present with no suite passes)."""
+    if not isinstance(charter, dict) or "suites" not in charter: return True
+    m = charter["suites"]
+    if not isinstance(m, dict) or any(k not in SUITE_KINDS for k in m): return False
+    if "empty_kind_allowed" in MUT: return bool(m)
+    return set(m) == set(SUITE_KINDS) and all(len(m[k]) > 0 for k in SUITE_KINDS)
+
+
+def suite_door(kind, alg, in_force, implemented):
+    """The door (CC 2.6.1.13): ("ok",) where `alg` of `kind` is in force and implemented; else ("suite_refused", kind,
+    cause), the cause `not_in_force` or `not_implemented`, and a suite neither is `not_in_force` (MUTATION
+    not_implemented_wins: the other way round; door_waits: a refusal is a wait). Never a wait."""
+    inf = alg in in_force.get(kind, ())
+    imp = alg in implemented.get(kind, ())
+    if inf and imp: return ("ok",)
+    if "not_implemented_wins" in MUT: why = "not_implemented" if not imp else "not_in_force"
+    else: why = "not_in_force" if not inf else "not_implemented"
+    if "door_waits" in MUT: return ("wait", kind, why)
+    return ("suite_refused", kind, why)
 
 
 INVALID, VOID, CONCLUDED, REFUSED = "invalid", "void", "concluded", "refused"
@@ -313,6 +379,7 @@ class Root:
         ps = [self.by[p] for p in b["prev"] if p in self.by]
         if len(ps) != len(b["prev"]): return "waiting"      # one not held: the verdict Waiting (no token: waits_on)
         if set(b["recovery"]) != set(b["holders"]) and "commitments_unread" not in MUT: return "recovery_commitments_not_holders"
+        if not suites_schema_ok(b["charter"]): return "genesis_bundle_schema"
         if not ps: return None
         if "version_unread" not in MUT and b["version"] != max(p["version"] for p in ps) + 1: return "version_prev_mismatch"
         if "family_unread" not in MUT and any(p["family"] != b["family"] for p in ps): return "family_key_id_changed"
@@ -513,7 +580,10 @@ class Root:
         hs_eq = (tuple(b["holders"]) == want) if "recovery_holders_slice" in MUT else _same(b["holders"], want)
         ss_eq = (tuple(b["seats"]) == tuple(p["seats"])) if "recovery_seats_slice" in MUT else _same(b["seats"], p["seats"])
         others = {k: v for k, v in b["recovery"].items() if k != new}
-        same = (hs_eq and ss_eq and b["charter"] == p["charter"]
+        def _noss(c): return {k: v for k, v in c.items() if k != "suites"} if isinstance(c, dict) else c
+        # CC 2.6.1.13: a recovery MUST NOT change `suites` (MUTATION recovery_suites_allowed: the member is not compared)
+        ch_eq = (_noss(b["charter"]) == _noss(p["charter"])) if "recovery_suites_allowed" in MUT else b["charter"] == p["charter"]
+        same = (hs_eq and ss_eq and ch_eq
                 and others == {k: v for k, v in p["recovery"].items() if k != h})
         if not same and "recovery_other_seat" not in MUT: return (False, "recovery_changes_other_seat")
         if "spent_unread" not in MUT:
@@ -988,12 +1058,22 @@ class Root:
         return [i for i in base if i not in ct], ct
 
     def heads(self, rd):
-        """The bundles in force for the reader: the newest it acknowledged, read by its line (MUTATION
-        inforce_global: every tip of the lineage, whatever the reader acknowledged)."""
+        """The bundles in force for the reader. The reader's line starts at the newest bundle it acknowledged (read by
+        its line), else its anchor; a held, counted bundle that descends from the line through counted bundles moves
+        the head with no acknowledgement of its own (CC 3.2 T6, "What moves the head": "A later bundle moves it, and
+        nothing else does"; CC 2.7.9: "A reader's own acknowledged head closes older heads for that reader only", so
+        an acknowledgement closes what is behind it and admits nothing ahead; CC 3.3.6.4). A sibling of the
+        acknowledged head, counted on the same predecessor, is a tip and not nothing (CC 3.3.4: "A sibling of the
+        acknowledged head is behind no line, and the two wait as tips"). A bundle strictly behind the line is void
+        for the reader already (reader_line) and so is not held, and moves nothing (T6: "Holders revoked at head five
+        can sign forks off head four forever, and none of them moves a reader that acknowledged head five").
+        MUTATION ack_per_bundle: a later bundle waits for the reader's own acknowledgement (the old reading).
+        (The break inforce_global, every tip of the lineage whatever the reader acknowledged, is retired: under this
+        reading the reader's line is not narrower than the tips of what it holds, a bundle behind its line being void
+        for it already, so no case can tell the two apart.)"""
         h = self.held(rd)
         if not h: return None
-        if "inforce_global" in MUT: acked = set(h)
-        else: acked = {i for i in self.reader_line(rd)[0] if i in h}
+        acked = {i for i in self.reader_line(rd)[0] if i in h}
         # a contested bundle the reader acknowledged leaves it at the bundles it extends (the tips a forked join
         # tried to join; the seat a contested recovery tried to replace), and so on down
         self.void()
@@ -1003,11 +1083,26 @@ class Root:
         down = set(self._contest) | set(ct) | (set(rd["acks"]) & set(self.reader_void(rd)))
         todo = [i for i in rd["acks"] if i in down]
         held = set(h)
-        while todo and "inforce_global" not in MUT:
+        while todo:
             x = todo.pop()
             for p in self.by[x]["prev"]:
                 if p in held: acked.add(p)
                 elif p in down: todo.append(p)
+        if "ack_per_bundle" not in MUT:
+            # the line starts at the acknowledged bundles, else the anchor; counted bundles that descend from it move
+            # the head, and so do the siblings of a bundle on it, counted on a predecessor it is counted on (a sibling
+            # is behind no line; a bundle behind the line is void for the reader and is not held)
+            line = set(acked) if acked else {self.first(rd)}
+            grew = True
+            while grew:
+                grew = False
+                for i in sorted(held):
+                    if i in line: continue
+                    b = self.by[i]
+                    if any(p in line for p in b["prev"]) or any(
+                            set(b["prev"]) & set(self.by[j]["prev"]) for j in list(line)):
+                        line.add(i); grew = True
+            acked = line
         # a bounded settler is no head of its own: the reader is at the sibling it names
         acked = {self.by[i]["settles"] if self.bounded_settler(self.by[i]) else i for i in acked}
         if not acked: return (self.first(rd),)
@@ -1195,6 +1290,29 @@ class Root:
         hs = self.heads(rd)
         if hs is None: return frozenset()
         return frozenset.intersection(*[duties(self.by[h]["charter"]) for h in hs])
+
+    def suites_in_force(self, rd, default=None):
+        """The suites in force for the reader, {kind: frozenset} (CC 2.6.1.13, CC 3.2 T6). One bundle in force: its
+        `suites`, or the default set where it has none. Several tips (a criss-cross included): what EVERY tip names,
+        an absent member read as the default set; never a wait, never one chosen tip. A contested join: heads() reads
+        the tips held before the joins, so those tips'. No bundle in force (genesis_bundle_not_anchored): the default
+        set, as CC 2.1 and CC 2.6.1.13 say ("Absent means the suites this document names"); the root's authority
+        (holders, seats, grants) still fails closed for that reader. MUTATIONS pick_one_tip: the least tip's; union:
+        the union of the tips'; absent_as_empty: an absent member names nothing; unanchored_nothing: nothing in
+        force for an unanchored reader."""
+        default = DEFAULT_SUITES if default is None else default
+        hs = self.heads(rd)
+        if hs is None:
+            return {k: frozenset() for k in SUITE_KINDS} if "unanchored_nothing" in MUT \
+                else {k: frozenset(v) for k, v in default.items()}
+        if "pick_one_tip" in MUT: hs = hs[:1]
+        def of(h):
+            m = suites_of(self.by[h]["charter"])
+            if m is None: return {k: frozenset() for k in SUITE_KINDS} if "absent_as_empty" in MUT else dict(default)
+            return m
+        ms = [of(h) for h in hs]
+        comb = frozenset().union if "union" in MUT else frozenset.intersection
+        return {k: comb(*[m.get(k, frozenset()) for m in ms]) for k in SUITE_KINDS}
 
     def halt_in_force(self, hid, rd):
         """(True|False, reason): a halt halts for the reader where its signer is a holder in force there (live,
