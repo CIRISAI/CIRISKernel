@@ -176,9 +176,9 @@ plant "a duty holder's own conferral is no counted change" src/seat.rs '    room
 plant "the fold at tips reads no later acceptance" src/seat.rs '        ids.extend(completing(&rows, self.law, &by, o, &at, &in_past, &sg).iter().filter_map(|q| g.idx(q.id())));' ''
 plant "a count read at every head it names, not the newest (H1)" src/seat.rs '    if !heads.iter().any(behind_another) {' '    if true {'
 plant "a named head may be any row (H1, H3, H8)" src/seat.rs '            && !p.get(h).is_some_and(|q| {
-                (change(law, q, obj, room.as_deref()) && stands(q)) || landed_change(p, q, obj, stands, &|_| true)
+                (change_h(law, q, obj, room.as_deref(), &hm) && stands(q)) || landed_change(p, q, obj, stands, &|_| true)
             })' '            && false'
-plant "a counted change of any object moves the head (H1)" src/seat.rs '    if LineSpec::<R>::counted_act(&SeatLine, q).is_some_and(|(o, _)| o == *obj) {' '    if LineSpec::<R>::counted_act(&SeatLine, q).is_some() {'
+plant "a counted change of any object moves the head (H1)" src/seat.rs '    if LineSpec::<R>::counted_act(&SeatLine, q).is_some_and(|(o, _)| alias_obj(hm, o) == alias_obj(hm, obj.clone())) {' '    if LineSpec::<R>::counted_act(&SeatLine, q).is_some() {'
 plant "a counted change behind a named head moves it (H1)" src/seat.rs '&& !heads.iter().any(|&h| h == q.id() || p.past(q.id(), h))' '&& !heads.iter().any(|&h| h == q.id())'
 # retired with the open:self_admit cut (Eric, for 1.0; the sheet at a304b485): "a self-admission is a counted change (H3)" (the code it broke is gone)
 plant "a count over another room concludes (H2)"       src/seat.rs '                    if r.over().is_some_and(|o| o != obj) {
@@ -214,7 +214,7 @@ plant "a resignation that names no newest change (H4)" src/seat.rs '            
 plant "the reader's line voids only concurrent acts (H5)" src/line.rs '        let beside = !c.g.in_past(r, m);' '        let beside = c.g.concurrent(r, m);'
 plant "a roster version behind the line only where concurrent (H5)" src/line.rs 'let beside = i != j && !past(j).contains(&i);' 'let beside = i != j && !past(j).contains(&i) && !past(i).contains(&j);'
 plant "the acts behind the line not listed as void (H5)" src/seat.rs 'stale.extend(behind.iter().copied());' ''
-plant "the line's first pass reads the cut (H5)"       src/seat.rs 'line::void_except(c, &StrictSeatLine { law, spec }, own, |_| true, |_| false, &except)' '{ let c0 = Cut::new(c, spec); line::void_except(c, &StrictSeatLine { law, spec }, own, |i| c0.counts(i), |_| false, &except) }'
+plant "the line's first pass reads the cut (H5)"       src/seat.rs 'line::void_except(c, &StrictSeatLine { law, spec, hm: &hm }, own, |_| true, |_| false, &except)' '{ let c0 = Cut::new(c, spec); line::void_except(c, &StrictSeatLine { law, spec, hm: &hm }, own, |i| c0.counts(i), |_| false, &except) }'
 plant "a reader's line read from explicit acks only (H6)" src/line.rs '        if !named.is_empty() || spec.acknowledges(r, own, &get).is_some_and(|o| o == *obj) {' '        if !named.is_empty() {'
 plant "the cut read before the reader's line"          src/seat.rs 'let cut = Cut::new_without(c, spec, &behind);' 'let cut = Cut::new(c, spec);'
 plant "a met count is read only by a landing" src/window.rs 'return (if got == "open" { Outcome::Open } else { Outcome::Landed(got) }, Vec::new());' 'return (Outcome::Open, Vec::new());'
@@ -517,7 +517,7 @@ plant "a voice's evicted first room key still speaks as the voice (0.5.1, review
                     && is_self_kind(kind_of(law, &get, &Obj::Row(g.id().clone())))' '                    && founding(**g)
                     && kind_of(law, &get, &Obj::Row(g.id().clone())) == Some(CommunityKind::SelfRoster)'
 plant "a voice re-seats its evicted room key (0.5.2, ruled 2026-11-30)" src/seat.rs '&& q.scope().is_some_and(|s| voice || fin(s.as_ref()))' '&& q.scope().is_some_and(|s| fin(s.as_ref()))'
-plant "an agent's voice adds a room key (0.5.2, ruled 2026-11-30)" src/seat.rs '    row_of(by, obj).is_some_and(|g| agent_voice_founding(law, g))' '    row_of(by, obj).is_some_and(|g| agent_voice_founding(law, g) && false)'
+plant "an agent's voice adds a room key (0.5.2, ruled 2026-11-30)" src/seat.rs '        .any(|q| agent_voice_founding(law, q) && founding_family(law, q).as_ref() == Some(&f))' '        .any(|q| agent_voice_founding(law, q) && false && founding_family(law, q).as_ref() == Some(&f))'
 plant "an agent's voice is a voice in a count (0.5.5, ruled 2026-11-30)" src/seat.rs '        } else if agent_voice_founding(law, q) {' '        } else if false && agent_voice_founding(law, q) {'
 plant "node_barred reads a key roster as a room (CC 3.1.3.2; 0.7.16)" src/seat.rs '            if is_self_kind(kind_of(law, &by_get, &ob)) {
                 return false;
@@ -528,23 +528,73 @@ plant "node_barred reads a key roster as a room (CC 3.1.3.2; 0.7.16)" src/seat.r
             if !community(&by, &ob)'
 plant "a founding no person signs is founded, in any room kind (CC 3.1.3.2 A node gives no acceptance; 0.7.16, no_person_founder)" src/seat.rs '                        if is_offer && no_person_founder(law, spec, r, p) {' '                        if false && no_person_founder(law, spec, r, p) {'
 plant "the key a self roster evicts is a voice of its own eviction" src/seat.rs '    let drop_to = f.exclude_target || f.base_excludes_target || evicts;' '    let drop_to = f.exclude_target || f.base_excludes_target || (evicts && false);'
-plant "a second self roster of one identity concludes (r96 G1: re-founding)" src/seat.rs '&& p.rows().any(|q| q.signer() == r.signer() && self_founding(law, q))' '&& false'
-plant "rival self rosters of one identity read as the person's (r96 G1)" src/seat.rs '        if self_founding(law, g) && founded.get(g.signer()).is_some_and(|&n| n > 1) {' '        if false {'
-plant "no reader's line is read: a rival stalls a reader on the first roster (the reader's line)" src/seat.rs '        if !rivals.is_empty() && rival_row(r, &by, &rivals) {' '        if false && rival_row(r, &by, &rivals) {'
+# 0.7.17, one key two records (CC 2.6.1.1; CC 2.4.1.1 "Renewals that do not name each other all count"; CC 3.3.6.4; the ruling of
+# 2026-12-18): every record of one key that founds a self is a founding row of ONE roster; caught by: tests/persons.rs (the persons vectors)
+plant "a second record of one key founds nothing (CC 2.6.1.1: two records are two rosters)" src/seat.rs '                        if is_offer && no_person_founder(law, spec, r, p) {' '                        if is_offer && self_founding(law, r) && p.rows().any(|q| q.id() != r.id() && q.signer() == r.signer() && self_founding(law, q)) { return false; }
+                        if is_offer && no_person_founder(law, spec, r, p) {'
+plant "two records of one key are two rosters: a key's records are all skipped (CC 2.6.1.1)" src/seat.rs '        let o = Obj::Row(g.id().clone());
+        if !is_self_kind(kind_of(law, &get, &o)) {
+            continue;
+        }
+        let Some(s) = g.scope() else { continue };' '        let o = Obj::Row(g.id().clone());
+        if !is_self_kind(kind_of(law, &get, &o)) || (self_founding(law, g) && rows.iter().any(|q| q.id() != g.id() && q.signer() == g.signer() && self_founding(law, *q))) {
+            continue;
+        }
+        let Some(s) = g.scope() else { continue };'
+plant "pick one record: of one key's records only the lowest id founds (CC 2.6.1.1)" src/seat.rs '        let o = Obj::Row(g.id().clone());
+        if !is_self_kind(kind_of(law, &get, &o)) {
+            continue;
+        }
+        let Some(s) = g.scope() else { continue };' '        let o = Obj::Row(g.id().clone());
+        if !is_self_kind(kind_of(law, &get, &o)) || (self_founding(law, g) && rows.iter().any(|q| q.signer() == g.signer() && self_founding(law, *q) && q.id() < g.id())) {
+            continue;
+        }
+        let Some(s) = g.scope() else { continue };'
+plant "the earliest founds: of one key's records only the earliest stated instant founds (the rule reads no instant)" src/seat.rs '        let o = Obj::Row(g.id().clone());
+        if !is_self_kind(kind_of(law, &get, &o)) {
+            continue;
+        }
+        let Some(s) = g.scope() else { continue };' '        let o = Obj::Row(g.id().clone());
+        if !is_self_kind(kind_of(law, &get, &o)) || (self_founding(law, g) && rows.iter().any(|q| q.signer() == g.signer() && self_founding(law, *q) && (q.asserted(), q.id()) < (g.asserted(), g.id()))) {
+            continue;
+        }
+        let Some(s) = g.scope() else { continue };'
+# the genesis head read as a roster (CC 2.4.1.1, CC 3.3.6.4, CC 3.1.3.2; the ruling of 2026-12-18): `head_map`, read at `Seats`, `evicted_from`,
+# the line, `change_h`; caught by tests/persons.rs and tests/key_person.rs
+plant "an eviction over either record is not over the head: it takes the key out only of the record it names (CC 3.3.6.4)" src/seat.rs '            .map(|i| (i, al(g.row(i).obj())))
+            .collect();
+        // every other undecided' '            .map(|i| (i, g.row(i).obj()))
+            .collect();
+        // every other undecided'
+plant "a count over one record reads only that record's holders, not the key's one head (CC 3.3.6.4: the genesis key plus every landed bind)" src/seat.rs '        let o = self.al(o);
+        self.recs' '        let o = o.clone();
+        self.recs'
+plant "a voice's records of different rooms are one head (CC 3.1.3.2: the key has standing in its room only)" src/seat.rs '    Some((g.signer().clone(), voice, g.room()))' '    Some((g.signer().clone(), voice, None))'
+plant "self and voice foundings of one key counted together (CC 3.1.3.2)" src/seat.rs '    Some((g.signer().clone(), voice, g.room()))' '    Some((g.signer().clone(), false, None))'
+plant "a renewal is not the genesis head: only a record naming nothing is (CC 2.4.1.1)" src/seat.rs '            fam.entry(f).or_default().insert(g.id());' '            if g.names().is_empty() {
+                fam.entry(f).or_default().insert(g.id());
+            }'
+plant "a type read from one record only: a voice is an agent's only where the record the row names says so (CC 3.1.3.2)" src/seat.rs 'founding_family(law, q).as_ref() == Some(&f))' 'q.id() == g.id())'
+plant "an eviction in evicted_from reads the record it names, not the head" src/seat.rs '    let g = &alias_obj(&hm, g.clone());
+' ''
+plant "the line reads a counted change over the record it names, not the head" src/seat.rs '        LineSpec::<R>::counted_act(&SeatLine, r).map(|(o, h)| (alias_obj(self.hm, o), h))' '        LineSpec::<R>::counted_act(&SeatLine, r)'
+plant "a change over the other record is no change of the roster (change_h)" src/seat.rs '    if LineSpec::<R>::counted_act(&SeatLine, q).is_some_and(|(o, _)| alias_obj(hm, o) == alias_obj(hm, obj.clone())) {' '    if LineSpec::<R>::counted_act(&SeatLine, q).is_some_and(|(o, _)| o == *obj) {'
 plant "a self roster's landed lone-path eviction ends nothing (the window an outcome only)" src/seat.rs '            if landed.iter().any(|e| {
                 e.target == *k
-                    && g.row(oi)' '            if false && landed.iter().any(|e| {
+                    && al(g.row(oi)' '            if false && landed.iter().any(|e| {
                 e.target == *k
-                    && g.row(oi)'
+                    && al(g.row(oi)'
 plant "a self roster's landed lone-path addition seats nothing" src/seat.rs '            for k in keys.iter().filter(|k| p.signer() == *k || p.cosigners().contains(*k)) {' '            for k in keys.iter().filter(|_| false) {'
 plant "a family's founding read as a self roster's (r99 drift)" src/seat.rs '    g.seat_kind() == SeatKind::Offer && founding(g) && is_self_kind(kind_of(law, &get, &Obj::Row(g.id().clone())))
 }' '    g.seat_kind() == SeatKind::Offer && founding(g) && is_self_kind(g.scope().and_then(|sc| law.kinds.get(sc.as_ref()).copied()))
 }'
-plant "a landed self-roster window is no head of a later count" src/seat.rs '(change(law, q, obj, room.as_deref()) && stands(q)) || landed_change(p, q, obj, stands, &|_| true)' '(change(law, q, obj, room.as_deref()) && stands(q))'
+plant "a landed self-roster window is no head of a later count" src/seat.rs '(change_h(law, q, obj, room.as_deref(), &hm) && stands(q)) || landed_change(p, q, obj, stands, &|_| true)' '(change_h(law, q, obj, room.as_deref(), &hm) && stands(q))'
 plant "the reader's line read out of order: a later row over the rival takes it up too (r100r)" src/seat.rs '.filter(|&a| !taking.iter().any(|&b| b != a && g.in_past(b, a)))' '.filter(|_| true)'
 plant "another signer's claimed cosigners seed the reader's line (r101 R2)" src/seat.rs '    let mine = r.signer() == own;' '    let mine = r.signer() == own || r.cosigners().contains(own);'
 plant "a forged cosigner on a concluded seat row seeds the reader's line (review-48 R2s)" src/seat.rs '    let mine = r.signer() == own;' '    let mine = r.signer() == own || (matches!(r.seat_kind(), SeatKind::Offer | SeatKind::Unseat) && c.concluded(a) && r.cosigners().contains(own));'
-plant "the person line reads no key end: a thief's row with the reader's revoked key seeds its line (K1)" src/seat.rs '        Some(kv) => kv.counts(c.g.row(a).id(), own),' '        Some(_) => true,'
+# retired in 0.7.17: "the person line reads no key end" broke the key view read by reader_rivals (the reader's line for a rival
+# self roster of one identity). One key's records are one roster now (the ruling of 2026-12-18), no reader's line picks between them, and
+# reader_rivals is gone; the key lane's own reader line (key_end) carries its own K1 plants.
 plant "a revoked genesis key's devices keep the person's voice (the name outlives the key)" src/seat.rs '            [g] => Some(g.clone()),
             _ => None,' '            [g] if !self.revoked.contains(g) => Some(g.clone()),
             _ => None,'
@@ -552,9 +602,9 @@ plant "an agent's key of a person's roster speaks for that person" src/seat.rs '
             return Some(k.clone());
         }' ''
 # retired in 0.7.15: "two rosters of one genesis key read as two persons" took the de-duplication out of
-# PersonsCore::named. Since one self roster per identity (r96 G1) the roster lookup drops every founding of a signer that
-# founded two, so no key is on two rosters of one genesis key and that line is not reached: the break failed no test and
-# no case can make it. The break above, "rival self rosters of one identity read as the person's", breaks the rule itself.
+# PersonsCore::named. Since 0.7.17 (one key, two records, the ruling of 2026-12-18) every record of one key is a founding row
+# of one roster and the names of a key's rosters are one, so the break is not reached either: no case can make it. The breaks
+# above, "two records of one key are two rosters", break the rule itself.
 plant "a count of keys, not persons" src/seat.rs '        let b = self.base(base);
         voices.iter().filter_map(|v| self.seat_voice(v, &b)).collect()' '        voices.intersection(base).cloned().collect()'
 plant "the base read by key: a person seated by two keys is two members" src/seat.rs '        keys.iter().map(|k| self.member(k)).collect()' '        keys.clone()'
@@ -894,7 +944,7 @@ plant "target_any_room: a marker of a key not seated in the room" src/seat.rs ' 
 plant "binding_on_carrier: a new binding revives an old conferral" src/seat.rs '                        g.idx(b).is_some_and(|bi| g.in_past(bi, oi))' '                        g.idx(b).is_some_and(|bi| carriers.iter().any(|&ci| g.in_past(bi, ci)))'
 plant "agent_by_seat_only: an agent admitted as a member needs no owner" src/seat.rs '    let mut out = registered_agents(law, rows);' '    let _ = rows;
     let mut out = BTreeSet::new();'
-plant "a registered agent admitted as a member is counted in a count's base" src/seat.rs '    out.extend(registered_agents(law, p.rows()));' ''
+plant "a registered agent admitted as a member is counted in a count's base" src/seat.rs '    out.extend(registered_agents_held(law, spec, p.rows()));' ''
 plant "the person map recognises an agent by its seat only (a registered agent admitted as a member speaks)" src/seat.rs '    let mut out = registered_agents(law, rows);' '    let _ = rows;
     let mut out = BTreeSet::new();'
 plant "overseer_end_unread: an ex-overseer countersigns" src/seat.rs '|| !body.as_ref().is_some_and(|b| overseer_cut(g, rows.iter().copied(), ui, b, k))' '|| true'

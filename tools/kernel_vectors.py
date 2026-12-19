@@ -1698,6 +1698,33 @@ PS_CASES = [
     (78, "persons.nodes_rebound_new_owner", "BUILT", "rebound_o2"),
     (78, "persons.nodes_rebound_old_owner", "BUILT", "rebound_o1"),
     (78, "persons.nodes_two_owners", "NODES_CASES", "a node bound to two live owners is neither's"),
+    # persons.room_record_bind / room_record_alone ("a record with a room beside a plain record") are STOPPED: a record with a
+    # `room` is a room key's record, and its wire form needs the room's own material (the room community, the key's
+    # kem_xwing_pubkey and seat_commitment: the voices set writes them), which this persons forward does not write; the
+    # model's cases are in check_key_person.py ("a record with a room beside a plain record").
+    # Six model cases are written in another shape here: a receipt (`act:ack`) acknowledges acts of one placement, and a bind
+    # (an occurrence, placed at `self`) with a second plain record (a key:record, placed at `federation`) in one receipt cannot
+    # be one receipt. The same situations are the cases with binds on each record (the receipt names the binds only), and the
+    # two persons' rosters case with a bind on each record. STOPPED here: "binds on the first record, both records held",
+    # "binds on the second record, both records held", "the records state different instants: no effect, the first / second
+    # record's bind stands", "one key on two persons' rosters is nobody's, though the first person has two records", "the
+    # first person's two records do not make k2 a key of two persons when k2 is on one only".
+    # persons.only_second_other_bind ("the first record's bind is not held") is not here either: k2 is in no row of its world.
+    # persons.two_records_stranger ("a key not on it has none") is not here: the key appears in no row, so the wire has no
+    # statement of it to ask about; the model's case is in check_key_person.py.
+    # 0.7.17 (the ruling of 2026-12-18; CC 2.6.1.1, CC 2.4.1.1 "Which record begins a self"): two records of one key that name
+    # each other not, both typed `user`, each its own `sub`'s author, found ONE self roster.
+    (79, "persons.two_records_alone", "CASES", 'two alike records of k1, no binds: the key alone is the roster'),
+    (79, "persons.second_record_only", "CASES", 'a reader holding only the second record: the key alone is the roster'),
+    (79, "persons.binds_each_first", "CASES", "binds on each record: the first record's bind stands"),
+    (79, "persons.binds_each_second", "CASES", "binds on each record: the second record's bind stands (one head, two binds)"),
+    (79, "persons.only_first_record", "CASES", 'a reader holding only the first record reads its bind alone'),
+    (79, "persons.only_second_record", "CASES", 'a reader holding only the second record reads its bind alone'),
+    (79, "persons.instants_each_binds", "CASES", "the records state different instants: no effect, binds on each record stand"),
+    (79, "persons.two_persons_two_records", "CASES", "one key on two persons' rosters is nobody's, the first person's records both carrying binds: its other keys keep it"),
+    (79, "persons.two_persons_key_kept", "CASES", "one key on two persons' rosters is nobody's: the first person's key on its second record keeps its person"),
+    (79, "persons.eviction_other_record", "CASES", 'a key evicted on the first record is out of the roster of the second record too'),
+    (79, "persons.eviction_other_record_concurrent", "CASES", "the eviction concurrent with a bind on the second record, a row naming the head the eviction names: one head, out (CC 3.3.6.4 rule 4)"),
 ]
 
 
@@ -1834,8 +1861,12 @@ def ps_forward(rows):
         for v in voices:
             stmts.append({"of": label, "key": v})
 
-    founding = {r["to"][0]: r["id"] for r in rows if r["kind"] == "offer" and r.get("obj") == r["id"]
-                and r.get("scope") == "self"}
+    founding = {}
+    for r in rows:
+        if r["kind"] == "offer" and r.get("obj") == r["id"] and r.get("scope") == "self":
+            founding.setdefault(r["to"][0], r["id"])         # a key's first founding record names its renewals
+    # every record of one key that begins a self is a founding row (CC 2.4.1.1: "Renewals that do not name each other all count")
+    founding_ids = {r["id"] for r in rows if r["kind"] == "offer" and r.get("obj") == r["id"] and r.get("scope") == "self"}
     added = {r["to"][0]: by[r["obj"]]["signer"] for r in rows if r.get("policy") == "self_roster_add"}
     regs = {r["to"][0]: r for r in rows if r["kind"] == "offer" and r.get("scope") == "registered" and r["obj"] == r["to"][0]}
     record = {}
@@ -1851,7 +1882,7 @@ def ps_forward(rows):
         """A key's own first record, before any row it signs (unless the case writes it: a founding or a registration)."""
         if k in record or k in founding:
             return
-        if k in regs and regs[k]["id"] not in founding.values():
+        if k in regs and regs[k]["id"] not in founding_ids:
             return                                           # the case's own registration row is its record
         idt = ("node",) if any(r.get("scope") == "owner" and r["obj"] == k for r in rows) else ("user",)
         record[k] = "rec." + k
@@ -1905,14 +1936,14 @@ def ps_forward(rows):
                 # a device key's own record (an occurrence key): after the occurrence that admits it (below)
                 record[v] = "rec." + v
                 later.append(v)
-        if r["kind"] == "offer" and r["id"] in founding.values():
+        if r["kind"] == "offer" and r["id"] in founding_ids:
             (k,) = r["to"]
             w = {"row_type": "scores", "family": "key:record", "sub": {"$key_ref": k}, "authorship": "authored",
                  "author": k, "payload": rec_payload(k, ("user",))}
             if names:
                 w["refs"] = refs_of(names)
             emit(r["id"], w, (k,))
-            record[k] = r["id"]
+            record.setdefault(k, r["id"])
         elif r["kind"] == "offer" and r.get("scope") == "registered" and r["obj"] == r["to"][0]:
             (k,) = r["to"]
             idt = tuple(r.get("identity") or ("user",))
@@ -2092,6 +2123,22 @@ def ps_present(neutral, pick=0, held=False):
                 and not any(W[x]["family"] == "key:record" and subk(W[x]) == subk(w) for x in neutral_past(neutral, label)):
             first[label] = subk(w)
     roster_of = {k: l for l, k in first.items()}
+    by_key = {}
+    for l, k in first.items():
+        by_key.setdefault(k, []).append(l)
+
+    def roster_for(ident, heads):
+        """The founding record a change stands on. A key's roster is its identity key's (CC 2.6.1.1), and every record of the key
+        that begins a self is a founding row of it (CC 2.4.1.1): the record the change's own head is, or has in its past."""
+        ls = by_key[ident]
+        if len(ls) > 1:
+            under = set(heads)
+            for h in heads:
+                under |= neutral_past(neutral, h)
+            hit = [l for l in ls if l in under]
+            if hit:
+                return hit[0]
+        return roster_of[ident]
     # the scope of each roster, read from its founding record: `key` for a voice's roster of room keys, else `self`
     scope_of = {l: ("key" if "room" in W[l]["payload"] else "self") for l in first}
     out = []
@@ -2117,7 +2164,7 @@ def ps_present(neutral, pick=0, held=False):
             out.append(CK.row(label, "note", author_key(neutral, label), names))
         elif w["family"] == "identity:occurrence":
             k = refkey(p["occurrence_key_id"])
-            roster = roster_of[p["identity_key_id"]["$identity"]]
+            roster = roster_for(p["identity_key_id"]["$identity"], heads)
             sc = scope_of[roster]
             # the held record the add cites is no row it acts on: never among its names (G36)
             seat_rec = {x["label"] for x in refs.get("also", {}).get("cites", ()) if W[x["label"]]["family"] == "key:record"
@@ -2129,12 +2176,12 @@ def ps_present(neutral, pick=0, held=False):
         elif w["family"] == "objection:.state":
             # an answer (CC 3.3.6.4): the voter's `objection:{state}` over the roster, naming its proposal in refs.answers
             tgt = refs["answers"]["label"]
-            roster = roster_of[W[tgt]["payload"]["identity_key_id"]["$identity"]]
+            roster = roster_for(W[tgt]["payload"]["identity_key_id"]["$identity"], (tgt,))
             out.append(ST.R(label, "answer", author_key(neutral, label), names, of=tgt,
                          says=w["dimension"].split(":")[1], obj=roster))
         elif w["family"] == "identity:occurrence_revocation":
             k = refkey(p["occurrence_key_id"])
-            roster = roster_of[p["identity_key_id"]["$identity"]]
+            roster = roster_for(p["identity_key_id"]["$identity"], heads)
             proof = {x["label"] for x in refs.get("also", {}).get("cites", ()) if W[x["label"]]["family"] == "key:record"
                      and subk(W[x["label"]]) in vs and x["label"] not in heads}
             sc = scope_of[roster]
