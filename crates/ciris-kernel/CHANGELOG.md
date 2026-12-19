@@ -1,5 +1,13 @@
 # Changelog — ciris-kernel
 
+## [Unreleased] (0.8.0, rules and model only so far)
+
+- **Suites in force** (CC 2.6.1.13, CC 3.2 T6; model `models/trust_root/root.py`, `check_root_suites.py`). The suites in
+  force for a reader are those of the `suites` member of the charter of its bundle in force, the default set where the
+  member is absent; at several tips, those every tip names, never a wait and never one tip chosen. The door refuses with
+  `suite_refused` (kind, then `not_in_force` or `not_implemented`, the first winning). A recovery that changes `suites` is
+  `recovery_changes_other_seat`; a `suites` member with a kind empty is `genesis_bundle_schema`. The crate is not yet built.
+
 ## [0.7.16]
 
 Two readings the Constitution session ruled on 2026-12-18, as rule readings. The pin is unchanged (CIRISConstitution `rc24`

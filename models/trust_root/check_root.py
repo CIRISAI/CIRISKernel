@@ -357,7 +357,7 @@ CASES = [
                                              "holders": {"h1", "h2", "h4", "h5"}}),
     ("join", "h1 alone is no majority of either join's holders",
      FJ(("h1", "h4"), ("h1", "h5")) + [nxt("j3", ("j1", "j2"), ("h1", "h4", "h5"), ("h1",), version=3, charter=C3)], (), (),
-     RD(anchor="b0", acks=("j3",)), {"concluded": {"j3": Fa}, "heads": ("b0",)}),
+     RD(anchor="b0", acks=("j3",)), {"concluded": {"j3": Fa}, "heads": ("s1", "s2")}),
     ("join", "two joins under the same charter are no forked join, but each drops a holder the other keeps (j1 drops "
              "h5, j2 h4), and h1 h2 h3 signed both: rule 6, neither counts, and the reader is back at s1 and s2",
      FORK + [nxt("j1", ("s1", "s2"), ("h1", "h2", "h3", "h4"), ("h1", "h2", "h3"), version=2),
@@ -369,7 +369,7 @@ CASES = [
     ("join", "a bundle naming two of the three settles nothing, and is void with them",
      FJ(("h1", "h2", "h3"), ("h1", "h2", "h4")) + [nxt("j3", ("s1", "s2"), ("h1", "h2", "h5"), ("h1", "h2", "h3"), version=2, charter=C3),
                                                    nxt("k", ("j1", "j2"), ("h1", "h2", "h3"), ("h1", "h2"), version=3)],
-     (), (), RD(anchor="b0", acks=("k",)), {"concluded": {"k": T}, "void": {"j1", "j2", "j3", "k"}, "heads": ("b0",)}),
+     (), (), RD(anchor="b0", acks=("k",)), {"concluded": {"k": T}, "void": {"j1", "j2", "j3", "k"}, "heads": ("s1", "s2")}),
     ("join", "one naming all three settles them", FJ(("h1", "h2", "h3"), ("h1", "h2", "h4"))
      + [nxt("j3", ("s1", "s2"), ("h1", "h2", "h5"), ("h1", "h2", "h3"), version=2, charter=C3),
         nxt("k", ("j1", "j2", "j3"), ("h1", "h2", "h3"), ("h1", "h2"), version=3)], (), (), RD(anchor="b0", acks=("k",)),
@@ -381,10 +381,11 @@ CASES = [
      FORK + [nxt("j1", ("s1", "s2"), H3 + ("h4", "h5"), ("h1", "h2", "h3"), version=2),
              nxt("a", "s1", H3 + ("h4", "h6"), ("h1", "h2", "h4"), version=2)], (), (),
      RD(anchor="b0", acks=("j1", "a")), {"void": set(), "heads": ("a", "j1"), "holders": {"h1", "h2", "h3", "h4", "h5", "h6"}}),
-    ("join", "the same join read by a reader that acknowledged only j1: j1 and its holders", FORK + [
+    ("join", "the same join read by a reader that acknowledged only j1: a is counted on s1, a predecessor of j1, so it is a "
+     "tip beside j1 (CC 3.3.4), and the reader folds a and j1", FORK + [
         nxt("j1", ("s1", "s2"), H3 + ("h4", "h5"), ("h1", "h2", "h3"), version=2),
         nxt("a", "s1", H3 + ("h4", "h6"), ("h1", "h2", "h4"), version=2)], (), (),
-     RD(anchor="b0", acks=("j1",)), {"heads": ("j1",), "holders": {"h1", "h2", "h3", "h4", "h5"}}),
+     RD(anchor="b0", acks=("j1",)), {"heads": ("a", "j1"), "holders": {"h1", "h2", "h3", "h4", "h5", "h6"}}),
     ("join", "the settling bundle itself forked: two settlers of j1 and j2 under different charters are contested in "
              "turn, and the reader ends at s1 and s2, the same holders, never fewer",
      FJ(("h1", "h4"), ("h2", "h5")) + [nxt("k1", ("j1", "j2"), ("h1", "h2", "h4"), ("h1", "h2", "h4", "h5"), version=3),
@@ -399,17 +400,20 @@ CASES = [
                                        nxt("m", ("k1", "k2"), ("h1", "h2", "h3"), ("h1", "h2", "h3"), version=4, charter=C3)],
      (), (), RD(anchor="b0", acks=("m",)), {"concluded": {"m": T}, "void": set(), "heads": ("m",), "holders": {"h1", "h2", "h3"}}),
     # ---- the reader ------------------------------------------------------------------------------------------------
-    ("in force", "per reader: a reader that acknowledged s1 alone holds s1's holders; one that acknowledged nothing, "
-                 "its anchor's", FORK, (), (), RD(anchor="b0", acks=("s1",)), {"heads": ("s1",), "holders": {"h1", "h2", "h3", "h4"}}),
-    ("in force", "the same rows, a reader that acknowledged nothing: the anchor, b0", FORK, (), (), ANC,
-     {"heads": ("b0",), "holders": set(H3)}),
+    ("in force", "per reader: a reader that acknowledged s1 alone is at s1 and its sibling s2, both tips (CC 3.3.4: a "
+                 "sibling of the acknowledged head is behind no line), their fold; one that acknowledged nothing, the "
+                 "same (a counted successor needs no acknowledgement)", FORK, (), (), RD(anchor="b0", acks=("s1",)),
+     {"heads": ("s1", "s2"), "holders": {"h1", "h2", "h3", "h4", "h5"}}),
+    ("in force", "the same rows, a reader that acknowledged nothing: its anchor b0 is behind both counted successors, "
+                 "so it is at s1 and s2", FORK, (), (), ANC,
+     {"heads": ("s1", "s2"), "holders": {"h1", "h2", "h3", "h4", "h5"}}),
     ("anchor", "under a thumbprint anchor, two first bundles that both match the holders give NEITHER (CIRISVerify): "
                "genesis_bundle_not_anchored", [B0, dict(B0, id="b0z", seats=("n2",))], (), (), RD(thumbs=H3),
      {"heads": None, "holders": None}),
     ("anchor", "the same pair under a bundle anchor: the one it names", [B0, dict(B0, id="b0z", seats=("n2",))], (), (),
      RD(anchor="b0z"), {"heads": ("b0z",), "seats": {"n2"}}),
     ("anchor", "the reader's anchor by the holders' thumbprints", LIN, (), (), RD(thumbs=H3, acks=("b1",)),
-     {"heads": ("b1",)}),
+     {"heads": ("b2",)}),
     ("anchor", "no anchor: genesis_bundle_not_anchored", LIN, (), (), RD(acks=("b1",)), {"heads": None}),
     ("anchor", "any other first bundle is void for the reader: a second genesis x0 under the family, and a bundle on it "
                "the reader acknowledged: not in force", LIN + [B("x0", F, 0, ("x1", "x2")), nxt("x1b", "x0", ("x1", "x2"), ("x1", "x2"))],
@@ -419,7 +423,7 @@ CASES = [
             "(signed only b1) against none: s1 is void, and no reader holds it", SFW, (), (),
      RD(anchor="b0", acks=("s1", "b2")), {"void": {"s1"}, "heads": ("b2",)}),
     ("S''", "the same where h3 did not sign b1: the same voices on both sides, a tie: s1 stands, and a reader at s1 "
-            "holds it", SFT, (), (), RD(anchor="b0", acks=("s1",)), {"void": set(), "heads": ("s1",)}),
+            "holds it", SFT, (), (), RD(anchor="b0", acks=("s1",)), {"void": set(), "heads": ("b2", "s1")}),
     ("S''", "a reader that acknowledged s1 and then b2: s1 is behind b2, so void for it (acknowledgements accumulate; "
             "an earlier one protects nothing)", SFT, (), (), RD(anchor="b0", acks=("s1", "b2")),
      {"void": set(), "heads": ("b2",)}),
@@ -432,8 +436,12 @@ CASES = [
               "reader at b2 (h1 h2 h4), resolves while its voices are a strict majority there (two of three)",
      LIN, (), (GR("gA", "b0", "uA", "room", ("h1", "h2")),), RD(anchor="b0", acks=("b2",)), {"grant": {"gA": (True, None)}}),
     ("grant", "the cost: a grant lapses when enough of its signers leave: at b1 (h1..h4) h1 and h2 are two of four",
-     LIN, (), (GR("gA", "b0", "uA", "room", ("h1", "h2")),), RD(anchor="b0", acks=("b1",)),
+     LIN[:2], (), (GR("gA", "b0", "uA", "room", ("h1", "h2")),), RD(anchor="b0", acks=("b1",)),
      {"grant": {"gA": (False, "grant_voices_not_in_force")}}),
+    ("grant", "the same lineage with b2 held: b2, a counted successor, moves the reader with no acknowledgement, and at "
+              "b2 (h1 h2 h4) h1 and h2 are two of three: it resolves again",
+     LIN, (), (GR("gA", "b0", "uA", "room", ("h1", "h2")),), RD(anchor="b0", acks=("b1",)),
+     {"grant": {"gA": (True, None)}}),
     ("grant", "growth lapses a grant: b1 adds h4 and h5 (by h1, h2 and h3); h1 and h2 are two of five",
      [B0, nxt("b1", "b0", H5, ("h1", "h2", "h3"))], (), (GR("gA", "b0", "uA", "room", ("h1", "h2")),),
      RD(anchor="b0", acks=("b1",)), {"row": {"gA": True}, "grant": {"gA": (False, "grant_voices_not_in_force")}}),
@@ -471,7 +479,7 @@ CASES = [
      {"row": {"gA": True}, "grant": {"gA": (False, "grant_scope_not_in_force")}}),
     ("grant", "a grant under s2 read at s1: its voices h2 and h3 are two of s1's four, so it does not resolve there",
      FORK, (), (GR("g2", "s2", "uB", "room", ("h2", "h3", "h5")),),
-     RD(anchor="b0", acks=("s1",)), {"row": {"g2": True}, "grant": {"g2": (False, "grant_voices_not_in_force")}}),
+     RD(anchor="b0", acks=("s1",)), {"row": {"g2": True}, "grant": {"g2": (True, None)}}),
     ("grant", "a grant exists only where its bundle's charter carries its duty: a grant of `infra` under a bundle "
               "whose charter carries none", [dict(B0, charter=C2)], (), (GR("gA", "b0", "uA", "room", ("h1", "h2")),),
      ANC, {"row": {"gA": False}}),
@@ -557,7 +565,7 @@ CASES += [
      {"void": {"rc2"}, "heads": ("b3",), "holders": {"h1", "h2", "h3b", "h4", "h5"}}),
     ("attack", "RS2: h1 and h2 'settle' with a join naming b3 and the void rc2: a join of both lines is counted without "
                "the void bundle, over b3's five: two of five, void", SL + [SRC2, SJ], (), (), RD(anchor="b0", acks=("j",)),
-     {"concluded": {"j": Fa}, "void": {"rc2"}, "heads": ("b0",)}),
+     {"concluded": {"j": Fa}, "void": {"rc2"}, "heads": ("b3",)}),
     ("attack", "RS3: a third recovery at b0: void too", SL + [SRC2, SJ, SRC3], (), (), RD(anchor="b0", acks=("b3",)),
      {"void": {"rc2", "rc3"}, "heads": ("b3",)}),
     ("attack", "a join naming a self-forked (S'') predecessor: s1 (void by T) and b2, joined by majorities of both; "
@@ -595,11 +603,12 @@ CASES += [
      [B0, nxt("b1", "b0", ("h1", "h2"), ("h1", "h2")), REC,
       nxt("j", ("b1", "rc"), ("h1", "h2", "h3b"), ("h1", "h2"), version=2, recovery={"h1": "r:h1", "h2": "r:h2", "h3b": "r:h3b"})],
      (), (), RD(anchor="b0", acks=("j",)), {"concluded": {"j": T}, "holders": {"h1", "h2", "h3b"}}),
-    ("attack", "EDGE (the stated residual: a reader with no acknowledgement takes its first head from a member it "
-               "trusts, CC 3.3.4): in the seizure world (b2, and the cheap tip ra under another charter), a reader with "
-               "no acknowledgement is at its anchor, b0; h3's lone grant on b2 is not in its lineage and does not "
-               "resolve", RL + [dict(RA, charter=C1)], (), (GR("g3", "b2", "uX", "room", ("h3",)),), ANC,
-     {"heads": ("b0",), "holders": set(H3), "grant": {"g3": (False, "grant_count_short")}}),
+    ("attack", "EDGE (a reader with no acknowledgement takes its first head from its anchor, CC 3.3.4; a counted "
+               "successor moves it, CC 3.2 T6): in the seizure world (b2, and the cheap tip ra under another charter), "
+               "a reader with no acknowledgement is at b2, the counted successor its anchor's line holds; h3's lone "
+               "grant on b2 is one of three there and does not resolve", RL + [dict(RA, charter=C1)], (),
+     (GR("g3", "b2", "uX", "room", ("h3",)),), ANC,
+     {"heads": ("b2",), "holders": {"h3", "h4", "h5"}, "grant": {"g3": (False, "grant_count_short")}}),
     ("attack", "G2: a grant's named bundles are an antichain: h3 and h4 naming (b2, b0) conclude nothing",
      [B0, dict(RB1, charter=C1), dict(RB2, charter=C1)], (), (GR("g3", ("b2", "b0"), "uX", "room", ("h3", "h4")),),
      RD(anchor="b0", acks=("b2",)), {"row": {"g3": False}, "grant": {"g3": (False, "grant_bundles_not_antichain")}}),
@@ -725,9 +734,9 @@ CASES += [
      [GEN, GB1], (), (GNEW,), RD(anchor="g", acks=("b1",)),
      {"concluded": {"g": T, "b1": T}, "heads": ("b1",), "holders": set(H3), "seats": {"c1"}, "row": {"gn": T},
       "grant": {"gn": (True, None)}}),
-    ("ceremony", "(ii) the same without the reader's ack: it is at g, whose charter does not carry the added duty",
+    ("ceremony", "(ii) the same without the reader's ack: b1 is counted and moves it, so it is at b1 all the same",
      [GEN, GB1], (), (GNEW,), RD(anchor="g"),
-     {"heads": ("g",), "holders": set(H3), "grant": {"gn": (False, "grant_scope_not_in_force")}}),
+     {"heads": ("b1",), "holders": set(H3), "grant": {"gn": (True, None)}}),
     ("ceremony", "(iii) a successor adding h4 by two of three, without h4's statement: it concludes nothing",
      [GEN, GH4], (), (), RD(anchor="g", acks=("b1",)),
      {"concluded": {"b1": Fa}, "refusal": {"b1": ("genesis_bundle_count_unmet", None)}, "heads": ("g",)}),
@@ -801,9 +810,9 @@ CASES += [
                "later acknowledgements of b2 and b3 settle: b3", STL + [SETTLE("st", "b1", ("h3",), STS)], (), (),
      RD(anchor="b0", acks=("s0", "b2", "b3", "st", "b2", "b3")),
      {"concluded": {"st": T}, "heads": ("b3",), "holders": {"h3", "h4", "h5", "h6"}}),
-    ("settle", "and acknowledging the settler alone puts the reader at b1 (a settler is no head of its own)",
+    ("settle", "and acknowledging the settler alone puts the reader at b1 (a settler is no head of its own), and b2 and b3, counted on b1, move it on: b3",
      STL + [SETTLE("st", "b1", ("h3",), STS)], (), (), RD(anchor="b0", acks=("s0", "b2", "b3", "st")),
-     {"heads": ("b1",), "holders": set(H5)}),
+     {"heads": ("b3",), "holders": {"h3", "h4", "h5", "h6"}}),
     ("settle", "(2) h3 settling toward s0 is allowed: s0 was signed by a strict majority of b0 (h1 and h2 of three), "
                "so the reduced base only chooses which majority-signed bundle stands; the reader is at s0",
      STL + [SETTLE("st", "s0", ("h3",), STS)], (), (), RD(anchor="b0", acks=("s0", "b2", "b3", "st")),
@@ -816,7 +825,7 @@ CASES += [
     ("settle", "(2'') the Constitution's case: b1 adds h4 and h5, signed by them; a settler toward b1 signed by h3, the "
                "head's holder with a say, and not by h4 or h5, settles: b1",
      [B0, bare(nxt("b1", "b0", H5, ("h1", "h2", "h4", "h5"))), SB2, SB3, SS0, SETTLE("st", "b1", ("h3",), STS)], (), (),
-     RD(anchor="b0", acks=("s0", "b2", "b3", "st")), {"concluded": {"b1": T, "st": T}, "heads": ("b1",)}),
+     RD(anchor="b0", acks=("s0", "b2", "b3", "st")), {"concluded": {"b1": T, "st": T}, "heads": ("b3",)}),
     ("settle", "(3) a settler by h3 that also seats a holder (h9) states something: counted over the full base, one "
                "of three, it concludes nothing; the reader stays at b0",
      STL + [dict(SETTLE("st", "b1", ("h3",), STS), holders=H5 + ("h9",), recovery={k: "r:" + k for k in H5 + ("h9",)})],
@@ -858,14 +867,14 @@ CASES += [
                "names); the double signers at b0 are read over every successor there, so it is none of one; h3's settler "
                "toward b1 decides, whatever order the two are read in: b1",
      STL + [SETTLE("sz", "s0", ("h1", "h2"), {"s0": SS0}), SETTLE("st", "b1", ("h3",), STS)], (), (),
-     RD(anchor="b0", acks=("s0", "b2", "b3", "sz", "st")), {"concluded": {"sz": Fa, "st": T}, "heads": ("b1",)}),
+     RD(anchor="b0", acks=("s0", "b2", "b3", "sz", "st")), {"concluded": {"sz": Fa, "st": T}, "heads": ("b3",)}),
     ("settle", "JR0: h1 and h2 double-signed at b0 (b1 keeps all and adds h4; s0 cuts h3); h3 settles toward b1: b1",
      [B0, JB1, JS0, JB2, SETTLE("st", "b1", ("h3",), {"b1": JB1, "s0": JS0})], (), (), RD(anchor="b0", acks=("s0", "b1", "st")),
-     {"concluded": {"st": T}, "heads": ("b1",), "holders": {"h1", "h2", "h3", "h4"}}),
+     {"concluded": {"st": T}, "heads": ("b2",), "holders": {"h1", "h2", "h3", "h4", "h5"}}),
     ("settle", "JR1: a recovery of h3's seat at b0 (by r:h3) neither shrinks nor inflates the settler's base: it is "
                "behind b1, which h3 signed (recovery_behind_head), concludes nothing, and h3's settler stands: b1",
      [B0, JB1, JS0, JB2, JRC, SETTLE("st", "b1", ("h3",), {"b1": JB1, "s0": JS0})], (), (),
-     RD(anchor="b0", acks=("s0", "b1", "st")), {"concluded": {"rc": Fa, "st": T}, "heads": ("b1",)}),
+     RD(anchor="b0", acks=("s0", "b1", "st")), {"concluded": {"rc": Fa, "st": T}, "heads": ("b2",)}),
     ("settle", "JR1b: the reader that acknowledged b2 first is at b2",
      [B0, JB1, JS0, JB2, JRC, SETTLE("st", "b1", ("h3",), {"b1": JB1, "s0": JS0})], (), (), RD(anchor="b0", acks=("b2",)),
      {"heads": ("b2",), "holders": set(H5)}),
@@ -889,8 +898,11 @@ CASES += [
                "settles, and the reader re-roots", [B0, SA1, SA0, SETTLE("st", "b1", ("h1", "h2", "h3"), SA)], (), (),
      RD(anchor="b0", acks=("s0", "b1", "st")), {"concluded": {"st": Fa}, "heads": ("b0",)}),
     ("settle", "EDGE (the halt residual, stated): holders a later line removed can halt a reader that has not yet "
-               "settled onto that line: h1, removed at b2, halts a reader at b0; for a reader at b2 it does not",
-     RL, (), (HALT("hx", "h1"),), ANC, {"halt": {"hx": (True, None)}}),
+               "settled onto that line: h1, removed at b2, halts a reader at b1, where b2 is not held; where b2 is "
+               "held it moves a reader with no acknowledgement (CC 3.2 T6), and for it h1 does not halt",
+     RL[:2], (), (HALT("hx", "h1"),), ANC, {"halt": {"hx": (True, None)}}),
+    ("settle", "and the same rows with b2 held: a reader with no acknowledgement is at b2, and h1 does not halt it",
+     RL, (), (HALT("hx", "h1"),), ANC, {"halt": {"hx": (False, "halt_signer_not_in_force")}}),
     ("settle", "and for a reader settled at b2: halt_signer_not_in_force", RL, (), (HALT("hx", "h1"),),
      RD(anchor="b0", acks=("b2",)), {"halt": {"hx": (False, "halt_signer_not_in_force")}}),
 ]
@@ -959,11 +971,12 @@ CASES += [
      DL + [DB3, CLST], (), (), RD(anchor="b0", acks=("b2", "b3", "sT")), {"concluded": {"sT": T}, "heads": ("b3",)}),
     ("rules", "CL1: a reader that acknowledged b2 only, then sT: b2 settled over a past without t1, so its line holds "
               "nothing of t1 void, and sT decides: t1", DL + [DB3, CLST], (), (), RD(anchor="b0", acks=("b2", "sT")),
-     {"heads": ("t1",), "holders": {"h1", "h2", "h3", "X"}}),
-    ("rules", "CL1b: the same reader before acknowledging sT is at b1", DL + [DB3, CLST], (), (),
-     RD(anchor="b0", acks=("b2",)), {"heads": ("b1",)}),
-    ("rules", "CL2: a new reader acknowledging sT only: t1", DL + [DB3, CLST], (), (), RD(anchor="b0", acks=("sT",)),
-     {"heads": ("t1",)}),
+     {"heads": ("t",), "holders": {"h1", "h2", "h3", "X"}}),
+    ("rules", "CL1b: the same reader before acknowledging sT is at t as well: sT is held and counted, and it names t1, "
+              "so t1 stands and t, counted on it, moves the reader (CC 3.2 T6, no acknowledgement needed)", DL + [DB3, CLST], (), (),
+     RD(anchor="b0", acks=("b2",)), {"heads": ("t",)}),
+    ("rules", "CL2: a new reader acknowledging sT only: t1, and t counted on it", DL + [DB3, CLST], (), (),
+     RD(anchor="b0", acks=("sT",)), {"heads": ("t",)}),
     ("rules", "CL3: one device at b3, the other concurrently acknowledging sT: b3", DL + [DB3, CLST], (), (),
      RD(anchor="b0", acks=("b2", "b3", "sT"), after=((), (0,), ())), {"heads": ("b3",)}),
     ("rules", "CL3b: the same rows, sT's device first: b3", DL + [DB3, CLST], (), (),
@@ -977,8 +990,9 @@ CASES += [
      DL + [DB3, CLS0, CLS0T], (), (), RD(anchor="b0", acks=("b2", "b3", "s0t")), {"void": {"s0"}, "heads": ("b3",)}),
     ("rules", "CL5b: the same for a reader that acknowledged b2 only: b1", DL + [DB3, CLS0, CLS0T], (), (),
      RD(anchor="b0", acks=("b2", "s0t")), {"heads": ("b1",)}),
-    ("rules", "CL6: chained settlers, b0 toward b1 and b1 toward t1, the reader acknowledging s0, b2, both: t1",
-     DL + [DB3, CLS0, CLS0B, CLST], (), (), RD(anchor="b0", acks=("s0", "b2", "s0b", "sT")), {"heads": ("t1",)}),
+    ("rules", "CL6: chained settlers, b0 toward b1 and b1 toward t1, the reader acknowledging s0, b2, both: t1, and t "
+              "counted on it",
+     DL + [DB3, CLS0, CLS0B, CLST], (), (), RD(anchor="b0", acks=("s0", "b2", "s0b", "sT")), {"heads": ("t",)}),
     ("rules", "order case (1): the honest line advanced first (b3), a reader at b3: t1 is behind its line, and b2 and b3 "
               "stand", [B0, DB1, DB2, DB3, DT1], (), (), RD(anchor="b0", acks=("b3",)), {"heads": ("b3",)}),
     ("rules", "order case (2): a reader that acknowledged only b2, holding t1 and b3: t1 contests b2 (rule 6), and b3 "
@@ -1040,7 +1054,9 @@ RECOVERY = [
     ("the grant's count is short: h1 alone of three", STALLED + [RCV()], ROOT_ROWS, (dict(GOK, signers=("h1",)),), ANC,
      False, "grant_count_short", False),
     ("the grant names b0, and this node's bundle in force is b1 (h1..h4): h1 and h2 are two of four, the grant lapses",
-     STALLED + [RCV()], LIN, (GOK,), RD(anchor="b0", acks=("b1",)), False, "grant_voices_not_in_force", False),
+     STALLED + [RCV()], LIN[:2], (GOK,), RD(anchor="b0", acks=("b1",)), False, "grant_voices_not_in_force", False),
+    ("the same with b2 held: b2 (h1 h2 h4) is a counted successor and moves the reader, h1 and h2 are two of three",
+     STALLED + [RCV()], LIN, (GOK,), RD(anchor="b0", acks=("b1",)), True, None, True),
     ("a grant by h1, h2 and h3 is three of four there, and the charter carries the duty: it resolves",
      STALLED + [RCV()], LIN, (dict(GOK, signers=("h1", "h2", "h3")),), RD(anchor="b0", acks=("b1",)), True, None, True),
     ("the same where b1's charter drops the duty", STALLED + [RCV()], [B0, dict(LIN[1], charter=C2)],
@@ -1145,9 +1161,9 @@ CASES += [
                  "the seats common by key (n1)", [B0, ROT, SIBC], (), RHALTS, BOTH,
      {"heads": ("r", "s"), "holders": {"h1", "h2", "h2x", "h3"}, "seats": {"n1"},
       "halt": {"hn": (True, None), "ho": (True, None)}}),
-    ("identity", "a reader that acknowledged r alone is at r: the new key halts, the old key (left at r) does not",
+    ("identity", "a reader that acknowledged r alone is at r and its sibling s, both tips (CC 3.3.4): both keys halt",
      [B0, ROT, SIB], (), RHALTS, RD(anchor="b0", acks=("r",)),
-     {"heads": ("r",), "holders": {"h1", "h2x", "h3"}, "halt": {"hn": (True, None), "ho": (False, "halt_signer_not_in_force")}}),
+     {"heads": ("r", "s"), "holders": {"h1", "h2", "h2x", "h3"}, "halt": {"hn": (True, None), "ho": (True, None)}}),
     ("identity", "the rotation joined: j names r and s (h1 and h3, two of each); at j h2 is left and h2x is the holder's "
                  "one key: the new key halts, the old key does not",
      [B0, ROT, SIB, nxt("j", ("r", "s"), ("h1", "h2x", "h3"), ("h1", "h3"), version=2, seats=("n1", "n2"), recovery=R3X)],
@@ -1218,14 +1234,44 @@ CASES += [
                  "live holders", [B0, dict(ROT, stmts=ALL3), SIB], (RV("h2"),), RG + RHALTS, BOTH,
      {"heads": ("r", "s"), "halt": {"hn": (True, None), "ho": (False, "halt_signer_not_in_force")},
       "grant": {"g": (True, None)}}),
-    ("identity", "and at a reader holding only the sibling, h2 leaves the live holders until the join (stalled, never "
-                 "lost): neither key halts there, and g by h1 and h3 is two of two",
+    ("identity", "and a reader that acknowledged only the sibling is at both tips (a sibling of the acknowledged head is a tip): "
+                 "h2 is a live holder under the old key at s, and the new key halts as well",
      [B0, dict(ROT, stmts=ALL3), SIB], (RV("h2"),), RG + RHALTS, RD(anchor="b0", acks=("s",)),
-     {"heads": ("s",), "holders": set(H3), "halt": {"hn": (False, "halt_signer_not_in_force"),
-                                                     "ho": (False, "halt_signer_not_in_force")},
-      "grant": {"g": (True, None)}}),
+     {"heads": ("r", "s"), "holders": {"h1", "h2", "h2x", "h3"},
+      "halt": {"hn": (True, None), "ho": (False, "halt_signer_not_in_force")}, "grant": {"g": (True, None)}}),
 ]
 
+
+# ---- a counted successor is in force without an acknowledgement of its own (CC 3.2 T6, "What moves the head": "A
+# later bundle moves it, and nothing else does"; CC 2.7.9: "A reader's own acknowledged head closes older heads for
+# that reader only"; CC 3.3.4: "A sibling of the acknowledged head is behind no line, and the two wait as tips").
+# Today's mesh shape: v1 (holders h1 h2 h3, seat S1), v2 on v1 (same holders and charter, seats S1 S2 S3, by h1 h2).
+V1 = B("v1", F, 0, H3, seats=("S1",))
+V2 = nxt("v2", "v1", H3, ("h1", "h2"), version=1, seats=("S1", "S2", "S3"))
+V2ONE = nxt("v2", "v1", H3, ("h1",), version=1, seats=("S1", "S2", "S3"))
+XB = nxt("x", "b0", H3 + ("h6",), ("h2", "h3"))             # a fork off b0, behind a reader that acknowledged b2
+CASES += [
+    ("moves", "the mesh shape: a reader anchored at v1 with v2 counted and held is at v2, and its seats",
+     [V1, V2], (), (), RD(anchor="v1"), {"heads": ("v2",), "holders": set(H3), "seats": {"S1", "S2", "S3"}}),
+    ("moves", "a reader that acknowledged v1 is at v2 all the same", [V1, V2], (), (), RD(anchor="v1", acks=("v1",)),
+     {"heads": ("v2",), "seats": {"S1", "S2", "S3"}}),
+    ("moves", "v2 with one statement of three is not counted: the reader stays at v1", [V1, V2ONE], (), (),
+     RD(anchor="v1"), {"concluded": {"v2": Fa}, "heads": ("v1",), "seats": {"S1"}}),
+    ("moves", "v2 held without v1 is not placed: the reader is not anchored", [V2], (), (), RD(anchor="v1"),
+     {"heads": None}),
+    ("moves", "two counted successors of one bundle, no acknowledgement: both are tips", FORK, (), (), RD(anchor="b0"),
+     {"heads": ("s1", "s2"), "holders": {"h1", "h2", "h3", "h4", "h5"}}),
+    ("moves", "a sibling of the acknowledged head is a tip, not nothing: s2 beside s1", FORK, (), (),
+     RD(anchor="b0", acks=("s1",)), {"heads": ("s1", "s2")}),
+    ("moves", "and a sibling held by a reader with no acknowledgement: tips", FORK, (), (), RD(anchor="b0"),
+     {"heads": ("s1", "s2")}),
+    ("moves", "a fork off b0 is behind a reader that acknowledged b2 (b1 is its line's predecessor): nothing moves",
+     LIN + [XB], (), (), RD(anchor="b0", acks=("b2",)), {"concluded": {"x": T}, "heads": ("b2",)}),
+    ("moves", "the same fork read by a reader with no acknowledgement: x is counted on b0 beside b1, and b2 on b1: "
+              "tips x and b2", LIN + [XB], (), (), RD(anchor="b0"), {"heads": ("b2", "x")}),
+    ("moves", "a bundle in the acknowledged head's past moves nothing: b1 is behind b2", LIN, (), (),
+     RD(anchor="b0", acks=("b2",)), {"heads": ("b2",)}),
+]
 
 CASES = [(r, n, resign(bs), rv, gs, rd, w) for r, n, bs, rv, gs, rd, w in CASES]
 RECOVERY = [(n, rows, resign(bs), gs, rd, c, why, f4) for n, rows, bs, gs, rd, c, why, f4 in RECOVERY]
@@ -1362,7 +1408,7 @@ def waits_planted(where, plant):
 
 PLANTS = ("rotation_first_only", "rotation_all_or_none", "bound_any", "first_bound_read", "first_majority", "count_over_own", "iat_unread", "revoked_counts", "foreign_revocation", "one_voice_concludes", "one_voice_grants", "settle_adds", "bound_unread", "version_unread",
           "family_unread", "commitments_unread", "recovery_other_seat", "spent_unread", "fold_common", "fold_union",
-          "charter_folds", "anchor_unread", "inforce_global", "root_sf_unread", "root_t_unread",
+          "charter_folds", "anchor_unread", "ack_per_bundle", "root_sf_unread", "root_t_unread",
           "grant_count_unread", "grant_charter_unread", "grant_scope_unread", "recovery_fork_both", "joins_fork_both",
           "grant_head_unread", "join_common_base", "recovery_t_unread",
           "join_void_prev_blocks", "grant_antichain_unread", "regime_reads_commitments", "reader_line_unread",
@@ -1449,8 +1495,12 @@ REBIND_CASES = [
      [("r1", "b0", H123)], {}, ("b1",), ("cited", "cb")),
     ("a later bundle that does not seat the node ends it", NOSEAT, L1, [("r1", "b0", H123)], {}, (),
      ("cited", "cb")),
-    ("a re-bind over a bundle off the reader's line does not count", LIN, L1, [("r1", "b2", ("h1", "h2", "h4"))], {},
-     (), ("cited", "cb")),
+    ("a re-bind over a bundle the reader has not acknowledged: b2 is counted on b1, so it moves the reader and the "
+     "re-bind counts there (CC 3.2 T6)", LIN, L1, [("r1", "b2", ("h1", "h2", "h4"))], {}, (), ("rebind", "r1")),
+    ("a re-bind over a bundle behind the reader's line (a fork off b0, the reader at b2) does not count",
+     LIN + [nxt("x", "b0", H3 + ("h6",), ("h2", "h3"))], L2, [("r1", "x", ("h1", "h2", "h3"))], {}, (), ("cited", "cb")),
+    ("a re-bind over a bundle not held waits for it", LIN[:2], L1, [("r1", "b2", ("h1", "h2", "h4"))], {}, (),
+     ("wait", "b2")),
     ("a chain: the one with every other in its past is the newest", LIN, L1,
      [("r1", "b1", H123), ("r2", "b1", H123)], {("r1", "r2"): True}, (), ("rebind", "r2")),
     ("concurrent re-binds are contested: before them, the cited binding stands (Q19)", LIN, L1,
@@ -1517,8 +1567,11 @@ def rebind_planted(plant):
 
 # a steward purge's count (0.6.10): (name, bundles, reader, head, signers, answer)
 PURGE_CASES = [
-    ("the bundle in force, a strict majority of its holders", LIN, L1, "b1", H123, (True, None)),
-    ("a bare majority short: 2 of 4", LIN, L1, "b1", ("h1", "h2"), (False, "rebind_count_short")),
+    ("the bundle in force, a strict majority of its holders", LIN[:2], L1, "b1", H123, (True, None)),
+    ("a bare majority short: 2 of 4", LIN[:2], L1, "b1", ("h1", "h2"), (False, "rebind_count_short")),
+    ("b2 held: a counted successor, it is the bundle in force for the reader of b1, and b1 is not", LIN, L1, "b1", H123,
+     (False, "purge_head_not_in_force")),
+    ("b2 held: the reader of b1 is at b2, two of three", LIN, L1, "b2", ("h1", "h2"), (True, None)),
     ("an older bundle on the line is not the bundle in force", LIN, L1, "b0", H123, (False, "purge_head_not_in_force")),
     ("the reader at b2: the holders of b2 (h1, h2, h4), two of three", LIN, L2, "b2", ("h1", "h2"), (True, None)),
     ("the reader at b2: b1 is no longer in force", LIN, L2, "b1", H123, (False, "purge_head_not_in_force")),

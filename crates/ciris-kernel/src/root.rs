@@ -19,6 +19,8 @@
 //!   to one live holder concludes no later bundle (CC 4.5.13, "one voice never decides who is in a room, whatever
 //!   the size"; no carve-out for honest revocation). A predecessor listing one holder passes on that voice. The
 //!   first bundle is not subject to the floor.
+//! - **The suites in force.** [`Root::suites_in_force`] reads the charters' `suites` members over the heads as
+//!   [`Root::scope_in_force`] reads the duties (CC 2.6.1.13; see [`crate::suites`]).
 //! - **The heads.** `version` is the predecessor's plus one (a join: the greater plus one) and `family` is its: a
 //!   consistency check, never ranked. A later bundle is a counted change of the holders' roster, and S'' and T at
 //!   the fork point apply to it as to a roster change. Two recoveries of one seat, neither in the other's past, are
@@ -29,7 +31,9 @@
 //!   so beside an open sibling bundle keeping the old key the holder is in force under both keys until a bundle
 //!   names both, and grants are counted by holder ([`Root::holder_at`]).
 //! - **In force**, per reader: its anchor names its first bundle (else `genesis_bundle_not_anchored`); the bundles
-//!   in force are the newest it acknowledged, folded where several; none acknowledged, the anchor.
+//!   in force: its line starts at the newest bundle it acknowledged, else its anchor; a counted bundle that descends
+//!   from the line (or is a sibling of one on it) is a tip with no acknowledgement of its own (CC 3.2 T6, CC 2.7.9,
+//!   CC 3.3.4); several tips are folded.
 //! - **Floor on every root majority** (0.6.13): a grant's and a re-bind's count, and a grant's standing at a reader,
 //!   also need `min(2, seats)` distinct voices (`seats` the fold's holders before `live()`). A halt and a holder's own
 //!   recovery are outside it.
@@ -60,6 +64,7 @@
 
 use crate::conferral::Past;
 use crate::route::Pin;
+use crate::suites::Suites;
 use crate::Wait;
 use alloc::collections::{BTreeMap, BTreeSet};
 use alloc::vec::Vec;
@@ -104,6 +109,15 @@ pub trait RootBundle {
     fn charter(&self) -> &Self::Word;
     /// The duties the charter carries (its scope).
     fn duties(&self) -> &[Self::Word];
+    /// The charter's `suites` member (CC 2.6.1.13 "Suites in force"): the signature, key exchange and digest suites it
+    /// names, or None where the member is absent (the default set is then in force,
+    /// [`Suites::default_set`]). A member with a kind that has no suite is `genesis_bundle_schema`
+    /// ([`Suites::well_formed`]); the store presents a kind missing from the member as empty, and refuses another
+    /// member itself. A recovery that changes it is `recovery_changes_other_seat`. Default: absent (additive: 0.8.0).
+    /// `root.py`'s `suites_of`.
+    fn suites(&self) -> Option<&Suites> {
+        None
+    }
     /// The duties for which the charter carries sub_delegation.
     fn sub_delegation(&self) -> &[Self::Word] {
         &[]
@@ -428,6 +442,10 @@ where
         if rk != hk {
             return Some("recovery_commitments_not_holders"); // a detail of genesis_bundle_malformed
         }
+        // CC 2.6.1.13: a `suites` member with a kind that has no suite is a schema fault, whatever it extends
+        if b.suites().is_some_and(|s| !s.well_formed()) {
+            return Some("genesis_bundle_schema");
+        }
         if ps.is_empty() {
             return None;
         }
@@ -730,6 +748,7 @@ where
         let same = same_set(b.holders(), &want)
             && same_set(b.seats(), p.seats())
             && b.charter() == p.charter()
+            && b.suites() == p.suites()
             && others(b.recovery(), new) == others(p.recovery(), h);
         if !same {
             return Some(Err("recovery_changes_other_seat"));
@@ -1272,8 +1291,10 @@ where
         out.intersection(ids).cloned().collect()
     }
 
-    /// The bundles in force for the reader: the newest it acknowledged, read by its line; none, its anchor.
-    /// None: `genesis_bundle_not_anchored`.
+    /// The bundles in force for the reader: its line starts at the newest it acknowledged (read by its line), else its
+    /// anchor, and a counted bundle that descends from the line, or is a sibling of one on it, is a tip with no
+    /// acknowledgement (CC 3.2 T6, CC 2.7.9, CC 3.3.4). Acknowledgement rows close what is behind them and admit
+    /// nothing ahead. None: `genesis_bundle_not_anchored`.
     pub fn heads(&self, rd: &Reader<B::Id, B::Key>) -> Option<Vec<B::Id>> {
         let f = self.first(rd)?;
         let (accepted, rv) = self.reader_line(rd);
@@ -1297,6 +1318,31 @@ where
                 }
             }
         }
+        // The reader's line starts at the bundles it acknowledged, else its anchor. A held, counted bundle that
+        // descends from the line moves the head with no acknowledgement of its own, and so does a sibling of a bundle
+        // on the line, counted on a predecessor that bundle is counted on (a sibling is behind no line). A bundle
+        // behind the line is void for the reader already and is not held. CC 3.2 T6 "What moves the head", CC 2.7.9,
+        // CC 3.3.4.
+        let mut line: BTreeSet<B::Id> = if acked.is_empty() { BTreeSet::from([f]) } else { acked };
+        loop {
+            let mut grew = false;
+            for i in &held {
+                if line.contains(i) {
+                    continue;
+                }
+                let Some(b) = self.b(i) else { continue };
+                let moves = b.prev().iter().any(|p| line.contains(p))
+                    || line.iter().filter_map(|j| self.b(j)).any(|j| b.prev().iter().any(|p| j.prev().contains(p)));
+                if moves {
+                    line.insert(i.clone());
+                    grew = true;
+                }
+            }
+            if !grew {
+                break;
+            }
+        }
+        let acked = line;
         // a bounded settler is no head of its own: the reader is at the sibling it names
         let acked: BTreeSet<B::Id> = acked
             .into_iter()
@@ -1305,9 +1351,6 @@ where
                 _ => i,
             })
             .collect();
-        if acked.is_empty() {
-            return Some(Vec::from([f]));
-        }
         Some(acked.iter().filter(|i| !acked.iter().any(|j| self.in_past(i, j))).cloned().collect())
     }
 
@@ -1749,6 +1792,28 @@ where
             out = Some(match out {
                 None => d,
                 Some(o) => o.intersection(&d).cloned().collect(),
+            });
+        }
+        out.unwrap_or_default()
+    }
+
+    /// The suites in force for the reader (CC 2.6.1.13, CC 3.2 T6; `root.py`'s `Root.suites_in_force`): one bundle in
+    /// force, its `suites`, or `default` where it has no member; several tips (a criss-cross included), the suites
+    /// EVERY tip names, an absent member read as `default`, as [`Root::scope_in_force`] takes the duties every head
+    /// carries. Never a wait and never one tip chosen: a suite one tip adds is not in force until a join names the
+    /// tips, one a tip retires is out at once, and where the tips share no suite of a kind none of that kind is in
+    /// force until a join. A contested join reads as [`Root::heads`] reads it: the tips held before the joins. No
+    /// bundle in force (`genesis_bundle_not_anchored`): the default set (CC 2.1, CC 2.6.1.13: "Absent means the suites
+    /// this document names"); the root's authority (holders, seats, grants) still fails closed for that reader.
+    /// `default` is [`Suites::default_set`] unless the caller holds another.
+    pub fn suites_in_force(&self, rd: &Reader<B::Id, B::Key>, default: &Suites) -> Suites {
+        let Some(hs) = self.heads(rd) else { return default.clone() };
+        let mut out: Option<Suites> = None;
+        for h in &hs {
+            let s: Suites = self.b(h).and_then(|b| b.suites().cloned()).unwrap_or_else(|| default.clone());
+            out = Some(match out {
+                None => s,
+                Some(o) => o.common(&s),
             });
         }
         out.unwrap_or_default()
