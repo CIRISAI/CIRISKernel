@@ -654,6 +654,9 @@ impl SeatRow for TRow {
     fn agent_registration(&self) -> bool {
         self.identity.iter().any(|i| i == "agent")
     }
+    fn node_registration(&self) -> bool {
+        self.identity.iter().any(|i| i == "node")
+    }
     // `user` among the identity types: {user, accord_holder} qualifies, {accord_holder} alone does not (Q17)
     fn user_registration(&self) -> bool {
         self.identity.iter().any(|i| i == "user")

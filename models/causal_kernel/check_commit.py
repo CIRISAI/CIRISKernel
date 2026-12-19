@@ -414,6 +414,47 @@ M12_SERVED = [
 ]
 
 
+# ---- a device added back with its key (CC 3.3.6.4 "A device added back (normative)", ruled 2026-12-18) -----------------------------
+# "It SHOULD come with a new key, and the old key stays ended. Where it keeps its key, each row it signs after MUST have its new
+# occurrence in its past, by naming under `voice` a head of the roster that seats it again." d3 is evicted (ev3), added back
+# (ret3, with ev3 in its past), evicted again (ev3b, with ret3 in its past); retc is an addition beside ev3; a4 adds a NEW key d4.
+RET3 = MC.add("ret3", "S", "d3", ("p1", "d1"), ("ev3",))
+EV3B = M.ST.unseat("ev3b", "p1", "d3", "self", "S", "group", ("ret3",), head=("ret3",), policy="self_roster_evict", counted="self",
+                   cosigners=("d1", "d2"))
+RETC = MC.add("retc", "S", "d3", ("p1", "d1"), ("a3",))
+A4 = MC.add("a4", "S", "d4", ("p1", "d1"), ("ev3",))
+RB = WNR + [EV3]                                                 # d3 evicted, d3's revocation not held
+VR = lambda i, names, d="d3": M.vouch(i, d, "p1", "f", 0, 10, names)
+KR = lambda i, names, d="d3": CK.row(i, "key_package", d, tuple(names))
+CR = lambda i, names, leaves=("d1", "d2", "d3"): commit(i, ("addp", "a3") + tuple(names), leaves=leaves)
+RET_STANDING = [
+    ("R3.a the vouch names the return (its past holds the re-seating head): the leaf is live, the Commit stands",
+     RB + [RET3, VR("va", ("ret3",)), CR("ca", ("ev3", "ret3", "va"))], "ca", True),
+    ("R3.b the same key signs a vouch without the return in its past: no leaf, the Commit does not stand",
+     RB + [RET3, VR("vb", ("a3",)), CR("cb", ("ev3", "ret3", "vb"))], "cb", False),
+    ("R3.b2 the vouch signed before the eviction stays ended after the return (M10.5)",
+     RB + [RET3, CR("cb2", ("ev3", "ret3", "v3"))], "cb2", False),
+    ("R3.c a NEW key for the returned device needs none of this: its vouch names its own add",
+     RB + [A4, VR("vc", ("a4",), "d4"), CR("cc", ("ev3", "a4", "vc"), ("d1", "d2", "d4"))], "cc", True),
+    ("R3.d evict, return, evict again: a vouch naming only the first return is no leaf",
+     RB + [RET3, EV3B, VR("vd", ("ret3",)), CR("cd", ("ev3", "ret3", "ev3b", "vd"))], "cd", False),
+    ("R3.e a return beside the eviction does not re-seat: a vouch naming it is no leaf",
+     WNR + [EV3, RETC, VR("ve", ("retc",)), CR("ce", ("ev3", "retc", "ve"))], "ce", False),
+]
+STANDING += RET_STANDING
+RET_SERVED = [
+    ("R4.a a KeyPackage naming the return is served", RB + [RET3, KR("ka", ("ret3",))], [], "ka", True),
+    ("R4.b the same key's KeyPackage without the return in its past is not served", RB + [RET3, KR("kb", ("a3",))], [], "kb", False),
+    ("R4.c a KeyPackage of a NEW key for the device is served", RB + [A4, KR("kc", ("a4",), "d4")], [], "kc", True),
+    ("R4.d evict, return, evict again: a KeyPackage naming only the first return is not served",
+     RB + [RET3, EV3B, KR("kd", ("ret3",))], [], "kd", False),
+    ("R4.e a return beside the eviction does not re-seat: its KeyPackage is not served", WNR + [EV3, RETC, KR("ke", ("retc",))],
+     [], "ke", False),
+    ("R4.f an eviction that is the key's only one, no return: not served", RB + [KR("kf", ("a3",))], [], "kf", False),
+]
+M12_SERVED += RET_SERVED
+
+
 # ---- Part 8: the joiner reads from its Welcome's Commit (M13) ---------------------------------------------------------
 # The joiner is the seated p1 (and p2 for M13.9), its device key its own; a start is a Commit the joiner holds a counting
 # Welcome for, whose prev (an earlier epoch) it does not hold.
@@ -747,6 +788,15 @@ M13_WELCOME += [
          W1("w1", "AG", "st")), "w1", False),
 ]
 # (name, rows, me, commit, want): branch_standing_from (a start: the Commit stands for the reader with its prev not held)
+W13R = W13N + [EV3, RET3]
+M13_WELCOME += [
+    ("R5.a CC 3.3.6.4: a Welcome whose KeyPackage, signed by the returned device d3, names the return: it counts",
+     W13R + [KD("kr", "d3", ("ret3",)), DST("kr", names=NV + ("ev3", "ret3")), W1("w1", "p1", "st")], "w1", True),
+    ("R5.b the same KeyPackage without the return in its past: it does not",
+     W13R + [KD("kr", "d3", ("a3",)), DST("kr", names=NV + ("ev3", "ret3")), W1("w1", "p1", "st")], "w1", False),
+    ("R5.c a KeyPackage naming only the first return, the device evicted again in the Commit's past: it does not",
+     W13R + [EV3B, KD("kr", "d3", ("ret3",)), DST("kr", names=NV + ("ev3", "ret3", "ev3b")), W1("w1", "p1", "st")], "w1", False),
+]
 WDEV = w13(KD("kd2", "d2"), DST("kd2"), W1("w1", "p1", "st"), LA)
 M13 += [
     ("M13.ds1 the device d2 that signed the KeyPackage: the Welcome for p1 is its start", WDEV, ["d2"], "l1", True),
@@ -842,7 +892,7 @@ def m11_problems():
     return out
 
 
-M11_PLANTS = ["ended_device_served", "vouch_end_held_whole", "vouch_end_unread", "last_resort_spent", "last_resort_always_served"]
+M11_PLANTS = ["served_by_whole_key", "ended_device_served", "vouch_end_held_whole", "vouch_end_unread", "last_resort_spent", "last_resort_always_served"]
 
 
 def m2_answers():
@@ -928,7 +978,7 @@ def problems():
 
 PLANTS = ["rank_by_arrival", "rank_by_instant", "rank_by_digest", "skip_removal", "key_from_held", "names_need_not_stand",
           "join_reads_prev_only", "spent_by_held", "wait_unread", "wait_blocks_all", "vouch_in_past_only",
-          "withdrawn_vouch_counts", "other_room_vouch", "vouch_link_in_head_past"]
+          "withdrawn_vouch_counts", "other_room_vouch", "vouch_link_in_head_past", "evicted_by_whole_key"]
 
 
 def main():

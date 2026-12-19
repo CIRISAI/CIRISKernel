@@ -156,6 +156,19 @@ left: it falls with the landing. With two devices a removal by one of them is ne
 **D9. Adding back.** A device added again has authority for the acts that have its new place on the list in their past. What it
 signed while it was off the list keeps none. It should come back with a new key, which avoids the question.
 The first key is never added back once it was removed; that device comes back with a new key.
+CC 3.3.6.4 (A device added back, normative): "It SHOULD come with a new key, and the old key stays ended. Where it keeps its key, each
+row it signs after MUST have its new occurrence in its past, by naming under `voice` a head of the roster that seats it again." Read
+for a row a device key signs (a vouch, a KeyPackage):
+- The eviction ends every leaf and every vouch from before the return. Old vouches stay ended (M10.5).
+- A row of the key stands for the person only where EVERY landed eviction of the key that the reader holds is behind a standing
+  return in THAT ROW'S OWN PAST. A return stands for this only where it has the eviction in its own past: a return beside the
+  eviction, or before it, seats nothing again.
+- So after evict, return, evict again, a row that names only the first return is ended. A row beside an eviction, with no return in
+  its past, is ended. A row without the seating head in its past speaks for nobody: it is not served and never becomes a leaf.
+- A KeyPackage is read in its own past, one row at a time, not once over the whole key (`seat.key_evicted_at`, the per-row reading;
+  `seat.key_evictions` stays the whole-key answer that rule 4 of the person map reads). A Commit reads the evictions in its own past
+  and the return in the past of the vouch or KeyPackage it relies on.
+- A new key for the returned device needs none of this.
 A second row that adds a device already on the list changes nothing: the list stays as it is, whatever head the row names.
 **D9b. The list is never empty.** Removals at one head that together would leave no key on the list conclude nothing. The last
 device ends by revoking its own key (D12).

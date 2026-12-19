@@ -308,6 +308,14 @@ pub trait SeatRow: Row {
     fn agent_registration(&self) -> bool {
         false
     }
+    /// A key's registration (an offer of scope `registered` over its own key) that states the key is a node's: its
+    /// identity type includes `node`. The twin of [`SeatRow::agent_registration`]. A key any held registration of which
+    /// says `node` or `agent` is no person, and a founding record whose every signer is such a key concludes nothing
+    /// (`no_person_founder`; CC 3.1.3.2 "A node gives no acceptance"; CC 3.2 "Infrastructure does not vote"). An
+    /// adopter MUST implement it: with the default `false` a node's key reads as a person's. Default `false`.
+    fn node_registration(&self) -> bool {
+        false
+    }
     /// An onward trust edge (a `delegates_to` row) that speaks for a group, or a licence (`licensure`) issued under
     /// one: that group (the edge's `on_behalf`, the licence's authority), so a one-officer affiliation's edge or own
     /// licence is read as its counted act, a proposal until countersigned ([`countersigned`]). Default `None`.
@@ -3537,6 +3545,9 @@ fn founding<R: SeatRow>(o: &R) -> bool {
 enum Sc<'a, W> {
     /// A word of a row.
     Row(&'a W),
+    /// `node`, the seat an infrastructure community's founding record gives a listed node key by its persons'
+    /// signatures (CC 3.1.3.2 "A node at founding").
+    Node,
     /// `moderate`, held by a lone founder.
     Moderate,
 }
@@ -3555,6 +3566,7 @@ impl<W: AsRef<str>> Sc<'_, W> {
     fn s(&self) -> &str {
         match self {
             Sc::Row(w) => w.as_ref(),
+            Sc::Node => NODE,
             Sc::Moderate => "moderate",
         }
     }
@@ -4561,6 +4573,63 @@ impl<'c, 'a, R: SeatRow, S: CutSpec<R>> Seats<'c, 'a, R, S> {
                 }
             })
         };
+        // a node's key is seated in no room but an infrastructure community (CC 3.2 "Infrastructure does not vote", Trust
+        // + serve: a node serves "without being a member of any room"): over any other room a seat of a node-typed key,
+        // by the founding row or a later admission, is no seat. Over an infrastructure community the founding row seats
+        // its listed node keys in scope `node` by the persons' signatures, the node's own signature none (CC 3.1.3.2 "A
+        // node at founding"). Which keys are nodes is read from the key records held ([`key_records`]), once. The reference
+        // is `seat.Seats` (node_barred, founded_node, scopes_of).
+        let node_keys: core::cell::OnceCell<BTreeSet<R::Key>> = core::cell::OnceCell::new();
+        let node_typed = |k: &R::Key| {
+            node_keys
+                .get_or_init(|| {
+                    key_records(spec, cs.iter().map(|&i| g.row(i)))
+                        .into_iter()
+                        .filter(|(_, rs)| rs.iter().any(|&(n, _)| n))
+                        .map(|(k, _)| k)
+                        .collect()
+                })
+                .contains(k)
+        };
+        let node_barred = |o: &R, k: &R::Key, sc: Sc<'a, R::Word>| {
+            let Some(ob) = o.obj() else { return false };
+            // a roster of keys (kind self or voice) is no room: a node's or an agent's own roster seats its key (CC 3.1.3.2;
+            // CC 3.2 Trust + serve: a node serves "without being a member of any room")
+            if is_self_kind(kind_of(law, &by_get, &ob)) {
+                return false;
+            }
+            if !community(&by, &ob) || kind_of(law, &by_get, &ob) == Some(CommunityKind::Infrastructure) {
+                return false;
+            }
+            let s = sc.s();
+            if !(law.roster_seats.iter().any(|x| x == s) || covers(s, "member") || s == "founder") {
+                return false;
+            }
+            if founds_itself(o) {
+                return node_typed(k); // a founder listed in a room that is not infrastructure
+            }
+            node_typed(k) // a later admission of a node key
+        };
+        let infra_founding = |o: &R| {
+            founds_itself(o)
+                && o.obj().is_some_and(|ob| kind_of(law, &by_get, &ob) == Some(CommunityKind::Infrastructure))
+        };
+        let founded_node = |o: &R, k: &R::Key| {
+            infra_founding(o)
+                && o.to().contains(k)
+                && !signed_by(o, k) // a node never signs the founding
+                && node_typed(k)
+        };
+        let scopes_of = |o: &'a R, k: &R::Key, signed: bool| -> Vec<Sc<'a, R::Word>> {
+            if founded_node(o, k) {
+                return alloc::vec![Sc::Node];
+            }
+            let scopes = seat_scopes(o, k, signed);
+            if infra_founding(o) && node_typed(k) && !scopes.is_empty() {
+                return alloc::vec![Sc::Node]; // a node that signed it is still a node's seat, never a founder's
+            }
+            scopes
+        };
         // keys and scopes are borrowed from the rows through the walk, and copied once into each live seat
         let mut base: Vec<BaseSeat<'a, R>> = Vec::new();
         // a concluded dissolution of a group ends every seat over it (it reads as the withdrawal of the group's record)
@@ -4606,15 +4675,16 @@ impl<'c, 'a, R: SeatRow, S: CutSpec<R>> Seats<'c, 'a, R, S> {
                 if many { o.cosigners().iter().chain(core::iter::once(o.signer())).collect() } else { BTreeSet::new() };
             for k in o.to() {
                 let signed = if many { sig.contains(k) } else { signed_by(o, k) };
-                if !accepted(oi, o, k, signed) {
+                if !(accepted(oi, o, k, signed) || founded_node(o, k)) {
                     continue;
                 }
-                for sc in seat_scopes(o, k, signed) {
+                for sc in scopes_of(o, k, signed) {
                     if !off_ended(o, k, sc)
                         && !unseated(oi, k, sc)
                         && !resigned(oi, k, sc)
                         && !merged_out(oi, k, sc)
                         && !o.obj().is_some_and(|ob| first_back(oi, &ob, k))
+                        && !node_barred(o, k, sc)
                     {
                         base.push((oi, k, sc));
                     }
@@ -4796,6 +4866,7 @@ impl<'c, 'a, R: SeatRow, S: CutSpec<R>> Seats<'c, 'a, R, S> {
                 let o = by[oid];
                 let scope = match sc {
                     Sc::Row(w) => w.clone(),
+                    Sc::Node => R::word(NODE),
                     Sc::Moderate => R::word("moderate"),
                 };
                 Some(Live { offer: oid.clone(), k: k.clone(), scope, obj: o.obj()?, depth, root, roots })
@@ -6862,19 +6933,88 @@ fn registered_agents<'r, R: SeatRow + 'r>(law: &SeatLaw, rows: impl IntoIterator
     out
 }
 
-/// `r` is a community's founding record that no person signs: every signer an agent's key by the one recognition
-/// ([`registered_agents`] over `p`, `r`'s past: an agent registration, or an agent's voice). It concludes nothing (the
-/// Constitution's answer of 2026-11-30, from CC 4.5.4: `moderate` is a duty every record declares, an agent holds a
-/// duty only with its owner's signature on the record, and a record leaving a declared duty unheld is refused). Ruled
-/// sufficient: the owner requirement is on the duty, not the founding, so a record an agent signs beside any person
-/// concludes, the agent holding no duty without its owner. The reference is `seat.agents_only_founding`.
-fn agents_only_founding<R: SeatRow>(law: &SeatLaw, r: &R, p: &Past<'_, '_, R>) -> bool {
+/// A key record a row is: an offer of scope `registered` over a key, with what its identity type says of the key, as
+/// (key, includes `node`, includes `agent`). `None` for any other row.
+fn key_record<R: SeatRow>(q: &R) -> Option<(R::Key, bool, bool)> {
+    if q.seat_kind() == SeatKind::Offer && q.scope().is_some_and(|s| s.as_ref() == "registered") {
+        if let Some(Obj::Key(k)) = q.obj() {
+            return Some((k, q.node_registration(), q.agent_registration()));
+        }
+    }
+    None
+}
+
+/// The held key records over a key, one `(node, agent)` pair for each.
+type Records<R> = BTreeMap<<R as Row>::Key, Vec<(bool, bool)>>;
+
+/// The key records `rows` hold beside those the reader holds ([`CutSpec::held_records`]), by key. A key's identity type is
+/// a fact of the key, read from every key record held, whatever order the rows came in, never from a founding's own past
+/// alone (CC 3.1.3.2 "A node gives no acceptance"; CC 3.2 "Infrastructure does not vote"). The reference is
+/// `seat.key_records`. MUTATION type_from_past: the rows alone.
+fn key_records<'r, R: SeatRow + 'r, S: CutSpec<R>>(spec: &S, rows: impl IntoIterator<Item = &'r R>) -> Records<R> {
+    let mut out: Records<R> = BTreeMap::new();
+    let mut read = |q: &R| {
+        if let Some((k, node, agent)) = key_record(q) {
+            out.entry(k).or_default().push((node, agent));
+        }
+    };
+    for q in rows {
+        read(q);
+    }
+    for &q in spec.held_records() {
+        // the records the reader holds beside the rows
+        read(q);
+    }
+    out
+}
+
+/// Key `k` is no person: any held key record of it has an identity type that includes `node` or `agent` (`recs`, from
+/// [`key_records`]), or it is an agent voice's room key (`agents`, from [`registered_agents`]). A key with no such record
+/// held is a person (CC 3.2 "Who owns a key": "A device cannot accept anything for itself"). The reference is
+/// `seat.not_a_person`. MUTATIONS node_signer_person: `node` unread; type_any_record_unread: a key is no person only
+/// where every held record says so.
+fn not_a_person<R: SeatRow>(agents: &BTreeSet<R::Key>, recs: &Records<R>, k: &R::Key) -> bool {
+    if agents.contains(k) {
+        return true;
+    }
+    recs.get(k).is_some_and(|rs| rs.iter().any(|&(n, a)| n || a)) // any held record of the key says node or agent
+}
+
+/// `r` is a founding record no person's signature stands behind: every signer a node's or an agent's key
+/// ([`not_a_person`]), in any room kind (CC 3.1.3.2 "A node gives no acceptance" and "A node at founding"; CC 3.2
+/// "Infrastructure does not vote"). It is admitted, concludes nothing and seats nobody. For an agent this is the
+/// Constitution's answer of 2026-11-30 from CC 4.5.4 (`moderate` is a duty every record declares, an agent holds a duty only
+/// with its owner's signature, and a record with no person has none); beside any person signing, a node or an agent listed
+/// is no founder and an agent holds a duty only with its owner. A key's own roster of keys (a self roster, a voice) is no
+/// room: the rule is a room's. The reference is `seat.no_person_founder`, one reason, `no_person_founder`, which replaces
+/// `agents_only_founding`. MUTATIONS agent_founds_alone: the record concludes; person_rule_any_roster: a key's own
+/// roster read as a room.
+fn no_person_founder<R: SeatRow, S: CutSpec<R>>(law: &SeatLaw, spec: &S, r: &R, p: &Past<'_, '_, R>) -> bool {
     let get = |i: &R::Id| if i == r.id() { Some(r) } else { None };
-    if kind_of(law, &get, &Obj::Row(r.id().clone())) != Some(CommunityKind::Community) {
+    let kind = kind_of(law, &get, &Obj::Row(r.id().clone()));
+    if kind.is_none() || is_self_kind(kind) {
+        return false; // a roster of keys, not a room
+    }
+    let rows: Vec<&R> = p.rows().collect();
+    let agents = registered_agents(law, rows.iter().copied());
+    let recs = key_records(spec, rows.iter().copied());
+    signers(r).iter().all(|k| not_a_person::<R>(&agents, &recs, k))
+}
+
+/// `r` is the founding record of an `infrastructure` community that lists a PERSON who did not sign it (CC 3.1.3.2 "A node
+/// at founding": the founding rule, every listed member signed, counts only the persons the record lists; a node listed
+/// never signs it, and its standing is serve, store and replicate, never a vote). Such a record concludes nothing. The
+/// reference is `seat.infra_person_unsigned`. MUTATION infra_person_unsigned_ok: the founding stands whoever signed.
+fn infra_person_unsigned<R: SeatRow, S: CutSpec<R>>(law: &SeatLaw, spec: &S, r: &R, p: &Past<'_, '_, R>) -> bool {
+    let get = |i: &R::Id| if i == r.id() { Some(r) } else { None };
+    if kind_of(law, &get, &Obj::Row(r.id().clone())) != Some(CommunityKind::Infrastructure) {
         return false;
     }
-    let agents = registered_agents(law, p.rows());
-    signers(r).iter().all(|k| agents.contains(k))
+    let rows: Vec<&R> = p.rows().collect();
+    let agents = registered_agents(law, rows.iter().copied());
+    let recs = key_records(spec, rows.iter().copied());
+    // a person listed who did not sign
+    r.to().iter().any(|k| !not_a_person::<R>(&agents, &recs, k) && !signed_by(r, k))
 }
 
 /// `g` is the founding row of an AI agent's voice: a founding row whose kind is [`CommunityKind::Voice`] and that
@@ -7535,6 +7675,43 @@ fn lists_hold_two<R: SeatRow, S: CutSpec<R>>(
 /// [`crate::mls::members_for_commit`] reads it over the Commit's own past: an evicted device is no leaf.
 pub fn key_evicted<R: SeatRow, S: CutSpec<R>>(c: &Concluded<'_, R>, law: &SeatLaw, spec: &S, k: &R::Key) -> bool {
     !key_evictions(c, law, spec, k).is_empty()
+}
+
+/// Whether the key `k` is ended for the row `at` it signed (CC 3.3.6.4 "A device added back": "Where it keeps its key, each
+/// row it signs after MUST have its new occurrence in its past, by naming under `voice` a head of the roster that seats it
+/// again"): some concluded, landed eviction of `k` that `c` holds is not behind a standing return in `at`'s own past
+/// (`reseated_before`: a seating that stands, in `at`'s past, with that eviction in its own past). A return beside the
+/// eviction, or before a later eviction, re-seats nothing for that eviction. A row of `k` whose past names no return after
+/// every eviction speaks for nobody; the eviction still ends every leaf, vouch and KeyPackage of `k` from before the return
+/// (M10.5). `at` is the row's id (a vouch, a KeyPackage). [`key_evicted`] stays the answer for the whole key. The twin of
+/// `seat.key_evicted_at`.
+pub fn key_evicted_at<R: SeatRow, S: CutSpec<R>>(
+    c: &Concluded<'_, R>,
+    law: &SeatLaw,
+    spec: &S,
+    at: &R::Id,
+    k: &R::Key,
+) -> bool {
+    key_evicted_for(c, c, law, spec, at, k)
+}
+
+/// [`key_evicted_at`] with the evictions read in `evs` (a Commit's past) and the row and its returns read in `rows` (everything
+/// held): a Commit's reader holds the evictions of its own past, and the return in the row's own past. The evictions of `evs`
+/// are matched to `rows` by id. The twin of `mls._evicted_for`.
+pub(crate) fn key_evicted_for<R: SeatRow, S: CutSpec<R>>(
+    evs: &Concluded<'_, R>,
+    rows: &Concluded<'_, R>,
+    law: &SeatLaw,
+    spec: &S,
+    at: &R::Id,
+    k: &R::Key,
+) -> bool {
+    let held = key_evictions_of(evs, law, spec, k);
+    let Some(ai) = rows.g.idx(at) else { return !held.is_empty() };
+    held.iter().any(|e| match rows.g.idx(evs.g.row(e.0).id()) {
+        Some(ej) => !reseated_before(rows, law, spec, &(ej, e.1.clone(), e.2.clone()), ai, k),
+        None => true,
+    })
 }
 
 /// Whether a concluded, landed eviction of `k` from a self roster does not reach row `at`.
@@ -12843,8 +13020,11 @@ fn seat_rule_with<R: SeatRow, S: CutSpec<R>>(
                         {
                             return false;
                         }
-                        if is_offer && agents_only_founding(law, r, p) {
-                            return false; // no person signs: its `moderate` is unheld
+                        if is_offer && no_person_founder(law, spec, r, p) {
+                            return false; // no person signs (any room kind): its `moderate` is unheld
+                        }
+                        if is_offer && infra_person_unsigned(law, spec, r, p) {
+                            return false; // an infrastructure founding: every listed person signs
                         }
                         // a `user` record of a key that a live occurrence of another identity binds MUST be authored by that identity; one
                         // the key authors as itself is the genesis record of nothing (CC 3.3.6.4): a key that speaks for another

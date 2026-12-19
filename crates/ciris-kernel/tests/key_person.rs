@@ -6,7 +6,7 @@ use ciris_kernel::cut::{Cut, CutSpec};
 use ciris_kernel::key_end::KeyView;
 use ciris_kernel::layers::{conclude, kept};
 use ciris_kernel::seat::{
-    author_person_at, author_revoker_at, nodes_of, person_at, person_keys, quorum_standing, seat_rule,
+    author_person_at, author_revoker_at, key_evicted_at, nodes_of, person_at, person_keys, quorum_standing, seat_rule,
     self_roster_ends, stands, statement_voice_at, Obj, Quorum, Seats, StatementVoice,
 };
 use ciris_kernel::window::{self, Outcome};
@@ -517,6 +517,11 @@ fn a_landed_lone_eviction_is_an_end_everywhere() {
                     format!("{:?}", want.strs()),
                 ),
                 "stands" => (format!("{}", stands(&c, &law, &spec, at.unwrap())), format!("{}", want.b())),
+                // CC 3.3.6.4: the key is ended for the row asked at (seat::key_evicted_at)
+                "evicted_at" => (
+                    format!("{}", key_evicted_at(&c, &law, &spec, rid.as_ref().expect("the row asked at"), &key)),
+                    format!("{}", want.b()),
+                ),
                 "tips" => {
                     let q = Seats::new(&c, &law, &spec, None);
                     let mut ids: Vec<String> =
