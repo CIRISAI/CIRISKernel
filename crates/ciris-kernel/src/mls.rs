@@ -389,13 +389,34 @@ where
     R: LeafVouchRow + Dated<Instant = <R as KeyEndRow>::T>,
     S: CutSpec<R>,
 {
+    Ok(vouches_for_commit(c, law, spec, who, room, commit)?.into_keys().collect())
+}
+
+/// [`members_for_commit`] with the vouches: each device a Commit's tree may hold, mapped to the ids of the vouches it stands
+/// under, read as [`members_for_commit`] reads them (the vouches held in `c`, each live for the room at the Commit's own
+/// `asserted_at` and not ended in the Commit's causal past; a returned device's key read per vouch, so a vouch from before
+/// its return is not among them). Its keys are [`members_for_commit`]. A reader that answers per vouch (which vouch a leaf
+/// stands under, which presented vouch is at its end) reads it here. `Err(Wait(x))` as [`members_at`]. The reference is
+/// `mls.vouches_for_commit`.
+pub fn vouches_for_commit<R, S>(
+    c: &Concluded<'_, R>,
+    law: &SeatLaw,
+    spec: &S,
+    who: &Parties<'_, R::Key, R::Id>,
+    room: &Obj<R::Id, R::Key>,
+    commit: &R::Id,
+) -> Result<BTreeMap<R::Key, BTreeSet<R::Id>>, Wait<R::Id>>
+where
+    R: LeafVouchRow + Dated<Instant = <R as KeyEndRow>::T>,
+    S: CutSpec<R>,
+{
     let roster = seat::members_at_row(c, law, spec, commit, room)?;
     let i = c.g.idx(commit).ok_or_else(|| Wait(commit.clone()))?;
     let past: Vec<&R> =
         c.g.ancestors(i).iter().filter(|q| c.cs().binary_search(q).is_ok()).map(|q| c.g.row(q)).collect();
     let sub = Concluded::with(Graph::new(past.iter().copied()), None);
     let t = c.g.row(i).asserted_at();
-    Ok(live_in(&sub, c, law, spec, who, &roster, room, t, true).into_keys().collect())
+    Ok(live_in(&sub, c, law, spec, who, &roster, room, t, true))
 }
 
 /// The leaves added and removed between two heads of `room`: [`members_at`] at `to` less [`members_at`] at `from`, and

@@ -105,6 +105,8 @@ Sources (all under models/):
               trust_rows::read_licence and trust_rows::refusal.
     root      trust_root/check_root.py: the trust root's lineage (the count, S'' and T, the fold, the bundles in
               force per reader, grants) and stalled recoveries judged against it. tests/root.rs replays both.
+    root_suites trust_root/check_root_suites.py: the suites in force per reader, the two bundle refusals and the
+              door (CC 2.6.1.13). tests/root_suites.rs replays it.
 """
 import base64
 import hashlib
@@ -1726,6 +1728,8 @@ def main():
     import check_root as CR
     dump("root.json", CR.fixture(with_refs), out)
     dump("root_reader.json", CR.reader_vectors(), out)
+    import check_root_suites as CRS
+    dump("root_suites.json", CRS.fixture(), out)
     import check_roster_merge as RM
     dump("roster_merge.json", RM.fixture(with_refs), out)
     # the kind of a concluded roster change (0.5.2): check_roster_change.py's cases and every set of its community rows
