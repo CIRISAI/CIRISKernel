@@ -563,3 +563,148 @@ fn a_landed_lone_eviction_is_an_end_everywhere() {
     report("a landed lone eviction is an end everywhere (check_key_person.py)", cases, bad);
     assert_eq!(bad, 0);
 }
+
+// ---- one head per key (CC 2.4.1.1, CC 3.3.6.4, CC 3.1.3.2; the ruling of 2026-12-18): readings no fixture case asks directly ----
+
+const HEAD_A: &str = "1111111111111111111111111111111111111111111111111111111111111111";
+const HEAD_B: &str = "2222222222222222222222222222222222222222222222222222222222222222";
+
+fn head_rows(extra: &[&str]) -> Vec<TRow> {
+    let refs: BTreeMap<String, String> = [(format!("-16|{HEAD_A}"), "S"), (format!("-16|{HEAD_B}"), "S2")]
+        .into_iter()
+        .map(|(a, b)| (a.to_string(), b.to_string()))
+        .collect();
+    let founding = |id: &str, h: &str| {
+        format!(
+            r#"{{"id":"{id}","kind":"offer","signer":"k1","to":["k1"],"scope":"self","conf":"self","obj":[-16,"{h}"],"names":[],"on":[["seat","k1","self","{id}"]]}}"#
+        )
+    };
+    let change = |id: &str, kind: &str, to: &str, by: &str, head: &str, policy: &str| {
+        let cuts = if kind == "unseat" {
+            format!(r#","cuts":[["seat","{to}","self","S2"]],"says":"out""#)
+        } else {
+            String::new()
+        };
+        format!(
+            r#"{{"id":"{id}","kind":"{kind}","signer":"k1","to":["{to}"],"cosigners":[{by}],"scope":"self","conf":"group","policy":"{policy}","counted":"self","head":["{head}"],"names":["{head}"],"obj":[-16,"{HEAD_B}"],"on":[["seat","{to}","self","S2"]]{cuts}}}"#
+        )
+    };
+    let mut all = vec![founding("S", HEAD_A), founding("S2", HEAD_B)];
+    all.push(change("b3", "offer", "k3", r#""k3""#, "S2", "self_roster_add"));
+    all.push(change("a2", "offer", "k2", r#""k3","k2""#, "b3", "self_roster_add"));
+    all.extend(extra.iter().map(|s| s.to_string()));
+    all.iter().map(|t| TRow::new(&parse(t), &refs)).collect()
+}
+
+/// An eviction that names the second record of a key's founding is over the key's one roster: it takes the key out of a seat
+/// granted under that record. The same rows with the eviction naming the first record answer alike (the deciding test).
+#[test]
+fn an_eviction_naming_the_second_record_is_over_the_one_head() {
+    let fx = fixture("key_person.json");
+    let law = law_of(fx.at("law"));
+    let ev = r#"{"id":"e2","kind":"unseat","signer":"k1","to":["k3"],"cosigners":["k2"],"scope":"self","conf":"group","policy":"self_roster_evict","counted":"self","head":["a2"],"names":["a2"],"obj":[-16,"2222222222222222222222222222222222222222222222222222222222222222"],"cuts":[["seat","k3","self","S2"]],"says":"out","on":[["seat","k3","self","S2"]]}"#;
+    let at = r#"{"id":"at","kind":"note","signer":"x","names":["e2","S"]}"#;
+    let rows = head_rows(&[ev, at]);
+    let c = conclude(kept(&rows, |_| true), |p| seat_rule(p, &law, &DictCut, &|_| true), None);
+    let i = c.g.idx(&"at".to_string()).expect("the row asked at");
+    assert_eq!(person_at(&c, i, &law, &DictCut, &"k3".to_string()), None);
+    assert_eq!(person_at(&c, i, &law, &DictCut, &"k2".to_string()), Some(Obj::Key("k1".to_string())));
+}
+
+/// Asking for the second record's holders is asking for the head's; the second record has no tips of its own.
+#[test]
+fn the_second_record_is_asked_as_the_head() {
+    let fx = fixture("key_person.json");
+    let law = law_of(fx.at("law"));
+    let at = r#"{"id":"at","kind":"note","signer":"x","names":["a2"]}"#;
+    let rows = head_rows(&[at]);
+    let c = conclude(kept(&rows, |_| true), |p| seat_rule(p, &law, &DictCut, &|_| true), None);
+    let q = Seats::new(&c, &law, &DictCut, None);
+    let (s, s2) = (Obj::Row("S".to_string()), Obj::Row("S2".to_string()));
+    let want: BTreeSet<String> = ["k1", "k2", "k3"].into_iter().map(String::from).collect();
+    assert_eq!(q.holders("self", &s, None), want);
+    assert_eq!(q.holders("self", &s2, None), want);
+    assert!(q.tips(&s2).is_empty());
+    assert!(!q.tips(&s).is_empty());
+}
+
+/// A voice's records of two rooms are two heads: a device of one room has no standing in the other (CC 3.1.3.2), with both
+/// records in the row's past.
+#[test]
+fn a_voice_keeps_its_rooms_apart_with_both_records_held() {
+    let fx = fixture("key_person.json");
+    let law = law_of(fx.at("law"));
+    let case = fx
+        .at("cases")
+        .arr()
+        .iter()
+        .find(|c| c.at("name").s().starts_with("one key, two rooms: both records named"))
+        .expect("the case");
+    let refs: BTreeMap<String, String> =
+        case.at("refs").obj().iter().map(|(k, v)| (k.clone(), v.s().to_string())).collect();
+    let rows = rows_with_refs(case.at("rows").arr(), &refs);
+    let c = conclude(kept(&rows, |_| true), |p| seat_rule(p, &law, &DictCut, &|_| true), None);
+    let q = Seats::new(&c, &law, &DictCut, None);
+    let set = |ks: &[&str]| -> BTreeSet<String> { ks.iter().map(|k| k.to_string()).collect() };
+    assert_eq!(q.holders("key", &Obj::Row("vG".to_string()), None), set(&["rk:a0", "rk:a1"]));
+    assert_eq!(q.holders("key", &Obj::Row("vH".to_string()), None), set(&["rk:a0", "rk:b1"]));
+}
+
+struct HeldCut<'h> {
+    held: &'h [&'h TRow],
+}
+
+impl CutSpec<TRow> for HeldCut<'_> {
+    type Slot = J;
+    type Say = J;
+    fn key_slot(&self, k: &String) -> J {
+        DictCut.key_slot(k)
+    }
+    fn on_slots(&self, r: &TRow) -> BTreeSet<J> {
+        DictCut.on_slots(r)
+    }
+    fn cuts_of(&self, r: &TRow) -> BTreeSet<J> {
+        DictCut.cuts_of(r)
+    }
+    fn says(&self, r: &TRow) -> J {
+        DictCut.says(r)
+    }
+    fn need(&self, r: &TRow) -> usize {
+        DictCut.need(r)
+    }
+    fn rejects(&self, r: &TRow) -> Vec<String> {
+        DictCut.rejects(r)
+    }
+    fn is_voice_for(&self, cosign: &TRow, cut: &TRow) -> bool {
+        DictCut.is_voice_for(cosign, cut)
+    }
+    fn held_records(&self) -> &[&TRow] {
+        self.held
+    }
+}
+
+/// A key's type is what any held record of it says (CC 3.1.3.2; check_key_person.py TYPE_CASES): an add under the untyped record of
+/// a voice concludes nothing where another record of the voice, typed agent, is held beside it, and concludes where none is.
+#[test]
+fn a_voice_is_an_agents_where_any_held_record_says_so() {
+    let fx = fixture("key_person.json");
+    let law = law_of(fx.at("law"));
+    let case = fx
+        .at("cases")
+        .arr()
+        .iter()
+        .find(|c| c.at("name").s().starts_with("same-room records disagreeing on agent typing, the second typed"))
+        .expect("the case");
+    let refs: BTreeMap<String, String> =
+        case.at("refs").obj().iter().map(|(k, v)| (k.clone(), v.s().to_string())).collect();
+    let rows = rows_with_refs(case.at("rows").arr(), &refs);
+    let own: Vec<&TRow> = rows.iter().filter(|r| r.id == "vA" || r.id == "vA+1").collect();
+    let typed: Vec<&TRow> = rows.iter().filter(|r| r.id == "vB").collect();
+    let concluded = |held: &[&TRow]| {
+        let spec = HeldCut { held };
+        let c = conclude(own.iter().copied(), |p| seat_rule(p, &law, &spec, &|_| true), None);
+        c.concluded_id(&"vA+1".to_string())
+    };
+    assert!(concluded(&[]));
+    assert!(!concluded(&typed));
+}

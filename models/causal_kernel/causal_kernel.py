@@ -61,13 +61,19 @@ def ancestors(by, rid):
     return K.ancestors({i: {"names": parents(r)} for i, r in by.items()}, rid)
 
 
+HEAD_PAST = [None]
+
+
 class State:
     """A kept set with its ancestry, and (once concluded) the per-row conclusions."""
 
     def __init__(self, kept_rows, C=None):
         self.rows = list(kept_rows)
         self.by = {r["id"]: r for r in self.rows}
-        self.anc = {i: ancestors(self.by, i) for i in self.by}
+        # a roster reader's hook: a genesis head has no past (seat.head_past), so a founding record of a key with several
+        # has none of the rows it names in its own past
+        nb = HEAD_PAST[0](self.rows) if HEAD_PAST[0] is not None else None
+        self.anc = {i: ancestors(nb or self.by, i) for i in self.by}
         self.C = C or {}
         self.Cs = [r for r in self.rows if self.C.get(r["id"])]
 
