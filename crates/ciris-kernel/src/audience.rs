@@ -678,6 +678,23 @@ pub fn place<R: AudienceRow>(
     place_in(FAMILIES, r, roster, person, joins)
 }
 
+/// The leaves of a family the text alone places outside a group, as (family pattern, the `{stage}` values placed at
+/// the commons): the table's cell has no per-leaf arm. CC 3.1.2.1: "Of the `membership` family, only a grant's
+/// acceptance and its decline are placed outside a group." `audience.py`'s `OUTSIDE_GROUP`.
+const OUTSIDE_GROUP: &[(&str, &[&str])] = &[("membership:{stage}", &["acceptance", "decline"])];
+
+/// Whether a row of family pattern `fam`, named `name`, placed at `placement`, is refused by the text's leaf rule
+/// ([`OUTSIDE_GROUP`]): at the commons, a stage the text does not place outside a group. `audience.py`'s
+/// `leaf_refused`.
+fn leaf_refused(fam: &str, name: &str, placement: Placement) -> bool {
+    if placement != Placement::Commons {
+        return false;
+    }
+    let Some(&(_, leaves)) = OUTSIDE_GROUP.iter().find(|(p, _)| *p == fam) else { return false };
+    let Some(at) = fam.split(':').position(|s| s == "{stage}") else { return false };
+    name.split(':').nth(at).is_none_or(|s| !leaves.contains(&s))
+}
+
 /// [`place`] over another table of family patterns: the pinned [`FAMILIES`] in use, a synthetic table in a test
 /// (the pinned table has no undecided family since d5d42bf, so the Undecided path is tested this way).
 pub fn place_in<R: AudienceRow>(
@@ -734,7 +751,7 @@ pub fn place_in<R: AudienceRow>(
     if as_self {
         placement = Placement::Addressed;
     }
-    if !allowed.contains(&placement) {
+    if !allowed.contains(&placement) || leaf_refused(fam, r.family(), placement) {
         return Placed::Refused(Refusal::PlacementNotAllowed);
     }
     let mut keys: BTreeSet<R::Key> = r.named().iter().cloned().collect();

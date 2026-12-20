@@ -1,5 +1,13 @@
 # Changelog — ciris-kernel
 
+## [0.8.3]
+
+The pin moves to CIRISConstitution `rc24` at `214a9d7` (`manifests/family_model.json` sha256 `8c648126…`); no change to the API. A grant's acceptance and its decline are placed at the commons (CC 3.1.2.1; CIRISPersist#1357).
+
+- The family model's cell for `membership:{stage}` now allows the commons beside a family and a room. The text bounds it, and the table cannot say it per stage, so the crate reads the bound: "Of the `membership` family, only a grant's acceptance and its decline are placed outside a group" (CC 3.1.2.1). A `membership:acceptance` or `membership:decline` row at `federation` is placed at the commons, for everyone; a proposal, widening, removal, resignation or keeps row at `federation` is `placement_not_allowed`. Inside a family or a room every stage is placed as before.
+- The door and placement stay apart (as the Constitution confirms): a placement answer is no door refusal.
+- Model first (`models/causal_kernel/audience.py` `OUTSIDE_GROUP`, `leaf_refused`; cases in `check_audience.py` both ways, and an acceptance in a room), then the crate (`audience.rs`).
+
 ## [0.8.2]
 
 Rule readings, no change to the API. The pin is unchanged (CIRISConstitution `rc24` at `7e0edf0`). A root's charter covers the sub-scopes of the duties it lists (CC 3.2 T6, CC 3.1.2.1, CC 4.5.5; CIRISPersist#1356).

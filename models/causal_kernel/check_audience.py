@@ -186,6 +186,18 @@ CASES = [
      "seats no key into a room's audience, so z is held to named_within (review r83, case o)",
      [row("o", "identity:occurrence", "community", room="r1", named=["z"], kind="offer", obj="r1", to=["z"])],
      {"o": REF("named_outside_audience")}),
+    ("membership_acceptance_commons", "a grant's acceptance and its decline are placed outside a group: at the "
+     "federation, in no room, for everyone (CC 3.1.2.1)",
+     [row("ac", "membership:acceptance", "federation"), row("dc", "membership:decline", "federation")],
+     {"ac": P("commons", AU.EVERYONE), "dc": P("commons", AU.EVERYONE)}),
+    ("membership_other_stage_not_commons", "every other membership stage at the federation is refused: only a "
+     "grant's acceptance and its decline are placed outside a group (CC 3.1.2.1)",
+     [row("p", "membership:proposal", "federation"), row("w", "membership:widening", "federation"),
+      row("r", "membership:removal", "federation"), row("s", "membership:resignation", "federation"),
+      row("k", "membership:keeps", "federation")],
+     {i: REF("placement_not_allowed") for i in "pwrsk"}),
+    ("membership_acceptance_in_room", "an acceptance in a room is placed there as before",
+     [row("ai", "membership:acceptance", "community", room="r1")], {"ai": P("targeted_room", ROOM)}),
     ("proposal_names_invitee", "a membership proposal over r1 by a member, to z (not a member at its head): the "
      "widening that admits z is pending, yet the members must hold the proposal to co-sign and z to accept, so z "
      "is within its audience",
@@ -601,7 +613,8 @@ TIES = [
 
 # (planted breaks switched on together, the case that catches them). The copy rule's three gates are planted with
 # its bound lifted (copy_unbounded): under the bound they are not observable
-PLANTS = [(("undecided_defaulted",), "undecided"), (("pinned_unread",), "pinned_self"),
+PLANTS = [(("leaf_unread",), "membership_other_stage_not_commons"), (("leaf_any_placement",), "proposal_names_invitee"),
+          (("undecided_defaulted",), "undecided"), (("pinned_unread",), "pinned_self"),
           (("addressed_self_refused",), "addressed_self_welcome"), (("recipient_unread",), "addressed_self_welcome"),
           (("any_family_addressed",), "addressed_self_neither"),
           (("named_within_unread",), "named_outside_audience"),
@@ -930,7 +943,7 @@ def check_table():
         placement = AU.SCOPE_PLACEMENT[scope]
         if cell["undecided"] is not None:
             want = UND(p)
-        elif placement not in cell["allowed"]:
+        elif placement not in cell["allowed"] or AU.leaf_refused(p, name, placement):
             want = REF("placement_not_allowed")
         else:
             want = a if a[0] == "placed" and a[1] == placement else None
