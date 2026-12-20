@@ -346,6 +346,23 @@ def persons_over(S):
     return Persons(lambda k: ST.rep_of(P, k), lambda p: ST.person_keys(S, p))
 
 
+# The leaves of a family the text alone places outside a group (the table's cell has no per-leaf arm). CC 3.1.2.1, at
+# rc24 3395017a: "Of the `membership` family, only a grant's acceptance and its decline are placed outside a group."
+# The cell of `membership:{stage}` allows the commons for the family; every other stage at the commons is refused.
+OUTSIDE_GROUP = {"membership:{stage}": ("acceptance", "decline")}
+
+
+def leaf_refused(fam, name, placement):
+    """Whether a row of family pattern `fam`, named `name`, placed at `placement`, is refused by the text's leaf rule
+    (OUTSIDE_GROUP): at the commons, a stage the text does not place outside a group (MUTATION leaf_unread: every
+    stage the cell allows is placed; leaf_any_placement: the rule read at every placement, not the commons alone)."""
+    if "leaf_unread" in MUT or fam not in OUTSIDE_GROUP: return False
+    if placement != "commons" and "leaf_any_placement" not in MUT: return False
+    segs = name.split(":")
+    at = fam.split(":").index("{stage}")
+    return at >= len(segs) or segs[at] not in OUTSIDE_GROUP[fam]
+
+
 def place(row, roster, person, joins=NO_JOINS, families=None):
     """("placed", placement, audience) | ("refused", token) | ("undecided", family pattern) for one row, before
     the copy rule. An audience is a frozenset of keys or EVERYONE. `joins` is the caller's view of the room
@@ -400,6 +417,8 @@ def place(row, roster, person, joins=NO_JOINS, families=None):
         if "any_family_addressed" in MUT or ("self_collective" not in allowed and "addressed" in allowed):
             placement, as_self = "addressed", True
     if placement not in allowed and not (as_self and "any_family_addressed" in MUT):
+        return ("refused", "placement_not_allowed")
+    if leaf_refused(fam, row["family"], placement):
         return ("refused", "placement_not_allowed")
     if cited:
         return ("placed", "commons", EVERYONE)

@@ -1369,7 +1369,7 @@ plant "the rooms read as one"                           src/content.rs 'by_room.
 plant "a key removal's walk crosses rooms"            src/content.rs 'if from.is_some_and(|room| room != x.room()) || !out.insert(*id) {' 'if !out.insert(*id) {'
 plant "a key removal keeps its causal past only"      src/content.rs 'if kept.contains(r.id()) || past.in_past(r.id(), q.id())? {' 'if past.in_past(r.id(), q.id())? {'
 plant "an undecided family takes the default"           src/audience.rs 'FamilyPlacement::Undecided => return Placed::Undecided(fam),' 'FamilyPlacement::Undecided => &[Placement::SelfCollective, Placement::TargetedFamily, Placement::TargetedRoom, Placement::Commons][..],'
-plant "a pinned family takes any placement"             src/audience.rs 'if !allowed.contains(&placement) {' 'if false && !allowed.contains(&placement) {'
+plant "a pinned family takes any placement"             src/audience.rs 'if !allowed.contains(&placement) || leaf_refused(' 'if false && !allowed.contains(&placement) || leaf_refused('
 plant "a targeted row names keys off the roster"        src/audience.rs 'if !r.named().iter().all(|k| !party(k) || within.contains(k) || seats.contains(&k)) {' 'if false {'
 plant "the producer of a targeted row held to named_within" src/audience.rs '!party(k) || within.contains(k)' 'within.contains(k)'
 plant "the producer written as its person held to named_within" src/audience.rs 'producer.as_ref() != Some(k)' 'true'
@@ -2232,6 +2232,8 @@ plant "removal audience: an answer over the proposal is not owed" src/audience.r
 plant "removal audience: an answer is owed the nodes only, not everyone the proposal is owed to" src/audience.rs 'Over::Proposal | Over::Answer | Over::Withdrawal => &whole,' 'Over::Proposal => &whole,
                 Over::Answer | Over::Withdrawal => &extra,'
 plant "removal audience: a withdrawal of an answer is not owed" src/audience.rs '_ if r.is_withdrawal() &&' '_ if false &&'
+plant "placement: the leaf rule unread, every membership stage placed at the commons" src/audience.rs '|| leaf_refused(fam, r.family(), placement)' ''
+plant "placement: the leaf rule read at every placement, not the commons alone" src/audience.rs 'if placement != Placement::Commons {' 'if false {'
 plant "removal audience: the nodes a key of the person bound are its live keys' only" src/seat.rs '    let keys = person_keys_ever(c, law, spec, person);
     let rows' '    let keys = person_keys(c, law, spec, person);
     let rows'
