@@ -3,8 +3,8 @@
   "repository": "CIRISConstitution",
   "path": "manifests/family_model.json",
   "branch": "rc24",
-  "commit": "7e0edf093f19e18ec718797d3d5530571fd5d601",
-  "sha256": "089cbeae80936eb9ecb8ca064a592c9e1f9f9a5e526c8ddc6fab4cf95994fc72",
+  "commit": "214a9d74282e691df65aeadb7693b7133610f4b9",
+  "sha256": "8c6481260fec46a9d124a805c84b6781c9c5d1602dcb9776e699e827435543f4",
   "families": 195,
   "on_the_default": 142,
   "pinned_by_the_table": 53,
@@ -3906,7 +3906,8 @@
    "family": "membership:{stage}",
    "allowed": [
     "targeted_family",
-    "targeted_room"
+    "targeted_room",
+    "commons"
    ],
    "undecided": null,
    "seat": "roster",
