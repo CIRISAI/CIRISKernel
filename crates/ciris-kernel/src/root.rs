@@ -1718,7 +1718,7 @@ where
         if !self.antichain(named) {
             return false;
         }
-        if named.iter().any(|n| self.b(n).is_none_or(|b| !b.duties().contains(g.duty()))) {
+        if named.iter().any(|n| self.b(n).is_none_or(|b| !carries(b.duties(), g.duty()))) {
             return false;
         }
         let lines: BTreeSet<B::Id> = named.iter().flat_map(|n| self.line(n)).collect();
@@ -1780,7 +1780,7 @@ where
         self.grant_in_force(gid, rd).ok()?;
         let g = self.grants.get(gid)?;
         let hs = self.heads(rd)?;
-        Some(hs.iter().all(|h| self.b(h).is_some_and(|b| b.sub_delegation().contains(g.duty()))))
+        Some(hs.iter().all(|h| self.b(h).is_some_and(|b| carries(b.sub_delegation(), g.duty()))))
     }
 
     /// The duties the reader's bundles in force carry: what every head's charter carries.
@@ -1848,7 +1848,7 @@ where
         if !self.majority(&voices, &held, &listed, &hs) {
             return Err("grant_voices_not_in_force");
         }
-        if !self.scope_in_force(rd).contains(g.duty()) {
+        if !hs.iter().all(|h| self.b(h).is_some_and(|b| carries(b.duties(), g.duty()))) {
             return Err("grant_scope_not_in_force");
         }
         Ok(())
@@ -2117,4 +2117,11 @@ pub trait RootView<I, K, O> {
     fn seat_grant(&self, _grant: &I, _room: &O, _duty: &str) -> Result<K, Reason> {
         Err("no_root_read")
     }
+}
+
+/// A set of duties (a charter's scope, or its sub_delegation) carries `duty`: one of them covers it, by the directional
+/// rule of [`crate::seat::covers`] (CC 3.2 T6: "that bundle's charter covers it"; CC 4.5.5: a parent token satisfies a
+/// check for its child, and a child never satisfies a check for its parent). `root.py`'s `carries`.
+fn carries<W: AsRef<str>>(held: &[W], duty: &W) -> bool {
+    held.iter().any(|d| crate::seat::covers(d.as_ref(), duty.as_ref()))
 }

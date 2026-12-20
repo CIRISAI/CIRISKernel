@@ -27,6 +27,10 @@ B0_5 = B("b0", F, 0, H5, seats=("n1",))
 ANC = RD(anchor="b0")
 C1 = {"name": "c1", "duties": ("infra",)}           # another charter carrying the same duty
 C2 = {"name": "c2", "duties": ()}                   # a charter that drops the duty
+BM = "infra:attest:provenance:build_manifest"       # a pipeline's sub-scope (CC 3.1.2.1)
+CATT = {"name": "catt", "duties": ("infra:attest",)}
+CBM = {"name": "cbm", "duties": (BM,)}
+CTREE = {"name": "ctree", "duties": ("infra:attest:provenance:file_tree",)}
 
 
 def bare(b):
@@ -483,6 +487,41 @@ CASES = [
     ("grant", "a grant exists only where its bundle's charter carries its duty: a grant of `infra` under a bundle "
               "whose charter carries none", [dict(B0, charter=C2)], (), (GR("gA", "b0", "uA", "room", ("h1", "h2")),),
      ANC, {"row": {"gA": False}}),
+    # sub-scopes (CC 3.2 T6 "that bundle's charter covers it"; CC 4.5.5 "Sub-scope matching is directional")
+    ("grant", "a charter's duty covers its sub-scopes: a grant of infra:attest:provenance:build_manifest under a "
+              "charter listing infra:attest exists and resolves", [dict(B0, charter=CATT)], (),
+     (GR("gA", "b0", "uA", "room", ("h1", "h2"), duty=BM),), ANC, {"row": {"gA": True}, "grant": {"gA": (True, None)}}),
+    ("grant", "and a wider duty covers it too: under a charter listing infra, a build_manifest grant exists",
+     [B0], (), (GR("gA", "b0", "uA", "room", ("h1", "h2"), duty=BM),), ANC,
+     {"row": {"gA": True}, "grant": {"gA": (True, None)}}),
+    ("grant", "a child never covers its parent: a grant of bare infra:attest under a charter listing only "
+              "infra:attest:provenance:build_manifest concludes nothing", [dict(B0, charter=CBM)], (),
+     (GR("gA", "b0", "uA", "room", ("h1", "h2"), duty="infra:attest"),), ANC,
+     {"row": {"gA": False}, "grant": {"gA": (False, "grant_count_short")}}),
+    ("grant", "a sibling sub-scope covers nothing: a build_manifest grant under a charter listing only the file-tree "
+              "sub-scope concludes nothing", [dict(B0, charter=CTREE)], (),
+     (GR("gA", "b0", "uA", "room", ("h1", "h2"), duty=BM),), ANC, {"row": {"gA": False}}),
+    ("grant", "a token is matched whole, never by prefix: a charter listing infra:att covers no infra:attest grant",
+     [dict(B0, charter={"name": "cpre", "duties": ("infra:att",)})], (),
+     (GR("gA", "b0", "uA", "room", ("h1", "h2"), duty="infra:attest"),), ANC, {"row": {"gA": False}}),
+    ("grant", "the scope in force reads the same way: a later bundle narrowing infra:attest to the build_manifest "
+              "sub-scope keeps a build_manifest grant resolving", [dict(B0, charter=CATT),
+                                                                    nxt("b1", "b0", H3, ("h1", "h2", "h3"), charter=CBM)],
+     (), (GR("gA", "b0", "uA", "room", ("h1", "h2"), duty=BM),), RD(anchor="b0", acks=("b1",)),
+     {"grant": {"gA": (True, None)}}),
+    ("grant", "and stops a bare infra:attest grant made under the wider charter: the scope in force no longer "
+              "covers it", [dict(B0, charter=CATT), nxt("b1", "b0", H3, ("h1", "h2", "h3"), charter=CBM)],
+     (), (GR("gA", "b0", "uA", "room", ("h1", "h2"), duty="infra:attest"),), RD(anchor="b0", acks=("b1",)),
+     {"row": {"gA": True}, "grant": {"gA": (False, "grant_scope_not_in_force")}}),
+    ("grant", "a later bundle with the same holders and charter that adds serve seats leaves a grant counted at the "
+              "earlier bundle, made before it, in force: no re-issuance", [B0, nxt("b1", "b0", H3, ("h1", "h2", "h3"),
+                                                                              seats=("n1", "n2", "n3"))],
+     (), (GR("gA", "b0", "uA", "room", ("h1", "h2")),), RD(anchor="b0", acks=("b1",)),
+     {"row": {"gA": True}, "grant": {"gA": (True, None)}}),
+    ("grant", "the same read by a reader that never acknowledged b1: b1, counted on b0, moves it with no "
+              "acknowledgement, and the grant resolves there", [B0, nxt("b1", "b0", H3, ("h1", "h2", "h3"),
+                                                                       seats=("n1", "n2", "n3"))],
+     (), (GR("gA", "b0", "uA", "room", ("h1", "h2")),), ANC, {"row": {"gA": True}, "grant": {"gA": (True, None)}}),
     ("grant", "a grant made under either successor stands as a row: one on s1 by h1 h2, one on s2 by h2 h3",
      FORK, (), (GR("g1", "s1", "uA", "room", ("h1", "h2", "h4")), GR("g2", "s2", "uB", "room", ("h2", "h3", "h5"))),
      RD(anchor="b0", acks=("s1", "s2")), {"row": {"g1": True, "g2": True}, "grant": {"g1": (True, None), "g2": (True, None)}}),
@@ -1423,7 +1462,7 @@ PLANTS = ("rotation_first_only", "rotation_all_or_none", "bound_any", "first_bou
           "settler_closed_by_line", "settler_overturns_settled", "join_signers_unread", "recovery_behind_sibling", "thumbs_pick_first", "detail_as_name", "retired_reseat_allowed", "spent_on_branch_unread", "added_signers_join_only", "owner_any_row", "settler_signs_for_added", "rotation_unsigned_leaves",
           "rotation_is_removal", "fold_by_key", "rotation_outlives_removal", "rotation_shape_unread", "grant_count_by_key",
           "double_rotation_say", "double_signer_tips_unread", "double_signer_halt_by_key",
-          "double_rotation_consent_dropped")
+          "double_rotation_consent_dropped", "subscope_unread", "subscope_widens")
 
 
 def answer(bs, rv, gs, rd, want):
@@ -1462,6 +1501,12 @@ SUB_CASES = [
      (GR("gA", "b0", "uA", "room", ("h1", "h2")),), ANC, "gA", True),
     ("it does not", [B0], (GR("gA", "b0", "uA", "room", ("h1", "h2")),), ANC, "gA", False),
     ("the grant does not resolve for the reader: None", [B0], (GR("gA", "b0", "uA", "room", ("h1",)),), ANC, "gA", None),
+    ("sub_delegation for a parent duty covers a sub-scoped grant",
+     [dict(B0, charter={"name": "cas", "duties": ("infra:attest",), "sub_delegation": ("infra:attest",)})],
+     (GR("gA", "b0", "uA", "room", ("h1", "h2"), duty=BM),), ANC, "gA", True),
+    ("sub_delegation for a sub-scope does not cover its parent",
+     [dict(B0, charter={"name": "cbs", "duties": ("infra:attest",), "sub_delegation": (BM,)})],
+     (GR("gA", "b0", "uA", "room", ("h1", "h2"), duty="infra:attest"),), ANC, "gA", False),
     ("the scope in force decides: a later bundle dropping it", [dict(B0, charter=CSUB), nxt("b1", "b0", H3, ("h1", "h2", "h3"))],
      (GR("gA", "b0", "uA", "room", ("h1", "h2")),), RD(anchor="b0", acks=("b1",)), "gA", False),
 ]

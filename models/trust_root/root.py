@@ -241,6 +241,22 @@ def duties(charter):
     return frozenset(charter.get("duties", ())) if isinstance(charter, dict) else frozenset()
 
 
+def covers(have, want):
+    """A duty held covers the duty wanted (CC 4.5.5, "Sub-scope matching is directional"): equal, or the wanted one
+    narrower by a `:` segment. A parent token satisfies a check for its child; a child never satisfies a check for its
+    parent (MUTATION subscope_widens: either way). seat::covers in the crate."""
+    if "subscope_widens" in MUT:
+        return have == want or have.startswith(want + ":") or want.startswith(have + ":")
+    return have == want or want.startswith(have + ":")
+
+
+def carries(held, duty):
+    """A set of duties (a charter's scope, or its sub_delegation) carries `duty`: one of them covers it (CC 3.2 T6:
+    "that bundle's charter covers it"; MUTATION subscope_unread: an exact match only)."""
+    if "subscope_unread" in MUT: return duty in held
+    return any(covers(d, duty) for d in held)
+
+
 def reader(anchor=None, thumbs=None, acks=(), after=None):
     """A reader: its anchor (a first bundle's id, or the holders' thumbprints), and its acknowledgement rows: `acks`
     the bundle each acknowledges, and `after`, per row, the positions of the reader's earlier rows its own causal past
@@ -1220,7 +1236,7 @@ class Root:
         named = g["bundles"]
         if any(n not in self.valid() for n in named): return False
         if not self.antichain(named): return False
-        if any(g["duty"] not in duties(self.by[n]["charter"]) for n in named) and "grant_charter_unread" not in MUT:
+        if any(not carries(duties(self.by[n]["charter"]), g["duty"]) for n in named) and "grant_charter_unread" not in MUT:
             return False
         seen = self.seen_of(g)
         if "grant_head_unread" not in MUT:
@@ -1282,8 +1298,7 @@ class Root:
         force carries (as for the duty itself). None: the grant does not resolve for this reader."""
         if not self.grant_in_force(gid, rd)[0]: return None
         hs = self.heads(rd)
-        return self.grants[gid]["duty"] in frozenset.intersection(
-            *[sub_delegations(self.by[h]["charter"]) for h in hs])
+        return all(carries(sub_delegations(self.by[h]["charter"]), self.grants[gid]["duty"]) for h in hs)
 
     def scope_in_force(self, rd):
         """The duties the reader's bundles in force carry: one head's charter; several, what all carry."""
@@ -1380,7 +1395,9 @@ class Root:
             gv = frozenset(k for k in gv if self.owner(k) not in ns)
         if not self.majority(gv, H, hs, listed) and "grant_count_unread" not in MUT:
             return (False, "grant_voices_not_in_force")
-        if g["duty"] not in self.scope_in_force(rd) and "grant_scope_unread" not in MUT:
+        hs_in = self.heads(rd) or ()
+        if not (hs_in and all(carries(duties(self.by[h]["charter"]), g["duty"]) for h in hs_in)) \
+                and "grant_scope_unread" not in MUT:
             return (False, "grant_scope_not_in_force")
         return (True, None)
 
