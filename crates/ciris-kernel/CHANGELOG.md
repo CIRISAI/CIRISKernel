@@ -1,5 +1,13 @@
 # Changelog — ciris-kernel
 
+## [0.8.2]
+
+Rule readings, no change to the API. The pin is unchanged (CIRISConstitution `rc24` at `7e0edf0`). A root's charter covers the sub-scopes of the duties it lists (CC 3.2 T6, CC 3.1.2.1, CC 4.5.5; CIRISPersist#1356).
+
+- A grant exists where the charter of each bundle it names covers its duty (CC 3.2 T6: "that bundle's charter covers it"), and resolves only where the scope in force at the reader covers it, at every head in force; the sub_delegation a charter carries reads the same way. A duty covers itself and every token narrower by a `:` segment, by the directional rule of CC 4.5.5 (`seat::covers`): a charter listing `infra:attest` covers a grant of `infra:attest:provenance:build_manifest`; a charter listing only the sub-scope covers no grant of bare `infra:attest`; a sibling sub-scope covers neither; a token is matched whole, never by prefix. Before, the duty was matched exactly, and a sub-scoped grant under a charter listing its parent concluded nothing (`grant_count_short`).
+- `Root::scope_in_force` still lists the tokens every head in force lists; whether a duty is in force is read by covering, not by membership in that set.
+- New cases in `models/trust_root/check_root.py` for both directions, a sibling and a prefix; and the case of a later bundle with the same holders and charter that adds serve seats: a grant counted at the earlier bundle, made before it, stays in force with no re-issuance, for a reader that acknowledged the later bundle and for one moved there with no acknowledgement (CC 3.2 T6).
+
 ## [0.8.1]
 
 Rule readings, no change to the API. The pin is unchanged (CIRISConstitution `rc24` at `7e0edf0`). One genesis head for every founding record of a key (the ruling of 2026-12-18; CC 2.4.1.1 "Which record begins a self", CC 2.6.1.1, CC 3.3.6.4, CC 3.1.3.2, CC 2.7.8 "The residual", CC 2.7.9).
