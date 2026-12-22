@@ -1,5 +1,15 @@
 # Changelog — ciris-kernel
 
+## [0.8.4]
+
+Rule reading, no change to the API (CC 2.6.1.4 members table, CC 3.1.2.1). The bytes of a blob are served under the own family and audience of a row that cites it by digest and declares its size.
+
+- The families are `file:{version}`, `provenance:build_manifest:{target}`, `provenance:file_manifest:{target}` and `agent_files:build:{target}`. Before, only a `file:{version}` row's bytes were served. Every other family is unchanged: its bytes are not served (the answer is `offer`).
+- A `custody:{kind}` row is never a route to bytes: its digest names another row's blob. A longer form such as `provenance:build_manifest:{target}:locale:{lang_code}` is not in the set (a pattern matches by exact segment count).
+- The plane of such a fetch is the fetch's: `plane_bytes` by the blob's declared size, for the four families alike.
+- Docs: `AudienceRow::family` is the row's concrete family name, never a registry pattern; `FileRow` is any row of a family that cites its blob by digest, presented under its own family, and `carries_bytes()` is true only for a `file:{version}` row.
+- Model first (`models/causal_kernel/planes.py` `blob_family`, `copy_row.py`; cases in `check_copy.py` and `check_planes.py`), then the crate (`planes.rs`, `copy.rs`).
+
 ## [0.8.3]
 
 The pin moves to CIRISConstitution `rc24` at `214a9d7` (`manifests/family_model.json` sha256 `8c648126…`); no change to the API. A grant's acceptance and its decline are placed at the commons (CC 3.1.2.1; CIRISPersist#1357).

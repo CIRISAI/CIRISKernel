@@ -28,6 +28,9 @@
 //!   media before it asks, and a stream's bytes are fetched by digest or stream id, their declared size the `size`
 //!   asked of [`plane_bytes`]. The `stream:head` row itself is a row.
 //!
+//! The bytes of a blob are served under the own family of the row that cites it for four family patterns, `blob_family`
+//! (CC 2.6.1.4); every other family's are not.
+//!
 //! `whole_size` of [`plane`] is the row's ENCODED length (a file row included: with its inline bytes when the file is
 //! at most 16 KiB, without bytes when it is larger). The `size` of [`plane_bytes`] is the file's declared whole size
 //! (its `size` member), never an encoded length: a chunk of a large file is as large as the file.
@@ -142,6 +145,30 @@ pub fn bulk_family(family: &str) -> bool {
 /// Whether `family` is a file family, `file:{version}`: the one whose bytes are fetched by their declared size.
 pub fn file_family(family: &str) -> bool {
     matches_pattern("file:{version}", family)
+}
+
+/// The families whose row cites a blob by digest and declares its size, so the blob's bytes are served under the row's
+/// own family and audience (CC 2.6.1.4, CC 3.1.2.1). A pattern matches by exact segment count.
+const BLOB_FAMILIES: [&str; 4] = [
+    "file:{version}",
+    "provenance:build_manifest:{target}",
+    "provenance:file_manifest:{target}",
+    "agent_files:build:{target}",
+];
+
+/// Whether the row of `family` cites its blob by digest and declares its size: the four [`BLOB_FAMILIES`] patterns
+/// (CC 2.6.1.4, CC 3.1.2.1). The bytes of such a blob are served under the row's own family; no other family's are
+/// (a `custody:{kind}` row's digest names another row's blob). A longer form such as
+/// `provenance:build_manifest:{target}:locale:{lang_code}` is not in the set. `file:{version}` reads as
+/// [`file_family`] does.
+pub(crate) fn blob_family(family: &str) -> bool {
+    file_family(family)
+        || BLOB_FAMILIES[1..].iter().any(|pat| {
+            matches_pattern(pat, family) && {
+                let head = pat.rsplit_once(':').map_or("", |(h, _)| h);
+                !family[head.len() + 1..].contains(':')
+            }
+        })
 }
 
 /// The link a ROW of `family` whose encoded length is `whole_size` bytes rides on a link of this `link` shaping, or

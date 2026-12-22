@@ -77,7 +77,10 @@ use crate::Wait;
 use alloc::collections::BTreeSet;
 use alloc::vec::Vec;
 
-/// A file row (`file:v1`) as the gates read it: an audience row that names the digest of its blob.
+/// A row of a family that cites its blob by digest, as the gates read it: `file:{version}`,
+/// `provenance:build_manifest:{target}`, `provenance:file_manifest:{target}` or `agent_files:build:{target}` (CC 2.6.1.4),
+/// presented under its own family. It is an audience row that names the digest of its blob; only a `file:{version}`
+/// row carries bytes ([`FileRow::carries_bytes`]).
 pub trait FileRow: AudienceRow {
     /// A blob's digest.
     type Digest: Ord;
@@ -91,7 +94,7 @@ pub trait FileRow: AudienceRow {
         self.digest() == d
     }
     /// Whether the row's family carries a blob of at most [`planes::SHAPED_FILE_MAX_BYTES`] in the row as `bytes`
-    /// (CC 5.3.2, CC 3.1.3.4): a `file:v1` row does (the default); a row that cites its blob by digest, such as a
+    /// (CC 5.3.2, CC 3.1.3.4): a `file:{version}` row does (the default); a row that cites its blob by digest, such as a
     /// file-tree manifest's (CC 3.1.2.1), does not, at any size.
     fn carries_bytes(&self) -> bool {
         true

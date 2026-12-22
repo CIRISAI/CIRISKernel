@@ -84,7 +84,11 @@ FETCHES = [
     ("fetch: offering, bulk", 20000, "offering", "bulk"),
     ("fetch: offering, a small size is still bulk", 100, "offering", "bulk"),
 ]
-PLANTS = ["chat_not_bulk", "offering_size_unread", "shaped_file_unread", "frame_limit_ignored", "frame_limit_fixed",
+BLOBS = [("file:v1", True), ("provenance:build_manifest:linux-x86_64", True), ("provenance:file_manifest:linux-x86_64", True),
+         ("agent_files:build:linux-x86_64", True), ("provenance:build_manifest:linux-x86_64:locale:en", False),
+         ("provenance:build_manifest:", False), ("provenance:build_manifest", False), ("agent_files:chat:linux", False),
+         ("custody:ack", False), ("chat:message", False), ("provenance:slsa:3", False)]
+PLANTS = ["blob_family_file_only", "chat_not_bulk", "offering_size_unread", "shaped_file_unread", "frame_limit_ignored", "frame_limit_fixed",
           "file_prefix_loose", "too_large_any_family", "none_is_row", "head_not_bulk", "row_of_large_file_refused",
           "fetch_bound_inclusive", "fetch_offering_row"]
 
@@ -126,6 +130,9 @@ def problems_of_cases():
     for f, b, fi in FAMILIES:
         if (PL.bulk_family(f), PL.file_family(f)) != (b, fi):
             bad.append("family %s: got %s, want %s" % (f, (PL.bulk_family(f), PL.file_family(f)), (b, fi)))
+    for f, want in BLOBS:
+        if PL.blob_family(f) != want:
+            bad.append("blob family %s: got %s, want %s" % (f, PL.blob_family(f), want))
     return bad
 
 

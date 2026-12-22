@@ -7,7 +7,8 @@ route(row, party, link, W) -> (outcome, reads). `party` is "me" or ("peer", key)
     hold                 keep it (Keep::Bound)
     hold_evictable       keep it, a stranger's commons row no trusted row names: MAY be evicted at any time
     offer                send the row to the peer
-    serve                send the file's bytes (Q14, pending: an answer of its own, apart from offer)
+    serve                send the blob's bytes, under the own family of the row that cites it (Q14, pending: an answer of its
+                         own, apart from offer); the families are planes.BLOB (CC 2.6.1.4)
     park:X               hold it until row X arrives
     withdrawn:BY=RULE,.. every withdrawal in force retracts it, with the rule of CC 2.4.1.1, sorted by id (none picked)
     taken_down:ID,..     every SETTLED takedown notice in force, sorted (none picked); one that is not settled parks (F8)
@@ -22,7 +23,7 @@ The gates, the first that fires deciding: gone (withdrawn, taken down, lapsed; a
 a row it names not held (park) -> placement -> me: audience or required, else not_audience; a peer: audience (an
 attributed link: audience.receives over the peer's live owner; any other link: a stranger, only the stranger set
 STRANGER, or what the caller marks public, that the audience holds) -> the plane -> consent (attributed only, Q15)
--> serve (the bytes of a file asked for) or offer.
+-> serve (the bytes of a blob asked for, under a row of a planes.BLOB family) or offer.
 
 The link (`link`, Edge's facts, never derived): attributed (a node key or None), key_matches_row, announced (read by
 nothing in 0.6: the relay tier's), shaping ("none" | "offering" | "shaped_only"), frame_limit (EDGE's transport limit
@@ -63,7 +64,7 @@ Planted breaks (MUT), each must change a case of check_copy.py:
     row_of_large_file_refused  the row of a large file is refused on a shaped-only link (0.6.4-0.6.6, the old reading)
     plane_offering         a large file is refused on an offering link
     serve_unread           the bytes asked for are offered as the row (Q14)
-    serve_any_family       the bytes of a row that is no file are served
+    serve_any_family       the bytes of a row outside the planes.BLOB families are served
     owner_unread           a peer's owner is not read (a row for the owner is not for its node)
     hold_everyone_bound    a stranger's commons row is bound
     hold_required_unread   a required row outside the audience is discarded
@@ -88,6 +89,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.dont_write_bytecode = True
 sys.path.insert(0, HERE)
 import audience as AU  # noqa: E402
+import planes as PL  # noqa: E402
 
 MUT = set()
 EVERYONE = AU.EVERYONE
@@ -239,7 +241,8 @@ def route(row, party, lk, W):
     is_file = row["family"].startswith("file:")
     # the plane per what is wanted: the fetch of a file's bytes by its declared size (planes.plane_bytes), anything else
     # as a row by its encoded length (planes.plane); the row of a large file is a small row (CC 3.1.3.4, pre10)
-    fetch = lk["wants"] == "bytes" and is_file
+    blob = PL.blob_family(row["family"])
+    fetch = lk["wants"] == "bytes" and blob
     if lk["shaping"] == "shaped_only" and "plane_unread" not in MUT:
         if fetch or "row_of_large_file_refused" in MUT and is_file:
             if big:
@@ -255,7 +258,7 @@ def route(row, party, lk, W):
                 return out("no_consent")
             ids.add(g)
     if lk["wants"] == "bytes" and "serve_unread" not in MUT and \
-            (is_file or "serve_any_family" in MUT):
+            (blob or "serve_any_family" in MUT):
         return out("serve")
     return out("offer")
 

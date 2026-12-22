@@ -383,7 +383,8 @@ pub trait AudienceRow {
     type Key: Ord + Clone;
     /// The row's own digest.
     fn id(&self) -> &Self::Id;
-    /// The row's family name.
+    /// The row's concrete family name, for example `membership:acceptance` or `provenance:build_manifest:linux-x86_64`,
+    /// never a registry pattern such as `membership:{stage}`: every table and leaf rule reads it.
     fn family(&self) -> &str;
     /// The cohort scope the row states, or `addressed`. Where the row states none ([`AudienceRow::stated_scope`]
     /// answers `None`) this is not read: [`placement_of`] reads the row.

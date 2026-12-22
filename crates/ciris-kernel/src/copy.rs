@@ -5,7 +5,7 @@
 //! # [`route`] (K1)
 //!
 //! One answer for a row and a party: [`Route::Hold`] (the node keeps it), [`Route::Offer`] (send the row),
-//! [`Route::Serve`] (send the file's bytes), [`Route::Park`] (hold it until the named row arrives) or
+//! [`Route::Serve`] (send the blob's bytes, under the own family of the row that cites it), [`Route::Park`] (hold it until the named row arrives) or
 //! [`Route::Discard`] with a [`Reason`]. `route(row, Party::Me)` is the receiver's hold decision, `route(row,
 //! Party::Peer(k))` the sender's gate; the audience of both is [`audience::place`] and [`audience::receives`], so the
 //! two cannot disagree. The gates, in order, the first that fires deciding:
@@ -235,7 +235,8 @@ pub enum Route<I> {
     Hold(Keep),
     /// Send the row to the peer.
     Offer,
-    /// Send the file's bytes to the peer (Q14: an answer of its own, apart from [`Route::Offer`]).
+    /// Send the blob's bytes to the peer, under the own family of the row that cites it: a `file:{version}` row or one of
+    /// the other blob-citing families (CC 2.6.1.4) (Q14: an answer of its own, apart from [`Route::Offer`]).
     Serve,
     /// Hold it until the named row arrives; then ask again.
     Park(Wait<I>),
@@ -459,7 +460,7 @@ fn decide<R: AudienceRow>(
             if !in_audience {
                 return Route::Discard(Reason::NotAudience);
             }
-            let serve = link.wants == Want::Bytes && planes::file_family(row.family());
+            let serve = link.wants == Want::Bytes && planes::blob_family(row.family());
             let on = if serve {
                 planes::plane_bytes(link.whole_size, link.shaping)
             } else {
