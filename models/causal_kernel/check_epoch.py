@@ -99,6 +99,11 @@ CASES = [
      {"w": (2, True), "v": (2, True)}, {"w": None, "v": ("v", 1)}),
     ("two removals: a mint after one only does not cover both", [H0] + G1 + [row("r1", ("g1a", "g1b")),
      row("r2", ("g1a", "g1b")), grant("g2a", "w", 2, ("r1",))], ["r1", "r2"], {"w": (3, True)}, {"w": None}),
+    ("a removal of the minter concurrent with its mint: the mint does not cover it, the writer mints first (CC 3.3.2, out of "
+     "force from the eviction's head on)", [H0, grant("g1a", "w", 1, ("h0",)), row("ev", ("h0",))], ["ev"], {"w": (2, True)},
+     {"w": None}),
+    ("a removal in a mint's own past is covered", [H0, row("ev", ("h0",)), grant("g1a", "w", 1, ("ev",))], ["ev"], {"w": (2, True)},
+     {"w": ("w", 1)}),
     ("a gap in w's series (1 and 3): the next epoch follows the count (3, a number held), reported irregular; its "
      "current key is epoch 3", [H0, grant("a1", "w", 1, ("h0",)), grant("a3", "w", 3, ("a1",))], [],
      {"w": (3, False)}, {"w": ("w", 3)}),
@@ -224,7 +229,7 @@ def fixture():
     return {"cases": out}
 
 
-PLANTS = ("mint_any_row", "next_any_minter", "next_by_greatest", "seal_any_mint")
+PLANTS = ("mint_any_row", "next_any_minter", "next_by_greatest", "seal_any_mint", "mint_ignores_concurrent")
 
 
 def main():

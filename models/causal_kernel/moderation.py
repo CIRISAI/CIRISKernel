@@ -71,6 +71,7 @@ sys.dont_write_bytecode = True
 sys.path.insert(0, HERE)
 import causal_kernel as CK  # noqa: E402
 import withdraws as WD  # noqa: E402
+import seat as ST  # noqa: E402
 
 MUT = set()
 
@@ -230,3 +231,61 @@ def objections_missing(members, author, objections, act_held, secs, fresh, now):
     if "unheard_author" in MUT and author not in unheard and _opened(act_held, secs, now):
         unheard = sorted(unheard + [author])
     return (needed, unheard)
+
+
+# ---- the moderator's content withhold (CC 4.5.13) --------------------------------------------------------------------
+def flag_withdraw(id, signer, target):
+    """A `withdraws` of the content flag `target`."""
+    return CK.row(id, "flag_withdraw", signer, (target,), target=target)
+
+
+def _flag_withdrawn(S, f):
+    t = WD.row(f["id"], f["signer"])
+    return any(w["kind"] == "flag_withdraw" and w.get("target") == f["id"]
+               and ("flag_stranger_withdraws" in MUT or WD.admits(WD.row(w["id"], w["signer"]), t, {})[0] == "admitted")
+               for w in S.Cs)
+
+
+def flag_class(f):
+    return f["kind"].split(":", 1)[1]
+
+
+def item_state(S, item, own=None, vote="none", report_class="reported"):
+    """What an item is, from the concluded rows (CC 4.5.13): {"item": "held" | "gated" | "shown", "flags": [(id, signer, class)] (every
+    withhold that stands, ascending by id), "needs": [classes] a reader's own consent must answer}.
+    A WITHHOLD is a `content_class:{class}` row against the item (`of`), at the room's scope, signed by a holder of `moderate` at the head it
+    names (a flag that names no head, or whose signer holds no `moderate` there, is the proposal that opens the window, or nothing). It is a
+    lone act of that duty and reads through E1 to E8 as slash, takedown and quarantine do, with no carve-out (seat.content_withhold). It ends
+    by its signer's withdrawal, or by the members' lift (`moderation_overturn`). Another moderator's act does not end it (a second flag is a
+    second withhold), and a reconsideration row alone ends nothing. HELD while any withhold stands; GATED after a lift or a vote against
+    (never plain); else SHOWN. `needs`: the class of every withhold that stands or was lifted, and `report_class` where the vote went against.
+    MUTATIONS item_second_flag_ends (a later flag ends the earlier ones), item_lift_plain (a lifted item is shown), item_withdrawn_unread,
+    flag_stranger_withdraws, item_vote_against_unread, item_class_merged (one class's consent serves every withhold) and the seat model's
+    withhold_head_unread, withhold_duty_unread, withhold_end_unread, withhold_lift_unread."""
+    flags = sorted((f for f in S.Cs if f["kind"].startswith("content_class:") and f.get("of") == item), key=lambda f: f["id"])
+    stands, lifted = [], []
+    for f in flags:
+        w = ST.content_withhold(S, f["id"], own)
+        if w == "no" or (_flag_withdrawn(S, f) and "item_withdrawn_unread" not in MUT):
+            continue
+        (stands if w == "stands" else lifted if w == "lifted" else []).append(f)
+    if "item_second_flag_ends" in MUT and len(stands) > 1:
+        stands = stands[-1:]
+    against = vote == "against" and "item_vote_against_unread" not in MUT
+    if stands:
+        state = "held"
+    elif (lifted and "item_lift_plain" not in MUT) or against:
+        state = "gated"
+    else:
+        state = "shown"
+    needs = {flag_class(f) for f in stands} | {flag_class(f) for f in lifted} | ({report_class} if against else set())
+    return {"item": state, "flags": [(f["id"], f["signer"], flag_class(f)) for f in stands], "needs": sorted(needs)}
+
+
+def item_held_for(S, read, viewer, item):
+    """"shown" | "held" | "shown_by_choice": a held or gated item is shown to the reader only where their own standing `view_consent:{class}`
+    naming the item answers the class of EVERY withhold on it (the lifted ones too, and the report's where the vote went against)."""
+    if read["item"] == "shown":
+        return "shown"
+    classes = read["needs"][:1] if "item_class_merged" in MUT else read["needs"]
+    return "shown_by_choice" if classes and all(consented(S, viewer, item, c) for c in classes) else "held"

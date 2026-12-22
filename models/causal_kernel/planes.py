@@ -34,6 +34,14 @@ Planted breaks (MUT), each must change a case of check_planes.py:
     none_is_row            an unshaped link chooses the row plane
     head_not_bulk          a stream's head is not a bulk family
     blob_family_file_only  only a file row cites its blob by digest (the bytes of the other three families are not served)
+    custody_serves         a `custody:{kind}` row is a route to bytes (checked in check_blob.py)
+    sized_family_wide      an approval declares a size of its own (the sized three are the four)
+    undeclared_too_large   a fetch of an undeclared size on a shaped-only link is refused up front
+
+0.9.0 (CC 2.6.1.4): a row's `evidence_refs` names the blobs it cites, served under the row's OWN family and audience, `custody:{kind}`
+excepted (`custody_family`). A size is declared only on `file:{version}`, the build manifest and the tree manifest (`sized_family`);
+an approval uses the held tree row's size; every other family that cites a blob declares none, and its fetch is attempted on the row
+plane, the bound enforced on arrival (`plane_bytes_undeclared`, blob.py `arrived`): a failed fetch, never a refusal of the row.
 """
 import sys
 
@@ -80,6 +88,43 @@ def blob_family(family):
     if file_family(family):
         return True
     return any(matches(p, family) and ":" not in family[len(p.rpartition(":")[0]) + 1:] for p in BLOB[1:])
+
+
+def custody_family(family):
+    """`custody:{kind}`, every kind: a holding claim, never a route to bytes (CC 3.1.3.3, CC 2.6.1.4): its digest is another
+    row's blob, and serves only as the receipt for that row's fetch."""
+    if "custody_serves" in MUT:
+        return False
+    return matches("custody:{kind}", family)
+
+
+def approval_family(family):
+    """`agent_files:build:{target}`: an approval declares no size of its own (it uses the held tree row's)."""
+    return matches("agent_files:build:{target}", family) and ":" not in family[len("agent_files:build:"):]
+
+
+def sized_family(family):
+    """A family that declares a size: `file:{version}` (size), the build manifest (build.manifest_size), the tree manifest
+    (tree.manifest_size) (CC 2.6.1.4). Every other family that cites a blob declares none; an approval uses the held tree
+    row's size (the gates read that), not its own."""
+    if "sized_family_wide" in MUT:
+        return blob_family(family)
+    if file_family(family):
+        return True
+    return any(matches(p, family) and ":" not in family[len(p.rpartition(":")[0]) + 1:] for p in BLOB[1:3])
+
+
+def plane_bytes_undeclared(shaping):
+    """The FETCH of a blob whose size no row declares (CC 2.6.1.4: every family but the sized three): the fetch is ATTEMPTED on
+    the row plane; the bound is enforced on arrival (`arrived` in blob.py), so no refusal is made from a size that is not
+    there. none: single; offering: bulk (the unshaped link: its bound is the receiver's ceiling, CC 5.3.2.11, CC 2.6.1.6); shaped-only: row."""
+    if shaping == "none":
+        return "row" if "none_is_row" in MUT else "single"
+    if shaping == "offering":
+        return "row" if "fetch_offering_row" in MUT else "bulk"
+    if "undeclared_too_large" in MUT:
+        return "too_large"
+    return "row"
 
 
 def plane(family, size, shaping, frame_limit=None):

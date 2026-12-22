@@ -317,6 +317,7 @@ pub struct TRow {
     pub bears: Option<String>,
     pub dst: Option<Obj<String, String>>,
     pub on_behalf: Option<Obj<String, String>>,
+    pub on_behalf_of: Option<Obj<String, String>>,
     pub trust_classes: Option<Vec<String>>,
     pub authority: Option<Obj<String, String>>,
     pub licence_class: Option<String>,
@@ -344,6 +345,23 @@ pub struct TRow {
     pub says: Option<String>,
     pub receipt: Option<String>,
     pub end: EndRule,
+    /// A key grant's facts (`kg`), and the digest a row sealed (`seals`).
+    pub kg: Option<Kg>,
+    pub seals: Option<String>,
+}
+
+/// A key grant's fields, as `key_grant.py` writes them.
+#[derive(Clone, Debug)]
+pub struct Kg {
+    pub axis: ciris_kernel::key_grant::Axis,
+    pub sub: Option<String>,
+    pub recipient_key: Option<String>,
+    pub owner: Option<Obj<String, String>>,
+    pub room: Option<Obj<String, String>>,
+    pub minter: Option<String>,
+    pub epoch: u64,
+    pub at_rest: Option<String>,
+    pub cites: Vec<String>,
 }
 
 impl PartialEq for TRow {
@@ -452,6 +470,7 @@ impl TRow {
             bears: opt(&m, "bears"),
             dst: ol("dst"),
             on_behalf: ol("on_behalf"),
+            on_behalf_of: ol("on_behalf_of"),
             trust_classes: m.get("trust_classes").filter(|x| matches!(x, J::Arr(_))).map(|x| x.strs()),
             authority: ol("authority"),
             licence_class: opt(&m, "licence_class"),
@@ -485,6 +504,28 @@ impl TRow {
             says: if m.get("says").is_some_and(|t| matches!(t, J::Str(_))) { opt(&m, "says") } else { None },
             receipt: opt(&m, "receipt"),
             end: EndRule::Optional,
+            kg: m.get("kg").filter(|x| matches!(x, J::Obj(_))).map(|k| {
+                let obj = |name: &str, row: bool| {
+                    k.get(name).and_then(|v| v.opt_s()).map(|v| if row { Obj::Row(v) } else { Obj::Key(v) })
+                };
+                let dim = k.at("dimension").s().to_string();
+                Kg {
+                    axis: match dim.split(':').nth(1) {
+                        Some("epoch") => ciris_kernel::key_grant::Axis::Epoch,
+                        Some("content") => ciris_kernel::key_grant::Axis::Content,
+                        _ => ciris_kernel::key_grant::Axis::Stream,
+                    },
+                    sub: k.get("sub").and_then(|v| v.opt_s()),
+                    recipient_key: k.get("recipient_key").and_then(|v| v.opt_s()),
+                    owner: obj("owner", k.at("owner_row").b()),
+                    room: obj("room", true),
+                    minter: k.get("minter").and_then(|v| v.opt_s()),
+                    epoch: k.at("epoch").i() as u64,
+                    at_rest: k.get("at_rest").and_then(|v| v.opt_s()),
+                    cites: k.at("cites").strs(),
+                }
+            }),
+            seals: opt(&m, "seals"),
             m,
         }
     }
@@ -765,6 +806,12 @@ impl SeatRow for TRow {
     }
     fn declared_cohort(&self) -> Option<&String> {
         self.declared_cohort.as_ref()
+    }
+    fn on_behalf_of(&self) -> Option<Obj<String, String>> {
+        self.on_behalf_of.clone()
+    }
+    fn content_flag(&self) -> bool {
+        self.kind.starts_with("content_class:")
     }
     fn landing(&self) -> Option<(&String, &String)> {
         if self.kind == "landing" {
@@ -1230,5 +1277,31 @@ impl LeafVouchRow for TRow {
         } else {
             None
         }
+    }
+}
+
+impl ciris_kernel::key_grant::KeyGrantRow for TRow {
+    type Digest = String;
+    fn grant(&self) -> Option<ciris_kernel::key_grant::GrantFacts<'_, Self>> {
+        let k = self.kg.as_ref()?;
+        // the shape is the door's: a row whose dimension does not start `key_grant:` is no key grant
+        let dim = self.m.get("kg")?.at("dimension").s();
+        if !dim.starts_with("key_grant:") {
+            return None;
+        }
+        Some(ciris_kernel::key_grant::GrantFacts {
+            axis: k.axis,
+            sub: k.sub.as_ref(),
+            recipient_key: k.recipient_key.as_ref(),
+            owner: k.owner.as_ref(),
+            room: k.room.as_ref(),
+            minter: k.minter.as_ref(),
+            epoch: k.epoch,
+            at_rest: k.at_rest.as_ref(),
+            cites: &k.cites,
+        })
+    }
+    fn seals(&self) -> Option<&String> {
+        self.seals.as_ref()
     }
 }

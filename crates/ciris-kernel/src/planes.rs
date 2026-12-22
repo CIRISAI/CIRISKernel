@@ -156,12 +156,12 @@ const BLOB_FAMILIES: [&str; 4] = [
     "agent_files:build:{target}",
 ];
 
-/// Whether the row of `family` cites its blob by digest and declares its size: the four [`BLOB_FAMILIES`] patterns
+/// Whether the row of `family` cites its blob by digest and declares its size: the four `BLOB_FAMILIES` patterns
 /// (CC 2.6.1.4, CC 3.1.2.1). The bytes of such a blob are served under the row's own family; no other family's are
 /// (a `custody:{kind}` row's digest names another row's blob). A longer form such as
 /// `provenance:build_manifest:{target}:locale:{lang_code}` is not in the set. `file:{version}` reads as
 /// [`file_family`] does.
-pub(crate) fn blob_family(family: &str) -> bool {
+pub fn blob_family(family: &str) -> bool {
     file_family(family)
         || BLOB_FAMILIES[1..].iter().any(|pat| {
             matches_pattern(pat, family) && {
@@ -169,6 +169,44 @@ pub(crate) fn blob_family(family: &str) -> bool {
                 !family[head.len() + 1..].contains(':')
             }
         })
+}
+
+/// Whether `family` is `custody:{kind}`, every kind: a holding claim, never a route to bytes (CC 3.1.3.3, CC 2.6.1.4). Its
+/// digest names another row's blob and serves only as the receipt for that row's fetch. `planes.py`'s
+/// `custody_family`.
+pub fn custody_family(family: &str) -> bool {
+    matches_pattern("custody:{kind}", family)
+}
+
+/// Whether `family` is `agent_files:build:{target}`, an approval: it declares no size of its own; it uses the size of the
+/// held tree row that names the same digest (CC 2.6.1.4). `planes.py`'s `approval_family`.
+pub fn approval_family(family: &str) -> bool {
+    matches_pattern("agent_files:build:{target}", family) && !family["agent_files:build:".len()..].contains(':')
+}
+
+/// Whether the row of `family` declares a size: `file:{version}` (`size`), the build manifest (`build.manifest_size`), the
+/// tree manifest (`tree.manifest_size`) (CC 2.6.1.4). Every other family that cites a blob declares none. `planes.py`'s
+/// `sized_family`.
+pub fn sized_family(family: &str) -> bool {
+    file_family(family)
+        || BLOB_FAMILIES[1..3].iter().any(|pat| {
+            matches_pattern(pat, family) && {
+                let head = pat.rsplit_once(':').map_or("", |(h, _)| h);
+                !family[head.len() + 1..].contains(':')
+            }
+        })
+}
+
+/// The link the FETCH of a blob's bytes rides where no row declares its size (every family but the sized three, CC 2.6.1.4):
+/// the fetch is ATTEMPTED on the row plane and the bound is enforced on arrival ([`crate::blob::arrived`]), so nothing is
+/// refused from a size that is not there. No shaping: [`Plane::Single`]; an offering pair: [`Plane::Bulk`] (its bound is the receiver's ceiling on arrival,
+/// CC 5.3.2.11, CC 2.6.1.6); shaped-only: [`Plane::Row`]. `planes.py`'s `plane_bytes_undeclared`.
+pub fn plane_bytes_undeclared(link: LinkShaping) -> Plane {
+    match link {
+        LinkShaping::None => Plane::Single,
+        LinkShaping::Offering => Plane::Bulk,
+        LinkShaping::ShapedOnly { .. } => Plane::Row,
+    }
 }
 
 /// The link a ROW of `family` whose encoded length is `whole_size` bytes rides on a link of this `link` shaping, or

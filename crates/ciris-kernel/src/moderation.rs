@@ -54,6 +54,8 @@ use crate::window::{Outcome, WindowSpec};
 use crate::withdraws::{self, Parties, WithdrawRow};
 use crate::Row;
 use alloc::collections::BTreeSet;
+use alloc::string::{String, ToString};
+use alloc::vec::Vec;
 use core::ops::Sub;
 
 /// The window outcome word of a landed count (`landed_means`: carried).
@@ -181,6 +183,18 @@ pub trait ModerationRow: Row {
     fn view_withdraws(&self) -> Option<&Self::Id> {
         None
     }
+    /// On a `content_class:{class}` flag (`SeatRow::content_flag`): its `{class}`. Default: none.
+    fn flag_class(&self) -> Option<&str> {
+        None
+    }
+    /// On a content flag: the item it is against. Default: none.
+    fn flag_item(&self) -> Option<&Self::Id> {
+        None
+    }
+    /// On a `withdraws` of a content flag: the row it withdraws. Default: none.
+    fn flag_withdraws(&self) -> Option<&Self::Id> {
+        None
+    }
 }
 
 struct AsWithdraw<'a, R>(&'a R);
@@ -198,7 +212,12 @@ impl<R: ModerationRow> WithdrawRow for AsWithdraw<'_, R> {
 
 // whether view-consent `p` has an admitted withdrawal among the concluded rows (rule 1: the consent names no subject to the
 // withdrawal reading, so only the signer's own key ends it)
-fn withdrawn<R: ModerationRow>(c: &Concluded<'_, R>, same_author: &dyn Fn(&R::Key, &R::Key) -> bool, p: usize) -> bool {
+fn withdrawn<R: ModerationRow>(
+    c: &Concluded<'_, R>,
+    same_author: &dyn Fn(&R::Key, &R::Key) -> bool,
+    p: usize,
+    flag: bool,
+) -> bool {
     let pr = c.g.row(p);
     let past = |a: &R::Id, b: &R::Id| -> Result<bool, R::Id> {
         match (c.g.idx(a), c.g.idx(b)) {
@@ -225,7 +244,8 @@ fn withdrawn<R: ModerationRow>(c: &Concluded<'_, R>, same_author: &dyn Fn(&R::Ke
     };
     c.cs().iter().any(|&w| {
         let wr = c.g.row(w);
-        wr.view_withdraws() == Some(pr.id()) && withdraws::admits(&AsWithdraw(wr), &AsWithdraw(pr), &past, &who).is_ok()
+        (if flag { wr.flag_withdraws() } else { wr.view_withdraws() }) == Some(pr.id())
+            && withdraws::admits(&AsWithdraw(wr), &AsWithdraw(pr), &past, &who).is_ok()
     })
 }
 
@@ -247,7 +267,7 @@ pub fn consented<R: ModerationRow>(
             && r.view_sub() == Some(viewer)
             && r.view_cites().contains(item)
             && r.view_placed()
-            && !withdrawn(c, same_author, i)
+            && !withdrawn(c, same_author, i, false)
     })
 }
 
@@ -387,4 +407,127 @@ pub fn objections_missing<K: Ord + Clone, T: Ord + Copy + Sub<Output = T>>(
         BTreeSet::new()
     };
     Missing { needed, unheard }
+}
+
+/// What an item is, from the concluded rows (CC 4.5.13, "A moderator's withhold").
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Item {
+    /// No withhold stands, none was lifted and no vote went against it.
+    Shown,
+    /// After a lift or a vote against: consent-gated, never plain.
+    Gated,
+    /// Held by a withhold that stands.
+    Held,
+}
+
+/// A withhold that stands: the flag row, its signer and its class.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Flag<I, K> {
+    /// The flag row's id.
+    pub id: I,
+    /// Its signer.
+    pub signer: K,
+    /// Its `{class}`.
+    pub class: String,
+}
+
+/// [`item_state`]'s answer.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ItemRead<I, K> {
+    /// Held, gated or shown.
+    pub item: Item,
+    /// Every withhold that stands, ascending by id: "the flag" for a single display is the first.
+    pub flags: Vec<Flag<I, K>>,
+    /// The classes a reader's own consent must answer: that of every withhold that stands or was lifted, and the report's where the vote went
+    /// against.
+    pub needs: Vec<String>,
+}
+
+/// What an item is (CC 4.5.13, "A moderator's withhold"). A WITHHOLD is a `content_class:{class}` row against the item
+/// ([`ModerationRow::flag_item`]), signed by a holder of `moderate` at the head it names ([`crate::seat::content_withhold`]: a flag that names no
+/// head, or whose signer holds no such duty there, is the proposal that opens the window, and no withhold). It is a lone act of that duty and
+/// reads through the end rule (E1 to E8) as slash, takedown and quarantine do, with no carve-out. It ends by its signer's withdrawal
+/// ([`ModerationRow::flag_withdraws`]), or by the members' lift (`moderation_overturn`). Another moderator's act does not end it (a second flag
+/// is a second withhold) and a reconsideration row alone ends nothing. [`Item::Held`] while any withhold stands; [`Item::Gated`] after a lift or
+/// where the members' `vote` went against (never plain); else [`Item::Shown`]. `report_class`: the class a vote against gates under
+/// (`reported`). [`report_state`] is untouched; a host passes `withhold` to it as `item != Shown` where it wants one word. Persist passed
+/// `withhold: false` until this read. `moderation.py`'s `item_state`.
+#[allow(clippy::too_many_arguments)]
+pub fn item_state<R, S>(
+    c: &Concluded<'_, R>,
+    law: &crate::seat::SeatLaw,
+    spec: &S,
+    same_author: &dyn Fn(&R::Key, &R::Key) -> bool,
+    item: &R::Id,
+    own: Option<&R::Key>,
+    vote: Vote,
+    report_class: &str,
+) -> ItemRead<R::Id, R::Key>
+where
+    R: ModerationRow + crate::seat::SeatRow,
+    S: crate::cut::CutSpec<R>,
+{
+    use crate::seat::{content_withhold, Withhold};
+    let mut idx: Vec<usize> = c
+        .cs()
+        .iter()
+        .copied()
+        .filter(|&i| {
+            let r = c.g.row(i);
+            r.content_flag() && r.flag_item() == Some(item)
+        })
+        .collect();
+    idx.sort_by(|&a, &b| c.g.row(a).id().cmp(c.g.row(b).id()));
+    let (mut stands, mut lifted): (Vec<usize>, Vec<usize>) = (Vec::new(), Vec::new());
+    for i in idx {
+        let w = content_withhold(c, law, spec, c.g.row(i).id(), own);
+        if w == Withhold::No || withdrawn(c, same_author, i, true) {
+            continue;
+        }
+        match w {
+            Withhold::Stands => stands.push(i),
+            Withhold::Lifted => lifted.push(i),
+            _ => {}
+        }
+    }
+    let class = |i: usize| c.g.row(i).flag_class().unwrap_or("").to_string();
+    let against = vote == Vote::Against;
+    let state = if !stands.is_empty() {
+        Item::Held
+    } else if !lifted.is_empty() || against {
+        Item::Gated
+    } else {
+        Item::Shown
+    };
+    let mut needs: BTreeSet<String> = stands.iter().chain(lifted.iter()).map(|&i| class(i)).collect();
+    if against {
+        needs.insert(report_class.to_string());
+    }
+    ItemRead {
+        item: state,
+        flags: stands
+            .iter()
+            .map(|&i| Flag { id: c.g.row(i).id().clone(), signer: c.g.row(i).signer().clone(), class: class(i) })
+            .collect(),
+        needs: needs.into_iter().collect(),
+    }
+}
+
+/// What `viewer` is shown of an item whose read is `read`: a held or gated item only where the viewer's own standing `view_consent:{class}`
+/// naming it answers the class of EVERY entry of [`ItemRead::needs`] ([`consented`]); a reader's consent serves that reader alone.
+pub fn item_held_for<R: ModerationRow>(
+    c: &Concluded<'_, R>,
+    same_author: &dyn Fn(&R::Key, &R::Key) -> bool,
+    read: &ItemRead<R::Id, R::Key>,
+    viewer: &R::Key,
+    item: &R::Id,
+) -> Viewer {
+    if read.item == Item::Shown {
+        return Viewer::Shown;
+    }
+    if !read.needs.is_empty() && read.needs.iter().all(|k| consented(c, same_author, viewer, item, k)) {
+        Viewer::ShownByChoice
+    } else {
+        Viewer::Held
+    }
 }

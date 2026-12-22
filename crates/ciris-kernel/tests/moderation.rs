@@ -48,6 +48,22 @@ impl ModerationRow for TRow {
             None
         }
     }
+    fn flag_class(&self) -> Option<&str> {
+        self.kind.strip_prefix("content_class:")
+    }
+    fn flag_item(&self) -> Option<&String> {
+        match self.m.get("of") {
+            Some(J::Str(s)) if self.kind.starts_with("content_class:") => Some(s),
+            _ => None,
+        }
+    }
+    fn flag_withdraws(&self) -> Option<&String> {
+        if self.kind == "flag_withdraw" {
+            self.target.as_ref()
+        } else {
+            None
+        }
+    }
 }
 
 fn spec(secs: i64) -> WindowSpec<i64> {
@@ -284,4 +300,63 @@ fn voices_needed_is_the_seat_lanes_lift_count() {
             assert_eq!(got, Some(y as usize >= voices_needed(n as usize)), "{y} voices of {n}");
         }
     }
+}
+
+/// The moderator's content withhold (CC 4.5.13): what an item is and what a reader is shown, over rows the model concluded.
+#[test]
+fn what_an_item_is() {
+    use ciris_kernel::graph::Graph;
+    use ciris_kernel::layers::Concluded;
+    use ciris_kernel::moderation::{item_held_for, item_state, Item};
+    use ciris_kernel::Row;
+    let fx = fixture("moderation.json");
+    let law = law_of(fixture("owner_lane.json").at("law"));
+    let (mut n, mut bad) = (0usize, 0usize);
+    for case in fx.at("items").arr() {
+        for reversed in [false, true] {
+            let refs = case.at("refs").obj().iter().map(|(k, v)| (k.clone(), v.s().to_string())).collect();
+            let mut rows = rows_with_refs(case.at("rows").arr(), &refs);
+            if reversed {
+                rows.reverse();
+            }
+            let done = case.at("concluded").str_set();
+            let g = Graph::new(rows.iter());
+            let flags: Vec<bool> = (0..g.len()).map(|i| done.contains(Row::id(g.row(i)))).collect();
+            let c = Concluded::with(g, Some(flags));
+            let vote = match case.at("vote").s() {
+                "against" => Vote::Against,
+                "for" => Vote::For,
+                _ => Vote::None,
+            };
+            let item = "c1".to_string();
+            let read = item_state(&c, &law, &DictCut, &same, &item, None, vote, "reported");
+            let word = match read.item {
+                Item::Held => "held",
+                Item::Gated => "gated",
+                Item::Shown => "shown",
+            };
+            let flags: Vec<(String, String, String)> =
+                read.flags.iter().map(|f| (f.id.clone(), f.signer.clone(), f.class.clone())).collect();
+            let want = case.at("want");
+            let want_flags: Vec<(String, String, String)> = want
+                .at("flags")
+                .arr()
+                .iter()
+                .map(|f| (f.arr()[0].s().to_string(), f.arr()[1].s().to_string(), f.arr()[2].s().to_string()))
+                .collect();
+            n += 1;
+            let mut ok = word == want.at("item").s() && flags == want_flags && read.needs == want.at("needs").strs();
+            for v in case.at("viewers").arr() {
+                let viewer = v.arr()[0].s().to_string();
+                let got = viewer_word(item_held_for(&c, &same, &read, &viewer, &item));
+                ok &= got == v.arr()[1].s();
+            }
+            if !ok {
+                bad += 1;
+                eprintln!("  {} (reversed {reversed}): crate {word} {flags:?} {:?}", case.at("name").s(), read.needs);
+            }
+        }
+    }
+    report("what an item is under a moderator's withhold (check_moderation.py items)", n, bad);
+    assert_eq!(bad, 0);
 }

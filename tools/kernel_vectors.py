@@ -37,7 +37,7 @@ import seat as ST  # noqa: E402
 
 CK = ST.CK
 FORM = "ciris-kernel-cases/1"
-CONSTITUTION = "CIRISConstitution rc24 214a9d7"
+CONSTITUTION = "CIRISConstitution rc24 e74fe24"
 DAY_MS = 86400000
 SUPPLIED_UNTIL_MS = 90 * DAY_MS          # a TEST CONSTANT (VECTORS.md): a node or agent key's record ends here
 PROPOSAL_MS = 30 * DAY_MS                 # a proposal's expires_at, after its own asserted_at

@@ -66,3 +66,9 @@ numbers	a harness end of 1 day	steady state m*e*r = 2110 rows (230.0 keys)
 numbers	a harness end of 1 minute	steady state m*e*r = 1 rows (0.2 keys)
 numbers	per dead key after compaction	the STUBS of the rows a count reads (signed inside its record and in the past of its ends) and of the record they name; the BYTES only of the rows a live row names; nothing else; no refusal digest is kept
 numbers	rows a key (shape only)	r = 2 + 1650/230 = 9.2
+successor	two rotations of K, to A and to B, neither naming the other: no successor, and both are ends of K	None
+successor	a third rotation of K that names both, to A: the successor is A (the frontier is the one row)	A
+successor	the person's self roster voids the rotation to B: the successor is A	A
+successor	a joining rotation to A that names both, and the roster voids the first rotation to A only: the joining rotation stands, the successor is A	A
+successor	the same, the roster voiding both rotations to A (it cites each): both are dropped before the frontier, the successor is B	B
+successor	the same, the roster voiding the joining rotation only: the rotations to A and to B are concurrent again, no successor	None

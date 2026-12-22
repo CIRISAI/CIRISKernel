@@ -529,6 +529,79 @@ def want_kl():
     return [c[-1] for _, _, checks in KL for c in checks]
 
 
+# O13: a binding the owned key has not cosigned is not in force and starts no wait. Read over the seat rule (a row is concluded
+# only where its signers are the ones its kind needs): the owner's person registration, then a binding of node N to owner O.
+HB_RULE = lambda r, P, past: ST.seat_rule(r, P, past)
+HB_REG = ST.offer("oreg", "O", "O", "registered", "O", "self", ())
+HB = [
+    ("both voices: the node signs, the owner cosigns: O owns N", [HB_REG, ST.offer("b", "N", "O", "owner", "N", "self", (),
+                                                                                    cosigners=("O",))], "O"),
+    ("the owner's voice alone (the node has not cosigned): no owner", [HB_REG, ST.offer("b", "O", "O", "owner", "N", "self", ())],
+     None),
+    ("the owner's voice alone, the owner cosigning itself: no owner", [HB_REG, ST.offer("b", "O", "O", "owner", "N", "self", (),
+                                                                                         cosigners=("O",))], None),
+    ("the node's voice alone (the owner has not cosigned): no owner", [HB_REG, ST.offer("b", "N", "O", "owner", "N", "self", ())],
+     None),
+]
+
+
+# O14: an owner binding that names a group (`on_behalf_of`): an affiliation's binding is a steward's; one naming a held group of another kind
+# concludes nothing for any reading (no owner, no rival, no re-binding of any row); one naming a group not held counts for nothing yet
+HG_REG = [ST.offer("o1reg", "O1", "O1", "registered", "O1", "self", ()), ST.offer("o2reg", "O2", "O2", "registered", "O2", "self", ())]
+HG_AFF = ST.found("aff", "p1", ("p1", "p2"), cosigners=("p2",), declared_cohort="affiliations")
+HG_ROOM = ST.found("grp", "p1", ("p1", "p2"), cosigners=("p2",))
+
+
+def _hb(i, owner, names=(), **kw):
+    return ST.offer(i, "N", owner, "owner", "N", "self", tuple(names), cosigners=(owner,), **kw)
+
+
+HG = [
+    ("a binding naming an affiliation is the steward's: O1 owns N", HG_REG + [HG_AFF, _hb("b0", "O1", on_behalf_of="aff")], "O1"),
+    ("a binding naming a held group that is no affiliation concludes nothing: no owner", HG_REG + [HG_ROOM, _hb("b0", "O1", on_behalf_of="grp")], None),
+    ("a binding naming a group not held counts for nothing yet: no owner", HG_REG + [_hb("b0", "O1", on_behalf_of="zz")], None),
+    ("a re-binding that names a group that is no affiliation replaces nothing: O1 still owns",
+     HG_REG + [HG_ROOM, _hb("b0", "O1"), _hb("b1", "O2", names=("b0",), on_behalf_of="grp")], "O1"),
+    ("a re-binding that names an affiliation re-binds: O2 owns", HG_REG + [HG_AFF, _hb("b0", "O1"),
+                                                                        _hb("b1", "O2", names=("b0",), on_behalf_of="aff")], "O2"),
+    ("a concurrent binding to another owner that names a group that is no affiliation is no rival: O1 owns",
+     HG_REG + [HG_ROOM, _hb("b0", "O1"), _hb("b1", "O2", on_behalf_of="grp")], "O1"),
+    ("a concurrent binding to another owner that names an affiliation is a rival: two owners is none",
+     HG_REG + [HG_AFF, _hb("b0", "O1"), _hb("b1", "O2", on_behalf_of="aff")], None),
+]
+
+
+def ans_hg():
+    out = []
+    for _, rows, _ in HG:
+        S = conclude(rows)
+        out.append((ST.Seats(S).owner("N"), ST.live_owner(S, "N")))
+    return out
+
+
+def problems_hg():
+    return ["O14 %s: got %r, want %r" % (n, g, (w, w)) for (n, _, w), g in zip(HG, ans_hg()) if g != (w, w)]
+
+
+def ans_hb():
+    out = []
+    for _, rows, _ in HB:
+        S = CK.concluded(CK.kept(list(rows)), HB_RULE)
+        ids = [r["id"] for r in rows]
+        out.append((ST.Seats(S).owner("N"), ST.live_owner(S, "N"), ST.live_binding(S, "N") is not None,
+                    sorted(ST.nodes_of(S, "O")), any(x is not None for x in ST.owner_at_rows(S, "N", ids)), S.C.get("b")))
+    return out
+
+
+def problems_hb():
+    bad = []
+    for (n, _, owner), g in zip(HB, ans_hb()):
+        want = (owner, owner, owner is not None, ["N"] if owner else [], owner is not None)
+        if g[:5] != want:
+            bad.append("O13 %s: got %r, want %r" % (n, g, want))
+    return bad
+
+
 def problems():
     out = []
     REV[0] = False
@@ -566,11 +639,11 @@ def problems():
         if g != w: out.append("O12 %s: got %r, want %r" % (n, g, w))
     for (n, _, _, w), g in zip(LKC, ans_lkc()):
         if g != w: out.append("O12 %s: got %r, want %r" % (n, g, w))
-    return out
+    return out + problems_hb() + problems_hg()
 
 
 def everything():
-    return (ans_ob(), ans_or(), ans_oa(), ans_oc(), ans_ma(), ans_au(), ans_lh(), ans_lr(), ans_ar(), ans_kl(), ans_ow(), ans_oo(), ans_lk(), ans_lkc())
+    return (ans_ob(), ans_or(), ans_oa(), ans_oc(), ans_ma(), ans_au(), ans_lh(), ans_lr(), ans_ar(), ans_kl(), ans_ow(), ans_oo(), ans_lk(), ans_lkc(), ans_hg(), ans_hb())
 
 
 PLANTS = [(ST, "binding_picks_least"), (ST, "owner_confers_exact"), (ST, "owner_confers_reversed"),
@@ -581,7 +654,7 @@ PLANTS = [(ST, "binding_picks_least"), (ST, "owner_confers_exact"), (ST, "owner_
           (ST, "owner_read_at_head"), (ST, "owner_split_unseen"), (ST, "gate_in_past_only"), (ST, "gate_reads_end_whole"),
           (ST, "owner_revocation_unread"), (ST, "owner_revocation_any_binding"), (ST, "binding_owner_from_kid"),
           (ST, "binding_author_unchecked"), (ST, "binding_author_own_party_unread"), (ST, "binding_stray_cosigner"), (ST, "link_owner_live_only"),
-          (ST, "link_roster_live_only"), (ST, "link_both_signed"), (ST, "link_owned_unread"), (ST, "link_owned_live_only")]
+          (ST, "link_roster_live_only"), (ST, "link_both_signed"), (ST, "link_owned_unread"), (ST, "link_owned_live_only"), (ST, "behalf_unread")]
 
 
 def main():
@@ -614,6 +687,11 @@ def fixture(with_refs, key_end_enc):
     for (name, rows, node, t, want) in OB:
         r, refs = rows_of(rows)
         out["binding"].append({"name": name, "rows": r, "refs": refs, "node": node, "t": t, "want": want})
+    for (name, rows, w) in HG:
+        r, refs = rows_of(rows)
+        lb = ST.live_binding(conclude(rows), "N")
+        out["binding"].append({"name": name, "rows": r, "refs": refs, "node": "N", "t": None,
+                               "want": None if lb is None else {"owner": lb["owner"], "bindings": lb["bindings"]}})
     for (name, rows, node, caller, scope, t, want) in OC:
         r, refs = rows_of(rows)
         out["confers"].append({"name": name, "rows": r, "refs": refs, "node": node, "caller": caller, "scope": scope,

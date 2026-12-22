@@ -74,9 +74,27 @@ Sources (all under models/):
     copy      causal_kernel/check_copy.py: what a node does with a row for a party (hold, offer, serve, park, discard), what the
               answer read, and the standing between two node keys (kernel 0.6): its case table and a sample of its
               sweep. tests/copy.rs replays it through copy::route and copy::between.
+    manifest  causal_kernel/check_manifest.py: does a manifest row stand (kernel 0.9.0; CC 3.1.2.1): every named case (and CC's ten
+              answers), the row asked about not held, a deterministic sample of the sweep worlds and every world of builds
+              that compose, each with the whole answer. tests/manifest.rs replays it through manifest::stands.
+    manifest_ends causal_kernel/check_manifest_ends.py (kernel 0.9.0): lines 8 and 16 of a manifest row read flat, over every small world of a
+              row, its grant's end, its receipts and a re-binding. tests/manifest_ends.rs replays it through manifest::ends.
+    manifest_rows causal_kernel/check_manifest_rows.py (kernel 0.9.0): does a manifest row stand, end to end from rows (bundles, grants,
+              acceptances, bindings, declines, receipts, withdrawals), every fact from the model function that is its source.
+              tests/manifest_rows.rs replays it through manifest::Held and stands_held.
+    root_descent trust_root/check_root_descent.py (kernel 0.9.0): descent from a bundle (P3:85) and a counted withdrawal of a grant (CC 4.2.1 (3)),
+              each case in every order its bundles arrive in. tests/root_descent.rs replays it through Root::descends and
+              Root::withdrawal_counts.
+    key_grant causal_kernel/check_key_grant.py (kernel 0.9.0, CC 3.3.2): does a key grant conclude: the legs, the signer's own end, a forward, the
+              seat lane's out-of-force read. tests/key_grant.rs replays it through key_grant::concludes and key_grant::in_force_at.
+    half_binding causal_kernel/check_half_binding.py (kernel 0.9.0, CC 3.2): a node with no binding in force has no standing of its own in a room, an
+              audience or a count. tests/half_binding.rs replays it through the owner reads, copy::route and blob::may_receive.
+    study     causal_kernel/check_study.py (kernel 0.9.0, CC 3.1.12): the study record read: a signer's group by (iss, dimension, record),
+              its heads, its end, the door of a row from facts. tests/study.rs replays it through study::read and study::door.
     blob      causal_kernel/check_blob.py: no byte of a blob moves without a receipt at its source (CC 3.1.3.3, CC 5.3.2; kernel
               0.6.6): the offer's and the receive's gates over file rows and custody:ack:v1 rows, and the receipt's
-              own held reading. tests/blob.rs replays it through blob::may_offer, blob::may_receive and blob::held_here.
+              own held reading; and (0.9.0, CC 3.1.3.3) custody, audience containment, a blob kept by another row, and the offer's custody gate.
+              tests/blob.rs replays it through blob::may_offer, may_offer_under, may_receive, held_here, custody_for and kept_by_other_row.
     revoke_all causal_kernel/check_revoke_all.py: a key's revocation with no revoked_after is revoke-all, several revocations
               bound at the least (kernel 0.6.10). tests/revoke_all.rs replays it through key_end.
     kept      causal_kernel/check_kept.py: the family model's kept cell (subject_may_withdraw) and the signer's kept copy (kernel
@@ -344,7 +362,7 @@ def seat_answers(S, ST, WN, CUT, CP, readers=()):
     return out
 
 
-REF_FIELDS = ("obj", "over", "room")
+REF_FIELDS = ("obj", "over", "room", "on_behalf_of")
 
 
 def row_ref(i):
@@ -371,7 +389,8 @@ def with_refs(rows, table, fields=REF_FIELDS):
         for f in fields:
             v = r.get(f)
             if isinstance(v, str):
-                ref = row_ref(v) if v in ids else key_ref(v)
+                # an organisation named in `on_behalf_of` is a group, a row, whether or not its founding record is held
+                ref = row_ref(v) if v in ids or f == "on_behalf_of" else key_ref(v)
                 table["|".join(map(str, ref)) if isinstance(ref, list) else ref] = v
                 e[f] = ref
         out.append(e)
@@ -1199,7 +1218,9 @@ def key_end_cases():
             "nows": list(CKE.NOWS), "required": sorted(KE.END_REQUIRED), "forbidden": sorted(KE.END_FORBIDDEN),
             "pool": pool, "worlds": worlds, "pin": pin,
             "first_key": [{"name": n, "rows": [row_enc(r) for r in rows], "key": k, "roster": list(ro), "want": w}
-                          for n, rows, k, ro, w in CKE.FK]}
+                          for n, rows, k, ro, w in CKE.FK],
+            "successor": [{"name": n, "rows": [row_enc(r) for r in rows], "key": k, "roster": list(ro), "want": w, "ends": e}
+                          for n, rows, k, ro, w, e in CKE.SUCC]}
 
 
 def undecided_cases(AC):
@@ -1466,6 +1487,16 @@ def owner_lane_cases():
     return out
 
 
+def key_grant_cases():
+    """check_key_grant.py's cases (kernel 0.9.0, CC 3.3.2): does a key grant conclude, the signer's own end by the end rule, a
+    forward, and the seat lane's out-of-force read."""
+    import check_key_grant as KGC
+    assert not KGC.problems_of_cases()
+    out = KGC.fixture(with_refs)
+    out["law"] = key_person_cases()["law"]
+    return out
+
+
 def mls_cases():
     """check_mls.py's cases (CC 5.1, CC 5.4.4): the leaves at a roster head, the live vouches of a device, the delta."""
     import check_mls as MLC
@@ -1654,6 +1685,9 @@ def main():
     dump("device_list.json", device_list_cases(), out)
     dump("next_names.json", next_names_cases(), out)
     dump("owner_lane.json", owner_lane_cases(), out)
+    dump("key_grant.json", key_grant_cases(), out)
+    import check_half_binding as HBC
+    dump("half_binding.json", HBC.fixture(with_refs), out)
     dump("mls.json", mls_cases(), out)
     dump("mls_commit.json", mls_commit_cases(), out)
     dump("mls_m2.json", mls_m2_cases(), out)
@@ -1707,10 +1741,20 @@ def main():
     dump("copy.json", CPC.fixture(), out)
     import check_planes as PLC
     dump("planes.json", PLC.fixture(), out)
+    import check_manifest as MFC
+    dump("manifest.json", MFC.fixture(), out)
+    import check_manifest_ends as MFE
+    dump("manifest_ends.json", MFE.fixture(), out)
+    import check_manifest_rows as MFR
+    dump("manifest_rows.json", MFR.fixture(), out)
+    import check_root_descent as CRD
+    dump("root_descent.json", CRD.fixture(), out)
     import check_blind as BLC
     dump("blind.json", BLC.fixture(), out)
     import check_blob as BBC
     dump("blob.json", BBC.fixture(), out)
+    import check_study as STC
+    dump("study.json", STC.fixture(), out)
     import check_revoke_all as RAC
     dump("revoke_all.json", RAC.fixture(), out)
     import check_kept as KPC

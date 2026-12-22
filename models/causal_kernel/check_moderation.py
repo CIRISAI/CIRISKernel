@@ -28,6 +28,8 @@ sys.dont_write_bytecode = True
 sys.path.insert(0, HERE)
 import causal_kernel as CK  # noqa: E402
 import moderation as M  # noqa: E402
+import seat as ST  # noqa: E402
+import window as WN  # noqa: E402
 
 REV = [False]
 
@@ -228,6 +230,133 @@ def wants():
     return [c[-1] for c in VOTE + REPORT + VIEW + LIFT + MISSING]
 
 
+
+# ---- Part 6  the moderator's content withhold (CC 4.5.13) ---------------------------------------------------------------------
+# A room g of four: p1 and p2 hold `moderate`, p3 and p4 are members; p3 posted the item c1. A flag is a `content_class:{class}` row
+# against the item, at the room's scope, naming the roster head it reads. Every case is read in both arrival orders of its rows.
+IG = ST.found("g", "p1", ("p1", "p2", "p3", "p4"), {"moderate": ("p1", "p2")}, cosigners=("p2", "p3", "p4"))
+IC1 = CK.row("c1", "post", "p3", ("g",), room="g")
+IW = [IG, IC1]
+
+
+def flag(i, signer, cls="harm", heads=("g",), names=(), **kw):
+    return ST.R(i, "content_class:" + cls, signer, tuple(heads) + ("c1",) + tuple(names), obj="g", head=tuple(heads), of="c1",
+                window="moderation_overturn", **kw)
+
+
+IOB = lambda i, k, a: WN.answer(i, k, a, "object")
+ILIFT = lambda i, objs, a: ST.offer(i, "p2", (), "act", "g", "group", (a,) + tuple(objs) + ("g",), head=("g",), cites=(a,),
+                                    policy="moderation_overturn", cosigners=())
+ILAY = lambda a: ST.withdraw("ld", "p1", "g", (a,), scope="moderate")
+IACK = lambda a: CK.row("q2", "ack", "p2", (a,), of=a)
+ILIFTED = [flag("f1", "p1"), IOB("o2", "p2", "f1"), IOB("o3", "p3", "f1"), IOB("o4", "p4", "f1"), ILIFT("lf", ("o2", "o3", "o4"), "f1")]
+IDT = ST.offer("dt", "p1", "p3", "moderate", "g", "group", ("g",), head=("g",), cosigners=("p2", "p3"), counted="duty",
+               policy="duty_confer")
+VC = lambda i, k, cls: M.view_consent(i, k, k, cls, ["c1"])
+H1 = {"item": "held", "flags": [("f1", "p1", "harm")], "needs": ["harm"]}
+SHOWN = {"item": "shown", "flags": [], "needs": []}
+# name, rows, vote, want the item, [(viewer, want shown)]
+ITEMS = [
+    ("a moderator's flag is a withhold: the item is held", IW + [flag("f1", "p1")], "none", H1, []),
+    ("`reported` by a moderator is a withhold and opens no window", IW + [flag("f1", "p1", "reported")], "none",
+     {"item": "held", "flags": [("f1", "p1", "reported")], "needs": ["reported"]}, []),
+    ("the same row by a member with no such duty is the proposal, no withhold", IW + [flag("f1", "p3", "reported")], "none", SHOWN, []),
+    ("a flag that names no head is the proposal", IW + [flag("f1", "p1", heads=())], "none", SHOWN, []),
+    ("a signer that holds `moderate` only at a later head: a flag naming the earlier head is no withhold",
+     IW + [IDT, flag("f1", "p3")], "none", SHOWN, []),
+    ("the same signer, the flag naming the head it holds the duty at: a withhold",
+     IW + [IDT, flag("f1", "p3", heads=("dt",))], "none", {"item": "held", "flags": [("f1", "p3", "harm")], "needs": ["harm"]}, []),
+    ("it ends by its signer's withdrawal", IW + [flag("f1", "p1"), M.flag_withdraw("w1", "p1", "f1")], "none", SHOWN, []),
+    ("another moderator's withdrawal ends nothing", IW + [flag("f1", "p1"), M.flag_withdraw("w1", "p2", "f1")], "none", H1, []),
+    ("a second flag is a second withhold: the first signer's withdrawal leaves the second",
+     IW + [flag("f1", "p1"), flag("f2", "p2"), M.flag_withdraw("w1", "p1", "f1")], "none",
+     {"item": "held", "flags": [("f2", "p2", "harm")], "needs": ["harm"]}, []),
+    ("two flags: both are listed, the least id first", IW + [flag("f2", "p2"), flag("f1", "p1")], "none",
+     {"item": "held", "flags": [("f1", "p1", "harm"), ("f2", "p2", "harm")], "needs": ["harm"]}, []),
+    ("another moderator's act does not end it: a second moderator's flag of another class", IW + [flag("f1", "p1"),
+                                                                                                  flag("f2", "p2", "infohazard")],
+     "none", {"item": "held", "flags": [("f1", "p1", "harm"), ("f2", "p2", "infohazard")], "needs": ["harm", "infohazard"]}, []),
+    ("the members' lift ends it: the item is gated, never plain", IW + ILIFTED, "none",
+     {"item": "gated", "flags": [], "needs": ["harm"]}, []),
+    ("a vote against alone: gated", IW + [IC1], "against", {"item": "gated", "flags": [], "needs": ["reported"]}, []),
+    ("a withhold signed after a lift is a further act and holds again", IW + ILIFTED + [flag("f2", "p1", names=("lf",))], "none",
+     {"item": "held", "flags": [("f2", "p1", "harm")], "needs": ["harm"]}, []),
+    ("a reconsideration row alone ends nothing", IW + [flag("f1", "p1"), ST.R("rc", "reconsideration:new_evidence", "p4",
+                                                                              ("f1", "g"), obj="g", head=("g",), cites=("f1",),
+                                                                              outcome="reversed", window="moderation_overturn")],
+     "none", H1, []),
+    ("E2: its signer lays `moderate` down after it: out of force from the end's head", IW + [flag("f1", "p1"), ILAY("f1")], "none",
+     SHOWN, []),
+    ("E8: another holder of `moderate` receipts it first: it stays in force", IW + [flag("f1", "p1"), IACK("f1"), ILAY("f1")], "none",
+     H1, []),
+    ("E4: a flag signed after its signer's lay-down (the end in its past) is no withhold in force",
+     IW + [ILAY("g"), flag("f1", "p1", names=("ld",))], "none", SHOWN, []),
+    ("E7: its signer's seat is live and no end is held: in force", IW + [flag("f1", "p1")], "none", H1, []),
+    ("a reader sees a held item only where their own consent answers its class",
+     IW + [flag("f1", "p1"), VC("v1", "p3", "harm")], "none", H1, [("p3", "shown_by_choice"), ("p4", "held")]),
+    ("a consent of another class does not serve", IW + [flag("f1", "p1"), VC("v1", "p3", "reported")], "none", H1, [("p3", "held")]),
+    ("every live withhold's class must be answered: harm alone is not enough", IW + [flag("f1", "p1"), flag("f2", "p2", "infohazard"),
+                                                                                  VC("v1", "p3", "harm")], "none",
+     {"item": "held", "flags": [("f1", "p1", "harm"), ("f2", "p2", "infohazard")], "needs": ["harm", "infohazard"]}, [("p3", "held")]),
+    ("both classes answered: shown by the reader's choice", IW + [flag("f1", "p1"), flag("f2", "p2", "infohazard"),
+                                                                   VC("v1", "p3", "harm"), VC("v2", "p3", "infohazard")], "none",
+     {"item": "held", "flags": [("f1", "p1", "harm"), ("f2", "p2", "infohazard")], "needs": ["harm", "infohazard"]},
+     [("p3", "shown_by_choice")]),
+    ("after a lift the item stays consent-gated: the reader's consent of its class shows it to that reader alone",
+     IW + ILIFTED + [VC("v1", "p3", "harm")], "none", {"item": "gated", "flags": [], "needs": ["harm"]},
+     [("p3", "shown_by_choice"), ("p4", "held")]),
+    ("a consent withdrawn by its signer withholds the item from that reader again",
+     IW + [flag("f1", "p1"), VC("v1", "p3", "harm"), M.view_withdraw("vw", "p3", "v1")], "none", H1, [("p3", "held")]),
+    ("an item with no withhold is shown to everyone", IW + [flag("f1", "p3", "reported")], "none", SHOWN, [("p4", "shown")]),
+]
+ITEM_PLANTS = ["item_second_flag_ends", "item_lift_plain", "item_withdrawn_unread", "flag_stranger_withdraws", "item_vote_against_unread",
+               "item_class_merged", "withhold_head_unread", "withhold_duty_unread", "withhold_end_unread", "withhold_lift_unread"]
+
+
+def item_conclude(rows):
+    rule = lambda r, P, past: True if r["kind"] in ("view_consent", "view_withdraw", "flag_withdraw") else WN.rule(r, P, past)
+    return CK.concluded(CK.kept(list(rows[::-1] if REV[0] else rows)), rule)
+
+
+def item_answers():
+    out = []
+    for _, rows, vote, want, viewers in ITEMS:
+        S = item_conclude(rows)
+        read = M.item_state(S, "c1", vote=vote)
+        out.append((read, [(v, M.item_held_for(S, read, v, "c1")) for v, _ in viewers]))
+    return out
+
+
+def item_problems():
+    out = []
+    REV[0] = False
+    fwd = item_answers()
+    REV[0] = True
+    try:
+        if item_answers() != fwd:
+            out.append("ITEM ORDER: an answer differs with the rows in reverse")
+    finally:
+        REV[0] = False
+    for (n, _, _, want, viewers), (g, gv) in zip(ITEMS, fwd):
+        if g != want or gv != list(viewers):
+            out.append("item: %s: got %r %r, want %r %r" % (n, g, gv, want, viewers))
+    return out
+
+
+def item_plants():
+    base = item_answers()
+    out = []
+    for name in ITEM_PLANTS:
+        M.MUT.add(name)
+        ST.MUT.add(name)
+        try:
+            out.append((name, item_answers() != base))
+        finally:
+            M.MUT.discard(name)
+            ST.MUT.discard(name)
+    return out
+
+
 def problems():
     out = []
     REV[0] = False
@@ -246,7 +375,7 @@ def problems():
         for y in range(0, n + 1):
             if (y >= M.voices_needed(n)) != (2 * y > n and y >= 2):
                 out.append("voices_needed(%d) disagrees at %d voices" % (n, y))
-    return out
+    return out + item_problems()
 
 
 PLANTS = ["vote_against_deletes", "undefended_survives", "vote_reversed_by_close", "keep_unread", "withhold_unread",
@@ -272,8 +401,12 @@ def main():
         print("  plant %-28s %s" % (name, "caught" if caught else "NOT CAUGHT"))
         missed += not caught
     n = len(names())
-    print("RESULT: %s: %d cases, %d of %d planted breaks caught"
-          % ("ok" if not bad and not missed else "%d problems" % (len(bad) + missed), n, len(PLANTS) - missed, len(PLANTS)))
+    for name, caught in item_plants():
+        print("  plant %-28s %s" % (name, "caught" if caught else "NOT CAUGHT"))
+        missed += not caught
+    print("RESULT: %s: %d cases, %d item cases, %d of %d planted breaks caught"
+          % ("ok" if not bad and not missed else "%d problems" % (len(bad) + missed), n, len(ITEMS),
+             len(PLANTS) + len(ITEM_PLANTS) - missed, len(PLANTS) + len(ITEM_PLANTS)))
     return 1 if bad or missed else 0
 
 
@@ -289,6 +422,15 @@ def fixture(with_refs):
         refs = {}
         out["viewer"].append({"name": name, "state": state, "rows": with_refs(rows, refs), "refs": refs,
                               "viewer": viewer, "want": want})
+
+    out["items"] = []
+    for (name, rows, vote, want, viewers) in ITEMS:
+        refs = {}
+        S = item_conclude(rows)
+        out["items"].append({"name": name, "rows": with_refs(rows, refs), "refs": refs, "vote": vote,
+                             "concluded": sorted(r["id"] for r in rows if S.C.get(r["id"])),
+                             "want": {"item": want["item"], "flags": [list(f) for f in want["flags"]], "needs": want["needs"]},
+                             "viewers": [list(v) for v in viewers]})
 
     def lift(a):
         members, author, objs, act, secs, fresh, now = a

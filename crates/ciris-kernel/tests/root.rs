@@ -547,7 +547,7 @@ fn root_chain_replay() {
 
 /// A root grant's acceptance is the owner's: the seat lane reads it through the standing reading, and each refusal is a
 /// registered outcome that concludes nothing (`acceptance_by_grantee`, `grantee_has_no_owner`,
-/// `acceptance_other_binding`), against `check_delegation.py`'s `ROOT_CASES`.
+/// `acceptance_other_binding`, `acceptance_not_by_owner`), against `check_delegation.py`'s `ROOT_CASES`.
 #[test]
 fn root_acceptance_is_the_owners() {
     let fx = fixture("root_chains.json");

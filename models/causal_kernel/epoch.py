@@ -58,6 +58,8 @@ def mint_covers(past, rows, removals, plant=None):
     if not rows: return False
     if plant == "mint_any_row":
         return all(any(past(r, g["id"]) for g in rows) for r in removals)
+    if plant == "mint_ignores_concurrent":
+        return all(past(r, g["id"]) or not past(g["id"], r) for g in rows for r in removals)
     return all(past(r, g["id"]) for g in rows for r in removals)
 
 

@@ -339,6 +339,32 @@ class Persons:
         return p is not None and self.voice(k) == p
 
 
+def contains(a, b, person):
+    """Whether audience `a` contains audience `b` (CC 3.1.3.3): everyone who receives `b` receives `a`.
+    EVERYONE contains any audience; no set of keys contains EVERYONE; an empty audience is contained by any. Otherwise every key
+    of `b` is reached by `a`: it is in `a`, or a key of its PERSON is (`person.voice`, `person.keys`: the keys seated on that
+    person's self roster; a pseudonym's key and an agent's or node's key have no person of the reader's here and reach only as
+    themselves, CC 5.4.6). MUTATIONS contains_reversed (b contains a), contains_person_unread (a key reaches only as itself),
+    contains_everyone_in_keys (a set of keys contains EVERYONE), contains_empty_not (an empty audience is not contained)."""
+    if "contains_reversed" in MUT:
+        a, b = b, a
+    if a == EVERYONE:
+        return True
+    if b == EVERYONE:
+        return "contains_everyone_in_keys" in MUT
+    if not b:
+        return "contains_empty_not" not in MUT
+
+    def reach(x):
+        if x in a:
+            return True
+        if "contains_person_unread" in MUT:
+            return False
+        p = person.voice(x)
+        return p is not None and any(y in a for y in person.keys(p))
+    return all(reach(x) for x in b)
+
+
 def persons_over(S):
     """The Persons a concluded seat-model set S gives: seat.rep_of over its rows, seat.person_keys over it."""
     import seat as ST
