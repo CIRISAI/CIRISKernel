@@ -26,6 +26,12 @@ BOB = ("peer", "bob")
 KR = row("kr", "key:record", signer="x")                                  # a key record: commons
 CHAT = row("c1", "chat:msg", signer="alice", scope="community", room="r1", names=["r1"])
 FILE = row("f1", "file:1", signer="alice")                                # a file row: commons
+BMAN = row("bm1", "provenance:build_manifest:linux-x86_64", signer="alice")
+FMAN = row("fm1", "provenance:file_manifest:linux-x86_64", signer="alice")
+AFIL = row("af1", "agent_files:build:linux-x86_64", signer="alice")
+CUST = row("cu1", "custody:ack", signer="alice")
+BLOC = row("bl1", "provenance:build_manifest:linux-x86_64:locale:en", signer="alice")
+BYTES = link(attributed="bob", wants="bytes")
 ADDR = row("a1", "identity:occurrence", signer="alice", scope="addressed", named=["bob"])
 ME = {"me": "me"}
 
@@ -94,6 +100,15 @@ CASES = [
      []),
     ("peer: the bytes of a row that is no file are not", CHAT, BOB, link(attributed="bob", wants="bytes"),
      W(roster=R1), "offer", [], [], [], []),
+    # the bytes of a blob are served under the own family of the row that cites it (CC 2.6.1.4, CC 3.1.2.1)
+    ("blob: a build manifest's bytes are served", BMAN, BOB, BYTES, W(), "serve", [], [], [], []),
+    ("blob: a file manifest's bytes are served", FMAN, BOB, BYTES, W(), "serve", [], [], [], []),
+    ("blob: an agent build file's bytes are served", AFIL, BOB, BYTES, W(), "serve", [], [], [], []),
+    ("blob: a build manifest's row is offered", BMAN, BOB, ATT, W(), "offer", [], [], [], []),
+    ("blob: a custody row is never a route to bytes", CUST, BOB, BYTES, W(), "offer", [], [], [], []),
+    ("blob: a build manifest's locale form is not in the set", BLOC, BOB, BYTES, W(), "offer", [], [], [], []),
+    ("blob: a build manifest's bytes over 16 KiB on a shaped-only link", BMAN, BOB,
+     link(attributed="bob", shaping="shaped_only", wants="bytes", size=16385), W(), "refused_too_large", [], [], [], []),
     # consent (Q15)
     ("consent: a replicated row with no grant", CHAT, BOB, ATT, W(roster=R1, replicated=["c1"]), "no_consent", [], [],
      [], []),
@@ -241,7 +256,7 @@ PLANTS = [
     "hold_required_unread", "hold_trust_unread", "reads_names_unread", "reads_room_unread", "reads_key_unread",
     "between_room_unread", "between_room_first", "between_member_only", "between_seat_unread", "between_contact_one_side",
     "between_contact_unread", "takedown_settled_unread", "head_wait_unplaced", "frame_limit_fixed",
-    "wb_first_admitted", "wb_wait_wins", "wb_last_wait",
+    "blob_family_file_only", "wb_first_admitted", "wb_wait_wins", "wb_last_wait",
 ]
 
 
@@ -372,8 +387,10 @@ def sweep_problems(limit=3, first=False):
 
 def misses(plant=None):
     saved = set(CP.MUT)
+    saved_pl = set(CP.PL.MUT)
     if plant:
         CP.MUT.add(plant)
+        CP.PL.MUT.add(plant)
     try:
         hit = problems_of_cases()
         if plant:
@@ -382,6 +399,8 @@ def misses(plant=None):
     finally:
         CP.MUT.clear()
         CP.MUT |= saved
+        CP.PL.MUT.clear()
+        CP.PL.MUT |= saved_pl
 
 
 def fixture():

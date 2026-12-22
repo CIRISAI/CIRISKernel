@@ -1,6 +1,6 @@
 """
 planes.py: WHICH LINK A THING RIDES (CC 5.4.3, "Two planes"; "Who holds shaped links, and what rides them").
-The Rust twin is `planes::plane`, `planes::plane_bytes`, `planes::bulk_family` and `planes::file_family`.
+The Rust twin is `planes::plane`, `planes::plane_bytes`, `planes::bulk_family`, `planes::file_family` and `planes::blob_family`.
 Constitution v1.0-rc23-pre10 (CC 3.1.3.4, CC 5.4.3): "The plane of a file's bytes is decided by the file's whole size,
 its `size` member, never by the row's encoded length. The row of a large file carries no bytes and rides a shaped link
 as any row does."
@@ -33,6 +33,7 @@ Planted breaks (MUT), each must change a case of check_planes.py:
     too_large_any_family   any row over 16 KiB on a shaped-only link is too large (the file bound read as a row bound)
     none_is_row            an unshaped link chooses the row plane
     head_not_bulk          a stream's head is not a bulk family
+    blob_family_file_only  only a file row cites its blob by digest (the bytes of the other three families are not served)
 """
 import sys
 
@@ -63,6 +64,22 @@ def bulk_family(family):
 
 def file_family(family):
     return matches("file:{version}", family)
+
+
+BLOB = ("file:{version}", "provenance:build_manifest:{target}", "provenance:file_manifest:{target}",
+        "agent_files:build:{target}")
+
+
+def blob_family(family):
+    """A family whose row cites its blob by digest and declares its size: the bytes are fetched under the row's own
+    family (CC 2.6.1.4, CC 3.1.2.1). A pattern matches by exact segment count: its last segment is one segment, so a
+    longer form such as `provenance:build_manifest:{target}:locale:{lang_code}` is not in the set. `file:{version}`
+    reads as `file_family` does."""
+    if "blob_family_file_only" in MUT:
+        return file_family(family)
+    if file_family(family):
+        return True
+    return any(matches(p, family) and ":" not in family[len(p.rpartition(":")[0]) + 1:] for p in BLOB[1:])
 
 
 def plane(family, size, shaping, frame_limit=None):
