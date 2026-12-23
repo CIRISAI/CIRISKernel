@@ -337,6 +337,8 @@ pub struct TRow {
     pub further: Vec<String>,
     /// An end's `trusted_through` (`tt`): the rows it holds good (M10.5).
     pub trusted: Vec<String>,
+    /// The key revocations the reader held this row before (`held_first`).
+    pub first: Vec<String>,
     /// The ids the row names as an ordinary parent beside citing or trusting them (`parents`).
     pub parents: Vec<String>,
     pub leaves: Option<Vec<String>>,
@@ -497,6 +499,7 @@ impl TRow {
             prev: opt(&m, "prev"),
             further: strs(&m, "further"),
             trusted: strs(&m, "tt"),
+            first: strs(&m, "held_first"),
             parents: strs(&m, "parents"),
             leaves: m.get("leaves").filter(|x| matches!(x, J::Arr(_))).map(|x| x.strs()),
             under: opt(&m, "under"),
@@ -667,6 +670,12 @@ impl SeatRow for TRow {
             None => false,
             Some(ra) => act.fi("at").map_or(act_in_past, |t| t < ra),
         }
+    }
+    fn revocation_bounded(&self) -> bool {
+        KeyEndRow::revocation(self).is_some_and(|(_, ra)| ra.is_some())
+    }
+    fn held_first(&self, end: &Self) -> bool {
+        self.first.contains(&end.id)
     }
     fn lifts(&self) -> bool {
         self.f("lifts").is_some_and(|x| x.b())

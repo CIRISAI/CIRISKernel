@@ -1,5 +1,16 @@
 # Changelog — ciris-kernel
 
+## [0.9.1]
+
+**A date alone no longer holds up an act of a revoked key** (CC 2.4.1.1 "An end is a cut"). No signature changes; two defaulted accessors.
+
+- Under a key's own revocation that states a moment (`revoked_after`), an act that key signed, and an owner-binding it stated, stand where the revocation has the row in its past and the row is dated before the moment; or where the reader held the row first. Before, a date before the moment was enough, so whoever held the revoked key could date a takedown or a node's binding back and every reader took it. Votes, statements and key grants already read it so (`key_end`).
+- **What can change on upgrade:** an honest act or node binding dated before the moment, which the revocation does not name, falls unless the host says the reader held it first. Supply `SeatRow::held_first(end)` (default: not held first) and `SeatRow::revocation_bounded()` (default: no moment stated, so `held_first` is not asked). A producer of a revocation that states a moment names the acts and bindings it means to keep; then every reader agrees, where `held_first` is one reader's own fact. No producer of such a revocation is known; no node's store was looked at.
+- An accepted seat follows the same cut where the revocation does not have the acceptance in its past: its date alone no longer holds it.
+- Unchanged: a revocation that states no moment; an accepted seat or a founding record the revocation has in its past; a device-list row; votes; consents and blocks (a revocation of consent that an end does not reach still blocks).
+- `SeatRow::revocation_spares` is asked only for an act in the revocation's past; an implementor changes nothing.
+- Model first (`seat.revoked_after_act`; cases in `check_acts_by_person.py` and `check_node_claims.py`), then the crate (`seat::own_revocation_voids`).
+
 ## [0.9.0]
 
 API additions, with the breaks listed first. Pinned text: CIRISConstitution rc24 `e74fe24`.
