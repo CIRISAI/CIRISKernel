@@ -203,3 +203,9 @@ the heads and cites the next change must name (check_next_names.py)
 the policy cell target_voice (check_target_assent.py)
 the target's silence past the cited row (check_lone_silence.py)
 what an item is under a moderator's withhold (check_moderation.py items)
+a contact has ended (check_contact_end.py)
+a node takes or refuses a row from a peer (check_refused_peer.py)
+an unset host fact never turns a refusal into a yes
+a prepared reader and a fresh one answer alike
+with no refusal in force every held row is taken
+a contact and the owner reading agree on a voided binding

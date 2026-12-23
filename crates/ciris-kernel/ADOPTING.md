@@ -1366,6 +1366,67 @@ Not covered: two counted ends of one grant in one chain (`conferral::Refused::Se
 lapse (P3:112), and `attestation:*` rows. `View` is the lower level (the same answer over facts a host has already worked
 out, `manifest::stands`), which the cases of `tests/manifest.rs` use; a host should use `Held`.
 
+## A node's refusal of a peer (`refused_peer`, 0.10.0): what Persist presents, and what it stops reading itself
+
+CC 3.4 "A node's refusal of a peer"; the rules page is `models/causal_kernel/REFUSED_PEER.md`. What the kernel answer replaces in Persist (CIRISPersist
+`1c4f0e65`):
+
+- `ask::claims::refused_at(dir, node, signer)` -> `RefusedAt::{No, Refused, Waiting}` answers the PEER-level question (does a refusal name the signer, a person it
+  is a device of, or the owner of the node it is) and leaves "which of a refused signer's rows the door still takes" to the door. `Reader::take` answers it per row:
+  the same signer reading (devices read over every row held, a node by its owner in the row's past or over all rows, a room key by the host's binding) and then the five
+  lines of 1.3, so the door's own per-row logic and `refused_at` go.
+- `ask::claims::refused_list` / `legacy_refused` (the `config:refused_peer` rows in force and the legacy `refused_peers` set): `Reader::refusals()`; the admission leaf is
+  read by `config::config_value`, and a contested leaf holds no refusal, as `legacy_refused` does.
+- `ask::reads::may_show_address`'s refusal arm (`address_refused`: `No` where `me` refuses `peer`, `Waiting` where that cannot be told): `Reader::yes(&person)` for the
+  yes, and `Take::Waits` for the wait; the grounds read after it stay Persist's.
+
+**Build once, ask once per row.** `refused_peer::Reader::new(&concluded, &law, &spec, &node_key, &facts)` over the held set, then
+`reader.take(&row_id)` for each incoming row: `Take::Taken`, `Take::NotTaken(refusal_row)` or `Take::Waits(WaitOn)`. With no refusal in force a call is
+one lookup of the row. **Rebuild the reader whenever the held set changes** (a row admitted, a row concluded): it borrows the set, so a stale one cannot
+outlive it. Keep one per admission batch, not one per row. What it builds: the refusals in force (`reader.refusals()`) and the keys of the node's person;
+the rest is filled lazily and kept while the set stands.
+
+**What Persist presents.** `refused_peer::RefusedPeerRow` (a `ContactRow`, so a `SeatRow` and a `KeyEndRow`): `family()` (required: the wire family name,
+`config:refused_peer`, `config:admission`, `erasure`, `takedown_notice`, anything else), `peers()` (a refusal's `refused_peer`, exactly one; an admission's
+`refused_peers`), `commits()` (the `at_rest_sha256` digests a row binds), `for_key()` (an owner-binding's `for_key_id`), `row_room()` (default: `room()`,
+and the group a `membership:proposal` invites into) and, from the seat reads already presented, `subjects()` (a refusal's subject, the node), `head()`,
+`target()`, `to()`, `key_revocation()`. A refusal row whose `peers()` is not exactly one names nobody and refuses nobody.
+
+**The host's facts (`Facts`).** `room_keys`: the `(room key -> person)` binding Persist holds from a binding row or an opened sealed invitation;
+`Some(map)` means a key not in it is nobody's (the page's own default); **`None` means not supplied, and a key the rows cannot place waits**
+(`WaitOn::RoomKeys`); a binding the host holds and cannot read is `RoomKey::Unread` (the row waits). `voices`: the node's own binding of its person to a
+voice in each private room (never a row). Where it is missing, a proposal into a private room naming a key no held row places waits (`WaitOn::Voice`,
+`WaitOn::VoiceKey`), never "no request".
+
+**Also asked of the reader.** `reader.bytes(&digest)`: `Bytes::Refused` only where every row that commits to the bytes is not taken; no committing row
+held waits. `reader.room_key(&Claim)`: no room key is returned to a sealed invitation that claims a refused peer (`Claim::Unread` waits).
+`reader.yes(&person)`: a yes to be shown an address ends while the node refuses `person` (the yes itself is a fact on Persist's devices, no row; the
+refusal inside `may_show_address` is this answer).
+
+**What it does not do.** It changes no count and hides nothing (hiding a peer's posts in a room is the client's). A refusal is lifted by its withdrawal
+and by nothing else; the owner may withdraw a refusal its node signed (a local arm: `withdraws::admits` has no arm for it). A `config:admission`
+set is read through `config::config_value` (the node's and the owner's rows, rule 5), a contested leaf holds no refusal.
+
+## Has a contact ended (`contact_end`, 0.10.0): what Persist presents, and what it stops reading itself
+
+CC 2.6.8 "A contact kept from a code", CC 2.4.1.1 "Who may revoke a key". **Replaces** `ask::person::contact_ends(dir, identity)` -> `ContactEnds { ends, waiting, failed }`
+(CIRISPersist `1c4f0e65`), which lists each ended binding with the ending row and the INSTANT it states (`asserted_at`) and compares instants (`ContactEnds::latest`)
+to tell an end from a fresh acceptance. Its own doc says it reads instants "until the Kernel carries that reading itself": this is that reading, by the rows' past: an
+end ends the binding and every binding of A to C in its past, a binding with the end in its own past is a fresh contact, one concurrent with it stands, no instant is
+read. `ContactEnds::waiting` is `Contact::Waits`.
+`contact_end::contact(&concluded, &law, &spec, &person_a, &contact_c, &delegations)` answers `Contact::Live(bindings)`, `Contact::Ended(end_rows)`,
+`Contact::None` or `Contact::Waits(row)`. A contact is a live owner-binding by A (its author) addressed to C (`ContactRow::for_key`) that both the node and
+the owner stated. An end is a withdrawal `withdraws::admits` admits, or the owner's `key:revocation` of the node naming the binding in `refs.head`; it
+ends the binding and every binding of A to C in its causal past; a binding with the end in its own past is a fresh contact; a binding concurrent with it
+stands. A binding is also voided where either statement key (the node's, the owner's) has revoked itself and the ONE act rule does not hold it up
+(`seat::voiding_revocations`, the rule `live_owner` reads the owner's statement key by since 0.9.1): under a bounded revocation it stands where the revocation has it
+in its past and it is dated before the moment, or where the reader held it first (`SeatRow::held_first`, your own fact); under one with no moment it never stands. A
+rotation of the key is a further end (the binding must be in its past). A revocation signed by another device ends nothing.
+`Delegations` (default empty) carries a delegate withdrawal's facts; an unplaced delegation row makes the answer wait, never a quiet live.
+**Where it differs from the owner reading**: `seat::live_owner` reads the NODE key by `key_end::revoked_at` before any binding, so a node whose key has any revocation owns
+nothing; `contact` reads the node key by the act rule too (as ruled), so a binding a bounded revocation of the node key spares (in its past, dated before the moment, or
+held first) stands here and not to `live_owner`. For the owner's statement key the two agree (`tests/contact_end.rs`).
+
 ## The suites in force (`suites`, `Root::suites_in_force`, 0.8.0)
 
 CC 2.6.1.13 "Suites in force" and "Adding and retiring", CC 3.2 T6 "Two successors of one bundle". The model is

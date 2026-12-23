@@ -872,6 +872,24 @@ cite; any other row is `Kind::Other` and is not read.
 withdrawals; ruled 2026-12-01: the law's word, no translation). The expected profile digest is not computed:
 the store hashes the deterministic encoding of `["CEG-profile/2", d0, ..., dn]` over `Profile::digests`.
 
+### 7.17 `contact_end::ContactRow` and `refused_peer::RefusedPeerRow` (0.10.0)
+
+The refused-peer and contact reads (CC 3.4, CC 2.6.8) read the seat and key-lane views of 7.2 and 7.5 (`seat_kind`, `to`, `scope`, `obj`, `author`,
+`cosigners`, `subjects`, `head`, `target`, `room`, `private_room`, `key_revocation`, `record`, `revocation`) and these fields beyond them.
+
+| Field | Wire source |
+|---|---|
+| `ContactRow::for_key` | on an owner-binding (`ownership:responsible_party:node:v1`): the signed `for_key_id` (an identity reference): the contact the binding is addressed to. `None` where the row states none: it is no contact of anyone. A request to a node's person is exactly an owner-binding whose `for_key_id` names that person |
+| `RefusedPeerRow::family` (required) | the row's family name as the namespace states it: `config:refused_peer`, `config:admission`, `erasure`, `takedown_notice`, ...; any other family is read for nothing here. Required so that an adapter cannot leave a refusal row unnamed |
+| `RefusedPeerRow::peers` | a `config:refused_peer` row: the body's `refused_peer` (one identity reference; a body that names none or several refuses nobody). A `config:admission` row: the `refused_peers` set (each an identity reference) |
+| `RefusedPeerRow::commits` | the digests of the bytes a row commits to (`at_rest_sha256` of a file or a sealed row; every digest the row binds) |
+| `RefusedPeerRow::row_room` (default) | `room()` (the row's group), else for a `membership:proposal:v1` the group it invites into (its `group_id`, as `obj`); a room row whose group is carried elsewhere (a key grant's `community`) overrides it |
+| a refusal's subject | `subjects()`: the `config:refused_peer` row is about its node, which is its `attested_key_id`; the read takes it only where it is exactly the node asked about |
+| a proposal's invitee | `to()` (`membership:proposal:v1`'s `subject_key_ids`, exactly one key; in a private room, a room key) |
+
+Host facts that are not rows (`refused_peer::Facts`): `room_keys` (a room key's person, from a binding or an opened sealed invitation: never a row) and
+`voices` (the voice of the node's person in each private room: the binding "this voice is this person", never a row).
+
 ## 8. Rows to present, per function
 
 A function's answer is correct only over the right rows. The smallest correct set is **not** the judged row's causal

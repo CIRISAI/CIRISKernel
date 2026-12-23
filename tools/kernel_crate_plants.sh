@@ -514,9 +514,9 @@ plant "a person's keys read without its persons (a key of two persons, a revoked
 plant "an owner's nodes read from the offers, not the owner seat" src/seat.rs '        .filter(|n| live_owner_rows(c, law, spec, &seats, n, None).map(|x| x.0).as_ref() == Some(owner))' '        .filter(|n| rows.iter().any(|q| q.seat_kind() == SeatKind::Offer && q.obj() == Some(Obj::Key(n.clone())) && q.to().contains(owner)) && !crate::key_end::revoked_at(c, n, None))'
 plant "a node bound to two live owners read as each one's" src/seat.rs '        .filter(|n| live_owner_rows(c, law, spec, &seats, n, None).map(|x| x.0).as_ref() == Some(owner))' '        .filter(|n| seats.holders("owner", &Obj::Key(n.clone()), None).contains(owner) && !crate::key_end::revoked_at(c, n, None))'
 plant "a node key that revoked itself stays its owner's node" src/seat.rs '    if crate::key_end::revoked_at(c, node, at) {
-        return None;
+        return Vec::new();
     }
-    let rows: Vec' '    let rows: Vec'
+    seats' '    seats'
 plant "a node's live owner: the owner's own revocation unread" src/seat.rs '    if !person_live(c, law, spec, &owner, at) {' '    if false && !person_live(c, law, spec, &owner, at) {'
 plant "a node's reception: the node's own person unread" src/audience.rs '    reach(node) || owner.is_some_and(reach)' '    ks.contains(node) || owner.is_some_and(reach)'
 plant "a node's reception: the owner's person unread" src/audience.rs '    reach(node) || owner.is_some_and(reach)' '    reach(node) || owner.is_some_and(|o| ks.contains(o))'
@@ -2663,6 +2663,62 @@ plant 'standing: a binding the key has not cosigned is a rival or an end' src/st
 plant 'seat: an owner binding naming a group of another kind is an owner' src/seat.rs 'Some(g) => kind_of(self.law, &get, &g) == Some(CommunityKind::Affiliation),' 'Some(_) => true,'
 plant 'seat: a binding naming a group does not end the binding it names' src/seat.rs '&& r.obj().as_ref() == Some(&o)
                     && group_ok(r)' '&& r.obj().as_ref() == Some(&o)'
+# the refused-peer and contact-end reads (0.10.0)
+plant 'refused_peer: a refusal need not be signed by the node or its owner' src/refused_peer.rs '                && self.signed_by_node_or_owner(i)
+                && !self.withdrawn(i)' '                && !self.withdrawn(i)'
+plant 'refused_peer: a withdrawn refusal still refuses' src/refused_peer.rs '                && self.signed_by_node_or_owner(i)
+                && !self.withdrawn(i)
+            {' '                && self.signed_by_node_or_owner(i)
+            {'
+plant 'refused_peer: a refusal naming several peers refuses' src/refused_peer.rs 'r.peers().len() == 1' '!r.peers().is_empty()'
+plant 'refused_peer: the node'\''s owner cannot withdraw what its node signed' src/refused_peer.rs 'if t.signer() == &self.node {' 'if false {'
+plant 'refused_peer: a removal that counts is not read' src/refused_peer.rs 'if c.g.in_past(e.0, ri) && !seat::reseated_before(c, self.law, self.spec, e, ri, k) {' 'if false {'
+plant 'refused_peer: a re-add does not answer a removal' src/refused_peer.rs '&& !seat::reseated_before(c, self.law, self.spec, e, ri, k) {' '{'
+plant 'refused_peer: a device seated now is not read' src/refused_peer.rs 'let mut out = b.now.clone();' 'let mut out = BTreeSet::new();'
+plant 'refused_peer: a node owned by the peer over every row held is not read' src/refused_peer.rs 'if whole.len() == 1 && wours {' 'if false {'
+plant 'refused_peer: two owners, one the peer, over every row held, do not wait' src/refused_peer.rs 'if whole.len() >= 2 && wours {' 'if false {'
+plant 'refused_peer: a node whose owners are all refused still waits' src/refused_peer.rs 'if !waits.is_empty() && self.owners_refused(ri, s, &peers) {' 'if false {'
+plant 'refused_peer: a room key bound to the peer is not read' src/refused_peer.rs 'Some(RoomKey::Person(q)) if self.is(ri, q, p) => return Peer::Yes,' 'Some(RoomKey::Person(_)) => return Peer::No,'
+plant 'refused_peer: a room key the host cannot read is taken' src/refused_peer.rs 'Some(RoomKey::Unread) => return Peer::Wait(WaitOn::Row(self.row(ri).id().clone())),' 'Some(RoomKey::Unread) => return Peer::No,'
+plant 'refused_peer: no room-key map supplied is permissive' src/refused_peer.rs 'return Peer::Wait(WaitOn::RoomKeys);' 'return Peer::No;'
+plant 'refused_peer: the signer need not be seated at the head' src/refused_peer.rs 'if !m.contains(r.signer()) {' 'if false {'
+plant 'refused_peer: a device of a seated person is not seated' src/refused_peer.rs 'if !m.iter().any(|x| !self.persons(ri, x).is_disjoint(&mine)) {' 'if true {'
+plant 'refused_peer: the node'\''s person need not be in the room' src/refused_peer.rs 'Ok(if self.n_keys.iter().any(|k| m.contains(k)) { Line::Yes } else { Line::No })' 'Ok(Line::Yes)'
+plant 'refused_peer: a head not held does not wait' src/refused_peer.rs 'Err(Wait(x)) => return Err(WaitOn::Row(x)),' 'Err(Wait(_)) => return Ok(Line::No),'
+plant 'refused_peer: a line that waits is not read' src/refused_peer.rs 'if let Some(w) = first_wait.or(pend) {' 'if let Some(w) = None::<WaitOf<R>> {'
+plant 'refused_peer: a withdrawal ends nothing the node holds' src/refused_peer.rs 'SeatKind::Withdraw => held(r.target()),' 'SeatKind::Withdraw => false,'
+plant 'refused_peer: an owner-binding request is taken by line 4' src/refused_peer.rs 'Rq::Yes => return Ok(false),
+            Rq::No => {}
+        }
+        let signed' 'Rq::Yes => {}
+            Rq::No => {}
+        }
+        let signed'
+plant 'refused_peer: a request is taken by a row that names it' src/refused_peer.rs 'Rq::Yes => return Ok(false),
+            Rq::No => {}
+        }
+        if self.cache' 'Rq::Yes => {}
+            Rq::No => {}
+        }
+        if self.cache'
+plant 'refused_peer: a missing voice binding is no request' src/refused_peer.rs 'pend = pend.or(Some(WaitOn::Voice(room)));' 'let _ = room;'
+plant 'refused_peer: bytes are served only where every row is taken' src/refused_peer.rs 'if got.iter().any(|g| matches!(g, Take::Taken)) {' 'if got.iter().all(|g| matches!(g, Take::Taken)) {'
+plant 'refused_peer: bytes no row commits to are served' src/refused_peer.rs 'return Bytes::Waits(WaitOn::Commit(digest.clone()));' 'return Bytes::Taken;'
+plant 'refused_peer: a room key is returned to a claimed refused peer' src/refused_peer.rs 'Some(i) => RoomKeyAnswer::Refuses(i),' 'Some(_) => RoomKeyAnswer::Returns,'
+plant 'refused_peer: a yes to a refused peer stands' src/refused_peer.rs 'Some(i) => Yes::Ended(i),' 'Some(_) => Yes::Stands,'
+plant 'contact_end: a withdrawal is no end' src/contact_end.rs 'Standing::Ends => ends.push((er.id().clone(), reach(e, &[b.i]))),' 'Standing::Ends => {}'
+plant 'contact_end: any signer'\''s withdrawal ends' src/contact_end.rs 'Err(_) => Standing::No,' 'Err(_) => Standing::Ends,'
+plant 'contact_end: the owner'\''s revocation is no end' src/contact_end.rs 'if !hit.is_empty() {' 'if false {'
+plant 'contact_end: an end ends only the binding it names' src/contact_end.rs 'out.extend(bs.iter().map(|b| b.i).filter(|&bi| c.g.in_past(bi, e)));' 'let _ = &bs;'
+plant 'contact_end: a concurrent binding is ended' src/contact_end.rs '.filter(|&bi| c.g.in_past(bi, e))' '.filter(|&bi| !c.g.in_past(e, bi))'
+plant 'contact_end: a binding after the end is ended' src/contact_end.rs '.filter(|&bi| c.g.in_past(bi, e))' '.filter(|_| true)'
+plant 'contact_end: a statement key'\''s own end is not read' src/contact_end.rs 'for e in ends_of_key(c, b.i, k) {' 'for e in Vec::<usize>::new() {'
+plant 'contact_end: a rotation of a statement key is no end' src/contact_end.rs '&& !c.g.in_past(bi, e) {' '&& false {'
+plant 'contact_end: a half binding is a contact' src/contact_end.rs 'if !signed.contains(&node) || stated.is_empty() {' 'if false {'
+plant 'contact_end: a binding of another person is a contact' src/contact_end.rs 'if &author != a {' 'if false {'
+plant 'contact_end: a waiting withdrawal is no wait' src/contact_end.rs 'return Contact::Waits(w.clone());' 'let _ = w;'
+plant 'contact_end: a binding addressed to another contact is a contact' src/contact_end.rs '
+            || r.for_key() != Some(with)' ''
 if [ "$n" -eq 1 ]; then
   echo "ciris-kernel plants: $caught of $total caught"
 else

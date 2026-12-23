@@ -350,6 +350,12 @@ pub struct TRow {
     /// A key grant's facts (`kg`), and the digest a row sealed (`seals`).
     pub kg: Option<Kg>,
     pub seals: Option<String>,
+    /// The refused-peer and contact reads' fields: the row's `family`, the peers it names (`refused_peer`, one, or `refused_peers`), the
+    /// digests it commits to (`commits`) and the contact an owner-binding is addressed to (`for_key`).
+    pub family: Option<String>,
+    pub peers: Vec<String>,
+    pub commits: Vec<String>,
+    pub for_key: Option<String>,
 }
 
 /// A key grant's fields, as `key_grant.py` writes them.
@@ -529,6 +535,14 @@ impl TRow {
                 }
             }),
             seals: opt(&m, "seals"),
+            family: opt(&m, "family"),
+            peers: match m.get("refused_peer") {
+                Some(J::Str(p)) => vec![p.clone()],
+                Some(J::Arr(a)) => a.iter().map(|x| x.s().to_string()).collect(),
+                _ => strs(&m, "refused_peers"),
+            },
+            commits: strs(&m, "commits"),
+            for_key: opt(&m, "for_key"),
             m,
         }
     }
@@ -1312,5 +1326,34 @@ impl ciris_kernel::key_grant::KeyGrantRow for TRow {
     }
     fn seals(&self) -> Option<&String> {
         self.seals.as_ref()
+    }
+}
+
+impl ciris_kernel::contact_end::ContactRow for TRow {
+    fn for_key(&self) -> Option<&String> {
+        self.for_key.as_ref()
+    }
+}
+
+impl ciris_kernel::refused_peer::RefusedPeerRow for TRow {
+    type Digest = String;
+    fn family(&self) -> Option<&str> {
+        self.family.as_deref()
+    }
+    fn peers(&self) -> &[String] {
+        &self.peers
+    }
+    fn commits(&self) -> &[String] {
+        &self.commits
+    }
+    // a room row's room: its `room`, a key grant's, or the group a proposal invites into
+    fn row_room(&self) -> Option<Obj<String, String>> {
+        self.room.clone().or_else(|| self.kg.as_ref().and_then(|k| k.room.clone())).or_else(|| {
+            if self.kind == "proposal" {
+                self.obj.clone()
+            } else {
+                None
+            }
+        })
     }
 }
