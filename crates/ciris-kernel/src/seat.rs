@@ -5414,7 +5414,7 @@ impl<'c, 'a, R: SeatRow, S: CutSpec<R>> Seats<'c, 'a, R, S> {
     /// the same. `None`, the binding concluding nothing, where the row states no author or the party is another.
     /// So a key bound under an identity owns nothing by a binding it authors under its own reference.
     /// `seat.binding_authored`.
-    fn binding_author(&self, offer: &R::Id, kid: &R::Key) -> Option<R::Key> {
+    pub(crate) fn binding_author(&self, offer: &R::Id, kid: &R::Key) -> Option<R::Key> {
         let c = self.c;
         let o = *self.by.get(offer)?;
         let a = o.author()?;
@@ -5450,7 +5450,7 @@ impl<'c, 'a, R: SeatRow, S: CutSpec<R>> Seats<'c, 'a, R, S> {
     /// person read in the revocation's OWN past (the same voice, [`Persons::voice`]). It ends that binding only (CC
     /// 2.4.1.1 "Who may revoke a key", #114); any other signer concludes nothing here (the signer table's
     /// `key_revocation_no_standing`). `seat.owner_revoked`.
-    fn owner_revoked(&self, revokers: &[usize], owner: &R::Key, offer: &R::Id) -> bool {
+    pub(crate) fn owner_revoked(&self, revokers: &[usize], owner: &R::Key, offer: &R::Id) -> bool {
         let c = self.c;
         revokers.iter().any(|&q| {
             let qr = c.g.row(q);
@@ -7403,7 +7403,7 @@ fn is_self_kind(k: Option<CommunityKind>) -> bool {
 /// admitted by its count and not evicted), the founding rows of the rosters `keep` keeps; and the keys holding an
 /// AI agent's seat there. A key that revoked itself among `rows` is in none.
 #[allow(clippy::type_complexity)]
-fn rosters_by_key<'r, R: SeatRow + 'r, S: CutSpec<R>>(
+pub(crate) fn rosters_by_key<'r, R: SeatRow + 'r, S: CutSpec<R>>(
     rows: &[&'r R],
     law: &SeatLaw,
     spec: &S,
@@ -7580,20 +7580,30 @@ pub fn author_person_at<R: SeatRow + crate::key_end::KeyEndRow, S: CutSpec<R>>(
 /// the revocation has it in its past (R3a). A revocation that states no moment spares nothing else. Votes keep their own rule
 /// ([`author_person_at`]). The Python twin is `seat.revoked_after_act`.
 fn own_revocation_voids<R: SeatRow>(c: &Concluded<'_, R>, at: usize, k: &R::Key) -> bool {
+    !voiding_revocations(c, at, k).is_empty()
+}
+
+/// The key `k`'s own revocations that void its act on row `at`, by the one rule of [`own_revocation_voids`] (graph indices,
+/// ascending): the rows [`crate::contact_end`] names as the end of a binding voided by a statement key's own end.
+pub(crate) fn voiding_revocations<R: SeatRow>(c: &Concluded<'_, R>, at: usize, k: &R::Key) -> Vec<usize> {
     let act = c.g.row(at);
-    c.cs().iter().copied().any(|e| {
-        let er = c.g.row(e);
-        if er.key_revocation() != Some(k) || er.signer() != k || e == at {
-            return false;
-        }
-        match revoked_row_stands(c, e, at) {
-            Some(v) => !v,
-            None => {
-                let past = c.g.in_past(at, e);
-                !(past && er.revocation_spares(act, past) || er.revocation_bounded() && act.held_first(er))
+    c.cs()
+        .iter()
+        .copied()
+        .filter(|&e| {
+            let er = c.g.row(e);
+            if er.key_revocation() != Some(k) || er.signer() != k || e == at {
+                return false;
             }
-        }
-    })
+            match revoked_row_stands(c, e, at) {
+                Some(v) => !v,
+                None => {
+                    let past = c.g.in_past(at, e);
+                    !(past && er.revocation_spares(act, past) || er.revocation_bounded() && act.held_first(er))
+                }
+            }
+        })
+        .collect()
 }
 
 /// The kind of row a key's own revocation reads apart (D12, R3a): a room's founding record and an accepted seat
@@ -8105,13 +8115,18 @@ fn revocation_unreached<R: SeatRow + crate::key_end::KeyEndRow>(c: &Concluded<'_
 /// The concluded evictions of `k` from a self roster that have landed (the set [`evicted_from`] reads): an unseat of `k`
 /// over a self roster's founding row, in the roster's own scope; a counted one only where it stands at the reading
 /// ([`quorum_standing`]).
-fn key_evictions<R: SeatRow, S: CutSpec<R>>(c: &Concluded<'_, R>, law: &SeatLaw, spec: &S, k: &R::Key) -> Vec<usize> {
+pub(crate) fn key_evictions<R: SeatRow, S: CutSpec<R>>(
+    c: &Concluded<'_, R>,
+    law: &SeatLaw,
+    spec: &S,
+    k: &R::Key,
+) -> Vec<usize> {
     key_evictions_of(c, law, spec, k).into_iter().map(|e| e.0).collect()
 }
 
 /// [`key_evictions`], each with the roster it ends the seat on (its object and scope): a counted eviction's own, a landed
 /// one's from its proposal.
-fn key_evictions_of<R: SeatRow, S: CutSpec<R>>(
+pub(crate) fn key_evictions_of<R: SeatRow, S: CutSpec<R>>(
     c: &Concluded<'_, R>,
     law: &SeatLaw,
     spec: &S,
@@ -8157,7 +8172,7 @@ pub(crate) fn first_key_of<'r, R: SeatRow + 'r>(
     }
 }
 
-fn reseated_before<R: SeatRow, S: CutSpec<R>>(
+pub(crate) fn reseated_before<R: SeatRow, S: CutSpec<R>>(
     c: &Concluded<'_, R>,
     law: &SeatLaw,
     spec: &S,
@@ -8761,17 +8776,65 @@ pub fn owner_at_rows<R: SeatRow + crate::key_end::KeyEndRow, S: CutSpec<R>>(
             if i >= c.g.len() || !c.concluded(i) {
                 return None;
             }
-            let mut mask = alloc::vec![false; c.g.len()];
-            for q in c.g.ancestors(i).iter() {
-                mask[q] = c.concluded(q);
-            }
-            mask[i] = true;
-            let at = Concluded::with(c.g.clone(), Some(mask));
+            let at = past_cut(c, i, true);
             // the gate beside the cut: only that the owner key's person registration is HELD is read from the whole
             // set `c`; the binding, its withdrawal, every end stay in the row's past
             binding_of(&at, law, spec, node, None, &|_, _| true, Some(c)).filter(|x| !x.1.is_empty())
         })
         .collect()
+}
+
+/// The concluded rows of row `i`'s own causal past as a [`Concluded`] of their own (a row not in the past is masked out), with `i` itself
+/// where `with_self`: the cut [`owner_at_rows`] reads each row in, and the refused-peer read's ([`crate::refused_peer`]).
+pub(crate) fn past_cut<'a, R: SeatRow>(c: &Concluded<'a, R>, i: usize, with_self: bool) -> Concluded<'a, R> {
+    let mut mask = alloc::vec![false; c.g.len()];
+    for q in c.g.ancestors(i).iter() {
+        mask[q] = c.concluded(q);
+    }
+    mask[i] = with_self;
+    Concluded::with(c.g.clone(), Some(mask))
+}
+
+/// What roster a founding row founds, for the refused-peer read ([`crate::refused_peer`]): a person's own, a voice's room keys, or neither.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum RosterSort {
+    /// A person's own roster of keys.
+    SelfRoster,
+    /// A voice's roster of room keys.
+    Voice,
+    /// Any other group.
+    Other,
+}
+
+/// The sort of the roster founding row `g` founds ([`kind_of`]).
+pub(crate) fn roster_sort<R: SeatRow>(law: &SeatLaw, c: &Concluded<'_, R>, g: &R) -> RosterSort {
+    let get = |i: &R::Id| c.g.idx(i).map(|j| c.g.row(j));
+    match kind_of(law, &get, &Obj::Row(g.id().clone())) {
+        Some(CommunityKind::SelfRoster) => RosterSort::SelfRoster,
+        Some(CommunityKind::Voice) => RosterSort::Voice,
+        _ => RosterSort::Other,
+    }
+}
+
+/// Every DISTINCT live owner of `node` over the concluded set `c`, sorted: the owners [`live_owner_rows`] would choose between
+/// ([`live_binding_rows`]: the node key live, a binding whose statement key has not revoked itself), where [`live_owner`] answers only
+/// the one owner and `None` for none or for two. `gate`: as [`binding_of`]. The refused-peer read's several-owner reading
+/// (`models/causal_kernel/refused_peer.py` `_owners_at`); no person-liveness test, as the model has none there.
+pub(crate) fn live_owners<'a, R: SeatRow + crate::key_end::KeyEndRow, S: CutSpec<R>>(
+    c: &Concluded<'a, R>,
+    law: &SeatLaw,
+    spec: &S,
+    node: &R::Key,
+    gate: Option<&Concluded<'a, R>>,
+) -> Vec<R::Key> {
+    let mut seats = Seats::new(c, law, spec, None);
+    if let Some(w) = gate {
+        seats = seats.with_gate(w.cs().iter().map(|&q| w.g.row(q)).collect());
+    }
+    let mut out: Vec<R::Key> = live_binding_rows(c, &seats, node, None).into_iter().map(|x| x.0).collect();
+    out.sort();
+    out.dedup();
+    out
 }
 
 /// Why [`one_owner`] names no one owner (Constitution T1; CC 3.1.8.1: a count's traces must all name one owner).
@@ -12329,6 +12392,30 @@ fn person_live<R: SeatRow + crate::key_end::KeyEndRow, S: CutSpec<R>>(
     cand.iter().any(|k| !crate::key_end::revoked_at(c, k, at))
 }
 
+/// The live binding rows of `node` at `at` as (owner, binding row, statement key): the node key live (none otherwise); the bindings
+/// whose statement key has not revoked itself (D12: an act before its stated moment stands, at or after it void; the person's name
+/// outlives the key). The one filter [`live_owner_rows`] and [`live_owners`] share.
+fn live_binding_rows<R: SeatRow + crate::key_end::KeyEndRow, S: CutSpec<R>>(
+    c: &Concluded<'_, R>,
+    seats: &Seats<'_, '_, R, S>,
+    node: &R::Key,
+    at: Option<<R as crate::key_end::KeyEndRow>::T>,
+) -> Vec<(R::Key, R::Id, R::Key)> {
+    if crate::key_end::revoked_at(c, node, at) {
+        return Vec::new();
+    }
+    seats
+        .owner_rows_by(node)
+        .into_iter()
+        // a binding its statement key's revocation has in its past, stated before the moment, stands, as one held first does;
+        // any other falls (CC 2.4.1.1 "An end is a cut"): the one act rule, [`own_revocation_voids`]
+        .filter(|x| {
+            !crate::key_end::revoked_at(c, &x.2, at)
+                || !c.g.idx(&x.1).is_some_and(|oi| own_revocation_voids(c, oi, &x.2))
+        })
+        .collect()
+}
+
 /// The live owner of `node` at `at` and the binding rows that seat it: the one reading [`binding_of`] and [`nodes_of`]
 /// share. The node key live; the bindings whose statement key has not revoked itself (D12: an act before its stated moment
 /// stands, at or after it void; the person's name outlives the key); one distinct owner; and that owner with a live key left
@@ -12341,19 +12428,7 @@ fn live_owner_rows<R: SeatRow + crate::key_end::KeyEndRow, S: CutSpec<R>>(
     node: &R::Key,
     at: Option<<R as crate::key_end::KeyEndRow>::T>,
 ) -> Option<(R::Key, Vec<R::Id>)> {
-    if crate::key_end::revoked_at(c, node, at) {
-        return None;
-    }
-    let rows: Vec<(R::Key, R::Id, R::Key)> = seats
-        .owner_rows_by(node)
-        .into_iter()
-        // a binding its statement key's revocation has in its past, stated before the moment, stands, as one held first does;
-        // any other falls (CC 2.4.1.1 "An end is a cut"): the one act rule, [`own_revocation_voids`]
-        .filter(|x| {
-            !crate::key_end::revoked_at(c, &x.2, at)
-                || !c.g.idx(&x.1).is_some_and(|oi| own_revocation_voids(c, oi, &x.2))
-        })
-        .collect();
+    let rows = live_binding_rows(c, seats, node, at);
     let owner = crate::ops::one(rows.iter().map(|x| &x.0)).cloned()?;
     if !person_live(c, law, spec, &owner, at) {
         return None;

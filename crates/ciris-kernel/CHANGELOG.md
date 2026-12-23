@@ -1,5 +1,43 @@
 # Changelog — ciris-kernel
 
+## [0.10.0]
+
+API additions, with the breaks listed first. Pinned text: CIRISConstitution rc24 `a5c24aa1`.
+
+**Breaking for a host**
+
+- None. Two traits are new. Every accessor has a default but `refused_peer::RefusedPeerRow::family`, which is required: a refusal row whose
+  family an adapter does not name would read as no refusal.
+
+**Same signature, different answer**
+
+- None. `seat::live_owner_rows` now reads its live binding rows from `live_binding_rows` (the one filter, shared with the new `live_owners`); its answer is unchanged.
+
+**In detail**
+
+New module `refused_peer` (CC 3.4 "A node's refusal of a peer"; rules page `models/causal_kernel/REFUSED_PEER.md`): does a node take a row from a peer it refuses.
+
+- `refused_peer::Reader::new(c, law, spec, node, facts)` is the prepared reader: built once over a held set (the refusals in force, the node's person's keys), then
+  `take(id) -> Take::{Taken, NotTaken(refusal), Waits(WaitOn)}` once per row. With no refusal in force a row is `Taken` after one lookup and no graph walk. A reader
+  borrows its set: rebuild it whenever the held set changes. `tests/refused_peer.rs` shows a prepared reader and a fresh one answer alike.
+- A row is from the peer where its signer is the peer, a device of the peer's person (seated now, or seated and no counting removal in the row's own past; a removal
+  counts only where no later seat of the key is also in that past), a node the peer's person owns (in the row's own past, or over every row held), or a room key the host
+  binds. Two live owners, one the peer, wait; every owner a refused peer: from a refused peer. Who carried a row is never read.
+- Still taken (any line): a row of a room both are in; a row that ends something held; a key record or roster row of the peer or a node it owns; an owner-binding of the
+  peer or a node it owns that is no request; a row a held row names that is no request. A request is exactly a proposal naming the node's person and an owner-binding
+  whose `for_key` names it.
+- `Reader::bytes`, `Reader::room_key`, `Reader::yes`; `Facts { room_keys, voices }` (the host's: an unset fact waits, never takes), `RoomKey`, `Claim`, `WaitOn`, all
+  `#[non_exhaustive]`.
+- The admission leaf `refused_peers` is read through `config::config_value`; the owner's withdrawal of a refusal its node signed is a local arm.
+
+New module `contact_end` (CC 2.6.8, CC 2.4.1.1): `contact(c, law, spec, a, with, delegations) -> Contact::{None, Live, Ended, Waits}`; see ADOPTING.md. A binding is also
+voided by either statement key's own revocation, read by the ONE act rule of 0.9.1 (`seat::voiding_revocations`: stands in the revocation's past and dated before the moment,
+or held first; never under a revocation with no moment), plus a rotation of the key as `key_end::counts_by` reads it. `seat::live_owner`'s node arm (`revoked_at` before any
+binding) does not read the cut: a binding a bounded revocation of the node key spares stands to `contact` and not to `live_owner`; flagged, not changed.
+
+- `seat` (crate-private only): `rosters_by_key`, `key_evictions`, `key_evictions_of`, `reseated_before`, `Seats::binding_author`, `Seats::owner_revoked` are `pub(crate)`;
+  new `past_cut`, `live_owners` (every distinct live owner, where `live_owner` answers one or none), `roster_sort`, `voiding_revocations` (`own_revocation_voids`, with the rows).
+
 ## [0.9.1]
 
 **A date alone no longer holds up an act of a revoked key** (CC 2.4.1.1 "An end is a cut"). No signature changes; two defaulted accessors.
