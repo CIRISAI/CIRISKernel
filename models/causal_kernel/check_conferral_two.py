@@ -67,6 +67,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.dont_write_bytecode = True
 sys.path.insert(0, HERE)
 import conferral_end as CE  # noqa: E402
+import manifest as MF  # noqa: E402
 
 READINGS = ("one", "named", "named_acc", "acc", "acc_bare")
 PROPS = ("old_owner", "consent", "one_owner", "kept", "backdated", "ended", "grant_end")
@@ -203,9 +204,12 @@ def owner_of_acceptance(a, by, rows, anc, role, plant=()):
     """The validator of acceptance a's cited binding (N7): its id, or (reason, row) why it stands on none. The ONE reading
     of an owner's acceptance of a root grant (the crate's standing::owner_of), which the seat lane calls too
     (seat.root_seat_reason). `by`: the held rows by id; `rows`: the held rows; `anc(id)`: the ids in that row's past;
-    `role`: the key's role to the grant. The text's refusals, in order: acceptance_by_grantee (CC 3.1.2.1: the pipeline's own
-    key MUST NOT sign the acceptance), then acceptance_other_binding: it cites no owner-binding of the grantee's key, or
-    cites two, or the one it cites is ended or is another owner's. Not held: a wait naming the row, not this refusal."""
+    `role`: the key's role to the grant. The text's refusals (P3:149 to P3:157, the verdict table), in the order read:
+    acceptance_by_grantee (CC 3.1.2.1: the pipeline's own key MUST NOT sign the acceptance); acceptance_other_binding: it
+    cites no owner-binding, or cites two, or the row it cites is no binding; owner_binding_other_key: the binding it
+    cites names no key, or another key than the grantee's; acceptance_not_by_owner: the acceptance's signer is not the
+    owner that binding names; acceptance_other_binding again: the binding is ended (a re-binding of it in the acceptance's
+    past). Not held: a wait naming the row, not a refusal. Until 0.9.0 the middle two were named acceptance_other_binding."""
     if role.get(a["signer"]) == CE.GRANTEE and "acceptance_by_grantee_unread" not in plant:
         return "acceptance_by_grantee", None
     cites = a.get("cites") if a.get("cites") is not None else ([a["on"]] if a.get("on") is not None else [])
@@ -218,17 +222,63 @@ def owner_of_acceptance(a, by, rows, anc, role, plant=()):
         return "undecided", b
     if by[b]["kind"] != "binding":
         return "acceptance_other_binding", None
-    if a["signer"] != by[b]["owner"]:
+    # a binding naming a group (`behalf`: `affiliation`, `other` for a group that is no affiliation, `missing:{group}` for a group whose
+    # founding record is not held): not held waits on it; held and no affiliation concludes nothing (CC 3.4, "A key held for an
+    # organisation")
+    if by[b].get("half") and "half_unread" not in plant:
+        return "acceptance_other_binding", None
+    bh = by[b].get("behalf")
+    if bh and bh.startswith("missing:") and "behalf_unread" not in plant:
+        return "undecided", bh.split(":", 1)[1]
+    if bh == "other" and "behalf_unread" not in plant and "behalf_other_unread" not in plant:
         return "acceptance_other_binding", None
     if "acceptance_check_unread" not in plant:
-        # an owner binding of the grantee's key: the binding names the key it binds (`node`, its CWT sub), and it is
-        # the grantee; a binding naming none is refused, not passed (r99 A4)
+        # an owner binding of the grantee's key: the binding names the key it binds (`node`, its CWT sub), and it is the
+        # grantee; a binding naming none is refused, not passed (r99 A4)
         if by[b].get("node") is None or role.get(by[b]["node"]) != CE.GRANTEE:
-            return "acceptance_other_binding", None
+            return "owner_binding_other_key", None
+    if a["signer"] != by[b]["owner"] and "not_by_owner_unread" not in plant:
+        return "acceptance_not_by_owner", None
+    if "acceptance_check_unread" not in plant:
         # live at the acceptance: no re-binding of it in the acceptance's past
-        if any(e["kind"] == "binding" and e.get("on") == b and e["id"] in anc(a["id"]) for e in rows):
+        if any(e["kind"] == "binding" and e.get("on") == b and e["id"] in anc(a["id"]) and not _dead(e, plant, "behalf_dead_rebinds") for e in rows):
             return "acceptance_other_binding", None
     return b
+
+
+DETAIL = "owner_binding_not_an_affiliation"
+
+
+def _dead(r, plant=(), but=None):
+    """A binding naming a group that is no affiliation: it concludes nothing (no owner, no rival, no re-binding of any row).
+    MUTATIONS behalf_unread (the group is not read), behalf_other_unread (a group that is no affiliation is read as one),
+    behalf_dead_rebinds (it still ends the binding it names), behalf_dead_rival (it still makes two owners), behalf_rival_wait_unread
+    (a rival naming a group not held is not waited on)."""
+    if r.get("half") and "half_unread" not in plant and (but is None or but not in plant):
+        return True                                                          # a binding the key has not cosigned: held, none in force
+    return r.get("behalf") == "other" and "behalf_unread" not in plant and (but is None or but not in plant)
+
+
+ENDED = ("E4.names_end", "E3.later_head", "E3.one_say", "E2.forward")
+
+
+def each_end(rows, **kw):
+    """conferral_end.answers where several ends of one standing are held (two counted withdrawals of a grant, two re-bindings
+    of a binding): each end is read on its own, the others as rows of no kind, and an act is ended where any one of them ends
+    it. A further end never lifts an earlier one. MUTATION several_ends_unread: with several ends none is read."""
+    ends = sorted(r["id"] for r in rows if r["kind"] == "end")
+    if len(ends) < 2:
+        return CE.answers(rows, **kw)
+    if "several_ends_unread" in PLANT:
+        return CE.answers([dict(r, kind="other") if r["kind"] == "end" else r for r in rows], **kw)
+    got = [CE.answers([dict(r, kind="other") if r["kind"] == "end" and r["id"] != e else r for r in rows], **kw) for e in ends]
+    out = {}
+    for x in got[0]:
+        js = [g[x] for g in got]
+        off = [j for j in js if not j["in_force"]]
+        one = min(off, key=lambda j: (j["rule"] not in ENDED, j["counted"])) if off else js[0]
+        out[x] = dict(one, counted=all(j["counted"] for j in js), in_force=not off)
+    return out
 
 
 def chain_answers(rows, reader_acks=(), role=None):
@@ -243,6 +293,7 @@ def chain_answers(rows, reader_acks=(), role=None):
     why the act counts for nobody, or is "undecided" with the row to fetch in `binding`."""
     role = role or ROLE
     by, anc = CE._past(rows)
+    dead = lambda r, but=None: _dead(r, PLANT, but)
 
     def where(x, seen=(), orig=None):
         # a deputy's act stands on its deputy edge (`via`), the node's own act that names the acceptance: it
@@ -283,7 +334,10 @@ def chain_answers(rows, reader_acks=(), role=None):
         if role.get(x["signer"]) != CE.GRANTEE and "grantee_unread" not in PLANT:
             return "not_the_grantee", None
         # two owners is read on the root edge, for it and every act under it (MUTATION two_owners_on_act)
-        if two_owners(orig if "two_owners_on_act" in PLANT else x, by[b]):
+        t = two_owners(orig if "two_owners_on_act" in PLANT else x, by[b])
+        if isinstance(t, tuple):
+            return t
+        if t:
             return "two_owners", None
         return "stands", b
 
@@ -295,6 +349,8 @@ def chain_answers(rows, reader_acks=(), role=None):
         """c is b, or re-binds b through a chain of re-bindings (`on`)."""
         seen = set()
         while c is not None and c["id"] not in seen:
+            if c["id"] != b["id"] and dead(c, "behalf_dead_rebinds"):
+                return False                                                 # a binding that concludes nothing re-binds nothing
             if c["id"] == b["id"]:
                 return True
             seen.add(c["id"])
@@ -306,11 +362,15 @@ def chain_answers(rows, reader_acks=(), role=None):
         seat.Seats.one). A binding of the node held that names another owner, neither binding in the other's
         past, and not ended in the act's past (no re-binding of it there), leaves the act standing on nobody."""
         for c in rows:
-            if c["kind"] != "binding" or c["id"] == b["id"] or c.get("owner") == b.get("owner"):
+            if c["kind"] != "binding" or c["id"] == b["id"] or c.get("owner") == b.get("owner") or dead(c, "behalf_dead_rival"):
                 continue
             if rebinds(c, b) or rebinds(b, c):
                 continue                                                     # one ends the other: a stint, not a rival
-            if any(e["kind"] == "binding" and e.get("on") == c["id"] and e["id"] in anc(x["id"]) for e in rows):
+            bh = c.get("behalf")
+            if bh and bh.startswith("missing:") and "behalf_rival_wait_unread" not in PLANT and "behalf_unread" not in PLANT:
+                return ("undecided", bh.split(":", 1)[1])                    # a rival naming a group not held: cannot be told yet
+            if any(e["kind"] == "binding" and e.get("on") == c["id"] and e["id"] in anc(x["id"]) and not dead(e, "behalf_dead_rebinds")
+                   for e in rows):
                 continue
             return True
         return False
@@ -335,7 +395,7 @@ def chain_answers(rows, reader_acks=(), role=None):
     acts = [r for r in rows if r["kind"] == "act"]
     stand = {x["id"]: where(x) for x in acts}
     kinds = {"bundle": "head", "act": "act", "end": "end", "receipt": "receipt", "removal": "removal"}
-    g = CE.answers(record(lambda r: (kinds.get(r["kind"], "other"), r.get("head")), lambda k: role.get(k, "-" + k)),
+    g = each_end(record(lambda r: (kinds.get(r["kind"], "other"), r.get("head")), lambda k: role.get(k, "-" + k)),
                    reader_acks=reader_acks)
     under = {}
     for b in sorted({b for why, b in stand.values() if why == "stands"}):
@@ -346,22 +406,39 @@ def chain_answers(rows, reader_acks=(), role=None):
                 return "head", None
             if r["id"] in mine:
                 return "act", b
-            if r["kind"] == "binding" and r.get("on") == b:
+            if r["kind"] == "binding" and r.get("on") == b and not dead(r, "behalf_dead_rebinds"):
                 return "end", b
             return (r["kind"] if r["kind"] in ("receipt", "removal") else "other"), None
         owner = by[b]["owner"]
-        got = CE.answers(record(kind_of, lambda k: CE.CONFERRER if k == owner else "-" + k))
+        got = each_end(record(kind_of, lambda k: CE.CONFERRER if k == owner else "-" + k))
         under.update({x: got[x] for x in mine})
     out = {}
     for x, (why, b) in stand.items():
         if why != "stands":
             out[x] = {"reason": why, "binding": b, "owner": None, "grant": None, "under": None,
-                      "counted": False, "in_force": False}
+                      "counted": False, "in_force": False, "detail": _detail(x, by, rows, why)}
             continue
         out[x] = {"reason": why, "binding": b, "owner": by[b]["owner"], "grant": g[x]["rule"],
                   "under": under[x]["rule"], "counted": g[x]["counted"] and under[x]["counted"],
-                  "in_force": g[x]["in_force"] and under[x]["in_force"]}
+                  "in_force": g[x]["in_force"] and under[x]["in_force"], "detail": None}
     return out
+
+
+def _detail(x, by, rows, why):
+    """`owner_binding_not_an_affiliation` beside a verdict `acceptance_other_binding` that rests on a binding naming a group that is
+    no affiliation (the verdict's own token is the closed list's)."""
+    if why != "acceptance_other_binding":
+        return None
+    act = next((r for r in rows if r["id"] == x), None)
+    seen = set()
+    while act is not None and act.get("via") and act["id"] not in seen:
+        seen.add(act["id"])
+        act = by.get(act["via"])
+    a = by.get(act.get("on")) if act else None
+    if a is None or a["kind"] != "acceptance":
+        return None
+    cites = a.get("cites") if a.get("cites") is not None else ([a["on"]] if a.get("on") is not None else [])
+    return DETAIL if len(cites) == 1 and cites[0] in by and by[cites[0]]["kind"] == "binding" and by[cites[0]].get("behalf") == "other" and _dead(by[cites[0]]) else None
 
 
 PLANT = set()        # planted breaks of the deputy cases, switched on by check_cases
@@ -495,10 +572,10 @@ TWO_CASES = [
 # N7 (ruled; the text found, Part 3 "The owner's acceptance"): an owner's acceptance CITES the owner binding it is
 # made under (refs.also.cites): exactly one row, an owner binding of the grantee's key whose owner signed it, live
 # at it; not held, wait. B0 binds N to O1; B1 re-binds it to O2.
-def _n7(acc_signer, cites, rebind=False, held=True, other=False, no_node=False):
+def _n7(acc_signer, cites, rebind=False, held=True, other=False, no_node=False, half=False):
     rows = [{"id": "G0", "kind": "bundle", "signer": "count", "names": []}]
     if held:
-        rows.append({"id": "B0", "kind": "binding", "signer": "N", "names": [], "owner": "O1", "on": None,
+        rows.append({"id": "B0", "kind": "other" if half else "binding", "signer": "N", "names": [], "owner": "O1", "on": None,
                      **({} if no_node else {"node": "M" if other else "N"})})
     if rebind:
         rows.append({"id": "B1", "kind": "binding", "signer": "N", "node": "N", "names": ["B0"], "owner": "O2", "on": "B0"})
@@ -518,21 +595,73 @@ N7_CASES = [
     ("n7_new_owners_acceptance", "N7: O2's acceptance cites B1, live: it stands, and the act counts for O2",
      _n7("O2", ["B1"], rebind=True), {"x1": {"O1": (F, F), "O2": (T, T)}}, {"x1": "stands"}),
     ("n7_never_an_owner", "N7: O2's acceptance cites O1's binding B0: no owner's acceptance",
-     _n7("O2", ["B0"]), {"x1": NOBODY}, {"x1": "acceptance_other_binding"}),
+     _n7("O2", ["B0"]), {"x1": NOBODY}, {"x1": "acceptance_not_by_owner"}),
     ("n7_cited_binding_not_held", "N7: the cited binding is not held: the act waits, naming it (never no grant, "
      "never a pass)", _n7("O1", ["B0"], held=False), {"x1": NOBODY}, {"x1": "undecided"}),
+    ("n7_cited_row_held_no_binding_in_force", "N7: the cited row is held and is no binding in force (a binding the key has not "
+     "cosigned is presented as a row that is no binding): refused as no owner-binding, and no wait", _n7("O1", ["B0"], half=True),
+     {"x1": NOBODY}, {"x1": "acceptance_other_binding"}),
     ("n7_two_cites", "N7: the acceptance cites two rows: refused", _n7("O1", ["B0", "G0"]), {"x1": NOBODY},
      {"x1": "acceptance_other_binding"}),
     ("n7_binding_names_no_node", "N7 (r99 A4): the cited binding names no key it binds (no CWT sub): refused, not a "
-     "pass", _n7("O1", ["B0"], no_node=True), {"x1": NOBODY}, {"x1": "acceptance_other_binding"}),
+     "pass", _n7("O1", ["B0"], no_node=True), {"x1": NOBODY}, {"x1": "owner_binding_other_key"}),
     ("n7_acceptance_by_grantee", "N7 (CC 3.1.2.1: the pipeline's own key MUST NOT sign the acceptance): the acceptance "
      "is signed by the grantee N, citing its binding B0: acceptance_by_grantee, named before acceptance_other_binding",
      _n7("N", ["B0"]), {"x1": NOBODY}, {"x1": "acceptance_by_grantee"}),
     ("n7_binding_of_another_key", "N7: the cited binding binds another key (M, not the grantee N): refused",
-     _n7("O1", ["B0"], other=True), {"x1": NOBODY}, {"x1": "acceptance_other_binding"}),
+     _n7("O1", ["B0"], other=True), {"x1": NOBODY}, {"x1": "owner_binding_other_key"}),
 ]
+# CC 3.4, "A key held for an organisation": an owner binding names a group in `on_behalf_of`. `behalf` on a binding row: `affiliation`
+# (the group is held and is an affiliation: the binding binds the steward, who answers as ever), `other` (held, no affiliation: the
+# binding concludes nothing), `missing:{group}` (the group's founding record is not held: the reading waits on it).
+def _bh(behalf=None, rival=None, rebind=None, acc="O1", half=None):
+    rows = [{"id": "G0", "kind": "bundle", "signer": "count", "names": []},
+            {"id": "B0", "kind": "binding", "signer": "N", "names": [], "owner": "O1", "on": None, "node": "N",
+             **({"behalf": behalf} if behalf else {}), **({"half": True} if half == "b0" else {})}]
+    names = ["B0", "G0"]
+    if rival:
+        rows.append({"id": "C0", "kind": "binding", "signer": "N", "names": [], "owner": "O2", "on": None, "node": "N",
+                     **({"behalf": rival} if rival != "half" else {"half": True})})
+    if rebind:
+        rows.append({"id": "B1", "kind": "binding", "signer": "N", "node": "N", "names": ["B0"], "owner": "O2", "on": "B0",
+                     **({"behalf": rebind} if rebind != "half" else {"half": True})})
+        names.append("B1")
+    rows.append({"id": "A", "kind": "acceptance", "signer": acc, "names": names, "on": "B0", "cites": ["B0"]})
+    rows.append({"id": "x1", "kind": "act", "signer": "N", "names": ["G0", "A"], "head": "G0", "on": "A"})
+    return rows
+
+
+BEHALF_CASES = [
+    ("behalf_affiliation", "a binding naming an affiliation binds the steward: the steward answers, the count never makes it wait",
+     _bh("affiliation"), {"x1": {"O1": (T, T), "O2": (F, F)}}, {"x1": "stands"}),
+    ("behalf_not_an_affiliation", "a binding naming a held group that is no affiliation concludes nothing: the verdict is the closed "
+     "list's `acceptance_other_binding`", _bh("other"), {"x1": NOBODY}, {"x1": "acceptance_other_binding"}),
+    ("behalf_group_not_held", "a binding naming a group whose founding record is not held: the reading waits on that record",
+     _bh("missing:GRP"), {"x1": NOBODY}, {"x1": "undecided"}),
+    ("behalf_dead_rebinding_ends_nothing", "a re-binding that names a group that is no affiliation replaces nothing: the first "
+     "owner's acceptance stands", _bh(rebind="other"), {"x1": {"O1": (T, T), "O2": (F, F)}}, {"x1": "stands"}),
+    ("behalf_affiliation_rebinding_ends", "a re-binding that names an affiliation re-binds as any does: the first stint ends",
+     _bh(rebind="affiliation"), {"x1": NOBODY}, {"x1": "acceptance_other_binding"}),
+    ("behalf_dead_rival_is_no_owner", "a concurrent binding to another owner that names a group that is no affiliation is never a "
+     "live owner: not two owners", _bh(rival="other"), {"x1": {"O1": (T, T), "O2": (F, F)}}, {"x1": "stands"}),
+    ("behalf_rival_group_not_held", "a concurrent binding to another owner naming a group not held cannot be told a rival yet: "
+     "the reading waits on the group", _bh(rival="missing:GRP"), {"x1": NOBODY}, {"x1": "undecided"}),
+    ("behalf_rival_affiliation_is_an_owner", "a concurrent binding to another owner naming an affiliation is a live owner: two "
+     "owners is none", _bh(rival="affiliation"), {"x1": NOBODY}, {"x1": "two_owners"}),
+]
+BEHALF_CASES += [
+    ("half_binding_cited", "the cited binding is one the key has not cosigned (held, none in force): acceptance_other_binding, no wait, "
+     "and no detail", _bh(half="b0"), {"x1": NOBODY}, {"x1": "acceptance_other_binding"}),
+    ("half_binding_is_no_rival", "a concurrent binding to another owner that the key has not cosigned is no rival and starts no wait",
+     _bh(rival="half"), {"x1": {"O1": (T, T), "O2": (F, F)}}, {"x1": "stands"}),
+    ("half_rebinding_ends_nothing", "a re-binding the key has not cosigned replaces nothing", _bh(rebind="half"),
+     {"x1": {"O1": (T, T), "O2": (F, F)}}, {"x1": "stands"}),
+]
+DETAIL_WANT = {"behalf_not_an_affiliation": "owner_binding_not_an_affiliation"}
+N7_CASES += BEHALF_CASES
 TWO_CASES += N7_CASES
-N7_PLANTS = ("acceptance_check_unread", "acceptance_by_grantee_unread")
+N7_PLANTS = ("acceptance_check_unread", "acceptance_by_grantee_unread", "not_by_owner_unread", "behalf_unread", "behalf_other_unread",
+             "behalf_dead_rebinds", "behalf_dead_rival", "behalf_rival_wait_unread", "half_unread")
 # A deputy under two standings (CIRISConstitution#218, in no issue): the node's edge s1 is its own act, at G0, on
 # O1's acceptance A0; the deputy C's act c1 stands on it (`via`) and names no acceptance. Optional: s1 carries
 # sub_delegation and C's onward edge s2 carries C2's act c2; the grant's end EG; a re-binding B1 of B0 to O2;
@@ -714,6 +843,10 @@ def check_cases():
         exp = {x: {o: {"counted": c, "in_force": f} for o, (c, f) in w.items()} for x, w in want.items()}
         if got != exp or {x: a["reason"] for x, a in ans.items()} != why:
             problems.append("case %s: the rule gives %s, expected %s, %s" % (name, ans, exp, why))
+    for name, _, rows, want, why in TWO_CASES:
+        details = {x: a["detail"] for x, a in chain_answers(rows).items() if a["detail"]}
+        if details != ({"x1": DETAIL_WANT[name]} if name in DETAIL_WANT else {}):
+            problems.append("case %s: the detail beside the verdict is %s" % (name, details))
     for name, _, rows, want, why in DEPUTY_CASES:
         ans = chain_answers(rows)
         got = per_owner(ans)
@@ -777,7 +910,8 @@ def fixture():
     for name, about, rows, _, _ in TWO_CASES + DEPUTY_CASES:
         ans = chain_answers(rows)
         cases.append({"name": name, "about": about, "rows": rows, "reader_acks": [], "answers": per_owner(ans),
-                      "why": {x: {k: a[k] for k in ("reason", "binding", "grant", "under")} for x, a in ans.items()}})
+                      "why": {x: dict({k: a[k] for k in ("reason", "binding", "grant", "under", "detail")},
+                                      owner_of=MF.owner_of_value(a["reason"])) for x, a in ans.items()}})
     return {"about": "one row that needs two standings, an owner binding and a root grant (CC 3.1.2.1): "
                      "models/tla/CONFERRAL_END.md section J; generated from "
                      "models/causal_kernel/check_conferral_two.py under its reading `acc`",
@@ -795,7 +929,9 @@ def fixture():
                    "under the grant and under the binding) or why it counts for nobody: `no_acceptance`, "
                    "`names_binding`, `not_an_acceptance`, `acceptance_by_grantee` (CC 3.1.2.1: the acceptance is signed by the grantee's "
                    "own key, named first), "
-                   "`acceptance_other_binding` (N7: the acceptance cites no owner-binding of the grantee's key, or cites two, or the one it cites is ended or is another owner's), `two_owners` (a second live binding of the node to another owner, "
+                   "`acceptance_other_binding` (N7: the acceptance cites no owner-binding, or cites two, or the one it cites is no binding or is ended), "
+                   "`owner_binding_other_key` (the binding names no key, or another key than the grantee's), `acceptance_not_by_owner` (the "
+                   "acceptance's signer is not the owner that binding names; these two were `acceptance_other_binding` until 0.9.0), `two_owners` (a second live binding of the node to another owner, "
                    "concurrent with the one the acceptance names and not re-bound in the act's past)",
             "cases": cases}
 

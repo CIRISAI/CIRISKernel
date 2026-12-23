@@ -14,7 +14,7 @@ below that the schema cannot state is marked **(prose)**; a minter checks it and
 ```json
 {
   "form": "ciris-kernel-cases/1",
-  "constitution": "CIRISConstitution rc24 214a9d7",
+  "constitution": "CIRISConstitution rc24 e74fe24",
   "cases": [ ... ]
 }
 ```

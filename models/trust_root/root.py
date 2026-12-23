@@ -1402,6 +1402,89 @@ class Root:
         return (True, None)
 
     # ---- a seat's pinned binding: the canonical re-bind (0.6, persist P9; Q18 to Q20 ruled 2026-11-30) -------
+    def descend_status(self, i, path=()):
+        """What bundle i is to a reader that must decide descent from it: "ok" (held, counted, not void), "waiting" (it, or
+        a predecessor it needs, is not held), "unmet" (held, its count is not met: a wait, CC 3.2 T6, P3:85), or "invalid"
+        (void by S'' or T, or refused on a ground no later row lifts, or built on one: no bundle of the lineage)."""
+        if i not in self.by: return "waiting"
+        if i in path: return "invalid"
+        ok, why = self._counted_raw(i)
+        if ok: return "invalid" if i in self.void() and "descends_void_ok" not in MUT else "ok"
+        why = DETAIL_OF.get(why, why)
+        if why == "waiting": return "waiting"
+        if why == "genesis_bundle_prev_not_valid":
+            sts = [self.descend_status(p, path + (i,)) for p in self.by[i]["prev"]]
+            for w in ("invalid", "waiting", "unmet"):
+                if w in sts: return w
+            return "invalid"
+        if why == "genesis_bundle_count_unmet": return "unmet"
+        return "invalid"
+
+    def descends(self, head, bundle):
+        """Whether `head` is `bundle` or descends from it, for a manifest row naming `head` under a grant that names
+        `bundle` (P3:85: "Descent from any one of them is enough. A head the reader does not hold, or whose count is not
+        met, makes the verdict wait, and an Invalid bundle is no bundle of the lineage"): "yes" (head is the bundle, or
+        the bundle is on its prev chain, and head is held, counted and not void); "head_not_held" (head, or a
+        predecessor its count needs, is not held: the chain by names stops at a bundle not held, and that is a wait,
+        never a "no": MUTATION descends_missing_is_no); "count_not_met" (held, its count not met, not void); "no"
+        (head is Invalid, or counted and neither the bundle nor a descendant of it). Read before descent by names (MUTATION
+        descends_by_names: a head not counted is still placed by its names). `bundle` is a name: it need not be held."""
+        if head not in self.by:
+            return "no" if "descends_head_unheld_no" in MUT else "head_not_held"
+        if "descends_by_names" in MUT:
+            return "yes" if head == bundle or bundle in self.past(head) else "no"
+        st = self.descend_status(head)
+        if st == "waiting": return "no" if "descends_missing_is_no" in MUT else "head_not_held"
+        if st == "unmet": return "no" if "descends_unmet_is_no" in MUT else "count_not_met"
+        if st == "invalid": return "count_not_met" if "descends_invalid_waits" in MUT else "no"
+        if head == bundle: return "no" if "descends_self_no" in MUT else "yes"
+        return "yes" if bundle in self.past(head) else "no"
+
+    def withdrawal_counts(self, gid, head, signers, rd):
+        """(answer, reason) for a `withdraws` of grant `gid` naming `head` in `refs.head`, signed by `signers`, for reader
+        `rd`: "counts", "waits" or "nothing" (CC 4.2.1 (3): "The holders end it by a `withdraws` of the grant row, counted
+        by a strict majority of the holders of the bundle in force. That row names in `refs.head` the head it acts from";
+        CC 3.1.2.1; P3:145, P3:161; ruled 2026-12-22). The withdrawal is counted as the grant is: a strict majority of the
+        holders of the bundle it names (the grant's own count: live holders of the fold at the head, holders not keys,
+        the floor of min(2, seats) voices), AND that bundle is in force at this reader by the grant's own rule for its
+        head: the grant's bundle (any it names) or a descendant of it (`descends`), on the reader's line: one of the
+        bundles in force or in the past of one (tips that fold under CC 2.7.8 are on the line, each of them).
+        waits    the grant is not held (grant_unknown), the reader's anchor is not held (genesis_bundle_not_anchored), the
+                 head is not held or a predecessor its count needs is not (withdrawal_head_not_held), or its count is
+                 not met (withdrawal_count_not_met): grant_withdrawn is not yet named, and the grant's answer stands as
+                 it was, with a wait.
+        nothing  the head is Invalid (withdrawal_bundle_void), is no descendant of a bundle the grant names, another
+                 lineage's or older than the grant's (withdrawal_not_from_grant_bundle), is not on the reader's line:
+                 a sibling of a successor the reader acknowledged (withdrawal_not_in_line), or the signers are short
+                 (withdrawal_count_short): it counts nothing here.
+        It differs from rebind_counts in two things: the head must descend from a bundle the grant names, and a head on
+        the line is one in force or in the past of one (rebind asks every head in force: a tip that folds would fail).
+        MUTATIONS withdrawal_line_unread, withdrawal_all_heads (rebind's test), withdrawal_grant_bundle_unread,
+        withdrawal_waits_is_nothing, withdrawal_unheld_is_nothing, withdrawal_invalid_waits, withdrawal_one_voice,
+        withdrawal_revoked_counts, withdrawal_unanchored_nothing."""
+        g = self.grants.get(gid)
+        if g is None: return ("waits", "grant_unknown")
+        if head not in self.by:
+            return ("nothing" if "withdrawal_unheld_is_nothing" in MUT else "waits", "withdrawal_head_not_held")
+        st = self.descend_status(head)
+        if st == "waiting": return ("nothing" if "withdrawal_unheld_is_nothing" in MUT else "waits", "withdrawal_head_not_held")
+        if st == "unmet": return ("nothing" if "withdrawal_waits_is_nothing" in MUT else "waits", "withdrawal_count_not_met")
+        if st == "invalid": return ("waits" if "withdrawal_invalid_waits" in MUT else "nothing", "withdrawal_bundle_void")
+        hs = self.heads(rd)
+        if hs is None: return ("nothing" if "withdrawal_unanchored_nothing" in MUT else "waits", "genesis_bundle_not_anchored")
+        if "withdrawal_grant_bundle_unread" not in MUT and not any(self.descends(head, n) == "yes" for n in g["bundles"]):
+            return ("nothing", "withdrawal_not_from_grant_bundle")
+        if "withdrawal_all_heads" in MUT: on_line = all(head == h or head in self.past(h) for h in hs)
+        else: on_line = any(head == h or head in self.past(h) for h in hs)
+        if "withdrawal_line_unread" not in MUT and not on_line: return ("nothing", "withdrawal_not_in_line")
+        listed = self.fold((head,))[0]
+        held = frozenset(listed) if "withdrawal_revoked_counts" in MUT else self.live(listed)
+        if "withdrawal_one_voice" in MUT:
+            ok = any(k in held for k in signers)
+        else:
+            ok = self.majority(signers, held, (head,), listed)
+        return ("counts", None) if ok else ("nothing", "withdrawal_count_short")
+
     def rebind_counts(self, head, signers, rd):
         """(True|False, reason): a `transport:canonical_rebind` COUNTS (CC 3.1.1 registry row: "counted at a strict
         majority of the holders of the bundle in force, over refs.head naming that bundle") at the head it names

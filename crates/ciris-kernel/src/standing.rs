@@ -67,6 +67,30 @@ pub enum Kind {
     Other,
 }
 
+/// The group an owner binding names in `on_behalf_of` (CC 3.4, "A key held for an organisation"), with the kind the kernel's own
+/// reading gives its founding record ([`crate::seat::kind_of`]).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum OnBehalf<'a, I> {
+    /// No group named: the binding is a personal steward's.
+    None,
+    /// The named group is held and is an affiliation: the binding binds the steward. The affiliation answers alongside once its
+    /// count is met, and until then the binding binds the steward alone; for who owns the key the steward answers in both cases,
+    /// and the count never makes that answer wait.
+    Affiliation,
+    /// The named group is held and is no affiliation: the binding is admitted and concludes nothing
+    /// ([`NOT_AN_AFFILIATION`]); it is no owner-binding for any reading.
+    NotAffiliation,
+    /// The named group's founding record is not held: the reading waits on it.
+    NotHeld(&'a I),
+}
+
+/// The host passes `seat::kind_of`'s answer for the named group (see [`StandingRow::on_behalf`]), never its own judgment; [`crate::seat::root_reading`]
+/// and the seat lane's owner reads compute it themselves from the rows they hold.
+///
+/// `owner_binding_not_an_affiliation`: the detail beside a verdict that rests on a binding naming a group that is no affiliation.
+/// The verdict's own token is [`Nobody::AcceptanceOtherBinding`].
+pub const NOT_AN_AFFILIATION: &str = "owner_binding_not_an_affiliation";
+
 /// A row as this module reads it. The caller has verified and decoded it.
 pub trait StandingRow {
     /// The row's digest.
@@ -113,6 +137,18 @@ pub trait StandingRow {
     fn via(&self) -> Option<&Self::Id> {
         None
     }
+    /// On a binding: the group it names in `on_behalf_of`, with its kind from the kernel's own reading of that group's founding
+    /// record ([`crate::seat::kind_of`]: `Some(Affiliation)` is [`OnBehalf::Affiliation`], another kind is
+    /// [`OnBehalf::NotAffiliation`], `None` is [`OnBehalf::NotHeld`]). Default [`OnBehalf::None`]: a personal steward's binding.
+    fn on_behalf(&self) -> OnBehalf<'_, Self::Id> {
+        OnBehalf::None
+    }
+    /// On a binding: the key it binds has cosigned it (the owned key's own signature, beside the owner's). A binding presented as a row
+    /// with this false is held and no binding in force: an acceptance citing it is [`Nobody::AcceptanceOtherBinding`], it is never a
+    /// live owner or a rival, it re-binds nothing, and nothing waits on it. Default true.
+    fn cosigned_by_key(&self) -> bool {
+        true
+    }
     /// On a deputy edge: the deputy may deputize onward ([`conferral::ConferralRow::sub_delegation`]).
     fn sub_delegation(&self) -> bool {
         false
@@ -132,11 +168,16 @@ pub enum Nobody {
     /// by the grantee's own key ([`Role::Grantee`]). It is named first, before [`Nobody::AcceptanceOtherBinding`]: a
     /// grantee's key is no owner of itself, and the reading says so by name.
     AcceptanceByGrantee,
-    /// `acceptance_other_binding` (N7, the text's refusal): the acceptance it names cites no owner-binding of the
-    /// grantee's key, or cites two, or the one it cites is ended (a re-binding of it in the acceptance's past: it does
-    /// not follow the owner's newer binding) or is another owner's. A cited binding not held is no refusal: the act
-    /// waits naming it ([`Answer::Undecided`]).
+    /// `acceptance_other_binding` (N7, the text's refusal; P3:155): the acceptance it names cites no owner-binding, or
+    /// cites two, or the row it cites is no binding, or the binding is ended (a re-binding of it in the acceptance's
+    /// past: it does not follow the owner's newer binding). A cited binding not held is no refusal: the act waits
+    /// naming it ([`Answer::Undecided`]). Until 0.9.0 this also named the next two.
     AcceptanceOtherBinding,
+    /// `owner_binding_other_key` (P3:153): the owner-binding the acceptance rests on names no key, or another key than
+    /// the grantee's (r99 A4: one naming none is refused, not passed).
+    OwnerBindingOtherKey,
+    /// `acceptance_not_by_owner` (P3:149): the acceptance's signer is not the owner the cited binding names.
+    AcceptanceNotByOwner,
     /// An act standing directly on an acceptance (a root edge) signed by a key that is not the grant's grantee
     /// ([`Role::Grantee`] under the grant's `role`): a deputy that names the acceptance itself.
     NotTheGrantee,
@@ -159,6 +200,8 @@ impl Nobody {
             Nobody::NotAnAcceptance => "not_an_acceptance",
             Nobody::AcceptanceByGrantee => "acceptance_by_grantee",
             Nobody::AcceptanceOtherBinding => "acceptance_other_binding",
+            Nobody::OwnerBindingOtherKey => "owner_binding_other_key",
+            Nobody::AcceptanceNotByOwner => "acceptance_not_by_owner",
             Nobody::NotTheGrantee => "not_the_grantee",
             Nobody::EdgeNotAnAct => "edge_not_an_act",
             Nobody::TooDeep => "too_deep",
@@ -231,7 +274,7 @@ impl<R: StandingRow> ConferralRow for As<'_, R> {
         self.row.target()
     }
     fn lifts(&self) -> bool {
-        self.row.kind() == Kind::GrantEnd && self.row.lifts()
+        self.kind == conferral::Kind::End && self.row.kind() == Kind::GrantEnd && self.row.lifts()
     }
     // a deputy's act and its edges, read by conferral's own deputy walk (E6) in both records
     fn via(&self) -> Option<&R::Id> {
@@ -242,11 +285,60 @@ impl<R: StandingRow> ConferralRow for As<'_, R> {
     }
 }
 
+/// [`conferral::answers`] where several ends of one standing are held (two counted withdrawals of a grant, two re-bindings of
+/// one binding): each end is read on its own, the others as rows of no kind, and an act is ended where any one of them ends
+/// it. A further end never lifts an earlier one. The rule named is the ending one, by the least end id; an act no end puts
+/// out of force waits where any reading waits. `check_conferral_two.each_end`.
+fn each_end<R: StandingRow, P: Past<R::Id>>(
+    rows: &[As<'_, R>],
+    standing: &conferral::Standing<'_, R::Id, R::Key>,
+    past: &P,
+) -> Result<conferral::Answers<R::Id>, Refused<R::Id>> {
+    use conferral::{Answer as One, Rule};
+    let mut ends: Vec<&R::Id> = rows.iter().filter(|r| r.kind == conferral::Kind::End).map(|r| r.row.id()).collect();
+    ends.sort();
+    if ends.len() < 2 {
+        return conferral::answers(&rows.iter().collect::<Vec<_>>(), standing, past);
+    }
+    let mut out: conferral::Answers<R::Id> = BTreeMap::new();
+    let ending = |r: Rule| matches!(r, Rule::NamesEnd | Rule::LaterHead | Rule::OneSay | Rule::Forward);
+    for e in ends {
+        let one: Vec<As<'_, R>> = rows
+            .iter()
+            .map(|r| {
+                let other = r.kind == conferral::Kind::End && r.row.id() != e;
+                As { row: r.row, kind: if other { conferral::Kind::Other } else { r.kind }, head: r.head }
+            })
+            .collect();
+        for (x, a) in conferral::answers(&one.iter().collect::<Vec<_>>(), standing, past)? {
+            let joined = match (out.remove(&x), a) {
+                (None, a) => a,
+                (Some(One::Judged(p)), One::Judged(q)) => {
+                    let rank = |j: &Judged| (j.in_force, !ending(j.rule), j.counted);
+                    let first = if rank(&q) < rank(&p) { q } else { p };
+                    One::Judged(Judged { counted: p.counted && q.counted, in_force: p.in_force && q.in_force, ..first })
+                }
+                (Some(One::Judged(j)), u) | (Some(u), One::Judged(j)) => {
+                    if j.in_force {
+                        u
+                    } else {
+                        One::Judged(j)
+                    }
+                }
+                (Some(u), _) => u,
+            };
+            out.insert(x, joined);
+        }
+    }
+    Ok(out)
+}
+
 /// The validator of the owner binding acceptance `a` cites (N7, CC Part 3 "The owner's acceptance": an owner's
 /// acceptance names the binding it is made under in `refs.also.cites`): signed by a key that is not the grantee's own
 /// ([`Nobody::AcceptanceByGrantee`], named first), exactly one cited row ([`StandingRow::cites`],
-/// else [`StandingRow::on`]), an owner binding whose owner signed `a`, of the grant's grantee's key where the binding
-/// names its key ([`StandingRow::node`]), and live at `a` (no re-binding of it in `a`'s past). `Ok(Ok(b))`: the
+/// else [`StandingRow::on`]) that is an owner binding ([`Nobody::AcceptanceOtherBinding`]), of the grant's grantee's key
+/// ([`StandingRow::node`], [`Nobody::OwnerBindingOtherKey`]), whose owner signed `a` ([`Nobody::AcceptanceNotByOwner`]),
+/// and live at `a` (no re-binding of it in `a`'s past, [`Nobody::AcceptanceOtherBinding`]). `Ok(Ok(b))`: the
 /// binding; `Ok(Err(why))`: it stands for nothing; `Err(id)`: the row to fetch (a cited binding not held waits,
 /// naming it: never "no grant", never a pass). `index`: the held rows by id; `rows`: the held rows, for the
 /// re-bindings. A re-binding after `a` ends its stint under the binding record, and the acceptance does not follow
@@ -273,12 +365,22 @@ pub fn owner_of<'a, R: StandingRow, P: Past<R::Id>>(
     if b.kind() != Kind::Binding {
         return Ok(Err(Nobody::AcceptanceOtherBinding));
     }
-    if b.owner() != Some(a.signer()) {
+    // a binding the key has not cosigned is held and in force for nobody
+    if !b.cosigned_by_key() {
         return Ok(Err(Nobody::AcceptanceOtherBinding));
+    }
+    // a binding naming a group: not held waits on it; held and no affiliation concludes nothing
+    match b.on_behalf() {
+        OnBehalf::NotHeld(g) => return Err(g.clone()),
+        OnBehalf::NotAffiliation => return Ok(Err(Nobody::AcceptanceOtherBinding)),
+        OnBehalf::None | OnBehalf::Affiliation => {}
     }
     // the binding names the key it binds (its CWT sub), and it is the grantee: one naming none is refused (r99 A4)
     if !b.node().is_some_and(|n| (grant.role)(n) == Role::Grantee) {
-        return Ok(Err(Nobody::AcceptanceOtherBinding));
+        return Ok(Err(Nobody::OwnerBindingOtherKey));
+    }
+    if b.owner() != Some(a.signer()) {
+        return Ok(Err(Nobody::AcceptanceNotByOwner));
     }
     for e in rows.iter().filter(|e| e.kind() == Kind::Binding && e.on() == Some(b.id())) {
         if past.in_past(e.id(), a.id())? {
@@ -374,6 +476,10 @@ fn two_owners<R: StandingRow, P: Past<R::Id>>(x: &R, b: &R, rows: &[&R], past: &
         if rebinds(*c, b, rows) || rebinds(b, *c, rows) {
             continue; // one ends the other: a stint, not a rival
         }
+        // whether a binding naming a group not held is a rival cannot be told until the group's record is held
+        if let OnBehalf::NotHeld(g) = c.on_behalf() {
+            return Err(g.clone());
+        }
         let mut ended = false;
         for e in rows.iter().filter(|e| e.kind() == Kind::Binding && e.on() == Some(c.id())) {
             if past.in_past(e.id(), x.id())? {
@@ -398,20 +504,27 @@ fn two_owners<R: StandingRow, P: Past<R::Id>>(x: &R, b: &R, rows: &[&R], past: &
 /// [`conferral::answers`] takes it: who each key is to the grant, and the bundle versions the reader has
 /// acknowledged. Under a binding the binding's owner is the conferrer and nobody else receipts.
 ///
-/// `past` is asked only about ids of these rows. Two ends of the grant, or two re-bindings of one binding, are
-/// refused as [`conferral::answers`] refuses two ends.
+/// `past` is asked only about ids of these rows, and never whether a row is in its own past (it is not). Where several ends
+/// of the grant, or several re-bindings of one binding, are held, each is read on its own and any one of them ends the act.
 pub fn answers<R: StandingRow, P: Past<R::Id>>(
     rows: &[&R],
     grant: &conferral::Standing<'_, R::Id, R::Key>,
     past: &P,
 ) -> Outcome<R::Id, R::Key> {
+    // a binding naming a group that is no affiliation concludes nothing: it is no owner, no rival, and no re-binding of any row. It
+    // stays among the rows by id, so that an acceptance citing it is refused by name
+    let all = rows;
+    // a row is not in its own past, whatever the caller's function says of it
+    let past = &|a: &R::Id, b: &R::Id| if a == b { Ok(false) } else { past.in_past(a, b) };
+    let live: Vec<&R> = rows.iter().copied().filter(|r| !is_dead(*r)).collect();
+    let rows = live.as_slice();
     let acts: Vec<&R> = rows.iter().copied().filter(|r| r.kind() == Kind::Act).collect();
     let mut out = BTreeMap::new();
     // the binding each act stands under
     let mut at: Vec<(&R, &R)> = Vec::new();
     // the rows by id, so that each act's walk to its root edge is at most `deputy_depth + 1` lookups
     let mut index: BTreeMap<&R::Id, &R> = BTreeMap::new();
-    for &r in rows {
+    for &r in all {
         index.entry(r.id()).or_insert(r);
     }
     for &x in &acts {
@@ -441,7 +554,7 @@ pub fn answers<R: StandingRow, P: Past<R::Id>>(
             As { row, kind, head }
         })
         .collect();
-    let under_grant = conferral::answers(&as_grant.iter().collect::<Vec<_>>(), grant, past)?;
+    let under_grant = each_end(&as_grant, grant, past)?;
     // each binding's record: the binding is its only head, a re-binding of it its end, its owner the conferrer
     let bindings: BTreeSet<&R::Id> = at.iter().map(|(_, b)| b.id()).collect();
     for bid in bindings {
@@ -469,7 +582,7 @@ pub fn answers<R: StandingRow, P: Past<R::Id>>(
             reader_acks: &[],
             deputy_depth: grant.deputy_depth,
         };
-        let under_binding = conferral::answers(&as_stint.iter().collect::<Vec<_>>(), &stint, past)?;
+        let under_binding = each_end(&as_stint, &stint, past)?;
         for (x, b) in at.iter().filter(|(_, b)| b.id() == bid) {
             let a = match (under_grant.get(x.id()), under_binding.get(x.id()), owner) {
                 (Some(conferral::Answer::Judged(g)), Some(conferral::Answer::Judged(u)), Some(o)) => {
@@ -492,4 +605,24 @@ pub fn answers<R: StandingRow, P: Past<R::Id>>(
         }
     }
     Ok(out)
+}
+
+// a binding that names a group that is no affiliation
+fn is_dead<R: StandingRow>(r: &R) -> bool {
+    r.kind() == Kind::Binding && (r.on_behalf() == OnBehalf::NotAffiliation || !r.cosigned_by_key())
+}
+
+/// The detail beside an answer `Nobody(AcceptanceOtherBinding)` for `act`: [`NOT_AN_AFFILIATION`] where the binding its acceptance
+/// cites names a group that is no affiliation, else `None`. `index`: the rows by id.
+pub fn detail<R: StandingRow>(act: &R, index: &BTreeMap<&R::Id, &R>) -> Option<&'static str> {
+    let Ok(Ok(root)) = root_edge(act, index, 64) else { return None };
+    let a = index.get(root.on()?).copied()?;
+    let one = a.on().map(core::slice::from_ref);
+    let cites: &[R::Id] = a.cites().or(one).unwrap_or(&[]);
+    let [b] = cites else { return None };
+    index
+        .get(b)
+        .copied()
+        .filter(|b| b.kind() == Kind::Binding && b.cosigned_by_key() && b.on_behalf() == OnBehalf::NotAffiliation)
+        .map(|_| NOT_AN_AFFILIATION)
 }

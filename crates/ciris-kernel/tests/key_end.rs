@@ -123,6 +123,19 @@ fn key_end_worlds() {
             eprintln!("{}: first_key = {got:?}", d.at("name").s());
         }
     }
+    // the successor over forks of rotations, and the rotations that end the key (the roster's voids given)
+    for d in fx.at("successor").arr() {
+        let rows = rows_of(d.at("rows").arr());
+        let c = conclude(kept(&rows, |r| well_formed(r, ceil)), conclude_rule, None);
+        let roster: std::collections::BTreeSet<String> = d.at("roster").strs().into_iter().collect();
+        let key = d.at("key").s().to_string();
+        let got = successor(&c, &key, None, &roster);
+        cases += 1;
+        if got != d.at("want").opt_s() {
+            bad += 1;
+            eprintln!("{}: successor = {got:?}", d.at("name").s());
+        }
+    }
     report("a key's own end (check_key_end.py worlds)", cases, bad);
     assert_eq!(bad, 0);
 }

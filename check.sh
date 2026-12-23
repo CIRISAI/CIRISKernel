@@ -133,6 +133,10 @@ step "fold_check (the fold at tips)"      fold      python3 -I models/roster_for
 step "check_root (the trust root's fold)"  root      python3 -I models/trust_root/check_root.py
 step "check_root under six hash seeds"   rootseed  python3 -I models/trust_root/check_root_seeds.py
 step "check_verify_join (Verify joins)"  verifyjoin python3 -I models/trust_root/check_verify_join.py
+step "check_root_descent (descent, a counted withdrawal)" rootdescent python3 -I models/trust_root/check_root_descent.py
+step "check_manifest (does a manifest row stand)" manifest python3 -I models/causal_kernel/check_manifest.py
+step "check_manifest_ends (lines 8 and 16)" manifends python3 -I models/causal_kernel/check_manifest_ends.py
+step "check_manifest_rows (a row from rows)" manifrows python3 -I models/causal_kernel/check_manifest_rows.py
 step "key_plane_model (writer's keys)"    keyplane  python3 -I models/key_plane/key_plane_model.py --check
 step "divergence list (counts)"           diverge   python3 -I tools/divergence_counts.py
 step "kernel_fixtures (fixtures current)"   fixtures  python3 -I tools/kernel_fixtures.py --check

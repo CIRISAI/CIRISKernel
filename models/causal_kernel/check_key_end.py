@@ -634,6 +634,51 @@ FK = [
 FK_PLANTS = ("first_key_fork_ranked", "first_key_successor_unread", "first_key_one_step", "first_key_voided_skipped")
 
 
+# ---- the successor of a key over forks of rotations (the frontier of its unvoided rotations) --------------------------------------
+SK = rec("pK", "K", 0, 10)
+SQA, SQB = _rot("qA", "A", "K", names=("pK",)), _rot("qB", "B", "K", names=("pK",))
+SQ3 = _rot("q3", "A", "K", vf=3, at=3, names=("pK", "qA", "qB"))                      # a rotation of K to A that has both in its past
+
+
+def _void_all(i, new, rots):
+    """The roster's act that voids several rotations into `new` at once (it removes `new` and cites each rotation)."""
+    return KE.CK.row(i, "unseat", "R", tuple(rots), to=(new,))
+
+
+# name, rows, key, roster ids, the successor, the ids of the rotations that end the key
+SUCC = [
+    ("two rotations of K, to A and to B, neither naming the other: no successor, and both are ends of K",
+     [SK, SQA, SQB], "K", (), None, ["qA", "qB"]),
+    ("a third rotation of K that names both, to A: the successor is A (the frontier is the one row)",
+     [SK, SQA, SQB, SQ3], "K", (), "A", ["q3", "qA", "qB"]),
+    ("the person's self roster voids the rotation to B: the successor is A",
+     [SK, SQA, SQB, _void("u", "B", "qB")], "K", ("u",), "A", ["qA"]),
+    ("a joining rotation to A that names both, and the roster voids the first rotation to A only: the joining rotation stands, "
+     "the successor is A", [SK, SQA, SQB, SQ3, _void("u", "A", "qA")], "K", ("u",), "A", ["q3", "qB"]),
+    ("the same, the roster voiding both rotations to A (it cites each): both are dropped before the frontier, the successor is B",
+     [SK, SQA, SQB, SQ3, _void_all("u", "A", ("qA", "q3"))], "K", ("u",), "B", ["qB"]),
+    ("the same, the roster voiding the joining rotation only: the rotations to A and to B are concurrent again, no successor",
+     [SK, SQA, SQB, SQ3, _void("u", "A", "q3")], "K", ("u",), None, ["qA", "qB"]),
+]
+
+
+def succ_run(rows, k, roster):
+    """(successor, ids of the rotations that end k, every arrival order agrees)."""
+    f = lambda S: (KE.successor(S, k, None, frozenset(roster)),
+                   sorted(e["id"] for e in KE.ends_of(S, k, frozenset(roster)) if e["kind"] == "rec" and e.get("succ_of") == k))
+    want = f(KE.state(rows))
+    return want[0], want[1], all(f(KE.arrived(list(o))) == want for i, o in enumerate(itertools.permutations(rows)) if i < 5040)
+
+
+def succ_problems():
+    bad = []
+    for name, rows, k, roster, want, ends in SUCC:
+        got, got_ends, agree = succ_run(rows, k, roster)
+        if got != want or got_ends != ends or not agree:
+            bad.append("%s: successor %r (want %r), ends %r (want %r), orders agree %s" % (name, got, want, got_ends, ends, agree))
+    return bad
+
+
 def fk_run(rows, k, roster, orders=True):
     """first_key over the rows, and over every arrival order (up to seven rows; a sample beyond); (answer, orders agree)."""
     f = lambda S: KE.first_key(S, k, None, frozenset(roster))
@@ -743,6 +788,12 @@ def main():
         say("  plant %s %s" % (plant, "caught" if fkc[plant] else "NOT CAUGHT"))
         lines.append("plant\t%s\t%s" % (plant, "caught" if fkc[plant] else "not caught"))
         ok = ok and fkc[plant]
+    for p in succ_problems():
+        say("  SUCCESSOR " + p)
+        ok = False
+    for name, rows, k, roster, want, ends in SUCC:
+        lines.append("successor\t%s\t%s" % (name, want))
+    say("SUCCESSOR: %d fork cases of rotations, every arrival order" % len(SUCC))
     say("NUMBERS (formulas over stated rates; the rates are shape, not measured here)")
     for label, v in numbers():
         say("  %s: %s" % (label, v))

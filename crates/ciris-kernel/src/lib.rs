@@ -42,6 +42,7 @@
 //! | [`root`] | CC 3.2 (T6), CC 2.7.8 | the trust root's lineage: its count, the fold at tips, bundles in force, grants |
 //! | [`suites`] | CC 2.6.1.13, CC 3.2 (T6) | the suites in force: the default set, the door for a signature, a wrap and a digest |
 //! | [`copy`] | CC 5, CC 2.1, CC 3.3.7 | what a node does with a row for a party (hold, offer, serve, park, discard), what is read, and standing between two keys |
+//! | [`manifest`] | CC 3.1.2.1, CC 4.2.1, CC 4.5.5 | does a manifest row stand: the grant it reaches, its slot, its head, the owner's answer, the rows it cites; what waits |
 //! | [`mls`] | CC 5.1, CC 5.4.4 | a room's MLS leaves: the live `mls:leaf_vouch`, the leaves at a roster head, the delta between two heads |
 //! | [`location`] | CC 3.3.3, CC 3.2 | location proofs: H3 containment, a proof in force, geographic admission of a roster version, the rooms containing a cell |
 //! | [`moderation`] | CC 4.5.13, CC 4.5.5 | a report's state at an instant, what a viewer is shown (view consent), the members' lift: standing and objections missing |
@@ -74,9 +75,11 @@ pub mod head;
 pub mod held;
 pub mod held_view;
 pub mod key_end;
+pub mod key_grant;
 pub mod layers;
 pub mod line;
 pub mod location;
+pub mod manifest;
 pub mod mls;
 pub mod moderation;
 pub mod ops;
@@ -87,6 +90,7 @@ pub mod route;
 pub mod seat;
 pub mod signers;
 pub mod standing;
+pub mod study;
 pub mod suites;
 pub mod tables;
 pub mod trust;

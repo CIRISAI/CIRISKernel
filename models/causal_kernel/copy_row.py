@@ -117,11 +117,33 @@ def _persons(W):
     return AU.Persons(lambda k: ps.get(k), lambda p: frozenset(k for k, v in ps.items() if v == p))
 
 
+def audience_of(row, W):
+    """A row's audience, as the custody rule reads an entry row (CC 3.1.3.3): ("gone",) where it is withdrawn, taken down or lapsed
+    (no entry); ("wait", id) where its placement or a row it names waits; ("unplaced",) where its own placement is refused or
+    undecided; ("placed", audience)."""
+    o = route(row, "me", link(), W)[0]
+    if o.startswith(("withdrawn:", "taken_down:", "lapsed")):
+        return ("gone",)
+    if o.startswith("park:"):
+        return ("wait", o.split(":", 1)[1])
+    if o.startswith("unplaced:"):
+        return ("unplaced",)
+    roster = W.get("roster") or {}
+    at_head = W.get("at_head") or {}
+    p = AU.place(row, lambda room: roster.get(room, ()), _persons(W),
+                 {"history": lambda room: None, "past": lambda a, b: False, "at_head": lambda room, rid: at_head.get(room, ())})
+    return ("placed", p[2])
+
+
 def _holds(a, k):
     return a == EVERYONE or k in a
 
 
-def route(row, party, lk, W):
+def route(row, party, lk, W, named=False, declared=None):
+    """`named`: the row is presented as naming the blob asked for (a blob gate does): it serves unless it is a custody row
+    (CC 2.6.1.4), whatever its family; else it serves where its family cites a blob (the four of 0.8.4). `declared`: the
+    size is declared (the sized three, or an approval whose tree row is held): None reads it off the row's family as 0.8.4
+    did; False: the fetch is of an undeclared size and meets no bound before it arrives."""
     ids, keys = set(), set()
     me = W.get("me", "me")
     ids.add(row["id"])
@@ -241,11 +263,12 @@ def route(row, party, lk, W):
     is_file = row["family"].startswith("file:")
     # the plane per what is wanted: the fetch of a file's bytes by its declared size (planes.plane_bytes), anything else
     # as a row by its encoded length (planes.plane); the row of a large file is a small row (CC 3.1.3.4, pre10)
-    blob = PL.blob_family(row["family"])
+    blob = (not PL.custody_family(row["family"]) or "custody_serves" in MUT) if named else PL.blob_family(row["family"])
+    decl = PL.blob_family(row["family"]) if declared is None else declared
     fetch = lk["wants"] == "bytes" and blob
     if lk["shaping"] == "shaped_only" and "plane_unread" not in MUT:
         if fetch or "row_of_large_file_refused" in MUT and is_file:
-            if big:
+            if big and (decl or not fetch or "undeclared_bound_up_front" in MUT):
                 return out("refused_too_large")
         elif lk["size"] > (FRAME_DEFAULT if "frame_limit_fixed" in MUT else lk["frame_limit"]):
             return out("refused_shaped_frame_limit")

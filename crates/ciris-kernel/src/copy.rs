@@ -50,6 +50,11 @@
 //! item 2); that choice is the host's and the crate does not make it. Pending the Constitution's ruling on which
 //! rows settle a takedown, a caller that holds no more than its own past answers `Ok(true)` for every one.
 //!
+//! **When a voice of a node's owner binding arrives.** A host that remembers it declined to pull a row for a node (a have-set, an offer
+//! loop) asks again for that node when a voice of the node's owner binding is stored; a host that stores no such answer and recomputes
+//! each read meets this by construction. A row discarded as not for the node's audience ([`Reason::NotAudience`]) comes again when a peer
+//! offers it again. A binding the node has not cosigned is in force for nobody and starts no wait.
+//!
 //! **Time.** [`Reason::Lapsed`] depends on the caller's `now` ([`Readings::lapsed`] reads the clock the crate has
 //! not): the same rows give a different answer at a different instant. A caller re-asks `Lapsed` answers on its
 //! retention tick, and a `Lapsed` row is not a withdrawn one: it is held again where a later reading (a restored
@@ -342,8 +347,33 @@ pub fn route<R: AudienceRow>(
     rd: &Readings<'_, R>,
 ) -> (Route<R::Id>, Reads<R::Id, R::Key>) {
     let reads = RefCell::new(Reads::new());
-    let out = decide(row, party, link, rd, &reads);
+    let out = decide(row, party, link, rd, &reads, Naming::ByFamily);
     (out, reads.into_inner())
+}
+
+/// [`route`] for a row a blob gate presents as NAMING the blob asked for (CC 2.6.1.4: a row's `evidence_refs` names the blobs it
+/// cites, and their bytes are served under the row's own family and audience): it serves ([`Route::Serve`]) over a link that
+/// wants bytes whatever its family, `custody:{kind}` excepted. `declared`: the blob's size is declared (a row naming it is one of
+/// the three that declare one, or an approval beside the held tree row; [`planes::sized_family`]), so [`LinkFacts::whole_size`] is
+/// that size and a fetch of more than 16 KiB on a shaped-only link is refused; `false`: no row declares one, `whole_size` is
+/// not read, and the fetch is attempted on the row plane ([`planes::plane_bytes_undeclared`]). Otherwise the same as [`route`].
+pub fn route_blob<R: AudienceRow>(
+    row: &R,
+    party: &Party<R::Key>,
+    link: &LinkFacts<R::Key>,
+    rd: &Readings<'_, R>,
+    declared: bool,
+) -> (Route<R::Id>, Reads<R::Id, R::Key>) {
+    let reads = RefCell::new(Reads::new());
+    let out = decide(row, party, link, rd, &reads, Naming::Named { declared });
+    (out, reads.into_inner())
+}
+
+// how a bytes fetch reads the row: by its family (`route`), or as the row naming the blob (`route_blob`)
+#[derive(Clone, Copy)]
+enum Naming {
+    ByFamily,
+    Named { declared: bool },
 }
 
 fn decide<R: AudienceRow>(
@@ -352,6 +382,7 @@ fn decide<R: AudienceRow>(
     link: &LinkFacts<R::Key>,
     rd: &Readings<'_, R>,
     reads: &RefCell<Reads<R::Id, R::Key>>,
+    naming: Naming,
 ) -> Route<R::Id> {
     let rid = |i: &R::Id| reads.borrow_mut().add_id(i.clone());
     let rkey = |k: &R::Key| reads.borrow_mut().add_key(k.clone());
@@ -460,9 +491,17 @@ fn decide<R: AudienceRow>(
             if !in_audience {
                 return Route::Discard(Reason::NotAudience);
             }
-            let serve = link.wants == Want::Bytes && planes::blob_family(row.family());
+            let (serves, declared) = match naming {
+                Naming::ByFamily => (row.cites_blob(), planes::blob_family(row.family())),
+                Naming::Named { declared } => (!planes::custody_family(row.family()), declared),
+            };
+            let serve = link.wants == Want::Bytes && serves;
             let on = if serve {
-                planes::plane_bytes(link.whole_size, link.shaping)
+                if declared {
+                    planes::plane_bytes(link.whole_size, link.shaping)
+                } else {
+                    Ok(planes::plane_bytes_undeclared(link.shaping))
+                }
             } else {
                 planes::plane(row.family(), link.whole_size, link.shaping)
             };

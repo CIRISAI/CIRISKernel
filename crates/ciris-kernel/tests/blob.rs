@@ -5,9 +5,12 @@
 #![allow(clippy::type_complexity)]
 
 mod common;
-use ciris_kernel::audience::{AudienceRow, Joins, PersonsOf};
-use ciris_kernel::blob::{held_here, may_offer, may_receive, CustodyRow, FileRow, Pending, Refusal, Verdict};
-use ciris_kernel::copy::{Gone, LinkFacts, Readings, Sending};
+use ciris_kernel::audience::{contains, Audience, AudienceRow, Joins, PersonsOf};
+use ciris_kernel::blob::{
+    arrived, arrived_for, custody_for, held_here, kept_by_other_row, may_offer, may_offer_under, may_receive, Custody,
+    CustodyRow, FileRow, HeldUnder, Pending, Refusal, Verdict,
+};
+use ciris_kernel::copy::{Gone, LinkFacts, Party, Readings, Sending};
 use ciris_kernel::planes::LinkShaping;
 use ciris_kernel::Wait;
 use common::*;
@@ -78,6 +81,38 @@ struct CRow {
     room: Option<String>,
     instant: i64,
     withdrawn: bool,
+    lapsed: bool,
+    names: Vec<String>,
+}
+
+// a custody report is a row of the family `custody:ack`, placed at the content's scope and room, signed by its holder
+impl AudienceRow for CRow {
+    type Id = String;
+    type Key = String;
+    fn id(&self) -> &String {
+        &self.id
+    }
+    fn family(&self) -> &str {
+        "custody:ack"
+    }
+    fn scope(&self) -> &str {
+        &self.scope
+    }
+    fn room(&self) -> Option<&String> {
+        self.room.as_ref()
+    }
+    fn signer(&self) -> &String {
+        &self.holder
+    }
+    fn named(&self) -> &[String] {
+        &[]
+    }
+    fn names(&self) -> &[String] {
+        &self.names
+    }
+    fn concluded(&self) -> bool {
+        true
+    }
 }
 
 impl CustodyRow for CRow {
@@ -109,6 +144,9 @@ impl CustodyRow for CRow {
     fn withdrawn(&self) -> bool {
         self.withdrawn
     }
+    fn lapsed(&self) -> bool {
+        self.lapsed
+    }
 }
 
 fn frow(j: &J) -> FRow {
@@ -136,6 +174,8 @@ fn crow(j: &J) -> CRow {
         room: j.get("room").and_then(|v| v.opt_s()),
         instant: j.at("instant").i(),
         withdrawn: j.at("withdrawn").b(),
+        lapsed: j.get("lapsed").is_some_and(|v| v.b()),
+        names: j.get("names").map(|v| v.strs()).unwrap_or_default(),
     }
 }
 
@@ -306,4 +346,474 @@ fn the_answers_have_words() {
     assert_eq!(Verdict::<String>::Go.word(), "go");
     assert_eq!(Pending::Row("x".to_string()).as_str(), "wait_row");
     assert_eq!(Verdict::<String>::Wait(Pending::OwnReceipt).word(), "own_receipt_pending");
+}
+
+#[test]
+fn families_that_declare_no_size() {
+    use ciris_kernel::planes::{
+        approval_family, blob_family, custody_family, plane_bytes_undeclared, sized_family, Plane,
+    };
+    let fx = fixture("blob.json");
+    let (mut n, mut bad) = (0usize, 0usize);
+    for c in fx.at("families").arr() {
+        n += 1;
+        let f = c.at("family").s();
+        let got = (blob_family(f), sized_family(f), custody_family(f), approval_family(f));
+        let want = (c.at("blob").b(), c.at("sized").b(), c.at("custody").b(), c.at("approval").b());
+        if got != want {
+            bad += 1;
+            eprintln!("family {f}: got {got:?}, want {want:?}");
+        }
+    }
+    for c in fx.at("undeclared").arr() {
+        n += 1;
+        let (shaping, want) = (c.at("shaping").s(), c.at("want").s());
+        let link = match shaping {
+            "none" => LinkShaping::None,
+            "offering" => LinkShaping::Offering,
+            _ => LinkShaping::ShapedOnly { frame_limit: 65_600 },
+        };
+        let got = match plane_bytes_undeclared(link) {
+            Plane::Single => "single",
+            Plane::Row => "row",
+            Plane::Bulk => "bulk",
+        };
+        if got != want {
+            bad += 1;
+            eprintln!("undeclared {shaping}: got {got}, want {want}");
+        }
+    }
+    for c in fx.at("arrived").arr() {
+        n += 1;
+        let link = match c.at("shaping").s() {
+            "none" => LinkShaping::None,
+            "offering" => LinkShaping::Offering,
+            _ => LinkShaping::ShapedOnly { frame_limit: 65_600 },
+        };
+        let ceiling = c.get("ceiling").filter(|x| !x.is_null()).map(|x| x.i() as u64);
+        let got: Vec<String> = match arrived(link, c.at("length").i() as u64, c.at("digest_ok").b(), ceiling) {
+            Ok(()) => vec!["ok".to_string()],
+            Err(f) => vec!["failed".to_string(), f.as_str().to_string()],
+        };
+        let want = c.at("want").strs();
+        if got != want {
+            bad += 1;
+            eprintln!("{}: got {got:?}, want {want:?}", c.at("name").s());
+        }
+    }
+    report(
+        "families that declare no size, the plane of an undeclared fetch, and the bytes arrived (check_blob.py)",
+        n,
+        bad,
+    );
+    assert_eq!(bad, 0);
+}
+
+// the readings of a fixture world `w` (roster, persons, withdrawn, taken_down, lapsed, lacks), handed to `f`
+fn with_readings<T>(w: &J, f: impl FnOnce(&Readings<'_, FRow>) -> T) -> T {
+    let me = w.at("me").s().to_string();
+    let roster = listmap(w.get("roster"));
+    let persons = strmap(w.get("persons"));
+    let withdrawn: BTreeMap<String, BTreeMap<String, u8>> = w
+        .get("withdrawn")
+        .map(|o| {
+            o.obj()
+                .iter()
+                .map(|(k, v)| {
+                    (k.clone(), v.arr().iter().map(|p| (p.arr()[0].s().to_string(), p.arr()[1].i() as u8)).collect())
+                })
+                .collect()
+        })
+        .unwrap_or_default();
+    let taken = listmap(w.get("taken_down"));
+    let lapsed: BTreeSet<String> = w.get("lapsed").map(|v| v.str_set()).unwrap_or_default();
+    let lacks = strmap(w.get("lacks"));
+    let roster_of = |r: &String| roster.get(r).cloned().unwrap_or_default();
+    let voice = |k: &String| -> Option<String> { persons.get(k).cloned() };
+    let keys_of =
+        |p: &String| -> BTreeSet<String> { persons.iter().filter(|(_, v)| *v == p).map(|(k, _)| k.clone()).collect() };
+    let person = PersonsOf { voice: &voice, keys: &keys_of };
+    let history = |_: &String| None;
+    let head = |_: &String, _: &String| -> Result<BTreeSet<String>, Wait<String>> { Ok(BTreeSet::new()) };
+    let joins = Joins { history: &history, at_head: &head };
+    let owner_of = |_: &String| -> Option<String> { None };
+    let wd = |i: &String| -> Result<Option<Gone<String>>, Wait<String>> {
+        Ok(withdrawn.get(i).map(|by| Gone { by: by.clone() }))
+    };
+    let td = |i: &String| -> Vec<String> { taken.get(i).map(|s| s.iter().cloned().collect()).unwrap_or_default() };
+    let ts = |_: &String| -> Result<bool, Wait<String>> { Ok(true) };
+    let lp = |i: &String| lapsed.contains(i);
+    let lk = |r: &FRow| lacks.get(&r.id).map(|x| Wait(x.clone()));
+    let no = |_: &String| false;
+    let no_row = |_: &FRow| false;
+    let sd = |_: &String, _: &FRow| Sending::NotReplicated;
+    let rd = Readings::<FRow> {
+        me: &me,
+        roster: &roster_of,
+        person: &person,
+        joins: &joins,
+        owner_of: &owner_of,
+        withdrawn: &wd,
+        taken_down: &td,
+        takedown_settled: &ts,
+        lapsed: &lp,
+        lacks: &lk,
+        trusted: &no,
+        named_by_trusted: &no,
+        required: &no_row,
+        stranger_public: &no_row,
+        sending: &sd,
+    };
+    f(&rd)
+}
+
+// the rows with these ids among `files`
+fn pick<'a>(files: &[&'a FRow], ids: &J) -> Vec<&'a FRow> {
+    let ids = ids.strs();
+    files.iter().copied().filter(|f| ids.contains(&f.id)).collect()
+}
+
+fn custody_word(c: &Custody<String>) -> (String, Option<String>) {
+    match c {
+        Custody::Allowed => ("allowed".into(), None),
+        Custody::NotForAudience => ("not_for_audience".into(), None),
+        Custody::Wait(x) => ("wait".into(), Some(x.clone())),
+    }
+}
+
+/// CC 3.1.3.3: when a node may say it holds a blob for a row
+#[test]
+fn custody_of_a_blob() {
+    let fx = fixture("blob.json");
+    let (mut n, mut bad) = (0usize, 0usize);
+    for case in fx.at("custody").arr() {
+        let rows: Vec<FRow> = case.at("files").arr().iter().map(frow).collect();
+        let files: Vec<&FRow> = rows.iter().collect();
+        let b = files.iter().copied().find(|f| f.id == case.at("b").s()).unwrap();
+        let digest = "d1".to_string();
+        let got = with_readings(case.at("w"), |rd| {
+            if case.at("entries").is_null() {
+                custody_for(b, HeldUnder::PreRecord, &files, &digest, rd)
+            } else {
+                let entries = pick(&files, case.at("entries"));
+                custody_for(b, HeldUnder::Recorded(&entries), &files, &digest, rd)
+            }
+        });
+        let want = case.at("want");
+        let want = match want {
+            J::Arr(a) => ("wait".to_string(), Some(a[1].s().to_string())),
+            other => (other.s().to_string(), None),
+        };
+        n += 1;
+        if custody_word(&got) != want {
+            bad += 1;
+            eprintln!("  {}: crate {:?}, model {want:?}", case.at("name").s(), custody_word(&got));
+        }
+    }
+    report("a node holds a blob for a row only under a row with its audience (check_blob.py custody)", n, bad);
+    assert_eq!(bad, 0);
+}
+
+#[test]
+fn an_audience_contains_another() {
+    let fx = fixture("blob.json");
+    let persons = strmap(Some(fx.at("persons")));
+    let voice = |k: &String| -> Option<String> { persons.get(k).cloned() };
+    let keys_of =
+        |p: &String| -> BTreeSet<String> { persons.iter().filter(|(_, v)| *v == p).map(|(k, _)| k.clone()).collect() };
+    let person = PersonsOf { voice: &voice, keys: &keys_of };
+    let aud = |j: &J| match j {
+        J::Str(_) => Audience::Everyone,
+        _ => Audience::Keys(j.str_set()),
+    };
+    let (mut n, mut bad) = (0usize, 0usize);
+    for c in fx.at("contains").arr() {
+        n += 1;
+        let got = contains(&aud(c.at("a")), &aud(c.at("b")), &person);
+        if got != c.at("want").b() {
+            bad += 1;
+            eprintln!("  {}: crate {got}", c.at("name").s());
+        }
+    }
+    report("an audience contains another (check_blob.py contains)", n, bad);
+    assert_eq!(bad, 0);
+}
+
+#[test]
+fn a_blob_kept_by_another_row() {
+    let fx = fixture("blob.json");
+    let (mut n, mut bad) = (0usize, 0usize);
+    for case in fx.at("kept").arr() {
+        let rows: Vec<FRow> = case.at("files").arr().iter().map(frow).collect();
+        let files: Vec<&FRow> = rows.iter().collect();
+        let digest = "d1".to_string();
+        let gone = case.at("withdrawn").s().to_string();
+        let got = with_readings(case.at("w"), |rd| {
+            if case.at("entries").is_null() {
+                kept_by_other_row(&gone, &files, &digest, HeldUnder::PreRecord, rd)
+            } else {
+                let entries = pick(&files, case.at("entries"));
+                kept_by_other_row(&gone, &files, &digest, HeldUnder::Recorded(&entries), rd)
+            }
+        });
+        n += 1;
+        if got != case.at("want").b() {
+            bad += 1;
+            eprintln!("  {}: crate {got}", case.at("name").s());
+        }
+    }
+    report("a blob is kept by another row only where it has custody (check_blob.py kept)", n, bad);
+    assert_eq!(bad, 0);
+}
+
+#[test]
+fn the_offer_reads_custody() {
+    let fx = fixture("blob.json");
+    let (mut n, mut bad) = (0usize, 0usize);
+    for case in fx.at("offer_custody").arr() {
+        let rows: Vec<FRow> = case.at("files").arr().iter().map(frow).collect();
+        let files: Vec<&FRow> = rows.iter().collect();
+        let crows: Vec<CRow> = case.at("custody").arr().iter().map(crow).collect();
+        let custody: Vec<&CRow> = crows.iter().collect();
+        let link = LinkFacts {
+            attributed: Some("bob".to_string()),
+            key_matches_row: true,
+            announced: true,
+            shaping: LinkShaping::Offering,
+            wants: ciris_kernel::copy::Want::Row,
+            whole_size: 20000,
+        };
+        let holding: BTreeSet<String> = ["me".to_string()].into();
+        let digest = "d1".to_string();
+        let peer = "bob".to_string();
+        let got = with_readings(case.at("w"), |rd| {
+            if case.at("entries").is_null() {
+                may_offer(
+                    files.as_slice(),
+                    custody.as_slice(),
+                    &peer,
+                    &holding,
+                    &digest,
+                    &link,
+                    case.at("bytes_held").b(),
+                    rd,
+                )
+            } else {
+                let entries = pick(&files, case.at("entries"));
+                may_offer_under(
+                    files.as_slice(),
+                    custody.as_slice(),
+                    &peer,
+                    &holding,
+                    &digest,
+                    &link,
+                    case.at("bytes_held").b(),
+                    rd,
+                    HeldUnder::Recorded(&entries),
+                )
+            }
+        });
+        let got = render(&got);
+        let want = (case.at("want").s().to_string(), case.at("row").opt_s());
+        n += 1;
+        if got != want {
+            bad += 1;
+            eprintln!("  {}: crate {got:?}, model {want:?}", case.at("name").s());
+        }
+    }
+    report("the offer reads custody before the node's own receipt (check_blob.py offer_custody)", n, bad);
+    assert_eq!(bad, 0);
+}
+
+#[test]
+fn custody_has_words() {
+    assert_eq!(Pending::<String>::CustodyNotForAudience.as_str(), "custody_not_for_audience");
+    assert_eq!(Verdict::<String>::Wait(Pending::CustodyNotForAudience).word(), "custody_not_for_audience");
+}
+
+/// `copy::route_blob`: a row presented as naming the blob asked for serves over a link that wants bytes, `custody:{kind}` excepted
+/// (that is a row, offered as a row).
+#[test]
+fn a_row_naming_a_blob_serves_unless_it_is_a_custody_row() {
+    use ciris_kernel::copy::{route_blob, Party, Route, Want};
+    let fx = fixture("blob.json");
+    let (mut n, mut bad) = (0usize, 0usize);
+    for case in fx.at("route_blob").arr() {
+        let row = frow(case.at("row"));
+        let link = LinkFacts {
+            attributed: Some("bob".to_string()),
+            key_matches_row: true,
+            announced: true,
+            shaping: LinkShaping::Offering,
+            wants: Want::Bytes,
+            whole_size: 20000,
+        };
+        let got = with_readings(case.at("w"), |rd| {
+            match route_blob(&row, &Party::Peer("bob".to_string()), &link, rd, true).0 {
+                Route::Serve => "serve".to_string(),
+                Route::Offer => "offer".to_string(),
+                other => format!("{other:?}"),
+            }
+        });
+        n += 1;
+        if got != case.at("want").s() {
+            bad += 1;
+            eprintln!("  {}: crate {got}, model {}", case.at("name").s(), case.at("want").s());
+        }
+    }
+    report("a row naming a blob serves, a custody row does not (check_blob.py route_blob)", n, bad);
+    assert_eq!(bad, 0);
+}
+
+/// A registry PATTERN string and its concrete form are read alike by every reading of a family the blob gates and the route make.
+#[test]
+fn a_pattern_and_its_concrete_family_read_alike() {
+    use ciris_kernel::audience::family_of;
+    use ciris_kernel::planes::{approval_family, blob_family, custody_family, plane, sized_family};
+    let reads = |f: &str| {
+        (
+            blob_family(f),
+            sized_family(f),
+            custody_family(f),
+            approval_family(f),
+            format!("{:?}", plane(f, 100, LinkShaping::Offering)),
+            format!("{:?}", plane(f, 70000, LinkShaping::Offering)),
+            format!("{:?}", plane(f, 100, LinkShaping::None)),
+            family_of(f).map(|x| x.0),
+        )
+    };
+    let fx = fixture("blob.json");
+    let (mut n, mut bad) = (0usize, 0usize);
+    for c in fx.at("pairs").arr() {
+        n += 1;
+        let (p, k) = (c.at("pattern").s(), c.at("concrete").s());
+        if (reads(p) == reads(k)) != c.at("same").b() {
+            bad += 1;
+            eprintln!("{p} and {k}: {:?} against {:?}", reads(p), reads(k));
+        }
+    }
+    report("a pattern and its concrete family read alike (check_blob.py pairs)", n, bad);
+    assert_eq!(bad, 0);
+}
+
+/// The kernel's receive answer asked again at arrival: where the row no longer admits the bytes they are not kept.
+#[test]
+fn arrival_is_asked_again() {
+    let fx = fixture("blob.json");
+    let (mut n, mut bad) = (0usize, 0usize);
+    for case in fx.at("arrived_for").arr() {
+        let rows: Vec<FRow> = case.at("files").arr().iter().map(frow).collect();
+        let files: Vec<&FRow> = rows.iter().collect();
+        let crows: Vec<CRow> = case.at("custody").arr().iter().map(crow).collect();
+        let custody: Vec<&CRow> = crows.iter().collect();
+        let link = link_of(case.at("link"));
+        let holding: BTreeSet<String> = ["alice".to_string()].into();
+        let ceiling = if case.at("ceiling").is_null() { None } else { Some(case.at("ceiling").i() as u64) };
+        let got = with_readings(case.at("w"), |rd| {
+            arrived_for(
+                files.as_slice(),
+                custody.as_slice(),
+                &holding,
+                &"d1".to_string(),
+                &link,
+                rd,
+                case.at("length").i() as u64,
+                case.at("digest_ok").b(),
+                ceiling,
+            )
+        });
+        let got: Vec<String> = match got {
+            Ok(()) => vec!["ok".into()],
+            Err(f) => vec!["failed".into(), f.as_str().into()],
+        };
+        n += 1;
+        if got != case.at("want").strs() {
+            bad += 1;
+            eprintln!("  {}: crate {got:?}, model {:?}", case.at("name").s(), case.at("want").strs());
+        }
+    }
+    report("arrival is asked again: the row admits the bytes or they are not kept (check_blob.py arrived_for)", n, bad);
+    assert_eq!(bad, 0);
+}
+
+/// The holders to ask (CC 3.1.3.3 freshness, CC 5.3.2.1): advice, read through `live_holders`; the gates never read it.
+#[test]
+fn the_holders_to_ask() {
+    use ciris_kernel::blob::live_holders;
+    let fx = fixture("blob.json");
+    let (mut n, mut bad) = (0usize, 0usize);
+    for case in fx.at("live").arr() {
+        let rows: Vec<CRow> = case.at("custody").arr().iter().map(crow).collect();
+        let refs: Vec<&CRow> = rows.iter().collect();
+        let party = match case.at("party").at("kind").s() {
+            "me" => Party::Me,
+            _ => Party::Peer(case.at("party").at("key").s().to_string()),
+        };
+        let attributed = match &party {
+            Party::Peer(k) => Some(k.clone()),
+            _ => None,
+        };
+        let link = LinkFacts {
+            attributed,
+            key_matches_row: true,
+            announced: true,
+            shaping: LinkShaping::Offering,
+            wants: ciris_kernel::copy::Want::Row,
+            whole_size: 0,
+        };
+        let members: BTreeSet<String> = ["me", "bob", "alice"].iter().map(|s| s.to_string()).collect();
+        let room = case.at("room").opt_s();
+        let got: Vec<String> = with_node_blob(&members, |rd| {
+            live_holders(&refs, &"d1".to_string(), case.at("scope").s(), room.as_ref(), &party, &link, rd)
+                .into_iter()
+                .cloned()
+                .collect()
+        });
+        n += 1;
+        if got != case.at("want").strs() {
+            bad += 1;
+            eprintln!("  {}: crate {got:?}, model {:?}", case.at("name").s(), case.at("want").strs());
+        }
+    }
+    report("the holders to ask are advice (check_blob.py live)", n, bad);
+    assert_eq!(bad, 0);
+}
+
+// readings of node `me` over the roster of room r1 `members`, over custody rows as rows
+fn with_node_blob<T>(members: &BTreeSet<String>, f: impl FnOnce(&Readings<'_, CRow>) -> T) -> T {
+    let me = "me".to_string();
+    let roster = |_: &String| members.clone();
+    let voice = |_: &String| -> Option<String> { None };
+    let keys_of = |_: &String| BTreeSet::new();
+    let person = PersonsOf { voice: &voice, keys: &keys_of };
+    let history = |_: &String| None;
+    let head = |_: &String, _: &String| -> Result<BTreeSet<String>, Wait<String>> { Ok(BTreeSet::new()) };
+    let joins = Joins { history: &history, at_head: &head };
+    let owner_of = |_: &String| -> Option<String> { None };
+    let wd = |_: &String| -> Result<Option<Gone<String>>, Wait<String>> { Ok(None) };
+    let td = |_: &String| -> Vec<String> { Vec::new() };
+    let ts = |_: &String| -> Result<bool, Wait<String>> { Ok(true) };
+    let lp = |_: &String| false;
+    let lk = |_: &CRow| None;
+    let no = |_: &String| false;
+    let no_row = |_: &CRow| false;
+    let sd = |_: &String, _: &CRow| Sending::NotReplicated;
+    let rd = Readings::<CRow> {
+        me: &me,
+        roster: &roster,
+        person: &person,
+        joins: &joins,
+        owner_of: &owner_of,
+        withdrawn: &wd,
+        taken_down: &td,
+        takedown_settled: &ts,
+        lapsed: &lp,
+        lacks: &lk,
+        trusted: &no,
+        named_by_trusted: &no,
+        required: &no_row,
+        stranger_public: &no_row,
+        sending: &sd,
+    };
+    f(&rd)
 }

@@ -546,6 +546,18 @@ pub trait SeatRow: Row {
     fn declared_cohort(&self) -> Option<&Self::Word> {
         None
     }
+    /// On an owner binding: the group it names in `on_behalf_of` (CC 3.4, "A key held for an organisation"): its founding record
+    /// ([`kind_of`]) must be an affiliation's, or the binding concludes nothing (`owner_binding_not_an_affiliation`); not held, the
+    /// reading waits on it. Default `None`: a personal steward's binding.
+    fn on_behalf_of(&self) -> Option<ObjOf<Self>> {
+        None
+    }
+    /// A `content_class:{class}` flag row (CC 4.5.13, CC 3.3.12). Where its signer holds `moderate` at the head it names it is a withhold,
+    /// a lone act of that duty ([`content_withhold`]), and the members may lift it; the same row of a member with no such duty is the
+    /// proposal that opens a window, and no act. Default false.
+    fn content_flag(&self) -> bool {
+        false
+    }
     /// A founding row that declares its community's `membership` `private` (CC 3.1.3.2): a private room, whose
     /// roster seats room keys. Read on a founding row only. Default false: a founding row with no `membership`
     /// reads public. A room is private or public by its founding row, and no record change moves it (people
@@ -965,9 +977,14 @@ fn the_cite<R: SeatRow>(r: &R) -> Option<&R::Id> {
     }
 }
 
+// a row the members may lift: a duty holder's lone act, or a content flag (a withhold where its signer holds `moderate`)
+fn liftable<R: SeatRow>(q: &R) -> bool {
+    lone_act_duty(q.seat_kind()).is_some() || q.content_flag()
+}
+
 /// The act a lift cites: a duty holder's lone act, or a lone removal (an unseat).
 fn lifted<'r, R: SeatRow + 'r>(r: &R, get: &dyn Fn(&R::Id) -> Option<&'r R>) -> Option<&'r R> {
-    cited(r, get, &|q: &R| lone_act_duty(q.seat_kind()).is_some() || q.seat_kind() == SeatKind::Unseat)
+    cited(r, get, &|q: &R| liftable(q) || q.seat_kind() == SeatKind::Unseat)
 }
 
 /// The act a counted row is, decided from its kind, its scope and its object, never from the policy it states:
@@ -1021,8 +1038,7 @@ pub fn act_of<'r, R: SeatRow + 'r>(
                 // the lift of a duty holder's lone act (quarantine, slash, takedown): an offer of scope `act` naming it
                 if offer
                     && sc == Some("act")
-                    && lifted(r, get)
-                        .is_some_and(|c| lone_act_duty(c.seat_kind()).is_some() && c.obj().as_ref() == Some(&obj))
+                    && lifted(r, get).is_some_and(|c| liftable(c) && c.obj().as_ref() == Some(&obj))
                 {
                     return Some((Act::Lift, ScopeClass::Act, kind));
                 }
@@ -1710,9 +1726,19 @@ struct StandsOn<'a, R: SeatRow> {
     on: Option<R::Id>,
     node: Option<R::Key>,
     owner: Option<R::Key>,
+    // on a binding naming a group: Some(Ok(true)) an affiliation, Some(Ok(false)) a group of another kind, Some(Err(id)) not held
+    behalf: Option<Result<bool, R::Id>>,
 }
 
 impl<R: SeatRow> crate::standing::StandingRow for StandsOn<'_, R> {
+    fn on_behalf(&self) -> crate::standing::OnBehalf<'_, R::Id> {
+        match &self.behalf {
+            None => crate::standing::OnBehalf::None,
+            Some(Ok(true)) => crate::standing::OnBehalf::Affiliation,
+            Some(Ok(false)) => crate::standing::OnBehalf::NotAffiliation,
+            Some(Err(g)) => crate::standing::OnBehalf::NotHeld(g),
+        }
+    }
     type Id = R::Id;
     type Key = R::Key;
     fn id(&self) -> &R::Id {
@@ -1749,7 +1775,7 @@ impl<R: SeatRow> crate::standing::StandingRow for StandsOn<'_, R> {
 /// stands on the owner's acceptance the standing reading accepts: [`crate::standing::owner_of`] over `rows` (the rows
 /// the reader holds, concluded) and `past` (is the first row in the past of the second). `Err` is the registered
 /// outcome's name, which concludes nothing: `acceptance_by_grantee` (signed by the grantee's own key, named first),
-/// `acceptance_other_binding`, or a seat-grant reason. With no root read it seats nothing (`no_root_read`).
+/// `acceptance_other_binding`, `owner_binding_other_key`, `acceptance_not_by_owner`, or a seat-grant reason. With no root read it seats nothing (`no_root_read`).
 pub fn root_reading<R: SeatRow, S: CutSpec<R>>(
     spec: &S,
     r: &R,
@@ -1785,9 +1811,20 @@ pub fn root_reading<R: SeatRow, S: CutSpec<R>>(
                 [o] => Some(o.clone()),
                 _ => None,
             },
+            // the group a binding names: its kind is the kernel's own reading of its founding record among the rows held
+            behalf: b.on_behalf_of().map(|g| {
+                let get = |i: &R::Id| rows.iter().copied().find(|q| q.id() == i);
+                match kind_of(&SeatLaw::default(), &get, &g) {
+                    Some(k) => Ok(k == CommunityKind::Affiliation),
+                    None => match g {
+                        Obj::Row(i) => Err(i),
+                        Obj::Key(_) => Ok(false),
+                    },
+                }
+            }),
         })
         .collect();
-    seen.push(StandsOn { row: r, kind: Kind::Acceptance, on: None, node: None, owner: None });
+    seen.push(StandsOn { row: r, kind: Kind::Acceptance, on: None, node: None, owner: None, behalf: None });
     let held: Vec<&StandsOn<'_, R>> = seen.iter().collect();
     let index: BTreeMap<&R::Id, &StandsOn<'_, R>> = held.iter().map(|x| (x.id(), *x)).collect();
     let role = |x: &R::Key| if *x == k { Role::Grantee } else { Role::Other };
@@ -2101,13 +2138,31 @@ pub fn act_in_force<R: SeatRow, S: CutSpec<R>>(
     act: &R::Id,
     own: Option<&R::Key>,
 ) -> bool {
+    let Some(i) = c.g.idx(act) else { return false };
+    if !c.concluded(i) {
+        return false;
+    }
+    let Some(duty) = lone_act_duty(c.g.row(i).seat_kind()) else { return true };
+    lone_act_in_force(c, law, spec, act, own, duty)
+}
+
+/// [`act_in_force`] for a lone act read under the duty `duty`, whatever the row's kind: the end rule (E1 to E8), the members' lift, and
+/// the rest as for a quarantine, a slashing verdict or a takedown. A moderator's content withhold (a `content_class:{class}` row, CC 4.5.13)
+/// is read under `moderate` ([`content_withhold`]). The Python twin is `seat.act_in_force(.., duty)`.
+pub fn lone_act_in_force<R: SeatRow, S: CutSpec<R>>(
+    c: &Concluded<'_, R>,
+    law: &SeatLaw,
+    spec: &S,
+    act: &R::Id,
+    own: Option<&R::Key>,
+    duty: &str,
+) -> bool {
     let g = &c.g;
     let Some(i) = g.idx(act) else { return false };
     if !c.concluded(i) {
         return false;
     }
     let r = g.row(i);
-    let Some(duty) = lone_act_duty(r.seat_kind()) else { return true };
     let q = Seats::new(c, law, spec, own);
     if q.stale().contains(&i) {
         return false;
@@ -2196,6 +2251,64 @@ pub fn act_in_force<R: SeatRow, S: CutSpec<R>>(
         }
     }
     !(r.seat_kind() == SeatKind::Slashing && r.family_param().is_none_or(|o| o.as_ref() != "proven_rogue"))
+}
+
+/// What a `content_class:{class}` flag row is to the item it flags (CC 4.5.13, "A moderator's withhold").
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Withhold {
+    /// Not a withhold: the row is no content flag, or it names no head, or its signer holds no `moderate` at the head it names (the
+    /// flag of a member with no such duty is the proposal that opens a window), or it has not concluded.
+    No,
+    /// A withhold that stands: a lone act of a `moderate` holder, in force by the end rule (E1 to E8), not lifted.
+    Stands,
+    /// A withhold the members lifted (`moderation_overturn`): it no longer holds the item, which stays consent-gated.
+    Lifted,
+    /// A withhold out of force: after an end of its signer's `moderate` seat no clean receipt by another holder keeps it, or the seat's
+    /// end is in its past.
+    Out,
+}
+
+/// Whether the content flag `flag` is a withhold, and where it stands ([`Withhold`]): the row names a head and its signer (a person, from any
+/// live device) holds `moderate` over its room at that head; it is then a lone act of that duty and reads as slash, takedown and quarantine do
+/// ([`lone_act_in_force`], E1 to E8: "No carve-out"), and the members' lift of it is the policy row `moderation_overturn`. The signer's own
+/// withdrawal ends it too; that is read by the caller ([`crate::moderation::item_state`]). `seat.act_in_force(.., duty="moderate")`.
+pub fn content_withhold<R: SeatRow, S: CutSpec<R>>(
+    c: &Concluded<'_, R>,
+    law: &SeatLaw,
+    spec: &S,
+    flag: &R::Id,
+    own: Option<&R::Key>,
+) -> Withhold {
+    let g = &c.g;
+    let Some(i) = g.idx(flag) else { return Withhold::No };
+    let r = g.row(i);
+    let (Some(obj), false) = (r.obj(), r.head().is_empty()) else { return Withhold::No };
+    if !c.concluded(i) || !r.content_flag() {
+        return Withhold::No;
+    }
+    let anc: Vec<usize> = in_past_of(g, c.cs().iter().copied(), i);
+    let p = Past::new(g, i, &anc);
+    let holds = members_at(&p, law, spec, &obj, r.head(), "moderate");
+    if !acts_for(&p, law, spec, r.signer(), &holds, &obj) {
+        return Withhold::No;
+    }
+    let q = Seats::new(c, law, spec, own);
+    let counts = |j: usize| q.cut().counts(j) && !q.stale().contains(&j);
+    let lifted = c.cs().iter().copied().any(|j| {
+        let x = g.row(j);
+        counts(j)
+            && x.seat_kind() == SeatKind::Offer
+            && x.scope().is_some_and(|s| s.as_ref() == "act")
+            && the_cite(x) == Some(flag)
+            && x.conf() == Some(Conf::Group)
+    });
+    if lifted {
+        Withhold::Lifted
+    } else if lone_act_in_force(c, law, spec, flag, own, "moderate") {
+        Withhold::Stands
+    } else {
+        Withhold::Out
+    }
 }
 
 /// The newest versions of `obj`'s record among `p`'s rows (its counted changes of scope `record`), or its founding
@@ -5224,6 +5337,14 @@ impl<'c, 'a, R: SeatRow, S: CutSpec<R>> Seats<'c, 'a, R, S> {
     fn owner_rows_by(&self, node: &R::Key) -> Vec<(R::Key, R::Id, R::Key)> {
         let o: ObjOf<R> = Obj::Key(node.clone());
         let c = self.c;
+        // a binding names a group in `on_behalf_of` (CC 3.4, "A key held for an organisation"): the group held and an affiliation, the
+        // binding is a steward's; held and of another kind, it concludes nothing (no owner, no rival, no re-binding of any row); not held,
+        // it counts for nothing until the group's founding record is held. `seat.owner_rows`, group_ok
+        let get = |i: &R::Id| self.by.get(i).copied();
+        let group_ok = |r: &R| match r.on_behalf_of() {
+            None => true,
+            Some(g) => kind_of(self.law, &get, &g) == Some(CommunityKind::Affiliation),
+        };
         let rebinds: Vec<usize> = c
             .cs()
             .iter()
@@ -5233,6 +5354,7 @@ impl<'c, 'a, R: SeatRow, S: CutSpec<R>> Seats<'c, 'a, R, S> {
                 r.seat_kind() == SeatKind::Offer
                     && r.scope().is_some_and(|w| w.as_ref() == "owner")
                     && r.obj().as_ref() == Some(&o)
+                    && group_ok(r)
             })
             .collect();
         let rebound =
@@ -5245,7 +5367,12 @@ impl<'c, 'a, R: SeatRow, S: CutSpec<R>> Seats<'c, 'a, R, S> {
         // row, so the owner's registration is never in its past): each candidate owner is read once over the set
         let mut known: BTreeMap<R::Key, bool> = BTreeMap::new();
         let mut out = Vec::new();
-        for r in self.recs.iter().filter(|r| r.obj == o && self.has(r, "owner") && !rebound(&r.offer)) {
+        for r in self.recs.iter().filter(|r| {
+            r.obj == o
+                && self.has(r, "owner")
+                && !rebound(&r.offer)
+                && self.by.get(&r.offer).is_none_or(|x| group_ok(x))
+        }) {
             // the owner is the binding's author, and the binding seats only where its statement is the author's
             let Some(owner) = self.binding_author(&r.offer, &r.k) else { continue };
             if self.owner_revoked(&revokers, &owner, &r.offer) {
@@ -7361,11 +7488,36 @@ pub fn person_at<R: SeatRow, S: CutSpec<R>>(
     spec: &S,
     k: &R::Key,
 ) -> Option<ObjOf<R>> {
+    person_kept(c, at, law, spec, k, &|g, s| !evicted_from(c, law, spec, at, g, s, k))
+}
+
+/// The person key `k` is in row `at`'s OWN causal past ([`person_at`] with no rule 4): an eviction concurrent with the row is
+/// no part of that past. For what a row says at its own head (a key grant, CC 3.3.2: "The seat is read in the row's own causal
+/// past, so a seat that ends after the grant leaves the grant standing"), never for a count. `seat.person_in`.
+pub(crate) fn person_in_past<R: SeatRow, S: CutSpec<R>>(
+    c: &Concluded<'_, R>,
+    at: usize,
+    law: &SeatLaw,
+    spec: &S,
+    k: &R::Key,
+) -> Option<ObjOf<R>> {
+    person_kept(c, at, law, spec, k, &|_, _| true)
+}
+
+// the person `k` is over the concluded rows in `at`'s past, by the self rosters `keep` leaves in play for it
+fn person_kept<R: SeatRow, S: CutSpec<R>>(
+    c: &Concluded<'_, R>,
+    at: usize,
+    law: &SeatLaw,
+    spec: &S,
+    k: &R::Key,
+    keep: &dyn Fn(&ObjOf<R>, &str) -> bool,
+) -> Option<ObjOf<R>> {
     if !c.concluded(at) {
         return None;
     }
     let rows: Vec<&R> = c.cs().iter().copied().filter(|&q| c.g.in_past(q, at)).map(|q| c.g.row(q)).collect();
-    let keep = |g: &ObjOf<R>, s: &str, key: &R::Key| key != k || !evicted_from(c, law, spec, at, g, s, k);
+    let keep = |g: &ObjOf<R>, s: &str, key: &R::Key| key != k || keep(g, s);
     let hit = rosters_by_key(&rows, law, spec, &keep).0.remove(k).unwrap_or_default();
     // the person is its IDENTITY key, the genesis key that signed its rosters' founding records (the self roster's
     // object is the identity key, never one roster row or one key record): two rosters of one genesis key are one
@@ -8519,6 +8671,9 @@ where
     (heads, cites)
 }
 
+/// A host that remembers an answer that read a node's owner (a refusal, a declined pull) asks again for that node when a voice of its
+/// owner binding is stored; a binding the node has not cosigned is held, in force for nobody, and starts no wait.
+///
 /// The live owner of key `node` over the concluded set `c`, with no instant: the one owner reading, [`Seats::owner`],
 /// as [`nodes_of`] reads it, of which it is the inverse (`n` is in `nodes_of(c, law, spec, o)` exactly when
 /// `live_owner(c, law, spec, n)` is `Some(o)`). `None` where no `owner` offer is over the key, where the node key or
@@ -10720,7 +10875,7 @@ fn lift_voices_with<R: SeatRow, S: CutSpec<R>>(
     // the lift of a duty holder's lone act (quarantine, slash, takedown): an offer of scope `act` naming it
     let act_lift = r.seat_kind() == SeatKind::Offer
         && r.scope().is_some_and(|s| s.as_ref() == "act")
-        && lone_act_duty(rem.seat_kind()).is_some()
+        && liftable(rem)
         && rem.obj() == r.obj();
     if !act_lift {
         if r.seat_kind() != SeatKind::Offer || !lone_removal(rem, p, law, spec, cache) {

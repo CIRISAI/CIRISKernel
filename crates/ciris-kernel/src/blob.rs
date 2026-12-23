@@ -36,6 +36,13 @@
 //!    With several file rows, [`Verdict::Go`] if any serves, else wait on the least parked id, else refuse with the
 //!    reason of the least-id row (nothing is ranked by arrival). No file row: [`Refusal::NoFileRow`].
 //! 2. **The bytes are held locally** (Edge says): else [`Refusal::BytesNotHeld`].
+//!
+//!    Then **custody** ([`custody_for`], CC 3.1.3.3): a node may say it holds the blob for a row, and so
+//!    offer it, only where it holds the bytes under SOME row whose audience contains that row's audience
+//!    ([`audience::contains`]), or under rows whose author is that row's signer (the same key or a seated key of the same
+//!    person). Where no row that serves has custody: [`Pending::CustodyNotForAudience`], a wait. Where no row would serve,
+//!    the route's word of gate 1 stands. [`may_offer`] reads every row naming the digest as one held before the record
+//!    ([`HeldUnder::PreRecord`]); [`may_offer_under`] takes the caller's fact.
 //! 3. **The sender's own receipt**: a held `here` for the digest at the content's scope under one of the sender's
 //!    holding keys; else [`Pending::OwnReceipt`] (a wait, never a refusal: the node signs the report first; a holder
 //!    that keeps a blob signs `here` for it).
@@ -54,6 +61,16 @@
 //!
 //! `link.whole_size` is the file's DECLARED whole size (its `size` member) on both gates, never an encoded length.
 //!
+//! # A blob whose size no row declares (0.9.0; CC 2.6.1.4, CC 5.4.3)
+//!
+//! A row's `evidence_refs` names the blobs it cites, served under the row's own family and audience; every row a caller presents as
+//! naming the digest serves, `custody:{kind}` excepted (a custody row is no naming row of a gate: its digest serves only as the receipt
+//! for another row's fetch). A size is declared only by `file:{version}`, the build manifest and the tree manifest
+//! ([`planes::sized_family`]); an approval is declared where the held tree row that names the digest is among the rows presented;
+//! otherwise the blob is undeclared: gate 0 never answers `bytes_in_row` for it, `link.whole_size` is not read, and the fetch is
+//! attempted on the row plane ([`planes::plane_bytes_undeclared`]) with the bound enforced on arrival by [`arrived`], whose
+//! [`FetchFailure`] is a failed fetch and never a refusal of the row.
+//!
 //! # Who supplies what
 //!
 //! EDGE supplies the peer's proven key and node ([`LinkFacts`]), the link's shaping, the digest and declared whole
@@ -70,7 +87,7 @@
 //!
 //! The reference is `models/causal_kernel/blob.py`, checked by `check_blob.py`; `tests/blob.rs` replays its fixture.
 
-use crate::audience::AudienceRow;
+use crate::audience::{self, Audience, AudienceRow, Placed};
 use crate::copy::{self, LinkFacts, Party, Readings, Route, Want};
 use crate::planes;
 use crate::Wait;
@@ -127,6 +144,14 @@ pub trait CustodyRow {
     fn instant(&self) -> &Self::T;
     /// The caller's reading that the report is withdrawn (e.g. [`crate::withdraws::admits`]).
     fn withdrawn(&self) -> bool;
+    /// The report has lapsed: the caller's instant is more than 72 hours after the report's own instant (CC 3.1.3.3, the freshness
+    /// paragraph: "live for 72 hours from its instant"; the edition-2 receipt carries no `expires_at` member, so a host derives it from its
+    /// clock). A lapsed report reads as unknown, never as `none`. Read only by [`live_holders`], which is advice for choosing whom to ask
+    /// (CC 5.3.2.1); NEVER by a gate: "Neither gate below reads a clock", so a lapsed `here` still counts at [`may_offer`] and
+    /// [`may_receive`]. Default false.
+    fn lapsed(&self) -> bool {
+        false
+    }
 }
 
 /// The held receipt for `digest` under one of `holders` at `scope` and `room`, if any: the least id of those that
@@ -152,13 +177,57 @@ pub fn held_here<'a, C: CustodyRow>(
         .min()
 }
 
+/// THE HOLDERS TO ASK for a blob's bytes (CC 3.1.3.3, the freshness paragraph; CC 5.3.2.1): the holders in force for `digest` at `scope`
+/// and `room` (the conditions of [`held_here`]: a `here` held, not withdrawn, with no `none` of the same holder at the same or a later
+/// instant), less the reports that have lapsed ([`CustodyRow::lapsed`]), which read as unknown and never as `none`, and only those whose
+/// `here` the ASKING `party` may read: each custody row is placed as the gates place a row ([`copy::route`], `Hold` or `Offer`) and asked
+/// for the party. **Advice for choosing whom to ask**: it never decides whether bytes may be offered or kept; the gates read no clock
+/// and are untouched by it. Ascending by key. `blob.py`'s `live_holders`.
+pub fn live_holders<'a, C>(
+    rows: &[&'a C],
+    digest: &<C as CustodyRow>::Digest,
+    scope: &str,
+    room: Option<&<C as CustodyRow>::Id>,
+    party: &Party<<C as CustodyRow>::Key>,
+    link: &LinkFacts<<C as CustodyRow>::Key>,
+    rd: &Readings<'_, C>,
+) -> Vec<&'a <C as CustodyRow>::Key>
+where
+    C: CustodyRow + AudienceRow<Id = <C as CustodyRow>::Id, Key = <C as CustodyRow>::Key>,
+{
+    let at = |c: &C| {
+        <C as CustodyRow>::digest(c) == digest
+            && <C as CustodyRow>::scope(c) == scope
+            && <C as CustodyRow>::room(c) == room
+    };
+    let fresh: Vec<&'a C> = rows.iter().copied().filter(|c| !c.lapsed()).collect();
+    let holders: BTreeSet<&'a <C as CustodyRow>::Key> = fresh.iter().map(|c| c.holder()).collect();
+    holders
+        .into_iter()
+        .filter(|h| {
+            let mine: Vec<&&'a C> = fresh.iter().filter(|c| *c.holder() == **h && at(c)).collect();
+            mine.iter().any(|c| {
+                c.here()
+                    && !c.withdrawn()
+                    && !mine.iter().any(|n| !n.here() && !n.withdrawn() && n.instant() >= c.instant())
+                    && matches!(copy::route(**c, party, link, rd).0, Route::Hold(_) | Route::Offer)
+            })
+        })
+        .collect()
+}
+
 /// A wait: what the gate is waiting on.
 #[derive(Clone, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum Pending<I> {
     /// A file row not held yet: ask again when it lands.
     Row(I),
     /// The sender's own `here` is not signed yet: ask again after it is.
     OwnReceipt,
+    /// The node holds the bytes, but under no row whose audience contains the audience of a row that serves, and under no
+    /// row authored by that row's signer ([`custody_for`], CC 3.1.3.3): a wait, not a refusal of the
+    /// row. Ask again when the bytes are received under such a row.
+    CustodyNotForAudience,
 }
 
 impl<I> Pending<I> {
@@ -167,6 +236,7 @@ impl<I> Pending<I> {
         match self {
             Pending::Row(_) => "wait_row",
             Pending::OwnReceipt => "own_receipt_pending",
+            Pending::CustodyNotForAudience => "custody_not_for_audience",
         }
     }
 }
@@ -244,10 +314,12 @@ fn ruled<'a, R: FileRow>(
     rd: &Readings<'_, R>,
     want: impl Fn(&Route<R::Id>) -> bool,
 ) -> Option<Ruled<'a, R>> {
-    let mut rows: Vec<&'a R> = files.iter().copied().filter(|f| f.names_digest(digest)).collect();
+    // a custody row's digest is another row's blob, never a route to bytes: it is no naming row of a gate (CC 2.6.1.4)
+    let mut rows: Vec<&'a R> = files.iter().copied().filter(|f| naming(*f, digest)).collect();
     rows.sort_by(|a, b| a.id().cmp(b.id()));
+    let size_declared = declared(files, digest);
     let answers: Vec<(&'a R, Route<R::Id>)> =
-        rows.into_iter().map(|f| (f, copy::route(f, party, link, rd).0)).collect();
+        rows.into_iter().map(|f| (f, copy::route_blob(f, party, link, rd, size_declared).0)).collect();
     if let Some((f, _)) = answers.iter().find(|(_, r)| want(r)) {
         return Some(Ruled::On(*f));
     }
@@ -268,15 +340,176 @@ fn small(link: &LinkFacts<impl Ord>) -> bool {
     link.whole_size <= planes::SHAPED_FILE_MAX_BYTES
 }
 
+// a row that names the digest and is no custody row
+fn naming<R: FileRow>(f: &R, digest: &R::Digest) -> bool {
+    f.names_digest(digest) && !planes::custody_family(f.family())
+}
+
+// whether the blob's size is declared (CC 2.6.1.4): some row naming it is one of the three that declare one (`file`, the build
+// manifest, the tree manifest; an approval uses the held tree row's size, so it is declared where that row is among the naming
+// rows). No naming row at all reads as declared, as before 0.9. Every other family that cites a blob declares none: the fetch
+// is attempted, and the bound is enforced on arrival ([`arrived`]). `blob.py`'s `declared`.
+fn declared<R: FileRow>(files: &[&R], digest: &R::Digest) -> bool {
+    let mut naming_rows = files.iter().filter(|f| naming(**f, digest)).peekable();
+    naming_rows.peek().is_none() || naming_rows.any(|f| planes::sized_family(f.family()))
+}
+
 // gate 0: a small blob has no blob where no row names it, or a row naming it carries its bytes in the row; it passes
 // only where some row names it and none of those carries bytes
 fn in_row<R: FileRow>(files: &[&R], digest: &R::Digest, link: &LinkFacts<R::Key>) -> bool {
-    small(link)
-        && (!files.iter().any(|f| f.names_digest(digest))
-            || files.iter().any(|f| f.names_digest(digest) && f.carries_bytes()))
+    declared(files, digest)
+        && small(link)
+        && (!files.iter().any(|f| naming(*f, digest)) || files.iter().any(|f| naming(*f, digest) && f.carries_bytes()))
 }
 
-/// The sender's gate before it offers or serves the bytes of the blob `digest` to `peer`. See the module for the
+/// Where the bytes were received, the caller's fact per digest ([`custody_for`]); exactly one of the two forms.
+pub enum HeldUnder<'a, R> {
+    /// The rows the bytes were received under: one entry for each (digest, row) at each door where bytes land, since the
+    /// record began. The rule asks for SOME entry.
+    Recorded(&'a [&'a R]),
+    /// The blob was held before the record began: the mark, and every held row naming the digest. The rule asks for EVERY
+    /// such row. A blob held before the record and received again since is presented by its entries, as `Recorded`.
+    PreRecord,
+}
+
+impl<R> Clone for HeldUnder<'_, R> {
+    fn clone(&self) -> Self {
+        *self
+    }
+}
+
+impl<R> Copy for HeldUnder<'_, R> {}
+
+/// The answer of [`custody_for`].
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Custody<I> {
+    /// The node may say it holds the blob for the row.
+    Allowed,
+    /// It may not: no row the bytes are held under has the row's audience, and none is authored by its signer.
+    NotForAudience,
+    /// A row the placement of which waits is not held yet: ask again when it lands.
+    Wait(I),
+}
+
+// what a row the bytes are held under is, as an entry
+enum Entry<I, K> {
+    Gone,
+    Wait(I),
+    Unplaced,
+    Placed(Audience<K>),
+}
+
+// an entry row's state: withdrawn, taken down or lapsed is no entry; a row whose placement waits waits; one refused or undecided is
+// unplaced; else its audience. The `Party::Me` reading of [`copy::route`], and [`audience::place`] for the audience.
+fn entry_of<R: AudienceRow>(row: &R, rd: &Readings<'_, R>) -> Entry<R::Id, R::Key> {
+    let link = LinkFacts {
+        attributed: None,
+        key_matches_row: false,
+        announced: false,
+        shaping: planes::LinkShaping::None,
+        wants: Want::Row,
+        whole_size: 0,
+    };
+    match copy::route(row, &Party::Me, &link, rd).0 {
+        Route::Discard(copy::Reason::Withdrawn(_) | copy::Reason::TakenDown(_) | copy::Reason::Lapsed) => {
+            return Entry::Gone
+        }
+        Route::Park(Wait(x)) => return Entry::Wait(x),
+        Route::Discard(copy::Reason::Unplaced(_)) => return Entry::Unplaced,
+        _ => {}
+    }
+    match audience::place(row, rd.roster, rd.person, rd.joins) {
+        Placed::Placed(_, a) => Entry::Placed(a),
+        Placed::Wait(Wait(x)) => Entry::Wait(x),
+        Placed::WaitBundle => Entry::Wait(row.id().clone()),
+        _ => Entry::Unplaced,
+    }
+}
+
+// the row `e` is authored by `b`'s signer: the same key, or a seated key of the same person (never an agent's or a node's key
+// the person owns, never a pseudonym's)
+fn authored<R: AudienceRow>(e: &R, b: &R, rd: &Readings<'_, R>) -> bool {
+    e.signer() == b.signer()
+        || ((rd.person.voice)(b.signer()).is_some_and(|p| (rd.person.voice)(e.signer()).is_some_and(|q| p == q)))
+}
+
+/// WHEN A NODE MAY SAY IT HOLDS A BLOB FOR A ROW (CC 3.1.3.3): a node may sign a `here` for the row `b`,
+/// and so offer its blob, only where it holds the bytes under SOME row whose audience contains `b`'s audience, or under rows
+/// whose author is `b`'s signer (the same key or a seated key of the same person). What `b`'s signer itself holds is the
+/// producer's duty: no door check.
+///
+/// `held_under`, the caller's fact per digest: [`HeldUnder::Recorded`]: some entry that has `b`'s audience, or is authored by
+/// `b`'s signer, allows it; an entry withdrawn, taken down or lapsed is no entry, and one whose own placement is refused,
+/// undecided or waits is skipped. [`HeldUnder::PreRecord`]: every held row of `files` naming the digest (a custody row is none,
+/// and one withdrawn, taken down or lapsed is not among them) has `b`'s audience, or every one is authored by `b`'s signer; a
+/// row whose placement waits on a row not held is the wait ([`Custody::Wait`], the least id); one refused or undecided does not
+/// qualify. `b`'s own row may be an entry. `models/causal_kernel/blob.py`'s `custody_for`.
+pub fn custody_for<R: FileRow>(
+    b: &R,
+    held_under: HeldUnder<'_, R>,
+    files: &[&R],
+    digest: &R::Digest,
+    rd: &Readings<'_, R>,
+) -> Custody<R::Id> {
+    let Entry::Placed(mine) = entry_of(b, rd) else { return Custody::NotForAudience };
+    let has = |e: &R, a: &Audience<R::Key>| audience::contains(a, &mine, rd.person) || authored(e, b, rd);
+    match held_under {
+        HeldUnder::Recorded(entries) => {
+            let some = entries.iter().any(|e| matches!(&entry_of(*e, rd), Entry::Placed(a) if has(e, a)));
+            if some {
+                Custody::Allowed
+            } else {
+                Custody::NotForAudience
+            }
+        }
+        HeldUnder::PreRecord => {
+            let mut rows: Vec<&R> = files.iter().copied().filter(|f| naming(*f, digest)).collect();
+            rows.sort_by(|a, b| a.id().cmp(b.id()));
+            let live: Vec<(&R, Entry<R::Id, R::Key>)> =
+                rows.into_iter().map(|f| (f, entry_of(f, rd))).filter(|(_, e)| !matches!(e, Entry::Gone)).collect();
+            if let Some(x) = live.iter().filter_map(|(_, e)| if let Entry::Wait(x) = e { Some(x) } else { None }).min()
+            {
+                return Custody::Wait(x.clone());
+            }
+            let every_audience =
+                live.iter().all(|(_, e)| matches!(e, Entry::Placed(a) if audience::contains(a, &mine, rd.person)));
+            let every_author = live.iter().all(|(f, e)| matches!(e, Entry::Placed(_)) && authored(*f, b, rd));
+            if !live.is_empty() && (every_audience || every_author) {
+                Custody::Allowed
+            } else {
+                Custody::NotForAudience
+            }
+        }
+    }
+}
+
+/// Whether the blob is KEPT by another row when the row `withdrawn` is withdrawn (CC 3.1.3.3): some other
+/// row naming the digest, not itself withdrawn, taken down or lapsed, has custody ([`custody_for`]) over the entries that have
+/// lost `withdrawn`; else the blob descends under the withdrawal as if that row were not held. One rule for every family: a row that has not concluded (its own reading waits, or it is not placed) has no custody and keeps nothing; the blob descends under the other row's withdrawal and is fetched again once the row reads. It is the `kept_elsewhere` fact of
+/// [`crate::erasure::may_erase`]. `blob.py`'s `kept_by_other_row`.
+pub fn kept_by_other_row<R: FileRow>(
+    withdrawn: &R::Id,
+    files: &[&R],
+    digest: &R::Digest,
+    held_under: HeldUnder<'_, R>,
+    rd: &Readings<'_, R>,
+) -> bool {
+    let rest: Vec<&R> = files.iter().copied().filter(|f| f.id() != withdrawn).collect();
+    let entries: Vec<&R>;
+    let hu = match held_under {
+        HeldUnder::Recorded(es) => {
+            entries = es.iter().copied().filter(|e| e.id() != withdrawn).collect();
+            HeldUnder::Recorded(&entries)
+        }
+        HeldUnder::PreRecord => HeldUnder::PreRecord,
+    };
+    let mut others: Vec<&R> = rest.iter().copied().filter(|f| naming(*f, digest)).collect();
+    others.sort_by(|a, b| a.id().cmp(b.id()));
+    others.into_iter().any(|b| custody_for(b, hu, &rest, digest, rd) == Custody::Allowed)
+}
+
+/// The sender's gate before it offers or serves the bytes of the blob `digest` to `peer`, the node holding the bytes as
+/// [`HeldUnder::PreRecord`] ([`may_offer_under`]). See the module for the
 /// gates. `files` are the file rows the caller holds (every one naming the digest is read), `custody` its decoded
 /// `custody:ack:v1` rows, `sender_holding` the keys the sender holds this content under (its own key at a clear scope,
 /// the room key in a private room), `bytes_held` Edge's word that the bytes are held locally.
@@ -295,19 +528,68 @@ where
     R: FileRow,
     C: CustodyRow<Id = R::Id, Key = R::Key, Digest = R::Digest>,
 {
+    may_offer_under(files, custody, peer, sender_holding, digest, link, bytes_held, rd, HeldUnder::PreRecord)
+}
+
+/// [`may_offer`] with the caller's fact of where the bytes were received ([`HeldUnder`], per digest). Gates in order: 0
+/// [`Refusal::BytesInRow`]; 1 the route (where no row serves, its word); 2 [`Refusal::BytesNotHeld`]; 2b custody
+/// ([`custody_for`]) of the rows that serve: some has it, else [`Pending::Row`] where a row not held is the wait, else
+/// [`Pending::CustodyNotForAudience`]; 3 the node's own receipt, for a row that has custody ([`Pending::OwnReceipt`]). A `here`
+/// already signed for a row that fails custody makes no offer for it.
+#[allow(clippy::too_many_arguments)]
+pub fn may_offer_under<R, C>(
+    files: &[&R],
+    custody: &[&C],
+    peer: &R::Key,
+    sender_holding: &BTreeSet<R::Key>,
+    digest: &R::Digest,
+    link: &LinkFacts<R::Key>,
+    bytes_held: bool,
+    rd: &Readings<'_, R>,
+    held_under: HeldUnder<'_, R>,
+) -> Verdict<R::Id>
+where
+    R: FileRow,
+    C: CustodyRow<Id = R::Id, Key = R::Key, Digest = R::Digest>,
+{
     if in_row(files, digest, link) {
         return Verdict::Refuse(Refusal::BytesInRow);
     }
     let link = LinkFacts { wants: Want::Bytes, ..link.clone() };
-    let f = match ruled(files, digest, &Party::Peer(peer.clone()), &link, rd, |r| matches!(r, Route::Serve)) {
+    match ruled(files, digest, &Party::Peer(peer.clone()), &link, rd, |r| matches!(r, Route::Serve)) {
         None => return Verdict::Refuse(Refusal::NoFileRow),
         Some(Ruled::Wait(x)) => return Verdict::Wait(Pending::Row(x)),
         Some(Ruled::No(w)) => return Verdict::Refuse(w),
-        Some(Ruled::On(f)) => f,
-    };
+        Some(Ruled::On(_)) => {}
+    }
     if !bytes_held {
         return Verdict::Refuse(Refusal::BytesNotHeld);
     }
+    // the rows that serve, each asked whether the node may hold the bytes for it
+    let size_declared = declared(files, digest);
+    let mut serving: Vec<&R> = files.iter().copied().filter(|f| naming(*f, digest)).collect();
+    serving.sort_by(|a, b| a.id().cmp(b.id()));
+    serving.retain(|f| {
+        matches!(copy::route_blob(*f, &Party::Peer(peer.clone()), &link, rd, size_declared).0, Route::Serve)
+    });
+    let mut waits: Vec<R::Id> = Vec::new();
+    let mut with_custody: Option<&R> = None;
+    for f in serving {
+        match custody_for(f, held_under, files, digest, rd) {
+            Custody::Allowed => {
+                with_custody = Some(f);
+                break;
+            }
+            Custody::Wait(x) => waits.push(x),
+            Custody::NotForAudience => {}
+        }
+    }
+    let Some(f) = with_custody else {
+        return match waits.into_iter().min() {
+            Some(x) => Verdict::Wait(Pending::Row(x)),
+            None => Verdict::Wait(Pending::CustodyNotForAudience),
+        };
+    };
     if held_here(custody, digest, sender_holding, f.scope(), f.room()).is_none() {
         return Verdict::Wait(Pending::OwnReceipt);
     }
@@ -340,8 +622,108 @@ where
     if held_here(custody, digest, from_holding, f.scope(), f.room()).is_none() {
         return Verdict::Refuse(Refusal::SenderNoReceipt);
     }
+    // an undeclared size is attempted on the row plane and its bound enforced on arrival ([`arrived`])
+    if !declared(files, digest) {
+        return Verdict::Go;
+    }
     match planes::plane_bytes(link.whole_size, link.shaping) {
         Ok(_) => Verdict::Go,
         Err(r) => Verdict::Refuse(Refusal::Plane(r)),
     }
+}
+
+/// Why a fetch that was attempted failed. It is NEVER a refusal of the row: the row stays held and unrefused (CC 2.6.1.4, CC 5.4.3).
+/// A separate type from [`Refusal`] (which is not `#[non_exhaustive]`): a refusal is the gate's answer before the pull, from what the
+/// rows say; a failed fetch is what the transfer found.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[non_exhaustive]
+pub enum FetchFailure {
+    /// The bytes went over the shaped link's bound: more than [`planes::SHAPED_FILE_MAX_BYTES`] on a shaped-only link, the same for an
+    /// undeclared size as for a declared one. Its served word is the existing "This file is too large to access over shaped links"
+    /// ([`planes::Refusal::TooLarge`]); a retry on an unshaped link is allowed.
+    TooLarge,
+    /// A blob no row declares a size for went over the receiver's own ceiling on the octets it buffers (CC 5.3.2.11, CC 2.6.1.6).
+    OverCeiling,
+    /// The bytes arrived whole and the row no longer admits them: asked again at arrival ([`arrived_for`]), the kernel's receive answer
+    /// is not `Go` (the row is withdrawn, taken down, lapsed, or no longer for this node, or its sender no longer holds a receipt).
+    /// "Permission at request time gives no right to keep the bytes": they are not kept, and are fetched again once the row reads.
+    NoLongerAdmitted,
+    /// The bytes arrived whole and their digest is not the one the row cites.
+    DigestMismatch,
+}
+
+impl FetchFailure {
+    /// The failure's token in the model and the fixture.
+    pub fn as_str(&self) -> &'static str {
+        match self {
+            FetchFailure::TooLarge => "too_large",
+            FetchFailure::OverCeiling => "over_ceiling",
+            FetchFailure::DigestMismatch => "digest_mismatch",
+            FetchFailure::NoLongerAdmitted => "no_longer_admitted",
+        }
+    }
+
+    /// The served string: for [`FetchFailure::TooLarge`] the text's (CC 5.4.3); the others have none of their own.
+    pub fn served(&self) -> Option<&'static str> {
+        match self {
+            FetchFailure::TooLarge => Some(planes::Refusal::TooLarge.as_str()),
+            FetchFailure::OverCeiling | FetchFailure::DigestMismatch | FetchFailure::NoLongerAdmitted => None,
+        }
+    }
+}
+
+/// THE BYTES ARRIVED, with the kernel's own receive answer asked again AT ARRIVAL: [`may_receive`] over the rows and readings the caller
+/// holds now, then [`arrived`]. Where the row is by then withdrawn, taken down, lapsed or no longer for this node (the answer is not
+/// `Go`), the bytes are not kept: `Err(`[`FetchFailure::NoLongerAdmitted`]`)`, a failed fetch, never a kept blob, and the blob is fetched
+/// again once the row reads. The caller supplies no verdict, so none can be presented wrong; an old caller of [`arrived`] is unchanged.
+/// `blob.py`'s `arrived_for`.
+#[allow(clippy::too_many_arguments)]
+pub fn arrived_for<R, C>(
+    files: &[&R],
+    custody: &[&C],
+    from_holding: &BTreeSet<R::Key>,
+    digest: &R::Digest,
+    link: &LinkFacts<R::Key>,
+    rd: &Readings<'_, R>,
+    length: u64,
+    digest_matched: bool,
+    ceiling: Option<u64>,
+) -> Result<(), FetchFailure>
+where
+    R: FileRow,
+    C: CustodyRow<Id = R::Id, Key = R::Key, Digest = R::Digest>,
+{
+    if !matches!(may_receive(files, custody, from_holding, digest, link, rd), Verdict::Go) {
+        return Err(FetchFailure::NoLongerAdmitted);
+    }
+    arrived(link.shaping, length, digest_matched, ceiling)
+}
+
+/// The least a receiver's ceiling on the octets it buffers may be: 1 MiB (CC 2.6.1.6: "The ceiling is local, MUST NOT be below 1 MiB").
+pub const MIN_FETCH_CEILING: u64 = 1_048_576;
+
+/// THE BYTES ARRIVED (CC 2.6.1.4, CC 5.3.2.11, CC 2.6.1.6, CC 5.4.3), for a blob of ANY family: their `length`, and whether their digest
+/// matched the one the row cites (`digest_matched`; the crate hashes nothing, the receiver does). `ceiling`: `None` where a row declares
+/// the blob's size (it was checked before the pull); otherwise the receiver's LOCAL finite ceiling on the octets it buffers, which
+/// CC 5.3.2.11 makes the bound of a blob cited only by a bare `evidence_refs[]` string ("a consumer fetching it enforces the cap of CC
+/// 2.6.1.6 instead"; a consumer MUST NOT invent a size field). A ceiling below [`MIN_FETCH_CEILING`] is read as that floor, the text's.
+/// On a shaped-only link more than 16 KiB cannot cross, for a declared size and an undeclared one alike, and that bound comes first; an
+/// unshaped link's bound is the ceiling (none for a declared size). `Ok(())`: the fetch completed. `Err`: a FAILED FETCH, never a refusal
+/// of the row. The bound is read before the digest (a transfer over it is cut off). `blob.py`'s `arrived`.
+pub fn arrived(
+    shaping: planes::LinkShaping,
+    length: u64,
+    digest_matched: bool,
+    ceiling: Option<u64>,
+) -> Result<(), FetchFailure> {
+    if length > planes::SHAPED_FILE_MAX_BYTES && matches!(shaping, planes::LinkShaping::ShapedOnly { .. }) {
+        return Err(FetchFailure::TooLarge);
+    }
+    if ceiling.is_some_and(|c| length > c.max(MIN_FETCH_CEILING)) {
+        return Err(FetchFailure::OverCeiling);
+    }
+    if !digest_matched {
+        return Err(FetchFailure::DigestMismatch);
+    }
+    Ok(())
 }

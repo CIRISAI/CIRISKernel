@@ -210,9 +210,10 @@ ROOT_CASES += [
     ("the acceptance cites no owner-binding: acceptance_other_binding",
      [dict(B0R, charter=CSUB)], ANCHOR, [ROOM, OB, RS_NO_CITE], [("nA", "infra", F)], (GA,),
      {"rs": "acceptance_other_binding"}),
-    ("the acceptance is signed by a key that is not the binding's owner: acceptance_other_binding",
+    ("the acceptance is signed by a key that is not the binding's owner: acceptance_not_by_owner (named acceptance_other_binding "
+     "until 0.9.0)",
      [dict(B0R, charter=CSUB)], ANCHOR, [ROOM, OB, RS_OTHER], [("nA", "infra", F)], (GA,),
-     {"rs": "acceptance_other_binding"}),
+     {"rs": "acceptance_not_by_owner"}),
     ("the owner's acceptance, with a re-binding of the key to another owner in its past: the binding it cites is ended",
      [dict(B0R, charter=CSUB)], ANCHOR, [ROOM, OB, OB2, RS_STALE], [("nA", "infra", F)], (GA,),
      {"rs": "acceptance_other_binding"}),
@@ -224,6 +225,20 @@ ROOT_CASES += [
      [dict(B0R, charter=CSUB)], ANCHOR, [ROOM, RSPB], [("uP", "infra", F)], (PERSON,), {"rs": "grantee_has_no_owner"}),
     ("the control: the owner's acceptance of the node's grant seats it",
      [dict(B0R, charter=CSUB)], ANCHOR, [ROOM, OB, RS], [("nA", "infra", T)], (GA,), {"rs": None}),
+]
+# CC 3.4, "A key held for an organisation": the owner binding names a group in `on_behalf_of`; the acceptance stands on a binding of an
+# affiliation, waits on a group not held, and finds no owner-binding in a group that is no affiliation
+AFF = ST.found("aff", "p1", ("p1", "p2"), cosigners=("p2",), declared_cohort="affiliations")
+OBA = dict(OB, on_behalf_of="aff", names=("aff",))          # the binding names the group's roster version
+OBG = dict(OB, on_behalf_of="room", names=("room",))
+OBZ = dict(OB, on_behalf_of="zz")
+ROOT_CASES += [
+    ("the binding names an affiliation: it binds the steward, and the acceptance seats the key",
+     [dict(B0R, charter=CSUB)], ANCHOR, [ROOM, AFF, OBA, RS], [("nA", "infra", T)], (GA,), {"rs": None}),
+    ("the binding names a group that is no affiliation: it concludes nothing, the acceptance finds no owner-binding",
+     [dict(B0R, charter=CSUB)], ANCHOR, [ROOM, OBG, RS], [("nA", "infra", F)], (GA,), {"rs": "acceptance_other_binding"}),
+    ("the binding names a group whose founding record is not held: the acceptance waits on it",
+     [dict(B0R, charter=CSUB)], ANCHOR, [ROOM, OBZ, RS], [("nA", "infra", F)], (GA,), {"rs": "cited_binding_not_held"}),
 ]
 REREAD_ROWS = [ROOM, OB, RS, RD1]
 ROOT_PLANTS = ("root_gate_unread", "root_seat_unchecked", "root_seat_any_duty", "root_through_lone_gate",

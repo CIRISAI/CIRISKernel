@@ -188,6 +188,16 @@ pub trait RootGrant: crate::Row {
     fn signers(&self) -> &[Self::Key];
     /// The duty a grant grants, which the bundles' charters must carry.
     fn duty(&self) -> &Self::Word;
+    /// Every scope token the grant carries (a pipeline's grant may carry several, P3:83, P3:196; CC 4.2.1). Default:
+    /// the one [`duty`](RootGrant::duty) (additive: 0.9.0).
+    fn scopes(&self) -> &[Self::Word] {
+        core::slice::from_ref(self.duty())
+    }
+    /// The projects a grant lists, if it carries `projects` (P3:108): none where it carries none. Default: none
+    /// (additive: 0.9.0).
+    fn projects(&self) -> Option<&[alloc::string::String]> {
+        None
+    }
 }
 
 /// A revocation of a holder's key: `bound` the last bundle its statements are good on (None: no bound).
@@ -257,6 +267,40 @@ impl<I: Ord, K: Ord> Reader<I, K> {
         }
         out
     }
+}
+
+/// Whether a head descends from a bundle (P3:85): [`Root::descends`]. `root.py`'s `descends`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Descent {
+    /// The head is the bundle, or the bundle is on its prev chain, and the head is held, counted and not void.
+    Yes,
+    /// The head is held and counted and is neither the bundle nor a descendant of it, or the head is Invalid (void by
+    /// S'' and T, refused on a ground no later row lifts, or built on one): no bundle of the lineage.
+    No,
+    /// The head is not held, or a predecessor its count needs is not held: a wait, never a `No`.
+    HeadNotHeld,
+    /// The head is held and its count is not met (and it is not Invalid): a wait.
+    CountNotMet,
+}
+
+/// What a `withdraws` of a grant is for a reader (CC 4.2.1 (3)): [`Root::withdrawal_counts`]. `root.py`'s `withdrawal_counts`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum WithdrawalCount {
+    /// It counts: the grant is ended at the head it names.
+    Counts,
+    /// It cannot be told yet (the reason): the grant's answer stands as it was, with a wait.
+    Waits(Reason),
+    /// It counts nothing here (the reason).
+    Nothing(Reason),
+}
+
+// what a bundle is to a reader deciding descent: `root.py`'s `descend_status`
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Standing {
+    Ok,
+    Waiting,
+    Unmet,
+    Invalid,
 }
 
 /// Why a bundle or a grant does not stand.
@@ -1905,6 +1949,121 @@ where
     /// The grant of this id, whether or not it stands.
     pub fn grant(&self, gid: &B::Id) -> Option<&'a G> {
         self.grants.get(gid).copied()
+    }
+
+    // ---- descent, and a counted withdrawal of a grant (0.9) -----------------------------------------------
+    // what bundle `i` is to a reader that must decide descent from it; `path` guards a cycle of names
+    fn descend_standing(&self, i: &B::Id, path: &mut Vec<B::Id>) -> Standing {
+        let Some(b) = self.b(i) else { return Standing::Waiting };
+        if path.contains(i) {
+            return Standing::Invalid;
+        }
+        match self.counted(i) {
+            Ok(()) => {
+                if self.void().contains(i) {
+                    Standing::Invalid
+                } else {
+                    Standing::Ok
+                }
+            }
+            Err("waiting") => Standing::Waiting,
+            Err("genesis_bundle_prev_not_valid") => {
+                path.push(i.clone());
+                let sts: Vec<Standing> = b.prev().iter().map(|p| self.descend_standing(p, path)).collect();
+                path.pop();
+                for w in [Standing::Invalid, Standing::Waiting, Standing::Unmet] {
+                    if sts.contains(&w) {
+                        return w;
+                    }
+                }
+                Standing::Invalid
+            }
+            Err("genesis_bundle_count_unmet") => Standing::Unmet,
+            Err(_) => Standing::Invalid,
+        }
+    }
+
+    /// Whether `head` is `bundle` or descends from it, for a manifest row that names `head` under a grant that names
+    /// `bundle` (P3:85: "Descent from any one of them is enough. A head the reader does not hold, or whose count is
+    /// not met, makes the verdict wait, and an Invalid bundle is no bundle of the lineage").
+    ///
+    /// [`Descent::Yes`]: `head` is the bundle, or the bundle is on `head`'s prev chain, and `head` is held, counted and
+    /// not void. [`Descent::HeadNotHeld`]: `head`, or a predecessor its count needs, is not held; [`Root::past`] stops
+    /// at a predecessor that is not held, so a bare `past(head).contains(bundle)` would answer No where the truth is a
+    /// wait, and this reads the count first. [`Descent::CountNotMet`]: `head` is held and its count is not met
+    /// (`genesis_bundle_count_unmet`, a predecessor's included) and nothing on the chain is Invalid.
+    /// [`Descent::No`]: `head` is Invalid, or counted and neither the bundle nor a descendant of it. `bundle` is a name
+    /// and need not be held. Reads no reader: the grant's count at the reader is [`Root::grant_in_force`]. `root.py`'s
+    /// `descends`.
+    pub fn descends(&self, head: &B::Id, bundle: &B::Id) -> Descent {
+        if self.b(head).is_none() {
+            return Descent::HeadNotHeld;
+        }
+        match self.descend_standing(head, &mut Vec::new()) {
+            Standing::Waiting => Descent::HeadNotHeld,
+            Standing::Unmet => Descent::CountNotMet,
+            Standing::Invalid => Descent::No,
+            Standing::Ok => {
+                if head == bundle || self.past(head).contains(bundle) {
+                    Descent::Yes
+                } else {
+                    Descent::No
+                }
+            }
+        }
+    }
+
+    /// What a `withdraws` of grant `gid` that names `head` in `refs.head`, signed by `signers`, is for `reader`
+    /// (CC 4.2.1 (3): "The holders end it by a `withdraws` of the grant row, counted by a strict majority of the holders
+    /// of the bundle in force. That row names in `refs.head` the head it acts from"; CC 3.1.2.1; P3:145, P3:161; ruled
+    /// 2026-12-22). It is counted as the grant is: a strict majority of the holders of the bundle it names (the grant's
+    /// own count, [`Root::grant_row`]: live holders of the fold at the head, holders not keys, with the floor of
+    /// `min(2, seats)` voices), AND that bundle is in force at this reader by the grant's own rule for its head: the
+    /// grant's bundle (any it names) or a descendant of it ([`Root::descends`]), on the reader's line, that is one of
+    /// the bundles in force or in the past of one (tips that fold, CC 2.7.8, are each on the line).
+    ///
+    /// * [`WithdrawalCount::Waits`]: the grant is not held (`grant_unknown`), the reader's anchor is not held
+    ///   (`genesis_bundle_not_anchored`), the head is not held or a predecessor its count needs is not
+    ///   (`withdrawal_head_not_held`), or its count is not met (`withdrawal_count_not_met`). `grant_withdrawn` is not yet
+    ///   named, and the grant's answer stands as it was, with a wait.
+    /// * [`WithdrawalCount::Nothing`]: it counts nothing here: the head is Invalid (`withdrawal_bundle_void`), is no
+    ///   descendant of a bundle the grant names, another lineage's or older than the grant's
+    ///   (`withdrawal_not_from_grant_bundle`), is not on the reader's line, a sibling of a successor the reader
+    ///   acknowledged (`withdrawal_not_in_line`), or the signers are short (`withdrawal_count_short`).
+    ///
+    /// It is [`Root::rebind_counts`] with two differences: the head must descend from a bundle the grant names, and a
+    /// head is on the line where it is one in force or in the past of one (`rebind_counts` asks that it be at or before
+    /// EVERY head in force, which a tip that folds would fail). `root.py`'s `withdrawal_counts`.
+    pub fn withdrawal_counts(
+        &self,
+        gid: &B::Id,
+        head: &B::Id,
+        signers: &[B::Key],
+        rd: &Reader<B::Id, B::Key>,
+    ) -> WithdrawalCount {
+        let Some(g) = self.grants.get(gid) else { return WithdrawalCount::Waits("grant_unknown") };
+        if self.b(head).is_none() {
+            return WithdrawalCount::Waits("withdrawal_head_not_held");
+        }
+        let standing = self.descend_standing(head, &mut Vec::new());
+        match standing {
+            Standing::Waiting => return WithdrawalCount::Waits("withdrawal_head_not_held"),
+            Standing::Unmet => return WithdrawalCount::Waits("withdrawal_count_not_met"),
+            Standing::Invalid => return WithdrawalCount::Nothing("withdrawal_bundle_void"),
+            Standing::Ok => {}
+        }
+        let Some(hs) = self.heads(rd) else { return WithdrawalCount::Waits("genesis_bundle_not_anchored") };
+        if !g.bundles().iter().any(|n| self.descends(head, n) == Descent::Yes) {
+            return WithdrawalCount::Nothing("withdrawal_not_from_grant_bundle");
+        }
+        if !hs.iter().any(|h| h == head || self.past(h).contains(head)) {
+            return WithdrawalCount::Nothing("withdrawal_not_in_line");
+        }
+        if self.counted_over(signers, core::slice::from_ref(head)) {
+            WithdrawalCount::Counts
+        } else {
+            WithdrawalCount::Nothing("withdrawal_count_short")
+        }
     }
 
     // ---- a seat's pinned binding: the canonical re-bind (0.6) ---------------------------------------------

@@ -430,6 +430,15 @@ pub trait AudienceRow {
     }
     /// The row concludes.
     fn concluded(&self) -> bool;
+    /// Whether the row cites a blob by digest (`evidence_refs`, CC 2.6.1.4), so that [`crate::copy::route`] over a link that
+    /// wants bytes answers [`Route::Serve`](crate::copy::Route::Serve): the bytes are served under the row's own family and
+    /// audience, `custody:{kind}` excepted (a custody row is never a route to bytes). Default: the four families of 0.8.4
+    /// ([`crate::planes::blob_family`]); a host presenting a row of another family that cites a blob (`holon:claim`,
+    /// `holon:stake`, the study families, `takedown_notice`, `mls:commit`, a `scores` row with `evidence_refs`) overrides it.
+    /// The blob gates of [`crate::blob`] do not read it: a row presented as naming the digest serves.
+    fn cites_blob(&self) -> bool {
+        crate::planes::blob_family(self.family())
+    }
     /// On a custody report: the content row its `evidence_refs` names (the blob's address, resolved by the caller).
     fn evidence(&self) -> Option<&Self::Id> {
         None
@@ -1042,6 +1051,19 @@ pub fn receives<K: Ord + Clone>(a: &Audience<K>, node: &K, person: &PersonsOf<'_
     let reach =
         |x: &K| ks.contains(x) || (person.voice)(x).is_some_and(|p| (person.keys)(&p).iter().any(|y| ks.contains(y)));
     reach(node) || owner.is_some_and(reach)
+}
+
+/// Whether audience `a` contains audience `b` (CC 3.1.3.3): everyone who receives `b` receives `a`.
+/// [`Audience::Everyone`] contains any audience; no set of keys contains `Everyone`; an empty set is contained by any
+/// audience. Otherwise every key of `b` is reached by `a`: it is in `a`, or a key of its PERSON is (`person.voice`, then
+/// `person.keys`: the keys seated on that person's roster, as the receive gate reads a party). A pseudonym's key is not its
+/// person's, and an agent's or a node's key reaches only as itself (CC 5.4.6): containment never joins a pseudonym to a self.
+/// `audience.py`'s `contains`.
+pub fn contains<K: Ord + Clone>(a: &Audience<K>, b: &Audience<K>, person: &PersonsOf<'_, K>) -> bool {
+    let Audience::Keys(ak) = a else { return true };
+    let Audience::Keys(bk) = b else { return false };
+    bk.iter()
+        .all(|x| ak.contains(x) || (person.voice)(x).is_some_and(|p| (person.keys)(&p).iter().any(|y| ak.contains(y))))
 }
 
 /// Where an identity occurrence is placed: a SET of cohorts ([`place_occurrence`]).

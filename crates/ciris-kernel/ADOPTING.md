@@ -368,8 +368,9 @@ acceptance through the standing reading (`standing::owner_of`, via `seat::root_r
 acceptance that reading accepts. Each refusal is a registered outcome and concludes nothing: `acceptance_by_grantee` (the
 acceptance is signed by the grantee's own key; named first), `grantee_has_no_owner` (the grant names a person's key, which no
 owner-binding binds: `Identity { user: true, node: false }`; "A pipeline with no owner has no acceptance, and its grant
-confers nothing"), `acceptance_other_binding` (it cites no binding of the grantee's key, or two, or one that is ended or is
-another owner's). A cited binding not held seats nothing yet (`cited_binding_not_held`): name it among the row's `names()` so the row waits on it. The grantee, not the owner, holds
+confers nothing"), `acceptance_other_binding` (it cites no owner-binding, or two, or a row that is no binding, or one that is ended),
+`owner_binding_other_key` (the binding names no key, or another key than the grantee's) and `acceptance_not_by_owner` (the
+acceptance's signer is not the owner the binding names; both were `acceptance_other_binding` before 0.9.0). A cited binding not held seats nothing yet (`cited_binding_not_held`): name it among the row's `names()` so the row waits on it. The grantee, not the owner, holds
 the seat: onward hops under it are ordinary `Conf::Seat` offers signed by the grantee; whether they pass is the charter's
 (`RootView::sub_delegation`), never the row's `sub` mark. The grantee does not accept the seat itself: the owner's acceptance
 is the consent (`seat::root_reading` is public, for the reason of a refusal).
@@ -1019,7 +1020,7 @@ chain of `Seats::stands` above.
 - Each owner's acceptance of the grant: `Kind::Acceptance`, signed by that owner, `on()` the owner binding it is
   made under, from its `refs.also.cites` (N7, CC Part 3 "The owner's acceptance"); present every cited row as
   `cites()` where there may be several, and a binding's node as `node()`, filled from the owner binding's CWT
-  `sub` (the key owned). A cited binding MUST carry `node()`: one without it is refused (`acceptance_other_binding`),
+  `sub` (the key owned). A cited binding MUST carry `node()`: one without it is refused (`owner_binding_other_key`; `acceptance_other_binding` before 0.9.0),
   never passed. `owner_of`
   checks it: exactly one cited row (two is refused), an owner binding its signer owns, of the grantee's key, live at
   the acceptance (no re-binding of it in its past). A cited binding not held waits, naming it. A re-binding of the
@@ -1207,6 +1208,163 @@ acknowledged head's past) moves nothing. A bundle with too few statements does n
 not held is not placed, as before. **Caller duty:** pass acknowledgement rows in `Reader::acks` only as rows that close
 what is behind them; the kernel no longer needs one per bundle, and an acknowledgement admits nothing ahead of it. Answers
 that change from 0.7.x are listed in the changelog.
+
+## Blobs of families that declare no size (0.9.0): what Edge and Persist do
+
+CC 2.6.1.4: a row's `evidence_refs` names the blobs it cites; their bytes are served under the row's own family and audience,
+`custody:{kind}` excepted. A size is declared only by `file:{version}`, the build manifest and the tree manifest; every other
+family that cites a blob (holon, study, takedown, an MLS Commit's tree, a `scores` row with `evidence_refs`) declares none.
+**Nothing you already do changes**: `LinkFacts` and `may_offer` / `may_receive` keep their signatures, and for the four families of
+0.8.4 every answer is the same. **Persist** presents, as a `FileRow`, every row that names the digest in its `evidence_refs`
+(`names_digest`), whatever its family; the gates serve it under its own family and audience and ignore a `custody:{kind}` row you
+present beside it. Override `AudienceRow::cites_blob` to true for such a family if you call `copy::route` with `Want::Bytes`
+directly; the gates do not read it. **Edge** keeps filling `LinkFacts::whole_size` with the declared whole size where a row
+declares one and anything (0 is fine) where none does: it is not read for an undeclared size. An undeclared fetch is attempted on the
+row plane; when the bytes have arrived call `blob::arrived(link.shaping, length, digest_matched, ceiling)`, with `ceiling = None` where a row
+declares the size and otherwise your own LOCAL finite ceiling on the octets you buffer (CC 5.3.2.11: a blob cited only by a bare
+`evidence_refs[]` string has no declared size, and a consumer fetching it enforces the cap of CC 2.6.1.6; never below 1 MiB, which the
+crate reads a lower value as; SHOULD be published; never invent a size field): `Err(FetchFailure::TooLarge)` (more than 16 KiB on a
+shaped-only link, which comes first; served as "This file is too large to access over shaped links"; a retry on an unshaped link is
+allowed), `Err(FetchFailure::OverCeiling)` or `Err(FetchFailure::DigestMismatch)` is a FAILED FETCH, never a refusal of the row: the row stays held. The digest is the
+receiver's to compute; the crate hashes nothing. An approval is declared where the held tree row naming the same digest is among the
+rows presented; where it is not held the fetch goes as undeclared (rows never wait for blobs).
+
+## Custody of a blob (0.9.0): what Persist supplies
+
+CC 3.1.3.3: a node signs a `here` for a row B, and offers B's blob, only where it holds the bytes under some
+row whose audience contains B's audience, or under rows authored by B's signer. **Persist** supplies, per digest, exactly one fact:
+`HeldUnder::Recorded(&entries)`, the rows the bytes were received under (one entry for each (digest, row) at every door where bytes
+land: the fetch that finishes, a row that carries its bytes, a re-receipt), or `HeldUnder::PreRecord`, for a blob held before the
+record began (the mark; every held row naming the digest is then read). A blob held before the record and received again since is
+presented by its entries, as `Recorded`. Call `blob::may_offer_under(.., held_under)`; `blob::may_offer` is the same call with
+`PreRecord`. A new wait, `Pending::CustodyNotForAudience` (`custody_not_for_audience`), is re-asked when the bytes are received under
+a row that has the audience; `Pending` is `#[non_exhaustive]`, so a match on it needs a wildcard. Sign no `here` for a row where
+`blob::custody_for(row, held_under, files, digest, rd)` is not `Allowed`; a `here` already signed for such a row is still read by
+`held_here` as a fact about where the bytes are, and never makes the offer. Where a row is withdrawn, pass
+`blob::kept_by_other_row(id, files, digest, held_under, rd)` as the `kept_elsewhere` fact of `erasure::may_erase`. What B's signer
+itself holds is the producer's duty: no door check. The audience of an entry row is read with the same `Readings` as the gates, and
+`audience::contains(a, b, person)` is public for a caller that asks the question alone.
+
+## The study record read (`study`, 0.9.0): what Persist supplies
+
+CC 3.1.12. Present each held row of `study:statement`, `study:comparison`, `study:link` and `study:use` as a `study::StudyRow`
+(`dimension`, `record`, `act`: plain, supersedes, recants or withdraws; the facts of the door: `wire_ok`, `score`, `record_len`,
+`evidence_count`; and `findings` where your own check of a blob you hold found something). Call `study::door(&row)` before holding a
+row: `Some(Door)` is the refusal of the ROW, from those facts alone. It never reads a blob or a finding. Your decoder keeps that every
+digest is a `hash-digest` of bytes and never hex, that the first digest of `evidence_refs` is the record's own, that one signature
+carries the row and that it names no head. Then `study::read(&concluded)` answers, for each (signer, dimension, record), `Answer::One`
+(the signer's record), `Answer::Ended` (the one head is a recants or a withdraws) or `Answer::NoAnswer` (two heads or more, until a row
+names both), with the findings of the head rows beside it. A row waits for the rows it cites (the `Concluded` set already holds that)
+and never for a blob: serve and fetch a study row's blob through `blob::may_offer` and `blob::may_receive`, which read it as a blob of a
+family that declares no size. A finding is your own report; the answer does not change with it. Two signers that disagree are two
+records and the reader's trust set decides between them (CC 3.2); that choice is not made here.
+
+## Does a key grant conclude (`key_grant`, 0.9.0): what Persist supplies
+
+CC 3.3.2. Replace the composition of `members_at_row`, `person_at`, `author_person_at` and the key lane's end rule with one call:
+`key_grant::concludes(&concluded, &law, &spec, &grant_id, &placed, complete, None, reader)`. Present each key grant as a
+`key_grant::KeyGrantRow` (a `SeatRow` and a `KeyEndRow`; `grant()` gives its facts, `None` for a row that is no key grant, and
+`seals()` the `at_rest_sha256` a row sealed). `placed` is YOUR `audience::place` answer for a sealing row (`Sealed::Placed(family)`,
+`Waits(row)` or `Refused`); `complete` says you presented every grant a forward can cite. The answer is never a refusal: a grant whose
+signer is not its sealer is admitted and fills no slot (`ConcludesNothing`, with the token of the leg). A forward stands where some
+cited chain stands; there is no depth bound, and an incomplete presentation waits. For an act standing on a grant at row `A`, ask
+`key_grant::in_force_at(&concluded, &grant_id, &A, &removals)` with `removals` the rows that evict the grant's signing key (from
+`seat::room_removals`, filtered to that key): a grant concurrent with such an eviction that is in `A`'s past is out of force at `A`; the
+epoch seal already reads this through `epoch::mint_covers`. A reader's own line and final counts go in `reader` (`counts_for`).
+
+## An owner binding that names a group (`standing`, `seat`, 0.9.0): what Persist supplies
+
+CC 3.4 "A key held for an organisation": a binding whose `on_behalf_of` names a group. **Nothing changes for a binding that names none.**
+For one that does, present it with `StandingRow::on_behalf()` (and `SeatRow::on_behalf_of()` to the seat lane): the named group and the
+kernel's OWN kind answer for it, never your own judgment: `seat::kind_of(&law, &get, &Obj::Row(group))` over the rows you hold gives
+`Some(CommunityKind::Affiliation)` (`OnBehalf::Affiliation`), `Some(any other kind)` (`OnBehalf::NotAffiliation`) or `None`, the founding
+record not held (`OnBehalf::NotHeld(group)`). An affiliation binding binds the steward, who answers for who owns the key; the
+affiliation answers alongside once its count is met and that count is never a reason to wait. A binding naming a group that is no
+affiliation is admitted and concludes nothing: an acceptance that cites it is `acceptance_other_binding` (read
+`standing::detail(act, &index)` for `owner_binding_not_an_affiliation` as the reason detail), and it is never a live owner or a rival and
+re-binds nothing. A group not held waits on its founding record. A binding that the key itself has not cosigned is presented with
+`StandingRow::cosigned_by_key()` false: it is held and no binding in force, the acceptance that cites it is `acceptance_other_binding`, and nothing waits on it.
+The seat lane reads `SeatRow::on_behalf_of()` itself for `Seats::owner` and its kin, from the founding records among the rows it holds; the standing lane
+takes `seat::kind_of`'s answer through `OnBehalf`, and the host never passes its own judgment.
+
+## Blobs: asked again at arrival, kept by a row, and the `none` at the cut (`blob`, 0.9.0): what Edge and Persist do
+
+- **Arrival is asked again.** Permission at request time gives no right to keep the bytes. When the bytes have arrived, call
+  `blob::arrived_for(files, custody, from_holding, digest, link, rd, length, digest_matched, ceiling)` (it asks `may_receive` again over
+  the rows and readings you hold now, then `arrived`): where the row is by then withdrawn, taken down, lapsed, or no longer for this node, or the
+  sender's receipt has ended, the answer is `Err(FetchFailure::NoLongerAdmitted)`, a failed fetch: the bytes are not kept and are fetched
+  again once the row reads. It takes no verdict from you, so none can be presented wrong. `blob::arrived` is unchanged.
+- **A row that has not concluded keeps nothing.** One rule for every family: a row whose own reading waits, or that is not placed, has no
+  custody; `blob::kept_by_other_row` is false for it, the blob descends under the other row's withdrawal and is fetched again once the row reads.
+- **A `none` is owed at the cut** (CC 3.1.3.3 rule 4: a device ends its own report by re-acknowledging `none`). When a node cuts a blob's
+  bytes under a withdrawal it signs `none` for the same holder, digest, scope and room. No kernel reading changes: a reader that holds the
+  withdrawal answers `withdrawn` before it reads custody; one that lacks it reads the stale `here` until the `none` arrives, and then the
+  holder has no receipt (`sender_no_receipt`).
+- **A node with no binding in force has no standing of its own** (CC 3.2, CC 5.2). A binding the node has not cosigned (the owner's voice
+  alone, or the node's alone) is held and in force for nobody: the owner reads answer none, the node is on no roster and is no person, a
+  row that reaches it only through its owner is not for it (`copy::route` answers `not_audience`, `may_receive` likewise), and nothing is
+  parked. Only an explicit signed act gives such a node standing: a `member` seat in a room that the node itself accepted (or an agent seat there,
+  or a node seat in an infrastructure community), and an `addressed` row that names it. "No owner" implies none of these.
+
+## A moderator's content withhold (`moderation::item_state`, `seat::content_withhold`, 0.9.0): what Server and Persist do
+
+CC 4.5.13, "A moderator's withhold". Present each `content_class:{class}` row as a `seat::SeatRow` with `content_flag()` true (its object the room,
+its `head` the roster head it names) and a `moderation::ModerationRow` (`flag_class`, `flag_item`; a `withdraws` of a flag gives `flag_withdraws`),
+then call `moderation::item_state(&concluded, &law, &spec, &same_author, &item, own, vote, "reported")`. Answer: `Item::Held` (a withhold stands),
+`Item::Gated` (after a lift of a withhold, or where the members' vote went against), `Item::Shown`, with every withhold that stands (`flags`: row
+id, signer, class, ascending by id; "the flag" of a single display is the first) and the classes a reader's consent must answer (`needs`).
+- A WITHHOLD is a flag against the item whose signer holds `moderate` at the head the flag names. A flag that names no head, or whose signer
+  holds no `moderate` there (even if they gain it later), is the member's proposal that opens the window, or nothing. Persist passed
+  `withhold: false` to `report_state` until now; pass `item != Item::Shown` where you want one word, or read `item_state` directly.
+- It is a lone act of a `moderate` holder and reads through the end rule (E1 to E8) as slash, takedown and quarantine do, with no carve-out: after any end
+  of its signer's `moderate` seat a withhold with no clean receipt by ANOTHER holder is out of force from the end's head.
+- It ends by its signer's withdrawal, or by the members' lift (`moderation_overturn`: a strict majority of the members at the head the act names, the
+  flagging moderator apart, floor of two, within 48 hours; the window enters as before, by your `first_held` facts: the kernel reads no clock). Another
+  moderator's act does not end it (a second flag is a second withhold); a reconsideration row alone ends nothing.
+- Each class is its own withhold: the item is held while any withhold stands; after a lift it stays consent-gated, never plain. A withhold signed
+  after a lift is a further act and holds again. A reader's own standing `view_consent:{class}` naming the item serves that reader alone
+  (`item_held_for`): the item is shown to them only where their consents answer the class of EVERY entry of `needs`.
+`report_state` is unchanged. `seat::act_in_force` is unchanged; `seat::lone_act_in_force(.., duty)` reads any lone act under a duty.
+
+## Manifest standing (`manifest`, 0.9.0): what a host implements, and the one call
+
+Does a build manifest, a file-tree manifest or an approval stand: CC 3.1.2.1, CC 4.2.1, CC 4.5.5, CC 2.4.1.1. The rules are
+`models/causal_kernel/MANIFEST_STANDING.md`; the answer is `manifest::stands_held(m, &held) -> Answer`: `Stands`, `Refused {
+row, token, other }` or `Waits(list)`, with `blob_checked`, `signer_granted`, `grant`, `acceptance` and `supersedes`. A host
+presents rows and facts that need bytes or a store; it works out no fact of the answer by its own rules.
+
+**What the host implements.** One row type `R: manifest::HeldRow`, which is `ManifestRow + StandingRow + WithdrawRow` with the
+same `Id` and `Key` (a withdrawal is judged by `withdraws::admits`, which takes the withdrawal and its target as one row type,
+and the target is a manifest row, an acceptance or a decline), plus five facts (`is_manifest`, `withdraws`, `is_decline`,
+`sub`, `answers`; `voices` for a withdrawal of a grant that several holders signed). The three traits ask some facts under
+the same name (`id`, `signer`, `head`, `kind`); the adapter reads each by its trait's path. Present a manifest row to
+`standing` as `Kind::Act` (`head` its `refs.head`, `on` the acceptance it stands on), an acceptance as `Kind::Acceptance`
+(`cites` the owner-binding it is made under), a binding or re-binding as `Kind::Binding` (`node`, `owner`, `on` the binding it
+re-binds), a receipt as `Kind::Receipt` (`on` the row), a withdrawal of the grant as `Kind::GrantEnd` (`head` the head it acts
+from), and the grant's bundles as `Kind::Bundle` rows naming the ones they extend.
+
+**What the host supplies, in `Held::new`.** `rows` (every held row of the chain: the manifest rows and the rows they cite,
+the acceptances, declines, bindings, receipts and withdrawals of the signer's grants), the `Root` and the reader's `Reader`
+(`Root::grant_in_force`, `descends`, `withdrawal_counts` read them), `identity` (a key's identity type: a person's key has no
+owner), `past` (the causal past by what rows name; `Err(id)` the row to hold to tell), `parties` (the readings
+`withdraws::admits` takes), `conferrer` (a key on the conferring side of the grant: whose receipt keeps a row under it),
+`misplaced` (an acceptance not placed at `federation`: audience's reading), `blobs` (the facts of each manifest row's blob:
+`Blob::NotHeld`, `Blob::Unread`, or `Blob::Held { len, digest, codec, project, version, target }`, raw, never a verdict; the
+crate compares them with the row's `manifest_size()`, `manifest_hash()` or `evidence_refs()` and its project, version and
+target, in the text's order, and passes the codec's token through), and `complete` (which of the six parts the host presents
+whole: a part it bounds makes the answer wait on it and never turns into Stands or Refused).
+
+**What the crate reads, and from where.** The grant's count: `Root::grant_in_force` (`manifest::count_of`). Descent of the row's
+head from a bundle the grant names: `Root::descends`. A counted withdrawal of the grant: `Root::withdrawal_counts`
+(`manifest::grant_end`). The owner of the grantee's key and the faults of an acceptance: `standing::owner_of` and
+`standing::answers` (`owner_of_from`, `owner_of_identity`). Lines 8 and 16, whether a counted end of the grant or a re-binding
+of the binding ends the row, with clean receipts as CC 2.4.1.1 reads them: `standing::answers` (`ends`; E1 to E8). Whether a
+withdrawal of a row stands: `withdraws::admits` (`withdrawal_of`). The replies and the owner's decline: `replies`. The rows a
+standing answer waits on are `WaitPart::Past`.
+
+Not covered: two counted ends of one grant in one chain (`conferral::Refused::SeveralEnds`: nothing is said of the ends),
+lapse (P3:112), and `attestation:*` rows. `View` is the lower level (the same answer over facts a host has already worked
+out, `manifest::stands`), which the cases of `tests/manifest.rs` use; a host should use `Held`.
 
 ## The suites in force (`suites`, `Root::suites_in_force`, 0.8.0)
 
@@ -1438,6 +1596,8 @@ FAIL-CLOSED as in the CHANGELOG's 0.6.0 section. A fresh mesh: nothing translate
 
 ### The owner of a node, and what an owner conferred
 
+**Caller duty when an owner binding's voice arrives.** A host that remembers it declined to pull a row for a node (a have-set, an offer loop) asks again for that node when a voice of the node's owner binding is stored; a host that stores no such answer and recomputes each read meets this by construction. This covers the stored answers that read the node's owner (an acceptance's other-binding answer, a manifest answer standing on it) and the node's routes. A row discarded as not for the node's audience comes again when a peer offers it again. The kernel holds no such answer itself, and a binding the node has not cosigned is held, in force for nobody, and starts no wait.
+
 - **`seat::live_binding(c, law, spec, node) -> Option<(K, BTreeSet<I>)>`** (and `live_binding_at(.., t)`, where the
   row type is `Dated`). Replaces the store's min-row-id pick. Several live rows of one owner (room scope, federation)
   are one owner: name EVERY returned row in a trace's `refs.head`. Distinct owners give `None`; there is no `Several`
@@ -1491,6 +1651,8 @@ FAIL-CLOSED as in the CHANGELOG's 0.6.0 section. A fresh mesh: nothing translate
   `may_send` names the first of the node's own grants, else the least id of the stewards' grants.
 
 ### What a node does with a row for a party (Edge and persist: `copy`)
+
+**Caller duty when an owner binding's voice arrives.** A host that remembers it declined to pull a row for a node (a have-set, an offer loop) asks again for that node when a voice of the node's owner binding is stored; a host that stores no such answer and recomputes each read meets this by construction. This covers the stored answers that read the node's owner (an acceptance's other-binding answer, a manifest answer standing on it) and the node's routes. A row discarded as not for the node's audience comes again when a peer offers it again. The kernel holds no such answer itself, and a binding the node has not cosigned is held, in force for nobody, and starts no wait.
 
 - Call `copy::route(row, party, link, readings) -> (Route, Reads)` with `Party::Me` or `Party::Peer(k)`. Handle
   `Hold(Keep::Bound | Keep::Evictable)`, `Offer`, `Serve`, `Park(Wait)`, `Discard(Reason)`. `Discard(Withdrawn)` and

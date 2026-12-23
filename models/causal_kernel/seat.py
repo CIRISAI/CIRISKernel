@@ -408,7 +408,7 @@ def act_of(r, by, is_key=False):
         return None
     if kind == "community":
         c = lifted(r, by)
-        if offer and sc == "act" and c is not None and family(c) in LONE_ACTS and c.get("obj") == obj:
+        if offer and sc == "act" and c is not None and family(c) in LIFTABLE and c.get("obj") == obj:
             return ("lift", "act", kind)                     # the lift of a duty holder's lone act
         if offer and c is not None and c["kind"] == "unseat" and c.get("obj") == obj and c.get("scope") == sc \
                 and tuple(c.get("to", ())) == tuple(r.get("to", ())) and "lift_unread" not in MUT:
@@ -1111,7 +1111,8 @@ def root_seat_reason(r, rows, anc):
     its voices a strict majority of the holders in force there, and the scope in force carrying its duty), names a key
     an owner-binding can bind (not a person's: `grantee_has_no_owner`), and the acceptance reads as the owner's through
     the standing reading (check_conferral_two.owner_of_acceptance, the one reading the crate's standing::owner_of
-    states): `acceptance_by_grantee` (signed by the grantee's own key, named first), `acceptance_other_binding`. With no
+    states): `acceptance_by_grantee` (signed by the grantee's own key, named first), `acceptance_other_binding`,
+    `owner_binding_other_key`, `acceptance_not_by_owner`. With no
     root read it seats nothing. `rows`: the concluded rows read; `anc(id)`: the ids in a row's past.
     MUTATIONS root_seat_unchecked (no grant read), root_seat_any_duty (the duty not read), grantee_signs_root (the
     grantee's own signature seats it, no acceptance read), no_owner_read (a person's key is bound as a node's)."""
@@ -1132,14 +1133,25 @@ def root_seat_reason(r, rows, anc):
     node = g["to"]
     bound = [q for q in rows if q["kind"] == "offer" and q.get("scope") == "owner" and q.get("obj") == node]
     ids = {q["id"] for q in bound}
+    allrows = {x["id"]: x for x in rows}
+
+    def behalf(q):
+        """The group a binding names in `on_behalf_of` (CC 3.4, "A key held for an organisation"), read as the kernel reads a founding
+        record (kind_of): an affiliation, any other kind (the binding concludes nothing), or not held (the reading waits on it)."""
+        g = q.get("on_behalf_of")
+        if g is None: return {}
+        k = kind_of(allrows, g)
+        return {"behalf": "affiliation" if k == "affiliation" else ("missing:%s" % g if k is None else "other")}
     held = [{"id": q["id"], "kind": "binding", "signer": q["signer"], "node": node,
              "owner": q["to"][0] if len(q["to"]) == 1 else None,
-             "on": next((n for n in q["names"] if n in ids and n != q["id"]), None)} for q in bound]
+             "on": next((n for n in q["names"] if n in ids and n != q["id"]), None), **behalf(q)} for q in bound]
     acc = {"id": r["id"], "kind": "acceptance", "signer": r["signer"], "cites": list(r.get("cites") or ())}
     held.append(acc)
     by = {q["id"]: q for q in held}
     why = CT.owner_of_acceptance(acc, by, held, anc, {node: CT.CE.GRANTEE})
-    return (False, why[0]) if isinstance(why, tuple) else (True, None)
+    if isinstance(why, tuple):
+        return (False, "cited_binding_not_held" if why[0] == "undecided" else why[0])     # a row (or its group) to fetch: a wait
+    return (True, None)
 
 
 def root_seat_rule(r, rows, anc):
@@ -2278,7 +2290,7 @@ def lift_voices(r, P, past, by):
     """The voices of a re-seating row, or None where it is none: the signers of the objections it names to the lone
     removal it cites, less that removal's author."""
     rem = lifted(r, by)
-    if r["kind"] == "offer" and rem is not None and family(rem) in LONE_ACTS and r.get("scope") == "act" \
+    if r["kind"] == "offer" and rem is not None and family(rem) in LIFTABLE and r.get("scope") == "act" \
             and rem.get("obj") == r.get("obj") and "lone_act_lift_unread" not in MUT:
         # the lift of a duty holder's lone act (quarantine, slash, takedown): the objections it names to that act
         v = frozenset(a["signer"] for a in P if a["kind"] == "answer" and a.get("of") == rem["id"]
@@ -3807,9 +3819,20 @@ class Seats:
             G = list(self.gate.Cs) if getattr(self, "gate", None) is not None and "gate_in_past_only" not in MUT else None
             ok = {k: owner_qualifies(P, k, gate=G) for k in {r["k"] for r in recs}}
             recs = [r for r in recs if ok[r["k"]]]
+        # a binding names a group in `on_behalf_of` (CC 3.4, "A key held for an organisation"): the group held and an affiliation, the
+        # binding is a steward's; held and of another kind, it concludes nothing (no owner, no rival, no re-binding of any row); not held,
+        # it counts for nothing until the group is (the read is asked again when the group's founding record arrives). MUTATION
+        # behalf_unread: the group is not read
+        held = {q["id"]: q for q in self.S.Cs}
+
+        def group_ok(offer_id):
+            g = held[offer_id].get("on_behalf_of") if offer_id in held else None
+            return g is None or "behalf_unread" in MUT or kind_of(held, g) == "affiliation"
+        recs = [r for r in recs if group_ok(r["offer"])]
         if "rebinding_unread" not in MUT:
             S = self.S
-            rebinds = [q["id"] for q in S.Cs if q["kind"] == "offer" and q.get("scope") == "owner" and q.get("obj") == node]
+            rebinds = [q["id"] for q in S.Cs if q["kind"] == "offer" and q.get("scope") == "owner" and q.get("obj") == node
+                       and group_ok(q["id"])]
             recs = [r for r in recs if not any(q != r["offer"] and r["offer"] in S.anc[q] for q in rebinds)]
         if "owner_revocation_unread" not in MUT:
             recs = [r for r in recs if not owner_revoked(self.S, node, r, G0)]
@@ -4075,6 +4098,9 @@ def removal_in_force(S, x, unseats, now, not_ends=frozenset(), lone_ids=frozense
 # a marker's state, a verdict's outcome, a notice's legal basis (an opaque word of a closed set the kernel does not
 # read), a reconsideration's grounds. A reconsideration's outcome is a row member (`outcome`).
 LONE_ACTS = {"quarantine": "slash", "slashing": "slash", "takedown_notice": "takedown"}
+# the rows the members may lift: the lone acts, and a content flag (`content_class:{class}`, CC 4.5.13), which is a withhold, a lone act of
+# `moderate`, where its signer holds that duty at the head it names (content_withhold); the same row of a member is the proposal
+LIFTABLE = dict(LONE_ACTS, content_class="moderate")
 QUARANTINE_STATES = ("withhold", "release")
 SLASH_OUTCOMES = ("proven_rogue", "not_proven")       # a verdict fires only on a proven ground
 RECONSIDERATION_GROUNDS = ("new_evidence", "procedural_error", "quorum_compromise")
@@ -4110,7 +4136,7 @@ def cited(r, by, pick=lambda q: True):
 
 def lifted(r, by):
     """The act a lift cites: a duty holder's lone act, or a lone removal (an unseat)."""
-    return cited(r, by, lambda q: family(q) in LONE_ACTS or q["kind"] == "unseat")
+    return cited(r, by, lambda q: family(q) in LIFTABLE or q["kind"] == "unseat")
 
 
 def family(r):
@@ -4285,7 +4311,7 @@ def reviewer_is_author(S, q, td):
     return bool(who & person_set(rows_for_act(S, c["id"]), c["signer"], anc, c["id"]))
 
 
-def act_in_force(S, act, own=None):
+def act_in_force(S, act, own=None, duty=None):
     """Whether act `act` (a quarantine marker, a slashing verdict or a takedown notice; or any counted row) is in force
     for the reader holding S (`own`: its key, for its line). A lone act of a community: concluded, and in force by the
     end rule (removal_in_force read for its duty: its signer's standing live, or a receipt by another duty holder
@@ -4296,10 +4322,13 @@ def act_in_force(S, act, own=None):
     In an affiliation the act is the body's, counted over its officers; with one officer it is decided only by a
     countersign naming it (rule 4: a concurrent withdrawal by the acting seat leaves nothing decided).
     A caller that acts on a row must ask this function, not `stands` alone: an act by a device whose removal does not
-    reach it stays concluded (stands) and has no authority (here, in members, seats and receipts)."""
+    reach it stays concluded (stands) and has no authority (here, in members, seats and receipts).
+    `duty`: the duty the act is read under where the row's family is no lone act's (a moderator's content withhold, a `content_class:{class}`
+    row, is a lone act of a `moderate` holder: CC 4.5.13); the end rule and the members' lift read it as they read any lone act."""
     r = S.by.get(act)
     if r is None or not S.C.get(act): return False
-    if family(r) not in LONE_ACTS: return bool(S.C.get(act))
+    if duty is None and family(r) not in LONE_ACTS: return bool(S.C.get(act))
+    duty = duty or LONE_ACTS[family(r)]
     Q = Seats(S, own=own)
     if act in Q.stale: return False
     obj = r.get("obj")
@@ -4318,10 +4347,10 @@ def act_in_force(S, act, own=None):
         # release_end_read: the E rules read the release too (review-58's n1: the withhold comes back)
         standing = r["kind"] != "quarantine:release" or "release_end_read" in MUT
         if standing and "lone_act_end_unread" not in MUT and not removal_in_force(
-                S, r, unseats, Seats(S, own=own, roster=False), scope=LONE_ACTS[family(r)]):
+                S, r, unseats, Seats(S, own=own, roster=False), scope=duty):
             return False
         counts = lambda e: Q.cut.counts(e) and e["id"] not in Q.stale
-        if not standing and end_never_revived(S, r, LONE_ACTS[family(r)], counts):
+        if not standing and end_never_revived(S, r, duty, counts):
             return False
         lifted = held("offer", lambda q: q.get("scope") == "act" and the_cite(q) == act and q.get("conf") == "group")
         if lifted and "lone_act_lift_unread" not in MUT: return False
@@ -4335,6 +4364,31 @@ def act_in_force(S, act, own=None):
             return False
     if family(r) == "slashing" and family_param(r) != "proven_rogue" and "unproven_fires" not in MUT: return False
     return True
+
+
+def content_withhold(S, flag, own=None):
+    """What a `content_class:{class}` flag row is to its item (CC 4.5.13, "A moderator's withhold"): "no" (not a withhold: no head, or its
+    signer holds no `moderate` at the head it names, a person from any live device: the member's flag is the proposal; not concluded),
+    "lifted" (the members lifted it), "stands" (a lone act of `moderate` in force by the end rule, E1 to E8: no carve-out) or "out"
+    (out of force: after an end of its signer's `moderate` seat no clean receipt by another holder keeps it). MUTATIONS withhold_head_unread
+    (a flag naming no head is a withhold), withhold_duty_unread (any member's flag is a withhold), withhold_end_unread (the end rule is
+    not read), withhold_lift_unread (a lift ends nothing)."""
+    r = S.by.get(flag)
+    if r is None or not S.C.get(flag) or family(r) != "content_class": return "no"
+    heads = r.get("head", ())
+    if not heads and "withhold_head_unread" not in MUT: return "no"
+    obj = r.get("obj")
+    P = [q for q in S.Cs if q["id"] in S.anc[flag]]
+    past = lambda a, b: a in S.anc.get(b, ())
+    if "withhold_duty_unread" not in MUT and not (not heads and "withhold_head_unread" in MUT):
+        holds = members_at(P, past, obj, heads, "moderate")
+        if not acts_for(r["signer"], holds, P, obj, past, r["id"]): return "no"
+    Q = Seats(S, own=own)
+    lifted = [q for q in S.Cs if q["kind"] == "offer" and q.get("scope") == "act" and the_cite(q) == flag
+              and q.get("conf") == "group" and Q.cut.counts(q) and q["id"] not in Q.stale]
+    if lifted and "withhold_lift_unread" not in MUT: return "lifted"
+    if "withhold_end_unread" in MUT or "withhold_duty_unread" in MUT or (not heads and "withhold_head_unread" in MUT): return "stands"
+    return "stands" if act_in_force(S, flag, own, duty="moderate") else "out"
 
 
 def contested_out(S, unseats, acts=()):

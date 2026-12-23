@@ -6,7 +6,7 @@
 
 mod common;
 use ciris_kernel::conferral::{Refused, Role, Standing, Who, DEPUTY_DEPTH};
-use ciris_kernel::standing::{answers, Answer, Kind, StandingRow};
+use ciris_kernel::standing::{answers, detail, Answer, Kind, OnBehalf, StandingRow};
 use common::*;
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -25,11 +25,27 @@ struct SRow {
     cites: Option<Vec<String>>,
     // a binding's node, where the row states it
     node: Option<String>,
+    // a binding naming a group: `affiliation`, `other` (a group that is no affiliation) or `missing:{group}`
+    behalf: Option<String>,
+    behalf_group: String,
+    // a binding the key has not cosigned
+    half: bool,
 }
 
 impl StandingRow for SRow {
     type Id = String;
     type Key = String;
+    fn cosigned_by_key(&self) -> bool {
+        !self.half
+    }
+    fn on_behalf(&self) -> OnBehalf<'_, String> {
+        match self.behalf.as_deref() {
+            None => OnBehalf::None,
+            Some("affiliation") => OnBehalf::Affiliation,
+            Some("other") => OnBehalf::NotAffiliation,
+            Some(_) => OnBehalf::NotHeld(&self.behalf_group),
+        }
+    }
     fn id(&self) -> &String {
         &self.id
     }
@@ -73,6 +89,7 @@ fn row(j: &J) -> SRow {
             "act" => Kind::Act,
             "end" => Kind::GrantEnd,
             "receipt" => Kind::Receipt,
+            "other" => Kind::Other,
             k => panic!("kind {k}"),
         },
         signer: j.at("signer").s().to_string(),
@@ -84,6 +101,9 @@ fn row(j: &J) -> SRow {
         sub_delegation: j.get("sub_delegation").is_some_and(|x| x.b()),
         cites: j.get("cites").map(|x| x.strs()),
         node: opt("node"),
+        half: j.get("half").is_some_and(|x| x.b()),
+        behalf: opt("behalf").map(|b| b.split(':').next().unwrap().to_string()),
+        behalf_group: opt("behalf").and_then(|b| b.split_once(':').map(|(_, g)| g.to_string())).unwrap_or_default(),
     }
 }
 
@@ -175,6 +195,28 @@ fn case_table() {
                 bad += 1;
                 eprintln!("{}: got {got:?}, want {want:?}", c.at("name").s());
             }
+            // the detail beside a refusal that rests on a binding naming a group that is no affiliation
+            let index: BTreeMap<&String, &SRow> = list.iter().map(|r| (&r.id, *r)).collect();
+            for r in list.iter().filter(|r| r.kind == Kind::Act) {
+                n += 1;
+                let got = detail(*r, &index).map(String::from);
+                let w = c.at("why").get(&r.id).and_then(|w| w.get("detail")).and_then(|d| d.opt_s());
+                if got != w {
+                    bad += 1;
+                    eprintln!("{}: {}: detail {got:?}, want {w:?}", c.at("name").s(), r.id);
+                }
+            }
+            // the owner of the grantee's key, as the manifest answer reads it (manifest::owner_of_from)
+            for (x, a) in run(&list, &acks, None).expect("one end").iter() {
+                if let Some(w) = c.at("why").at(x).get("owner_of") {
+                    n += 1;
+                    let got = ciris_kernel::manifest::owner_of_from(a).ok().map(|o| o.as_str().to_string());
+                    if got != w.opt_s() {
+                        bad += 1;
+                        eprintln!("{}: {x}: owner_of {got:?}, want {:?}", c.at("name").s(), w.opt_s());
+                    }
+                }
+            }
         }
     }
     report("one row under a root grant and an owner binding (check_conferral_two.py case table, acc)", n, bad);
@@ -216,7 +258,7 @@ fn a_row_not_held() {
 }
 
 #[test]
-fn two_rebindings_of_one_binding_are_refused() {
+fn any_one_of_two_rebindings_ends_the_binding() {
     let fx = fixture("conferral_two.json");
     let c = fx.at("cases").arr().iter().find(|c| c.at("name").s() == "under_the_new_owner").expect("case");
     let mut rows: Vec<SRow> = c.at("rows").arr().iter().map(row).collect();
@@ -225,7 +267,11 @@ fn two_rebindings_of_one_binding_are_refused() {
     (x.id, x.on) = ("x9".into(), Some("A0".into()));
     let mut b = rows.iter().find(|r| r.id == "B1").expect("B1").clone();
     b.id = "B1b".into();
-    rows.extend([x, b]);
-    let list: Vec<&SRow> = rows.iter().collect();
-    assert!(matches!(run(&list, &[], None), Err(Refused::SeveralEnds(..))));
+    rows.push(x);
+    let one = run(&rows.iter().collect::<Vec<_>>(), &[], None).expect("one re-binding");
+    rows.push(b);
+    let two = run(&rows.iter().collect::<Vec<_>>(), &[], None).expect("two re-bindings");
+    // a second re-binding to the same owner changes no answer, and the act under the first binding stays out of force
+    assert_eq!(format!("{one:?}"), format!("{two:?}"));
+    assert!(matches!(two.get("x9"), Some(Answer::Stands(s)) if !s.in_force));
 }
