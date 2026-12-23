@@ -95,7 +95,12 @@ RVB = KE.revoke("rvb", "p1b", None, ("a1c",))
 WORLDS.update({"rb_before": ([P1B, P1C, RVB], ("rvb",), "p1b"), "rb_beside": ([P1B, P1C, RVB], ("rvb",), "p1b"),
                "rb_after": ([P1B, P1C], ("a1c",), "p1b"), "rb_moment": ([P1B, P1C, RVM], ("a1c",), "p1b"),
                "rb_late": ([P1B, P1C, RVM], ("a1c",), "p1b"), "rb_mom_past": ([P1B, P1C], ("a1c",), "p1b"),
-               "rb_mom_beside": ([P1B, P1C, RVM], ("a1c",), "p1b")})
+               "rb_mom_beside": ([P1B, P1C, RVM], ("a1c",), "p1b"),
+               # the cut (CC 2.4.1.1): in the revocation's past and before its moment; in its past and after it; beside it and held first,
+               # before the moment and after it; held first under a revocation that states no moment
+               "rb_cut": ([P1B, P1C], ("a1c",), "p1b"), "rb_cut_late": ([P1B, P1C], ("a1c",), "p1b"),
+               "rb_first": ([P1B, P1C, RVM], ("a1c",), "p1b"), "rb_first_late": ([P1B, P1C, RVM], ("a1c",), "p1b"),
+               "rb_first_all": ([P1B, P1C, RVB], ("a1c",), "p1b")})
 
 
 # row 9: B removed, then added back by the others; the act names the new place (r9) or only the old one (r9old)
@@ -109,13 +114,15 @@ WORLDS.update({"r9yes": ([P1B, P1C, EV, RA1BY, YRA], ("ra1b",), "p1b"), "r9yesc"
 
 def stamp(kind, rows):
     """For the revocation that states a moment, the act states one before it, and the revocation does not have the act in its past."""
-    at = {"rb_moment": 50, "rb_late": 150}.get(kind)
-    return [dict(x, at=at) if at is not None and x["id"] in ("ac", "w", "td") else x for x in rows]
+    at = {"rb_moment": 50, "rb_late": 150, "rb_cut": 50, "rb_cut_late": 150, "rb_first": 50, "rb_first_late": 150, "rb_first_all": 50}.get(kind)
+    more = dict(at=at) if at is not None else {}
+    if kind.startswith("rb_first"): more["held_first"] = ("rvb" if kind == "rb_first_all" else "rvm",)
+    return [dict(x, **more) if more and x["id"] in ("ac", "w", "td") else x for x in rows]
 
 
 def after_rows(kind, actid):
     """The revocation that has the act in its own past (so it reaches it), for the world where it comes after."""
-    if kind == "rb_mom_past": return [KE.revoke("rvm", "p1b", 100, ("a1c", actid))]
+    if kind in ("rb_mom_past", "rb_cut", "rb_cut_late"): return [KE.revoke("rvm", "p1b", 100, ("a1c", actid))]
     return [KE.revoke("rvb", "p1b", None, ("a1c", actid))] if kind == "rb_after" else []
 ROSTERS = [SP[1], SP[2], SP[3], SP[4]]
 TDK = "takedown_notice:legal_order"
@@ -396,10 +403,11 @@ case("a post is not withdrawn by another person's device", withdraw_post_other, 
 GZ = ST.found("gcz", "p2", ("p2", "p3", "p4"), {}, cosigners=("p3", "p4"), names=())
 EDGE_WANT = dict(r2=T, r3=T, r4=F, r5=F, r6=T, r7=T)
 # the key's own revocation (D12, row 17a): no moment, every act of the key is void whichever way the two stand, but a seat it accepted
-# before stays (R3a); a moment, an act stated before it stands, at or after it is void, one that states none stands only in its past
-REV_VOID = dict(rb_before=F, rb_beside=F, rb_after=F, rb_late=F, rb_mom_beside=F, rb_moment=T, rb_mom_past=T)  # (accept: see EDGE_WANT_ACCEPT)
-# an accepted seat the revocation has in its past stands (R3a), whatever moment it states; any other is read by the moment
-EDGE_WANT_ACCEPT = dict(EDGE_WANT, **dict(REV_VOID, rb_after=T, rb_moment=T, rb_mom_past=T))
+# before stays (R3a); a moment, the cut: an act in its past and stated before it stands, one beside it falls whatever instant it states, unless held first
+REV_VOID = dict(rb_before=F, rb_beside=F, rb_after=F, rb_late=F, rb_mom_beside=F, rb_moment=F, rb_mom_past=T,
+                rb_cut=T, rb_cut_late=F, rb_first=T, rb_first_late=T, rb_first_all=F)  # (accept: see EDGE_WANT_ACCEPT)
+# an accepted seat the revocation has in its past stands (R3a), whatever moment it states; any other is read by the cut
+EDGE_WANT_ACCEPT = dict(EDGE_WANT, **dict(REV_VOID, rb_after=T, rb_mom_past=T, rb_cut_late=T))
 EDGE_WANT_ACT = dict(EDGE_WANT, **REV_VOID)
 
 
@@ -763,7 +771,7 @@ for _name, _rows, _kept, _want in (
 
 
 PLANTS = ("target_by_key", "own_key_refused", "removed_key_takes_back", "same_key_always", "two_lists_own_refused", "target_by_authority",
-          "kept_ends_unread",
+          "kept_ends_unread", "bound_alone", "held_first_unread", "held_first_revoke_all",
           "offer_accept_by_key", "removal_takes_seat", "acceptance_ended_by_any", "founding_key_view_unread", "lone_conferral_kept", "key_row_any_window", "key_row_class_unread", "revoked_list_by_reach", "election_held_unread", "revoked_after_unread", "revoked_seat_unspared", "end_reach_at_landing", "trusted_through_ignored", "offer_withdrawn_by_key", "countersign_held_unread", "links_take", "reconsider_reader_unread", "links_unread", "act_link_in_past_only", "act_end_unreached_unread", "lone_act_by_key", "lone_removal_by_key", "reconsider_target_by_key", "review_by_key", "release_by_key",
           "reply_by_key", "stay_by_key", "resign_by_key", "remover_by_key", "receipt_by_key", "countersign_by_key")
 
@@ -858,8 +866,8 @@ def misses(plant=None, every_order=False):
 
 
 def fixture(with_refs):
-    """The cases the crate answers with public calls, over the rows with no key lane (the key's own revocation is read by the key
-    view's cases): whether a row concluded (`concl`), is in force (`force`), and who is a member (`seated`, `seated_p1`, `left_p1`)."""
+    """The cases the crate answers with public calls, over the rows with no key view (a revocation against an
+    act, the rb_ worlds, is read without one; the rest by the key view's cases): whether a row concluded (`concl`), is in force (`force`), and who is a member (`seated`, `seated_p1`, `left_p1`)."""
     out = []
     try:
         for named in (True, False):
@@ -868,7 +876,8 @@ def fixture(with_refs):
                 if query not in ("concl", "force", "by_author", "seated", "seated_p1", "seated_p1_seat", "seated_gcz_z", "mod_p1", "left_p1"): continue
                 for kind in want:
                     rows, qid = build(kind)
-                    if any(r["kind"] in ("revoke", "rec") for r in rows): continue
+                    # (a key's own revocation against the ACT is read with no key view, seat.revoked_after_act: those worlds go too)
+                    if any(r["kind"] in ("revoke", "rec") for r in rows) and not kind.startswith("rb_"): continue
                     KEYVIEW[0] = False
                     refs = {}
                     rs = with_refs(rows, refs)

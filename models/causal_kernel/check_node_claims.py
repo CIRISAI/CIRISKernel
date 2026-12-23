@@ -149,9 +149,15 @@ PERSONS = [
      R3 + [bind("p1b", ("a1b", "a1c"))], owner, True, None),
     ("N4.10 the removal has the binding in its past: it stands",
      [S1, P1B, P1C, bind("p1b", ("a1b", "a1c")), removal_after("nb")], owner, True, "p1"),
-    # N7 the statement key's own revocation, read by its moment (CC 2.4.1.1, ruled 2026-12-17)
-    ("N7.1 p1b binds at 35, then revokes itself stating 40: the binding stands",
-     R + [dict(bind("p1b", ("a1b",)), at=35), K.KE.revoke("rvD", "p1b", 40, ("a1b",))], owner, True, "p1"),
+    # N7 the statement key's own revocation, read as a cut (CC 2.4.1.1 "An end is a cut")
+    ("N7.1 p1b binds at 35, then revokes itself stating 40 and naming the binding: the binding stands",
+     R + [dict(bind("p1b", ("a1b",)), at=35), K.KE.revoke("rvD", "p1b", 40, ("a1b", "nb"))], owner, True, "p1"),
+    ("N7.1b the same revocation, the binding beside it: its instant alone does not hold it",
+     R + [dict(bind("p1b", ("a1b",)), at=35), K.KE.revoke("rvD", "p1b", 40, ("a1b",))], owner, True, None),
+    ("N7.1c the binding beside it, held before the revocation was: it stands",
+     R + [dict(bind("p1b", ("a1b",)), at=35, held_first=("rvD",)), K.KE.revoke("rvD", "p1b", 40, ("a1b",))], owner, True, "p1"),
+    ("N7.1d held first, the revocation stating no moment: it falls",
+     R + [dict(bind("p1b", ("a1b",)), at=35, held_first=("rvD",)), K.KE.revoke("rvD", "p1b", None, ("a1b",))], owner, True, None),
     ("N7.2 the same stating 25, before the binding: it falls",
      R + [dict(bind("p1b", ("a1b",)), at=35), K.KE.revoke("rvD", "p1b", 25, ("a1b",))], owner, True, None),
     ("N7.3 the same stating no moment: it falls",

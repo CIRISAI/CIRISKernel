@@ -2329,3 +2329,10 @@ reading CC 4.5.13 states over it. `models/causal_kernel/moderation.py` is the re
   holds the digest names it (CC C18); the default is the row's own digest.
 - **An in-room owner binding** names the key it owns, which is on no roster: present it as `AudienceRow::owned_key()` and the
   binding is placed in its room with that key within its audience (any other named outsider still refuses it).
+
+## A key's own revocation that states a moment (0.9.1): what a host supplies
+
+`SeatRow::revocation_bounded()` on the revocation row: whether it carries `revoked_after`. `SeatRow::held_first(end)` on any other
+row: whether the reader's store held that row, by the statement the revoked key signed, before it held the revocation `end` (compare
+the instants or the order at which the store first held each; equal is not first), or a count final by acknowledgement holds it. A host that cannot tell answers `false`: the row then stands only
+where the revocation has it in its past. Leave both out and every act beside a revocation falls.

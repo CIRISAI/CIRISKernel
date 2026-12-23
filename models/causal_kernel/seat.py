@@ -3840,8 +3840,8 @@ class Seats:
         # stands, at or after it (or with none stated) is void. The person's name outlives the key (the owner is the author)
         if not live: return recs
         P0 = list(self.S.Cs)
-        # (CC 2.4.1.1, ruled 2026-12-17: a binding stated before the key's revoked_after stands; one stated at or after it, or under a
-        # revocation that states no moment, falls: the one act rule, revoked_after_act. MUTATION binding_key_end_by_now: any own
+        # (CC 2.4.1.1: a binding the key's revocation has in its past, stated before its moment, stands, as one the reader held first does;
+        # any other falls: the one act rule, revoked_after_act. MUTATION binding_key_end_by_now: any own
         # revocation of the statement key ends the binding)
         pst = lambda a, b: a in self.S.anc.get(b, ())
         def spared(r):
@@ -5062,7 +5062,7 @@ def evicted_from(S, rid, g, k):
 
 
 _NOT_REFS = frozenset(("id", "kind", "signer", "to", "cosigners", "members", "scope", "family", "conf", "policy", "room",
-                       "author", "counted", "role", "says"))
+                       "author", "counted", "role", "says", "held_first"))
 
 
 def founding_family(g):
@@ -5660,8 +5660,12 @@ def revoked_row_stands(e, r, past, by):
 def revoked_after_act(e, act, past=None, by={}):
     """A key's OWN revocation (a key-lane `revoke` row) against an act that key signed (D12, row 17a, CC 2.4.1.1), whether or not
     the revocation has the act in its past. A seat the person accepted, a founding record and a device-list row are read by kind
-    (revoked_row_stands, the one list). Any other act: it stands when (a) the revocation states a moment and the act states an instant
-    before it; (b) it states a moment and the act states no instant but is in the revocation's past. No moment spares nothing else.
+    (revoked_row_stands, the one list). Any other act is read by the cut (CC 2.4.1.1 "An end is a cut"), under a revocation that states a
+    moment: it stands where the revocation has it in its past and its instant, where it states one, is before the moment; or where the
+    reader held it before it held the revocation, or a count final by acknowledgement holds it (`held_first` on the act: the ids of the
+    revocations it was held before, the reader's own fact; absent: not held first). An instant alone spares nothing: it is the word of
+    whoever holds the key. No moment spares nothing else. MUTATIONS bound_alone (an instant before the moment is enough: the reading
+    until 0.9.1), held_first_unread, held_first_revoke_all (a held act stands under a revocation with no moment too).
     MUTATION revoked_after_unread (the moment is not read: the revocation spares an act it has in its past, as an eviction does)."""
     if e.get("kind") != "revoke" or act is None or e["signer"] != act["signer"]: return None   # not this rule's: the reach reading
     in_past = past is not None and past(act["id"], e["id"])
@@ -5669,8 +5673,11 @@ def revoked_after_act(e, act, past=None, by={}):
     v = revoked_row_stands(e, act, past if past is not None else (lambda a, b: False), by)
     if v is not None: return v
     ra, t = e.get("ra"), act.get("at")
-    if ra is None: return False
-    return t < ra if t is not None else in_past
+    first = e["id"] in act.get("held_first", ()) and "held_first_unread" not in MUT
+    if ra is None: return first and "held_first_revoke_all" in MUT
+    if first: return True
+    if "bound_alone" in MUT: return t < ra if t is not None else in_past
+    return in_past and (t is None or t < ra)
 
 
 def act_rows(P, past, rid):
