@@ -183,7 +183,7 @@ def voided(S, b):
     """A binding is voided where either of its two statements' keys has revoked itself and the ONE act rule does not hold the binding up
     (seat.revoked_after_act, as seat.live_owner reads the owner's statement key since 0.9.1; CC 2.4.1.1 "An end is a cut"): under a
     revocation that states a moment, the binding stands where the revocation has it in its past and its own instant is before the moment, or
-    where the reader held it first (`held_first` on the binding: the ids of the revocations it was held before); under a revocation with no
+    where the reader held it first and it is dated before the moment (`held_first` on the binding: the ids of the revocations it was held before); under a revocation with no
     moment it never stands. An instant alone holds nothing up. The rule is read for BOTH statement keys, the node's and the owner's. A
     rotation of the key is a further end of it, read as key_end.counts_by reads it (the rotation must have the binding in its past): that
     part of counts_by is kept. Only the key's OWN revocation is an end: a revocation of the key signed by another device ends nothing.

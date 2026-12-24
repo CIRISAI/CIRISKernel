@@ -1420,7 +1420,7 @@ the owner stated. An end is a withdrawal `withdraws::admits` admits, or the owne
 ends the binding and every binding of A to C in its causal past; a binding with the end in its own past is a fresh contact; a binding concurrent with it
 stands. A binding is also voided where either statement key (the node's, the owner's) has revoked itself and the ONE act rule does not hold it up
 (`seat::voiding_revocations`, the rule `live_owner` reads the owner's statement key by since 0.9.1): under a bounded revocation it stands where the revocation has it
-in its past and it is dated before the moment, or where the reader held it first (`SeatRow::held_first`, your own fact); under one with no moment it never stands. A
+in its past and it is dated before the moment, or where the reader held it first (`SeatRow::held_first`, your own fact) and it is dated before the moment too; under one with no moment it never stands. A
 rotation of the key is a further end (the binding must be in its past). A revocation signed by another device ends nothing.
 `Delegations` (default empty) carries a delegate withdrawal's facts; an unplaced delegation row makes the answer wait, never a quiet live.
 **Where it differs from the owner reading**: `seat::live_owner` reads the NODE key by `key_end::revoked_at` before any binding, so a node whose key has any revocation owns
@@ -2395,5 +2395,6 @@ reading CC 4.5.13 states over it. `models/causal_kernel/moderation.py` is the re
 
 `SeatRow::revocation_bounded()` on the revocation row: whether it carries `revoked_after`. `SeatRow::held_first(end)` on any other
 row: whether the reader's store held that row, by the statement the revoked key signed, before it held the revocation `end` (compare
-the instants or the order at which the store first held each; equal is not first), or a count final by acknowledgement holds it. A host that cannot tell answers `false`: the row then stands only
-where the revocation has it in its past. Leave both out and every act beside a revocation falls.
+the instants or the order at which the store first held each; equal is not first). A settled count is no part of this fact (0.10.1): the settled act stands by its own rule. A host that cannot tell answers `false`: the row then stands only
+where the revocation has it in its past. Held first or in the past, the row's own instant must also be before the moment
+(`SeatRow::revocation_spares(act, act_in_past)`: `instant < moment`; no instant stated: `act_in_past`). Leave both out and every act beside a revocation falls.

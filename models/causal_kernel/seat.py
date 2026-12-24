@@ -5661,10 +5661,10 @@ def revoked_after_act(e, act, past=None, by={}):
     """A key's OWN revocation (a key-lane `revoke` row) against an act that key signed (D12, row 17a, CC 2.4.1.1), whether or not
     the revocation has the act in its past. A seat the person accepted, a founding record and a device-list row are read by kind
     (revoked_row_stands, the one list). Any other act is read by the cut (CC 2.4.1.1 "An end is a cut"), under a revocation that states a
-    moment: it stands where the revocation has it in its past and its instant, where it states one, is before the moment; or where the
-    reader held it before it held the revocation, or a count final by acknowledgement holds it (`held_first` on the act: the ids of the
+    moment: it stands where the revocation has it in its past, or where the reader held it first, and in both cases its own instant is before the
+    moment (one that states none stands only in the past). Held first: the reader held it before it held the revocation, and nothing else (a settled count is no part of it, CC 2.7.8) (`held_first` on the act: the ids of the
     revocations it was held before, the reader's own fact; absent: not held first). An instant alone spares nothing: it is the word of
-    whoever holds the key. No moment spares nothing else. MUTATIONS bound_alone (an instant before the moment is enough: the reading
+    whoever holds the key. Nor does holding it first alone: what is signed with a taken key and sent at once is held first by everybody. No moment spares nothing else. MUTATIONS held_first_any_date (an act held first stands whatever instant it states: the reading of 0.9.1 and 0.10.0), bound_alone (an instant before the moment is enough: the reading
     until 0.9.1), held_first_unread, held_first_revoke_all (a held act stands under a revocation with no moment too).
     MUTATION revoked_after_unread (the moment is not read: the revocation spares an act it has in its past, as an eviction does)."""
     if e.get("kind") != "revoke" or act is None or e["signer"] != act["signer"]: return None   # not this rule's: the reach reading
@@ -5675,7 +5675,8 @@ def revoked_after_act(e, act, past=None, by={}):
     ra, t = e.get("ra"), act.get("at")
     first = e["id"] in act.get("held_first", ()) and "held_first_unread" not in MUT
     if ra is None: return first and "held_first_revoke_all" in MUT
-    if first: return True
+    if first and "held_first_any_date" in MUT: return True
+    if first: return t < ra if t is not None else in_past
     if "bound_alone" in MUT: return t < ra if t is not None else in_past
     return in_past and (t is None or t < ra)
 
