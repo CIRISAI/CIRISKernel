@@ -275,7 +275,7 @@ extract for review ([`PROVENANCE.md`](PROVENANCE.md)). Licence AGPL-3.0-or-later
 
 ## License and ethical use
 
-CIRISKernel is licensed under the **GNU AGPL-3.0** (see `LICENSE`). This project is intended
+CIRISKernel is licensed under the **GNU AGPL-3.0-or-later** (see `LICENSE`). This project is intended
 for **ethical use cases only**, as understood by the
 [CIRIS Constitution](https://github.com/CIRISAI/CIRISConstitution). We state precisely how
 that intention binds, because pretending a copyright license can carry it would be false:
@@ -291,8 +291,8 @@ that intention binds, because pretending a copyright license can carry it would 
   CIRIS Constitution. Forks are welcome under the AGPL; calling an unethical deployment by
   this project's name is not.
 - **The community is governed by the Constitution.** Contribution, maintainer support,
-  partnership, and any commercial licensing beyond the AGPL are extended only to
-  Constitution-aligned uses, at the maintainers' discretion.
+  and partnership are extended only to Constitution-aligned uses, at the maintainers'
+  discretion.
 
-If your use case needs a grant the AGPL does not give, the ethical-use review IS the
-licensing conversation: contact the maintainers.
+The AGPL-3.0-or-later is the only license this code is offered under. There is no commercial or
+other dual license, for anyone.
