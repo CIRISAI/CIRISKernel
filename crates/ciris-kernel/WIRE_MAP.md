@@ -890,6 +890,39 @@ The refused-peer and contact reads (CC 3.4, CC 2.6.8) read the seat and key-lane
 Host facts that are not rows (`refused_peer::Facts`): `room_keys` (a room key's person, from a binding or an opened sealed invitation: never a row) and
 `voices` (the voice of the node's person in each private room: the binding "this voice is this person", never a row).
 
+### 7.18 `quarantine::Reader` (0.11.0)
+
+Reads the seat and key-lane views of 7.2 and 7.5 and one reading of the host's.
+
+| Field | Wire source |
+|---|---|
+| a marker | a `quarantine:withhold:v1` row: `SeatRow::seat_kind` `Quarantine`, `family_param` `withhold`; its subject is `SeatRow::target_key` (the `sub` the marker is about, a person or a key); its group is `placed(marker)`; its duty is read by `seat::act_in_force` (its `obj`, `head`, signer) |
+| a release | a `quarantine:release:v1` row naming the withhold it lifts (`SeatRow::target`): read by `act_in_force`, never by this module |
+| `QuarantineRow::issuer` (required) | the row's `iss` as the door proved it (the CWT/row issuer: a person's device states the person, a node itself). A row a key only cosigned has the signer's issuer |
+| `placed(id)` (the host's) | the row's `audience::place` answer as a `quarantine::Group`: a targeted placement's room; none for the commons, `self` or addressed; a wait where the members at the head the row names are not held |
+
+### 7.19 `one_chat::OneChatRow` (0.11.0)
+
+Reads the seat views of 7.2 (`seat_kind`, `to`, `obj`, `scope`, `head`, `group_id`, `private_room`, `asserted`) and the key lane's of 7.5, and one more accessor.
+
+| Field | Wire source |
+|---|---|
+| room of two | the FIRST version (the founding row) states `cohort_subkind: pair` (CC 3.2), read through `SeatRow::cohort_subkind`; another value is not a room of two |
+| `OneChatRow::pair_before` (required) | the HOST'S BRIDGE, not the Constitution's reading: for a room founded before `cohort_subkind: pair` existed, whether the host's own record (the Server's invitation carried `pair_with`) says it is of two. Asked only where the founding row states no `cohort_subkind` at all |
+| the date | the founding row's own `asserted_at` (`SeatRow::asserted`), as its signer states it; never the time a store admitted or received it |
+| `Facts::voice(room, person, voice)` (the host's) | in a private room, the voice (its first room key) of each person: no row says which voice is whose |
+
+### 7.20 `manifest::Kind::Installer` and `blob::FileRow::installer_bytes_of` (0.11.0)
+
+| Field | Wire source |
+|---|---|
+| `Kind::Installer` | the family `agent_files:installer:{platform}`; its scope token `infra:attest:agent_files:installer`; `ManifestRow::target` is the platform |
+| `ManifestRow::evidence_refs` | the row's `evidence_refs[]` IN ORDER: exactly two digests, the tree blob's then the installer's own (the SHA-256 the blob lists, or the digest of a version 1 chunk manifest) |
+| `ManifestRow::cites` | `refs.also.cites`: at least one manifest row; none is `edition2_payload_invalid` |
+| `Blob::Held::file_digest` | the SHA-256 the tree blob's one entry states for the file (installer only; `None`: not read) |
+| `Blob::Held::files` | how many files the tree blob lists (its `files` array length); read for an installer only |
+| `FileRow::installer_bytes_of(d)` | for `d` the installer's own digest or one chunk its chunk manifest lists: `InstallerBytes { entry }`, the size the tree blob's one entry states, `None` until that blob is held and checked |
+
 ## 8. Rows to present, per function
 
 A function's answer is correct only over the right rows. The smallest correct set is **not** the judged row's causal

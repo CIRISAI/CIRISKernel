@@ -70,7 +70,7 @@ where either key's OWN revocation does not let it stand, by the one act rule (CC
 statement key by since 0.9.1). Under a revocation that states a moment (`revoked_after`) the binding stands where the revocation has it in its past and its
 own instant is before the moment, or where the reader held it before it held the revocation (the reader's own fact, `held_first`) and that instant is before the moment too; under a revocation with
 no moment it never stands, held first or not. An instant alone holds nothing up. A rotation of the key is a further end of it, read as the key lane reads
-it (the rotation must have the binding in its past). A revocation of the key signed by another device ends nothing. The end rows are named among the end rows.
+it (the rotation must have the binding in its past, or the reader held the binding first: who renews a key has not left their contacts). A revocation of the key signed by another device ends nothing. The end rows are named among the end rows.
 Where the node key's bounded revocation spares the binding, seat.live_owner (which reads the node key before any binding: any revocation of it, no owner)
 does not agree with this reading; for the owner's statement key the two agree.
 

@@ -175,6 +175,8 @@ CASES = [
     # a rotation of a statement key is an end of it read by key_end.counts_by (the part the act rule does not read)
     case("7 rotation: the node key rotated, the binding not in the rotation's past: ended",
          BASE + [B("b1"), KE.rec("rot", "n9", 2, None, typ="node", succ_of="n1", at_old=1, sigs=("n1", "n9"))], ENDED("rot")),
+    case("7 rotation: the node key rotated, the binding beside it and held first by the reader: it stands",
+         BASE + [HF(B("b1"), "rot"), KE.rec("rot", "n9", 2, None, typ="node", succ_of="n1", at_old=1, sigs=("n1", "n9"))], LIVE("b1")),
     case("7 rotation: the node key rotated, the binding in the rotation's past: it stands",
          BASE + [B("b1"), KE.rec("rot", "n9", 2, None, typ="node", succ_of="n1", at_old=1, sigs=("n1", "n9"), names=("b1",))], LIVE("b1")),
     case("6 other device: a revocation of the owner key signed by another device of A ends nothing",
@@ -364,6 +366,7 @@ PLANTS = [
     ("void_unread", "6 node: the node's own revoke-all voids its binding"),
     ("void_owner_unread", "6 owner: the owner's own revoke-all voids the binding it stated"),
     ("void_node_unread", "6 node: the node's own revoke-all voids its binding"),
+    ("rotation_held_unread", "7 rotation: the node key rotated, the binding beside it and held first by the reader: it stands"),
     ("rotation_unread", "7 rotation: the node key rotated, the binding not in the rotation's past: ended"),
     ("held_first_unread", "6 held first (owner): beside a bounded revocation, dated before the moment, held first by the reader: it stands"),
     ("void_seat_reading", "6 node: the same revocation, the binding not in its past (concurrent): voided by the cut"),

@@ -286,3 +286,45 @@ CC's six further answers (2026-12-22; folded into the lines above):
 4. A token below a family's stem is in role and does not reach the family.
 5. A grant naming a bundle the reader does not hold, or no bundle of the lineage, is not counted at this reader: wait.
 6. The grant is named only through the acceptance; if it answers another grant of the signer, that grant is judged.
+
+## 9. The installer (`agent_files:installer:{platform}`, kernel 0.11.0; CC 3.1.2.1 "An installer", rc24)
+
+A fourth kind, `Installer`: the statement that one file installs the builds the row names. Its scope token is `infra:attest:agent_files:installer`. "Its
+payload, its standing and its verdicts are the approval's", so every line above that reads an approval reads an installer: the project and version are the
+blob's, the blob's target is the row's platform, a blob not held or not read waits, the cites are judged the same way, equivocation is per project,
+version and platform, supersession is from any slot, and two versions, neither superseding the other, both stand. An installer and an approval of one
+signer and target are two kinds: neither is the other's equivocation.
+
+**The row.**
+
+1. The blob (the tree blob) lists exactly ONE file. The host's fact `Blob::Held { files: Option<u64> }` states how many; several is
+   `build_manifest_descriptor_mismatch`; 0 files is `file_manifest_empty_files` (CC and Verify: normally it arrives as the host's `codec` token, which wins). `files: None` for an installer is as a blob not read: the row waits on the blob and `blob_checked` is false.
+   For the other kinds the field is not read. `Blob::Held { file_digest }` is the SHA-256 the blob's one entry states; `None` for an installer whose blob lists one file is as a blob not read (the row waits).
+   A blob that lists none or several has no one entry digest, and one that fails its format (`codec`) has no count: both are refused by that and never wait.
+   The second `evidence_refs` digest equal to it is the whole file; a different one is a chunk manifest's digest (`manifest::installer_form`), and then the joined bytes' SHA-256 is compared
+   with the entry's at arrival (host fact), the bytes refused if they differ, the row stands.
+2. `evidence_refs` is a SEQUENCE of exactly two different digests: the tree blob's first, then the installer's own. One, three or two equal:
+   `edition2_payload_invalid` (the door's token, from the row alone). The blob's digest not the first: `build_manifest_descriptor_mismatch`. The count and the equality are facts of the row alone and are refused whether or not the
+   blob is held (a refusal from held rows beats a wait, section 5 of the first part of this page); "the blob's digest is first" needs the blob.
+   Order within the blob refusals: the digest first, then the codec's token, then the file count, then the target.
+3. The row cites at least one manifest row (`refs.also.cites`): none at all is refused `edition2_payload_invalid`, the door's token, named before every
+   other line. **As shipped an approval that cites nothing stands** (every approval case of `check_manifest.py` has an empty `cites`). CC's ruling: leave it. The door
+   (Verify) refuses such a row before the kernel sees it, so nothing changes in practice; the refusal here is the kernel's for an installer that reaches it.
+4. The cited rows are judged as an approval's are (builds that compose): a cited build that is refused fails the installer and the answer names the cited
+   row and its line; a cited row not held waits.
+
+**The fetch of the installer's bytes (the blob gates, not the row).** The second digest is the installer's own bytes, or a chunk manifest of version 1
+(CC 3.1.3.4); the manifest and each chunk it lists are blobs of the installer row (the host's `names_digest` says so, as for any row naming several blobs).
+
+5. The declared size of the installer's bytes (and of each chunk, "a chunk of a large file is as large as the file", `planes`) is the size the tree blob's
+   one entry states, once that blob is held and checked: the host's fact `installer.entry`. Until then a fetch of those bytes WAITS on the tree blob
+   (`wait_tree_blob`, naming the installer row): it never goes ahead as undeclared. Only the fetch waits, never the row. After the route has decided (a
+   withdrawn, taken down or unplaced row still answers by its own word) and before the plane's bound. An approval keeps its own rule (its blob not held is undeclared).
+6. The bytes that arrive (`blob::installer_bytes`): whole, their length and SHA-256 are the entry's; chunked, the sizes the manifest states for its
+   chunks do not sum to more than the entry's size, and its `total_size` and the joined length are the entry's size, and the joined SHA-256 the entry's.
+   A chunk's own length is not checked (decided): each chunk is checked by its digest.
+   Bytes that disagree with the entry are no installer: `build_manifest_descriptor_mismatch` about the BYTES, and the row stands. The chunk sizes, the list and
+   the lengths are host facts; the crate hashes nothing.
+
+**Breaks for a host**: `Blob::Held` gains a field (`files`), `Kind` a variant (`Installer`), `Token` a variant (`PayloadInvalid`, `edition2_payload_invalid`),
+`blob::Pending` a variant (`TreeBlob`); `blob::FileRow` and `planes` gain a method and a family. Everything else is unchanged.

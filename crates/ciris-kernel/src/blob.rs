@@ -116,6 +116,20 @@ pub trait FileRow: AudienceRow {
     fn carries_bytes(&self) -> bool {
         true
     }
+    /// For an installer row (`agent_files:installer:{platform}`, CC 3.1.2.1): whether `d` is the installer's OWN bytes (the second digest of its
+    /// `evidence_refs`) or a chunk its chunk manifest lists, and the size the tree blob's one entry states for them (`entry`): the host's fact,
+    /// `None` until that tree blob is held and checked. Default `None`: not an installer, or `d` is not one of its bytes. Read only on a row of the
+    /// installer family ([`planes::installer_family`]); a chunk is named by the row as any blob is ([`FileRow::names_digest`]).
+    fn installer_bytes_of(&self, _d: &Self::Digest) -> Option<InstallerBytes> {
+        None
+    }
+}
+
+/// What an installer row says of the bytes it names as its own ([`FileRow::installer_bytes_of`]).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct InstallerBytes {
+    /// The size the tree blob's one entry states: the declared size of the installer's bytes and of each chunk. `None` until that blob is held and checked.
+    pub entry: Option<u64>,
 }
 
 /// A caller-decoded `custody:ack:v1` row.
@@ -228,6 +242,9 @@ pub enum Pending<I> {
     /// row authored by that row's signer ([`custody_for`], CC 3.1.3.3): a wait, not a refusal of the
     /// row. Ask again when the bytes are received under such a row.
     CustodyNotForAudience,
+    /// The bytes are an installer's own (or a chunk of them) and the size its tree blob's entry states is not known: the tree blob is not held and checked yet
+    /// (CC 3.1.2.1). The installer row's id: fetch the first digest of this row's `evidence_refs` (its tree blob). Never an undeclared fetch: ask again when that blob is held.
+    TreeBlob(I),
 }
 
 impl<I> Pending<I> {
@@ -237,6 +254,7 @@ impl<I> Pending<I> {
             Pending::Row(_) => "wait_row",
             Pending::OwnReceipt => "own_receipt_pending",
             Pending::CustodyNotForAudience => "custody_not_for_audience",
+            Pending::TreeBlob(_) => "wait_tree_blob",
         }
     }
 }
@@ -313,9 +331,11 @@ fn ruled<'a, R: FileRow>(
     link: &LinkFacts<R::Key>,
     rd: &Readings<'_, R>,
     want: impl Fn(&Route<R::Id>) -> bool,
+    serves: &dyn Fn(&R::Id) -> bool,
 ) -> Option<Ruled<'a, R>> {
-    // a custody row's digest is another row's blob, never a route to bytes: it is no naming row of a gate (CC 2.6.1.4)
-    let mut rows: Vec<&'a R> = files.iter().copied().filter(|f| naming(*f, digest)).collect();
+    // a custody row's digest is another row's blob, never a route to bytes: it is no naming row of a gate (CC 2.6.1.4). A row `serves` says
+    // does not serve (a withheld one, CC 3.1.9.2) is still held and read by every other gate, and is no route to the bytes
+    let mut rows: Vec<&'a R> = files.iter().copied().filter(|f| naming(*f, digest) && serves(f.id())).collect();
     rows.sort_by(|a, b| a.id().cmp(b.id()));
     let size_declared = declared(files, digest);
     let answers: Vec<(&'a R, Route<R::Id>)> =
@@ -351,7 +371,35 @@ fn naming<R: FileRow>(f: &R, digest: &R::Digest) -> bool {
 // is attempted, and the bound is enforced on arrival ([`arrived`]). `blob.py`'s `declared`.
 fn declared<R: FileRow>(files: &[&R], digest: &R::Digest) -> bool {
     let mut naming_rows = files.iter().filter(|f| naming(**f, digest)).peekable();
-    naming_rows.peek().is_none() || naming_rows.any(|f| planes::sized_family(f.family()))
+    naming_rows.peek().is_none()
+        || naming_rows
+            .any(|f| planes::sized_family(f.family()) || installer_of(*f, digest).is_some_and(|i| i.entry.is_some()))
+}
+
+// the installer facts of a row naming `digest` as the installer's own bytes (or a chunk): only a row of the installer family says so
+fn installer_of<R: FileRow>(f: &R, digest: &R::Digest) -> Option<InstallerBytes> {
+    if planes::installer_family(f.family()) {
+        f.installer_bytes_of(digest)
+    } else {
+        None
+    }
+}
+
+// the installer row a fetch of `digest` waits on: some row names it as an installer's own bytes (or a chunk) and none states the entry's size yet. The
+// size is the one the tree blob's one entry states, read once that blob is held and checked; until then the fetch waits and is never undeclared.
+// `blob.py`'s `installer_size`.
+fn installer_wait<R: FileRow>(files: &[&R], digest: &R::Digest) -> Option<R::Id> {
+    let mut rows: Vec<(&R, InstallerBytes)> = files
+        .iter()
+        .copied()
+        .filter(|f| naming(*f, digest))
+        .filter_map(|f| installer_of(f, digest).map(|i| (f, i)))
+        .collect();
+    if rows.is_empty() || rows.iter().any(|(_, i)| i.entry.is_some()) {
+        return None;
+    }
+    rows.sort_by(|a, b| a.0.id().cmp(b.0.id()));
+    rows.first().map(|(f, _)| f.id().clone())
 }
 
 // gate 0: a small blob has no blob where no row names it, or a row naming it carries its bytes in the row; it passes
@@ -552,22 +600,47 @@ where
     R: FileRow,
     C: CustodyRow<Id = R::Id, Key = R::Key, Digest = R::Digest>,
 {
+    may_offer_serving(files, custody, peer, sender_holding, digest, link, bytes_held, rd, held_under, &|_| true)
+}
+
+// [`may_offer_under`], with the rows `serves` says serve: the others stay among `files` (custody reads every held row that names the digest, and
+// so does the size a row declares) and are no route to the bytes (CC 3.1.9.2; `models/causal_kernel/blob.py` `may_offer`'s `serves`)
+#[allow(clippy::too_many_arguments)]
+fn may_offer_serving<R, C>(
+    files: &[&R],
+    custody: &[&C],
+    peer: &R::Key,
+    sender_holding: &BTreeSet<R::Key>,
+    digest: &R::Digest,
+    link: &LinkFacts<R::Key>,
+    bytes_held: bool,
+    rd: &Readings<'_, R>,
+    held_under: HeldUnder<'_, R>,
+    serves: &dyn Fn(&R::Id) -> bool,
+) -> Verdict<R::Id>
+where
+    R: FileRow,
+    C: CustodyRow<Id = R::Id, Key = R::Key, Digest = R::Digest>,
+{
     if in_row(files, digest, link) {
         return Verdict::Refuse(Refusal::BytesInRow);
     }
     let link = LinkFacts { wants: Want::Bytes, ..link.clone() };
-    match ruled(files, digest, &Party::Peer(peer.clone()), &link, rd, |r| matches!(r, Route::Serve)) {
+    match ruled(files, digest, &Party::Peer(peer.clone()), &link, rd, |r| matches!(r, Route::Serve), serves) {
         None => return Verdict::Refuse(Refusal::NoFileRow),
         Some(Ruled::Wait(x)) => return Verdict::Wait(Pending::Row(x)),
         Some(Ruled::No(w)) => return Verdict::Refuse(w),
         Some(Ruled::On(_)) => {}
+    }
+    if let Some(x) = installer_wait(files, digest) {
+        return Verdict::Wait(Pending::TreeBlob(x));
     }
     if !bytes_held {
         return Verdict::Refuse(Refusal::BytesNotHeld);
     }
     // the rows that serve, each asked whether the node may hold the bytes for it
     let size_declared = declared(files, digest);
-    let mut serving: Vec<&R> = files.iter().copied().filter(|f| naming(*f, digest)).collect();
+    let mut serving: Vec<&R> = files.iter().copied().filter(|f| naming(*f, digest) && serves(f.id())).collect();
     serving.sort_by(|a, b| a.id().cmp(b.id()));
     serving.retain(|f| {
         matches!(copy::route_blob(*f, &Party::Peer(peer.clone()), &link, rd, size_declared).0, Route::Serve)
@@ -596,6 +669,67 @@ where
     Verdict::Go
 }
 
+/// The answer of [`may_offer_unwithheld`].
+#[derive(Clone, Debug, PartialEq, Eq)]
+#[non_exhaustive]
+pub enum Offer<I> {
+    /// Every row that names the blob is withheld by a standing quarantine (CC 3.1.9.2): the least marker. No byte moves.
+    Withheld(I),
+    /// The gates' verdict, with only the rows that are not withheld serving.
+    Gates(Verdict<I>),
+}
+
+/// [`may_offer_under`] with a quarantine's withhold read (`models/causal_kernel/quarantine.py` `may_offer`; kernel 0.11.0; CC 3.1.9.2: a node "serves no
+/// peer a row signed as the marker's subject in the group the marker is placed in, nor a blob that only such rows name"). `withheld` is the host's
+/// [`crate::quarantine::Reader::withheld`] over its own placement. A blob is withheld where EVERY row that names it is: [`Offer::Withheld`]. Where
+/// one waits and none is free the offer waits on that row ([`Pending::Row`]). Otherwise the gates run over ALL the held rows, a withheld row or one
+/// whose placement waits still read by custody (CC 3.1.3.3: under the pre-record form custody reads every held row that names the digest, and a
+/// withheld row is still read), and only the free rows SERVE: a quarantine never makes a file travel wider. No existing signature changes.
+#[allow(clippy::too_many_arguments)]
+pub fn may_offer_unwithheld<R, C>(
+    files: &[&R],
+    custody: &[&C],
+    peer: &R::Key,
+    sender_holding: &BTreeSet<R::Key>,
+    digest: &R::Digest,
+    link: &LinkFacts<R::Key>,
+    bytes_held: bool,
+    rd: &Readings<'_, R>,
+    held_under: HeldUnder<'_, R>,
+    withheld: &dyn Fn(&R::Id) -> crate::quarantine::Withheld<R::Id>,
+) -> Offer<R::Id>
+where
+    R: FileRow,
+    C: CustodyRow<Id = R::Id, Key = R::Key, Digest = R::Digest>,
+{
+    use crate::quarantine::Withheld;
+    let got: Vec<(&R::Id, Withheld<R::Id>)> =
+        files.iter().copied().filter(|f| naming(*f, digest)).map(|f| (f.id(), withheld(f.id()))).collect();
+    if !got.is_empty() && !got.iter().any(|(_, w)| matches!(w, Withheld::Free)) {
+        if let Some(x) = got.iter().filter_map(|(_, w)| if let Withheld::Waits(x) = w { Some(x) } else { None }).min() {
+            return Offer::Gates(Verdict::Wait(Pending::Row(x.clone())));
+        }
+        if let Some(m) =
+            got.iter().filter_map(|(_, w)| if let Withheld::Withheld(m) = w { Some(m) } else { None }).min()
+        {
+            return Offer::Withheld(m.clone());
+        }
+    }
+    let free = |id: &R::Id| got.iter().all(|(g, w)| *g != id || matches!(w, Withheld::Free));
+    Offer::Gates(may_offer_serving(
+        files,
+        custody,
+        peer,
+        sender_holding,
+        digest,
+        link,
+        bytes_held,
+        rd,
+        held_under,
+        &free,
+    ))
+}
+
 /// The receiver's gate before it pulls the blob `digest` offered by `from`, and again when the bytes arrive.
 /// `from_holding` are the keys `from` holds this content under.
 pub fn may_receive<R, C>(
@@ -613,12 +747,15 @@ where
     if in_row(files, digest, link) {
         return Verdict::Refuse(Refusal::BytesInRow);
     }
-    let f = match ruled(files, digest, &Party::Me, link, rd, |r| matches!(r, Route::Hold(_))) {
+    let f = match ruled(files, digest, &Party::Me, link, rd, |r| matches!(r, Route::Hold(_)), &|_| true) {
         None => return Verdict::Refuse(Refusal::UnsolicitedBlob),
         Some(Ruled::Wait(x)) => return Verdict::Wait(Pending::Row(x)),
         Some(Ruled::No(w)) => return Verdict::Refuse(w),
         Some(Ruled::On(f)) => f,
     };
+    if let Some(x) = installer_wait(files, digest) {
+        return Verdict::Wait(Pending::TreeBlob(x));
+    }
     if held_here(custody, digest, from_holding, f.scope(), f.room()).is_none() {
         return Verdict::Refuse(Refusal::SenderNoReceipt);
     }
@@ -701,6 +838,59 @@ where
 
 /// The least a receiver's ceiling on the octets it buffers may be: 1 MiB (CC 2.6.1.6: "The ceiling is local, MUST NOT be below 1 MiB").
 pub const MIN_FETCH_CEILING: u64 = 1_048_576;
+
+/// What the installer's bytes were when they arrived ([`installer_arrived`]).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[non_exhaustive]
+pub enum InstallerArrived {
+    /// The bytes are the entry's.
+    Ok,
+    /// The bytes disagree with the entry: they are no installer, `build_manifest_descriptor_mismatch` about the BYTES. The row stands.
+    Mismatch,
+    /// The tree blob is not held and checked: the entry's size is not known, nothing can be told.
+    WaitTreeBlob,
+}
+
+/// A chunked installer's facts as the host read them from the chunk manifest (version 1, CC 3.1.3.4) and the joined chunks.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Chunked {
+    /// The size the manifest states for each chunk.
+    pub chunk_sizes: Vec<u64>,
+    /// The manifest's `total_size`.
+    pub total_size: u64,
+    /// The length of the chunks joined.
+    pub joined_len: u64,
+}
+
+/// The installer's bytes at arrival (CC 3.1.2.1): their length and SHA-256 against the tree blob's entry, before they are served or run. `entry`: the
+/// size the entry states (`None`: the tree blob is not held, [`InstallerArrived::WaitTreeBlob`]). Whole: `length` and `sha_matched`. Chunked
+/// (`chunked`): the chunk sizes sum to no more than the entry's size, the manifest's `total_size` and the joined length are the entry's size, and the
+/// joined SHA-256 matched. Bytes that disagree are no installer ([`InstallerArrived::Mismatch`]) and the row still stands. The host hashes and
+/// counts; the crate compares. `blob.py`'s `installer_bytes`.
+pub fn installer_arrived(
+    entry: Option<u64>,
+    length: u64,
+    sha_matched: bool,
+    chunked: Option<&Chunked>,
+) -> InstallerArrived {
+    let Some(entry) = entry else { return InstallerArrived::WaitTreeBlob };
+    match chunked {
+        None => {
+            if length != entry {
+                return InstallerArrived::Mismatch;
+            }
+        }
+        Some(c) => {
+            if c.chunk_sizes.iter().sum::<u64>() > entry || c.total_size != entry || c.joined_len != entry {
+                return InstallerArrived::Mismatch;
+            }
+        }
+    }
+    if !sha_matched {
+        return InstallerArrived::Mismatch;
+    }
+    InstallerArrived::Ok
+}
 
 /// THE BYTES ARRIVED (CC 2.6.1.4, CC 5.3.2.11, CC 2.6.1.6, CC 5.4.3), for a blob of ANY family: their `length`, and whether their digest
 /// matched the one the row cites (`digest_matched`; the crate hashes nothing, the receiver does). `ceiling`: `None` where a row declares

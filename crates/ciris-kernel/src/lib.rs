@@ -47,7 +47,9 @@
 //! | [`location`] | CC 3.3.3, CC 3.2 | location proofs: H3 containment, a proof in force, geographic admission of a roster version, the rooms containing a cell |
 //! | [`moderation`] | CC 4.5.13, CC 4.5.5 | a report's state at an instant, what a viewer is shown (view consent), the members' lift: standing and objections missing |
 //! | [`route`] | CC 3.3.6.2, CC 5.3.4 | the route row in force for a node key: in force, contested, none, pinned |
+//! | [`quarantine`] | CC 3.1.9.2 | what a standing quarantine withholds: a row of the subject's issuer in the marker's group, never its record, roster rows or markers; a blob only the withheld rows name |
 //! | [`refused_peer`] | CC 3.4 | does a node take a row from a peer it refuses: the refusals in force, a prepared reader, the lines still taken, bytes, what rests on it |
+//! | [`one_chat`] | CC 4.4.3.4, proofs/TwoRoom.lean | which of two persons' rooms of two is the chat: the full room founded last, then the greatest id; the rooms shown, the halves, the rooms still open |
 //! | [`contact_end`] | CC 2.6.8, CC 2.4.1.1 | has a contact ended: a live owner-binding by A addressed to C, its withdrawal, the owner's revocation, a key's own end |
 #![no_std]
 #![forbid(unsafe_code)]
@@ -85,8 +87,10 @@ pub mod location;
 pub mod manifest;
 pub mod mls;
 pub mod moderation;
+pub mod one_chat;
 pub mod ops;
 pub mod planes;
+pub mod quarantine;
 pub mod ranked;
 pub mod refused_peer;
 pub mod root;

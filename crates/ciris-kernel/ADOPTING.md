@@ -1366,6 +1366,31 @@ Not covered: two counted ends of one grant in one chain (`conferral::Refused::Se
 lapse (P3:112), and `attestation:*` rows. `View` is the lower level (the same answer over facts a host has already worked
 out, `manifest::stands`), which the cases of `tests/manifest.rs` use; a host should use `Held`.
 
+## What a quarantine withholds (`quarantine`, 0.11.0): what Persist presents, and what it stops reading itself
+
+CC 3.1.9.2 `quarantine:{state}`; the rules page is `models/causal_kernel/QUARANTINE_WITHHELD.md`. **Replaces** Persist's serve-time refusal `BlobError::QuarantineWithheld { key_id }`
+(CIRISPersist `1c4f0e65`, `src/federation/blobs.rs`: "a local holder of these bytes is quarantined ... withheld from serving by a live slash-borne marker", which names the
+holder and reads the marker by `ask::moderation::lone_act_in_force`), and any per-row "is this key quarantined" read of the serve path. The refusal there is per local holder; the kernel's is per ROW and
+per GROUP, by issuer (the module its doc links, `federation::quarantine`, is not in that commit, so what it read is not described here).
+
+**Build once, ask once per row.** `quarantine::Reader::new(&concluded, &law, &spec, own)` over the held set, then `reader.withheld(&row_id, &placed)` for each row served:
+`Withheld::Free`, `Withheld::Withheld(marker)` or `Withheld::Waits(row)`. **Rebuild the reader whenever the held set changes.** With no withhold marker held, or none of the row's issuer, a call is one
+lookup and `placed` is never called.
+
+**What Persist presents.** `quarantine::QuarantineRow` (a `SeatRow` and a `KeyEndRow`): a marker's `seat_kind` `Quarantine`, `family_param` `withhold`, `target_key` (its subject), `obj` (the group
+for the duty), `head`; a key record's `record()`; a roster row's `obj`; and **`issuer()`, required, no default**: the row's `iss`, the identity it states and the door proved (a person's device states the person,
+a node itself). It is never derived from a roster, and an absent issuer is a fault of the adapter, never "someone else". **`placed(id)`** is YOURS: the row's group as you place it with `audience::place`,
+turned into a `quarantine::Group` by `group_of_placed(&placed, row.room(), &id)` (`In(group)` for a targeted placement, `Nowhere` for the commons or self scope, `Waits(x)` where the members at the head
+the row names are not held, or the placement is undecided). It needs the roster, the persons and the members at the row's head; the kernel does not walk them. A marker's group is read the same
+way (`placed(marker)`), so a marker that states its cohort scope at the commons or `self` withholds nothing.
+
+**The blob.** `blob::may_offer_unwithheld(files, custody, peer, holding, digest, link, bytes_held, readings, held_under, &|id| reader.withheld(id, &placed))` beside `may_offer_under`: `Offer::Withheld(marker)`
+where every row that names the digest is withheld; otherwise `Offer::Gates(verdict)`, the gates run over ALL the held rows with only the free rows serving: a withheld row (and one whose placement waits) is still
+read by custody under `HeldUnder::PreRecord` and `Recorded`, never a route to the bytes, so a quarantine never makes a file travel wider. The bytes are kept: withholding never deletes, and a release restores serving.
+
+**What it does not do.** It changes no count and hides nothing a node does not serve; a withheld row still concludes and is read. A marker's own standing (the end rule E1 to E8, a release, the members' lift) is
+`seat::act_in_force`, unchanged.
+
 ## A node's refusal of a peer (`refused_peer`, 0.10.0): what Persist presents, and what it stops reading itself
 
 CC 3.4 "A node's refusal of a peer"; the rules page is `models/causal_kernel/REFUSED_PEER.md`. What the kernel answer replaces in Persist (CIRISPersist
@@ -1421,7 +1446,7 @@ ends the binding and every binding of A to C in its causal past; a binding with 
 stands. A binding is also voided where either statement key (the node's, the owner's) has revoked itself and the ONE act rule does not hold it up
 (`seat::voiding_revocations`, the rule `live_owner` reads the owner's statement key by since 0.9.1): under a bounded revocation it stands where the revocation has it
 in its past and it is dated before the moment, or where the reader held it first (`SeatRow::held_first`, your own fact) and it is dated before the moment too; under one with no moment it never stands. A
-rotation of the key is a further end (the binding must be in its past). A revocation signed by another device ends nothing.
+rotation of the key is a further end (the binding must be in its past, or held first: `SeatRow::held_first(rotation)` is asked for it since 0.11.0). A revocation signed by another device ends nothing.
 `Delegations` (default empty) carries a delegate withdrawal's facts; an unplaced delegation row makes the answer wait, never a quiet live.
 **Where it differs from the owner reading**: `seat::live_owner` reads the NODE key by `key_end::revoked_at` before any binding, so a node whose key has any revocation owns
 nothing; `contact` reads the node key by the act rule too (as ruled), so a binding a bounded revocation of the node key spares (in its past, dated before the moment, or
@@ -2398,3 +2423,29 @@ row: whether the reader's store held that row, by the statement the revoked key 
 the instants or the order at which the store first held each; equal is not first). A settled count is no part of this fact (0.10.1): the settled act stands by its own rule. A host that cannot tell answers `false`: the row then stands only
 where the revocation has it in its past. Held first or in the past, the row's own instant must also be before the moment
 (`SeatRow::revocation_spares(act, act_in_past)`: `instant < moment`; no instant stated: `act_in_past`). Leave both out and every act beside a revocation falls.
+
+## The one chat of two persons (`one_chat`, 0.11.0): what the Server presents, and the function it stops keeping
+
+Replaces the Server's own choice of which room of two is the chat (`pair_room`, `pair_with`, `settle_pair_races` and the stored `pair/{owner}/{other}` map: the lower room id winning a both-opened race,
+the invitee's acceptance setting the pair). One kernel answer, a function of the rows held: `one_chat::chat(&c, &law, &spec, &a, &b, &facts)` for the two PERSONS' identity keys. Show the messages of
+`rooms` (every room of two the two are or were in); write into `chat`, and where there is none into the first of `half` (lowest id first). A room in `open` can still displace the choice: show that the
+chat may change when its rows arrive; `unread` says what each lacks.
+
+Present: the founding row's `cohort_subkind` (`SeatRow::cohort_subkind`): `pair` in its FIRST version makes the room one of two (CC 3.2); another value is not one. `OneChatRow::pair_before` (required) is the HOST'S BRIDGE and not the Constitution's reading: for a room founded before that member existed, say whether your own record (the Server's `pair_with`) says it is of two; it is asked only where the founding row states no `cohort_subkind` at all. `SeatRow::asserted` is the founding row's own stated `asserted_at`; never an arrival or admission time (two stores would choose differently). In a private room give the voice of each person
+(`Facts::voice(room, person, voice)`: the voice's first room key); leave it out and the room is unread and open, never out. Rebuild nothing: the answer is a function of the held rows, so two devices that hold
+the same rows choose the same room in any order.
+
+## The installer kind (`manifest::Kind::Installer`, 0.11.0): what a host presents
+
+Present an `agent_files:installer:{platform}` row as a manifest row of `Kind::Installer` (target: the platform; `evidence_refs`: the two digests IN ORDER, the tree blob's first; `cites`: the manifest rows it cites). The blob fact of its tree blob is
+`Blob::Held { files: Some(n), file_digest: Some(sha256 of the entry), .. }` (leave either `None` where you did not read it: the row then waits as for a blob not read; a blob that lists none or several has no one entry digest: state `files` and leave `file_digest` `None`, the row is refused by its count). `manifest::installer_form(row, &blob)` tells whether the second digest is the whole file's SHA-256 or a chunk manifest's; for a chunk manifest compare the JOINED bytes' SHA-256 with the entry's at arrival (`installer_arrived`'s `sha_matched`). An approval that cites nothing stands as shipped (the door refuses it before the kernel). A chunk's own length is not checked: each chunk is checked by its digest. Every `Blob::Held` construction names `files` (`None` for the other kinds).
+**Replaces** whatever the host kept to tell an installer from an approval: the same call, `manifest::stands`, answers it. For the fetch of the installer's bytes present the installer row to `blob::may_offer` / `may_receive` as a file row
+whose `installer_bytes_of(d)` says, for its own digest (the second of `evidence_refs`) and for each chunk of its chunk manifest (which the row also names through `names_digest`), the size the held and checked tree blob's one entry states, or `None` where that blob is not held yet:
+the gate then answers `wait_tree_blob` and never goes ahead as undeclared. When the bytes arrive, `blob::installer_arrived(entry, length, sha_matched, chunked)` compares what you counted and hashed with the entry: a `Mismatch` means the bytes are no installer (do not serve or run them), the row still stands.
+
+**One chat, rulings added (0.11.0).** A room of two in which a third person is seated now is no candidate (`OneChat::third`, still in `rooms`); a key whose person cannot be told counts as
+possibly a third and puts the room in `open`. **While a room is in `open`, found no new room for the pair and accept no invitation into one** (a new room is founded last and would be the chat for good, so a
+proof that is only slow would leave a lasting duplicate); write to `chat` meanwhile if there is one. In a room of two with exactly two voices the Server takes the second voice as the other person without waiting for
+its proof (it knows whom the room is with, `pair_with`): state that voice in the facts (`Facts::voice(room, person, voice)`) as the person of `pair_with`; then the kernel and the Server agree and the everyday case never waits.
+A third voice is stated only when proven. A room of two is read from the founding row's `cohort_subkind: pair`; `pair_before` is only the host's bridge for rooms founded before that existed.
+

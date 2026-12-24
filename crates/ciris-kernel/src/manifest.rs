@@ -65,7 +65,7 @@ use alloc::vec::Vec;
 use core::cell::RefCell;
 use core::fmt::Debug;
 
-/// The three kinds of manifest row, by family.
+/// The four kinds of manifest row, by family.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Kind {
     /// A build manifest, `provenance:build_manifest:{target}`.
@@ -74,6 +74,10 @@ pub enum Kind {
     Tree,
     /// An approval, `agent_files:build:{target}`.
     Approval,
+    /// An installer, `agent_files:installer:{platform}` (CC 3.1.2.1 "An installer"; kernel 0.11.0): its payload, its standing and its verdicts are the
+    /// approval's. The blob it cites lists exactly one file ([`Blob::Held::files`]); its `evidence_refs` are two different digests, the tree blob's
+    /// first and the installer's own; it cites at least one manifest row.
+    Installer,
 }
 
 impl Kind {
@@ -83,6 +87,7 @@ impl Kind {
             Kind::Build => "provenance:build_manifest",
             Kind::Tree => "provenance:file_manifest",
             Kind::Approval => "agent_files:build",
+            Kind::Installer => "agent_files:installer",
         }
     }
 }
@@ -245,6 +250,10 @@ pub enum Token {
     GranteeHasNoOwner,
     /// The row's descriptor disagrees with its blob.
     DescriptorMismatch,
+    /// The row's payload is invalid at the door: an installer that cites no manifest row (`edition2_payload_invalid`).
+    PayloadInvalid,
+    /// The installer's blob lists no file (`file_manifest_empty_files`; normally it arrives as the codec's token).
+    EmptyFiles,
     /// The blob fails its own format: the codec's token, passed through.
     Codec(&'static str),
 }
@@ -275,6 +284,8 @@ impl Token {
             Token::OwnerBindingOtherKey => "owner_binding_other_key",
             Token::GranteeHasNoOwner => "grantee_has_no_owner",
             Token::DescriptorMismatch => "build_manifest_descriptor_mismatch",
+            Token::PayloadInvalid => "edition2_payload_invalid",
+            Token::EmptyFiles => "file_manifest_empty_files",
             Token::Codec(t) => t,
         }
     }
@@ -406,6 +417,13 @@ pub enum Blob {
         version: Option<String>,
         /// The blob's target: it must equal the target of the row's family (P3:114, P3:196).
         target: Option<String>,
+        /// How many files the blob lists. Read for an INSTALLER only: exactly one; 0 is `file_manifest_empty_files`, several is
+        /// `build_manifest_descriptor_mismatch`, and `None` (not read) is as a blob not read (the row waits), unless `codec` states a fault. The other kinds do not read it.
+        files: Option<u64>,
+        /// The SHA-256 the blob's one entry states for the file (read for an installer only). `None` where the blob lists exactly one: not read, the row
+        /// waits as for a blob not read. Where it lists none or several there is no such digest: leave `None`, the row is refused by its count.
+        /// An installer whose second `evidence_refs` digest equals it is the whole file; a different one is a chunk manifest's digest ([`installer_form`]).
+        file_digest: Option<Vec<u8>>,
     },
 }
 
@@ -853,9 +871,65 @@ fn reaches<V: View>(view: &V, from: &Id<V>, to: &Id<V>) -> bool {
     false
 }
 
-/// The project and version the row is judged under: its own, or an approval's blob's.
+/// The kinds whose project and version are their blob's, and that wait without it: an approval and an installer (the installer's payload,
+/// standing and verdicts are the approval's).
+fn blobbed(k: Kind) -> bool {
+    matches!(k, Kind::Approval | Kind::Installer)
+}
+
+/// The blob a row is judged by: the view's, and for an installer whose file count the host did not state, a blob held and not read (it waits,
+/// `blob_checked` is false, and it gives no project or version). `manifest.py`'s `_blob`.
+fn blob_of<V: View>(view: &V, m: &V::Row) -> Blob {
+    effective(m.kind(), view.blob(m.id()))
+}
+
+// an installer's blob that states no file count, or lists one file and states no SHA-256 of it, is read as a blob held and not read. A blob that
+// lists none or several has no one entry to state, and one that fails its format (`codec`) lists nothing to count: both are refused, never a wait
+fn effective(kind: Kind, blob: Blob) -> Blob {
+    let unread = match &blob {
+        Blob::Held { codec: Some(_), .. } => false,
+        Blob::Held { files: None, .. } => true,
+        Blob::Held { files: Some(1), file_digest: None, .. } => true,
+        _ => false,
+    };
+    if unread && kind == Kind::Installer {
+        Blob::Unread
+    } else {
+        blob
+    }
+}
+
+/// What an installer's SECOND `evidence_refs` digest is (CC 3.1.2.1).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[non_exhaustive]
+pub enum InstallerForm {
+    /// It is the SHA-256 the tree blob's one entry states: the whole file.
+    Whole,
+    /// It is another: a chunk manifest's digest (version 1, CC 3.1.3.4). The joined bytes' SHA-256 is then compared with the entry's at arrival
+    /// ([`crate::blob::installer_arrived`], the host's fact); bytes that differ are refused and the row stands.
+    ChunkManifest,
+    /// The blob is not held, not read, or states no file count or no entry digest: the row waits, and nothing can be told.
+    Unread,
+}
+
+/// The form of installer `m`'s second digest against the blob the host read. `manifest.py`'s `installer_form`.
+pub fn installer_form<R: ManifestRow>(m: &R, blob: &Blob) -> InstallerForm {
+    let er = m.evidence_refs();
+    match effective(m.kind(), blob.clone()) {
+        Blob::Held { file_digest: Some(d), .. } if er.len() == 2 => {
+            if er[1] == d.as_slice() {
+                InstallerForm::Whole
+            } else {
+                InstallerForm::ChunkManifest
+            }
+        }
+        _ => InstallerForm::Unread,
+    }
+}
+
+/// The project and version the row is judged under: its own, or an approval's or installer's blob's.
 fn project_version<R: ManifestRow>(m: &R, blob: &Blob) -> (Option<String>, Option<String>) {
-    if m.kind() == Kind::Approval {
+    if blobbed(m.kind()) {
         match blob {
             Blob::Held { project, version, .. } => (project.clone(), version.clone()),
             Blob::NotHeld | Blob::Unread => (None, None),
@@ -872,18 +946,43 @@ fn project_version<R: ManifestRow>(m: &R, blob: &Blob) -> (Option<String>, Optio
 /// blob's). The disagreements of a descriptor are all `build_manifest_descriptor_mismatch`.
 fn blob_lines<R: ManifestRow>(m: &R, blob: &Blob, w: &mut Walk<R::Id>) {
     let mid = m.id();
+    if m.kind() == Kind::Installer {
+        // row-only facts, refused from the held row whatever the blob: no cites at all is the door's refusal; `evidence_refs` is a SEQUENCE of exactly
+        // two different digests (the tree blob's, then the installer's own)
+        if m.cites().is_empty() {
+            w.refuse(BLOB, mid, Token::PayloadInvalid, None);
+        }
+        let er = m.evidence_refs();
+        if er.len() != 2 || er[0] == er[1] {
+            w.refuse(BLOB, mid, Token::PayloadInvalid, None);
+        }
+    }
     match blob {
         Blob::NotHeld | Blob::Unread => {
-            if m.kind() == Kind::Approval {
+            if blobbed(m.kind()) {
                 w.wait(WaitPart::Blob, mid);
             }
         }
-        Blob::Held { len, digest, codec, project, version, target } => {
-            if m.kind() == Kind::Approval {
-                if !m.evidence_refs().contains(&digest.as_slice()) {
+        Blob::Held { len, digest, codec, project, version, target, files, .. } => {
+            if blobbed(m.kind()) {
+                let er = m.evidence_refs();
+                // an installer's blob digest is the FIRST of its two; an approval's is among its refs
+                let in_refs = if m.kind() == Kind::Installer {
+                    er.first().is_some_and(|d| *d == digest.as_slice())
+                } else {
+                    er.contains(&digest.as_slice())
+                };
+                if !in_refs {
                     w.refuse(BLOB, mid, Token::DescriptorMismatch, None);
                 } else if let Some(t) = *codec {
                     w.refuse(BLOB, mid, Token::Codec(t), None);
+                } else if m.kind() == Kind::Installer && *files != Some(1) {
+                    w.refuse(
+                        BLOB,
+                        mid,
+                        if *files == Some(0) { Token::EmptyFiles } else { Token::DescriptorMismatch },
+                        None,
+                    );
                 } else if target.as_deref() != Some(m.target()) {
                     w.refuse(BLOB, mid, Token::DescriptorMismatch, None);
                 }
@@ -940,12 +1039,12 @@ fn slot_lines<V: View>(
         if withdrawn(view, p.id()).0 {
             continue;
         }
-        if kind == Kind::Approval {
-            // an approval's slot is the blob's project and version: both blobs must be held (CC 10)
+        if blobbed(kind) {
+            // an approval's or installer's slot is the blob's project and version: both blobs must be held (CC 10)
             if matches!(blob, Blob::NotHeld | Blob::Unread) {
                 continue;
             }
-            match view.blob(p.id()) {
+            match blob_of(view, p) {
                 Blob::NotHeld | Blob::Unread => {
                     w.wait(WaitPart::Blob, p.id());
                     continue;
@@ -1122,7 +1221,7 @@ fn judge<V: View>(mid: &Id<V>, view: &V, seen: &[Id<V>]) -> Answer<Id<V>> {
         }
     }
     // section 6: the blob
-    let blob = view.blob(mid);
+    let blob = blob_of(view, m);
     let mut checked = matches!(blob, Blob::Held { .. });
     blob_lines(m, &blob, &mut w);
     let (proj, ver) = project_version(m, &blob);

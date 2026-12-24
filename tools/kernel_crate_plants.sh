@@ -2532,7 +2532,7 @@ plant 'manifest: a re-binding of the binding is not read' src/manifest.rs 'rebou
 plant 'manifest: a row the past cannot place is passed' src/manifest.rs 'Some(Got::Undecided(i)) => RowEnds { grant_withdrawn: false, rebound: false, waits_on: Some(i.clone()) },' 'Some(Got::Undecided(_)) => RowEnds { grant_withdrawn: false, rebound: false, waits_on: None },'
 plant 'manifest: a blob'\''s length is not compared' src/manifest.rs '*len != m.manifest_size() ||' 'false ||'
 plant 'manifest: a blob'\''s digest is not compared' src/manifest.rs 'digest.as_slice() != m.manifest_hash()' 'false'
-plant 'manifest: an approval'\''s digest need not be cited' src/manifest.rs 'if !m.evidence_refs().contains(&digest.as_slice()) {' 'if false {'
+plant 'manifest: an approval'\''s digest need not be cited' src/manifest.rs 'if !in_refs {' 'if false {'
 plant 'manifest: an approval'\''s target is not compared' src/manifest.rs '} else if target.as_deref() != Some(m.target()) {' '} else if false {'
 plant 'manifest: a blob'\''s project is not compared' src/manifest.rs '} else if project.as_deref() != m.project()' '} else if false && project.as_deref() != m.project()'
 # caught by: tests/manifest_rows.rs (the adapter manifest::Held and stands_held; models/causal_kernel/check_manifest_rows.py); kernel 0.9.0 batch C
@@ -2582,7 +2582,7 @@ plant 'planes: an undeclared fetch on an offering pair rides the row plane' src/
 plant 'copy: a custody row named for a blob serves' src/copy.rs 'Naming::Named { declared } => (!planes::custody_family(row.family()), declared),' 'Naming::Named { declared } => (true, declared),'
 plant 'copy: a row presented as naming the blob serves only where its family is one of the four' src/copy.rs 'Naming::Named { declared } => (!planes::custody_family(row.family()), declared),' 'Naming::Named { declared } => (planes::blob_family(row.family()), declared),'
 plant 'copy: a family that cites a blob by the default is read as undeclared' src/copy.rs 'Naming::ByFamily => (row.cites_blob(), planes::blob_family(row.family())),' 'Naming::ByFamily => (row.cites_blob(), false),'
-plant 'blob: every naming row declares a size' src/blob.rs 'naming_rows.peek().is_none() || naming_rows.any(|f| planes::sized_family(f.family()))' 'true'
+plant 'blob: every naming row declares a size' src/blob.rs 'naming_rows.peek().is_none()' 'true || naming_rows.peek().is_none()'
 plant 'blob: an undeclared size is refused up front on a shaped-only link' src/blob.rs '    if !declared(files, digest) {
         return Verdict::Go;' '    if false {
         return Verdict::Go;'
@@ -2714,15 +2714,73 @@ plant 'contact_end: an end ends only the binding it names' src/contact_end.rs 'o
 plant 'contact_end: a concurrent binding is ended' src/contact_end.rs '.filter(|&bi| c.g.in_past(bi, e))' '.filter(|&bi| !c.g.in_past(e, bi))'
 plant 'contact_end: a binding after the end is ended' src/contact_end.rs '.filter(|&bi| c.g.in_past(bi, e))' '.filter(|_| true)'
 plant 'contact_end: a statement key'\''s own end is not read' src/contact_end.rs 'for e in ends_of_key(c, b.i, k) {' 'for e in Vec::<usize>::new() {'
-plant 'contact_end: a rotation of a statement key is no end' src/contact_end.rs '&& !c.g.in_past(bi, e) {' '&& false {'
+plant 'contact_end: a rotation of a statement key is no end' src/contact_end.rs '&& !c.g.in_past(bi, e)' '&& false'
+plant 'contact_end: a binding held before a rotation falls beside it' src/contact_end.rs ' && !c.g.row(bi).held_first(c.g.row(e))' ''
 plant 'contact_end: a half binding is a contact' src/contact_end.rs 'if !signed.contains(&node) || stated.is_empty() {' 'if false {'
 plant 'contact_end: a binding of another person is a contact' src/contact_end.rs 'if &author != a {' 'if false {'
 plant 'contact_end: a waiting withdrawal is no wait' src/contact_end.rs 'return Contact::Waits(w.clone());' 'let _ = w;'
 plant 'contact_end: a binding addressed to another contact is a contact' src/contact_end.rs '
             || r.for_key() != Some(with)' ''
+# what a quarantine withholds (0.11.0)
+plant 'quarantine: a withhold marker is not read' src/quarantine.rs 'if r.seat_kind() == SeatKind::Quarantine && r.family_param()' 'if false && r.seat_kind() == SeatKind::Quarantine && r.family_param()'
+plant 'quarantine: a marker'\''s standing is not read' src/quarantine.rs 'let v = seat::act_in_force(self.c, self.law, self.spec, self.c.g.row(m).id(), self.own.as_ref());' 'let v = self.c.concluded(m);'
+plant 'quarantine: a marker reaches every group' src/quarantine.rs 'if matches!(placed(mid), Group::In(ref mg) if *mg == g) && self.stands(m) {' 'if matches!(placed(mid), Group::In(_)) && self.stands(m) {'
+plant 'quarantine: the signing key is read as the issuer' src/quarantine.rs 'self.markers.get(self.c.g.row(i).issuer())' 'self.markers.get(self.c.g.row(i).signer())'
+plant 'quarantine: a placement that waits is free' src/quarantine.rs 'Group::Waits(x) => return Err(x),' 'Group::Waits(_) => return Ok(Vec::new()),'
+plant 'quarantine: a row placed in no group is withheld' src/quarantine.rs 'Group::Nowhere => return Ok(Vec::new()),' 'Group::Nowhere => return Ok(ms.iter().map(|&m| self.c.g.row(m).id().clone()).collect()),'
+plant 'quarantine: a quarantine row can be withheld' src/quarantine.rs 'SeatKind::Quarantine => true,' 'SeatKind::Quarantine => false,'
+plant 'quarantine: a key record can be withheld' src/quarantine.rs '_ => r.record().is_some(),' '_ => false,'
+plant 'quarantine: a roster row can be withheld' src/quarantine.rs '!= RosterSort::Other' '== RosterSort::Other'
+plant 'quarantine: a row not held is free' src/quarantine.rs 'let Some(i) = self.c.g.idx(id) else { return Err(id.clone()) };' 'let Some(i) = self.c.g.idx(id) else { return Ok(Vec::new()) };'
+plant 'quarantine: a placement outside a group waits' src/quarantine.rs 'Placed::Placed(..) | Placed::Refused(_) => Group::Nowhere,' 'Placed::Placed(..) | Placed::Refused(_) => Group::Waits(own.clone()),'
+plant 'quarantine: a targeted placement is placed nowhere' src/quarantine.rs 'Some(r) => Group::In(r.clone()),' 'Some(_) => Group::Nowhere,'
+plant 'blob: a blob is withheld where any row naming it is' src/blob.rs 'if !got.is_empty() && !got.iter().any(|(_, w)| matches!(w, Withheld::Free)) {' 'if !got.is_empty() && got.iter().any(|(_, w)| matches!(w, Withheld::Withheld(_))) {'
+plant 'blob: a wait beside a withheld row is not a wait' src/blob.rs 'return Offer::Gates(Verdict::Wait(Pending::Row(x.clone())));' 'let _ = x;'
+plant 'blob: a withheld row still serves the blob' src/blob.rs 'let free = |id: &R::Id| got.iter().all(|(g, w)| *g != id || matches!(w, Withheld::Free));' 'let free = |_: &R::Id| true;'
+plant 'blob: a withheld row serves in the route' src/blob.rs 'let mut rows: Vec<&'\''a R> = files.iter().copied().filter(|f| naming(*f, digest) && serves(f.id())).collect();' 'let mut rows: Vec<&'\''a R> = files.iter().copied().filter(|f| naming(*f, digest)).collect();'
+plant 'blob: a withheld row serves in the custody pick' src/blob.rs 'let mut serving: Vec<&R> = files.iter().copied().filter(|f| naming(*f, digest) && serves(f.id())).collect();' 'let mut serving: Vec<&R> = files.iter().copied().filter(|f| naming(*f, digest)).collect();'
 if [ "$n" -eq 1 ]; then
   echo "ciris-kernel plants: $caught of $total caught"
 else
   echo "ciris-kernel plants: $caught of $total caught (shard $k of $n; $seen plants in all)"
 fi
 [ $total -gt 0 ] && [ $caught -eq $total ]
+
+# the one chat of two persons (0.11.0)
+plant 'one_chat: a room of two is any founding row' src/one_chat.rs 'seat::founding(r) && is_two(r)' 'seat::founding(r)'
+plant 'one_chat: the earliest founded room is the chat' src/one_chat.rs 'let pick = cands.last().cloned();' 'let pick = cands.first().cloned();'
+plant 'one_chat: the greatest id before the date' src/one_chat.rs 'cands.sort();' 'cands.sort_by(|x, y| x.1.cmp(&y.1));'
+plant 'one_chat: a person is seated only by the one key of their name' src/one_chat.rs 'if roster.iter().any(|k| persons(k).contains(&n)) {' 'if roster.iter().any(|k| k == &n) {'
+plant 'one_chat: a room whose voice is not given is out, never open' src/one_chat.rs 'if !matches!(sa, Seated::No) && !matches!(sb, Seated::No) {' 'if false {'
+plant 'one_chat: a room with no stated date is out, never open' src/one_chat.rs 'None => unread.push((room.clone(), alloc::vec![Missing::Date(room)], None)),' 'None => {}'
+plant 'one_chat: of two founding rows for one room the first is read' src/one_chat.rs 'if qs.len() > 1 {' 'if qs.len() > 2 {'
+plant 'one_chat: a room only one is in is not named' src/one_chat.rs '(Seated::Yes, _) | (_, Seated::Yes) => out.half.push(room),' '(Seated::Yes, _) | (_, Seated::Yes) => {}'
+plant 'one_chat: every unread room is open' src/one_chat.rs '(Some(ck), Some(k)) => k > ck,' '(Some(_), Some(_)) => true,'
+plant 'one_chat: the voice the host gives is not read' src/one_chat.rs 'facts.voices.get(&(room.clone(), p.clone())).cloned()' 'None'
+plant 'one_chat: rooms names no room' src/one_chat.rs 'if matches!((ever(a), ever(b)), (Seated::Yes, Seated::Yes)) {' 'if false {'
+plant 'one_chat: a missing date is read as dated 0' src/one_chat.rs 'let key = q.asserted().map(|d| (d, room.clone()));' 'let key = Some((q.asserted().unwrap_or(0), room.clone()));'
+
+# the installer kind and the fetch of its bytes (0.11.0)
+plant 'manifest: an installer that cites nothing stands' src/manifest.rs 'if m.cites().is_empty() {' 'if false {'
+plant 'manifest: an installer with two equal digests stands' src/manifest.rs 'if er.len() != 2 || er[0] == er[1] {' 'if er.len() != 2 {'
+plant 'manifest: an installer'\''s blob digest may be either of its two' src/manifest.rs 'er.first().is_some_and(|d| *d == digest.as_slice())' 'er.contains(&digest.as_slice())'
+plant 'manifest: an installer'\''s blob may list several files' src/manifest.rs '} else if m.kind() == Kind::Installer && *files != Some(1) {' '} else if m.kind() == Kind::Installer && files.is_none() {'
+plant 'manifest: an installer whose file count is not read stands as a blob read' src/manifest.rs 'Blob::Held { files: None, .. } => true,' 'Blob::Held { files: None, .. } => false,'
+plant 'blob: an installer'\''s fetch never waits on the tree blob' src/blob.rs 'if rows.is_empty() || rows.iter().any(|(_, i)| i.entry.is_some()) {' 'if true {'
+plant 'blob: an installer'\''s entry size declares nothing' src/blob.rs '|| installer_of(*f, digest).is_some_and(|i| i.entry.is_some()))' ')'
+plant 'blob: installer bytes of another length are an installer' src/blob.rs 'if length != entry {' 'if false {'
+plant 'blob: installer chunks that sum to more than the entry are an installer' src/blob.rs 'if c.chunk_sizes.iter().sum::<u64>() > entry || c.total_size != entry || c.joined_len != entry {' 'if c.total_size != entry || c.joined_len != entry {'
+plant 'blob: installer bytes of another SHA-256 are an installer' src/blob.rs 'if !sha_matched {' 'if false {'
+plant 'planes: an installer is no blob family' src/planes.rs '    "agent_files:installer:{platform}",' '    "agent_files:build:{target}",'
+plant 'one_chat: rooms forgets a room when the device seated in it ends' src/one_chat.rs 'r.to().iter().any(|k| ever_of(k, &n))' 'r.to().iter().any(|k| persons(k).contains(&n))'
+plant 'one_chat: a third person seated is not read' src/one_chat.rs 'if !definite.is_empty() {' 'if false {'
+plant 'one_chat: a key whose person cannot be told is not a possible third' src/one_chat.rs 'if !unsure.is_empty() {' 'if false {'
+
+plant 'manifest: an installer whose blob lists no file is a mismatch, not an empty list' src/manifest.rs 'if *files == Some(0) { Token::EmptyFiles } else { Token::DescriptorMismatch }' 'Token::DescriptorMismatch'
+plant 'one_chat: pair stated is not read, only the host' src/one_chat.rs 'Some("pair") => true,' 'Some("pair") => r.pair_before(),'
+plant 'one_chat: another value stated and the host says yes is a room of two' src/one_chat.rs 'Some(_) => false,' 'Some(_) => r.pair_before(),'
+plant 'manifest: an installer'\''s second digest is always the whole file' src/manifest.rs 'if er[1] == d.as_slice() {' 'if true {'
+plant 'manifest: an installer whose entry SHA-256 is not read stands' src/manifest.rs 'Blob::Held { files: Some(1), file_digest: None, .. } => true,' ''
+plant 'manifest: an installer listing several files waits for an entry digest it cannot have' src/manifest.rs 'Blob::Held { files: Some(1), file_digest: None, .. } => true,' 'Blob::Held { file_digest: None, .. } => true,'
+plant 'manifest: an installer whose blob fails its format waits for its file count' src/manifest.rs 'Blob::Held { codec: Some(_), .. } => false,' ''
+

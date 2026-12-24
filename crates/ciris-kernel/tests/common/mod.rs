@@ -1357,3 +1357,20 @@ impl ciris_kernel::refused_peer::RefusedPeerRow for TRow {
         })
     }
 }
+
+impl ciris_kernel::quarantine::QuarantineRow for TRow {
+    // a row of the quarantine fixtures states its issuer (`iss`); one that states none is a fault of the fixture, never "someone else"
+    fn issuer(&self) -> &String {
+        match self.m.get("iss") {
+            Some(J::Str(s)) => s,
+            _ => panic!("row {} states no issuer", self.id),
+        }
+    }
+}
+
+impl ciris_kernel::one_chat::OneChatRow for TRow {
+    // the host's bridge: a founding row of the one-chat fixtures that states no `cohort_subkind` says `pair_before`; one that says none is not of two
+    fn pair_before(&self) -> bool {
+        matches!(self.m.get("pair_before"), Some(J::Bool(true)))
+    }
+}

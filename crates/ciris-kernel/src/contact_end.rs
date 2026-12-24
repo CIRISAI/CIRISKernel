@@ -18,8 +18,8 @@
 //! owner's statement key by since 0.9.1, CC 2.4.1.1 "An end is a cut"). Under a revocation that states a moment the binding stands where the
 //! revocation has it in its past and its own instant is before the moment ([`SeatRow::revocation_spares`]), or where the reader held it
 //! first ([`SeatRow::held_first`]) and that instant is before the moment too; under one with no moment it never stands. An instant alone holds nothing up. The rule is read for BOTH
-//! statement keys. A rotation of the key is a further end of it, read as [`key_end::counts_by`] reads it (the rotation must have the binding
-//! in its past): that part is kept. A revocation of the key signed by another device ends nothing. The end rows are named among the end rows.
+//! statement keys. A rotation of the key is a further end of it, read as any end that states no moment (0.11.0): the binding stands
+//! where the rotation has it in its past, or where the reader held it first ([`SeatRow::held_first`]). A revocation of the key signed by another device ends nothing. The end rows are named among the end rows.
 //! **Where `contact` and the shipped seat reading differ**: [`seat::live_owner`] reads the NODE key by [`key_end::revoked_at`] before any
 //! binding, so a node whose key has any revocation owns nothing; `contact` reads the node key by the act rule too, as ruled. A binding the cut
 //! holds up under a bounded revocation of the node key (in its past, dated before the moment, or held first) stands here and not to `live_owner`.
@@ -153,11 +153,16 @@ fn bindings<R: ContactRow, S: CutSpec<R>>(
 
 // the rows that end binding `bi` through its statement key `k`: the key's own revocations that void it by the ONE act rule
 // ([`seat::voiding_revocations`], as [`seat::live_owner`] reads the owner's statement key), and a rotation of the key that does not have the
-// binding in its past (the part of [`key_end::counts_by`] the act rule does not read)
+// binding in its past and that the reader did not hold the binding before (CC 2.4.1.1: a rotation states no moment, and is read as any
+// end: a person who renews a key has not left their contacts)
 fn ends_of_key<R: ContactRow>(c: &Concluded<'_, R>, bi: usize, k: &R::Key) -> Vec<usize> {
     let mut out = seat::voiding_revocations(c, bi, k);
     for (e, reach) in key_end::key_ends(c, k, &BTreeSet::new()) {
-        if matches!(reach, Reach::Past) && c.g.row(e).record().is_some() && !c.g.in_past(bi, e) {
+        if matches!(reach, Reach::Past)
+            && c.g.row(e).record().is_some()
+            && !c.g.in_past(bi, e)
+            && !c.g.row(bi).held_first(c.g.row(e))
+        {
             out.push(e);
         }
     }

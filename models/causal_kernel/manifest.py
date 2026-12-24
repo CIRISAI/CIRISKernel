@@ -14,9 +14,12 @@ CC 4.2.1, CC 4.5.5, CC 2.7.7, CC 2.4.1.1). One pure function: stands(mid, W) -> 
                     (a bounded grants part is "waits")
     blob_checked    the blob is held and the host read it (blob fact `read`, default True): the comparison was made
 
+An INSTALLER (CC 3.1.2.1, page section 9) is read as an approval is, with blob facts `files` (the file count) and `file_digest` (the entry's SHA-256; either absent = not read: the row waits) that
+must be 1, `evidence_refs` a sequence of two different digests (the blob's first) and at least one cite (none: edition2_payload_invalid).
+
 THE WORLD `W` (a dict; every key optional, absent = empty / all complete):
     rows        list of held manifest rows (m, the slot's rows, the superseding rows, the cited rows), each a dict:
-                id, kind ("build" | "tree" | "approval"), signer, project, version, target, head, stands_on,
+                id, kind ("build" | "tree" | "approval" | "installer"), signer, project, version, target, head, stands_on,
                 cites [ids], desc (what two rows of one slot must agree on: the build descriptor; an approval's
                 cited blob), supersedes (id or None), blob (None = not held, else the blob facts, below)
     other       ids of held rows that are not manifest rows
@@ -77,7 +80,10 @@ import root as RT  # noqa: E402
 
 MUT = set()
 PARTS = ("slot", "withdrawals", "grants", "answers", "bindings", "receipts")
-FAMILY = {"build": "provenance:build_manifest", "tree": "provenance:file_manifest", "approval": "agent_files:build"}
+FAMILY = {"build": "provenance:build_manifest", "tree": "provenance:file_manifest", "approval": "agent_files:build",
+          "installer": "agent_files:installer"}
+BLOBBED = ("approval", "installer")           # the kinds whose project and version are the blob's, and that wait without it (the installer's payload, standing and verdicts are the approval's)
+PAYLOAD = "edition2_payload_invalid"
 ATTEST = "infra:attest"
 OWNER_TOKENS = ("acceptance_other_binding", "owner_binding_other_key", "grantee_has_no_owner")
 
@@ -219,6 +225,35 @@ def _wd(W, rid):
     return any(r == "stands" for r in rs), any(r == "waits" for r in rs)
 
 
+def _blob(r):
+    """The blob a row is judged by: its blob fact, and for an INSTALLER whose file count the host did not state (`files` absent), a blob held and not
+    read (it waits, `blob_checked` false, and gives no project or version). The entry's digest is asked only of a blob that lists exactly one file: one that lists none or several
+    has no one entry, and a blob that fails its format (`codec`) lists nothing that can be counted; both are refused and never wait. MUTATIONS installer_files_unread,
+    installer_digest_first (the digest is asked before the count), installer_codec_waits (a blob that fails its format waits for its count)."""
+    b = r.get("blob")
+    if r["kind"] == "installer" and b is not None and b.get("read", True) and "installer_files_unread" not in MUT:
+        if b.get("codec") and "installer_codec_waits" not in MUT:
+            return b
+        if b.get("files") is None:
+            return {"read": False}
+        if b.get("file_digest") is None and "installer_filedigest_unread" not in MUT and (b["files"] == 1 or "installer_digest_first" in MUT):
+            return {"read": False}
+    return b
+
+
+def installer_form(m):
+    """What the installer's SECOND digest is: "whole" where it is the SHA-256 the tree blob's one entry states (`file_digest`: the whole file), "chunk_manifest"
+    where it is another (a version 1 chunk manifest's digest, CC 3.1.3.4: the joined bytes' SHA-256 is then compared with the entry's at arrival,
+    blob.installer_bytes), "unread" where the blob is not held, not read, or states no file count or no digest (the row waits). MUTATION installer_form_whole."""
+    b = _blob(m)
+    er = list(m.get("evidence_refs", ()))
+    if b is None or not b.get("read", True) or len(er) != 2:
+        return "unread"
+    if "installer_form_whole" in MUT:
+        return "whole"
+    return "whole" if er[1] == b.get("file_digest") else "chunk_manifest"
+
+
 def judge(W, mid, seen=()):
     rows = {r["id"]: r for r in W.get("rows", ())}
     if mid not in rows:                             # the row asked about is not held: a wait on it
@@ -243,31 +278,48 @@ def judge(W, mid, seen=()):
                 wait.add(("bound:" + p, mid))
 
     # section 6: the blob: raw facts the caller states (the crate decodes nothing), compared with the row here
-    blob = m.get("blob")
+    blob = _blob(m)
     read = blob is not None and (blob.get("read", True) or "blob_checked_ignores_read" in MUT)
     checked = read
+    if kind == "installer":
+        # row-only facts, refused from the held row whatever the blob: no cites at all is the door's refusal (edition2_payload_invalid);
+        # evidence_refs is a sequence of exactly two different digests (the tree blob's, then the installer's own)
+        if not m.get("cites") and "installer_cites_unread" not in MUT:
+            R(-1, PAYLOAD)
+        er = list(m.get("evidence_refs", ()))
+        if "installer_refs_unread" not in MUT and (len(er) != 2 or er[0] == er[1]):
+            R(0, PAYLOAD)
     if "blob_checked_always" in MUT:                # PLANT: the descriptor check reported as made
         checked = True
     if blob is None:
-        if kind == "approval" and "approval_stands_without_blob" not in MUT:
+        if kind in BLOBBED and "approval_stands_without_blob" not in MUT:
             wait.add(("blob", mid))
-        elif kind != "approval" and "build_blob_required" in MUT:        # PLANT: a build row waits on its blob
+        elif kind not in BLOBBED and "build_blob_required" in MUT:        # PLANT: a build row waits on its blob
             wait.add(("blob", mid))
-        elif kind != "approval" and "build_blob_missing_refused" in MUT:  # PLANT: a blob not held is a mismatch
+        elif kind not in BLOBBED and "build_blob_missing_refused" in MUT:  # PLANT: a blob not held is a mismatch
             R(0, "build_manifest_descriptor_mismatch")
     elif not read:
-        if kind == "approval":
+        if kind in BLOBBED:
             wait.add(("blob", mid))                 # held, but the host did not read it: an approval cannot stand on that
     elif "blob_unread" not in MUT:
         mismatch = "build_manifest_descriptor_mismatch"
-        if kind == "approval":
+        if kind in BLOBBED:
             # P3:196: the blob's digest is among the row's evidence_refs (no length: the row carries none), the codec's
-            # own token, then the blob's target against the family's target; project and version are the blob's
-            if blob["digest"] not in m.get("evidence_refs", ()) and "approval_digest_unread" not in MUT:
+            # own token, then the blob's target against the family's target; project and version are the blob's.
+            # An installer: the blob's digest is the FIRST of its two, then the codec's token, then exactly ONE file, then the target
+            er = list(m.get("evidence_refs", ()))
+            if kind == "installer":
+                bad_digest = (not er or blob.get("digest") != er[0]) and "installer_digest_any" not in MUT or \
+                    ("installer_digest_any" in MUT and blob.get("digest") not in er)
+            else:
+                bad_digest = blob.get("digest") not in er
+            if bad_digest and "approval_digest_unread" not in MUT:
                 R(0, mismatch)
             elif blob.get("codec"):
                 R(0, blob["codec"])
-            elif blob["target"] != m["target"] and "blob_fields_unread" not in MUT:
+            elif kind == "installer" and blob.get("files") != 1 and "installer_files_any" not in MUT:
+                R(0, "file_manifest_empty_files" if blob.get("files") == 0 and "installer_empty_as_mismatch" not in MUT else mismatch)
+            elif blob.get("target") != m["target"] and "blob_fields_unread" not in MUT:
                 R(0, mismatch)
         else:
             # P3:85, P3:114: a fetcher checks size before hashing; then the codec's token; then project, version, target
@@ -281,7 +333,7 @@ def judge(W, mid, seen=()):
                     and "blob_fields_unread" not in MUT:
                 R(0, mismatch)
     # an approval's project and version are the blob's: a blob not held, or held and unread, gives none
-    if kind == "approval":
+    if kind in BLOBBED:
         got = blob if blob is not None and blob.get("read", True) else {}
         proj, ver = got.get("project"), got.get("version")
     else:
@@ -311,12 +363,12 @@ def judge(W, mid, seen=()):
             qw, _ = _wd(W, p)
             if qw and "equivocation_withdrawn_counts" not in MUT:
                 continue
-            if kind == "approval":
+            if kind in BLOBBED:
                 if "equivocation_approval_unread" in MUT:
                     continue
-                if m.get("blob") is None or not m["blob"].get("read", True):
+                if _blob(m) is None or not _blob(m).get("read", True):
                     continue                        # m's own blob wait is already named
-                qb = q.get("blob")
+                qb = _blob(q)
                 if qb is None or not qb.get("read", True):
                     if "approval_eq_blob_unheld_ignored" in MUT:
                         continue
@@ -509,7 +561,7 @@ def judge(W, mid, seen=()):
            "signer_granted": sgv, "supersedes": m.get("supersedes")}
     if "signer_granted_reads_slot" in MUT and sgv == "yes" and any(l in (1, 2, 3) for l, *_ in ref):
         res["signer_granted"] = "no"                  # PLANT: signer_granted follows the row's own slot
-    if "signer_granted_reads_blob" in MUT and sgv == "yes" and kind != "approval" and blob is None:
+    if "signer_granted_reads_blob" in MUT and sgv == "yes" and kind not in BLOBBED and blob is None:
         res["signer_granted"] = "waits"               # PLANT: signer_granted follows the blob
     if "signer_granted_reads_cites" in MUT and sgv == "yes" and any(l == 17 for l, *_ in ref):
         res["signer_granted"] = "no"                  # PLANT: signer_granted follows a cited row

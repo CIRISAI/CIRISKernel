@@ -27,6 +27,7 @@ struct FRow {
     digest: String,
     redacted: Vec<String>,
     carries: bool,
+    inst: Option<(String, Option<u64>, Vec<String>)>,
 }
 
 impl AudienceRow for FRow {
@@ -69,6 +70,11 @@ impl FileRow for FRow {
     }
     fn carries_bytes(&self) -> bool {
         self.carries
+    }
+    // an installer row's own bytes, or a chunk its manifest lists: the host's fact (the fixture's `installer`)
+    fn installer_bytes_of(&self, d: &String) -> Option<ciris_kernel::blob::InstallerBytes> {
+        let (own, entry, chunks) = self.inst.as_ref()?;
+        (d == own || chunks.contains(d)).then_some(ciris_kernel::blob::InstallerBytes { entry: *entry })
     }
 }
 
@@ -161,6 +167,13 @@ fn frow(j: &J) -> FRow {
         digest: j.at("digest").s().to_string(),
         redacted: j.get("redacted_claim_keys").map(|v| v.strs()).unwrap_or_default(),
         carries: j.get("carries_bytes").map(|v| v.b()).unwrap_or(true),
+        inst: j.get("installer").filter(|v| !v.is_null()).map(|i| {
+            (
+                i.at("own").s().to_string(),
+                i.get("entry").filter(|x| !x.is_null()).map(|x| x.i() as u64),
+                i.get("chunks").filter(|x| !x.is_null()).map(|x| x.strs()).unwrap_or_default(),
+            )
+        }),
     }
 }
 
@@ -206,7 +219,7 @@ fn link_of(j: &J) -> LinkFacts<String> {
 // the verdict, written the way the model writes it: (word, the row waited on)
 fn render(v: &Verdict<String>) -> (String, Option<String>) {
     match v {
-        Verdict::Wait(Pending::Row(x)) => (v.word().to_string(), Some(x.clone())),
+        Verdict::Wait(Pending::Row(x)) | Verdict::Wait(Pending::TreeBlob(x)) => (v.word().to_string(), Some(x.clone())),
         other => (other.word().to_string(), None),
     }
 }
@@ -401,6 +414,27 @@ fn families_that_declare_no_size() {
             eprintln!("{}: got {got:?}, want {want:?}", c.at("name").s());
         }
     }
+    for c in fx.at("installer_bytes").arr() {
+        use ciris_kernel::blob::{installer_arrived, Chunked, InstallerArrived};
+        n += 1;
+        let u = |k: &str| c.get(k).filter(|x| !x.is_null()).map(|x| x.i() as u64);
+        let chunked = c.get("chunk_sizes").filter(|x| !x.is_null()).map(|cs| Chunked {
+            chunk_sizes: cs.arr().iter().map(|x| x.i() as u64).collect(),
+            total_size: u("total_size").unwrap_or(u64::MAX),
+            joined_len: u("joined_len").unwrap_or(u64::MAX),
+        });
+        let got = match installer_arrived(u("entry"), u("length").unwrap_or(0), c.at("sha_ok").b(), chunked.as_ref()) {
+            InstallerArrived::Ok => "ok",
+            InstallerArrived::Mismatch => "mismatch",
+            InstallerArrived::WaitTreeBlob => "wait_tree_blob",
+            _ => "other",
+        };
+        if vec![got.to_string()] != c.at("want").strs() {
+            bad += 1;
+            eprintln!("{}: got {got}, want {:?}", c.at("name").s(), c.at("want").strs());
+        }
+    }
+    assert_eq!(Pending::TreeBlob("x".to_string()).as_str(), "wait_tree_blob");
     report(
         "families that declare no size, the plane of an undeclared fetch, and the bytes arrived (check_blob.py)",
         n,

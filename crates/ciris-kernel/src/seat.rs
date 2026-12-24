@@ -273,7 +273,7 @@ pub trait SeatRow: Row {
     /// Whether the reader held this row before it held the row `end`: the reader's own fact, from its store (CC 2.4.1.1), and nothing else. A
     /// settled count is no part of it: the settled act keeps standing by its own rule (CC 2.7.8), and a row counted in it stands through
     /// it for nothing else. Asked for an act and the own revocation of the key that signed it, where the revocation states a
-    /// moment. Compare the statement the revoked key signed on this row with the revocation's own; another key's statement held
+    /// moment; and by [`crate::contact_end::contact`] for a binding and a ROTATION of a statement key of it. Compare the statement the revoked key signed on this row with the revocation's own; another key's statement held
     /// early says nothing of it. Equal instants, or a row dropped and received again after the revocation, are not first.
     /// It is not enough: the act's own instant must also be before the moment ([`SeatRow::revocation_spares`]).
     /// Default: `false`, not held first: the act then stands only in the revocation's past.
@@ -3674,7 +3674,7 @@ fn lists_holders<R: SeatRow>(g: &R) -> bool {
 }
 
 /// Whether `o` is a founding row (its object is its own id).
-fn founding<R: SeatRow>(o: &R) -> bool {
+pub(crate) fn founding<R: SeatRow>(o: &R) -> bool {
     o.obj() == Some(Obj::Row(o.id().clone()))
 }
 
