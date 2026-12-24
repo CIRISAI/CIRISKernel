@@ -1,5 +1,26 @@
 # Changelog — ciris-kernel
 
+## [0.11.1]
+
+A patch. No API change. Closes #160 (CC 2.4.1.1, CC 2.7.8; ruled by the Constitution on 2026-12-23).
+
+**Same signature, different answer** (`key_end::counts_for`, `counts_by`, `KeyReading`, and what reads them: every seat count, a window's answers, an election's ballots, `key_grant::concludes`, consent)
+
+- **A voice of a key that revoked itself.** Until now it counted for a reader any of whose own rows had it in its past, whatever the row was about. Now, beside the
+  key's own revocation (a key-lane revocation or its registered self-unseat), it counts only as part of a counted ACT the reader acknowledged before it held the revocation: a row the reader signed over the act's
+  object is the act, or has it in its past, without the revocation there. An acknowledged act is not reopened; a voice held first, or dated before the moment, is spared by neither.
+  A count final by acknowledgement keeps standing for everyone, and a rotation still takes back no voice a reader took up.
+- **A row a key signed alone** (a key grant, a consent, an attestation, a duty holder's receipt). Beside the key's own revocation it now also needs its own instant to be before the moment
+  the revocation states; one that states no instant stands only in the revocation's past. And it stands where the store says it was held first (`SeatRow::held_first`), beside a
+  revocation with a moment or a rotation, not only where a row of the reader's own has it in its past. With `held_first` left at its default, nothing is added.
+- **A revocation that states no moment** voided every voice of the key, a settled act's too. Now it still voids every row the key signed alone, in its past or not, held first or not; but a voice in a count stands
+  in the revocation's past, in an act final by acknowledgement, or, for a reader, in an act it acknowledged; and an accepted seat or a founding record under a settled or acknowledged act
+  counted over it. Leaving the moment out no longer unmakes what a count settled (ruled 2026-12-24).
+- Unchanged: key rosters, and accepted seats and founding records in the revocation's past.
+
+**For a host:** `SeatRow::held_first(end)` is now also asked by `key_end` for a row signed alone, with the revocation or the rotation of its signer as `end`. It is never asked for a voice in a
+count or an acknowledgement. Give a key grant its instant (`KeyEndRow::instant`).
+
 ## [0.11.0]
 
 API additions, with the breaks listed first. Pinned text: CIRISConstitution rc24 `f9859c61` (CC 3.1.9.2, CC 3.1.2.1 "An installer", CC 3.2 "Canonical `cohort_subkind: pair`", CC 2.4.1.1 `revoked_after`), and the Constitution's answers of 2026-12-23.
@@ -79,7 +100,7 @@ instant (`instant < moment`) and never answer from `act_in_past` where the act s
 Ruled by the Constitution on 2026-12-23.
 
 **Not yet so for a signature in a count:** a voice a reader took up before it held the key's revocation (a row of the reader's own has it in its past) still counts for that reader, whatever
-date it states (`key_end::counts_for`), and so does a key grant. Ruled to change; it needs its own rule for the acts a reader has already acknowledged first, and comes after 0.11.0.
+date it states (`key_end::counts_for`), and so does a key grant. Ruled to change; it needs its own rule for the acts a reader has already acknowledged first, and comes after 0.11.0. (Done in 0.11.1.)
 
 ## [0.10.0]
 

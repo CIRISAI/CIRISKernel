@@ -57,7 +57,7 @@ def halt_rows():
 
 
 HKEYS = [KE.rec("k" + k, k, 0, None, typ="pseudonym") for k in ("h1", "h2", "h3")]
-ELECTION = [EL.G5, EL.LM] + EL.H5 + [dict(EL.EC, id="x")]         # C seated by three first choices of five
+ELECTION = EL.opened([EL.G5, EL.LM] + EL.H5 + [dict(EL.EC, id="x")])      # C seated by three first choices of five, with its opening
 EKEYS = [KE.rec("k" + k, k, 0, None, typ="pseudonym") for k in "ABCDE"]
 EROT = [KE.rec("qE", "E2", 1, None, names=("kE",), succ_of="E", at_old=1, typ="pseudonym")]
 
@@ -143,6 +143,7 @@ X0 = x_row("ABCD", at=0)
 XS = x_row("ABCD", at=3)
 XL = x_row("ABCD", at=3, cites=("vC",))              # signed at 3, its past holding C's revocation: a late vote
 VC2 = KE.revoke("vC", "C", 2, names=("kC",))
+VCN = KE.revoke("vC", "C", None, names=("kC",))      # it states no moment
 KT = KE.rec("kT", "T", 0, None, typ="pseudonym")
 QT0 = KE.rec("qT", "T", 1, None, names=("kC",), succ_of="C", at_old=1, typ="pseudonym")
 QDX = KE.rec("qD", "D2", 1, None, names=("kD", "x"), succ_of="D", at_old=1, typ="pseudonym")
@@ -320,6 +321,46 @@ CUT = [
     ("and for p3, which only cosigned xm (STRICT own_row, review-48 R2s: a cosignature listed on another's row is no "
      "row of p3's line): p3 has no line, xm and r2 are cut as for a fresh reader, and x stays in force",
      "window", RF.W + [RF.X, R2, RF.UND], LREC + [KE.revoke("v2", "p2", 0)], "p3", None, ("AG", "agent", "g"), False),
+    # #160 (ruled 2026-12-23): under a key's OWN revocation a reader keeps the ACT it acknowledged, never the voice (CC 2.7.8, CC 2.4.1.1)
+    ("the act, not the voice: F holds a row of its own over no room that has x in its past: it acknowledged no head, and C's voice falls",
+     "seat", CH.ROOM + [X5, CK.row("nF", "note", "F", ("x",))], recs() + [VC2], "F", "x", None, False),
+    ("and one over another room: the same", "seat", CH.ROOM + [X5, CK.row("nF", "note", "F", ("x",), room="Q")], recs() + [VC2], "F",
+     "x", None, False),
+    ("and beside a rotation, which takes back no voice taken up: x concludes", "seat", CH.ROOM + [X5, CK.row("nF", "note", "F", ("x",))],
+     recs() + [QC0], "F", "x", None, True),
+    ("F took up C's cosign row and not the act x it was counted in: the voice alone keeps nothing", "seat",
+     CH.ROOM + [CC, CK.row("nF", "note", "F", ("cC",), room="g"), XCC], recs() + [VC2], "F", "x", None, False),
+    ("and F acknowledged x, which names C's cosign row: x concludes", "seat", CH.ROOM + [CC, XCC, rack("rF", "F")], recs() + [VC2], "F",
+     "x", None, True),
+    ("the moment spares no voice, held first or not: x at 1, before the moment 2, C's key naming its record alone", "seat",
+     CH.ROOM + [dict(x_row("ABCD", at=1), held_first=("vC",))], recs() + [VC2], None, "x", None, False),
+    ("what F held void stays void: its acknowledgement has D's revocation in its past, C's comes later: x is one short with D cut", "seat",
+     CH.ROOM + recs() + [X5, KE.revoke("vD", "D", 2, names=("kD",)), rack("rF", "F", ("x", "vD")), VC2], [], "F", "x", None, False),
+    ("an election's seating a reader acknowledged: E's key revokes itself beside its ballot, A holds the seating: C stays seated", "seat",
+     ELECTION + [rack("rA", "A")], EKEYS + [KE.revoke("vE", "E", 0, names=("kE", "g"))], "A", "x", None, True),
+    ("and for a reader with no row: the ballot falls, two to two", "seat", ELECTION + [rack("rA", "A")],
+     EKEYS + [KE.revoke("vE", "E", 0, names=("kE", "g"))], None, "x", None, False),
+    ("a landing a reader acknowledged: h2 revokes itself beside its confirmation: the halt stays confirmed for h1", "window",
+     halt_rows() + [rack("r1", "h1")], HKEYS + [KE.revoke("v2", "h2", 0, names=("g",))], "h1", "x", None, True),
+    ("and for a reader with no row: the landing concludes nothing", "window", halt_rows() + [rack("r1", "h1")],
+     HKEYS + [KE.revoke("v2", "h2", 0, names=("g",))], None, "x", None, False),
+    # a revocation that states no moment (CC, 2026-12-24): it voids what the key signed alone, and unmakes no counted act that stands
+    ("no moment stated, x in the revocation's past: C's voice stands", "seat", CH.ROOM + [X5],
+     recs() + [KE.revoke("vC", "C", None, names=("kC", "x"))], None, "x", None, True),
+    ("no moment stated, x beside it: C's voice falls for a reader with no line", "seat", CH.ROOM + [X5, rack("rF", "F")], recs() + [VCN], None, "x",
+     None, False),
+    ("and F, which acknowledged x, keeps it", "seat", CH.ROOM + [X5, rack("rF", "F")], recs() + [VCN], "F", "x", None, True),
+    ("and with x final it stands for everyone", "seat", CH.ROOM + [X5] + REC4, recs() + [VCN], None, "x", None, True),
+    ("the same where the revoked key signed x itself (A), x final", "seat", CH.ROOM + [X5] + [rack("rF", "F"), rack("rG", "G"), rack("rB", "B"),
+                                                                                       rack("rE", "E")],
+     recs() + [KE.revoke("vA", "A", None, names=("kA",))], None, "x", None, True),
+    ("C's founding seat beside a revocation with no moment, x final and counted over it: C keeps the seat", "seat", CH.ROOM + [X5] + REC4,
+     recs() + [VCN], None, None, ("C", "member", "g"), True),
+    ("and for F, which acknowledged x", "seat", CH.ROOM + [X5, rack("rF", "F")], recs() + [VCN], "F", None, ("C", "member", "g"), True),
+    ("and with no such act C's seat falls", "seat", CH.ROOM, recs() + [VCN], None, None, ("C", "member", "g"), False),
+    ("a reader's own fact makes no act final: E's receipt held before E's revocation, beside it, is not clean: three of the four needed",
+     "seat", CH.ROOM + [X5] + REC4[:3] + [dict(REC4[3], held_first=("vE",), at=1)],
+     recs() + [KE.revoke("vE", "E", 5, names=("kE",)), VC2], None, "x", None, False),
 ]
 
 
@@ -390,7 +431,30 @@ FK_CASES = [
                       KE.rec("qT2", "T2", 1, None, names=("kC", "g2"), succ_of="C", at_old=1, typ="pseudonym")],
      [], "g2", "C", None, False),
 ]
-ROSTER_DIRECT = FK_CASES + [
+# a row a key signed ALONE, beside the key's own revocation at 3 or its rotation: aT at 2 or 4 (#160)
+LONE1 = lambda at, ra=3, first=("rvT",), more=(): [KE.rec("kT", "T", 0, None, typ="pseudonym"),
+    dict(CK.row("aT", "note", "T", ("kT",)), held_first=tuple(first), **({} if at is None else {"at": at})),
+    KREV("rvT", "T", ra, ("kT",))] + list(more)
+TOOK = (CK.row("rF", "note", "F", ("aT",)),)
+LONE1_CASES = [
+    ("signed alone, dated before the moment, held first by the store's word: it counts", [], LONE1(2), "aT", "T", None, True),
+    ("and dated at the moment: it counts nothing", [], LONE1(3), "aT", "T", None, False),
+    ("and stating no instant: it counts nothing", [], LONE1(None), "aT", "T", None, False),
+    ("and under a revocation with no moment: it counts nothing", [], LONE1(2, ra=None), "aT", "T", None, False),
+    ("and not held first: it counts nothing", [], LONE1(2, first=()), "aT", "T", None, False),
+    ("signed alone, taken up by F and dated after the moment: it counts nothing for F", [], LONE1(4, first=(), more=TOOK), "aT", "T", "F",
+     False),
+    ("and dated before it: it counts for F", [], LONE1(2, first=(), more=TOOK), "aT", "T", "F", True),
+    ("signed alone and held before the key's rotation: it counts", [], LONE1(2, first=("rot",))[:2] + [
+        KE.rec("rot", "T2", 3, None, names=("kT",), succ_of="T", at_old=3, typ="pseudonym")], "aT", "T", None, True),
+    ("and not held before it: it counts nothing", [], LONE1(2, first=())[:2] + [
+        KE.rec("rot", "T2", 3, None, names=("kT",), succ_of="T", at_old=3, typ="pseudonym")], "aT", "T", None, False),
+]
+LONE1_CASES += [
+    ("a voice taken up by F over no room, beside the key's own seat-lane revocation: it counts nothing for F", CH.ROOM + [X5],
+     recs() + [CK.row("nF", "note", "F", ("x",)), ST.unseat("uC", "C", "C", "registered", "C", "self", ("kC", "aG"))], "x", "C", "F", False),
+]
+ROSTER_DIRECT = FK_CASES + LONE1_CASES + [
     ("r106 K1r: a key's row concurrent with its registered self-unseat (the seat lane's revocation) counts nothing",
      [], KUR, "gt", "N", None, False),
     ("and its row the self-unseat names counts", [], KUR, "a1", "N", None, True),
@@ -559,7 +623,9 @@ SUCCESSOR = [
 PLANTS = (("key_view_unread", ST.MUT), ("cosigner_key_unchecked", ST.MUT), ("window_key_view_unread", ST.MUT),
           ("ballot_key_view_unread", ST.MUT), ("lift_key_view_unread", ST.MUT), ("receipt_key_view_unread", ST.MUT),
           ("lone_key_view_unread", ST.MUT), ("retired_key_revokes", KE.MUT),
-          ("taken_up_unread", KE.MUT), ("reader_line_unchecked", KE.MUT), ("own_unconcluded_unread", KE.MUT),
+          ("taken_up_unread", KE.MUT), ("voice_taken_up", KE.MUT), ("revoke_all_voice_void", KE.MUT), ("kept_act_unread", KE.MUT), ("kept_other_object", KE.MUT),
+          ("kept_after_end", KE.MUT), ("lone_date_unread", KE.MUT), ("lone_held_first_unread", KE.MUT), ("voice_read_alone", KE.MUT),
+          ("ack_held_first", KE.MUT), ("reader_line_unchecked", KE.MUT), ("own_unconcluded_unread", KE.MUT),
           ("own_claimed_cosigner", KE.MUT), ("registered_end_unread", KE.MUT), ("retired_registered_ends", KE.MUT), ("revoked_key_rotates", KE.MUT), ("void_reopens", KE.MUT), ("registered_count_ends", CP.MUT), ("final_count_unread", KE.MUT), ("final_seat_unread", KE.MUT), ("rotated_seat_unspared", ST.MUT), ("final_protects_late", KE.MUT),
           ("receipt_unclean_counts", ST.MUT), ("receipt_outside_base_counts", ST.MUT), ("rotation_void_unread", KE.MUT), ("voided_successor_kept", KE.MUT),
           ("disputed_key_voices", ST.MUT), ("clean_signers_only", ST.MUT), ("roster_end_any_object", ST.MUT),

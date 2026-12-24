@@ -273,7 +273,9 @@ pub trait SeatRow: Row {
     /// Whether the reader held this row before it held the row `end`: the reader's own fact, from its store (CC 2.4.1.1), and nothing else. A
     /// settled count is no part of it: the settled act keeps standing by its own rule (CC 2.7.8), and a row counted in it stands through
     /// it for nothing else. Asked for an act and the own revocation of the key that signed it, where the revocation states a
-    /// moment; and by [`crate::contact_end::contact`] for a binding and a ROTATION of a statement key of it. Compare the statement the revoked key signed on this row with the revocation's own; another key's statement held
+    /// moment; by [`crate::contact_end::contact`] for a binding and a ROTATION of a statement key of it; and by
+    /// [`crate::key_end::counts_for`] and [`crate::key_end::counts_by`] for a row a key signed alone (a key grant, a consent, an
+    /// attestation) and a revocation or a rotation of that key, never for a voice in a count or an acknowledgement. Compare the statement the revoked key signed on this row with the revocation's own; another key's statement held
     /// early says nothing of it. Equal instants, or a row dropped and received again after the revocation, are not first.
     /// It is not enough: the act's own instant must also be before the moment ([`SeatRow::revocation_spares`]).
     /// Default: `false`, not held first: the act then stands only in the revocation's past.
@@ -7634,6 +7636,35 @@ pub(crate) fn key_row_class<R: SeatRow>(c: &Concluded<'_, R>, r: &R) -> Option<K
     let of_list = |o: &R| self_roster_change(o) || o.evicts().is_some() || o.adds().is_some();
     let top = r.of().or(r.answers()).or(r.landing().map(|(op, _)| op));
     (of_list(r) || top.and_then(|t| c.g.idx(t)).is_some_and(|t| of_list(c.g.row(t)))).then_some(KeyRowClass::List)
+}
+
+/// Whether a key's signature on row `r` is a VOICE in a count, never a row the key signed alone (CC 2.4.1.1): `r` is itself counted by
+/// a group (an offer or an unseat), or speaks for a row a group counts (a cosignature, a ballot, a decline, an answer, a
+/// receipt or landing of a window). Read from the row alone. The Python twin is `key_end.is_voice_row`.
+pub(crate) fn is_voice_row<R: SeatRow>(r: &R) -> bool {
+    match r.seat_kind() {
+        SeatKind::Offer | SeatKind::Unseat => r.conf() == Some(Conf::Group),
+        SeatKind::Cosign
+        | SeatKind::Ballot
+        | SeatKind::Decline
+        | SeatKind::Answer
+        | SeatKind::ElectionOpen
+        | SeatKind::HaltConfirmed => true,
+        SeatKind::Other => {
+            r.key_revocation().is_none() && (r.of().is_some() || r.answers().is_some() || r.landing().is_some())
+        }
+        _ => false,
+    }
+}
+
+/// Whether row `r` is one a group's count makes stand: a counted offer or unseat (an election's seating among them), a window's
+/// landing, the opening of an election, a halt's confirmation. The Python twin is `key_end.is_counted_row`.
+pub(crate) fn is_counted_row<R: SeatRow>(r: &R) -> bool {
+    match r.seat_kind() {
+        SeatKind::Offer | SeatKind::Unseat => r.conf() == Some(Conf::Group),
+        SeatKind::ElectionOpen | SeatKind::HaltConfirmed => true,
+        _ => r.landing().is_some(),
+    }
 }
 
 /// Whether row `x` stands against the key's OWN revocation `e` (a revocation row signed by the key it revokes, which also

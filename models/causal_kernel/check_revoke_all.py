@@ -2,12 +2,12 @@
 """
 check_revoke_all.py: a key's revocation with no `revoked_after` is REVOKE-ALL (key_end.py; rust `key_end::KeyEndRow::revocation`
 returns `(key, Option<T>)`, `key_end::Reach`; CC 2.4.1.1: "Absent member = revoke-all", "every row the key signed is then
-void", "a later revocation MAY lower it and MUST NOT raise it ... the effective bound is the minimum `revoked_after` across
+void", the voices of settled and acknowledged acts apart, "a later revocation MAY lower it and MUST NOT raise it ... the effective bound is the minimum `revoked_after` across
 all of them, absent-member sorting as negative infinity").
 
 The cases: a presented bound answers as before (no answer moves); an absent bound voids every row of the key, those in the
-revocation's past included, and the key is never live; a reader's final count or taken-up line keeps nothing under
-revoke-all; with several revocations the bound is the minimum, an absent one the least, and a later one never raises it
+revocation's past included, and the key is never live; a reader's final count or taken-up line keeps nothing the key
+signed alone under revoke-all, and a voice in a count stands in the revocation's past or in a final count; with several revocations the bound is the minimum, an absent one the least, and a later one never raises it
 (either id order); the bytes kept under a revoke-all (the revocation and its past).
 And the planted breaks of key_end.py (and seat.py's revoked_after_unread), each of which must change a case.
 `fixture()` is the case table for the crate (tools/kernel_fixtures.py writes it to tests/fixtures/revoke_all.json).
@@ -53,9 +53,12 @@ CASES = [
     ("a final count keeps a late row against a presented bound",
      BASE + [revoke("v", "K", 4, names=("a1",))],
      [(("counts", "a2", "K"), False), (("counts_final", "a2", "K", ["a2"]), True)]),
-    ("but keeps nothing against revoke-all",
+    ("but keeps nothing signed alone against revoke-all",
      BASE + [revoke("v", "K", None, names=("a1",))],
      [(("counts", "a1", "K"), False), (("counts_final", "a2", "K", ["a2"]), False)]),
+    ("a voice in a count, beside it: a final count keeps it, in the revocation's past it stands, and otherwise it falls",
+     BASE + [ST.cosign("c1", "K", "x"), ST.cosign("c2", "K", "x"), revoke("v", "K", None, names=("c1",))],
+     [(("counts", "c1", "K"), True), (("counts", "c2", "K"), False), (("counts_final", "c2", "K", ["c2"]), True)]),
     ("several revocations, one absent: the bound is the least, so revoke-all",
      BASE + [revoke("v1", "K", 9, names=("a1",)), revoke("v2", "K", None, names=BOTH)],
      [(("counts", "a1", "K"), False), (("live", "K", 0), False), (("revoked", "K", 0), True)]),

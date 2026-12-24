@@ -233,22 +233,30 @@ def lane_b_problems():
     return bad
 
 
-def keep_rows(end):
-    g = dict(G(names=("arec",)), at=2)
-    e = KE.revoke("rv", "a", None if end == "all" else 3, names=("arec",))
+def keep_rows(end, at=2, first=()):
+    g = dict(G(names=("arec",)), at=at, held_first=tuple(first))
+    e = (KE.rec("rv", "a9", 2, None, typ="node", succ_of="a", at_old=1, sigs=("a", "a9"), names=("arec",)) if end == "rotation" else
+         KE.revoke("rv", "a", None if end == "all" else 3, names=("arec",)))
     u = CK.row("u", "note", "r", ("g",))                                  # a row of reader r that holds the grant, with no end in its past
     return BASE + [AREC, g, e, u]
 
 
-KEEP = [("the reader's own line keeps a grant it held before the end", "after_3", "r", SEALER),
-        ("the reader's own line keeps nothing against a revoke-all", "all", "r", NOTHING(NSL)),
-        ("a reader with no row that holds the grant keeps nothing", "after_3", "z", NOTHING(NSL))]
+# (name, the end, the reader, the answer, the grant's instant, the ends the store held it before): a grant is a row signed alone (#160)
+KEEP = [("the reader's own line keeps a grant it held before the end", "after_3", "r", SEALER, 2, ()),
+        ("the reader's own line keeps nothing against a revoke-all", "all", "r", NOTHING(NSL), 2, ()),
+        ("a reader with no row that holds the grant keeps nothing", "after_3", "z", NOTHING(NSL), 2, ()),
+        ("a grant dated at the moment falls, though the reader's own line held it first", "after_3", "r", NOTHING(NSL), 3, ()),
+        ("a grant the store held before the revocation, dated before the moment, stands", "after_3", None, SEALER, 2, ("rv",)),
+        ("and dated at the moment it falls", "after_3", None, NOTHING(NSL), 3, ("rv",)),
+        ("and under a revoke-all it falls", "all", None, NOTHING(NSL), 2, ("rv",)),
+        ("a grant the store held before the key's rotation stands", "rotation", None, SEALER, 2, ("rv",)),
+        ("and one it did not falls", "rotation", None, NOTHING(NSL), 2, ())]
 
 
 def keep_problems():
     bad = []
-    for n, end, reader, want in KEEP:
-        got = KG.concludes(conclude(keep_rows(end)), "g", reader=reader)
+    for n, end, reader, want, at, first in KEEP:
+        got = KG.concludes(conclude(keep_rows(end, at, first)), "g", reader=reader)
         if got != want:
             bad.append("%s: model %r, want %r" % (n, got, want))
     return bad
@@ -346,9 +354,9 @@ def fixture(with_refs):
         want = SEALER if lane_b_want(end, where, at, held) else NOTHING(NSL)
         cases.append({"name": "lane B: %s %s at %s held %s" % (end, where, at, held), "rows": with_refs(marked(rows), refs), "refs": refs,
                       "gid": "g", "placed": {}, "complete": True, "reader": None, "want": flat(want)})
-    for n, end, reader, want in KEEP:
+    for n, end, reader, want, at, first in KEEP:
         refs = {}
-        cases.append({"name": n, "rows": with_refs(marked(keep_rows(end)), refs), "refs": refs, "gid": "g", "placed": {}, "complete": True,
+        cases.append({"name": n, "rows": with_refs(marked(keep_rows(end, at, first)), refs), "refs": refs, "gid": "g", "placed": {}, "complete": True,
                       "reader": reader, "want": flat(want)})
     force = []
     for n, rows, gid, at, rem, want in LANE_A:

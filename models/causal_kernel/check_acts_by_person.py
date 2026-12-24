@@ -594,9 +594,10 @@ def vote_rows(kind, ra):
     return rows
 
 
-# the vote of a key that revoked itself, read through the key check (the key lane's own rule, unchanged): with a moment it counts where the
-# revocation has it in its past; with none it counts nowhere. Votes are not acts (R3b): nothing of D12 reaches them.
-VOTE_WANT = {(None, "none"): T, (None, "past"): F, (None, "beside"): F, (None, "before"): F,
+# the vote of a key that revoked itself, read through the key check (the key lane's own rule): it counts where the revocation has it in its
+# past, whether or not the revocation states a moment (CC, 2026-12-24: a revocation with no moment voids what the key signed alone, never a
+# voice before it). Votes are not acts (R3b): nothing of D12 reaches them.
+VOTE_WANT = {(None, "none"): T, (None, "past"): T, (None, "beside"): F, (None, "before"): F,
              (100, "none"): T, (100, "past"): T, (100, "beside"): F, (100, "before"): F}
 
 
