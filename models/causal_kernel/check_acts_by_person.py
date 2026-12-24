@@ -403,9 +403,9 @@ case("a post is not withdrawn by another person's device", withdraw_post_other, 
 GZ = ST.found("gcz", "p2", ("p2", "p3", "p4"), {}, cosigners=("p3", "p4"), names=())
 EDGE_WANT = dict(r2=T, r3=T, r4=F, r5=F, r6=T, r7=T)
 # the key's own revocation (D12, row 17a): no moment, every act of the key is void whichever way the two stand, but a seat it accepted
-# before stays (R3a); a moment, the cut: an act in its past and stated before it stands, one beside it falls whatever instant it states, unless held first
+# before stays (R3a); a moment, the cut: an act in its past and stated before it stands, one beside it stands only where it was held first and is dated before the moment
 REV_VOID = dict(rb_before=F, rb_beside=F, rb_after=F, rb_late=F, rb_mom_beside=F, rb_moment=F, rb_mom_past=T,
-                rb_cut=T, rb_cut_late=F, rb_first=T, rb_first_late=T, rb_first_all=F)  # (accept: see EDGE_WANT_ACCEPT)
+                rb_cut=T, rb_cut_late=F, rb_first=T, rb_first_late=F, rb_first_all=F)  # (accept: see EDGE_WANT_ACCEPT)
 # an accepted seat the revocation has in its past stands (R3a), whatever moment it states; any other is read by the cut
 EDGE_WANT_ACCEPT = dict(EDGE_WANT, **dict(REV_VOID, rb_after=T, rb_mom_past=T, rb_cut_late=T))
 EDGE_WANT_ACT = dict(EDGE_WANT, **REV_VOID)
@@ -771,7 +771,7 @@ for _name, _rows, _kept, _want in (
 
 
 PLANTS = ("target_by_key", "own_key_refused", "removed_key_takes_back", "same_key_always", "two_lists_own_refused", "target_by_authority",
-          "kept_ends_unread", "bound_alone", "held_first_unread", "held_first_revoke_all",
+          "kept_ends_unread", "bound_alone", "held_first_any_date", "held_first_unread", "held_first_revoke_all",
           "offer_accept_by_key", "removal_takes_seat", "acceptance_ended_by_any", "founding_key_view_unread", "lone_conferral_kept", "key_row_any_window", "key_row_class_unread", "revoked_list_by_reach", "election_held_unread", "revoked_after_unread", "revoked_seat_unspared", "end_reach_at_landing", "trusted_through_ignored", "offer_withdrawn_by_key", "countersign_held_unread", "links_take", "reconsider_reader_unread", "links_unread", "act_link_in_past_only", "act_end_unreached_unread", "lone_act_by_key", "lone_removal_by_key", "reconsider_target_by_key", "review_by_key", "release_by_key",
           "reply_by_key", "stay_by_key", "resign_by_key", "remover_by_key", "receipt_by_key", "countersign_by_key")
 

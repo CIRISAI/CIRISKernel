@@ -1,5 +1,25 @@
 # Changelog — ciris-kernel
 
+## [0.10.1]
+
+A patch. No API change.
+
+**Same signature, different answer**
+
+- An act of a key that revoked itself with a stated moment (`revoked_after`), held first by the reader and dated AT OR AFTER the moment, now falls. In 0.9.1 and 0.10.0 it
+  stood: holding it first was enough, whatever date it stated. What is signed with a taken key and sent at once is held first by everybody, so the moment ended none of it,
+  and a moment lowered later reached nothing already held. Now an act stands where the revocation has it in its past or the reader held it first, and in both cases only where its own
+  instant is before the moment (CC 2.4.1.1). It is the one rule of every act, of an owner-binding (`seat::live_owner`) and of a contact's end (`contact_end::contact`).
+- Unchanged: a revocation with no moment voids every act; key rosters, accepted seats and founding records keep their own reading.
+
+**For a host:** `SeatRow::revocation_spares(act, act_in_past)` is now also asked for an act held first and beside the revocation, with `act_in_past` false. It must read the act's
+instant (`instant < moment`) and never answer from `act_in_past` where the act states one. An act that states none stands only in the revocation's past.
+`SeatRow::held_first(end)` is "held first" alone: leave a count final by acknowledgement out of it (the settled act stands by its own rule, CC 2.7.8).
+Ruled by the Constitution on 2026-12-23.
+
+**Not yet so for a signature in a count:** a voice a reader took up before it held the key's revocation (a row of the reader's own has it in its past) still counts for that reader, whatever
+date it states (`key_end::counts_for`), and so does a key grant. Ruled to change; it needs its own rule for the acts a reader has already acknowledged first, and comes after 0.11.0.
+
 ## [0.10.0]
 
 API additions, with the breaks listed first. Pinned text: CIRISConstitution rc24 `a5c24aa1`.

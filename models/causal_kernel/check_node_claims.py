@@ -158,6 +158,8 @@ PERSONS = [
      R + [dict(bind("p1b", ("a1b",)), at=35, held_first=("rvD",)), K.KE.revoke("rvD", "p1b", 40, ("a1b",))], owner, True, "p1"),
     ("N7.1d held first, the revocation stating no moment: it falls",
      R + [dict(bind("p1b", ("a1b",)), at=35, held_first=("rvD",)), K.KE.revoke("rvD", "p1b", None, ("a1b",))], owner, True, None),
+    ("N7.1e held first, the revocation stating 25, before the binding: it falls",
+     R + [dict(bind("p1b", ("a1b",)), at=35, held_first=("rvD",)), K.KE.revoke("rvD", "p1b", 25, ("a1b",))], owner, True, None),
     ("N7.2 the same stating 25, before the binding: it falls",
      R + [dict(bind("p1b", ("a1b",)), at=35), K.KE.revoke("rvD", "p1b", 25, ("a1b",))], owner, True, None),
     ("N7.3 the same stating no moment: it falls",

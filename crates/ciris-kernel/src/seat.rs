@@ -259,7 +259,8 @@ pub trait SeatRow: Row {
     /// The adapter knows both instants. Default: `false`, so a row type that presents no moment voids every act.
     ///
     /// The instant alone holds no act up (CC 2.4.1.1 "An end is a cut"): the kernel asks this only for an act the revocation
-    /// has in its past. For one beside it, see [`SeatRow::held_first`].
+    /// has in its past, or, with `act_in_past` false, for one the reader held first ([`SeatRow::held_first`]): there the instant decides, and
+    /// an act that states none is not spared. Never answer from `act_in_past` where the act states an instant.
     fn revocation_spares(&self, _act: &Self, _act_in_past: bool) -> bool {
         false
     }
@@ -269,11 +270,12 @@ pub trait SeatRow: Row {
     fn revocation_bounded(&self) -> bool {
         false
     }
-    /// Whether the reader held this row before it held the row `end`, or a count final by acknowledgement holds it: the
-    /// reader's own fact, from its store (CC 2.4.1.1: an act the key signed "also stands where the reader held it before it
-    /// held the end"). Asked for an act and the own revocation of the key that signed it, where the revocation states a
+    /// Whether the reader held this row before it held the row `end`: the reader's own fact, from its store (CC 2.4.1.1), and nothing else. A
+    /// settled count is no part of it: the settled act keeps standing by its own rule (CC 2.7.8), and a row counted in it stands through
+    /// it for nothing else. Asked for an act and the own revocation of the key that signed it, where the revocation states a
     /// moment. Compare the statement the revoked key signed on this row with the revocation's own; another key's statement held
     /// early says nothing of it. Equal instants, or a row dropped and received again after the revocation, are not first.
+    /// It is not enough: the act's own instant must also be before the moment ([`SeatRow::revocation_spares`]).
     /// Default: `false`, not held first: the act then stands only in the revocation's past.
     ///
     /// This is one reader's fact: two readers that received the rows in another order may answer differently, and stay so. A
@@ -7574,9 +7576,10 @@ pub fn author_person_at<R: SeatRow + crate::key_end::KeyEndRow, S: CutSpec<R>>(
 
 /// A key's OWN revocation voids its act on row `at` (D12, row 17a, CC 2.4.1.1), whether or not the revocation has the act in
 /// its past, unless the cut holds it (CC 2.4.1.1 "An end is a cut"), under a revocation that states a moment: the revocation has
-/// the act in its past and the act's own instant, where it states one, is before the moment ([`SeatRow::revocation_spares`]); or
-/// the reader held the act first ([`SeatRow::held_first`]). An instant alone holds nothing up: it is the word of whoever holds
-/// the key. Or the act is a seat the person accepted and
+/// the act in its past, or the reader held the act first ([`SeatRow::held_first`]); and in both cases the act's own instant is
+/// before the moment ([`SeatRow::revocation_spares`]; an act that states none stands only in the past). An instant alone holds
+/// nothing up: it is the word of whoever holds the key. Nor does holding it first alone: what is signed with a taken key and sent
+/// at once is held first by everybody, and the moment is there to end it. Or the act is a seat the person accepted and
 /// the revocation has it in its past (R3a). A revocation that states no moment spares nothing else. Votes keep their own rule
 /// ([`author_person_at`]). The Python twin is `seat.revoked_after_act`.
 fn own_revocation_voids<R: SeatRow>(c: &Concluded<'_, R>, at: usize, k: &R::Key) -> bool {
@@ -7599,7 +7602,7 @@ pub(crate) fn voiding_revocations<R: SeatRow>(c: &Concluded<'_, R>, at: usize, k
                 Some(v) => !v,
                 None => {
                     let past = c.g.in_past(at, e);
-                    !(past && er.revocation_spares(act, past) || er.revocation_bounded() && act.held_first(er))
+                    !((past || er.revocation_bounded() && act.held_first(er)) && er.revocation_spares(act, past))
                 }
             }
         })
@@ -12407,7 +12410,7 @@ fn live_binding_rows<R: SeatRow + crate::key_end::KeyEndRow, S: CutSpec<R>>(
     seats
         .owner_rows_by(node)
         .into_iter()
-        // a binding its statement key's revocation has in its past, stated before the moment, stands, as one held first does;
+        // a binding its statement key's revocation has in its past, stated before the moment, stands, as one held first and so dated does;
         // any other falls (CC 2.4.1.1 "An end is a cut"): the one act rule, [`own_revocation_voids`]
         .filter(|x| {
             !crate::key_end::revoked_at(c, &x.2, at)

@@ -17,7 +17,7 @@
 //! revoked itself and the ONE act rule does not hold the binding up (`seat::voiding_revocations`: the rule [`seat::live_owner`] reads the
 //! owner's statement key by since 0.9.1, CC 2.4.1.1 "An end is a cut"). Under a revocation that states a moment the binding stands where the
 //! revocation has it in its past and its own instant is before the moment ([`SeatRow::revocation_spares`]), or where the reader held it
-//! first ([`SeatRow::held_first`]); under one with no moment it never stands. An instant alone holds nothing up. The rule is read for BOTH
+//! first ([`SeatRow::held_first`]) and that instant is before the moment too; under one with no moment it never stands. An instant alone holds nothing up. The rule is read for BOTH
 //! statement keys. A rotation of the key is a further end of it, read as [`key_end::counts_by`] reads it (the rotation must have the binding
 //! in its past): that part is kept. A revocation of the key signed by another device ends nothing. The end rows are named among the end rows.
 //! **Where `contact` and the shipped seat reading differ**: [`seat::live_owner`] reads the NODE key by [`key_end::revoked_at`] before any

@@ -68,7 +68,7 @@ A contact of person A with C is a live owner-binding by A addressed to C (`for_k
 **2.6** A binding states two keys: the node's (it signs) and the owner's (the key of the owner that signed or cosigned, a device of A or A). It is voided
 where either key's OWN revocation does not let it stand, by the one act rule (CC 2.4.1.1 "An end is a cut"; the rule seat.live_owner reads the owner's
 statement key by since 0.9.1). Under a revocation that states a moment (`revoked_after`) the binding stands where the revocation has it in its past and its
-own instant is before the moment, or where the reader held it before it held the revocation (the reader's own fact, `held_first`); under a revocation with
+own instant is before the moment, or where the reader held it before it held the revocation (the reader's own fact, `held_first`) and that instant is before the moment too; under a revocation with
 no moment it never stands, held first or not. An instant alone holds nothing up. A rotation of the key is a further end of it, read as the key lane reads
 it (the rotation must have the binding in its past). A revocation of the key signed by another device ends nothing. The end rows are named among the end rows.
 Where the node key's bounded revocation spares the binding, seat.live_owner (which reads the node key before any binding: any revocation of it, no owner)
