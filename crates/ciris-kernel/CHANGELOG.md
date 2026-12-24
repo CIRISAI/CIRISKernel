@@ -1,5 +1,21 @@
 # Changelog — ciris-kernel
 
+## [0.11.2]
+
+A patch. No API change. Pinned text: CIRISConstitution rc24 `d1dfb2e5` (one sentence added to CC 2.4.1.1: the rules for a voice, a seat and a founding record hold whether or not a
+revocation states `revoked_after`, as 0.11.1 reads them; the tables are unchanged).
+
+**Same signature, different answer** (`refused_peer::Reader::take`, `bytes`)
+
+- **An invitation from a refused peer into a room whose founding row is not held.** It was read as an invitation into a public room, so no request, and a held row that named it could take it. Whether
+  the room is private cannot be told without that row: it now answers `Take::Waits(WaitOn::Row(room))` where no other line takes it. Two things are unchanged: a key of the node's person is
+  a request, and a key on another person's own roster is none. It is reached only where the head the proposal names is held and is a row of another room; with the head not held the proposal itself already waited.
+- **An invitation presented with no group** (`SeatRow::obj()` absent, or a key) was read as no request too. It now waits on itself (`Take::Waits(WaitOn::Row(proposal))`). This is
+  the usual case for a store: a proposal names its room by the declared group id, which only the held founding row ties to a row (`SeatRow::group_id`, `group_of`), so `obj()` is absent until that row is held.
+  **For a host:** resolve `obj()` afresh from the held rows and ask again when a founding row lands; the answer names the proposal, not what releases it.
+
+**Documented:** `SeatRow::held_first(end)` with a rotation as `end` compares the OLD key's statement on the row with the old key's own on the rotation record.
+
 ## [0.11.1]
 
 A patch. No API change. Closes #160 (CC 2.4.1.1, CC 2.7.8; ruled by the Constitution on 2026-12-23).

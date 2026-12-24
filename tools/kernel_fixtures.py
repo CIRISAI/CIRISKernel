@@ -403,8 +403,10 @@ def with_refs(rows, table, fields=REF_FIELDS):
         for f in fields:
             v = r.get(f)
             if isinstance(v, str):
-                # an organisation named in `on_behalf_of` is a group, a row, whether or not its founding record is held
-                ref = row_ref(v) if v in ids or f == "on_behalf_of" else key_ref(v)
+                # an organisation named in `on_behalf_of`, and the group a proposal invites into, is a group, a row, whether or not its founding
+                # record is held
+                group = f == "on_behalf_of" or (f == "obj" and r["kind"] == "proposal")
+                ref = row_ref(v) if v in ids or group else key_ref(v)
                 table["|".join(map(str, ref)) if isinstance(ref, list) else ref] = v
                 e[f] = ref
         out.append(e)

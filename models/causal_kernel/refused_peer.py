@@ -36,7 +36,7 @@ MUTATIONS (each must change a case of check_refused_peer.py):
     signer_only, device_whole, device_person_unread, node_owner_unread, carrier_read, room_key_any, room_key_fact_unread,
     room_key_unread_taken, wait_unread, wait_over_line, one_sided_waits, line_room_unread, line_room_signer_only,
     line_room_head_unread, line_room_person_unread, line_ends_unread, line_keyrec_unread, line_roster_unread, line_binding_unread,
-    line_names_unread, line_names_unheld, request_by_names, request_by_binding, request_room_unread, request_unread, voice_fact_unread, voice_rows_unread, request_wait_unread, other_voice_request,
+    line_names_unread, line_names_unheld, request_by_names, request_by_binding, request_room_unread, request_room_unheld, request_unread, voice_fact_unread, voice_rows_unread, request_wait_unread, other_voice_request,
     unknown_key_request, self_key_request, bytes_any,
     bytes_none_refused, room_key_returned_unread, yes_unread
 """
@@ -314,7 +314,9 @@ def is_request(S, N, r, facts=None):
     """A row addressed to N's person that asks (section 1.3, the two requests only): an owner-binding whose `for_key` is a key of N's person,
     or a membership proposal naming a key of N's person. -> True | False | ("wait", what): a proposal into a private room that names a key
     no held row places as N's person's or as someone else's cannot be told: it waits on the voice binding or the key's roster, and is never
-    read as no request."""
+    read as no request. Where the room's founding row is not held, private or public cannot be told either: it waits on that row.
+    MUTATIONS request_room_unheld (such a room is read as public, the reading until 0.11.1), request_room_unread (a public room is read as
+    a private one)."""
     if "request_unread" in MUT:
         return False
     ks = n_keys(S, N, facts)
@@ -332,7 +334,11 @@ def is_request(S, N, r, facts=None):
         if "self_key_request" in MUT:
             return True
         room = r.get("obj")
-        if room not in S.by or not ST.private_room(S.by, room):
+        if room not in S.by:                                        # its founding row is not held: private or public cannot be told
+            if "request_room_unheld" not in MUT:
+                pend = pend or ("wait", r["id"] if room is None else room)       # (a proposal stating no room waits on itself)
+            continue
+        if not ST.private_room(S.by, room) and "request_room_unread" not in MUT:
             continue                                                 # a public room names persons: not N's person's, no request
         v = ((facts or {}).get("voices") or {}).get(room) if "voice_fact_unread" not in MUT else None
         if v is None:

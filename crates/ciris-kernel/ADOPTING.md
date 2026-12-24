@@ -1424,7 +1424,10 @@ and the group a `membership:proposal` invites into) and, from the seat reads alr
 `Some(map)` means a key not in it is nobody's (the page's own default); **`None` means not supplied, and a key the rows cannot place waits**
 (`WaitOn::RoomKeys`); a binding the host holds and cannot read is `RoomKey::Unread` (the row waits). `voices`: the node's own binding of its person to a
 voice in each private room (never a row). Where it is missing, a proposal into a private room naming a key no held row places waits (`WaitOn::Voice`,
-`WaitOn::VoiceKey`), never "no request".
+`WaitOn::VoiceKey`), never "no request". A proposal into a room whose founding row you do not hold waits (0.11.2). It
+names its room by the declared group id, which only the held founding row ties to a row (`SeatRow::group_id`, `seat::group_of`): until you hold that row present `obj()` as `None`,
+and the answer is `WaitOn::Row(proposal)`. When a founding row lands, resolve `obj()` again from the held rows and ask again. (An adapter that does know the row's id presents
+`Obj::Row(room)`, and the answer is `WaitOn::Row(room)`.)
 
 **Also asked of the reader.** `reader.bytes(&digest)`: `Bytes::Refused` only where every row that commits to the bytes is not taken; no committing row
 held waits. `reader.room_key(&Claim)`: no room key is returned to a sealed invitation that claims a refused peer (`Claim::Unread` waits).
