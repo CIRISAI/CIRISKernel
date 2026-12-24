@@ -215,8 +215,8 @@ def voided(S, b):
             if e["kind"] == "revoke":
                 if ST.revoked_after_act(e, act, pst, S.by) is False:
                     out.add(e["id"])
-            elif e["kind"] == "rec" and "rotation_unread" not in MUT and not KE.stands(S, b["id"], e) \
-                    and ("rotation_held_unread" in MUT or e["id"] not in b.get("held_first", ())):
+            elif e["kind"] == "rec" and "rotation_unread" not in MUT and not (
+                    KE._before(S, b["id"], e) if "rotation_held_unread" in MUT else KE.stands(S, b["id"], e)):
                 out.add(e["id"])
     return sorted(out)
 

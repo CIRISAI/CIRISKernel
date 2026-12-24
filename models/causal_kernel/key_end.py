@@ -353,7 +353,9 @@ def _before(S, rid, e):
     v = _S.revoked_row_stands(e, r, lambda a, b: a in S.anc[b], S.by)    # a device-list row, a founding record, an accepted seat: by kind (D12, R3a)
     if v is not None: return v
     if e["kind"] == "revoke" and e.get("ra") is None and "revoke_all_past_counts" not in MUT:
-        return False                      # REVOKE-ALL: no statement of the key counts, in the revocation's past or not
+        # REVOKE-ALL: no row the key signed alone counts, in the revocation's past or not; a voice in its past does (CC, 2026-12-24:
+        # leaving the moment out must not unmake what a count settled; MUTATION revoke_all_voice_void: the reading until 0.11.1)
+        if not is_voice_row(r) or "revoke_all_voice_void" in MUT: return False
     return rid in S.anc[e["id"]] and not (e.get("ra") is not None and instant(r) is not None and not instant(r) < e["ra"])
 
 
@@ -429,26 +431,108 @@ def _seat_row(S, rid):
     return "final_seat_unread" not in MUT and _S.key_row_class(S.by[rid], S.by) == "seat"
 
 
+VOICE_KINDS = ("cosign", "ballot", "decline", "election_open", "accord:lifecycle:confirmed", "landing")
+LONE_KINDS = ("offer", "unseat", "accept", "withdraw", "ack", "proposal", "rec", "revoke")    # with `of` or not: no voice by it
+LONE_FAMILIES = ("quarantine", "slashing", "takedown_notice", "reconsideration", "accord")
+
+
+def is_voice_row(r):
+    """A key's signature on row r is a VOICE in a count, never a row the key signed alone: r is itself counted by a group (an
+    offer or an unseat), or it speaks for a row a group counts (a cosignature, a ballot, a decline, an answer, a receipt or
+    a landing of a window). Read from the row alone. A key grant, a consent, an attestation, a withdrawal, an
+    acknowledgement and a duty holder's lone act are rows signed alone. MUTATION voice_read_alone: no row is a voice."""
+    if "voice_read_alone" in MUT: return False
+    if r["kind"] in ("offer", "unseat"): return r.get("conf") == "group"
+    if r["kind"] in VOICE_KINDS: return True
+    if r["kind"] in LONE_KINDS or r["kind"].split(":")[0] in LONE_FAMILIES: return False
+    return r.get("of") is not None or r.get("answers") is not None
+
+
+def is_counted_row(r):
+    """A row a group's count makes stand: a counted offer or unseat (an election's seating among them), a window's landing, the opening of an
+    election, a halt's confirmation."""
+    if r["kind"] in ("offer", "unseat"): return r.get("conf") == "group"
+    return r["kind"] in ("landing", "election_open", "accord:lifecycle:confirmed")
+
+
+def _part_of(S, rid, f):
+    """Row `rid` is part of the count f: f itself, a row f names, or a founding record or accepted seat in its past (R3a)."""
+    return rid == f or rid in S.by[f]["names"] or (rid in S.anc[f] and _seat_row(S, rid))
+
+
+def kept_by_ack(S, rid, e, reader, roster=frozenset()):
+    """THE ACT A READER ACKNOWLEDGED (CC 2.7.8: "An acknowledgement of a head keeps each counted act in that head's past that
+    the reader did not already hold void"; "No later acknowledgement changes what is kept or what is void"): row `rid` is
+    part of a counted row f, and one of the reader's own rows (own_row) over f's object is f or has f in its past, without
+    the end e there. It is a rule over the ACT: the voice counts for nothing but the acts so kept. What the reader held void
+    then stays void: with e in the acknowledgement's past nothing is kept against e; and an act void there for another reason
+    (its line, a fork, another voice already ended) is void with this voice counted too, since that is the reading it had.
+    MUTATIONS kept_act_unread (no act is kept), kept_other_object (a row of the reader over any object acknowledges),
+    kept_after_end (an acknowledgement that already had the end in its past keeps the act)."""
+    if reader is None or "kept_act_unread" in MUT: return False
+    import checkpoint as _CP
+    fs = [f for f in S.rows if is_counted_row(f) and S.C.get(f["id"]) and _part_of(S, rid, f["id"])]
+    if not fs: return False
+    for a in _own_rows(S, reader, roster):
+        if e["id"] in S.anc[a["id"]] and "kept_after_end" not in MUT: continue
+        for f in fs:
+            if f["id"] != a["id"] and f["id"] not in S.anc[a["id"]]: continue
+            o = _CP.object_of(f, S.by)
+            if (o is not None and _CP.object_of(a, S.by) == o) or "kept_other_object" in MUT: return True
+    return False
+
+
+def taken_up(S, rid, e, reader, roster=frozenset()):
+    """A row of the reader's own (own_row) is row `rid`, or has it in its past, without end e there: the reader held it before
+    it held e. MUTATION taken_up_unread."""
+    return reader is not None and "taken_up_unread" not in MUT and any(
+        (a["id"] == rid or rid in S.anc[a["id"]]) and e["id"] not in S.anc[a["id"]] for a in _own_rows(S, reader, roster))
+
+
+def held_before(S, rid, e, reader, roster=frozenset()):
+    """The reader held row `rid`, signed alone, before it held end e: it took it up (taken_up), or its store says so (`held_first` on
+    the row, the ids of the key's own revocations and rotations it was held before; MUTATION lone_held_first_unread). The
+    store's fact is not asked of an acknowledgement: whether an act is final is one answer for every reader (MUTATION
+    ack_held_first)."""
+    r = S.by[rid]
+    return taken_up(S, rid, e, reader, roster) or (
+        (r["kind"] != "ack" or "ack_held_first" in MUT) and e["id"] in r.get("held_first", ()) and "lone_held_first_unread" not in MUT)
+
+
 def stands(S, rid, e, reader=None, final=frozenset(), roster=frozenset()):
-    """Row `rid` stands against end `e` (A KEY END IS A CUT, the Constitution's ruling): (a) it is in e's past (and,
-    for an end stating an instant, its own instant before it); or (b) it is on the reader's own line from before the
-    reader held e: a row the reader signed or cosigned is it, or has it in its past, without e there (taken up;
-    MUTATION taken_up_unread); or (c) it is part of a count FINAL BY ACKNOWLEDGEMENT (final: the counts with n - t + 1
+    """Row `rid` stands against end `e` (A KEY END IS A CUT, CC 2.4.1.1): (a) it is in e's past (and, for an end stating a
+    moment, its own instant before it); or (b) for the reader:
+          a VOICE (is_voice_row) under the key's OWN revocation only as part of a counted act the reader acknowledged before it
+          held e (kept_by_ack): neither a stated moment nor holding the voice first spares it;
+          a voice under any other end (a rotation, the roster's void) where the reader took it up before it held e;
+          a row the key signed ALONE where the reader held it before it held e (held_before) and, where e states a moment, its own
+          instant is before it (one that states none stands only in e's past);
+    A revocation that states no moment voids every row signed alone, held first or not; a voice, an accepted seat and a founding record
+    keep the readings above and (c) under it;
+    or (c) it is part of a count FINAL BY ACKNOWLEDGEMENT (final: the counts with n - t + 1
     clean receipts, seat.final_by_ack): that count, or a row it names (MUTATION final_count_unread), or a founding record or
     accepted seat in its past (R3a: the seats it was counted over; MUTATION final_seat_unread). A final act is not reopened
-    by a later cut."""
+    by a later cut. MUTATIONS voice_taken_up (the reading until 0.11.0: a voice taken up stands, acknowledged act or not),
+    lone_date_unread (a lone row held first stands whatever instant it states)."""
     if _before(S, rid, e):
         return True
-    if e["kind"] == "revoke" and e.get("ra") is None and "revoke_all_own_line" not in MUT:
-        return False                      # REVOKE-ALL voids every row: neither the reader's line nor a final count keeps one
-    if reader is not None and "taken_up_unread" not in MUT and any(
-            (a["id"] == rid or rid in S.anc[a["id"]]) and e["id"] not in S.anc[a["id"]]
-            for a in _own_rows(S, reader, roster)):
-        return True
+    r = S.by[rid]
+    counted = is_voice_row(r) or _seat_row(S, rid)
+    if e["kind"] == "revoke" and e.get("ra") is None and "revoke_all_own_line" not in MUT and (
+            not counted or "revoke_all_voice_void" in MUT):
+        return False                      # REVOKE-ALL voids every row signed alone: neither the reader's line nor a final count keeps one
+    own_rev = e["kind"] in ("revoke", "unseat") and e["id"] not in roster
+    if counted:
+        if own_rev and "voice_taken_up" not in MUT:
+            if kept_by_ack(S, rid, e, reader, roster): return True
+        elif taken_up(S, rid, e, reader, roster): return True
+    elif held_before(S, rid, e, reader, roster):
+        t = instant(r)
+        if e.get("ra") is None or "lone_date_unread" in MUT or (t is not None and t < e["ra"]): return True
     # (c) protects only a voice valid when cast: never one whose end is in the final count's own past (MUTATION
     # final_protects_late)
     if "final_count_unread" not in MUT and any(
-            f in S.by and (rid == f or rid in S.by[f]["names"] or (rid in S.anc[f] and _seat_row(S, rid)))
+            f in S.by and _part_of(S, rid, f)
             and ("final_protects_late" in MUT or e["id"] not in S.anc[f]) for f in final):
         return True
     return False
@@ -475,9 +559,9 @@ def counts_by(S, rid, k, reader=None, final=frozenset(), roster=frozenset()):
     """THE END RULE for key k's signature on row `rid` (a statement, or a seat row k signed or cosigned, held in one
     causal order with k's key lane), for `reader` (None: no reader's line), the counts `final` final by
     acknowledgement: the row concluded, and standing against each of k's ends (stands). No cite is read.
-    The cost, stated: nobody can tell the thief from the owner, so a thief's vote a reader took up before holding the
-    end stands for that reader, and one in a final count stands for everyone; the remedy is the members' later count
-    reversing the act. Readers can differ on a count not yet final until receipts or a later count settle it. A
+    The cost, stated: nobody can tell the thief from the owner, so a thief's vote in an act a reader acknowledged before
+    holding the end stands for that reader, and one in a final count stands for everyone; the remedy is the members' later
+    count reversing the act. Readers can differ on a count not yet final until receipts or a later count settle it. A
     newcomer (a reader with no row) reads the plain cut and the final counts. Caller duty: an honest rotation or
     revocation names the key's last rows."""
     r = S.by.get(rid)

@@ -1281,7 +1281,18 @@ plant "seat: a group-counted unseat of the key's registered seat ends it (regist
 # retired: "seat: an unconcluded registered self-unseat an end (registered_unconcluded_counted)": the seat lane's revocation is the key's lone act (registered_ends reads no group count), and a lone unseat by the key of its own seat concludes on its word, so no unconcluded one is left to count (check_key_view states it)
 plant "seat: the person map reads no key-lane revocation (person_key_lane_unread)" src/seat.rs '            revoked.extend(ks.into_iter().filter(|k| kv.revoked(k, &ids)));' '            let _ = (ks, ids, kv);'
 plant "key_end: a voided rotation names a successor (successor_roster_unread)" src/key_end.rs '        .filter(|&i| !voided(c, i, roster))' '        .filter(|&i| !voided(c, i, roster) || true)'
-plant "key_end: the reader's taken-up line unread (taken_up_unread)" src/key_end.rs '|| own.iter().any(|&a| (a == i || c.g.in_past(i, a)) && !c.g.in_past(e, a))' '|| own.is_empty() && false'
+plant "key_end: the reader's taken-up line unread (taken_up_unread)" src/key_end.rs 'let taken_up = || own.iter().any(|&a| (a == i || c.g.in_past(i, a)) && !c.g.in_past(e, a));' 'let taken_up = || own.is_empty() && false;'
+plant "key_end: a voice of a revoked key stands because the reader took it up (voice_taken_up)" src/key_end.rs 'return if revoked { kept_by_ack(c, &parts(), e, own) } else { taken_up() };' 'let _ = (revoked, &parts); return taken_up();'
+plant "key_end: an act the reader acknowledged is reopened by a later revocation (kept_act_unread)" src/key_end.rs 'return if revoked { kept_by_ack(c, &parts(), e, own) } else { taken_up() };' 'return !revoked && taken_up();'
+plant "key_end: a reader's row over another object acknowledges the act (kept_other_object)" src/key_end.rs ' && over(f).is_some_and(|o| over(a) == Some(o)))' ' && (over(f).is_some() || over(a).is_none()))'
+plant "key_end: an acknowledgement that has the revocation in its past keeps the act (kept_after_end)" src/key_end.rs 'filter(|&&a| !c.g.in_past(e, a))' 'filter(|&&a| a != e)'
+plant "key_end: a row signed alone and held first stands whatever its date (lone_date_unread)" src/key_end.rs 'Reach::After(a) => r.instant().is_some_and(|t| t < a),
+                    _ => true,' 'Reach::After(a) => r.instant().is_none_or(|t| t < a || t >= a),
+                    _ => true,'
+plant "key_end: the store's word that a row signed alone was held first is unread (lone_held_first_unread)" src/key_end.rs 'ends_key && r.held_first(er);' 'ends_key && r.held_first(er) && false;'
+plant "key_end: a voice read as a row signed alone (voice_read_alone)" src/key_end.rs '    let voice = crate::seat::is_voice_row(r);' '    let voice = crate::seat::is_voice_row(r) && false;'
+plant "key_end: the store's word makes an acknowledgement clean (ack_held_first)" src/key_end.rs 'let first = r.seat_kind() != SeatKind::Ack && ends_key' 'let first = ends_key'
+plant "key_end: a seat-lane revocation spares a voice taken up" src/key_end.rs '                    || crate::seat::registered_self_unseat(er, k);' '                    ;'
 plant "key_end: a count final by acknowledgement reopened (final_count_unread)" src/key_end.rs '|| finals.iter().any(|&fi| !c.g.in_past(e, fi))' '|| (finals.is_empty() && false)'
 plant "key_end: a final count protects a voice cast after its end (final_protects_late)" src/key_end.rs '|| finals.iter().any(|&fi| !c.g.in_past(e, fi))' '|| finals.iter().any(|&fi| fi == fi)'
 plant "seat: an unclean receipt counted toward finality (receipt_unclean_counts)" src/seat.rs 'let Some((kc, roster)) = keys else { return true };' 'let Some((kc, roster)) = keys else { return true }; if roster.len() < usize::MAX { return true; }'
@@ -1852,7 +1863,10 @@ plant "config: a withdrawal is read for a head" src/config.rs '            ends(
 plant "config: an owner's row naming only another row than its bindings is read as headed" src/config.rs '    !bound.is_empty() && !head.iter().any(|h| bound.contains(h))' '    !bound.is_empty() && head.is_empty()'
 # 0.6.10: revoke-all, the naming row of a blob, an in-room owner binding, the kept table and copy, erasure (tests/revoke_all.rs, blob.rs, audience.rs, kept.rs, erasure.rs, root.rs)
 plant "revoke-all: an absent revoked_after revokes nothing" src/key_end.rs 'r.revocation().is_some_and(|(rk, a)| rk == k && a.is_none_or(|a| now >= a))' 'r.revocation().is_some_and(|(rk, a)| rk == k && a.is_some_and(|a| now >= a))'
-plant "revoke-all: a revoke-all end keeps the rows it signed" src/key_end.rs '        Reach::All => false,' '        Reach::All => true,'
+plant "revoke-all: a revoke-all end keeps the rows it signed" src/key_end.rs '        Reach::All => crate::seat::is_voice_row(c.g.row(x)) && c.g.in_past(x, e),' '        Reach::All => true,'
+plant "revoke-all: a voice in the revocation's past falls" src/key_end.rs '        Reach::All => crate::seat::is_voice_row(c.g.row(x)) && c.g.in_past(x, e),' '        Reach::All => false,'
+plant "revoke-all: a settled or acknowledged act is unmade" src/key_end.rs '(ra != Reach::All || voice || seat)' '(ra != Reach::All)'
+plant "revoke-all: a row signed alone is kept by a final count" src/key_end.rs '(ra != Reach::All || voice || seat)' '(ra != Reach::All || voice || seat || !finals.is_empty())'
 plant "blob: the naming row is the own digest only" src/blob.rs 'f.names_digest(digest) && !planes::custody_family(f.family())' 'f.digest() == digest && !planes::custody_family(f.family())'
 plant "audience: the key an owner binding owns is held to the named-within check" src/audience.rs 'k != signer && producer.as_ref() != Some(k) && owned != Some(k);' 'k != signer && producer.as_ref() != Some(k);'
 plant "withdraws: the family model's kept cell is not read" src/withdraws.rs '|| target.family().is_some_and(|f| self::kept(f, target.selectors()));' '|| false;'
@@ -2330,7 +2344,7 @@ plant "D12c: the founding row's withdrawal ends the first key's seat" src/seat.r
 plant "acts by person: a link held beside the act is not read" src/seat.rs '    if !(cs.iter().any(beside) || (bare && cs.iter().any(added))) {' '    if true {'
 plant "acts by person: a reviewer linked to the author later keeps the review in force" src/seat.rs '    !who.is_disjoint(&act_signs_held(c, law, spec, t, c.g.row(t).signer()))' '    !who.is_disjoint(&act_signs_held(c, law, spec, t, c.g.row(t).signer())) && false'
 plant "acts by person: the removal of a key that speaks for nobody stands" src/seat.rs '    let nobody = sgs(xr).is_empty();' '    let nobody = false;'
-plant "key check: a final count does not keep the seats it was counted over" src/key_end.rs ' || (seat && c.g.in_past(i, fi)))' ')'
+plant "key check: a final count does not keep the seats it was counted over" src/key_end.rs ' || (seat && c.g.in_past(i, fi));' ';'
 plant "key check: a replaced key loses the seats it signed" src/key_end.rs '        return (seat && crate::seat::signed_by(xr, old)).then_some(true);' '        let _ = (seat, old);
         return None;'
 plant "removal audience: a node a second device bound is not owed" src/seat.rs '                    && r.author().is_some_and(|a| keys.contains(a))' '                    && r.author() == Some(person)

@@ -10,7 +10,7 @@
 
 use crate::graph::Bits;
 use crate::layers::{Concluded, Past};
-use crate::seat::SeatRow;
+use crate::seat::{SeatKind, SeatRow};
 use crate::Row;
 use alloc::collections::{BTreeMap, BTreeSet};
 use alloc::vec::Vec;
@@ -43,7 +43,8 @@ pub trait KeyEndRow: Row {
     }
     /// For a revocation: the key and its `revoked_after`, `None` where the revocation states none. An absent
     /// `revoked_after` is REVOKE-ALL (CC 2.4.1.1: "Absent member = revoke-all", "every row the key signed is then
-    /// void"): no statement of the key counts, in the revocation's past or not, and the key is never live. Where a key
+    /// void"): no row the key signed alone counts, in the revocation's past or not, and the key is never live; a voice in a
+    /// count stands in the revocation's past or in an act that is settled or acknowledged ([`counts_for`]). Where a key
     /// carries several revocations the effective bound is their minimum, an absent one sorting as negative infinity
     /// (a later revocation may lower the bound and never raise it): the key lane's revocation reading and [`ends`] read every revocation
     /// held, so no revocation raises what another lowered. An adapter that cannot state an absent bound presented a
@@ -277,8 +278,9 @@ pub enum Reach<T> {
     /// A key-lane revocation stating `revoked_after`: a row counts where it is in the end's past and, where it states
     /// an instant, that instant is before this one.
     After(T),
-    /// A key-lane revocation stating no `revoked_after`: REVOKE-ALL (CC 2.4.1.1). No statement of the key counts, in
-    /// the revocation's past or not, and neither the reader's own line nor a final count keeps one.
+    /// A key-lane revocation stating no `revoked_after`: REVOKE-ALL (CC 2.4.1.1). No row the key signed alone
+    /// counts, in the revocation's past or not, and neither the reader's own line nor a final count keeps one; a voice in a
+    /// count stands in its past, in a final count, or in an act the reader acknowledged.
     All,
 }
 
@@ -410,20 +412,32 @@ pub fn revoked_among<R: KeyEndRow + SeatRow>(
     ks.iter().filter(|k| revoked_at(&sub, k, None)).cloned().collect()
 }
 
-/// THE END RULE read for a reader (A KEY END IS A CUT, the Constitution's ruling): key `k`'s signature on concluded
-/// row `i` counts where, against each of `k`'s ends `e`, (a) `i` is in `e`'s past (and, where `e` states an instant
-/// and `i` states one, `i`'s is before it); or (b) `i` is on `reader`'s own line from before the reader held `e`: one
-/// of the reader's own rows ([`own_row`]: rows it signed, concluded seat rows it is a voice of, each where its key
-/// stands) is `i` or has `i` in its past, without `e` there (taken up); or (c) `i` is part of a count FINAL BY
-/// ACKNOWLEDGEMENT (`final_`, the ids of the counts with n - t + 1 clean receipts,
-/// [`crate::seat::final_by_ack`]): that count, or a row it names, and only a voice valid when cast: never one whose
-/// end `e` is in the final count's own past. A final act is not reopened by a later cut. `roster`: the self roster's
-/// concluded acts ([`ends`]). No cite is read.
+/// THE END RULE read for a reader (A KEY END IS A CUT, CC 2.4.1.1): key `k`'s signature on concluded row `i` counts
+/// where, against each of `k`'s ends `e`, (a) `i` is in `e`'s past (and, where `e` states a moment and `i` states an
+/// instant, `i`'s is before it); or (b), for the reader:
+/// * a VOICE in a count (`i` is a row a group counts, a cosignature, a ballot, a decline, an answer, a landing) under
+///   the key's OWN revocation only as part of a counted ACT the reader acknowledged before it held `e`: a row the reader
+///   signed over the act's object is the act, or has it in its past, without `e` there (CC 2.7.8: "An acknowledgement of
+///   a head keeps each counted act in that head's past that the reader did not already hold void"). Neither a stated
+///   moment nor holding the voice first spares it;
+/// * a voice under any other end (a rotation, the roster's void) where the reader took it up: one of its own rows
+///   ([`own_row`]) is `i` or has `i` in its past, without `e` there;
+/// * a row the key signed ALONE (a key grant, a consent, an attestation, a withdrawal) where the reader held it before
+///   it held `e`, taken up as above or by the store's word ([`crate::seat::SeatRow::held_first`], asked with the
+///   revocation or rotation as `end`), and, where `e` states a moment, `i`'s own instant is before it (a row that states
+///   none then stands only in `e`'s past);
 ///
-/// The cost, stated: nobody can tell the thief from the owner, so a thief's vote a reader took up before holding the
-/// end stands for that reader, and one in a final count stands for everyone; the remedy is the members' later count
-/// reversing the act. Readers can differ on a count not yet final until receipts or a later count settle it. A
-/// newcomer (a reader with no row) reads the plain cut and the final counts. Caller duty: an honest rotation or
+/// or (c) `i` is part of a count FINAL BY ACKNOWLEDGEMENT (`final_`, the ids of the counts with n - t + 1 clean
+/// receipts, [`crate::seat::final_by_ack`]): that count, or a row it names, and only a voice valid when cast: never one
+/// whose end `e` is in the final count's own past. A final act is not reopened by a later cut. A revocation that states
+/// no moment voids every row signed alone, whatever the reader held; a voice, an accepted seat and a founding record keep
+/// (a), (b) and (c) under it. `roster`: the self roster's concluded acts ([`ends`]). No cite
+/// is read.
+///
+/// The cost, stated: nobody can tell the thief from the owner, so a thief's vote in an act a reader acknowledged before
+/// holding the end stands for that reader, and one in a final count stands for everyone; the remedy is the members'
+/// later count reversing the act. Readers can differ on a count not yet final until receipts or a later count settle
+/// it. A newcomer (a reader with no row) reads the plain cut and the final counts. Caller duty: an honest rotation or
 /// revocation names the key's last rows.
 pub fn counts_for<R: KeyEndRow + SeatRow>(
     c: &Concluded<'_, R>,
@@ -453,14 +467,15 @@ fn read_by_kind<R: KeyEndRow + SeatRow>(c: &Concluded<'_, R>, e: usize, x: usize
 }
 
 // the plain end rule, limb (a): row `x` is in end `e`'s past (and, where both state an instant, before it)
-// (a revoke-all end, [`Reach::All`], keeps no row: the text voids every row the key signed)
+// (a revoke-all end, [`Reach::All`], keeps no row the key signed alone; a voice in its past stands, or leaving the moment out would
+// unmake what a count settled)
 fn before<R: KeyEndRow + SeatRow>(c: &Concluded<'_, R>, x: usize, e: usize, ra: Reach<R::T>) -> bool {
     // a key's own revocation reads a device-list row, a founding record and an accepted seat by kind (D12, R3a)
     if let Some(v) = read_by_kind(c, e, x) {
         return v;
     }
     match ra {
-        Reach::All => false,
+        Reach::All => crate::seat::is_voice_row(c.g.row(x)) && c.g.in_past(x, e),
         Reach::Past => c.g.in_past(x, e),
         Reach::After(a) => c.g.in_past(x, e) && c.g.row(x).instant().is_none_or(|t| t < a),
     }
@@ -485,6 +500,18 @@ pub fn own_row<R: KeyEndRow + SeatRow>(c: &Concluded<'_, R>, a: usize, own: &R::
     crate::seat::own_row(c, a, own, &|a| es.iter().all(|&(e, ra)| before(c, a, e, ra)))
 }
 
+// THE ACT A READER ACKNOWLEDGED (CC 2.7.8): one of the counted rows `acts` is, or is in the past of, one of the reader's own
+// rows `own` over the act's object, without the end `e` there. What the reader held void then stays void: with `e` in the
+// acknowledgement's past nothing is kept against `e`, and an act void there for another reason is void with this voice
+// counted too, since that is the reading it had. The reference is `key_end.kept_by_ack`.
+fn kept_by_ack<R: KeyEndRow + SeatRow>(c: &Concluded<'_, R>, acts: &[usize], e: usize, own: &[usize]) -> bool {
+    let get = |i: &R::Id| c.g.idx(i).map(|j| c.g.row(j));
+    let over = |i: usize| crate::seat::object_of(c.g.row(i), &get);
+    own.iter()
+        .filter(|&&a| !c.g.in_past(e, a))
+        .any(|&a| acts.iter().any(|&f| (f == a || c.g.in_past(f, a)) && over(f).is_some_and(|o| over(a) == Some(o))))
+}
+
 // THE END RULE over the reader's own rows `own` ([`own_row`]): `k`'s signature on concluded row `i` stands against
 // each of `k`'s ends by limb (a), (b) or (c) of [`counts_for`]
 fn counts_with<R: KeyEndRow + SeatRow>(
@@ -502,21 +529,40 @@ fn counts_with<R: KeyEndRow + SeatRow>(
     // the final counts this row is part of: the count itself, a row it names, or a founding record or an accepted seat in its
     // past (R3a: the seats it was counted over)
     let seat = matches!(crate::seat::key_row_class(c, r), Some(crate::seat::KeyRowClass::Seat));
-    let finals: Vec<usize> = final_
-        .iter()
-        .filter_map(|f| c.g.idx(f))
-        .filter(|&fi| fi == i || c.g.row(fi).names().contains(r.id()) || (seat && c.g.in_past(i, fi)))
-        .collect();
+    let part_of = |fi: usize| fi == i || c.g.row(fi).names().contains(r.id()) || (seat && c.g.in_past(i, fi));
+    let finals: Vec<usize> = final_.iter().filter_map(|f| c.g.idx(f)).filter(|&fi| part_of(fi)).collect();
+    let voice = crate::seat::is_voice_row(r);
+    // the counted rows this row is part of
+    let parts = || -> Vec<usize> {
+        c.cs().iter().copied().filter(|&f| crate::seat::is_counted_row(c.g.row(f)) && part_of(f)).collect()
+    };
     key_ends(c, k, roster).into_iter().all(|(e, ra)| {
         // a key's own revocation reads some rows by kind ([`crate::seat::revoked_row_stands`]); revoke-all voids every other
         // row of the key: neither the reader's own line nor a final count keeps one
         if let Some(v) = read_by_kind(c, e, i) {
             return v;
         }
-        ra != Reach::All
-            && (before(c, i, e, ra)
-                || own.iter().any(|&a| (a == i || c.g.in_past(i, a)) && !c.g.in_past(e, a))
-                || finals.iter().any(|&fi| !c.g.in_past(e, fi)))
+        let taken_up = || own.iter().any(|&a| (a == i || c.g.in_past(i, a)) && !c.g.in_past(e, a));
+        let for_reader = || {
+            let er = c.g.row(e);
+            if voice || seat {
+                // the key's own revocation, in either lane, spares no voice: only the act the reader acknowledged
+                let revoked = er.revocation().is_some_and(|(q, _)| q == er.signer())
+                    || crate::seat::registered_self_unseat(er, k);
+                return if revoked { kept_by_ack(c, &parts(), e, own) } else { taken_up() };
+            }
+            // a row signed alone: held before the end, and dated before a stated moment. The store's word is not asked
+            // of an acknowledgement: whether an act is final is one answer for every reader
+            let ends_key = er.revocation().is_some() || er.record().is_some();
+            let first = r.seat_kind() != SeatKind::Ack && ends_key && r.held_first(er);
+            (first || taken_up())
+                && match ra {
+                    Reach::After(a) => r.instant().is_some_and(|t| t < a),
+                    _ => true,
+                }
+        };
+        (ra != Reach::All || voice || seat)
+            && (before(c, i, e, ra) || for_reader() || finals.iter().any(|&fi| !c.g.in_past(e, fi)))
     })
 }
 
