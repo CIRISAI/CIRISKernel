@@ -44,7 +44,8 @@
 //! the rows cannot place as someone's device or a node's **wait** ([`WaitOn::RoomKeys`]) while any refusal is in force;
 //! `Some(map)` says a key not in it is nobody's, the page's own default; [`RoomKey::Unread`] waits. [`Facts::voices`] is the node's
 //! own binding of its person to a voice in a private room (never a row): a proposal into a private room naming a key no held row
-//! places waits for it ([`WaitOn::Voice`]). A row not held, or not concluded, waits on itself. A head a row names that is not held
+//! places waits for it ([`WaitOn::Voice`]). A proposal into a room whose founding row is not held waits on that row
+//! ([`WaitOn::Row`]) unless the rows already place the key it names. A row not held, or not concluded, waits on itself. A head a row names that is not held
 //! waits on the head. No row that commits to a digest held: the bytes wait ([`WaitOn::Commit`]). A claim the host cannot read waits
 //! ([`Claim::Unread`]).
 
@@ -636,9 +637,17 @@ impl<'c, 'a, R: RefusedPeerRow, S: CutSpec<R>> Reader<'c, 'a, R, S> {
             if b.selfish {
                 continue; // a key of a person's own roster that is not N's person's: someone else's
             }
-            let Some(Obj::Row(room)) = r.obj() else { continue };
-            let private = self.c.g.idx(&room).is_some_and(|gi| self.row(gi).private_room());
-            if !private {
+            let Some(Obj::Row(room)) = r.obj() else {
+                // it states no group: malformed, or an adapter that could not read it; never "no request"
+                pend = pend.or(Some(WaitOn::Row(r.id().clone())));
+                continue;
+            };
+            let Some(gi) = self.c.g.idx(&room) else {
+                // its founding row is not held: private or public cannot be told
+                pend = pend.or(Some(WaitOn::Row(room)));
+                continue;
+            };
+            if !self.row(gi).private_room() {
                 continue; // a public room names persons: not N's person's
             }
             if !self.facts.voices.contains_key(&room) {

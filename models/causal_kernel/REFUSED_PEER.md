@@ -46,7 +46,8 @@ Otherwise not taken. A **request** is one of two rows, read from the row alone, 
 N's person is N, its live owner, or any key of that owner's person. In a private room it is also the voice of that person: the room keys on the voice's self roster, read from held rows. Which voice is the
 person's is a binding, never a row, so the host states it (one voice per private room). A proposal into a private room whose named key no
 held row places, with no voice stated for the room, or a key no held roster seats, **waits** (on `voice:<room>` or `voice_key:<key>`); it is
-never read as no request. A named key held rows show to be another person's, or another voice's, is no request. Lines 4 and 5 never take a request. An addressed grant, an
+never read as no request. A proposal into a room whose founding row is not held **waits** for that row, since private or public cannot be told
+without it, unless the named key is N's person's (a request) or is on another person's own self roster (no request). One that states no room waits on itself. A named key held rows show to be another person's, or another voice's, is no request. Lines 4 and 5 never take a request. An addressed grant, an
 `mls:welcome` or a `deferral:request` is no request: outside a shared room it is taken where a held row names it. An addressed
 `identity:occurrence` or its revocation is a roster row (line 3).
 

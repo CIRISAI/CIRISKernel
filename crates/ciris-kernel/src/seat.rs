@@ -275,7 +275,8 @@ pub trait SeatRow: Row {
     /// it for nothing else. Asked for an act and the own revocation of the key that signed it, where the revocation states a
     /// moment; by [`crate::contact_end::contact`] for a binding and a ROTATION of a statement key of it; and by
     /// [`crate::key_end::counts_for`] and [`crate::key_end::counts_by`] for a row a key signed alone (a key grant, a consent, an
-    /// attestation) and a revocation or a rotation of that key, never for a voice in a count or an acknowledgement. Compare the statement the revoked key signed on this row with the revocation's own; another key's statement held
+    /// attestation) and a revocation or a rotation of that key, never for a voice in a count or an acknowledgement. Compare the statement the revoked key signed on this row with the revocation's own (for a rotation, the OLD key's
+    /// statement on this row with the old key's own on the rotation record, which both keys sign); another key's statement held
     /// early says nothing of it. Equal instants, or a row dropped and received again after the revocation, are not first.
     /// It is not enough: the act's own instant must also be before the moment ([`SeatRow::revocation_spares`]).
     /// Default: `false`, not held first: the act then stands only in the revocation's past.

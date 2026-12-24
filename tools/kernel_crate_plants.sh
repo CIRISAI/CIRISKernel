@@ -2717,6 +2717,9 @@ plant 'refused_peer: a request is taken by a row that names it' src/refused_peer
         }
         if self.cache'
 plant 'refused_peer: a missing voice binding is no request' src/refused_peer.rs 'pend = pend.or(Some(WaitOn::Voice(room)));' 'let _ = room;'
+plant 'refused_peer: a room whose founding row is not held is public' src/refused_peer.rs 'pend = pend.or(Some(WaitOn::Row(room)));' ''
+plant 'refused_peer: a proposal stating no room is no request' src/refused_peer.rs 'pend = pend.or(Some(WaitOn::Row(r.id().clone())));' ''
+plant 'refused_peer: a public room is read as a private one' src/refused_peer.rs 'if !self.row(gi).private_room() {' 'if false {'
 plant 'refused_peer: bytes are served only where every row is taken' src/refused_peer.rs 'if got.iter().any(|g| matches!(g, Take::Taken)) {' 'if got.iter().all(|g| matches!(g, Take::Taken)) {'
 plant 'refused_peer: bytes no row commits to are served' src/refused_peer.rs 'return Bytes::Waits(WaitOn::Commit(digest.clone()));' 'return Bytes::Taken;'
 plant 'refused_peer: a room key is returned to a claimed refused peer' src/refused_peer.rs 'Some(i) => RoomKeyAnswer::Refuses(i),' 'Some(_) => RoomKeyAnswer::Returns,'

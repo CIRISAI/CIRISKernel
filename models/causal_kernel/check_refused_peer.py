@@ -118,6 +118,11 @@ def PRV(to, extra=()):
     return ST.proposal("pr", "p1", to, "pg", "pg", 9, names=tuple(extra))
 
 
+def PRG(to, extra=()):
+    """The same proposal into pg, naming as its head a held row of another room, g."""
+    return ST.proposal("pr", "p1", to, "pg", "g", 9, names=tuple(extra))
+
+
 def case(name, rows, rid, want, facts=None, effects=(), **kw):
     return {"name": name, "rows": BASE + list(rows), "rid": rid, "want": want, "facts": facts or {}, "effects": list(effects), **kw}
 
@@ -392,6 +397,21 @@ CASES = [
          [REF, PG, *VN, PRV("t1"), R("h", "N", ("bN",), extra=("pr",))], "pr", TAKEN, facts=VOICE_N, effects=[("person_held", "pr", "t1", "t1")]),
     case("request: a key no held roster seats, a voice bound: the invitation waits on that key",
          [REF, PG, *VN, PRV("dQ")], "pr", WAITS("voice_key:dQ"), facts=VOICE_N),
+    # the room's founding row not held. A proposal names its head, so with the head not held the proposal itself waits; one whose head is a
+    # held row of ANOTHER room concludes, and its room cannot be told private or public
+    case("request: the room's founding row and the head not held: the proposal itself waits",
+         [REF, *VN, PRV("dQ"), R("h", "N", ("bN",), extra=("pr",))], "pr", WAITS("pr"), facts=VOICE_N),
+    case("request: the room's founding row is not held: the invitation waits on it, never taken by line 5",
+         [REF, *VN, PRG("dQ"), R("h", "N", ("bN",), extra=("pr",))], "pr", WAITS("pg"), facts=VOICE_N),
+    case("request: an invitation that states no room is never read as no request: it waits on itself",
+         [REF, *VN, dict(PRG("dQ"), obj=None), R("h", "N", ("bN",), extra=("pr",))], "pr", WAITS("pr"), facts=VOICE_N),
+    case("request: the room's founding row is not held, named by nothing: waits on it", [REF, *VN, PRG("dQ")], "pr", WAITS("pg"), facts=VOICE_N),
+    case("request: the room's founding row is not held, the key is another voice's: waits on the room, not on the key",
+         [REF, *VN, *VZ, PRG("dZ1"), R("h", "N", ("bN",), extra=("pr",))], "pr", WAITS("pg"), facts=VOICE_N),
+    case("request: the room's founding row is not held, the key is the node's person's: a request, not taken",
+         [REF, *VN, PRG("o1"), R("h", "N", ("bN",), extra=("pr",))], "pr", NOT("rf1"), facts=VOICE_N),
+    case("request: the room's founding row is not held, the key is on another person's own roster: no request, named by a held row, taken",
+         [REF, *VN, PRG("t1"), R("h", "N", ("bN",), extra=("pr",))], "pr", TAKEN, facts=VOICE_N),
     case("request: a node owned by a voice: the voice's room keys are read from rows, no binding fact",
          [REF, WDR("wbn", "o1", "bN", ("bN",)), PG, *VN, ST.offer("bV", "N", "dN0", "owner", "N", "self", (HEAD_N, "wbn"), cosigners=("dN0",)),
           PRV("dN1", extra=("bV",))], "pr", NOT("rf1"), effects=[("live_owner", "N", "dN0")]),
@@ -669,6 +689,8 @@ PLANTS = [
     ("line_names_unheld", "5: a row only the peer's own row names is not held: not taken"),
     ("request_by_names", "5: a request a held row names is still not taken"),
     ("request_by_binding", "4: an owner-binding addressed to the node, a contact request: not taken"),
+    ("request_room_unheld", "request: the room's founding row is not held: the invitation waits on it, never taken by line 5"),
+    ("request_room_unread", "request: a proposal into a public room naming a key no roster seats is no request"),
     ("request_unread", "4: a contact request to a device of the node's owner: not taken"),
     ("voice_fact_unread", "request: an invitation to a private room naming a room key of the person's voice (rows + the binding fact): not taken"),
     ("voice_rows_unread", "request: the same invitation, named by a held row, is still not taken"),
