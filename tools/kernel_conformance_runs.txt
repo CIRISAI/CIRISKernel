@@ -209,3 +209,11 @@ an unset host fact never turns a refusal into a yes
 a prepared reader and a fresh one answer alike
 with no refusal in force every held row is taken
 a contact and the owner reading agree on a voided binding
+what a quarantine withholds (check_quarantine.py)
+a prepared quarantine reader and a fresh one answer alike
+with no withhold marker held every row is free and none is placed
+a blob only withheld rows name is not offered (check_quarantine.py blob half)
+which of two persons' rooms of two is the chat (check_one_chat.py)
+an unread private-room voice never takes a room out of the open ones
+the form of an installer's second digest (check_manifest.py)
+Verify's installer cases (verify_installer_standing_v1.json)

@@ -84,6 +84,32 @@ def names_digest(f, digest):
     return f["digest"] == digest or ("redacted_unread" not in MUT and digest in f.get("redacted_claim_keys", ()))
 
 
+def installer_of(f, digest):
+    """The installer facts of file row f where it is an installer row (`agent_files:installer:{platform}`) and `digest` is its OWN bytes or one of
+    its chunks (the second digest of its evidence_refs, or a chunk its chunk manifest lists): {"tree": the tree blob's digest (the first of its
+    evidence_refs), "entry": the size the tree blob's one entry states, None until that blob is held and checked}. None otherwise. These are the
+    host's facts, stated on the row: `installer` {tree, own, entry, chunks}."""
+    i = f.get("installer")
+    if i is None or not PL.installer_family(f["family"]) or "installer_unread" in MUT:
+        return None
+    return i if digest == i["own"] or digest in (i.get("chunks") or ()) else None
+
+
+def installer_size(files, digest):
+    """("declared",) | ("wait", tree digest) | None: for a digest some installer row names as its own bytes (or a chunk), the size the tree blob's one
+    entry states is its declared size once that blob is held and checked; until then the fetch WAITS on the tree blob's digest and never goes ahead
+    as undeclared (CC 3.1.2.1; an approval's own rule is unchanged: its blob not held is undeclared). MUTATIONS installer_undeclared (an unknown
+    entry reads as an undeclared size), installer_entry_unread (the entry is never read as declaring)."""
+    rows = sorted((f for f in files if names_digest(f, digest) and installer_of(f, digest) is not None), key=lambda f: f["id"])
+    if not rows:
+        return None
+    if any(installer_of(f, digest).get("entry") is not None for f in rows) and "installer_entry_unread" not in MUT:
+        return ("declared",)
+    if "installer_undeclared" in MUT:
+        return None
+    return ("wait", installer_of(rows[0], digest)["tree"], rows[0]["id"])
+
+
 def declared(files, digest):
     """Whether the blob's size is declared (CC 2.6.1.4): some row naming it is one of the three that declare one (file, the
     build manifest, the tree manifest; an approval uses the held tree row's size, so it is declared where that row is among the
@@ -91,7 +117,8 @@ def declared(files, digest):
     the fetch is attempted, and the bound is enforced on arrival (`arrived`). MUTATION declared_any_family reads every row as
     declaring a size."""
     naming = [f for f in files if names_digest(f, digest) and not PL.custody_family(f["family"])]
-    return not naming or any(PL.sized_family(f["family"]) or "declared_any_family" in MUT for f in naming)
+    return not naming or any(PL.sized_family(f["family"]) or "declared_any_family" in MUT
+                             or (installer_of(f, digest) or {}).get("entry") is not None for f in naming)
 
 
 def in_row(files, digest, lk):
@@ -107,10 +134,12 @@ def in_row(files, digest, lk):
     return not naming or any(f.get("carries_bytes", True) for f in naming)
 
 
-def _ruled(files, digest, party, lk, W, wanted):
+def _ruled(files, digest, party, lk, W, wanted, serves=None):
     # a custody row's digest is another row's blob, never a route to bytes: it is no naming row of the gate (CC 2.6.1.4)
+    # `serves` (the quarantine's, 0.11.0): a row it says does not serve is still HELD and read by every other gate, but is no route to the bytes
     rows = sorted((f for f in files if names_digest(f, digest)
-                   and ("custody_serves" in MUT or not PL.custody_family(f["family"]))), key=lambda f: f["id"])
+                   and ("custody_serves" in MUT or not PL.custody_family(f["family"]))
+                   and (serves is None or serves(f["id"]))), key=lambda f: f["id"])
     if not rows:
         return ("none",)
     decl = declared(files, digest)
@@ -209,7 +238,7 @@ def kept_by_other_row(a_id, files, digest, held_under, W):
     return False
 
 
-def may_offer(files, custody, peer, holding, digest, lk, bytes_held, W, held_under=PRE_RECORD):
+def may_offer(files, custody, peer, holding, digest, lk, bytes_held, W, held_under=PRE_RECORD, serves=None):
     """The offer gates (CC 3.1.3.3): 0 the bytes are in the row; 1 the route (a row that serves, the route's word wins where none
     does); 2 the bytes are held; 2b custody (CC 3.1.3.3): the node may hold the bytes for a row that serves
     (`custody_for`), else `custody_not_for_audience` (a wait), or the wait of a row not held; 3 the node's own receipt for that row.
@@ -218,14 +247,18 @@ def may_offer(files, custody, peer, holding, digest, lk, bytes_held, W, held_und
     if in_row(files, digest, lk) and "small_file_blob" not in MUT:
         return ("bytes_in_row", None)
     lk = dict(lk, wants="bytes")
-    r = _ruled(files, digest, ("peer", peer), lk, W, lambda o: o == "serve")
+    r = _ruled(files, digest, ("peer", peer), lk, W, lambda o: o == "serve", serves)
     if r[0] == "none":
         return ("no_file_row", None)
     if r[0] == "wait":
         return ("wait_row", r[1])
     if r[0] == "no" and "custody_over_route" not in MUT:
         return (r[1], None)
+    w = installer_size(files, digest)
+    if w and w[0] == "wait":
+        return ("wait_tree_blob", w[2])
     serving = sorted((g for g in files if names_digest(g, digest) and not PL.custody_family(g["family"])
+                      and (serves is None or serves(g["id"]))
                       and CP.route(g, ("peer", peer), lk, W, named=True, declared=declared(files, digest))[0] == "serve"),
                      key=lambda g: g["id"])
 
@@ -297,6 +330,9 @@ def may_receive(files, custody, from_holding, digest, lk, W):
     if r[0] == "no":
         return (r[1], None)
     f = r[1]
+    w = installer_size(files, digest)
+    if w and w[0] == "wait":
+        return ("wait_tree_blob", w[2])
     if "receive_no_sender_receipt" not in MUT and held_here(custody, digest, from_holding, f["scope"], f["room"]) is None:
         return ("own_receipt_pending" if "receive_wait" in MUT else "sender_no_receipt", None)
     # the receive is a FETCH of bytes: the declared size, planes.plane_bytes (no frame limit applies to it)
@@ -317,6 +353,30 @@ def arrived_for(files, custody, from_holding, digest, lk, W, length, digest_ok, 
 
 
 MIN_CEILING = 1048576                  # CC 2.6.1.6: the ceiling is local and MUST NOT be below 1 MiB
+
+
+def installer_bytes(entry, length=None, sha_ok=True, chunk_sizes=None, total_size=None, joined_len=None):
+    """THE INSTALLER'S BYTES ARRIVED (CC 3.1.2.1): the length and SHA-256 the tree blob's entry states, checked before the bytes are served or run.
+    -> ("ok",) | ("mismatch",) | ("wait_tree_blob",). Bytes that disagree are no installer, `build_manifest_descriptor_mismatch` about the BYTES: the
+    row stands. Whole: `length` and `sha_ok`. Chunked (`chunk_sizes`: the sizes the chunk manifest states for its chunks): their sum must not exceed
+    the entry's size, the manifest's `total_size` and the joined length must be the entry's size, and the joined SHA-256 the entry's. `entry` None:
+    the tree blob is not held, nothing can be told. MUTATIONS installer_total_unread, installer_joined_unread, installer_sum_unread,
+    installer_sha_unread, installer_length_unread."""
+    if entry is None:
+        return ("wait_tree_blob",)
+    if chunk_sizes is None:
+        if length != entry and "installer_length_unread" not in MUT:
+            return ("mismatch",)
+    else:
+        if sum(chunk_sizes) > entry and "installer_sum_unread" not in MUT:
+            return ("mismatch",)
+        if total_size != entry and "installer_total_unread" not in MUT:
+            return ("mismatch",)
+        if joined_len != entry and "installer_joined_unread" not in MUT:
+            return ("mismatch",)
+    if not sha_ok and "installer_sha_unread" not in MUT:
+        return ("mismatch",)
+    return ("ok",)
 
 
 def arrived(shaping, length, digest_ok, ceiling=None):

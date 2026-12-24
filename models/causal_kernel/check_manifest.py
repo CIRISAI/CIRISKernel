@@ -16,6 +16,7 @@ Four checks:
 """
 import copy
 import itertools
+import json
 import os
 import sys
 
@@ -675,6 +676,227 @@ def problems_of_cases():
     return bad
 
 
+# ---------------------------------------------------------------- the installer (CC 3.1.2.1 "An installer"; kernel 0.11.0)
+# An installer row (`agent_files:installer:{platform}`) is read as an approval is, with the blob's ONE file, two digests in order in
+# `evidence_refs`, and at least one cited manifest row. `ibase()` is a world in which it stands, citing one build.
+PAYLOAD = "edition2_payload_invalid"
+
+
+def ibase():
+    W = base("approval")
+    m = M(W)
+    m.update(kind="installer", target="linux", evidence_refs=["bl1", "ins1"], desc="bl1,ins1", cites=["c1"])
+    m["blob"]["files"] = 1
+    m["blob"]["file_digest"] = "ins1"
+    ref(W, "c1", "build", target="t2")
+    return W
+
+
+def ipeer(W, rid="m2", **kw):
+    r = copy.deepcopy(M(W))
+    r.update(id=rid, desc="bl2,ins2", evidence_refs=["bl2", "ins2"])
+    r["blob"]["digest"] = "bl2"
+    r.update(kw)
+    W["rows"].append(r)
+    return r
+
+
+def i_refs(*refs):
+    return lambda W: M(W).update(evidence_refs=list(refs), desc=",".join(refs))
+
+
+def i_files(n):
+    return lambda W: M(W)["blob"].update(files=n)
+
+
+def i_peer_version(W):
+    r = ipeer(W)
+    r["blob"]["version"] = "2"
+
+
+def i_peer_same(W):
+    ipeer(W)
+
+
+def i_peer_other_signer_kind(W):
+    r = ipeer(W, kind="approval", evidence_refs=["bl2"])
+    r["blob"]["files"] = None
+
+
+def i_super(W):
+    r = ipeer(W, supersedes="m1", cites=["c1"])
+    r["blob"]["version"] = "2"
+
+
+def i_cite_withdrawn(W):
+    W["withdraws"] = {"c1": ["stands"]}
+
+
+def i_scope(*toks):
+    return lambda W: G(W).update(scope=list(toks))
+
+
+def i_blob_target(W):
+    M(W)["blob"]["target"] = "windows"
+
+
+def i_blob_project(W):
+    M(W)["blob"]["project"] = "other"
+
+
+def i_no_cites(W):
+    M(W).update(cites=[])
+
+
+def i_cites_missing(W):
+    M(W).update(cites=["c1", "c9"])
+
+
+def i_unread(W):
+    M(W)["blob"] = {"read": False}
+
+
+def i_no_files_fact(W):
+    del M(W)["blob"]["files"]
+
+
+def i_no_file_digest(W):
+    del M(W)["blob"]["file_digest"]
+
+
+def i_codec(W):
+    M(W)["blob"]["codec"] = "file_manifest_wrong_format"
+
+
+INSTALLER_CASES = [
+    ("installer: the blob's one file, two digests in order, a cited build: stands, checked", lambda W: None, S(True)),
+    ("installer: no cites at all is refused (the door's token)", i_no_cites, RF(PAYLOAD)),
+    ("installer: a cites that names a row not held waits", i_cites_missing, WT(("cited", "c9"))),
+    ("installer: a cited build that is refused fails the installer, naming the cited row", i_cite_withdrawn, RF("build_manifest_withdrawn", "c1")),
+    ("installer: the blob not held waits on it", t_blob_gone, WT(("blob", "m1"))),
+    ("installer: the blob held and not read waits on it", i_unread, WT(("blob", "m1"))),
+    ("installer: the blob's file count not read waits on it, as a blob not read", i_no_files_fact, WT(("blob", "m1"))),
+    ("installer: the entry's SHA-256 not read waits on it, as a blob not read", i_no_file_digest, WT(("blob", "m1"))),
+    ("installer: a chunk manifest's digest as the second (another than the entry's): the row stands", lambda W: M(W)["blob"].update(file_digest="other"), S(True)),
+    ("installer: a blob that lists no file is refused (file_manifest_empty_files, normally the codec's token)", i_files(0), RF("file_manifest_empty_files")),
+    ("installer: a blob that lists several files is refused", i_files(2), RF(MISMATCH)),
+    ("installer: a blob that lists several files has no one entry digest: refused, never a wait", lambda W: M(W)["blob"].update(files=2, file_digest=None), RF(MISMATCH)),
+    ("installer: a blob that lists no file has no entry digest: refused, never a wait", lambda W: M(W)["blob"].update(files=0, file_digest=None), RF("file_manifest_empty_files")),
+    ("installer: a blob that fails its format, its files not counted: refused with the codec's token, never a wait",
+     lambda W: M(W)["blob"].update(codec="file_manifest_wrong_format", files=None, file_digest=None), RF("file_manifest_wrong_format")),
+    ("installer: the blob's digest is not the first of two: refused", i_refs("ins1", "bl1"), RF(MISMATCH)),
+    ("installer: one digest only: refused", i_refs("bl1"), RF(PAYLOAD)),
+    ("installer: three digests: refused", i_refs("bl1", "ins1", "x"), RF(PAYLOAD)),
+    ("installer: two equal digests: refused", i_refs("bl1", "bl1"), RF(PAYLOAD)),
+    ("installer: no digest at all: refused", i_refs(), RF(PAYLOAD)),
+    ("installer: the codec's own token is passed through", i_codec, RF("file_manifest_wrong_format")),
+    ("installer: the blob's target is not the row's platform: refused", i_blob_target, RF(MISMATCH)),
+    ("installer: its project is the blob's, and the grant must list it", i_blob_project, RF("build_manifest_project_not_granted")),
+    ("installer: a grant that covers agent_files:build only does not grant the installer", i_scope("infra:attest:agent_files:build"),
+     RF("build_manifest_scope_not_granted")),
+    ("installer: a grant that covers the installer's own token", i_scope("infra:attest:agent_files:installer", "infra:attest:provenance:build_manifest"), S(True)),
+    ("installer: a grant that covers agent_files as a whole", i_scope("infra:attest:agent_files", "infra:attest:provenance"), S(True)),
+    ("installer: a grant that covers the build manifests only", i_scope("infra:attest:provenance:build_manifest"),
+     RF("build_manifest_scope_not_granted")),
+    ("installer: withdrawn", t_withdrawn, RF("build_manifest_withdrawn")),
+    ("installer: two installers of one project and platform that differ, neither superseding: equivocation", i_peer_same,
+     RF("build_manifest_equivocation")),
+    ("installer: two versions, neither superseding: both stand", i_peer_version, S(True)),
+    ("installer: superseded by a later version of the same signer, from any slot", i_super, RF("build_manifest_superseded")),
+    ("installer: an approval of the same signer and target is no equivocation of it", i_peer_other_signer_kind, S(True)),
+]
+
+
+INSTALLER_FORMS = [      # (name, tweak, want): the second digest is the entry's SHA-256 (the whole file) or a chunk manifest's
+    ("installer form: the second digest is the SHA-256 the entry states: the whole file", lambda W: None, "whole"),
+    ("installer form: another digest is a chunk manifest's", lambda W: M(W)["blob"].update(file_digest="other"), "chunk_manifest"),
+    ("installer form: the entry's SHA-256 not read: unread", i_no_file_digest, "unread"),
+    ("installer form: the blob not held: unread", t_blob_gone, "unread"),
+]
+
+
+def run_installer(tweak):
+    W = ibase()
+    tweak(W)
+    return W, MF.stands("m1", W)
+
+
+def installer_problems():
+    bad = []
+    for name, tweak, want in INSTALLER_CASES:
+        got = shape(run_installer(tweak)[1])
+        if got != want:
+            bad.append("case %r: want %s, got %s" % (name, want, got))
+    for name, tweak, want in INSTALLER_FORMS:
+        W = ibase()
+        tweak(W)
+        if MF.installer_form(M(W)) != want:
+            bad.append("case %r: want %s, got %s" % (name, want, MF.installer_form(M(W))))
+    # as shipped, an approval that cites nothing stands: reported to the lead, not changed (the text says it MUST name the build it runs on)
+    W = base("approval")
+    got = shape(MF.stands("m1", W))
+    if got != S(True):
+        bad.append("case 'approval: no cites stands as shipped': want %s, got %s" % (S(True), got))
+    return bad
+
+
+# ---------------------------------------------------------------- Verify's installer cases, vendored
+VERIFY_INSTALLER = os.path.join(HERE, "..", "..", "crates", "ciris-kernel", "tests", "vectors", "verify_installer_standing_v1.json")
+
+
+def _verify_add(W, r, auth):
+    """One of the file's rows as the world's row. TWO facts are supplied here and not by the file: the blobs of the cited builds (a cited row's blob is the file's own,
+    or not held where it states none), and the descent (every head is the bundle in force, `B`). Every grant is counted, accepted by the owner and not
+    withdrawn (the file's own `slot` note); a row's project is the first of its grant's `projects`, its version `1`."""
+    b, ev = r.get("blob"), list(r.get("evidence_refs") or [])
+    blob = None
+    if b and b.get("held"):
+        blob = {k: b.get(k) for k in ("digest", "codec", "project", "version", "target", "files", "file_digest")}
+        blob["len"] = 1
+    if r["row"] in {x["id"] for x in W["rows"]}:
+        return
+    W["rows"].append({"id": r["row"], "kind": r["kind"], "signer": r["signer"], "project": (auth["projects"] or [None])[0], "version": "1",
+                      "target": r.get("target") or "t", "head": r.get("head") or "H", "stands_on": r.get("stands_on") or auth["acceptance"],
+                      "cites": list(r.get("cites") or []), "desc": ev[0] if ev else r["row"], "supersedes": r.get("supersedes"), "blob": blob,
+                      "manifest_size": 1, "manifest_hash": "h", "evidence_refs": ev})
+    W["grants"][auth["grant"]] = {"sub": auth["grantee"], "scope": list(auth["scope"]), "projects": auth["projects"], "bundles": ["B"],
+                                  "count": "met" if auth["counted"] else "short", "withdrawn": False}
+    W["acceptances"][auth["acceptance"]] = {"answers": auth["grant"], "shape": "ok", "owner_of": "ok", "withdrawn": False, "rebound": False}
+    W["descent"][(r.get("head") or "H", "B")] = "yes"
+
+
+def verify_world(c):
+    W = {"rows": [], "other": [], "complete": {}, "withdraws": {}, "grants": {}, "acceptances": {}, "declines": {}, "descent": {}}
+    _verify_add(W, c["row"], c["authority"])
+    for r in c["slot"]:
+        _verify_add(W, r, r.get("authority") or c["authority"])
+    for r in c["cited"]:
+        _verify_add(W, r, r["authority"])
+    return W
+
+
+def verify_word(a):
+    if a["answer"] == "stands":
+        return "stands", None
+    if a["answer"] == "refused":
+        return "refused:" + a["token"], a.get("row")
+    return "waits:" + "+".join(sorted({p for p, _ in a["waits"]})), a["waits"][0][1]
+
+
+def verify_problems():
+    """CIRISVerify dfdfafe556a8a2d40d074d339823386f9a98e2fc, src/ciris-verify-core/tests/vectors/edition2/installer/installer_standing_v1.json, vendored
+    unchanged: 18 cases written independently of this model, each with its verdict and the row the line fails on."""
+    if not os.path.exists(VERIFY_INSTALLER):
+        return ["the vendored file %s is missing" % VERIFY_INSTALLER]
+    bad = []
+    for c in json.load(open(VERIFY_INSTALLER))["cases"]:
+        got, row = verify_word(MF.stands(c["row"]["row"], verify_world(c)))
+        want = c["expect"]
+        if got != want["verdict"] or row != want["row"]:
+            bad.append("verify case %s: want %s on %s, got %s on %s" % (c["id"], want["verdict"], want["row"], got, row))
+    return bad
+
+
 # ---------------------------------------------------------------- the sweep and its oracle
 BOOL = ("blob_digest", "blob_format", "blob_fields", "withdrawn", "superseded", "equivocation", "other_grantee", "role",
         "scope", "project", "grant_withdrawn", "gw_waits", "decline", "acc_shape", "acc_withdrawn", "owner_binding", "rebound")
@@ -1102,6 +1324,7 @@ PLANTS = [
     "build_blob_missing_refused", "build_blob_required", "signer_granted_reads_rest", "signer_granted_reads_slot",
     "signer_granted_reads_blob", "signer_granted_reads_cites", "blob_checked_ignores_read", "blob_size_unread", "blob_fields_unread", "approval_digest_unread", "count_of_unknown_met", "count_of_unknown_is_short", "withdrawal_waits_unread",
     "grant_end_counts_unread", "replies_sub_unread", "replies_decline_any_key", "replies_withdrawal_any",
+    "installer_cites_unread", "installer_refs_unread", "installer_digest_any", "installer_files_any", "installer_empty_as_mismatch", "installer_files_unread", "installer_filedigest_unread", "installer_digest_first", "installer_codec_waits", "installer_form_whole",
     "owner_of_two_owners_unread", "owner_of_identity_unread", "withdrawal_of_kept_stands", "blob_unread", "blob_checked_always", "blob_last",
 ]
 
@@ -1111,7 +1334,7 @@ def misses(plant=None):
     if plant:
         MF.MUT.add(plant)
     try:
-        hit = problems_of_cases() + problems_of_out()
+        hit = problems_of_cases() + problems_of_out() + installer_problems() + verify_problems()
         if not hit:
             hit = sweep_problems(first=True) if plant else []
         if not hit:
@@ -1147,6 +1370,14 @@ def fixture():
             tweak(W)
             out.append({"name": "%s [%s]" % (name, k), "mid": "m1", "world": _enc(W),
                         "want": _want(MF.stands("m1", W))})
+    for name, tweak, _ in INSTALLER_CASES:
+        W, a = run_installer(tweak)
+        out.append({"name": name, "mid": "m1", "world": _enc(W), "want": _want(a)})
+    forms = []
+    for name, tweak, want in INSTALLER_FORMS:
+        W = ibase()
+        tweak(W)
+        forms.append({"name": name, "mid": "m1", "world": _enc(W), "want": want})
     W = base("build")
     out.append({"name": "the row asked about is not held", "mid": "zz", "world": _enc(W),
                 "want": _want(MF.stands("zz", W))})
@@ -1163,6 +1394,7 @@ def fixture():
             cites.append({"name": "cites %s" % (sorted(K),), "mid": "m1", "world": _enc(W),
                           "want": _want(MF.stands("m1", W))})
     return {"source": "models/causal_kernel/check_manifest.py", "cases": out, "sweep": sweep, "cites": cites,
+            "installer_forms": forms,
             "count_of": [{"reason": r, "want": w} for r, w in COUNT_OF_CASES],
             "grant_end": [{"answers": a, "want": w} for a, w in GRANT_END_CASES],
             "replies": [{"name": n, "grantee": g, "acceptance": a, "owner": o, "declines": d, "want": w}
@@ -1170,8 +1402,8 @@ def fixture():
 
 
 def main():
-    problems = problems_of_cases() + problems_of_out()
-    n_cases = sum(len(k) for _, k, _, _ in CASES + CC_CASES + OUT_CASES)
+    problems = problems_of_cases() + problems_of_out() + installer_problems() + verify_problems()
+    n_cases = sum(len(k) for _, k, _, _ in CASES + CC_CASES + OUT_CASES) + len(INSTALLER_CASES) + 1 + 17
     sw = sweep_problems()
     ci = cite_problems()
     problems += sw + ci

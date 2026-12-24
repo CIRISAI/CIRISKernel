@@ -160,6 +160,8 @@ fn blob_of(j: &J) -> Blob {
         project: j.get("project").and_then(|f| f.opt_s()),
         version: j.get("version").and_then(|f| f.opt_s()),
         target: j.get("target").and_then(|f| f.opt_s()),
+        files: j.get("files").filter(|x| !x.is_null()).map(|x| x.i() as u64),
+        file_digest: j.get("file_digest").and_then(|f| f.opt_s()).map(String::into_bytes),
     }
 }
 
@@ -170,6 +172,7 @@ fn row_of(j: &J) -> MRow {
             "build" => Kind::Build,
             "tree" => Kind::Tree,
             "approval" => Kind::Approval,
+            "installer" => Kind::Installer,
             k => panic!("kind {k}"),
         },
         signer: j.at("signer").s().to_string(),
@@ -418,6 +421,31 @@ fn does_a_manifest_row_stand_over_a_sample_of_worlds() {
     replay(f.at("sweep"), "does a manifest row stand (check_manifest.py sweep sample)");
 }
 
+// what an installer's second digest is: the whole file's SHA-256 or a chunk manifest's (CC 3.1.2.1)
+#[test]
+fn the_form_of_an_installers_second_digest() {
+    use ciris_kernel::manifest::{installer_form, InstallerForm};
+    let f = fixture("manifest.json");
+    let (mut n, mut bad) = (0, 0);
+    for c in f.at("installer_forms").arr() {
+        n += 1;
+        let world = world_of(c.at("world"));
+        let row = world.rows.get(c.at("mid").s()).expect("row");
+        let got = match installer_form(row, &row.blob) {
+            InstallerForm::Whole => "whole",
+            InstallerForm::ChunkManifest => "chunk_manifest",
+            InstallerForm::Unread => "unread",
+            _ => "other",
+        };
+        if got != c.at("want").s() {
+            bad += 1;
+            eprintln!("{}: got {got}, want {}", c.at("name").s(), c.at("want").s());
+        }
+    }
+    report("the form of an installer's second digest (check_manifest.py)", n, bad);
+    assert_eq!(bad, 0);
+}
+
 #[test]
 fn builds_that_compose() {
     let f = fixture("manifest.json");
@@ -485,6 +513,7 @@ fn the_words_of_the_answers() {
     assert_eq!(Kind::Build.family(), "provenance:build_manifest");
     assert_eq!(Kind::Tree.family(), "provenance:file_manifest");
     assert_eq!(Kind::Approval.family(), "agent_files:build");
+    assert_eq!(Kind::Installer.family(), "agent_files:installer");
 }
 
 #[test]
@@ -652,5 +681,138 @@ fn a_withdrawal_as_the_answer_reads_it() {
         }
     }
     report("a withdrawal as the answer reads it (hand-written)", cases.len() + 3, bad);
+    assert_eq!(bad, 0);
+}
+
+// CIRISVerify dfdfafe556a8a2d40d074d339823386f9a98e2fc, `src/ciris-verify-core/tests/vectors/edition2/installer/installer_standing_v1.json`, vendored
+// unchanged as `tests/vectors/verify_installer_standing_v1.json`: 18 installer cases written independently of the model, each with its verdict and the
+// row the line fails on. The file states each manifest row with its blob's facts; TWO facts are supplied by this replay and not by the file: the
+// blobs of the cited builds
+// (the file's own, or not held where it states none), and the descent (every head is the bundle in force, `B`). The file's own note holds the rest: every
+// grant is counted, accepted by the owner and not withdrawn, and no withdrawal is held. The same replay is `check_manifest.py`'s `verify_problems`.
+fn verify_add(w: &mut World, r: &J, auth: &J) {
+    let id = r.at("row").s().to_string();
+    if w.rows.contains_key(&id) {
+        return;
+    }
+    let ev: Vec<String> = r.get("evidence_refs").filter(|x| !x.is_null()).map(|x| x.strs()).unwrap_or_default();
+    let blob = match r.get("blob").filter(|b| !b.is_null() && flag(b, "held", false)) {
+        None => Blob::NotHeld,
+        Some(b) => Blob::Held {
+            len: 1,
+            digest: b.at("digest").s().as_bytes().to_vec(),
+            codec: b.get("codec").and_then(|f| f.opt_s()).map(|s| &*Box::leak(s.into_boxed_str())),
+            project: b.get("project").and_then(|f| f.opt_s()),
+            version: b.get("version").and_then(|f| f.opt_s()),
+            target: b.get("target").and_then(|f| f.opt_s()),
+            files: b.get("files").filter(|x| !x.is_null()).map(|x| x.i() as u64),
+            file_digest: b.at("file_digest").opt_s().map(String::into_bytes),
+        },
+    };
+    let projects = if auth.at("projects").is_null() { None } else { Some(auth.at("projects").strs()) };
+    let head = r.get("head").and_then(|x| x.opt_s()).unwrap_or_else(|| "H".to_string());
+    let acc = auth.at("acceptance").s().to_string();
+    let row = MRow {
+        id: id.clone(),
+        kind: match r.at("kind").s() {
+            "build" => Kind::Build,
+            "tree" => Kind::Tree,
+            "approval" => Kind::Approval,
+            "installer" => Kind::Installer,
+            k => panic!("kind {k}"),
+        },
+        signer: r.at("signer").s().to_string(),
+        project: projects.as_ref().and_then(|p| p.first().cloned()),
+        version: Some("1".to_string()),
+        target: r.get("target").and_then(|x| x.opt_s()).unwrap_or_else(|| "t".to_string()),
+        head: head.clone(),
+        stands_on: Some(r.get("stands_on").and_then(|x| x.opt_s()).unwrap_or_else(|| acc.clone())),
+        cites: r.get("cites").filter(|x| !x.is_null()).map(|x| x.strs()).unwrap_or_default(),
+        desc: ev.first().cloned().unwrap_or_else(|| id.clone()),
+        supersedes: r.get("supersedes").and_then(|x| x.opt_s()),
+        blob,
+        manifest_size: 1,
+        manifest_hash: b"h".to_vec(),
+        evidence_refs: ev.iter().map(|d| d.clone().into_bytes()).collect(),
+    };
+    w.rows.insert(id, row);
+    let grant = auth.at("grant").s().to_string();
+    w.grants.insert(
+        grant.clone(),
+        Grant {
+            sub: auth.at("grantee").s().to_string(),
+            scope: auth.at("scope").strs(),
+            projects,
+            bundles: vec!["B".to_string()],
+            withdrawn: false,
+            withdrawal_waits: false,
+            count: if auth.at("counted").b() { Count::Met } else { Count::Short },
+        },
+    );
+    w.accs.insert(
+        acc,
+        Acceptance {
+            answers: grant,
+            shape: Shape::Ok,
+            owner_of: OwnerOf::Ok,
+            withdrawn: false,
+            rebound: false,
+            withdrawal_waits: false,
+        },
+    );
+    w.descent.insert((head, "B".to_string()), Descent::Yes);
+}
+
+#[test]
+fn verifys_installer_cases() {
+    let text = std::fs::read_to_string(format!(
+        "{}/tests/vectors/verify_installer_standing_v1.json",
+        env!("CARGO_MANIFEST_DIR")
+    ))
+    .expect("the vendored Verify file");
+    let file = parse(&text);
+    let (mut n, mut bad) = (0, 0);
+    for c in file.at("cases").arr() {
+        n += 1;
+        let mut w = World {
+            rows: BTreeMap::new(),
+            other: BTreeSet::new(),
+            incomplete: BTreeSet::new(),
+            waits_on: BTreeMap::new(),
+            withdraws: BTreeMap::new(),
+            grants: BTreeMap::new(),
+            accs: BTreeMap::new(),
+            declines: BTreeMap::new(),
+            descent: BTreeMap::new(),
+        };
+        verify_add(&mut w, c.at("row"), c.at("authority"));
+        for r in c.at("slot").arr() {
+            let a = r.get("authority").filter(|x| !x.is_null()).unwrap_or_else(|| c.at("authority"));
+            verify_add(&mut w, r, a);
+        }
+        for r in c.at("cited").arr() {
+            verify_add(&mut w, r, r.at("authority"));
+        }
+        let got = stands(&c.at("row").at("row").s().to_string(), &w);
+        let (word, row) = match &got.verdict {
+            Verdict::Stands => ("stands".to_string(), None),
+            Verdict::Refused { row, token, .. } => (format!("refused:{}", token.as_str()), Some(row.clone())),
+            Verdict::Waits(ws) => {
+                let parts: BTreeSet<&str> = ws.iter().map(|x| x.part.as_str()).collect();
+                (format!("waits:{}", parts.into_iter().collect::<Vec<_>>().join("+")), ws.first().map(|x| x.id.clone()))
+            }
+        };
+        let want = c.at("expect");
+        if word != want.at("verdict").s() || row != want.at("row").opt_s() {
+            bad += 1;
+            eprintln!(
+                "  verify case {}: want {} on {:?}, got {word} on {row:?}",
+                c.at("id").s(),
+                want.at("verdict").s(),
+                want.at("row").opt_s()
+            );
+        }
+    }
+    report("Verify's installer cases (verify_installer_standing_v1.json)", n, bad);
     assert_eq!(bad, 0);
 }

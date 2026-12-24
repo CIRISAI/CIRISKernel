@@ -185,12 +185,12 @@ def voided(S, b):
     revocation that states a moment, the binding stands where the revocation has it in its past and its own instant is before the moment, or
     where the reader held it first and it is dated before the moment (`held_first` on the binding: the ids of the revocations it was held before); under a revocation with no
     moment it never stands. An instant alone holds nothing up. The rule is read for BOTH statement keys, the node's and the owner's. A
-    rotation of the key is a further end of it, read as key_end.counts_by reads it (the rotation must have the binding in its past): that
-    part of counts_by is kept. Only the key's OWN revocation is an end: a revocation of the key signed by another device ends nothing.
+    rotation of the key is a further end of it, read as key_end.counts_by reads it (the rotation must have the binding in its past), or the reader
+    held the binding first (CC 2.4.1.1: a rotation states no moment, and is read as any end). Only the key's OWN revocation is an end: a revocation of the key signed by another device ends nothing.
     -> the end rows that void it, or [].
     MUTATIONS void_unread, void_owner_unread (the owner's statement key unread), void_node_unread (the node's unread), void_seat_reading (the
     seat model's key_revoked at the binding's instant: the causal past unread), void_any_signer (any row revoking the key ends it),
-    held_first_unread (a binding the reader held first is read as not), rotation_unread (a rotation of the key is no end)."""
+    held_first_unread (a binding the reader held first is read as not), rotation_unread (a rotation of the key is no end), rotation_held_unread (a binding held before a rotation falls beside it: the reading of 0.10)."""
     if "void_unread" in MUT:
         return []
     keys = statement_keys(b)
@@ -215,7 +215,8 @@ def voided(S, b):
             if e["kind"] == "revoke":
                 if ST.revoked_after_act(e, act, pst, S.by) is False:
                     out.add(e["id"])
-            elif e["kind"] == "rec" and "rotation_unread" not in MUT and not KE.stands(S, b["id"], e):
+            elif e["kind"] == "rec" and "rotation_unread" not in MUT and not KE.stands(S, b["id"], e) \
+                    and ("rotation_held_unread" in MUT or e["id"] not in b.get("held_first", ())):
                 out.add(e["id"])
     return sorted(out)
 

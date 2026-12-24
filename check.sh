@@ -139,6 +139,8 @@ step "check_manifest_ends (lines 8 and 16)" manifends python3 -I models/causal_k
 step "check_manifest_rows (a row from rows)" manifrows python3 -I models/causal_kernel/check_manifest_rows.py
 step "check_refused_peer (a refused peer)" refpeer   python3 -I models/causal_kernel/check_refused_peer.py
 step "check_contact_end (a contact's end)" contactend python3 -I models/causal_kernel/check_contact_end.py
+step "check_quarantine (what a quarantine withholds)" quarantine python3 -I models/causal_kernel/check_quarantine.py
+step "check_one_chat (the one chat of two persons)" onechat python3 -I models/causal_kernel/check_one_chat.py
 step "key_plane_model (writer's keys)"    keyplane  python3 -I models/key_plane/key_plane_model.py --check
 step "divergence list (counts)"           diverge   python3 -I tools/divergence_counts.py
 step "kernel_fixtures (fixtures current)"   fixtures  python3 -I tools/kernel_fixtures.py --check

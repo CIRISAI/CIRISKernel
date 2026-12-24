@@ -87,6 +87,7 @@ impl ManifestRow for HRow {
         match self.mkind.as_str() {
             "build" => Kind::Build,
             "tree" => Kind::Tree,
+            "installer" => Kind::Installer,
             _ => Kind::Approval,
         }
     }
@@ -405,6 +406,8 @@ fn blob_of(j: &J) -> Blob {
         project: j.get("project").and_then(|f| f.opt_s()),
         version: j.get("version").and_then(|f| f.opt_s()),
         target: j.get("target").and_then(|f| f.opt_s()),
+        files: None,
+        file_digest: None,
     }
 }
 

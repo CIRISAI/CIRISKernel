@@ -60,6 +60,14 @@ HS = dict(file_row("h2", "d1", signer="alice"), family="holon:stake", carries_by
 CU = dict(file_row("u1", "d1", signer="alice"), family="custody:ack", carries_bytes=False)
 TREE = dict(file_row("t1", "d1", signer="alice"), family="provenance:file_manifest:linux", carries_bytes=False)
 APPR = dict(file_row("a1", "d1", signer="alice"), family="agent_files:build:linux", carries_bytes=False)
+# an installer row (CC 3.1.2.1): its own bytes are the second of its evidence_refs (digest d2), the tree blob the first (d1); `entry` is the size the
+# tree blob's one entry states (the host's fact: None until that blob is held and checked), `chunks` the chunk manifest's list where chunked
+def inst(entry, chunks=None, i="i1", **kw):
+    return dict(file_row(i, "d2", signer="alice"), family="agent_files:installer:linux", carries_bytes=False,
+                installer={"tree": "d1", "own": "d2", "entry": entry, "chunks": chunks}, redacted_claim_keys=list(chunks or ()), **kw)
+
+
+HAVE2 = cust("c3", digest="d2")
 STUDY = [dict(file_row("st%d" % i, "d1", signer="alice"), family=f, carries_bytes=False)
          for i, f in enumerate(("study:statement", "study:comparison", "study:link", "study:use"))]
 HCMANY = dict(HC, id="h3", digest="d9", redacted_claim_keys=["d1", "d2"])       # one row citing three blobs
@@ -67,6 +75,27 @@ SHP_O = link(attributed="bob", size=BIG, shaping="shaped_only")
 SHP_R = link(attributed="alice", size=BIG, shaping="shaped_only")
 UNS_R = link(attributed="alice", size=BIG, shaping="none")
 CASES = [
+    # the installer's fetch (CC 3.1.2.1, CC 5.3.2.11): the size of its own bytes is the tree blob's entry's, and until that blob is held a fetch WAITS
+    receive("receive: an installer's own bytes, the tree blob not held: the fetch waits on the tree blob, never undeclared", [inst(None)], [],
+            "wait_tree_blob", row="i1", digest="d2", lk=UNS_R),
+    receive("receive: the same on a shaped-only link: it waits, it is not refused up front", [inst(None)], [], "wait_tree_blob", row="i1",
+            digest="d2", lk=SHP_R),
+    receive("receive: an installer's own bytes, the entry's size known: declared, so a large one meets the shaped bound",
+            [inst(30000)], [cust("c4", digest="d2", holder="alice")], "too_large", digest="d2", lk=SHP_R),
+    receive("receive: an installer's own bytes, the entry's size known, an unshaped link: go", [inst(30000)],
+            [cust("c4", digest="d2", holder="alice")], "go", digest="d2", lk=UNS_R),
+    receive("receive: a chunk the chunk manifest lists waits on the tree blob as the bytes do", [inst(None, ["k1", "k2"])], [], "wait_tree_blob",
+            row="i1", digest="k1", lk=UNS_R),
+    receive("receive: a chunk, the entry's size known: declared", [inst(30000, ["k1", "k2"])], [cust("c5", digest="k1", holder="alice")],
+            "go", digest="k1", lk=UNS_R),
+    receive("receive: an approval's own rule is unchanged: its blob not held is undeclared, attempted on a shaped-only link",
+            [dict(APPR, id="a2", digest="d2")], [cust("c4", digest="d2", holder="alice")], "go", digest="d2", lk=SHP_R),
+    offer("offer: an installer's own bytes, the tree blob not held: the fetch waits on it", [inst(None)], [HAVE2], "wait_tree_blob",
+          row="i1", digest="d2"),
+    offer("offer: an installer's own bytes, the entry's size known: go", [inst(30000)], [HAVE2], "go", digest="d2"),
+    offer("offer: the tree blob an installer cites is its tree row's, declared by it where held", [inst(None), TREE], [HAVE], "go", digest="d1"),
+    offer("offer: an installer, the tree blob not held and no route (withdrawn): the route's word wins over the wait",
+          [inst(None)], [HAVE2], "withdrawn", digest="d2", w=W(withdrawn={"i1": [("x", 1)]})),
     # families that declare no size, and the rule that serves them
     offer("offer: a holon:claim row serves its blob under its own family (no size declared)", [HC], [HAVE], "go"),
     offer("offer: a holon:stake row serves its blob", [HS], [HAVE], "go"),
@@ -254,7 +283,31 @@ PLANTS = [
     ("declared_any_family", "offer: an undeclared size on a shaped-only link is attempted, never refused up front"),
     ("undeclared_in_row", "offer: a small undeclared blob is not in its row (such a family carries no bytes in its row)"),
     ("custody_serves", "offer: a custody row names the digest: it is no route to bytes"),
+    ("installer_undeclared", "receive: an installer's own bytes, the tree blob not held: the fetch waits on the tree blob, never undeclared"),
+    ("installer_entry_unread", "receive: an installer's own bytes, the entry's size known: declared, so a large one meets the shaped bound"),
+    ("installer_unread", "receive: a chunk the chunk manifest lists waits on the tree blob as the bytes do"),
     ("custody_serves", "route_blob: a custody row naming the digest does not serve: it is a row, offered as a row"),
+]
+# the installer's bytes at arrival (CC 3.1.2.1): (name, entry size, length, sha_ok, chunk sizes, total_size, joined length, want); the bytes that disagree with
+# the tree blob's entry are no installer (`build_manifest_descriptor_mismatch` about the BYTES), and the row still stands
+INSTALLER_BYTES = [
+    ("installer bytes: the tree blob not held: nothing can be told, it waits", None, 100, True, None, None, None, ("wait_tree_blob",)),
+    ("installer bytes: the length and the SHA-256 are the entry's", 100, 100, True, None, None, None, ("ok",)),
+    ("installer bytes: another length is no installer", 100, 99, True, None, None, None, ("mismatch",)),
+    ("installer bytes: another SHA-256 is no installer", 100, 100, False, None, None, None, ("mismatch",)),
+    ("installer bytes: chunked, the chunks sum to the entry's size, the total and the joined length agree", 100, None, True, [60, 40], 100, 100, ("ok",)),
+    ("installer bytes: chunked, the chunks sum to less than the entry's size", 100, None, True, [60, 30], 100, 100, ("ok",)),
+    ("installer bytes: chunked, the chunks sum to more than the entry's size", 100, None, True, [60, 50], 100, 100, ("mismatch",)),
+    ("installer bytes: chunked, the chunk manifest's total_size differs", 100, None, True, [60, 40], 90, 100, ("mismatch",)),
+    ("installer bytes: chunked, the joined length differs", 100, None, True, [60, 40], 100, 99, ("mismatch",)),
+    ("installer bytes: chunked, the joined SHA-256 differs", 100, None, False, [60, 40], 100, 100, ("mismatch",)),
+]
+INSTALLER_BYTES_PLANTS = [
+    ("installer_length_unread", "installer bytes: another length is no installer"),
+    ("installer_sha_unread", "installer bytes: another SHA-256 is no installer"),
+    ("installer_sum_unread", "installer bytes: chunked, the chunks sum to more than the entry's size"),
+    ("installer_total_unread", "installer bytes: chunked, the chunk manifest's total_size differs"),
+    ("installer_joined_unread", "installer bytes: chunked, the joined length differs"),
 ]
 # the planes and the arrival (planes.py, blob.arrived): (name, ...) tables replayed by the crate
 FAMILIES2 = [  # (family, blob_family [0.8.4's four], sized [declares a size], custody, approval)
@@ -271,6 +324,8 @@ FAMILIES2 = [  # (family, blob_family [0.8.4's four], sized [declares a size], c
     ("provenance:build_manifest:{target}", True, True, False, False), ("provenance:file_manifest:{target}", True, True, False, False),
     ("agent_files:build:{target}", True, False, False, True), ("file:{version}", True, True, False, False),
     ("custody:{kind}", False, False, True, False),
+    ("agent_files:installer:linux", True, False, False, False), ("agent_files:installer:{platform}", True, False, False, False),
+    ("agent_files:installer:linux:x", False, False, False, False),
 ]
 # (pattern, concrete): every reading of a family the blob gates and the route make answers alike for both forms
 PAIRS = [("provenance:build_manifest:{target}", "provenance:build_manifest:linux-x86_64"),
@@ -638,6 +693,10 @@ def problems_of_cases():
         got = BL.arrived(sh, ln, ok, ce)
         if got != want:
             bad.append("%s: model %r, want %r" % (n, got, want))
+    for n, entry, ln, ok, cs, tot, joined, want in INSTALLER_BYTES:
+        got = BL.installer_bytes(entry, ln, ok, cs, tot, joined)
+        if got != want:
+            bad.append("%s: model %r, want %r" % (n, got, want))
     for sh, want in UNDECLARED:
         if BL.PL.plane_bytes_undeclared(sh) != want:
             bad.append("undeclared %s: model %r, want %r" % (sh, BL.PL.plane_bytes_undeclared(sh), want))
@@ -688,6 +747,8 @@ def fixture():
     return {"source": "models/causal_kernel/check_blob.py", "cases": cases, "held": held,
             "families": [{"family": f, "blob": b, "sized": s, "custody": c, "approval": a} for f, b, s, c, a in FAMILIES2],
             "undeclared": [{"shaping": s, "want": w} for s, w in UNDECLARED],
+            "installer_bytes": [{"name": n, "entry": e, "length": ln, "sha_ok": ok, "chunk_sizes": cs, "total_size": tot, "joined_len": j,
+                                 "want": list(w)} for n, e, ln, ok, cs, tot, j, w in INSTALLER_BYTES],
             "arrived": [{"name": n, "shaping": s, "length": ln, "digest_ok": ok, "ceiling": ce, "want": list(w)}
                         for n, s, ln, ok, ce, w in ARRIVED],
             "arrived_for": [{"name": n, "files": f, "custody": cu, "w": w, "link": lk, "length": ln, "digest_ok": ok, "ceiling": ce,
@@ -709,7 +770,7 @@ def fixture():
 def main():
     problems = problems_of_cases()
     caught = 0
-    for mut, case in PLANTS + ARRIVED_PLANTS + ARRIVED_FOR_PLANTS + LIVE_PLANTS + CPLANTS:
+    for mut, case in PLANTS + INSTALLER_BYTES_PLANTS + ARRIVED_PLANTS + ARRIVED_FOR_PLANTS + LIVE_PLANTS + CPLANTS:
         h = misses(mut)
         killed = any(p.startswith(case + ":") for p in h)
         caught += killed
@@ -720,7 +781,7 @@ def main():
         print(p)
     print("RESULT: %s: %d cases, %d held readings, %d custody + %d contains + %d kept + %d offer cases, %d of %d planted breaks caught"
           % ("ok" if not problems else "%d problems" % len(problems), len(CASES), len(HELD), len(CUSTODY), len(CONTAINS), len(KEPT),
-             len(OFFER_C), caught, len(PLANTS + ARRIVED_PLANTS + ARRIVED_FOR_PLANTS + LIVE_PLANTS + CPLANTS)))
+             len(OFFER_C), caught, len(PLANTS + INSTALLER_BYTES_PLANTS + ARRIVED_PLANTS + ARRIVED_FOR_PLANTS + LIVE_PLANTS + CPLANTS)))
     return 1 if problems else 0
 
 

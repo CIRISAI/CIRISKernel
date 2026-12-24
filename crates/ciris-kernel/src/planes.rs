@@ -149,11 +149,12 @@ pub fn file_family(family: &str) -> bool {
 
 /// The families whose row cites a blob by digest and declares its size, so the blob's bytes are served under the row's
 /// own family and audience (CC 2.6.1.4, CC 3.1.2.1). A pattern matches by exact segment count.
-const BLOB_FAMILIES: [&str; 4] = [
+const BLOB_FAMILIES: [&str; 5] = [
     "file:{version}",
     "provenance:build_manifest:{target}",
     "provenance:file_manifest:{target}",
     "agent_files:build:{target}",
+    "agent_files:installer:{platform}",
 ];
 
 /// Whether the row of `family` cites its blob by digest and declares its size: the four `BLOB_FAMILIES` patterns
@@ -182,6 +183,14 @@ pub fn custody_family(family: &str) -> bool {
 /// held tree row that names the same digest (CC 2.6.1.4). `planes.py`'s `approval_family`.
 pub fn approval_family(family: &str) -> bool {
     matches_pattern("agent_files:build:{target}", family) && !family["agent_files:build:".len()..].contains(':')
+}
+
+/// Whether `family` is `agent_files:installer:{platform}`, an installer (CC 3.1.2.1): it declares no size of its own either; the size of its own
+/// bytes is the one the tree blob's one entry states, and until that blob is held a fetch of them waits ([`crate::blob::Pending::TreeBlob`]).
+/// `planes.py`'s `installer_family`.
+pub fn installer_family(family: &str) -> bool {
+    matches_pattern("agent_files:installer:{platform}", family)
+        && !family["agent_files:installer:".len()..].contains(':')
 }
 
 /// Whether the row of `family` declares a size: `file:{version}` (`size`), the build manifest (`build.manifest_size`), the

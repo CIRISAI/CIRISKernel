@@ -85,10 +85,17 @@ Sources (all under models/):
     root_descent trust_root/check_root_descent.py (kernel 0.9.0): descent from a bundle (P3:85) and a counted withdrawal of a grant (CC 4.2.1 (3)),
               each case in every order its bundles arrive in. tests/root_descent.rs replays it through Root::descends and
               Root::withdrawal_counts.
+    quarantine causal_kernel/check_quarantine.py (kernel 0.11.0, CC 3.1.9.2): what a standing quarantine withholds: a withhold of a subject in a group, the
+              subject's issuer (a person's devices, not a node it owns), the record, roster rows and markers that are never withheld, a
+              release, the marker's own end, a blob named by withheld and free rows, a placement that waits. tests/quarantine.rs replays it
+              through quarantine::Reader and blob::may_offer_unwithheld.
     refused_peer causal_kernel/check_refused_peer.py (kernel 0.10.0, CC 3.4): does a node take a row from a peer it refuses: the refusals in force, a row from
               the peer (a device, a node it owns, a room key the host binds), the lines still taken, the two requests, bytes, a room key
               returned, a yes to be shown an address; each case with the orders to replay it in. tests/refused_peer.rs replays it through
               refused_peer::Reader.
+    one_chat causal_kernel/check_one_chat.py (kernel 0.11.0, proofs/TwoRoom.lean): which of two persons' rooms of two is the chat: the full room founded last, then
+              the greatest id; the rooms shown, the halves, the rooms still open and what each lacks (a voice, a date, two founding rows,
+              a founding row not concluded). tests/one_chat.rs replays it through one_chat::chat.
     contact_end causal_kernel/check_contact_end.py (kernel 0.10.0, CC 2.6.8, CC 2.4.1.1): has a contact ended: a live owner-binding by A
               addressed to C, its withdrawal, the owner's key:revocation, an end that reaches the bindings in its past, and a binding
               voided by its statement key's own end. tests/contact_end.rs replays it through contact_end::contact.
@@ -1693,6 +1700,10 @@ def main():
     dump("next_names.json", next_names_cases(), out)
     dump("owner_lane.json", owner_lane_cases(), out)
     dump("key_grant.json", key_grant_cases(), out)
+    import check_quarantine as QUC
+    dump("quarantine.json", QUC.fixture(with_refs), out)
+    import check_one_chat as OCC
+    dump("one_chat.json", OCC.fixture(with_refs), out)
     import check_refused_peer as RPC
     import check_contact_end as CEC
     dump("refused_peer.json", RPC.fixture(with_refs), out)

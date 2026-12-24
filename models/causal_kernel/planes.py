@@ -75,7 +75,7 @@ def file_family(family):
 
 
 BLOB = ("file:{version}", "provenance:build_manifest:{target}", "provenance:file_manifest:{target}",
-        "agent_files:build:{target}")
+        "agent_files:build:{target}", "agent_files:installer:{platform}")
 
 
 def blob_family(family):
@@ -101,6 +101,12 @@ def custody_family(family):
 def approval_family(family):
     """`agent_files:build:{target}`: an approval declares no size of its own (it uses the held tree row's)."""
     return matches("agent_files:build:{target}", family) and ":" not in family[len("agent_files:build:"):]
+
+
+def installer_family(family):
+    """`agent_files:installer:{platform}`: an installer (CC 3.1.2.1). It declares no size of its own either: the size of its own bytes is the
+    one the tree blob's one entry states (blob.py `installer_size`), and until that blob is held a fetch of them waits."""
+    return matches("agent_files:installer:{platform}", family) and ":" not in family[len("agent_files:installer:"):]
 
 
 def sized_family(family):

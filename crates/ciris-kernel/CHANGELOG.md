@@ -1,5 +1,66 @@
 # Changelog — ciris-kernel
 
+## [0.11.0]
+
+API additions, with the breaks listed first. Pinned text: CIRISConstitution rc24 `f9859c61` (CC 3.1.9.2, CC 3.1.2.1 "An installer", CC 3.2 "Canonical `cohort_subkind: pair`", CC 2.4.1.1 `revoked_after`), and the Constitution's answers of 2026-12-23.
+
+**Breaking for a host**
+
+- `quarantine::QuarantineRow::issuer` and `one_chat::OneChatRow::pair_before` are new traits' required methods.
+- `manifest::Kind` gains `Installer` and `manifest::Token` gains `PayloadInvalid` and `EmptyFiles`: a `match` on either that has no `_` arm must name them.
+- `manifest::Blob::Held` gains the fields `files: Option<u64>` (the blob's file count) and `file_digest: Option<Vec<u8>>` (its one entry's SHA-256), both read for an installer only: every construction of `Blob::Held { .. }` names them (`None` for the other kinds).
+- `blob::Pending` gains `TreeBlob(I)` (it is `#[non_exhaustive]`); `blob::FileRow` gains a method with a default (`installer_bytes_of`), `planes::blob_family` is true for `agent_files:installer:{platform}`.
+
+**Same signature, different answer**
+
+- `contact_end::contact`: a binding the reader held before it held a ROTATION of one of its statement keys now stands beside that rotation (CC 2.4.1.1: a rotation states no moment, and is read as any end). In 0.10 it fell unless the rotation had it in its past. `SeatRow::held_first(end)` is asked with the rotation's record as `end`; absent, nothing changes.
+- `observation:result:{kind}` is a family of the vendored table (rc24 `f9859c61`): its placements, signers, erasure and withdrawal cells are named instead of the defaults.
+
+**In detail**
+
+New module `quarantine` (CC 3.1.9.2, the `quarantine:{state}` row; rules page `models/causal_kernel/QUARANTINE_WITHHELD.md`): what a standing withhold does.
+
+- `quarantine::Reader::new(c, law, spec, own)` is the prepared reader, built once over a held set (one scan of the concluded rows for the withhold markers, by subject), then
+  `withheld(id, placed) -> Withheld::{Free, Withheld(marker), Waits(row)}` once per row served. With no marker held, or none of the row's issuer, the answer is `Free` after one lookup
+  and no placement is asked. A reader borrows its set: rebuild it whenever the held set changes. Whether a marker stands is `seat::act_in_force` (cached per marker).
+- A row is withheld where a standing `quarantine:withhold` placed in the row's group names the row's ISSUER (`QuarantineRow::issuer`, a REQUIRED accessor with no default: the `iss` the
+  row states and the door proved, never derived from a roster). A marker on a person covers every device of theirs whether or not the row names a roster; a node the person owns is its
+  own issuer and is not covered; a row the subject only cosigned has another issuer and is free. A duty holder's marker that names a row not held is not kept, so it is free until the row
+  arrives and withheld after: nothing waits for a marker.
+  Free whoever issued them: key records, roster rows (an offer, unseat or acceptance over a person's own roster or a voice's) and every `quarantine:{state}` row. A marker in one
+  group reaches no other; one placed outside any group withholds nothing. A marker never makes a row wait; only the row's own placement can (`Withheld::Waits`).
+- `quarantine::Group` and `group_of_placed(&audience::Placed, room, own)`: the host places a row with `audience::place` and hands the kernel its group; a placement that waits, or is
+  undecided, waits, and is never read as no group.
+- `blob::may_offer_unwithheld(...) -> Offer::{Withheld(marker), Gates(Verdict)}` beside `may_offer_under` (no existing signature or type changes; `may_offer_under` is now a thin call of a private
+  body that takes `serves`): the blob is withheld where every row that names it is; a row that waits and no free row: the offer waits on it. Otherwise the gates run over ALL the held rows and
+  only the free rows SERVE. A withheld row, and one whose placement waits, stay among the rows custody reads (under the pre-record form custody reads every held row that names the digest, and
+  rule 6 says a withheld row is still read), so a quarantine never makes a file travel wider; each is no route to the bytes.
+
+New module `one_chat` (proofs/TwoRoom.lean; rules page `models/causal_kernel/ONE_CHAT.md`): which of two persons' rooms of two is "the chat".
+
+- `one_chat::chat(c, law, spec, a, b, facts) -> OneChat { chat, rooms, half, open, unread, third }`. The chat is, among the rooms of two both PERSONS are seated in now and nobody else, the one whose
+  founding row is dated last, then the greatest room id. A room a third person is in is no candidate and is named in `third`; a key whose person cannot be told may be a third, and puts the room in `open`. No invitation, clock, arrival order or mark is an input. `rooms`: every room of two both are or were seated in (a client
+  shows the messages of all of them; the choice only says where to write). `half`: the rooms only one is in now, lowest id first. `open`: the held rooms of two founded later than the
+  chat (any, where there is none) that cannot be read yet; `unread` names what each unread room lacks (`Missing::{Rivals, Founding, Voice, Date}`).
+- A room of two is a fact of its FOUNDING row: its FIRST version states `cohort_subkind: pair` (CC 3.2 "Canonical `cohort_subkind: pair`"; read through `SeatRow::cohort_subkind`, a later version changes nothing); another value is not a room of two whatever the host says. `OneChatRow::pair_before` is the HOST'S BRIDGE, not the Constitution's reading, for a room founded before that member existed: asked only where the founding row states no `cohort_subkind` at all; a REQUIRED accessor with no default. A room that shrank to two is not one. The date is the founding row's own stated one (`SeatRow::asserted`), never the reader's admission time.
+- A person is seated where a key of theirs is on the room's live roster (`seat::live_roster`: every leaving, removal and seating again is read; a device is the person). In a private room the
+  person behind a room key is no row: the host gives `Facts::voice(room, person, voice)`; where it is not given the room is `Missing::Voice`, in `open` where it could displace, never "not in it".
+  Two founding rows declaring one room are never picked between (`Missing::Rivals`); a room with no stated date is `Missing::Date`.
+- `seat::founding` is `pub(crate)` (it was private): the one test that a row is a founding row.
+
+The installer kind (CC 3.1.2.1 "An installer", rc24; rules page `models/causal_kernel/MANIFEST_STANDING.md` section 9): no new module.
+
+- `manifest::Kind::Installer`, family `agent_files:installer:{platform}`, scope token `infra:attest:agent_files:installer` (a grant that covers `agent_files:build` only is `build_manifest_scope_not_granted`). Its payload, standing
+  and verdicts are the approval's: project and version from the blob, the blob's target is the row's platform, a blob not held or not read waits, the cites are judged the same way, equivocation is per project,
+  version and platform, supersession from any slot; two versions, neither superseding, both stand.
+- The blob lists exactly ONE file: `Blob::Held { files, file_digest }` (`file_digest`: the entry's SHA-256, `None` for an installer is as a blob not read; `manifest::installer_form` says whether the second digest is the whole file's or a chunk manifest's), 0 is `file_manifest_empty_files`, several is `build_manifest_descriptor_mismatch` (both without an entry digest: refused, never a wait); `files: None` for an installer is as a blob not read (waits, `blob_checked` false).
+  `evidence_refs` is a SEQUENCE of exactly two different digests, the tree blob's first: one, three or two equal is `edition2_payload_invalid` (from the row alone, whether or not the blob is held); the blob's digest not first is `build_manifest_descriptor_mismatch`; 0 files is `file_manifest_empty_files` (`Token::EmptyFiles`, normally the codec's token), several files `build_manifest_descriptor_mismatch`.
+  No `cites` at all is `edition2_payload_invalid` (`Token::PayloadInvalid`), named first. **As shipped an approval that cites nothing stands** (the text says it MUST name the build it runs on): not changed here: the door (CIRISVerify) refuses such a row as `edition2_payload_invalid` before the kernel sees it.
+- The fetch of the installer's own bytes and of each chunk its chunk manifest lists: `FileRow::installer_bytes_of(d) -> Option<InstallerBytes { entry }>` (the host's fact: the size the tree blob's one entry states, `None` until
+  that blob is held and checked). Until then `may_offer` and `may_receive` answer `Verdict::Wait(Pending::TreeBlob(installer row))`, `wait_tree_blob`, after the route has decided and never as an undeclared fetch; only the fetch waits,
+  never the row. An approval keeps its own rule. `blob::installer_arrived(entry, length, sha_matched, chunked) -> InstallerArrived::{Ok, Mismatch, WaitTreeBlob}`: bytes that disagree with the entry (a length, a SHA-256, chunk sizes
+  summing to more than the entry, a `total_size` or a joined length that is not the entry's) are no installer, `build_manifest_descriptor_mismatch` about the BYTES, and the row stands.
+
 ## [0.10.1]
 
 A patch. No API change.
@@ -1203,7 +1264,6 @@ in each item.
 
 ### Carried from the 0.5 line (previously Unreleased)
 
-
 - **Added: `audience::receives`, which nodes receive a row** (persist's question). `receives(audience, node,
   person, owner)` answers whether peer node `node` receives the rows of `audience`: `Everyone` yes; `Keys(ks)` exactly
   when some `k` in `ks` has the node in `owner_self(k, person, nodes_of)`, the composition ADOPTING.md told the store
@@ -1588,7 +1648,6 @@ For persist and Edge. Every one is a rename, a signature change or a new variant
 
 Limits carried from 0.5.2 and the amendment lane:
 
-
 - **A reader at the sibling alone** reads only that bundle's keys: a halt under the rotated holder's new key is
   `halt_signer_not_in_force` there (the Constitution confirmed it: the store keeps the row, does not latch it, reads it
   again when a bundle of that lineage lands, and does not carry it onward meanwhile). A holder who has rotated and must
@@ -1597,7 +1656,6 @@ Limits carried from 0.5.2 and the amendment lane:
   (still a voice on its own branch, never re-seated); after a recovery it is RETIRED (no voice anywhere the recovery is
   held), so a recovery is not folded by identity, and the cost of a recovery beside a charter-changing amend stands.
   A second issue follows.
-
 
 ## [0.5.6]
 
@@ -2371,7 +2429,6 @@ row's past" (its order test, `seat::tests::the_gate_memo_answers_per_past_in_eit
   count.
 
 ### The changes in detail
-
 
 **A retired key's revocation and a revoked key's rotation** (review-48's r110 and r114). `seat::registered_ends` takes
 `rotated` (**BREAKING**): a registered self-unseat of a key of which a concluded rotation is held is no end (RK2), as a
