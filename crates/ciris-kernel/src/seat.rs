@@ -53,10 +53,9 @@ use alloc::string::String;
 use alloc::vec::Vec;
 use core::cell::RefCell;
 
-mod election;
 mod vote;
-pub use vote::{election_counts, election_view_stop, room_answer, LockClass, RoomWait, LockSince, RoomAnswer, LOCK_CLASSES};
-pub use election::{election_closed, ELECTION_RANKS};
+pub use vote::{election_counts, election_stands, election_view_stop, room_answer, LockClass, RoomWait, LockSince, RoomAnswer, LOCK_CLASSES};
+pub use vote::{BALLOT_WINDOW_SECS, ELECTION_RANKS, GRACE_SECS_DEFAULT};
 
 /// What a seat is over: a row (a group is the row that founded it) or a key.
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
@@ -282,11 +281,6 @@ pub enum SeatKind {
     /// The halt's confirmation (`accord:lifecycle:confirmed`): one cosigned row naming ([`SeatRow::cites`]) the halt,
     /// a strict majority of the standing holders; the halting holder signs it as anyone ([`Act::HaltConfirm`]).
     HaltConfirmed,
-    /// The opening of an election (act `election_open`, the Constitution's ruling of 2026-11-28): it cites the seat
-    /// end it opens for ([`SeatRow::cites`], in its past) and names the newest counted changes over the room as its
-    /// heads; counted by a strict majority of the members as persons at those heads, floor min(2, members). The
-    /// election's id is its row id: ballots, receipts, declines and the seating name it by [`SeatRow::of`].
-    ElectionOpen,
     /// `window:held` of an election (CC 4.5.13): the held row of the ballot window (no candidate) or of a candidate's grace
     /// ([`SeatRow::window_cand`]), naming the election ([`SeatRow::election_id`]), at the signer's own instant
     /// ([`SeatRow::asserted`]).
@@ -1107,9 +1101,6 @@ words! {
         /// A steward purge: one `takedown_notice` cosigned under the trust root's protocol, counted over the holders
         /// of the bundle in force (CC 2.4.1.1, CC 3.3.2).
         Purge = "purge",
-        /// The members' opening of an election for an ended duty seat (CC 4.5.13). No row is this act yet: the
-        /// opening row's shape is the election's.
-        ElectionOpen = "election_open",
         /// An affiliation's quarantine of a member (CC 4.4.3.12). No row is this act yet.
         Quarantine = "quarantine",
         /// An affiliation's slashing verdict on a member (CC 4.4.3.12). No row is this act yet.
@@ -5024,14 +5015,13 @@ impl<'c, 'a, R: SeatRow, S: CutSpec<R>> Seats<'c, 'a, R, S> {
         // the election (C4, C5): the seatings that do not stand, and per seating its twins (the seatings over its
         // set of its election: one seat, so its holder's withdrawal of any of them ends it)
         let local_e = MembersAt::<R>::with_lone(&judged);
-        let elections = cs.iter().any(|&i| election::is_election(law, g.row(i)));
+        let elections = cs.iter().any(|&i| is_election(law, g.row(i)));
         // for a reader, the seat ends behind its line are no vacancy ends ([`reader_ends`])
         if let (true, Some(k)) = (elections, own) {
             *local_e.rends.borrow_mut() = if roster { re0.clone() } else { reader_ends(c, law, spec, k, reader) };
         }
         let memo_e = if own.is_some() { &local_e } else { cache.unwrap_or(&local_e) };
-        let ecx = election::Ctx { c, law, spec, memo: memo_e };
-        let twins = if elections { ecx.twins() } else { BTreeMap::new() };
+        let twins = if elections { vote::twins(c, law) } else { BTreeMap::new() };
         let twin_ids: BTreeMap<&R::Id, Vec<&R::Id>> = twins
             .iter()
             .map(|(&q, ts)| (g.row(q).id(), ts.iter().filter(|&&t| t != q).map(|&t| g.row(t).id()).collect()))
@@ -5077,7 +5067,15 @@ impl<'c, 'a, R: SeatRow, S: CutSpec<R>> Seats<'c, 'a, R, S> {
             })
             .collect();
         // a seating behind the reader's line does not stand for it and takes no part in C4
-        let mut beaten = if elections { ecx.beaten(&stale) } else { BTreeSet::new() };
+        let mut beaten = if elections {
+            // the acceptances that stand (CC 4.5.13), the adopter's answer: none, where it gives none
+            let mut untaken = memo_e.not_taken();
+            untaken.extend(stale.iter().map(|&i| g.row(i).id().clone()));
+            let stands = spec.election_stands(c, law, &stale, &untaken).unwrap_or_default();
+            cs.iter().copied().filter(|&i| is_election(law, g.row(i)) && !stands.contains(&i)).collect()
+        } else {
+            BTreeSet::new()
+        };
         // a self roster's counted change stands at this reading only where its count is met over the rows of the reading,
         // the answers among them ([`quorum_standing`], CC 3.3.6.4: "a strict majority of the roster approving gives
         // landed at once"); one that does not seats nothing and cuts nothing, and a row built on it is void with it
@@ -5604,6 +5602,8 @@ impl<'c, 'a, R: SeatRow, S: CutSpec<R>> Seats<'c, 'a, R, S> {
                         && !unseated(oi, k, sc)
                         && !resigned(oi, k, sc)
                         && !merged_out(oi, k, sc)
+                        // a duty seat whose own stated end has passed (a host's fact, `HoldFacts::lapsed`; CC 4.5.4 rule 2)
+                        && !spec.hold_facts().is_some_and(|f| f.lapsed.contains(&(o.id().clone(), k.clone(), String::from(sc.s()))))
                         && !o.obj().is_some_and(|ob| first_back(oi, &ob, k))
                         && !node_barred(o, k, sc)
                     {
@@ -8745,7 +8745,6 @@ pub(crate) fn is_voice_row<R: SeatRow>(r: &R) -> bool {
         | SeatKind::Ballot
         | SeatKind::Decline
         | SeatKind::Answer
-        | SeatKind::ElectionOpen
         | SeatKind::HaltConfirmed => true,
         SeatKind::Other => {
             r.key_revocation().is_none() && (r.of().is_some() || r.answers().is_some() || r.landing().is_some())
@@ -8759,7 +8758,7 @@ pub(crate) fn is_voice_row<R: SeatRow>(r: &R) -> bool {
 pub(crate) fn is_counted_row<R: SeatRow>(r: &R) -> bool {
     match r.seat_kind() {
         SeatKind::Offer | SeatKind::Unseat => r.conf() == Some(Conf::Group),
-        SeatKind::ElectionOpen | SeatKind::HaltConfirmed => true,
+        SeatKind::HaltConfirmed => true,
         _ => r.landing().is_some(),
     }
 }
@@ -13916,10 +13915,6 @@ pub(crate) struct MembersAt<R: SeatRow> {
     // rows are concluded for ([`for_reader`])
     void: RefCell<Vec<BTreeSet<<R as Row>::Id>>>,
     rvoid: RefCell<BTreeSet<<R as Row>::Id>>,
-    // per election seating: its election's key, its electorate and its set, read over its own past
-    // keyed by the seating, the rows of its past, and the taken view it was read under (election::ViewKey): never
-    // by the seating alone, since one memo serves several readings (a reader's line, the roster's void, a sub-set)
-    views: RefCell<BTreeMap<election::ViewKey<R>, election::View<R>>>,
     // the concurrent founders' amendments the reader holds ([`held_pairs`]): each line's later founders' count reads
     // the founders common to the two (C2)
     rpairs: RefCell<Vec<HeldPair<R>>>,
@@ -14024,6 +14019,15 @@ type GateKey<R> = (
 type HeldPair<R> = (<R as Row>::Id, <R as Row>::Id, BTreeSet<<R as Row>::Key>, ObjOf<R>);
 
 impl<R: SeatRow> MembersAt<R> {
+    /// The rows the reader's roster does not TAKE: the roster's own S'' void, the reader's line void and the seat ends behind its
+    /// line, and what the reading left untaken (`seat.py` `taken`).
+    pub(crate) fn not_taken(&self) -> BTreeSet<R::Id> {
+        let mut v = self.untaken.borrow().clone();
+        v.extend(self.rvoid.borrow().iter().cloned());
+        v.extend(self.rends.borrow().iter().cloned());
+        v
+    }
+
     /// The changes void for the row being read: its own (S'') and its reader's.
     fn current_void(&self) -> BTreeSet<R::Id> {
         let mut v = self.void.borrow().last().cloned().unwrap_or_default();
@@ -14045,7 +14049,6 @@ impl<R: SeatRow> Default for MembersAt<R> {
             standing: RefCell::default(),
             void: RefCell::default(),
             rvoid: RefCell::default(),
-            views: RefCell::default(),
             rpairs: RefCell::default(),
             rends: RefCell::default(),
             merge_tip: RefCell::default(),
@@ -14726,8 +14729,8 @@ fn count_under<R: SeatRow, S: CutSpec<R>>(
         let sub = concluded_in(p.order(), p.rows().chain(core::iter::once(r)));
         let Some(ri) = sub.g.idx(r.id()) else { return false };
         let past: Vec<usize> = sub.cs().iter().copied().filter(|&q| sub.g.in_past(q, ri)).collect();
-        let _ = cache;
-        return spec.election_counts(&sub, law, ri, &past);
+        let untaken = cache.map(|m| m.not_taken()).unwrap_or_default();
+        return spec.election_counts(&sub, law, ri, &past, &untaken);
     }
     let mut mem = count_members_in(p, law, spec, cache, f.body);
     if let Some((m, n)) = f.infra {
@@ -14966,10 +14969,6 @@ fn seat_rule_with<R: SeatRow, S: CutSpec<R>>(
     waits: Option<&RefCell<Option<R::Id>>>,
 ) -> bool {
     let r = p.row();
-    // an election's opening is counted by its own rule (rules 1 and 2 of the election close)
-    if r.seat_kind() == SeatKind::ElectionOpen {
-        return election::open_concludes(p, law, spec, cache);
-    }
     let by: BTreeMap<&R::Id, &R> = p.rows().map(|q| (q.id(), q)).collect();
     if end_of_ended(p, law, spec, &by, r) {
         return false; // (2): no second end of a seat

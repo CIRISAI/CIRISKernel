@@ -6,7 +6,7 @@ mod common;
 use ciris_kernel::cut::{Cut, Status};
 use ciris_kernel::layers::{conclude, kept, Past};
 use ciris_kernel::seat::{
-    self, election_closed, members_at, seat_rule, Obj, Policy, Root, SeatKind, SeatLaw, SeatRow, Seats,
+    self, members_at, seat_rule, Obj, Policy, Root, SeatKind, SeatLaw, SeatRow, Seats,
 };
 use ciris_kernel::window::{self, Outcome, WindowSpec};
 use ciris_kernel::withdraws;
@@ -99,7 +99,12 @@ fn seat_scenarios() {
         let a = sc.at("a");
         // a scenario read under another law carries it: the table of what a seat holds (`holds`), the lock and the early close, and the
         // facts the host states of who may hold a duty
-        let mut own = World { law: w.law.clone(), windows: w.windows.clone(), facts: Default::default() };
+        // a scenario that states no facts is read as the model reads it: facts stated, nobody a minor, everybody with a root
+        let mut own = World {
+            law: w.law.clone(),
+            windows: w.windows.clone(),
+            facts: seat::HoldFacts { minor: seat::Known::Is(BTreeSet::new()), no_root: seat::Known::Is(BTreeSet::new()), lapsed: BTreeSet::new() },
+        };
         if let Some(h) = sc.get("holds") {
             own.law.holds = h.obj().iter().map(|(k, v)| (k.clone(), v.strs())).collect();
         }
@@ -197,10 +202,6 @@ fn seat_scenarios() {
             }
         }
         // an election's close, asked by name (check_election.py's CLOSE_CASES)
-        if let Some(cl) = sc.get("closed") {
-            let (s, want) = (cl.arr()[0].s().to_string(), cl.arr()[1].b());
-            cmp(election_closed(&c, &w.law, &spec, &s, None) == want, format!("election closed by {s}"));
-        }
         // whether an act is in force, asked by name (check_lone_acts.py's CASES)
         if let Some(fs) = sc.get("in_force") {
             for f in fs.arr() {

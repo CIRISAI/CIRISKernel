@@ -1,7 +1,6 @@
 //! The host's answer for a room (`seat::room_answer`): whether it is locked, since what, and the id of its election, against every
 //! room of every scenario `models/causal_kernel/seat.py` (`room_locked`, `lock_since`, `election_id`) answers in fixture `seat.json`
-//! (scenarios that state `locked`). Each scenario is replayed in six arrival orders. A scenario whose election has an acceptance
-//! that stands is read in a later part (the standing is part 4): it is counted, not skipped silently.
+//! (scenarios that state `locked`). Each scenario is replayed in six arrival orders.
 //! `SEAT_FIXTURE=<path>` reads another dump of the same shape (the generator's `seat_cases()` in a scratch file).
 
 mod common;
@@ -21,11 +20,12 @@ fn load() -> J {
 fn room_answers() {
     let fx = load();
     let base = law_of(fx.at("law"));
-    let (mut rooms, mut bad, mut deferred, mut scenarios, mut gated) = (0, 0, 0, 0, 0);
+    let (mut rooms, mut bad, mut scenarios, mut gated) = (0, 0, 0, 0);
     for (si, sc) in fx.at("scenarios").arr().iter().enumerate() {
         let (Some(locked), Some(since), Some(tips)) = (sc.get("locked"), sc.get("lock_since"), sc.get("election_tips")) else { continue };
         let mut law = base.clone();
         law.lock = if sc.at("law").at("lock").s() == "not_read" { LockLaw::NotRead } else { LockLaw::AsText };
+        law.early_close = if sc.at("law").at("early_close").s() == "off" { ciris_kernel::seat::EarlyClose::Off } else { ciris_kernel::seat::EarlyClose::On };
         let f = sc.at("facts");
         let set = |k: &str| -> Known<BTreeSet<String>> {
             if f.at("facts_stated").b() {
@@ -39,12 +39,6 @@ fn room_answers() {
             no_root: set("no_root"),
             lapsed: f.at("lapsed").arr().iter().map(|t| (t.arr()[0].s().to_string(), t.arr()[1].s().to_string(), t.arr()[2].s().to_string())).collect(),
         };
-        // an acceptance of the election seats only where it STANDS (part 4's `taken`): until then a concluded one is read as a seat
-        let accepts = sc.at("rows").arr().iter().any(|r| r.get("policy").is_some_and(|p| p.s() == "moderator_election"));
-        if accepts || !sc.at("standing").arr().is_empty() {
-            deferred += 1;
-            continue;
-        }
         scenarios += 1;
         let spec = FactsCut(facts);
         let want_c: BTreeMap<String, bool> = {
@@ -83,7 +77,7 @@ fn room_answers() {
             }
         }
     }
-    eprintln!("room_answer: {scenarios} scenarios, {rooms} room answers, {bad} disagreements, {deferred} scenarios with an acceptance of the election deferred to part 4, {gated} answers whose `since` waits for the lock gate (part 5)");
+    eprintln!("room_answer: {scenarios} scenarios, {rooms} room answers, {bad} disagreements, {gated} answers whose `since` waits for the lock gate (part 5)");
     assert_eq!(bad, 0);
     assert!(rooms > 0 || std::env::var("SEAT_FIXTURE").is_err());
 }

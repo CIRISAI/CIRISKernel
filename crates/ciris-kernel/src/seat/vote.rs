@@ -17,7 +17,7 @@ use crate::cut::CutSpec;
 use crate::key_end::KeyEndRow;
 use crate::layers::Concluded;
 use crate::Row;
-use alloc::collections::BTreeSet;
+use alloc::collections::{BTreeMap, BTreeSet};
 use alloc::string::String;
 use alloc::vec::Vec;
 
@@ -34,6 +34,9 @@ pub(super) struct Ctx<'c, 'a, R: SeatRow, S: CutSpec<R>> {
     /// (and of the law the pass was built with), so one memo may serve several passes. A host's facts are an input of one
     /// question, so they travel here, and any cache keyed by them (the lock memo of part 5) is keyed by them too.
     pub facts: Option<&'c HoldFacts<R::Id, R::Key>>,
+    /// The rows the reader's roster does not take (its void, its line, the seat ends behind it): `seat.py` `taken` leaves them out of the
+    /// seats the lock reads. Like the facts, an input of one question, never a part of a shared key.
+    pub untaken: &'c BTreeSet<R::Id>,
 }
 
 impl<'c, 'a, R: SeatRow + KeyEndRow, S: CutSpec<R>> Ctx<'c, 'a, R, S> {
@@ -51,11 +54,6 @@ impl<'c, 'a, R: SeatRow + KeyEndRow, S: CutSpec<R>> Ctx<'c, 'a, R, S> {
 impl<'c, 'a, R: SeatRow + KeyEndRow, S: CutSpec<R>> Ctx<'c, 'a, R, S> {
     fn row(&self, i: usize) -> &'a R {
         self.c.g.row(i)
-    }
-
-    /// The concluded rows of the set in row i's past, ascending.
-    pub(super) fn past(&self, i: usize) -> Vec<usize> {
-        self.c.cs().iter().copied().filter(|&q| self.c.g.in_past(q, i)).collect()
     }
 
     /// The seats founding row `e` gave, as (offer, key, scope): each duty seat it gives a signer (`id_seats`).
@@ -90,13 +88,18 @@ impl<'c, 'a, R: SeatRow + KeyEndRow, S: CutSpec<R>> Ctx<'c, 'a, R, S> {
         (kind_of(self.law, &get, obj) == Some(CommunityKind::Community)).then_some(gi)
     }
 
-    /// The seats over `obj` among the rows `p`, each taken as concluded: the duty holders as persons' keys and the agents'.
+    /// The rows of `p` the reader's roster takes (`seat.py` `taken`).
+    pub(super) fn taken(&self, p: &[usize]) -> Vec<usize> {
+        p.iter().copied().filter(|&q| !self.untaken.contains(self.row(q).id())).collect()
+    }
+
+    /// The seats over `obj` among the rows `p` the roster takes, each taken as concluded: the duty holders as persons' keys and the agents'.
     fn duty_holders(&self, p: &[usize], obj: &ObjOf<R>) -> BTreeSet<R::Key> {
-        let sub = concluded_in(self.c.g.order(), p.iter().map(|&q| self.c.g.row(q)));
+        let sub = concluded_in(self.c.g.order(), self.taken(p).into_iter().map(|q| self.c.g.row(q)));
         let seats = Seats::build(&sub, self.law, self.spec, None, None, Some(self.memo));
         let agents = seats.holders(AGENT, obj, None);
         // a registered agent's key (an agent registration, or an agent voice's room key) holds no duty as a person either
-        let registered = super::registered_agents_held(self.law, self.spec, sub.cs().iter().map(|&q| sub.g.row(q)));
+        let registered = super::registered_agents_held(self.law, self.spec, p.iter().map(|&q| self.c.g.row(q)));
         seats.holders("duty", obj, None).into_iter().filter(|k| !agents.contains(k) && !registered.contains(k)).collect()
     }
 
@@ -221,8 +224,8 @@ impl<'c, 'a, R: SeatRow + KeyEndRow, S: CutSpec<R>> Ctx<'c, 'a, R, S> {
     }
 
     /// The acceptances among `p` that stand (the larger set, the landing, the early close): part 4. Until then none.
-    pub(super) fn standing(&self, _p: &[usize]) -> BTreeSet<usize> {
-        BTreeSet::new()
+    pub(super) fn standing(&self, p: &[usize]) -> BTreeSet<usize> {
+        self.standing_rows(p, &BTreeSet::new())
     }
 
     /// The id of `obj`'s election read in the causal past `p` of the row that names it: the room and the latest seating rows (those
@@ -309,7 +312,8 @@ pub fn room_answer<R: SeatRow + KeyEndRow, S: CutSpec<R>>(
     heads: Option<&[R::Id]>,
 ) -> Result<RoomAnswer<R::Id, R::Key>, RoomWait<R::Id>> {
     let memo = MembersAt::<R>::default();
-    let ctx = Ctx { c, law, spec, memo: &memo, facts: spec.hold_facts() };
+    let none = BTreeSet::new();
+    let ctx = Ctx { c, law, spec, memo: &memo, facts: spec.hold_facts(), untaken: &none };
     let hs: Option<Vec<usize>> = match heads {
         None => None,
         Some([]) => return Err(RoomWait::NoHeads),
@@ -337,8 +341,13 @@ pub fn room_answer<R: SeatRow + KeyEndRow, S: CutSpec<R>>(
 
 /// An acceptance of the election: a counted offer under the ranked count.
 pub(super) fn is_election<R: SeatRow>(law: &SeatLaw, o: &R) -> bool {
-    super::election::is_election(law, o)
+    o.seat_kind() == SeatKind::Offer
+        && o.conf() == Some(super::Conf::Group)
+        && law.policy_of(o.policy().map(|x| x.as_ref())) == Some(super::Policy::Ranked)
 }
+
+/// "Each person ranks up to three": a ballot ranking more is void, the whole ballot.
+pub const ELECTION_RANKS: usize = 3;
 
 /// One class of a row over a room the lock reads (`seat.py` `LOCK_TABLE`, `LOCK_FAMILY`): whether a row of the class may still
 /// conclude while the room is locked, and the family and label of `data/lock_table.tsv` (CC 4.5.13) that say so.
@@ -374,17 +383,57 @@ pub const LOCK_CLASSES: &[LockClass] = &[
 ];
 
 /// Whether acceptance `ai` of a moderator election concludes over its own concluded causal past `p` (`CutSpec::election_counts`'s
-/// answer, for an adopter whose rows are [`KeyEndRow`]s): `seat.py` `election_count`.
-pub fn election_counts<R: SeatRow + KeyEndRow, S: CutSpec<R>>(c: &Concluded<'_, R>, law: &SeatLaw, spec: &S, ai: usize, p: &[usize]) -> bool {
+/// answer, for an adopter whose rows are [`KeyEndRow`]s): `seat.py` `election_count`. `untaken`: the rows the reader's roster does not take.
+pub fn election_counts<R: SeatRow + KeyEndRow, S: CutSpec<R>>(
+    c: &Concluded<'_, R>,
+    law: &SeatLaw,
+    spec: &S,
+    ai: usize,
+    p: &[usize],
+    untaken: &BTreeSet<R::Id>,
+) -> bool {
     let memo = MembersAt::<R>::default();
-    let ctx = Ctx { c, law, spec, memo: &memo, facts: spec.hold_facts() };
+    let ctx = Ctx { c, law, spec, memo: &memo, facts: spec.hold_facts(), untaken };
     ctx.election_count(ai, p)
 }
 
-/// Which rule of the acceptance's view stops it, for a test or a host that explains: the rule's name, or `None` where the view
-/// holds. `seat.py` `acceptance_view` returns `None` at each of these.
-pub fn election_view_stop<R: SeatRow + KeyEndRow, S: CutSpec<R>>(c: &Concluded<'_, R>, law: &SeatLaw, spec: &S, ai: usize, p: &[usize]) -> Option<alloc::string::String> {
+/// The acceptances of the election among the concluded rows of `c` less `void` that STAND (`CutSpec::election_stands`'s answer):
+/// `seat.py` `election_standing`.
+pub fn election_stands<R: SeatRow + KeyEndRow, S: CutSpec<R>>(
+    c: &Concluded<'_, R>,
+    law: &SeatLaw,
+    spec: &S,
+    void: &BTreeSet<usize>,
+    untaken: &BTreeSet<R::Id>,
+) -> BTreeSet<usize> {
     let memo = MembersAt::<R>::default();
-    let ctx = Ctx { c, law, spec, memo: &memo, facts: spec.hold_facts() };
+    let ctx = Ctx { c, law, spec, memo: &memo, facts: spec.hold_facts(), untaken };
+    ctx.standing_over(void)
+}
+
+/// Per acceptance of the election, the acceptances over its set of its election, itself among them: one seat, so its holder's
+/// withdrawal of any of them ends it (`seat.py` `ender_parts` twins). Keyed by (the room, the election's id, the set).
+pub(super) fn twins<R: SeatRow>(c: &Concluded<'_, R>, law: &SeatLaw) -> BTreeMap<usize, Vec<usize>> {
+    let el: Vec<usize> = c.cs().iter().copied().filter(|&q| is_election(law, c.g.row(q))).collect();
+    let key = |q: usize| {
+        let r = c.g.row(q);
+        (r.obj(), r.election_id(), r.set().iter().cloned().collect::<BTreeSet<R::Id>>())
+    };
+    let keys: Vec<_> = el.iter().map(|&q| key(q)).collect();
+    el.iter().zip(&keys).map(|(&q, k)| (q, el.iter().zip(&keys).filter(|(_, k2)| *k2 == k).map(|(&x, _)| x).collect())).collect()
+}
+
+/// Which rule of the acceptance's view stops it, for a test or a host that explains: the rule and what it read, or `None` where the
+/// view holds. `seat.py` `acceptance_view` returns `None` at each of these.
+pub fn election_view_stop<R: SeatRow + KeyEndRow, S: CutSpec<R>>(
+    c: &Concluded<'_, R>,
+    law: &SeatLaw,
+    spec: &S,
+    ai: usize,
+    p: &[usize],
+) -> Option<alloc::string::String> {
+    let memo = MembersAt::<R>::default();
+    let none = BTreeSet::new();
+    let ctx = Ctx { c, law, spec, memo: &memo, facts: spec.hold_facts(), untaken: &none };
     ctx.acceptance_view_why(ai, p).err()
 }

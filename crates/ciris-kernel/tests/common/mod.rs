@@ -661,7 +661,6 @@ impl SeatRow for TRow {
             k if k.starts_with("accord:invoke:constitutional:") => SeatKind::Halt,
             "accord:lifecycle:confirmed" => SeatKind::HaltConfirmed,
             "ack" => SeatKind::Ack,
-            "election_open" => SeatKind::ElectionOpen,
             "ewin" => SeatKind::WindowHeld,
             "eland" => SeatKind::WindowLanded,
             "proposal" => SeatKind::Proposal,
@@ -1167,8 +1166,24 @@ impl CutSpec<TRow> for DictCut {
     ) -> bool {
         ciris_kernel::window::family_lone_stands(c, law, self, l, memo, cut_counts)
     }
-    fn election_counts(&self, c: &ciris_kernel::layers::Concluded<'_, TRow>, law: &ciris_kernel::seat::SeatLaw, ai: usize, p: &[usize]) -> bool {
-        ciris_kernel::seat::election_counts(c, law, self, ai, p)
+    fn election_counts(
+        &self,
+        c: &ciris_kernel::layers::Concluded<'_, TRow>,
+        law: &ciris_kernel::seat::SeatLaw,
+        ai: usize,
+        p: &[usize],
+        untaken: &BTreeSet<String>,
+    ) -> bool {
+        ciris_kernel::seat::election_counts(c, law, self, ai, p, untaken)
+    }
+    fn election_stands(
+        &self,
+        c: &ciris_kernel::layers::Concluded<'_, TRow>,
+        law: &ciris_kernel::seat::SeatLaw,
+        void: &BTreeSet<usize>,
+        untaken: &BTreeSet<String>,
+    ) -> Option<BTreeSet<usize>> {
+        Some(ciris_kernel::seat::election_stands(c, law, self, void, untaken))
     }
     fn key_slot(&self, k: &String) -> J {
         J::Arr(vec![J::Str("key".into()), J::Str(k.clone())])
@@ -1248,8 +1263,24 @@ impl CutSpec<TRow> for CellCut {
     fn target_assents(&self, policy: &str) -> bool {
         self.0 && policy == "self_roster_evict"
     }
-    fn election_counts(&self, c: &ciris_kernel::layers::Concluded<'_, TRow>, law: &ciris_kernel::seat::SeatLaw, ai: usize, p: &[usize]) -> bool {
-        ciris_kernel::seat::election_counts(c, law, self, ai, p)
+    fn election_counts(
+        &self,
+        c: &ciris_kernel::layers::Concluded<'_, TRow>,
+        law: &ciris_kernel::seat::SeatLaw,
+        ai: usize,
+        p: &[usize],
+        untaken: &BTreeSet<String>,
+    ) -> bool {
+        ciris_kernel::seat::election_counts(c, law, self, ai, p, untaken)
+    }
+    fn election_stands(
+        &self,
+        c: &ciris_kernel::layers::Concluded<'_, TRow>,
+        law: &ciris_kernel::seat::SeatLaw,
+        void: &BTreeSet<usize>,
+        untaken: &BTreeSet<String>,
+    ) -> Option<BTreeSet<usize>> {
+        Some(ciris_kernel::seat::election_stands(c, law, self, void, untaken))
     }
     fn key_slot(&self, k: &String) -> J {
         DictCut.key_slot(k)
@@ -1305,8 +1336,24 @@ impl CutSpec<TRow> for FactsCut {
     fn target_assents(&self, policy: &str) -> bool {
         DictCut.target_assents(policy)
     }
-    fn election_counts(&self, c: &ciris_kernel::layers::Concluded<'_, TRow>, law: &ciris_kernel::seat::SeatLaw, ai: usize, p: &[usize]) -> bool {
-        ciris_kernel::seat::election_counts(c, law, self, ai, p)
+    fn election_counts(
+        &self,
+        c: &ciris_kernel::layers::Concluded<'_, TRow>,
+        law: &ciris_kernel::seat::SeatLaw,
+        ai: usize,
+        p: &[usize],
+        untaken: &BTreeSet<String>,
+    ) -> bool {
+        ciris_kernel::seat::election_counts(c, law, self, ai, p, untaken)
+    }
+    fn election_stands(
+        &self,
+        c: &ciris_kernel::layers::Concluded<'_, TRow>,
+        law: &ciris_kernel::seat::SeatLaw,
+        void: &BTreeSet<usize>,
+        untaken: &BTreeSet<String>,
+    ) -> Option<BTreeSet<usize>> {
+        Some(ciris_kernel::seat::election_stands(c, law, self, void, untaken))
     }
     fn key_slot(&self, k: &String) -> J {
         DictCut.key_slot(k)

@@ -108,11 +108,31 @@ pub trait CutSpec<R: Row> {
     ) -> bool {
         true
     }
+    /// The acceptances of the moderator election that STAND over the concluded rows of `c` less `void` (CC 4.5.13 "One result on every
+    /// node": of the valid acceptances of one election the one counted over the larger set; two different sets of equal size stand for
+    /// nobody). `untaken`: the rows the reader's roster does not take (its void, its line, the seat ends behind it). `None` (the
+    /// default): none stands, so no election seats anybody. The adopter answers it by [`crate::seat::election_stands`] over its row type.
+    fn election_stands(
+        &self,
+        _c: &crate::layers::Concluded<'_, R>,
+        _law: &crate::seat::SeatLaw,
+        _void: &alloc::collections::BTreeSet<usize>,
+        _untaken: &alloc::collections::BTreeSet<R::Id>,
+    ) -> Option<alloc::collections::BTreeSet<usize>> {
+        None
+    }
     /// Whether acceptance `ai` of a moderator election CONCLUDES over its own concluded causal past `p` (ascending rows of `c`;
     /// CC 4.5.13). **Default `false`**: a spec that does not answer it concludes no election acceptance, because a fact not given never
     /// seats anybody. The reading needs the key lane's end rules (`R: KeyEndRow`), which the seat rule's bound does not carry, so the
     /// adopter answers it by [`crate::seat::election_counts`] over its own row type, as it does [`CutSpec::landing_stands`].
-    fn election_counts(&self, _c: &crate::layers::Concluded<'_, R>, _law: &crate::seat::SeatLaw, _ai: usize, _p: &[usize]) -> bool {
+    fn election_counts(
+        &self,
+        _c: &crate::layers::Concluded<'_, R>,
+        _law: &crate::seat::SeatLaw,
+        _ai: usize,
+        _p: &[usize],
+        _untaken: &alloc::collections::BTreeSet<R::Id>,
+    ) -> bool {
         false
     }
     /// Whether landing `l` of a family's lone admission of a member whose keys are lost STANDS (CC 3.3.4, CC 3.3.6.4,
@@ -377,8 +397,24 @@ impl<R: Row, S: CutSpec<R>> CutSpec<R> for WithOrder<'_, S, R::Id> {
     fn target_assents(&self, policy: &str) -> bool {
         self.inner.target_assents(policy)
     }
-    fn election_counts(&self, c: &crate::layers::Concluded<'_, R>, law: &crate::seat::SeatLaw, ai: usize, p: &[usize]) -> bool {
-        self.inner.election_counts(c, law, ai, p)
+    fn election_counts(
+        &self,
+        c: &crate::layers::Concluded<'_, R>,
+        law: &crate::seat::SeatLaw,
+        ai: usize,
+        p: &[usize],
+        untaken: &alloc::collections::BTreeSet<R::Id>,
+    ) -> bool {
+        self.inner.election_counts(c, law, ai, p, untaken)
+    }
+    fn election_stands(
+        &self,
+        c: &crate::layers::Concluded<'_, R>,
+        law: &crate::seat::SeatLaw,
+        void: &alloc::collections::BTreeSet<usize>,
+        untaken: &alloc::collections::BTreeSet<R::Id>,
+    ) -> Option<alloc::collections::BTreeSet<usize>> {
+        self.inner.election_stands(c, law, void, untaken)
     }
     fn landing_stands(
         &self,
@@ -474,8 +510,24 @@ impl<R: Row, Slot: Ord + Clone, Say: Ord + Clone> CutSpec<R> for WithRosters<'_,
     fn target_assents(&self, policy: &str) -> bool {
         self.inner.target_assents(policy)
     }
-    fn election_counts(&self, c: &crate::layers::Concluded<'_, R>, law: &crate::seat::SeatLaw, ai: usize, p: &[usize]) -> bool {
-        self.inner.election_counts(c, law, ai, p)
+    fn election_counts(
+        &self,
+        c: &crate::layers::Concluded<'_, R>,
+        law: &crate::seat::SeatLaw,
+        ai: usize,
+        p: &[usize],
+        untaken: &alloc::collections::BTreeSet<R::Id>,
+    ) -> bool {
+        self.inner.election_counts(c, law, ai, p, untaken)
+    }
+    fn election_stands(
+        &self,
+        c: &crate::layers::Concluded<'_, R>,
+        law: &crate::seat::SeatLaw,
+        void: &alloc::collections::BTreeSet<usize>,
+        untaken: &alloc::collections::BTreeSet<R::Id>,
+    ) -> Option<alloc::collections::BTreeSet<usize>> {
+        self.inner.election_stands(c, law, void, untaken)
     }
     fn landing_stands(
         &self,
