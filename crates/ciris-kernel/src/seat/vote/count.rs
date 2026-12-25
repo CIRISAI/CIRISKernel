@@ -43,10 +43,23 @@ impl<'c, 'a, R: SeatRow + KeyEndRow, S: CutSpec<R>> Ctx<'c, 'a, R, S> {
         pp.voices(&BTreeSet::from([k.clone()]), base).into_iter().next()
     }
 
+    /// The keys that signed the founding record of a self roster (a person's genesis key, or a voice's first room key) among `p`.
+    pub(super) fn self_founders(&self, p: &[usize]) -> BTreeSet<R::Key> {
+        p.iter()
+            .map(|&q| self.row(q))
+            .filter(|g| {
+                g.seat_kind() == SeatKind::Offer
+                    && g.obj() == Some(crate::seat::Obj::Row(g.id().clone()))
+                    && matches!(kind_of_row(self, p, g), Some(CommunityKind::SelfRoster | CommunityKind::Voice))
+            })
+            .map(|g| g.signer().clone())
+            .collect()
+    }
+
     /// The keys the rows of `p` name as person `person`'s own: the person, each key offered into a self roster the person founded, and
     /// the keys each was rotated to. ONLY to pick which rows concern the person (revocations, removals); whether a key stands is
     /// `keys_standing`'s. `seat.py` `keys_named_for`.
-    fn keys_named_for(&self, p: &[usize], person: &R::Key) -> BTreeSet<R::Key> {
+    pub(super) fn keys_named_for(&self, p: &[usize], person: &R::Key) -> BTreeSet<R::Key> {
         let selves: Vec<&R::Id> = p
             .iter()
             .map(|&q| self.row(q))

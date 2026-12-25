@@ -2935,7 +2935,13 @@ def holder_stands(P, k):
     its own that stands."""
     if "rotation_ends_key" in MUT and _rotated(P, k) and not keys_standing(P, k) - {k}: return False       # MUTATION
     rp = rep_of(_np(P), k)
-    return (rp is not None and k in keys_standing(P, rp)) or bool(keys_standing(P, k))
+    if (rp is not None and k in keys_standing(P, rp)) or keys_standing(P, k): return True
+    if "device_holder_unread" in MUT: return False        # MUTATION: a revoked device key holds nothing, whatever its person has
+    # a holder with another standing key of their own identity is still a holder (CC 4.5.4): the revoked device key has no voice, so the
+    # person behind it is the one whose own roster names it
+    by = {q["id"]: q for q in P}
+    persons = {g["signer"] for g in P if g["kind"] == "offer" and g.get("obj") == g["id"] and kind_of(by, g["id"]) in SELF_KINDS}
+    return any(p != k and k in keys_named_for(P, p) and keys_standing(P, p) for p in persons)
 
 
 def acceptance_view(a, P, past):

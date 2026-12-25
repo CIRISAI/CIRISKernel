@@ -145,7 +145,14 @@ impl<'c, 'a, R: SeatRow + KeyEndRow, S: CutSpec<R>> Ctx<'c, 'a, R, S> {
         let rows: Vec<&R> = sub.cs().iter().map(|&q| sub.g.row(q)).collect();
         let pp = Persons::over(&rows, self.law, self.spec, None, super::kv_of::<R, _>(self.spec));
         let by_person = pp.voice(k).is_some_and(|rp| self.keys_standing(p, &rp).contains(k));
-        by_person || !self.keys_standing(p, k).is_empty()
+        if by_person || !self.keys_standing(p, k).is_empty() {
+            return true;
+        }
+        // a holder with another standing key of their own identity is still a holder (CC 4.5.4): a revoked device key has no voice of
+        // its own, so the person behind it is the one whose own roster names it
+        self.self_founders(p)
+            .into_iter()
+            .any(|person| &person != k && self.keys_named_for(p, &person).contains(k) && !self.keys_standing(p, &person).is_empty())
     }
 
     /// A community with no person holding a duty over it in the seats over the causal past `p` (an agent holds no duty as a

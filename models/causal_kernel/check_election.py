@@ -419,6 +419,20 @@ case("H08f", "a device row the acceptance's past lacks (private to A, the node h
      "R13", early="on")
 
 
+
+# a duty seat held by a DEVICE key of A: when that device is revoked, A still has a key of their own identity that stands, and a holder
+# with another standing key of their own identity is still a holder (CC 4.5.4); the revoked device has no voice of its own, so the person
+# behind it is the one the rosters name (keys_named_for). MUTATION device_holder_unread: only the key's own voice is read
+_SAd = ST.offer("SA", "A", ("A",), "self", "@", "self")
+_add = _sadd("ad2", "a2", ("A",), ("SA",))
+_Gd = ST.found("g", "a2", ("a2", "B"), {"moderate": ("a2",)}, cosigners=("B",), names=("ad2",))
+_rva2 = KE.revoke("rva2", "a2", 0, names=("g",))
+case("H11", "the moderator is A's device a2 and a2 is revoked: A still has a key that stands, so A still holds the duty: not locked, nothing seats",
+     [_SAd, _add, _Gd, _rva2, wb("bB", "B", "B", names=("rva2",)), acc("ec", "B", ("bB", "rva2"), names=("rva2",))], NOMOD("B"), "R26", early="on")
+case("H11b", "...and with A's other key revoked as well, A has none: the room is locked, B seated (the revocations named in the set)",
+     [_SAd, _add, _Gd, _rva2, KE.revoke("rvA", "A", 0, names=("g",)), wb("bB", "B", "B", names=("rva2", "rvA")),
+      acc("ec", "B", ("bB", "rva2"), names=("rva2", "rvA"))], MOD("B"), "R26", early="on")
+
 # a key that was ROTATED is not a key that ended (CC 2.4.1.1; the ruling (1) on r114, key_end.revocation_stands): a revocation is no end
 # while a rotation of the key stands, in its past or concurrent with it; a rotation with the revocation in ITS past concludes nothing;
 # a person lives through the key she was rotated to (a rotated-to key that is revoked leaves her none) and the roster's void of a rotation
@@ -549,6 +563,7 @@ PLANTS = [
     ("rotation_ends_key", "rotation_ends_key", "R26 a rotated key read as an ended key"),
     ("rotation_chain_unread", "rotation_chain_unread", "R26 a person lives through the key she was rotated to (the chain unread)"),
     ("revocation_without_rotation", "ke:retired_key_revokes", "R26 a revocation read without the rotation concurrent with it"),
+    ("device_holder_unread", "device_holder_unread", "R26 a revoked device key holds nothing, whatever its person has"),
     ("holder_keys_unread", "holder_keys_unread", "R26 a holder with no key that stands still holds"),
     ("ineligible_unread", "ineligible_unread", "R25 a minor or a person with no root is a candidate"),
     ("early_past_unread", "early_past_unread", "R19 the early close not read in a later row's past"),
