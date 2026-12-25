@@ -2573,12 +2573,13 @@ ELECTION_FLOOR = 2               # "The floor of two voices applies" (smaller of
 BALLOT_WINDOW_SECS = 86400       # "a vote of 24 hours" (policy row moderator_election)
 GRACE_SECS_DEFAULT = 86400       # `election_grace_secs`: "it reads 86,400 seconds where the policy names none"
 _EMEMO = {}
-# THE TEXT locks a community whose founding record seats nobody from the founding ("from the founding if the founding record
-# seats nobody"); True reads it so. The default is False because the existing worlds of the other checks are such rooms (a
-# founding row with no duty holder, then roster arithmetic) and every one of their admissions and removals would conclude
-# nothing: False locks only a room that has had a duty holder and has none now. The election checks read True, as the text
-# does (election_fixtures.text_lock). UNDECIDED, 2026-12-25: asked of the lead.
-LOCK_UNSEATED = [False]
+# THE LAW's setting of the lock (`law.lock`): "text" (the default: a community with no duty holder is locked, from its founding
+# where the founding seats nobody) or "not_read" (a check about counting votes on a roster says so once, at its top). Any
+# other value, or none, locks: a forgotten setting never unlocks.
+LAW_LOCK = ["text"]
+# `law.early_close`: "off" (the default: the text does not say it) or "on": where the set holds, from every person of the
+# electorate, one ballot that counts, the acceptance needs no landing of the ballot window.
+LAW_EARLY = ["off"]
 
 # What the model has no fact for: the caller says (the kernel reads no instant, no band, no root).
 SEAT_LAPSED = [frozenset()]          # duty seats (offer id, key, scope) whose own stated end has passed (CC 4.5.4 rule 2: "the end the seat's own row states")
@@ -2596,6 +2597,8 @@ LOCK_TABLE = {
     "resignation":     (True,  "a member's resignation (a lock traps nobody)"),
     "own_withdrawal":  (True,  "a person's withdrawal of their own row"),
     "admit":           (False, "an admission to the roster (member, agent)"),
+    "admit_acceptance": (False, "the joiner's acceptance of an admission, whenever the admission was counted"),
+    "report_vote":     (True,  "an objection, a report, a vote on a moderation action (no row of the model gates them)"),
     "remove":          (False, "a removal from the roster"),
     "duty_confer":     (False, "a conferral of a duty by a count"),
     "duty_end":        (False, "the end of a duty seat by a count (a recall)"),
@@ -2604,13 +2607,16 @@ LOCK_TABLE = {
 }
 
 
-def lock_class(r):
+def lock_class(r, by=None):
     """The class (LOCK_TABLE) of row r over a room, or None for a row that is no act of the room."""
     k = r["kind"]
     if k == "ballot": return "ballot"
     if k == "decline" and r.get("of") is not None and "answers" not in r: return "decline"
     if k in ("ewin", "eland"): return "window_row"
     if k == "withdraw": return "resignation" if resigns(r) else "own_withdrawal"
+    if k == "accept" and by is not None and r.get("of") in by and by[r["of"]]["kind"] == "offer" and \
+            by[r["of"]].get("conf") == "group" and by[r["of"]].get("scope") in ROSTER_SEATS:
+        return "admit_acceptance"                  # every acceptance of an admission, though it was counted before the lock
     if k in ("offer", "unseat") and r.get("conf") == "group":
         if k == "offer" and is_election(r): return "acceptance"
         sc = r.get("scope")
@@ -2623,7 +2629,7 @@ def lock_class(r):
 def _pm(tag, P, f, extra=()):
     """One memo for the readings over a set of rows (by the identity of the row objects, held in the value)."""
     key = (tag, frozenset(id(q) for q in P), frozenset(MUT), id(KEY_VIEW[-1]), id(HELD_RECORDS[-1]), id(SEAT_LAPSED[-1]),
-           id(BAND_MINOR[-1]), id(NO_ACCOUNTABLE_ROOT[-1]), _RENDS[-1], _RVOID[-1], _UNTAKEN[-1], extra)
+           id(BAND_MINOR[-1]), id(NO_ACCOUNTABLE_ROOT[-1]), LAW_EARLY[-1], LAW_LOCK[-1], _RENDS[-1], _RVOID[-1], _UNTAKEN[-1], extra)
     got = _EMEMO.get(key)
     if got is None:
         got = _EMEMO[key] = (tuple(P), f())
@@ -2725,20 +2731,15 @@ def no_duty_holder(P, obj, by=None):
 
 def room_locked(P, obj, by=None):
     """Room obj is LOCKED in the causal past P (CC 4.5.13: "A community with no duty holder left locks: read-only to
-    everyone"): it has no duty holder there (no_duty_holder), and, unless LOCK_UNSEATED is off, the lock holds from the
-    founding where the founding record seats nobody."""
-    if not no_duty_holder(P, obj, by): return False
-    if LOCK_UNSEATED[-1]: return True
-    b = by or {q["id"]: q for q in P}
-    return bool(id_seats(b[obj])) or any(q["kind"] == "offer" and q.get("obj") == obj and q["id"] != obj and
-                                         q.get("scope") not in ROSTER_SEATS and is_duty(q.get("scope", ""), declared(b, obj)) for q in P)
+    everyone"): it has no duty holder there (no_duty_holder), from the founding where the founding record seats nobody."""
+    return no_duty_holder(P, obj, by)
 
 
 def lock_blocks(r, P, past, by):
     """The lock stops row r (CC 4.5.13: "nobody may post, admit or act"): r is a counted act over a locked room that
     LOCK_TABLE does not exempt. MUTATION lock_unread: the lock stops nothing."""
-    if "lock_unread" in MUT: return False
-    c = lock_class(r)
+    if "lock_unread" in MUT or LAW_LOCK[-1] == "not_read": return False
+    c = lock_class(r, by)
     if c is None or LOCK_TABLE[c][0] or (c == "admit" and "lock_admit_exempt" in MUT): return False
     obj = r.get("obj")
     if obj is None or obj == r["id"] or obj not in by: return False
@@ -2926,7 +2927,8 @@ def _valid_acceptance(a, rows, past):
     v = acceptance_view(a, [q for q in rows if past(q["id"], a["id"])], past)
     if v is None: return False
     me = a["to"][0]
-    if "close_unread" not in MUT and not closing_landings(rows, past, by, E, None, v["roster"], 3600 if "window_secs_short" in MUT else BALLOT_WINDOW_SECS, obj):
+    early = LAW_EARLY[-1] == "on" and (len(v["folded"]) == len(v["electorate"]) or "early_all_unread" in MUT and bool(v["folded"]))     # every person of the electorate has a counted ballot in the set
+    if "close_unread" not in MUT and not early and not closing_landings(rows, past, by, E, None, v["roster"], 3600 if "window_secs_short" in MUT else BALLOT_WINDOW_SECS, obj):
         return False                                                                                  # R19
     gone = passed_over(rows, past, by, E, v, obj)
     if "grace_in_past_unread" not in MUT and any(
@@ -8102,6 +8104,8 @@ def seat_rule(r, P, past, table=None, other=None):
                 _VOID.pop()
         return False
     if k == "accept":
+        o_ = by.get(r.get("of"))
+        if o_ is not None and lock_blocks(r, P, past, by) and room_locked(P, o_.get("obj"), by): return False   # `community_locked`
         if _revoked_before(r, P, past): return False           # a room key whose seat's end stands is not seated again (FINAL)
         o = by.get(r.get("of"))
         if dissolved_in(P, o.get("obj") if o is not None else r.get("obj")): return False   # group_dissolved
@@ -8873,3 +8877,13 @@ def room_removals(Q, obj):
             for g in rosters_of(P, k):
                 if g != obj: out |= set(roster_removals(Q, g))
     return [q["id"] for q in Q.S.Cs if q["id"] in out]
+
+
+# the table data/lock_table.tsv (CC 4.5.13, one row a family) reads each class of LOCK_TABLE as (family, label): the one value
+LOCK_FAMILY = {
+    "ballot": ("ballot:moderator", None), "decline": ("ballot:moderator_decline", None),
+    "acceptance": ("ballot:moderator_acceptance", None), "window_row": ("window:{state}", "the ballot window and a candidate's grace"),
+    "resignation": ("membership:{stage}", "resignation"), "own_withdrawal": ("membership:{stage}", "withdrawal of one's own row"),
+    "admit": ("membership:{stage}", "proposal"), "admit_acceptance": ("membership:{stage}", "acceptance of an admission"),
+    "report_vote": ("ballot:moderation_action", None), "duty_confer": ("duty_seat:end", None), "duty_end": ("duty_seat:end", None),
+}

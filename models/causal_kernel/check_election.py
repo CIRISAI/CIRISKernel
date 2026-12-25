@@ -330,9 +330,6 @@ case("I06", "two holders ended concurrently, the admission names both: locked",
      [G2H, LMA, LMB, FX.admit("ax", "X", ("A", "B", "C"), ("g",), cites=("lmA", "lmB"))], [("X", "member", F)], "R26")
 case("I07", "a room founded with members only admits nobody",
      [MG3, FX.admit("ax", "X", ("p1", "p2"), ("g",))], [("X", "member", F)], "R26")
-case("I07x", "read with `seat.LOCK_UNSEATED` off (the shipped default: a room is locked once it has had a holder and has none), "
-     "the same admission concludes", [MG3, FX.admit("ax", "X", ("p1", "p2"), ("g",))], [("X", "member", T)], "R26 (Q13)",
-     lock_unseated=False)
 _h = [wb("bp1", "p1", ("p2",), of=GEN, names=("g",)), wb("bp3", "p3", ("p2",), of=GEN, names=("g",))]
 _ex = acc("ec", "p2", ids(_h), of=GEN, names=("g",))
 case("I08", "until a moderator is seated: then the admission naming the seating concludes",
@@ -429,7 +426,7 @@ NOT_HERE = {"ballot_key_view_unread": "check_key_view's election case"}      # a
 
 
 def kind_answer(row, plant=None):
-    with planted(plant), flags(lock_unseated=True):
+    with planted(plant):
         ST.forget_memos()
         P = [row]
         return ST.room_locked(P, "g", {"g": row})

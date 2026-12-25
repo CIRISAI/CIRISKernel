@@ -114,7 +114,43 @@ case("F11", "two acceptances by C over one set are one seat", BASE + [C_ACC, acc
 case("F12", "an acceptance over a smaller set loses to the larger", BASE + [C_ACC, acc("eb", "B", ("ba", "bb"))] + WIN,
      MOD("C") + NOMOD("B"), "R23")
 
+# G. the early close, `law.early_close` on (R19): where the set holds, from every person of the electorate, one ballot that counts,
+# the acceptance needs no landing of the ballot window
+_E = dict(early="on")
+_b = lambda i, k, r, **kw: wb(i, k, r, **kw)
+G1_, G2_, G3_ = room(1), room(2), room(3)
+_t3 = [_b("bA", "A", "B"), _b("bB", "B", "B"), _b("bC", "C", "C")]
+_wC = ST.withdraw("wC", "C", "bC", ("bC",))
+case("G01", "a room of one with its ballot: no window row", [G1_, LM, _b("bA", "A", "A"), acc("ec", "A", ("bA",))], MOD("A"), "R19 early", **_E)
+case("G02", "a room of two, both ballots: no window row",
+     [G2_, LM, _b("bA", "A", "B"), _b("bB", "B", "B"), acc("ec", "B", ("bA", "bB"))], MOD("B"), "R19 early", **_E)
+case("G03", "a room of two, one ballot: the electorate has not all voted, no window, nothing",
+     [G2_, LM, _b("bB", "B", "B"), acc("ec", "B", ("bB",))], NOMOD("B"), "R19 early", **_E)
+case("G04", "a room of three, every ballot", [G3_, LM] + _t3 + [acc("ec", "B", ids(_t3))], MOD("B"), "R19 early", **_E)
+case("G05", "a person whose two ballots disagree has none: the electorate has not all voted",
+     [G3_, LM] + _t3 + [_b("bC2", "C", "B"), acc("ec", "B", ids(_t3) + ("bC2",))], NOMOD("B"), "R19 early", **_E)
+case("G06", "a withdrawal in the set leaves C no ballot: not early (a landing seats)",
+     [G3_, LM] + _t3 + [_wC, acc("ec", "B", ids(_t3) + ("wC",))], NOMOD("B"), "R19 early", **_E)
+case("G07", "the same with the landing", [G3_, LM] + _t3 + [_wC, acc("ec", "B", ids(_t3) + ("wC",))] + WIN, MOD("B"), "R19 early", **_E)
+case("G08", "a withdrawal beside the acceptance: the early acceptance stands", [G3_, LM] + _t3 + [_wC, acc("ec", "B", ids(_t3))],
+     MOD("B"), "R19 early", **_E)
+case("G09", "a decline in the set: the decliner's ballot counts, early",
+     [G3_, LM, _b("bA", "A", "AB"), _b("bB", "B", "B"), _b("bC", "C", "CB"), FX.decline("dA", "A"), acc("ec", "B", ("bA", "bB", "bC", "dA"))],
+     MOD("B"), "R19 early", **_E)
+_rC = ST.resignation("rC", "C", "g", ("g",), names=("lm",))
+case("G10", "a resignation in the set shrinks the electorate: early",
+     [G3_, LM, _rC, _b("bA", "A", "B"), _b("bB", "B", "B"), acc("ec", "B", ("bA", "bB", "rC"))], MOD("B"), "R19 early", **_E)
+case("G11", "a resignation beside the acceptance: C has no ballot, not early",
+     [G3_, LM, _rC, _b("bA", "A", "B"), _b("bB", "B", "B"), acc("ec", "B", ("bA", "bB"))], NOMOD("B"), "R19 early", **_E)
+_wB = ST.withdraw("wB", "B", "bB", ("bB",))
+case("G12", "two early winners over different sets of equal size seat nobody",
+     [G3_, LM] + _t3 + [_wB, _b("bB2", "B", "C", names=("wB",)), acc("e1", "B", ids(_t3)), acc("e2", "C", ids(_t3) + ("wB", "bB2"))],
+     [("B", "moderate", F)], "R19 early", **_E)
+case("G13", "without the setting the same room of two needs its landing",
+     [G2_, LM, _b("bA", "A", "B"), _b("bB", "B", "B"), acc("ec", "B", ("bA", "bB"))], NOMOD("B"), "R19 (default: off)")
+
 PLANTS = [
+    ("early_unread", "early_all_unread", "R19 early close read where not every person has a counted ballot"),
     ("close_unread", "close_unread", "R19 the ballot window's landing not asked"),
     ("window_any_signer", "window_any_signer", "R18 a held row and a landing by two members"),
     ("window_non_member", "window_non_member", "R18 a window row by a non-member"),

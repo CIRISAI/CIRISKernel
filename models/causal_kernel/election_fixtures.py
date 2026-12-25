@@ -112,8 +112,8 @@ def planted(plant):
 @contextlib.contextmanager
 def flags(**kw):
     """The facts the model has no row for (seat.SEAT_LAPSED, BAND_MINOR, NO_ACCOUNTABLE_ROOT), as the caller states them."""
-    names = {"lapsed": ST.SEAT_LAPSED, "minor": ST.BAND_MINOR, "no_root": ST.NO_ACCOUNTABLE_ROOT, "lock_unseated": ST.LOCK_UNSEATED}
-    for k, v in kw.items(): names[k].append(v if k == "lock_unseated" else frozenset(v))
+    names = {"lapsed": ST.SEAT_LAPSED, "minor": ST.BAND_MINOR, "no_root": ST.NO_ACCOUNTABLE_ROOT, "early": ST.LAW_EARLY}
+    for k, v in kw.items(): names[k].append(v if k == "early" else frozenset(v))
     try:
         yield
     finally:
@@ -126,9 +126,7 @@ def world(rows, arrive=False):
 
 
 def text_lock(fl):
-    """The election checks read the lock as the text states it: a community whose founding record seats nobody is locked from
-    the founding (seat.LOCK_UNSEATED True), unless a case says otherwise."""
-    return dict({"lock_unseated": True}, **fl)
+    return dict(fl)
 
 
 def answers(rows, asks, plant=None, arrive=False, **fl):
@@ -189,7 +187,8 @@ def waits(rows, asks, **fl):
         tests = [(x, {x}) for x in sorted(need)] + [("the ballot window's rows", wins)]
         for label, gone in tests:
             rest = [r for r in rows if r["id"] not in gone]
-            if any(i in standing_ids(rest, **fl) for i in acc):
+            f2 = dict(fl, early="off") if gone is wins else fl      # the ballot window's rows are not needed where the early close holds
+            if any(i in standing_ids(rest, **f2) for i in acc):
                 out.append("%s seated with %s missing" % (k, label if len(gone) != 1 else "row " + label))
     return out
 

@@ -370,7 +370,6 @@ end concurrent with the acceptance (not named), so the room is not locked in its
 | I05 | two holders A and B; lmA only; admission of X naming lmA | X a member | R26: "While another duty holder remains ... the community does not lock" |
 | I06 | two holders; both end concurrently; admission of X naming both | X not a member | R26 |
 | I07 | a room of members only: admission of X naming the founding row | X not a member | R26: "from the founding if the founding record seats nobody" |
-| I07x | as I07 read with `seat.LOCK_UNSEATED` off (the shipped default, Q13) | X a member | the same admission concludes where a never-seated room is not locked |
 | I08 | as I07 with an election seating p2 (ec) and the admission naming ec | X a member | R27: "until a moderator is seated" |
 | I09 | W5, lm; an admission of an agent AG naming lm | AG holds no agent seat | R27: nobody admits while locked (agents included) |
 
