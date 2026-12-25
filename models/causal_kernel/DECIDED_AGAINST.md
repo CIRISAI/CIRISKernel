@@ -1,7 +1,8 @@
 # Decided against: a fourth case of a reader's start, and the acknowledgement it rests on
 
-Model: `mls.py` (`decided_against_arm`, `_ArmsCtx.direct`, `_ArmsCtx.reach`), cases and planted breaks in `check_commit.py` Part 9. The Rust, the fixture and
-the crate plants follow this page once the wording is agreed; the crate in this branch still reads the earlier wording. Nothing is released.
+Pinned text: CIRISConstitution rc24 `0e6d841c`, CC 5.1 "A reader's start".
+
+Model: `mls.py` (`decided_against_arm`, `_ArmsCtx.direct`, `_ArmsCtx.reach`), cases and planted breaks in `check_commit.py` Part 9. The Rust (`mls.rs`), the fixture section `starts` and `growth`, and the crate plants follow this page. Nothing is released.
 
 ## Wording
 
@@ -35,7 +36,7 @@ Where the rows show no owner of the agent, or two, no person can be told apart f
 Where the reader's own person owns the agent that signs X, the agent is not the reader's device and no waiver applies. Another device of the reader's own person is still a second voice, and so is a third person. The owner is shut out only as "another person" in O.
 Where a person signs X, that person's agent endorses nothing. An agent that is the reader is its own party.
 
-"Reaches" is by MLS rows naming each other: a Commit its chain, a Welcome the Commit it cites, a KeyPackage the Commits it names. Y itself is the endorsing row when somebody other than X's signer makes it. A person is read through the rows where they show whose key it is, else by key.
+"Reaches" is by MLS rows naming each other: a Commit its chain, a Welcome the Commit it cites, a KeyPackage the Commits it names. Y itself is the endorsing row when somebody other than X's signer makes it. A person is read through the rows where they show whose key it is, else by key; a key's person is read at the newest rows it signed.
 A Commit, row or link not held gives no start until it is held. The case holds for a call's group and a room's. In a private room the person is the voice, read through its roster by the same function.
 
 ## What the cases show

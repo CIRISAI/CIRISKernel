@@ -1415,8 +1415,33 @@ where
     let agents = seat::agent_keys(c, st.law, st.spec);
     let mut newest: Option<BTreeSet<R::Key>> = None;
     let mut owners: BTreeMap<R::Key, Option<R::Key>> = BTreeMap::new();
-    let mine_p: BTreeSet<R::Key> =
-        c.cs().iter().copied().filter(|&q| me.contains(c.g.row(q).signer())).map(&excl).collect();
+    // the persons of a key, read at the newest rows it signed (those no other row of that key has in its past): one reading for a key however
+    // many rows it signed, not one for each row (a reader that signed a fifth of 2,000 Commits would cost 400 readings of the persons)
+    let key_persons_memo: core::cell::RefCell<BTreeMap<R::Key, BTreeSet<R::Key>>> =
+        core::cell::RefCell::new(BTreeMap::new());
+    let key_persons = |k: &R::Key| -> BTreeSet<R::Key> {
+        if let Some(v) = key_persons_memo.borrow().get(k) {
+            return v.clone();
+        }
+        let mut tips: Vec<usize> = Vec::new();
+        for r in c.cs().iter().copied().filter(|&q| c.g.row(q).signer() == k) {
+            if tips.iter().any(|&t| c.g.in_past(r, t)) {
+                continue;
+            }
+            tips.retain(|&t| !c.g.in_past(t, r));
+            tips.push(r);
+        }
+        let mut ps: BTreeSet<R::Key> = tips.iter().map(|&t| person(t)).collect();
+        if ps.is_empty() {
+            ps.insert(k.clone());
+        }
+        key_persons_memo.borrow_mut().insert(k.clone(), ps.clone());
+        ps
+    };
+    let mine_p: BTreeSet<R::Key> = me.iter().flat_map(&key_persons).collect();
+    // the roster a row names, read once for each list of heads it names
+    let seat_memo: core::cell::RefCell<BTreeMap<Vec<R::Id>, Option<BTreeSet<R::Key>>>> =
+        core::cell::RefCell::new(BTreeMap::new());
     for y in cands.iter().filter(|y| !base.contains(*y)) {
         let Some(yi) = held(y) else { continue };
         let grp = group(yi);
@@ -1495,14 +1520,26 @@ where
                         .copied()
                         .filter(|&r| !c.g.row(r).head().is_empty() && r != x && ch.reaches(r, x))
                         .any(|r| {
-                            let q = excl(r);
-                            let real = person(r);
-                            let sibling = mine_p.contains(&real) && !me.contains(c.g.row(r).signer());
-                            q != xp
-                                && (!mine_p.contains(&q) || sibling)
-                                && (others.contains(&q) || sibling)
-                                && seat::members_at_row(c, st.law, st.spec, c.g.row(r).id(), st.room)
-                                    .is_ok_and(|at| at.contains(&real))
+                            let ps = key_persons(c.g.row(r).signer());
+                            let sibling = ps.iter().any(|q| mine_p.contains(q)) && !me.contains(c.g.row(r).signer());
+                            let ok: Vec<&R::Key> = ps
+                                .iter()
+                                .filter(|q| {
+                                    **q != xp && (!mine_p.contains(*q) || sibling) && (others.contains(*q) || sibling)
+                                })
+                                .collect();
+                            if ok.is_empty() {
+                                return false;
+                            }
+                            let heads: Vec<R::Id> = c.g.row(r).head().to_vec();
+                            let at = seat_memo
+                                .borrow_mut()
+                                .entry(heads)
+                                .or_insert_with(|| {
+                                    seat::members_at_row(c, st.law, st.spec, c.g.row(r).id(), st.room).ok()
+                                })
+                                .clone();
+                            at.is_some_and(|at| ok.iter().any(|q| at.contains(*q)))
                         })
             };
             if ok {

@@ -1981,7 +1981,7 @@ plant "mls m13': a Welcome makes a start whatever the reader has signed" src/mls
 plant "mls m13': arm (a) is no Commit of the group standing by the full reading" src/mls.rs '(!founded && !acked) ||' '!standing.iter().any(|&q| group(c.g.row(q)) == grp) ||'
 plant "mls m13': arm (a) reads the heads of the group (the a' form)" src/mls.rs '(!founded && !acked) ||' '!standing.iter().any(|&h| group(c.g.row(h)) == grp && !standing.iter().any(|&o| c.g.row(o).commit_prev() == Some(c.g.row(h).id()) || c.g.row(o).commit_further_prev().contains(c.g.row(h).id())) && c.g.row(h).commit_leaves().is_some_and(|ls| ls.iter().any(|k| me.contains(k)))) ||'
 plant "mls m13': arm (a) does not read the Commits the reader signed" src/mls.rs 'let founded = commits.iter().any(|&e| group(c.g.row(e)) == grp && own(e));' 'let founded = false;'
-plant "mls m13': arm (a) does not read the rows the reader signed after a Commit citing its KeyPackage" src/mls.rs 'let acked = acks.iter()' 'let acked = false && acks.iter()'
+plant "mls m13': arm (a) does not read the rows the reader signed after a Commit citing its KeyPackage" src/mls.rs 'let acked = commits' 'let acked = false && commits'
 plant "mls m13': the ack of C is not read" src/mls.rs 'let acknowledged = !own(ci) &&' 'let acknowledged = false &&'
 plant "mls m13': the ask is not read" src/mls.rs ' || asked(ci)' ''
 plant "mls m13': an ask by any signer counts" src/mls.rs 'let signed = |r: &R| me.contains(r.signer());' 'let signed = |_r: &R| true;'
@@ -2007,45 +2007,34 @@ plant "mls decided against: the mls and the group of a Commit are not read for t
             Ok(true)
         } else if out == Ok(true) {
             self.group_and_suite(i, with_names)'
-plant "mls decided against: condition 2 is not read: a line X does not name is decided against" src/mls.rs 'let two = r.commit_further_prev().iter().any(|f| c.g.idx(f).is_some_and(|fi| ch.of(fi).contains(&s)));' 'let two = true;'
-plant "mls decided against: condition 3 is not read: the line X extends is decided against" src/mls.rs 'let three = r.commit_prev().and_then(|p| c.g.idx(p)).is_some_and(|pi| !ch.of(pi).contains(&s));' 'let three = r.commit_prev().and_then(|p| c.g.idx(p)).is_some();'
-plant "mls decided against: a prev that is the start itself is not in its own past" src/mls.rs 'let three = r.commit_prev().and_then(|p| c.g.idx(p)).is_some_and(|pi| !ch.of(pi).contains(&s));' 'let three = r.commit_prev().and_then(|p| c.g.idx(p)).is_some_and(|pi| pi == s || !ch.of(pi).contains(&s));'
-plant "mls decided against: a cited Commit that does not descend from X is a start" src/mls.rs '.filter(|&x| x != yi && ychain.contains(&x))' '.filter(|&x| x != yi)'
+plant "mls decided against: condition 2 is not read: a line X does not name is decided against" src/mls.rs 'let two = r.commit_further_prev().iter().any(|f| c.g.idx(f).is_some_and(|fi| ch.of(s).contains(&fi)));' 'let two = true;'
+plant "mls decided against: condition 3 is not read: the line X extends is decided against" src/mls.rs 'let three = r.commit_prev().and_then(|p| c.g.idx(p)).is_some_and(|pi| !ch.of(s).contains(&pi));' 'let three = r.commit_prev().and_then(|p| c.g.idx(p)).is_some();'
+plant "mls decided against: a prev that is the start itself is not in its own past" src/mls.rs 'let three = r.commit_prev().and_then(|p| c.g.idx(p)).is_some_and(|pi| !ch.of(s).contains(&pi));' 'let three = r.commit_prev().and_then(|p| c.g.idx(p)).is_some_and(|pi| pi == s || !ch.of(s).contains(&pi));'
+plant "mls decided against: a cited Commit that does not descend from X is a start" src/mls.rs '.filter(|&x| x != yi && ch.of(x).contains(&yi))' '.filter(|&x| x != yi)'
 plant "mls decided against: an older roster head than X's is a start" src/mls.rs '.all(|h| c.g.idx(h).is_some_and(|hi| yheads.iter().any(|&g| g == hi || c.g.in_past(hi, g))))' '.all(|_| true)'
-plant "mls decided against: no ask: Y spends a KeyPackage of the reader that does not name X" src/mls.rs '.filter(|&x| asks.iter().any(|&k| ch.reach(k).contains(&x)))' '.filter(|_| true)'
+plant "mls decided against: no ask: Y spends a KeyPackage of the reader that does not name X" src/mls.rs 'asks.iter().any(|&k| ch.reaches(k, x))' 'true'
 plant "mls decided against: no endorsement: only the reader and X's signer have X in their past" src/mls.rs 'let xp = excl(x);' 'let xp = excl(x);
             if xp == xp {
                 xs7.push(x);
                 continue;
             }'
-plant "mls decided against: a sibling device of the reader or of X's signer is another person" src/mls.rs 'let excl = |i: usize| person(i);' 'let excl = |i: usize| c.g.row(i).signer().clone();'
-plant "mls decided against: an endorsing row's signer need not be seated at the head it names" src/mls.rs '.is_ok_and(|at| at.contains(&real))' '.is_ok_and(|_at| true)'
+plant "mls decided against: a sibling device of the reader or of X's signer is another person" src/mls.rs 'let mut ps: BTreeSet<R::Key> = tips.iter().map(|&t| person(t)).collect();' 'let mut ps: BTreeSet<R::Key> = tips.iter().map(|&t| c.g.row(t).signer().clone()).collect();'
+plant "mls decided against: an endorsing row's signer need not be seated at the head it names" src/mls.rs 'at.is_some_and(|at| ok.iter().any(|q| at.contains(*q)))' 'at.is_some()'
 plant "mls decided against: some current start decided against is enough" src/mls.rs 'if cur.iter().all(|&s| decided(s, &mut ch)) {' 'if cur.iter().any(|&s| decided(s, &mut ch)) {'
-plant "mls decided against: every start, not only the current ones" src/mls.rs 't.iter().copied().filter(|&s| !t.iter().any(|&u| u != s && ch.of(u).contains(&s))).collect();' 't.clone();'
+plant "mls decided against: every start, not only the current ones" src/mls.rs 't.iter().copied().filter(|&s| !t.iter().any(|&u| u != s && ch.of(s).contains(&u))).collect();' 't.clone();'
 plant "mls decided against: a start of another group is a current start" src/mls.rs 'let t: Vec<usize> = base_ix.iter().copied().filter(|&s| group(s) == grp).collect();' 'let t: Vec<usize> = base_ix.clone();'
-plant "mls decided against: the past is the causal past, not the chain of prev and further_prev" src/mls.rs '            if c.cs().binary_search(&x).is_err() || !c.g.row(x).is_commit() {
-                self.memo.insert(x, BTreeSet::new());
-                stack.pop();
-                continue;
-            }
-            let r = c.g.row(x);
-            let names: Vec<usize> =
-                r.commit_prev().into_iter().chain(r.commit_further_prev()).filter_map(|n| c.g.idx(n)).collect();' '            if c.cs().binary_search(&x).is_err() {
-                self.memo.insert(x, BTreeSet::new());
-                stack.pop();
-                continue;
-            }
-            let r = c.g.row(x);
-            let names: Vec<usize> = r.names().iter().filter_map(|n| c.g.idx(n)).collect();'
-plant "mls decided against: another device of the reader's own person is no second voice" src/mls.rs 'let sibling = mine_p.contains(&real) && !me.contains(c.g.row(r).signer());' 'let sibling = false;'
+plant "mls decided against: a Commit reaches X by its causal past, not by the chain" src/mls.rs '            self.of(x).contains(&y)
+        } else if r.is_welcome() {' '            c.g.in_past(x, y)
+        } else if r.is_welcome() {'
+plant "mls decided against: another device of the reader's own person is no second voice" src/mls.rs 'let sibling = ps.iter().any(|q| mine_p.contains(q)) && !me.contains(c.g.row(r).signer());' 'let sibling = false;'
 plant "mls decided against: where X's signer is the reader's own person an endorsement is still asked" src/mls.rs 'let ok = if mine_p.contains(&xp) {
                 true' 'let ok = if false {
                 true'
 plant "mls decided against: an endorsement is asked even where nobody else is seated" src/mls.rs '(others.is_empty() && !x_agent)
                     || c.cs()' 'c.cs()'
 plant "mls decided against: the roster read is X's head, which X's signer chooses" src/mls.rs 'if let Ok(at) = seat::members_at_row(c, st.law, st.spec, c.g.row(q).id(), st.room) {' 'if let Ok(at) = seat::members_at_row(c, st.law, st.spec, c.g.row(x).id(), st.room) {'
-plant "mls decided against: condition 6 is read by the causal past, not by MLS rows" src/mls.rs 'asks.iter().any(|&k| ch.reach(k).contains(&x))' 'asks.iter().any(|&k| c.g.in_past(x, k))'
-plant "mls decided against: condition 7 is read by the causal past, not by MLS rows" src/mls.rs 'ch.reach(r).contains(&x) && r != x' 'c.g.in_past(x, r)'
+plant "mls decided against: condition 6 is read by the causal past, not by MLS rows" src/mls.rs 'asks.iter().any(|&k| ch.reaches(k, x))' 'asks.iter().any(|&k| c.g.in_past(x, k))'
+plant "mls decided against: condition 7 is read by the causal past, not by MLS rows" src/mls.rs 'r != x && ch.reaches(r, x))' 'r != x && c.g.in_past(x, r))'
 plant "mls decided against: an agent is a person" src/mls.rs 'let agents = seat::agent_keys(c, st.law, st.spec);' 'let agents: BTreeSet<R::Key> = BTreeSet::new();'
 plant "mls decided against: an agent endorses" src/mls.rs '*k != xp && !agents.contains(k) && Some(k)' '*k != xp && Some(k)'
 plant "mls decided against: where an agent signs X nothing is asked of an empty O" src/mls.rs '(others.is_empty() && !x_agent)' 'others.is_empty()'
@@ -2056,22 +2045,22 @@ plant "mls acknowledgement: a Commit of the reader's follows further_prev as wel
                             for f in r.commit_further_prev().iter().filter_map(held_c) {
                                 let mut g = c.g.row(f).commit_prev().and_then(held_c);
                                 while let Some(i) = g {
-                                    if !out.insert(i) {
+                                    if !acked_set.insert(i) {
                                         break;
                                     }
                                     g = c.g.row(i).commit_prev().and_then(held_c);
                                 }
                             }'
-plant "mls acknowledgement: a join row acknowledges nothing" src/mls.rs 'out.extend(r.names().iter().filter_map(held_c));' 'let _ = r;'
-plant "mls acknowledgement: a KeyPackage acknowledges the chain of the Commits it names, not the Commits" src/mls.rs 'out.extend(r.names().iter().filter_map(held_c));' 'for n in r.names().iter().filter_map(held_c) {
-                            let mut at = Some(n);
-                            while let Some(i) = at {
-                                if !out.insert(i) {
-                                    break;
-                                }
-                                at = c.g.row(i).commit_prev().and_then(held_c);
+plant "mls acknowledgement: a join row acknowledges nothing" src/mls.rs 'acked_set.extend(r.names().iter().filter_map(held_c));' 'let _ = r;'
+plant "mls acknowledgement: a KeyPackage acknowledges the chain of the Commits it names, not the Commits" src/mls.rs 'acked_set.extend(r.names().iter().filter_map(held_c));' 'for n in r.names().iter().filter_map(held_c) {
+                        let mut at = Some(n);
+                        while let Some(i) = at {
+                            if !acked_set.insert(i) {
+                                break;
                             }
-                        }'
+                            at = c.g.row(i).commit_prev().and_then(held_c);
+                        }
+                    }'
 # 0.6.11: location proofs, H3 containment, geographic admission (tests/location.rs)
 plant "location: a reserved bit set is a cell" src/location.rs 'if (h >> 63) & 1 != 0 || (h >> 56) & 7 != 0 || (h >> 59) & 0xF != 1 {' 'if (h >> 59) & 0xF != 1 {'
 plant "location: an index of another mode is a cell" src/location.rs 'if (h >> 63) & 1 != 0 || (h >> 56) & 7 != 0 || (h >> 59) & 0xF != 1 {' 'if (h >> 63) & 1 != 0 || (h >> 56) & 7 != 0 {'

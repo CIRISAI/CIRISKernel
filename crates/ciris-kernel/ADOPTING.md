@@ -2338,7 +2338,7 @@ yours (see above) and you gather the Commits of a group.
   the member; a Welcome for a sibling device of the same member gives no start.
 - **A reader whose line was decided against is started again (0.12.2, "decided against").** `mls::welcome_starts` (and so `branch_standing_from`,
   `commit_head_from` and `commit_delta_from`) answers yes for more Welcomes and, for a row that was no MLS row, no for some it said yes to; no signature changes.
-  The rule and its seven conditions are in the CHANGELOG and in `models/causal_kernel/DECIDED_AGAINST.md`, which is the text. A Welcome that counts also makes the
+  Pinned text: CIRISConstitution rc24 `0e6d841c`, CC 5.1 "A reader's start". The rule and its seven conditions are in the CHANGELOG and in `models/causal_kernel/DECIDED_AGAINST.md`, which states them. A Welcome that counts also makes the
   Commit Y it cites a start where every current start of the reader is decided against by a Commit X, with an ask of the reader (a KeyPackage naming a Commit
   that reaches X, spent by Y) and, where another person is seated, that person's or another device's row reaching X.
   **What a client does, in order:** (1) it holds a Commit X that names its line in `further_prev` and it cannot apply it; (2) it places a fresh KeyPackage row that
@@ -2356,7 +2356,7 @@ yours (see above) and you gather the Commits of a group.
   **A host notices a fact it does not supply** by replaying `tests/fixtures/mls_m13.json`'s `starts` cases through its adapter (as `tests/mls_commit.rs` does): a case the
   crate answers yes and the adapter answers no names it. `commit_leaves` can hide: a host that supplies trees only for Y gets the same answers as one that supplies all of
   them, by design; one that supplies none gets no start, because the Welcome does not count without Y's tree.
-  Cost: each chain and each row's reach is found once per call; `tests/mls_commit.rs` counts the reads for 10, 100 and 400 Commits.
+  Cost: for each target (a start, a deciding Commit, Y) the Commits that have it in their chain are found once, in one walk; no chain is kept for a Commit. `tests/mls_commit.rs` counts the reads and the heap held for 10, 100, 400 and 2,000 Commits.
 - **`mls::key_package_served(&c, &law, &spec, &who, &room, &commits, &package) -> bool`** (0.6.21, M12): whether a store
   serves the KeyPackage. It is held and a KeyPackage (`CommitRow::is_key_package`, default false: the adopter
   presents it); an ordinary one is served while unspent (`key_package_spent_by` empty); one stating `last_resort` is

@@ -1158,6 +1158,8 @@ DC = [
      DCX(YA("a"), WYA("a"), SG(dm("zb", "x", also=("nothere",), leaves=DL2), "b")), D2, ["pb"]),
     ("DC.5b y3 on A's branch (not on c3) cites the ask that names x: it is no Commit past x: no start",
      DCX(SG(dm("y3", "pa", cites=("kask",), also=("kask",), leaves=DL2), "b"), SG(DW("wy", "y3"), "b"), SG(dm("zb", "x", leaves=DL2), "b")), D2, ["pb"]),
+    ("DC.5c b's Commit y3 on A's branch cites the ask that names x, so x is in its causal past but not in its chain: it is no second voice: no start (y by a)",
+     DCX(YA("a"), WYA("a"), SG(dm("y3", "pa", cites=("kask",), also=("kask",), leaves=DL2), "b")), D2, ["pb"]),
     ("DC.6 y by b spends an ordinary KeyPackage (no ask naming x): no start", DCX(SG(dm("y", "x", cites=("kd1",), leaves=DL2), "b"), WYA("b")), D2, ["pb"]),
     ("DC.7 form 1: x itself adds d2 (from an ordinary KeyPackage) and the Welcome cites x: no start",
      dview(DAY(SG(dm("x", "pa", ("pb",), cites=("kd1",), leaves=DL2), "b"), SG(DW("wy", "x"), "b")), D2), D2, ["pb"]),
@@ -1497,7 +1499,7 @@ DSF += [
 # ---- growth: the same question over a group of 10, 100 and 400 Commits and 20 members (the crate counts the reads) ----------------------
 def growth_world(n_commits, n_members=20):
     """A room of `n_members` persons (a, b, p1 and q1...), a fork at g0 (pa, and pb that Adds the reader d2), x deciding against pb's line, and a line of
-    Commits after x ending in zy (it sorts after every other row, the worst order for a scan), made by b, that spends the reader's ask. The reader holds trees only for g0, pb and y (no tree is stated for the others)."""
+    Commits after x (the reader signed a fifth of them) ending in zy (it sorts after every other row, the worst order for a scan), made by b, that spends the reader's ask. The reader holds trees only for g0, pb and y (no tree is stated for the others)."""
     qs = ["q%d" % k for k in range(1, n_members - 2)]
     rows, prev, persons = [], "addp", ["a", "b", "p1"]
     for k, q in enumerate(qs, 1):
@@ -1510,7 +1512,7 @@ def growth_world(n_commits, n_members=20):
              mk("x", "pa", ("pb",)), dict(kpg("kask", S0), signer="d2", names=("a3", "x"))]
     last = "x"
     for i in range(1, n_commits - 5):
-        rows.append(mk("y%d" % i, last, who="a" if i % 2 else "d1"))
+        rows.append(mk("y%d" % i, last, who="d2" if i % 5 == 0 else "a" if i % 2 else "d1"))
         last = "y%d" % i
     rows += [mk("zy", last, who="b", cites=("kask",), leaves=("d1", "d2")), SG(DW("wy", "zy"), "b")]
     rows[-2] = SG(dict(rows[-2], names=tuple(rows[-2]["names"]) + ("kask",)), "b")
@@ -1518,7 +1520,7 @@ def growth_world(n_commits, n_members=20):
 
 
 def growth_cases():
-    return [(n, growth_world(n)) for n in (10, 100, 400)]
+    return [(n, growth_world(n)) for n in (10, 100, 400, 2000)]
 
 # an agent and its owner are one voice: where an agent signs X, its owner is not in O and gives no second voice
 BAGW = lambda owner, i="bAG": M.ST.offer(i, "AG", owner, "owner", "AG", "self", (), cosigners=(owner,))

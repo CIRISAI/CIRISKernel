@@ -13,8 +13,37 @@ use ciris_kernel::mls::{
 use ciris_kernel::seat::Obj;
 use ciris_kernel::withdraws::Parties;
 use common::*;
+use std::alloc::GlobalAlloc;
 use std::cell::Cell;
 use std::collections::{BTreeMap, BTreeSet};
+
+// The heap a question holds, counted on the thread that asks it (the growth test): bytes alive now, and the most alive since the peak was reset
+thread_local! {
+    static LIVE: Cell<isize> = const { Cell::new(0) };
+    static PEAK: Cell<isize> = const { Cell::new(0) };
+}
+
+struct Counting;
+
+unsafe impl std::alloc::GlobalAlloc for Counting {
+    unsafe fn alloc(&self, l: std::alloc::Layout) -> *mut u8 {
+        let p = unsafe { std::alloc::System.alloc(l) };
+        if !p.is_null() {
+            LIVE.with(|c| {
+                c.set(c.get() + l.size() as isize);
+                PEAK.with(|k| k.set(k.get().max(c.get())));
+            });
+        }
+        p
+    }
+    unsafe fn dealloc(&self, p: *mut u8, l: std::alloc::Layout) {
+        unsafe { std::alloc::System.dealloc(p, l) };
+        LIVE.with(|c| c.set(c.get() - l.size() as isize));
+    }
+}
+
+#[global_allocator]
+static COUNTING: Counting = Counting;
 
 thread_local! {
     // how many times a Commit's links and kind were read: the work done, the same on every machine (the growth test)
@@ -518,29 +547,38 @@ fn a_reader_decided_against_is_started_again() {
 
 #[test]
 fn the_question_grows_with_its_rows_and_no_faster() {
-    // Growth, counted and not timed: the same question (the reader's starts) over a group of 10, 100 and 400 Commits and 20 members. A
-    // Commit's links and kind are read, in all, about as often as there are rows: 4 times the rows must not cost more than 6 times the reads,
-    // and 10 times the rows not more than 14 times. `reach` and the chains are found once per row
+    // Growth, counted and not timed: the same question (the reader's starts) over a group of 10, 100, 400 and 2,000 Commits and 20 members, a
+    // fifth of the Commits signed by the reader. Two things are counted: how often a Commit's links and kind are read, and the most heap the
+    // question holds beyond the rows (the sets it builds). Each must grow about as the rows do: 4 times the rows cost at most 6 times, and the
+    // same for 5 times (400 to 2,000). A chain kept for every Commit would hold n*n/2 entries and fail the second. The time for 2,000 is printed only
     STATES_MLS.with(|c| c.set(true));
     let fx = fixture("mls_m13.json");
     let law = law_of(fx.at("law"));
-    let mut reads: Vec<(usize, u64)> = Vec::new();
+    let mut seen: Vec<(usize, u64, isize)> = Vec::new();
     for case in fx.at("growth").arr() {
         let me: Vec<String> = case.at("me").arr().iter().map(|k| k.s().to_string()).collect();
         let room = Obj::Row(case.at("room").s().to_string());
         let rows = rows_with_refs(case.at("rows").arr(), &refs_of(case));
         let c = conclude(kept(&rows, |_| true), |_| true, None);
         READS.with(|r| r.set(0));
+        let base = LIVE.with(|l| l.get());
+        PEAK.with(|p| p.set(base));
+        let t = std::time::Instant::now();
         let got = with_who(|who| welcome_starts(&c, &law, &DictCut, who, &room, &me));
-        let n = READS.with(|r| r.get());
+        let took = t.elapsed();
+        let (n, held) = (READS.with(|r| r.get()), PEAK.with(|p| p.get()) - base);
         assert_eq!(got, case.at("want").str_set(), "{}", case.at("name").s());
-        eprintln!("  {}: {} Commit reads", case.at("name").s(), n);
-        reads.push((case.at("commits").i() as usize, n));
+        eprintln!("  {}: {} Commit reads, {} bytes held at most, {:?}", case.at("name").s(), n, held, took);
+        seen.push((case.at("commits").i() as usize, n, held.max(1)));
     }
-    assert_eq!(reads.len(), 3, "10, 100 and 400 Commits");
-    let (a, b, d) = (reads[0].1.max(1), reads[1].1, reads[2].1);
-    assert!(b <= 14 * a, "100 Commits cost {b} reads, 10 cost {a}: more than 14 times");
-    assert!(d <= 6 * b, "400 Commits cost {d} reads, 100 cost {b}: more than 6 times");
+    assert_eq!(seen.len(), 4, "10, 100, 400 and 2,000 Commits");
+    for w in seen.windows(2) {
+        let (rows, reads, held) =
+            (w[1].0 as f64 / w[0].0 as f64, w[1].1 as f64 / w[0].1.max(1) as f64, w[1].2 as f64 / w[0].2 as f64);
+        let room = 1.5 * rows + 2.0;
+        assert!(reads <= room, "{} to {} Commits: reads grew {reads:.1} times, rows {rows:.1}", w[0].0, w[1].0);
+        assert!(held <= room, "{} to {} Commits: heap held grew {held:.1} times, rows {rows:.1}", w[0].0, w[1].0);
+    }
 }
 
 #[test]

@@ -941,7 +941,20 @@ def decided_against_arm(S, me, w, ctx, starts):
                     seen[r["id"]] = r["signer"] if p is None else p
                 return seen[r["id"]]
             person = (lambda r: r["signer"]) if "da_endorse_by_key" in MUT else real     # who is excluded: by person, or (the break) by key
-            mine_p = {person(r) for r in ctx.mine}
+            tips_cache = {}
+
+            def key_persons(k):
+                """The persons of a key, read at the newest rows it signed (those no other row of that key has in its past): one reading for a key
+                however many rows it signed, not one for each row (MUTATION da_endorse_by_key: the key itself)."""
+                if k not in tips_cache:
+                    if "da_endorse_by_key" in MUT:
+                        tips_cache[k] = frozenset({k})
+                    else:
+                        rows = [r for r in S.Cs if r["signer"] == k]
+                        tips = [r for r in rows if not any(r["id"] in S.anc[o["id"]] for o in rows if o is not r)]
+                        tips_cache[k] = frozenset(real(r) for r in tips) or frozenset({k})
+                return tips_cache[k]
+            mine_p = frozenset().union(*[key_persons(k) for k in ctx.me]) if ctx.me else frozenset()
 
             # the newest roster heads among the held Commits: the heads they name that no other such head has in its past; each is
             # read through a Commit that names it (the roster at that Commit's own heads)
@@ -958,10 +971,10 @@ def decided_against_arm(S, me, w, ctx, starts):
                 if k not in owners:
                     owners[k] = ST.live_owner(S, k)
                 return owners[k]
-            return real, person, mine_p, newest, agents, owner_of
+            return real, person, mine_p, newest, agents, owner_of, key_persons, {}
 
         # found once per call (the arms are read for every counting Welcome): the persons, the newest rosters, the agents, the owners
-        real, person, mine_p, newest, agents, owner_of = ctx.once(("c7", "da_endorse_by_key" in MUT, "da_agent_person" in MUT), build)
+        real, person, mine_p, newest, agents, owner_of, key_persons, seat_memo = ctx.once(("c7", "da_endorse_by_key" in MUT, "da_agent_person" in MUT), build)
 
         def endorsed(i):
             x = S.by[i]
@@ -992,16 +1005,18 @@ def decided_against_arm(S, me, w, ctx, starts):
             if not others and not x_agent and "da_o_unread" not in MUT:
                 return True
             for r in S.Cs:
-                if not ctx.chain_has(r, i) or not r.get("head"):
+                if not r.get("head") or not ctx.chain_has(r, i):
                     continue
-                q = person(r)
-                sibling = real(r) in mine_p and r["signer"] not in ctx.me and "da_sibling_off" not in MUT
-                if q == xp or (q in mine_p and not sibling):
+                ps = key_persons(r["signer"])
+                sibling = bool(ps & mine_p) and r["signer"] not in ctx.me and "da_sibling_off" not in MUT
+                ok = [q for q in ps if q != xp and (q not in mine_p or sibling) and (q in others or sibling)]
+                if not ok:
                     continue
-                if q not in others and not sibling:
-                    continue
-                at = ST.members_at_row(S, r["id"], ctx.room)
-                if "da_endorse_unseated" in MUT or (not isinstance(at, tuple) and real(r) in at):
+                hk = tuple(r["head"])                  # the roster a row names: read once for each head it names
+                if hk not in seat_memo:
+                    seat_memo[hk] = ST.members_at_row(S, r["id"], ctx.room)
+                at = seat_memo[hk]
+                if "da_endorse_unseated" in MUT or (not isinstance(at, tuple) and any(q in at for q in ok)):
                     return True
             return False
         xs = [i for i in xs if endorsed(i)]
