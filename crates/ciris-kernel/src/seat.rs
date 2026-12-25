@@ -410,9 +410,11 @@ pub trait SeatRow: Row {
     fn target_key(&self) -> Option<&Self::Key> {
         None
     }
-    /// A group's record: `consensus_protocol_entrenched`, or `None` where the row states none (a change that
-    /// states none leaves the flag as it is). On the record in force, a change of its `consensus_protocol`, or of
-    /// this flag, concludes nothing (F5); every other amendment concludes under the protocol. Default `None`.
+    /// A group's record: `consensus_protocol_entrenched`, or `None` where the record states none. `None` is "the record states
+    /// none", and it reads false (CC 2.6.1): stating false and leaving it out are one act. A version that names an entrenched head
+    /// and does not state `true` concludes nothing (CC 3.3.4 "Consensus-protocol amendment", ruled 2026-12-25; F5), so a change
+    /// that states none no longer leaves the flag as it is. A host that does not read the flag at all returns `None` and sees its
+    /// changes of an entrenched room stop, the safe side. Default `None`.
     fn protocol_entrenched(&self) -> Option<bool> {
         None
     }
@@ -1859,33 +1861,52 @@ fn policy_in_force<'a, R: SeatRow, S: CutSpec<R>>(
     Ok(out)
 }
 
-/// Whether change `r` of the record is allowed by its entrenchment (F5, the one place it is read): on a record in
-/// force ([`protocol_record`]) carrying [`SeatRow::protocol_entrenched`], a change stating another protocol, or one
-/// stating a protocol without the flag (a change of the flag), concludes nothing; a change that states no protocol (a
-/// rename, a role, metadata) is allowed. A record not entrenched allows every change.
+/// Whether change `r` of the record is allowed by its entrenchment (F5, the one place it is read; CC 3.3.4 "Consensus-protocol
+/// amendment", ruled 2026-12-25): a version that names an entrenched head concludes nothing unless it states
+/// [`SeatRow::protocol_entrenched`] `Some(true)`. Stating false and leaving it out are one act. A version that states a protocol
+/// states the protocol in force there (under `weighted`, its weights and threshold too); an infrastructure record's basis stays
+/// `founders`. A version of a record that is entrenched at none of the heads it names is allowed whatever it states. Each head the
+/// version names is read in its own past, so a version naming two heads of which one is entrenched is under the entrenched one; a
+/// version that names none is read at the record in force in its own past. The reference is `seat.entrenchment_allows`.
 fn entrenchment_allows<R: SeatRow, S: CutSpec<R>>(law: &SeatLaw, spec: &S, p: &Past<'_, '_, R>, r: &R) -> bool {
     let Some(obj) = r.obj() else { return true };
-    let Some(rec) = protocol_record(p, law, spec, &obj) else { return true };
-    if rec.protocol_entrenched() != Some(true) {
+    let entrenched = |rec: &R| rec.protocol_entrenched() == Some(true);
+    let g = p.graph();
+    let mut recs: Vec<&R> = Vec::new();
+    for h in r.head() {
+        let Some(hi) = g.idx(h).filter(|hi| p.ancestors().binary_search(hi).is_ok()) else { continue };
+        let mut anc = in_past_of(g, p.ancestors().iter().copied(), hi);
+        anc.push(hi);
+        anc.sort_unstable();
+        anc.dedup();
+        let ph = Past::new(g, hi, &anc);
+        if let Some(rec) = protocol_record(&ph, law, spec, &obj).filter(|x| entrenched(x)) {
+            recs.push(rec);
+        }
+    }
+    if recs.is_empty() {
+        recs.extend(protocol_record(p, law, spec, &obj).filter(|x| entrenched(x)));
+    }
+    if recs.is_empty() {
         return true;
+    }
+    if r.protocol_entrenched() != Some(true) {
+        return false;
     }
     if kind_of(law, &|i| p.get(i), &obj) == Some(CommunityKind::Infrastructure) {
         // an infrastructure record's entrenchment means no WEAKENING (CC 3.2): its basis stays `founders`, the flag
         // stays, and M is never lowered (the count checks M against the present one, with the founders it reads)
-        if r.admission_quorum_basis().is_some_and(|b| b.as_ref() != "founders") {
-            return false;
-        }
-        return r.consensus_protocol().is_none() || r.protocol_entrenched() == Some(true);
+        return r.admission_quorum_basis().is_none_or(|b| b.as_ref() == "founders");
     }
-    let Some(w) = r.consensus_protocol() else { return r.protocol_entrenched() != Some(false) };
+    let Some(w) = r.consensus_protocol() else { return true };
     // under `weighted`, the weights and threshold are the protocol: restating either is a change of it
     let set = |q: &R| q.weights().iter().map(|(k, n)| (k.clone(), *n)).collect::<BTreeSet<_>>();
-    let weighted =
-        rec.consensus_protocol().and_then(|x| RoomProtocol::parse(x.as_ref())) == Some(RoomProtocol::Weighted);
-    if weighted && (r.need() != rec.need() || set(r) != set(rec)) {
-        return false;
-    }
-    rec.consensus_protocol().map(|x| x.as_ref()) == Some(w.as_ref()) && r.protocol_entrenched() == Some(true)
+    recs.iter().all(|rec| {
+        let weighted =
+            rec.consensus_protocol().and_then(|x| RoomProtocol::parse(x.as_ref())) == Some(RoomProtocol::Weighted);
+        !(weighted && (r.need() != rec.need() || set(r) != set(rec)))
+            && rec.consensus_protocol().map(|x| x.as_ref()) == Some(w.as_ref())
+    })
 }
 
 /// A dissolution of the group: a counted offer of scope `record` carrying `dissolved_at` (the act dissolve).

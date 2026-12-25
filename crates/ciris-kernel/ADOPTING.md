@@ -2698,5 +2698,5 @@ record or a change of the record (a counted offer of scope `record` that states 
 - **The default of all three is `Fact::Unread`**: the host does not read the member. A fact the host does not give never makes two versions equal, so tips under two different record
   versions wait at their common members. Two tips under one record version are equal whatever the version leaves unread.
 - Do not return the row's own `policy()`, the act's word, and do not return `private_room()` for `regime_membership()`: that reads the founding row only and cannot say it is unread.
-- `protocol_entrenched()` stays as it is (the rule that refuses a change of an entrenched record). Answer `regime_entrenched()` as well.
+- Answer `protocol_entrenched()` and `regime_entrenched()` both. `protocol_entrenched()` is the flag the version states: `Some(true)`, or `None` where it states none (`Some(false)` and `None` are one act). A version that names an entrenched head and does not return `Some(true)` concludes nothing, so a host that does not read the flag sees its changes of an entrenched room stop, which is the safe side.
 - A host that answers all three from its rows gets the text's comparison; one that answers none gets the wait between record versions and no other change.

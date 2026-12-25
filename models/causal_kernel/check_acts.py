@@ -67,6 +67,8 @@ Planted breaks, each of which must change a case's answer:
     family_last_founder_refused   a family's last founder may not leave
     entrenched_amendable          an entrenched record's protocol may be changed (F5)
     entrenched_whole_record       an entrenched record refuses every amendment, not its protocol alone (F5)
+    entrenched_omitted_ok         a version that states no flag on an entrenched head leaves it (the reading before 2026-12-25)
+    entrenched_head_in_force_only the record in force in the row's past decides, the heads it names unread
     dissolve_leaves_seats         a dissolution ends no seat
     dissolve_unread               a row over a dissolved group concludes
     (retired at the heads merge: dissolve_any_heads, a dissolution at any heads: H1 asks every counted row, a
@@ -769,8 +771,40 @@ CONCLUDE = [
      False, False),
     ("nor a change of the entrenchment flag", [FAME, FREC("am", "founder_only", consensus_protocol_entrenched=False)], "am",
      False, False),
-    ("every other amendment concludes under the protocol: a rename", [FAME, FREC("am", None, name="the Smiths")], "am", True, False),
+    ("every other amendment concludes under the protocol, stating the flag: a rename", [FAME, FREC("am", None, name="the Smiths", consensus_protocol_entrenched=True)], "am", True, False),
     ("and admission is unaffected", [FAME, FADM("r", "D")], "r", True, False),
+    # CC 3.3.4 "Consensus-protocol amendment" (ruled 2026-12-25): a version that names an entrenched head and does not state
+    # `consensus_protocol_entrenched: true` concludes nothing; stating it false and leaving it out are the same act
+    ("F5 (2026-12-25): a version on an entrenched head that omits the flag and changes nothing else concludes nothing",
+     [FAME, FREC("am", None, name="the Smiths")], "am", False, False),
+    ("one stating the flag false concludes nothing", [FAME, FREC("am", None, name="the Smiths", consensus_protocol_entrenched=False)], "am",
+     False, False),
+    ("one stating true with the protocol unchanged concludes (a rename)",
+     [FAME, FREC("am", None, name="the Smiths", consensus_protocol_entrenched=True)], "am", True, False),
+    ("a community's entrenched record, one stating true and the protocol in force concludes",
+     [dict(GM4, consensus_protocol_entrenched=True), REC("am", "majority", consensus_protocol_entrenched=True)], "am", True, False),
+    ("and one stating the protocol in force and no flag concludes nothing",
+     [dict(GM4, consensus_protocol_entrenched=True), REC("am", "majority")], "am", False, False),
+    ("one stating true with a changed protocol concludes nothing (F5, as before)",
+     [FAME, FREC("am", "majority", consensus_protocol_entrenched=True)], "am", False, False),
+    ("on a head that is not entrenched, omitting the flag changes nothing: a rename concludes", [FAM, FREC("am", None, name="the Smiths")], "am",
+     True, False),
+    ("and stating a protocol without it concludes too", [FAM, FREC("am", "majority")], "am", True, False),
+    ("a version naming two heads of which one is entrenched is under the entrenched one: omitting the flag concludes nothing",
+     [GM4, REC("a1", "majority"), REC("z1", "majority", consensus_protocol_entrenched=True),
+      REC("v", None, heads=("a1", "z1"), name="w")], "v", False, False),
+    ("and stating true there concludes", [GM4, REC("a1", "majority"), REC("z1", "majority", consensus_protocol_entrenched=True),
+                                          REC("v", None, heads=("a1", "z1"), name="w", consensus_protocol_entrenched=True)], "v", True, False),
+    ("a community's entrenched record: a version that omits the flag concludes nothing",
+     [dict(GM4, consensus_protocol_entrenched=True), REC("am", None, name="x")], "am", False, False),
+    ("a community's entrenched record: stating true with the protocol unchanged concludes",
+     [dict(GM4, consensus_protocol_entrenched=True), REC("am", None, name="x", consensus_protocol_entrenched=True)], "am", True, False),
+    ("an infrastructure record: a change that states no protocol and no flag concludes nothing",
+     [GI, grp("am", "offer", (), "record", None, heads=("g",), signer="f1", cosigners=("f2",), counted="founder", name="x")], "am", False,
+     False),
+    ("an infrastructure record: the same stating true concludes",
+     [GI, grp("am", "offer", (), "record", None, heads=("g",), signer="f1", cosigners=("f2",), counted="founder", name="x",
+              consensus_protocol_entrenched=True)], "am", True, False),
     ("a founder's leaving ends its role in a row with the leaving in its past, whatever head it names (FA4b)",
      [FAM2, ST.withdraw("lv", "B", "g", ("g",)), dict(FADM("r", "D", signer="B"), names=("g", "lv"))], "r", False, False),
     ("a role outside a family is read nowhere: a community's admission carrying role founder concludes nothing",
@@ -1320,7 +1354,7 @@ PLANTS = ("confirmation_one_voice", "confirmation_no_act", "purge_unread", "lift
           "record_change_either_policy", "one_voice_community_protocol", "founder_only_community",
           "founders_all_signers", "weights_twice_at_change",
           "family_founders_fixed", "family_floor_two", "family_last_founder_refused", "entrenched_amendable",
-          "entrenched_whole_record", "dissolve_leaves_seats", "dissolve_unread", "role_unread",
+          "entrenched_whole_record", "entrenched_omitted_ok", "entrenched_head_in_force_only", "dissolve_leaves_seats", "dissolve_unread", "role_unread",
           "contested_both_out", "role_on_own_offer", "entrenched_weights_free",
           "concurrent_amendments_free", "infra_word_restated_always", "contested_scoped_to_kinds",
           "contested_voice_everywhere", "negative_weight", "removal_counts_target", "removal_floor_unread", "removal_floor_cell_only",

@@ -844,7 +844,7 @@ plant "an infrastructure amendment's N free"             src/seat.rs '          
 plant 'an infrastructure amendment restates the word always' src/seat.rs '            if unchanged && n_after > n {' '            if unchanged && (n_after > n || !new.is_empty()) {'
 plant 'an infrastructure amendment lowers M'             src/seat.rs '                if !usize::try_from(m2).is_ok_and(|m2| m2 >= m) {' '                if false {'
 plant 'a stalled room seats a founder by amendment'      src/seat.rs '            if !new.is_empty() && mem.len() < m + 1 {' '            if false {'
-plant "an infrastructure amendment's basis moved"        src/seat.rs '        if r.admission_quorum_basis().is_some_and(|b| b.as_ref() != "founders") {' '        if false {'
+plant "an infrastructure amendment's basis moved"        src/seat.rs '        return r.admission_quorum_basis().is_none_or(|b| b.as_ref() == "founders");' '        return true;'
 plant 'a stalled infrastructure room admits and removes' src/seat.rs '&& mem.len() < m + 1 {' '&& false {'
 # retired: "an infrastructure room's N caps nothing" (the cap is gone: founder seats come by amendment)
 plant 'a new founder need not sign its amendment'       src/seat.rs '            if !new.iter().all(|k| v.contains(*k)) {' '            if false {'
@@ -867,11 +867,15 @@ plant 'a change may weigh one key twice'                 src/seat.rs 'if weights
 plant 'a family takes the two-voice floor'               src/seat.rs '        RoomProtocol::parse(word.as_ref()).ok_or(())?
     } else {' '        community_protocol(word.as_ref(), rec.need(), rec.weights()).ok_or(())?
     } else {'
-plant 'an entrenched protocol amendable'                 src/seat.rs '    if rec.protocol_entrenched() != Some(true) {
-        return true;' '    if true {
-        return true;'
-plant 'an entrenched record refuses every amendment'     src/seat.rs '    let Some(w) = r.consensus_protocol() else { return r.protocol_entrenched() != Some(false) };' '    let Some(w) = r.consensus_protocol() else { return false };'
-plant "an entrenched weighted record's weights free"    src/seat.rs '    if weighted && (r.need() != rec.need() || set(r) != set(rec)) {' '    if false {'
+plant 'an entrenched protocol amendable'                 src/seat.rs '    if r.protocol_entrenched() != Some(true) {
+        return false;
+    }
+    if kind_of' '    if true {
+        return true;
+    }
+    if kind_of'
+plant 'an entrenched record refuses every amendment'     src/seat.rs '    let Some(w) = r.consensus_protocol() else { return true };' '    let Some(w) = r.consensus_protocol() else { return false };'
+plant "an entrenched weighted record's weights free"    src/seat.rs '!(weighted && (r.need() != rec.need() || set(r) != set(rec)))' '!(false && (r.need() != rec.need() || set(r) != set(rec)))'
 plant 'the contested pair scoped to two kinds'          src/seat.rs '.filter(|&u| g.row(u).conf() == Some(Conf::Group) && !own_list(u) && !lone_act(c, u, law, spec, cache))' '.filter(|&u| g.row(u).conf() == Some(Conf::Group) && !own_list(u) && !lone_act(c, u, law, spec, cache) && g.row(u).obj().is_some_and(|o| matches!(kind_of(law, &get, &o), Some(CommunityKind::Family | CommunityKind::Infrastructure))))'
 plant "a removal voids a voice at any head"             src/seat.rs 'g.row(u2).head().iter().all(|h2| {' 'true || g.row(u2).head().iter().all(|h2| {'
 plant 'concurrent counted removals both in force'        src/seat.rs '    if grp.is_empty() || grp.len() + grp_a.len() < 2 {
@@ -3169,3 +3173,15 @@ plant 'regime: a policy not read reads as equal' src/seat.rs 'Fact::Unread => He
 plant 'regime: two tips under one version that leaves a member unread are two regimes' src/seat.rs '                (p, e, po, m, own)' '                (p, e, po, m, if [matches!(e, Held::Unread(_)), matches!(po, Held::Unread(_)), matches!(m, Held::Unread(_))].contains(&true) { Some(t) } else { own })'
 plant 'regime: a change that states no membership reads public, not the founding record'"'"'s' src/seat.rs '(Fact::Unstated, Some(f)) if f.id() != rec.id() =>' '(Fact::Unstated, Some(f)) if false && f.id() != rec.id() =>'
 plant 'key_grant: only the first head a row names is read' src/seat.rs 'let heads: Vec<R::Id> = g.row(i).head().to_vec();' 'let heads: Vec<R::Id> = g.row(i).head().iter().take(1).cloned().collect();'
+
+# an entrenched head: a version that does not state the flag true concludes nothing (CC 3.3.4, ruled 2026-12-25)
+plant 'entrenched: a version that omits the flag on an entrenched head concludes' src/seat.rs '    if r.protocol_entrenched() != Some(true) {
+        return false;
+    }
+    if kind_of' '    if r.protocol_entrenched() == Some(false) {
+        return false;
+    }
+    if kind_of'
+plant 'entrenched: the heads a version names are unread (the record in force decides)' src/seat.rs '    for h in r.head() {
+        let Some(hi) = g.idx(h).filter(|hi| p.ancestors().binary_search(hi).is_ok()) else { continue };' '    for h in r.head().iter().take(0) {
+        let Some(hi) = g.idx(h).filter(|hi| p.ancestors().binary_search(hi).is_ok()) else { continue };'

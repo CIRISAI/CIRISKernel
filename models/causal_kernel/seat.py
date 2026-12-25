@@ -1440,7 +1440,7 @@ def regime_fields(rec, founding=None):
     row's `unread`, a tuple of "entrenched", "policy", "membership") is read as that version's own and equal to nothing but itself:
     two versions that leave it unread wait. A room is private or public by its FOUNDING record and no change moves it ("A later version of
     its record that states another `membership` concludes nothing", CC 3.3.2), so a change that states none has the founding record's
-    (`founding`), and only a change the model has not refused for stating another can differ. MUTATIONS regime_protocol_alone (the protocol only, as before the ruling of 2026-12-26),
+    (`founding`), and only a change the model has not refused for stating another can differ. MUTATIONS regime_protocol_alone (the protocol only, as before the ruling of 2026-12-25),
     regime_entrenched_unread, regime_policy_unread, regime_membership_unread (that member is not compared), regime_unread_equal (an
     unread member compares as absent), regime_absent_wide (an absent policy equals the empty one), regime_by_record_id (versions compare by id: a change that restates the
     same values waits), regime_unread_by_tip (an unread member is a fact of each tip: two tips under one version wait), regime_membership_per_version (a
@@ -1696,27 +1696,45 @@ def in_force(r, by):
 
 
 def entrenchment_allows(r, by):
-    """Whether change r of the record is allowed by its entrenchment (F5, the one place it is read): on a record in
-    force carrying `consensus_protocol_entrenched` true, a change stating another protocol, or one stating a protocol
-    without the flag (a change of the flag), concludes nothing; a change that states no protocol (a rename, a role,
-    metadata) is allowed. A record not entrenched allows every change."""
+    """Whether change r of the record is allowed by its entrenchment (F5, the one place it is read; CC 3.3.4 "Consensus-protocol
+    amendment", ruled 2026-12-25): a version that names an entrenched head concludes nothing unless it states `consensus_protocol_entrenched:
+    true`. Stating it false and leaving it out are the same act ("absent reads false", CC 2.6.1), so a change that states none no longer leaves
+    the flag as it is. A version that states a protocol states the protocol in force there (and, under `weighted`, its weights and threshold);
+    an infrastructure record's basis stays `founders`. A version of a record that is not entrenched at any head it names is allowed whatever
+    it states. Every head the version names is read in its own past (a version naming two heads of which one is entrenched is under the
+    entrenched one), and a version that names none is read at the record in force in its own past. MUTATIONS entrenched_amendable (every
+    change allowed), entrenched_omitted_ok (a change that states no flag leaves it: the reading before 2026-12-25),
+    entrenched_head_in_force_only (the record in force in the row's past, the named heads unread), entrenched_whole_record."""
     if "entrenched_amendable" in MUT: return True
-    rec = protocol_record(by, r.get("obj"))
-    if rec is None or not rec.get("consensus_protocol_entrenched"): return True
+    obj = r.get("obj")
+    recs = []
+    for h in r.get("head", ()):
+        if h not in by or "entrenched_head_in_force_only" in MUT: continue
+        sub = {q: by[q] for q in K.ancestors(by, h) | {h} if q in by}
+        rec = protocol_record(sub, obj)
+        if rec is not None and rec.get("consensus_protocol_entrenched"): recs.append(rec)
+    if not recs:
+        rec = protocol_record(by, obj)
+        if rec is not None and rec.get("consensus_protocol_entrenched"): recs = [rec]
+    if not recs: return True
+    if r.get("consensus_protocol_entrenched") is not True and not (
+            "entrenched_omitted_ok" in MUT and r.get("consensus_protocol_entrenched") is None and r.get("consensus_protocol") is None):
+        return False
     if kind_of(by, r.get("obj")) == "infrastructure":
         # an infrastructure record's entrenchment means no WEAKENING (CC 3.2): its basis stays `founders`, the flag stays,
         # and M is never lowered (the count checks M against the present one, with the founders it reads)
-        if r.get("admission_quorum_basis", "founders") != "founders": return False
-        return r.get("consensus_protocol") is None or r.get("consensus_protocol_entrenched") is True
+        return r.get("admission_quorum_basis", "founders") == "founders"
     if "entrenched_whole_record" in MUT: return False             # MUTATION: every amendment refused
-    if r.get("consensus_protocol") is None: return r.get("consensus_protocol_entrenched", True) is True
-    # under `weighted`, the weights and threshold are the protocol: restating either is a change of it
-    pr = protocol_rule(rec.get("consensus_protocol"))
-    if pr is not None and pr[0] == "weighted" and "entrenched_weights_free" not in MUT and (
-            r.get("need") != rec.get("need") or frozenset(map(tuple, r.get("weights") or ())) !=
-            frozenset(map(tuple, rec.get("weights") or ()))):
-        return False
-    return r["consensus_protocol"] == rec.get("consensus_protocol") and r.get("consensus_protocol_entrenched") is True
+    if r.get("consensus_protocol") is None: return True
+    for rec in recs:
+        # under `weighted`, the weights and threshold are the protocol: restating either is a change of it
+        pr = protocol_rule(rec.get("consensus_protocol"))
+        if pr is not None and pr[0] == "weighted" and "entrenched_weights_free" not in MUT and (
+                r.get("need") != rec.get("need") or frozenset(map(tuple, r.get("weights") or ())) !=
+                frozenset(map(tuple, rec.get("weights") or ()))):
+            return False
+        if r["consensus_protocol"] != rec.get("consensus_protocol"): return False
+    return True
 
 
 def is_dissolve(q):
