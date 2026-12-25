@@ -9,7 +9,7 @@
 //! Part 1: the id, the seating rows and the lock. Everything here is a function of a set of rows (a causal past), no clock, no hash.
 use super::{
     concluded_in, founding, kind_of, roster_word, seat_scopes, signed_by, CommunityKind, ElectionId, MembersAt, Obj, ObjOf,
-    HoldFacts, Persons, SeatKind, SeatLaw, SeatRow, Seats, AGENT,
+    Persons, SeatKind, SeatLaw, SeatRow, Seats, AGENT,
 };
 mod count;
 pub use count::{ViewStop, BALLOT_WINDOW_SECS, GRACE_SECS_DEFAULT};
@@ -30,12 +30,8 @@ pub(super) struct Ctx<'c, 'a, R: SeatRow + KeyEndRow, S: CutSpec<R>> {
     pub law: &'c SeatLaw,
     pub spec: &'c S,
     pub memo: &'c MembersAt<R>,
-    /// What the host stated of who may hold the duty and which seats have lapsed. NOT in `memo`: the memo holds functions of rows
-    /// (and of the law the pass was built with), so one memo may serve several passes. A host's facts are an input of one
-    /// question, so they travel here, and any cache keyed by them (the lock memo of part 5) is keyed by them too.
-    pub facts: Option<&'c HoldFacts<R::Id, R::Key>>,
     /// The rows the reader's roster does not take (its void, its line, the seat ends behind it): `seat.py` `taken` leaves them out of the
-    /// seats the lock reads. Like the facts, an input of one question, never a part of a shared key.
+    /// seats the lock reads. An input of one question, never a part of a shared key.
     pub untaken: &'c BTreeSet<R::Id>,
     /// The key lane the person map reads where the spec gives none: a key that revoked itself in the rows read is no voice (the kernel's own
     /// reading of the rows, `key_end::revoked_in`), as the model's `rep_of` reads it. A spec's own key view is read first.
@@ -66,22 +62,12 @@ impl<'c, 'a, R: SeatRow + KeyEndRow, S: CutSpec<R>> Ctx<'c, 'a, R, S> {
         memo: &'c MembersAt<R>,
         untaken: &'c BTreeSet<R::Id>,
     ) -> Self {
-        Ctx { c, law, spec, memo, facts: spec.hold_facts(), untaken, own_keys: OwnKeys { c } }
+        Ctx { c, law, spec, memo, untaken, own_keys: OwnKeys { c } }
     }
 
     /// The key lane the person map reads: the spec's, else the kernel's own over the rows.
     pub(super) fn kv(&self) -> &dyn crate::key_end::KeyView<R::Id, R::Key> {
         self.spec.key_view().unwrap_or(&self.own_keys)
-    }
-
-    /// Whether key `k` may hold the duty by the host's facts; none stated: nobody.
-    pub(super) fn may_hold(&self, k: &R::Key) -> bool {
-        self.facts.is_some_and(|f| f.may_hold(k))
-    }
-
-    /// The host states no duty seat whose own end has passed.
-    pub(super) fn none_lapsed(&self) -> bool {
-        self.facts.is_none_or(|f| f.lapsed.is_empty())
     }
 }
 
@@ -206,7 +192,7 @@ impl<'c, 'a, R: SeatRow + KeyEndRow, S: CutSpec<R>> Ctx<'c, 'a, R, S> {
             matches!(r.seat_kind(), SeatKind::Withdraw | SeatKind::Unseat) || r.key_revocation().is_some() || r.rotates().is_some()
         };
         let agents = super::registered_agents_held(self.law, self.spec, p.iter().map(|&q| self.row(q)));
-        if self.id_seats(g).iter().any(|s| !agents.contains(&s.1)) && self.none_lapsed() && !p.iter().any(ends) {
+        if self.id_seats(g).iter().any(|s| !agents.contains(&s.1)) && !p.iter().any(ends) {
             return false;
         }
         // a sharper sufficient condition, with no seats built (`seat.py` `_holder_untouched`): a holder of the founding whose seat no row of
@@ -231,7 +217,7 @@ impl<'c, 'a, R: SeatRow + KeyEndRow, S: CutSpec<R>> Ctx<'c, 'a, R, S> {
     /// person; no revocation or rotation of one; no merge, landing or dissolution; no stated end. `seat.py` `_holder_untouched`;
     /// `check_lock_shortcut.py` and `tests/vote_shortcut.rs` hold the two readings equal on every world.
     fn holder_untouched(&self, p: &[usize], g: &R, agents: &BTreeSet<R::Key>) -> bool {
-        if !self.none_lapsed() || p.iter().any(|&q| super::is_dissolve(self.row(q)) && self.row(q).obj() == g.obj()) {
+        if p.iter().any(|&q| super::is_dissolve(self.row(q)) && self.row(q).obj() == g.obj()) {
             return false;
         }
         let room = Obj::Row(g.id().clone());
@@ -333,13 +319,8 @@ impl<'c, 'a, R: SeatRow + KeyEndRow, S: CutSpec<R>> Ctx<'c, 'a, R, S> {
         self.law.lock != super::LockLaw::NotRead && self.no_duty_holder(p, obj)
     }
 
-    /// MEMO PLAN (part 5): one answer a host asks is one answer per (past, room). The cache lives IN the `Ctx`, bound to its one
-    /// `&HoldFacts`, so the facts are never part of a key (the kernel hashes nothing, and a colliding key would unlock a room) and
-    /// a new set of facts is a new `Ctx`. The key is (the past itself, the room): for a row, the row's index (its concluded causal
-    /// past is the same for every reader of the same set of rows, and the `Ctx` is over one set); for a reader's heads, the sorted
-    /// head indexes, which is shared only where the head set is closed (the past of a head set is not the same set for readers
-    /// who hold different rows, so it is never keyed across `Ctx`s). `seating_rows` and `no_duty_holder` fill it once,
-    /// `room_locked` and the election id read it. A `MembersAt` is new whenever the law or the set of rows differs.
+    /// The lock's verdict is kept by the pass, per (the rows of the past, the room), in `MembersAt::locks` (`lock_stops`): the key is the
+    /// rows themselves, no digest, and a `MembersAt` serves one reading with one spec.
     ///
     /// The seating rows over `obj` among the rows `p` (a row's concluded causal past): a row that seats a duty holder and counts: a
     /// founding record that names one (its own index), a conferral of a duty its holder accepted (the conferral's own row), and an
@@ -461,8 +442,7 @@ pub enum RoomWait<I> {
 
 /// The host's answer for `room` read in the concluded rows that are, or are in the causal past of, one of `heads` (`None`: every
 /// concluded row; `Some(&[])`: [`RoomWait::NoHeads`]). A head that is not held or not concluded is a wait that names it, never an
-/// answer over the heads that are. The host's facts are the spec's ([`CutSpec::hold_facts`]): they never enter a cache that outlives
-/// the question.
+/// answer over the heads that are.
 pub fn room_answer<R: SeatRow + KeyEndRow, S: CutSpec<R>>(
     c: &Concluded<'_, R>,
     law: &SeatLaw,
@@ -699,7 +679,6 @@ pub(super) fn lock_stops<'a, R: SeatRow + 'a, S: CutSpec<R>>(
 /// no word, so every adopter runs this once over its own spec and a small world of its own rows: `acceptance` (an index of `c`) is an
 /// acceptance of the election that concludes and stands, over the room `locked`, which is locked in its past; `open` is a room with a duty
 /// holder; `c` is the world concluded under the adopter's own spec, so an acceptance that does not conclude there names `election_counts`.
-/// `hold_facts` is a fact, not a reading: it is named where the spec states none.
 pub fn election_wiring<R: SeatRow + KeyEndRow, S: CutSpec<R>>(
     c: &Concluded<'_, R>,
     law: &SeatLaw,
@@ -711,9 +690,6 @@ pub fn election_wiring<R: SeatRow + KeyEndRow, S: CutSpec<R>>(
     let none = BTreeSet::new();
     let past: Vec<usize> = c.cs().iter().copied().filter(|&q| c.g.in_past(q, acceptance)).collect();
     let mut out = Vec::new();
-    if spec.hold_facts().is_none() {
-        out.push("hold_facts");
-    }
     if !c.concluded(acceptance) || spec.election_counts(c, law, acceptance, &past, &none) != election_counts(c, law, spec, acceptance, &past, &none) {
         out.push("election_counts");
     }

@@ -4,11 +4,11 @@
 mod common;
 use ciris_kernel::cut::CutSpec;
 use ciris_kernel::layers::{conclude, kept, Past};
-use ciris_kernel::seat::{election_wiring, seat_rule, EarlyClose, HoldFacts, Known, LockLaw, Obj};
+use ciris_kernel::seat::{election_wiring, seat_rule, EarlyClose, LockLaw, Obj};
 use common::*;
 use std::collections::{BTreeMap, BTreeSet};
 
-/// A spec that answers nothing of the election: DictCut's readings and none of the three answers or the facts.
+/// A spec that answers nothing of the election: DictCut's readings and none of the three answers.
 struct Unwired;
 
 impl CutSpec<TRow> for Unwired {
@@ -70,10 +70,9 @@ fn a_spec_that_answers_nothing_of_the_election_is_named() {
     let mut law = law_of(fixture("seat.json").at("law"));
     law.lock = LockLaw::AsText;
     law.early_close = EarlyClose::On;
-    let facts = HoldFacts { minor: Known::Is(BTreeSet::new()), no_root: Known::Is(BTreeSet::new()), lapsed: BTreeSet::new() };
     let rows = world();
     // the wired spec concludes the acceptance: the world is a real one
-    let wired = FactsCut(facts);
+    let wired = ElectCut;
     let c = conclude(kept(&rows, |_| true), |p: &Past<'_, '_, TRow>| seat_rule(p, &law, &wired, &|_| true), None);
     let ec = c.g.idx(&"ec".to_string()).unwrap();
     assert!(c.concluded(ec), "the acceptance concludes under a wired spec");
@@ -83,5 +82,5 @@ fn a_spec_that_answers_nothing_of_the_election_is_named() {
     let cu = conclude(kept(&rows, |_| true), |p: &Past<'_, '_, TRow>| seat_rule(p, &law, &Unwired, &|_| true), None);
     let ecu = cu.g.idx(&"ec".to_string()).unwrap();
     assert!(!cu.concluded(ecu));
-    assert_eq!(election_wiring(&cu, &law, &Unwired, ecu, &locked, &open), vec!["hold_facts", "election_counts", "election_stands", "room_locked"]);
+    assert_eq!(election_wiring(&cu, &law, &Unwired, ecu, &locked, &open), vec!["election_counts", "election_stands", "room_locked"]);
 }

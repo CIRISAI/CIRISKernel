@@ -5,7 +5,7 @@
 
 mod common;
 use ciris_kernel::layers::{conclude, kept, Past};
-use ciris_kernel::seat::{room_locked_in, room_locked_in_full, seat_rule, EarlyClose, HoldFacts, Known, LockLaw, Obj};
+use ciris_kernel::seat::{room_locked_in, room_locked_in_full, seat_rule, EarlyClose, LockLaw, Obj};
 use common::*;
 use std::collections::BTreeSet;
 
@@ -24,16 +24,7 @@ fn the_shortcuts_never_unlock_what_the_seats_lock() {
         if let Some(h) = sc.get("holds") {
             law.holds = h.obj().iter().map(|(k, v)| (k.clone(), v.strs())).collect();
         }
-        let f = sc.get("facts");
-        let set = |k: &str| match f {
-            Some(f) if f.at("facts_stated").b() => Known::Is(f.at(k).str_set()),
-            Some(_) => Known::Unknown,
-            None => Known::Is(BTreeSet::new()),
-        };
-        let lapsed = f.map_or_else(BTreeSet::new, |f| {
-            f.at("lapsed").arr().iter().map(|t| (t.arr()[0].s().to_string(), t.arr()[1].s().to_string(), t.arr()[2].s().to_string())).collect()
-        });
-        let spec = FactsCut(HoldFacts { minor: set("minor"), no_root: set("no_root"), lapsed });
+        let spec = ElectCut;
         let refs = sc.at("refs").obj().iter().map(|(k, v)| (k.clone(), v.s().to_string())).collect();
         let rows = rows_with_refs(sc.at("rows").arr(), &refs);
         let c = conclude(kept(&rows, |_| true), |p: &Past<'_, '_, TRow>| seat_rule(p, &law, &spec, &|_| true), None);

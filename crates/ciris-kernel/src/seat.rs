@@ -158,17 +158,6 @@ pub enum Fact<T> {
     Stated(T),
 }
 
-/// A fact a host gives about keys or persons (who may hold the duty): a value, or not given. A fact not given is never read as a
-/// permissive one: nothing unstated may seat anybody ([`HoldFacts::may_hold`]) or unlock a room.
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
-pub enum Known<T> {
-    /// The host has not stated it.
-    #[default]
-    Unknown,
-    /// The host states it.
-    Is(T),
-}
-
 /// What `law.lock` reads (CC 4.5.13: a community with no duty holder is locked, from its founding where the founding seats nobody).
 /// The default, and any setting a caller forgets, is [`LockLaw::AsText`]: it locks. Only a check about counting votes on a roster
 /// states [`LockLaw::NotRead`].
@@ -200,28 +189,6 @@ pub struct ElectionId<I, K> {
     pub room: Obj<I, K>,
     /// The latest seating rows that count, in order of id; none for the genesis of the roster.
     pub tips: Vec<I>,
-}
-
-/// The facts a host gives of who may hold the duty (CC 4.5.4: no `minor` band, `accountable_root`), and of the seats whose own stated
-/// end has passed (the kernel reads no instant). A person for whom a fact is not stated may not hold the duty.
-#[derive(Clone, Debug, Default)]
-pub struct HoldFacts<I, K> {
-    /// The keys whose person has the `minor` band.
-    pub minor: Known<BTreeSet<K>>,
-    /// The keys with no `accountable_root`.
-    pub no_root: Known<BTreeSet<K>>,
-    /// The duty seats (offer, key, scope) whose own stated end has passed.
-    pub lapsed: BTreeSet<(I, K, String)>,
-}
-
-impl<I: Ord, K: Ord> HoldFacts<I, K> {
-    /// Whether key `k` may hold the duty: only where both facts are stated and name it in neither (unstated seats nobody).
-    pub fn may_hold(&self, k: &K) -> bool {
-        match (&self.minor, &self.no_root) {
-            (Known::Is(m), Known::Is(n)) => !m.contains(k) && !n.contains(k),
-            _ => false,
-        }
-    }
 }
 
 /// How the regime of a tip holds one member: absent, a value, or unread by the version `I` (equal to nothing but itself).
@@ -5602,8 +5569,6 @@ impl<'c, 'a, R: SeatRow, S: CutSpec<R>> Seats<'c, 'a, R, S> {
                         && !unseated(oi, k, sc)
                         && !resigned(oi, k, sc)
                         && !merged_out(oi, k, sc)
-                        // a duty seat whose own stated end has passed (a host's fact, `HoldFacts::lapsed`; CC 4.5.4 rule 2)
-                        && !spec.hold_facts().is_some_and(|f| f.lapsed.contains(&(o.id().clone(), k.clone(), String::from(sc.s()))))
                         && !o.obj().is_some_and(|ob| first_back(oi, &ob, k))
                         && !node_barred(o, k, sc)
                     {

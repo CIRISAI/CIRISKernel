@@ -5,9 +5,9 @@
 
 mod common;
 use ciris_kernel::layers::{conclude, kept, Past};
-use ciris_kernel::seat::{room_answer, seat_rule, HoldFacts, Known, LockLaw, LockSince, Obj};
+use ciris_kernel::seat::{room_answer, seat_rule, LockLaw, LockSince, Obj};
 use common::*;
-use std::collections::{BTreeMap, BTreeSet};
+
 
 fn load() -> J {
     match std::env::var("SEAT_FIXTURE") {
@@ -26,25 +26,7 @@ fn room_answers() {
         let mut law = base.clone();
         law.lock = if sc.at("law").at("lock").s() == "not_read" { LockLaw::NotRead } else { LockLaw::AsText };
         law.early_close = if sc.at("law").at("early_close").s() == "off" { ciris_kernel::seat::EarlyClose::Off } else { ciris_kernel::seat::EarlyClose::On };
-        let f = sc.at("facts");
-        let set = |k: &str| -> Known<BTreeSet<String>> {
-            if f.at("facts_stated").b() {
-                Known::Is(f.at(k).str_set())
-            } else {
-                Known::Unknown
-            }
-        };
-        let facts: HoldFacts<String, String> = HoldFacts {
-            minor: set("minor"),
-            no_root: set("no_root"),
-            lapsed: f.at("lapsed").arr().iter().map(|t| (t.arr()[0].s().to_string(), t.arr()[1].s().to_string(), t.arr()[2].s().to_string())).collect(),
-        };
-        scenarios += 1;
-        let spec = FactsCut(facts);
-        let want_c: BTreeMap<String, bool> = {
-            let ids = sc.at("a").at("kept").strs();
-            ids.into_iter().zip(sc.at("a").at("c").arr().iter().map(|x| x.b())).collect()
-        };
+        let spec = ElectCut;
         let refs = sc.at("refs").obj().iter().map(|(k, v)| (k.clone(), v.s().to_string())).collect();
         let rows = rows_with_refs(sc.at("rows").arr(), &refs);
         for order in orders(&rows) {
@@ -86,7 +68,7 @@ fn room_answer_waits_for_its_heads() {
     let fx = load();
     let sc = fx.at("scenarios").arr().iter().find(|s| s.get("locked").is_some() && s.at("rule").s() == "seat" && s.at("a").at("c").arr().iter().any(|x| !x.b())).expect("a scenario with a row that concludes nothing");
     let law = law_of(fx.at("law"));
-    let spec = FactsCut(HoldFacts { minor: Known::Is(BTreeSet::new()), no_root: Known::Is(BTreeSet::new()), lapsed: BTreeSet::new() });
+    let spec = ElectCut;
     let refs = sc.at("refs").obj().iter().map(|(k, v)| (k.clone(), v.s().to_string())).collect();
     let rows = rows_with_refs(sc.at("rows").arr(), &refs);
     let c = conclude(kept(&rows, |_| true), |p: &Past<'_, '_, TRow>| seat_rule(p, &law, &spec, &|_| true), None);

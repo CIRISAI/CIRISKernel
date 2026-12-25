@@ -1337,10 +1337,10 @@ impl CutSpec<TRow> for CellCut {
     }
 }
 
-/// [`DictCut`] with the host's facts of who may hold a duty stated ([`CutSpec::hold_facts`]).
-pub struct FactsCut(pub ciris_kernel::seat::HoldFacts<String, String>);
+/// [`DictCut`] answering the election and the lock through the kernel, as an adopter does (ADOPTING).
+pub struct ElectCut;
 
-impl CutSpec<TRow> for FactsCut {
+impl CutSpec<TRow> for ElectCut {
     type Slot = J;
     type Say = J;
     fn landing_stands(
@@ -1361,9 +1361,6 @@ impl CutSpec<TRow> for FactsCut {
         cut_counts: &dyn Fn(usize) -> bool,
     ) -> bool {
         ciris_kernel::window::family_lone_stands(c, law, self, l, memo, cut_counts)
-    }
-    fn hold_facts(&self) -> Option<&ciris_kernel::seat::HoldFacts<String, String>> {
-        Some(&self.0)
     }
     fn target_assents(&self, policy: &str) -> bool {
         DictCut.target_assents(policy)

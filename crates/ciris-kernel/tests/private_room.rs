@@ -309,7 +309,7 @@ fn row(j: &J, room: &Obj<String, String>) -> FRow {
 }
 
 /// [`SeatCut`] with a key view.
-struct Keyed<'k>(Option<&'k dyn KeyView<String, String>>, seat::HoldFacts<String, String>);
+struct Keyed<'k>(Option<&'k dyn KeyView<String, String>>);
 
 impl CutSpec<FRow> for Keyed<'_> {
     type Slot = SeatSlot<String, String>;
@@ -339,9 +339,6 @@ impl CutSpec<FRow> for Keyed<'_> {
         self.0
     }
     // the election and the lock, answered through the kernel as an adopter does (ADOPTING)
-    fn hold_facts(&self) -> Option<&seat::HoldFacts<String, String>> {
-        Some(&self.1)
-    }
     fn election_counts(&self, c: &Concluded<'_, FRow>, law: &SeatLaw, ai: usize, p: &[usize], untaken: &BTreeSet<String>) -> bool {
         seat::election_counts(c, law, self, ai, p, untaken)
     }
@@ -351,10 +348,6 @@ impl CutSpec<FRow> for Keyed<'_> {
     fn room_locked(&self, c: &Concluded<'_, FRow>, law: &SeatLaw, obj: &Obj<String, String>, untaken: &BTreeSet<String>) -> bool {
         seat::room_locked_in(c, law, self, obj, untaken)
     }
-}
-
-fn facts() -> seat::HoldFacts<String, String> {
-    seat::HoldFacts { minor: seat::Known::Is(BTreeSet::new()), no_root: seat::Known::Is(BTreeSet::new()), lapsed: BTreeSet::new() }
 }
 
 /// The law the rooms are read under: the lock READ as the text has it (a room with no duty holder is locked), the way a store reads it.
@@ -367,11 +360,11 @@ fn law() -> SeatLaw {
 
 /// The two conclusions a store makes of a set (without the key view, then with it), and `ask` over the second.
 fn over<T>(rows: &[&FRow], law: &SeatLaw, ask: impl FnOnce(&Concluded<'_, FRow>, &Keyed<'_>) -> T) -> T {
-    let first = seat::conclude(rows.iter().copied(), law, &Keyed(None, facts()), &|_| true, None);
-    let roster = seat::self_roster_ends(&first, law, &Keyed(None, facts()));
+    let first = seat::conclude(rows.iter().copied(), law, &Keyed(None), &|_| true, None);
+    let roster = seat::self_roster_ends(&first, law, &Keyed(None));
     let lane = conclude_layers(rows.iter().copied(), |p| conclude_rule_with_seat(p), None);
     let view = KeyReading { c: &lane, reader: None, final_: BTreeSet::new(), roster };
-    let spec = Keyed(Some(&view), facts());
+    let spec = Keyed(Some(&view));
     let c = seat::conclude(rows.iter().copied(), law, &spec, &|_| true, None);
     ask(&c, &spec)
 }

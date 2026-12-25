@@ -5,9 +5,8 @@
 
 mod common;
 use ciris_kernel::layers::{kept, Past};
-use ciris_kernel::seat::{conclude, EarlyClose, HoldFacts, Known, LockLaw};
+use ciris_kernel::seat::{conclude, EarlyClose, LockLaw};
 use common::*;
-use std::collections::BTreeSet;
 
 #[test]
 fn the_passes_memo_changes_no_answer() {
@@ -25,16 +24,7 @@ fn the_passes_memo_changes_no_answer() {
         if let Some(h) = sc.get("holds") {
             law.holds = h.obj().iter().map(|(k, v)| (k.clone(), v.strs())).collect();
         }
-        let f = sc.get("facts");
-        let set = |k: &str| match f {
-            Some(f) if f.at("facts_stated").b() => Known::Is(f.at(k).str_set()),
-            Some(_) => Known::Unknown,
-            None => Known::Is(BTreeSet::new()),
-        };
-        let lapsed = f.map_or_else(BTreeSet::new, |f| {
-            f.at("lapsed").arr().iter().map(|t| (t.arr()[0].s().to_string(), t.arr()[1].s().to_string(), t.arr()[2].s().to_string())).collect()
-        });
-        let spec = FactsCut(HoldFacts { minor: set("minor"), no_root: set("no_root"), lapsed });
+        let spec = ElectCut;
         let refs = sc.at("refs").obj().iter().map(|(k, v)| (k.clone(), v.s().to_string())).collect();
         let rows = rows_with_refs(sc.at("rows").arr(), &refs);
         let want_ids = sc.at("a").at("kept").strs();

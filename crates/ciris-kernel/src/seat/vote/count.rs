@@ -48,8 +48,6 @@ pub(in crate::seat) struct AcceptView<I, K> {
     pub roster: BTreeSet<K>,
     /// The roster less those whose resignation is in the set, and those with no key that stands.
     pub electorate: BTreeSet<K>,
-    /// The electorate less who may not hold the duty (a minor, no accountable root, a fact not stated).
-    pub cands: BTreeSet<K>,
     /// One ballot a person: (person, ranking).
     pub folded: Vec<(K, Vec<K>)>,
     /// The persons whose decline is in the set.
@@ -361,10 +359,8 @@ impl<'c, 'a, R: SeatRow + KeyEndRow, S: CutSpec<R>> Ctx<'c, 'a, R, S> {
         if electorate.is_empty() || folded.len() < floor.max(1) {
             return Err(ViewStop::Floor);
         }
-        // who may not hold the duty (a minor, no accountable root, or a fact not stated) is no candidate: struck from every ranking
-        // before the count, their own ballot counts, no decline owed (CC 4.5.4)
-        let cands: BTreeSet<R::Key> = electorate.iter().filter(|k| self.may_hold(k)).cloned().collect();
-        Ok(AcceptView { election: e, roster, electorate, cands, folded, declined, floor })
+        // the count reads no age row and no binding (CC 4.5.13, ruled at pin rc24 5c34e9c1): every person of the electorate may be named
+        Ok(AcceptView { election: e, roster, electorate, folded, declined, floor })
     }
 
     /// [`Ctx::acceptance_view_why`], `None` where it concludes nothing.
@@ -392,7 +388,7 @@ impl<'c, 'a, R: SeatRow + KeyEndRow, S: CutSpec<R>> Ctx<'c, 'a, R, S> {
             return false;
         }
         let me = &r.to()[0];
-        let options: Vec<R::Key> = v.cands.difference(&v.declined).cloned().collect();
+        let options: Vec<R::Key> = v.electorate.difference(&v.declined).cloned().collect();
         let order = runoff(&v.folded, &options, 1, false);
         order.contains(me) && r.signer() == me
     }
@@ -479,7 +475,7 @@ impl<'c, 'a, R: SeatRow + KeyEndRow, S: CutSpec<R>> Ctx<'c, 'a, R, S> {
             return false; // R20: it counts for nothing
         }
         let struck: BTreeSet<R::Key> = v.declined.union(&gone).cloned().collect();
-        let options: Vec<R::Key> = v.cands.difference(&struck).cloned().collect();
+        let options: Vec<R::Key> = v.electorate.difference(&struck).cloned().collect();
         let won = crate::ranked::ranked(&v.folded, &options, 1, false).0;
         if won.as_ref() != Some(me) || struck.contains(me) {
             return false; // R11, R22

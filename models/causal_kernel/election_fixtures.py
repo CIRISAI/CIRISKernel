@@ -116,9 +116,9 @@ def planted(plant):
 
 @contextlib.contextmanager
 def flags(**kw):
-    """The facts the model has no row for (seat.SEAT_LAPSED, BAND_MINOR, NO_ACCOUNTABLE_ROOT), as the caller states them."""
-    names = {"lapsed": ST.SEAT_LAPSED, "minor": ST.BAND_MINOR, "no_root": ST.NO_ACCOUNTABLE_ROOT, "early": ST.LAW_EARLY, "facts": ST.FACTS_STATED}
-    for k, v in kw.items(): names[k].append(v if k in ("early", "facts") else frozenset(v))
+    """The law cells a case is read under (`early`: law.early_close), as the case states them."""
+    names = {"early": ST.LAW_EARLY}
+    for k, v in kw.items(): names[k].append(v)
     try:
         yield
     finally:

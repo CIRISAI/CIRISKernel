@@ -16,14 +16,12 @@ use std::collections::{BTreeMap, BTreeSet};
 struct World {
     law: SeatLaw,
     windows: BTreeMap<String, WindowSpec<i64>>,
-    /// The host's facts of who may hold a duty (a scenario that states them).
-    facts: seat::HoldFacts<String, String>,
 }
 
 impl World {
     fn rule(&self, name: &str, p: &Past<'_, '_, TRow>) -> bool {
         let r = p.row();
-        let spec = FactsCut(self.facts.clone());
+        let spec = ElectCut;
         match name {
             "window" => {
                 let why = window::rule_why(p, &|w| self.windows.get(w).cloned(), &self.law, &spec);
@@ -87,7 +85,7 @@ fn obj_named(rows: &[TRow], s: &str) -> Obj<String, String> {
 #[test]
 fn seat_scenarios() {
     let fx = fixture("seat.json");
-    let w = World { law: law_of(fx.at("law")), windows: windows_of(fx.at("windows")), facts: Default::default() };
+    let w = World { law: law_of(fx.at("law")), windows: windows_of(fx.at("windows")) };
     assert!(fx.at("problems").arr().is_empty());
     let (mut cases, mut bad) = (0, 0);
     let mut by_rule: BTreeMap<String, (usize, usize)> = BTreeMap::new();
@@ -97,30 +95,14 @@ fn seat_scenarios() {
             sc.at("refs").obj().iter().map(|(k, v)| (k.clone(), v.s().to_string())).collect();
         let rows = rows_with_refs(sc.at("rows").arr(), &refs);
         let a = sc.at("a");
-        // a scenario read under another law carries it: the table of what a seat holds (`holds`), the lock and the early close, and the
-        // facts the host states of who may hold a duty
-        // a scenario that states no facts is read as the model reads it: facts stated, nobody a minor, everybody with a root
-        let mut own = World {
-            law: w.law.clone(),
-            windows: w.windows.clone(),
-            facts: seat::HoldFacts { minor: seat::Known::Is(BTreeSet::new()), no_root: seat::Known::Is(BTreeSet::new()), lapsed: BTreeSet::new() },
-        };
+        // a scenario read under another law carries it: the table of what a seat holds (`holds`), the lock and the early close
+        let mut own = World { law: w.law.clone(), windows: w.windows.clone() };
         if let Some(h) = sc.get("holds") {
             own.law.holds = h.obj().iter().map(|(k, v)| (k.clone(), v.strs())).collect();
         }
         if let Some(l) = sc.get("law") {
             own.law.lock = if l.at("lock").s() == "not_read" { seat::LockLaw::NotRead } else { seat::LockLaw::AsText };
             own.law.early_close = if l.at("early_close").s() == "off" { seat::EarlyClose::Off } else { seat::EarlyClose::On };
-        }
-        if let Some(f) = sc.get("facts") {
-            let set = |k: &str| {
-                if f.at("facts_stated").b() { seat::Known::Is(f.at(k).str_set()) } else { seat::Known::Unknown }
-            };
-            own.facts = seat::HoldFacts {
-                minor: set("minor"),
-                no_root: set("no_root"),
-                lapsed: f.at("lapsed").arr().iter().map(|t| (t.arr()[0].s().to_string(), t.arr()[1].s().to_string(), t.arr()[2].s().to_string())).collect(),
-            };
         }
         let own_law = Some(own);
         let w = own_law.as_ref().unwrap_or(&w);
@@ -141,7 +123,7 @@ fn seat_scenarios() {
         for (i, w) in want_c.iter().enumerate() {
             cmp(c.concluded(i) == *w, format!("concluded {}", c.g.row(i).id));
         }
-        let spec = FactsCut(w.facts.clone());
+        let spec = ElectCut;
         let cut = Cut::new(&c, &spec);
         for (i, ws) in a.at("cut").arr().iter().enumerate() {
             cmp(status_word(cut.status(i)) == ws.s(), format!("cut status {}", c.g.row(i).id));
@@ -299,7 +281,7 @@ fn a_reference_is_typed_by_its_form() {
 #[test]
 fn a_chain_of_lone_removals_is_read_in_time() {
     let fx = fixture("seat.json");
-    let w = World { law: law_of(fx.at("law")), windows: windows_of(fx.at("windows")), facts: Default::default() };
+    let w = World { law: law_of(fx.at("law")), windows: windows_of(fx.at("windows")) };
     let ch = fx.at("chain");
     let refs: BTreeMap<String, String> =
         ch.at("refs").obj().iter().map(|(k, v)| (k.clone(), v.s().to_string())).collect();

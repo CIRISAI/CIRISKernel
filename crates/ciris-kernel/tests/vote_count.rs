@@ -5,7 +5,7 @@
 
 mod common;
 use ciris_kernel::layers::{conclude, kept, Past};
-use ciris_kernel::seat::{seat_rule, HoldFacts, Known, LockLaw, EarlyClose};
+use ciris_kernel::seat::{seat_rule, LockLaw, EarlyClose};
 use common::*;
 use std::collections::BTreeSet;
 
@@ -22,22 +22,14 @@ fn election_counts_by_model() {
     let base = law_of(fx.at("law"));
     let (mut scen, mut rows_n, mut bad, mut standing_scen, mut alike, mut alike_bad) = (0, 0, 0, 0, 0, 0);
     for (si, sc) in fx.at("scenarios").arr().iter().enumerate() {
-        let (Some(f), Some(stand)) = (sc.get("facts"), sc.get("standing")) else { continue };
+        let Some(stand) = sc.get("standing") else { continue };
         if sc.at("rule").s() != "seat" {
             continue;
         }
         let mut law = base.clone();
         law.lock = if sc.at("law").at("lock").s() == "not_read" { LockLaw::NotRead } else { LockLaw::AsText };
         law.early_close = if sc.at("law").at("early_close").s() == "off" { EarlyClose::Off } else { EarlyClose::On };
-        let set = |k: &str| -> Known<BTreeSet<String>> {
-            if f.at("facts_stated").b() { Known::Is(f.at(k).str_set()) } else { Known::Unknown }
-        };
-        let facts: HoldFacts<String, String> = HoldFacts {
-            minor: set("minor"),
-            no_root: set("no_root"),
-            lapsed: f.at("lapsed").arr().iter().map(|t| (t.arr()[0].s().to_string(), t.arr()[1].s().to_string(), t.arr()[2].s().to_string())).collect(),
-        };
-        let spec = FactsCut(facts);
+        let spec = ElectCut;
         let refs = sc.at("refs").obj().iter().map(|(k, v)| (k.clone(), v.s().to_string())).collect();
         let rows = rows_with_refs(sc.at("rows").arr(), &refs);
         let want_ids = sc.at("a").at("kept").strs();

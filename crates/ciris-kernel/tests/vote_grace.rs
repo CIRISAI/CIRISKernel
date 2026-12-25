@@ -5,9 +5,9 @@
 
 mod common;
 use ciris_kernel::layers::{conclude, kept, Past};
-use ciris_kernel::seat::{seat_rule, EarlyClose, HoldFacts, Known, LockLaw, Obj, Seats};
+use ciris_kernel::seat::{seat_rule, EarlyClose, LockLaw, Obj, Seats};
 use common::*;
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeMap;
 
 fn world(grace: Option<i64>) -> Vec<TRow> {
     let hex = format!("{:064x}", 9);
@@ -35,7 +35,7 @@ fn seated(grace: Option<i64>) -> bool {
     law.lock = LockLaw::AsText;
     law.early_close = EarlyClose::Off;
     law.ticks_per_second = 1000;
-    let spec = FactsCut(HoldFacts { minor: Known::Is(BTreeSet::new()), no_root: Known::Is(BTreeSet::new()), lapsed: BTreeSet::new() });
+    let spec = ElectCut;
     let rows = world(grace);
     let c = conclude(kept(&rows, |_| true), |p: &Past<'_, '_, TRow>| seat_rule(p, &law, &spec, &|_| true), None);
     Seats::new(&c, &law, &spec, None).holders("duty", &Obj::Row("g".to_string()), None).contains("m1")

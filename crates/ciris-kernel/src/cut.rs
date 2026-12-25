@@ -54,12 +54,6 @@ pub trait CutSpec<R: Row> {
     fn key_view(&self) -> Option<&dyn crate::key_end::KeyView<R::Id, R::Key>> {
         None
     }
-    /// The host's facts of who may hold a duty (CC 4.5.4: no `minor` band, an `accountable_root`) and of the seats whose own stated end
-    /// has passed, read by the moderator election and the lock. `None` (the default): nothing is stated, so nobody may hold the duty
-    /// and no election seats anybody: a fact not stated is never a permissive one.
-    fn hold_facts(&self) -> Option<&crate::seat::HoldFacts<R::Id, R::Key>> {
-        None
-    }
     /// The device links the reader holds, for a conclusion rule to read beside a row's own past ([`crate::seat::Links`], which
     /// says how the rows are concluded twice). `None`, the default: a link counts only in a row's own past, as before.
     fn links(&self) -> Option<&crate::seat::Links<'_, R>> {
@@ -398,9 +392,6 @@ impl<R: Row, S: CutSpec<R>> CutSpec<R> for WithOrder<'_, S, R::Id> {
     fn key_view(&self) -> Option<&dyn crate::key_end::KeyView<R::Id, R::Key>> {
         self.inner.key_view()
     }
-    fn hold_facts(&self) -> Option<&crate::seat::HoldFacts<R::Id, R::Key>> {
-        self.inner.hold_facts()
-    }
     fn links(&self) -> Option<&crate::seat::Links<'_, R>> {
         self.inner.links()
     }
@@ -519,9 +510,6 @@ impl<R: Row, Slot: Ord + Clone, Say: Ord + Clone> CutSpec<R> for WithRosters<'_,
     }
     fn key_view(&self) -> Option<&dyn crate::key_end::KeyView<R::Id, R::Key>> {
         self.inner.key_view()
-    }
-    fn hold_facts(&self) -> Option<&crate::seat::HoldFacts<R::Id, R::Key>> {
-        self.inner.hold_facts()
     }
     fn links(&self) -> Option<&crate::seat::Links<'_, R>> {
         self.inner.links()

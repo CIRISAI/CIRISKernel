@@ -304,9 +304,9 @@ endcase("H02", "the members recall A", _rc, "R26", head=("rc",))
 endcase("H03", "A resigns", _rs, "R26", ends_set=("rs",), plain=FOUR)
 endcase("H04", "A leaves (its own withdrawal of its member seat)", _lv, "R26", ends_set=("lv",), plain=FOUR)
 endcase("H05", "A is removed from the roster by a count", _xa, "R26", head=("xa",), plain=FOUR, wsigner="B")
-case("H06", "the end A's seat's own row states has passed (the caller says so)",
-     [G5] + [wb(b["id"], b["signer"], b["ranking"], names=("g",)) for b in NH5] +
-     [acc("ec", "C", NIDS5, names=("g",))] + WIN, MOD("C"), "R26", lapsed={("g", "A", "moderate")})
+case("H06", "a seat whose own row states an end that has long passed still stands for every row (no node's clock is read, and a stated end does nothing until a landing closes it)",
+     [dict(G5, expires_at=1, asserted_at=2_000_000)] + [wb(b["id"], b["signer"], b["ranking"], names=("g",)) for b in NH5] +
+     [acc("ec", "C", NIDS5, names=("g",))] + WIN, NOMOD("C"), "R26")
 case("H06x", "and with no end passed A still holds: not locked",
      [G5] + [wb(b["id"], b["signer"], b["ranking"], names=("g",)) for b in NH5] + [acc("ec", "C", NIDS5, names=("g",))] + WIN,
      NOMOD("C"), "R26")
@@ -353,14 +353,6 @@ case("I14", "the answer under the lock stays without effect after a moderator is
      _el + [_ANS("a2", ("pp", "ec", "wl"))], [("a1", "concludes", F), ("a2", "concludes", T), ("C", "moderate", T)], "R27")
 
 # K. the seat
-case("K01", "a minor is no candidate: struck from every ranking before the count (no decline owed), their own ballot counts; B has 2 of 2",
-     [G5, LM] + NH5 + [acc("ec", "C", NIDS5), acc("eb", "B", NIDS5)] + WIN, NOMOD("C") + MOD("B"), "R25", minor={"C"})
-case("K02", "a candidate with no accountable root is struck the same way",
-     [G5, LM] + NH5 + [acc("ec", "C", NIDS5), acc("eb", "B", NIDS5)] + WIN, NOMOD("C") + MOD("B"), "R25", no_root={"C"})
-case("K02b", "a fact not stated seats nobody: no person may hold the duty",
-     [G5, LM] + NH5 + [acc("ec", "C", NIDS5), acc("eb", "B", NIDS5)] + WIN, NOMOD("C", "B"), "R25", facts=False)
-case("K03", "a minor who is not the winner changes nothing", [G5, LM] + NH5 + [acc("ec", "C", NIDS5)] + WIN, MOD("C"), "R25",
-     minor={"E"})
 _ag = ST.offer("aag", "A", "AG", "agent", OBJ, "group", ("g",), head=("g",), policy="community_invite", cosigners=("B", "C", "AG"))
 LMAG = ST.withdraw("lm", "A", "g", ("aag",), scope="moderate")
 _hag = NH5 + [wb("bAG", "AG", "B")]
@@ -583,7 +575,6 @@ PLANTS = [
     ("withdrawal_revives", "withdrawal_revives", "R9 a withdrawal of a withdrawal revives the ballot"),
     ("decline_order", "decline_order", "R22 the first in runoff order not struck, no recount"),
     ("agent_in_roster", "agent_in_roster", "R13 an agent a voice and a candidate"),
-    ("lapse_unread", "lapse_unread", "R26 a seat's stated end not read"),
     ("lock_unread", "lock_unread", "R27 the lock stops nothing"),
     ("lock_admit_exempt", "lock_admit_exempt", "R27 a locked room admits"),
     ("lock_resign_blocked", "lock_resign_blocked", "R27 a lock traps a leaver"),
@@ -596,7 +587,6 @@ PLANTS = [
     ("device_two_persons", "device_two_persons", "R26 a key seated in two persons' rosters speaks for the first"),
     ("device_holder_unread", "device_holder_unread", "R26 a revoked device key holds nothing, whatever its person has"),
     ("holder_keys_unread", "holder_keys_unread", "R26 a holder with no key that stands still holds"),
-    ("ineligible_unread", "ineligible_unread", "R25 a minor or a person with no root is a candidate"),
     ("early_past_unread", "early_past_unread", "R19 the early close not read in a later row's past"),
     ("lock_any_kind", "lock_any_kind", "R28 every kind of room locked"),
     ("agent_holder_counted", "agent_holder_counted", "R26 a registered agent's duty seat holds the duty"),

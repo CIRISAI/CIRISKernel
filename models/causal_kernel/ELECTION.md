@@ -127,11 +127,11 @@ R24. **Nothing is unseated by arrival.** "The seat is a function of the rows hel
 unseats on arrival order alone, and every node holding the same rows seats the same moderator." "A node stores every ballot
 and acceptance it receives rather than refusing a late one."
 
-R25. **The seat.** The winner is a member (it is on the roster at the head). CC 4.5.4: "No `K` is a user with the `minor`
-band: a minor is never a named moderator." and "`accountable_root(K)` holds"; rule 3: "If no eligible member can be named
-(none consenting, none whose appointment roots in an accountable root ...) the community fails-secure". The model has no
-`minor` band and no `accountable_root` fact; they are inputs the caller states (`BAND_MINOR`, `NO_ACCOUNTABLE_ROOT`), and an
-acceptance of a winner with either is no seat (a question for CC, below, on whether the count then passes on).
+R25. **The seat.** The winner is a member (it is on the roster at the head). The count reads no age row and no guardian's binding, and
+the lock neither (CC 4.5.13, ruled at pin rc24 5c34e9c1): a member in a minor band is barred at their own node, which signs no
+acceptance for them; they may decline; the members may recall. So `cands` is the electorate. The host's client offers no acceptance to a
+person whose own band is minor (ADOPTING). (An earlier reading, that a minor or a person with no accountable root is struck as a
+candidate from facts the caller states, is withdrawn.)
 
 R26. **The lock.** "A community with no duty holder left **locks**: read-only to everyone, since nobody can moderate." CC
 4.5.4: "When a community has no duty holder left, because the last holder's seat ends (`withdraws` ..., the members' recall, or
@@ -167,9 +167,7 @@ once it has had a duty holder and has none. The election cases read True.
 
 ## What the model does not have a fact for
 
-* The `minor` band and `accountable_root` (R25): inputs.
-* The end a seat's own row states (R26): the kernel reads no instant, so the caller says which seats' stated end has passed
-  (`SEAT_LAPSED`, per (offer, key, scope)).
+* None: the count reads no age row, no binding and no instant. A seat whose row states an end that has passed stays until a landing closes it, which is no part of this release (case H06).
 * The `election_grace_secs` policy member is read from the room's founding row where it is stated (R21).
 * `duty_seat:end` (the row of CC 4.5.13 that ends one duty seat by a count) is in the release after this one; the recall and
   the holder's own withdrawal are the ends the model has.
@@ -184,8 +182,6 @@ once it has had a duty holder and has none. The election cases read True.
 * **Q4 (R22).** A decline by a candidate who was not the count's winner: does the count run again with the name struck (the
   model), or is the winner still the first in runoff order who has not declined? The two differ when striking a name moves
   ballots that were not decisive.
-* **Q5 (R25).** When the count's winner is a minor or has no accountable root, is the winner still the winner (the model: that
-  acceptance seats nobody and the count does not pass on until a decline or a grace landing), or is that candidate struck?
 * **Q6 (R26).** "Read by causal past, at the head a row stands on": the model reads the lock over the whole causal past of the
   row. A lay-down is not a counted change, so a row that names an older head would not see it if the lock were read at that
   head alone.
@@ -356,7 +352,7 @@ end concurrent with the acceptance (not named), so the room is not locked in its
 | H03 | A resigns (its stay ends) | C seated | C not | R26: "or because its last holder left" |
 | H04 | A leaves (its own withdrawal of its member seat) | C seated | C not | R26 |
 | H05 | A is removed from the roster by a count (the window is B's: A is no member at the head) | C seated | C not | R26 and "a non-member holds no duty" |
-| H06 | the end the seat's own row states has passed (the caller says so) | C seated | C not | R26: "the end the seat's own row states" |
+| H06 | the end the seat's own row states has long passed | C not seated | C not | R26: a stated end does nothing until a landing closes it (not in this release); no clock is read |
 | H07 | A's key is revoked | C not seated (as shipped: a revoked key's seat is no row's end) | C not | R26: the text names no such end; open |
 
 ### I. The lock (R26, R27, R28)
@@ -383,9 +379,6 @@ no duty holder are never locked (R28).
 
 | id | world | answer | sentence |
 |---|---|---|---|
-| K01 | A09, C is a minor | C, B not seated | R25: "a minor is never a named moderator" |
-| K02 | A09, C has no accountable root | C, B not seated | R25, rule 3 |
-| K03 | A09, a minor who is not the winner | C seated | R25 |
 | K04 | A09 with an agent AG on the roster whose ballot `AG>B` is in the set (counted, B would have 3 and C 3: a tie) | C seated | R13: an agent has no vote and is no candidate |
 
 ### L. A private room (voices)
@@ -427,9 +420,7 @@ each plant, the case that catches it. The plants are listed at the head of `chec
 ## The nine points and the keyless person, as ruled and built (2026-12-25)
 
 * **E1 stays** (options no counting ballot places first go out together), also in `poll_count.py`. **Struck and recounted** stays.
-* **Who may not hold the duty** (a minor, no accountable root, or a fact the caller has not stated) is no candidate: struck from
-  every ranking before the count, their own ballot counts, no decline owed (`cands` in `acceptance_view`; K01, K02, K02b with
-  `FACTS_STATED` False seating nobody). No switch.
+* **Who may not hold the duty** is no part of the count: it reads no age row and no binding (R25); `cands` is the electorate. No switch.
 * **A ballot ranking more than three** is malformed at the door; if it reaches the count it is void. **A rank outside the
   electorate** is struck and the ballot kept; **an unknown election id**: kept, not counted.
 * **A conferral's seating row** is the conferral's own row, and one only where its acceptance is held.

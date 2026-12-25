@@ -2645,10 +2645,9 @@ LAW_LOCK = ["text"]
 # electorate, one ballot that counts, the acceptance needs no landing of the ballot window.
 LAW_EARLY = ["on"]
 
-# What the model has no fact for: the caller says (the kernel reads no instant, no band, no root).
-SEAT_LAPSED = [frozenset()]          # duty seats (offer id, key, scope) whose own stated end has passed (CC 4.5.4 rule 2: "the end the seat's own row states")
-BAND_MINOR = [frozenset()]           # keys whose person has the `minor` band (CC 4.5.4: "a minor is never a named moderator")
-NO_ACCOUNTABLE_ROOT = [frozenset()]  # keys with no `accountable_root` (CC 4.5.4 rule 3, fail-secure)
+# The count reads no age row and no guardian's binding, and the lock neither; a duty seat's stated end does nothing until a landing closes
+# it, which is no part of this release (CC 4.5.13, ruled at pin rc24 5c34e9c1): a member in a minor band is barred at their own node, which
+# signs no acceptance for them; they may decline; the members may recall. Nothing of it is read here.
 
 # THE ONE TABLE of what a locked room's rows may still do (CC 4.5.13: "nobody may post, admit or act until a moderator
 # is seated"). AWAITING CC, 2026-12-25: the exact list. Row class -> (may it conclude while locked, the class in words).
@@ -2696,8 +2695,8 @@ def lock_class(r, by=None):
 
 def _pm(tag, P, f, extra=()):
     """One memo for the readings over a set of rows (by the identity of the row objects, held in the value)."""
-    key = (tag, frozenset(id(q) for q in P), frozenset(MUT), id(KEY_VIEW[-1]), id(HELD_RECORDS[-1]), id(SEAT_LAPSED[-1]),
-           id(BAND_MINOR[-1]), id(NO_ACCOUNTABLE_ROOT[-1]), LAW_EARLY[-1], LAW_LOCK[-1], _RENDS[-1], _RVOID[-1], _UNTAKEN[-1], extra)
+    key = (tag, frozenset(id(q) for q in P), frozenset(MUT), id(KEY_VIEW[-1]), id(HELD_RECORDS[-1]),
+           LAW_EARLY[-1], LAW_LOCK[-1], _RENDS[-1], _RVOID[-1], _UNTAKEN[-1], extra)
     got = _EMEMO.get(key)
     if got is None:
         got = _EMEMO[key] = (tuple(P), f())
@@ -2799,7 +2798,7 @@ def _holder_untouched(P, g, ag):
     withdrawal signed by k or by a key of k's person, or aimed at a row that seats k; no unseat naming a key of k's person; no revocation or
     rotation of one; no merge, landing or dissolution; no stated end. In doubt it says no, and the full reading decides (MUTATION
     touched_unread: the rows that can end a seat are not looked at; conferral_unread: only the founding's holders are candidates)."""
-    if SEAT_LAPSED[-1] or any(is_dissolve(q) and q.get("obj") == g["id"] for q in P): return False
+    if any(is_dissolve(q) and q.get("obj") == g["id"] for q in P): return False
     by = {q["id"]: q for q in P}
     room, decl = g["id"], declared(by, g["id"])
     cands = {}                                   # holder key -> the rows that seat it
@@ -2851,7 +2850,7 @@ def no_duty_holder(P, obj, by=None):
         ag = registered_agents(P)
         seats_nonagent = any(k not in ag for _, k, _ in id_seats(g))
         if "shortcut_agent_unread" in MUT: seats_nonagent = bool(id_seats(g))        # MUTATION: an agent-only founding takes the shortcut
-        if seats_nonagent and not SEAT_LAPSED[-1] and not any(
+        if seats_nonagent and not any(
                 q["kind"] in ("withdraw", "unseat", "revoke") or (q["kind"] == "rec" and q.get("succ_of")) for q in P):
             return False
         # a sharper sufficient condition, with no seats built: a duty holder of the founding, no agent, whose seat no row of the past can have
@@ -2946,7 +2945,6 @@ def grace_secs(by, obj):
 
 
 # ---- the count over an acceptance's set -------------------------------------------------------------------------
-FACTS_STATED = [True]     # False: the caller has stated no fact of who may hold the duty: nobody may (a fact not stated seats nobody)
 
 
 def keys_named_for(P, p):
@@ -3106,11 +3104,7 @@ def acceptance_view(a, P, past):
         n = len(roster) if "floor_named" in MUT else len(electorate)
         floor = ELECTION_FLOOR if "floor_two" in MUT else min(ELECTION_FLOOR, n)
         if len(electorate) == 0 or len(folded) < max(floor, 1): return None                        # R12
-        # who may not hold the duty (a minor, no accountable root, or a fact not stated) is no candidate: struck from every ranking
-        # before the count, their own ballot counts, no decline owed (CC 4.5.4)
-        inel = frozenset() if "ineligible_unread" in MUT else (electorate if not FACTS_STATED[-1] else
-                                                               frozenset(p for p in electorate if p in BAND_MINOR[-1] or p in NO_ACCOUNTABLE_ROOT[-1]))
-        return {"E": E, "roster": roster, "electorate": electorate, "cands": electorate - inel, "folded": folded,
+        return {"E": E, "roster": roster, "electorate": electorate, "cands": electorate, "folded": folded,
                 "declined": frozenset() if "decline_unread" in MUT else frozenset(declined), "floor": floor}
     return _pm("aview", P, f, (a["id"],))
 
@@ -3633,7 +3627,6 @@ class Seats:
                                               or root_seat_rule(o, Cs, lambda i: S.anc[i]))
                 for k in o["to"] if (accepted(o, k) or founded_node(o, k)) for sc in scopes_of(o, k)
                 if not off_ended(o, k, sc) and not unseated(o, k, sc) and not resigned(o, k, sc) and not merged_out(o, k, sc)
-                and ((o["id"], k, sc) not in SEAT_LAPSED[-1] or "lapse_unread" in MUT)
                 and not first_back(o["id"], o["obj"], k) and not node_barred(o, k, sc)]
 
         def step(live):
@@ -7178,7 +7171,7 @@ def seats_of(rows):
     row that names it, and a chain of lone removals reads every earlier one's (the run is polynomial in the chain,
     not exponential). The key is the rows themselves (by identity, held in the value so none is reused), the planted
     breaks switched on, and the tables a check may change (what a seat holds, the policies, the enders)."""
-    key = (frozenset(id(q) for q in rows), bool(_LONE_BUSY), frozenset(MUT) | frozenset(CP.MUT), id(KEY_VIEW[-1]), id(HELD_RECORDS[-1]), id(SEAT_LAPSED[-1]), repr(sorted(HOLDS.items())), repr(sorted(POLICY.items())),
+    key = (frozenset(id(q) for q in rows), bool(_LONE_BUSY), frozenset(MUT) | frozenset(CP.MUT), id(KEY_VIEW[-1]), id(HELD_RECORDS[-1]), repr(sorted(HOLDS.items())), repr(sorted(POLICY.items())),
            repr(sorted(ENDS.items())))
     got = _SEATS_OF.get(key)
     if got is None:

@@ -10,9 +10,9 @@
 
 mod common;
 use ciris_kernel::layers::Past;
-use ciris_kernel::seat::{conclude, EarlyClose, HoldFacts, Known, LockLaw, Obj, Seats};
+use ciris_kernel::seat::{conclude, EarlyClose, LockLaw, Obj, Seats};
 use common::*;
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeMap;
 
 fn room(n: usize) -> Vec<TRow> {
     let hex = format!("{:064x}", 7);
@@ -65,7 +65,7 @@ fn run(n: usize, lock: LockLaw) -> (u64, bool, bool) {
     let mut law = law_of(fixture("seat.json").at("law"));
     law.lock = lock;
     law.early_close = EarlyClose::On;
-    let spec = FactsCut(HoldFacts { minor: Known::Is(BTreeSet::new()), no_root: Known::Is(BTreeSet::new()), lapsed: BTreeSet::new() });
+    let spec = ElectCut;
     let rows = room(n);
     reset_row_reads();
     let c = conclude(rows.iter(), &law, &spec, &|_: &Past<'_, '_, TRow>| true, None);

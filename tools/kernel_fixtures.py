@@ -568,8 +568,7 @@ def seat_cases():
         for cid, _name, rows, asks, _rule, fl in mod.CASES:
             if cid.startswith("L"): continue           # a private room's voices are keys that are also row ids: not a fixture shape
             lw = {"lock": "text", "early_close": fl.get("early", "off")}      # the cases read the lock as the text has it; text_lock: early off unless stated
-            fc = {"lapsed": sorted(map(list, fl.get("lapsed", ()))), "minor": sorted(fl.get("minor", ())),
-                  "no_root": sorted(fl.get("no_root", ())), "facts_stated": fl.get("facts", True)}
+            fc = {"election": True}      # the marker of an election or lock world: the scenario also dumps its standing and its rooms's locks
             record(FX.name_landings(rows), A.SEAT, [(k, sc, FX.OBJ) for k, sc, _ in asks if sc not in ("stands", "concludes")],
                    law=lw, facts=fc)
     for name, rows, asks in LKW.WORLDS:                                         # the same worlds with a moderator and with none
@@ -663,12 +662,8 @@ def seat_cases():
     problems, out = [], []
     for i, (name, rows, asks, tab, rdrs, closed, founders, in_force, members, lw, fc) in enumerate(scen):
         check_rows(rows, problems, "scenario %d" % i)
-        # the law the scenario is read under (`law.lock`, `law.early_close`) and the facts the caller states (seat.SEAT_LAPSED,
-        # BAND_MINOR, NO_ACCOUNTABLE_ROOT, FACTS_STATED); the crate replays each under the same law
+        # the law the scenario is read under (`law.lock`, `law.early_close`); the crate replays each under the same law
         ST.LAW_LOCK.append(lw["lock"]); ST.LAW_EARLY.append(lw["early_close"])
-        if fc:
-            ST.SEAT_LAPSED.append(frozenset(tuple(x) for x in fc["lapsed"])); ST.BAND_MINOR.append(frozenset(fc["minor"]))
-            ST.NO_ACCOUNTABLE_ROOT.append(frozenset(fc["no_root"])); ST.FACTS_STATED.append(fc["facts_stated"])
         with DS.table(tab):
             ST.forget_memos()
             S = CK.concluded(CK.kept(list(rows)), rulefn[name])
@@ -676,7 +671,6 @@ def seat_cases():
             e = {"rule": name, "rows": with_refs(rows, refs), "refs": refs, "law": dict(lw),
                  "a": enc(seat_answers(S, ST, WN, CUT, CP, rdrs))}
             if fc:
-                e["facts"] = fc
                 e["standing"] = sorted(ST.election_standing(S.Cs, lambda a, b: a in S.anc[b]))
                 e["locked"] = {o: ST.room_locked(list(S.Cs), o) for o in sorted({r["obj"] for r in S.Cs if isinstance(r.get("obj"), str)})}
                 # the host's answer per room (crate `room_answer`): where the lock comes from, and the id its election has here
@@ -702,8 +696,6 @@ def seat_cases():
                     assert got == list(want), ("members at", heads, sc, got, want)
                     e["members"].append([CH.ASKER, o, list(heads), sc, got])
         ST.LAW_LOCK.pop(); ST.LAW_EARLY.pop()
-        if fc:
-            ST.SEAT_LAPSED.pop(); ST.BAND_MINOR.pop(); ST.NO_ACCOUNTABLE_ROOT.pop(); ST.FACTS_STATED.pop()
         out.append(e)
     law = {"duties": list(ST.DUTIES), "holds": enc(ST.HOLDS), "confers": enc(ST.CONFERS), "ends": enc(ST.ENDS),
            "lock": ST.LAW_LOCK[-1], "early_close": ST.LAW_EARLY[-1], "final": list(ST.FINAL), "roster_seats": list(ST.ROSTER_SEATS), "depth": ST.DEPTH, "removal_floor": ST.REMOVAL_FLOOR,

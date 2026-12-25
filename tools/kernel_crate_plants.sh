@@ -2905,7 +2905,6 @@ plant 'election R9: disagreeing ballots, the first counts (disagree_first)' src/
 plant 'election R22: a decline in the set is unread (election_decline_unread)' src/seat/vote/count.rs '                declined.insert(who);' '                let _ = who;'
 plant 'election R12: the floor is two whatever the electorate (floor_two)' src/seat/vote/count.rs 'let floor = electorate.len().min(2);' 'let floor = 2;'
 plant 'election R12: the floor is of the roster, not the electorate (floor_named)' src/seat/vote/count.rs 'let floor = electorate.len().min(2);' 'let floor = roster.len().min(2);'
-plant 'election R25: a minor or a person with no root is a candidate (ineligible_unread)' src/seat/vote/count.rs 'electorate.iter().filter(|k| self.may_hold(k)).cloned().collect();' 'electorate.clone();'
 plant 'election R19: the early close is unread (early_past_unread)' src/seat/vote/count.rs 'self.law.early_close == EarlyClose::On && v.folded.len() == v.electorate.len()' false
 plant 'election R19: the early close needs one ballot, not all (early_all_unread)' src/seat/vote/count.rs 'self.law.early_close == EarlyClose::On && v.folded.len() == v.electorate.len()' 'self.law.early_close == EarlyClose::On && !v.folded.is_empty()'
 plant 'election R19: an acceptance needs neither the landing nor the early close (close_unread)' src/seat/vote/count.rs '        if !landed && !early {
@@ -2941,7 +2940,6 @@ plant 'lock: a registered agent'"'"'s duty seat holds the duty (agent_holder_cou
 plant 'lock: an agent-only founding takes the shortcut (shortcut_agent_unread)' src/seat/vote.rs 'self.id_seats(g).iter().any(|s| !agents.contains(&s.1))' '!self.id_seats(g).is_empty()'
 plant 'lock: a rotated key stands on its own (rotation_chain_unread)' src/seat/vote.rs 'match crate::key_end::successor(&sub, &cur, None, &roster) {' 'match None::<R::Key> {'
 plant 'lock: a lock row read for every room kind (lock_any_kind)' src/seat/vote.rs '(kind_of(self.law, &get, obj) == Some(CommunityKind::Community)).then_some(gi)' 'kind_of(self.law, &get, obj).is_some().then_some(gi)'
-plant 'lock: the lapsed seat is read as a live one (lapse_unread)' src/seat.rs '&& !spec.hold_facts().is_some_and(|f| f.lapsed.contains(' '&& !spec.hold_facts().is_some_and(|f| false && f.lapsed.contains('
 
 
 
