@@ -1202,8 +1202,12 @@ DSF = [
     ("DE.1c the same before the ask is placed: c4 spends a plain KeyPackage: no start", two(JOINB, C3A, C4("d1", "kqc"), W4("d1")), D2, ["c2b"]),
     ("DE.2 D has placed no row at all (two Welcomes, nothing taken, no ask): it is a Joiner, every Welcome a start (a fork it settles by its row)",
      two(C3A, C4("d1", "kqc"), W4("d1")), D2, ["c2a", "c2b", "c4"]),
-    ("DE.3 D placed its ask before any join row (it took neither Welcome): it holds no line, c4 is a start by the ask; its Welcomes for c2a and c2b are not (the ask names c3, which holds both)",
-     two(C3A, ASK3, C4("d1"), W4("d1")), D2, ["c4"]),
+    ("DE.3 D placed its ask before any join row (it took neither Welcome): the ask is no acknowledgment, D is still a Joiner: every Welcome a start (as DE.2)",
+     two(C3A, ASK3, C4("d1"), W4("d1")), D2, ["c2a", "c2b", "c4"]),
+    ("DE.3b the ask counts as an acknowledgment (`ack_ask_counts`, `ack_mixed_ok`): c2a and c2b are its starts (the ask names c3, which holds both), c4 is none",
+     two(C3A, ASK3, C4("d1"), W4("d1")), D2, ["c2a", "c2b"], ("ack_ask_counts", "ack_mixed_ok")),
+    ("DE.3c with arm (c) read as a row about one Commit alone and conditions 2 and 3 void for a reader with no start (the other way): only c4",
+     two(C3A, ASK3, C4("d1"), W4("d1")), D2, ["c4"], ("ack_sole", "da_vacuous", "ack_ask_counts")),
     ("DE.4 D took c2a instead (its join row names c2a) and c3 by A1 decides FOR c2a: its line is the one c3 extends: no start from c4",
      two(dack("acka", "c2a"), C3A, ASK3, C4("d1"), W4("d1")), D2, ["c2a"]),
     ("DE.4b D took c2a and c3 is by B1 (D's own person) prev c2b, further c2a: decided against, X's signer is the reader's own person: a start",
@@ -1336,12 +1340,45 @@ DSF += [
      stale("addp", Y_A, SG(DW("wy", "y"), "a"), SG(dm("pb3", "pb2", head=("addt",), also=("addt",), leaves=L4), "d1")), D2, ["pb"]),
     ("DE.11c the reader had taken y (its join row names y) before T joined: y is a start by case (c) and stays one",
      stale("addp", Y_A, SG(DW("wy", "y"), "a"), dack("ackY", "y"), SG(dm("pb3", "pb2", head=("addt",), also=("addt",), leaves=L4), "d1")), D2, ["pb", "y"]),
-    ("DE.12 an ORDINARY reader, nobody decided against: Welcomes at the two sibling Commits c2a and c2b, a note of its own naming c3 (which names both): "
-     "case (c) read as before would make both its starts; read as a row about one Commit alone, neither (the one place (c) moves)",
-     two(C3A, dict(CK.row("rnote", "note", "d2", ("a3", "c3"))), world=DAB2), D2, []),
-    ("DE.12b the same read as before (`ack_mixed_ok`): both",
-     two(C3A, dict(CK.row("rnote", "note", "d2", ("a3", "c3"))), world=DAB2), D2, ["c2a", "c2b"], ("ack_mixed_ok",)),
+    ("DE.12 an ORDINARY reader, nobody decided against: Welcomes at the two sibling Commits c2a and c2b and a note of its own naming c3 (which names both): "
+     "arm (c) is as it was, both are its starts",
+     two(C3A, dict(CK.row("rnote", "note", "d2", ("a3", "c3"))), world=DAB2), D2, ["c2a", "c2b"]),
+    ("DE.12b the other reading, a row about one Commit alone (`ack_sole`): neither",
+     two(C3A, dict(CK.row("rnote", "note", "d2", ("a3", "c3"))), world=DAB2), D2, [], ("ack_sole",)),
+    ("DE.13 what the ask-only exception leaves: the reader took c2b, then signed a NOTE naming c3 (not an ask), then asked: the note makes c2a a current start, "
+     "which is on X's prev line: no start from c4",
+     two(JOINB, C3A, dict(CK.row("rnote", "note", "d2", ("a3", "c3"))), ASK3, C4("d1"), W4("d1")), D2, ["c2a", "c2b"]),
+    ("DE.13b the same with arm (c) read as a row about one Commit alone: a start",
+     two(JOINB, C3A, dict(CK.row("rnote", "note", "d2", ("a3", "c3"))), ASK3, C4("d1"), W4("d1")), D2, ["c2b", "c4"], ("ack_sole",)),
+    ("DE.14 a reader that signed a Commit of the group (not a Joiner) and holds no start, and asks: no start (it asks by withdrawing its vouch, arm (b))",
+     two(dict(dm("g0x", "g0", leaves=("d1", "d2"), cites=()), signer="d2"), C3A, ASK3, C4("d1"), W4("d1")), D2, []),
+    ("DE.14b the same with conditions 2 and 3 void for a reader with no start: a start",
+     two(dict(dm("g0x", "g0", leaves=("d1", "d2"), cites=()), signer="d2"), C3A, ASK3, C4("d1"), W4("d1")), D2, ["c4"], ("ack_sole", "da_vacuous")),
 ]
+# one PERSON with devices, in a call (a public room) and in a private room (the person is the voice, its devices the voice's room keys): Bob's
+# phone d1 and d3 and laptop d2 (the reader); no other person is seated at all
+def world1p(private):
+    kw = {"membership": "private"} if private else {}
+    f1 = M.ST.found("f", "p1", ["p1"], **kw)
+    h1 = dict(M.ST.offer("addp", "p1", "p1", "member", "f", "group", ("f",), head=("f",), cosigners=("p1",)), mls=mv(1, S0))
+    return [f1 if x["id"] == "f" else h1 if x["id"] == "addp" else x for x in DAB if x["id"] not in ("addp2", "kj2")]
+
+
+BASE1P = [dm("g0", leaves=("d1",)), SG(dm("c2a", "g0", cites=("kqa",), leaves=L4), "d1"), SG(dm("c2b", "g0", cites=("kqb",), leaves=L4), "d3"),
+          SG(DW("wa", "c2a"), "d1"), SG(DW("wb", "c2b"), "d3")]
+C3_1P = SG(dm("c3", "c2a", ("c2b",), leaves=L4), "d1")
+DSF += [
+    ("DP.1 one person, three devices, a call: c2a by the phone d1, c2b by the phone d3, both add the laptop d2 (the reader), which took c2b; c3 by d1, c4 by d3: a start (nobody else exists, and X's signer is the reader's own person)",
+     two(JOINB, C3_1P, ASK3, C4("d3"), W4("d3"), world=world1p(False), base=BASE1P), D2, ["c2b", "c4"]),
+    ("DP.2 the same in a private room (the voice p1, its room keys d1, d2, d3; the room's founding row declares membership private): a start",
+     two(JOINB, C3_1P, ASK3, C4("d3"), W4("d3"), world=world1p(True), base=BASE1P), D2, ["c2b", "c4"]),
+    ("DP.3 a private room, the first form: only pb adds the reader, c3 by d1 decides against it, c4 by d3 adds it again: a start",
+     two(dack("ackb", "pb"), SG(dm("x", "pa", ("pb",), leaves=("d1",)), "d1"), dict(kpg("kask", S0), signer="d2", names=("a3", "x")),
+         SG(dm("y", "x", cites=("kask",), also=("kask",), leaves=L4), "d3"), SG(DW("wy", "y"), "d3"), world=world1p(True),
+         base=[dm("g0", leaves=("d1",)), SG(dm("pa", "g0", leaves=("d1",)), "d1"), SG(dm("pb", "g0", cites=("kqb",), leaves=L4), "d3"), SG(DW("wb", "pb"), "d3")]), D2, ["pb", "y"]),
+    ("DP.4 a private room, the ask not placed (c4 spends a plain KeyPackage): no start", two(JOINB, C3_1P, C4("d3", "kqc"), W4("d3"), world=world1p(True), base=BASE1P), D2, ["c2b"]),
+]
+
 for _e in DSF:
     DMC.append((_e[0], _e[1], _e[2], _e[4] if len(_e) > 4 else (), _e[3]))
 
@@ -1418,7 +1455,7 @@ DA_PLANTS = ["decided_against_off", "da_x_not_standing", "da_further_unread", "d
              "da_head_unread", "da_causal_past", "da_some_start", "da_all_starts", "da_further_start_only", "da_group_unread", "da_one_x", "ack_unread",
              "da_full_x", "da_loose_tree_unread", "da_loose_head_unread", "da_loose_mls_unread",
              "da_ask_off", "da_endorse_off", "da_endorse_by_key", "da_endorse_unseated",
-             "da_roster_of_x", "da_sibling_off", "da_xsigner_own_off", "da_o_unread", "ack_mixed_ok", "da_roster_of_f", "da_roster_union"]
+             "da_roster_of_x", "da_sibling_off", "da_xsigner_own_off", "da_o_unread", "ack_ask_counts", "ack_mixed_ok", "da_roster_of_f", "da_roster_union"]
 
 
 def m11_answers():

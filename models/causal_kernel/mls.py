@@ -694,6 +694,19 @@ class _ArmsCtx:
         self.standing = {r["id"] for r in self.commits if full.stands(r["id"]) is True}
         self.mine = [r for r in S.Cs if r["signer"] in me]                    # every held row signed by a key of `me`
 
+    def is_ask(self, y):
+        """The reader's ask: a KeyPackage row of the reader that names a Commit no counting Welcome for the reader cites and has a Commit
+        such a Welcome cites in its past ("decided
+        against", condition 6). It is no acknowledgment of a seat: arms (a) and (c) leave it out and read every other row as before. MUTATIONS
+        ack_ask_counts (the ask counts in (a)); ack_mixed_ok (it counts in (c), as any row); ack_sole (instead, arm (c) reads a row about one Commit alone); da_vacuous (a reader
+        with no start has 2 and 3 void)."""
+        if y["kind"] != "key_package":
+            return False
+        S = self.S
+        names_other = any(n in S.by and S.by[n]["kind"] == "commit" and n not in self.cands for n in y.get("names") or ())
+        # and its past holds a Commit a counting Welcome for the reader cites: it speaks of a later Commit, not of the one joined at
+        return names_other and any(t in S.anc[y["id"]] for t in self.cands)
+
     def sole(self, row, c):
         """Whether the row of the reader's `row` (which has the Commit c in its past) is about c alone: no OTHER Commit cited by a counting
         Welcome for the reader is in its past unless that Commit is in c's own past. A row that names a later Commit whose past holds two
@@ -736,12 +749,13 @@ def welcome_start_arms(S, room, me, w, ctx):
         acked = "joiner_ack_unread" in MUT or not any(
             any(z["kind"] == "commit" and _group(z) == grp and ctx.cites_mine(z)
                 for z in ctx.commits if z["id"] == y["id"] or z["id"] in S.anc[y["id"]])
-            for y in ctx.mine)
+            for y in ctx.mine if not ("ack_ask_counts" not in MUT and ctx.is_ask(y)))
         a = founder and acked
     if a:
         return True
     if "ack_unread" not in MUT and r["signer"] not in me and any(
-            y["id"] != c and c in S.anc[y["id"]] and ("ack_mixed_ok" in MUT or ctx.sole(y["id"], c)) for y in ctx.mine):
+            y["id"] != c and c in S.anc[y["id"]]
+            and ("ack_mixed_ok" in MUT or (ctx.sole(y["id"], c) if "ack_sole" in MUT else not ctx.is_ask(y))) for y in ctx.mine):
         return True
     if "asked_unread" in MUT:
         return False
@@ -931,6 +945,8 @@ def decided_against_arm(S, me, w, ctx, starts):
         else:
             three = s not in past(p)
         return two and three
+    if not cur and "da_vacuous" not in MUT:
+        return False
     if not cur:                                      # the reader holds no line (it asked before it took any Welcome): 2 and 3 are void
         return bool(xs)
     if "da_one_x" in MUT:

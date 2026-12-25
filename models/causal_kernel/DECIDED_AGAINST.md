@@ -25,10 +25,14 @@ every current start s of the reader is decided against by a Commit X with:
    reader's own person (a key that is not the reader's).
 
 "Chain" is `refs.prev` and `refs.further_prev` alone. The reader's current starts are its starts by the three earlier cases, in Y's group,
-leaving out any that another of them has in its chain. Where the reader holds no start in Y's group (it asked before it took any
-Welcome), conditions 2 and 3 are void and 1, 4, 5, 6 and 7 say yes or no. Case (c) "Acknowledged" now reads a row of the reader that is
-about the Commit C alone: a row whose past holds another Welcome-cited Commit that is not in C's own past (a row naming a later Commit that
-holds two sibling Commits, as the ask does) acknowledges neither of them (`ack_mixed_ok` is the old reading).
+leaving out any that another of them has in its chain. The reader's ask (a KeyPackage row of the reader that names a Commit no counting Welcome for it cites, and has a Commit such a Welcome cites in its past: it speaks of a later Commit, not of the one joined at) is no acknowledgment of a seat: arms
+(a) "Joiner" and (c) "Acknowledged" leave it out and read every other row as before (`ack_ask_counts`, `ack_mixed_ok` are the old readings).
+That is the one exception, for one kind of row, in one place. It is what the second form needs (the ask names c3, whose past holds the Welcome
+Commit c2a the reader left unread: read as a row of the reader that would make c2a a current start on X's prev line, and condition 3 would
+fail) and what a reader that asks before it took any Welcome needs (DE.3: it is still a Joiner, every Welcome a start, as DE.2). The earlier
+wording, "a row about that Commit alone" (`ack_sole`), moved case (c) for every reader (DE.12, DE.12b); and "conditions 2 and 3 void for a
+reader with no start" (`da_vacuous`) is not needed with the exception and is gone. The 236 earlier cases keep their answers, and so does
+an ordinary reader (DE.12).
 
 What each part of 7 gives up, one line each:
 - *O empty* (a room of two: the only other person is X's signer): she alone can move the reader, and can harm only her own call.
@@ -50,6 +54,22 @@ Recommended: (a). *Arm (c):* it cannot be narrowed to the ask alone. Any later r
 naming the head it follows) has the same effect as the ask, and a reader cut off follows c3 as its head. What moves, for every reader: a reader
 holding Welcomes at two incomparable Commits and a row of its own whose past holds both, and neither alone, had both as starts and has neither
 (DE.12, DE.12b `ack_mixed_ok`); nothing else changes (the 236 cases keep their answers).
+
+**The three points of 2026-12-25 (evening).** (1) *Which world needs "2 and 3 void":* only DE.3, the reader that asked before it placed any join
+row; with it off DE.3 answers none (`da_vacuous_off` in the comparison). (2) *What it allowed on its own:* a reader with two unread Welcomes and no
+join row that signs an ask naming X: Y becomes a start where 1, 4, 5, 6, 7 hold, that is, only a Welcome that spends the ask and descends X with
+another person (or O empty) behind it. Before the ask the same reader was a Joiner and any Welcome was a start; so it is narrower than the
+reader had been, and a lone M had more power over it before the ask than after (DE.2 against DE.3b). A removed person has no seat at Y's head,
+so its Welcome does not count. It also gave a start to a reader that signed a Commit of the group, holds no start and asks (DE.14b), which
+case (b) (a withdrawal as the ask) serves instead. (3) *The ask no acknowledgment, the reader stays a Joiner:* yes, and it solves both with
+nothing else moved: DE.3 [c2a, c2b, c4], DE.12 as it was, the 236 cases and every other case unchanged. What it leaves: a reader that signs a
+NOTE (any row that is not an ask) naming c3 before it asks has c2a as a current start by (c), and is stuck (DE.13; DE.13b with `ack_sole` is
+a start): fail closed, the exit is withdrawing the vouch or a new call. It rests on Edge's fact that a cut-off reader signs nothing but the
+ask. DE.14: a reader that is no Joiner and holds no start gets none from an ask (DE.14b with `da_vacuous` would).
+**One person with devices, in a call and in a private room** (DP.1 to DP.4): one person (p1) with three devices, nobody else seated; in a
+private room (the founding row declares `membership` `private`) the person is the voice and its devices the voice's room keys, read
+through the same self roster by `author_person_at`: c2a by one phone, c2b by the other, the laptop took c2b, c3 and c4 by the phones: a start
+(X's signer is the reader's own person); the first form too (DP.3); no ask, no start (DP.4).
 
 **Forms covered** (cases DC, DM, DE): the field case (first form: the reader on B's line only; DC.1, DA.1) and Edge's second form, where the
 reader was added on BOTH branches and took one of them (DE.1 to DE.9): in a room of two people with three devices (A1, B1, B2) and with four
