@@ -306,7 +306,7 @@ fn group_of_replay() {
 
 #[test]
 fn no_table_binds_nothing() {
-    let law = SeatLaw::default();
+    let law = SeatLaw { lock: ciris_kernel::seat::LockLaw::NotRead, ..SeatLaw::default() };
     assert_eq!(policy_for(&law, Act::Admit, ScopeClass::Member, CommunityKind::Community), None);
 }
 

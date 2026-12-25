@@ -437,3 +437,81 @@ pub fn election_view_stop<R: SeatRow + KeyEndRow, S: CutSpec<R>>(
     let ctx = Ctx { c, law, spec, memo: &memo, facts: spec.hold_facts(), untaken: &none };
     ctx.acceptance_view_why(ai, p).err()
 }
+
+/// Whether community `obj` is locked over the concluded rows of `c` (`CutSpec::room_locked`'s answer, for an adopter whose rows are
+/// [`KeyEndRow`]s): `seat.py` `room_locked`. `untaken`: the rows the reader's roster does not take.
+pub fn room_locked_in<R: SeatRow + KeyEndRow, S: CutSpec<R>>(
+    c: &Concluded<'_, R>,
+    law: &SeatLaw,
+    spec: &S,
+    obj: &ObjOf<R>,
+    untaken: &BTreeSet<R::Id>,
+) -> bool {
+    let memo = MembersAt::<R>::default();
+    let ctx = Ctx { c, law, spec, memo: &memo, facts: spec.hold_facts(), untaken };
+    ctx.room_locked(c.cs(), obj)
+}
+
+/// The class (`LOCK_CLASSES`) of row `r` over a room, or `None` for a row that is no act of the room (`seat.py` `lock_class`). `get`
+/// finds a row held by id.
+pub(super) fn lock_class<'a, R: SeatRow + 'a>(law: &SeatLaw, r: &R, get: &dyn Fn(&R::Id) -> Option<&'a R>) -> Option<&'static str> {
+    let roster = |sc: &R::Word| law.roster_seats.iter().any(|x| x == sc.as_ref());
+    match r.seat_kind() {
+        SeatKind::Ballot => Some("ballot"),
+        SeatKind::Decline if (r.election_id().is_some() || r.of().is_some()) && r.answers().is_none() => Some("decline"),
+        SeatKind::WindowHeld | SeatKind::WindowLanded => Some("window_row"),
+        SeatKind::Withdraw => Some(if r.target().is_none() && r.resigns() { "resignation" } else { "own_withdrawal" }),
+        SeatKind::Proposal if r.obj().is_some() => Some("admit_proposal"),
+        SeatKind::Accept => {
+            if r.answers().and_then(|a| get(a)).is_some_and(|p| p.seat_kind() == SeatKind::Proposal) {
+                return Some("admit_acceptance");
+            }
+            let of = r.of().and_then(|o| get(o));
+            of.filter(|o| o.seat_kind() == SeatKind::Offer && o.conf() == Some(super::Conf::Group) && o.scope().is_some_and(roster))
+                .map(|_| "admit_acceptance")
+        }
+        k @ (SeatKind::Offer | SeatKind::Unseat) if r.conf() == Some(super::Conf::Group) => {
+            let offer = k == SeatKind::Offer;
+            if offer && is_election(law, r) {
+                return Some("acceptance");
+            }
+            match r.scope() {
+                Some(sc) if roster(sc) => Some(if offer { "admit" } else { "remove" }),
+                Some(sc) if law.is_duty(sc.as_ref(), &[]) => Some(if offer { "duty_confer" } else { "duty_end" }),
+                _ => Some("other_count"),
+            }
+        }
+        _ => None,
+    }
+}
+
+/// Whether the lock stops row `r` (CC 4.5.13: "nobody may post, admit or act"): `r` is a counted act over a locked room that
+/// `LOCK_CLASSES` does not exempt, and the room is locked in the rows of `p`, the concluded causal past of `r` (`seat.py`
+/// `lock_blocks`). The adopter answers the room's lock by [`CutSpec::room_locked`].
+pub(super) fn lock_stops<'a, R: SeatRow + 'a, S: CutSpec<R>>(
+    p: &crate::layers::Past<'_, 'a, R>,
+    law: &SeatLaw,
+    spec: &S,
+    cache: Option<&MembersAt<R>>,
+    r: &'a R,
+) -> bool {
+    if law.lock == super::LockLaw::NotRead {
+        return false;
+    }
+    let get = |i: &R::Id| p.get(i);
+    let Some(class) = lock_class(law, r, &get) else { return false };
+    if LOCK_CLASSES.iter().find(|c| c.class == class).is_none_or(|c| c.may_conclude) {
+        return false;
+    }
+    let obj = r.obj().or_else(|| r.of().or(r.answers()).and_then(|x| p.get(x)).and_then(|o| o.obj()));
+    let Some(obj) = obj else { return false };
+    let own = Obj::Row(r.id().clone());
+    // a room whose founding row is not held in the past is no room the lock reads (`obj not in by`)
+    let Obj::Row(rid) = &obj else { return false };
+    if obj == own || p.get(rid).is_none() {
+        return false;
+    }
+    let sub = concluded_in(p.order(), p.rows());
+    let untaken = cache.map(|m| m.not_taken()).unwrap_or_default();
+    spec.room_locked(&sub, law, &obj, &untaken)
+}

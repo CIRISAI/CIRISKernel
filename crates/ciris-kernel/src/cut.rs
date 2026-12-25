@@ -108,6 +108,19 @@ pub trait CutSpec<R: Row> {
     ) -> bool {
         true
     }
+    /// Whether community `obj` is LOCKED over the concluded rows of `c` (CC 4.5.13: "A community with no duty holder left locks:
+    /// read-only to everyone"), the seats read over the rows less `untaken`. Asked only where `law.lock` reads the lock and a row's
+    /// class is one the lock stops. **Default `true`**: a spec that does not answer it stops what the lock stops, because a fact
+    /// not given never unlocks a room. The adopter answers it by [`crate::seat::room_locked_in`] over its row type.
+    fn room_locked(
+        &self,
+        _c: &crate::layers::Concluded<'_, R>,
+        _law: &crate::seat::SeatLaw,
+        _obj: &crate::seat::Obj<R::Id, R::Key>,
+        _untaken: &alloc::collections::BTreeSet<R::Id>,
+    ) -> bool {
+        true
+    }
     /// The acceptances of the moderator election that STAND over the concluded rows of `c` less `void` (CC 4.5.13 "One result on every
     /// node": of the valid acceptances of one election the one counted over the larger set; two different sets of equal size stand for
     /// nobody). `untaken`: the rows the reader's roster does not take (its void, its line, the seat ends behind it). `None` (the
@@ -416,6 +429,15 @@ impl<R: Row, S: CutSpec<R>> CutSpec<R> for WithOrder<'_, S, R::Id> {
     ) -> Option<alloc::collections::BTreeSet<usize>> {
         self.inner.election_stands(c, law, void, untaken)
     }
+    fn room_locked(
+        &self,
+        c: &crate::layers::Concluded<'_, R>,
+        law: &crate::seat::SeatLaw,
+        obj: &crate::seat::Obj<R::Id, R::Key>,
+        untaken: &alloc::collections::BTreeSet<R::Id>,
+    ) -> bool {
+        self.inner.room_locked(c, law, obj, untaken)
+    }
     fn landing_stands(
         &self,
         c: &crate::layers::Concluded<'_, R>,
@@ -528,6 +550,15 @@ impl<R: Row, Slot: Ord + Clone, Say: Ord + Clone> CutSpec<R> for WithRosters<'_,
         untaken: &alloc::collections::BTreeSet<R::Id>,
     ) -> Option<alloc::collections::BTreeSet<usize>> {
         self.inner.election_stands(c, law, void, untaken)
+    }
+    fn room_locked(
+        &self,
+        c: &crate::layers::Concluded<'_, R>,
+        law: &crate::seat::SeatLaw,
+        obj: &crate::seat::Obj<R::Id, R::Key>,
+        untaken: &alloc::collections::BTreeSet<R::Id>,
+    ) -> bool {
+        self.inner.room_locked(c, law, obj, untaken)
     }
     fn landing_stands(
         &self,

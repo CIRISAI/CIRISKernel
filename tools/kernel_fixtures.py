@@ -706,7 +706,7 @@ def seat_cases():
             ST.SEAT_LAPSED.pop(); ST.BAND_MINOR.pop(); ST.NO_ACCOUNTABLE_ROOT.pop(); ST.FACTS_STATED.pop()
         out.append(e)
     law = {"duties": list(ST.DUTIES), "holds": enc(ST.HOLDS), "confers": enc(ST.CONFERS), "ends": enc(ST.ENDS),
-           "final": list(ST.FINAL), "roster_seats": list(ST.ROSTER_SEATS), "depth": ST.DEPTH, "removal_floor": ST.REMOVAL_FLOOR,
+           "lock": ST.LAW_LOCK[-1], "early_close": ST.LAW_EARLY[-1], "final": list(ST.FINAL), "roster_seats": list(ST.ROSTER_SEATS), "depth": ST.DEPTH, "removal_floor": ST.REMOVAL_FLOOR,
            "policy": {k: list(v) for k, v in ST.POLICY.items()},
            "acts": [[a, sc, kd, list(pol), ch] for a, sc, kd, pol, ch in ST.ACTS], "kinds": dict(ST.KINDS),
            "lock_classes": {k: [v[0], list(ST.LOCK_FAMILY[k]) if k in ST.LOCK_FAMILY else None] for k, v in sorted(ST.LOCK_TABLE.items())},
@@ -849,7 +849,7 @@ def table_cases():
                                "c": [S.C[r["id"]] for r in S.rows], "c_settled": [P.C[r["id"]] for r in P.rows],
                                "arrivals": arr, "d": enc(derived_of(P, ST, WN, CUT))})
     out["law"] = {"duties": list(ST.DUTIES), "holds": enc(ST.HOLDS), "confers": enc(ST.CONFERS), "ends": enc(ST.ENDS),
-                  "final": list(ST.FINAL), "roster_seats": list(ST.ROSTER_SEATS), "depth": ST.DEPTH,
+                  "lock": ST.LAW_LOCK[-1], "early_close": ST.LAW_EARLY[-1], "final": list(ST.FINAL), "roster_seats": list(ST.ROSTER_SEATS), "depth": ST.DEPTH,
                   "policy": {k: list(v) for k, v in ST.POLICY.items()}}
     out["windows"] = windows_now(WN)
     return out
@@ -960,7 +960,7 @@ def key_view_cases():
         refs = {}
         cases.append(dict(c, rows=with_refs(c["rows"], refs), refs=refs, seat=seat_ids(c["rows"], set(c["seat"]))))
     law = {"duties": list(ST.DUTIES), "holds": enc(ST.HOLDS), "confers": enc(ST.CONFERS), "ends": enc(ST.ENDS),
-           "final": list(ST.FINAL), "roster_seats": list(ST.ROSTER_SEATS), "depth": ST.DEPTH, "removal_floor": ST.REMOVAL_FLOOR,
+           "lock": ST.LAW_LOCK[-1], "early_close": ST.LAW_EARLY[-1], "final": list(ST.FINAL), "roster_seats": list(ST.ROSTER_SEATS), "depth": ST.DEPTH, "removal_floor": ST.REMOVAL_FLOOR,
            "policy": {k: list(v) for k, v in ST.POLICY.items()},
            "acts": [[a, sc, kd, list(pol), ch] for a, sc, kd, pol, ch in ST.ACTS], "kinds": dict(ST.KINDS),
            "lock_classes": {k: [v[0], list(ST.LOCK_FAMILY[k]) if k in ST.LOCK_FAMILY else None] for k, v in sorted(ST.LOCK_TABLE.items())},
@@ -1006,7 +1006,7 @@ def consent_cases():
         c["model_rows"] = with_refs(c["model_rows"], refs)
         c["refs"] = refs
     fx["law"] = {"duties": list(ST.DUTIES), "holds": enc(ST.HOLDS), "confers": enc(ST.CONFERS), "ends": enc(ST.ENDS),
-                 "final": list(ST.FINAL), "roster_seats": list(ST.ROSTER_SEATS), "depth": ST.DEPTH,
+                 "lock": ST.LAW_LOCK[-1], "early_close": ST.LAW_EARLY[-1], "final": list(ST.FINAL), "roster_seats": list(ST.ROSTER_SEATS), "depth": ST.DEPTH,
                  "removal_floor": ST.REMOVAL_FLOOR, "policy": {k: list(v) for k, v in ST.POLICY.items()},
                  "acts": [[a, sc, kd, list(pol), ch] for a, sc, kd, pol, ch in ST.ACTS], "kinds": dict(ST.KINDS),
            "lock_classes": {k: [v[0], list(ST.LOCK_FAMILY[k]) if k in ST.LOCK_FAMILY else None] for k, v in sorted(ST.LOCK_TABLE.items())},
@@ -1035,7 +1035,7 @@ def election_close_cases():
                       "keys": keys is not None, "seating": sid,
                       "ask": [ask[0], ask[1], CC.OBJ], "reader": kw.get("reader"), "want": list(want)})
     law = {"duties": list(ST.DUTIES), "holds": enc(ST.HOLDS), "confers": enc(ST.CONFERS), "ends": enc(ST.ENDS),
-           "final": list(ST.FINAL), "roster_seats": list(ST.ROSTER_SEATS), "depth": ST.DEPTH,
+           "lock": ST.LAW_LOCK[-1], "early_close": ST.LAW_EARLY[-1], "final": list(ST.FINAL), "roster_seats": list(ST.ROSTER_SEATS), "depth": ST.DEPTH,
            "removal_floor": ST.REMOVAL_FLOOR,
            "policy": {k: list(v) for k, v in ST.POLICY.items()},
            "acts": [[a, sc, kd, list(pol), ch] for a, sc, kd, pol, ch in ST.ACTS], "kinds": dict(ST.KINDS),
@@ -1083,7 +1083,7 @@ def seat_law_json():
     import seat as ST
     import window as WN
     law = {"duties": list(ST.DUTIES), "holds": enc(ST.HOLDS), "confers": enc(ST.CONFERS), "ends": enc(ST.ENDS),
-           "final": list(ST.FINAL), "roster_seats": list(ST.ROSTER_SEATS), "depth": ST.DEPTH,
+           "lock": ST.LAW_LOCK[-1], "early_close": ST.LAW_EARLY[-1], "final": list(ST.FINAL), "roster_seats": list(ST.ROSTER_SEATS), "depth": ST.DEPTH,
            "removal_floor": ST.REMOVAL_FLOOR,
            "policy": {k: list(v) for k, v in ST.POLICY.items()},
            "acts": [[a, sc, kd, list(pol), ch] for a, sc, kd, pol, ch in ST.ACTS], "kinds": dict(ST.KINDS),
@@ -1224,7 +1224,7 @@ def key_person_cases():
         refs = {}
         counts.append({"name": name, "rows": with_refs(rows, refs), "refs": refs, "row": rid, "concludes": concludes})
     law = {"duties": list(ST.DUTIES), "holds": enc(ST.HOLDS), "confers": enc(ST.CONFERS), "ends": enc(ST.ENDS),
-           "final": list(ST.FINAL), "roster_seats": list(ST.ROSTER_SEATS), "depth": ST.DEPTH,
+           "lock": ST.LAW_LOCK[-1], "early_close": ST.LAW_EARLY[-1], "final": list(ST.FINAL), "roster_seats": list(ST.ROSTER_SEATS), "depth": ST.DEPTH,
            "removal_floor": ST.REMOVAL_FLOOR,
            "policy": {k: list(v) for k, v in ST.POLICY.items()},
            "acts": [[a, sc, kd, list(pol), ch] for a, sc, kd, pol, ch in ST.ACTS], "kinds": dict(ST.KINDS),
@@ -1559,7 +1559,7 @@ def window_bound_cases():
     import check_policy_spec as PS
     with ST.binding(True):
         law = {"duties": list(ST.DUTIES), "holds": enc(ST.HOLDS), "confers": enc(ST.CONFERS), "ends": enc(ST.ENDS),
-               "final": list(ST.FINAL), "roster_seats": list(ST.ROSTER_SEATS), "depth": ST.DEPTH,
+               "lock": ST.LAW_LOCK[-1], "early_close": ST.LAW_EARLY[-1], "final": list(ST.FINAL), "roster_seats": list(ST.ROSTER_SEATS), "depth": ST.DEPTH,
                "removal_floor": ST.REMOVAL_FLOOR, "policy": {k: list(v) for k, v in ST.POLICY.items()},
                "acts": [[a, sc, kd, list(pol), ch] for a, sc, kd, pol, ch in ST.ACTS], "kinds": dict(ST.KINDS),
            "lock_classes": {k: [v[0], list(ST.LOCK_FAMILY[k]) if k in ST.LOCK_FAMILY else None] for k, v in sorted(ST.LOCK_TABLE.items())},

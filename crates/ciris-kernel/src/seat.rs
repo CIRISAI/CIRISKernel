@@ -54,7 +54,7 @@ use alloc::vec::Vec;
 use core::cell::RefCell;
 
 mod vote;
-pub use vote::{election_counts, election_stands, election_view_stop, room_answer, LockClass, RoomWait, LockSince, RoomAnswer, LOCK_CLASSES};
+pub use vote::{election_counts, election_stands, election_view_stop, room_locked_in, room_answer, LockClass, RoomWait, LockSince, RoomAnswer, LOCK_CLASSES};
 pub use vote::{BALLOT_WINDOW_SECS, ELECTION_RANKS, GRACE_SECS_DEFAULT};
 
 /// What a seat is over: a row (a group is the row that founded it) or a key.
@@ -15112,6 +15112,11 @@ fn seat_rule_with<R: SeatRow, S: CutSpec<R>>(
                     if is_offer && !duty_gate(law, spec, &by, p, r) {
                         return false; // CC 4.5.4: a duty is placed by its holders' count or an election
                     }
+                    // CC 4.5.13: a locked room (no duty holder in the row's causal past) admits, removes and acts on nothing but what
+                    // `LOCK_CLASSES` exempts (the election's own rows, a resignation, a person's withdrawal of their own row)
+                    if vote::lock_stops(p, law, spec, cache, r) {
+                        return false; // `community_locked`
+                    }
                     // the changes void for this row (S'') are no heads of it and add nothing to its members; the
                     // pass's cache carries them down (a cache of its own where the caller gave none)
                     let local = MembersAt::<R>::default();
@@ -15164,6 +15169,8 @@ fn seat_rule_with<R: SeatRow, S: CutSpec<R>>(
         }
         // an offer is accepted by its invited person from any live device (R1): the signer signs as the person, read in the
         // acceptance's own past
+        // CC 4.5.13: the joiner's answer to an admission, and every acceptance of one, is stopped in a locked room (`community_locked`)
+        SeatKind::Accept | SeatKind::Proposal if vote::lock_stops(p, law, spec, cache, r) => false,
         SeatKind::Accept => match r.of() {
             None => true,
             Some(o) => by.get(o).is_some_and(|o| {

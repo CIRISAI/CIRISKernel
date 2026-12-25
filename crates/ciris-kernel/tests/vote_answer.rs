@@ -20,7 +20,7 @@ fn load() -> J {
 fn room_answers() {
     let fx = load();
     let base = law_of(fx.at("law"));
-    let (mut rooms, mut bad, mut scenarios, mut gated) = (0, 0, 0, 0);
+    let (mut rooms, mut bad, mut scenarios) = (0, 0, 0);
     for (si, sc) in fx.at("scenarios").arr().iter().enumerate() {
         let (Some(locked), Some(since), Some(tips)) = (sc.get("locked"), sc.get("lock_since"), sc.get("election_tips")) else { continue };
         let mut law = base.clone();
@@ -49,15 +49,11 @@ fn room_answers() {
         let rows = rows_with_refs(sc.at("rows").arr(), &refs);
         for order in orders(&rows) {
             let c = conclude(kept(&order, |_| true), |p: &Past<'_, '_, TRow>| seat_rule(p, &law, &spec, &|_| true), None);
-            // where the model concludes a row the crate still concludes (the lock gate is part 5), the rows `since` reads differ: that
-            // is part 5's to close, and counted
-            let gate_open = c.cs().iter().any(|&i| want_c.get(&c.g.row(i).id) == Some(&false));
             for (room, want_locked) in locked.obj() {
                 let obj = order.iter().filter_map(|r| r.obj.clone()).find(|o| matches!(o, Obj::Row(x) | Obj::Key(x) if x == room));
                 let Some(obj) = obj else { continue };
                 let got = room_answer(&c, &law, &spec, &obj, None).expect("every concluded row");
                 rooms += 1;
-                gated += usize::from(gate_open);
                 let want_since = match since.at(room) {
                     j if j.is_null() => None,
                     j => Some(match j.arr()[0].s() {
@@ -68,7 +64,7 @@ fn room_answers() {
                 let want_tips = (!tips.at(room).is_null()).then(|| tips.at(room).strs());
                 let ok = got.locked.unwrap_or(false) == want_locked.b()
                     && (got.locked.is_some() == want_tips.is_some() || !want_locked.b())
-                    && (law.lock == LockLaw::NotRead || gate_open || got.since == want_since)
+                    && (law.lock == LockLaw::NotRead || got.since == want_since)
                     && got.election.map(|e| e.tips) == want_tips;
                 if !ok {
                     bad += 1;
@@ -77,7 +73,7 @@ fn room_answers() {
             }
         }
     }
-    eprintln!("room_answer: {scenarios} scenarios, {rooms} room answers, {bad} disagreements, {gated} answers whose `since` waits for the lock gate (part 5)");
+    eprintln!("room_answer: {scenarios} scenarios, {rooms} room answers, {bad} disagreements");
     assert_eq!(bad, 0);
     assert!(rooms > 0 || std::env::var("SEAT_FIXTURE").is_err());
 }

@@ -1185,6 +1185,15 @@ impl CutSpec<TRow> for DictCut {
     ) -> Option<BTreeSet<usize>> {
         Some(ciris_kernel::seat::election_stands(c, law, self, void, untaken))
     }
+    fn room_locked(
+        &self,
+        c: &ciris_kernel::layers::Concluded<'_, TRow>,
+        law: &ciris_kernel::seat::SeatLaw,
+        obj: &Obj<String, String>,
+        untaken: &BTreeSet<String>,
+    ) -> bool {
+        ciris_kernel::seat::room_locked_in(c, law, self, obj, untaken)
+    }
     fn key_slot(&self, k: &String) -> J {
         J::Arr(vec![J::Str("key".into()), J::Str(k.clone())])
     }
@@ -1282,6 +1291,15 @@ impl CutSpec<TRow> for CellCut {
     ) -> Option<BTreeSet<usize>> {
         Some(ciris_kernel::seat::election_stands(c, law, self, void, untaken))
     }
+    fn room_locked(
+        &self,
+        c: &ciris_kernel::layers::Concluded<'_, TRow>,
+        law: &ciris_kernel::seat::SeatLaw,
+        obj: &Obj<String, String>,
+        untaken: &BTreeSet<String>,
+    ) -> bool {
+        ciris_kernel::seat::room_locked_in(c, law, self, obj, untaken)
+    }
     fn key_slot(&self, k: &String) -> J {
         DictCut.key_slot(k)
     }
@@ -1355,6 +1373,15 @@ impl CutSpec<TRow> for FactsCut {
     ) -> Option<BTreeSet<usize>> {
         Some(ciris_kernel::seat::election_stands(c, law, self, void, untaken))
     }
+    fn room_locked(
+        &self,
+        c: &ciris_kernel::layers::Concluded<'_, TRow>,
+        law: &ciris_kernel::seat::SeatLaw,
+        obj: &Obj<String, String>,
+        untaken: &BTreeSet<String>,
+    ) -> bool {
+        ciris_kernel::seat::room_locked_in(c, law, self, obj, untaken)
+    }
     fn key_slot(&self, k: &String) -> J {
         DictCut.key_slot(k)
     }
@@ -1399,6 +1426,13 @@ pub fn law_of(j: &J) -> SeatLaw {
         ticks_per_second: 1,
         ..Default::default()
     };
+    // the lock and the early close the fixture was read under (`law.lock`, `law.early_close`); absent: the text's reading
+    if let Some(l) = j.get("lock") {
+        law.lock = if l.s() == "not_read" { ciris_kernel::seat::LockLaw::NotRead } else { ciris_kernel::seat::LockLaw::AsText };
+    }
+    if let Some(e) = j.get("early_close") {
+        law.early_close = if e.s() == "off" { ciris_kernel::seat::EarlyClose::Off } else { ciris_kernel::seat::EarlyClose::On };
+    }
     for (k, v) in j.at("holds").obj() {
         law.holds.insert(k.clone(), v.strs());
     }
