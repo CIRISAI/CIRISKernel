@@ -2870,7 +2870,7 @@ def grace_secs(by, obj):
 FACTS_STATED = [True]     # False: the caller has stated no fact of who may hold the duty: nobody may (a fact not stated seats nobody)
 
 
-def key_cands(P, p):
+def keys_named_for(P, p):
     """The keys the rows of P name as person p's own: p and each key offered into a self roster p founded. ONLY to pick which rows
     concern p (revocations, removals); whether a key stands is person_keys' (the roster as the kernel reads it)."""
     by = {q["id"]: q for q in P}
@@ -2879,17 +2879,20 @@ def key_cands(P, p):
     return {p} | {k for q in P if q["kind"] == "offer" and q.get("obj") in selves for k in q.get("to", ())}
 
 
-def standing_keys(P, p):
-    """The keys of person p that stand over P: person_keys, the one reading of a person's keys (the keys of its own roster the roster
-    seats as it is read there, none revoked, a stranger's roster listing a key adding nothing)."""
-    Pn = _np(P)
-    return set(person_keys(CK.State(Pn, {q["id"]: True for q in Pn}), p))
+def keys_standing(P, p):
+    """The keys of person p that stand over P: `person_keys`, the one reading of a person's keys (the keys of its own roster the roster
+    seats as it is read there, removals and self-revocations handled, a stranger's roster listing a key adding nothing), read once per
+    past (the memo)."""
+    def f():
+        Pn = _np(P)
+        return frozenset(person_keys(CK.State(Pn, {q["id"]: True for q in Pn}), p))
+    return _pm("pkeys", P, f, (p,))
 
 
 def holder_stands(P, k):
     """A duty holder's key k still stands: it speaks for a person over P (rep_of), or k, as a person's genesis key, has another key of
     its own that stands."""
-    return rep_of(_np(P), k) is not None or bool(standing_keys(P, k))
+    return rep_of(_np(P), k) is not None or bool(keys_standing(P, k))
 
 
 def acceptance_view(a, P, past):
@@ -2932,8 +2935,8 @@ def acceptance_view(a, P, past):
             wds += more; tgt |= {q["id"] for q in more}
         # a person with no key that stands (CC 4.5.4: a revoked holder) is of no electorate and no candidate, by the revocations the
         # acceptance names: they are rows of its set as resignations are
-        keyless = frozenset() if "keyless_unread" in MUT else frozenset(p for p in roster if not standing_keys(P, p))
-        kc = set().union(*[key_cands(P, p) for p in keyless]) if keyless else set()
+        keyless = frozenset() if "keyless_unread" in MUT else frozenset(p for p in roster if not keys_standing(P, p))
+        kc = set().union(*[keys_named_for(P, p) for p in keyless]) if keyless else set()
         rev = [q["id"] for q in P if (q["kind"] == "revoke" and q.get("key", q["signer"]) in kc)
                or (q["kind"] == "unseat" and q.get("scope") in ("self", "key") and set(q.get("to", ())) & kc)]     # the removals too
         expected = frozenset(q["id"] for q in bals + decs + wds) | frozenset(w["id"] for w, _ in res) | frozenset(rev)
