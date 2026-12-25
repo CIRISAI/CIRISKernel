@@ -846,7 +846,7 @@ community's record: a family's wire carries no `duty_holders` (its founders are 
   the bindings of the key, and the roster rows of the voices (the rooms of room keys) that own: before 0.12 a store had to leave
   the room keys' bindings out, because read together they were two owners and no owner. The crate now reads them apart. A room key
   speaks in its room only. The general owner (`live_owner`, `live_binding`, `live_binding_at`, `owner_at_rows`, `nodes_of`,
-  `Seats::owner`, and every caller that asks "who owns n" with no room) is read over the bindings whose owner is a person; where no
+  `Seats::owner`, and every caller that asks "who owns n" with no room; not `standing::answers`, see "Two bindings of one node") is read over the bindings whose owner is a person; where no
   person's binding was ever held, over the room-key bindings if they are all of one room (a key that lives in one room only), and
   never for a key bound in two rooms. A person's binding withdrawn does not let a room key answer in its place. The owner in one room
   (`live_owner_in`, `live_binding_in`, `owner_at_rows_in`, `Seats::owner_in`) is read over the bindings whose owner is a room key of a
@@ -1039,8 +1039,10 @@ Present one standing per call: its own room's rows, and only the Removals counte
 with `of` that act, all under the wire row's own id (`tests/conferral_end.rs`,
 `one_receipt_naming_several_acts`).
 
-**Two bindings of one node**, for `standing::answers`: present every binding of the node you hold, a re-binding
-with `on()` the binding it ends. Two bindings to different owners that do not name each other leave the node with
+**Two bindings of one node**, for `standing::answers` and `manifest::stands_held`: present every binding of the node you hold
+EXCEPT those whose owner is a room key, a re-binding with `on()` the binding it ends. A room key's binding is a row of its room
+and is read there alone (CC 3.2, "The owner of a room key"); a root's grant is outside every room. This reading does not tell the
+two kinds apart, so a room key's binding handed over is a second owner, and the node reads as having none. Two bindings to different owners that do not name each other leave the node with
 no owner (`Nobody::TwoOwners`) until a re-binding of one is in the act's past, also where one is in the other's
 past without re-binding it. `Nobody::TwoOwners` is a new variant: an exhaustive `match` adds the arm.
 
