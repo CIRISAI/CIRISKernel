@@ -19,7 +19,7 @@ A family lets a person back in after they lose every key. Pinned text: CIRISCons
 - **The lock** (`seat::LockLaw`, `seat::LOCK_CLASSES`, reason `community_locked`): a counted act, a proposal of an admission and every acceptance of one over a locked room are stopped; the election's own rows, a resignation, a person's own withdrawal and a vote on a moderation action are not. A host asks `seat::room_answer`.
 - **Fail closed**: `CutSpec::hold_facts` (default none: nobody may hold), `election_counts` and `election_stands` (default no), `room_locked` (default locked). A hand-built law states `lock`.
 - `seat::registered_agents` hold no duty as a person; a revoked device key that held a duty stays a holder where its person has another key that stands.
-- `seat::poll` counts a choice from a tally with the same ranked count (no poll opens in this release).
+- `poll` counts a choice from a tally with the same ranked count (no poll opens in this release).
 - **Breaking for a host**: `Act::ElectionOpen` and `SeatKind::ElectionOpen` are removed; a store presents `SeatRow::election_id`, `set`, `window_cand`, `window_held`, `election_grace_secs` and answers the three `CutSpec` items above.
 
 **Added**
