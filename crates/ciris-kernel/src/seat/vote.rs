@@ -9,7 +9,7 @@
 //! Part 1: the id, the seating rows and the lock. Everything here is a function of a set of rows (a causal past), no clock, no hash.
 use super::{
     concluded_in, founding, kind_of, roster_word, seat_scopes, signed_by, CommunityKind, ElectionId, MembersAt, Obj, ObjOf,
-    Persons, SeatKind, SeatLaw, SeatRow, Seats, AGENT,
+    HoldFacts, Persons, SeatKind, SeatLaw, SeatRow, Seats, AGENT,
 };
 use crate::cut::CutSpec;
 use crate::key_end::KeyEndRow;
@@ -28,6 +28,10 @@ pub(super) struct Ctx<'c, 'a, R: SeatRow, S: CutSpec<R>> {
     pub law: &'c SeatLaw,
     pub spec: &'c S,
     pub memo: &'c MembersAt<R>,
+    /// What the host stated of who may hold the duty and which seats have lapsed. NOT in `memo`: the memo holds functions of rows
+    /// (and of the law the pass was built with), so one memo may serve several passes. A host's facts are an input of one
+    /// question, so they travel here, and any cache keyed by them (the lock memo of part 5) is keyed by them too.
+    pub facts: &'c HoldFacts<R::Id, R::Key>,
 }
 
 impl<'c, 'a, R: SeatRow + KeyEndRow, S: CutSpec<R>> Ctx<'c, 'a, R, S> {
@@ -77,7 +81,9 @@ impl<'c, 'a, R: SeatRow + KeyEndRow, S: CutSpec<R>> Ctx<'c, 'a, R, S> {
         let sub = concluded_in(self.c.g.order(), p.iter().map(|&q| self.c.g.row(q)));
         let seats = Seats::build(&sub, self.law, self.spec, None, None, Some(self.memo));
         let agents = seats.holders(AGENT, obj, None);
-        seats.holders("duty", obj, None).into_iter().filter(|k| !agents.contains(k)).collect()
+        // a registered agent's key (an agent registration, or an agent voice's room key) holds no duty as a person either
+        let registered = super::registered_agents_held(self.law, self.spec, sub.cs().iter().map(|&q| sub.g.row(q)));
+        seats.holders("duty", obj, None).into_iter().filter(|k| !agents.contains(k) && !registered.contains(k)).collect()
     }
 
     /// A duty holder's key `k` still stands over `p`: it speaks for a person (`Persons::voice`), or, as a person's genesis key, the
@@ -95,11 +101,17 @@ impl<'c, 'a, R: SeatRow + KeyEndRow, S: CutSpec<R>> Ctx<'c, 'a, R, S> {
     pub(super) fn no_duty_holder(&self, p: &[usize], obj: &ObjOf<R>) -> bool {
         let Some(gi) = self.community(p, obj) else { return false };
         let g = self.row(gi);
+        // the model's shortcut, line for line: a founding that seats a key that is no registered agent, and nothing in `p` that ends
+        // a seat (a lay-down, an unseat, a key's revocation, a rotation record), is not locked, with no need to read the seats. A
+        // rotation ends no key where the revocation of the old one is absent, but the model reads it as one and so do we: the
+        // full reading answers it (H09c to H09g).
         let ends = |q: &usize| {
-            matches!(self.row(*q).seat_kind(), SeatKind::Withdraw | SeatKind::Unseat) || self.row(*q).key_revocation().is_some()
+            let r = self.row(*q);
+            matches!(r.seat_kind(), SeatKind::Withdraw | SeatKind::Unseat) || r.key_revocation().is_some() || r.rotates().is_some()
         };
-        if !self.id_seats(g).is_empty() && !self.memo.lapsed_any() && !p.iter().any(ends) {
-            return false; // a seated holder and nothing that ends a seat: not locked
+        let agents = super::registered_agents_held(self.law, self.spec, p.iter().map(|&q| self.row(q)));
+        if self.id_seats(g).iter().any(|s| !agents.contains(&s.1)) && self.facts.lapsed.is_empty() && !p.iter().any(ends) {
+            return false;
         }
         !self.duty_holders(p, obj).into_iter().any(|k| self.holder_stands(p, &k))
     }
@@ -109,6 +121,12 @@ impl<'c, 'a, R: SeatRow + KeyEndRow, S: CutSpec<R>> Ctx<'c, 'a, R, S> {
         self.law.lock != super::LockLaw::NotRead && self.no_duty_holder(p, obj)
     }
 
+    /// MEMO PLAN (part 5): one answer a host asks is one answer per (past, room). The key is (the row whose concluded causal past `p`
+    /// is, or the sorted head set for a reader's reading; the room; the host's facts as a digest, since facts are an input and not a
+    /// function of rows). It lives in the pass's cache beside the view memo and is dropped with the pass; a MembersAt is new whenever
+    /// the law or the set of rows it was built over differs, never because of facts. `seating_rows` and `no_duty_holder` fill it once,
+    /// `room_locked` and the election id read it.
+    ///
     /// The seating rows over `obj` among the rows `p` (a row's concluded causal past): a row that seats a duty holder and counts: a
     /// founding record that names one (its own index), a conferral of a duty its holder accepted (the conferral's own row), and an
     /// election's acceptance that STANDS in `p`. Part 4 supplies the standing; until then no acceptance is one.

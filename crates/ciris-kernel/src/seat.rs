@@ -13914,8 +13914,6 @@ pub(crate) struct MembersAt<R: SeatRow> {
     rpairs: RefCell<Vec<HeldPair<R>>>,
     // the seat ends behind the reader's line ([`reader_ends`]): no vacancy end for it (H4, the election)
     pub(crate) rends: RefCell<BTreeSet<<R as Row>::Id>>,
-    // the duty seats whose own stated end has passed (a host's fact, [`HoldFacts::lapsed`]); empty unless the host states some
-    pub(crate) lapsed: RefCell<BTreeSet<(<R as Row>::Id, <R as Row>::Key, String)>>,
     // a roster merge's count on one named tip: the tip it is counted at (its heads read as that tip alone, and it
     // seats no key of its own there: counted as an admission at the tip is)
     merge_tip: RefCell<Option<<R as Row>::Id>>,
@@ -14015,11 +14013,6 @@ type GateKey<R> = (
 type HeldPair<R> = (<R as Row>::Id, <R as Row>::Id, BTreeSet<<R as Row>::Key>, ObjOf<R>);
 
 impl<R: SeatRow> MembersAt<R> {
-    /// Whether the host states any duty seat whose own end has passed.
-    pub(crate) fn lapsed_any(&self) -> bool {
-        !self.lapsed.borrow().is_empty()
-    }
-
     /// The changes void for the row being read: its own (S'') and its reader's.
     fn current_void(&self) -> BTreeSet<R::Id> {
         let mut v = self.void.borrow().last().cloned().unwrap_or_default();
@@ -14044,7 +14037,6 @@ impl<R: SeatRow> Default for MembersAt<R> {
             views: RefCell::default(),
             rpairs: RefCell::default(),
             rends: RefCell::default(),
-            lapsed: RefCell::default(),
             merge_tip: RefCell::default(),
             recount_heads: RefCell::default(),
             untaken: RefCell::default(),
