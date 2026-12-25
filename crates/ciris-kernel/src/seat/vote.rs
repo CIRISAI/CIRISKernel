@@ -25,7 +25,7 @@ use alloc::vec::Vec;
 type SeatId<R> = (<R as Row>::Id, <R as Row>::Key, String);
 
 /// The election's reading over one concluded set, with the pass's cache.
-pub(super) struct Ctx<'c, 'a, R: SeatRow, S: CutSpec<R>> {
+pub(super) struct Ctx<'c, 'a, R: SeatRow + KeyEndRow, S: CutSpec<R>> {
     pub c: &'c Concluded<'a, R>,
     pub law: &'c SeatLaw,
     pub spec: &'c S,
@@ -37,9 +37,43 @@ pub(super) struct Ctx<'c, 'a, R: SeatRow, S: CutSpec<R>> {
     /// The rows the reader's roster does not take (its void, its line, the seat ends behind it): `seat.py` `taken` leaves them out of the
     /// seats the lock reads. Like the facts, an input of one question, never a part of a shared key.
     pub untaken: &'c BTreeSet<R::Id>,
+    /// The key lane the person map reads where the spec gives none: a key that revoked itself in the rows read is no voice (the kernel's own
+    /// reading of the rows, `key_end::revoked_in`), as the model's `rep_of` reads it. A spec's own key view is read first.
+    own_keys: OwnKeys<'c, 'a, R>,
+}
+
+/// The kernel's own reading of which keys revoked themselves among the rows a count reads, for the person map: no row is cut (`counts` is
+/// true), a key's own revocation in the rows read ends its voice. Used only where the spec gives no key view.
+struct OwnKeys<'c, 'a, R: SeatRow + KeyEndRow> {
+    c: &'c Concluded<'a, R>,
+}
+
+impl<R: SeatRow + KeyEndRow> crate::key_end::KeyView<R::Id, R::Key> for OwnKeys<'_, '_, R> {
+    fn counts(&self, _row: &R::Id, _key: &R::Key) -> bool {
+        true
+    }
+    fn revoked(&self, key: &R::Key, past: &[R::Id]) -> bool {
+        let rows: Vec<usize> = past.iter().filter_map(|i| self.c.g.idx(i)).filter(|&i| self.c.concluded(i)).collect();
+        crate::key_end::revoked_in(self.c, key, &rows)
+    }
 }
 
 impl<'c, 'a, R: SeatRow + KeyEndRow, S: CutSpec<R>> Ctx<'c, 'a, R, S> {
+    pub(super) fn new(
+        c: &'c Concluded<'a, R>,
+        law: &'c SeatLaw,
+        spec: &'c S,
+        memo: &'c MembersAt<R>,
+        untaken: &'c BTreeSet<R::Id>,
+    ) -> Self {
+        Ctx { c, law, spec, memo, facts: spec.hold_facts(), untaken, own_keys: OwnKeys { c } }
+    }
+
+    /// The key lane the person map reads: the spec's, else the kernel's own over the rows.
+    pub(super) fn kv(&self) -> &dyn crate::key_end::KeyView<R::Id, R::Key> {
+        self.spec.key_view().unwrap_or(&self.own_keys)
+    }
+
     /// Whether key `k` may hold the duty by the host's facts; none stated: nobody.
     pub(super) fn may_hold(&self, k: &R::Key) -> bool {
         self.facts.is_some_and(|f| f.may_hold(k))
@@ -143,7 +177,7 @@ impl<'c, 'a, R: SeatRow + KeyEndRow, S: CutSpec<R>> Ctx<'c, 'a, R, S> {
     fn holder_stands(&self, p: &[usize], k: &R::Key) -> bool {
         let sub = self.np(p);
         let rows: Vec<&R> = sub.cs().iter().map(|&q| sub.g.row(q)).collect();
-        let pp = Persons::over(&rows, self.law, self.spec, None, super::kv_of::<R, _>(self.spec));
+        let pp = Persons::over(&rows, self.law, self.spec, None, self.kv());
         let by_person = pp.voice(k).is_some_and(|rp| self.keys_standing(p, &rp).contains(k));
         if by_person || !self.keys_standing(p, k).is_empty() {
             return true;
@@ -322,7 +356,7 @@ pub fn room_answer<R: SeatRow + KeyEndRow, S: CutSpec<R>>(
 ) -> Result<RoomAnswer<R::Id, R::Key>, RoomWait<R::Id>> {
     let memo = MembersAt::<R>::default();
     let none = BTreeSet::new();
-    let ctx = Ctx { c, law, spec, memo: &memo, facts: spec.hold_facts(), untaken: &none };
+    let ctx = Ctx::new(c, law, spec, &memo, &none);
     let hs: Option<Vec<usize>> = match heads {
         None => None,
         Some([]) => return Err(RoomWait::NoHeads),
@@ -402,7 +436,7 @@ pub fn election_counts<R: SeatRow + KeyEndRow, S: CutSpec<R>>(
     untaken: &BTreeSet<R::Id>,
 ) -> bool {
     let memo = MembersAt::<R>::default();
-    let ctx = Ctx { c, law, spec, memo: &memo, facts: spec.hold_facts(), untaken };
+    let ctx = Ctx::new(c, law, spec, &memo, untaken);
     ctx.election_count(ai, p)
 }
 
@@ -416,7 +450,7 @@ pub fn election_stands<R: SeatRow + KeyEndRow, S: CutSpec<R>>(
     untaken: &BTreeSet<R::Id>,
 ) -> BTreeSet<usize> {
     let memo = MembersAt::<R>::default();
-    let ctx = Ctx { c, law, spec, memo: &memo, facts: spec.hold_facts(), untaken };
+    let ctx = Ctx::new(c, law, spec, &memo, untaken);
     ctx.standing_over(void)
 }
 
@@ -443,7 +477,7 @@ pub fn election_view_stop<R: SeatRow + KeyEndRow, S: CutSpec<R>>(
 ) -> Option<ViewStop> {
     let memo = MembersAt::<R>::default();
     let none = BTreeSet::new();
-    let ctx = Ctx { c, law, spec, memo: &memo, facts: spec.hold_facts(), untaken: &none };
+    let ctx = Ctx::new(c, law, spec, &memo, &none);
     ctx.acceptance_view_why(ai, p).err()
 }
 
@@ -457,7 +491,7 @@ pub fn room_locked_in<R: SeatRow + KeyEndRow, S: CutSpec<R>>(
     untaken: &BTreeSet<R::Id>,
 ) -> bool {
     let memo = MembersAt::<R>::default();
-    let ctx = Ctx { c, law, spec, memo: &memo, facts: spec.hold_facts(), untaken };
+    let ctx = Ctx::new(c, law, spec, &memo, untaken);
     ctx.room_locked(c.cs(), obj)
 }
 

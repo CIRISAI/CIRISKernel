@@ -199,7 +199,7 @@ impl<'c, 'a, R: SeatRow + KeyEndRow, S: CutSpec<R>> Ctx<'c, 'a, R, S> {
         let kv = self.spec.key_view();
         let counts = |q: &R| kv.is_none_or(|kv| kv.counts(q.id(), q.signer()));
         let pn: Vec<&R> = p.iter().map(|&q| self.row(q)).filter(|q| !is_election(self.law, *q)).collect();
-        let pp = Persons::over(&pn, self.law, self.spec, None, crate::seat::kv_of::<R, _>(self.spec));
+        let pp = Persons::over(&pn, self.law, self.spec, None, self.kv());
         let window = self.ticks(secs);
         let mut out = Vec::new();
         for &hi in p {
@@ -256,7 +256,7 @@ impl<'c, 'a, R: SeatRow + KeyEndRow, S: CutSpec<R>> Ctx<'c, 'a, R, S> {
         let agents = members_at(&past, self.law, self.spec, &obj, heads, AGENT);
         mem.retain(|k| !agents.contains(k)); // an agent is no voice and no candidate
         let pn: Vec<&R> = p.iter().map(|&q| self.row(q)).filter(|q| !is_election(self.law, *q)).collect();
-        let pp = Persons::over(&pn, self.law, self.spec, None, crate::seat::kv_of::<R, _>(self.spec));
+        let pp = Persons::over(&pn, self.law, self.spec, None, self.kv());
         let roster = pp.base(&mem); // R13
         let by: BTreeMap<&R::Id, usize> = p.iter().map(|&q| (self.row(q).id(), q)).collect();
         let res: Vec<(usize, R::Key)> = self
@@ -464,7 +464,7 @@ impl<'c, 'a, R: SeatRow + KeyEndRow, S: CutSpec<R>> Ctx<'c, 'a, R, S> {
             let ag = members_at(&past, self.law, self.spec, &obj, &hs, AGENT);
             mem.retain(|k| !ag.contains(k));
             let pnr: Vec<&R> = rn.iter().map(|&q| self.row(q)).collect();
-            let pp = Persons::over(&pnr, self.law, self.spec, None, crate::seat::kv_of::<R, _>(self.spec));
+            let pp = Persons::over(&pnr, self.law, self.spec, None, self.kv());
             let seen: BTreeSet<&R::Key> = v.folded.iter().map(|(k, _)| k).collect();
             early = pp.base(&mem).iter().filter(|k| !v.roster.contains(*k)).all(|k| seen.contains(k));
         }
@@ -483,7 +483,7 @@ impl<'c, 'a, R: SeatRow + KeyEndRow, S: CutSpec<R>> Ctx<'c, 'a, R, S> {
             return false; // R11, R22
         }
         let rnp: Vec<&R> = rows.iter().map(|&q| self.row(q)).filter(|q| !is_election(self.law, *q)).collect();
-        let pp = Persons::over(&rnp, self.law, self.spec, None, crate::seat::kv_of::<R, _>(self.spec));
+        let pp = Persons::over(&rnp, self.law, self.spec, None, self.kv());
         for &di in rows {
             let d = self.row(di);
             if d.seat_kind() != SeatKind::Decline || d.election_id().as_ref() != Some(&e) || g.in_past(ai, di) {

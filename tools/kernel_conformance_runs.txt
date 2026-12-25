@@ -233,3 +233,4 @@ a host that reads none of the regime members (check_regime.py)
 poll_count.py: the count of a choice from a tally
 the host's answer for a room against check_election.py (locked, since, id)
 the moderator election's acceptances against check_election.py and check_election_close.py
+the election and the lock read alike for every reader

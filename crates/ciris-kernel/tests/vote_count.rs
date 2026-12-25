@@ -20,7 +20,7 @@ fn load() -> J {
 fn election_counts_by_model() {
     let fx = load();
     let base = law_of(fx.at("law"));
-    let (mut scen, mut rows_n, mut bad, mut standing_scen) = (0, 0, 0, 0);
+    let (mut scen, mut rows_n, mut bad, mut standing_scen, mut alike, mut alike_bad) = (0, 0, 0, 0, 0, 0);
     for (si, sc) in fx.at("scenarios").arr().iter().enumerate() {
         let (Some(f), Some(stand)) = (sc.get("facts"), sc.get("standing")) else { continue };
         if sc.at("rule").s() != "seat" {
@@ -45,6 +45,26 @@ fn election_counts_by_model() {
         let has_standing = !stand.arr().is_empty();
         scen += 1;
         standing_scen += usize::from(has_standing);
+        // alike on every node (CC 4.5.13, "One result on every node"): an acceptance concludes, and a proposal or an acceptance of an
+        // admission is stopped or not, for every reader as for a reader with no line (`for_reader`'s rows)
+        {
+            let c = conclude(kept(&rows, |_| true), |p: &Past<'_, '_, TRow>| seat_rule(p, &law, &spec, &|_| true), None);
+            let readers: BTreeSet<String> = rows.iter().map(|r| r.signer.clone()).collect();
+            for k in &readers {
+                let (rc, _) = ciris_kernel::seat::for_reader(&c, &law, &spec, Some(k));
+                for i in 0..c.g.len() {
+                    let r = c.g.row(i);
+                    let alike_row = r.policy.as_deref() == Some("moderator_election") || matches!(r.kind.as_str(), "proposal") || (r.kind == "accept" && r.answers.is_some());
+                    if alike_row {
+                        alike += 1;
+                        if rc.concluded(i) != c.concluded(i) {
+                            alike_bad += 1;
+                            eprintln!("scenario {si} reader {k} row {}: concluded {} for the reader, {} for none", r.id, rc.concluded(i), c.concluded(i));
+                        }
+                    }
+                }
+            }
+        }
         for order in orders(&rows) {
             let c = conclude(kept(&order, |_| true), |p: &Past<'_, '_, TRow>| seat_rule(p, &law, &spec, &|_| true), None);
             for (id, want) in want_ids.iter().zip(&want_c) {
@@ -59,6 +79,9 @@ fn election_counts_by_model() {
         }
     }
     eprintln!("election_counts: {scen} scenarios ({standing_scen} with a standing acceptance), {rows_n} row answers, {bad} disagreements");
+    eprintln!("alike for every reader: {alike} row readings, {alike_bad} differ");
     report("the moderator election's acceptances against check_election.py and check_election_close.py", rows_n, bad);
+    report("the election and the lock read alike for every reader", alike, alike_bad);
+    assert_eq!(alike_bad, 0);
     assert_eq!(bad, 0);
 }

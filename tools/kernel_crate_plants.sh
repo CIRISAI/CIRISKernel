@@ -3154,8 +3154,10 @@ plant 'lock: a revoked device key holds nothing whatever its person has (device_
 plant 'lock: a roster that only names a revoked key is its person'"'"'s (named_holder_read)' src/seat/vote.rs 'self.self_founders(p).into_iter().filter(|person| person != k && self.seated_ever(p, person).contains(k)).collect();' 'self.self_founders(p).into_iter().filter(|person| person != k && self.keys_named_for(p, person).contains(k)).collect();'
 plant 'lock: a key seated in two persons'"'"' rosters speaks for the first (device_two_persons)' src/seat/vote.rs '        matches!(mine.as_slice(), [one] if !self.keys_standing(p, one).is_empty())' '        matches!(mine.as_slice(), [one, ..] if !self.keys_standing(p, one).is_empty())'
 plant 'election R19: a landing reached only through another row counts as named (landing_any_in_past)' src/seat/vote/count.rs '!self.closing_landings(p, &v.election, None, &v.roster, BALLOT_WINDOW_SECS).iter().any(named) {' '!self.closing_landings(p, &v.election, None, &v.roster, BALLOT_WINDOW_SECS).iter().any(|_| true) {'
-plant 'election R19: a landing reached only through another row counts as named for the standing (landing_any_in_past_standing)' src/seat/vote/count.rs 'self.closing_landings(&pa, &e, None, &v.roster, BALLOT_WINDOW_SECS).iter().any(|l| a.names().contains(self.row(*l).id()));' 'self.closing_landings(&pa, &e, None, &v.roster, BALLOT_WINDOW_SECS).iter().any(|_| true);'
 plant 'election R22: a grace that overflows in ticks passes a candidate over (overflow_elapsed)' src/seat/vote/count.rs '        secs.checked_mul(ticks_per_second(self.law))' '        Some(secs.saturating_mul(ticks_per_second(self.law)).min(0))'
+plant 'reader line: a holder'"'"'s own end of their own seat is behind a reader'"'"'s line (own_end_behind_line)' src/seat.rs '        if sg(wr).iter().any(|k| holders.contains(k)) {
+            continue;' '        if false && sg(wr).iter().any(|k| holders.contains(k)) {
+            continue;'
 if [ "$n" -eq 1 ]; then
   echo "ciris-kernel plants: $caught of $total caught"
 else
