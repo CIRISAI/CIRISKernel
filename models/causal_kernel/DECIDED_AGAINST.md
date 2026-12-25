@@ -30,6 +30,8 @@ The reader's current starts are its starts by (a) to (c) in Y's group, leaving o
 6. Y cites a KeyPackage signed by a key of the reader that names a Commit reaching X. That is the reader's ask.
 7. O is the persons seated at the newest roster heads among the Commits the reader holds, less the reader's person and X's signer's person. Where X's signer is the reader's own person, or O is empty, nothing more is asked. Otherwise a Commit, Welcome or KeyPackage that reaches X, signed by a person seated at the head it names, is signed by a person of O or by another device of the reader's own person.
 
+An agent is no person. It is in no O and endorses nothing. Where an agent signs X, nothing is waived: an endorsement from a person of O or from another device of the reader's own person is asked even where O is empty. An agent that is the reader is its own party.
+
 "Reaches" is by MLS rows naming each other: a Commit its chain, a Welcome the Commit it cites, a KeyPackage the Commits it names. Y itself is the endorsing row when somebody other than X's signer makes it. A person is read through the rows where they show whose key it is, else by key.
 A Commit, row or link not held gives no start until it is held. The case holds for a call's group and a room's. In a private room the person is the voice, read through its roster by the same function.
 
@@ -53,8 +55,9 @@ A Commit, row or link not held gives no start until it is held. The case holds f
 | Bob's phone follows c3; the laptop is the reader | DE.15 | the phone's rows acknowledge nothing for the laptop |
 | the founder (its first row is its own first Commit, no join row): alone; a later Commit on a line others extended; removed and welcomed again; with a resignation and a message | DF.1 to DF.4 | as 0.12.1, except where a plain message was the acknowledgement |
 | a device that joined, wrote no join row, signed no Commit | DF.5 to DF.5c | still a Joiner: its Welcome is a start |
+| an agent: signs X; signs X and Y; in a room of the reader's person and the agent only; makes Y beside three people; is the reader | DG.1 to DG.5 | an agent alone moves nobody's device; it endorses nothing; as the reader it is its own party |
 
-Planted breaks, one for each: conditions 1 to 7 and their parts, the current-start filter, the group, the roster read (X's head, F's head, a union), another device, X's signer's own person, the person reading, the acknowledgement by the causal past, by the chain, by own Commits off, by own Commits through `further_prev`, by person.
+Planted breaks, one for each (the agent as a person among them): conditions 1 to 7 and their parts, the current-start filter, the group, the roster read (X's head, F's head, a union), another device, X's signer's own person, the person reading, the acknowledgement by the causal past, by the chain, by own Commits off, by own Commits through `further_prev`, by person.
 
 ## Near misses that stay no, one for each condition
 
@@ -78,7 +81,7 @@ A founder never has a join row. Its first Commit has no `prev` and acknowledges 
 - Another device of the reader's own person stands in for a third person: a member who also persuades that device passes.
 - A reader that holds no admission of a third person cannot be told of that person (DE.10d). A person who joins after Y can turn a yes into a no before the reader takes Y (DE.11b); once its join row names Y, Y stays a start by (c) (DE.11c).
 - A Commit the reader signed on a line acknowledges the Commits on that line, as the line it holds. Nobody else can change that chain: the Commit's `prev` is the reader's choice and the chain beyond it is fixed by the Commits it names. On a branch that lost, the Commits acknowledged are that branch's, and it is the reader's own start there that X decides against (DE.19).
-- Persons not shown by the rows are read by key. An agent's key was not tried.
+- Persons not shown by the rows are read by key. An agent's rows are read as its key (its owner binding is not read here).
 
 ## Facts the case reads from a row (for a host's adapter)
 

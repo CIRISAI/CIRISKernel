@@ -1450,6 +1450,42 @@ DSF += [
     ("DF.5c with the resignation and the message: still a Joiner (0.12.1: no start, DT.2)", dview(FJ2, D2), D2, ["c2b"]),
     ("DF.5d the same read as 0.12.1", dview(FJ2, D2), D2, [], OLD121),
 ]
+# an agent: seated over the room in scope `agent`; no person. It is in no O, endorses nothing, and where it signs X nothing is waived
+def agoff(cosigners):
+    return dict(M.ST.offer("ag", "a", "AG", "agent", "f", "group", ("addp",), head=("addp",), policy="community_invite", cosigners=cosigners), mls=mv(1, S0))
+
+
+AGW2 = DAB2 + [agoff(("AG", "a", "p1"))]                        # a room of two people and an agent
+AGW3 = DAB3 + [agoff(("AG", "a", "b"))]                          # three people and an agent
+G0AG = dm("g0", leaves=("d1",), head=("ag",), also=("ag",))      # the newest roster head the reader holds seats the agent
+PEOPLEAG = [G0AG] + PEOPLE2[1:]
+C3AG = SG(dm("c3", "c2a", ("c2b",), leaves=L4, also=("ag",)), "AG")
+KAG = [dict(kpg(i, S0), signer="AG") for i in ("kaga", "kagb")]
+C4G = lambda who: SG(dm("c4", "c3", cites=("kask",), also=("kask", "ag"), leaves=L4, head=("ag",)), who)
+BOTHAG = AGW3 + KAG + [dict(kpg("kaskg", S0), signer="AG", names=("c3",))]
+DSF += [
+    ("DG.1 an agent signs X (c3) and a person (a) makes Y: O holds the person a, Y is her row: a start",
+     two(JOINB, C3AG, ASK3, C4("a"), W4("a"), base=PEOPLEAG, world=AGW2), D2, ["c2b", "c4"]),
+    ("DG.2 an agent signs X and Y: nobody endorses, an agent alone moves nobody's device: no start",
+     two(JOINB, C3AG, ASK3, C4("AG"), W4("AG"), base=PEOPLEAG, world=AGW2), D2, ["c2b"]),
+    ("DG.3 a room of the reader's person and an agent only (O empty), X and Y by the agent: nothing is waived for an agent: no start",
+     two(JOINB, C3AG, ASK3, C4("AG"), W4("AG"), world=[x for x in world1p(False)] + [agoff(("AG", "p1"))], base=[G0AG] + BASE1P[1:]), D2, ["c2b"]),
+    ("DG.3b the same with Y by the reader's other device d3: a start",
+     two(JOINB, C3AG, ASK3, C4("d3"), W4("d3"), world=[x for x in world1p(False)] + [agoff(("AG", "p1"))], base=[G0AG] + BASE1P[1:]), D2, ["c2b", "c4"]),
+    ("DG.3c the same with an agent read as a person (`da_agent_person`): O is empty, nothing is asked: a start",
+     two(JOINB, C3AG, ASK3, C4("AG"), W4("AG"), world=[x for x in world1p(False)] + [agoff(("AG", "p1"))], base=[G0AG] + BASE1P[1:]), D2, ["c2b", "c4"], ("da_agent_person",)),
+    ("DG.4 three people and an agent: X by a, Y by the agent: the agent is not the third person's voice: no start",
+     two(JOINB, C3A, ASK3, C4G("AG"), W4("AG"), base=PEOPLEAG, world=AGW3), D2, ["c2b"]),
+    ("DG.4b the same with the agent read as a person: a start",
+     two(JOINB, C3A, ASK3, C4G("AG"), W4("AG"), base=PEOPLEAG, world=AGW3), D2, ["c2b", "c4"], ("da_agent_person",)),
+    ("DG.4c Y by b, the third person: a start", two(JOINB, C3A, ASK3, C4("b"), W4("b"), base=PEOPLEAG, world=AGW3), D2, ["c2b", "c4"]),
+    ("DG.5 the agent is the reader (cut off, added on both branches, took c2b), X by a, Y by Bob's phone d1: a start (an agent as reader is its own party; O holds b and p1)",
+     dview(BOTHAG + KPS2 + [
+         G0AG, SG(dm("c2a", "g0", cites=("kaga",), leaves=("d1",), head=("ag",), also=("ag",)), "a"), SG(dm("c2b", "g0", cites=("kagb",), leaves=("d1",), head=("ag",), also=("ag",)), "d1"),
+         SG(DW("wa", "c2a", "AG"), "a"), SG(DW("wb", "c2b", "AG"), "d1"), dict(CK.row("jb", "key_package", "AG", ("c2b",), suite=S0)),
+         SG(dm("c3", "c2a", ("c2b",), leaves=("d1",), head=("ag",), also=("ag",)), "a"), dict(kpg("kaskg2", S0), signer="AG", names=("c3",)),
+         SG(dm("c4", "c3", cites=("kaskg2",), also=("kaskg2", "ag"), leaves=("d1",), head=("ag",)), "d1"), SG(DW("w4", "c4", "AG"), "d1")], ["AG"]), ["AG"], ["c2b", "c4"]),
+]
 for _e in DSF:
     DMC.append((_e[0], _e[1], _e[2], _e[4] if len(_e) > 4 else (), _e[3]))
 
@@ -1526,7 +1562,7 @@ DA_PLANTS = ["decided_against_off", "da_x_not_standing", "da_further_unread", "d
              "da_head_unread", "da_causal_past", "da_some_start", "da_all_starts", "da_further_start_only", "da_group_unread", "da_one_x", "ack_unread",
              "da_full_x", "da_loose_tree_unread", "da_loose_head_unread", "da_loose_mls_unread",
              "da_ask_off", "da_endorse_off", "da_endorse_by_key", "da_endorse_unseated",
-             "da_roster_of_x", "da_sibling_off", "da_xsigner_own_off", "da_o_unread", "ack_chain", "ack_own_commit_off", "ack_own_further", "ack_by_person", "ack_past_causal", "da_roster_of_f", "da_roster_union"]
+             "da_roster_of_x", "da_sibling_off", "da_xsigner_own_off", "da_o_unread", "ack_chain", "da_agent_person", "ack_own_commit_off", "ack_own_further", "ack_by_person", "ack_past_causal", "da_roster_of_f", "da_roster_union"]
 
 
 def m11_answers():

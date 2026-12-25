@@ -937,9 +937,14 @@ def decided_against_arm(S, me, w, ctx, starts):
         top = {h for h in named if not any(g != h and h in S.anc[g] for g in named)}
         newest = sorted({min(r["id"] for r in ctx.commits if h in (r.get("head") or ())) for h in top})
 
+        # an agent is no person: it is in no O, endorses nothing, and where it signs X nothing is waived (an agent alone never moves a person's
+        # device). MUTATION da_agent_person reads an agent as a person.
+        agents = frozenset() if "da_agent_person" in MUT else ST.agent_keys(list(S.Cs))
+
         def endorsed(i):
             x = S.by[i]
             xp = person(x)
+            x_agent = xp in agents and xp not in mine_p
             if xp in mine_p and "da_xsigner_own_off" not in MUT:
                 return True
             if "da_roster_of_x" in MUT:
@@ -955,8 +960,8 @@ def decided_against_arm(S, me, w, ctx, starts):
                 at = ST.members_at_row(S, h, ctx.room)
                 if not isinstance(at, tuple):
                     others |= set(at)
-            others -= mine_p | {xp}
-            if not others and "da_o_unread" not in MUT:
+            others -= mine_p | {xp} | agents
+            if not others and not x_agent and "da_o_unread" not in MUT:
                 return True
             for r in S.Cs:
                 if not ctx.chain_has(r, i) or not r.get("head"):
