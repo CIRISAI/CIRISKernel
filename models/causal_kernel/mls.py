@@ -355,18 +355,55 @@ class _Stands:
             self.memo[i] = self._core(i, r, True)
         return self.memo[i]
 
-    def _core(self, i, r, with_names):
+    def loose(self, i):
+        """Standing as a reader reads it that holds the trees of only some Commits ("decided against", condition 1): as `stands`,
+        except that a Commit stating NO tree is read by every check that needs none (held, a Commit, a head stated and held, its
+        cited rows held, its mls its head version's, its names of its own group and themselves loosely standing); a tree that IS
+        stated is held to `members_for_commit` as before. True, False or ("wait", id). MUTATIONS da_loose_tree_unread (a stated
+        tree is not read), da_loose_head_unread (no head is no failure), da_loose_mls_unread (the mls and the group are not read)."""
+        memo = self.__dict__.setdefault("_loose", {})
+        if i in memo:
+            return memo[i]
+        S = self.S
+        if not _held(S, i):
+            return ("wait", i)
+        r = S.by[i]
+        if r["kind"] != "commit":
+            return False
+        memo[i] = False
+        cited = list(r.get("head") or ()) + _names(r) + list(r.get("cites") or ())
+        waits = sorted(x for x in cited if not _held(S, x))
+        if waits:
+            memo[i] = ("wait", waits[0])
+            return memo[i]
+        subs = [self.loose(n) for n in _names(r)]
+        w = sorted(x[1] for x in subs if isinstance(x, tuple))
+        if w:
+            memo[i] = ("wait", w[0])
+        elif not all(x is True for x in subs):
+            memo[i] = False
+        else:
+            memo[i] = self._core(i, r, True, loose=True)
+        return memo[i]
+
+    def _core(self, i, r, with_names, loose=False):
         """The checks of one Commit read against its own tree (M13: `commit_stands_alone`), written once: it states a head and
         a tree, its tree holds no leaf that is not a leaf at its head, its mls is its head version's and well-formed, its
         cited KeyPackages state its suite. `with_names` adds what it reads of the Commits it names (gen and call)."""
         S = self.S
-        if not r.get("head") or r.get("leaves") is None:
+        if not r.get("head"):
+            return bool(loose and "da_loose_head_unread" in MUT)
+        if r.get("leaves") is None and not loose:
             return False
-        if "skip_removal" in MUT:
+        if loose and (r.get("leaves") is None or "da_loose_tree_unread" in MUT):
+            ok = True
+        elif "skip_removal" in MUT:
             ok = True
         else:
             at = members_for_commit(S, self.room, i)
             ok = ("wait", at[1]) if isinstance(at, tuple) else set(r["leaves"]) <= set(at)
+        if loose and "da_loose_mls_unread" in MUT:
+            return ok
         return self._m2(i, r, with_names) if ok is True else ok
 
     def alone(self, i):
@@ -655,7 +692,78 @@ class _ArmsCtx:
         self.S, self.room, self.full, self.me = S, room, full, me
         self.commits = [r for r in S.Cs if r["kind"] == "commit"]
         self.standing = {r["id"] for r in self.commits if full.stands(r["id"]) is True}
-        self.mine = [r for r in S.Cs if r["signer"] in me]                    # every held row signed by a key of `me`
+        self.mine = [r for r in S.Cs if r["signer"] in me]                    # every held row signed by a key of `me` (by DEVICE)
+        if "ack_by_person" in MUT:                                            # the break: every row of the reader's PERSON
+            ps = {ST.author_person_at(S, r["id"], r["signer"]) or r["signer"] for r in self.mine}
+            self.mine = [r for r in S.Cs if (ST.author_person_at(S, r["id"], r["signer"]) or r["signer"]) in ps]
+
+    def once(self, key, build):
+        """What is found once per call (the arms are asked for every counting Welcome): `build()` the first time, then the same."""
+        memo = self.__dict__.setdefault("_once", {})
+        if key not in memo:
+            memo[key] = build()
+        return memo[key]
+
+    def reach(self, row):
+        """The Commits a row of the device reaches by MLS rows naming each other ("an acknowledgement is read from MLS rows only"): a Commit reaches itself and its chain (prev, further_prev); a Welcome the Commit it cites; a KeyPackage (a join row, an ask) the
+        Commits it names. No other row reaches any: not a message, a resignation, a grant or a roster row."""
+        memo = self.__dict__.setdefault("_reach", {})
+        i = row["id"]
+        if i not in memo:
+            S = self.S
+            if row["kind"] == "commit":
+                memo[i] = _chain(S, i)
+            elif row["kind"] == "welcome":
+                memo[i] = _chain(S, row["cites"]) if row.get("cites") in S.by else set()
+            elif row["kind"] == "key_package":
+                out = set()
+                for n in row.get("names") or ():
+                    if n in S.by and S.by[n]["kind"] == "commit":
+                        out |= _chain(S, n)
+                memo[i] = out
+            else:
+                memo[i] = set()
+        return memo[i]
+
+    def past_has(self, row, c):
+        """Whether the row of the device acknowledges the Commit c, in arms (a), (b3) and (c): only where it NAMES c itself (`direct`): a join row's
+        cited Commit, a Welcome's Commit, a Commit's own prev or further_prev; nothing is followed further. MUTATIONS ack_chain (followed through MLS
+        rows naming each other, `reach`), ack_past_causal (the causal past: through a resignation's trusted_through, a roster head, any row)."""
+        if "ack_past_causal" in MUT:
+            return c in self.S.anc[row["id"]]
+        if "ack_chain" in MUT:
+            return self.chain_has(row, c)
+        return c in self.direct(row)
+
+    def chain_has(self, row, c):
+        """The same for conditions 6 and 7: by the chain of MLS rows (`reach`), however far (MUTATION ack_past_causal: the causal past)."""
+        if "ack_past_causal" in MUT:
+            return c in self.S.anc[row["id"]]
+        return c in self.reach(row) and c != row["id"]
+
+    def direct(self, row):
+        """The Commits a row of the device acknowledges by naming them (nothing followed further): a Commit its `prev` and `further_prev`, and, where the
+        reader signed the Commit, every Commit on its `prev` line (not through `further_prev`); a Welcome the Commit it cites; a KeyPackage (a join row, an
+        ask) the Commits it names. MUTATIONS ack_own_commit_off, ack_own_further."""
+        S = self.S
+        if row["kind"] == "commit":
+            out = {n for n in _names(row) if n in S.by and S.by[n]["kind"] == "commit"}
+            if row["signer"] in self.me and "ack_own_commit_off" not in MUT:
+                # a Commit the reader signed acknowledges every Commit on its prev line: whoever signs one holds the group's state on that line
+                c, seen = row.get("prev"), set()
+                while c in S.by and S.by[c]["kind"] == "commit" and c not in seen:
+                    seen.add(c)
+                    out.add(c)
+                    c = S.by[c].get("prev")
+                if "ack_own_further" in MUT:                       # the break: followed through further_prev as well
+                    for f in row.get("further") or ():
+                        out |= _chain(S, f)
+            return out
+        if row["kind"] == "welcome":
+            return {row["cites"]} if row.get("cites") in S.by else set()
+        if row["kind"] == "key_package":
+            return {n for n in row.get("names") or () if n in S.by and S.by[n]["kind"] == "commit"}
+        return set()
 
     def cites_mine(self, x):
         """Whether the Commit x CITES a key_package row signed by a key of `me`."""
@@ -692,12 +800,14 @@ def welcome_start_arms(S, room, me, w, ctx):
         founder = "joiner_founder_unread" in MUT or not any(_group(x) == grp for x in ctx.commits if x["signer"] in me)
         acked = "joiner_ack_unread" in MUT or not any(
             any(z["kind"] == "commit" and _group(z) == grp and ctx.cites_mine(z)
-                for z in ctx.commits if z["id"] == y["id"] or z["id"] in S.anc[y["id"]])
+                for z in ctx.commits if z["id"] == y["id"] or ctx.past_has(y, z["id"]))
             for y in ctx.mine)
         a = founder and acked
     if a:
         return True
-    if "ack_unread" not in MUT and r["signer"] not in me and any(y["id"] != c and c in S.anc[y["id"]] for y in ctx.mine):
+    if "ack_unread" not in MUT and r["signer"] not in me and any(
+            y["id"] != c and ctx.past_has(y, c)
+            for y in ctx.mine):
         return True
     if "asked_unread" in MUT:
         return False
@@ -720,7 +830,8 @@ def welcome_start_arms(S, room, me, w, ctx):
             and ((x["id"] in anc and "asked_reused" not in MUT) or (x["id"] in ctx.standing and "asked_answer_by_full_only" not in MUT))
             for x in ctx.commits)
         b3 = "asked_own_row_unread" in MUT or not any(
-            a in S.anc[y["id"]] and ("asked_own_row_standing" not in MUT or y["id"] in ctx.standing) for y in ctx.mine)
+            a in S.anc[y["id"]] and ("asked_own_row_standing" not in MUT or y["id"] in ctx.standing)
+            and ("ack_past_causal" in MUT or y["kind"] in ("commit", "welcome", "key_package")) for y in ctx.mine)
         if b1 and b3:
             return True
     return False
@@ -750,7 +861,201 @@ def welcome_starts(S, room, me):
     if not cands:
         return set()
     ctx = _ArmsCtx(S, room, me)
-    return {w["cites"] for w in cands if welcome_start_arms(S, room, me, w, ctx)}
+    ctx.cands = {w["cites"] for w in cands}
+    base = {w["cites"] for w in cands if welcome_start_arms(S, room, me, w, ctx)}
+    if "decided_against_off" in MUT:
+        return base
+    # "Decided against" (the fourth case): read over the starts of arms (a) to (c) ONLY, never over a start this case gives
+    extra = {w["cites"] for w in cands if w["cites"] not in base and decided_against_arm(S, me, w, ctx, base)}
+    return base | extra
+
+
+def _chain(S, c):
+    """The Commits in the past of the Commit `c` by `refs.prev` and `refs.further_prev` alone, `c` itself included, over the rows
+    held (a name not held ends that path). Not the causal past: a KeyPackage row a Commit cites, or any other name, is not a link."""
+    out, todo = set(), [c]
+    while todo:
+        i = todo.pop()
+        if i in out or not _held(S, i) or S.by[i]["kind"] != "commit":
+            continue
+        out.add(i)
+        todo += _names(S.by[i])
+    return out
+
+
+def decided_against_arm(S, me, w, ctx, starts):
+    """Decided against (the fourth case of a reader's start, for calls and rooms alike). The counting Welcome `w`, citing the
+    Commit Y, makes Y a start for the reader `me` where EVERY current start s of the reader is decided against: there is a
+    Commit X for which ALL hold:
+    (1) X stands by the reading with no start, read for a reader that may hold no tree of X or of its chain (`_Stands.loose`);
+    (2) X names in `refs.further_prev` a Commit F that is s or has s in its past (by prev and further_prev);
+    (3) the Commit P that X names in `refs.prev` is not s and does not have s in its past (same links);
+    (4) Y is X or has X in its past (same links);
+    (5) every roster head X names is a head Y names or is in the causal past of one.
+    The reader's current starts: its starts of Y's group by arms (a) to (c), minus any that another of them has in its past; there
+    must be one. A start this case gives is no `s` here, so a start it gives never changes whether anything stands.
+    (6) Y is not X and spends a KeyPackage of the reader that has X in its causal past; (7) another person's row, seated at the head it
+    names, has X in its causal past (Y counts). Marks da_ask_off (6), da_endorse_off (7), da_endorse_by_key, da_endorse_unseated.
+    Marks: da_full_x (1, the first wording), da_x_not_standing (1, alone), da_further_unread (2), da_prev_unread (3), da_prev_exclusive (3 reads P != s only),
+    da_cited_unrelated (4), da_head_unread (5), da_causal_past (links are the whole causal past), da_some_start (some current
+    start), da_all_starts (every start, not only the current ones), da_further_start_only (2: F is s itself), da_group_unread
+    (starts of every group), da_one_x (one X for every start)."""
+    y = w["cites"]
+    ry = S.by[y]
+    grp = _group(ry)
+    T = sorted(s for s in starts if "da_group_unread" in MUT or _group(S.by[s]) == grp)
+    memo = {}
+
+    def past(c):
+        if c not in memo:
+            memo[c] = ({c} | S.anc[c]) if "da_causal_past" in MUT else _chain(S, c)
+        return memo[c]
+    cur = T if "da_all_starts" in MUT else [s for s in T if not any(t != s and s in past(t) for t in T)]
+    if "da_full_x" in MUT:                               # the first wording: X stands by the full reading, every tree read
+        stands = lambda i: i in ctx.standing
+    elif "da_x_not_standing" in MUT:                     # X stands alone
+        stands = lambda i: ctx.full.alone(i) is True
+    else:                                                # X and its chain stand by every check that needs no tree
+        stands = lambda i: ctx.full.loose(i) is True
+    xs = sorted(x["id"] for x in ctx.commits if stands(x["id"]))
+    xs = [i for i in xs if "da_cited_unrelated" in MUT or i == y or i in past(y)]
+    if "da_head_unread" not in MUT:
+        xs = [i for i in xs if all(any(h == g or h in S.anc[g] for g in ry.get("head") or ()) for h in S.by[i].get("head") or ())]
+
+    if "da_ask_off" not in MUT:
+        # (6) Y is not X, and Y spends (cites) a KeyPackage of the reader that has X in its causal past: the reader's own ask, before Y
+        kps = [k for k in ry.get("cites") or () if k in S.by and S.by[k]["kind"] == "key_package" and S.by[k]["signer"] in ctx.me]
+        xs = [i for i in xs if i != y and any(ctx.chain_has(S.by[k], i) for k in kps)]
+    if "da_endorse_off" not in MUT:
+        # (7) where the reader's roster seats a person other than the reader's and X's signer, a row held and concluded with X in its
+        # past is signed by such a person or by another device of the reader's own person, and its signer is seated at the head the row
+        # names; where it seats nobody else, or X's signer is the reader's own person, nothing more is asked. The roster is the one at
+        # the newest roster heads among the Commits the reader holds, not a head somebody named for X, F or Y (X's signer chooses the head
+        # X names, and may sign an F of its own): MUTATIONS da_roster_of_x, da_roster_of_f, da_roster_union.
+        def build():
+            seen = {}
+
+            def real(r):
+                if r["id"] not in seen:
+                    p = ST.author_person_at(S, r["id"], r["signer"])
+                    seen[r["id"]] = r["signer"] if p is None else p
+                return seen[r["id"]]
+            person = (lambda r: r["signer"]) if "da_endorse_by_key" in MUT else real     # who is excluded: by person, or (the break) by key
+            tips_cache = {}
+
+            def key_persons(k):
+                """The persons of a key, read at the newest rows it signed (those no other row of that key has in its past): one reading for a key
+                however many rows it signed, not one for each row (MUTATION da_endorse_by_key: the key itself)."""
+                if k not in tips_cache:
+                    if "da_endorse_by_key" in MUT:
+                        tips_cache[k] = frozenset({k})
+                    else:
+                        rows = [r for r in S.Cs if r["signer"] == k]
+                        tips = [r for r in rows if not any(r["id"] in S.anc[o["id"]] for o in rows if o is not r)]
+                        read = frozenset(real(r) for r in tips)
+                        # a newest row that shows no person (the key reads as itself) says nothing of whose key it is: it is left out where another shows one
+                        # (MUTATION da_key_bare_counts: it counts as a person, and the key reads as two)
+                        shown = read if "da_key_bare_counts" in MUT else frozenset(q for q in read if q != k)
+                        tips_cache[k] = shown or read or frozenset({k})
+                return tips_cache[k]
+            mine_p = frozenset().union(*[key_persons(k) for k in ctx.me]) if ctx.me else frozenset()
+
+            # the newest roster heads among the held Commits: the heads they name that no other such head has in its past; each is
+            # read through a Commit that names it (the roster at that Commit's own heads)
+            named = {h for r in ctx.commits if r.get("head") for h in r["head"] if h in S.by}
+            top = {h for h in named if not any(g != h and h in S.anc[g] for g in named)}
+            newest = sorted({min(r["id"] for r in ctx.commits if h in (r.get("head") or ())) for h in top})
+
+            # an agent is no person: it is in no O, endorses nothing, and where it signs X nothing is waived (an agent alone never moves a person's
+            # device). MUTATION da_agent_person reads an agent as a person.
+            agents = frozenset() if "da_agent_person" in MUT else ST.agent_keys(list(S.Cs))
+            owners = {}                                   # an agent's owner, read once per key: the one owner reading (`seat.live_owner`)
+
+            def owner_of(k):
+                if k not in owners:
+                    owners[k] = ST.live_owner(S, k)
+                return owners[k]
+            return real, person, mine_p, newest, agents, owner_of, key_persons, {}
+
+        # found once per call (the arms are read for every counting Welcome): the persons, the newest rosters, the agents, the owners
+        real, person, mine_p, newest, agents, owner_of, key_persons, seat_memo = ctx.once(("c7", "da_endorse_by_key" in MUT, "da_agent_person" in MUT), build)
+
+        def endorsed(i):
+            x = S.by[i]
+            xp = person(x)
+            x_agent = xp in agents and xp not in mine_p
+            # where an agent signs X its owner goes with it: not in O and no second voice; where no one owner is shown (none, or two) no person can be
+            # told apart from the owner and only another device of the reader's own person is a second voice (MUTATION da_owner_in_o keeps the owner in O)
+            x_owner = owner_of(xp) if x_agent and "da_owner_in_o" not in MUT else None
+            no_voice = x_agent and x_owner is None and "da_owner_in_o" not in MUT
+            if xp in mine_p and "da_xsigner_own_off" not in MUT:
+                return True
+            if "da_roster_of_x" in MUT:
+                heads = [i]                                                  # the head X names (X's signer chooses it)
+            elif "da_roster_of_f" in MUT:                                    # the head of the Commits F (a Commit M signs may be one)
+                heads = [f for f in x.get("further") or () if not cur or any(s in past(f) for s in cur)]
+            elif "da_roster_union" in MUT:                                   # the heads of s, every F, X and Y
+                heads = list(cur) + list(x.get("further") or ()) + [i, y]
+            else:
+                heads = newest                                               # the newest roster heads among the rows the reader holds
+            others = set()
+            for h in heads:
+                at = ST.members_at_row(S, h, ctx.room)
+                if not isinstance(at, tuple):
+                    others |= set(at)
+            others -= mine_p | {xp} | agents | ({x_owner} if x_owner is not None else set())
+            if no_voice:
+                others = set()
+            if not others and not x_agent and "da_o_unread" not in MUT:
+                return True
+            for r in S.Cs:
+                if not r.get("head") or not ctx.chain_has(r, i):
+                    continue
+                ps = key_persons(r["signer"])
+                if len(ps) != 1:
+                    continue                           # a key that shows two persons at its newest rows (or X's signer's at one): no voice at all
+                sibling = bool(ps & mine_p) and r["signer"] not in ctx.me and "da_sibling_off" not in MUT
+                ok = [q for q in ps if q != xp and (q not in mine_p or sibling) and (q in others or sibling)]
+                if not ok:
+                    continue
+                # the roster a row names, read once for each thing it is read from: the heads AND the seat-lane and key rows in the row's past (a member's
+                # own leaving binds by causal past, so two rows naming one head may have two rosters). MUTATION da_seat_memo_by_heads: the heads alone
+                hk = tuple(r["head"]) if "da_seat_memo_by_heads" in MUT else (tuple(r["head"]), tuple(sorted(
+                    q["id"] for q in S.Cs if q["kind"] not in ("commit", "welcome", "key_package", "leaf_vouch", "leaf_withdraw", "note")
+                    and q["id"] in S.anc[r["id"]])))
+                if hk not in seat_memo:
+                    seat_memo[hk] = ST.members_at_row(S, r["id"], ctx.room)
+                at = seat_memo[hk]
+                if "da_endorse_unseated" in MUT or (not isinstance(at, tuple) and any(q in at for q in ok)):
+                    return True
+            return False
+        xs = [i for i in xs if endorsed(i)]
+
+    def against(xi, s):
+        x = S.by[xi]
+        p = x.get("prev")
+        if "da_further_unread" in MUT:
+            two = True
+        elif "da_further_start_only" in MUT:
+            two = s in (x.get("further") or ())
+        else:
+            two = any(s in past(f) for f in x.get("further") or ())
+        if "da_prev_unread" in MUT:
+            three = True
+        elif p is None:
+            three = False
+        elif "da_prev_exclusive" in MUT:
+            three = s not in (past(p) - {p})
+        else:
+            three = s not in past(p)
+        return two and three
+    if not cur:
+        return False
+    if "da_one_x" in MUT:
+        return any(all(against(xi, s) for s in cur) for xi in xs)
+    if "da_some_start" in MUT:
+        return any(against(xi, s) for xi in xs for s in cur)
+    return all(any(against(xi, s) for xi in xs) for s in cur)
 
 
 class _StandsFrom:

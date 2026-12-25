@@ -1935,7 +1935,7 @@ plant "mls commit: a Commit's delta is read from the empty group" src/mls.rs 'So
         }' 'Some(r) if r.is_commit() => {
             delta_by(None, commit, |h| members_for_commit(c, law, spec, who, room, h))
         }'
-plant "mls commit: a Commit stating no tree stands" src/mls.rs '        let Some(tree) = r.commit_leaves() else { return Ok(false) };' '        let Some(tree) = r.commit_leaves() else { return Ok(true) };'
+plant "mls commit: a Commit stating no tree stands" src/mls.rs '            None => return Ok(false),' '            None => return Ok(true),'
 plant "mls commit: a row that is not a Commit stands" src/mls.rs '        if !r.is_commit() {
             return Ok(false);
         }' '        if false {
@@ -1981,15 +1981,88 @@ plant "mls m13': a Welcome makes a start whatever the reader has signed" src/mls
 plant "mls m13': arm (a) is no Commit of the group standing by the full reading" src/mls.rs '(!founded && !acked) ||' '!standing.iter().any(|&q| group(c.g.row(q)) == grp) ||'
 plant "mls m13': arm (a) reads the heads of the group (the a' form)" src/mls.rs '(!founded && !acked) ||' '!standing.iter().any(|&h| group(c.g.row(h)) == grp && !standing.iter().any(|&o| c.g.row(o).commit_prev() == Some(c.g.row(h).id()) || c.g.row(o).commit_further_prev().contains(c.g.row(h).id())) && c.g.row(h).commit_leaves().is_some_and(|ls| ls.iter().any(|k| me.contains(k)))) ||'
 plant "mls m13': arm (a) does not read the Commits the reader signed" src/mls.rs 'let founded = commits.iter().any(|&e| group(c.g.row(e)) == grp && own(e));' 'let founded = false;'
-plant "mls m13': arm (a) does not read the rows the reader signed after a Commit citing its KeyPackage" src/mls.rs 'let acked = mine.iter()' 'let acked = false && mine.iter()'
+plant "mls m13': arm (a) does not read the rows the reader signed after a Commit citing its KeyPackage" src/mls.rs 'let acked = commits' 'let acked = false && commits'
 plant "mls m13': the ack of C is not read" src/mls.rs 'let acknowledged = !own(ci) &&' 'let acknowledged = false &&'
 plant "mls m13': the ask is not read" src/mls.rs ' || asked(ci)' ''
 plant "mls m13': an ask by any signer counts" src/mls.rs 'let signed = |r: &R| me.contains(r.signer());' 'let signed = |_r: &R| true;'
 plant "mls m13': one ask serves a second re-add in C's past" src/mls.rs '&& (c.g.in_past(e, ci) || standing.contains(&e))' '&& standing.contains(&e)'
 plant "mls m13': an answer counts only in C's past" src/mls.rs '&& (c.g.in_past(e, ci) || standing.contains(&e))' '&& c.g.in_past(e, ci)'
-plant "mls m13': an own row does not answer the ask" src/mls.rs 'let b3 = !mine.iter().any(|&y| c.g.in_past(a, y));' 'let b3 = true;'
-plant "mls m13': only a standing own row answers the ask" src/mls.rs '|&y| c.g.in_past(a, y));' '|&y| c.g.in_past(a, y) && standing.contains(&y));'
+plant "mls m13': an own row does not answer the ask" src/mls.rs 'let b3 = !mine.iter().any(|&y| {
+                        let r = c.g.row(y);
+                        (r.is_commit() || r.is_welcome() || r.is_key_package()) && c.g.in_past(a, y)
+                    });' 'let b3 = true;'
+plant "mls m13': only a standing own row answers the ask" src/mls.rs '(r.is_commit() || r.is_welcome() || r.is_key_package()) && c.g.in_past(a, y)' '(r.is_commit() || r.is_welcome() || r.is_key_package()) && c.g.in_past(a, y) && standing.contains(&y)'
 plant "mls m13': an acceptance is no ask" src/mls.rs '(r.is_acceptance() && signed(r))' 'false'
+plant "mls decided against: a Commit whose chain holds a refused tree decides" src/mls.rs 'st.loose(c.g.row(x).id()) == Ok(true))' 'st.loose(c.g.row(x).id()).is_ok())'
+plant "mls decided against: a stated tree is not read for the reader that holds no other" src/mls.rs 'None if loose => Ok(true),' '_ if loose => Ok(true),'
+plant "mls decided against: a Commit stating no head stands for the reader that holds no tree" src/mls.rs '        if r.head().is_empty() {
+            return Ok(false);
+        }
+        let out = match r.commit_leaves() {' '        if r.head().is_empty() {
+            return Ok(loose);
+        }
+        let out = match r.commit_leaves() {'
+plant "mls decided against: the mls and the group of a Commit are not read for the reader that holds no tree" src/mls.rs '        if out == Ok(true) {
+            self.group_and_suite(i, with_names)' '        if out == Ok(true) && loose {
+            Ok(true)
+        } else if out == Ok(true) {
+            self.group_and_suite(i, with_names)'
+plant "mls decided against: condition 2 is not read: a line X does not name is decided against" src/mls.rs 'let two = r.commit_further_prev().iter().any(|f| c.g.idx(f).is_some_and(|fi| ch.of(s).contains(&fi)));' 'let two = true;'
+plant "mls decided against: condition 3 is not read: the line X extends is decided against" src/mls.rs 'let three = r.commit_prev().and_then(|p| c.g.idx(p)).is_some_and(|pi| !ch.of(s).contains(&pi));' 'let three = r.commit_prev().and_then(|p| c.g.idx(p)).is_some();'
+plant "mls decided against: a prev that is the start itself is not in its own past" src/mls.rs 'let three = r.commit_prev().and_then(|p| c.g.idx(p)).is_some_and(|pi| !ch.of(s).contains(&pi));' 'let three = r.commit_prev().and_then(|p| c.g.idx(p)).is_some_and(|pi| pi == s || !ch.of(s).contains(&pi));'
+plant "mls decided against: a cited Commit that does not descend from X is a start" src/mls.rs '.filter(|&x| x != yi && ch.of(x).contains(&yi))' '.filter(|&x| x != yi)'
+plant "mls decided against: an older roster head than X's is a start" src/mls.rs '.all(|h| c.g.idx(h).is_some_and(|hi| yheads.iter().any(|&g| g == hi || c.g.in_past(hi, g))))' '.all(|_| true)'
+plant "mls decided against: no ask: Y spends a KeyPackage of the reader that does not name X" src/mls.rs 'asks.iter().any(|&k| ch.reaches(k, x))' 'true'
+plant "mls decided against: no endorsement: only the reader and X's signer have X in their past" src/mls.rs 'let xp = excl(x);' 'let xp = excl(x);
+            if xp == xp {
+                xs7.push(x);
+                continue;
+            }'
+plant "mls decided against: a sibling device of the reader or of X's signer is another person" src/mls.rs 'let read: BTreeSet<R::Key> = tips.iter().map(|&t| person(t)).collect();' 'let read: BTreeSet<R::Key> = tips.iter().map(|&t| c.g.row(t).signer().clone()).collect();'
+plant "mls decided against: an endorsing row's signer need not be seated at the head it names" src/mls.rs 'at.is_some_and(|at| ok.iter().any(|q| at.contains(*q)))' 'at.is_some()'
+plant "mls decided against: some current start decided against is enough" src/mls.rs 'if cur.iter().all(|&s| decided(s, &mut ch)) {' 'if cur.iter().any(|&s| decided(s, &mut ch)) {'
+plant "mls decided against: every start, not only the current ones" src/mls.rs 't.iter().copied().filter(|&s| !t.iter().any(|&u| u != s && ch.of(s).contains(&u))).collect();' 't.clone();'
+plant "mls decided against: a start of another group is a current start" src/mls.rs 'let t: Vec<usize> = base_ix.iter().copied().filter(|&s| group(s) == grp).collect();' 'let t: Vec<usize> = base_ix.clone();'
+plant "mls decided against: a Commit reaches X by its causal past, not by the chain" src/mls.rs '            self.of(x).contains(&y)
+        } else if r.is_welcome() {' '            c.g.in_past(x, y)
+        } else if r.is_welcome() {'
+plant "mls decided against: another device of the reader's own person is no second voice" src/mls.rs 'let sibling = ps.iter().any(|q| mine_p.contains(q)) && !me.contains(c.g.row(r).signer());' 'let sibling = false;'
+plant "mls decided against: where X's signer is the reader's own person an endorsement is still asked" src/mls.rs 'let ok = if mine_p.contains(&xp) {
+                true' 'let ok = if false {
+                true'
+plant "mls decided against: an endorsement is asked even where nobody else is seated" src/mls.rs '(others.is_empty() && !x_agent)
+                    || c.cs()' 'c.cs()'
+plant "mls decided against: the roster read is X's head, which X's signer chooses" src/mls.rs 'if let Ok(at) = seat::members_at_row(c, st.law, st.spec, c.g.row(q).id(), st.room) {' 'if let Ok(at) = seat::members_at_row(c, st.law, st.spec, c.g.row(x).id(), st.room) {'
+plant "mls decided against: condition 6 is read by the causal past, not by MLS rows" src/mls.rs 'asks.iter().any(|&k| ch.reaches(k, x))' 'asks.iter().any(|&k| c.g.in_past(x, k))'
+plant "mls decided against: condition 7 is read by the causal past, not by MLS rows" src/mls.rs 'r != x && ch.reaches(r, x))' 'r != x && c.g.in_past(x, r))'
+plant "mls decided against: an agent is a person" src/mls.rs 'let agents = seat::agent_keys(c, st.law, st.spec);' 'let agents: BTreeSet<R::Key> = BTreeSet::new();'
+plant "mls decided against: an agent endorses" src/mls.rs '*k != xp && !agents.contains(k) && Some(k)' '*k != xp && Some(k)'
+plant "mls decided against: where an agent signs X nothing is asked of an empty O" src/mls.rs '(others.is_empty() && !x_agent)' 'others.is_empty()'
+plant "mls decided against: an agent's owner stays in O" src/mls.rs '&& !agents.contains(k) && Some(k) != x_owner.as_ref());' '&& !agents.contains(k));'
+plant "mls decided against: where no one owner of the agent is shown a person still endorses" src/mls.rs 'if no_voice {' 'if false {'
+plant "mls decided against: the roster a row names is read by its heads alone" src/mls.rs 'entry((heads, past_seats))' 'entry((heads, Vec::new()))'
+plant "mls decided against: a newest row that shows no person counts as a person" src/mls.rs 'let mut ps: BTreeSet<R::Key> = read.iter().filter(|q| *q != k).cloned().collect();' 'let mut ps: BTreeSet<R::Key> = read.clone();'
+plant "mls acknowledgement: a Commit of the reader acknowledges only what it names" src/mls.rs 'if own(y) {' 'if false {'
+plant "mls acknowledgement: a Commit of the reader's follows further_prev as well" src/mls.rs 'let mut at = r.commit_prev().and_then(held_c);' 'let mut at = r.commit_prev().and_then(held_c);
+                            for f in r.commit_further_prev().iter().filter_map(held_c) {
+                                let mut g = c.g.row(f).commit_prev().and_then(held_c);
+                                while let Some(i) = g {
+                                    if !acked_set.insert(i) {
+                                        break;
+                                    }
+                                    g = c.g.row(i).commit_prev().and_then(held_c);
+                                }
+                            }'
+plant "mls acknowledgement: a join row acknowledges nothing" src/mls.rs 'acked_set.extend(r.names().iter().filter_map(held_c));' 'let _ = r;'
+plant "mls acknowledgement: a KeyPackage acknowledges the chain of the Commits it names, not the Commits" src/mls.rs 'acked_set.extend(r.names().iter().filter_map(held_c));' 'for n in r.names().iter().filter_map(held_c) {
+                        let mut at = Some(n);
+                        while let Some(i) = at {
+                            if !acked_set.insert(i) {
+                                break;
+                            }
+                            at = c.g.row(i).commit_prev().and_then(held_c);
+                        }
+                    }'
 # 0.6.11: location proofs, H3 containment, geographic admission (tests/location.rs)
 plant "location: a reserved bit set is a cell" src/location.rs 'if (h >> 63) & 1 != 0 || (h >> 56) & 7 != 0 || (h >> 59) & 0xF != 1 {' 'if (h >> 59) & 0xF != 1 {'
 plant "location: an index of another mode is a cell" src/location.rs 'if (h >> 63) & 1 != 0 || (h >> 56) & 7 != 0 || (h >> 59) & 0xF != 1 {' 'if (h >> 63) & 1 != 0 || (h >> 56) & 7 != 0 {'
@@ -2844,12 +2917,6 @@ plant "agent consent: every grant asks the general owners (class_unread)" src/ag
         }
         let GrantPlace::Room(p) = self.row(gi).grant_placed() else { return None };'
 plant "agent consent: every grant asks the owners in the room it is placed at (class_room_always)" src/agent_consent.rs 'private.then(|| Obj::Row(p))' 'Some(Obj::Row(p))'
-if [ "$n" -eq 1 ]; then
-  echo "ciris-kernel plants: $caught of $total caught"
-else
-  echo "ciris-kernel plants: $caught of $total caught (shard $k of $n; $seen plants in all)"
-fi
-[ $total -gt 0 ] && [ $caught -eq $total ]
 
 # the one chat of two persons (0.11.0)
 plant 'one_chat: a room of two is any founding row' src/one_chat.rs 'seat::founding(r) && is_two(r)' 'seat::founding(r)'
@@ -3025,3 +3092,10 @@ plant 'gather: with no room-key map supplied the row is read as from no peer' sr
     }'
 plant 'gather: the yes pairs of the past are not carried through the readings' src/refused_peer_gather.rs 'WithOrder { inner: env.spec, order: &order };' 'WithOrder { inner: env.spec, order: &order[..0] };'
 plant 'gather: a roster change that does not name its roster is read past' src/refused_peer_gather.rs '.filter(|r| matches!(r.obj(), Some(Obj::Row(_))) && r.roster_name().is_none())' '.filter(|_| false)'
+
+if [ "$n" -eq 1 ]; then
+  echo "ciris-kernel plants: $caught of $total caught"
+else
+  echo "ciris-kernel plants: $caught of $total caught (shard $k of $n; $seen plants in all)"
+fi
+[ $total -gt 0 ] && [ $caught -eq $total ]
