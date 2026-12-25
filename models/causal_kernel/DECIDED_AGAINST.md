@@ -99,6 +99,8 @@ A founder never has a join row. Its first Commit has no `prev` and acknowledges 
 
 Every default is none or no, so a fact not supplied gives no start. A host notices by replaying the `starts` cases through its adapter: a case the model answers yes and its adapter answers no names a fact it does not supply.
 
+The Welcome's acknowledgement has no planted break: a Welcome is signed by the signer of the Commit it cites, so a Welcome of the reader's names its own Commit, which no reading acknowledges for the reader.
+
 ## History, two lines
 
 The first wording read X by the full standing reading, which needs trees the reader does not hold, and read "past" as the causal past. Then a row of the reader acknowledged what it reached through any row, and the ask needed an exception; a resignation's `trusted_through` showed that in 0.12.1 a message can acknowledge a Commit it never held (DT.1, DT.2, DT.5).

@@ -17,6 +17,8 @@ use std::cell::Cell;
 use std::collections::{BTreeMap, BTreeSet};
 
 thread_local! {
+    // how many times a Commit's links and kind were read: the work done, the same on every machine (the growth test)
+    static READS: Cell<u64> = const { Cell::new(0) };
     // whether the test on this thread reads `mls_m2.json`: its rows state their own `mls`, a row stating none presents none.
     // In the older fixtures no row states `mls`, and the crate always applies M2, so every row is presented as stating
     // gen 0 and the classical suite: a Commit or KeyPackage its `commit_mls`, every other row its `version_mls`.
@@ -47,9 +49,11 @@ fn is_commit_or_package(row: &TRow) -> bool {
 // the Commit as the model's dicts state it: `prev`, `further`, `cites`, `leaves`; its roster head is `head`
 impl CommitRow for TRow {
     fn is_commit(&self) -> bool {
+        READS.with(|c| c.set(c.get() + 1));
         self.kind == "commit"
     }
     fn commit_prev(&self) -> Option<&String> {
+        READS.with(|c| c.set(c.get() + 1));
         if self.kind == "commit" {
             self.prev.as_ref()
         } else {
@@ -57,6 +61,7 @@ impl CommitRow for TRow {
         }
     }
     fn commit_further_prev(&self) -> &[String] {
+        READS.with(|c| c.set(c.get() + 1));
         if self.kind == "commit" {
             &self.further
         } else {
@@ -509,6 +514,33 @@ fn a_reader_decided_against_is_started_again() {
     assert!(cases >= 5 * 40, "the Part 9 cases are in the fixture");
     report("a reader decided against (check_commit.py Part 9)", cases, bad);
     assert_eq!(bad, 0);
+}
+
+#[test]
+fn the_question_grows_with_its_rows_and_no_faster() {
+    // Growth, counted and not timed: the same question (the reader's starts) over a group of 10, 100 and 400 Commits and 20 members. A
+    // Commit's links and kind are read, in all, about as often as there are rows: 4 times the rows must not cost more than 6 times the reads,
+    // and 10 times the rows not more than 14 times. `reach` and the chains are found once per row
+    STATES_MLS.with(|c| c.set(true));
+    let fx = fixture("mls_m13.json");
+    let law = law_of(fx.at("law"));
+    let mut reads: Vec<(usize, u64)> = Vec::new();
+    for case in fx.at("growth").arr() {
+        let me: Vec<String> = case.at("me").arr().iter().map(|k| k.s().to_string()).collect();
+        let room = Obj::Row(case.at("room").s().to_string());
+        let rows = rows_with_refs(case.at("rows").arr(), &refs_of(case));
+        let c = conclude(kept(&rows, |_| true), |_| true, None);
+        READS.with(|r| r.set(0));
+        let got = with_who(|who| welcome_starts(&c, &law, &DictCut, who, &room, &me));
+        let n = READS.with(|r| r.get());
+        assert_eq!(got, case.at("want").str_set(), "{}", case.at("name").s());
+        eprintln!("  {}: {} Commit reads", case.at("name").s(), n);
+        reads.push((case.at("commits").i() as usize, n));
+    }
+    assert_eq!(reads.len(), 3, "10, 100 and 400 Commits");
+    let (a, b, d) = (reads[0].1.max(1), reads[1].1, reads[2].1);
+    assert!(b <= 14 * a, "100 Commits cost {b} reads, 10 cost {a}: more than 14 times");
+    assert!(d <= 6 * b, "400 Commits cost {d} reads, 100 cost {b}: more than 6 times");
 }
 
 #[test]

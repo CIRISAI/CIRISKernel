@@ -2,31 +2,28 @@
 
 ## [0.12.2]
 
-A reader whose line was decided against is started again. A patch: no signature changes, no new required method. `welcome_starts` answers yes for more Welcomes than before and never fewer; every other answer is unchanged.
+**What a user notices.** Two people adding someone to a call at the same moment no longer leaves a device cut off from it. And an ordinary message, or a leaver's resignation that happens to name a Commit, no longer counts as having joined a group. A patch: no signature changes, no new required method. Pinned text: the Constitution's CC 5.1 "A reader's start" as the rules author accepted it on 2026-12-25.
 
-**The case (CC 5.1, a reader's start, a fourth case)**
+**`welcome_starts` answers differently in both directions.** Yes for more Welcomes: a reader whose line was decided against is started again (below). No for some a row that was no MLS row used to give: a message after a resignation no longer acknowledges a Commit it never held (below). Every other answer is as 0.12.1 gave it; the 236 earlier cases keep theirs. A host that offers the Welcome of a start and places its join row first (the rule: before any other row) sees only the first change.
 
-Two members commit an Add on one predecessor, each into its own branch, and a later Commit decides for one of them and names the other in `refs.further_prev`. The member welcomed into the branch that was decided against has placed its KeyPackage row, so it is no Joiner; its leaf is not in the deciding line's tree and it holds no state to apply that line from. Its only way out was to withdraw its vouch, which takes it out of the room. Edge met it in calls: in 10 of 12 rounds of four people joining at once, somebody was not heard.
+**The fourth case: a reader whose line was decided against.** Two members commit an Add on one predecessor, each into its own branch, and a later Commit X decides for one and names the other in `refs.further_prev`. The device added into the branch that lost has no state to apply X from. Edge met it in calls: in 10 of 12 rounds of four people joining at once, somebody was not heard. A Welcome that counts now also makes the Commit Y it cites a start where every current start of the reader is decided against, by a Commit X that:
+1. with its chain stands by every check that needs no tree (a stated tree must still fit; a missing one does not make a Commit fall);
+2. names in `further_prev` a Commit that is the start or has it in its chain;
+3. names a `prev` that is not the start and has no start in its chain;
+4. Y is X or has X in its chain; by 6 it is not X;
+5. every roster head X names is a head Y names or is in the causal past of one;
+6. Y cites a KeyPackage of the reader that names a Commit reaching X (the reader's ask);
+7. a person other than the reader and X's signer is seated at the newest roster heads the reader holds: then a Commit, Welcome or KeyPackage reaching X, signed by a person of those or by another device of the reader's own person, is asked. Where nobody else is seated, or X's signer is the reader's own person, nothing more. An agent is no person: it is in no such set, endorses nothing, and where it signs X nothing is waived.
 
-A Welcome that counts now also makes the Commit Y it cites a start for the reader it names, in Y's group, where every current start of the reader is decided against by a Commit X with:
+The chain is `prev` and `further_prev` alone; "reaches" is by MLS rows naming each other. A Commit or row not held gives no start until it is held. It holds for a call's group and a room's, and in a private room (the person is the voice). A Welcome citing X itself is never such a start.
 
-1. X and every Commit in its chain stand by every check that needs no tree (the reader holds the trees of only its own past and of Y); a tree that is stated must still fit.
-2. X names in `refs.further_prev` a Commit that is the start or has it in its chain; 3. X names a `refs.prev` that is not the start and has no start in its chain; 4. Y is X or has X in its chain; 5. every roster head X names is a head Y names or is in the causal past of one.
-6. Y is not X, and Y spends a KeyPackage of the reader that has X in its causal past (the reader's ask). A Welcome citing X itself is never such a start.
-7. Where the roster at the NEWEST roster heads among the Commits the reader holds (not a head somebody named for X, F or Y: X's signer chooses its own, and may sign an F of its own) seats a person other than the reader's and X's signer's, a row with X in its causal past, signed by a person seated at the head it names, is signed by such a person or by another device of the reader's own person. Where it seats nobody else, or X's signer is the reader's own person, nothing more is asked. Y itself is such a row when somebody other than X's signer makes it, so it costs no extra row. A call of two people with three devices needs no third person.
+**What acknowledges (a correction to arms (a), (b), (c)).** A row of the device acknowledges a Commit only where it is itself an MLS row and names it: a KeyPackage (a join row, an ask) the Commits it names, a Welcome the Commit it cites, a Commit its `prev` and `further_prev`; a Commit the reader signed also every Commit on its `prev` line. No other row: not a message, a resignation (its `refs.trusted_through` names the tips of what the leaver signed), a grant or a roster row. The reader's own rows are those of its keys, not its person's; and in arm (b) only an MLS row of the reader answers its ask. Before, any row with a Commit in its causal past acknowledged it: a message after a resignation made a second sibling Commit a start (arm (c)), or took a device that had not yet taken its Welcome out of the Joiner case and left it with no start (arm (a)), or answered the reader's own withdrawal (arm (b)).
 
-The reader's current starts are its starts by the three earlier cases, in Y's group, leaving out any that another of them has in its chain. The chain is `prev` and `further_prev` alone. A Commit or row not held gives no start until it is held. A start this case gives is read by nothing in this case; the reader's own row (the owed KeyPackage row naming Y) makes it one of its starts. It holds for a call's group and a room's.
+Cost: one more scan over the held Commits; where none names a `further_prev` nothing more is read. Each chain and each row's reach is found once per call (`tests/mls_commit.rs` counts the reads for 10, 100 and 400 Commits and 20 members: about 22 reads a row). Reference: `models/causal_kernel/DECIDED_AGAINST.md`, `check_commit.py` Part 9.
 
-**Cases (a) and (c) read the reader's ask apart.** The ask (a KeyPackage row of the reader that names a Commit no counting Welcome for it cites and has a Commit such a Welcome cites in its past: it speaks of a later Commit, not the one joined at) is no acknowledgment of a seat: arm (a) "Joiner" and arm (c) "Acknowledged" leave it out and read every other row as before. That is the one exception, for one kind of row. Without it a reader added on BOTH branches that took one would have the other as a start through the ask (the ask names c3, whose past holds the Welcome Commit c2a it left unread), which is on X's prev line and fails condition 3; and a reader that asks before it took any Welcome stays a Joiner. An ordinary reader's answers do not move, and the 236 earlier cases keep theirs. A reader's own row is read by DEVICE (the keys of `me`), not by person: Bob's phone signing rows with c3 in their past does not acknowledge anything for his laptop. **A device signs no row that has a Commit it cannot apply in its causal past, but the ask.**
+**Tests.** `tests/fixtures/mls_m13.json` holds Part 9 (the second form, two people and three or four devices, a founder, a joiner without a join row, one person with devices in a call and a private room, a lone member, the third person hidden by a stale head, a resignation, an agent): `starts`, replayed in five arrival orders and failing on a field it does not read; `growth`. Planted breaks for each rule.
 
-Cost: one more scan over the held Commits; where none names a `further_prev` nothing more is read. Reference: `models/causal_kernel/DECIDED_AGAINST.md` and `check_commit.py` Part 9.
-
-**Tests**
-
-- `tests/fixtures/mls_m13.json` holds Part 9: `starts` (106 cases, each with the trees as the reader has them), and its standing and heads cases beside the earlier ones. `tests/mls_commit.rs` replays them in five arrival orders and fails on a field it does not read, and holds Edge's field case by hand for a room's group and a call's.
-- Planted breaks: one for each of the seven conditions, for the three parts of condition 1, every current start, the current filter, the chain, the group, the person reading, the roster of the newest heads and the ask in (a) and (c).
-
-**What a host does** is in `ADOPTING.md` (the MLS part): place a fresh KeyPackage row naming X, let another member add it again, take the Welcome in place of the group it holds, place the join row naming Y before any other row.
+**What a host does** is in `ADOPTING.md` (the MLS part).
 
 ## [0.12.1]
 

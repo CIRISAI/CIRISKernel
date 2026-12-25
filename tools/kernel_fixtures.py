@@ -69,7 +69,7 @@ Sources (all under models/):
               ancestry held, the starts it makes, and the `_from` readings (`me` a set of device keys). tests/mls_commit.rs replays it
               (`the_joiner_reads_from_its_welcome`) through mls::welcome_counts, branch_standing_from, commit_head_from and
               commit_delta_from. Part 9 (kernel 0.12.2, "decided against", DECIDED_AGAINST.md) is in the same file: "starts" holds the cases whose
-              answer is the set `welcome_starts` returns; its standing and heads cases are in "standing" and "heads".
+              answer is the set `welcome_starts` returns (132 cases: the second form, a founder, a joiner, one person with devices, a private room, an agent, a resignation); "growth" holds the same question over 10, 100 and 400 Commits and 20 members, whose Commit reads tests/mls_commit.rs counts; its standing and heads cases are in "standing" and "heads".
     consent_state causal_kernel/check_consent_state.py: a party's stance toward a target, the per-party boundary fold (CC 3.3.1): granted,
               revoked, none, ended, and the rows each rests on. tests/consent_state.rs replays it through consent_state::stance_fold and stance_fold_with_basis; "joint" and "scopes": the joint reading (C1.1) and the scope rule (C1.3), consent_state::joint and scope_covers; "read": the consent read, a row's party is the person its signer speaks for at that row (C1.8), consent_state::consent_read.
     agent_consent causal_kernel/check_agent_consent.py: does an agent act in a room under its owner's trace consent (CC 4.5.4, CC 3.3.1): a row

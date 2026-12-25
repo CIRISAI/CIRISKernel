@@ -1486,6 +1486,32 @@ DSF += [
          SG(dm("c3", "c2a", ("c2b",), leaves=("d1",), head=("ag",), also=("ag",)), "a"), dict(kpg("kaskg2", S0), signer="AG", names=("c3",)),
          SG(dm("c4", "c3", cites=("kaskg2",), also=("kaskg2", "ag"), leaves=("d1",), head=("ag",)), "d1"), SG(DW("w4", "c4", "AG"), "d1")], ["AG"]), ["AG"], ["c2b", "c4"]),
 ]
+# ---- growth: the same question over a group of 10, 100 and 400 Commits and 20 members (the crate counts the reads) ----------------------
+def growth_world(n_commits, n_members=20):
+    """A room of `n_members` persons (a, b, p1 and q1...), a fork at g0 (pa, and pb that Adds the reader d2), x deciding against pb's line, and a line of
+    Commits after x ending in zy (it sorts after every other row, the worst order for a scan), made by b, that spends the reader's ask. The reader holds trees only for g0, pb and y (no tree is stated for the others)."""
+    qs = ["q%d" % k for k in range(1, n_members - 2)]
+    rows, prev, persons = [], "addp", ["a", "b", "p1"]
+    for k, q in enumerate(qs, 1):
+        rows.append(dict(M.ST.offer("addq%d" % k, "a", q, "member", "f", "group", (prev,), head=(prev,), cosigners=tuple([q] + persons)), mls=mv(1, S0)))
+        prev = "addq%d" % k
+        persons.append(q)
+    h = prev
+    mk = lambda i, p=None, f=(), who="a", cites=(), leaves=None: SG(dm(i, p, f, cites=cites, leaves=leaves, head=(h,), also=(h,)), who)
+    rows += [mk("g0", leaves=("d1",)), mk("pa", "g0"), mk("pb", "g0", cites=("kd0",), leaves=("d1", "d2")), SG(DW("wb", "pb"), "a"), dack("ack0", "pb"),
+             mk("x", "pa", ("pb",)), dict(kpg("kask", S0), signer="d2", names=("a3", "x"))]
+    last = "x"
+    for i in range(1, n_commits - 5):
+        rows.append(mk("y%d" % i, last, who="a" if i % 2 else "d1"))
+        last = "y%d" % i
+    rows += [mk("zy", last, who="b", cites=("kask",), leaves=("d1", "d2")), SG(DW("wy", "zy"), "b")]
+    rows[-2] = SG(dict(rows[-2], names=tuple(rows[-2]["names"]) + ("kask",)), "b")
+    return DAB + rows
+
+
+def growth_cases():
+    return [(n, growth_world(n)) for n in (10, 100, 400)]
+
 for _e in DSF:
     DMC.append((_e[0], _e[1], _e[2], _e[4] if len(_e) > 4 else (), _e[3]))
 
@@ -1855,6 +1881,11 @@ def fixture_m13(with_refs):
         refs = {}
         return with_refs(rows, refs), refs
     out["starts"] = []
+    out["growth"] = []
+    for n, rows in growth_cases():
+        r, refs = encd(rows)
+        out["growth"].append({"name": "growth %d Commits, 20 members" % n, "commits": n, "rows": r, "refs": refs, "room": "f", "me": D2,
+                              "want": ["pb", "zy"]})
     # the rule (conditions 1 to 7): the DA cases and DC, and the DM cases that answer under the rule (no candidate switch on)
     for (name, rows, me, want) in DA + DC + [(n, r, m, w) for (n, r, m, fl, w) in DMC if not fl]:
         r, refs = encd(rows)

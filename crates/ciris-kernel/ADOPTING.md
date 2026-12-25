@@ -2336,38 +2336,27 @@ yours (see above) and you gather the Commits of a group.
   of a seated member takes a leaf with no change of the roster. `welcome_starts` and the `_from` readings take `me` as the
   reader's DEVICE keys: a Welcome makes a start only where the Commit spends a KeyPackage signed by a key of `me` that serves
   the member; a Welcome for a sibling device of the same member gives no start.
-- **A reader whose line was decided against is started again (0.12.2, "decided against").** `mls::welcome_starts` (and so
-  `branch_standing_from`, `commit_head_from` and `commit_delta_from`) answers yes for more Welcomes than before and never for
-  fewer; no signature changes. A Welcome that counts also makes the Commit Y it cites a start where EVERY current start of the
-  reader (its starts by the three earlier cases, in Y's group, leaving out any that another of them has in its chain) is decided
-  against by a Commit X with all of: (1) X and every Commit in its chain stand by every check that needs no tree (held, a Commit of
-  the group, a head stated and held, `mls` the head version's, cited rows held); a tree that is stated for one of them must fit as
-  before, a missing tree alone does not make it fall; (2) X names in `further_prev` a Commit that is s or has s in its chain; (3)
-  X names a `prev` that is not s and has no s in its chain; (4) Y is X or has X in its chain; (5) every roster head X names is a
-  head Y names or is in the causal past of one; (6) Y is not X, and Y cites a KeyPackage signed by a key of the reader that has X
-  in its causal past (the reader's ask); (7) where the roster at the newest roster heads among the Commits the reader holds (not a head somebody named for X, F or Y) seats a person other than the reader's and X's signer's, a row held and concluded with X in its causal past, signed by a person seated at the head it names, is signed by such a person or by another device of the reader's own person (a person by `seat::author_person_at` where the rows show whose key it is, else the key); where it seats nobody else, or X's signer is the reader's own person, nothing more is asked. Y itself is such a row when somebody other than X's signer makes it. A reader that does not hold a person's admission cannot be told of that person: a person who joins after Y can turn a yes into a no until the reader has taken Y (its join row then makes Y a start by (c)). The chain is `prev` and
-  `further_prev` alone, never a row a Commit cites. In a private room the person behind a room key is the voice, read through the voice's roster by the same function (two voices of one human are two persons by design). **The reader's ask is read apart in arms (a) and (c)** (a KeyPackage row of the reader that names a Commit no counting Welcome for it cites and has a Commit such a Welcome cites in its past): it is no acknowledgment of a seat, so a reader that asks before it took any Welcome stays a Joiner, and one that took one Welcome does not take the sibling's through the ask. Every other row reads as before, and "the reader's own row" in (a) and (c) is read by DEVICE (the keys of `me`), never by person: Bob's phone following c3 acknowledges nothing for his laptop. **A device signs no row that has a Commit it cannot apply in its causal past, but the ask.** A Commit, row or link not held gives no start until it is held. It holds for a
-  call's group and a room's. **A Welcome citing X itself can never be such a start** (6: X cannot spend a KeyPackage that has X in its
-  past). It is for a member welcomed into one branch of a fork whose later deciding Commit extends another: its leaf is not in the
-  deciding line's tree and it holds no state to apply that line from; before 0.12.2 it could only withdraw its vouch.
-  **What a client does, in order:** (1) it holds a Commit X that names its line in `further_prev` and it cannot apply it; (2) it
-  places a fresh KeyPackage row that names X (a row with X in its refs); (3) a member other than X's signer, or another device of the reader's own person, adds it again, in a Commit
-  Y after X that cites that KeyPackage (`refs.also.cites`); (4) it takes the Welcome of Y in place of the group it holds for that
-  `gen` and `call`, and places its join row naming Y before any other row, as for any start. That row makes Y one of its own
-  starts, so a later Welcome on the same line gives nothing and a later Commit that decides against Y's line starts it again. Its
-  ask row (2) is no start: no counting Welcome cites X. The reader's local state is not read, only rows.
-  **What a host supplies** (each default is none or no, so a fact not supplied gives no start, never a wrong one): `is_commit`,
-  `commit_prev`, `commit_further_prev`, `head` (the roster head; none: the Commit falls), `commit_mls` and the head version's
-  `version_mls`, `commit_call` (none reads as the chat group; a host that does not supply it for call Commits merges call groups and
-  the case can then only say no more often), `commit_leaves` (only for Y, through the Welcome counting; for X and its chain only where
-  the host holds the tree), `commit_cites` and `is_key_package` (6, and the Welcome counting), `welcome_commit`,
-  `welcome_joiner`, `is_welcome`, and the row's signer and names, the person of a key (`seat::author_person_at`) and the roster at a
-  row (`seat::members_at_row`) for 7. **A host notices a fact it does not supply** by replaying `tests/fixtures/mls_m13.json`'s
-  `starts` cases through its adapter (as `tests/mls_commit.rs` does): a case the crate answers yes and the adapter answers no names
-  it. `commit_leaves` can hide: a host that supplies trees only for Y gets the same answers as one that supplies all of them, by
-  design; one that supplies none gets no start, because the Welcome does not count without Y's tree.
-  Cost: one scan over the held Commits; where none names a `further_prev` nothing more is read; each chain is found once per call.
-  The reference is `models/causal_kernel/DECIDED_AGAINST.md`.
+- **A reader whose line was decided against is started again (0.12.2, "decided against").** `mls::welcome_starts` (and so `branch_standing_from`,
+  `commit_head_from` and `commit_delta_from`) answers yes for more Welcomes and, for a row that was no MLS row, no for some it said yes to; no signature changes.
+  The rule and its seven conditions are in the CHANGELOG and in `models/causal_kernel/DECIDED_AGAINST.md`, which is the text. A Welcome that counts also makes the
+  Commit Y it cites a start where every current start of the reader is decided against by a Commit X, with an ask of the reader (a KeyPackage naming a Commit
+  that reaches X, spent by Y) and, where another person is seated, that person's or another device's row reaching X.
+  **What a client does, in order:** (1) it holds a Commit X that names its line in `further_prev` and it cannot apply it; (2) it places a fresh KeyPackage row that
+  names X; (3) a member other than X's signer, or another device of the reader's own person, adds it again, in a Commit Y after X that cites that KeyPackage; (4) it
+  takes the Welcome of Y in place of the group it holds for that `gen` and `call`, and places its join row naming Y, **before any other row**. A Welcome citing X
+  itself can never be such a start.
+  **Acknowledgement is by naming.** A row of the device acknowledges a Commit only where it is a Commit, a Welcome or a KeyPackage and names it (a Commit the
+  reader signed acknowledges its `prev` line); a message, a resignation, a grant or a roster row acknowledges nothing, however the Commit comes to be in its causal
+  past. The device is the keys of `me`, never its person. So the join row names exactly one Commit and comes first; a device that places it late is no worse off than
+  before except where it signed a Commit without it (the Commit then acknowledges its own line).
+  **What a host supplies** (each default is none or no, so a fact not supplied gives no start, never a wrong one): `is_commit`, `commit_prev`, `commit_further_prev`,
+  `head`, `commit_mls` and `version_mls`, `commit_call`, `commit_leaves` (for Y through the Welcome counting; for X and its chain only where held), `commit_cites` and
+  `is_key_package`, `welcome_commit`, `welcome_joiner`, `is_welcome`, the row's signer and names, `seat::author_person_at` and `seat::members_at_row`, and agent
+  recognition (`seat::agent_keys`, from the seat or the registration) for 7. In a private room the person is the voice, read through its roster by the same function.
+  **A host notices a fact it does not supply** by replaying `tests/fixtures/mls_m13.json`'s `starts` cases through its adapter (as `tests/mls_commit.rs` does): a case the
+  crate answers yes and the adapter answers no names it. `commit_leaves` can hide: a host that supplies trees only for Y gets the same answers as one that supplies all of
+  them, by design; one that supplies none gets no start, because the Welcome does not count without Y's tree.
+  Cost: each chain and each row's reach is found once per call; `tests/mls_commit.rs` counts the reads for 10, 100 and 400 Commits.
 - **`mls::key_package_served(&c, &law, &spec, &who, &room, &commits, &package) -> bool`** (0.6.21, M12): whether a store
   serves the KeyPackage. It is held and a KeyPackage (`CommitRow::is_key_package`, default false: the adopter
   presents it); an ordinary one is served while unspent (`key_package_spent_by` empty); one stating `last_resort` is
