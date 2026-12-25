@@ -697,24 +697,54 @@ class _ArmsCtx:
             ps = {ST.author_person_at(S, r["id"], r["signer"]) or r["signer"] for r in self.mine}
             self.mine = [r for r in S.Cs if (ST.author_person_at(S, r["id"], r["signer"]) or r["signer"]) in ps]
 
-    def is_ask(self, y):
-        """The reader's ask: a KeyPackage row of the reader that names a Commit no counting Welcome for the reader cites and has a Commit
-        such a Welcome cites in its past ("decided
-        against", condition 6). It is no acknowledgment of a seat: arms (a) and (c) leave it out and read every other row as before. MUTATIONS
-        ack_ask_counts (the ask counts in (a)); ack_mixed_ok (it counts in (c), as any row); ack_sole (instead, arm (c) reads a row about one Commit alone); da_vacuous (a reader
-        with no start has 2 and 3 void)."""
-        if y["kind"] != "key_package":
-            return False
-        S = self.S
-        names_other = any(n in S.by and S.by[n]["kind"] == "commit" and n not in self.cands for n in y.get("names") or ())
-        # and its past holds a Commit a counting Welcome for the reader cites: it speaks of a later Commit, not of the one joined at
-        return names_other and any(t in S.anc[y["id"]] for t in self.cands)
+    def reach(self, row):
+        """The Commits a row of the device reaches by MLS rows naming each other ("an acknowledgement is read from MLS rows only"): a Commit reaches itself and its chain (prev, further_prev); a Welcome the Commit it cites; a KeyPackage (a join row, an ask) the
+        Commits it names. No other row reaches any: not a message, a resignation, a grant or a roster row."""
+        memo = self.__dict__.setdefault("_reach", {})
+        i = row["id"]
+        if i not in memo:
+            S = self.S
+            if row["kind"] == "commit":
+                memo[i] = _chain(S, i)
+            elif row["kind"] == "welcome":
+                memo[i] = _chain(S, row["cites"]) if row.get("cites") in S.by else set()
+            elif row["kind"] == "key_package":
+                out = set()
+                for n in row.get("names") or ():
+                    if n in S.by and S.by[n]["kind"] == "commit":
+                        out |= _chain(S, n)
+                memo[i] = out
+            else:
+                memo[i] = set()
+        return memo[i]
 
-    def sole(self, row, c):
-        """Whether the row of the reader's `row` (which has the Commit c in its past) is about c alone: no OTHER Commit cited by a counting
-        Welcome for the reader is in its past unless that Commit is in c's own past. A row that names a later Commit whose past holds two
-        sibling Welcomes' Commits says nothing of the one the reader did not take (the second form of "decided against")."""
-        return all(t == c or t not in self.S.anc[row] or t in self.S.anc[c] for t in self.cands)
+    def past_has(self, row, c):
+        """Whether the row of the device acknowledges the Commit c, in arms (a), (b3) and (c): only where it NAMES c itself (`direct`): a join row's
+        cited Commit, a Welcome's Commit, a Commit's own prev or further_prev; nothing is followed further. MUTATIONS ack_chain (followed through MLS
+        rows naming each other, `reach`), ack_past_causal (the causal past: through a resignation's trusted_through, a roster head, any row)."""
+        if "ack_past_causal" in MUT:
+            return c in self.S.anc[row["id"]]
+        if "ack_chain" in MUT:
+            return self.chain_has(row, c)
+        return c in self.direct(row)
+
+    def chain_has(self, row, c):
+        """The same for conditions 6 and 7: by the chain of MLS rows (`reach`), however far (MUTATION ack_past_causal: the causal past)."""
+        if "ack_past_causal" in MUT:
+            return c in self.S.anc[row["id"]]
+        return c in self.reach(row) and c != row["id"]
+
+    def direct(self, row):
+        """The Commits a row of the device NAMES itself (MUTATION ack_direct, nothing followed further): a Commit its `prev` and `further_prev`, a Welcome the
+        Commit it cites, a KeyPackage (a join row, an ask) the Commits it names."""
+        S = self.S
+        if row["kind"] == "commit":
+            return {n for n in _names(row) if n in S.by and S.by[n]["kind"] == "commit"}
+        if row["kind"] == "welcome":
+            return {row["cites"]} if row.get("cites") in S.by else set()
+        if row["kind"] == "key_package":
+            return {n for n in row.get("names") or () if n in S.by and S.by[n]["kind"] == "commit"}
+        return set()
 
     def cites_mine(self, x):
         """Whether the Commit x CITES a key_package row signed by a key of `me`."""
@@ -751,14 +781,14 @@ def welcome_start_arms(S, room, me, w, ctx):
         founder = "joiner_founder_unread" in MUT or not any(_group(x) == grp for x in ctx.commits if x["signer"] in me)
         acked = "joiner_ack_unread" in MUT or not any(
             any(z["kind"] == "commit" and _group(z) == grp and ctx.cites_mine(z)
-                for z in ctx.commits if z["id"] == y["id"] or z["id"] in S.anc[y["id"]])
-            for y in ctx.mine if not ("ack_ask_counts" not in MUT and ctx.is_ask(y)))
+                for z in ctx.commits if z["id"] == y["id"] or ctx.past_has(y, z["id"]))
+            for y in ctx.mine)
         a = founder and acked
     if a:
         return True
     if "ack_unread" not in MUT and r["signer"] not in me and any(
-            y["id"] != c and c in S.anc[y["id"]]
-            and ("ack_mixed_ok" in MUT or (ctx.sole(y["id"], c) if "ack_sole" in MUT else not ctx.is_ask(y))) for y in ctx.mine):
+            y["id"] != c and ctx.past_has(y, c)
+            for y in ctx.mine):
         return True
     if "asked_unread" in MUT:
         return False
@@ -781,7 +811,8 @@ def welcome_start_arms(S, room, me, w, ctx):
             and ((x["id"] in anc and "asked_reused" not in MUT) or (x["id"] in ctx.standing and "asked_answer_by_full_only" not in MUT))
             for x in ctx.commits)
         b3 = "asked_own_row_unread" in MUT or not any(
-            a in S.anc[y["id"]] and ("asked_own_row_standing" not in MUT or y["id"] in ctx.standing) for y in ctx.mine)
+            a in S.anc[y["id"]] and ("asked_own_row_standing" not in MUT or y["id"] in ctx.standing)
+            and ("ack_past_causal" in MUT or y["kind"] in ("commit", "welcome", "key_package")) for y in ctx.mine)
         if b1 and b3:
             return True
     return False
@@ -875,7 +906,7 @@ def decided_against_arm(S, me, w, ctx, starts):
     if "da_ask_off" not in MUT:
         # (6) Y is not X, and Y spends (cites) a KeyPackage of the reader that has X in its causal past: the reader's own ask, before Y
         kps = [k for k in ry.get("cites") or () if k in S.by and S.by[k]["kind"] == "key_package" and S.by[k]["signer"] in ctx.me]
-        xs = [i for i in xs if i != y and any(i in S.anc[k] for k in kps)]
+        xs = [i for i in xs if i != y and any(ctx.chain_has(S.by[k], i) for k in kps)]
     if "da_endorse_off" not in MUT:
         # (7) where the reader's roster seats a person other than the reader's and X's signer, a row held and concluded with X in its
         # past is signed by such a person or by another device of the reader's own person, and its signer is seated at the head the row
@@ -916,7 +947,7 @@ def decided_against_arm(S, me, w, ctx, starts):
             if not others and "da_o_unread" not in MUT:
                 return True
             for r in S.Cs:
-                if i not in S.anc[r["id"]] or not r.get("head"):
+                if not ctx.chain_has(r, i) or not r.get("head"):
                     continue
                 q = person(r)
                 sibling = real(r) in mine_p and r["signer"] not in ctx.me and "da_sibling_off" not in MUT
@@ -948,10 +979,8 @@ def decided_against_arm(S, me, w, ctx, starts):
         else:
             three = s not in past(p)
         return two and three
-    if not cur and "da_vacuous" not in MUT:
+    if not cur:
         return False
-    if not cur:                                      # the reader holds no line (it asked before it took any Welcome): 2 and 3 are void
-        return bool(xs)
     if "da_one_x" in MUT:
         return any(all(against(xi, s) for s in cur) for xi in xs)
     if "da_some_start" in MUT:

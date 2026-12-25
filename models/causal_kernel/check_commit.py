@@ -1149,7 +1149,7 @@ DC = [
     ("DC.5 b's row with x in its past names a row not held (it is not concluded): no start",
      DCX(YA("a"), WYA("a"), SG(dm("zb", "x", also=("nothere",), leaves=DL2), "b")), D2, ["pb"]),
     ("DC.5b y3 on A's branch (not on c3) cites the ask that names x: it is no Commit past x: no start",
-     DCX(SG(dm("y3", "pa", cites=("kask",), also=("kask",), leaves=DL2), "b"), SG(DW("wy", "y3"), "b")), D2, ["pb"]),
+     DCX(SG(dm("y3", "pa", cites=("kask",), also=("kask",), leaves=DL2), "b"), SG(DW("wy", "y3"), "b"), SG(dm("zb", "x", leaves=DL2), "b")), D2, ["pb"]),
     ("DC.6 y by b spends an ordinary KeyPackage (no ask naming x): no start", DCX(SG(dm("y", "x", cites=("kd1",), leaves=DL2), "b"), WYA("b")), D2, ["pb"]),
     ("DC.7 form 1: x itself adds d2 (from an ordinary KeyPackage) and the Welcome cites x: no start",
      dview(DAY(SG(dm("x", "pa", ("pb",), cites=("kd1",), leaves=DL2), "b"), SG(DW("wy", "x"), "b")), D2), D2, ["pb"]),
@@ -1204,10 +1204,6 @@ DSF = [
      two(C3A, C4("d1", "kqc"), W4("d1")), D2, ["c2a", "c2b", "c4"]),
     ("DE.3 D placed its ask before any join row (it took neither Welcome): the ask is no acknowledgment, D is still a Joiner: every Welcome a start (as DE.2)",
      two(C3A, ASK3, C4("d1"), W4("d1")), D2, ["c2a", "c2b", "c4"]),
-    ("DE.3b the ask counts as an acknowledgment (`ack_ask_counts`, `ack_mixed_ok`): c2a and c2b are its starts (the ask names c3, which holds both), c4 is none",
-     two(C3A, ASK3, C4("d1"), W4("d1")), D2, ["c2a", "c2b"], ("ack_ask_counts", "ack_mixed_ok")),
-    ("DE.3c with arm (c) read as a row about one Commit alone and conditions 2 and 3 void for a reader with no start (the other way): only c4",
-     two(C3A, ASK3, C4("d1"), W4("d1")), D2, ["c4"], ("ack_sole", "da_vacuous", "ack_ask_counts")),
     ("DE.4 D took c2a instead (its join row names c2a) and c3 by A1 decides FOR c2a: its line is the one c3 extends: no start from c4",
      two(dack("acka", "c2a"), C3A, ASK3, C4("d1"), W4("d1")), D2, ["c2a"]),
     ("DE.4b D took c2a and c3 is by B1 (D's own person) prev c2b, further c2a: decided against, X's signer is the reader's own person: a start",
@@ -1343,21 +1339,25 @@ DSF += [
     ("DE.12 an ORDINARY reader, nobody decided against: Welcomes at the two sibling Commits c2a and c2b and a note of its own naming c3 (which names both): "
      "arm (c) is as it was, both are its starts",
      two(C3A, dict(CK.row("rnote", "note", "d2", ("a3", "c3"))), world=DAB2), D2, ["c2a", "c2b"]),
-    ("DE.12b the other reading, a row about one Commit alone (`ack_sole`): neither",
-     two(C3A, dict(CK.row("rnote", "note", "d2", ("a3", "c3"))), world=DAB2), D2, [], ("ack_sole",)),
-    ("DE.13 what the ask-only exception leaves: the reader took c2b, then signed a NOTE naming c3 (not an ask), then asked: the note makes c2a a current start, "
-     "which is on X's prev line: no start from c4",
-     two(JOINB, C3A, dict(CK.row("rnote", "note", "d2", ("a3", "c3"))), ASK3, C4("d1"), W4("d1")), D2, ["c2a", "c2b"]),
-    ("DE.13b the same with arm (c) read as a row about one Commit alone: a start",
-     two(JOINB, C3A, dict(CK.row("rnote", "note", "d2", ("a3", "c3"))), ASK3, C4("d1"), W4("d1")), D2, ["c2b", "c4"], ("ack_sole",)),
-    ("DE.15 Bob's phone d1 follows c3 and signs a note with c3 in its past; the laptop d2 (the reader) took c2b and asked: the phone's row is not the laptop's (arms (a) and (c) read the keys of the reader): a start",
-     two(JOINB, C3A, dict(CK.row("pnote", "note", "d1", ("a3", "c3"))), ASK3, C4("d1"), W4("d1")), D2, ["c2b", "c4"]),
-    ("DE.15b the break: read by person, the phone's row acknowledges c2a for the laptop, which is on c3's prev line, and c4 is acknowledged by the phone's Welcome",
-     two(JOINB, C3A, dict(CK.row("pnote", "note", "d1", ("a3", "c3"))), ASK3, C4("d1"), W4("d1")), D2, ["c2a", "c2b", "c4"], ("ack_by_person",)),
+    ("DE.13 the reader took c2b, then signed a NOTE naming c3 (not an MLS row), then asked: the note acknowledges nothing (a row is read by MLS rows only): a start",
+     two(JOINB, C3A, dict(CK.row("rnote", "note", "d2", ("a3", "c3"))), ASK3, C4("d1"), W4("d1")), D2, ["c2b", "c4"]),
+    ("DE.15 Bob's phone d1 follows c2a and signs a Commit p3 whose prev is c2a; the laptop d2 (the reader) took c2b and asked: the phone's row is not the laptop's (arms (a) and (c) read the keys of the reader): a start",
+     two(JOINB, C3A, SG(dm("p3", "c2a", leaves=L4), "d1"), ASK3, C4("d1"), W4("d1")), D2, ["c2b", "c4"]),
+    ("DE.15b the break: read by person, the phone's Commit acknowledges c2a for the laptop, which is on c3's prev line, and c4 by the phone's Welcome",
+     two(JOINB, C3A, SG(dm("p3", "c2a", leaves=L4), "d1"), ASK3, C4("d1"), W4("d1")), D2, ["c2a", "c2b", "c4"], ("ack_by_person",)),
+    ("DE.16 what DIRECT costs: the reader took the Welcome at c2 but placed no join row (a client that breaks 'the join row first'), then signed a Commit r whose prev is l, a LATER "
+     "Commit on c2's line: r names l, not c2: c2 is not acknowledged and the reader, no Joiner (it signed a Commit), holds no start",
+     dview(C_DAB := DAB2 + KPS2 + [dm("g0", leaves=("d1",)), SG(dm("c2", "g0", cites=("kqa",), leaves=L4), "a"), SG(DW("w", "c2"), "a"),
+                                    SG(dm("l", "c2", leaves=L4), "a"), SG(dm("r", "l", leaves=L4), "d2")], D2), D2, []),
+    ("DE.16b the same followed through MLS rows (`ack_chain`): c2 is a start",
+     dview(C_DAB, D2), D2, ["c2"], ("ack_chain",)),
+    ("DE.16c with its prev c2 itself (named): c2 is a start",
+     dview(DAB2 + KPS2 + [dm("g0", leaves=("d1",)), SG(dm("c2", "g0", cites=("kqa",), leaves=L4), "a"), SG(DW("w", "c2"), "a"), SG(dm("r", "c2", leaves=L4), "d2")], D2), D2, ["c2"]),
+    ("DE.17 its own Commit names c2 in further_prev only: c2 is named, so acknowledged (as the causal past always read it)",
+     dview(DAB2 + KPS2 + [dm("g0", leaves=("d1",)), SG(dm("c2", "g0", cites=("kqa",), leaves=L4), "a"), SG(DW("w", "c2"), "a"),
+                          SG(dm("pq", "g0", leaves=L4), "d1"), SG(dm("r2", "pq", ("c2",), leaves=L4), "d2")], D2), D2, ["c2"]),
     ("DE.14 a reader that signed a Commit of the group (not a Joiner) and holds no start, and asks: no start (it asks by withdrawing its vouch, arm (b))",
      two(dict(dm("g0x", "g0", leaves=("d1", "d2"), cites=()), signer="d2"), C3A, ASK3, C4("d1"), W4("d1")), D2, []),
-    ("DE.14b the same with conditions 2 and 3 void for a reader with no start: a start",
-     two(dict(dm("g0x", "g0", leaves=("d1", "d2"), cites=()), signer="d2"), C3A, ASK3, C4("d1"), W4("d1")), D2, ["c4"], ("ack_sole", "da_vacuous")),
 ]
 # one PERSON with devices, in a call (a public room) and in a private room (the person is the voice, its devices the voice's room keys): Bob's
 # phone d1 and d3 and laptop d2 (the reader); no other person is seated at all
@@ -1383,6 +1383,14 @@ DSF += [
     ("DP.4 a private room, the ask not placed (c4 spends a plain KeyPackage): no start", two(JOINB, C3_1P, C4("d3", "kqc"), W4("d3"), world=world1p(True), base=BASE1P), D2, ["c2b"]),
 ]
 
+_r14 = [x for x in M13_HEADS if x[0].startswith("M13.14b")][0]
+DSF += [
+    ("DT.5 TODAY'S RULE, arm (b) (M13.14b): the reader withdrew its vouch and R, citing it, is a start; the reader then posts a message that has its withdrawal in its past: "
+     "a message answers nothing (b3 reads MLS rows only): R is still a start",
+     _r14[1] + [CK.row("pmsg", "note", "p1", ("wdp",))], _r14[2], ["r"]),
+    ("DT.5b the same read by the causal past (the released kernel's answer): the message answers the ask, R is no start",
+     _r14[1] + [CK.row("pmsg", "note", "p1", ("wdp",))], _r14[2], [], ("ack_past_causal",)),
+]
 for _e in DSF:
     DMC.append((_e[0], _e[1], _e[2], _e[4] if len(_e) > 4 else (), _e[3]))
 
@@ -1459,7 +1467,7 @@ DA_PLANTS = ["decided_against_off", "da_x_not_standing", "da_further_unread", "d
              "da_head_unread", "da_causal_past", "da_some_start", "da_all_starts", "da_further_start_only", "da_group_unread", "da_one_x", "ack_unread",
              "da_full_x", "da_loose_tree_unread", "da_loose_head_unread", "da_loose_mls_unread",
              "da_ask_off", "da_endorse_off", "da_endorse_by_key", "da_endorse_unseated",
-             "da_roster_of_x", "da_sibling_off", "da_xsigner_own_off", "da_o_unread", "ack_ask_counts", "ack_mixed_ok", "ack_by_person", "da_roster_of_f", "da_roster_union"]
+             "da_roster_of_x", "da_sibling_off", "da_xsigner_own_off", "da_o_unread", "ack_chain", "ack_by_person", "ack_past_causal", "da_roster_of_f", "da_roster_union"]
 
 
 def m11_answers():

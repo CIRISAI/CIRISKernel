@@ -3,18 +3,37 @@
 Model: `mls.py` (`decided_against_arm`, called from `welcome_starts`), cases and planted breaks in `check_commit.py`, Part 9
 (`DA`, `DAS`, `DAH`). The arm is on by default; the MUT string `decided_against_off` gives the reading without it.
 
-## Final wording (2026-12-25), model and Rust in line
+## Final wording (2026-12-25, night), the model; the Rust and the fixture follow once the wording is agreed
 
-Decision: the ask is read apart in arms (a) and (c) (ask-only). The Rust (`mls.rs`), the fixture (`mls_m13.json` section `starts`, 106 cases) and
-the crate plants follow this page. Nothing is released.
+**A correction to 0.12.1 (arms (a), (b), (c)): an acknowledgement is where a row NAMES the Commit.** A row of the device acknowledges a Commit C
+only where it is itself an MLS row (a Commit, a Welcome or a KeyPackage) and names C itself: a join row (a KeyPackage) the Commit it names, a Welcome the
+Commit it cites, a Commit its own `prev` or `further_prev`. Nothing is followed further, and no other row carries it: not a message, a resignation (its
+`refs.trusted_through` names the tips of what the leaver signed, so a Commit among them), a grant or a roster row. The device's own rows are the rows signed
+by the keys of the reader, never by its person.
+- arm (a) "Joiner": the reader has signed no Commit of C's group and no MLS row that names a Commit of that group that cites a KeyPackage of its own (or is one);
+- arm (b) "Asked": as before, with b3 read over MLS rows of the reader only (the ask is the reader's withdrawal of its vouch or its acceptance, which is not an
+  MLS row, and "C's past holds the ask" stays the causal past of C: a Commit cites the rows it rests on);
+- arm (c) "Acknowledged": some MLS row of the reader, other than C, names C.
+Worlds that go wrong in 0.12.1 and are right here: DT.1 (a resignation names c2a, the reader's message names the new head: c2a becomes a second start by (c)),
+DT.2 (the same leaves a reader that has not taken its Welcome no Joiner and without a start by (a)), DT.5 (the reader's own message after its withdrawal
+answers its ask and R loses its start by (b)). Two Commits that cite the reader's KeyPackage are needed for DT.1 and DT.2, a single one is not. Of the
+236 earlier cases none changes.
 
-**A reader's start, the fourth case ("decided against").** A Welcome that counts makes the Commit Y it cites a start for the reader it names, in
-Y's group, where every current start of the reader is decided against. The reader's current starts are its starts by arms (a) to (c), in Y's group,
-leaving out any that another of them has in its chain. The reader's own rows in (a) and (c) are the rows signed by the keys of the reader (the DEVICE),
-never by its person: Bob's phone following c3 acknowledges nothing for his laptop (DE.15; plant `ack_by_person`). The reader's ask (a KeyPackage row
-of the reader that names a Commit no counting Welcome for the reader cites, and has a Commit such a Welcome cites in its past) is no
-acknowledgment of a seat in (a) or (c); every other row reads as before. The rule that binds the host: a device signs no row that has a Commit it
-cannot apply in its causal past, but the ask.
+**No exception for the ask is needed.** The ask names X only, no counting Welcome for the reader cites X, and X's prev (c2a) is never named by it: it
+acknowledges nothing (DE.1, DE.3, DE.13, DE.15 answer as before with the ask treated like any row). The "chain" reading (a row acknowledges what its MLS rows
+reach) needed the exception; the direct reading does not, and no case of the 236 or of Part 9 differs between them (`ack_chain` is the other reading).
+
+**What the direct reading costs.** A reader that took the Welcome at C, placed no join row, then signed a Commit whose prev is a LATER Commit on C's line
+acknowledges C by nothing it named: it is no Joiner (it signed a Commit) and holds no start from that Welcome (DE.16; DE.16b `ack_chain`: a start). A client
+that places its join row before any other row, as the rules say, never meets it. A Commit of the reader that names C in `further_prev` only acknowledges C, as
+the causal past always read it (DE.17).
+
+**The fourth case ("decided against").** A Welcome that counts makes the Commit Y it cites a start for the reader it names, in Y's group, where every
+current start of the reader is decided against. The reader's current starts are its starts by arms (a) to (c), in Y's group, leaving out any that another
+of them has in its chain. In conditions 6 and 7 "has X in its past" is read through the chain of MLS rows (Y may come several Commits after X): the ask has X in its
+past by naming a Commit that reaches X; the endorsing row is a Commit, a Welcome or a KeyPackage of the other person or device that reaches X. A third person's
+message that has X in its past through a resignation is no endorsement (DT.3), and a KeyPackage that names a resignation, not X, is no ask (DT.4). The
+sentence "a device signs no row that has a Commit it cannot apply in its causal past, but the ask" is not kept.
 
 A start s is decided against by a Commit X with all seven:
 
