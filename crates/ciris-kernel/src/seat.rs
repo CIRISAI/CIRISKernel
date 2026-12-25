@@ -55,7 +55,7 @@ use core::cell::RefCell;
 
 mod election;
 mod vote;
-pub use vote::{room_answer, LockClass, LockSince, RoomAnswer, LOCK_CLASSES};
+pub use vote::{election_counts, election_view_stop, room_answer, LockClass, LockSince, RoomAnswer, LOCK_CLASSES};
 pub use election::{election_closed, ELECTION_RANKS};
 
 /// What a seat is over: a row (a group is the row that founded it) or a key.
@@ -653,6 +653,11 @@ pub trait SeatRow: Row {
     /// that stands, which it was counted over (the digest's stand-in, [`SeatRow::election_id`] being the election). Default empty.
     fn set(&self) -> &[Self::Id] {
         &[]
+    }
+    /// A founding record's `election_grace_secs` (the policy member of the room's record): the seconds of a candidate's grace. Default
+    /// `None`: the record states none, and the grace is [`vote::GRACE_SECS_DEFAULT`] (86,400).
+    fn election_grace_secs(&self) -> Option<u64> {
+        None
     }
     /// A grace's held row names its candidate here; the ballot window's names none. Default `None`.
     fn window_cand(&self) -> Option<&Self::Key> {
@@ -14708,7 +14713,15 @@ fn count_under<R: SeatRow, S: CutSpec<R>>(
     }
     if pol == Some(Policy::Ranked) {
         // the election's seating (C1 to C5): its electorate read at its election's vacancy, not at a head
-        return is_offer && election::count(p, law, spec, cache);
+        if !is_offer {
+            return false;
+        }
+        // the election's own rule, over the acceptance's concluded causal past alone (`vote`): the adopter answers it
+        let sub = concluded_in(p.order(), p.rows().chain(core::iter::once(r)));
+        let Some(ri) = sub.g.idx(r.id()) else { return false };
+        let past: Vec<usize> = sub.cs().iter().copied().filter(|&q| sub.g.in_past(q, ri)).collect();
+        let _ = cache;
+        return spec.election_counts(&sub, law, ri, &past);
     }
     let mut mem = count_members_in(p, law, spec, cache, f.body);
     if let Some((m, n)) = f.infra {

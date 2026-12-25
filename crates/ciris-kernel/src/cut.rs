@@ -54,6 +54,12 @@ pub trait CutSpec<R: Row> {
     fn key_view(&self) -> Option<&dyn crate::key_end::KeyView<R::Id, R::Key>> {
         None
     }
+    /// The host's facts of who may hold a duty (CC 4.5.4: no `minor` band, an `accountable_root`) and of the seats whose own stated end
+    /// has passed, read by the moderator election and the lock. `None` (the default): nothing is stated, so nobody may hold the duty
+    /// and no election seats anybody: a fact not stated is never a permissive one.
+    fn hold_facts(&self) -> Option<&crate::seat::HoldFacts<R::Id, R::Key>> {
+        None
+    }
     /// The device links the reader holds, for a conclusion rule to read beside a row's own past ([`crate::seat::Links`], which
     /// says how the rows are concluded twice). `None`, the default: a link counts only in a row's own past, as before.
     fn links(&self) -> Option<&crate::seat::Links<'_, R>> {
@@ -101,6 +107,13 @@ pub trait CutSpec<R: Row> {
         _cut_counts: &dyn Fn(usize) -> bool,
     ) -> bool {
         true
+    }
+    /// Whether acceptance `ai` of a moderator election CONCLUDES over its own concluded causal past `p` (ascending rows of `c`;
+    /// CC 4.5.13). **Default `false`**: a spec that does not answer it concludes no election acceptance, because a fact not given never
+    /// seats anybody. The reading needs the key lane's end rules (`R: KeyEndRow`), which the seat rule's bound does not carry, so the
+    /// adopter answers it by [`crate::seat::election_counts`] over its own row type, as it does [`CutSpec::landing_stands`].
+    fn election_counts(&self, _c: &crate::layers::Concluded<'_, R>, _law: &crate::seat::SeatLaw, _ai: usize, _p: &[usize]) -> bool {
+        false
     }
     /// Whether landing `l` of a family's lone admission of a member whose keys are lost STANDS (CC 3.3.4, CC 3.3.6.4,
     /// CC 4.5.13: the policy row `family_lone_admit`; `memo` keeps what the reading has judged of a landing in a view, pass it on): its window's outcome under the recount is `landed`, and `l` is one
@@ -352,6 +365,9 @@ impl<R: Row, S: CutSpec<R>> CutSpec<R> for WithOrder<'_, S, R::Id> {
     fn key_view(&self) -> Option<&dyn crate::key_end::KeyView<R::Id, R::Key>> {
         self.inner.key_view()
     }
+    fn hold_facts(&self) -> Option<&crate::seat::HoldFacts<R::Id, R::Key>> {
+        self.inner.hold_facts()
+    }
     fn links(&self) -> Option<&crate::seat::Links<'_, R>> {
         self.inner.links()
     }
@@ -360,6 +376,9 @@ impl<R: Row, S: CutSpec<R>> CutSpec<R> for WithOrder<'_, S, R::Id> {
     }
     fn target_assents(&self, policy: &str) -> bool {
         self.inner.target_assents(policy)
+    }
+    fn election_counts(&self, c: &crate::layers::Concluded<'_, R>, law: &crate::seat::SeatLaw, ai: usize, p: &[usize]) -> bool {
+        self.inner.election_counts(c, law, ai, p)
     }
     fn landing_stands(
         &self,
@@ -443,6 +462,9 @@ impl<R: Row, Slot: Ord + Clone, Say: Ord + Clone> CutSpec<R> for WithRosters<'_,
     fn key_view(&self) -> Option<&dyn crate::key_end::KeyView<R::Id, R::Key>> {
         self.inner.key_view()
     }
+    fn hold_facts(&self) -> Option<&crate::seat::HoldFacts<R::Id, R::Key>> {
+        self.inner.hold_facts()
+    }
     fn links(&self) -> Option<&crate::seat::Links<'_, R>> {
         self.inner.links()
     }
@@ -451,6 +473,9 @@ impl<R: Row, Slot: Ord + Clone, Say: Ord + Clone> CutSpec<R> for WithRosters<'_,
     }
     fn target_assents(&self, policy: &str) -> bool {
         self.inner.target_assents(policy)
+    }
+    fn election_counts(&self, c: &crate::layers::Concluded<'_, R>, law: &crate::seat::SeatLaw, ai: usize, p: &[usize]) -> bool {
+        self.inner.election_counts(c, law, ai, p)
     }
     fn landing_stands(
         &self,

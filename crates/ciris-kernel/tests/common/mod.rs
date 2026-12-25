@@ -787,8 +787,12 @@ impl SeatRow for TRow {
     fn expires(&self) -> Option<i64> {
         self.fi("expires_at")
     }
+    // an election's window rows state their instants as `at`, in seconds (the model's), the others as `asserted_at`
     fn asserted(&self) -> Option<i64> {
-        self.fi("asserted_at")
+        self.fi("asserted_at").or_else(|| if matches!(self.kind.as_str(), "ewin" | "eland") { self.fi("at") } else { None })
+    }
+    fn election_grace_secs(&self) -> Option<u64> {
+        self.fi("election_grace_secs").and_then(|x| u64::try_from(x).ok())
     }
     /// A family record's `lone_admit_window_secs`: a number is read as stated; absent or any other value (a string, a
     /// boolean) states none. A row that says `lone_unread` is read by an adapter that does not read the field (the trait's
@@ -1163,6 +1167,9 @@ impl CutSpec<TRow> for DictCut {
     ) -> bool {
         ciris_kernel::window::family_lone_stands(c, law, self, l, memo, cut_counts)
     }
+    fn election_counts(&self, c: &ciris_kernel::layers::Concluded<'_, TRow>, law: &ciris_kernel::seat::SeatLaw, ai: usize, p: &[usize]) -> bool {
+        ciris_kernel::seat::election_counts(c, law, self, ai, p)
+    }
     fn key_slot(&self, k: &String) -> J {
         J::Arr(vec![J::Str("key".into()), J::Str(k.clone())])
     }
@@ -1240,6 +1247,66 @@ impl CutSpec<TRow> for CellCut {
     }
     fn target_assents(&self, policy: &str) -> bool {
         self.0 && policy == "self_roster_evict"
+    }
+    fn election_counts(&self, c: &ciris_kernel::layers::Concluded<'_, TRow>, law: &ciris_kernel::seat::SeatLaw, ai: usize, p: &[usize]) -> bool {
+        ciris_kernel::seat::election_counts(c, law, self, ai, p)
+    }
+    fn key_slot(&self, k: &String) -> J {
+        DictCut.key_slot(k)
+    }
+    fn on_slots(&self, r: &TRow) -> BTreeSet<J> {
+        DictCut.on_slots(r)
+    }
+    fn cuts_of(&self, r: &TRow) -> BTreeSet<J> {
+        DictCut.cuts_of(r)
+    }
+    fn says(&self, r: &TRow) -> J {
+        DictCut.says(r)
+    }
+    fn need(&self, r: &TRow) -> usize {
+        DictCut.need(r)
+    }
+    fn rejects(&self, r: &TRow) -> Vec<String> {
+        DictCut.rejects(r)
+    }
+    fn is_voice_for(&self, cosign: &TRow, cut: &TRow) -> bool {
+        DictCut.is_voice_for(cosign, cut)
+    }
+}
+
+/// [`DictCut`] with the host's facts of who may hold a duty stated ([`CutSpec::hold_facts`]).
+pub struct FactsCut(pub ciris_kernel::seat::HoldFacts<String, String>);
+
+impl CutSpec<TRow> for FactsCut {
+    type Slot = J;
+    type Say = J;
+    fn landing_stands(
+        &self,
+        c: &ciris_kernel::layers::Concluded<'_, TRow>,
+        law: &ciris_kernel::seat::SeatLaw,
+        l: usize,
+        cut_counts: &dyn Fn(usize) -> bool,
+    ) -> bool {
+        ciris_kernel::window::self_roster_stands(c, law, self, l, cut_counts)
+    }
+    fn family_lone_stands(
+        &self,
+        c: &ciris_kernel::layers::Concluded<'_, TRow>,
+        law: &ciris_kernel::seat::SeatLaw,
+        l: usize,
+        memo: &ciris_kernel::seat::LoneMemo<String>,
+        cut_counts: &dyn Fn(usize) -> bool,
+    ) -> bool {
+        ciris_kernel::window::family_lone_stands(c, law, self, l, memo, cut_counts)
+    }
+    fn hold_facts(&self) -> Option<&ciris_kernel::seat::HoldFacts<String, String>> {
+        Some(&self.0)
+    }
+    fn target_assents(&self, policy: &str) -> bool {
+        DictCut.target_assents(policy)
+    }
+    fn election_counts(&self, c: &ciris_kernel::layers::Concluded<'_, TRow>, law: &ciris_kernel::seat::SeatLaw, ai: usize, p: &[usize]) -> bool {
+        ciris_kernel::seat::election_counts(c, law, self, ai, p)
     }
     fn key_slot(&self, k: &String) -> J {
         DictCut.key_slot(k)

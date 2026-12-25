@@ -11,6 +11,8 @@ use super::{
     concluded_in, founding, kind_of, roster_word, seat_scopes, signed_by, CommunityKind, ElectionId, MembersAt, Obj, ObjOf,
     HoldFacts, Persons, SeatKind, SeatLaw, SeatRow, Seats, AGENT,
 };
+mod count;
+pub use count::{BALLOT_WINDOW_SECS, GRACE_SECS_DEFAULT};
 use crate::cut::CutSpec;
 use crate::key_end::KeyEndRow;
 use crate::layers::Concluded;
@@ -31,7 +33,19 @@ pub(super) struct Ctx<'c, 'a, R: SeatRow, S: CutSpec<R>> {
     /// What the host stated of who may hold the duty and which seats have lapsed. NOT in `memo`: the memo holds functions of rows
     /// (and of the law the pass was built with), so one memo may serve several passes. A host's facts are an input of one
     /// question, so they travel here, and any cache keyed by them (the lock memo of part 5) is keyed by them too.
-    pub facts: &'c HoldFacts<R::Id, R::Key>,
+    pub facts: Option<&'c HoldFacts<R::Id, R::Key>>,
+}
+
+impl<'c, 'a, R: SeatRow + KeyEndRow, S: CutSpec<R>> Ctx<'c, 'a, R, S> {
+    /// Whether key `k` may hold the duty by the host's facts; none stated: nobody.
+    pub(super) fn may_hold(&self, k: &R::Key) -> bool {
+        self.facts.is_some_and(|f| f.may_hold(k))
+    }
+
+    /// The host states no duty seat whose own end has passed.
+    pub(super) fn none_lapsed(&self) -> bool {
+        self.facts.is_none_or(|f| f.lapsed.is_empty())
+    }
 }
 
 impl<'c, 'a, R: SeatRow + KeyEndRow, S: CutSpec<R>> Ctx<'c, 'a, R, S> {
@@ -146,7 +160,7 @@ impl<'c, 'a, R: SeatRow + KeyEndRow, S: CutSpec<R>> Ctx<'c, 'a, R, S> {
             matches!(r.seat_kind(), SeatKind::Withdraw | SeatKind::Unseat) || r.key_revocation().is_some() || r.rotates().is_some()
         };
         let agents = super::registered_agents_held(self.law, self.spec, p.iter().map(|&q| self.row(q)));
-        if self.id_seats(g).iter().any(|s| !agents.contains(&s.1)) && self.facts.lapsed.is_empty() && !p.iter().any(ends) {
+        if self.id_seats(g).iter().any(|s| !agents.contains(&s.1)) && self.none_lapsed() && !p.iter().any(ends) {
             return false;
         }
         !self.duty_holders(p, obj).into_iter().any(|k| self.holder_stands(p, &k))
@@ -273,17 +287,16 @@ pub struct RoomAnswer<I, K> {
 }
 
 /// The host's answer for `room` read in the concluded rows that are, or are in the causal past of, one of `heads` (none: every
-/// concluded row). `facts` are the host's, read by this question only: they never enter a cache that outlives it.
+/// concluded row). The host's facts are the spec's ([`CutSpec::hold_facts`]): they never enter a cache that outlives the question.
 pub fn room_answer<R: SeatRow + KeyEndRow, S: CutSpec<R>>(
     c: &Concluded<'_, R>,
     law: &SeatLaw,
     spec: &S,
-    facts: &HoldFacts<R::Id, R::Key>,
     room: &ObjOf<R>,
     heads: Option<&[R::Id]>,
 ) -> RoomAnswer<R::Id, R::Key> {
     let memo = MembersAt::<R>::default();
-    let ctx = Ctx { c, law, spec, memo: &memo, facts };
+    let ctx = Ctx { c, law, spec, memo: &memo, facts: spec.hold_facts() };
     let hs: Option<Vec<usize>> = heads.map(|h| h.iter().filter_map(|i| c.g.idx(i)).collect());
     let p: Vec<usize> = c
         .cs()
@@ -334,3 +347,19 @@ pub const LOCK_CLASSES: &[LockClass] = &[
     LockClass { class: "other_count", may_conclude: false, family: None },
     LockClass { class: "post", may_conclude: false, family: None },
 ];
+
+/// Whether acceptance `ai` of a moderator election concludes over its own concluded causal past `p` (`CutSpec::election_counts`'s
+/// answer, for an adopter whose rows are [`KeyEndRow`]s): `seat.py` `election_count`.
+pub fn election_counts<R: SeatRow + KeyEndRow, S: CutSpec<R>>(c: &Concluded<'_, R>, law: &SeatLaw, spec: &S, ai: usize, p: &[usize]) -> bool {
+    let memo = MembersAt::<R>::default();
+    let ctx = Ctx { c, law, spec, memo: &memo, facts: spec.hold_facts() };
+    ctx.election_count(ai, p)
+}
+
+/// Which rule of the acceptance's view stops it, for a test or a host that explains: the rule's name, or `None` where the view
+/// holds. `seat.py` `acceptance_view` returns `None` at each of these.
+pub fn election_view_stop<R: SeatRow + KeyEndRow, S: CutSpec<R>>(c: &Concluded<'_, R>, law: &SeatLaw, spec: &S, ai: usize, p: &[usize]) -> Option<alloc::string::String> {
+    let memo = MembersAt::<R>::default();
+    let ctx = Ctx { c, law, spec, memo: &memo, facts: spec.hold_facts() };
+    ctx.acceptance_view_why(ai, p).err()
+}

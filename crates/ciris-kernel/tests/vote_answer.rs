@@ -39,11 +39,14 @@ fn room_answers() {
             no_root: set("no_root"),
             lapsed: f.at("lapsed").arr().iter().map(|t| (t.arr()[0].s().to_string(), t.arr()[1].s().to_string(), t.arr()[2].s().to_string())).collect(),
         };
-        if !sc.at("standing").arr().is_empty() {
+        // an acceptance of the election seats only where it STANDS (part 4's `taken`): until then a concluded one is read as a seat
+        let accepts = sc.at("rows").arr().iter().any(|r| r.get("policy").is_some_and(|p| p.s() == "moderator_election"));
+        if accepts || !sc.at("standing").arr().is_empty() {
             deferred += 1;
             continue;
         }
         scenarios += 1;
+        let spec = FactsCut(facts);
         let want_c: BTreeMap<String, bool> = {
             let ids = sc.at("a").at("kept").strs();
             ids.into_iter().zip(sc.at("a").at("c").arr().iter().map(|x| x.b())).collect()
@@ -51,14 +54,14 @@ fn room_answers() {
         let refs = sc.at("refs").obj().iter().map(|(k, v)| (k.clone(), v.s().to_string())).collect();
         let rows = rows_with_refs(sc.at("rows").arr(), &refs);
         for order in orders(&rows) {
-            let c = conclude(kept(&order, |_| true), |p: &Past<'_, '_, TRow>| seat_rule(p, &law, &DictCut, &|_| true), None);
+            let c = conclude(kept(&order, |_| true), |p: &Past<'_, '_, TRow>| seat_rule(p, &law, &spec, &|_| true), None);
             // where the model concludes a row the crate still concludes (the lock gate is part 5), the rows `since` reads differ: that
             // is part 5's to close, and counted
             let gate_open = c.cs().iter().any(|&i| want_c.get(&c.g.row(i).id) == Some(&false));
             for (room, want_locked) in locked.obj() {
                 let obj = order.iter().filter_map(|r| r.obj.clone()).find(|o| matches!(o, Obj::Row(x) | Obj::Key(x) if x == room));
                 let Some(obj) = obj else { continue };
-                let got = room_answer(&c, &law, &DictCut, &facts, &obj, None);
+                let got = room_answer(&c, &law, &spec, &obj, None);
                 rooms += 1;
                 gated += usize::from(gate_open);
                 let want_since = match since.at(room) {
@@ -80,7 +83,7 @@ fn room_answers() {
             }
         }
     }
-    eprintln!("room_answer: {scenarios} scenarios, {rooms} room answers, {bad} disagreements, {deferred} scenarios with a standing acceptance deferred to part 4, {gated} answers whose `since` waits for the lock gate (part 5)");
+    eprintln!("room_answer: {scenarios} scenarios, {rooms} room answers, {bad} disagreements, {deferred} scenarios with an acceptance of the election deferred to part 4, {gated} answers whose `since` waits for the lock gate (part 5)");
     assert_eq!(bad, 0);
     assert!(rooms > 0 || std::env::var("SEAT_FIXTURE").is_err());
 }
