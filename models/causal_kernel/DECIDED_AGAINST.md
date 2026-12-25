@@ -18,10 +18,11 @@ every current start s of the reader is decided against by a Commit X with:
 4. Y is X or has X in its chain (and by 6 Y is not X);
 5. every roster head X names is a head Y names or is in the causal past of one;
 6. Y cites a KeyPackage row signed by a key of the reader that has X in its causal past (the reader's ask);
-7. let O be the persons seated at the roster head of each F of condition 2 (the Commits of the reader's own line that X names), less
-   the reader's person and X's signer's person. Where X's signer is the reader's own person, or O is empty, nothing more is asked.
-   Otherwise a row held and concluded, with X in its causal past, and signed by a person seated at the head it names, is signed by a
-   person of O or by another device of the reader's own person (a key that is not the reader's).
+7. let O be the persons seated by the rows the reader holds at the NEWEST roster heads among them (the heads named by the Commits it
+   holds that no other such head has in its past), not at a head somebody named for X, F or Y, less the reader's person and X's signer's
+   person. Where X's signer is the reader's own person, or O is empty, nothing more is asked. Otherwise a row held and concluded, with X
+   in its causal past and signed by a person seated at the head it names, is signed by a person of O or by another device of the
+   reader's own person (a key that is not the reader's).
 
 "Chain" is `refs.prev` and `refs.further_prev` alone. The reader's current starts are its starts by the three earlier cases, in Y's group,
 leaving out any that another of them has in its chain. Where the reader holds no start in Y's group (it asked before it took any
@@ -34,10 +35,21 @@ What each part of 7 gives up, one line each:
 - *X's signer is the reader's person*: Bob's other device can move Bob's laptop; it harms only Bob.
 - *Another device of the reader's own person*: where others exist, one row of the reader's own other device stands in for a third person's;
   a member who also persuades the reader's other device passes (the reader controls both).
-- *The roster at F's head, not at X's*: X's signer chooses the head X names, so a stale head hides a person who joined later (DE.7;
-  plant `da_roster_of_x`); a person who left after F's head and before X is still counted, cannot endorse, and the reader waits for
-  another person or its own other device (a wait, never a wrong start).
+- *The newest heads the reader holds, not a head somebody named*: X's signer chooses the head X names and may sign an F of its own that
+  names a stale head too, and then Y (DE.7, DE.10; plants `da_roster_of_x`, `da_roster_of_f`, `da_roster_union`). M can hide a person only
+  from a reader that does not hold that person's admission (DE.10d). A person who joins after Y can turn a yes into a no until the reader
+  has taken Y (DE.11, DE.11b); once its join row names Y, Y is a start by (c) and stays (DE.11c). A person who left before the newest head
+  is not in O (DE.8); one seated at a newer head but silent makes the reader wait for another person or its own other device.
 - *Seated at the head the row names, by person*: a person who is seated nowhere endorses nothing; two keys of one person are one person.
+
+**Answers (2026-12-25, later).** *Hiding the third person with an F of M's:* yes, M signs F' on s naming a stale head, then X and Y: O read at
+F's head is empty and the reader moves on Alice's word alone (DE.10b). Cure (a), the newest heads among the rows the reader holds, is the rule
+(DE.10); cure (b), the union of the heads of s, F, X and Y, fails: all of them predate the person (DE.10c). (a) gives up a reader that does not
+hold the admission (DE.10d) and lets a person who joins after Y turn a yes into a no before the reader took Y (DE.11b); (b) is stable but hides.
+Recommended: (a). *Arm (c):* it cannot be narrowed to the ask alone. Any later row of the reader with a Commit past c3 in its past (a note
+naming the head it follows) has the same effect as the ask, and a reader cut off follows c3 as its head. What moves, for every reader: a reader
+holding Welcomes at two incomparable Commits and a row of its own whose past holds both, and neither alone, had both as starts and has neither
+(DE.12, DE.12b `ack_mixed_ok`); nothing else changes (the 236 cases keep their answers).
 
 **Forms covered** (cases DC, DM, DE): the field case (first form: the reader on B's line only; DC.1, DA.1) and Edge's second form, where the
 reader was added on BOTH branches and took one of them (DE.1 to DE.9): in a room of two people with three devices (A1, B1, B2) and with four

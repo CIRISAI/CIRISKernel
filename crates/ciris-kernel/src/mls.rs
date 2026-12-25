@@ -1298,11 +1298,11 @@ impl<'a, 'b, R: CommitRow> Chains<'a, 'b, R> {
 // (1) X and its chain standing by every check that needs no tree ([`Stands::loose`]), (2) a further_prev F that is s or has s in its
 // chain, (3) a prev P that is not s and has no s in its chain, (4) Y is X or has X in its chain, (5) every roster head X names is a
 // head Y names or is in the causal past of one, (6) Y is not X and Y cites a KeyPackage signed by a key of the reader that has X in
-// its causal past (the reader's ask), (7) where the roster at the head of the F of (2) seats a person other than the reader's and X's
+// its causal past (the reader's ask), (7) where the roster at the newest heads the reader holds seats a person other than the reader's and X's
 // signer's, a row held and concluded with X in its causal past, signed by a person seated at the head it names, is signed by such a
 // person or by another device of the reader's own person; where it seats nobody else, or X's signer is the reader's own person,
-// nothing more is asked (a person by the rows where they show whose key it is, else the key). The roster is F's, not X's: X's signer
-// chooses the head X names. The current starts are those no other start of the reader (same group) has in its chain; where there is
+// nothing more is asked (a person by the rows where they show whose key it is, else the key). The roster is the newest the reader holds, not
+// a head somebody named: X's signer chooses the head X names and may sign an F of its own. The current starts are those no other start of the reader (same group) has in its chain; where there is
 // none (it asked before it took any Welcome) 2 and 3 are void. A start given here is read by nothing here. No Commit naming a
 // further_prev: one scan and nothing more. The reference is `mls.decided_against_arm`.
 fn decided_against<R, S>(
@@ -1346,6 +1346,7 @@ where
     };
     // who is excluded as the reader or X's signer: the person
     let excl = |i: usize| person(i);
+    let mut newest: Option<BTreeSet<R::Key>> = None;
     let mine_p: BTreeSet<R::Key> =
         c.cs().iter().copied().filter(|&q| me.contains(c.g.row(q).signer())).map(&excl).collect();
     for y in cands.iter().filter(|y| !base.contains(*y)) {
@@ -1376,7 +1377,7 @@ where
             })
             .filter(|&x| asks.iter().any(|&k| c.g.in_past(x, k)))
             .collect();
-        // 7: where the roster at the head of the Commits of the reader's line that X names (F) seats a person other than the reader's and
+        // 7: where the roster at the newest heads the reader holds seats a person other than the reader's and
         // X's signer's, a row with X in its past, signed by a person seated at the head it names, is signed by such a person or by
         // another device of the reader's own person; where it seats nobody else, or X's signer is the reader's person, nothing more
         let mut xs7: Vec<usize> = Vec::new();
@@ -1385,16 +1386,28 @@ where
             let ok = if mine_p.contains(&xp) {
                 true
             } else {
-                let mut others: BTreeSet<R::Key> = BTreeSet::new();
-                for f in c.g.row(x).commit_further_prev() {
-                    let Some(fi) = c.g.idx(f) else { continue };
-                    if !cur.is_empty() && !cur.iter().any(|&s| ch.of(fi).contains(&s)) {
-                        continue;
-                    }
-                    if let Ok(at) = seat::members_at_row(c, st.law, st.spec, f, st.room) {
-                        others.extend(at);
-                    }
-                }
+                // the persons seated at the newest roster heads among the Commits held, not at a head somebody named for X, F or Y
+                let mut others: BTreeSet<R::Key> = newest
+                    .get_or_insert_with(|| {
+                        let held_ix = |id: &R::Id| c.g.idx(id).filter(|i| c.cs().binary_search(i).is_ok());
+                        let named: BTreeSet<usize> =
+                            commits.iter().flat_map(|&q| c.g.row(q).head().iter().filter_map(&held_ix)).collect();
+                        let mut roster = BTreeSet::new();
+                        for &h in named.iter().filter(|&&h| !named.iter().any(|&g| g != h && c.g.in_past(h, g))) {
+                            let naming = commits
+                                .iter()
+                                .copied()
+                                .filter(|&q| c.g.row(q).head().iter().any(|x| held_ix(x) == Some(h)))
+                                .min_by(|&p, &q| c.g.row(p).id().cmp(c.g.row(q).id()));
+                            if let Some(q) = naming {
+                                if let Ok(at) = seat::members_at_row(c, st.law, st.spec, c.g.row(q).id(), st.room) {
+                                    roster.extend(at);
+                                }
+                            }
+                        }
+                        roster
+                    })
+                    .clone();
                 others.retain(|k| !mine_p.contains(k) && *k != xp);
                 others.is_empty()
                     || c.cs().iter().copied().filter(|&r| c.g.in_past(x, r) && !c.g.row(r).head().is_empty()).any(|r| {

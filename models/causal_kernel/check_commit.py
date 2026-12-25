@@ -1309,6 +1309,39 @@ DMC = [
      DM(KASK, SG(dm("xm", "pm", ("pb2",), cites=("kd2",), leaves=DL2), "m"), SG(DW("wx", "xm"), "m"), YM, WM), D2, A_, ["pb", "xm"]),
 ]
 
+# M signs F' as well: a Commit on s naming the stale head addp, then X (further_prev F'), then Y; the honest line pb2 (T seated, head addt)
+# is held by the reader but not named by X, F' or Y
+def stalem(*xs, honest=True):
+    pb2 = SG(dm("pb2", "pb", head=("addt",), also=("addt",), leaves=L4), "d1")
+    fm = SG(dm("fm", "pb", leaves=L4), "a")
+    x = SG(dm("x", "pa", ("fm",), leaves=("d1",)), "a")
+    rows = DAB2 + KPS2 + [ADDT, REMT] + STALE + ([pb2] if honest else []) + [fm, x, dict(KPS2[3], id="kask", names=("a3", "x"))] + list(xs)
+    return dview(rows, D2)
+
+
+DSF += [
+    ("DE.10 M signs F' on s and X and Y, all naming the stale head addp (T not seated there); the reader holds the honest line pb2 and T's admission: O is read at the newest heads it holds, T is in it: no start",
+     stalem(Y_A, SG(DW("wy", "y"), "a")), D2, ["pb"]),
+    ("DE.10b the roster read at F's head (the cure before): F' is M's and names the stale head: T hidden, M moves the reader alone: a start",
+     stalem(Y_A, SG(DW("wy", "y"), "a")), D2, ["pb", "y"], ("da_roster_of_f",)),
+    ("DE.10c the roster read as the union of the heads of s, F, X and Y: all of them stale: a start",
+     stalem(Y_A, SG(DW("wy", "y"), "a")), D2, ["pb", "y"], ("da_roster_union",)),
+    ("DE.10d a reader that does not hold T's admission or the honest line (it was cut off before): T is hidden from it, it moves on M's word alone (what the rule gives up)",
+     stalem(Y_A, SG(DW("wy", "y"), "a"), honest=False), D2, ["pb", "y"]),
+    ("DE.10e T's own row with x in its past, seated at the head it names: a start",
+     stalem(Y_A, SG(DW("wy", "y"), "a"), SG(dm("zt", "x", head=("addt",), also=("addt",), leaves=("d1",)), "p2")), D2, ["pb", "y"]),
+    ("DE.11 a person who joins after Y: before, the reader holds only the heads where nobody else is seated: a start",
+     stale("addp", Y_A, SG(DW("wy", "y"), "a")), D2, ["pb", "y"]),
+    ("DE.11b the same after T's admission is held (pb3 names addt): O holds T and nobody endorses: no start (a yes turned no before the reader took it)",
+     stale("addp", Y_A, SG(DW("wy", "y"), "a"), SG(dm("pb3", "pb2", head=("addt",), also=("addt",), leaves=L4), "d1")), D2, ["pb"]),
+    ("DE.11c the reader had taken y (its join row names y) before T joined: y is a start by case (c) and stays one",
+     stale("addp", Y_A, SG(DW("wy", "y"), "a"), dack("ackY", "y"), SG(dm("pb3", "pb2", head=("addt",), also=("addt",), leaves=L4), "d1")), D2, ["pb", "y"]),
+    ("DE.12 an ORDINARY reader, nobody decided against: Welcomes at the two sibling Commits c2a and c2b, a note of its own naming c3 (which names both): "
+     "case (c) read as before would make both its starts; read as a row about one Commit alone, neither (the one place (c) moves)",
+     two(C3A, dict(CK.row("rnote", "note", "d2", ("a3", "c3"))), world=DAB2), D2, []),
+    ("DE.12b the same read as before (`ack_mixed_ok`): both",
+     two(C3A, dict(CK.row("rnote", "note", "d2", ("a3", "c3"))), world=DAB2), D2, ["c2a", "c2b"], ("ack_mixed_ok",)),
+]
 for _e in DSF:
     DMC.append((_e[0], _e[1], _e[2], _e[4] if len(_e) > 4 else (), _e[3]))
 
@@ -1385,7 +1418,7 @@ DA_PLANTS = ["decided_against_off", "da_x_not_standing", "da_further_unread", "d
              "da_head_unread", "da_causal_past", "da_some_start", "da_all_starts", "da_further_start_only", "da_group_unread", "da_one_x", "ack_unread",
              "da_full_x", "da_loose_tree_unread", "da_loose_head_unread", "da_loose_mls_unread",
              "da_ask_off", "da_endorse_off", "da_endorse_by_key", "da_endorse_unseated",
-             "da_roster_of_x", "da_sibling_off", "da_xsigner_own_off", "da_o_unread", "ack_mixed_ok"]
+             "da_roster_of_x", "da_sibling_off", "da_xsigner_own_off", "da_o_unread", "ack_mixed_ok", "da_roster_of_f", "da_roster_union"]
 
 
 def m11_answers():

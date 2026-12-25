@@ -863,13 +863,19 @@ def decided_against_arm(S, me, w, ctx, starts):
         # (7) where the reader's roster seats a person other than the reader's and X's signer, a row held and concluded with X in its
         # past is signed by such a person or by another device of the reader's own person, and its signer is seated at the head the row
         # names; where it seats nobody else, or X's signer is the reader's own person, nothing more is asked. The roster is the one at
-        # the head of the Commits X names in further_prev that hold the reader's line (the reader's own line chose it), not X's head,
-        # which X's signer chooses (MUTATION da_roster_of_x).
+        # the newest roster heads among the Commits the reader holds, not a head somebody named for X, F or Y (X's signer chooses the head
+        # X names, and may sign an F of its own): MUTATIONS da_roster_of_x, da_roster_of_f, da_roster_union.
         def real(r):
             p = ST.author_person_at(S, r["id"], r["signer"])
             return r["signer"] if p is None else p
         person = (lambda r: r["signer"]) if "da_endorse_by_key" in MUT else real     # who is excluded: by person, or (the break) by key
         mine_p = {person(r) for r in ctx.mine}
+
+        # the newest roster heads among the held Commits: the heads they name that no other such head has in its past; each is
+        # read through a Commit that names it (the roster at that Commit's own heads)
+        named = {h for r in ctx.commits if r.get("head") for h in r["head"] if h in S.by}
+        top = {h for h in named if not any(g != h and h in S.anc[g] for g in named)}
+        newest = sorted({min(r["id"] for r in ctx.commits if h in (r.get("head") or ())) for h in top})
 
         def endorsed(i):
             x = S.by[i]
@@ -877,9 +883,13 @@ def decided_against_arm(S, me, w, ctx, starts):
             if xp in mine_p and "da_xsigner_own_off" not in MUT:
                 return True
             if "da_roster_of_x" in MUT:
-                heads = [i]
-            else:
+                heads = [i]                                                  # the head X names (X's signer chooses it)
+            elif "da_roster_of_f" in MUT:                                    # the head of the Commits F (a Commit M signs may be one)
                 heads = [f for f in x.get("further") or () if not cur or any(s in past(f) for s in cur)]
+            elif "da_roster_union" in MUT:                                   # the heads of s, every F, X and Y
+                heads = list(cur) + list(x.get("further") or ()) + [i, y]
+            else:
+                heads = newest                                               # the newest roster heads among the rows the reader holds
             others = set()
             for h in heads:
                 at = ST.members_at_row(S, h, ctx.room)

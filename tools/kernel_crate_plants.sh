@@ -2035,7 +2035,7 @@ plant "mls decided against: where X's signer is the reader's own person an endor
                 true'
 plant "mls decided against: an endorsement is asked even where nobody else is seated" src/mls.rs 'others.is_empty()
                     || c.cs()' 'c.cs()'
-plant "mls decided against: the roster read is X's head, which X's signer chooses" src/mls.rs 'for f in c.g.row(x).commit_further_prev() {' 'for f in [c.g.row(x).id()] {'
+plant "mls decided against: the roster read is X's head, which X's signer chooses" src/mls.rs 'if let Ok(at) = seat::members_at_row(c, st.law, st.spec, c.g.row(q).id(), st.room) {' 'if let Ok(at) = seat::members_at_row(c, st.law, st.spec, c.g.row(x).id(), st.room) {'
 plant "mls decided against: a reader holding no start gets none from its ask" src/mls.rs 'if !xs.is_empty() {
                 out.push(y.clone());' 'if false {
                 out.push(y.clone());'
