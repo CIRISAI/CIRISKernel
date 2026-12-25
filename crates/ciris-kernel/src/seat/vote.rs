@@ -157,11 +157,13 @@ impl<'c, 'a, R: SeatRow + KeyEndRow, S: CutSpec<R>> Ctx<'c, 'a, R, S> {
         self.law.lock != super::LockLaw::NotRead && self.no_duty_holder(p, obj)
     }
 
-    /// MEMO PLAN (part 5): one answer a host asks is one answer per (past, room). The key is (the row whose concluded causal past `p`
-    /// is, or the sorted head set for a reader's reading; the room; the host's facts as a digest, since facts are an input and not a
-    /// function of rows). It lives in the pass's cache beside the view memo and is dropped with the pass; a MembersAt is new whenever
-    /// the law or the set of rows it was built over differs, never because of facts. `seating_rows` and `no_duty_holder` fill it once,
-    /// `room_locked` and the election id read it.
+    /// MEMO PLAN (part 5): one answer a host asks is one answer per (past, room). The cache lives IN the `Ctx`, bound to its one
+    /// `&HoldFacts`, so the facts are never part of a key (the kernel hashes nothing, and a colliding key would unlock a room) and
+    /// a new set of facts is a new `Ctx`. The key is (the past itself, the room): for a row, the row's index (its concluded causal
+    /// past is the same for every reader of the same set of rows, and the `Ctx` is over one set); for a reader's heads, the sorted
+    /// head indexes, which is shared only where the head set is closed (the past of a head set is not the same set for readers
+    /// who hold different rows, so it is never keyed across `Ctx`s). `seating_rows` and `no_duty_holder` fill it once,
+    /// `room_locked` and the election id read it. A `MembersAt` is new whenever the law or the set of rows differs.
     ///
     /// The seating rows over `obj` among the rows `p` (a row's concluded causal past): a row that seats a duty holder and counts: a
     /// founding record that names one (its own index), a conferral of a duty its holder accepted (the conferral's own row), and an
