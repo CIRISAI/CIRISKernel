@@ -735,11 +735,23 @@ class _ArmsCtx:
         return c in self.reach(row) and c != row["id"]
 
     def direct(self, row):
-        """The Commits a row of the device NAMES itself (MUTATION ack_direct, nothing followed further): a Commit its `prev` and `further_prev`, a Welcome the
-        Commit it cites, a KeyPackage (a join row, an ask) the Commits it names."""
+        """The Commits a row of the device acknowledges by naming them (nothing followed further): a Commit its `prev` and `further_prev`, and, where the
+        reader signed the Commit, every Commit on its `prev` line (not through `further_prev`); a Welcome the Commit it cites; a KeyPackage (a join row, an
+        ask) the Commits it names. MUTATIONS ack_own_commit_off, ack_own_further."""
         S = self.S
         if row["kind"] == "commit":
-            return {n for n in _names(row) if n in S.by and S.by[n]["kind"] == "commit"}
+            out = {n for n in _names(row) if n in S.by and S.by[n]["kind"] == "commit"}
+            if row["signer"] in self.me and "ack_own_commit_off" not in MUT:
+                # a Commit the reader signed acknowledges every Commit on its prev line: whoever signs one holds the group's state on that line
+                c, seen = row.get("prev"), set()
+                while c in S.by and S.by[c]["kind"] == "commit" and c not in seen:
+                    seen.add(c)
+                    out.add(c)
+                    c = S.by[c].get("prev")
+                if "ack_own_further" in MUT:                       # the break: followed through further_prev as well
+                    for f in row.get("further") or ():
+                        out |= _chain(S, f)
+            return out
         if row["kind"] == "welcome":
             return {row["cites"]} if row.get("cites") in S.by else set()
         if row["kind"] == "key_package":
