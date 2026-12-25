@@ -408,3 +408,18 @@ or the node does not hold the landing), and the same acceptance with the row res
 
 Each plant is a string in `seat.MUT` that breaks one rule; a case must change its answer. `check_election.py` prints, for
 each plant, the case that catches it. The plants are listed at the head of `check_election.py` with the rule each breaks.
+
+
+## Later rulings (2026-12-25), as built
+
+* **The lock's table is `data/lock_table.tsv`** (one row a family, branch kernel-next); `check_lock_classes.py` holds the model's
+  classes (`seat.LOCK_TABLE`, `LOCK_FAMILY`) to it, `check_lock_worlds.py` reads ordinary roster worlds with a moderator (every
+  answer equal) and without (as the table says). It replaces "awaiting CC" in R27. A stopped row concludes nothing, reason
+  `community_locked`. Every acceptance of an admission, and a proposal of one, is stopped; a decline, a resignation, one's own
+  withdrawal, reports and votes on them go on. A stopped row stays without effect after a seating; it is made again (I10 to I14).
+* **`law.lock`** (`seat.LAW_LOCK`): "text" by default, from the founding where the founding seats nobody, no start instant; only
+  "not_read" unlocks, and the old count worlds say so once at their top. The election reads only "no duty holder", never the lock.
+* **R19, the early close** (`law.early_close`, `seat.LAW_EARLY`, "on" by default): "where the set holds, from every person of the
+  electorate, one ballot that counts, the acceptance needs no landing of the ballot window"; the electorate is also read at the
+  newest counted heads among the rows the reader holds (G14 to G18: a stale head cannot hide a voter).
+* **The count of a poll** is `poll_count.py`, free of any row family.
