@@ -149,6 +149,17 @@ def misses(plant):
         ST.MUT.discard(plant)
 
 
+def fixture(with_refs):
+    """The cases for the crate (tests/regime.rs): the rows and a probe row `at` that names the tips as its heads; the roster the model
+    reads there. The crate reads it by `members_at_row` in several arrival orders."""
+    cases = []
+    for name, rows, heads, want, why in CASES:
+        refs = {}
+        probe = CK.row("at", "note", "x", tuple(heads), head=tuple(heads))
+        cases.append({"name": name, "rows": with_refs(list(rows) + [probe], refs), "refs": refs, "room": "f", "at": "at", "want": sorted(want)})
+    return {"source": "models/causal_kernel/check_regime.py", "cases": cases}
+
+
 def main():
     bad = problems()
     caught = 0

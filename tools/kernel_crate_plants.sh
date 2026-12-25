@@ -705,8 +705,8 @@ plant "a change of the record's protocol unread"         src/seat.rs '    if am.
 plant 'a change of the record no act'                   src/seat.rs '            if offer && sc == "record" {' '            if false {'
 plant 'a stated regime unread'                          src/seat.rs '                if r.regime().is_some_and(|g| r.obj().and_then(|o| protocol_of(p, law, spec, &o)) != Some(g)) {' '                if false {'
 plant 'tips read by their stated regime'                src/seat.rs '                if self.law.acts.is_none() {
-                    return (g.row(t).regime(), own);' '                if true {
-                    return (g.row(t).regime(), own);'
+                    return (g.row(t).regime(), Held::Absent, Held::Absent, Held::Absent, own);' '                if true {
+                    return (g.row(t).regime(), Held::Absent, Held::Absent, Held::Absent, own);'
 plant 'the acts table read by no count'                  src/seat.rs '    if law.acts.is_some() {
         match (act_of(law, get, r), r.obj()) {' '    if false {
         match (act_of(law, get, r), r.obj()) {'
@@ -3159,3 +3159,13 @@ plant 'gather: with no room-key map supplied the row is read as from no peer' sr
     }'
 plant 'gather: the yes pairs of the past are not carried through the readings' src/refused_peer_gather.rs 'WithOrder { inner: env.spec, order: &order };' 'WithOrder { inner: env.spec, order: &order[..0] };'
 plant 'gather: a roster change that does not name its roster is read past' src/refused_peer_gather.rs '.filter(|r| matches!(r.obj(), Some(Obj::Row(_))) && r.roster_name().is_none())' '.filter(|_| false)'
+
+# the regime of a tip, and a key grant that names several roster heads (0.13.0; CC 2.7.8)
+plant 'regime: the entrenched flag is not compared' src/seat.rs 'let entrenched = flag(rec, rec.regime_entrenched());' 'let entrenched = Held::Absent;'
+plant 'regime: the record policy is not compared' src/seat.rs 'Fact::Stated(w) => Held::Val(w),' 'Fact::Stated(_) => Held::Absent,'
+plant 'regime: the membership is not compared' src/seat.rs '(m, _) => flag(rec, m),' '(_, _) => Held::Absent,'
+plant 'regime: a flag or membership not read reads as equal' src/seat.rs 'Fact::Unread => Held::Unread(r.id()),' 'Fact::Unread => Held::Absent,'
+plant 'regime: a policy not read reads as equal' src/seat.rs 'Fact::Unread => Held::Unread(rec.id()),' 'Fact::Unread => Held::Absent,'
+plant 'regime: two tips under one version that leaves a member unread are two regimes' src/seat.rs '                (p, e, po, m, own)' '                (p, e, po, m, if [matches!(e, Held::Unread(_)), matches!(po, Held::Unread(_)), matches!(m, Held::Unread(_))].contains(&true) { Some(t) } else { own })'
+plant 'regime: a change that states no membership reads public, not the founding record'"'"'s' src/seat.rs '(Fact::Unstated, Some(f)) if f.id() != rec.id() =>' '(Fact::Unstated, Some(f)) if false && f.id() != rec.id() =>'
+plant 'key_grant: only the first head a row names is read' src/seat.rs 'let heads: Vec<R::Id> = g.row(i).head().to_vec();' 'let heads: Vec<R::Id> = g.row(i).head().iter().take(1).cloned().collect();'

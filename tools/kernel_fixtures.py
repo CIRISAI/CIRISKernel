@@ -117,6 +117,10 @@ Sources (all under models/):
               voided by its statement key's own end. tests/contact_end.rs replays it through contact_end::contact.
     key_grant causal_kernel/check_key_grant.py (kernel 0.9.0, CC 3.3.2): does a key grant conclude: the legs, the signer's own end, a forward, the
               seat lane's out-of-force read. tests/key_grant.rs replays it through key_grant::concludes and key_grant::in_force_at.
+    key_grant_heads causal_kernel/check_key_grant.py (several heads; kernel 0.13.0, CC 2.7.8, CC 3.3.2): a key grant that names several roster heads is read at
+              their fold. tests/key_grant_heads.rs replays it in several arrival orders through key_grant::concludes and in_force_at.
+    regime    causal_kernel/check_regime.py (kernel 0.13.0, CC 2.7.8): tips compared by the protocol, the entrenched flag, the record's policy and
+              membership, a member the host does not read, two tips under one version. tests/regime.rs replays it through members_at_row.
     half_binding causal_kernel/check_half_binding.py (kernel 0.9.0, CC 3.2): a node with no binding in force has no standing of its own in a room, an
               audience or a count. tests/half_binding.rs replays it through the owner reads, copy::route and blob::may_receive.
     study     causal_kernel/check_study.py (kernel 0.9.0, CC 3.1.12): the study record read: a signer's group by (iss, dimension, record),
@@ -1533,6 +1537,27 @@ def key_grant_cases():
     return out
 
 
+def key_grant_heads_cases():
+    """check_key_grant.py's several-heads cases (CC 2.7.8, CC 3.3.2): a key grant that names several roster heads is read at their fold:
+    the legs read at the fold of the tips named, a tip left out, a tip not held, a forward, a device of the minter's person, and the seat
+    lane's read of a removal left out. tests/key_grant_heads.rs replays them in several arrival orders."""
+    import check_key_grant as KGC
+    assert not KGC.head_problems() and not KGC.union_problems()
+    out = KGC.heads_fixture(with_refs)
+    out["law"] = key_person_cases()["law"]
+    return out
+
+
+def regime_cases():
+    """check_regime.py's cases (CC 2.7.8): tips compared by the protocol, the entrenched flag, the record's policy and membership in force at
+    each; a member the host does not read; two tips under one version. tests/regime.rs reads the roster at a row naming the tips."""
+    import check_regime as RGC
+    assert not RGC.problems()
+    out = RGC.fixture(with_refs)
+    out["law"] = key_person_cases()["law"]
+    return out
+
+
 def mls_cases():
     """check_mls.py's cases (CC 5.1, CC 5.4.4): the leaves at a roster head, the live vouches of a device, the delta."""
     import check_mls as MLC
@@ -1801,6 +1826,8 @@ def main():
     dump("next_names.json", next_names_cases(), out)
     dump("owner_lane.json", owner_lane_cases(), out)
     dump("key_grant.json", key_grant_cases(), out)
+    dump("key_grant_heads.json", key_grant_heads_cases(), out)
+    dump("regime.json", regime_cases(), out)
     import check_quarantine as QUC
     dump("quarantine.json", QUC.fixture(with_refs), out)
     import check_one_chat as OCC

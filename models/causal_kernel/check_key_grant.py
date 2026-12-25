@@ -662,6 +662,21 @@ def fixture(with_refs):
     return {"source": "models/causal_kernel/check_key_grant.py", "cases": cases, "in_force": force}
 
 
+def heads_fixture(with_refs):
+    """The several-heads cases for the crate (tests/key_grant_heads.rs): each case's rows (a grant is `g` or the case's `gid`), its answer in
+    the model's words, or ("force", removals, bool) for the seat lane's read at the row `at`. The crate replays each in several arrival orders."""
+    cases, force = [], []
+    for name, rows, gid, want, why in HC:
+        refs = {}
+        enc = with_refs(marked(rows), refs)
+        if want[0] == "force":
+            force.append({"name": name, "rows": enc, "refs": refs, "gid": "g", "at": "at", "removals": want[1], "want": want[2]})
+        else:
+            cases.append({"name": name, "rows": enc, "refs": refs, "gid": gid, "placed": {}, "complete": True, "reader": None,
+                          "want": flat(want)})
+    return {"source": "models/causal_kernel/check_key_grant.py (several heads)", "cases": cases, "in_force": force}
+
+
 def main():
     problems = problems_of_cases()
     caught = 0

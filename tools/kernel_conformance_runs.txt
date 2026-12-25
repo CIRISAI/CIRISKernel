@@ -227,3 +227,7 @@ a row in an answer touches its question
 a row that changes the known set touches every part
 the gather over a store of its own is the full reading (every row as the arriving one)
 a roster change that does not name its roster waits, and answers nothing else
+a key grant naming several heads (check_key_grant.py)
+a grant naming several heads is in force at a row (check_key_grant.py lane A)
+the regime of a tip (check_regime.py)
+a host that reads none of the regime members (check_regime.py)

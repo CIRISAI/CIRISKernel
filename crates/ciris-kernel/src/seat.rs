@@ -141,6 +141,39 @@ pub enum LoneWindow {
     Secs(u64),
 }
 
+/// What a record row says of a member the tips of a roster are compared by (CC 2.7.8, "The protocol and policy in force at a
+/// head": `consensus_protocol_entrenched`, `policy`, `membership`, "compared by equality"). The one shape the host answers it in,
+/// with the default [`Fact::Unread`]: a fact the host does not give never makes two versions equal.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Fact<T> {
+    /// The host does not read the member. Two tips under different record versions that leave it unread wait at their common
+    /// members; two tips under one record version are equal without reading it.
+    #[default]
+    Unread,
+    /// The record states none: the member is absent. Its reading is the text's default (entrenched false, membership public)
+    /// and, for the record's `policy`, only absent.
+    Unstated,
+    /// The record states this value.
+    Stated(T),
+}
+
+/// How the regime of a tip holds one member: absent, a value, or unread by the version `I` (equal to nothing but itself).
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
+enum Held<V, I> {
+    Absent,
+    Val(V),
+    Unread(I),
+}
+
+/// The regime of a tip: the protocol, the entrenched flag, the record's policy, the membership, and a founders' seating.
+type Regime<'a, R> = (
+    Option<&'a <R as SeatRow>::Word>,
+    Held<bool, &'a <R as Row>::Id>,
+    Held<&'a <R as SeatRow>::Word, &'a <R as Row>::Id>,
+    Held<bool, &'a <R as Row>::Id>,
+    Option<usize>,
+);
+
 /// What a row is, as the seat reads it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum SeatKind {
@@ -627,6 +660,28 @@ pub trait SeatRow: Row {
     /// found a new room). A seating finality refuses there is the text's `membership_room_key_ended`.
     fn private_room(&self) -> bool {
         false
+    }
+    /// The record version's `consensus_protocol_entrenched` as the tips of a roster are compared by it (CC 2.7.8; absent reads
+    /// false, CC 2.6.1). Not [`SeatRow::protocol_entrenched`], which the F5 rule reads and whose `None` cannot say whether the host
+    /// reads the flag. Default [`Fact::Unread`]: two tips under different record versions then wait at their common members.
+    /// [`Fact::Stated`] `(b)`: the record states `b`; [`Fact::Unstated`]: it states none.
+    fn regime_entrenched(&self) -> Fact<bool> {
+        Fact::Unread
+    }
+    /// The record version's `policy` member as the tips of a roster are compared by it (CC 2.7.8): an opaque word that is equal
+    /// exactly when the two policy maps are equal, such as the hex of the digest of the member's canonical encoding (the crate
+    /// compares it by equality and reads nothing in it). Not [`SeatRow::policy`], which is the act's own word. [`Fact::Unstated`]:
+    /// the record carries no `policy`, which equals only another absent one (no sentence gives it a value, so a stated empty map
+    /// differs from it). Default [`Fact::Unread`].
+    fn regime_policy(&self) -> Fact<&Self::Word> {
+        Fact::Unread
+    }
+    /// The record version's `membership` as the tips of a roster are compared by it (CC 2.7.8; [`Fact::Stated`] `(true)`: private).
+    /// Absent reads public (CC 2.6.1). A room is private or public by its founding record and no change moves it (CC 3.3.2), so a
+    /// change that states none ([`Fact::Unstated`]) has the founding record's. Not [`SeatRow::private_room`] (a plain bool read on the
+    /// founding row, which cannot say it is unread). Default [`Fact::Unread`].
+    fn regime_membership(&self) -> Fact<bool> {
+        Fact::Unread
     }
 }
 
@@ -1392,6 +1447,33 @@ pub fn protocol_of<'a, R: SeatRow, S: CutSpec<R>>(
     obj: &ObjOf<R>,
 ) -> Option<&'a R::Word> {
     protocol_record(p, law, spec, obj).and_then(|g| g.consensus_protocol())
+}
+
+/// The regime a record version `rec` puts a tip under (CC 2.7.8 "compared by equality"; the reference is `seat.regime_fields`): its
+/// protocol, its entrenched flag (absent reads false), its `policy` (absent equals only absent) and its `membership` (absent reads
+/// public; a change that states none has the `founding` record's). A member the host does not read is held as that version's own, equal
+/// to nothing but itself, so two different versions that leave it unread wait; two tips under one version hold the same value.
+fn record_regime<'a, R: SeatRow>(
+    rec: Option<&'a R>,
+    founding: Option<&'a R>,
+) -> (Option<&'a R::Word>, Held<bool, &'a R::Id>, Held<&'a R::Word, &'a R::Id>, Held<bool, &'a R::Id>) {
+    let Some(rec) = rec else { return (None, Held::Absent, Held::Absent, Held::Absent) };
+    let flag = |r: &'a R, f: Fact<bool>| match f {
+        Fact::Unread => Held::Unread(r.id()),
+        Fact::Unstated => Held::Val(false),
+        Fact::Stated(b) => Held::Val(b),
+    };
+    let entrenched = flag(rec, rec.regime_entrenched());
+    let policy = match rec.regime_policy() {
+        Fact::Unread => Held::Unread(rec.id()),
+        Fact::Unstated => Held::Absent,
+        Fact::Stated(w) => Held::Val(w),
+    };
+    let membership = match (rec.regime_membership(), founding) {
+        (Fact::Unstated, Some(f)) if f.id() != rec.id() => flag(f, f.regime_membership()),
+        (m, _) => flag(rec, m),
+    };
+    (rec.consensus_protocol(), entrenched, policy, membership)
 }
 
 /// The founders an infrastructure community's founding row seats: its distinct signers that are among its `to()` (a
@@ -6329,8 +6411,12 @@ impl<'c, 'a, R: SeatRow, S: CutSpec<R>> Seats<'c, 'a, R, S> {
     /// * A key some tip adds is in where the counted offer that adds it meets its count on the voices of keys
     ///   the fold seats, over the members at its heads that the fold seats: a least fixed point from the common
     ///   keys.
-    /// * Tips that differ in protocol or policy ([`SeatRow::regime`]) do not fold: the answer is then the keys
-    ///   common to them ([`Seats::tips_common`]).
+    /// * Tips that differ in protocol or policy do not fold: the answer is then the keys common to them. The regime of a tip
+    ///   is the record version in force there, compared on its `consensus_protocol`, [`SeatRow::regime_entrenched`],
+    ///   [`SeatRow::regime_policy`] and [`SeatRow::regime_membership`] (CC 2.7.8), and a founders' seating; with no acts
+    ///   table, the row's stated [`SeatRow::regime`]. Two tips under one record version are equal with nothing read; a
+    ///   member the host does not read ([`Fact::Unread`]) is equal to nothing but itself, so two versions that leave it
+    ///   unread wait.
     pub fn tips_fold(&self, s: &str, o: &ObjOf<R>) -> Option<BTreeSet<R::Key>> {
         let o = &self.al(o);
         let at = (String::from(s), o.clone());
@@ -6375,21 +6461,27 @@ impl<'c, 'a, R: SeatRow, S: CutSpec<R>> Seats<'c, 'a, R, S> {
                         && role_of(r).is_some_and(|x| x.as_ref() == "founder")
                         && !r.to().is_empty()))
         };
-        let regimes: BTreeSet<(Option<&R::Word>, Option<usize>)> = tp
+        let founding_row: Option<&R> = match o {
+            Obj::Row(i) => g.idx(i).map(|x| g.row(x)),
+            Obj::Key(_) => None,
+        };
+        let regimes: BTreeSet<Regime<'_, R>> = tp
             .iter()
             .map(|&t| {
                 let own = founders(t).then_some(t);
                 if self.law.acts.is_none() {
-                    return (g.row(t).regime(), own);
+                    return (g.row(t).regime(), Held::Absent, Held::Absent, Held::Absent, own);
                 }
                 // a tip that is itself a change of the record's protocol is under its NEW protocol, so tips on either
                 // side of the change are two regimes and wait (the text's wait rule, the ruling of 2026-11-27)
                 if is_amendment(g.row(t), o) {
-                    return (g.row(t).consensus_protocol(), own);
+                    let (p, e, po, m) = record_regime(Some(g.row(t)), founding_row);
+                    return (p, e, po, m, own);
                 }
                 let anc: Vec<usize> = in_past_of(g, self.c.cs().iter().copied(), t);
                 let pt = Past::new(g, t, &anc);
-                (protocol_of(&pt, self.law, self.spec, o), own)
+                let (p, e, po, m) = record_regime(protocol_record(&pt, self.law, self.spec, o), founding_row);
+                (p, e, po, m, own)
             })
             .collect();
         if regimes.len() > 1 {

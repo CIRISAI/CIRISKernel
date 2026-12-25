@@ -1466,13 +1466,14 @@ def regime_fields(rec, founding=None):
             one("policy", "record_policy", ABSENT, "regime_policy_unread"), one("membership", "membership", "public", "regime_membership_unread"))
 
 
-def regime_of(r, by):
+def regime_of(r, by, obj=None):
     """The regime a counted row is counted under, once the binding reads it: the protocol and policy in force in its past
     (regime_fields of the record version in force there, protocol_record). Each act's own policy is fixed by the acts table, so it is no
     part of the room's regime: tips of an admission and a conferral fold, and tips on either side of a change of any of the four do not.
     Two tips under one record version are equal, whatever the version leaves unread. With the binding off, the row's stated `regime`."""
     if not BOUND or "regime_stated" in MUT: return r.get("regime")
-    return regime_fields(protocol_record(by, r.get("obj")), by.get(r.get("obj")))
+    obj = r.get("obj") or obj                  # a landing names no object: the roster the fold reads is the object
+    return regime_fields(protocol_record(by, obj), by.get(obj))
 
 
 BOUND = True            # the seat rule reads the acts table (roster.py runs its instances with it off: Spec.bound)
@@ -3920,7 +3921,7 @@ class Seats:
             t.get("scope") == "founder" or (t.get("scope") == "record" and role_of(t) == "founder" and t.get("to")))
         # a family's lone landing is read under its family's protocol: the object of its proposal (the landing states none)
         lone_t = lambda t: dict(t, obj=S.by[t["of"]].get("obj")) if t["kind"] == "landing" and family_proposal(S.by.get(t.get("of")), S.by) else t
-        regime = lambda t, sub: (regime_of(lone_t(t), {q["id"]: q for q in sub if q["id"] != t["id"] or own(t)}),
+        regime = lambda t, sub: (regime_of(lone_t(t), {q["id"]: q for q in sub if q["id"] != t["id"] or own(t)}, o),
                                  t["id"] if founders(t) else None)
         if len({regime(t, sub) for t, sub, _, _ in lines}) > 1 \
                 and "regime_folds" not in MUT:
