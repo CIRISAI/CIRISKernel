@@ -340,6 +340,22 @@ case("I08", "until a moderator is seated: then the admission naming the seating 
 _agl = ST.offer("aag", "A", "AG", "agent", OBJ, "group", ("lm", "g"), head=("g",), policy="community_invite", cosigners=("B", "C", "AG"))
 case("I09", "a locked room admits no agent either", [G5, LM, _agl], [("AG", "agent", F)], "R27")
 
+
+# the joiner's acceptance of an admission (the lock stops EVERY acceptance of an admission, though the admission was counted before)
+_PP = ST.proposal("pp", "A", "X", "g", ("g",), 10 ** 6)
+_ANS = lambda i, n: ST.answer(i, "X", "pp", "g", names=n)
+case("I10", "the joiner answers before the lock: it concludes", [G5, _PP, _ANS("a1", ("pp",))], [("a1", "concludes", T)], "R27")
+case("I11", "the joiner answers with the lock in its past: it concludes nothing (`community_locked`)",
+     [G5, _PP, LM, _ANS("a1", ("pp", "lm"))], [("a1", "concludes", F)], "R27")
+case("I12", "a proposal of an admission written under the lock concludes nothing",
+     [G5, LM, ST.proposal("pq", "A", "X", "g", ("g",), 10 ** 6, names=("lm",))], [("pq", "concludes", F)], "R27")
+case("I13", "the answer concurrent with the lay-down has a holder in its past: it concludes", [G5, _PP, LM, _ANS("a1", ("pp",))],
+     [("a1", "concludes", T)], "R26")
+_H = [FX.ballot(b["id"], b["signer"], b["ranking"], names=("lm",)) for b in NH5]
+_el = [G5, _PP, LM, _ANS("a1", ("pp", "lm"))] + _H + [acc("ec", "C", NIDS5)] + WIN
+case("I14", "the answer under the lock stays without effect after a moderator is seated; the joiner answers again and it concludes",
+     _el + [_ANS("a2", ("pp", "ec", "wl"))], [("a1", "concludes", F), ("a2", "concludes", T), ("C", "moderate", T)], "R27")
+
 # K. the seat
 case("K01", "a minor is never a named moderator: C's acceptance seats nobody, B's is not the yield",
      [G5, LM] + NH5 + [acc("ec", "C", NIDS5), acc("eb", "B", NIDS5)] + WIN, NOMOD("C", "B"), "R25", minor={"C"})

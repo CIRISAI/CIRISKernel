@@ -126,7 +126,8 @@ def world(rows, arrive=False):
 
 
 def text_lock(fl):
-    return dict(fl)
+    """The window and grace cases state `early_close` off once, here: they test the landing; the early close has its own cases."""
+    return dict({"early": "off"}, **fl)
 
 
 def answers(rows, asks, plant=None, arrive=False, **fl):
@@ -135,7 +136,7 @@ def answers(rows, asks, plant=None, arrive=False, **fl):
         S = world(rows, arrive)
         Q = ST.Seats(S)
         st = ST.election_standing(S.Cs, lambda a, b: a in S.anc[b]) if any(s == "stands" for _, s, _ in asks) else frozenset()
-        return [(k in st) if s == "stands" else Q.stands(k, s, OBJ) for k, s, _ in asks]
+        return [(k in st) if s == "stands" else bool(S.C.get(k)) if s == "concludes" else Q.stands(k, s, OBJ) for k, s, _ in asks]
 
 
 def orders(rows, n=40):

@@ -146,7 +146,7 @@ _wB = ST.withdraw("wB", "B", "bB", ("bB",))
 case("G12", "two early winners over different sets of equal size seat nobody",
      [G3_, LM] + _t3 + [_wB, _b("bB2", "B", "C", names=("wB",)), acc("e1", "B", ids(_t3)), acc("e2", "C", ids(_t3) + ("wB", "bB2"))],
      [("B", "moderate", F)], "R19 early", **_E)
-case("G13", "without the setting the same room of two needs its landing",
+case("G13", "with the early close off the same room of two needs its landing",
      [G2_, LM, _b("bA", "A", "B"), _b("bB", "B", "B"), acc("ec", "B", ("bA", "bB"))], NOMOD("B"), "R19 (default: off)")
 
 # the stale head that hides a voter: A the only moderator, B a member, A admits C and leaves; B accepts alone

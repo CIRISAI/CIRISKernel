@@ -99,7 +99,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.dont_write_bytecode = True
 sys.path.insert(0, HERE)
 import seat as ST  # noqa: E402
-ST.LAW_LOCK[0] = "not_read"      # law.lock: these worlds test the count on a roster; the lock has its own checks (check_election.py)
+ST.LAW_LOCK[0] = "not_read"      # law.lock: these worlds test who confers a duty and how a count reads the roster; the lock has its own checks (check_election.py)
 import election_worlds as EW  # noqa: E402
 import conferral_end as CE  # noqa: E402
 

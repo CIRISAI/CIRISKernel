@@ -2577,9 +2577,9 @@ _EMEMO = {}
 # where the founding seats nobody) or "not_read" (a check about counting votes on a roster says so once, at its top). Any
 # other value, or none, locks: a forgotten setting never unlocks.
 LAW_LOCK = ["text"]
-# `law.early_close`: "off" (the default: the text does not say it) or "on": where the set holds, from every person of the
+# `law.early_close`: "on" (the default, the rules author having taken it) or "off": where the set holds, from every person of the
 # electorate, one ballot that counts, the acceptance needs no landing of the ballot window.
-LAW_EARLY = ["off"]
+LAW_EARLY = ["on"]
 
 # What the model has no fact for: the caller says (the kernel reads no instant, no band, no root).
 SEAT_LAPSED = [frozenset()]          # duty seats (offer id, key, scope) whose own stated end has passed (CC 4.5.4 rule 2: "the end the seat's own row states")
@@ -2597,6 +2597,7 @@ LOCK_TABLE = {
     "resignation":     (True,  "a member's resignation (a lock traps nobody)"),
     "own_withdrawal":  (True,  "a person's withdrawal of their own row"),
     "admit":           (False, "an admission to the roster (member, agent)"),
+    "admit_proposal":  (False, "a proposal of an admission (it does not land later)"),
     "admit_acceptance": (False, "the joiner's acceptance of an admission, whenever the admission was counted"),
     "report_vote":     (True,  "an objection, a report, a vote on a moderation action (no row of the model gates them)"),
     "remove":          (False, "a removal from the roster"),
@@ -2614,6 +2615,9 @@ def lock_class(r, by=None):
     if k == "decline" and r.get("of") is not None and "answers" not in r: return "decline"
     if k in ("ewin", "eland"): return "window_row"
     if k == "withdraw": return "resignation" if resigns(r) else "own_withdrawal"
+    if k == "proposal" and r.get("obj") is not None: return "admit_proposal"        # a proposal of an admission: stopped, and it does not land later
+    if k == "accept" and by is not None and r.get("answers") in by and by[r["answers"]]["kind"] == "proposal":
+        return "admit_acceptance"                  # the joiner's answer to a proposal
     if k == "accept" and by is not None and r.get("of") in by and by[r["of"]]["kind"] == "offer" and \
             by[r["of"]].get("conf") == "group" and by[r["of"]].get("scope") in ROSTER_SEATS:
         return "admit_acceptance"                  # every acceptance of an admission, though it was counted before the lock
@@ -2740,8 +2744,8 @@ def lock_blocks(r, P, past, by):
     LOCK_TABLE does not exempt. MUTATION lock_unread: the lock stops nothing."""
     if "lock_unread" in MUT or LAW_LOCK[-1] == "not_read": return False
     c = lock_class(r, by)
-    if c is None or LOCK_TABLE[c][0] or (c == "admit" and "lock_admit_exempt" in MUT): return False
-    obj = r.get("obj")
+    if c is None or LOCK_TABLE[c][0] or (c in ("admit", "admit_proposal", "admit_acceptance") and "lock_admit_exempt" in MUT): return False
+    obj = r.get("obj") if r.get("obj") is not None else (by.get(r.get("of")) or by.get(r.get("answers")) or {}).get("obj")
     if obj is None or obj == r["id"] or obj not in by: return False
     return room_locked(P, obj, by)
 
@@ -8113,6 +8117,8 @@ def seat_rule(r, P, past, table=None, other=None):
             finally:
                 _VOID.pop()
         return False
+    if k == "proposal" and lock_blocks(r, P, past, by): return False                                      # `community_locked`
+    if k == "accept" and r.get("answers") is not None and lock_blocks(r, P, past, by): return False
     if k == "accept":
         o_ = by.get(r.get("of"))
         if o_ is not None and lock_blocks(r, P, past, by) and room_locked(P, o_.get("obj"), by): return False   # `community_locked`
@@ -8894,6 +8900,6 @@ LOCK_FAMILY = {
     "ballot": ("ballot:moderator", None), "decline": ("ballot:moderator_decline", None),
     "acceptance": ("ballot:moderator_acceptance", None), "window_row": ("window:{state}", "the ballot window and a candidate's grace"),
     "resignation": ("membership:{stage}", "resignation"), "own_withdrawal": ("membership:{stage}", "withdrawal of one's own row"),
-    "admit": ("membership:{stage}", "proposal"), "admit_acceptance": ("membership:{stage}", "acceptance of an admission"),
+    "admit": ("membership:{stage}", "proposal"), "admit_proposal": ("membership:{stage}", "proposal"), "admit_acceptance": ("membership:{stage}", "acceptance of an admission"),
     "report_vote": ("ballot:moderation_action", None), "duty_confer": ("duty_seat:end", None), "duty_end": ("duty_seat:end", None),
 }
