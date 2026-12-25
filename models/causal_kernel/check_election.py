@@ -461,6 +461,16 @@ case("H09g", "the roster voids the rotation (K2 evicted, the rotation cited): K1
      [room(2), _SAr, _RC, _a2r, _RT(("recA", "g")), _evr, _RV("rv2", "A2", ("rot", "g")), _bR(("rv2", "ev")),
       acc("ec", "B", ("bB",), names=("rv2", "ev"))], NOMOD("B"), "R26", early="on")
 
+
+# a founding whose only moderator is a registered agent's key (its owner signing): an agent holds no duty as a person, so the
+# room has no duty holder from the founding and is locked: the shortcut of no_duty_holder is taken only where the founding seats
+# a key that is no registered agent
+_RAG = ST.offer("rag", "AG", "AG", "registered", "AG", "self", identity=("agent",))
+_OBO = ST.offer("ob", "AG", "O", "owner", "AG", "self", (), cosigners=("O",))
+_GAG = ST.found("g", "O", ("O", "AG"), {"moderate": ("AG",)}, cosigners=("AG",), names=("rag", "ob"))
+case("H10", "a founding whose only moderator is an agent: no duty holder from the start, an admission by its owner is stopped",
+     [_RAG, _OBO, _GAG, FX.admit("ax", "X", ("O", "AG"), ("g",))], [("X", "member", F)], "R26")
+
 G3k = room(3)
 _k3 = [wb("bB", "B", "B", names=("rvA",)), wb("bC", "C", "B", names=("rvA",))]
 case("H07e", "three people, one without a key: floor two of the two left, both ballots needed for the early close: seated",
@@ -543,6 +553,8 @@ PLANTS = [
     ("ineligible_unread", "ineligible_unread", "R25 a minor or a person with no root is a candidate"),
     ("early_past_unread", "early_past_unread", "R19 the early close not read in a later row's past"),
     ("lock_any_kind", "lock_any_kind", "R28 every kind of room locked"),
+    ("agent_holder_counted", "agent_holder_counted", "R26 a registered agent's duty seat holds the duty"),
+    ("shortcut_agent_unread", "shortcut_agent_unread", "R26 an agent-only founding takes the shortcut (not locked)"),
     ("late_decline_unseats", "late_decline_unseats", "R22 a decline that has the acceptance in its past unseats it"),
     ("concurrent_decline_unread", "concurrent_decline_unread", "R22 a decline concurrent with the acceptance seats"),
     ("zero_strike_off", "rx:zero_strike_off", "R11 options with no first choice are not struck together (E1)"),

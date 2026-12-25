@@ -2790,10 +2790,17 @@ def no_duty_holder(P, obj, by=None):
         b = by or {q["id"]: q for q in P}
         if obj not in b or (kind_of(b, obj) != "community" and "lock_any_kind" not in MUT): return False
         g = b[obj]
-        if id_seats(g) and not SEAT_LAPSED[-1] and not any(q["kind"] in ("withdraw", "unseat", "revoke", "rec") for q in P):
-            return False                                    # a seated holder and nothing that ends a seat: not locked
+        # a founding that seats a holder who is no registered agent, and nothing in P that ends a seat (a lay-down, an unseat, a key's
+        # revocation, a rotation): not locked, with no need to read the seats
+        ag = registered_agents(P)
+        seats_nonagent = any(k not in ag for _, k, _ in id_seats(g))
+        if "shortcut_agent_unread" in MUT: seats_nonagent = bool(id_seats(g))        # MUTATION: an agent-only founding takes the shortcut
+        if seats_nonagent and not SEAT_LAPSED[-1] and not any(
+                q["kind"] in ("withdraw", "unseat", "revoke") or (q["kind"] == "rec" and q.get("succ_of")) for q in P):
+            return False
         Q = seats_of(taken(P))
         hold = Q.holders("duty", obj) - Q.holders(AGENT, obj)
+        if "agent_holder_counted" not in MUT: hold = hold - registered_agents(P)        # MUTATION: a registered agent's duty seat holds the duty
         if "holder_keys_unread" not in MUT:            # a holder with no key of its own identity that stands is no duty holder
             hold = {k for k in hold if holder_stands(P, k)}
         return not hold
