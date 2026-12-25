@@ -2927,7 +2927,17 @@ def _valid_acceptance(a, rows, past):
     v = acceptance_view(a, [q for q in rows if past(q["id"], a["id"])], past)
     if v is None: return False
     me = a["to"][0]
-    early = LAW_EARLY[-1] == "on" and (len(v["folded"]) == len(v["electorate"]) or "early_all_unread" in MUT and bool(v["folded"]))     # every person of the electorate has a counted ballot in the set
+    early = LAW_EARLY[-1] == "on" and (len(v["folded"]) == len(v["electorate"]) or "early_all_unread" in MUT and bool(v["folded"]))
+    if early and "early_reader_unread" not in MUT:
+        # the electorate for the early close is also read from the newest heads among the rows the reader holds: a person of
+        # that roster the acceptance's head leaves out must have a counted ballot in its set too (else its landing is needed)
+        rn = _np(rows)
+        chg = [q for q in rn if change(q, obj, by)]
+        hs = tuple(sorted(q["id"] for q in chg if not any(past(q["id"], x["id"]) for x in chg if x is not q))) or (obj,)
+        mem = members_at(rn, past, obj, hs, "member") - members_at(rn, past, obj, hs, AGENT)
+        seen = {p for p, _ in v["folded"]}
+        extra = as_persons(mem, rn, obj) - v["roster"]
+        early = extra <= seen     # every person of the electorate has a counted ballot in the set
     if "close_unread" not in MUT and not early and not closing_landings(rows, past, by, E, None, v["roster"], 3600 if "window_secs_short" in MUT else BALLOT_WINDOW_SECS, obj):
         return False                                                                                  # R19
     gone = passed_over(rows, past, by, E, v, obj)

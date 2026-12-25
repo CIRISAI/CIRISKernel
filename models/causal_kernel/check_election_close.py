@@ -149,7 +149,27 @@ case("G12", "two early winners over different sets of equal size seat nobody",
 case("G13", "without the setting the same room of two needs its landing",
      [G2_, LM, _b("bA", "A", "B"), _b("bB", "B", "B"), acc("ec", "B", ("bA", "bB"))], NOMOD("B"), "R19 (default: off)")
 
+# the stale head that hides a voter: A the only moderator, B a member, A admits C and leaves; B accepts alone
+_SG = ST.found("g", "A", ("A", "B"), {"moderate": ("A",)}, cosigners=("B",))
+_AC = FX.admit("ac", "C", ("A", "B"), ("g",))
+_LMa = ST.withdraw("lm", "A", "g", ("g",), scope="moderate")
+_RA = ST.resignation("rA", "A", "g", ("g",), names=("lm",))
+_bB = _b("bB", "B", "B")
+case("G14", "B's acceptance leaves C's admission out of its past: its electorate is B alone, but the reader holds C's admission and "
+     "C has no ballot: the landing is needed", [_SG, _AC, _LMa, _RA, _bB, acc("ec", "B", ("bB", "rA"))], NOMOD("B"), "R19 early", **_E)
+case("G15", "the same with the landing: seated", [_SG, _AC, _LMa, _RA, _bB, acc("ec", "B", ("bB", "rA"))] + window(signer="B"),
+     MOD("B"), "R19 early", **_E)
+case("G16", "no admission of C held anywhere: B alone, early", [_SG, _LMa, _RA, _bB, acc("ec", "B", ("bB", "rA"))], MOD("B"), "R19 early", **_E)
+_RM = FX.remove("rm", "C", ("A", "B"), ("ac",))
+_LM2 = ST.withdraw("lm", "A", "g", ("rm",), scope="moderate")
+_RAr = ST.resignation("rA", "A", "g", ("rm",), names=("lm",))
+case("G17", "C removed for real before the end, B's head names the removal: B alone is right, early",
+     [_SG, _AC, _RM, _LM2, _RAr, _bB, acc("ec", "B", ("bB", "rA"), head=("rm",))], MOD("B"), "R19 early", **_E)
+case("G18", "B's head is the one before C's admission and its past holds the admission: the head must be the newest, nothing",
+     [_SG, _AC, _LMa, _RA, _bB, acc("ec", "B", ("bB", "rA"), names=("lm", "ac"))] + window(signer="B"), NOMOD("B"), "R19 early (H1)", **_E)
+
 PLANTS = [
+    ("early_reader_unread", "early_reader_unread", "R19 the early close trusts the head and ignores a person the reader holds"),
     ("early_unread", "early_all_unread", "R19 early close read where not every person has a counted ballot"),
     ("close_unread", "close_unread", "R19 the ballot window's landing not asked"),
     ("window_any_signer", "window_any_signer", "R18 a held row and a landing by two members"),
