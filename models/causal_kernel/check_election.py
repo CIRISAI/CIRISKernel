@@ -383,6 +383,41 @@ case("H07c", "A has a second key that stands: still a holder, the room is not lo
      NOMOD("B"), "R26", early="on")
 case("H07d", "A gets a key again, a row without the acceptance in its past: the seat A held stands beside B's",
      [G2k, _RVA, _kb("bB", "B", "B"), acc("ec", "B", ("bB", "rvA"), names=("rvA",)), _SA, _D2A], MOD("B", "A"), "R26", early="on")
+
+# a person's keys as the kernel reads them (person_keys): a removed device, a key offered and never accepted, a stranger's roster
+def _sadd(i, k, signers, heads, roster="SA"):
+    return ST.offer(i, signers[0], k, "self", roster, "group", tuple(heads), head=tuple(heads), policy="self_roster_add", counted="self",
+                    cosigners=tuple(signers[1:]) + ((k,) if k in ("b", "c") else ()))
+
+
+def _sevict(i, k, signers, heads, roster="SA"):
+    return ST.unseat(i, signers[0], k, "self", roster, "group", tuple(heads), head=tuple(heads), policy="self_roster_evict",
+                     counted="self", cosigners=tuple(signers[1:]))
+
+
+_SA2 = ST.offer("SA", "A", ("A",), "self", "@", "self")
+_ab, _ac = _sadd("ab", "b", ("A",), ("SA",)), _sadd("ac", "c", ("A", "b"), ("ab",))
+_eb = _sevict("eb", "b", ("A", "c"), ("ac",))
+_G2n = dict(room(2), names=("eb",))
+_rA, _rc = KE.revoke("rvA", "A", 0, names=("g",)), KE.revoke("rvc", "c", 0, names=("g",))
+_W = [_G2n, _SA2, _ab, _ac, _eb, _rA, _rc]
+_bBk = lambda n: wb("bB", "B", "B", names=n)
+case("H08a", "A's device b removed by a count, A's other keys revoked: A has no key that stands; the revocations and the removal are in the set",
+     _W + [_bBk(("rvA", "rvc")), acc("ec", "B", ("bB", "rvA", "rvc", "eb"), names=("rvA", "rvc", "eb"))], MOD("B"), "R13, R26", early="on")
+case("H08b", "the removal missing from the set: concludes nothing",
+     _W + [_bBk(("rvA", "rvc")), acc("ec", "B", ("bB", "rvA", "rvc"), names=("rvA", "rvc", "eb"))], NOMOD("B"), "R15", early="on")
+_adx = ST.offer("ad2", "A", "a2", "self", "SA", "group", ("SA",), head=("SA",), policy="self_roster_add", counted="self", cosigners=())
+case("H08c", "a key offered and never accepted is no key of A's: A's founding key revoked, B seated",
+     [dict(room(2), names=("ad2",)), _SA2, _adx, _rA, _bBk(("rvA",)), acc("ec", "B", ("bB", "rvA"), names=("rvA",))], MOD("B"), "R13", early="on")
+_SB = ST.offer("SB", "B", ("B", "A"), "self", "@", "self")
+case("H08d", "B's self roster lists A's key without A's consent: nothing changes about A (A not revoked: still a holder, nothing)",
+     [room(2), _SB, _bBk(("g",)), acc("ec", "B", ("bB",), names=("g",))], NOMOD("B"), "R13", early="on")
+case("H08e", "...and A's key revoked: B's roster adds nothing, A has no key that stands, B seated",
+     [room(2), _SB, _rA, _bBk(("rvA",)), acc("ec", "B", ("bB", "rvA"), names=("rvA",))], MOD("B"), "R13", early="on")
+case("H08f", "a device row the acceptance's past lacks (private to A, the node holds it): the election stands",
+     [room(2), _SA2, _sadd("ad2", "a2", ("A",), ("SA",)), _rA, _bBk(("rvA",)), acc("ec", "B", ("bB", "rvA"), names=("rvA",))], MOD("B"),
+     "R13", early="on")
+
 G3k = room(3)
 _k3 = [wb("bB", "B", "B", names=("rvA",)), wb("bC", "C", "B", names=("rvA",))]
 case("H07e", "three people, one without a key: floor two of the two left, both ballots needed for the early close: seated",

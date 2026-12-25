@@ -438,13 +438,17 @@ each plant, the case that catches it. The plants are listed at the head of `chec
   (G15, G15b). The early close is also read at the reader's newest heads (layer 2, G14). A later row reads the seating in its own
   causal past (I15, I16, plant `early_past_unread`).
 * **A person with no key that stands.** CC 4.5.4: "K's removal from C's roster ends it, and so does K's leaving"; CC 2.4.1.1: "only the
-  key's own revocation ends its liveness". The rows that show a person has no standing key are the `revoke` rows of every key of
-  that person in the acceptance's causal past: the keys are the person's own key and each key offered into a self roster the person
-  founded (`key_cands`); the person has none standing where every one has a revocation in the past (`standing_keys`). A person
-  known by a single key with no roster is that key. Those revocation rows are rows of the acceptance's set, as resignations are:
-  a set that leaves one out concludes nothing, and a set that holds a revocation of a person who still has a standing key is not
-  the set. A person whose revocation is not in the past counts in the electorate even where the reader holds it. Such a person is
-  of no electorate, no candidate, and is not asked by the early close (H07a, H07e, H07f). For the lock: a duty holder none of whose
-  person's keys stands is no duty holder (`no_duty_holder`); a holder with another standing key of its own identity still holds
-  (H07c). A key that stands again later, or one the signer did not hold, unseats nobody: the seat A holds stands beside B's (H07d).
+  key's own revocation ends its liveness". Whether a key stands is the kernel's one reading of a person's keys (`person_keys`, over the
+  rows of the acceptance's causal past): a key seated in the person's own roster as it is read at those heads (removals, several
+  heads), not revoked; a stranger's roster that lists a key, or a key offered and never accepted, adds nothing (H08c to H08e). The rows
+  the acceptance names are the rows that show a person has none: the `revoke` rows of the person's keys and the removals (counted
+  unseats of its roster's seats) in its past; the person's roster rows themselves are in the past of those. Those rows are rows of the
+  acceptance's SET, as resignations are: a set that leaves one out concludes nothing (H08b), and a set that holds a revocation of a
+  person who still has a standing key is not the set. On the wire both the landing and these rows are named under `refs.also.cites`; the
+  landing is not in the set, the rows showing that a person has no standing key are; `refs.head` stays the room's roster only. A
+  person whose rows are not in the past counts in the electorate even where the reader holds them (H07b; H08f: the election stands
+  and when the row arrives A holds the duty beside B). Such a person is of no electorate, no candidate, and is not asked by the early
+  close (H07a, H07e, H07f). For the lock: a duty holder whose key does not speak for a person over the past and which has no other key
+  of its own that stands is no duty holder (`no_duty_holder`, `holder_stands`); a holder with another standing key still holds (H07c).
+  A key that stands again later, or one the signer did not hold, unseats nobody: the seat A holds stands beside B's (H07d, ruled).
   Plants: `keyless_unread`, `holder_keys_unread`.

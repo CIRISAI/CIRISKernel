@@ -2795,7 +2795,7 @@ def no_duty_holder(P, obj, by=None):
         Q = seats_of(taken(P))
         hold = Q.holders("duty", obj) - Q.holders(AGENT, obj)
         if "holder_keys_unread" not in MUT:            # a holder with no key of its own identity that stands is no duty holder
-            hold = {k for k in hold if standing_keys(P, person_of_key(P, k))}
+            hold = {k for k in hold if holder_stands(P, k)}
         return not hold
     return _pm("nodh", P, f, (obj,))
 
@@ -2871,7 +2871,8 @@ FACTS_STATED = [True]     # False: the caller has stated no fact of who may hold
 
 
 def key_cands(P, p):
-    """Every key of person p over P: p itself and each key offered into a self roster p founded (as person_keys reads them)."""
+    """The keys the rows of P name as person p's own: p and each key offered into a self roster p founded. ONLY to pick which rows
+    concern p (revocations, removals); whether a key stands is person_keys' (the roster as the kernel reads it)."""
     by = {q["id"]: q for q in P}
     selves = [g["id"] for g in P if g["kind"] == "offer" and g.get("obj") == g["id"] and g["signer"] == p
               and kind_of(by, g["id"]) in SELF_KINDS]
@@ -2879,16 +2880,16 @@ def key_cands(P, p):
 
 
 def standing_keys(P, p):
-    """The keys of person p that stand over P (none of its own revocations in P): a person with none has no key that stands."""
-    return {k for k in key_cands(P, p) if not key_revoked(P, k)}
+    """The keys of person p that stand over P: person_keys, the one reading of a person's keys (the keys of its own roster the roster
+    seats as it is read there, none revoked, a stranger's roster listing a key adding nothing)."""
+    Pn = _np(P)
+    return set(person_keys(CK.State(Pn, {q["id"]: True for q in Pn}), p))
 
 
-def person_of_key(P, k):
-    """The person whose key k is: the founder of a self roster that lists it, else k."""
-    for g in P:
-        if g["kind"] == "offer" and g.get("obj") == g["id"] and k in key_cands(P, g["signer"]) and g["signer"] != k and \
-                kind_of({q["id"]: q for q in P}, g["id"]) in SELF_KINDS: return g["signer"]
-    return k
+def holder_stands(P, k):
+    """A duty holder's key k still stands: it speaks for a person over P (rep_of), or k, as a person's genesis key, has another key of
+    its own that stands."""
+    return rep_of(_np(P), k) is not None or bool(standing_keys(P, k))
 
 
 def acceptance_view(a, P, past):
@@ -2932,7 +2933,9 @@ def acceptance_view(a, P, past):
         # a person with no key that stands (CC 4.5.4: a revoked holder) is of no electorate and no candidate, by the revocations the
         # acceptance names: they are rows of its set as resignations are
         keyless = frozenset() if "keyless_unread" in MUT else frozenset(p for p in roster if not standing_keys(P, p))
-        rev = [q["id"] for q in P if q["kind"] == "revoke" and any(q.get("key", q["signer"]) in key_cands(P, p) for p in keyless)]
+        kc = set().union(*[key_cands(P, p) for p in keyless]) if keyless else set()
+        rev = [q["id"] for q in P if (q["kind"] == "revoke" and q.get("key", q["signer"]) in kc)
+               or (q["kind"] == "unseat" and q.get("scope") in ("self", "key") and set(q.get("to", ())) & kc)]     # the removals too
         expected = frozenset(q["id"] for q in bals + decs + wds) | frozenset(w["id"] for w, _ in res) | frozenset(rev)
         have = frozenset(a.get("set", ()))
         if "set_open" in MUT: ok = have <= expected
