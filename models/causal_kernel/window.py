@@ -153,6 +153,18 @@ WINDOWS = {
                             "opener_says": None, "at_once": (("object", ("more",) + ST.POLICY["moderation_overturn"][1:], "others", "lifted"),),
                             "silent": None, "at_close": (), "default": "stands"},
 }
+# CC 3.3.4, CC 3.3.6.4, CC 4.5.13 (the policy row `family_lone_admit`; the ruling of 2026-12-25): one member admits a person
+# whose seat's keys are lost, after the family's window. The opener is the family's membership proposal; the held row and
+# the landing are the PROPOSER's alone (any live device of the proposer: `proposer_concludes`, the landing's signer and
+# its held row's signer one key); one objection by any other member, from any live device of theirs, refuses it at once,
+# a withdrawn one included; at the close, with none, it lands. The length is the family's own (secs, per proposal:
+# seat.lone_admit_secs), read by `elapsed` as every window's. Reached through spec_of (a proposal's table), no policy row
+# of the pinned table gives it yet (so it is kept out of WINDOWS, which check_policy_spec compares to the rows).
+FAMILY_WINDOWS = {}      # the tables of a proposal's windows (a membership proposal is no `window`-named opener): read through spec_of
+FAMILY_WINDOWS["family_lone_admit"] = {"policy": "family_lone_admit", "counted": "member", "concluder": "member", "opener_says": None,
+                                "proposer_concludes": True, "opener_body": True,
+                                "at_once": (("raised", "one", "others", "refused"),),
+                                "silent": None, "at_close": (), "default": "landed"}
 # default_content above k (CIRISConstitution#221; the ruling: the base `active` is the caller's stated count). The
 # self roster's lone path, read off the policy row: enact strictly more than 2/3 at once (the table's decider,
 # enact_votes = 2*base//3 + 1; the Constitution's ruling of 2026-11-27: six need five, three need three; this read
@@ -475,7 +487,8 @@ def bound_family(p, by):
 
 def spec_of(p, P):
     """An opener's table: with FAMILIES set and the binding on (seat.BOUND), the family the acts table binds it to;
-    otherwise the table its window name names."""
+    otherwise the table its window name names. A membership proposal's is the family's lone admission (lone_admit_spec)."""
+    if p.get("kind") == "proposal": return lone_admit_spec(p, P)
     if FAMILIES is not None and ST.BOUND:
         by = {q["id"]: q for q in P}
         fam = bound_family(p, by)
@@ -485,6 +498,20 @@ def spec_of(p, P):
         return seat_scoped(w, p, P) if w is not None and fam in SELF_ROSTER_WINDOWS else w
     w = WINDOWS.get(p.get("window"))
     return seat_scoped(w, p, P) if w is not None and p.get("window") in SELF_ROSTER_WINDOWS else w
+
+
+def lone_admit_spec(p, P):
+    """The table of a membership proposal over a family: `family_lone_admit` with the window length of the family's roster
+    version in force at the head the proposal names (seat.lone_admit_secs); none over any other object."""
+    by = {q["id"]: q for q in P}
+    if not ST.family_proposal(p, by): return None
+    w = dict(FAMILY_WINDOWS["family_lone_admit"], secs=ST.lone_admit_secs(by, p))
+    # MUTATIONS objection_majority (a strict majority of the others is asked), proposer_objects (the proposer's other devices
+    # object too: the base is every member), assent_objects (an assent of another member stops it)
+    if "objection_majority" in ST.MUT: w["at_once"] = (("raised", "strict", "others", "refused"),)
+    if "proposer_objects" in ST.MUT: w["at_once"] = (("raised", "one", "all", "refused"),)
+    if "assent_objects" in ST.MUT: w["at_once"] = w["at_once"] + (("assent", "one", "others", "refused"),)
+    return w
 
 
 def seat_scoped(w, p, P):
@@ -509,7 +536,7 @@ def target_of(p):
 def is_opener(r):
     """A row that opens a window: an `open` row, or a counted act (an unseat, an offer) that names a window: the one
     presentation of a self roster's eviction (an `Unseat`) and addition (an `Offer`)."""
-    return r["kind"] == "open" or ((r["kind"] in ("unseat", "offer") or ST.family(r) in ST.LONE_ACTS) and r.get("window") in WINDOWS)
+    return r["kind"] in ("open", "proposal") or ((r["kind"] in ("unseat", "offer") or ST.family(r) in ST.LONE_ACTS) and r.get("window") in WINDOWS)
 
 
 def secs(name):
@@ -711,6 +738,8 @@ def elapsed(landing_, rec, p, spec=None):
     """The concluder's own two instants span the window. With either instant missing it has not elapsed. A table built
     from its row carries its own length (`secs`)."""
     a, b = landing_.get("at"), rec.get("at")
+    # MUTATION lone_missing_instant_passed: a family's lone admission with an instant missing reads as run
+    if "lone_missing_instant_passed" in ST.MUT and spec is not None and spec.get("proposer_concludes") and (a is None or b is None): return True
     if "day_always_passed" in ST.MUT: return a is not None and b is not None     # MUTATION: the window's length is read as passed
     n = spec["secs"] if spec is not None and "secs" in spec else secs(p["window"])
     return a is not None and b is not None and a - b >= n
@@ -729,6 +758,10 @@ def unwithdrawn(spec, answers, rows):
     answers = canon(spec.get("policy"), answers)
     # MUTATION any_word_withdrawn: every answer is read as withdrawn, not only a ballot
     words = ballot_words(spec) if "any_word_withdrawn" not in MUT else {a["says"] for a in answers}
+    # a withdrawn objection to a family's lone admission still stops that proposal (the ruling of 2026-12-25; MUTATION
+    # lone_objection_withdrawal_read: it is no objection)
+    if spec.get("proposer_concludes") and "lone_objection_withdrawal_read" in ST.MUT:
+        words = words | {c[0] for c in spec["at_once"] if c[2] == "others"}
     if spec.get("target_assents") and "window_objection_withdrawal_unread" not in MUT:
         words = words | {c[0] for c in spec["at_once"] if c[2] == "others"}     # `assent`: a raised its signer withdrew is no answer
     # a cosigner's withdrawal of a ballot concludes (seat.seat_rule reads every signer of the row); it is no withdrawal
@@ -748,7 +781,7 @@ def author_apart(spec):
     over `others` is a judgment of its opener's signer (the overturn's act opens its own window, so its signer is the
     act's author). Nothing ties the opener to an act: a table over `others` whose opener is a proposer and not the
     subject also leaves the opener's signer no concluder (a case below shows it)."""
-    if "author_concludes" in MUT: return False
+    if "author_concludes" in MUT or spec.get("proposer_concludes"): return False
     over = [c[2] for c in spec["at_once"] + spec["at_close"] if c[2] != "opener"]
     return bool(over) and all(o == "others" for o in over)
 
@@ -778,6 +811,22 @@ def same_person(a, b, P, past):
     return pa == pb
 
 
+def answers_of(rows, p):
+    """The answers to opener p among `rows`: those that name it. MUTATION lone_objection_any_proposal: for a family's
+    membership proposal, those that name any proposal for the same person (an objection stops every one)."""
+    if "lone_objection_any_proposal" in ST.MUT and p.get("kind") == "proposal":
+        ids = {q["id"] for q in rows if q["kind"] == "proposal" and q.get("obj") == p.get("obj") and q.get("to") == p.get("to")}
+        return [a for a in rows if a["kind"] == "answer" and a.get("of") in ids]
+    return K.sel(rows, kind="answer", of=p["id"])
+
+
+def lone_concluder(r, p, P, past):
+    """Row `r` (a held row or a landing) is a family's PROPOSER's: signed by a member at the head the proposal names, as the
+    person (any live device) that signed the proposal (MUTATION any_member_concludes: any member there)."""
+    return seated(r, P, past, ST.members_at(P, past, p["obj"], p["head"], "member"), p["obj"]) and (
+        "any_member_concludes" in ST.MUT or same_person(r, p, P, past))
+
+
 def rule_why(r, P, past):
     """rule, telling a row that waits from one that concludes nothing: True, False, or ("waits", x) (seat.seat_rule_why).
     A window row reads its concluded ancestors, which no arrival changes, so it waits only where the seat's rule does:
@@ -801,8 +850,11 @@ def rule(r, P, past):
     # plain change of its person's list (CC 3.3.6.4: every other roster key votes by an answer row) is told from an
     # objection inside a one-day request by the row it answers (MUTATION answer_by_kind: every answer row is a
     # window's, so that assent concludes nothing and the change never lands where a window's rows are read too)
-    if k == "answer" and "answer_by_kind" not in MUT and r.get("of") in by and not is_opener(by[r["of"]]):
+    if k == "answer" and "answer_by_kind" not in MUT and r.get("of") in by and (not is_opener(by[r["of"]]) or
+            by[r["of"]]["kind"] == "proposal" and not ST.family_proposal(by[r["of"]], by)):     # (only a family's proposal opens a window)
         return ST.seat_rule(r, P, past)
+    # a membership proposal concludes as the seat rule says (its vouch is read where it is used: admission, the lone landing)
+    if k == "proposal": return bool(ST.seat_rule(r, P, past))
     if is_opener(r):
         w = spec_of(r, P)                                      # the opener's signer holds the opener's scope, by default the counted one
         if w is None: return False
@@ -827,6 +879,9 @@ def rule(r, P, past):
         spec = dict(spec, concluder=spec["counted"])        # the planted break: a holder of the count lands it
     base = _base(P, past, p, spec)
     if not seated(r, P, past, ST.members_at(P, past, p["obj"], p["head"], spec["concluder"]), p["obj"]): return False
+    # a family's lone admission is held and landed by its PROPOSER alone, from any live device of theirs (the ruling of
+    # 2026-12-25; MUTATION any_member_concludes: any member at the head)
+    if spec.get("proposer_concludes") and not lone_concluder(r, p, P, past): return False
     # out of every count, so no concluder of it: the author of the act as a person, with all its devices (MUTATION
     # window_author_by_key: the key alone)
     if author_apart(spec) and any((r["signer"] == k if "window_author_by_key" in MUT or ST.keys_counted(P, p["obj"])
@@ -839,8 +894,9 @@ def rule(r, P, past):
         return t is None or not any(signed_by_(q, t) and q["id"] != p["id"] and not past(q["id"], p["id"])
                                     and q["id"] not in (r.get("cites") or ()) and sign_of_life(q, p, ref, past) for q in P)
     rec = by.get(r["receipt"])
-    if rec is None or rec["kind"] != "receipt" or rec["signer"] != r["signer"] or rec["of"] != p["id"]: return False
-    answers = voices_of(unwithdrawn(spec, K.sel(P, kind="answer", of=p["id"]), P), p, past)
+    if rec is None or rec["kind"] != "receipt" or (rec["signer"] != r["signer"] and not (
+            spec.get("proposer_concludes") and "lone_landing_signer_free" in ST.MUT)) or rec["of"] != p["id"]: return False
+    answers = voices_of(unwithdrawn(spec, answers_of(P, p), P), p, past)
     inside = lively([q for q in P if q["id"] != rec["id"] and not past(q["id"], rec["id"])], p, rec, by, past, stored=True)
     return r["says"] == table_outcome(spec, p, answers, inside, base, elapsed(r, rec, p, spec))
 
@@ -972,7 +1028,7 @@ def outcome(S, pid, how, by_arrival=False, checkpoint=False, landings=False):
     if not Ls:
         # no landing has concluded: a count that is met needs no clock and no concluder, so the table's at-once
         # outcome over the answers held is the outcome; short of it the window is open
-        held = [a for a in K.sel(S.Cs, kind="answer", of=pid) if not late(a)]
+        held = [a for a in answers_of(S.Cs, p) if not late(a)]
         # (MUTATION no_landing_withdrawal_unread: a ballot's withdrawal not read on this path)
         if "no_landing_withdrawal_unread" not in MUT: held = unwithdrawn(spec, held, [w for w in S.Cs if not late(w)])
         held = voices_of(held, p, past)
@@ -987,7 +1043,12 @@ def outcome(S, pid, how, by_arrival=False, checkpoint=False, landings=False):
         on = ST.lost_with(S, S.Cs, L["id"]) if ST.self_roster_change(p) or p.get("window") in ("self_roster_evict", "self_roster_add") else frozenset()
         if "removal_on_landing_silences" in ST.MUT: on = frozenset()
         conc = [r for r in conc if not late(r, on)]
-        ans = [r for r in K.sel(conc, kind="answer", of=pid)
+        # MUTATIONS lone_concurrent_unread (an objection concurrent with a family's landing is not counted again),
+        # lone_late_objection_counts (one that has the landing in its past is counted too)
+        if p.get("kind") == "proposal" and "lone_concurrent_unread" in ST.MUT: conc = []
+        if p.get("kind") == "proposal" and "lone_late_objection_counts" in ST.MUT:
+            conc = conc + [r for r in S.Cs if L["id"] in S.anc[r["id"]]]
+        ans = [r for r in answers_of(conc, p)
                if seated(r, S.Cs, past, base("all") | base.raw("moderate") | ({target_of(p)} if spec.get("target_votes") else set()), p["obj"])]
         tgt = target_signs(conc, p, S.by.get(L.get("receipt")), S.by, past) if spec["silent"] else []
         if how == "contest":
@@ -999,7 +1060,7 @@ def outcome(S, pid, how, by_arrival=False, checkpoint=False, landings=False):
             # a withdrawal of a ballot concurrent with the landing is recounted with it, as an answer is
             # (MUTATION withdrawal_not_recounted: only the landing's own past is read for withdrawals)
             wrows = mine + ([] if "withdrawal_not_recounted" in MUT else conc)
-            heard = unwithdrawn(spec, K.sel(mine, kind="answer", of=pid) + ans, wrows)
+            heard = unwithdrawn(spec, answers_of(mine, p) + ans, wrows)
             again = table_outcome(spec, p, voices_of(heard, p, past), inside, base, elapsed(L, rec, p, spec))
             # a landing by the author's own other device is not in force at a reader that holds the link, though it concluded
             # before the link arrived (a link takes no conclusion back, concluded_linked): the author, as a person with all its

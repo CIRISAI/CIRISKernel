@@ -290,6 +290,14 @@ def acts_table(path=None):
 # officers' act under its protocol (the officers ruling, built on persist-gaps).
 # An affiliation's license seat is its body's act under its declared protocol (the ruling: its officers; until the
 # officer body lands, body_of reads its members).
+# A cell the Constitution has ruled and its table (the policy pin below) does not carry yet: policy_for reads it in the
+# place of the table's row for its (act, scope, kind), as PENDING_ACTS was read before a pin carried its rows. CC, 2026-12-25
+# (CIRISConstitution 44b18b82, CC 3.3.4 "A member whose keys are lost"): a family's admission of a member is the family's
+# count (`cosigned_act`) or the lone admission by the window (`family_lone_admit`), the counted row's shape saying which
+# (shape_word); the pinned table still reads `cosigned_act`, `fixed`, and data/governance_policy_acts.tsv is not edited here.
+# DROP THIS at the policy re-pin that carries the row (the acts table and governance_policy.json at 44b18b82 or later).
+RULED_CELLS = (("admit", "member", "family", ("cosigned_act", "family_lone_admit"), "row"),)
+
 ACTS = acts_table()     # read by policy_in_force (the refusal), with the binding on (BOUND); policy pin 8ec76cce
 
 # The kind of an object (the acts table's `community_kind`, the policy table's `corridor` reading), from its founding row's
@@ -1532,8 +1540,12 @@ def shape_word(r, a, pols):
     the policy word of a community admission is resolved from the row's shape; no store states a word, and a stated
     one is no input). A merge is read by merge_concludes (under the protocol too). Every other row act of the table
     (an affiliation's two paths) still states its word."""
-    if a is None or a[0] != "admit" or a[1] not in ("member", "agent") or a[2] != "community": return None
+    if a is None or a[0] != "admit" or a[1] not in ("member", "agent") or a[2] not in ("community", "family"): return None
     if r.get("merge") or tuple(r.get("to", ())) == ("__merge__",) or r.get("landing") is not None: return None
+    # a family's counted admission of a member (the ruling of 2026-12-25, CC 3.3.4): it states no word and reads
+    # `cosigned_act`, as a community's does; the word `family_lone_admit` is the window's and no counted row's (in_force)
+    # MUTATION family_word_required: a family's counted admission stating no word concludes nothing
+    if a[2] == "family" and "family_word_required" in MUT: return None
     return "cosigned_act" if "cosigned_act" in pols else None
 
 
@@ -1575,6 +1587,9 @@ def in_force(r, by):
             # take still concludes nothing (below). The window path (community_invite) is a landing, which no counted
             # row is (MUTATION row_word_required: a row stating none concludes nothing)
             sw = shape_word(r, a, pols)
+            # `family_lone_admit` is met only by the window (a landing is no counted row): a counted row stating it seats
+            # nobody by its signatures (MUTATION lone_word_counts: it is counted as the family's own count)
+            if a[2] == "family" and stated == "family_lone_admit" and "lone_word_counts" not in MUT: return REFUSED
             if sw is not None and (stated is None and "row_word_required" not in MUT or
                                    stated in pols and "stated_word_read" not in MUT):
                 stated = sw
@@ -1690,7 +1705,11 @@ def policy_in_force(r, by):
 
 def policy_for(act, scope, kind, acts=ACTS):
     """The policy rows an act may take, and whether the counted row chooses (`row`) or the act fixes it (`fixed`):
-    the acts table's row for (act, scope class, kind), or None."""
+    the acts table's row for (act, scope class, kind), or None. With the default table, a ruled cell the pin does not
+    carry yet (RULED_CELLS) is read in its place."""
+    if acts is ACTS:
+        for a, sc, kd, pol, ch in RULED_CELLS:
+            if (a, sc, kd) == (act, scope, kind): return pol, ch
     for a, sc, kd, pol, ch in acts:
         if (a, sc, kd) == (act, scope, kind): return pol, ch
     return None
@@ -3696,6 +3715,18 @@ class Seats:
                 if first_back(L["id"], obj, k): continue
                 self.recs.append({"id": "%s/%s/%s" % (L["id"], k, sc), "offer": L["id"], "k": k, "scope": sc, "obj": obj,
                                   "depth": 0, "root": ("group", obj), "roots": frozenset({("group", obj)}), "landed": True})
+        # a family's lone admission that LANDED seats its person as a member (CC 3.3.4): the landing is the seat's row, as a
+        # lone-path addition's is, and a counted removal that has it in its past ends it (MUTATION lone_landing_unread)
+        for L, p, sc, obj in family_lone_landings(S, Cs, V):
+            k = p["to"][0]
+            if unseated({"id": L["id"], "obj": obj, "scope": sc}, k, sc): continue
+            self.recs.append({"id": "%s/%s/%s" % (L["id"], k, sc), "offer": L["id"], "k": k, "scope": sc, "obj": obj,
+                              "depth": 0, "root": ("group", obj), "roots": frozenset({("group", obj)}), "landed": True,
+                              "lone_of": p["id"]})
+            # MUTATION lone_ends_old_seat: the lone admission ends every other seat of the family, as a roster that states its members
+            if "lone_ends_old_seat" in MUT:
+                keep = {k, rep_of([q for q in Cs if q["id"] in S.anc[L["id"]]], p["signer"]) or p["signer"]}
+                self.recs = [x for x in self.recs if x["obj"] != obj or x["k"] in keep or x.get("lone_of")]
 
     def may_confer(self, up, o):
         """May the holder of the seat offered by `up` confer the seat `o` offers? A chain from a root grant (its top seat
@@ -3766,6 +3797,11 @@ class Seats:
         if "landing_head_unread" not in MUT:
             acts += [L for L in landed_alone(self.S, self.S.Cs, self.stale) if (self.S.by[L["of"]].get("obj") == o)
                      and self.cut.counts(L) and L["id"] not in skip]
+        # a family's lone admission that landed: its head is its landing (a counted row that names it counts the person; one
+        # that names the earlier head does not, and the two are tips)
+        if "landing_head_unread" not in MUT:
+            acts += [L for L, p_, _, _ in family_lone_landings(self.S, self.S.Cs, self.stale) if p_.get("obj") == o
+                     and self.cut.counts(L) and L["id"] not in skip]
         return K.frontier(self.S.anc, acts)
 
     def tips_common(self, s, o):
@@ -3834,7 +3870,9 @@ class Seats:
         # (a founders' amendment of an infrastructure record, scope `record` with role founder, is such a seating too)
         founders = lambda t: "regime_protocol_only" not in MUT and t["kind"] in ("offer", "unseat") and (
             t.get("scope") == "founder" or (t.get("scope") == "record" and role_of(t) == "founder" and t.get("to")))
-        regime = lambda t, sub: (regime_of(t, {q["id"]: q for q in sub if q["id"] != t["id"] or own(t)}),
+        # a family's lone landing is read under its family's protocol: the object of its proposal (the landing states none)
+        lone_t = lambda t: dict(t, obj=S.by[t["of"]].get("obj")) if t["kind"] == "landing" and family_proposal(S.by.get(t.get("of")), S.by) else t
+        regime = lambda t, sub: (regime_of(lone_t(t), {q["id"]: q for q in sub if q["id"] != t["id"] or own(t)}),
                                  t["id"] if founders(t) else None)
         if len({regime(t, sub) for t, sub, _, _ in lines}) > 1 \
                 and "regime_folds" not in MUT:
@@ -3884,7 +3922,13 @@ class Seats:
             for off in offs:
                 r = S.by[off]
                 if r.get("conf") != "group":
-                    if r["signer"] not in seated and r["signer"] in union: return False
+                    sig = r["signer"]
+                    # a family's lone landing is its proposer's, as a person: the landing's signer is read as the person it
+                    # speaks for, so a removal of the proposer beside the landing holds the admitted person out of the fold
+                    # (the ruling of 2026-12-25; MUTATION lone_signer_by_key: the signing key alone)
+                    if r["kind"] == "landing" and "lone_signer_by_key" not in MUT:
+                        sig = rep_of([q for q in S.Cs if q["id"] in S.anc[off]], sig) or sig
+                    if sig not in seated and sig in union: return False
                     continue
                 # a vote is judged at the past of the row it is on (D11, R3b): a change of a device list or a voice's list of room
                 # keys that stands was counted there with its answers (quorum_standing) and is not counted again here, so a
@@ -5253,8 +5297,15 @@ def members_at(P, past, obj, heads, scope="member"):
     ids = {q["id"] for q in P}
     if any(h not in ids for h in hs): return frozenset()
     sub = [q for q in P if q["id"] not in void and any(q["id"] == h or past(q["id"], h) for h in hs)]
-    sids = {q["id"] for q in sub}
     by = {q["id"]: q for q in P}
+    # MUTATION lone_landing_all_heads: a family's lone landing seats its person at every head, the earlier ones too
+    if "lone_landing_all_heads" in MUT:
+        have = {q["id"] for q in sub}
+        for q in P:
+            if q["kind"] == "landing" and q["id"] not in have and (by.get(q.get("of")) or {}).get("kind") == "proposal":
+                for i in CK.ancestors(by, q["id"]) | {q["id"]}:
+                    if i not in have and i in by: sub.append(by[i]); have.add(i)
+    sids = {q["id"] for q in sub}
     ends = [] if "ends_at_heads_unread" in MUT else [w for w in P if w["kind"] == "withdraw" and w["id"] not in sids]
     # a self roster's change in the heads' past stands by its answers (quorum_standing), which are after it: the answers
     # the row holds of those changes are read with them (a head is the last landed row, and the row naming it holds the
@@ -6846,6 +6897,171 @@ def landed_adds(S, Cs, V=frozenset()):
     return out
 
 
+# ---- a family's lone admission of a member: the window `family_lone_admit` (CC 3.3.4 "A member whose keys are lost";
+# CC 3.1.3.2; CC 3.3.6.4; CC 4.5.13; the rulings of 2026-12-25; FAMILY_LONE_ADMIT.md) -----------------------------------
+LONE_ADMIT_FLOOR = 259200            # 72 h: the least window, "set longer and never shorter" (CC 4.5.13, 4.5.12.5)
+LONE_ADMIT_FIELD = "lone_admit_window_secs"
+
+
+def lone_admit_secs(by, p):
+    """The length of the window of family proposal `p`, in seconds: the policy member `lone_admit_window_secs` of the
+    family's roster version in force at the head the proposal names (the founding record, or the newest record change in
+    that head's past); absent, not a number, or under 259 200 it reads as 259 200 (the ruling of 2026-12-25: no unstated
+    fact gives a shorter window; the caller supplies nothing). `by`: the rows read, by id. MUTATIONS window_floor_unread
+    (a stated number under the floor is kept), window_founding_record_only (the founding record's member alone, no record
+    change), window_version_unheaded (the newest version over every row, not the one at the proposal's head),
+    window_default_short (an unstated member reads as no window)."""
+    obj = p.get("obj")
+    if "window_version_unheaded" in MUT: sub = by
+    else:
+        ids = set(p.get("head", ()))
+        for h in tuple(ids):
+            if h in by: ids |= K.ancestors(by, h)
+        sub = {i: by[i] for i in ids if i in by}
+    if "window_founding_record_only" in MUT:
+        g = by.get(obj)
+        v = g.get(LONE_ADMIT_FIELD) if g is not None else None
+    else:
+        v = record_value(sub, obj, LONE_ADMIT_FIELD)
+    ok = isinstance(v, int) and not isinstance(v, bool)
+    if not ok: return 0 if "window_default_short" in MUT else LONE_ADMIT_FLOOR
+    return v if "window_floor_unread" in MUT else max(v, LONE_ADMIT_FLOOR)
+
+
+def family_proposal(p, by):
+    """Proposal `p` is a membership proposal over a family: the one shape a lone admission rests on."""
+    return p is not None and p.get("kind") == "proposal" and kind_of(by, p.get("obj")) == "family"
+
+
+def family_lone_reason(S, Cs, p, L=None):
+    """Why the lone admission of family proposal `p` seats nobody over the rows read (the page's lines 1 to 7, in its
+    order), or None: the token of the text (`membership_*`), or `not_a_proposal`, `proposer_gone`, `already_member`. `L`: a landing, read over its own causal past; None: every concluded row held (no landing yet). The
+    window itself (objections, its length) is read by window.outcome, not here. MUTATIONS role_unread (a proposal
+    stating the founder role seats), agent_subject_seats (an agent subject), any_member_opens (under founder_only any
+    member opens it), proposer_end_unread (the proposer's seat ended in the landing's past), second_landing_seats (a
+    person already seated is seated again: no `already_member`), acceptance_unread (no acceptance asked)."""
+    obj = p.get("obj")
+    anc = S.anc[L["id"]] if L is not None else None
+    P = [q for q in Cs if anc is None or q["id"] in anc]
+    past = lambda a, b: a in S.anc.get(b, ())
+    to = tuple(p.get("to", ()))
+    if len(to) != 1: return "not_a_proposal"
+    k = to[0]
+    if role_of(p) not in (None, "member") and "role_unread" not in MUT: return "not_a_proposal"
+    if k in registered_agents(P) and "agent_subject_seats" not in MUT: return "not_a_proposal"
+    if proposal_expiry_reason(p) is not None: return "invalid_expiry"
+    if "any_member_opens" in MUT:
+        sub = [q for q in P if past(q["id"], p["id"])]
+        if not emitter_active(p["signer"], sub, past, obj, p.get("head", ()), "member"): return "not_a_proposal"
+    elif not proposal_vouched(p, P, past, obj): return "not_a_proposal"
+    mem = seats_of(P).holders("member", obj)
+    # (MUTATION lone_proposer_by_key: the proposer's seat is the signing key's, not the person's)
+    seated_ = (p["signer"] in mem) if "lone_proposer_by_key" in MUT else acts_for(p["signer"], mem, P, obj, past, p["id"])
+    if "proposer_end_unread" not in MUT and not seated_: return "proposer_gone"
+    if k in mem and "second_landing_seats" not in MUT: return "already_member"
+    pid = p["id"]
+    accs = live_replies(P, past, k, pid, "accept")
+    if "acceptance_unread" in MUT: return None
+    if not accs:
+        if live_replies(P, past, k, pid, "decline"): return "membership_declined"
+        if any(q["kind"] == "accept" and q.get("answers") == pid for q in P): return "membership_acceptance_withdrawn"
+        if any(q["kind"] == "withdraw" and q.get("target") == pid and q["signer"] == p["signer"] for q in P):
+            return "membership_proposal_expired"
+        return "no_acceptance"
+    why = []
+    for a in accs:
+        # with no landing to read, the reading is of the rows as if one landed before the proposal's end
+        w = dict(L or {"id": "(no landing)"}, obj=obj, role=p.get("role"), asserted_at=L["at"] if L is not None and L.get("at") is not None else p.get("asserted_at"))
+        if (a.get("role") or "member") != (p.get("role") or "member") and "acceptance_role_unread" not in MUT:
+            why.append("membership_acceptance_mismatch"); continue
+        r = admission(w, P, past, k, a)
+        if r is None: return None
+        why.append(r)
+    return why[0]
+
+
+def family_lone_landings(S, Cs, V=frozenset()):
+    """The lone admissions of a family that LANDED and stand (CC 3.3.4, CC 3.3.6.4): each concluded `landed` landing of a
+    family's membership proposal that the window's outcome under the recount states, over a proposal and a landing
+    that seat the person by every line of the page (family_lone_reason: none gives a reason). A person is seated by the
+    landing as a member; the landing is a roster head (landed_change). Returns (landing, proposal, scope, object). MUTATIONS
+    landing_recount_unread (a concluded landing that says `landed` stands), lone_landing_unread (no lone landing seats)."""
+    if "lone_landing_unread" in MUT or _LONE_BUSY: return []     # (the persons a landing is read by are not given by the landing)
+    import window as WN
+    out = []
+    for L in Cs:
+        if L["kind"] != "landing" or L.get("says") != "landed" or L["id"] in V: continue
+        p = S.by.get(L.get("of"))
+        if p is None or not S.C.get(p["id"]) or not family_proposal(p, S.by): continue
+        if "landing_recount_unread" not in MUT:
+            _LONE_BUSY.append(1)
+            try: got = WN.outcome(S, p["id"], "recount", landings=True)
+            finally: _LONE_BUSY.pop()
+            if not isinstance(got, tuple) or got[0] != "landed" or L["id"] not in got[1]: continue
+        if family_lone_reason(S, Cs, p, L) is not None: continue
+        out.append((L, p, "member", p["obj"]))
+    return out
+
+
+_LONE_BUSY = []
+
+
+def family_lone_state(S, pid, offered=()):
+    """The page's answer for family proposal `pid` over the state S (FAMILY_LONE_ADMIT.md section 2), as a pair:
+    ("seats", landing), ("refused", None), ("contested", None), ("pending", None), ("nothing", reason) or ("waits", row).
+    S is a State from CK.arrive (its `waiting` names what an unkept row lacks); `offered`: the rows offered to it. The
+    first line that holds is the answer: a row not held waits for it; a proposal that is no lone admission, a missing or
+    refusing reply, an end of the proposer's seat or the person already seated give their reason; then the window: an
+    objection refuses at once, a landing that is not the proposer's concludes nothing, the window not run is pending, and
+    a landing that stands seats. A reader holding no landing reads the rows as if one landed now (no landing's past)."""
+    import window as WN
+    wt = getattr(S, "waiting", {})
+    p = S.by.get(pid)
+    if "lone_waits_unread" not in MUT:         # MUTATION lone_waits_unread: a row not held is read as no row
+        if pid in wt: return ("waits", wt[pid][0])
+        if p is None: return ("waits", pid)
+        # a row of this proposal (a landing, a held row, an answer) that waits for a row it names
+        for w in offered:
+            if w["id"] in wt and w.get("of") == pid: return ("waits", wt[w["id"]][0])
+    elif p is None: return ("nothing", "not_a_proposal")
+    if not S.C.get(pid) or not family_proposal(p, S.by): return ("nothing", "not_a_proposal")
+    Ls = [q for q in S.rows if q["kind"] == "landing" and q.get("of") == pid]
+    conc = [q for q in Ls if S.C.get(q["id"])]
+    stands = [L for L in conc if L.get("says") == "landed" and any(
+        L["id"] == x[0]["id"] for x in family_lone_landings(S, S.Cs))]
+    if stands:
+        # a counted removal of the proposer beside the landing (neither in the other's past): the landing counts at its own
+        # head, and the person is not seated from the removal's head on, for a reader that holds it (CC 3.3.4; the ruling of
+        # 2026-12-25). MUTATION lone_beside_removal_unread: the person is seated
+        if "lone_beside_removal_unread" not in MUT:
+            Q = Seats(S)
+            me = rep_of(S.Cs, p["signer"]) or p["signer"]
+            for k, u, o in Q.ended:
+                if o == p["obj"] and u["kind"] == "unseat" and (rep_of(S.Cs, k) or k) == me and S.concurrent(u["id"], stands[0]["id"]):
+                    return ("nothing", "proposer_gone")
+        return ("seats", stands[0]["id"])
+    base = conc[0] if conc else (Ls[0] if Ls else None)
+    why = family_lone_reason(S, S.Cs, p, base)
+    if why is not None: return ("nothing", why)
+    got = WN.outcome(S, pid, "recount", landings=True)
+    res = got[0] if isinstance(got, tuple) else got
+    if res == "refused": return ("refused", None)
+    if res == "contested": return ("contested", None)
+    # a landing held and not concluded: the proposer's alone, with its own held row, else it concludes nothing
+    for L in Ls:
+        if S.C.get(L["id"]): continue
+        rec = S.by.get(L.get("receipt"))
+        if rec is None or rec["kind"] != "receipt" or rec["signer"] != L["signer"] or rec.get("of") != pid \
+                or not WN.lone_concluder(L, p, S.rows, lambda a, b: a in S.anc.get(b, ())):
+            return ("nothing", "not_concluder")
+    for q in S.rows:
+        if q["kind"] == "receipt" and q.get("of") == pid and not S.C.get(q["id"]): return ("nothing", "not_concluder")
+    if res == "landed": return ("nothing", "landing_not_standing")
+    return ("pending", None)
+
+
+
+
 _GROUP_MEMO = {}
 
 
@@ -6922,7 +7138,7 @@ def seats_of(rows):
     row that names it, and a chain of lone removals reads every earlier one's (the run is polynomial in the chain,
     not exponential). The key is the rows themselves (by identity, held in the value so none is reused), the planted
     breaks switched on, and the tables a check may change (what a seat holds, the policies, the enders)."""
-    key = (frozenset(id(q) for q in rows), frozenset(MUT) | frozenset(CP.MUT), id(KEY_VIEW[-1]), id(HELD_RECORDS[-1]), repr(sorted(HOLDS.items())), repr(sorted(POLICY.items())),
+    key = (frozenset(id(q) for q in rows), bool(_LONE_BUSY), frozenset(MUT) | frozenset(CP.MUT), id(KEY_VIEW[-1]), id(HELD_RECORDS[-1]), repr(sorted(HOLDS.items())), repr(sorted(POLICY.items())),
            repr(sorted(ENDS.items())))
     got = _SEATS_OF.get(key)
     if got is None:
@@ -7456,6 +7672,9 @@ def landed_change(q, obj, by, named=False):
     the change is counted over the list as that head reads, with the landing or without it (CC 3.3.6.4)."""
     if "landed_eviction_unread" in MUT or q["kind"] != "landing" or q.get("says") != "landed": return False
     p = by.get(q.get("of"))
+    # a family's lone admission is a counted change of it as well (CC 3.3.4): the landing is a roster head
+    if p is not None and family_proposal(p, by) and p.get("obj") == obj and "landing_head_unread" not in MUT:
+        return named or landing_in_force(q, p, by)
     # (a proposal that landed by its count is the head, not its landing: landed_alone)
     return p is not None and p.get("window") in ("self_roster_evict", "self_roster_add") and p.get("obj") == obj \
         and not (self_roster_change(p) and "landing_head_unread" not in MUT and landed_in(by, p)) \
@@ -8368,6 +8587,9 @@ def proposal_state(S, pid, now):
                    and q.get("scope") in ("member", "agent") and k in q.get("to", ())
                    and any(a["id"] in q["names"] for a in accs) and not any(q["id"] in pr_ for pr_ in pairs))
     if cited and "joined_unread" not in MUT: return ("joined", cited[0])
+    # a family's lone admission that landed and stands seats the person: joined, the landing its row (MUTATION lone_joined_unread)
+    lone = sorted(L["id"] for L, q, _, _ in family_lone_landings(S, S.Cs) if q["id"] == pid) if "lone_joined_unread" not in MUT else []
+    if lone: return ("joined", lone[0])
     if "withdraw_unread" not in MUT and any(
             q["kind"] == "withdraw" and q.get("target") == pid and q["signer"] == pr["signer"] for q in P):
         return ("withdrawn", None)

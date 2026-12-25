@@ -331,7 +331,7 @@ QUERIES = [
     (("admit", "node", "community"), None),
     (("record_change", "record", "community"), (("cosigned_act&default_standing",), "fixed")),
     (("change", "content", "community"), (("default_content",), "fixed")),
-    (("admit", "member", "family"), (("cosigned_act",), "fixed")),
+    (("admit", "member", "family"), (("cosigned_act", "family_lone_admit"), "row")),    # the ruling of 2026-12-25 (seat.RULED_CELLS)
     (("admit", "member", "accord"), None),
     (("recall", "duty", "self"), None),
 ]
@@ -928,10 +928,9 @@ TIPS = [
 #     all three others recall" (A holds moderate by the record, B, C and D recall it, A keeps `member`)
 #   - a row naming two holders concludes nothing: the two CONCLUDE_Q4 cases "a recall names one holder" and "a duty
 #     withdrawal names one holder" (the row has the same shape: kind unseat, the same scope, two keys in `to`)
-# Open (no case: the text says nothing): an end beside a concurrent NEW conferral of the same duty to the same person.
-# CC 4.5.13 ends the seat "however, and however many times, the holder was seated" and orders concurrent ends only
-# among themselves; the model answers that the end stands and the conferral, which the end's past does not hold, does
-# not seat the holder again.
+# An end beside a concurrent NEW conferral of the same duty to the same person (ruled 2026-12-25): "leave the seat ended. Seating
+# that holder again takes a conferral that has the end in its causal past". So the end stands over a conferral concurrent with it,
+# and a conferral that names the end seats the holder again (the two cases at the end of TIPS' duty_seat:end group).
 DSE = lambda i, k, signer, cosigners, heads=("g",), duty="moderate": grp(
     i, "unseat", k, duty, "moderator_recall", heads=heads, signer=signer, cosigners=tuple(cosigners))
 DR5 = ("A", "B", "C", "D", "E")
@@ -969,6 +968,16 @@ TIPS += [
     ("duty_seat:end: and A alone (one of the other two holders) ends nothing",
      [DF7C, DSE("r", "C", "A", "")],
      [("C", "moderate", True), ("A", "moderate", True), ("B", "moderate", True)]),
+    # an end of A's seat beside a new conferral of the same duty to A that does not have the end in its past (ruled 2026-12-25:
+    # the seat stays ended): the end wins, and A stays a member
+    ("duty_seat:end: an end of A's seat concurrent with a new conferral of the same duty on A: the end wins; A keeps `member`",
+     [DF5, DCF, DSE("r", "A", "C", "DE")],
+     [("A", "moderate", False), ("B", "moderate", True), ("A", "member", True)]),
+    # a conferral that names the end (the end in its causal past) seats the holder again
+    ("duty_seat:end: a new conferral that has the end in its causal past seats A again",
+     [DF5, DSE("r", "A", "C", "DE"),
+      grp("cf2", "offer", "A", "moderate", "duty_confer", heads=("r",), signer="B", cosigners=("A",), counted="duty")],
+     [("A", "moderate", True), ("B", "moderate", True), ("A", "member", True)]),
 ]
 
 # The protocol set (data/consensus_protocols.tsv): (word, what seat.protocol_rule reads it as, or None)

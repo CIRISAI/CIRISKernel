@@ -1596,6 +1596,13 @@ def window_person_cases():
     return out
 
 
+def family_lone_admit_cases():
+    """check_family_lone_admit.py's cases: a family's lone admission of a member by its window (CC 3.3.4), the answer for
+    each proposal and the members afterwards, at a reader that holds every row."""
+    import check_family_lone_admit as FL
+    return FL.fixture(with_refs)
+
+
 def links_cases():
     """check_links.py's cases and some of its random rooms, the links held in stages: what concludes where a rule reads the
     link from a device to its person from everything held (seat.concluded_linked)."""
@@ -1779,6 +1786,7 @@ def main():
     dump("lone_silence.json", lone_silence_cases(), out)
     dump("removal_audience.json", removal_audience_cases(), out)
     dump("window_person.json", window_person_cases(), out)
+    dump("family_lone_admit.json", family_lone_admit_cases(), out)
     dump("author_device.json", author_device_cases(), out)
     dump("links.json", links_cases(), out)
     dump("node_claims.json", node_claims_cases(), out)
