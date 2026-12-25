@@ -43,6 +43,11 @@ impl<'c, 'a, R: SeatRow + KeyEndRow, S: CutSpec<R>> Ctx<'c, 'a, R, S> {
         pp.voices(&BTreeSet::from([k.clone()]), base).into_iter().next()
     }
 
+    /// The id a row states for its election is the one read in the rows `p` (R6, and R7 for each ballot and decline in its own past).
+    fn id_read(&self, p: &[usize], obj: &crate::seat::ObjOf<R>, e: &ElectionId<R::Id, R::Key>) -> bool {
+        self.election_id(p, obj).as_ref() == Some(e)
+    }
+
     /// The keys that signed the founding record of a self roster (a person's genesis key, or a voice's first room key) among `p`.
     pub(super) fn self_founders(&self, p: &[usize]) -> BTreeSet<R::Key> {
         p.iter()
@@ -182,7 +187,7 @@ impl<'c, 'a, R: SeatRow + KeyEndRow, S: CutSpec<R>> Ctx<'c, 'a, R, S> {
         if a.to().len() != 1 || self.community(p, &obj).is_none() {
             return Err("shape".into());
         }
-        if self.election_id(p, &obj).as_ref() != Some(&e) || !self.no_duty_holder(p, &obj) {
+        if !self.id_read(p, &obj, &e) || !self.no_duty_holder(p, &obj) {
             return Err("R6 or R26".into());
         }
         let stand = self.standing(p);
@@ -265,7 +270,7 @@ impl<'c, 'a, R: SeatRow + KeyEndRow, S: CutSpec<R>> Ctx<'c, 'a, R, S> {
         // R7: a row counts only where the election it names is the one read in ITS OWN past
         let idok = |qi: usize| {
             let pb: Vec<usize> = p.iter().copied().filter(|&x| g.in_past(x, qi)).collect();
-            self.election_id(&pb, &obj).as_ref() == Some(&e)
+            self.id_read(&pb, &obj, &e)
         };
         let gone: BTreeSet<&R::Id> = wds
             .iter()

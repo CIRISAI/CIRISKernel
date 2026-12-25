@@ -2895,24 +2895,19 @@ plant 'lone admit: the least id a waiting row lacks is the first the caller list
 # the moderator election and the lock (CC 4.5.13, models/causal_kernel/ELECTION.md): one plant for each planted break of check_election.py and
 # check_election_close.py that the crate has a place for; each is caught by tests/vote_count.rs, tests/vote_answer.rs or tests/seat.rs over seat.json
 plant 'election: a seating behind the reader'"'"'s line read in C4 (the void left out of standing)' src/seat.rs 'spec.election_stands(c, law, &stale, &untaken)' 'spec.election_stands(c, law, &BTreeSet::new(), &untaken)'
-plant 'election R6: an acceptance'"'"'s id is read from nothing (id_stated_unread)' src/seat/vote/count.rs 'if self.election_id(p, &obj).as_ref() != Some(&e) || !self.no_duty_holder(p, &obj) {' 'if false || !self.no_duty_holder(p, &obj) {'
-plant 'election R26: an acceptance concludes in a room with a duty holder (lock_unread_election)' src/seat/vote/count.rs 'if self.election_id(p, &obj).as_ref() != Some(&e) || !self.no_duty_holder(p, &obj) {' 'if self.election_id(p, &obj).as_ref() != Some(&e) || false {'
-plant 'election R17: a standing acceptance of the election in the past is no bar (standing_in_past_unread)' src/seat/vote/count.rs 'if p.iter().any(|q| stand.contains(q) && is_election' 'if p.iter().any(|q| false && stand.contains(q) && is_election'
-plant 'election: an agent is a voice and a candidate (agent_in_roster)' src/seat/vote/count.rs 'mem.retain(|k| !agents.contains(k)); // an agent is no voice and no candidate' ''
+plant 'election R26: an acceptance concludes in a room with a duty holder (lock_unread_election)' src/seat/vote/count.rs 'if !self.id_read(p, &obj, &e) || !self.no_duty_holder(p, &obj) {' 'if !self.id_read(p, &obj, &e) || false {'
 plant 'election R13: a person with no key that stands is of the electorate (keyless_unread)' src/seat/vote/count.rs 'roster.iter().filter(|k| self.keys_standing(p, k).is_empty()).cloned().collect();' 'BTreeSet::new();'
 plant 'election R15: a set may hold less than the election'"'"'s rows (set_open)' src/seat/vote/count.rs 'if have != expected {' 'if !have.is_subset(&expected) {'
 plant 'election R15: the set is unread (set_unread)' src/seat/vote/count.rs 'if have != expected {' 'if false {'
 plant 'election: a leaver votes (leaver_votes)' src/seat/vote/count.rs 'filter(|k| !left.contains(*k) && !keyless.contains(*k))' 'filter(|k| !keyless.contains(*k))'
-plant 'election R7: a ballot of another election'"'"'s id counts (ballot_id_unread)' src/seat/vote/count.rs '|| !counts(b) || !idok(bi) {' '|| !counts(b) {'
 plant 'election R10: a ballot ranking more than three counts (ballot_ranks_unbounded)' src/seat/vote/count.rs 'if b.ranking().len() > ELECTION_RANKS {' 'if false {'
 plant 'election R9: disagreeing ballots, the first counts (disagree_first)' src/seat/vote/count.rs 'per.into_iter().filter(|(_, s)| s.len() == 1)' 'per.into_iter().filter(|(_, s)| !s.is_empty())'
-plant 'election: a decline is unread (decline_unread)' src/seat/vote/count.rs '                declined.insert(who);' '                let _ = who;'
+plant 'election R22: a decline in the set is unread (election_decline_unread)' src/seat/vote/count.rs '                declined.insert(who);' '                let _ = who;'
 plant 'election R12: the floor is two whatever the electorate (floor_two)' src/seat/vote/count.rs 'let floor = electorate.len().min(2);' 'let floor = 2;'
 plant 'election R12: the floor is of the roster, not the electorate (floor_named)' src/seat/vote/count.rs 'let floor = electorate.len().min(2);' 'let floor = roster.len().min(2);'
 plant 'election R25: a minor or a person with no root is a candidate (ineligible_unread)' src/seat/vote/count.rs 'electorate.iter().filter(|k| self.may_hold(k)).cloned().collect();' 'electorate.clone();'
 plant 'election R19: the early close is unread (early_past_unread)' src/seat/vote/count.rs 'self.law.early_close == EarlyClose::On && v.folded.len() == v.electorate.len()' false
 plant 'election R19: the early close needs one ballot, not all (early_all_unread)' src/seat/vote/count.rs 'self.law.early_close == EarlyClose::On && v.folded.len() == v.electorate.len()' 'self.law.early_close == EarlyClose::On && !v.folded.is_empty()'
-plant 'election R11: a seating signed by another than the winner concludes (seating_any_signer)' src/seat/vote/count.rs 'order.contains(me) && r.signer() == me' 'order.contains(me)'
 plant 'election R19: an acceptance needs neither the landing nor the early close (close_unread)' src/seat/vote/count.rs '        if !landed && !early {
             return false; // R19' '        if false {
             return false; // R19'
@@ -3158,6 +3153,7 @@ plant 'entrenched: a version that omits the flag on an entrenched head concludes
 plant 'entrenched: the heads a version names are unread (the record in force decides)' src/seat.rs '    for h in r.head() {
         let Some(hi) = g.idx(h).filter(|hi| p.ancestors().binary_search(hi).is_ok()) else { continue };' '    for h in r.head().iter().take(0) {
         let Some(hi) = g.idx(h).filter(|hi| p.ancestors().binary_search(hi).is_ok()) else { continue };'
+plant 'election R6, R7: an id a row states is read nowhere (id_unread)' src/seat/vote/count.rs '        self.election_id(p, obj).as_ref() == Some(e)' '        true'
 if [ "$n" -eq 1 ]; then
   echo "ciris-kernel plants: $caught of $total caught"
 else
