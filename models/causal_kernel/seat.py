@@ -1409,13 +1409,58 @@ def protocol_of(by, obj):
     return None if rec is None else rec.get("consensus_protocol")
 
 
+def _freeze(v):
+    """A value of a record's `record_policy` as a comparable, hashable thing (a map by its sorted items)."""
+    if isinstance(v, dict): return tuple(sorted((k, _freeze(x)) for k, x in v.items()))
+    if isinstance(v, (list, tuple)): return tuple(_freeze(x) for x in v)
+    return v
+
+
+ABSENT = ("absent",)
+
+
+def regime_fields(rec, founding=None):
+    """The protocol and policy in force at a record version, the four members of CC 2.7.8 "compared by equality": its
+    consensus_protocol, consensus_protocol_entrenched (absent reads false, CC 2.6.1 table), policy (the model's `record_policy`: the
+    wire's `policy` member of the record; the row's own `policy` is the act's, so it is no part of this) and, for a room, `membership`
+    (absent reads public, CC 2.6.1 table and CC 3.3.2 "A founding row with no `membership` reads `public`"). Absent `policy` reads
+    absent, and absent is equal only to absent: no sentence gives it another value. A member the caller does not state at all (the
+    row's `unread`, a tuple of "entrenched", "policy", "membership") is read as that version's own and equal to nothing but itself:
+    two versions that leave it unread wait. A room is private or public by its FOUNDING record and no change moves it ("A later version of
+    its record that states another `membership` concludes nothing", CC 3.3.2), so a change that states none has the founding record's
+    (`founding`), and only a change the model has not refused for stating another can differ. MUTATIONS regime_protocol_alone (the protocol only, as before the ruling of 2026-12-26),
+    regime_entrenched_unread, regime_policy_unread, regime_membership_unread (that member is not compared), regime_unread_equal (an
+    unread member compares as absent), regime_absent_wide (an absent policy equals the empty one), regime_by_record_id (versions compare by id: a change that restates the
+    same values waits), regime_unread_by_tip (an unread member is a fact of each tip: two tips under one version wait), regime_membership_per_version (a
+    change that states no `membership` reads public, not the founding record's)."""
+    if rec is None: return None
+    if "regime_protocol_alone" in MUT: return rec.get("consensus_protocol")
+    if "regime_by_record_id" in MUT: return rec["id"]
+    unread = rec.get("unread", ())
+
+    def one(name, key, default, off):
+        if off in MUT: return None
+        src = rec
+        if name == "membership" and founding is not None and key not in rec and name not in unread \
+                and "regime_membership_per_version" not in MUT:
+            src = founding
+        if name in src.get("unread", ()):
+            return default if "regime_unread_equal" in MUT else (("unread", object(), name) if "regime_unread_by_tip" in MUT
+                                                                 else ("unread", src["id"], name))
+        v = src.get(key)
+        if "regime_absent_wide" in MUT and v is None and default is ABSENT: return ()      # absent read as the empty map
+        return default if v is None else _freeze(v)
+    return (rec.get("consensus_protocol"), one("entrenched", "consensus_protocol_entrenched", False, "regime_entrenched_unread"),
+            one("policy", "record_policy", ABSENT, "regime_policy_unread"), one("membership", "membership", "public", "regime_membership_unread"))
+
+
 def regime_of(r, by):
-    """The regime a counted row is counted under, once the binding reads it: the room's protocol in force in its past
-    (protocol_of). Each act's own policy is fixed by the acts table, so it is no part of the room's regime: tips of an
-    admission and a conferral fold, and tips on either side of a change of protocol do not. With the binding off, the
-    row's stated `regime`."""
+    """The regime a counted row is counted under, once the binding reads it: the protocol and policy in force in its past
+    (regime_fields of the record version in force there, protocol_record). Each act's own policy is fixed by the acts table, so it is no
+    part of the room's regime: tips of an admission and a conferral fold, and tips on either side of a change of any of the four do not.
+    Two tips under one record version are equal, whatever the version leaves unread. With the binding off, the row's stated `regime`."""
     if not BOUND or "regime_stated" in MUT: return r.get("regime")
-    return protocol_of(by, r.get("obj"))
+    return regime_fields(protocol_record(by, r.get("obj")), by.get(r.get("obj")))
 
 
 BOUND = True            # the seat rule reads the acts table (roster.py runs its instances with it off: Spec.bound)

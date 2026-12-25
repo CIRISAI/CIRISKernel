@@ -370,6 +370,10 @@ hc("2 tips of two protocols: a grant to the added member", [HF, HB, AM, hg(("add
    "the same: b is not in the roster, the voice is not seated")
 hc("2 tips of two protocols: members common to both", [HF, HB, AM, hg(("addb", "am"), signer="a", sub="d")], SEALER,
    "the roster is the members common to the tips: a and d are common, so a grant between them concludes")
+hc("2 tips that differ in the entrenched flag alone", [HF, HB, ST.offer("amx", "a", (), "record", "f", "group", ("f",), head=("f",), cosigners=("d",),
+                                                                      consensus_protocol="majority", consensus_protocol_entrenched=True),
+                                                      hg(("addb", "amx"), signer="b", sub="a")], NSL_,
+   "CC 2.7.8 'the roster version's consensus_protocol, consensus_protocol_entrenched, policy and, for a room, membership, compared by equality': b is not common (check_regime.py reads each member)")
 hc("2 tips that state the same protocol fold", [HF, HB, amend("am2", "majority"), hg(("addb", "am2"), signer="b", sub="a")], SEALER,
    "CC 2.7.8 'compared by equality': the protocol stated is the protocol in force, so the tips do not differ and fold")
 # 3. a signer that leaves a tip out
@@ -491,15 +495,7 @@ hc("7 the signing device removed concurrently with the grant: it stands", [HF, H
 
 # The cases where the text and the model answer differently. Each is pinned at the model's answer (so a change of the model shows),
 # and the text's answer stands beside it. Reported, not adjusted.
-TEXT_DIFFERS = [
-    ("2 tips that differ in the entrenched flag alone (CC 2.7.8 compares consensus_protocol_entrenched as well as the protocol)",
-     [HF, HB, dict(ST.offer("amx", "a", (), "record", "f", "group", ("f",), head=("f",), cosigners=("d",), consensus_protocol="majority",
-                            consensus_protocol_entrenched=True)), hg(("addb", "amx"), signer="b", sub="a")],
-     "g", SEALER, NSL_,
-     "text: 'Tips that differ in protocol or policy wait: the roster is then the members common to them', the protocol and policy in force "
-     "being the version's consensus_protocol, consensus_protocol_entrenched, policy and membership 'compared by equality': b is not common. "
-     "Model and crate (seat.rs regimes, 6203-6217) compare the protocol and a founder seating only"),
-]
+TEXT_DIFFERS = []                                  # (none now: the entrenched case was one, until check_regime.py and seat.regime_fields)
 
 
 def differs_problems():
@@ -592,6 +588,7 @@ PLANTS = [
     ("seat.meet_tips", "0 two tips: naming both concludes"),
     ("members_union", "1 removed on one tip, carried on the other: a grant to them"),
     ("seat.regime_folds", "2 tips of two protocols: a grant to the member one tip adds"),
+    ("seat.regime_entrenched_unread", "2 tips that differ in the entrenched flag alone"),
     ("all_tips_in_past", "3 left out: the removal of the signer, in the grant's past: the grant stands at the heads it names"),
     ("unheld_head_skipped", "4 a named tip not held: the grant waits on it"),
     ("dup_refused", "5 a tip named twice: read as named once"),

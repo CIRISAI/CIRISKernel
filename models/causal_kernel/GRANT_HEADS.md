@@ -48,6 +48,7 @@ reversed, four seeded shuffles); the answer is the same in all. Room `f` holds `
 | 2 tips of two protocols: a grant to the member one tip adds | concludes nothing, `key_grant_signer_not_sealer` | CC 2.7.8 'Tips that differ in protocol or policy wait: the roster is then the members common to them': b is not common, so b is no minter seated |
 | 2 tips of two protocols: a grant to the added member | concludes nothing, `key_grant_recipient_not_seat` | the same: b is not in the roster, the voice is not seated |
 | 2 tips of two protocols: members common to both | concludes | the roster is the members common to the tips: a and d are common, so a grant between them concludes |
+| 2 tips that differ in the entrenched flag alone | concludes nothing, `key_grant_signer_not_sealer` | CC 2.7.8 'the roster version's consensus_protocol, consensus_protocol_entrenched, policy and, for a room, membership, compared by equality': b is not common (check_regime.py reads each member) |
 | 2 tips that state the same protocol fold | concludes | CC 2.7.8 'compared by equality': the protocol stated is the protocol in force, so the tips do not differ and fold |
 | 3 left out: the removal of the signer, in the grant's past: the grant stands at the heads it names | concludes | CC 2.4.1.1 'An act that names an older head than its signer holds is not refused for it, and it counts at the head it names' |
 | 3 left out: the removal of the signer, in the grant's past: no eviction is concurrent, so it is in force | in force | rule 4 reads an eviction CONCURRENT with the grant; one in its past is not |
@@ -98,9 +99,8 @@ kept (the existing case "the roster's head is not held" says the same).
 
 ## Where the text and the model differ
 
-| Case | Text | Model | Note |
-|---|---|---|---|
-| two tips that differ in `consensus_protocol_entrenched` alone, grant from `b` to `a` | concludes nothing, `key_grant_signer_not_sealer` (CC 2.7.8: protocol, entrenched flag, `policy` and `membership` "compared by equality"; `b` is not common) | concludes | `seat.rs:6203-6217` compares the protocol and a founder seating only; the model's `regime_of` the same. Pinned in `TEXT_DIFFERS`. `policy` and `membership` differences cannot be written in the model's rows at all. |
+None now. The one difference found (two tips that differ in `consensus_protocol_entrenched` alone) is closed: `seat.regime_fields` compares
+the protocol, the entrenched flag, the record's `policy` and `membership`, and `check_regime.py` reads each. The case is row 2 above.
 
 ## What a signer gains by leaving a tip out
 
@@ -155,7 +155,7 @@ of contact end. A second sentence is needed apart from it and is a different rul
 ## What this page does not cover
 
 - A merge version that names the two tips (the roster "until a version names them"), read as a head of a grant.
-- A difference of `policy` or `membership` (not representable) and the entrenched flag (a pinned difference, above).
+- Nothing about `policy` and `membership` beyond `check_regime.py`.
 - A named head that is a roster row of another room, or a `further_heads` entry that repeats `refs.head` (the text says each array is a
   set, and says nothing of the two together).
 - Whether `further_heads` is registered for a `key_grant` row on the wire: CC 2.6.1.9 states it for counted rows. The Rust adapter
