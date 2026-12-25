@@ -1205,13 +1205,23 @@ where
                 let Some(ci) = c.g.idx(s) else { return false };
                 let grp = group(c.g.row(ci));
                 let founded = commits.iter().any(|&e| group(c.g.row(e)) == grp && own(e));
-                let acked = mine.iter().any(|&y| {
+                // the reader's ASK is no acknowledgment of a seat: a KeyPackage row of the reader (a key of `me`, never its person) that names a
+                // Commit no counting Welcome for it cites and has one that is cited in its past (it speaks of a later Commit, not the one
+                // joined at). Every other row reads as before
+                let is_ask = |y: usize| {
+                    let r = c.g.row(y);
+                    r.is_key_package()
+                        && r.names().iter().any(|n| {
+                            c.g.idx(n).is_some_and(|i| {
+                                c.cs().binary_search(&i).is_ok() && c.g.row(i).is_commit() && !cand_ix.contains(&i)
+                            })
+                        })
+                        && cand_ix.iter().any(|&t| c.g.in_past(t, y))
+                };
+                let acked = mine.iter().filter(|&&y| !is_ask(y)).any(|&y| {
                     commits.iter().any(|&z| group(c.g.row(z)) == grp && cites_mine(z) && (z == y || c.g.in_past(z, y)))
                 });
-                // a row of the reader is about the Commit alone where no OTHER Commit cited by a counting Welcome for it is in the
-                // row's past outside the Commit's own past (a row naming a later Commit that holds two sibling Commits acknowledges neither)
-                let sole = |y: usize| cand_ix.iter().all(|&t| t == ci || !c.g.in_past(t, y) || c.g.in_past(t, ci));
-                let acknowledged = !own(ci) && mine.iter().any(|&y| y != ci && c.g.in_past(ci, y) && sole(y));
+                let acknowledged = !own(ci) && mine.iter().any(|&y| y != ci && c.g.in_past(ci, y) && !is_ask(y));
                 (!founded && !acked) || acknowledged || asked(ci)
             });
             // the fourth case, "decided against": read over the starts of the three cases above only, never over a start it gives
@@ -1302,8 +1312,7 @@ impl<'a, 'b, R: CommitRow> Chains<'a, 'b, R> {
 // signer's, a row held and concluded with X in its causal past, signed by a person seated at the head it names, is signed by such a
 // person or by another device of the reader's own person; where it seats nobody else, or X's signer is the reader's own person,
 // nothing more is asked (a person by the rows where they show whose key it is, else the key). The roster is the newest the reader holds, not
-// a head somebody named: X's signer chooses the head X names and may sign an F of its own. The current starts are those no other start of the reader (same group) has in its chain; where there is
-// none (it asked before it took any Welcome) 2 and 3 are void. A start given here is read by nothing here. No Commit naming a
+// a head somebody named: X's signer chooses the head X names and may sign an F of its own. The current starts are those no other start of the reader (same group) has in its chain. A start given here is read by nothing here. No Commit naming a
 // further_prev: one scan and nothing more. The reference is `mls.decided_against_arm`.
 fn decided_against<R, S>(
     st: &mut Stands<'_, '_, '_, R, S>,
@@ -1427,10 +1436,6 @@ where
         }
         let xs = xs7;
         if cur.is_empty() {
-            // the reader holds no start in Y's group (it asked before it took any Welcome): 2 and 3 are void
-            if !xs.is_empty() {
-                out.push(y.clone());
-            }
             continue;
         }
         let decided = |s: usize, ch: &mut Chains<'_, '_, R>| {

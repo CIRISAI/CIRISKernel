@@ -1350,6 +1350,10 @@ DSF += [
      two(JOINB, C3A, dict(CK.row("rnote", "note", "d2", ("a3", "c3"))), ASK3, C4("d1"), W4("d1")), D2, ["c2a", "c2b"]),
     ("DE.13b the same with arm (c) read as a row about one Commit alone: a start",
      two(JOINB, C3A, dict(CK.row("rnote", "note", "d2", ("a3", "c3"))), ASK3, C4("d1"), W4("d1")), D2, ["c2b", "c4"], ("ack_sole",)),
+    ("DE.15 Bob's phone d1 follows c3 and signs a note with c3 in its past; the laptop d2 (the reader) took c2b and asked: the phone's row is not the laptop's (arms (a) and (c) read the keys of the reader): a start",
+     two(JOINB, C3A, dict(CK.row("pnote", "note", "d1", ("a3", "c3"))), ASK3, C4("d1"), W4("d1")), D2, ["c2b", "c4"]),
+    ("DE.15b the break: read by person, the phone's row acknowledges c2a for the laptop, which is on c3's prev line, and c4 is acknowledged by the phone's Welcome",
+     two(JOINB, C3A, dict(CK.row("pnote", "note", "d1", ("a3", "c3"))), ASK3, C4("d1"), W4("d1")), D2, ["c2a", "c2b", "c4"], ("ack_by_person",)),
     ("DE.14 a reader that signed a Commit of the group (not a Joiner) and holds no start, and asks: no start (it asks by withdrawing its vouch, arm (b))",
      two(dict(dm("g0x", "g0", leaves=("d1", "d2"), cites=()), signer="d2"), C3A, ASK3, C4("d1"), W4("d1")), D2, []),
     ("DE.14b the same with conditions 2 and 3 void for a reader with no start: a start",
@@ -1455,7 +1459,7 @@ DA_PLANTS = ["decided_against_off", "da_x_not_standing", "da_further_unread", "d
              "da_head_unread", "da_causal_past", "da_some_start", "da_all_starts", "da_further_start_only", "da_group_unread", "da_one_x", "ack_unread",
              "da_full_x", "da_loose_tree_unread", "da_loose_head_unread", "da_loose_mls_unread",
              "da_ask_off", "da_endorse_off", "da_endorse_by_key", "da_endorse_unseated",
-             "da_roster_of_x", "da_sibling_off", "da_xsigner_own_off", "da_o_unread", "ack_ask_counts", "ack_mixed_ok", "da_roster_of_f", "da_roster_union"]
+             "da_roster_of_x", "da_sibling_off", "da_xsigner_own_off", "da_o_unread", "ack_ask_counts", "ack_mixed_ok", "ack_by_person", "da_roster_of_f", "da_roster_union"]
 
 
 def m11_answers():

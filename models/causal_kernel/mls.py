@@ -692,7 +692,10 @@ class _ArmsCtx:
         self.S, self.room, self.full, self.me = S, room, full, me
         self.commits = [r for r in S.Cs if r["kind"] == "commit"]
         self.standing = {r["id"] for r in self.commits if full.stands(r["id"]) is True}
-        self.mine = [r for r in S.Cs if r["signer"] in me]                    # every held row signed by a key of `me`
+        self.mine = [r for r in S.Cs if r["signer"] in me]                    # every held row signed by a key of `me` (by DEVICE)
+        if "ack_by_person" in MUT:                                            # the break: every row of the reader's PERSON
+            ps = {ST.author_person_at(S, r["id"], r["signer"]) or r["signer"] for r in self.mine}
+            self.mine = [r for r in S.Cs if (ST.author_person_at(S, r["id"], r["signer"]) or r["signer"]) in ps]
 
     def is_ask(self, y):
         """The reader's ask: a KeyPackage row of the reader that names a Commit no counting Welcome for the reader cites and has a Commit

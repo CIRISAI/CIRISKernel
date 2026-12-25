@@ -3,12 +3,20 @@
 Model: `mls.py` (`decided_against_arm`, called from `welcome_starts`), cases and planted breaks in `check_commit.py`, Part 9
 (`DA`, `DAS`, `DAH`). The arm is on by default; the MUT string `decided_against_off` gives the reading without it.
 
-## Current state (2026-12-25, third version; the Rust is not rewritten, and nothing is released)
+## Final wording (2026-12-25), model and Rust in line
 
-The crate in this branch is the 0.12.1 reading; the Rust of the second version was taken back. The model is the reference.
+Decision: the ask is read apart in arms (a) and (c) (ask-only). The Rust (`mls.rs`), the fixture (`mls_m13.json` section `starts`, 106 cases) and
+the crate plants follow this page. Nothing is released.
 
-**The rule, all seven conditions.** A Welcome that counts makes the Commit Y it cites a start for the reader it names, in Y's group, where
-every current start s of the reader is decided against by a Commit X with:
+**A reader's start, the fourth case ("decided against").** A Welcome that counts makes the Commit Y it cites a start for the reader it names, in
+Y's group, where every current start of the reader is decided against. The reader's current starts are its starts by arms (a) to (c), in Y's group,
+leaving out any that another of them has in its chain. The reader's own rows in (a) and (c) are the rows signed by the keys of the reader (the DEVICE),
+never by its person: Bob's phone following c3 acknowledges nothing for his laptop (DE.15; plant `ack_by_person`). The reader's ask (a KeyPackage row
+of the reader that names a Commit no counting Welcome for the reader cites, and has a Commit such a Welcome cites in its past) is no
+acknowledgment of a seat in (a) or (c); every other row reads as before. The rule that binds the host: a device signs no row that has a Commit it
+cannot apply in its causal past, but the ask.
+
+A start s is decided against by a Commit X with all seven:
 
 1. X and every Commit in its chain stand by every check that needs no tree (held and concluded, a Commit of the group, a head stated
    and held, `mls` the head version's and well-formed, every cited row held); a tree that is stated for one of them must fit as before,

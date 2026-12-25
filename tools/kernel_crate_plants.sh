@@ -2036,10 +2036,8 @@ plant "mls decided against: where X's signer is the reader's own person an endor
 plant "mls decided against: an endorsement is asked even where nobody else is seated" src/mls.rs 'others.is_empty()
                     || c.cs()' 'c.cs()'
 plant "mls decided against: the roster read is X's head, which X's signer chooses" src/mls.rs 'if let Ok(at) = seat::members_at_row(c, st.law, st.spec, c.g.row(q).id(), st.room) {' 'if let Ok(at) = seat::members_at_row(c, st.law, st.spec, c.g.row(x).id(), st.room) {'
-plant "mls decided against: a reader holding no start gets none from its ask" src/mls.rs 'if !xs.is_empty() {
-                out.push(y.clone());' 'if false {
-                out.push(y.clone());'
-plant "mls decided against: a row naming a later Commit holding two sibling Commits acknowledges both" src/mls.rs 'let sole = |y: usize| cand_ix.iter().all(|&t| t == ci || !c.g.in_past(t, y) || c.g.in_past(t, ci));' 'let sole = |_y: usize| true;'
+plant "mls decided against: the ask is an acknowledgment of a seat in case (c)" src/mls.rs 'c.g.in_past(ci, y) && !is_ask(y));' 'c.g.in_past(ci, y));'
+plant "mls decided against: the ask is an acknowledgment of a seat for a Joiner (a)" src/mls.rs 'mine.iter().filter(|&&y| !is_ask(y)).any(|&y| {' 'mine.iter().any(|&y| {'
 # 0.6.11: location proofs, H3 containment, geographic admission (tests/location.rs)
 plant "location: a reserved bit set is a cell" src/location.rs 'if (h >> 63) & 1 != 0 || (h >> 56) & 7 != 0 || (h >> 59) & 0xF != 1 {' 'if (h >> 59) & 0xF != 1 {'
 plant "location: an index of another mode is a cell" src/location.rs 'if (h >> 63) & 1 != 0 || (h >> 56) & 7 != 0 || (h >> 59) & 0xF != 1 {' 'if (h >> 63) & 1 != 0 || (h >> 56) & 7 != 0 {'
