@@ -2811,6 +2811,12 @@ def _holder_untouched(P, g, ag):
             if c["kind"] != "offer" or c.get("obj") != room or c["id"] == room or c.get("conf") not in ("self", "group"): continue
             if not (c.get("scope") and c["scope"] not in ROSTER_SEATS and is_duty(c["scope"], decl)) or len(c.get("to", ())) != 1: continue
             k = c["to"][0]
+            # a conferral counted beside a newer counted change of the room (neither in the other's past) is void on the line, and of two
+            # tips neither may stand: only a conferral no counted change of the room is concurrent with is a candidate (MUTATION
+            # conferral_concurrent_unread: the concurrent change is not looked at)
+            if "conferral_concurrent_unread" not in MUT:
+                up = CK.ancestors(by, c["id"])
+                if any(q["id"] != c["id"] and q["id"] not in up and c["id"] not in CK.ancestors(by, q["id"]) and change(q, room, by) for q in P): continue
             acc = [a["id"] for a in P if a["kind"] == "accept" and a.get("of") == c["id"] and a["signer"] == k]
             if k in ag or k not in members or not (acc or k in (c["signer"],) + tuple(c.get("cosigners", ()))): continue
             cands.setdefault(k, set()).update([c["id"]] + acc)

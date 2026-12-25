@@ -577,6 +577,9 @@ def seat_cases():
         record(rows, A.SEAT, [(k, sc, "g") for k, sc, _ in asks], law={"lock": "text", "early_close": "on"})
         mem = LKW.member_only(rows)
         if mem is not None: record(mem, A.SEAT, [(k, sc, "g") for k, sc, _ in asks], law={"lock": "text", "early_close": "on"})
+    # a conferral beside a newer counted change is void on the line: the lock's shortcut must not take its holder (check_lock_shortcut.py)
+    import check_lock_shortcut as LSC
+    record(LSC.CONCURRENT, A.SEAT, [(k, "moderate", "g") for k in "ABD"], law={"lock": "text", "early_close": "on"}, facts={"election": True})
     # a moderator's lone removal of an agent's key and the members' lift (CC 4.5.13): check_agent_removal.py's cases,
     # under the window rule (the removal is the opener of its own window; every other row goes to the seat rule)
     import check_agent_removal as AR

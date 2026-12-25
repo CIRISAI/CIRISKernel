@@ -23,7 +23,14 @@ import check_lock_worlds as LKW  # noqa: E402
 import check_duty_seats as DS  # noqa: E402
 
 
+# a conferral made at an older head beside a newer counted change (neither in the other's past) is void on the line: with both founding holders
+# gone the room is locked, and the shortcut must not take the conferred holder as untouched
+CONCURRENT = [DS.G2, DS.admit("md", "D", ("A", "B"), ("g",)), DS.admit("me", "E", ("A", "B"), ("md",)),
+              DS.confer("cd", "D", "moderate", ("A", "B"), ("md",)), DS.LAY("la", "A", "duty", ("g", "me")), DS.LAY("lb", "B", "duty", ("g", "me"))]
+
+
 def worlds():
+    yield CONCURRENT, {}
     for mod in (CE, CC):
         for cid, _n, rows, _a, _r, fl in mod.CASES:
             if not cid.startswith("L"): yield rows, FX.text_lock(fl)
@@ -58,12 +65,14 @@ def main():
     plant = readings(("touched_unread",))
     hit = sum(1 for a, b in zip(base, plant) if a != b)
     conf = sum(1 for a, b in zip(base, readings(("conferral_unread",))) if a == b)
+    conc = sum(1 for a, b in zip(base, readings(("conferral_concurrent_unread",))) if a != b)
     problems = []
+    if not conc: problems.append("plant conferral_concurrent_unread changes no answer")
     if len(base) != len(on): problems.append("the readings differ in number")
     if bad: problems.append("the shortcut differs from the full reading in %d of %d pasts" % (len(bad), len(base)))
     if not hit: problems.append("plant touched_unread changes no answer")
     for p in problems: print(p)
-    print("RESULT: %s: %d pasts read both ways, the plant touched_unread differs in %d" % ("ok" if not problems else "%d problems" % len(problems), len(base), hit))
+    print("RESULT: %s: %d pasts read both ways, the plant touched_unread differs in %d, conferral_concurrent_unread in %d" % ("ok" if not problems else "%d problems" % len(problems), len(base), hit, conc))
     return 1 if problems else 0
 
 

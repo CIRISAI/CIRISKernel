@@ -34,15 +34,16 @@ fn the_shortcuts_never_unlock_what_the_seats_lock() {
         }).collect();
         for room in rooms {
             let obj = Obj::Row(room);
-            for i in (0..c.g.len()).filter(|&i| c.concluded(i)) {
-                let past: Vec<usize> = c.cs().iter().copied().filter(|&q| c.g.in_past(q, i)).collect();
+            // the past of every row, and the whole set (the past of a row yet to come)
+            for i in (0..c.g.len()).filter(|&i| c.concluded(i)).map(Some).chain([None]) {
+                let past: Vec<usize> = c.cs().iter().copied().filter(|&q| i.is_none_or(|i| c.g.in_past(q, i))).collect();
                 let sub = ciris_kernel::layers::Concluded::with(ciris_kernel::graph::Graph::with_order(past.iter().map(|&q| c.g.row(q)), c.g.order().iter().map(|(b, a)| (b, a))), None);
                 let (fast, full) = (room_locked_in(&sub, &law, &spec, &obj, &BTreeSet::new()), room_locked_in_full(&sub, &law, &spec, &obj, &BTreeSet::new()));
                 pasts += 1;
                 unlocked += usize::from(!full);
                 if fast != full {
                     bad += 1;
-                    eprintln!("scenario {si} past of {}: shortcut {fast}, seats {full}", c.g.row(i).id);
+                    eprintln!("scenario {si} past of {:?}: shortcut {fast}, seats {full}", i.map(|i| c.g.row(i).id.clone()));
                 }
             }
         }

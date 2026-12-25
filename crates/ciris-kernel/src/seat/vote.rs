@@ -244,7 +244,7 @@ impl<'c, 'a, R: SeatRow + KeyEndRow, S: CutSpec<R>> Ctx<'c, 'a, R, S> {
                     .flat_map(|r| r.to().iter()),
             )
             .collect();
-        for c in rows.iter().filter(|c| {
+        for (ci, c) in p.iter().copied().map(|q| (q, self.row(q))).filter(|(_, c)| {
             c.seat_kind() == SeatKind::Offer
                 && c.obj().as_ref() == Some(&room)
                 && c.id() != g.id()
@@ -252,6 +252,14 @@ impl<'c, 'a, R: SeatRow + KeyEndRow, S: CutSpec<R>> Ctx<'c, 'a, R, S> {
                 && c.to().len() == 1
                 && c.scope().is_some_and(|sc| !roster(sc) && self.law.is_duty(sc.as_ref(), &decl))
         }) {
+            // a conferral counted beside a newer counted change of the room (neither in the other's past) is void on the line, and of two
+            // tips neither may stand: only a conferral no counted change of the room is concurrent with is a candidate (`seat.py`)
+            let g_ = &self.c.g;
+            if p.iter().any(|&qi| {
+                qi != ci && !g_.in_past(qi, ci) && !g_.in_past(ci, qi) && super::change(self.law, self.row(qi), &room, Some(decl.as_slice()))
+            }) {
+                continue;
+            }
             let k = &c.to()[0];
             let acc: Vec<&R::Id> = rows
                 .iter()
@@ -653,13 +661,24 @@ pub(super) fn lock_stops<'a, R: SeatRow + 'a, S: CutSpec<R>>(
     // the lock's verdict is read in the row's own causal past alone, alike on every node: a reader's line, void and seat ends decide nothing.
     // It is a function of the rows of that past and the room, so the pass keeps it: the rows of one admission (its proposal, the joiner's
     // acceptance, the counted offer) and a row asked again by a recount are read over pasts that differ by few rows, and the same past
-    // twice is read once.
-    // The handshake rows of an admission (a proposal, and the joiner's answer to it) are no part of the key: they seat nobody and end no
-    // seat, so the proposal, the answer and the offer of one admission are read over pasts that differ by them alone and share one reading
-    // (`tests/vote_memo.rs` holds the pass's answers equal to the unshared ones on every scenario).
+    // twice is read once. The key is the TIPS of the past, the rows of it that no other row of it has in its own past, with the room: a few
+    // ids, exact, no digest. They determine the past: every row of it is a tip or lies in the past of a tip (the past is finite), and a tip's
+    // past is the graph's; so over one graph (a `MembersAt` serves one reading over one graph, and one spec) the same tips are the same
+    // past. The handshake rows of an admission (a proposal, and the joiner's answer to it) are left out first: they seat nobody and end no
+    // seat, so the proposal, the answer and the offer of one admission share one reading. The rows left still determine the set the same
+    // way (each is a tip or in the past of one of the tips of what is left), and the handshake rows that are not in it are the ones the
+    // reading may leave out (`tests/vote_memo.rs` holds the pass's answers equal to the unshared ones on every scenario).
     let key = cache.map(|_| {
         let inert = |q: &R| q.seat_kind() == SeatKind::Proposal || (q.seat_kind() == SeatKind::Accept && q.answers().is_some());
-        (p.rows().filter(|q| !inert(q)).map(|q| q.id().clone()).collect::<Vec<R::Id>>(), obj.clone())
+        let g = p.graph();
+        let kept: Vec<usize> = p.ancestors().iter().copied().filter(|&q| !inert(g.row(q))).collect();
+        let mut covered = crate::graph::Bits::new(g.len());
+        for &b in &kept {
+            covered.union(g.ancestors(b));
+        }
+        let mut tips: Vec<R::Id> = kept.iter().filter(|&&a| !covered.has(a)).map(|&a| g.row(a).id().clone()).collect();
+        tips.sort();
+        (tips, obj.clone())
     });
     if let (Some(c), Some(k)) = (cache, &key) {
         if let Some(v) = c.locks.borrow().get(k) {
