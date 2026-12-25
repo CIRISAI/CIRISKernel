@@ -8,7 +8,7 @@
 
 mod common;
 use ciris_kernel::audience::{self, AudienceRow, Joins, PersonsOf};
-use ciris_kernel::blob::{may_offer_unwithheld, CustodyRow, FileRow, HeldUnder, Offer, Pending, Verdict};
+use ciris_kernel::blob::{may_offer_unwithheld, CustodyRow, DigestKind, FileRow, HeldUnder, Offer, Pending, Verdict};
 use ciris_kernel::copy::{Gone, LinkFacts, Readings, Sending};
 use ciris_kernel::layers::{conclude, kept};
 use ciris_kernel::planes::LinkShaping;
@@ -218,6 +218,7 @@ struct FRow {
     named: Vec<String>,
     names: Vec<String>,
     digest: String,
+    kinds: std::collections::BTreeMap<String, String>,
 }
 
 impl AudienceRow for FRow {
@@ -253,6 +254,14 @@ impl FileRow for FRow {
     type Digest = String;
     fn digest(&self) -> &String {
         &self.digest
+    }
+    fn digest_kind(&self, d: &String) -> Option<DigestKind> {
+        match self.kinds.get(d).map(String::as_str) {
+            Some("file") => Some(DigestKind::File),
+            Some("own") => Some(DigestKind::Own),
+            Some("consent") => Some(DigestKind::Consent),
+            _ => None,
+        }
     }
 }
 
@@ -302,6 +311,14 @@ impl CustodyRow for CRow {
     }
 }
 
+// the kinds a row states for the digests it names (`digest_kinds`: {digest: kind}); a row that states none states nothing
+fn kinds_of(j: &J) -> std::collections::BTreeMap<String, String> {
+    j.get("digest_kinds")
+        .filter(|v| !v.is_null())
+        .map(|v| v.obj().iter().map(|(k, w)| (k.clone(), w.s().to_string())).collect())
+        .unwrap_or_default()
+}
+
 fn frow(j: &J) -> FRow {
     FRow {
         id: j.at("id").s().to_string(),
@@ -312,6 +329,7 @@ fn frow(j: &J) -> FRow {
         named: j.at("named").strs(),
         names: j.at("names").strs(),
         digest: j.at("digest").s().to_string(),
+        kinds: kinds_of(j),
     }
 }
 

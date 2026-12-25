@@ -36,7 +36,6 @@
 
 use crate::charter::{charters, CHARTER_KINDS};
 use crate::cut::CutSpec;
-use crate::graph::Graph;
 use crate::layers::{Concluded, Past};
 use crate::seat::{
     affiliation_path_at, body_change, concurrent_growth, countersigned, declared_count, ended_seats_under, for_reader,
@@ -390,7 +389,7 @@ fn authority_act_over<R: TrustRow>(c: &Concluded<'_, R>, q: &R) -> Option<ObjOf<
 
 /// The concluded set of the rows `idx` of `c` (index order kept), their conclusions copied.
 fn sub_of<'a, R: Row>(c: &Concluded<'a, R>, idx: &[usize]) -> Concluded<'a, R> {
-    let g = Graph::new(idx.iter().map(|&j| c.g.row(j)));
+    let g = c.g.sub(idx.iter().map(|&j| c.g.row(j)));
     Concluded::with(g, Some(idx.iter().map(|&j| c.concluded(j)).collect()))
 }
 

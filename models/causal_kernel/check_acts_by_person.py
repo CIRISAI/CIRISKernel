@@ -28,6 +28,7 @@ Each case is a hand-written answer in arrival orders. Planted breaks (seat.MUT),
     remover_by_key          a lone act is kept by its signer's own standing alone
     receipt_by_key          a receipt must be signed by the duty holder's own key
     countersign_by_key      the countersign must be signed by the official's own key
+    second_bite_by_key      the moderator whose act was lifted is barred by its key alone, not its person
 
     python3 -I check_acts_by_person.py      exit 1 on any difference
 """
@@ -125,7 +126,7 @@ def after_rows(kind, actid):
     if kind in ("rb_mom_past", "rb_cut", "rb_cut_late"): return [KE.revoke("rvm", "p1b", 100, ("a1c", actid))]
     return [KE.revoke("rvb", "p1b", None, ("a1c", actid))] if kind == "rb_after" else []
 ROSTERS = [SP[1], SP[2], SP[3], SP[4]]
-TDK = "takedown_notice:legal_order"
+TDK = "takedown_notice:dmca512"      # a basis that withholds first (an unknown or immediate basis is not liftable)
 
 
 NAMED = [True]       # the acts name the rows that seat the devices (the founding record's names); False: they do not
@@ -238,6 +239,23 @@ def release_other(kind):
     return r + [room(nm), w, rel], "qr"
 case("another holder's release concludes nothing, whoever's device the withhold was", release_other, "concl",
      first=F, live=F, evicted=F, two=F, agent=F)
+
+
+# ---- no second bite (CC 4.5.13): the moderator whose act was lifted is its PERSON, from any device -----------------------------
+def second_bite(by_dev, other=None):
+    def b(kind):
+        r, nm, d = world(kind)
+        td = act("td", TDK, "p1", ("g",), ("c3",), of="c3")
+        obs = [WN.answer("o%d" % i, "p%d" % i, "td", "object") for i in (2, 3, 4)]
+        lift = ST.offer("lf", "p2", (), "act", "g", "group", ("td", "o2", "o3", "o4", "g"), head=("g",), cites=("td",),
+                        policy="moderation_overturn", cosigners=())
+        td2 = act("td2", TDK, other or (d if by_dev else "p1"), ("lf",), ("c3", "lf"), of="c3")
+        return r + [room(nm), post("c3", "p3"), td, *obs, lift, td2], "td2"
+    return b
+case("p1's takedown is lifted: p1's second takedown of the item, from the first device or from another live device of p1, "
+     "concludes nothing (the moderator is the person)", second_bite(True), "concl", first=F, live=F, evicted=F, two=F, agent=F)
+case("and from the first device, whatever device list is named", second_bite(False), "concl", first=F, live=F, evicted=F, two=F, agent=F)
+case("another holder (p2) may take the same act on the same item", second_bite(False, "p2"), "concl", first=T, live=T, evicted=T, two=T, agent=T)
 
 
 # ---- an act and the act it is about, both by devices (the second names the first in its names, its target or its cites) ----
@@ -361,7 +379,7 @@ case("a countersign by the officer's own other device decides nothing: concluded
 # ---- an invitation: accepting it, declining it -------------------------------------------------------------------------------
 SZ = found("SZ", "z")
 Z2 = add("az2", "SZ", "z2", ("z",), ("SZ",))
-ZB = ST.found("gc", "p1", ("p1", "p2", "p3"), {}, cosigners=("p2", "p3"), names=())
+ZB = ST.found("gc", "p1", ("p1", "p2", "p3"), None, cosigners=("p2", "p3"), names=())
 
 
 def invite(replies):
@@ -400,7 +418,7 @@ case("a post is not withdrawn by another person's device", withdraw_post_other, 
 
 
 # ---- accept, leave and moderate in a public room, for the page's rows 2 to 7 (8b is rows 4 and 5 unnamed) ----
-GZ = ST.found("gcz", "p2", ("p2", "p3", "p4"), {}, cosigners=("p3", "p4"), names=())
+GZ = ST.found("gcz", "p2", ("p2", "p3", "p4"), None, cosigners=("p3", "p4"), names=())
 EDGE_WANT = dict(r2=T, r3=T, r4=F, r5=F, r6=T, r7=T)
 # the key's own revocation (D12, row 17a): no moment, every act of the key is void whichever way the two stand, but a seat it accepted
 # before stays (R3a); a moment, the cut: an act in its past and stated before it stands, one beside it stands only where it was held first and is dated before the moment
@@ -583,7 +601,7 @@ def vote_rows(kind, ra):
     """A counted admission of z with p1's vote, p2 signing, p3 and z cosigning; p1 revokes its own key: `past` (the revocation has the
     admission in its past), `beside` (it names only the founding record), `before` (the admission has the revocation in its past)."""
     r, nm, d = world("first")
-    g = ST.found("gc", "p1", ("p1", "p2", "p3", "p4"), {}, cosigners=("p2", "p3", "p4"), names=tuple(nm))
+    g = ST.found("gc", "p1", ("p1", "p2", "p3", "p4"), None, cosigners=("p2", "p3", "p4"), names=tuple(nm))
     az = ST.offer("az2", "p2", "z", "member", "gc", "group", ("gc",), head=("gc",), policy="community_invite", cosigners=("p3", "p1", "z"))
     if kind == "before":
         rv = KE.revoke("rvp", "p1", ra, ("gc",))
@@ -621,7 +639,7 @@ def founding_rows(kind):
     """The revocation has the founding record in its past (`after`), or only an older row (`beside`); a counted admission of z, by the other three,
     follows the founding record: the base of its count is the four founders either way."""
     r, nm, d = world("first")
-    g = ST.found("gc", "p1", ("p1", "p2", "p3", "p4"), {}, cosigners=("p2", "p3", "p4"), names=tuple(nm))
+    g = ST.found("gc", "p1", ("p1", "p2", "p3", "p4"), None, cosigners=("p2", "p3", "p4"), names=tuple(nm))
     az = ST.offer("az2", "p2", "z", "member", "gc", "group", ("gc",), head=("gc",), policy="community_invite", cosigners=("p3", "p4", "z"))
     return r + [g, az, KE.revoke("rvg", "p1", None, ("gc",) if kind == "after" else ("S1",))]
 
@@ -774,7 +792,7 @@ for _name, _rows, _kept, _want in (
 PLANTS = ("target_by_key", "own_key_refused", "removed_key_takes_back", "same_key_always", "two_lists_own_refused", "target_by_authority",
           "kept_ends_unread", "bound_alone", "held_first_any_date", "held_first_unread", "held_first_revoke_all",
           "offer_accept_by_key", "removal_takes_seat", "acceptance_ended_by_any", "founding_key_view_unread", "lone_conferral_kept", "key_row_any_window", "key_row_class_unread", "revoked_list_by_reach", "election_held_unread", "revoked_after_unread", "revoked_seat_unspared", "end_reach_at_landing", "trusted_through_ignored", "offer_withdrawn_by_key", "countersign_held_unread", "links_take", "reconsider_reader_unread", "links_unread", "act_link_in_past_only", "act_end_unreached_unread", "lone_act_by_key", "lone_removal_by_key", "reconsider_target_by_key", "review_by_key", "release_by_key",
-          "reply_by_key", "stay_by_key", "resign_by_key", "remover_by_key", "receipt_by_key", "countersign_by_key")
+          "reply_by_key", "stay_by_key", "resign_by_key", "remover_by_key", "receipt_by_key", "countersign_by_key", "second_bite_by_key")
 
 
 def run(build, kind, query, order=None):

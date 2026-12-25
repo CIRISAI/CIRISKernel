@@ -65,6 +65,9 @@ impl Row for T {
 const OWNER: &str = "owner";
 
 impl SeatRow for T {
+    fn duty_holders_carried(&self) -> bool {
+        false
+    }
     type Word = String;
     fn word(s: &'static str) -> String {
         s.into()

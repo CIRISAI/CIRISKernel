@@ -110,7 +110,7 @@ pub fn seat_law_text() -> SeatLaw {
     use crate::seat::Over;
     let v = |xs: &[&str]| xs.iter().map(|x| String::from(*x)).collect::<Vec<String>>();
     let duties = ["moderate", "review", "slash", "takedown"];
-    let mut law = SeatLaw { duties: v(&duties), depth: 5, ..SeatLaw::default() };
+    let mut law = SeatLaw { duties: v(&duties), depth: 5, ticks_per_second: 1000, ..SeatLaw::default() };
     law.holds.insert("duty".into(), v(&["member", "moderate", "review", "slash", "takedown"]));
     law.holds.insert("founder".into(), v(&["member"]));
     law.holds.insert("owner".into(), v(&["steward"]));

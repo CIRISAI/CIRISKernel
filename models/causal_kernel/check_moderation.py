@@ -4,7 +4,8 @@ check_moderation.py: moderation readings (moderation.py; rust `moderation::repor
 `moderation::lift_standing`, `moderation::objections_missing`, `moderation::Vote::read`; CC 4.5.13, CC 4.5.5; Server #911
 and #914).
 
-Part 1  the vote from two window outcomes.
+Part 1  the vote from two window outcomes (a contested count is the vote "contested": the report stays open, in plain view,
+        however late, CC 4.5.13).
 Part 2  report_state: open before the close, removed at the close (half-open), a moderator's approve-to-keep at once, the
         members' vote-to-keep, the vote against (gated, never deleted, no later count reverses it), a withhold (immediate),
         a takedown (no window), a report filed privately (no window, no state), a lift (gated, never plain view).
@@ -13,7 +14,9 @@ Part 3  held_for: open and keep are shown; gated is held unless the viewer's own
         never counts; a stranger's withdrawal ends nothing; removed and taken-down have nothing to show.
 Part 4  lift_standing and objections_missing: the strict majority of the members at the head, the author apart, the floor of
         two voices, the author's own objection no voice, a stale objection (first held later than W after its signed
-        instant), a late one (after the window closed), one by one not seated, one signer once, the window closing.
+        instant), a late one (after the window closed), one by one not seated, one signer once, the window closing;
+        and the lift of a lone removal of an agent's key, which the caller states reads no window (a late objection counts, the
+        act stands open for ever; freshness, membership and the floor still hold), an unstated caller keeping the close.
 Part 5  planted breaks (moderation.MUT), each of which must change a case's answer.
 
 The view-consent cases are read over rows concluded by the accept-all rule, in both arrival orders.
@@ -52,7 +55,14 @@ VOTE = [
     ("neither landed: none", "refused", "refused", "none"),
     ("both landed (cannot be): none", "landed", "landed", "none"),
     ("both open: none", "open", "open", "none"),
-    ("contested outcomes: none", "contested", "contested", "none"),
+    ("contested outcomes: contested (two landings that stand state different outcomes, CC 4.5.13)", "contested", "contested", "contested"),
+    ("the keep count contested, the against count open: contested", "contested", "open", "contested"),
+    ("the keep count contested, the against count refused: contested", "contested", "refused", "contested"),
+    ("the against count contested, the keep count open: contested", "open", "contested", "contested"),
+    ("the keep count landed, the against count contested: contested (the text does not decide; nothing changes)", "landed", "contested",
+     "contested"),
+    ("the keep count contested, the against count landed: contested (the text does not decide; nothing changes)", "contested", "landed",
+     "contested"),
     ("a landed keep with the against count open: for", "landed", "open", "for"),
     ("another outcome word is no landing", "carried", "refused", "none"),
 ]
@@ -92,6 +102,14 @@ REPORT = [
     ("a lift is gated after the close too (not removed)", R(lifted=True), CLOSE + 5, "gated"),
     ("a lift over an approve-to-keep is gated", R(lifted=True, keep=True), OPENED + 5, "gated"),
     ("a lift with no window opened is gated", R(lifted=True, opened=None), 5, "gated"),
+    ("a contested vote is open inside the window", R(vote="contested"), OPENED + 10, "open"),
+    ("a contested vote is open at the close: no tombstone", R(vote="contested"), CLOSE, "open"),
+    ("a contested vote is open long after the close: the report is never removed", R(vote="contested"), CLOSE + 10 ** 6, "open"),
+    ("a moderator's keep over a contested vote keeps", R(vote="contested", keep=True), CLOSE + 5, "keep"),
+    ("a moderator's withhold over a contested vote gates", R(vote="contested", withhold=True), CLOSE + 5, "gated"),
+    ("a takedown over a contested vote is taken down", R(vote="contested", taken_down=True), CLOSE + 5, "taken_down"),
+    ("a lift over a contested vote is gated", R(vote="contested", lifted=True), CLOSE + 5, "gated"),
+    ("a contested vote on a report filed privately is open", R(vote="contested", opened=None), CLOSE + 5, "open"),
 ]
 
 # ---- part 3 ----------------------------------------------------------------------------------------------------
@@ -137,8 +155,10 @@ IN = ACT + SECS - 1              # the last instant inside the window
 OUT = ACT + SECS                 # the close
 
 
-def L(members, author, objections, now, secs=SECS, fresh=W, act=ACT):
-    return (members, author, objections, act, secs, fresh, now)
+def L(members, author, objections, now, secs=SECS, fresh=W, act=ACT, closes=None):
+    """`closes` None: the caller states nothing (the close is kept); False: the lift of a lone removal of an agent's key (no window)."""
+    a = (members, author, objections, act, secs, fresh, now)
+    return a if closes is None else a + (closes,)
 
 
 LIFT = [
@@ -181,6 +201,22 @@ LIFT = [
     ("a late pair does not lift", L(MEM, "a", [("b", OUT + 5, OUT + 5), ("c", OUT + 5, OUT + 5)], OUT + 10), ["stands", False]),
     ("the window is open one instant before the close", L(MEM, "a", [], IN), ["stands", True]),
     ("the window is closed at the close", L(MEM, "a", [], OUT), ["stands", False]),
+    # CC 4.5.13, "The lift of an agent's removal": the re-seating row reads no window; it concludes whenever its objections meet the count
+    ("an agent's removal, an objection first held after the window counts: a late pair lifts",
+     L(MEM, "a", [("b", OUT + 5, OUT + 5), ("c", OUT + 5, OUT + 5)], OUT + 10, closes=False), ["lifted"]),
+    ("an agent's removal, one on time and one long after the window lifts",
+     L(MEM, "a", [("b", 5001, 5001), ("c", OUT + 10 ** 6, OUT + 10 ** 6)], OUT + 10 ** 6, closes=False), ["lifted"]),
+    ("an agent's removal, the window passed short of the count: the act stands and the window is not closed",
+     L(MEM, "a", [("b", 5001, 5001)], OUT + 10 ** 6, closes=False), ["stands", True]),
+    ("an agent's removal, no objection at the close: stands, open", L(MEM, "a", [], OUT, closes=False), ["stands", True]),
+    ("an agent's removal, a stale objection (first held later than W after it was signed) still counts for nothing",
+     L(MEM, "a", [("b", OUT + 5, OUT + 5), ("c", OUT + 5, OUT + 5 + W + 1)], OUT + 10, closes=False), ["stands", True]),
+    ("an agent's removal, an objection by one not seated is no voice after the window either",
+     L(MEM, "a", [("b", OUT + 5, OUT + 5), ("x", OUT + 5, OUT + 5)], OUT + 10, closes=False), ["stands", True]),
+    ("an agent's removal, the floor of two voices holds after the window", L({"a", "b"}, "a", [("b", OUT + 5, OUT + 5)], OUT + 10,
+                                                                          closes=False), ["stands", True]),
+    ("an act that states it closes: a late pair does not lift", L(MEM, "a", [("b", OUT + 5, OUT + 5), ("c", OUT + 5, OUT + 5)],
+                                                                  OUT + 10, closes=True), ["stands", False]),
 ]
 
 MISSING = [
@@ -199,6 +235,12 @@ MISSING = [
     ("the window closed: no one is left to hear", L(MEM, "a", [("b", 5001, 5001)], OUT), [1, []]),
     ("a late objection is no voice and the window is closed", L(MEM, "a", [("b", OUT, OUT)], OUT + 1), [2, []]),
     ("the author alone: nothing to count", L({"a"}, "a", [], NOW), [2, []]),
+    ("an agent's removal, the window passed: the members are still to hear", L(MEM, "a", [("b", 5001, 5001)], OUT + 10 ** 6, closes=False),
+     [1, ["c", "d"]]),
+    ("an agent's removal, a late objection counts and its signer is heard", L(MEM, "a", [("b", OUT, OUT)], OUT + 1, closes=False),
+     [1, ["c", "d"]]),
+    ("an act that states it closes: a late objection is no voice and no one is left to hear",
+     L(MEM, "a", [("b", OUT, OUT)], OUT + 1, closes=True), [2, []]),
 ]
 
 
@@ -279,8 +321,15 @@ ITEMS = [
     ("the members' lift ends it: the item is gated, never plain", IW + ILIFTED, "none",
      {"item": "gated", "flags": [], "needs": ["harm"]}, []),
     ("a vote against alone: gated", IW + [IC1], "against", {"item": "gated", "flags": [], "needs": ["reported"]}, []),
-    ("a withhold signed after a lift is a further act and holds again", IW + ILIFTED + [flag("f2", "p1", names=("lf",))], "none",
-     {"item": "held", "flags": [("f2", "p1", "harm")], "needs": ["harm"]}, []),
+    # CC 4.5.13 "No second bite" (ruled 2026-12-24: no member's row states new facts yet): the moderator whose act was lifted
+    # takes no second act of the same kind on the same item. Another holder's flag after the lift holds; the same person's
+    # concludes nothing (changed from the answer "a withhold signed after a lift ... holds again" for p1)
+    ("a withhold by another moderator after a lift is a further act and holds again", IW + ILIFTED + [flag("f2", "p2", names=("lf",))], "none",
+     {"item": "held", "flags": [("f2", "p2", "harm")], "needs": ["harm"]}, []),
+    ("no second bite: the same moderator's withhold of the same class on the same item after the lift concludes nothing",
+     IW + ILIFTED + [flag("f2", "p1", names=("lf",))], "none", {"item": "gated", "flags": [], "needs": ["harm"]}, []),
+    ("the same moderator's withhold of another class after the lift holds", IW + ILIFTED + [flag("f2", "p1", "infohazard", names=("lf",))], "none",
+     {"item": "held", "flags": [("f2", "p1", "infohazard")], "needs": ["harm", "infohazard"]}, []),
     ("a reconsideration row alone ends nothing", IW + [flag("f1", "p1"), ST.R("rc", "reconsideration:new_evidence", "p4",
                                                                               ("f1", "g"), obj="g", head=("g",), cites=("f1",),
                                                                               outcome="reversed", window="moderation_overturn")],
@@ -383,7 +432,8 @@ PLANTS = ["vote_against_deletes", "undefended_survives", "vote_reversed_by_close
           "withdrawn_consent_reads", "stranger_withdraws", "unplaced_consent_reads", "other_item_consent",
           "class_unread", "removed_viewable", "author_objection_counts", "stale_objection_counts",
           "late_objection_counts", "floor_unread", "nonmember_objection_counts", "duplicate_counts",
-          "half_is_majority", "window_open_unread", "unheard_author"]
+          "half_is_majority", "window_open_unread", "unheard_author", "contested_as_none", "contested_removes",
+          "contested_beats_keep", "agent_lift_closes", "unstated_closes_not"]
 
 
 def main():
@@ -433,9 +483,12 @@ def fixture(with_refs):
                              "viewers": [list(v) for v in viewers]})
 
     def lift(a):
-        members, author, objs, act, secs, fresh, now = a
-        return {"members": sorted(members), "author": author, "objections": [list(o) for o in objs], "act_held": act,
-                "secs": secs, "fresh": fresh, "now": now}
+        members, author, objs, act, secs, fresh, now = a[:7]
+        out = {"members": sorted(members), "author": author, "objections": [list(o) for o in objs], "act_held": act,
+               "secs": secs, "fresh": fresh, "now": now}
+        if len(a) > 7:
+            out["closes"] = a[7]            # written only where the case states it
+        return out
     for (name, a, want) in LIFT:
         out["lift"].append(dict(lift(a), name=name, want=want))
     for (name, a, want) in MISSING:

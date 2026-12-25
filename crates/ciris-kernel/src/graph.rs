@@ -297,6 +297,9 @@ pub struct Graph<'a, R: Row> {
     /// Each row's level; [`WAITING`] for a row on a cycle of names or naming one (no kept set holds it).
     level: Vec<u32>,
     anc: Vec<OnceCell<Bits>>,
+    /// The extra ancestry [`Graph::with_order`] was given, `(b, a)`: `a` is in `b`'s past. Only the pairs whose ends are both rows here; handed
+    /// on to every graph [`Graph::sub`] builds over some of these rows, so a rebuild keeps an order only an answer of a store states.
+    order: Vec<(R::Id, R::Id)>,
     /// Rows added by [`Graph::push`] after building, by id. Empty for a graph built whole by [`Graph::new`].
     pushed: BTreeMap<R::Id, usize>,
     /// Keep each computed past compact ([`Bits::compact`]). Off for a graph built by [`Graph::new`], so every
@@ -328,6 +331,7 @@ impl<R: Row> Clone for Graph<'_, R> {
             names: self.names.clone(),
             level: self.level.clone(),
             anc: self.anc.clone(),
+            order: self.order.clone(),
             pushed: self.pushed.clone(),
             compact: self.compact,
             forgotten: self.forgotten.clone(),
@@ -347,6 +351,21 @@ impl<'a, R: Row> Graph<'a, R> {
     /// every row naming one, is [`waiting`](Graph::waiting), as `kept` would never have kept it, and
     /// [`conclude`](crate::layers::conclude) concludes nothing for it.
     pub fn new(rows: impl IntoIterator<Item = &'a R>) -> Self {
+        Graph::with_order(rows, core::iter::empty())
+    }
+
+    /// [`Graph::new`] with ancestry the rows' names do not state: for each `(b, a)` of `edges`, row `a` is among row `b`'s ancestors, whatever rows lie
+    /// between them that this graph does not hold (an answer a store gives to "is `a` in the past of `b`", read for the rows it has gathered). An
+    /// edge whose ends are not both rows of this graph is dropped. Every answer of the graph is as [`Graph::new`]'s over the rows' own names plus these
+    /// edges; [`Row::names`] stays the row's own, so a reading of what a row names (a row naming another, line 5 of the refused-peer reading) is
+    /// unchanged. An edge that closes a cycle makes the rows on it wait, as names that do.
+    pub fn with_order<'e>(
+        rows: impl IntoIterator<Item = &'a R>,
+        edges: impl IntoIterator<Item = (&'e R::Id, &'e R::Id)>,
+    ) -> Self
+    where
+        R::Id: 'e,
+    {
         let mut v: Vec<&'a R> = rows.into_iter().collect();
         // the ids sorted, each with the first position it was given at
         let mut index: Vec<(R::Id, usize)> = v.iter().enumerate().map(|(p, r)| (r.id().clone(), p)).collect();
@@ -376,6 +395,15 @@ impl<'a, R: Row> Graph<'a, R> {
         // a level is below WAITING; so is the number of rows
         assert!(n < WAITING as usize, "more rows than a level can count");
         let find = |id: &R::Id| index.binary_search_by(|e| e.0.cmp(id)).ok().map(|k| index[k].1);
+        // the extra ancestry, by the row that has it
+        let mut extra: BTreeMap<usize, Vec<usize>> = BTreeMap::new();
+        let mut order: Vec<(R::Id, R::Id)> = Vec::new();
+        for (b, a) in edges {
+            if let (Some(bi), Some(ai)) = (find(b), find(a)) {
+                extra.entry(bi).or_default().push(ai);
+                order.push((b.clone(), a.clone()));
+            }
+        }
         let mut off: Vec<usize> = Vec::with_capacity(n + 1);
         let mut names: Vec<usize> = Vec::with_capacity(v.iter().map(|r| crate::parents(*r).count()).sum());
         // a row naming its own id is a cycle of one: it waits, as `kept` would never keep it
@@ -383,7 +411,8 @@ impl<'a, R: Row> Graph<'a, R> {
         off.push(0);
         for (i, r) in v.iter().enumerate() {
             let s = names.len();
-            names.extend(crate::parents(*r).filter_map(find).filter(|&p| {
+            let more = extra.get(&i).into_iter().flatten().copied();
+            names.extend(crate::parents(*r).filter_map(find).chain(more).filter(|&p| {
                 if p == i {
                     level[i] = WAITING;
                 }
@@ -449,6 +478,7 @@ impl<'a, R: Row> Graph<'a, R> {
             names,
             level,
             anc,
+            order,
             pushed: BTreeMap::new(),
             compact: false,
             forgotten: Vec::new(),
@@ -456,6 +486,20 @@ impl<'a, R: Row> Graph<'a, R> {
             recomputed: Cell::new(0),
             walked: Cell::new(0),
         }
+    }
+
+    /// The extra ancestry this graph was built with ([`Graph::with_order`]), each `(b, a)` with `a` in `b`'s past, both rows here. Empty for
+    /// a graph built by [`Graph::new`].
+    pub fn order(&self) -> &[(R::Id, R::Id)] {
+        &self.order
+    }
+
+    /// A graph over some of this graph's rows (or any rows), with the extra ancestry this one was given handed on: the pairs whose ends are
+    /// both among `rows` stay, the others are dropped, and nothing is added that runs through rows left out (no ancestry by names through a
+    /// dropped row). With no extra ancestry it is [`Graph::new`]. Every rebuild of a reading over part of a graph uses this, so an order a
+    /// store's answer states is not lost in it.
+    pub fn sub(&self, rows: impl IntoIterator<Item = &'a R>) -> Graph<'a, R> {
+        Graph::with_order(rows, self.order.iter().map(|(b, a)| (b, a)))
     }
 
     /// Room for `rows` more rows naming `names` ids in all, so the next [`push`](Graph::push)es do not grow

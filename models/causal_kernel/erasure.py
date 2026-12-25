@@ -16,7 +16,7 @@ statement kept ("erase", "bytes"); `row`: the whole row, its disclosures with it
 "row"); `nothing`: nothing ("keeps"): standing changes only. It is independent of the route (a route-`none` family reads its
 cell the same way); a gap or unknown value refuses ("refuse", "descent_undecided"). The signer's own copy (keeps_copy of the
 `node` presented) keeps everything ("keeps"). The CC 2.7.10 keep-list outranks the descent: `kept_elsewhere` (the caller's
-property of the record, as legal hold is) refuses ("refuse", "kept_elsewhere"), for a notice and a purge too; a legal hold
+property of the record, as legal hold is; a bool, or blob.kept_by_other_row's answer with its reason, kept unless it is `goes`) refuses ("refuse", "kept_elsewhere"), for a notice and a purge too; a legal hold
 waits as before, and a record that is both refuses first.
 
 THREE ACTS (K18), each a way an erasure is asked of a row `row`, at a PLANE: `statement` (the row, its claim) or `bytes` (a
@@ -56,6 +56,7 @@ Planted breaks (MUT), each must change a case of check_erasure.py:
     nothing_drops          a `nothing` family drops the bytes
     own_copy_unread        the signer's own copy is dropped too
     kept_elsewhere_unread  a record another section keeps is erased
+    kept_goes_reads_kept   a `kept_elsewhere` reason that says `goes` refuses
     withdraw_unread        a withdrawal of the row is not read: nothing admits it
     withdraw_any           any withdrawal erases (the admits reading is not asked)
     takedown_any_plane     a takedown notice reaches the statement plane too
@@ -108,6 +109,15 @@ def reach(d):
         d, ("refuse", "descent_undecided"))
 
 
+def is_kept(kept_elsewhere):
+    """The caller's `kept_elsewhere`: a bool, or blob.kept_by_other_row's answer with its reason (("goes",) | ("kept", id) |
+    ("kept_unstated", id)): kept unless it is `goes`. The refusal is the same word whichever row keeps it; the reason is the store's to count.
+    MUTATION kept_goes_reads_kept (an answer that is a non-empty tuple is kept, `goes` too)."""
+    if isinstance(kept_elsewhere, (tuple, list)):
+        return True if "kept_goes_reads_kept" in MUT and kept_elsewhere else kept_elsewhere[0] != "goes"
+    return bool(kept_elsewhere)
+
+
 def _withdrawal(row, act, held, node, kept_elsewhere, cells, descents):
     d = descent(row.get("family"), descents)
     if "route_gates_withdrawal" in MUT:
@@ -135,7 +145,7 @@ def _withdrawal(row, act, held, node, kept_elsewhere, cells, descents):
     reach = "row" if d in ("row", "undecided") else BYTES
     if "nothing_drops" in MUT and d == "nothing":
         reach = BYTES
-    if kept_elsewhere and "kept_elsewhere_unread" not in MUT:
+    if is_kept(kept_elsewhere) and "kept_elsewhere_unread" not in MUT:
         return ("refuse", "kept_elsewhere")
     if held and "held_ignored" not in MUT:
         return ("refuse", "legal_hold") if "held_refuses" in MUT else ("wait", "legal_hold")
@@ -170,7 +180,7 @@ def may_erase(row, act, plane, held, cells=None, node=None, kept_elsewhere=False
         out = plane
     else:
         return ("refuse", "not_admitted")
-    if kept_elsewhere and "kept_elsewhere_unread" not in MUT:
+    if is_kept(kept_elsewhere) and "kept_elsewhere_unread" not in MUT:
         return ("refuse", "kept_elsewhere")
     if held and "held_ignored" not in MUT:
         return ("refuse", "legal_hold") if "held_refuses" in MUT else ("wait", "legal_hold")

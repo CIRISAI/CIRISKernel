@@ -5,7 +5,7 @@ reconsideration_rule, act_in_force; CC 4.5.4 (iii), CC 4.5.5, CC 3.1.9.2, CC 4.4
 
     the acts        a quarantine marker (`quarantine:{state}`, withhold or release, of a KEY) and a slashing verdict
                     (`slashing:{outcome}`, proven_rogue or not_proven, about a KEY), both under the `slash` duty (there
-                    is no quarantine duty); a takedown notice (`takedown_notice:{basis}`, an opaque basis, of a CONTENT
+                    is no quarantine duty); a takedown notice (`takedown_notice:{basis}`, a basis of CC 3.3.2's closed set, of a CONTENT
                     row) under `takedown`. The family parameter is the kind's suffix
     in a community  none is counted: each is one duty holder's signature at the newest counted changes in its past, in
                     force by the end rule (seat.removal_in_force read for the act's duty: the signer's standing live,
@@ -15,6 +15,11 @@ reconsideration_rule, act_in_force; CC 4.5.4 (iii), CC 4.5.5, CC 3.1.9.2, CC 4.4
                     author apart, a strict majority, floor two; and for a takedown a second one, a concluded
                     `reconsideration:{grounds}` (new_evidence, procedural_error, quorum_compromise) with outcome
                     `reversed` naming it, the review duty's act (`partial` and `upheld` fell nothing)
+    what no lift    a takedown notice on an immediate-removal basis (`tvec_terrorist`, `ncmec_csam`, `gifct_cip`,
+    reaches         `perceptual_hash_csam`, `court_order`; CC 4.5.3) is not objectable (CC 4.5.13): the members' lift of it
+                    concludes nothing, however many object. The lift reaches the bases that withhold first (`dmca512`,
+                    `dsa_article16`, `community_standards`, `osa_illegal_content`); a basis outside the closed set, or
+                    none, is read as not liftable. A review holder's reversal works on every basis
     the markers     a withhold outranks a release whatever their instants: only a release that names the withhold lifts
                     it; the marker plane never withholds itself (a quarantined key's own markers stand)
     the verdict     a slashing verdict fires only on a proven ground: not_proven fires nothing
@@ -40,6 +45,14 @@ Planted breaks (seat.MUT), each of which must change a case's answer:
     release_concurrent_kept an end concurrent with a release does not cut it (rule 4 unread)
     target_any_room         a takedown's content, or a marker's key, need not be the room's
     lift_base_lift_head     (the lift) counted at the lift's heads alone: members admitted after the act carry it
+    lift_immediate_unread   the members' lift reaches a takedown on an immediate-removal basis
+    lift_unknown_basis_liftable  a basis outside the closed set is read as liftable
+    second_bite_unread      the moderator whose act was lifted acts again on the same item
+    second_bite_by_key      the bar reads the signer's key, not its person (check_acts_by_person)
+    second_bite_any_holder  any holder is barred, not the moderator whose act was lifted
+    second_bite_item_unread the bar reaches every item of the same act
+    second_bite_act_unread  the bar reaches every act on the same item
+    second_bite_withdrawn_lifted  an act its author withdrew still counts as lifted
 
     python3 -I check_lone_acts.py      exit 1 on any difference
 """
@@ -59,8 +72,9 @@ OBJ = "g"
 RULE = lambda r, P, past: WN.rule(r, P, past)
 T, F = True, False
 
-# a room of four: p1 and p2 hold `takedown`, p1 and p2 hold `slash`, p4 holds `review`; p3 posts c1
-G = ST.found("g", "p1", ("p1", "p2", "p3", "p4"), {"takedown": ("p1", "p2"), "slash": ("p1", "p2"), "review": ("p4",)},
+# a room of four: p1 holds `moderate` (every record declares it, and a declared duty is held: CC 4.5.4), p1 and p2 hold
+# `takedown`, p1 and p2 hold `slash`, p4 holds `review`; p3 posts c1
+G = ST.found("g", "p1", ("p1", "p2", "p3", "p4"), {"moderate": ("p1",), "takedown": ("p1", "p2"), "slash": ("p1", "p2"), "review": ("p4",)},
              cosigners=("p2", "p3", "p4"))
 C1 = CK.row("c1", "post", "p3", ("g",), room=OBJ)
 W = [G, C1]
@@ -72,8 +86,11 @@ def act(i, kind, signer, heads=("g",), names=(), obj=OBJ, **kw):
                 **kw)
 
 
-# the registered families: the family parameter is the kind's suffix (a notice's basis is an opaque word)
-TDK = "takedown_notice:legal_order"
+# the registered families: the family parameter is the kind's suffix (a notice's basis is a wire string of the closed set
+# of CC 3.3.2). The basis of the shared notice is `dmca512`, one that withholds first: the members' lift reaches it (an
+# immediate-removal basis is not objectable, CC 4.5.13 "What no lift reaches", and a basis outside the set is read as
+# not liftable; the cases below). It was `legal_order`, a word outside the set.
+TDK = "takedown_notice:dmca512"
 TD = act("td", TDK, "p1", names=("c1",), of="c1")
 QW = act("qw", "quarantine:withhold", "p1", target="p3")
 QR = act("qr", "quarantine:release", "p1", names=("qw",), target="qw")        # p1's supersedes of its own withhold
@@ -100,7 +117,7 @@ A2B = ST.offer("a1b", "A", ("B",), "member", "a1", "group", ("a1",), head=("a1",
 
 # r75 rows: content c4 by p4 (the review holder); another room g2 and its content c2; p5 and p6 admitted after the act
 C4 = CK.row("c4", "post", "p4", ("g",), room=OBJ)
-G2 = ST.found("g2", "q1", ("q1", "q2", "q3"), {"takedown": ("q1",), "review": ("q2",)}, cosigners=("q2", "q3"))
+G2 = ST.found("g2", "q1", ("q1", "q2", "q3"), {"moderate": ("q1",), "takedown": ("q1",), "review": ("q2",)}, cosigners=("q2", "q3"))
 C2 = CK.row("c2", "post", "q3", ("g2",), room="g2")
 A5 = ST.offer("a5", "p1", "p5", "member", OBJ, "group", ("g",), head=("g",), policy="community_invite",
               cosigners=("p2", "p3", "p5"))
@@ -241,9 +258,88 @@ CASES = [
     ("and the two together: decided, no countersign asked", [A2, A2B, B1, dict(ATD, cosigners=("C",))], {"atd": T},
      {"atd": T}),
 ]
+# CC 4.5.13 "What no lift reaches": a takedown on an immediate-removal basis is not objectable
+BASIS = lambda b, i="td": act(i, "takedown_notice:" + b, "p1", names=("c1",), of="c1")
+OBS = [OB("o2", "p2"), OB("o3", "p3"), OB("o4", "p4")]
+for _b in ("tvec_terrorist", "ncmec_csam", "gifct_cip", "perceptual_hash_csam", "court_order"):
+    CASES.append(("no lift reaches an immediate-removal basis (%s): three of three object and the lift concludes nothing" % _b,
+                  W + [BASIS(_b)] + OBS + [LIFT(("o2", "o3", "o4"))], {"td": T, "lf": F}, {"td": T}))
+for _b in ("dmca512", "dsa_article16", "community_standards", "osa_illegal_content"):
+    CASES.append(("a basis that withholds first (%s) is liftable: three of three object and the takedown is lifted" % _b,
+                  W + [BASIS(_b)] + OBS + [LIFT(("o2", "o3", "o4"))], {"td": T, "lf": T}, {"td": F}))
+CASES += [
+    ("a basis outside the closed set is read as not liftable (a word of no table)",
+     W + [BASIS("legal_order")] + OBS + [LIFT(("o2", "o3", "o4"))], {"td": T, "lf": F}, {"td": T}),
+    ("`avmsd_age_inappropriate` is in the closed set (it only sets an age gate) and is not liftable, on purpose: three of three object, the lift concludes nothing",
+     W + [BASIS("avmsd_age_inappropriate")] + OBS + [LIFT(("o2", "o3", "o4"))], {"td": T, "lf": F}, {"td": T}),
+    ("the PascalCase variant name is no wire string: not liftable, not read as the immediate basis it names either way",
+     W + [BASIS("CourtOrder")] + OBS + [LIFT(("o2", "o3", "o4"))], {"td": T, "lf": F}, {"td": T}),
+    ("a wire string of the withholding set spelled in another case is no basis: not liftable",
+     W + [BASIS("Dmca512")] + OBS + [LIFT(("o2", "o3", "o4"))], {"td": T, "lf": F}, {"td": T}),
+    ("a review holder's reversal works on an immediate-removal basis (reconsideration is not the members' lift)",
+     W + [BASIS("court_order"), RC("p4")], {"rc": T}, {"td": F}),
+    ("the reversal on an immediate-removal basis, and a members' lift beside it that concludes nothing: down by the reversal",
+     W + [BASIS("tvec_terrorist")] + OBS + [LIFT(("o2", "o3", "o4")), RC("p4")], {"rc": T, "lf": F}, {"td": F}),
+    ("a quarantine withhold has no basis and stays liftable by the members",
+     W + [QW] + [OB("q2", "p2", "qw"), OB("q3", "p3", "qw"), OB("q4", "p4", "qw")]
+     + [ST.offer("lq", "p2", (), "act", OBJ, "group", ("qw", "q2", "q3", "q4", "g"), head=("g",), cites=("qw",),
+                 policy="moderation_overturn", cosigners=())], {"lq": T}, {"qw": F}),
+]
+# CC 4.5.13 "No second bite": the moderator whose act was lifted takes no second act of the same kind on the same item
+# (ruled 2026-12-24: no row of a member states new facts yet, so none is read as stated). By the moderator's person; another
+# holder may act; "lifted" is a concluded lift in the new act's past; an act its author withdrew was not lifted.
+LIFTED_TD = [TD, OB("o2", "p2"), OB("o3", "p3"), OB("o4", "p4"), LIFT(("o2", "o3", "o4"))]
+# (a later act names the newest counted change over the room in its past, H4: the lift, when it has the lift in its past)
+HD = lambda past: ("lf",) if "lf" in past else ("g",)
+TD2 = lambda i="td2", signer="p1", of="c1", past=("lf",), kind=TDK: act(i, kind, signer, heads=HD(past), names=("c1",) + tuple(past), of=of)
+C5 = CK.row("c5", "post", "p3", ("g",), room=OBJ)
+LIFTED_QW = [QW, OB("o2", "p2", "qw"), OB("o3", "p3", "qw"), OB("o4", "p4", "qw"), LIFT(("o2", "o3", "o4"), "qw")]
+LIFTED_SP = [SP, OB("o2", "p2", "sp"), OB("o3", "p3", "sp"), OB("o4", "p4", "sp"), LIFT(("o2", "o3", "o4"), "sp")]
+FLAG = lambda i, signer="p1", cls="harm", of="c1", past=("lf",): ST.R(i, "content_class:" + cls, signer, ("g", of) + tuple(past),
+                                                                      obj=OBJ, head=("g",), of=of, window="moderation_overturn")
+LIFTED_F1 = [FLAG("f1", past=()), OB("o2", "p2", "f1"), OB("o3", "p3", "f1"), OB("o4", "p4", "f1"), LIFT(("o2", "o3", "o4"), "f1")]
+CASES += [
+    ("no second bite: p1's takedown of c1 is lifted, and p1's second takedown of c1 with the lift in its past concludes nothing",
+     W + LIFTED_TD + [TD2()], {"lf": T, "td2": F}, {"td": F, "td2": F}),
+    ("another holder may act: p2's takedown of c1 after the lift of p1's concludes",
+     W + LIFTED_TD + [TD2(signer="p2")], {"lf": T, "td2": T}, {"td2": T}),
+    ("a second takedown that does not have the lift in its past is no second bite (concurrent with it): it concludes",
+     W + LIFTED_TD + [TD2(past=())], {"lf": T, "td2": T}, {"td2": T}),
+    ("the same moderator on another item (c5) after the lift: it concludes",
+     W + [C5] + LIFTED_TD + [act("td2", TDK, "p1", heads=("lf",), names=("c5", "lf"), of="c5")], {"lf": T, "td2": T}, {"td2": T}),
+    ("the same moderator, another basis on the same item: a basis is no new fact, it concludes nothing",
+     W + LIFTED_TD + [TD2(kind="takedown_notice:dsa_article16")], {"lf": T, "td2": F}, {"td2": F}),
+    ("an act its author withdrew was not lifted: p1 withdrew td (in td2's past), so td2 concludes",
+     W + LIFTED_TD + [ST.withdraw("wtd", "p1", "td", ("td", "lf")), TD2(past=("lf", "wtd"))], {"lf": T, "td2": T}, {"td2": T}),
+    ("the withdrawal beside the new act (not in its past) does not undo the bar: td2 concludes nothing",
+     W + LIFTED_TD + [ST.withdraw("wtd", "p1", "td", ("td", "lf")), TD2()], {"lf": T, "td2": F}, {"td2": F}),
+    ("another key's withdrawal of td is none: td2 concludes nothing",
+     W + LIFTED_TD + [ST.withdraw("wtd", "p2", "td", ("td", "lf")), TD2(past=("lf", "wtd"))], {"td2": F}, {"td2": F}),
+    ("an act on an immediate-removal basis is never lifted (the lift concludes nothing), so it bars nothing: the same moderator's second concludes",
+     W + [BASIS("court_order")] + OBS + [LIFT(("o2", "o3", "o4")), act("td2", "takedown_notice:court_order", "p1", heads=("g",), names=("c1", "lf"), of="c1")],
+     {"lf": F, "td2": T}, {"td": T, "td2": T}),
+    ("quarantine: p1's withhold of p3 is lifted, p1's second withhold of p3 concludes nothing",
+     W + LIFTED_QW + [act("qw2", "quarantine:withhold", "p1", heads=("lf",), names=("lf",), target="p3")], {"lf": T, "qw2": F}, {"qw2": F}),
+    ("quarantine: p1's second withhold, of another key (p4), concludes",
+     W + LIFTED_QW + [act("qw2", "quarantine:withhold", "p1", heads=("lf",), names=("lf",), target="p4")], {"qw2": T}, {"qw2": T}),
+    ("quarantine: another slash holder's withhold of p3 concludes",
+     W + LIFTED_QW + [act("qw2", "quarantine:withhold", "p2", heads=("lf",), names=("lf",), target="p3")], {"qw2": T}, {"qw2": T}),
+    ("slashing: p1's proven_rogue verdict on p3 is lifted, p1's second one on p3 concludes nothing",
+     W + LIFTED_SP + [act("sp2", "slashing:proven_rogue", "p1", heads=("lf",), names=("lf",), target="p3")], {"lf": T, "sp2": F}, {"sp2": F}),
+    ("slashing: the other outcome is another act: p1's not_proven verdict on p3 concludes",
+     W + LIFTED_SP + [act("sn2", "slashing:not_proven", "p1", heads=("lf",), names=("lf",), target="p3")], {"sn2": T}, {"sn2": F}),
+    ("content withhold: p1's flag of c1 is lifted, p1's second flag of the same class on c1 concludes nothing",
+     W + LIFTED_F1 + [FLAG("f2")], {"lf": T, "f2": F}, {"f2": F}),
+    ("content withhold: each class is its own withhold: p1's flag of another class on c1 concludes",
+     W + LIFTED_F1 + [FLAG("f2", cls="infohazard")], {"f2": T}, {"f2": T}),
+    ("content withhold: another moderator's flag of the same class on c1 concludes", W + LIFTED_F1 + [FLAG("f2", "p2")],
+     {"f2": T}, {"f2": T}),
+]
 PLANTS = ("lone_act_counted", "lone_act_cosigned", "lone_act_end_unread", "lone_act_lift_unread",
           "reconsideration_unread", "release_unread", "unproven_fires", "countersign_unread", "self_release", "release_by_any_holder", "first_cite", "release_end_read", "release_concurrent_kept",
-          "target_any_room", "lift_base_lift_head")
+          "target_any_room", "lift_base_lift_head", "lift_immediate_unread", "lift_unknown_basis_liftable",
+          "second_bite_unread", "second_bite_any_holder", "second_bite_item_unread", "second_bite_act_unread",
+          "second_bite_withdrawn_lifted")
 
 
 def answer(rows, concl, force):

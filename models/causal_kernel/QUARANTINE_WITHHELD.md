@@ -12,7 +12,9 @@ Text: CIRISConstitution rc24 `f9859c61`, CC 3.1.9.2, the `quarantine:{state}` ro
    - A node the person owns signs as itself and is not covered. The holder marks it apart.
    - r's issuer is the one the row states and the door proved. A row the subject only cosigned has another issuer, and is free.
 2. Never withheld, whoever issued it: the subject's own key records, its roster rows, and every `quarantine:{state}` row. So a release
-   always travels.
+   always travels. Its roster rows (CC 3.1.9.2 "its roster rows", ruled by the Constitution 2026-12-24) are its own key roster's rows and
+   its `membership:*` rows of the room the marker is placed in: a resignation, an acceptance, a widening or a removal it signed. Its
+   content rows in that room stay withheld.
 3. A row the subject issued in another group is free. A marker in one group reaches no other.
 4. Several withholds of one key: withheld while any stands. A release lifts only the withhold it names.
 5. **Blobs.** A blob is withheld where every row that names it is withheld. Another standing row that names it still serves it, under

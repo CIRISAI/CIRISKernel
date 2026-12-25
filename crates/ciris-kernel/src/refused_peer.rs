@@ -34,6 +34,13 @@
 //!   (4) an owner-binding of P or of a node P owns that is no request; (5) a row a held row names that is no request. A **request** is
 //!   exactly two rows: a proposal naming the node's person, or an owner-binding whose `for_key` names it; lines 4 and 5 never take
 //!   one.
+//! * **A node bound by a room key** (OWNERS.md): a room key speaks in its room only, so a binding of the node by a room key is read in its room class
+//!   alone ([`seat::live_owner_in`]) and is no owner outside rooms; the person's binding gives the general owner. A peer's node is the peer's where the
+//!   peer is its general owner, OR where the one owner of any room class of the node is a room key the host's [`Facts::room_keys`] gives to the peer; a
+//!   room binding the map gives to nobody changes nothing; two owners of one class, one of them the peer's, wait.
+//! * **Line 5 is the text's** (0.12): a row named by a row the node holds whose signer the node KNOWS ([`Reader::knows`]): a key of its own person, a
+//!   device of a contact of that person, a key seated now in a room its person is seated in, a key of [`Facts::trusted`]. A row by any other key
+//!   brings in nothing of the peer's. [`crate::refused_peer_gather`] reads the same rules over few rows.
 //! * **Bytes** are refused only where every row that commits to them is not taken ([`Reader::bytes`]).
 //! * **What rests on it**: no room key is returned to a sealed invitation that claims a refused peer ([`Reader::room_key`]); a yes to
 //!   be shown an address ends while the node refuses its person ([`Reader::yes`]).
@@ -92,6 +99,35 @@ pub trait RefusedPeerRow: ContactRow {
     fn row_room(&self) -> Option<Obj<Self::Id, Self::Key>> {
         self.room().or_else(|| if self.seat_kind() == SeatKind::Proposal { self.obj() } else { None })
     }
+    /// The NAME of the roster the row is on (the gather asks a roster by it: [`crate::refused_peer_gather::Question::Roster`]): for a self's or a
+    /// voice's roster its identity key (`Obj::Key`, the founding row's signer, on the founding row and each roster row over it); for a room its
+    /// group id (`Obj::Row`, on the founding row, the proposals, the roster rows and the content of the room). A group id is not a row id, and a
+    /// store that does not hold the founding row cannot tell one from the other, so the row states it. `None`: it is on no roster. **Required**: a
+    /// roster that cannot be named cannot be asked, so where a change of a self's or voice's roster says `None` the gather waits on that row.
+    fn roster_name(&self) -> Option<Obj<Self::Id, Self::Key>>;
+    /// What the gather reads a row to be ([`RowKinds`]): a change of a roster (an offer, an unseat, a proposal, an opener of a change, an
+    /// acceptance or decline, a resignation), a vote, receipt, landing or reply on one, both, or neither. **Required**, for the same reason.
+    fn row_kinds(&self) -> RowKinds;
+}
+
+/// What the gather reads a row to be ([`RefusedPeerRow::row_kinds`]).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct RowKinds {
+    /// A change of a roster: its votes, receipts and replies are asked for.
+    pub roster_change: bool,
+    /// A vote, receipt, landing or reply on a change or a binding.
+    pub vote: bool,
+}
+
+impl RowKinds {
+    /// Neither.
+    pub const NEITHER: RowKinds = RowKinds { roster_change: false, vote: false };
+    /// A change of a roster.
+    pub const ROSTER_CHANGE: RowKinds = RowKinds { roster_change: true, vote: false };
+    /// A vote, receipt, landing or reply.
+    pub const VOTE: RowKinds = RowKinds { roster_change: false, vote: true };
+    /// Both (an acceptance or a decline).
+    pub const BOTH: RowKinds = RowKinds { roster_change: true, vote: true };
 }
 
 /// What the host says of a room key.
@@ -110,13 +146,18 @@ pub struct Facts<I, K> {
     /// `(room key -> binding)`. `None`: not supplied, and a key the rows cannot place waits ([`WaitOn::RoomKeys`]). `Some`: a key not
     /// in the map is nobody's and its rows are taken (the page's own default).
     pub room_keys: Option<BTreeMap<K, RoomKey<K>>>,
-    /// `(private room -> the voice key of the node's person in it)`: the binding "this voice is this person", never a row.
-    pub voices: BTreeMap<I, K>,
+    /// `(private room -> the voice keys of the node's person in it)`: the binding "this voice is this person", never a row. A SET: a person
+    /// who started over has two voices there, and a key that is any of them is the node's person. A room with no entry waits as before
+    /// ([`WaitOn::Voice`]); an empty set is an entry: the node's person has no voice there.
+    pub voices: BTreeMap<I, BTreeSet<K>>,
+    /// The keys of the host's own trust set (the one it gives [`crate::copy::route`] as `trusted`), read by [`Reader::knows`] for line 5. Empty
+    /// (the default): nobody is trusted.
+    pub trusted: BTreeSet<K>,
 }
 
 impl<I, K> Default for Facts<I, K> {
     fn default() -> Self {
-        Facts { room_keys: None, voices: BTreeMap::new() }
+        Facts { room_keys: None, voices: BTreeMap::new(), trusted: BTreeSet::new() }
     }
 }
 
@@ -239,6 +280,9 @@ struct Cache<'c, 'a, R: RefusedPeerRow, S: CutSpec<R>> {
     owners_all: BTreeMap<R::Key, Rc<Vec<R::Key>>>,
     seats: Option<Rc<Seats<'c, 'a, R, S>>>,
     namers: Option<BTreeMap<usize, Vec<usize>>>,
+    known: Option<Rc<BTreeSet<R::Key>>>,
+    room_owners: BTreeMap<R::Key, Rc<Vec<(Option<ObjOf<R>>, Vec<R::Key>)>>>,
+    node_keys: Option<Rc<BTreeSet<R::Key>>>,
 }
 
 /// The prepared reader: the refusals in force and the node's keys, built once over one held set. See the module.
@@ -250,6 +294,8 @@ pub struct Reader<'c, 'a, R: RefusedPeerRow, S: CutSpec<R>> {
     facts: &'c Facts<R::Id, R::Key>,
     refusals: Vec<(R::Id, R::Key)>,
     n_keys: BTreeSet<R::Key>,
+    // the rows named by a held row of a known signer, as a store's own join says it (the gather): `None` reads them from the rows held
+    named_by_known: Option<BTreeSet<R::Id>>,
     cache: RefCell<Cache<'c, 'a, R, S>>,
 }
 
@@ -274,6 +320,7 @@ impl<'c, 'a, R: RefusedPeerRow, S: CutSpec<R>> Reader<'c, 'a, R, S> {
             facts,
             refusals: Vec::new(),
             n_keys: BTreeSet::new(),
+            named_by_known: None,
             cache: RefCell::new(Cache {
                 memo: BTreeMap::new(),
                 base: BTreeMap::new(),
@@ -282,6 +329,9 @@ impl<'c, 'a, R: RefusedPeerRow, S: CutSpec<R>> Reader<'c, 'a, R, S> {
                 owners_all: BTreeMap::new(),
                 seats: None,
                 namers: None,
+                known: None,
+                room_owners: BTreeMap::new(),
+                node_keys: None,
             }),
         };
         let any = c.cs().iter().any(|&i| matches!(c.g.row(i).family(), Some(REFUSED_PEER) | Some(ADMISSION)));
@@ -293,6 +343,25 @@ impl<'c, 'a, R: RefusedPeerRow, S: CutSpec<R>> Reader<'c, 'a, R, S> {
             rd.n_keys = rd.compute_n_keys();
         }
         rd
+    }
+
+    // the reader of the gather: the refusals in force as `prepare` read them over the node's own rows (the arriving row is read beside them)
+    pub(crate) fn with_refusals(mut self, refusals: Vec<(R::Id, R::Key)>) -> Self {
+        self.n_keys = if refusals.is_empty() { BTreeSet::new() } else { self.compute_n_keys() };
+        self.refusals = refusals;
+        self
+    }
+
+    // the reader of the gather, the known set's parts: the keys of the node's person are read though no refusal is
+    pub(crate) fn with_node_keys(mut self) -> Self {
+        self.n_keys = self.compute_n_keys();
+        self
+    }
+
+    // the reader of the gather, line 5: the rows a held row of a known signer names are the store's join, not read from the rows gathered
+    pub(crate) fn with_named(mut self, named: BTreeSet<R::Id>) -> Self {
+        self.named_by_known = Some(named);
+        self
     }
 
     /// The refusals in force: `(row, peer)`, sorted. Empty: every row is taken.
@@ -388,6 +457,29 @@ impl<'c, 'a, R: RefusedPeerRow, S: CutSpec<R>> Reader<'c, 'a, R, S> {
         out
     }
 
+    // the distinct live owners of `node` in each ROOM class (OWNERS.md): a room key speaks in its room only, so a binding of the node by a room key
+    // is read in its room class alone and is no owner outside rooms; over every row held, sorted by room
+    fn room_owners(&self, node: &R::Key) -> Rc<Vec<(Option<ObjOf<R>>, Vec<R::Key>)>> {
+        if let Some(o) = self.cache.borrow().room_owners.get(node) {
+            return o.clone();
+        }
+        let out = Rc::new(seat::live_owners_by_room(self.c, self.law, self.spec, node));
+        self.cache.borrow_mut().room_owners.insert(node.clone(), out.clone());
+        out
+    }
+
+    // the node is the peer's by a room binding: `Some(true)` where some room class has that one owner a room key the host's map gives to `p`;
+    // else `Some(false)` where a class has two owners and one of them is (a wait); a room binding the map gives to nobody changes nothing. A yes in
+    // one room wins over a wait in another, whatever the order of the rooms (the model reads the first class met)
+    fn room_owned_by(&self, node: &R::Key, p: &R::Key) -> Option<bool> {
+        let map = self.facts.room_keys.as_ref()?;
+        let mine = |o: &R::Key| matches!(map.get(o), Some(RoomKey::Person(q)) if q == p);
+        let classes = self.room_owners(node);
+        let mut mine_in = classes.iter().filter(|(_, os)| os.iter().any(&mine)).map(|(_, os)| os.len() == 1).peekable();
+        mine_in.peek()?;
+        Some(mine_in.any(|one| one))
+    }
+
     fn seats(&self) -> Rc<Seats<'c, 'a, R, S>> {
         if let Some(s) = &self.cache.borrow().seats {
             return s.clone();
@@ -405,7 +497,7 @@ impl<'c, 'a, R: RefusedPeerRow, S: CutSpec<R>> Reader<'c, 'a, R, S> {
             keys.extend(seat::person_keys(c, self.law, self.spec, &o));
             keys.insert(o);
         }
-        for v in self.facts.voices.values() {
+        for v in self.facts.voices.values().flatten() {
             keys.extend(seat::person_keys(c, self.law, self.spec, v));
             keys.insert(v.clone());
         }
@@ -594,6 +686,12 @@ impl<'c, 'a, R: RefusedPeerRow, S: CutSpec<R>> Reader<'c, 'a, R, S> {
         }
         let owners = self.owners_at(ri, k, own);
         let ours = owners.iter().any(|o| self.is(ri, o, p));
+        // a room binding whose room key the host gives to the peer
+        match self.room_owned_by(k, p) {
+            Some(true) if !ours => return Peer::Yes,
+            Some(false) => return Peer::Wait(WaitOn::Row(self.row(ri).id().clone())),
+            _ => {}
+        }
         let whole = self.owners_all(k);
         let wours = whole.iter().any(|o| self.is(ri, o, p));
         if whole.len() == 1 && wours {
@@ -607,6 +705,10 @@ impl<'c, 'a, R: RefusedPeerRow, S: CutSpec<R>> Reader<'c, 'a, R, S> {
         }
         if owners.len() >= 2 && ours {
             return Peer::Wait(WaitOn::Row(self.row(ri).id().clone()));
+        }
+        // a room key owns the node in its room and the host did not supply its map: whose room key it is cannot be told, so never "no"
+        if self.facts.room_keys.is_none() && self.room_owners(k).iter().any(|(_, os)| !os.is_empty()) {
+            return Peer::Wait(WaitOn::RoomKeys);
         }
         Peer::No
     }
@@ -766,12 +868,16 @@ impl<'c, 'a, R: RefusedPeerRow, S: CutSpec<R>> Reader<'c, 'a, R, S> {
         })
     }
 
-    // 5: a row the node holds names this row, and this row is no request
+    // 5: a row a held row NAMES (the text's: any row held, never a batch that is arriving: a row not taken is not held) whose signer the node
+    // KNOWS, and this row is no request. A row of several voices names by each: one known signer is enough. No recursion into take.
     fn line_named(&self, ri: usize) -> Result<bool, WaitOf<R>> {
         match self.request(ri) {
             Rq::Wait(w) => return Err(w),
             Rq::Yes => return Ok(false),
             Rq::No => {}
+        }
+        if let Some(n) = &self.named_by_known {
+            return Ok(n.contains(self.row(ri).id()));
         }
         if self.cache.borrow().namers.is_none() {
             let mut m: BTreeMap<usize, Vec<usize>> = BTreeMap::new();
@@ -785,7 +891,131 @@ impl<'c, 'a, R: RefusedPeerRow, S: CutSpec<R>> Reader<'c, 'a, R, S> {
             self.cache.borrow_mut().namers = Some(m);
         }
         let hs: Vec<usize> = self.cache.borrow().namers.as_ref().and_then(|m| m.get(&ri).cloned()).unwrap_or_default();
-        Ok(hs.into_iter().any(|h| h != ri && matches!(self.take_at(h), Take::Taken)))
+        let hs: Vec<usize> = hs.into_iter().filter(|&h| h != ri).collect();
+        if hs.is_empty() {
+            return Ok(false);
+        }
+        let known = self.known_set();
+        Ok(hs.into_iter().any(|h| seat::signers(self.row(h)).iter().any(|k| known.contains(k))))
+    }
+
+    // ---- who the node KNOWS (CC 3.4): the keys whose rows may name a row in ------------------------------------------------------
+    /// The keys the node knows, over the rows held: a key of its person ([`Reader::known_person`]), a device of a live contact of that person
+    /// ([`Reader::known_contacts`]), a key seated now, as a member or an agent, in a room its person is seated in, or a device of one so seated
+    /// ([`Reader::known_room`]), and the host's trust set ([`Facts::trusted`]). A key it does not know brings in nothing of a peer's.
+    pub fn knows(&self, k: &R::Key) -> bool {
+        self.known_set().contains(k)
+    }
+
+    fn known_set(&self) -> Rc<BTreeSet<R::Key>> {
+        if let Some(k) = &self.cache.borrow().known {
+            return k.clone();
+        }
+        let mut out = self.known_person();
+        out.extend(self.known_contacts());
+        out.extend(self.facts.trusted.iter().cloned());
+        for g in self.rooms() {
+            out.extend(self.known_room(&g));
+        }
+        let out = Rc::new(out);
+        self.cache.borrow_mut().known = Some(out.clone());
+        out
+    }
+
+    // the key and the keys of the person it is a key of (a key of no person is only itself), over every row held
+    fn devices_of(&self, x: &R::Key) -> BTreeSet<R::Key> {
+        let mut out = BTreeSet::new();
+        out.insert(x.clone());
+        if let Some(Obj::Key(p)) = seat::person_in_all(self.c, self.law, self.spec, x) {
+            out.extend(seat::person_keys(self.c, self.law, self.spec, &p));
+            out.insert(p);
+        }
+        out
+    }
+
+    /// Part Person of the known set: the node and the keys of its person, and the voices the host binds ([`Facts::voices`]).
+    pub fn known_person(&self) -> BTreeSet<R::Key> {
+        (*self.node_keys()).clone()
+    }
+
+    // the node's and its person's keys and the voices the host binds, whether or not a refusal is in force (`n_keys` is read only where one is)
+    fn node_keys(&self) -> Rc<BTreeSet<R::Key>> {
+        if let Some(k) = &self.cache.borrow().node_keys {
+            return k.clone();
+        }
+        let k = Rc::new(if self.n_keys.is_empty() { self.compute_n_keys() } else { self.n_keys.clone() });
+        self.cache.borrow_mut().node_keys = Some(k.clone());
+        k
+    }
+
+    /// Part Contacts: every signing key of each live contact of the node's person ([`crate::contact_end::contact`]): the contact and the keys of
+    /// its person.
+    pub fn known_contacts(&self) -> BTreeSet<R::Key> {
+        let c = self.c;
+        let Some(o) = seat::live_owner(c, self.law, self.spec, &self.node) else { return BTreeSet::new() };
+        let cs: BTreeSet<R::Key> = c
+            .cs()
+            .iter()
+            .map(|&i| self.row(i))
+            .filter(|r| r.seat_kind() == SeatKind::Offer && r.scope().is_some_and(|w| w.as_ref() == "owner"))
+            .filter_map(|r| r.for_key().cloned())
+            .collect();
+        let none = Delegations::<R::Id, R::Key>::default();
+        let mut out = BTreeSet::new();
+        for k in cs {
+            if matches!(
+                crate::contact_end::contact(c, self.law, self.spec, &o, &k, &none),
+                crate::contact_end::Contact::Live(_)
+            ) {
+                out.extend(self.devices_of(&k));
+            }
+        }
+        out
+    }
+
+    // the rooms held: the founding rows of a community (not a self roster or a voice's)
+    fn rooms(&self) -> Vec<R::Id> {
+        let get = |i: &R::Id| self.c.g.idx(i).map(|j| self.c.g.row(j));
+        let mut out: Vec<R::Id> = self
+            .c
+            .cs()
+            .iter()
+            .map(|&i| self.row(i))
+            .filter(|g| {
+                g.seat_kind() == SeatKind::Offer
+                    && g.obj() == Some(Obj::Row(g.id().clone()))
+                    && !matches!(
+                        seat::kind_of(self.law, &get, &Obj::Row(g.id().clone())),
+                        None | Some(seat::CommunityKind::SelfRoster) | Some(seat::CommunityKind::Voice)
+                    )
+            })
+            .map(|g| g.id().clone())
+            .collect();
+        out.sort();
+        out
+    }
+
+    /// Part Room(room): where the node's person is seated now in the room, every key seated there now (a member or an agent) and the keys of each
+    /// one's person; a room it is not seated in gives nothing.
+    pub fn known_room(&self, room: &R::Id) -> BTreeSet<R::Key> {
+        let c = self.c;
+        // a key that no row of the room names is not seated in it
+        let named: BTreeSet<&R::Key> = c
+            .cs()
+            .iter()
+            .map(|&i| self.row(i))
+            .filter(|q| q.obj() == Some(Obj::Row(room.clone())) || q.id() == room)
+            .flat_map(|q| q.to().iter())
+            .collect();
+        let nk = self.node_keys();
+        if !nk.iter().any(|k| named.contains(k)) {
+            return BTreeSet::new();
+        }
+        let mem = seat::live_roster(c, self.law, self.spec, &Obj::Row(room.clone()));
+        if !nk.iter().any(|k| mem.contains(k)) {
+            return BTreeSet::new();
+        }
+        mem.iter().flat_map(|x| self.devices_of(x)).collect()
     }
 
     // ---- the answer ---------------------------------------------------------------------------------------------------------

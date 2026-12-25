@@ -23,7 +23,11 @@
 //! 5. [`ReportState::Gated`] where the members' vote against carried: "When the members' vote goes against a reported
 //!    item, the item is auto-hidden behind an active interstitial, and that vote never deletes it." **No tombstone on a
 //!    vote against, and no later count reverses it** (a function of the readings, with no clock in it).
-//! 6. [`ReportState::Removed`] where the window closed with none of these: "Passive survival is impossible"; "for a report
+//! 6. [`ReportState::Open`] where the members' count is contested ([`Vote::Contested`]; CC 4.5.13, "How the fallback closes": "Two
+//!    landings that stand and state different outcomes leave the proposal contested, and nothing changes: no tombstone is written and no
+//!    gate is set."). It is read after a moderator's keep and after every gating reading above, and it keeps the report in plain view
+//!    **at any time**: the close removes nothing from a contested report.
+//! 7. [`ReportState::Removed`] where the window closed with none of these: "Passive survival is impossible"; "for a report
 //!    undefended no notice is signed, and each node reads the removal from the closed window; content does not
 //!    survive". The close is `opened + window.secs` at the caller's `now` (the window lane's own reading: half-open,
 //!    `now - opened >= secs`). Before it, [`ReportState::Open`].
@@ -85,13 +89,21 @@ pub enum Vote {
     For,
     /// The vote against carried.
     Against,
+    /// Two landings that stand state different outcomes ([`Outcome::Contested`] on either count): the proposal is contested and nothing
+    /// changes. [`report_state`] keeps the report open at any time, past the close too.
+    Contested,
 }
 
 impl Vote {
     /// The vote from two window outcomes of the `moderation_action` count: `keep` over the proposal as the table reads it
     /// (the ballot word `for` carries, [`LANDED`]) and `against` over the same ballots with the two ballot words swapped.
-    /// Both landed, or neither, is [`Vote::None`] (a strict majority of the voted is only one side's).
+    /// Both landed, or neither, is [`Vote::None`] (a strict majority of the voted is only one side's). **Either count contested** is
+    /// [`Vote::Contested`], whatever the other reads: the text does not say how a contested count and a landed one read together, and
+    /// nothing-changes is the reading that writes no tombstone and sets no gate.
     pub fn read(keep: &Outcome, against: &Outcome) -> Vote {
+        if matches!(keep, Outcome::Contested) || matches!(against, Outcome::Contested) {
+            return Vote::Contested;
+        }
         let landed = |o: &Outcome| matches!(o, Outcome::Landed(w) if w.as_str() == LANDED);
         match (landed(keep), landed(against)) {
             (true, false) => Vote::For,
@@ -140,6 +152,7 @@ pub fn report_state<T: Ord + Copy + Sub<Output = T>>(w: &WindowSpec<T>, r: &Read
     match r.vote {
         Vote::For => ReportState::Keep,
         Vote::Against => ReportState::Gated,
+        Vote::Contested => ReportState::Open,
         Vote::None if elapsed(opened, w.secs, now) => ReportState::Removed,
         Vote::None => ReportState::Open,
     }
@@ -313,6 +326,23 @@ pub enum LiftStanding {
     Lifted,
 }
 
+/// Whether the window of the act whose lift is read closes (CC 4.5.13, "The lift of an agent's removal").
+///
+/// The caller states it. **The default is [`WindowCloses::Yes`]**: a caller that states nothing keeps the close, as every act but one
+/// reads it. Only the lift of a lone removal of an agent's key reads no window ("The re-seating row reads no window ... It concludes
+/// whenever its objections meet the count"): there no objection is late, and the act stands open for ever. The freshness rule is not
+/// touched by it: an objection first held more than `fresh` after it was signed still counts for nothing.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[non_exhaustive]
+pub enum WindowCloses {
+    /// The window closes at `act_held + secs`: an objection first held at or after it is no voice, and the act's `open` ends there.
+    #[default]
+    Yes,
+    /// The act reads no window (the lift of an agent's removal): no objection is late, and the lift stays [`LiftStanding::Stands`] with
+    /// `open: true` until the objections meet the count.
+    No,
+}
+
 /// What the lift still needs.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Missing<K> {
@@ -327,11 +357,11 @@ pub struct Missing<K> {
 /// The voices a lift needs of `base` members (the act's author apart): more than a half, never fewer than two
 /// ([`Policy::Lift`]; the same count [`crate::seat::group_count`] reads).
 pub fn voices_needed(base: usize) -> usize {
-    core::cmp::max(base / 2 + 1, 2)
+    crate::seat::overturn_needed(base)
 }
 
-fn window_open<T: Ord + Copy + Sub<Output = T>>(act_held: T, secs: T, now: T) -> bool {
-    !elapsed(act_held, secs, now)
+fn window_open<T: Ord + Copy + Sub<Output = T>>(act_held: T, secs: T, now: T, closes: WindowCloses) -> bool {
+    closes == WindowCloses::No || !elapsed(act_held, secs, now)
 }
 
 // the members of the lift's count: those seated at the act's head, the author apart
@@ -347,12 +377,13 @@ fn voices_of<K: Ord + Clone, T: Ord + Copy + Sub<Output = T>>(
     act_held: T,
     secs: T,
     fresh: T,
+    closes: WindowCloses,
 ) -> BTreeSet<K> {
     objections
         .iter()
         .filter(|o| base.contains(&o.by))
         .filter(|o| o.first_held <= o.signed || o.first_held - o.signed <= fresh)
-        .filter(|o| o.first_held < act_held || o.first_held - act_held < secs)
+        .filter(|o| closes == WindowCloses::No || o.first_held < act_held || o.first_held - act_held < secs)
         .map(|o| o.by.clone())
         .collect()
 }
@@ -362,7 +393,10 @@ fn voices_of<K: Ord + Clone, T: Ord + Copy + Sub<Output = T>>(
 /// `objections`: every `objection:raised` row naming the act the node holds; `act_held`: the instant the node first held
 /// the act (its window opens there); `window`: the table of `moderation_overturn` ([`crate::window::spec_from_policy`],
 /// its `secs`); `fresh`: the freshness window `W`, in the same units. An objection by a non-member, the author, or one
-/// first held later than `W` after it was signed counts for nothing; one signer counts once.
+/// first held later than `W` after it was signed counts for nothing; one signer counts once. `closes`: whether the act's window closes
+/// ([`WindowCloses`]; pass [`WindowCloses::default`] to keep the close, and [`WindowCloses::No`] for the lift of a lone removal of an
+/// agent's key, which reads no window).
+#[allow(clippy::too_many_arguments)]
 pub fn lift_standing<K: Ord + Clone, T: Ord + Copy + Sub<Output = T>>(
     members: &BTreeSet<K>,
     author: &K,
@@ -371,9 +405,10 @@ pub fn lift_standing<K: Ord + Clone, T: Ord + Copy + Sub<Output = T>>(
     window: &WindowSpec<T>,
     fresh: T,
     now: T,
+    closes: WindowCloses,
 ) -> LiftStanding {
     let base = base_of(members, author);
-    let voices = voices_of(&base, objections, act_held, window.secs, fresh);
+    let voices = voices_of(&base, objections, act_held, window.secs, fresh, closes);
     let met = group_count(
         &GroupCount { policy: Some(Policy::Lift), offer: true, to: &[], members: &base, voices: &voices, need: None },
         |_| 1,
@@ -382,13 +417,14 @@ pub fn lift_standing<K: Ord + Clone, T: Ord + Copy + Sub<Output = T>>(
     if met {
         LiftStanding::Lifted
     } else {
-        LiftStanding::Stands { open: window_open(act_held, window.secs, now) }
+        LiftStanding::Stands { open: window_open(act_held, window.secs, now, closes) }
     }
 }
 
 /// What the lift of the act still needs ("N more objections needed"): the arguments are [`lift_standing`]'s. `needed` is
 /// [`voices_needed`] of the base less the voices counted; `unheard` the members of the base with no counted objection while
-/// the window is open, and none after it closed.
+/// the window is open, and none after it closed (with [`WindowCloses::No`] it never closes).
+#[allow(clippy::too_many_arguments)]
 pub fn objections_missing<K: Ord + Clone, T: Ord + Copy + Sub<Output = T>>(
     members: &BTreeSet<K>,
     author: &K,
@@ -397,11 +433,12 @@ pub fn objections_missing<K: Ord + Clone, T: Ord + Copy + Sub<Output = T>>(
     window: &WindowSpec<T>,
     fresh: T,
     now: T,
+    closes: WindowCloses,
 ) -> Missing<K> {
     let base = base_of(members, author);
-    let voices = voices_of(&base, objections, act_held, window.secs, fresh);
+    let voices = voices_of(&base, objections, act_held, window.secs, fresh, closes);
     let needed = voices_needed(base.len()).saturating_sub(voices.len());
-    let unheard = if window_open(act_held, window.secs, now) {
+    let unheard = if window_open(act_held, window.secs, now, closes) {
         base.iter().filter(|k| !voices.contains(*k)).cloned().collect()
     } else {
         BTreeSet::new()

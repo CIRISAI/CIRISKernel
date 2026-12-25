@@ -3,8 +3,8 @@
 check_quarantine.py: what a standing quarantine withholds (QUARANTINE_WITHHELD.md; quarantine.py, the crate's `quarantine` module).
 
   1. CASES over REAL rows (a room of four, a slash holder's marker that takes effect, its release, the marker's own end when its signer
-     loses the seat, E1 to E8, two markers of one key by two holders, one key marked in one of two rooms, the key's record, roster rows and
-     markers, a blob named by withheld and free rows, a placement that waits). Each case asserts the seat reads it relies on
+     loses the seat, E1 to E8, two markers of one key by two holders, one key marked in one of two rooms, the key's record, roster rows,
+     its `membership:*` rows of the room (a resignation, an acceptance, a widening, a removal) and markers, a blob named by withheld and free rows, a placement that waits). Each case asserts the seat reads it relies on
      (`effects`: a marker in force or not, a row concluded, a person), so a marker or a release that is only a stand-in cannot pass.
   2. Every case in other row orders: the same answers.
   3. The BLOB half: quarantine.may_offer over blob.py's gates, files in blob.py's dialect with their twins among the seat rows.
@@ -33,7 +33,7 @@ OBJ = "g"
 FREE = ("free",)
 RULE = LA.RULE
 G = LA.G                      # room g: p1..p4; p1 and p2 hold slash and takedown, p4 holds review; p3 posts
-G2 = ST.found("g2", "p1", ("p1", "p3"), {"slash": ("p1",)}, cosigners=("p3",))      # a second room: p1 holds slash, p3 a member
+G2 = ST.found("g2", "p1", ("p1", "p3"), {"moderate": ("p1",), "slash": ("p1",)}, cosigners=("p3",))      # a second room: p1 holds moderate (declared, so held: CC 4.5.4) and slash, p3 a member
 S3 = ST.offer("S3", "p3", ("p3",), "self", "@", "self")                              # p3's own roster (its person)
 A3B = ST.offer("a3b", "p3", "p3b", "self", "S3", "group", ("S3",), head=("S3",), policy="self_roster_add", counted="self", cosigners=("p3b",))
 S3o, A3Bo = dict(S3, family="identity:occurrence"), dict(A3B, family="identity:occurrence")
@@ -64,6 +64,19 @@ QR = dict(QR, target="qw")
 BASE = [G, post("c1", "p3"), post("c4", "p4")]
 LAY = ST.withdraw("ld", "p1", "g", ("qw",), scope="slash")           # p1 lays its slash duty down after qw
 ACK = CK.row("ak", "ack", "p2", ("qw",), of="qw")                     # p2, the other slash holder, receipts it (E8)
+
+
+def mem(r, stage):
+    """A `membership:{stage}` row of the room g (the roster rows of the room, CC 3.4.5.1): placed in it at the community."""
+    return dict(r, family="membership:" + stage, room="g", cohort_scope="community")
+
+
+Q1 = mark("q1", "p2", "p1")                                                   # p2's withhold of p1
+RES3 = mem(ST.resignation("rs", "p3", "g", ("g",)), "resignation")             # p3's resignation from g
+ACC3 = mem(ST.accept("ac", "p3", None, ("g",), scope="member", obj="g"), "acceptance")
+REM1 = mem(ST.unseat("us", "p1", "p4", "member", "g", "group", ("g",), head=("g",), policy="community_remove", cosigners=("p2",)), "removal")
+WID1 = mem(ST.offer("wd", "p1", "p9", "member", "g", "group", ("g",), head=("g",), policy="community_invite", cosigners=("p2", "p3", "p9")),
+           "widening")
 
 
 def case(name, rows, asks, effects=()):
@@ -125,6 +138,18 @@ CASES = [
     case("the key's own record is never withheld", BASE + [QW, dict(KE.rec("k3", "p3", 1, None, typ="user"), family="key:record")], {"k3": FREE, "c1": W_("qw")}),
     case("the key's roster rows are never withheld: its own roster's founding record and an addition",
          BASE + [QW, S3o, A3Bo], {"S3": FREE, "a3b": FREE, "c1": W_("qw")}),
+    # CC 3.1.9.2: "It still serves the subject's key records, its roster rows ..."; the roster rows include its `membership:*` rows of the room
+    case("the subject's resignation from the room is never withheld; its content row is", BASE + [QW, RES3],
+         {"rs": FREE, "c1": W_("qw")}, [("inforce", "qw", True), ("concluded", "rs", True)]),
+    case("the subject's acceptance of a room seat is never withheld", BASE + [QW, ACC3], {"ac": FREE, "c1": W_("qw")},
+         [("inforce", "qw", True), ("concluded", "ac", True)]),
+    case("a widening the subject signed is never withheld; its post is", BASE + [Q1, WID1, post("c9", "p1")],
+         {"wd": FREE, "c9": W_("q1")}, [("inforce", "q1", True), ("concluded", "wd", True)]),
+    case("a removal the subject signed is never withheld; its post is", BASE + [Q1, REM1, post("c9", "p1")],
+         {"us": FREE, "c9": W_("q1")}, [("inforce", "q1", True), ("concluded", "us", True)]),
+    case("under a marker in the second room, the subject's resignation from that room is free and its post there is withheld",
+         BASE + [G2, mark("q2", "p1", "p3", room="g2"), dict(RES3, room="g2", names=("g2",), obj="g2", head=("g2",)), post("c2", "p3", room="g2")],
+         {"rs": FREE, "c2": W_("q2")}, [("inforce", "q2", True)]),
     case("every quarantine row is free: the marker plane never withholds itself (p2 withholds p1; p1's own withhold of p3 stands)",
          BASE + [QW, mark("q1", "p2", "p1")], {"qw": FREE, "q1": FREE, "c1": W_("qw")}, [("inforce", "qw", True), ("inforce", "q1", True)]),
     case("a release signed by the marked key is free, so it travels", BASE + [QW, mark("q1", "p2", "p1"), QR], {"qr": FREE, "c1": FREE},
@@ -391,6 +416,7 @@ def blob_sweep_problems():
 
 
 PLANTS = [
+    ("free_membership_unread", "the subject's resignation from the room is never withheld"),
     ("withhold_unread", "a withhold by a slash holder takes effect: the marked key's row is withheld, another's is free"),
     ("marker_stands_unread", "the marker's signer lays the slash duty down after it: the marker is out of force, the row is free (E2)"),
     ("release_lifts_all", "two withholds of one key by one holder, released one: the other stands"),

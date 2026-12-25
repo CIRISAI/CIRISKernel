@@ -28,7 +28,8 @@ Properties, over every history of the bounded admission room (emitter, expiry, r
 Planted breaks (MUT names of seat.py), each caught by a history or a case:
     admission_unread, proposal_names_nobody, decline_unread, withdrawn_unread, expiry_unread, vouch_unread,
     spent_unread, owner_any_key, member_role_blocks, expiry_beats_accept, decline_not_terminal, joined_unread, withdraw_unread,
-    reply_withdrawal_unread
+    reply_withdrawal_unread, expiry_required_unread, expiry_not_after_unread, expiry_cap_unread, asserted_missing_valid
+(the first four are the shape rule: an `expires_at` required, after the proposal's `asserted_at`, at most 30 days later)
 
 The crate replays the cases (tools/kernel_fixtures.py writes admission.json; tests/admission.rs reads it).
 
@@ -72,8 +73,8 @@ def fwiden(i, at, role=None):
                     counted="founder")
 
 
-def prop(i="p", emitter="a", to="d", head="g", expires=100, role=None, obj="g"):
-    return ST.proposal(i, emitter, to, obj, head, expires, role=role)
+def prop(i="p", emitter="a", to="d", head="g", expires=100, role=None, obj="g", asserted=0):
+    return ST.proposal(i, emitter, to, obj, head, expires, role=role, asserted_at=asserted)
 
 
 def ac(i="ac", who="d", p="p"):
@@ -136,6 +137,124 @@ def admission_cases():
     return out
 
 
+DAY = ST.DAY_SECONDS
+BAD = ST.PROPOSAL_EXPIRY_INVALID
+
+
+def expiry_cases():
+    """CC 3.1.3.2 "Decline, withdrawal, expiry": "`expires_at` is REQUIRED on a proposal, after its `asserted_at` and at
+    most 30 days later." (name, rows, the widening `w` concludes, the door's refusal of acceptance `ac`, the proposal's
+    state at `now` 50 (or the case's), the reason proposal_expiry_reason gives, None if valid). A proposal that is not a
+    valid one is never accepted, never widened and never waits: its answer is terminal, whatever the replies say."""
+    a_ = ac()
+    def one(name, pr, at=50, widening=True, extra=(), state_now=50, tok=None, st_expect=None):
+        W = widen("w", "d", ("g",), ("ac",), at)
+        rows = [G, pr, a_] + list(extra) + ([W] if widening else [])
+        bad = ST.proposal_expiry_reason(pr)
+        return (name, rows, bad is None and widening and tok is None, BAD if bad else None, bad)
+    cases = []
+    P = lambda **kw: prop(**kw)
+    cases.append(one("the end exactly 30 days after the instant is valid", P(asserted=0, expires=30 * DAY)))
+    cases.append(one("the end one second over 30 days is not valid", P(asserted=0, expires=30 * DAY + 1)))
+    cases.append(one("30 days read from the proposal's own instant: valid", P(asserted=1000, expires=1000 + 30 * DAY), at=1500))
+    cases.append(one("30 days and a second from the proposal's own instant: not valid", P(asserted=1000, expires=1001 + 30 * DAY), at=1500))
+    cases.append(one("a year out: not valid, the widening seats nobody", P(asserted=0, expires=365 * DAY)))
+    cases.append(one("the end one second after the instant is valid", P(asserted=1000, expires=1001), at=1000))
+    cases.append(one("an end equal to the instant is not valid", P(asserted=1000, expires=1000), at=500))
+    cases.append(one("an end before the instant is not valid", P(asserted=1000, expires=900), at=500))
+    cases.append(one("no end stated is not valid", P(asserted=0, expires=None)))
+    cases.append(one("no instant stated is not valid (a fact not given is a fact missing)", P(asserted=None, expires=100)))
+    cases.append(one("neither stated is not valid", P(asserted=None, expires=None)))
+    cases.append(one("a negative instant with a valid end after it", P(asserted=-100, expires=100), at=50))
+    return cases
+
+
+
+# ---- one key, several owner bindings: a person's and a room key's (OWNERS.md; the Constitution's answer of 2026-12-24) ------
+# "A person's binding gives the owner outside rooms; in a room the owner is the room key bound there; two owners of one kind are none."
+# Rooms r1, r2, r3 have a voice each (room keys p1r, p2r, p3r; r1 has a second voice's key p1s); `pu`, `pv` are voices that state
+# no room. o1 is a person. (name, rows, general owner of N, {room: owner in room})
+OS_ = ST.offer("OS", "o1", ("o1",), "self", "@", "self", identity=("user",))
+V = lambda i, k, room: ST.offer(i, k, (k,), "key", "@", "self", **({"room": room} if room else {}))
+V1, V1B, V2, V3, VU, VV = V("V1", "p1r", "r1"), V("V1B", "p1s", "r1"), V("V2", "p2r", "r2"), V("V3", "p3r", "r3"), V("VU", "pu", None), V("VV", "pv", None)
+BIND = lambda i, owner, v=None, names=(), node="N": ST.offer(i, node, owner, "owner", node, "self", tuple(names) + ((v,) if v else ()), cosigners=(owner,))
+BG, B1, B1B, B2, B3, BU, BV = (BIND("bg", "o1", "OS"), BIND("br1", "p1r", "V1"), BIND("br1b", "p1s", "V1B"), BIND("br2", "p2r", "V2"),
+                                BIND("br3", "p3r", "V3"), BIND("bu", "pu", "VU"), BIND("bv", "pv", "VV"))
+VOICES = [OS_, V1, V1B, V2, V3, VU, VV]
+ALLN = lambda **kw: {"r1": None, "r2": None, "r3": None, None: None, **kw}
+OWNER_CLASS_CASES = [
+    ("the person's binding and one room's: the general owner is the person, the owner in that room its room key; other rooms none",
+     VOICES + [BG, B1], "o1", ALLN(r1="p1r")),
+    ("the same rows in the other order of naming (the room binding names the person's)", VOICES + [B1, dict(BG, names=("OS", "br1"))], "o1", ALLN(r1="p1r")),
+    ("the person's binding after the room's, naming it: still two classes, neither ends the other", VOICES + [B1, dict(BG, names=("OS", "br1"))], "o1", ALLN(r1="p1r")),
+    ("the room binding naming the person's binding: it re-binds nothing of the person's", VOICES + [BG, dict(B1, names=("V1", "bg"))], "o1", ALLN(r1="p1r")),
+    ("the person's binding and bindings in three rooms: each room its own owner, the general the person", VOICES + [BG, B1, B2, B3], "o1",
+     ALLN(r1="p1r", r2="p2r", r3="p3r")),
+    ("the person's binding and bindings in two rooms", VOICES + [BG, B1, B2], "o1", ALLN(r1="p1r", r2="p2r")),
+    ("a room binding alone (as before): a key that lives in one room only, the general answer is its room key", VOICES + [B1], "p1r", ALLN(r1="p1r")),
+    ("bindings in two rooms and none by a person: no general owner (a key bound in two rooms), each room its own",
+     VOICES + [B1, B2], None, ALLN(r1="p1r", r2="p2r")),
+    ("bindings in three rooms and none by a person: no general owner", VOICES + [B1, B2, B3], None, ALLN(r1="p1r", r2="p2r", r3="p3r")),
+    ("the person's binding withdrawn: a room binding never takes its place for the general question",
+     VOICES + [BG, B1, ST.withdraw("wbg", "o1", "bg", ("bg",))], None, ALLN(r1="p1r")),
+    ("two voices of one room both bind N: none in that room, and none in general", VOICES + [B1, B1B], None, ALLN()),
+    ("the same beside the person's binding: the person is the general owner, the room has none", VOICES + [BG, B1, B1B], "o1", ALLN()),
+    ("a room key's later binding in its own room re-binds within the class: p1s replaces p1r in r1",
+     VOICES + [BG, B1, dict(B1B, names=("V1B", "br1"))], "o1", ALLN(r1="p1s")),
+    ("one key seated in two voices of two rooms (V1 of r1 and V2x of r2, both seat p1r): the voice is the least row id, so r1, whatever the order of the rows",
+     VOICES + [ST.offer("V2x", "p1r", ("p1r",), "key", "@", "self", room="r2"), BIND("bq", "p1r", "V2x")], "p1r", ALLN(r1="p1r")),
+    ("voices stating no room are one class: one binding by such a voice reads in room None", VOICES + [BG, BU], "o1", {**ALLN(), None: "pu"}),
+    ("two voices stating no room both bind: rivals, none", VOICES + [BG, BU, BV], "o1", {**ALLN(), None: None}),
+    ("a room binding by a voice stating no room alone: the general owner is its room key", VOICES + [BU], "pu", {**ALLN(), None: "pu"}),
+    ("a room key and a voice stating no room, none by a person: two classes, no general owner", VOICES + [B1, BU], None, {**ALLN(r1="p1r"), None: "pu"}),
+]
+
+
+def owner_class_answer(rows):
+    S = state(rows)
+    rooms = {"r1", "r2", "r3", None}
+    got = {r: ST.live_owner_in(S, "N", r) for r in rooms}
+    return ST.live_owner(S, "N"), got
+
+
+
+def expiry_state_cases():
+    """The proposal's state under the shape rule: (name, rows, proposal, now, token). `invalid` is terminal: it beats
+    pending, accepted, declined, contested, withdrawn, expired and joined."""
+    a_ = ac()
+    bad = lambda **kw: prop(**dict(dict(asserted=0, expires=40 * DAY), **kw))
+    ok = prop(asserted=0, expires=30 * DAY)
+    dc = ST.decline("dc", "d", "p")
+    wd = ST.withdraw("wd", "a", "p", ("p",))
+    W = widen("w", "d", ("g",), ("ac",), 50)
+    return [
+        ("a valid proposal at 30 days: pending", [G, ok], "p", 50, "pending"),
+        ("a valid proposal at 30 days: accepted", [G, ok, a_], "p", 50, "accepted"),
+        ("a valid proposal at 30 days: expired at its end", [G, ok], "p", 30 * DAY, "expired"),
+        ("invalid (too long): never pending", [G, bad()], "p", 50, "invalid"),
+        ("invalid (too long): never accepted", [G, bad(), a_], "p", 50, "invalid"),
+        ("invalid (too long): never joined", [G, bad(), a_, W], "p", 50, "invalid"),
+        ("invalid (too long): a decline does not make it declined", [G, bad(), dc], "p", 50, "invalid"),
+        ("invalid (too long): both replies are not contested", [G, bad(), a_, dc], "p", 50, "invalid"),
+        ("invalid (too long): a withdrawal does not make it withdrawn", [G, bad(), wd], "p", 50, "invalid"),
+        ("invalid (too long): past any time it is invalid, not expired", [G, bad()], "p", 50 * DAY, "invalid"),
+        ("invalid (no instant): never pending", [G, bad(asserted=None, expires=100)], "p", 50, "invalid"),
+        ("invalid (end not after the instant)", [G, bad(asserted=100, expires=100)], "p", 50, "invalid"),
+        ("invalid (no end)", [G, bad(expires=None)], "p", 50, "invalid"),
+        ("an invalid proposal's emitter who vouches for no one: not_a_proposal comes first", [G, bad(emitter="x")], "p", 50, "not_a_proposal"),
+        ("an invalid proposal not held: waits", [G], "p", 50, "waits"),
+    ]
+
+
+def orders(rows):
+    """The rows in the order given, reversed and rotated: the answer is independent of arrival order."""
+    rows = list(rows)
+    yield rows
+    yield rows[::-1]
+    for i in (1, len(rows) // 2):
+        yield rows[i:] + rows[:i]
+
+
 def state_cases():
     """An invitation's state (proposal_state): (name, rows, the proposal, now, token, the id it names or None). The
     proposal `p` ends at 100; `now` is the caller's instant."""
@@ -151,7 +270,8 @@ def state_cases():
         ("open one instant before its end", [G, p], "p", 99, "pending", None),
         ("open at its end: expired", [G, p], "p", 100, "expired", None),
         ("open after its end: expired", [G, p], "p", 500, "expired", None),
-        ("a proposal stating no end: expired", [G, ST.proposal("p", "a", "d", "g", "g", None)], "p", 0, "expired", None),
+        # CC 3.1.3.2: an end is REQUIRED, so a proposal stating none is not valid (terminal), no longer an expired one
+        ("a proposal stating no end: invalid", [G, ST.proposal("p", "a", "d", "g", "g", None)], "p", 0, "invalid", None),
         ("a reply of another key is none", [G, p, ST.answer("ace", "e", "p", "g")], "p", 50, "pending", None),
         ("accepted before its end", [G, p, a_], "p", 50, "accepted", "ac"),
         ("accepted, then time past its end: still accepted", [G, p, a_], "p", 500, "accepted", "ac"),
@@ -359,6 +479,23 @@ def check(plant=None):
             if case_answer(rows)["members"] != want: bad.append(("contested", name))
         for name, rows, pid, now, tok, who in state_cases():
             if state_answer(rows, pid, now) != (tok, who): bad.append(("state", name, state_answer(rows, pid, now)))
+        for name, rows, ok, door, reason in expiry_cases():
+            for rs in orders(rows):
+                S = state(rs)
+                if bool(S.C["w"]) != ok: bad.append(("expiry widening", name))
+                P = list(S.Cs)
+                if ST.widening_enabled(P, lambda a, b, S=S: a in S.anc.get(b, ()), "ac", "d") not in (
+                        (door,) if door else (None, "membership_acceptance_unresolved")): bad.append(("expiry door", name))
+                if reason is not None and "d" in members(S): bad.append(("expiry seats", name))
+                if ST.proposal_expiry_reason(next(r for r in rs if r["id"] == "p")) != reason: bad.append(("expiry reason", name))
+        for name, rows, pid, now, tok in expiry_state_cases():
+            for rs in orders(rows):
+                if state_answer(rs, pid, now)[0] != tok: bad.append(("expiry state", name, state_answer(rs, pid, now)))
+        for name, rows, gen, rm in OWNER_CLASS_CASES:
+            for rs in orders(rows):
+                if owner_class_answer(rs) != (gen, rm): bad.append(("owner class", name))
+                if gen is not None and ("N" in ST.nodes_of(state(rs), gen)) != (gen == "o1" or gen == "p1r" or gen == "pu"):
+                    bad.append(("nodes_of", name))
         for name, rows in admission_cases() + owner_cases() + owner_room_cases() + resignation_cases():
             if case_expected(name) is not None and case_answer(rows)["c"][-1] != case_expected(name): bad.append(("case", name))
             if name in OWNER and owner_of(rows) != OWNER[name]: bad.append(("owner", name, owner_of(rows)))
@@ -465,7 +602,9 @@ PLANTS = ("owner_founding_unread", "owner_voice_founding_read", "contested_decid
           "owner_withdrawal_any", "owner_room_key_unread", "owner_agent_room_key", "owner_seat_ends_unread", "contested_unread", "admission_unread", "proposal_names_nobody", "decline_unread", "withdrawn_unread", "expiry_unread",
           "vouch_unread", "spent_unread", "owner_any_key", "member_role_blocks",
           "expiry_beats_accept", "decline_not_terminal", "joined_unread", "withdraw_unread",
-          "reply_withdrawal_unread")
+          "reply_withdrawal_unread", "expiry_required_unread", "expiry_not_after_unread", "expiry_cap_unread",
+          "asserted_missing_valid", "owner_classes_together", "owner_room_other_rooms", "owner_general_in_room",
+          "rebind_across_classes", "owner_voice_first_row")
 
 
 def main():
@@ -495,7 +634,7 @@ def main():
         if got != want: bad.append(("rivals", name, got))
     print("RESULT: %s: %d histories, %d cases, %d of %d planted breaks caught"
           % ("ok" if not bad else "%d problems" % len(bad), n,
-             len(state_cases()) + len(admission_cases()) + len(owner_cases()) + len(owner_room_cases()) + len(resignation_cases()) + len(RIVALS), caught, len(PLANTS)))
+             len(state_cases()) + len(expiry_cases()) + len(expiry_state_cases()) + len(OWNER_CLASS_CASES) + len(admission_cases()) + len(owner_cases()) + len(owner_room_cases()) + len(resignation_cases()) + len(RIVALS), caught, len(PLANTS)))
     return 1 if bad else 0
 
 

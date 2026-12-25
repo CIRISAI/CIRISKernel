@@ -10,7 +10,7 @@ CC 4.5.13 states over them.
 report_state(secs, r, now)   r: opened (the window's opening instant, None for a report filed privately: no window), keep (a
                   moderator's approve-to-keep is held), withhold (a moderator's withhold stands), lifted (the members' lift
                   undid a withhold or a takedown inside its window), taken_down (a duty holder's takedown notice under a
-                  legal basis stands), vote ("none" | "for" | "against"). In this order:
+                  legal basis stands), vote ("none" | "for" | "against" | "contested"). In this order:
                     taken_down                      "taken_down"  ("a takedown ... executed without a window")
                     withhold or lifted              "gated"       ("An item restored by a lift returns consent-gated ... never
                                                                    restored to plain view"; a withhold is immediate)
@@ -18,23 +18,36 @@ report_state(secs, r, now)   r: opened (the window's opening instant, None for a
                     keep, or the vote to keep       "keep"        ("a moderator's unilateral approve-to-keep", "a vote-to-keep")
                     the vote against                "gated"       ("auto-hidden behind an active interstitial, and that vote
                                                                    never deletes it": no tombstone, no later count reverses it)
+                    the vote contested              "open"        (CC 4.5.13, "How the fallback closes": "Two landings that stand
+                                                                   and state different outcomes leave the proposal contested, and
+                                                                   nothing changes: no tombstone is written and no gate is set."
+                                                                   Open in plain view however late: the close removes nothing)
                     window closed, none of these    "removed"     ("report undefended ... content does not survive")
                     otherwise                       "open"
                   The window closes at opened + secs (half-open: now - opened >= secs, the window lane's reading).
 read_vote(keep, against)     the vote from two window outcomes ("landed", "refused", "open", "contested"): the count with the
-                  ballot word `for` landed and the same ballots with the words swapped; one side landed only.
+                  ballot word `for` landed and the same ballots with the words swapped; one side landed only. "contested" where
+                  either count is contested (two landings that stand state different outcomes: the proposal is contested whatever
+                  the other count reads; the text does not say how a contested count and a landed one read together, and
+                  nothing-changes is the reading that writes no tombstone and sets no gate).
 held_for(S, state, viewer, item, flag)   "shown" | "held" | "shown_by_choice". `view_consent` rows (dicts): {kind:
                   "view_consent", signer, sub, flag, cites: [item ids], placed: bool}; `view_withdraw` {signer, target}. A
                   Gated item is held unless the viewer's own live view-consent naming the item is held: signer and sub both the
                   viewer, the flag the gate answers, the item under cites, placed where the item is, no admitted withdrawal
                   (withdraws.admits, rule 1: the signer's). open/keep: shown. removed/taken_down: held (nothing to show).
-lift_standing(members, author, objections, act_held, secs, fresh, now)   ("lifted",) or ("stands", open). members: the persons
-                  seated at the head the act names; author apart. objections: [(by, signed, first_held)]. An objection counts
+lift_standing(members, author, objections, act_held, secs, fresh, now, closes=None)   ("lifted",) or ("stands", open). members: the
+                  persons seated at the head the act names; author apart. objections: [(by, signed, first_held)]. An objection counts
                   where its signer is a member (author apart), it was first held within `fresh` of its signed instant, and
                   before the window closed (first_held - act_held < secs, the window opening where the node first held the act).
+                  `closes` (the caller states it; None = unstated = True): False for the lift of a lone removal of an agent's key (CC 4.5.13, "The lift of an
+                  agent's removal": "The re-seating row reads no window ... It concludes whenever its objections meet the count"):
+                  no objection is late then, and the act stands open for ever (("stands", True)). True for every other act; a caller
+                  that states nothing keeps the close. The freshness rule is not touched: the sentence "An objection counts at a node
+                  only where the node first held it within the freshness window `W` of its signed instant" is in "The members' check"
+                  and the agent paragraph neither repeats nor excepts it, so it still applies (not decided by the text; flagged).
                   Lifted: more than 1/2 of the members (author apart), never fewer than two voices (policy Lift, seat.group_count).
 objections_missing(...)      (needed, unheard): needed = voices_needed(n) less the voices counted; unheard = the members (author
-                  apart) with no counted objection while the window is open, none after it closed.
+                  apart) with no counted objection while the window is open, none after it closed (`closes` False: never closed).
 
 Planted breaks (MUT), each must change a case of check_moderation.py:
     vote_against_deletes     the vote against removes the item
@@ -61,6 +74,11 @@ Planted breaks (MUT), each must change a case of check_moderation.py:
     duplicate_counts         one signer's several objections count each
     half_is_majority         exactly half of the members is a majority
     window_open_unread       a closed window is read as open
+    contested_as_none        a contested count reads as no vote (the report is removed at the close)
+    contested_removes        a contested vote is removed at the window's close
+    contested_beats_keep     a contested vote is read before a moderator's keep (it is not: the stronger readings come first)
+    agent_lift_closes        the lift of an agent's removal counts no objection first held after the window, and the window closes
+    unstated_closes_not      a caller that states nothing reads the window as never closing
     unheard_author           the author is among the unheard
 """
 import os
@@ -92,6 +110,8 @@ def view_withdraw(id, signer, target):
 # ---- a report's state ------------------------------------------------------------------------------------------
 def read_vote(keep, against):
     """The vote from two window outcomes of the moderation_action count (the ballot words as the table reads them, and swapped)."""
+    if "contested" in (keep, against) and "contested_as_none" not in MUT:
+        return "contested"
     k, a = keep == LANDED, against == LANDED
     if k and not a:
         return "for"
@@ -116,9 +136,11 @@ def report_state(secs, r, now):
         if "private_opens_window" in MUT:
             return "removed" if closed(0, secs, now) and r.get("vote", "none") == "none" else "open"
         return "open"
+    vote = r.get("vote", "none")
+    if vote == "contested" and "contested_beats_keep" in MUT:
+        return "open"
     if r.get("keep") and "keep_unread" not in MUT:
         return "keep"
-    vote = r.get("vote", "none")
     if vote == "for":
         return "keep"
     if vote == "against":
@@ -127,6 +149,8 @@ def report_state(secs, r, now):
         if "vote_reversed_by_close" in MUT and closed(opened, secs, now):
             return "removed"
         return "gated"
+    if vote == "contested":
+        return "removed" if "contested_removes" in MUT and closed(opened, secs, now) else "open"
     if closed(opened, secs, now):
         return "open" if "undefended_survives" in MUT else "removed"
     return "open"
@@ -191,28 +215,36 @@ def _base(members, author):
     return set(members) - {author}
 
 
-def _voices(base, objections, act_held, secs, fresh):
+def _closes(closes):
+    """The caller's statement: True (the act's window closes: every act but the lift of a lone removal of an agent's key), False (it
+    reads no window), None (unstated: keeps the close)."""
+    if closes is None:
+        return "unstated_closes_not" not in MUT
+    return bool(closes) or "agent_lift_closes" in MUT
+
+
+def _voices(base, objections, act_held, secs, fresh, closes=None):
     out = []
     for (by, signed, held) in objections:
         if by not in base and "nonmember_objection_counts" not in MUT:
             continue
         if not (held <= signed or held - signed <= fresh) and "stale_objection_counts" not in MUT:
             continue
-        if not (held < act_held or held - act_held < secs) and "late_objection_counts" not in MUT:
+        if _closes(closes) and not (held < act_held or held - act_held < secs) and "late_objection_counts" not in MUT:
             continue
         out.append(by)
     return out if "duplicate_counts" in MUT else sorted(set(out))
 
 
-def _opened(act_held, secs, now):
-    if "window_open_unread" in MUT:
+def _opened(act_held, secs, now, closes=None):
+    if "window_open_unread" in MUT or not _closes(closes):
         return True
     return not closed(act_held, secs, now)
 
 
-def lift_standing(members, author, objections, act_held, secs, fresh, now):
+def lift_standing(members, author, objections, act_held, secs, fresh, now, closes=None):
     base = _base(members, author)
-    voices = _voices(base, objections, act_held, secs, fresh)
+    voices = _voices(base, objections, act_held, secs, fresh, closes)
     yes = len(voices)
     if "half_is_majority" in MUT:
         met = 2 * yes >= len(base) and yes >= (1 if "floor_unread" in MUT else 2)
@@ -220,15 +252,15 @@ def lift_standing(members, author, objections, act_held, secs, fresh, now):
         met = yes >= voices_needed(len(base)) if base else False
     if met:
         return ("lifted",)
-    return ("stands", _opened(act_held, secs, now))
+    return ("stands", _opened(act_held, secs, now, closes))
 
 
-def objections_missing(members, author, objections, act_held, secs, fresh, now):
+def objections_missing(members, author, objections, act_held, secs, fresh, now, closes=None):
     base = _base(members, author)
-    voices = set(_voices(base, objections, act_held, secs, fresh))
+    voices = set(_voices(base, objections, act_held, secs, fresh, closes))
     needed = max(voices_needed(len(base)) - len(voices), 0)
-    unheard = sorted(k for k in base if k not in voices) if _opened(act_held, secs, now) else []
-    if "unheard_author" in MUT and author not in unheard and _opened(act_held, secs, now):
+    unheard = sorted(k for k in base if k not in voices) if _opened(act_held, secs, now, closes) else []
+    if "unheard_author" in MUT and author not in unheard and _opened(act_held, secs, now, closes):
         unheard = sorted(unheard + [author])
     return (needed, unheard)
 

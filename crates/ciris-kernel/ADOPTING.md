@@ -34,7 +34,7 @@ come from `governance_policy.json` and the family tables that persist already ve
 | the door: `plan_put_attestation` (`federation/attestation_admit.rs:654`) and its gates | `layers::kept`, then `layers::conclude` with the family's rule | a row that names an unheld row waits; a check that reads another row becomes a conclusion, never a drop (KERNEL_SEAMS §0) |
 | `owner_of` (`federation/admission.rs:12694`, fails closed on two owners) | `seat::live_owner(c, law, spec, key)`, the one owner reading with the revocation check (`Seats::owner` is the raw reading under it, `Seats::one` of scope `owner` with the re-binding rule); `reexpress.owner_of` is the same rule over `ops` | the same answer, read from the held set: two live owners give none |
 | `consensus::evaluate`, `eligible`, `counted` (`federation/consensus.rs:213`, `:161`, `:180`) | `seat::members_at` (the members at the head the row names), `seat::voices`, `seat::met`, `ranked::ranked` | the count is over the head the row names, never the roster at receipt |
-| a count answered from a roster persist has already resolved (a ballot, no rows presented) | `seat::group_count`, and on a removal `seat::removal_floor_met` | **Caller duty:** `group_count` is the count alone; it does not read the floor of two. A caller answering a community's removal from a resolved roster asks `removal_floor_met(&count, floor)` too, and the removal concludes only if both say yes. `floor` is `seat::COMMUNITY_FLOOR` (2), or the law's `removal_floor` where that is larger; a family's removal has no floor (pass 0). Without it, one member alone removes the other from a room of two under `majority` (CC 3.1.3.2: "one signature never removes"). The seat rule over rows reads both itself |
+| a count answered from a roster persist has already resolved (a ballot, no rows presented) | `seat::group_count`, and on a removal `seat::removal_floor_met` | **Caller duty:** `group_count` is the count alone; it does not read the floor of two. A caller answering a community's removal from a resolved roster asks `removal_floor_met(&count, floor)` too, and the removal concludes only if both say yes. `floor` is `seat::COMMUNITY_FLOOR` (2), or the law's `removal_floor` where that is larger; a family's counted removal of a member has the same floor of two, `seat::FAMILY_REMOVAL_FLOOR`, under every protocol but `founder_only` (pass 0 there and for a demotion). Without it, one member alone removes the other from a room of two under `majority` (CC 3.1.3.2: "one signature never removes"). The seat rule over rows reads both itself |
 | `trust_root_valid` (`federation/trust_root.rs:1407`) and `check_federation` (`federation/replication/admission.rs:133`) | `trust_rows::read_licence` (edges, charter and issuer standing from rows; persist supplies no edges), `charter::declared`; `derived::reach` and `means` for a reader | the reader's view filters held rows; nothing is dropped at replication for trust |
 | `check_delegation_cycle_admission` (`federation/admission.rs:18517`) | `trust::reaches` (a cycle is visited once) and the seat walk's depth | no edge is refused for closing a cycle |
 | `is_roster_key_at` and `check_roster_act_fresh` (`federation/self_roster.rs:321`, `:553`) | `seat::members_at` at the head the act names; `window::rule` and `window::outcome` | standing is read at the named head, not at receipt; the lone eviction lands only under recount |
@@ -181,8 +181,9 @@ bytes (the crate cannot see them; `key_end::bytes_retained` and `withdraws::kept
 - **An agent's owner on its duty seat.** The kernel does not read the owner's statement on an agent's duty seat
   yet (CC 4.5.4, `founding_duty_holder_agent_owner_unsigned`). Until it does, a caller must not present an
   agent's duty seat without the owner's statement having been checked at the door.
-- **A proposal's stated end** (`expires_at`). The kernel reads none: it is a door check on the acceptance row,
-  not a window rule.
+- **A proposal's stated end** (`expires_at`). The kernel reads it as the text states it: required, after the
+  proposal's `asserted_at` and at most 30 days later (`seat::proposal_expiry_valid`, `seat::PROPOSAL_MAX_DAYS`). See
+  "Invitations expire" under Lane C.
 - **A poll** (CC 4.5.13, CC 6.1.9). A poll is a tally signed by the period's tally member: its rule and its close
   are stated by its own opening row. It is not a window here.
 
@@ -722,12 +723,32 @@ community's record: a family's wire carries no `duty_holders` (its founders are 
 - A founding row seats by the signatures on it, with a map or without. A listed member who did not sign it is
   seated in nothing, and a later acceptance does not seat it: the text's terminal reason is
   `membership_founding_member_unsigned` (CC 3.1.3.2), and the key joins by an ordinary admission. A record
-  whose map names a duty holder who did not sign it the text refuses at the door
-  (`founding_duty_holder_not_signer`, CC 4.5.4). The crate does not refuse rows; handed either, it seats
-  nothing for that key.
+  whose map names a duty holder who did not sign it is refused whole (`founding_duty_holder_not_signer`, CC 4.5.4):
+  see "A founding record refused whole" below. A listed member who did not sign is seated in nothing.
 - A founder lays down one duty by a `SeatKind::Withdraw` of the founding row whose `scope()` is that duty: its
   member seat and its other duties stand. A withdrawal of the founding row with no scope ends every seat the
   row gives the founder (an end of its stay), and so every duty seat conferred on it before.
+- **A founding record refused whole** (CC 4.5.4 "What the five lines give"). A community's own founding record (an
+  Offer, `Conf::Own`, any scope but `duty`) concludes nothing and seats nobody when: an entry names a key that did not
+  sign it (`founding_duty_holder_not_signer`; a signer that is no listed member holds nothing); several listed persons
+  sign it and it names no holder (`founding_duty_holders_unnamed`; an entry naming nobody names none); or a declared duty
+  (`moderate` always, the record's `duties()`) has no holder once the entries that conclude nothing are dropped
+  (`founding_duty_unheld`; a lone signer who names some duties but not all is refused: "may name none" is the whole of
+  the exemption). A later version of a community's record (an Offer of scope `record`) that carries `duty_holders`, even
+  empty, is refused (`duty_holders_after_founding`). One entry concludes nothing on its own, the record standing: a key any
+  held record types a node's (`founding_duty_holder_node`), an agent's key whose held owner binding names no owner that
+  signed (`founding_duty_holder_agent_owner_unsigned`). The key types and owner bindings are read from every record held,
+  in the rows and beside them (`CutSpec::held_records`), in any order. `seat::founding_reading(&law, &spec, past_rows,
+  &record)` gives the answer a store explains a room with: `Stands`, `StandsNoModerator` (the record carries no
+  `duty_holders` member and is no lone founder's: its listed signers are members and nobody holds `moderate` through it)
+  or `Refused(why)` with `why.token()`; `seat::founding_entries` gives the held map and the dropped entries with their
+  reasons. **New row fact: `SeatRow::duty_holders_carried()`, whether the row carries a `duty_holders` member at all
+  (even an empty one).** It is
+  required and has no default. Say `true` where the member is in the payload and `false` where it is not, for every seat row:
+  `true` said for a version of a community's record that carries no member refuses that version
+  (`duty_holders_after_founding`), and `false` said for a founding record that carries an empty one lets it stand. A record
+  that carries no member stands on purpose, since rows stored before the map have none; on the wire it cannot be told from a
+  new record that leaves the member out, so show `StandsNoModerator` where it is the answer.
 - A founding row of scope `duty` with no map is read as before: every key it seats is a duty holder, and with
   `SeatLaw::holds["duty"]` containing `member` that seat is its membership, so its withdrawal ends both.
 - A duty conferred after the founding is a counted row: an Offer, `Conf::Group`, policy `duty_confer`, counted
@@ -749,8 +770,8 @@ community's record: a family's wire carries no `duty_holders` (its founders are 
   store presents a count" above). A count naming another room's row, or any other row, as a head concludes
   nothing.
 - A community, for every rule that asks (the duty gate, the duty room, the one-founder room, a lone removal): an
-  object that names a held offer whose object is itself. A moderator's lone removal of an agent's key is read
-  only over a community; elsewhere present the removal as the room's counted unseat.
+  object that names a held offer whose object is itself. A lone removal of an agent's key is read only over a
+  community or a family (CC 4.5.13); elsewhere present the removal as the room's counted unseat.
 - A single key's own offer of a duty (`Conf::Own`, or `Conf::Seat` under its own seat) concludes only where its
   signer is then the lone person duty holder over the room (an agent holding a duty is not counted), with the new
   holder's acceptance, in every community. Where there are two holders or more, present the holders' count.
@@ -787,19 +808,64 @@ community's record: a family's wire carries no `duty_holders` (its founders are 
   the row it signs naming that owner-binding (the owner's `owner` seat over
   the agent's own roster: an Offer of scope `owner` over the key, the key's and the owner's signatures). The seat
   stops when that binding ends (the owner's revocation), and with two owners there is none. It acts alone within that duty. It is still no voice in any count, the duty holders' own included.
-- A moderator's lone removal of an agent's key is an Unseat of its `agent` seat, `Conf::Group`, signed by the
-  moderator alone, at the head it names. There is no mark to set: the seat's scope says whose key it is. An
+- A lone removal of an agent's key is an Unseat of its `agent` seat, `Conf::Group`, signed by one holder of the
+  removing standing alone, at the head it names: a moderator in a community, a member in a family (a family has no
+  duty holder; `seat::removing_standing` names the standing for a room). The signer is read as a person, from any
+  live device of it; an agent's key is no member and removes nothing. There is no mark to set: the seat's scope says
+  whose key it is. An
   Unseat of a `member` seat so signed is counted as any removal is, and fails where it failed. The re-seating
   row of the lift is an Offer of scope `agent`, citing the removal (`content`) and naming the newest counted
   changes in its own past as its heads (H4, no exemption). It is counted over the persons seated at both the
   removal's head and its own heads, the removal's author apart: a member admitted after the removal is no voice
-  of it, one removed or gone since is out of it.
-- That removal is in force only while the moderator's `moderate` standing is, by the end rule: once an end of
+  of it, one removed or gone since is out of it. In a family the lift is the same row, counted the same way; the
+  family's own protocol counts the admission and the removal of an agent's key when they are not lone (the acts
+  table's `agent` rows over a family: `admit`, `remove`, `lift`), and the members' check opens its window from a
+  member's seat. The members' check is more than half of the base, never fewer than two voices: one definition,
+  `seat::overturn_needed(base)` (the same number the lift's count, the count's receipt, the window's clause
+  `window::overturn_how()` and `moderation::voices_needed` read).
+- The author may take the removal back. A concluded withdrawal (`SeatKind::Withdraw`, `target()` the removal) signed
+  by the author's person from any live device, with the removal in its past, puts the removal out of force and
+  restores the seat: it admits nothing, the key's seat is read as it was before the removal, and the removal ends
+  nothing and is no voice. A withdrawal by anyone else, or one made without the removal in its past, changes nothing.
+- What no lift reaches (CC 4.5.13, CC 4.5.3). A lift reaches a takedown notice only on a legal basis that withholds first,
+  by its wire word (`seat::WITHHOLD_BASES`: `dmca512`, `dsa_article16`, `community_standards`, `osa_illegal_content`;
+  the family parameter of the notice, `SeatRow::family_param`). An immediate-removal basis (`seat::IMMEDIATE_BASES`:
+  `tvec_terrorist`, `ncmec_csam`, `gifct_cip`, `perceptual_hash_csam`, `court_order`) is not objectable, and a word of
+  neither list, or no basis, is read as not liftable: a lift of such a notice concludes nothing and the notice stands.
+  `seat::liftable_basis` is the one reading. The review holder's reconsideration is not a lift and is untouched.
+- No second bite (CC 4.5.13). The moderator whose act was lifted may not take the same act on the same item again: a
+  takedown notice on a content row (any basis), a quarantine marker or a slashing verdict on a key (each state or outcome
+  its own act), a content withhold on an item (each class, `family_param`, its own act), a lone removal of an agent's
+  key. The moderator is a person, from any device. The second act concludes nothing where it rests on the lone path; a lone
+  removal that also carries the voices of the room's ordinary count concludes as the count's act. Another holder may act.
+  A lift is a concluded one in the act's own past; an act its author withdrew was not lifted. For a content withhold
+  present the class as `family_param()`.
+- **One key, several owner bindings: a person's and a room key's** (CC 3.2; the Constitution's answer of 2026-12-24: "A person's
+  binding gives the owner outside rooms; in a room the owner is the room key bound there; two owners of one kind are none").
+  A node's public key may be bound twice: by the person's key, and in each private room by the owner's room key there. Hand over ALL
+  the bindings of the key, and the roster rows of the voices (the rooms of room keys) that own: before 0.12 a store had to leave
+  the room keys' bindings out, because read together they were two owners and no owner. The crate now reads them apart. A room key
+  speaks in its room only. The general owner (`live_owner`, `live_binding`, `live_binding_at`, `owner_at_rows`, `nodes_of`,
+  `Seats::owner`, and every caller that asks "who owns n" with no room) is read over the bindings whose owner is a person; where no
+  person's binding was ever held, over the room-key bindings if they are all of one room (a key that lives in one room only), and
+  never for a key bound in two rooms. A person's binding withdrawn does not let a room key answer in its place. The owner in one room
+  (`live_owner_in`, `live_binding_in`, `owner_at_rows_in`, `Seats::owner_in`) is read over the bindings whose owner is a room key of a
+  voice of that room: other rooms' and persons' bindings are not read, and two voices of one room are none. A re-binding replaces
+  within its own class only. The room of a voice is its founding record's `room` (`SeatRow::room`); a voice that states none is one
+  class of its own (`live_owner_in_unstated`), and two such voices are rivals. Ask an agent's grant placed at a private room for the
+  owners in that room, and any other for the general ones.
+- A lone removal in force binds a later admission of the same key. An admission (an Offer of scope `agent`,
+  `Conf::Group`) with such a removal in its past, whose author still holds a member's seat over the room at the
+  heads the admission names, counts every such author as no voice and not in the base, by person, and needs two
+  voices or more. The authors are all of them, whatever order the rows arrived in. Where the author holds no
+  seat, or the removal is withdrawn, lifted or out of force, the admission is counted as usual. A lift is no such
+  admission. The same reading serves the seat rule's count and the fold over several tips.
+- That removal is in force only while the remover's standing (`moderate` in a community, a member's seat in a family) is, by the end rule: once an end of
   the standing is held (its own withdrawal, a counted removal of it, the holders' counted withdrawal of its
   duty), the removal ends nothing for that reader unless a receipt of it is held, and nothing puts it back: a
   moderator seated again (the same offer accepted again, or a new conferral) signs the removal again. Present a duty holder's
   receipt as a `SeatKind::Ack` row with `of()` the removal and no `room()`, signed by a person duty holder other
-  than the moderator; an agent's receipt keeps nothing. A reader's acknowledgement of a head keeps `room()` and `head()` as before. The room's count's
+  than the moderator (in a family, a member other than the remover); an agent's receipt keeps nothing. A reader's acknowledgement of a head keeps `room()` and `head()` as before. The room's count's
   receipt is the same row with `conf()` `Conf::Group`, `obj()` the removal's room, `head()` (each the removal's
   head or later), and the counting persons as signer and cosigners; it keeps the removal where more than half of
   the room's persons less the remover sign it, never fewer than two (the remover is no voice of it and not
@@ -1241,9 +1307,23 @@ presented by its entries, as `Recorded`. Call `blob::may_offer_under(.., held_un
 a row that has the audience; `Pending` is `#[non_exhaustive]`, so a match on it needs a wildcard. Sign no `here` for a row where
 `blob::custody_for(row, held_under, files, digest, rd)` is not `Allowed`; a `here` already signed for such a row is still read by
 `held_here` as a fact about where the bytes are, and never makes the offer. Where a row is withdrawn, pass
-`blob::kept_by_other_row(id, files, digest, held_under, rd)` as the `kept_elsewhere` fact of `erasure::may_erase`. What B's signer
+`blob::kept_by_other_row(id, files, digest, held_under, rd).is_kept()` as the `kept_elsewhere` fact of `erasure::may_erase` (see "The kind of a row's digest" below). What B's signer
 itself holds is the producer's duty: no door check. The audience of an entry row is read with the same `Readings` as the gates, and
 `audience::contains(a, b, person)` is public for a caller that asks the question alone.
+
+### The kind of a row's digest (0.12): custody, keeping, and what a store passes
+
+Every row that names a digest states, for that digest, one kind: `FileRow::digest_kind(&digest) -> Option<DigestKind>`, **required, no default**. It is your fact, per (row, digest); the kernel does not derive it from a family.
+- `DigestKind::File`: the row names the blob as a file or as evidence (`evidence_refs`): a `file:{version}` row, a manifest (build, file tree, installer, approval), a `holon:claim` naming blobs. A row serves each blob it names to its audience.
+- `DigestKind::Own`: the digest is of the row's own content that travels apart from it: the words of a message, the disclosure of a row. It is served under that same row, by the rule of its family alone.
+- `DigestKind::Consent`: own content that goes to a peer only under a consent naming the peer: a trace's body.
+- `None`: the row states no kind. It gives nothing and takes nothing.
+
+Pass **every held row naming the digest** in `files`, trace, message and disclosure rows included, each stating its kind; the entries of `HeldUnder::Recorded` state theirs too.
+
+**Custody** (`custody_for`, and so `may_offer`): for a `File` row, only `File` entries count (by audience or by author). Before the record, every live held row naming the digest must be a `File` row that qualifies, so a row of another kind, or one that states none, means no custody. For an `Own` row, custody is for that same row alone, under its own audience: recorded, the row is among the entries; before the record, it is the only live row naming the digest. For a `Consent` row the answer is `Custody::NeedsConsent`, whatever the audience and the entries: ask the consent (`consent::may_send`), not the audience. A row that states no kind has no custody. In `may_offer` the pending answer is `Pending::NeedsConsent` (`needs_consent`) where every row that serves is a `Consent` row; otherwise `CustodyNotForAudience` as before. `Custody`, `Pending` and `DigestKind` are `#[non_exhaustive]`/new: match with a wildcard.
+
+**Keeping** is a separate question from offering: a row's own bytes are not destroyed on another row's word. `kept_by_other_row` answers `Kept::{Goes, ByRow(id), Unstated(id)}` (`is_kept()` for the flag). A live other row (not withdrawn, taken down or lapsed) keeps the blob when it states `Own` or `Consent` and is placed or its placement waits (recorded: and is among the entries; before the record: always); when it states a `File` kind and, before the record, is placed (whatever other rows name the digest: what the bytes came under cannot be told, and destroying cannot be undone; offering stays closed by `custody_for`), or, recorded, its custody over the entries that have lost the withdrawn row is allowed or waits; or, where it states no kind, `Unstated(id)` (recorded: and is among the entries). A row that keeps by a stated kind wins over one that did not state it, so a store can count the bytes it kept only for want of a statement. The cost, before the record only: a row of another member that names a file's digest can keep the bytes on a node after a row of yours is withdrawn; with a record, only a row the bytes also came under keeps them. Where the withdrawn row is not a `File` row and the form is `PreRecord`, no `File` row keeps the bytes: they were held under the withdrawn row as no file.
 
 ## The study record read (`study`, 0.9.0): what Persist supplies
 
@@ -1390,6 +1470,8 @@ way (`placed(marker)`), so a marker that states its cohort scope at the commons 
 **The blob.** `blob::may_offer_unwithheld(files, custody, peer, holding, digest, link, bytes_held, readings, held_under, &|id| reader.withheld(id, &placed))` beside `may_offer_under`: `Offer::Withheld(marker)`
 where every row that names the digest is withheld; otherwise `Offer::Gates(verdict)`, the gates run over ALL the held rows with only the free rows serving: a withheld row (and one whose placement waits) is still
 read by custody under `HeldUnder::PreRecord` and `Recorded`, never a route to the bytes, so a quarantine never makes a file travel wider. The bytes are kept: withholding never deletes, and a release restores serving.
+
+**Membership rows (0.12).** A row of family `membership:*` (a resignation, an acceptance, a widening, a removal) that the subject issued is never withheld: they are its roster rows of the room (CC 3.1.9.2, ruled 2026-12-24). Present the family with `QuarantineRow::family_name()`. Its default is `None`, and a row that states no family stays withheld, so an adapter that has not added it keeps those rows withheld as before.
 
 **What it does not do.** It changes no count and hides nothing a node does not serve; a withheld row still concludes and is read. A marker's own standing (the end rule E1 to E8, a release, the members' lift) is
 `seat::act_in_force`, unchanged.
@@ -1930,6 +2012,15 @@ This replaces the 0.5.x resignation text above and WIRE_MAP G9's presentation.
   row is not held or not admitted); the rest are terminal. There is no token for "joins by vouch only", and no new
   token. A spent acceptance answers `membership_acceptance_unresolved`. The widening's own instant against the
   proposal's `expires_at` is read by the seat rule, not the door.
+- **Invitations expire** (CC 3.1.3.2 "Decline, withdrawal, expiry": "`expires_at` is REQUIRED on a proposal, after its
+  `asserted_at` and at most 30 days later"). A proposal that states no `expires_at`, no `asserted_at`, an end not after
+  the instant, or an end more than 30 days after it is not a proposal anyone can accept: `widening_enabled` answers
+  `Err(Refusal::ProposalExpiryInvalid)` (token `membership_proposal_expiry_invalid`: the text names none; terminal),
+  `admission_stands` seats nobody through it, and `proposal_state` answers `ProposalState::Invalid` (terminal: before any
+  reply, withdrawal, widening or the clock). Exactly 30 days is valid ("at most"). The 30 days is
+  `seat::PROPOSAL_MAX_DAYS`, measured in the unit of your instants: `SeatLaw::ticks_per_second` (unsaid, 0, reads as 1000,
+  the wire's millisecond `asserted_at`; `seat_law_text` states 1000). Present `asserted()` on a proposal: a fact not given
+  is read as missing, never as a permissive one.
 - The proposal's emitter is read active at the head the proposal names (no instant; Q11, FAIL-CLOSED until ruled), a
   device key counting for its person.
 - Two concurrent widenings spending one acceptance are contested and seat neither key. Ask `Seats::contested()` to
@@ -1993,14 +2084,14 @@ ids]))`. A store reads nothing through the reference while it is `Rivals`; a ref
 ### A proposal's state, and `role: member` (persist, 0.6.8)
 
 - `seat::proposal_state(&concluded, &law, &spec, &proposal_id, now)` answers where an invitation stands, for a
-  list of invitations: `ProposalState::{Waits(id), NotAProposal, Withdrawn, Contested, Declined, Joined(id),
-  Accepted(id), Expired, Pending}`, `as_str()` `waits`, `not_a_proposal`, `withdrawn`, `contested`, `declined`,
+  list of invitations: `ProposalState::{Waits(id), NotAProposal, Invalid, Withdrawn, Contested, Declined, Joined(id),
+  Accepted(id), Expired, Pending}`, `as_str()` `waits`, `not_a_proposal`, `invalid`, `withdrawn`, `contested`, `declined`,
   `joined`, `accepted`, `expired`, `pending`. Server's states map one to one (pending, accepted, joined, declined,
   expired, withdrawn; `contested` is shown as the text says: both replies held). Present the rows as for
   `widening_enabled` (above); the answer reads the same replies, withdrawal and vouch.
 - `now` is YOUR instant, in the unit of `expires()` (the crate has no clock): `Expired` is `now >= expires`, or a
   proposal that states no end. The answer is a reading AT `now`: the same rows can answer `pending` and later
-  `expired`. Precedence: waits and not_a_proposal, withdrawn, contested, declined, joined, accepted, expired,
+  `expired`. Precedence: waits and not_a_proposal, invalid, joined, withdrawn, contested, declined, accepted, expired,
   pending: a terminal reply is read before time (declined after its end is declined), a join is final, an
   acceptance is read before time (accepted, then past its end, is accepted).
 - A withdrawal of a proposal is the ordinary one: a concluded `SeatKind::Withdraw` with `target()` the proposal,
@@ -2379,6 +2470,8 @@ reading CC 4.5.13 states over it. `models/causal_kernel/moderation.py` is the re
   `voices_needed(members less author)` less the voices counted (`0` once lifted); `unheard` the members with no counted
   objection while the window is open (a stale or late objection leaves its signer unheard), none after it closed; where
   `needed` exceeds `unheard.len()` no lift is possible ("Where the author is one of two members no lift is possible").
+- **A contested count (0.12).** `Vote::read` gives `Vote::Contested` where either count is contested (two landings that stand state different outcomes), and `report_state` keeps such a report `Open` in plain view at any time, past the close too: no tombstone, no gate (CC 4.5.13, "How the fallback closes"). A moderator's keep, a withhold, a lift and a takedown still come first. Match `Vote` with a `Contested` arm.
+- **Whether the act's window closes (0.12).** `lift_standing` and `objections_missing` take a last argument, `moderation::WindowCloses`. Its default, `WindowCloses::Yes`, is the close as before: pass `WindowCloses::default()` for every act but one. Pass `WindowCloses::No` for the lift of a lone removal of an agent's key (CC 4.5.13, "The lift of an agent's removal"): that act reads no window, so no objection is late and `Stands` stays `open: true`. The freshness rule still applies to it.
 - **What the lift does not reach**: an immediate-removal basis and a ruling on a privately filed report are not objectable
   (CC 4.5.13); the caller does not present them.
 - **What persist gathers**: the proposal, its ballots and the moderator acts for the window lane and the seat lane; the
@@ -2454,4 +2547,68 @@ possibly a third and puts the room in `open`. **While a room is in `open`, found
 proof that is only slow would leave a lasting duplicate); write to `chat` meanwhile if there is one. In a room of two with exactly two voices the Server takes the second voice as the other person without waiting for
 its proof (it knows whom the room is with, `pair_with`): state that voice in the facts (`Facts::voice(room, person, voice)`) as the person of `pair_with`; then the kernel and the Server agree and the everyday case never waits.
 A third voice is stated only when proven. A room of two is read from the founding row's `cohort_subkind: pair`; `pair_before` is only the host's bridge for rooms founded before that existed.
+
+## Does an agent act in a room under its owner's trace consent (`agent_consent`, 0.12): what a store and a screen supply
+
+CC 4.5.4 "An agent acts in a room under its owner's trace consent", CC 3.3.1 `consent:community_trust`; the rules page is `models/causal_kernel/AGENT_CONSENT.md`. It reads no clock and no arrival order: rows and their causal past only.
+
+**What to supply.** `agent_consent::AgentConsentRow`, beside `RefusedPeerRow` (so the family, the seat reads and the key reads you already present are the ones it uses). **Required, with no default**: `act_room()` (the room the row acts in), `act_verb()` (`accepts`, `withdraws`, `recants`, or `None`), `act_targets()` (what a withdrawal, a recant or an acceptance is of) and `grant_placed()` (a grant's `GrantPlace::Room(id)`, `Commons` or `Unstated`). Read from the traits you already have: `cites()`, `head()`, `subjects()`, `to()`, `cosigners()`. Optional: `grant_attested()`, `key_about()`, `identity_key()` and `agent_voice()` (your own fact of the agent's voice key; none means an identity row about any key but the signer's is bound). A row that leaves a fact unstated waits (family, room, head, a placement, a key row's subject) or gives no consent (no cites, no subjects); none of them reads as a row that acts. A row or a parent that is not held waits on the least one missing.
+
+**What a store must make sure of.** Only the agent's OWN owner's grant counts. For a row to act, the store must hold, in the row's own causal past (its `names`), the agent's owner-binding (an `owner` offer of the agent's key, signed by the key and by its owner) and the grant, and the grant must have its node's owner-binding in ITS past. The node's owner (read in the grant's past) and the agent's owner (read in the row's past; for `may_act` over every row held) must be the same person; a device of that person counts. A grant of another person's node, or one whose node binding is not in its past, is `NoConsent::NotOwner`: no grant, and its revocations and regrants change nothing for this agent. The agent's own binding not held at all makes the answer wait on `Missing::Owner(agent key)`; held but no one owner reads (two owners, withdrawn, revoked, unaccepted) is `NotOwner` for every grant. Present the grant's `grant_attested()` (the node) too: without it the grant counts for nobody.
+
+**Agents seated as members.** A key the rows know as an agent's (a registration that says agent, or an agent's voice in a private room, read from every row held) is bound whether it is seated as `agent` or as `member`; a `member` unseat of such a key is its removal too. Present `SeatRow::agent_registration` and the held records of the voice as for the other agent reads.
+
+**A grant placed at a private room asks the owners in that room** (OWNERS.md; the Constitution's answer of 2026-12-24). A grant whose `placed` room is a private community (its founding row says `membership` private) asks both owners, the node's and the agent's, IN that room: the owner read over the bindings whose owner is a room key of a voice of that room (`seat::live_binding_in`, `seat::owner_at_rows_in`). A grant placed anywhere else, in the Commons or in a public room, asks the general owners (the person's bindings). The agent's owner is read once per class of the grant weighed. The store therefore hands over all the bindings of the agent's key and of the node's, the person's and each room key's, and the roster rows of the voices that own. A private room's class with no binding of the agent is `not_owner`, never a wait (a stranger can place a grant at any private room); `waits` on the agent's owner is only for an agent with no binding of any class. **The room must be the same object in two places:** the room a voice's founding row states (`SeatRow::room`) and the room an act states (`act_room`, and the grant's `placed`) must be the same `Obj`, so a store that knows a room only by its group id must say that id for both, as `Obj::Row`.
+
+**Two calls.**
+- `agent_consent::acts_under(&concluded, &law, &spec, &row_id) -> ActsUnder`: for a **store**, whether this row, signed by an agent's key, concludes. `Acts(grant)` (the least cited grant that stands): admit and serve it. `NotBound(why)` (a self room, no agent seat at the head the row names, or one of the exemptions): the consent rule does not apply; read the row by its other rules. `Nothing(why)` (`Revoked`, `NoGrant`, `NotNamed`, `GrantAuthor`, `PlacedElsewhere`): the row concludes nothing. `Waits(Missing)`: do not decide; the row, the fact or the agent's owner-binding is named, so ask again when it arrives.
+- `agent_consent::may_act(&concluded, &law, &spec, &key, &room_id, &heads) -> MayAct`: for a **screen** or a node about to sign, whether this key may act in this room now, reading the roster at the heads you name. `Yes(grants)` with every grant that stands: show the agent's controls. `NotSeated`, or `Removed(unseat_row)` (a concluded unseat ended the seat; whether it is in force or lifted is the window's to say), `Revoked { party, row }` (the party that revoked and the revocation row, which the screen can name), `NoGrant`: do not offer them. `Waits(Missing)`: show nothing yet. It waits only on rows that matter to the agent (the roster rows at the heads, its owner-binding, the grants that count for it with their node bindings, their revocations); a gap in any other row is nobody's wait here, while `acts_under` waits on any row missing from the row's own past. Where several revocations are unanswered it names the least row id.
+
+The two calls agree: a row that has every row held in its past and cites a grant acts exactly where `may_act` lists that grant. The reasons come in one order in both (read, seat, missing row or fact, revoked, no grant). An exemption is by FAMILY (`agent_consent::EXEMPT`, the registry's exact strings; a family not listed is bound), and an acceptance or a withdrawal by verb and by its target: its own seat, its own rows, a grant that names it. Build the `Concluded` set once per held set and ask as often as you like.
+
+## The gather for a refused peer (`refused_peer_gather`, 0.12): what a store answers, and the loop it writes
+
+`refused_peer::Reader` answers over every row held. A store cannot hand over every row for each arriving row, so the gather says, round by round, which few rows the answer needs, then runs that same reading over exactly those rows. **Its answer is the full reading's, always**, waits included. The rules are in the full reading and are not restated: the page is `models/causal_kernel/REFUSED_PEER_GATHER.md`.
+
+**Changes to the full reading (0.12).** Line 5 is the text's: "a row named by a row the node holds whose signer the node knows". The node knows a key of its own person (its voices among them), a device of a contact of that person, a key seated now in a room its person is seated in, and a key of the host's trust set (`Facts::trusted`, empty by default: nobody). A row by any other key brings in nothing of the peer's, and the row waits for the row it names; so a fresh key no longer carries a refused person's post in. `Reader::knows(k)` decides one key; `Facts::voices` is a SET of voices per private room (`BTreeMap<room, BTreeSet<key>>`). Two methods are required on `RefusedPeerRow`: `roster_name()` (the name of the roster the row is on: the identity key of a self's or a voice's roster, the group id of a room, stated by the row beside `obj()` because a group id is not a row id) and `row_kinds()` (a change of a roster, a vote on one, both, or neither).
+
+**The loop.**
+```
+let mut got = Got::new();                                    // keep `prepare`'s part until a row it read changes
+loop {
+    match step(&node, &row, concluded, &facts, &got, &law, &spec, prepared.as_ref()) {
+        Gather::Done(take) => break take,                    // Taken | NotTaken(refusal) | Waits(..)
+        Gather::Ask { questions, pasts } => {
+            for q in questions { got.give(q, store.ask(q), store.unreadable(q)); }     // IsNamed: got.give_named(id, yes)
+            for p in pasts { for (a, v) in store.in_past(p.row, p.others) { got.give_past(p.row, a, v); } }
+        }
+        Gather::Waits(x) => break wait_on(x),
+    }
+}
+```
+`prepare(node, facts, got, ..)` is the same loop for the node's part (the refusals in force and the keys of its person): it is the same for every arriving row, and `Prepared::rests_on` names the questions it rests on. `known(part, ..)` is a gather of its own for one part of the known set (`Person`, `Contacts`, `Room(group)`, `Trusted`) for a store that keeps the set as a table; `bytes_of`, `claim` and `yes` answer 1.4 and 1.5. The step is a pure function of its input: no state, the same `got` in any order gives the same answer, it never asks a question that is in `got`. An empty answer is an answer ("asked, none held"). No refusal held: one round. A row from someone never refused asks no past question, no `RoomRoster`, no `IsNamed`.
+
+**The questions** (`refused_peer_gather::Question`, `#[non_exhaustive]`; one index lookup each; none returns a room's content). The store maps each to its families and columns:
+
+| question | the rows | looked up by | asked when |
+|---|---|---|---|
+| `Refusals(node)` | `config:refused_peer`, `config:admission` about the node | family, subjects | first, always |
+| `Row(id)` | that row | id | a row the reading must read is named and not given |
+| `Ends(id)` | withdrawals of `id` | kind withdraw, target | a refusal, offer, acceptance or binding is read |
+| `Owners(k)` | every owner-binding about `k`, a person's and a room key's; their acceptances come by `NamersIn` | scope owner, obj | `k` may be a node |
+| `Seats(k)` | offers and unseats naming `k` on a self's or voice's roster | to, obj | `k` may be a device |
+| `Roster(name)` | the roster rows of a self's or voice's roster, never content | roster name (the identity key) | a key's seat or removal there must be judged |
+| `RoomRoster(group)` | the roster rows of a room (`group:roster`, `membership:*`), never content | the group id the row states | only for a row that may be from a refused peer, and the `Room` part |
+| `NamersIn(id)` | the votes, receipts and replies on a change or binding: rows naming `id` under a wire role of `VOTE_ROLES` and of a wire family of `VOTE_FAMILIES` (both filtered inside the lookup) | role, family | for each roster change and binding read |
+| `IsNamed(id)` | yes or no: does a held row whose signer the node knows name `id` | names, the known set | the arriving row only, only at line 5 |
+| `KeyRows(k)` | key records and revocations of `k` | kind, key, succ_of | a line or a signer's standing reads them |
+| `Contacts(k)` | owner-bindings the person `k` authors, addressed to someone | scope owner, to, for_key | the `Contacts` part only |
+
+`IsNamed` is the store's join: it keeps the known set (the parts' union) and answers yes or no without walking rows that strangers can write; `touched_by` and `touched_by_part` say when to ask again.
+
+**The contract on complete pasts.** A row the store GIVES has its past complete. `in_past(b, [a, ..])` is the store's exact answer for each `a`: `Yes` is a yes in spite of a gap; a `No` over a past with a gap is never given. The step asks it once, in one question per row, only where the row may be from a refused peer (and in `prepare`), for the pairs the rows' names leave open; a yes is added as ancestry beside what the rows name (`Graph::with_order`, which leaves `names()` as the row's own, and `cut::WithOrder` around your spec, which carries the pairs through every graph the seat's readings rebuild from the rows they are handed). **No row between two others is ever handed over**: the store answers `in_past` and nothing more. `Waits(row)` is for the arriving row alone; any `Waits` makes the row wait on the row it names. A store may keep a yes or a no between held rows, never a `Waits`. A row held whose signer is NOT proven is absent for every question. A row whose signer IS proven and whose past is not all held is not given: it is listed beside the answer it would have been in (`Got::give`'s `unreadable`: its id and its signers). It counts only where the key the question asks about signed it itself: for `Seats(K)`, `Owners(K)` and `KeyRows(K)` of the arriving row's signer, that row waits on it; for `Refusals(node)`, where the node or a key of its live owner signed it, every row waits on it; for every other question it is absent, which leaves the refusal or the seat standing and never the permissive answer.
+
+**When to drop a kept answer.** For each landed or erased row, ask `touched_by(&question, &row)` of each kept answer (and `touched_by_part(&part, &row)` of each kept part of the known set): it may say yes too often, never no wrongly. Ask each question a landed row touches again, before giving the answers to the round: the answer is then that of the store as it stands at the last round. A kept `Prepared` is dropped when any row touches a question in `rests_on`. A past answer between two held rows never changes.
+
+**What a wait names.** A wait on a room whose founding row is not held names its group id (the one the row states), not a row id.
 

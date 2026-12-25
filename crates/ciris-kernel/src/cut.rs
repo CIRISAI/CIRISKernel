@@ -75,6 +75,13 @@ pub trait CutSpec<R: Row> {
     fn target_assents(&self, policy: &str) -> bool {
         policy == "self_roster_evict"
     }
+    /// Ancestry no held row states, `(b, a)`: `a` is in `b`'s past though no row between them is held (the answers a store gave, as
+    /// [`crate::graph::Graph::with_order`] reads them). Empty, the default, for a host that holds every row; the refused-peer gather's
+    /// spec says it. A reading that rebuilds a graph from some rows and has no parent graph to hand ([`crate::graph::Graph::sub`]) builds it
+    /// with these pairs. One spec per reading: the order is constant for a reading, so no memo of a reading is keyed by it.
+    fn order(&self) -> &[(R::Id, R::Id)] {
+        &[]
+    }
     /// Whether landing `l` STANDS (CC 3.3.6.4, "Recount" and "The outcome"): the lone-path window it lands is landed
     /// under the recount of the rows concurrent with it, and `l` is one of the landings that say so. A landing that
     /// does not stand ends nothing and seats nothing. Default `true`, the earlier reading (a concluded landing that
@@ -281,5 +288,68 @@ impl<'c, 'a, R: Row, S: CutSpec<R>> Cut<'c, 'a, R, S> {
             (_, 0) => Holder::Empty,
             _ => Holder::Conflict,
         }
+    }
+}
+
+/// A spec with ancestry no held row states: every method is the inner spec's, and [`CutSpec::order`] is `order`. The refused-peer gather
+/// wraps the host's spec in it. Each method of [`CutSpec`] is delegated, the defaulted ones too: one left out would silently change answers.
+pub struct WithOrder<'s, S, I> {
+    /// The spec every answer but the order is the inner one's.
+    pub inner: &'s S,
+    /// The pairs `(b, a)`: `a` is in `b`'s past.
+    pub order: &'s [(I, I)],
+}
+
+impl<R: Row, S: CutSpec<R>> CutSpec<R> for WithOrder<'_, S, R::Id> {
+    type Slot = <S as CutSpec<R>>::Slot;
+    type Say = <S as CutSpec<R>>::Say;
+    fn key_slot(&self, k: &R::Key) -> Self::Slot {
+        self.inner.key_slot(k)
+    }
+    fn on_slots(&self, r: &R) -> BTreeSet<Self::Slot> {
+        self.inner.on_slots(r)
+    }
+    fn cuts_of(&self, r: &R) -> BTreeSet<Self::Slot> {
+        self.inner.cuts_of(r)
+    }
+    fn says(&self, r: &R) -> Self::Say {
+        self.inner.says(r)
+    }
+    fn need(&self, r: &R) -> usize {
+        self.inner.need(r)
+    }
+    fn rejects(&self, r: &R) -> Vec<R::Id> {
+        self.inner.rejects(r)
+    }
+    fn is_voice_for(&self, cosign: &R, cut: &R) -> bool {
+        self.inner.is_voice_for(cosign, cut)
+    }
+    #[allow(clippy::type_complexity)]
+    fn trust_root(&self) -> Option<&dyn crate::root::RootView<R::Id, R::Key, crate::seat::Obj<R::Id, R::Key>>> {
+        self.inner.trust_root()
+    }
+    fn key_view(&self) -> Option<&dyn crate::key_end::KeyView<R::Id, R::Key>> {
+        self.inner.key_view()
+    }
+    fn links(&self) -> Option<&crate::seat::Links<'_, R>> {
+        self.inner.links()
+    }
+    fn held_records(&self) -> &[&R] {
+        self.inner.held_records()
+    }
+    fn target_assents(&self, policy: &str) -> bool {
+        self.inner.target_assents(policy)
+    }
+    fn landing_stands(
+        &self,
+        c: &crate::layers::Concluded<'_, R>,
+        law: &crate::seat::SeatLaw,
+        l: usize,
+        cut_counts: &dyn Fn(usize) -> bool,
+    ) -> bool {
+        self.inner.landing_stands(c, law, l, cut_counts)
+    }
+    fn order(&self) -> &[(R::Id, R::Id)] {
+        self.order
     }
 }

@@ -1,5 +1,51 @@
 # Changelog — ciris-kernel
 
+## [0.12.0]
+
+Households, blocking and moderation. Pinned text: CIRISConstitution rc24 `ac965531`. Breaks are listed first; each new required method is a fact only the store has.
+
+**Breaking for a host**
+
+- `seat::SeatRow::duty_holders_carried()` is required: whether the row's payload carries a `duty_holders` member at all.
+- `blob::FileRow::digest_kind(digest)` is required: whether the row carries the digest as a `File`, as its `Own` content, or as content that goes under a `Consent`; `None` where the store does not know.
+- `refused_peer::RefusedPeerRow::roster_name()` and `row_kinds()` are required (the gather asks rosters by name and tells a change from a vote).
+- `refused_peer::Facts::voices` holds a SET of voices per private room; `Facts` gains `trusted`.
+- `moderation::Vote` gains `Contested`; `moderation::lift_standing` and `objections_missing` take a last argument `WindowCloses`.
+- `blob::kept_by_other_row` answers `Kept` (goes; kept, by which row; kept because a row did not state its kind), no longer a bool: `.is_kept()` is the old answer. `blob::Custody` and `blob::Pending` gain `NeedsConsent`.
+- `quarantine::QuarantineRow::family_name()` has a default that keeps a row withheld: supply it.
+
+**New**
+
+- `refused_peer_gather`: does a node take a row from a peer it refuses, without handing over the store. `prepare` (the node's part, kept), `step` (one arriving row), `known` (the keys the node knows, in parts) and `bytes_of`
+  answer or say which few rows they need, one index lookup each; `touched_by` says when a kept answer is to be asked again. Its answer is the full `Reader`'s. An ordinary message asks nothing about the past, and nothing it
+  asks grows with the room or the store. `tests/fixtures/refused_peer_gather.json` holds every round of its cases.
+  A change of a self's or a voice's roster whose `roster_name()` is `None` makes the gather wait on that row. Name a room's roster rows too: nothing else reports a missing one.
+- `cut::CutSpec::order()` (default: none), `cut::WithOrder` and `Graph::order`: an order between rows the store states beside the names, carried through every graph a reading rebuilds. A host leaves it alone.
+- `agent_consent` (CC 4.5.4): `acts_under`, whether an agent's row in a family or a community acts under its owner's trace consent, and `may_act`, whether an agent may act in a room now and if not why. Only a grant of the agent's own
+  owner counts, and only that owner's side revokes. Causal past alone; no instant is read.
+- `seat::founding_reading` and `founding_entries` (CC 4.5.4): a community's founding record stands, stands with no moderator named, or is refused with its reason.
+- `seat::live_owner_in`, `live_binding_in`, `owner_at_rows_in`: a key's owner in one private room.
+- `seat::ProposalState::Invalid` and `Refusal::ProposalExpiryInvalid`; `seat::liftable_basis`; `seat::overturn_needed`, the one threshold of a lift.
+
+**Same signature, different answer**
+
+- **Who owns a key** (`live_owner`, `live_binding`, `owner_at_rows`, `nodes_of`, and all that read them). A key bound by a person and, in a private room, by a room key read as having two owners, so none, and an owner's refusal of a
+  peer made after the room binding was not in force. The two are read apart now: the person owns the key outside rooms, a room key owns it in its room, and neither replaces the other. Hand over every binding of a key, and the roster
+  rows of the room voices that own.
+- **An agent in a family** (CC 4.5.13). A family seats agents, and any member removes an agent's key alone. In families and communities, the remover's own withdrawal brings the agent back, and while the removal is in force
+  and the remover still a member, a new admission of the key counts without the remover and needs two voices. The lift of an agent's removal reads no window.
+- **Removing a person from a family** takes two voices besides the person removed (CC 3.1.3.2), so in a family of two nobody is removed. Under `founder_only` a founder still removes alone. This replaces the reading of 2026-11-30.
+- **An invitation** whose `expires_at` is absent, not after its `asserted_at`, or more than 30 days later is invalid for good (CC 3.1.3.2). It never expired before where the member was absent.
+- **A community's founding record** that names a duty holder who did not sign, names none though several signed, or leaves a declared duty unheld seats nobody (CC 4.5.4).
+- **A members' lift** of a takedown on an immediate-removal basis concludes nothing (CC 4.5.13). **A moderator whose act was lifted** does not repeat it on the same item alone.
+- **A contested members' vote** on a report leaves the report as it is; it read as removed at the window's end.
+- **A quarantined key's** `membership:*` rows of the room are served: a member's leaving reaches the room (CC 3.1.9.2).
+- **Custody** (CC 3.1.3): bytes are held for a file only where they came under a file row. A trace's body answers `NeedsConsent`; a message's words and a disclosure are served under their own row alone. A live row keeps its own content whatever other rows name it.
+- **A refused peer** (CC 3.4): a row that a held row names is taken only where the node knows that row's signer (its own person, a contact, a member of a shared room, a trusted key). A peer's node is known by a room binding too.
+
+**Not in this release**: the wait for a duty holder's receipt in a private room (CC 4.5.5; the text names no member for it yet), one member's admission of a person after a lost key (`family_lone_admit`, CC 3.3.4), and the moderator election as the text now states it (0.13). The policy and acts tables keep
+their own pin: they carry the three rows of an agent in a family, and neither `family_lone_admit` nor the removal of `election_open`.
+
 ## [0.11.2]
 
 A patch. No API change. Pinned text: CIRISConstitution rc24 `d1dfb2e5` (one sentence added to CC 2.4.1.1: the rules for a voice, a seat and a founding record hold whether or not a

@@ -49,7 +49,7 @@ def receive(name, files, custody, want, row=None, holding=("alice",), lk=RCV, w=
 THEIRS = cust("c2", holder="alice")
 # a statement that is no file of that blob (its own digest is another): its `redacted_claim_keys` holds the blob's digest
 # (CC C18), so it is the naming row. The caller presents it as a file row of the gate (`FileRow`)
-STMT = dict(file_row("s1", "d9", signer="alice"), redacted_claim_keys=["d1"])
+STMT = dict(file_row("s1", "d9", signer="alice"), redacted_claim_keys=["d1"], digest_kinds={"d9": "file", "d1": "own"})   # a disclosure of a row: d1 is its OWN
 # a row that cites its blob by digest (a file-tree manifest's, CC 3.1.2.1): its bytes are never in the row (CC 5.3.2)
 CITED = dict(file_row("m1", "d1", signer="alice"), carries_bytes=False)
 SMALLK = link(attributed="bob", size=100)
@@ -64,13 +64,14 @@ APPR = dict(file_row("a1", "d1", signer="alice"), family="agent_files:build:linu
 # tree blob's one entry states (the host's fact: None until that blob is held and checked), `chunks` the chunk manifest's list where chunked
 def inst(entry, chunks=None, i="i1", **kw):
     return dict(file_row(i, "d2", signer="alice"), family="agent_files:installer:linux", carries_bytes=False,
-                installer={"tree": "d1", "own": "d2", "entry": entry, "chunks": chunks}, redacted_claim_keys=list(chunks or ()), **kw)
+                installer={"tree": "d1", "own": "d2", "entry": entry, "chunks": chunks}, redacted_claim_keys=list(chunks or ()),
+                digest_kinds=dict({"d2": "file"}, **{c: "file" for c in chunks or ()}), **kw)
 
 
 HAVE2 = cust("c3", digest="d2")
 STUDY = [dict(file_row("st%d" % i, "d1", signer="alice"), family=f, carries_bytes=False)
          for i, f in enumerate(("study:statement", "study:comparison", "study:link", "study:use"))]
-HCMANY = dict(HC, id="h3", digest="d9", redacted_claim_keys=["d1", "d2"])       # one row citing three blobs
+HCMANY = dict(HC, id="h3", digest="d9", redacted_claim_keys=["d1", "d2"], digest_kinds={"d9": "file", "d1": "file", "d2": "file"})       # one row citing three blobs
 SHP_O = link(attributed="bob", size=BIG, shaping="shaped_only")
 SHP_R = link(attributed="alice", size=BIG, shaping="shaped_only")
 UNS_R = link(attributed="alice", size=BIG, shaping="none")
@@ -449,6 +450,33 @@ RWT = file_row("rw", "d1", signer="alice", scope="community", room="r1", names=[
 MWT = dict(file_row("mw", "d1", signer="alice", scope="community", room="r1", names=["r1"]), family="provenance:build_manifest:linux",
            carries_bytes=False)
 CUS = dict(file_row("cu", "d1", signer="alice"), family="custody:ack", carries_bytes=False)
+# rows that name the digest as OWN content (the words of a message, a disclosure of a row) or as CONSENT content (a trace's body), CC 3.1.3, 3.1.5, 6.1.5
+def kind_row(i, kind, signer="alice", via="digest", **kw):
+    """A row naming d1 with the stated kind: its own `digest` (the message's words, the trace's body) or, as a disclosure, a `redacted_claim_keys` entry."""
+    r = dict(file_row(i, "d1" if via == "digest" else "d9", signer=signer, **kw), digest_kinds={"d1": kind, "d9": "file"})
+    if via != "digest":
+        r["redacted_claim_keys"] = ["d1"]
+    else:
+        r["digest_kinds"] = {"d1": kind}
+    return r
+
+
+TRW = dict(kind_row("tr", "consent"), family="trace:body:v1")                                  # a trace's body, at everyone
+MSW = dict(kind_row("ms", "own"), family="chat:message")                                        # a message's words, at everyone
+DSW = kind_row("ds", "own", via="redacted")                                                    # a disclosure of a row, at everyone
+TRB = dict(kind_row("trb", "consent", signer="bob", scope="self"), family="trace:body:v1")    # authored by B's signer
+UNS = {k: v for k, v in dict(file_row("un", "d1", signer="alice"), family="trace:body:v1").items() if k != "digest_kinds"}   # states nothing
+DISC = DSW
+TRR = dict(kind_row("trr", "consent", signer="bob", scope="community", room="r2", names=["r2"]), family="trace:body:v1")   # a trace in room r2
+UNSR = dict(UNS, id="unr", scope="community", room="r2", names=["r2"])                             # an unstated row in room r2
+TRWAIT = dict(TRW, id="tw", scope="community", room="r1", names=["r1"])
+# the same rows where they serve no one (scope self: the peer bob is not in their audience): their own route never answers an offer
+TRS = dict(kind_row("trs", "consent", scope="self"), family="trace:body:v1")
+MSS = dict(kind_row("mss", "own", scope="self"), family="chat:message")
+DSS = kind_row("dss", "own", via="redacted", scope="self")
+MSR = dict(kind_row("msr", "own", signer="bob", scope="community", room="r2", names=["r2"]), family="chat:message")      # an OWN row in room r2
+MS2 = dict(MSW, id="ms2")
+MSZ = dict(MSW, id="zm")
 
 
 def cw(**kw):
@@ -503,6 +531,59 @@ CUSTODY = [
               w=cw(lacks={"rw": "m1"})),
     cust_case("custody: a custody row naming the digest is no held row", [CUS, RB], None, "rb", "allowed"),
     cust_case("custody: the row asked about is not placed", [AD], ["ad"], "ad", "not_for_audience"),
+    # the kind of row the bytes came under (CC 3.1.3, CC 3.1.5)
+    cust_case("custody: a trace row placed widely is no entry: a file row's custody is not given by it", [TRW, RB], ["tr"], "rb", "not_for_audience"),
+    cust_case("custody: a message row placed widely is no entry", [MSW, RB], ["ms"], "rb", "not_for_audience"),
+    cust_case("custody: an unstated row asked about gives nothing and takes nothing", [UNS], ["un"], "un", "not_for_audience"),
+    cust_case("custody: an unstated row asked about is no file row whatever file entry has its audience", [FED, UNSR], ["f1"], "unr",
+              "not_for_audience"),
+    cust_case("custody: a trace row authored by B's signer is no entry by author either", [TRB, RB], ["trb"], "rb", "not_for_audience"),
+    cust_case("custody: a row that states nothing is no file: an unstated entry gives no custody", [UNS, RB], ["un"], "rb", "not_for_audience"),
+    cust_case("custody: a disclosure's cited digest is no file: the entry gives no custody", [DISC, RB], ["ds"], "rb", "not_for_audience"),
+    cust_case("custody: bytes under a trace row and under a file row: the file row counts on its own", [TRW, RA, RB], ["tr", "ra"], "rb",
+              "allowed"),
+    cust_case("custody: bytes under a trace row and under a file row without the audience: not allowed", [TRW, SA, RB], ["tr", "sa"], "rb",
+              "not_for_audience"),
+    cust_case("custody: pre-record, a wide trace row beside B's file row: no custody", [TRW, RB], None, "rb", "not_for_audience"),
+    cust_case("custody: pre-record, a message row beside every file row with the audience: no custody", [MSW, RA, RB], None, "rb",
+              "not_for_audience"),
+    cust_case("custody: pre-record, a row that states nothing beside B's file row: no custody", [UNS, RB], None, "rb", "not_for_audience"),
+    cust_case("custody: pre-record, a trace row withdrawn is not among the held rows", [TRW, RB], None, "rb", "allowed",
+              w=cw(withdrawn={"tr": [("x", 1)]})),
+    cust_case("custody: pre-record, a trace row whose placement waits is no file: no custody, not a wait", [TRWAIT, RB], None, "rb",
+              "not_for_audience", w=cw(lacks={"tw": "m1"})),
+    # CONSENT (a trace's body): the word of its own, whatever the audience and the entries
+    cust_case("custody: a trace row asked about gives no custody, its own row included: needs_consent", [TRW], ["tr"], "tr", "needs_consent"),
+    cust_case("custody: a trace row asked about whose audience an everyone file entry contains: needs_consent still", [FED, TRR], ["f1"], "trr",
+              "needs_consent"),
+    cust_case("custody: a trace row asked about, pre-record: needs_consent", [TRW], None, "tr", "needs_consent"),
+    cust_case("custody: a trace row asked about, no entry: needs_consent (not the audience's answer)", [TRR], [], "trr", "needs_consent"),
+    # OWN (a message's words, a disclosure of a row): custody to that same row only, under its own audience
+    cust_case("custody: a message row asked about is held where it is among the entries", [MSW], ["ms"], "ms", "allowed"),
+    cust_case("custody: a message row asked about, pre-record and alone", [MSW], None, "ms", "allowed"),
+    cust_case("custody: a disclosure row asked about for the digest it cites, pre-record and alone", [DISC], None, "ds", "allowed"),
+    cust_case("custody: a disclosure row asked about, among the entries", [DISC], ["ds"], "ds", "allowed"),
+    cust_case("custody: an own row's entry is not another's: no entry for it, no custody", [MSW, MSR], ["ms"], "msr", "not_for_audience"),
+    cust_case("custody: an own row is not held for by a file entry whose audience contains it", [FED, MSR], ["f1"], "msr", "not_for_audience"),
+    cust_case("custody: an own row is not held for by a file entry authored by its signer", [SB, MSR], ["sb"], "msr", "not_for_audience"),
+    cust_case("custody: an own row with itself and a file row among the entries is held", [FED, MSR], ["f1", "msr"], "msr", "allowed"),
+    cust_case("custody: pre-record, an own row beside a file row: the other row is held too, no custody", [FED, MSR], None, "msr", "not_for_audience"),
+    cust_case("custody: pre-record, an own row beside another own row", [MSW, MS2], None, "ms", "not_for_audience"),
+    cust_case("custody: pre-record, an own row beside a trace row", [MSW, TRW], None, "ms", "not_for_audience"),
+    cust_case("custody: pre-record, an own row whose beside-row is withdrawn is alone", [MSW, FED], None, "ms", "allowed",
+              w=cw(withdrawn={"f1": [("x", 1)]})),
+    cust_case("custody: an own row that is not placed is no custody even among its own entries", [dict(MSW, scope="addressed", names=["bob"])],
+              ["ms"], "ms", "not_for_audience"),
+    cust_case("custody: an own row withdrawn is no custody", [MSW], ["ms"], "ms", "not_for_audience", w=cw(withdrawn={"ms": [("x", 1)]})),
+    # someone else's file row names the words of a message, a disclosure's digest, a trace's body: no custody, both forms
+    cust_case("custody: a file row, the message's words held under the message only (recorded): no custody", [RB, MSW], ["ms"], "rb",
+              "not_for_audience"),
+    cust_case("custody: a file row, the message's words held beside it (pre-record): no custody", [RB, MSW], None, "rb", "not_for_audience"),
+    cust_case("custody: a file row, a disclosure's digest held under the disclosure only (recorded): no custody", [RB, DSW], ["ds"], "rb",
+              "not_for_audience"),
+    cust_case("custody: a file row, a disclosure's digest held beside it (pre-record): no custody", [RB, DSW], None, "rb", "not_for_audience"),
+    cust_case("custody: a file row, a trace's body held under the trace only (recorded): no custody", [RB, TRW], ["tr"], "rb", "not_for_audience"),
+    cust_case("custody: a file row, a trace's body held beside it (pre-record): no custody", [RB, TRW], None, "rb", "not_for_audience"),
 ]
 
 CONTAINS = [  # (name, a, b, want): "E" everyone, else a list of keys; the persons are PERS
@@ -529,13 +610,66 @@ KEPT = [  # (name, files, entries [None: pre-record], withdrawn id, want)
     ("kept: no other row", [RA], ["ra"], "ra", False),
     ("kept: pre-record, the withdrawn row alone keeps nothing", [RA], None, "ra", False),
     ("kept: pre-record, every other held row has the audience", [FED, RB], None, "f1", True),
-    ("kept: pre-record, a narrower held row is among the held rows", [FED, RB, SA], None, "f1", False),
+    ("kept: pre-record, a narrower held row is among the held rows: a placed file row keeps (custody only closes the offer)", [FED, RB, SA], None,
+     "f1", True),
+    ("kept: pre-record, a member's file row of their own keeps the bytes after my row is withdrawn (the cost, pre-record only)", [RA, RB, SA], None,
+     "ra", True),
+    ("kept: with a record, the member's file row keeps nothing unless the bytes came under it", [RA, RB, SA], ["ra"], "ra", False),
+    ("kept: with a record, the bytes also came under the member's row: kept (custody over the entries)", [RA, RB], ["ra", "rb"], "ra", True),
+    ("kept: pre-record, a file row placed nowhere keeps nothing", [RA, AD], None, "ra", False),
     ("kept: the other row is withdrawn itself", [RA, RB], ["ra", "rb"], "ra", False),
     ("kept: a file row that has not concluded (it waits) has no custody and keeps nothing", [RA, RWT], ["ra", "rw"], "ra", False),
     ("kept: a manifest row that has not concluded keeps nothing, as a file row does", [RA, MWT], ["ra", "mw"], "ra", False),
     ("kept: a row that has concluded keeps it where the one beside it waits", [RA, RB, RWT], ["ra", "rb", "rw"], "ra", True),
+    ("kept: a file row beside a trace row keeps it on its own entries", [RA, RB, TRW], ["ra", "rb", "tr"], "ra", True),
+    ("kept: a message's words held under the message only: the message keeps it for itself, no file row is held by it (recorded)",
+     [RA, RB, MSW], ["ms"], "ra", True),
+    ("kept: a disclosure's digest held under the disclosure only: the disclosure keeps it for itself (recorded)", [RA, RB, DSW], ["ds"], "ra",
+     True),
+    ("kept: the message withdrawn, its words were held under it only: no file row keeps them", [RA, RB, MSW], ["ms"], "ms", False),
+    ("kept: an own row left alone by the withdrawal keeps it (pre-record)", [RA, MSW], None, "ra", True),
+    # keeping and offering are two questions: a row's own bytes are never destroyed on another's word (a stranger's file row, withdrawn or not)
+    ("kept: a trace row keeps its own body where a file row beside it is withdrawn (recorded)", [RA, TRW], ["ra", "tr"], "ra", True),
+    ("kept: a trace row keeps its own body whatever file rows are held (pre-record)", [RA, RB, TRW], None, "ra", True),
+    ("kept: a message keeps its words whatever file rows are held (pre-record)", [RA, RB, MSW], None, "ra", True),
+    ("kept: a disclosure keeps its digest whatever file rows are held (pre-record)", [RA, RB, DSW], None, "ra", True),
+    ("kept: a trace row among the entries keeps, though a file row is no entry", [RA, RB, TRW], ["tr"], "ra", True),
+    ("kept: an own row not among the entries keeps nothing (recorded)", [RA, MSW], ["ra"], "ra", False),
+    ("kept: a trace row whose placement waits keeps its own body: nothing is destroyed on a guess", [RA, TRWAIT], ["ra", "tw"], "ra", True),
+    ("kept: an own row that is placed nowhere keeps nothing", [RA, dict(MSW, scope="addressed", names=["bob"])], ["ra", "ms"], "ra", False),
+    ("kept: a withdrawn own row keeps nothing", [RA, MSW], ["ra", "ms"], "ra", False),
+    ("kept: an unstated row keeps (pre-record): it may not go on a guess", [RA, UNS], None, "ra", True),
+    ("kept: an unstated row among the entries keeps", [RA, UNS], ["ra", "un"], "ra", True),
+    ("kept: an unstated row not among the entries keeps nothing", [RA, UNS], ["ra"], "ra", False),
+    # the other direction: the trace's or the message's own withdrawal lets its bytes go, though a stranger's file row names the digest
+    ("kept: the trace row withdrawn, a stranger's file row names its body (recorded under the trace): not kept", [TRW, RB], ["tr"], "tr", False),
+    ("kept: the trace row withdrawn, a stranger's file row names its body (pre-record): not kept", [TRW, RB], None, "tr", False),
+    ("kept: the message withdrawn, a stranger's file row names its words (recorded): not kept", [MSW, RB], ["ms"], "ms", False),
+    ("kept: the message withdrawn, a stranger's file row names its words (pre-record): not kept", [MSW, RB], None, "ms", False),
+    ("kept: the disclosure withdrawn, a stranger's file row names its digest (pre-record): not kept", [DSW, RB], None, "ds", False),
+    ("kept: an unstated row withdrawn, a stranger's file row names its digest (pre-record): not kept", [UNS, RB], None, "un", False),
+    ("kept: the trace row withdrawn beside two file rows (pre-record): not kept", [TRW, RB, RA], None, "tr", False),
+    # the reason: the least keeper by a stated kind or by custody; a row kept only for want of a stated kind is named apart, and loses to a stated one
+    ("kept: a stated own row and an unstated one: the stated keeper wins though its id is greater (pre-record)", [RA, UNS, MSZ], None, "ra", True),
+    ("kept: two stated keepers: the least id is named (pre-record)", [RA, TRW, MSW], None, "ra", True),
+    ("kept: pre-record, a file row whose placement waits beside another: the wait keeps, nothing is destroyed on a guess", [FED, RA, RWT], None,
+     "f1", True),
+    ("kept: an own row among the entries keeps it for itself", [RA, MSW], ["ms"], "ra", True),
 ]
-KEPT_W = {"kept: a file row that has not concluded (it waits) has no custody and keeps nothing": cw(lacks={"rw": "m1"}),
+KEPT_WHY = {  # (name -> [word, id]) for the cases whose reason is stated; every case that goes answers ("goes",)
+    "kept: another row whose audience contains B's keeps it, entries without the withdrawn row": ["kept", "rb"],
+    "kept: an unstated row keeps (pre-record): it may not go on a guess": ["kept_unstated", "un"],
+    "kept: an unstated row among the entries keeps": ["kept_unstated", "un"],
+    "kept: a stated own row and an unstated one: the stated keeper wins though its id is greater (pre-record)": ["kept", "zm"],
+    "kept: two stated keepers: the least id is named (pre-record)": ["kept", "ms"],
+    "kept: an own row left alone by the withdrawal keeps it (pre-record)": ["kept", "ms"],
+    "kept: a trace row keeps its own body whatever file rows are held (pre-record)": ["kept", "rb"],     # the least keeper: a placed file row keeps pre-record
+}
+KEPT_W = {"kept: pre-record, a file row whose placement waits beside another: the wait keeps, nothing is destroyed on a guess":
+          cw(lacks={"rw": "m1"}),
+          "kept: a withdrawn own row keeps nothing": cw(withdrawn={"ms": [("x", 1)]}),
+          "kept: a trace row whose placement waits keeps its own body: nothing is destroyed on a guess": cw(lacks={"tw": "m1"}),
+          "kept: a file row that has not concluded (it waits) has no custody and keeps nothing": cw(lacks={"rw": "m1"}),
           "kept: a manifest row that has not concluded keeps nothing, as a file row does": cw(lacks={"mw": "m1"}),
           "kept: a row that has concluded keeps it where the one beside it waits": cw(lacks={"rw": "m1"}),
           "kept: the other row is withdrawn itself": cw(withdrawn={"rb": [("x", 1)]})}
@@ -554,6 +688,29 @@ OFFER_C = [  # (name, files, custody, entries, held, want, row)
     ("offer: a recorded entry under a row with the audience", [RB, SA], [HR2], ["rb"], True, "go", None),
     ("offer: a recorded entry under a narrower row only", [RB, SA], [HR2], ["sa"], True, "custody_not_for_audience", None),
     ("offer: a row not held is the wait of the offer", [RB, RWT], [HR2], None, True, "wait_row", "m1"),
+    ("offer: the bytes held under a wide trace row too: custody_not_for_audience (pre-record)", [RB, TRW], [HR2], None, True,
+     "custody_not_for_audience", None),
+    ("offer: recorded under the file row only: go though a trace row names the digest", [RB, TRW], [HR2], ["rb"], True, "go", None),
+    ("offer: recorded under the trace row only: custody_not_for_audience", [RB, TRW], [HR2], ["tr"], True, "custody_not_for_audience", None),
+    ("offer: a trace row is the only row naming the digest: the consent is the question, not the audience", [TRW], [HAVE], None, True,
+     "needs_consent", None),
+    ("offer: a row that serves and is own passes (pre-record)", [MSW], [HAVE], None, True, "go", None),
+    ("offer: a row that serves and is own passes (recorded under itself)", [MSW], [HAVE], ["ms"], True, "go", None),
+    ("offer: a disclosure that serves passes under itself", [DSW], [HAVE], None, True, "go", None),
+    ("offer: an own row held only under another row is refused", [MSW, SA], [HAVE], ["sa"], True, "custody_not_for_audience", None),
+    # someone else's file row names the words of a message, a disclosure's digest, a trace's body (those rows serve no one): refused in both forms
+    ("offer: a file row, the message's words held under the message (recorded): refused", [RB, MSS], [HR2], ["mss"], True,
+     "custody_not_for_audience", None),
+    ("offer: a file row, the message's words held beside it (pre-record): refused", [RB, MSS], [HR2], None, True,
+     "custody_not_for_audience", None),
+    ("offer: a file row, a disclosure's digest held under the disclosure (recorded): refused", [RB, DSS], [HR2], ["dss"], True,
+     "custody_not_for_audience", None),
+    ("offer: a file row, a disclosure's digest held beside it (pre-record): refused", [RB, DSS], [HR2], None, True,
+     "custody_not_for_audience", None),
+    ("offer: a file row, a trace's body held under the trace (recorded): refused", [RB, TRS], [HR2], ["trs"], True,
+     "custody_not_for_audience", None),
+    ("offer: a file row, a trace's body held beside it (pre-record): refused", [RB, TRS], [HR2], None, True,
+     "custody_not_for_audience", None),
 ]
 OFFER_W = {"offer: a row not held is the wait of the offer": cw(lacks={"rw": "m1"})}
 
@@ -576,6 +733,24 @@ CPLANTS = [
     ("custody_before_bytes", "offer: bytes_not_held is read before custody"),
     ("receipt_before_custody", "offer: custody is read before the node's own receipt"),
     ("custody_over_route", "offer: where no row serves the route's word wins"),
+    ("custody_nonfile_entry_counts", "custody: a trace row placed widely is no entry: a file row's custody is not given by it"),
+    ("kept_own_needs_custody", "kept: a trace row keeps its own body where a file row beside it is withdrawn (recorded)"),
+    ("kept_own_unplaced_keeps", "kept: an own row that is placed nowhere keeps nothing"),
+    ("kept_own_wait_drops", "kept: a trace row whose placement waits keeps its own body: nothing is destroyed on a guess"),
+    ("kept_own_rec_any", "kept: an own row not among the entries keeps nothing (recorded)"),
+    ("kept_unstated_drops", "kept: an unstated row keeps (pre-record): it may not go on a guess"),
+    ("kept_a_nonfile_left_out", "kept: the trace row withdrawn, a stranger's file row names its body (pre-record): not kept"),
+    ("custody_consent_allowed", "custody: a trace row asked about, pre-record: needs_consent"),
+    ("custody_consent_unread", "custody: a trace row asked about, pre-record: needs_consent"),
+    ("kept_unstated_wins", "kept: a stated own row and an unstated one: the stated keeper wins though its id is greater (pre-record)"),
+    ("kept_reason_greatest", "kept: two stated keepers: the least id is named (pre-record)"),
+    ("kept_pre_file_custody", "kept: pre-record, a narrower held row is among the held rows: a placed file row keeps (custody only closes the offer)"),
+    ("kept_pre_file_unplaced_keeps", "kept: pre-record, a file row placed nowhere keeps nothing"),
+    ("custody_unstated_b_allowed", "custody: an unstated row asked about is no file row whatever file entry has its audience"),
+    ("custody_own_any_entry", "custody: an own row is not held for by a file entry whose audience contains it"),
+    ("custody_own_pre_others", "custody: pre-record, an own row beside a file row: the other row is held too, no custody"),
+    ("custody_pre_nonfile_ignored", "custody: pre-record, a wide trace row beside B's file row: no custody"),
+    ("kind_unstated_is_file", "custody: a row that states nothing is no file: an unstated entry gives no custody"),
 ]
 
 # the sweep's oracle, a table of what each pool row is to B = rb: (status, audience contains B's, authored by B's signer)
@@ -619,14 +794,61 @@ def contains_run(a, b):
     return AU.contains(f(a), f(b), _persons_of(PERS))
 
 
-def kept_run(files, entries, a_id, w=None):
+def kept_why(files, entries, a_id, w=None):
+    """kept_by_other_row's answer with its reason: ("goes",) | ("kept", id) | ("kept_unstated", id)."""
     hu = BL.PRE_RECORD if entries is None else BL.recorded(_by_id(files, entries))
     return BL.kept_by_other_row(a_id, files, "d1", hu, w if w is not None else cw())
+
+
+def kept_run(files, entries, a_id, w=None):
+    return kept_why(files, entries, a_id, w)[0] != "goes"
 
 
 def offer_c_run(files, custody, entries, held, w):
     hu = BL.PRE_RECORD if entries is None else BL.recorded(_by_id(files, entries))
     return BL.may_offer(files, custody, "bob", NODE, "d1", OFF, held, w, hu)
+
+
+# THE STRANGER SWEEP: keeping never lets another's row destroy bytes that are held under my own live row. M is my row (any kind); A the row
+# withdrawn (a stranger's, or my own second file row); `extra` any stranger rows beside them. Baseline: the world {M, A}. A stranger's row of
+# a kind that keeps itself (own, consent, unstated), or any stranger row where M keeps itself, may never turn a kept blob into a lost one.
+SW_ME = {"own": MSW, "consent": TRW, "unstated": UNS, "file": RA}
+SW_A = {"mine": dict(RA, id="a2"), "file_wide": dict(FED, id="x1"), "file_narrow": dict(SA, id="x2"), "own": dict(MSW, id="x3"),
+        "consent": dict(TRW, id="x4"), "unstated": dict(UNS, id="x5")}
+SW_EXTRA = [dict(FED, id="e1"), dict(SA, id="e2"), dict(MSW, id="e3"), dict(TRW, id="e4"), dict(UNS, id="e5"), dict(RB, id="e6"),
+            dict(RWT, id="e7")]
+SW_SETS = [c for k in range(3) for c in itertools.combinations(SW_EXTRA, k)] + [(SW_EXTRA[1], SW_EXTRA[5], SW_EXTRA[6]), tuple(SW_EXTRA[:2]) + (SW_EXTRA[5],)]
+SW_KEEPS_SELF = ("e3", "e4", "e5")
+SW_FOUND = []                        # file-over-file narrowing the sweep found (custody's design: a narrower file row withholds a wider one)
+
+
+def _kept_sweep(m, aid, extras, pre):
+    files = [SW_ME[m], SW_A[aid]] + list(extras)
+    ents = None if pre else [SW_ME[m]["id"]]
+    hu = BL.PRE_RECORD if pre else BL.recorded(_by_id(files, ents))
+    return BL.kept_by_other_row(SW_A[aid]["id"], files, "d1", hu, cw(lacks={"e7": "m1"}))[0] != "goes"
+
+
+def problems_of_keeping():
+    bad = []
+    SW_FOUND.clear()
+    for m in SW_ME:
+        for aid in SW_A:
+            for pre in (True, False):
+                base = _kept_sweep(m, aid, [], pre)
+                if m != "file" and not base and aid not in ("file_wide", "file_narrow", "mine") and m != "unstated":
+                    pass
+                for ex in SW_SETS:
+                    if True:
+                        got = _kept_sweep(m, aid, ex, pre)
+                        if m in ("own", "consent", "unstated") and ((pre or True) and not got):
+                            # my own row keeps its own bytes whatever others are held (recorded: it is among the entries)
+                            bad.append("keeping sweep: my %s row, %s withdrawn, extra %s, %s: its bytes are lost" % (
+                                m, aid, [e["id"] for e in ex], "pre-record" if pre else "recorded"))
+                        elif m == "file" and base and not got:
+                            bad.append("keeping sweep: my file row, %s withdrawn, %s turned kept into lost (%s)" % (
+                                aid, [e["id"] for e in ex], "pre-record" if pre else "recorded"))
+    return bad
 
 
 def problems_of_custody():
@@ -635,6 +857,13 @@ def problems_of_custody():
         got = custody_run(c)
         if got != c["want"]:
             bad.append("%s: model %r, want %r" % (c["name"], got, c["want"]))
+    for n, files, ent, aid, want in KEPT:
+        if n in KEPT_WHY:
+            got = list(kept_why(files, ent, aid, KEPT_W.get(n)))
+            if got != KEPT_WHY[n]:
+                bad.append("%s: reason %r, want %r" % (n, got, KEPT_WHY[n]))
+        elif not want and kept_why(files, ent, aid, KEPT_W.get(n)) != ("goes",):
+            bad.append("%s: a blob that goes answers %r" % (n, kept_why(files, ent, aid, KEPT_W.get(n))))
     for n, a, b, want in CONTAINS:
         got = contains_run(a, b)
         if got != want:
@@ -723,7 +952,7 @@ def problems_of_cases():
         got = route_blob_run(row)
         if got != want:
             bad.append("route_blob: %s: model %r, want %r" % (n, got, want))
-    return bad + problems_of_custody()
+    return bad + problems_of_custody() + problems_of_keeping()
 
 
 def misses(plant=None):
@@ -761,7 +990,7 @@ def fixture():
             "persons": PERS,
             "contains": [{"name": n, "a": a, "b": b, "want": w} for n, a, b, w in CONTAINS],
             "custody": [{k: c[k] for k in ("name", "files", "entries", "b", "w", "want")} for c in CUSTODY],
-            "kept": [{"name": n, "files": f, "entries": e, "withdrawn": a, "w": KEPT_W.get(n, cw()), "want": w}
+            "kept": [{"name": n, "files": f, "entries": e, "withdrawn": a, "w": KEPT_W.get(n, cw()), "want": w, "why": KEPT_WHY.get(n, None if w else ["goes"])}
                      for n, f, e, a, w in KEPT],
             "offer_custody": [{"name": n, "files": f, "custody": cu, "entries": e, "bytes_held": h, "w": OFFER_W.get(n, cw()),
                                "want": w, "row": r} for n, f, cu, e, h, w, r in OFFER_C]}

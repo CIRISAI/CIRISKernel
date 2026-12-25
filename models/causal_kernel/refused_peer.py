@@ -12,7 +12,8 @@ S is the concluded state (causal_kernel.State) of the rows the node holds; N the
 are not rows): {"room_keys": {room key: person}} (a binding or an opened invitation says the room key is the person's; an absent key
 is nobody's, and the value UNREAD says the host holds one it cannot read). Everything else is read from rows.
 
-Host facts also: {"voices": {private room: the voice key of N's person in it}}: the binding "this voice is this person" is never a row and
+Host facts also: {"trusted": the keys of the host's own trust set (unset: nobody), used by knows() for line 5: the naming row's signer must be
+KNOWN (a key of N's person, a device of its live contact, a key seated now in a room its person is in, a trusted key)}, and {"voices": {private room: the SET of voice keys of N's person in it}}: the binding "this voice is this person" is never a row and
 nobody signs it (roomkey.py: "no kernel answer reads a binding"), so which voice is N's person's cannot be read from rows N holds. What
 rows do give is each voice's room keys (its self roster of kind voice: seat.person_keys), so only the one voice name per room is a fact.
 Where it is missing, a proposal into a private room whose named key no held row places is not read as "no request": it WAITS on
@@ -36,7 +37,7 @@ MUTATIONS (each must change a case of check_refused_peer.py):
     signer_only, device_whole, device_person_unread, node_owner_unread, carrier_read, room_key_any, room_key_fact_unread,
     room_key_unread_taken, wait_unread, wait_over_line, one_sided_waits, line_room_unread, line_room_signer_only,
     line_room_head_unread, line_room_person_unread, line_ends_unread, line_keyrec_unread, line_roster_unread, line_binding_unread,
-    line_names_unread, line_names_unheld, request_by_names, request_by_binding, request_room_unread, request_room_unheld, request_unread, voice_fact_unread, voice_rows_unread, request_wait_unread, other_voice_request,
+    line_names_unread, room_owner_unread, room_owner_any_key, knows_any_signer, knows_person_unread, knows_contact_unread, knows_room_unread, knows_trust_unread, knows_room_left_read, request_by_names, request_by_binding, request_room_unread, request_room_unheld, request_unread, voice_fact_unread, voice_rows_unread, request_wait_unread, other_voice_request, voice_set_first_only,
     unknown_key_request, self_key_request, bytes_any,
     bytes_none_refused, room_key_returned_unread, yes_unread
 """
@@ -48,6 +49,7 @@ sys.dont_write_bytecode = True
 sys.path.insert(0, HERE)
 import causal_kernel as CK  # noqa: E402
 import config as CF  # noqa: E402
+import contact_end as CE  # noqa: E402
 import seat as ST  # noqa: E402
 import withdraws as WD  # noqa: E402
 
@@ -129,6 +131,37 @@ def _owners_at(S, node, rid, own=False):
     return cache[(node, rid, self_row)]
 
 
+def _room_owners(S, node, facts, P):
+    """The owner classes of a node that are a room's (OWNERS.md; seat.owner_class): for each room a binding over `node` is of, the one owner of that room
+    class (seat.Seats.owner_rows, room=g). -> ("yes",) where that one owner is a room key the host's room_keys gives to P; ("wait",) where the class has
+    two owners and one of them is so; else None. A room binding the map gives to nobody changes nothing. MUTATIONS room_owner_unread (no room class is
+    read), room_owner_any_key (a room key is the peer's whatever the map says), room_owner_first_class."""
+    if "room_owner_unread" in MUT:
+        return None
+    cache = S.__dict__.setdefault("_room_owner_cache", {})
+    key = (node,)
+    if key not in cache:
+        P0 = list(S.Cs)
+        rooms = set()
+        for q in S.Cs:
+            if ST.is_binding(q) and q.get("obj") == node:
+                for kk in q["to"]:
+                    a = ST.binding_authored(S, {"offer": q["id"], "k": kk})
+                    if a is not None and ST.owner_class(P0, a["k"]) != "GENERAL" and ST.owner_class(P0, a["k"]) != ST.GENERAL:
+                        rooms.add(ST.owner_class(P0, a["k"])[1])
+        out = {}
+        for g in sorted(rooms, key=str):
+            out[g] = sorted({r["k"] for r in ST.Seats(S).owner_rows(node, None, live=True, room=g)})
+        cache[key] = out
+    mine = lambda o: "room_owner_any_key" in MUT or (facts.get("room_keys") or {}).get(o) == P
+    # every room class is read, and one that says yes decides: a class that waits beside it changes nothing, whichever room sorts first
+    # (MUTATION room_owner_first_class: the first class that names a key of P's decides)
+    hits = [len(os_) == 1 for os_ in cache[key].values() if any(mine(o) for o in os_)]
+    if "room_owner_first_class" in MUT:
+        hits = hits[:1]
+    return None if not hits else ("yes",) if any(hits) else ("wait",)
+
+
 def _is(S, rid, k, P):
     """key k is P's person's (or P) in row rid's past: k is P, a key of P's person there, or an owner-person that is P."""
     return k == P or P in _held_persons(S, rid, k)
@@ -150,6 +183,11 @@ def peer_of_signer(S, rid, k, P, facts, own=True):
         return "no"
     owners = _owners_at(S, k, rid, own)
     ours = [o for o in owners if _is(S, rid, o, P)]
+    ro = _room_owners(S, k, facts, P)
+    if ro == ("yes",) and not ours:
+        return "yes"
+    if ro == ("wait",):
+        return "wait"
     if "node_whole_unread" not in MUT:
         # P's node where P owns it in the row's own past OR over everything held (a node passed on, by a row that names the old binding,
         # is the new owner's: the whole reading then names no P, and a row that names neither binding is not P's)
@@ -291,6 +329,17 @@ def _refusals(S, N):
 
 
 # ---- what is N's person, what is a request ----------------------------------------------------------------------------------
+def voice_sets(facts):
+    """The host's `voices` fact as {private room: frozenset of voice keys}: a SET per room (a person who started over has two voices
+    there); a single key is read as a one-element set. A room with no entry is absent (its proposals wait on "voice:<room>"); an empty
+    set is an entry: the node's person has no voice there. MUTATION voice_set_first_only: only the least key of a set is read."""
+    out = {}
+    for room, v in ((facts or {}).get("voices") or {}).items():
+        ks = frozenset((v,)) if isinstance(v, str) else frozenset(v)
+        out[room] = frozenset(sorted(ks)[:1]) if "voice_set_first_only" in MUT else ks
+    return out
+
+
 def n_keys(S, N, facts=None):
     """N and the keys of its person: its live owner, and the keys of the owner's person (seat.live_owner, seat.person_keys); and the voice
     of that person bound for each private room (the caller's fact) with the room keys the held rows seat on it."""
@@ -300,8 +349,9 @@ def n_keys(S, N, facts=None):
         cache[N] = {N} | ({o} | set(ST.person_keys(S, o)) if o is not None else set())
     keys = set(cache[N])
     if "voice_fact_unread" not in MUT:
-        for v in ((facts or {}).get("voices") or {}).values():
-            keys |= {v} | (set() if "voice_rows_unread" in MUT else set(ST.person_keys(S, v)))
+        for vs in voice_sets(facts).values():
+            for v in vs:
+                keys |= {v} | (set() if "voice_rows_unread" in MUT else set(ST.person_keys(S, v)))
     return keys
 
 
@@ -340,7 +390,7 @@ def is_request(S, N, r, facts=None):
             continue
         if not ST.private_room(S.by, room) and "request_room_unread" not in MUT:
             continue                                                 # a public room names persons: not N's person's, no request
-        v = ((facts or {}).get("voices") or {}).get(room) if "voice_fact_unread" not in MUT else None
+        v = voice_sets(facts).get(room) if "voice_fact_unread" not in MUT else None
         if v is None:
             pend = pend or ("wait", "voice:%s" % room)
         elif "voice" in kinds:                                       # a held voice that is not the bound one: someone else's
@@ -439,8 +489,79 @@ def line_binding(S, N, r, P, facts):
     return (a is not None and _is(S, r["id"], a, P)) or peer_of_signer(S, r["id"], r["obj"], P, facts, own=False) == "yes"
 
 
+# ---- who the node KNOWS (CC 3.4, third round): the keys whose rows may name a row in ------------------------------------------------
+def devices_of(S, x):
+    """x and the keys of the person x is a key of (seat.person_in over the rows held, seat.person_keys); a key of no person is only itself."""
+    p = ST.person_in(list(S.Cs), x)
+    return {x} | ({p} | set(ST.person_keys(S, p)) if p is not None else set())
+
+
+def known_person(S, N, facts=None):
+    """Part Person: N and the keys of its person (its live owner and the owner's person's keys), and the voices the host binds (n_keys)."""
+    return set() if "knows_person_unread" in MUT else set(n_keys(S, N, facts))
+
+
+def known_contacts(S, N, facts=None):
+    """Part Contacts: every signing key of each live contact of N's person (contact_end.contact: a live owner-binding by the person, addressed
+    to C): C, and the keys of C's person."""
+    if "knows_contact_unread" in MUT:
+        return set()
+    o = ST.live_owner(S, N)
+    if o is None:
+        return set()
+    out = set()
+    for C in sorted({q.get("for_key") for q in S.Cs if ST.is_binding(q) and q.get("for_key") is not None}):
+        if CE.contact(S, o, C)[0] == "live":
+            out |= devices_of(S, C)
+    return out
+
+
+def rooms_of(S):
+    """The rooms held: founding rows of a community (not a self roster or a voice)."""
+    return sorted(g["id"] for g in S.Cs if g["kind"] == "offer" and g.get("obj") == g["id"] and ST.kind_of(S.by, g["id"]) not in ST.SELF_KINDS
+                  and ST.kind_of(S.by, g["id"]) is not None)
+
+
+def known_room(S, N, room, facts=None):
+    """Part Room(room): where N's person is seated now in the room, every key seated there now (member or agent: live_roster) and the keys of
+    each one's person; a room it is not seated in gives nothing. MUTATION knows_room_left_read: a key that was ever named on the room counts."""
+    if "knows_room_unread" in MUT:
+        return set()
+    nk = n_keys(S, N, facts)
+    if not nk & {k for q in S.Cs if q.get("obj") == room or q["id"] == room for k in tuple(q.get("to", ()))}:
+        return set()                                    # (cheap proof: a key that no row of the room names is not seated in it)
+    mem = set(ST.live_roster(S, room))
+    if "knows_room_left_read" in MUT:
+        mem |= {k for q in S.Cs if q.get("obj") == room and q["kind"] == "offer" for k in q.get("to", ())}
+    if not (n_keys(S, N, facts) & mem):
+        return set()
+    out = set()
+    for x in mem:
+        out |= devices_of(S, x)
+    return out
+
+
+def known_trusted(facts=None):
+    """Part Trusted: the host's own set (facts["trusted"]); unset: nobody."""
+    return set() if "knows_trust_unread" in MUT else set((facts or {}).get("trusted") or ())
+
+
+def known_set(S, N, facts=None):
+    return known_person(S, N, facts) | known_contacts(S, N, facts) | known_trusted(facts) | \
+        set().union(set(), *(known_room(S, N, g, facts) for g in rooms_of(S)))
+
+
+def knows(S, N, k, facts=None):
+    """The node KNOWS key k: a key of its person (n_keys); a device of a live contact of that person; a key seated now, as a member or an agent,
+    in a room its person is seated in, or a device of one so seated; or in the host's trust set. Over the rows held when it is asked.
+    MUTATION knows_any_signer: every key."""
+    return "knows_any_signer" in MUT or k in known_set(S, N, facts)
+
+
 def line_named(S, N, r, memo, facts):
-    """5: a row N holds names r, and r is no request to N's person."""
+    """5: a row a held row NAMES, and r is no request to N's person. The naming row is any row HELD (never a batch that is arriving: a row
+    not taken is not held) whose signer the node KNOWS (a row of several voices names by each: one known signer is enough). take() does not
+    recurse here."""
     if "line_names_unread" in MUT:
         return False
     rq = is_request(S, N, r, facts)
@@ -448,9 +569,11 @@ def line_named(S, N, r, memo, facts):
         return rq
     if rq and "request_by_names" not in MUT:
         return False
+    ks = None
     for h in sorted(S.Cs, key=lambda x: x["id"]):
         if h["id"] != r["id"] and r["id"] in h["names"]:
-            if "line_names_unheld" in MUT or take(S, N, h["id"], facts, memo)[0] == "taken":
+            ks = known_set(S, N, facts) if ks is None else ks
+            if "knows_any_signer" in MUT or any(x in ks for x in ST.signers(h)):
                 return True
     return False
 
