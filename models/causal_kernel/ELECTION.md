@@ -157,8 +157,13 @@ Both need to know which acceptances stand there. An acceptance stands only where
 (R19), so in a past it stands only if the landing is in that past. A row of the next election (a ballot, an acceptance) and a
 row written after a seating (an admission, a removal, a withdrawal of the seat) therefore names the landing of the acceptance it
 relies on, as the node that wrote it, holding the landing, would. A ballot that names an id built on an acceptance without that
-landing in its past reads the older id, and counts for nothing in the next election (Q11). Everything else in R19 to R23 is
-read over the rows held.
+landing in its past reads the older id, and counts for nothing in the next election (Q11). A reading of the seats at a head
+or on a line of such a row carries the window rows its reading row holds (`_windows_beside`, `Seats._tip_rows`), since the
+landing is not in the past of the acceptance it closes. Everything else in R19 to R23 is read over the rows held.
+
+The lock's one switch: `seat.LOCK_UNSEATED` (Q13). Read True, a community whose founding record seats nobody is locked from
+its founding, as R26 says; read False (the shipped default, which keeps the other checks' answers), a community is locked
+once it has had a duty holder and has none. The election cases read True.
 
 ## What the model does not have a fact for
 

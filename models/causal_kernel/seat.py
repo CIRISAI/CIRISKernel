@@ -2990,7 +2990,7 @@ def election_row(q, E, electorate, by, rows, past, obj):
     resignation row of the election")."""
     if q is None or q["kind"] != "withdraw": return False
     ends = stay_ends([q], by, lambda x, w: x["id"] in by and past(x["id"], w["id"]), held=None if "election_held_unread" in MUT else rows)
-    return any(g == obj and person_for(k, electorate, rows, by, obj) is not None for _, k, g in ends)
+    return any(g == obj and k in electorate for _, k, g in ends)       # the key the end is of (signs_as: its person's, from any device)
 
 
 # ---- derived: the live seats ---------------------------------------------------------------------------
