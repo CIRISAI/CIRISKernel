@@ -6601,7 +6601,13 @@ impl<'c, 'a, R: SeatRow, S: CutSpec<R>> Seats<'c, 'a, R, S> {
                     let (p, e, po, m) = record_regime(Some(g.row(t)), founding_row);
                     return (p, e, po, m, own);
                 }
-                let anc: Vec<usize> = in_past_of(g, self.c.cs().iter().copied(), t);
+                // the past as a roster reads it ([`head_anc`]): the founding records of one key are one genesis head, so a tip under
+                // any of them has the head's record in its past and is under the head's regime, not under none
+                let anc: Vec<usize> = if self.hm.is_empty() {
+                    in_past_of(g, self.c.cs().iter().copied(), t)
+                } else {
+                    head_anc(g, &self.hm, t).into_iter().filter(|&q| self.c.concluded(q)).collect()
+                };
                 let pt = Past::new(g, t, &anc);
                 let (p, e, po, m) = record_regime(protocol_record(&pt, self.law, self.spec, o), founding_row);
                 (p, e, po, m, own)

@@ -3168,6 +3168,7 @@ plant 'gather: a roster change that does not name its roster is read past' src/r
 plant 'regime: the entrenched flag is not compared' src/seat.rs 'let entrenched = flag(rec, rec.regime_entrenched());' 'let entrenched = Held::Absent;'
 plant 'regime: the record policy is not compared' src/seat.rs 'Fact::Stated(w) => Held::Val(w),' 'Fact::Stated(_) => Held::Absent,'
 plant 'regime: the membership is not compared' src/seat.rs '(m, _) => flag(rec, m),' '(_, _) => Held::Absent,'
+plant 'regime: the founding records of one key are read apart' src/seat.rs 'let anc: Vec<usize> = if self.hm.is_empty() {' 'let anc: Vec<usize> = if true {'
 plant 'regime: a flag or membership not read reads as equal' src/seat.rs 'Fact::Unread => Held::Unread(r.id()),' 'Fact::Unread => Held::Absent,'
 plant 'regime: a policy not read reads as equal' src/seat.rs 'Fact::Unread => Held::Unread(rec.id()),' 'Fact::Unread => Held::Absent,'
 plant 'regime: two tips under one version that leaves a member unread are two regimes' src/seat.rs '                (p, e, po, m, own)' '                (p, e, po, m, if [matches!(e, Held::Unread(_)), matches!(po, Held::Unread(_)), matches!(m, Held::Unread(_))].contains(&true) { Some(t) } else { own })'
