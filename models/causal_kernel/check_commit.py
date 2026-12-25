@@ -28,6 +28,9 @@ Part 6  the group and suite change (M2, mls.py; the crate fixture mls_m2.json, `
         suite_in_place, welcome_any_signer, welcome_joiner_unseated (M2.1 to M2.14, the suite cases and
         mls.welcome_counts).
 
+Part 9  "decided against", the fourth case of a reader's start (DECIDED_AGAINST.md): `welcome_starts`, `branch_standing_from` and
+        `commit_head_from` over the cases DA, DAS, DAH; plants decided_against_off and the da_* breaks, one for each of conditions 1 to 5.
+
     python3 -I check_commit.py      exit 1 on any difference
 """
 import os
@@ -860,6 +863,230 @@ M13_PLANTS = ["welcome_reads_ancestry", "welcome_kp_unread", "start_reads_ancest
               "welcome_joiner_is_key", "sibling_starts"]
 
 
+# ---- Part 9: "decided against", the fourth case of a reader's start (DECIDED_AGAINST.md) -------------------------------------
+# The reader is the device d2 of the member p1 (its leaf d2; d1 and d3 are its siblings). The group's fork point g0 holds d1, d3.
+# pa is A's branch (its tree without d2), pb is B's branch that Adds d2 from kd0 (the field case); d2 acked pb (a KeyPackage row
+# naming pb: arm (c), so d2 is no Joiner and pb is its start). x decides for A's branch and names pb in further_prev. y is a later
+# Commit that Adds d2 again from a fresh KeyPackage kd1; the Welcome wy cites it.
+DAB = W13N + [dict(kpg(i, S0), signer="d2", names=("a3",)) for i in ("kd0", "kd1", "kd2", "kd3")] + \
+    [dict(kpg(i, S0), signer="d3", names=("a3",)) for i in ("ke0", "ke1")]
+DL3, DL2 = ("d1", "d3"), ("d1", "d2", "d3")
+dack = lambda id, c, dev="d2": dict(CK.row(id, "key_package", dev, (c,), suite=S0), names=("a3", c))
+DW = lambda id, c, sub="p1": CK.row(id, "welcome", "a", (c,), sub=sub, cites=c)
+dm = lambda id, prev=None, further=(), cites=(), leaves=DL3, call=None, also=(), **kw: mc(
+    id, NV + tuple(x for x in ((prev,) if prev else ()) + tuple(further)) + tuple(also), 1, S0, prev=prev, further=further,
+    cites=cites, leaves=leaves, call=call, **kw)
+G0D = dm("g0")
+PAD = dm("pa", "g0")
+PBD = dm("pb", "g0", cites=("kd0",), leaves=DL2)
+XD = dm("x", "pa", ("pb",))
+YD = dm("y", "x", cites=("kd1",), leaves=DL2)
+DBASE = [G0D, PAD, PBD, dack("ack0", "pb"), DW("wb", "pb")]
+DAW = lambda *xs: DAB + list(xs)
+def DAY(*xs):
+    """The field world's rows, those named in `drop` replaced by the later rows of that id."""
+    ids = {x["id"] for x in xs}
+    return DAW(*[r for r in DBASE if r["id"] not in ids], *xs)
+D2 = ["d2"]
+# (name, rows, me, want): welcome_starts for the reader `me`, a sorted list of Commit ids
+DA = [
+    ("DA.1 the field case: B's Add of d2 is its start; x (prev pa, further pb) decides for A; y on x Adds d2 again: y is a start too",
+     DAY(XD, YD, DW("wy", "y")), D2, ["pb", "y"]),
+    ("DA.1b the cited Commit is x itself (x Adds d2 from kd1)",
+     DAY(dm("x", "pa", ("pb",), cites=("kd1",), leaves=DL2), DW("wy", "x")), D2, ["pb", "x"]),
+    ("DA.1c the cited Commit is three Commits after x", DAY(XD, dm("y0", "x"), dm("y1", "y0"), dm("y", "y1", cites=("kd1",), leaves=DL2),
+                                                        DW("wy", "y")), D2, ["pb", "y"]),
+    ("DA.1d a call group: the same rows, every Commit of call k",
+     DAW(*[dict(r, call="k") if r["kind"] == "commit" else r for r in (G0D, PAD, PBD, dack("ack0", "pb"), DW("wb", "pb"), XD, YD,
+                                                                            DW("wy", "y"))]), D2, ["pb", "y"]),
+    ("DA.2 B's line is the one x extends (x2 prev pb, further pa): not decided against, no start from y2",
+     DAY(dm("x2", "pb", ("pa",), leaves=DL2), dm("y", "x2", cites=("kd1",), leaves=DL2), DW("wy", "y")), D2, ["pb"]),
+    ("DA.2b prev is a later Commit of B's branch (pb2 on pb): no start",
+     DAY(dm("pb2", "pb", leaves=DL2), dm("x2", "pb2", ("pa",), leaves=DL2), dm("y", "x2", cites=("kd1",), leaves=DL2), DW("wy", "y")),
+     D2, ["pb"]),
+    ("DA.2c d2's start is the common ancestor g0 (Added at g0 from kd0): x decides between pa and pb, both past g0: no start",
+     DAW(dm("g0", cites=("kd0",), leaves=DL2), PAD, dm("pb", "g0", leaves=DL2), dack("ack0", "g0"), DW("wb", "g0"), XD, YD, DW("wy", "y")),
+     D2, ["g0"]),
+    ("DA.2f prev is pb itself and further_prev a later Commit of pb's branch (x extends pb): no start (P is s, which is in its own past)",
+     DAY(dm("pb2", "pb", leaves=DL2), dm("x2", "pb", ("pb2",), leaves=DL2), dm("y", "x2", cites=("kd1",), leaves=DL2), DW("wy", "y")),
+     D2, ["pb"]),
+    ("DA.2d x names prev and further_prev both in B's line (prev pb2, further pb): no start",
+     DAY(dm("pb2", "pb", leaves=DL2), dm("x2", "pb2", ("pb",), leaves=DL2), dm("y", "x2", cites=("kd1",), leaves=DL2), DW("wy", "y")),
+     D2, ["pb"]),
+    ("DA.2e x names no prev: nothing is extended, no start", DAY(dm("x0", None, ("pb",)), dm("y", "x0", cites=("kd1",), leaves=DL2),
+                                                                   DW("wy", "y")), D2, ["pb"]),
+    ("DA.3 d2's line pb is not named by x at all (x names pa and a third branch pc): pb stays a live head, no start",
+     DAY(dm("pc", "g0"), dm("x3", "pa", ("pc",)), dm("y", "x3", cites=("kd1",), leaves=DL2), DW("wy", "y")), D2, ["pb"]),
+    ("DA.3b x names several further_prev, one of them pb: a start",
+     DAY(dm("pc", "g0"), dm("x3", "pa", ("pc", "pb")), dm("y", "x3", cites=("kd1",), leaves=DL2), DW("wy", "y")), D2, ["pb", "y"]),
+    ("DA.4 x does not stand (pa states no tree): no start",
+     DAY(dm("pa", "g0", leaves=None), XD, YD, DW("wy", "y")), D2, ["pb"]),
+    ("DA.4b x does not stand for the same reason and the Welcome cites x itself",
+     DAY(dm("pa", "g0", leaves=None), dm("x", "pa", ("pb",), cites=("kd1",), leaves=DL2), DW("wy", "x")), D2, ["pb"]),
+    ("DA.5 the cited Commit is on a third branch (y3 on pa), not descending from x: no start",
+     DAY(XD, dm("y3", "pa", cites=("kd1",), leaves=DL2), DW("wy", "y3")), D2, ["pb"]),
+    ("DA.5b the cited Commit is on pb (it descends from the losing branch): no start",
+     DAY(XD, dm("y4", "pb", cites=("kd1",), leaves=DL2), DW("wy", "y4")), D2, ["pb"]),
+    ("DA.6 the losing branch moved on before x: x names pb2 on pb, not pb itself: a start",
+     DAY(dm("pb2", "pb", leaves=DL2), dm("x", "pa", ("pb2",)), YD, DW("wy", "y")), D2, ["pb", "y"]),
+    ("DA.7 d2's start is pb2 (a Welcome and an ack at pb2) and x names pb, earlier than its start: x does not name pb2's line: no start",
+     DAW(G0D, PAD, PBD, dm("pb2", "pb", cites=("kd2",), leaves=DL2), dack("ack2", "pb2"), DW("wb2", "pb2"), XD, YD, DW("wy", "y")),
+     D2, ["pb2"]),
+    ("DA.8 a link by a cited row is no link: pa cites d2's ack row (so pb is in pa's causal past, not on its line): pb's line is "
+     "still the one x decides against, and a start",
+     DAY(dm("pa", "g0", also=("ack0",)), XD, YD, DW("wy", "y")), D2, ["pb", "y"]),
+    ("DA.8b a third branch pc cites d2's ack row; x (prev pa, further pc) does not name pb: pb is live, no start",
+     DAY(dm("pc", "g0", also=("ack0",)), dm("x3", "pa", ("pc",)), dm("y", "x3", cites=("kd1",), leaves=DL2), DW("wy", "y")), D2, ["pb"]),
+    ("DA.9 a row not held waits: F (pbx) has an unheld prev pbz on its way to pb: x does not stand, no start",
+     DAY(dm("pbx", "pbz", leaves=DL2), dm("x", "pa", ("pbx",)), YD, DW("wy", "y")), D2, ["pb"]),
+    ("DA.9b the unheld Commit arrives: a start", DAY(dm("pbz", "pb", leaves=DL2), dm("pbx", "pbz", leaves=DL2), dm("x", "pa", ("pbx",)), YD,
+                                                      DW("wy", "y")), D2, ["pb", "y"]),
+    ("DA.9c y's prev yz is not held: x is not known to be in y's past, no start", DAY(XD, dm("y", "yz", cites=("kd1",), leaves=DL2), DW("wy", "y")),
+     D2, ["pb"]),
+    ("DA.9d yz arrives: a start", DAY(XD, dm("yz", "x"), dm("y", "yz", cites=("kd1",), leaves=DL2), DW("wy", "y")), D2, ["pb", "y"]),
+    ("DA.10 d2 also holds a start kk in a call group k (Welcome and ack): its start in the chat group is decided against, kk is another group's: a start y",
+     DAY(XD, YD, dm("kk", cites=("kd3",), leaves=DL2, call="k"), dack("ackk", "kk"), DW("wk", "kk"), DW("wy", "y")), D2, ["kk", "pb", "y"]),
+]
+# two deciding Commits, each deciding against the other's line: pa Adds d3 (E), pb Adds d2 (D); x1 (prev pa, further pb) and x2 (prev pb,
+# further pa); y1 on x1 Adds d2, y2 on x2 Adds d3; z names y1 and y2 and Adds d3 again
+DC = dm("pa", "g0", cites=("ke0",), leaves=("d1", "d3"))
+DE = lambda *xs: DAW(G0D, DC, PBD, dack("ack0", "pb"), dack("acke", "pa", "d3"), DW("wb", "pb"), DW("wa", "pa"), *xs)
+X1 = dm("x1", "pa", ("pb",), leaves=("d1", "d3"))
+X2 = dm("x2", "pb", ("pa",), leaves=("d1", "d2"))
+Y1 = dm("y1", "x1", cites=("kd1",), leaves=DL2)
+Y2 = dm("y2", "x2", cites=("ke1",), leaves=DL2)
+Z = dm("z", "y1", ("y2",), cites=("ke2",), leaves=DL2)
+DKE2 = dict(kpg("ke2", S0), signer="d3", names=("a3",))
+D3 = ["d3"]
+DA += [
+    ("DA.11 two competing deciders: d2 (on pb) is decided against by x1 only: its starts pb and y1",
+     DE(X1, X2, Y1, Y2, DW("wy1", "y1"), DW("wy2", "y2")), D2, ["pb", "y1"]),
+    ("DA.11b the same rows for d3 (on pa), decided against by x2 only: its starts pa and y2",
+     DE(X1, X2, Y1, Y2, DW("wy1", "y1"), DW("wy2", "y2")), D3, ["pa", "y2"]),
+    ("DA.11c d2 is offered a Welcome on x2 (which extends pb): x2 does not decide against d2, no start",
+     DE(X1, X2, Y1, dm("y2d", "x2", cites=("kd2",), leaves=DL2), DW("wy1", "y1"), DW("wy2d", "y2d")), D2, ["pb", "y1"]),
+    ("DA.12 z (prev y1, further y2) decides; d3 has taken y2 (its row names y2), then z decides against its line: d3's current start is y2 "
+     "(pa is in y2's past): z is a start; d2 follows z's line, no start",
+     DE(X1, X2, Y1, Y2, DKE2, Z, dack("acke2", "y2", "d3"), dack("ack1", "y1"), DW("wy1", "y1"), DW("wy2", "y2"), DW("wz", "z", "p1")),
+     D3, ["pa", "y2", "z"]),
+    ("DA.12b d2, having taken y1: the same z cites d3's KeyPackage only; a Welcome for d2 on z would cite kd2: none here: d2's starts as before",
+     DE(X1, X2, Y1, Y2, DKE2, Z, dack("acke2", "y2", "d3"), dack("ack1", "y1"), DW("wy1", "y1"), DW("wy2", "y2"), DW("wz", "z", "p1")),
+     D2, ["pb", "y1"]),
+    ("DA.12c d3 has not yet placed its row for y2: its current start is pa; x2 decides against it and z descends x2: y2 and z are both starts (a choice of line, as DA.15b)",
+     DE(X1, X2, Y1, Y2, DKE2, Z, dack("ack1", "y1"), DW("wy1", "y1"), DW("wy2", "y2"), DW("wz", "z", "p1")), D3, ["pa", "y2", "z"]),
+]
+# a reader holding two current starts on the two branches (pa and pb both Add d2): each is decided against, by a different decider
+DT = lambda *xs: DAW(G0D, dm("pa", "g0", cites=("kd3",), leaves=DL2), PBD, dack("ack0", "pb"), dack("ackp", "pa"), DW("wb", "pb"),
+                     DW("wp", "pa"), X1, X2, *xs)
+DA += [
+    ("DA.19 d2 holds pa and pb (both current); y1 on x1 is offered: pa is not decided against in y1's past (x2 is not there): the line x1 "
+     "extends is d2's own, no start", DT(Y1, DW("wy1", "y1")), D2, ["pa", "pb"]),
+    ("DA.19b z names y1 and y2: x1 (against pb) and x2 (against pa) are both in z's past: z is a start",
+     DT(Y1, Y2, dm("z", "y1", ("y2",), cites=("kd2",), leaves=DL2), DW("wz", "z")), D2, ["pa", "pb", "z"]),
+]
+REM = M.ST.unseat("rem", "a", "p1", "member", "f", "group", ("addp",), head=("addp",), policy="community_remove", cosigners=("b",))
+# a reader that already rejoined: its owed row names y, so y is its current start (arm (c)), not decided against
+DR = lambda *xs: DAY(XD, YD, dack("acky", "y"), DW("wy", "y"), *xs)
+DA += [
+    ("DA.20 d2 live at y (row placed), a Welcome it did not ask for at y2 later on the same line: y is its current start, no start",
+     DR(dm("y2", "y", cites=("kd2",), leaves=DL2), DW("wy2", "y2")), D2, ["pb", "y"]),
+    ("DA.20b y2 on another branch that also descends from x (not d2's): no start, d2 is not moved between live branches",
+     DR(dm("y2", "x", cites=("kd2",), leaves=DL2), DW("wy2", "y2")), D2, ["pb", "y"]),
+    ("DA.20c d2 live at y, then y's line is decided against (x2: prev pq on x, further y): a start y3 on x2",
+     DR(dm("pq", "x"), dm("x2", "pq", ("y",)), dm("y3", "x2", cites=("kd2",), leaves=DL2), DW("wy3", "y3")), D2, ["pb", "y", "y3"]),
+    ("DA.20d d2 live at y, removed (rem, in the head of r), then an old Welcome at y2 below the removal (head addp): not decided against, no start",
+     DR(REM, dm("r", "y", head=("rem",), leaves=()), dm("y2", "y", cites=("kd2",), leaves=DL2), DW("wy2", "y2")), D2, ["pb", "y"]),
+    ("DA.20e the same with y's line decided against by x2 whose head is after the removal, Y3 naming the older head: condition 5, no start",
+     DR(REM, dm("pq", "x"), dm("x2", "pq", ("y",), head=("rem",), leaves=()), dm("y3", "x2", cites=("kd2",), leaves=DL2), DW("wy3", "y3")),
+     D2, ["pb", "y"]),
+]
+DAH = [
+    ("DA.13h the heads for d2: the two deciders stand and each stands over its Welcome Commit: y1 and y2, a fork", DE(X1, X2, Y1, Y2, DW("wy1", "y1"), DW("wy2", "y2")),
+     D2, ["x1", "x2", "y1", "y2"], ("fork", ["y1", "y2"])),
+    ("DA.13i the same heads for d3", DE(X1, X2, Y1, Y2, DW("wy1", "y1"), DW("wy2", "y2")), D3, ["x1", "x2", "y1", "y2"], ("fork", ["y1", "y2"])),
+    ("DA.13j a Commit z naming both ends it: one head for both readers",
+     DE(X1, X2, Y1, Y2, DKE2, Z, DW("wy1", "y1"), DW("wy2", "y2")), D2, ["x1", "x2", "y1", "y2", "z"], ("one", "z")),
+]
+# two starts held at once (arm (c) twice): pb decided against, pc a line x does not name
+DA += [
+    ("DA.14 d2 holds two current starts, pb (decided against by x) and pc (a branch x does not name): not every current start is decided against, no start",
+     DAY(dm("pc", "g0", cites=("kd3",), leaves=DL2), dack("ackc", "pc"), DW("wc", "pc"), dm("x3", "pa", ("pb",)), dm("y", "x3", cites=("kd1",), leaves=DL2), DW("wy", "y")),
+     D2, ["pb", "pc"]),
+    ("DA.14b the same where pc is also decided against (x3 names pb and pc): a start",
+     DAY(dm("pc", "g0", cites=("kd3",), leaves=DL2), dack("ackc", "pc"), DW("wc", "pc"), dm("x3", "pa", ("pb", "pc")), dm("y", "x3", cites=("kd1",), leaves=DL2), DW("wy", "y")),
+     D2, ["pb", "pc", "y"]),
+    ("DA.14c two current starts decided against by two different Commits (x1 against pb, x2 on x1 against pc): a start",
+     DAY(dm("pc", "g0", cites=("kd3",), leaves=DL2), dack("ackc", "pc"), DW("wc", "pc"), dm("x1", "pa", ("pb",)), dm("x2", "x1", ("pc",)),
+         dm("y", "x2", cites=("kd1",), leaves=DL2), DW("wy", "y")), D2, ["pb", "pc", "y"]),
+    ("DA.17 d2 holds an older start g0 (Added at g0, the common ancestor) and a newer one pb (Added again on pb, row placed): only the newer is "
+     "current, and it is decided against by x: a start y (an older start below the fork never stops it)",
+     DAW(dm("g0", cites=("kd0",), leaves=DL2), dack("ackg", "g0"), DW("wg", "g0"), PAD, dm("pb", "g0", cites=("kd3",), leaves=DL2),
+         dack("ack0", "pb"), DW("wb", "pb"), XD, YD, DW("wy", "y")), D2, ["g0", "pb", "y"]),
+    ("DA.15 d2 took y (its row names y); a second Welcome y' on another branch after x is no start: the row is the choice of line",
+     DAY(XD, YD, dack("acky", "y"), dm("yb", "x", cites=("kd2",), leaves=DL2), DW("wy", "y"), DW("wyb", "yb")), D2, ["pb", "y"]),
+    ("DA.15b before the row is placed both Welcomes are starts (a fork, the device chooses)",
+     DAY(XD, YD, dm("yb", "x", cites=("kd2",), leaves=DL2), DW("wy", "y"), DW("wyb", "yb")), D2, ["pb", "y", "yb"]),
+]
+# removed on the deciding line
+DA += [
+    ("DA.16 x's head is one at which p1 is removed (rem in its past), y names that head: p1 is not seated at y's head, the Welcome does not count: no start",
+     DAY(REM, dm("x", "pa", ("pb",), head=("rem",), leaves=()), dm("y", "x", cites=("kd1",), leaves=DL2, head=("rem",)), DW("wy", "y")), D2, ["pb"]),
+    ("DA.16b y names the older roster head addp (before the removal): p1 is seated there, but y's head does not have x's in its past: no start",
+     DAY(REM, dm("x", "pa", ("pb",), head=("rem",), leaves=()), dm("y", "x", cites=("kd1",), leaves=DL2), DW("wy", "y")), D2, ["pb"]),
+    ("DA.16c a device removal: d2 is evicted by ev2, which is in x's past: its KeyPackage serves no Welcome of a Commit past it: no start",
+     DAY(EV2(("kd0", "ack0", "wb")), dm("x", "pa", ("pb",), also=("ev2",), leaves=DL3), dm("y", "x", cites=("kd1",), leaves=DL2), DW("wy", "y")), D2, ["pb"]),
+]
+# a start this case gives does not change whether anything stands: y0 (no tree) lies between x and y
+Y0N = dm("y0", "x", leaves=None)
+YN = dm("y", "y0", cites=("kd1",), leaves=DL2)
+ZN = dm("z", "y", leaves=DL2)
+# (name, rows, me, commit, want): branch_standing_from
+DAS = [
+    ("DA.18 x stands for d2 with the arm on (and off): it stands by the reading with no start", DAY(XD, Y0N, YN, DW("wy", "y")), D2, "x", True),
+    ("DA.18b y (on y0, which has no tree) is a start: it stands for d2", DAY(XD, Y0N, YN, DW("wy", "y")), D2, "y", True),
+    ("DA.18c z on y stands for d2 by its chain back to the start y", DAY(XD, Y0N, YN, ZN, DW("wy", "y")), D2, "z", True),
+]
+DAH += [
+    ("DA.18d d2's heads: y stands only as a start and shadows none of x, z shadows y: x stays a head beside z (as M13.13)",
+     DAY(XD, Y0N, YN, ZN, DW("wy", "y")), D2, ["x", "y", "z"], ("fork", ["x", "z"])),
+]
+
+
+def da_answers():
+    out = [sorted(M.welcome_starts(conclude(rows), "f", me)) for _, rows, me, _ in DA]
+    out += [M.branch_standing_from(conclude(rows), "f", me, c) for _, rows, me, c, _ in DAS]
+    out += [M.commit_head_from(conclude(rows), "f", me, cs) for _, rows, me, cs, _ in DAH]
+    return out
+
+
+def da_wants():
+    return [norm(c[-1]) for c in DA + DAS + DAH]
+
+
+def da_names():
+    return [c[0] for c in DA + DAS + DAH]
+
+
+def da_problems():
+    out = []
+    REV[0] = False
+    fwd = [norm(a) for a in da_answers()]
+    REV[0] = True
+    try:
+        if [norm(a) for a in da_answers()] != fwd:
+            out.append("DA ORDER: an answer differs with the rows in reverse")
+    finally:
+        REV[0] = False
+    for n, g, w in zip(da_names(), fwd, da_wants()):
+        if g != w:
+            out.append("%s: got %r, want %r" % (n, g, w))
+    return out
+
+
+DA_PLANTS = ["decided_against_off", "da_x_not_standing", "da_further_unread", "da_prev_unread", "da_prev_exclusive", "da_cited_unrelated",
+             "da_head_unread", "da_causal_past", "da_some_start", "da_all_starts", "da_further_start_only", "da_group_unread", "da_one_x", "ack_unread"]
+
+
 def m11_answers():
     out = [M.branch_standing(conclude(rows), "f", c) for _, rows, c, _ in M11]
     out += [M.commit_head(conclude(rows), "f", cs) for _, rows, cs, _ in M11_HEADS]
@@ -1031,9 +1258,21 @@ def main():
             M.MUT.discard(name)
         print("  plant %-26s %s" % (name, "caught" if caught else "NOT CAUGHT"))
         missed += not caught
-    bad = bad + bad2 + bad3 + bad4
-    n = len(M13_WELCOME) + len(M13) + len(M13_HEADS) + len(M13_DELTA) + len(M11) + len(M11_HEADS) + len(M12_SPENT) + len(M12_SERVED) + len(HEADS) + len(STANDING) + len(DELTAS) + len(SPENT) + len(M2) + len(M2_HEADS) + len(M2_SPENT) + len(M2_WELCOME)
-    total = len(PLANTS) + len(M2_PLANTS) + len(M11_PLANTS) + len(M13_PLANTS)
+    bad5 = da_problems()
+    for p in bad5:
+        print("DIFF", p)
+    base_da = [norm(a) for a in da_answers()]
+    for name in DA_PLANTS:
+        M.MUT.add(name)
+        try:
+            caught = [norm(a) for a in da_answers()] != base_da
+        finally:
+            M.MUT.discard(name)
+        print("  plant %-26s %s" % (name, "caught" if caught else "NOT CAUGHT"))
+        missed += not caught
+    bad = bad + bad2 + bad3 + bad4 + bad5
+    n = len(M13_WELCOME) + len(M13) + len(M13_HEADS) + len(M13_DELTA) + len(M11) + len(M11_HEADS) + len(M12_SPENT) + len(M12_SERVED) + len(HEADS) + len(STANDING) + len(DELTAS) + len(SPENT) + len(M2) + len(M2_HEADS) + len(M2_SPENT) + len(M2_WELCOME) + len(DA) + len(DAS) + len(DAH)
+    total = len(PLANTS) + len(M2_PLANTS) + len(M11_PLANTS) + len(M13_PLANTS) + len(DA_PLANTS)
     print("RESULT: %s: %d cases, %d of %d planted breaks caught"
           % ("ok" if not bad and not missed else "%d problems" % (len(bad) + missed), n, total - missed, total))
     return 1 if bad or missed else 0

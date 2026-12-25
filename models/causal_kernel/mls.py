@@ -750,7 +750,84 @@ def welcome_starts(S, room, me):
     if not cands:
         return set()
     ctx = _ArmsCtx(S, room, me)
-    return {w["cites"] for w in cands if welcome_start_arms(S, room, me, w, ctx)}
+    base = {w["cites"] for w in cands if welcome_start_arms(S, room, me, w, ctx)}
+    if "decided_against_off" in MUT:
+        return base
+    # "Decided against" (the fourth case): read over the starts of arms (a) to (c) ONLY, never over a start this case gives
+    extra = {w["cites"] for w in cands if w["cites"] not in base and decided_against_arm(S, me, w, ctx, base)}
+    return base | extra
+
+
+def _chain(S, c):
+    """The Commits in the past of the Commit `c` by `refs.prev` and `refs.further_prev` alone, `c` itself included, over the rows
+    held (a name not held ends that path). Not the causal past: a KeyPackage row a Commit cites, or any other name, is not a link."""
+    out, todo = set(), [c]
+    while todo:
+        i = todo.pop()
+        if i in out or not _held(S, i) or S.by[i]["kind"] != "commit":
+            continue
+        out.add(i)
+        todo += _names(S.by[i])
+    return out
+
+
+def decided_against_arm(S, me, w, ctx, starts):
+    """Decided against (the fourth case of a reader's start, for calls and rooms alike). The counting Welcome `w`, citing the
+    Commit Y, makes Y a start for the reader `me` where EVERY current start s of the reader is decided against: there is a
+    Commit X for which ALL hold:
+    (1) X stands by the reading that uses no start (ctx.standing);
+    (2) X names in `refs.further_prev` a Commit F that is s or has s in its past (by prev and further_prev);
+    (3) the Commit P that X names in `refs.prev` is not s and does not have s in its past (same links);
+    (4) Y is X or has X in its past (same links);
+    (5) every roster head X names is a head Y names or is in the causal past of one.
+    The reader's current starts: its starts of Y's group by arms (a) to (c), minus any that another of them has in its past; there
+    must be one. A start this case gives is no `s` here, so a start it gives never changes whether anything stands.
+    Marks: da_x_not_standing (1), da_further_unread (2), da_prev_unread (3), da_prev_exclusive (3 reads P != s only),
+    da_cited_unrelated (4), da_head_unread (5), da_causal_past (links are the whole causal past), da_some_start (some current
+    start), da_all_starts (every start, not only the current ones), da_further_start_only (2: F is s itself), da_group_unread
+    (starts of every group), da_one_x (one X for every start)."""
+    y = w["cites"]
+    ry = S.by[y]
+    grp = _group(ry)
+    T = sorted(s for s in starts if "da_group_unread" in MUT or _group(S.by[s]) == grp)
+    if not T:
+        return False
+    memo = {}
+
+    def past(c):
+        if c not in memo:
+            memo[c] = ({c} | S.anc[c]) if "da_causal_past" in MUT else _chain(S, c)
+        return memo[c]
+    cur = T if "da_all_starts" in MUT else [s for s in T if not any(t != s and s in past(t) for t in T)]
+    xs = sorted(x["id"] for x in ctx.commits
+                if x["id"] in ctx.standing or ("da_x_not_standing" in MUT and ctx.full.alone(x["id"]) is True))
+    xs = [i for i in xs if "da_cited_unrelated" in MUT or i == y or i in past(y)]
+    if "da_head_unread" not in MUT:
+        xs = [i for i in xs if all(any(h == g or h in S.anc[g] for g in ry.get("head") or ()) for h in S.by[i].get("head") or ())]
+
+    def against(xi, s):
+        x = S.by[xi]
+        p = x.get("prev")
+        if "da_further_unread" in MUT:
+            two = True
+        elif "da_further_start_only" in MUT:
+            two = s in (x.get("further") or ())
+        else:
+            two = any(s in past(f) for f in x.get("further") or ())
+        if "da_prev_unread" in MUT:
+            three = True
+        elif p is None:
+            three = False
+        elif "da_prev_exclusive" in MUT:
+            three = s not in (past(p) - {p})
+        else:
+            three = s not in past(p)
+        return two and three
+    if "da_one_x" in MUT:
+        return any(all(against(xi, s) for s in cur) for xi in xs)
+    if "da_some_start" in MUT:
+        return any(against(xi, s) for xi in xs for s in cur)
+    return all(any(against(xi, s) for xi in xs) for s in cur)
 
 
 class _StandsFrom:
