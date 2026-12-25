@@ -310,10 +310,6 @@ case("H06", "the end A's seat's own row states has passed (the caller says so)",
 case("H06x", "and with no end passed A still holds: not locked",
      [G5] + [wb(b["id"], b["signer"], b["ranking"], names=("g",)) for b in NH5] + [acc("ec", "C", NIDS5, names=("g",))] + WIN,
      NOMOD("C"), "R26")
-case("H07", "A's key is revoked: the model reads no end of A's duty seat in it (as shipped; the text names none)",
-     [G5, _rvA] + [wb(b["id"], b["signer"], b["ranking"], names=("rvA",)) for b in NH5] +
-     [acc("ec", "C", NIDS5, names=("rvA",))] + WIN, NOMOD("C"), "R26 (open)")
-
 # I. the lock
 XLM = ST.withdraw("lm", "A", "g", ("g",), scope="moderate")
 case("I01", "a locked room admits nobody", [G5, LM, FX.admit("ax", "X", ("A", "B", "C"), ("g",), cites=("lm",))],
@@ -357,10 +353,12 @@ case("I14", "the answer under the lock stays without effect after a moderator is
      _el + [_ANS("a2", ("pp", "ec", "wl"))], [("a1", "concludes", F), ("a2", "concludes", T), ("C", "moderate", T)], "R27")
 
 # K. the seat
-case("K01", "a minor is never a named moderator: C's acceptance seats nobody, B's is not the yield",
-     [G5, LM] + NH5 + [acc("ec", "C", NIDS5), acc("eb", "B", NIDS5)] + WIN, NOMOD("C", "B"), "R25", minor={"C"})
-case("K02", "a winner with no accountable root is no seat",
-     [G5, LM] + NH5 + [acc("ec", "C", NIDS5)] + WIN, NOMOD("C"), "R25", no_root={"C"})
+case("K01", "a minor is no candidate: struck from every ranking before the count (no decline owed), their own ballot counts; B has 2 of 2",
+     [G5, LM] + NH5 + [acc("ec", "C", NIDS5), acc("eb", "B", NIDS5)] + WIN, NOMOD("C") + MOD("B"), "R25", minor={"C"})
+case("K02", "a candidate with no accountable root is struck the same way",
+     [G5, LM] + NH5 + [acc("ec", "C", NIDS5), acc("eb", "B", NIDS5)] + WIN, NOMOD("C") + MOD("B"), "R25", no_root={"C"})
+case("K02b", "a fact not stated seats nobody: no person may hold the duty",
+     [G5, LM] + NH5 + [acc("ec", "C", NIDS5), acc("eb", "B", NIDS5)] + WIN, NOMOD("C", "B"), "R25", facts=False)
 case("K03", "a minor who is not the winner changes nothing", [G5, LM] + NH5 + [acc("ec", "C", NIDS5)] + WIN, MOD("C"), "R25",
      minor={"E"})
 _ag = ST.offer("aag", "A", "AG", "agent", OBJ, "group", ("g",), head=("g",), policy="community_invite", cosigners=("B", "C", "AG"))
@@ -368,6 +366,39 @@ LMAG = ST.withdraw("lm", "A", "g", ("aag",), scope="moderate")
 _hag = NH5 + [wb("bAG", "AG", "B")]
 case("K04", "an agent has no vote: its ballot for B would make B 3, C 3", [G5, _ag, LMAG] + _hag + [acc("ec", "C", ids(_hag), head=("aag",))] + WIN,
      MOD("C") + NOMOD("AG"), "R13")
+
+
+# key revocation (CC 4.5.4: a holder with no key that stands is no duty holder; a person with no key that stands is of no electorate)
+_RVA = KE.revoke("rvA", "A", 0, names=("g",))
+_kb = lambda i, k, r, n=("rvA",): wb(i, k, r, names=n)
+G2k = room(2)
+case("H07a", "A's only key revoked: the room is locked, B alone is the electorate by the revocation the acceptance names: seated at once",
+     [G2k, _RVA, _kb("bB", "B", "B"), acc("ec", "B", ("bB", "rvA"), names=("rvA",))], MOD("B"), "R26, R13", early="on")
+case("H07b", "the same without naming the revocation: A holds the duty in its past, nothing",
+     [G2k, _RVA, wb("bB", "B", "B", names=("g",)), acc("ec", "B", ("bB",), names=("g",))], NOMOD("B"), "R26", early="on")
+_SA = ST.offer("SA", "A", ("A",), "self", "@", "self")
+_D2A = ST.offer("ad2A", "A", "a2", "self", "SA", "group", ("SA",), head=("SA",), policy="self_roster_add", counted="self", cosigners=("a2",))
+case("H07c", "A has a second key that stands: still a holder, the room is not locked, nothing seats",
+     [dict(G2k, names=("ad2A",)), _SA, _D2A, _RVA, _kb("bB", "B", "B", ("rvA", "ad2A")), acc("ec", "B", ("bB",), names=("rvA", "ad2A"))],
+     NOMOD("B"), "R26", early="on")
+case("H07d", "A gets a key again, a row without the acceptance in its past: the seat A held stands beside B's",
+     [G2k, _RVA, _kb("bB", "B", "B"), acc("ec", "B", ("bB", "rvA"), names=("rvA",)), _SA, _D2A], MOD("B", "A"), "R26", early="on")
+G3k = room(3)
+_k3 = [wb("bB", "B", "B", names=("rvA",)), wb("bC", "C", "B", names=("rvA",))]
+case("H07e", "three people, one without a key: floor two of the two left, both ballots needed for the early close: seated",
+     [G3k, _RVA] + _k3 + [acc("ec", "B", ("bB", "bC", "rvA"), names=("rvA",))], MOD("B"), "R13, R12", early="on")
+case("H07f", "and with one ballot only: below the floor, nothing", [G3k, _RVA, _k3[0], acc("ec", "B", ("bB", "rvA"), names=("rvA",))],
+     NOMOD("B"), "R12", early="on")
+# a later row reads the seating in its own causal past, the newest heads too (an admission by the early-seated moderator)
+_G3 = ST.found("g", "A", ("A", "B", "D"), {"moderate": ("A",)}, cosigners=("B", "D"))
+_CAD = FX.admit("ac", "C", ("A", "B", "D"), ("g",))
+_ra = ST.resignation("rA", "A", "g", ("g",), names=("lm",))
+_e3 = [wb("bB", "B", "B"), wb("bD", "D", "B"), acc("ec", "B", ("bB", "bD", "rA"))]
+_AX = ST.offer("ax", "B", "X", "member", OBJ, "group", ("ec",), head=("ec",), policy="community_invite", cosigners=("D", "X"))
+case("I15", "an admission by the early-seated moderator concludes in its own past whether or not the node holds an admission of C it lacks",
+     [_G3, LM, _ra] + _e3 + [_AX], [("ax", "concludes", T)], "R26", early="on")
+case("I16", "...and a node that also holds C's admission reads it the same", [_G3, _CAD, LM, _ra] + _e3 + [_AX], [("ax", "concludes", T)],
+     "R26", early="on")
 
 # the kinds of room that have no election and no lock (R28), read directly: (id, name, founding row, locked)
 KINDS = [
@@ -422,12 +453,14 @@ PLANTS = [
     ("withdrawal_revives", "withdrawal_revives", "R9 a withdrawal of a withdrawal revives the ballot"),
     ("decline_order", "decline_order", "R22 the first in runoff order not struck, no recount"),
     ("agent_in_roster", "agent_in_roster", "R13 an agent a voice and a candidate"),
-    ("minor_unread", "minor_unread", "R25 a minor seated"),
-    ("root_unread", "root_unread", "R25 no accountable root, seated"),
     ("lapse_unread", "lapse_unread", "R26 a seat's stated end not read"),
     ("lock_unread", "lock_unread", "R27 the lock stops nothing"),
     ("lock_admit_exempt", "lock_admit_exempt", "R27 a locked room admits"),
     ("lock_resign_blocked", "lock_resign_blocked", "R27 a lock traps a leaver"),
+    ("keyless_unread", "keyless_unread", "R13 a person with no key that stands is of the electorate"),
+    ("holder_keys_unread", "holder_keys_unread", "R26 a holder with no key that stands still holds"),
+    ("ineligible_unread", "ineligible_unread", "R25 a minor or a person with no root is a candidate"),
+    ("early_past_unread", "early_past_unread", "R19 the early close not read in a later row's past"),
     ("lock_any_kind", "lock_any_kind", "R28 every kind of room locked"),
     ("late_decline_unseats", "late_decline_unseats", "R22 a decline that has the acceptance in its past unseats it"),
     ("concurrent_decline_unread", "concurrent_decline_unread", "R22 a decline concurrent with the acceptance seats"),

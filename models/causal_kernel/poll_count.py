@@ -69,6 +69,10 @@ def count(t, options, rule="ranked", floor=FLOOR):
         for o in standing:
             if 2 * firsts[o] > live: return o
         if len(standing) == 1: return standing[0]
+        none = [o for o in standing if firsts[o] == 0]          # E1 of #241: the options no counting ballot places first go out together
+        if none and len(none) < len(standing):
+            standing = [o for o in standing if o not in none]
+            continue
         low = min(firsts[o] for o in standing)
         standing.remove([o for o in standing if firsts[o] == low][-1])        # a tie goes against the option later in the order
     return None

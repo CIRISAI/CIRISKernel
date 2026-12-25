@@ -98,7 +98,7 @@ def _open(rows):
             res = [w for w, k, g in ends if g == obj and ST.person_for(k, roster, P, byP, obj) is not None]
             st = tuple(sorted(ids | {q["id"] for q in wds} | {w["id"] for w in res}))
             x["set"] = st
-            x["names"] = tuple(x["names"]) + tuple(i for i in st + heads if i not in x["names"])
+            x["names"] = tuple(x["names"]) + tuple(i for i in st + heads + ("wh:" + x["id"], "wl:" + x["id"]) if i not in x["names"])
             wins.setdefault(x["id"], (E, x["signer"], obj))
         cur[x["id"]] = x
         new[id(r)] = x

@@ -423,3 +423,28 @@ each plant, the case that catches it. The plants are listed at the head of `chec
   electorate, one ballot that counts, the acceptance needs no landing of the ballot window"; the electorate is also read at the
   newest counted heads among the rows the reader holds (G14 to G18: a stale head cannot hide a voter).
 * **The count of a poll** is `poll_count.py`, free of any row family.
+
+## The nine points and the keyless person, as ruled and built (2026-12-25)
+
+* **E1 stays** (options no counting ballot places first go out together), also in `poll_count.py`. **Struck and recounted** stays.
+* **Who may not hold the duty** (a minor, no accountable root, or a fact the caller has not stated) is no candidate: struck from
+  every ranking before the count, their own ballot counts, no decline owed (`cands` in `acceptance_view`; K01, K02, K02b with
+  `FACTS_STATED` False seating nobody). No switch.
+* **A ballot ranking more than three** is malformed at the door; if it reaches the count it is void. **A rank outside the
+  electorate** is struck and the ballot kept; **an unknown election id**: kept, not counted.
+* **A conferral's seating row** is the conferral's own row, and one only where its acceptance is held.
+* **The acceptance rests on the landing it names** (in its own causal past) **or on the early close read in its own past**; one with
+  neither concludes nothing (`election_count`), and the winner signs again naming the landing, the earlier one not blocking it
+  (G15, G15b). The early close is also read at the reader's newest heads (layer 2, G14). A later row reads the seating in its own
+  causal past (I15, I16, plant `early_past_unread`).
+* **A person with no key that stands.** CC 4.5.4: "K's removal from C's roster ends it, and so does K's leaving"; CC 2.4.1.1: "only the
+  key's own revocation ends its liveness". The rows that show a person has no standing key are the `revoke` rows of every key of
+  that person in the acceptance's causal past: the keys are the person's own key and each key offered into a self roster the person
+  founded (`key_cands`); the person has none standing where every one has a revocation in the past (`standing_keys`). A person
+  known by a single key with no roster is that key. Those revocation rows are rows of the acceptance's set, as resignations are:
+  a set that leaves one out concludes nothing, and a set that holds a revocation of a person who still has a standing key is not
+  the set. A person whose revocation is not in the past counts in the electorate even where the reader holds it. Such a person is
+  of no electorate, no candidate, and is not asked by the early close (H07a, H07e, H07f). For the lock: a duty holder none of whose
+  person's keys stands is no duty holder (`no_duty_holder`); a holder with another standing key of its own identity still holds
+  (H07c). A key that stands again later, or one the signer did not hold, unseats nobody: the seat A holds stands beside B's (H07d).
+  Plants: `keyless_unread`, `holder_keys_unread`.

@@ -55,7 +55,7 @@ case("E06", "held by A, landed by B: not one member's own two instants",
      BASE + [C_ACC, held("wh", "A"), land("wl", "B", "wh")], NOMOD("C"), "R18")
 case("E07", "held and landed by X, who is no member", BASE + [C_ACC] + window(signer="X"), NOMOD("C"), "R18")
 case("E08", "a held row and no landing", BASE + [C_ACC, held("wh", "A")], NOMOD("C"), "R18")
-case("E09", "window rows that name another election", BASE + [C_ACC] + window(of=eid("zz")), NOMOD("C"), "R18")
+case("E09", "window rows that name another election", BASE + [acc("ec", "C", IDS5, extra=("wl",))] + window(of=eid("zz")), NOMOD("C"), "R18")
 case("E10", "two held rows: one landed too early, the other at 86,400",
      BASE + [C_ACC, held("wh1", "A"), land("wl1", "A", "wh1", 100), held("wh2", "B"), land("wl2", "B", "wh2")], MOD("C"), "R18")
 
@@ -157,7 +157,10 @@ _RA = ST.resignation("rA", "A", "g", ("g",), names=("lm",))
 _bB = _b("bB", "B", "B")
 case("G14", "B's acceptance leaves C's admission out of its past: its electorate is B alone, but the reader holds C's admission and "
      "C has no ballot: the landing is needed", [_SG, _AC, _LMa, _RA, _bB, acc("ec", "B", ("bB", "rA"))], NOMOD("B"), "R19 early", **_E)
-case("G15", "the same with the landing: seated", [_SG, _AC, _LMa, _RA, _bB, acc("ec", "B", ("bB", "rA"))] + window(signer="B"),
+case("G15", "the same with the landing only held beside the acceptance (it names none): not seated",
+     [_SG, _AC, _LMa, _RA, _bB, dict(acc("ec", "B", ("bB", "rA")), beside=True)] + window(signer="B"), NOMOD("B"), "R19 early", **_E)
+case("G15b", "and the winner signs again naming the landing: seated, the earlier one does not block it",
+     [_SG, _AC, _LMa, _RA, _bB, dict(acc("ec", "B", ("bB", "rA")), beside=True), acc("ec2", "B", ("bB", "rA"))] + window(signer="B"),
      MOD("B"), "R19 early", **_E)
 case("G16", "no admission of C held anywhere: B alone, early", [_SG, _LMa, _RA, _bB, acc("ec", "B", ("bB", "rA"))], MOD("B"), "R19 early", **_E)
 _RM = FX.remove("rm", "C", ("A", "B"), ("ac",))
@@ -167,6 +170,22 @@ case("G17", "C removed for real before the end, B's head names the removal: B al
      [_SG, _AC, _RM, _LM2, _RAr, _bB, acc("ec", "B", ("bB", "rA"), head=("rm",))], MOD("B"), "R19 early", **_E)
 case("G18", "B's head is the one before C's admission and its past holds the admission: the head must be the newest, nothing",
      [_SG, _AC, _LMa, _RA, _bB, acc("ec", "B", ("bB", "rA"), names=("lm", "ac"))] + window(signer="B"), NOMOD("B"), "R19 early (H1)", **_E)
+
+# a third member D votes; C is admitted beside B's acceptance and then leaves or is removed
+_TG = ST.found("g", "A", ("A", "B", "D"), {"moderate": ("A",)}, cosigners=("B", "D"))
+_TAC = FX.admit("ac", "C", ("A", "B", "D"), ("g",))
+_TRC = ST.resignation("rC", "C", "g", ("ac",))
+_TRM = FX.remove("rm", "C", ("B", "D"), ("ac",))
+_tb = [_b("bB", "B", "B"), _b("bD", "D", "B")]
+_tacc = acc("ec", "B", ("bB", "bD", "rA"))
+case("G19", "C admitted and resigns, the reader holds both, B's acceptance has neither in its past: C is not asked, B seated early",
+     [_TG, _TAC, _TRC, _LMa, _RA] + _tb + [_tacc], MOD("B"), "R19 early", **_E)
+case("G20", "C admitted and kept: C has no ballot, the landing is needed", [_TG, _TAC, _LMa, _RA] + _tb + [_tacc], NOMOD("B"), "R19 early", **_E)
+case("G21", "C admitted and removed by a count B has not seen: B's head is older than the removal's, so for a reader holding it the "
+     "acceptance is void (the roster's line rule), early or with the landing", [_TG, _TAC, _TRM, _LMa, _RA] + _tb + [_tacc] + window(signer="B"),
+     NOMOD("B"), "R19 early (line)", **_E)
+case("G22", "and made again naming the removal as its head, B is seated early",
+     [_TG, _TAC, _TRM, _LMa, _RA] + _tb + [acc("ec", "B", ("bB", "bD", "rA"), head=("rm",), extra=("rm",))], MOD("B"), "R19 early", **_E)
 
 PLANTS = [
     ("early_reader_unread", "early_reader_unread", "R19 the early close trusts the head and ignores a person the reader holds"),

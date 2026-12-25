@@ -2729,7 +2729,10 @@ def no_duty_holder(P, obj, by=None):
         if id_seats(g) and not SEAT_LAPSED[-1] and not any(q["kind"] in ("withdraw", "unseat", "revoke", "rec") for q in P):
             return False                                    # a seated holder and nothing that ends a seat: not locked
         Q = seats_of(taken(P))
-        return not (Q.holders("duty", obj) - Q.holders(AGENT, obj))
+        hold = Q.holders("duty", obj) - Q.holders(AGENT, obj)
+        if "holder_keys_unread" not in MUT:            # a holder with no key of its own identity that stands is no duty holder
+            hold = {k for k in hold if standing_keys(P, person_of_key(P, k))}
+        return not hold
     return _pm("nodh", P, f, (obj,))
 
 
@@ -2757,9 +2760,10 @@ def ewin_held(id, signer, eid, at, cand=None, names=()):
     return R(id, "ewin", signer, tuple(names), eid=eid, cand=cand, at=at)
 
 
-def ewin_land(id, signer, held, at, names=()):
-    """`window:landed`: a landing that names the held row `held`, at the signer's own instant `at`."""
-    return R(id, "eland", signer, tuple(names) + ((held,) if held not in names else ()), held=held, at=at)
+def ewin_land(id, signer, held, at, names=(), eid=None):
+    """`window:landed`: a landing that names the held row `held`, at the signer's own instant `at`. `eid`: the election its held row
+    is of (a fixture's convenience for naming it; no rule reads it)."""
+    return R(id, "eland", signer, tuple(names) + ((held,) if held not in names else ()), held=held, at=at, eid=eid)
 
 
 def _np(rows):
@@ -2799,6 +2803,30 @@ def grace_secs(by, obj):
 
 
 # ---- the count over an acceptance's set -------------------------------------------------------------------------
+FACTS_STATED = [True]     # False: the caller has stated no fact of who may hold the duty: nobody may (a fact not stated seats nobody)
+
+
+def key_cands(P, p):
+    """Every key of person p over P: p itself and each key offered into a self roster p founded (as person_keys reads them)."""
+    by = {q["id"]: q for q in P}
+    selves = [g["id"] for g in P if g["kind"] == "offer" and g.get("obj") == g["id"] and g["signer"] == p
+              and kind_of(by, g["id"]) in SELF_KINDS]
+    return {p} | {k for q in P if q["kind"] == "offer" and q.get("obj") in selves for k in q.get("to", ())}
+
+
+def standing_keys(P, p):
+    """The keys of person p that stand over P (none of its own revocations in P): a person with none has no key that stands."""
+    return {k for k in key_cands(P, p) if not key_revoked(P, k)}
+
+
+def person_of_key(P, k):
+    """The person whose key k is: the founder of a self roster that lists it, else k."""
+    for g in P:
+        if g["kind"] == "offer" and g.get("obj") == g["id"] and k in key_cands(P, g["signer"]) and g["signer"] != k and \
+                kind_of({q["id"]: q for q in P}, g["id"]) in SELF_KINDS: return g["signer"]
+    return k
+
+
 def acceptance_view(a, P, past):
     """Acceptance a read over its own concluded causal past P, or None where it concludes nothing there:
     {"E", "roster" (persons at the head it names), "electorate" (less each whose resignation is in the set), "folded"
@@ -2837,13 +2865,17 @@ def acceptance_view(a, P, past):
             more = [q for q in P if q["kind"] == "withdraw" and q.get("target") in tgt and q["id"] not in tgt]
             if not more: break
             wds += more; tgt |= {q["id"] for q in more}
-        expected = frozenset(q["id"] for q in bals + decs + wds) | frozenset(w["id"] for w, _ in res)
+        # a person with no key that stands (CC 4.5.4: a revoked holder) is of no electorate and no candidate, by the revocations the
+        # acceptance names: they are rows of its set as resignations are
+        keyless = frozenset() if "keyless_unread" in MUT else frozenset(p for p in roster if not standing_keys(P, p))
+        rev = [q["id"] for q in P if q["kind"] == "revoke" and any(q.get("key", q["signer"]) in key_cands(P, p) for p in keyless)]
+        expected = frozenset(q["id"] for q in bals + decs + wds) | frozenset(w["id"] for w, _ in res) | frozenset(rev)
         have = frozenset(a.get("set", ()))
         if "set_open" in MUT: ok = have <= expected
         elif "set_unread" in MUT: ok = True
         else: ok = have == expected                                                                 # R15
         if not ok: return None
-        electorate = roster if "leaver_votes" in MUT else roster - left
+        electorate = (roster if "leaver_votes" in MUT else roster - left) - keyless
         kv = KEY_VIEW[-1] if "ballot_key_view_unread" not in MUT else None
         idok = lambda q: "ballot_id_unread" in MUT or "ballot_any_election" in MUT or \
             election_id([x for x in P if past(x["id"], q["id"])], past, obj) == E
@@ -2876,9 +2908,22 @@ def acceptance_view(a, P, past):
         n = len(roster) if "floor_named" in MUT else len(electorate)
         floor = ELECTION_FLOOR if "floor_two" in MUT else min(ELECTION_FLOOR, n)
         if len(electorate) == 0 or len(folded) < max(floor, 1): return None                        # R12
-        return {"E": E, "roster": roster, "electorate": electorate, "folded": folded,
+        # who may not hold the duty (a minor, no accountable root, or a fact not stated) is no candidate: struck from every ranking
+        # before the count, their own ballot counts, no decline owed (CC 4.5.4)
+        inel = frozenset() if "ineligible_unread" in MUT else (electorate if not FACTS_STATED[-1] else
+                                                               frozenset(p for p in electorate if p in BAND_MINOR[-1] or p in NO_ACCOUNTABLE_ROOT[-1]))
+        return {"E": E, "roster": roster, "electorate": electorate, "cands": electorate - inel, "folded": folded,
                 "declined": frozenset() if "decline_unread" in MUT else frozenset(declined), "floor": floor}
     return _pm("aview", P, f, (a["id"],))
+
+
+def _window_secs():
+    return 3600 if "window_secs_short" in MUT else BALLOT_WINDOW_SECS
+
+
+def _early_in_past(v):
+    """The early close read in the acceptance's own past: every person of its electorate has a counted ballot in its set."""
+    return LAW_EARLY[-1] == "on" and "early_past_unread" not in MUT and (len(v["folded"]) == len(v["electorate"]) or "early_all_unread" in MUT and bool(v["folded"]))
 
 
 def election_count(r, P, past, by):
@@ -2891,7 +2936,11 @@ def election_count(r, P, past, by):
     v = acceptance_view(r, P, past)
     if v is None: return False
     me = r["to"][0]
-    order = RUNOFF(v["folded"], sorted(v["electorate"] - v["declined"]), 1, declared=False)
+    # the acceptance rests on the landing it names (a closing landing in its own causal past) or on the early close in its own
+    # past; one that has neither concludes nothing, and the winner signs again once they hold the landing
+    by_ = {q["id"]: q for q in P}
+    if not (_early_in_past(v) or closing_landings(P, past, by_, r["of"], None, v["roster"], _window_secs(), r["obj"])): return False
+    order = RUNOFF(v["folded"], sorted(v["cands"] - v["declined"]), 1, declared=False)
     return me in order and (r["signer"] == me or "seating_any_signer" in MUT)
 
 
@@ -2931,7 +2980,9 @@ def _valid_acceptance(a, rows, past):
     v = acceptance_view(a, [q for q in rows if past(q["id"], a["id"])], past)
     if v is None: return False
     me = a["to"][0]
-    early = LAW_EARLY[-1] == "on" and (len(v["folded"]) == len(v["electorate"]) or "early_all_unread" in MUT and bool(v["folded"]))
+    Pa = [q for q in rows if past(q["id"], a["id"])]
+    landed = bool(closing_landings(Pa, past, {q["id"]: q for q in Pa}, E, None, v["roster"], _window_secs(), obj))   # the landing it names
+    early = _early_in_past(v)
     if early and "early_reader_unread" not in MUT:
         # the electorate for the early close is also read from the newest heads among the rows the reader holds: a person of
         # that roster the acceptance's head leaves out must have a counted ballot in its set too (else its landing is needed)
@@ -2941,19 +2992,18 @@ def _valid_acceptance(a, rows, past):
         mem = members_at(rn, past, obj, hs, "member") - members_at(rn, past, obj, hs, AGENT)
         seen = {p for p, _ in v["folded"]}
         extra = as_persons(mem, rn, obj) - v["roster"]
-        early = extra <= seen     # every person of the electorate has a counted ballot in the set
-    if "close_unread" not in MUT and not early and not closing_landings(rows, past, by, E, None, v["roster"], 3600 if "window_secs_short" in MUT else BALLOT_WINDOW_SECS, obj):
-        return False                                                                                  # R19
+        early = extra <= seen
+    if "close_unread" not in MUT and not landed and not early: return False                            # R19
     gone = passed_over(rows, past, by, E, v, obj)
     if "grace_in_past_unread" not in MUT and any(
             past(L["id"], a["id"]) for L in closing_landings(rows, past, by, E, me, v["roster"], grace_secs(by, obj), obj)):
         return False                                                                                  # R20: it counts for nothing
     struck = v["declined"] | (frozenset() if "pass_over_unread" in MUT else gone)
     if "decline_order" in MUT:        # MUTATION: the first of the runoff order that is not struck, not a recount
-        order = RUNOFF(v["folded"], sorted(v["electorate"]), 1, declared=False)
+        order = RUNOFF(v["folded"], sorted(v["cands"]), 1, declared=False)
         won = next((c for c in order if c not in struck), None)
     else:
-        won = RANKED(v["folded"], sorted(v["electorate"] - struck), 1, declared=False)[0]
+        won = RANKED(v["folded"], sorted(v["cands"] - struck), 1, declared=False)[0]
     if won != me or me in struck: return False                                                        # R11, R22
     if "late_decline_unseats" in MUT:        # MUTATION: a decline that has the acceptance in its past unseats it
         for d in rows:
@@ -2963,8 +3013,6 @@ def _valid_acceptance(a, rows, past):
         for d in rows:
             if d["kind"] != "decline" or d.get("of") != E or past(a["id"], d["id"]): continue
             if person_for(d["signer"], v["roster"], _np(rows), by, obj) == me and not past(d["id"], a["id"]): return False
-    if me in BAND_MINOR[-1] and "minor_unread" not in MUT: return False                              # R25
-    if a["signer"] in NO_ACCOUNTABLE_ROOT[-1] and "root_unread" not in MUT: return False
     return True
 
 

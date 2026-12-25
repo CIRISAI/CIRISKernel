@@ -62,17 +62,17 @@ def held(i, signer="A", of=E0, at=0, cand=None, names=("g",)):
     return ST.ewin_held(i, signer, of, at, cand, names)
 
 
-def land(i, signer, heldid, at=86400):
-    return ST.ewin_land(i, signer, heldid, at)
+def land(i, signer, heldid, at=86400, of=E0):
+    return ST.ewin_land(i, signer, heldid, at, eid=of)
 
 
 def window(of=E0, signer="A", tag="", at=86400):
     """The ballot window of election `of`: a held row at 0 and its landing at `at`, both by `signer`."""
-    return [held("wh" + tag, signer, of), land("wl" + tag, signer, "wh" + tag, at)]
+    return [held("wh" + tag, signer, of), land("wl" + tag, signer, "wh" + tag, at, of)]
 
 
 def grace(cand, of=E0, signer="A", tag="", at=86400, lander=None):
-    return [held("gh" + tag, signer, of, 0, cand), land("gl" + tag, lander or signer, "gh" + tag, at)]
+    return [held("gh" + tag, signer, of, 0, cand), land("gl" + tag, lander or signer, "gh" + tag, at, of)]
 
 
 def admit(i, k, signers, heads, cites=()):
@@ -112,15 +112,33 @@ def planted(plant):
 @contextlib.contextmanager
 def flags(**kw):
     """The facts the model has no row for (seat.SEAT_LAPSED, BAND_MINOR, NO_ACCOUNTABLE_ROOT), as the caller states them."""
-    names = {"lapsed": ST.SEAT_LAPSED, "minor": ST.BAND_MINOR, "no_root": ST.NO_ACCOUNTABLE_ROOT, "early": ST.LAW_EARLY}
-    for k, v in kw.items(): names[k].append(v if k == "early" else frozenset(v))
+    names = {"lapsed": ST.SEAT_LAPSED, "minor": ST.BAND_MINOR, "no_root": ST.NO_ACCOUNTABLE_ROOT, "early": ST.LAW_EARLY, "facts": ST.FACTS_STATED}
+    for k, v in kw.items(): names[k].append(v if k in ("early", "facts") else frozenset(v))
     try:
         yield
     finally:
         for k in kw: names[k].pop()
 
 
+def name_landings(rows):
+    """An acceptance rests on the landing it NAMES (CC 4.5.13, as ruled): each acceptance of the world names the landings of its
+    election's ballot window the world holds (a landing's `eid`, set by the fixture), unless it is marked `beside` (the landing only
+    held beside it, which does not help)."""
+    held = {r["id"]: r for r in rows if r["kind"] == "ewin" and r.get("cand") is None}
+    lands = {}
+    for r in rows:
+        if r["kind"] == "eland" and (r["held"] in held or r["held"] not in {x["id"] for x in rows}) and r.get("eid") is not None:
+            lands.setdefault(r["eid"], []).append(r["id"])
+    out = []
+    for r in rows:
+        if ST.is_election(r) and not r.get("beside") and lands.get(r.get("of")):
+            r = dict(r, names=tuple(r["names"]) + tuple(i for i in lands[r["of"]] if i not in r["names"]))
+        out.append(r)
+    return out
+
+
 def world(rows, arrive=False):
+    rows = name_landings(rows)
     ST.forget_memos()
     return CK.arrive(list(rows), RULE) if arrive else CK.concluded(CK.kept(list(rows)), RULE)
 
@@ -186,8 +204,9 @@ def waits(rows, asks, **fl):
         wins = {r["id"] for r in rows if r["kind"] == "ewin" and r.get("cand") is None and r.get("eid") in ofs}
         wins |= {r["id"] for r in rows if r["kind"] == "eland" and r.get("held") in wins}
         tests = [(x, {x}) for x in sorted(need)] + [("the ballot window's rows", wins)]
+        named = name_landings(rows)                       # the acceptance's names are fixed by the full world
         for label, gone in tests:
-            rest = [r for r in rows if r["id"] not in gone]
+            rest = [r for r in named if r["id"] not in gone]
             f2 = dict(fl, early="off") if gone is wins else fl      # the ballot window's rows are not needed where the early close holds
             if any(i in standing_ids(rest, **f2) for i in acc):
                 out.append("%s seated with %s missing" % (k, label if len(gone) != 1 else "row " + label))
