@@ -3941,7 +3941,7 @@ class Seats:
                     # a family's lone landing is its proposer's, as a person: the landing's signer is read as the person it
                     # speaks for, so a removal of the proposer beside the landing holds the admitted person out of the fold
                     # (the ruling of 2026-12-25; MUTATION lone_signer_by_key: the signing key alone)
-                    if r["kind"] == "landing" and "lone_signer_by_key" not in MUT:
+                    if r["kind"] == "landing" and family_proposal(S.by.get(r.get("of")), S.by) and "lone_signer_by_key" not in MUT:
                         sig = rep_of([q for q in S.Cs if q["id"] in S.anc[off]], sig) or sig
                     if sig not in seated and sig in union: return False
                     continue

@@ -52,7 +52,12 @@ impl CutSpec<TRow> for Counting {
         counts: &dyn Fn(usize) -> bool,
     ) -> bool {
         self.calls.set(self.calls.get() + 1);
-        assert!(self.calls.get() <= self.cap, "{} questions about a landing and still asking (bound {})", self.calls.get(), self.cap);
+        assert!(
+            self.calls.get() <= self.cap,
+            "{} questions about a landing and still asking (bound {})",
+            self.calls.get(),
+            self.cap
+        );
         DictCut.family_lone_stands(c, law, l, memo, counts)
     }
 }

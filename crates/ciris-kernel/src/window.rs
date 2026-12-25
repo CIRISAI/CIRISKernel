@@ -39,8 +39,8 @@ use crate::cut::CutSpec;
 use crate::layers::{Concluded, Past};
 use crate::ops;
 use crate::seat::{
-    self, members_in, members_in_scopes, persons, Act, Choice, CommunityKind, Obj, Policy, Refusal, ScopeClass, SeatKind,
-    SeatLaw, SeatRow, Seats, AGENT,
+    self, members_in, members_in_scopes, persons, Act, Choice, CommunityKind, Obj, Policy, Refusal, ScopeClass,
+    SeatKind, SeatLaw, SeatRow, Seats, AGENT,
 };
 use crate::Row;
 use alloc::collections::{BTreeMap, BTreeSet};
@@ -1685,7 +1685,12 @@ fn lone_table() -> WindowSpec<()> {
         concluder: "member".into(),
         opener: None,
         opener_says: None,
-        at_once: alloc::vec![Clause { value: "raised".into(), how: How::One, over: Base::Others, out: "refused".into() }],
+        at_once: alloc::vec![Clause {
+            value: "raised".into(),
+            how: How::One,
+            over: Base::Others,
+            out: "refused".into()
+        }],
         silent: None,
         at_close: Vec::new(),
         default: "landed".into(),
@@ -1812,7 +1817,8 @@ pub fn family_lone_stands<R: WindowRow, S: CutSpec<R>>(
         return v;
     }
     let (out, stood) = lone_outcome(c, pid, law, spec, cut_counts);
-    let lands = matches!(&out, Outcome::Landed(v) if v == "landed") && stood.iter().any(|(i, s)| *i == l && s == "landed");
+    let lands =
+        matches!(&out, Outcome::Landed(v) if v == "landed") && stood.iter().any(|(i, s)| *i == l && s == "landed");
     let got = lands && lone_reason(c, law, spec, pid, Some(l), memo).is_none();
     memo.put(id, &view, got);
     got
@@ -2050,7 +2056,10 @@ pub fn lone_admission<R: WindowRow, S: CutSpec<R>>(
     let stands: Vec<usize> = conc
         .iter()
         .copied()
-        .filter(|&l| g.row(l).says().is_some_and(|s| s.as_ref() == "landed") && family_lone_stands(c, law, spec, l, &memo, &counts))
+        .filter(|&l| {
+            g.row(l).says().is_some_and(|s| s.as_ref() == "landed")
+                && family_lone_stands(c, law, spec, l, &memo, &counts)
+        })
         .collect();
     if let Some(l) = least(&stands) {
         // a counted removal of the proposer beside the landing (neither in the other's past): the landing counts at its own
@@ -2062,7 +2071,10 @@ pub fn lone_admission<R: WindowRow, S: CutSpec<R>>(
         let me = |k: &R::Key| pl.voice(k).unwrap_or_else(|| k.clone());
         let who = me(o.signer());
         let beside = q.ended().iter().any(|(k, u, ob)| {
-            Some(ob) == o.obj().as_ref() && g.row(*u).seat_kind() == SeatKind::Unseat && me(k) == who && g.concurrent(*u, l)
+            Some(ob) == o.obj().as_ref()
+                && g.row(*u).seat_kind() == SeatKind::Unseat
+                && me(k) == who
+                && g.concurrent(*u, l)
         });
         if beside {
             return LoneAdmission::Nothing(LoneReason::ProposerGone);
@@ -2088,14 +2100,15 @@ pub fn lone_admission<R: WindowRow, S: CutSpec<R>>(
     for &l in ls.iter().filter(|&&l| !c.concluded(l)) {
         let lr = g.row(l);
         let rec = lr.receipt().and_then(|x| g.idx(x)).map(|x| g.row(x));
-        let own = rec.is_some_and(|rc| rc.win_kind() == Some(WinKind::Receipt) && rc.signer() == lr.signer() && rc.of() == Some(proposal));
+        let own = rec.is_some_and(|rc| {
+            rc.win_kind() == Some(WinKind::Receipt) && rc.signer() == lr.signer() && rc.of() == Some(proposal)
+        });
         if !own || !lone_concluder(lr, o, &all, &past, law, spec, &obj) {
             return LoneAdmission::Nothing(LoneReason::NotConcluder);
         }
     }
-    let unheld_receipt = (0..all.len()).any(|i| {
-        g.row(i).win_kind() == Some(WinKind::Receipt) && g.row(i).of() == Some(proposal) && !c.concluded(i)
-    });
+    let unheld_receipt = (0..all.len())
+        .any(|i| g.row(i).win_kind() == Some(WinKind::Receipt) && g.row(i).of() == Some(proposal) && !c.concluded(i));
     if unheld_receipt {
         return LoneAdmission::Nothing(LoneReason::NotConcluder);
     }

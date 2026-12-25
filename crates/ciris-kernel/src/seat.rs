@@ -5634,11 +5634,11 @@ impl<'c, 'a, R: SeatRow, S: CutSpec<R>> Seats<'c, 'a, R, S> {
                         && g.in_past(i, *u)
                 })
                 || landed.iter().any(|e| {
-                e.target == *k
-                    && alias_obj(&hm, e.obj.clone()) == o
-                    && e.scope.as_ref() == w.scope.as_ref()
-                    && g.in_past(i, e.at)
-            });
+                    e.target == *k
+                        && alias_obj(&hm, e.obj.clone()) == o
+                        && e.scope.as_ref() == w.scope.as_ref()
+                        && g.in_past(i, e.at)
+                });
             if !ended {
                 recs.push(Live {
                     offer: g.row(i).id().clone(),
@@ -6433,7 +6433,10 @@ impl<'c, 'a, R: SeatRow, S: CutSpec<R>> Seats<'c, 'a, R, S> {
                     // a family's lone landing is its proposer's, as a PERSON: the landing's signer is read as the person it
                     // speaks for, so a counted removal of the proposer beside the landing holds the admitted person out
                     // of the fold (CC 3.3.4, the ruling of 2026-12-25)
-                    let lone = r.landing().and_then(|(op, _)| g.idx(op)).is_some_and(|x| g.row(x).seat_kind() == SeatKind::Proposal);
+                    let lone = r
+                        .landing()
+                        .and_then(|(op, _)| g.idx(op))
+                        .is_some_and(|x| g.row(x).seat_kind() == SeatKind::Proposal);
                     let who: R::Key = if lone {
                         let anc: Vec<usize> = in_past_of(g, self.c.cs().iter().copied(), i);
                         let rows: Vec<&R> = anc.iter().map(|&q| g.row(q)).collect();
@@ -7319,7 +7322,10 @@ pub(crate) fn object_of<'r, R: SeatRow + 'r>(r: &'r R, get: &dyn Fn(&R::Id) -> O
 /// The rows as a concluded set of their own (each taken as concluded), over the ancestry of the graph they come from: `order` is its
 /// extra ancestry ([`Graph::order`], [`Past::order`], [`CutSpec::order`]), so a rebuild keeps an order only an answer of a store states.
 /// Nothing is added that runs through a row left out.
-pub(crate) fn concluded_in<'a, R: Row>(order: &[(R::Id, R::Id)], rows: impl IntoIterator<Item = &'a R>) -> Concluded<'a, R> {
+pub(crate) fn concluded_in<'a, R: Row>(
+    order: &[(R::Id, R::Id)],
+    rows: impl IntoIterator<Item = &'a R>,
+) -> Concluded<'a, R> {
     Concluded::with(Graph::with_order(rows, order.iter().map(|(b, a)| (b, a))), None)
 }
 
@@ -7616,8 +7622,7 @@ pub(crate) fn lone_window_ticks<R: SeatRow, S: CutSpec<R>>(
 ) -> Option<i64> {
     let obj = o.obj()?;
     let hs: Vec<usize> = o.head().iter().map(|h| g.idx(h)).collect::<Option<Vec<usize>>>()?;
-    let anc: Vec<usize> =
-        rows.iter().copied().filter(|&q| hs.iter().any(|&h| q == h || g.in_past(q, h))).collect();
+    let anc: Vec<usize> = rows.iter().copied().filter(|&q| hs.iter().any(|&h| q == h || g.in_past(q, h))).collect();
     let pp = Past::new(g, g.idx(o.id())?, &anc);
     let versions = record_versions(&pp, law, spec, &obj);
     let stated: Vec<LoneWindow> = versions.iter().map(|v| v.lone_admit_window()).collect();
@@ -7946,7 +7951,10 @@ pub fn agent_keys<R: SeatRow, S: CutSpec<R>>(c: &Concluded<'_, R>, law: &SeatLaw
 /// ([`Persons`]) both read it. The room key of an agent's voice is an agent's too ([`agent_voice_founding`]: the mark
 /// on the voice's founding row; ruled 2026-11-30): seated and speaking, in no count. The reference is
 /// `seat.registered_agents` / `seat.agent_keys`.
-pub(crate) fn registered_agents<'r, R: SeatRow + 'r>(law: &SeatLaw, rows: impl IntoIterator<Item = &'r R>) -> BTreeSet<R::Key> {
+pub(crate) fn registered_agents<'r, R: SeatRow + 'r>(
+    law: &SeatLaw,
+    rows: impl IntoIterator<Item = &'r R>,
+) -> BTreeSet<R::Key> {
     let mut out = BTreeSet::new();
     for q in rows {
         if q.seat_kind() == SeatKind::Offer
@@ -11162,7 +11170,8 @@ pub fn left_in_past_by<R: SeatRow, S: CutSpec<R>>(
         // signer signs as
         if w.target().is_none() && w.resigns() {
             let by: BTreeMap<&R::Id, &R> = p.rows().map(|q| (q.id(), q)).collect();
-            let ends = |m: &R| m.scope().is_some_and(|s| s.as_ref() == scope) || (scope == "member" && m.landing().is_some());
+            let ends =
+                |m: &R| m.scope().is_some_and(|s| s.as_ref() == scope) || (scope == "member" && m.landing().is_some());
             if w.obj().as_ref() == Some(obj)
                 && resigned_stays_by(&by, &|a, b| p.past(a, b), w, &sw, &sg).iter().any(|o| ends(o))
             {
@@ -11213,7 +11222,8 @@ pub fn left_in_past<R: SeatRow>(p: &Past<'_, '_, R>, obj: &ObjOf<R>, scope: &str
         // a resignation names no target: it leaves the member and agent seats the stays it ends give its signer
         if w.target().is_none() && w.resigns() {
             let by: BTreeMap<&R::Id, &R> = p.rows().map(|q| (q.id(), q)).collect();
-            let ends = |m: &R| m.scope().is_some_and(|s| s.as_ref() == scope) || (scope == "member" && m.landing().is_some());
+            let ends =
+                |m: &R| m.scope().is_some_and(|s| s.as_ref() == scope) || (scope == "member" && m.landing().is_some());
             if w.obj().as_ref() == Some(obj)
                 && resigned_stays(&by, &|a, b| p.past(a, b), w).iter().any(|o| ends(o))
                 && !seated_after(p, obj, w.signer(), w.id(), ends)
@@ -13581,7 +13591,7 @@ pub fn conclude<'a, R: SeatRow, S: CutSpec<R>>(
 ///
 /// No memo here is keyed by the graph's extra ancestry ([`Graph::order`], [`CutSpec::order`]): a cache is made for one reading, over one
 /// spec and one graph, whose order is constant, and every rebuild of that reading hands the same order on ([`concluded_in`], [`Graph::sub`]).
-struct MembersAt<R: SeatRow> {
+pub(crate) struct MembersAt<R: SeatRow> {
     memo: RefCell<MembersMemo<R>>,
     // per (head, object, key, scope): the seats that give the key the removing standing at the head, and the duty holders
     // (a family's members) there
@@ -14088,7 +14098,8 @@ fn landing_in_force<R: SeatRow, S: CutSpec<R>>(p: &Past<'_, '_, R>, law: &SeatLa
     let c = concluded_in(p.order(), p.rows());
     c.g.idx(l.id()).is_none_or(|i| {
         // a family's lone landing is in force only where the window stands for it and no line of the page is against it
-        let lone = l.landing().and_then(|(op, _)| c.g.idx(op)).is_some_and(|x| c.g.row(x).seat_kind() == SeatKind::Proposal);
+        let lone =
+            l.landing().and_then(|(op, _)| c.g.idx(op)).is_some_and(|x| c.g.row(x).seat_kind() == SeatKind::Proposal);
         if lone {
             spec.family_lone_stands(&c, law, i, &LoneMemo::default(), &|_| true)
         } else {

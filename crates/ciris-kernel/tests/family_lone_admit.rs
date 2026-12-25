@@ -19,10 +19,39 @@ use std::collections::{BTreeMap, BTreeSet};
 /// The fields of a fixture case and of a row it carries that this test and the adapter read. Any other fails.
 const CASE_FIELDS: &[&str] = &["member", "name", "number", "refs", "rows", "state"];
 const ROW_FIELDS: &[&str] = &[
-    "answers", "asserted_at", "at", "conf", "consensus_protocol", "cosigners", "counted", "cuts", "duty_holders",
-    "expires_at", "family", "family_key_id", "group_kind", "head", "id", "identity", "key", "kind",
-    "lone_admit_window_secs", "names", "obj", "of", "on", "policy", "ra", "receipt", "resigns", "role", "says", "scope",
-    "signer", "target", "to",
+    "answers",
+    "asserted_at",
+    "at",
+    "conf",
+    "consensus_protocol",
+    "cosigners",
+    "counted",
+    "cuts",
+    "duty_holders",
+    "expires_at",
+    "family",
+    "family_key_id",
+    "group_kind",
+    "head",
+    "id",
+    "identity",
+    "key",
+    "kind",
+    "lone_admit_window_secs",
+    "names",
+    "obj",
+    "of",
+    "on",
+    "policy",
+    "ra",
+    "receipt",
+    "resigns",
+    "role",
+    "says",
+    "scope",
+    "signer",
+    "target",
+    "to",
 ];
 const TOP_FIELDS: &[&str] = &["cases", "floor_secs", "law"];
 const WORDS: &[&str] = &["Seats", "Refused", "Contested", "Pending", "Nothing", "Waits"];
@@ -205,7 +234,11 @@ fn an_adapter_that_does_not_read_the_length_lands_nothing() {
         set(&mut rs, "l", "asserted_at", J::Int(at));
         let (got, mem) = read(&rs, &law, &DictCut, &pid("p"));
         // the proposal ends at 20 days: at a year the landing is also past its end, which is the first line
-        let want = if at > 20 * DAY { vec!["Nothing".to_string(), "membership_proposal_expired".to_string()] } else { vec!["Pending".to_string()] };
+        let want = if at > 20 * DAY {
+            vec!["Nothing".to_string(), "membership_proposal_expired".to_string()]
+        } else {
+            vec!["Pending".to_string()]
+        };
         assert_eq!(got["p"], want, "unread length, landing at {at}");
         assert!(!mem.contains("K"), "unread length, landing at {at}: seated");
     }
