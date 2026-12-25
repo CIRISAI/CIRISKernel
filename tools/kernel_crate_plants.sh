@@ -721,56 +721,9 @@ plant "act_of: a ranked offer of any duty the election"  src/seat.rs 'if sc == "
 # electorate_folded, electorate_reads_past, vacancy_unnamed, base_per_seating_electorate, close_base_union, leaver_voice,
 # counted_end_forks_signer; electorate_at_seating moved to the opening's electorate) and with the legacy election ids
 # (E3's closed-or-stood seating as an id); N2 with check_election.py's leaving_before_vacancy_read
-plant "C2: a seating beside a live duty holder" src/seat/election.rs 'if seats.holders("duty", &obj, None).iter().any(|k| !agents.contains(k)) {' 'if false {'
-plant "C2: a later election's row in the past unread" src/seat/election.rs '|| is_election(law, q)) && of_later(q))' '|| is_election(law, q)) && of_later(q) && false)'
-plant "C4: every seating stands" src/seat/election.rs '        let sets: Vec<BTreeSet<R::Id>> = seatings.iter().map(|&q| self.view(q).2).collect();' '        return seatings.iter().copied().collect();'
-plant "C4: twins name two elections" src/seat/election.rs 'match (is_election(self.law, e), e.obj()) {' 'match (false, e.obj()) {'
 plant "C4: a twin's withdrawal ends nothing" src/seat.rs 'wd_of(o.id()).iter().any(own) || twin_ids.get(o.id()).unwrap_or(&none_ids).iter().any(twin)' 'wd_of(o.id()).iter().any(own)'
-plant "C5: no election closes" src/seat/election.rs '        let seats = self.seatings_of(ek, rows, obj);
-        if seats.is_empty() {' '        let seats = self.seatings_of(ek, rows, obj);
-        if true {'
-plant "C5: a receipt counts though its seating did not stand in its past" src/seat/election.rs 'if self.standing(&here).contains(&s) {' 'if true {'
-plant "C5: concurrent receipts of different sets a say" src/seat/election.rs 'if sets.len() != 1 {' 'if sets.is_empty() {'
-plant "C5: a leaver kept in the closing base" src/seat/election.rs '            base.retain(|k| !gone.contains(k));' ''
-plant "C5: a rival of a closed election stands" src/seat/election.rs 'Some(grp) => el.iter().copied().filter(|&q| self.view(q).2 == grp).collect(),' 'Some(_) => self.standing(el),'
-plant "C3, C5: any row named as an election is one" src/seat/election.rs 'e.seat_kind() == SeatKind::ElectionOpen && e.obj().as_ref() == Some(&obj) && self.opening_in_force(ei, p)' 'true'
-plant "an election's set holds rows signed outside its electorate" src/seat/election.rs '        if !el.contains(q.signer()) {' '        if false {'
-plant "a ballot ranking outside the electorate counts" src/seat/election.rs '                && b.ranking().iter().all(|k| voters.contains(k))
-' ''
-plant "a ballot ranking more than three counts" src/seat/election.rs '                && b.ranking().len() <= ELECTION_RANKS
-' ''
-plant "a seating signed by another than the winner concludes" src/seat/election.rs 'won.as_ref() == Some(winner) && r.signer() == winner' 'won.as_ref() == Some(winner)'
 plant "the fold counts an election's seating as a plain count" src/seat.rs 'Some(Policy::Ranked) => true, // an election' 'Some(Policy::Ranked) => false, // an election'
-plant "E3, C3: an election superseded by its ended seating still takes rows" src/seat/election.rs 'if !cx.valid_id(ei, ri, &past) || cx.superseded(ei, &past) {' 'if !cx.valid_id(ei, ri, &past) {'
-plant "(2): a fork keeps the forker in the closing base" src/seat/election.rs '            base.retain(|k| !fork.contains(k));' ''
-plant "(2): a fork reopens the close for all (the old E2)" src/seat/election.rs 'let fork = self.forkers(ek, rows, rows, obj, &BTreeSet::new());' 'let fork = self.forkers(ek, rows, rows, obj, &BTreeSet::new());
-        if !fork.is_empty() {
-            return None;
-        }'
-plant "(1): rows of two elections read as a fork" src/seat/election.rs 'SeatKind::Ballot | SeatKind::Decline => named(r),' 'SeatKind::Ballot | SeatKind::Decline => true,'
-plant "(3): an end named by no ballot of the set read as its vacancy" src/seat/election.rs 'if !ballots.iter().any(|b| b.names().contains(&e) && at.contains(b.signer())) {' 'if false {'
-plant "F3: a next election stands though its id row is beaten" src/seat/election.rs '            if add.is_empty() {' '            if true {'
-plant "F1: the count reads leavings and withdrawals off the seating's past, not its set" src/seat/election.rs 'let rows: Vec<&R> = all.iter().copied().filter(|q| mine.contains(q.id())).collect();' 'let rows: Vec<&R> = all.clone();'
-plant "a seating behind the reader's line read in C4" src/seat.rs 'let mut beaten = if elections { ecx.beaten(&stale) } else { BTreeSet::new() };' 'let mut beaten = if elections { ecx.beaten(&BTreeSet::new()) } else { BTreeSet::new() };'
-plant "(i): a seating is no say of its signer's" src/seat/election.rs '                _ => sids.contains(r.id()) || ends.contains(r.id()),' '                _ => ends.contains(r.id()),'
-plant "(4): the fork read per voice, not per key" src/seat/election.rs 'mine.entry((r.signer(), r.signing_key().unwrap_or(r.signer()))).or_default().push(q);' 'mine.entry((r.signer(), r.signer())).or_default().push(q);'
-plant "(1): a row the key only cosigns read as part of a fork" src/seat/election.rs '                mine.entry((r.signer(), r.signing_key().unwrap_or(r.signer()))).or_default().push(q);
-            }' '                mine.entry((r.signer(), r.signing_key().unwrap_or(r.signer()))).or_default().push(q);
-            }
-            if r.obj().as_ref() == Some(obj) {
-                for c in r.cosigners() {
-                    mine.entry((c, c)).or_default().push(q);
-                }
-            }'
 plant "(4): a device label the row body states read as the signing key" tests/common/mod.rs '        match self.m.get("dev") {' '        match self.m.get("device_label").or(self.m.get("dev")) {'
-plant "(ii): of two closes over the rows held, the first stands" src/seat/election.rs '            _ => return None,' '            _ => return Some(met[0].clone()),'
-plant "G2: the closing base read per group, over its receipts' pasts" src/seat/election.rs '            base.retain(|k| !gone.contains(k));' '            for &a in rs {
-                let p = self.past(a);
-                for (k, _) in self.departures(&p, obj) {
-                    base.remove(&k);
-                }
-            }'
-plant "H1: a leaving that holds its receipt voids it" src/seat/election.rs 'let held = |k: &R::Key, d: usize| by_p.get(k).is_some_and(|rs| rs.iter().any(|&a| g.in_past(a, d)));' 'let held = |_k: &R::Key, _d: usize| false;'
 plant "(2): an end of an ended seat concludes" src/seat.rs '    let seats = ends_of(Some(law), by, r);
     if seats.is_empty() {' '    let seats = ends_of(Some(law), by, r);
     if true {'
@@ -786,7 +739,6 @@ plant "one target: a duty withdrawal may name several" src/seat.rs '            
 plant "one target: a demotion may name several" src/seat.rs '                            EndKind::Demotion => return false,' '                            EndKind::Demotion => {}'
 plant "FA6: a dissolution read apart from rule 5" src/seat.rs 'is_dissolve(q) && cut.counts(i) && !stale.contains(&i) && !dropped.contains(q.id())' 'false && is_dissolve(q)'
 plant "C2: the amendment wait read over a row's own past only" src/seat.rs 'mem.retain(|k| !held.contains(k));' 'let _ = &held;'
-plant "H4: a lay-down behind the reader's line read as a vacancy end" src/seat/election.rs 'if self.memo.rends.borrow().contains(wr.id()) {' 'if false {'
 plant "(2): a re-seating after the first end not read" src/seat.rs '                && !obj.as_ref().is_some_and(|o| {
                     seated_after(p, o, k, q.id(), |m| {' '                && !obj.as_ref().is_some_and(|o| false && {
                     seated_after(p, o, k, q.id(), |m| {'
@@ -1223,44 +1175,9 @@ plant "key_end: the bytes of a counted row of an ended key kept (no stub reading
 plant "seat: the key view not read at the voices step (key_view_unread)" src/seat.rs 'let Some(kv) = spec.key_view() else { return voices(r, p) };' 'let Some(kv) = spec.key_view().filter(|_| false) else { return voices(r, p) };'
 plant "seat: only the counted row's signer read by the key view (cosigner_key_unchecked)" src/seat.rs '.filter(|k| kv.counts(r.id(), k))' '.filter(|k| k != r.signer() || kv.counts(r.id(), k))'
 plant "window: the key view not read for answers (window_key_view_unread)" src/window.rs 'kept = answers.iter().copied().filter(|a| kv.counts(a.id(), a.signer())).collect();' 'kept = answers.iter().copied().filter(|a| kv.counts(a.id(), a.signer()) || true).collect();'
-plant "election: the key view not read for ballots (ballot_key_view_unread)" src/seat/election.rs '&& spec.key_view().is_none_or(|kv| kv.counts(b.id(), b.signer()))' '&& spec.key_view().is_none_or(|kv| kv.counts(b.id(), b.signer()) || true)'
 # the ruled election close (check_election_close.py, the Constitution's ruling of 2026-11-28)
-plant "close: a fork of the seat end read as a vacancy (end_fork_unread)" src/seat/election.rs '        !mine.is_empty()
-            && self.taken(p).into_iter().any(|f| {' '        false
-            && self.taken(p).into_iter().any(|f| {'
-plant "close: an opening at old heads concludes (open_old_heads)" src/seat/election.rs 'let stale_heads = newer_head_in_past_v(p, law, &obj, r.head(), &signers(r), &void);' 'let stale_heads = false && newer_head_in_past_v(p, law, &obj, r.head(), &signers(r), &void);'
-plant "close: an opening counted by key (open_by_key)" src/seat/election.rs '    let (base, yes) = Persons::over(&rows, law, spec, Some(&obj), kv_of::<R, _>(spec)).count(&mem, &vs, None, &[]);' '    let _ = &rows;
-    let (base, yes) = (mem.clone(), vs.intersection(&mem).cloned().collect::<BTreeSet<R::Key>>());'
-plant "close: two openings for one seat both in force (openings_both_stand)" src/seat/election.rs 'newest.as_slice() == [oi]' 'newest.contains(&oi)'
-plant "close: no wait over a rival opening or a fork (close_no_wait)" src/seat/election.rs 'let wait = op;' 'let wait: Option<usize> = None;'
-plant "close: the key view not read for receipts (close_key_view_unread)" src/seat/election.rs 'let kv_close = self.spec.key_view();' 'let kv_close = self.spec.key_view().filter(|_| false);'
-plant "close: an unclean receipt counts (close_receipt_unclean)" src/seat/election.rs 'seat_of(a).is_some_and(|s| clean(a, s))' 'seat_of(a).is_some_and(|s| clean(a, s) || true)'
-plant "close: the winner's acceptance not read through the key view (acceptance_key_view_unread)" src/seat/election.rs 'if spec.key_view().is_some_and(|kv| !kv.counts(r.id(), r.signer())) {' 'if false {'
-plant "close: ballot withdrawals and declines not read through the key view (inputs_key_view_unread)" src/seat/election.rs 'let kvi = spec.key_view();' 'let kvi = spec.key_view().filter(|_| false);'
-plant "close: a seating under a rival opening stands (rival_openings_read)" src/seat/election.rs 'let rival = !self.opening_in_force(o, &rows) || forked;' 'let rival = false && forked;'
-plant "close: departures read raw, not as the roster takes them (departures_raw)" src/seat/election.rs '        let taken = self.roster_ends(p).0;' '        let taken: Vec<(R::Key, usize, ObjOf<R>)> = p
-            .iter()
-            .copied()
-            .filter(|&u| {
-                let ur = self.row(u);
-                ur.seat_kind() == SeatKind::Unseat
-                    && ur.conf() == Some(Conf::Group)
-                    && ur.scope().is_some_and(|s| self.law.roster_seats.iter().any(|x| x == s.as_ref()))
-            })
-            .flat_map(|u| self.row(u).to().iter().map(move |k| (k.clone(), u, self.row(u).obj().unwrap_or_else(|| obj.clone()))))
-            .collect();'
-plant "close: the close reads the rows as concluded, not as the roster takes them (close_reads_concluded)" src/seat/election.rs '                !u.contains(id) && !v.contains(id) && !e.contains(id)' '                true || (u.contains(id) && v.contains(id) && e.contains(id))'
-plant "close: the opening's voices read with no key view (open_key_view_unread)" src/seat/election.rs '    let vs = voices_with(r, p, spec);' '    let vs = super::voices(r, p);'
 plant "r104: a lay-down behind the reader's line ends its seat in the roster (laydown_roster_unread)" src/seat.rs '                SeatKind::Withdraw if re0.contains(r.id()) => {}' '                SeatKind::Withdraw if re0.contains(r.id()) && false => {}'
 plant "r104: a lay-down an acknowledged act is built on stays behind the line (laydown_ack_unread)" src/seat.rs '        let on_line = line.iter().any(|&a| g.in_past(w, a));' '        let on_line = false && line.iter().any(|&a| g.in_past(w, a));'
-plant "r106: the line between openings unread (openings_line_unread)" src/seat/election.rs '        let line_read = true;' '        let line_read = false;'
-plant "one vacancy: a holder's lay-downs of one stay read as a fork (holder_laydowns_fork)" src/seat/election.rs '                if one_stay {' '                if one_stay && false {'
-plant "close: an end the roster does not take forks (fork_untaken_end)" src/seat/election.rs '        let dropped = self.roster_ends(p).1;' '        let dropped: BTreeSet<usize> = BTreeSet::new();'
-plant "close: the opening's electorate read over the whole past (electorate_at_seating)" src/seat/election.rs 'let mem = open_members(&past, self.law, self.spec, &obj, e.head(), Some(self.memo));' 'let mem = {
-                let sub = concluded_in(self.c.g.order(), p.iter().map(|&q| self.row(q)));
-                let s = Seats::build(&sub, self.law, self.spec, None, None, Some(self.memo));
-                super::persons(s.holders("member", &obj, None), &s.holders(AGENT, &obj, None))
-            };'
 plant "seat: a lift objection not read by the key view (lift_key_view_unread)" src/seat.rs '&& spec.key_view().is_none_or(|kv| kv.counts(c.id(), c.signer()))' '&& spec.key_view().is_none_or(|kv| kv.counts(c.id(), c.signer()) || true)'
 plant "seat: a lone removal's single-key receipt not read by the key view (receipt_key_view_unread)" src/seat.rs 'if spec.key_view().is_some_and(|kv| !kv.counts(qr.id(), qr.signer())) {' 'if spec.key_view().is_some_and(|kv| !kv.counts(qr.id(), qr.signer()) && false) {'
 plant "seat: a lone act not read by the key view (lone_key_view_unread)" src/seat.rs 'if spec.key_view().is_some_and(|kv| !kv.counts(r.id(), r.signer())) {' 'if spec.key_view().is_some_and(|kv| !kv.counts(r.id(), r.signer()) && false) {'
@@ -2142,7 +2059,6 @@ plant "acts by person: the conferrer's withdrawal of its offer is read by its si
 plant "acts by person: a lone conferrer's withdrawal before the acceptance ends nothing" src/seat.rs '            !voices.is_empty()
                 && !binding_row(o)' '            false && !voices.is_empty()
                 && !binding_row(o)'
-plant "acts by person: an elector's own end of its stay is read by its signing key alone" src/seat/election.rs '        let sw = sg(q);' '        let sw: BTreeSet<R::Key> = core::iter::once(q.signer().clone()).collect();'
 plant "acts by person: the countersign reads the link to its person from the act's past alone" src/seat.rs '    countersigners_held(pu, law, spec, rows_held.as_deref(), reach).iter().any(|k| {' '    countersigners_held(pu, law, spec, None, reach).iter().any(|k| {'
 plant "acts by person: a key's own revocation voids no act" src/seat.rs '        || own_revocation_voids(c, at, k)
     {' '    {'
@@ -2975,12 +2891,68 @@ plant 'lone admit: the landing is judged afresh every time it is asked (no memo)
         return true;
     }'
 plant 'lone admit: the least id a waiting row lacks is the first the caller lists' src/window.rs 'lacks.iter().min().cloned().unwrap_or_else(|| proposal.clone())' 'lacks.first().cloned().unwrap_or_else(|| proposal.clone())'
-if [ "$n" -eq 1 ]; then
-  echo "ciris-kernel plants: $caught of $total caught"
-else
-  echo "ciris-kernel plants: $caught of $total caught (shard $k of $n; $seen plants in all)"
-fi
-[ $total -gt 0 ] && [ $caught -eq $total ]
+
+# the moderator election and the lock (CC 4.5.13, models/causal_kernel/ELECTION.md): one plant for each planted break of check_election.py and
+# check_election_close.py that the crate has a place for; each is caught by tests/vote_count.rs, tests/vote_answer.rs or tests/seat.rs over seat.json
+plant 'election: a seating behind the reader'"'"'s line read in C4 (the void left out of standing)' src/seat.rs 'spec.election_stands(c, law, &stale, &untaken)' 'spec.election_stands(c, law, &BTreeSet::new(), &untaken)'
+plant 'election R6: an acceptance'"'"'s id is read from nothing (id_stated_unread)' src/seat/vote/count.rs 'if self.election_id(p, &obj).as_ref() != Some(&e) || !self.no_duty_holder(p, &obj) {' 'if false || !self.no_duty_holder(p, &obj) {'
+plant 'election R26: an acceptance concludes in a room with a duty holder (lock_unread_election)' src/seat/vote/count.rs 'if self.election_id(p, &obj).as_ref() != Some(&e) || !self.no_duty_holder(p, &obj) {' 'if self.election_id(p, &obj).as_ref() != Some(&e) || false {'
+plant 'election R17: a standing acceptance of the election in the past is no bar (standing_in_past_unread)' src/seat/vote/count.rs 'if p.iter().any(|q| stand.contains(q) && is_election' 'if p.iter().any(|q| false && stand.contains(q) && is_election'
+plant 'election: an agent is a voice and a candidate (agent_in_roster)' src/seat/vote/count.rs 'mem.retain(|k| !agents.contains(k)); // an agent is no voice and no candidate' ''
+plant 'election R13: a person with no key that stands is of the electorate (keyless_unread)' src/seat/vote/count.rs 'roster.iter().filter(|k| self.keys_standing(p, k).is_empty()).cloned().collect();' 'BTreeSet::new();'
+plant 'election R15: a set may hold less than the election'"'"'s rows (set_open)' src/seat/vote/count.rs 'if have != expected {' 'if !have.is_subset(&expected) {'
+plant 'election R15: the set is unread (set_unread)' src/seat/vote/count.rs 'if have != expected {' 'if false {'
+plant 'election: a leaver votes (leaver_votes)' src/seat/vote/count.rs 'filter(|k| !left.contains(*k) && !keyless.contains(*k))' 'filter(|k| !keyless.contains(*k))'
+plant 'election R7: a ballot of another election'"'"'s id counts (ballot_id_unread)' src/seat/vote/count.rs '|| !counts(b) || !idok(bi) {' '|| !counts(b) {'
+plant 'election R10: a ballot ranking more than three counts (ballot_ranks_unbounded)' src/seat/vote/count.rs 'if b.ranking().len() > ELECTION_RANKS {' 'if false {'
+plant 'election R9: disagreeing ballots, the first counts (disagree_first)' src/seat/vote/count.rs 'per.into_iter().filter(|(_, s)| s.len() == 1)' 'per.into_iter().filter(|(_, s)| !s.is_empty())'
+plant 'election: a decline is unread (decline_unread)' src/seat/vote/count.rs '                declined.insert(who);' '                let _ = who;'
+plant 'election R12: the floor is two whatever the electorate (floor_two)' src/seat/vote/count.rs 'let floor = electorate.len().min(2);' 'let floor = 2;'
+plant 'election R12: the floor is of the roster, not the electorate (floor_named)' src/seat/vote/count.rs 'let floor = electorate.len().min(2);' 'let floor = roster.len().min(2);'
+plant 'election R25: a minor or a person with no root is a candidate (ineligible_unread)' src/seat/vote/count.rs 'electorate.iter().filter(|k| self.may_hold(k)).cloned().collect();' 'electorate.clone();'
+plant 'election R19: the early close is unread (early_past_unread)' src/seat/vote/count.rs 'self.law.early_close == EarlyClose::On && v.folded.len() == v.electorate.len()' false
+plant 'election R19: the early close needs one ballot, not all (early_all_unread)' src/seat/vote/count.rs 'self.law.early_close == EarlyClose::On && v.folded.len() == v.electorate.len()' 'self.law.early_close == EarlyClose::On && !v.folded.is_empty()'
+plant 'election R11: a seating signed by another than the winner concludes (seating_any_signer)' src/seat/vote/count.rs 'order.contains(me) && r.signer() == me' 'order.contains(me)'
+plant 'election R19: an acceptance needs neither the landing nor the early close (close_unread)' src/seat/vote/count.rs '        if !landed && !early {
+            return false; // R19' '        if false {
+            return false; // R19'
+plant 'election R20: a landing of the signer'"'"'s own grace in its past is no bar (grace_in_past_unread)' src/seat/vote/count.rs '.iter().any(|&l| g.in_past(l, ai)) {
+            return false; // R20' '.iter().any(|&l| false && g.in_past(l, ai)) {
+            return false; // R20'
+plant 'election R22: a candidate a held landing passed over is not struck (pass_over_unread)' src/seat/vote/count.rs 'v.declined.union(&gone).cloned().collect();' 'v.declined.clone();'
+plant 'election R22: a concurrent decline of the signer is no bar (concurrent_decline_unread)' src/seat/vote/count.rs '                return false; // a decline concurrent with it seats nobody' '                let _ = 0;'
+plant 'election R16: a tie of two sets stands (tie_picks)' src/seat/vote/count.rs '            if sets.len() == 1 {
+                out.extend(best);' '            if !sets.is_empty() {
+                out.extend(best);'
+plant 'election R16: every valid acceptance stands (larger_set_unread)' src/seat/vote/count.rs 'let best: Vec<usize> = xs.iter().copied().filter(|q| size(q) == top).collect();' 'let best: Vec<usize> = xs.clone();'
+plant 'election windows: a held row and its landing by different signers (window_any_signer)' src/seat/vote/count.rs '|| l.signer() != h.signer() || !counts(l)' '|| !counts(l)'
+plant 'election windows: a signer outside the roster closes a window (window_non_member)' src/seat/vote/count.rs 'if Self::person_for(&pp, h.signer(), roster).is_none() {' 'if false {'
+plant 'election windows: a window read as run whatever the instants (window_instant_unread)' src/seat/vote/count.rs '                if lone_elapsed(h, l, window) {' '                if true {'
+plant 'election windows: a held row of another election closes it (window_wrong_election)' src/seat/vote/count.rs '|| h.election_id().as_ref() != Some(e) || !counts(h)' '|| !counts(h)'
+plant 'election windows: a grace landing passes a candidate whatever the acceptances (concurrent_landing_passes)' src/seat/vote/count.rs 'if ls.iter().any(|&l| accs.iter().all(|&x| g.in_past(l, x))) {' 'if true {'
+plant 'election id: every seating row is a latest one (tips_all)' src/seat/vote.rs 'rows.iter().filter(|&&s| !rows.iter().any(|&t| t != s && g.in_past(s, t)))' 'rows.iter().filter(|_| true)'
+plant 'election id: the founding record is no seating row (founding_not_seating)' src/seat/vote.rs '        if !self.id_seats(self.row(gi)).is_empty() {
+            out.push(gi);' '        if false {
+            out.push(gi);'
+plant 'lock: the lock stops nothing (lock_unread)' src/seat/vote.rs '    if law.lock == super::LockLaw::NotRead {
+        return false;
+    }
+    let get' '    if true {
+        return false;
+    }
+    let get'
+plant 'lock: a holder with no key that stands still holds (holder_keys_unread)' src/seat/vote.rs '.any(|k| self.holder_stands(p, &k))' '.next().is_some()'
+plant 'lock: a registered agent'"'"'s duty seat holds the duty (agent_holder_counted)' src/seat/vote.rs 'filter(|k| !agents.contains(k) && !registered.contains(k))' 'filter(|k| !agents.contains(k))'
+plant 'lock: an agent-only founding takes the shortcut (shortcut_agent_unread)' src/seat/vote.rs 'self.id_seats(g).iter().any(|s| !agents.contains(&s.1))' '!self.id_seats(g).is_empty()'
+plant 'lock: a revoked device key holds nothing whatever its person has (device_holder_unread)' src/seat/vote.rs '        self.self_founders(p)
+            .into_iter()' '        self.self_founders(p)
+            .into_iter()
+            .filter(|_| false)'
+plant 'lock: a rotated key stands on its own (rotation_chain_unread)' src/seat/vote.rs 'match crate::key_end::successor(&sub, &cur, None, &roster) {' 'match None::<R::Key> {'
+plant 'lock: a lock row read for every room kind (lock_any_kind)' src/seat/vote.rs '(kind_of(self.law, &get, obj) == Some(CommunityKind::Community)).then_some(gi)' 'kind_of(self.law, &get, obj).is_some().then_some(gi)'
+plant 'lock: the lapsed seat is read as a live one (lapse_unread)' src/seat.rs '&& !spec.hold_facts().is_some_and(|f| f.lapsed.contains(' '&& !spec.hold_facts().is_some_and(|f| false && f.lapsed.contains('
+
+
 
 # the one chat of two persons (0.11.0)
 plant 'one_chat: a room of two is any founding row' src/one_chat.rs 'seat::founding(r) && is_two(r)' 'seat::founding(r)'
@@ -3186,3 +3158,9 @@ plant 'entrenched: a version that omits the flag on an entrenched head concludes
 plant 'entrenched: the heads a version names are unread (the record in force decides)' src/seat.rs '    for h in r.head() {
         let Some(hi) = g.idx(h).filter(|hi| p.ancestors().binary_search(hi).is_ok()) else { continue };' '    for h in r.head().iter().take(0) {
         let Some(hi) = g.idx(h).filter(|hi| p.ancestors().binary_search(hi).is_ok()) else { continue };'
+if [ "$n" -eq 1 ]; then
+  echo "ciris-kernel plants: $caught of $total caught"
+else
+  echo "ciris-kernel plants: $caught of $total caught (shard $k of $n; $seen plants in all)"
+fi
+[ $total -gt 0 ] && [ $caught -eq $total ]
