@@ -563,6 +563,10 @@ epoch); one device mints one key per epoch, so no two keys share the three.
   `removals = seat::room_removals(&seats, &room)`. `Some(mint)`: seal under it, the writer's own current key
   (`epoch::current`: its mint with the greatest epoch). `None`: mint first. A writer never seals under another
   minter's key;
+- a key just minted has no grant row yet, and `epoch::mint_covers` answers `false` for it: no writer seals under a key nobody was
+  given. Its FIRST grants need no such answer: until they are made nobody else holds the key. They go to the wrap set, each with every
+  removal held in its past. Store each grant row before sending it; where it is not certain that no grant went out (a restored store),
+  drop the key and mint again; and never keep two keys that have no grant row, since both would take the same epoch number;
 - `seat::room_removals` is the room's roster removals (a resignation among them) and, for each key on the room's
   roster, the concluded removals of the self or voice roster it holds a seat of: an occurrence evicted from its
   person's self roster, or a room key evicted from its voice (CC 4.4.3.22: "A device revoked from a member who stays
@@ -2338,7 +2342,7 @@ yours (see above) and you gather the Commits of a group.
   the member; a Welcome for a sibling device of the same member gives no start.
 - **A reader whose line was decided against is started again (0.12.2, "decided against").** `mls::welcome_starts` (and so `branch_standing_from`,
   `commit_head_from` and `commit_delta_from`) answers yes for more Welcomes and, for a row that was no MLS row, no for some it said yes to; no signature changes.
-  Pinned text: CIRISConstitution rc24 `0e6d841c`, CC 5.1 "A reader's start". The rule and its seven conditions are in the CHANGELOG and in `models/causal_kernel/DECIDED_AGAINST.md`, which states them. A Welcome that counts also makes the
+  Pinned text: CIRISConstitution rc24 `0e67aeec`, CC 5.1 "A reader's start". The rule and its seven conditions are in the CHANGELOG and in `models/causal_kernel/DECIDED_AGAINST.md`, which states them. A Welcome that counts also makes the
   Commit Y it cites a start where every current start of the reader is decided against by a Commit X, with an ask of the reader (a KeyPackage naming a Commit
   that reaches X, spent by Y) and, where another person is seated, that person's or another device's row reaching X.
   **What a client does, in order:** (1) it holds a Commit X that names its line in `further_prev` and it cannot apply it; (2) it places a fresh KeyPackage row that

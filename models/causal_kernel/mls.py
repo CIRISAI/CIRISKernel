@@ -952,7 +952,11 @@ def decided_against_arm(S, me, w, ctx, starts):
                     else:
                         rows = [r for r in S.Cs if r["signer"] == k]
                         tips = [r for r in rows if not any(r["id"] in S.anc[o["id"]] for o in rows if o is not r)]
-                        tips_cache[k] = frozenset(real(r) for r in tips) or frozenset({k})
+                        read = frozenset(real(r) for r in tips)
+                        # a newest row that shows no person (the key reads as itself) says nothing of whose key it is: it is left out where another shows one
+                        # (MUTATION da_key_bare_counts: it counts as a person, and the key reads as two)
+                        shown = read if "da_key_bare_counts" in MUT else frozenset(q for q in read if q != k)
+                        tips_cache[k] = shown or read or frozenset({k})
                 return tips_cache[k]
             mine_p = frozenset().union(*[key_persons(k) for k in ctx.me]) if ctx.me else frozenset()
 
@@ -1008,11 +1012,17 @@ def decided_against_arm(S, me, w, ctx, starts):
                 if not r.get("head") or not ctx.chain_has(r, i):
                     continue
                 ps = key_persons(r["signer"])
+                if len(ps) != 1:
+                    continue                           # a key that shows two persons at its newest rows (or X's signer's at one): no voice at all
                 sibling = bool(ps & mine_p) and r["signer"] not in ctx.me and "da_sibling_off" not in MUT
                 ok = [q for q in ps if q != xp and (q not in mine_p or sibling) and (q in others or sibling)]
                 if not ok:
                     continue
-                hk = tuple(r["head"])                  # the roster a row names: read once for each head it names
+                # the roster a row names, read once for each thing it is read from: the heads AND the seat-lane and key rows in the row's past (a member's
+                # own leaving binds by causal past, so two rows naming one head may have two rosters). MUTATION da_seat_memo_by_heads: the heads alone
+                hk = tuple(r["head"]) if "da_seat_memo_by_heads" in MUT else (tuple(r["head"]), tuple(sorted(
+                    q["id"] for q in S.Cs if q["kind"] not in ("commit", "welcome", "key_package", "leaf_vouch", "leaf_withdraw", "note")
+                    and q["id"] in S.anc[r["id"]])))
                 if hk not in seat_memo:
                     seat_memo[hk] = ST.members_at_row(S, r["id"], ctx.room)
                 at = seat_memo[hk]

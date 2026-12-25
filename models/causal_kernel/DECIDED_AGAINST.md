@@ -1,6 +1,6 @@
 # Decided against: a fourth case of a reader's start, and the acknowledgement it rests on
 
-Pinned text: CIRISConstitution rc24 `0e6d841c`, CC 5.1 "A reader's start".
+Pinned text: CIRISConstitution rc24 `0e67aeec`, CC 5.1 "A reader's start".
 
 Model: `mls.py` (`decided_against_arm`, `_ArmsCtx.direct`, `_ArmsCtx.reach`), cases and planted breaks in `check_commit.py` Part 9. The Rust (`mls.rs`), the fixture section `starts` and `growth`, and the crate plants follow this page. Nothing is released.
 

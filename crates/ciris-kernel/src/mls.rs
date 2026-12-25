@@ -1431,7 +1431,12 @@ where
             tips.retain(|&t| !c.g.in_past(t, r));
             tips.push(r);
         }
-        let mut ps: BTreeSet<R::Key> = tips.iter().map(|&t| person(t)).collect();
+        let read: BTreeSet<R::Key> = tips.iter().map(|&t| person(t)).collect();
+        // a newest row that shows no person (the key reads as itself) says nothing of whose key it is: it is left out where another shows one
+        let mut ps: BTreeSet<R::Key> = read.iter().filter(|q| *q != k).cloned().collect();
+        if ps.is_empty() {
+            ps = read;
+        }
         if ps.is_empty() {
             ps.insert(k.clone());
         }
@@ -1439,8 +1444,22 @@ where
         ps
     };
     let mine_p: BTreeSet<R::Key> = me.iter().flat_map(&key_persons).collect();
-    // the roster a row names, read once for each list of heads it names
-    let seat_memo: core::cell::RefCell<BTreeMap<Vec<R::Id>, Option<BTreeSet<R::Key>>>> =
+    // the seat-lane and key rows (a seat, an acceptance, a withdrawal, an unseat, a key's revocation, rotation or landing): what a roster is read from
+    // besides its heads
+    let seat_rows: Vec<usize> = c
+        .cs()
+        .iter()
+        .copied()
+        .filter(|&q| {
+            let r = c.g.row(q);
+            r.seat_kind() != seat::SeatKind::Other
+                || r.key_revocation().is_some()
+                || r.rotates().is_some()
+                || r.landing().is_some()
+        })
+        .collect();
+    // the roster a row names, read once for each list of heads it names and seat rows in its past
+    let seat_memo: core::cell::RefCell<BTreeMap<(Vec<R::Id>, Vec<usize>), Option<BTreeSet<R::Key>>>> =
         core::cell::RefCell::new(BTreeMap::new());
     for y in cands.iter().filter(|y| !base.contains(*y)) {
         let Some(yi) = held(y) else { continue };
@@ -1521,6 +1540,10 @@ where
                         .filter(|&r| !c.g.row(r).head().is_empty() && r != x && ch.reaches(r, x))
                         .any(|r| {
                             let ps = key_persons(c.g.row(r).signer());
+                            // a key that shows two persons at its newest rows (or X's signer's at one) is no voice at all
+                            if ps.len() != 1 {
+                                return false;
+                            }
                             let sibling = ps.iter().any(|q| mine_p.contains(q)) && !me.contains(c.g.row(r).signer());
                             let ok: Vec<&R::Key> = ps
                                 .iter()
@@ -1531,10 +1554,14 @@ where
                             if ok.is_empty() {
                                 return false;
                             }
+                            // the roster a row names is read from its heads AND the seat-lane and key rows in its past (a member's own leaving
+                            // binds by causal past): read once for each of those, never by the heads alone
                             let heads: Vec<R::Id> = c.g.row(r).head().to_vec();
+                            let past_seats: Vec<usize> =
+                                seat_rows.iter().copied().filter(|&q| c.g.in_past(q, r)).collect();
                             let at = seat_memo
                                 .borrow_mut()
-                                .entry(heads)
+                                .entry((heads, past_seats))
                                 .or_insert_with(|| {
                                     seat::members_at_row(c, st.law, st.spec, c.g.row(r).id(), st.room).ok()
                                 })

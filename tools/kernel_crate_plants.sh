@@ -2018,7 +2018,7 @@ plant "mls decided against: no endorsement: only the reader and X's signer have 
                 xs7.push(x);
                 continue;
             }'
-plant "mls decided against: a sibling device of the reader or of X's signer is another person" src/mls.rs 'let mut ps: BTreeSet<R::Key> = tips.iter().map(|&t| person(t)).collect();' 'let mut ps: BTreeSet<R::Key> = tips.iter().map(|&t| c.g.row(t).signer().clone()).collect();'
+plant "mls decided against: a sibling device of the reader or of X's signer is another person" src/mls.rs 'let read: BTreeSet<R::Key> = tips.iter().map(|&t| person(t)).collect();' 'let read: BTreeSet<R::Key> = tips.iter().map(|&t| c.g.row(t).signer().clone()).collect();'
 plant "mls decided against: an endorsing row's signer need not be seated at the head it names" src/mls.rs 'at.is_some_and(|at| ok.iter().any(|q| at.contains(*q)))' 'at.is_some()'
 plant "mls decided against: some current start decided against is enough" src/mls.rs 'if cur.iter().all(|&s| decided(s, &mut ch)) {' 'if cur.iter().any(|&s| decided(s, &mut ch)) {'
 plant "mls decided against: every start, not only the current ones" src/mls.rs 't.iter().copied().filter(|&s| !t.iter().any(|&u| u != s && ch.of(s).contains(&u))).collect();' 't.clone();'
@@ -2040,6 +2040,8 @@ plant "mls decided against: an agent endorses" src/mls.rs '*k != xp && !agents.c
 plant "mls decided against: where an agent signs X nothing is asked of an empty O" src/mls.rs '(others.is_empty() && !x_agent)' 'others.is_empty()'
 plant "mls decided against: an agent's owner stays in O" src/mls.rs '&& !agents.contains(k) && Some(k) != x_owner.as_ref());' '&& !agents.contains(k));'
 plant "mls decided against: where no one owner of the agent is shown a person still endorses" src/mls.rs 'if no_voice {' 'if false {'
+plant "mls decided against: the roster a row names is read by its heads alone" src/mls.rs 'entry((heads, past_seats))' 'entry((heads, Vec::new()))'
+plant "mls decided against: a newest row that shows no person counts as a person" src/mls.rs 'let mut ps: BTreeSet<R::Key> = read.iter().filter(|q| *q != k).cloned().collect();' 'let mut ps: BTreeSet<R::Key> = read.clone();'
 plant "mls acknowledgement: a Commit of the reader acknowledges only what it names" src/mls.rs 'if own(y) {' 'if false {'
 plant "mls acknowledgement: a Commit of the reader's follows further_prev as well" src/mls.rs 'let mut at = r.commit_prev().and_then(held_c);' 'let mut at = r.commit_prev().and_then(held_c);
                             for f in r.commit_further_prev().iter().filter_map(held_c) {

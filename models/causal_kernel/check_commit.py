@@ -1547,6 +1547,27 @@ DSF += [
     ("DG.10 a room of two persons (a, p1) and a's agent: AG signs X, a signs Y: no start (a signing X alone would be waived: DE.1b)",
      GX("a", GW2(BAGW("a"))), D2, ["c2b"]),
 ]
+# a key that reads as two persons at its newest rows is no voice; a memo of the roster by heads alone gives two rows naming one head the answer of the first
+AK9A = MC.add("ak9a", "Sa", "k9", ("a", "e1"), ("ae1",))                 # k9 joins Alice's list ...
+AK9P = MC.add("ak9p", "S", "k9", ("p1", "d1", "d2"), ("a3",))            # ... and, concurrently, the reader's person's
+KW = DAB3 + [AK9A, AK9P]
+R9P = dict(CK.row("r9p", "note", "k9", ("a3", "ak9p")))                  # k9's row that reads it as the reader's person
+C4K = lambda *voice: SG(dm("c4", "c3", cites=("kask",), also=("kask",) + voice, leaves=L4), "k9")
+# a person B resigns: one row of b's names the head before it, another after: two rows, one head, two rosters
+WDB = M.ST.withdraw("wdb", "b", "f", ("f",))
+BZ = [SG(dm("za2", "zc1", also=("wdb",), leaves=DL2), "b"), WDB, SG(dm("zc1", "c3", leaves=DL2), "b")]
+DSF += [
+    ("DK.1 k9 is in the reader's person's list only, but its Commit y names no voice (it reads as k9 itself): the newest row y shows no person and says nothing: "
+     "r9p shows the reader's: Y by k9 is the reader's own other device: a start",
+     two(JOINB, C3A, ASK3, C4K(), W4("k9"), R9P, world=DAB3 + [AK9P]), D2, ["c2b", "c4"]),
+    ("DK.1b the break (`da_key_bare_counts`): the row that shows no person counts as one, the key reads as two: no voice, no start",
+     two(JOINB, C3A, ASK3, C4K(), W4("k9"), R9P, world=DAB3 + [AK9P]), D2, ["c2b"], ("da_key_bare_counts",)),
+    ("DK.2 k9 only in the reader's person's list (every newest row reads it so): a second voice as the reader's own other device: a start",
+     two(JOINB, C3A, ASK3, C4K("ak9p"), W4("k9"), R9P, world=DAB3 + [AK9P]), D2, ["c2b", "c4"]),
+    ("DK.3 b signs zc1 (reaching c3), resigns (wdb), and signs za2, which has the resignation in its past and names the same head: za2's roster has no b, zc1's has: "
+     "zc1 is a second voice, whichever the scan reaches first (the break `da_seat_memo_by_heads` gives za2's roster to zc1 and answers by the order): a start",
+     two(JOINB, C3A, ASK3, C4("a"), W4("a"), *BZ, world=DAB3), D2, ["c2b", "c4"]),
+]
 for _e in DSF:
     DMC.append((_e[0], _e[1], _e[2], _e[4] if len(_e) > 4 else (), _e[3]))
 
@@ -1638,7 +1659,7 @@ DA_PLANTS = ["decided_against_off", "da_x_not_standing", "da_further_unread", "d
              "da_head_unread", "da_causal_past", "da_some_start", "da_all_starts", "da_further_start_only", "da_group_unread", "da_one_x", "ack_unread",
              "da_full_x", "da_loose_tree_unread", "da_loose_head_unread", "da_loose_mls_unread",
              "da_ask_off", "da_endorse_off", "da_endorse_by_key", "da_endorse_unseated",
-             "da_roster_of_x", "da_sibling_off", "da_xsigner_own_off", "da_o_unread", "ack_chain", "da_agent_person", "da_owner_in_o", "ack_own_commit_off", "ack_own_further", "ack_by_person", "ack_past_causal", "da_roster_of_f", "da_roster_union"]
+             "da_roster_of_x", "da_sibling_off", "da_xsigner_own_off", "da_o_unread", "ack_chain", "da_agent_person", "da_owner_in_o", "da_key_bare_counts", "da_seat_memo_by_heads", "ack_own_commit_off", "ack_own_further", "ack_by_person", "ack_past_causal", "da_roster_of_f", "da_roster_union"]
 
 
 def m11_answers():

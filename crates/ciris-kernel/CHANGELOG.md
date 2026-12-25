@@ -2,7 +2,7 @@
 
 ## [0.12.2]
 
-**What a user notices.** Two people adding someone to a call at the same moment no longer leaves a device cut off from it. And an ordinary message, or a leaver's resignation that happens to name a Commit, no longer counts as having joined a group. A patch: no signature changes, no new required method. Pinned text: CIRISConstitution rc24 `0e6d841c`, CC 5.1 "A reader's start".
+**What a user notices.** Two people adding someone to a call at the same moment no longer leaves a device cut off from it. And an ordinary message, or a leaver's resignation that happens to name a Commit, no longer counts as having joined a group. A patch: no signature changes, no new required method. Pinned text: CIRISConstitution rc24 `0e67aeec`, CC 5.1 "A reader's start".
 
 **`welcome_starts` answers differently in both directions.** Yes for more Welcomes: a reader whose line was decided against is started again (below). No for some a row that was no MLS row used to give: a message after a resignation no longer acknowledges a Commit it never held (below). Every other answer is as 0.12.1 gave it; the 236 earlier cases keep theirs. A host that offers the Welcome of a start and places its join row first (the rule: before any other row) sees only the first change.
 
