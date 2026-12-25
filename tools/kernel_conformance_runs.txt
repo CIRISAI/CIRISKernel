@@ -217,3 +217,12 @@ which of two persons' rooms of two is the chat (check_one_chat.py)
 an unread private-room voice never takes a room out of the open ones
 the form of an installer's second digest (check_manifest.py)
 Verify's installer cases (verify_installer_standing_v1.json)
+a row acts under a consent (check_agent_consent.py)
+a key may act in a room (check_agent_consent.py)
+a founding record refused whole or standing (check_duty_seats.py FOUNDING_CASES, HELD_CASES)
+the gather is the full reading's (check_refused_peer_gather.py)
+the prepared part answers 1.5 and says what a row touches
+a row in an answer touches its question
+a row that changes the known set touches every part
+the gather over a store of its own is the full reading (every row as the arriving one)
+a roster change that does not name its roster waits, and answers nothing else

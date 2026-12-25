@@ -114,7 +114,7 @@ sys.path.insert(0, os.path.join(HERE, "..", "trust_root"))
 import root as RT  # noqa: E402
 
 ROOM = ST.found("room", "p1", ("p1", "p2"), cosigners=("p2",))
-ROOMD = ST.found("room", "p1", ("p1", "p2", "nA"), {"moderate": ("p1",)}, cosigners=("p2", "nA"),
+ROOMD = ST.found("room", "p1", ("p1", "p2", "nA"), {"moderate": ("p1",), "infra": ("p1",)}, cosigners=("p2", "nA"),
                  duties=("infra",))                              # infra declared; nA a member (a duty seat stands on one)
 # the grantee is a node, nA, owned by uA (CC 3.1.2.1, CC 2.6.1.9): its owner-binding OB (the node's statement and the owner's),
 # and the root seat RS, the OWNER's acceptance of the grant: signed by uA, to the grantee nA, citing the binding it rests on

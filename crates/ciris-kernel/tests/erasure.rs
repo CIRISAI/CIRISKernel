@@ -69,6 +69,14 @@ fn render(e: Erase<String>) -> Vec<String> {
     }
 }
 
+// the fact as a store gives it: a bool, or the answer of `blob::kept_by_other_row` with its reason
+fn kept(j: &J) -> bool {
+    match j {
+        J::Bool(b) => *b,
+        x => x.arr()[0].s() != "goes",
+    }
+}
+
 #[test]
 fn may_erase_replay() {
     let fx = fixture("erasure.json");
@@ -144,7 +152,7 @@ fn may_erase_replay() {
             &who,
             &node,
             c.at("held").b(),
-            c.at("kept_elsewhere").b(),
+            kept(c.at("kept_elsewhere")),
         ));
         n += 1;
         let want = c.at("want").strs();

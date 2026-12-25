@@ -186,7 +186,7 @@ RXV = [rack("rF", "F", ("x", "vC")), rack("rG", "G", ("x", "vC")), rack("rA", "A
 
 # a member's removal under the room's protocol is counted over the members less the one it removes: that member's receipt is none
 # of the n - t + 1 (five members, E removed by A, B, C: n = 4, t = 3, two receipts of A, B, C, D settle it)
-ROOM5 = ST.found("g", "A", tuple("ABCDE"), {}, cosigners=tuple("BCDE"))
+ROOM5 = ST.found("g", "A", tuple("ABCDE"), None, cosigners=tuple("BCDE"))
 XRM = ST.unseat("x", "A", "E", "member", "g", "group", ("g",), head=("g",), policy="community_remove", cosigners=("B", "C"))
 RECS5 = [KE.rec("k" + k, k, 0, None, typ="pseudonym") for k in "ABCDE"]
 XREC = ST.offer("x", "A", (), "record", "g", "group", ("g",), head=("g",), cosigners=("B", "C", "D"), name="a new name")

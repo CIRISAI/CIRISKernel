@@ -11,6 +11,7 @@
 //!
 //! | Module | KERNEL.md | What |
 //! |---|---|---|
+//! | [`agent_consent`] | CC 4.5.4, CC 3.3.1 | does an agent act in a room under its owner's trace consent: a row, or a key now; the exemptions, the revocations and their answers |
 //! | [`amendment`] | CC 3.1.5, CC 2.7.11, CC 4.3 | an agent's identity amendments: which count, why not, the profile chain |
 //! | [`ops`] | 4 | select, group and reduce, interval, table cell, bounded repeat |
 //! | [`graph`] | 2, 4 | the closure over what rows name: past, concurrency, frontier |
@@ -49,6 +50,7 @@
 //! | [`route`] | CC 3.3.6.2, CC 5.3.4 | the route row in force for a node key: in force, contested, none, pinned |
 //! | [`quarantine`] | CC 3.1.9.2 | what a standing quarantine withholds: a row of the subject's issuer in the marker's group, never its record, roster rows or markers; a blob only the withheld rows name |
 //! | [`refused_peer`] | CC 3.4 | does a node take a row from a peer it refuses: the refusals in force, a prepared reader, the lines still taken, bytes, what rests on it |
+//! | [`refused_peer_gather`] | CC 3.4 | the refused-peer reading over few rows: the questions a store answers, the past it settles, the known set in parts, when to ask again |
 //! | [`one_chat`] | CC 4.4.3.4, proofs/TwoRoom.lean | which of two persons' rooms of two is the chat: the full room founded last, then the greatest id; the rooms shown, the halves, the rooms still open |
 //! | [`contact_end`] | CC 2.6.8, CC 2.4.1.1 | has a contact ended: a live owner-binding by A addressed to C, its withdrawal, the owner's revocation, a key's own end |
 #![no_std]
@@ -59,6 +61,7 @@
 
 extern crate alloc;
 
+pub mod agent_consent;
 pub mod amendment;
 pub mod audience;
 pub mod blind;
@@ -93,6 +96,7 @@ pub mod planes;
 pub mod quarantine;
 pub mod ranked;
 pub mod refused_peer;
+pub mod refused_peer_gather;
 pub mod root;
 pub mod route;
 pub mod seat;

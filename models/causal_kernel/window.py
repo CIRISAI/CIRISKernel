@@ -150,7 +150,7 @@ WINDOWS = {
     # author is not among the members the majority is taken of. Where the author is one of two members no lift is
     # possible." Short of that at the close it stands. So the base is `others`
     "moderation_overturn": {"policy": "moderation_overturn", "counted": "member", "concluder": "member", "opener": "moderate",
-                            "opener_says": None, "at_once": (("object", ("more", 1, 2, 2), "others", "lifted"),),
+                            "opener_says": None, "at_once": (("object", ("more",) + ST.POLICY["moderation_overturn"][1:], "others", "lifted"),),
                             "silent": None, "at_close": (), "default": "stands"},
 }
 # default_content above k (CIRISConstitution#221; the ruling: the base `active` is the caller's stated count). The
@@ -814,7 +814,7 @@ def rule(r, P, past):
         # MUTATION window_opener_old_head: an opening at an older head is read there)
         if k == "open" and "window_opener_old_head" not in ST.MUT \
                 and ST.newer_head_in_past(r.get("head", ()), None, P, past, r["obj"], ST.signers(r)): return False
-        return seated(r, P, past, ST.members_at(P, past, r["obj"], r["head"], w.get("opener", w["counted"])), r["obj"])
+        return seated(r, P, past, ST.members_at(P, past, r["obj"], r["head"], ST.removing_standing({q["id"]: q for q in P}, r["obj"]) if w.get("opener") == "moderate" else w.get("opener", w["counted"])), r["obj"])
     p = by.get(r["of"])
     if p is None or not is_opener(p): return False
     if k == "answer": return True                              # whether its voice counts is read against the roster at p's head

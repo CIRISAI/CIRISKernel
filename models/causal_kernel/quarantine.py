@@ -8,7 +8,8 @@ quarantine.py: what a standing quarantine withholds (QUARANTINE_WITHHELD.md; CC 
 
 A row `r` placed in group G is withheld where a `quarantine:withhold` of r's signing key, placed in G, stands (act_in_force: the marker
 concluded, in force by the end rule, not lifted, not released by a release in force that names it). Toward every peer. Free whoever signed
-them: the key's own record, its roster rows and every `quarantine:{state}` row (rule 2). A row the key signed in another group is free
+them: the key's own record, its roster rows (its own key roster's, and its `membership:*` rows of the room: a resignation, an acceptance, a
+widening, a removal) and every `quarantine:{state}` row (rule 2). A row the key signed in another group is free
 (rule 3). Several withholds of one subject: withheld while any stands; a release lifts only the withhold it names (rule 4). The marker's
 subject is r's ISSUER (the Constitution's answer of 2026-12-23), the `iss` the row states and the door proved, never derived from a roster: a
 person's device signs as the person, so a marker on a person covers every device of theirs, whether or not the row names a roster; a node the
@@ -19,7 +20,7 @@ A group, and a key, with no withhold marker held answer with one lookup and no w
 MUTATIONS (each must change a case of check_quarantine.py):
     withhold_unread, marker_stands_unread (any concluded marker counts: the end rule, the lift and the release unread), group_unread (a
     marker reaches every group), key_only (the signing key is read as the issuer: a person's other devices are free), free_record_unread,
-    free_roster_unread, free_markers_unread, cosigner_withheld (a row the marked key only cosigned), release_lifts_all (a release
+    free_roster_unread, free_membership_unread (the subject's `membership:*` rows of the room are withheld), free_markers_unread, cosigner_withheld (a row the marked key only cosigned), release_lifts_all (a release
     lifts every withhold of the key by its signer), placement_wait_free (a wait is read as free), blob_any (a blob is withheld where
     any row naming it is), blob_wait_unread, blob_free_wait (a wait beside a free row)
 """
@@ -71,7 +72,13 @@ def group_of(S, r):
 
 
 def free_row(S, r):
-    """Rule 2: the key's own record, its roster rows and every `quarantine:{state}` row are never withheld."""
+    """Rule 2: the key's own record, its roster rows and every `quarantine:{state}` row are never withheld. Its roster rows are its own key
+    roster's (a row whose object is a self or voice roster) and the roster rows of the room the marker is placed in (CC 3.1.9.2, ruled by the
+    Constitution 2026-12-24): its `membership:*` rows there, a resignation, an acceptance, a widening or a removal it signed. A row is of the
+    marker's room where the marker withholds it at all: r is withheld only by a marker placed in r's own group (rule 3), so no room is read here.
+    Content rows stay withheld."""
+    if str(r.get("family", "")).startswith("membership:") and "free_membership_unread" not in MUT:
+        return True
     if r["kind"].startswith("quarantine:") and "free_markers_unread" not in MUT:
         return True
     if r["kind"] == "rec" and "free_record_unread" not in MUT:

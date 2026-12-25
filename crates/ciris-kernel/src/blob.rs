@@ -40,7 +40,9 @@
 //!    Then **custody** ([`custody_for`], CC 3.1.3.3): a node may say it holds the blob for a row, and so
 //!    offer it, only where it holds the bytes under SOME row whose audience contains that row's audience
 //!    ([`audience::contains`]), or under rows whose author is that row's signer (the same key or a seated key of the same
-//!    person). Where no row that serves has custody: [`Pending::CustodyNotForAudience`], a wait. Where no row would serve,
+//!    person). Custody reads the kind each row states for the digest ([`FileRow::digest_kind`], [`DigestKind`]): only file rows count for a file row; a row's
+//!    own content has custody for that row alone; a consent row's is [`Custody::NeedsConsent`]. Where no row that serves has custody: [`Pending::CustodyNotForAudience`], a wait
+//!    ([`Pending::NeedsConsent`] where every row that serves is a consent row). Where no row would serve,
 //!    the route's word of gate 1 stands. [`may_offer`] reads every row naming the digest as one held before the record
 //!    ([`HeldUnder::PreRecord`]); [`may_offer_under`] takes the caller's fact.
 //! 3. **The sender's own receipt**: a held `here` for the digest at the content's scope under one of the sender's
@@ -103,6 +105,10 @@ pub trait FileRow: AudienceRow {
     type Digest: Ord;
     /// The digest of the blob the row describes.
     fn digest(&self) -> &Self::Digest;
+    /// What the row says the digest `d` is to it: the caller's fact, never derived here from a family ([`DigestKind`]). `None`: the row
+    /// states none, and it gives nothing and takes nothing (custody is not for its audience, and it keeps its bytes only because it did not
+    /// say). **Required, with no default**: a row that left its kind unsaid must not read as a file row.
+    fn digest_kind(&self, d: &Self::Digest) -> Option<DigestKind>;
     /// Whether this row names `d` as its blob: the naming row of the content (CC C18). By default its own
     /// [`FileRow::digest`]; a caller presenting a STATEMENT whose `redacted_claim_keys` holds the digest overrides it
     /// to say so (`self.digest() == d || redacted_claim_keys.contains(d)`). Every gate reads a row's digest through
@@ -123,6 +129,21 @@ pub trait FileRow: AudienceRow {
     fn installer_bytes_of(&self, _d: &Self::Digest) -> Option<InstallerBytes> {
         None
     }
+}
+
+/// What a row says one digest it names is to it ([`FileRow::digest_kind`]): CC 6.1.5, a row serves each blob it names to its audience; CC 3.1.3
+/// and CC 3.1.5, content that travels apart from its row is served under that row, by the rule of its family alone.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[non_exhaustive]
+pub enum DigestKind {
+    /// The row names the blob as a file or as evidence (`evidence_refs`): a file row, a manifest, a `holon:claim` naming blobs.
+    File,
+    /// The digest is of the row's own content that travels apart from it (the words of a message, the disclosure of a row): served under
+    /// that same row alone.
+    Own,
+    /// Own content that goes to a peer only under a consent naming the peer (a trace's body): custody is the consent's to say
+    /// ([`Custody::NeedsConsent`]), not the audience's.
+    Consent,
 }
 
 /// What an installer row says of the bytes it names as its own ([`FileRow::installer_bytes_of`]).
@@ -242,6 +263,9 @@ pub enum Pending<I> {
     /// row authored by that row's signer ([`custody_for`], CC 3.1.3.3): a wait, not a refusal of the
     /// row. Ask again when the bytes are received under such a row.
     CustodyNotForAudience,
+    /// Every row that serves names the blob as its own content that goes only under a consent naming the peer ([`DigestKind::Consent`]):
+    /// ask the consent, and ask again when it is given.
+    NeedsConsent,
     /// The bytes are an installer's own (or a chunk of them) and the size its tree blob's entry states is not known: the tree blob is not held and checked yet
     /// (CC 3.1.2.1). The installer row's id: fetch the first digest of this row's `evidence_refs` (its tree blob). Never an undeclared fetch: ask again when that blob is held.
     TreeBlob(I),
@@ -254,6 +278,7 @@ impl<I> Pending<I> {
             Pending::Row(_) => "wait_row",
             Pending::OwnReceipt => "own_receipt_pending",
             Pending::CustodyNotForAudience => "custody_not_for_audience",
+            Pending::NeedsConsent => "needs_consent",
             Pending::TreeBlob(_) => "wait_tree_blob",
         }
     }
@@ -437,6 +462,9 @@ pub enum Custody<I> {
     NotForAudience,
     /// A row the placement of which waits is not held yet: ask again when it lands.
     Wait(I),
+    /// The row's digest is its own content that goes only under a consent naming the peer ([`DigestKind::Consent`]), whatever the audience and
+    /// the entries: the store asks the consent (`consent::may_send`), not the audience.
+    NeedsConsent,
 }
 
 // what a row the bytes are held under is, as an entry
@@ -499,11 +527,35 @@ pub fn custody_for<R: FileRow>(
     digest: &R::Digest,
     rd: &Readings<'_, R>,
 ) -> Custody<R::Id> {
+    let kb = match b.digest_kind(digest) {
+        None => return Custody::NotForAudience,
+        Some(DigestKind::Consent) => return Custody::NeedsConsent,
+        Some(k) => k,
+    };
     let Entry::Placed(mine) = entry_of(b, rd) else { return Custody::NotForAudience };
+    if kb == DigestKind::Own {
+        // its own content: custody for that same row only, under its own audience
+        let own = match held_under {
+            HeldUnder::Recorded(entries) => entries.iter().any(|e| e.id() == b.id()),
+            HeldUnder::PreRecord => {
+                let live: Vec<&R> = files
+                    .iter()
+                    .copied()
+                    .filter(|f| naming(*f, digest) && !matches!(entry_of(*f, rd), Entry::Gone))
+                    .collect();
+                !live.is_empty() && live.iter().all(|f| f.id() == b.id())
+            }
+        };
+        return if own { Custody::Allowed } else { Custody::NotForAudience };
+    }
     let has = |e: &R, a: &Audience<R::Key>| audience::contains(a, &mine, rd.person) || authored(e, b, rd);
     match held_under {
         HeldUnder::Recorded(entries) => {
-            let some = entries.iter().any(|e| matches!(&entry_of(*e, rd), Entry::Placed(a) if has(e, a)));
+            // only the rows that name the digest as a file count
+            let some = entries.iter().any(|e| {
+                e.digest_kind(digest) == Some(DigestKind::File)
+                    && matches!(&entry_of(*e, rd), Entry::Placed(a) if has(e, a))
+            });
             if some {
                 Custody::Allowed
             } else {
@@ -515,6 +567,10 @@ pub fn custody_for<R: FileRow>(
             rows.sort_by(|a, b| a.id().cmp(b.id()));
             let live: Vec<(&R, Entry<R::Id, R::Key>)> =
                 rows.into_iter().map(|f| (f, entry_of(f, rd))).filter(|(_, e)| !matches!(e, Entry::Gone)).collect();
+            // a held row that carries the digest otherwise than as a file (or states no kind) is a row the bytes were received under as no file
+            if live.iter().any(|(f, _)| f.digest_kind(digest) != Some(DigestKind::File)) {
+                return Custody::NotForAudience;
+            }
             if let Some(x) = live.iter().filter_map(|(_, e)| if let Entry::Wait(x) = e { Some(x) } else { None }).min()
             {
                 return Custody::Wait(x.clone());
@@ -531,17 +587,49 @@ pub fn custody_for<R: FileRow>(
     }
 }
 
-/// Whether the blob is KEPT by another row when the row `withdrawn` is withdrawn (CC 3.1.3.3): some other
-/// row naming the digest, not itself withdrawn, taken down or lapsed, has custody ([`custody_for`]) over the entries that have
-/// lost `withdrawn`; else the blob descends under the withdrawal as if that row were not held. One rule for every family: a row that has not concluded (its own reading waits, or it is not placed) has no custody and keeps nothing; the blob descends under the other row's withdrawal and is fetched again once the row reads. It is the `kept_elsewhere` fact of
-/// [`crate::erasure::may_erase`]. `blob.py`'s `kept_by_other_row`.
+/// Why the blob stays or goes when a row is withdrawn: [`kept_by_other_row`].
+#[derive(Clone, Debug, PartialEq, Eq)]
+#[non_exhaustive]
+pub enum Kept<I> {
+    /// No other row keeps it: the blob descends under the withdrawal.
+    Goes,
+    /// A row keeps it, by the kind it states or by its custody: the least id of those that do.
+    ByRow(I),
+    /// Kept only because a row did not state its kind (it may be a row that keeps its own bytes): that row, the least id. A stated keeper
+    /// wins over it.
+    Unstated(I),
+}
+
+impl<I> Kept<I> {
+    /// Whether the blob is kept.
+    pub fn is_kept(&self) -> bool {
+        !matches!(self, Kept::Goes)
+    }
+}
+
+/// Whether the blob is KEPT by another row when the row `withdrawn` is withdrawn (CC 3.1.3.3). **Keeping and offering are two questions**: a
+/// row's own bytes are never destroyed on another row's word. Some other row naming the digest, not itself withdrawn, taken down or lapsed,
+/// and:
+/// * stating [`DigestKind::Own`] or [`DigestKind::Consent`]: keeps its own bytes where it is placed or its placement waits (one refused or
+///   undecided keeps nothing). Recorded: where it is among the entries that have lost `withdrawn`; before the record: always.
+/// * stating no kind: keeps (before the record; recorded, where it is among the entries): [`Kept::Unstated`].
+/// * stating [`DigestKind::File`]: before the record, keeps whenever it is placed, whatever other rows name the digest (what the bytes came
+///   under cannot be told, and destroying cannot be undone; offering stays closed by [`custody_for`]). Recorded: keeps where its custody
+///   ([`custody_for`]) over the entries that have lost `withdrawn` is allowed, or waits on another row's placement. A row that has not concluded keeps nothing.
+///   The cost: before the record only, a row of another member that names this file's digest can keep the bytes on a node after a row of
+///   yours is withdrawn; with a record, only a row the bytes also came under keeps them.
+///
+/// Where `withdrawn` is not a file row (own, consent or unstated) and the form is [`HeldUnder::PreRecord`], no other file row keeps the bytes:
+/// they were held under it as no file. The answer names the keeper, so a store can count what it did not erase; a keeper by a stated kind wins
+/// over one that did not state it. `files` must hold every held row naming the digest, each stating its kind. It is the `kept_elsewhere` fact
+/// of [`crate::erasure::may_erase`] (`kept_by_other_row(..).is_kept()`). `blob.py`'s `kept_by_other_row`.
 pub fn kept_by_other_row<R: FileRow>(
     withdrawn: &R::Id,
     files: &[&R],
     digest: &R::Digest,
     held_under: HeldUnder<'_, R>,
     rd: &Readings<'_, R>,
-) -> bool {
+) -> Kept<R::Id> {
     let rest: Vec<&R> = files.iter().copied().filter(|f| f.id() != withdrawn).collect();
     let entries: Vec<&R>;
     let hu = match held_under {
@@ -551,9 +639,51 @@ pub fn kept_by_other_row<R: FileRow>(
         }
         HeldUnder::PreRecord => HeldUnder::PreRecord,
     };
+    let a_nonfile = matches!(held_under, HeldUnder::PreRecord)
+        && files.iter().any(|f| f.id() == withdrawn && f.digest_kind(digest) != Some(DigestKind::File));
+    let among = |b: &R| match hu {
+        HeldUnder::Recorded(es) => es.iter().any(|e| e.id() == b.id()),
+        HeldUnder::PreRecord => true,
+    };
     let mut others: Vec<&R> = rest.iter().copied().filter(|f| naming(*f, digest)).collect();
     others.sort_by(|a, b| a.id().cmp(b.id()));
-    others.into_iter().any(|b| custody_for(b, hu, &rest, digest, rd) == Custody::Allowed)
+    let (mut stated, mut unstated): (Vec<R::Id>, Vec<R::Id>) = (Vec::new(), Vec::new());
+    for b in others {
+        let st = entry_of(b, rd);
+        if matches!(st, Entry::Gone) {
+            continue;
+        }
+        match b.digest_kind(digest) {
+            Some(DigestKind::Own | DigestKind::Consent) => {
+                if matches!(st, Entry::Placed(_) | Entry::Wait(_)) && among(b) {
+                    stated.push(b.id().clone());
+                }
+            }
+            None => {
+                if among(b) {
+                    unstated.push(b.id().clone());
+                }
+            }
+            Some(DigestKind::File) => {
+                if a_nonfile {
+                    continue; // the bytes were also held under it as no file: no file row's custody keeps them
+                }
+                // before the record we cannot tell what the bytes came under, and destroying cannot be undone: a placed file row keeps
+                if matches!(hu, HeldUnder::PreRecord) && matches!(st, Entry::Placed(_)) {
+                    stated.push(b.id().clone());
+                    continue;
+                }
+                if matches!(custody_for(b, hu, &rest, digest, rd), Custody::Allowed | Custody::Wait(_)) {
+                    stated.push(b.id().clone());
+                }
+            }
+        }
+    }
+    match (stated.into_iter().next(), unstated.into_iter().next()) {
+        (Some(k), _) => Kept::ByRow(k),
+        (None, Some(u)) => Kept::Unstated(u),
+        (None, None) => Kept::Goes,
+    }
 }
 
 /// The sender's gate before it offers or serves the bytes of the blob `digest` to `peer`, the node holding the bytes as
@@ -647,19 +777,24 @@ where
     });
     let mut waits: Vec<R::Id> = Vec::new();
     let mut with_custody: Option<&R> = None;
+    let (mut asked, mut consent) = (0usize, 0usize);
     for f in serving {
+        asked += 1;
         match custody_for(f, held_under, files, digest, rd) {
             Custody::Allowed => {
                 with_custody = Some(f);
                 break;
             }
             Custody::Wait(x) => waits.push(x),
+            Custody::NeedsConsent => consent += 1,
             Custody::NotForAudience => {}
         }
     }
     let Some(f) = with_custody else {
         return match waits.into_iter().min() {
             Some(x) => Verdict::Wait(Pending::Row(x)),
+            // every row that serves is a consent row: the consent is asked, not the audience
+            None if asked > 0 && consent == asked => Verdict::Wait(Pending::NeedsConsent),
             None => Verdict::Wait(Pending::CustodyNotForAudience),
         };
     };

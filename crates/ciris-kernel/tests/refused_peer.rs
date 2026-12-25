@@ -80,7 +80,12 @@ fn facts_of(case: &J) -> Facts<String, String> {
     }
     f.room_keys = Some(map);
     for e in case.at("voices").arr() {
-        f.voices.insert(e.arr()[0].s().to_string(), e.arr()[1].s().to_string());
+        // a room's voices are a set: one key is written as a string, several as a list
+        f.voices.insert(e.arr()[0].s().to_string(), e.arr()[1].str_set());
+    }
+    // the host's own trust set, where the case states one (line 5: a row named by a held row of a key the node trusts)
+    if let Some(t) = case.get("trusted") {
+        f.trusted = t.str_set();
     }
     f
 }

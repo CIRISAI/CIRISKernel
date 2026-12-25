@@ -397,7 +397,7 @@ pub fn revoked_at<R: KeyEndRow + SeatRow>(c: &Concluded<'_, R>, k: &R::Key, at: 
 /// alone, as the person map reads a count's past): [`revoked_at`] over them, with no instant. Rotations and the
 /// roster's voids are the roster's to settle. `key_end.revocations`.
 pub fn revoked_in<R: KeyEndRow + SeatRow>(c: &Concluded<'_, R>, k: &R::Key, rows: &[usize]) -> bool {
-    let sub = Concluded::with(crate::graph::Graph::new(rows.iter().map(|&i| c.g.row(i))), None);
+    let sub = Concluded::with(c.g.sub(rows.iter().map(|&i| c.g.row(i))), None);
     revoked_at(&sub, k, None)
 }
 
@@ -408,7 +408,7 @@ pub fn revoked_among<R: KeyEndRow + SeatRow>(
     ks: &BTreeSet<R::Key>,
     rows: &[usize],
 ) -> BTreeSet<R::Key> {
-    let sub = Concluded::with(crate::graph::Graph::new(rows.iter().map(|&i| c.g.row(i))), None);
+    let sub = Concluded::with(c.g.sub(rows.iter().map(|&i| c.g.row(i))), None);
     ks.iter().filter(|k| revoked_at(&sub, k, None)).cloned().collect()
 }
 

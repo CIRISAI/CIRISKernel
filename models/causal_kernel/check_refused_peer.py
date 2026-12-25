@@ -64,6 +64,22 @@ BX1 = ST.offer("bX1", "X", "p1", "owner", "X", "self", ("PS",), cosigners=("p1",
 PRM = lambda names=(): ST.unseat("prm", "p1", "p2", "self", "PS", "group", ("pa4",) + tuple(names), head=("pa4",),
                                  policy="self_roster_evict", counted="self", cosigners=("p3",))
 EVH = ST.unseat("ev", "p1", "z", "member", "H", "group", ("H",), head=("H",), cosigners=("y",))   # a counted eviction in room H
+VK_ = ST.offer("VK", "kr", ("kr",), "key", "@", "self", room="prr")                                    # the node's room key in room prr
+VXK = ST.offer("VXK", "xk", ("xk",), "key", "@", "self", room="prr")                                   # the peer's node's room key in prr
+VXK2 = ST.offer("VXK2", "xk2", ("xk2",), "key", "@", "self", room="prr2")                              # ... and in a second room
+VXK3 = ST.offer("VXK3", "xk3", ("xk3",), "key", "@", "self", room="prr")                               # a second voice of prr
+VK2 = ST.offer("VK2", "kr2", ("kr2",), "key", "@", "self", room="prr2")
+VK3 = ST.offer("VK3", "kr3", ("kr3",), "key", "@", "self", room="prr3")
+RB_N = ST.offer("rbn", "N", "kr", "owner", "N", "self", ("VK", "bN"), cosigners=("kr",))
+RB_N2 = ST.offer("rbn2", "N", "kr2", "owner", "N", "self", ("VK2", "bN"), cosigners=("kr2",))
+RB_N3 = ST.offer("rbn3", "N", "kr3", "owner", "N", "self", ("VK3", "bN"), cosigners=("kr3",))
+RB_X = ST.offer("rbx", "X", "xk", "owner", "X", "self", ("VXK",), cosigners=("xk",))
+RB_X2 = ST.offer("rbx2", "X", "xk2", "owner", "X", "self", ("VXK2",), cosigners=("xk2",))
+RB_X3 = ST.offer("rbx3", "X", "xk3", "owner", "X", "self", ("VXK3",), cosigners=("xk3",))
+RN, RN2, RN3 = [VK_, RB_N], [VK2, RB_N2], [VK3, RB_N3]
+RX, RX2, RX3 = [VXK, RB_X], [VXK2, RB_X2], [VXK3, RB_X3]
+BC = ST.offer("bc", "Y", "o1", "owner", "Y", "self", ("OS",), cosigners=("o1",), for_key="t1")        # a contact of o1's person: t1
+FT = ST.found("ft", "o1", ["o1", "t1"], cosigners=("t1",))                                          # a room o1 and t1 are in
 BASE = [OS, OA2, BN, PS, PA2, PA4, P4S, TS, F, G, F0, ADD, H]
 PAST = ("PS", "pa2", "pa4", "OS", "oa2", "bN", "TS")
 
@@ -88,6 +104,8 @@ def WDR(id, signer, target, names=()):
 
 REF = RF("rf1", "N", "p1")
 REF_O = RF("rf1", "o1", "p1", ("bN",))
+REF_O2 = RF("rf1", "o1", "p1", ("bN", "rbn"))
+BNL = ST.offer("bNl", "N", "o1", "owner", "N", "self", ("OS", "rbn"), cosigners=("o1",))
 
 
 def BP(for_key=None, past=("PS",)):
@@ -103,6 +121,7 @@ def BR(for_key=None):
 VN, HEAD_N = RK.voice_rows("vN", ["dN0", "dN1"])
 VZ, HEAD_Z = RK.voice_rows("vZ", ["dZ0", "dZ1"])
 PG = ST.found("pg", "p1", ["p1"], membership="private")                           # a private room
+VM, HEAD_M = RK.voice_rows("vM", ["dM0", "dM1"])                                   # the same person's second voice (it started over)
 VOICE_N = {"voices": {"pg": "dN0"}}                                                 # the binding: N's person's voice in room pg (never a row)
 
 
@@ -269,8 +288,39 @@ CASES = [
     case("4: a contact request to a device of the node's owner: not taken", [REF, BP(for_key="o2")], "bP", NOT("rf1")),
 
     case("5: a row the node holds names the peer's row", [REF, R("c0", "p1"), R("h", "N", ("bN",), extra=("c0",))], "c0", TAKEN),
-    case("5: a row only the peer's own row names is not held: not taken", [REF, R("c0", "p1"), R("c1", "p1", extra=("c0",))], "c0", NOT("rf1")),
-    case("5: a row a third person's held row names", [REF, R("c0", "p1"), R("h", "z", extra=("c0",))], "c0", TAKEN),
+    case("5: a row only the peer's own row names, the peer a stranger to the node: not taken",
+         [RF("rf2", "N", "p4"), R("c0", "p4", ("P4S",)), R("c1", "p4", ("P4S",), extra=("c0",))], "c0", NOT("rf2"), effects=[("known", "p4", False)]),
+    case("5: a row only the peer's own row names, the peer seated with the node's person in room f (known): taken",
+         [REF, R("c0", "p1"), R("c1", "p1", extra=("c0",))], "c0", TAKEN, effects=[("known", "p1", True)]),
+    case("5: a row a stranger's held row names: not taken (a stranger names nothing in)", [REF, R("c0", "p1"), R("h", "z", extra=("c0",))], "c0",
+         NOT("rf1"), effects=[("known", "z", False)]),
+    case("5: known, a key of the node's person (a device of its owner) names it in: taken",
+         [REF, R("c0", "p1"), R("h", "o2", ("bN", "oa2"), extra=("c0",))], "c0", TAKEN, effects=[("known", "o2", True)]),
+    case("5: known, a voice key the host binds to the node's person names it in: taken",
+         [REF, R("c0", "p1"), PG, *VN, R("h", "dN1", ("pg",), extra=("c0",))], "c0", TAKEN, facts=VOICE_N, effects=[("known", "dN1", True)]),
+    case("5: known, a key in the host's trust set names it in: taken",
+         [REF, R("c0", "p1"), R("h", "z", extra=("c0",))], "c0", TAKEN, facts={"trusted": ["z"]}, effects=[("known", "z", True)]),
+    case("5: known, a device of a live contact of the node's person names it in: taken",
+         [REF, R("c0", "p1"), BC, R("h", "t1", ("TS",), extra=("c0",))], "c0", TAKEN, effects=[("contact", "o1", "t1", "live"), ("known", "t1", True)]),
+    case("5: the same key, no contact: not taken", [REF, R("c0", "p1"), R("h", "t1", ("TS",), extra=("c0",))], "c0", NOT("rf1"),
+         effects=[("known", "t1", False)]),
+    case("5: known, a key seated now in a room the node's person is in names it in: taken",
+         [REF, R("c0", "p1"), FT, R("h", "t1", ("TS", "ft"), extra=("c0",))], "c0", TAKEN, effects=[("known", "t1", True)]),
+    case("5: a fresh key names the post: not taken", [REF, R("c0", "p1"), R("h", "fr", extra=("c0",))], "c0", NOT("rf1"), effects=[("known", "fr", False)]),
+    case("5: the same fresh key, later seated in a room the node's person is in: taken",
+         [REF, R("c0", "p1"), ST.found("fz", "o1", ["o1", "fr"], cosigners=("fr",)), R("h", "fr", ("fz",), extra=("c0",))], "c0", TAKEN,
+         effects=[("known", "fr", True)]),
+    case("5: the same fresh key, made a contact: taken",
+         [REF, R("c0", "p1"), ST.offer("bcf", "Y", "o1", "owner", "Y", "self", ("OS",), cosigners=("o1",), for_key="fr"), R("h", "fr", extra=("c0",))],
+         "c0", TAKEN, effects=[("known", "fr", True)]),
+    case("5: a member who left the shared room no longer counts: not taken",
+         [REF, R("c0", "p1"), ST.found("ft", "o1", ["o1", "t1", "y"], cosigners=("t1", "y")),
+          ST.unseat("lv", "o1", "t1", "member", "ft", "group", ("ft",), head=("ft",), cosigners=("y",)),
+          R("h", "t1", ("TS", "ft"), extra=("c0",))], "c0", NOT("rf1"), effects=[("known", "t1", False)]),
+    case("5: a row of several voices names by each: one known voice is enough",
+         [REF, R("c0", "p1"), R("h", "z", ("bN", "oa2"), extra=("c0",), cosigners=("o2",))], "c0", TAKEN),
+    case("5: a row of several voices, none known: not taken",
+         [REF, R("c0", "p1"), R("h", "z", extra=("c0",), cosigners=("t1",))], "c0", NOT("rf1")),
     case("5: a request a held row names is still not taken", [REF, ST.proposal("pr", "p1", "o1", "g", "g", 9), R("h", "N", ("bN",), extra=("pr",))],
          "pr", NOT("rf1"), effects=[("members", "pr", "g", "o1", False)]),
     case("5: a contact request a held row names is still not taken",
@@ -412,11 +462,61 @@ CASES = [
          [REF, *VN, PRG("o1"), R("h", "N", ("bN",), extra=("pr",))], "pr", NOT("rf1"), facts=VOICE_N),
     case("request: the room's founding row is not held, the key is on another person's own roster: no request, named by a held row, taken",
          [REF, *VN, PRG("t1"), R("h", "N", ("bN",), extra=("pr",))], "pr", TAKEN, facts=VOICE_N),
-    case("request: a node owned by a voice: the voice's room keys are read from rows, no binding fact",
+    case("request: a node whose general owner is withdrawn and that a voice binds: the voice owns it in its room only, so the invitation waits on the voice",
          [REF, WDR("wbn", "o1", "bN", ("bN",)), PG, *VN, ST.offer("bV", "N", "dN0", "owner", "N", "self", (HEAD_N, "wbn"), cosigners=("dN0",)),
-          PRV("dN1", extra=("bV",))], "pr", NOT("rf1"), effects=[("live_owner", "N", "dN0")]),
+          PRV("dN1", extra=("bV",))], "pr", WAITS("voice:pg"), effects=[("live_owner", "N", None)]),
     case("request: a proposal into a public room naming a key no roster seats is no request", [REF, ST.proposal("pr", "p1", "zz", "g", "g", 9),
                                                                                                 R("h", "N", ("bN",), extra=("pr",))], "pr", TAKEN),
+    # ---- voices are a SET per private room (a person who started over has two)
+    case("voices: a single key is a one-element set (the same as before)",
+         [REF, PG, *VN, PRV("dN1")], "pr", NOT("rf1"), facts={"voices": {"pg": {"dN0"}}}, effects=[("keys", "dN0", ["dN0", "dN1"])]),
+    case("voices: two voices, an invitation naming a room key of the first: a request, not taken",
+         [REF, PG, *VN, *VM, PRV("dN1")], "pr", NOT("rf1"), facts={"voices": {"pg": {"dN0", "dM0"}}}),
+    case("voices: two voices, an invitation naming a room key of the second: a request, not taken",
+         [REF, PG, *VN, *VM, PRV("dM1")], "pr", NOT("rf1"), facts={"voices": {"pg": {"dN0", "dM0"}}},
+         effects=[("keys", "dM0", ["dM0", "dM1"])]),
+    case("voices: two voices, named by a held row, a key of the second: still not taken",
+         [REF, PG, *VN, *VM, PRV("dM1"), R("h", "N", ("bN",), extra=("pr",))], "pr", NOT("rf1"),
+         facts={"voices": {"pg": ["dN0", "dM0"]}}),
+    case("voices: two voices, named by a held row, a key of the first: still not taken",
+         [REF, PG, *VN, *VM, PRV("dN1"), R("h", "N", ("bN",), extra=("pr",))], "pr", NOT("rf1"), facts={"voices": {"pg": ["dN0", "dM0"]}}),
+    case("voices: only the first of two voices is bound: a key of the second held voice is another voice's, named by a held row: taken",
+         [REF, PG, *VN, *VM, PRV("dM1"), R("h", "N", ("bN",), extra=("pr",))], "pr", TAKEN, facts={"voices": {"pg": {"dN0"}}}),
+    case("voices: an empty set is an entry (the node has no voice there): a held voice's key is another's, named by a held row: taken",
+         [REF, PG, *VN, PRV("dN1"), R("h", "N", ("bN",), extra=("pr",))], "pr", TAKEN, facts={"voices": {"pg": set()}}),
+    case("voices: an empty set, a key no held roster seats: waits on that key, not on the voice",
+         [REF, PG, *VN, PRV("dQ")], "pr", WAITS("voice_key:dQ"), facts={"voices": {"pg": set()}}),
+    case("voices: no entry for the room (another room has one): waits on the voice",
+         [REF, PG, *VN, *VZ, PRV("dN1")], "pr", WAITS("voice:pg"), facts={"voices": {"other": {"dZ0"}}}),
+    case("voices: two voices, a key of neither, no roster seats it: waits on that key",
+         [REF, PG, *VN, *VM, PRV("dQ")], "pr", WAITS("voice_key:dQ"), facts={"voices": {"pg": {"dN0", "dM0"}}}),
+    # ---- one key, several owner-bindings: the person's and a room key's (OWNERS.md; seat.owner_class)
+    case("owners: the node bound by its person and by a room key: the owner's refusal is in force", [REF_O2, *RN, R("r", "p1")], "r", NOT("rf1"),
+         effects=[("live_owner", "N", "o1")]),
+    case("owners: the same, the refusal made before the room binding (it names the person's binding alone)", [REF_O, *RN, R("r", "p1")], "r", NOT("rf1"),
+         effects=[("live_owner", "N", "o1")]),
+    case("owners: a node-signed refusal, the node also bound in a room", [REF, *RN, R("r", "p1")], "r", NOT("rf1")),
+    case("owners: the node bound in two rooms and by its person: still the person's", [REF_O2, *RN, *RN2, R("r", "p1")], "r", NOT("rf1"),
+         effects=[("live_owner", "N", "o1")]),
+    case("owners: the node bound in three rooms and by its person: still the person's", [REF_O2, *RN, *RN2, *RN3, R("r", "p1")], "r", NOT("rf1"),
+         effects=[("live_owner", "N", "o1")]),
+    case("owners: the person's binding arriving last (it names the room binding): the same", [REF_O2, *RN, dict(BNL), R("r", "p1")], "r", NOT("rf1")),
+    case("owners: the person's binding withdrawn: a room binding never takes its place, the owner's refusal is no refusal",
+         [RF("rf1", "o1", "p1", ("bN", "rbn", "wbn")), *RN, WDR("wbn", "o1", "bN", ("bN", "rbn")), R("r", "p1", extra=("wbn",))], "r", TAKEN),
+    case("owners: the peer's node bound by its person and by a room key the host gives to the peer: the peer's", [REF, BX, *RX, R("r", "X", ("PS", "bX", "rbx"))],
+         "r", NOT("rf1"), facts={"room_keys": {"xk": "p1"}}),
+    case("owners: the peer's node known by a room binding alone, the room key the host gives to the peer: the peer's", [REF, *RX, R("r", "X", ("rbx",))],
+         "r", NOT("rf1"), facts={"room_keys": {"xk": "p1"}}),
+    case("owners: the same, the host gives the room key to nobody: its rows are taken", [REF, *RX, R("r", "X", ("rbx",))], "r", TAKEN),
+    case("owners: the same, the host gives the room key to another person: taken", [REF, *RX, R("r", "X", ("rbx",))], "r", TAKEN, facts={"room_keys": {"xk": "t1"}}),
+    case("owners: the peer's node bound in two rooms, one room key the peer's: the one owner of that class", [REF, *RX, *RX2, R("r", "X", ("rbx", "rbx2"))],
+         "r", NOT("rf1"), facts={"room_keys": {"xk": "p1", "xk2": "t1"}}),
+    case("owners: two voices of one class own the peer's node, one the peer's: it waits", [REF, *RX, *RX3, R("r", "X", ("rbx", "rbx3"))],
+         "r", WAITS("r"), facts={"room_keys": {"xk": "p1"}}),
+    case("owners: one room where two voices own the peer's node waits, another where the peer's room key alone owns it says yes: the peer's, whichever room sorts first",
+         [REF, *RX, *RX3, *RX2, R("r", "X", ("rbx", "rbx3", "rbx2"))], "r", NOT("rf1"), facts={"room_keys": {"xk": "p1", "xk2": "p1"}}),
+    case("owners: the peer's room key owns the node in its room, another person owns it outside rooms: the peer's (the one owner of a room class counts)",
+         [REF, BX2, *RX, R("r", "X", ("TS", "bX2", "rbx"))], "r", NOT("rf1"), facts={"room_keys": {"xk": "p1"}}),
     # ---- 1.4 bytes
     case("bytes: one of two citing rows is taken: the bytes are taken",
          [REF, R("ra", "p1", commits=("d1",)), R("rb", "z", commits=("d1",))], ("bytes", "d1"), TAKEN),
@@ -483,6 +583,13 @@ def effect_problems(c):
         elif e[0] == "persons_held":
             _, rid, k, want = e
             got = sorted(RP._held_persons(S, rid, k))
+        elif e[0] == "known":
+            _, k, want = e
+            got = RP.knows(S, N, k, c["facts"])
+        elif e[0] == "contact":
+            import contact_end as _CE
+            _, A, Cc, want = e
+            got = _CE.contact(S, A, Cc)[0]
         elif e[0] == "keys":
             _, v, want = e
             got = sorted(ST.person_keys(S, v))
@@ -686,7 +793,18 @@ PLANTS = [
     ("line_roster_unread", "3: a roster row of the peer's own roster"),
     ("line_binding_unread", "4: an owner-binding of the peer's node, no request"),
     ("line_names_unread", "5: a row the node holds names the peer's row"),
-    ("line_names_unheld", "5: a row only the peer's own row names is not held: not taken"),
+    ("room_owner_unread", "owners: the peer's node known by a room binding alone, the room key the host gives to the peer: the peer's"),
+    ("room_owner_first_class", "owners: one room where two voices own the peer's node waits, another where the peer's room key alone owns it says yes: the peer's, whichever room sorts first"),
+    ("room_owner_any_key", "owners: the same, the host gives the room key to nobody: its rows are taken"),
+    ("seat:owner_classes_together", "owners: the node bound by its person and by a room key: the owner's refusal is in force"),
+    ("seat:rebind_across_classes", "owners: the person's binding arriving last (it names the room binding): the same"),
+    ("seat:owner_room_other_rooms", "owners: the peer's node bound in two rooms, one room key the peer's: the one owner of that class"),
+    ("knows_any_signer", "5: a row a stranger's held row names: not taken (a stranger names nothing in)"),
+    ("knows_person_unread", "5: known, a voice key the host binds to the node's person names it in: taken"),
+    ("knows_trust_unread", "5: known, a key in the host's trust set names it in: taken"),
+    ("knows_contact_unread", "5: known, a device of a live contact of the node's person names it in: taken"),
+    ("knows_room_unread", "5: known, a key seated now in a room the node's person is in names it in: taken"),
+    ("knows_room_left_read", "5: a member who left the shared room no longer counts: not taken"),
     ("request_by_names", "5: a request a held row names is still not taken"),
     ("request_by_binding", "4: an owner-binding addressed to the node, a contact request: not taken"),
     ("request_room_unheld", "request: the room's founding row is not held: the invitation waits on it, never taken by line 5"),
@@ -694,6 +812,7 @@ PLANTS = [
     ("request_unread", "4: a contact request to a device of the node's owner: not taken"),
     ("voice_fact_unread", "request: an invitation to a private room naming a room key of the person's voice (rows + the binding fact): not taken"),
     ("voice_rows_unread", "request: the same invitation, named by a held row, is still not taken"),
+    ("voice_set_first_only", "voices: two voices, named by a held row, a key of the first: still not taken"),
     ("request_wait_unread", "request: no voice of the node's person is bound for the private room: the invitation waits on it"),
     ("other_voice_request", "request: a key of another voice, held, is not the person's: no request, named by a held row, taken"),
     ("unknown_key_request", "request: a key no held roster seats, a voice bound: the invitation waits on that key"),
@@ -708,11 +827,12 @@ PLANTS = [
 def misses(plant=None):
     RP.MUT.clear()
     if plant:
-        RP.MUT.add(plant)
+        (ST.MUT if plant.startswith("seat:") else RP.MUT).add(plant.replace("seat:", ""))      # "seat:<name>": a planted break of seat.py's owner reading
     try:
         return problems_of_cases(plain=True)
     finally:
         RP.MUT.clear()
+        ST.MUT.discard(plant.replace("seat:", "") if plant else "")
 
 
 def row_orders(ids):
@@ -745,7 +865,7 @@ def fixture(with_refs):
         cases.append({"name": c["name"], "rows": wrows, "refs": refs, "orders": row_orders([r["id"] for r in wrows]), "node": N,
                       "ask": list(rid) if isinstance(rid, tuple) else ["take", rid],
                       "room_keys": [[k, v] for k, v in (c["facts"].get("room_keys") or {}).items()],
-                      "voices": [[k, v] for k, v in (c["facts"].get("voices") or {}).items()], "want": flat(c["want"])})
+                      "voices": [[k, v if isinstance(v, str) else sorted(v)] for k, v in (c["facts"].get("voices") or {}).items()], "want": flat(c["want"])})
     return {"source": "models/causal_kernel/check_refused_peer.py", "cases": cases}
 
 

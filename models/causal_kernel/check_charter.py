@@ -222,7 +222,7 @@ EDGES = [
 # ---- the countersign (CC 4.4.3.12; Affiliation.lean, its `admitted` and `validCountersign` as the reference) -------
 # A1O: a one-seat affiliation (A) whose record names the designated official O and the overseeing body ob (the
 # placeholder field, seat.OVERSEEN_BY); ob is a community of R1 and R2, R1 holding `review` over it. A appoints B.
-OB = ST.found("ob", "R1", ("R1", "R2"), {"review": ("R1",)}, cosigners=("R2",))
+OB = ST.found("ob", "R1", ("R1", "R2"), {"moderate": ("R1",), "review": ("R1",)}, cosigners=("R2",))   # (every record declares moderate, and a declared duty is held: CC 4.5.4)
 A1O = aff("a1", to=("A",), cls=(MW,), official="O", **{ST.OVERSEEN_BY: "ob"})
 A1OB = ST.offer("a1b", "A", ("B",), "member", "a1", "group", ("a1",), head=("a1",), cosigners=("B",), counted=ST.OFFICER)
 RMB = lambda heads=("a1b",), signer="A", cos=(): ST.unseat("rm", signer, "B", "member", "a1", "group",

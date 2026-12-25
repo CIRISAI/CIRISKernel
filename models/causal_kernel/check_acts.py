@@ -93,6 +93,7 @@ Planted breaks, each of which must change a case's answer:
     removal_floor_unread          a community's counted removal takes no floor of two voices besides the member removed
     removal_floor_cell_only       the floor is the table's cell alone: a law with no cell removes on one voice
     unbound_removal_floor_unread  with no acts table, a removal under a policy the row states takes no floor
+    family_floor_unread           a family's counted removal of a member takes no floor of two voices (founder_only apart)
     end_of_contested_end          rule (2) reads a removal rule 5 holds contested out as an earlier end (the settling count)
     dissolve_uncontested          a dissolution is read apart from rule 5: it is no cut over every seat (FA6)
     wait_reader_unread            the founders' amendment wait is read over a row's own past only, not the reader's (C2)
@@ -124,7 +125,7 @@ CK = ST.CK
 OBJ = "g"
 
 GM = ST.offer("g", "A", ("A", "B", "C"), "member", "@", "self", cosigners=("B", "C"))
-FH = ST.found("g", "A", ("A", "B", "C"), {"moderate": ("A",)}, cosigners=("B", "C"), duties=("verify",))
+FH = ST.found("g", "A", ("A", "B", "C"), {"moderate": ("A",), "verify": ("A",)}, cosigners=("B", "C"), duties=("verify",))   # (a declared duty is held: CC 4.5.4)
 GV = ST.offer("g", "k1", ("k1", "k2"), "key", "@", "self", cosigners=("k2",))          # a voice's room keys (kind voice)
 GA_ = ST.offer("g", "h1", ("h1", "h2", "h3"), "holder", "@", "self", cosigners=("h2", "h3"))   # the accord
 # the halt and its confirmation (the ruling of 2026-11-28): h1's halt, and a cosigned accord:lifecycle:confirmed row
@@ -158,6 +159,14 @@ FAM2 = ST.found("g", "A", ("A", "B", "C"), {"founder": ("A", "B")}, cosigners=("
 FAMJ = ST.found("g", "A", ("A", "B", "C"), {"founder": ("A",)}, cosigners=("B", "C"), group_kind="family",
                 family_key_id="FK", consensus_protocol="majority")
 FAMQ = dict(FAMJ, consensus_protocol="quorum:1/3")
+_FAMILY = lambda to, proto, **kw: ST.found("g", "A", to, {"founder": ("A",)}, cosigners=tuple(to[1:]), group_kind="family",
+                                          family_key_id="FK", consensus_protocol=proto, **kw)
+FAM2M = _FAMILY(("A", "B"), "majority")                                  # a family of two under majority
+FAMM3 = _FAMILY(("A", "B", "C"), "majority")
+FAMU3 = _FAMILY(("A", "B", "C"), "unanimous")
+FAMU2 = _FAMILY(("A", "B"), "unanimous")
+FAMF2 = _FAMILY(("A", "B"), "founder_only")                              # founder_only, two members
+FAMW = _FAMILY(("A", "B", "C"), "weighted:s", need=1, weights=(("A", 1), ("B", 1), ("C", 1)))   # one weight meets the threshold
 FAME = dict(FAM, consensus_protocol_entrenched=True)
 FADM = lambda i, k, signer="A", heads=("g",), counted="founder", scope="member", acc=True, cites=(): grp(
     i, "offer", k, scope, None, heads=heads, signer=signer, cosigners=(k,) if acc else (), counted=counted, cites=cites)
@@ -448,8 +457,32 @@ CONCLUDE = [
      [GM, grp("r", "unseat", "A", "member", "one_voice", signer="C")], "r", False, False),
     ("and A and B removing C under it do: two voices besides the member removed",
      [GM, grp("r", "unseat", "C", "member", "one_voice", cosigners=("B",))], "r", False, True),
-    ("a family has no floor: under quorum:1/3 one member removes another", [FAMQ, FREM("x", "C", signer="B", counted="member")],
+    # CHANGED (the owner's decision of 2026-12-24, reversing the ruling of 2026-11-30 that a family has no floor; CC 3.1.3.2:
+    # "A removal has no such second voice, so one signature never removes"; "The floor of two voices stands under every
+    # protocol"): a family's counted removal of a member takes two voices besides the member removed, founder_only apart
+    ("a family's removal of a member takes two voices besides the member: under quorum:1/3 one member's removal removes nobody",
+     [FAMQ, FREM("x", "C", signer="B", counted="member")], "x", False, False),
+    ("and two members' do: B and A remove C under quorum:1/3",
+     [FAMQ, FREM("x", "C", signer="B", counted="member", cosigners=("A",))], "x", True, False),
+    ("a family of two under majority removes nobody: A removes B (the one other voice is short of the floor), and resignation is the exit",
+     [FAM2M, FREM("x", "B", signer="A", counted="member")], "x", False, False),
+    ("a family of two under majority: A and B together remove B: the member removed is no voice, still one",
+     [FAM2M, FREM("x", "B", signer="A", counted="member", cosigners=("B",))], "x", False, False),
+    ("a family of three under majority: A and B remove C (two voices), removed",
+     [FAMM3, FREM("x", "C", signer="A", counted="member", cosigners=("B",))], "x", True, False),
+    ("a family of three under majority: A alone removes C: one voice, nobody",
+     [FAMM3, FREM("x", "C", signer="A", counted="member")], "x", False, False),
+    ("a family of three under unanimous: A and B, every member but C, remove C", [FAMU3, FREM("x", "C", signer="A", counted="member", cosigners=("B",))],
      "x", True, False),
+    ("a family of two under unanimous: A removes B, every member but B: one voice, nobody", [FAMU2, FREM("x", "B", signer="A", counted="member")],
+     "x", False, False),
+    ("a family under weighted whose threshold one weight meets: B alone removes C: one voice, nobody",
+     [FAMW, FREM("x", "C", signer="B", counted="member")], "x", False, False),
+    ("and A and B do", [FAMW, FREM("x", "C", signer="B", counted="member", cosigners=("A",))], "x", True, False),
+    ("founder_only is the one exception, kept as it was: one active founder removes a member of a family of two alone",
+     [FAMF2, FREM("x", "B", signer="A")], "x", True, False),
+    ("a demotion from the founder role is no removal of a member: under quorum:1/3 one member's demotion of C concludes, as before",
+     [FAMQ, FREM("x", "C", signer="B", counted="member", scope="founder")], "x", True, False),
     ("and the member removed is no voice: F with two others is two of five", [GM6, grp("r", "unseat", "F", "member", None,
                                                                                       cosigners=("B", "F"))], "r",
      False, False),
@@ -1132,8 +1165,9 @@ CONCLUDE_Q4 += [
 PENDING_CONCLUDE = []
 # a law whose community_remove floor cell is missing (REMOVAL_FLOOR 0, as a hand-built SeatLaw or seat_law_text alone):
 # the text's floor of two still stands (CC 4.5.13: "In a community the floor is never fewer than two voices"; CC
-# 3.1.3.2: "A removal has no such second voice, so one signature never removes"). A family has no such floor (ruled
-# 2026-11-30: founder_only is a family's protocol; what binds a family is that an admission is two consents). Each
+# 3.1.3.2: "A removal has no such second voice, so one signature never removes"). A family's counted removal of a member
+# takes the same two voices under every protocol but founder_only (the owner's decision of 2026-12-24; it was ruled
+# 2026-11-30 that a family has none). Each
 # (name, rows, row, with the table, without it), read with the cell at 0; the fixture's `removal_floor` 0.
 G2M = ST.offer("g", "A", ("A", "B"), "member", "@", "self", cosigners=("B",), consensus_protocol="majority")
 CONCLUDE_FLOOR0 = [
@@ -1143,8 +1177,9 @@ CONCLUDE_FLOOR0 = [
      [G2M, grp("r", "unseat", "B", "member", None)], "r", False, False),
     ("with no floor cell, A and B remove C from a room of three: two voices, removed",
      [GM, grp("r", "unseat", "C", "member", "community_remove", cosigners=("B",))], "r", True, True),
-    ("with no floor cell, a family still has no floor: under quorum:1/3 one member removes another",
-     [FAMQ, FREM("x", "C", signer="B", counted="member")], "x", True, False),
+    ("with no floor cell, a family still takes its floor of two (the owner's decision of 2026-12-24; the cell is a community's): "
+     "under quorum:1/3 one member's removal of another removes nobody",
+     [FAMQ, FREM("x", "C", signer="B", counted="member")], "x", False, False),
 ]
 
 
@@ -1214,7 +1249,7 @@ PLANTS = ("confirmation_one_voice", "confirmation_no_act", "purge_unread", "lift
           "contested_both_out", "role_on_own_offer", "entrenched_weights_free",
           "concurrent_amendments_free", "infra_word_restated_always", "contested_scoped_to_kinds",
           "contested_voice_everywhere", "negative_weight", "removal_counts_target", "removal_floor_unread", "removal_floor_cell_only",
-          "unbound_removal_floor_unread",
+          "unbound_removal_floor_unread", "family_floor_unread",
           "end_of_contested_end", "dissolve_uncontested", "wait_reader_unread", "contested_one_sided",
           "self_voice_on_offer", "multi_target_removal", "multi_target_recall", "multi_target_duty_withdraw",
           "multi_target_demotion", "live_at_m", "live_at_founding", "group_first_founding")

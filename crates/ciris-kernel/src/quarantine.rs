@@ -12,8 +12,10 @@
 //!    ([`QuarantineRow::issuer`]), toward every peer, the group's own members among them. The issuer is a fact of the row, stated by it and proven at
 //!    the door, **never derived from a roster** (a row could name none): a person's device signs as the person, so a marker on a person covers every
 //!    device of theirs; a node the person owns signs as itself and is not covered. A row the subject only cosigned has another issuer and is free.
-//! 2. Never withheld, whoever issued it: a key record, a roster row (an offer, an unseat or an acceptance over a person's own roster or a voice's)
-//!    and every `quarantine:{state}` row, so a release always travels.
+//! 2. Never withheld, whoever issued it: a key record, a roster row (an offer, an unseat or an acceptance over a person's own roster or a voice's),
+//!    any row of family `membership:*` (a resignation, an acceptance, a widening or a removal of the room the marker is placed in; CC 3.1.9.2 "its
+//!    roster rows", ruled 2026-12-24) and every `quarantine:{state}` row, so a release always travels. Its content rows in the room stay withheld.
+//!    The family is [`QuarantineRow::family_name`]; a row that states none stays withheld.
 //! 3. A row the subject issued in another group is free: a marker in one group reaches no other. A marker placed outside any group (the commons, a
 //!    person's own scope) withholds nothing.
 //! 4. Several withholds of one subject: withheld while any stands (the least marker id is named); a release lifts only the withhold it names.
@@ -52,6 +54,13 @@ pub trait QuarantineRow: SeatRow + KeyEndRow {
     /// itself. **Required, with no default**: an issuer that is absent must never read as "someone else", so an adapter cannot leave it unsaid. It is a
     /// fact of the row and is not derived from any roster.
     fn issuer(&self) -> &Self::Key;
+    /// The row's family name (`membership:acceptance`, `chat:message`, ...), as the row states it. Read for one thing: a row of family
+    /// `membership:*` is a roster row of its room and is never withheld (rule 2). **`None` (the default) is a row that states no family**,
+    /// and it is read as no membership row: the row stays withheld where a marker withholds it. An adapter that leaves this unset keeps
+    /// every row of a marked subject withheld, its resignation and its acceptance among them; it never frees a row it cannot name.
+    fn family_name(&self) -> Option<&str> {
+        None
+    }
 }
 use alloc::collections::BTreeMap;
 use alloc::vec::Vec;
@@ -130,6 +139,9 @@ impl<'c, 'a, R: QuarantineRow, S: CutSpec<R>> Reader<'c, 'a, R, S> {
 
     // rule 2: the key's records, roster rows and every quarantine row travel
     fn free_row(&self, r: &R) -> bool {
+        if r.family_name().is_some_and(|f| f.starts_with("membership:")) {
+            return true;
+        }
         match r.seat_kind() {
             SeatKind::Quarantine => true,
             SeatKind::Offer | SeatKind::Unseat | SeatKind::Accept => {

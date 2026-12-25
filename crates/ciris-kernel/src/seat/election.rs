@@ -34,7 +34,7 @@
 //!   receipt's signer, no cut of the seating in its past) and one say per person; the winner, the departed and the
 //!   forkers read as persons.
 use super::{
-    concluded_over, for_reader, founding, kv_of, members_at_with, newer_head_in_past_v, persons_at_with, persons_of,
+    concluded_in, for_reader, founding, kv_of, members_at_with, newer_head_in_past_v, persons_at_with, persons_of,
     reader_ends, roster_offer, roster_word, seat_scopes, signed_by, signers, voices_with, Conf, MembersAt, Obj, ObjOf,
     Persons, Policy, SeatKind, SeatLaw, SeatRow, Seats, AGENT,
 };
@@ -108,14 +108,14 @@ impl<'c, 'a, R: SeatRow, S: CutSpec<R>> Ctx<'c, 'a, R, S> {
 
     /// The live seats over a sub-set of the rows, each taken as concluded.
     fn live(&self, rows: &[usize]) -> BTreeSet<SeatId<R>> {
-        let sub = concluded_over(rows.iter().map(|&q| self.c.g.row(q)));
+        let sub = concluded_in(self.c.g.order(), rows.iter().map(|&q| self.c.g.row(q)));
         let seats = Seats::build(&sub, self.law, self.spec, None, None, Some(self.memo));
         seats.recs().iter().map(|r| (r.offer.clone(), r.k.clone(), String::from(r.scope.as_ref()))).collect()
     }
 
     /// The live duty seats over `obj` among a sub-set of the rows, each taken as concluded, as (key, scope).
     fn duty_live(&self, rows: &[usize], obj: &ObjOf<R>) -> BTreeSet<Slot<R>> {
-        let sub = concluded_over(rows.iter().map(|&q| self.c.g.row(q)));
+        let sub = concluded_in(self.c.g.order(), rows.iter().map(|&q| self.c.g.row(q)));
         let seats = Seats::build(&sub, self.law, self.spec, None, None, Some(self.memo));
         seats
             .recs()
@@ -792,7 +792,7 @@ impl<'c, 'a, R: SeatRow, S: CutSpec<R>> Ctx<'c, 'a, R, S> {
     /// removal out of force), as rows of this set. [`Seats`] computes both; nothing here reads them a second way.
     fn roster_ends(&self, p: &[usize]) -> (Vec<(R::Key, usize, ObjOf<R>)>, BTreeSet<usize>) {
         let rows: Vec<&'a R> = p.iter().map(|&q| self.row(q)).filter(|q| !is_election(self.law, *q)).collect();
-        let sub = concluded_over(rows.iter().copied());
+        let sub = concluded_in(self.c.g.order(), rows.iter().copied());
         let seats = Seats::build(&sub, self.law, self.spec, None, None, Some(self.memo));
         let here = |i: usize| self.idx(sub.g.row(i).id());
         let ended = seats.ended.iter().filter_map(|(k, w, o)| Some((k.clone(), here(*w)?, o.clone()))).collect();
@@ -953,7 +953,7 @@ pub(super) fn count<R: SeatRow, S: CutSpec<R>>(
         return false;
     }
     // the row and its concluded past, as a set of their own
-    let sub = concluded_over(p.rows().chain(core::iter::once(r)));
+    let sub = concluded_in(p.order(), p.rows().chain(core::iter::once(r)));
     let local = MembersAt::<R>::default();
     let cx = Ctx { c: &sub, law, spec, memo: cache.unwrap_or(&local) };
     let Some(ri) = sub.g.idx(r.id()) else { return false };
@@ -963,7 +963,7 @@ pub(super) fn count<R: SeatRow, S: CutSpec<R>>(
         return false;
     }
     // C2: no person holds a duty over the room in the seats over the whole past
-    let over = concluded_over(cx.taken(&past).into_iter().map(|q| sub.g.row(q)));
+    let over = concluded_in(sub.g.order(), cx.taken(&past).into_iter().map(|q| sub.g.row(q)));
     let seats = Seats::build(&over, law, spec, None, None, Some(cx.memo));
     let agents = seats.holders(AGENT, &obj, None);
     if seats.holders("duty", &obj, None).iter().any(|k| !agents.contains(k)) {

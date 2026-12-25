@@ -37,7 +37,12 @@ Who carried it is never read.
 2. r ends something N holds: a withdrawal, a revocation, an eviction, an erasure or a takedown of a held row. Addressed or not.
 3. r is a key record or a roster row of P or of a node P owns. Addressed or not.
 4. r is an owner-binding of P or of a node P owns, and is no request to N's person.
-5. A row N holds names r, and r is no request to N's person.
+5. A row N HOLDS names r, whose signer N KNOWS (a row of several voices names by each: one known signer is enough), and r is no request to N's
+   person. The set read is the rows HELD when it is asked, never a batch that is arriving (a row not taken is not held, so a refused peer cannot
+   name its own rows in). A row by any other key brings in nothing of the peer's. N knows: a key of its own person (its live owner, the keys of the
+   owner's person, the voices it states); a device of a live contact of that person (section 2); a key seated now, as a member or an agent, in a
+   room its person is seated in, or a device of one so seated; a key in its trust set (a host fact: unset, nobody). The peer's own key is known
+   where it shares such a room with N's person. No row is taken in to read this: `take` does not recurse.
 
 Otherwise not taken. A **request** is one of two rows, read from the row alone, and no other:
 - a `membership:proposal` that names N's person in `subject_key_ids` (in a private room, by that person's room key);
@@ -80,3 +85,18 @@ does not agree with this reading; for the owner's statement key the two agree.
 - A device is theirs by the row's own past. The wait of 1.2 is for two live cosigned bindings only. A contact request is not taken.
 - The room line comes first and the request line bounds only the needed kinds. The wait of 1.2 never holds a row 1.3 takes.
 - The two requests are the whole list.
+
+- **Changed answers (third round).** Line 5 no longer asks whether the naming row would itself be taken. Of the cases: "a row only the peer's own
+  row names" is not taken for a peer the node does not know and taken for one it shares a room with; "a row a third person's held row names" is not
+  taken where that person is a stranger to the node (it was taken). Every other answer is unchanged.
+
+- **Owners: the person's and a room key's (OWNERS.md; seat.owner_class).** N's own owner, the person's keys, who may sign and withdraw a refusal, and
+  `prepare` are the GENERAL owner (the bindings whose owner is a person). A room key speaks in its room only: a binding of the node by a room key is
+  read in its room class alone and is no owner of the node outside rooms (where a general binding was ever held, even a withdrawn one, a room binding
+  never takes its place for a general question). A PEER's node (1.2) is the peer's where P is its general owner, OR where the one owner of any room
+  class of the node is a room key the host's `room_keys` gives to P; a room binding the map gives to nobody changes nothing; two owners of one class,
+  one of them P's, wait (as two general owners do). Changed answers: "a node owned by a voice" (the general owner withdrawn, a voice binds the node):
+  was not taken, now waits on `voice:pg` (the voice is no owner outside its room, so its other room keys are not N's person's). Every other answer is
+  unchanged; new cases: the node bound by its person and by a room key (one, two, three rooms; the person's binding arriving last; the person's binding
+  withdrawn), the peer's node known by a room binding alone (the host gives the key to the peer, to nobody, to another person), two rooms, two voices of one
+  class, a room key the peer's beside another person's general owner.

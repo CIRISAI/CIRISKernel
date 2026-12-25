@@ -84,6 +84,22 @@ def names_digest(f, digest):
     return f["digest"] == digest or ("redacted_unread" not in MUT and digest in f.get("redacted_claim_keys", ()))
 
 
+FILE, OWN, CONSENT = "file", "own", "consent"
+
+
+def kind_of(f, digest):
+    """The stated kind per (row, digest), the caller's fact (`digest_kinds`: {digest: kind}; never derived from a family or a field here), one of
+    FILE (the row names the blob as a file or as evidence, `evidence_refs`: a file row, a manifest, a `holon:claim` naming blobs; CC 6.1.5: a row
+    serves each blob it names to its audience), OWN (the digest is of the row's own content that travels apart from it: the words of a message,
+    a disclosure of a row; "served under the row they came with, by the rule of that row's family alone", CC 3.1.3 and 3.1.5) or CONSENT (own
+    content that goes to a peer only under a consent naming the peer: a trace's body). None where unstated: gives nothing, takes nothing.
+    MUTATION kind_unstated_is_file (an unstated row is a file row)."""
+    k = f.get("digest_kinds", {}).get(digest)
+    if k is None and "kind_unstated_is_file" in MUT and "digest_kinds" not in f:
+        return FILE
+    return k
+
+
 def installer_of(f, digest):
     """The installer facts of file row f where it is an installer row (`agent_files:installer:{platform}`) and `digest` is its OWN bytes or one of
     its chunks (the second digest of its evidence_refs, or a chunk its chunk manifest lists): {"tree": the tree blob's digest (the first of its
@@ -174,16 +190,52 @@ def custody_for(b, held_under, files, digest, W):
     answer that wait; one whose placement is refused or undecided does not qualify. B's own row may be an entry. What B's signer
     itself holds is the producer's duty: no door check. MUTATIONS custody_any_pre (pre-record: some row, not every), custody_every_rec
     (recorded: every entry, not some), custody_unread (always allowed), custody_gone_counts (a withdrawn entry counts),
-    custody_unplaced_counts (an unplaced entry qualifies), custody_wait_unread, plus contains_* of audience.py and authored_*."""
+    custody_unplaced_counts (an unplaced entry qualifies), custody_wait_unread, plus contains_* of audience.py and authored_*.
+    THE KIND OF THE ROW (CC 3.1.3, CC 3.1.5, CC 6.1.5; `kind_of`, each row's stated fact per digest). -> also ("needs_consent",).
+      B FILE: as above, but only FILE entries count (an OWN, CONSENT or unstated entry is no entry, by audience or by author:
+      custody_nonfile_entry_counts); in the recorded form the FILE entries still count on their own. PRE_RECORD: every live held row naming the digest
+      must be a FILE row that qualifies, so one of another kind (or unstated) means no custody (custody_pre_nonfile_ignored: it is left out).
+      B OWN: custody for that SAME row only, under its own audience (it must be placed): recorded, B itself is among the entries
+      (custody_own_any_entry: any FILE entry with the audience serves it); pre-record, every live held row naming the digest is B itself
+      (custody_own_pre_others: the other rows are left out).
+      B CONSENT: ("needs_consent",), whatever the audience and the entries: the store asks the consent (consent.may_send), not the audience
+      (custody_consent_allowed: read as OWN; custody_consent_unread: read as not_for_audience).
+      B unstated: not_for_audience (custody_unstated_b_allowed: read as a file).
+    `files` must hold EVERY held row naming the digest, trace, message and disclosure rows included, each stating `digest_kinds`."""
     if "custody_unread" in MUT:
         return ("allowed",)
+    kb = kind_of(b, digest)
+    if kb is None:
+        if "custody_unstated_b_allowed" not in MUT:
+            return ("not_for_audience",)
+        kb = FILE
+    if kb == CONSENT:
+        if "custody_consent_allowed" in MUT:
+            kb = OWN
+        elif "custody_consent_unread" in MUT:
+            return ("not_for_audience",)
+        else:
+            return ("needs_consent",)
     pb = CP.audience_of(b, W)
     if pb[0] != "placed":
         return ("not_for_audience",)
     person = CP._persons(W)
+    if kb == OWN:
+        if held_under[0] == "recorded":
+            if "custody_own_any_entry" in MUT:
+                return ("allowed",) if any(kind_of(e, digest) == FILE and CP.audience_of(e, W)[0] == "placed"
+                                            and AU.contains(CP.audience_of(e, W)[1], pb[1], person) for e in held_under[1]) \
+                    or any(e["id"] == b["id"] for e in held_under[1]) else ("not_for_audience",)
+            return ("allowed",) if any(e["id"] == b["id"] for e in held_under[1]) else ("not_for_audience",)
+        rows = [f for f in files if names_digest(f, digest) and not PL.custody_family(f["family"]) and CP.audience_of(f, W)[0] != "gone"]
+        if "custody_own_pre_others" in MUT:
+            rows = [f for f in rows if f["id"] == b["id"]]
+        return ("allowed",) if rows and all(f["id"] == b["id"] for f in rows) else ("not_for_audience",)
 
     def ok(e):
         st = CP.audience_of(e, W)
+        if kind_of(e, digest) != FILE and "custody_nonfile_entry_counts" not in MUT:
+            return (st if st[0] == "gone" else ("nonfile",)), False
         if st[0] == "gone" and "custody_gone_counts" in MUT:
             st = ("placed", EVERYONE_ALL)
         if st[0] == "unplaced" and "custody_unplaced_counts" in MUT:
@@ -198,6 +250,9 @@ def custody_for(b, held_under, files, digest, W):
     rows = sorted((f for f in files if names_digest(f, digest) and not PL.custody_family(f["family"])), key=lambda f: f["id"])
     sts = [(f,) + ok(f) for f in rows]
     live = [(f, st, q) for f, st, q in sts if st[0] != "gone"]
+    if any(st[0] == "nonfile" for f, st, q in live) and "custody_pre_nonfile_ignored" not in MUT:
+        return ("not_for_audience",)         # a held row carries the digest otherwise than as a file: the blob counts as received under it
+    live = [(f, st, q) for f, st, q in live if st[0] != "nonfile"]
     waits = sorted(st[1] for f, st, q in live if st[0] == "wait")
     if waits and "custody_wait_unread" not in MUT:
         return ("wait", waits[0])
@@ -220,22 +275,68 @@ EVERYONE_ALL = AU.EVERYONE
 
 
 def kept_by_other_row(a_id, files, digest, held_under, W):
-    """Whether the blob is KEPT by another row when row A is withdrawn (rule 3): some row B other than A that names the digest, is
-    not gone, and whose custody is allowed by `custody_for` over the entry set that has lost A. Otherwise the blob descends under A's
-    withdrawal as if B were not held. -> bool. MUTATIONS kept_unread (any other row keeps it), kept_keeps_a (A stays among the entries)."""
+    """Whether the blob is KEPT by another row when row A is withdrawn (rule 3): some other row B that names the digest and is not gone
+    (withdrawn, taken down or lapsed). KEEPING AND OFFERING ARE TWO QUESTIONS: a row's own bytes are never destroyed on another's word.
+      B OWN or CONSENT (placed, or its placement waits: nothing is destroyed on a guess; one refused or undecided keeps nothing) keeps its
+      own bytes: recorded, where B is among the entries that have lost A; pre-record, always, whatever other rows name the digest.
+      B unstated: keeps (we do not know that it may go), pre-record, and recorded where it is among the entries.
+      B FILE: recorded: its custody (`custody_for`) over the entries that have lost A (a custody that waits keeps, though only the pre-record form can wait, and there a placed row keeps already); a row that has not
+      concluded keeps nothing. PRE-RECORD: it keeps whenever it is placed, whatever other rows name the digest: before the record we cannot tell
+      what the bytes came under, and destroying cannot be undone; OFFERING stays closed by `custody_for`. THE COST: pre-record only, a member
+      who names my file's digest in a file row of their own can keep the bytes on nodes after I withdraw my row (as with one such row before);
+      with a record it cannot happen unless the bytes also came under theirs.
+    Where A is not a FILE row (OWN, CONSENT or unstated) pre-record, A is still among the rows naming the digest that custody reads: the bytes
+    were held under it as no file, so another's file row cannot keep them by being left alone (the withdrawal of a trace row lets its bytes
+    go, though a stranger's file row names the digest). -> ANSWER WITH ITS REASON, so a store can count what it did not erase: ("goes",) | ("kept", id of the keeper, the least id of those that keep it by a stated
+    kind or by custody) | ("kept_unstated", id of the least row that keeps it only because it did not state its kind). A stated keeper wins over an
+    unstated one (MUTATIONS kept_unstated_wins, kept_reason_greatest). MUTATIONS kept_unread (any other row keeps it), kept_keeps_a (A stays among the
+    entries), kept_wait_keeps, kept_own_needs_custody (an OWN or CONSENT row keeps by `custody_for`, as a file row does), kept_own_unplaced_keeps,
+    kept_own_wait_drops, kept_own_rec_any (recorded: an OWN or CONSENT row keeps without being among the entries), kept_unstated_drops,
+    kept_a_nonfile_left_out (A, not a file, is left out of the pre-record rows), kept_pre_file_custody (pre-record, a file row keeps by its custody, not by being placed),
+    kept_pre_file_unplaced_keeps (pre-record, a file row that is placed nowhere keeps)."""
     rest = files if "kept_keeps_a" in MUT else [f for f in files if f["id"] != a_id]
     hu = held_under if held_under[0] != "recorded" or "kept_keeps_a" in MUT else \
         ("recorded", [e for e in held_under[1] if e["id"] != a_id])
+    a = next((f for f in files if f["id"] == a_id), None)
+    a_nonfile = a is not None and held_under[0] != "recorded" and kind_of(a, digest) != FILE and "kept_a_nonfile_left_out" not in MUT
+    entry_ids = {e["id"] for e in hu[1]} if hu[0] == "recorded" else None
+    stated, unstated = [], []
     for b in sorted(rest, key=lambda f: f["id"]):
         if not names_digest(b, digest) or PL.custody_family(b["family"]):
             continue
-        if CP.audience_of(b, W)[0] == "gone":
+        st = CP.audience_of(b, W)
+        if st[0] == "gone":
             continue
-        if "kept_wait_keeps" in MUT and CP.audience_of(b, W)[0] == "wait":
-            return True                                      # PLANT: a row that has not concluded keeps the blob
-        if "kept_unread" in MUT or custody_for(b, hu, rest, digest, W)[0] == "allowed":
-            return True
-    return False
+        kb = kind_of(b, digest)
+        among = entry_ids is None or b["id"] in entry_ids or "kept_own_rec_any" in MUT
+        if kb in (OWN, CONSENT) and "kept_own_needs_custody" not in MUT:
+            if st[0] == "wait" and "kept_own_wait_drops" in MUT:
+                continue
+            if (st[0] in ("placed", "wait") or "kept_own_unplaced_keeps" in MUT) and among:
+                stated.append(b["id"])
+            continue
+        if kb is None and "kept_unstated_drops" not in MUT and "kept_unread" not in MUT:
+            if among:
+                unstated.append(b["id"])
+            continue
+        if "kept_wait_keeps" in MUT and st[0] == "wait":
+            stated.append(b["id"])
+            continue                                         # PLANT: a row that has not concluded keeps the blob
+        if a_nonfile and "kept_unread" not in MUT:
+            continue                                         # the bytes were also held under A as no file: no file row's custody keeps them
+        if entry_ids is None and kb == FILE and (st[0] == "placed" or "kept_pre_file_unplaced_keeps" in MUT) and "kept_pre_file_custody" not in MUT:
+            stated.append(b["id"])
+            continue
+        c = custody_for(b, hu, rest, digest, W)[0]
+        if "kept_unread" in MUT or c == "allowed" or c == "wait":
+            stated.append(b["id"])                           # a custody that waits on another row's placement keeps: nothing is destroyed on a guess
+    if "kept_unstated_wins" in MUT and unstated:
+        return ("kept_unstated", unstated[0])
+    if stated:
+        return ("kept", stated[0] if "kept_reason_greatest" not in MUT else stated[-1])
+    if unstated:
+        return ("kept_unstated", unstated[0])
+    return ("goes",)
 
 
 def may_offer(files, custody, peer, holding, digest, lk, bytes_held, W, held_under=PRE_RECORD, serves=None):
@@ -286,12 +387,18 @@ def may_offer(files, custody, peer, holding, digest, lk, bytes_held, W, held_und
 
 
 def _custody_pick(serving, held_under, files, digest, W):
+    """The serving row with custody, else the wait of one, else the consent word where every serving row is a CONSENT row (the store asks the
+    consent, not the audience), else custody_not_for_audience."""
     cs = [(g, custody_for(g, held_under, files, digest, W)) for g in serving]
     allowed = [g for g, c in cs if c[0] == "allowed"]
     if allowed:
         return allowed[0], None
     waits = sorted(c[1] for g, c in cs if c[0] == "wait")
-    return None, (("wait_row", waits[0]) if waits else ("custody_not_for_audience", None))
+    if waits:
+        return None, ("wait_row", waits[0])
+    if cs and all(c[0] == "needs_consent" for g, c in cs):
+        return None, ("needs_consent", None)
+    return None, ("custody_not_for_audience", None)
 
 
 def live_holders(custody, digest, scope, room, party, lk, W):
@@ -411,6 +518,7 @@ def arrived(shaping, length, digest_ok, ceiling=None):
 def file_row(id, digest, **kw):
     r = CP.row(id, "file:1", **kw)
     r["digest"] = digest
+    r["digest_kinds"] = {digest: FILE}       # a file row states that it names its digest as a file
     return r
 
 

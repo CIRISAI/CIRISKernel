@@ -6,7 +6,7 @@ mod common;
 use ciris_kernel::layers::{conclude, kept};
 use ciris_kernel::moderation::{
     held_for, lift_standing, objections_missing, report_state, voices_needed, LiftStanding, ModerationRow, Objection,
-    Readings, ReportState, Viewer, Vote,
+    Readings, ReportState, Viewer, Vote, WindowCloses,
 };
 use ciris_kernel::seat::{group_count, GroupCount, Policy};
 use ciris_kernel::window::{Outcome, WindowSpec};
@@ -95,6 +95,25 @@ fn vote_word(v: Vote) -> &'static str {
         Vote::None => "none",
         Vote::For => "for",
         Vote::Against => "against",
+        Vote::Contested => "contested",
+    }
+}
+
+// the fixture's word for a vote
+fn vote_of(w: &str) -> Vote {
+    match w {
+        "for" => Vote::For,
+        "against" => Vote::Against,
+        "contested" => Vote::Contested,
+        _ => Vote::None,
+    }
+}
+
+// a lift case's statement of whether the act's window closes: written only where the model's case states it, and left out it keeps the close
+fn closes_of(case: &J) -> WindowCloses {
+    match case.get("closes") {
+        Some(v) if !v.is_null() && !v.b() => WindowCloses::No,
+        _ => WindowCloses::default(),
     }
 }
 
@@ -171,11 +190,7 @@ fn a_reports_state_at_an_instant() {
             withhold: r.at("withhold").b(),
             lifted: r.at("lifted").b(),
             taken_down: r.at("taken_down").b(),
-            vote: match r.at("vote").s() {
-                "for" => Vote::For,
-                "against" => Vote::Against,
-                _ => Vote::None,
-            },
+            vote: vote_of(r.at("vote").s()),
         };
         let got = state_word(report_state(&w, &readings, case.at("now").i()));
         cases += 1;
@@ -235,6 +250,7 @@ fn the_members_lift_standing() {
             &spec(case.at("secs").i()),
             case.at("fresh").i(),
             case.at("now").i(),
+            closes_of(case),
         );
         let want = case.at("want").arr();
         let ok = match got {
@@ -265,6 +281,7 @@ fn the_objections_missing() {
             &spec(case.at("secs").i()),
             case.at("fresh").i(),
             case.at("now").i(),
+            closes_of(case),
         );
         let want = case.at("want").arr();
         let ok = got.needed as i64 == want[0].i() && got.unheard == want[1].str_set();
@@ -323,11 +340,7 @@ fn what_an_item_is() {
             let g = Graph::new(rows.iter());
             let flags: Vec<bool> = (0..g.len()).map(|i| done.contains(Row::id(g.row(i)))).collect();
             let c = Concluded::with(g, Some(flags));
-            let vote = match case.at("vote").s() {
-                "against" => Vote::Against,
-                "for" => Vote::For,
-                _ => Vote::None,
-            };
+            let vote = vote_of(case.at("vote").s());
             let item = "c1".to_string();
             let read = item_state(&c, &law, &DictCut, &same, &item, None, vote, "reported");
             let word = match read.item {

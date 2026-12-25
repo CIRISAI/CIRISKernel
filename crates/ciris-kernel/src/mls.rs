@@ -123,7 +123,6 @@
 //! suite against the row, a vouch's suite equal to its group head's, a call group's suite the room head's.
 
 use crate::cut::CutSpec;
-use crate::graph::Graph;
 use crate::key_end::{self, KeyEndRow};
 use crate::layers::Concluded;
 use crate::seat::{self, Obj, Persons, SeatKind, SeatLaw, SeatRow, Seats};
@@ -358,7 +357,7 @@ where
     let i = c.g.idx(head).ok_or_else(|| Wait(head.clone()))?;
     let past: Vec<&R> =
         c.g.ancestors(i).iter().filter(|q| c.cs().binary_search(q).is_ok()).map(|q| c.g.row(q)).collect();
-    let sub = Concluded::with(Graph::new(past.iter().copied()), None);
+    let sub = Concluded::with(c.g.sub(past.iter().copied()), None);
     let t = c.g.row(i).asserted_at();
     Ok(live_in(&sub, &sub, law, spec, who, &roster, room, t, false).into_keys().collect())
 }
@@ -414,7 +413,7 @@ where
     let i = c.g.idx(commit).ok_or_else(|| Wait(commit.clone()))?;
     let past: Vec<&R> =
         c.g.ancestors(i).iter().filter(|q| c.cs().binary_search(q).is_ok()).map(|q| c.g.row(q)).collect();
-    let sub = Concluded::with(Graph::new(past.iter().copied()), None);
+    let sub = Concluded::with(c.g.sub(past.iter().copied()), None);
     let t = c.g.row(i).asserted_at();
     Ok(live_in(&sub, c, law, spec, who, &roster, room, t, true))
 }
@@ -1027,7 +1026,7 @@ where
     // the Commit's causal past, as [`members_for_commit`] reads it: where an end of a device key counts
     let past: Vec<&R> =
         c.g.ancestors(ci).iter().filter(|q| c.cs().binary_search(q).is_ok()).map(|q| c.g.row(q)).collect();
-    let sub = Concluded::with(Graph::new(past.iter().copied()), None);
+    let sub = Concluded::with(c.g.sub(past.iter().copied()), None);
     let t = commit.asserted_at();
     let mut out: Vec<R::Key> = Vec::new();
     for k in commit.commit_cites() {

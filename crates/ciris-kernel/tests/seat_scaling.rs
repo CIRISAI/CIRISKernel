@@ -32,7 +32,7 @@ fn room_json(t: usize, steps: usize, prior: &[String]) -> (Vec<String>, Vec<Stri
     let (a, b, c) = (format!("a{t}"), format!("b{t}"), format!("c{t}"));
     let names = |v: &[String]| v.iter().map(|x| format!("\"{x}\"")).collect::<Vec<_>>().join(",");
     let mut rows = vec![format!(
-        "{{\"conf\":\"self\",\"consensus_protocol\":\"majority\",\"cosigners\":[\"{b}\",\"{c}\"],\"duty_holders\":[],\
+        "{{\"conf\":\"self\",\"consensus_protocol\":\"majority\",\"cosigners\":[\"{b}\",\"{c}\"],\
          \"family\":\"offer\",\"id\":\"{g}\",\"kind\":\"offer\",\"names\":[{}],\"obj\":{obj},\
          \"on\":[[\"seat\",\"{a}\",\"member\",\"{g}\"],[\"seat\",\"{b}\",\"member\",\"{g}\"],[\"seat\",\"{c}\",\"member\",\"{g}\"]],\
          \"scope\":\"member\",\"signer\":\"{a}\",\"to\":[\"{a}\",\"{b}\",\"{c}\"]}}",

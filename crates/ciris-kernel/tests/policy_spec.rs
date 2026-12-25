@@ -669,7 +669,7 @@ fn sha256(data: &[u8]) -> String {
 }
 
 /// Over the pinned bytes themselves (`data/governance_policy.json`, sha256 8014d6cb…, policy pin 85750784; and
-/// `data/governance_policy_acts.tsv`, sha256 a81e7d5b…, 50 acts rows): `law_from_tables` builds the law, and
+/// `data/governance_policy_acts.tsv`, sha256 0689c2a1…, 53 acts rows): `law_from_tables` builds the law, and
 /// `spec_from_policy` at 1 000 ticks a second gives a window table for exactly the eight rows that have one, each
 /// as long as its row says in milliseconds, and refuses `accord_halt` on its `local` concluder alone.
 #[test]
@@ -679,7 +679,7 @@ fn the_pinned_tables_give_the_eight_windows() {
     let acts_bytes = std::fs::read(format!("{root}/governance_policy_acts.tsv")).expect("the vendored acts table");
     assert_eq!(sha256(b"abc"), "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad");
     assert_eq!(sha256(&policy), "8014d6cb55e025911e72f9586eb67615e7efcd4216fc138f3e770514812ac29b");
-    assert_eq!(sha256(&acts_bytes), "a81e7d5b86580fc3b7e3e92115fd54c3ac32bdd2a6476ae55876835846d07ce1");
+    assert_eq!(sha256(&acts_bytes), "0689c2a1caaa5930bcb5e9be6e1855d59cfede22f500215f4dfa6169c0c46b8c");
     let pol = parse(std::str::from_utf8(&policy).unwrap());
     assert_eq!(pol.at("_meta").at("policy_sha256").s()[..8], *"85750784");
     // the acts table's rows as the table writes them (its seven columns; `families` read by no law cell)
@@ -700,7 +700,7 @@ fn the_pinned_tables_give_the_eight_windows() {
             }
         })
         .collect();
-    assert_eq!(acts.len(), 50, "the acts table's rows");
+    assert_eq!(acts.len(), 53, "the acts table's rows");
     let fams: Vec<PolicyRow> = pol.at("families").arr().iter().map(row_of).collect();
     assert_eq!(fams.len(), 21);
     let protos: Vec<ProtocolRow> = pol
@@ -711,7 +711,7 @@ fn the_pinned_tables_give_the_eight_windows() {
         .map(|p| ProtocolRow { kind: p.at("kind").s().into(), rule: p.at("rule").s().into() })
         .collect();
     let law = law_from_tables(&acts, &fams, &protos).expect("the pinned tables give the law");
-    assert_eq!(law.acts.as_ref().map(|a| a.len()), Some(50));
+    assert_eq!(law.acts.as_ref().map(|a| a.len()), Some(53));
     let table = table_of(&pol);
     let mut gives: Vec<String> = Vec::new();
     for f in &fams {

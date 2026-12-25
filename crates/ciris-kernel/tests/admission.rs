@@ -6,7 +6,10 @@
 
 mod common;
 use ciris_kernel::layers::{conclude, kept};
-use ciris_kernel::seat::{group_of, proposal_state, seat_rule, widening_enabled, Obj, ProposalState, Rivals, Seats};
+use ciris_kernel::seat::{
+    group_of, live_owner, live_owner_in, live_owner_in_unstated, nodes_of, proposal_state, seat_rule, widening_enabled,
+    Obj, ProposalState, Rivals, Seats,
+};
 use common::{fixture, law_of, report, rows_with_refs, sorted_ids, DictCut, J};
 use std::collections::BTreeMap;
 
@@ -53,6 +56,48 @@ fn admission_replay() {
             let got: Vec<Vec<String>> = seats.contested().iter().map(|(a, b)| vec![a.clone(), b.clone()]).collect();
             let want: Vec<Vec<String>> = want.arr().iter().map(|p| p.strs()).collect();
             cmp(got == want, format!("contested pairs {got:?}, want {want:?}"));
+        }
+    }
+    // one key, several owner bindings (OWNERS.md): the general owner, the owner in each room, and the nodes of each owner
+    for c in fx.at("owner_classes").arr() {
+        let name = c.at("name").s();
+        let rows = rows_with_refs(c.at("rows").arr(), &refs_of(c));
+        let n = "N".to_string();
+        for order in 0..3usize {
+            let mut rs = rows.clone();
+            match order {
+                1 => rs.reverse(),
+                2 => {
+                    let k = rs.len() / 2;
+                    rs.rotate_left(k)
+                }
+                _ => {}
+            }
+            let cc = conclude(kept(&rs, |_| true), |p| seat_rule(p, &law, &DictCut, &|_| true), None);
+            let mut cmp = |got: Option<String>, want: Option<String>, what: &str| {
+                cases += 1;
+                if got != want {
+                    bad += 1;
+                    eprintln!("{name} (order {order}): {what} is {got:?}, want {want:?}");
+                }
+            };
+            cmp(live_owner(&cc, &law, &DictCut, &n), c.at("general").opt_s(), "the general owner");
+            for r in c.at("rooms").arr() {
+                let want = r.at("owner").opt_s();
+                let got = match r.at("room").opt_s() {
+                    Some(room) => live_owner_in(&cc, &law, &DictCut, &n, &Obj::Key(room)),
+                    None => live_owner_in_unstated(&cc, &law, &DictCut, &n),
+                };
+                cmp(got, want, "the owner in the room");
+            }
+            for (owner, want) in c.at("nodes").obj() {
+                let got = nodes_of(&cc, &law, &DictCut, owner).contains(&n);
+                cases += 1;
+                if got != want.b() {
+                    bad += 1;
+                    eprintln!("{name} (order {order}): nodes_of {owner} holds N is {got}");
+                }
+            }
         }
     }
     // the door: an acceptance that could admit its key, with the text's tokens

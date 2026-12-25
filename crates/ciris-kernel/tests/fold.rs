@@ -44,6 +44,9 @@ impl Row for K {
     }
 }
 impl SeatRow for K {
+    fn duty_holders_carried(&self) -> bool {
+        false
+    }
     type Word = String;
     fn word(s: &'static str) -> String {
         s.into()

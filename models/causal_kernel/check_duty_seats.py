@@ -30,9 +30,8 @@ anything: one, two or twelve founders run alike. The seats end separately:
     no signature       a listed member who did not sign the row is seated in nothing, and a later acceptance does not
                        seat it (the record seats by the signature on it, with or without a map; CC 3.1.3.2 names it
                        `membership_founding_member_unsigned`): it joins by an ordinary admission. An entry naming a
-                       key that is not a listed signer seats nothing; the text refuses such a record at the door
-                       (`founding_duty_holder_not_signer`, CC 4.5.4). Handed either row, the kernel seats nothing
-                       for that key.
+                       key that did not sign REFUSES the record whole (`founding_duty_holder_not_signer`, CC 4.5.4):
+                       it seats nobody (seat.founding_refusal, below).
 The duty rules engage over a founding record whose map names a holder, as over a founding row of scope `duty`.
 A founding row of scope `duty` with no map is read as before: every key it seats is a duty holder, and that seat
 holds `member`, so its withdrawal of the founding row ends both. Persist's table gives that seat `member` and no
@@ -47,6 +46,18 @@ holder (a node's detector seat). A deputy's edge is no seat
 
 Every case is a hand-written answer, read in every arrival order of its rows (a fixed sample of 300 where there are
 more than six rows above the founding one).
+
+A founding record refused whole (CC 4.5.4 "What the five lines give"; seat.founding_refusal names the reason): an entry
+naming a key that did not sign (`founding_duty_holder_not_signer`); several listed persons signing and naming none
+(`founding_duty_holders_unnamed`); a declared duty (`moderate` always, the record's `duties`) held by nobody
+(`founding_duty_unheld`); a later version carrying `duty_holders` (`duty_holders_after_founding`). A record one person
+signs may name none. An entry naming a node's key or an agent's key whose owner did not sign concludes nothing for
+that entry only (`founding_duty_holder_node`, `founding_duty_holder_agent_owner_unsigned`), and the duties are asked
+again. A record with no `duty_holders` field at all is the older presentation and stands as it did; so does a founding
+row of scope `duty` (every key it names is a duty holder): the text's refusals read the map the record carries.
+FOUNDING_CASES and VERSION_CASES read the reason and the seats; FOUNDING_PLANTS are the breaks of that rule:
+    founding_refusals_unread, not_signer_unread, unnamed_unread, unheld_unread, later_version_unread, entry_node_unread,
+    entry_agent_owner_unread, field_absent_refused (a record with no field read as a map naming none)
 
 Planted breaks, each of which must change a case's answer:
     duty_no_member      the membership condition is off: a conferral seats a key that is not a member
@@ -282,16 +293,18 @@ CASES = [
      [("D", "moderate", F), ("A", "member", T), ("A", "duty", F), ("E", "member", T)], None),
     ("a listed member who did not sign the record is seated in nothing, even with a later acceptance of it",
      [ST.found("g", "A", ("A", "B", "C"), {"moderate": ("A", "C")}, cosigners=("B",)), ST.accept("ac", "C", "g")],
-     [("C", "member", F), ("C", "moderate", F), ("A", "moderate", T), ("B", "member", T)], None),
+     # CC 4.5.4: "A record that names a holder who did not sign it is refused, `founding_duty_holder_not_signer`": it seats nobody
+     [("C", "member", F), ("C", "moderate", F), ("A", "moderate", F), ("B", "member", F), ("A", "member", F)], None),
     ("a founding row with no map seats by the signatures on it too: a listed key that did not sign, and accepts later, is not seated",
      [ST.offer("g", "A", ("A", "B", "C"), "member", "@", "self", cosigners=("B",)), ST.accept("ac", "C", "g")],
      [("C", "member", F), ("A", "member", T), ("B", "member", T)], None),
     ("and an ordinary admission seats it",
      [ST.offer("g", "A", ("A", "B", "C"), "member", "@", "self", cosigners=("B",)), ST.accept("ac", "C", "g"),
       admit("mc", "C", ("A", "B"), ("g",), ("ac",))], [("C", "member", T)], None),
-    ("an entry naming a key that is not a listed member seats nothing",
+    ("an entry naming a key that is not a listed member and did not sign: the record is refused whole (CC 4.5.4, "
+     "`founding_duty_holder_not_signer`)",
      [ST.found("g", "A", ("A", "B"), {"moderate": ("A", "Z")}, cosigners=("B",))],
-     [("Z", "moderate", F), ("Z", "member", F), ("A", "moderate", T)], None),
+     [("Z", "moderate", F), ("Z", "member", F), ("A", "moderate", F), ("A", "member", F), ("B", "member", F)], None),
     # ---- a founding row of scope duty, as before ---------------------------------------------------------------------
     ("a lone founder of scope duty and its own offer of `member` to itself: that offer concludes nothing (a roster seat over "
      "a community is placed by a counted row, the founding record or the key's own end; derived from CC 3.1.3.2 on "
@@ -379,8 +392,12 @@ CASES = [
     (DG + "A alone is that election's electorate, and its own ballot seats it again",
      [LF, ST.withdraw("la", "A", "g", ("g",), scope="moderate"), admit("mb", "B", ("A",), ("la",))]
      + ELECT("ca", "A", ("la",), voters=("A",), ranking=("A",)), [("A", "moderate", T), ("B", "moderate", F)], None),
-    (DG + "a lone founder's record naming a map: the map decides", [ST.found("g", "A", ("A",), {"review": ("A",)})],
-     [("A", "review", T), ("A", "moderate", F)], None),
+    # CC 4.5.4: "Every duty the record declares has a holder there" and `moderate` is declared by every record: a map that
+    # leaves it unheld is refused whole (`founding_duty_unheld`), a lone founder's too; "MAY name none" is the whole of its exemption
+    (DG + "a lone founder's record naming a map that leaves moderate unheld is refused (founding_duty_unheld)",
+     [ST.found("g", "A", ("A",), {"review": ("A",)})], [("A", "review", F), ("A", "moderate", F), ("A", "member", F)], None),
+    (DG + "a lone founder's record naming a map: the map decides", [ST.found("g", "A", ("A",), {"moderate": ("A",), "review": ("A",)})],
+     [("A", "review", T), ("A", "moderate", T)], None),
     (DG + "several signers and no map: members, no duty", [GM], [("A", "moderate", F), ("A", "member", T), ("A", "duty", F)], None),
     # ---- the review of #54: the gate's room, count and policy; a record's declared duties ------------------------
 ] + [(RV54 + n, rows, asks, None) for n, rows, asks in (
@@ -449,6 +466,149 @@ CASES = [
     ("not reached: a seat the duty holders place that is no duty (a node's detector seat) stands on a key that is no member, and makes it no duty holder",
      [G, confer("cn", "N", "detect:list1", ("A", "B"), ("g",))], [("N", "detect:list1", T), ("N", "member", F), ("N", "duty", F)], None),
 ]
+# ---- CC 4.5.4 "What the five lines give": a founding record refused whole ---------------------------------------------------
+NS, UN, UH, DA = ("founding_duty_holder_not_signer", "founding_duty_holders_unnamed", "founding_duty_unheld",
+                  "duty_holders_after_founding")
+RN = ST.offer("rn", "N", "N", "registered", "N", "self", identity=("node",))                 # N is a node's key
+RAG = ST.offer("rag", "AG", "AG", "registered", "AG", "self", identity=("agent",))           # AG is an agent's key
+OB = ST.offer("ob", "AG", "O", "owner", "AG", "self", (), cosigners=("O",))                  # O owns AG
+FN = lambda to, dh, co, **kw: ST.found("g", "A", to, dh, cosigners=co, **kw)
+ASK_NONE = [("A", "member", F), ("A", "moderate", F), ("B", "member", F)]
+# (name, rows, the reason founding_refusal gives (None: the record stands), [(key, scope, stands)])
+FOUNDING_CASES = [
+    ("a listed member named a holder and it did not sign: refused whole, nobody seated",
+     [FN(("A", "B", "C"), {"moderate": ("A", "C")}, ("B",))], NS, ASK_NONE + [("C", "member", F), ("C", "moderate", F)]),
+    ("a key that is neither listed nor a signer named: refused whole", [FN(("A", "B"), {"moderate": ("A", "Z")}, ("B",))], NS, ASK_NONE),
+    ("a duty named by an unsigned holder in a second entry: refused whole",
+     [FN(("A", "B", "C"), {"moderate": ("A",), "review": ("C",)}, ("B",))], NS, ASK_NONE),
+    ("a signer the record does not list is named beside a listed one: the entry seats it nothing, the record stands",
+     [FN(("A", "B"), {"moderate": ("A", "Z")}, ("B", "Z"))], None,
+     [("A", "moderate", T), ("Z", "moderate", F), ("Z", "member", F), ("B", "member", T)]),
+    ("a signer the record does not list is its only holder: nobody holds moderate, refused (founding_duty_unheld)",
+     [FN(("A", "B"), {"moderate": ("Z",)}, ("B", "Z"))], UH, ASK_NONE),
+    ("several listed persons sign and it names none: refused whole", [FN(("A", "B"), {}, ("B",))], UN, ASK_NONE),
+    ("three sign and it names none: refused whole", [FN(("A", "B", "C"), {}, ("B", "C"))], UN, ASK_NONE),
+    ("an entry that names nobody is naming none", [FN(("A", "B"), {"moderate": ()}, ("B",))], UN, ASK_NONE),
+    ("one person signs and names none: it holds every declared duty, the record stands",
+     [FN(("A",), {}, ())], None, [("A", "member", T), ("A", "moderate", T)]),
+    # (that the one signer then holds every duty, where the record lists another key too, is the text's and not asked here:
+    # lone_founding reads a record that lists one key; see the report)
+    ("one person signs, another is listed and signs nothing, and it names none: the record is not refused",
+     [FN(("A", "B"), {}, ())], None, [("A", "member", T), ("B", "member", F)]),
+    ("a declared duty held by nobody: refused whole (founding_duty_unheld)",
+     [FN(("A", "B"), {"moderate": ("A",)}, ("B",), duties=("review",))], UH, ASK_NONE),
+    ("the same record with the declared duty held: it stands",
+     [FN(("A", "B"), {"moderate": ("A",), "review": ("B",)}, ("B",), duties=("review",))], None,
+     [("A", "moderate", T), ("B", "review", T), ("B", "moderate", F), ("A", "review", F)]),
+    ("moderate, which every record declares, held by nobody: refused (founding_duty_unheld)",
+     [FN(("A", "B"), {"review": ("A",)}, ("B",))], UH, ASK_NONE),
+    ("one person signs, declares a duty and names the other duty only: refused (the exemption is for naming none)",
+     [FN(("A",), {"moderate": ("A",)}, (), duties=("review",))], UH, ASK_NONE),
+    ("one person signs and declares a duty, naming none: it holds every declared duty",
+     [FN(("A",), {}, (), duties=("review",))], None, [("A", "moderate", T), ("A", "review", T)]),
+    ("a node's key named: the entry concludes nothing, the other holder seats",
+     [RN, FN(("A", "B"), {"moderate": ("A", "N")}, ("B",), names=("rn",))], None,
+     [("A", "moderate", T), ("N", "moderate", F), ("N", "member", F), ("B", "member", T)]),
+    ("a node's key is moderate's only holder: the entry concludes nothing and moderate is unheld, refused",
+     [RN, FN(("A", "B"), {"moderate": ("N",)}, ("B",), names=("rn",))], UH, ASK_NONE),
+    ("a node's key named and signing: still no holder (it concludes nothing for that entry)",
+     [RN, FN(("A", "B", "N"), {"moderate": ("A", "N")}, ("B", "N"), names=("rn",))], None,
+     [("A", "moderate", T), ("N", "moderate", F)]),
+    ("an agent's key whose owner signed: its entry is read, the record stands",
+     [RAG, OB, FN(("A", "O", "AG"), {"moderate": ("A", "AG")}, ("O", "AG"), names=("rag", "ob"))], None,
+     [("A", "moderate", T), ("O", "member", T), ("A", "member", T)]),
+    ("an agent's key whose owner did not sign: the entry concludes nothing, the other holder seats",
+     [RAG, OB, FN(("A", "B", "AG"), {"moderate": ("A", "AG")}, ("B", "AG"), names=("rag", "ob"))], None,
+     [("A", "moderate", T), ("AG", "moderate", F)]),
+    ("an agent's key with no owner held and the owner unseen: the entry concludes nothing",
+     [RAG, FN(("A", "B", "AG"), {"moderate": ("A", "AG")}, ("B", "AG"), names=("rag",))], None,
+     [("A", "moderate", T), ("AG", "moderate", F)]),
+    ("an agent's key whose owner did not sign is moderate's only holder: refused (founding_duty_unheld)",
+     [RAG, OB, FN(("A", "B", "AG"), {"moderate": ("AG",)}, ("B", "AG"), names=("rag", "ob"))], UH, ASK_NONE),
+    ("an agent's key whose owner signed but it did not: refused (founding_duty_holder_not_signer)",
+     [RAG, OB, FN(("A", "O", "AG"), {"moderate": ("A", "AG")}, ("O",), names=("rag", "ob"))], NS, ASK_NONE),
+    ("a record with no duty_holders field at all (the older presentation): it stands as before, members and no duty",
+     [ST.found("g", "A", ("A", "B", "C"), None, cosigners=("B", "C"))], None,
+     [("A", "member", T), ("B", "member", T), ("C", "member", T), ("A", "moderate", F)]),
+    ("a founding row of scope duty with no map: every key it names is a duty holder, as before",
+     [ST.found("g", "A", ("A", "B"), None, cosigners=("B",), scope="duty")], None,
+     [("A", "duty", T), ("B", "duty", T)]),
+]
+# a later version of a community record that carries `duty_holders`: (name, rows, the version's id, concludes)
+_V = lambda **kw: ST.offer("v2", "A", (), "record", OBJ, "group", ("g",), head=("g",), policy=None,
+                           cosigners=("B",), counted="member", **kw)
+_F2 = ST.found("g", "A", ("A", "B"), {"moderate": ("A",)}, cosigners=("B",))
+VERSION_CASES = [
+    ("a later version that carries duty_holders is refused (duty_holders_after_founding)",
+     [_F2, _V(duty_holders=(("moderate", ("A",)),))], "v2", F),
+    ("a later version that carries the field empty is refused too (it carries it)", [_F2, _V(duty_holders=())], "v2", F),
+    ("the same version carrying no such field concludes", [_F2, _V()], "v2", T),
+]
+
+
+def founding_reason(rows):
+    g = next(r for r in rows if r["id"] == "g")
+    P = [q for q in rows if q["id"] in g["names"]]
+    return ST.founding_refusal(g, P)
+
+
+# a key's type is a fact of the key, read from every record the reader holds, whatever the order the rows came in (not only the
+# founding's own past): founding_refusal over a node's record held beside the founding (ST.holding), not named by it
+HELD_CASES = [
+    ("a node's record held, not named: its entry concludes nothing, the other holder seats", [RN],
+     FN(("A", "B"), {"moderate": ("A", "N")}, ("B",)), None),
+    ("the same record with no node record held: N is a key like another, and it did not sign", [],
+     FN(("A", "B"), {"moderate": ("A", "N")}, ("B",)), NS),
+    ("a node's record held, N the only moderate holder: unheld", [RN], FN(("A", "B"), {"moderate": ("N",)}, ("B",)), UH),
+    ("an agent's record and its owner's binding held, the owner signing: the entry stands", [RAG, OB],
+     FN(("A", "O", "AG"), {"moderate": ("A", "AG")}, ("O", "AG")), None),
+    ("the same, the owner not signing: the entry concludes nothing, A holds moderate", [RAG, OB],
+     FN(("A", "B", "AG"), {"moderate": ("A", "AG")}, ("B", "AG")), None),
+]
+
+
+# the public reading of a founding record: (name, rows of the record and what it names, the reading)
+READING_CASES = [
+    ("several persons sign and the record carries no duty_holders member: it stands, no moderator named",
+     [ST.found("g", "A", ("A", "B", "C"), None, cosigners=("B", "C"))], (ST.STANDS_NO_MODERATOR, None)),
+    ("one person signs, no member: plain stands (it holds every duty)", [ST.found("g", "A", ("A",), None)], (ST.STANDS, None)),
+    ("one person signs and lists another who does not: plain stands", [ST.found("g", "A", ("A", "B"), None)], (ST.STANDS, None)),
+    ("several sign and the member names a moderator: stands", [ST.found("g", "A", ("A", "B"), {"moderate": ("A",)}, cosigners=("B",))], (ST.STANDS, None)),
+    ("several sign and the member is present and names none: refused", [FN(("A", "B"), {}, ("B",))], (ST.REFUSED_FOUNDING, UN)),
+    ("an unsigned holder: refused", [FN(("A", "B", "C"), {"moderate": ("A", "C")}, ("B",))], (ST.REFUSED_FOUNDING, NS)),
+    ("a founding row of scope duty, no member: stands (the older presentation)", [ST.found("g", "A", ("A", "B"), None, cosigners=("B",), scope="duty")], (ST.STANDS, None)),
+]
+
+
+def held_reason(held, g):
+    with ST.holding(held):
+        return ST.founding_refusal(g, [])
+
+
+def version_concludes(rows, vid, plant=None):
+    with table(None), planted(plant):
+        S = CK.concluded(CK.kept(list(EW.opened(rows))), RULE)
+        return bool(S.C[vid])
+
+
+CASES += [(n, rows, asks, None) for n, rows, _, asks in FOUNDING_CASES]
+FOUNDING_PLANTS = ("founding_reading_unread", "founding_refusals_unread", "not_signer_unread", "unnamed_unread", "unheld_unread", "later_version_unread",
+                   "entry_node_unread", "entry_agent_owner_unread", "field_absent_refused")
+
+
+def founding_hits(plant):
+    """The founding cases a plant changes (the reason, the seats, or a later version's conclusion)."""
+    hit = []
+    with planted(plant):
+        hit += [n for n, rows, want, asks in FOUNDING_CASES if founding_reason(rows) != want]
+    hit += [n for n, rows, want, asks in FOUNDING_CASES if answers(rows, asks, None, plant) != [w for _, _, w in asks]]
+    hit += [n for n, rows, vid, want in VERSION_CASES if version_concludes(rows, vid, plant) != want]
+    with planted(plant):
+        hit += [n for n, rows, want in READING_CASES if ST.founding_reading(rows[0], []) != want]
+        hit += [n for n, held, g, want in HELD_CASES if held_reason(held, g) != want]
+    return hit
+
+
 PLANTS = ("duty_no_member", "duty_revives", "resign_keeps_duty", "member_cut_only", "duty_fold_unread", "holders_unread",
           "unsigned_seated", "scope_unread", "member_rule_duty_rooms_only",
           "unsigned_no_map", "duty_gate_off", "duty_gate_wrong_row", "own_duty_ungated", "lone_founder_unread",
@@ -702,6 +862,18 @@ def main():
                 problems.append("%s: order %s differs" % (name, [r["id"] for r in p]))
                 break
     problems += deputy()
+    for name, rows, want, asks in FOUNDING_CASES:
+        got = founding_reason(rows)
+        if got != want: problems.append("%s: reason %s, expected %s" % (name, got, want))
+    for name, rows, want in READING_CASES:
+        if ST.founding_reading(rows[0], []) != want: problems.append("%s: reading %s, expected %s" % (name, ST.founding_reading(rows[0], []), want))
+    for name, held, g, want in HELD_CASES:
+        if held_reason(held, g) != want: problems.append("%s: reason %s, expected %s" % (name, held_reason(held, g), want))
+    for name, rows, vid, want in VERSION_CASES:
+        if version_concludes(rows, vid) != want: problems.append("%s: concludes %s, expected %s" % (name, not want, want))
+        for p in orders(rows):
+            n_orders += 1
+            if version_concludes([rows[0]] + list(p), vid) != want: problems.append("%s: order differs" % name); break
     caught = 0
     for plant in PLANTS:
         hit = [name for name, rows, asks, tab in CASES if answers(rows, asks, tab, plant) != [w for _, _, w in asks]]
@@ -711,10 +883,16 @@ def main():
         print("  plant %-18s %s" % (plant, "caught by %d cases, first: %s" % (len(hit), hit[0]) if hit else "NOT CAUGHT"))
         if not hit:
             problems.append("plant %s not caught" % plant)
+    for plant in FOUNDING_PLANTS:
+        hit = founding_hits(plant)
+        caught += bool(hit)
+        print("  plant %-18s %s" % (plant, "caught by %d cases, first: %s" % (len(hit), hit[0]) if hit else "NOT CAUGHT"))
+        if not hit:
+            problems.append("plant %s not caught" % plant)
     for p in problems:
         print(p)
     print("RESULT: %s: %d cases, %d answers, %d orders, %d of %d planted breaks caught"
-          % ("ok" if not problems else "%d problems" % len(problems), len(CASES), sum(len(a) for _, _, a, _ in CASES), n_orders, caught, len(PLANTS)))
+          % ("ok" if not problems else "%d problems" % len(problems), len(CASES), sum(len(a) for _, _, a, _ in CASES), n_orders, caught, len(PLANTS) + len(FOUNDING_PLANTS)))
     return 1 if problems else 0
 
 

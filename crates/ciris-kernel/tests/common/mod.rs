@@ -356,6 +356,9 @@ pub struct TRow {
     pub peers: Vec<String>,
     pub commits: Vec<String>,
     pub for_key: Option<String>,
+    /// What a withdrawal, a recant or an acceptance is of (the agent-consent read): the model's `targets`, else its `target`, else its `of`,
+    /// else the first id the row names.
+    pub targets: Vec<String>,
 }
 
 /// A key grant's fields, as `key_grant.py` writes them.
@@ -543,6 +546,13 @@ impl TRow {
             },
             commits: strs(&m, "commits"),
             for_key: opt(&m, "for_key"),
+            targets: match m.get("targets") {
+                Some(J::Arr(a)) if !a.is_empty() => a.iter().map(|x| x.s().to_string()).collect(),
+                _ => match (m.get("target"), m.get("of")) {
+                    (Some(J::Str(t)), _) | (_, Some(J::Str(t))) => vec![t.clone()],
+                    _ => strs(&m, "names").into_iter().take(1).collect(),
+                },
+            },
             m,
         }
     }
@@ -805,6 +815,10 @@ impl SeatRow for TRow {
     }
     fn duty_holders(&self) -> &[(String, Vec<String>)] {
         &self.duty_holders
+    }
+    fn duty_holders_carried(&self) -> bool {
+        // the row's JSON carries the member (even `[]`) or it does not: the older presentation has none
+        self.m.get("duty_holders").is_some_and(|x| !matches!(x, J::Null))
     }
     fn merge(&self) -> bool {
         self.m.get("merge").is_some_and(|x| matches!(x, J::Bool(true)))
@@ -1148,6 +1162,8 @@ pub fn law_of(j: &J) -> SeatLaw {
         roster_seats: j.at("roster_seats").strs(),
         depth: j.at("depth").i() as usize,
         removal_floor: j.get("removal_floor").map_or(0, |x| x.i() as usize),
+        // the reference model's instants are seconds (`seat.DAY_SECONDS`); the wire's are milliseconds
+        ticks_per_second: 1,
         ..Default::default()
     };
     for (k, v) in j.at("holds").obj() {
@@ -1356,6 +1372,29 @@ impl ciris_kernel::refused_peer::RefusedPeerRow for TRow {
             }
         })
     }
+    // the fixtures' `group`: a room's group id is written "G.<room>"; any other name is an identity key
+    fn roster_name(&self) -> Option<Obj<String, String>> {
+        match self.m.get("group") {
+            Some(J::Str(g)) if g.starts_with("G.") => Some(Obj::Row(g.clone())),
+            Some(J::Str(g)) => Some(Obj::Key(g.clone())),
+            _ => None,
+        }
+    }
+    fn row_kinds(&self) -> ciris_kernel::refused_peer::RowKinds {
+        self.kinds_of_row()
+    }
+}
+
+// what the gather reads of a row: the name of the roster it is on (the fixtures' `group`: a self's or voice's identity key, or a room's group id, a
+// row id of the fixture) and whether it is a change of a roster or a vote on one
+impl TRow {
+    fn kinds_of_row(&self) -> ciris_kernel::refused_peer::RowKinds {
+        use ciris_kernel::refused_peer::RowKinds;
+        let k = self.kind.as_str();
+        let change = matches!(k, "offer" | "unseat" | "proposal" | "open" | "resignation" | "accept" | "decline");
+        let vote = matches!(k, "answer" | "cosign" | "decline" | "accept" | "landing" | "receipt" | "ballot");
+        RowKinds { roster_change: change, vote }
+    }
 }
 
 impl ciris_kernel::quarantine::QuarantineRow for TRow {
@@ -1365,6 +1404,9 @@ impl ciris_kernel::quarantine::QuarantineRow for TRow {
             Some(J::Str(s)) => s,
             _ => panic!("row {} states no issuer", self.id),
         }
+    }
+    fn family_name(&self) -> Option<&str> {
+        self.family.as_deref()
     }
 }
 

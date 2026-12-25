@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """
-check_agent_removal.py: a moderator's lone removal of an AI agent's key and the members' lift of it (CC 4.5.13),
-with the two counts of the same clause: the members' check and the moderation fallback.
+check_agent_removal.py: a moderator's lone removal of an AI agent's key (in a family, a member's) and the members' lift
+of it (CC 4.5.13), with the two counts of the same clause: the members' check and the moderation fallback; the author's
+withdrawal of its lone removal; and the lone removal's hold on a later admission of the key; no second bite.
 
 The text: "no single key removes a member alone, and no duty holder removes another from the roster alone. ... An AI
 agent's key is the exception. A moderator of the room MAY remove it alone and at once, and the members may lift that
@@ -21,6 +22,21 @@ act as they may any act of a moderator."
                    the head it names and names objections: it concludes when those objections meet that same count.
                    It seats the key only with the key's own signature
 
+    the family     a family has no duty holder: a member's seat stands where `moderate` stands in a community, for who
+                   removes an agent's key alone, who opens the lift's window, which standing keeps the removal in
+                   force and whose receipt keeps it. A member is a person: an agent's key is none. The acts of
+                   scope `agent` over a family run under the family's protocol (admit, remove) and the members'
+                   check (lift): the three `agent family` rows of the acts table
+    the withdrawal the author's withdrawal of its lone removal restores the seat, in a family and a community alike, and
+                   admits nothing: the same seat comes back. Decided by the author's person, from any live device
+    the binding    a lone removal in force binds a later admission of that key while its author holds a seat: an
+                   admission with the removal in its past counts the author as no voice and not in the base, and needs
+                   two voices or more. Where the author holds no seat, or the removal is withdrawn, lifted or out of
+                   force, the admission is counted as usual. A lift is no such admission
+    the concurrent an admission and a lone removal concurrent at one head leave the key removed. This is the Cut's own
+                   rule (cut.py: a row on a slot concurrent with a counting cut is void, here the removed key's
+                   consent to the admission), so it has cases and no planted break of its own
+
 Part 1. Cases, each a hand-written answer: which rows conclude, the roster (Seats.roster: members and agents), and
 each window's outcome. Every case is
 read as one batch and again in arrival orders of its rows (all of them up to six rows above the founding one, else
@@ -38,6 +54,21 @@ Part 2. Planted breaks in the seat rule, each of which must change a case's answ
                        lone removal's own test that the key holds an agent's seat there, seen from the lift)
     agent_counted_over an agent is counted over, in the window and in the re-seating (the removed key with it)
     lift_no_floor      the re-seating has no floor of two voices
+    family_standing_unread  a family reads `moderate` as a community does: no member removes alone, opens the window or
+                       receipts
+    family_receipt_unread   a family's receipts are the duty holders' alone (it has none): a member's ack keeps nothing
+    withdraw_unread    the author's withdrawal of its lone removal ends nothing
+    withdraw_by_key    the withdrawal is read by the author's own key, not its person
+    binding_unread     a lone removal in force binds no admission (the author's signature counts, no floor)
+    binding_floor_unread  the author is no voice and not in the base, and the count has no floor of two
+    binding_seat_unread   the removal binds though its author holds no seat
+    binding_any_removal   a removal withdrawn, lifted or out of force binds
+    binding_one_author    of two members who each removed the key, one alone is apart
+    second_bite_unread    the moderator whose removal was lifted removes the same key again
+    second_bite_any_holder  any holder is barred, not the moderator whose removal was lifted
+    second_bite_withdrawn_lifted  a removal its author withdrew still counts as lifted
+    lift_half_lifts       the overturn is met by half of the base (two of four), not more than half
+    second_bite_closes_count  a barred moderator's row that carries the room's count is refused too (only the lone path is closed)
 
 Part 3. The window adversary table (window.adversary_table) under recount reads no property broken, and planted
 breaks in the tables, each of which must break a row of it:
@@ -47,6 +78,7 @@ breaks in the tables, each of which must break a row of it:
                        the clause until now)
     overturn_whole_roster  the author is no voice and is still counted over (the reading ruled out)
     vote_beside_answer a moderator's vote beside its answer makes the answer two things said
+    overturn_no_floor  the overturn's clause has no floor of two voices
 
 Not here: a re-seating row beside a second removal at tips (one tips case is here: an admission beside the
 re-seating); agents' keys in the room's other counts (check_agent_seat.py).
@@ -193,15 +225,19 @@ CASES = [
      A + [XA, O1, O2, reseat("rs", "m1", "AG", "x", "x", ("o1", "o2"), accepted=False)], {"rs": T}, {"m1", "m2", "MOD"}, {"x": "lifted"}),
     ("A: objections to a removal that did not conclude re-seat nothing and remove nothing",
      A + [remove("x", "m1", "AG", "lm"), O1, O2, RSA], {"x": F, "rs": F}, {"m1", "m2", "MOD", "AG"}, {"x": "none"}),
-    ("A: after the lift the moderator removes the key again, naming the re-seating: out, and a new window is open",
-     A + [XA, O1, O2, RSA, X2], {"x": T, "rs": T, "x2": T}, {"m1", "m2", "MOD"}, {"x": "lifted", "x2": "open"}),
+    # CHANGED by CC 4.5.13 "No second bite" (ruled 2026-12-24): MOD's removal was lifted, so MOD's second removal of the same
+    # key, the lift in its past, concludes nothing: the key stays seated (it was: out, and a new window open). The same
+    # second removal by ANOTHER holder is the F3 case below
+    ("A: after the lift the same moderator's second removal of the key concludes nothing (no second bite): the key stays",
+     A + [XA, O1, O2, RSA, X2], {"x": T, "rs": T, "x2": F}, {"m1", "m2", "MOD", "AG"}, {"x": "lifted", "x2": "none"}),
     ("A: after the lift an admission at the re-seating's head signed by one person and the agent concludes nothing: the agent is no voice",
      A + [XA, O1, O2, RSA, admit("j", "N", ("m1", "AG"), "rs")], {"rs": T, "j": F}, {"m1", "m2", "MOD", "AG"}, {"x": "lifted"}),
     ("A: the same admission signed by both persons concludes",
      A + [XA, O1, O2, RSA, admit("j", "N", ("m1", "m2"), "rs")], {"rs": T, "j": T}, {"m1", "m2", "MOD", "AG", "N"}, {"x": "lifted"}),
-    ("A: the objections to the first removal do not lift the second",
-     A + [XA, O1, O2, RSA, X2, reseat("rs2", "m1", "AG", "x2", "x2", ("o1", "o2"))], {"x2": T, "rs2": F}, {"m1", "m2", "MOD"},
-     {"x": "lifted", "x2": "open"}),
+    # CHANGED (no second bite): the second removal concludes nothing, so a re-seating of it concludes nothing too
+    ("A: a re-seating of a second removal that concluded nothing concludes nothing: the key stays",
+     A + [XA, O1, O2, RSA, X2, reseat("rs2", "m1", "AG", "x2", "x2", ("o1", "o2"))], {"x2": F, "rs2": F}, {"m1", "m2", "MOD", "AG"},
+     {"x": "lifted", "x2": "none"}),
     ("A: a moderator 'removes' a key that was never seated: no agent's seat at that head, so nothing concludes, and "
      "objections and a re-seating admit nothing",
      A + [remove("x", "MOD", "Q", "lm"), O1, O2, reseat("rs", "m1", "Q", "x", "x", ("o1", "o2"))], {"x": F, "rs": F},
@@ -312,12 +348,289 @@ CASES += [
      {"x": T, "rs": T}, {"p1", "p2", "p3", "AG"}, {}),
     ("Q, a room of two that grew: q1 removes AG, then q1 and q2 admit N1 and N2; q2, N1 and N2 object. The newcomers "
      "are not seated at the removal's head, so the base is q2 alone and the floor of two is not met: nothing lifts "
-     "(a room cannot pack its lift by admitting after the removal; the room's own count can admit the key again)",
+     "(a room cannot pack its lift by admitting after the removal; the room's own count can admit the key again, "
+     "the removal's author counted as no voice there)",
      QG + [reseat("rs", "q2", "AG", "x", "n2", ("oq", "on1", "on2"))], {"x": T, "rs": F}, {"q1", "q2", "N1", "N2"},
      {"x": "open"}),
 ]
+
+# ---- CC 4.5.13 "No second bite": the moderator whose lone removal was lifted takes no second removal of the same key ---------
+# (ruled 2026-12-24: no row of a member states new facts yet, so none is read as stated). World E again, with p2 a second
+# moderator: p1 removes AG (x), p2, p3 and p4 object and the re-seating row (rs) lifts it. A second removal of the same key by
+# p1 with the lift in its past concludes nothing; by p2, the other holder, it concludes; where p1 withdrew the removal that was
+# lifted, it was not lifted, and the second concludes.
+SB_G = ST.found("g", "p1", ("p1", "p2", "p3", "p4"), {"moderate": ("p1", "p2")}, cosigners=("p2", "p3", "p4"))
+SB_E = [SB_G, admit("ag", "AG", ("p1", "p2", "p3"), "g", "agent")]
+SB_RS = reseat("rs", "p2", "AG", "x", "x", ("o2", "o3", "o4"))
+SB_LIFTED = SB_E + [XE, OE2, OE3, OE4, SB_RS]
+SB_X = lambda by, names=(), i="x2": ST.unseat(i, by, "AG", "agent", OBJ, "group", ("rs",) + tuple(names), head=("rs",),
+                                            policy="community_remove", window=OV)
+CASES += [
+    ("second bite: p1's removal of AG is lifted; p1's second removal of AG, the lift in its past, concludes nothing and AG stays",
+     SB_LIFTED + [SB_X("p1")], {"x": T, "rs": T, "x2": F}, {"p1", "p2", "p3", "p4", "AG"}, {"x": "lifted"}),
+    ("second bite: the other moderator (p2) removes the same key after the lift of p1's: it concludes, AG is out",
+     SB_LIFTED + [SB_X("p2")], {"x": T, "rs": T, "x2": T}, {"p1", "p2", "p3", "p4"}, {"x": "lifted"}),
+    ("second bite: p1 withdrew the removal that was lifted (the withdrawal in the new removal's past): it was not lifted, and "
+     "p1's second removal concludes",
+     SB_LIFTED + [ST.withdraw("wx", "p1", "x", ("x",)), SB_X("p1", ("wx",))], {"x": T, "rs": T, "x2": T}, {"p1", "p2", "p3", "p4"},
+     {"x": "lifted"}),
+    ("second bite: only the lone path is closed: p1's second removal of AG carrying the voices of the room's count (p1, p2, p3 of four) is the count's act and concludes",
+     SB_LIFTED + [ST.unseat("x2", "p1", "AG", "agent", OBJ, "group", ("rs",), head=("rs",), policy="community_remove", window=OV,
+                            cosigners=("p2", "p3"))], {"x": T, "rs": T, "x2": T}, {"p1", "p2", "p3", "p4"}, {"x": "lifted"}),
+    ("second bite: one voice besides p1's (p1, p2 of four) is short of the floor and the count: it concludes nothing",
+     SB_LIFTED + [ST.unseat("x2", "p1", "AG", "agent", OBJ, "group", ("rs",), head=("rs",), policy="community_remove", window=OV,
+                            cosigners=("p2",))], {"x": T, "rs": T, "x2": F}, {"p1", "p2", "p3", "p4", "AG"}, {"x": "lifted"}),
+    ("second bite: a withdrawal by another key is none: p1's second removal concludes nothing",
+     SB_LIFTED + [ST.withdraw("wx", "p2", "x", ("x",)), SB_X("p1", ("wx",))], {"x2": F}, {"p1", "p2", "p3", "p4", "AG"}, {"x": "lifted"}),
+]
+SEAT_PLANTS_SB = ("second_bite_unread", "second_bite_any_holder", "second_bite_withdrawn_lifted", "second_bite_closes_count")
+
+# ---- CC 4.5.13, the lone removal in a family and the rules of its withdrawal and its admissions -------------------------
+# A family has no duty holder, and there every member MAY remove an agent's key alone and at once: a member's seat stands
+# where `moderate` stands in a community (who removes, who opens the lift's window, which standing keeps the removal in
+# force, whose receipt keeps it). The author's withdrawal of its lone removal restores the seat and admits nothing. A lone
+# removal in force binds a later admission of that key while its author holds a seat: the author no voice and not in the
+# base, two voices at least. An admission and a lone removal concurrent at one head leave the key removed. Worlds F2, F3,
+# F4: a family of two, three, four; `a` the founder, the others plain members; the agent AG admitted by all of them
+def fam(ms, proto="majority", founders=None, **kw):
+    g = ST.found("g", ms[0], ms, {"founder": tuple(founders or (ms[0],))}, cosigners=ms[1:], group_kind="family",
+                 family_key_id="FK", consensus_protocol=proto, **kw)
+    return [g, fadmit("ag", ms, "g", proto)]
+
+
+def fadmit(i, signers, head, proto="majority", who="AG", names=()):
+    """An admission of an agent's key under the family's protocol; the key cosigns (its consent, no voice). `names`: more
+    rows in its past (the withdrawal of the removal, a leaving, a receipt) than the head it names."""
+    return ST.offer(i, signers[0], who, "agent", "g", "group", (head,) + tuple(names), head=(head,), policy="cosigned_act",
+                    cosigners=tuple(signers[1:]) + (who,), **({"counted": "founder"} if proto == "founder_only" else {}))
+
+
+def fadmit2(i, signers, heads):
+    """An admission of the agent's key naming several heads (two concurrent removals)."""
+    return ST.offer(i, signers[0], "AG", "agent", "g", "group", heads, head=heads, policy="cosigned_act",
+                    cosigners=tuple(signers[1:]) + ("AG",))
+
+
+def fremove(i, by, head="ag", who="AG", scope="agent", names=None):
+    """A member's lone removal in a family: under the family's protocol, naming the window."""
+    return ST.unseat(i, by, who, scope, "g", "group", names or (head,), head=(head,), policy="cosigned_act", window=OV)
+
+
+def fwd(i, by, target="x", names=None):
+    """A withdrawal of the lone removal `target`."""
+    return ST.withdraw(i, by, target, names or (target,))
+
+
+def fack(i, by, of="x", names=None):
+    return ST.R(i, "ack", by, names or (of,), of=of)
+
+
+def fleave(i, by, names=("x",)):
+    return ST.withdraw(i, by, "g", names)
+
+
+F2, F3, F4 = fam(("a", "b")), fam(("a", "b", "c")), fam(("a", "b", "c", "d"))
+FF = fam(("a", "b", "c"), "founder_only")
+FF2 = fam(("a", "b", "c"), "founder_only", founders=("a", "b"))
+FQ = fam(("a", "b", "c"), "quorum:2/3")
+XF = fremove("x", "b")
+FO = lambda i, k: obj(i, k)
+FRS = lambda ids, by="a": reseat("rs", by, "AG", "x", "x", ids)
+LIFT3 = [XF, FO("o1", "a"), FO("o2", "c"), FRS(("o1", "o2"))]
+# a device of b: p1b of person p1 (self rosters S1..S3, the family founded naming the device's row)
+SPS = [ST.offer("S%d" % i, "p%d" % i, ("p%d" % i,), "self", "@", "self") for i in (1, 2, 3)]
+P1B = ST.offer("a1b", "p1", "p1b", "self", "S1", "group", ("S1",), head=("S1",), policy="self_roster_add", counted="self",
+               cosigners=("p1b",))
+FD = SPS + [P1B] + fam(("p1", "p2", "p3"), names=("a1b",))
+FDX = fremove("x", "p1")
+IN3, IN4 = {"a", "b", "c"}, {"a", "b", "c", "d"}
+CASES += [
+    # R1, R2: a member removes an agent's key alone, in a family of two, three and four
+    ("F2: before any removal the agent's key is on the roster", F2, {"ag": T}, {"a", "b", "AG"}, {}),
+    ("F2: a member removes an agent's key alone: out at once, its window is open", F2 + [XF], {"x": T}, {"a", "b"}, {"x": "open"}),
+    ("F3: a member removes an agent's key alone: out at once, its window is open", F3 + [XF], {"x": T}, IN3, {"x": "open"}),
+    ("F4: a member removes an agent's key alone: out at once, its window is open", F4 + [XF], {"x": T}, IN4, {"x": "open"}),
+    ("F3: the founder removes it too", F3 + [fremove("x", "a")], {"x": T}, IN3, {"x": "open"}),
+    ("F3: a key with no seat in the family removes an agent's key alone: nothing", F3 + [fremove("x", "z")], {"x": F},
+     IN3 | {"AG"}, {"x": "none"}),
+    ("F3: the agent's own key removes an agent's key alone (an agent's key is no member): nothing",
+     F3 + [fremove("x", "AG")], {"x": F}, IN3 | {"AG"}, {"x": "none"}),
+    ("F3: a member removes a person's key alone: nothing", F3 + [fremove("x", "b", who="c", scope="member")], {"x": F},
+     IN3 | {"AG"}, {"x": "none"}),
+    ("F3: a member's unseat of the agent's key in scope member (a seat it does not hold): nothing",
+     F3 + [fremove("x", "b", scope="member")], {"x": F}, IN3 | {"AG"}, {"x": "none"}),
+    ("F3: a member 'removes' a key never seated: nothing", F3 + [fremove("x", "b", who="Q")], {"x": F}, IN3 | {"AG"}, {"x": "none"}),
+    ("F3: the same removal under founder_only and under a quorum: a plain member removes alone all the same",
+     FF + [XF], {"x": T}, IN3, {"x": "open"}),
+    ("FQ: a member removes alone under quorum:2/3", FQ + [XF], {"x": T}, IN3, {"x": "open"}),
+    # R2: who opens the lift's window and who lifts
+    ("F3: a and c object, two of the two others: the window reads lifted and the re-seating concludes, the key back",
+     F3 + [XF, FO("o1", "a"), FO("o2", "c"), FRS(("o1", "o2"))], {"x": T, "rs": T}, IN3 | {"AG"}, {"x": "lifted"}),
+    ("F3: one person objects: one of two is no strict majority and the floor is two: nothing lifts",
+     F3 + [XF, FO("o1", "a"), FRS(("o1",))], {"x": T, "rs": F}, IN3, {"x": "open"}),
+    ("F3: the author's own objection is no voice", F3 + [XF, FO("o1", "a"), FO("ob", "b"), FRS(("o1", "ob"))],
+     {"x": T, "rs": F}, IN3, {"x": "open"}),
+    ("F3: the removed agent's own objection is no voice", F3 + [XF, FO("o1", "a"), FO("oA", "AG"), FRS(("o1", "oA"))],
+     {"x": T, "rs": F}, IN3, {"x": "open"}),
+    ("F2: the other member objects: the author is one of two, no lift is possible",
+     F2 + [XF, FO("o1", "a"), FRS(("o1",))], {"x": T, "rs": F}, {"a", "b"}, {"x": "open"}),
+    ("F4: two of the three others object: a strict majority, lifted", F4 + [XF, FO("o1", "a"), FO("o2", "c"), FRS(("o1", "o2"))],
+     {"x": T, "rs": T}, IN4 | {"AG"}, {"x": "lifted"}),
+    ("F4: one of the three others objects: nothing lifts", F4 + [XF, FO("o1", "a"), FRS(("o1",))], {"x": T, "rs": F}, IN4,
+     {"x": "open"}),
+    # R3: the author's withdrawal of its lone removal restores the seat and admits nothing
+    ("F3: the author withdraws its lone removal: the seat is back, no admission", F3 + [XF, fwd("w", "b")], {"x": T, "w": T},
+     IN3 | {"AG"}, {}),
+    ("F2: the author withdraws its lone removal: the seat is back", F2 + [XF, fwd("w", "b")], {"x": T, "w": T}, {"a", "b", "AG"}, {}),
+    ("F4: the author withdraws its lone removal: the seat is back", F4 + [XF, fwd("w", "b")], {"x": T, "w": T}, IN4 | {"AG"}, {}),
+    ("F3: another member's withdrawal of the removal concludes nothing: the key stays out", F3 + [XF, fwd("w", "a")],
+     {"x": T, "w": F}, IN3, {}),
+    ("F3: a stranger's withdrawal concludes nothing", F3 + [XF, fwd("w", "z")], {"x": T, "w": F}, IN3, {}),
+    ("F3: the withdrawal after the lift: the key is back either way, and nothing is seated twice",
+     F3 + [XF, FO("o1", "a"), FO("o2", "c"), FRS(("o1", "o2")), fwd("w", "b", names=("x", "rs"))], {"x": T, "rs": T, "w": T},
+     IN3 | {"AG"}, {}),
+    # CHANGED (no second bite): b's second removal would be a second bite, so the second removal here is another member's (a)
+    ("F3: after the lift and a second removal by another member, the withdrawal of the first removal leaves the key out: the second keeps it",
+     F3 + LIFT3 + [fremove("x2", "a", "rs"), fwd("w", "b", names=("x", "rs"))], {"x": T, "rs": T, "x2": T, "w": T}, IN3,
+     {}),
+    ("F3, no second bite: b's removal of the key was lifted, and b's second removal of it concludes nothing: the key stays",
+     F3 + LIFT3 + [fremove("x2", "b", "rs")], {"x": T, "rs": T, "x2": F}, IN3 | {"AG"}, {}),
+    ("F3: the withdrawal of the second removal (another member's) restores the seat: the first was lifted",
+     F3 + LIFT3 + [fremove("x2", "a", "rs"), fwd("w", "a", "x2", names=("x2",))], {"x": T, "rs": T, "x2": T, "w": T},
+     IN3 | {"AG"}, {}),
+    ("F3: the second removal by another member, the author of the first withdraws its own: the second keeps the key out",
+     F3 + LIFT3 + [fremove("x2", "c", "rs"), fwd("w", "b", names=("x", "rs"))], {"x": T, "rs": T, "x2": T, "w": T}, IN3, {}),
+    ("F3, devices: a removal by person p1, the withdrawal from its other device p1b (the person's): the seat is back",
+     FD + [FDX, ST.withdraw("w", "p1b", "x", ("x",))], {"x": T, "w": T}, {"p1", "p2", "p3", "AG"}, {}),
+    ("F3, devices: the same withdrawal by a key that is no device of the author's: nothing",
+     FD + [FDX, ST.withdraw("w", "p2", "x", ("x",))], {"x": T, "w": F}, {"p1", "p2", "p3"}, {}),
+    ("F3, devices: a removal signed by the device, withdrawn by the person's first key: the seat is back",
+     FD + [fremove("x", "p1b", "ag"), ST.withdraw("w", "p1", "x", ("x",))], {"x": T, "w": T}, {"p1", "p2", "p3", "AG"}, {}),
+    # R4: a lone removal in force binds a later admission of the key while its author holds a seat
+    ("F2: the other member alone re-admits the key: the author counted out, one voice of the one other, but two voices at "
+     "least: does not conclude", F2 + [XF, fadmit("re", ("a",), "x")], {"x": T, "re": F}, {"a", "b"}, {"x": "open"}),
+    ("F2: both members sign the admission: the author is no voice, one voice: does not conclude",
+     F2 + [XF, fadmit("re", ("a", "b"), "x")], {"x": T, "re": F}, {"a", "b"}, {"x": "open"}),
+    ("F3: the two others sign the admission: the author out of the base, two of two voices: concludes, the key is seated",
+     F3 + [XF, fadmit("re", ("a", "c"), "x")], {"x": T, "re": T}, IN3 | {"AG"}, {"x": "open"}),
+    ("F3: all three sign it, the author's signature no voice: still two voices, concludes",
+     F3 + [XF, fadmit("re", ("a", "b", "c"), "x")], {"x": T, "re": T}, IN3 | {"AG"}, {"x": "open"}),
+    ("F3: the author and one other sign it: one voice, does not conclude (without the rule, two of three)",
+     F3 + [XF, fadmit("re", ("a", "b"), "x")], {"x": T, "re": F}, IN3, {"x": "open"}),
+    ("F3: one other alone: does not conclude", F3 + [XF, fadmit("re", ("a",), "x")], {"x": T, "re": F}, IN3, {"x": "open"}),
+    # two members each removed the key, concurrent: both are apart, whatever order the rows arrive in
+    ("F3, removed by b and by c at one head: a and c sign the admission: both removers no voice, one voice: does not conclude",
+     F3 + [XF, fremove("x2", "c"), fadmit2("re", ("a", "c"), ("x", "x2"))], {"x": T, "x2": T, "re": F}, IN3, {}),
+    ("F4, removed by b and by c at one head: a and d sign the admission: two of the two others, concludes",
+     F4 + [XF, fremove("x2", "c"), fadmit2("re", ("a", "d"), ("x", "x2"))], {"x": T, "x2": T, "re": T}, IN4 | {"AG"}, {}),
+    ("F4, the same with a and c signing: c removed the key too, one voice: does not conclude",
+     F4 + [XF, fremove("x2", "c"), fadmit2("re", ("a", "c"), ("x", "x2"))], {"x": T, "x2": T, "re": F}, IN4, {}),
+    ("F4: two of the three others sign it: strictly more than half of three, two voices: concludes",
+     F4 + [XF, fadmit("re", ("a", "c"), "x")], {"x": T, "re": T}, IN4 | {"AG"}, {"x": "open"}),
+    ("F4: one other alone: one voice, does not conclude", F4 + [XF, fadmit("re", ("a",), "x")], {"x": T, "re": F}, IN4,
+     {"x": "open"}),
+    ("F4: the author and one other: one voice, does not conclude", F4 + [XF, fadmit("re", ("a", "b"), "x")], {"x": T, "re": F},
+     IN4, {"x": "open"}),
+    ("FQ, quorum:2/3: the author and one other sign it: one voice, does not conclude (two of three without the rule)",
+     FQ + [XF, fadmit("re", ("a", "b"), "x", "quorum:2/3")], {"x": T, "re": F}, IN3, {"x": "open"}),
+    ("FQ: the two others sign it: concludes", FQ + [XF, fadmit("re", ("a", "c"), "x", "quorum:2/3")], {"x": T, "re": T},
+     IN3 | {"AG"}, {"x": "open"}),
+    ("FF, founder_only: a plain member removes, the founder alone re-admits: one voice, does not conclude",
+     FF + [XF, fadmit("re", ("a",), "x", "founder_only")], {"x": T, "re": F}, IN3, {"x": "open"}),
+    ("FF2, founder_only with two founders: a plain member removes, both founders re-admit: two voices, concludes",
+     FF2 + [fremove("x", "c"), fadmit("re", ("a", "b"), "x", "founder_only")], {"x": T, "re": T}, IN3 | {"AG"}, {"x": "open"}),
+    ("FF2: a founder removes, both founders sign: the author no voice, one voice, does not conclude",
+     FF2 + [fremove("x", "b"), fadmit("re", ("a", "b"), "x", "founder_only")], {"x": T, "re": F}, IN3, {"x": "open"}),
+    ("F3: a re-seating is no such admission: the author apart is the lift's own rule, and two objections lift it",
+     F3 + [XF, FO("o1", "a"), FO("o2", "c"), FRS(("o1", "o2"), "c")], {"x": T, "rs": T}, IN3 | {"AG"}, {"x": "lifted"}),
+    ("F3: the removal withdrawn, the admission is ordinary: the author's signature counts, two of three, concludes",
+     F3 + [XF, fwd("w", "b"), fadmit("re", ("a", "b"), "x", names=("w",))], {"x": T, "w": T, "re": T}, IN3 | {"AG"}, {}),
+    ("F3: the removal lifted, the admission of the key already seated is ordinary: concludes on the author's signature",
+     F3 + [XF, FO("o1", "a"), FO("o2", "c"), FRS(("o1", "o2")), fadmit("re", ("a", "b"), "rs")], {"x": T, "rs": T, "re": T},
+     IN3 | {"AG"}, {"x": "lifted"}),
+    ("F3: a second removal (another member's, a) after the lift binds the admission again",
+     F3 + [XF, FO("o1", "a"), FO("o2", "c"), FRS(("o1", "o2")), fremove("x2", "a", "rs"), fadmit("re", ("a", "b"), "x2")],
+     {"x": T, "rs": T, "x2": T, "re": F}, IN3, {"x": "lifted", "x2": "open"}),
+    ("F3: a removal by a, an admission by b and c: a is the author, two voices, concludes",
+     F3 + [fremove("x", "a"), fadmit("re", ("b", "c"), "x")], {"x": T, "re": T}, IN3 | {"AG"}, {"x": "open"}),
+    # R4, the author's seat: where the author holds none, an admission is counted as usual
+    ("F2: the other member acks, the author leaves, then the other alone re-admits: the author holds no seat, an ordinary "
+     "admission, one of one, concludes",
+     F2 + [XF, fack("k", "a"), fleave("lv", "b", ("x", "k")), fadmit("re", ("a",), "x", names=("k", "lv"))], {"x": T, "lv": T, "re": T},
+     {"a", "AG"}, {}),
+    ("F2: the same, the author still holds its seat: does not conclude (the case before)",
+     F2 + [XF, fack("k", "a"), fadmit("re", ("a",), "x")], {"x": T, "re": F}, {"a", "b"}, {}),
+    # R2: the author's own end: its leaving, with and without a receipt of another member
+    ("F3: the author leaves with no ack: the removal is out of force, the agent's key holds its seat again",
+     F3 + [XF, fleave("lv", "b")], {"x": T, "lv": T}, {"a", "c", "AG"}, {}),
+    ("F3: the author leaves, c's ack came before and has no end in its past: a member's receipt keeps the removal",
+     F3 + [XF, fack("k", "c"), fleave("lv", "b")], {"x": T, "lv": T}, {"a", "c"}, {}),
+    ("F3: the author leaves, the ack comes after the leaving and has the end in its past: it keeps nothing",
+     F3 + [XF, fleave("lv", "b"), fack("k", "c", names=("x", "lv"))], {"x": T, "lv": T}, {"a", "c", "AG"}, {}),
+    ("F3: the author's own ack keeps nothing", F3 + [XF, fack("k", "b"), fleave("lv", "b")], {"x": T, "lv": T}, {"a", "c", "AG"}, {}),
+    ("F3: the agent's own ack keeps nothing", F3 + [XF, fack("k", "AG"), fleave("lv", "b")], {"x": T, "lv": T}, {"a", "c", "AG"}, {}),
+    ("F3: the author removed by the other two, no ack: the removal is out of force, the key holds its seat again",
+     F3 + [XF, ST.unseat("cu", "a", "b", "member", "g", "group", ("x",), head=("x",), policy="cosigned_act", cosigners=("c",))],
+     {"x": T, "cu": T}, {"a", "c", "AG"}, {}),
+    # R5: an admission and a lone removal concurrent at one head leave the key removed
+    ("F3: an admission at the head the removal names, concurrent with it: the admission concludes and the key is out",
+     F3 + [XF, fadmit("re", ("a", "b", "c"), "ag")], {"x": T, "re": T}, IN3, {"x": "open"}),
+    ("F3: the same admission by one member: it does not conclude, the key is out", F3 + [XF, fadmit("re", ("a",), "ag")],
+     {"x": T, "re": F}, IN3, {"x": "open"}),
+    ("F3: an admission before the removal, which names it: the removal cuts it, the key is out",
+     F3 + [fadmit("j", ("a", "b", "c"), "ag"), fremove("x", "b", "j")], {"j": T, "x": T}, IN3, {"x": "open"}),
+    ("A: a moderator's removal and a concurrent admission of the key at the founding head: the key is out",
+     A + [XA, admit("j", "AG", ("m1", "m2"), "lm", "agent")], {"x": T, "j": T}, {"m1", "m2", "MOD"}, {"x": "open"}),
+    # the community: R3 and R4 alike
+    ("A: the moderator withdraws its lone removal: the seat is back, no new admission",
+     A + [XA, ST.withdraw("w", "MOD", "x", ("x",))], {"x": T, "w": T}, {"m1", "m2", "MOD", "AG"}, {}),
+    ("A: a member's withdrawal of the moderator's removal concludes nothing",
+     A + [XA, ST.withdraw("w", "m1", "x", ("x",))], {"x": T, "w": F}, {"m1", "m2", "MOD"}, {}),
+    ("A: a stranger's withdrawal of it concludes nothing", A + [XA, ST.withdraw("w", "z", "x", ("x",))], {"x": T, "w": F},
+     {"m1", "m2", "MOD"}, {}),
+    ("A: the withdrawal after the lift: the key is back, and nothing changes",
+     A + [XA, O1, O2, RSA, ST.withdraw("w", "MOD", "x", ("x", "rs"))], {"x": T, "rs": T, "w": T}, {"m1", "m2", "MOD", "AG"}, {}),
+    # CHANGED (no second bite): MOD's second removal concludes nothing, so the withdrawal of the first leaves the key in
+    ("A: the withdrawal of the first removal after a second removal of the same author that concluded nothing: the key is in",
+     A + [XA, O1, O2, RSA, X2, ST.withdraw("w", "MOD", "x", ("x", "rs"))], {"x": T, "rs": T, "x2": F, "w": T}, {"m1", "m2", "MOD", "AG"}, {}),
+    ("A: the two persons re-admit the key, the moderator's removal in its past: the author out of the base, two of two "
+     "voices: concludes", A + [XA, admit("re", "AG", ("m1", "m2"), "x", "agent")], {"x": T, "re": T}, {"m1", "m2", "MOD", "AG"},
+     {"x": "open"}),
+    ("A: one person alone: one voice, does not conclude", A + [XA, admit("re", "AG", ("m1",), "x", "agent")], {"x": T, "re": F},
+     {"m1", "m2", "MOD"}, {"x": "open"}),
+    ("A: the moderator and one person sign it: the moderator no voice, one voice, does not conclude",
+     A + [XA, admit("re", "AG", ("MOD", "m1"), "x", "agent")], {"x": T, "re": F}, {"m1", "m2", "MOD"}, {"x": "open"}),
+    ("Q, a room of two: the author's removal binds the key's re-admission: the other member alone cannot admit the key "
+     "again, the author's signature being no voice", QG[:3] + [admit("re", "AG", ("q1", "q2"), "x", "agent")], {"x": T, "re": F},
+     {"q1", "q2"}, {"x": "open"}),
+]
+# the overturn's "more than half" over an EVEN base (a family of five, b removes the agent: the four others are the base), and a
+# lone removal's hold on a re-admission read at two concurrent tips (the fold): the re-admission and an unrelated counted change
+# (another person's admission) are the two tips; with two voices besides the author the agent is seated in the fold, with one
+# other voice and the author's it is not (the author is no voice) and the removal stands
+F5 = fam(("a", "b", "c", "d", "e"))
+IN5 = {"a", "b", "c", "d", "e"}
+F4Q = fam(("a", "b", "c", "d"), "quorum:2/4")      # two voices meet the protocol; the author, apart, is none of them
+SB_N1 = ST.offer("n1", "a", "E", "member", "g", "group", ("ag",), head=("ag",), policy="cosigned_act", cosigners=("c", "E"))
+CASES += [
+    ("F5: b removes the agent; two of the four others object (c, d): not more than half, the window stays open and the re-seating concludes nothing",
+     F5 + [fremove("x", "b"), FO("oc", "c"), FO("od", "d"), reseat("rs", "c", "AG", "x", "x", ("oc", "od"))],
+     {"x": T, "rs": F}, IN5, {"x": "open"}),
+    ("F5: three of the four others object (c, d, e): more than half, lifted, and the re-seating concludes",
+     F5 + [fremove("x", "b"), FO("oc", "c"), FO("od", "d"), FO("oe", "e"), reseat("rs", "c", "AG", "x", "x", ("oc", "od", "oe"))],
+     {"x": T, "rs": T}, IN5 | {"AG"}, {"x": "lifted"}),
+    ("F4Q, two tips: b's removal and a re-admission of the key signed by a and c (two voices besides the author) on one tip, another "
+     "person's admission (E) on the other: the agent is seated in the fold, E waits",
+     F4Q + [fremove("x", "b"), fadmit("re", ("a", "c"), "x", "quorum:2/4"), SB_N1], {"x": T, "re": T, "n1": T}, IN4 | {"AG"}, {"x": "open"}),
+    ("F4Q, two tips: the re-admission signed by a and the author b: one other voice, the author is no voice, short of the two the protocol asks: "
+     "it concludes nothing, the removal stands, E is seated on the one tip that counts",
+     F4Q + [fremove("x", "b"), fadmit("re", ("a", "b"), "x", "quorum:2/4"), SB_N1], {"x": T, "re": F, "n1": T}, IN4 | {"E"}, {"x": "open"}),
+]
 SEAT_PLANTS = ("agent_unread", "moderator_unread", "author_voice", "agent_voice", "lift_over_all", "restores_unseated", "agent_counted_over",
-               "lift_no_floor", "lift_base_lift_head", "lift_base_removal_head")
+               "lift_no_floor", "lift_base_lift_head", "lift_base_removal_head",
+               "family_standing_unread", "family_receipt_unread", "withdraw_unread", "withdraw_by_key", "binding_unread",
+               "binding_floor_unread", "binding_seat_unread", "binding_any_removal", "binding_one_author",
+               "second_bite_unread", "second_bite_any_holder", "second_bite_withdrawn_lifted", "second_bite_closes_count", "lift_half_lifts")
 
 
 def read(S, concl, wins):
@@ -367,6 +680,7 @@ TABLE_PLANTS = (
     ("overturn_all", clause("moderation_overturn", "at_once", over="all")),
     ("overturn_whole_roster", lambda W: WN.MUT.add("overturn_whole_roster")),
     ("vote_beside_answer", lambda W: WN.MUT.add("vote_beside_answer")),
+    ("overturn_no_floor", clause("moderation_overturn", "at_once", how=("more", 1, 2, 0))),
 )
 
 

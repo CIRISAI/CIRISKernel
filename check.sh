@@ -138,6 +138,8 @@ step "check_manifest (does a manifest row stand)" manifest python3 -I models/cau
 step "check_manifest_ends (lines 8 and 16)" manifends python3 -I models/causal_kernel/check_manifest_ends.py
 step "check_manifest_rows (a row from rows)" manifrows python3 -I models/causal_kernel/check_manifest_rows.py
 step "check_refused_peer (a refused peer)" refpeer   python3 -I models/causal_kernel/check_refused_peer.py
+step "check_refused_peer_gather (its gather)" refgath   python3 -I models/causal_kernel/check_refused_peer_gather.py
+step "check_agent_consent (an agent under consent)" agcons   python3 -I models/causal_kernel/check_agent_consent.py
 step "check_contact_end (a contact's end)" contactend python3 -I models/causal_kernel/check_contact_end.py
 step "check_quarantine (what a quarantine withholds)" quarantine python3 -I models/causal_kernel/check_quarantine.py
 step "check_one_chat (the one chat of two persons)" onechat python3 -I models/causal_kernel/check_one_chat.py

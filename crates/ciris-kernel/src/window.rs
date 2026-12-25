@@ -255,6 +255,14 @@ pub enum Outcome {
 
 type ObjOf<R> = Obj<<R as Row>::Id, <R as Row>::Key>;
 
+/// The overturn's clause (CC 4.5.13, F2): more than half of the members less the act's author, never fewer than two
+/// voices: [`seat::OVERTURN_NUM`], [`seat::OVERTURN_DEN`] and [`seat::OVERTURN_FLOOR`] read as a [`How`], the one
+/// definition the seat's count ([`seat::overturn_needed`]) reads. A caller that writes the `moderation_overturn` window
+/// itself, not from its policy row ([`spec_from_policy`]), takes its `how` here.
+pub fn overturn_how() -> How {
+    How::MoreAtLeast(seat::OVERTURN_NUM as u64, seat::OVERTURN_DEN as u64, seat::OVERTURN_FLOOR as u64)
+}
+
 /// The window tables, looked up by an opener's window name.
 pub type Tables<'w, R> = dyn Fn(&<R as SeatRow>::Word) -> Option<WindowSpec<<R as WindowRow>::T>> + 'w;
 
@@ -979,7 +987,13 @@ fn rule_with<R: WindowRow, S: CutSpec<R>>(
         {
             return Some(Ok(false));
         }
-        let scope = w.opener.as_ref().unwrap_or(&w.counted);
+        // the scope that opens it: the table's `opener`, and where that is `moderate` the removing standing of the object's
+        // kind (CC 4.5.13: `moderate` in a community, a member's seat in a family, which has no duty holder)
+        let scope: &str = match w.opener.as_deref() {
+            Some("moderate") => seat::removing_standing(law, &|i: &R::Id| p.get(i), &obj),
+            Some(o) => o,
+            None => &w.counted,
+        };
         let ms = members_in(&rows, &past, law, spec, &obj, r.head(), scope);
         // any counted signer of the opener seated there opens it: who is presented as its signer changes nothing (G2)
         let any = proposers(r).iter().any(|k| k != r.signer() && ms.contains(k))
@@ -2356,6 +2370,9 @@ mod tests {
     }
 
     impl SeatRow for W {
+        fn duty_holders_carried(&self) -> bool {
+            false
+        }
         type Word = String;
         fn word(s: &'static str) -> String {
             s.into()

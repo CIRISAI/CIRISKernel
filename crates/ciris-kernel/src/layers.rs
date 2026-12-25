@@ -166,6 +166,15 @@ impl<'g, 'a, R: Row> Past<'g, 'a, R> {
         self.escape();
         self.g
     }
+    /// The extra ancestry this past's graph was given ([`Graph::order`]). Reads no row and marks no escape.
+    pub fn order(&self) -> &'g [(R::Id, R::Id)] {
+        self.g.order()
+    }
+    /// A graph over some rows with the extra ancestry this past's graph was given ([`Graph::sub`]). Reads no row and marks no escape: the
+    /// order is the graph's, shared by every reading of it.
+    pub fn sub(&self, rows: impl IntoIterator<Item = &'a R>) -> Graph<'a, R> {
+        self.g.sub(rows)
+    }
     /// Its concluded ancestors, by index, ascending. A recording past marks the read as escaped.
     pub fn ancestors(&self) -> &'g [usize] {
         self.escape();

@@ -22,6 +22,10 @@ Sources (all under models/):
     retain    causal_kernel/check_retain.py: what a store may drop beneath its own checkpoint (K29)
     founding  causal_kernel/check_key_person.py FOUNDING_CASES: a founding stands only where a person signs it (CC 3.1.3.2, CC 3.2);
               a node's key is seated in no room but an infrastructure community. tests/founding.rs replays it.
+    founding_refusal causal_kernel/check_duty_seats.py FOUNDING_CASES and HELD_CASES: a community's founding record refused whole
+              or standing (CC 4.5.4 "What the five lines give"), with the reason, and whether it stands naming no moderator.
+              tests/founding_refusal.rs replays it through seat::founding_reading; the later versions (VERSION_CASES) and the
+              seats of every case are in the seat fixture.
     key_end   causal_kernel/check_key_end.py: every generated world at every instant
     conferral_end causal_kernel/conferral_end.py: the case table of the end of a conferral (CC 2.4.1.1, CC 4.5.5),
               with every act's `counted`, `in_force` and deciding `rule`. tests/conferral_end.rs replays it
@@ -67,6 +71,14 @@ Sources (all under models/):
               commit_delta_from.
     consent_state causal_kernel/check_consent_state.py: a party's stance toward a target, the per-party boundary fold (CC 3.3.1): granted,
               revoked, none, ended, and the rows each rests on. tests/consent_state.rs replays it through consent_state::stance_fold and stance_fold_with_basis; "joint" and "scopes": the joint reading (C1.1) and the scope rule (C1.3), consent_state::joint and scope_covers; "read": the consent read, a row's party is the person its signer speaks for at that row (C1.8), consent_state::consent_read.
+    agent_consent causal_kernel/check_agent_consent.py: does an agent act in a room under its owner's trace consent (CC 4.5.4, CC 3.3.1): a row
+              (acts_under: a grant that stands, revoked and answered, placed elsewhere or not stated, the exemptions by their exact families,
+              the verbs by their targets, an unstated fact or a row not held waits) and a key at a roster head (may_act). tests/agent_consent.rs
+              replays it through agent_consent::{acts_under, may_act} in the row orders the fixture lists.
+    refused_peer_gather causal_kernel/check_refused_peer_gather.py: the gather for a refused peer (CC 3.4): every round of `prepare`, of each part of the
+              known set and of the arriving row (the questions, the ids that answered, the unreadable ids, the past answers) and the final answer, for the cases of
+              check_refused_peer.py and random worlds. tests/refused_peer_gather.rs replays it through refused_peer_gather::{prepare, known, step}. `refused_peer.json`
+              carries each case's `trusted` (the host's trust set, line 5), which the model's own fixture does not write.
     signers   causal_kernel/check_signers.py: who may sign a row of a family (CC 3.1, the signer_rule column). tests/signers.rs
               replays it through signers::may_sign and signers::reads.
     revision  causal_kernel/check_revision.py: the head of a file's revision chain (prev), a fork contested, who may extend it
@@ -93,6 +105,10 @@ Sources (all under models/):
               the peer (a device, a node it owns, a room key the host binds), the lines still taken, the two requests, bytes, a room key
               returned, a yes to be shown an address; each case with the orders to replay it in. tests/refused_peer.rs replays it through
               refused_peer::Reader.
+    refused_peer_gather causal_kernel/check_refused_peer_gather.py (kernel 0.12.0): the gather of refused_peer: for each case of refused_peer and a few random worlds
+              (some with a row held and not readable): the store's rows, the host's facts, and every round of prepare, of each part of the known
+              set (Person, Contacts, Room, Trusted) and of the arriving row: the questions in order, the ids that answered each, the unreadable
+              ids, the in_past answers, and the final answer. Persist's store and the crate replay it.
     one_chat causal_kernel/check_one_chat.py (kernel 0.11.0, proofs/TwoRoom.lean): which of two persons' rooms of two is the chat: the full room founded last, then
               the greatest id; the rooms shown, the halves, the rooms still open and what each lacks (a voice, a date, two founding rows,
               a founding row not concluded). tests/one_chat.rs replays it through one_chat::chat.
@@ -145,6 +161,7 @@ import hashlib
 import itertools
 import json
 import os
+import random
 import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -486,6 +503,9 @@ def seat_cases():
     import check_duty_seats as DS
     for _name, rows, asks, tab in DS.CASES:
         record(EW.opened(rows), A.SEAT, [(k, sc, DS.OBJ) for k, sc, _ in asks], tab)
+    # a later version of a community's record that carries `duty_holders`: concluded or refused (CC 4.5.4)
+    for _name, rows, _vid, _want in DS.VERSION_CASES:
+        record(EW.opened(rows), A.SEAT)
     # a member who left and was re-admitted counts: check_readmit.py's cases, under the seat rule
     import check_readmit as RA
     for _name, rows, asks, _item in RA.CASES:
@@ -1645,6 +1665,33 @@ def founding_cases():
     return {"cases": out, "law": key_person_cases()["law"]}
 
 
+def founding_refusal_cases():
+    """check_duty_seats.py's FOUNDING_CASES and HELD_CASES (CC 4.5.4 "What the five lines give"): a community's founding record
+    refused whole or standing. Each case: its rows, the key records the reader holds beside them (`held`), the record's id, and
+    the reading `want`: the refusal's token, `stands`, or `stands_no_moderator` (the record stands, carries no `duty_holders`
+    member and is no lone founder's: its listed signers are members and nobody holds `moderate` through it). The record's past
+    is the rows it names. tests/founding_refusal.rs replays it through seat::founding_reading."""
+    import check_duty_seats as DS
+    ST = DS.ST
+
+    def reading(g, P):
+        how, why = ST.founding_reading(g, P)
+        return why if how == ST.REFUSED_FOUNDING else how
+    out = []
+    for name, rows, _want, _asks in DS.FOUNDING_CASES:
+        g = next(r for r in rows if r["id"] == "g")
+        P = [q for q in rows if q["id"] in g["names"]]
+        refs = {}
+        out.append({"name": name, "rows": with_refs(rows, refs), "held": [], "refs": refs, "record": "g", "want": reading(g, P)})
+    for name, held, g, _want in DS.HELD_CASES:
+        refs = {}
+        with ST.holding(held):
+            want = reading(g, [])
+        out.append({"name": name, "rows": with_refs([g], refs), "held": with_refs(list(held), refs), "refs": refs,
+                    "record": g["id"], "want": want})
+    return {"cases": out, "law": key_person_cases()["law"]}
+
+
 def acts_person_cases():
     """check_acts_by_person.py's cases (R1, R3, R3a): any live device acts for its person; a removed one does not."""
     import check_acts_by_person as AP
@@ -1666,6 +1713,46 @@ def moderation_cases():
     import check_moderation as MDC
     assert not MDC.problems()
     return MDC.fixture(with_refs)
+
+
+def agent_consent_cases():
+    """check_agent_consent.py's cases (CC 4.5.4, CC 3.3.1), every row written as the crate reads it: the rooms and the placements of the
+    rows are references (`with_refs`), a room not held among them (a row the case says waits on its founding row), and the cases in
+    other row orders (the answer is the same in each). `raw`: the rows are read as held with a parent that is not."""
+    import check_agent_consent as ACC
+    ACC.AC.MUT.clear()
+
+    def read(rows, refs):
+        rows = ACC.BASE + list(rows)
+        out = with_refs(rows, refs)
+        ids = {r["id"] for r in out}
+        room = {r["id"]: r.get("room") for r in rows}
+        for e in out:
+            v = room.get(e["id"])
+            if isinstance(v, str) and v not in ids:       # a room is a row, held or not: never a key
+                ref = row_ref(v)
+                refs["|".join(map(str, ref))] = v
+                e["room"] = ref
+        rnd = random.Random(len(ids) * 5 + 3)
+        order = [r["id"] for r in out]
+        ords = [list(order), list(order)[::-1], list(order[2:]) + list(order[:2])]
+        for _ in range(2):
+            x = list(order)
+            rnd.shuffle(x)
+            ords.append(x)
+        return out, ords
+
+    cases, may = [], []
+    for name, rows, want, raw in ACC.CASES:
+        refs = {}
+        rs, ords = read(rows, refs)
+        cases.append({"name": name, "rows": rs, "refs": refs, "orders": ords, "raw": raw, "want": enc(want)})
+    for name, rows, k, room, heads, want, raw in ACC.MAY:
+        refs = {}
+        rs, ords = read(rows, refs)
+        may.append({"name": name, "rows": rs, "refs": refs, "orders": ords, "raw": raw, "key": k, "room": room, "heads": list(heads),
+                    "want": enc(want)})
+    return {"source": "models/causal_kernel/check_agent_consent.py", "cases": cases, "may_act": may}
 
 
 def main():
@@ -1697,6 +1784,7 @@ def main():
     dump("node_claims.json", node_claims_cases(), out)
     dump("acts_person.json", acts_person_cases(), out)
     dump("founding.json", founding_cases(), out)
+    dump("founding_refusal.json", founding_refusal_cases(), out)
     dump("signer_links.json", signer_links_cases(), out)
     dump("device_list.json", device_list_cases(), out)
     dump("next_names.json", next_names_cases(), out)
@@ -1708,8 +1796,13 @@ def main():
     dump("one_chat.json", OCC.fixture(with_refs), out)
     import check_refused_peer as RPC
     import check_contact_end as CEC
-    dump("refused_peer.json", RPC.fixture(with_refs), out)
+    import check_refused_peer_gather as RGC
+    rp = RPC.fixture(lambda rows, table: with_refs(RGC.with_groups(rows), table))      # each row states its roster's name, as the gather asks it
+    for case, c in zip(rp["cases"], RPC.CASES):
+        case["trusted"] = sorted(c["facts"].get("trusted") or ())      # the host's own trust set (line 5): the model's fixture writes none
+    dump("refused_peer.json", rp, out)
     dump("contact_end.json", CEC.fixture(with_refs), out)
+    dump("refused_peer_gather.json", RGC.fixture(with_refs), out)
     import check_half_binding as HBC
     dump("half_binding.json", HBC.fixture(with_refs), out)
     dump("mls.json", mls_cases(), out)
@@ -1745,7 +1838,39 @@ def main():
     import check_admission as ADM
     ADM.ST.PRESENT.append(False)       # its cases state their own proposals, or their absence
     try:
-        dump("admission.json", ADM.fixture(with_refs), out)
+        adm = ADM.fixture(with_refs)
+        # a proposal's stated end (CC 3.1.3.2: "`expires_at` is REQUIRED on a proposal, after its `asserted_at` and at most 30
+        # days later"): check_admission.py's expiry cases, in the same shapes (the model's instants are seconds: the replay's
+        # law states one tick per second), and its states
+        for name, rows, ok, _door, _reason in ADM.expiry_cases():
+            refs = {}
+            ans = ADM.case_answer(rows)
+            S = ADM.state(rows)
+            adm["cases"].append({"kind": "admission", "name": name, "rows": with_refs(rows, refs), "refs": refs, "c": ans["c"],
+                                 "members": ans["members"], "want": ok, "ids": [r["id"] for r in S.rows]})
+            P = list(S.Cs)
+            for r in S.rows:
+                if r["kind"] == "accept" and r.get("answers") is not None:
+                    adm["door"].append({"case": name, "acceptance": r["id"], "signer": r["signer"],
+                                        "refusal": ADM.ST.widening_enabled(P, lambda a, b, S=S: a in S.anc.get(b, ()), r["id"], r["signer"])})
+        for name, rows, pid, now, tok in ADM.expiry_state_cases():
+            refs = {}
+            got, who = ADM.state_answer(rows, pid, now)
+            assert got == tok, name
+            adm["states"].append({"name": name, "rows": with_refs(rows, refs), "refs": refs, "proposal": pid, "now": now,
+                                  "state": tok, "id": who})
+        # one key, several owner bindings: a person's and a room key's (OWNERS.md; the Constitution's answer of 2026-12-24): the
+        # general owner of node N, the owner in each room (`room` null: the voices stating no room), and which owners N is among the
+        # nodes of. The rooms are written as the rows write them (a key object, no room row being held)
+        adm["owner_classes"] = []
+        for name, rows, gen, rm in ADM.OWNER_CLASS_CASES:
+            refs = {}
+            S = ADM.state(rows)
+            adm["owner_classes"].append({
+                "name": name, "rows": with_refs(rows, refs), "refs": refs, "general": gen,
+                "rooms": [{"room": r, "owner": o} for r, o in sorted(rm.items(), key=lambda kv: str(kv[0]))],
+                "nodes": {k: ("N" in ADM.ST.nodes_of(S, k)) for k in ("o1", "p1r", "p1s", "p2r", "p3r", "pu", "pv")}})
+        dump("admission.json", adm, out)
     finally:
         ADM.ST.PRESENT.pop()
     dump("consent.json", consent_cases(), out)
@@ -1759,6 +1884,7 @@ def main():
     dump("config.json", CFC.fixture(), out)
     import check_consent_state as CSC
     dump("consent_state.json", CSC.fixture(), out)
+    dump("agent_consent.json", agent_consent_cases(), out)
     import check_signers as SGC
     dump("signers.json", SGC.fixture(), out)
     import check_copy as CPC

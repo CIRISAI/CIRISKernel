@@ -8,7 +8,7 @@ mod common;
 use ciris_kernel::audience::{contains, Audience, AudienceRow, Joins, PersonsOf};
 use ciris_kernel::blob::{
     arrived, arrived_for, custody_for, held_here, kept_by_other_row, may_offer, may_offer_under, may_receive, Custody,
-    CustodyRow, FileRow, HeldUnder, Pending, Refusal, Verdict,
+    CustodyRow, DigestKind, FileRow, HeldUnder, Kept, Pending, Refusal, Verdict,
 };
 use ciris_kernel::copy::{Gone, LinkFacts, Party, Readings, Sending};
 use ciris_kernel::planes::LinkShaping;
@@ -25,6 +25,7 @@ struct FRow {
     named: Vec<String>,
     names: Vec<String>,
     digest: String,
+    kinds: std::collections::BTreeMap<String, String>,
     redacted: Vec<String>,
     carries: bool,
     inst: Option<(String, Option<u64>, Vec<String>)>,
@@ -70,6 +71,14 @@ impl FileRow for FRow {
     }
     fn carries_bytes(&self) -> bool {
         self.carries
+    }
+    fn digest_kind(&self, d: &String) -> Option<DigestKind> {
+        match self.kinds.get(d).map(String::as_str) {
+            Some("file") => Some(DigestKind::File),
+            Some("own") => Some(DigestKind::Own),
+            Some("consent") => Some(DigestKind::Consent),
+            _ => None,
+        }
     }
     // an installer row's own bytes, or a chunk its manifest lists: the host's fact (the fixture's `installer`)
     fn installer_bytes_of(&self, d: &String) -> Option<ciris_kernel::blob::InstallerBytes> {
@@ -155,6 +164,14 @@ impl CustodyRow for CRow {
     }
 }
 
+// the kinds a row states for the digests it names (`digest_kinds`: {digest: kind}); a row that states none states nothing
+fn kinds_of(j: &J) -> std::collections::BTreeMap<String, String> {
+    j.get("digest_kinds")
+        .filter(|v| !v.is_null())
+        .map(|v| v.obj().iter().map(|(k, w)| (k.clone(), w.s().to_string())).collect())
+        .unwrap_or_default()
+}
+
 fn frow(j: &J) -> FRow {
     FRow {
         id: j.at("id").s().to_string(),
@@ -165,6 +182,7 @@ fn frow(j: &J) -> FRow {
         named: j.at("named").strs(),
         names: j.at("names").strs(),
         digest: j.at("digest").s().to_string(),
+        kinds: kinds_of(j),
         redacted: j.get("redacted_claim_keys").map(|v| v.strs()).unwrap_or_default(),
         carries: j.get("carries_bytes").map(|v| v.b()).unwrap_or(true),
         inst: j.get("installer").filter(|v| !v.is_null()).map(|i| {
@@ -512,6 +530,7 @@ fn custody_word(c: &Custody<String>) -> (String, Option<String>) {
         Custody::Allowed => ("allowed".into(), None),
         Custody::NotForAudience => ("not_for_audience".into(), None),
         Custody::Wait(x) => ("wait".into(), Some(x.clone())),
+        Custody::NeedsConsent => ("needs_consent".into(), None),
     }
 }
 
@@ -591,9 +610,17 @@ fn a_blob_kept_by_another_row() {
             }
         });
         n += 1;
-        if got != case.at("want").b() {
+        let word = match &got {
+            Kept::Goes => vec!["goes".to_string()],
+            Kept::ByRow(r) => vec!["kept".to_string(), r.clone()],
+            Kept::Unstated(r) => vec!["kept_unstated".to_string(), r.clone()],
+            _ => vec!["other".to_string()],
+        };
+        // a case states the reason only where it is the point of the case (`why` is null otherwise)
+        let why_differs = !case.at("why").is_null() && word != case.at("why").strs();
+        if got.is_kept() != case.at("want").b() || why_differs {
             bad += 1;
-            eprintln!("  {}: crate {got}", case.at("name").s());
+            eprintln!("  {}: crate {word:?}, model {:?}", case.at("name").s(), case.at("why").strs());
         }
     }
     report("a blob is kept by another row only where it has custody (check_blob.py kept)", n, bad);
@@ -663,6 +690,7 @@ fn the_offer_reads_custody() {
 fn custody_has_words() {
     assert_eq!(Pending::<String>::CustodyNotForAudience.as_str(), "custody_not_for_audience");
     assert_eq!(Verdict::<String>::Wait(Pending::CustodyNotForAudience).word(), "custody_not_for_audience");
+    assert_eq!(Verdict::<String>::Wait(Pending::NeedsConsent).word(), "needs_consent");
 }
 
 /// `copy::route_blob`: a row presented as naming the blob asked for serves over a link that wants bytes, `custody:{kind}` excepted
