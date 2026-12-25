@@ -286,18 +286,43 @@ pub struct RoomAnswer<I, K> {
     pub election: Option<ElectionId<I, K>>,
 }
 
-/// The host's answer for `room` read in the concluded rows that are, or are in the causal past of, one of `heads` (none: every
-/// concluded row). The host's facts are the spec's ([`CutSpec::hold_facts`]): they never enter a cache that outlives the question.
+/// Why a room's answer waits: the question names no head, or heads the reader does not hold or holds and has not concluded. A
+/// room read over fewer rows than the heads name would miss a seating (and read as locked, or carry the wrong election id), so it is
+/// never answered over them.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum RoomWait<I> {
+    /// An empty list of heads names no past: there is no answer over nothing. (`None` heads read every concluded row.)
+    NoHeads,
+    /// Heads not held, or held and not concluded, in order of id; the answer comes when they are.
+    Missing(Vec<I>),
+}
+
+/// The host's answer for `room` read in the concluded rows that are, or are in the causal past of, one of `heads` (`None`: every
+/// concluded row; `Some(&[])`: [`RoomWait::NoHeads`]). A head that is not held or not concluded is a wait that names it, never an
+/// answer over the heads that are. The host's facts are the spec's ([`CutSpec::hold_facts`]): they never enter a cache that outlives
+/// the question.
 pub fn room_answer<R: SeatRow + KeyEndRow, S: CutSpec<R>>(
     c: &Concluded<'_, R>,
     law: &SeatLaw,
     spec: &S,
     room: &ObjOf<R>,
     heads: Option<&[R::Id]>,
-) -> RoomAnswer<R::Id, R::Key> {
+) -> Result<RoomAnswer<R::Id, R::Key>, RoomWait<R::Id>> {
     let memo = MembersAt::<R>::default();
     let ctx = Ctx { c, law, spec, memo: &memo, facts: spec.hold_facts() };
-    let hs: Option<Vec<usize>> = heads.map(|h| h.iter().filter_map(|i| c.g.idx(i)).collect());
+    let hs: Option<Vec<usize>> = match heads {
+        None => None,
+        Some([]) => return Err(RoomWait::NoHeads),
+        Some(h) => {
+            let mut missing: Vec<R::Id> = h.iter().filter(|i| !c.g.idx(i).is_some_and(|x| c.concluded(x))).cloned().collect();
+            if !missing.is_empty() {
+                missing.sort();
+                missing.dedup();
+                return Err(RoomWait::Missing(missing));
+            }
+            Some(h.iter().filter_map(|i| c.g.idx(i)).collect())
+        }
+    };
     let p: Vec<usize> = c
         .cs()
         .iter()
@@ -307,7 +332,7 @@ pub fn room_answer<R: SeatRow + KeyEndRow, S: CutSpec<R>>(
     let election = ctx.election_id(&p, room);
     let in_room = election.is_some();
     let since = ctx.lock_since(&p, room);
-    RoomAnswer { locked: in_room.then(|| since.is_some()), since, election }
+    Ok(RoomAnswer { locked: in_room.then(|| since.is_some()), since, election })
 }
 
 /// An acceptance of the election: a counted offer under the ranked count.

@@ -61,7 +61,7 @@ fn room_answers() {
             for (room, want_locked) in locked.obj() {
                 let obj = order.iter().filter_map(|r| r.obj.clone()).find(|o| matches!(o, Obj::Row(x) | Obj::Key(x) if x == room));
                 let Some(obj) = obj else { continue };
-                let got = room_answer(&c, &law, &spec, &obj, None);
+                let got = room_answer(&c, &law, &spec, &obj, None).expect("every concluded row");
                 rooms += 1;
                 gated += usize::from(gate_open);
                 let want_since = match since.at(room) {
@@ -86,4 +86,26 @@ fn room_answers() {
     eprintln!("room_answer: {scenarios} scenarios, {rooms} room answers, {bad} disagreements, {deferred} scenarios with an acceptance of the election deferred to part 4, {gated} answers whose `since` waits for the lock gate (part 5)");
     assert_eq!(bad, 0);
     assert!(rooms > 0 || std::env::var("SEAT_FIXTURE").is_err());
+}
+
+/// Heads not held, held and not concluded, or none: a wait that names them, never an answer over fewer rows.
+#[test]
+fn room_answer_waits_for_its_heads() {
+    use ciris_kernel::seat::RoomWait;
+    let fx = load();
+    let sc = fx.at("scenarios").arr().iter().find(|s| s.get("locked").is_some() && s.at("rule").s() == "seat" && s.at("a").at("c").arr().iter().any(|x| !x.b())).expect("a scenario with a row that concludes nothing");
+    let law = law_of(fx.at("law"));
+    let spec = FactsCut(HoldFacts { minor: Known::Is(BTreeSet::new()), no_root: Known::Is(BTreeSet::new()), lapsed: BTreeSet::new() });
+    let refs = sc.at("refs").obj().iter().map(|(k, v)| (k.clone(), v.s().to_string())).collect();
+    let rows = rows_with_refs(sc.at("rows").arr(), &refs);
+    let c = conclude(kept(&rows, |_| true), |p: &Past<'_, '_, TRow>| seat_rule(p, &law, &spec, &|_| true), None);
+    let room = rows.iter().filter_map(|r| r.obj.clone()).next().expect("a room");
+    let held = c.g.row(0).id.clone();
+    assert_eq!(room_answer(&c, &law, &spec, &room, Some(&[])), Err(RoomWait::NoHeads));
+    assert_eq!(room_answer(&c, &law, &spec, &room, Some(&["nowhere".to_string(), held.clone()])), Err(RoomWait::Missing(vec!["nowhere".to_string()])));
+    assert!(room_answer(&c, &law, &spec, &room, Some(&[held])).is_ok());
+    // a head that is held and not concluded: a row that concludes nothing is a wait too
+    let i = (0..c.g.len()).find(|&i| !c.concluded(i)).expect("a row that concludes nothing");
+    let id = c.g.row(i).id.clone();
+    assert_eq!(room_answer(&c, &law, &spec, &room, Some(&[id.clone()])), Err(RoomWait::Missing(vec![id])));
 }

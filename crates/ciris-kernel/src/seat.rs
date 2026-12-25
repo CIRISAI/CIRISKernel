@@ -55,7 +55,7 @@ use core::cell::RefCell;
 
 mod election;
 mod vote;
-pub use vote::{election_counts, election_view_stop, room_answer, LockClass, LockSince, RoomAnswer, LOCK_CLASSES};
+pub use vote::{election_counts, election_view_stop, room_answer, LockClass, RoomWait, LockSince, RoomAnswer, LOCK_CLASSES};
 pub use election::{election_closed, ELECTION_RANKS};
 
 /// What a seat is over: a row (a group is the row that founded it) or a key.
