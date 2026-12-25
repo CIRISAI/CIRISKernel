@@ -82,6 +82,12 @@ pub trait CutSpec<R: Row> {
     fn order(&self) -> &[(R::Id, R::Id)] {
         &[]
     }
+    /// What the reading in hand has already read of the device lists over a set of rows ([`crate::seat::RosterMemo`]): asked before a
+    /// set is read again, below any reading that needs the persons behind keys. `None`, the default: the kernel keeps one for each
+    /// such reading by itself. A host that asks several questions over one conclusion may share one among them ([`WithRosters`]).
+    fn roster_memo(&self) -> Option<&crate::seat::RosterMemo<R::Id, R::Key>> {
+        None
+    }
     /// Whether landing `l` STANDS (CC 3.3.6.4, "Recount" and "The outcome"): the lone-path window it lands is landed
     /// under the recount of the rows concurrent with it, and `l` is one of the landings that say so. A landing that
     /// does not stand ends nothing and seats nothing. Default `true`, the earlier reading (a concluded landing that
@@ -349,7 +355,91 @@ impl<R: Row, S: CutSpec<R>> CutSpec<R> for WithOrder<'_, S, R::Id> {
     ) -> bool {
         self.inner.landing_stands(c, law, l, cut_counts)
     }
+    fn roster_memo(&self) -> Option<&crate::seat::RosterMemo<R::Id, R::Key>> {
+        self.inner.roster_memo()
+    }
     fn order(&self) -> &[(R::Id, R::Id)] {
         self.order
+    }
+}
+
+/// A spec with a memo of the device lists read ([`crate::seat::RosterMemo`]): every other method is the inner spec's, each one
+/// delegated, the defaulted ones too (one left out would silently change answers). The inner spec is held as a trait object, so a
+/// reading that wraps the spec it was given is one type however deep it nests.
+///
+/// The kernel wraps the spec by itself where it needs the persons behind keys. A host that asks several questions over the same rows,
+/// under one law and one key view, may wrap its spec once and ask them all through it. Make a new memo when the law, the key
+/// view, the links, the held records or the trust root may have changed: the memo is keyed by rows alone.
+pub struct WithRosters<'s, R: Row, Slot, Say> {
+    /// The spec every answer but the memo is the inner one's.
+    pub inner: &'s dyn CutSpec<R, Slot = Slot, Say = Say>,
+    /// What the reading has read of the device lists.
+    pub memo: &'s crate::seat::RosterMemo<R::Id, R::Key>,
+}
+
+impl<'s, R: Row, Slot, Say> WithRosters<'s, R, Slot, Say> {
+    /// `spec` with the memo it already carries, or with `own`.
+    pub fn new<S: CutSpec<R, Slot = Slot, Say = Say>>(
+        spec: &'s S,
+        own: &'s crate::seat::RosterMemo<R::Id, R::Key>,
+    ) -> Self {
+        WithRosters { inner: spec, memo: spec.roster_memo().unwrap_or(own) }
+    }
+}
+
+impl<R: Row, Slot: Ord + Clone, Say: Ord + Clone> CutSpec<R> for WithRosters<'_, R, Slot, Say> {
+    type Slot = Slot;
+    type Say = Say;
+    fn key_slot(&self, k: &R::Key) -> Self::Slot {
+        self.inner.key_slot(k)
+    }
+    fn on_slots(&self, r: &R) -> BTreeSet<Self::Slot> {
+        self.inner.on_slots(r)
+    }
+    fn cuts_of(&self, r: &R) -> BTreeSet<Self::Slot> {
+        self.inner.cuts_of(r)
+    }
+    fn says(&self, r: &R) -> Self::Say {
+        self.inner.says(r)
+    }
+    fn need(&self, r: &R) -> usize {
+        self.inner.need(r)
+    }
+    fn rejects(&self, r: &R) -> Vec<R::Id> {
+        self.inner.rejects(r)
+    }
+    fn is_voice_for(&self, cosign: &R, cut: &R) -> bool {
+        self.inner.is_voice_for(cosign, cut)
+    }
+    #[allow(clippy::type_complexity)]
+    fn trust_root(&self) -> Option<&dyn crate::root::RootView<R::Id, R::Key, crate::seat::Obj<R::Id, R::Key>>> {
+        self.inner.trust_root()
+    }
+    fn key_view(&self) -> Option<&dyn crate::key_end::KeyView<R::Id, R::Key>> {
+        self.inner.key_view()
+    }
+    fn links(&self) -> Option<&crate::seat::Links<'_, R>> {
+        self.inner.links()
+    }
+    fn held_records(&self) -> &[&R] {
+        self.inner.held_records()
+    }
+    fn target_assents(&self, policy: &str) -> bool {
+        self.inner.target_assents(policy)
+    }
+    fn landing_stands(
+        &self,
+        c: &crate::layers::Concluded<'_, R>,
+        law: &crate::seat::SeatLaw,
+        l: usize,
+        cut_counts: &dyn Fn(usize) -> bool,
+    ) -> bool {
+        self.inner.landing_stands(c, law, l, cut_counts)
+    }
+    fn order(&self) -> &[(R::Id, R::Id)] {
+        self.inner.order()
+    }
+    fn roster_memo(&self) -> Option<&crate::seat::RosterMemo<R::Id, R::Key>> {
+        Some(self.memo)
     }
 }
