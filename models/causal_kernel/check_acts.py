@@ -320,7 +320,6 @@ QUERIES = [
     # policy pin 85750784: an affiliation accepts an onward edge as a counted act of its officers
     (("accept", "trust_edge", "affiliation"), (("affiliation_member_action", "cosigned_act"), "row")),
     (("purge", "selection", "accord"), (("cosigned_act",), "fixed")),
-    (("election_open", "moderate", "community"), (("election_open",), "fixed")),
     (("admit", "key", "voice"), (("self_roster_add",), "fixed")),
     (("remove", "key", "voice"), (("self_roster_evict",), "fixed")),
     (("record_change", "record", "affiliation"), (("affiliation_member_action", "cosigned_act"), "row")),

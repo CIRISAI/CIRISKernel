@@ -431,7 +431,7 @@ def _seat_row(S, rid):
     return "final_seat_unread" not in MUT and _S.key_row_class(S.by[rid], S.by) == "seat"
 
 
-VOICE_KINDS = ("cosign", "ballot", "decline", "election_open", "accord:lifecycle:confirmed", "landing")
+VOICE_KINDS = ("cosign", "ballot", "decline", "ewin", "eland", "accord:lifecycle:confirmed", "landing")
 LONE_KINDS = ("offer", "unseat", "accept", "withdraw", "ack", "proposal", "rec", "revoke")    # with `of` or not: no voice by it
 LONE_FAMILIES = ("quarantine", "slashing", "takedown_notice", "reconsideration", "accord")
 
@@ -449,10 +449,10 @@ def is_voice_row(r):
 
 
 def is_counted_row(r):
-    """A row a group's count makes stand: a counted offer or unseat (an election's seating among them), a window's landing, the opening of an
-    election, a halt's confirmation."""
+    """A row a group's count makes stand: a counted offer or unseat (an election's seating among them), a window's landing, a halt's
+    confirmation."""
     if r["kind"] in ("offer", "unseat"): return r.get("conf") == "group"
-    return r["kind"] in ("landing", "election_open", "accord:lifecycle:confirmed")
+    return r["kind"] in ("landing", "accord:lifecycle:confirmed")
 
 
 def _part_of(S, rid, f):

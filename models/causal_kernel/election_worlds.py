@@ -1,97 +1,129 @@
 """
-election_worlds.py: a world written before the election's opening row (the ruling of 2026-11-28), read with its
-opening: for each election a legacy id names (the founding row, or a seating whose seat ended), the opening of the seat
-end that id's vacancy is, signed by every member at its heads. A world that states its openings is read as written.
-Used by the checks whose worlds hold an election only as a fixture (check_election's legacy cases among them); the
-ruled election's own cases (check_election_close.py) state their openings.
+election_worlds.py: a world written before the election as the Constitution now states it (CC 4.5.13, "One result on every
+node": nothing signed opens an election; its id is named by what every node holds; the acceptance binds the set it counted,
+names the roster in `refs.head`, and counts only where the node holds the landing that closes the ballot window), read as
+the rows that election needs.
+
+A legacy world names its election by a row id (the founding row, or a seating whose seat ended), states a seating's set only
+as the rows it names, names no head, and holds no window row. `opened` writes each as the new election reads it, and changes
+no causal edge:
+
+  * each ballot, decline and acceptance names the election id read in its own causal past (seat.election_id): the latest
+    seating rows that count, or the roster's genesis where the room was never seated;
+  * each acceptance carries `set`, every ballot, withdrawal, decline and resignation of its election in its own past, and
+    `head`, the newest counted changes over the room in its past (the founding row where it has none), the roster it names;
+  * each acceptance's signer lands the ballot window of its election: a held row at instant 0 and a landing that names it
+    at 86,400, both its own.
+
+A world that already names its election by an id tuple is read as written. Used by the checks whose worlds hold an election
+only as a fixture; the election's own cases (check_election.py, check_election_close.py) state their rows.
 """
 import seat as ST
 CK = ST.CK
 OBJ = "g"
 RULE = lambda r, P, past: ST.seat_rule(r, P, past)
-
-
-def opened(rows):
-    """The election's opening (the ruling of 2026-11-28: the id is an `election_open` row) for a world written before
-    it: for each election a ballot, decline or seating names by a legacy id (the founding row, or a seating whose
-    seat ended), the opening of the seat end that id's vacancy is (the earliest end of its seat in the rows), signed by
-    every member at its heads, its heads the newest counted changes in that end's past (the end itself where it is
-    counted); and every row naming the legacy id names the opening instead. A world that states its openings is read
-    as written."""
-    if any(r["kind"] == "election_open" for r in rows): return list(rows)
-    if not any(r["kind"] in ("ballot", "decline") or ST.is_election(r) for r in rows): return list(rows)
-    # the openings depend on the set of rows, not their order: kept per set, applied to any order (arrival orders)
-    key = frozenset(id(r) for r in rows)
-    got = _MEMO.get(key)
-    if got is None:
-        work, done = list(rows), set()
-        for _ in range(6):                 # a chain of elections: each opening once the seat before it has ended
-            work, more = _open_once(work, done)
-            if not more: break
-        orig = {id(r) for r in rows}
-        new = {r["id"]: r for r in work if id(r) not in orig}                  # renamed rows and openings, by id
-        after = {}
-        for i, r in enumerate(work):
-            if r["kind"] == "election_open": after.setdefault(work[i - 1]["id"], []).append(r)
-        got = _MEMO[key] = (new, after)
-    new, after = got
-    out = []
-    for r in rows:
-        out.append(new.get(r["id"], r) if r["kind"] != "election_open" else r)
-        out += after.get(r["id"], [])
-    return out
-
-
 _MEMO = {}
 
 
-def _open_once(rows, done):
-    by = {r["id"]: r for r in rows}
-    refs = sorted({r["of"] for r in rows if r.get("of") in by and (r["kind"] in ("ballot", "decline") or ST.is_election(r))
-                   and r["of"] not in done})
-    if not refs: return list(rows), False
-    S = CK.concluded(CK.kept(list(rows)), RULE)
-    past = lambda a, b: a in S.anc[b]
-    ops, rename = [], {}
-    for X in refs:
-        e = by[X]
-        if e["kind"] == "election_open": continue
-        if e["id"] == OBJ:
-            ends = [w for w in S.Cs if w["kind"] in ("withdraw", "unseat") and w.get("obj", OBJ) in (OBJ, None)
-                    and ST.seat_end_slots(w, S.Cs, past, OBJ)]
-            if not ends and not ST.id_seats(e): ends = [e]          # no duty seat: the founding row is the vacancy
-        else:
-            ends = [w for w in S.Cs if (w["kind"] == "withdraw" and w.get("target") == X) or
-                    (w["kind"] == "unseat" and w.get("obj") == OBJ and e.get("to") and e["to"][0] in w.get("to", ())
-                     and w.get("scope") == "moderate")]
-        ends = [w for w in ends if not any(past(v["id"], w["id"]) for v in ends if v is not w)] or ends
-        if not ends: continue
-        # of concurrent ends: a counted end before a holder's lay-down (the counted end is the end); then the end the
-        # election's own rows name most; then the earliest
-        named = [n for r in rows if r.get("of") == X for n in r.get("names", ())]
-        w = sorted(ends, key=lambda q: (q["kind"] != "unseat", -named.count(q["id"]), q["id"]))[0]
-        P = [q for q in S.Cs if past(q["id"], w["id"])] + [w]
-        byP = {q["id"]: q for q in P}
-        acts = [q for q in P if q["id"] == OBJ or ST.change(q, OBJ, byP)]
-        heads = tuple(sorted(q["id"] for q in acts if not any(past(q["id"], x["id"]) for x in acts)))
-        mem = sorted(ST.members_at(P, past, OBJ, heads, "member") - ST.members_at(P, past, OBJ, heads, ST.AGENT))
-        if not mem: continue
-        oid = "op" if X == OBJ else "op_" + X
-        ops.append((w["id"], ST.election_open(oid, mem[0], OBJ, w["id"], heads, cosigners=tuple(mem[1:]))))
-        rename[X] = oid
-        done.add(X)
+def _legacy(r):
+    of = r.get("of")
+    if not isinstance(of, str): return False
+    if r["kind"] == "ballot": return "ranking" in r
+    if r["kind"] == "decline": return "answers" not in r
+    return ST.is_election(r)
+
+
+def _room(r, by):
+    if r.get("obj") in by: return r["obj"]
+    e = by.get(r.get("of"))
+    if e is not None: return e.get("obj", OBJ) if e["id"] != e.get("obj") else e["id"]
+    return OBJ
+
+
+def opened(rows):
+    """The world `rows` with each legacy election row written as the election reads it (see the module's words)."""
+    if not any(_legacy(r) for r in rows): return list(rows)
+    key = frozenset(id(r) for r in rows)
+    got = _MEMO.get(key)
+    if got is None:
+        got = _MEMO[key] = (tuple(rows),) + _open(rows)
+    new, after = got[1], got[2]
     out = []
     for r in rows:
-        if r.get("of") in rename and (r["kind"] in ("ballot", "decline") or ST.is_election(r)):
-            oid = rename[r["of"]]
-            r = dict(r, of=oid, names=tuple(r["names"]) + ((oid,) if oid not in r["names"] else ()))
-            if ST.is_election(r) and not r.get("head") and any(o["id"] == oid and o["cites"][0] in o["head"] for _, o in ops):
-                # a seating names the newest counted changes (H4): where the opening's end is itself a counted change
-                # (a recall), that end, which the opening holds
-                hs = next(o for _, o in ops if o["id"] == oid)["head"]
-                r = dict(r, head=tuple(hs), names=tuple(r["names"]) + tuple(h for h in hs if h not in r["names"]))
-        out.append(r)
-        out += [o for end, o in ops if end == r["id"]]
-    return out, bool(ops)
+        out.append(new.get(id(r), r))
+        out += after.get(id(r), [])
+    return out
 
 
+def _open(rows):
+    by = {r["id"]: r for r in rows}
+    anc = {}
+    def up(i):
+        if i not in anc:
+            anc[i] = set()
+            for n in by[i]["names"] if i in by else ():
+                if n in by: anc[i] |= {n} | up(n)
+        return anc[i]
+    past = lambda a, b: a in up(b)
+    todo = sorted((r for r in rows if _legacy(r)), key=lambda r: (len(up(r["id"])), r["id"]))
+    cur = dict(by)                                   # the rows as translated so far, by id
+    new, after = {}, {}
+    wins = {}
+    for r in todo:
+        obj = _room(r, cur)
+        P0 = [cur[i] for i in sorted(up(r["id"])) if i in cur]
+        S = CK.concluded(CK.kept(list(P0)), RULE)
+        P = list(S.Cs)
+        E = ST.election_id(P, lambda a, b: a in S.anc[b], obj)
+        if E is None: E = ("election", obj, ())
+        x = dict(r, of=E)
+        if ST.is_election(r):
+            byP = {q["id"]: q for q in P}
+            pst = lambda a, b: a in S.anc[b]
+            if not x.get("head"):
+                acts = [q for q in P if q["id"] == obj or ST.change(q, obj, byP)]
+                heads = tuple(sorted(q["id"] for q in acts if not any(pst(q["id"], y["id"]) for y in acts)))
+                if heads: x["head"] = heads
+                elif obj in byP: x["head"] = (obj,)
+            heads = tuple(x.get("head", ()))
+            sub = [q for q in P if q["id"] in heads or any(pst(q["id"], h) for h in heads)]
+            mem = ST.members_at(sub, pst, obj, heads, "member") - ST.members_at(sub, pst, obj, heads, ST.AGENT) if heads else frozenset()
+            roster = ST.as_persons(mem, P, obj)
+            cur_new = {q["id"]: q for q in P}
+            mine = [q for q in P if q.get("of") == E and q["kind"] in ("ballot", "decline")] + \
+                   [q for q in (cur[i] for i in up(r["id"]) if i in cur) if q.get("of") == E and q["kind"] in ("ballot", "decline")]
+            ids = {q["id"] for q in mine}
+            wds = [q for q in P if q["kind"] == "withdraw" and q.get("target") in ids]
+            ends = ST.stay_ends([q for q in P if q["kind"] == "withdraw"], byP, lambda a, w: a["id"] in byP and pst(a["id"], w["id"]), held=P)
+            res = [w for w, k, g in ends if g == obj and ST.person_for(k, roster, P, byP, obj) is not None]
+            st = tuple(sorted(ids | {q["id"] for q in wds} | {w["id"] for w in res}))
+            x["set"] = st
+            x["names"] = tuple(x["names"]) + tuple(i for i in st + heads if i not in x["names"])
+            wins.setdefault(x["id"], (E, x["signer"], obj))
+        cur[x["id"]] = x
+        new[id(r)] = x
+    # a counted row written after an acceptance names it among the newest counted changes (the acceptance names its head, so it
+    # is one: H1), as the signer that held its own past wrote it
+    if wins:
+        tr = {r["id"]: new.get(id(r), r) for r in rows}
+        for r in rows:
+            x = tr[r["id"]]
+            if _legacy(r) or x["kind"] not in ("offer", "unseat") or x.get("conf") != "group" or not x.get("head"): continue
+            if not any(i in wins for i in up(r["id"])): continue
+            obj = x.get("obj")
+            ch = [tr[i] for i in up(r["id"]) if i in tr and ST.change(tr[i], obj, tr)]
+            hs = tuple(sorted(q["id"] for q in ch if not any(q["id"] in up(o["id"]) for o in ch))) or (obj,)
+            if hs != tuple(x["head"]):
+                new[id(r)] = tr[r["id"]] = dict(x, head=hs, names=tuple(dict.fromkeys(tuple(x["names"]) + hs)))
+    # a row that names an acceptance holds its window's landing too, as the node that wrote it did: a reading in its causal
+    # past (the lock, the next election's id) counts the acceptance there only with that landing
+    landing = {rid: "wl:" + rid for rid in wins}
+    for r in rows:
+        x = new.get(id(r), r)
+        add = tuple(landing[n] for n in x["names"] if n in landing and landing[n] not in x["names"])
+        if add: new[id(r)] = dict(x, names=tuple(x["names"]) + add)
+    for rid, (E, k, obj) in wins.items():
+        h = ST.ewin_held("wh:" + rid, k, E, 0, names=(obj,) if obj in cur else ())
+        l = ST.ewin_land("wl:" + rid, k, h["id"], ST.BALLOT_WINDOW_SECS)
+        after.setdefault(id(next(r for r in rows if r["id"] == rid)), []).extend([h, l])
+    return new, after

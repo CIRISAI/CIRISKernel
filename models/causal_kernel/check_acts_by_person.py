@@ -827,8 +827,8 @@ def run_rows(rows, qid, query, kept=None):
         S = ST.concluded_linked(CK.kept(list(rows)), RULE)
         by = {x["id"]: x for x in S.Cs}
         q = by.get("w")
-        return bool(q) and bool(ST.election_rows(q, ("x",), frozenset({"p1", "p2", "p3", "p4"}), by, S.Cs,
-                                                lambda a, b: a in S.anc.get(b, ()), "g", ()))
+        return bool(q) and bool(ST.election_row(q, ("x",), frozenset({"p1", "p2", "p3", "p4"}), by, S.Cs,
+                                                lambda a, b: a in S.anc.get(b, ()), "g"))
     if query == "holds_moderate":
         S = ST.concluded_linked(CK.kept(list(rows)), RULE)
         return "p3" in ST.Seats(S).holders("moderate", "g")
