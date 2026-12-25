@@ -386,43 +386,16 @@ the seat: onward hops under it are ordinary `Conf::Seat` offers signed by the gr
 (`RootView::sub_delegation`), never the row's `sub` mark. The grantee does not accept the seat itself: the owner's acceptance
 is the consent (`seat::root_reading` is public, for the reason of a refusal).
 
-**The moderator election** (C1 to C5, E1 to E3, F1 to F4; CHANGELOG). Present:
-- each ballot as `SeatKind::Ballot`, its `ranking()` best first (up to three), `of()` its election's id row: the
-  room's founding row for the first election, then the seating of the one before; naming the end of the last
-  holder's seat it votes on;
-**The moderator election** (the ruled close, the Constitution 2026-11-28; CHANGELOG). Present:
-- each seat end as it happened: a holder's lay-down of `moderate` (its withdrawal of its own seat), a counted
-  recall, a leaving. Each is a roster change and names the newest heads (H4). A seat ends once: an end with an end
-  of the same seat in its past concludes nothing. A holder's own lay-downs of ONE stay, however many and at
-  whatever heads, are ONE vacancy and no fork. Two concurrent counted ends are a fork, which opens nothing until a
-  counted end with both in its past resolves it;
-- the opening as `SeatKind::ElectionOpen`: it cites the one seat end it opens for, names the newest counted heads
-  in its past, and is counted by a strict majority of the members, as persons, at those heads, never fewer than
-  min(2, members). The electorate is the roster at its heads. Two openings for one vacancy, neither in the other's
-  past, are contested, and neither is in force until an opening with both in its past is counted. A person
-  cosigning both has no say in either. An opening whose heads are all strictly in the past of a rival's heads is
-  behind it, and is no rival;
-- each ballot as `SeatKind::Ballot`, its `ranking()` best first (up to three), `of()` the opening;
-- RULE: each election row a key signs (ballot, withdrawal, decline, receipt, seating) builds on that key's earlier
-  rows of that election: a row that does not is the key saying two things, and the key is out of the election (a
-  device restored from an old backup included). The
-  fork is per verified signing key: return from `SeatRow::signing_key` the key whose signature the door verified
-  (the room key in a private room), never a client-supplied value; return `None` where the signer signed;
-- a decline as `SeatKind::Decline`, `of()` its election;
-- GUIDANCE (not a rule): build every other row a key signs on that key's own tips, so the rule above holds
-  whatever later becomes an election row;
-- the winner's own seating: an Offer of `moderate`, `Conf::Group`, policy `moderator_election`, signed by the
-  winner, `to()` the winner, `of()` the opening, citing its ballots. No `options()`;
-- each member's receipt of the seating as `SeatKind::Ack` with `of()` the seating: clean receipts by a strict
-  majority of the electorate, read as persons through the key view, the winner and the departed apart, close the
-  election. Departures are read as the reader's roster takes them.
-- The close takes a reader (`election_closed`): it reads the rows as that reader's roster TAKES them (its void, its
-  line, the removals it holds contested or out of force). A lay-down behind the reader's line ends no seat in its
-  roster and is no vacancy for its elections, until an act on its line is built on it. A reader holding rival ends
-  or openings its roster takes gets no closed answer: it waits.
-- **Residual, stated (beside H4):** when the election cites a holder's OLDER lay-down, a reader that acknowledged
-  only the newest head sees the seat empty (A out by the newer lay-down; the cited one is behind its line) until it
-  acknowledges the seating, and then it converges.
+**The moderator election and the lock** (CC 4.5.13 and CC 4.5.4 at `ee66f836`, 0.13.0; `models/causal_kernel/ELECTION.md` holds each rule with its sentence and a case for it). Nothing signed opens an election, and nothing closes one. A community with no duty holder is LOCKED, from its founding where the founding seats nobody. Its election is named by what every node holds: the room and the latest seating rows that count, read in the causal past of the row that names it (`seat::ElectionId`: the host hashes it, the kernel never does). Present:
+- each ballot as `SeatKind::Ballot` (its `ranking()` best first, up to three; more is a void ballot), each decline as `SeatKind::Decline`, and both with `election_id()` the id they name; a withdrawal of a ballot or a decline as `SeatKind::Withdraw` with `target()`;
+- the acceptance as an Offer of `moderate`, `Conf::Group`, policy `moderator_election`, signed by the winner, `to()` the winner, `election_id()` the id, `head()` the heads whose roster elects, `set()` the ids of exactly the ballots, withdrawals, declines, resignations and the revocations and evictions that show a person has no key that stands, which it counted over. A set that is not exactly the rows of the election in its causal past concludes nothing;
+- the windows as `SeatKind::WindowHeld` (`window_cand()` the candidate whose grace it holds, none for the ballot window) and `SeatKind::WindowLanded` (`window_held()` the held row), both signed by one roster member, each at the signer's own instant (`asserted()`): the ballot window is 86 400 seconds, a candidate's grace the record's `election_grace_secs` (`SeatRow::election_grace_secs`) or 86 400. No node's clock is read. Where `law.early_close` is `On` (the default) an acceptance counted over one ballot of every person of the electorate needs no landing;
+- the host's facts (`CutSpec::hold_facts`): who has the `minor` band, who has no accountable root, and the duty seats whose own stated end has passed. **A fact not stated seats nobody**: `None` (the default) means no key may hold the duty, and no election seats anybody;
+- three answers the seat rule cannot give from `R: SeatRow` alone, which the adopter gives through the kernel (as it gives `landing_stands`): `CutSpec::election_counts` by `seat::election_counts` (does the acceptance conclude over its own causal past), `CutSpec::election_stands` by `seat::election_stands` (which acceptances stand: the larger set; two different sets of equal size stand for nobody; the early close and the landing as the rows held show them; a candidate's grace passed over), `CutSpec::room_locked` by `seat::room_locked_in` (is the room locked in a row's past). **The defaults fail closed**: no election concludes or stands, and a room is locked, until the adopter answers;
+- `law.lock` (`seat::LockLaw`, `AsText` the default: locked from the founding where the founding seats nobody; only `NotRead` unlocks) and `law.early_close`. **State both in a hand-built law.** What the lock stops is `seat::LOCK_CLASSES`, held to `data/lock_table.tsv` (`tests/lock_table.rs`): a counted act over a locked room, a proposal of an admission and every acceptance of one are stopped with the reason `community_locked`; a ballot, a decline, an acceptance, a window row, a resignation, a person's withdrawal of their own row, and a report, objection or vote on a moderation action are not. A post is the node's own door's matter, not the reading's;
+- `seat::room_answer(c, law, spec, room, heads)` answers a host's question for one room: whether it is locked there, where the lock comes from (`LockSince`: the founding, or the latest rows that end a seat: the rows to look at, not each a proof of the last holder's), and the id its election has there. A head not held or not concluded, or no head at all, is a `RoomWait`, never an answer over fewer rows.
+
+Who holds a duty is read by key. A key is no holder when its person has no key that stands (`Ctx::holder_stands`): a revoked key, a key whose revocation stands with no rotation of it, a rotated key whose successor is revoked; a revoked DEVICE key that held a duty is still a holder where the person whose own roster names it has another key that stands (CC 4.5.4). A registered agent holds no duty as a person.
 
 ## Re-asking
 
@@ -776,7 +749,7 @@ community's record: a family's wire carries no `duty_holders` (its founders are 
   counted offer of a duty scope concludes nothing (CIRISConstitution#241): a members' admission count
   (`community_invite`, `counted()` `member`), a count under another policy, a count over another room. A
   counted unseat of a duty scope is likewise counted over the room (`over()` is read for no count). Where no
-  holder is left, present the election.
+  holder is left, the room is locked, and its election is the members' ballots and an acceptance (the section on the moderator election).
 - Every head a counted row names is a counted change over its own object, or its founding row (see "How a
   store presents a count" above). A count naming another room's row, or any other row, as a head concludes
   nothing.

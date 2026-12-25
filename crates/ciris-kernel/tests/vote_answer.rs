@@ -74,6 +74,7 @@ fn room_answers() {
         }
     }
     eprintln!("room_answer: {scenarios} scenarios, {rooms} room answers, {bad} disagreements");
+    report("the host's answer for a room against check_election.py (locked, since, id)", rooms, bad);
     assert_eq!(bad, 0);
     assert!(rooms > 0 || std::env::var("SEAT_FIXTURE").is_err());
 }

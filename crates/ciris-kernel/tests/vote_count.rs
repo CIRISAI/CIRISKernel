@@ -59,5 +59,6 @@ fn election_counts_by_model() {
         }
     }
     eprintln!("election_counts: {scen} scenarios ({standing_scen} with a standing acceptance), {rows_n} row answers, {bad} disagreements");
+    report("the moderator election's acceptances against check_election.py and check_election_close.py", rows_n, bad);
     assert_eq!(bad, 0);
 }
