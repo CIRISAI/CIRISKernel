@@ -54,8 +54,8 @@ use alloc::vec::Vec;
 use core::cell::RefCell;
 
 mod vote;
-pub use vote::{election_counts, election_stands, election_view_stop, room_locked_in, room_answer, LockClass, RoomWait, LockSince, RoomAnswer, LOCK_CLASSES};
-pub use vote::{BALLOT_WINDOW_SECS, ELECTION_RANKS, GRACE_SECS_DEFAULT};
+pub use vote::{election_counts, election_wiring, election_stands, election_view_stop, room_locked_in, room_answer, LockClass, RoomWait, LockSince, RoomAnswer, LOCK_CLASSES};
+pub use vote::{ViewStop, BALLOT_WINDOW_SECS, ELECTION_RANKS, GRACE_SECS_DEFAULT};
 
 /// What a seat is over: a row (a group is the row that founded it) or a key.
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
@@ -11323,6 +11323,12 @@ pub(crate) fn reader_ends<R: SeatRow, S: CutSpec<R>>(
     let g = &c.g;
     let by: BTreeMap<&R::Id, &R> = c.cs().iter().map(|&i| (g.row(i).id(), g.row(i))).collect();
     let hm = head_map(law, c.cs().iter().map(|&i| g.row(i)));
+    let all_rows: Vec<&R> = c.cs().iter().map(|&i| g.row(i)).collect();
+    let in_p = |a: &R::Id, b: &R::Id| match (g.idx(a), g.idx(b)) {
+        (Some(a), Some(b)) => g.in_past(a, b),
+        _ => false,
+    };
+    let sg = signs_by_past(&all_rows, &in_p, law, spec);
     let mut lines: BTreeMap<ObjOf<R>, Vec<usize>> = BTreeMap::new();
     let mut out = BTreeSet::new();
     for &w in c.cs() {
@@ -11336,6 +11342,14 @@ pub(crate) fn reader_ends<R: SeatRow, S: CutSpec<R>>(
         }
         let Some(room) = object_of(t, &|i| by.get(i).copied()) else { continue };
         if !community(&by, &room) {
+            continue;
+        }
+        // CC 4.5.13 (ruled, pin rc24 0e67aeec): an end a holder signs of their own seat binds every reader that holds it, whatever head the
+        // reader has acknowledged, as a resignation does: a withdrawal signed by the holder, or by a live device of the holder's person,
+        // of the holder's own seat is never behind a line. What stays is an end somebody else signs (a conferrer's withdrawal of the
+        // offer another holds the seat by).
+        let holders: BTreeSet<R::Key> = if t.seat_kind() == SeatKind::Offer { t.to().iter().cloned().collect() } else { BTreeSet::from([t.signer().clone()]) };
+        if sg(wr).iter().any(|k| holders.contains(k)) {
             continue;
         }
         let line = lines.entry(room.clone()).or_insert_with(|| {
@@ -14729,8 +14743,9 @@ fn count_under<R: SeatRow, S: CutSpec<R>>(
         let sub = concluded_in(p.order(), p.rows().chain(core::iter::once(r)));
         let Some(ri) = sub.g.idx(r.id()) else { return false };
         let past: Vec<usize> = sub.cs().iter().copied().filter(|&q| sub.g.in_past(q, ri)).collect();
-        let untaken = cache.map(|m| m.not_taken()).unwrap_or_default();
-        return spec.election_counts(&sub, law, ri, &past, &untaken);
+        // whether an acceptance concludes is read in its own causal past alone, alike on every node (CC 4.5.13, "One result on every node"):
+        // a reader's line, void and seat ends decide nothing here, so nothing is left untaken
+        return spec.election_counts(&sub, law, ri, &past, &BTreeSet::new());
     }
     let mut mem = count_members_in(p, law, spec, cache, f.body);
     if let Some((m, n)) = f.infra {
@@ -15114,7 +15129,7 @@ fn seat_rule_with<R: SeatRow, S: CutSpec<R>>(
                     }
                     // CC 4.5.13: a locked room (no duty holder in the row's causal past) admits, removes and acts on nothing but what
                     // `LOCK_CLASSES` exempts (the election's own rows, a resignation, a person's withdrawal of their own row)
-                    if vote::lock_stops(p, law, spec, cache, r) {
+                    if vote::lock_stops(p, law, spec, r) {
                         return false; // `community_locked`
                     }
                     // the changes void for this row (S'') are no heads of it and add nothing to its members; the
@@ -15170,7 +15185,7 @@ fn seat_rule_with<R: SeatRow, S: CutSpec<R>>(
         // an offer is accepted by its invited person from any live device (R1): the signer signs as the person, read in the
         // acceptance's own past
         // CC 4.5.13: the joiner's answer to an admission, and every acceptance of one, is stopped in a locked room (`community_locked`)
-        SeatKind::Accept | SeatKind::Proposal if vote::lock_stops(p, law, spec, cache, r) => false,
+        SeatKind::Accept | SeatKind::Proposal if vote::lock_stops(p, law, spec, r) => false,
         SeatKind::Accept => match r.of() {
             None => true,
             Some(o) => by.get(o).is_some_and(|o| {

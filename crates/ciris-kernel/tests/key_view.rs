@@ -12,9 +12,15 @@ use ciris_kernel::window::{self, WindowSpec};
 use common::*;
 use std::collections::{BTreeMap, BTreeSet};
 
+/// The facts the model reads a world under: stated, nobody a minor, everybody with a root.
+fn stated() -> ciris_kernel::seat::HoldFacts<String, String> {
+    ciris_kernel::seat::HoldFacts { minor: ciris_kernel::seat::Known::Is(BTreeSet::new()), no_root: ciris_kernel::seat::Known::Is(BTreeSet::new()), lapsed: BTreeSet::new() }
+}
+
 /// DictCut, with a key view.
 struct KeyCut<'k> {
     kv: Option<&'k dyn KeyView<String, String>>,
+    facts: ciris_kernel::seat::HoldFacts<String, String>,
 }
 
 impl CutSpec<TRow> for KeyCut<'_> {
@@ -43,6 +49,19 @@ impl CutSpec<TRow> for KeyCut<'_> {
     }
     fn key_view(&self) -> Option<&dyn KeyView<String, String>> {
         self.kv
+    }
+    // an adopter's own spec answers the election through the kernel (ADOPTING): the election's ballots are read through the key view
+    fn hold_facts(&self) -> Option<&ciris_kernel::seat::HoldFacts<String, String>> {
+        Some(&self.facts)
+    }
+    fn election_counts(&self, c: &Concluded<'_, TRow>, law: &SeatLaw, ai: usize, p: &[usize], untaken: &BTreeSet<String>) -> bool {
+        ciris_kernel::seat::election_counts(c, law, self, ai, p, untaken)
+    }
+    fn election_stands(&self, c: &Concluded<'_, TRow>, law: &SeatLaw, void: &BTreeSet<usize>, untaken: &BTreeSet<String>) -> Option<BTreeSet<usize>> {
+        Some(ciris_kernel::seat::election_stands(c, law, self, void, untaken))
+    }
+    fn room_locked(&self, c: &Concluded<'_, TRow>, law: &SeatLaw, obj: &Obj<String, String>, untaken: &BTreeSet<String>) -> bool {
+        ciris_kernel::seat::room_locked_in(c, law, self, obj, untaken)
     }
 }
 
@@ -98,7 +117,7 @@ fn key_view_cases() {
         let win = c.at("rule").s() == "window";
         let conclude_with = |spec: &KeyCut<'_>| conclude_rows(&seat_rows, win, &windows, &law, spec);
         // the counts final by acknowledgement, over the rows as they conclude with no key view
-        let plain = KeyCut { kv: None };
+        let plain = KeyCut { kv: None, facts: stated() };
         let c0 = conclude_with(&plain);
         // the self roster's acts concluded under the roster's own count, and the counts final over clean receipts
         let roster: BTreeSet<String> = self_roster_ends(&c0, &law, &plain);
@@ -112,7 +131,7 @@ fn key_view_cases() {
         }
         let reader = c.get("reader").and_then(|r| r.opt_s());
         let reading = KeyReading { c: &kc, reader, final_, roster };
-        let spec = KeyCut { kv: if c.at("view").b() { Some(&reading) } else { None } };
+        let spec = KeyCut { kv: if c.at("view").b() { Some(&reading) } else { None }, facts: stated() };
         let sc = conclude_with(&spec);
         // the row whose conclusion is read (x, or the case's probe), and a seat asked
         let probe = c.get("probe").map(|p| p.opt_s()).unwrap_or(Some("x".into()));
@@ -182,7 +201,7 @@ fn key_view_cases() {
         let seat_ids: BTreeSet<String> = d.at("seat").strs().into_iter().collect();
         let seat_rows: Vec<TRow> = all.iter().filter(|r| seat_ids.contains(&r.id)).cloned().collect();
         let kc = conclude(kept(&all, |_| true), conclude_rule_with_seat, None);
-        let plain = KeyCut { kv: None };
+        let plain = KeyCut { kv: None, facts: stated() };
         let c0 = conclude_rows(&seat_rows, false, &windows, &law, &plain);
         let roster = self_roster_ends(&c0, &law, &plain);
         let got = successor(&kc, &d.at("key").s().to_string(), None, &roster);
@@ -199,7 +218,7 @@ fn key_view_cases() {
         let seat_ids: BTreeSet<String> = d.at("seat").strs().into_iter().collect();
         let seat_rows: Vec<TRow> = all.iter().filter(|r| seat_ids.contains(&r.id)).cloned().collect();
         let kc = conclude(kept(&all, |_| true), conclude_rule_with_seat, None);
-        let plain = KeyCut { kv: None };
+        let plain = KeyCut { kv: None, facts: stated() };
         let c0 = conclude_rows(&seat_rows, false, &windows, &law, &plain);
         let roster = self_roster_ends(&c0, &law, &plain);
         let final_: BTreeSet<String> = (0..c0.g.len())

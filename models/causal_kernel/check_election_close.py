@@ -149,6 +149,15 @@ case("G12", "two early winners over different sets of equal size seat nobody",
 case("G13", "with the early close off the same room of two needs its landing",
      [G2_, LM, _b("bA", "A", "B"), _b("bB", "B", "B"), acc("ec", "B", ("bA", "bB"))], NOMOD("B"), "R19 (default: off)")
 
+
+# an acceptance that rests on the landing MUST name it: a landing in its causal past only through another row (a ballot that names it) is
+# not named, so the acceptance stands by the early close alone (CC 4.5.13)
+_bW = FX.ballot("bB", "B", "B", names=("wl",))
+case("G23", "the landing is in the acceptance's past through B's ballot, which names it, and the acceptance names none: concludes nothing",
+     [G2_, LM, _b("bA", "A", "B"), _bW, dict(acc("ec", "B", ("bA", "bB")), beside=True)] + window(signer="B"), NOMOD("B"), "R19 named")
+case("G23b", "the same acceptance naming the landing itself: seated",
+     [G2_, LM, _b("bA", "A", "B"), _bW, dict(acc("ec", "B", ("bA", "bB"), names=("wl",)), beside=True)] + window(signer="B"), MOD("B"), "R19 named")
+
 # the stale head that hides a voter: A the only moderator, B a member, A admits C and leaves; B accepts alone
 _SG = ST.found("g", "A", ("A", "B"), {"moderate": ("A",)}, cosigners=("B",))
 _AC = FX.admit("ac", "C", ("A", "B"), ("g",))
@@ -189,6 +198,7 @@ case("G22", "and made again naming the removal as its head, B is seated early",
 
 PLANTS = [
     ("early_reader_unread", "early_reader_unread", "R19 the early close trusts the head and ignores a person the reader holds"),
+    ("landing_any_in_past", "landing_any_in_past", "R19 a landing reached only through another row counts as named"),
     ("early_unread", "early_all_unread", "R19 early close read where not every person has a counted ballot"),
     ("close_unread", "close_unread", "R19 the ballot window's landing not asked"),
     ("window_any_signer", "window_any_signer", "R18 a held row and a landing by two members"),

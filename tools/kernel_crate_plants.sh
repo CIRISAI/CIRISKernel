@@ -2895,13 +2895,13 @@ plant 'lone admit: the least id a waiting row lacks is the first the caller list
 # the moderator election and the lock (CC 4.5.13, models/causal_kernel/ELECTION.md): one plant for each planted break of check_election.py and
 # check_election_close.py that the crate has a place for; each is caught by tests/vote_count.rs, tests/vote_answer.rs or tests/seat.rs over seat.json
 plant 'election: a seating behind the reader'"'"'s line read in C4 (the void left out of standing)' src/seat.rs 'spec.election_stands(c, law, &stale, &untaken)' 'spec.election_stands(c, law, &BTreeSet::new(), &untaken)'
-plant 'election R26: an acceptance concludes in a room with a duty holder (lock_unread_election)' src/seat/vote/count.rs 'if !self.id_read(p, &obj, &e) || !self.no_duty_holder(p, &obj) {' 'if !self.id_read(p, &obj, &e) || false {'
+plant 'election R26: an acceptance concludes in a room with a duty holder (lock_unread_election)' src/seat/vote/count.rs '        if !self.no_duty_holder(p, &obj) {' '        if false {'
 plant 'election R13: a person with no key that stands is of the electorate (keyless_unread)' src/seat/vote/count.rs 'roster.iter().filter(|k| self.keys_standing(p, k).is_empty()).cloned().collect();' 'BTreeSet::new();'
 plant 'election R15: a set may hold less than the election'"'"'s rows (set_open)' src/seat/vote/count.rs 'if have != expected {' 'if !have.is_subset(&expected) {'
 plant 'election R15: the set is unread (set_unread)' src/seat/vote/count.rs 'if have != expected {' 'if false {'
 plant 'election: a leaver votes (leaver_votes)' src/seat/vote/count.rs 'filter(|k| !left.contains(*k) && !keyless.contains(*k))' 'filter(|k| !keyless.contains(*k))'
 plant 'election R10: a ballot ranking more than three counts (ballot_ranks_unbounded)' src/seat/vote/count.rs 'if b.ranking().len() > ELECTION_RANKS {' 'if false {'
-plant 'election R9: disagreeing ballots, the first counts (disagree_first)' src/seat/vote/count.rs 'per.into_iter().filter(|(_, s)| s.len() == 1)' 'per.into_iter().filter(|(_, s)| !s.is_empty())'
+plant 'election R9: disagreeing ballots, the first counts (disagree_first)' src/seat/vote/count.rs 'if s.len() == 1 { s.into_iter().next()' 'if !s.is_empty() { s.into_iter().next()'
 plant 'election R22: a decline in the set is unread (election_decline_unread)' src/seat/vote/count.rs '                declined.insert(who);' '                let _ = who;'
 plant 'election R12: the floor is two whatever the electorate (floor_two)' src/seat/vote/count.rs 'let floor = electorate.len().min(2);' 'let floor = 2;'
 plant 'election R12: the floor is of the roster, not the electorate (floor_named)' src/seat/vote/count.rs 'let floor = electorate.len().min(2);' 'let floor = roster.len().min(2);'
@@ -2939,10 +2939,6 @@ plant 'lock: the lock stops nothing (lock_unread)' src/seat/vote.rs '    if law.
 plant 'lock: a holder with no key that stands still holds (holder_keys_unread)' src/seat/vote.rs '.any(|k| self.holder_stands(p, &k))' '.next().is_some()'
 plant 'lock: a registered agent'"'"'s duty seat holds the duty (agent_holder_counted)' src/seat/vote.rs 'filter(|k| !agents.contains(k) && !registered.contains(k))' 'filter(|k| !agents.contains(k))'
 plant 'lock: an agent-only founding takes the shortcut (shortcut_agent_unread)' src/seat/vote.rs 'self.id_seats(g).iter().any(|s| !agents.contains(&s.1))' '!self.id_seats(g).is_empty()'
-plant 'lock: a revoked device key holds nothing whatever its person has (device_holder_unread)' src/seat/vote.rs '        self.self_founders(p)
-            .into_iter()' '        self.self_founders(p)
-            .into_iter()
-            .filter(|_| false)'
 plant 'lock: a rotated key stands on its own (rotation_chain_unread)' src/seat/vote.rs 'match crate::key_end::successor(&sub, &cur, None, &roster) {' 'match None::<R::Key> {'
 plant 'lock: a lock row read for every room kind (lock_any_kind)' src/seat/vote.rs '(kind_of(self.law, &get, obj) == Some(CommunityKind::Community)).then_some(gi)' 'kind_of(self.law, &get, obj).is_some().then_some(gi)'
 plant 'lock: the lapsed seat is read as a live one (lapse_unread)' src/seat.rs '&& !spec.hold_facts().is_some_and(|f| f.lapsed.contains(' '&& !spec.hold_facts().is_some_and(|f| false && f.lapsed.contains('
@@ -3154,6 +3150,12 @@ plant 'entrenched: the heads a version names are unread (the record in force dec
         let Some(hi) = g.idx(h).filter(|hi| p.ancestors().binary_search(hi).is_ok()) else { continue };' '    for h in r.head().iter().take(0) {
         let Some(hi) = g.idx(h).filter(|hi| p.ancestors().binary_search(hi).is_ok()) else { continue };'
 plant 'election R6, R7: an id a row states is read nowhere (id_unread)' src/seat/vote/count.rs '        self.election_id(p, obj).as_ref() == Some(e)' '        true'
+plant 'lock: a revoked device key holds nothing whatever its person has (device_holder_unread)' src/seat/vote.rs '        matches!(mine.as_slice(), [one] if !self.keys_standing(p, one).is_empty())' '        matches!(mine.as_slice(), [one] if false && !self.keys_standing(p, one).is_empty())'
+plant 'lock: a roster that only names a revoked key is its person'"'"'s (named_holder_read)' src/seat/vote.rs 'self.self_founders(p).into_iter().filter(|person| person != k && self.seated_ever(p, person).contains(k)).collect();' 'self.self_founders(p).into_iter().filter(|person| person != k && self.keys_named_for(p, person).contains(k)).collect();'
+plant 'lock: a key seated in two persons'"'"' rosters speaks for the first (device_two_persons)' src/seat/vote.rs '        matches!(mine.as_slice(), [one] if !self.keys_standing(p, one).is_empty())' '        matches!(mine.as_slice(), [one, ..] if !self.keys_standing(p, one).is_empty())'
+plant 'election R19: a landing reached only through another row counts as named (landing_any_in_past)' src/seat/vote/count.rs '!self.closing_landings(p, &v.election, None, &v.roster, BALLOT_WINDOW_SECS).iter().any(named) {' '!self.closing_landings(p, &v.election, None, &v.roster, BALLOT_WINDOW_SECS).iter().any(|_| true) {'
+plant 'election R19: a landing reached only through another row counts as named for the standing (landing_any_in_past_standing)' src/seat/vote/count.rs 'self.closing_landings(&pa, &e, None, &v.roster, BALLOT_WINDOW_SECS).iter().any(|l| a.names().contains(self.row(*l).id()));' 'self.closing_landings(&pa, &e, None, &v.roster, BALLOT_WINDOW_SECS).iter().any(|_| true);'
+plant 'election R22: a grace that overflows in ticks passes a candidate over (overflow_elapsed)' src/seat/vote/count.rs '        secs.checked_mul(ticks_per_second(self.law))' '        Some(secs.saturating_mul(ticks_per_second(self.law)).min(0))'
 if [ "$n" -eq 1 ]; then
   echo "ciris-kernel plants: $caught of $total caught"
 else

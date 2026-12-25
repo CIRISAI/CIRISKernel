@@ -12,7 +12,7 @@ use super::{
     HoldFacts, Persons, SeatKind, SeatLaw, SeatRow, Seats, AGENT,
 };
 mod count;
-pub use count::{BALLOT_WINDOW_SECS, GRACE_SECS_DEFAULT};
+pub use count::{ViewStop, BALLOT_WINDOW_SECS, GRACE_SECS_DEFAULT};
 use crate::cut::CutSpec;
 use crate::key_end::KeyEndRow;
 use crate::layers::Concluded;
@@ -149,10 +149,12 @@ impl<'c, 'a, R: SeatRow + KeyEndRow, S: CutSpec<R>> Ctx<'c, 'a, R, S> {
             return true;
         }
         // a holder with another standing key of their own identity is still a holder (CC 4.5.4): a revoked device key has no voice of
-        // its own, so the person behind it is the one whose own roster names it
-        self.self_founders(p)
-            .into_iter()
-            .any(|person| &person != k && self.keys_named_for(p, &person).contains(k) && !self.keys_standing(p, &person).is_empty())
+        // its own, so the person behind it is the one whose own roster SEATED it, with its consent (a roster that only names it, or
+        // offers it and is never answered, is none), and exactly one such person: a key seated in two persons' rosters speaks for
+        // neither
+        let mine: Vec<R::Key> =
+            self.self_founders(p).into_iter().filter(|person| person != k && self.seated_ever(p, person).contains(k)).collect();
+        matches!(mine.as_slice(), [one] if !self.keys_standing(p, one).is_empty())
     }
 
     /// A community with no person holding a duty over it in the seats over the causal past `p` (an agent holds no duty as a
@@ -438,7 +440,7 @@ pub fn election_view_stop<R: SeatRow + KeyEndRow, S: CutSpec<R>>(
     spec: &S,
     ai: usize,
     p: &[usize],
-) -> Option<alloc::string::String> {
+) -> Option<ViewStop> {
     let memo = MembersAt::<R>::default();
     let none = BTreeSet::new();
     let ctx = Ctx { c, law, spec, memo: &memo, facts: spec.hold_facts(), untaken: &none };
@@ -499,7 +501,6 @@ pub(super) fn lock_stops<'a, R: SeatRow + 'a, S: CutSpec<R>>(
     p: &crate::layers::Past<'_, 'a, R>,
     law: &SeatLaw,
     spec: &S,
-    cache: Option<&MembersAt<R>>,
     r: &'a R,
 ) -> bool {
     if law.lock == super::LockLaw::NotRead {
@@ -519,6 +520,40 @@ pub(super) fn lock_stops<'a, R: SeatRow + 'a, S: CutSpec<R>>(
         return false;
     }
     let sub = concluded_in(p.order(), p.rows());
-    let untaken = cache.map(|m| m.not_taken()).unwrap_or_default();
-    spec.room_locked(&sub, law, &obj, &untaken)
+    // the lock's verdict is read in the row's own causal past alone, alike on every node: a reader's line, void and seat ends decide nothing
+    spec.room_locked(&sub, law, &obj, &BTreeSet::new())
+}
+
+/// Whether an adopter's own [`CutSpec`] answers the election, which it gives through the kernel: the names of the answers it does NOT give
+/// like the kernel's, empty where it gives them all. A spec that forgets one gets rooms that can never elect (the defaults fail closed), with
+/// no word, so every adopter runs this once over its own spec and a small world of its own rows: `acceptance` (an index of `c`) is an
+/// acceptance of the election that concludes and stands, over the room `locked`, which is locked in its past; `open` is a room with a duty
+/// holder; `c` is the world concluded under the adopter's own spec, so an acceptance that does not conclude there names `election_counts`.
+/// `hold_facts` is a fact, not a reading: it is named where the spec states none.
+pub fn election_wiring<R: SeatRow + KeyEndRow, S: CutSpec<R>>(
+    c: &Concluded<'_, R>,
+    law: &SeatLaw,
+    spec: &S,
+    acceptance: usize,
+    locked: &ObjOf<R>,
+    open: &ObjOf<R>,
+) -> Vec<&'static str> {
+    let none = BTreeSet::new();
+    let past: Vec<usize> = c.cs().iter().copied().filter(|&q| c.g.in_past(q, acceptance)).collect();
+    let mut out = Vec::new();
+    if spec.hold_facts().is_none() {
+        out.push("hold_facts");
+    }
+    if !c.concluded(acceptance) || spec.election_counts(c, law, acceptance, &past, &none) != election_counts(c, law, spec, acceptance, &past, &none) {
+        out.push("election_counts");
+    }
+    if spec.election_stands(c, law, &BTreeSet::new(), &none) != Some(election_stands(c, law, spec, &BTreeSet::new(), &none)) {
+        out.push("election_stands");
+    }
+    if spec.room_locked(c, law, locked, &none) != room_locked_in(c, law, spec, locked, &none)
+        || spec.room_locked(c, law, open, &none) != room_locked_in(c, law, spec, open, &none)
+    {
+        out.push("room_locked");
+    }
+    out
 }

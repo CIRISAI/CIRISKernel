@@ -2781,12 +2781,25 @@ def election_id(P, past, obj):
     return _pm("eid", P, f, (obj,))
 
 
+class _alike:
+    """The reading of the lock and of an election's acceptance is the row's own causal past and the same on every node (CC 4.5.13, "One
+    result on every node"): a reader's line, void and seat ends decide neither whether an acceptance concludes nor whether the lock stops a
+    row. MUTATION reader_decides_lock: the reader's void and ends are read there."""
+    def __enter__(self):
+        if "reader_decides_lock" in MUT: return
+        self.pushed = True
+        _RVOID.append(frozenset()); _RENDS.append(frozenset())
+    def __exit__(self, *a):
+        if getattr(self, "pushed", False): _RVOID.pop(); _RENDS.pop()
+
+
 def no_duty_holder(P, obj, by=None):
     """A community with no person holding a duty over it in the seats over the causal past P (the agents apart: an agent
     holds no duty as a person). The fact the election needs (CC 4.5.13: "a community with no duty holder left"); from the
     founding where the founding record seats nobody. Families, self rosters, voices, infrastructure rooms and affiliations
     have none (they have no such election). MUTATION lock_any_kind: every kind of room."""
     def f():
+      with _alike():
         b = by or {q["id"]: q for q in P}
         if obj not in b or (kind_of(b, obj) != "community" and "lock_any_kind" not in MUT): return False
         g = b[obj]
@@ -2800,6 +2813,7 @@ def no_duty_holder(P, obj, by=None):
             return False
         Q = seats_of(taken(P))
         hold = Q.holders("duty", obj) - Q.holders(AGENT, obj)
+        if "laydown_by_removed_vacates" in MUT and any(q["kind"] == "withdraw" and q.get("scope") for q in P): hold = set()   # MUTATION: any lay-down, a removed key's too, empties the room
         if "agent_holder_counted" not in MUT: hold = hold - registered_agents(P)        # MUTATION: a registered agent's duty seat holds the duty
         if "holder_keys_unread" not in MUT:            # a holder with no key of its own identity that stands is no duty holder
             hold = {k for k in hold if holder_stands(P, k)}
@@ -2937,11 +2951,27 @@ def holder_stands(P, k):
     rp = rep_of(_np(P), k)
     if (rp is not None and k in keys_standing(P, rp)) or keys_standing(P, k): return True
     if "device_holder_unread" in MUT: return False        # MUTATION: a revoked device key holds nothing, whatever its person has
-    # a holder with another standing key of their own identity is still a holder (CC 4.5.4): the revoked device key has no voice, so the
-    # person behind it is the one whose own roster names it
+    # a holder with another standing key of their own identity is still a holder (CC 4.5.4): a revoked device key has no voice of its
+    # own, so the person behind it is the one whose own roster SEATED it, with its consent (never one that only names it), and exactly
+    # one such person: a key seated in two persons' rosters speaks for neither
     by = {q["id"]: q for q in P}
     persons = {g["signer"] for g in P if g["kind"] == "offer" and g.get("obj") == g["id"] and kind_of(by, g["id"]) in SELF_KINDS}
-    return any(p != k and k in keys_named_for(P, p) and keys_standing(P, p) for p in persons)
+    if "named_holder_read" in MUT:                         # MUTATION: any roster that names the key, seated or not
+        return any(p != k and k in keys_named_for(P, p) and keys_standing(P, p) for p in persons)
+    mine = [p for p in persons if p != k and k in seated_ever(P, p)]
+    if "device_two_persons" in MUT: return bool(mine) and bool(keys_standing(P, mine[0]))     # MUTATION: a key of two persons speaks for the first
+    return len(mine) == 1 and bool(keys_standing(P, mine[0]))
+
+
+def seated_ever(P, person):
+    """The keys the person's own roster seated, with their consent, whatever has ended since (no eviction, withdrawal or revocation
+    read), and the genesis key: person_keys_ever less the keys that were only offered."""
+    Pe = [q for q in _np(P) if q["kind"] not in ("unseat", "withdraw")]
+    by = {q["id"]: q for q in Pe}
+    selves = [g["id"] for g in Pe if g["kind"] == "offer" and g.get("obj") == g["id"] and g["signer"] == person
+              and kind_of(by, g["id"]) in SELF_KINDS]
+    Q = seats_of(Pe)
+    return {person} | {k for g in selves for k in Q.holders(by[g]["scope"], g)}
 
 
 def acceptance_view(a, P, past):
@@ -3047,6 +3077,11 @@ def _early_in_past(v):
 
 
 def election_count(r, P, past, by):
+    with _alike():
+        return _election_count(r, P, past, by)
+
+
+def _election_count(r, P, past, by):
     """Whether acceptance r CONCLUDES (over its own concluded past P): the view holds, and its signer is the winner, or
     the winner's runoff successor once the winners ahead of it declined (the yield itself, once the passed over are
     read, is election_standing's). The seating is the winner's own."""
@@ -3059,7 +3094,12 @@ def election_count(r, P, past, by):
     # the acceptance rests on the landing it names (a closing landing in its own causal past) or on the early close in its own
     # past; one that has neither concludes nothing, and the winner signs again once they hold the landing
     by_ = {q["id"]: q for q in P}
-    if not (_early_in_past(v) or closing_landings(P, past, by_, r["of"], None, v["roster"], _window_secs(), r["obj"])): return False
+    # the landing it rests on must be NAMED by the acceptance (CC 4.5.13: "An acceptance that rests on that landing MUST name it. One that
+    # names no landing stands by the early close alone"): a landing that is only reached through another row is not named
+    # (MUTATION landing_any_in_past: any closing landing in its causal past)
+    named_ = lambda L: "landing_any_in_past" in MUT or L["id"] in r.get("names", ())
+    if not (_early_in_past(v) or [L for L in closing_landings(P, past, by_, r["of"], None, v["roster"], _window_secs(), r["obj"]) if named_(L)]):
+        return False
     order = RUNOFF(v["folded"], sorted(v["cands"] - v["declined"]), 1, declared=False)
     return me in order and (r["signer"] == me or "seating_any_signer" in MUT)
 
@@ -3101,7 +3141,8 @@ def _valid_acceptance(a, rows, past):
     if v is None: return False
     me = a["to"][0]
     Pa = [q for q in rows if past(q["id"], a["id"])]
-    landed = bool(closing_landings(Pa, past, {q["id"]: q for q in Pa}, E, None, v["roster"], _window_secs(), obj))   # the landing it names
+    landed = bool([L for L in closing_landings(Pa, past, {q["id"]: q for q in Pa}, E, None, v["roster"], _window_secs(), obj)
+                   if "landing_any_in_past" in MUT or L["id"] in a.get("names", ())])      # the landing it names
     early = _early_in_past(v)
     if early and "early_reader_unread" not in MUT:
         # the electorate for the early close is also read from the newest heads among the rows the reader holds: a person of
@@ -5131,6 +5172,12 @@ def reader_ends(S, own):
         t = S.by.get(w.get("target"))
         room = CP.object_of(t, S.by) if t is not None and t["kind"] in ("offer", "accept") else None
         if room is None or room not in S.by or not community(S.by, room): continue
+        # CC 4.5.13 (ruled, pin rc24 0e67aeec): "An end a holder signs of their own seat binds every reader that holds it, whatever head
+        # that reader has acknowledged, as a resignation does": a withdrawal signed by the holder, or by a live device of the holder's
+        # person, of the holder's own seat is never behind a line (MUTATION own_end_behind_line: it is, as H4 had it)
+        if "own_end_behind_line" not in MUT:
+            holders = set(t["to"]) if t["kind"] == "offer" else {t["signer"]}
+            if signs_as(S.by, lambda x, y: bool(S.C.get(x["id"])) and x["id"] in S.anc.get(y["id"], ()), w, S.Cs) & holders: continue
         if room not in lines: lines[room] = CP.own_line(S, own, room)
         if not lines[room]: continue
         hs = newest(tuple(n for n in w["names"] if n in S.by and change(S.by[n], room, S.by)), past) or (room,)

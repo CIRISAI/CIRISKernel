@@ -411,9 +411,9 @@ case("H08c", "a key offered and never accepted is no key of A's: A's founding ke
      [dict(room(2), names=("ad2",)), _SA2, _adx, _rA, _bBk(("rvA",)), acc("ec", "B", ("bB", "rvA"), names=("rvA",))], MOD("B"), "R13", early="on")
 _SB = ST.offer("SB", "B", ("B", "A"), "self", "@", "self")
 case("H08d", "B's self roster lists A's key without A's consent: nothing changes about A (A not revoked: still a holder, nothing)",
-     [room(2), _SB, _bBk(("g",)), acc("ec", "B", ("bB",), names=("g",))], NOMOD("B"), "R13", early="on")
-case("H08e", "...and A's key revoked: B's roster adds nothing, A has no key that stands, B seated",
-     [room(2), _SB, _rA, _bBk(("rvA",)), acc("ec", "B", ("bB", "rvA"), names=("rvA",))], MOD("B"), "R13", early="on")
+     [room(2), _SB, _bBk(("g", "SB")), acc("ec", "B", ("bB",), names=("g", "SB"))], NOMOD("B"), "R13", early="on")
+case("H08e", "...and A's key revoked: B's roster adds nothing, A has no key that stands, B seated (B's roster is in the acceptance's past)",
+     [room(2), _SB, _rA, _bBk(("rvA", "SB")), acc("ec", "B", ("bB", "rvA"), names=("rvA", "SB"))], MOD("B"), "R13", early="on")
 case("H08f", "a device row the acceptance's past lacks (private to A, the node holds it): the election stands",
      [room(2), _SA2, _sadd("ad2", "a2", ("A",), ("SA",)), _rA, _bBk(("rvA",)), acc("ec", "B", ("bB", "rvA"), names=("rvA",))], MOD("B"),
      "R13", early="on")
@@ -424,7 +424,7 @@ case("H08f", "a device row the acceptance's past lacks (private to A, the node h
 # with another standing key of their own identity is still a holder (CC 4.5.4); the revoked device has no voice of its own, so the person
 # behind it is the one the rosters name (keys_named_for). MUTATION device_holder_unread: only the key's own voice is read
 _SAd = ST.offer("SA", "A", ("A",), "self", "@", "self")
-_add = _sadd("ad2", "a2", ("A",), ("SA",))
+_add = ST.offer("ad2", "A", "a2", "self", "SA", "group", ("SA",), head=("SA",), policy="self_roster_add", counted="self", cosigners=("a2",))   # a2 consents
 _Gd = ST.found("g", "a2", ("a2", "B"), {"moderate": ("a2",)}, cosigners=("B",), names=("ad2",))
 _rva2 = KE.revoke("rva2", "a2", 0, names=("g",))
 case("H11", "the moderator is A's device a2 and a2 is revoked: A still has a key that stands, so A still holds the duty: not locked, nothing seats",
@@ -432,6 +432,22 @@ case("H11", "the moderator is A's device a2 and a2 is revoked: A still has a key
 case("H11b", "...and with A's other key revoked as well, A has none: the room is locked, B seated (the revocations named in the set)",
      [_SAd, _add, _Gd, _rva2, KE.revoke("rvA", "A", 0, names=("g",)), wb("bB", "B", "B", names=("rva2", "rvA")),
       acc("ec", "B", ("bB", "rva2"), names=("rva2", "rvA"))], MOD("B"), "R26", early="on")
+
+
+# a revoked key that held the duty is still a holder only where ONE person's own roster seated it with the key's consent: a stranger's
+# list that names it (Z1), or offers it and is never answered (Z2), keeps no room unlocked; a key seated in two persons' lists speaks for
+# neither (Z3)
+_ab2 = ST.offer("ab2", "B", "A", "self", "SB", "group", ("SB",), head=("SB",), policy="self_roster_add", counted="self", cosigners=())
+_SB1 = ST.offer("SB", "B", ("B",), "self", "@", "self")
+case("Z1", "B's own list names A's revoked key without A's consent: A has no key, the room is locked, B seated",
+     [room(2), _SB, _rA, _bBk(("rvA", "SB")), acc("ec", "B", ("bB", "rvA"), names=("rvA", "SB"))], MOD("B"), "R26", early="on")
+case("Z2", "B's list founded with B alone, A's key offered later and never answered: the same",
+     [room(2), _SB1, _ab2, _rA, _bBk(("rvA", "ab2")), acc("ec", "B", ("bB", "rvA"), names=("rvA", "ab2"))], MOD("B"), "R26", early="on")
+_SBc = ST.offer("SB", "B", ("B", "A"), "self", "@", "self", cosigners=("A",))
+_SCc = ST.offer("SC", "C", ("C", "A"), "self", "@", "self", cosigners=("A",))
+case("Z3", "A's key is seated in the lists of two persons, B and C: it speaks for neither; A revoked, the room is locked, B seated",
+     [room(3), _SBc, _SCc, _rA, wb("bB", "B", "B", names=("rvA", "SB", "SC")), wb("bC", "C", "B", names=("rvA", "SB", "SC")),
+      acc("ec", "B", ("bB", "bC", "rvA"), names=("rvA", "SB", "SC"))], MOD("B"), "R26", early="on")
 
 # a key that was ROTATED is not a key that ended (CC 2.4.1.1; the ruling (1) on r114, key_end.revocation_stands): a revocation is no end
 # while a rotation of the key stands, in its past or concurrent with it; a rotation with the revocation in ITS past concludes nothing;
@@ -563,6 +579,8 @@ PLANTS = [
     ("rotation_ends_key", "rotation_ends_key", "R26 a rotated key read as an ended key"),
     ("rotation_chain_unread", "rotation_chain_unread", "R26 a person lives through the key she was rotated to (the chain unread)"),
     ("revocation_without_rotation", "ke:retired_key_revokes", "R26 a revocation read without the rotation concurrent with it"),
+    ("named_holder_read", "named_holder_read", "R26 a revoked device key is its person's where a roster only names it"),
+    ("device_two_persons", "device_two_persons", "R26 a key seated in two persons' rosters speaks for the first"),
     ("device_holder_unread", "device_holder_unread", "R26 a revoked device key holds nothing, whatever its person has"),
     ("holder_keys_unread", "holder_keys_unread", "R26 a holder with no key that stands still holds"),
     ("ineligible_unread", "ineligible_unread", "R25 a minor or a person with no root is a candidate"),

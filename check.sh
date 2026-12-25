@@ -89,6 +89,7 @@ step "check_recall (a recall)"            recall    python3 -I models/causal_ker
 step "check_ranked (ranked choice)"       ranked    python3 -I models/causal_kernel/check_ranked.py
 step "check_election (the count, the id, the lock)" election  python3 -I models/causal_kernel/check_election.py
 step "check_election_close (windows, which stands)" elclose python3 -I models/causal_kernel/check_election_close.py
+step "check_reader_alike (the election and the lock read alike for every reader)" readeralike python3 -I models/causal_kernel/check_reader_alike.py
 step "check_election_rows (the author's model)" elrows  python3 -I models/causal_kernel/check_election_rows.py
 step "check_lock_table (a family's lock)"  locktab   python3 -I models/causal_kernel/check_lock_table.py
 step "check_lock_classes (the seat model's classes)" lockcls python3 -I models/causal_kernel/check_lock_classes.py
