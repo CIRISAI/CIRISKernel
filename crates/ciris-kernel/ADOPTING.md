@@ -2678,3 +2678,25 @@ person who joined the room.
   view from the first and the links from the second, makes one for each step.
 - A `CutSpec` that wraps another forwards `roster_memo()`, as it forwards every other method. `cut::WithRosters` wraps a spec and gives it a memo; several questions over one conclusion may share it.
 - All the key grants of one mint may be asked over one set, the room's rows and all of them, in place of a set for each grant.
+
+## Tips of a roster, and a key grant that names several heads (`seat`, 0.13.0; CC 2.7.8)
+
+**`head()` must return every head a row names.** `SeatRow::head()` is the slice `refs.head` followed by `refs.further_heads`, as one set. Its default is empty. A key grant, an
+audience's placement, an MLS Commit and every counted or lone act are read at the fold of all the heads `head()` returns (`members_at_row`, `members_at`); a host that returns
+`refs.head` alone reads a row at one head, and a grant between two members who were admitted concurrently concludes nothing.
+
+**Three items say what the record version states, for the comparison of tips.** Where a roster has several tips and the record versions in force at them differ in `consensus_protocol`,
+`consensus_protocol_entrenched`, `policy` or `membership`, the roster is the members common to them until a version names the tips. Each of the three is read on the record row, the founding
+record or a change of the record (a counted offer of scope `record` that states `consensus_protocol`):
+
+| Item | Return | Meaning |
+|---|---|---|
+| `regime_entrenched()` | `Fact<bool>` | `Stated(b)`: the record states the flag. `Unstated`: it states none, and reads false. |
+| `regime_policy()` | `Fact<&Word>` | `Stated(w)`: the record states a `policy`; `w` is any string that is equal exactly when two policy maps are equal, such as the hex of the SHA-256 of the member's canonical encoding. `Unstated`: the record carries none; it equals another absent one and nothing stated, a stated empty map included. |
+| `regime_membership()` | `Fact<bool>` | `Stated(true)`: private. `Stated(false)`: public. `Unstated`: the record states none; a change of the record then has the founding record's, and a founding record reads public. |
+
+- **The default of all three is `Fact::Unread`**: the host does not read the member. A fact the host does not give never makes two versions equal, so tips under two different record
+  versions wait at their common members. Two tips under one record version are equal whatever the version leaves unread.
+- Do not return the row's own `policy()`, the act's word, and do not return `private_room()` for `regime_membership()`: that reads the founding row only and cannot say it is unread.
+- Answer `protocol_entrenched()` and `regime_entrenched()` both. `protocol_entrenched()` is the flag the version states: `Some(true)`, or `None` where it states none (`Some(false)` and `None` are one act). A version that names an entrenched head and does not return `Some(true)` concludes nothing, so a host that does not read the flag sees its changes of an entrenched room stop, which is the safe side.
+- A host that answers all three from its rows gets the text's comparison; one that answers none gets the wait between record versions and no other change.

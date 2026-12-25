@@ -141,6 +141,39 @@ pub enum LoneWindow {
     Secs(u64),
 }
 
+/// What a record row says of a member the tips of a roster are compared by (CC 2.7.8, "The protocol and policy in force at a
+/// head": `consensus_protocol_entrenched`, `policy`, `membership`, "compared by equality"). The one shape the host answers it in,
+/// with the default [`Fact::Unread`]: a fact the host does not give never makes two versions equal.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Fact<T> {
+    /// The host does not read the member. Two tips under different record versions that leave it unread wait at their common
+    /// members; two tips under one record version are equal without reading it.
+    #[default]
+    Unread,
+    /// The record states none: the member is absent. Its reading is the text's default (entrenched false, membership public)
+    /// and, for the record's `policy`, only absent.
+    Unstated,
+    /// The record states this value.
+    Stated(T),
+}
+
+/// How the regime of a tip holds one member: absent, a value, or unread by the version `I` (equal to nothing but itself).
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
+enum Held<V, I> {
+    Absent,
+    Val(V),
+    Unread(I),
+}
+
+/// The regime of a tip: the protocol, the entrenched flag, the record's policy, the membership, and a founders' seating.
+type Regime<'a, R> = (
+    Option<&'a <R as SeatRow>::Word>,
+    Held<bool, &'a <R as Row>::Id>,
+    Held<&'a <R as SeatRow>::Word, &'a <R as Row>::Id>,
+    Held<bool, &'a <R as Row>::Id>,
+    Option<usize>,
+);
+
 /// What a row is, as the seat reads it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum SeatKind {
@@ -377,9 +410,11 @@ pub trait SeatRow: Row {
     fn target_key(&self) -> Option<&Self::Key> {
         None
     }
-    /// A group's record: `consensus_protocol_entrenched`, or `None` where the row states none (a change that
-    /// states none leaves the flag as it is). On the record in force, a change of its `consensus_protocol`, or of
-    /// this flag, concludes nothing (F5); every other amendment concludes under the protocol. Default `None`.
+    /// A group's record: `consensus_protocol_entrenched`, or `None` where the record states none. `None` is "the record states
+    /// none", and it reads false (CC 2.6.1): stating false and leaving it out are one act. A version that names an entrenched head
+    /// and does not state `true` concludes nothing (CC 3.3.4 "Consensus-protocol amendment", ruled 2026-12-25; F5), so a change
+    /// that states none no longer leaves the flag as it is. A host that does not read the flag at all returns `None` and sees its
+    /// changes of an entrenched room stop, the safe side. Default `None`.
     fn protocol_entrenched(&self) -> Option<bool> {
         None
     }
@@ -627,6 +662,28 @@ pub trait SeatRow: Row {
     /// found a new room). A seating finality refuses there is the text's `membership_room_key_ended`.
     fn private_room(&self) -> bool {
         false
+    }
+    /// The record version's `consensus_protocol_entrenched` as the tips of a roster are compared by it (CC 2.7.8; absent reads
+    /// false, CC 2.6.1). Not [`SeatRow::protocol_entrenched`], which the F5 rule reads and whose `None` cannot say whether the host
+    /// reads the flag. Default [`Fact::Unread`]: two tips under different record versions then wait at their common members.
+    /// [`Fact::Stated`] `(b)`: the record states `b`; [`Fact::Unstated`]: it states none.
+    fn regime_entrenched(&self) -> Fact<bool> {
+        Fact::Unread
+    }
+    /// The record version's `policy` member as the tips of a roster are compared by it (CC 2.7.8): an opaque word that is equal
+    /// exactly when the two policy maps are equal, such as the hex of the digest of the member's canonical encoding (the crate
+    /// compares it by equality and reads nothing in it). Not [`SeatRow::policy`], which is the act's own word. [`Fact::Unstated`]:
+    /// the record carries no `policy`, which equals only another absent one (no sentence gives it a value, so a stated empty map
+    /// differs from it). Default [`Fact::Unread`].
+    fn regime_policy(&self) -> Fact<&Self::Word> {
+        Fact::Unread
+    }
+    /// The record version's `membership` as the tips of a roster are compared by it (CC 2.7.8; [`Fact::Stated`] `(true)`: private).
+    /// Absent reads public (CC 2.6.1). A room is private or public by its founding record and no change moves it (CC 3.3.2), so a
+    /// change that states none ([`Fact::Unstated`]) has the founding record's. Not [`SeatRow::private_room`] (a plain bool read on the
+    /// founding row, which cannot say it is unread). Default [`Fact::Unread`].
+    fn regime_membership(&self) -> Fact<bool> {
+        Fact::Unread
     }
 }
 
@@ -1394,6 +1451,33 @@ pub fn protocol_of<'a, R: SeatRow, S: CutSpec<R>>(
     protocol_record(p, law, spec, obj).and_then(|g| g.consensus_protocol())
 }
 
+/// The regime a record version `rec` puts a tip under (CC 2.7.8 "compared by equality"; the reference is `seat.regime_fields`): its
+/// protocol, its entrenched flag (absent reads false), its `policy` (absent equals only absent) and its `membership` (absent reads
+/// public; a change that states none has the `founding` record's). A member the host does not read is held as that version's own, equal
+/// to nothing but itself, so two different versions that leave it unread wait; two tips under one version hold the same value.
+fn record_regime<'a, R: SeatRow>(
+    rec: Option<&'a R>,
+    founding: Option<&'a R>,
+) -> (Option<&'a R::Word>, Held<bool, &'a R::Id>, Held<&'a R::Word, &'a R::Id>, Held<bool, &'a R::Id>) {
+    let Some(rec) = rec else { return (None, Held::Absent, Held::Absent, Held::Absent) };
+    let flag = |r: &'a R, f: Fact<bool>| match f {
+        Fact::Unread => Held::Unread(r.id()),
+        Fact::Unstated => Held::Val(false),
+        Fact::Stated(b) => Held::Val(b),
+    };
+    let entrenched = flag(rec, rec.regime_entrenched());
+    let policy = match rec.regime_policy() {
+        Fact::Unread => Held::Unread(rec.id()),
+        Fact::Unstated => Held::Absent,
+        Fact::Stated(w) => Held::Val(w),
+    };
+    let membership = match (rec.regime_membership(), founding) {
+        (Fact::Unstated, Some(f)) if f.id() != rec.id() => flag(f, f.regime_membership()),
+        (m, _) => flag(rec, m),
+    };
+    (rec.consensus_protocol(), entrenched, policy, membership)
+}
+
 /// The founders an infrastructure community's founding row seats: its distinct signers that are among its `to()` (a
 /// signer it does not name is seated in nothing, and no founder). The founding record's word is checked against their
 /// number; every later count reads the founder seats at its own heads (P1, Q5).
@@ -1777,33 +1861,52 @@ fn policy_in_force<'a, R: SeatRow, S: CutSpec<R>>(
     Ok(out)
 }
 
-/// Whether change `r` of the record is allowed by its entrenchment (F5, the one place it is read): on a record in
-/// force ([`protocol_record`]) carrying [`SeatRow::protocol_entrenched`], a change stating another protocol, or one
-/// stating a protocol without the flag (a change of the flag), concludes nothing; a change that states no protocol (a
-/// rename, a role, metadata) is allowed. A record not entrenched allows every change.
+/// Whether change `r` of the record is allowed by its entrenchment (F5, the one place it is read; CC 3.3.4 "Consensus-protocol
+/// amendment", ruled 2026-12-25): a version that names an entrenched head concludes nothing unless it states
+/// [`SeatRow::protocol_entrenched`] `Some(true)`. Stating false and leaving it out are one act. A version that states a protocol
+/// states the protocol in force there (under `weighted`, its weights and threshold too); an infrastructure record's basis stays
+/// `founders`. Each head the version names is read in its own past, so a version naming two heads of which one is entrenched is under
+/// the entrenched one. Where none of them is, or it names none, the record in force in its own past is read, so naming an older head
+/// escapes nothing. A version of a record entrenched at neither is allowed whatever it states. The reference is `seat.entrenchment_allows`.
 fn entrenchment_allows<R: SeatRow, S: CutSpec<R>>(law: &SeatLaw, spec: &S, p: &Past<'_, '_, R>, r: &R) -> bool {
     let Some(obj) = r.obj() else { return true };
-    let Some(rec) = protocol_record(p, law, spec, &obj) else { return true };
-    if rec.protocol_entrenched() != Some(true) {
+    let entrenched = |rec: &R| rec.protocol_entrenched() == Some(true);
+    let g = p.graph();
+    let mut recs: Vec<&R> = Vec::new();
+    for h in r.head() {
+        let Some(hi) = g.idx(h).filter(|hi| p.ancestors().binary_search(hi).is_ok()) else { continue };
+        let mut anc = in_past_of(g, p.ancestors().iter().copied(), hi);
+        anc.push(hi);
+        anc.sort_unstable();
+        anc.dedup();
+        let ph = Past::new(g, hi, &anc);
+        if let Some(rec) = protocol_record(&ph, law, spec, &obj).filter(|x| entrenched(x)) {
+            recs.push(rec);
+        }
+    }
+    if recs.is_empty() {
+        recs.extend(protocol_record(p, law, spec, &obj).filter(|x| entrenched(x)));
+    }
+    if recs.is_empty() {
         return true;
+    }
+    if r.protocol_entrenched() != Some(true) {
+        return false;
     }
     if kind_of(law, &|i| p.get(i), &obj) == Some(CommunityKind::Infrastructure) {
         // an infrastructure record's entrenchment means no WEAKENING (CC 3.2): its basis stays `founders`, the flag
         // stays, and M is never lowered (the count checks M against the present one, with the founders it reads)
-        if r.admission_quorum_basis().is_some_and(|b| b.as_ref() != "founders") {
-            return false;
-        }
-        return r.consensus_protocol().is_none() || r.protocol_entrenched() == Some(true);
+        return r.admission_quorum_basis().is_none_or(|b| b.as_ref() == "founders");
     }
-    let Some(w) = r.consensus_protocol() else { return r.protocol_entrenched() != Some(false) };
+    let Some(w) = r.consensus_protocol() else { return true };
     // under `weighted`, the weights and threshold are the protocol: restating either is a change of it
     let set = |q: &R| q.weights().iter().map(|(k, n)| (k.clone(), *n)).collect::<BTreeSet<_>>();
-    let weighted =
-        rec.consensus_protocol().and_then(|x| RoomProtocol::parse(x.as_ref())) == Some(RoomProtocol::Weighted);
-    if weighted && (r.need() != rec.need() || set(r) != set(rec)) {
-        return false;
-    }
-    rec.consensus_protocol().map(|x| x.as_ref()) == Some(w.as_ref()) && r.protocol_entrenched() == Some(true)
+    recs.iter().all(|rec| {
+        let weighted =
+            rec.consensus_protocol().and_then(|x| RoomProtocol::parse(x.as_ref())) == Some(RoomProtocol::Weighted);
+        !(weighted && (r.need() != rec.need() || set(r) != set(rec)))
+            && rec.consensus_protocol().map(|x| x.as_ref()) == Some(w.as_ref())
+    })
 }
 
 /// A dissolution of the group: a counted offer of scope `record` carrying `dissolved_at` (the act dissolve).
@@ -6329,8 +6432,12 @@ impl<'c, 'a, R: SeatRow, S: CutSpec<R>> Seats<'c, 'a, R, S> {
     /// * A key some tip adds is in where the counted offer that adds it meets its count on the voices of keys
     ///   the fold seats, over the members at its heads that the fold seats: a least fixed point from the common
     ///   keys.
-    /// * Tips that differ in protocol or policy ([`SeatRow::regime`]) do not fold: the answer is then the keys
-    ///   common to them ([`Seats::tips_common`]).
+    /// * Tips that differ in protocol or policy do not fold: the answer is then the keys common to them. The regime of a tip
+    ///   is the record version in force there, compared on its `consensus_protocol`, [`SeatRow::regime_entrenched`],
+    ///   [`SeatRow::regime_policy`] and [`SeatRow::regime_membership`] (CC 2.7.8), and a founders' seating; with no acts
+    ///   table, the row's stated [`SeatRow::regime`]. Two tips under one record version are equal with nothing read; a
+    ///   member the host does not read ([`Fact::Unread`]) is equal to nothing but itself, so two versions that leave it
+    ///   unread wait.
     pub fn tips_fold(&self, s: &str, o: &ObjOf<R>) -> Option<BTreeSet<R::Key>> {
         let o = &self.al(o);
         let at = (String::from(s), o.clone());
@@ -6375,21 +6482,27 @@ impl<'c, 'a, R: SeatRow, S: CutSpec<R>> Seats<'c, 'a, R, S> {
                         && role_of(r).is_some_and(|x| x.as_ref() == "founder")
                         && !r.to().is_empty()))
         };
-        let regimes: BTreeSet<(Option<&R::Word>, Option<usize>)> = tp
+        let founding_row: Option<&R> = match o {
+            Obj::Row(i) => g.idx(i).map(|x| g.row(x)),
+            Obj::Key(_) => None,
+        };
+        let regimes: BTreeSet<Regime<'_, R>> = tp
             .iter()
             .map(|&t| {
                 let own = founders(t).then_some(t);
                 if self.law.acts.is_none() {
-                    return (g.row(t).regime(), own);
+                    return (g.row(t).regime(), Held::Absent, Held::Absent, Held::Absent, own);
                 }
                 // a tip that is itself a change of the record's protocol is under its NEW protocol, so tips on either
                 // side of the change are two regimes and wait (the text's wait rule, the ruling of 2026-11-27)
                 if is_amendment(g.row(t), o) {
-                    return (g.row(t).consensus_protocol(), own);
+                    let (p, e, po, m) = record_regime(Some(g.row(t)), founding_row);
+                    return (p, e, po, m, own);
                 }
                 let anc: Vec<usize> = in_past_of(g, self.c.cs().iter().copied(), t);
                 let pt = Past::new(g, t, &anc);
-                (protocol_of(&pt, self.law, self.spec, o), own)
+                let (p, e, po, m) = record_regime(protocol_record(&pt, self.law, self.spec, o), founding_row);
+                (p, e, po, m, own)
             })
             .collect();
         if regimes.len() > 1 {

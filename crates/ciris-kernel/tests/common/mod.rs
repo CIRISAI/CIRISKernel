@@ -8,7 +8,7 @@ use ciris_kernel::cut::CutSpec;
 use ciris_kernel::head::{Duty, Entry, Kind};
 use ciris_kernel::key_end::{EndRule, KeyEndRow, Record};
 use ciris_kernel::mls::LeafVouchRow;
-use ciris_kernel::seat::{is_identity_reference, Conf, Obj, Reference, SeatKind, SeatRow};
+use ciris_kernel::seat::{is_identity_reference, Conf, Fact, Obj, Reference, SeatKind, SeatRow};
 use ciris_kernel::window::{WinKind, WindowRow};
 use ciris_kernel::Row;
 use std::collections::{BTreeMap, BTreeSet};
@@ -265,6 +265,23 @@ pub fn fixture(name: &str) -> J {
 /// One line per conformance run, read by check.sh (`tools/kernel_conformance.sh`). The line is one write under
 /// the stderr lock, and starts on a line of its own: libtest's "test ... " prefix, written to stdout without a
 /// newline, can then neither split it nor stand in front of it.
+/// The rows in six arrival orders: as written, reversed, and four fixed shuffles (the same on every run).
+pub fn orders<T: Clone>(rows: &[T]) -> Vec<Vec<T>> {
+    let mut out = vec![rows.to_vec(), rows.iter().rev().cloned().collect()];
+    let mut x: u64 = 0x9E37_79B9_7F4A_7C15 ^ (rows.len() as u64).wrapping_mul(7919);
+    for _ in 0..4 {
+        let mut v = rows.to_vec();
+        for i in (1..v.len()).rev() {
+            x ^= x << 13;
+            x ^= x >> 7;
+            x ^= x << 17;
+            v.swap(i, (x % (i as u64 + 1)) as usize);
+        }
+        out.push(v);
+    }
+    out
+}
+
 pub fn report(name: &str, cases: usize, bad: usize) {
     use std::io::Write;
     let line = format!("\nconformance {name}: {cases} cases, {bad} disagreements\n");
@@ -356,6 +373,8 @@ pub struct TRow {
     pub peers: Vec<String>,
     pub commits: Vec<String>,
     pub for_key: Option<String>,
+    /// The record's `policy` member as one comparable word (the Debug of its sorted map): the model's `record_policy`.
+    pub record_policy: Option<String>,
     /// What a withdrawal, a recant or an acceptance is of (the agent-consent read): the model's `targets`, else its `target`, else its `of`,
     /// else the first id the row names.
     pub targets: Vec<String>,
@@ -546,6 +565,10 @@ impl TRow {
             },
             commits: strs(&m, "commits"),
             for_key: opt(&m, "for_key"),
+            record_policy: match m.get("record_policy") {
+                None | Some(J::Null) => None,
+                Some(j) => Some(format!("{j:?}")),
+            },
             targets: match m.get("targets") {
                 Some(J::Arr(a)) if !a.is_empty() => a.iter().map(|x| x.s().to_string()).collect(),
                 _ => match (m.get("target"), m.get("of")) {
@@ -567,6 +590,10 @@ impl TRow {
     }
     pub fn fi(&self, k: &str) -> Option<i64> {
         self.f(k).map(|x| x.i())
+    }
+    /// The row lists member `name` under `unread`: the adapter does not read it (a regime member, CC 2.7.8).
+    pub fn unread(&self, name: &str) -> bool {
+        self.m.get("unread").is_some_and(|u| u.arr().iter().any(|x| matches!(x, J::Str(s) if s == name)))
     }
 }
 
@@ -850,6 +877,29 @@ impl SeatRow for TRow {
     }
     fn private_room(&self) -> bool {
         self.fs("membership") == Some("private")
+    }
+    /// The members a tip's regime compares (CC 2.7.8), as the model's `regime_fields` reads a row: a member the row lists under
+    /// `unread` is not read by this adapter ([`Fact::Unread`], the trait's default); one it does not state is absent.
+    fn regime_entrenched(&self) -> Fact<bool> {
+        match self.f("consensus_protocol_entrenched") {
+            _ if self.unread("entrenched") => Fact::Unread,
+            Some(x) => Fact::Stated(x.b()),
+            None => Fact::Unstated,
+        }
+    }
+    fn regime_policy(&self) -> Fact<&String> {
+        match &self.record_policy {
+            _ if self.unread("policy") => Fact::Unread,
+            Some(w) => Fact::Stated(w),
+            None => Fact::Unstated,
+        }
+    }
+    fn regime_membership(&self) -> Fact<bool> {
+        match self.fs("membership") {
+            _ if self.unread("membership") => Fact::Unread,
+            Some(m) => Fact::Stated(m == "private"),
+            None => Fact::Unstated,
+        }
     }
     fn licence_classes(&self) -> Option<&[(String, bool)]> {
         self.licence_classes.as_deref()

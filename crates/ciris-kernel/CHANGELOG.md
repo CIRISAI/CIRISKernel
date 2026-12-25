@@ -10,6 +10,7 @@ A family lets a person back in after they lose every key. Pinned text: CIRISCons
 
 - `moderation::Vote` gains `Uncarried`, and `moderation::Vote::read` takes a last argument `counted: Option<bool>`: whether any vote on the report was counted. `Some(false)` only where you know that none was; `None` where you cannot say.
 - `moderation::item_state` takes `window_closed`, after `vote`: whether the report's window has closed at your instant.
+- **Tips under different record versions now wait at their common members until the host answers three new `SeatRow` items** (CC 2.7.8, "The protocol and policy in force at a head": the record version's `consensus_protocol`, `consensus_protocol_entrenched`, `policy` and, for a room, `membership`, "compared by equality"). `seat::SeatRow::regime_entrenched()`, `regime_policy()` and `regime_membership()` each return `seat::Fact`: `Unread` (the default), `Unstated` or `Stated(v)`. **The default is `Unread`, and a member the host does not read is equal to nothing but itself**, so two tips under two different record versions wait at the members common to them. Two tips under one record version are equal with nothing read, and a host that answers none of the three still folds tips that stand on one version. Before 0.13.0 the kernel compared the protocol and a founders' seating only, so tips under two versions that differ in one of the other three folded; they now wait.
 
 **Added**
 
@@ -21,6 +22,10 @@ A family lets a person back in after they lose every key. Pinned text: CIRISCons
   - A counted family admission of a member that states no word is `cosigned_act`; one that states `family_lone_admit` seats nobody by its signatures. Where the law binds acts, the row (admit, member, family) must list `family_lone_admit` for the window to exist (the Constitution's table at 44b18b82 or later carries it; the earlier one reads `cosigned_act`, fixed, and the window does not exist).
 - `seat::SeatRow::lone_admit_window()` returns `seat::LoneWindow` (`Unread`, `Unstated`, `Secs(n)`, non-exhaustive). **The default is `Unread`, and an adapter that does not read the field lands nothing**, because an unset fact never gives a shorter window. Return `Unstated` where the record states none or states a value that is not a number. `seat::LONE_ADMIT_FLOOR_SECS` is 259 200.
 
+**Added (several heads)**
+
+- **A key grant that names several roster heads is read at their fold** (CC 2.7.8, CC 3.3.2). A grant whose signer held several tips of the roster names one in `refs.head` and the others in `refs.further_heads`; its signer, its minter and its recipient are read as members of the fold of the tips it names. `seat::members_at_row` reads every entry of `SeatRow::head()`; a host whose `head()` returned `refs.head` alone read such a grant at that one head, and no grant between members of two concurrent admissions concluded. A tip the grant leaves out is not read (CC 2.4.1.1, "An older head"), a tip it names that is not held makes it wait, and a tip behind another named tip adds nothing. `models/causal_kernel/GRANT_HEADS.md` has the cases; `tests/key_grant_heads.rs` replays them in six arrival orders.
+
 **Changed (new trait items)**
 
 - `cut::CutSpec::family_lone_stands(c, law, l, memo, cut_counts)`, default **`false`**: whether landing `l` of a family's lone admission stands. `seat::SeatCut` answers it by `window::family_lone_stands`; a spec that wraps another forwards it (as it forwards `landing_stands`). A spec that does not answer seats nobody by a lone admission.
@@ -29,6 +34,10 @@ A family lets a person back in after they lose every key. Pinned text: CIRISCons
 
 - **The policy tables in `data/`** are the Constitution's at `ee66f836` (policy pin 48f8195b), with one dropped row kept, `election_open`, which the kernel's election still reads. Take both the acts table and the policy table: (admit, member, family) now lists `family_lone_admit`, and `self_roster_evict`'s `target_voice` reads `assent`, as the kernel already answered.
 - `duty_seat:end` (CC 3.1.3, CC 4.5.13 "Recall"): the row that ends one holder's seat for one duty, however the holder was seated. The seat reading is unchanged: present it as a counted `SeatKind::Unseat` of that duty, as ADOPTING.md says. It is placed in its room, its voices are the room's members, and a withdrawal of it concludes nothing.
+
+**Same signature, different answer** (`seat::seat_rule`, `seat::SeatRow::protocol_entrenched`; CC 3.3.4 "Consensus-protocol amendment", ruled 2026-12-25)
+
+- **A version that names an entrenched head and does not state `consensus_protocol_entrenched: true` concludes nothing.** Stating it false and leaving it out are one act (absent reads false), for a family, a community and an infrastructure record. Before, a change that stated no flag and no protocol (a rename, a role, metadata) concluded, and one that stated a protocol with no flag concluded nothing; the first now concludes nothing too. A host that does not read the flag at all (`protocol_entrenched()` is `None` on every row) sees its changes of an entrenched room stop, the safe side. A version that names several heads is under the entrenched one if any head it names is entrenched. A change of a record that is not entrenched at any head it names is unchanged.
 
 **Same rule, different answer**
 
