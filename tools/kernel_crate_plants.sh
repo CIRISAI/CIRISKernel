@@ -498,7 +498,7 @@ plant "a second seat row of a seated key is refused" src/seat.rs '    removed
 plant "one barred key does not bar a batch admission" src/seat.rs 'keys.into_iter().any(|k| {' 'keys.into_iter().all(|k| {'
 plant "a key's person: two persons read as the first" src/seat.rs '    if names.len() == 1 {' '    if !names.is_empty() {'
 plant "a key's person: any group is a person" src/seat.rs 'if !is_self_kind(kind_of(law, &get, &o)) {' 'if kind_of(law, &get, &o).is_none() {'
-plant "a key's person: the key's own end is not read" src/seat.rs 'if keep(&o, s.as_ref(), &k) && !revoked_itself(rows.iter().copied(), &k) {' 'if keep(&o, s.as_ref(), &k) {'
+plant "a key's person: the key's own end is not read" src/seat.rs 'if !revoked_itself(rows.iter().copied(), &k) {' 'if true {'
 plant "a key's person: an admission in the past is enough (evictions unread)" src/seat.rs '        for k in seats.holders(s.as_ref(), &o, None) {' '        let seated: BTreeSet<R::Key> = rows.iter().filter(|q| q.seat_kind() == SeatKind::Offer && q.obj().as_ref() == Some(&o)).flat_map(|q| q.to().iter().cloned()).collect();
         for k in seated.into_iter().chain(seats.holders(s.as_ref(), &o, None)) {'
 plant "a key's person: an eviction concurrent with the row is not read (rule 4)" src/seat.rs '&|g, s| !evicted_from(c, law, spec, at, g, s, k))' '&|_, _| true)'
@@ -1523,7 +1523,7 @@ pub(crate) fn concurrent_growth<R: SeatRow>(
 plant "a roster change reads the reading's void rows" src/seat.rs 'let void = |j: usize| seats.stale.contains(&j) || seats.dropped.contains(g.row(j).id());' 'let void = |_: usize| false;'
 plant "a roster change reads no live seat (a removal not taken reported)" src/seat.rs 'b.difference(&a).filter(|k| !still(k)).cloned().collect();' 'b.difference(&a).cloned().collect();'
 plant "a resignation read as a removal" src/seat.rs '(true, false) if kind == SeatKind::Withdraw && removed.len() == 1 && removed.contains(xr.signer()) => {' '(true, false) if false => {'
-plant "a member's evicted device no removal of the room" src/seat.rs 'out.extend(roster_removals(seats, o));' 'let _ = o;'
+plant "a member's evicted device no removal of the room" src/seat.rs 'core::iter::once(room.clone()).chain(objs).collect();' 'core::iter::once(room.clone()).chain(objs.into_iter().take(0)).collect();'
 plant "a self roster's change read over the community seats" src/seat.rs 'if is_self_kind(kind_of(law, &get, room)) {' 'if false && is_self_kind(kind_of(law, &get, room)) {'
 # a room's content epochs (0.5.2, epoch; check_epoch.py's plants and more)
 plant "a mint covers a removal in its last row's past only" src/epoch.rs 'for g in &mint.rows {' 'for g in mint.rows.iter().rev().take(1) {'
@@ -2779,6 +2779,12 @@ plant "agent removal: of two members who each removed the key, one alone is apar
 # six seat rules (0.12; CC 3.1.3.2 "Decline, withdrawal, expiry", CC 4.5.4 "What the five lines give", CC 4.5.13 "What no lift reaches",
 # "No second bite", the owner's decision of 2026-12-24 on a family's removal floor). Caught by tests/admission.rs (invitation expiry: the
 # door and the invitation's state), tests/founding_refusal.rs and tests/seat.rs (founding records: the reading and the seats), and
+# what is read of the persons behind keys is kept for a pass, per exact set of rows (tests/private_room.rs)
+plant 'the memo of the device lists is keyed by how many rows, not which' src/seat.rs '    ids.sort();
+    if let Some(got) = memo.read.borrow().get(&ids) {' '    ids.sort();
+    ids.truncate(1);
+    if let Some(got) = memo.read.borrow().get(&ids) {'
+plant 'a pass keeps nothing of the device lists it read' src/seat.rs '    memo.read.borrow_mut().insert(ids, Rc::clone(&got));' ''
 # tests/seat.rs (the lift, the second bite and the family floor: check_lone_acts.py's, check_acts.py's, check_agent_removal.py's cases)
 plant "invitation expiry: a proposal with an end or an instant unstated is valid (expiry_required_unread, asserted_missing_valid)" src/seat.rs 'let (Some(e), Some(a)) = (pr.expires(), pr.asserted()) else { return false };' 'let (Some(e), Some(a)) = (pr.expires(), pr.asserted()) else { return true };'
 plant "invitation expiry: an end not after the instant is valid (expiry_not_after_unread)" src/seat.rs '    e > a && e.checked_sub(a).is_some_and(|d| d <= max)' '    e.checked_sub(a).is_some_and(|d| d <= max)'
