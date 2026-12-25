@@ -294,6 +294,19 @@ pub fn bound_family<'r, R: WindowRow + 'r>(
     (!name.contains('&')).then_some(name)
 }
 
+/// Whether the target of opener `o` only assents to it ([`CutSpec::target_assents`]): asked of the window's name, and of the
+/// policy row the acts table binds the opener to ([`bound_family`]), so an opener that states no window name, or one of the
+/// host's own, is read by the act it proposes.
+fn target_only_assents<'r, R: WindowRow + 'r, S: CutSpec<R>>(
+    o: &'r R,
+    get: &dyn Fn(&R::Id) -> Option<&'r R>,
+    law: &'r SeatLaw,
+    spec: &S,
+) -> bool {
+    o.window().is_some_and(|n| spec.target_assents(n.as_ref()))
+        || (law.acts.is_some() && bound_family(law, get, o).is_some_and(|f| spec.target_assents(f)))
+}
+
 /// An opener's table: where the law binds acts and the caller gives the families, the family the acts table binds it
 /// to ([`bound_family`]); otherwise the table its window name names.
 fn table_of<'r, R: WindowRow + 'r>(
@@ -1061,7 +1074,7 @@ fn rule_with<R: WindowRow, S: CutSpec<R>>(
         opener_signers: proposers(o),
         opener_id: o.id().clone(),
         w: &w,
-        assents: o.window().is_some_and(|n| spec.target_assents(n.as_ref())),
+        assents: target_only_assents(o, &get, law, spec),
         lone: false,
         judged: None,
         cache: Default::default(),
@@ -1501,7 +1514,7 @@ fn outcome_core<R: WindowRow, S: CutSpec<R>, D>(
         opener_signers: proposers(p),
         opener_id: p.id().clone(),
         w: &w,
-        assents: p.window().is_some_and(|n| spec.target_assents(n.as_ref())),
+        assents: target_only_assents(p, &|i: &R::Id| g.idx(i).map(|x| g.row(x)), law, spec),
         lone: p.seat_kind() == SeatKind::Proposal,
         judged,
         cache: Default::default(),

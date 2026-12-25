@@ -30,6 +30,7 @@ Pinned text: CIRISConstitution rc24 `ee66f836` (202 families).
 
 **Same rule, different answer**
 
+- **A removal from a device list found through the acts table** (`window::rule_bound`, `window::outcome_bound`; CC 3.3.6.4). Where the opener's window name is not `self_roster_evict`, the removed device was counted as any other device of the list, so its own objection counted toward refusing its removal. It is now read by the act the opener proposes, as with the name: its assent counts as one voice, and its objection is no voice and only stops the one-day path. A host whose openers carry that window name sees no change.
 - **A vote in which nothing carries** (CC 4.5.13, "How the fallback closes"; ruled 2026-12-24). Where members voted on a report and neither side carried, a tie or a single vote below the floor, the item goes behind the notice when the window closes. It was removed. Only a report on which no vote was counted is removed.
 
 ## [0.12.0]

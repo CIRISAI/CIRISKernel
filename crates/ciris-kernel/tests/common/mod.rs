@@ -1058,6 +1058,10 @@ pub struct DictCut;
 impl CutSpec<TRow> for DictCut {
     type Slot = J;
     type Say = J;
+    /// The policy row, and the names check_rosters.py gives its windows of that row.
+    fn target_assents(&self, policy: &str) -> bool {
+        matches!(policy, "self_roster_evict" | "L:self_evict" | "L:voice_evict")
+    }
     fn landing_stands(
         &self,
         c: &ciris_kernel::layers::Concluded<'_, TRow>,

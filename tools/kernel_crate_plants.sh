@@ -2839,6 +2839,7 @@ plant "agent consent: every grant asks the general owners (class_unread)" src/ag
         let GrantPlace::Room(p) = self.row(gi).grant_placed() else { return None };'
 plant "agent consent: every grant asks the owners in the room it is placed at (class_room_always)" src/agent_consent.rs 'private.then(|| Obj::Row(p))' 'Some(Obj::Row(p))'
 # a family's lone admission of a member whose keys are lost (window::family_lone_stands, seat::family_lone_landings; caught by tests/family_lone_admit.rs)
+plant 'a removal bound by its act is not read by the act (the target only assents)' src/window.rs '|| (law.acts.is_some() && bound_family(law, get, o).is_some_and(|f| spec.target_assents(f)))' '|| false'
 plant 'lone admit: one objection of several is not enough (objection_majority)' src/window.rs '            how: How::One,
             over: Base::Others,
             out: "refused".into()
