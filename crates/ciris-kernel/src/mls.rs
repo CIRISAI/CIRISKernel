@@ -1200,6 +1200,7 @@ where
                     b1 && b3
                 })
             };
+            let cand_ix: Vec<usize> = cands.iter().filter_map(|k| c.g.idx(k)).collect();
             starts.retain(|s| {
                 let Some(ci) = c.g.idx(s) else { return false };
                 let grp = group(c.g.row(ci));
@@ -1207,7 +1208,10 @@ where
                 let acked = mine.iter().any(|&y| {
                     commits.iter().any(|&z| group(c.g.row(z)) == grp && cites_mine(z) && (z == y || c.g.in_past(z, y)))
                 });
-                let acknowledged = !own(ci) && mine.iter().any(|&y| y != ci && c.g.in_past(ci, y));
+                // a row of the reader is about the Commit alone where no OTHER Commit cited by a counting Welcome for it is in the
+                // row's past outside the Commit's own past (a row naming a later Commit that holds two sibling Commits acknowledges neither)
+                let sole = |y: usize| cand_ix.iter().all(|&t| t == ci || !c.g.in_past(t, y) || c.g.in_past(t, ci));
+                let acknowledged = !own(ci) && mine.iter().any(|&y| y != ci && c.g.in_past(ci, y) && sole(y));
                 (!founded && !acked) || acknowledged || asked(ci)
             });
             // the fourth case, "decided against": read over the starts of the three cases above only, never over a start it gives
@@ -1294,11 +1298,13 @@ impl<'a, 'b, R: CommitRow> Chains<'a, 'b, R> {
 // (1) X and its chain standing by every check that needs no tree ([`Stands::loose`]), (2) a further_prev F that is s or has s in its
 // chain, (3) a prev P that is not s and has no s in its chain, (4) Y is X or has X in its chain, (5) every roster head X names is a
 // head Y names or is in the causal past of one, (6) Y is not X and Y cites a KeyPackage signed by a key of the reader that has X in
-// its causal past (the reader's ask), (7) a row held and concluded, signed by a person other than the reader's and X's signer (read by
-// person where the rows show whose key it is, by key where they do not), naming a roster head at which that person is seated, has X
-// in its causal past (Y is such a row when somebody other than X's signer makes it). The current starts are those no other start of
-// the reader (same group) has in its chain. A start given here is read by nothing here. No Commit naming a further_prev: one scan
-// and nothing more. The reference is `mls.decided_against_arm`.
+// its causal past (the reader's ask), (7) where the roster at the head of the F of (2) seats a person other than the reader's and X's
+// signer's, a row held and concluded with X in its causal past, signed by a person seated at the head it names, is signed by such a
+// person or by another device of the reader's own person; where it seats nobody else, or X's signer is the reader's own person,
+// nothing more is asked (a person by the rows where they show whose key it is, else the key). The roster is F's, not X's: X's signer
+// chooses the head X names. The current starts are those no other start of the reader (same group) has in its chain; where there is
+// none (it asked before it took any Welcome) 2 and 3 are void. A start given here is read by nothing here. No Commit naming a
+// further_prev: one scan and nothing more. The reference is `mls.decided_against_arm`.
 fn decided_against<R, S>(
     st: &mut Stands<'_, '_, '_, R, S>,
     commits: &[usize],
@@ -1321,7 +1327,7 @@ where
         })
         .collect();
     let mut out = Vec::new();
-    if deciders.is_empty() || base.is_empty() {
+    if deciders.is_empty() {
         return out;
     }
     let group = |i: usize| {
@@ -1340,16 +1346,14 @@ where
     };
     // who is excluded as the reader or X's signer: the person
     let excl = |i: usize| person(i);
-    let mut mine_p: Option<BTreeSet<R::Key>> = None;
+    let mine_p: BTreeSet<R::Key> =
+        c.cs().iter().copied().filter(|&q| me.contains(c.g.row(q).signer())).map(&excl).collect();
     for y in cands.iter().filter(|y| !base.contains(*y)) {
         let Some(yi) = held(y) else { continue };
         let grp = group(yi);
         let t: Vec<usize> = base_ix.iter().copied().filter(|&s| group(s) == grp).collect();
         let cur: Vec<usize> =
             t.iter().copied().filter(|&s| !t.iter().any(|&u| u != s && ch.of(u).contains(&s))).collect();
-        if cur.is_empty() {
-            continue;
-        }
         let ychain = ch.of(yi).clone();
         let yrow = c.g.row(yi);
         let yheads: Vec<usize> = yrow.head().iter().filter_map(|h| c.g.idx(h)).collect();
@@ -1372,22 +1376,50 @@ where
             })
             .filter(|&x| asks.iter().any(|&k| c.g.in_past(x, k)))
             .collect();
-        let xs: Vec<usize> = xs
-            .into_iter()
-            .filter(|&x| {
-                let mp = mine_p.get_or_insert_with(|| {
-                    c.cs().iter().copied().filter(|&q| me.contains(c.g.row(q).signer())).map(&excl).collect()
-                });
-                let xp = excl(x);
-                c.cs().iter().copied().filter(|&r| c.g.in_past(x, r) && !c.g.row(r).head().is_empty()).any(|r| {
-                    let q = excl(r);
-                    q != xp
-                        && !mp.contains(&q)
-                        && seat::members_at_row(c, st.law, st.spec, c.g.row(r).id(), st.room)
-                            .is_ok_and(|at| at.contains(&person(r)))
-                })
-            })
-            .collect();
+        // 7: where the roster at the head of the Commits of the reader's line that X names (F) seats a person other than the reader's and
+        // X's signer's, a row with X in its past, signed by a person seated at the head it names, is signed by such a person or by
+        // another device of the reader's own person; where it seats nobody else, or X's signer is the reader's person, nothing more
+        let mut xs7: Vec<usize> = Vec::new();
+        for x in xs {
+            let xp = excl(x);
+            let ok = if mine_p.contains(&xp) {
+                true
+            } else {
+                let mut others: BTreeSet<R::Key> = BTreeSet::new();
+                for f in c.g.row(x).commit_further_prev() {
+                    let Some(fi) = c.g.idx(f) else { continue };
+                    if !cur.is_empty() && !cur.iter().any(|&s| ch.of(fi).contains(&s)) {
+                        continue;
+                    }
+                    if let Ok(at) = seat::members_at_row(c, st.law, st.spec, f, st.room) {
+                        others.extend(at);
+                    }
+                }
+                others.retain(|k| !mine_p.contains(k) && *k != xp);
+                others.is_empty()
+                    || c.cs().iter().copied().filter(|&r| c.g.in_past(x, r) && !c.g.row(r).head().is_empty()).any(|r| {
+                        let q = excl(r);
+                        let real = person(r);
+                        let sibling = mine_p.contains(&real) && !me.contains(c.g.row(r).signer());
+                        q != xp
+                            && (!mine_p.contains(&q) || sibling)
+                            && (others.contains(&q) || sibling)
+                            && seat::members_at_row(c, st.law, st.spec, c.g.row(r).id(), st.room)
+                                .is_ok_and(|at| at.contains(&real))
+                    })
+            };
+            if ok {
+                xs7.push(x);
+            }
+        }
+        let xs = xs7;
+        if cur.is_empty() {
+            // the reader holds no start in Y's group (it asked before it took any Welcome): 2 and 3 are void
+            if !xs.is_empty() {
+                out.push(y.clone());
+            }
+            continue;
+        }
         let decided = |s: usize, ch: &mut Chains<'_, '_, R>| {
             xs.iter().any(|&x| {
                 let r = c.g.row(x);

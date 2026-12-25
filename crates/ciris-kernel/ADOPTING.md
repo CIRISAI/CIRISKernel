@@ -2345,15 +2345,13 @@ yours (see above) and you gather the Commits of a group.
   before, a missing tree alone does not make it fall; (2) X names in `further_prev` a Commit that is s or has s in its chain; (3)
   X names a `prev` that is not s and has no s in its chain; (4) Y is X or has X in its chain; (5) every roster head X names is a
   head Y names or is in the causal past of one; (6) Y is not X, and Y cites a KeyPackage signed by a key of the reader that has X
-  in its causal past (the reader's ask); (7) a row held and concluded, signed by a person other than the reader and other than X's
-  signer (by person where the rows show whose key it is, else by key), that names a roster head at which that person is seated,
-  has X in its causal past. Y itself is such a row when somebody other than X's signer makes it. The chain is `prev` and
-  `further_prev` alone, never a row a Commit cites. A Commit, row or link not held gives no start until it is held. It holds for a
+  in its causal past (the reader's ask); (7) where the roster at the head of the F of (2) (the reader's own line, not the head X names) seats a person other than the reader's and X's signer's, a row held and concluded with X in its causal past, signed by a person seated at the head it names, is signed by such a person or by another device of the reader's own person (a person by `seat::author_person_at` where the rows show whose key it is, else the key); where it seats nobody else, or X's signer is the reader's own person, nothing more is asked. Y itself is such a row when somebody other than X's signer makes it. The chain is `prev` and
+  `further_prev` alone, never a row a Commit cites. Where the reader holds no start in Y's group (it asked before it took any Welcome), 2 and 3 are void. In a private room the person behind a room key is the voice, read through the voice's roster by the same function (two voices of one human are two persons by design). Case (c) now reads a row about the Commit alone (a row whose past holds another Welcome-cited Commit outside the Commit's own past acknowledges neither). A Commit, row or link not held gives no start until it is held. It holds for a
   call's group and a room's. **A Welcome citing X itself can never be such a start** (6: X cannot spend a KeyPackage that has X in its
   past). It is for a member welcomed into one branch of a fork whose later deciding Commit extends another: its leaf is not in the
   deciding line's tree and it holds no state to apply that line from; before 0.12.2 it could only withdraw its vouch.
   **What a client does, in order:** (1) it holds a Commit X that names its line in `further_prev` and it cannot apply it; (2) it
-  places a fresh KeyPackage row that names X (a row with X in its refs); (3) a member OTHER than X's signer adds it again, in a Commit
+  places a fresh KeyPackage row that names X (a row with X in its refs); (3) a member other than X's signer, or another device of the reader's own person, adds it again, in a Commit
   Y after X that cites that KeyPackage (`refs.also.cites`); (4) it takes the Welcome of Y in place of the group it holds for that
   `gen` and `call`, and places its join row naming Y before any other row, as for any start. That row makes Y one of its own
   starts, so a later Welcome on the same line gives nothing and a later Commit that decides against Y's line starts it again. Its
