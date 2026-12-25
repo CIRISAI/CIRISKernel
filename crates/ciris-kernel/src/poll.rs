@@ -9,6 +9,10 @@
 //! of the voters; [`Rule::Ranked`]: instant runoff, the options no counting ballot places first going out together (E1 of
 //! CIRISConstitution#241), then the weakest standing option, a tie for weakest going against the option later in the declared
 //! order. No poll opens in this release: this is the count only.
+//!
+//! A tally comes from a caller, so no arithmetic here may panic or wrap: sums saturate, a majority is read as `n > voters - n`
+//! (never `2 * n`), the floor is compared as `u64`. An option declared twice is read once, at its first place in the order
+//! ([`declared`]): a ballot naming it counts for that one option.
 use alloc::collections::{BTreeMap, BTreeSet};
 use alloc::vec::Vec;
 
@@ -28,6 +32,12 @@ pub enum Rule {
 
 /// How many ballots carry each choice (a one-option ranking for [`Rule::Majority`]) or ranking.
 pub type Tally<O> = BTreeMap<Vec<O>, u64>;
+
+/// The options once each, in their declared order: an option declared twice is the first one only.
+pub fn declared<O: Ord + Clone>(options: &[O]) -> Vec<O> {
+    let mut seen = BTreeSet::new();
+    options.iter().filter(|o| seen.insert((*o).clone())).cloned().collect()
+}
 
 /// One ballot a person: the choices each person's ballots agree on; a person whose ballots disagree has none. A ballot naming an
 /// option the poll lacks, naming one twice, naming none, or more than `ranks` (one for [`Rule::Majority`]) is void.
@@ -53,7 +63,8 @@ pub fn fold<P: Ord + Clone, O: Ord + Clone>(
 pub fn tally<P: Ord + Clone, O: Ord + Clone>(ballots: &[(P, Vec<O>)], options: &[O], rule: Rule, ranks: usize) -> Tally<O> {
     let mut t = Tally::new();
     for c in fold(ballots, options, rule, ranks).into_values() {
-        *t.entry(c).or_insert(0) += 1;
+        let n = t.entry(c).or_insert(0u64);
+        *n = n.saturating_add(1);
     }
     t
 }
@@ -63,7 +74,8 @@ pub fn add<O: Ord + Clone>(parts: &[Tally<O>]) -> Tally<O> {
     let mut t = Tally::new();
     for p in parts {
         for (c, n) in p {
-            *t.entry(c.clone()).or_insert(0) += n;
+            let m = t.entry(c.clone()).or_insert(0u64);
+            *m = m.saturating_add(*n);
         }
     }
     t
@@ -71,18 +83,20 @@ pub fn add<O: Ord + Clone>(parts: &[Tally<O>]) -> Tally<O> {
 
 /// The winner, from the tally alone, or none.
 pub fn count<O: Ord + Clone>(t: &Tally<O>, options: &[O], rule: Rule, floor: usize) -> Option<O> {
-    let voters: u64 = t.values().sum();
-    if (voters as usize) < floor {
+    let options = &declared(options)[..];
+    let voters: u64 = t.values().fold(0u64, |a, n| a.saturating_add(*n));
+    if voters < u64::try_from(floor).unwrap_or(u64::MAX) {
         return None;
     }
     if rule == Rule::Majority {
         let mut firsts: BTreeMap<&O, u64> = BTreeMap::new();
         for (c, n) in t {
             if let Some(f) = c.first() {
-                *firsts.entry(f).or_insert(0) += n;
+                let m = firsts.entry(f).or_insert(0u64);
+                *m = m.saturating_add(*n);
             }
         }
-        return options.iter().find(|o| 2 * firsts.get(o).copied().unwrap_or(0) > voters).cloned();
+        return options.iter().find(|o| majority(firsts.get(o).copied().unwrap_or(0), voters)).cloned();
     }
     let mut standing: Vec<&O> = options.iter().collect();
     while !standing.is_empty() {
@@ -90,14 +104,15 @@ pub fn count<O: Ord + Clone>(t: &Tally<O>, options: &[O], rule: Rule, floor: usi
         let mut live = 0u64;
         for (rk, n) in t {
             if let Some(f) = rk.iter().find(|o| standing.contains(o)) {
-                *firsts.entry(f).or_insert(0) += n;
-                live += n;
+                let m = firsts.entry(f).or_insert(0u64);
+                *m = m.saturating_add(*n);
+                live = live.saturating_add(*n);
             }
         }
         if live == 0 {
             return None;
         }
-        if let Some(w) = standing.iter().find(|o| 2 * firsts[**o] > live) {
+        if let Some(w) = standing.iter().find(|o| majority(firsts[**o], live)) {
             return Some((**w).clone());
         }
         if standing.len() == 1 {
@@ -113,4 +128,9 @@ pub fn count<O: Ord + Clone>(t: &Tally<O>, options: &[O], rule: Rule, floor: usi
         standing.remove(out);
     }
     None
+}
+
+/// More than half of `of`, without doubling (`n > of - n`).
+fn majority(n: u64, of: u64) -> bool {
+    n <= of && n > of - n
 }

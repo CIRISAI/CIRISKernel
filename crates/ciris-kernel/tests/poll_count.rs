@@ -45,3 +45,22 @@ fn polls() {
     report("poll_count.py: the count of a choice from a tally", n, bad);
     assert_eq!(bad, 0);
 }
+
+#[test]
+fn a_crafted_tally_and_a_repeated_option() {
+    use ciris_kernel::poll::{declared, Tally};
+    let o: Vec<String> = ["a", "b", "a"].iter().map(|x| x.to_string()).collect();
+    assert_eq!(declared(&o), vec!["a".to_string(), "b".to_string()]);
+    // an option declared twice is read once: a tie for weakest goes against the later of the two declared places, so `a` (first) wins a tie
+    let ballots = vec![("p".to_string(), vec!["a".to_string()]), ("q".to_string(), vec!["b".to_string()])];
+    let t = tally(&ballots, &o, Rule::Ranked, 3);
+    assert_eq!(count(&t, &o, Rule::Ranked, FLOOR), Some("a".to_string()));
+    // a tally with counts at the top of u64: no panic, no wrap
+    let mut big: Tally<String> = Tally::new();
+    big.insert(vec!["a".to_string()], u64::MAX);
+    big.insert(vec!["b".to_string()], u64::MAX);
+    for rule in [Rule::Majority, Rule::Ranked] {
+        let _ = count(&big, &o, rule, FLOOR);
+        let _ = ciris_kernel::poll::add(&[big.clone(), big.clone()]);
+    }
+}

@@ -419,13 +419,47 @@ case("H08f", "a device row the acceptance's past lacks (private to A, the node h
      "R13", early="on")
 
 
-# a key that was ROTATED is not a key that ended: A moderates and rotates the only key; A's person still has a key (the successor
-# speaks for it), so the room is not locked, and B's acceptance concludes nothing, also where it names the rotation as showing "no key"
-_ROT = KE.rec("rot", "A2", 0, 99, names=("g",), succ_of="A")
-case("H09", "A rotates the only key: not locked, B's acceptance concludes nothing",
-     [room(2), _ROT, _bBk(("rot",)), acc("ec", "B", ("bB",), names=("rot",))], NOMOD("B"), "R26", early="on")
-case("H09b", "...also where the acceptance names the rotation row and puts it in its set as showing no key",
-     [room(2), _ROT, _bBk(("rot",)), acc("ec", "B", ("bB", "rot"), names=("rot",))], NOMOD("B"), "R26", early="on")
+# a key that was ROTATED is not a key that ended (CC 2.4.1.1; the ruling (1) on r114, key_end.revocation_stands): a revocation is no end
+# while a rotation of the key stands, in its past or concurrent with it; a rotation with the revocation in ITS past concludes nothing;
+# a person lives through the key she was rotated to (a rotated-to key that is revoked leaves her none) and the roster's void of a rotation
+# (a counted eviction of the rotated-to key citing it) gives the old key back
+_RC = KE.rec("recA", "A", 0, 100, names=())
+_RT = lambda names: KE.rec("rot", "A2", 0, 100, names=names, succ_of="A", at_old=50)
+_RV = lambda i, k, names: KE.revoke(i, k, 0, names=names)
+_bR = lambda names: wb("bB", "B", "B", names=names)
+case("H09", "A rotates the only key: A has a key (the successor), not locked, nothing seats",
+     [room(2), _RC, _RT(("recA", "g")), _bR(("rot",)), acc("ec", "B", ("bB",), names=("rot",))], NOMOD("B"), "R26", early="on")
+case("H09b", "...also where the acceptance puts the rotation in its set as showing no key",
+     [room(2), _RC, _RT(("recA", "g")), _bR(("rot",)), acc("ec", "B", ("bB", "rot"), names=("rot",))], NOMOD("B"), "R26", early="on")
+case("H09c", "A rotates and THEN revokes the old key (a new phone): the revocation is no end while the rotation stands, A has a key; "
+     "nothing seats, also where the acceptance names the revocation",
+     [room(2), _RC, _RT(("recA", "g")), _RV("rvA", "A", ("rot", "g")), _bR(("rvA",)), acc("ec", "B", ("bB",), names=("rvA",))],
+     NOMOD("B"), "R26", early="on")
+case("H09c2", "...and where it puts the revocation in its set",
+     [room(2), _RC, _RT(("recA", "g")), _RV("rvA", "A", ("rot", "g")), _bR(("rvA",)), acc("ec", "B", ("bB", "rvA"), names=("rvA",))],
+     NOMOD("B"), "R26", early="on")
+case("H09d", "the rotation and the revocation concurrent: the same",
+     [room(2), _RC, _RT(("recA", "g")), _RV("rvA", "A", ("recA", "g")), _bR(("rvA", "rot")), acc("ec", "B", ("bB",), names=("rvA", "rot"))],
+     NOMOD("B"), "R26", early="on")
+case("H09d2", "...also where the acceptance puts the revocation in its set",
+     [room(2), _RC, _RT(("recA", "g")), _RV("rvA", "A", ("recA", "g")), _bR(("rvA", "rot")), acc("ec", "B", ("bB", "rvA"), names=("rvA", "rot"))],
+     NOMOD("B"), "R26", early="on")
+case("H09e", "revoked FIRST, a rotation after it: the rotation concludes nothing, A has no key, B named the revocation: seated",
+     [room(2), _RC, _RV("rvA", "A", ("recA", "g")), _RT(("recA", "rvA")), _bR(("rvA",)), acc("ec", "B", ("bB", "rvA"), names=("rvA",))],
+     MOD("B"), "R26, R13", early="on")
+case("H09f", "the rotated-to key is revoked as well: A has none, B naming both revocations is seated",
+     [room(2), _RC, _RT(("recA", "g")), _RV("rvA", "A", ("rot", "g")), _RV("rv2", "A2", ("rot", "g")), _bR(("rvA", "rv2")),
+      acc("ec", "B", ("bB", "rvA", "rv2"), names=("rvA", "rv2"))], MOD("B"), "R26, R13", early="on")
+case("H09f2", "...and with the second revocation left out of the set it is not the set: nothing",
+     [room(2), _RC, _RT(("recA", "g")), _RV("rvA", "A", ("rot", "g")), _RV("rv2", "A2", ("rot", "g")), _bR(("rvA", "rv2")),
+      acc("ec", "B", ("bB", "rvA"), names=("rvA", "rv2"))], NOMOD("B"), "R15", early="on")
+_SAr = ST.offer("SA", "A", ("A",), "self", "@", "self")
+_a2r = ST.offer("a2row", "A", "A2", "self", "SA", "group", ("SA",), head=("SA",), policy="self_roster_add", counted="self", cosigners=("A2",))
+_evr = dict(ST.unseat("ev", "A", "A2", "self", "SA", "group", ("a2row", "rot"), head=("a2row",), policy="self_roster_evict", counted="self",
+                      cosigners=("A2",)), cites=("rot",))
+case("H09g", "the roster voids the rotation (K2 evicted, the rotation cited): K1 stands again, A has a key even with K2 revoked: nothing",
+     [room(2), _SAr, _RC, _a2r, _RT(("recA", "g")), _evr, _RV("rv2", "A2", ("rot", "g")), _bR(("rv2", "ev")),
+      acc("ec", "B", ("bB",), names=("rv2", "ev"))], NOMOD("B"), "R26", early="on")
 
 G3k = room(3)
 _k3 = [wb("bB", "B", "B", names=("rvA",)), wb("bC", "C", "B", names=("rvA",))]
@@ -503,6 +537,8 @@ PLANTS = [
     ("lock_resign_blocked", "lock_resign_blocked", "R27 a lock traps a leaver"),
     ("keyless_unread", "keyless_unread", "R13 a person with no key that stands is of the electorate"),
     ("rotation_ends_key", "rotation_ends_key", "R26 a rotated key read as an ended key"),
+    ("rotation_chain_unread", "rotation_chain_unread", "R26 a person lives through the key she was rotated to (the chain unread)"),
+    ("revocation_without_rotation", "ke:retired_key_revokes", "R26 a revocation read without the rotation concurrent with it"),
     ("holder_keys_unread", "holder_keys_unread", "R26 a holder with no key that stands still holds"),
     ("ineligible_unread", "ineligible_unread", "R25 a minor or a person with no root is a candidate"),
     ("early_past_unread", "early_past_unread", "R19 the early close not read in a later row's past"),

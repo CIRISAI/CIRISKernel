@@ -20,7 +20,9 @@ import seat as ST  # noqa: E402
 CK, R = ST.CK, ST.R
 T, F = True, False
 OBJ = "g"
-RULE = lambda r, P, past: ST.seat_rule(r, P, past)
+import key_end as KE  # noqa: E402
+# the key lane's own rows (a key record, a rotation) conclude by the key lane's rule, every other row by the seat rule
+RULE = lambda r, P, past: KE.RULE(r, P, past) if r["kind"] in ("rec", "att", "edge") else ST.seat_rule(r, P, past)
 
 
 def eid(*tips, room=OBJ):
@@ -98,15 +100,18 @@ NOMOD = lambda *ks: [(k, "moderate", F) for k in ks]
 def planted(plant):
     """Switch on a planted break: a name of seat.MUT or a tuple of them."""
     import reexpress as RX
-    saved, saved_rx = set(ST.MUT), set(RX.MUT)
+    saved, saved_rx, saved_ke = set(ST.MUT), set(RX.MUT), set(KE.MUT)
     if plant:
         for m in ((plant,) if isinstance(plant, str) else plant):
-            (RX.MUT if m.startswith("rx:") else ST.MUT).add(m[3:] if m.startswith("rx:") else m)     # "rx:" names the ranked count's own
+            if m.startswith("rx:"): RX.MUT.add(m[3:])           # "rx:" names the ranked count's own
+            elif m.startswith("ke:"): KE.MUT.add(m[3:])         # "ke:" names the key lane's own
+            else: ST.MUT.add(m)
     try:
         yield
     finally:
         ST.MUT.clear(); ST.MUT |= saved
         RX.MUT.clear(); RX.MUT |= saved_rx
+        KE.MUT.clear(); KE.MUT |= saved_ke
 
 
 @contextlib.contextmanager

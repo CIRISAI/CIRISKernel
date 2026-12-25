@@ -173,3 +173,36 @@ impl<'c, 'a, R: SeatRow + KeyEndRow, S: CutSpec<R>> Ctx<'c, 'a, R, S> {
 pub(super) fn is_election<R: SeatRow>(law: &SeatLaw, o: &R) -> bool {
     super::election::is_election(law, o)
 }
+
+/// One class of a row over a room the lock reads (`seat.py` `LOCK_TABLE`, `LOCK_FAMILY`): whether a row of the class may still
+/// conclude while the room is locked, and the family and label of `data/lock_table.tsv` (CC 4.5.13) that say so.
+/// `tests/lock_table.rs` holds this table to the file, so the crate cannot drift from it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct LockClass {
+    /// The class's name.
+    pub class: &'static str,
+    /// Whether a row of the class concludes while the room is locked (the file's `free` or `exempt`).
+    pub may_conclude: bool,
+    /// The family of `data/lock_table.tsv` that rules it, and the label of a `by_act` family's act; none for a class the file does
+    /// not name (a counted removal, any other counted act: stopped).
+    pub family: Option<(&'static str, Option<&'static str>)>,
+}
+
+/// The classes. A class not listed, and a row whose class is not known, is not exempt: nothing unlisted unlocks a room.
+pub const LOCK_CLASSES: &[LockClass] = &[
+    LockClass { class: "ballot", may_conclude: true, family: Some(("ballot:moderator", None)) },
+    LockClass { class: "decline", may_conclude: true, family: Some(("ballot:moderator_decline", None)) },
+    LockClass { class: "acceptance", may_conclude: true, family: Some(("ballot:moderator_acceptance", None)) },
+    LockClass { class: "window_row", may_conclude: true, family: Some(("window:{state}", Some("the ballot window and a candidate's grace"))) },
+    LockClass { class: "resignation", may_conclude: true, family: Some(("membership:{stage}", Some("resignation"))) },
+    LockClass { class: "own_withdrawal", may_conclude: true, family: Some(("membership:{stage}", Some("withdrawal of one's own row"))) },
+    LockClass { class: "admit", may_conclude: false, family: Some(("membership:{stage}", Some("proposal"))) },
+    LockClass { class: "admit_proposal", may_conclude: false, family: Some(("membership:{stage}", Some("proposal"))) },
+    LockClass { class: "admit_acceptance", may_conclude: false, family: Some(("membership:{stage}", Some("acceptance of an admission"))) },
+    LockClass { class: "report_vote", may_conclude: true, family: Some(("ballot:moderation_action", None)) },
+    LockClass { class: "remove", may_conclude: false, family: None },
+    LockClass { class: "duty_confer", may_conclude: false, family: Some(("duty_seat:end", None)) },
+    LockClass { class: "duty_end", may_conclude: false, family: Some(("duty_seat:end", None)) },
+    LockClass { class: "other_count", may_conclude: false, family: None },
+    LockClass { class: "post", may_conclude: false, family: None },
+];

@@ -2876,7 +2876,11 @@ def keys_named_for(P, p):
     by = {q["id"]: q for q in P}
     selves = [g["id"] for g in P if g["kind"] == "offer" and g.get("obj") == g["id"] and g["signer"] == p
               and kind_of(by, g["id"]) in SELF_KINDS]
-    return {p} | {k for q in P if q["kind"] == "offer" and q.get("obj") in selves for k in q.get("to", ())}
+    out = {p} | {k for q in P if q["kind"] == "offer" and q.get("obj") in selves for k in q.get("to", ())}
+    while True:        # and the keys each was rotated to (a key record naming the key it succeeds)
+        more = {q["key"] for q in P if q["kind"] == "rec" and q.get("succ_of") in out and q["key"] not in out}
+        if not more: return out
+        out |= more
 
 
 def keys_standing(P, p):
@@ -2885,7 +2889,19 @@ def keys_standing(P, p):
     past (the memo)."""
     def f():
         Pn = _np(P)
-        return frozenset(person_keys(CK.State(Pn, {q["id"]: True for q in Pn}), p))
+        S = CK.State(Pn, {q["id"]: True for q in Pn})
+        keys = person_keys(S, p)
+        if "rotation_chain_unread" in MUT: return frozenset(keys)
+        # a key that was ROTATED stands only through its successor (key_end.successor, the one reading of a rotation): a key whose
+        # revocation does not stand while a rotation of it does (the Constitution's ruling (1) on r114) lives while the key it was
+        # rotated to does; a rotated-to key that is revoked leaves the person none (CC 2.4.1.1)
+        import key_end as _KE
+        roster = self_roster_ends(S)           # the roster's void of a rotation (a counted eviction of the rotated-to key citing it)
+        def live(k, seen=()):
+            nxt = _KE.successor(S, k, roster=roster)
+            if nxt is None or nxt in seen: return not _KE.revocations(S, k, roster)
+            return live(nxt, seen + (k,))
+        return frozenset(k for k in keys if live(k))
     return _pm("pkeys", P, f, (p,))
 
 
@@ -2899,7 +2915,8 @@ def holder_stands(P, k):
     """A duty holder's key k still stands: it speaks for a person over P (rep_of), or k, as a person's genesis key, has another key of
     its own that stands."""
     if "rotation_ends_key" in MUT and _rotated(P, k) and not keys_standing(P, k) - {k}: return False       # MUTATION
-    return rep_of(_np(P), k) is not None or bool(keys_standing(P, k))
+    rp = rep_of(_np(P), k)
+    return (rp is not None and k in keys_standing(P, rp)) or bool(keys_standing(P, k))
 
 
 def acceptance_view(a, P, past):

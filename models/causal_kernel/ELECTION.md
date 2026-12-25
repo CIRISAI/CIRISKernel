@@ -457,7 +457,10 @@ each plant, the case that catches it. The plants are listed at the head of `chec
 
 * **A revocation of A's key by ANOTHER key of A's**, outside an eviction, is not read: the person then counts as having a key (the safe
   side). The way out: the roster evicts the key (a counted eviction is read, H08a).
-* **A rotation** ends no key here (CC 2.4.1.1: "only the key's own revocation ends its liveness"): a rotated key's successor speaks for
-  the same person, so a moderator who merely changed her key is never keyless, the room never locks, and a row naming the rotation as
-  showing "no key" is not the set (H09, H09b; plant `rotation_ends_key`). Where a host cannot tell a rotation from a revocation it must
-  report the key as standing: an unstated fact about a key is "has a key".
+* **A rotation** (CC 2.4.1.1, the ruling (1) on r114, `key_end.revocation_stands`): a revocation of a key is no end while a rotation of
+  it stands, in the revocation's past or concurrent with it; a rotation with the revocation in ITS past concludes nothing (H09c, H09d,
+  H09e). A person lives through the key she was rotated to (`key_end.successor`): a rotated-to key that is revoked leaves her none,
+  naming both revocations (H09f); the roster's void of a rotation (a counted eviction of the rotated-to key citing it) gives the old key
+  back (H09g). So a moderator who only changes her key is never keyless, the room never locks (H09, H09b); plants `rotation_ends_key`,
+  `rotation_chain_unread`, and the key lane's `retired_key_revokes`. Where a host cannot tell a rotation from a revocation it must report
+  the key as standing: an unstated fact about a key is "has a key".
