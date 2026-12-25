@@ -27,6 +27,12 @@ def problems(table, families, allowed):
         if f not in families: out.append("not registered: " + f)
         if v not in VALUES: out.append("%s: no value %r" % (f, v))
         if not basis.strip(): out.append(f + ": no basis")
+        if v == "by_act":
+            parts = [x.split("=") for x in basis.split("; ")]
+            if len(parts) < 2 or any(len(x) != 2 or not x[0].strip() or x[1] not in VALUES[:4] for x in parts):
+                out.append(f + ": by_act is `label=value; label=value`")
+        if v == "free" and "targeted_room" in allowed.get(f, ()) and not basis.startswith(("P1 ", "P2 ", "P3 ")):
+            out.append(f + ": free in a room, and no principle named")
         if v == "door" and "targeted_room" not in allowed.get(f, ()): out.append(f + ": a post, and never placed in a room")
     out += ["no answer to the lock: " + f for f in families if f not in seen]
     out += ["the text exempts it: " + f for f in TEXT_EXEMPT if seen.get(f) != "exempt"]
@@ -46,6 +52,8 @@ def main():
         "a family twice": (table + [table[0]], fams),
         "a value of its own": ([[first[0], "maybe"] + first[2:]] + [r for r in table if r is not first], fams),
         "a post that is never in a room": ([[r[0], "door"] + r[2:] if r[0] == "community:listing" else r for r in table], fams),
+        "a by_act without values": ([[r[0], r[1], "it depends", r[3]] if r[1] == "by_act" else r for r in table], fams),
+        "free in a room without a principle": ([[r[0], r[1], "no act", r[3]] if r[0] == "custody:{kind}" else r for r in table], fams),
         "a ballot stopped": ([[r[0], "stopped"] + r[2:] if r[0] == "ballot:moderator" else r for r in table], fams),
     }
     caught = sum(bool(problems(t, f, allowed)) for t, f in plants.values())
