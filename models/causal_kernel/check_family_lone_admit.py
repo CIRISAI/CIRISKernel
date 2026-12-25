@@ -251,6 +251,9 @@ case("54", "two proposals for K by A; X objects to the first only; A lands both:
 case("54b", "the objection names the first proposal only; the second lands: K is seated by it, and the first, read at a reader that holds the landing, finds K already a member (line 3 before line 8)",
      [fam(), P1_, AC1, P("p2", "A"), AC2, OB("o", "X", "p1"), H("h2", "A", "p2"), L("l2", "A", "p2", "h2", "landed", names=("ac2",))],
      {"p1": N("already_member"), "p2": SEATS}, {"K": True})
+case("54c", "the second landing has the objection to the first proposal in its past: it stops only the proposal it names, so the second seats K",
+     [fam(), P1_, AC1, P("p2", "A"), AC2, OB("o", "X", "p1"), H("h2", "A", "p2"), L("l2", "A", "p2", "h2", "landed", names=("ac2", "o"))],
+     {"p1": N("already_member"), "p2": SEATS}, {"K": True})
 case("8c", "an objection beats a wait for the window: refused before any time passes",
      [fam(), P(), AC(), H(), OB("o", "X"), L(says="refused", at=0, names=("ac", "o"))], {"p": REFUSED}, {"K": False})
 

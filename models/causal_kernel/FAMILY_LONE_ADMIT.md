@@ -172,7 +172,7 @@ Cases added with the review of 2026-12-25 (the others of the person):
   landing in the past: out; 66 K resigns and is admitted again by an ordinary count: a member; 67 K withdraws the acceptance after the landing: the landing stands and K stays ("A growth
   already admitted is never re-judged"; a widening is judged over its own causal past, 3.1.3.2).
 
-Further cases the check carries: 8b (an objection and no landing: Refused), 8c (an objection beats the window: Refused with the landing at 0), 9b (a landing stating
+Further cases the check carries: 54c (the second landing holds the objection to the first proposal in its past: Seats), 8b (an objection and no landing: Refused), 8c (an objection beats the window: Refused with the landing at 0), 9b (a landing stating
 `landed` over an objection concludes nothing: Refused), 40b (a removal naming the earlier head with the landing in its past still counts K at the earlier head's
 roster: Nothing), 55 (the landing signed by A's second device, a removal of A beside it: not seated), 56 (a removal of A after the landing, with the landing in its past:
 K stays), 57 (a removal of another member beside the landing: both stand), 58 (the proposer's resignation beside the landing: changes nothing, Seats).
