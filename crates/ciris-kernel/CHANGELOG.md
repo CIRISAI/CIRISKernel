@@ -2,16 +2,17 @@
 
 ## [0.12.1]
 
-A question over a room costs what its rows cost. No answer changes; nothing to change in a host.
+A question over a room costs what its rows cost. No answer changes. A host that concludes with `seat::conclude` has nothing to change. **A host that concludes with `layers::conclude` and a rule of its own must return a memo from its `CutSpec` to gain most of it** (below).
 
 **Faster**
 
 - **Every reading that needs the persons behind keys** (CC 3.3.6.4). Judging one counted admission reads the persons behind its voices, over a past that holds every earlier admission, each judged in the same way: what was read of one past was read again for every row, several times over for each person who joined. `seat::conclude`, `seat::for_reader`, `key_grant::concludes` and every reading of a person now keep what they have read of a set of rows for their own pass. Over Persist's generated private room of eight, one key grant (the room concluded twice, then the question) takes 14 ms where it took 95.
 - `seat::room_removals`, `roster_changes` and `roster_change`: the seats before and after a row are built once for the room and all its members' lists.
 
-**New, optional**
+**New**
 
 - `cut::WithRosters` and `seat::RosterMemo` (`cut::CutSpec::roster_memo`, default none): a host that asks several questions over the same rows, under one law and one state of its key view, links and records, may wrap its spec once and ask them all through it, and what one question reads the next does not read again.
+  A host with a `CutSpec` of its own returns one from `roster_memo()`: a new `RosterMemo` for each step that has its own key view or links, since a memo is keyed by row ids alone. A spec that wraps another forwards the method.
 
 **Tests**
 
