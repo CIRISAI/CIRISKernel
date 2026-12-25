@@ -25,6 +25,7 @@ Pinned text: CIRISConstitution rc24 `ee66f836` (202 families).
 
 **New in the tables**
 
+- **The policy tables in `data/`** are the Constitution's at `ee66f836` (policy pin 48f8195b), with one dropped row kept, `election_open`, which the kernel's election still reads. Take both the acts table and the policy table: (admit, member, family) now lists `family_lone_admit`, and `self_roster_evict`'s `target_voice` reads `assent`, as the kernel already answered.
 - `duty_seat:end` (CC 3.1.3, CC 4.5.13 "Recall"): the row that ends one holder's seat for one duty, however the holder was seated. The seat reading is unchanged: present it as a counted `SeatKind::Unseat` of that duty, as ADOPTING.md says. It is placed in its room, its voices are the room's members, and a withdrawal of it concludes nothing.
 
 **Same rule, different answer**

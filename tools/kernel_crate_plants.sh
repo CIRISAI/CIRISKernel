@@ -2839,14 +2839,32 @@ plant "agent consent: every grant asks the general owners (class_unread)" src/ag
         let GrantPlace::Room(p) = self.row(gi).grant_placed() else { return None };'
 plant "agent consent: every grant asks the owners in the room it is placed at (class_room_always)" src/agent_consent.rs 'private.then(|| Obj::Row(p))' 'Some(Obj::Row(p))'
 # a family's lone admission of a member whose keys are lost (window::family_lone_stands, seat::family_lone_landings; caught by tests/family_lone_admit.rs)
-plant 'lone admit: one objection of several is not enough (objection_majority)' src/window.rs 'at_once: alloc::vec![Clause { value: "raised".into(), how: How::One, over: Base::Others, out: "refused".into() }],' 'at_once: alloc::vec![Clause { value: "raised".into(), how: How::Strict, over: Base::Others, out: "refused".into() }],'
-plant 'lone admit: the proposer'\''s other device counts as an objection (proposer_objects)' src/window.rs 'how: How::One, over: Base::Others, out: "refused".into() }],' 'how: How::One, over: Base::All, out: "refused".into() }],'
-plant 'lone admit: an assent of another member stops it (assent_objects)' src/window.rs 'at_once: alloc::vec![Clause { value: "raised".into(), how: How::One, over: Base::Others, out: "refused".into() }],' 'at_once: alloc::vec![Clause { value: "raised".into(), how: How::One, over: Base::Others, out: "refused".into() }, Clause { value: "assent".into(), how: How::One, over: Base::Others, out: "refused".into() }],'
+plant 'lone admit: one objection of several is not enough (objection_majority)' src/window.rs '            how: How::One,
+            over: Base::Others,
+            out: "refused".into()
+        }],' '            how: How::Strict,
+            over: Base::Others,
+            out: "refused".into()
+        }],'
+plant 'lone admit: the proposer'\''s other device counts as an objection (proposer_objects)' src/window.rs '            how: How::One,
+            over: Base::Others,
+            out: "refused".into()
+        }],' '            how: How::One,
+            over: Base::All,
+            out: "refused".into()
+        }],'
+plant 'lone admit: an assent of another member stops it (assent_objects)' src/window.rs '            how: How::One,
+            over: Base::Others,
+            out: "refused".into()
+        }],' '            how: How::One,
+            over: Base::Others,
+            out: "refused".into()
+        }, Clause { value: "assent".into(), how: How::One, over: Base::Others, out: "refused".into() }],'
 plant 'lone admit: no window for a record that states none (window_default_short)' src/seat.rs '            _ => LONE_ADMIT_FLOOR_SECS,
         })' '            _ => 0,
         })'
 plant 'lone admit: a window under 72 h is kept (window_floor_unread)' src/seat.rs '(*n).max(LONE_ADMIT_FLOOR_SECS)' '*n'
-plant 'lone admit: an adapter that does not read the length gives the floor (unread length)' src/seat.rs 'if stated.is_empty() || stated.iter().any(|w| *w == LoneWindow::Unread) {' 'if stated.is_empty() {'
+plant 'lone admit: an adapter that does not read the length gives the floor (unread length)' src/seat.rs 'if stated.is_empty() || stated.contains(&LoneWindow::Unread) {' 'if stated.is_empty() {'
 plant 'lone admit: the window is read from the founding record alone (window_founding_record_only)' src/seat.rs 'let versions = record_versions(&pp, law, spec, &obj);' 'let versions: Vec<&R> = pp.rows().filter(|q| founding(*q)).collect();'
 plant 'lone admit: the window is read from every row, not the head'\''s past (window_version_unheaded)' src/seat.rs 'rows.iter().copied().filter(|&q| hs.iter().any(|&h| q == h || g.in_past(q, h))).collect();' 'rows.to_vec();'
 plant 'lone admit: a missing instant reads as elapsed (lone_missing_instant_passed)' src/seat.rs '        (Some(a), Some(b), Some(w)) => b.checked_sub(a).is_some_and(|d| d >= w),
@@ -2857,7 +2875,7 @@ plant 'lone admit: no acceptance is asked (acceptance_unread)' src/window.rs '  
 '
 plant 'lone admit: the proposer'\''s seat ended in the landing'\''s past is not read (proposer_end_unread)' src/window.rs 'if !seated(o, &refs, &past, law, spec, &mem, &obj) {' 'if false {'
 plant 'lone admit: the proposer'\''s seat is read by key, not person (lone_proposer_by_key)' src/window.rs 'if !seated(o, &refs, &past, law, spec, &mem, &obj) {' 'if !mem.contains(o.signer()) {'
-plant 'lone admit: the proposal is not vouched (any_member_opens)' src/window.rs 'if !seat::proposal_vouched(g, &rows, law, spec, pi, o, &obj) {' 'if false {'
+plant 'lone admit: the proposal is not vouched (any_member_opens)' src/window.rs 'if !seat::proposal_vouched(g, &rows, law, spec, pi, o, &obj, Some(memo)) {' 'if false {'
 plant 'lone admit: an agent subject seats (agent_subject_seats)' src/window.rs 'if seat::registered_agents(law, refs.iter().copied()).contains(k) {' 'if false {'
 plant 'lone admit: the founder role seats (role_unread)' src/window.rs 'if seat::role_of(o).is_some_and(|w| w.as_ref() != "member") {' 'if false {'
 plant 'lone admit: a person already seated is seated again (second_landing_seats)' src/window.rs '    if mem.contains(k) {
@@ -2888,7 +2906,9 @@ plant 'lone admit: an objection stops every proposal for the person (lone_object
             rows,
             &x.ballot_words(),'
 plant 'lone admit: a counted removal of the proposer beside the landing changes nothing (lone_beside_removal_unread)' src/window.rs '        if beside {' '        if false {'
-plant 'lone admit: a resignation of the proposer beside the landing is read as a removal (lone_beside_resignation)' src/window.rs 'g.row(*u).seat_kind() == SeatKind::Unseat && me(k) == who' 'matches!(g.row(*u).seat_kind(), SeatKind::Unseat | SeatKind::Withdraw) && me(k) == who'
+plant 'lone admit: a resignation of the proposer beside the landing is read as a removal (lone_beside_resignation)' src/window.rs '                && g.row(*u).seat_kind() == SeatKind::Unseat
+                && me(k) == who' '                && matches!(g.row(*u).seat_kind(), SeatKind::Unseat | SeatKind::Withdraw)
+                && me(k) == who'
 plant 'lone admit: the landing'\''s signer is read by key in the fold (lone_signer_by_key)' src/seat.rs 'let who: R::Key = if lone {' 'let who: R::Key = if false {'
 plant 'lone admit: the landing is no roster head (landing_head_unread)' src/seat.rs '                (o.seat_kind() == SeatKind::Proposal
 ' '                (false && o.seat_kind() == SeatKind::Proposal
@@ -2933,6 +2953,11 @@ plant 'lone admit: versions of the record that differ give the shorter window (w
         .unwrap_or(LONE_ADMIT_FLOOR_SECS);'
 plant 'lone admit: the person'\''s own resignation after the landing ends nothing (lone_resignation_unread)' src/seat.rs 'let resigned = left.iter().any(|(wi, k2, room)| k2 == k && *room == o && g.in_past(i, *wi));' 'let resigned = false;'
 plant 'lone admit: a resignation of the person does not end the landing'\''s seat (resigned_stays unread)' src/seat.rs '            (stay || by_landing) && w.head()' '            stay && w.head()'
+plant 'lone admit: a member list read inside the window starts a memo of its own' src/window.rs 'self.head, scopes, self.judged)' 'self.head, scopes, None)'
+plant 'lone admit: the vouch starts a memo of its own' src/seat.rs '    let state = judged.map(MembersAt::with_lone);
+    let anc: Vec<usize> = in_past_of(g, rows.iter().copied(), pi);' '    let state: Option<MembersAt<R>> = judged.and(None);
+    let anc: Vec<usize> = in_past_of(g, rows.iter().copied(), pi);'
+plant 'lone admit: the answer does not ask the spec whether a landing stands' src/window.rs '&& spec.family_lone_stands(c, law, l, &memo, &counts)' '&& family_lone_stands(c, law, spec, l, &memo, &counts)'
 plant 'lone admit: the landing is judged afresh every time it is asked (no memo)' src/window.rs '    if let Some(v) = memo.get(id, &view) {
         return v;
     }' '    if false {

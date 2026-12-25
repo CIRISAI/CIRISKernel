@@ -15,8 +15,10 @@ use common::*;
 use std::collections::BTreeMap;
 use std::time::{Duration, Instant};
 
-/// The most the time may grow from 8 persons to 16.
-const GROWTH: u32 = 200;
+/// The most the time may grow from 4 persons to 8 (it grows about 10 to 20 times; three times a person is 81).
+const GROWTH_4_TO_8: u32 = 50;
+/// The most the time may grow from 8 persons to 16 (about 20 to 25 times; three times a person is 6 561).
+const GROWTH_8_TO_16: u32 = 200;
 
 fn chain(n: usize, hex: &str, removed: bool) -> Vec<String> {
     let obj = format!("[-16,\"{hex}\"]");
@@ -88,12 +90,17 @@ fn read(law: &SeatLaw, n: usize, removed: bool) -> Duration {
 fn a_chain_of_lone_admissions_is_read_in_polynomial_time() {
     let law = law_of(fixture("family_lone_admit.json").at("law"));
     for removed in [false, true] {
-        // the answers are asserted at every size, whatever the time bound
-        read(&law, 4, removed);
-        let small = read(&law, 8, removed).max(Duration::from_millis(5));
-        let big = read(&law, 16, removed);
-        if std::env::var_os("KERNEL_NO_TIME_BOUND").is_none() {
-            assert!(big < small * GROWTH, "8 persons {small:?}, 16 persons {big:?} (removed again {removed})");
+        // the answers are asserted at every size, whatever the time bound; each size is bounded before the next is read, so a
+        // reading that starts again fails here and does not run on
+        let bounded = std::env::var_os("KERNEL_NO_TIME_BOUND").is_none();
+        let least = Duration::from_millis(5);
+        let (t4, t8) = (read(&law, 4, removed).max(least), read(&law, 8, removed).max(least));
+        if bounded {
+            assert!(t8 < t4 * GROWTH_4_TO_8, "4 persons {t4:?}, 8 persons {t8:?} (removed again {removed})");
+        }
+        let t16 = read(&law, 16, removed);
+        if bounded {
+            assert!(t16 < t8 * GROWTH_8_TO_16, "8 persons {t8:?}, 16 persons {t16:?} (removed again {removed})");
         }
     }
 }

@@ -16,9 +16,9 @@ The rules are FAMILY_LONE_ADMIT.md; each case below is a case of its section 7, 
 Part 1  every case of the page, read in the order given, in reverse, and in five other seeded arrival orders: one answer each.
 Part 2  planted breaks: each switches one reading off (seat.MUT), and must change at least one case; the first 23 are the draft's
         planted breaks, the last one for each ruling of 2026-12-25.
-Part 3  the acts row for a family's admission (RULED_CELLS) and the word a counted row takes.
+Part 3  the acts row for a family's admission and the word a counted row takes.
 
-The crate replays the cases from `fixture` (tools/kernel_fixtures.py does not write it yet).
+The crate replays the cases from `fixture` (tools/kernel_fixtures.py: family_lone_admit.json).
 
     python3 -I check_family_lone_admit.py      exit 1 on any difference
 """
@@ -447,9 +447,6 @@ def part3():
         got = ST.policy_for(*q)
         if got != want and not (q == ("admit", "member", "community") and got is not None):
             bad += 1; print("FAIL acts row %s: %s, not %s" % (q, got, want))
-    # the pinned table is left as it is: its row reads `cosigned_act fixed` until the re-pin
-    if ST.policy_for(*("admit", "member", "family"), acts=ST.acts_table()) != (("cosigned_act",), "fixed"):
-        bad += 1; print("FAIL the pinned table's row changed")
     print("Part 3. the acts rows: %s" % ("as written" if not bad else "%d differ" % bad))
     return bad
 

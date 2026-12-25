@@ -471,7 +471,7 @@ that waits on X, X arrives and it concludes; and rows that conclude nothing with
 ## A window's table from its policy row
 
 `window::spec_from_policy(row, table, active, seat, ticks_per_second)` builds a `WindowSpec` from one row of the Constitution's
-`manifests/governance_policy.json` (`families`; policy pin 85750784), so a store never writes a window's table itself.
+`manifests/governance_policy.json` (`families`; policy pin 48f8195b), so a store never writes a window's table itself.
 The caller decodes the row into `window::PolicyRow` unchanged (the crate reads no JSON; `tests/policy_spec.rs` shows
 the decoding), and the table's `min_count` and `window_classes` into `PolicyTable`. `active` is the base `active`
 where the row states no census: `Active::WithinK` (at most `base_law.k` members) or `Active::Census(n)`. `seat` is the
@@ -506,9 +506,10 @@ it with the reference's own tables.
 | `window_secs`, `window_class` | `secs`, in the caller's instant units: `window_secs` (seconds) times `ticks_per_second` (`1000` for the wire's millisecond `asserted_at`; overflow refused `Unknown`); the class must give the same length; `0` is refused, `NoWindow`. A length the caller's instant type `T` cannot hold is refused (`window_secs`, `Unknown`): a refusal of the crate alone, as `window.py` has no instant type |
 | `at_window`, `landed_means`, `refused_means`, `family`, `cc_ref`, `model`, `status`, `note` | carried; no spec cell (`at_window` is the text's description; the two `_means` say what a leaf means for the row) |
 
-At policy pin 85750784 (CIRISConstitution `v1.0-rc23-pre7`, `66bdf47`, unchanged since `v1.0-rc23-pre2`; the policy table is byte-identical to 0e80f21's) eight rows give a table: `default_content`, `default_standing`,
+At policy pin 48f8195b (CIRISConstitution rc24 `ee66f836`; `data/` keeps one row that text has dropped, `election_open`, which the kernel's election still reads) eight rows give a table: `default_content`, `default_standing`,
 `default_irreversible`, `community_invite`, `self_roster_add`, `self_roster_evict`, `moderation_action` and
-`moderation_overturn`. `accord_halt` is refused on its `local` concluder.
+`moderation_overturn`. `accord_halt` is refused on its `local` concluder, and `family_lone_admit` on its `cancel_rule`: the kernel
+builds that window itself, with the family's own length.
 
 Ruled 2026-11-28: `accord_halt`'s concluder is `local` (each node's own fuse, no landing; `window::rule` concludes
 no receipt and no landing of a table whose concluder is `local`), its opener_says `fires` (the halt is no confirming
@@ -1580,8 +1581,8 @@ A held row or a landing by another member concludes nothing, and so does a landi
   under 259 200 seconds (`LONE_ADMIT_FLOOR_SECS`); the landing must also come before the proposal's `expires_at`;
 - `CutSpec::family_lone_stands`: a spec that wraps `SeatCut` forwards it, as it forwards `landing_stands`; its default is `false`, and a spec that does not answer it
   seats nobody by a lone admission;
-- the acts table: where `SeatLaw::acts` is bound, the row (admit, member, family) must list `family_lone_admit` or there is no such window (the pin at
-  CIRISConstitution 44b18b82 or later). With no acts bound the window is read.
+- the acts table: where `SeatLaw::acts` is bound, the row (admit, member, family) must list `family_lone_admit` or there is no such window (`data/governance_policy_acts.tsv` lists it from
+  this release; the Constitution's table from 44b18b82). With no acts bound the window is read.
 
 **Reading it**: `window::lone_admission(&concluded, &law, &spec, &proposal_id, &waiting)` answers `Seats(landing)`, `Refused`, `Contested`, `Pending`,
 `Nothing(reason)` or `Waits(row)`. `waiting` is what you cannot hold: each row offered and not held with the ids it lacks (what `Held::lacks` says); a waiting

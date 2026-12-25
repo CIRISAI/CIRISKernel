@@ -290,15 +290,7 @@ def acts_table(path=None):
 # officers' act under its protocol (the officers ruling, built on persist-gaps).
 # An affiliation's license seat is its body's act under its declared protocol (the ruling: its officers; until the
 # officer body lands, body_of reads its members).
-# A cell the Constitution has ruled and its table (the policy pin below) does not carry yet: policy_for reads it in the
-# place of the table's row for its (act, scope, kind), as PENDING_ACTS was read before a pin carried its rows. CC, 2026-12-25
-# (CIRISConstitution 44b18b82, CC 3.3.4 "A member whose keys are lost"): a family's admission of a member is the family's
-# count (`cosigned_act`) or the lone admission by the window (`family_lone_admit`), the counted row's shape saying which
-# (shape_word); the pinned table still reads `cosigned_act`, `fixed`, and data/governance_policy_acts.tsv is not edited here.
-# DROP THIS at the policy re-pin that carries the row (the acts table and governance_policy.json at 44b18b82 or later).
-RULED_CELLS = (("admit", "member", "family", ("cosigned_act", "family_lone_admit"), "row"),)
-
-ACTS = acts_table()     # read by policy_in_force (the refusal), with the binding on (BOUND); policy pin 8ec76cce
+ACTS = acts_table()     # read by policy_in_force (the refusal), with the binding on (BOUND); policy pin 48f8195b
 
 # The kind of an object (the acts table's `community_kind`, the policy table's `corridor` reading), from its founding row's
 # scope: the scopes named here found an accord or a self roster; every other founding row founds a community. A key
@@ -1717,11 +1709,7 @@ def policy_in_force(r, by):
 
 def policy_for(act, scope, kind, acts=ACTS):
     """The policy rows an act may take, and whether the counted row chooses (`row`) or the act fixes it (`fixed`):
-    the acts table's row for (act, scope class, kind), or None. With the default table, a ruled cell the pin does not
-    carry yet (RULED_CELLS) is read in its place."""
-    if acts is ACTS:
-        for a, sc, kd, pol, ch in RULED_CELLS:
-            if (a, sc, kd) == (act, scope, kind): return pol, ch
+    the acts table's row for (act, scope class, kind), or None."""
     for a, sc, kd, pol, ch in acts:
         if (a, sc, kd) == (act, scope, kind): return pol, ch
     return None

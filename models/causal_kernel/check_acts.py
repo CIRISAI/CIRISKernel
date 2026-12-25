@@ -331,7 +331,7 @@ QUERIES = [
     (("admit", "node", "community"), None),
     (("record_change", "record", "community"), (("cosigned_act&default_standing",), "fixed")),
     (("change", "content", "community"), (("default_content",), "fixed")),
-    (("admit", "member", "family"), (("cosigned_act", "family_lone_admit"), "row")),    # the ruling of 2026-12-25 (seat.RULED_CELLS)
+    (("admit", "member", "family"), (("cosigned_act", "family_lone_admit"), "row")),    # the ruling of 2026-12-25
     (("admit", "member", "accord"), None),
     (("recall", "duty", "self"), None),
 ]

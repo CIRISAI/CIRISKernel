@@ -84,8 +84,7 @@ Where line 5 and line 8 both hold the first wins. A refusal by objection beats a
 
 ## 5. The policy word
 
-The acts row is `admit member family  cosigned_act|family_lone_admit  row` (the pinned table still reads `cosigned_act fixed`; seat.py `RULED_CELLS` holds the
-ruled row until the policy re-pin). A choice row takes the word the row states, or where it states none its shape's.
+The acts row is `admit member family  cosigned_act|family_lone_admit  row`. A choice row takes the word the row states, or where it states none its shape's.
 - A counted family admission of a member that states **no word** is read as `cosigned_act`, as `shape_word` already reads a community's: counted under the family's
   protocol. A stated `cosigned_act` is read the same. Any other stated word (`community_invite`, `moderation_action`) concludes nothing.
 - A counted row that **states `family_lone_admit`** seats nobody by its signatures, whatever it carries: the word is the window's. The window lands through the

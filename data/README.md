@@ -17,9 +17,12 @@ change (8c75ae7); open admission removed (`open:self_admit` and the sheet's `joi
 `community_invite`'s base `standing` (76965eb). `consensus_protocols.tsv` at 2b509c8 gives
 `founder_only` a removal rule (`founder-target`, `role_at:founder:1`). The parent generates most
 of them from its rule tables; the generators are not carried, so treat these as fixed inputs. **Except, for now:**
-`governance_policy_acts.tsv` is copied unchanged from the Constitution's holding branch `rc23-next` at commit
-`68eb8d1f7b14ef8e5c46a90dce9a9ca3dc3376f7` (the affiliation's `admit`, `record_change` and `dissolve` rows; an
-affiliation is a community record whose `declared_cohort` is `affiliations`), to be re-pinned when `rc23` moves.
+the four policy tables are the Constitution's `rc24` at commit `ee66f836aefdafa2216a2723bb00e8ccc9a775e2`
+(`policy_sha256` `48f8195bfeef3f098cd1733d1165aef55ad36f9f329f6488bf983488539092d6`), with one row kept that the
+Constitution has dropped: `election_open`, in `governance_policy_acts.tsv`, `governance_policy.tsv` and
+`governance_policy.json`, unchanged from the pin before. The kernel's election still reads an opening row; the row goes with
+the election the Constitution now states (CC 4.5.13 "The moderator election"), in the release that builds it.
+`governance_policy_vectors.json` and `consensus_protocols.tsv` are that commit's, unchanged.
 
 | File | What it is | Read by | From (parent) |
 |---|---|---|---|

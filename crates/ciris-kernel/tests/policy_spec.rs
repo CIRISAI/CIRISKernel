@@ -668,8 +668,8 @@ fn sha256(data: &[u8]) -> String {
     h.iter().map(|x| format!("{x:08x}")).collect()
 }
 
-/// Over the pinned bytes themselves (`data/governance_policy.json`, sha256 8014d6cb…, policy pin 85750784; and
-/// `data/governance_policy_acts.tsv`, sha256 0689c2a1…, 53 acts rows): `law_from_tables` builds the law, and
+/// Over the pinned bytes themselves (`data/governance_policy.json`, sha256 efd622c8…, policy pin 48f8195b with `election_open` kept; and
+/// `data/governance_policy_acts.tsv`, sha256 5be9d051…, 53 acts rows): `law_from_tables` builds the law, and
 /// `spec_from_policy` at 1 000 ticks a second gives a window table for exactly the eight rows that have one, each
 /// as long as its row says in milliseconds, and refuses `accord_halt` on its `local` concluder alone.
 #[test]
@@ -678,10 +678,10 @@ fn the_pinned_tables_give_the_eight_windows() {
     let policy = std::fs::read(format!("{root}/governance_policy.json")).expect("the vendored policy table");
     let acts_bytes = std::fs::read(format!("{root}/governance_policy_acts.tsv")).expect("the vendored acts table");
     assert_eq!(sha256(b"abc"), "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad");
-    assert_eq!(sha256(&policy), "8014d6cb55e025911e72f9586eb67615e7efcd4216fc138f3e770514812ac29b");
-    assert_eq!(sha256(&acts_bytes), "0689c2a1caaa5930bcb5e9be6e1855d59cfede22f500215f4dfa6169c0c46b8c");
+    assert_eq!(sha256(&policy), "efd622c868da1c78d44cbd21377426fffe91b6ea135f835e981c58f84f485e60");
+    assert_eq!(sha256(&acts_bytes), "5be9d051d15d9cd7495623ed5f6ac3c50d20e8a3ebf32fe8d7564eb66a928b8e");
     let pol = parse(std::str::from_utf8(&policy).unwrap());
-    assert_eq!(pol.at("_meta").at("policy_sha256").s()[..8], *"85750784");
+    assert_eq!(pol.at("_meta").at("policy_sha256").s()[..8], *"48f8195b");
     // the acts table's rows as the table writes them (its seven columns; `families` read by no law cell)
     let text = String::from_utf8(acts_bytes).unwrap();
     let mut lines = text.lines().filter(|l| !l.starts_with('#') && !l.trim().is_empty());
@@ -702,7 +702,7 @@ fn the_pinned_tables_give_the_eight_windows() {
         .collect();
     assert_eq!(acts.len(), 53, "the acts table's rows");
     let fams: Vec<PolicyRow> = pol.at("families").arr().iter().map(row_of).collect();
-    assert_eq!(fams.len(), 21);
+    assert_eq!(fams.len(), 22);
     let protos: Vec<ProtocolRow> = pol
         .at("protocols")
         .at("kinds")
