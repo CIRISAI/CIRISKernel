@@ -1865,9 +1865,9 @@ fn policy_in_force<'a, R: SeatRow, S: CutSpec<R>>(
 /// amendment", ruled 2026-12-25): a version that names an entrenched head concludes nothing unless it states
 /// [`SeatRow::protocol_entrenched`] `Some(true)`. Stating false and leaving it out are one act. A version that states a protocol
 /// states the protocol in force there (under `weighted`, its weights and threshold too); an infrastructure record's basis stays
-/// `founders`. A version of a record that is entrenched at none of the heads it names is allowed whatever it states. Each head the
-/// version names is read in its own past, so a version naming two heads of which one is entrenched is under the entrenched one; a
-/// version that names none is read at the record in force in its own past. The reference is `seat.entrenchment_allows`.
+/// `founders`. Each head the version names is read in its own past, so a version naming two heads of which one is entrenched is under
+/// the entrenched one. Where none of them is, or it names none, the record in force in its own past is read, so naming an older head
+/// escapes nothing. A version of a record entrenched at neither is allowed whatever it states. The reference is `seat.entrenchment_allows`.
 fn entrenchment_allows<R: SeatRow, S: CutSpec<R>>(law: &SeatLaw, spec: &S, p: &Past<'_, '_, R>, r: &R) -> bool {
     let Some(obj) = r.obj() else { return true };
     let entrenched = |rec: &R| rec.protocol_entrenched() == Some(true);

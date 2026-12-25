@@ -1700,9 +1700,9 @@ def entrenchment_allows(r, by):
     amendment", ruled 2026-12-25): a version that names an entrenched head concludes nothing unless it states `consensus_protocol_entrenched:
     true`. Stating it false and leaving it out are the same act ("absent reads false", CC 2.6.1), so a change that states none no longer leaves
     the flag as it is. A version that states a protocol states the protocol in force there (and, under `weighted`, its weights and threshold);
-    an infrastructure record's basis stays `founders`. A version of a record that is not entrenched at any head it names is allowed whatever
-    it states. Every head the version names is read in its own past (a version naming two heads of which one is entrenched is under the
-    entrenched one), and a version that names none is read at the record in force in its own past. MUTATIONS entrenched_amendable (every
+    an infrastructure record's basis stays `founders`. Every head the version names is read in its own past (a version naming two heads of
+    which one is entrenched is under the entrenched one). Where none of them is, or it names none, the record in force in its own past is read, so
+    naming an older head escapes nothing. A version of a record entrenched at neither is allowed whatever it states. MUTATIONS entrenched_amendable (every
     change allowed), entrenched_omitted_ok (a change that states no flag leaves it: the reading before 2026-12-25),
     entrenched_head_in_force_only (the record in force in the row's past, the named heads unread), entrenched_whole_record."""
     if "entrenched_amendable" in MUT: return True
