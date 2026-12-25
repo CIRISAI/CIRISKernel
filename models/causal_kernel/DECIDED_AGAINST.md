@@ -23,7 +23,7 @@ causal past.
 > s of the reader is *decided against*. The reader's current starts are its starts by the three existing cases, in Y's group,
 > leaving out any that another of them has in its past; there is at least one. A start s is decided against where a Commit X
 > exists with all of:
-> 1. X stands by the reading that uses no start;
+> 1. X stands by the reading that uses no start (first version; see "Second version" below for the wording now);
 > 2. X names in `refs.further_prev` a Commit that is s or has s in its past;
 > 3. X names a `refs.prev`, and it is not s and does not have s in its past;
 > 4. Y is X or has X in its past;
@@ -165,6 +165,124 @@ cases where its answer differs from the wording above (proposed answer, then thi
 
 So as proposed it is unsound at DA.8b, DA.16b and (read "some start") DA.14, DA.19, DA.20e: each lets a start in that should not
 be given. It is too narrow, stranding a reader, at DA.8, DA.12, DA.14c, DA.17, DA.19b, DA.20c (read "every start"/one X).
+
+## Second version (2026-12-25): the reader does not hold the trees (what the first version missed)
+
+The first version read condition 1 as "X stands by the reading that uses no start", which reads the tree of X and of every Commit in
+its chain. The reader D, on the branch that lost, cannot apply the deciding line: it states trees only for the Commits in the past of
+its own starts and for the Commit Y its new Welcome cites. It has none for A's Commit or for X (unless Y is X). So on D's device
+condition 1 answered no in both forms (Y = X, and Y after X): DA.1 gave D trees it cannot have. Part 9 now reads every case a
+second time with the trees as the reader has them (`dview`, cases `DV`), and the first wording (plant `da_full_x`) fails DV.1f, DV.1g
+and every DV yes-case.
+
+### Condition 1 now
+
+> 1. X and every Commit in its chain stand by every check that needs no tree: held and concluded, a Commit of the group (the same
+>    gen and call as the Commit that names it), its head stated and held, its `mls` the head version's and well-formed, every row it
+>    cites held. Where a tree IS stated for one of them it is held to that tree as before: a stated tree that fits no head makes it
+>    fall. A missing tree alone does not. Y itself keeps the full reading, with its tree, through the Welcome counting.
+
+(`_Stands.loose`; plants `da_loose_tree_unread`, `da_loose_head_unread`, `da_loose_mls_unread`, `da_x_not_standing`.)
+
+### What it gives up
+
+- Y's tree is the only one D can check. If X or A's Commit holds a tree the rest of the room refuses, D cannot see it (DV.4, DV.4b:
+  yes, where the first wording and a reader that holds the tree say no, DV.4c). D is then on a line the room does not read, as a
+  Joiner under case (a) can be, and unlike a Joiner it had a line. DO.4b: the room refuses pm, xm and ym; its head stays pb2.
+- D cannot get back by this case. A later Commit that names Y's line in `further_prev` stands only if Y stands, and it does not
+  (DO.4b). The exit left is today's: withdraw the vouch (arm (b)). Where the room does accept the line (DO.4), nothing is lost.
+- Two devices holding the same rows and different trees answer differently. That is already so: `welcome_counts` reads Y's tree and
+  arm (b1) reads the full standing, both of which depend on which trees a device holds.
+- It brings back nobody who was removed (DV.n3: x's head after the removal, y naming the older head; condition 5 and the
+  seat at Y's head) and moves nobody on a line the room reads, unless condition 6 and 7 below are dropped (DM.2).
+- Narrower conditions, not modelled: a missing tree allowed only for Commits not in the past of the reader's starts. It gives the
+  same answers where D holds the trees of its own past, but a reader welcomed at its start holds none before it, so it would
+  fail there. X's signer a member at Y's head: M below is a member, so it stops nobody who matters.
+
+## The lone member (the rules author's question)
+
+M, a seated member, signs pm, xm (further_prev naming pb2, D's live line, which the room reads) and ym, and sends them to D only with
+a Welcome. D's line is the room's. Cases DM.1 to DM.10, each under the candidate it names (`MUT` strings `da_ask_off`,
+`da_endorse_off`; both on is candidate C, the rule; both off is A).
+
+| | what D reads | stops M? | asks of the client |
+|---|---|---|---|
+| 0.12.1 (case off) | keeps pb (DM.1) | yes | nothing |
+| A: trees may be missing, nothing else | ym is a start (DM.2): D moves on M's word alone | no | nothing: Edge's client takes the Welcome |
+| B: A and the reader asked (6) | ym is a start if ym spends a KeyPackage of D's with xm in its past (DM.3); with an ordinary one, no (DM.3b) | no, if D's client asks by itself when X names its line | places the ask row first; form 1 is gone (DM.8, DM.8b) |
+| C: B and endorsed (7) | no start while only M holds xm (DM.4); a start once another member's row has xm in its past (DM.5), including ym itself signed by another (DM.6) | yes, a lone member; two members, or one person with two keys, are not stopped (DM.7) | the same as B, and it can see before it asks whether xm is endorsed (rows alone) |
+
+What the rest of the room reads (DO.1 to DO.4c): nothing changes. D's ask and D's join row name rows the room does not hold, so
+for the room those rows are not concluded (a row naming a row not held waits) and neither is anything D signs after them: D is mute
+to the room until xm and ym reach it, and D holds them and can serve them. So M cannot do it in silence, and the room's head stays
+pb2 (DO.1). If the room then accepts M's line (DO.4) it follows it like any Commit that names both. If it refuses (DO.4b) D is on a
+line nobody reads and can only withdraw its vouch. Under A the move itself comes with no act of D's; under B it comes with an act of
+D's that the client, shown xm, performs by itself; only C asks something of the room's rows before the client acts.
+
+**The ask is not a start.** D's ask row names xm. Case (c) reads only Commits a counting Welcome cites, and none cites xm, so xm is
+no start (DM.9). Where one does (D "joined at xm"), the same row makes xm its current start, which is not decided against: no
+start for ym (DM.10). So the ask needs nothing of its own as long as no counting Welcome for D cites X.
+
+**Is the fourth case only a second kind of ask in (b)?** Nearly: with 6 the ask is D's own row before Y, and "answered" is (b3)'s
+and (b1)'s reading. It is kept apart because (b) leaves the roster and this case needs the reader's current starts and the decided-against
+test, which are read over the starts of (a) to (c); conditions 2 to 5 are still needed with the ask (they say WHY the line is dead; the
+ask alone lets an endorsed Commit that extends D's own line pull it).
+
+### The rule (C, taken 2026-12-25)
+
+> A Welcome that counts makes the Commit Y it cites a start for the reader it names, in Y's group, where every current start s of the
+> reader is decided against by a Commit X with conditions 1 (as above), 2, 3, 4 and 5, and
+> 6. Y is not X, and Y cites a KeyPackage row signed by a key of the reader that has X in its causal past (the reader's own ask);
+> 7. a row held and concluded, signed by a person other than the reader and other than X's signer, naming a roster head at which that
+>    person is seated, has X in its causal past.
+
+- **Y counts as the row of 7** when somebody other than X's signer makes it: in Edge's case B or C adds D again instead of A, so 7 costs
+  no extra row and no delay (DC.1, the main case). With A making Y and nobody else's row after X, there is no start until one comes
+  (DC.2, DC.2b): a wait, never a wrong start.
+- **By person** where the rows show whose key it is (`author_person_at`), else by key. A sibling device of the reader is the reader's
+  person (DC.3); two devices of X's signer are one person (DC.8b); a device of the reader's person signing X is not another person to
+  the reader (DC.8 with Y by b: a start). Plant `da_endorse_by_key` fails DC.3 and DC.8b.
+- **The row must be held and concluded, and its signer seated at the head it names.** A row naming a row not held is not concluded
+  (DC.5); a signer seated nowhere (DC.4, DM.7) is no endorsement; plant `da_endorse_unseated`.
+- **Form 1 is no start**: a Welcome citing X itself can never be one, since X cannot spend a KeyPackage that has X in its past
+  (DC.7, DV.1f, DM.8b); Y after X is the only form. One more Commit.
+- **A Commit that cites the ask but is no Commit past X** (on A's branch) is no start (DC.5b, plant `da_cited_unrelated`): the ask
+  alone puts X in the causal past of the KeyPackage, not of Y's chain.
+- What C still gives up: two people acting together (DM.5; the model cannot tell them from honest ones); D's blindness to a tree the
+  room refuses; form 1; and a wait where only X's signer has made rows after X.
+- Heads are read with the trees the reader holds: for D at Y the heads are its old line and Y (the fork [pb, y]): Y stands only as a
+  start and shadows nothing, as for any start. The standing and heads cases (DAS, DAH) state every tree.
+
+## Facts the case reads from a row (for a host's adapter)
+
+| fact (accessor) | read by | default if not supplied | what happens |
+|---|---|---|---|
+| a Commit (`is_commit`) | all | no | no Commit stands, no start |
+| `commit_prev`, `commit_further_prev` | 2, 3, 4, the chain | none | no X decides, no start |
+| the roster head (`head`) | 1, 5 | none | the Commit falls; condition 5 cannot hold |
+| `commit_mls`, and the head version's `version_mls` | 1 (the group, its mls) | none | the Commit falls: no start |
+| `commit_call` | the group of a start and of Y | none (the chat group) | calls read as one group; the case then needs every current start of that merged group decided against, so it can only say no more often |
+| `commit_leaves` (the tree) | Y by the Welcome counting; X and its chain only where stated | none | Y states none: the Welcome does not count, no start. A chain Commit stating none: read without (by design) |
+| `commit_cites`, `is_key_package` | 6 (Y's KeyPackage of the reader) and the starts of (a) to (c) | empty, false | no ask is read: no start under C |
+| `welcome_commit`, `welcome_joiner`, `is_welcome` | the Welcome counting | none | no Welcome counts, no start |
+| the row's signer and its names (`Row::signer`, `names`) | 7, 6 and the past | required | |
+
+Every default is none or no, so a host that does not supply a fact gets no start, never a wrong one. A host notices by replaying
+`mls_m13.json`'s `starts` cases through its adapter: any case that answers yes and the host's adapter answers no names a fact it
+does not supply. `commit_leaves` is the one that can hide: a host that supplies trees only for Y and none elsewhere gets the same
+answers as one that supplies all of them, by design; a host that supplies none gets no start from the Welcome counting.
+
+## Cases: no to yes, and near misses
+
+No to yes (0.12.1 answers no; every one also read with the reader's trees as `DV`, which gives the same answer): DA.1, DA.1b, DA.1c,
+DA.1d, DA.3b, DA.6, DA.8, DA.9b, DA.9d, DA.10, DA.11, DA.11b, DA.11c, DA.12, DA.12c, DA.14b, DA.14c, DA.15b, DA.17, DA.19b, DA.20c;
+and with the reader's trees only: DV.1g (form 2), DV.4 (the give-up), and under the rule DC.1, DC.2b, DC.8, DM.5, DM.6.
+
+A near miss that stays no, for each condition: 1: DA.4 and DV.4c (a stated tree that fits no head), DV.4d (no head), DV.4e (another
+gen); 2: DA.3 (x does not name pb), DV.n1 (c3 without `further_prev`); 3: DA.2f (prev is pb itself), DV.n4 (d2 already on the
+deciding line); 4: DA.5 (cited Commit on a third branch), DV.n2 (a Welcome citing A's Commit); 5: DA.16b, DV.n3 (d2 removed before Y);
+6: DC.6 and DM.3b (an ordinary KeyPackage), DC.7 (Y is X); 7: DC.2 and DM.4 (only X's signer or M has made a row), DC.3, DC.4, DC.5.
+
 
 ## One observation (not changed)
 

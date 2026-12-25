@@ -355,18 +355,55 @@ class _Stands:
             self.memo[i] = self._core(i, r, True)
         return self.memo[i]
 
-    def _core(self, i, r, with_names):
+    def loose(self, i):
+        """Standing as a reader reads it that holds the trees of only some Commits ("decided against", condition 1): as `stands`,
+        except that a Commit stating NO tree is read by every check that needs none (held, a Commit, a head stated and held, its
+        cited rows held, its mls its head version's, its names of its own group and themselves loosely standing); a tree that IS
+        stated is held to `members_for_commit` as before. True, False or ("wait", id). MUTATIONS da_loose_tree_unread (a stated
+        tree is not read), da_loose_head_unread (no head is no failure), da_loose_mls_unread (the mls and the group are not read)."""
+        memo = self.__dict__.setdefault("_loose", {})
+        if i in memo:
+            return memo[i]
+        S = self.S
+        if not _held(S, i):
+            return ("wait", i)
+        r = S.by[i]
+        if r["kind"] != "commit":
+            return False
+        memo[i] = False
+        cited = list(r.get("head") or ()) + _names(r) + list(r.get("cites") or ())
+        waits = sorted(x for x in cited if not _held(S, x))
+        if waits:
+            memo[i] = ("wait", waits[0])
+            return memo[i]
+        subs = [self.loose(n) for n in _names(r)]
+        w = sorted(x[1] for x in subs if isinstance(x, tuple))
+        if w:
+            memo[i] = ("wait", w[0])
+        elif not all(x is True for x in subs):
+            memo[i] = False
+        else:
+            memo[i] = self._core(i, r, True, loose=True)
+        return memo[i]
+
+    def _core(self, i, r, with_names, loose=False):
         """The checks of one Commit read against its own tree (M13: `commit_stands_alone`), written once: it states a head and
         a tree, its tree holds no leaf that is not a leaf at its head, its mls is its head version's and well-formed, its
         cited KeyPackages state its suite. `with_names` adds what it reads of the Commits it names (gen and call)."""
         S = self.S
-        if not r.get("head") or r.get("leaves") is None:
+        if not r.get("head"):
+            return bool(loose and "da_loose_head_unread" in MUT)
+        if r.get("leaves") is None and not loose:
             return False
-        if "skip_removal" in MUT:
+        if loose and (r.get("leaves") is None or "da_loose_tree_unread" in MUT):
+            ok = True
+        elif "skip_removal" in MUT:
             ok = True
         else:
             at = members_for_commit(S, self.room, i)
             ok = ("wait", at[1]) if isinstance(at, tuple) else set(r["leaves"]) <= set(at)
+        if loose and "da_loose_mls_unread" in MUT:
+            return ok
         return self._m2(i, r, with_names) if ok is True else ok
 
     def alone(self, i):
@@ -775,14 +812,16 @@ def decided_against_arm(S, me, w, ctx, starts):
     """Decided against (the fourth case of a reader's start, for calls and rooms alike). The counting Welcome `w`, citing the
     Commit Y, makes Y a start for the reader `me` where EVERY current start s of the reader is decided against: there is a
     Commit X for which ALL hold:
-    (1) X stands by the reading that uses no start (ctx.standing);
+    (1) X stands by the reading with no start, read for a reader that may hold no tree of X or of its chain (`_Stands.loose`);
     (2) X names in `refs.further_prev` a Commit F that is s or has s in its past (by prev and further_prev);
     (3) the Commit P that X names in `refs.prev` is not s and does not have s in its past (same links);
     (4) Y is X or has X in its past (same links);
     (5) every roster head X names is a head Y names or is in the causal past of one.
     The reader's current starts: its starts of Y's group by arms (a) to (c), minus any that another of them has in its past; there
     must be one. A start this case gives is no `s` here, so a start it gives never changes whether anything stands.
-    Marks: da_x_not_standing (1), da_further_unread (2), da_prev_unread (3), da_prev_exclusive (3 reads P != s only),
+    (6) Y is not X and spends a KeyPackage of the reader that has X in its causal past; (7) another person's row, seated at the head it
+    names, has X in its causal past (Y counts). Marks da_ask_off (6), da_endorse_off (7), da_endorse_by_key, da_endorse_unseated.
+    Marks: da_full_x (1, the first wording), da_x_not_standing (1, alone), da_further_unread (2), da_prev_unread (3), da_prev_exclusive (3 reads P != s only),
     da_cited_unrelated (4), da_head_unread (5), da_causal_past (links are the whole causal past), da_some_start (some current
     start), da_all_starts (every start, not only the current ones), da_further_start_only (2: F is s itself), da_group_unread
     (starts of every group), da_one_x (one X for every start)."""
@@ -799,11 +838,44 @@ def decided_against_arm(S, me, w, ctx, starts):
             memo[c] = ({c} | S.anc[c]) if "da_causal_past" in MUT else _chain(S, c)
         return memo[c]
     cur = T if "da_all_starts" in MUT else [s for s in T if not any(t != s and s in past(t) for t in T)]
-    xs = sorted(x["id"] for x in ctx.commits
-                if x["id"] in ctx.standing or ("da_x_not_standing" in MUT and ctx.full.alone(x["id"]) is True))
+    if "da_full_x" in MUT:                               # the first wording: X stands by the full reading, every tree read
+        stands = lambda i: i in ctx.standing
+    elif "da_x_not_standing" in MUT:                     # X stands alone
+        stands = lambda i: ctx.full.alone(i) is True
+    else:                                                # X and its chain stand by every check that needs no tree
+        stands = lambda i: ctx.full.loose(i) is True
+    xs = sorted(x["id"] for x in ctx.commits if stands(x["id"]))
     xs = [i for i in xs if "da_cited_unrelated" in MUT or i == y or i in past(y)]
     if "da_head_unread" not in MUT:
         xs = [i for i in xs if all(any(h == g or h in S.anc[g] for g in ry.get("head") or ()) for h in S.by[i].get("head") or ())]
+
+    if "da_ask_off" not in MUT:
+        # (6) Y is not X, and Y spends (cites) a KeyPackage of the reader that has X in its causal past: the reader's own ask, before Y
+        kps = [k for k in ry.get("cites") or () if k in S.by and S.by[k]["kind"] == "key_package" and S.by[k]["signer"] in ctx.me]
+        xs = [i for i in xs if i != y and any(i in S.anc[k] for k in kps)]
+    if "da_endorse_off" not in MUT:
+        # (7) a row held and concluded, signed by a person other than the reader and other than X's signer (the person where the rows
+        # show whose key it is, the key where they do not), that names a roster head at which that person is seated, has X in its
+        # causal past. Y itself is such a row when somebody other than X's signer makes it.
+        def real(r):
+            p = ST.author_person_at(S, r["id"], r["signer"])
+            return r["signer"] if p is None else p
+        person = (lambda r: r["signer"]) if "da_endorse_by_key" in MUT else real     # who is excluded: by person, or (the break) by key
+        mine_p = {person(r) for r in ctx.mine}
+
+        def endorsed(i):
+            xp = person(S.by[i])
+            for r in S.Cs:
+                if i not in S.anc[r["id"]] or not r.get("head"):
+                    continue
+                q = person(r)
+                if q == xp or q in mine_p:
+                    continue
+                at = ST.members_at_row(S, r["id"], ctx.room)
+                if "da_endorse_unseated" in MUT or (not isinstance(at, tuple) and real(r) in at):
+                    return True
+            return False
+        xs = [i for i in xs if endorsed(i)]
 
     def against(xi, s):
         x = S.by[xi]

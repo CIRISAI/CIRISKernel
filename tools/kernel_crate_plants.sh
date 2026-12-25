@@ -1935,7 +1935,7 @@ plant "mls commit: a Commit's delta is read from the empty group" src/mls.rs 'So
         }' 'Some(r) if r.is_commit() => {
             delta_by(None, commit, |h| members_for_commit(c, law, spec, who, room, h))
         }'
-plant "mls commit: a Commit stating no tree stands" src/mls.rs '        let Some(tree) = r.commit_leaves() else { return Ok(false) };' '        let Some(tree) = r.commit_leaves() else { return Ok(true) };'
+plant "mls commit: a Commit stating no tree stands" src/mls.rs '            None => return Ok(false),' '            None => return Ok(true),'
 plant "mls commit: a row that is not a Commit stands" src/mls.rs '        if !r.is_commit() {
             return Ok(false);
         }' '        if false {
@@ -1990,6 +1990,44 @@ plant "mls m13': an answer counts only in C's past" src/mls.rs '&& (c.g.in_past(
 plant "mls m13': an own row does not answer the ask" src/mls.rs 'let b3 = !mine.iter().any(|&y| c.g.in_past(a, y));' 'let b3 = true;'
 plant "mls m13': only a standing own row answers the ask" src/mls.rs '|&y| c.g.in_past(a, y));' '|&y| c.g.in_past(a, y) && standing.contains(&y));'
 plant "mls m13': an acceptance is no ask" src/mls.rs '(r.is_acceptance() && signed(r))' 'false'
+plant "mls decided against: a Commit whose chain holds a refused tree decides" src/mls.rs 'st.loose(c.g.row(x).id()) == Ok(true))' 'st.loose(c.g.row(x).id()).is_ok())'
+plant "mls decided against: a stated tree is not read for the reader that holds no other" src/mls.rs 'None if loose => Ok(true),' '_ if loose => Ok(true),'
+plant "mls decided against: a Commit stating no head stands for the reader that holds no tree" src/mls.rs '        if r.head().is_empty() {
+            return Ok(false);
+        }
+        let out = match r.commit_leaves() {' '        if r.head().is_empty() {
+            return Ok(loose);
+        }
+        let out = match r.commit_leaves() {'
+plant "mls decided against: the mls and the group of a Commit are not read for the reader that holds no tree" src/mls.rs '        if out == Ok(true) {
+            self.group_and_suite(i, with_names)' '        if out == Ok(true) && loose {
+            Ok(true)
+        } else if out == Ok(true) {
+            self.group_and_suite(i, with_names)'
+plant "mls decided against: condition 2 is not read: a line X does not name is decided against" src/mls.rs 'let two = r.commit_further_prev().iter().any(|f| c.g.idx(f).is_some_and(|fi| ch.of(fi).contains(&s)));' 'let two = true;'
+plant "mls decided against: condition 3 is not read: the line X extends is decided against" src/mls.rs 'let three = r.commit_prev().and_then(|p| c.g.idx(p)).is_some_and(|pi| !ch.of(pi).contains(&s));' 'let three = r.commit_prev().and_then(|p| c.g.idx(p)).is_some();'
+plant "mls decided against: a prev that is the start itself is not in its own past" src/mls.rs 'let three = r.commit_prev().and_then(|p| c.g.idx(p)).is_some_and(|pi| !ch.of(pi).contains(&s));' 'let three = r.commit_prev().and_then(|p| c.g.idx(p)).is_some_and(|pi| pi == s || !ch.of(pi).contains(&s));'
+plant "mls decided against: a cited Commit that does not descend from X is a start" src/mls.rs '.filter(|&x| x != yi && ychain.contains(&x))' '.filter(|&x| x != yi)'
+plant "mls decided against: an older roster head than X's is a start" src/mls.rs '.all(|h| c.g.idx(h).is_some_and(|hi| yheads.iter().any(|&g| g == hi || c.g.in_past(hi, g))))' '.all(|_| true)'
+plant "mls decided against: no ask: Y spends a KeyPackage of the reader that does not name X" src/mls.rs '.filter(|&x| asks.iter().any(|&k| c.g.in_past(x, k)))' '.filter(|_| true)'
+plant "mls decided against: no endorsement: only the reader and X's signer have X in their past" src/mls.rs 'let xp = excl(x);' 'let xp = excl(x);
+                if xp == xp {
+                    return true;
+                }'
+plant "mls decided against: a sibling device of the reader or of X's signer is another person" src/mls.rs 'let excl = |i: usize| person(i);' 'let excl = |i: usize| c.g.row(i).signer().clone();'
+plant "mls decided against: an endorsing row's signer need not be seated at the head it names" src/mls.rs '.is_ok_and(|at| at.contains(&person(r)))' '.is_ok_and(|_at| true)'
+plant "mls decided against: some current start decided against is enough" src/mls.rs 'if cur.iter().all(|&s| decided(s, &mut ch)) {' 'if cur.iter().any(|&s| decided(s, &mut ch)) {'
+plant "mls decided against: every start, not only the current ones" src/mls.rs 't.iter().copied().filter(|&s| !t.iter().any(|&u| u != s && ch.of(u).contains(&s))).collect();' 't.clone();'
+plant "mls decided against: a start of another group is a current start" src/mls.rs 'let t: Vec<usize> = base_ix.iter().copied().filter(|&s| group(s) == grp).collect();' 'let t: Vec<usize> = base_ix.clone();'
+plant "mls decided against: the past is the causal past, not the chain of prev and further_prev" src/mls.rs '                if c.cs().binary_search(&x).is_err() || !c.g.row(x).is_commit() || !out.insert(x) {
+                    continue;
+                }
+                let r = c.g.row(x);
+                for n in r.commit_prev().into_iter().chain(r.commit_further_prev()) {' '                if c.cs().binary_search(&x).is_err() || !out.insert(x) {
+                    continue;
+                }
+                let r = c.g.row(x);
+                for n in r.names() {'
 # 0.6.11: location proofs, H3 containment, geographic admission (tests/location.rs)
 plant "location: a reserved bit set is a cell" src/location.rs 'if (h >> 63) & 1 != 0 || (h >> 56) & 7 != 0 || (h >> 59) & 0xF != 1 {' 'if (h >> 59) & 0xF != 1 {'
 plant "location: an index of another mode is a cell" src/location.rs 'if (h >> 63) & 1 != 0 || (h >> 56) & 7 != 0 || (h >> 59) & 0xF != 1 {' 'if (h >> 63) & 1 != 0 || (h >> 56) & 7 != 0 {'

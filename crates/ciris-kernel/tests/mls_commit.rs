@@ -468,6 +468,143 @@ fn the_joiner_reads_from_its_welcome() {
     assert_eq!(bad, 0);
 }
 
+// rows read in several arrival orders: as listed, reversed, and rotated
+fn orders(rows: &[J]) -> Vec<Vec<J>> {
+    let mut out = vec![rows.to_vec(), rows.iter().rev().cloned().collect()];
+    for k in [3usize, 7, 11] {
+        let mut r = rows.to_vec();
+        let n = r.len();
+        r.rotate_left(k % n);
+        out.push(r);
+    }
+    out
+}
+
+#[test]
+fn a_reader_decided_against_is_started_again() {
+    // "Decided against" (check_commit.py Part 9, DECIDED_AGAINST.md, kernel 0.12.2): the fourth case of a reader's start. Every
+    // case's `starts` is the set `welcome_starts` returns for the reader `me`; each is read in five arrival orders, and a field
+    // of a case that this replay does not read fails it.
+    STATES_MLS.with(|c| c.set(true));
+    let fx = fixture("mls_m13.json");
+    let law = law_of(fx.at("law"));
+    let (mut cases, mut bad) = (0usize, 0usize);
+    let read: BTreeSet<&str> = ["name", "rows", "refs", "room", "me", "want"].into_iter().collect();
+    for case in fx.at("starts").arr() {
+        let keys: BTreeSet<&str> = case.obj().keys().map(|k| k.as_str()).collect();
+        assert_eq!(keys, read, "{}: a field this replay does not read", case.at("name").s());
+        let me: Vec<String> = case.at("me").arr().iter().map(|k| k.s().to_string()).collect();
+        let room = Obj::Row(case.at("room").s().to_string());
+        for order in orders(case.at("rows").arr()) {
+            let rows = rows_with_refs(&order, &refs_of(case));
+            let c = conclude(kept(&rows, |_| true), |_| true, None);
+            let got = with_who(|who| welcome_starts(&c, &law, &DictCut, who, &room, &me));
+            cases += 1;
+            if got != case.at("want").str_set() {
+                bad += 1;
+                eprintln!("  {}: got {got:?}, want {:?}", case.at("name").s(), case.at("want"));
+            }
+        }
+    }
+    assert!(cases >= 5 * 40, "the Part 9 cases are in the fixture");
+    report("a reader decided against (check_commit.py Part 9)", cases, bad);
+    assert_eq!(bad, 0);
+}
+
+#[test]
+fn the_field_case_of_a_call_and_a_room() {
+    // Edge's field case, written by hand: A adds C and B adds D on one predecessor; X decides for A's line and names B's in
+    // `further_prev`; D has placed its KeyPackage row naming B's Commit, so it is no Joiner. D's `welcome_starts` holds the
+    // Welcome into the deciding line (Y, on X, made by another member and spending the KeyPackage that names X), for a room's group
+    // and for a call's. The world (the seat, vouch and KeyPackage rows, among them that ask) is the fixture case DA.1's; its
+    // Commits, row and Welcomes are replaced by the ones written here, signed as there.
+    STATES_MLS.with(|c| c.set(true));
+    let fx = fixture("mls_m13.json");
+    let law = law_of(fx.at("law"));
+    let case = fx.at("starts").arr().iter().find(|c| c.at("name").s().starts_with("DA.1 ")).expect("DA.1");
+    let ours = ["g0", "pa", "pb", "x", "y", "ack0", "wb", "wy"];
+    let world: Vec<J> = case.at("rows").arr().iter().filter(|r| !ours.contains(&r.at("id").s())).cloned().collect();
+    let find = |id: &str| case.at("rows").arr().iter().find(|r| r.at("id").s() == id).expect(id).clone();
+    let (tc, tk, tw) = (find("pa"), find("ack0"), find("wb"));
+    let strs = |xs: &[&str]| J::Arr(xs.iter().map(|x| J::Str(x.to_string())).collect());
+    let commit =
+        |id: &str, prev: Option<&str>, further: &[&str], cites: &[&str], leaves: &[&str], call: bool, by: &str| {
+            let mut m = tc.obj().clone();
+            let mut names = vec!["addp", "a3", "v1", "v2", "v3"];
+            names.extend(prev);
+            names.extend(further.iter().copied());
+            m.insert("id".into(), J::Str(id.into()));
+            m.insert("prev".into(), prev.map_or(J::Null, |p| J::Str(p.into())));
+            m.insert("further".into(), strs(further));
+            m.insert("cites".into(), strs(cites));
+            m.insert("leaves".into(), strs(leaves));
+            m.insert("names".into(), strs(&names));
+            m.insert("signer".into(), J::Str(by.into()));
+            if call {
+                m.insert("call".into(), J::Str("ab".repeat(32)));
+            }
+            J::Obj(m)
+        };
+    let ack = |id: &str, of: &str| {
+        let mut m = tk.obj().clone();
+        m.insert("id".into(), J::Str(id.into()));
+        m.insert("names".into(), strs(&["a3", of]));
+        J::Obj(m)
+    };
+    let welcome = |id: &str, of: &str, by: &str| {
+        let mut m = tw.obj().clone();
+        m.insert("signer".into(), J::Str(by.into()));
+        m.insert("id".into(), J::Str(id.into()));
+        m.insert("cites".into(), J::Str(of.into()));
+        m.insert("names".into(), strs(&[of]));
+        J::Obj(m)
+    };
+    for call in [false, true] {
+        let (l3, l2) = (["d1", "d3"], ["d1", "d2", "d3"]);
+        let mut rows = world.clone();
+        rows.extend([
+            commit("g0", None, &[], &[], &l3, call, "a"),
+            commit("pa", Some("g0"), &[], &[], &l3, call, "a"), // A's branch: adds C
+            commit("pb", Some("g0"), &[], &["kd0"], &l2, call, "a"), // B's branch: adds D (d2)
+            commit("x", Some("pa"), &["pb"], &[], &l3, call, "a"), // X decides for A's line, names B's
+            commit("y", Some("x"), &[], &["kd1"], &l2, call, "b"), // Y on X adds D again
+            ack("ack0", "pb"),                                  // D's owed row: it took B's Commit
+            welcome("wb", "pb", "a"),
+        ]);
+        // D holds a tree only for the Commits in the past of its start (g0, pb) and for the Commit its Welcome cites (y): none for
+        // A's Commit or for X
+        for r in rows.iter_mut() {
+            if let J::Obj(m) = r {
+                if matches!(m.get("id"), Some(J::Str(i)) if i == "pa" || i == "x") {
+                    m.insert("leaves".into(), J::Null);
+                }
+            }
+        }
+        let with_y: Vec<J> = rows.iter().cloned().chain([welcome("wy", "y", "b")]).collect();
+        let me = vec!["d2".to_string()];
+        let refs = refs_of(case);
+        let room = Obj::Row(case.at("room").s().to_string());
+        for (what, rs, want) in [
+            ("with the Welcome into the deciding line", &with_y, ["pb", "y"].as_slice()),
+            ("without it", &rows, ["pb"].as_slice()),
+        ] {
+            for order in orders(rs) {
+                let t = rows_with_refs(&order, &refs);
+                let c = conclude(kept(&t, |_| true), |_| true, None);
+                let got = with_who(|who| welcome_starts(&c, &law, &DictCut, who, &room, &me));
+                let want: BTreeSet<String> = want.iter().map(|x| x.to_string()).collect();
+                assert_eq!(got, want, "call {call}, {what}");
+                if rs.len() == with_y.len() {
+                    // D reads its old line and the start y as two heads: it holds no tree for X, so y shadows nothing
+                    let all: BTreeSet<String> = ["g0", "pa", "pb", "x", "y"].iter().map(|x| x.to_string()).collect();
+                    let h = with_who(|who| commit_head_from(&c, &law, &DictCut, who, &room, &me, &all));
+                    assert_eq!(h, CommitHead::Fork(["pb", "y"].iter().map(|x| x.to_string()).collect()), "call {call}");
+                }
+            }
+        }
+    }
+}
+
 #[test]
 fn a_commits_vouches_are_its_leaves_by_vouch() {
     // `vouches_for_commit` (0.8.0) is `members_for_commit` with the vouches: the same devices, each with the held vouches

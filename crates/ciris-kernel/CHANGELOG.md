@@ -1,5 +1,31 @@
 # Changelog — ciris-kernel
 
+## [0.12.2]
+
+A reader whose line was decided against is started again. A patch: no signature changes, no new required method. `welcome_starts` answers yes for more Welcomes than before and never fewer; every other answer is unchanged.
+
+**The case (CC 5.1, a reader's start, a fourth case)**
+
+Two members commit an Add on one predecessor, each into its own branch, and a later Commit decides for one of them and names the other in `refs.further_prev`. The member welcomed into the branch that was decided against has placed its KeyPackage row, so it is no Joiner; its leaf is not in the deciding line's tree and it holds no state to apply that line from. Its only way out was to withdraw its vouch, which takes it out of the room. Edge met it in calls: in 10 of 12 rounds of four people joining at once, somebody was not heard.
+
+A Welcome that counts now also makes the Commit Y it cites a start for the reader it names, in Y's group, where every current start of the reader is decided against by a Commit X with:
+
+1. X and every Commit in its chain stand by every check that needs no tree (the reader holds the trees of only its own past and of Y); a tree that is stated must still fit.
+2. X names in `refs.further_prev` a Commit that is the start or has it in its chain; 3. X names a `refs.prev` that is not the start and has no start in its chain; 4. Y is X or has X in its chain; 5. every roster head X names is a head Y names or is in the causal past of one.
+6. Y is not X, and Y spends a KeyPackage of the reader that has X in its causal past (the reader's ask). A Welcome citing X itself is never such a start.
+7. A row signed by a person other than the reader and other than X's signer, seated at the roster head it names, has X in its causal past. Y itself is such a row when somebody other than X's signer makes it, so it costs no extra row.
+
+The reader's current starts are its starts by the three earlier cases, in Y's group, leaving out any that another of them has in its chain. The chain is `prev` and `further_prev` alone. A Commit or row not held gives no start until it is held. A start this case gives is read by nothing in this case; the reader's own row (the owed KeyPackage row naming Y) makes it one of its starts. It holds for a call's group and a room's.
+
+Cost: one more scan over the held Commits; where none names a `further_prev` nothing more is read. Reference: `models/causal_kernel/DECIDED_AGAINST.md` and `check_commit.py` Part 9.
+
+**Tests**
+
+- `tests/fixtures/mls_m13.json` holds Part 9: `starts` (73 cases, each with the trees as the reader has them), and its standing and heads cases beside the earlier ones. `tests/mls_commit.rs` replays them in five arrival orders and fails on a field it does not read, and holds Edge's field case by hand for a room's group and a call's.
+- Planted breaks: one for each of the seven conditions, for the three parts of condition 1, every current start, the current filter, the chain, the group, and the person reading.
+
+**What a host does** is in `ADOPTING.md` (the MLS part): place a fresh KeyPackage row naming X, let another member add it again, take the Welcome in place of the group it holds, place the join row naming Y before any other row.
+
 ## [0.12.1]
 
 A question over a room costs what its rows cost. No answer changes. A host that concludes with `seat::conclude` has nothing to change. **A host that concludes with `layers::conclude` and a rule of its own must return a memo from its `CutSpec` to gain most of it** (below).
