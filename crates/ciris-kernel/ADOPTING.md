@@ -1552,6 +1552,42 @@ rotation of the key is a further end (the binding must be in its past, or held f
 nothing; `contact` reads the node key by the act rule too (as ruled), so a binding a bounded revocation of the node key spares (in its past, dated before the moment, or
 held first) stands here and not to `live_owner`. For the owner's statement key the two agree (`tests/contact_end.rs`).
 
+## A family's lone admission of a member whose keys are lost (`window::lone_admission`, next release): what a store presents and supplies
+
+CC 3.3.4 "A member whose keys are lost", CC 3.3.6.4, CC 4.5.13 (the policy row `family_lone_admit`); the rules page is `models/causal_kernel/FAMILY_LONE_ADMIT.md`.
+One member of a family proposes a person whose seat's keys are all lost, the person accepts, and after the family's window a landing seats them as a member, unless
+another member objected. The kernel builds the whole table and reads the whole window; **the caller supplies no table, no window name and no length**.
+
+**Rows to present** (every one is a row you already present):
+
+- the proposal: `SeatKind::Proposal` over the family (its `obj` a founding record whose `group_kind` is `family`), `to` the one person, `expires` and `asserted` stated, the
+  roster head it read in `head`. `win_kind()` stays `None` on it: nothing about it changes for an adapter;
+- the person's acceptance: `SeatKind::Accept`, `answers` the proposal;
+- the held row (`window:held`): `win_kind() == Some(WinKind::Receipt)`, `of` the proposal, signed by the PROPOSER, from any live device of theirs. It names no head;
+- the landing (`window:landed` or `window:refused`): `win_kind() == Some(WinKind::Landing)` and `landing()` (its `of` the proposal and `says` `landed` or
+  `refused`), `receipt()` its signer's own held row, signed by the SAME KEY that signed that held row, naming every row it counted (answers, the acceptance);
+- an objection (`objection:raised`): `win_kind() == Some(WinKind::Answer)`, `of` the proposal, `says` `raised`. A withdrawn objection still counts.
+
+A held row or a landing by another member concludes nothing, and so does a landing signed by another key than its held row's, though both are the proposer's.
+
+**What a store supplies**:
+
+- `SeatRow::asserted()` on the held row and the landing: the window is read by their own instants, in `SeatLaw::ticks_per_second` units. `WindowRow::at()` is not read for
+  this window. A missing instant never elapses;
+- `SeatRow::lone_admit_window()` on the family's founding record and on each change of the record: `LoneWindow::Secs(n)` where the record states the policy member
+  `lone_admit_window_secs` as a number, `LoneWindow::Unstated` where it is absent or is not a number. **The default is `LoneWindow::Unread`, and while it stands no lone
+  admission ever lands**: an unset fact never gives a shorter window. The length is the member of the record version in force at the head the proposal names, never
+  under 259 200 seconds (`LONE_ADMIT_FLOOR_SECS`); the landing must also come before the proposal's `expires_at`;
+- `CutSpec::family_lone_stands`: a spec that wraps `SeatCut` forwards it, as it forwards `landing_stands`; its default is `false`, and a spec that does not answer it
+  seats nobody by a lone admission;
+- the acts table: where `SeatLaw::acts` is bound, the row (admit, member, family) must list `family_lone_admit` or there is no such window (the pin at
+  CIRISConstitution 44b18b82 or later). With no acts bound the window is read.
+
+**Reading it**: `window::lone_admission(&concluded, &law, &spec, &proposal_id, &waiting)` answers `Seats(landing)`, `Refused`, `Contested`, `Pending`,
+`Nothing(reason)` or `Waits(row)`. `waiting` is what you cannot hold: each row offered and not held with the ids it lacks (what `Held::lacks` says); a waiting
+row of that proposal answers `Waits` with the least id it lacks. A seated person is a member through `Seats` and the proposal's state is `ProposalState::Joined(landing)`.
+The landing is a roster head: a counted row that names it counts the person, one naming the earlier head does not.
+
 ## The suites in force (`suites`, `Root::suites_in_force`, 0.8.0)
 
 CC 2.6.1.13 "Suites in force" and "Adding and retiring", CC 3.2 T6 "Two successors of one bundle". The model is

@@ -27,9 +27,9 @@ For each family the placement cell gives one of:
 
 A re-pin is one command:
 
-    python3 -I tools/family_placement.py [path/to/family_model.json] [--provisional | --final]
-        [--branch B --commit C]       the source's branch and commit, where the file is not read from a checkout
-                                      at that commit (`git show C:manifests/family_model.json > file`)
+    python3 -I tools/family_placement.py path/to/family_model.json --branch B --commit C [--provisional | --final]
+        the file is the commit's own (`git show C:manifests/family_model.json > file`), never a checkout's working file;
+        without all three nothing is written
 The family model's `blind` cell (CC 2.6.1.10) is carried per family as its list of members, or null where the cell
 is a gap (its value null) or missing: the kernel reads a gap as the Constitution rules (blind::admits), and the
 table says what the source says.
@@ -506,6 +506,12 @@ def main():
             print("family_placement: out of date: %s" % os.path.relpath(p, ROOT))
         print("family_placement: %s" % ("ok" if not bad else "%d out of date" % len(bad)))
         return 1 if bad else 0
+    # a re-pin names its source, branch and commit: a checkout's working file may hold edits its commit does not
+    named = [a for a in sys.argv[1:] if not a.startswith("--") and a not in {opt(sys.argv, "--branch"), opt(sys.argv, "--commit")}]
+    if len(named) != 1 or not opt(sys.argv, "--branch") or not opt(sys.argv, "--commit"):
+        print(__doc__.strip())
+        print("family_placement: nothing written: give the file, --branch and --commit")
+        return 2
     path = source_path(sys.argv)
     table = derive(path)
     table["_source"]["provisional"] = "--provisional" in sys.argv or (

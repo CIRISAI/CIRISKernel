@@ -39,6 +39,9 @@ impl CutSpec<TRow> for HeldCut<'_> {
     fn landing_stands(&self, c: &Concluded<'_, TRow>, law: &SeatLaw, l: usize, counts: &dyn Fn(usize) -> bool) -> bool {
         DictCut.landing_stands(c, law, l, counts)
     }
+    fn family_lone_stands(&self, c: &Concluded<'_, TRow>, law: &SeatLaw, l: usize, memo: &ciris_kernel::seat::LoneMemo<String>, counts: &dyn Fn(usize) -> bool) -> bool {
+        DictCut.family_lone_stands(c, law, l, memo, counts)
+    }
     fn rejects(&self, r: &TRow) -> Vec<String> {
         DictCut.rejects(r)
     }

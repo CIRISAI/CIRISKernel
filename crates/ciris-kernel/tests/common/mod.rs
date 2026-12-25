@@ -744,6 +744,19 @@ impl SeatRow for TRow {
     fn asserted(&self) -> Option<i64> {
         self.fi("asserted_at")
     }
+    /// A family record's `lone_admit_window_secs`: a number is read as stated; absent or any other value (a string, a
+    /// boolean) states none. A row that says `lone_unread` is read by an adapter that does not read the field (the trait's
+    /// default), which the tests use to show that an unset fact never gives a window.
+    fn lone_admit_window(&self) -> ciris_kernel::seat::LoneWindow {
+        use ciris_kernel::seat::LoneWindow;
+        if matches!(self.m.get("lone_unread"), Some(J::Bool(true))) {
+            return LoneWindow::Unread;
+        }
+        match self.m.get("lone_admit_window_secs") {
+            Some(J::Int(n)) if *n >= 0 => LoneWindow::Secs(*n as u64),
+            _ => LoneWindow::Unstated,
+        }
+    }
     fn resigns(&self) -> bool {
         self.kind == "withdraw"
             && self.target.is_none()
@@ -1054,6 +1067,16 @@ impl CutSpec<TRow> for DictCut {
     ) -> bool {
         ciris_kernel::window::self_roster_stands(c, law, self, l, cut_counts)
     }
+    fn family_lone_stands(
+        &self,
+        c: &ciris_kernel::layers::Concluded<'_, TRow>,
+        law: &ciris_kernel::seat::SeatLaw,
+        l: usize,
+        memo: &ciris_kernel::seat::LoneMemo<String>,
+        cut_counts: &dyn Fn(usize) -> bool,
+    ) -> bool {
+        ciris_kernel::window::family_lone_stands(c, law, self, l, memo, cut_counts)
+    }
     fn key_slot(&self, k: &String) -> J {
         J::Arr(vec![J::Str("key".into()), J::Str(k.clone())])
     }
@@ -1118,6 +1141,16 @@ impl CutSpec<TRow> for CellCut {
         cut_counts: &dyn Fn(usize) -> bool,
     ) -> bool {
         ciris_kernel::window::self_roster_stands(c, law, self, l, cut_counts)
+    }
+    fn family_lone_stands(
+        &self,
+        c: &ciris_kernel::layers::Concluded<'_, TRow>,
+        law: &ciris_kernel::seat::SeatLaw,
+        l: usize,
+        memo: &ciris_kernel::seat::LoneMemo<String>,
+        cut_counts: &dyn Fn(usize) -> bool,
+    ) -> bool {
+        ciris_kernel::window::family_lone_stands(c, law, self, l, memo, cut_counts)
     }
     fn target_assents(&self, policy: &str) -> bool {
         self.0 && policy == "self_roster_evict"

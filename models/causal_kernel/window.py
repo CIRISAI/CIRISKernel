@@ -630,8 +630,13 @@ def table_outcome(spec, p, answers, inside, base, elapsed):
         key_base, NONE, past_ = base, ("no person",), getattr(base, "past", None)
         links = rows if "window_member_ends_read" in MUT else ST.link_rows(rows)       # MUTATION: a base's members read the ends
         def base(name):
+            # a family's lone admission: the others are the members but the PROPOSER'S PERSON, whichever of their keys signed the
+            # proposal (MUTATION lone_exclusion_by_key: only the signing key is left out)
+            if name == "others" and spec.get("proposer_concludes") and "lone_exclusion_by_key" not in ST.MUT:
+                return ST.as_persons(key_base("all"), links, p["obj"]) - prop
             return ST.as_persons(key_base(name), links, p["obj"])
-        base.raw = lambda name: ST.as_persons(key_base.raw(name), links, p["obj"])
+        base.raw = lambda name: base(name) if name == "others" and spec.get("proposer_concludes") and "lone_exclusion_by_key" not in ST.MUT \
+            else ST.as_persons(key_base.raw(name), links, p["obj"])
         rep_row = lambda x, k: ST.rep_at(rows, past_, x.get("id"), k) or (NONE, k)
         answers = [dict(a, signer=rep_row(a, a["signer"]), key=a["signer"]) for a in answers]
         tv = {rep_row(p, t) for t in tv}

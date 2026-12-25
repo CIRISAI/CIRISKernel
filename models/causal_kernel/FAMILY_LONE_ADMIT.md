@@ -4,7 +4,7 @@ Model: `seat.py` (`family_lone_reason`, `family_lone_landings`, `family_lone_sta
 (`FAMILY_WINDOWS["family_lone_admit"]`, `lone_admit_spec`, `lone_concluder`), checked by `check_family_lone_admit.py`. The rulings below are the
 Constitution's of 2026-12-25 and replace the first draft of this page wherever they differ.
 
-Text: CIRISConstitution `44b18b82`: CC 3.3.4 "A member whose keys are lost", CC 3.1.3.2 (proposal, acceptance, decline, withdrawal,
+Text: CIRISConstitution `ee66f836`: CC 3.3.4 "A member whose keys are lost", CC 3.1.3.2 (proposal, acceptance, decline, withdrawal,
 expiry, "Admission"), CC 3.3.6.4 (the window rows, "Who concludes", "The landing", "Recount", "The outcome"), CC 4.5.13 ("The clock of a
 window", the policy row `family_lone_admit`), CC 3.1.3 (`window:{state}`, `objection:{state}`). Causal past, and each signer's own two
 instants for the window. No node's clock is read. A line quoted in "" is the text's.
@@ -76,6 +76,7 @@ Where line 5 and line 8 both hold the first wins. A refusal by objection beats a
 | An objection | "An answer concurrent with a landing is counted again with it, and an answer that has the landing in its past counts for nothing" (4.5.13) | concurrent objection counts again, landing does not stand, K not seated, shown contested; a later one that names the landing changes nothing |
 | An objection withdrawn by its signer | ruling 2 | still stops that proposal |
 | A counted removal of the proposer | ruling 3 | in the landing's past: the proposal falls; concurrent: not seated for a reader that holds the removal |
+| A resignation of the proposer | ruling 3 (CC, 2026-12-25) | in the landing's past: the proposal falls (case 17); concurrent: "A resignation of the proposer concurrent with the landing changes nothing": the landing stands and the person is seated (case 58) |
 | K's decline, or K's withdrawal of the acceptance | "A widening is judged over its own causal past" | a concurrent reply is not in the landing's past, so it seats |
 | A second lone admission, same K | ruling 5 | K seated once; an objection to one proposal stops that proposal only |
 | A counted family admission of K at the same head | "Admission to a family ... is two consents" | both stand; K is one seat |
@@ -95,7 +96,7 @@ ruled row until the policy re-pin). A choice row takes the word the row states, 
 
 - Nothing about the window. Each row's own `asserted_at` (the held row's, the landing's, the proposal's `expires_at`) is read from the rows.
 - The window's length is the policy member `lone_admit_window_secs` of the family's roster version in force at the head the proposal names (the founding record,
-  or the newest record change in that head's past; the rows state it). Absent, not a number, or under 259 200 (72 h): 259 200. A longer figure is kept.
+  or the newest record change in that head's past; the rows state it). Absent, not a number, or under 259 200 (72 h): 259 200. A longer figure is kept. Where several versions of the record stand together at the head (a fork of it) and differ, the LONGEST window any states is the length: a fork never gives a shorter window than either branch (an unstated one is the floor).
 - The family's protocol and founders come from its founding record and later records at the proposal's head. Not held: Waits.
 - A client's `now` is read by no landing.
 - Nothing unstated gives Seats. Missing instants give Pending, a missing row Waits, an unreadable role Nothing.
@@ -163,10 +164,19 @@ Cases marked * differ from the first draft of this page, or are new.
 | 54* | Two proposals for K by A; X objects to the first only; A lands both | first Refused, second Seats; K one seat | ruling 5 |
 | 54b* | The same, only the second landed and the reader holds it | first Nothing(already_member) (line 3 before line 8), second Seats | ruling 5; the order of the lines |
 
+Cases added with the review of 2026-12-25 (the others of the person):
+- 59 the proposal signed by A's second device, an objection from A's member key: the proposer's person is no other member: Seats; 60 the same proposal, an objection from B: Refused.
+- 61, 62 two versions of the record at the head, 10 days and 20 days: the landing at 12 days is Pending, at 20 days Seats (the longest).
+- 63 a landing contested by a concurrent objection is no roster head: a removal of X by A and C naming the earlier head, with the landing in its past, counts. 68 a second landing of an
+  already seated person (a line of the page against it) is no head either: a removal naming the first landing counts.
+- 64 K resigns after the landing: no longer a member (the resignation of a person the landing seated concludes: the landing is the seat it ends); 65 K is removed by two voices with the
+  landing in the past: out; 66 K resigns and is admitted again by an ordinary count: a member; 67 K withdraws the acceptance after the landing: the landing stands and K stays ("A growth
+  already admitted is never re-judged"; a widening is judged over its own causal past, 3.1.3.2).
+
 Further cases the check carries: 8b (an objection and no landing: Refused), 8c (an objection beats the window: Refused with the landing at 0), 9b (a landing stating
 `landed` over an objection concludes nothing: Refused), 40b (a removal naming the earlier head with the landing in its past still counts K at the earlier head's
 roster: Nothing), 55 (the landing signed by A's second device, a removal of A beside it: not seated), 56 (a removal of A after the landing, with the landing in its past:
-K stays), 57 (a removal of another member beside the landing: both stand).
+K stays), 57 (a removal of another member beside the landing: both stand), 58 (the proposer's resignation beside the landing: changes nothing, Seats).
 
 ## 8. Planted breaks the check catches
 
@@ -183,11 +193,12 @@ Each is a switch (`MUT`) in the model and changes at least one case. The first 2
 19. a second landing of an already seated K seats again `second_landing_seats`;  20. K counted in a removal that names the earlier head `lone_landing_all_heads`;
 21. a removal of the lost seat on one voice after the landing `family_floor_unread`;  22. a missing row reads as no row (not Waits) `lone_waits_unread`;  23. an agent subject seats `agent_subject_seats`.
 Rulings: 1 the landing is no head `landing_head_unread`;  2 a withdrawn objection no longer stops `lone_objection_withdrawal_read`;
-3 a removal of the proposer concurrent with the landing changes nothing `lone_beside_removal_unread`, and the landing's signer read by key `lone_signer_by_key`;
+3 a removal of the proposer concurrent with the landing changes nothing `lone_beside_removal_unread`, the landing's signer read by key `lone_signer_by_key`, and a concurrent resignation read like a concurrent removal `lone_beside_resignation`, the others left out by the signing key alone `lone_exclusion_by_key` (the proposer's person is no other member, whichever key signed);
 4 any member holds and lands `any_member_concludes`, and the proposer's seat read by key `lone_proposer_by_key`;
 5 an objection stops every proposal for the person `lone_objection_any_proposal`;  6 the founder role seats `role_unread`;
 7 a window longer than the proposal's end lands past `expiry_unread` (case 45);
-8 the window read from the founding record alone `window_founding_record_only`, the newest version whatever the head `window_version_unheaded`.
+8 the window read from the founding record alone `window_founding_record_only`, the newest version whatever the head `window_version_unheaded`, versions that differ read as the floor `window_versions_floor`;
+and: a landing in force by the window's outcome alone `lone_force_outcome_only` (read with `landed_removal_bars`, case 63, 68), the person's own resignation after the landing ending nothing `lone_resignation_unread` (case 64).
 
 ## 9. The Constitution's answers (CC, 2026-12-25)
 
@@ -198,7 +209,7 @@ The questions the first draft left open, answered:
 2. **A withdrawn objection.** A withdrawn objection still stops that proposal.
 3. **The proposer's end and the landing.** The proposer's seat ended (a counted removal or a resignation) in the landing's past: the proposal falls. A counted removal of the
    proposer concurrent with the landing: the person is not seated from that removal's head on (a row of the removed key concurrent with the removal "counts at its own head
-   and is not in force from the removal's head on", CC 3.3.4). A concurrent resignation is not ruled, and the model does not read it as an end.
+   and is not in force from the removal's head on", CC 3.3.4). A resignation of the proposer concurrent with the landing changes nothing: the landing stands and the person is seated (CC 3.3.4: "A resignation of the proposer concurrent with the landing changes nothing"); one in the landing's past still makes the proposal fall.
 4. **Who holds and lands.** The proposer alone, by any live device of theirs, signs the held row and the landing. A held row or a landing by another member concludes nothing.
    The landing's signer and its held row's signer are the same key (CC 3.3.6.4).
 5. **Several proposals for one person.** Allowed. An objection stops only the proposal it names. The person is seated once.

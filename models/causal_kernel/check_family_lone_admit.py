@@ -345,6 +345,11 @@ PLANTS = [
     ("landing_head_unread", "R1 the landing is no roster head"),
     ("lone_objection_withdrawal_read", "R2 a withdrawn objection no longer stops"),
     ("lone_beside_removal_unread", "R3 a removal of the proposer concurrent with the landing changes nothing"),
+    ("lone_beside_resignation", "R3 a resignation of the proposer concurrent with the landing is read as a concurrent removal"),
+    ("lone_exclusion_by_key", "R3b the others leave out the proposal's signing key alone, not the proposer's person"),
+    ("window_versions_floor", "R8b versions of the record that differ read as none"),
+    ("lone_force_outcome_only+landed_removal_bars", "R1b a landing is in force by the window's outcome alone, where a landing in force bars the older head"),
+    ("lone_resignation_unread", "R5 the person's own resignation after the landing ends nothing"),
     ("lone_signer_by_key", "R3 the landing's signer is read by key (a removal of the proposer's person beside the landing)"),
     ("any_member_concludes", "R4 any member holds and lands"),
     ("lone_proposer_by_key", "R4 the proposer's seat is read by key, not person"),
@@ -373,16 +378,52 @@ case("57", "a counted removal of X (not the proposer) beside the landing: both s
      [GF, P(), AC(), H(), L(), REM("rx", "A", "X", "B")], {"p": SEATS}, {"K": True, "X": False, "A": True})
 
 
+case("58", "A's resignation concurrent with the landing, the reader holds both: changes nothing, the person is seated (ruled)",
+     [GF, P(), AC(), H(), L(), ST.resignation("rs", "A", "g", ("g",))], {"p": SEATS}, {"K": True, "A": False})
+
+
+DEV = DEVICE
+case("59", "the proposal signed by A's second device, an objection from A's member key: the proposer's PERSON is no other member: Seats",
+     DEV + [fam(), P(signer="A2", names=("aa2",)), AC(), OB("o", "A"), H(signer="A2", names=("aa2",)),
+            L(signer="A2", names=("ac", "o", "aa2"))], {"p": SEATS}, {"K": True})
+case("60", "the same proposal, an objection from B: another member: Refused",
+     DEV + [GF, P(signer="A2", names=("aa2",)), AC(), OB("o", "B"), H(signer="A2", names=("aa2",)),
+            L(signer="A2", says="refused", names=("ac", "o", "aa2"))], {"p": REFUSED}, {"K": False})
+RC1 = ST.offer("rc1", "A", (), "record", "g", "group", ("g",), head=("g",), policy=None, counted="founder", lone_admit_window_secs=10 * DAY)
+RC2 = ST.offer("rc2", "A", (), "record", "g", "group", ("g",), head=("g",), policy=None, counted="founder", lone_admit_window_secs=20 * DAY)
+FORK = [GO, RC1, RC2, P(head=("rc1", "rc2"), names=("rc1", "rc2"), exp=25 * DAY), AC(), H()]
+case("61", "two versions of the record stand at the head, 10 days and 20 days: the longest, 20 days: the landing at 12 days is Pending",
+     FORK + [L(at=12 * DAY)], {"p": PENDING}, {"K": False})
+case("62", "and the landing at 20 days: Seats", FORK + [L(at=20 * DAY)], {"p": SEATS}, {"K": True})
+case("63", "a landing contested by a concurrent objection is no roster head: a removal of X by A and C naming the earlier head, with the landing in its past, counts",
+     [GF, P(), AC(), H(), L(), OB("o", "B"), REM("rx", "A", "X", "C", head=("g",), names=("g", "l"))], {"p": CONTESTED}, {"K": False, "X": False})
+FM3B = fam(("A", "B", "X"))
+LND = [FM3B, P(), AC(), H(), L()]
+case("68", "a second landing of K that has the first in its past has a line of the page against it: no roster head: a removal of X by A and C naming the first landing counts",
+     [GF, P(), AC(), H(), L(), P2, AC2, H2, LB(names=("ac2", "l")), REM("rx", "A", "X", ("B", "C"), head=("l",), names=("l", "l2"))],
+     {"p": SEATS, "p2": N("already_member")}, {"K": True, "X": False})
+case("64", "K resigns after the landing: no longer a member", LND + [ST.resignation("rk", "K", "g", ("l",))], {"p": SEATS}, {"K": False, "A": True})
+case("65", "K is removed by two voices with the landing in its past: out", LND + [REM("rk", "A", "K", "B", head=("l",), names=("l",))],
+     {"p": SEATS}, {"K": False})
+case("66", "K resigns and is then admitted again by an ordinary count: a member",
+     LND + [ST.resignation("rk", "K", "g", ("l",)), P("p2", "A", head="l", names=("rk",)), AC("ac2", p="p2"),
+            ST.offer("c2", "A", "K", "member", "g", "group", ("l", "rk", "p2", "ac2"), head=("l",), policy=None, cosigners=("B", "K"),
+                     counted="member", asserted_at=100)], {"p": SEATS}, {"K": True})
+case("67", "K withdraws the acceptance after the landing: a growth already admitted is never re-judged: the landing stands, K stays",
+     LND + [ST.withdraw("wa", "K", "ac", ("ac", "l"))], {"p": SEATS}, {"K": True})
+
+
 def part2():
     base = signature()
     clean = sorted(n for n, d in base.items() if d)
     caught, missed = 0, []
     for mut, what in PLANTS:
-        ST.MUT.add(mut); WN.MUT.add(mut)
+        muts = mut.split("+")
+        for m_ in muts: ST.MUT.add(m_); WN.MUT.add(m_)
         try:
             sig = signature()
         finally:
-            ST.MUT.discard(mut); WN.MUT.discard(mut)
+            for m_ in muts: ST.MUT.discard(m_); WN.MUT.discard(m_)
         hit = sorted(n for n in sig if sig[n] != base[n])
         if hit: caught += 1
         else: missed.append((mut, what))
@@ -430,7 +471,11 @@ def fixture(with_refs):
     out = {"floor_secs": W, "cases": []}
     for num, name, rows, want in CASES:
         refs = {}
-        out["cases"].append({"number": num, "name": name, "rows": with_refs(rows, refs), "refs": refs,
+        enc = with_refs(rows, refs)
+        # a held row and a landing state their instant as `asserted_at` too (the crate reads that, in the law's ticks)
+        for e in enc:
+            if e["kind"] in ("receipt", "landing") and "at" in e: e["asserted_at"] = e["at"]
+        out["cases"].append({"number": num, "name": name, "rows": enc, "refs": refs,
                              "state": {k: list(v) for k, v in want["state"].items()},
                              "member": dict(want["member"])})
     return out

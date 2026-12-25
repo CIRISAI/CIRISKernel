@@ -729,6 +729,18 @@ def protocol_body(Q, obj):
     return Q.holders("member", obj)
 
 
+def record_newest(by, obj):
+    """The newest versions of obj's record over `by` (its counted changes, scope `record`; the founding row where there is none),
+    each a whole record; none where the founding row is not held."""
+    g = by.get(obj)
+    if g is None or g["kind"] != "offer" or g.get("obj") != g["id"]: return []
+    vs = [q for q in by.values() if q["kind"] == "offer" and q.get("conf") == "group" and q.get("obj") == obj
+          and q.get("scope") == "record" and in_force_change(q, by)]
+    if not vs: return [g]
+    anc = {q["id"]: K.ancestors(by, q["id"]) for q in vs}
+    return [q for q in vs if not any(q["id"] in anc[x["id"]] for x in vs)]
+
+
 def record_value(by, obj, field):
     """The value a field of obj's record in force has over `by` (the concluded rows of a row's past): the newest
     versions of the record there (its counted changes, scope `record`; the founding row where there is none), each a
@@ -3720,6 +3732,9 @@ class Seats:
         for L, p, sc, obj in family_lone_landings(S, Cs, V):
             k = p["to"][0]
             if unseated({"id": L["id"], "obj": obj, "scope": sc}, k, sc): continue
+            # the person's own end of their stay, with the landing in its past, ends the seat as it ends any (CC 3.3.4; MUTATION
+            # lone_resignation_unread)
+            if "lone_resignation_unread" not in MUT and any(k2 == k and g == obj and L["id"] in S.anc[w["id"]] for w, k2, g in left): continue
             self.recs.append({"id": "%s/%s/%s" % (L["id"], k, sc), "offer": L["id"], "k": k, "scope": sc, "obj": obj,
                               "depth": 0, "root": ("group", obj), "roots": frozenset({("group", obj)}), "landed": True,
                               "lone_of": p["id"]})
@@ -6918,14 +6933,18 @@ def lone_admit_secs(by, p):
         for h in tuple(ids):
             if h in by: ids |= K.ancestors(by, h)
         sub = {i: by[i] for i in ids if i in by}
+    g = by.get(obj)
     if "window_founding_record_only" in MUT:
-        g = by.get(obj)
-        v = g.get(LONE_ADMIT_FIELD) if g is not None else None
+        vs = [g] if g is not None else []
     else:
-        v = record_value(sub, obj, LONE_ADMIT_FIELD)
-    ok = isinstance(v, int) and not isinstance(v, bool)
-    if not ok: return 0 if "window_default_short" in MUT else LONE_ADMIT_FLOOR
-    return v if "window_floor_unread" in MUT else max(v, LONE_ADMIT_FLOOR)
+        vs = record_newest(sub, obj)
+    one = lambda x: ((0 if "window_default_short" in MUT else LONE_ADMIT_FLOOR) if not (isinstance(x, int) and not isinstance(x, bool))
+                     else (x if "window_floor_unread" in MUT else max(x, LONE_ADMIT_FLOOR)))
+    got = [one(q.get(LONE_ADMIT_FIELD)) for q in vs] or [one(None)]
+    # versions of the record that stand together at the head and differ (a fork of it): never a shorter window than either
+    # branch gives (MUTATION window_versions_floor: they read as none, the floor)
+    if len(set(got)) > 1 and "window_versions_floor" in MUT: return LONE_ADMIT_FLOOR
+    return max(got)
 
 
 def family_proposal(p, by):
@@ -7037,7 +7056,7 @@ def family_lone_state(S, pid, offered=()):
             Q = Seats(S)
             me = rep_of(S.Cs, p["signer"]) or p["signer"]
             for k, u, o in Q.ended:
-                if o == p["obj"] and u["kind"] == "unseat" and (rep_of(S.Cs, k) or k) == me and S.concurrent(u["id"], stands[0]["id"]):
+                if o == p["obj"] and (u["kind"] == "unseat" or ("lone_beside_resignation" in MUT and u["kind"] == "withdraw")) and (rep_of(S.Cs, k) or k) == me and S.concurrent(u["id"], stands[0]["id"]):
                     return ("nothing", "proposer_gone")
         return ("seats", stands[0]["id"])
     base = conc[0] if conc else (Ls[0] if Ls else None)
@@ -7696,8 +7715,14 @@ def landing_in_force(L, p, by):
         rows = tuple(by.values())
         if not all(n in by for n in CK.parents(L)):          # its own past is not all here: nothing shows it undone
             return True
-        out = WN.outcome(CK.State(list(rows), {x: True for x in by}), p["id"], "recount", landings=True)
-        got = _LANDING_FORCE[key] = (rows, isinstance(out, tuple) and out[0] == "landed" and L["id"] in out[1])
+        St = CK.State(list(rows), {x: True for x in by})
+        out = WN.outcome(St, p["id"], "recount", landings=True)
+        ok = isinstance(out, tuple) and out[0] == "landed" and L["id"] in out[1]
+        # a family's lone landing is in force only where no line of the page stands against it either (family_lone_reason);
+        # MUTATION lone_force_outcome_only: the window's outcome alone
+        if ok and family_proposal(p, by) and "lone_force_outcome_only" not in MUT and not _LONE_BUSY:
+            ok = family_lone_reason(St, St.Cs, p, L) is None
+        got = _LANDING_FORCE[key] = (rows, ok)
     return got[1]
 
 
@@ -8755,10 +8780,18 @@ def resigned_stays(w, by, past):
     # the seats of the keys its signer signs as (a person's resignation is its person's, from any live device)
     pp = lambda x, y: past(x["id"], y["id"])
     ks = frozenset((w["signer"],)) if "resign_by_key" in MUT else signs_as(by, pp, w)
-    return [o for o in by.values() if o["kind"] == "offer" and o.get("obj") == w.get("obj")
-            and o.get("scope") in ("member", "agent") and any(k in o["to"] for k in ks)
-            and any(h == o["id"] or past(o["id"], h) for h in w.get("head", ()))
-            and any(k in o["to"] and consented(by, o, k, lambda a, w=w: past(a["id"], w["id"]), pp) for k in ks)]
+    out = [o for o in by.values() if o["kind"] == "offer" and o.get("obj") == w.get("obj")
+           and o.get("scope") in ("member", "agent") and any(k in o["to"] for k in ks)
+           and any(h == o["id"] or past(o["id"], h) for h in w.get("head", ()))
+           and any(k in o["to"] and consented(by, o, k, lambda a, w=w: past(a["id"], w["id"]), pp) for k in ks)]
+    # a person a family's lone landing seated is a member by the landing: it is the seat their resignation ends (CC 3.3.4;
+    # MUTATION lone_resignation_unread: it ends nothing)
+    if "lone_resignation_unread" not in MUT:
+        out += [dict(L, scope="member", to=tuple(by[L["of"]]["to"]), obj=w.get("obj")) for L in by.values()
+                if L["kind"] == "landing" and L.get("says") == "landed" and (by.get(L.get("of")) or {}).get("kind") == "proposal"
+                and by[L["of"]].get("obj") == w.get("obj") and any(k in by[L["of"]].get("to", ()) for k in ks)
+                and any(h == L["id"] or past(L["id"], h) for h in w.get("head", ()))]
+    return out
 
 
 def resignation_concludes(r, P, past, by):

@@ -177,7 +177,7 @@ plant "the fold at tips reads no later acceptance" src/seat.rs '        ids.exte
 plant "a count read at every head it names, not the newest (H1)" src/seat.rs '    if !heads.iter().any(behind_another) {' '    if true {'
 plant "a named head may be any row (H1, H3, H8)" src/seat.rs '            && !p.get(h).is_some_and(|q| {
                 (change_h(law, q, obj, room.as_deref(), &hm) && stands(q))
-                    || landed_change(p, q, obj, stands, &|_| true)
+                    || landed_change(p, law, q, obj, stands, &|_| true)
             })' '            && false'
 plant "a counted change of any object moves the head (H1)" src/seat.rs '    if LineSpec::<R>::counted_act(&SeatLine, q).is_some_and(|(o, _)| alias_obj(hm, o) == alias_obj(hm, obj.clone())) {' '    if LineSpec::<R>::counted_act(&SeatLine, q).is_some() {'
 plant "a counted change behind a named head moves it (H1)" src/seat.rs '&& !heads.iter().any(|&h| h == q.id() || p.past(q.id(), h))' '&& !heads.iter().any(|&h| h == q.id())'
@@ -609,7 +609,7 @@ plant "a self roster's landed lone-path addition seats nothing" src/seat.rs '   
 plant "a family's founding read as a self roster's (r99 drift)" src/seat.rs '    g.seat_kind() == SeatKind::Offer && founding(g) && is_self_kind(kind_of(law, &get, &Obj::Row(g.id().clone())))
 }' '    g.seat_kind() == SeatKind::Offer && founding(g) && is_self_kind(g.scope().and_then(|sc| law.kinds.get(sc.as_ref()).copied()))
 }'
-plant "a landed self-roster window is no head of a later count" src/seat.rs '                    || landed_change(p, q, obj, stands, &|_| true)' '                    || false'
+plant "a landed self-roster window is no head of a later count" src/seat.rs '                    || landed_change(p, law, q, obj, stands, &|_| true)' '                    || false'
 plant "the reader's line read out of order: a later row over the rival takes it up too (r100r)" src/seat.rs '.filter(|&a| !taking.iter().any(|&b| b != a && g.in_past(b, a)))' '.filter(|_| true)'
 plant "another signer's claimed cosigners seed the reader's line (r101 R2)" src/seat.rs '    let mine = r.signer() == own;' '    let mine = r.signer() == own || r.cosigners().contains(own);'
 plant "a forged cosigner on a concluded seat row seeds the reader's line (review-48 R2s)" src/seat.rs '    let mine = r.signer() == own;' '    let mine = r.signer() == own || (matches!(r.seat_kind(), SeatKind::Offer | SeatKind::Unseat) && c.concluded(a) && r.cosigners().contains(own));'
@@ -2156,11 +2156,11 @@ plant "acts by person: a founding record's signer is seated whatever its own rev
 # 0.7.5 plants for the rules of 2026-12-16 (device list lines, folds, next change names, key row classes, node claims).
 # Each is preceded by the test expected to catch it (written without a run: the first run says whether it does).
 # caught by: tests/key_person.rs (the device-list worlds of check_key_person.py: a one-day addition, an undone one) and tests/device_list.rs
-plant "device list: a landed one-day change bars a counted change at the older head" src/seat.rs '|| (lone && landed_change(p, q, obj, stands, force)))' '|| landed_change(p, q, obj, stands, force))'
+plant "device list: a landed one-day change bars a counted change at the older head" src/seat.rs '|| (lone && landed_change(p, law, q, obj, stands, force)))' '|| landed_change(p, law, q, obj, stands, force))'
 # caught by: tests/key_person.rs (a removed device asks nothing more)
 plant "device list: a landed one-day removal bars no later one-day request" src/seat.rs 'let lone = !(self_roster_change(o) && by_count(o));' 'let lone = false;'
 # caught by: tests/key_person.rs (a change that names a landing as its head)
-plant "device list: a one-day landing named as a head is no change" src/seat.rs '|| landed_change(p, q, obj, stands, &|_| true)' '|| false'
+plant "device list: a one-day landing named as a head is no change" src/seat.rs '|| landed_change(p, law, q, obj, stands, &|_| true)' '|| false'
 # caught by: tests/key_person.rs (fallen_counts worlds: a removed device that comes back by its objection)
 plant "device list: a change counted on an undone one-day change is not counted again" src/seat.rs '    if landings.is_empty() {
 ' '    if true || landings.is_empty() {
@@ -2838,6 +2838,107 @@ plant "agent consent: every grant asks the general owners (class_unread)" src/ag
         }
         let GrantPlace::Room(p) = self.row(gi).grant_placed() else { return None };'
 plant "agent consent: every grant asks the owners in the room it is placed at (class_room_always)" src/agent_consent.rs 'private.then(|| Obj::Row(p))' 'Some(Obj::Row(p))'
+# a family's lone admission of a member whose keys are lost (window::family_lone_stands, seat::family_lone_landings; caught by tests/family_lone_admit.rs)
+plant 'lone admit: one objection of several is not enough (objection_majority)' src/window.rs 'at_once: alloc::vec![Clause { value: "raised".into(), how: How::One, over: Base::Others, out: "refused".into() }],' 'at_once: alloc::vec![Clause { value: "raised".into(), how: How::Strict, over: Base::Others, out: "refused".into() }],'
+plant 'lone admit: the proposer'\''s other device counts as an objection (proposer_objects)' src/window.rs 'how: How::One, over: Base::Others, out: "refused".into() }],' 'how: How::One, over: Base::All, out: "refused".into() }],'
+plant 'lone admit: an assent of another member stops it (assent_objects)' src/window.rs 'at_once: alloc::vec![Clause { value: "raised".into(), how: How::One, over: Base::Others, out: "refused".into() }],' 'at_once: alloc::vec![Clause { value: "raised".into(), how: How::One, over: Base::Others, out: "refused".into() }, Clause { value: "assent".into(), how: How::One, over: Base::Others, out: "refused".into() }],'
+plant 'lone admit: no window for a record that states none (window_default_short)' src/seat.rs '            _ => LONE_ADMIT_FLOOR_SECS,
+        })' '            _ => 0,
+        })'
+plant 'lone admit: a window under 72 h is kept (window_floor_unread)' src/seat.rs '(*n).max(LONE_ADMIT_FLOOR_SECS)' '*n'
+plant 'lone admit: an adapter that does not read the length gives the floor (unread length)' src/seat.rs 'if stated.is_empty() || stated.iter().any(|w| *w == LoneWindow::Unread) {' 'if stated.is_empty() {'
+plant 'lone admit: the window is read from the founding record alone (window_founding_record_only)' src/seat.rs 'let versions = record_versions(&pp, law, spec, &obj);' 'let versions: Vec<&R> = pp.rows().filter(|q| founding(*q)).collect();'
+plant 'lone admit: the window is read from every row, not the head'\''s past (window_version_unheaded)' src/seat.rs 'rows.iter().copied().filter(|&q| hs.iter().any(|&h| q == h || g.in_past(q, h))).collect();' 'rows.to_vec();'
+plant 'lone admit: a missing instant reads as elapsed (lone_missing_instant_passed)' src/seat.rs '        (Some(a), Some(b), Some(w)) => b.checked_sub(a).is_some_and(|d| d >= w),
+        _ => false,' '        (Some(a), Some(b), Some(w)) => b.checked_sub(a).is_some_and(|d| d >= w),
+        _ => true,'
+plant 'lone admit: no acceptance is asked (acceptance_unread)' src/window.rs '    if accs.is_empty() {
+' '    if false {
+'
+plant 'lone admit: the proposer'\''s seat ended in the landing'\''s past is not read (proposer_end_unread)' src/window.rs 'if !seated(o, &refs, &past, law, spec, &mem, &obj) {' 'if false {'
+plant 'lone admit: the proposer'\''s seat is read by key, not person (lone_proposer_by_key)' src/window.rs 'if !seated(o, &refs, &past, law, spec, &mem, &obj) {' 'if !mem.contains(o.signer()) {'
+plant 'lone admit: the proposal is not vouched (any_member_opens)' src/window.rs 'if !seat::proposal_vouched(g, &rows, law, spec, pi, o, &obj) {' 'if false {'
+plant 'lone admit: an agent subject seats (agent_subject_seats)' src/window.rs 'if seat::registered_agents(law, refs.iter().copied()).contains(k) {' 'if false {'
+plant 'lone admit: the founder role seats (role_unread)' src/window.rs 'if seat::role_of(o).is_some_and(|w| w.as_ref() != "member") {' 'if false {'
+plant 'lone admit: a person already seated is seated again (second_landing_seats)' src/window.rs '    if mem.contains(k) {
+' '    if false {
+'
+plant 'lone admit: an acceptance restating another role is accepted (acceptance_role_unread)' src/window.rs '        if role_word(a) != role_word(o) {' '        if false {'
+plant 'lone admit: a decline in the landing'\''s past is ignored (decline_unread)' src/seat.rs 'let declined = reply_held(g, rows, law, spec, k, pid, SeatKind::Decline);' 'let declined = false;'
+plant 'lone admit: the landing signer differs from the held row'\''s and still concludes (lone_landing_signer_free)' src/window.rs 'if rec.win_kind() != Some(WinKind::Receipt) || rec.signer() != r.signer() || rec.of() != Some(o.id()) {
+        return false;
+    }
+    let w = lone_table();' 'if rec.win_kind() != Some(WinKind::Receipt) || rec.of() != Some(o.id()) {
+        return false;
+    }
+    let w = lone_table();'
+plant 'lone admit: any member holds and lands (any_member_concludes)' src/window.rs '        && voice_at_row(r, rows, past, law, spec, obj) == voice_at_row(o, rows, past, law, spec, obj)
+' '        && true
+'
+plant 'lone admit: an objection that has the landing in its past is counted (lone_late_objection_counts)' src/window.rs 'let conc: Vec<usize> = c.cs().iter().copied().filter(|&r| g.concurrent(r, l) && !late_but(r, &on)).collect();' 'let conc: Vec<usize> = c.cs().iter().copied().filter(|&r| (g.concurrent(r, l) || g.in_past(l, r)) && !late_but(r, &on)).collect();'
+plant 'lone admit: an objection concurrent with the landing is not counted again (lone_concurrent_unread)' src/window.rs '                    && seated(*r, x.rows, x.past, law, spec, &voters, &x.obj)
+' '                    && false
+'
+plant 'lone admit: a withdrawn objection no longer stops (lone_objection_withdrawal_read)' src/window.rs '        if self.assents {
+' '        if self.assents || self.w.at_once.iter().any(|c| c.value == "raised" && c.over == Base::Others) {
+'
+plant 'lone admit: an objection stops every proposal for the person (lone_objection_any_proposal)' src/window.rs '            rows.iter().copied().filter(|q| q.win_kind() == Some(WinKind::Answer) && q.of() == Some(o.id())).collect(),
+            rows,
+            &x.ballot_words(),' '            rows.iter().copied().filter(|q| q.win_kind() == Some(WinKind::Answer)).collect(),
+            rows,
+            &x.ballot_words(),'
+plant 'lone admit: a counted removal of the proposer beside the landing changes nothing (lone_beside_removal_unread)' src/window.rs '        if beside {' '        if false {'
+plant 'lone admit: a resignation of the proposer beside the landing is read as a removal (lone_beside_resignation)' src/window.rs 'g.row(*u).seat_kind() == SeatKind::Unseat && me(k) == who' 'matches!(g.row(*u).seat_kind(), SeatKind::Unseat | SeatKind::Withdraw) && me(k) == who'
+plant 'lone admit: the landing'\''s signer is read by key in the fold (lone_signer_by_key)' src/seat.rs 'let who: R::Key = if lone {' 'let who: R::Key = if false {'
+plant 'lone admit: the landing is no roster head (landing_head_unread)' src/seat.rs '                (o.seat_kind() == SeatKind::Proposal
+' '                (false && o.seat_kind() == SeatKind::Proposal
+'
+plant 'lone admit: a counted row stating family_lone_admit seats by its signatures (lone_word_counts)' src/seat.rs 'if kind == CommunityKind::Family && stated == Some("family_lone_admit") {' 'if false {'
+plant 'lone admit: a counted family admission with no word concludes nothing (family_word_required)' src/seat.rs '        && matches!(kind, CommunityKind::Community | CommunityKind::Family)
+' '        && matches!(kind, CommunityKind::Community)
+'
+plant 'lone admit: a missing row reads as no row (lone_waits_unread)' src/window.rs 'let Some(pi) = g.idx(proposal) else { return LoneAdmission::Waits(proposal.clone()) };' 'let Some(pi) = g.idx(proposal) else { return LoneAdmission::Nothing(LoneReason::NotAProposal) };'
+plant 'lone admit: the acts table is not the authority for the window (acts row without the word)' src/window.rs '        && (law.acts.is_none()
+' '        && (true
+'
+plant 'lone admit: a spec that does not answer the standing seats (CutSpec default true)' src/cut.rs '        _cut_counts: &dyn Fn(usize) -> bool,
+    ) -> bool {
+        false
+    }
+}
+' '        _cut_counts: &dyn Fn(usize) -> bool,
+    ) -> bool {
+        true
+    }
+}
+'
+plant 'lone admit: a landing that stands seats nobody (lone_landing_unread)' src/seat.rs '        for w in family_win.iter() {
+            let (i, p) = (w.at, g.row(w.opener));
+            let [k] = p.to() else { continue };' '        for w in family_win.iter().take(0) {
+            let (i, p) = (w.at, g.row(w.opener));
+            let [k] = p.to() else { continue };'
+plant 'lone admit: the lone admission ends an old seat (lone_ends_old_seat)' src/seat.rs '            if !ended {
+                recs.push(Live {
+                    offer: g.row(i).id().clone(),
+                    k: k.clone(),
+                    scope: w.scope.clone(),' '            if !ended {
+                recs.retain(|x| x.obj != o);
+                recs.push(Live {
+                    offer: g.row(i).id().clone(),
+                    k: k.clone(),
+                    scope: w.scope.clone(),'
+plant 'lone admit: the others leave out the proposal'\''s signing key, not the proposer'\''s person (lone_exclusion_by_key)' src/window.rs 'if !(x.lone && *b == Base::Others) {' 'if true {'
+plant 'lone admit: versions of the record that differ give the shorter window (window_versions_floor)' src/seat.rs '        .max()
+        .unwrap_or(LONE_ADMIT_FLOOR_SECS);' '        .min()
+        .unwrap_or(LONE_ADMIT_FLOOR_SECS);'
+plant 'lone admit: the person'\''s own resignation after the landing ends nothing (lone_resignation_unread)' src/seat.rs 'let resigned = left.iter().any(|(wi, k2, room)| k2 == k && *room == o && g.in_past(i, *wi));' 'let resigned = false;'
+plant 'lone admit: a resignation of the person does not end the landing'\''s seat (resigned_stays unread)' src/seat.rs '            (stay || by_landing) && w.head()' '            stay && w.head()'
+plant 'lone admit: the landing is judged afresh every time it is asked (no memo)' src/window.rs '    if let Some(v) = memo.get(id, &view) {
+        return v;
+    }' '    if false {
+        return true;
+    }'
+plant 'lone admit: the least id a waiting row lacks is the first the caller lists' src/window.rs 'lacks.iter().min().cloned().unwrap_or_else(|| proposal.clone())' 'lacks.first().cloned().unwrap_or_else(|| proposal.clone())'
 if [ "$n" -eq 1 ]; then
   echo "ciris-kernel plants: $caught of $total caught"
 else

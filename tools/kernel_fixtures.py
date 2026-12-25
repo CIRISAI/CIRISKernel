@@ -1600,7 +1600,15 @@ def family_lone_admit_cases():
     """check_family_lone_admit.py's cases: a family's lone admission of a member by its window (CC 3.3.4), the answer for
     each proposal and the members afterwards, at a reader that holds every row."""
     import check_family_lone_admit as FL
-    return FL.fixture(with_refs)
+    out = FL.fixture(with_refs)
+    # the law the cases are read under: the acts table with the ruled cell of 2026-12-25 (seat.RULED_CELLS, which the pinned table does
+    # not carry yet: `admit member family` lists `family_lone_admit`), instants in seconds
+    import seat as ST
+    law = seat_law_json()["law"]
+    ruled = {(a, sc, kd): [a, sc, kd, list(pol), ch] for a, sc, kd, pol, ch in ST.RULED_CELLS}
+    law["acts"] = [r for r in law["acts"] if tuple(r[:3]) not in ruled] + list(ruled.values())
+    out["law"] = law
+    return out
 
 
 def links_cases():

@@ -3,11 +3,11 @@
   "repository": "CIRISConstitution",
   "path": "manifests/family_model.json",
   "branch": "rc24",
-  "commit": "44b18b820cc817f7f1072c7851200bef3302f46b",
-  "sha256": "a60361758835a3a608893dfe9195f89d0ca151725059a83b9647eff3fd5d8086",
-  "families": 201,
+  "commit": "ee66f836aefdafa2216a2723bb00e8ccc9a775e2",
+  "sha256": "ff3f3129fbcc900cc8a6a419336f38109b0aa07f2479d16f9af9c2e7f3100d72",
+  "families": 202,
   "on_the_default": 142,
-  "pinned_by_the_table": 59,
+  "pinned_by_the_table": 60,
   "undecided": 0,
   "provisional": false
  },
@@ -887,6 +887,32 @@
    ],
    "undecided": null,
    "seat": "duty",
+   "cited_as": null,
+   "follows": null,
+   "follows_text": null,
+   "blind": [
+    "body.note"
+   ],
+   "signer": {
+    "who": [
+     [
+      "roster_member(at)"
+     ]
+    ],
+    "via": null,
+    "not_subject": false
+   },
+   "withdraw": true,
+   "erasure": null,
+   "descends": "nothing"
+  },
+  {
+   "family": "ballot:moderator_decline",
+   "allowed": [
+    "targeted_room"
+   ],
+   "undecided": null,
+   "seat": false,
    "cited_as": null,
    "follows": null,
    "follows_text": null,

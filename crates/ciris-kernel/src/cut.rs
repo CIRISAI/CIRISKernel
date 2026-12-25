@@ -96,6 +96,21 @@ pub trait CutSpec<R: Row> {
     ) -> bool {
         true
     }
+    /// Whether landing `l` of a family's lone admission of a member whose keys are lost STANDS (CC 3.3.4, CC 3.3.6.4,
+    /// CC 4.5.13: the policy row `family_lone_admit`; `memo` keeps what the reading has judged of a landing in a view, pass it on): its window's outcome under the recount is `landed`, and `l` is one
+    /// of the landings that state it. **Default `false`**: a spec that does not answer it seats nobody by a lone
+    /// admission, because a fact not given never permits (unlike [`CutSpec::landing_stands`], whose default is `true`).
+    /// [`crate::seat::SeatCut`] answers it by [`crate::window::family_lone_stands`].
+    fn family_lone_stands(
+        &self,
+        _c: &crate::layers::Concluded<'_, R>,
+        _law: &crate::seat::SeatLaw,
+        _l: usize,
+        _memo: &crate::seat::LoneMemo<R::Id>,
+        _cut_counts: &dyn Fn(usize) -> bool,
+    ) -> bool {
+        false
+    }
 }
 
 /// The status of a row under the cut.
@@ -348,6 +363,16 @@ impl<R: Row, S: CutSpec<R>> CutSpec<R> for WithOrder<'_, S, R::Id> {
         cut_counts: &dyn Fn(usize) -> bool,
     ) -> bool {
         self.inner.landing_stands(c, law, l, cut_counts)
+    }
+    fn family_lone_stands(
+        &self,
+        c: &crate::layers::Concluded<'_, R>,
+        law: &crate::seat::SeatLaw,
+        l: usize,
+        memo: &crate::seat::LoneMemo<R::Id>,
+        cut_counts: &dyn Fn(usize) -> bool,
+    ) -> bool {
+        self.inner.family_lone_stands(c, law, l, memo, cut_counts)
     }
     fn order(&self) -> &[(R::Id, R::Id)] {
         self.order

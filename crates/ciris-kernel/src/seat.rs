@@ -123,6 +123,24 @@ pub enum Conf {
     Root,
 }
 
+/// The least length of the window of a lone admission, in seconds: 72 hours (CC 4.5.13, "a family MAY set it longer and
+/// never shorter"). A record stating none, a value that is not a number, or one under this reads as this.
+pub const LONE_ADMIT_FLOOR_SECS: u64 = 259_200;
+
+/// What a family record says of the policy member `lone_admit_window_secs` ([`SeatRow::lone_admit_window`]).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[non_exhaustive]
+pub enum LoneWindow {
+    /// The adapter does not read the field. Nothing lands by a lone admission: the length is unknown, and an unset fact
+    /// never gives the shorter window.
+    #[default]
+    Unread,
+    /// The record states none: the field is absent, or is not a number. The window is [`LONE_ADMIT_FLOOR_SECS`].
+    Unstated,
+    /// The record states this many seconds. Under [`LONE_ADMIT_FLOOR_SECS`] it reads as the floor.
+    Secs(u64),
+}
+
 /// What a row is, as the seat reads it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum SeatKind {
@@ -534,6 +552,15 @@ pub trait SeatRow: Row {
     fn expires(&self) -> Option<i64> {
         None
     }
+    /// A family record's policy member `lone_admit_window_secs` (the length of the window of a lone admission of a member
+    /// whose keys are lost, CC 3.3.4, CC 4.5.13), read on the founding record and on a change of the record: whether the
+    /// adapter reads the field ([`LoneWindow::Unread`], the default: no window ever elapses, because a fact the caller did
+    /// not give must never give a shorter window), the record states none ([`LoneWindow::Unstated`]: the field is absent
+    /// or **not a number**), or states `n` seconds ([`LoneWindow::Secs`]). The crate reads at most this field, at the
+    /// record in force at the head the proposal names, and never less than [`LONE_ADMIT_FLOOR_SECS`].
+    fn lone_admit_window(&self) -> LoneWindow {
+        LoneWindow::Unread
+    }
     /// The instant the row's signer states for it (`asserted_at`), in the unit of [`SeatRow::expires`]. A widening is
     /// read through its own stated instant against its proposal's end, never a clock (CC 3.1.3.2 Admission (3), (4)).
     /// Default `None`.
@@ -785,6 +812,44 @@ pub struct SeatLaw {
 /// THE 30 days, stated once; [`proposal_expiry_valid`] turns it into the law's instant unit.
 pub const PROPOSAL_MAX_DAYS: i64 = 30;
 
+/// What a reading has judged of the landings of family lone admissions: whether landing `l` stands in a VIEW (the concluded rows
+/// read), kept by the landing's id and the view's ids, never by the landing alone (whether an earlier landing stands depends on
+/// the rows in view: an objection concurrent with it counts again with it). A landing is judged over its own past, each landing
+/// of which is judged over its own, so without it a chain of `n` lone admissions is read in time exponential in `n`. It is
+/// carried by the reading ([`Seats`] builds one for its own reading and hands it to the builds below it) and is not global.
+/// Pass it on where [`CutSpec::family_lone_stands`] hands it; a spec that has none to give passes a fresh one.
+#[derive(Debug)]
+pub struct LoneMemo<I> {
+    done: RefCell<BTreeMap<(I, Vec<I>), bool>>,
+}
+
+impl<I> Default for LoneMemo<I> {
+    fn default() -> Self {
+        LoneMemo { done: RefCell::new(BTreeMap::new()) }
+    }
+}
+
+impl<I: Ord + Clone> LoneMemo<I> {
+    /// What was judged of landing `l` in the view `view` (the ids read, ascending), if anything.
+    pub fn get(&self, l: &I, view: &[I]) -> Option<bool> {
+        self.done.borrow().get(&(l.clone(), view.to_vec())).copied()
+    }
+
+    /// Keep that landing `l` stands, or does not, in the view `view` (the ids read, ascending).
+    pub fn put(&self, l: &I, view: &[I], stands: bool) {
+        self.done.borrow_mut().insert((l.clone(), view.to_vec()), stands);
+    }
+}
+
+/// The law's instants in a second: [`SeatLaw::ticks_per_second`], 0 (unsaid) read as 1000 (the wire's milliseconds).
+pub(crate) fn ticks_per_second(law: &SeatLaw) -> i64 {
+    if law.ticks_per_second == 0 {
+        1000
+    } else {
+        i64::try_from(law.ticks_per_second).unwrap_or(i64::MAX)
+    }
+}
+
 /// Whether proposal `pr` states a valid end (CC 3.1.3.2: "`expires_at` is REQUIRED on a proposal, after its
 /// `asserted_at` and at most 30 days later"): both instants stated (a fact not given is a missing fact, never a
 /// permissive one), the end after the instant, and no more than [`PROPOSAL_MAX_DAYS`] later, in the law's instant unit
@@ -792,7 +857,7 @@ pub const PROPOSAL_MAX_DAYS: i64 = 30;
 /// ([`Refusal::ProposalExpiryInvalid`], [`ProposalState::Invalid`]). The Python twin is `seat.proposal_expiry_reason`.
 pub fn proposal_expiry_valid<R: SeatRow>(law: &SeatLaw, pr: &R) -> bool {
     let (Some(e), Some(a)) = (pr.expires(), pr.asserted()) else { return false };
-    let ticks = if law.ticks_per_second == 0 { 1000 } else { i64::try_from(law.ticks_per_second).unwrap_or(i64::MAX) };
+    let ticks = ticks_per_second(law);
     let max = PROPOSAL_MAX_DAYS.saturating_mul(86_400).saturating_mul(ticks);
     e > a && e.checked_sub(a).is_some_and(|d| d <= max)
 }
@@ -1527,9 +1592,11 @@ fn shape_word<R: SeatRow>(
     r: &R,
     pols: &[String],
 ) -> Option<&'static str> {
+    // a family's counted admission of a member reads as a community's does (the ruling of 2026-12-25): it states no word and
+    // is `cosigned_act`; the word `family_lone_admit` is the window's, never a counted row's ([`policy_in_force`])
     let widening = act == Act::Admit
         && matches!(sc, ScopeClass::Member | ScopeClass::Agent)
-        && kind == CommunityKind::Community
+        && matches!(kind, CommunityKind::Community | CommunityKind::Family)
         && !r.merge()
         && r.landing().is_none();
     (widening && pols.iter().any(|p| p == "cosigned_act")).then_some("cosigned_act")
@@ -1597,6 +1664,11 @@ fn policy_in_force<'a, R: SeatRow, S: CutSpec<R>>(
                         // the row's shape says its word ([`shape_word`]), whichever listed word it states (a stated
                         // `community_invite` on a counted widening is no input); a word the act may not take still
                         // concludes nothing (below); a merge states `cosigned_act` above
+                        // `family_lone_admit` is met only by the window, which lands through a landing and no counted row: a
+                        // counted row that states it seats nobody by its signatures
+                        if kind == CommunityKind::Family && stated == Some("family_lone_admit") {
+                            return Err(());
+                        }
                         if let Some(w) = shape_word(act, sc, kind, r, pols) {
                             if stated.is_none_or(|s| pols.iter().any(|p| p == s)) {
                                 word = Some(w);
@@ -2485,7 +2557,7 @@ pub fn content_withhold<R: SeatRow, S: CutSpec<R>>(
 
 /// The newest versions of `obj`'s record among `p`'s rows (its counted changes of scope `record`), or its founding
 /// row where there is none. Each version is a whole record.
-fn record_versions<'a, R: SeatRow, S: CutSpec<R>>(
+pub(crate) fn record_versions<'a, R: SeatRow, S: CutSpec<R>>(
     p: &Past<'_, 'a, R>,
     law: &SeatLaw,
     spec: &S,
@@ -3668,6 +3740,16 @@ impl<R: crate::window::WindowRow> CutSpec<R> for SeatCut {
     ) -> bool {
         crate::window::self_roster_stands(c, law, self, l, cut_counts)
     }
+    fn family_lone_stands(
+        &self,
+        c: &Concluded<'_, R>,
+        law: &SeatLaw,
+        l: usize,
+        memo: &LoneMemo<R::Id>,
+        cut_counts: &dyn Fn(usize) -> bool,
+    ) -> bool {
+        crate::window::family_lone_stands(c, law, self, l, memo, cut_counts)
+    }
 }
 
 /// The reader's line over seat rows: a counted act is an offer or unseat conferred by a group that names a
@@ -4401,13 +4483,23 @@ pub(crate) fn resigned_stays_by<'a, R: SeatRow>(
     by.values()
         .copied()
         .filter(|o| {
-            o.seat_kind() == SeatKind::Offer
+            // a person a family's lone landing seated is a member by the landing: it is the seat their resignation ends
+            // (CC 3.3.4); the landing's proposal names the person, and the landing is a head or in a head's past
+            let by_landing = o.landing().is_some_and(|(op, says)| {
+                says.as_ref() == "landed"
+                    && by.get(op).is_some_and(|pr| {
+                        pr.seat_kind() == SeatKind::Proposal
+                            && pr.obj().as_ref() == Some(&obj)
+                            && sgw.iter().any(|k| pr.to().contains(k))
+                    })
+            });
+            let stay = o.seat_kind() == SeatKind::Offer
                 && o.obj().as_ref() == Some(&obj)
                 && o.scope().is_some_and(|s| s.as_ref() == "member" || s.as_ref() == AGENT)
-                && w.head().iter().any(|h| h == o.id() || in_past(o.id(), h))
                 && sgw
                     .iter()
-                    .any(|k| o.to().contains(k) && consented(by, o, k, &|a: &R| in_past(a.id(), w.id()), signs))
+                    .any(|k| o.to().contains(k) && consented(by, o, k, &|a: &R| in_past(a.id(), w.id()), signs));
+            (stay || by_landing) && w.head().iter().any(|h| h == o.id() || in_past(o.id(), h))
         })
         .collect()
 }
@@ -4556,7 +4648,7 @@ pub struct Seats<'c, 'a, R: SeatRow, S: CutSpec<R>> {
 impl<'c, 'a, R: SeatRow, S: CutSpec<R>> Seats<'c, 'a, R, S> {
     /// Walk the live seats.
     pub fn new(c: &'c Concluded<'a, R>, law: &'c SeatLaw, spec: &'c S, own: Option<&R::Key>) -> Self {
-        Self::build_r(c, law, spec, own, None, None, None, true)
+        Self::build_r(c, law, spec, own, None, None, None, true, true, None)
     }
 
     /// The reader's roster (the ruling of 2026-11-27): [`Seats::new`] over the rows as they conclude for reader
@@ -4569,14 +4661,14 @@ impl<'c, 'a, R: SeatRow, S: CutSpec<R>> Seats<'c, 'a, R, S> {
         own: &R::Key,
         reader: &BTreeSet<R::Id>,
     ) -> Self {
-        Self::build_r(c, law, spec, Some(own), None, None, Some(reader), true)
+        Self::build_r(c, law, spec, Some(own), None, None, Some(reader), true, true, None)
     }
 
     /// [`Seats::new`], with the lone removals out of force given (`drop`) instead of judged over `c`: a reading
     /// of one line of a larger set, or (`Some` of none) of the set with every removal taken as made. `cache`:
     /// the members at a head, kept for every build below this one (the heads' pasts are the same in each), so a
     /// chain of lone removals is read in polynomial time.
-    fn build(
+    pub(crate) fn build(
         c: &'c Concluded<'a, R>,
         law: &'c SeatLaw,
         spec: &'c S,
@@ -4584,7 +4676,26 @@ impl<'c, 'a, R: SeatRow, S: CutSpec<R>> Seats<'c, 'a, R, S> {
         drop: Option<&BTreeSet<R::Id>>,
         cache: Option<&MembersAt<R>>,
     ) -> Self {
-        Self::build_r(c, law, spec, own, drop, cache, None, false)
+        Self::build_r(c, law, spec, own, drop, cache, None, false, true, None)
+    }
+
+    /// [`Seats::build`] that reads no family's lone admission (a landing of [`SeatRow`] proposals over a family seats
+    /// nobody here). The persons a landing is judged by are read from seats built so ([`rosters_by_key`]): a landing does
+    /// not give the persons that judge it, so the reading cannot ask itself.
+    pub(crate) fn build_plain(
+        c: &'c Concluded<'a, R>,
+        law: &'c SeatLaw,
+        spec: &'c S,
+        own: Option<&R::Key>,
+        drop: Option<&BTreeSet<R::Id>>,
+        cache: Option<&MembersAt<R>>,
+    ) -> Self {
+        Self::build_r(c, law, spec, own, drop, cache, None, false, false, None)
+    }
+
+    /// [`Seats::build`] for a lone landing's own past, which shares `memo` with the reading that judges it.
+    pub(crate) fn build_lone(c: &'c Concluded<'a, R>, law: &'c SeatLaw, spec: &'c S, memo: &LoneMemo<R::Id>) -> Self {
+        Self::build_r(c, law, spec, None, None, None, None, false, true, Some(memo))
     }
 
     #[allow(clippy::too_many_arguments)]
@@ -4597,6 +4708,8 @@ impl<'c, 'a, R: SeatRow, S: CutSpec<R>> Seats<'c, 'a, R, S> {
         cache: Option<&MembersAt<R>>,
         reader: Option<&BTreeSet<R::Id>>,
         roster: bool,
+        lone: bool,
+        memo: Option<&LoneMemo<R::Id>>,
     ) -> Self {
         // the reader's line is read before the cut: a counted act void for this reader (behind its line, or built
         // on such an act, every row taken as counting) cuts nothing for it (CC 2.7.8). A counted row the reader
@@ -4955,6 +5068,16 @@ impl<'c, 'a, R: SeatRow, S: CutSpec<R>> Seats<'c, 'a, R, S> {
             })
             .map(|w| (w.at, alias_obj(&hm, w.obj.clone())))
             .collect();
+        // a family's lone admission that LANDED and stands seats its person as a member (CC 3.3.4): read only where a landing
+        // of a membership proposal is held (one cheap scan), and never inside a reading of the persons it is judged by
+        let own_memo: LoneMemo<R::Id> = LoneMemo::default();
+        let family_win: Vec<LandedWindow<R>> = if lone {
+            family_lone_landings(c, law, spec, &stale, memo.unwrap_or(&own_memo), &|i| cut.counts(i))
+        } else {
+            Vec::new()
+        };
+        let mut lone_tips = lone_tips;
+        lone_tips.extend(family_win.iter().map(|w| (w.at, alias_obj(&hm, w.obj.clone()))));
         let landed = landed_evictions(c, law, spec, &landed_win);
         let unseated = |oi: usize, k: &R::Key, sc: Sc<'a, R::Word>| {
             if landed.iter().any(|e| {
@@ -5495,6 +5618,40 @@ impl<'c, 'a, R: SeatRow, S: CutSpec<R>> Seats<'c, 'a, R, S> {
                 }
             }
         }
+        // and the same ends reading ends it (a later counted or landed eviction, or a removal, with the landing in its past)
+        for w in family_win.iter() {
+            let (i, p) = (w.at, g.row(w.opener));
+            let [k] = p.to() else { continue };
+            let o = alias_obj(&hm, w.obj.clone());
+            // the person's own end of their stay (a resignation) with the landing in its past ends the seat as it ends any
+            let resigned = left.iter().any(|(wi, k2, room)| k2 == k && *room == o && g.in_past(i, *wi));
+            let ended = resigned
+                || unseats.iter().any(|(u, uo)| {
+                    let ur = g.row(*u);
+                    ur.to().contains(k)
+                        && uo.as_ref() == Some(&o)
+                        && ur.scope().is_some_and(|x| x.as_ref() == w.scope.as_ref())
+                        && g.in_past(i, *u)
+                })
+                || landed.iter().any(|e| {
+                e.target == *k
+                    && alias_obj(&hm, e.obj.clone()) == o
+                    && e.scope.as_ref() == w.scope.as_ref()
+                    && g.in_past(i, e.at)
+            });
+            if !ended {
+                recs.push(Live {
+                    offer: g.row(i).id().clone(),
+                    k: k.clone(),
+                    scope: w.scope.clone(),
+                    obj: o.clone(),
+                    depth: 0,
+                    root: Root::Group(o.clone()),
+                    roots: BTreeSet::from([Root::Group(o.clone())]),
+                });
+                duty.push(false);
+            }
+        }
         Seats {
             c,
             cut,
@@ -5556,6 +5713,10 @@ impl<'c, 'a, R: SeatRow, S: CutSpec<R>> Seats<'c, 'a, R, S> {
     /// asks this: the pair is the contest, and a deciding row naming both ends it. `seat.Seats.contested`.
     pub fn contested(&self) -> &BTreeSet<(R::Id, R::Id)> {
         &self.contested
+    }
+    /// The ends this roster takes: (key, row, object) for each counted removal that stands and each key's own end of its stay.
+    pub(crate) fn ended(&self) -> &[(R::Key, usize, ObjOf<R>)] {
+        &self.ended
     }
     /// The counted acts that do not count for this reader.
     pub fn stale(&self) -> &BTreeSet<usize> {
@@ -6269,7 +6430,20 @@ impl<'c, 'a, R: SeatRow, S: CutSpec<R>> Seats<'c, 'a, R, S> {
                 let Some(i) = g.idx(off) else { return false };
                 let r = g.row(i);
                 if r.conf() != Some(Conf::Group) {
-                    return seated.contains(r.signer()) || !union.contains(r.signer());
+                    // a family's lone landing is its proposer's, as a PERSON: the landing's signer is read as the person it
+                    // speaks for, so a counted removal of the proposer beside the landing holds the admitted person out
+                    // of the fold (CC 3.3.4, the ruling of 2026-12-25)
+                    let lone = r.landing().and_then(|(op, _)| g.idx(op)).is_some_and(|x| g.row(x).seat_kind() == SeatKind::Proposal);
+                    let who: R::Key = if lone {
+                        let anc: Vec<usize> = in_past_of(g, self.c.cs().iter().copied(), i);
+                        let rows: Vec<&R> = anc.iter().map(|&q| g.row(q)).collect();
+                        Persons::over(&rows, self.law, self.spec, Some(o), kv_of::<R, _>(self.spec))
+                            .voice(r.signer())
+                            .unwrap_or_else(|| r.signer().clone())
+                    } else {
+                        r.signer().clone()
+                    };
+                    return seated.contains(&who) || !union.contains(&who);
                 }
                 // a vote is judged at the past of the row it is on (D11, R3b): a change of a device list or a voice's list of
                 // room keys that stands was counted there with its answers ([`quorum_standing`]) and is not counted again
@@ -7145,7 +7319,7 @@ pub(crate) fn object_of<'r, R: SeatRow + 'r>(r: &'r R, get: &dyn Fn(&R::Id) -> O
 /// The rows as a concluded set of their own (each taken as concluded), over the ancestry of the graph they come from: `order` is its
 /// extra ancestry ([`Graph::order`], [`Past::order`], [`CutSpec::order`]), so a rebuild keeps an order only an answer of a store states.
 /// Nothing is added that runs through a row left out.
-fn concluded_in<'a, R: Row>(order: &[(R::Id, R::Id)], rows: impl IntoIterator<Item = &'a R>) -> Concluded<'a, R> {
+pub(crate) fn concluded_in<'a, R: Row>(order: &[(R::Id, R::Id)], rows: impl IntoIterator<Item = &'a R>) -> Concluded<'a, R> {
     Concluded::with(Graph::with_order(rows, order.iter().map(|(b, a)| (b, a))), None)
 }
 
@@ -7426,6 +7600,93 @@ fn landed_windows_over<R: SeatRow, S: CutSpec<R>>(
     head_current(c, law, spec, ws)
 }
 
+/// The length of the window of family proposal `o`, in the law's instant units ([`SeatLaw::ticks_per_second`]): the policy
+/// member `lone_admit_window_secs` of the family's record version in force at the head the proposal names (the founding
+/// record, or the newest change of the record in that head's past; versions that disagree read as none), never under
+/// [`LONE_ADMIT_FLOOR_SECS`]. `rows`: the concluded rows read (indices into `g`). `None`: no window ever elapses, because the
+/// length is not known: the adapter reads no such field ([`LoneWindow::Unread`]) in a version the reading depends on, a head
+/// is not held, or the length overflows an instant. A fact not given never gives the shorter window. The Python twin is
+/// `seat.lone_admit_secs`.
+pub(crate) fn lone_window_ticks<R: SeatRow, S: CutSpec<R>>(
+    g: &Graph<'_, R>,
+    rows: &[usize],
+    law: &SeatLaw,
+    spec: &S,
+    o: &R,
+) -> Option<i64> {
+    let obj = o.obj()?;
+    let hs: Vec<usize> = o.head().iter().map(|h| g.idx(h)).collect::<Option<Vec<usize>>>()?;
+    let anc: Vec<usize> =
+        rows.iter().copied().filter(|&q| hs.iter().any(|&h| q == h || g.in_past(q, h))).collect();
+    let pp = Past::new(g, g.idx(o.id())?, &anc);
+    let versions = record_versions(&pp, law, spec, &obj);
+    let stated: Vec<LoneWindow> = versions.iter().map(|v| v.lone_admit_window()).collect();
+    if stated.is_empty() || stated.iter().any(|w| *w == LoneWindow::Unread) {
+        return None;
+    }
+    // versions of the record that stand together at the head and differ (a fork of it) give the LONGEST window stated, an
+    // unstated one being the floor: a fork never gives a shorter window than either branch
+    let secs = stated
+        .iter()
+        .map(|w| match w {
+            LoneWindow::Secs(n) => (*n).max(LONE_ADMIT_FLOOR_SECS),
+            _ => LONE_ADMIT_FLOOR_SECS,
+        })
+        .max()
+        .unwrap_or(LONE_ADMIT_FLOOR_SECS);
+    i64::try_from(secs).ok()?.checked_mul(ticks_per_second(law))
+}
+
+/// Whether landing `landing` of a family's lone admission comes at least `window` after its held row `held`, by the two rows'
+/// own stated instants ([`SeatRow::asserted`]); either missing, no window known, or an overflow: not elapsed.
+pub(crate) fn lone_elapsed<R: SeatRow>(held: &R, landing: &R, window: Option<i64>) -> bool {
+    match (held.asserted(), landing.asserted(), window) {
+        (Some(a), Some(b), Some(w)) => b.checked_sub(a).is_some_and(|d| d >= w),
+        _ => false,
+    }
+}
+
+/// A family's lone admissions of a member that LANDED and stand (CC 3.3.4 "A member whose keys are lost", CC 3.3.6.4, CC 4.5.13;
+/// the Python twin is `seat.family_lone_landings`): each concluded landing outside `stale` that says `landed` of a concluded
+/// membership proposal ([`SeatKind::Proposal`]) and that [`CutSpec::family_lone_stands`] answers for (its window's outcome
+/// under the recount is `landed`, it is one of the landings that state it, and no line of the page gives a reason against it:
+/// [`crate::window::lone_reason`]). Its person is seated as a member by the landing, which is a roster head and ends no
+/// other seat. With no such landing held it is one scan of the concluded rows. The scope is `member`. A spec that does not
+/// answer [`CutSpec::family_lone_stands`] gets none.
+pub(crate) fn family_lone_landings<R: SeatRow, S: CutSpec<R>>(
+    c: &Concluded<'_, R>,
+    law: &SeatLaw,
+    spec: &S,
+    stale: &BTreeSet<usize>,
+    memo: &LoneMemo<R::Id>,
+    cut_counts: &dyn Fn(usize) -> bool,
+) -> Vec<LandedWindow<R>> {
+    let g = &c.g;
+    let lone_of = |i: usize| -> Option<usize> {
+        let (op, says) = g.row(i).landing()?;
+        let pi = g.idx(op)?;
+        (says.as_ref() == "landed" && g.row(pi).seat_kind() == SeatKind::Proposal).then_some(pi)
+    };
+    if !c.cs().iter().any(|&i| lone_of(i).is_some()) {
+        return Vec::new();
+    }
+    c.cs()
+        .iter()
+        .copied()
+        .filter(|i| !stale.contains(i))
+        .filter_map(|i| {
+            let pi = lone_of(i).filter(|&pi| c.concluded(pi))?;
+            let obj = g.row(pi).obj()?;
+            spec.family_lone_stands(c, law, i, memo, cut_counts).then(|| LandedWindow {
+                at: i,
+                opener: pi,
+                obj,
+                scope: R::word("member"),
+            })
+        })
+        .collect()
+}
+
 /// The landed windows whose change is still at the head it names (H1): a landing seats or ends only where the head its
 /// proposal names is the newest counted change over the roster in the landing's own past (not counting the proposal's own
 /// landings), and no other landing of the same roster at that head is concurrent with it: two changes at one head, neither
@@ -7685,7 +7946,7 @@ pub fn agent_keys<R: SeatRow, S: CutSpec<R>>(c: &Concluded<'_, R>, law: &SeatLaw
 /// ([`Persons`]) both read it. The room key of an agent's voice is an agent's too ([`agent_voice_founding`]: the mark
 /// on the voice's founding row; ruled 2026-11-30): seated and speaking, in no count. The reference is
 /// `seat.registered_agents` / `seat.agent_keys`.
-fn registered_agents<'r, R: SeatRow + 'r>(law: &SeatLaw, rows: impl IntoIterator<Item = &'r R>) -> BTreeSet<R::Key> {
+pub(crate) fn registered_agents<'r, R: SeatRow + 'r>(law: &SeatLaw, rows: impl IntoIterator<Item = &'r R>) -> BTreeSet<R::Key> {
     let mut out = BTreeSet::new();
     for q in rows {
         if q.seat_kind() == SeatKind::Offer
@@ -7933,7 +8194,7 @@ pub(crate) fn rosters_by_key<'r, R: SeatRow + 'r, S: CutSpec<R>>(
     let by: BTreeMap<&R::Id, &R> = rows.iter().map(|q| (q.id(), *q)).collect();
     let get = |i: &R::Id| by.get(i).copied();
     let sc = concluded_in(spec.order(), rows.iter().copied());
-    let seats = Seats::build(&sc, law, spec, None, None, None);
+    let seats = Seats::build_plain(&sc, law, spec, None, None, None);
     // the one agent recognition: an agent seat over any room, or an agent registration ([`registered_agents`])
     let agents: BTreeSet<R::Key> =
         agent_keys_of(law, rows.iter().copied(), seats.recs().iter().map(|x| (&x.k, x.scope.as_ref())));
@@ -10901,7 +11162,7 @@ pub fn left_in_past_by<R: SeatRow, S: CutSpec<R>>(
         // signer signs as
         if w.target().is_none() && w.resigns() {
             let by: BTreeMap<&R::Id, &R> = p.rows().map(|q| (q.id(), q)).collect();
-            let ends = |m: &R| m.scope().is_some_and(|s| s.as_ref() == scope);
+            let ends = |m: &R| m.scope().is_some_and(|s| s.as_ref() == scope) || (scope == "member" && m.landing().is_some());
             if w.obj().as_ref() == Some(obj)
                 && resigned_stays_by(&by, &|a, b| p.past(a, b), w, &sw, &sg).iter().any(|o| ends(o))
             {
@@ -10952,7 +11213,7 @@ pub fn left_in_past<R: SeatRow>(p: &Past<'_, '_, R>, obj: &ObjOf<R>, scope: &str
         // a resignation names no target: it leaves the member and agent seats the stays it ends give its signer
         if w.target().is_none() && w.resigns() {
             let by: BTreeMap<&R::Id, &R> = p.rows().map(|q| (q.id(), q)).collect();
-            let ends = |m: &R| m.scope().is_some_and(|s| s.as_ref() == scope);
+            let ends = |m: &R| m.scope().is_some_and(|s| s.as_ref() == scope) || (scope == "member" && m.landing().is_some());
             if w.obj().as_ref() == Some(obj)
                 && resigned_stays(&by, &|a, b| p.past(a, b), w).iter().any(|o| ends(o))
                 && !seated_after(p, obj, w.signer(), w.id(), ends)
@@ -12413,7 +12674,7 @@ impl Refusal {
 /// Whether the reply `q` (an acceptance or a decline) is withdrawn among `rows`: a withdrawal row naming it as target,
 /// signed by the reply's own signer (CC 3.1.3.2: "K's withdrawal of one reply ends the difference"; #121). A stranger's
 /// withdrawal of it is none.
-fn reply_withdrawn<R: SeatRow>(g: &Graph<'_, R>, rows: &[usize], q: &R) -> bool {
+pub(crate) fn reply_withdrawn<R: SeatRow>(g: &Graph<'_, R>, rows: &[usize], q: &R) -> bool {
     rows.iter().any(|&w| {
         let w = g.row(w);
         w.seat_kind() == SeatKind::Withdraw && w.target() == Some(q.id()) && w.signer() == q.signer()
@@ -12423,7 +12684,7 @@ fn reply_withdrawn<R: SeatRow>(g: &Graph<'_, R>, rows: &[usize], q: &R) -> bool 
 /// Key `k`'s live replies of `kind` (an acceptance or a decline) to proposal `pid` among the concluded `rows`: the
 /// replies not withdrawn by `k` among those rows ([`reply_withdrawn`]), the ONE reading of a reply, for [`admission`] and
 /// [`proposal_state`]. A widening is judged over its own causal past, so `rows` there are that past.
-fn live_replies<'a, R: SeatRow, S: CutSpec<R>>(
+pub(crate) fn live_replies<'a, R: SeatRow, S: CutSpec<R>>(
     g: &'a Graph<'_, R>,
     rows: &'a [usize],
     law: &SeatLaw,
@@ -12485,7 +12746,7 @@ fn reply_held<R: SeatRow, S: CutSpec<R>>(
 
 /// Whether the proposal's emitter withdrew it (the ordinary `withdraws`: a concluded withdrawal naming it as target,
 /// signed by the proposal's own signer): the ONE reading, for [`admission`] and [`proposal_state`].
-fn proposal_withdrawn<R: SeatRow>(g: &Graph<'_, R>, rows: &[usize], pid: &R::Id, pr: &R) -> bool {
+pub(crate) fn proposal_withdrawn<R: SeatRow>(g: &Graph<'_, R>, rows: &[usize], pid: &R::Id, pr: &R) -> bool {
     rows.iter().any(|&q| {
         let q = g.row(q);
         q.seat_kind() == SeatKind::Withdraw && q.target() == Some(pid) && q.signer() == pr.signer()
@@ -12495,7 +12756,7 @@ fn proposal_withdrawn<R: SeatRow>(g: &Graph<'_, R>, rows: &[usize], pid: &R::Id,
 /// The vouch: the proposal `pr` (held at index `pi`) over group `obj` has its emitter an active member at the head it
 /// names (Q11: that head, no instant), or a founder where the group counts its founders ([`counted_body`]): the ONE
 /// reading, for [`admission`] and [`proposal_state`].
-fn proposal_vouched<R: SeatRow, S: CutSpec<R>>(
+pub(crate) fn proposal_vouched<R: SeatRow, S: CutSpec<R>>(
     g: &Graph<'_, R>,
     rows: &[usize],
     law: &SeatLaw,
@@ -12528,6 +12789,41 @@ fn admission<R: SeatRow, S: CutSpec<R>>(
     a: &R,
     widening: Option<&R>,
 ) -> Result<(), Refusal> {
+    let facts = widening.map(|w| Widening { obj: w.obj(), role: role_of(w), at: w.asserted(), id: w.id() });
+    admission_over(g, rows, law, spec, k, a, facts)
+}
+
+/// What [`admission`] reads of the row that cites the acceptance: its object, role, stated instant and id. A counted
+/// widening is such a row; so is the landing of a family's lone admission (CC 3.3.4), which states no object or role of
+/// its own, so its proposal's are given.
+pub(crate) struct Widening<'w, R: SeatRow> {
+    /// The group the row seats its key in.
+    pub obj: Option<ObjOf<R>>,
+    /// The role it states.
+    pub role: Option<&'w R::Word>,
+    /// Its stated instant (`asserted_at`).
+    pub at: Option<i64>,
+    /// Its id (a widening is not its own spend).
+    pub id: &'w R::Id,
+}
+
+impl<R: SeatRow> Widening<'_, R> {
+    /// The row's stated instant, as [`SeatRow::asserted`] says it of a counted widening.
+    fn asserted(&self) -> Option<i64> {
+        self.at
+    }
+}
+
+/// [`admission`] over the facts of the citing row.
+pub(crate) fn admission_over<R: SeatRow, S: CutSpec<R>>(
+    g: &Graph<'_, R>,
+    rows: &[usize],
+    law: &SeatLaw,
+    spec: &S,
+    k: &R::Key,
+    a: &R,
+    widening: Option<Widening<'_, R>>,
+) -> Result<(), Refusal> {
     let Some(pid) = a.answers().filter(|_| a.seat_kind() == SeatKind::Accept && reply_by(g, rows, law, spec, a, k))
     else {
         return Err(Refusal::AcceptanceMismatch);
@@ -12542,7 +12838,7 @@ fn admission<R: SeatRow, S: CutSpec<R>>(
     if pr.to() != core::slice::from_ref(k) {
         return Err(Refusal::AcceptanceMismatch);
     }
-    if widening.is_some_and(|w| w.obj().as_ref() != Some(&obj) || (role_of(w).is_some() && role_of(w) != role_of(pr))) {
+    if widening.as_ref().is_some_and(|w| w.obj.as_ref() != Some(&obj) || (w.role.is_some() && w.role != role_of(pr))) {
         return Err(Refusal::AcceptanceMismatch);
     }
     // the proposal's stated end is no valid end: nothing rests on it, before any reply, withdrawal or time is read
@@ -12563,7 +12859,7 @@ fn admission<R: SeatRow, S: CutSpec<R>>(
     if proposal_withdrawn(g, rows, pid, pr) {
         return Err(Refusal::ProposalExpired);
     }
-    match (pr.expires(), widening) {
+    match (pr.expires(), widening.as_ref()) {
         (None, _) => return Err(Refusal::ProposalExpired),
         (Some(e), Some(w)) if w.asserted().is_none_or(|t| t >= e) => return Err(Refusal::ProposalExpired),
         _ => {}
@@ -12577,7 +12873,7 @@ fn admission<R: SeatRow, S: CutSpec<R>>(
     // (5): the acceptance is unspent: no widening in the past already seated its key by it
     let spent = rows.iter().any(|&q| {
         let q = g.row(q);
-        widening.is_none_or(|w| q.id() != w.id())
+        widening.as_ref().is_none_or(|w| q.id() != w.id)
             && q.seat_kind() == SeatKind::Offer
             && q.conf() == Some(Conf::Group)
             && q.obj().as_ref() == Some(&obj)
@@ -12632,7 +12928,8 @@ pub enum ProposalState<I> {
     /// A concluded widening seats the invitee through this proposal: it cites an acceptance of the proposal, over the
     /// proposal's group, and is not one of a contested pair. Several can stand (two acceptances of one proposal, each
     /// spent by its own widening; a contest a deciding row ended): the id is the least, a listing choice, the state
-    /// the same whichever is named.
+    /// the same whichever is named. A family's lone admission that landed and stands ([`crate::window::lone_admission`]) is
+    /// also one: the id is its landing's (the least where several stand).
     Joined(I),
     /// The invitee's acceptance is held and admits ([`widening_enabled`]'s `Ok`: vouched, the proposal not withdrawn;
     /// or spent only by a contested pair of widenings, which seat no one): no concluded widening yet.
@@ -12724,7 +13021,8 @@ pub fn proposal_state<R: SeatRow, S: CutSpec<R>>(
             })
     };
     // a widening of a contested pair seats nobody
-    let contested = Seats::new(c, law, spec, None).contested().clone();
+    let seats = Seats::new(c, law, spec, None);
+    let contested = seats.contested().clone();
     let joined = rows
         .iter()
         .map(|&q| g.row(q))
@@ -12733,6 +13031,16 @@ pub fn proposal_state<R: SeatRow, S: CutSpec<R>>(
         .min();
     if let Some(w) = joined {
         return ProposalState::Joined(w.clone());
+    }
+    // a family's lone admission that landed and stands seats the person too: joined, the landing its row (the least where
+    // several stand)
+    let lone = family_lone_landings(c, law, spec, &BTreeSet::new(), &LoneMemo::default(), &|i| seats.cut().counts(i))
+        .into_iter()
+        .filter(|w| g.row(w.opener).id() == proposal)
+        .map(|w| g.row(w.at).id())
+        .min();
+    if let Some(l) = lone {
+        return ProposalState::Joined(l.clone());
     }
     if proposal_withdrawn(g, rows, proposal, pr) {
         return ProposalState::Withdrawn;
@@ -13748,6 +14056,7 @@ fn change_h<R: SeatRow>(
 /// opener over `obj`, held in `p`.
 fn landed_change<R: SeatRow>(
     p: &Past<'_, '_, R>,
+    law: &SeatLaw,
     q: &R,
     obj: &ObjOf<R>,
     stands: &dyn Fn(&R) -> bool,
@@ -13756,7 +14065,12 @@ fn landed_change<R: SeatRow>(
     q.landing().is_some_and(|(op, says)| {
         says.as_ref() == "landed"
             && p.get(op).is_some_and(|o| {
-                (o.evicts().is_some() || o.adds().is_some())
+                // a family's lone admission is a counted change of it as well (CC 3.3.4): its landing is a roster head
+                (o.seat_kind() == SeatKind::Proposal
+                    && o.obj().as_ref() == Some(obj)
+                    && kind_of(law, &|i: &R::Id| p.get(i), obj) == Some(CommunityKind::Family)
+                    && force(q))
+                    || (o.evicts().is_some() || o.adds().is_some())
                     && o.obj().as_ref() == Some(obj)
                     // a proposal that landed by its count is the head, not its landing
                     && !(self_roster_change(o) && stands(o))
@@ -13772,7 +14086,15 @@ fn landed_change<R: SeatRow>(
 /// reader answers alike. The reference is `seat.landing_in_force`.
 fn landing_in_force<R: SeatRow, S: CutSpec<R>>(p: &Past<'_, '_, R>, law: &SeatLaw, spec: &S, l: &R) -> bool {
     let c = concluded_in(p.order(), p.rows());
-    c.g.idx(l.id()).is_none_or(|i| spec.landing_stands(&c, law, i, &|_| true))
+    c.g.idx(l.id()).is_none_or(|i| {
+        // a family's lone landing is in force only where the window stands for it and no line of the page is against it
+        let lone = l.landing().and_then(|(op, _)| c.g.idx(op)).is_some_and(|x| c.g.row(x).seat_kind() == SeatKind::Proposal);
+        if lone {
+            spec.family_lone_stands(&c, law, i, &LoneMemo::default(), &|_| true)
+        } else {
+            spec.landing_stands(&c, law, i, &|_| true)
+        }
+    })
 }
 
 /// A one-key conferral of a duty over a room: an offer of `Conf::Own` or `Conf::Seat` over `obj`, not its founding
@@ -13869,7 +14191,7 @@ fn newer_head_in_past_g<R: SeatRow>(
         alias_obj(&hm, obj.clone()) != alias_obj(&hm, Obj::Row(h.clone()))
             && !p.get(h).is_some_and(|q| {
                 (change_h(law, q, obj, room.as_deref(), &hm) && stands(q))
-                    || landed_change(p, q, obj, stands, &|_| true)
+                    || landed_change(p, law, q, obj, stands, &|_| true)
             })
     }) {
         return true;
@@ -13882,7 +14204,7 @@ fn newer_head_in_past_g<R: SeatRow>(
     let list = !heads.is_empty() && is_self_kind(kind_of(law, &|i: &R::Id| p.get(i), obj));
     p.rows().any(|q| {
         ((change_h(law, q, obj, room.as_deref(), &hm) && stands(q))
-            || (lone && landed_change(p, q, obj, stands, force)))
+            || (lone && landed_change(p, law, q, obj, stands, force)))
             && !heads.iter().any(|&h| h == q.id() || p.past(q.id(), h))
             && (!list || heads.iter().any(|&h| p.past(h, q.id())))
             && !void.contains(q.id())

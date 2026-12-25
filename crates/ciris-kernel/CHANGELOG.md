@@ -2,12 +2,26 @@
 
 ## [Unreleased]
 
-Pinned text: CIRISConstitution rc24 `44b18b82` (201 families).
+Pinned text: CIRISConstitution rc24 `ee66f836` (202 families).
 
 **Breaking for a host**
 
 - `moderation::Vote` gains `Uncarried`, and `moderation::Vote::read` takes a last argument `counted: Option<bool>`: whether any vote on the report was counted. `Some(false)` only where you know that none was; `None` where you cannot say.
 - `moderation::item_state` takes `window_closed`, after `vote`: whether the report's window has closed at your instant.
+
+**Added**
+
+- **A family's lone admission of a member whose keys are lost** (CC 3.3.4, CC 3.3.6.4, CC 4.5.13, the policy row `family_lone_admit`; ruled 2026-12-25). One member proposes the person, the person accepts, and after the family's window a landing seats the person as a member, unless another member objected. `window::lone_admission(c, law, spec, proposal, waiting)` answers `LoneAdmission::{Seats, Refused, Contested, Pending, Nothing(LoneReason), Waits}`, with the text's tokens (`as_str`, `LoneReason::as_str`); `ProposalState::Joined(landing)` is also the answer for a person seated so. Rules, all read from rows:
+  - The kernel builds the table; the caller supplies no table, no name and no length. The proposer alone, by any live device of theirs, signs the held row (a `WinKind::Receipt` of the proposal) and the landing; the landing is signed by the key that signed its held row. A held row or landing by another member concludes nothing.
+  - One objection by any other member, from any live device of theirs, refuses it at once, a withdrawn objection included; an objection concurrent with the landing is counted again with it (the proposal is `Contested`); one that has the landing in its past counts for nothing. An objection stops only the proposal it names; the person is seated once.
+  - The window's length is the policy member `lone_admit_window_secs` of the family's record version in force at the head the proposal names: absent, not a number, or under 259 200 seconds it reads as 259 200. The landing must also come before the proposal's `expires_at`. Instants are `SeatRow::asserted()` of the held row and the landing, in `SeatLaw::ticks_per_second` units (0 reads as 1000); a missing instant, or a length that overflows an instant, never elapses.
+  - The landing seats the person as a member and is a roster head: a counted row that names it counts the person, one naming the earlier head does not, and the two are tips. It ends no other seat. The proposal falls where the proposer's seat ended in the landing's past; a counted removal of the proposer beside the landing leaves the person unseated for a reader that holds it, while a resignation of the proposer beside the landing changes nothing (CC 3.3.4; one in the landing's past still makes the proposal fall). Only the member seat is given: a proposal stating the `founder` role lands nothing.
+  - A counted family admission of a member that states no word is `cosigned_act`; one that states `family_lone_admit` seats nobody by its signatures. Where the law binds acts, the row (admit, member, family) must list `family_lone_admit` for the window to exist (the pin at 44b18b82 or later carries it; the earlier one reads `cosigned_act`, fixed, and the window does not exist).
+- `seat::SeatRow::lone_admit_window()` returns `seat::LoneWindow` (`Unread`, `Unstated`, `Secs(n)`, non-exhaustive). **The default is `Unread`, and an adapter that does not read the field lands nothing**, because an unset fact never gives a shorter window. Return `Unstated` where the record states none or states a value that is not a number. `seat::LONE_ADMIT_FLOOR_SECS` is 259 200.
+
+**Changed (new trait items)**
+
+- `cut::CutSpec::family_lone_stands(c, law, l, cut_counts)`, default **`false`**: whether landing `l` of a family's lone admission stands. `seat::SeatCut` answers it by `window::family_lone_stands`; a spec that wraps another forwards it (as it forwards `landing_stands`). A spec that does not answer seats nobody by a lone admission.
 
 **New in the tables**
 
