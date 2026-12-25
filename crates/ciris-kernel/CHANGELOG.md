@@ -36,6 +36,23 @@ A family lets a person back in after they lose every key. Pinned text: CIRISCons
 - **A vote in which nothing carries** (CC 4.5.13, "How the fallback closes"; ruled 2026-12-24). Where members voted on a report and neither side carried, a tie or a single vote below the floor, the item goes behind the notice when the window closes. It was removed. Only a report on which no vote was counted is removed.
 
 **Not in this release**: the moderator election as the text now states it (CC 4.5.13 "The moderator election", `ballot:moderator_decline`); it is the next one. Until then the kernel's election reads an opening row, `election_open`.
+## [0.12.1]
+
+A question over a room costs what its rows cost. No answer changes. A host that concludes with `seat::conclude` has nothing to change. **A host that concludes with `layers::conclude` and a rule of its own must return a memo from its `CutSpec` to gain most of it** (below).
+
+**Faster**
+
+- **Every reading that needs the persons behind keys** (CC 3.3.6.4). Judging one counted admission reads the persons behind its voices, over a past that holds every earlier admission, each judged in the same way: what was read of one past was read again for every row, several times over for each person who joined. `seat::conclude`, `seat::for_reader`, `key_grant::concludes` and every reading of a person now keep what they have read of a set of rows for their own pass. Over Persist's generated private room of eight, one key grant (the room concluded twice, then the question) takes 14 ms where it took 95.
+- `seat::room_removals`, `roster_changes` and `roster_change`: the seats before and after a row are built once for the room and all its members' lists.
+
+**New**
+
+- `cut::WithRosters` and `seat::RosterMemo` (`cut::CutSpec::roster_memo`, default none): a host that asks several questions over the same rows, under one law and one state of its key view, links and records, may wrap its spec once and ask them all through it, and what one question reads the next does not read again.
+  A host with a `CutSpec` of its own returns one from `roster_memo()`: a new `RosterMemo` for each step that has its own key view or links, since a memo is keyed by row ids alone. A spec that wraps another forwards the method.
+
+**Tests**
+
+- `tests/private_room.rs` holds that room at 4, 6 and 8 people, its answers as 0.12.0 gave them, and bounds the growth. The admissions in `tests/seat_scaling.rs` stated an end past the 30 days that 0.12.0 asks for, so none concluded there; they do again.
 
 ## [0.12.0]
 

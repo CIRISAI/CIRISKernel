@@ -3,9 +3,9 @@
 //!
 //! One family, `n` persons admitted one after the other by the window, each proposal naming the head before it; and the same
 //! with every person removed again by the family's count. The question is the answer for the last proposal and the members of the
-//! family. The measure is how the time grows from 8 to 16 persons, on one machine in one run: a reading that judges a landing
-//! once per view (`seat::LoneMemo`, shared by every build below the first) grows about 20 times; one that starts again at any
-//! nested reading grows at least 3 times for each person, 6 000 times for eight.
+//! family. The work is counted (how often a row is asked whether it is a landing), the same on every machine: a reading that judges a
+//! landing once per view (`seat::LoneMemo`, shared by every build below the first) grows about 12 times from 4 persons to 8; one that
+//! starts again at any nested reading grows at least 3 times for each person, 81 times.
 
 mod common;
 use ciris_kernel::layers::{conclude, kept};
@@ -13,12 +13,10 @@ use ciris_kernel::seat::{seat_rule, Obj, SeatLaw, Seats};
 use ciris_kernel::window::{self, LoneAdmission, WindowSpec};
 use common::*;
 use std::collections::BTreeMap;
-use std::time::{Duration, Instant};
+use std::time::Instant;
 
-/// The most the time may grow from 4 persons to 8 (it grows about 10 to 20 times; three times a person is 81).
-const GROWTH_4_TO_8: u32 = 50;
-/// The most the time may grow from 8 persons to 16 (about 20 to 25 times; three times a person is 6 561).
-const GROWTH_8_TO_16: u32 = 200;
+/// The most the work may grow for four more persons.
+const GROWTH: u64 = 40;
 
 fn chain(n: usize, hex: &str, removed: bool) -> Vec<String> {
     let obj = format!("[-16,\"{hex}\"]");
@@ -61,11 +59,12 @@ fn chain(n: usize, hex: &str, removed: bool) -> Vec<String> {
     rows
 }
 
-fn read(law: &SeatLaw, n: usize, removed: bool) -> Duration {
+fn read(law: &SeatLaw, n: usize, removed: bool) -> u64 {
     let hex = format!("{:064x}", 7);
     let refs: BTreeMap<String, String> = [(format!("-16|{hex}"), "g".to_string())].into_iter().collect();
     let js: Vec<J> = chain(n, &hex, removed).iter().map(|t| parse(t)).collect();
     let rows = rows_with_refs(&js, &refs);
+    READS.with(|c| c.set(0));
     let t0 = Instant::now();
     let tables = |_w: &String| -> Option<WindowSpec<i64>> { None };
     let c = conclude(
@@ -76,31 +75,27 @@ fn read(law: &SeatLaw, n: usize, removed: bool) -> Duration {
     let last = format!("p{}", n - 1);
     let got = window::lone_admission(&c, law, &DictCut, &last, &[]);
     let mem = Seats::new(&c, law, &DictCut, None).holders("member", &Obj::Row("g".to_string()), None);
-    let took = t0.elapsed();
+    let (took, reads) = (t0.elapsed(), READS.with(|c| c.get()));
     assert!(matches!(got, LoneAdmission::Seats(_)), "n = {n}: {got:?}");
     assert!(mem.contains("A") && mem.contains("X"), "n = {n}: a founding member is out");
     for i in 0..n {
         assert_eq!(mem.contains(&format!("K{i}")), !removed, "n = {n}, removed again {removed}: K{i}");
     }
-    eprintln!("  {n} lone admissions, removed again {removed}: {took:?}");
-    took
+    eprintln!("  {n} lone admissions, removed again {removed}: {reads} reads, {took:?}");
+    reads
 }
 
 #[test]
 fn a_chain_of_lone_admissions_is_read_in_polynomial_time() {
     let law = law_of(fixture("family_lone_admit.json").at("law"));
     for removed in [false, true] {
-        // the answers are asserted at every size, whatever the time bound; each size is bounded before the next is read, so a
-        // reading that starts again fails here and does not run on
-        let bounded = std::env::var_os("KERNEL_NO_TIME_BOUND").is_none();
-        let least = Duration::from_millis(5);
-        let (t4, t8) = (read(&law, 4, removed).max(least), read(&law, 8, removed).max(least));
-        if bounded {
-            assert!(t8 < t4 * GROWTH_4_TO_8, "4 persons {t4:?}, 8 persons {t8:?} (removed again {removed})");
-        }
-        let t16 = read(&law, 16, removed);
-        if bounded {
-            assert!(t16 < t8 * GROWTH_8_TO_16, "8 persons {t8:?}, 16 persons {t16:?} (removed again {removed})");
+        // the answers are asserted at every size; each size is bounded before the next is read, so a reading that starts again
+        // fails here and does not run on
+        let mut last = read(&law, 4, removed);
+        for n in [8usize, 12] {
+            let now = read(&law, n, removed);
+            assert!(now < last * GROWTH, "{n} persons: {now} reads, four fewer {last} (removed again {removed})");
+            last = now;
         }
     }
 }

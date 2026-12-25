@@ -2664,3 +2664,17 @@ loop {
 
 **What a wait names.** A wait on a room whose founding row is not held names its group id (the one the row states), not a row id.
 
+
+## What is read once for a pass (`seat::RosterMemo`, 0.12.1): what a host with its own `CutSpec` returns
+
+To judge a counted row the kernel reads the persons behind its voices, over the row's past, and judges every counted row there in the same way. What it reads of one exact set of
+rows is kept in a `RosterMemo` for the pass, so it is read once. No answer depends on it: without a memo the answers are the same and take longer, and longer by a factor for each
+person who joined the room.
+
+- `seat::conclude`, `seat::for_reader` and `key_grant::concludes` make one themselves. A host that uses them has nothing to do.
+- A host that concludes with `layers::conclude` and calls `seat::seat_rule` or `window::rule` from a rule of its own returns a memo from `CutSpec::roster_memo()`. The default is none, and the
+  kernel then starts a new one for each reading.
+- **Make a new memo whenever the law, the key view, the links, the held records, the trust root or `order()` may differ.** The memo is keyed by row ids alone. A host that concludes in steps, the key
+  view from the first and the links from the second, makes one for each step.
+- A `CutSpec` that wraps another forwards `roster_memo()`, as it forwards every other method. `cut::WithRosters` wraps a spec and gives it a memo; several questions over one conclusion may share it.
+- All the key grants of one mint may be asked over one set, the room's rows and all of them, in place of a set for each grant.

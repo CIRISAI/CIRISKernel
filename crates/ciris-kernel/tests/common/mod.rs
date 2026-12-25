@@ -864,6 +864,7 @@ impl SeatRow for TRow {
         self.kind.starts_with("content_class:")
     }
     fn landing(&self) -> Option<(&String, &String)> {
+        READS.with(|c| c.set(c.get() + 1));
         if self.kind == "landing" {
             self.of.as_ref().zip(self.says.as_ref())
         } else {
@@ -1452,4 +1453,9 @@ impl ciris_kernel::one_chat::OneChatRow for TRow {
     fn pair_before(&self) -> bool {
         matches!(self.m.get("pair_before"), Some(J::Bool(true)))
     }
+}
+
+thread_local! {
+    /// How many times [`TRow::landing`] was read on this thread: the work a reading did, the same on every machine.
+    pub static READS: std::cell::Cell<u64> = const { std::cell::Cell::new(0) };
 }
