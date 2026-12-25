@@ -1393,7 +1393,7 @@ takes `seat::kind_of`'s answer through `OnBehalf`, and the host never passes its
 
 CC 4.5.13, "A moderator's withhold". Present each `content_class:{class}` row as a `seat::SeatRow` with `content_flag()` true (its object the room,
 its `head` the roster head it names) and a `moderation::ModerationRow` (`flag_class`, `flag_item`; a `withdraws` of a flag gives `flag_withdraws`),
-then call `moderation::item_state(&concluded, &law, &spec, &same_author, &item, own, vote, "reported")`. Answer: `Item::Held` (a withhold stands),
+then call `moderation::item_state(&concluded, &law, &spec, &same_author, &item, own, vote, window_closed, "reported")`. Answer: `Item::Held` (a withhold stands),
 `Item::Gated` (after a lift of a withhold, or where the members' vote went against), `Item::Shown`, with every withhold that stands (`flags`: row
 id, signer, class, ascending by id; "the flag" of a single display is the first) and the classes a reader's consent must answer (`needs`).
 - A WITHHOLD is a flag against the item whose signer holds `moderate` at the head the flag names. A flag that names no head, or whose signer
@@ -2441,12 +2441,15 @@ reading CC 4.5.13 states over it. `models/causal_kernel/moderation.py` is the re
   (`Vote::read` over two outcomes of the window lane, below). The order: `TakenDown`; `Gated` for a withhold or a lift
   ("An item restored by a lift returns consent-gated ... and is never restored to plain view"); `Open` with no window;
   `Keep` for an approve-to-keep or a carried vote-to-keep; `Gated` for a carried vote against ("auto-hidden behind an active
-  interstitial, and that vote never deletes it": no tombstone, and nothing later reverses it); `Removed` once the window has
+  interstitial, and that vote never deletes it": no tombstone, and nothing later reverses it); `Gated` once the window has closed on votes that carried
+  nothing (`Vote::Uncarried`: a tie, or one vote below the floor); `Removed` once the window has
   closed (`now - opened >= secs`, half-open) with none of these ("report undefended ... each node reads the removal from the
   closed window; content does not survive"; the tombstone names the proposal, the `content_class:reported` row); else `Open`.
   **The vote**: run `window::outcome_bound` over the proposal twice, with the `moderation_action` table and with its two
-  ballot words swapped (`ballot:moderation_action` `against` as the value); `Vote::read(&keep, &against)` is `For` when only
-  the first landed (`landed`), `Against` when only the second did, `None` otherwise. The window lane's strict majority of the
+  ballot words swapped (`ballot:moderation_action` `against` as the value); `Vote::read(&keep, &against, counted)` is `For` when only
+  the first landed (`landed`), `Against` when only the second did. Where neither did, `counted` decides: `Some(false)`, no vote
+  was counted, is `None`; `Some(true)`, and `None` where you cannot say, is `Uncarried`. Count a person's vote where the lane does:
+  not one by a key off the roster the proposal names, and not a person's disagreeing ballots. The window lane's strict majority of the
   voted with its floor of two voices is read there, not here.
 - **`moderation::held_for(&c, &same_author, state, &viewer, &item, class) -> Viewer::{Shown, Held, ShownByChoice}`** (#911).
   Present rows by `ModerationRow` (beside `Row`; every default fails closed): `is_view_consent`, `view_class` (the `{class}`,

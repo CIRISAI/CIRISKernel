@@ -27,7 +27,10 @@
 //!    landings that stand and state different outcomes leave the proposal contested, and nothing changes: no tombstone is written and no
 //!    gate is set."). It is read after a moderator's keep and after every gating reading above, and it keeps the report in plain view
 //!    **at any time**: the close removes nothing from a contested report.
-//! 7. [`ReportState::Removed`] where the window closed with none of these: "Passive survival is impossible"; "for a report
+//! 7. [`ReportState::Gated`] where the window closed, votes were counted and nothing carried ([`Vote::Uncarried`]; the same paragraph:
+//!    "Where votes were counted and nothing carries, the item is consent-gated as where `against` carries, and no tombstone is
+//!    written. One counted vote is enough for this, though it is below the floor."). Before the close, [`ReportState::Open`].
+//! 8. [`ReportState::Removed`] where the window closed with none of these, so with no vote counted: "Passive survival is impossible"; "for a report
 //!    undefended no notice is signed, and each node reads the removal from the closed window; content does not
 //!    survive". The close is `opened + window.secs` at the caller's `now` (the window lane's own reading: half-open,
 //!    `now - opened >= secs`). Before it, [`ReportState::Open`].
@@ -83,8 +86,11 @@ pub enum ReportState {
 /// The members' count on a report, read as the window lane reads it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Vote {
-    /// No vote has carried.
+    /// No vote was counted. A vote by a key off the roster the proposal names, and a person's disagreeing ballots, are no counted vote.
     None,
+    /// At least one vote was counted and nothing carried: a tie, or a vote short of the floor. [`report_state`] gates the item once the
+    /// window has closed, and never removes it.
+    Uncarried,
     /// The vote to keep carried.
     For,
     /// The vote against carried.
@@ -97,10 +103,12 @@ pub enum Vote {
 impl Vote {
     /// The vote from two window outcomes of the `moderation_action` count: `keep` over the proposal as the table reads it
     /// (the ballot word `for` carries, [`LANDED`]) and `against` over the same ballots with the two ballot words swapped.
-    /// Both landed, or neither, is [`Vote::None`] (a strict majority of the voted is only one side's). **Either count contested** is
+    /// Both landed, or neither, is a count in which nothing carried (a strict majority of the voted is only one side's), and `counted` says
+    /// which: `Some(false)` where NO vote was counted is [`Vote::None`], and the item is removed at the close; `Some(true)` where one was, or
+    /// `None` where you cannot say, is [`Vote::Uncarried`]: an unstated fact never destroys an item. **Either count contested** is
     /// [`Vote::Contested`], whatever the other reads: the text does not say how a contested count and a landed one read together, and
     /// nothing-changes is the reading that writes no tombstone and sets no gate.
-    pub fn read(keep: &Outcome, against: &Outcome) -> Vote {
+    pub fn read(keep: &Outcome, against: &Outcome, counted: Option<bool>) -> Vote {
         if matches!(keep, Outcome::Contested) || matches!(against, Outcome::Contested) {
             return Vote::Contested;
         }
@@ -108,7 +116,8 @@ impl Vote {
         match (landed(keep), landed(against)) {
             (true, false) => Vote::For,
             (false, true) => Vote::Against,
-            _ => Vote::None,
+            _ if counted == Some(false) => Vote::None,
+            _ => Vote::Uncarried,
         }
     }
 }
@@ -153,8 +162,9 @@ pub fn report_state<T: Ord + Copy + Sub<Output = T>>(w: &WindowSpec<T>, r: &Read
         Vote::For => ReportState::Keep,
         Vote::Against => ReportState::Gated,
         Vote::Contested => ReportState::Open,
+        Vote::Uncarried if elapsed(opened, w.secs, now) => ReportState::Gated,
         Vote::None if elapsed(opened, w.secs, now) => ReportState::Removed,
-        Vote::None => ReportState::Open,
+        Vote::Uncarried | Vote::None => ReportState::Open,
     }
 }
 
@@ -475,8 +485,8 @@ pub struct ItemRead<I, K> {
     pub item: Item,
     /// Every withhold that stands, ascending by id: "the flag" for a single display is the first.
     pub flags: Vec<Flag<I, K>>,
-    /// The classes a reader's own consent must answer: that of every withhold that stands or was lifted, and the report's where the vote went
-    /// against.
+    /// The classes a reader's own consent must answer: that of every withhold that stands or was lifted, and the report's where the vote gated
+    /// the item.
     pub needs: Vec<String>,
 }
 
@@ -486,7 +496,8 @@ pub struct ItemRead<I, K> {
 /// reads through the end rule (E1 to E8) as slash, takedown and quarantine do, with no carve-out. It ends by its signer's withdrawal
 /// ([`ModerationRow::flag_withdraws`]), or by the members' lift (`moderation_overturn`). Another moderator's act does not end it (a second flag
 /// is a second withhold) and a reconsideration row alone ends nothing. [`Item::Held`] while any withhold stands; [`Item::Gated`] after a lift or
-/// where the members' `vote` went against (never plain); else [`Item::Shown`]. `report_class`: the class a vote against gates under
+/// where the members' `vote` gated it (never plain): it went against, or `window_closed` and votes were counted and nothing carried
+/// ([`Vote::Uncarried`]); else [`Item::Shown`]. `window_closed`: the report's window has closed at the caller's instant. `report_class`: the class a vote against gates under
 /// (`reported`). [`report_state`] is untouched; a host passes `withhold` to it as `item != Shown` where it wants one word. Persist passed
 /// `withhold: false` until this read. `moderation.py`'s `item_state`.
 #[allow(clippy::too_many_arguments)]
@@ -498,6 +509,7 @@ pub fn item_state<R, S>(
     item: &R::Id,
     own: Option<&R::Key>,
     vote: Vote,
+    window_closed: bool,
     report_class: &str,
 ) -> ItemRead<R::Id, R::Key>
 where
@@ -528,7 +540,7 @@ where
         }
     }
     let class = |i: usize| c.g.row(i).flag_class().unwrap_or("").to_string();
-    let against = vote == Vote::Against;
+    let against = vote == Vote::Against || (vote == Vote::Uncarried && window_closed);
     let state = if !stands.is_empty() {
         Item::Held
     } else if !lifted.is_empty() || against {

@@ -93,6 +93,7 @@ fn outcome(s: &str) -> Outcome {
 fn vote_word(v: Vote) -> &'static str {
     match v {
         Vote::None => "none",
+        Vote::Uncarried => "uncarried",
         Vote::For => "for",
         Vote::Against => "against",
         Vote::Contested => "contested",
@@ -105,7 +106,9 @@ fn vote_of(w: &str) -> Vote {
         "for" => Vote::For,
         "against" => Vote::Against,
         "contested" => Vote::Contested,
-        _ => Vote::None,
+        "uncarried" => Vote::Uncarried,
+        "none" => Vote::None,
+        x => panic!("a vote {x}"),
     }
 }
 
@@ -166,7 +169,9 @@ fn the_vote_from_two_window_outcomes() {
     let fx = fixture("moderation.json");
     let (mut cases, mut bad) = (0usize, 0usize);
     for case in fx.at("vote").arr() {
-        let got = vote_word(Vote::read(&outcome(case.at("keep").s()), &outcome(case.at("against").s())));
+        // written only where the model's case states it
+        let counted = case.get("counted").filter(|v| !v.is_null()).map(|v| v.b());
+        let got = vote_word(Vote::read(&outcome(case.at("keep").s()), &outcome(case.at("against").s()), counted));
         cases += 1;
         if got != case.at("want").s() {
             bad += 1;
@@ -342,7 +347,8 @@ fn what_an_item_is() {
             let c = Concluded::with(g, Some(flags));
             let vote = vote_of(case.at("vote").s());
             let item = "c1".to_string();
-            let read = item_state(&c, &law, &DictCut, &same, &item, None, vote, "reported");
+            let read =
+                item_state(&c, &law, &DictCut, &same, &item, None, vote, case.at("window_closed").b(), "reported");
             let word = match read.item {
                 Item::Held => "held",
                 Item::Gated => "gated",

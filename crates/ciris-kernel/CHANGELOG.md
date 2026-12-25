@@ -1,5 +1,16 @@
 # Changelog — ciris-kernel
 
+## [Unreleased]
+
+**Breaking for a host**
+
+- `moderation::Vote` gains `Uncarried`, and `moderation::Vote::read` takes a last argument `counted: Option<bool>`: whether any vote on the report was counted. `Some(false)` only where you know that none was; `None` where you cannot say.
+- `moderation::item_state` takes `window_closed`, after `vote`: whether the report's window has closed at your instant.
+
+**Same rule, different answer**
+
+- **A vote in which nothing carries** (CC 4.5.13, "How the fallback closes"; ruled 2026-12-24). Where members voted on a report and neither side carried, a tie or a single vote below the floor, the item goes behind the notice when the window closes. It was removed. Only a report on which no vote was counted is removed.
+
 ## [0.12.0]
 
 Households, blocking and moderation. Pinned text: CIRISConstitution rc24 `ac965531`. Breaks are listed first; each new required method is a fact only the store has.
