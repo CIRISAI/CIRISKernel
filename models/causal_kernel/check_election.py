@@ -418,6 +418,15 @@ case("H08f", "a device row the acceptance's past lacks (private to A, the node h
      [room(2), _SA2, _sadd("ad2", "a2", ("A",), ("SA",)), _rA, _bBk(("rvA",)), acc("ec", "B", ("bB", "rvA"), names=("rvA",))], MOD("B"),
      "R13", early="on")
 
+
+# a key that was ROTATED is not a key that ended: A moderates and rotates the only key; A's person still has a key (the successor
+# speaks for it), so the room is not locked, and B's acceptance concludes nothing, also where it names the rotation as showing "no key"
+_ROT = KE.rec("rot", "A2", 0, 99, names=("g",), succ_of="A")
+case("H09", "A rotates the only key: not locked, B's acceptance concludes nothing",
+     [room(2), _ROT, _bBk(("rot",)), acc("ec", "B", ("bB",), names=("rot",))], NOMOD("B"), "R26", early="on")
+case("H09b", "...also where the acceptance names the rotation row and puts it in its set as showing no key",
+     [room(2), _ROT, _bBk(("rot",)), acc("ec", "B", ("bB", "rot"), names=("rot",))], NOMOD("B"), "R26", early="on")
+
 G3k = room(3)
 _k3 = [wb("bB", "B", "B", names=("rvA",)), wb("bC", "C", "B", names=("rvA",))]
 case("H07e", "three people, one without a key: floor two of the two left, both ballots needed for the early close: seated",
@@ -493,6 +502,7 @@ PLANTS = [
     ("lock_admit_exempt", "lock_admit_exempt", "R27 a locked room admits"),
     ("lock_resign_blocked", "lock_resign_blocked", "R27 a lock traps a leaver"),
     ("keyless_unread", "keyless_unread", "R13 a person with no key that stands is of the electorate"),
+    ("rotation_ends_key", "rotation_ends_key", "R26 a rotated key read as an ended key"),
     ("holder_keys_unread", "holder_keys_unread", "R26 a holder with no key that stands still holds"),
     ("ineligible_unread", "ineligible_unread", "R25 a minor or a person with no root is a candidate"),
     ("early_past_unread", "early_past_unread", "R19 the early close not read in a later row's past"),

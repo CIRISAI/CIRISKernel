@@ -452,3 +452,12 @@ each plant, the case that catches it. The plants are listed at the head of `chec
   of its own that stands is no duty holder (`no_duty_holder`, `holder_stands`); a holder with another standing key still holds (H07c).
   A key that stands again later, or one the signer did not hold, unseats nobody: the seat A holds stands beside B's (H07d, ruled).
   Plants: `keyless_unread`, `holder_keys_unread`.
+
+### Limits of "a key that stands" (as built, 2026-12-25)
+
+* **A revocation of A's key by ANOTHER key of A's**, outside an eviction, is not read: the person then counts as having a key (the safe
+  side). The way out: the roster evicts the key (a counted eviction is read, H08a).
+* **A rotation** ends no key here (CC 2.4.1.1: "only the key's own revocation ends its liveness"): a rotated key's successor speaks for
+  the same person, so a moderator who merely changed her key is never keyless, the room never locks, and a row naming the rotation as
+  showing "no key" is not the set (H09, H09b; plant `rotation_ends_key`). Where a host cannot tell a rotation from a revocation it must
+  report the key as standing: an unstated fact about a key is "has a key".

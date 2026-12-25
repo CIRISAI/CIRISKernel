@@ -1,0 +1,175 @@
+//! The moderator election and the lock, as CC 4.5.13 and CC 4.5.4 state them at `ee66f836` (`models/causal_kernel/ELECTION.md`
+//! holds each rule with its sentence). The reference is `models/causal_kernel/seat.py`, the section "the moderator election",
+//! and this file follows its functions in its order and by its names, so the two can be read side by side.
+//!
+//! Nothing signed opens an election. Its id ([`ElectionId`]) is named by what every node holds: the room and the latest seating
+//! rows that count, read in the causal past of the row that names it. Two layers read an acceptance: its own past decides whether
+//! it concludes ([`Ctx::election_count`]); the rows held decide whether it stands ([`Ctx::election_standing`]).
+//!
+//! Part 1: the id, the seating rows and the lock. Everything here is a function of a set of rows (a causal past), no clock, no hash.
+use super::{
+    concluded_in, founding, kind_of, roster_word, seat_scopes, signed_by, CommunityKind, ElectionId, MembersAt, Obj, ObjOf,
+    Persons, SeatKind, SeatLaw, SeatRow, Seats, AGENT,
+};
+use crate::cut::CutSpec;
+use crate::key_end::KeyEndRow;
+use crate::layers::Concluded;
+use crate::Row;
+use alloc::collections::BTreeSet;
+use alloc::string::String;
+use alloc::vec::Vec;
+
+/// A duty seat as the seat reads it: (offer, key, scope).
+type SeatId<R> = (<R as Row>::Id, <R as Row>::Key, String);
+
+/// The election's reading over one concluded set, with the pass's cache.
+pub(super) struct Ctx<'c, 'a, R: SeatRow, S: CutSpec<R>> {
+    pub c: &'c Concluded<'a, R>,
+    pub law: &'c SeatLaw,
+    pub spec: &'c S,
+    pub memo: &'c MembersAt<R>,
+}
+
+impl<'c, 'a, R: SeatRow + KeyEndRow, S: CutSpec<R>> Ctx<'c, 'a, R, S> {
+    fn row(&self, i: usize) -> &'a R {
+        self.c.g.row(i)
+    }
+
+    /// The concluded rows of the set in row i's past, ascending.
+    pub(super) fn past(&self, i: usize) -> Vec<usize> {
+        self.c.cs().iter().copied().filter(|&q| self.c.g.in_past(q, i)).collect()
+    }
+
+    /// The seats founding row `e` gave, as (offer, key, scope): each duty seat it gives a signer (`id_seats`).
+    fn id_seats(&self, e: &R) -> Vec<SeatId<R>> {
+        if !founding(e) {
+            return e
+                .to()
+                .first()
+                .map(|k| alloc::vec![(e.id().clone(), k.clone(), String::from("moderate"))])
+                .unwrap_or_default();
+        }
+        let own = e.scope().map(|s| s.as_ref()).unwrap_or("");
+        let decl: Vec<&str> = e.duties().iter().map(|d| d.as_ref()).filter(|d| !roster_word(d)).collect();
+        let mut out = Vec::new();
+        for k in e.to() {
+            for sc in seat_scopes(e, k, signed_by(e, k)) {
+                let s = sc.s();
+                if (s != own || s == "duty") && self.law.is_duty(s, &decl) {
+                    out.push((e.id().clone(), k.clone(), String::from(s)));
+                }
+            }
+        }
+        out
+    }
+
+    /// The community `obj` names in the rows `p`: the index of its founding row, only where it is a community (a family, a self
+    /// roster, a voice, an infrastructure room and an affiliation have no such election and no lock).
+    fn community(&self, p: &[usize], obj: &ObjOf<R>) -> Option<usize> {
+        let Obj::Row(id) = obj else { return None };
+        let gi = self.c.g.idx(id).filter(|i| p.binary_search(i).is_ok())?;
+        let get = |i: &R::Id| self.c.g.idx(i).filter(|x| p.binary_search(x).is_ok()).map(|x| self.row(x));
+        (kind_of(self.law, &get, obj) == Some(CommunityKind::Community)).then_some(gi)
+    }
+
+    /// The seats over `obj` among the rows `p`, each taken as concluded: the duty holders as persons' keys and the agents'.
+    fn duty_holders(&self, p: &[usize], obj: &ObjOf<R>) -> BTreeSet<R::Key> {
+        let sub = concluded_in(self.c.g.order(), p.iter().map(|&q| self.c.g.row(q)));
+        let seats = Seats::build(&sub, self.law, self.spec, None, None, Some(self.memo));
+        let agents = seats.holders(AGENT, obj, None);
+        seats.holders("duty", obj, None).into_iter().filter(|k| !agents.contains(k)).collect()
+    }
+
+    /// A duty holder's key `k` still stands over `p`: it speaks for a person (`Persons::voice`), or, as a person's genesis key, the
+    /// person has another key of its own that stands (`person_keys`, the one reading of a person's keys).
+    fn holder_stands(&self, p: &[usize], k: &R::Key) -> bool {
+        let sub = concluded_in(self.c.g.order(), p.iter().map(|&q| self.c.g.row(q)));
+        let rows: Vec<&R> = sub.cs().iter().map(|&q| sub.g.row(q)).collect();
+        let pp = Persons::over(&rows, self.law, self.spec, None, super::kv_of::<R, _>(self.spec));
+        pp.voice(k).is_some() || !super::person_keys(&sub, self.law, self.spec, k).is_empty()
+    }
+
+    /// A community with no person holding a duty over it in the seats over the causal past `p` (an agent holds no duty as a
+    /// person; a holder with no key that stands is no holder), from the founding where its founding record seats nobody. The fact
+    /// the election needs; [`Ctx::room_locked`] is what the lock reads. False for any room that is no community.
+    pub(super) fn no_duty_holder(&self, p: &[usize], obj: &ObjOf<R>) -> bool {
+        let Some(gi) = self.community(p, obj) else { return false };
+        let g = self.row(gi);
+        let ends = |q: &usize| {
+            matches!(self.row(*q).seat_kind(), SeatKind::Withdraw | SeatKind::Unseat) || self.row(*q).key_revocation().is_some()
+        };
+        if !self.id_seats(g).is_empty() && !self.memo.lapsed_any() && !p.iter().any(ends) {
+            return false; // a seated holder and nothing that ends a seat: not locked
+        }
+        !self.duty_holders(p, obj).into_iter().any(|k| self.holder_stands(p, &k))
+    }
+
+    /// Room `obj` is LOCKED in the causal past `p` (CC 4.5.13): it has no duty holder there, unless `law.lock` is not read.
+    pub(super) fn room_locked(&self, p: &[usize], obj: &ObjOf<R>) -> bool {
+        self.law.lock != super::LockLaw::NotRead && self.no_duty_holder(p, obj)
+    }
+
+    /// The seating rows over `obj` among the rows `p` (a row's concluded causal past): a row that seats a duty holder and counts: a
+    /// founding record that names one (its own index), a conferral of a duty its holder accepted (the conferral's own row), and an
+    /// election's acceptance that STANDS in `p`. Part 4 supplies the standing; until then no acceptance is one.
+    pub(super) fn seating_rows(&self, p: &[usize], obj: &ObjOf<R>) -> Vec<usize> {
+        let mut out = Vec::new();
+        let Some(gi) = self.community(p, obj) else { return out };
+        if !self.id_seats(self.row(gi)).is_empty() {
+            out.push(gi);
+        }
+        let stand = self.standing(p);
+        for &q in p {
+            let r = self.row(q);
+            if r.seat_kind() != SeatKind::Offer || r.obj().as_ref() != Some(obj) || q == gi {
+                continue;
+            }
+            if is_election(self.law, r) {
+                if stand.contains(&q) {
+                    out.push(q);
+                }
+                continue;
+            }
+            let Some(sc) = r.scope() else { continue };
+            let decl: Vec<&str> = self.row(gi).duties().iter().map(|d| d.as_ref()).filter(|d| !roster_word(d)).collect();
+            if self.law.roster_seats.iter().any(|x| x == sc.as_ref()) || !self.law.is_duty(sc.as_ref(), &decl) {
+                continue;
+            }
+            let said = |k: &R::Key| {
+                r.signer() == k
+                    || r.cosigners().contains(k)
+                    || p.iter().any(|&a| {
+                        let ar = self.row(a);
+                        ar.seat_kind() == SeatKind::Accept && ar.of() == Some(r.id()) && ar.signer() == k
+                    })
+            };
+            if r.to().iter().any(said) {
+                out.push(q);
+            }
+        }
+        out
+    }
+
+    /// The acceptances among `p` that stand (the larger set, the landing, the early close): part 4. Until then none.
+    pub(super) fn standing(&self, _p: &[usize]) -> BTreeSet<usize> {
+        BTreeSet::new()
+    }
+
+    /// The id of `obj`'s election read in the causal past `p` of the row that names it: the room and the latest seating rows (those
+    /// in no other seating row's causal past) in order of id; no tips for a room never seated (the roster's genesis). `None` where
+    /// `p` holds no community `obj`.
+    pub(super) fn election_id(&self, p: &[usize], obj: &ObjOf<R>) -> Option<ElectionId<R::Id, R::Key>> {
+        self.community(p, obj)?;
+        let rows = self.seating_rows(p, obj);
+        let g = &self.c.g;
+        let mut tips: Vec<R::Id> =
+            rows.iter().filter(|&&s| !rows.iter().any(|&t| t != s && g.in_past(s, t))).map(|&s| self.row(s).id().clone()).collect();
+        tips.sort();
+        Some(ElectionId { room: obj.clone(), tips })
+    }
+}
+
+/// An acceptance of the election: a counted offer under the ranked count.
+pub(super) fn is_election<R: SeatRow>(law: &SeatLaw, o: &R) -> bool {
+    super::election::is_election(law, o)
+}

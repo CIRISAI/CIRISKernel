@@ -54,6 +54,7 @@ use alloc::vec::Vec;
 use core::cell::RefCell;
 
 mod election;
+mod vote;
 pub use election::{election_closed, ELECTION_RANKS};
 
 /// What a seat is over: a row (a group is the row that founded it) or a key.
@@ -157,6 +158,72 @@ pub enum Fact<T> {
     Stated(T),
 }
 
+/// A fact a host gives about keys or persons (who may hold the duty): a value, or not given. A fact not given is never read as a
+/// permissive one: nothing unstated may seat anybody ([`HoldFacts::may_hold`]) or unlock a room.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub enum Known<T> {
+    /// The host has not stated it.
+    #[default]
+    Unknown,
+    /// The host states it.
+    Is(T),
+}
+
+/// What `law.lock` reads (CC 4.5.13: a community with no duty holder is locked, from its founding where the founding seats nobody).
+/// The default, and any setting a caller forgets, is [`LockLaw::AsText`]: it locks. Only a check about counting votes on a roster
+/// states [`LockLaw::NotRead`].
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum LockLaw {
+    /// The lock is read as the text has it.
+    #[default]
+    AsText,
+    /// The lock is not read: a room with no duty holder goes on as it does (the worlds that test the count).
+    NotRead,
+}
+
+/// What `law.early_close` reads (CC 4.5.13, as ruled): where the set holds, from every person of the electorate, one ballot that
+/// counts, the acceptance needs no landing of the ballot window. The default is [`EarlyClose::On`].
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum EarlyClose {
+    /// The early close is read.
+    #[default]
+    On,
+    /// The acceptance needs its landing always.
+    Off,
+}
+
+/// An election's id as the kernel names it (CC 4.5.13 "One result on every node"): the room and the ids of the latest seating
+/// rows that count, ascending; empty for a room never seated (the roster's genesis). The host hashes it; the kernel never does.
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub struct ElectionId<I, K> {
+    /// The room (community) the election is for.
+    pub room: Obj<I, K>,
+    /// The latest seating rows that count, in order of id; none for the genesis of the roster.
+    pub tips: Vec<I>,
+}
+
+/// The facts a host gives of who may hold the duty (CC 4.5.4: no `minor` band, `accountable_root`), and of the seats whose own stated
+/// end has passed (the kernel reads no instant). A person for whom a fact is not stated may not hold the duty.
+#[derive(Clone, Debug, Default)]
+pub struct HoldFacts<I, K> {
+    /// The keys whose person has the `minor` band.
+    pub minor: Known<BTreeSet<K>>,
+    /// The keys with no `accountable_root`.
+    pub no_root: Known<BTreeSet<K>>,
+    /// The duty seats (offer, key, scope) whose own stated end has passed.
+    pub lapsed: BTreeSet<(I, K, String)>,
+}
+
+impl<I: Ord, K: Ord> HoldFacts<I, K> {
+    /// Whether key `k` may hold the duty: only where both facts are stated and name it in neither (unstated seats nobody).
+    pub fn may_hold(&self, k: &K) -> bool {
+        match (&self.minor, &self.no_root) {
+            (Known::Is(m), Known::Is(n)) => !m.contains(k) && !n.contains(k),
+            _ => false,
+        }
+    }
+}
+
 /// How the regime of a tip holds one member: absent, a value, or unread by the version `I` (equal to nothing but itself).
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
 enum Held<V, I> {
@@ -219,6 +286,13 @@ pub enum SeatKind {
     /// heads; counted by a strict majority of the members as persons at those heads, floor min(2, members). The
     /// election's id is its row id: ballots, receipts, declines and the seating name it by [`SeatRow::of`].
     ElectionOpen,
+    /// `window:held` of an election (CC 4.5.13): the held row of the ballot window (no candidate) or of a candidate's grace
+    /// ([`SeatRow::window_cand`]), naming the election ([`SeatRow::election_id`]), at the signer's own instant
+    /// ([`SeatRow::asserted`]).
+    WindowHeld,
+    /// `window:landed` of an election: a landing that names its held row ([`SeatRow::window_held`]), at the signer's own instant
+    /// ([`SeatRow::asserted`]); the signer is the held row's.
+    WindowLanded,
     /// A `membership:proposal:v1`: an invitation to one key ([`SeatRow::to`], exactly one) into the group
     /// [`SeatRow::obj`] names, with the role it offers ([`SeatRow::role`]), the roster head its emitter read
     /// ([`SeatRow::head`]) and a required end ([`SeatRow::expires`]). It seats no one: a widening that seats a key not
@@ -569,6 +643,24 @@ pub trait SeatRow: Row {
     fn ranking(&self) -> &[Self::Key] {
         &[]
     }
+    /// The election a ballot, a decline, an acceptance or a window row names (CC 4.5.13): the room and the latest seating rows. Default
+    /// `None`: a row that names none concludes nothing as an election's row.
+    fn election_id(&self) -> Option<ElectionId<Self::Id, Self::Key>> {
+        None
+    }
+    /// An acceptance's set: the ids of the ballots, withdrawals, declines, resignations and the rows showing a person has no key
+    /// that stands, which it was counted over (the digest's stand-in, [`SeatRow::election_id`] being the election). Default empty.
+    fn set(&self) -> &[Self::Id] {
+        &[]
+    }
+    /// A grace's held row names its candidate here; the ballot window's names none. Default `None`.
+    fn window_cand(&self) -> Option<&Self::Key> {
+        None
+    }
+    /// A window landing's held row. Default `None`: a landing naming none closes nothing.
+    fn window_held(&self) -> Option<&Self::Id> {
+        None
+    }
     /// A membership acceptance (or decline): the proposal it answers, under `refs.answers`, its whole binding to it.
     /// A widening seats a key not active in the group only through an acceptance that answers a proposal
     /// ([`SeatKind::Proposal`]) for that group ([`widening_enabled`]). Default `None`: an acceptance that answers none
@@ -863,6 +955,10 @@ pub struct SeatLaw {
     /// `duty`, and every scope the map does not name: a community). A key object is a self roster. An object with no
     /// founding row has no kind and no act.
     pub kinds: BTreeMap<String, CommunityKind>,
+    /// `law.lock` (CC 4.5.13). Built by hand it must be stated; left out it locks ([`LockLaw::default`]).
+    pub lock: LockLaw,
+    /// `law.early_close` (CC 4.5.13). Built by hand it must be stated; left out it is on ([`EarlyClose::default`]).
+    pub early_close: EarlyClose,
 }
 
 /// CC 3.1.3.2 "Decline, withdrawal, expiry": a proposal's `expires_at` is "at most 30 days" after its `asserted_at`.
@@ -13817,6 +13913,8 @@ pub(crate) struct MembersAt<R: SeatRow> {
     rpairs: RefCell<Vec<HeldPair<R>>>,
     // the seat ends behind the reader's line ([`reader_ends`]): no vacancy end for it (H4, the election)
     pub(crate) rends: RefCell<BTreeSet<<R as Row>::Id>>,
+    // the duty seats whose own stated end has passed (a host's fact, [`HoldFacts::lapsed`]); empty unless the host states some
+    pub(crate) lapsed: RefCell<BTreeSet<(<R as Row>::Id, <R as Row>::Key, String)>>,
     // a roster merge's count on one named tip: the tip it is counted at (its heads read as that tip alone, and it
     // seats no key of its own there: counted as an admission at the tip is)
     merge_tip: RefCell<Option<<R as Row>::Id>>,
@@ -13916,6 +14014,11 @@ type GateKey<R> = (
 type HeldPair<R> = (<R as Row>::Id, <R as Row>::Id, BTreeSet<<R as Row>::Key>, ObjOf<R>);
 
 impl<R: SeatRow> MembersAt<R> {
+    /// Whether the host states any duty seat whose own end has passed.
+    pub(crate) fn lapsed_any(&self) -> bool {
+        !self.lapsed.borrow().is_empty()
+    }
+
     /// The changes void for the row being read: its own (S'') and its reader's.
     fn current_void(&self) -> BTreeSet<R::Id> {
         let mut v = self.void.borrow().last().cloned().unwrap_or_default();
@@ -13940,6 +14043,7 @@ impl<R: SeatRow> Default for MembersAt<R> {
             views: RefCell::default(),
             rpairs: RefCell::default(),
             rends: RefCell::default(),
+            lapsed: RefCell::default(),
             merge_tip: RefCell::default(),
             recount_heads: RefCell::default(),
             untaken: RefCell::default(),

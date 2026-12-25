@@ -2889,9 +2889,16 @@ def keys_standing(P, p):
     return _pm("pkeys", P, f, (p,))
 
 
+def _rotated(P, k):
+    """Key k was rotated: a key record names it as the key it succeeds (CC 2.4.1.1; a rotation ends nothing here: only a key's own
+    revocation or its roster's eviction does, and a successor speaks for the same person)."""
+    return any(q["kind"] == "rec" and q.get("succ_of") == k for q in P)
+
+
 def holder_stands(P, k):
     """A duty holder's key k still stands: it speaks for a person over P (rep_of), or k, as a person's genesis key, has another key of
     its own that stands."""
+    if "rotation_ends_key" in MUT and _rotated(P, k) and not keys_standing(P, k) - {k}: return False       # MUTATION
     return rep_of(_np(P), k) is not None or bool(keys_standing(P, k))
 
 
@@ -2935,9 +2942,10 @@ def acceptance_view(a, P, past):
             wds += more; tgt |= {q["id"] for q in more}
         # a person with no key that stands (CC 4.5.4: a revoked holder) is of no electorate and no candidate, by the revocations the
         # acceptance names: they are rows of its set as resignations are
-        keyless = frozenset() if "keyless_unread" in MUT else frozenset(p for p in roster if not keys_standing(P, p))
+        keyless = frozenset() if "keyless_unread" in MUT else frozenset(
+            p for p in roster if not keys_standing(P, p) or ("rotation_ends_key" in MUT and _rotated(P, p) and not keys_standing(P, p) - {p}))
         kc = set().union(*[keys_named_for(P, p) for p in keyless]) if keyless else set()
-        rev = [q["id"] for q in P if (q["kind"] == "revoke" and q.get("key", q["signer"]) in kc)
+        rev = [q["id"] for q in P if ("rotation_ends_key" in MUT and q["kind"] == "rec" and q.get("succ_of") in kc) or (q["kind"] == "revoke" and q.get("key", q["signer"]) in kc)
                or (q["kind"] == "unseat" and q.get("scope") in ("self", "key") and set(q.get("to", ())) & kc)]     # the removals too
         expected = frozenset(q["id"] for q in bals + decs + wds) | frozenset(w["id"] for w, _ in res) | frozenset(rev)
         have = frozenset(a.get("set", ()))
