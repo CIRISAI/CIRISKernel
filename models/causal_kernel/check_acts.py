@@ -918,6 +918,59 @@ TIPS = [
      [("X", "member", True), ("Y", "member", True)]),
 ]
 
+# The row that ends one duty seat by a count (`duty_seat:end`, CC 3.1.3; CC 4.5.13 "Recall"; CC 4.5.4): a counted unseat
+# of one holder's duty seat in the room, no target, the newest counted roster heads in `head`. It is read as the recall
+# is: the members' recall and the duty holders' own withdrawal are each judged on it, and it ends that holder's seat for
+# that duty "however, and however many times, the holder was seated, the founding record included". Each case is a
+# hand-written answer from the text; each is read in every arrival order of its rows above the founding one (the scratch
+# check of this change), and replayed by the crate from the seat fixture. Not repeated here, covered already:
+#   - a holder seated by the founding record, recalled by the members, stays a member: check_recall.py, "four members:
+#     all three others recall" (A holds moderate by the record, B, C and D recall it, A keeps `member`)
+#   - a row naming two holders concludes nothing: the two CONCLUDE_Q4 cases "a recall names one holder" and "a duty
+#     withdrawal names one holder" (the row has the same shape: kind unseat, the same scope, two keys in `to`)
+# Open (no case: the text says nothing): an end beside a concurrent NEW conferral of the same duty to the same person.
+# CC 4.5.13 ends the seat "however, and however many times, the holder was seated" and orders concurrent ends only
+# among themselves; the model answers that the end stands and the conferral, which the end's past does not hold, does
+# not seat the holder again.
+DSE = lambda i, k, signer, cosigners, heads=("g",), duty="moderate": grp(
+    i, "unseat", k, duty, "moderator_recall", heads=heads, signer=signer, cosigners=tuple(cosigners))
+DR5 = ("A", "B", "C", "D", "E")
+DF5 = ST.found("g", "A", DR5, {"moderate": ("A", "B")}, cosigners=("B", "C", "D", "E"))              # A and B hold moderate
+DF5C = ST.found("g", "A", DR5, {"moderate": ("A", "B", "C")}, cosigners=("B", "C", "D", "E"))        # A, B and C hold it
+DF7C = ST.found("g", "A", tuple("ABCDEFG"), {"moderate": ("A", "B", "C")}, cosigners=tuple("BCDEFG"))  # seven members
+DCF = grp("cf", "offer", "A", "moderate", "duty_confer", signer="B", cosigners=("A",), counted="duty")  # A seated again
+TIPS += [
+    # two seatings of A: the founding record and a later conferral by A's co-holders; one end names the later one
+    ("duty_seat:end: A seated twice for moderate (the founding record, then a conferral) is ended by one row: C, D and "
+     "E are three of the four members other than A, more than two thirds; A keeps `member`, B keeps moderate",
+     [DF5, DCF, DSE("r", "A", "C", "DE", ("cf",))],
+     [("A", "moderate", False), ("B", "moderate", True), ("A", "member", True)]),
+    # two ends of one seat at one head: each is counted on its own, both stand, one holder is left
+    ("duty_seat:end: two ends of A's seat concurrent at one head both stand (CC 4.5.13: ends concurrent at one head all "
+     "stand), and the roster is not forked: B alone holds moderate",
+     [DF5, DSE("r1", "A", "C", "DE"), DSE("r2", "A", "D", "CE")],
+     [("A", "moderate", False), ("B", "moderate", True), ("C", "moderate", False), ("A", "member", True)]),
+    # an end of A's seat beside an end of B's: neither names the other, neither needs a voice the other removes
+    ("duty_seat:end: an end of A's seat concurrent with an end of B's, one holder (C) left: both stand",
+     [DF5C, DSE("r1", "A", "C", "DE"), DSE("r2", "B", "C", "DE")],
+     [("A", "moderate", False), ("B", "moderate", False), ("C", "moderate", True), ("A", "member", True),
+      ("B", "member", True)]),
+    # a duty that is not in force in the room
+    ("duty_seat:end: a duty not in force in the room (verify2) concludes nothing: both holders keep moderate",
+     [DF5, DSE("r", "A", "C", "DE", duty="verify2")],
+     [("A", "moderate", True), ("B", "moderate", True)]),
+    # the duty holders' own count: of three holders the other two are two of two, the least a withdrawal takes (CC 4.5.4
+    # iv: a strict majority of the other duty holders, neither fewer than two voices); the members' recall, two of the six
+    # others, does not meet its count, so the end stands on the holders' count alone
+    ("duty_seat:end: three holders, A and B end C's seat: two of the other two holders, though two of six members are no "
+     "recall; C keeps `member`",
+     [DF7C, DSE("r", "C", "A", "B")],
+     [("C", "moderate", False), ("A", "moderate", True), ("B", "moderate", True), ("C", "member", True)]),
+    ("duty_seat:end: and A alone (one of the other two holders) ends nothing",
+     [DF7C, DSE("r", "C", "A", "")],
+     [("C", "moderate", True), ("A", "moderate", True), ("B", "moderate", True)]),
+]
+
 # The protocol set (data/consensus_protocols.tsv): (word, what seat.protocol_rule reads it as, or None)
 PROTOCOL_WORDS = [
     ("founder_only", ("founder_only", None, None)), ("unanimous", ("unanimous", None, None)), ("majority", ("majority", None, None)),
@@ -1161,6 +1214,19 @@ CONCLUDE_Q4 += [
      "r", False),
     ("a demotion names one founder: A demotes B and C together: nothing",
      [FAM3, several(FREM("x", "B", scope="founder"), "BC")], "x", False),
+]
+# The row that ends a duty seat (`duty_seat:end`, see the TIPS cases of the same names): which of its rows conclude
+CONCLUDE_Q4 += [
+    ("duty_seat:end: of two ends of A's seat concurrent at one head, the first concludes",
+     [DF5, DSE("r1", "A", "C", "DE"), DSE("r2", "A", "D", "CE")], "r1", True),
+    ("duty_seat:end: and the second concludes (neither forks the roster)",
+     [DF5, DSE("r1", "A", "C", "DE"), DSE("r2", "A", "D", "CE")], "r2", True),
+    ("duty_seat:end: a duty not in force in the room concludes nothing",
+     [DF5, DSE("r", "A", "C", "DE", duty="verify2")], "r", False),
+    ("duty_seat:end: A and B, the other two of three holders, end C's seat: it concludes",
+     [DF7C, DSE("r", "C", "A", "B")], "r", True),
+    ("duty_seat:end: A alone of the other two holders ends nothing: it concludes nothing",
+     [DF7C, DSE("r", "C", "A", "")], "r", False),
 ]
 PENDING_CONCLUDE = []
 # a law whose community_remove floor cell is missing (REMOVAL_FLOOR 0, as a hand-built SeatLaw or seat_law_text alone):

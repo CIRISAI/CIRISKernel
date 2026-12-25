@@ -301,6 +301,16 @@ bytes (the crate cannot see them; `key_end::bytes_retained` and `withdraws::kept
   lift, the election and a change of the record; `duty` for the duty holders' acts; `founder` in an infrastructure
   community; the accord's holders; a self roster's own seat. Any other `counted()`, or an `over()` naming another
   object, concludes nothing.
+- The row that ends one duty seat by a count, `duty_seat:end` (CC 3.1.3; CC 4.5.13 "Recall"; CC 4.5.4), is presented as
+  a `SeatRow` of kind `SeatKind::Unseat`: `obj()` the room, `to()` the one holder (the one key the wire row's `holder`
+  names), `scope()` the one duty (the wire row's `duty`), `head()` the newest counted roster heads the row names in
+  `refs.head`, and the policy the table gives the recall (`moderator_recall`) or none. The wire row has no target and
+  names no row that seated the holder, and none is to be derived from it: do not look up a conferral or a founding row
+  to name. The kernel ends the holder's seat for that duty however, and however many times, it was seated, the founding
+  record included, and ends nothing else (not the holder's member seat, not another duty, not the room). It judges the
+  row on both counts, the members' recall and the duty holders' withdrawal, and the end stands where either is met;
+  `counted()` is not read for it. A row naming two holders, or a duty not in force in the room, concludes nothing. Ends
+  concurrent at one head all stand and none forks the roster.
 - A weighted record's `weights()` name each key once.
 - The edge: two concurrent changes of a room's protocol that disagree leave no protocol in force, so removals wait
   until a change names both tips under the protocol the common members had (CC 2.7.8's wait, from the protocol

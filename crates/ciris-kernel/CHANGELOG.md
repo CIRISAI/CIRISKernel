@@ -2,10 +2,16 @@
 
 ## [Unreleased]
 
+Pinned text: CIRISConstitution rc24 `44b18b82` (201 families).
+
 **Breaking for a host**
 
 - `moderation::Vote` gains `Uncarried`, and `moderation::Vote::read` takes a last argument `counted: Option<bool>`: whether any vote on the report was counted. `Some(false)` only where you know that none was; `None` where you cannot say.
 - `moderation::item_state` takes `window_closed`, after `vote`: whether the report's window has closed at your instant.
+
+**New in the tables**
+
+- `duty_seat:end` (CC 3.1.3, CC 4.5.13 "Recall"): the row that ends one holder's seat for one duty, however the holder was seated. The seat reading is unchanged: present it as a counted `SeatKind::Unseat` of that duty, as ADOPTING.md says. It is placed in its room, its voices are the room's members, and a withdrawal of it concludes nothing.
 
 **Same rule, different answer**
 
