@@ -13,7 +13,7 @@
 4. Y is X or has X in its chain; by 6 it is not X;
 5. every roster head X names is a head Y names or is in the causal past of one;
 6. Y cites a KeyPackage of the reader that names a Commit reaching X (the reader's ask);
-7. a person other than the reader and X's signer is seated at the newest roster heads the reader holds: then a Commit, Welcome or KeyPackage reaching X, signed by a person of those or by another device of the reader's own person, is asked. Where nobody else is seated, or X's signer is the reader's own person, nothing more. An agent is no person: it is in no such set, endorses nothing, and where it signs X nothing is waived.
+7. a person other than the reader and X's signer is seated at the newest roster heads the reader holds: then a Commit, Welcome or KeyPackage reaching X, signed by a person of those or by another device of the reader's own person, is asked. Where nobody else is seated, or X's signer is the reader's own person, nothing more. An agent is no person: it is in no such set, endorses nothing, and where it signs X nothing is waived. Where an agent signs X, its owner (the one owner the crate reads, `seat::live_owner`) goes with it: not in that set and no second voice; where no one owner is shown, or two, only another device of the reader's own person is a second voice. The reader's own agent signing X is no device of the reader's.
 
 The chain is `prev` and `further_prev` alone; "reaches" is by MLS rows naming each other. A Commit or row not held gives no start until it is held. It holds for a call's group and a room's, and in a private room (the person is the voice). A Welcome citing X itself is never such a start.
 

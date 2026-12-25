@@ -2352,7 +2352,7 @@ yours (see above) and you gather the Commits of a group.
   **What a host supplies** (each default is none or no, so a fact not supplied gives no start, never a wrong one): `is_commit`, `commit_prev`, `commit_further_prev`,
   `head`, `commit_mls` and `version_mls`, `commit_call`, `commit_leaves` (for Y through the Welcome counting; for X and its chain only where held), `commit_cites` and
   `is_key_package`, `welcome_commit`, `welcome_joiner`, `is_welcome`, the row's signer and names, `seat::author_person_at` and `seat::members_at_row`, and agent
-  recognition (`seat::agent_keys`, from the seat or the registration) for 7. In a private room the person is the voice, read through its roster by the same function.
+  recognition (`seat::agent_keys`, from the seat or the registration) and the agent's owner (`seat::live_owner`: the owner binding rows; none stated reads as "no owner shown") for 7. In a private room the person is the voice, read through its roster by the same function.
   **A host notices a fact it does not supply** by replaying `tests/fixtures/mls_m13.json`'s `starts` cases through its adapter (as `tests/mls_commit.rs` does): a case the
   crate answers yes and the adapter answers no names it. `commit_leaves` can hide: a host that supplies trees only for Y gets the same answers as one that supplies all of
   them, by design; one that supplies none gets no start, because the Welcome does not count without Y's tree.

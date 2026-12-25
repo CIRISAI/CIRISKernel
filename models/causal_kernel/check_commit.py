@@ -46,9 +46,17 @@ import check_mls as MC  # noqa: E402
 REV = [False]
 
 
+_CONCLUDED = {}
+
+
 def conclude(rows):
-    rows = list(rows)
-    return CK.concluded(CK.kept(rows[::-1] if REV[0] else rows), lambda r, P, past: True)
+    """The concluded state of a case's rows, in the order in force. Found once for each list of rows and order: the planted breaks read the
+    same states again and again, and no planted break changes how the rows conclude (the list is kept so its id is not reused)."""
+    key = (id(rows), REV[0])
+    if key not in _CONCLUDED:
+        listed = list(rows)
+        _CONCLUDED[key] = (rows, CK.concluded(CK.kept(listed[::-1] if REV[0] else listed), lambda r, P, past: True))
+    return _CONCLUDED[key][1]
 
 
 def commit(id, names, prev=None, further=(), cites=(), leaves=("d1", "d2", "d3"), head=("addp",), at=5, digest=0,
@@ -1464,8 +1472,8 @@ KAG = [dict(kpg(i, S0), signer="AG") for i in ("kaga", "kagb")]
 C4G = lambda who: SG(dm("c4", "c3", cites=("kask",), also=("kask", "ag"), leaves=L4, head=("ag",)), who)
 BOTHAG = AGW3 + KAG + [dict(kpg("kaskg", S0), signer="AG", names=("c3",))]
 DSF += [
-    ("DG.1 an agent signs X (c3) and a person (a) makes Y: O holds the person a, Y is her row: a start",
-     two(JOINB, C3AG, ASK3, C4("a"), W4("a"), base=PEOPLEAG, world=AGW2), D2, ["c2b", "c4"]),
+    ("DG.1 an agent signs X, no owner is shown for it, and a person (a) makes Y: no person can be told apart from the owner: no start",
+     two(JOINB, C3AG, ASK3, C4("a"), W4("a"), base=PEOPLEAG, world=AGW2), D2, ["c2b"]),
     ("DG.2 an agent signs X and Y: nobody endorses, an agent alone moves nobody's device: no start",
      two(JOINB, C3AG, ASK3, C4("AG"), W4("AG"), base=PEOPLEAG, world=AGW2), D2, ["c2b"]),
     ("DG.3 a room of the reader's person and an agent only (O empty), X and Y by the agent: nothing is waived for an agent: no start",
@@ -1512,6 +1520,31 @@ def growth_world(n_commits, n_members=20):
 def growth_cases():
     return [(n, growth_world(n)) for n in (10, 100, 400)]
 
+# an agent and its owner are one voice: where an agent signs X, its owner is not in O and gives no second voice
+BAGW = lambda owner, i="bAG": M.ST.offer(i, "AG", owner, "owner", "AG", "self", (), cosigners=(owner,))
+GW3 = lambda *bs: AGW3 + list(bs)
+GW2 = lambda *bs: AGW2 + list(bs)
+GX = lambda who, w, *bs, base=None: two(JOINB, C3AG, ASK3, C4(who), W4(who), world=w, base=PEOPLEAG if base is None else base)
+DSF += [
+    ("DG.6 three persons a, b and the reader's p1; the agent AG is owned by a; AG signs X, a makes Y: a goes with her agent, no second voice: no start",
+     GX("a", GW3(BAGW("a"))), D2, ["c2b"]),
+    ("DG.6b the same with Y by b, the third person: a start", GX("b", GW3(BAGW("a"))), D2, ["c2b", "c4"]),
+    ("DG.6c the break (`da_owner_in_o`, the owner kept in O): a alone moves the reader through her agent", GX("a", GW3(BAGW("a"))), D2, ["c2b", "c4"], ("da_owner_in_o",)),
+    ("DG.7 no owner is shown for AG: Y by b, a person, is no second voice: no start", GX("b", GW3()), D2, ["c2b"]),
+    ("DG.7b the same with Y by the reader's other device d1: a start", GX("d1", GW3()), D2, ["c2b", "c4"]),
+    ("DG.8 two owners are shown (a and b): none is one owner: Y by b: no start", GX("b", GW3(BAGW("a"), BAGW("b", "bAG2"))), D2, ["c2b"]),
+    ("DG.8b the same with Y by d1: a start", GX("d1", GW3(BAGW("a"), BAGW("b", "bAG2"))), D2, ["c2b", "c4"]),
+    ("DG.9 the reader's own agent signs X (AG owned by the reader's person p1) and Y is by the same agent: no start (no waiver, an agent is not its device)",
+     GX("AG", GW3(BAGW("p1"))), D2, ["c2b"]),
+    ("DG.9b Y by the reader's other device d1, although that person owns the agent: a start", GX("d1", GW3(BAGW("p1"))), D2, ["c2b", "c4"]),
+    ("DG.9c Y by a third person (a): a start", GX("a", GW3(BAGW("p1"))), D2, ["c2b", "c4"]),
+    ("DG.9d a room of that person and its agent only: only the other device helps: Y by the agent no start",
+     GX("AG", [x for x in world1p(False)] + [agoff(("AG", "p1")), BAGW("p1")], base=[G0AG] + BASE1P[1:]), D2, ["c2b"]),
+    ("DG.9e the same with Y by the other device d3: a start",
+     GX("d3", [x for x in world1p(False)] + [agoff(("AG", "p1")), BAGW("p1")], base=[G0AG] + BASE1P[1:]), D2, ["c2b", "c4"]),
+    ("DG.10 a room of two persons (a, p1) and a's agent: AG signs X, a signs Y: no start (a signing X alone would be waived: DE.1b)",
+     GX("a", GW2(BAGW("a"))), D2, ["c2b"]),
+]
 for _e in DSF:
     DMC.append((_e[0], _e[1], _e[2], _e[4] if len(_e) > 4 else (), _e[3]))
 
@@ -1550,14 +1583,29 @@ def dmc_starts(rows, me, flags):
             M.MUT.discard(f)
 
 
+def da_answers_iter():
+    """The answers of Part 9 one by one, in the order of `da_names`: a planted break is caught at the first that differs."""
+    for _, rows, me, _ in DA:
+        yield sorted(M.welcome_starts(conclude(rows), "f", me))
+    for _, rows, me, c, _ in DAS:
+        yield M.branch_standing_from(conclude(rows), "f", me, c)
+    for _, rows, me, cs, _ in DAH:
+        yield M.commit_head_from(conclude(rows), "f", me, cs)
+    for _, rows, me, _ in DC:
+        yield sorted(M.welcome_starts(conclude(rows), "f", me))
+    for _, rows, me, fl, _ in DMC:
+        yield dmc_starts(rows, me, fl)
+    for _, rows, what, _ in DO:
+        yield do_answer(rows, what)
+
+
 def da_answers():
-    out = [sorted(M.welcome_starts(conclude(rows), "f", me)) for _, rows, me, _ in DA]
-    out += [M.branch_standing_from(conclude(rows), "f", me, c) for _, rows, me, c, _ in DAS]
-    out += [M.commit_head_from(conclude(rows), "f", me, cs) for _, rows, me, cs, _ in DAH]
-    out += [sorted(M.welcome_starts(conclude(rows), "f", me)) for _, rows, me, _ in DC]
-    out += [dmc_starts(rows, me, fl) for _, rows, me, fl, _ in DMC]
-    out += [do_answer(rows, what) for _, rows, what, _ in DO]
-    return out
+    return list(da_answers_iter())
+
+
+def da_differs(base):
+    """Whether the answers of Part 9 differ from `base` (as `norm` reads them), read until the first that does."""
+    return any(norm(a) != b for a, b in zip(da_answers_iter(), base))
 
 
 def da_wants():
@@ -1588,7 +1636,7 @@ DA_PLANTS = ["decided_against_off", "da_x_not_standing", "da_further_unread", "d
              "da_head_unread", "da_causal_past", "da_some_start", "da_all_starts", "da_further_start_only", "da_group_unread", "da_one_x", "ack_unread",
              "da_full_x", "da_loose_tree_unread", "da_loose_head_unread", "da_loose_mls_unread",
              "da_ask_off", "da_endorse_off", "da_endorse_by_key", "da_endorse_unseated",
-             "da_roster_of_x", "da_sibling_off", "da_xsigner_own_off", "da_o_unread", "ack_chain", "da_agent_person", "ack_own_commit_off", "ack_own_further", "ack_by_person", "ack_past_causal", "da_roster_of_f", "da_roster_union"]
+             "da_roster_of_x", "da_sibling_off", "da_xsigner_own_off", "da_o_unread", "ack_chain", "da_agent_person", "da_owner_in_o", "ack_own_commit_off", "ack_own_further", "ack_by_person", "ack_past_causal", "da_roster_of_f", "da_roster_union"]
 
 
 def m11_answers():
@@ -1769,7 +1817,7 @@ def main():
     for name in DA_PLANTS:
         M.MUT.add(name)
         try:
-            caught = [norm(a) for a in da_answers()] != base_da
+            caught = da_differs(base_da)
         finally:
             M.MUT.discard(name)
         print("  plant %-26s %s" % (name, "caught" if caught else "NOT CAUGHT"))

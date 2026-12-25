@@ -2047,8 +2047,10 @@ plant "mls decided against: the roster read is X's head, which X's signer choose
 plant "mls decided against: condition 6 is read by the causal past, not by MLS rows" src/mls.rs 'asks.iter().any(|&k| ch.reach(k).contains(&x))' 'asks.iter().any(|&k| c.g.in_past(x, k))'
 plant "mls decided against: condition 7 is read by the causal past, not by MLS rows" src/mls.rs 'ch.reach(r).contains(&x) && r != x' 'c.g.in_past(x, r)'
 plant "mls decided against: an agent is a person" src/mls.rs 'let agents = seat::agent_keys(c, st.law, st.spec);' 'let agents: BTreeSet<R::Key> = BTreeSet::new();'
-plant "mls decided against: an agent endorses" src/mls.rs 'others.retain(|k| !mine_p.contains(k) && *k != xp && !agents.contains(k));' 'others.retain(|k| !mine_p.contains(k) && *k != xp);'
+plant "mls decided against: an agent endorses" src/mls.rs '*k != xp && !agents.contains(k) && Some(k)' '*k != xp && Some(k)'
 plant "mls decided against: where an agent signs X nothing is asked of an empty O" src/mls.rs '(others.is_empty() && !x_agent)' 'others.is_empty()'
+plant "mls decided against: an agent's owner stays in O" src/mls.rs '&& !agents.contains(k) && Some(k) != x_owner.as_ref());' '&& !agents.contains(k));'
+plant "mls decided against: where no one owner of the agent is shown a person still endorses" src/mls.rs 'if no_voice {' 'if false {'
 plant "mls acknowledgement: a Commit of the reader acknowledges only what it names" src/mls.rs 'if own(y) {' 'if false {'
 plant "mls acknowledgement: a Commit of the reader's follows further_prev as well" src/mls.rs 'let mut at = r.commit_prev().and_then(held_c);' 'let mut at = r.commit_prev().and_then(held_c);
                             for f in r.commit_further_prev().iter().filter_map(held_c) {

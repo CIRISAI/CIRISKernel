@@ -697,6 +697,13 @@ class _ArmsCtx:
             ps = {ST.author_person_at(S, r["id"], r["signer"]) or r["signer"] for r in self.mine}
             self.mine = [r for r in S.Cs if (ST.author_person_at(S, r["id"], r["signer"]) or r["signer"]) in ps]
 
+    def once(self, key, build):
+        """What is found once per call (the arms are asked for every counting Welcome): `build()` the first time, then the same."""
+        memo = self.__dict__.setdefault("_once", {})
+        if key not in memo:
+            memo[key] = build()
+        return memo[key]
+
     def reach(self, row):
         """The Commits a row of the device reaches by MLS rows naming each other ("an acknowledgement is read from MLS rows only"): a Commit reaches itself and its chain (prev, further_prev); a Welcome the Commit it cites; a KeyPackage (a join row, an ask) the
         Commits it names. No other row reaches any: not a message, a resignation, a grant or a roster row."""
@@ -925,26 +932,45 @@ def decided_against_arm(S, me, w, ctx, starts):
         # names; where it seats nobody else, or X's signer is the reader's own person, nothing more is asked. The roster is the one at
         # the newest roster heads among the Commits the reader holds, not a head somebody named for X, F or Y (X's signer chooses the head
         # X names, and may sign an F of its own): MUTATIONS da_roster_of_x, da_roster_of_f, da_roster_union.
-        def real(r):
-            p = ST.author_person_at(S, r["id"], r["signer"])
-            return r["signer"] if p is None else p
-        person = (lambda r: r["signer"]) if "da_endorse_by_key" in MUT else real     # who is excluded: by person, or (the break) by key
-        mine_p = {person(r) for r in ctx.mine}
+        def build():
+            seen = {}
 
-        # the newest roster heads among the held Commits: the heads they name that no other such head has in its past; each is
-        # read through a Commit that names it (the roster at that Commit's own heads)
-        named = {h for r in ctx.commits if r.get("head") for h in r["head"] if h in S.by}
-        top = {h for h in named if not any(g != h and h in S.anc[g] for g in named)}
-        newest = sorted({min(r["id"] for r in ctx.commits if h in (r.get("head") or ())) for h in top})
+            def real(r):
+                if r["id"] not in seen:
+                    p = ST.author_person_at(S, r["id"], r["signer"])
+                    seen[r["id"]] = r["signer"] if p is None else p
+                return seen[r["id"]]
+            person = (lambda r: r["signer"]) if "da_endorse_by_key" in MUT else real     # who is excluded: by person, or (the break) by key
+            mine_p = {person(r) for r in ctx.mine}
 
-        # an agent is no person: it is in no O, endorses nothing, and where it signs X nothing is waived (an agent alone never moves a person's
-        # device). MUTATION da_agent_person reads an agent as a person.
-        agents = frozenset() if "da_agent_person" in MUT else ST.agent_keys(list(S.Cs))
+            # the newest roster heads among the held Commits: the heads they name that no other such head has in its past; each is
+            # read through a Commit that names it (the roster at that Commit's own heads)
+            named = {h for r in ctx.commits if r.get("head") for h in r["head"] if h in S.by}
+            top = {h for h in named if not any(g != h and h in S.anc[g] for g in named)}
+            newest = sorted({min(r["id"] for r in ctx.commits if h in (r.get("head") or ())) for h in top})
+
+            # an agent is no person: it is in no O, endorses nothing, and where it signs X nothing is waived (an agent alone never moves a person's
+            # device). MUTATION da_agent_person reads an agent as a person.
+            agents = frozenset() if "da_agent_person" in MUT else ST.agent_keys(list(S.Cs))
+            owners = {}                                   # an agent's owner, read once per key: the one owner reading (`seat.live_owner`)
+
+            def owner_of(k):
+                if k not in owners:
+                    owners[k] = ST.live_owner(S, k)
+                return owners[k]
+            return real, person, mine_p, newest, agents, owner_of
+
+        # found once per call (the arms are read for every counting Welcome): the persons, the newest rosters, the agents, the owners
+        real, person, mine_p, newest, agents, owner_of = ctx.once(("c7", "da_endorse_by_key" in MUT, "da_agent_person" in MUT), build)
 
         def endorsed(i):
             x = S.by[i]
             xp = person(x)
             x_agent = xp in agents and xp not in mine_p
+            # where an agent signs X its owner goes with it: not in O and no second voice; where no one owner is shown (none, or two) no person can be
+            # told apart from the owner and only another device of the reader's own person is a second voice (MUTATION da_owner_in_o keeps the owner in O)
+            x_owner = owner_of(xp) if x_agent and "da_owner_in_o" not in MUT else None
+            no_voice = x_agent and x_owner is None and "da_owner_in_o" not in MUT
             if xp in mine_p and "da_xsigner_own_off" not in MUT:
                 return True
             if "da_roster_of_x" in MUT:
@@ -960,7 +986,9 @@ def decided_against_arm(S, me, w, ctx, starts):
                 at = ST.members_at_row(S, h, ctx.room)
                 if not isinstance(at, tuple):
                     others |= set(at)
-            others -= mine_p | {xp} | agents
+            others -= mine_p | {xp} | agents | ({x_owner} if x_owner is not None else set())
+            if no_voice:
+                others = set()
             if not others and not x_agent and "da_o_unread" not in MUT:
                 return True
             for r in S.Cs:
