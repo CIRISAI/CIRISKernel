@@ -7919,6 +7919,46 @@ fn is_self_kind(k: Option<CommunityKind>) -> bool {
     matches!(k, Some(CommunityKind::SelfRoster) | Some(CommunityKind::Voice))
 }
 
+/// What [`rosters_by_key`] reads of a set of rows: for each key the founding rows of the self rosters it is live in, and the keys
+/// holding an AI agent's seat.
+#[derive(Clone, Debug)]
+struct RostersRead<I, K> {
+    rosters: BTreeMap<K, BTreeSet<I>>,
+    agents: BTreeSet<K>,
+}
+
+/// What a reading has already read of the device lists, per exact set of rows ([`CutSpec::roster_memo`]). Reading the persons behind
+/// the keys of a set builds its seats, each counted change of which is judged over its own past with the persons behind
+/// its voices: the same pasts are asked for again and again, and without a memo the cost doubled with every counted change of a room.
+/// An entry is a function of the rows, the law and the spec's facts, so a memo serves one law and one state of those facts.
+#[derive(Debug)]
+pub struct RosterMemo<I, K> {
+    read: RefCell<BTreeMap<Vec<I>, Rc<RostersRead<I, K>>>>,
+}
+
+impl<I, K> Default for RosterMemo<I, K> {
+    fn default() -> Self {
+        RosterMemo { read: RefCell::new(BTreeMap::new()) }
+    }
+}
+
+/// [`rosters_read`] through the spec's memo, or through one made here and handed to every reading below.
+fn rosters_known<R: SeatRow, S: CutSpec<R>>(rows: &[&R], law: &SeatLaw, spec: &S) -> Rc<RostersRead<R::Id, R::Key>> {
+    let Some(memo) = spec.roster_memo() else {
+        let memo = RosterMemo::default();
+        let shared = crate::cut::WithRosters::new(spec, &memo);
+        return Rc::new(rosters_read(rows, law, &shared));
+    };
+    let mut ids: Vec<R::Id> = rows.iter().map(|q| q.id().clone()).collect();
+    ids.sort();
+    if let Some(got) = memo.read.borrow().get(&ids) {
+        return Rc::clone(got);
+    }
+    let got = Rc::new(rosters_read(rows, law, spec));
+    memo.read.borrow_mut().insert(ids, Rc::clone(&got));
+    got
+}
+
 /// The self rosters each key is live in over `rows` (a row's concluded past): for every key a live seat of a self
 /// roster's own scope holds there (an object of kind [`CommunityKind::SelfRoster`] through [`SeatLaw::kinds`],
 /// admitted by its count and not evicted), the founding rows of the rosters `keep` keeps; and the keys holding an
@@ -7930,6 +7970,22 @@ pub(crate) fn rosters_by_key<'r, R: SeatRow + 'r, S: CutSpec<R>>(
     spec: &S,
     keep: &dyn Fn(&ObjOf<R>, &str, &R::Key) -> bool,
 ) -> (BTreeMap<R::Key, Vec<&'r R>>, BTreeSet<R::Key>) {
+    let read = rosters_known(rows, law, spec);
+    let mut out: BTreeMap<R::Key, Vec<&'r R>> = BTreeMap::new();
+    for g in rows.iter().copied() {
+        let Some(s) = g.scope() else { continue };
+        let o = Obj::Row(g.id().clone());
+        for (k, gs) in &read.rosters {
+            if gs.contains(g.id()) && keep(&o, s.as_ref(), k) {
+                out.entry(k.clone()).or_default().push(g);
+            }
+        }
+    }
+    (out, read.agents.clone())
+}
+
+/// The reading [`rosters_by_key`] gives, for every roster: the seats over `rows` built, and each self roster's holders read.
+fn rosters_read<R: SeatRow, S: CutSpec<R>>(rows: &[&R], law: &SeatLaw, spec: &S) -> RostersRead<R::Id, R::Key> {
     let by: BTreeMap<&R::Id, &R> = rows.iter().map(|q| (q.id(), *q)).collect();
     let get = |i: &R::Id| by.get(i).copied();
     let sc = concluded_in(spec.order(), rows.iter().copied());
@@ -7937,7 +7993,7 @@ pub(crate) fn rosters_by_key<'r, R: SeatRow + 'r, S: CutSpec<R>>(
     // the one agent recognition: an agent seat over any room, or an agent registration ([`registered_agents`])
     let agents: BTreeSet<R::Key> =
         agent_keys_of(law, rows.iter().copied(), seats.recs().iter().map(|x| (&x.k, x.scope.as_ref())));
-    let mut out: BTreeMap<R::Key, Vec<&'r R>> = BTreeMap::new();
+    let mut out: BTreeMap<R::Key, BTreeSet<R::Id>> = BTreeMap::new();
     // one self per key (CC 2.6.1.1, CC 2.6.1.7; the ruling of 2026-12-18): every founding record of one key is the ONE genesis head of its
     // roster ([`head_map`]: `seats` reads every record's object at the head), so none is skipped and each lists the keys the roster holds.
     // The roster is the genesis key plus every landed bind, less every landed eviction (CC 3.3.6.4); "never picks" stays for one
@@ -7952,15 +8008,12 @@ pub(crate) fn rosters_by_key<'r, R: SeatRow + 'r, S: CutSpec<R>>(
         }
         let Some(s) = g.scope() else { continue };
         for k in seats.holders(s.as_ref(), &o, None) {
-            if keep(&o, s.as_ref(), &k) && !revoked_itself(rows.iter().copied(), &k) {
-                let v = out.entry(k).or_default();
-                if !v.iter().any(|x| x.id() == g.id()) {
-                    v.push(g);
-                }
+            if !revoked_itself(rows.iter().copied(), &k) {
+                out.entry(k).or_default().insert(g.id().clone());
             }
         }
     }
-    (out, agents)
+    RostersRead { rosters: out, agents }
 }
 
 /// What a statement speaks for ([`Persons::statement_voice`]): the answer of one statement row.
@@ -10691,6 +10744,9 @@ pub fn for_reader<'a, R: SeatRow, S: CutSpec<R>>(
     *cache.rvoid.borrow_mut() = rv.clone();
     *cache.rpairs.borrow_mut() = pairs;
     *cache.rends.borrow_mut() = ends;
+    // one memo of the device lists read, for the whole pass, as [`conclude`] has
+    let own_memo = RosterMemo::default();
+    let spec = &crate::cut::WithRosters::new(spec, &own_memo);
     let rows: Vec<&'a R> = c.g.rows().to_vec();
     // a roster merge is concluded as for every reader: its count is on each named tip, reader-independent, and a tip
     // the reader holds void does not block it
@@ -13266,6 +13322,9 @@ pub fn conclude<'a, R: SeatRow, S: CutSpec<R>>(
     root: Option<&dyn Fn(&R) -> bool>,
 ) -> Concluded<'a, R> {
     let cache = MembersAt::<R>::default();
+    // one memo of the device lists read, for the whole pass: the rows' pasts overlap
+    let own = RosterMemo::default();
+    let spec = &crate::cut::WithRosters::new(spec, &own);
     crate::layers::conclude(kept_rows, |p| seat_rule_with(p, law, spec, other, Some(&cache), None), root)
 }
 
@@ -15187,20 +15246,6 @@ fn roster_keys<R: SeatRow, S: CutSpec<R>>(
     out
 }
 
-// the roster over `rows`, each taken as concluded, as `members_at` reads a past: no reader, every removal as made
-fn roster_over<R: SeatRow, S: CutSpec<R>>(
-    rows: Vec<&R>,
-    law: &SeatLaw,
-    spec: &S,
-    room: &ObjOf<R>,
-    scopes: &[String],
-) -> BTreeSet<R::Key> {
-    let sc = concluded_in(spec.order(), rows);
-    let none: BTreeSet<R::Id> = BTreeSet::new();
-    let seats = Seats::build(&sc, law, spec, None, Some(&none), None);
-    roster_keys(&seats, room, scopes)
-}
-
 /// **The kind of a concluded roster change** (0.5.2): what concluded row `row` changed on `room`'s roster in the
 /// reading `seats` (built with [`Seats::new`], or [`Seats::for_reader`] over [`for_reader`]'s rows). `None` where the
 /// row is not held or did not conclude; otherwise the [`RosterChange`]. The roster is [`Seats::roster`] over a
@@ -15229,6 +15274,18 @@ pub fn roster_change<R: SeatRow, S: CutSpec<R>>(
     room: &ObjOf<R>,
     row: &R::Id,
 ) -> Option<RosterChange<R::Key>> {
+    let own = RosterMemo::default();
+    let spec = crate::cut::WithRosters::new(seats.spec, &own);
+    changes_of(seats, &spec, core::slice::from_ref(room), row)?.pop()
+}
+
+/// [`roster_change`] of one row for several rosters, in their order; `spec` is the reading's, with its memo.
+fn changes_of<R: SeatRow, S: CutSpec<R>, T: CutSpec<R>>(
+    seats: &Seats<'_, '_, R, S>,
+    spec: &T,
+    rooms: &[ObjOf<R>],
+    row: &R::Id,
+) -> Option<Vec<RosterChange<R::Key>>> {
     let c = seats.c;
     let g = &c.g;
     let x = g.idx(row)?;
@@ -15240,38 +15297,49 @@ pub fn roster_change<R: SeatRow, S: CutSpec<R>>(
     if !matches!(kind, SeatKind::Offer | SeatKind::Accept | SeatKind::Withdraw | SeatKind::Unseat)
         && xr.landing().is_none()
     {
-        return Some(RosterChange::Other);
+        return Some(rooms.iter().map(|_| RosterChange::Other).collect());
     }
     let void = |j: usize| seats.stale.contains(&j) || seats.dropped.contains(g.row(j).id());
     if void(x) {
-        return Some(RosterChange::Other);
+        return Some(rooms.iter().map(|_| RosterChange::Other).collect());
     }
     let before: Vec<&R> = c.cs().iter().copied().filter(|&j| g.in_past(j, x) && !void(j)).map(|j| g.row(j)).collect();
     let mut after = before.clone();
     after.push(xr);
-    let scopes = roster_scopes(seats.law, &seats.by, room);
-    let b = roster_over(before, seats.law, seats.spec, room, &scopes);
-    let a = roster_over(after, seats.law, seats.spec, room, &scopes);
-    let added: BTreeSet<R::Key> = a.difference(&b).cloned().collect();
-    // a key this reading still seats on the roster by an offer the row has in its past: the row did not unseat it here
-    let still = |k: &R::Key| {
-        seats.recs.iter().any(|r| {
-            r.k == *k
-                && r.obj == *room
-                && scopes.iter().any(|s| seats.has(r, s))
-                && g.idx(&r.offer).is_some_and(|oi| oi == x || g.in_past(oi, x))
-        })
-    };
-    let removed: BTreeSet<R::Key> = b.difference(&a).filter(|k| !still(k)).cloned().collect();
-    Some(match (added.is_empty(), removed.is_empty()) {
-        (true, true) => RosterChange::Other,
-        (false, false) => RosterChange::Both { admitted: added, removed },
-        (false, true) => RosterChange::Admission(added),
-        (true, false) if kind == SeatKind::Withdraw && removed.len() == 1 && removed.contains(xr.signer()) => {
-            RosterChange::Resignation(xr.signer().clone())
+    // the roster over a past, each row taken as concluded, as `members_at` reads one: no reader, every removal as made. The
+    // seats are one walk whichever roster is asked, so they are built once for all of them
+    let none: BTreeSet<R::Id> = BTreeSet::new();
+    let (bc, ac) = (concluded_in(spec.order(), before), concluded_in(spec.order(), after));
+    let (bs, as_) = (
+        Seats::build(&bc, seats.law, spec, None, Some(&none), None),
+        Seats::build(&ac, seats.law, spec, None, Some(&none), None),
+    );
+    let change = |room: &ObjOf<R>| {
+        let scopes = roster_scopes(seats.law, &seats.by, room);
+        let b = roster_keys(&bs, room, &scopes);
+        let a = roster_keys(&as_, room, &scopes);
+        let added: BTreeSet<R::Key> = a.difference(&b).cloned().collect();
+        // a key this reading still seats on the roster by an offer the row has in its past: the row did not unseat it here
+        let still = |k: &R::Key| {
+            seats.recs.iter().any(|r| {
+                r.k == *k
+                    && r.obj == *room
+                    && scopes.iter().any(|s| seats.has(r, s))
+                    && g.idx(&r.offer).is_some_and(|oi| oi == x || g.in_past(oi, x))
+            })
+        };
+        let removed: BTreeSet<R::Key> = b.difference(&a).filter(|k| !still(k)).cloned().collect();
+        match (added.is_empty(), removed.is_empty()) {
+            (true, true) => RosterChange::Other,
+            (false, false) => RosterChange::Both { admitted: added, removed },
+            (false, true) => RosterChange::Admission(added),
+            (true, false) if kind == SeatKind::Withdraw && removed.len() == 1 && removed.contains(xr.signer()) => {
+                RosterChange::Resignation(xr.signer().clone())
+            }
+            (true, false) => RosterChange::Removal(removed),
         }
-        (true, false) => RosterChange::Removal(removed),
-    })
+    };
+    Some(rooms.iter().map(change).collect())
 }
 
 /// Every concluded row of `seats` that changes `room`'s roster ([`roster_change`] not [`RosterChange::Other`]), with
@@ -15281,13 +15349,16 @@ pub fn roster_changes<R: SeatRow, S: CutSpec<R>>(
     room: &ObjOf<R>,
 ) -> Vec<(R::Id, RosterChange<R::Key>)> {
     let g = &seats.c.g;
+    let own = RosterMemo::default();
+    let spec = crate::cut::WithRosters::new(seats.spec, &own);
     seats
         .c
         .cs()
         .iter()
         .filter_map(|&i| {
             let id = g.row(i).id();
-            roster_change(seats, room, id).filter(|ch| *ch != RosterChange::Other).map(|ch| (id.clone(), ch))
+            let ch = changes_of(seats, &spec, core::slice::from_ref(room), id)?.pop()?;
+            (ch != RosterChange::Other).then(|| (id.clone(), ch))
         })
         .collect()
 }
@@ -15311,11 +15382,12 @@ pub fn roster_removals<R: SeatRow, S: CutSpec<R>>(seats: &Seats<'_, '_, R, S>, r
 pub fn room_removals<R: SeatRow, S: CutSpec<R>>(seats: &Seats<'_, '_, R, S>, room: &ObjOf<R>) -> Vec<R::Id> {
     let c = seats.c;
     let g = &c.g;
-    let mut out: BTreeSet<R::Id> = roster_removals(seats, room).into_iter().collect();
     let scopes = roster_scopes(seats.law, &seats.by, room);
     let members = roster_keys(seats, room, &scopes);
+    let own = RosterMemo::default();
+    let spec = crate::cut::WithRosters::new(seats.spec, &own);
     let rows: Vec<&R> = c.cs().iter().map(|&i| g.row(i)).collect();
-    let (rosters, _) = rosters_by_key(&rows, seats.law, seats.spec, &|_, _, _| true);
+    let (rosters, _) = rosters_by_key(&rows, seats.law, &spec, &|_, _, _| true);
     let mut objs: BTreeSet<ObjOf<R>> = BTreeSet::new();
     for k in &members {
         for f in rosters.get(k).into_iter().flatten() {
@@ -15325,10 +15397,11 @@ pub fn room_removals<R: SeatRow, S: CutSpec<R>>(seats: &Seats<'_, '_, R, S>, roo
             }
         }
     }
-    for o in &objs {
-        out.extend(roster_removals(seats, o));
-    }
-    c.cs().iter().map(|&i| g.row(i).id()).filter(|id| out.contains(*id)).cloned().collect()
+    // the room's own and each member's, each row read once for all of them
+    let lists: Vec<ObjOf<R>> = core::iter::once(room.clone()).chain(objs).collect();
+    let unseats =
+        |id: &R::Id| changes_of(seats, &spec, &lists, id).is_some_and(|ch| ch.iter().any(RosterChange::unseats));
+    c.cs().iter().map(|&i| g.row(i).id()).filter(|id| unseats(id)).cloned().collect()
 }
 
 /// The rows of `of` in the past of row `b`, in the order given: the same as asking `g.in_past(q, b)` of each, but the
