@@ -679,6 +679,13 @@ def seat_cases():
                 e["facts"] = fc
                 e["standing"] = sorted(ST.election_standing(S.Cs, lambda a, b: a in S.anc[b]))
                 e["locked"] = {o: ST.room_locked(list(S.Cs), o) for o in sorted({r["obj"] for r in S.Cs if isinstance(r.get("obj"), str)})}
+                # the host's answer per room (crate `room_answer`): where the lock comes from, and the id its election has here
+                pst = lambda a, b: a in S.anc[b]
+                nm = lambda x: refs.get(x, x)
+                e["lock_since"] = {o: (lambda v: None if v is None else [v[0]] + ([[nm(i) for i in v[1]]] if len(v) > 1 else []))(
+                    ST.lock_since(list(S.Cs), pst, o)) for o in e["locked"]}
+                e["election_tips"] = {o: (lambda v: None if v is None else [nm(i) for i in v[2]])(ST.election_id(list(S.Cs), pst, o))
+                                      for o in e["locked"]}
             if asks:
                 Q = ST.Seats(S)
                 e["stands"] = [[k, sc, o, Q.stands(k, sc, o)] for k, sc, o in asks]

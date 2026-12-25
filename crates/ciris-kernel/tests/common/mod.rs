@@ -344,6 +344,12 @@ pub struct TRow {
     pub admission_quorum_basis: Option<String>,
     pub counted: Option<String>,
     pub of: Option<String>,
+    /// The election a ballot, a decline, an acceptance or a window row names (`of` or `eid` as the model's
+    /// ("election", room, tips)), an acceptance's `set`, a grace's `cand` and a landing's `held`.
+    pub election: Option<ciris_kernel::seat::ElectionId<String, String>>,
+    pub set: Vec<String>,
+    pub win_cand: Option<String>,
+    pub win_held: Option<String>,
     /// A membership acceptance's or decline's proposal (`refs.answers`).
     pub answers: Option<String>,
     pub target: Option<String>,
@@ -449,6 +455,13 @@ impl TRow {
                 _ => None,
             }
         };
+        let election = [m.get("of"), m.get("eid")].into_iter().flatten().find_map(|j| match j {
+                J::Arr(a) if a.len() == 3 && matches!(&a[0], J::Str(w) if w == "election") => Some(ciris_kernel::seat::ElectionId {
+                    room: Obj::Row(a[1].s().to_string()),
+                    tips: a[2].strs(),
+                }),
+                _ => None,
+            });
         TRow {
             id: m["id"].s().to_string(),
             names: strs(&m, "names"),
@@ -509,7 +522,11 @@ impl TRow {
             role: opt(&m, "role"),
             admission_quorum_basis: opt(&m, "admission_quorum_basis"),
             counted: opt(&m, "counted"),
-            of: opt(&m, "of"),
+            of: if matches!(m.get("of"), Some(J::Arr(_))) { None } else { opt(&m, "of") },
+            election,
+            set: strs(&m, "set"),
+            win_cand: if matches!(m.get("cand"), Some(J::Str(_))) { opt(&m, "cand") } else { None },
+            win_held: if matches!(m.get("held"), Some(J::Str(_))) { opt(&m, "held") } else { None },
             // a self roster's vote (the model's `answer` row over a roster) answers the proposal its `of` names
             answers: opt(&m, "answers").or_else(|| {
                 let vote = matches!(m.get("kind"), Some(J::Str(k)) if k == "answer")
@@ -645,6 +662,8 @@ impl SeatRow for TRow {
             "accord:lifecycle:confirmed" => SeatKind::HaltConfirmed,
             "ack" => SeatKind::Ack,
             "election_open" => SeatKind::ElectionOpen,
+            "ewin" => SeatKind::WindowHeld,
+            "eland" => SeatKind::WindowLanded,
             "proposal" => SeatKind::Proposal,
             // a self roster's vote on a proposal (objection:assent / objection:raised, CC 3.3.6.4), or its proposer's `withdraw`: the model's
             // `answer` over a roster, `obj` the roster's identity key; a window's answer (no `obj`) stays Other
@@ -834,6 +853,18 @@ impl SeatRow for TRow {
     }
     fn of(&self) -> Option<&String> {
         self.of.as_ref()
+    }
+    fn election_id(&self) -> Option<ciris_kernel::seat::ElectionId<String, String>> {
+        self.election.clone()
+    }
+    fn set(&self) -> &[String] {
+        &self.set
+    }
+    fn window_cand(&self) -> Option<&String> {
+        self.win_cand.as_ref()
+    }
+    fn window_held(&self) -> Option<&String> {
+        self.win_held.as_ref()
     }
     fn cites(&self) -> &[String] {
         &self.cites

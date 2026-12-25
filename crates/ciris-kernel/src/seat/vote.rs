@@ -86,13 +86,49 @@ impl<'c, 'a, R: SeatRow + KeyEndRow, S: CutSpec<R>> Ctx<'c, 'a, R, S> {
         seats.holders("duty", obj, None).into_iter().filter(|k| !agents.contains(k) && !registered.contains(k)).collect()
     }
 
-    /// A duty holder's key `k` still stands over `p`: it speaks for a person (`Persons::voice`), or, as a person's genesis key, the
-    /// person has another key of its own that stands (`person_keys`, the one reading of a person's keys).
+    /// The rows `p` less the election's acceptances, as a concluded set: a person is its self roster's, never a seat's (the persons of a
+    /// reading are read over these, so an acceptance's standing never waits on itself). `seat.py` `_np`.
+    fn np(&self, p: &[usize]) -> Concluded<'a, R> {
+        concluded_in(self.c.g.order(), p.iter().map(|&q| self.row(q)).filter(|r| !is_election(self.law, *r)))
+    }
+
+    /// The keys of `person` that stand over `p`: `person_keys` (the one reading of a person's keys) over the rows less the acceptances,
+    /// and a key that was ROTATED stands only through its successor (`key_end::successor`, the one reading of a rotation). A key whose
+    /// revocation does not stand while a rotation of it does lives while the key it was rotated to does; a rotated-to key that is
+    /// revoked leaves the person none (CC 2.4.1.1). `seat.py` `keys_standing`.
+    fn keys_standing(&self, p: &[usize], person: &R::Key) -> BTreeSet<R::Key> {
+        let sub = self.np(p);
+        let keys = super::person_keys(&sub, self.law, self.spec, person);
+        let roster = super::self_roster_ends(&sub, self.law, self.spec);
+        let revoked = |k: &R::Key| {
+            crate::key_end::key_ends(&sub, k, &roster).iter().any(|&(e, _)| {
+                let r = sub.g.row(e);
+                r.revocation().is_some() || super::registered_self_unseat(r, k)
+            })
+        };
+        let live = |k: &R::Key| {
+            let (mut cur, mut seen) = (k.clone(), Vec::new());
+            loop {
+                match crate::key_end::successor(&sub, &cur, None, &roster) {
+                    Some(n) if !seen.contains(&n) && n != cur => {
+                        seen.push(cur);
+                        cur = n;
+                    }
+                    _ => return !revoked(&cur),
+                }
+            }
+        };
+        keys.into_iter().filter(|k| live(k)).collect()
+    }
+
+    /// A duty holder's key `k` still stands over `p`: it speaks for a person (`Persons::voice`) whose standing keys hold it, or, as a
+    /// person's genesis key, the person has another key of its own that stands (`keys_standing`). `seat.py` `holder_stands`.
     fn holder_stands(&self, p: &[usize], k: &R::Key) -> bool {
-        let sub = concluded_in(self.c.g.order(), p.iter().map(|&q| self.c.g.row(q)));
+        let sub = self.np(p);
         let rows: Vec<&R> = sub.cs().iter().map(|&q| sub.g.row(q)).collect();
         let pp = Persons::over(&rows, self.law, self.spec, None, super::kv_of::<R, _>(self.spec));
-        pp.voice(k).is_some() || !super::person_keys(&sub, self.law, self.spec, k).is_empty()
+        let by_person = pp.voice(k).is_some_and(|rp| self.keys_standing(p, &rp).contains(k));
+        by_person || !self.keys_standing(p, k).is_empty()
     }
 
     /// A community with no person holding a duty over it in the seats over the causal past `p` (an agent holds no duty as a
@@ -185,6 +221,78 @@ impl<'c, 'a, R: SeatRow + KeyEndRow, S: CutSpec<R>> Ctx<'c, 'a, R, S> {
         tips.sort();
         Some(ElectionId { room: obj.clone(), tips })
     }
+}
+
+impl<'c, 'a, R: SeatRow + KeyEndRow, S: CutSpec<R>> Ctx<'c, 'a, R, S> {
+    /// Where a locked room's lock comes from (`seat.py` `lock_since`): `None` where the room is not locked in `p`.
+    pub(super) fn lock_since(&self, p: &[usize], obj: &ObjOf<R>) -> Option<LockSince<R::Id>> {
+        if !self.room_locked(p, obj) {
+            return None;
+        }
+        let ends: Vec<usize> = p
+            .iter()
+            .copied()
+            .filter(|&q| {
+                let r = self.row(q);
+                matches!(r.seat_kind(), SeatKind::Withdraw | SeatKind::Unseat) || r.key_revocation().is_some() || r.rotates().is_some()
+            })
+            .collect();
+        if ends.is_empty() {
+            return Some(LockSince::Founding);
+        }
+        let g = &self.c.g;
+        let mut ids: Vec<R::Id> =
+            ends.iter().filter(|&&e| !ends.iter().any(|&f| f != e && g.in_past(e, f))).map(|&e| self.row(e).id().clone()).collect();
+        ids.sort();
+        Some(LockSince::Ends(ids))
+    }
+}
+
+/// Where a room's lock comes from: the founding seated nobody who holds a duty, or the rows that end a seat and have no other such
+/// row after them (the rows to look at, not each a proof that it was the last holder's).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum LockSince<I> {
+    /// Nothing in the past ends a seat: locked from the founding.
+    Founding,
+    /// The latest rows that end a seat, in order of id.
+    Ends(Vec<I>),
+}
+
+/// What a host asks of one room at some heads of the concluded set `c`: whether it is locked there and since what, and the id its
+/// election would have there (a row that names an election names exactly this id).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct RoomAnswer<I, K> {
+    /// Locked at the heads (`law.lock` read as text, and no duty holder); `None` where the room is no community there.
+    pub locked: Option<bool>,
+    /// Where the lock comes from; `None` where not locked.
+    pub since: Option<LockSince<I>>,
+    /// The election's id read at the heads; `None` where the room is no community there.
+    pub election: Option<ElectionId<I, K>>,
+}
+
+/// The host's answer for `room` read in the concluded rows that are, or are in the causal past of, one of `heads` (none: every
+/// concluded row). `facts` are the host's, read by this question only: they never enter a cache that outlives it.
+pub fn room_answer<R: SeatRow + KeyEndRow, S: CutSpec<R>>(
+    c: &Concluded<'_, R>,
+    law: &SeatLaw,
+    spec: &S,
+    facts: &HoldFacts<R::Id, R::Key>,
+    room: &ObjOf<R>,
+    heads: Option<&[R::Id]>,
+) -> RoomAnswer<R::Id, R::Key> {
+    let memo = MembersAt::<R>::default();
+    let ctx = Ctx { c, law, spec, memo: &memo, facts };
+    let hs: Option<Vec<usize>> = heads.map(|h| h.iter().filter_map(|i| c.g.idx(i)).collect());
+    let p: Vec<usize> = c
+        .cs()
+        .iter()
+        .copied()
+        .filter(|&q| hs.as_ref().is_none_or(|h| h.iter().any(|&x| x == q || c.g.in_past(q, x))))
+        .collect();
+    let election = ctx.election_id(&p, room);
+    let in_room = election.is_some();
+    let since = ctx.lock_since(&p, room);
+    RoomAnswer { locked: in_room.then(|| since.is_some()), since, election }
 }
 
 /// An acceptance of the election: a counted offer under the ranked count.

@@ -2813,6 +2813,18 @@ def room_locked(P, obj, by=None):
     return no_duty_holder(P, obj, by)
 
 
+def lock_since(P, past, obj, by=None):
+    """Where a locked room's lock comes from, the host's answer beside `room_locked`: None where the room is not locked in P;
+    ("founding",) where nothing in P ends a seat (the founding seated nobody who holds a duty), else ("ends", ids): the rows of P that
+    end a seat (a lay-down, an unseat, a key's revocation, a rotation record) and have no other such row after them in P, in order of id.
+    They are the rows to look at, not each a proof that it was the last holder's."""
+    b = by or {q["id"]: q for q in P}
+    if not room_locked(P, obj, b): return None
+    ends = [q["id"] for q in P if q["kind"] in ("withdraw", "unseat", "revoke") or (q["kind"] == "rec" and q.get("succ_of"))]
+    if not ends: return ("founding",)
+    return ("ends", tuple(sorted(e for e in ends if not any(f != e and past(e, f) for f in ends))))
+
+
 def lock_blocks(r, P, past, by):
     """The lock stops row r (CC 4.5.13: "nobody may post, admit or act"): r is a counted act over a locked room that
     LOCK_TABLE does not exempt. MUTATION lock_unread: the lock stops nothing."""

@@ -578,8 +578,25 @@ def run_case(c, plant=None, arrive=False, rows=None):
     return FX.run_case(c, plant, arrive, rows)
 
 
+def lock_since_checks():
+    """The host's `lock_since` answer: from the founding where nothing ended a seat, the latest ends otherwise, None where not locked."""
+    bad = []
+    def ask(rows):
+        ST.forget_memos()
+        S = CK.concluded(CK.kept(rows), RULE)
+        return ST.lock_since(list(S.Cs), lambda a, b: a in S.anc[b], "g")
+    for name, rows, want in (
+            ("founded with members only", [MG3], ("founding",)),
+            ("the one moderator lays down", [G5, LM], ("ends", ("lm",))),
+            ("a held founding with a holder", [G5], None)):
+        got = ask(rows)
+        if got != want: bad.append("%s: got %s, expected %s" % (name, got, want))
+    print("lock_since:", "ok, 3 answers" if not bad else "; ".join(bad))
+    return 1 if bad else 0
+
+
 def main():
-    return FX.run(CASES, PLANTS, KINDS, kind_answer, NOT_HERE)
+    return FX.run(CASES, PLANTS, KINDS, kind_answer, NOT_HERE) or lock_since_checks()
 
 
 if __name__ == "__main__":
