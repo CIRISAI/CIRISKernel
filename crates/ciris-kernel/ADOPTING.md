@@ -563,6 +563,10 @@ epoch); one device mints one key per epoch, so no two keys share the three.
   `removals = seat::room_removals(&seats, &room)`. `Some(mint)`: seal under it, the writer's own current key
   (`epoch::current`: its mint with the greatest epoch). `None`: mint first. A writer never seals under another
   minter's key;
+- a key just minted has no grant row yet, and `epoch::mint_covers` answers `false` for it: no writer seals under a key nobody was
+  given. Its FIRST grants need no such answer: until they are made nobody else holds the key. They go to the wrap set, each with every
+  removal held in its past. Store each grant row before sending it; where it is not certain that no grant went out (a restored store),
+  drop the key and mint again; and never keep two keys that have no grant row, since both would take the same epoch number;
 - `seat::room_removals` is the room's roster removals (a resignation among them) and, for each key on the room's
   roster, the concluded removals of the self or voice roster it holds a seat of: an occurrence evicted from its
   person's self roster, or a room key evicted from its voice (CC 4.4.3.22: "A device revoked from a member who stays
@@ -2336,6 +2340,27 @@ yours (see above) and you gather the Commits of a group.
   of a seated member takes a leaf with no change of the roster. `welcome_starts` and the `_from` readings take `me` as the
   reader's DEVICE keys: a Welcome makes a start only where the Commit spends a KeyPackage signed by a key of `me` that serves
   the member; a Welcome for a sibling device of the same member gives no start.
+- **A reader whose line was decided against is started again (0.12.2, "decided against").** `mls::welcome_starts` (and so `branch_standing_from`,
+  `commit_head_from` and `commit_delta_from`) answers yes for more Welcomes and, for a row that was no MLS row, no for some it said yes to; no signature changes.
+  Pinned text: CIRISConstitution rc24 `0e67aeec`, CC 5.1 "A reader's start". The rule and its seven conditions are in the CHANGELOG and in `models/causal_kernel/DECIDED_AGAINST.md`, which states them. A Welcome that counts also makes the
+  Commit Y it cites a start where every current start of the reader is decided against by a Commit X, with an ask of the reader (a KeyPackage naming a Commit
+  that reaches X, spent by Y) and, where another person is seated, that person's or another device's row reaching X.
+  **What a client does, in order:** (1) it holds a Commit X that names its line in `further_prev` and it cannot apply it; (2) it places a fresh KeyPackage row that
+  names X; (3) a member other than X's signer, or another device of the reader's own person, adds it again, in a Commit Y after X that cites that KeyPackage; (4) it
+  takes the Welcome of Y in place of the group it holds for that `gen` and `call`, and places its join row naming Y, **before any other row**. A Welcome citing X
+  itself can never be such a start.
+  **Acknowledgement is by naming.** A row of the device acknowledges a Commit only where it is a Commit, a Welcome or a KeyPackage and names it (a Commit the
+  reader signed acknowledges its `prev` line); a message, a resignation, a grant or a roster row acknowledges nothing, however the Commit comes to be in its causal
+  past. The device is the keys of `me`, never its person. So the join row names exactly one Commit and comes first; a device that places it late is no worse off than
+  before except where it signed a Commit without it (the Commit then acknowledges its own line).
+  **What a host supplies** (each default is none or no, so a fact not supplied gives no start, never a wrong one): `is_commit`, `commit_prev`, `commit_further_prev`,
+  `head`, `commit_mls` and `version_mls`, `commit_call`, `commit_leaves` (for Y through the Welcome counting; for X and its chain only where held), `commit_cites` and
+  `is_key_package`, `welcome_commit`, `welcome_joiner`, `is_welcome`, the row's signer and names, `seat::author_person_at` and `seat::members_at_row`, and agent
+  recognition (`seat::agent_keys`, from the seat or the registration) and the agent's owner (`seat::live_owner`: the owner binding rows; none stated reads as "no owner shown") for 7. In a private room the person is the voice, read through its roster by the same function.
+  **A host notices a fact it does not supply** by replaying `tests/fixtures/mls_m13.json`'s `starts` cases through its adapter (as `tests/mls_commit.rs` does): a case the
+  crate answers yes and the adapter answers no names it. `commit_leaves` can hide: a host that supplies trees only for Y gets the same answers as one that supplies all of
+  them, by design; one that supplies none gets no start, because the Welcome does not count without Y's tree.
+  Cost: for each target (a start, a deciding Commit, Y) the Commits that have it in their chain are found once, in one walk; no chain is kept for a Commit. `tests/mls_commit.rs` counts the reads and the heap held for 10, 100, 400 and 2,000 Commits.
 - **`mls::key_package_served(&c, &law, &spec, &who, &room, &commits, &package) -> bool`** (0.6.21, M12): whether a store
   serves the KeyPackage. It is held and a KeyPackage (`CommitRow::is_key_package`, default false: the adopter
   presents it); an ordinary one is served while unspent (`key_package_spent_by` empty); one stating `last_resort` is
