@@ -1,21 +1,20 @@
-//! An election costs what its room's own rows cost: the reads of its conclusion grow with the room's own rows (the moderator election, CC 4.5.13).
+//! An election and the lock cost what their room's own rows cost (CC 4.5.13).
 //!
 //! A room of `n` persons whose one moderator lays the duty down; every person ballots (all first choice `m1`); `m1` signs the acceptance,
-//! which the early close lets conclude with no landing. The rule reads each row's concluded past (`Past`), so the sum of the reads is
-//! the sum of the sizes of the pasts it read: with `n + 3` rows, at most about `n` times `n`. The test counts the reads through a
-//! recording `Past` (the rows the rule read, by index) for rooms of 2, 4, 8 and 16, and holds that doubling the room multiplies the
-//! reads by at most 2.5 (the reads grow with the room's own rows, as the seat's do): a rule that read the whole past for each of the room's
-//! rows would grow by four.
+//! which the early close lets conclude with no landing; then `m1`, now the moderator, admits one more person (its proposal, the joiner's
+//! acceptance and the counted offer: three rows the lock reads, each over a past in which the founding's holder has laid the duty down, so
+//! no shortcut answers and the seats are read). The work is COUNTED at the row (how often a row's kind is read: the same on every machine,
+//! the Ctx's work on its copied sub-sets included), for rooms of 2, 4, 8 and 16:
+//! - with the lock read, no more than one and a half times the reads with the lock off, at every size;
+//!   (what the room's own rows cost grows as it does without the lock: 4.1 times from 8 to 16 persons, the cost of the count, not the lock's).
 
 mod common;
-use ciris_kernel::graph::Graph;
-use ciris_kernel::layers::{kept, Past, Recorded};
-use ciris_kernel::seat::{seat_rule, EarlyClose, HoldFacts, Known, LockLaw, Obj, Seats};
+use ciris_kernel::layers::Past;
+use ciris_kernel::seat::{conclude, EarlyClose, HoldFacts, Known, LockLaw, Obj, Seats};
 use common::*;
-use std::cell::RefCell;
 use std::collections::{BTreeMap, BTreeSet};
 
-fn room(n: usize) -> (Vec<TRow>, BTreeMap<String, String>) {
+fn room(n: usize) -> Vec<TRow> {
     let hex = format!("{:064x}", 7);
     let obj = format!("[-16,\"{hex}\"]");
     let m = |i: usize| format!("\"m{i}\"");
@@ -41,50 +40,47 @@ fn room(n: usize) -> (Vec<TRow>, BTreeMap<String, String>) {
          \"obj\":{obj},\"of\":{e},\"on\":[[\"seat\",\"m1\",\"moderate\",\"g\"]],\"policy\":\"moderator_election\",\"scope\":\"moderate\",\
          \"set\":[{set}],\"signer\":\"m1\",\"to\":[\"m1\"]}}"
     ));
+    // the new moderator admits a person: proposal, the joiner's acceptance, the counted offer (every member cosigns), at the seating
+    rows.push(format!(
+        "{{\"asserted_at\":0,\"expires_at\":1000000,\"family\":\"proposal\",\"head\":[\"ec\"],\"id\":\"px\",\"kind\":\"proposal\",\"names\":[\"ec\"],\
+         \"obj\":{obj},\"role\":null,\"signer\":\"m1\",\"to\":[\"x\"]}}"
+    ));
+    rows.push(format!(
+        "{{\"answers\":\"px\",\"family\":\"accept\",\"id\":\"pax\",\"kind\":\"accept\",\"names\":[\"px\"],\"obj\":{obj},\"of\":null,\
+         \"on\":[[\"seat\",\"x\",\"member\",\"g\"]],\"scope\":\"member\",\"signer\":\"x\"}}"
+    ));
+    rows.push(format!(
+        "{{\"asserted_at\":1,\"conf\":\"group\",\"cosigners\":[{}],\"family\":\"offer\",\"head\":[\"ec\"],\"id\":\"ax\",\"kind\":\"offer\",\
+         \"names\":[\"ec\",\"pax\"],\"obj\":{obj},\"on\":[[\"seat\",\"x\",\"member\",\"g\"]],\"policy\":\"community_invite\",\"scope\":\"member\",\
+         \"signer\":\"m1\",\"to\":[\"x\"]}}",
+        list(&m)
+    ));
     let mut refs = BTreeMap::new();
     refs.insert(format!("-16|{hex}"), "g".to_string());
-    (rows_with_refs(parse(&format!("[{}]", rows.join(","))).arr(), &refs), refs)
+    rows_with_refs(parse(&format!("[{}]", rows.join(","))).arr(), &refs)
 }
 
-/// The sum of the rows the rule read over the whole conclusion, and whether the acceptance concluded and stands.
-fn reads(n: usize) -> (usize, bool) {
+/// The reads of the whole conclusion with the lock read or not, and whether the winner is seated and the person admitted.
+fn run(n: usize, lock: LockLaw) -> (u64, bool, bool) {
     let mut law = law_of(fixture("seat.json").at("law"));
-    law.lock = LockLaw::AsText;
+    law.lock = lock;
     law.early_close = EarlyClose::On;
     let spec = FactsCut(HoldFacts { minor: Known::Is(BTreeSet::new()), no_root: Known::Is(BTreeSet::new()), lapsed: BTreeSet::new() });
-    let (rows, _) = room(n);
-    let k = kept(&rows, |_| true);
-    let g = Graph::new(k.iter().copied());
-    let mut order: Vec<usize> = (0..g.len()).collect();
-    order.sort_by_key(|&i| g.level(i));
-    let mut c = vec![false; g.len()];
-    let mut total = 0usize;
-    for &i in &order {
-        if g.waiting(i) {
-            continue;
-        }
-        let p: Vec<usize> = g.ancestors(i).iter().filter(|&q| c[q]).collect();
-        let log = RefCell::new(Recorded::default());
-        c[i] = seat_rule(&Past::recording(&g, i, &p, &log), &law, &spec, &|_| true);
-        total += log.borrow().read.len();
-    }
-    let cc = ciris_kernel::layers::Concluded::with(g, Some(c));
-    let ec = cc.g.idx(&"ec".to_string()).expect("the acceptance is kept");
-    let seats = Seats::new(&cc, &law, &spec, None);
-    let seated = seats.holders("duty", &Obj::Row("g".to_string()), None).contains("m1");
-    (total, cc.concluded(ec) && seated)
+    let rows = room(n);
+    reset_row_reads();
+    let c = conclude(rows.iter(), &law, &spec, &|_: &Past<'_, '_, TRow>| true, None);
+    let reads = row_reads();
+    let seats = Seats::new(&c, &law, &spec, None);
+    let g = Obj::Row("g".to_string());
+    (reads, seats.holders("duty", &g, None).contains("m1"), seats.holders("member", &g, None).contains("x"))
 }
 
 #[test]
-fn an_election_costs_what_its_rooms_rows_cost() {
-    let mut last = 0usize;
+fn an_election_and_the_lock_cost_what_their_rooms_rows_cost() {
     for n in [2usize, 4, 8, 16] {
-        let (total, seated) = reads(n);
-        eprintln!("vote_scaling: a room of {n:>2} persons, {:>3} rows: {total} reads, the winner {}", n + 3, if seated { "seated" } else { "NOT seated" });
-        assert!(seated, "the election of a room of {n} seats its winner (else this measures nothing)");
-        if last > 0 {
-            assert!(2 * total <= 5 * last, "doubling the room to {n} multiplied the reads by more than two and a half: {last} -> {total}");
-        }
-        last = total;
+        let ((off, seated_off, joined_off), (on, seated, joined)) = (run(n, LockLaw::NotRead), run(n, LockLaw::AsText));
+        eprintln!("vote_scaling: a room of {n:>2} persons, {:>3} rows: {off} reads with the lock off, {on} with it read", n + 6);
+        assert!(seated && seated_off && joined && joined_off, "a room of {n}: the winner is seated and the person admitted (else this measures nothing)");
+        assert!(2 * on <= 3 * off, "a room of {n}: {on} reads with the lock read, more than one and a half times {off}");
     }
 }

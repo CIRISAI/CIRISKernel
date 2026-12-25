@@ -209,7 +209,123 @@ impl<'c, 'a, R: SeatRow + KeyEndRow, S: CutSpec<R>> Ctx<'c, 'a, R, S> {
         if self.id_seats(g).iter().any(|s| !agents.contains(&s.1)) && self.none_lapsed() && !p.iter().any(ends) {
             return false;
         }
+        // a sharper sufficient condition, with no seats built (`seat.py` `_holder_untouched`): a holder of the founding whose seat no row of
+        // the past can have ended still holds, whoever else has left. In doubt it says no, and the seats are read.
+        if self.holder_untouched(p, g, &agents) {
+            return false;
+        }
+        self.no_duty_holder_full(p, obj)
+    }
+
+    /// [`Ctx::no_duty_holder`] without any shortcut: the seats are read. For the test that holds the two readings equal.
+    pub(super) fn no_duty_holder_full(&self, p: &[usize], obj: &ObjOf<R>) -> bool {
+        if self.community(p, obj).is_none() {
+            return false;
+        }
         !self.duty_holders(p, obj).into_iter().any(|k| self.holder_stands(p, &k))
+    }
+
+    /// Sufficient, never necessary, for "the room has a duty holder": some non-agent holder `k` of the room, seated by founding `g` or by a
+    /// conferral of a duty that `k` accepted (a counted one or the lone holder's own; `k` a member), whose seat NO row of `p` can have
+    /// ended: no withdrawal signed by `k` or by a key of `k`'s person, or aimed at a row that seats `k`; no unseat naming a key of `k`'s
+    /// person; no revocation or rotation of one; no merge, landing or dissolution; no stated end. `seat.py` `_holder_untouched`;
+    /// `check_lock_shortcut.py` and `tests/vote_shortcut.rs` hold the two readings equal on every world.
+    fn holder_untouched(&self, p: &[usize], g: &R, agents: &BTreeSet<R::Key>) -> bool {
+        if !self.none_lapsed() || p.iter().any(|&q| super::is_dissolve(self.row(q)) && self.row(q).obj() == g.obj()) {
+            return false;
+        }
+        let room = Obj::Row(g.id().clone());
+        let decl: Vec<&str> = g.duties().iter().map(|d| d.as_ref()).filter(|d| !roster_word(d)).collect();
+        let roster = |sc: &R::Word| self.law.roster_seats.iter().any(|x| x == sc.as_ref());
+        let rows: Vec<&R> = p.iter().map(|&q| self.row(q)).collect();
+        let mut cands: BTreeMap<R::Key, BTreeSet<&R::Id>> = BTreeMap::new();
+        for s in self.id_seats(g) {
+            if !agents.contains(&s.1) {
+                cands.entry(s.1).or_default().insert(g.id());
+            }
+        }
+        let members: BTreeSet<&R::Key> = g
+            .to()
+            .iter()
+            .chain(
+                rows.iter()
+                    .filter(|r| {
+                        r.seat_kind() == SeatKind::Offer
+                            && r.obj().as_ref() == Some(&room)
+                            && r.conf() == Some(super::Conf::Group)
+                            && r.scope().is_some_and(roster)
+                    })
+                    .flat_map(|r| r.to().iter()),
+            )
+            .collect();
+        for c in rows.iter().filter(|c| {
+            c.seat_kind() == SeatKind::Offer
+                && c.obj().as_ref() == Some(&room)
+                && c.id() != g.id()
+                && matches!(c.conf(), Some(super::Conf::Own | super::Conf::Group))
+                && c.to().len() == 1
+                && c.scope().is_some_and(|sc| !roster(sc) && self.law.is_duty(sc.as_ref(), &decl))
+        }) {
+            let k = &c.to()[0];
+            let acc: Vec<&R::Id> = rows
+                .iter()
+                .filter(|a| a.seat_kind() == SeatKind::Accept && a.of() == Some(c.id()) && a.signer() == k)
+                .map(|a| a.id())
+                .collect();
+            let signed = c.signer() == k || c.cosigners().contains(k);
+            if agents.contains(k) || !members.contains(k) || !(signed || !acc.is_empty()) {
+                continue;
+            }
+            let e = cands.entry(k.clone()).or_default();
+            e.insert(c.id());
+            e.extend(acc);
+        }
+        if cands.is_empty() {
+            return false;
+        }
+        let ends: Vec<&R> = rows
+            .iter()
+            .copied()
+            .filter(|r| {
+                matches!(r.seat_kind(), SeatKind::Withdraw | SeatKind::Unseat)
+                    || r.key_revocation().is_some()
+                    || r.landing().is_some()
+                    || r.merge()
+                    || r.rotates().is_some()
+                    || r.record().is_some_and(|x| x.succ_of.is_some())
+            })
+            .collect();
+        if ends.is_empty() {
+            return true;
+        }
+        let named: Vec<(R::Key, BTreeSet<R::Key>)> =
+            self.self_founders(p).into_iter().map(|person| { let n = self.keys_named_for(p, &person); (person, n) }).collect();
+        cands.iter().any(|(k, seating_own)| {
+            let mut rel: BTreeSet<&R::Key> = BTreeSet::from([k]);
+            for (person, n) in &named {
+                if n.contains(k) {
+                    rel.extend(n.iter());
+                    rel.insert(person);
+                }
+            }
+            let mut seating: BTreeSet<&R::Id> = seating_own.clone();
+            seating.extend(rows.iter().filter(|r| r.to().contains(k) && r.scope().is_some_and(roster)).map(|r| r.id()));
+            !ends.iter().any(|r| match r.seat_kind() {
+                SeatKind::Withdraw => rel.contains(r.signer()) || r.target().is_some_and(|t| seating.contains(t)),
+                SeatKind::Unseat => r.to().iter().any(|x| rel.contains(x)) || rel.contains(r.signer()),
+                _ => {
+                    if let Some(x) = r.key_revocation() {
+                        rel.contains(x)
+                    } else if let Some((old, new)) = r.rotates() {
+                        rel.contains(old) || rel.contains(new)
+                    } else if let Some(x) = r.record().and_then(|x| x.succ_of.map(|o| (o, x.key))) {
+                        rel.contains(x.0) || rel.contains(x.1)
+                    } else {
+                        true // a merge, a landing: in doubt
+                    }
+                }
+            })
+        })
     }
 
     /// Room `obj` is LOCKED in the causal past `p` (CC 4.5.13): it has no duty holder there, unless `law.lock` is not read.
@@ -535,6 +651,7 @@ pub(super) fn lock_stops<'a, R: SeatRow + 'a, S: CutSpec<R>>(
     p: &crate::layers::Past<'_, 'a, R>,
     law: &SeatLaw,
     spec: &S,
+    cache: Option<&MembersAt<R>>,
     r: &'a R,
 ) -> bool {
     if law.lock == super::LockLaw::NotRead {
@@ -553,9 +670,28 @@ pub(super) fn lock_stops<'a, R: SeatRow + 'a, S: CutSpec<R>>(
     if obj == own || p.get(rid).is_none() {
         return false;
     }
+    // the lock's verdict is read in the row's own causal past alone, alike on every node: a reader's line, void and seat ends decide nothing.
+    // It is a function of the rows of that past and the room, so the pass keeps it: the rows of one admission (its proposal, the joiner's
+    // acceptance, the counted offer) and a row asked again by a recount are read over pasts that differ by few rows, and the same past
+    // twice is read once.
+    // The handshake rows of an admission (a proposal, and the joiner's answer to it) are no part of the key: they seat nobody and end no
+    // seat, so the proposal, the answer and the offer of one admission are read over pasts that differ by them alone and share one reading
+    // (`tests/vote_memo.rs` holds the pass's answers equal to the unshared ones on every scenario).
+    let key = cache.map(|_| {
+        let inert = |q: &R| q.seat_kind() == SeatKind::Proposal || (q.seat_kind() == SeatKind::Accept && q.answers().is_some());
+        (p.rows().filter(|q| !inert(q)).map(|q| q.id().clone()).collect::<Vec<R::Id>>(), obj.clone())
+    });
+    if let (Some(c), Some(k)) = (cache, &key) {
+        if let Some(v) = c.locks.borrow().get(k) {
+            return *v;
+        }
+    }
     let sub = concluded_in(p.order(), p.rows());
-    // the lock's verdict is read in the row's own causal past alone, alike on every node: a reader's line, void and seat ends decide nothing
-    spec.room_locked(&sub, law, &obj, &BTreeSet::new())
+    let locked = spec.room_locked(&sub, law, &obj, &BTreeSet::new());
+    if let (Some(c), Some(k)) = (cache, key) {
+        c.locks.borrow_mut().insert(k, locked);
+    }
+    locked
 }
 
 /// Whether an adopter's own [`CutSpec`] answers the election, which it gives through the kernel: the names of the answers it does NOT give
@@ -590,4 +726,18 @@ pub fn election_wiring<R: SeatRow + KeyEndRow, S: CutSpec<R>>(
         out.push("room_locked");
     }
     out
+}
+
+/// [`room_locked_in`] with no shortcut: the seats are read whatever the past holds. A test holds it equal to [`room_locked_in`] (the shortcuts
+/// answer "not locked" only where the full reading does); a host has no use for it.
+pub fn room_locked_in_full<R: SeatRow + KeyEndRow, S: CutSpec<R>>(
+    c: &Concluded<'_, R>,
+    law: &SeatLaw,
+    spec: &S,
+    obj: &ObjOf<R>,
+    untaken: &BTreeSet<R::Id>,
+) -> bool {
+    let memo = MembersAt::<R>::default();
+    let ctx = Ctx::new(c, law, spec, &memo, untaken);
+    law.lock != super::LockLaw::NotRead && ctx.no_duty_holder_full(c.cs(), obj)
 }

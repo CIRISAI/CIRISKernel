@@ -449,6 +449,18 @@ case("Z3", "A's key is seated in the lists of two persons, B and C: it speaks fo
      [room(3), _SBc, _SCc, _rA, wb("bB", "B", "B", names=("rvA", "SB", "SC")), wb("bC", "C", "B", names=("rvA", "SB", "SC")),
       acc("ec", "B", ("bB", "bC", "rvA"), names=("rvA", "SB", "SC"))], MOD("B"), "R26", early="on")
 
+
+_H5 = [wb("ba", "A", "B"), wb("bb", "B", "B"), wb("bc", "C", "C"), wb("bd", "D", "C"), wb("be", "E", "C")]
+# a second acceptance of an election with the first standing in its past (R17): the id read in its own past names the first, so the id it
+# states is no longer the one read (R6 implies it: no plant of its own can change an answer); and the seating is the winner's own (R11): an
+# acceptance of C that B signs, C cosigning, is no seating of C
+case("A90", "C is seated by its acceptance; a second acceptance of the same election that has the first in its past concludes nothing",
+     [G5, LM] + _H5 + [acc("ec", "C", ids(_H5)), acc("ec2", "C", ids(_H5), extra=("ec",))],
+     [("C", "moderate", T), ("ec2", "concludes", F)], "R17 (implied by R6)", early="on")
+case("A91", "an acceptance of C signed by B, C cosigning, is no seating of C (the seating is the winner's own)",
+     [G5, LM] + _H5 + [dict(acc("ec", "C", ids(_H5)), signer="B", cosigners=("C",))],
+     [("C", "moderate", F), ("ec", "concludes", F)], "R11", early="on")
+
 # a key that was ROTATED is not a key that ended (CC 2.4.1.1; the ruling (1) on r114, key_end.revocation_stands): a revocation is no end
 # while a rotation of the key stands, in its past or concurrent with it; a rotation with the revocation in ITS past concludes nothing;
 # a person lives through the key she was rotated to (a rotated-to key that is revoked leaves her none) and the roster's void of a rotation
@@ -580,6 +592,7 @@ PLANTS = [
     ("rotation_chain_unread", "rotation_chain_unread", "R26 a person lives through the key she was rotated to (the chain unread)"),
     ("revocation_without_rotation", "ke:retired_key_revokes", "R26 a revocation read without the rotation concurrent with it"),
     ("named_holder_read", "named_holder_read", "R26 a revoked device key is its person's where a roster only names it"),
+    ("seating_any_signer", "seating_any_signer", "R11 a seating signed by another than the winner concludes"),
     ("device_two_persons", "device_two_persons", "R26 a key seated in two persons' rosters speaks for the first"),
     ("device_holder_unread", "device_holder_unread", "R26 a revoked device key holds nothing, whatever its person has"),
     ("holder_keys_unread", "holder_keys_unread", "R26 a holder with no key that stands still holds"),

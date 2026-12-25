@@ -239,6 +239,8 @@ impl<'c, 'a, R: SeatRow + KeyEndRow, S: CutSpec<R>> Ctx<'c, 'a, R, S> {
         if !self.no_duty_holder(p, &obj) {
             return Err(ViewStop::NotLocked);
         }
+        // R17 is implied by R6 where the standing acceptance counts as a seating row (the id read in this past then names it): kept as the
+        // model keeps it, and shown by case A90, which no plant of its own can change
         let stand = self.standing(p);
         if p.iter().any(|q| stand.contains(q) && is_election(self.law, self.row(*q)) && self.row(*q).election_id().as_ref() == Some(&e)) {
             return Err(ViewStop::StandingInPast);

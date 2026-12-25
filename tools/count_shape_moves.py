@@ -118,7 +118,7 @@ def _unbound(fn):
         return fn()
 
 
-ALL = ("election_close key_end_counts key_person resignation acts room_keys roster_change roster_merge trust_rows "
+ALL = ("key_end_counts key_person resignation acts room_keys roster_change roster_merge trust_rows "
        "charter consent audience purge versions key_end window_bound epoch route_row route_row_worlds conferral_two "
        "conferral_end conferral_content conferral_content_worlds tables").split()
 
@@ -126,7 +126,6 @@ ALL = ("election_close key_end_counts key_person resignation acts room_keys rost
 def other(fixture):
     """Another fixture: its generator run under the reading, compared element by element with the stored file."""
     gens = {
-        "election_close": lambda: KF.election_close_cases(),
         "key_end_counts": lambda: KF.key_view_cases(),
         "key_person": lambda: KF.key_person_cases(),
         "resignation": lambda: KF.resignation_cases(),

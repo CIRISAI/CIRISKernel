@@ -2793,6 +2793,49 @@ class _alike:
         if getattr(self, "pushed", False): _RVOID.pop(); _RENDS.pop()
 
 
+def _holder_untouched(P, g, ag):
+    """Sufficient, never necessary, for "the room has a duty holder": some non-agent holder k of the room, seated by the founding g or by a
+    conferral of a duty that k accepted (a counted or the lone holder's own, k a member), whose seat NO row of P can have ended: no
+    withdrawal signed by k or by a key of k's person, or aimed at a row that seats k; no unseat naming a key of k's person; no revocation or
+    rotation of one; no merge, landing or dissolution; no stated end. In doubt it says no, and the full reading decides (MUTATION
+    touched_unread: the rows that can end a seat are not looked at; conferral_unread: only the founding's holders are candidates)."""
+    if SEAT_LAPSED[-1] or any(is_dissolve(q) and q.get("obj") == g["id"] for q in P): return False
+    by = {q["id"]: q for q in P}
+    room, decl = g["id"], declared(by, g["id"])
+    cands = {}                                   # holder key -> the rows that seat it
+    for _, k, _ in id_seats(g):
+        if k not in ag: cands.setdefault(k, set()).add(room)
+    if "conferral_unread" not in MUT:
+        members = {k for k in g.get("to", ())} | {k for q in P if q["kind"] == "offer" and q.get("obj") == room and q.get("scope") in ROSTER_SEATS
+                                                   and q.get("conf") == "group" for k in q.get("to", ())}
+        for c in P:
+            if c["kind"] != "offer" or c.get("obj") != room or c["id"] == room or c.get("conf") not in ("self", "group"): continue
+            if not (c.get("scope") and c["scope"] not in ROSTER_SEATS and is_duty(c["scope"], decl)) or len(c.get("to", ())) != 1: continue
+            k = c["to"][0]
+            acc = [a["id"] for a in P if a["kind"] == "accept" and a.get("of") == c["id"] and a["signer"] == k]
+            if k in ag or k not in members or not (acc or k in (c["signer"],) + tuple(c.get("cosigners", ()))): continue
+            cands.setdefault(k, set()).update([c["id"]] + acc)
+    if not cands: return False
+    ends = [q for q in P if q["kind"] in ("withdraw", "unseat", "revoke", "landing") or q.get("merge")
+            or (q["kind"] == "rec" and q.get("succ_of"))]
+    if "touched_unread" in MUT or not ends: return True
+    persons = {x["signer"] for x in P if x["kind"] == "offer" and x.get("obj") == x["id"] and kind_of(by, x["id"]) in SELF_KINDS}
+    named_by = {p: keys_named_for(P, p) for p in persons}
+    for k in sorted(cands):
+        rel = {k}
+        for p, named in named_by.items():
+            if k in named: rel |= named | {p}
+        seating = cands[k] | {x["id"] for x in P if k in x.get("to", ()) and x.get("scope") in ROSTER_SEATS}
+        def touches(q):
+            if q["kind"] == "withdraw": return q["signer"] in rel or q.get("target") in seating
+            if q["kind"] == "unseat": return bool(set(q.get("to", ())) & rel) or q["signer"] in rel
+            if q["kind"] == "revoke": return q.get("key", q["signer"]) in rel
+            if q["kind"] == "rec": return q.get("succ_of") in rel or q.get("key") in rel
+            return True                                                    # a merge, a landing: in doubt
+        if not any(touches(q) for q in ends): return True
+    return False
+
+
 def no_duty_holder(P, obj, by=None):
     """A community with no person holding a duty over it in the seats over the causal past P (the agents apart: an agent
     holds no duty as a person). The fact the election needs (CC 4.5.13: "a community with no duty holder left"); from the
@@ -2811,6 +2854,9 @@ def no_duty_holder(P, obj, by=None):
         if seats_nonagent and not SEAT_LAPSED[-1] and not any(
                 q["kind"] in ("withdraw", "unseat", "revoke") or (q["kind"] == "rec" and q.get("succ_of")) for q in P):
             return False
+        # a sharper sufficient condition, with no seats built: a duty holder of the founding, no agent, whose seat no row of the past can have
+        # ended, still holds, whoever else has left (MUTATION shortcut_off: the full reading only, to compare the two on every world)
+        if "shortcut_off" not in MUT and _holder_untouched(P, g, ag): return False
         Q = seats_of(taken(P))
         hold = Q.holders("duty", obj) - Q.holders(AGENT, obj)
         if "laydown_by_removed_vacates" in MUT and any(q["kind"] == "withdraw" and q.get("scope") for q in P): hold = set()   # MUTATION: any lay-down, a removed key's too, empties the room
@@ -2988,6 +3034,8 @@ def acceptance_view(a, P, past):
         if kind_of(by, obj) != "community": return None
         if "id_stated_unread" not in MUT and election_id(P, past, obj) != E: return None            # R6
         if "lock_unread_election" not in MUT and not no_duty_holder(P, obj, by): return None       # R26
+        # R17 is implied by R6 where the standing acceptance counts as a seating row (the id read in the acceptance's past then names it, and the id
+        # it states no longer matches): case A90 shows the answer, and no plant of its own can change one
         if "standing_in_past_unread" not in MUT:                                                    # R17
             st = election_standing(P, past)
             if any(q["id"] in st and q.get("of") == E for q in P if is_election(q)): return None

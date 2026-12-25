@@ -108,7 +108,7 @@ def _open(rows):
         tr = {r["id"]: new.get(id(r), r) for r in rows}
         for r in rows:
             x = tr[r["id"]]
-            if _legacy(r) or x["kind"] not in ("offer", "unseat") or x.get("conf") != "group" or not x.get("head"): continue
+            if _legacy(r) or x["kind"] not in ("offer", "unseat") or x.get("conf") != "group" or not x.get("head") or x.get("keep_head"): continue
             if not any(i in wins for i in up(r["id"])): continue
             obj = x.get("obj")
             ch = [tr[i] for i in up(r["id"]) if i in tr and ST.change(tr[i], obj, tr)]

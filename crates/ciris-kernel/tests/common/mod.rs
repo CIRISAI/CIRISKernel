@@ -639,12 +639,26 @@ impl Row for TRow {
     }
 }
 
+thread_local! {
+    /// How many times a row's kind was read through the row (the work done, the same on every machine): `reset_row_reads`, `row_reads`.
+    static ROW_READS: std::cell::Cell<u64> = const { std::cell::Cell::new(0) };
+}
+
+pub fn reset_row_reads() {
+    ROW_READS.with(|c| c.set(0));
+}
+
+pub fn row_reads() -> u64 {
+    ROW_READS.with(|c| c.get())
+}
+
 impl SeatRow for TRow {
     type Word = String;
     fn word(s: &'static str) -> String {
         s.into()
     }
     fn seat_kind(&self) -> SeatKind {
+        ROW_READS.with(|c| c.set(c.get() + 1));
         match self.kind.as_str() {
             "offer" => SeatKind::Offer,
             "accept" => SeatKind::Accept,

@@ -234,3 +234,5 @@ poll_count.py: the count of a choice from a tally
 the host's answer for a room against check_election.py (locked, since, id)
 the moderator election's acceptances against check_election.py and check_election_close.py
 the election and the lock read alike for every reader
+the pass's memo of the lock against the model's rows concluded
+the lock's shortcuts against the seats

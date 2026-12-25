@@ -3158,6 +3158,9 @@ plant 'election R22: a grace that overflows in ticks passes a candidate over (ov
 plant 'reader line: a holder'"'"'s own end of their own seat is behind a reader'"'"'s line (own_end_behind_line)' src/seat.rs '        if sg(wr).iter().any(|k| holders.contains(k)) {
             continue;' '        if false && sg(wr).iter().any(|k| holders.contains(k)) {
             continue;'
+plant 'election R11: a seating signed by another than the winner concludes (seating_any_signer)' src/seat/vote/count.rs 'order.contains(me) && r.signer() == me' 'order.contains(me)'
+plant 'lock: the pass'"'"'s memo shares every past (lock_memo_shared)' src/seat/vote.rs '(p.rows().filter(|q| !inert(q)).map(|q| q.id().clone()).collect::<Vec<R::Id>>(), obj.clone())' '(p.rows().filter(|_| false).map(|q| q.id().clone()).collect::<Vec<R::Id>>(), obj.clone())'
+plant 'lock: a holder is untouched whatever the past holds (touched_unread)' src/seat/vote.rs '        if self.holder_untouched(p, g, &agents) {' '        if true || self.holder_untouched(p, g, &agents) {'
 if [ "$n" -eq 1 ]; then
   echo "ciris-kernel plants: $caught of $total caught"
 else

@@ -509,20 +509,20 @@ CASES = [
      ROOM + [admit("aH", "H", tuple(sorted(SEVEN)), ("aG",)), ack("ak", "R", "aH"),
              ST.withdraw("lm", "A", "g", ("g", "aG"), scope="moderate")] + elect("se", "D", ("aG",)), "R",
      {"se": T}, {"moderate": {"D"}}, set()),
-    # restated at the batch merge (the Constitution's ruling on H4, 2026-11-27): the lay-down lm the seating reads as its
-    # vacancy, at aG, is itself a roster change behind this reader's line, so it is no vacancy end for the reader, and
-    # for it the seating concludes nothing at all (no longer a concluded act its line voids: stale is empty)
-    (EL, "the seating at the head before an admission built on a later one the reader acknowledged: its vacancy end, "
-         "the lay-down at the same head, is behind that reader's line (a lay-down is a roster change, H4), so for that "
-         "reader the seating seats nobody (its opening's end is not taken by that reader's roster: the seating stands "
-         "for no election there), and A keeps the seat for it (one view of the end, r104: the lay-down ends no seat "
-         "in its roster either)",
+    # restated at the ruling on a holder's own end (the Constitution, CC 4.5.13, pin rc24 0e67aeec: "An end a holder signs of their own seat
+    # binds every reader that holds it, whatever head that reader has acknowledged"): the lay-down lm is A's own end, so it is no end behind
+    # this reader's line; the seating concludes for it as for every reader, and it is behind the reader's line (named at an older head
+    # than the admission the reader acknowledged), so it is stale for it and seats nobody there: A is no moderator for it either
+    (EL, "the seating at the head before an admission built on a later one the reader acknowledged: A's own lay-down binds this "
+         "reader too (no vacancy is hidden by its line), the seating concludes as it does for every reader, and it is behind "
+         "this reader's line, so it is stale for it (the line is for the roster, not for whether it concludes): A is no moderator "
+         "for it either, and nobody is until it acknowledges the seating",
      ROOM + [admit("aH", "H", tuple(sorted(SEVEN)), ("aG",)), admit("aI", "I", tuple(sorted(SEVEN | {"H"})), ("aH",)),
              ack("ak", "R", "aI"), ST.withdraw("lm", "A", "g", ("g", "aG"), scope="moderate")] + elect("se", "D", ("aG",)), "R",
-     {"se": T}, {"moderate": {"A"}}, set()),
+     {"se": T}, {"moderate": set()}, {"se"}),
     (EL, "a later admission at the newest admission, leaving the seating unnamed in its past (it names the ballots)",
      ROOM + [ST.withdraw("lm", "A", "g", ("g", "aG"), scope="moderate")] + elect("se", "D", ("aG",)) +
-     [admit("ax", "X", FIVE, ("aG",), ("se",))], None, {"se": T, "ax": F}, {"moderate": {"D"}, "member": SEVEN}, set()),
+     [dict(admit("ax", "X", FIVE, ("aG",), ("se",)), keep_head=True)], None, {"se": T, "ax": F}, {"moderate": {"D"}, "member": SEVEN}, set()),
     # ---- acceptances (CC 3.1.3.2: a widening seats a joiner only through the joiner's own acceptance of a proposal by an
     # active member, in the widening's past, before the proposal's expiry, unspent). A seat placed by a widening in
     # the heads' past counts for a row whose past holds it; the acceptance alone is no counted change and moves no head.

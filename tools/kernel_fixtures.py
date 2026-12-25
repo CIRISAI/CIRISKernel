@@ -1951,7 +1951,6 @@ def main():
     dump("location.json", location_cases(), out)
     dump("moderation.json", moderation_cases(), out)
     dump("key_end_counts.json", key_view_cases(), out)
-    dump("election_close.json", election_close_cases(), out)
     dump("acts.json", acts_cases(), out)
     dump("policy_spec.json", policy_spec_cases(), out)
     dump("law_tables.json", law_tables_cases(), out)
