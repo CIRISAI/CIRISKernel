@@ -17,7 +17,7 @@ change (8c75ae7); open admission removed (`open:self_admit` and the sheet's `joi
 `community_invite`'s base `standing` (76965eb). `consensus_protocols.tsv` at 2b509c8 gives
 `founder_only` a removal rule (`founder-target`, `role_at:founder:1`). The parent generates most
 of them from its rule tables; the generators are not carried, so treat these as fixed inputs. **Except, for now:**
-the four policy tables are the Constitution's `rc24` at commit `ee66f836aefdafa2216a2723bb00e8ccc9a775e2`
+the four policy tables are the Constitution's `rc24` at commit `5c34e9c13ad8e283bf8d46911c09c8858302b461`
 (`policy_sha256` `48f8195bfeef3f098cd1733d1165aef55ad36f9f329f6488bf983488539092d6`), unchanged. The row `election_open`
 the pin before carried, and that this tree kept for the election it then read, is gone: nothing signed opens an election
 (CC 4.5.13 "The moderator election"), and the election is named by the rows every node holds.

@@ -558,6 +558,8 @@ struct Stands<'a, 'b, 'w, R: CommitRow, S> {
     who: &'b Parties<'w, R::Key, R::Id>,
     room: &'b Obj<R::Id, R::Key>,
     memo: BTreeMap<R::Id, Result<bool, R::Id>>,
+    // the same for [`Stands::loose`]
+    lmemo: BTreeMap<R::Id, Result<bool, R::Id>>,
 }
 
 impl<'a, 'b, 'w, R, S> Stands<'a, 'b, 'w, R, S>
@@ -572,7 +574,7 @@ where
         who: &'b Parties<'w, R::Key, R::Id>,
         room: &'b Obj<R::Id, R::Key>,
     ) -> Self {
-        Stands { c, law, spec, who, room, memo: BTreeMap::new() }
+        Stands { c, law, spec, who, room, memo: BTreeMap::new(), lmemo: BTreeMap::new() }
     }
 
     // the index of a row that is held and concluded
@@ -602,25 +604,62 @@ where
             } else if !subs.iter().all(|x| matches!(x, Ok(true))) {
                 Ok(false)
             } else {
-                self.core(id, i, true)
+                self.core(id, i, true, false)
             }
         };
         self.memo.insert(id.clone(), out.clone());
         out
     }
 
+    // "decided against", condition 1: whether the Commit stands as a reader that holds the trees of only some Commits reads it. As
+    // [`Stands::stands`], except that a Commit that states NO tree is read by every check that needs none (held, a Commit, a head
+    // stated and held, the rows it cites held, its `mls` the head version's and well-formed, the Commits it names of its own group
+    // and themselves standing in this way); a tree that IS stated is held to `members_for_commit` as before.
+    fn loose(&mut self, id: &R::Id) -> Result<bool, R::Id> {
+        if let Some(m) = self.lmemo.get(id) {
+            return m.clone();
+        }
+        let Some(i) = self.held(id) else { return Err(id.clone()) };
+        let r = self.c.g.row(i);
+        if !r.is_commit() {
+            return Ok(false);
+        }
+        self.lmemo.insert(id.clone(), Ok(false)); // a cycle of fields (not of names) fails closed
+        let names: Vec<R::Id> = r.commit_prev().into_iter().chain(r.commit_further_prev()).cloned().collect();
+        let waits: BTreeSet<&R::Id> =
+            r.head().iter().chain(&names).chain(r.commit_cites()).filter(|x| self.held(x).is_none()).collect();
+        let out = if let Some(w) = waits.into_iter().next() {
+            Err(w.clone())
+        } else {
+            let subs: Vec<Result<bool, R::Id>> = names.iter().map(|n| self.loose(n)).collect();
+            if let Some(w) = subs.iter().filter_map(|x| x.as_ref().err()).min() {
+                Err(w.clone())
+            } else if !subs.iter().all(|x| matches!(x, Ok(true))) {
+                Ok(false)
+            } else {
+                self.core(id, i, true, true)
+            }
+        };
+        self.lmemo.insert(id.clone(), out.clone());
+        out
+    }
+
     // the checks of one Commit read against its own tree, written once ([`commit_stands_alone`], M13): it states a head and
     // a tree, its tree holds no leaf that is not a leaf at its head, its `mls` is its head version's (well-formed), the
     // KeyPackages it cites state its suite. `with_names` adds what it reads of the Commits it names (gen and call).
-    fn core(&self, id: &R::Id, i: usize, with_names: bool) -> Result<bool, R::Id> {
+    fn core(&self, id: &R::Id, i: usize, with_names: bool, loose: bool) -> Result<bool, R::Id> {
         let r = self.c.g.row(i);
         if r.head().is_empty() {
             return Ok(false);
         }
-        let Some(tree) = r.commit_leaves() else { return Ok(false) };
-        let out = members_for_commit(self.c, self.law, self.spec, self.who, self.room, id)
-            .map(|at| tree.iter().all(|k| at.contains(k)))
-            .map_err(|w| w.0);
+        let out = match r.commit_leaves() {
+            // a reader that holds no tree of this Commit (`loose`) reads it by every check that needs none
+            None if loose => Ok(true),
+            None => return Ok(false),
+            Some(tree) => members_for_commit(self.c, self.law, self.spec, self.who, self.room, id)
+                .map(|at| tree.iter().all(|k| at.contains(k)))
+                .map_err(|w| w.0),
+        };
         if out == Ok(true) {
             self.group_and_suite(i, with_names)
         } else {
@@ -641,7 +680,7 @@ where
         if let Some(w) = waits.into_iter().next() {
             return Err(w.clone());
         }
-        self.core(id, i, false)
+        self.core(id, i, false, false)
     }
 
     // the Commits the row at `i` (stating `cv`) names are of its own group: the same gen and the same call (absent
@@ -1120,13 +1159,14 @@ where
         }
         // M13' ("a member is not a joiner", CC ruling pending, 2026-12-05): a counting Welcome for a key of `me`, citing the
         // Commit C, makes a start where (a) OR (b) OR (c). (a) Joiner, BOTH: the reader has signed no held Commit of C's
-        // group (the cited Commit's `mls.gen` and `call`, absent equals absent), and has signed no held row whose causal
-        // past (inclusive) holds a Commit of that group that CITES a key_package row signed by a key of `me`. (b) Asked: C's
+        // group (the cited Commit's `mls.gen` and `call`, absent equals absent), and has signed no MLS row that acknowledges (names, 0.12.2) a Commit
+        // of that group that CITES a key_package row signed by a key of `me`. (b) Asked: C's
         // past holds a row signed by `me` that is its acceptance (placed as a row) or its `withdraws` of its own leaf vouch
         // for this room (no liveness is read), AND (b1) no Commit that cites a KeyPackage of `me` has the ask in its past,
         // among those that stand for the reader by the full reading or are in C's past (C excluded), and (b3) no held row
-        // signed by `me` (any family, standing or not) has the ask in its past. (c) Acknowledged: some held row signed by `me`
-        // other than C has C in its past (C itself not signed by `me`). Found once per call, and only where a Welcome counts.
+        // signed by `me` that is an MLS row (a Commit, a Welcome or a KeyPackage; 0.12.2) has the ask in its past. (c) Acknowledged: some MLS row
+        // signed by `me` other than C acknowledges C, that is names it (C itself not signed by `me`). Found once per call, and only where a Welcome counts.
+        let cands = starts.clone();
         if !starts.is_empty() {
             let c = base.c;
             let group = |r: &R| (r.commit_mls().map(|m| m.gen), r.commit_call());
@@ -1156,20 +1196,54 @@ where
                     let b1 = !commits.iter().any(|&e| {
                         e != ci && cites_mine(e) && c.g.in_past(a, e) && (c.g.in_past(e, ci) || standing.contains(&e))
                     });
-                    let b3 = !mine.iter().any(|&y| c.g.in_past(a, y));
+                    let b3 = !mine.iter().any(|&y| {
+                        let r = c.g.row(y);
+                        (r.is_commit() || r.is_welcome() || r.is_key_package()) && c.g.in_past(a, y)
+                    });
                     b1 && b3
                 })
             };
+            // what each row of the reader ACKNOWLEDGES: a row acknowledges a Commit only where it names it, and only an MLS row does. A
+            // KeyPackage (a join row, an ask) the Commits it names; a Welcome the Commit it cites; a Commit its prev and further_prev, and
+            // where the reader signed it every Commit on its prev line (not through further_prev). Nothing is followed further, and no
+            // other row acknowledges anything: not a message, a resignation, a grant or a roster row
+            let held_c =
+                |id: &R::Id| c.g.idx(id).filter(|i| c.cs().binary_search(i).is_ok() && c.g.row(*i).is_commit());
+            // the Commits SOME row of the reader acknowledges: one set, the union over its rows (the two arms ask only "does any row of the reader
+            // acknowledge it"; a row of the reader that is C itself is its signer's, and `!own(ci)` leaves that out already). A Commit the reader
+            // signed acknowledges every Commit on its prev line: a walk down prev stops at a Commit whose line was already walked, so it is linear
+            let mut acked_set: BTreeSet<usize> = BTreeSet::new();
+            let mut walked: BTreeSet<usize> = BTreeSet::new();
+            for &y in &mine {
+                let r = c.g.row(y);
+                if r.is_commit() {
+                    acked_set.extend(r.commit_prev().into_iter().chain(r.commit_further_prev()).filter_map(held_c));
+                    if own(y) {
+                        let mut at = r.commit_prev().and_then(held_c);
+                        while let Some(i) = at.filter(|i| walked.insert(*i)) {
+                            acked_set.insert(i);
+                            at = c.g.row(i).commit_prev().and_then(held_c);
+                        }
+                    }
+                } else if r.is_welcome() {
+                    acked_set.extend(r.welcome_commit().and_then(held_c));
+                } else if r.is_key_package() {
+                    acked_set.extend(r.names().iter().filter_map(held_c));
+                }
+            }
             starts.retain(|s| {
                 let Some(ci) = c.g.idx(s) else { return false };
                 let grp = group(c.g.row(ci));
                 let founded = commits.iter().any(|&e| group(c.g.row(e)) == grp && own(e));
-                let acked = mine.iter().any(|&y| {
-                    commits.iter().any(|&z| group(c.g.row(z)) == grp && cites_mine(z) && (z == y || c.g.in_past(z, y)))
-                });
-                let acknowledged = !own(ci) && mine.iter().any(|&y| y != ci && c.g.in_past(ci, y));
+                let acked = commits
+                    .iter()
+                    .any(|&z| group(c.g.row(z)) == grp && cites_mine(z) && (own(z) || acked_set.contains(&z)));
+                let acknowledged = !own(ci) && acked_set.contains(&ci);
                 (!founded && !acked) || acknowledged || asked(ci)
             });
+            // the fourth case, "decided against": read over the starts of the three cases above only, never over a start it gives
+            let given = decided_against(&mut base, &commits, me, &starts, &cands);
+            starts.extend(given);
         }
         StandsFrom { base, starts, memo: BTreeMap::new() }
     }
@@ -1215,10 +1289,316 @@ where
     }
 }
 
+// The chain of a Commit is itself and the Commits in its past by `refs.prev` and `refs.further_prev` alone (a name not held ends that
+// path; not the causal past: a KeyPackage row a Commit cites is no link). The questions asked of it are "is this target in the chain of that
+// Commit": there are few targets (the reader's starts, the deciding Commits, Y), so the answer is turned round and kept for each TARGET: the set
+// of Commits that have it in their chain, found in one walk down a child map built once. No chain is kept for a Commit: a line of n Commits
+// holds n entries for a target, not n*n/2.
+struct Desc<'a, 'b, R: CommitRow> {
+    c: &'b Concluded<'a, R>,
+    children: Option<BTreeMap<usize, Vec<usize>>>,
+    memo: BTreeMap<usize, BTreeSet<usize>>,
+}
+
+impl<'a, 'b, R: WelcomeRow> Desc<'a, 'b, R> {
+    fn new(c: &'b Concluded<'a, R>) -> Self {
+        Desc { c, children: None, memo: BTreeMap::new() }
+    }
+
+    // the Commits that have `target` in their chain, the target itself included
+    fn of(&mut self, target: usize) -> &BTreeSet<usize> {
+        if !self.memo.contains_key(&target) {
+            let c = self.c;
+            let children = self.children.get_or_insert_with(|| {
+                let mut m: BTreeMap<usize, Vec<usize>> = BTreeMap::new();
+                for &q in c.cs() {
+                    let r = c.g.row(q);
+                    if !r.is_commit() {
+                        continue;
+                    }
+                    for n in r.commit_prev().into_iter().chain(r.commit_further_prev()) {
+                        if let Some(j) =
+                            c.g.idx(n).filter(|j| c.cs().binary_search(j).is_ok() && c.g.row(*j).is_commit())
+                        {
+                            m.entry(j).or_default().push(q);
+                        }
+                    }
+                }
+                m
+            });
+            let mut out = BTreeSet::new();
+            if c.cs().binary_search(&target).is_ok() && c.g.row(target).is_commit() {
+                let mut todo = alloc::vec![target];
+                while let Some(x) = todo.pop() {
+                    if out.insert(x) {
+                        todo.extend(children.get(&x).into_iter().flatten().copied());
+                    }
+                }
+            }
+            self.memo.insert(target, out);
+        }
+        &self.memo[&target]
+    }
+
+    // whether the row `y` REACHES the Commit `x` by MLS rows naming each other: a Commit its chain (itself included), a Welcome the chain of the
+    // Commit it cites, a KeyPackage (a join row, an ask) the chains of the Commits it names. Never through any other row: not a message, a
+    // resignation, a grant or a roster row
+    fn reaches(&mut self, y: usize, x: usize) -> bool {
+        let c = self.c;
+        let r = c.g.row(y);
+        if r.is_commit() {
+            self.of(x).contains(&y)
+        } else if r.is_welcome() {
+            r.welcome_commit().and_then(|k| c.g.idx(k)).is_some_and(|k| self.of(x).contains(&k))
+        } else if r.is_key_package() {
+            r.names().iter().filter_map(|k| c.g.idx(k)).any(|k| self.of(x).contains(&k))
+        } else {
+            false
+        }
+    }
+}
+
+// "Decided against" (the fourth case of a reader's start, for a call's group and a room's; models/causal_kernel/DECIDED_AGAINST.md).
+// `base` are the reader's starts by the three cases, `cands` the Commits cited by a counting Welcome for it (base among them). A
+// candidate Y not in `base` is a start where EVERY current start s of the reader in Y's group is decided against: some Commit X with
+// (1) X and its chain standing by every check that needs no tree ([`Stands::loose`]), (2) a further_prev F that is s or has s in its
+// chain, (3) a prev P that is not s and has no s in its chain, (4) Y is X or has X in its chain, (5) every roster head X names is a
+// head Y names or is in the causal past of one, (6) Y is not X and Y cites a KeyPackage signed by a key of the reader that has X in
+// its causal past (the reader's ask), (7) where the roster at the newest heads the reader holds seats a person other than the reader's and X's
+// signer's, a row held and concluded with X in its causal past, signed by a person seated at the head it names, is signed by such a
+// person or by another device of the reader's own person; where it seats nobody else, or X's signer is the reader's own person,
+// nothing more is asked (a person by the rows where they show whose key it is, else the key). The roster is the newest the reader holds, not
+// a head somebody named: X's signer chooses the head X names and may sign an F of its own. The current starts are those no other start of the reader (same group) has in its chain. A start given here is read by nothing here. No Commit naming a
+// further_prev: one scan and nothing more. The reference is `mls.decided_against_arm`.
+fn decided_against<R, S>(
+    st: &mut Stands<'_, '_, '_, R, S>,
+    commits: &[usize],
+    me: &[R::Key],
+    base: &BTreeSet<R::Id>,
+    cands: &BTreeSet<R::Id>,
+) -> Vec<R::Id>
+where
+    R: WelcomeRow + Dated<Instant = <R as KeyEndRow>::T>,
+    S: CutSpec<R>,
+{
+    let c = st.c;
+    // the Commits that could decide against something: naming a prev and a further_prev
+    let deciders: Vec<usize> = commits
+        .iter()
+        .copied()
+        .filter(|q| {
+            let r = c.g.row(*q);
+            r.commit_prev().is_some() && !r.commit_further_prev().is_empty()
+        })
+        .collect();
+    let mut out = Vec::new();
+    if deciders.is_empty() {
+        return out;
+    }
+    let group = |i: usize| {
+        let r = c.g.row(i);
+        (r.commit_mls().map(|m| m.gen), r.commit_call())
+    };
+    let mut ch = Desc::new(c);
+    let held = |id: &R::Id| c.g.idx(id).filter(|i| c.cs().binary_search(i).is_ok());
+    let base_ix: Vec<usize> = base.iter().filter_map(&held).collect();
+    // the deciders that stand as the reader reads them, found once
+    let loose: Vec<usize> = deciders.iter().copied().filter(|&x| st.loose(c.g.row(x).id()) == Ok(true)).collect();
+    // a row's person: where the rows show whose key it is, else the key
+    let person = |i: usize| {
+        let r = c.g.row(i);
+        seat::author_person_at(c, i, st.law, st.spec, r.signer()).unwrap_or_else(|| r.signer().clone())
+    };
+    // who is excluded as the reader or X's signer: the person
+    let excl = |i: usize| person(i);
+    // an agent is no person: it is in no O, endorses nothing, and where it signs X nothing is waived
+    let agents = seat::agent_keys(c, st.law, st.spec);
+    let mut newest: Option<BTreeSet<R::Key>> = None;
+    let mut owners: BTreeMap<R::Key, Option<R::Key>> = BTreeMap::new();
+    // the persons of a key, read at the newest rows it signed (those no other row of that key has in its past): one reading for a key however
+    // many rows it signed, not one for each row (a reader that signed a fifth of 2,000 Commits would cost 400 readings of the persons)
+    let key_persons_memo: core::cell::RefCell<BTreeMap<R::Key, BTreeSet<R::Key>>> =
+        core::cell::RefCell::new(BTreeMap::new());
+    let key_persons = |k: &R::Key| -> BTreeSet<R::Key> {
+        if let Some(v) = key_persons_memo.borrow().get(k) {
+            return v.clone();
+        }
+        let mut tips: Vec<usize> = Vec::new();
+        for r in c.cs().iter().copied().filter(|&q| c.g.row(q).signer() == k) {
+            if tips.iter().any(|&t| c.g.in_past(r, t)) {
+                continue;
+            }
+            tips.retain(|&t| !c.g.in_past(t, r));
+            tips.push(r);
+        }
+        let read: BTreeSet<R::Key> = tips.iter().map(|&t| person(t)).collect();
+        // a newest row that shows no person (the key reads as itself) says nothing of whose key it is: it is left out where another shows one
+        let mut ps: BTreeSet<R::Key> = read.iter().filter(|q| *q != k).cloned().collect();
+        if ps.is_empty() {
+            ps = read;
+        }
+        if ps.is_empty() {
+            ps.insert(k.clone());
+        }
+        key_persons_memo.borrow_mut().insert(k.clone(), ps.clone());
+        ps
+    };
+    let mine_p: BTreeSet<R::Key> = me.iter().flat_map(&key_persons).collect();
+    // the seat-lane and key rows (a seat, an acceptance, a withdrawal, an unseat, a key's revocation, rotation or landing): what a roster is read from
+    // besides its heads
+    let seat_rows: Vec<usize> = c
+        .cs()
+        .iter()
+        .copied()
+        .filter(|&q| {
+            let r = c.g.row(q);
+            r.seat_kind() != seat::SeatKind::Other
+                || r.key_revocation().is_some()
+                || r.rotates().is_some()
+                || r.landing().is_some()
+        })
+        .collect();
+    // the roster a row names, read once for each list of heads it names and seat rows in its past
+    let seat_memo: core::cell::RefCell<BTreeMap<(Vec<R::Id>, Vec<usize>), Option<BTreeSet<R::Key>>>> =
+        core::cell::RefCell::new(BTreeMap::new());
+    for y in cands.iter().filter(|y| !base.contains(*y)) {
+        let Some(yi) = held(y) else { continue };
+        let grp = group(yi);
+        let t: Vec<usize> = base_ix.iter().copied().filter(|&s| group(s) == grp).collect();
+        let cur: Vec<usize> =
+            t.iter().copied().filter(|&s| !t.iter().any(|&u| u != s && ch.of(s).contains(&u))).collect();
+        let yrow = c.g.row(yi);
+        let yheads: Vec<usize> = yrow.head().iter().filter_map(|h| c.g.idx(h)).collect();
+        // the KeyPackages of the reader Y spends
+        let asks: Vec<usize> = yrow
+            .commit_cites()
+            .iter()
+            .filter_map(|k| c.g.idx(k))
+            .filter(|&k| c.g.row(k).is_key_package() && me.contains(c.g.row(k).signer()))
+            .collect();
+        let xs: Vec<usize> = loose
+            .iter()
+            .copied()
+            .filter(|&x| x != yi && ch.of(x).contains(&yi))
+            .filter(|&x| {
+                c.g.row(x)
+                    .head()
+                    .iter()
+                    .all(|h| c.g.idx(h).is_some_and(|hi| yheads.iter().any(|&g| g == hi || c.g.in_past(hi, g))))
+            })
+            .collect();
+        let xs: Vec<usize> = xs.into_iter().filter(|&x| asks.iter().any(|&k| ch.reaches(k, x))).collect();
+        // 7: where the roster at the newest heads the reader holds seats a person other than the reader's and
+        // X's signer's, a row with X in its past, signed by a person seated at the head it names, is signed by such a person or by
+        // another device of the reader's own person; where it seats nobody else, or X's signer is the reader's person, nothing more
+        let mut xs7: Vec<usize> = Vec::new();
+        for x in xs {
+            let xp = excl(x);
+            let x_agent = agents.contains(&xp) && !mine_p.contains(&xp);
+            // where an agent signs X its owner goes with it: not in O and no second voice; where no one owner is shown (none, or two) no person can
+            // be told apart from the owner and only another device of the reader's own person is a second voice. The one owner reading
+            let x_owner: Option<R::Key> = if x_agent {
+                owners.entry(xp.clone()).or_insert_with(|| seat::live_owner(c, st.law, st.spec, &xp)).clone()
+            } else {
+                None
+            };
+            let no_voice = x_agent && x_owner.is_none();
+            let ok = if mine_p.contains(&xp) {
+                true
+            } else {
+                // the persons seated at the newest roster heads among the Commits held, not at a head somebody named for X, F or Y
+                let mut others: BTreeSet<R::Key> = newest
+                    .get_or_insert_with(|| {
+                        let held_ix = |id: &R::Id| c.g.idx(id).filter(|i| c.cs().binary_search(i).is_ok());
+                        let named: BTreeSet<usize> =
+                            commits.iter().flat_map(|&q| c.g.row(q).head().iter().filter_map(&held_ix)).collect();
+                        let mut roster = BTreeSet::new();
+                        for &h in named.iter().filter(|&&h| !named.iter().any(|&g| g != h && c.g.in_past(h, g))) {
+                            let naming = commits
+                                .iter()
+                                .copied()
+                                .filter(|&q| c.g.row(q).head().iter().any(|x| held_ix(x) == Some(h)))
+                                .min_by(|&p, &q| c.g.row(p).id().cmp(c.g.row(q).id()));
+                            if let Some(q) = naming {
+                                if let Ok(at) = seat::members_at_row(c, st.law, st.spec, c.g.row(q).id(), st.room) {
+                                    roster.extend(at);
+                                }
+                            }
+                        }
+                        roster
+                    })
+                    .clone();
+                others
+                    .retain(|k| !mine_p.contains(k) && *k != xp && !agents.contains(k) && Some(k) != x_owner.as_ref());
+                if no_voice {
+                    others.clear();
+                }
+                (others.is_empty() && !x_agent)
+                    || c.cs()
+                        .iter()
+                        .copied()
+                        .filter(|&r| !c.g.row(r).head().is_empty() && r != x && ch.reaches(r, x))
+                        .any(|r| {
+                            let ps = key_persons(c.g.row(r).signer());
+                            // a key that shows two persons at its newest rows (or X's signer's at one) is no voice at all
+                            if ps.len() != 1 {
+                                return false;
+                            }
+                            let sibling = ps.iter().any(|q| mine_p.contains(q)) && !me.contains(c.g.row(r).signer());
+                            let ok: Vec<&R::Key> = ps
+                                .iter()
+                                .filter(|q| {
+                                    **q != xp && (!mine_p.contains(*q) || sibling) && (others.contains(*q) || sibling)
+                                })
+                                .collect();
+                            if ok.is_empty() {
+                                return false;
+                            }
+                            // the roster a row names is read from its heads AND the seat-lane and key rows in its past (a member's own leaving
+                            // binds by causal past): read once for each of those, never by the heads alone
+                            let heads: Vec<R::Id> = c.g.row(r).head().to_vec();
+                            let past_seats: Vec<usize> =
+                                seat_rows.iter().copied().filter(|&q| c.g.in_past(q, r)).collect();
+                            let at = seat_memo
+                                .borrow_mut()
+                                .entry((heads, past_seats))
+                                .or_insert_with(|| {
+                                    seat::members_at_row(c, st.law, st.spec, c.g.row(r).id(), st.room).ok()
+                                })
+                                .clone();
+                            at.is_some_and(|at| ok.iter().any(|q| at.contains(*q)))
+                        })
+            };
+            if ok {
+                xs7.push(x);
+            }
+        }
+        let xs = xs7;
+        if cur.is_empty() {
+            continue;
+        }
+        let decided = |s: usize, ch: &mut Desc<'_, '_, R>| {
+            xs.iter().any(|&x| {
+                let r = c.g.row(x);
+                let two = r.commit_further_prev().iter().any(|f| c.g.idx(f).is_some_and(|fi| ch.of(s).contains(&fi)));
+                let three = r.commit_prev().and_then(|p| c.g.idx(p)).is_some_and(|pi| !ch.of(s).contains(&pi));
+                two && three
+            })
+        };
+        if cur.iter().all(|&s| decided(s, &mut ch)) {
+            out.push(y.clone());
+        }
+    }
+    out
+}
+
 /// The starts of the reader holding the device keys `me` (M13'): the Commits cited by a held Welcome that counts
 /// ([`welcome_counts`]), whose Commit spends a KeyPackage signed by a key of `me` that serves the Welcome's member (CC 5.1:
 /// the reader is a device, so a Welcome for a sibling device of the same member gives no start), and for which (a), (b) or
-/// (c) holds (see [`branch_standing_from`]). Cost as there. The reference
+/// (c) holds (see [`branch_standing_from`]), or (0.12.2, "decided against") where every current start of the reader is decided
+/// against by a Commit that stands, in the chain of the cited Commit: `models/causal_kernel/DECIDED_AGAINST.md`. That case reads the
+/// starts of the first three only. The first three read a row as acknowledging a Commit only where it names it (0.12.2): more Welcomes
+/// make a start, and a message or a resignation no longer makes one it never held. Cost as there. The reference
 /// is `mls.welcome_starts`.
 pub fn welcome_starts<R, S>(
     c: &Concluded<'_, R>,
@@ -1243,13 +1623,13 @@ where
 /// start. **M13' ("a member is not a joiner", CC ruling pending, 2026-12-05):** a counting Welcome for a key of `me`, citing
 /// the Commit C, makes a start where (a) OR (b) OR (c). (a) Joiner, both: the reader has signed no held Commit of C's group
 /// (the cited Commit's `mls.gen` and `call`, absent equals absent; this covers the founder), and has signed no held row whose
-/// causal past (inclusive) holds a Commit of that group that cites a key_package row signed by a key of `me` (it has never
+/// acknowledges (names, 0.12.2) a Commit of that group that cites a key_package row signed by a key of `me` (it has never
 /// acknowledged a seat in the group). (b) Asked: C's past holds a row signed by `me` that is its acceptance of the seat at C's
 /// roster head ([`CommitRow::is_acceptance`], placed as a row) or its `withdraws` of its own mls:leaf_vouch for this room (no
 /// liveness is read); AND (b1) no Commit that cites a KeyPackage row signed by `me` has the ask in its own past, among the
 /// Commits that stand for the reader by the full reading or are in C's past (C excluded); and (b3) no held row signed by `me`
-/// (any family, standing or not) has the ask in its past. (c) Acknowledged: some held row signed by a key of `me`, other than
-/// C, has C in its causal past (C itself not signed by `me`). Otherwise the reader reads by the full reading. **Cost:** one pass over the held rows for
+/// (an MLS row, standing or not) has the ask in its past. (c) Acknowledged: some MLS row signed by a key of `me`, other than
+/// C, names C (a Commit the reader signed names every Commit on its prev line; C itself not signed by `me`). Otherwise the reader reads by the full reading. **Cost:** one pass over the held rows for
 /// the candidate Welcomes, once per call (the full standing of the held Commits only where a Welcome counts); where none is
 /// a Welcome of a key of `me`, exactly [`branch_standing`]. The reference is `mls.branch_standing_from`.
 pub fn branch_standing_from<R, S>(

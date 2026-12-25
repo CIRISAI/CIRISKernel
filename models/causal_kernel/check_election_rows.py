@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """
 check_election_rows.py: this model read against the rules author's own small model of the election's rows
-(CIRISConstitution formal/moderator_election/election_rows.py at ee66f836, CC 4.5.13, CC 4.5.4; expected answers E1 to E9).
+(CIRISConstitution formal/moderator_election/election_rows.py at 5c34e9c1, CC 4.5.13, CC 4.5.4; expected answers E1 to E9).
 
 The author's model takes a room of one to three persons and, for it, who left, each person's ranking or none, one ballot
 that names another election, one decline placed before, beside or after the acceptance, and one row the acceptance's set leaves

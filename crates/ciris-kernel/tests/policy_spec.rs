@@ -668,7 +668,7 @@ fn sha256(data: &[u8]) -> String {
     h.iter().map(|x| format!("{x:08x}")).collect()
 }
 
-/// Over the pinned bytes themselves (`data/governance_policy.json`, sha256 cc93d14b…, policy pin 48f8195b with the election opening gone (CC 4.5.13 at `ee66f836`); and
+/// Over the pinned bytes themselves (`data/governance_policy.json`, sha256 cc93d14b…, policy pin 48f8195b with the election opening gone (CC 4.5.13 at `5c34e9c1`); and
 /// `data/governance_policy_acts.tsv`, sha256 320606d5…, 52 acts rows): `law_from_tables` builds the law, and
 /// `spec_from_policy` at 1 000 ticks a second gives a window table for exactly the eight rows that have one, each
 /// as long as its row says in milliseconds, and refuses `accord_halt` on its `local` concluder alone.

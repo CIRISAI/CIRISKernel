@@ -386,7 +386,7 @@ the seat: onward hops under it are ordinary `Conf::Seat` offers signed by the gr
 (`RootView::sub_delegation`), never the row's `sub` mark. The grantee does not accept the seat itself: the owner's acceptance
 is the consent (`seat::root_reading` is public, for the reason of a refusal).
 
-**The moderator election and the lock** (CC 4.5.13 and CC 4.5.4 at `ee66f836`, 0.13.0; `models/causal_kernel/ELECTION.md` holds each rule with its sentence and a case for it). Nothing signed opens an election, and nothing closes one. A community with no duty holder is LOCKED, from its founding where the founding seats nobody. Its election is named by what every node holds: the room and the latest seating rows that count, read in the causal past of the row that names it (`seat::ElectionId`: the host hashes it, the kernel never does). **Read this first: an adopter with its own `CutSpec` that does not answer `election_counts`, `election_stands` and `room_locked` gets rooms that can never elect, with no word** (the defaults fail closed: no acceptance concludes or stands, every room is locked). Run `seat::election_wiring(c, law, &your_spec, acceptance, &locked_room, &open_room)` once over a small world of your own rows (an acceptance that concludes and stands over a room locked in its past, and a room with a duty holder), the world concluded under your own spec: it returns the names of the answers your spec does not give like the kernel's, empty when wired (`tests/vote_wiring.rs`). Every wrapper in the crate (`WithOrder`, `WithRosters`) forwards all three. `SeatCut` cannot answer them (its rows are not `KeyEndRow`): wrap it, or implement the three over your row type.
+**The moderator election and the lock** (CC 4.5.13 and CC 4.5.4 at `5c34e9c1`, 0.13.0; `models/causal_kernel/ELECTION.md` holds each rule with its sentence and a case for it). Nothing signed opens an election, and nothing closes one. A community with no duty holder is LOCKED, from its founding where the founding seats nobody. Its election is named by what every node holds: the room and the latest seating rows that count, read in the causal past of the row that names it (`seat::ElectionId`: the host hashes it, the kernel never does). **Read this first: an adopter with its own `CutSpec` that does not answer `election_counts`, `election_stands` and `room_locked` gets rooms that can never elect, with no word** (the defaults fail closed: no acceptance concludes or stands, every room is locked). Run `seat::election_wiring(c, law, &your_spec, acceptance, &locked_room, &open_room)` once over a small world of your own rows (an acceptance that concludes and stands over a room locked in its past, and a room with a duty holder), the world concluded under your own spec: it returns the names of the answers your spec does not give like the kernel's, empty when wired (`tests/vote_wiring.rs`). Every wrapper in the crate (`WithOrder`, `WithRosters`) forwards all three. `SeatCut` cannot answer them (its rows are not `KeyEndRow`): wrap it, or implement the three over your row type.
 
 Present:
 - each ballot as `SeatKind::Ballot` (its `ranking()` best first, up to three; more is a void ballot), each decline as `SeatKind::Decline`, and both with `election_id()` the id they name; a withdrawal of a ballot or a decline as `SeatKind::Withdraw` with `target()`;
@@ -481,7 +481,7 @@ it with the reference's own tables.
 | `window_secs`, `window_class` | `secs`, in the caller's instant units: `window_secs` (seconds) times `ticks_per_second` (`1000` for the wire's millisecond `asserted_at`; overflow refused `Unknown`); the class must give the same length; `0` is refused, `NoWindow`. A length the caller's instant type `T` cannot hold is refused (`window_secs`, `Unknown`): a refusal of the crate alone, as `window.py` has no instant type |
 | `at_window`, `landed_means`, `refused_means`, `family`, `cc_ref`, `model`, `status`, `note` | carried; no spec cell (`at_window` is the text's description; the two `_means` say what a leaf means for the row) |
 
-At policy pin 48f8195b (CIRISConstitution rc24 `ee66f836`; `data/` keeps one row that text has dropped, `election_open`, which the kernel's election still reads) eight rows give a table: `default_content`, `default_standing`,
+At policy pin 48f8195b (CIRISConstitution rc24 `5c34e9c1`; `data/` keeps one row that text has dropped, `election_open`, which the kernel's election still reads) eight rows give a table: `default_content`, `default_standing`,
 `default_irreversible`, `community_invite`, `self_roster_add`, `self_roster_evict`, `moderation_action` and
 `moderation_overturn`. `accord_halt` is refused on its `local` concluder, and `family_lone_admit` on its `cancel_rule`: the kernel
 builds that window itself, with the family's own length.
@@ -549,6 +549,10 @@ epoch); one device mints one key per epoch, so no two keys share the three.
   `removals = seat::room_removals(&seats, &room)`. `Some(mint)`: seal under it, the writer's own current key
   (`epoch::current`: its mint with the greatest epoch). `None`: mint first. A writer never seals under another
   minter's key;
+- a key just minted has no grant row yet, and `epoch::mint_covers` answers `false` for it: no writer seals under a key nobody was
+  given. Its FIRST grants need no such answer: until they are made nobody else holds the key. They go to the wrap set, each with every
+  removal held in its past. Store each grant row before sending it; where it is not certain that no grant went out (a restored store),
+  drop the key and mint again; and never keep two keys that have no grant row, since both would take the same epoch number;
 - `seat::room_removals` is the room's roster removals (a resignation among them) and, for each key on the room's
   roster, the concluded removals of the self or voice roster it holds a seat of: an occurrence evicted from its
   person's self roster, or a room key evicted from its voice (CC 4.4.3.22: "A device revoked from a member who stays
@@ -2360,6 +2364,27 @@ yours (see above) and you gather the Commits of a group.
   of a seated member takes a leaf with no change of the roster. `welcome_starts` and the `_from` readings take `me` as the
   reader's DEVICE keys: a Welcome makes a start only where the Commit spends a KeyPackage signed by a key of `me` that serves
   the member; a Welcome for a sibling device of the same member gives no start.
+- **A reader whose line was decided against is started again (0.12.2, "decided against").** `mls::welcome_starts` (and so `branch_standing_from`,
+  `commit_head_from` and `commit_delta_from`) answers yes for more Welcomes and, for a row that was no MLS row, no for some it said yes to; no signature changes.
+  Pinned text: CIRISConstitution rc24 `0e67aeec`, CC 5.1 "A reader's start". The rule and its seven conditions are in the CHANGELOG and in `models/causal_kernel/DECIDED_AGAINST.md`, which states them. A Welcome that counts also makes the
+  Commit Y it cites a start where every current start of the reader is decided against by a Commit X, with an ask of the reader (a KeyPackage naming a Commit
+  that reaches X, spent by Y) and, where another person is seated, that person's or another device's row reaching X.
+  **What a client does, in order:** (1) it holds a Commit X that names its line in `further_prev` and it cannot apply it; (2) it places a fresh KeyPackage row that
+  names X; (3) a member other than X's signer, or another device of the reader's own person, adds it again, in a Commit Y after X that cites that KeyPackage; (4) it
+  takes the Welcome of Y in place of the group it holds for that `gen` and `call`, and places its join row naming Y, **before any other row**. A Welcome citing X
+  itself can never be such a start.
+  **Acknowledgement is by naming.** A row of the device acknowledges a Commit only where it is a Commit, a Welcome or a KeyPackage and names it (a Commit the
+  reader signed acknowledges its `prev` line); a message, a resignation, a grant or a roster row acknowledges nothing, however the Commit comes to be in its causal
+  past. The device is the keys of `me`, never its person. So the join row names exactly one Commit and comes first; a device that places it late is no worse off than
+  before except where it signed a Commit without it (the Commit then acknowledges its own line).
+  **What a host supplies** (each default is none or no, so a fact not supplied gives no start, never a wrong one): `is_commit`, `commit_prev`, `commit_further_prev`,
+  `head`, `commit_mls` and `version_mls`, `commit_call`, `commit_leaves` (for Y through the Welcome counting; for X and its chain only where held), `commit_cites` and
+  `is_key_package`, `welcome_commit`, `welcome_joiner`, `is_welcome`, the row's signer and names, `seat::author_person_at` and `seat::members_at_row`, and agent
+  recognition (`seat::agent_keys`, from the seat or the registration) and the agent's owner (`seat::live_owner`: the owner binding rows; none stated reads as "no owner shown") for 7. In a private room the person is the voice, read through its roster by the same function.
+  **A host notices a fact it does not supply** by replaying `tests/fixtures/mls_m13.json`'s `starts` cases through its adapter (as `tests/mls_commit.rs` does): a case the
+  crate answers yes and the adapter answers no names it. `commit_leaves` can hide: a host that supplies trees only for Y gets the same answers as one that supplies all of
+  them, by design; one that supplies none gets no start, because the Welcome does not count without Y's tree.
+  Cost: for each target (a start, a deciding Commit, Y) the Commits that have it in their chain are found once, in one walk; no chain is kept for a Commit. `tests/mls_commit.rs` counts the reads and the heap held for 10, 100, 400 and 2,000 Commits.
 - **`mls::key_package_served(&c, &law, &spec, &who, &room, &commits, &package) -> bool`** (0.6.21, M12): whether a store
   serves the KeyPackage. It is held and a KeyPackage (`CommitRow::is_key_package`, default false: the adopter
   presents it); an ordinary one is served while unspent (`key_package_spent_by` empty); one stating `last_resort` is

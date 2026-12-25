@@ -1,10 +1,12 @@
 # Changelog — ciris-kernel
 
-## [Unreleased]
-
 ## [0.13.0]
 
-A family lets a person back in after they lose every key. Pinned text: CIRISConstitution rc24 `ee66f836` (202 families).
+Voting. Pinned text: CIRISConstitution rc24 `5c34e9c1` (202 families).
+
+**What a user notices.** A room whose last moderator has gone chooses a new one: its members rank up to three names, and where everybody has voted the result is there at once, otherwise after a day. Until then the room is locked: everything in it stays readable, and nobody posts, joins or is removed. A family lets a person back in after they lose every key, if nobody objects within three days. A report on which votes were cast but nothing carried keeps the item behind a notice.
+
+**Before a host ships this: a room without a moderator reads as locked from its founding**, a chat of two as any other, whenever it was founded (CC 4.5.13, no exception for small rooms). A host that has founded rooms without one gives their people the election, or a new room, in the same release. And a host with a `CutSpec` of its own answers `room_locked`, `election_counts`, `election_stands` and `family_lone_stands`: left out, every community reads as locked and nobody can be elected. `seat::election_wiring` names the ones left out.
 
 **Breaking for a host**
 
@@ -12,7 +14,7 @@ A family lets a person back in after they lose every key. Pinned text: CIRISCons
 - `moderation::item_state` takes `window_closed`, after `vote`: whether the report's window has closed at your instant.
 - **Tips under different record versions now wait at their common members until the host answers three new `SeatRow` items** (CC 2.7.8, "The protocol and policy in force at a head": the record version's `consensus_protocol`, `consensus_protocol_entrenched`, `policy` and, for a room, `membership`, "compared by equality"). `seat::SeatRow::regime_entrenched()`, `regime_policy()` and `regime_membership()` each return `seat::Fact`: `Unread` (the default), `Unstated` or `Stated(v)`. **The default is `Unread`, and a member the host does not read is equal to nothing but itself**, so two tips under two different record versions wait at the members common to them. Two tips under one record version are equal with nothing read, and a host that answers none of the three still folds tips that stand on one version. Before 0.13.0 the kernel compared the protocol and a founders' seating only, so tips under two versions that differ in one of the other three folded; they now wait.
 
-**The moderator election and the lock, as CC 4.5.13 and CC 4.5.4 state them at `ee66f836`** (the model first: `models/causal_kernel/ELECTION.md`, rules R1 to R28, each with a case and a planted break).
+**The moderator election and the lock, as CC 4.5.13 and CC 4.5.4 state them at `5c34e9c1`** (the model first: `models/causal_kernel/ELECTION.md`, rules R1 to R28, each with a case and a planted break).
 
 - **Nothing signed opens an election** and there is no opening, receipt or close. `SeatKind::ElectionOpen`, the `election_open` act, `seat::election_closed` and the election-close test and fixture are gone. A community with no duty holder is locked; its election's id is named by what every node holds (`seat::ElectionId`).
 - **An acceptance concludes over its own causal past and stands over the rows held** (`CutSpec::election_counts`, `CutSpec::election_stands`): its id, the lock, its set (exactly the election's ballots, withdrawals, declines, resignations and the rows that show a person has no key that stands), the electorate (a person with no key that stands is no voter and no candidate; the count reads no age row and no guardian's binding), the floor of two, the ranked count with options no first choice counts going out together, a decline struck and recounted, the ballot window and the candidate's grace on one member's own two instants, the early close where every person of the electorate has a counted ballot in the set, and the larger set standing (two different sets of equal size stand for nobody).
@@ -42,7 +44,7 @@ A family lets a person back in after they lose every key. Pinned text: CIRISCons
 
 **New in the tables**
 
-- **The policy tables in `data/`** are the Constitution's at `ee66f836` (policy pin 48f8195b), with one dropped row kept, `election_open`, which the kernel's election still reads. Take both the acts table and the policy table: (admit, member, family) now lists `family_lone_admit`, and `self_roster_evict`'s `target_voice` reads `assent`, as the kernel already answered.
+- **The policy tables in `data/`** are the Constitution's at `5c34e9c1` (policy pin 48f8195b), with one dropped row kept, `election_open`, which the kernel's election still reads. Take both the acts table and the policy table: (admit, member, family) now lists `family_lone_admit`, and `self_roster_evict`'s `target_voice` reads `assent`, as the kernel already answered.
 - `duty_seat:end` (CC 3.1.3, CC 4.5.13 "Recall"): the row that ends one holder's seat for one duty, however the holder was seated. The seat reading is unchanged: present it as a counted `SeatKind::Unseat` of that duty, as ADOPTING.md says. It is placed in its room, its voices are the room's members, and a withdrawal of it concludes nothing.
 
 **Same signature, different answer** (`seat::seat_rule`, `seat::SeatRow::protocol_entrenched`; CC 3.3.4 "Consensus-protocol amendment", ruled 2026-12-25)
@@ -55,6 +57,33 @@ A family lets a person back in after they lose every key. Pinned text: CIRISCons
 - **A vote in which nothing carries** (CC 4.5.13, "How the fallback closes"; ruled 2026-12-24). Where members voted on a report and neither side carried, a tie or a single vote below the floor, the item goes behind the notice when the window closes. It was removed. Only a report on which no vote was counted is removed.
 
 **Not in this release**: the moderator election as the text now states it (CC 4.5.13 "The moderator election", `ballot:moderator_decline`); it is the next one. Until then the kernel's election reads an opening row, `election_open`.
+## [0.12.2]
+
+**What a user notices.** Two people adding someone to a call at the same moment no longer leaves a device cut off from it. And an ordinary message, or a leaver's resignation that happens to name a Commit, no longer counts as having joined a group. A patch: no signature changes, no new required method. Pinned text: CIRISConstitution rc24 `0e67aeec`, CC 5.1 "A reader's start".
+
+**`welcome_starts` answers differently in both directions.** Yes for more Welcomes: a reader whose line was decided against is started again (below). No for some a row that was no MLS row used to give: a message after a resignation no longer acknowledges a Commit it never held (below). Every other answer is as 0.12.1 gave it; the 236 earlier cases keep theirs. A host that offers the Welcome of a start and places its join row first (the rule: before any other row) sees only the first change.
+
+**The fourth case: a reader whose line was decided against.** Two members commit an Add on one predecessor, each into its own branch, and a later Commit X decides for one and names the other in `refs.further_prev`. The device added into the branch that lost has no state to apply X from. Edge met it in calls: in 10 of 12 rounds of four people joining at once, somebody was not heard. A Welcome that counts now also makes the Commit Y it cites a start where every current start of the reader is decided against, by a Commit X that:
+1. with its chain stands by every check that needs no tree (a stated tree must still fit; a missing one does not make a Commit fall);
+2. names in `further_prev` a Commit that is the start or has it in its chain;
+3. names a `prev` that is not the start and has no start in its chain;
+4. Y is X or has X in its chain; by 6 it is not X;
+5. every roster head X names is a head Y names or is in the causal past of one;
+6. Y cites a KeyPackage of the reader that names a Commit reaching X (the reader's ask);
+7. a person other than the reader and X's signer is seated at the newest roster heads the reader holds: then a Commit, Welcome or KeyPackage reaching X, signed by a person of those or by another device of the reader's own person, is asked. Where nobody else is seated, or X's signer is the reader's own person, nothing more. An agent is no person: it is in no such set, endorses nothing, and where it signs X nothing is waived. Where an agent signs X, its owner (the one owner the crate reads, `seat::live_owner`) goes with it: not in that set and no second voice; where no one owner is shown, or two, only another device of the reader's own person is a second voice. The reader's own agent signing X is no device of the reader's.
+
+The chain is `prev` and `further_prev` alone; "reaches" is by MLS rows naming each other. A Commit or row not held gives no start until it is held. It holds for a call's group and a room's, and in a private room (the person is the voice). A Welcome citing X itself is never such a start.
+
+**What acknowledges (a correction to arms (a), (b), (c)).** A row of the device acknowledges a Commit only where it is itself an MLS row and names it: a KeyPackage (a join row, an ask) the Commits it names, a Welcome the Commit it cites, a Commit its `prev` and `further_prev`; a Commit the reader signed also every Commit on its `prev` line. No other row: not a message, a resignation (its `refs.trusted_through` names the tips of what the leaver signed), a grant or a roster row. The reader's own rows are those of its keys, not its person's; and in arm (b) only an MLS row of the reader answers its ask. Before, any row with a Commit in its causal past acknowledged it: a message after a resignation made a second sibling Commit a start (arm (c)), or took a device that had not yet taken its Welcome out of the Joiner case and left it with no start (arm (a)), or answered the reader's own withdrawal (arm (b)).
+
+Cost: one more scan over the held Commits; where none names a `further_prev` nothing more is read. A question is asked of a few targets (the reader's starts, the deciding Commits, Y): for each, the set of Commits that have it in their chain is found once in one walk down a child map, so a line of n Commits holds n entries, not n*n/2. What the reader's rows acknowledge is one set, walked once down each `prev` line; a key's person is read once, at the newest rows it signed, and a roster once for each list of heads and the seat rows in the past of the row that names them. `tests/mls_commit.rs` counts the reads and the most heap the question holds for 10, 100, 400 and 2,000 Commits, 20 members, a fifth of the Commits the reader's: both grow with the rows (about 13 reads and 0.5 KB a Commit at 2,000), and prints the time (about 0.1 s for 2,000). Reference: `models/causal_kernel/DECIDED_AGAINST.md`, `check_commit.py` Part 9.
+
+**For hosts: no accessor is new.** The agent's owner is read by `seat::live_owner` from the owner-binding rows the host already supplies for a node; none stated reads as "no owner shown". The facts a host supplies are listed in `ADOPTING.md`.
+
+**Tests.** `tests/fixtures/mls_m13.json` holds Part 9 (the second form, two people and three or four devices, a founder, a joiner without a join row, one person with devices in a call and a private room, a lone member, the third person hidden by a stale head, a resignation, an agent): `starts`, replayed in five arrival orders and failing on a field it does not read; `growth`. Planted breaks for each rule. The script that plants them (`tools/kernel_crate_plants.sh`) counts its result after the last one: since 0.11.0, 138 of them stood behind the count, so one of those not caught would have been printed but would not have failed the run. `ADOPTING.md` says when a new room key's first grants may be made.
+
+**What a host does** is in `ADOPTING.md` (the MLS part).
+
 ## [0.12.1]
 
 A question over a room costs what its rows cost. No answer changes. A host that concludes with `seat::conclude` has nothing to change. **A host that concludes with `layers::conclude` and a rule of its own must return a memo from its `CutSpec` to gain most of it** (below).

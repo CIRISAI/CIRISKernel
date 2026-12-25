@@ -6,7 +6,7 @@ before any of the model was run. `seat.py` (the section "the moderator election"
 `check_election.py` and `check_election_close.py` carry it out; `check_election.py` reads every case below, in every
 arrival order of its rows, and each rule has a planted break that a case catches.
 
-The text is the Constitution at `ee66f836`: CC 4.5.13 ("The moderator election", "One result on every node", "The floor in
+The text is the Constitution at `5c34e9c1`: CC 4.5.13 ("The moderator election", "One result on every node", "The floor in
 a small room", "Ranked choice is one count", "The clock of a window"), CC 4.5.4 rule 2, rule 3, "The authority set" and
 "Named-moderator binding", and Part 3 (the rows `ballot:moderator`, `ballot:moderator_acceptance`,
 `ballot:moderator_decline`, `window:{state}`). The rules author's own small model is
