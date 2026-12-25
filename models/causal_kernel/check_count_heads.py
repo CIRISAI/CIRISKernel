@@ -520,6 +520,10 @@ CASES = [
      ROOM + [admit("aH", "H", tuple(sorted(SEVEN)), ("aG",)), admit("aI", "I", tuple(sorted(SEVEN | {"H"})), ("aH",)),
              ack("ak", "R", "aI"), ST.withdraw("lm", "A", "g", ("g", "aG"), scope="moderate")] + elect("se", "D", ("aG",)), "R",
      {"se": T}, {"moderate": set()}, {"se"}),
+    (EL, "a seating that names an older head than a counted change in its own past concludes nothing (its heads place it: H4): the lay-down "
+         "names the admission aH, the seating names aG",
+     ROOM + [admit("aH", "H", tuple(sorted(SEVEN)), ("aG",)), ST.withdraw("lm", "A", "g", ("g", "aH"), scope="moderate")] + elect("se", "D", ("aG",)),
+     None, {"se": F}, {"moderate": set()}, set()),
     (EL, "a later admission at the newest admission, leaving the seating unnamed in its past (it names the ballots)",
      ROOM + [ST.withdraw("lm", "A", "g", ("g", "aG"), scope="moderate")] + elect("se", "D", ("aG",)) +
      [dict(admit("ax", "X", FIVE, ("aG",), ("se",)), keep_head=True)], None, {"se": T, "ax": F}, {"moderate": {"D"}, "member": SEVEN}, set()),
