@@ -1401,7 +1401,7 @@ where
     };
     let mut ch = Desc::new(c);
     let held = |id: &R::Id| c.g.idx(id).filter(|i| c.cs().binary_search(i).is_ok());
-    let base_ix: Vec<usize> = base.iter().filter_map(|b| held(b)).collect();
+    let base_ix: Vec<usize> = base.iter().filter_map(&held).collect();
     // the deciders that stand as the reader reads them, found once
     let loose: Vec<usize> = deciders.iter().copied().filter(|&x| st.loose(c.g.row(x).id()) == Ok(true)).collect();
     // a row's person: where the rows show whose key it is, else the key

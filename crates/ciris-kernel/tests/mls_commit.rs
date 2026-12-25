@@ -13,7 +13,6 @@ use ciris_kernel::mls::{
 use ciris_kernel::seat::Obj;
 use ciris_kernel::withdraws::Parties;
 use common::*;
-use std::alloc::GlobalAlloc;
 use std::cell::Cell;
 use std::collections::{BTreeMap, BTreeSet};
 

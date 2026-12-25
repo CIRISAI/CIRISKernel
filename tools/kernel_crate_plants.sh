@@ -2917,12 +2917,6 @@ plant "agent consent: every grant asks the general owners (class_unread)" src/ag
         }
         let GrantPlace::Room(p) = self.row(gi).grant_placed() else { return None };'
 plant "agent consent: every grant asks the owners in the room it is placed at (class_room_always)" src/agent_consent.rs 'private.then(|| Obj::Row(p))' 'Some(Obj::Row(p))'
-if [ "$n" -eq 1 ]; then
-  echo "ciris-kernel plants: $caught of $total caught"
-else
-  echo "ciris-kernel plants: $caught of $total caught (shard $k of $n; $seen plants in all)"
-fi
-[ $total -gt 0 ] && [ $caught -eq $total ]
 
 # the one chat of two persons (0.11.0)
 plant 'one_chat: a room of two is any founding row' src/one_chat.rs 'seat::founding(r) && is_two(r)' 'seat::founding(r)'
@@ -3098,3 +3092,10 @@ plant 'gather: with no room-key map supplied the row is read as from no peer' sr
     }'
 plant 'gather: the yes pairs of the past are not carried through the readings' src/refused_peer_gather.rs 'WithOrder { inner: env.spec, order: &order };' 'WithOrder { inner: env.spec, order: &order[..0] };'
 plant 'gather: a roster change that does not name its roster is read past' src/refused_peer_gather.rs '.filter(|r| matches!(r.obj(), Some(Obj::Row(_))) && r.roster_name().is_none())' '.filter(|_| false)'
+
+if [ "$n" -eq 1 ]; then
+  echo "ciris-kernel plants: $caught of $total caught"
+else
+  echo "ciris-kernel plants: $caught of $total caught (shard $k of $n; $seen plants in all)"
+fi
+[ $total -gt 0 ] && [ $caught -eq $total ]
