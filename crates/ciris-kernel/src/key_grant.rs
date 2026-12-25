@@ -391,6 +391,9 @@ where
     let ati = at.and_then(|a| c.g.idx(a)).unwrap_or(gi);
     let Some(g) = c.g.row(gi).grant() else { return KeyGrant::NotAGrant };
     let (Some(sub), Some(_)) = (g.sub, g.recipient_key) else { return KeyGrant::NotAGrant };
+    // one memo of the device lists read, for every leg and every grant of a chain
+    let own = seat::RosterMemo::default();
+    let spec = &crate::cut::WithRosters::new(spec, &own);
     let cx = Ctx { c, law, spec, placed, reader };
     match cx.by_sealer(gi, ati) {
         Res::Ok => KeyGrant::Concludes(By::Sealer),

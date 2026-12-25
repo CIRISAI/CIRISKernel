@@ -46,7 +46,7 @@ fn room_json(t: usize, steps: usize, prior: &[String]) -> (Vec<String>, Vec<Stri
             let (pp, pa, v) = (format!("pp{t}{side}{s}"), format!("pa{t}{side}{s}"), format!("v{t}{side}{s}"));
             let h = names(&heads);
             rows.push(format!(
-                "{{\"asserted_at\":0,\"expires_at\":1000000000,\"family\":\"proposal\",\"head\":[{h}],\"id\":\"{pp}\",\
+                "{{\"asserted_at\":0,\"expires_at\":1000000,\"family\":\"proposal\",\"head\":[{h}],\"id\":\"{pp}\",\
                  \"kind\":\"proposal\",\"names\":[{h}],\"obj\":{obj},\"role\":null,\"signer\":\"{a}\",\"to\":[\"{d}\"]}}"
             ));
             rows.push(format!(
@@ -91,7 +91,8 @@ fn run(linked: bool, ns: &[usize], steps: usize) {
     // the answer over the asked room's rows alone
     let (alone_rows, room) = store(0, steps, false);
     let alone = members(&alone_rows, &room);
-    assert!(!alone.is_empty(), "the asked room seats its founders at least");
+    // more than its three founders: an admission that concludes nothing would leave this test measuring nothing
+    assert!(alone.len() > 3, "the asked room seats nobody beside its founders: {alone:?}");
     eprintln!(
         "seat_scaling ({}): the asked room alone seats {} keys",
         if linked { "linked" } else { "disjoint" },
