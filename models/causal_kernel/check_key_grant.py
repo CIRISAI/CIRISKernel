@@ -14,6 +14,7 @@ check_key_grant.py: does a key grant conclude (CC 3.3.2; key_grant.py, the crate
 """
 import itertools
 import os
+import random
 import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -46,6 +47,10 @@ def G(id="g", signer="a", axis="stream", sub="b", rk="b", owner="a", room="f", n
 
 
 def conclude(rows):
+    if "unheld_head_skipped" in KG.MUT:                                       # planted: a name not held is dropped, not waited on
+        have = {r["id"] for r in rows}
+        rows = [dict(r, names=tuple(n for n in r["names"] if n in have), head=tuple(h for h in r.get("head", ()) if h in have))
+                for r in rows]
     return CK.concluded(CK.kept(list(rows)), ACC)
 
 
@@ -286,6 +291,279 @@ def lane_a_problems():
     return bad
 
 
+# ---- a grant that names several roster heads (GRANT_HEADS.md) ----------------------------------------------------------
+# The rule under test: a key grant whose signer held several tips names one in refs.head and the others in refs.further_heads (the
+# model's rows carry them all in `head`); its signer and its recipient are read as members of the fold of the tips it names
+# (CC 2.7.8); a grant naming one head is read at that head. Each expected answer below was written from the text FIRST, and the
+# sentence it rests on is in `why`. The model is then run; a difference is reported, never adjusted.
+HF = ST.found("f", "a", ["a", "d", "e"], cosigners=("d", "e"))                        # room f: members a, d, e (majority: two)
+
+
+def adm(i, who, heads=("f",), signer="a", cos=("d",), names=()):
+    """`signer` admits `who` at `heads` (the count: signer and `cos`, and `who` accepts)."""
+    return ST.offer(i, signer, who, "member", "f", "group", tuple(heads) + tuple(names), head=tuple(heads),
+                    cosigners=(who,) + tuple(cos))
+
+
+def rem(i, who, heads=("f",), signer="a", cos=("d",), names=()):
+    """`signer` removes `who` at `heads` (the count: signer and `cos`)."""
+    return ST.unseat(i, signer, who, "member", "f", "group", tuple(heads) + tuple(names), head=tuple(heads), cosigners=tuple(cos))
+
+
+def amend(i, proto, heads=("f",), signer="a", cos=("d",)):
+    """A change of the room's protocol, counted at `heads`."""
+    return ST.offer(i, signer, (), "record", "f", "group", tuple(heads), head=tuple(heads), cosigners=tuple(cos),
+                    consensus_protocol=proto)
+
+
+def hg(heads, signer="b", sub="c", id="g", rk=None, minter=None, names=(), cites=(), owner=None):
+    """An epoch grant from `signer` (the minter, unless `minter`) to voice `sub`, naming `heads`."""
+    return KG.grant(id, signer, "epoch", sub, rk or sub, owner=owner or minter or signer, room="f", minter=minter or signer,
+                    head=tuple(heads), names=tuple(names), cites=cites)
+
+
+def note(i, signer="x", names=()):
+    return CK.row(i, "note", signer, tuple(names))
+
+
+HB, HC_, HH = adm("addb", "b"), adm("addc", "c"), adm("addh", "h")                       # three concurrent admissions
+NS_, NSL_ = NOTHING(NS), NOTHING(NSL)
+HC = []                                                                                # the cases: (name, rows, gid, want, why)
+
+
+def hc(name, rows, want, why, gid="g"):
+    HC.append((name, rows, gid, want, why))
+
+
+# 0. the case itself
+hc("0 two tips: naming both concludes", [HF, HB, HC_, hg(("addb", "addc"))], SEALER,
+   "CC 3.3.2 'the signing key ... seated at the roster heads the row names'; CC 2.7.8 'a member a tip adds is in where that addition meets its count ... starting from the members common to the tips': b and c are both in the fold")
+hc("0 two tips: the other order of the names", [HF, HB, HC_, hg(("addc", "addb"))], SEALER,
+   "refs.further_heads is a set (CC 2.6.1.9, 2.6.1.2): its order is no part of the reading")
+hc("0 two tips: naming the recipient's tip alone", [HF, HB, HC_, hg(("addc",))], NSL_,
+   "one head is read at that head: b is no member at addc, so the minter is not seated (leg 4)")
+hc("0 two tips: naming the signer's tip alone", [HF, HB, HC_, hg(("addb",))], NS_,
+   "one head is read at that head: c is no member at addb, so the voice is not seated (leg 2, which is read before leg 4)")
+# 1. a member one tip admits and another removes is out
+hc("1 removed on one tip, carried on the other: a grant to them", [HF, HB, rem("rx", "e"), hg(("addb", "rx"), sub="e")], NS_,
+   "CC 2.7.8 'a member one tip admits and another removes is out' and 'a member is out where a version of some tip's line removed them and no later addition of them has that removal in its past'")
+hc("1 removed on one tip, carried on the other: a grant from them", [HF, HB, rem("rx", "e"), hg(("addb", "rx"), signer="e", sub="b")], NSL_,
+   "the same: e is out of the fold, so e is no minter seated")
+hc("1 removed on one tip, carried on the other: the others are unmoved", [HF, HB, rem("rx", "e"), hg(("addb", "rx"), signer="b", sub="a")],
+   SEALER, "CC 2.7.8 'and the rest folds': b (added by addb) and a (common) are in")
+hc("1 the tip that carries them, alone", [HF, HB, rem("rx", "e"), hg(("addb",), sub="e")], SEALER,
+   "one head is read at that head: e is a member at addb (control: the fold, not the tip, puts e out)")
+hc("1 admitted on one tip and again admitted and removed on the other",
+   [HF, adm("px1", "x"), adm("px2", "x"), rem("rx", "x", heads=("px2",)), hg(("px1", "rx"), sub="x", signer="a")],
+   NS_, "CC 2.7.8 'a member is out where a version of some tip's line removed them and no later addition of them has that removal in its past': the admission on the first tip is not later than the removal on the second")
+hc("1 admitted on one tip, and removed on the other: the first tip alone",
+   [HF, adm("px1", "x"), adm("px2", "x"), rem("rx", "x", heads=("px2",)), hg(("px1",), sub="x", signer="a")], SEALER,
+   "one head is read at that head: x is a member at px1 (control)")
+hc("1 removed on one tip and added again after the removal on its own line",
+   [HF, HB, rem("rx", "e"), adm("re", "e", heads=("rx",), cos=("d",)), hg(("addb", "re"), sub="e")], SEALER,
+   "CC 2.7.8 'unless a later addition of them has that removal in its past': e is in")
+# 2. tips that differ in protocol: the roster is the members common to the tips
+AM = amend("am", "quorum:2/3")
+hc("2 tips of two protocols: a grant to the member one tip adds", [HF, HB, AM, hg(("addb", "am"), sub="a", signer="b")], NSL_,
+   "CC 2.7.8 'Tips that differ in protocol or policy wait: the roster is then the members common to them': b is not common, so b is no minter seated")
+hc("2 tips of two protocols: a grant to the added member", [HF, HB, AM, hg(("addb", "am"), signer="d", sub="b")], NS_,
+   "the same: b is not in the roster, the voice is not seated")
+hc("2 tips of two protocols: members common to both", [HF, HB, AM, hg(("addb", "am"), signer="a", sub="d")], SEALER,
+   "the roster is the members common to the tips: a and d are common, so a grant between them concludes")
+hc("2 tips that differ in the entrenched flag alone", [HF, HB, ST.offer("amx", "a", (), "record", "f", "group", ("f",), head=("f",), cosigners=("d",),
+                                                                      consensus_protocol="majority", consensus_protocol_entrenched=True),
+                                                      hg(("addb", "amx"), signer="b", sub="a")], NSL_,
+   "CC 2.7.8 'the roster version's consensus_protocol, consensus_protocol_entrenched, policy and, for a room, membership, compared by equality': b is not common (check_regime.py reads each member)")
+hc("2 tips that state the same protocol fold", [HF, HB, amend("am2", "majority"), hg(("addb", "am2"), signer="b", sub="a")], SEALER,
+   "CC 2.7.8 'compared by equality': the protocol stated is the protocol in force, so the tips do not differ and fold")
+# 3. a signer that leaves a tip out
+RB = rem("rb", "b", heads=("addb",), cos=("d",))                                        # removes the signer, on the signer's own line
+hc("3 left out: the removal of the signer, in the grant's past: the grant stands at the heads it names",
+   [HF, HB, HC_, RB, hg(("addb", "addc"), names=("rb",))], SEALER,
+   "CC 2.4.1.1 'An act that names an older head than its signer holds is not refused for it, and it counts at the head it names'")
+hc("3 left out: the removal of the signer, in the grant's past: no eviction is concurrent, so it is in force",
+   [HF, HB, HC_, RB, hg(("addb", "addc"), names=("rb",)), note("at", names=("g", "rb"))], ("force", ["rb"], True),
+   "rule 4 reads an eviction CONCURRENT with the grant; one in its past is not")
+hc("3 left out: the removal of the signer, concurrent with the grant", [HF, HB, HC_, RB, hg(("addb", "addc"))], SEALER,
+   "the seat is read in the row's own causal past and the removal is not in it (CC 3.3.2)")
+hc("3 left out: the removal of the signer, concurrent: out of force at a row that has both",
+   [HF, HB, HC_, RB, hg(("addb", "addc")), note("at", names=("g", "rb"))], ("force", ["rb"], False),
+   "rule 4 (key_grant.py in_force_at): out of force from the head of an eviction of the signer that is concurrent with it")
+hc("3 left out: the removal of the signer, concurrent: in force at a row that has only the grant",
+   [HF, HB, HC_, RB, hg(("addb", "addc")), note("at", names=("g",))], ("force", ["rb"], True), "the same rule: only a row that holds the eviction reads it")
+hc("3 the removal of the signer named too: the fold puts the signer out", [HF, HB, HC_, RB, hg(("rb", "addc"))], NSL_,
+   "CC 2.7.8: b is removed on one line and added on no other line: b is out of the fold")
+hc("3 the removal of the signer named with the tip it follows: the older name is read under the newer",
+   [HF, HB, HC_, RB, hg(("addb", "addc", "rb"))], NSL_, "CC 2.7.8 'newest counted versions among the heads it names': addb is behind rb")
+RC = rem("rc", "c", heads=("addc",), cos=("d",))
+hc("3 left out: the removal of the recipient: the grant stands", [HF, HB, HC_, RC, hg(("addb", "addc"), names=("rc",))], SEALER,
+   "counts at the heads it names (CC 2.4.1.1)")
+hc("3 left out: the removal of the recipient: in force (the recipient's eviction ends nothing)",
+   [HF, HB, HC_, RC, hg(("addb", "addc")), note("at", names=("g", "rc"))], ("force", [], True),
+   "rule 4 reads an eviction of the signer only: no row evicts the signing key, so the caller passes none")
+hc("3 the removal of the recipient named too", [HF, HB, HC_, RC, hg(("addb", "rc"))], NS_,
+   "CC 2.7.8: c is out of the fold, the voice is not seated")
+RA = rem("ra", "a", heads=("f",), signer="d", cos=("e",))                               # removes a, who admitted b and c
+hc("3 left out: the removal of the one who admitted them: the grant stands", [HF, HB, HC_, RA, hg(("addb", "addc"), names=("ra",))], SEALER,
+   "counts at the heads it names: b and c are in at addb and addc")
+hc("3 the removal of the one who admitted them, named too: their admissions no longer meet the count",
+   [HF, HB, HC_, RA, hg(("addb", "addc", "ra"))], NS_,
+   "(leg 2 is read before leg 4, so the token is the recipient's) CC 2.7.8 'meets its count on the voices of members the fold seats': a is out, the count of addb (a and d of three) is one voice of two")
+hc("3 left out: the removal of the admitter: in force (no eviction of the signer)",
+   [HF, HB, HC_, RA, hg(("addb", "addc")), note("at", names=("g", "ra"))], ("force", [], True),
+   "rule 4 reads an eviction of the signer only: no row evicts the signing key, so the caller passes none")
+hc("3 left out: a change of protocol: the grant stands at the tips it names", [HF, HB, HC_, AM, hg(("addb", "addc"), names=("am",))], SEALER,
+   "counts at the heads it names; the tips it names do not differ")
+hc("3 the change of protocol named too: the tips wait at their common members", [HF, HB, HC_, AM, hg(("addb", "addc", "am"))], NS_,
+   "(leg 2 before leg 4: the token is the recipient's) CC 2.7.8 'Tips that differ in protocol or policy wait: the roster is then the members common to them'")
+hc("3 one head, the removal left out (as today)", [HF, HB, RB, hg(("addb",), sub="a", names=("rb",))], SEALER,
+   "CC 2.4.1.1: a grant naming one head is read at that head, a newer removal left out")
+# 4. a named tip that is not held
+hc("4 a named tip not held: the grant waits on it", [HF, HB, hg(("addb", "addc"))], ("waits", ("row", "g")),
+   "CC 2.7.3 a row that names a row not held waits; it neither concludes nor falls. The row asked for again is the grant itself, as for one head not held today (case 'the roster's head is not held')")
+hc("4 a named tip not held: waits, not held with the other tips present", [HF, HB, hg(("addb", "zz", "addc")), HC_], ("waits", ("row", "g")), "the same")
+hc("4 a named tip that waits itself", [HF, HB, adm("addc", "c", heads=("zz",)), hg(("addb", "addc"))], ("waits", ("row", "g")),
+   "the tip is held but concludes nothing yet: the grant waits (the row to ask for again is the grant itself)")
+# 5. three tips, order, repeats, ancestors, a name that is no roster row
+hc("5 three tips: all named", [HF, HB, HC_, HH, hg(("addb", "addc", "addh"), sub="h")], SEALER, "CC 2.7.8: the fold of every tip's changes")
+hc("5 three tips: the other order", [HF, HB, HC_, HH, hg(("addh", "addb", "addc"), sub="h")], SEALER, "refs.further_heads is a set: no order")
+hc("5 three tips: one rotated", [HF, HB, HC_, HH, hg(("addc", "addh", "addb"), sub="h")], SEALER, "the same")
+hc("5 three tips: the recipient's tip left out", [HF, HB, HC_, HH, hg(("addb", "addc"), sub="h")], NS_, "h is no member at the fold of addb and addc")
+hc("5 three tips: the signer and the recipient's tips", [HF, HB, HC_, HH, hg(("addb", "addh"), sub="h")], SEALER,
+   "b and h are the members of the fold of addb and addh")
+hc("5 a tip named twice: read as named once", [HF, HB, HC_, hg(("addb", "addc", "addb"))], SEALER,
+   "a set holds no repeat (CC 2.6.1.2): on the wire this row is refused (set_order); in the model a repeat adds no tip")
+hc("5 a named tip that is an ancestor of another named tip", [HF, HB, HC_, adm("addb2", "h", heads=("addb",)),
+                                                              hg(("addb", "addb2", "addc"), sub="c")], SEALER,
+   "CC 2.7.8 'the newest counted versions among the heads it names': addb is behind addb2 and adds nothing")
+hc("5 a named ancestor and the tip's recipient", [HF, HB, HC_, adm("addb2", "h", heads=("addb",)),
+                                                  hg(("addb", "addb2", "addc"), sub="h")], SEALER, "h is admitted at addb2, in the fold")
+hc("5 a named id that is no roster row: read as the heads that are", [HF, HB, HC_, note("n1"), hg(("addb", "n1"), sub="a")], SEALER,
+   "NOT STATED in the text: derived from 'the fold of every tip's changes': a row that changes no roster adds no change")
+hc("5 a named id that is no roster row: it adds no member", [HF, HB, HC_, note("n1"), hg(("addb", "n1"))], NS_,
+   "the same: c is admitted at addc, which the grant does not name")
+hc("5 a named id that is no roster row, with a real tip beside", [HF, HB, HC_, note("n1"), hg(("addb", "addc", "n1"))], SEALER,
+   "the same: the two real tips fold")
+# 6. a forwarded grant (leg 5)
+PK = [ST.offer("S", "k1", ("k1",), "self", "@", "self"),
+      ST.offer("a2", "k1", "k2", "self", "S", "group", ("S",), head=("S",), policy="self_roster_add", counted="self", cosigners=("k2",)),
+      ST.offer("a4", "k1", "k3", "self", "S", "group", ("a2",), head=("a2",), policy="self_roster_add", counted="self",
+               cosigners=("k3", "k2"))]                                                 # person k1 with the keys k2 and k3
+HK = adm("addk", "k1", names=("a4",))                                                   # k1 is admitted on the one tip, b on the other
+
+
+def entitling(heads, id="g1"):
+    """b's grant to the voice k1 of the key k2: both tips are needed to seat the minter b and the voice k1."""
+    return hg(heads, signer="b", sub="k1", rk="k2", id=id, names=("a4",))
+
+
+def forward(heads, id="f1", cites=("g1",)):
+    return hg(heads, signer="k2", sub="k1", rk="k3", id=id, minter="b", names=("a4",) + tuple(cites), cites=cites)
+
+
+PF = [HF, HB, HK] + PK
+hc("6 the entitling grant names both tips, the forward one", PF + [entitling(("addb", "addk")), forward(("addk",))],
+   ("concludes", "forward", "g1"), "CC 3.3.2 'It concludes where the entitling grant concludes in the forward's own causal past and recipient_key is a key of the author's own voice seated at the head named': g1 concludes at its heads; k1 is seated at addk",
+   gid="f1")
+hc("6 the entitling grant names both tips, the forward both", PF + [entitling(("addb", "addk")), forward(("addb", "addk"))],
+   ("concludes", "forward", "g1"), "the same", gid="f1")
+hc("6 the entitling grant names one tip, the forward both: the grant is not read by the forward's heads",
+   PF + [entitling(("addk",)), forward(("addb", "addk"))], NSL_,
+   "the entitling grant concludes at ITS OWN head (it names only addk, where b is no member): the forward has no grant to stand on",
+   gid="f1")
+hc("6 the entitling grant names both tips, the forward one tip that does not seat the voice",
+   PF + [entitling(("addb", "addk")), forward(("addb",))], NS_,
+   "leg 2 of the forward: the voice k1 is no member at addb", gid="f1")
+hc("6 the entitling grant itself, naming one tip", PF + [entitling(("addk",))], NSL_, "one head is read at that head", gid="g1")
+# 7. the minter is not the signer
+DV = hg(("addk", "addc"), signer="k2", sub="c", minter="k1", names=("a4",))
+hc("7 a device of the minter's person signs, two tips", [HF, HK, HC_] + PK + [DV], SEALER,
+   "CC 3.3.2 'the signing key is a key of the minter's voice seated at the roster heads the row names': k1 is in at addk, c at addc")
+hc("7 a device of the minter's person signs, the recipient's tip alone", [HF, HK, HC_] + PK + [hg(("addc",), signer="k2", sub="c", minter="k1", names=("a4",))],
+   NSL_, "one head: the minter k1 is no member at addc")
+hc("7 a device of the minter's person signs, the minter's tip alone", [HF, HK, HC_] + PK + [hg(("addk",), signer="k2", sub="c", minter="k1", names=("a4",))],
+   NS_, "one head: the voice c is no member at addk")
+hc("7 a key that is not the minter's person's signs, two tips", [HF, HK, HC_] + PK + [hg(("addk", "addc"), signer="z", sub="c", minter="k1", names=("a4",))],
+   NSL_, "the signer is no key of the minter's voice (leg 4)")
+RMK = ST.unseat("rmk", "k1", "k2", "self", "S", "group", ("a4",), head=("a4",), policy="self_roster_evict", counted="self", cosigners=("k3",))
+hc("7 the signing device removed from its person's list before the grant, two tips",
+   [HF, HK, HC_] + PK + [RMK, hg(("addk", "addc"), signer="k2", sub="c", minter="k1", names=("rmk",))], NSL_,
+   "the person is read in the row's own causal past (CC 3.3.2): k2 is no key of k1 there")
+hc("7 the signing device removed concurrently with the grant: it stands", [HF, HK, HC_] + PK + [RMK, DV], SEALER,
+   "the seat is read in the row's own causal past, so a removal that is not in it leaves the grant standing (CC 3.3.2)")
+
+
+# The cases where the text and the model answer differently. Each is pinned at the model's answer (so a change of the model shows),
+# and the text's answer stands beside it. Reported, not adjusted.
+TEXT_DIFFERS = []                                  # (none now: the entrenched case was one, until check_regime.py and seat.regime_fields)
+
+
+def differs_problems():
+    bad = []
+    for name, rows, gid, model_want, text_want, why in TEXT_DIFFERS:
+        for o in heads_orders(rows, 3):
+            got = KG.concludes(conclude(o), gid)
+            if got != model_want:
+                bad.append("heads (text differs) %s: model now %r, pinned %r" % (name, got, model_want))
+    return bad
+
+
+def heads_orders(rows, n):
+    """The rows in n arrival orders: as written, reversed, and seeded shuffles."""
+    out = [list(rows), list(rows)[::-1]]
+    rnd = random.Random(len(rows) * 7919 + 13)
+    for _ in range(max(0, n - 2)):
+        x = list(rows)
+        rnd.shuffle(x)
+        out.append(x)
+    return out
+
+
+def union_problems():
+    """A signer that leaves a tip out gains no seat that none of the tips it names seats (case 3): over the rows of every several-heads
+    case and every set of one to three roster acts as the heads a row names, the roster at those heads is within the union of the
+    rosters at each of them alone."""
+    import itertools as it
+    bad, seen, n = [], set(), 0
+    for name, rows, gid, want, why in HC:
+        base = [r for r in rows if "kg" not in r and r["id"] != "at"]
+        key = tuple(sorted(r["id"] for r in base))
+        if key in seen:
+            continue
+        seen.add(key)
+        acts = [r["id"] for r in base if r["kind"] in ("offer", "unseat") and r.get("obj") == "f" and (r.get("conf") == "group" or r["id"] == "f")]
+        for k in (1, 2, 3):
+            for sub in it.combinations(acts, k):
+                S = conclude(base + [CK.row("pp", "note", "a", sub, head=sub)])
+                if not S.C.get("pp"):
+                    continue
+                n += 1
+                un = set()
+                for h in sub:
+                    un |= ST.members_at_row(conclude(base + [CK.row("p1", "note", "a", (h,), head=(h,))]), "p1", "f")
+                if not set(ST.members_at_row(S, "pp", "f")) <= un:
+                    bad.append("heads %s: the roster at %s is not within the union of the rosters at each alone" % (key, sub))
+    union_problems.n = n
+    return bad
+
+
+def head_problems(n=6):
+    bad, runs = [], 0
+    for name, rows, gid, want, why in HC:
+        got = set()
+        for o in heads_orders(rows, n):
+            S = conclude(o)
+            a = KG.in_force_at(S, "g", "at", want[1]) if want[0] == "force" else KG.concludes(S, gid)
+            got.add(repr(a))
+            runs += 1
+        if len(got) != 1:
+            bad.append("heads %s: arrival orders differ: %s" % (name, sorted(got)))
+        elif got != {repr(want[2] if want[0] == "force" else want)}:
+            bad.append("heads %s: model %s, text %r" % (name, sorted(got)[0], want))
+    head_problems.runs = runs
+    return bad
+
+
 PLANTS = [
     ("seat_unread", "the voice is not on the room's roster"),
     ("key_of_voice_unread", "a key of another person"),
@@ -305,10 +583,22 @@ PLANTS = [
     ("voice_any", "a forward to another voice concludes nothing"),
     ("concurrent_unread", "an eviction in the grant's past: the grant stands"),
     ("past_ends", "an eviction in the grant's past: the grant stands"),
+    # a grant that names several heads (GRANT_HEADS.md)
+    ("first_head_only", "0 two tips: naming both concludes"),
+    ("seat.meet_tips", "0 two tips: naming both concludes"),
+    ("members_union", "1 removed on one tip, carried on the other: a grant to them"),
+    ("seat.regime_folds", "2 tips of two protocols: a grant to the member one tip adds"),
+    ("seat.regime_entrenched_unread", "2 tips that differ in the entrenched flag alone"),
+    ("all_tips_in_past", "3 left out: the removal of the signer, in the grant's past: the grant stands at the heads it names"),
+    ("unheld_head_skipped", "4 a named tip not held: the grant waits on it"),
+    ("dup_refused", "5 a tip named twice: read as named once"),
+    ("ancestor_refused", "5 a named tip that is an ancestor of another named tip"),
+    ("first_head_only", "6 the entitling grant names both tips, the forward both"),
+    ("first_head_only", "7 a device of the minter's person signs, two tips"),
 ]
 
 
-def problems_of_cases():
+def problems_of_cases(heads=True):
     bad = []
     for c in CASES:
         got = KG.concludes(conclude(c["rows"]), c["gid"], placed=c["opts"].get("placed"), complete=c["opts"].get("complete", True))
@@ -318,17 +608,24 @@ def problems_of_cases():
                             complete=c["opts"].get("complete", True))
         if got2 != got:
             bad.append("%s: order: %r then %r" % (c["name"], got, got2))
-    return bad + lane_b_problems() + keep_problems() + lane_a_problems()
+    return bad + lane_b_problems() + keep_problems() + lane_a_problems() + (head_problems() + union_problems() + differs_problems() if heads else [])
 
 
 def misses(plant=None):
+    """The problems with one planted break on. `seat.X` is a break of seat.py (ST.MUT); a break of the several-heads reading is
+    read over those cases alone (the other cases do not name several heads)."""
     KG.MUT.clear()
-    if plant:
+    seat_mut = plant[5:] if plant and plant.startswith("seat.") else None
+    if seat_mut:
+        ST.MUT.add(seat_mut)
+    elif plant:
         KG.MUT.add(plant)
     try:
-        return problems_of_cases()
+        return head_problems(3) if plant and (seat_mut or plant in KG.HEAD_PLANTS) else problems_of_cases(heads=False)
     finally:
         KG.MUT.clear()
+        if seat_mut:
+            ST.MUT.discard(seat_mut)
 
 
 def flat(w):
@@ -377,9 +674,11 @@ def main():
             problems.append("plant %s not caught by %s" % (mut, case_))
     for p in problems:
         print(p)
-    print("RESULT: %s: %d cases, %d lane B worlds, %d keep cases, %d lane A cases, %d of %d planted breaks caught"
+    head_problems()
+    print("RESULT: %s: %d cases, %d lane B worlds, %d keep cases, %d lane A cases, %d several-heads cases (%d arrival orders, %d head sets in the union check), "
+          "%d where the text and the model differ (pinned), %d of %d planted breaks caught"
           % ("ok" if not problems else "%d problems" % len(problems), len(CASES), getattr(lane_b_problems, "n", 0), len(KEEP),
-             len(LANE_A), caught, len(PLANTS)))
+             len(LANE_A), len(HC), head_problems.runs, union_problems.n, len(TEXT_DIFFERS), caught, len(PLANTS)))
     return 1 if problems else 0
 
 
