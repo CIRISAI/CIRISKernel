@@ -334,6 +334,7 @@ fn a_communitys_proposal_is_as_it_was() {
     for r in rs.iter_mut().filter(|r| r.id == "g") {
         r.m.remove("group_kind");
         r.m.remove("family_key_id");
+        r.group_kind = None;
     }
     let held = kept(&rs, |_| true);
     let tables = |_w: &String| -> Option<WindowSpec<i64>> { None };

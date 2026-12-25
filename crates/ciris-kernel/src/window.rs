@@ -39,7 +39,7 @@ use crate::cut::CutSpec;
 use crate::layers::{Concluded, Past};
 use crate::ops;
 use crate::seat::{
-    self, members_in, members_in_scopes, persons, Act, Choice, CommunityKind, Obj, Policy, Refusal, ScopeClass,
+    self, members_in, members_in_scopes_with, persons, Act, Choice, CommunityKind, Obj, Policy, Refusal, ScopeClass,
     SeatKind, SeatLaw, SeatRow, Seats, AGENT,
 };
 use crate::Row;
@@ -355,10 +355,21 @@ struct Ctx<'x, R: WindowRow, S: CutSpec<R>, D> {
     assents: bool,
     /// The opener is a family's membership proposal: the others a clause counts over leave out the proposer's PERSON.
     lone: bool,
+    /// What the reading in hand has judged of a family's lone landings, for the member lists read here.
+    judged: Option<&'x seat::LoneMemo<R::Id>>,
     cache: core::cell::RefCell<BTreeMap<String, BTreeSet<R::Key>>>,
 }
 
 impl<'x, R: WindowRow, S: CutSpec<R>, D> Ctx<'x, R, S, D> {
+    /// The holders of each scope over the opener's object at its head, read over `rows`.
+    fn members_of(&self, rows: &[&R], scopes: &[&str]) -> Vec<BTreeSet<R::Key>> {
+        members_in_scopes_with(rows, self.past, self.law, self.spec, &self.obj, self.head, scopes, self.judged)
+    }
+
+    fn members(&self, rows: &[&R], scope: &str) -> BTreeSet<R::Key> {
+        self.members_of(rows, &[scope]).pop().unwrap_or_default()
+    }
+
     /// Whether any row read holds a seat of [`AGENT`] scope: without one, no key is an agent's here.
     fn has_agents(&self) -> bool {
         self.rows.iter().any(|q| q.scope().is_some_and(|s| s.as_ref() == AGENT))
@@ -409,11 +420,11 @@ impl<'x, R: WindowRow, S: CutSpec<R>, D> Ctx<'x, R, S, D> {
         if let Some(m) = self.cache.borrow().get(name) {
             return m.clone();
         }
-        let mut m = members_in(self.rows, self.past, self.law, self.spec, &self.obj, self.head, scope);
+        let mut m = self.members(self.rows, scope);
         if scope != AGENT && self.has_agents() {
             // in no count: the agents at the head are out of the base and the voices for every scope a clause
             // reads, a named one (`moderate`) included
-            let agents = members_in(self.rows, self.past, self.law, self.spec, &self.obj, self.head, AGENT);
+            let agents = self.members(self.rows, AGENT);
             m = persons(m, &agents);
         }
         if matches!(b, Base::Others) {
@@ -442,7 +453,7 @@ impl<'x, R: WindowRow, S: CutSpec<R>, D> Ctx<'x, R, S, D> {
             .copied()
             .filter(|q| self.head.iter().any(|h| q.id() == h || (self.past)(q.id(), h)))
             .collect();
-        let m = members_in(&at_head, self.past, self.law, self.spec, &self.obj, self.head, s);
+        let m = self.members(&at_head, s);
         self.cache.borrow_mut().insert(key, m.clone());
         m
     }
@@ -461,14 +472,14 @@ impl<'x, R: WindowRow, S: CutSpec<R>, D> Ctx<'x, R, S, D> {
                 _ => None,
             })
             .collect();
-        let read = |scope: &str| members_in(self.rows, self.past, self.law, self.spec, &self.obj, self.head, scope);
+        let read = |scope: &str| self.members(self.rows, scope);
         if named.iter().any(|s| *s == "all" || *s == "others") {
             return extra.map(read);
         }
         let mut scopes: Vec<&str> = alloc::vec![w.counted.as_str(), "moderate", AGENT];
         scopes.extend(named.iter().copied());
         scopes.extend(extra);
-        let mut sets = members_in_scopes(self.rows, self.past, self.law, self.spec, &self.obj, self.head, &scopes);
+        let mut sets = self.members_of(self.rows, &scopes);
         let got = extra.and_then(|_| sets.pop());
         let mut cache = self.cache.borrow_mut();
         // a count of the room is by person: the agents at the head are no voice and not counted over
@@ -1052,6 +1063,7 @@ fn rule_with<R: WindowRow, S: CutSpec<R>>(
         w: &w,
         assents: o.window().is_some_and(|n| spec.target_assents(n.as_ref())),
         lone: false,
+        judged: None,
         cache: Default::default(),
     };
     let concluders = if prefill {
@@ -1444,10 +1456,10 @@ fn outcome_with<R: WindowRow, S: CutSpec<R>, D>(
     cut_counts: &dyn Fn(usize) -> bool,
     prefill: bool,
 ) -> (Outcome, Vec<(usize, String)>) {
-    outcome_core(c, pid, w, has_elapsed, law, spec, cut_counts, prefill, true)
+    outcome_core(c, pid, w, has_elapsed, law, spec, cut_counts, prefill, None)
 }
 
-/// [`outcome_with`]; `at_gate`: a landing or receipt with no [`WindowRow::at`] has not elapsed, whatever `has_elapsed`
+/// [`outcome_with`]; `judged`, given by a family's lone admission alone: what is already judged of lone landings. Without it a landing or receipt with no [`WindowRow::at`] has not elapsed, whatever `has_elapsed`
 /// says (every window but a family's lone admission, which reads its instants through [`SeatRow::asserted`] and has
 /// `has_elapsed` say so, with no instant meaning not elapsed).
 #[allow(clippy::too_many_arguments)]
@@ -1460,7 +1472,7 @@ fn outcome_core<R: WindowRow, S: CutSpec<R>, D>(
     spec: &S,
     cut_counts: &dyn Fn(usize) -> bool,
     prefill: bool,
-    at_gate: bool,
+    judged: Option<&seat::LoneMemo<R::Id>>,
 ) -> (Outcome, Vec<(usize, String)>) {
     let g = &c.g;
     if !c.concluded(pid) {
@@ -1491,6 +1503,7 @@ fn outcome_core<R: WindowRow, S: CutSpec<R>, D>(
         w: &w,
         assents: p.window().is_some_and(|n| spec.target_assents(n.as_ref())),
         lone: p.seat_kind() == SeatKind::Proposal,
+        judged,
         cache: Default::default(),
     };
     if prefill {
@@ -1628,8 +1641,9 @@ fn outcome_core<R: WindowRow, S: CutSpec<R>, D>(
         // a landing or receipt with no instant has not elapsed; otherwise the caller says whether the window's length
         // has passed, and where it cannot, the landing concluded by its count (the day has not passed) where that count was
         // met over its own past, and by time (the day has passed) where it was not
-        // (a family's lone admission reads its instants through `asserted`, not `at`: `at_gate` off, its `has_elapsed` says)
-        let stated = if at_gate { (lr.at().map(|_| ()), g.row(rec).at().map(|_| ())) } else { (Some(()), Some(())) };
+        // (a family's lone admission reads its instants through `asserted`, not `at`: `judged` given, its `has_elapsed` says)
+        let stated =
+            if judged.is_none() { (lr.at().map(|_| ()), g.row(rec).at().map(|_| ())) } else { (Some(()), Some(())) };
         let elapsed = match stated {
             (Some(_), Some(_)) => match has_elapsed(lr, g.row(rec)) {
                 Some(v) => v,
@@ -1712,6 +1726,7 @@ fn lone_opener<'r, R: WindowRow + 'r>(o: &R, get: &dyn Fn(&R::Id) -> Option<&'r 
 
 /// Row `r` (a held row or a landing) is the proposer's: signed by a member seated at the head the proposal names, as the person
 /// (any live device) that signed the proposal.
+#[allow(clippy::too_many_arguments)]
 fn lone_concluder<R: WindowRow, S: CutSpec<R>>(
     r: &R,
     o: &R,
@@ -1720,8 +1735,10 @@ fn lone_concluder<R: WindowRow, S: CutSpec<R>>(
     law: &SeatLaw,
     spec: &S,
     obj: &ObjOf<R>,
+    memo: &seat::LoneMemo<R::Id>,
 ) -> bool {
-    let ms = members_in(rows, past, law, spec, obj, o.head(), "member");
+    let ms =
+        members_in_scopes_with(rows, past, law, spec, obj, o.head(), &["member"], Some(memo)).pop().unwrap_or_default();
     seated(r, rows, past, law, spec, &ms, obj)
         && voice_at_row(r, rows, past, law, spec, obj) == voice_at_row(o, rows, past, law, spec, obj)
 }
@@ -1745,7 +1762,8 @@ fn lone_rule<R: WindowRow, S: CutSpec<R>>(
     if k != WinKind::Receipt && k != WinKind::Landing {
         return false;
     }
-    if !lone_concluder(r, o, rows, past, law, spec, &obj) {
+    let memo = seat::LoneMemo::default();
+    if !lone_concluder(r, o, rows, past, law, spec, &obj, &memo) {
         return false;
     }
     if k == WinKind::Receipt {
@@ -1769,6 +1787,7 @@ fn lone_rule<R: WindowRow, S: CutSpec<R>>(
         w: &w,
         assents: false,
         lone: true,
+        judged: Some(&memo),
         cache: Default::default(),
     };
     // a withdrawn objection still stops the proposal: only a ballot is withdrawn, and this table has none
@@ -1791,7 +1810,7 @@ fn lone_rule<R: WindowRow, S: CutSpec<R>>(
 
 /// Whether landing `l` of a family's lone admission STANDS (CC 3.3.4, CC 3.3.6.4 "Recount" and "The outcome"; CC 4.5.13): the
 /// window's outcome under the recount is `landed` and `l` is one of the landings that state it, and no line of the page gives a
-/// reason against it ([`lone_reason`]) over the landing's own past. It is what [`CutSpec::family_lone_stands`] answers for
+/// reason against it over the landing's own past. It is what [`CutSpec::family_lone_stands`] answers for
 /// [`seat::SeatCut`]; a landing of any other opener does not stand here.
 pub fn family_lone_stands<R: WindowRow, S: CutSpec<R>>(
     c: &Concluded<'_, R>,
@@ -1810,17 +1829,17 @@ pub fn family_lone_stands<R: WindowRow, S: CutSpec<R>>(
     }
     // judged once per landing and view (the rows read): an earlier landing is judged over its own past, each landing of which is
     // judged over its own
-    let mut view: Vec<R::Id> = c.cs().iter().map(|&i| g.row(i).id().clone()).collect();
+    let mut view: Vec<(R::Id, bool)> = c.cs().iter().map(|&i| (g.row(i).id().clone(), cut_counts(i))).collect();
     view.sort();
     let id = g.row(l).id();
     if let Some(v) = memo.get(id, &view) {
         return v;
     }
-    let (out, stood) = lone_outcome(c, pid, law, spec, cut_counts);
+    let (out, stood) = lone_outcome(c, pid, law, spec, memo, cut_counts);
     let lands =
         matches!(&out, Outcome::Landed(v) if v == "landed") && stood.iter().any(|(i, s)| *i == l && s == "landed");
     let got = lands && lone_reason(c, law, spec, pid, Some(l), memo).is_none();
-    memo.put(id, &view, got);
+    memo.put(id, view, got);
     got
 }
 
@@ -1830,6 +1849,7 @@ fn lone_outcome<R: WindowRow, S: CutSpec<R>>(
     pid: usize,
     law: &SeatLaw,
     spec: &S,
+    judged: &seat::LoneMemo<R::Id>,
     cut_counts: &dyn Fn(usize) -> bool,
 ) -> (Outcome, Vec<(usize, String)>) {
     let win = seat::lone_window_ticks(&c.g, c.cs(), law, spec, c.g.row(pid));
@@ -1842,7 +1862,7 @@ fn lone_outcome<R: WindowRow, S: CutSpec<R>>(
         spec,
         cut_counts,
         true,
-        false,
+        Some(judged),
     )
 }
 
@@ -1918,7 +1938,7 @@ pub(crate) fn lone_reason<R: WindowRow, S: CutSpec<R>>(
     if !seat::proposal_expiry_valid(law, o) {
         return Some(LoneReason::InvalidExpiry);
     }
-    if !seat::proposal_vouched(g, &rows, law, spec, pi, o, &obj) {
+    if !seat::proposal_vouched(g, &rows, law, spec, pi, o, &obj, Some(memo)) {
         return Some(LoneReason::NotAProposal);
     }
     let past = |a: &R::Id, b: &R::Id| match (g.idx(a), g.idx(b)) {
@@ -1960,7 +1980,7 @@ pub(crate) fn lone_reason<R: WindowRow, S: CutSpec<R>>(
             why = why.or(Some(Refusal::AcceptanceMismatch));
             continue;
         }
-        let facts = seat::Widening { obj: Some(obj.clone()), role: seat::role_of(o), at, id: wid };
+        let facts = seat::Widening { obj: Some(obj.clone()), role: seat::role_of(o), at, id: wid, judged: Some(memo) };
         match seat::admission_over(g, &rows, law, spec, k, a, Some(facts)) {
             Ok(()) => return None,
             Err(e) => why = why.or(Some(e)),
@@ -2058,7 +2078,7 @@ pub fn lone_admission<R: WindowRow, S: CutSpec<R>>(
         .copied()
         .filter(|&l| {
             g.row(l).says().is_some_and(|s| s.as_ref() == "landed")
-                && family_lone_stands(c, law, spec, l, &memo, &counts)
+                && spec.family_lone_stands(c, law, l, &memo, &counts)
         })
         .collect();
     if let Some(l) = least(&stands) {
@@ -2084,7 +2104,7 @@ pub fn lone_admission<R: WindowRow, S: CutSpec<R>>(
     if let Some(why) = lone_reason(c, law, spec, pi, least(&conc).or_else(|| least(&ls)), &memo) {
         return LoneAdmission::Nothing(why);
     }
-    let (out, _) = lone_outcome(c, pi, law, spec, &counts);
+    let (out, _) = lone_outcome(c, pi, law, spec, &memo, &counts);
     match &out {
         Outcome::Landed(v) if v == "refused" => return LoneAdmission::Refused,
         Outcome::Contested => return LoneAdmission::Contested,
@@ -2103,7 +2123,7 @@ pub fn lone_admission<R: WindowRow, S: CutSpec<R>>(
         let own = rec.is_some_and(|rc| {
             rc.win_kind() == Some(WinKind::Receipt) && rc.signer() == lr.signer() && rc.of() == Some(proposal)
         });
-        if !own || !lone_concluder(lr, o, &all, &past, law, spec, &obj) {
+        if !own || !lone_concluder(lr, o, &all, &past, law, spec, &obj, &memo) {
             return LoneAdmission::Nothing(LoneReason::NotConcluder);
         }
     }

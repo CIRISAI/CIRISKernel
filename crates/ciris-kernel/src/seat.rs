@@ -812,32 +812,42 @@ pub struct SeatLaw {
 /// THE 30 days, stated once; [`proposal_expiry_valid`] turns it into the law's instant unit.
 pub const PROPOSAL_MAX_DAYS: i64 = 30;
 
-/// What a reading has judged of the landings of family lone admissions: whether landing `l` stands in a VIEW (the concluded rows
-/// read), kept by the landing's id and the view's ids, never by the landing alone (whether an earlier landing stands depends on
-/// the rows in view: an objection concurrent with it counts again with it). A landing is judged over its own past, each landing
-/// of which is judged over its own, so without it a chain of `n` lone admissions is read in time exponential in `n`. It is
-/// carried by the reading ([`Seats`] builds one for its own reading and hands it to the builds below it) and is not global.
-/// Pass it on where [`CutSpec::family_lone_stands`] hands it; a spec that has none to give passes a fresh one.
+/// What a reading has judged of the landings of family lone admissions: whether landing `l` stands in a VIEW, kept by the
+/// landing's id and the view, never by the landing alone (whether an earlier landing stands depends on the rows in view: an
+/// objection concurrent with it counts again with it). A view is the ids of the concluded rows read, each with whether it
+/// counts under the cut in hand: two readers whose cuts differ never share an answer. A landing is judged over its own past,
+/// each landing of which is judged over its own, and so is every member list read at a head, so without it a chain of `n` lone
+/// admissions is read in time exponential in `n`. A clone is the same memo (`Rc`): every build below the one that made it
+/// shares it. It is not global. Pass it on where [`CutSpec::family_lone_stands`] hands it.
 #[derive(Debug)]
 pub struct LoneMemo<I> {
-    done: RefCell<BTreeMap<(I, Vec<I>), bool>>,
+    done: Rc<RefCell<LoneJudged<I>>>,
 }
+
+/// (landing, the view's rows and whether each counts) -> whether the landing stands.
+type LoneJudged<I> = BTreeMap<(I, Vec<(I, bool)>), bool>;
 
 impl<I> Default for LoneMemo<I> {
     fn default() -> Self {
-        LoneMemo { done: RefCell::new(BTreeMap::new()) }
+        LoneMemo { done: Rc::new(RefCell::new(BTreeMap::new())) }
+    }
+}
+
+impl<I> Clone for LoneMemo<I> {
+    fn clone(&self) -> Self {
+        LoneMemo { done: Rc::clone(&self.done) }
     }
 }
 
 impl<I: Ord + Clone> LoneMemo<I> {
-    /// What was judged of landing `l` in the view `view` (the ids read, ascending), if anything.
-    pub fn get(&self, l: &I, view: &[I]) -> Option<bool> {
+    /// What was judged of landing `l` in the view `view` (the rows read, ascending, each with whether it counts), if anything.
+    pub(crate) fn get(&self, l: &I, view: &[(I, bool)]) -> Option<bool> {
         self.done.borrow().get(&(l.clone(), view.to_vec())).copied()
     }
 
-    /// Keep that landing `l` stands, or does not, in the view `view` (the ids read, ascending).
-    pub fn put(&self, l: &I, view: &[I], stands: bool) {
-        self.done.borrow_mut().insert((l.clone(), view.to_vec()), stands);
+    /// Keep that landing `l` stands, or does not, in the view `view`.
+    pub(crate) fn put(&self, l: &I, view: Vec<(I, bool)>, stands: bool) {
+        self.done.borrow_mut().insert((l.clone(), view), stands);
     }
 }
 
@@ -3103,6 +3113,7 @@ fn recount_on_growth_c<R: SeatRow, S: CutSpec<R>>(
     let mut local = MembersAt::<R>::default();
     if let Some(c) = cache {
         local.regates = Rc::clone(&c.regates);
+        local.lone = c.lone.clone();
     }
     if lone {
         return authority_gate_at_c(law, spec, &past, Some(&local));
@@ -4648,7 +4659,7 @@ pub struct Seats<'c, 'a, R: SeatRow, S: CutSpec<R>> {
 impl<'c, 'a, R: SeatRow, S: CutSpec<R>> Seats<'c, 'a, R, S> {
     /// Walk the live seats.
     pub fn new(c: &'c Concluded<'a, R>, law: &'c SeatLaw, spec: &'c S, own: Option<&R::Key>) -> Self {
-        Self::build_r(c, law, spec, own, None, None, None, true, true, None)
+        Self::build_r(c, law, spec, own, None, None, None, true, true)
     }
 
     /// The reader's roster (the ruling of 2026-11-27): [`Seats::new`] over the rows as they conclude for reader
@@ -4661,7 +4672,7 @@ impl<'c, 'a, R: SeatRow, S: CutSpec<R>> Seats<'c, 'a, R, S> {
         own: &R::Key,
         reader: &BTreeSet<R::Id>,
     ) -> Self {
-        Self::build_r(c, law, spec, Some(own), None, None, Some(reader), true, true, None)
+        Self::build_r(c, law, spec, Some(own), None, None, Some(reader), true, true)
     }
 
     /// [`Seats::new`], with the lone removals out of force given (`drop`) instead of judged over `c`: a reading
@@ -4676,7 +4687,7 @@ impl<'c, 'a, R: SeatRow, S: CutSpec<R>> Seats<'c, 'a, R, S> {
         drop: Option<&BTreeSet<R::Id>>,
         cache: Option<&MembersAt<R>>,
     ) -> Self {
-        Self::build_r(c, law, spec, own, drop, cache, None, false, true, None)
+        Self::build_r(c, law, spec, own, drop, cache, None, false, true)
     }
 
     /// [`Seats::build`] that reads no family's lone admission (a landing of [`SeatRow`] proposals over a family seats
@@ -4690,12 +4701,12 @@ impl<'c, 'a, R: SeatRow, S: CutSpec<R>> Seats<'c, 'a, R, S> {
         drop: Option<&BTreeSet<R::Id>>,
         cache: Option<&MembersAt<R>>,
     ) -> Self {
-        Self::build_r(c, law, spec, own, drop, cache, None, false, false, None)
+        Self::build_r(c, law, spec, own, drop, cache, None, false, false)
     }
 
     /// [`Seats::build`] for a lone landing's own past, which shares `memo` with the reading that judges it.
     pub(crate) fn build_lone(c: &'c Concluded<'a, R>, law: &'c SeatLaw, spec: &'c S, memo: &LoneMemo<R::Id>) -> Self {
-        Self::build_r(c, law, spec, None, None, None, None, false, true, Some(memo))
+        Self::build(c, law, spec, None, None, Some(&MembersAt::with_lone(memo)))
     }
 
     #[allow(clippy::too_many_arguments)]
@@ -4709,8 +4720,15 @@ impl<'c, 'a, R: SeatRow, S: CutSpec<R>> Seats<'c, 'a, R, S> {
         reader: Option<&BTreeSet<R::Id>>,
         roster: bool,
         lone: bool,
-        memo: Option<&LoneMemo<R::Id>>,
     ) -> Self {
+        // what is judged of a family's lone landings is kept for this build and every build below it: where the caller gave
+        // no reading state and a landing is held, a fresh one carries it
+        let seeded = MembersAt::<R>::default();
+        let cache = cache.or_else(|| {
+            let landed = |&i: &usize| c.g.row(i).landing().is_some_and(|(_, says)| says.as_ref() == "landed");
+            c.cs().iter().any(landed).then_some(&seeded)
+        });
+        let judged: LoneMemo<R::Id> = cache.map(|m| m.lone.clone()).unwrap_or_default();
         // the reader's line is read before the cut: a counted act void for this reader (behind its line, or built
         // on such an act, every row taken as counting) cuts nothing for it (CC 2.7.8). A counted row the reader
         // signed acknowledges the changes in its past but those void for it ([`ack_void`]), and, over the rows
@@ -4800,7 +4818,7 @@ impl<'c, 'a, R: SeatRow, S: CutSpec<R>> Seats<'c, 'a, R, S> {
         let eq = |o: &R| duty_seat(law, &by, o);
         // the election (C4, C5): the seatings that do not stand, and per seating its twins (the seatings over its
         // set of its election: one seat, so its holder's withdrawal of any of them ends it)
-        let local_e = MembersAt::<R>::default();
+        let local_e = MembersAt::<R>::with_lone(&judged);
         let elections = cs.iter().any(|&i| election::is_election(law, g.row(i)));
         // for a reader, the seat ends behind its line are no vacancy ends ([`reader_ends`])
         if let (true, Some(k)) = (elections, own) {
@@ -4960,7 +4978,7 @@ impl<'c, 'a, R: SeatRow, S: CutSpec<R>> Seats<'c, 'a, R, S> {
         };
         let mut regrown: BTreeSet<usize> = BTreeSet::new();
         // one gate memo for the re-counts of this build and of every build below them
-        let local_g = MembersAt::<R>::default();
+        let local_g = MembersAt::<R>::with_lone(&judged);
         let regate = cache.unwrap_or(&local_g);
         for _ in 0..=cand.len() {
             let mut vn: BTreeSet<usize> = stale.clone();
@@ -4991,7 +5009,7 @@ impl<'c, 'a, R: SeatRow, S: CutSpec<R>> Seats<'c, 'a, R, S> {
         }
         // a moderator's lone removal is an act under its `moderate` standing, live only while the end rule
         // says it is in force
-        let local = MembersAt::<R>::default();
+        let local = MembersAt::<R>::with_lone(&judged);
         let mut dropped = match drop {
             Some(d) => d.clone(),
             None => out_of_force(c, law, spec, own, &by, &unseats, cache.unwrap_or(&local)),
@@ -5070,12 +5088,8 @@ impl<'c, 'a, R: SeatRow, S: CutSpec<R>> Seats<'c, 'a, R, S> {
             .collect();
         // a family's lone admission that LANDED and stands seats its person as a member (CC 3.3.4): read only where a landing
         // of a membership proposal is held (one cheap scan), and never inside a reading of the persons it is judged by
-        let own_memo: LoneMemo<R::Id> = LoneMemo::default();
-        let family_win: Vec<LandedWindow<R>> = if lone {
-            family_lone_landings(c, law, spec, &stale, memo.unwrap_or(&own_memo), &|i| cut.counts(i))
-        } else {
-            Vec::new()
-        };
+        let family_win: Vec<LandedWindow<R>> =
+            if lone { family_lone_landings(c, law, spec, &stale, &judged, &|i| cut.counts(i)) } else { Vec::new() };
         let mut lone_tips = lone_tips;
         lone_tips.extend(family_win.iter().map(|w| (w.at, alias_obj(&hm, w.obj.clone()))));
         let landed = landed_evictions(c, law, spec, &landed_win);
@@ -7626,7 +7640,7 @@ pub(crate) fn lone_window_ticks<R: SeatRow, S: CutSpec<R>>(
     let pp = Past::new(g, g.idx(o.id())?, &anc);
     let versions = record_versions(&pp, law, spec, &obj);
     let stated: Vec<LoneWindow> = versions.iter().map(|v| v.lone_admit_window()).collect();
-    if stated.is_empty() || stated.iter().any(|w| *w == LoneWindow::Unread) {
+    if stated.is_empty() || stated.contains(&LoneWindow::Unread) {
         return None;
     }
     // versions of the record that stand together at the head and differ (a fork of it) give the LONGEST window stated, an
@@ -11116,6 +11130,22 @@ pub fn members_in_scopes<R: SeatRow, S: CutSpec<R>>(
     heads: &[R::Id],
     scopes: &[&str],
 ) -> Vec<BTreeSet<R::Key>> {
+    members_in_scopes_with(rows, past, law, spec, obj, heads, scopes, None)
+}
+
+/// [`members_in_scopes`], sharing what a reading has judged of a family's lone landings ([`LoneMemo`]).
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn members_in_scopes_with<R: SeatRow, S: CutSpec<R>>(
+    rows: &[&R],
+    past: &dyn Fn(&R::Id, &R::Id) -> bool,
+    law: &SeatLaw,
+    spec: &S,
+    obj: &ObjOf<R>,
+    heads: &[R::Id],
+    scopes: &[&str],
+    judged: Option<&LoneMemo<R::Id>>,
+) -> Vec<BTreeSet<R::Key>> {
+    let state = judged.map(MembersAt::with_lone);
     let heads = counted_heads(law, heads, &|h| rows.iter().copied().find(|q| q.id() == h), past);
     if heads.is_empty() || !heads.iter().all(|h| rows.iter().any(|q| q.id() == h)) {
         return scopes.iter().map(|_| BTreeSet::new()).collect();
@@ -11142,7 +11172,7 @@ pub fn members_in_scopes<R: SeatRow, S: CutSpec<R>>(
         .filter(|q| at(q) || q.seat_kind() == SeatKind::Withdraw || acc.contains(q.id()) || ans.contains(q.id()))
         .collect();
     let sc = concluded_in(spec.order(), sub);
-    let seats = Seats::build(&sc, law, spec, None, None, None);
+    let seats = Seats::build(&sc, law, spec, None, None, state.as_ref());
     scopes.iter().map(|scope| seats.holders(scope, obj, None)).collect()
 }
 
@@ -12766,6 +12796,7 @@ pub(crate) fn proposal_withdrawn<R: SeatRow>(g: &Graph<'_, R>, rows: &[usize], p
 /// The vouch: the proposal `pr` (held at index `pi`) over group `obj` has its emitter an active member at the head it
 /// names (Q11: that head, no instant), or a founder where the group counts its founders ([`counted_body`]): the ONE
 /// reading, for [`admission`] and [`proposal_state`].
+#[allow(clippy::too_many_arguments)]
 pub(crate) fn proposal_vouched<R: SeatRow, S: CutSpec<R>>(
     g: &Graph<'_, R>,
     rows: &[usize],
@@ -12774,11 +12805,13 @@ pub(crate) fn proposal_vouched<R: SeatRow, S: CutSpec<R>>(
     pi: usize,
     pr: &R,
     obj: &ObjOf<R>,
+    judged: Option<&LoneMemo<R::Id>>,
 ) -> bool {
+    let state = judged.map(MembersAt::with_lone);
     let anc: Vec<usize> = in_past_of(g, rows.iter().copied(), pi);
     let pp = Past::new(g, pi, &anc);
     counted_body(&pp, law, spec, pr).is_some_and(|sc| {
-        let members = members_at(&pp, law, spec, obj, pr.head(), sc);
+        let members = members_at_c(&pp, law, spec, obj, pr.head(), sc, state.as_ref());
         // a device key of a member's person emits for it: one voice per person, as every count
         let rows: Vec<&R> = pp.rows().collect();
         let emitter: BTreeSet<R::Key> = core::iter::once(pr.signer().clone()).collect();
@@ -12799,7 +12832,8 @@ fn admission<R: SeatRow, S: CutSpec<R>>(
     a: &R,
     widening: Option<&R>,
 ) -> Result<(), Refusal> {
-    let facts = widening.map(|w| Widening { obj: w.obj(), role: role_of(w), at: w.asserted(), id: w.id() });
+    let facts =
+        widening.map(|w| Widening { obj: w.obj(), role: role_of(w), at: w.asserted(), id: w.id(), judged: None });
     admission_over(g, rows, law, spec, k, a, facts)
 }
 
@@ -12815,6 +12849,8 @@ pub(crate) struct Widening<'w, R: SeatRow> {
     pub at: Option<i64>,
     /// Its id (a widening is not its own spend).
     pub id: &'w R::Id,
+    /// What the reading in hand has judged of a family's lone landings ([`LoneMemo`]).
+    pub judged: Option<&'w LoneMemo<R::Id>>,
 }
 
 impl<R: SeatRow> Widening<'_, R> {
@@ -12876,7 +12912,7 @@ pub(crate) fn admission_over<R: SeatRow, S: CutSpec<R>>(
     }
     // the vouch: its emitter an active member at the head it names (Q11: that head, no instant), or a founder where
     // the group counts its founders ([`counted_body`])
-    let vouched = proposal_vouched(g, rows, law, spec, pi, pr, &obj);
+    let vouched = proposal_vouched(g, rows, law, spec, pi, pr, &obj, widening.as_ref().and_then(|w| w.judged));
     if !vouched {
         return Err(Refusal::ProposalUnresolved);
     }
@@ -13003,7 +13039,7 @@ pub fn proposal_state<R: SeatRow, S: CutSpec<R>>(
     let (Some(obj), [k]) = (pr.obj().filter(|_| pr.seat_kind() == SeatKind::Proposal), pr.to()) else {
         return ProposalState::NotAProposal;
     };
-    if !proposal_vouched(g, rows, law, spec, pi, pr, &obj) {
+    if !proposal_vouched(g, rows, law, spec, pi, pr, &obj, None) {
         return ProposalState::NotAProposal;
     }
     if !proposal_expiry_valid(law, pr) {
@@ -13634,6 +13670,8 @@ pub(crate) struct MembersAt<R: SeatRow> {
     // [`quorum_standing`] per self-roster change, the rows it is read over (its past and its answers) and the reading
     // state (as `gates`): the model's `_STAND_MEMO`
     stands: RefCell<BTreeMap<GateKey<R>, Quorum>>,
+    // what was judged of a family's lone landings ([`LoneMemo`]): shared by every build below the one that made it
+    lone: LoneMemo<<R as Row>::Id>,
 }
 
 /// What [`Persons`] reads of its rows: for each key the persons it is a live key of (the signer of each founding record),
@@ -13738,11 +13776,17 @@ impl<R: SeatRow> Default for MembersAt<R> {
             persons: RefCell::default(),
             lone_acts: RefCell::default(),
             stands: RefCell::default(),
+            lone: LoneMemo::default(),
         }
     }
 }
 
 impl<R: SeatRow> MembersAt<R> {
+    /// A fresh reading state that keeps what is already judged of a family's lone landings.
+    pub(crate) fn with_lone(lone: &LoneMemo<R::Id>) -> Self {
+        MembersAt { lone: lone.clone(), ..Self::default() }
+    }
+
     /// The key a gate answer is kept under: `id`, `duty`, and every reading state a Seats build reads.
     fn gate_key(&self, id: &R::Id, duty: bool, past: Vec<R::Id>) -> GateKey<R> {
         (
