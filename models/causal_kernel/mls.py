@@ -694,6 +694,12 @@ class _ArmsCtx:
         self.standing = {r["id"] for r in self.commits if full.stands(r["id"]) is True}
         self.mine = [r for r in S.Cs if r["signer"] in me]                    # every held row signed by a key of `me`
 
+    def sole(self, row, c):
+        """Whether the row of the reader's `row` (which has the Commit c in its past) is about c alone: no OTHER Commit cited by a counting
+        Welcome for the reader is in its past unless that Commit is in c's own past. A row that names a later Commit whose past holds two
+        sibling Welcomes' Commits says nothing of the one the reader did not take (the second form of "decided against")."""
+        return all(t == c or t not in self.S.anc[row] or t in self.S.anc[c] for t in self.cands)
+
     def cites_mine(self, x):
         """Whether the Commit x CITES a key_package row signed by a key of `me`."""
         return x["kind"] == "commit" and any(k in self.S.by and self.S.by[k]["kind"] == "key_package"
@@ -734,7 +740,8 @@ def welcome_start_arms(S, room, me, w, ctx):
         a = founder and acked
     if a:
         return True
-    if "ack_unread" not in MUT and r["signer"] not in me and any(y["id"] != c and c in S.anc[y["id"]] for y in ctx.mine):
+    if "ack_unread" not in MUT and r["signer"] not in me and any(
+            y["id"] != c and c in S.anc[y["id"]] and ("ack_mixed_ok" in MUT or ctx.sole(y["id"], c)) for y in ctx.mine):
         return True
     if "asked_unread" in MUT:
         return False
@@ -787,6 +794,7 @@ def welcome_starts(S, room, me):
     if not cands:
         return set()
     ctx = _ArmsCtx(S, room, me)
+    ctx.cands = {w["cites"] for w in cands}
     base = {w["cites"] for w in cands if welcome_start_arms(S, room, me, w, ctx)}
     if "decided_against_off" in MUT:
         return base
@@ -829,8 +837,6 @@ def decided_against_arm(S, me, w, ctx, starts):
     ry = S.by[y]
     grp = _group(ry)
     T = sorted(s for s in starts if "da_group_unread" in MUT or _group(S.by[s]) == grp)
-    if not T:
-        return False
     memo = {}
 
     def past(c):
@@ -854,9 +860,11 @@ def decided_against_arm(S, me, w, ctx, starts):
         kps = [k for k in ry.get("cites") or () if k in S.by and S.by[k]["kind"] == "key_package" and S.by[k]["signer"] in ctx.me]
         xs = [i for i in xs if i != y and any(i in S.anc[k] for k in kps)]
     if "da_endorse_off" not in MUT:
-        # (7) a row held and concluded, signed by a person other than the reader and other than X's signer (the person where the rows
-        # show whose key it is, the key where they do not), that names a roster head at which that person is seated, has X in its
-        # causal past. Y itself is such a row when somebody other than X's signer makes it.
+        # (7) where the reader's roster seats a person other than the reader's and X's signer, a row held and concluded with X in its
+        # past is signed by such a person or by another device of the reader's own person, and its signer is seated at the head the row
+        # names; where it seats nobody else, or X's signer is the reader's own person, nothing more is asked. The roster is the one at
+        # the head of the Commits X names in further_prev that hold the reader's line (the reader's own line chose it), not X's head,
+        # which X's signer chooses (MUTATION da_roster_of_x).
         def real(r):
             p = ST.author_person_at(S, r["id"], r["signer"])
             return r["signer"] if p is None else p
@@ -864,12 +872,30 @@ def decided_against_arm(S, me, w, ctx, starts):
         mine_p = {person(r) for r in ctx.mine}
 
         def endorsed(i):
-            xp = person(S.by[i])
+            x = S.by[i]
+            xp = person(x)
+            if xp in mine_p and "da_xsigner_own_off" not in MUT:
+                return True
+            if "da_roster_of_x" in MUT:
+                heads = [i]
+            else:
+                heads = [f for f in x.get("further") or () if not cur or any(s in past(f) for s in cur)]
+            others = set()
+            for h in heads:
+                at = ST.members_at_row(S, h, ctx.room)
+                if not isinstance(at, tuple):
+                    others |= set(at)
+            others -= mine_p | {xp}
+            if not others and "da_o_unread" not in MUT:
+                return True
             for r in S.Cs:
                 if i not in S.anc[r["id"]] or not r.get("head"):
                     continue
                 q = person(r)
-                if q == xp or q in mine_p:
+                sibling = real(r) in mine_p and r["signer"] not in ctx.me and "da_sibling_off" not in MUT
+                if q == xp or (q in mine_p and not sibling):
+                    continue
+                if q not in others and not sibling:
                     continue
                 at = ST.members_at_row(S, r["id"], ctx.room)
                 if "da_endorse_unseated" in MUT or (not isinstance(at, tuple) and real(r) in at):
@@ -895,6 +921,8 @@ def decided_against_arm(S, me, w, ctx, starts):
         else:
             three = s not in past(p)
         return two and three
+    if not cur:                                      # the reader holds no line (it asked before it took any Welcome): 2 and 3 are void
+        return bool(xs)
     if "da_one_x" in MUT:
         return any(all(against(xi, s) for s in cur) for xi in xs)
     if "da_some_start" in MUT:

@@ -3,6 +3,56 @@
 Model: `mls.py` (`decided_against_arm`, called from `welcome_starts`), cases and planted breaks in `check_commit.py`, Part 9
 (`DA`, `DAS`, `DAH`). The arm is on by default; the MUT string `decided_against_off` gives the reading without it.
 
+## Current state (2026-12-25, third version; the Rust is not rewritten, and nothing is released)
+
+The crate in this branch is the 0.12.1 reading; the Rust of the second version was taken back. The model is the reference.
+
+**The rule, all seven conditions.** A Welcome that counts makes the Commit Y it cites a start for the reader it names, in Y's group, where
+every current start s of the reader is decided against by a Commit X with:
+
+1. X and every Commit in its chain stand by every check that needs no tree (held and concluded, a Commit of the group, a head stated
+   and held, `mls` the head version's and well-formed, every cited row held); a tree that is stated for one of them must fit as before,
+   a missing tree alone does not make it fall;
+2. X names in `refs.further_prev` a Commit F that is s or has s in its chain;
+3. X names a `refs.prev` that is not s and has no s in its chain;
+4. Y is X or has X in its chain (and by 6 Y is not X);
+5. every roster head X names is a head Y names or is in the causal past of one;
+6. Y cites a KeyPackage row signed by a key of the reader that has X in its causal past (the reader's ask);
+7. let O be the persons seated at the roster head of each F of condition 2 (the Commits of the reader's own line that X names), less
+   the reader's person and X's signer's person. Where X's signer is the reader's own person, or O is empty, nothing more is asked.
+   Otherwise a row held and concluded, with X in its causal past, and signed by a person seated at the head it names, is signed by a
+   person of O or by another device of the reader's own person (a key that is not the reader's).
+
+"Chain" is `refs.prev` and `refs.further_prev` alone. The reader's current starts are its starts by the three earlier cases, in Y's group,
+leaving out any that another of them has in its chain. Where the reader holds no start in Y's group (it asked before it took any
+Welcome), conditions 2 and 3 are void and 1, 4, 5, 6 and 7 say yes or no. Case (c) "Acknowledged" now reads a row of the reader that is
+about the Commit C alone: a row whose past holds another Welcome-cited Commit that is not in C's own past (a row naming a later Commit that
+holds two sibling Commits, as the ask does) acknowledges neither of them (`ack_mixed_ok` is the old reading).
+
+What each part of 7 gives up, one line each:
+- *O empty* (a room of two: the only other person is X's signer): she alone can move the reader, and can harm only her own call.
+- *X's signer is the reader's person*: Bob's other device can move Bob's laptop; it harms only Bob.
+- *Another device of the reader's own person*: where others exist, one row of the reader's own other device stands in for a third person's;
+  a member who also persuades the reader's other device passes (the reader controls both).
+- *The roster at F's head, not at X's*: X's signer chooses the head X names, so a stale head hides a person who joined later (DE.7;
+  plant `da_roster_of_x`); a person who left after F's head and before X is still counted, cannot endorse, and the reader waits for
+  another person or its own other device (a wait, never a wrong start).
+- *Seated at the head the row names, by person*: a person who is seated nowhere endorses nothing; two keys of one person are one person.
+
+**Forms covered** (cases DC, DM, DE): the field case (first form: the reader on B's line only; DC.1, DA.1) and Edge's second form, where the
+reader was added on BOTH branches and took one of them (DE.1 to DE.9): in a room of two people with three devices (A1, B1, B2) and with four
+(A2 too), a room of three, the reader cut off with another reader at once (DE.9, DE.9b), before and after the join row and where
+no join row was placed before the ask (DE.3), c4 removing the stale leaf and adding it anew in one Commit (the model reads trees as sets of
+device keys, so the one Commit holds the key once and stands alone, its Welcome counts).
+The second form's trap: the ask names c3, whose past holds c2a, whose Welcome the reader holds and left unread; read as case (c) it would make c2a a
+current start of the reader, which is on X's prev line, so condition 3 would fail and the reader would be stuck. The sole-row reading above
+closes it (plant `ack_mixed_ok`, DE.1).
+
+**Considered and left out**: Edge's shortcut of reading the old Welcome for c2a now needs a condition set of its own.
+
+**Open**: persons where the rows do not show a key's person are read by key; an agent's key, a private room's voice, and a room where Alice
+and Bob are one person's devices only were not tried.
+
 ## The field case
 
 A and B are in one group. A commits an Add of C and B an Add of D on one predecessor. A later Commit X decides for A's branch and
