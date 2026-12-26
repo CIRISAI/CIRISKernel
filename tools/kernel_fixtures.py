@@ -1652,6 +1652,7 @@ def policy_spec_cases():
 
 
 # ---- law_tables: the seat law's table cells from the acts and policy tables -----------------------------------------
+# a plant shows nothing over tables the kernel refuses: the vendored tables themselves must give a law (law_tables_cases)
 LAW_PLANTS = (
     # (table, row match, cell, new value): what the tables give must change
     ("acts", 0, "act", "admitt"),
@@ -1697,6 +1698,8 @@ def law_tables_cases():
             e["refusals"] = [list(r) for r in x.reasons]
         return e
     out = [case("data/ (the vendored tables)", acts, pol)]
+    if out[0]["law"] is None:
+        raise SystemExit("the vendored tables give no law: %s" % out[0]["refusals"])
     for table, at, cell, v in LAW_PLANTS:
         a, p = copy.deepcopy(acts), copy.deepcopy(pol)
         if table == "acts" and at == "dup":

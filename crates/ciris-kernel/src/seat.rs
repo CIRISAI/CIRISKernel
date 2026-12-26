@@ -1064,6 +1064,9 @@ words! {
         Change = "change",
         /// The group's dissolution: a terminal version of its record carrying `dissolved_at`.
         Dissolve = "dissolve",
+        /// A `membership:keeps` row: further content tips for one end of a member's seat (CC 3.1.3.2). It seats and removes nobody, so
+        /// [`act_of`] never gives it; [`keeps_counts`] answers whether it counts.
+        Keeps = "keeps",
         /// A community's acceptance of an authority: its onward trust edge, counted over its authority set
         /// ([`crate::trust_rows`]).
         Accept = "accept",

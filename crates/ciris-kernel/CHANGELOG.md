@@ -44,6 +44,7 @@ The seat rules of CIRISConstitution rc24 `c5bf97f0` (rules page `models/causal_k
 
 **Added**
 
+- `seat::Act::Keeps`, the act `keeps` of the acts table. **Take the crate and `data/governance_policy_acts.tsv` together**: a crate before 0.14.0 does not know the act and refuses the new table whole.
 - `seat::keeps_counts(p, law, spec)`: whether the `membership:keeps` row `p.row()` counts (CC 3.1.3.2, "The tips"). Present the row as
   `SeatKind::Other` with `obj()` the room, `head()` the roster head it names, `to()` the member whose end it extends and `cites()` the rows
   it cites; answer it from the `other` callback of `seat_rule`, or ask it directly. It extends the ONE cited row that is a removal or a

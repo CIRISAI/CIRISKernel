@@ -9100,7 +9100,7 @@ class LawRefusal(Exception):
 
 ACT_WORDS = ("admit", "remove", "duty_confer", "duty_withdraw", "seat_confer", "seat_withdraw", "recall", "lift",
              "moderation_fallback", "election_seating", "poll", "record_change", "halt_confirm", "resume",
-             "standing_act", "finding", "replace", "change", "dissolve",
+             "standing_act", "finding", "replace", "change", "dissolve", "keeps",
              # policy pin 8ec76cce (the crate's words on the policy-acts branch)
              "accept", "purge", "quarantine", "slash", "takedown")
 SCOPE_WORDS = ("member", "agent", "founder", "node", "duty", "detect", "moderate", "key", "act", "content", "record",
