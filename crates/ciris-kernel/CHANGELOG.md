@@ -27,7 +27,7 @@ The seat rules of CIRISConstitution rc24 `c5bf97f0` (rules page `models/causal_k
 
 - **A refusal row that states no subject waits.** A held `config:refused_peer` or `config:admission` row whose `subjects()` (the wire's `sub`) is empty, signed by the node or a key of its live owner (a stranger's is ignored), used to be
   ignored, so every refusal was ignored and every row taken. Now `Reader::take` and `Reader::bytes` answer `Waits(that row)` (the least id) for every row, and the
-  gather answers the same where the row is given beside `Refusals(node)` or is the arriving row. A refusal about another node (a subject stated) stays ignored
+  gather answers the same where the row is given beside `Refusals(node)`; the arriving row itself is not held and never waits on itself. A refusal about another node (a subject stated) stays ignored
   and never makes this node wait. `touched_by(Refusals(node), row)` is also true for such a row.
 - **The flag `concluded` of the arriving row is read by line 2 alone.** `step` and `Reader::take` no longer wait on a row that has not concluded: with no refusal in
   force, or a row from nobody refused, the answer is `Taken`. For a row from a refused peer, an end that has not concluded ends nothing, so line 2 does not take it;
@@ -49,7 +49,7 @@ The seat rules of CIRISConstitution rc24 `c5bf97f0` (rules page `models/causal_k
   `SeatKind::Other` with `obj()` the room, `head()` the roster head it names, `to()` the member whose end it extends and `cites()` the rows
   it cites; answer it from the `other` callback of `seat_rule`, or ask it directly. It extends the ONE cited row that is a removal or a
   resignation of that member, compared by person (none, or two: it concludes nothing, `keeps_cites_no_end`; a cited end is read whether or not it counts itself, any held row of the keeps row's past, and one that does not count adds nothing). The count is the removal's: the
-  members at the head less each whose end is in its past, by person, the agents out, the room's protocol over them with the community's
+  members at the head less each seat whose end is in its past, counted by person, the agents out and the member the row is about apart, the room's protocol over them with the community's
   floor of two voices; where one voice remains, that voice's signature meets it. The Python twin is `seat.keeps_counts`
   (`check_keeps.py`). The row names the newest heads in its own past, as every counted row does (after a counted removal it names the removal; after a resignation the head stays). A family under `founder_only` counts its founders as its removal does. The ended seats are taken out by key: a person whose other room key still sits is still counted. **Not in this release: an affiliation answers `false`.**
 - What the kernel does where an elected or founding lone moderator confers `takedown` on itself and on another member by its own
@@ -61,7 +61,8 @@ The seat rules of CIRISConstitution rc24 `c5bf97f0` (rules page `models/causal_k
 
 - ADOPTING: `stands_at`/`holders_at` and a duty seat; `under()` is only what the wire states; any signer of a several-founder founding row of
   a room or family may present it, never a person's or a voice's key list; `Conf::Own` for the lone holder's conferral; a file row's `prev` is
-  only the file it revises.
+  only the file it revises; what `names()` of a content row and of a membership end leaves out; which MLS rows of a room's other calls a
+  store may leave out of a question.
 - The pin is CIRISConstitution rc24 `c5bf97f0` (the act `keeps`); no table value the kernel read before changed. The comment at
   `audience.rs` on a targeted row's producer quotes the pinned sentence.
 
