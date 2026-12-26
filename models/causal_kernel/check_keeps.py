@@ -73,6 +73,8 @@ FF = ST.found("g", "A", ("A", "B", "C"), {"founder": ("A",)}, cosigners=("B", "C
               consensus_protocol="founder_only")
 FF2 = ST.found("g", "A", ("A", "B"), {"founder": ("A",)}, cosigners=("B",), group_kind="family", family_key_id="FK",
                consensus_protocol="founder_only")
+FQ1 = ST.found("g", "A", ("A", "B", "C"), {"founder": ("A",)}, cosigners=("B", "C"), group_kind="family", family_key_id="FK",
+               consensus_protocol="quorum:1/3")
 # a person with two room keys: D and D2 are D's keys (the self roster `la` lists both), both seated in the room
 GP = ST.found("g", "A", ("A", "B", "C", "D", "D2"), cosigners=("B", "C", "D", "D2"))
 LA2 = ST.found("la", "D", ("D",), scope="self")
@@ -108,6 +110,9 @@ CASES = [
      [G3, XC, keeps("k", "A", "C", "xc", ("xc",), names=("xc",))], "k", F),
     ("a room of three after a counted removal of C: the two that remain are", [G3, XC, keeps("k", "A", "C", "xc", ("xc",), names=("xc",),
                                                                                          cosigners=("B",))], "k", T),
+    ("a family under quorum:1/3 (a word no community may declare): B resigned, A alone of the two that remain is under the floor of two a "
+     "family's removal takes", [FQ1, RB, keeps("k", "A", "B", "g", ("rb",), names=("rb",))], "k", F),
+    ("the same family: A and C, the two that remain, are", [FQ1, RB, keeps("k", "A", "B", "g", ("rb",), names=("rb",), cosigners=("C",))], "k", T),
     ("a chat of two where B resigned and was admitted again: B is no voice of the row about B, and A signs alone",
      [G2, RB, BB, keeps("k", "A", "B", "bb", ("rb",), names=("rb",))], "k", T),
     ("the same, B signing alone: nobody restores their own rows", [G2, RB, BB, keeps("k", "B", "B", "bb", ("rb",), names=("rb",))], "k", F),

@@ -5,7 +5,7 @@
 
 mod common;
 use ciris_kernel::layers::{kept, Past};
-use ciris_kernel::seat::{conclude, EarlyClose, LockLaw};
+use ciris_kernel::seat::{conclude, keeps_counts, EarlyClose, LockLaw};
 use common::*;
 
 #[test]
@@ -31,7 +31,9 @@ fn the_passes_memo_changes_no_answer() {
         let want: Vec<bool> = sc.at("a").at("c").arr().iter().map(|x| x.b()).collect();
         scen += 1;
         for order in orders(&rows) {
-            let c = conclude(kept(&order, |_| true), &law, &spec, &|_: &Past<'_, '_, TRow>| true, None);
+            // a keeps row is of no kind the seat rule reads: its host answers it by `seat::keeps_counts`
+            let other = |q: &Past<'_, '_, TRow>| q.row().kind != "keeps" || keeps_counts(q, &law, &spec);
+            let c = conclude(kept(&order, |_| true), &law, &spec, &other, None);
             for (id, w) in want_ids.iter().zip(&want) {
                 let Some(i) = c.g.idx(id) else { continue };
                 rows_n += 1;

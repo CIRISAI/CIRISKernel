@@ -611,7 +611,8 @@ mod own_store {
             match q {
                 Question::Refusals(n) => self.pick(|r| {
                     matches!(r.family.as_deref(), Some("config:refused_peer") | Some("config:admission"))
-                        && r.subjects.contains(n)
+                        // the contract: a refusal row that states no subject is given beside them (no index by subject finds it)
+                        && (r.subjects.contains(n) || r.subjects.is_empty())
                 }),
                 Question::Row(i) => self.pick(|r| &r.id == i),
                 Question::Ends(i) => self.pick(|r| r.kind == "withdraw" && r.target.as_ref() == Some(i)),

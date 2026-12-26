@@ -2043,6 +2043,17 @@ pub fn declared_count<R: SeatRow, S: CutSpec<R>>(
     let Some(rec) = protocol_record(p, law, spec, obj) else { return false };
     let Some(word) = rec.consensus_protocol() else { return false };
     let Some(proto) = community_protocol(word.as_ref(), rec.need(), rec.weights()) else { return false };
+    record_protocol_met(rec, proto, members, voices)
+}
+
+/// Whether `voices` meet protocol `proto` as record `rec` states it, counted over `members`: the one count of an act that seats and removes
+/// nobody ([`declared_count`], [`keeps_counts`]). `founder_only` is no count over members: `false`.
+fn record_protocol_met<R: SeatRow>(
+    rec: &R,
+    proto: RoomProtocol,
+    members: &BTreeSet<R::Key>,
+    voices: &BTreeSet<R::Key>,
+) -> bool {
     let (pol, need) = match proto {
         RoomProtocol::Unanimous => (Policy::Unanimous, None),
         RoomProtocol::Majority => (Policy::Strict(1, 2), None),
@@ -2085,12 +2096,12 @@ fn ended_in_past<R: SeatRow, S: CutSpec<R>>(
 /// that member takes in that room (CC 4.5.13), over the members at that head less each whose end is in the row's past. Where one voice
 /// remains, that voice's signature meets the count."), over its concluded causal past `p`. The row is presented as [`SeatKind::Other`],
 /// with [`SeatRow::obj`] the room, [`SeatRow::head`] the roster head it names, [`SeatRow::to`] the member whose end it extends and
-/// [`SeatRow::cites`] the rows it cites; its signers are its voices ([`voices_with`]). It extends the ONE cited row that is a removal
+/// [`SeatRow::cites`] the rows it cites; its signers are its voices. It extends the ONE cited row that is a removal
 /// or a resignation of that member, compared by person (`ContentRow::extends`): none, or two, and it concludes nothing
-/// (`keeps_cites_no_end`); a cited end is read whether or not it counts itself (any held row of the past, through the graph). The members are those at the head less each whose end is in its past ([`ended_in_past`]), by person, the
+/// (`keeps_cites_no_end`); a cited end is read whether or not it counts itself (any held row of the past, through the graph). The members are those at the head less each whose end is in its past, by person, the
 /// agents out (every count of a room is by person); the member the row is about is no voice of it and in no base, though they were admitted again. One person remaining: that person's signature meets the count; none, nothing does.
-/// More: the count a removal of the member takes in that room, the room's protocol over those members ([`declared_count`]) with the
-/// community's floor of two voices ([`community_floor`], a family's [`FAMILY_REMOVAL_FLOOR`]). A locked room does not stop it (CC 4.5.13,
+/// More: the count a removal of the member takes in that room, the room's protocol over those members with the
+/// community's floor of two voices (`community_floor`, a family's [`FAMILY_REMOVAL_FLOOR`]). A locked room does not stop it (CC 4.5.13,
 /// the `keeps` class of [`LOCK_CLASSES`]). A family under `founder_only` counts its founders as its removal does: one founder other than the one the end is of, among the founders at the head less the ended ones. The row names the newest heads in its own past, as every counted row does (a removal is a newer head; a resignation is none). An affiliation is not read here: `false`. The Python twin is
 /// `seat.keeps_counts`.
 pub fn keeps_counts<'a, R: SeatRow + 'a, S: CutSpec<R>>(p: &Past<'_, 'a, R>, law: &SeatLaw, spec: &S) -> bool {
@@ -2159,21 +2170,31 @@ pub fn keeps_counts<'a, R: SeatRow + 'a, S: CutSpec<R>>(p: &Past<'_, 'a, R>, law
         0 => false,
         1 => !yes.is_empty(),
         _ => {
+            // the protocol as the room's own removal reads it: a family may declare any word of the set and no duty but `founder`, a
+            // community those no one voice meets ([`community_protocol`])
+            let Some(rec) = protocol_record(p, law, spec, &obj) else { return false };
+            let Some(word) = rec.consensus_protocol() else { return false };
+            let family = kind_of(law, &|i: &R::Id| p.get(i), &obj) == Some(CommunityKind::Family);
+            let proto = if family {
+                let w = rec.weights();
+                let twice = w.iter().enumerate().any(|(i, (k, _))| w[..i].iter().any(|(j, _)| j == k));
+                let duties =
+                    row_of(&by, &obj).is_some_and(|g| g.duty_holders().iter().any(|(d, _)| d.as_ref() != "founder"));
+                RoomProtocol::parse(word.as_ref()).filter(|x| !(duties || twice && *x == RoomProtocol::Weighted))
+            } else {
+                community_protocol(word.as_ref(), rec.need(), rec.weights())
+            };
+            let Some(proto) = proto else { return false };
             // a family under founder_only counts its founders: one active founder other than the one the end is of, as its removal
             // takes (`removal_set founder-target`); the founders at the head less each whose end is in the row's past
-            let by_founders = protocol_record(p, law, spec, &obj)
-                .and_then(|rec| community_protocol(rec.consensus_protocol()?.as_ref(), rec.need(), rec.weights()))
-                == Some(RoomProtocol::FounderOnly);
+            let by_founders = proto == RoomProtocol::FounderOnly;
             if by_founders {
                 let mut founders = pp.base(&founders_at(p, law, spec));
                 founders.retain(|x| !ended.contains(x) && !mine.contains(x));
                 return yes.iter().any(|y| founders.contains(y));
             }
-            let floor = match kind_of(law, &|i: &R::Id| p.get(i), &obj) {
-                Some(CommunityKind::Community) => community_floor(law),
-                _ => FAMILY_REMOVAL_FLOOR,
-            };
-            yes.len() >= floor && declared_count(p, law, spec, &obj, &base, &yes)
+            let floor = if family { FAMILY_REMOVAL_FLOOR } else { community_floor(law) };
+            yes.len() >= floor && record_protocol_met(rec, proto, &base, &yes)
         }
     }
 }
