@@ -2342,13 +2342,14 @@ yours (see above) and you gather the Commits of a group.
   the member; a Welcome for a sibling device of the same member gives no start.
 - **A reader whose line was decided against is started again (0.12.2, "decided against").** `mls::welcome_starts` (and so `branch_standing_from`,
   `commit_head_from` and `commit_delta_from`) answers yes for more Welcomes and, for a row that was no MLS row, no for some it said yes to; no signature changes.
-  Pinned text: CIRISConstitution rc24 `0e67aeec`, CC 5.1 "A reader's start". The rule and its seven conditions are in the CHANGELOG and in `models/causal_kernel/DECIDED_AGAINST.md`, which states them. A Welcome that counts also makes the
+  Pinned text: CIRISConstitution rc24 `53f85465`, CC 5.1 "A reader's start". The rule and its seven conditions are in the CHANGELOG and in `models/causal_kernel/DECIDED_AGAINST.md`, which states them. A Welcome that counts also makes the
   Commit Y it cites a start where every current start of the reader is decided against by a Commit X, with an ask of the reader (a KeyPackage naming a Commit
   that reaches X, spent by Y) and, where another person is seated, that person's or another device's row reaching X.
   **What a client does, in order:** (1) it holds a Commit X that names its line in `further_prev` and it cannot apply it; (2) it places a fresh KeyPackage row that
   names X; (3) a member other than X's signer, or another device of the reader's own person, adds it again, in a Commit Y after X that cites that KeyPackage; (4) it
   takes the Welcome of Y in place of the group it holds for that `gen` and `call`, and places its join row naming Y, **before any other row**. A Welcome citing X
-  itself can never be such a start.
+  itself can never be such a start. **A KeyPackage and a Welcome name no roster head** (0.12.3): present `head()` empty for them. A Commit that is a second voice is signed by a person
+  seated at the head it names; a KeyPackage or a Welcome has only to be signed by a person of the set the rule reads at the newest roster heads held, or by another device of the reader's own person (that person must be seated at those newest heads too).
   **Acknowledgement is by naming.** A row of the device acknowledges a Commit only where it is a Commit, a Welcome or a KeyPackage and names it (a Commit the
   reader signed acknowledges its `prev` line); a message, a resignation, a grant or a roster row acknowledges nothing, however the Commit comes to be in its causal
   past. The device is the keys of `me`, never its person. So the join row names exactly one Commit and comes first; a device that places it late is no worse off than
