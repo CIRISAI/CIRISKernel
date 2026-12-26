@@ -750,6 +750,24 @@ CASES = [
      "naming nothing: it narrows the member's own tips to none, and what the counted row named stays",
      [H0, M1, act("x1", "H0"), end("R", "H0", ["m1"], "B"), tips("A", "R", ["x1"]), end("R2", "H0", [], "B")], {},
      {"m1": OUT, "x1": KEPT}),
+    ("removal_no_tips_then_keeps", "a removal written with no tips: every row of the member is out until a counted row "
+     "names m2 for that end, which brings back m2 and the row behind it; m3, signed at the old head and held only "
+     "after both, stays out, and so does x1, a row no tip reaches; the same in every arrival order",
+     [H0, M1, M2, act("x1", "H0"), end("E", "H0"), tips("K", "E", ["m2"]), act("m3", "H0", "m2")], {},
+     {"m1": KEPT, "m2": KEPT, "x1": OUT, "m3": OUT},
+     [["H0", "m1", "m2", "x1", "E", "K", "m3"], ["H0", "E", "K", "m3", "x1", "m2", "m1"]]),
+    ("resignation_no_tips", "a resignation that names no tips: every row of the member counts and is out of the room's "
+     "content, as with a removal that names none",
+     [H0, M1, M2, end("R", "H0", [], "B")], {}, {"m1": OUT, "m2": OUT}),
+    ("resignation_no_tips_then_keeps", "the same, and a counted row then names m2 for the resignation: m2 and the row "
+     "behind it are back, and m3, signed at the old head afterwards, stays out",
+     [H0, M1, M2, end("R", "H0", [], "B"), tips("K", "R", ["m2"]), act("m3", "H0", "m2")], {},
+     {"m1": KEPT, "m2": KEPT, "m3": OUT},
+     [["H0", "m1", "m2", "R", "K", "m3"], ["H0", "R", "K", "m3", "m2", "m1"]]),
+    ("rows_naming_no_predecessor", "three rows that name no predecessor are three branches: the tip x3 holds good "
+     "itself alone, and each other row needs a tip of its own (two counted rows may add theirs)",
+     [H0, act("x1", "H0"), act("x2", "H0"), act("x3", "H0"), end("E", "H0", ["x3"]), tips("K", "E", ["x1"])], {},
+     {"x1": KEPT, "x2": OUT, "x3": KEPT}),
     ("member_adds_tips_itself", "a row adding tips signed by the member is never read: only a counted row adds",
      [H0, M1, M2, end("E", "H0", ["m1"]), tips("A", "E", ["m2"], "B")], {}, {"m1": KEPT, "m2": OUT}),
     ("second_end_after_first", "a second removal that has the first in its past ends nothing (the seat was "
