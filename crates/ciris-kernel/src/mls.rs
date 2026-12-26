@@ -1528,6 +1528,8 @@ where
                         roster
                     })
                     .clone();
+                // who is seated at the newest heads, before anyone is taken out
+                let seated_newest = others.clone();
                 others
                     .retain(|k| !mine_p.contains(k) && *k != xp && !agents.contains(k) && Some(k) != x_owner.as_ref());
                 if no_voice {
@@ -1537,7 +1539,13 @@ where
                     || c.cs()
                         .iter()
                         .copied()
-                        .filter(|&r| !c.g.row(r).head().is_empty() && r != x && ch.reaches(r, x))
+                        // a Commit names the head it is signed at; a KeyPackage or a Welcome names none on the wire
+                        .filter(|&r| {
+                            let row = c.g.row(r);
+                            r != x
+                                && (!row.head().is_empty() || row.is_key_package() || row.is_welcome())
+                                && ch.reaches(r, x)
+                        })
                         .any(|r| {
                             let ps = key_persons(c.g.row(r).signer());
                             // a key that shows two persons at its newest rows (or X's signer's at one) is no voice at all
@@ -1553,6 +1561,11 @@ where
                                 .collect();
                             if ok.is_empty() {
                                 return false;
+                            }
+                            // no head to be seated at: its signer is a person of O, or the reader's own other device while that person is seated at the newest heads
+                            if c.g.row(r).head().is_empty() {
+                                // read at the newest heads in every case: another device of the reader's own person counts only while that person is seated there
+                                return !sibling || ps.iter().any(|q| seated_newest.contains(q));
                             }
                             // the roster a row names is read from its heads AND the seat-lane and key rows in its past (a member's own leaving
                             // binds by causal past): read once for each of those, never by the heads alone
