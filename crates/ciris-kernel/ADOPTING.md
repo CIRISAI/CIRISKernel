@@ -386,7 +386,7 @@ the seat: onward hops under it are ordinary `Conf::Seat` offers signed by the gr
 (`RootView::sub_delegation`), never the row's `sub` mark. The grantee does not accept the seat itself: the owner's acceptance
 is the consent (`seat::root_reading` is public, for the reason of a refusal).
 
-**The moderator election and the lock** (CC 4.5.13 and CC 4.5.4 at `53f85465`, 0.13.0; `models/causal_kernel/ELECTION.md` holds each rule with its sentence and a case for it). Nothing signed opens an election, and nothing closes one. A community with no duty holder is LOCKED, from its founding where the founding seats nobody. Its election is named by what every node holds: the room and the latest seating rows that count, read in the causal past of the row that names it (`seat::ElectionId`: the host hashes it, the kernel never does). **Read this first: an adopter with its own `CutSpec` that does not answer `election_counts`, `election_stands` and `room_locked` gets rooms that can never elect, with no word** (the defaults fail closed: no acceptance concludes or stands, every room is locked). Run `seat::election_wiring(c, law, &your_spec, acceptance, &locked_room, &open_room)` once over a small world of your own rows (an acceptance that concludes and stands over a room locked in its past, and a room with a duty holder), the world concluded under your own spec: it returns the names of the answers your spec does not give like the kernel's, empty when wired (`tests/vote_wiring.rs`). Every wrapper in the crate (`WithOrder`, `WithRosters`) forwards all three. `SeatCut` cannot answer them (its rows are not `KeyEndRow`): wrap it, or implement the three over your row type.
+**The moderator election and the lock** (CC 4.5.13 and CC 4.5.4 at `c5bf97f0`, 0.13.0; `models/causal_kernel/ELECTION.md` holds each rule with its sentence and a case for it). Nothing signed opens an election, and nothing closes one. A community with no duty holder is LOCKED, from its founding where the founding seats nobody. Its election is named by what every node holds: the room and the latest seating rows that count, read in the causal past of the row that names it (`seat::ElectionId`: the host hashes it, the kernel never does). **Read this first: an adopter with its own `CutSpec` that does not answer `election_counts`, `election_stands` and `room_locked` gets rooms that can never elect, with no word** (the defaults fail closed: no acceptance concludes or stands, every room is locked). Run `seat::election_wiring(c, law, &your_spec, acceptance, &locked_room, &open_room)` once over a small world of your own rows (an acceptance that concludes and stands over a room locked in its past, and a room with a duty holder), the world concluded under your own spec: it returns the names of the answers your spec does not give like the kernel's, empty when wired (`tests/vote_wiring.rs`). Every wrapper in the crate (`WithOrder`, `WithRosters`) forwards all three. `SeatCut` cannot answer them (its rows are not `KeyEndRow`): wrap it, or implement the three over your row type.
 
 Present:
 - each ballot as `SeatKind::Ballot` (its `ranking()` best first, up to three; more is a void ballot), each decline as `SeatKind::Decline`, and both with `election_id()` the id they name; a withdrawal of a ballot or a decline as `SeatKind::Withdraw` with `target()`;
@@ -481,7 +481,7 @@ it with the reference's own tables.
 | `window_secs`, `window_class` | `secs`, in the caller's instant units: `window_secs` (seconds) times `ticks_per_second` (`1000` for the wire's millisecond `asserted_at`; overflow refused `Unknown`); the class must give the same length; `0` is refused, `NoWindow`. A length the caller's instant type `T` cannot hold is refused (`window_secs`, `Unknown`): a refusal of the crate alone, as `window.py` has no instant type |
 | `at_window`, `landed_means`, `refused_means`, `family`, `cc_ref`, `model`, `status`, `note` | carried; no spec cell (`at_window` is the text's description; the two `_means` say what a leaf means for the row) |
 
-At policy pin 48f8195b (CIRISConstitution rc24 `53f85465`) eight rows give a table: `default_content`, `default_standing`,
+At policy pin 48f8195b (CIRISConstitution rc24 `c5bf97f0`) eight rows give a table: `default_content`, `default_standing`,
 `default_irreversible`, `community_invite`, `self_roster_add`, `self_roster_evict`, `moderation_action` and
 `moderation_overturn`. `accord_halt` is refused on its `local` concluder, and `family_lone_admit` on its `cancel_rule`: the kernel
 builds that window itself, with the family's own length.
@@ -627,7 +627,10 @@ trusting an adapter.
 
 **A roster lineage, for `seat::members_at` and `seat::Seats`.**
 - The founding row: an Offer, `Conf::Own`, whose object is its own id, `to` the members, each a cosigner. A
-  synthetic signer is fine if it is not in `to`.
+  synthetic signer is fine if it is not in `to`. **Any signer of a several-founder founding row of a room or a family may
+  present it** (0.14.0): the signers sign one statement, and who is named the row's `signer` and who its cosigners changes no
+  answer (`models/causal_kernel/check_presenter.py`). It is never so for a person's or a voice's key list, whose genesis key is
+  the row's own signer.
 - Every later node (a restating version, a widening, a self-admission, a removal): `Conf::Group`. A later node
   given as `Conf::Own` under a signer with no founding seat seats nobody and is not a tip, with no error.
 - A restating version is Offers for the keys it adds and Unseats for the keys it drops. Do not offer again a
@@ -762,9 +765,15 @@ community's record: a family's wire carries no `duty_holders` (its founders are 
 - A community, for every rule that asks (the duty gate, the duty room, the one-founder room, a lone removal): an
   object that names a held offer whose object is itself. A lone removal of an agent's key is read only over a
   community or a family (CC 4.5.13); elsewhere present the removal as the room's counted unseat.
-- A single key's own offer of a duty (`Conf::Own`, or `Conf::Seat` under its own seat) concludes only where its
+- A single key's own offer of a duty (`Conf::Own`, stating no `under()`) concludes only where its
   signer is then the lone person duty holder over the room (an agent holding a duty is not counted), with the new
-  holder's acceptance, in every community. Where there are two holders or more, present the holders' count.
+  holder's acceptance, in every community. Where there are two holders or more, present the holders' count. **A deputy's
+  edge seats nobody** (0.14.0, CC 4.5.5: "A conferral of a seat names no row there, so a duty-scoped `delegates_to` that names one
+  seats nobody"): an offer over a community (not its founding row) whose scope is a duty there and that states `under()`
+  concludes nothing, `Conf::Own` or `Conf::Seat`, whoever signs it, accepted or not, the lone holder included. Present the lone
+  holder's conferral as `Conf::Own` where the signer is a listed founder of the room, with no `under()`. A hop that hangs from a
+  root grant's seat is not this edge (the root grant, above): the charter decides it. **`under()` is only what the wire states**: a host never fills it in, from a
+  holder's seat or from anywhere else, since a row that states one is another row.
 - A duty seat is live only on a member, in every room, whatever its founding row seats (a room founded with
   members only included). Present the widening that admits a key before, or with, the conferral
   on it: a conferral on a key that is not yet a member seats nobody, with no error, and is live once the
@@ -1021,7 +1030,9 @@ names (`models/causal_kernel/roomkey.py`, `rule`).
   the same object, a scope the delegator's covers, the delegate's own acceptance, `sub()` where it may be
   passed on again.
 - The depth cap is `SeatLaw::depth`. A term is the caller's to check at the door; `stands_at` reads only the
-  seating offer's own instants.
+  seating offer's own instants. **`Seats::stands_at` and `holders_at` read the seating offer's stated end and are not the
+  reading for a duty seat** (0.14.0): a duty seat's own stated end closes by a landing, never by an instant (CC 4.4.3.19,
+  CC 4.5.13: "no node's clock is read"), so ask `stands` and `holders` of a duty seat.
 
 Present one standing per call: its own room's rows, and only the Removals counted under that room's roster. The crate does not scope a Removal by room: it cuts by the key alone over the rows presented (conferral.rs, key_cut), so a Removal from another room in the same call would cut that key's rows here.
 
@@ -1093,6 +1104,11 @@ chain of `Seats::stands` above.
   does not count under the binding it ended (`conferral_two.json`,
   `backdated_after_an_act_under_the_new_owner`).
 - Not checked here: that the act's signer is the node the binding binds. Present one node's acts.
+
+**What `names()` of a content row leaves out** (0.14.0; CC 3.1.3.2: "A content row does not wait for a row it names this way"). Do not
+name a content row's `refs.prev` or `refs.further_prev` in `names()`, nor the `refs.trusted_through` of a removal, a resignation, a `keeps`
+row or a key's end: no row waits for them, and no rule reads them from the graph. `content::answers` reads them through
+`ContentRow::prev` and `ContentRow::tips`. The `prev` of an MLS Commit, a window row or a bundle stays a name.
 
 **A removal in a room's content**, for `content::answers`. Give a member's removal once, as `Kind::End`. A
 content row that names it as its head is read as naming a head at which the member is out.
@@ -1511,6 +1527,35 @@ refusal inside `may_show_address` is this answer).
 **What it does not do.** It changes no count and hides nothing (hiding a peer's posts in a room is the client's). A refusal is lifted by its withdrawal
 and by nothing else; the owner may withdraw a refusal its node signed (a local arm: `withdraws::admits` has no arm for it). A `config:admission`
 set is read through `config::config_value` (the node's and the owner's rows, rule 5), a contested leaf holds no refusal.
+
+**Three answers that changed (0.14; rules page 1.6, 1.7 and the gather page's fourth round).**
+
+- **`subjects()` on a refusal row is the wire's `sub`.** A `config:refused_peer` or `config:admission` row names the node it is about there. Present it as
+  `subjects()`, one entry. A host that leaves it empty used to have every refusal ignored and every row taken, silently: the unset fact gave the permissive
+  answer. Now a held row of those two families with an empty `subjects()` that the node or a key of its live owner signed (a row of anybody else is ignored) makes `Reader::take` and `Reader::bytes` answer `Take::Waits(WaitOn::Row(that row))`
+  (the least id where several are held), for every row; the gather answers the same, so the store must give such a row beside every `Refusals(node)` answer
+  (the index by subject cannot find it); the arriving row is not held and never waits on itself. A refusal that states a subject, another node's, stays ignored and never makes this node
+  wait. `touched_by(Refusals(node), row)` says yes for a row of those families whose subjects name the node or are empty.
+- **`concluded` of the arriving row.** `step(.., concluded, ..)` and `Reader::take` no longer answer `Waits` on the row itself for a row that has not concluded.
+  With no refusal in force, or a row from nobody refused, the answer is `Taken` whatever the flag: the flag is the door's own business there. For a row from a
+  refused peer the flag is read by line 2 only: a withdrawal, unseat, revocation, erasure or takedown that has not concluded ends nothing, so line 2 does not
+  take it. Lines 1, 3, 4 and 5 read the row's fields and past and never the flag, so a counted row that lacks further voices is still stored where one of them
+  takes it. A row that is not held at all still waits on itself (`Take::Waits(WaitOn::Row(id))`).
+- **A wait on a row the sender does not have** (a `Waits` on a row not held, a head not held, a voice or a roster the host has not stated) **is bounded by the
+  host's own schedule**: the kernel names what it waits on and keeps no clock. **"Not taken" is an answer for now and never a stored verdict**: ask again when
+  a row lands (`touched_by`), and do not write `NotTaken` or `Waits` into the row. A `Taken` stays what the rows held then said.
+- **A gap behind `prev` (CC 3.1.3.2 "The series").** `RefusedPeerRow::is_content()` (default `false`) says the row is a message or a post, not a change of a
+  roster, a vote, an end, a key row, a binding, a refusal or an admission; `RefusedPeerRow::prev_names()` (default empty) gives the ids the row names as
+  `refs.prev` and `refs.further_prev` and in no other role. What the host does: for the ARRIVING row, `in_past` answers `Waits(x)` with `x` the least row not held
+  that the row names in a role other than prev or further_prev; only where every row it names that is not held is named that way does it answer `Waits` on one of
+  those, or it answers `Yes` or `No` over the rows held as if they were not named (either is read the same). The step ignores a `Waits(x)` of an arriving content row
+  where `prev_names()` holds `x`; any other row waits on any gap as before. The rows behind such a gap are not held, so the answer lacks what they would add to the
+  row's own past: the removals and re-adds of the signer's devices and the owner-bindings of its node. The removal of a device, an end, a withdrawal or a key
+  record behind the gap can only make the answer the same or stricter. A seat or a binding behind it (a row that seats the signer on the peer's roster, makes the
+  peer own its node, or re-adds a device after a removal the row names) can make it more permissive, as such a row not yet held does for any row: the answer is
+  for now, and a `Taken` is stored. An adapter that implements neither method keeps the old contract (every gap waits). A content row with a gap only behind prev gets the answer the same row gets with that predecessor left out, so naming a missing row gains its signer nothing (a seat or a binding behind the gap can still make a stored `Taken` more permissive than the full past would give, as any row not yet held can).
+- **`Prepared` holds `unstated`** (the sorted ids of those subject-less refusal rows, read once by `prepare` so an ordinary message costs no reading of its own; keep it with `refusals` and drop it by the same `rests_on` questions). `Prepared` is `#[non_exhaustive]`: a host takes it from `prepare` and never builds it as a literal.
+- **`RoomKeyAnswer::Waits(id)` and `Yes::Waits(id)` are new** (`#[non_exhaustive]`; match them): `reader.room_key` and `reader.yes`, and `claim` and `yes` of the gather, wait on a held refusal row signed by the node or its owner that states no subject, or several with this node among them (on the wire there is exactly one; several without this node are ignored). Hand over an arriving owner-binding only when both statements are on it: the owner reading takes a binding's own statement as it stands.
 
 ## Has a contact ended (`contact_end`, 0.10.0): what Persist presents, and what it stops reading itself
 
@@ -2148,7 +2193,9 @@ ids]))`. A store reads nothing through the reference while it is `Rivals`; a ref
   `refs.prev` (`ContentRow::prev`; rename, replacement and move all ride it). The heads are the members of the chain no
   held revision succeeds; two concurrent successors are contested, both or neither, and a row naming both in `prev`
   is the one head. A `prev` not held waits on the least such id. Only `prev` names a predecessor here (a content row
-  has no `cites` accessor), so a deciding row must name both heads in `prev`.
+  has no `cites` accessor), so a deciding row must name both heads in `prev`. **A file row's `prev` is only the file it
+  revises** (0.14.0): present no other row in it (a reply, a parent, a row of another kind), or that row is read as a revision of
+  it.
 - **Who may extend a chain is a person, not a signing key** (K11): a successor counts only where its signer is a key of
   its predecessor's author, read by `Parties::same_author` (give it the person reading you give `withdraws::admits`,
   `seat::Persons::voice` over the rows). A successor by another person is not a revision of that chain: ignored for
@@ -2319,6 +2366,16 @@ yours (see above) and you gather the Commits of a group.
   refusal is named), so a stranger's Commit naming a row nobody holds cannot freeze the head: a standing branch beside it
   is still `One`. No instant, arrival order or digest picks a branch. A deciding
   Commit that does not stand decides nothing: the fork stays open.
+- **Which MLS rows of a room's OTHER calls a store may leave out** (0.14.0; the rule holds from 0.12.1). Always give every roster and key row,
+  every leaf vouch and its withdrawals, every row in the past of a row you give, and any row that names a Commit of the group asked about.
+  Then the Commits, KeyPackages and Welcomes of other groups change nothing in `branch_standing`, `commit_head`, `commit_delta`,
+  `welcome_counts` (which reads only the Commit cited) and `key_package_spent_by` (the Commits that cite the package). For
+  `key_package_served` of a last-resort package give every held KeyPackage of that device and the Commits that cite each. For the `_from`
+  readings and `welcome_starts` of group Y they change nothing where, for the reader's device keys: no held Welcome cites a Commit of Y that
+  spends one of its KeyPackages; or it has signed no Commit of Y and acknowledged none that spends one of its KeyPackages; or every Commit of
+  Y that such a Welcome cites is another's and is acknowledged by a row the reader signed. Otherwise (a member added again to a call it took
+  part in) give the whole set: an ask is one for the room, and the newest heads and a key's newest rows are read over every group. Where the
+  answer is a wait, the row it names may be another of the missing ones.
 - **`mls::commit_delta(&c, &law, &spec, &who, &room, &commit) -> Result<Delta, Wait<Id>>`**: `delta` from the Commit it extends
   (`prev`; none is the empty group) to the Commit; a Commit that does not stand has one too; `Wait` on that Commit's own unheld names. A node holding a key under the
   epoch of the earlier Commit refuses it while `removes` is not empty.

@@ -209,7 +209,8 @@ pub trait ContentRow {
 pub struct Seat<'a, K> {
     /// The key is one of the member's.
     pub member: &'a dyn Fn(&K) -> bool,
-    /// The key is the signer of a counted row of the room (a removal, a row adding tips).
+    /// The key is the signer of a counted row of the room (a removal, a row adding tips). A row adding tips (a `membership:keeps` row)
+    /// counts where `seat::keeps_counts` says it does (CC 3.1.3.2, "The tips"): the host's predicate is its answer.
     pub counted: &'a dyn Fn(&K) -> bool,
 }
 

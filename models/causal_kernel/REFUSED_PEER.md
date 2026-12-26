@@ -61,6 +61,23 @@ without it, unless the named key is N's person's (a request) or is on another pe
 **1.5 What rests on it.** N returns no room key to a sealed invitation that claims P (the same fact as 1.2). A yes to be shown an
 address ends while N refuses its person.
 
+**1.6 A refusal row that states no subject.** A `config:refused_peer` or `config:admission` row names the node it is about (on the wire, its `sub`). A row of
+those two families that names none, **and that could be a refusal in force here (signed by the node or by a key of its live owner, as in 1.1)**, may be about this node,
+and no reading can tell. It is never read as a refusal about another node. A row signed by anybody else is ignored whatever it leaves out. While one is held, the
+answer for every row, whoever it is from, and for bytes, is **Waits(that row)** (the least id where several are held). That is an answer for now: the wait ends
+when the row states its subject, or is erased. A row that states several subjects with this node among them is one of these too (on the wire there is exactly one, so which is meant cannot be told); several without this node are about others and ignored. A refusal that states one subject is never one of these. One about another node (a subject stated, and not this
+node) stays ignored and never makes this node wait: its peer's rows are taken as if the row were not held. The row asked about is not held while it
+arrives, so it never waits on itself.
+
+While one is held, a sealed invitation's claim (1.5) answers **Waits(that row)** too, and so does a yes: neither is returned or read to stand while it may be refused.
+
+**1.7 The flag of the arriving row.** A row arrives with the host's flag whether it concluded (a counted row that lacks further voices has not). The flag is the
+host's own business wherever no refusal is read: with no refusal in force, or a row from nobody refused, the answer is **Taken** whatever the flag. For a row from
+a refused peer the flag is read by line 2 only: an end (a withdrawal, an unseat, a revocation, an erasure, a takedown) that has not concluded ends nothing, so
+line 2 does not take it. Lines 1, 3, 4 and 5 read the row's own fields and its past and never the flag, so a counted row that lacks voices is still taken where
+one of them takes it (a row of a room both are in, a roster row of the peer, an owner-binding of the peer's node that is no request, a row a held row of a known
+signer names). A row that is not held at all waits on itself.
+
 ## 2. Has the contact ended
 
 A contact of person A with C is a live owner-binding by A addressed to C (`for_key_id`). Answer: **Live(bindings)**,

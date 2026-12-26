@@ -60,12 +60,14 @@ fn ask(rd: &Reader<'_, '_, TRow, DictCut>, a: &[String]) -> Vec<String> {
                 RoomKeyAnswer::Returns => vec![s("returns")],
                 RoomKeyAnswer::Refuses(i) => vec![s("refuses"), i],
                 RoomKeyAnswer::WaitsOnClaim => vec![s("waits"), s("claim")],
+                RoomKeyAnswer::Waits(i) => vec![s("waits"), i],
                 _ => vec![s("other")],
             }
         }
         _ => match rd.yes(&a[1]) {
             Yes::Stands => vec![s("stands")],
             Yes::Ended(i) => vec![s("ended"), i],
+            Yes::Waits(i) => vec![s("waits"), i],
             _ => vec![s("other")],
         },
     }

@@ -238,7 +238,7 @@ and the shape of `refs`. One wire row can be read by several views; each view's 
 | `membership:widening:v1` (counted) | `Offer`, `Conf::Group` | `Open` where its act's table row has a window **T** | `Head` | `Seat` or `Act` |
 | `membership:removal:v1` (counted; one statement for a moderator's lone removal) | `Unseat`, `Conf::Group` | `Open` where its table row has a window **T** | `End`, and `Head` | `Seat` or `Act` |
 | `membership:resignation:v1` (authored by the member; names no target) | `Withdraw` with `resigns()` true, `target()` `None`, `obj()` the group and `head()` the roster head it names: the crate derives the stays it ends (every `member` or `agent` seat of the signer over the group standing at that head) and concludes nothing where none stands (0.6, G9) | | `End` | `Other` |
-| `membership:keeps:v1` (counted) | `Other` | | `Tips` | `Act` |
+| `membership:keeps:v1` (counted) | `Other`, `obj()` the room, `head()` the roster head it names, `to()` the member whose end it extends, `cites()` the rows it cites (`refs.also.cites`); whether it counts is `seat::keeps_counts` (answer it from the `other` callback of `seat_rule`) | | `Tips` | `Act` |
 | `self:delegates_to`, `act=own` (one author, the delegate's second statement) | `Offer`, `Conf::Seat` (under a seat) or `Conf::Own` (over the signer's own key) | | `Other` | `Other` |
 | `self:delegates_to`, `act=group` (counted): a duty conferral | `Offer`, `Conf::Group` | | `Head` | `Act` |
 | `trust:{job}:{version}`, dimension `trust:confers:v1` (counted over a bundle) | the root lane (`RootGrant::is_grant`) | | | |
@@ -623,7 +623,7 @@ person [G25].
 | `prev` | `refs.prev` then `refs.further_prev` | row ids of the author's own content rows in the same room |
 | `tips` | `refs.trusted_through` (at most 64) | row ids |
 | `retracts` | the `refs.target` of a `withdraws` or `recants` of a content row | row id |
-| `extends` | a `membership:keeps` row's one end under `refs.also.cites` | row id |
+| `extends` | on a `membership:keeps` row, the one row under `refs.also.cites` that is a removal or a resignation of the row's own `member`, compared by person; other citations (the places of the voices' room keys, other members' resignations) are read as on any counted row and are never the end; none, or two ends of that member: give `None`, the row adds nothing | row id |
 | `seat` | **D**: what the roster version is to the member (`SeatAt`), from the version's `members` or the change's `member` | |
 | `parents` | a roster version's `refs.head` and `refs.further_heads` | row ids |
 | `room` | payload `community_id` or `family_id`; a roster change (a widening or removal) carries `group`: the room is that group resolved to the founding row's id, the id the seat lane presents as `Obj::Row` [G4] | founding row id |

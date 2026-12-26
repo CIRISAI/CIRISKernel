@@ -1064,6 +1064,9 @@ words! {
         Change = "change",
         /// The group's dissolution: a terminal version of its record carrying `dissolved_at`.
         Dissolve = "dissolve",
+        /// A `membership:keeps` row: further content tips for one end of a member's seat (CC 3.1.3.2). It seats and removes nobody, so
+        /// [`act_of`] never gives it; [`keeps_counts`] answers whether it counts.
+        Keeps = "keeps",
         /// A community's acceptance of an authority: its onward trust edge, counted over its authority set
         /// ([`crate::trust_rows`]).
         Accept = "accept",
@@ -1345,7 +1348,7 @@ pub fn act_of<'r, R: SeatRow + 'r>(
                 return Some((if offer { Act::SeatConfer } else { Act::SeatWithdraw }, ScopeClass::Detect, kind));
             }
             let declared: Vec<&str> = match &obj {
-                Obj::Row(i) => get(i).map_or(Vec::new(), |g| g.duties().iter().map(|d| d.as_ref()).collect()),
+                Obj::Row(i) => get(i).map_or(Vec::new(), record_duties),
                 Obj::Key(_) => Vec::new(),
             };
             if !law.is_duty(sc, &declared) {
@@ -2040,6 +2043,17 @@ pub fn declared_count<R: SeatRow, S: CutSpec<R>>(
     let Some(rec) = protocol_record(p, law, spec, obj) else { return false };
     let Some(word) = rec.consensus_protocol() else { return false };
     let Some(proto) = community_protocol(word.as_ref(), rec.need(), rec.weights()) else { return false };
+    record_protocol_met(rec, proto, members, voices)
+}
+
+/// Whether `voices` meet protocol `proto` as record `rec` states it, counted over `members`: the one count of an act that seats and removes
+/// nobody ([`declared_count`], [`keeps_counts`]). `founder_only` is no count over members: `false`.
+fn record_protocol_met<R: SeatRow>(
+    rec: &R,
+    proto: RoomProtocol,
+    members: &BTreeSet<R::Key>,
+    voices: &BTreeSet<R::Key>,
+) -> bool {
     let (pol, need) = match proto {
         RoomProtocol::Unanimous => (Policy::Unanimous, None),
         RoomProtocol::Majority => (Policy::Strict(1, 2), None),
@@ -2052,6 +2066,137 @@ pub fn declared_count<R: SeatRow, S: CutSpec<R>>(
     };
     let weight = |k: &R::Key| rec.weights().iter().find(|(x, _)| x == k).map_or(0, |(_, n)| *n);
     count_of(Some(pol), true, &[], members, voices, need, weight)
+}
+
+/// The keys whose end of a stay as a member of `obj` is among `p`: a leaving ([`count_left_by`]) or a concluded counted removal of the
+/// member seat, with no admission of the key after it there. What a `keeps` row's count leaves out ([`keeps_counts`]). The Python twin
+/// is `seat.ended_in_past`.
+fn ended_in_past<R: SeatRow, S: CutSpec<R>>(
+    p: &Past<'_, '_, R>,
+    law: &SeatLaw,
+    spec: &S,
+    obj: &ObjOf<R>,
+) -> BTreeSet<R::Key> {
+    let member = |m: &R| m.scope().is_some_and(|s| s.as_ref() == "member");
+    let mut out = count_left_by(p, law, spec, obj, "member");
+    for q in p.rows() {
+        if q.seat_kind() == SeatKind::Unseat && q.obj().as_ref() == Some(obj) && member(q) {
+            for k in q.to() {
+                if !seated_after(p, obj, k, q.id(), member) {
+                    out.insert(k.clone());
+                }
+            }
+        }
+    }
+    out
+}
+
+/// Whether the `membership:keeps` row `p.row()` counts (CC 3.1.3.2, "The tips": "A counted `membership:keeps` row names further tips
+/// for one end, which it cites in `refs.also.cites`, and it names the roster head it is counted over. It takes the count a removal of
+/// that member takes in that room (CC 4.5.13), over the members at that head less each whose end is in the row's past. Where one voice
+/// remains, that voice's signature meets the count."), over its concluded causal past `p`. The row is presented as [`SeatKind::Other`],
+/// with [`SeatRow::obj`] the room, [`SeatRow::head`] the roster head it names, [`SeatRow::to`] the member whose end it extends and
+/// [`SeatRow::cites`] the rows it cites; its signers are its voices. It extends the ONE cited row that is a removal
+/// or a resignation of that member, compared by person (`ContentRow::extends`): none, or two, and it concludes nothing
+/// (`keeps_cites_no_end`); a cited end is read whether or not it counts itself (any held row of the past, through the graph). The members are those at the head less each whose end is in its past, by person, the
+/// agents out (every count of a room is by person); the member the row is about is no voice of it and in no base, though they were admitted again. One person remaining: that person's signature meets the count; none, nothing does.
+/// More: the count a removal of the member takes in that room, the room's protocol over those members with the
+/// community's floor of two voices (`community_floor`, a family's [`FAMILY_REMOVAL_FLOOR`]). A locked room does not stop it (CC 4.5.13,
+/// the `keeps` class of [`LOCK_CLASSES`]). A family under `founder_only` counts its founders as its removal does: one founder other than the one the end is of, among the founders at the head less the ended ones. The row names the newest heads in its own past, as every counted row does (a removal is a newer head; a resignation is none). An affiliation is not read here: `false`. The Python twin is
+/// `seat.keeps_counts`.
+pub fn keeps_counts<'a, R: SeatRow + 'a, S: CutSpec<R>>(p: &Past<'_, 'a, R>, law: &SeatLaw, spec: &S) -> bool {
+    let r = p.row();
+    let Some(obj) = r.obj() else { return false };
+    if vote::lock_stops_class(p, law, spec, None, r, "keeps") {
+        return false; // `community_locked`, were the table to stop it
+    }
+    let rows: Vec<&R> = p.rows().collect();
+    let by: BTreeMap<&R::Id, &R> = p.rows().map(|q| (q.id(), q)).collect();
+    if !community(&by, &obj) {
+        return false;
+    }
+    // an affiliation and any other room are not read in this release (the Python twin answers false for them too)
+    if !matches!(
+        kind_of(law, &|i: &R::Id| p.get(i), &obj),
+        Some(CommunityKind::Community) | Some(CommunityKind::Family)
+    ) {
+        return false;
+    }
+    let pp = Persons::over_in(&rows, law, spec, Some(&obj), kv_of::<R, _>(spec), None);
+    let persons = |ks: &[R::Key]| pp.base(&ks.iter().cloned().collect());
+    let mine = persons(r.to());
+    // the one end it extends
+    let mut ends: Vec<&R::Id> = Vec::new();
+    // a cited end is read whether or not it counts: any held row of the row's past, not only a concluded one
+    let g = p.graph();
+    for c in r.cites() {
+        let Some(qi) = g.idx(c).filter(|&qi| g.in_past(qi, p.index())) else { continue };
+        let q = g.row(qi);
+        if q.obj().as_ref() != Some(&obj) {
+            continue;
+        }
+        let hit = match q.seat_kind() {
+            SeatKind::Unseat => {
+                q.scope().is_some_and(|s| s.as_ref() == "member")
+                    && persons(q.to()).intersection(&mine).next().is_some()
+            }
+            SeatKind::Withdraw => {
+                q.target().is_none()
+                    && q.resigns()
+                    && persons(core::slice::from_ref(q.signer())).intersection(&mine).next().is_some()
+            }
+            _ => false,
+        };
+        if hit && !ends.contains(&q.id()) {
+            ends.push(q.id());
+        }
+    }
+    if ends.len() != 1 {
+        return false; // `keeps_cites_no_end`, or two ends
+    }
+    // a counted row names the newest heads in its own past (H1), as every counted row does; none is no head
+    if r.head().is_empty() || newer_head_in_past(p, law, &obj, r.head(), &signers(r)) {
+        return false;
+    }
+    // the members at its head less each seat whose end is in its past, by key (a person whose other key still sits is still a member, as
+    // every count of the room reads them), and its voices; the member the row is about apart, by person, though another key of theirs sits
+    // or they were admitted again
+    let ended = ended_in_past(p, law, spec, &obj);
+    let mut mem = persons_at_with(p, law, spec, &obj, r.head(), "member", None);
+    mem.retain(|k| !ended.contains(k));
+    let voices = voices_with(r, p, spec);
+    let (base, yes) = pp.count(&mem, &voices, Some(&mem), r.to());
+    match base.len() {
+        0 => false,
+        1 => !yes.is_empty(),
+        _ => {
+            // the protocol as the room's own removal reads it: a family may declare any word of the set and no duty but `founder`, a
+            // community those no one voice meets ([`community_protocol`])
+            let Some(rec) = protocol_record(p, law, spec, &obj) else { return false };
+            let Some(word) = rec.consensus_protocol() else { return false };
+            let family = kind_of(law, &|i: &R::Id| p.get(i), &obj) == Some(CommunityKind::Family);
+            let proto = if family {
+                let w = rec.weights();
+                let twice = w.iter().enumerate().any(|(i, (k, _))| w[..i].iter().any(|(j, _)| j == k));
+                let duties =
+                    row_of(&by, &obj).is_some_and(|g| g.duty_holders().iter().any(|(d, _)| d.as_ref() != "founder"));
+                RoomProtocol::parse(word.as_ref()).filter(|x| !(duties || twice && *x == RoomProtocol::Weighted))
+            } else {
+                community_protocol(word.as_ref(), rec.need(), rec.weights())
+            };
+            let Some(proto) = proto else { return false };
+            // a family under founder_only counts its founders: one active founder other than the one the end is of, as its removal
+            // takes (`removal_set founder-target`); the founders at the head less each whose end is in the row's past
+            let by_founders = proto == RoomProtocol::FounderOnly;
+            if by_founders {
+                let mut founders = founders_at(p, law, spec);
+                founders.retain(|k| !ended.contains(k));
+                return !pp.count(&founders, &voices, Some(&founders), r.to()).1.is_empty();
+            }
+            let floor = if family { FAMILY_REMOVAL_FLOOR } else { community_floor(law) };
+            yes.len() >= floor && record_protocol_met(rec, proto, &base, &yes)
+        }
+    }
 }
 
 /// A counted removal of a member of an affiliation (the acts row `remove / member / affiliation`:
@@ -2922,9 +3067,7 @@ pub(crate) fn scope_class<R: SeatRow>(
     let sc = sc?;
     let head = sc.split(':').next().unwrap_or(sc);
     let declared = match o {
-        Obj::Row(i) => c.g.idx(i).is_some_and(|x| {
-            c.g.row(x).duties().iter().any(|d| d.as_ref() == head && d.as_ref() != "member" && d.as_ref() != AGENT)
-        }),
+        Obj::Row(i) => c.g.idx(i).is_some_and(|x| record_duties(c.g.row(x)).contains(&head)),
         Obj::Key(_) => false,
     };
     let community = matches!(o, Obj::Row(i) if c.g.idx(i).is_some_and(|x| founding(c.g.row(x))));
@@ -3203,7 +3346,7 @@ fn recount_on_growth_c<R: SeatRow, S: CutSpec<R>>(
     {
         let mine: BTreeSet<R::Key> = signers(r).into_iter().filter(|k| !r.to().contains(k)).collect();
         let room = match o {
-            Obj::Row(i) => g.idx(i).map(|x| g.row(x).duties().iter().map(|d| d.as_ref()).collect::<Vec<&str>>()),
+            Obj::Row(i) => g.idx(i).map(|x| record_duties(g.row(x))),
             Obj::Key(_) => None,
         };
         for &x in c.cs() {
@@ -4322,7 +4465,7 @@ fn founding_refusal<'r, R: SeatRow + 'r, S: CutSpec<R>>(
     }) {
         return Some(FoundingRefusal::DutyHolderNotSigner);
     }
-    let declared = r.duties().iter().map(|d| d.as_ref()).filter(|d| !roster_word(d) && *d != "moderate");
+    let declared = record_duties(r).into_iter().filter(|d| *d != "moderate");
     if core::iter::once("moderate").chain(declared).any(|d| held.get(d).is_none_or(|ks| ks.is_empty())) {
         return Some(FoundingRefusal::DutyUnheld);
     }
@@ -4380,7 +4523,7 @@ fn seat_scopes<'a, R: SeatRow>(o: &'a R, k: &R::Key, signed: bool) -> Vec<Sc<'a,
         out.extend(
             o.duties()
                 .iter()
-                .filter(|d| *d != own && d.as_ref() != "moderate" && !roster_word(d.as_ref()))
+                .filter(|d| *d != own && d.as_ref() != "moderate" && declares_duty(d.as_ref()))
                 .map(Sc::Row),
         );
         return out;
@@ -4452,6 +4595,40 @@ fn duty_held<R: SeatRow>(law: &SeatLaw, by: &BTreeMap<&R::Id, &R>, o: &R, sc: &s
     let Some(obj) = o.obj() else { return false };
     let roster = o.scope().is_some_and(|s| law.roster_seats.iter().any(|x| x == s.as_ref()));
     community(by, &obj) && !founding(o) && !roster && law.is_duty(sc, &declared(by, &obj))
+}
+
+/// Row `r` hangs from a root grant's seat: following `under` from it reaches a row of conf `Root` (the walk visits each row
+/// once).
+fn under_root<R: SeatRow>(by: &BTreeMap<&R::Id, &R>, r: &R) -> bool {
+    let mut seen: Vec<&R::Id> = Vec::new();
+    let mut at = r;
+    while let Some(u) = at.under() {
+        if seen.contains(&u) {
+            return false;
+        }
+        seen.push(u);
+        let Some(&up) = by.get(u) else { return false };
+        if up.conf() == Some(Conf::Root) {
+            return true;
+        }
+        at = up;
+    }
+    false
+}
+
+/// CC 4.5.5: "A deputy's edge names the edge it hangs from, its delegator's seat edge, in `refs.also.under`. A conferral of
+/// a seat names no row there, so a duty-scoped `delegates_to` that names one seats nobody." An offer over a community (not
+/// its founding row) whose scope is a duty there and that states `under` concludes nothing, whoever signs it (`Conf::Own`
+/// or `Conf::Seat`), accepted or not, the lone holder included. Not touched: a scope that is no duty, a counted row, a row
+/// stating no `under`, and a hop that hangs from a root grant's seat (CC 3.2, "A chain from a root grant": the charter's
+/// `sub_delegation` and the scopes it carries decide it). The Python twin is `seat.deputy_edge`.
+fn deputy_edge<R: SeatRow>(law: &SeatLaw, by: &BTreeMap<&R::Id, &R>, r: &R) -> bool {
+    if r.under().is_none() || !matches!(r.conf(), Some(Conf::Own) | Some(Conf::Seat)) || founding(r) {
+        return false;
+    }
+    let Some(obj) = r.obj() else { return false };
+    let Some(sc) = r.scope() else { return false };
+    community(by, &obj) && law.is_duty(sc.as_ref(), &declared(by, &obj)) && !under_root(by, r)
 }
 
 /// The seat of offer `o` in scope `s` is the roster's own over a community: a scope its duty holders do not
@@ -4754,13 +4931,28 @@ fn declared<'a, R: SeatRow>(by: &BTreeMap<&R::Id, &'a R>, obj: &ObjOf<R>) -> Vec
     // `moderate` is "a duty every community's record declares" (CC 4.5.4), whatever the law's own list names: the
     // one-founder room's founder holds it, and holds it as a duty
     let every = community(by, obj).then_some("moderate");
-    every.into_iter().chain(g.duties().iter().map(|d| d.as_ref()).filter(|d| !roster_word(d))).collect()
+    every.into_iter().chain(record_duties(g)).collect()
 }
 
 /// A roster scope (a member's, an agent's): never a duty a record declares, so a record's entry naming one is
 /// ignored.
 fn roster_word(d: &str) -> bool {
     d == "member" || d == AGENT
+}
+
+/// A name in a record's `duties` list that declares a duty (CC 4.5.13, Roles: "An `infra:*` name in it declares no duty,
+/// since a capability is not a judgment"): not a roster scope, and not an `infra:*` name. Read as if absent, by every
+/// reader of the list. The Python twin is `seat.record_duties`.
+fn declares_duty(d: &str) -> bool {
+    !roster_word(d) && !d.starts_with("infra:")
+}
+
+/// The duties record `g` declares ([`declares_duty`]), from the record the caller names: its first version, the
+/// founding row (CC 4.5.13: "It is read from the record's first version alone. A later version that states another
+/// list adds no duty and drops none"), never a later version of it. `moderate` is no entry of the list: [`declared`]
+/// adds it.
+fn record_duties<R: SeatRow>(g: &R) -> Vec<&str> {
+    g.duties().iter().map(|d| d.as_ref()).filter(|d| declares_duty(d)).collect()
 }
 
 /// The family of an owner binding: the ownership family's pattern (CC 3.2; the Constitution's ruling for 0.5.1, the
@@ -14230,7 +14422,7 @@ pub fn count_left_by<R: SeatRow, S: CutSpec<R>>(
 ) -> BTreeSet<R::Key> {
     let mut out = left_in_past_by(p, law, spec, obj, scope);
     let duties: Vec<&str> = match obj {
-        Obj::Row(i) => p.get(i).map_or(Vec::new(), |g| g.duties().iter().map(|d| d.as_ref()).collect()),
+        Obj::Row(i) => p.get(i).map_or(Vec::new(), record_duties),
         Obj::Key(_) => Vec::new(),
     };
     let role = match obj {
@@ -14256,7 +14448,7 @@ pub fn count_left<R: SeatRow>(p: &Past<'_, '_, R>, law: &SeatLaw, obj: &ObjOf<R>
     let mut out = left_in_past(p, obj, scope);
     // a count over the duty holders: a holder whose own end of its stay as a member is in the row's past
     let duties: Vec<&str> = match obj {
-        Obj::Row(i) => p.get(i).map_or(Vec::new(), |g| g.duties().iter().map(|d| d.as_ref()).collect()),
+        Obj::Row(i) => p.get(i).map_or(Vec::new(), record_duties),
         Obj::Key(_) => Vec::new(),
     };
     // and a family's founder role ends with any leaving of the key (its member seat, or the founding row) in the
@@ -14996,6 +15188,9 @@ fn seat_rule_with<R: SeatRow, S: CutSpec<R>>(
             }
             if is_offer && !founding(r) && r.obj().is_some_and(|o| is_agent_voice(law, spec, &by, &o)) {
                 return false; // an agent's voice is its one room key (ruled 2026-11-30)
+            }
+            if is_offer && deputy_edge(law, &by, r) {
+                return false; // CC 4.5.5: a deputy's edge seats nobody
             }
             if !founding(r) && !roster_placement(law, r, &by) {
                 return false; // who places a roster seat over a group

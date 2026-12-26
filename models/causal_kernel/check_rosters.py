@@ -1064,7 +1064,7 @@ def check_duty(spec, inst):
     def withdraw(i, signers, k, head=("g",)):
         return ST.unseat(i, signers[0], k, "duty", "g", "group", tuple(head), head=tuple(head), policy="duty_withdraw",
                          counted="duty", cosigners=tuple(signers[1:]))
-    lone = lambda i, signer, k, under="g", names=("g",): [ST.offer(i, signer, k, "duty", "g", "seat", names, under=under), ST.accept("a" + i, k, i)]
+    lone = lambda i, signer, k, names=("g",): [ST.offer(i, signer, k, "duty", "g", "self", names), ST.accept("a" + i, k, i)]   # a conferral names no row under `under` (CC 4.5.5)
     adm = lambda k, signers: [RS.accept(spec, "ac" + k, k), RS.add(spec, "m" + k, ("g",), k, signers, names=("ac" + k,))]   # the widening that makes k a member
     def prop(name, worlds, mut, mut_name):
         def p(S, rows, n):
