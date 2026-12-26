@@ -711,7 +711,7 @@ fn the_pinned_tables_give_the_eight_windows() {
         .map(|p| ProtocolRow { kind: p.at("kind").s().into(), rule: p.at("rule").s().into() })
         .collect();
     let law = law_from_tables(&acts, &fams, &protos).expect("the pinned tables give the law");
-    assert_eq!(law.acts.as_ref().map(|a| a.len()), Some(52));
+    assert_eq!(law.acts.as_ref().map(|a| a.len()), Some(57));
     let table = table_of(&pol);
     let mut gives: Vec<String> = Vec::new();
     for f in &fams {
