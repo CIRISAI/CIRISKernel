@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """
 check_election.py: the moderator election's count, its id, the lock and the seat, as the Constitution states them at
-53f85465 (CC 4.5.13 "The moderator election", "One result on every node", "The floor in a small room", "Ranked choice is one
+d0b441a0 (CC 4.5.13 "The moderator election", "One result on every node", "The floor in a small room", "Ranked choice is one
 count"; CC 4.5.4 rule 2 and "Named-moderator binding"; Part 3 `ballot:moderator`, `ballot:moderator_acceptance`,
 `ballot:moderator_decline`). models/causal_kernel/ELECTION.md states each rule with the sentence it rests on and holds the
 case table with every answer derived by hand before this file ran; the case ids below are that table's (A01 ... L02).

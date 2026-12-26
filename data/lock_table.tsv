@@ -133,7 +133,7 @@ licensure:{authority_id}	door	an ordinary row for this lock; `licensure_authorit
 locality:decision:{scale}	door	P4 (content): said in the room; confers nothing and counts nothing	
 location_proof:{version}	door	P4 (content): said in the room; confers nothing and counts nothing	
 manifold_conformity:{cohort}	door	P4 (content): said in the room; confers nothing and counts nothing	
-membership:{stage}	by_act	resignation=exempt; withdrawal of one's own row=exempt; decline=exempt; proposal=stopped; acceptance of an admission=stopped; widening=stopped; removal=stopped	
+membership:{stage}	by_act	resignation=exempt; withdrawal of one's own row=exempt; decline=exempt; proposal=stopped; acceptance of an admission=stopped; widening=stopped; removal=stopped; keeps=exempt	
 mesh_config:{key}	free	P3 (no room's state reaches a row whose standing comes from outside the room): a trust root's, a node's or a service's own state	
 method:{approach_id}:{substrate_rung}	door	P4 (content): said in the room; confers nothing and counts nothing	
 mls:commit	by_act	adds a seated member's further device=exempt; takes out the leaf of a person the roster no longer seats=exempt; any other=stopped	

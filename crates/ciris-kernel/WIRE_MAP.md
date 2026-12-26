@@ -238,7 +238,7 @@ and the shape of `refs`. One wire row can be read by several views; each view's 
 | `membership:widening:v1` (counted) | `Offer`, `Conf::Group` | `Open` where its act's table row has a window **T** | `Head` | `Seat` or `Act` |
 | `membership:removal:v1` (counted; one statement for a moderator's lone removal) | `Unseat`, `Conf::Group` | `Open` where its table row has a window **T** | `End`, and `Head` | `Seat` or `Act` |
 | `membership:resignation:v1` (authored by the member; names no target) | `Withdraw` with `resigns()` true, `target()` `None`, `obj()` the group and `head()` the roster head it names: the crate derives the stays it ends (every `member` or `agent` seat of the signer over the group standing at that head) and concludes nothing where none stands (0.6, G9) | | `End` | `Other` |
-| `membership:keeps:v1` (counted) | `Other` | | `Tips` | `Act` |
+| `membership:keeps:v1` (counted) | `Other`, `obj()` the room, `head()` the roster head it names, `to()` the member whose end it extends, `cites()` the rows it cites (`refs.also.cites`); whether it counts is `seat::keeps_counts` (answer it from the `other` callback of `seat_rule`) | | `Tips` | `Act` |
 | `self:delegates_to`, `act=own` (one author, the delegate's second statement) | `Offer`, `Conf::Seat` (under a seat) or `Conf::Own` (over the signer's own key) | | `Other` | `Other` |
 | `self:delegates_to`, `act=group` (counted): a duty conferral | `Offer`, `Conf::Group` | | `Head` | `Act` |
 | `trust:{job}:{version}`, dimension `trust:confers:v1` (counted over a bundle) | the root lane (`RootGrant::is_grant`) | | | |

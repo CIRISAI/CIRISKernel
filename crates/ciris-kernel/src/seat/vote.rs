@@ -562,6 +562,7 @@ pub const LOCK_CLASSES: &[LockClass] = &[
         family: Some(("membership:{stage}", Some("acceptance of an admission"))),
     },
     LockClass { class: "report_vote", may_conclude: true, family: Some(("ballot:moderation_action", None)) },
+    LockClass { class: "keeps", may_conclude: true, family: Some(("membership:{stage}", Some("keeps"))) },
     LockClass { class: "remove", may_conclude: false, family: None },
     LockClass { class: "duty_confer", may_conclude: false, family: Some(("duty_seat:end", None)) },
     LockClass { class: "duty_end", may_conclude: false, family: Some(("duty_seat:end", None)) },
@@ -700,6 +701,22 @@ pub(super) fn lock_stops<'a, R: SeatRow + 'a, S: CutSpec<R>>(
     }
     let get = |i: &R::Id| p.get(i);
     let Some(class) = lock_class(law, r, &get) else { return false };
+    lock_stops_class(p, law, spec, cache, r, class)
+}
+
+/// [`lock_stops`] for a row whose class the caller names (`LOCK_CLASSES`): a `keeps` row is presented as no kind the lock reads
+/// ([`crate::seat::keeps_counts`]), and asks the table for its own class.
+pub(super) fn lock_stops_class<'a, R: SeatRow + 'a, S: CutSpec<R>>(
+    p: &crate::layers::Past<'_, 'a, R>,
+    law: &SeatLaw,
+    spec: &S,
+    cache: Option<&MembersAt<R>>,
+    r: &'a R,
+    class: &str,
+) -> bool {
+    if law.lock == super::LockLaw::NotRead {
+        return false;
+    }
     if LOCK_CLASSES.iter().find(|c| c.class == class).is_none_or(|c| c.may_conclude) {
         return false;
     }

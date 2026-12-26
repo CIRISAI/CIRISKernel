@@ -83,6 +83,9 @@ Planted breaks, each of which must change a case's answer:
     gate_counted_any_duty  a count over one duty's holders passes the gate as the duty holders' count
     head_any_row        a head of another object's line counts (H1: a head is a counted change of the row's own object)
     declared_roster_kept  a record's declared duty naming a roster scope (`member`, `agent`) is read as a duty
+    deputy_edge_seats   a duty-scoped offer that states `under` seats as it did (CC 4.5.5: a deputy's edge seats nobody)
+    declared_infra_kept an `infra:*` name in the record's `duties` declares a duty (CC 4.5.13 Roles)
+    declared_last_version the newest version that states a `duties` list is read, not the first (CC 4.5.13 Roles)
 
 Not here: the count that confers or withdraws a duty seat (check_rosters.py, the duty instance); a count over a scope
 that is no duty; the term of a seat; an act done under a duty seat after it ends (conferral_end.py).
@@ -538,6 +541,12 @@ FOUNDING_CASES = [
      [RAG, OB, FN(("A", "B", "AG"), {"moderate": ("AG",)}, ("B", "AG"), names=("rag", "ob"))], UH, ASK_NONE),
     ("an agent's key whose owner signed but it did not: refused (founding_duty_holder_not_signer)",
      [RAG, OB, FN(("A", "O", "AG"), {"moderate": ("A", "AG")}, ("O",), names=("rag", "ob"))], NS, ASK_NONE),
+    ("CC 4.5.13 Roles: an `infra:*` name in `duties` declares no duty, so nobody need hold it: the record stands",
+     [FN(("A", "B"), {"moderate": ("A",)}, ("B",), duties=("infra:serve",))], None, [("A", "moderate", T), ("B", "member", T)]),
+    ("CC 4.5.13 Roles: one person signs and its list carries an `infra:*` name: it holds moderate and no seat of that name",
+     [FN(("A",), {}, (), duties=("infra:detect",))], None, [("A", "moderate", T), ("A", "infra:detect", F)]),
+    ("CC 4.5.13 Roles: a list with an `infra:*` name and a real duty: only the duty is declared, and it must be held",
+     [FN(("A", "B"), {"moderate": ("A",)}, ("B",), duties=("infra:serve", "review"))], UH, ASK_NONE),
     ("a record with no duty_holders field at all (the older presentation): it stands as before, members and no duty",
      [ST.found("g", "A", ("A", "B", "C"), None, cosigners=("B", "C"))], None,
      [("A", "member", T), ("B", "member", T), ("C", "member", T), ("A", "moderate", F)]),
@@ -555,6 +564,26 @@ VERSION_CASES = [
     ("a later version that carries the field empty is refused too (it carries it)", [_F2, _V(duty_holders=())], "v2", F),
     ("the same version carrying no such field concludes", [_F2, _V()], "v2", T),
 ]
+
+
+# CC 4.5.13 Roles: the duties a record declares are "read from the record's first version alone. A later version that states
+# another list adds no duty and drops none." (name, rows, the duties declared over g): the founding row's list and `moderate`
+_DV = lambda i, **kw: ST.offer(i, "A", (), "record", OBJ, "group", ("g",), head=("g",), policy=None, cosigners=("B",), counted="member", **kw)
+_DF = ST.found("g", "A", ("A", "B"), {"moderate": ("A",), "review": ("B",)}, cosigners=("B",), duties=("review",))
+DECLARED_CASES = [
+    ("a later version states another list: it adds none", [_DF, _DV("v2", duties=("review", "audit"))], ("moderate", "review")),
+    ("a later version states a list without the first's duty: it drops none", [_DF, _DV("v2", duties=())], ("moderate", "review")),
+    ("two later versions: the first version's list still stands", [_DF, _DV("v2", duties=("audit",)), _DV("v3", duties=("slash",))],
+     ("moderate", "review")),
+    ("an `infra:*` name and a roster word in the first list declare nothing",
+     [ST.found("g", "A", ("A", "B"), {"moderate": ("A",)}, cosigners=("B",), duties=("infra:serve", "member", "agent", "audit"))],
+     ("moderate", "audit")),
+]
+
+
+def declared_read(rows, plant=None):
+    with planted(plant):
+        return tuple(ST.declared({r["id"]: r for r in rows}, OBJ))
 
 
 def founding_reason(rows):
@@ -604,7 +633,7 @@ def version_concludes(rows, vid, plant=None):
 
 CASES += [(n, rows, asks, None) for n, rows, _, asks in FOUNDING_CASES]
 FOUNDING_PLANTS = ("founding_reading_unread", "founding_refusals_unread", "not_signer_unread", "unnamed_unread", "unheld_unread", "later_version_unread",
-                   "entry_node_unread", "entry_agent_owner_unread", "field_absent_refused")
+                   "entry_node_unread", "entry_agent_owner_unread", "field_absent_refused", "declared_infra_kept", "declared_last_version")
 
 
 def founding_hits(plant):
@@ -614,6 +643,7 @@ def founding_hits(plant):
         hit += [n for n, rows, want, asks in FOUNDING_CASES if founding_reason(rows) != want]
     hit += [n for n, rows, want, asks in FOUNDING_CASES if answers(rows, asks, None, plant) != [w for _, _, w in asks]]
     hit += [n for n, rows, vid, want in VERSION_CASES if version_concludes(rows, vid, plant) != want]
+    hit += [n for n, rows, want in DECLARED_CASES if declared_read(rows, plant) != want]
     with planted(plant):
         hit += [n for n, rows, want in READING_CASES if ST.founding_reading(rows[0], []) != want]
         hit += [n for n, held, g, want in HELD_CASES if held_reason(held, g) != want]
@@ -631,12 +661,54 @@ PLANTS = ("duty_no_member", "duty_revives", "resign_keeps_duty", "member_cut_onl
 # of an ended seat being no end, cannot) withdraw it first (MUTATION left_offer_stands)
 _HG = ST.offer("g", "A", "A", "duty", "@", "self")
 _HK = ST.offer("mk", "A", "K", "member", OBJ, "group", ("g",), head=("g",), policy="community_invite", cosigners=("K",))
-_HO = [ST.offer("o1", "A", "K", "moderate", OBJ, "seat", ("mk",), under="g"), ST.accept("a1", "K", "o1"),
-       ST.withdraw("wd1", "K", "a1"), ST.offer("o2", "A", "K", "moderate", OBJ, "seat", ("wd1",), under="g"),
+_HO = [ST.offer("o1", "A", "K", "moderate", OBJ, "self", ("mk",)), ST.accept("a1", "K", "o1"),
+       ST.withdraw("wd1", "K", "a1"), ST.offer("o2", "A", "K", "moderate", OBJ, "self", ("wd1",)),
        ST.accept("a2", "K", "o2")]
 CASES += [("the lone holder confers again on a key that accepted and left: the first offer was consumed, no standing "
            "offer blocks the second, and K holds moderate again", [_HG, _HK] + _HO, [("K", "moderate", T), ("K", "member", T)],
            None)]
+
+# CC 4.5.5: "A deputy's edge names the edge it hangs from, its delegator's seat edge, in `refs.also.under`. A conferral of a seat
+# names no row there, so a duty-scoped `delegates_to` that names one seats nobody." An offer over a community whose scope is a duty
+# there and that states `under` concludes nothing, whoever signs it, accepted or not, the lone holder included. The ordinary
+# conferral (no `under`) of the same scope, and a counted conferral, are as they were (MUTATION deputy_edge_seats)
+_DG = ST.offer("g", "A", "A", "duty", "@", "self")
+_DK = ST.offer("mk", "A", "K", "member", OBJ, "group", ("g",), head=("g",), policy="community_invite", cosigners=("K",))
+_DL = ST.offer("ml", "A", "L", "member", OBJ, "group", ("mk",), head=("mk",), policy="community_invite", cosigners=("K", "L"))
+_DASK = [("K", "moderate", F), ("K", "member", T)]
+CASES += [
+    ("CC 4.5.5: the lone holder's edge to a member, `under` its founding seat, seats nobody: the edge is no conferral of a seat",
+     [_DG, _DK, ST.offer("e1", "A", "K", "moderate", OBJ, "seat", ("mk",), under="g"), ST.accept("ae", "K", "e1")], _DASK, None),
+    ("CC 4.5.5: the same edge signed as the holder's own offer (`Conf::Own`) that states `under`: seats nobody",
+     [_DG, _DK, ST.offer("e1", "A", "K", "moderate", OBJ, "self", ("mk",), under="g"), ST.accept("ae", "K", "e1")], _DASK, None),
+    ("CC 4.5.5: the edge is read the same unaccepted, and a conferral of `duty` itself is no exception",
+     [_DG, _DK, ST.offer("e1", "A", "K", "duty", OBJ, "seat", ("mk",), under="g")], [("K", "duty", F), ("K", "member", T)], None),
+    ("CC 4.5.5 control: the lone holder's ordinary conferral, naming no `under`, seats the member",
+     [_DG, _DK, ST.offer("e1", "A", "K", "moderate", OBJ, "self", ("mk",)), ST.accept("ae", "K", "e1")],
+     [("K", "moderate", T), ("K", "member", T)], None),
+    ("CC 4.5.5: a holder seated by an ordinary conferral cannot confer by an edge under it either: the second seat is nobody's",
+     [_DG, _DK, _DL, ST.offer("e1", "A", "K", "moderate", OBJ, "self", ("ml",)), ST.accept("ae", "K", "e1"),
+      ST.offer("e2", "K", "L", "moderate", OBJ, "seat", ("ae",), under="e1"), ST.accept("af", "L", "e2")],
+     [("K", "moderate", T), ("L", "moderate", F), ("L", "member", T)], None),
+    ("CC 4.5.5 control: a counted conferral that carries an `under` field it is not read by seats as it did",
+     [_DG, _DK, ST.offer("e1", "A", "K", "moderate", OBJ, "group", ("mk",), head=("mk",), policy="duty_confer", counted="duty",
+                         cosigners=("K",), under="g")], [("K", "moderate", T), ("K", "member", T)], None),
+]
+PLANTS += ("deputy_edge_seats",)
+# What the kernel does where the one duty holder, elected or founding, confers a further duty (`takedown`) on itself and on
+# another member by its own signature (its ordinary conferral, as the lone holder: CC 4.5.4 (iv)); stated, no rule changed: both
+# seats stand, the holder's own and the member's, and the holder stays the lone `moderate` holder, so the next such conferral
+# is the lone holder's too. The elected holder and the founding holder alike
+_TK = lambda who, to, names: [ST.offer("t1", who, who, "takedown", OBJ, "self", (names,)), ST.accept("at1", who, "t1"),
+                              ST.offer("t2", who, to, "takedown", OBJ, "self", ("at1",)), ST.accept("at2", to, "t2")]
+CASES += [
+    ("the elected moderator, the one holder, confers takedown on itself and on another member by its own signature: both seats stand",
+     GV + ELECT("cd", "B", ("la",)) + _TK("B", "C", "cd"),
+     [("B", "moderate", T), ("B", "takedown", T), ("C", "takedown", T), ("C", "member", T), ("A", "takedown", F)], None),
+    ("the founding moderator, the one holder, does the same: both seats stand",
+     [ST.found("g", "A", ("A", "B", "C"), {"moderate": ("A",)}, cosigners=("B", "C"))] + _TK("A", "C", "g"),
+     [("A", "moderate", T), ("A", "takedown", T), ("C", "takedown", T), ("C", "member", T), ("B", "takedown", F)], None),
+]
 
 # r81 B2 (the r87 attack at the roster): A, the lone moderate holder, confers moderate on C (dc1), and A and C, the
 # grown body, confer a license on Y at dc1 (gy); A alone, from the old past, confers moderate on B (dc2), concurrent
@@ -888,6 +960,8 @@ def main():
         if got != want: problems.append("%s: reason %s, expected %s" % (name, got, want))
     for name, rows, want in READING_CASES:
         if ST.founding_reading(rows[0], []) != want: problems.append("%s: reading %s, expected %s" % (name, ST.founding_reading(rows[0], []), want))
+    for name, rows, want in DECLARED_CASES:
+        if declared_read(rows) != want: problems.append("%s: declared %s, expected %s" % (name, declared_read(rows), want))
     for name, held, g, want in HELD_CASES:
         if held_reason(held, g) != want: problems.append("%s: reason %s, expected %s" % (name, held_reason(held, g), want))
     for name, rows, vid, want in VERSION_CASES:

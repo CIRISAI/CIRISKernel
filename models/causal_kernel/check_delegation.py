@@ -163,6 +163,17 @@ ROOT_CASES = [
     ("a root seat signed by a key the grant does not name seats nothing",
      [dict(B0R, charter=CSUB)], ANCHOR, [ROOM, OB, dict(RS, signer="X", to=("X",))], [("X", "infra", F)]),
 ]
+# CC 4.5.5 reads a duty-scoped edge that states `under` as a deputy's edge that seats nobody. A hop under a ROOT grant's seat is
+# not that edge (CC 3.2, "A chain from a root grant": "A delegation chain starts from a root grant only where the charter of the
+# bundle the grant names carries `sub_delegation`. Each link of that chain is covered by a scope that charter carries"): where the
+# room declares the duty (`infra`) and the grantee is its lone holder, the hop stands as it did
+ROOMN = ST.found("room", "nA", ("nA",), {}, duties=("infra",))
+MBN = ST.offer("mbn", "nA", "B", "member", "room", "group", ("room",), head=("room",), policy="community_invite", cosigners=("B",))
+RD1N = ST.offer("rd1", "nA", "B", "infra:detect", "room", "seat", ("rs", "mbn"), under="rs", cosigners=("B",))
+ROOT_CASES += [
+    ("a room declaring the duty, its lone holder the grantee: the hop under the root grant's seat is no deputy's edge, and stands",
+     [dict(B0R, charter=CSUB)], ANCHOR, [ROOMN, OB, RS, MBN, RD1N], [("nA", "infra", T), ("B", "infra:detect", T)]),
+]
 # 0.5.1, the real seed and its successor (Eric, first-hand): the genesis g (three holders, one seat c1 that is no
 # holder, six duties, no sub_delegation) and b1 on it by two of three, its charter adding sub_delegation (on the
 # wire the one `sub_delegation` token of charter.scope, read for every duty it carries, G29). A root grant to a person
@@ -242,7 +253,7 @@ ROOT_CASES += [
 ]
 REREAD_ROWS = [ROOM, OB, RS, RD1]
 ROOT_PLANTS = ("root_gate_unread", "root_seat_unchecked", "root_seat_any_duty", "root_through_lone_gate",
-               "grantee_signs_root", "no_owner_read")
+               "grantee_signs_root", "no_owner_read", "deputy_edge_root_too")
 
 
 def root_answers(case, plant=None, order=None):

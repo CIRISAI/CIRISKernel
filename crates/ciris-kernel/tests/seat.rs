@@ -43,7 +43,8 @@ impl World {
                 }
                 seat_rule(p, &self.law, &spec, &|_| true)
             }
-            _ => seat_rule(p, &self.law, &spec, &|_| true),
+            // a `membership:keeps` row is presented as no kind the seat rule reads: its host answers it by `seat::keeps_counts`
+            _ => seat_rule(p, &self.law, &spec, &|q| r.kind != "keeps" || seat::keeps_counts(q, &self.law, &spec)),
         }
     }
 }

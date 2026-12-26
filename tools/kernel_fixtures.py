@@ -572,6 +572,39 @@ def K_sel(rows, kind):
 CHAIN = 32        # the lone removals in the seat fixture's chain
 
 
+def keeps_scenarios():
+    """check_keeps.py's cases as the seat scenarios record them: (name, rows as honest, the law, the keeps row's id, what check_keeps.py
+    expects). The one list `seat_cases` records and `keeps_recorded` reads back."""
+    import seat as ST
+    import check_keeps as KPS
+    out = []
+    for name, rows, kid, want in KPS.CASES:
+        out.append((name, ST.honest(list(rows)), {"lock": "not_read", "early_close": "on"}, kid, want))
+    for name, rows, kid, want in KPS.LOCKED:
+        out.append((name, ST.honest(list(rows)), {"lock": "text", "early_close": "on"}, kid, want))
+    return out
+
+
+def keeps_recorded():
+    """What the fixture records for each keeps scenario: [(name, concluded, expected by check_keeps.py)], read by the same
+    conclusion the generator runs over a scenario (the seat rule, the law's lock, the held rows). check_keeps.py compares the two."""
+    import attacks as A
+    import seat as ST
+    import causal_kernel as CK
+    out = []
+    for name, rows, lw, kid, want in keeps_scenarios():
+        rows = ST.present(rows)
+        ST.LAW_LOCK.append(lw["lock"]); ST.LAW_EARLY.append(lw["early_close"])
+        try:
+            ST.forget_memos()
+            with ST.holding_all(rows):
+                S = CK.concluded(CK.kept(list(rows)), A.SEAT)
+            out.append((name, bool(S.C[kid]), want))
+        finally:
+            ST.LAW_LOCK.pop(); ST.LAW_EARLY.pop()
+    return out
+
+
 def seat_cases():
     import inspect
     cur = {"law": None}
@@ -647,6 +680,10 @@ def seat_cases():
     # a later version of a community's record that carries `duty_holders`: concluded or refused (CC 4.5.4)
     for _name, rows, _vid, _want in DS.VERSION_CASES:
         record(EW.opened(rows), A.SEAT)
+    # whether a `membership:keeps` row counts (CC 3.1.3.2 "The tips", CC 4.5.13): check_keeps.py's cases, under the seat rule (the replay's
+    # `other` answers a keeps row by seat::keeps_counts); the locked room's cases are read with the lock
+    for _name, rows, lw, _kid, _want in keeps_scenarios():
+        record(rows, A.SEAT, law=lw)
     # a member who left and was re-admitted counts: check_readmit.py's cases, under the seat rule
     import check_readmit as RA
     cur["law"] = lawof(RA)
@@ -797,7 +834,8 @@ def seat_cases():
         ST.LAW_LOCK.append(lw["lock"]); ST.LAW_EARLY.append(lw["early_close"])
         with DS.table(tab):
             ST.forget_memos()
-            S = CK.concluded(CK.kept(list(rows)), rulefn[name])
+            with ST.holding_all(rows):      # a keeps row reads the end it cites whether or not it counts (check_keeps.py reads so too)
+                S = CK.concluded(CK.kept(list(rows)), rulefn[name])
             refs = {}
             e = {"rule": name, "rows": with_refs(rows, refs), "refs": refs, "law": dict(lw),
                  "a": enc(seat_answers(S, ST, WN, CUT, CP, rdrs))}

@@ -48,8 +48,9 @@
 //!   ([`Joins::at_head`]; [`Refusal::NamedOutsideAudience`]), so its placement never changes with a later removal
 //!   or admission, and names its room ([`Refusal::NoRoom`]). The check reads the parties a row names, never its
 //!   producer: its signer, and the person its signer counts as ([`PersonsOf::voice`], 0.5.4), are not held to it
-//!   (CC 2.1: a targeted row "names its own producer in `attested_key_id` and the party it is about in
-//!   `subject_key_ids`"; ruled 2026-11-30), so a room key's own record is placed in its room. The keys a seat offer
+//!   (CC 2.1: "A row placed at a targeted scope (`family`, `community`, `affiliations`) names its own producer in
+//!   `attested_key_id` and the party it is about in `subject_key_ids`", save where its family's table names another party
+//!   there, CC 2.6.1.4; ruled 2026-11-30), so a room key's own record is placed in its room. The keys a seat offer
 //!   or unseat over the room seats or removes, and the invitee a membership proposal over it names ([`seats_of`],
 //!   derived from the row, never stated) are always within its audience, ahead of that rule: a pending admission
 //!   names its joiner, a proposal its invitee, a removal its removed key. The roster
