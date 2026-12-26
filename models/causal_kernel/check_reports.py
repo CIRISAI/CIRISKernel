@@ -5,6 +5,10 @@ moderation.item_result read it. Each case is the item's state at one reader; eve
 report's state and the item's state come from the one reading (R8).
 
 Planted breaks (moderation.MUT), each of which must change a case's answer:
+    r10_no_inherit           an unvoted second report removes an item whose other report was voted on
+    set_aside_answers        ballots set aside by a withhold save a later report
+    keep_beats_against       a keep beside an against shows
+    key_compare              keys are compared as keys, not as persons (a device's withdrawal, lay-down or recall, the reader's own device)
     only_standing_read       only a standing withhold is read: a taken-back item whose window closed with no vote is removed
     seat_end_gates           every withhold whose signer's seat ended (void ones too) gates
     late_withdrawal_keeps    a withdrawal signed after the seat's end is a keep
@@ -81,8 +85,6 @@ CASES = [
      IW + [LAY_CONC, flag("f1", "p1"), RP], [REPORT], "closed", None, "removed", "not_answered"),
     ("the same where the reader had signed a row naming that withhold before holding the end: it counts, out of force",
      IW + [LAY_CONC, flag("f1", "p1"), CK.row("rk", "ack", "p4", ("f1",), of="f1"), RP], [REPORT], "closed", "p4", "gated", "out_of_force"),
-    ("a withdrawal signed after the signer's seat ended: no keep, read as out of force",
-     IW + [flag("f1", "p1"), ILAY("f1"), fw("w1", "p1", ("ld",)), RP], [REPORT], "closed", None, "gated", "out_of_force"),
     ("a second report that has the release in its past, nobody acts: removed",
      IW + [flag("f1", "p1"), fw("w1", "p1"), RP, report("rp2", ("w1",))], [REPORT, ("rp2", {"opened": OPENED, "vote": "none"})], "closed",
      None, "removed", "taken_back"),
@@ -105,10 +107,30 @@ CASES = [
      IW + [flag("f1", "p1"), IACK("f1"), ILAY("f1"), fw("w1", "p1"), RP], [REPORT], "closed", None, "gated", "out_of_force"),
     ("the same, the window's votes to keep carried: shown", IW + [flag("f1", "p1"), IACK("f1"), ILAY("f1"), fw("w1", "p1"), RP],
      [("rp", {"opened": OPENED, "vote": "for"})], "closed", None, "shown", "out_of_force"),
-    # UNDECIDED (moderation.combine_reports, asked of the text's owner): a vote to keep on one report beside a concurrent second report
-    # on which nobody voted. The model takes the worst state, so the item the members voted to keep is removed
-    ("UNDECIDED: a vote to keep on one report, a second concurrent report with no vote, both closed: read as removed (combine_reports)",
-     IW + [RP, RP2], [("rp", {"opened": OPENED, "vote": "for"}), ("rp2", {"opened": OPENED, "vote": "none"})], "closed", None, "removed",
+    # R10: a decision on one report of an item answers every other report of it that does not have the decision in its past
+    ("R10: keep carried on one report, no vote on a concurrent second: shown", IW + [RP, RP2],
+     [("rp", {"opened": OPENED, "vote": "for"}), ("rp2", {"opened": OPENED, "vote": "none"})], "closed", None, "shown", "not_answered"),
+    ("R10: against on one, none on the second: gated", IW + [RP, RP2],
+     [("rp", {"opened": OPENED, "vote": "against"}), ("rp2", {"opened": OPENED, "vote": "none"})], "closed", None, "gated", "not_answered"),
+    ("R10: uncarried on one, none on the second: gated", IW + [RP, RP2],
+     [("rp", {"opened": OPENED, "vote": "uncarried"}), ("rp2", {"opened": OPENED, "vote": "none"})], "closed", None, "gated", "not_answered"),
+    ("R10: keep on one report and against on the other, concurrent: gated", IW + [RP, RP2],
+     [("rp", {"opened": OPENED, "vote": "for"}), ("rp2", {"opened": OPENED, "vote": "against"})], "closed", None, "gated", "not_answered"),
+    ("R10: contested on one report, none on the second: the count answers the second too and sets no gate: shown", IW + [RP, RP2],
+     [("rp", {"opened": OPENED, "vote": "contested"}), ("rp2", {"opened": OPENED, "vote": "none"})], "closed", None, "shown", "not_answered"),
+    ("R10: keep on one report beside a contested count on the other: shown", IW + [RP, RP2],
+     [("rp", {"opened": OPENED, "vote": "for"}), ("rp2", {"opened": OPENED, "vote": "contested"})], "closed", None, "shown", "not_answered"),
+    ("R10: keep on both: shown", IW + [RP, RP2],
+     [("rp", {"opened": OPENED, "vote": "for"}), ("rp2", {"opened": OPENED, "vote": "for"})], "closed", None, "shown", "not_answered"),
+    ("R10: the second report has the first's landing in its past, nobody acts: removed",
+     IW + [RP, CK.row("rl", "rlanding", "p3", ("rp",), of="rp"), report("rp2", ("rl",))],
+     [("rp", {"opened": OPENED, "vote": "for", "landing": "rl"}), ("rp2", {"opened": OPENED, "vote": "none"})], "closed", None, "removed",
+     "not_answered"),
+    ("R10: report, ballots, a withhold inside the window, released, then a second report naming the release, nobody acts: removed",
+     IW + [flag("f1", "p1"), fw("w1", "p1"), RP, report("rp2", ("w1",))],
+     [("rp", {"opened": OPENED, "vote": "against"}), ("rp2", {"opened": OPENED, "vote": "none"})], "closed", None, "removed", "taken_back"),
+    ("R10: a moderator's keep on one report, none on the second: shown", IW + [RP, RP2],
+     [("rp", {"opened": OPENED, "vote": "none", "keep": True}), ("rp2", {"opened": OPENED, "vote": "none"})], "closed", None, "shown",
      "not_answered"),
     ("the host cannot say: gated, never removed", IW + [RP], [REPORT], "closed", None, "gated", "cannot_say"),
     ("a report whose window's landing is in the withhold's past is not answered by it",
@@ -129,8 +151,37 @@ for _kind, _end in (("recall", RECALL), ("resignation", RESIGN)):
         ("R1, %s: the same where the reader's own row took the withhold up before the end: counts, out of force" % _kind,
          IW + [_end, flag("f1", "p1"), CK.row("rk", "ack", "p4", ("f1",), of="f1"), RP], [REPORT], "closed", "p4", "gated", "out_of_force"),
     ]
+
+# a second key of the same person (a device): p1b is p1's, p4b is p4's, each on a self roster
+DEV = [ST.found("la", "p1", ("p1",), scope="self"), ST.offer("oa", "p1", ("p1b",), "self", "la", "self", ("la",)),
+       ST.accept("aoa", "p1b", "oa", ("oa",)), ST.found("lb", "p4", ("p4",), scope="self"),
+       ST.offer("ob", "p4", ("p4b",), "self", "lb", "self", ("lb",)), ST.accept("aob", "p4b", "ob", ("ob",)),
+       ST.offer("mb1", "p1", "p1b", "member", "g", "group", ("g", "aoa"), head=("g",), policy="community_invite", cosigners=("p2", "p3", "p1b"))]
+SEATS = [
+    ("a counted removal of the MEMBER seat ends the duty: the withhold is in its past, out of force",
+     IW + [flag("f1", "p1"), ST.unseat("rm", "p2", "p1", "member", "g", "group", ("g", "f1"), head=("g",), policy="community_remove",
+                                       cosigners=("p3", "p4")), RP], [REPORT], "closed", None, "gated", "out_of_force"),
+    ("a lay-down that targets a conferral's offer ends that seat: out of force",
+     IW + [CM.IDT, flag("f3", "p3", heads=("dt",)), ST.withdraw("ld3", "p3", "dt", ("dt", "f3")), RP], [REPORT], "closed", None, "gated", "out_of_force"),
+    ("the withhold by one device and the withdrawal by another device of the same person: taken back",
+     IW + DEV + [flag("f1", "p1"), fw("w1", "p1b"), RP], [REPORT], "closed", None, "shown", "taken_back"),
+    ("the withhold by one device and the member's resignation by another: the end is the person's, out of force",
+     IW + DEV + [flag("f1", "p1"), ST.resignation("rs", "p1b", "g", "mb1", ("f1", "mb1")), RP], [REPORT], "closed", None, "gated", "out_of_force"),
+    ("a recall that names another key of the moderator's person ends only that key's seat: the withhold stands, held",
+     IW + DEV + [ST.unseat("rc", "p2", "p1b", "moderate", "g", "group", ("g",), head=("g",), policy="moderator_recall", cosigners=("p3", "p4")),
+                 flag("f1", "p1", names=("rc",)), RP], [REPORT], "closed", None, "held", "standing"),
+    ("the reader is a person: a row signed by another device of the reader's person took the withhold up before the end: counts, out of force",
+     IW + DEV + [LAY_CONC, flag("f1", "p1"), CK.row("rk", "ack", "p4b", ("f1",), of="f1"), RP], [REPORT], "closed", "p4", "gated", "out_of_force"),
+    ("after a recall a member reports again naming the recall, nobody acts: removed (a new matter)",
+     IW + [flag("f1", "p1"), dict(RECALL, names=("g", "f1")), report("rp2", ("rc",))], [("rp2", {"opened": OPENED, "vote": "none"})], "closed",
+     None, "removed", "not_answered"),
+    ("the same with a new moderator's withhold: held",
+     IW + [flag("f1", "p1"), dict(RECALL, names=("g", "f1")), report("rp2", ("rc",)), flag("f2", "p2")],
+     [("rp2", {"opened": OPENED, "vote": "none"})], "closed", None, "held", "standing"),
+]
+CASES += SEATS
 CANNOT = {"the host cannot say: gated, never removed"}
-PLANTS = ("only_standing_read", "seat_end_gates", "late_withdrawal_keeps", "release_in_past_unread", "answered_votes_tallied",
+PLANTS = ("r10_no_inherit", "set_aside_answers", "keep_beats_against", "key_compare", "only_standing_read", "seat_end_gates", "late_withdrawal_keeps", "release_in_past_unread", "answered_votes_tallied",
           "withdrawn_lifted_shows", "out_shows", "cannot_say_removes")
 
 

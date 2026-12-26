@@ -352,18 +352,29 @@ def item_held_for(S, read, viewer, item):
 #   lifted        the members lifted it (and no counting withdrawal is in the lift's past): consent-gated, never plain again
 #   out_of_force  the signer's seat ended and no clean receipt keeps it: no moderator's act stands, the votes are read
 #   cannot_say    a reading waits or a fact is not given: gated, never removed
-# MUTATIONS (REPORTS.md): only_standing_read, seat_end_gates, late_withdrawal_keeps, release_in_past_unread, answered_votes_tallied,
+# MUTATIONS (REPORTS.md): r10_no_inherit, set_aside_answers, keep_beats_against, key_compare (keys compared as keys), only_standing_read, seat_end_gates, late_withdrawal_keeps, release_in_past_unread, answered_votes_tallied,
 # withdrawn_lifted_shows, out_shows, cannot_say_removes.
+def same_person(S, a, b, room):
+    """Keys `a` and `b` are one person over `room` (the persons reading every count and lone act reads: seat.as_persons).
+    MUTATION key_compare: keys are compared as keys."""
+    if a == b:
+        return True
+    if a is None or b is None or "key_compare" in MUT:
+        return False
+    return bool(ST.as_persons(frozenset({a}), S.Cs, room) & ST.as_persons(frozenset({b}), S.Cs, room))
+
+
 def seat_ends(S, signer, room):
-    """The held rows that end `signer`'s `moderate` seat over `room`: its own lay-down of the duty, or a counted unseat naming it."""
+    """The held rows that end the `moderate` seat of the key `signer` over `room`, read from what seat.py already reads as an end (`ends_of`:
+    a counted unseat of the duty or of the member seat ends the seat of the key it NAMES, not of its person; a lay-down naming the room, an offer
+    or its acceptance) and the member's own resignation, which is its person's from any device (`same_person`; the seat lane concludes it
+    only where the link is in its own past). Whose seat ended is the seat lane's answer, never a person comparison of a named key."""
     out = []
     for q in S.Cs:
-        if q["kind"] == "withdraw" and q["signer"] == signer and q.get("scope") == "moderate" and q.get("target") == room:
+        if ST.resigns(q) and q.get("obj") == room and same_person(S, q["signer"], signer, room):
             out.append(q["id"])
-        elif q["kind"] == "unseat" and q.get("obj") == room and signer in q.get("to", ()) and q.get("scope") in ("moderate", "duty"):
-            out.append(q["id"])               # the members' recall, or a counted removal
-        elif ST.resigns(q) and q["signer"] == signer and q.get("obj") == room:
-            out.append(q["id"])               # the member's own resignation from the room
+        elif any(o == room and sc in ("moderate", "duty", "member") and k == signer for k, sc, o in ST.ends_of(q, S.by)):
+            out.append(q["id"])
     return out
 
 
@@ -377,15 +388,15 @@ def row_counts(S, x, signer, room, own, withdrawal=False):
     for e in ends:
         if e in S.anc[x] or x in S.anc[e]:
             continue
-        if not any(y["signer"] == own and x in S.anc[y["id"]] and e not in S.anc[y["id"]] for y in S.Cs):
+        if not any(same_person(S, y["signer"], own, room) and x in S.anc[y["id"]] and e not in S.anc[y["id"]] for y in S.Cs):
             return False
     return True
 
 
 def _withdrawals(S, f):
-    t = WD.row(f["id"], f["signer"])
+    """The withdrawals of the withhold `f`: its signer's person signs them, from any live device (a signer may always withdraw their own row)."""
     return [w for w in S.Cs if w["kind"] == "flag_withdraw" and w.get("target") == f["id"]
-            and WD.admits(WD.row(w["id"], w["signer"]), t, {})[0] == "admitted"]
+            and same_person(S, w["signer"], f["signer"], f.get("obj"))]
 
 
 def withhold_reading(S, f, own=None):
@@ -413,7 +424,7 @@ def withhold_reading(S, f, own=None):
         return ("out_of_force", tuple(late))
     if ST.act_in_force(S, f["id"], own, duty="moderate"):
         return ("standing", ())
-    return ("out_of_force", ())
+    return ("out_of_force", tuple(seat_ends(S, f["signer"], room)))
 
 
 def report_word(S, item, report, own=None, cannot_say=False):
@@ -433,7 +444,7 @@ def report_word(S, item, report, own=None, cannot_say=False):
         if "only_standing_read" in MUT and state != "standing":
             continue
         if report is not None:
-            if any(e in S.anc[report] for e in ends) and "release_in_past_unread" not in MUT and state in ("taken_back", "lifted"):
+            if any(e in S.anc[report] for e in ends) and "release_in_past_unread" not in MUT:
                 continue
             if any(q["kind"] == "rlanding" and q.get("of") == report and q["id"] in S.anc[f["id"]] for q in S.Cs):
                 continue
@@ -469,21 +480,48 @@ def report_result(S, item, report, r, secs, now, own=None, cannot_say=False):
 
 
 def item_result(S, item, reports, secs, now, own=None, cannot_say=False):
-    """The item over all its reports (one matter, R2): removed where any report reads removed, else taken_down, held, gated, shown.
-    An item with no report is read by its withholds alone (R6: 'this gates only through a report the withhold answered')."""
+    """The item over all its reports (one matter, R2, R10). `reports`: [(report id, r)], r as report_state reads it, with optionally `landing` (the
+    id of the row where the report's ballots landed) and `keep_row` (the id of a moderator's keep). An item with no report is read by its
+    withholds alone (R6: 'this gates only through a report the withhold answered')."""
     if not reports:
         word = report_word(S, item, None, own, cannot_say)
         return word, {"standing": "held", "lifted": "gated", "cannot_say": "gated"}.get(word, "shown")
-    res = [report_result(S, item, rid, r, secs, now, own, cannot_say) for rid, r in reports]
-    return combine_reports(res)
+    return combine_reports([_effective(S, item, rid, r, reports, secs, now, own, cannot_say) for rid, r in reports])
+
+
+def _effective(S, item, rid, r, reports, secs, now, own, cannot_say):
+    """(word, state) of report `rid` with the decisions of the item's other reports (R10): a decision on one report answers every other report
+    that does not have it in its past. A decision is a moderator's act that counts (a withhold: report_word; a keep) or a count of ballots,
+    whatever it carried; the ballots of a window a withhold answered were set aside and answer nothing."""
+    word, state = report_result(S, item, rid, r, secs, now, own, cannot_say)
+    if word != "not_answered" or state == "taken_down" or "r10_no_inherit" in MUT:
+        return word, state
+    opened = r.get("opened")
+    mine = lambda d: d is None or d not in S.anc[rid]          # the decision is not in this report's past
+    keeps, votes = [], []
+    for oid, o in reports:
+        if oid != rid and report_word(S, item, oid, own, cannot_say) != "not_answered" and "set_aside_answers" not in MUT:
+            continue                                            # answered by a withhold: its ballots were set aside
+        if o.get("keep") and (oid == rid or mine(o.get("keep_row"))):
+            keeps.append(oid)
+        if o.get("vote", "none") != "none" and (oid == rid or mine(o.get("landing"))):
+            votes.append(o["vote"])
+    if keeps:
+        return word, "shown"                                    # a moderator's keep
+    if not votes:
+        return word, "shown" if opened is None or not closed(opened, secs, now) else "removed"
+    against = [v for v in votes if v == "against" or (v == "uncarried" and opened is not None and closed(opened, secs, now))]
+    kept = [v for v in votes if v == "for"]
+    if "keep_beats_against" in MUT and kept:
+        return word, "shown"
+    return word, "gated" if against else "shown"
 
 
 def combine_reports(res):
-    """The item from its reports' (word, state) pairs. UNDECIDED, asked of the text's owner: "reports of one item are one matter" (R2) does not say
-    how two reports that read differently combine. This takes the worst: removed, then taken_down, held, gated, shown. Then a vote to keep on
-    one report beside a second, concurrent report on which nobody voted REMOVES the item the members voted to keep. Is that what the text means?"""
+    """The item from its reports' (word, state) pairs, each already read with the decisions of the others (R10): taken down first, then removed
+    (a report that is a new matter, read alone, with nothing answering it), held, gated, shown."""
     states = [s for _, s in res]
-    for s in ("removed", "taken_down", "held", "gated"):
+    for s in ("taken_down", "removed", "held", "gated"):
         if s in states:
             return res[states.index(s)][0], s
     return res[0][0], "shown"
