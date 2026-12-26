@@ -2965,8 +2965,10 @@ pub fn row_counts<R: SeatRow, S: CutSpec<R>>(
     if ends.iter().any(|&e| c.g.in_past(e, x) && !seated_after(&p, obj, signer, c.g.row(e).id(), seats)) {
         return false;
     }
+    // (an end in the row's own past is settled above: the key was seated again after it)
     ends.iter().all(|&e| {
-        c.g.in_past(x, e)
+        c.g.in_past(e, x)
+            || c.g.in_past(x, e)
             || c.cs().iter().any(|&y| {
                 own.is_some_and(|o| same_person(pp, c.g.row(y).signer(), o)) && c.g.in_past(x, y) && !c.g.in_past(e, y)
             })

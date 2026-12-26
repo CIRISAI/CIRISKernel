@@ -33,7 +33,6 @@ import seat as ST  # noqa: E402
 import window as WN  # noqa: E402
 import check_moderation as CM  # noqa: E402
 
-ST.LAW_LOCK[0] = "not_read"
 SECS, OPENED = CM.SECS, CM.OPENED
 OPEN_NOW, CLOSED_NOW = OPENED + 100, OPENED + SECS + 1
 IW, flag, ILIFTED, ILAY, IACK = CM.IW, CM.flag, CM.ILIFTED, CM.ILAY, CM.IACK
