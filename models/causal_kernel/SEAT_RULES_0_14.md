@@ -53,7 +53,9 @@ seat concludes nothing, `keeps_cites_no_end`."
    newer version, so a keeps row after one names the removal as its head; a resignation makes no version, so the head stays.
 6. A family under `founder_only` counts its founders as its removal does: one founder other than the one the end is of, among the founders at
    the head less the ended ones. Where one person remains, that person may sign though no founder.
-7. The ended are taken out by person: another room key of an ended person is the same end.
+7. The ended SEATS are taken out, by key: a person whose other room key still sits is still a member and counts, as in every count of the
+   room. A resignation ends every seat of the person who signs it. The member the row is about is no voice of it and in no base, by person,
+   though another key of theirs sits or they were admitted again.
 8. The end it extends is a removal or resignation ROW of the member whether or not that end counts. One that does not count adds nothing.
 9. The lock does not stop it (4 below).
 

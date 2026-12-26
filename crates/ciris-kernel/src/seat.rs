@@ -2158,14 +2158,14 @@ pub fn keeps_counts<'a, R: SeatRow + 'a, S: CutSpec<R>>(p: &Past<'_, 'a, R>, law
     if r.head().is_empty() || newer_head_in_past(p, law, &obj, r.head(), &signers(r)) {
         return false;
     }
-    // the members at its head less each whose end is in its past, BY PERSON (another room key of an ended person is the same
-    // end), and its voices
+    // the members at its head less each seat whose end is in its past, by key (a person whose other key still sits is still a member, as
+    // every count of the room reads them), and its voices; the member the row is about apart, by person, though another key of theirs sits
+    // or they were admitted again
+    let ended = ended_in_past(p, law, spec, &obj);
     let mut mem = persons_at_with(p, law, spec, &obj, r.head(), "member", None);
-    let mut ended = pp.base(&ended_in_past(p, law, spec, &obj));
-    // the member the row is about is no voice of it and in no base, though they were admitted again
-    ended.extend(mine.iter().cloned());
-    mem.retain(|k| !pp.base(&core::iter::once(k.clone()).collect()).iter().any(|x| ended.contains(x)));
-    let (base, yes) = pp.count(&mem, &voices_with(r, p, spec), Some(&mem), &[]);
+    mem.retain(|k| !ended.contains(k));
+    let voices = voices_with(r, p, spec);
+    let (base, yes) = pp.count(&mem, &voices, Some(&mem), r.to());
     match base.len() {
         0 => false,
         1 => !yes.is_empty(),
@@ -2189,9 +2189,9 @@ pub fn keeps_counts<'a, R: SeatRow + 'a, S: CutSpec<R>>(p: &Past<'_, 'a, R>, law
             // takes (`removal_set founder-target`); the founders at the head less each whose end is in the row's past
             let by_founders = proto == RoomProtocol::FounderOnly;
             if by_founders {
-                let mut founders = pp.base(&founders_at(p, law, spec));
-                founders.retain(|x| !ended.contains(x) && !mine.contains(x));
-                return yes.iter().any(|y| founders.contains(y));
+                let mut founders = founders_at(p, law, spec);
+                founders.retain(|k| !ended.contains(k));
+                return !pp.count(&founders, &voices, Some(&founders), r.to()).1.is_empty();
             }
             let floor = if family { FAMILY_REMOVAL_FLOOR } else { community_floor(law) };
             yes.len() >= floor && record_protocol_met(rec, proto, &base, &yes)

@@ -51,7 +51,7 @@ The seat rules of CIRISConstitution rc24 `c5bf97f0` (rules page `models/causal_k
   resignation of that member, compared by person (none, or two: it concludes nothing, `keeps_cites_no_end`; a cited end is read whether or not it counts itself, any held row of the keeps row's past, and one that does not count adds nothing). The count is the removal's: the
   members at the head less each whose end is in its past, by person, the agents out, the room's protocol over them with the community's
   floor of two voices; where one voice remains, that voice's signature meets it. The Python twin is `seat.keeps_counts`
-  (`check_keeps.py`). The row names the newest heads in its own past, as every counted row does (after a counted removal it names the removal; after a resignation the head stays). A family under `founder_only` counts its founders as its removal does. The ended keys are taken out by person. **Not in this release: an affiliation answers `false`.**
+  (`check_keeps.py`). The row names the newest heads in its own past, as every counted row does (after a counted removal it names the removal; after a resignation the head stays). A family under `founder_only` counts its founders as its removal does. The ended seats are taken out by key: a person whose other room key still sits is still counted. **Not in this release: an affiliation answers `false`.**
 - What the kernel does where an elected or founding lone moderator confers `takedown` on itself and on another member by its own
   signature: both seats stand (a case, no rule changed).
 - Who presents a founding row of a room or a family changes no answer: `check_presenter.py` runs every such case of the duty, lone-act and

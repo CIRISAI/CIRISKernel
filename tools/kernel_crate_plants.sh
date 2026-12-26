@@ -3273,22 +3273,23 @@ plant "seat: an infra:* name in a record's duties declares a duty (declared_infr
 
 # CC 3.1.3.2 "The tips" and CC 4.5.13 (0.14.0): whether a keeps row counts (seat::keeps_counts); tests/seat.rs replays check_keeps.py's cases
 plant "keeps: one voice remaining is held to the community's floor of two" src/seat.rs '        1 => !yes.is_empty(),' '        1 if false => !yes.is_empty(),'
-plant "keeps: the members whose end is in the row's past are counted over" src/seat.rs '    let mut ended = pp.base(&ended_in_past(p, law, spec, &obj));' '    let mut ended = BTreeSet::<R::Key>::new();'
+plant "keeps: the members whose end is in the row's past are counted over" src/seat.rs '    let ended = ended_in_past(p, law, spec, &obj);' '    let ended = BTreeSet::<R::Key>::new();'
 plant "keeps: a row citing two ends extends one of them" src/seat.rs '    if ends.len() != 1 {
         return false; // `keeps_cites_no_end`, or two ends' '    if ends.is_empty() {
         return false; // `keeps_cites_no_end`, or two ends'
 plant "keeps: an agent is counted over" src/seat.rs '    let mut mem = persons_at_with(p, law, spec, &obj, r.head(), "member", None);
-    let mut ended' '    let mut mem = members_at_with(p, law, spec, &obj, r.head(), "member", None);
-    let mut ended'
-plant "keeps: the member the row is about, admitted again, is counted over and may sign" src/seat.rs '    ended.extend(mine.iter().cloned());' ''
+    mem.retain(|k| !ended' '    let mut mem = members_at_with(p, law, spec, &obj, r.head(), "member", None);
+    mem.retain(|k| !ended'
+plant "keeps: the member the row is about, admitted again, is counted over and may sign" src/seat.rs '    let (base, yes) = pp.count(&mem, &voices, Some(&mem), r.to());' '    let (base, yes) = pp.count(&mem, &voices, Some(&mem), &[]);'
 plant "keeps: a head that is not the newest counted change in the row's past counts" src/seat.rs '    if r.head().is_empty() || newer_head_in_past(p, law, &obj, r.head(), &signers(r)) {
         return false;
     }
-    // the members at its head less each whose end' '    if false && (r.head().is_empty() || newer_head_in_past(p, law, &obj, r.head(), &signers(r))) {
+    // the members at its head less each seat whose end' '    if false && (r.head().is_empty() || newer_head_in_past(p, law, &obj, r.head(), &signers(r))) {
         return false;
     }
-    // the members at its head less each whose end'
-plant "keeps: the ended keys are taken out by key, not by person" src/seat.rs '    mem.retain(|k| !pp.base(&core::iter::once(k.clone()).collect()).iter().any(|x| ended.contains(x)));' '    mem.retain(|k| !ended.contains(k));'
+    // the members at its head less each seat whose end'
+plant "keeps: one ended key of a person takes out the person" src/seat.rs '    mem.retain(|k| !ended.contains(k));' '    let ended = pp.base(&ended);
+    mem.retain(|k| !ended.contains(&pp.member(k)));'
 plant "keeps: a family under founder_only is counted over its members" src/seat.rs '            if by_founders {
                 let mut founders' '            if false && by_founders {
                 let mut founders'

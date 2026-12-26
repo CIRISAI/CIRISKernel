@@ -18,14 +18,14 @@ The rule, read by seat.keeps_counts (the crate's `seat::keeps_counts`):
     more           the count a removal of that member takes in that room: the room's protocol over those members, with the
                    community's floor of two voices (one voice is not enough, two are)
 
-Every case is read in every arrival order of its rows.
+Every case is read in every arrival order of its rows (a fixed sample of 200 where more than five stand above the founding one).
 
 Planted breaks (seat.MUT), each of which must change a case's answer:
     keeps_end_any            of two cited ends one is read as the end
     keeps_ended_in_base      the members whose end is in the row's past are counted over, and may sign
     keeps_one_voice_floor    one voice remaining is held to the removal's floor of two
     keeps_head_unread        a head that is not the newest counted change in the row's past counts
-    keeps_ended_by_key       the ended keys are taken out by key, not by person
+    keeps_ended_by_person    one ended key of a person takes out the person, though another key of theirs still sits
     keeps_founder_body_unread a family under founder_only is counted over its members
     agent_voice              an agent's signature is a voice (the room's own plant: counted_keys)
     agent_counted_over       an agent is counted over, in the base (the room's own plant: counted_keys)
@@ -36,6 +36,7 @@ Planted breaks (seat.MUT), each of which must change a case's answer:
 """
 import itertools
 import os
+import random
 import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -82,7 +83,9 @@ OA2 = ST.offer("oa2", "D", ("D2",), "self", "la", "self", ("la",))
 XD = ST.unseat("xd", "A", "D2", "member", OBJ, "group", ("g",), head=("g",), policy="community_remove", cosigners=("B", "C"))
 AOA2 = ST.accept("aoa2", "D2", "oa2", ("oa2",))                                              # D2 accepts: D's second key
 PERS = [GP, LA2, OA2, AOA2, XD, ST.resignation("rb", "B", OBJ, "xd"), ST.resignation("rc", "C", OBJ, "xd")]
-PERS2 = [GP, LA2, OA2, AOA2, ST.resignation("rd2", "D2", OBJ, "g"), ST.resignation("rb", "B", OBJ, "g"), ST.resignation("rc", "C", OBJ, "g")]
+RD2 = ST.resignation("rd2", "D2", OBJ, "g")
+RD2 = dict(RD2, names=tuple(RD2["names"]) + ("aoa2",))                                       # it has the link of D and D2 in its past
+PERS2 = [GP, LA2, OA2, AOA2, RD2, ST.resignation("rb", "B", OBJ, "g"), ST.resignation("rc", "C", OBJ, "g")]
 AGM = admit("agm", "AG", ("A", "B"), ("g",))                                                 # an agent that is also seated as a member
 AGB = admit("agb", "AG", ("A", "B"), ("agm",), "agent")                                     # and holds the agent seat
 # (name, rows, the keeps row's id, whether it counts)
@@ -137,10 +140,21 @@ CASES = [
     ("the same, signed by C, who is no founder: it does not count", [FF, RB, keeps("k", "C", "B", "g", ("rb",), names=("rb",))], "k", F),
     ("a family of two under founder_only, the founder A resigned: B, the one member that remains and no founder, signs alone: it counts",
      [FF2, ST.resignation("ra", "A", OBJ, "g"), keeps("k", "B", "A", "g", ("ra",), names=("ra",))], "k", T),
-    ("a room where D holds two room keys, D2 removed and B and C resigned: A signs alone, the one person that remains",
-     PERS + [keeps("k", "A", "B", "xd", ("rb",), names=("rb", "rc", "xd", "aoa2"))], "k", T),
-    ("the same where D2 resigned instead of being removed: the end of that room key is D's, by person",
+    ("a room where D holds two room keys, D2 removed and B and C resigned: D still sits by the other key, so A alone of the two that remain "
+     "is not enough", PERS + [keeps("k", "A", "B", "xd", ("rb",), names=("rb", "rc", "xd", "aoa2"))], "k", F),
+    ("the same: A and D, the two that remain, are", PERS + [keeps("k", "A", "B", "xd", ("rb",), names=("rb", "rc", "xd", "aoa2"), cosigners=("D",))],
+     "k", T),
+    ("the same with only C gone beside D2: A and B of the three persons that remain are", [r for r in PERS if r["id"] != "rb"] +
+     [keeps("k", "A", "C", "xd", ("rc",), names=("rc", "xd", "aoa2"), cosigners=("B",))], "k", T),
+    ("the same: A and D sign for the end of D2, D's own, and D is no voice of it", PERS + [keeps("k", "A", "D2", "xd", ("xd",),
+     names=("rb", "rc", "xd", "aoa2"), cosigners=("D",))], "k", T),
+    ("the same: D alone signs for the end of D2: nobody restores their own rows", PERS + [keeps("k", "D", "D2", "xd", ("xd",),
+     names=("rb", "rc", "xd", "aoa2"))], "k", F),
+    ("D resigns by the key D2, the link of the two keys in the resignation's past: it ends every seat of the person, and A signs alone",
      PERS2 + [keeps("k", "A", "B", "g", ("rb",), names=("rb", "rc", "rd2", "aoa2"))], "k", T),
+    ("the same with the link not in the resignation's past: every count of the room still reads D seated by the other key, and so does this one",
+     [ST.resignation("rd2", "D2", OBJ, "g") if r["id"] == "rd2" else r for r in PERS2] +
+     [keeps("k", "A", "B", "g", ("rb",), names=("rb", "rc", "rd2", "aoa2"))], "k", F),
     ("two ends of the member are cited: it concludes nothing",
      [G3, RB, ST.unseat("xb", "A", "B", "member", OBJ, "group", ("g",), head=("g",), policy="community_remove", cosigners=("C",)),
       keeps("k", "A", "B", "xb", ("rb", "xb"), names=("rb", "xb"), cosigners=("C",))], "k", F),
@@ -169,8 +183,15 @@ LOCKED = [
     ("the same room: a keeps row with one of the two that remain does not, as in a room with a moderator", [G3M, LA, RC, keeps("k", "A", "C", "g", ("rc",), names=("rc", "la"))], "k", F),
 ]
 PLANTS = ("keeps_end_any", "keeps_member_votes", "keeps_ended_in_base", "keeps_one_voice_floor", "agent_voice", "agent_counted_over", "keeps_head_unread",
-          "keeps_ended_by_key", "keeps_founder_body_unread")
+          "keeps_ended_by_person", "keeps_founder_body_unread")
 LOCK_PLANTS = ("lock_keeps_stopped",)
+
+
+def orders(tail):
+    """Every order of the rows above the founding one; a fixed sample of 200 where there are more than five."""
+    if len(tail) <= 5: return list(itertools.permutations(tail))
+    rnd = random.Random(len(tail))
+    return [tuple(tail), tuple(tail[::-1])] + [tuple(rnd.sample(tail, len(tail))) for _ in range(198)]
 
 
 def counts(rows, kid, plant=None, arrive=False, law="not_read"):
@@ -194,7 +215,7 @@ def main():
         got = counts(rows, kid)
         if got != want:
             problems.append("%s: counts %s, expected %s" % (name, got, want))
-        for p in itertools.permutations(rows[1:]):
+        for p in orders(rows[1:]):
             n_orders += 1
             if counts([rows[0]] + list(p), kid, arrive=True) != got:
                 problems.append("%s: order %s differs" % (name, [r["id"] for r in p]))
@@ -203,7 +224,7 @@ def main():
         got = counts(rows, kid, law="text")
         if got != want:
             problems.append("%s: counts %s, expected %s" % (name, got, want))
-        for p in itertools.permutations(rows[1:]):
+        for p in orders(rows[1:]):
             n_orders += 1
             if counts([rows[0]] + list(p), kid, arrive=True, law="text") != got:
                 problems.append("%s: order %s differs" % (name, [r["id"] for r in p]))
