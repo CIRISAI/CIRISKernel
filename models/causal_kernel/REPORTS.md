@@ -31,7 +31,7 @@ A takedown under a legal basis, a contested count and a private report stay as t
 ## What the model reads
 The seat end of a signer is its own lay-down of `moderate` or a counted unseat naming it (`seat_ends`). R6 is the end rule of
 `seat.act_in_force` (E1 to E8, receipts included). The item over several reports is removed where any report reads removed, else taken down, held,
-gated, shown. Cases and plants: `check_reports.py` (55 cases in both arrival orders; 12 plants).
+gated, shown. Cases and plants: `check_reports.py` (61 cases in both arrival orders; 13 plants).
 
 ## Settled with the text's owner
 - A withhold signed after an undefended close stands and is held ("gated" meant only "never removed").
@@ -45,16 +45,12 @@ gated, shown. Cases and plants: `check_reports.py` (55 cases in both arrival ord
 `seat_ends` takes the ends from `seat.ends_of` and the member's resignation. A counted unseat ends the seat of the key it NAMES, not of its
 person: a recall naming another key of the moderator's person ends nothing here (case: the withhold stands, held). A resignation is its
 person's from any device, as the seat lane reads it (the link must be in the row's own past). Whose seat ended is the seat lane's answer
-(`act_in_force`); `same_person` is kept for who signed a withdrawal and for the reader. Not modelled: a person seated by two keys losing the
-duty only when both seats have ended (no case).
-
-Two lay-down shapes did not conclude in the test world, so no case covers them (is it the rule or the world?):
-1. A lay-down of the founding row by another device: rows `IW` (room g: p1, p2 hold `moderate`; p3, p4 members), `DEV` (p1's self roster `la`, p1b added
-   by `oa` and accepted by `aoa`; p1b admitted to g by the counted `mb1`), the withhold `f1` by p1, then
-   `ST.withdraw("ld", "p1b", "g", ("g", "f1"), scope="moderate")`. `ld` is not concluded.
-2. A withdrawal of a conferral's acceptance: rows `IW`, `dt` (p1 confers `moderate` on p3, counted, cosigned by p2 only), `ST.accept("ac", "p3",
-   "dt")`, the withhold `f3` by p3 at head `dt` naming `ac`, then `ST.withdraw("ld3", "p3", "ac", ("ac", "f3"))`. `ld3` is not concluded. A
-   lay-down of the offer `dt` itself does conclude (case).
+(`act_in_force`); `same_person` is kept for who signed a withdrawal and for the reader. A lay-down is the person's and ends both seats of a person seated by
+two keys; a counted unseat naming one of the two keys ends that key's seat only, so the withhold by the other key stands (case). An end is
+relevant to a row only where no later seating of that key in `moderate` stands after it in the row's own past (`seat.seated_after`): a
+moderator recalled and seated again counts again (cases; plant `reseat_unread`). `seat_ends` reads only ends that count for the reader
+(`cut().counts`, not stale); a recall whose count is contested by a concurrent removal of a voice is not concluded and ends nothing (case; the
+filter has no plant of its own: such a row never concludes in the model's world).
 
 ## R10 Several reports of one item (settled with the text's owner)
 "Undefended" belongs to the item's matter, not to one report. A decision on one report answers every other report of the item that does not

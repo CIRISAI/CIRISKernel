@@ -2857,22 +2857,118 @@ pub fn content_withhold<R: SeatRow, S: CutSpec<R>>(
         return Withhold::No;
     }
     let q = Seats::new(c, law, spec, own);
-    let counts = |j: usize| q.cut().counts(j) && !q.stale().contains(&j);
-    let lifted = c.cs().iter().copied().any(|j| {
-        let x = g.row(j);
-        counts(j)
-            && x.seat_kind() == SeatKind::Offer
-            && x.scope().is_some_and(|s| s.as_ref() == "act")
-            && the_cite(x) == Some(flag)
-            && x.conf() == Some(Conf::Group)
-    });
-    if lifted {
+    if !lifts_of(c, &q, flag).is_empty() {
         Withhold::Lifted
     } else if lone_act_in_force(c, law, spec, flag, own, "moderate") {
         Withhold::Stands
     } else {
         Withhold::Out
     }
+}
+
+/// The members' lifts of the act `flag` among the concluded rows (`moderation_overturn`: a counted offer of scope `act` citing it), by index,
+/// read through the seat reading `q` ([`Seats`]). The one reading [`content_withhold`] and [`crate::moderation::withhold_reading`] share.
+/// `seat.py` `content_withhold`'s `lifted`.
+pub fn lifts_of<R: SeatRow, S: CutSpec<R>>(c: &Concluded<'_, R>, q: &Seats<'_, '_, R, S>, flag: &R::Id) -> Vec<usize> {
+    c.cs()
+        .iter()
+        .copied()
+        .filter(|&j| {
+            let x = c.g.row(j);
+            q.cut().counts(j)
+                && !q.stale().contains(&j)
+                && x.seat_kind() == SeatKind::Offer
+                && x.scope().is_some_and(|s| s.as_ref() == "act")
+                && the_cite(x) == Some(flag)
+                && x.conf() == Some(Conf::Group)
+        })
+        .collect()
+}
+
+/// The persons reading over `obj` among the concluded rows, built ONCE for the questions [`same_person`] answers (the reading is the cost, not the
+/// question).
+pub fn persons_over<'a, R: SeatRow + 'a, S: CutSpec<R>>(
+    c: &Concluded<'a, R>,
+    law: &SeatLaw,
+    spec: &S,
+    obj: &ObjOf<R>,
+) -> Persons<'a, R> {
+    let rows: Vec<&'a R> = c.cs().iter().map(|&i| c.g.row(i)).collect();
+    Persons::over(&rows, law, spec, Some(obj), kv_of::<R, _>(spec))
+}
+
+/// Keys `a` and `b` are one person in `pp` ([`persons_over`]). `moderation.py` `same_person`.
+pub fn same_person<R: SeatRow>(pp: &Persons<'_, R>, a: &R::Key, b: &R::Key) -> bool {
+    if a == b {
+        return true;
+    }
+    let one = |k: &R::Key| pp.base(&core::iter::once(k.clone()).collect());
+    one(a).intersection(&one(b)).next().is_some()
+}
+
+/// The held rows (by index) that end the `moderate` seat of the key `signer` over `obj`, read from what the seat lane reads as an end
+/// (`ends_of`: a counted unseat of the duty or of the member seat ends the seat of the key it NAMES; a lay-down naming the room, an offer or
+/// its acceptance) and the member's own resignation, which is its person's from any device ([`same_person`]). Only ends that count for the reader
+/// are read (`cut().counts`, not stale): a recall that is contested, cut or behind the reader's line ends nothing. Whose seat ended is the seat
+/// lane's answer, never a person comparison of a named key. `moderation.py` `seat_ends`.
+pub fn seat_ends<R: SeatRow, S: CutSpec<R>>(
+    c: &Concluded<'_, R>,
+    law: &SeatLaw,
+    q: &Seats<'_, '_, R, S>,
+    pp: &Persons<'_, R>,
+    signer: &R::Key,
+    obj: &ObjOf<R>,
+) -> Vec<usize> {
+    let by: BTreeMap<&R::Id, &R> = c.cs().iter().map(|&i| (c.g.row(i).id(), c.g.row(i))).collect();
+    c.cs()
+        .iter()
+        .copied()
+        .filter(|&i| {
+            if !q.cut().counts(i) || q.stale().contains(&i) {
+                return false;
+            }
+            let r = c.g.row(i);
+            let resigns = r.seat_kind() == SeatKind::Withdraw
+                && r.target().is_none()
+                && r.resigns()
+                && r.obj().as_ref() == Some(obj)
+                && same_person(pp, r.signer(), signer);
+            resigns
+                || ends_of(Some(law), &by, r).iter().any(|(k, sc, o)| {
+                    o.as_ref() == Some(obj) && matches!(*sc, Some("moderate") | Some("duty") | Some("member")) && *k == signer
+                })
+        })
+        .collect()
+}
+
+/// Whether row `x` (index), signed by `signer`, COUNTS at this reader (CC 4.5.13, "A moderator's withhold"; `REPORTS.md` R1 and R4): unless (a) an end
+/// of its signer's seat is in its own past and no later seating of the key in `moderate` stands after it there (a moderator recalled and seated
+/// again counts again), or (c) a seat end is held, the row is not in that end's past, and no row the READER signed (any device of its person) has
+/// the row in its past and not the end. No arrival order and no instant is read. `moderation.py` `row_counts`.
+#[allow(clippy::too_many_arguments)]
+pub fn row_counts<R: SeatRow, S: CutSpec<R>>(
+    c: &Concluded<'_, R>,
+    law: &SeatLaw,
+    q: &Seats<'_, '_, R, S>,
+    pp: &Persons<'_, R>,
+    x: usize,
+    signer: &R::Key,
+    obj: &ObjOf<R>,
+    own: Option<&R::Key>,
+) -> bool {
+    let ends = seat_ends(c, law, q, pp, signer, obj);
+    let anc: Vec<usize> = in_past_of(&c.g, c.cs().iter().copied(), x);
+    let p = Past::new(&c.g, x, &anc);
+    let seats = |m: &R| m.scope().is_some_and(|s| matches!(s.as_ref(), "moderate" | "duty"));
+    if ends.iter().any(|&e| c.g.in_past(e, x) && !seated_after(&p, obj, signer, c.g.row(e).id(), seats)) {
+        return false;
+    }
+    ends.iter().all(|&e| {
+        c.g.in_past(x, e)
+            || c.cs().iter().any(|&y| {
+                own.is_some_and(|o| same_person(pp, c.g.row(y).signer(), o)) && c.g.in_past(x, y) && !c.g.in_past(e, y)
+            })
+    })
 }
 
 /// The newest versions of `obj`'s record among `p`'s rows (its counted changes of scope `record`), or its founding

@@ -248,7 +248,7 @@ GROUP_CHECKS = {
     "mls_m11.json": ['check_commit'],
     "mls_m13.json": ['check_commit'],
     "location.json": ['check_location'],
-    "moderation.json": ['check_moderation'],
+    "moderation.json": ['check_moderation', 'check_reports'],
     "key_end_counts.json": ['check_key_view'],
     "acts.json": ['check_acts'],
     "policy_spec.json": ['check_policy_spec'],
@@ -1981,7 +1981,24 @@ def moderation_cases():
     """check_moderation.py's cases (CC 4.5.13, CC 4.5.5): a report's state, held for a viewer, the members' lift."""
     import check_moderation as MDC
     assert not MDC.problems()
-    return MDC.fixture(with_refs)
+    out = MDC.fixture(with_refs)
+    out["reports"] = reports_cases()
+    return out
+
+
+def reports_cases():
+    """check_reports.py's cases (REPORTS.md R1 to R10): the item's state at one reader over a report's rows, each report with its window's
+    opening instant, vote, keep and the rows (landing, keep) a report in its past is a new matter of. The rows concluded are the model's."""
+    import check_reports as CR
+    out = []
+    for name, rows, reports, now, own, item, word in CR.CASES:
+        refs = {}
+        S = CR.conclude(rows)
+        out.append({"name": name, "rows": with_refs(rows, refs), "refs": refs, "concluded": sorted(r["id"] for r in rows if S.C.get(r["id"])),
+                    "reports": [{"id": rid, "opened": r.get("opened"), "vote": r.get("vote", "none"), "keep": bool(r.get("keep")),
+                                 "landing": r.get("landing"), "keep_row": r.get("keep_row")} for rid, r in reports],
+                    "secs": CR.SECS, "now": CR.NOW[now], "own": own, "cannot_say": name in CR.CANNOT, "want_item": item, "want_word": word})
+    return out
 
 
 def agent_consent_cases():

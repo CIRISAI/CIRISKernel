@@ -1955,8 +1955,10 @@ plant "moderation: a vote against removes the item" src/moderation.rs '        V
 plant "moderation: a window closed undefended leaves the item in plain view" src/moderation.rs 'Vote::None if elapsed(opened, w.secs, now) =>' 'Vote::None if false =>'
 plant "moderation: a vote to keep is not read" src/moderation.rs '        Vote::For => ReportState::Keep,' '        Vote::For => ReportState::Open,'
 plant "moderation: a moderator's approve-to-keep is not read" src/moderation.rs '    if r.keep {' '    if false {'
-plant "moderation: a moderator's withhold is not read" src/moderation.rs '    if r.withhold || r.lifted {' '    if r.lifted {'
-plant "moderation: a lifted act returns to plain view" src/moderation.rs '    if r.withhold || r.lifted {' '    if r.withhold {'
+plant "moderation: a moderator's withhold is not read" src/moderation.rs '        ReportWord::Standing | ReportWord::Lifted | ReportWord::CannotSay => return ReportState::Gated,' '        ReportWord::Lifted | ReportWord::CannotSay => return ReportState::Gated,
+        ReportWord::Standing => {}'
+plant "moderation: a lifted act returns to plain view" src/moderation.rs '        ReportWord::Standing | ReportWord::Lifted | ReportWord::CannotSay => return ReportState::Gated,' '        ReportWord::Standing | ReportWord::CannotSay => return ReportState::Gated,
+        ReportWord::Lifted => {}'
 plant "moderation: a report filed privately opens a window" src/moderation.rs 'let Some(opened) = r.opened else { return ReportState::Open };' 'let opened = r.opened.unwrap_or(w.secs - w.secs);'
 plant "moderation: a takedown notice is not read" src/moderation.rs '    if r.taken_down {' '    if false {'
 plant "moderation: the window closes only after its length (not at it)" src/moderation.rs '    now >= from && now - from >= secs' '    now >= from && now - from > secs'
@@ -2552,12 +2554,10 @@ plant 'blob: a lapsed report is listed as a holder to ask' src/blob.rs '.filter(
 plant 'blob: a holder is listed to a party that may not read its report' src/blob.rs '&& matches!(copy::route(**c, party, link, rd).0, Route::Hold(_) | Route::Offer)' '&& true'
 plant 'blob: a none at a later instant does not end a listed report' src/blob.rs '!mine.iter().any(|n| !n.here() && !n.withdrawn() && n.instant() >= c.instant())' 'true'
 plant 'seat: the end rule is not read for a content withhold' src/seat.rs '} else if lone_act_in_force(c, law, spec, flag, own, "moderate") {' '} else if true {'
-plant 'seat: a lifted content withhold is not lifted' src/seat.rs '    if lifted {
-        Withhold::Lifted' '    if false {
-        Withhold::Lifted'
-plant 'moderation: a flag its signer withdrew still holds the item' src/moderation.rs 'if w == Withhold::No || withdrawn(c, same_author, i, true) {' 'if w == Withhold::No {'
-plant 'moderation: a lifted withhold shows the item plain' src/moderation.rs '} else if !lifted.is_empty() || against {' '} else if against {'
-plant 'moderation: a vote against is not read for an item' src/moderation.rs 'let against = vote == Vote::Against || (vote' 'let against = (vote'
+plant 'seat: a lifted content withhold is not lifted' src/seat.rs '    if !lifts_of(c, &q, flag).is_empty() {' '    if false && !lifts_of(c, &q, flag).is_empty() {'
+plant 'moderation: a flag its signer withdrew still holds the item' src/moderation.rs 'x.flag_withdraws() == Some(f.id()) && same_person(&pp, x.signer(), f.signer())' 'false && x.flag_withdraws() == Some(f.id()) && same_person(&pp, x.signer(), f.signer())'
+plant 'moderation: a lifted withhold shows the item plain' src/moderation.rs '    if !lifts.is_empty() {' '    if false && !lifts.is_empty() {'
+plant 'moderation: a vote against is not read for an item' src/moderation.rs '*v == Vote::Against || (*v == Vote::Uncarried && closed)' '(*v == Vote::Uncarried && closed)'
 plant 'moderation: one class of consent serves every withhold' src/moderation.rs 'read.needs.iter().all(|k| consented(c, same_author, viewer, item, k))' 'read.needs.iter().any(|k| consented(c, same_author, viewer, item, k))'
 plant 'study: a row of another family passes the door' src/study.rs 'if !(r.wire_ok() && is_family(r.dimension())) {' 'if false {'
 plant 'study: a score is not read at the door' src/study.rs 'if acts && !matches!(r.score(), Some(1) | Some(-1)) {' 'if false {'
@@ -3059,8 +3059,8 @@ plant 'moderation: votes that carried nothing leave the item plain at the close'
 plant 'moderation: votes that carried nothing gate inside the window' src/moderation.rs 'Vote::Uncarried if elapsed(opened, w.secs, now) => ReportState::Gated,' 'Vote::Uncarried => ReportState::Gated,'
 plant 'moderation: a caller that does not say a vote was counted reads as none' src/moderation.rs '_ if counted == Some(false) => Vote::None,' '_ if counted != Some(true) => Vote::None,'
 plant 'moderation: a vote counted with nothing carried reads as none' src/moderation.rs '_ if counted == Some(false) => Vote::None,' '_ if counted.is_some() => Vote::None,'
-plant 'moderation: votes that carried nothing are not read for an item' src/moderation.rs ' || (vote == Vote::Uncarried && window_closed)' ''
-plant 'moderation: votes that carried nothing gate an item inside the window' src/moderation.rs '(vote == Vote::Uncarried && window_closed)' '(vote == Vote::Uncarried)'
+plant 'moderation: votes that carried nothing are not read for an item' src/moderation.rs '*v == Vote::Against || (*v == Vote::Uncarried && closed)' '*v == Vote::Against'
+plant 'moderation: votes that carried nothing gate an item inside the window' src/moderation.rs '*v == Vote::Against || (*v == Vote::Uncarried && closed)' '*v == Vote::Against || *v == Vote::Uncarried'
 plant 'moderation: a contested vote is read before a moderator'\''s keep' src/moderation.rs '    if r.keep {' '    if r.keep && r.vote != Vote::Contested {'
 plant 'moderation: the lift of an agent'\''s removal closes its window' src/moderation.rs 'closes == WindowCloses::No || o.first_held < act_held' 'o.first_held < act_held'
 plant 'moderation: the lift of an agent'\''s removal reads a window as closed' src/moderation.rs 'closes == WindowCloses::No || !elapsed(act_held, secs, now)' '!elapsed(act_held, secs, now)'
@@ -3294,6 +3294,37 @@ plant "keeps: a family under founder_only is counted over its members" src/seat.
                 let mut founders' '            if false && by_founders {
                 let mut founders'
 plant "keeps: the lock stops a keeps row" src/seat/vote.rs 'LockClass { class: "keeps", may_conclude: true,' 'LockClass { class: "keeps", may_conclude: false,'
+
+# what a report is after a withhold (REPORTS.md): the plants of check_reports.py; tests/moderation.rs holds the crate to its cases
+plant "reports: an unvoted second report removes an item whose other report was voted on (r10_no_inherit)" src/moderation.rs 'words[o] == ReportWord::NotAnswered && decided(k, o))' 'words[o] == ReportWord::NotAnswered && decided(k, o) && k == o)'
+plant "reports: ballots set aside by a withhold save a later report (set_aside_answers)" src/moderation.rs 'words[o] == ReportWord::NotAnswered && decided(k, o))' '(words[o] == ReportWord::NotAnswered || true) && decided(k, o))'
+plant "reports: a keep beside an against shows (keep_beats_against)" src/moderation.rs '} else if votes.iter().any(|v| *v == Vote::Against || (*v == Vote::Uncarried && closed)) {' '} else if votes.iter().all(|v| *v != Vote::For) && votes.iter().any(|v| *v == Vote::Against || (*v == Vote::Uncarried && closed)) {'
+plant "reports: keys are compared as keys, not as persons (key_compare)" src/seat.rs '    let one = |k: &R::Key| pp.base(&core::iter::once(k.clone()).collect());
+    one(a).intersection(&one(b)).next().is_some()' '    let _ = pp;
+    false'
+plant "reports: only a standing withhold is read (only_standing_read)" src/moderation.rs '        words.push(*word);' '        if *word == ReportWord::Standing {
+            words.push(*word);
+        }'
+plant "reports: every withhold whose seat ended gates, the void ones too (seat_end_gates)" src/moderation.rs '    if !row_counts(c, law, &q, &pp, fi, f.signer(), &obj, own) {' '    if false && !row_counts(c, law, &q, &pp, fi, f.signer(), &obj, own) {'
+plant "reports: a withdrawal after the seat's end is a keep (late_withdrawal_keeps)" src/moderation.rs 'filter(|&w| row_counts(c, law, &q, &pp, w, f.signer(), &obj, own)).collect();' 'filter(|&w| true || row_counts(c, law, &q, &pp, w, f.signer(), &obj, own)).collect();'
+plant "reports: a report with the release in its past is read as answered (release_in_past_unread)" src/moderation.rs '            if ends.iter().any(|&e| c.g.in_past(e, ri)) {
+                continue;' '            if false && ends.iter().any(|&e| c.g.in_past(e, ri)) {
+                continue;'
+plant "reports: the votes of an answered window are tallied after the release (answered_votes_tallied)" src/moderation.rs '                ReportWord::TakenBack => Item::Shown,' '                ReportWord::TakenBack => {
+                    if r.readings.vote == Vote::Against {
+                        Item::Gated
+                    } else {
+                        Item::Shown
+                    }
+                }'
+plant "reports: a withdrawal of a lifted withhold shows the item (withdrawn_lifted_shows)" src/moderation.rs '        if keeps.iter().any(|&k| lifts.iter().any(|&l| g.in_past(k, l))) {' '        if !keeps.is_empty() {'
+plant "reports: a withhold out of force shows the item (out_shows)" src/moderation.rs '                    if r.readings.vote == Vote::For {
+                        Item::Shown' '                    if true || r.readings.vote == Vote::For {
+                        Item::Shown'
+plant "reports: cannot say removes the item (cannot_say_removes)" src/moderation.rs '                ReportWord::Lifted | ReportWord::CannotSay => Item::Gated,' '                ReportWord::Lifted => Item::Gated,
+                ReportWord::CannotSay => Item::Removed,'
+
+plant "reports: a recalled and seated again moderator never counts again (reseat_unread)" src/seat.rs '&& !seated_after(&p, obj, signer, c.g.row(e).id(), seats)) {' '&& true) {'
 
 if [ "$n" -eq 1 ]; then
   echo "ciris-kernel plants: $caught of $total caught"

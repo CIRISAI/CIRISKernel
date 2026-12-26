@@ -2,6 +2,30 @@
 
 ## [Unreleased]
 
+**What a user notices.** A reported item no longer disappears for want of votes because a moderator acted on it. An item whose withhold the moderator took back is
+shown again; one the members lifted stays behind the consent gate; one whose withhold fell with the moderator's seat is gated, or shown where the members voted to keep
+it; and where several reports of one item were made, a decision on one (a keep, a count of ballots, a withhold) answers the others that were made before it. An item is
+removed only where nobody acted on any report of it and no ballot was counted. Where the host cannot say, the item is gated, never removed.
+
+**Breaking for a host** (`models/causal_kernel/REPORTS.md`, rules R1 to R10; the model first)
+- **One reading.** `moderation::report_word` (words `ReportWord::{NotAnswered, Standing, TakenBack, Lifted, OutOfForce, CannotSay}`, non-exhaustive) is the one
+  reading of a report after a withhold, computed from the rows beside `seat::content_withhold`. `Readings` loses `withhold` and `lifted` and gains `word`; it is
+  `#[non_exhaustive]` now: build it with `Readings::new(opened, vote)` and set `keep`, `taken_down` and `word` (`report_word`). `report_state` reads `word`.
+- **`moderation::item_state`** has new inputs and reads the same word: `(c, law, spec, item, own, reports: &[ItemReport], &window, now, cannot_say, report_class)`; it no
+  longer takes `same_author` or `vote`/`window_closed` (every report states its own `Readings`; present each as `ItemReport::new(id, readings)` and set `landing`
+  (the row where its ballots landed) and `keep_row` where you hold them). `Item` is non-exhaustive and gains `Removed` and `TakenDown`. `item_held_for` still
+  takes `same_author`.
+- **A fact the host does not give reads `cannot_say`: gated, never removed.**
+- **The producer's duty (R9).** A new report after a release (a withdrawal of the withhold, or a lift) is a new matter only where it has the release in its past:
+  a producer that holds the release names it (`refs.also.cites` or its head). A report that does not name it is answered by the withhold's end.
+- `ModerationRow::landing_of` (default none): on the row where a report's ballots landed, the report it landed.
+- Seat lane, new and public: `seat::lifts_of`, `seat::seat_ends`, `seat::row_counts`, `seat::persons_over` and `seat::same_person` (the persons reading is built once per withhold); `moderation::flag_readings` and `moderation::word_of` (the item's withholds read once). A withhold counts at a reader unless an end of its
+  signer's seat is in its past and the key was not seated again after it there, or a seat end is held that it is not in the past of and no row the reader (any device of their person) signed has it in its past and not
+  the end. A counted unseat ends the seat of the key it names only.
+
+**The rest.** `check_reports.py` and its fixture section (`moderation.json` `reports`), `tests/moderation.rs` `what_a_report_is_after_a_withhold`, and a crate plant for every
+model plant.
+
 Ruled 2026-12-26: a duty seat held by a minor counts until the members recall it, and no node reads an age row for who holds a duty. The models of the void of a duty appointment (`MinorVoid.tla`, `MinorVoid.lean`, `VoidAt`, `Inv_GraduationLeavesVoid`, `Inv_VoidKeepsWhatStandingLifts`) are removed; `MinorSuspend.tla` and `StandingProtection.tla` read a person's band only for standing protection. No crate source changes.
 
 ## [0.14.0]

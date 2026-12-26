@@ -5,6 +5,7 @@ moderation.item_result read it. Each case is the item's state at one reader; eve
 report's state and the item's state come from the one reading (R8).
 
 Planted breaks (moderation.MUT), each of which must change a case's answer:
+    reseat_unread            an end in the row's past counts though the key was seated again after it
     r10_no_inherit           an unvoted second report removes an item whose other report was voted on
     set_aside_answers        ballots set aside by a withhold save a later report
     keep_beats_against       a keep beside an against shows
@@ -157,6 +158,10 @@ DEV = [ST.found("la", "p1", ("p1",), scope="self"), ST.offer("oa", "p1", ("p1b",
        ST.accept("aoa", "p1b", "oa", ("oa",)), ST.found("lb", "p4", ("p4",), scope="self"),
        ST.offer("ob", "p4", ("p4b",), "self", "lb", "self", ("lb",)), ST.accept("aob", "p4b", "ob", ("ob",)),
        ST.offer("mb1", "p1", "p1b", "member", "g", "group", ("g", "aoa"), head=("g",), policy="community_invite", cosigners=("p2", "p3", "p1b"))]
+RESEAT = ST.offer("rd", "p2", "p1", "moderate", "g", "group", ("rc",), head=("rc",), policy="duty_confer", counted="duty", cosigners=("p1",))
+RECALL2 = ST.unseat("rc", "p2", "p1", "moderate", "g", "group", ("g",), head=("g",), policy="moderator_recall", cosigners=("p3",))
+XP3 = ST.unseat("xp3", "p2", "p3", "member", "g", "group", ("g",), head=("g",), policy="community_remove", cosigners=("p4", "p1"))
+TWO = ST.found("g", "p1", ("p1", "p2", "p3", "p4", "p1b"), {"moderate": ("p1", "p2", "p1b")}, cosigners=("p2", "p3", "p4", "p1b"))
 SEATS = [
     ("a counted removal of the MEMBER seat ends the duty: the withhold is in its past, out of force",
      IW + [flag("f1", "p1"), ST.unseat("rm", "p2", "p1", "member", "g", "group", ("g", "f1"), head=("g",), policy="community_remove",
@@ -167,6 +172,22 @@ SEATS = [
      IW + DEV + [flag("f1", "p1"), fw("w1", "p1b"), RP], [REPORT], "closed", None, "shown", "taken_back"),
     ("the withhold by one device and the member's resignation by another: the end is the person's, out of force",
      IW + DEV + [flag("f1", "p1"), ST.resignation("rs", "p1b", "g", "mb1", ("f1", "mb1")), RP], [REPORT], "closed", None, "gated", "out_of_force"),
+    ("a lay-down by another device of the person, with the row that links the device in its past: the person's end, out of force",
+     IW + DEV + [flag("f1", "p1"), ST.withdraw("ld", "p1b", "g", ("g", "f1", "mb1", "aoa"), scope="moderate"), RP], [REPORT], "closed", None,
+     "gated", "out_of_force"),
+    ("a withdrawal of a conferral's acceptance, naming the newest counted change of the room (the conferral): out of force",
+     IW + [dict(CM.IDT, cosigners=("p2",)), ST.accept("ac", "p3", "dt"), flag("f3", "p3", heads=("dt",), names=("ac",)),
+           ST.withdraw("ld3", "p3", "ac", ("ac", "f3", "dt")), RP], [REPORT], "closed", None, "gated", "out_of_force"),
+    ("recalled, seated again, then withholds: the end is no end of a row after the re-seating: held",
+     IW + [RECALL, RESEAT, flag("f1", "p1", heads=("rd",), names=("rc", "rd")), RP], [REPORT], "closed", None, "held", "standing"),
+    ("recalled, a withhold from between the recall and the re-seating (the recall in its past, the seating not): answers nothing",
+     IW + [RECALL, RESEAT, flag("f1", "p1", names=("rc",)), RP], [REPORT], "closed", None, "removed", "not_answered"),
+    ("a recall that is void for this reader (its count is contested by a concurrent removal of a voice): the withhold stands",
+     IW + [RECALL2, XP3, flag("f1", "p1", names=("rc",)), RP], [REPORT], "closed", None, "held", "standing"),
+    ("a counted unseat naming one of a person's two seated keys: the withhold by the other key stands, held",
+     [TWO, DEV[0], DEV[1], DEV[2], CM.IC1, flag("f1", "p1"), ST.unseat("rc", "p2", "p1b", "moderate", "g", "group", ("g", "f1"), head=("g",),
+                                                                         policy="moderator_recall", cosigners=("p3", "p4")), RP], [REPORT],
+     "closed", None, "held", "standing"),
     ("a recall that names another key of the moderator's person ends only that key's seat: the withhold stands, held",
      IW + DEV + [ST.unseat("rc", "p2", "p1b", "moderate", "g", "group", ("g",), head=("g",), policy="moderator_recall", cosigners=("p3", "p4")),
                  flag("f1", "p1", names=("rc",)), RP], [REPORT], "closed", None, "held", "standing"),
@@ -181,7 +202,7 @@ SEATS = [
 ]
 CASES += SEATS
 CANNOT = {"the host cannot say: gated, never removed"}
-PLANTS = ("r10_no_inherit", "set_aside_answers", "keep_beats_against", "key_compare", "only_standing_read", "seat_end_gates", "late_withdrawal_keeps", "release_in_past_unread", "answered_votes_tallied",
+PLANTS = ("reseat_unread", "r10_no_inherit", "set_aside_answers", "keep_beats_against", "key_compare", "only_standing_read", "seat_end_gates", "late_withdrawal_keeps", "release_in_past_unread", "answered_votes_tallied",
           "withdrawn_lifted_shows", "out_shows", "cannot_say_removes")
 
 

@@ -1396,8 +1396,8 @@ takes `seat::kind_of`'s answer through `OnBehalf`, and the host never passes its
 
 CC 4.5.13, "A moderator's withhold". Present each `content_class:{class}` row as a `seat::SeatRow` with `content_flag()` true (its object the room,
 its `head` the roster head it names) and a `moderation::ModerationRow` (`flag_class`, `flag_item`; a `withdraws` of a flag gives `flag_withdraws`),
-then call `moderation::item_state(&concluded, &law, &spec, &same_author, &item, own, vote, window_closed, "reported")`. Answer: `Item::Held` (a withhold stands),
-`Item::Gated` (after a lift of a withhold, or where the members' vote went against), `Item::Shown`, with every withhold that stands (`flags`: row
+then call `moderation::item_state(&concluded, &law, &spec, &item, own, &reports, &window, now, cannot_say, "reported")` (0.14.1: read the next section first). Answer: `Item::Held`
+(a withhold stands), `Item::Gated` (after a lift of a withhold, or where the members' vote went against), `Item::Shown`, `Item::Removed`, `Item::TakenDown`, with every withhold that stands (`flags`: row
 id, signer, class, ascending by id; "the flag" of a single display is the first) and the classes a reader's consent must answer (`needs`).
 - A WITHHOLD is a flag against the item whose signer holds `moderate` at the head the flag names. A flag that names no head, or whose signer
   holds no `moderate` there (even if they gain it later), is the member's proposal that opens the window, or nothing. Persist passed
@@ -1410,7 +1410,18 @@ id, signer, class, ascending by id; "the flag" of a single display is the first)
 - Each class is its own withhold: the item is held while any withhold stands; after a lift it stays consent-gated, never plain. A withhold signed
   after a lift is a further act and holds again. A reader's own standing `view_consent:{class}` naming the item serves that reader alone
   (`item_held_for`): the item is shown to them only where their consents answer the class of EVERY entry of `needs`.
-`report_state` is unchanged. `seat::act_in_force` is unchanged; `seat::lone_act_in_force(.., duty)` reads any lone act under a duty.
+`seat::act_in_force` is unchanged; `seat::lone_act_in_force(.., duty)` reads any lone act under a duty.
+
+**What a report is after a withhold (0.14.1; `models/causal_kernel/REPORTS.md`).** One reading, `moderation::report_word(&concluded, &law, &spec, &item, Some(&report), own,
+cannot_say) -> ReportWord`, that `report_state` and `item_state` both read; set `Readings::word` from it (`Readings::new(opened, vote)` is the constructor; the struct is
+non-exhaustive). Present every report of the item as an `ItemReport` (`id`, `readings`, and `landing` / `keep_row` where you hold the row where its ballots landed or the
+moderator's keep). Present the row where a report's ballots landed with `ModerationRow::landing_of` (the report it landed) and a withdrawal of a withhold with `flag_withdraws`.
+- A withhold counts at the reader unless the end of its signer's seat is in its past, or an end is held that it is not in the past of and no row the READER (any device of
+  their person) signed has it in its past and not the end; then it is as if not held. A withdrawal by the signer (any device) ends it and is a keep only on the same terms.
+- It answers every report of its item except one that has what ended it in its past, or whose window's landing is in the withhold's past. **The producer's duty:** a new report
+  after a release names the release it holds (in its past); one that does not is answered.
+- A decision on one report (a keep, a count of ballots) answers the item's other reports that do not have it in their past; ballots of a window a withhold answered were set aside.
+  An item is removed only where no report was answered and no ballot counted. A fact you cannot give: `cannot_say` (gated, never removed).
 
 ## Manifest standing (`manifest`, 0.9.0): what a host implements, and the one call
 
@@ -2523,6 +2534,7 @@ reading CC 4.5.13 states over it. `models/causal_kernel/moderation.py` is the re
 `moderation.json`).
 
 - **`moderation::report_state(&window_spec, &Readings, now) -> ReportState::{Open, Keep, Gated, Removed, TakenDown}`** (#914).
+  **0.14.1: `Readings` has `word` (`ReportWord`, from `moderation::report_word`) in place of `withhold` and `lifted`; build it with `Readings::new`. A `TakenBack` word reads `Open`, an `OutOfForce` one `Keep` where the vote was `For`, else `Gated`, a `CannotSay` one `Gated`. The text below that names `withhold` and `lifted` is the reading before.**
   A `content_class:reported` row raised in the room opens a 48 h window ("The proposal opens a 48-hour participation
   window"); `window_spec` is the `moderation_action` table (`window::spec_from_policy`), of which only `secs` is read. You
   present `Readings`: `opened` (the instant your node's window opened; `None` for a report filed privately with the duty
