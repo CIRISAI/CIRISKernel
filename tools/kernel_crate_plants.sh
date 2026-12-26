@@ -2034,7 +2034,7 @@ plant "mls decided against: an endorsement is asked even where nobody else is se
                     || c.cs()' 'c.cs()'
 plant "mls decided against: the roster read is X's head, which X's signer chooses" src/mls.rs 'if let Ok(at) = seat::members_at_row(c, st.law, st.spec, c.g.row(q).id(), st.room) {' 'if let Ok(at) = seat::members_at_row(c, st.law, st.spec, c.g.row(x).id(), st.room) {'
 plant "mls decided against: condition 6 is read by the causal past, not by MLS rows" src/mls.rs 'asks.iter().any(|&k| ch.reaches(k, x))' 'asks.iter().any(|&k| c.g.in_past(x, k))'
-plant "mls decided against: condition 7 is read by the causal past, not by MLS rows" src/mls.rs 'r != x && ch.reaches(r, x))' 'r != x && c.g.in_past(x, r))'
+plant "mls decided against: condition 7 is read by the causal past, not by MLS rows" src/mls.rs '&& ch.reaches(r, x)' '&& c.g.in_past(x, r)'
 plant "mls decided against: an agent is a person" src/mls.rs 'let agents = seat::agent_keys(c, st.law, st.spec);' 'let agents: BTreeSet<R::Key> = BTreeSet::new();'
 plant "mls decided against: an agent endorses" src/mls.rs '*k != xp && !agents.contains(k) && Some(k)' '*k != xp && Some(k)'
 plant "mls decided against: where an agent signs X nothing is asked of an empty O" src/mls.rs '(others.is_empty() && !x_agent)' 'others.is_empty()'
@@ -2042,6 +2042,13 @@ plant "mls decided against: an agent's owner stays in O" src/mls.rs '&& !agents.
 plant "mls decided against: where no one owner of the agent is shown a person still endorses" src/mls.rs 'if no_voice {' 'if false {'
 plant "mls decided against: the roster a row names is read by its heads alone" src/mls.rs 'entry((heads, past_seats))' 'entry((heads, Vec::new()))'
 plant "mls decided against: a newest row that shows no person counts as a person" src/mls.rs 'let mut ps: BTreeSet<R::Key> = read.iter().filter(|q| *q != k).cloned().collect();' 'let mut ps: BTreeSet<R::Key> = read.clone();'
+plant "mls decided against: a row naming no head is not seated (0.12.2: only a Commit is a second voice)" src/mls.rs '(!row.head().is_empty() || row.is_key_package() || row.is_welcome())' '!row.head().is_empty()'
+plant "mls decided against: any signer counts where no head is named" src/mls.rs 'if ok.is_empty() {
+                                return false;
+                            }' 'if ok.is_empty() && !c.g.row(r).head().is_empty() {
+                                return false;
+                            }'
+plant "mls decided against: a sibling device of the reader's person need not be seated at the newest heads" src/mls.rs 'return !sibling || ps.iter().any(|q| seated_newest.contains(q));' 'return true;'
 plant "mls acknowledgement: a Commit of the reader acknowledges only what it names" src/mls.rs 'if own(y) {' 'if false {'
 plant "mls acknowledgement: a Commit of the reader's follows further_prev as well" src/mls.rs 'let mut at = r.commit_prev().and_then(held_c);' 'let mut at = r.commit_prev().and_then(held_c);
                             for f in r.commit_further_prev().iter().filter_map(held_c) {

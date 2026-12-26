@@ -1003,21 +1003,34 @@ def decided_against_arm(S, me, w, ctx, starts):
                 at = ST.members_at_row(S, h, ctx.room)
                 if not isinstance(at, tuple):
                     others |= set(at)
+            seated_newest = set(others)                                      # who is seated at the newest heads, before anyone is taken out
             others -= mine_p | {xp} | agents | ({x_owner} if x_owner is not None else set())
             if no_voice:
                 others = set()
             if not others and not x_agent and "da_o_unread" not in MUT:
                 return True
             for r in S.Cs:
-                if not r.get("head") or not ctx.chain_has(r, i):
+                # a Commit is signed by a person seated at the head IT names; a KeyPackage or a Welcome names no head on the wire, so its signer has to be a
+                # person of O (read at the newest heads held). MUTATIONS da_headless_unseated (a row naming no head is not seated: the 0.12.2 reading),
+                # da_headless_any (any signer counts where no head is named)
+                headless = not r.get("head") and r["kind"] in ("key_package", "welcome")
+                if (not r.get("head") and not headless) or (headless and "da_headless_unseated" in MUT) or not ctx.chain_has(r, i):
                     continue
                 ps = key_persons(r["signer"])
                 if len(ps) != 1:
                     continue                           # a key that shows two persons at its newest rows (or X's signer's at one): no voice at all
                 sibling = bool(ps & mine_p) and r["signer"] not in ctx.me and "da_sibling_off" not in MUT
                 ok = [q for q in ps if q != xp and (q not in mine_p or sibling) and (q in others or sibling)]
+                if headless and "da_headless_any" in MUT:
+                    return True
                 if not ok:
                     continue
+                if headless:
+                    # read at the newest heads in every case: another device of the reader's own person counts only while that person is seated there
+                    # (MUTATION da_headless_sibling_unseated: the sibling is not asked to be seated)
+                    if sibling and "da_headless_sibling_unseated" not in MUT and not (ps & seated_newest):
+                        continue
+                    return True                       # no head to be seated at: it is in O (or the reader's own other device) and that is all that is asked
                 # the roster a row names, read once for each thing it is read from: the heads AND the seat-lane and key rows in the row's past (a member's
                 # own leaving binds by causal past, so two rows naming one head may have two rosters). MUTATION da_seat_memo_by_heads: the heads alone
                 hk = tuple(r["head"]) if "da_seat_memo_by_heads" in MUT else (tuple(r["head"]), tuple(sorted(

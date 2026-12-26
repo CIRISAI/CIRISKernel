@@ -1568,6 +1568,43 @@ DSF += [
      "zc1 is a second voice, whichever the scan reaches first (the break `da_seat_memo_by_heads` gives za2's roster to zc1 and answers by the order): a start",
      two(JOINB, C3A, ASK3, C4("a"), W4("a"), *BZ, world=DAB3), D2, ["c2b", "c4"]),
 ]
+# KeyPackages and Welcomes name no roster head on the wire: a Commit is signed by a person seated at the head IT names, any other row's signer has to be a person of O
+KPB = lambda who, *named: dict(kpg("kh" + who, S0), signer=who, names=named or ("c3",))
+WLC = lambda who, cites: dict(CK.row("wh" + who, "welcome", who, (cites,), sub="p1", cites=cites))
+# three people: C is b, and a roster where b is removed before the newest head and p2 (T) is seated: p2's rows, b's rows
+ADDT3 = dict(M.ST.offer("addt", "a", "p2", "member", "f", "group", ("addp",), head=("addp",), cosigners=("p2", "a", "b", "p1")), mls=mv(1, S0))
+REMB = M.ST.unseat("remb", "a", "b", "member", "f", "group", ("addt",), head=("addt",), policy="community_remove", cosigners=("p1", "p2"))
+REM1 = M.ST.unseat("rem1", "a", "p1", "member", "f", "group", ("addt",), head=("addt",), policy="community_remove", cosigners=("b", "p2"))
+NH1 = SG(dm("nh", "g0", head=("rem1",), also=("rem1",), leaves=("d1",)), "a")           # a Commit naming the newest head, after the reader's person was removed
+NHB = SG(dm("nh", "g0", head=("remb",), also=("remb",), leaves=("d1",)), "a")           # a Commit naming the newest head, after b's removal
+DSF += [
+    ("DH.1 C (b) is a person of O: its KeyPackage names x (it names no head); A (a) signs X and Y: a start (0.12.2: no start, a KeyPackage names no head)",
+     two(JOINB, C3A, ASK3, C4("a"), W4("a"), KPB("b"), world=DAB3), D2, ["c2b", "c4"]),
+    ("DH.1b the break (`da_headless_unseated`, 0.12.2's reading: a row naming no head is not seated): no start",
+     two(JOINB, C3A, ASK3, C4("a"), W4("a"), KPB("b"), world=DAB3), D2, ["c2b"], ("da_headless_unseated",)),
+    ("DH.1c the break (`da_headless_any`, any signer where no head is named): z, who is nobody, counts: a start",
+     two(JOINB, C3A, ASK3, C4("a"), W4("a"), KPB("z"), world=DAB3), D2, ["c2b", "c4"], ("da_headless_any",)),
+    ("DH.1d a KeyPackage of z, who is no person of O: no start", two(JOINB, C3A, ASK3, C4("a"), W4("a"), KPB("z"), world=DAB3), D2, ["c2b"]),
+    ("DH.2 C (b) was removed before the newest head and p2 is seated: b is no person of O, its KeyPackage is no voice: no start",
+     two(JOINB, C3A, ASK3, C4("a"), W4("a"), KPB("b"), ADDT3, REMB, NHB, world=DAB3), D2, ["c2b"]),
+    ("DH.2b the same with p2's KeyPackage (a person of O): a start", two(JOINB, C3A, ASK3, C4("a"), W4("a"), KPB("p2"), ADDT3, REMB, NHB, world=DAB3), D2, ["c2b", "c4"]),
+    ("DH.3 by a Welcome: p2's Commit zt names the head addp, where p2 is not yet seated, so it is no voice itself; p2's Welcome citing it names no head and p2 is a person of O: a start",
+     two(JOINB, C3A, ASK3, C4("a"), W4("a"), SG(dm("zt", "c3", leaves=DL2), "p2"), WLC("p2", "zt"), ADDT3, NHB2 := SG(dm("nh", "g0", head=("addt",), also=("addt",), leaves=("d1",)), "a"), world=DAB3), D2, ["c2b", "c4"]),
+    ("DH.3b without the Welcome, zt alone names a head where p2 is not seated: no start",
+     two(JOINB, C3A, ASK3, C4("a"), W4("a"), SG(dm("zt", "c3", leaves=DL2), "p2"), ADDT3, NHB2, world=DAB3), D2, ["c2b"]),
+    ("DH.4 the agent AG's KeyPackage naming x (X by a): an agent endorses nothing: no start",
+     two(JOINB, C3A, ASK3, C4("a"), W4("a"), KPB("AG"), world=AGW3, base=PEOPLEAG), D2, ["c2b"]),
+    ("DH.4b the owner a of the agent AG that signed X: a's KeyPackage is no second voice (the owner goes with the agent): no start",
+     two(JOINB, C3AG, ASK3, C4("AG"), W4("AG"), KPB("a"), BAGW("a"), world=AGW3, base=PEOPLEAG), D2, ["c2b"]),
+    ("DH.4c b's KeyPackage in the same world (a third person): a start",
+     two(JOINB, C3AG, ASK3, C4("AG"), W4("AG"), KPB("b"), BAGW("a"), world=AGW3, base=PEOPLEAG), D2, ["c2b", "c4"]),
+    ("DH.5 d1, the reader's own other device, KeyPackage names x (it names no head); the reader's person p1 is seated at the newest heads: a start",
+     two(JOINB, C3A, ASK3, C4("a"), W4("a"), KPB("d1"), world=DAB3), D2, ["c2b", "c4"]),
+    ("DH.5b the reader's person is no longer seated at the newest heads (removed by the others): the same KeyPackage is read there, p1 is not seated: no second voice, no start",
+     two(JOINB, C3A, ASK3, C4("a"), W4("a"), KPB("d1"), ADDT3, REM1, NH1, world=DAB3), D2, ["c2b"]),
+    ("DH.5c the break (`da_headless_sibling_unseated`, the sibling is not asked to be seated): a start",
+     two(JOINB, C3A, ASK3, C4("a"), W4("a"), KPB("d1"), ADDT3, REM1, NH1, world=DAB3), D2, ["c2b", "c4"], ("da_headless_sibling_unseated",)),
+]
 for _e in DSF:
     DMC.append((_e[0], _e[1], _e[2], _e[4] if len(_e) > 4 else (), _e[3]))
 
@@ -1597,12 +1634,14 @@ def do_answer(rows, what):
 
 
 def dmc_starts(rows, me, flags):
-    for f in flags:
+    """The starts under the planted breaks `flags`; a break already on (a planted run) stays on afterwards."""
+    added = [f for f in flags if f not in M.MUT]
+    for f in added:
         M.MUT.add(f)
     try:
         return sorted(M.welcome_starts(conclude(rows), "f", me))
     finally:
-        for f in flags:
+        for f in added:
             M.MUT.discard(f)
 
 
@@ -1639,8 +1678,18 @@ def da_names():
     return [c[0] for c in DA + DAS + DAH + DC + DMC + DO]
 
 
-def da_problems():
+def headless_problems():
+    """A KeyPackage and a Welcome name no roster head on the wire (Verify refuses any `refs` member there but `also.voice` and `also.cites`): no case states one."""
     out = []
+    for group in (DA, DC, [(n, r) for n, r, *_ in DMC], [(n, r) for n, r, *_ in DAS], [(n, r) for n, r, *_ in DAH], [(n, r) for n, r, *_ in DO]):
+        for case in group:
+            out += ["%s: row %s (%s) states a head" % (case[0].split()[0], x["id"], x["kind"]) for x in case[1]
+                    if x["kind"] in ("key_package", "welcome") and x.get("head")]
+    return out
+
+
+def da_problems():
+    out = headless_problems()
     REV[0] = False
     fwd = [norm(a) for a in da_answers()]
     REV[0] = True
@@ -1659,7 +1708,7 @@ DA_PLANTS = ["decided_against_off", "da_x_not_standing", "da_further_unread", "d
              "da_head_unread", "da_causal_past", "da_some_start", "da_all_starts", "da_further_start_only", "da_group_unread", "da_one_x", "ack_unread",
              "da_full_x", "da_loose_tree_unread", "da_loose_head_unread", "da_loose_mls_unread",
              "da_ask_off", "da_endorse_off", "da_endorse_by_key", "da_endorse_unseated",
-             "da_roster_of_x", "da_sibling_off", "da_xsigner_own_off", "da_o_unread", "ack_chain", "da_agent_person", "da_owner_in_o", "da_key_bare_counts", "da_seat_memo_by_heads", "ack_own_commit_off", "ack_own_further", "ack_by_person", "ack_past_causal", "da_roster_of_f", "da_roster_union"]
+             "da_roster_of_x", "da_sibling_off", "da_xsigner_own_off", "da_o_unread", "ack_chain", "da_agent_person", "da_owner_in_o", "da_key_bare_counts", "da_seat_memo_by_heads", "da_headless_unseated", "da_headless_any", "da_headless_sibling_unseated", "ack_own_commit_off", "ack_own_further", "ack_by_person", "ack_past_causal", "da_roster_of_f", "da_roster_union"]
 
 
 def m11_answers():

@@ -1,6 +1,6 @@
 # Decided against: a fourth case of a reader's start, and the acknowledgement it rests on
 
-Pinned text: CIRISConstitution rc24 `0e67aeec`, CC 5.1 "A reader's start".
+Pinned text: CIRISConstitution rc24 `53f85465`, CC 5.1 "A reader's start".
 
 Model: `mls.py` (`decided_against_arm`, `_ArmsCtx.direct`, `_ArmsCtx.reach`), cases and planted breaks in `check_commit.py` Part 9. The Rust (`mls.rs`), the fixture section `starts` and `growth`, and the crate plants follow this page. Nothing is released.
 
@@ -29,7 +29,7 @@ The reader's current starts are its starts by (a) to (c) in Y's group, leaving o
 4. Y is X or has X in its chain. By 6 it is not X.
 5. Every roster head X names is a head Y names, or is in the causal past of a head Y names.
 6. Y cites a KeyPackage signed by a key of the reader that names a Commit reaching X. That is the reader's ask.
-7. O is the persons seated at the newest roster heads among the Commits the reader holds, less the reader's person and X's signer's person. Where X's signer is the reader's own person, or O is empty, nothing more is asked. Otherwise a Commit, Welcome or KeyPackage that reaches X, signed by a person seated at the head it names, is signed by a person of O or by another device of the reader's own person.
+7. O is the persons seated at the newest roster heads among the Commits the reader holds, less the reader's person and X's signer's person. Where X's signer is the reader's own person, or O is empty, nothing more is asked. Otherwise a Commit, Welcome or KeyPackage that reaches X is signed by a person of O or by another device of the reader's own person. A second voice is a Commit whose signer is seated at the head it names, or a Welcome or KeyPackage row, which names no head. The signer of a row that names no head is read at those newest roster heads: otherwise its signer is one of those other persons, or another device of the reader's person, who must be seated there too.
 
 An agent is no person. It is in no O and endorses nothing. Where an agent signs X, nothing is waived: an endorsement from a person of O or from another device of the reader's own person is asked even where O is empty. Where an agent signs X, its owner goes with it. The owner is not in O and gives no second voice, and a second voice is still always asked. The owner is read by the crate's one owner reading (`seat::live_owner`, the model's `live_owner`: the general reading that `audience.receives` and the other owner rules use, which also reads a voice's binding in a private room).
 Where the rows show no owner of the agent, or two, no person can be told apart from the owner: only another device of the reader's own person is a second voice.

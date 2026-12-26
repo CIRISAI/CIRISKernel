@@ -1,5 +1,13 @@
 # Changelog — ciris-kernel
 
+## [0.12.3]
+
+**What a user notices.** Somebody cut off from a call gets back in as soon as another person in it has joined the line the room follows. Until now that person's device had to change the call first. A patch: no signature changes, no new accessor. Pinned text: CIRISConstitution rc24 `53f85465`, CC 5.1 "A reader's start" (the sentence on a row that names no roster head).
+
+**Condition 7, rows that name no head.** On the wire a KeyPackage and a Welcome name no roster head (Verify refuses any `refs` member there but `also.voice` and `also.cites`). 0.12.2 skipped any row whose `head()` is empty, so on real rows only a Commit was ever a second voice. Now a Commit must be signed by a person seated at the head IT names, as before; a KeyPackage or a Welcome names none, and its signer has to be a person of O (the persons seated at the newest roster heads held, less the reader's person and X's signer's person), or another device of the reader's own person; the signer of such a row is read at those newest heads in every case, so another device of the reader's person counts only while that person is seated there. Agents and owners as before: an agent endorses nothing and an agent's owner goes with the agent. A person removed before the newest head is not in O, so its KeyPackage or Welcome is no voice. `welcome_starts` answers yes for more Welcomes and never fewer than 0.12.2.
+
+**Tests.** `tests/fixtures/mls_m13.json` holds the new cases (a KeyPackage and a Welcome as the second voice, the removed person, the reader's own person removed, an agent, an owner); no case states a head on a KeyPackage or a Welcome, and the builder refuses one. Planted breaks: a headless row counted as not seated (0.12.2's reading), any signer counted where no head is named, and a sibling device not asked to be seated.
+
 ## [0.12.2]
 
 **What a user notices.** Two people adding someone to a call at the same moment no longer leaves a device cut off from it. And an ordinary message, or a leaver's resignation that happens to name a Commit, no longer counts as having joined a group. A patch: no signature changes, no new required method. Pinned text: CIRISConstitution rc24 `0e67aeec`, CC 5.1 "A reader's start".
