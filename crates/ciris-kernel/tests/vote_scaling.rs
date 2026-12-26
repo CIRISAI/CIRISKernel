@@ -79,8 +79,17 @@ fn run(n: usize, lock: LockLaw) -> (u64, bool, bool) {
 fn an_election_and_the_lock_cost_what_their_rooms_rows_cost() {
     for n in [2usize, 4, 8, 16] {
         let ((off, seated_off, joined_off), (on, seated, joined)) = (run(n, LockLaw::NotRead), run(n, LockLaw::AsText));
-        eprintln!("vote_scaling: a room of {n:>2} persons, {:>3} rows: {off} reads with the lock off, {on} with it read", n + 6);
-        assert!(seated && seated_off && joined && joined_off, "a room of {n}: the winner is seated and the person admitted (else this measures nothing)");
-        assert!(2 * on <= 3 * off, "a room of {n}: {on} reads with the lock read, more than one and a half times {off}");
+        eprintln!(
+            "vote_scaling: a room of {n:>2} persons, {:>3} rows: {off} reads with the lock off, {on} with it read",
+            n + 6
+        );
+        assert!(
+            seated && seated_off && joined && joined_off,
+            "a room of {n}: the winner is seated and the person admitted (else this measures nothing)"
+        );
+        assert!(
+            2 * on <= 3 * off,
+            "a room of {n}: {on} reads with the lock read, more than one and a half times {off}"
+        );
     }
 }

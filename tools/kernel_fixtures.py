@@ -200,8 +200,11 @@ def enc(v):
     raise TypeError(type(v))
 
 
+NOTES = ("beside", "keep_head", "lockread")     # a case's notes to its own builder, no members of a row
+
+
 def row_enc(r):
-    return {k: enc(v) for k, v in r.items()}
+    return {k: enc(v) for k, v in r.items() if k not in NOTES}
 
 
 def dump(name, obj, out):

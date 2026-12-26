@@ -45,5 +45,8 @@ fn seated(grace: Option<i64>) -> bool {
 fn a_grace_the_ticks_cannot_hold_passes_nobody_over() {
     assert!(seated(None), "with the default grace the silent candidate is passed over and the second choice is seated");
     assert!(seated(Some(86_400)), "a stated grace of a day is the same");
-    assert!(!seated(Some(9_300_000_000_000_000)), "a grace that overflows in ticks never elapses: the silent candidate is not passed over");
+    assert!(
+        !seated(Some(9_300_000_000_000_000)),
+        "a grace that overflows in ticks never elapses: the silent candidate is not passed over"
+    );
 }

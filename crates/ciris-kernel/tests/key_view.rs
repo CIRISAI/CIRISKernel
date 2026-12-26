@@ -45,13 +45,32 @@ impl CutSpec<TRow> for KeyCut<'_> {
         self.kv
     }
     // an adopter's own spec answers the election through the kernel (ADOPTING): the election's ballots are read through the key view
-    fn election_counts(&self, c: &Concluded<'_, TRow>, law: &SeatLaw, ai: usize, p: &[usize], untaken: &BTreeSet<String>) -> bool {
+    fn election_counts(
+        &self,
+        c: &Concluded<'_, TRow>,
+        law: &SeatLaw,
+        ai: usize,
+        p: &[usize],
+        untaken: &BTreeSet<String>,
+    ) -> bool {
         ciris_kernel::seat::election_counts(c, law, self, ai, p, untaken)
     }
-    fn election_stands(&self, c: &Concluded<'_, TRow>, law: &SeatLaw, void: &BTreeSet<usize>, untaken: &BTreeSet<String>) -> Option<BTreeSet<usize>> {
+    fn election_stands(
+        &self,
+        c: &Concluded<'_, TRow>,
+        law: &SeatLaw,
+        void: &BTreeSet<usize>,
+        untaken: &BTreeSet<String>,
+    ) -> Option<BTreeSet<usize>> {
         Some(ciris_kernel::seat::election_stands(c, law, self, void, untaken))
     }
-    fn room_locked(&self, c: &Concluded<'_, TRow>, law: &SeatLaw, obj: &Obj<String, String>, untaken: &BTreeSet<String>) -> bool {
+    fn room_locked(
+        &self,
+        c: &Concluded<'_, TRow>,
+        law: &SeatLaw,
+        obj: &Obj<String, String>,
+        untaken: &BTreeSet<String>,
+    ) -> bool {
         ciris_kernel::seat::room_locked_in(c, law, self, obj, untaken)
     }
 }

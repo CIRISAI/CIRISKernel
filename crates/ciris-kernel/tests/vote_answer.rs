@@ -8,7 +8,6 @@ use ciris_kernel::layers::{conclude, kept, Past};
 use ciris_kernel::seat::{room_answer, seat_rule, LockLaw, LockSince, Obj};
 use common::*;
 
-
 fn load() -> J {
     match std::env::var("SEAT_FIXTURE") {
         Ok(p) => parse(&std::fs::read_to_string(&p).unwrap_or_else(|e| panic!("{p}: {e}"))),
@@ -22,17 +21,28 @@ fn room_answers() {
     let base = law_of(fx.at("law"));
     let (mut rooms, mut bad, mut scenarios) = (0, 0, 0);
     for (si, sc) in fx.at("scenarios").arr().iter().enumerate() {
-        let (Some(locked), Some(since), Some(tips)) = (sc.get("locked"), sc.get("lock_since"), sc.get("election_tips")) else { continue };
+        let (Some(locked), Some(since), Some(tips)) = (sc.get("locked"), sc.get("lock_since"), sc.get("election_tips"))
+        else {
+            continue;
+        };
         let mut law = base.clone();
         law.lock = if sc.at("law").at("lock").s() == "not_read" { LockLaw::NotRead } else { LockLaw::AsText };
-        law.early_close = if sc.at("law").at("early_close").s() == "off" { ciris_kernel::seat::EarlyClose::Off } else { ciris_kernel::seat::EarlyClose::On };
+        law.early_close = if sc.at("law").at("early_close").s() == "off" {
+            ciris_kernel::seat::EarlyClose::Off
+        } else {
+            ciris_kernel::seat::EarlyClose::On
+        };
         let spec = ElectCut;
         let refs = sc.at("refs").obj().iter().map(|(k, v)| (k.clone(), v.s().to_string())).collect();
         let rows = rows_with_refs(sc.at("rows").arr(), &refs);
         for order in orders(&rows) {
-            let c = conclude(kept(&order, |_| true), |p: &Past<'_, '_, TRow>| seat_rule(p, &law, &spec, &|_| true), None);
+            let c =
+                conclude(kept(&order, |_| true), |p: &Past<'_, '_, TRow>| seat_rule(p, &law, &spec, &|_| true), None);
             for (room, want_locked) in locked.obj() {
-                let obj = order.iter().filter_map(|r| r.obj.clone()).find(|o| matches!(o, Obj::Row(x) | Obj::Key(x) if x == room));
+                let obj = order
+                    .iter()
+                    .filter_map(|r| r.obj.clone())
+                    .find(|o| matches!(o, Obj::Row(x) | Obj::Key(x) if x == room));
                 let Some(obj) = obj else { continue };
                 let got = room_answer(&c, &law, &spec, &obj, None).expect("every concluded row");
                 rooms += 1;
@@ -66,7 +76,14 @@ fn room_answers() {
 fn room_answer_waits_for_its_heads() {
     use ciris_kernel::seat::RoomWait;
     let fx = load();
-    let sc = fx.at("scenarios").arr().iter().find(|s| s.get("locked").is_some() && s.at("rule").s() == "seat" && s.at("a").at("c").arr().iter().any(|x| !x.b())).expect("a scenario with a row that concludes nothing");
+    let sc = fx
+        .at("scenarios")
+        .arr()
+        .iter()
+        .find(|s| {
+            s.get("locked").is_some() && s.at("rule").s() == "seat" && s.at("a").at("c").arr().iter().any(|x| !x.b())
+        })
+        .expect("a scenario with a row that concludes nothing");
     let law = law_of(fx.at("law"));
     let spec = ElectCut;
     let refs = sc.at("refs").obj().iter().map(|(k, v)| (k.clone(), v.s().to_string())).collect();
@@ -75,7 +92,10 @@ fn room_answer_waits_for_its_heads() {
     let room = rows.iter().filter_map(|r| r.obj.clone()).next().expect("a room");
     let held = c.g.row(0).id.clone();
     assert_eq!(room_answer(&c, &law, &spec, &room, Some(&[])), Err(RoomWait::NoHeads));
-    assert_eq!(room_answer(&c, &law, &spec, &room, Some(&["nowhere".to_string(), held.clone()])), Err(RoomWait::Missing(vec!["nowhere".to_string()])));
+    assert_eq!(
+        room_answer(&c, &law, &spec, &room, Some(&["nowhere".to_string(), held.clone()])),
+        Err(RoomWait::Missing(vec!["nowhere".to_string()]))
+    );
     assert!(room_answer(&c, &law, &spec, &room, Some(&[held])).is_ok());
     // a head that is held and not concluded: a row that concludes nothing is a wait too
     let i = (0..c.g.len()).find(|&i| !c.concluded(i)).expect("a row that concludes nothing");

@@ -14,7 +14,13 @@ struct Unwired;
 impl CutSpec<TRow> for Unwired {
     type Slot = J;
     type Say = J;
-    fn landing_stands(&self, c: &ciris_kernel::layers::Concluded<'_, TRow>, law: &ciris_kernel::seat::SeatLaw, l: usize, cut_counts: &dyn Fn(usize) -> bool) -> bool {
+    fn landing_stands(
+        &self,
+        c: &ciris_kernel::layers::Concluded<'_, TRow>,
+        law: &ciris_kernel::seat::SeatLaw,
+        l: usize,
+        cut_counts: &dyn Fn(usize) -> bool,
+    ) -> bool {
         ciris_kernel::window::self_roster_stands(c, law, self, l, cut_counts)
     }
     fn key_slot(&self, k: &String) -> J {
@@ -82,5 +88,8 @@ fn a_spec_that_answers_nothing_of_the_election_is_named() {
     let cu = conclude(kept(&rows, |_| true), |p: &Past<'_, '_, TRow>| seat_rule(p, &law, &Unwired, &|_| true), None);
     let ecu = cu.g.idx(&"ec".to_string()).unwrap();
     assert!(!cu.concluded(ecu));
-    assert_eq!(election_wiring(&cu, &law, &Unwired, ecu, &locked, &open), vec!["election_counts", "election_stands", "room_locked"]);
+    assert_eq!(
+        election_wiring(&cu, &law, &Unwired, ecu, &locked, &open),
+        vec!["election_counts", "election_stands", "room_locked"]
+    );
 }

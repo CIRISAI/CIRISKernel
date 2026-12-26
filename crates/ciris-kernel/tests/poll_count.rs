@@ -27,12 +27,27 @@ fn polls() {
             want.sort();
             if got != want || count(&t, &options, rule, FLOOR) != want_w {
                 bad += 1;
-                eprintln!("poll {:?}: got {:?} / {:?}, expected {:?} / {:?}", ballots, got, count(&t, &options, rule, FLOOR), want, want_w);
+                eprintln!(
+                    "poll {:?}: got {:?} / {:?}, expected {:?} / {:?}",
+                    ballots,
+                    got,
+                    count(&t, &options, rule, FLOOR),
+                    want,
+                    want_w
+                );
             }
         }
-        let parts: Vec<_> = c.at("parts").arr().iter().map(|p| {
-            p.arr().iter().map(|e| (e.arr()[0].strs(), e.arr()[1].i() as u64)).collect::<std::collections::BTreeMap<_, _>>()
-        }).collect();
+        let parts: Vec<_> = c
+            .at("parts")
+            .arr()
+            .iter()
+            .map(|p| {
+                p.arr()
+                    .iter()
+                    .map(|e| (e.arr()[0].strs(), e.arr()[1].i() as u64))
+                    .collect::<std::collections::BTreeMap<_, _>>()
+            })
+            .collect();
         let pw = if c.at("parts_winner").is_null() { None } else { Some(c.at("parts_winner").s().to_string()) };
         let both = [parts[0].clone(), parts[1].clone()];
         let rev = [parts[1].clone(), parts[0].clone()];

@@ -339,13 +339,32 @@ impl CutSpec<FRow> for Keyed<'_> {
         self.0
     }
     // the election and the lock, answered through the kernel as an adopter does (ADOPTING)
-    fn election_counts(&self, c: &Concluded<'_, FRow>, law: &SeatLaw, ai: usize, p: &[usize], untaken: &BTreeSet<String>) -> bool {
+    fn election_counts(
+        &self,
+        c: &Concluded<'_, FRow>,
+        law: &SeatLaw,
+        ai: usize,
+        p: &[usize],
+        untaken: &BTreeSet<String>,
+    ) -> bool {
         seat::election_counts(c, law, self, ai, p, untaken)
     }
-    fn election_stands(&self, c: &Concluded<'_, FRow>, law: &SeatLaw, void: &BTreeSet<usize>, untaken: &BTreeSet<String>) -> Option<BTreeSet<usize>> {
+    fn election_stands(
+        &self,
+        c: &Concluded<'_, FRow>,
+        law: &SeatLaw,
+        void: &BTreeSet<usize>,
+        untaken: &BTreeSet<String>,
+    ) -> Option<BTreeSet<usize>> {
         Some(seat::election_stands(c, law, self, void, untaken))
     }
-    fn room_locked(&self, c: &Concluded<'_, FRow>, law: &SeatLaw, obj: &Obj<String, String>, untaken: &BTreeSet<String>) -> bool {
+    fn room_locked(
+        &self,
+        c: &Concluded<'_, FRow>,
+        law: &SeatLaw,
+        obj: &Obj<String, String>,
+        untaken: &BTreeSet<String>,
+    ) -> bool {
         seat::room_locked_in(c, law, self, obj, untaken)
     }
 }
@@ -502,7 +521,10 @@ fn variant(room: &Obj<String, String>, rows: &[FRow], which: usize) -> Vec<FRow>
     let rid = founding.id.clone();
     let mod_key = founding.duty_holders[0].1[0].clone();
     // the admissions of the room, in the order the fixture has them: after which the added rows come
-    let admits: Vec<&FRow> = rows.iter().filter(|r| r.kind == SeatKind::Offer && r.conf == Some(Conf::Group) && r.obj.as_ref() == Some(room)).collect();
+    let admits: Vec<&FRow> = rows
+        .iter()
+        .filter(|r| r.kind == SeatKind::Offer && r.conf == Some(Conf::Group) && r.obj.as_ref() == Some(room))
+        .collect();
     let (first, last) = (admits[0], admits[admits.len() - 1]);
     let mut adds: Vec<FRow> = Vec::new();
     let after: &FRow;
@@ -612,7 +634,9 @@ fn grant_reads(rows: &[FRow], law: &SeatLaw) -> (u64, Vec<String>) {
     let mut answers = Vec::new();
     for g in &grants {
         let set: Vec<&FRow> = base.iter().copied().chain([*g]).collect();
-        let got = over(&set, law, |c, spec| key_grant::concludes(c, law, spec, &g.id, &|_| Sealed::Refused, true, None, None));
+        let got = over(&set, law, |c, spec| {
+            key_grant::concludes(c, law, spec, &g.id, &|_| Sealed::Refused, true, None, None)
+        });
         answers.push(format!("{}: {got:?}", g.id));
     }
     (READS.with(|c| c.get()) / grants.len() as u64, answers)
@@ -636,7 +660,10 @@ fn reading_the_lock_costs_little_whoever_has_left() {
             eprintln!("    first answer: {}", a_on[0]);
             let concluding = a_on.iter().filter(|a| a.contains("Concludes(")).count();
             eprintln!("  set {which}, {n} people: {without} reads with the lock off, {with} with it read ({concluding} of {} grants conclude)", a_on.len());
-            assert!(2 * with <= 3 * without, "set {which}, {n} people: {with} reads with the lock read, more than one and a half times {without}");
+            assert!(
+                2 * with <= 3 * without,
+                "set {which}, {n} people: {with} reads with the lock read, more than one and a half times {without}"
+            );
             // the room's own cost grows as the existing test holds it (what it adds, not the lock's, is what this one measures)
             if let (Some(l), 0) = (last, which) {
                 assert!(with < l * 4, "set {which}, {n} people: {with} reads a grant, two fewer {l}");

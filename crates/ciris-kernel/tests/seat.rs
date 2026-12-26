@@ -5,9 +5,7 @@
 mod common;
 use ciris_kernel::cut::{Cut, Status};
 use ciris_kernel::layers::{conclude, kept, Past};
-use ciris_kernel::seat::{
-    self, members_at, seat_rule, Obj, Policy, Root, SeatKind, SeatLaw, SeatRow, Seats,
-};
+use ciris_kernel::seat::{self, members_at, seat_rule, Obj, Policy, Root, SeatKind, SeatLaw, SeatRow, Seats};
 use ciris_kernel::window::{self, Outcome, WindowSpec};
 use ciris_kernel::withdraws;
 use common::*;
@@ -102,7 +100,8 @@ fn seat_scenarios() {
         }
         if let Some(l) = sc.get("law") {
             own.law.lock = if l.at("lock").s() == "not_read" { seat::LockLaw::NotRead } else { seat::LockLaw::AsText };
-            own.law.early_close = if l.at("early_close").s() == "off" { seat::EarlyClose::Off } else { seat::EarlyClose::On };
+            own.law.early_close =
+                if l.at("early_close").s() == "off" { seat::EarlyClose::Off } else { seat::EarlyClose::On };
         }
         let own_law = Some(own);
         let w = own_law.as_ref().unwrap_or(&w);

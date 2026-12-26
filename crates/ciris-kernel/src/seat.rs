@@ -54,7 +54,10 @@ use alloc::vec::Vec;
 use core::cell::RefCell;
 
 mod vote;
-pub use vote::{election_counts, election_wiring, election_stands, election_view_stop, room_locked_in, room_locked_in_full, room_answer, LockClass, RoomWait, LockSince, RoomAnswer, LOCK_CLASSES};
+pub use vote::{
+    election_counts, election_stands, election_view_stop, election_wiring, room_answer, room_locked_in,
+    room_locked_in_full, LockClass, LockSince, RoomAnswer, RoomWait, LOCK_CLASSES,
+};
 pub use vote::{ViewStop, BALLOT_WINDOW_SECS, ELECTION_RANKS, GRACE_SECS_DEFAULT};
 
 /// What a seat is over: a row (a group is the row that founded it) or a key.
@@ -548,8 +551,7 @@ pub trait SeatRow: Row {
         None
     }
     /// The rows a row cites (the wire's `refs.also.cites`; the Constitution's G23, G24): a reconsideration its
-    /// takedown notice, a lift the act it lifts, an election's opening ([`SeatKind::ElectionOpen`]) the seat end it
-    /// opens for. Each cites one row. Default none. (A quarantine release is no citation: it names its
+    /// takedown notice, a lift the act it lifts. Each cites one row. Default none. (A quarantine release is no citation: it names its
     /// withhold by [`SeatRow::target`], G21.)
     fn cites(&self) -> &[Self::Id] {
         &[]
@@ -8706,11 +8708,7 @@ pub(crate) fn key_row_class<R: SeatRow>(c: &Concluded<'_, R>, r: &R) -> Option<K
 pub(crate) fn is_voice_row<R: SeatRow>(r: &R) -> bool {
     match r.seat_kind() {
         SeatKind::Offer | SeatKind::Unseat => r.conf() == Some(Conf::Group),
-        SeatKind::Cosign
-        | SeatKind::Ballot
-        | SeatKind::Decline
-        | SeatKind::Answer
-        | SeatKind::HaltConfirmed => true,
+        SeatKind::Cosign | SeatKind::Ballot | SeatKind::Decline | SeatKind::Answer | SeatKind::HaltConfirmed => true,
         SeatKind::Other => {
             r.key_revocation().is_none() && (r.of().is_some() || r.answers().is_some() || r.landing().is_some())
         }
@@ -11313,7 +11311,11 @@ pub(crate) fn reader_ends<R: SeatRow, S: CutSpec<R>>(
         // reader has acknowledged, as a resignation does: a withdrawal signed by the holder, or by a live device of the holder's person,
         // of the holder's own seat is never behind a line. What stays is an end somebody else signs (a conferrer's withdrawal of the
         // offer another holds the seat by).
-        let holders: BTreeSet<R::Key> = if t.seat_kind() == SeatKind::Offer { t.to().iter().cloned().collect() } else { BTreeSet::from([t.signer().clone()]) };
+        let holders: BTreeSet<R::Key> = if t.seat_kind() == SeatKind::Offer {
+            t.to().iter().cloned().collect()
+        } else {
+            BTreeSet::from([t.signer().clone()])
+        };
         if sg(wr).iter().any(|k| holders.contains(k)) {
             continue;
         }

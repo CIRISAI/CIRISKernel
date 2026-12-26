@@ -7,8 +7,8 @@ use crate::key_end::KeyEndRow;
 use crate::layers::Past;
 use crate::ranked::runoff;
 use crate::seat::{
-    lone_elapsed, members_at, ticks_per_second, CommunityKind, EarlyClose, ElectionId, Persons, SeatKind, SeatRow, AGENT,
-    ELECTION_RANKS,
+    lone_elapsed, members_at, ticks_per_second, CommunityKind, EarlyClose, ElectionId, Persons, SeatKind, SeatRow,
+    AGENT, ELECTION_RANKS,
 };
 use alloc::collections::{BTreeMap, BTreeSet};
 use alloc::vec::Vec;
@@ -116,17 +116,16 @@ impl<'c, 'a, R: SeatRow + KeyEndRow, S: CutSpec<R>> Ctx<'c, 'a, R, S> {
                 g.seat_kind() == SeatKind::Offer
                     && g.obj() == Some(crate::seat::Obj::Row(g.id().clone()))
                     && g.signer() == person
-                    && matches!(
-                        kind_of_row(self, p, g),
-                        Some(CommunityKind::SelfRoster | CommunityKind::Voice)
-                    )
+                    && matches!(kind_of_row(self, p, g), Some(CommunityKind::SelfRoster | CommunityKind::Voice))
             })
             .map(|g| g.id())
             .collect();
         let mut out: BTreeSet<R::Key> = BTreeSet::from([person.clone()]);
         for &q in p {
             let r = self.row(q);
-            if r.seat_kind() == SeatKind::Offer && matches!(r.obj(), Some(crate::seat::Obj::Row(x)) if selves.contains(&&x)) {
+            if r.seat_kind() == SeatKind::Offer
+                && matches!(r.obj(), Some(crate::seat::Obj::Row(x)) if selves.contains(&&x))
+            {
                 out.extend(r.to().iter().cloned());
             }
         }
@@ -202,7 +201,11 @@ impl<'c, 'a, R: SeatRow + KeyEndRow, S: CutSpec<R>> Ctx<'c, 'a, R, S> {
         let mut out = Vec::new();
         for &hi in p {
             let h = self.row(hi);
-            if h.seat_kind() != SeatKind::WindowHeld || h.window_cand() != cand || h.election_id().as_ref() != Some(e) || !counts(h) {
+            if h.seat_kind() != SeatKind::WindowHeld
+                || h.window_cand() != cand
+                || h.election_id().as_ref() != Some(e)
+                || !counts(h)
+            {
                 continue;
             }
             if Self::person_for(&pp, h.signer(), roster).is_none() {
@@ -210,7 +213,11 @@ impl<'c, 'a, R: SeatRow + KeyEndRow, S: CutSpec<R>> Ctx<'c, 'a, R, S> {
             }
             for &li in p {
                 let l = self.row(li);
-                if l.seat_kind() != SeatKind::WindowLanded || l.window_held() != Some(h.id()) || l.signer() != h.signer() || !counts(l) {
+                if l.seat_kind() != SeatKind::WindowLanded
+                    || l.window_held() != Some(h.id())
+                    || l.signer() != h.signer()
+                    || !counts(l)
+                {
                     continue;
                 }
                 if lone_elapsed(h, l, window) {
@@ -225,7 +232,11 @@ impl<'c, 'a, R: SeatRow + KeyEndRow, S: CutSpec<R>> Ctx<'c, 'a, R, S> {
     /// are `ELECTION.md` R*: its id read in its own past; the room locked there; no standing acceptance of its election in that past; its
     /// set exactly the ballots, withdrawals, declines, resignations and key-ending rows of the election in that past; the electorate the
     /// persons of the roster at its head less the resigned and the keyless; the floor the smaller of two and the electorate.
-    pub(in crate::seat) fn acceptance_view_why(&self, ai: usize, p: &[usize]) -> Result<AcceptView<R::Id, R::Key>, ViewStop> {
+    pub(in crate::seat) fn acceptance_view_why(
+        &self,
+        ai: usize,
+        p: &[usize],
+    ) -> Result<AcceptView<R::Id, R::Key>, ViewStop> {
         let a = self.row(ai);
         let (Some(obj), Some(e)) = (a.obj(), a.election_id()) else { return Err(ViewStop::NoId) };
         if a.to().len() != 1 || self.community(p, &obj).is_none() {
@@ -240,7 +251,9 @@ impl<'c, 'a, R: SeatRow + KeyEndRow, S: CutSpec<R>> Ctx<'c, 'a, R, S> {
         // R17 is implied by R6 where the standing acceptance counts as a seating row (the id read in this past then names it): kept as the
         // model keeps it, and shown by case A90, which no plant of its own can change
         let stand = self.standing(p);
-        if p.iter().any(|q| stand.contains(q) && is_election(self.law, self.row(*q)) && self.row(*q).election_id().as_ref() == Some(&e)) {
+        if p.iter().any(|q| {
+            stand.contains(q) && is_election(self.law, self.row(*q)) && self.row(*q).election_id().as_ref() == Some(&e)
+        }) {
             return Err(ViewStop::StandingInPast);
         }
         let heads = a.head();
@@ -266,8 +279,10 @@ impl<'c, 'a, R: SeatRow + KeyEndRow, S: CutSpec<R>> Ctx<'c, 'a, R, S> {
             .collect();
         let left: BTreeSet<R::Key> = res.iter().map(|(_, k)| k.clone()).collect();
         let named = |q: &R| q.election_id().as_ref() == Some(&e);
-        let bals: Vec<usize> = p.iter().copied().filter(|&q| self.row(q).seat_kind() == SeatKind::Ballot && named(self.row(q))).collect();
-        let decs: Vec<usize> = p.iter().copied().filter(|&q| self.row(q).seat_kind() == SeatKind::Decline && named(self.row(q))).collect();
+        let bals: Vec<usize> =
+            p.iter().copied().filter(|&q| self.row(q).seat_kind() == SeatKind::Ballot && named(self.row(q))).collect();
+        let decs: Vec<usize> =
+            p.iter().copied().filter(|&q| self.row(q).seat_kind() == SeatKind::Decline && named(self.row(q))).collect();
         let mut tgt: BTreeSet<&R::Id> = bals.iter().chain(decs.iter()).map(|&q| self.row(q).id()).collect();
         let mut wds: Vec<usize> = Vec::new();
         loop {
@@ -277,7 +292,9 @@ impl<'c, 'a, R: SeatRow + KeyEndRow, S: CutSpec<R>> Ctx<'c, 'a, R, S> {
                 .copied()
                 .filter(|&q| {
                     let r = self.row(q);
-                    r.seat_kind() == SeatKind::Withdraw && r.target().is_some_and(|t| tgt.contains(t)) && !tgt.contains(r.id())
+                    r.seat_kind() == SeatKind::Withdraw
+                        && r.target().is_some_and(|t| tgt.contains(t))
+                        && !tgt.contains(r.id())
                 })
                 .collect();
             if more.is_empty() {
@@ -288,7 +305,8 @@ impl<'c, 'a, R: SeatRow + KeyEndRow, S: CutSpec<R>> Ctx<'c, 'a, R, S> {
         }
         // a person with no key that stands (CC 4.5.4: a revoked holder) is of no electorate and no candidate, by the rows the acceptance
         // names: they are rows of its set as resignations are
-        let keyless: BTreeSet<R::Key> = roster.iter().filter(|k| self.keys_standing(p, k).is_empty()).cloned().collect();
+        let keyless: BTreeSet<R::Key> =
+            roster.iter().filter(|k| self.keys_standing(p, k).is_empty()).cloned().collect();
         let kc: BTreeSet<R::Key> = keyless.iter().flat_map(|k| self.keys_named_for(p, k)).collect();
         let rev: Vec<usize> = p
             .iter()
@@ -313,7 +331,8 @@ impl<'c, 'a, R: SeatRow + KeyEndRow, S: CutSpec<R>> Ctx<'c, 'a, R, S> {
         if have != expected {
             return Err(ViewStop::Set);
         }
-        let electorate: BTreeSet<R::Key> = roster.iter().filter(|k| !left.contains(*k) && !keyless.contains(*k)).cloned().collect();
+        let electorate: BTreeSet<R::Key> =
+            roster.iter().filter(|k| !left.contains(*k) && !keyless.contains(*k)).cloned().collect();
         let kv = self.spec.key_view();
         let counts = |q: &R| kv.is_none_or(|kv| kv.counts(q.id(), q.signer()));
         // R7: a row counts only where the election it names is the one read in ITS OWN past
@@ -343,8 +362,10 @@ impl<'c, 'a, R: SeatRow + KeyEndRow, S: CutSpec<R>> Ctx<'c, 'a, R, S> {
             per.entry(who).or_default().insert(b.ranking().to_vec());
         }
         // R9: agreeing ballots one; disagreeing ballots, neither withdrawn, none until a withdrawal leaves one
-        let folded: Vec<(R::Key, Vec<R::Key>)> =
-            per.into_iter().filter_map(|(k, s)| if s.len() == 1 { s.into_iter().next().map(|r| (k, r)) } else { None }).collect();
+        let folded: Vec<(R::Key, Vec<R::Key>)> = per
+            .into_iter()
+            .filter_map(|(k, s)| if s.len() == 1 { s.into_iter().next().map(|r| (k, r)) } else { None })
+            .collect();
         let mut declined = BTreeSet::new();
         for &di in &decs {
             let d = self.row(di);
@@ -400,7 +421,12 @@ impl<'c, 'a, R: SeatRow + KeyEndRow, S: CutSpec<R>> Ctx<'c, 'a, R, S> {
     /// The candidates a held landing of their grace passes over: a held landing that closes the candidate's grace, and no acceptance of
     /// the candidate that is concurrent with it or before it: an acceptance concurrent with that landing is counted with it, one that
     /// has the landing in its past counts for nothing (CC 4.5.13, "The clock of a window"). `seat.py` `passed_over`.
-    fn passed_over(&self, rows: &[usize], v: &AcceptView<R::Id, R::Key>, obj: &crate::seat::ObjOf<R>) -> BTreeSet<R::Key> {
+    fn passed_over(
+        &self,
+        rows: &[usize],
+        v: &AcceptView<R::Id, R::Key>,
+        obj: &crate::seat::ObjOf<R>,
+    ) -> BTreeSet<R::Key> {
         let g = &self.c.g;
         let secs = self.grace_secs(rows, obj);
         let mut out = BTreeSet::new();
@@ -414,7 +440,9 @@ impl<'c, 'a, R: SeatRow + KeyEndRow, S: CutSpec<R>> Ctx<'c, 'a, R, S> {
                 .copied()
                 .filter(|&q| {
                     let r = self.row(q);
-                    is_election(self.law, r) && r.election_id().as_ref() == Some(&v.election) && r.to().first() == Some(c)
+                    is_election(self.law, r)
+                        && r.election_id().as_ref() == Some(&v.election)
+                        && r.to().first() == Some(c)
                 })
                 .collect();
             if ls.iter().any(|&l| accs.iter().all(|&x| g.in_past(l, x))) {
@@ -433,10 +461,13 @@ impl<'c, 'a, R: SeatRow + KeyEndRow, S: CutSpec<R>> Ctx<'c, 'a, R, S> {
         let g = &self.c.g;
         let a = self.row(ai);
         let (Some(obj), Some(e)) = (a.obj(), a.election_id()) else { return false };
-        let Some(&me) = a.to().first().map(|k| k).as_ref() else { return false };
+        let Some(&me) = a.to().first().as_ref() else { return false };
         let pa: Vec<usize> = rows.iter().copied().filter(|&q| g.in_past(q, ai)).collect();
         let Some(v) = self.acceptance_view(ai, &pa) else { return false };
-        let landed = self.closing_landings(&pa, &e, None, &v.roster, BALLOT_WINDOW_SECS).iter().any(|l| a.names().contains(self.row(*l).id())); // the landing it names
+        let landed = self
+            .closing_landings(&pa, &e, None, &v.roster, BALLOT_WINDOW_SECS)
+            .iter()
+            .any(|l| a.names().contains(self.row(*l).id())); // the landing it names
         let mut early = self.early_in_past(&v);
         if early {
             // the electorate for the early close is also read from the newest heads among the rows the reader holds: a person of that
@@ -444,7 +475,11 @@ impl<'c, 'a, R: SeatRow + KeyEndRow, S: CutSpec<R>> Ctx<'c, 'a, R, S> {
             let rn: Vec<usize> = rows.iter().copied().filter(|&q| !is_election(self.law, self.row(q))).collect();
             let by: BTreeMap<&R::Id, &R> = rn.iter().map(|&q| (self.row(q).id(), self.row(q))).collect();
             let declared = crate::seat::declared(&by, &obj);
-            let chg: Vec<usize> = rn.iter().copied().filter(|&q| crate::seat::change(self.law, self.row(q), &obj, Some(&declared))).collect();
+            let chg: Vec<usize> = rn
+                .iter()
+                .copied()
+                .filter(|&q| crate::seat::change(self.law, self.row(q), &obj, Some(&declared)))
+                .collect();
             let mut hs: Vec<R::Id> = chg
                 .iter()
                 .copied()
@@ -499,7 +534,8 @@ impl<'c, 'a, R: SeatRow + KeyEndRow, S: CutSpec<R>> Ctx<'c, 'a, R, S> {
     /// until an acceptance over their union is held (CC 4.5.13). `seat.py` `election_standing`.
     pub(in crate::seat) fn standing_rows(&self, rows: &[usize], void: &BTreeSet<usize>) -> BTreeSet<usize> {
         let rs: Vec<usize> = rows.iter().copied().filter(|q| !void.contains(q)).collect();
-        let mut groups: BTreeMap<(Option<crate::seat::ObjOf<R>>, Option<ElectionId<R::Id, R::Key>>), Vec<usize>> = BTreeMap::new();
+        let mut groups: BTreeMap<(Option<crate::seat::ObjOf<R>>, Option<ElectionId<R::Id, R::Key>>), Vec<usize>> =
+            BTreeMap::new();
         for &q in &rs {
             let r = self.row(q);
             if is_election(self.law, r) && self.valid_acceptance(q, &rs) {
@@ -523,7 +559,6 @@ impl<'c, 'a, R: SeatRow + KeyEndRow, S: CutSpec<R>> Ctx<'c, 'a, R, S> {
     pub(in crate::seat) fn standing_over(&self, void: &BTreeSet<usize>) -> BTreeSet<usize> {
         self.standing_rows(self.c.cs(), void)
     }
-
 }
 
 /// The kind of the object row `g` founds, read over `p`.

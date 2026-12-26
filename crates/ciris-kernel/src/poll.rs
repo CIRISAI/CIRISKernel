@@ -60,7 +60,12 @@ pub fn fold<P: Ord + Clone, O: Ord + Clone>(
 }
 
 /// The tally of `ballots`.
-pub fn tally<P: Ord + Clone, O: Ord + Clone>(ballots: &[(P, Vec<O>)], options: &[O], rule: Rule, ranks: usize) -> Tally<O> {
+pub fn tally<P: Ord + Clone, O: Ord + Clone>(
+    ballots: &[(P, Vec<O>)],
+    options: &[O],
+    rule: Rule,
+    ranks: usize,
+) -> Tally<O> {
     let mut t = Tally::new();
     for c in fold(ballots, options, rule, ranks).into_values() {
         let n = t.entry(c).or_insert(0u64);
@@ -124,7 +129,7 @@ pub fn count<O: Ord + Clone>(t: &Tally<O>, options: &[O], rule: Rule, floor: usi
             continue;
         }
         let low = standing.iter().map(|o| firsts[*o]).min().unwrap_or(0);
-        let Some(out) = standing.iter().rposition(|o| firsts[*o] == low) else { return None };
+        let out = standing.iter().rposition(|o| firsts[*o] == low)?;
         standing.remove(out);
     }
     None

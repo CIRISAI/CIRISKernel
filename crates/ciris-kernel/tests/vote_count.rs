@@ -5,7 +5,7 @@
 
 mod common;
 use ciris_kernel::layers::{conclude, kept, Past};
-use ciris_kernel::seat::{seat_rule, LockLaw, EarlyClose};
+use ciris_kernel::seat::{seat_rule, EarlyClose, LockLaw};
 use common::*;
 use std::collections::BTreeSet;
 
@@ -40,32 +40,50 @@ fn election_counts_by_model() {
         // alike on every node (CC 4.5.13, "One result on every node"): an acceptance concludes, and a proposal or an acceptance of an
         // admission is stopped or not, for every reader as for a reader with no line (`for_reader`'s rows)
         {
-            let c = conclude(kept(&rows, |_| true), |p: &Past<'_, '_, TRow>| seat_rule(p, &law, &spec, &|_| true), None);
+            let c =
+                conclude(kept(&rows, |_| true), |p: &Past<'_, '_, TRow>| seat_rule(p, &law, &spec, &|_| true), None);
             let readers: BTreeSet<String> = rows.iter().map(|r| r.signer.clone()).collect();
             for k in &readers {
                 let (rc, _) = ciris_kernel::seat::for_reader(&c, &law, &spec, Some(k));
                 for i in 0..c.g.len() {
                     let r = c.g.row(i);
-                    let alike_row = r.policy.as_deref() == Some("moderator_election") || matches!(r.kind.as_str(), "proposal") || (r.kind == "accept" && r.answers.is_some());
+                    let alike_row = r.policy.as_deref() == Some("moderator_election")
+                        || matches!(r.kind.as_str(), "proposal")
+                        || (r.kind == "accept" && r.answers.is_some());
                     if alike_row {
                         alike += 1;
                         if rc.concluded(i) != c.concluded(i) {
                             alike_bad += 1;
-                            eprintln!("scenario {si} reader {k} row {}: concluded {} for the reader, {} for none", r.id, rc.concluded(i), c.concluded(i));
+                            eprintln!(
+                                "scenario {si} reader {k} row {}: concluded {} for the reader, {} for none",
+                                r.id,
+                                rc.concluded(i),
+                                c.concluded(i)
+                            );
                         }
                     }
                 }
             }
         }
         for order in orders(&rows) {
-            let c = conclude(kept(&order, |_| true), |p: &Past<'_, '_, TRow>| seat_rule(p, &law, &spec, &|_| true), None);
+            let c =
+                conclude(kept(&order, |_| true), |p: &Past<'_, '_, TRow>| seat_rule(p, &law, &spec, &|_| true), None);
             for (id, want) in want_ids.iter().zip(&want_c) {
                 let Some(i) = c.g.idx(id) else { continue };
                 rows_n += 1;
                 if c.concluded(i) != *want {
                     bad += 1;
-                    let why = if c.concluded(i) { String::new() } else { let past: Vec<usize> = c.cs().iter().copied().filter(|&q| c.g.in_past(q, i)).collect(); format!(" stop {:?}", ciris_kernel::seat::election_view_stop(&c, &law, &spec, i, &past)) };
-                    eprintln!("scenario {si} row {id}{why}: concluded {} (want {want}){}", c.concluded(i), if has_standing { " [a standing acceptance]" } else { "" });
+                    let why = if c.concluded(i) {
+                        String::new()
+                    } else {
+                        let past: Vec<usize> = c.cs().iter().copied().filter(|&q| c.g.in_past(q, i)).collect();
+                        format!(" stop {:?}", ciris_kernel::seat::election_view_stop(&c, &law, &spec, i, &past))
+                    };
+                    eprintln!(
+                        "scenario {si} row {id}{why}: concluded {} (want {want}){}",
+                        c.concluded(i),
+                        if has_standing { " [a standing acceptance]" } else { "" }
+                    );
                 }
             }
         }

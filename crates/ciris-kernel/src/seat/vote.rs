@@ -8,11 +8,10 @@
 //!
 //! Part 1: the id, the seating rows and the lock. Everything here is a function of a set of rows (a causal past), no clock, no hash.
 use super::{
-    concluded_in, founding, kind_of, roster_word, seat_scopes, signed_by, CommunityKind, ElectionId, MembersAt, Obj, ObjOf,
-    Persons, SeatKind, SeatLaw, SeatRow, Seats, AGENT,
+    concluded_in, founding, kind_of, roster_word, seat_scopes, signed_by, CommunityKind, ElectionId, MembersAt, Obj,
+    ObjOf, Persons, SeatKind, SeatLaw, SeatRow, Seats, AGENT,
 };
 mod count;
-pub use count::{ViewStop, BALLOT_WINDOW_SECS, GRACE_SECS_DEFAULT};
 use crate::cut::CutSpec;
 use crate::key_end::KeyEndRow;
 use crate::layers::Concluded;
@@ -20,6 +19,7 @@ use crate::Row;
 use alloc::collections::{BTreeMap, BTreeSet};
 use alloc::string::String;
 use alloc::vec::Vec;
+pub use count::{ViewStop, BALLOT_WINDOW_SECS, GRACE_SECS_DEFAULT};
 
 /// A duty seat as the seat reads it: (offer, key, scope).
 type SeatId<R> = (<R as Row>::Id, <R as Row>::Key, String);
@@ -120,7 +120,11 @@ impl<'c, 'a, R: SeatRow + KeyEndRow, S: CutSpec<R>> Ctx<'c, 'a, R, S> {
         let agents = seats.holders(AGENT, obj, None);
         // a registered agent's key (an agent registration, or an agent voice's room key) holds no duty as a person either
         let registered = super::registered_agents_held(self.law, self.spec, p.iter().map(|&q| self.c.g.row(q)));
-        seats.holders("duty", obj, None).into_iter().filter(|k| !agents.contains(k) && !registered.contains(k)).collect()
+        seats
+            .holders("duty", obj, None)
+            .into_iter()
+            .filter(|k| !agents.contains(k) && !registered.contains(k))
+            .collect()
     }
 
     /// The rows `p` less the election's acceptances, as a concluded set: a person is its self roster's, never a seat's (the persons of a
@@ -172,8 +176,11 @@ impl<'c, 'a, R: SeatRow + KeyEndRow, S: CutSpec<R>> Ctx<'c, 'a, R, S> {
         // its own, so the person behind it is the one whose own roster SEATED it, with its consent (a roster that only names it, or
         // offers it and is never answered, is none), and exactly one such person: a key seated in two persons' rosters speaks for
         // neither
-        let mine: Vec<R::Key> =
-            self.self_founders(p).into_iter().filter(|person| person != k && self.seated_ever(p, person).contains(k)).collect();
+        let mine: Vec<R::Key> = self
+            .self_founders(p)
+            .into_iter()
+            .filter(|person| person != k && self.seated_ever(p, person).contains(k))
+            .collect();
         matches!(mine.as_slice(), [one] if !self.keys_standing(p, one).is_empty())
     }
 
@@ -189,7 +196,9 @@ impl<'c, 'a, R: SeatRow + KeyEndRow, S: CutSpec<R>> Ctx<'c, 'a, R, S> {
         // full reading answers it (H09c to H09g).
         let ends = |q: &usize| {
             let r = self.row(*q);
-            matches!(r.seat_kind(), SeatKind::Withdraw | SeatKind::Unseat) || r.key_revocation().is_some() || r.rotates().is_some()
+            matches!(r.seat_kind(), SeatKind::Withdraw | SeatKind::Unseat)
+                || r.key_revocation().is_some()
+                || r.rotates().is_some()
         };
         let agents = super::registered_agents_held(self.law, self.spec, p.iter().map(|&q| self.row(q)));
         if self.id_seats(g).iter().any(|s| !agents.contains(&s.1)) && !p.iter().any(ends) {
@@ -256,7 +265,10 @@ impl<'c, 'a, R: SeatRow + KeyEndRow, S: CutSpec<R>> Ctx<'c, 'a, R, S> {
             // tips neither may stand: only a conferral no counted change of the room is concurrent with is a candidate (`seat.py`)
             let g_ = &self.c.g;
             if p.iter().any(|&qi| {
-                qi != ci && !g_.in_past(qi, ci) && !g_.in_past(ci, qi) && super::change(self.law, self.row(qi), &room, Some(decl.as_slice()))
+                qi != ci
+                    && !g_.in_past(qi, ci)
+                    && !g_.in_past(ci, qi)
+                    && super::change(self.law, self.row(qi), &room, Some(decl.as_slice()))
             }) {
                 continue;
             }
@@ -267,7 +279,7 @@ impl<'c, 'a, R: SeatRow + KeyEndRow, S: CutSpec<R>> Ctx<'c, 'a, R, S> {
                 .map(|a| a.id())
                 .collect();
             let signed = c.signer() == k || c.cosigners().contains(k);
-            if agents.contains(k) || !members.contains(k) || !(signed || !acc.is_empty()) {
+            if agents.contains(k) || !members.contains(k) || (!signed && acc.is_empty()) {
                 continue;
             }
             let e = cands.entry(k.clone()).or_default();
@@ -292,8 +304,14 @@ impl<'c, 'a, R: SeatRow + KeyEndRow, S: CutSpec<R>> Ctx<'c, 'a, R, S> {
         if ends.is_empty() {
             return true;
         }
-        let named: Vec<(R::Key, BTreeSet<R::Key>)> =
-            self.self_founders(p).into_iter().map(|person| { let n = self.keys_named_for(p, &person); (person, n) }).collect();
+        let named: Vec<(R::Key, BTreeSet<R::Key>)> = self
+            .self_founders(p)
+            .into_iter()
+            .map(|person| {
+                let n = self.keys_named_for(p, &person);
+                (person, n)
+            })
+            .collect();
         cands.iter().any(|(k, seating_own)| {
             let mut rel: BTreeSet<&R::Key> = BTreeSet::from([k]);
             for (person, n) in &named {
@@ -352,7 +370,8 @@ impl<'c, 'a, R: SeatRow + KeyEndRow, S: CutSpec<R>> Ctx<'c, 'a, R, S> {
                 continue;
             }
             let Some(sc) = r.scope() else { continue };
-            let decl: Vec<&str> = self.row(gi).duties().iter().map(|d| d.as_ref()).filter(|d| !roster_word(d)).collect();
+            let decl: Vec<&str> =
+                self.row(gi).duties().iter().map(|d| d.as_ref()).filter(|d| !roster_word(d)).collect();
             if self.law.roster_seats.iter().any(|x| x == sc.as_ref()) || !self.law.is_duty(sc.as_ref(), &decl) {
                 continue;
             }
@@ -383,8 +402,11 @@ impl<'c, 'a, R: SeatRow + KeyEndRow, S: CutSpec<R>> Ctx<'c, 'a, R, S> {
         self.community(p, obj)?;
         let rows = self.seating_rows(p, obj);
         let g = &self.c.g;
-        let mut tips: Vec<R::Id> =
-            rows.iter().filter(|&&s| !rows.iter().any(|&t| t != s && g.in_past(s, t))).map(|&s| self.row(s).id().clone()).collect();
+        let mut tips: Vec<R::Id> = rows
+            .iter()
+            .filter(|&&s| !rows.iter().any(|&t| t != s && g.in_past(s, t)))
+            .map(|&s| self.row(s).id().clone())
+            .collect();
         tips.sort();
         Some(ElectionId { room: obj.clone(), tips })
     }
@@ -401,15 +423,20 @@ impl<'c, 'a, R: SeatRow + KeyEndRow, S: CutSpec<R>> Ctx<'c, 'a, R, S> {
             .copied()
             .filter(|&q| {
                 let r = self.row(q);
-                matches!(r.seat_kind(), SeatKind::Withdraw | SeatKind::Unseat) || r.key_revocation().is_some() || r.rotates().is_some()
+                matches!(r.seat_kind(), SeatKind::Withdraw | SeatKind::Unseat)
+                    || r.key_revocation().is_some()
+                    || r.rotates().is_some()
             })
             .collect();
         if ends.is_empty() {
             return Some(LockSince::Founding);
         }
         let g = &self.c.g;
-        let mut ids: Vec<R::Id> =
-            ends.iter().filter(|&&e| !ends.iter().any(|&f| f != e && g.in_past(e, f))).map(|&e| self.row(e).id().clone()).collect();
+        let mut ids: Vec<R::Id> = ends
+            .iter()
+            .filter(|&&e| !ends.iter().any(|&f| f != e && g.in_past(e, f)))
+            .map(|&e| self.row(e).id().clone())
+            .collect();
         ids.sort();
         Some(LockSince::Ends(ids))
     }
@@ -465,7 +492,8 @@ pub fn room_answer<R: SeatRow + KeyEndRow, S: CutSpec<R>>(
         None => None,
         Some([]) => return Err(RoomWait::NoHeads),
         Some(h) => {
-            let mut missing: Vec<R::Id> = h.iter().filter(|i| !c.g.idx(i).is_some_and(|x| c.concluded(x))).cloned().collect();
+            let mut missing: Vec<R::Id> =
+                h.iter().filter(|i| !c.g.idx(i).is_some_and(|x| c.concluded(x))).cloned().collect();
             if !missing.is_empty() {
                 missing.sort();
                 missing.dedup();
@@ -515,12 +543,24 @@ pub const LOCK_CLASSES: &[LockClass] = &[
     LockClass { class: "ballot", may_conclude: true, family: Some(("ballot:moderator", None)) },
     LockClass { class: "decline", may_conclude: true, family: Some(("ballot:moderator_decline", None)) },
     LockClass { class: "acceptance", may_conclude: true, family: Some(("ballot:moderator_acceptance", None)) },
-    LockClass { class: "window_row", may_conclude: true, family: Some(("window:{state}", Some("the ballot window and a candidate's grace"))) },
+    LockClass {
+        class: "window_row",
+        may_conclude: true,
+        family: Some(("window:{state}", Some("the ballot window and a candidate's grace"))),
+    },
     LockClass { class: "resignation", may_conclude: true, family: Some(("membership:{stage}", Some("resignation"))) },
-    LockClass { class: "own_withdrawal", may_conclude: true, family: Some(("membership:{stage}", Some("withdrawal of one's own row"))) },
+    LockClass {
+        class: "own_withdrawal",
+        may_conclude: true,
+        family: Some(("membership:{stage}", Some("withdrawal of one's own row"))),
+    },
     LockClass { class: "admit", may_conclude: false, family: Some(("membership:{stage}", Some("proposal"))) },
     LockClass { class: "admit_proposal", may_conclude: false, family: Some(("membership:{stage}", Some("proposal"))) },
-    LockClass { class: "admit_acceptance", may_conclude: false, family: Some(("membership:{stage}", Some("acceptance of an admission"))) },
+    LockClass {
+        class: "admit_acceptance",
+        may_conclude: false,
+        family: Some(("membership:{stage}", Some("acceptance of an admission"))),
+    },
     LockClass { class: "report_vote", may_conclude: true, family: Some(("ballot:moderation_action", None)) },
     LockClass { class: "remove", may_conclude: false, family: None },
     LockClass { class: "duty_confer", may_conclude: false, family: Some(("duty_seat:end", None)) },
@@ -567,7 +607,10 @@ pub(super) fn twins<R: SeatRow>(c: &Concluded<'_, R>, law: &SeatLaw) -> BTreeMap
         (r.obj(), r.election_id(), r.set().iter().cloned().collect::<BTreeSet<R::Id>>())
     };
     let keys: Vec<_> = el.iter().map(|&q| key(q)).collect();
-    el.iter().zip(&keys).map(|(&q, k)| (q, el.iter().zip(&keys).filter(|(_, k2)| *k2 == k).map(|(&x, _)| x).collect())).collect()
+    el.iter()
+        .zip(&keys)
+        .map(|(&q, k)| (q, el.iter().zip(&keys).filter(|(_, k2)| *k2 == k).map(|(&x, _)| x).collect()))
+        .collect()
 }
 
 /// Which rule of the acceptance's view stops it, for a test or a host that explains: the rule and what it read, or `None` where the
@@ -601,21 +644,31 @@ pub fn room_locked_in<R: SeatRow + KeyEndRow, S: CutSpec<R>>(
 
 /// The class (`LOCK_CLASSES`) of row `r` over a room, or `None` for a row that is no act of the room (`seat.py` `lock_class`). `get`
 /// finds a row held by id.
-pub(super) fn lock_class<'a, R: SeatRow + 'a>(law: &SeatLaw, r: &R, get: &dyn Fn(&R::Id) -> Option<&'a R>) -> Option<&'static str> {
+pub(super) fn lock_class<'a, R: SeatRow + 'a>(
+    law: &SeatLaw,
+    r: &R,
+    get: &dyn Fn(&R::Id) -> Option<&'a R>,
+) -> Option<&'static str> {
     let roster = |sc: &R::Word| law.roster_seats.iter().any(|x| x == sc.as_ref());
     match r.seat_kind() {
         SeatKind::Ballot => Some("ballot"),
-        SeatKind::Decline if (r.election_id().is_some() || r.of().is_some()) && r.answers().is_none() => Some("decline"),
+        SeatKind::Decline if (r.election_id().is_some() || r.of().is_some()) && r.answers().is_none() => {
+            Some("decline")
+        }
         SeatKind::WindowHeld | SeatKind::WindowLanded => Some("window_row"),
         SeatKind::Withdraw => Some(if r.target().is_none() && r.resigns() { "resignation" } else { "own_withdrawal" }),
         SeatKind::Proposal if r.obj().is_some() => Some("admit_proposal"),
         SeatKind::Accept => {
-            if r.answers().and_then(|a| get(a)).is_some_and(|p| p.seat_kind() == SeatKind::Proposal) {
+            if r.answers().and_then(get).is_some_and(|p| p.seat_kind() == SeatKind::Proposal) {
                 return Some("admit_acceptance");
             }
-            let of = r.of().and_then(|o| get(o));
-            of.filter(|o| o.seat_kind() == SeatKind::Offer && o.conf() == Some(super::Conf::Group) && o.scope().is_some_and(roster))
-                .map(|_| "admit_acceptance")
+            let of = r.of().and_then(get);
+            of.filter(|o| {
+                o.seat_kind() == SeatKind::Offer
+                    && o.conf() == Some(super::Conf::Group)
+                    && o.scope().is_some_and(roster)
+            })
+            .map(|_| "admit_acceptance")
         }
         k @ (SeatKind::Offer | SeatKind::Unseat) if r.conf() == Some(super::Conf::Group) => {
             let offer = k == SeatKind::Offer;
@@ -669,7 +722,8 @@ pub(super) fn lock_stops<'a, R: SeatRow + 'a, S: CutSpec<R>>(
     // way (each is a tip or in the past of one of the tips of what is left), and the handshake rows that are not in it are the ones the
     // reading may leave out (`tests/vote_memo.rs` holds the pass's answers equal to the unshared ones on every scenario).
     let key = cache.map(|_| {
-        let inert = |q: &R| q.seat_kind() == SeatKind::Proposal || (q.seat_kind() == SeatKind::Accept && q.answers().is_some());
+        let inert =
+            |q: &R| q.seat_kind() == SeatKind::Proposal || (q.seat_kind() == SeatKind::Accept && q.answers().is_some());
         let g = p.graph();
         let kept: Vec<usize> = p.ancestors().iter().copied().filter(|&q| !inert(g.row(q))).collect();
         let mut covered = crate::graph::Bits::new(g.len());
@@ -709,10 +763,15 @@ pub fn election_wiring<R: SeatRow + KeyEndRow, S: CutSpec<R>>(
     let none = BTreeSet::new();
     let past: Vec<usize> = c.cs().iter().copied().filter(|&q| c.g.in_past(q, acceptance)).collect();
     let mut out = Vec::new();
-    if !c.concluded(acceptance) || spec.election_counts(c, law, acceptance, &past, &none) != election_counts(c, law, spec, acceptance, &past, &none) {
+    if !c.concluded(acceptance)
+        || spec.election_counts(c, law, acceptance, &past, &none)
+            != election_counts(c, law, spec, acceptance, &past, &none)
+    {
         out.push("election_counts");
     }
-    if spec.election_stands(c, law, &BTreeSet::new(), &none) != Some(election_stands(c, law, spec, &BTreeSet::new(), &none)) {
+    if spec.election_stands(c, law, &BTreeSet::new(), &none)
+        != Some(election_stands(c, law, spec, &BTreeSet::new(), &none))
+    {
         out.push("election_stands");
     }
     if spec.room_locked(c, law, locked, &none) != room_locked_in(c, law, spec, locked, &none)

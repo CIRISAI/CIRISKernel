@@ -456,12 +456,11 @@ impl TRow {
             }
         };
         let election = [m.get("of"), m.get("eid")].into_iter().flatten().find_map(|j| match j {
-                J::Arr(a) if a.len() == 3 && matches!(&a[0], J::Str(w) if w == "election") => Some(ciris_kernel::seat::ElectionId {
-                    room: Obj::Row(a[1].s().to_string()),
-                    tips: a[2].strs(),
-                }),
-                _ => None,
-            });
+            J::Arr(a) if a.len() == 3 && matches!(&a[0], J::Str(w) if w == "election") => {
+                Some(ciris_kernel::seat::ElectionId { room: Obj::Row(a[1].s().to_string()), tips: a[2].strs() })
+            }
+            _ => None,
+        });
         TRow {
             id: m["id"].s().to_string(),
             names: strs(&m, "names"),
@@ -802,7 +801,13 @@ impl SeatRow for TRow {
     }
     // an election's window rows state their instants as `at`, in seconds (the model's), the others as `asserted_at`
     fn asserted(&self) -> Option<i64> {
-        self.fi("asserted_at").or_else(|| if matches!(self.kind.as_str(), "ewin" | "eland") { self.fi("at") } else { None })
+        self.fi("asserted_at").or_else(|| {
+            if matches!(self.kind.as_str(), "ewin" | "eland") {
+                self.fi("at")
+            } else {
+                None
+            }
+        })
     }
     fn election_grace_secs(&self) -> Option<u64> {
         self.fi("election_grace_secs").and_then(|x| u64::try_from(x).ok())
@@ -1439,10 +1444,15 @@ pub fn law_of(j: &J) -> SeatLaw {
     };
     // the lock and the early close the fixture was read under (`law.lock`, `law.early_close`); absent: the text's reading
     if let Some(l) = j.get("lock") {
-        law.lock = if l.s() == "not_read" { ciris_kernel::seat::LockLaw::NotRead } else { ciris_kernel::seat::LockLaw::AsText };
+        law.lock = if l.s() == "not_read" {
+            ciris_kernel::seat::LockLaw::NotRead
+        } else {
+            ciris_kernel::seat::LockLaw::AsText
+        };
     }
     if let Some(e) = j.get("early_close") {
-        law.early_close = if e.s() == "off" { ciris_kernel::seat::EarlyClose::Off } else { ciris_kernel::seat::EarlyClose::On };
+        law.early_close =
+            if e.s() == "off" { ciris_kernel::seat::EarlyClose::Off } else { ciris_kernel::seat::EarlyClose::On };
     }
     for (k, v) in j.at("holds").obj() {
         law.holds.insert(k.clone(), v.strs());

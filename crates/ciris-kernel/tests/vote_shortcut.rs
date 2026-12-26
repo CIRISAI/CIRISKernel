@@ -28,22 +28,38 @@ fn the_shortcuts_never_unlock_what_the_seats_lock() {
         let refs = sc.at("refs").obj().iter().map(|(k, v)| (k.clone(), v.s().to_string())).collect();
         let rows = rows_with_refs(sc.at("rows").arr(), &refs);
         let c = conclude(kept(&rows, |_| true), |p: &Past<'_, '_, TRow>| seat_rule(p, &law, &spec, &|_| true), None);
-        let rooms: BTreeSet<String> = (0..c.g.len()).filter(|&i| c.concluded(i)).filter_map(|i| match c.g.row(i).obj.clone() {
-            Some(Obj::Row(r)) => Some(r),
-            _ => None,
-        }).collect();
+        let rooms: BTreeSet<String> = (0..c.g.len())
+            .filter(|&i| c.concluded(i))
+            .filter_map(|i| match c.g.row(i).obj.clone() {
+                Some(Obj::Row(r)) => Some(r),
+                _ => None,
+            })
+            .collect();
         for room in rooms {
             let obj = Obj::Row(room);
             // the past of every row, and the whole set (the past of a row yet to come)
             for i in (0..c.g.len()).filter(|&i| c.concluded(i)).map(Some).chain([None]) {
-                let past: Vec<usize> = c.cs().iter().copied().filter(|&q| i.is_none_or(|i| c.g.in_past(q, i))).collect();
-                let sub = ciris_kernel::layers::Concluded::with(ciris_kernel::graph::Graph::with_order(past.iter().map(|&q| c.g.row(q)), c.g.order().iter().map(|(b, a)| (b, a))), None);
-                let (fast, full) = (room_locked_in(&sub, &law, &spec, &obj, &BTreeSet::new()), room_locked_in_full(&sub, &law, &spec, &obj, &BTreeSet::new()));
+                let past: Vec<usize> =
+                    c.cs().iter().copied().filter(|&q| i.is_none_or(|i| c.g.in_past(q, i))).collect();
+                let sub = ciris_kernel::layers::Concluded::with(
+                    ciris_kernel::graph::Graph::with_order(
+                        past.iter().map(|&q| c.g.row(q)),
+                        c.g.order().iter().map(|(b, a)| (b, a)),
+                    ),
+                    None,
+                );
+                let (fast, full) = (
+                    room_locked_in(&sub, &law, &spec, &obj, &BTreeSet::new()),
+                    room_locked_in_full(&sub, &law, &spec, &obj, &BTreeSet::new()),
+                );
                 pasts += 1;
                 unlocked += usize::from(!full);
                 if fast != full {
                     bad += 1;
-                    eprintln!("scenario {si} past of {:?}: shortcut {fast}, seats {full}", i.map(|i| c.g.row(i).id.clone()));
+                    eprintln!(
+                        "scenario {si} past of {:?}: shortcut {fast}, seats {full}",
+                        i.map(|i| c.g.row(i).id.clone())
+                    );
                 }
             }
         }

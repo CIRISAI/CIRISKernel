@@ -153,7 +153,12 @@ fn change(id: &str, heads: &[&str], add: bool, to: &[&str], signers: &[&str], po
 }
 fn law() -> SeatLaw {
     // these worlds test the count on a roster; the lock has its own tests
-    let mut law = SeatLaw { depth: 5, roster_seats: s(&["member"]), lock: ciris_kernel::seat::LockLaw::NotRead, ..Default::default() };
+    let mut law = SeatLaw {
+        depth: 5,
+        roster_seats: s(&["member"]),
+        lock: ciris_kernel::seat::LockLaw::NotRead,
+        ..Default::default()
+    };
     law.policy.insert("maj".into(), Policy::Strict(1, 2));
     law.policy.insert("three".into(), Policy::Declared);
     law
