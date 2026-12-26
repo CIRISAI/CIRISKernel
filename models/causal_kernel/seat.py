@@ -8334,7 +8334,7 @@ def keeps_counts(r, P, past=None, table=None):
     An end that itself does not count is still the end it extends (the cited rows held, HELD_ALL); the row then adds nothing.
     MUTATIONS keeps_end_any, keeps_ended_in_base (the members whose end is in the past are counted), keeps_one_voice_floor
     (one voice remaining is held to the removal's floor of two), keeps_head_unread (a head that is not the newest counted change in the
-    row's past counts), keeps_ended_by_key (the ended keys are taken out by key, not by person), keeps_founder_body_unread (a family under
+    row's past counts), keeps_member_votes (the member the row is about, admitted again since, is counted over and may sign), keeps_ended_by_key (the ended keys are taken out by key, not by person), keeps_founder_body_unread (a family under
     founder_only is counted over its members), and the room's own agent_voice (an agent's signature is a voice)."""
     obj, by = r.get("obj"), {q["id"]: q for q in P}
     past = past or _past_in(P)
@@ -8345,7 +8345,8 @@ def keeps_counts(r, P, past=None, table=None):
     if "keeps_head_unread" not in MUT and (not heads or newer_head_in_past(heads, None, P, past, obj, signers(r))): return False
     mem, vot = counted_keys(P, past, obj, heads, "member")
     # the ended keys by person: another room key of the same person is the same end (as_persons maps both to the person)
-    ended = ended_in_past(P, past, obj)
+    # the member the row is about is no voice of it and in no base, though they were admitted again (MUTATION keeps_member_votes)
+    ended = ended_in_past(P, past, obj) | (frozenset() if "keeps_member_votes" in MUT else frozenset(r.get("to", ())))
     gone = frozenset() if "keeps_ended_in_base" in MUT else (
         ended if "keeps_ended_by_key" in MUT else frozenset(k for k in mem | vot if as_persons(frozenset({k}), P, obj) & as_persons(ended, P, obj)))
     mem, vot = mem - gone, vot - gone

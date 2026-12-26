@@ -2085,7 +2085,7 @@ fn ended_in_past<R: SeatRow, S: CutSpec<R>>(
 /// [`SeatRow::cites`] the rows it cites; its signers are its voices ([`voices_with`]). It extends the ONE cited row that is a removal
 /// or a resignation of that member, compared by person (`ContentRow::extends`): none, or two, and it concludes nothing
 /// (`keeps_cites_no_end`); a cited end is read whether or not it counts itself (any held row of the past, through the graph). The members are those at the head less each whose end is in its past ([`ended_in_past`]), by person, the
-/// agents out (every count of a room is by person). One person remaining: that person's signature meets the count; none, nothing does.
+/// agents out (every count of a room is by person); the member the row is about is no voice of it and in no base, though they were admitted again. One person remaining: that person's signature meets the count; none, nothing does.
 /// More: the count a removal of the member takes in that room, the room's protocol over those members ([`declared_count`]) with the
 /// community's floor of two voices ([`community_floor`], a family's [`FAMILY_REMOVAL_FLOOR`]). A locked room does not stop it (CC 4.5.13,
 /// the `keeps` class of [`LOCK_CLASSES`]). A family under `founder_only` counts its founders as its removal does: one founder other than the one the end is of, among the founders at the head less the ended ones. The row names the newest heads in its own past, as every counted row does (a removal is a newer head; a resignation is none). An affiliation is not read here: `false`. The Python twin is
@@ -2102,7 +2102,10 @@ pub fn keeps_counts<'a, R: SeatRow + 'a, S: CutSpec<R>>(p: &Past<'_, 'a, R>, law
         return false;
     }
     // an affiliation and any other room are not read in this release (the Python twin answers false for them too)
-    if !matches!(kind_of(law, &|i: &R::Id| p.get(i), &obj), Some(CommunityKind::Community) | Some(CommunityKind::Family)) {
+    if !matches!(
+        kind_of(law, &|i: &R::Id| p.get(i), &obj),
+        Some(CommunityKind::Community) | Some(CommunityKind::Family)
+    ) {
         return false;
     }
     let pp = Persons::over_in(&rows, law, spec, Some(&obj), kv_of::<R, _>(spec), None);
@@ -2119,7 +2122,10 @@ pub fn keeps_counts<'a, R: SeatRow + 'a, S: CutSpec<R>>(p: &Past<'_, 'a, R>, law
             continue;
         }
         let hit = match q.seat_kind() {
-            SeatKind::Unseat => q.scope().is_some_and(|s| s.as_ref() == "member") && persons(q.to()).intersection(&mine).next().is_some(),
+            SeatKind::Unseat => {
+                q.scope().is_some_and(|s| s.as_ref() == "member")
+                    && persons(q.to()).intersection(&mine).next().is_some()
+            }
             SeatKind::Withdraw => {
                 q.target().is_none()
                     && q.resigns()
@@ -2141,7 +2147,9 @@ pub fn keeps_counts<'a, R: SeatRow + 'a, S: CutSpec<R>>(p: &Past<'_, 'a, R>, law
     // the members at its head less each whose end is in its past, BY PERSON (another room key of an ended person is the same
     // end), and its voices
     let mut mem = persons_at_with(p, law, spec, &obj, r.head(), "member", None);
-    let ended = pp.base(&ended_in_past(p, law, spec, &obj));
+    let mut ended = pp.base(&ended_in_past(p, law, spec, &obj));
+    // the member the row is about is no voice of it and in no base, though they were admitted again
+    ended.extend(mine.iter().cloned());
     mem.retain(|k| !pp.base(&core::iter::once(k.clone()).collect()).iter().any(|x| ended.contains(x)));
     let (base, yes) = pp.count(&mem, &voices_with(r, p, spec), Some(&mem), &[]);
     match base.len() {
@@ -2150,10 +2158,10 @@ pub fn keeps_counts<'a, R: SeatRow + 'a, S: CutSpec<R>>(p: &Past<'_, 'a, R>, law
         _ => {
             // a family under founder_only counts its founders: one active founder other than the one the end is of, as its removal
             // takes (`removal_set founder-target`); the founders at the head less each whose end is in the row's past
-            let founder_only = protocol_record(p, law, spec, &obj)
+            let by_founders = protocol_record(p, law, spec, &obj)
                 .and_then(|rec| community_protocol(rec.consensus_protocol()?.as_ref(), rec.need(), rec.weights()))
                 == Some(RoomProtocol::FounderOnly);
-            if founder_only {
+            if by_founders {
                 let mut founders = pp.base(&founders_at(p, law, spec));
                 founders.retain(|x| !ended.contains(x) && !mine.contains(x));
                 return yes.iter().any(|y| founders.contains(y));

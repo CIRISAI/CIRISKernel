@@ -29,7 +29,7 @@ Planted breaks (seat.MUT), each of which must change a case's answer:
     keeps_founder_body_unread a family under founder_only is counted over its members
     agent_voice              an agent's signature is a voice (the room's own plant: counted_keys)
     agent_counted_over       an agent is counted over, in the base (the room's own plant: counted_keys)
-    agent_counted_over       an agent is counted over, in the base (the room's own plant: counted_keys)
+    keeps_member_votes       the member the row is about, admitted again since, is counted over and may sign
     lock_keeps_stopped       a locked room stops a keeps row (CC 4.5.13 says it does not)
 
     python3 -I check_keeps.py      exit 1 on any difference
@@ -67,6 +67,7 @@ def admit(i, k, signers, heads, scope="member"):
 
 
 MD = admit("md", "D", ("A", "B", "C"), ("g",))                                              # D joins the room of three
+BB = ST.offer("bb", "A", ("B",), "member", OBJ, "group", ("g", "rb"), head=("g",), policy="community_invite", cosigners=("B",))   # B is admitted again
 AG = admit("ag", "AG", ("A", "B"), ("g",), "agent")                                         # an agent in the chat of two
 FF = ST.found("g", "A", ("A", "B", "C"), {"founder": ("A",)}, cosigners=("B", "C"), group_kind="family", family_key_id="FK",
               consensus_protocol="founder_only")
@@ -107,6 +108,9 @@ CASES = [
      [G3, XC, keeps("k", "A", "C", "xc", ("xc",), names=("xc",))], "k", F),
     ("a room of three after a counted removal of C: the two that remain are", [G3, XC, keeps("k", "A", "C", "xc", ("xc",), names=("xc",),
                                                                                          cosigners=("B",))], "k", T),
+    ("a chat of two where B resigned and was admitted again: B is no voice of the row about B, and A signs alone",
+     [G2, RB, BB, keeps("k", "A", "B", "bb", ("rb",), names=("rb",))], "k", T),
+    ("the same, B signing alone: nobody restores their own rows", [G2, RB, BB, keeps("k", "B", "B", "bb", ("rb",), names=("rb",))], "k", F),
     ("a room of three after a counted removal of C: C signs with A, and C is no voice",
      [G3, XC, keeps("k", "A", "C", "xc", ("xc",), names=("xc",), cosigners=("C",))], "k", F),
     ("an agent signs: the agent is no voice, and the chat of two's one voice has not signed",
@@ -159,7 +163,7 @@ LOCKED = [
     ("the same room: a keeps row for C's resignation, signed by the two that remain, counts", [G3M, LA, RC, keeps("k", "A", "C", "g", ("rc",), names=("rc", "la"), cosigners=("B",))], "k", T),
     ("the same room: a keeps row with one of the two that remain does not, as in a room with a moderator", [G3M, LA, RC, keeps("k", "A", "C", "g", ("rc",), names=("rc", "la"))], "k", F),
 ]
-PLANTS = ("keeps_end_any", "keeps_ended_in_base", "keeps_one_voice_floor", "agent_voice", "agent_counted_over", "keeps_head_unread",
+PLANTS = ("keeps_end_any", "keeps_member_votes", "keeps_ended_in_base", "keeps_one_voice_floor", "agent_voice", "agent_counted_over", "keeps_head_unread",
           "keeps_ended_by_key", "keeps_founder_body_unread")
 LOCK_PLANTS = ("lock_keeps_stopped",)
 

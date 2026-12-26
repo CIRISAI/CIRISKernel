@@ -3271,19 +3271,16 @@ plant "seat: a deputy's edge over a community concludes (deputy_edge_seats)" src
 plant "seat: a hop under a root grant's seat is read as a deputy's edge too (deputy_edge_root_too)" src/seat.rs 'law.is_duty(sc.as_ref(), &declared(by, &obj)) && !under_root(by, r)' 'law.is_duty(sc.as_ref(), &declared(by, &obj)) && (true || !under_root(by, r))'
 plant "seat: an infra:* name in a record's duties declares a duty (declared_infra_kept)" src/seat.rs '!roster_word(d) && !d.starts_with("infra:")' '!roster_word(d)'
 
-# CC 3.1.3.2 "The tips" and CC 4.5.13 (0.14.0): whether a keeps row counts (seat::keeps_counts); tests/keeps.rs holds check_keeps.py's cases
+# CC 3.1.3.2 "The tips" and CC 4.5.13 (0.14.0): whether a keeps row counts (seat::keeps_counts); tests/seat.rs replays check_keeps.py's cases
 plant "keeps: one voice remaining is held to the community's floor of two" src/seat.rs '        1 => !yes.is_empty(),' '        1 if false => !yes.is_empty(),'
-plant "keeps: the members whose end is in the row's past are counted over" src/seat.rs '    for k in ended_in_past(p, law, spec, &obj) {
-        mem.remove(&k);
-    }' '    for k in BTreeSet::<R::Key>::new() {
-        mem.remove(&k);
-    }'
+plant "keeps: the members whose end is in the row's past are counted over" src/seat.rs '    let mut ended = pp.base(&ended_in_past(p, law, spec, &obj));' '    let mut ended = BTreeSet::<R::Key>::new();'
 plant "keeps: a row citing two ends extends one of them" src/seat.rs '    if ends.len() != 1 {
         return false; // `keeps_cites_no_end`, or two ends' '    if ends.is_empty() {
         return false; // `keeps_cites_no_end`, or two ends'
 plant "keeps: an agent is counted over" src/seat.rs '    let mut mem = persons_at_with(p, law, spec, &obj, r.head(), "member", None);
-    for k in ended_in_past' '    let mut mem = members_at_with(p, law, spec, &obj, r.head(), "member", None);
-    for k in ended_in_past'
+    let mut ended' '    let mut mem = members_at_with(p, law, spec, &obj, r.head(), "member", None);
+    let mut ended'
+plant "keeps: the member the row is about, admitted again, is counted over and may sign" src/seat.rs '    ended.extend(mine.iter().cloned());' ''
 plant "keeps: a head that is not the newest counted change in the row's past counts" src/seat.rs '    if r.head().is_empty() || newer_head_in_past(p, law, &obj, r.head(), &signers(r)) {
         return false;
     }
@@ -3292,8 +3289,8 @@ plant "keeps: a head that is not the newest counted change in the row's past cou
     }
     // the members at its head less each whose end'
 plant "keeps: the ended keys are taken out by key, not by person" src/seat.rs '    mem.retain(|k| !pp.base(&core::iter::once(k.clone()).collect()).iter().any(|x| ended.contains(x)));' '    mem.retain(|k| !ended.contains(k));'
-plant "keeps: a family under founder_only is counted over its members" src/seat.rs '            if founder_only {
-                let mut founders' '            if false && founder_only {
+plant "keeps: a family under founder_only is counted over its members" src/seat.rs '            if by_founders {
+                let mut founders' '            if false && by_founders {
                 let mut founders'
 plant "keeps: the lock stops a keeps row" src/seat/vote.rs 'LockClass { class: "keeps", may_conclude: true,' 'LockClass { class: "keeps", may_conclude: false,'
 
