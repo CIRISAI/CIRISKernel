@@ -46,7 +46,7 @@ import seat as ST  # noqa: E402
 
 CK = ST.CK
 POL = "community_invite"
-G = ST.found("g", "a", ("a", "b", "c"), cosigners=("b", "c"))
+G = ST.found("g", "a", ("a", "b", "c"), {"moderate": ("a",)}, cosigners=("b", "c"))   # a moderator holds the duty: the room is read with the lock (an ordinary room)
 REMOVE = "community_remove"
 GF = ST.found("g", "a", ("a", "b", "c"), {"founder": ("a",)}, cosigners=("b", "c"), group_kind="family", family_key_id="FK",
               consensus_protocol="founder_only")
@@ -96,7 +96,7 @@ def admission_cases():
         ("a proposal whose emitter is no member at the head it names", [G, prop(emitter="x"), a_, W]),
         ("a proposal naming nobody concludes nothing (no open door)", [G, prop(to=None), a_, W]),
         ("a proposal for another key than the acceptor", [G, prop(to="e"), a_, W]),
-        ("a proposal for another group", [G, ST.found("h", "a", ("a", "b", "c"), cosigners=("b", "c")), prop(obj="h"), a_, W]),
+        ("a proposal for another group", [G, ST.found("h", "a", ("a", "b", "c"), {"moderate": ("a",)}, cosigners=("b", "c")), prop(obj="h"), a_, W]),
         ("the key declined the proposal and accepted it: both replies are contested", [G, p, a_, ST.decline("dc", "d", "p"), widen("w", "d", ("g",), ("ac", "dc"), 50)]),
         ("the emitter withdrew the proposal", [G, p, a_, ST.withdraw("wd", "a", "p", ("p",)), widen("w", "d", ("g",), ("ac", "wd"), 50)]),
         # CC 3.1.3.2 (#121): a widening is judged over its own causal past; K's withdrawal of one reply ends the difference
@@ -315,7 +315,7 @@ def contested_cases():
     p2, a2 = prop("p2", "a", "e"), ac("ac2", "e", "p2")
     decide = widen("wd2", "e", ("w", "wb"), ("ac2", "p2"), 70)
     rival = widen("wd3", "e", ("g",), ("ac2", "p2"), 71, signers=("b", "c"))      # spends ac2 too, concurrent with decide
-    H2 = ST.found("h", "a", ("a", "b", "c"), cosigners=("b", "c"))
+    H2 = ST.found("h", "a", ("a", "b", "c"), {"moderate": ("a",)}, cosigners=("b", "c"))
     ph, ach = ST.proposal("ph", "a", "e", "h", "h", 100), ST.answer("ach", "e", "ph", "h")
     other = ST.offer("wh", "a", "e", "member", "h", "group", ("h", "w", "wb", "ach", "ph"), head=("h",), policy=POL,
                      cosigners=("b",), asserted_at=70)

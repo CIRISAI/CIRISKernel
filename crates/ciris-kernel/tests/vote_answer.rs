@@ -19,7 +19,7 @@ fn load() -> J {
 fn room_answers() {
     let fx = load();
     let base = law_of(fx.at("law"));
-    let (mut rooms, mut bad, mut scenarios) = (0, 0, 0);
+    let (mut rooms, mut bad, scenarios) = (0, 0, 0);
     for (si, sc) in fx.at("scenarios").arr().iter().enumerate() {
         let (Some(locked), Some(since), Some(tips)) = (sc.get("locked"), sc.get("lock_since"), sc.get("election_tips"))
         else {
@@ -100,5 +100,5 @@ fn room_answer_waits_for_its_heads() {
     // a head that is held and not concluded: a row that concludes nothing is a wait too
     let i = (0..c.g.len()).find(|&i| !c.concluded(i)).expect("a row that concludes nothing");
     let id = c.g.row(i).id.clone();
-    assert_eq!(room_answer(&c, &law, &spec, &room, Some(&[id.clone()])), Err(RoomWait::Missing(vec![id])));
+    assert_eq!(room_answer(&c, &law, &spec, &room, Some(std::slice::from_ref(&id))), Err(RoomWait::Missing(vec![id])));
 }

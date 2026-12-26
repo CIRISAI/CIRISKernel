@@ -2922,12 +2922,14 @@ plant 'election R16: a tie of two sets stands (tie_picks)' src/seat/vote/count.r
                 out.extend(best);' '            if !sets.is_empty() {
                 out.extend(best);'
 plant 'election R16: every valid acceptance stands (larger_set_unread)' src/seat/vote/count.rs 'let best: Vec<usize> = xs.iter().copied().filter(|q| size(q) == top).collect();' 'let best: Vec<usize> = xs.clone();'
-plant 'election windows: a held row and its landing by different signers (window_any_signer)' src/seat/vote/count.rs '|| l.signer() != h.signer() || !counts(l)' '|| !counts(l)'
+plant 'election windows: a held row and its landing by different signers (window_any_signer)' src/seat/vote/count.rs '                    || l.signer() != h.signer()
+                    || !counts(l)' '                    || !counts(l)'
 plant 'election windows: a signer outside the roster closes a window (window_non_member)' src/seat/vote/count.rs 'if Self::person_for(&pp, h.signer(), roster).is_none() {' 'if false {'
 plant 'election windows: a window read as run whatever the instants (window_instant_unread)' src/seat/vote/count.rs '                if lone_elapsed(h, l, window) {' '                if true {'
-plant 'election windows: a held row of another election closes it (window_wrong_election)' src/seat/vote/count.rs '|| h.election_id().as_ref() != Some(e) || !counts(h)' '|| !counts(h)'
+plant 'election windows: a held row of another election closes it (window_wrong_election)' src/seat/vote/count.rs '                || h.election_id().as_ref() != Some(e)
+                || !counts(h)' '                || !counts(h)'
 plant 'election windows: a grace landing passes a candidate whatever the acceptances (concurrent_landing_passes)' src/seat/vote/count.rs 'if ls.iter().any(|&l| accs.iter().all(|&x| g.in_past(l, x))) {' 'if true {'
-plant 'election id: every seating row is a latest one (tips_all)' src/seat/vote.rs 'rows.iter().filter(|&&s| !rows.iter().any(|&t| t != s && g.in_past(s, t)))' 'rows.iter().filter(|_| true)'
+plant 'election id: every seating row is a latest one (tips_all)' src/seat/vote.rs '            .filter(|&&s| !rows.iter().any(|&t| t != s && g.in_past(s, t)))' '            .filter(|_| true)'
 plant 'election id: the founding record is no seating row (founding_not_seating)' src/seat/vote.rs '        if !self.id_seats(self.row(gi)).is_empty() {
             out.push(gi);' '        if false {
             out.push(gi);'
@@ -3152,7 +3154,7 @@ plant 'entrenched: the heads a version names are unread (the record in force dec
         let Some(hi) = g.idx(h).filter(|hi| p.ancestors().binary_search(hi).is_ok()) else { continue };'
 plant 'election R6, R7: an id a row states is read nowhere (id_unread)' src/seat/vote/count.rs '        self.election_id(p, obj).as_ref() == Some(e)' '        true'
 plant 'lock: a revoked device key holds nothing whatever its person has (device_holder_unread)' src/seat/vote.rs '        matches!(mine.as_slice(), [one] if !self.keys_standing(p, one).is_empty())' '        matches!(mine.as_slice(), [one] if false && !self.keys_standing(p, one).is_empty())'
-plant 'lock: a roster that only names a revoked key is its person'"'"'s (named_holder_read)' src/seat/vote.rs 'self.self_founders(p).into_iter().filter(|person| person != k && self.seated_ever(p, person).contains(k)).collect();' 'self.self_founders(p).into_iter().filter(|person| person != k && self.keys_named_for(p, person).contains(k)).collect();'
+plant 'lock: a roster that only names a revoked key is its person'"'"'s (named_holder_read)' src/seat/vote.rs '            .filter(|person| person != k && self.seated_ever(p, person).contains(k))' '            .filter(|person| person != k && self.keys_named_for(p, person).contains(k))'
 plant 'lock: a key seated in two persons'"'"' rosters speaks for the first (device_two_persons)' src/seat/vote.rs '        matches!(mine.as_slice(), [one] if !self.keys_standing(p, one).is_empty())' '        matches!(mine.as_slice(), [one, ..] if !self.keys_standing(p, one).is_empty())'
 plant 'election R19: a landing reached only through another row counts as named (landing_any_in_past)' src/seat/vote/count.rs '!self.closing_landings(p, &v.election, None, &v.roster, BALLOT_WINDOW_SECS).iter().any(named) {' '!self.closing_landings(p, &v.election, None, &v.roster, BALLOT_WINDOW_SECS).iter().any(|_| true) {'
 plant 'election R22: a grace that overflows in ticks passes a candidate over (overflow_elapsed)' src/seat/vote/count.rs '        secs.checked_mul(ticks_per_second(self.law))' '        Some(secs.saturating_mul(ticks_per_second(self.law)).min(0))'
@@ -3162,7 +3164,10 @@ plant 'reader line: a holder'"'"'s own end of their own seat is behind a reader'
 plant 'election R11: a seating signed by another than the winner concludes (seating_any_signer)' src/seat/vote/count.rs 'order.contains(me) && r.signer() == me' 'order.contains(me)'
 plant 'lock: a holder is untouched whatever the past holds (touched_unread)' src/seat/vote.rs '        if self.holder_untouched(p, g, &agents) {' '        if true || self.holder_untouched(p, g, &agents) {'
 plant 'lock: the pass'"'"'s memo shares every past (lock_memo_shared)' src/seat/vote.rs '        let mut tips: Vec<R::Id> = kept.iter().filter(|&&a| !covered.has(a)).map(|&a| g.row(a).id().clone()).collect();' '        let mut tips: Vec<R::Id> = kept.iter().filter(|&&a| !covered.has(a)).map(|&a| g.row(a).id().clone()).take(0).collect();'
-plant 'lock: a conferral beside a newer counted change is a candidate (conferral_concurrent_unread)' src/seat/vote.rs '                qi != ci && !g_.in_past(qi, ci) && !g_.in_past(ci, qi) && super::change(' '                false && qi != ci && !g_.in_past(qi, ci) && !g_.in_past(ci, qi) && super::change('
+plant 'lock: a conferral beside a newer counted change is a candidate (conferral_concurrent_unread)' src/seat/vote.rs '                qi != ci
+                    && !g_.in_past(qi, ci)' '                false
+                    && qi != ci
+                    && !g_.in_past(qi, ci)'
 # a reader's start (0.12.2; CC 5.1)
 plant "mls decided against: a Commit whose chain holds a refused tree decides" src/mls.rs 'st.loose(c.g.row(x).id()) == Ok(true))' 'st.loose(c.g.row(x).id()).is_ok())'
 plant "mls decided against: a stated tree is not read for the reader that holds no other" src/mls.rs 'None if loose => Ok(true),' '_ if loose => Ok(true),'

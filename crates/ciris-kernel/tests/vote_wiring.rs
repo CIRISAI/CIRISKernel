@@ -57,7 +57,7 @@ fn world() -> Vec<TRow> {
         let co = others.iter().map(|k| format!("\"{k}\"")).collect::<Vec<_>>().join(",");
         format!("{{\"conf\":\"self\",\"consensus_protocol\":\"majority\",\"cosigners\":[{co}],\"duty_holders\":[[\"moderate\",[\"{holder}\"]]],\"family\":\"offer\",\"id\":\"{id}\",\"kind\":\"offer\",\"names\":[],\"obj\":[-16,\"{hex}\"],\"on\":[{on}],\"scope\":\"member\",\"signer\":\"{holder}\",\"to\":[{to}]}}")
     };
-    let rows = vec![
+    let rows = [
         room("g", &h1, "a0", &["a1"]),
         room("h", &h2, "c0", &["c1"]),
         "{\"family\":\"withdraw\",\"id\":\"lm\",\"kind\":\"withdraw\",\"names\":[\"g\"],\"scope\":\"moderate\",\"signer\":\"a0\",\"target\":\"g\"}".to_string(),

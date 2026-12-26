@@ -20,7 +20,13 @@ fn refs_of(c: &J) -> BTreeMap<String, String> {
 #[test]
 fn admission_replay() {
     let fx = fixture("admission.json");
-    let law = law_of(fixture("seat.json").at("law"));
+    let mut law = law_of(fixture("seat.json").at("law"));
+    // the lock the cases were made under (the fixture says): a room with a moderator is read with the lock, as the check reads it
+    law.lock = if fx.get("lock").is_some_and(|l| l.s() == "not_read") {
+        ciris_kernel::seat::LockLaw::NotRead
+    } else {
+        ciris_kernel::seat::LockLaw::AsText
+    };
     let room = Obj::Row("g".to_string());
     let (mut cases, mut bad) = (0, 0);
     for c in fx.at("cases").arr() {
@@ -148,7 +154,13 @@ fn admission_replay() {
 #[test]
 fn proposal_state_replay() {
     let fx = fixture("admission.json");
-    let law = law_of(fixture("seat.json").at("law"));
+    let mut law = law_of(fixture("seat.json").at("law"));
+    // the lock the cases were made under (the fixture says): a room with a moderator is read with the lock, as the check reads it
+    law.lock = if fx.get("lock").is_some_and(|l| l.s() == "not_read") {
+        ciris_kernel::seat::LockLaw::NotRead
+    } else {
+        ciris_kernel::seat::LockLaw::AsText
+    };
     let (mut cases, mut bad) = (0, 0);
     for c in fx.at("states").arr() {
         let name = c.at("name").s();

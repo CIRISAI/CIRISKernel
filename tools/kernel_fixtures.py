@@ -1972,8 +1972,10 @@ def main():
     # admission of a member, the owner a person, a resignation's target, two first key records (kernel 0.6, lane C)
     import check_admission as ADM
     ADM.ST.PRESENT.append(False)       # its cases state their own proposals, or their absence
+    ADM.ST.LAW_LOCK.append("text")     # its rooms have a moderator and are read with the lock (the check reads it so, alone)
     try:
         adm = ADM.fixture(with_refs)
+        adm["lock"] = "text"           # the lock the cases were made under: the replay reads the same
         # a proposal's stated end (CC 3.1.3.2: "`expires_at` is REQUIRED on a proposal, after its `asserted_at` and at most 30
         # days later"): check_admission.py's expiry cases, in the same shapes (the model's instants are seconds: the replay's
         # law states one tick per second), and its states
@@ -2007,6 +2009,7 @@ def main():
                 "nodes": {k: ("N" in ADM.ST.nodes_of(S, k)) for k in ("o1", "p1r", "p1s", "p2r", "p3r", "pu", "pv")}})
         dump("admission.json", adm, out)
     finally:
+        ADM.ST.LAW_LOCK.pop()
         ADM.ST.PRESENT.pop()
     dump("consent.json", consent_cases(), out)
     import check_withdraws as WDC
