@@ -1105,6 +1105,11 @@ chain of `Seats::stands` above.
   `backdated_after_an_act_under_the_new_owner`).
 - Not checked here: that the act's signer is the node the binding binds. Present one node's acts.
 
+**What `names()` of a content row leaves out** (0.14.0; CC 3.1.3.2: "A content row does not wait for a row it names this way"). Do not
+name a content row's `refs.prev` or `refs.further_prev` in `names()`, nor the `refs.trusted_through` of a removal, a resignation, a `keeps`
+row or a key's end: no row waits for them, and no rule reads them from the graph. `content::answers` reads them through
+`ContentRow::prev` and `ContentRow::tips`. The `prev` of an MLS Commit, a window row or a bundle stays a name.
+
 **A removal in a room's content**, for `content::answers`. Give a member's removal once, as `Kind::End`. A
 content row that names it as its head is read as naming a head at which the member is out.
 
@@ -2372,6 +2377,16 @@ yours (see above) and you gather the Commits of a group.
   refusal is named), so a stranger's Commit naming a row nobody holds cannot freeze the head: a standing branch beside it
   is still `One`. No instant, arrival order or digest picks a branch. A deciding
   Commit that does not stand decides nothing: the fork stays open.
+- **Which MLS rows of a room's OTHER calls a store may leave out** (0.14.0; the rule holds from 0.12.1). Always give every roster and key row,
+  every leaf vouch and its withdrawals, every row in the past of a row you give, and any row that names a Commit of the group asked about.
+  Then the Commits, KeyPackages and Welcomes of other groups change nothing in `branch_standing`, `commit_head`, `commit_delta`,
+  `welcome_counts` (which reads only the Commit cited) and `key_package_spent_by` (the Commits that cite the package). For
+  `key_package_served` of a last-resort package give every held KeyPackage of that device and the Commits that cite each. For the `_from`
+  readings and `welcome_starts` of group Y they change nothing where, for the reader's device keys: no held Welcome cites a Commit of Y that
+  spends one of its KeyPackages; or it has signed no Commit of Y and acknowledged none that spends one of its KeyPackages; or every Commit of
+  Y that such a Welcome cites is another's and is acknowledged by a row the reader signed. Otherwise (a member added again to a call it took
+  part in) give the whole set: an ask is one for the room, and the newest heads and a key's newest rows are read over every group. Where the
+  answer is a wait, the row it names may be another of the missing ones.
 - **`mls::commit_delta(&c, &law, &spec, &who, &room, &commit) -> Result<Delta, Wait<Id>>`**: `delta` from the Commit it extends
   (`prev`; none is the empty group) to the Commit; a Commit that does not stand has one too; `Wait` on that Commit's own unheld names. A node holding a key under the
   epoch of the earlier Commit refuses it while `removes` is not empty.

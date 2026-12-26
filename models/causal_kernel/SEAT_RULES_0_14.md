@@ -39,13 +39,14 @@ Cases: `check_duty_seats.py` (FOUNDING_CASES for the `infra:*` name, DECLARED_CA
 
 "A counted `membership:keeps` row names further tips for one end, which it cites in `refs.also.cites`, and it names the roster head it is
 counted over. It takes the count a removal of that member takes in that room (CC 4.5.13), over the members at that head less each whose end is
-in the row's past. Where one voice remains, that voice's signature meets the count. [...] A `keeps` row that cites no end of that member's
-seat concludes nothing, `keeps_cites_no_end`."
+in the row's past. Where one voice remains, that voice's signature meets the count. [...] It MAY cite other rows there. A `keeps` row that cites
+no removal or resignation row of that member, or more than one, concludes nothing, `keeps_cites_no_end`. A row is read as such an end there
+whether or not it counts."
 
 1. The end it extends is the ONE cited row that is a removal or a resignation of the row's member, compared by person. Another citation is
    never the end. None, or two: it concludes nothing.
-2. The members are those at the head it names less each whose end is in its past (a resignation, or a counted removal), by person, the
-   agents out. The member whose seat ended is no voice, and an agent never is.
+2. The members are those at the head it names less each seat whose end is in its past (a resignation, or a counted removal), counted by
+   person, the agents out. The member whose seat ended is no voice, and an agent never is.
 3. One person remains: that person's signature meets the count. None remains: nothing does.
 4. More remain: the count a removal of that member takes in that room, the room's protocol over those members with the community's floor of
    two voices (a family's, its own). A room of three after a counted removal: one voice is not enough, two are.
@@ -61,7 +62,7 @@ seat concludes nothing, `keeps_cites_no_end`."
 
 An affiliation is not read in this release.
 
-Cases: `check_keeps.py`. Plants: `keeps_end_any`, `keeps_ended_in_base`, `keeps_one_voice_floor`, `agent_voice`, `agent_counted_over`, `keeps_head_unread`, `keeps_ended_by_key`, `keeps_founder_body_unread`.
+Cases: `check_keeps.py`. Plants: `keeps_end_any`, `keeps_ended_in_base`, `keeps_one_voice_floor`, `agent_voice`, `agent_counted_over`, `keeps_head_unread`, `keeps_ended_by_person`, `keeps_member_votes`, `keeps_founder_body_unread`.
 
 ## 4. What the lock reaches (CC 4.5.13)
 
