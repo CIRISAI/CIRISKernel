@@ -2,7 +2,7 @@
 
 ## [0.14.0]
 
-The seat rules of CIRISConstitution rc24 `d0b441a0` (rules page `models/causal_kernel/SEAT_RULES_0_14.md`, each rule with its sentence, a case and a planted break).
+The seat rules of CIRISConstitution rc24 `c5bf97f0` (rules page `models/causal_kernel/SEAT_RULES_0_14.md`, each rule with its sentence, a case and a planted break).
 
 **What a user notices.** Nothing by itself. It lets apps finish four things: when somebody leaves a room or is removed, the people who remain can keep that person's earlier messages in view, alone in a chat of two, and in a locked room too; somebody asked to act for a moderator no longer becomes one; a refusal of a person that a host states incompletely holds rows back where it let everything in; and one message that has not arrived no longer holds back the later ones of a refused person in a shared room.
 
@@ -61,7 +61,7 @@ The seat rules of CIRISConstitution rc24 `d0b441a0` (rules page `models/causal_k
 - ADOPTING: `stands_at`/`holders_at` and a duty seat; `under()` is only what the wire states; any signer of a several-founder founding row of
   a room or family may present it, never a person's or a voice's key list; `Conf::Own` for the lone holder's conferral; a file row's `prev` is
   only the file it revises.
-- The pin is CIRISConstitution rc24 `d0b441a0` (the act `keeps`); no table value the kernel read before changed. The comment at
+- The pin is CIRISConstitution rc24 `c5bf97f0` (the act `keeps`); no table value the kernel read before changed. The comment at
   `audience.rs` on a targeted row's producer quotes the pinned sentence.
 
 ## [0.13.0]

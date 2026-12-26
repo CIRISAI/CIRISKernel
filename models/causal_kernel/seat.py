@@ -2653,7 +2653,7 @@ def own_keys(by, obj):
 
 
 # ---- the moderator election (CC 4.5.13 "The moderator election", "One result on every node"; CC 4.5.4 rule 2) ----
-# As the text of the Constitution at d0b441a0 states it (models/causal_kernel/ELECTION.md carries every rule with the
+# As the text of the Constitution at c5bf97f0 states it (models/causal_kernel/ELECTION.md carries every rule with the
 # sentence it rests on). NOTHING SIGNED OPENS AN ELECTION. The rows:
 #   ballot      kind `ballot`, `ranking` best first, `of` the election id: the tuple ("election", room, tips), tips the
 #               sorted ids of the latest seating rows that count, or () for a room never seated (the roster's genesis)
