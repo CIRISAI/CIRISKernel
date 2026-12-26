@@ -13,7 +13,9 @@ head it names, as any counted change is.").
    stays unlocked, A holds, no acceptance concludes.
 2. A property over every case of check_election.py and check_election_close.py, for every key that signs a row in it as a reader: the
    acceptances of the election that conclude are the same as for a reader with no line.
-3. A plant for each (own_end_behind_line; laydown_by_removed_vacates; reader_decides_lock for the property).
+   And an acceptance behind the reader's line takes no part in the choice of the set that stands: two admissions fork, each side elects
+   over four ballots, so no reader without a line shows a moderator; C, who acknowledged one side, shows the one that side elected.
+3. A plant for each (own_end_behind_line; laydown_by_removed_vacates; stand_void_unread; reader_decides_lock for the property).
 """
 import os
 import sys
@@ -60,13 +62,27 @@ LMC = ST.withdraw("lmC", "C", "g", ("g",), scope="moderate")
 BAL4 = [FX.ballot("b" + k, k, "B", names=("lmC",)) for k in "ABE"]
 EC4 = FX.accept("ec", "B", tuple(b["id"] for b in BAL4), head=("ax",), names=("ax", "lmC"))
 W4 = [SG4, RMC, AX4, AK4, LMC] + BAL4 + [EC4]
+# two admissions fork: C acknowledges D's, and B's election over E's side is behind C's line
+SG3 = ST.found("g", "A", ("A", "B", "C"), {"moderate": ("A",)}, cosigners=("B", "C"))
+LM3 = ST.withdraw("lm", "A", "g", ("g",), scope="moderate")
+AX3 = FX.admit("ax", "D", ("A", "B"), ("g",))
+AY3 = FX.admit("ay", "E", ("A", "B"), ("g",))
+BALY = [FX.ballot("y" + k, k, "B", names=("lm", "ay")) for k in "ABCE"]
+BALX = [FX.ballot("x" + k, k, "C", names=("lm", "ax")) for k in "ABCD"]
+W3 = [SG3, LM3, AX3, AY3, ack("ak", "C", "ax")] + BALY + BALX + [
+    FX.accept("ey", "B", tuple(b["id"] for b in BALY), head=("ay",), names=("ay", "lm")),
+    FX.accept("ex", "C", tuple(b["id"] for b in BALX), head=("ax",), names=("ax", "lm"))]
 CASES = [
     ("R1", "R acknowledges the newer head, A lays down naming the older one, D elected at the newest head: R shows D as every reader does", W2, ("B", None),
      (("D",), ("ec",))),
     ("R2", "a lay-down by a key removed before, at a head the reader acknowledged, changes nothing: A holds, no acceptance concludes", W4, ("B", None),
      (("A",), ())),
+    ("R3", "two sides of a fork elect over sets of one size: C, who acknowledged one side, shows the one elected there", W3, ("C",),
+     (("C",), ("ex", "ey"))),
+    ("R4", "the same rows for a reader with no line, and for one of the same side who acknowledged nothing: two sets of one size, nobody", W3,
+     (None, "D"), ((), ("ex", "ey"))),
 ]
-PLANTS = [("own_end_behind_line", "R1"), ("laydown_by_removed_vacates", "R2")]
+PLANTS = [("own_end_behind_line", "R1"), ("laydown_by_removed_vacates", "R2"), ("stand_void_unread", "R3")]
 
 
 def main():

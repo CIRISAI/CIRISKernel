@@ -161,16 +161,16 @@ landing in its past reads the older id, and counts for nothing in the next elect
 or on a line of such a row carries the window rows its reading row holds (`_windows_beside`, `Seats._tip_rows`), since the
 landing is not in the past of the acceptance it closes. Everything else in R19 to R23 is read over the rows held.
 
-The lock's one switch: `seat.LOCK_UNSEATED` (Q13). Read True, a community whose founding record seats nobody is locked from
-its founding, as R26 says; read False (the shipped default, which keeps the other checks' answers), a community is locked
-once it has had a duty holder and has none. The election cases read True.
+The lock's one switch is the law's `lock` (`seat.LAW_LOCK`; the crate's `SeatLaw::lock`), and its default is the text's: a community
+with no duty holder is locked, from its founding where the founding record seats nobody (R26). Only `not_read` leaves the lock out, and a
+check of other rules that uses it states so.
 
 ## What the model does not have a fact for
 
 * None: the count reads no age row, no binding and no instant. A seat whose row states an end that has passed stays until a landing closes it, which is no part of this release (case H06).
 * The `election_grace_secs` policy member is read from the room's founding row where it is stated (R21).
-* `duty_seat:end` (the row of CC 4.5.13 that ends one duty seat by a count) is in the release after this one; the recall and
-  the holder's own withdrawal are the ends the model has.
+* `duty_seat:end` (the row of CC 4.5.13 that ends one duty seat by a count) is read as a counted `unseat` of that duty: `check_acts.py` has its
+  cases; the election's own cases end a seat by the recall and by the holder's withdrawal.
 
 ## Questions for the rules author
 
@@ -206,7 +206,7 @@ once it has had a duty holder and has none. The election cases read True.
   supersede the earlier?
 * **Q13 (R26).** "From the founding if the founding record seats nobody": the model locks a member-only community at its
   founding, so its admissions and removals conclude nothing. Many existing check worlds are such rooms; the report lists
-  what moved. `seat.LOCK_UNSEATED` switches the reading.
+  what moved. The law's `lock` switches the reading.
 * **Q14 (R26).** The revocation of the last holder's key: the text names no end of the seat in it, and the model reads none
   (H07, as shipped). Say if a revoked key's duty seat is ended.
 

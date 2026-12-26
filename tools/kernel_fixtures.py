@@ -700,6 +700,11 @@ def seat_cases():
         record(rows, A.SEAT, [(k, sc, "g") for k, sc, _ in asks], law={"lock": "text", "early_close": "on"})
         mem = LKW.member_only(rows)
         if mem is not None: record(mem, A.SEAT, [(k, sc, "g") for k, sc, _ in asks], law={"lock": "text", "early_close": "on"})
+    # the election read alike for every reader, and one side of a fork for the reader who acknowledged it (check_reader_alike.py)
+    import check_reader_alike as CRA
+    for _cid, _name, rows, rdrs, _want in CRA.CASES:
+        record(FX.name_landings(rows), A.SEAT, [(k, "moderate", FX.OBJ) for k in "ABCD"], readers=tuple(r for r in rdrs if r),
+               law={"lock": "text", "early_close": "on"}, facts={"election": True})
     # a conferral beside a newer counted change is void on the line: the lock's shortcut must not take its holder (check_lock_shortcut.py)
     import check_lock_shortcut as LSC
     record(LSC.CONCURRENT, A.SEAT, [(k, "moderate", "g") for k in "ABD"], law={"lock": "text", "early_close": "on"}, facts={"election": True})

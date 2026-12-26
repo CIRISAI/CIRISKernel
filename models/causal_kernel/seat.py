@@ -3182,7 +3182,7 @@ def _valid_acceptance(a, rows, past):
     own past; the node holds the landing that closes the ballot window; the count over exactly its set yields its signer once
     the candidates who declined (in the set) and those a held landing passed over are struck; no decline of its signer is
     concurrent with it (that seats nobody; a decline that has it in its past concludes nothing); no landing of its signer's
-    own grace is in its past; the signer is no minor and has an accountable root."""
+    own grace is in its past. No age row and no guardian's binding is read (CC 4.5.13)."""
     by = {q["id"]: q for q in rows}
     obj, E = a["obj"], a["of"]
     v = acceptance_view(a, [q for q in rows if past(q["id"], a["id"])], past)
@@ -3253,6 +3253,7 @@ def election_beaten(rows, past, void=frozenset()):
     the reader's line) never does."""
     accs = [q["id"] for q in rows if is_election(q)]
     if not accs: return frozenset()
+    if "stand_void_unread" in MUT: void = frozenset()       # MUTATION: a seating behind the reader's line takes part in the choice of the set
     stand = election_standing(rows, past, void)
     return frozenset(i for i in accs if i not in stand)
 

@@ -481,7 +481,7 @@ it with the reference's own tables.
 | `window_secs`, `window_class` | `secs`, in the caller's instant units: `window_secs` (seconds) times `ticks_per_second` (`1000` for the wire's millisecond `asserted_at`; overflow refused `Unknown`); the class must give the same length; `0` is refused, `NoWindow`. A length the caller's instant type `T` cannot hold is refused (`window_secs`, `Unknown`): a refusal of the crate alone, as `window.py` has no instant type |
 | `at_window`, `landed_means`, `refused_means`, `family`, `cc_ref`, `model`, `status`, `note` | carried; no spec cell (`at_window` is the text's description; the two `_means` say what a leaf means for the row) |
 
-At policy pin 48f8195b (CIRISConstitution rc24 `53f85465`; `data/` keeps one row that text has dropped, `election_open`, which the kernel's election still reads) eight rows give a table: `default_content`, `default_standing`,
+At policy pin 48f8195b (CIRISConstitution rc24 `53f85465`) eight rows give a table: `default_content`, `default_standing`,
 `default_irreversible`, `community_invite`, `self_roster_add`, `self_roster_evict`, `moderation_action` and
 `moderation_overturn`. `accord_halt` is refused on its `local` concluder, and `family_lone_admit` on its `cancel_rule`: the kernel
 builds that window itself, with the family's own length.
@@ -1532,7 +1532,7 @@ rotation of the key is a further end (the binding must be in its past, or held f
 nothing; `contact` reads the node key by the act rule too (as ruled), so a binding a bounded revocation of the node key spares (in its past, dated before the moment, or
 held first) stands here and not to `live_owner`. For the owner's statement key the two agree (`tests/contact_end.rs`).
 
-## A family's lone admission of a member whose keys are lost (`window::lone_admission`, next release): what a store presents and supplies
+## A family's lone admission of a member whose keys are lost (`window::lone_admission`, 0.13.0): what a store presents and supplies
 
 CC 3.3.4 "A member whose keys are lost", CC 3.3.6.4, CC 4.5.13 (the policy row `family_lone_admit`); the rules page is `models/causal_kernel/FAMILY_LONE_ADMIT.md`.
 One member of a family proposes a person whose seat's keys are all lost, the person accepts, and after the family's window a landing seats them as a member, unless

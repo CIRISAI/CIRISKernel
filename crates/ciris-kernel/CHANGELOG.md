@@ -6,7 +6,7 @@ Voting. Pinned text: CIRISConstitution rc24 `53f85465` (202 families).
 
 **What a user notices.** A room whose last moderator has gone chooses a new one: its members rank up to three names, and where everybody has voted the result is there at once, otherwise after a day. Until then the room is locked: everything in it stays readable, and nobody posts, joins or is removed. A family lets a person back in after they lose every key, if nobody objects within three days. A report on which votes were cast but nothing carried keeps the item behind a notice.
 
-**Before a host ships this: a room without a moderator reads as locked from its founding**, a chat of two as any other, whenever it was founded (CC 4.5.13, no exception for small rooms). A host that has founded rooms without one gives their people the election, or a new room, in the same release. And a host with a `CutSpec` of its own answers `room_locked`, `election_counts`, `election_stands` and `family_lone_stands`: left out, every community reads as locked and nobody can be elected. `seat::election_wiring` names the ones left out.
+**Before a host ships this: a room without a moderator reads as locked from its founding**, a chat of two as any other, whenever it was founded (CC 4.5.13, no exception for small rooms). A host that has founded rooms without one gives their people the election, or a new room, in the same release. And a host with a `CutSpec` of its own answers `room_locked`, `election_counts`, `election_stands` and `family_lone_stands`: left out, every community reads as locked and nobody can be elected. `seat::election_wiring` names the ones left out of the first three; `family_lone_stands` it does not check.
 
 **Breaking for a host**
 
@@ -44,7 +44,7 @@ Voting. Pinned text: CIRISConstitution rc24 `53f85465` (202 families).
 
 **New in the tables**
 
-- **The policy tables in `data/`** are the Constitution's at `53f85465` (policy pin 48f8195b), with one dropped row kept, `election_open`, which the kernel's election still reads. Take both the acts table and the policy table: (admit, member, family) now lists `family_lone_admit`, and `self_roster_evict`'s `target_voice` reads `assent`, as the kernel already answered.
+- **The policy tables in `data/`** are the Constitution's at `53f85465` (policy pin 48f8195b), unchanged; the row `election_open` is gone. Take both the acts table and the policy table: (admit, member, family) now lists `family_lone_admit`, and `self_roster_evict`'s `target_voice` reads `assent`, as the kernel already answered.
 - `duty_seat:end` (CC 3.1.3, CC 4.5.13 "Recall"): the row that ends one holder's seat for one duty, however the holder was seated. The seat reading is unchanged: present it as a counted `SeatKind::Unseat` of that duty, as ADOPTING.md says. It is placed in its room, its voices are the room's members, and a withdrawal of it concludes nothing.
 
 **Same signature, different answer** (`seat::seat_rule`, `seat::SeatRow::protocol_entrenched`; CC 3.3.4 "Consensus-protocol amendment", ruled 2026-12-25)
@@ -56,7 +56,8 @@ Voting. Pinned text: CIRISConstitution rc24 `53f85465` (202 families).
 - **A removal from a device list found through the acts table** (`window::rule_bound`, `window::outcome_bound`; CC 3.3.6.4). Where the opener's window name is not `self_roster_evict`, the removed device was counted as any other device of the list, so its own objection counted toward refusing its removal. It is now read by the act the opener proposes, as with the name: its assent counts as one voice, and its objection is no voice and only stops the one-day path. A host whose openers carry that window name sees no change.
 - **A vote in which nothing carries** (CC 4.5.13, "How the fallback closes"; ruled 2026-12-24). Where members voted on a report and neither side carried, a tie or a single vote below the floor, the item goes behind the notice when the window closes. It was removed. Only a report on which no vote was counted is removed.
 
-**Not in this release**: the moderator election as the text now states it (CC 4.5.13 "The moderator election", `ballot:moderator_decline`); it is the next one. Until then the kernel's election reads an opening row, `election_open`.
+**Not in this release**: ordinary polls (the count is here, no poll opens); the landing that closes a duty seat whose stated end has passed; the way back for a `founder_only` family whose only founder lost every key.
+
 ## [0.12.3]
 
 **What a user notices.** Somebody cut off from a call gets back in as soon as another person in it has joined the line the room follows. Until now that person's device had to change the call first. A patch: no signature changes, no new accessor. Pinned text: CIRISConstitution rc24 `53f85465`, CC 5.1 "A reader's start" (the sentence on a row that names no roster head).

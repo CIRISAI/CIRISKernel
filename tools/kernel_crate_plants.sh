@@ -3137,7 +3137,8 @@ plant 'regime: the membership is not compared' src/seat.rs '(m, _) => flag(rec, 
 plant 'regime: the founding records of one key are read apart' src/seat.rs 'let anc: Vec<usize> = if self.hm.is_empty() {' 'let anc: Vec<usize> = if true {'
 plant 'regime: a flag or membership not read reads as equal' src/seat.rs 'Fact::Unread => Held::Unread(r.id()),' 'Fact::Unread => Held::Absent,'
 plant 'regime: a policy not read reads as equal' src/seat.rs 'Fact::Unread => Held::Unread(rec.id()),' 'Fact::Unread => Held::Absent,'
-plant 'regime: two tips under one version that leaves a member unread are two regimes' src/seat.rs '                (p, e, po, m, own)' '                (p, e, po, m, if [matches!(e, Held::Unread(_)), matches!(po, Held::Unread(_)), matches!(m, Held::Unread(_))].contains(&true) { Some(t) } else { own })'
+plant 'regime: two tips under one version that leaves a member unread are two regimes' src/seat.rs '                (p, e, po, m, own)' '                let own = if matches!(e, Held::Unread(_)) || matches!(po, Held::Unread(_)) || matches!(m, Held::Unread(_)) { Some(t) } else { own };
+                (p, e, po, m, own)'
 plant 'regime: a change that states no membership reads public, not the founding record'"'"'s' src/seat.rs '(Fact::Unstated, Some(f)) if f.id() != rec.id() =>' '(Fact::Unstated, Some(f)) if false && f.id() != rec.id() =>'
 plant 'key_grant: only the first head a row names is read' src/seat.rs 'let heads: Vec<R::Id> = g.row(i).head().to_vec();' 'let heads: Vec<R::Id> = g.row(i).head().iter().take(1).cloned().collect();'
 
