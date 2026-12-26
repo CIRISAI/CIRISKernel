@@ -2935,7 +2935,9 @@ pub fn seat_ends<R: SeatRow, S: CutSpec<R>>(
                 && same_person(pp, r.signer(), signer);
             resigns
                 || ends_of(Some(law), &by, r).iter().any(|(k, sc, o)| {
-                    o.as_ref() == Some(obj) && matches!(*sc, Some("moderate") | Some("duty") | Some("member")) && *k == signer
+                    o.as_ref() == Some(obj)
+                        && matches!(*sc, Some("moderate") | Some("duty") | Some("member"))
+                        && *k == signer
                 })
         })
         .collect()

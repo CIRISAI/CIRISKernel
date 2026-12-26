@@ -609,7 +609,8 @@ where
     S: crate::cut::CutSpec<R>,
 {
     use crate::seat::{
-        content_withhold, lifts_of, lone_act_in_force, persons_over, row_counts, same_person, seat_ends, Seats, Withhold,
+        content_withhold, lifts_of, lone_act_in_force, persons_over, row_counts, same_person, seat_ends, Seats,
+        Withhold,
     };
     let g = &c.g;
     let f = g.row(fi);
@@ -632,7 +633,8 @@ where
             x.flag_withdraws() == Some(f.id()) && same_person(&pp, x.signer(), f.signer())
         })
         .collect();
-    let keeps: Vec<usize> = ws.iter().copied().filter(|&w| row_counts(c, law, &q, &pp, w, f.signer(), &obj, own)).collect();
+    let keeps: Vec<usize> =
+        ws.iter().copied().filter(|&w| row_counts(c, law, &q, &pp, w, f.signer(), &obj, own)).collect();
     let late: Vec<usize> = ws.iter().copied().filter(|w| !keeps.contains(w)).collect();
     if !lifts.is_empty() {
         if keeps.iter().any(|&k| lifts.iter().any(|&l| g.in_past(k, l))) {
