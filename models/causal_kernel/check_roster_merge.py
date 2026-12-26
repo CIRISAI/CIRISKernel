@@ -13,6 +13,7 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 sys.dont_write_bytecode = True
 import seat as ST  # noqa: E402
+ST.LAW_LOCK[0] = "not_read"      # law.lock: these worlds test the count on a roster; the lock has its own checks (check_election.py)
 import checkpoint as CP  # noqa: E402
 import check_count_heads as CH  # noqa: E402
 

@@ -53,6 +53,12 @@ struct FRow {
     record: bool,
     grant: Option<(String, String, u64)>,
     grant_room: Obj<String, String>,
+    /// A withdrawal's target, a resignation, and the key a revocation row revokes (only the rows the variants below add).
+    target: Option<String>,
+    resigns: bool,
+    revokes: Option<String>,
+    /// An acceptance's offer.
+    of: Option<String>,
 }
 
 impl Row for FRow {
@@ -144,6 +150,18 @@ impl SeatRow for FRow {
     fn private_room(&self) -> bool {
         self.private_room
     }
+    fn target(&self) -> Option<&String> {
+        self.target.as_ref()
+    }
+    fn resigns(&self) -> bool {
+        self.resigns
+    }
+    fn of(&self) -> Option<&String> {
+        self.of.as_ref()
+    }
+    fn key_revocation(&self) -> Option<&String> {
+        self.revokes.as_ref()
+    }
 }
 
 impl WindowRow for FRow {
@@ -171,6 +189,9 @@ impl KeyEndRow for FRow {
             sigs: std::slice::from_ref(&self.signer),
             end: EndRule::Forbidden,
         })
+    }
+    fn revocation(&self) -> Option<(&String, Option<i64>)> {
+        self.revokes.as_ref().map(|k| (k, Some(0)))
     }
     fn instant(&self) -> Option<i64> {
         self.asserted
@@ -280,6 +301,10 @@ fn row(j: &J, room: &Obj<String, String>) -> FRow {
             (g[0].s().into(), g[1].s().into(), g[2].i() as u64)
         }),
         grant_room: room.clone(),
+        target: None,
+        resigns: false,
+        revokes: None,
+        of: None,
     }
 }
 
@@ -313,11 +338,43 @@ impl CutSpec<FRow> for Keyed<'_> {
     fn key_view(&self) -> Option<&dyn KeyView<String, String>> {
         self.0
     }
+    // the election and the lock, answered through the kernel as an adopter does (ADOPTING)
+    fn election_counts(
+        &self,
+        c: &Concluded<'_, FRow>,
+        law: &SeatLaw,
+        ai: usize,
+        p: &[usize],
+        untaken: &BTreeSet<String>,
+    ) -> bool {
+        seat::election_counts(c, law, self, ai, p, untaken)
+    }
+    fn election_stands(
+        &self,
+        c: &Concluded<'_, FRow>,
+        law: &SeatLaw,
+        void: &BTreeSet<usize>,
+        untaken: &BTreeSet<String>,
+    ) -> Option<BTreeSet<usize>> {
+        Some(seat::election_stands(c, law, self, void, untaken))
+    }
+    fn room_locked(
+        &self,
+        c: &Concluded<'_, FRow>,
+        law: &SeatLaw,
+        obj: &Obj<String, String>,
+        untaken: &BTreeSet<String>,
+    ) -> bool {
+        seat::room_locked_in(c, law, self, obj, untaken)
+    }
 }
 
+/// The law the rooms are read under: the lock READ as the text has it (a room with no duty holder is locked), the way a store reads it.
 fn law() -> SeatLaw {
     let mut law = law_of(fixture("seat.json").at("law"));
     law.ticks_per_second = 1000;
+    law.lock = seat::LockLaw::AsText;
+    law.early_close = seat::EarlyClose::On;
     law
 }
 
@@ -422,5 +479,213 @@ fn a_grant_costs_what_the_rooms_rows_cost() {
             assert!(each < l * 4, "{n} people: {each} reads a grant, two fewer {l}");
         }
         last = Some(each);
+    }
+}
+
+/// Three sets of the same rooms (`which`): as presented; one member has left and one device is revoked; the first moderator laid down and
+/// another member holds the duty (conferred by the lone holder, accepted). The rows added are in the past of every row that comes after
+/// the admission they follow (each names them), so every later question is asked over a past that holds them.
+fn variant(room: &Obj<String, String>, rows: &[FRow], which: usize) -> Vec<FRow> {
+    let blank = |id: &str, signer: &str, kind: SeatKind| FRow {
+        id: id.into(),
+        names: Vec::new(),
+        signer: signer.into(),
+        kind,
+        to: Vec::new(),
+        scope: None,
+        obj: Some(room.clone()),
+        conf: None,
+        cosigners: Vec::new(),
+        subjects: Vec::new(),
+        head: Vec::new(),
+        cites: Vec::new(),
+        protocol: None,
+        group_kind: None,
+        group_id: None,
+        policy: None,
+        duty_holders: Vec::new(),
+        answers: None,
+        expires: None,
+        asserted: Some(30_130),
+        signing_key: true,
+        room: None,
+        private_room: false,
+        record: false,
+        grant: None,
+        grant_room: room.clone(),
+        target: None,
+        resigns: false,
+        revokes: None,
+        of: None,
+    };
+    let founding = rows.iter().find(|r| r.private_room).expect("the room's founding record");
+    let rid = founding.id.clone();
+    let mod_key = founding.duty_holders[0].1[0].clone();
+    // the admissions of the room, in the order the fixture has them: after which the added rows come
+    let admits: Vec<&FRow> = rows
+        .iter()
+        .filter(|r| r.kind == SeatKind::Offer && r.conf == Some(Conf::Group) && r.obj.as_ref() == Some(room))
+        .collect();
+    let (first, last) = (admits[0], admits[admits.len() - 1]);
+    let mut adds: Vec<FRow> = Vec::new();
+    let after: &FRow;
+    match which {
+        0 => after = last,
+        1 => {
+            // the last admitted member leaves; a device key (a record of its own) is revoked
+            let mut leave = blank("x_leave", &last.to[0], SeatKind::Withdraw);
+            leave.resigns = true;
+            leave.names = vec![last.id.clone()];
+            leave.head = vec![last.id.clone()];
+            let mut dev = blank("x_dev", "kdev", SeatKind::Other);
+            dev.record = true;
+            dev.obj = None;
+            let mut revoke = blank("x_revoke", "kdev", SeatKind::Other);
+            revoke.revokes = Some("kdev".into());
+            revoke.obj = None;
+            revoke.names = vec!["x_dev".into()];
+            adds = vec![leave, dev, revoke];
+            after = last;
+        }
+        _ => {
+            // the first admitted member is conferred the duty by the lone holder, accepts; then the first moderator lays it down
+            let other = first.to[0].clone();
+            let mut conf = blank("x_conf", &mod_key, SeatKind::Offer);
+            conf.conf = Some(Conf::Own);
+            conf.scope = Some("moderate".into());
+            conf.to = vec![other.clone()];
+            conf.names = vec![first.id.clone()];
+            let mut acc = blank("x_acc", &other, SeatKind::Accept);
+            acc.of = Some("x_conf".into());
+            acc.scope = Some("moderate".into());
+            acc.names = vec!["x_conf".into()];
+            let mut down = blank("x_down", &mod_key, SeatKind::Withdraw);
+            down.target = Some(rid.clone());
+            down.scope = Some("moderate".into());
+            down.names = vec!["x_conf".into(), "x_acc".into()];
+            adds = vec![conf, acc, down];
+            after = first;
+        }
+    }
+    let pos = rows.iter().position(|r| r.id == after.id).expect("the row the added rows follow");
+    let tail = adds.last().map(|a| a.id.clone());
+    let mut out: Vec<FRow> = Vec::new();
+    for (i, r) in rows.iter().enumerate() {
+        let mut r = clone_row(r);
+        if i > pos && !r.record && (r.obj.as_ref() == Some(room) || r.grant.is_some()) {
+            r.names.extend(tail.iter().cloned());
+            // the row that followed the admission names the newest counted change as its head
+            for h in r.head.iter_mut() {
+                // the lone holder's conferral is a counted change of the room; a lay-down is none (it is read at the reader's line)
+                if which == 2 && *h == after.id {
+                    *h = "x_conf".into();
+                }
+            }
+        }
+        out.push(r);
+    }
+    // the added rows come in the order of the fixture after the row they follow
+    let at = pos + 1;
+    for (k, a) in adds.into_iter().enumerate() {
+        out.insert(at + k, a);
+    }
+    out
+}
+
+fn clone_row(r: &FRow) -> FRow {
+    FRow {
+        id: r.id.clone(),
+        names: r.names.clone(),
+        signer: r.signer.clone(),
+        kind: r.kind,
+        to: r.to.clone(),
+        scope: r.scope.clone(),
+        obj: r.obj.clone(),
+        conf: r.conf,
+        cosigners: r.cosigners.clone(),
+        subjects: r.subjects.clone(),
+        head: r.head.clone(),
+        cites: r.cites.clone(),
+        protocol: r.protocol.clone(),
+        group_kind: r.group_kind.clone(),
+        group_id: r.group_id.clone(),
+        policy: r.policy.clone(),
+        duty_holders: r.duty_holders.clone(),
+        answers: r.answers.clone(),
+        expires: r.expires,
+        asserted: r.asserted,
+        signing_key: r.signing_key,
+        room: r.room.clone(),
+        private_room: r.private_room,
+        record: r.record,
+        grant: r.grant.clone(),
+        grant_room: r.grant_room.clone(),
+        target: r.target.clone(),
+        resigns: r.resigns,
+        revokes: r.revokes.clone(),
+        of: r.of.clone(),
+    }
+}
+
+/// The reads of one grant over a room's set, averaged over its grants, and the answers: with the lock read or not they must be the same.
+fn grant_reads(rows: &[FRow], law: &SeatLaw) -> (u64, Vec<String>) {
+    let base: Vec<&FRow> = rows.iter().filter(|r| r.grant.is_none()).collect();
+    let grants: Vec<&FRow> = rows.iter().filter(|r| r.grant.is_some()).collect();
+    READS.with(|c| c.set(0));
+    let mut answers = Vec::new();
+    for g in &grants {
+        let set: Vec<&FRow> = base.iter().copied().chain([*g]).collect();
+        let got = over(&set, law, |c, spec| {
+            key_grant::concludes(c, law, spec, &g.id, &|_| Sealed::Refused, true, None, None)
+        });
+        answers.push(format!("{}: {got:?}", g.id));
+    }
+    (READS.with(|c| c.get()) / grants.len() as u64, answers)
+}
+
+/// What reading the lock costs a grant in a room where somebody has left, a device is revoked, or the first moderator laid down (CC 4.5.13).
+/// The lock is read at every admission, removal and proposal of the room; a question that took the answer "not locked" without building
+/// the seats costs nearly what it costs with the lock off; one that had to build them for every row cost six times as much (0.13, measured).
+/// At every size: no more than one and a half times the reads with the lock off, for each set.
+#[test]
+fn reading_the_lock_costs_little_whoever_has_left() {
+    let on = law();
+    let mut off = law();
+    off.lock = seat::LockLaw::NotRead;
+    for which in 0..3usize {
+        let mut last: Option<u64> = None;
+        for (n, room, rows, _) in rooms() {
+            let rows = variant(&room, &rows, which);
+            let ((without, a_off), (with, a_on)) = (grant_reads(&rows, &off), grant_reads(&rows, &on));
+            assert_eq!(a_off, a_on, "set {which}, {n} people: reading the lock changes an answer");
+            eprintln!("    first answer: {}", a_on[0]);
+            let concluding = a_on.iter().filter(|a| a.contains("Concludes(")).count();
+            eprintln!("  set {which}, {n} people: {without} reads with the lock off, {with} with it read ({concluding} of {} grants conclude)", a_on.len());
+            assert!(
+                2 * with <= 3 * without,
+                "set {which}, {n} people: {with} reads with the lock read, more than one and a half times {without}"
+            );
+            // the room's own cost grows as the existing test holds it (what it adds, not the lock's, is what this one measures)
+            if let (Some(l), 0) = (last, which) {
+                assert!(with < l * 4, "set {which}, {n} people: {with} reads a grant, two fewer {l}");
+            }
+            last = Some(with);
+        }
+    }
+}
+
+#[test]
+#[ignore]
+fn debug_variant() {
+    let law = law();
+    for (n, room, rows, _) in rooms().into_iter().take(1) {
+        for which in 1..3 {
+            let rows = variant(&room, &rows, which);
+            let all: Vec<&FRow> = rows.iter().collect();
+            over(&all, &law, |c, _| {
+                let out: Vec<&String> = (0..c.g.len()).filter(|&i| !c.concluded(i)).map(|i| &c.g.row(i).id).collect();
+                eprintln!("set {which} {n}: not concluded {out:?}");
+            });
+        }
     }
 }

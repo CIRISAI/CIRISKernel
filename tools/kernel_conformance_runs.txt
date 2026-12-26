@@ -87,7 +87,6 @@ the route row in force, an eviction presented as withdrawals (check_route_row.py
 the route row in force, a pinned seat and an ended key (check_route_row.py histories)
 the route row in force, histories built row by row (check_route_row.py)
 the route row in force, one row not held (undecided, never a wrong bit)
-the ruled election close (check_election_close.py)
 the trust root's lineage against check_root.py
 the suites in force against check_root_suites.py
 the trust walk from rows against check_trust_rows.py
@@ -193,6 +192,7 @@ the keys one step from a key (check_owner_lane.py O12)
 the links followed to their end (check_owner_lane.py O12)
 what a statement speaks for (check_key_person.py)
 a finished decision over persons (check_window_person.py)
+a family's lone admission of a member whose keys are lost (check_family_lone_admit.py)
 a landed lone eviction is an end everywhere (check_key_person.py)
 a landing by the author's other device (check_author_device.py)
 a person's nodes across their devices (check_node_claims.py)
@@ -227,3 +227,13 @@ a row in an answer touches its question
 a row that changes the known set touches every part
 the gather over a store of its own is the full reading (every row as the arriving one)
 a roster change that does not name its roster waits, and answers nothing else
+a key grant naming several heads (check_key_grant.py)
+a grant naming several heads is in force at a row (check_key_grant.py lane A)
+the regime of a tip (check_regime.py)
+a host that reads none of the regime members (check_regime.py)
+poll_count.py: the count of a choice from a tally
+the host's answer for a room against check_election.py (locked, since, id)
+the moderator election's acceptances against check_election.py and check_election_close.py
+the election and the lock read alike for every reader
+the pass's memo of the lock against the model's rows concluded
+the lock's shortcuts against the seats

@@ -11,8 +11,9 @@ use std::collections::BTreeSet;
 /// flag no rule reads (no flag on a row waives the seated key's acceptance: the cases carry it to show it waives
 /// nothing); `family_key_id`, a family record's key, which nothing signs as (a family is keyless); `name`, a record's
 /// metadata (an amendment the entrenchment allows); `device_label`, a device label a row's body states, which the
-/// election's fork never reads as the signing key (the verified key is `SeatRow::signing_key`, `dev` here).
-const IGNORED: [&str; 6] = ["consent", "device_label", "family", "family_key_id", "id", "name"];
+/// election's fork never reads as the signing key (the verified key is `SeatRow::signing_key`, `dev` here);
+/// `typ`, the identity type a key record states, which no seat rule reads (a rotation is read by the key it succeeds).
+const IGNORED: [&str; 7] = ["consent", "device_label", "family", "family_key_id", "id", "name", "typ"];
 
 /// Keys no rule reads in one fixture, each with its reason: `of` on a room-content receipt
 /// (`conferral_content.json`, `conferral_content_worlds.json`) names the content row it receipts, which its `names`

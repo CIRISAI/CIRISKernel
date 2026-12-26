@@ -5,9 +5,7 @@
 mod common;
 use ciris_kernel::cut::{Cut, Status};
 use ciris_kernel::layers::{conclude, kept, Past};
-use ciris_kernel::seat::{
-    self, election_closed, members_at, seat_rule, Obj, Policy, Root, SeatKind, SeatLaw, SeatRow, Seats,
-};
+use ciris_kernel::seat::{self, members_at, seat_rule, Obj, Policy, Root, SeatKind, SeatLaw, SeatRow, Seats};
 use ciris_kernel::window::{self, Outcome, WindowSpec};
 use ciris_kernel::withdraws;
 use common::*;
@@ -21,7 +19,7 @@ struct World {
 impl World {
     fn rule(&self, name: &str, p: &Past<'_, '_, TRow>) -> bool {
         let r = p.row();
-        let spec = DictCut;
+        let spec = ElectCut;
         match name {
             "window" => {
                 let why = window::rule_why(p, &|w| self.windows.get(w).cloned(), &self.law, &spec);
@@ -95,11 +93,17 @@ fn seat_scenarios() {
             sc.at("refs").obj().iter().map(|(k, v)| (k.clone(), v.s().to_string())).collect();
         let rows = rows_with_refs(sc.at("rows").arr(), &refs);
         let a = sc.at("a");
-        // a scenario read under another table of what a seat holds carries it (`holds`)
-        let own_law = sc.get("holds").map(|h| World {
-            law: SeatLaw { holds: h.obj().iter().map(|(k, v)| (k.clone(), v.strs())).collect(), ..w.law.clone() },
-            windows: w.windows.clone(),
-        });
+        // a scenario read under another law carries it: the table of what a seat holds (`holds`), the lock and the early close
+        let mut own = World { law: w.law.clone(), windows: w.windows.clone() };
+        if let Some(h) = sc.get("holds") {
+            own.law.holds = h.obj().iter().map(|(k, v)| (k.clone(), v.strs())).collect();
+        }
+        if let Some(l) = sc.get("law") {
+            own.law.lock = if l.at("lock").s() == "not_read" { seat::LockLaw::NotRead } else { seat::LockLaw::AsText };
+            own.law.early_close =
+                if l.at("early_close").s() == "off" { seat::EarlyClose::Off } else { seat::EarlyClose::On };
+        }
+        let own_law = Some(own);
         let w = own_law.as_ref().unwrap_or(&w);
         let c = conclude(kept(&rows, |_| true), |p| w.rule(&name, p), None);
         let mut cmp = |ok: bool, what: String| {
@@ -118,7 +122,7 @@ fn seat_scenarios() {
         for (i, w) in want_c.iter().enumerate() {
             cmp(c.concluded(i) == *w, format!("concluded {}", c.g.row(i).id));
         }
-        let spec = DictCut;
+        let spec = ElectCut;
         let cut = Cut::new(&c, &spec);
         for (i, ws) in a.at("cut").arr().iter().enumerate() {
             cmp(status_word(cut.status(i)) == ws.s(), format!("cut status {}", c.g.row(i).id));
@@ -179,10 +183,6 @@ fn seat_scenarios() {
             }
         }
         // an election's close, asked by name (check_election.py's CLOSE_CASES)
-        if let Some(cl) = sc.get("closed") {
-            let (s, want) = (cl.arr()[0].s().to_string(), cl.arr()[1].b());
-            cmp(election_closed(&c, &w.law, &spec, &s, None) == want, format!("election closed by {s}"));
-        }
         // whether an act is in force, asked by name (check_lone_acts.py's CASES)
         if let Some(fs) = sc.get("in_force") {
             for f in fs.arr() {

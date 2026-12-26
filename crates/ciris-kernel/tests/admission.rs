@@ -10,7 +10,7 @@ use ciris_kernel::seat::{
     group_of, live_owner, live_owner_in, live_owner_in_unstated, nodes_of, proposal_state, seat_rule, widening_enabled,
     Obj, ProposalState, Rivals, Seats,
 };
-use common::{fixture, law_of, report, rows_with_refs, sorted_ids, DictCut, J};
+use common::{fixture, report, rows_with_refs, seat_law, sorted_ids, DictCut, J};
 use std::collections::BTreeMap;
 
 fn refs_of(c: &J) -> BTreeMap<String, String> {
@@ -20,7 +20,7 @@ fn refs_of(c: &J) -> BTreeMap<String, String> {
 #[test]
 fn admission_replay() {
     let fx = fixture("admission.json");
-    let law = law_of(fixture("seat.json").at("law"));
+    let law = seat_law(&fx);
     let room = Obj::Row("g".to_string());
     let (mut cases, mut bad) = (0, 0);
     for c in fx.at("cases").arr() {
@@ -148,7 +148,7 @@ fn admission_replay() {
 #[test]
 fn proposal_state_replay() {
     let fx = fixture("admission.json");
-    let law = law_of(fixture("seat.json").at("law"));
+    let law = seat_law(&fx);
     let (mut cases, mut bad) = (0, 0);
     for c in fx.at("states").arr() {
         let name = c.at("name").s();

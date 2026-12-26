@@ -5,13 +5,13 @@
 mod common;
 use ciris_kernel::layers::{conclude, kept};
 use ciris_kernel::seat::{for_reader, seat_rule, Obj, Seats};
-use common::{fixture, law_of, report, rows_with_refs, DictCut};
+use common::{fixture, report, rows_with_refs, seat_law, DictCut};
 use std::collections::BTreeMap;
 
 #[test]
 fn roster_merge_replay() {
     let fx = fixture("roster_merge.json");
-    let law = law_of(fixture("seat.json").at("law"));
+    let law = seat_law(&fx);
     let spec = DictCut;
     let obj = Obj::Row("g".to_string());
     let (mut cases, mut bad) = (0, 0);

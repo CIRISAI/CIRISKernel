@@ -63,7 +63,7 @@ def room(r, t=10, two=True, **kw):
         kw["asserted_at"] = t
     if two:
         kw["cohort_subkind"] = "pair"
-    return ST.found(r, "F", ("F",), **kw)
+    return ST.found(r, "F", ("F",), {"moderate": ("F",)}, **kw)
 
 
 def seat(r, k, n="", head=None, names=()):
@@ -104,7 +104,7 @@ def ROSTER(r, *ks):
     return ("roster", r, sorted(ks))
 
 
-PRIV = lambda r, t=30: ST.found(r, "F", ("F",), asserted_at=t, cohort_subkind="pair", membership="private")
+PRIV = lambda r, t=30: ST.found(r, "F", ("F",), {"moderate": ("F",)}, asserted_at=t, cohort_subkind="pair", membership="private")
 
 
 def VOICES(**rooms):
@@ -122,7 +122,7 @@ def pseat(r, k):
     return ST.offer("sp%s%s" % (r, k), "F", k, "member", r, "group", (r,), head=(r,), policy="community_invite", cosigners=(k,))
 
 
-X3 = ST.found("x2", "F", ("F", "a", "b"), cosigners=("a", "b"), asserted_at=40, cohort_subkind="pair")      # a room founded with all three seated
+X3 = ST.found("x2", "F", ("F", "a", "b"), {"moderate": ("F",)}, cosigners=("a", "b"), asserted_at=40, cohort_subkind="pair")      # a room founded with all three seated
 XF = ST.resignation("oFx2", "F", "x2", ("x2",))                                                    # the founder leaves it
 X3EV = ST.unseat("x2ev", "F", "b", "member", "x2", "group", ("x2",), head=("x2",), cosigners=("a",))   # b removed by a count of two
 WITH_NAMES = lambda r, n: dict(r, names=tuple(r["names"]) + tuple(n))
@@ -234,7 +234,7 @@ CASES += [
 ]
 def founded_as(r, t, **kw):
     """A room whose FIRST version (the founding row) carries `kw` (cohort_subkind, pair_before: the host's bridge), both persons seated."""
-    return [ST.found(r, "F", ("F",), asserted_at=t, **kw), seat(r, A), seat(r, B)]
+    return [ST.found(r, "F", ("F",), {"moderate": ("F",)}, asserted_at=t, **kw), seat(r, A), seat(r, B)]
 
 
 LATER = lambda r, **kw: CK.row("v2" + r, "note", "F", (r,), obj=r, **kw)        # a later version of the community's record: no founding row

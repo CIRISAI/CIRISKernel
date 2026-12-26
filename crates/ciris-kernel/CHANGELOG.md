@@ -1,5 +1,63 @@
 # Changelog — ciris-kernel
 
+## [0.13.0]
+
+Voting. Pinned text: CIRISConstitution rc24 `53f85465` (202 families).
+
+**What a user notices.** A room whose last moderator has gone chooses a new one: its members rank up to three names, and where everybody has voted the result is there at once, otherwise after a day. Until then the room is locked: everything in it stays readable, and nobody posts, joins or is removed. A family lets a person back in after they lose every key, if nobody objects within three days. A report on which votes were cast but nothing carried keeps the item behind a notice.
+
+**Before a host ships this: a room without a moderator reads as locked from its founding**, a chat of two as any other, whenever it was founded (CC 4.5.13, no exception for small rooms). A host that has founded rooms without one gives their people the election, or a new room, in the same release. And a host with a `CutSpec` of its own answers `room_locked`, `election_counts`, `election_stands` and `family_lone_stands`: left out, every community reads as locked and nobody can be elected. `seat::election_wiring` names the ones left out of the first three; `family_lone_stands` it does not check.
+
+**Breaking for a host**
+
+- `moderation::Vote` gains `Uncarried`, and `moderation::Vote::read` takes a last argument `counted: Option<bool>`: whether any vote on the report was counted. `Some(false)` only where you know that none was; `None` where you cannot say.
+- `moderation::item_state` takes `window_closed`, after `vote`: whether the report's window has closed at your instant.
+- **Tips under different record versions now wait at their common members until the host answers three new `SeatRow` items** (CC 2.7.8, "The protocol and policy in force at a head": the record version's `consensus_protocol`, `consensus_protocol_entrenched`, `policy` and, for a room, `membership`, "compared by equality"). `seat::SeatRow::regime_entrenched()`, `regime_policy()` and `regime_membership()` each return `seat::Fact`: `Unread` (the default), `Unstated` or `Stated(v)`. **The default is `Unread`, and a member the host does not read is equal to nothing but itself**, so two tips under two different record versions wait at the members common to them. Two tips under one record version are equal with nothing read, and a host that answers none of the three still folds tips that stand on one version. Before 0.13.0 the kernel compared the protocol and a founders' seating only, so tips under two versions that differ in one of the other three folded; they now wait.
+
+**The moderator election and the lock, as CC 4.5.13 and CC 4.5.4 state them at `53f85465`** (the model first: `models/causal_kernel/ELECTION.md`, rules R1 to R28, each with a case and a planted break).
+
+- **Nothing signed opens an election** and there is no opening, receipt or close. `SeatKind::ElectionOpen`, the `election_open` act, `seat::election_closed` and the election-close test and fixture are gone. A community with no duty holder is locked; its election's id is named by what every node holds (`seat::ElectionId`).
+- **An acceptance concludes over its own causal past and stands over the rows held** (`CutSpec::election_counts`, `CutSpec::election_stands`): its id, the lock, its set (exactly the election's ballots, withdrawals, declines, resignations and the rows that show a person has no key that stands), the electorate (a person with no key that stands is no voter and no candidate; the count reads no age row and no guardian's binding), the floor of two, the ranked count with options no first choice counts going out together, a decline struck and recounted, the ballot window and the candidate's grace on one member's own two instants, the early close where every person of the electorate has a counted ballot in the set, and the larger set standing (two different sets of equal size stand for nobody).
+- **The lock** (`seat::LockLaw`, `seat::LOCK_CLASSES`, reason `community_locked`): a counted act, a proposal of an admission and every acceptance of one over a locked room are stopped; the election's own rows, a resignation, a person's own withdrawal and a vote on a moderation action are not. A host asks `seat::room_answer`.
+- **Fail closed**: `election_counts` and `election_stands` (default no), `room_locked` (default locked). A hand-built law states `lock`.
+- `seat::registered_agents` hold no duty as a person; a revoked device key that held a duty stays a holder where its person has another key that stands.
+- `poll` counts a choice from a tally with the same ranked count (no poll opens in this release).
+- **Breaking for a host**: `Act::ElectionOpen` and `SeatKind::ElectionOpen` are removed; a store presents `SeatRow::election_id`, `set`, `window_cand`, `window_held`, `election_grace_secs` and answers the three `CutSpec` items above.
+
+**Added**
+
+- **A family's lone admission of a member whose keys are lost** (CC 3.3.4, CC 3.3.6.4, CC 4.5.13, the policy row `family_lone_admit`; ruled 2026-12-25). One member proposes the person, the person accepts, and after the family's window a landing seats the person as a member, unless another member objected. `window::lone_admission(c, law, spec, proposal, waiting)` answers `LoneAdmission::{Seats, Refused, Contested, Pending, Nothing(LoneReason), Waits}`, with the text's tokens (`as_str`, `LoneReason::as_str`); `ProposalState::Joined(landing)` is also the answer for a person seated so. Rules, all read from rows:
+  - The kernel builds the table; the caller supplies no table, no name and no length. The proposer alone, by any live device of theirs, signs the held row (a `WinKind::Receipt` of the proposal) and the landing; the landing is signed by the key that signed its held row. A held row or landing by another member concludes nothing.
+  - One objection by any other member, from any live device of theirs, refuses it at once, a withdrawn objection included; an objection concurrent with the landing is counted again with it (the proposal is `Contested`); one that has the landing in its past counts for nothing. An objection stops only the proposal it names; the person is seated once.
+  - The window's length is the policy member `lone_admit_window_secs` of the family's record version in force at the head the proposal names: absent, not a number, or under 259 200 seconds it reads as 259 200, and where two concurrent versions differ the longer is read. The landing must also come before the proposal's `expires_at`. Instants are `SeatRow::asserted()` of the held row and the landing, in `SeatLaw::ticks_per_second` units (0 reads as 1000); a missing instant, or a length that overflows an instant, never elapses.
+  - The landing seats the person as a member and is a roster head: a counted row that names it counts the person, one naming the earlier head does not, and the two are tips. It ends no other seat. The proposal falls where the proposer's seat ended in the landing's past; a counted removal of the proposer beside the landing leaves the person unseated for a reader that holds it, while a resignation of the proposer beside the landing changes nothing (CC 3.3.4; one in the landing's past still makes the proposal fall). Only the member seat is given: a proposal stating the `founder` role lands nothing.
+  - A counted family admission of a member that states no word is `cosigned_act`; one that states `family_lone_admit` seats nobody by its signatures. Where the law binds acts, the row (admit, member, family) must list `family_lone_admit` for the window to exist (the Constitution's table at 44b18b82 or later carries it; the earlier one reads `cosigned_act`, fixed, and the window does not exist).
+- `seat::SeatRow::lone_admit_window()` returns `seat::LoneWindow` (`Unread`, `Unstated`, `Secs(n)`, non-exhaustive). **The default is `Unread`, and an adapter that does not read the field lands nothing**, because an unset fact never gives a shorter window. Return `Unstated` where the record states none or states a value that is not a number. `seat::LONE_ADMIT_FLOOR_SECS` is 259 200.
+
+**Added (several heads)**
+
+- **A key grant that names several roster heads is read at their fold** (CC 2.7.8, CC 3.3.2). A grant whose signer held several tips of the roster names one in `refs.head` and the others in `refs.further_heads`; its signer, its minter and its recipient are read as members of the fold of the tips it names. `seat::members_at_row` reads every entry of `SeatRow::head()`; a host whose `head()` returned `refs.head` alone read such a grant at that one head, and no grant between members of two concurrent admissions concluded. A tip the grant leaves out is not read (CC 2.4.1.1, "An older head"), a tip it names that is not held makes it wait, and a tip behind another named tip adds nothing. `models/causal_kernel/GRANT_HEADS.md` has the cases; `tests/key_grant_heads.rs` replays them in six arrival orders.
+
+**Changed (new trait items)**
+
+- `cut::CutSpec::family_lone_stands(c, law, l, memo, cut_counts)`, default **`false`**: whether landing `l` of a family's lone admission stands. `seat::SeatCut` answers it by `window::family_lone_stands`; a spec that wraps another forwards it (as it forwards `landing_stands`). A spec that does not answer seats nobody by a lone admission.
+
+**New in the tables**
+
+- **The policy tables in `data/`** are the Constitution's at `53f85465` (policy pin 48f8195b), unchanged; the row `election_open` is gone. Take both the acts table and the policy table: (admit, member, family) now lists `family_lone_admit`, and `self_roster_evict`'s `target_voice` reads `assent`, as the kernel already answered.
+- `duty_seat:end` (CC 3.1.3, CC 4.5.13 "Recall"): the row that ends one holder's seat for one duty, however the holder was seated. The seat reading is unchanged: present it as a counted `SeatKind::Unseat` of that duty, as ADOPTING.md says. It is placed in its room, its voices are the room's members, and a withdrawal of it concludes nothing.
+
+**Same signature, different answer** (`seat::seat_rule`, `seat::SeatRow::protocol_entrenched`; CC 3.3.4 "Consensus-protocol amendment", ruled 2026-12-25)
+
+- **A version that names an entrenched head and does not state `consensus_protocol_entrenched: true` concludes nothing.** Stating it false and leaving it out are one act (absent reads false), for a family, a community and an infrastructure record. Before, a change that stated no flag and no protocol (a rename, a role, metadata) concluded, and one that stated a protocol with no flag concluded nothing; the first now concludes nothing too. A host that does not read the flag at all (`protocol_entrenched()` is `None` on every row) sees its changes of an entrenched room stop, the safe side. A version that names several heads is under the entrenched one if any head it names is entrenched. A change of a record that is not entrenched at any head it names is unchanged.
+
+**Same rule, different answer**
+
+- **A removal from a device list found through the acts table** (`window::rule_bound`, `window::outcome_bound`; CC 3.3.6.4). Where the opener's window name is not `self_roster_evict`, the removed device was counted as any other device of the list, so its own objection counted toward refusing its removal. It is now read by the act the opener proposes, as with the name: its assent counts as one voice, and its objection is no voice and only stops the one-day path. A host whose openers carry that window name sees no change.
+- **A vote in which nothing carries** (CC 4.5.13, "How the fallback closes"; ruled 2026-12-24). Where members voted on a report and neither side carried, a tie or a single vote below the floor, the item goes behind the notice when the window closes. It was removed. Only a report on which no vote was counted is removed.
+
+**Not in this release**: ordinary polls (the count is here, no poll opens); the landing that closes a duty seat whose stated end has passed; the way back for a `founder_only` family whose only founder lost every key.
+
 ## [0.12.3]
 
 **What a user notices.** Somebody cut off from a call gets back in as soon as another person in it has joined the line the room follows. Until now that person's device had to change the call first. A patch: no signature changes, no new accessor. Pinned text: CIRISConstitution rc24 `53f85465`, CC 5.1 "A reader's start" (the sentence on a row that names no roster head).

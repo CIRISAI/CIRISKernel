@@ -10,7 +10,7 @@ CC 4.5.13 states over them.
 report_state(secs, r, now)   r: opened (the window's opening instant, None for a report filed privately: no window), keep (a
                   moderator's approve-to-keep is held), withhold (a moderator's withhold stands), lifted (the members' lift
                   undid a withhold or a takedown inside its window), taken_down (a duty holder's takedown notice under a
-                  legal basis stands), vote ("none" | "for" | "against" | "contested"). In this order:
+                  legal basis stands), vote ("none" | "for" | "against" | "contested" | "uncarried"). In this order:
                     taken_down                      "taken_down"  ("a takedown ... executed without a window")
                     withhold or lifted              "gated"       ("An item restored by a lift returns consent-gated ... never
                                                                    restored to plain view"; a withhold is immediate)
@@ -22,14 +22,20 @@ report_state(secs, r, now)   r: opened (the window's opening instant, None for a
                                                                    and state different outcomes leave the proposal contested, and
                                                                    nothing changes: no tombstone is written and no gate is set."
                                                                    Open in plain view however late: the close removes nothing)
-                    window closed, none of these    "removed"     ("report undefended ... content does not survive")
+                    the vote uncarried, the window closed   "gated"  ("Where votes were counted and nothing carries, the item is
+                                                                   consent-gated as where `against` carries, and no tombstone is
+                                                                   written. One counted vote is enough for this")
+                    window closed, no vote counted  "removed"     ("report undefended ... content does not survive")
                     otherwise                       "open"
                   The window closes at opened + secs (half-open: now - opened >= secs, the window lane's reading).
-read_vote(keep, against)     the vote from two window outcomes ("landed", "refused", "open", "contested"): the count with the
+read_vote(keep, against, counted=None)     the vote from two window outcomes ("landed", "refused", "open", "contested"): the count with the
                   ballot word `for` landed and the same ballots with the words swapped; one side landed only. "contested" where
                   either count is contested (two landings that stand state different outcomes: the proposal is contested whatever
                   the other count reads; the text does not say how a contested count and a landed one read together, and
-                  nothing-changes is the reading that writes no tombstone and sets no gate).
+                  nothing-changes is the reading that writes no tombstone and sets no gate). Where neither side landed: "none" only
+                  where the caller states that no vote was counted (`counted` False); "uncarried" where one was, and where the
+                  caller states nothing (None): an unstated fact never destroys an item. A vote by a key off the roster, and a
+                  person's disagreeing ballots, are no counted vote (the caller's count leaves them out).
 held_for(S, state, viewer, item, flag)   "shown" | "held" | "shown_by_choice". `view_consent` rows (dicts): {kind:
                   "view_consent", signer, sub, flag, cites: [item ids], placed: bool}; `view_withdraw` {signer, target}. A
                   Gated item is held unless the viewer's own live view-consent naming the item is held: signer and sub both the
@@ -74,6 +80,11 @@ Planted breaks (MUT), each must change a case of check_moderation.py:
     duplicate_counts         one signer's several objections count each
     half_is_majority         exactly half of the members is a majority
     window_open_unread       a closed window is read as open
+    uncarried_removes        votes counted with nothing carried remove the item at the close (the reading before 2026-12-24)
+    uncarried_gates_open     votes counted with nothing carried gate the item inside the window
+    uncarried_beats_keep     they are read before a moderator's keep
+    counted_unread           whether a vote was counted is not read
+    counted_unset_none       a caller that does not say whether a vote was counted reads as none counted
     contested_as_none        a contested count reads as no vote (the report is removed at the close)
     contested_removes        a contested vote is removed at the window's close
     contested_beats_keep     a contested vote is read before a moderator's keep (it is not: the stronger readings come first)
@@ -108,7 +119,7 @@ def view_withdraw(id, signer, target):
 
 
 # ---- a report's state ------------------------------------------------------------------------------------------
-def read_vote(keep, against):
+def read_vote(keep, against, counted=None):
     """The vote from two window outcomes of the moderation_action count (the ballot words as the table reads them, and swapped)."""
     if "contested" in (keep, against) and "contested_as_none" not in MUT:
         return "contested"
@@ -117,7 +128,9 @@ def read_vote(keep, against):
         return "for"
     if a and not k:
         return "against"
-    return "none"
+    if counted is None and "counted_unset_none" in MUT or "counted_unread" in MUT:
+        return "none"
+    return "none" if counted is False else "uncarried"
 
 
 def closed(opened, secs, now):
@@ -139,6 +152,8 @@ def report_state(secs, r, now):
     vote = r.get("vote", "none")
     if vote == "contested" and "contested_beats_keep" in MUT:
         return "open"
+    if vote == "uncarried" and "uncarried_beats_keep" in MUT and closed(opened, secs, now):
+        return "gated"
     if r.get("keep") and "keep_unread" not in MUT:
         return "keep"
     if vote == "for":
@@ -151,6 +166,10 @@ def report_state(secs, r, now):
         return "gated"
     if vote == "contested":
         return "removed" if "contested_removes" in MUT and closed(opened, secs, now) else "open"
+    if vote == "uncarried" and "uncarried_gates_open" in MUT:
+        return "gated"
+    if vote == "uncarried" and closed(opened, secs, now) and "uncarried_removes" not in MUT:
+        return "gated"
     if closed(opened, secs, now):
         return "open" if "undefended_survives" in MUT else "removed"
     return "open"
@@ -282,7 +301,7 @@ def flag_class(f):
     return f["kind"].split(":", 1)[1]
 
 
-def item_state(S, item, own=None, vote="none", report_class="reported"):
+def item_state(S, item, own=None, vote="none", report_class="reported", window_closed=False):
     """What an item is, from the concluded rows (CC 4.5.13): {"item": "held" | "gated" | "shown", "flags": [(id, signer, class)] (every
     withhold that stands, ascending by id), "needs": [classes] a reader's own consent must answer}.
     A WITHHOLD is a `content_class:{class}` row against the item (`of`), at the room's scope, signed by a holder of `moderate` at the head it
@@ -290,8 +309,9 @@ def item_state(S, item, own=None, vote="none", report_class="reported"):
     lone act of that duty and reads through E1 to E8 as slash, takedown and quarantine do, with no carve-out (seat.content_withhold). It ends
     by its signer's withdrawal, or by the members' lift (`moderation_overturn`). Another moderator's act does not end it (a second flag is a
     second withhold), and a reconsideration row alone ends nothing. HELD while any withhold stands; GATED after a lift or a vote against
-    (never plain); else SHOWN. `needs`: the class of every withhold that stands or was lifted, and `report_class` where the vote went against.
-    MUTATIONS item_second_flag_ends (a later flag ends the earlier ones), item_lift_plain (a lifted item is shown), item_withdrawn_unread,
+    (never plain); else SHOWN. `needs`: the class of every withhold that stands or was lifted, and `report_class` where the vote gated it.
+    The vote gates where it went against, and, once the report's window has closed (`window_closed`), where votes were counted and nothing
+    carried ("consent-gated as where `against` carries"). MUTATIONS item_uncarried_unread, item_uncarried_open (gated while the window is open), item_second_flag_ends (a later flag ends the earlier ones), item_lift_plain (a lifted item is shown), item_withdrawn_unread,
     flag_stranger_withdraws, item_vote_against_unread, item_class_merged (one class's consent serves every withhold) and the seat model's
     withhold_head_unread, withhold_duty_unread, withhold_end_unread, withhold_lift_unread."""
     flags = sorted((f for f in S.Cs if f["kind"].startswith("content_class:") and f.get("of") == item), key=lambda f: f["id"])
@@ -304,6 +324,7 @@ def item_state(S, item, own=None, vote="none", report_class="reported"):
     if "item_second_flag_ends" in MUT and len(stands) > 1:
         stands = stands[-1:]
     against = vote == "against" and "item_vote_against_unread" not in MUT
+    against |= vote == "uncarried" and (window_closed or "item_uncarried_open" in MUT) and "item_uncarried_unread" not in MUT
     if stands:
         state = "held"
     elif (lifted and "item_lift_plain" not in MUT) or against:

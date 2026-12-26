@@ -67,6 +67,8 @@ Planted breaks, each of which must change a case's answer:
     family_last_founder_refused   a family's last founder may not leave
     entrenched_amendable          an entrenched record's protocol may be changed (F5)
     entrenched_whole_record       an entrenched record refuses every amendment, not its protocol alone (F5)
+    entrenched_omitted_ok         a version that states no flag on an entrenched head leaves it (the reading before 2026-12-25)
+    entrenched_head_in_force_only the record in force in the row's past decides, the heads it names unread
     dissolve_leaves_seats         a dissolution ends no seat
     dissolve_unread               a row over a dissolved group concludes
     (retired at the heads merge: dissolve_any_heads, a dissolution at any heads: H1 asks every counted row, a
@@ -120,6 +122,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.dont_write_bytecode = True
 sys.path.insert(0, HERE)
 import seat as ST  # noqa: E402
+ST.LAW_LOCK[0] = "not_read"      # law.lock: these worlds test the count on a roster; the lock has its own checks (check_election.py)
 
 CK = ST.CK
 OBJ = "g"
@@ -320,7 +323,6 @@ QUERIES = [
     # policy pin 85750784: an affiliation accepts an onward edge as a counted act of its officers
     (("accept", "trust_edge", "affiliation"), (("affiliation_member_action", "cosigned_act"), "row")),
     (("purge", "selection", "accord"), (("cosigned_act",), "fixed")),
-    (("election_open", "moderate", "community"), (("election_open",), "fixed")),
     (("admit", "key", "voice"), (("self_roster_add",), "fixed")),
     (("remove", "key", "voice"), (("self_roster_evict",), "fixed")),
     (("record_change", "record", "affiliation"), (("affiliation_member_action", "cosigned_act"), "row")),
@@ -331,7 +333,7 @@ QUERIES = [
     (("admit", "node", "community"), None),
     (("record_change", "record", "community"), (("cosigned_act&default_standing",), "fixed")),
     (("change", "content", "community"), (("default_content",), "fixed")),
-    (("admit", "member", "family"), (("cosigned_act",), "fixed")),
+    (("admit", "member", "family"), (("cosigned_act", "family_lone_admit"), "row")),    # the ruling of 2026-12-25
     (("admit", "member", "accord"), None),
     (("recall", "duty", "self"), None),
 ]
@@ -769,8 +771,40 @@ CONCLUDE = [
      False, False),
     ("nor a change of the entrenchment flag", [FAME, FREC("am", "founder_only", consensus_protocol_entrenched=False)], "am",
      False, False),
-    ("every other amendment concludes under the protocol: a rename", [FAME, FREC("am", None, name="the Smiths")], "am", True, False),
+    ("every other amendment concludes under the protocol, stating the flag: a rename", [FAME, FREC("am", None, name="the Smiths", consensus_protocol_entrenched=True)], "am", True, False),
     ("and admission is unaffected", [FAME, FADM("r", "D")], "r", True, False),
+    # CC 3.3.4 "Consensus-protocol amendment" (ruled 2026-12-25): a version that names an entrenched head and does not state
+    # `consensus_protocol_entrenched: true` concludes nothing; stating it false and leaving it out are the same act
+    ("F5 (2026-12-25): a version on an entrenched head that omits the flag and changes nothing else concludes nothing",
+     [FAME, FREC("am", None, name="the Smiths")], "am", False, False),
+    ("one stating the flag false concludes nothing", [FAME, FREC("am", None, name="the Smiths", consensus_protocol_entrenched=False)], "am",
+     False, False),
+    ("one stating true with the protocol unchanged concludes (a rename)",
+     [FAME, FREC("am", None, name="the Smiths", consensus_protocol_entrenched=True)], "am", True, False),
+    ("a community's entrenched record, one stating true and the protocol in force concludes",
+     [dict(GM4, consensus_protocol_entrenched=True), REC("am", "majority", consensus_protocol_entrenched=True)], "am", True, False),
+    ("and one stating the protocol in force and no flag concludes nothing",
+     [dict(GM4, consensus_protocol_entrenched=True), REC("am", "majority")], "am", False, False),
+    ("one stating true with a changed protocol concludes nothing (F5, as before)",
+     [FAME, FREC("am", "majority", consensus_protocol_entrenched=True)], "am", False, False),
+    ("on a head that is not entrenched, omitting the flag changes nothing: a rename concludes", [FAM, FREC("am", None, name="the Smiths")], "am",
+     True, False),
+    ("and stating a protocol without it concludes too", [FAM, FREC("am", "majority")], "am", True, False),
+    ("a version naming two heads of which one is entrenched is under the entrenched one: omitting the flag concludes nothing",
+     [GM4, REC("a1", "majority"), REC("z1", "majority", consensus_protocol_entrenched=True),
+      REC("v", None, heads=("a1", "z1"), name="w")], "v", False, False),
+    ("and stating true there concludes", [GM4, REC("a1", "majority"), REC("z1", "majority", consensus_protocol_entrenched=True),
+                                          REC("v", None, heads=("a1", "z1"), name="w", consensus_protocol_entrenched=True)], "v", True, False),
+    ("a community's entrenched record: a version that omits the flag concludes nothing",
+     [dict(GM4, consensus_protocol_entrenched=True), REC("am", None, name="x")], "am", False, False),
+    ("a community's entrenched record: stating true with the protocol unchanged concludes",
+     [dict(GM4, consensus_protocol_entrenched=True), REC("am", None, name="x", consensus_protocol_entrenched=True)], "am", True, False),
+    ("an infrastructure record: a change that states no protocol and no flag concludes nothing",
+     [GI, grp("am", "offer", (), "record", None, heads=("g",), signer="f1", cosigners=("f2",), counted="founder", name="x")], "am", False,
+     False),
+    ("an infrastructure record: the same stating true concludes",
+     [GI, grp("am", "offer", (), "record", None, heads=("g",), signer="f1", cosigners=("f2",), counted="founder", name="x",
+              consensus_protocol_entrenched=True)], "am", True, False),
     ("a founder's leaving ends its role in a row with the leaving in its past, whatever head it names (FA4b)",
      [FAM2, ST.withdraw("lv", "B", "g", ("g",)), dict(FADM("r", "D", signer="B"), names=("g", "lv"))], "r", False, False),
     ("a role outside a family is read nowhere: a community's admission carrying role founder concludes nothing",
@@ -916,6 +950,68 @@ TIPS = [
       grp("ay", "offer", "Y", "member", "community_invite", cosigners=("B", "C", "Y")),
       grp("az", "offer", "Z", "member", "cosigned_act", heads=("ax", "ay"), cosigners=("B", "Z"))],
      [("X", "member", True), ("Y", "member", True)]),
+]
+
+# The row that ends one duty seat by a count (`duty_seat:end`, CC 3.1.3; CC 4.5.13 "Recall"; CC 4.5.4): a counted unseat
+# of one holder's duty seat in the room, no target, the newest counted roster heads in `head`. It is read as the recall
+# is: the members' recall and the duty holders' own withdrawal are each judged on it, and it ends that holder's seat for
+# that duty "however, and however many times, the holder was seated, the founding record included". Each case is a
+# hand-written answer from the text; each is read in every arrival order of its rows above the founding one (the scratch
+# check of this change), and replayed by the crate from the seat fixture. Not repeated here, covered already:
+#   - a holder seated by the founding record, recalled by the members, stays a member: check_recall.py, "four members:
+#     all three others recall" (A holds moderate by the record, B, C and D recall it, A keeps `member`)
+#   - a row naming two holders concludes nothing: the two CONCLUDE_Q4 cases "a recall names one holder" and "a duty
+#     withdrawal names one holder" (the row has the same shape: kind unseat, the same scope, two keys in `to`)
+# An end beside a concurrent NEW conferral of the same duty to the same person (ruled 2026-12-25): "leave the seat ended. Seating
+# that holder again takes a conferral that has the end in its causal past". So the end stands over a conferral concurrent with it,
+# and a conferral that names the end seats the holder again (the two cases at the end of TIPS' duty_seat:end group).
+DSE = lambda i, k, signer, cosigners, heads=("g",), duty="moderate": grp(
+    i, "unseat", k, duty, "moderator_recall", heads=heads, signer=signer, cosigners=tuple(cosigners))
+DR5 = ("A", "B", "C", "D", "E")
+DF5 = ST.found("g", "A", DR5, {"moderate": ("A", "B")}, cosigners=("B", "C", "D", "E"))              # A and B hold moderate
+DF5C = ST.found("g", "A", DR5, {"moderate": ("A", "B", "C")}, cosigners=("B", "C", "D", "E"))        # A, B and C hold it
+DF7C = ST.found("g", "A", tuple("ABCDEFG"), {"moderate": ("A", "B", "C")}, cosigners=tuple("BCDEFG"))  # seven members
+DCF = grp("cf", "offer", "A", "moderate", "duty_confer", signer="B", cosigners=("A",), counted="duty")  # A seated again
+TIPS += [
+    # two seatings of A: the founding record and a later conferral by A's co-holders; one end names the later one
+    ("duty_seat:end: A seated twice for moderate (the founding record, then a conferral) is ended by one row: C, D and "
+     "E are three of the four members other than A, more than two thirds; A keeps `member`, B keeps moderate",
+     [DF5, DCF, DSE("r", "A", "C", "DE", ("cf",))],
+     [("A", "moderate", False), ("B", "moderate", True), ("A", "member", True)]),
+    # two ends of one seat at one head: each is counted on its own, both stand, one holder is left
+    ("duty_seat:end: two ends of A's seat concurrent at one head both stand (CC 4.5.13: ends concurrent at one head all "
+     "stand), and the roster is not forked: B alone holds moderate",
+     [DF5, DSE("r1", "A", "C", "DE"), DSE("r2", "A", "D", "CE")],
+     [("A", "moderate", False), ("B", "moderate", True), ("C", "moderate", False), ("A", "member", True)]),
+    # an end of A's seat beside an end of B's: neither names the other, neither needs a voice the other removes
+    ("duty_seat:end: an end of A's seat concurrent with an end of B's, one holder (C) left: both stand",
+     [DF5C, DSE("r1", "A", "C", "DE"), DSE("r2", "B", "C", "DE")],
+     [("A", "moderate", False), ("B", "moderate", False), ("C", "moderate", True), ("A", "member", True),
+      ("B", "member", True)]),
+    # a duty that is not in force in the room
+    ("duty_seat:end: a duty not in force in the room (verify2) concludes nothing: both holders keep moderate",
+     [DF5, DSE("r", "A", "C", "DE", duty="verify2")],
+     [("A", "moderate", True), ("B", "moderate", True)]),
+    # the duty holders' own count: of three holders the other two are two of two, the least a withdrawal takes (CC 4.5.4
+    # iv: a strict majority of the other duty holders, neither fewer than two voices); the members' recall, two of the six
+    # others, does not meet its count, so the end stands on the holders' count alone
+    ("duty_seat:end: three holders, A and B end C's seat: two of the other two holders, though two of six members are no "
+     "recall; C keeps `member`",
+     [DF7C, DSE("r", "C", "A", "B")],
+     [("C", "moderate", False), ("A", "moderate", True), ("B", "moderate", True), ("C", "member", True)]),
+    ("duty_seat:end: and A alone (one of the other two holders) ends nothing",
+     [DF7C, DSE("r", "C", "A", "")],
+     [("C", "moderate", True), ("A", "moderate", True), ("B", "moderate", True)]),
+    # an end of A's seat beside a new conferral of the same duty to A that does not have the end in its past (ruled 2026-12-25:
+    # the seat stays ended): the end wins, and A stays a member
+    ("duty_seat:end: an end of A's seat concurrent with a new conferral of the same duty on A: the end wins; A keeps `member`",
+     [DF5, DCF, DSE("r", "A", "C", "DE")],
+     [("A", "moderate", False), ("B", "moderate", True), ("A", "member", True)]),
+    # a conferral that names the end (the end in its causal past) seats the holder again
+    ("duty_seat:end: a new conferral that has the end in its causal past seats A again",
+     [DF5, DSE("r", "A", "C", "DE"),
+      grp("cf2", "offer", "A", "moderate", "duty_confer", heads=("r",), signer="B", cosigners=("A",), counted="duty")],
+     [("A", "moderate", True), ("B", "moderate", True), ("A", "member", True)]),
 ]
 
 # The protocol set (data/consensus_protocols.tsv): (word, what seat.protocol_rule reads it as, or None)
@@ -1162,6 +1258,19 @@ CONCLUDE_Q4 += [
     ("a demotion names one founder: A demotes B and C together: nothing",
      [FAM3, several(FREM("x", "B", scope="founder"), "BC")], "x", False),
 ]
+# The row that ends a duty seat (`duty_seat:end`, see the TIPS cases of the same names): which of its rows conclude
+CONCLUDE_Q4 += [
+    ("duty_seat:end: of two ends of A's seat concurrent at one head, the first concludes",
+     [DF5, DSE("r1", "A", "C", "DE"), DSE("r2", "A", "D", "CE")], "r1", True),
+    ("duty_seat:end: and the second concludes (neither forks the roster)",
+     [DF5, DSE("r1", "A", "C", "DE"), DSE("r2", "A", "D", "CE")], "r2", True),
+    ("duty_seat:end: a duty not in force in the room concludes nothing",
+     [DF5, DSE("r", "A", "C", "DE", duty="verify2")], "r", False),
+    ("duty_seat:end: A and B, the other two of three holders, end C's seat: it concludes",
+     [DF7C, DSE("r", "C", "A", "B")], "r", True),
+    ("duty_seat:end: A alone of the other two holders ends nothing: it concludes nothing",
+     [DF7C, DSE("r", "C", "A", "")], "r", False),
+]
 PENDING_CONCLUDE = []
 # a law whose community_remove floor cell is missing (REMOVAL_FLOOR 0, as a hand-built SeatLaw or seat_law_text alone):
 # the text's floor of two still stands (CC 4.5.13: "In a community the floor is never fewer than two voices"; CC
@@ -1245,7 +1354,7 @@ PLANTS = ("confirmation_one_voice", "confirmation_no_act", "purge_unread", "lift
           "record_change_either_policy", "one_voice_community_protocol", "founder_only_community",
           "founders_all_signers", "weights_twice_at_change",
           "family_founders_fixed", "family_floor_two", "family_last_founder_refused", "entrenched_amendable",
-          "entrenched_whole_record", "dissolve_leaves_seats", "dissolve_unread", "role_unread",
+          "entrenched_whole_record", "entrenched_omitted_ok", "entrenched_head_in_force_only", "dissolve_leaves_seats", "dissolve_unread", "role_unread",
           "contested_both_out", "role_on_own_offer", "entrenched_weights_free",
           "concurrent_amendments_free", "infra_word_restated_always", "contested_scoped_to_kinds",
           "contested_voice_everywhere", "negative_weight", "removal_counts_target", "removal_floor_unread", "removal_floor_cell_only",

@@ -213,7 +213,14 @@ fn admits(
         weights: weights.iter().map(|(k, w)| (k.to_string(), *w)).collect(),
         ..Default::default()
     });
-    let mut law = SeatLaw { depth: 5, roster_seats: s(&["member"]), ..Default::default() };
+    // these worlds test the count on a roster; the lock has its own tests
+    let mut law = SeatLaw {
+        depth: 5,
+        roster_seats: s(&["member"]),
+        lock: ciris_kernel::seat::LockLaw::NotRead,
+        early_close: ciris_kernel::seat::EarlyClose::On,
+        ..Default::default()
+    };
     law.holds.insert("founder".into(), s(&["member"]));
     law.policy.insert("p".into(), policy);
     // the founders' seating counts every member but the keys it seats (no key admits itself, CC 2.7.5): a strict

@@ -8,7 +8,7 @@ use ciris_kernel::cut::CutSpec;
 use ciris_kernel::head::{Duty, Entry, Kind};
 use ciris_kernel::key_end::{EndRule, KeyEndRow, Record};
 use ciris_kernel::mls::LeafVouchRow;
-use ciris_kernel::seat::{is_identity_reference, Conf, Obj, Reference, SeatKind, SeatRow};
+use ciris_kernel::seat::{is_identity_reference, Conf, Fact, Obj, Reference, SeatKind, SeatRow};
 use ciris_kernel::window::{WinKind, WindowRow};
 use ciris_kernel::Row;
 use std::collections::{BTreeMap, BTreeSet};
@@ -265,6 +265,23 @@ pub fn fixture(name: &str) -> J {
 /// One line per conformance run, read by check.sh (`tools/kernel_conformance.sh`). The line is one write under
 /// the stderr lock, and starts on a line of its own: libtest's "test ... " prefix, written to stdout without a
 /// newline, can then neither split it nor stand in front of it.
+/// The rows in six arrival orders: as written, reversed, and four fixed shuffles (the same on every run).
+pub fn orders<T: Clone>(rows: &[T]) -> Vec<Vec<T>> {
+    let mut out = vec![rows.to_vec(), rows.iter().rev().cloned().collect()];
+    let mut x: u64 = 0x9E37_79B9_7F4A_7C15 ^ (rows.len() as u64).wrapping_mul(7919);
+    for _ in 0..4 {
+        let mut v = rows.to_vec();
+        for i in (1..v.len()).rev() {
+            x ^= x << 13;
+            x ^= x >> 7;
+            x ^= x << 17;
+            v.swap(i, (x % (i as u64 + 1)) as usize);
+        }
+        out.push(v);
+    }
+    out
+}
+
 pub fn report(name: &str, cases: usize, bad: usize) {
     use std::io::Write;
     let line = format!("\nconformance {name}: {cases} cases, {bad} disagreements\n");
@@ -327,6 +344,12 @@ pub struct TRow {
     pub admission_quorum_basis: Option<String>,
     pub counted: Option<String>,
     pub of: Option<String>,
+    /// The election a ballot, a decline, an acceptance or a window row names (`of` or `eid` as the model's
+    /// ("election", room, tips)), an acceptance's `set`, a grace's `cand` and a landing's `held`.
+    pub election: Option<ciris_kernel::seat::ElectionId<String, String>>,
+    pub set: Vec<String>,
+    pub win_cand: Option<String>,
+    pub win_held: Option<String>,
     /// A membership acceptance's or decline's proposal (`refs.answers`).
     pub answers: Option<String>,
     pub target: Option<String>,
@@ -356,6 +379,8 @@ pub struct TRow {
     pub peers: Vec<String>,
     pub commits: Vec<String>,
     pub for_key: Option<String>,
+    /// The record's `policy` member as one comparable word (the Debug of its sorted map): the model's `record_policy`.
+    pub record_policy: Option<String>,
     /// What a withdrawal, a recant or an acceptance is of (the agent-consent read): the model's `targets`, else its `target`, else its `of`,
     /// else the first id the row names.
     pub targets: Vec<String>,
@@ -430,6 +455,12 @@ impl TRow {
                 _ => None,
             }
         };
+        let election = [m.get("of"), m.get("eid")].into_iter().flatten().find_map(|j| match j {
+            J::Arr(a) if a.len() == 3 && matches!(&a[0], J::Str(w) if w == "election") => {
+                Some(ciris_kernel::seat::ElectionId { room: Obj::Row(a[1].s().to_string()), tips: a[2].strs() })
+            }
+            _ => None,
+        });
         TRow {
             id: m["id"].s().to_string(),
             names: strs(&m, "names"),
@@ -490,7 +521,11 @@ impl TRow {
             role: opt(&m, "role"),
             admission_quorum_basis: opt(&m, "admission_quorum_basis"),
             counted: opt(&m, "counted"),
-            of: opt(&m, "of"),
+            of: if matches!(m.get("of"), Some(J::Arr(_))) { None } else { opt(&m, "of") },
+            election,
+            set: strs(&m, "set"),
+            win_cand: if matches!(m.get("cand"), Some(J::Str(_))) { opt(&m, "cand") } else { None },
+            win_held: if matches!(m.get("held"), Some(J::Str(_))) { opt(&m, "held") } else { None },
             // a self roster's vote (the model's `answer` row over a roster) answers the proposal its `of` names
             answers: opt(&m, "answers").or_else(|| {
                 let vote = matches!(m.get("kind"), Some(J::Str(k)) if k == "answer")
@@ -546,6 +581,10 @@ impl TRow {
             },
             commits: strs(&m, "commits"),
             for_key: opt(&m, "for_key"),
+            record_policy: match m.get("record_policy") {
+                None | Some(J::Null) => None,
+                Some(j) => Some(format!("{j:?}")),
+            },
             targets: match m.get("targets") {
                 Some(J::Arr(a)) if !a.is_empty() => a.iter().map(|x| x.s().to_string()).collect(),
                 _ => match (m.get("target"), m.get("of")) {
@@ -567,6 +606,10 @@ impl TRow {
     }
     pub fn fi(&self, k: &str) -> Option<i64> {
         self.f(k).map(|x| x.i())
+    }
+    /// The row lists member `name` under `unread`: the adapter does not read it (a regime member, CC 2.7.8).
+    pub fn unread(&self, name: &str) -> bool {
+        self.m.get("unread").is_some_and(|u| u.arr().iter().any(|x| matches!(x, J::Str(s) if s == name)))
     }
 }
 
@@ -595,12 +638,26 @@ impl Row for TRow {
     }
 }
 
+thread_local! {
+    /// How many times a row's kind was read through the row (the work done, the same on every machine): `reset_row_reads`, `row_reads`.
+    static ROW_READS: std::cell::Cell<u64> = const { std::cell::Cell::new(0) };
+}
+
+pub fn reset_row_reads() {
+    ROW_READS.with(|c| c.set(0));
+}
+
+pub fn row_reads() -> u64 {
+    ROW_READS.with(|c| c.get())
+}
+
 impl SeatRow for TRow {
     type Word = String;
     fn word(s: &'static str) -> String {
         s.into()
     }
     fn seat_kind(&self) -> SeatKind {
+        ROW_READS.with(|c| c.set(c.get() + 1));
         match self.kind.as_str() {
             "offer" => SeatKind::Offer,
             "accept" => SeatKind::Accept,
@@ -617,7 +674,8 @@ impl SeatRow for TRow {
             k if k.starts_with("accord:invoke:constitutional:") => SeatKind::Halt,
             "accord:lifecycle:confirmed" => SeatKind::HaltConfirmed,
             "ack" => SeatKind::Ack,
-            "election_open" => SeatKind::ElectionOpen,
+            "ewin" => SeatKind::WindowHeld,
+            "eland" => SeatKind::WindowLanded,
             "proposal" => SeatKind::Proposal,
             // a self roster's vote on a proposal (objection:assent / objection:raised, CC 3.3.6.4), or its proposer's `withdraw`: the model's
             // `answer` over a roster, `obj` the roster's identity key; a window's answer (no `obj`) stays Other
@@ -741,8 +799,31 @@ impl SeatRow for TRow {
     fn expires(&self) -> Option<i64> {
         self.fi("expires_at")
     }
+    // an election's window rows state their instants as `at`, in seconds (the model's), the others as `asserted_at`
     fn asserted(&self) -> Option<i64> {
-        self.fi("asserted_at")
+        self.fi("asserted_at").or_else(|| {
+            if matches!(self.kind.as_str(), "ewin" | "eland") {
+                self.fi("at")
+            } else {
+                None
+            }
+        })
+    }
+    fn election_grace_secs(&self) -> Option<u64> {
+        self.fi("election_grace_secs").and_then(|x| u64::try_from(x).ok())
+    }
+    /// A family record's `lone_admit_window_secs`: a number is read as stated; absent or any other value (a string, a
+    /// boolean) states none. A row that says `lone_unread` is read by an adapter that does not read the field (the trait's
+    /// default), which the tests use to show that an unset fact never gives a window.
+    fn lone_admit_window(&self) -> ciris_kernel::seat::LoneWindow {
+        use ciris_kernel::seat::LoneWindow;
+        if matches!(self.m.get("lone_unread"), Some(J::Bool(true))) {
+            return LoneWindow::Unread;
+        }
+        match self.m.get("lone_admit_window_secs") {
+            Some(J::Int(n)) if *n >= 0 => LoneWindow::Secs(*n as u64),
+            _ => LoneWindow::Unstated,
+        }
     }
     fn resigns(&self) -> bool {
         self.kind == "withdraw"
@@ -795,6 +876,18 @@ impl SeatRow for TRow {
     fn of(&self) -> Option<&String> {
         self.of.as_ref()
     }
+    fn election_id(&self) -> Option<ciris_kernel::seat::ElectionId<String, String>> {
+        self.election.clone()
+    }
+    fn set(&self) -> &[String] {
+        &self.set
+    }
+    fn window_cand(&self) -> Option<&String> {
+        self.win_cand.as_ref()
+    }
+    fn window_held(&self) -> Option<&String> {
+        self.win_held.as_ref()
+    }
     fn cites(&self) -> &[String] {
         &self.cites
     }
@@ -838,6 +931,29 @@ impl SeatRow for TRow {
     fn private_room(&self) -> bool {
         self.fs("membership") == Some("private")
     }
+    /// The members a tip's regime compares (CC 2.7.8), as the model's `regime_fields` reads a row: a member the row lists under
+    /// `unread` is not read by this adapter ([`Fact::Unread`], the trait's default); one it does not state is absent.
+    fn regime_entrenched(&self) -> Fact<bool> {
+        match self.f("consensus_protocol_entrenched") {
+            _ if self.unread("entrenched") => Fact::Unread,
+            Some(x) => Fact::Stated(x.b()),
+            None => Fact::Unstated,
+        }
+    }
+    fn regime_policy(&self) -> Fact<&String> {
+        match &self.record_policy {
+            _ if self.unread("policy") => Fact::Unread,
+            Some(w) => Fact::Stated(w),
+            None => Fact::Unstated,
+        }
+    }
+    fn regime_membership(&self) -> Fact<bool> {
+        match self.fs("membership") {
+            _ if self.unread("membership") => Fact::Unread,
+            Some(m) => Fact::Stated(m == "private"),
+            None => Fact::Unstated,
+        }
+    }
     fn licence_classes(&self) -> Option<&[(String, bool)]> {
         self.licence_classes.as_deref()
     }
@@ -851,6 +967,7 @@ impl SeatRow for TRow {
         self.kind.starts_with("content_class:")
     }
     fn landing(&self) -> Option<(&String, &String)> {
+        READS.with(|c| c.set(c.get() + 1));
         if self.kind == "landing" {
             self.of.as_ref().zip(self.says.as_ref())
         } else {
@@ -1045,6 +1162,10 @@ pub struct DictCut;
 impl CutSpec<TRow> for DictCut {
     type Slot = J;
     type Say = J;
+    /// The policy row, and the names check_rosters.py gives its windows of that row.
+    fn target_assents(&self, policy: &str) -> bool {
+        matches!(policy, "self_roster_evict" | "L:self_evict" | "L:voice_evict")
+    }
     fn landing_stands(
         &self,
         c: &ciris_kernel::layers::Concluded<'_, TRow>,
@@ -1053,6 +1174,44 @@ impl CutSpec<TRow> for DictCut {
         cut_counts: &dyn Fn(usize) -> bool,
     ) -> bool {
         ciris_kernel::window::self_roster_stands(c, law, self, l, cut_counts)
+    }
+    fn family_lone_stands(
+        &self,
+        c: &ciris_kernel::layers::Concluded<'_, TRow>,
+        law: &ciris_kernel::seat::SeatLaw,
+        l: usize,
+        memo: &ciris_kernel::seat::LoneMemo<String>,
+        cut_counts: &dyn Fn(usize) -> bool,
+    ) -> bool {
+        ciris_kernel::window::family_lone_stands(c, law, self, l, memo, cut_counts)
+    }
+    fn election_counts(
+        &self,
+        c: &ciris_kernel::layers::Concluded<'_, TRow>,
+        law: &ciris_kernel::seat::SeatLaw,
+        ai: usize,
+        p: &[usize],
+        untaken: &BTreeSet<String>,
+    ) -> bool {
+        ciris_kernel::seat::election_counts(c, law, self, ai, p, untaken)
+    }
+    fn election_stands(
+        &self,
+        c: &ciris_kernel::layers::Concluded<'_, TRow>,
+        law: &ciris_kernel::seat::SeatLaw,
+        void: &BTreeSet<usize>,
+        untaken: &BTreeSet<String>,
+    ) -> Option<BTreeSet<usize>> {
+        Some(ciris_kernel::seat::election_stands(c, law, self, void, untaken))
+    }
+    fn room_locked(
+        &self,
+        c: &ciris_kernel::layers::Concluded<'_, TRow>,
+        law: &ciris_kernel::seat::SeatLaw,
+        obj: &Obj<String, String>,
+        untaken: &BTreeSet<String>,
+    ) -> bool {
+        ciris_kernel::seat::room_locked_in(c, law, self, obj, untaken)
     }
     fn key_slot(&self, k: &String) -> J {
         J::Arr(vec![J::Str("key".into()), J::Str(k.clone())])
@@ -1119,8 +1278,125 @@ impl CutSpec<TRow> for CellCut {
     ) -> bool {
         ciris_kernel::window::self_roster_stands(c, law, self, l, cut_counts)
     }
+    fn family_lone_stands(
+        &self,
+        c: &ciris_kernel::layers::Concluded<'_, TRow>,
+        law: &ciris_kernel::seat::SeatLaw,
+        l: usize,
+        memo: &ciris_kernel::seat::LoneMemo<String>,
+        cut_counts: &dyn Fn(usize) -> bool,
+    ) -> bool {
+        ciris_kernel::window::family_lone_stands(c, law, self, l, memo, cut_counts)
+    }
     fn target_assents(&self, policy: &str) -> bool {
         self.0 && policy == "self_roster_evict"
+    }
+    fn election_counts(
+        &self,
+        c: &ciris_kernel::layers::Concluded<'_, TRow>,
+        law: &ciris_kernel::seat::SeatLaw,
+        ai: usize,
+        p: &[usize],
+        untaken: &BTreeSet<String>,
+    ) -> bool {
+        ciris_kernel::seat::election_counts(c, law, self, ai, p, untaken)
+    }
+    fn election_stands(
+        &self,
+        c: &ciris_kernel::layers::Concluded<'_, TRow>,
+        law: &ciris_kernel::seat::SeatLaw,
+        void: &BTreeSet<usize>,
+        untaken: &BTreeSet<String>,
+    ) -> Option<BTreeSet<usize>> {
+        Some(ciris_kernel::seat::election_stands(c, law, self, void, untaken))
+    }
+    fn room_locked(
+        &self,
+        c: &ciris_kernel::layers::Concluded<'_, TRow>,
+        law: &ciris_kernel::seat::SeatLaw,
+        obj: &Obj<String, String>,
+        untaken: &BTreeSet<String>,
+    ) -> bool {
+        ciris_kernel::seat::room_locked_in(c, law, self, obj, untaken)
+    }
+    fn key_slot(&self, k: &String) -> J {
+        DictCut.key_slot(k)
+    }
+    fn on_slots(&self, r: &TRow) -> BTreeSet<J> {
+        DictCut.on_slots(r)
+    }
+    fn cuts_of(&self, r: &TRow) -> BTreeSet<J> {
+        DictCut.cuts_of(r)
+    }
+    fn says(&self, r: &TRow) -> J {
+        DictCut.says(r)
+    }
+    fn need(&self, r: &TRow) -> usize {
+        DictCut.need(r)
+    }
+    fn rejects(&self, r: &TRow) -> Vec<String> {
+        DictCut.rejects(r)
+    }
+    fn is_voice_for(&self, cosign: &TRow, cut: &TRow) -> bool {
+        DictCut.is_voice_for(cosign, cut)
+    }
+}
+
+/// [`DictCut`] answering the election and the lock through the kernel, as an adopter does (ADOPTING).
+pub struct ElectCut;
+
+impl CutSpec<TRow> for ElectCut {
+    type Slot = J;
+    type Say = J;
+    fn landing_stands(
+        &self,
+        c: &ciris_kernel::layers::Concluded<'_, TRow>,
+        law: &ciris_kernel::seat::SeatLaw,
+        l: usize,
+        cut_counts: &dyn Fn(usize) -> bool,
+    ) -> bool {
+        ciris_kernel::window::self_roster_stands(c, law, self, l, cut_counts)
+    }
+    fn family_lone_stands(
+        &self,
+        c: &ciris_kernel::layers::Concluded<'_, TRow>,
+        law: &ciris_kernel::seat::SeatLaw,
+        l: usize,
+        memo: &ciris_kernel::seat::LoneMemo<String>,
+        cut_counts: &dyn Fn(usize) -> bool,
+    ) -> bool {
+        ciris_kernel::window::family_lone_stands(c, law, self, l, memo, cut_counts)
+    }
+    fn target_assents(&self, policy: &str) -> bool {
+        DictCut.target_assents(policy)
+    }
+    fn election_counts(
+        &self,
+        c: &ciris_kernel::layers::Concluded<'_, TRow>,
+        law: &ciris_kernel::seat::SeatLaw,
+        ai: usize,
+        p: &[usize],
+        untaken: &BTreeSet<String>,
+    ) -> bool {
+        ciris_kernel::seat::election_counts(c, law, self, ai, p, untaken)
+    }
+    fn election_stands(
+        &self,
+        c: &ciris_kernel::layers::Concluded<'_, TRow>,
+        law: &ciris_kernel::seat::SeatLaw,
+        void: &BTreeSet<usize>,
+        untaken: &BTreeSet<String>,
+    ) -> Option<BTreeSet<usize>> {
+        Some(ciris_kernel::seat::election_stands(c, law, self, void, untaken))
+    }
+    fn room_locked(
+        &self,
+        c: &ciris_kernel::layers::Concluded<'_, TRow>,
+        law: &ciris_kernel::seat::SeatLaw,
+        obj: &Obj<String, String>,
+        untaken: &BTreeSet<String>,
+    ) -> bool {
+        ciris_kernel::seat::room_locked_in(c, law, self, obj, untaken)
     }
     fn key_slot(&self, k: &String) -> J {
         DictCut.key_slot(k)
@@ -1155,6 +1431,35 @@ pub fn sorted_ids<'a>(it: impl IntoIterator<Item = &'a String>) -> Vec<String> {
 use ciris_kernel::seat::{Over, Policy, SeatLaw};
 use ciris_kernel::window::{Base, Clause, How, WindowSpec};
 
+/// The lock a fixture states (`lock`: `text` or `not_read`), refused where it states none.
+pub fn lock_of(j: &J) -> ciris_kernel::seat::LockLaw {
+    match j.get("lock").map(|l| l.s()) {
+        Some("text") => ciris_kernel::seat::LockLaw::AsText,
+        Some("not_read") => ciris_kernel::seat::LockLaw::NotRead,
+        other => panic!("a fixture must state its lock (text or not_read), not {other:?}: regenerate it with tools/kernel_fixtures.py"),
+    }
+}
+
+/// The early close a fixture states (`early_close`: `on` or `off`), refused where it states none.
+pub fn early_of(j: &J) -> ciris_kernel::seat::EarlyClose {
+    match j.get("early_close").map(|l| l.s()) {
+        Some("on") => ciris_kernel::seat::EarlyClose::On,
+        Some("off") => ciris_kernel::seat::EarlyClose::Off,
+        other => panic!("a fixture must state its early close (on or off), not {other:?}: regenerate it with tools/kernel_fixtures.py"),
+    }
+}
+
+/// The law a fixture without a `law` section of its own is replayed under: the tables of `seat.json`'s law (the acts, the policies, the
+/// duties) with the lock and the early close THE FIXTURE states, never the base law's.
+pub fn seat_law(fx: &J) -> SeatLaw {
+    let mut law = law_of(fixture("seat.json").at("law"));
+    law.lock = lock_of(fx);
+    law.early_close = early_of(fx);
+    law
+}
+
+/// The law of a fixture's own `law` section. It STATES the lock and the early close it was made under (the generator writes both from the
+/// check's own statement): a fixture that does not is refused here, never read under a default (CC 4.5.13).
 pub fn law_of(j: &J) -> SeatLaw {
     let mut law = SeatLaw {
         duties: j.at("duties").strs(),
@@ -1166,6 +1471,9 @@ pub fn law_of(j: &J) -> SeatLaw {
         ticks_per_second: 1,
         ..Default::default()
     };
+    // the lock and the early close the fixture was made under: stated, or the fixture is refused
+    law.lock = lock_of(j);
+    law.early_close = early_of(j);
     for (k, v) in j.at("holds").obj() {
         law.holds.insert(k.clone(), v.strs());
     }
@@ -1416,3 +1724,46 @@ impl ciris_kernel::one_chat::OneChatRow for TRow {
         matches!(self.m.get("pair_before"), Some(J::Bool(true)))
     }
 }
+
+thread_local! {
+    /// How many times [`TRow::landing`] was read on this thread: the work a reading did, the same on every machine.
+    pub static READS: std::cell::Cell<u64> = const { std::cell::Cell::new(0) };
+}
+
+/// The three answers of the election and the lock an adopter's own `CutSpec` gives through the kernel (ADOPTING): a spec in a test that
+/// names its own row type's readings pastes them, else a room reads as locked and no acceptance concludes (the defaults fail closed).
+#[allow(unused_macros)]
+macro_rules! elect_hooks {
+    () => {
+        fn election_counts(
+            &self,
+            c: &ciris_kernel::layers::Concluded<'_, crate::common::TRow>,
+            law: &ciris_kernel::seat::SeatLaw,
+            ai: usize,
+            p: &[usize],
+            untaken: &std::collections::BTreeSet<String>,
+        ) -> bool {
+            ciris_kernel::seat::election_counts(c, law, self, ai, p, untaken)
+        }
+        fn election_stands(
+            &self,
+            c: &ciris_kernel::layers::Concluded<'_, crate::common::TRow>,
+            law: &ciris_kernel::seat::SeatLaw,
+            void: &std::collections::BTreeSet<usize>,
+            untaken: &std::collections::BTreeSet<String>,
+        ) -> Option<std::collections::BTreeSet<usize>> {
+            Some(ciris_kernel::seat::election_stands(c, law, self, void, untaken))
+        }
+        fn room_locked(
+            &self,
+            c: &ciris_kernel::layers::Concluded<'_, crate::common::TRow>,
+            law: &ciris_kernel::seat::SeatLaw,
+            obj: &ciris_kernel::seat::Obj<String, String>,
+            untaken: &std::collections::BTreeSet<String>,
+        ) -> bool {
+            ciris_kernel::seat::room_locked_in(c, law, self, obj, untaken)
+        }
+    };
+}
+#[allow(unused_imports)]
+pub(crate) use elect_hooks;

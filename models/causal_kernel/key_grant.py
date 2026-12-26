@@ -27,6 +27,8 @@ MUTATIONS (each must change a case of check_key_grant.py):
     forward_end_unread, placement_stated (content: the sealing row's stated scope), sealing_wait_unread, recipient_eviction_ends
     (lane A reads the recipient), concurrent_unread (any eviction in the past ends), past_ends (an eviction in the grant's past
     ends it), minter_unread (epoch minter not seated), mint_any (a forward of another mint), voice_any (a forward to another voice).
+    A grant that names several roster heads (GRANT_HEADS.md; `_roster`): first_head_only, all_tips_in_past, members_union,
+    ancestor_refused, dup_refused, and unheld_head_skipped (planted in check_key_grant.conclude).
 """
 import os
 import sys
@@ -89,9 +91,53 @@ def _proven(r):
     return (r["signer"],) + tuple(r.get("cosigners", ()))
 
 
+def _roster(S, at, room):
+    """The keys on the room's roster at the heads the row `at` names (all of them, the model's `head`): ST.members_at_row, which
+    folds several heads (CC 2.7.8). ('wait', id) where a head is not held. The planted breaks (GRANT_HEADS.md) read the heads another way:
+    first_head_only (only the first named), all_tips_in_past (every roster tip in the row's past, the named heads unread),
+    members_union (the union of each head's own roster), ancestor_refused (a named head that is an ancestor of another makes the grant
+    read no roster), dup_refused (so does a name that repeats). unheld_head_skipped (a name not held is dropped from the rows before
+    they are kept) is planted in check_key_grant.conclude, since a row that names a row not held is not kept at all."""
+    r = S.by.get(at)
+    heads = tuple(r.get("head", ())) if r is not None else ()
+    if r is None or len(heads) < 1 or not MUT & HEAD_PLANTS:
+        return ST.members_at_row(S, at, room)
+
+    def read(hs):
+        saved = r["head"]
+        r["head"] = tuple(hs)
+        try:
+            return ST.members_at_row(S, at, room)
+        finally:
+            r["head"] = saved
+    if "first_head_only" in MUT:
+        return read(heads[:1])
+    if "dup_refused" in MUT and len(set(heads)) != len(heads):
+        return frozenset()
+    if "ancestor_refused" in MUT and any(a != b and a in S.anc.get(b, ()) for a in heads for b in heads):
+        return frozenset()
+    if "all_tips_in_past" in MUT:
+        acts = [q["id"] for q in S.Cs if q["kind"] in ("offer", "unseat") and q.get("obj") == room and q["id"] in S.anc[at]
+                and (q.get("conf") == "group" or q["id"] == room)]
+        tips = [a for a in acts if not any(a in S.anc[b] for b in acts if b != a)]
+        return read(tips or heads)
+    if "members_union" in MUT:
+        out = set()
+        for h in heads:
+            m = read([h])
+            if isinstance(m, tuple):
+                return m
+            out |= m
+        return frozenset(out)
+    return ST.members_at_row(S, at, room)
+
+
+HEAD_PLANTS = {"first_head_only", "unheld_head_skipped", "dup_refused", "ancestor_refused", "all_tips_in_past", "members_union"}
+
+
 def _seated(S, at, room, k):
     """The key k is on the room's roster at row `at`, or (room None, at `self`) is read by the caller. ('wait', id) passes up."""
-    m = ST.members_at_row(S, at, room)
+    m = _roster(S, at, room)
     if isinstance(m, tuple):
         return m
     return k in m
@@ -136,7 +182,7 @@ def _speaks(S, gid, at, r, g, placed):
     o = g["owner"]
     ok = [k for k in pk if _same(S, at, k, o)]
     if not ok and g["room"] is not None and o == g["room"]:
-        m = ST.members_at_row(S, at, g["room"])
+        m = _roster(S, at, g["room"])
         if isinstance(m, tuple):
             return ("wait", ("row", m[1]))
         ok = [k for k in pk if any(_same(S, at, k, x) for x in m)]

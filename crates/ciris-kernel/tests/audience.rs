@@ -625,7 +625,7 @@ fn persons_from_the_seat_model() {
     use ciris_kernel::layers::{conclude, kept};
     use ciris_kernel::seat::{person_keys, seat_rule, Persons};
     let fx = fixture("audience.json");
-    let law = law_of(fixture("seat.json").at("law"));
+    let law = seat_law(&fx);
     let w = fx.at("persons_world");
     let refs: BTreeMap<String, String> =
         w.at("refs").obj().iter().map(|(k, v)| (k.clone(), v.s().to_string())).collect();

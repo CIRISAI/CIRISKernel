@@ -102,6 +102,61 @@ pub trait CutSpec<R: Row> {
     ) -> bool {
         true
     }
+    /// Whether community `obj` is LOCKED over the concluded rows of `c` (CC 4.5.13: "A community with no duty holder left locks:
+    /// read-only to everyone"), the seats read over the rows less `untaken`. Asked only where `law.lock` reads the lock and a row's
+    /// class is one the lock stops. **Default `true`**: a spec that does not answer it stops what the lock stops, because a fact
+    /// not given never unlocks a room. The adopter answers it by [`crate::seat::room_locked_in`] over its row type.
+    fn room_locked(
+        &self,
+        _c: &crate::layers::Concluded<'_, R>,
+        _law: &crate::seat::SeatLaw,
+        _obj: &crate::seat::Obj<R::Id, R::Key>,
+        _untaken: &alloc::collections::BTreeSet<R::Id>,
+    ) -> bool {
+        true
+    }
+    /// The acceptances of the moderator election that STAND over the concluded rows of `c` less `void` (CC 4.5.13 "One result on every
+    /// node": of the valid acceptances of one election the one counted over the larger set; two different sets of equal size stand for
+    /// nobody). `untaken`: the rows the reader's roster does not take (its void, its line, the seat ends behind it). `None` (the
+    /// default): none stands, so no election seats anybody. The adopter answers it by [`crate::seat::election_stands`] over its row type.
+    fn election_stands(
+        &self,
+        _c: &crate::layers::Concluded<'_, R>,
+        _law: &crate::seat::SeatLaw,
+        _void: &alloc::collections::BTreeSet<usize>,
+        _untaken: &alloc::collections::BTreeSet<R::Id>,
+    ) -> Option<alloc::collections::BTreeSet<usize>> {
+        None
+    }
+    /// Whether acceptance `ai` of a moderator election CONCLUDES over its own concluded causal past `p` (ascending rows of `c`;
+    /// CC 4.5.13). **Default `false`**: a spec that does not answer it concludes no election acceptance, because a fact not given never
+    /// seats anybody. The reading needs the key lane's end rules (`R: KeyEndRow`), which the seat rule's bound does not carry, so the
+    /// adopter answers it by [`crate::seat::election_counts`] over its own row type, as it does [`CutSpec::landing_stands`].
+    fn election_counts(
+        &self,
+        _c: &crate::layers::Concluded<'_, R>,
+        _law: &crate::seat::SeatLaw,
+        _ai: usize,
+        _p: &[usize],
+        _untaken: &alloc::collections::BTreeSet<R::Id>,
+    ) -> bool {
+        false
+    }
+    /// Whether landing `l` of a family's lone admission of a member whose keys are lost STANDS (CC 3.3.4, CC 3.3.6.4,
+    /// CC 4.5.13: the policy row `family_lone_admit`; `memo` keeps what the reading has judged of a landing in a view, pass it on): its window's outcome under the recount is `landed`, and `l` is one
+    /// of the landings that state it. **Default `false`**: a spec that does not answer it seats nobody by a lone
+    /// admission, because a fact not given never permits (unlike [`CutSpec::landing_stands`], whose default is `true`).
+    /// [`crate::seat::SeatCut`] answers it by [`crate::window::family_lone_stands`].
+    fn family_lone_stands(
+        &self,
+        _c: &crate::layers::Concluded<'_, R>,
+        _law: &crate::seat::SeatLaw,
+        _l: usize,
+        _memo: &crate::seat::LoneMemo<R::Id>,
+        _cut_counts: &dyn Fn(usize) -> bool,
+    ) -> bool {
+        false
+    }
 }
 
 /// The status of a row under the cut.
@@ -346,6 +401,34 @@ impl<R: Row, S: CutSpec<R>> CutSpec<R> for WithOrder<'_, S, R::Id> {
     fn target_assents(&self, policy: &str) -> bool {
         self.inner.target_assents(policy)
     }
+    fn election_counts(
+        &self,
+        c: &crate::layers::Concluded<'_, R>,
+        law: &crate::seat::SeatLaw,
+        ai: usize,
+        p: &[usize],
+        untaken: &alloc::collections::BTreeSet<R::Id>,
+    ) -> bool {
+        self.inner.election_counts(c, law, ai, p, untaken)
+    }
+    fn election_stands(
+        &self,
+        c: &crate::layers::Concluded<'_, R>,
+        law: &crate::seat::SeatLaw,
+        void: &alloc::collections::BTreeSet<usize>,
+        untaken: &alloc::collections::BTreeSet<R::Id>,
+    ) -> Option<alloc::collections::BTreeSet<usize>> {
+        self.inner.election_stands(c, law, void, untaken)
+    }
+    fn room_locked(
+        &self,
+        c: &crate::layers::Concluded<'_, R>,
+        law: &crate::seat::SeatLaw,
+        obj: &crate::seat::Obj<R::Id, R::Key>,
+        untaken: &alloc::collections::BTreeSet<R::Id>,
+    ) -> bool {
+        self.inner.room_locked(c, law, obj, untaken)
+    }
     fn landing_stands(
         &self,
         c: &crate::layers::Concluded<'_, R>,
@@ -354,6 +437,16 @@ impl<R: Row, S: CutSpec<R>> CutSpec<R> for WithOrder<'_, S, R::Id> {
         cut_counts: &dyn Fn(usize) -> bool,
     ) -> bool {
         self.inner.landing_stands(c, law, l, cut_counts)
+    }
+    fn family_lone_stands(
+        &self,
+        c: &crate::layers::Concluded<'_, R>,
+        law: &crate::seat::SeatLaw,
+        l: usize,
+        memo: &crate::seat::LoneMemo<R::Id>,
+        cut_counts: &dyn Fn(usize) -> bool,
+    ) -> bool {
+        self.inner.family_lone_stands(c, law, l, memo, cut_counts)
     }
     fn roster_memo(&self) -> Option<&crate::seat::RosterMemo<R::Id, R::Key>> {
         self.inner.roster_memo()
@@ -427,6 +520,34 @@ impl<R: Row, Slot: Ord + Clone, Say: Ord + Clone> CutSpec<R> for WithRosters<'_,
     fn target_assents(&self, policy: &str) -> bool {
         self.inner.target_assents(policy)
     }
+    fn election_counts(
+        &self,
+        c: &crate::layers::Concluded<'_, R>,
+        law: &crate::seat::SeatLaw,
+        ai: usize,
+        p: &[usize],
+        untaken: &alloc::collections::BTreeSet<R::Id>,
+    ) -> bool {
+        self.inner.election_counts(c, law, ai, p, untaken)
+    }
+    fn election_stands(
+        &self,
+        c: &crate::layers::Concluded<'_, R>,
+        law: &crate::seat::SeatLaw,
+        void: &alloc::collections::BTreeSet<usize>,
+        untaken: &alloc::collections::BTreeSet<R::Id>,
+    ) -> Option<alloc::collections::BTreeSet<usize>> {
+        self.inner.election_stands(c, law, void, untaken)
+    }
+    fn room_locked(
+        &self,
+        c: &crate::layers::Concluded<'_, R>,
+        law: &crate::seat::SeatLaw,
+        obj: &crate::seat::Obj<R::Id, R::Key>,
+        untaken: &alloc::collections::BTreeSet<R::Id>,
+    ) -> bool {
+        self.inner.room_locked(c, law, obj, untaken)
+    }
     fn landing_stands(
         &self,
         c: &crate::layers::Concluded<'_, R>,
@@ -435,6 +556,16 @@ impl<R: Row, Slot: Ord + Clone, Say: Ord + Clone> CutSpec<R> for WithRosters<'_,
         cut_counts: &dyn Fn(usize) -> bool,
     ) -> bool {
         self.inner.landing_stands(c, law, l, cut_counts)
+    }
+    fn family_lone_stands(
+        &self,
+        c: &crate::layers::Concluded<'_, R>,
+        law: &crate::seat::SeatLaw,
+        l: usize,
+        memo: &crate::seat::LoneMemo<R::Id>,
+        cut_counts: &dyn Fn(usize) -> bool,
+    ) -> bool {
+        self.inner.family_lone_stands(c, law, l, memo, cut_counts)
     }
     fn order(&self) -> &[(R::Id, R::Id)] {
         self.inner.order()

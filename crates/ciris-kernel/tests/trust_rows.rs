@@ -7,7 +7,7 @@ use ciris_kernel::layers::{conclude, kept};
 use ciris_kernel::seat::{for_reader, seat_rule, Obj, Seats};
 use ciris_kernel::trust::Charters;
 use ciris_kernel::trust_rows::{read_licence, refusal};
-use common::{fixture, law_of, report, rows_with_refs, DictCut, TRow, J};
+use common::{fixture, report, rows_with_refs, seat_law, DictCut, TRow, J};
 use std::collections::BTreeMap;
 
 fn refs_of(c: &J) -> BTreeMap<String, String> {
@@ -25,7 +25,7 @@ fn obj(rows: &[TRow], n: &str) -> Obj<String, String> {
 #[test]
 fn trust_rows_replay() {
     let fx = fixture("trust_rows.json");
-    let law = law_of(fixture("seat.json").at("law"));
+    let law = seat_law(&fx);
     let spec = DictCut;
     let (mut cases, mut bad) = (0, 0);
     for c in fx.at("cases").arr() {

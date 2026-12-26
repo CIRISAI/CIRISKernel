@@ -236,7 +236,7 @@ fn replay<'r, T>(
 #[test]
 fn the_gather_is_the_full_readings() {
     let fx = fixture("refused_peer_gather.json");
-    let law = law_of(fixture("seat.json").at("law"));
+    let law = seat_law(&fx);
     let (mut n, mut bad) = (0usize, 0usize);
     for case in fx.at("cases").arr() {
         let name = case.at("name").s();
@@ -350,7 +350,7 @@ fn the_gather_is_the_full_readings() {
 #[test]
 fn the_prepared_part_answers_the_claim_and_the_yes() {
     let fx = fixture("refused_peer_gather.json");
-    let law = law_of(fixture("seat.json").at("law"));
+    let law = seat_law(&fx);
     let (mut n, mut bad) = (0usize, 0usize);
     for case in fx.at("cases").arr().iter().take(40) {
         let refs: BTreeMap<String, String> =
@@ -469,7 +469,7 @@ fn a_row_that_changes_the_known_set_touches_every_part() {
     use ciris_kernel::layers::Concluded;
     use ciris_kernel::refused_peer::Reader;
     let fx = fixture("refused_peer_gather.json");
-    let law = law_of(fixture("seat.json").at("law"));
+    let law = seat_law(&fx);
     let (mut n, mut bad) = (0usize, 0usize);
     for case in fx.at("cases").arr() {
         let refs: BTreeMap<String, String> =
@@ -789,7 +789,7 @@ mod own_store {
 
     #[test]
     fn the_gather_over_a_store_of_its_own_is_the_full_reading() {
-        let law = law_of(fixture("seat.json").at("law"));
+        let law = seat_law(&fixture("refused_peer_gather.json"));
         let (mut n, mut bad) = (0usize, 0usize);
         // the cases of check_refused_peer.py: concluded as the full reading's own test concludes them
         let fx = fixture("refused_peer.json");
@@ -867,7 +867,7 @@ mod own_store {
     // with the name; none of them answers something else
     #[test]
     fn a_roster_change_that_does_not_name_its_roster_waits() {
-        let law = law_of(fixture("seat.json").at("law"));
+        let law = seat_law(&fixture("refused_peer_gather.json"));
         let (mut n, mut bad, mut waited) = (0usize, 0usize, [0usize; 3]);
         let fx = fixture("refused_peer_gather.json");
         for case in fx.at("cases").arr() {

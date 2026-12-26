@@ -99,6 +99,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.dont_write_bytecode = True
 sys.path.insert(0, HERE)
 import seat as ST  # noqa: E402
+ST.LAW_LOCK[0] = "not_read"      # law.lock: these worlds test who confers a duty and how a count reads the roster; the lock has its own checks (check_election.py)
 import election_worlds as EW  # noqa: E402
 import conferral_end as CE  # noqa: E402
 
@@ -118,6 +119,11 @@ def admit(i, k, signers, heads, cites=()):
     ks = (k,) if isinstance(k, str) else tuple(k)
     return ST.offer(i, signers[0], k, "member", OBJ, "group", tuple(heads) + tuple(cites), head=tuple(heads),
                     policy="community_invite", cosigners=tuple(signers[1:]) + tuple(x for x in ks if x not in signers))
+
+
+def LOCKREAD(row):
+    """A row of a world that reads the lock (`law.lock` "text"); the other worlds of this file state it not read once, at the top."""
+    return dict(row, lockread=True)
 
 
 def confer(i, k, scope, signers, heads, cites=(), accepted=True):
@@ -357,7 +363,10 @@ CASES = [
      GV + ELECT("cd", "B", ("la",)), [("B", "moderate", T), ("B", "duty", T)], None),
     (DG + "an election of a key that is no member seats nobody (C1: D, admitted after the vacancy, does not stand; a "
      "duty seat stands only on a member)",
-     GV + [admit("md", "D", ("A", "B", "C"), ("la",))] + ELECT("cd", "D", ("md",)), [("D", "moderate", F), ("D", "member", T)], None),
+     # THE LOCK IS READ here (one world, not the file): CC 4.5.13, "One that changes who is seated, the record or a duty, and has the
+     # lock in its causal past concludes nothing": D's admission, written after the last holder's lay-down, concludes nothing
+     # (`community_locked`), so D is no member (the ask that turned: it was yes) and no moderator (as before). Approved 2026-12-25.
+     GV + [LOCKREAD(admit("md", "D", ("A", "B", "C"), ("la",)))] + ELECT("cd", "D", ("md",)), [("D", "moderate", F), ("D", "member", F)], None),
     (DG + "the elected member resigns: its duty seat ends",
      GV + ELECT("cd", "B", ("la",)) + [ST.withdraw("wd", "B", "g", ("cd",))], [("B", "moderate", F), ("B", "member", F)], None),
     (DG + "re-admitted after that, nothing revives",
@@ -386,9 +395,11 @@ CASES = [
      [("A", "moderate", T), ("A", "review", T), ("A", "slash", F)], None),
     (DG + "the lone founder lays moderate down; B and C, admitted after, neither vote nor stand (C1): B's election "
      "seats nobody",
-     [LF, ST.withdraw("la", "A", "g", ("g",), scope="moderate"), admit("mb", "B", ("A",), ("la",)),
+     # THE LOCK IS READ here: B's and C's admissions have the lay-down in their past and conclude nothing, so B and C are no members
+     # either (asks added; the other three stand). Approved 2026-12-25.
+     [LF, ST.withdraw("la", "A", "g", ("g",), scope="moderate"), LOCKREAD(admit("mb", "B", ("A",), ("la",))),
       admit("mc", "C", ("A", "B"), ("mb",))] + ELECT("ce", "B", ("mc",)),
-     [("A", "moderate", F), ("A", "member", T), ("B", "moderate", F)], None),
+     [("A", "moderate", F), ("A", "member", T), ("B", "moderate", F), ("B", "member", F), ("C", "member", F)], None),
     (DG + "A alone is that election's electorate, and its own ballot seats it again",
      [LF, ST.withdraw("la", "A", "g", ("g",), scope="moderate"), admit("mb", "B", ("A",), ("la",))]
      + ELECT("ca", "A", ("la",), voters=("A",), ranking=("A",)), [("A", "moderate", T), ("B", "moderate", F)], None),
@@ -740,7 +751,17 @@ def planted(plant):
         ST.MUT.clear(); ST.MUT |= saved
 
 
+def _law(rows):
+    return "text" if any(r.get("lockread") for r in rows) else ST.LAW_LOCK[-1]
+
+
 def answers(rows, asks, tab=None, plant=None, arrive=False):
+    ST.LAW_LOCK.append(_law(rows))
+    try: return _answers(rows, asks, tab, plant, arrive)
+    finally: ST.LAW_LOCK.pop()
+
+
+def _answers(rows, asks, tab=None, plant=None, arrive=False):
     with table(tab), planted(plant):
         S = CK.arrive(EW.opened(list(rows)), RULE) if arrive else CK.concluded(CK.kept(list(EW.opened(rows))), RULE)
         Q = ST.Seats(S)

@@ -25,7 +25,7 @@ import seat as ST  # noqa: E402
 
 MUT = set()
 RULE = lambda r, P, past: True if "half_concludes" in MUT else ST.seat_rule(r, P, past)
-F = ST.found("f", "a", ["a", "b"], cosigners=("b",))
+F = ST.found("f", "a", ["a", "b"], {"moderate": ("a",)}, cosigners=("b",))
 REG = ST.offer("areg", "a", "a", "registered", "a", "self", ())
 AT = CK.row("at", "note", "x", ("f",), head=("f",))
 AT_SEATED = CK.row("at", "note", "x", ("f", "sn"), head=("sn",))
