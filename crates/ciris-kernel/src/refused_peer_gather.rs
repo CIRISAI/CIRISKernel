@@ -293,11 +293,15 @@ pub enum Gather<T, I, K> {
 /// The node's part, the same for every arriving row: the refusals in force over the rows of its own questions. The caller keeps it until a row it
 /// read changes ([`touched_by`] over [`Prepared::rests_on`]).
 #[derive(Clone, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct Prepared<I, K> {
     /// The refusals in force, `(row, peer)`, sorted.
     pub refusals: Vec<(I, K)>,
     /// The questions the refusals rest on.
     pub rests_on: BTreeSet<Question<I, K>>,
+    /// The refusal rows that state no subject (or several, the node among them) and that the node or its live owner signed, sorted: while one is held no
+    /// row is taken. Read once here, so an ordinary message costs no reading of its own.
+    pub unstated: Vec<I>,
 }
 
 /// One part of the set of keys the node knows ([`known`]): the parts' union is the set ([`Reader::knows`]).
@@ -396,13 +400,26 @@ impl<'r, 'g, R: RefusedPeerRow> World<'r, 'g, R> {
         out
     }
 
-    // a past answered with a gap (the contract: only for the arriving row): the row waits on the row not held
-    fn waited(&self) -> Option<IdOf<R>> {
+    // a past answered with a gap (the contract: only for the arriving row): the row waits on the row not held. EXCEPT (CC 3.1.3.2 "The series": a content
+    // row does not wait for a row it names this way): where `row` is the arriving CONTENT row ([`RefusedPeerRow::is_content`]) and the row not held is one it
+    // names only as `prev` or `further_prev` ([`RefusedPeerRow::prev_names`]), the answer is read as the full reading reads it, over the rows held, as if
+    // that row were not named. Any other row waits as before.
+    fn waited(&self, row: Option<&R>) -> Option<IdOf<R>> {
         self.got
             .past
             .iter()
             .filter(|((b, a), _)| self.rows.contains_key(b) && self.rows.contains_key(a))
-            .filter_map(|(_, v)| if let PastAnswer::Waits(x) = v { Some(x.clone()) } else { None })
+            .filter_map(|((b, _), v)| match v {
+                PastAnswer::Waits(x) => {
+                    let behind_prev = row.is_some_and(|r| b == r.id() && r.is_content() && r.prev_names().contains(x));
+                    if behind_prev {
+                        None
+                    } else {
+                        Some(x.clone())
+                    }
+                }
+                _ => None,
+            })
             .min()
     }
 
@@ -844,7 +861,7 @@ where
         return Gather::Ask { questions: miss, pasts: Vec::new() };
     }
     if w.ans(&Question::Refusals(node.clone())).is_empty() {
-        return Gather::Done(Prepared { refusals: Vec::new(), rests_on: mine });
+        return Gather::Done(Prepared { refusals: Vec::new(), rests_on: mine, unstated: Vec::new() });
     }
     if let Some(x) = nameless(&w) {
         return Gather::Waits(x);
@@ -853,11 +870,11 @@ where
     if !pasts.is_empty() {
         return Gather::Ask { questions: Vec::new(), pasts };
     }
-    if let Some(x) = w.waited() {
+    if let Some(x) = w.waited(None) {
         return Gather::Waits(x);
     }
-    let refusals = w.evaluate(&env, None, None, false, |rd| rd.refusals().to_vec());
-    Gather::Done(Prepared { refusals, rests_on: mine })
+    let (refusals, unstated) = w.evaluate(&env, None, None, false, |rd| (rd.refusals().to_vec(), rd.unstated_ids()));
+    Gather::Done(Prepared { refusals, rests_on: mine, unstated })
 }
 
 // ---- rule 4: rows held and not readable --------------------------------------------------------------------------------------
@@ -925,9 +942,6 @@ where
     S: CutSpec<R>,
 {
     let wait_row = |x: IdOf<R>| Gather::Done(Take::Waits(WaitOn::Row(x)));
-    if !concluded {
-        return wait_row(row.id().clone()); // a row the store has not concluded waits on itself
-    }
     let env = Env::<R, S> { node, law, spec, facts };
     if let Some(x) = unreadable_wait(&env, row, got, false) {
         return wait_row(x);
@@ -947,11 +961,16 @@ where
     if let Some(x) = unreadable_wait(&env, row, got, true) {
         return wait_row(x); // (again: the node's owner is read by now)
     }
+    let w = World::new(got, None, Some(Held { row, concluded }));
+    // a refusal that states no subject (signed by the node or its live owner): no row is taken until it does. `prepare` read them once, over the rows of
+    // the node's own questions, which hold the owner; the arriving row is not held and never waits on itself.
+    if let Some(x) = prep.unstated.iter().find(|u| *u != row.id()) {
+        return wait_row(x.clone());
+    }
     if prep.refusals.is_empty() {
-        return Gather::Done(Take::Taken);
+        return Gather::Done(Take::Taken); // whatever the arriving row's flag: it is the door's own business where no refusal is in force
     }
     let peers: BTreeSet<KeyOf<R>> = prep.refusals.iter().map(|x| x.1.clone()).collect();
-    let w = World::new(got, None, Some(Held { row, concluded }));
     let mut pw = Vec::new();
     placement_wants(&w, facts, row, &mut pw);
     let pw = missing(&w, pw);
@@ -974,7 +993,7 @@ where
     if !pasts.is_empty() {
         return Gather::Ask { questions: Vec::new(), pasts };
     }
-    if let Some(x) = w.waited() {
+    if let Some(x) = w.waited(Some(row)) {
         return wait_row(x); // the store's contract: a given row's past is complete, a gap is only the arriving row's
     }
     // IsNamed true stands for a held row of a known signer that names the row: the existing reading runs over it
@@ -1031,7 +1050,7 @@ where
     if !pasts.is_empty() {
         return Gather::Ask { questions: Vec::new(), pasts };
     }
-    if let Some(x) = w.waited() {
+    if let Some(x) = w.waited(None) {
         return Gather::Waits(x);
     }
     let rooms: BTreeSet<IdOf<R>> = match part {
@@ -1146,7 +1165,10 @@ fn touched_known<R: RefusedPeerRow>(r: &R) -> bool {
 /// wrongly. Each is the question's own lookup fields against the row's. (A past answer between held rows never changes.)
 pub fn touched_by<R: RefusedPeerRow>(q: &Question<IdOf<R>, KeyOf<R>>, r: &R) -> bool {
     match q {
-        Question::Refusals(n) => matches!(r.family(), Some(REFUSED_PEER) | Some(ADMISSION)) && r.subjects().contains(n),
+        Question::Refusals(n) => {
+            matches!(r.family(), Some(REFUSED_PEER) | Some(ADMISSION))
+                && (r.subjects().contains(n) || r.subjects().is_empty())
+        }
         Question::Row(i) => r.id() == i,
         Question::Ends(i) => r.seat_kind() == SeatKind::Withdraw && r.target() == Some(i),
         Question::Owners(k) => is_binding(r) && r.obj() == Some(Obj::Key(k.clone())),

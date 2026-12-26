@@ -1523,6 +1523,35 @@ refusal inside `may_show_address` is this answer).
 and by nothing else; the owner may withdraw a refusal its node signed (a local arm: `withdraws::admits` has no arm for it). A `config:admission`
 set is read through `config::config_value` (the node's and the owner's rows, rule 5), a contested leaf holds no refusal.
 
+**Three answers that changed (0.14; rules page 1.6, 1.7 and the gather page's fourth round).**
+
+- **`subjects()` on a refusal row is the wire's `sub`.** A `config:refused_peer` or `config:admission` row names the node it is about there. Present it as
+  `subjects()`, one entry. A host that leaves it empty used to have every refusal ignored and every row taken, silently: the unset fact gave the permissive
+  answer. Now a held row of those two families with an empty `subjects()` that the node or a key of its live owner signed (a row of anybody else is ignored) makes `Reader::take` and `Reader::bytes` answer `Take::Waits(WaitOn::Row(that row))`
+  (the least id where several are held), for every row; the gather answers the same, so the store must give such a row beside every `Refusals(node)` answer
+  (the index by subject cannot find it); the arriving row is not held and never waits on itself. A refusal that states a subject, another node's, stays ignored and never makes this node
+  wait. `touched_by(Refusals(node), row)` says yes for a row of those families whose subjects name the node or are empty.
+- **`concluded` of the arriving row.** `step(.., concluded, ..)` and `Reader::take` no longer answer `Waits` on the row itself for a row that has not concluded.
+  With no refusal in force, or a row from nobody refused, the answer is `Taken` whatever the flag: the flag is the door's own business there. For a row from a
+  refused peer the flag is read by line 2 only: a withdrawal, unseat, revocation, erasure or takedown that has not concluded ends nothing, so line 2 does not
+  take it. Lines 1, 3, 4 and 5 read the row's fields and past and never the flag, so a counted row that lacks further voices is still stored where one of them
+  takes it. A row that is not held at all still waits on itself (`Take::Waits(WaitOn::Row(id))`).
+- **A wait on a row the sender does not have** (a `Waits` on a row not held, a head not held, a voice or a roster the host has not stated) **is bounded by the
+  host's own schedule**: the kernel names what it waits on and keeps no clock. **"Not taken" is an answer for now and never a stored verdict**: ask again when
+  a row lands (`touched_by`), and do not write `NotTaken` or `Waits` into the row. A `Taken` stays what the rows held then said.
+- **A gap behind `prev` (CC 3.1.3.2 "The series").** `RefusedPeerRow::is_content()` (default `false`) says the row is a message or a post, not a change of a
+  roster, a vote, an end, a key row, a binding, a refusal or an admission; `RefusedPeerRow::prev_names()` (default empty) gives the ids the row names as
+  `refs.prev` and `refs.further_prev` and in no other role. What the host does: for the ARRIVING row, `in_past` answers `Waits(x)` with `x` the least row not held
+  that the row names in a role other than prev or further_prev; only where every row it names that is not held is named that way does it answer `Waits` on one of
+  those, or it answers `Yes` or `No` over the rows held as if they were not named (either is read the same). The step ignores a `Waits(x)` of an arriving content row
+  where `prev_names()` holds `x`; any other row waits on any gap as before. The rows behind such a gap are not held, so the answer lacks what they would add to the
+  row's own past: the removals and re-adds of the signer's devices and the owner-bindings of its node. The removal of a device, an end, a withdrawal or a key
+  record behind the gap can only make the answer the same or stricter. A seat or a binding behind it (a row that seats the signer on the peer's roster, makes the
+  peer own its node, or re-adds a device after a removal the row names) can make it more permissive, as such a row not yet held does for any row: the answer is
+  for now, and a `Taken` is stored. An adapter that implements neither method keeps the old contract (every gap waits). A content row with a gap only behind prev gets the answer the same row gets with that predecessor left out, so naming a missing row gains its signer nothing (a seat or a binding behind the gap can still make a stored `Taken` more permissive than the full past would give, as any row not yet held can).
+- **`Prepared` holds `unstated`** (the sorted ids of those subject-less refusal rows, read once by `prepare` so an ordinary message costs no reading of its own; keep it with `refusals` and drop it by the same `rests_on` questions). `Prepared` is `#[non_exhaustive]`: a host takes it from `prepare` and never builds it as a literal.
+- **`RoomKeyAnswer::Waits(id)` and `Yes::Waits(id)` are new** (`#[non_exhaustive]`; match them): `reader.room_key` and `reader.yes`, and `claim` and `yes` of the gather, wait on a held refusal row signed by the node or its owner that states no subject, or several with this node among them (on the wire there is exactly one; several without this node are ignored). Hand over an arriving owner-binding only when both statements are on it: the owner reading takes a binding's own statement as it stands.
+
 ## Has a contact ended (`contact_end`, 0.10.0): what Persist presents, and what it stops reading itself
 
 CC 2.6.8 "A contact kept from a code", CC 2.4.1.1 "Who may revoke a key". **Replaces** `ask::person::contact_ends(dir, identity)` -> `ContactEnds { ends, waiting, failed }`

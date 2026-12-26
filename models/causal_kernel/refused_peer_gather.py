@@ -4,7 +4,7 @@ refused_peer_gather.py: the gather for a refused peer (REFUSED_PEER_GATHER.md; t
 A store cannot hand over every row for each arriving row. The gather says, round by round, which few rows the answer needs, then runs
 the EXISTING reading (refused_peer.take) over exactly those rows. It restates no rule of the page: every rule is the full reading's.
 
-    prepare(node, facts, got)                        -> Ready(prep) | Ask(questions, pasts)           (the node's part: the same for every row)
+    prepare(node, facts, got)                        -> Ready(prep: refusals, rests_on, unstated ids) | Ask(questions, pasts)           (the node's part: the same for every row)
     step(node, row, facts, got, concluded=True)      -> Answer(take) | Ask(questions, pasts)           (the arriving row)
     claim(node, facts, got, claim) / yes(node, facts, got, person)   (1.5, from the prepared part alone)
 
@@ -13,7 +13,8 @@ held"), and for each past question the answer. The caller loops until the step a
 no state, the same `got` in any order gives the same result, it never repeats a question that is in `got`.
 
 The questions (one index lookup each; none returns a room's or a family's content, none is "rows that mention K"):
-    ("Refusals", node)    config:refused_peer and config:admission rows whose subjects are the node          [family, subjects]
+    ("Refusals", node)    config:refused_peer and config:admission rows whose subjects are the node, and every such row that states no
+                          subject (the store cannot say whom it is about; the step waits on it)                [family, subjects]
     ("Row", id)           that row                                                                            [id]
     ("Ends", id)          withdrawals whose target is id                                                      [kind withdraw, target]
     ("Owners", k)         owner-bindings over key k (their acceptances: Namers(binding))                       [scope owner, obj]
@@ -27,7 +28,9 @@ The past: in_past(b, [a, ...]) -> for each a: yes | no | ("waits", row not held)
 row may be from a refused peer (and in prepare), once all rows are in, in one round: for each gathered row b, every other row a that the rows' names
 leave open (skipping b == a and the pairs whose reverse is known: a past has no cycle). Then take() runs once. An ordinary message asks none.
 STORE CONTRACT: a given row's past is complete (a row with a gap is listed as unreadable, never given), so in_past answers waits only for the arriving
-row; if a store answers waits for any pair, the row waits on the row it names.
+row; if a store answers waits for any pair, the row waits on the row it names. For the arriving row the answer names, among the rows not held that it
+names, the least one it names in a role other than `prev` and `further_prev`; only where every row not held is named as `prev` or `further_prev` does it
+name one of those. An arriving CONTENT row ignores a gap that is only behind prev (CC 3.1.3.2): the step reads the answer over the rows held.
 
 MUTATIONS (check_refused_peer_gather.py plants each; every one must change an answer): see MUTS there.
 """
@@ -130,10 +133,25 @@ class World:
                 out.append((b, As))
         return out
 
-    def waited(self):
-        """A past answered with a gap (the contract: only for the arriving row; a given row's past is complete): the row waits on the row not held."""
-        w = sorted(v[1] for k, v in self.got.items() if k[0] == "past" and isinstance(v, tuple) and k[1] in self.rows and k[2] in self.rows)
+    def waited(self, row=None):
+        """A past answered with a gap (the contract: only for the arriving row; a given row's past is complete): the row waits on the row not held.
+        EXCEPT (CC 3.1.3.2 "The series": a content row does not wait for a row it names this way): where `row` is an arriving CONTENT row and the row
+        not held is one it names only as `prev` or `further_prev`, the answer is read as the full reading reads it, over the rows held, as if that row
+        were not named. A row that is no content row (a change of a roster, a vote, an end, a key row, a binding, a refusal, an admission) waits as before.
+        MUTATIONS prev_gap_waits (a content row waits on such a gap too), prev_gap_any_row (any row waits-free for a gap behind prev, content or not),
+        gap_any_ignored (a content row ignores every gap, behind prev or not)."""
+        w = sorted(v[1] for k, v in self.got.items() if k[0] == "past" and isinstance(v, tuple) and k[1] in self.rows and k[2] in self.rows
+                   and not self._behind_prev(row, k[1], v[1]))
         return w[0] if w and "waits_as_no" not in MUT else None
+
+    @staticmethod
+    def _behind_prev(row, b, x):
+        """The gap x of the past of b lies only behind row's `prev`/`further_prev` and row is a content row."""
+        if row is None or b != row["id"] or "prev_gap_waits" in MUT:
+            return False
+        if not is_content(row) and "prev_gap_any_row" not in MUT:
+            return False
+        return "gap_any_ignored" in MUT or x in tuple(row.get("series_prev", ()))
 
     def evaluate(self, f, node=None, refs=None):
         """-> f over the state of these rows (the yes answers of the past added to what the rows name)."""
@@ -150,6 +168,11 @@ class World:
         rs = list(self.rows.values())
         with with_edges(self.edges):
             return CK.State(rs, {r["id"]: bool(r["_c"]) for r in rs})
+
+
+def is_content(r):
+    """A content row: a message or a post. Not a change of a roster, a vote, an end, a key row, a binding, a refusal or an admission."""
+    return r["kind"] == "note" and r.get("family") not in (RP.REFUSAL, RP.ADMISSION) + RP.END_FAMILIES
 
 
 # ---- what to ask --------------------------------------------------------------------------------------------------------------
@@ -437,7 +460,7 @@ def _missing(W, wants):
 
 
 def prepare(node, facts, got):
-    """-> ("ready", refusals [(id, peer)], the questions it rests on) | ("ask", questions, pasts). The node's part: the same for every
+    """-> ("ready", refusals [(id, peer)], the questions it rests on, the ids of the subject-less refusals the node or its owner signed, sorted) | ("ask", questions, pasts). The node's part: the same for every
     arriving row, read over the rows of its own questions alone; a caller keeps it until a row it read changes."""
     mine = set()
     while True:
@@ -451,13 +474,14 @@ def prepare(node, facts, got):
     if miss:
         return ("ask", miss, [])
     if not W.ans(("Refusals", node)):
-        return ("ready", [], frozenset(mine))
+        return ("ready", [], frozenset(mine), [])
     pasts = W.settle()
     if pasts and "skip_prepare_pasts" not in MUT:
         return ("ask", [], pasts)
     if W.waited() is not None:
         return ("waits", W.waited())
-    return ("ready", W.evaluate(lambda S: RP.refusals(S, node)), frozenset(mine))
+    refs, un = W.evaluate(lambda S: (RP.refusals(S, node), RP.unstated_all(S, node)))
+    return ("ready", refs, frozenset(mine), un)
 
 
 def unreadable_wait(node, row, facts, got, refusals=True):
@@ -490,7 +514,7 @@ def unreadable_wait(node, row, facts, got, refusals=True):
 
 def step(node, row, facts, got, concluded=True):
     """-> ("answer", ("taken",) | ("not_taken", id) | ("waits", id)) | ("ask", questions, pasts)."""
-    if not concluded and "unconcluded_unread" not in MUT:                  # a row the store has not concluded waits on itself (take)
+    if not concluded and "unconcluded_waits" in MUT:                       # (planted: the old reading, a row not concluded waits on itself)
         return ("answer", ("waits", row["id"]))
     w = unreadable_wait(node, row, facts, got, refusals=False)
     if w is not None:
@@ -504,10 +528,13 @@ def step(node, row, facts, got, concluded=True):
     w = unreadable_wait(node, row, facts, got)                  # (again: the node's owner is read by now)
     if w is not None:
         return ("answer", w)
+    W = World(got, row, concluded, node=node)
+    u = next((i for i in p[3] if i != row["id"]), None) if "subject_unset_unread" not in MUT else None   # kept by prepare: no reading per row
+    if u is not None:                                           # a refusal that states no subject: no row is taken until it does
+        return ("answer", ("waits", u))
     if not refs:
         return ("answer", ("taken",))
     peers = sorted({q for _, q in refs})
-    W = World(got, row, concluded, node=node)
     wants = []
     t = W.rows[row["id"]]
     pw = _missing(W, placement_wants(W, facts, t))
@@ -523,8 +550,8 @@ def step(node, row, facts, got, concluded=True):
     pasts = W.settle()                       # only here: the row may be from a refused peer (an ordinary message answered above asks none)
     if pasts and "skip_step_pasts" not in MUT:
         return ("ask", [], pasts)
-    if W.waited() is not None:               # the store's contract: a given row's past is complete, a gap is only the arriving row's
-        return ("answer", ("waits", W.waited()))
+    if W.waited(row) is not None:            # the store's contract: a given row's past is complete, a gap is only the arriving row's
+        return ("answer", ("waits", W.waited(row)))
     res = W.evaluate(lambda S: RP.take(S, node, row["id"], facts), node, refs)
     if res[0] == "waits" and res[1] == RP._room(row) and row.get("group"):       # a wait on a room names its group id
         res = ("waits", row["group"])
@@ -546,7 +573,7 @@ def touched_by(q, r):
     if "touched_never_" + k in MUT:                              # (a planted break: this question is never touched)
         return False
     if k == "Refusals":
-        return r.get("family") in (RP.REFUSAL, RP.ADMISSION) and q[1] in tuple(r.get("subjects", ()))
+        return r.get("family") in (RP.REFUSAL, RP.ADMISSION) and (q[1] in tuple(r.get("subjects", ())) or not tuple(r.get("subjects", ())))
     if k == "Row":
         return r["id"] == q[1]
     if k == "Ends":

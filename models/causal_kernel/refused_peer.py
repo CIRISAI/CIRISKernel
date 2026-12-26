@@ -4,6 +4,8 @@ Two reads over the held rows: no clock, no arrival order. A row not taken is a s
 and a refusal changes no count (nothing here is read by a count).
 
     take(S, N, rid, facts)            -> ("taken",) | ("not_taken", refusal row id) | ("waits", row id)
+                                         (waits: the row is not held, or a refusal row states no subject, see unstated; the flag `concluded`
+                                          of the arriving row is read by line 2 alone)
     bytes_answer(S, N, digest, facts) -> ("taken",) | ("refused", refusal row id) | ("waits", id)        (1.4)
     returns_room_key(S, N, claim)     -> ("returns",) | ("refuses", refusal row id) | ("waits", "claim")  (1.5)
     yes_stands(S, N, person)          -> ("stands",) | ("ended", refusal row id)                          (1.5)
@@ -39,7 +41,7 @@ MUTATIONS (each must change a case of check_refused_peer.py):
     line_room_head_unread, line_room_person_unread, line_ends_unread, line_keyrec_unread, line_roster_unread, line_binding_unread,
     line_names_unread, room_owner_unread, room_owner_any_key, knows_any_signer, knows_person_unread, knows_contact_unread, knows_room_unread, knows_trust_unread, knows_room_left_read, request_by_names, request_by_binding, request_room_unread, request_room_unheld, request_unread, voice_fact_unread, voice_rows_unread, request_wait_unread, other_voice_request, voice_set_first_only,
     unknown_key_request, self_key_request, bytes_any,
-    bytes_none_refused, room_key_returned_unread, yes_unread
+    bytes_none_refused, room_key_returned_unread, yes_unread, subject_unset_unread, unstated_any_signer, unstated_multi_unread, claim_unstated_unread, yes_unstated_unread, unconcluded_waits, line_ends_flag_unread
 """
 import os
 import sys
@@ -447,8 +449,12 @@ def held_targets(S, r):
 
 
 def line_ends(S, N, r):
-    """2: r ends something N holds. Addressed or not."""
+    """2: r ends something N holds. Addressed or not. An end that has not concluded (a withdrawal, an unseat, a revocation, an erasure or a takedown
+    that lacks voices or a past) ends nothing, so this line does not take it: the flag is read here and in no other line.
+    MUTATION line_ends_flag_unread: an end that has not concluded ends what it names."""
     if "line_ends_unread" in MUT:
+        return False
+    if not S.C.get(r["id"]) and "line_ends_flag_unread" not in MUT:
         return False
     return bool(held_targets(S, r))
 
@@ -578,14 +584,46 @@ def line_named(S, N, r, memo, facts):
     return False
 
 
+def _unset(q, N):
+    """The row states no subject, or states several with this node among them (on the wire there is exactly one, so which is meant cannot be told).
+    Several without this node: about others, ignored. MUTATION unstated_multi_unread: several subjects are never read as unset."""
+    sub = tuple(q.get("subjects", ()))
+    return not sub or (len(sub) > 1 and N in sub and "unstated_multi_unread" not in MUT)
+
+
+def unstated(S, N, skip=None):
+    """The least id of a held row of the two refusal families (`config:refused_peer`, `config:admission`) that states no subject (on the wire the
+    row's `sub`) AND that could be a refusal in force here: signed by the node or by a key of its live owner (the signer test of 1.1). Else None.
+    A refusal that does not say whom it is about may be about this node: it is not read as about another one. Where one is held, no row is taken
+    until it is stated (take waits on it). `skip`: the row asked about (an arriving row is not held; it never waits on itself). A row signed by
+    anybody else is ignored whatever it leaves out, as is a row that states a subject: one about ANOTHER node (a subject stated, not this node
+    alone) stays ignored and never makes this node wait.
+    MUTATIONS subject_unset_unread (such a row is ignored: the permissive answer), unstated_multi_unread, unstated_any_signer (a row of any signer counts)."""
+    ids = unstated_all(S, N)
+    ids = [i for i in ids if i != skip]
+    return ids[0] if ids else None
+
+
+def unstated_all(S, N):
+    """The ids (sorted) of every held row that `unstated` reads: the gather keeps them in its prepared part."""
+    if "subject_unset_unread" in MUT:
+        return []
+    return sorted(q["id"] for q in S.Cs if q.get("family") in (REFUSAL, ADMISSION) and _unset(q, N)
+                  and ("unstated_any_signer" in MUT or _signed_by_node_or_owner(S, N, q)))
+
+
 def take(S, N, rid, facts=None, memo=None):
     facts = facts or {}
     memo = {} if memo is None else memo
     if rid in memo:
         return memo[rid]
     r = S.by.get(rid)
-    if r is None or not S.C.get(rid):
+    if r is None or ("unconcluded_waits" in MUT and not S.C.get(rid)):
         memo[rid] = ("waits", rid)
+        return memo[rid]
+    u = unstated(S, N, rid)
+    if u is not None:
+        memo[rid] = ("waits", u)
         return memo[rid]
     memo[rid] = _take(S, N, r, facts, memo)
     return memo[rid]
@@ -675,6 +713,9 @@ def returns_room_key(S, N, claim):
     refusal of that person stands. `claim`: a person, None (it claims nobody) or UNREAD (the host cannot read the claim: it waits)."""
     if "room_key_returned_unread" in MUT:
         return ("returns",)
+    u = unstated(S, N) if "claim_unstated_unread" not in MUT else None
+    if u is not None:                                  # a refusal that states no subject may be about the claimed person: not returned yet
+        return ("waits", u)
     if claim == UNREAD:
         return ("waits", "claim")
     if claim is None:
@@ -687,5 +728,8 @@ def yes_stands(S, N, person):
     """A yes to be shown an address, given to `person` by N's person (a fact on the devices, no row), ends while N refuses `person` (1.5)."""
     if "yes_unread" in MUT:
         return ("stands",)
+    u = unstated(S, N) if "yes_unstated_unread" not in MUT else None
+    if u is not None:
+        return ("waits", u)
     hit = [i for i, p in refusals(S, N) if p == person]
     return ("ended", min(hit)) if hit else ("stands",)

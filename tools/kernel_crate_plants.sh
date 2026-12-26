@@ -2643,6 +2643,14 @@ plant 'refused_peer: bytes are served only where every row is taken' src/refused
 plant 'refused_peer: bytes no row commits to are served' src/refused_peer.rs 'return Bytes::Waits(WaitOn::Commit(digest.clone()));' 'return Bytes::Taken;'
 plant 'refused_peer: a room key is returned to a claimed refused peer' src/refused_peer.rs 'Some(i) => RoomKeyAnswer::Refuses(i),' 'Some(_) => RoomKeyAnswer::Returns,'
 plant 'refused_peer: a yes to a refused peer stands' src/refused_peer.rs 'Some(i) => Yes::Ended(i),' 'Some(_) => Yes::Stands,'
+plant 'refused_peer: a refusal row that states no subject is read as about another node' src/refused_peer.rs 'if let Some(u) = self.unstated.iter().find(|u| *u != self.row(ri).id()) {' 'if let Some(u) = self.unstated.iter().find(|u| *u != self.row(ri).id()).filter(|_| false) {'
+plant 'refused_peer: several subjects, this node among them, are read as about another node' src/refused_peer.rs '|| (c.g.row(i).subjects().len() > 1 && c.g.row(i).subjects().contains(&rd.node)))' '|| false)'
+plant 'refused_peer: a room key is returned while a refusal that states no subject is held' src/refused_peer.rs 'return RoomKeyAnswer::Waits(u.clone());' 'let _ = u;'
+plant 'refused_peer: a yes stands while a refusal that states no subject is held' src/refused_peer.rs 'return Yes::Waits(u.clone());' 'let _ = u;'
+plant 'refused_peer: a subject-less refusal signed by a stranger makes rows wait' src/refused_peer.rs '&& rd.signed_by_node_or_owner(i)' ''
+plant 'refused_peer: a row that has not concluded waits on itself' src/refused_peer.rs 'Some(i) => self.take_at(i), // the row'\''s own flag is read by line 2 alone' 'Some(i) if self.c.concluded(i) => self.take_at(i),
+            Some(_) => Take::Waits(WaitOn::Row(id.clone())),'
+plant 'refused_peer: an end that has not concluded ends what it names' src/refused_peer.rs 'if !c.concluded(ri) {' 'if false {'
 plant 'contact_end: a withdrawal is no end' src/contact_end.rs 'Standing::Ends => ends.push((er.id().clone(), reach(e, &[b.i]))),' 'Standing::Ends => {}'
 plant 'contact_end: any signer'\''s withdrawal ends' src/contact_end.rs 'Err(_) => Standing::No,' 'Err(_) => Standing::Ends,'
 plant 'contact_end: the owner'\''s revocation is no end' src/contact_end.rs 'if !hit.is_empty() {' 'if false {'
@@ -3095,7 +3103,15 @@ plant 'refused_peer: any signer of a naming row is known' src/refused_peer.rs 'O
 plant 'gather: a refusal read as none in force asks no more' src/refused_peer_gather.rs 'if refs.is_empty() && w.got.unreadable.get(&q).is_none_or(|u| u.is_empty()) {' 'if refs.is_empty() {'
 plant 'gather: no refusal in force is not Taken at once' src/refused_peer_gather.rs 'if prep.refusals.is_empty() {' 'if false {'
 plant 'gather: a row that can be from no refused peer is read in full' src/refused_peer_gather.rs 'if !placed(&w, facts, row, &peers) {' 'if false {'
-plant 'gather: a row the store has not concluded is read' src/refused_peer_gather.rs 'if !concluded {' 'if false {'
+plant 'gather: a row the store has not concluded waits on itself' src/refused_peer_gather.rs 'let wait_row = |x: IdOf<R>| Gather::Done(Take::Waits(WaitOn::Row(x)));' 'let wait_row = |x: IdOf<R>| Gather::Done(Take::Waits(WaitOn::Row(x)));
+    if !concluded {
+        return wait_row(row.id().clone());
+    }'
+plant 'gather: a refusal row that states no subject is not read' src/refused_peer_gather.rs 'if let Some(x) = prep.unstated.iter().find(|u| *u != row.id()) {' 'if let Some(x) = prep.unstated.iter().find(|u| *u != row.id()).filter(|_| false) {'
+plant 'gather: a refusal row that states no subject does not touch the refusals' src/refused_peer_gather.rs '&& (r.subjects().contains(n) || r.subjects().is_empty())' '&& r.subjects().contains(n)'
+plant 'gather: a gap behind prev makes a content row wait' src/refused_peer_gather.rs 'let behind_prev = row.is_some_and(|r| b == r.id() && r.is_content() && r.prev_names().contains(x));' 'let behind_prev = false;'
+plant 'gather: a gap behind the prev of a row that is no content row passes' src/refused_peer_gather.rs 'b == r.id() && r.is_content() && r.prev_names().contains(x)' 'b == r.id() && r.prev_names().contains(x)'
+plant 'gather: a gap that is not behind prev passes for a content row' src/refused_peer_gather.rs 'b == r.id() && r.is_content() && r.prev_names().contains(x)' 'b == r.id() && r.is_content()'
 plant 'gather: a row held and not readable of the signer is read' src/refused_peer_gather.rs 'if let Some(x) = unreadable_wait(&env, row, got, false) {' 'if let Some(x) = unreadable_wait(&env, row, got, false).filter(|_| false) {'
 plant 'gather: a past that waits is read as no' src/refused_peer_gather.rs 'return wait_row(x); // the store'\''s contract: a given row'\''s past is complete, a gap is only the arriving row'\''s' '{}'
 plant 'gather: a yes of the past is no ancestry' src/refused_peer_gather.rs 'matches!(v, PastAnswer::Yes) && self.rows.contains_key(b)' 'false && self.rows.contains_key(b)'
@@ -3105,7 +3121,9 @@ plant 'gather: the arriving row is never named by a known signer' src/refused_pe
 plant 'gather: a wait on a room not held names the founding row' src/refused_peer_gather.rs 'if x == r {' 'if false {'
 plant 'gather: the roster a seat is on is not asked' src/refused_peer_gather.rs 'out.push(Question::Roster(name));' 'let _ = name;'
 plant 'gather: the votes on a change are not asked' src/refused_peer_gather.rs 'if (gave.contains(i) && kinds.roster_change) || is_binding(r) {' 'if false {'
-plant 'gather: a refusal row does not touch the refusals' src/refused_peer_gather.rs 'Question::Refusals(n) => matches!(r.family(), Some(REFUSED_PEER) | Some(ADMISSION)) && r.subjects().contains(n),' 'Question::Refusals(_) => false,'
+plant 'gather: a refusal row does not touch the refusals' src/refused_peer_gather.rs 'Question::Refusals(n) => {
+            matches!(r.family(), Some(REFUSED_PEER) | Some(ADMISSION))' 'Question::Refusals(n) => {
+            false && matches!(r.family(), Some(REFUSED_PEER) | Some(ADMISSION))'
 plant 'gather: the trust set is touched by a row' src/refused_peer_gather.rs '!matches!(part, KnownPart::Trusted) && touched_known(r)' 'touched_known(r)'
 plant 'gather: bytes with no committing row are refused' src/refused_peer_gather.rs 'return Bytes::Waits(WaitOn::Commit(digest.clone()));
     }

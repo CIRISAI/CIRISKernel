@@ -136,7 +136,7 @@ class Store:
         S = self.S
         self.by_id = dict(S.by)
         self._known = None
-        ix = {n: {} for n in ("family", "target", "obj", "of", "to", "names", "key", "subject", "group")}
+        ix = {n: {} for n in ("family", "target", "obj", "of", "to", "names", "key", "subject", "group", "unset")}
 
         def put(n, k, r):
             if k is not None:
@@ -155,6 +155,8 @@ class Store:
             put("key", r.get("succ_of"), r)
             for s in tuple(r.get("subjects", ())):
                 put("subject", s, r)
+            if r.get("family") in (RP.REFUSAL, RP.ADMISSION) and not tuple(r.get("subjects", ())):
+                put("unset", "all", r)                    # a refusal row that states no subject: given beside every Refusals answer
             if r["kind"] == "withdraw":
                 put("target", r.get("target"), r)
         self.ix = ix
@@ -203,7 +205,7 @@ class Store:
             return [True] if any(h["id"] != arg and self.S.C.get(h["id"]) and any(x in ks for x in ST.signers(h))
                                  for h in ix["names"].get(arg, [])) else []
         if kind == "Refusals":
-            rs = [r for r in ix["subject"].get(arg, []) if r.get("family") in (RP.REFUSAL, RP.ADMISSION)]
+            rs = [r for r in ix["subject"].get(arg, []) if r.get("family") in (RP.REFUSAL, RP.ADMISSION)] + ix["unset"].get("all", [])
         elif kind == "Row":
             rs = [by[arg]] if arg in by else []
         elif kind == "Ends":
@@ -835,7 +837,7 @@ def unreadable_problems(count=80, seed=17):
             base = named(RP.take(S2, N, tid, facts), S2.by[tid])
             with_ = named(RP.take(S, N, tid, facts), S.by[tid])
             nk = RP.n_keys(S2, N, facts)
-            hits = unreadable_wants(S, t, X, nk, bool(RP.refusals(S2, N))) if mode_ == "unreadable" and S2.C.get(tid) else []
+            hits = unreadable_wants(S, t, X, nk, bool(RP.refusals(S2, N))) if mode_ == "unreadable" else []              # (the flag of the arriving row is no part of rule 4)
             st = Store(allr, hide=tid, S=S, absent=(X,) if mode_ == "absent" else (), unreadable=(X,) if mode_ == "unreadable" else ())
             got, _ = run(st, N, S2.by[tid], facts, bool(S2.C.get(tid)), random.Random(n))
             if hits:
@@ -863,6 +865,121 @@ LONE_UNREADABLE = [
 ]
 # a past the store answers with a gap: (the case of check_refused_peer.py, b, a, the row not held)
 GAP_PAST = ("a row concurrent with the removal of its device is the peer's", "prm", "gapx")
+
+
+# ---- a gap behind `prev` (CC 3.1.3.2 "The series": a content row does not wait for a row it names this way) -----------------------
+ERASE_ = lambda i, signer, past, **kw: CK.row(i, "note", signer, tuple(past), family="erasure", target="PS", **kw)
+# (name, rows, row id, facts, the row the store says is not held, wanted answer: None = the full reading's, a tuple = that answer)
+PREV_CASES = [
+    ("prev: a content row whose only gap is behind prev is read over the rows held (the device's removal is not in its past: the peer's)",
+     C.BASE + [C.REF, C.PRM(), C.R("r", "p2", series_prev=("gapx",))], "r", {}, "gapx", C.NOT("rf1")),
+    ("prev: the same row from a person never refused is taken without a past question", C.BASE + [C.REF, C.R("r", "t1", ("TS",), series_prev=("gapx",))], "r", {}, "gapx",
+     C.TAKEN),
+    ("prev: a content row of a room both are in, the only gap behind prev: taken", C.BASE + [C.REF, C.R("r", "p1", ("f",), room="f", head=("f",), series_prev=("gapx",))],
+     "r", {}, "gapx", C.TAKEN),
+    ("prev: a content row with a gap NOT behind prev (the store names a row the row does not name as prev) waits on it",
+     C.BASE + [C.REF, C.PRM(), C.R("r", "p2", series_prev=("gapy",))], "r", {}, "gapx", C.WAITS("gapx")),
+    ("prev: a content row with no prev at all waits on the gap, as before", C.BASE + [C.REF, C.PRM(), C.R("r", "p2")], "r", {}, "gapx", C.WAITS("gapx")),
+    ("prev: a row that is no content row (an erasure) waits on a gap behind its prev too", C.BASE + [C.REF, C.PRM(), ERASE_("r", "p2", C.PAST, series_prev=("gapx",))],
+     "r", {}, "gapx", C.WAITS("gapx")),
+]
+
+
+def prev_problems():
+    """Each case: the store answers every past question of the arriving row with a wait on `x`; the answer is the one wanted, and for a row whose gap
+    is behind prev, the full reading's over the rows held."""
+    bad = []
+    for name, rows, rid, facts, x, want in PREV_CASES:
+        S = conclude(rows)
+        st = _with_gaps(Store(rows, hide=rid, S=S), [[rid, "*", x]])
+        got, _ = run(st, N, S.by[rid], facts, bool(S.C.get(rid)))
+        if got != named(want, S.by[rid]):
+            bad.append("%s: gather %r, wants %r" % (name, got, want))
+        if x in tuple(S.by[rid].get("series_prev", ())) and GA.is_content(S.by[rid]):
+            full = named(RP.take(S, N, rid, facts), S.by[rid])
+            if got != full:
+                bad.append("%s: gather %r, the full reading over the rows held %r" % (name, got, full))
+    return bad
+
+
+def prev_equal_problems(worlds=12):
+    """The argument for the prev rule: for a content row whose only gap is behind prev, the gather's answer is the answer of the SAME row with that
+    predecessor left out (not named at all, no gap), whatever the store holds. So a row gains nothing by naming a row that is missing: its signer could
+    always have signed it without naming it. Over every content case of check_refused_peer.py and random worlds."""
+    bad, n, rnd = [], 0, random.Random(5)
+    work = [(c["name"], c["rows"], c["rid"], c["facts"]) for c in C.CASES if not isinstance(c["rid"], tuple)]
+    for k in range(worlds):
+        rows, facts, mode = world(rnd, True)
+        ex = []
+        ts = tests(rnd, rows, extras=ex, mode=mode)
+        allr = rows + ex + ts
+        S0 = conclude(allr)
+        for t in ts[:3]:
+            if t["id"] in S0.by:
+                work.append(("world %d row %s" % (k, t["id"]), allr, t["id"], facts))
+    for name, rows, rid, facts in work:
+        S = conclude(rows)
+        if rid not in S.by or not GA.is_content(S.by[rid]):
+            continue
+        r = S.by[rid]
+        flag = bool(S.C.get(rid))
+        with_gap = dict(r, series_prev=("gapx",))
+        a, _ = run(_with_gaps(Store(rows, hide=rid, S=S), [[rid, "*", "gapx"]]), N, with_gap, facts, flag)
+        b, _ = run(Store(rows, hide=rid, S=S), N, r, facts, flag)
+        n += 1
+        if a != b:
+            bad.append("%s: with a gap behind prev %r, without the predecessor %r" % (name, a, b))
+    prev_equal_problems.n = n
+    return bad
+
+
+def gap_direction_problems(step=1):
+    """What the rows behind prev can change (shown, the one place the answer can become more permissive is stated). For each case of
+    check_refused_peer.py whose arriving row is a content row, each held row h (the refusals in force unchanged): with h and every row that has it in
+    its past NOT held and the row naming a row that has h in its past through prev alone (the gap), against the same rows all held. A row taken with the
+    gap and not taken with the rows held is a PERMISSIVE pair. The check asserts that every permissive pair has a seat or a binding (an offer) as h:
+    the absence of a removal, a withdrawal, an end, a key record or a plain row only ever makes the answer the same or stricter. The permissive
+    pairs are the rows that place the signer or its node or re-add a removed device: the same as any such row not yet held (the answer is for now)."""
+    bad, perm, n = [], [], 0
+    for ci, c in enumerate(C.CASES):
+        rid = c["rid"]
+        if isinstance(rid, tuple):
+            continue
+        r = next((x for x in c["rows"] if x["id"] == rid), None)
+        if r is None or r["kind"] != "note" or not GA.is_content(r):
+            continue
+        S = conclude(c["rows"])
+        if rid not in S.by:
+            continue
+        for hi, h in enumerate(sorted(S.by)):
+            if h == rid or (ci + hi) % step:
+                continue
+            X = CK.row("xprev", "note", r["signer"], (h,), family="chat:message")
+            full = [x for x in c["rows"] if x["id"] != rid] + [X, dict(r, names=tuple(r["names"]) + ("xprev",))]
+            Sf = conclude(full)
+            if rid not in Sf.by:
+                continue
+            dep = dependents(Sf, {h, "xprev"}) - {rid}
+            clo, todo = set(), list(r["names"])
+            while todo:
+                y = todo.pop()
+                if y not in clo:
+                    clo.add(y)
+                    todo += list(Sf.by[y]["names"]) if y in Sf.by else []
+            if clo & dep:
+                continue
+            gap = [x for x in full if x["id"] not in dep and x["id"] != rid] + [r]
+            Sg = conclude(gap)
+            if RP.refusals(Sg, N) != RP.refusals(Sf, N) or RP.unstated(Sg, N) != RP.unstated(Sf, N):
+                continue                        # (the refusals themselves are not what is under test)
+            n += 1
+            a_gap, a_full = RP.take(Sg, N, rid, c["facts"]), RP.take(Sf, N, rid, c["facts"])
+            if a_gap[0] == "taken" and a_full[0] != "taken":
+                perm.append((c["name"], h))
+                if S.by[h]["kind"] != "offer":
+                    bad.append("gap behind prev: hiding %s (kind %s) made %r into Taken, case %r" % (h, S.by[h]["kind"], a_full, c["name"]))
+    gap_direction_problems.n, gap_direction_problems.perm = n, perm
+    return bad
 
 
 def rule4_cases():
@@ -974,7 +1091,9 @@ def _logged(call, store, got, final):
 def _with_gaps(store, gaps):
     """The store, its answer to each past question (b, a) of `gaps` ([[b, a, x]]) a wait on the row x."""
     plain, at = store.in_past, {(b, a): x for b, a, x in gaps}
-    store.in_past = lambda b, As: [("waits", at[(b, a)]) if (b, a) in at else v for a, v in zip(As, plain(b, As))]
+    wild = {b: x for b, a, x in gaps if a == "*"}                  # "*": every row asked of in b's past
+    store.in_past = lambda b, As: [("waits", at[(b, a)]) if (b, a) in at else ("waits", wild[b]) if b in wild else v
+                                   for a, v in zip(As, plain(b, As))]
     return store
 
 
@@ -1051,6 +1170,9 @@ def fixture(with_refs, worlds=60, seed=21):
     c = next(c for c in C.CASES if c["name"] == GAP_PAST[0])
     add("a past that is a gap: the row waits on the row not held", c["rows"], c["rid"], c["facts"], gaps=[[c["rid"], GAP_PAST[1], GAP_PAST[2]]])
     assert cases[-1]["step"]["answer"] == ["waits", GAP_PAST[2]], cases[-1]["step"]["answer"]
+    for name, rows, rid, facts, x, want in PREV_CASES:
+        add(name, rows, rid, facts, gaps=[[rid, "*", x]])
+        assert cases[-1]["step"]["answer"] == list(want), (name, cases[-1]["step"]["answer"])
     import json
     size = len(json.dumps(cases, separators=(",", ":")))
     rnd = random.Random(seed)
@@ -1247,7 +1369,8 @@ def case_problems(first_only=False):
 
 def all_problems(worlds):
     bad = case_problems()
-    bad += claim_yes_problems() + bytes_problems() + waits_problems() + rule4_cases()
+    bad += claim_yes_problems() + bytes_problems() + waits_problems() + rule4_cases() + prev_problems() + prev_equal_problems()
+    bad += gap_direction_problems(1 if os.environ.get("CHECK_FULL") else 5)
     bad += property_problems(int(30 * SCALE), growth=False) + property_problems(max(3, int(10 * SCALE)), seed=4)
     bad += landing_problems(int(40 * SCALE)) + touch_problems(int(25 * SCALE)) + known_problems(int(25 * SCALE))
     bad += unreadable_problems(int(150 * SCALE)) + special_growth_problems()
@@ -1261,7 +1384,8 @@ def plant_problems(m):
            "known_Room_unread": lambda: known_problems(8), "touched_never_Seats": lambda: touch_problems(12),
            "touched_never_NamersIn": lambda: touch_problems(12), "landing_not_reasked": lambda: landing_problems(12),
            "unreadable_unread": rule4_cases, "skip_step_none_in_force": lambda: property_problems(3, growth=False),
-           "skip_step_placement": lambda: property_problems(6, growth=False), "waits_as_no": waits_problems}.get(m)
+           "skip_step_placement": lambda: property_problems(6, growth=False), "waits_as_no": waits_problems,
+           "prev_gap_waits": prev_equal_problems, "prev_gap_any_row": prev_problems, "gap_any_ignored": prev_problems}.get(m)
     checks = ([own] if own else []) + [case_problems, lambda: sweep(15)[0]]
     for f in checks:
         h = f()
@@ -1271,7 +1395,8 @@ def plant_problems(m):
 
 
 STEPS = ("skip_step_none_in_force", "skip_step_placement", "skip_step_pasts", "skip_step_lines", "empty_as_unasked", "waits_as_no", "unreadable_unread",
-         "known_Person_unread", "known_Contacts_unread", "known_Room_unread", "touched_never_Seats", "touched_never_NamersIn", "landing_not_reasked", "room_map_unread")
+         "known_Person_unread", "known_Contacts_unread", "known_Room_unread", "touched_never_Seats", "touched_never_NamersIn", "landing_not_reasked", "room_map_unread",
+         "prev_gap_waits", "prev_gap_any_row", "gap_any_ignored", "subject_unset_unread", "unconcluded_waits")
 PAST_PLANTS = ["skip_prepare_pasts"]
 PLANTS = ["past_unread_b_target", "past_unread_b_ref", "past_unread_b_roster", "past_unread_a_roster"]
 PLANTS = ["past_unread_target_roster", "past_unread_target_bind", "past_unread_target_wd", "past_unread_ref_bind", "past_unread_ref_roster",
@@ -1284,6 +1409,8 @@ def main():
     GA.MUT.clear()
     problems, stats = all_problems(WORLDS)
     flips = list(getattr(unreadable_problems, "flips", []))
+    print("direction of a gap behind prev: %d (case, row left out) pairs, %d permissive (all by a seat or a binding): %s" % (
+        gap_direction_problems.n, len(gap_direction_problems.perm), sorted({h for _, h in gap_direction_problems.perm})))
     print("direction of absence: %d of the unreadable/absent rows turned a not-taken or waiting row into a taken one (shown, not failures):" % len(flips))
     for f in flips[:10]:
         print("   world %d row %s, row %s left out (%s): with it %r, without it %r" % f)
