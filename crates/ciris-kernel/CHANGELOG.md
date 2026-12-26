@@ -1,5 +1,9 @@
 # Changelog — ciris-kernel
 
+## [Unreleased]
+
+Ruled 2026-12-26: a duty seat held by a minor counts until the members recall it, and no node reads an age row for who holds a duty. The models of the void of a duty appointment (`MinorVoid.tla`, `MinorVoid.lean`, `VoidAt`, `Inv_GraduationLeavesVoid`, `Inv_VoidKeepsWhatStandingLifts`) are removed; `MinorSuspend.tla` and `StandingProtection.tla` read a person's band only for standing protection. No crate source changes.
+
 ## [0.14.0]
 
 The seat rules of CIRISConstitution rc24 `c5bf97f0` (rules page `models/causal_kernel/SEAT_RULES_0_14.md`, each rule with its sentence, a case and a planted break).

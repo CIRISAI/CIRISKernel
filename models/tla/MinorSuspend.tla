@@ -1,8 +1,8 @@
 ----------------------------- MODULE MinorSuspend -----------------------------
-(* The current age band about T at an act's own instant, which decides whether T's duty seat counts for
-   the act X or is held suspended ("seated but not counted while the band reads minor"). Companion of
-   MinorVoid.tla (the void is a property of the appointment's history) and StandingProtection.tla (the same
-   band function, read on the rows held now). The band function below is the one both specs use.
+(* The current age band about T at an act's own instant: the reading of a person's band at an instant, which
+   StandingProtection.tla uses (the same band function, read on the rows held now). It does not decide whether
+   a duty seat counts: a duty seat held by a minor counts until the members recall it, and no node reads an age
+   row for who holds a duty (ruled 2026-12-26). The band function below is the one both specs use.
    Source: CC 3.4.11 at v1.0-rc21 (Constitution commit b016df4), "Read-union - witness outranks subject",
    CC 3.4.13's fail-secure rule, CC 3.5.1 rules 2 and 3, and CC 2.4.1.1, as the Constitution ruled them on
    2026-11-20 (Eric's ruling on age rows):
@@ -94,11 +94,7 @@ RetsOf(H) == {<<x.tgt, x.at>> : x \in H \cap RetractRows}
 Suspended(H, t) == CoarseBandAt(RowsOf(H), RetsOf(H), t) = "minor"
 SB(H, s, t) == SignerBandAt(RowsOf(H)[s], RetsOf(H), t)
 Top(H, t) == TopRows(RowsOf(H), RetsOf(H), t)
-\* The void of a duty appointment dated t (MinorVoid.tla, as ruled): any minor row ever held, and no
-\* un-retracted assured adult proof dated before t
 Retracted(H, r) == \E x \in H \cap RetractRows : x.tgt = r.id
-VoidAt(H, t) == (\E r \in H : IsMinor(r)) /\
-                ~\E r \in H \cap AgeRows : r.k = "assured" /\ r.band = "adult" /\ r.at < t /\ ~Retracted(H, r)
 
 VARIABLES held, rows, rets, susp, now
 vars == <<held, rows, rets, susp, now>>
@@ -141,13 +137,6 @@ Inv_NewestStands == \A x \in HeldX : \A r1, r2 \in held \cap AgeRows :
 Inv_TieLowestIdWins == \A x \in HeldX : \A r1, r2 \in held \cap AgeRows :
                          (r1.s = r2.s /\ r1.at = r2.at /\ r1.id < r2.id /\ Counted(RetsOf(held), r1, x.at))
                            => susp[x] = Suspended(held \ {r2}, x.at)
-\* S7 graduation does not touch the void: a minor row whose signer's current row at t is a newer adult row
-\* still voids a duty appointment dated t that no un-retracted assured adult proof precedes
-Inv_GraduationLeavesVoid ==
-  \A x \in HeldX : \A m \in held :
-    (IsMinor(m) /\ SB(held, m.s, x.at) = "adult"
-       /\ ~\E r \in held \cap AgeRows : r.k = "assured" /\ r.band = "adult" /\ r.at < x.at /\ ~Retracted(held, r))
-      => VoidAt(held, x.at)
 \* S8 the subject's minor lowers and never raises: whenever the witnesses alone read minor, or the subject's
 \* current row is minor, T reads minor; a self-declared adult alone reads no band
 Inv_SelfNeverRaises == \A x \in HeldX : (Coarse(WitnessBandAt(RowsOf(held), RetsOf(held), x.at)) = "minor"
@@ -175,7 +164,7 @@ Inv_ContradictionMinorWins ==
 Inv_SameInstantMinorWins ==
   \A x \in HeldX : (\E m, a \in Top(held, x.at) : m.band \in MinorBands /\ a.band = "adult" /\ m.s # a.s /\ m.at = a.at
                        /\ \A b \in Top(held, x.at) : b.band = "adult" => b.at <= m.at) => susp[x]
-\* S13 a suspension needs a minor row held (the void's clause 1); a person with no age row is never suspended
+\* S13 a suspension needs a minor row held a person with no age row is never suspended
 Inv_SuspendedNeedsMinorRow == \A x \in HeldX : susp[x] => \E r \in held : IsMinor(r)
 \* S14 the ladder, as a table over two providers at one level (witnesses 1 and 2) and no subject row: for each
 \* adjacent band step (younger y, older o) a later o lifts y, a later y wins, and at one instant y wins; the
