@@ -232,6 +232,7 @@ fn law() -> SeatLaw {
         depth: 1,
         // these worlds test the count on a roster; the lock has its own tests
         lock: ciris_kernel::seat::LockLaw::NotRead,
+        early_close: ciris_kernel::seat::EarlyClose::On,
         policy: POLICIES.iter().chain(admit.iter()).map(|(w, p)| (w.to_string(), *p)).collect(),
         ..Default::default()
     }

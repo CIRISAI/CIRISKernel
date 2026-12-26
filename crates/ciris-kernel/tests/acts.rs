@@ -3,7 +3,7 @@
 
 mod common;
 use ciris_kernel::seat::{act_of, policy_for, Act, Choice, CommunityKind, ScopeClass, SeatLaw};
-use common::{fixture, law_of, report, rows_with_refs};
+use common::{fixture, report, rows_with_refs, seat_law};
 use std::collections::BTreeMap;
 
 #[test]
@@ -11,7 +11,7 @@ fn acts_replay() {
     let fx = fixture("acts.json");
     // the seat fixture's law: its policy map (the one act read from a stated policy reads it), roster seats,
     // duties, and the acts and kinds tables
-    let law = law_of(fixture("seat.json").at("law"));
+    let law = seat_law(&fx);
     assert!(law.acts.is_some(), "the fixture's law carries the acts table");
     let (mut cases, mut bad) = (0, 0);
     for c in fx.at("cases").arr() {
@@ -61,7 +61,7 @@ fn refusal_replay() {
     use ciris_kernel::seat::seat_rule;
     use common::DictCut;
     let fx = fixture("acts.json");
-    let bound = law_of(fixture("seat.json").at("law"));
+    let bound = seat_law(&fx);
     let unbound = SeatLaw { acts: None, ..bound.clone() };
     let (mut cases, mut bad) = (0, 0);
     for c in fx.at("conclude").arr() {
@@ -151,7 +151,7 @@ fn the_recall_is_told_by_its_act() {
     use ciris_kernel::seat::{seat_rule, Policy};
     use common::DictCut;
     let fx = fixture("acts.json");
-    let fixed = law_of(fixture("seat.json").at("law"));
+    let fixed = seat_law(&fx);
     let Some(Policy::Recall(n, d, l)) = fixed.policy.get("moderator_recall").copied() else {
         panic!("the fixture's law maps moderator_recall to the recall")
     };
@@ -187,7 +187,7 @@ fn dissolved_replay() {
     use ciris_kernel::seat::{seat_rule, Obj, Seats};
     use common::DictCut;
     let fx = fixture("acts.json");
-    let law = law_of(fixture("seat.json").at("law"));
+    let law = seat_law(&fx);
     let (mut cases, mut bad) = (0, 0);
     for c in fx.at("dissolved").arr() {
         let refs: BTreeMap<String, String> =
@@ -214,7 +214,7 @@ fn undecided_replay() {
     use ciris_kernel::seat::{seat_rule, stalled_recovery};
     use common::DictCut;
     let fx = fixture("acts.json");
-    let law = law_of(fixture("seat.json").at("law"));
+    let law = seat_law(&fx);
     let (mut cases, mut bad) = (0, 0);
     for c in fx.at("undecided").arr() {
         let refs: BTreeMap<String, String> =
@@ -244,7 +244,7 @@ fn infra_live_replay() {
     use ciris_kernel::seat::{infra_live, seat_rule, Liveness, Obj};
     use common::{DictCut, J};
     let fx = fixture("acts.json");
-    let law = law_of(fixture("seat.json").at("law"));
+    let law = seat_law(&fx);
     let (mut cases, mut bad) = (0, 0);
     for c in fx.at("infra_live").arr() {
         let refs: BTreeMap<String, String> =
@@ -306,7 +306,11 @@ fn group_of_replay() {
 
 #[test]
 fn no_table_binds_nothing() {
-    let law = SeatLaw { lock: ciris_kernel::seat::LockLaw::NotRead, ..SeatLaw::default() };
+    let law = SeatLaw {
+        lock: ciris_kernel::seat::LockLaw::NotRead,
+        early_close: ciris_kernel::seat::EarlyClose::On,
+        ..SeatLaw::default()
+    };
     assert_eq!(policy_for(&law, Act::Admit, ScopeClass::Member, CommunityKind::Community), None);
 }
 
@@ -320,7 +324,10 @@ fn a_confirmation_names_a_halt_on_its_own_object() {
     use ciris_kernel::layers::{conclude, kept};
     use ciris_kernel::seat::seat_rule;
     use common::{parse, DictCut};
-    let law = law_of(fixture("seat.json").at("law"));
+    // the tables of seat.json's law, the lock and the early close STATED here (a count on a roster: the lock has its own tests)
+    let mut law = common::law_of(fixture("seat.json").at("law"));
+    law.lock = ciris_kernel::seat::LockLaw::NotRead;
+    law.early_close = ciris_kernel::seat::EarlyClose::On;
     let accord = r#"[-16, "11e387a44fc20668d913038925287bee84ecb229ed2af59ed61f914a87cf1092"]"#;
     let other = r#"[-16, "22e387a44fc20668d913038925287bee84ecb229ed2af59ed61f914a87cf1092"]"#;
     // the other object is a group with no rows here

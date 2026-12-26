@@ -374,6 +374,7 @@ fn law() -> SeatLaw {
     let mut law = law_of(fixture("seat.json").at("law"));
     law.ticks_per_second = 1000;
     law.lock = seat::LockLaw::AsText;
+    law.early_close = seat::EarlyClose::On;
     law
 }
 

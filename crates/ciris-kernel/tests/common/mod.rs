@@ -1431,6 +1431,35 @@ pub fn sorted_ids<'a>(it: impl IntoIterator<Item = &'a String>) -> Vec<String> {
 use ciris_kernel::seat::{Over, Policy, SeatLaw};
 use ciris_kernel::window::{Base, Clause, How, WindowSpec};
 
+/// The lock a fixture states (`lock`: `text` or `not_read`), refused where it states none.
+pub fn lock_of(j: &J) -> ciris_kernel::seat::LockLaw {
+    match j.get("lock").map(|l| l.s()) {
+        Some("text") => ciris_kernel::seat::LockLaw::AsText,
+        Some("not_read") => ciris_kernel::seat::LockLaw::NotRead,
+        other => panic!("a fixture must state its lock (text or not_read), not {other:?}: regenerate it with tools/kernel_fixtures.py"),
+    }
+}
+
+/// The early close a fixture states (`early_close`: `on` or `off`), refused where it states none.
+pub fn early_of(j: &J) -> ciris_kernel::seat::EarlyClose {
+    match j.get("early_close").map(|l| l.s()) {
+        Some("on") => ciris_kernel::seat::EarlyClose::On,
+        Some("off") => ciris_kernel::seat::EarlyClose::Off,
+        other => panic!("a fixture must state its early close (on or off), not {other:?}: regenerate it with tools/kernel_fixtures.py"),
+    }
+}
+
+/// The law a fixture without a `law` section of its own is replayed under: the tables of `seat.json`'s law (the acts, the policies, the
+/// duties) with the lock and the early close THE FIXTURE states, never the base law's.
+pub fn seat_law(fx: &J) -> SeatLaw {
+    let mut law = law_of(fixture("seat.json").at("law"));
+    law.lock = lock_of(fx);
+    law.early_close = early_of(fx);
+    law
+}
+
+/// The law of a fixture's own `law` section. It STATES the lock and the early close it was made under (the generator writes both from the
+/// check's own statement): a fixture that does not is refused here, never read under a default (CC 4.5.13).
 pub fn law_of(j: &J) -> SeatLaw {
     let mut law = SeatLaw {
         duties: j.at("duties").strs(),
@@ -1442,18 +1471,9 @@ pub fn law_of(j: &J) -> SeatLaw {
         ticks_per_second: 1,
         ..Default::default()
     };
-    // the lock and the early close the fixture was read under (`law.lock`, `law.early_close`); absent: the text's reading
-    if let Some(l) = j.get("lock") {
-        law.lock = if l.s() == "not_read" {
-            ciris_kernel::seat::LockLaw::NotRead
-        } else {
-            ciris_kernel::seat::LockLaw::AsText
-        };
-    }
-    if let Some(e) = j.get("early_close") {
-        law.early_close =
-            if e.s() == "off" { ciris_kernel::seat::EarlyClose::Off } else { ciris_kernel::seat::EarlyClose::On };
-    }
+    // the lock and the early close the fixture was made under: stated, or the fixture is refused
+    law.lock = lock_of(j);
+    law.early_close = early_of(j);
     for (k, v) in j.at("holds").obj() {
         law.holds.insert(k.clone(), v.strs());
     }
@@ -1709,3 +1729,41 @@ thread_local! {
     /// How many times [`TRow::landing`] was read on this thread: the work a reading did, the same on every machine.
     pub static READS: std::cell::Cell<u64> = const { std::cell::Cell::new(0) };
 }
+
+/// The three answers of the election and the lock an adopter's own `CutSpec` gives through the kernel (ADOPTING): a spec in a test that
+/// names its own row type's readings pastes them, else a room reads as locked and no acceptance concludes (the defaults fail closed).
+#[allow(unused_macros)]
+macro_rules! elect_hooks {
+    () => {
+        fn election_counts(
+            &self,
+            c: &ciris_kernel::layers::Concluded<'_, crate::common::TRow>,
+            law: &ciris_kernel::seat::SeatLaw,
+            ai: usize,
+            p: &[usize],
+            untaken: &std::collections::BTreeSet<String>,
+        ) -> bool {
+            ciris_kernel::seat::election_counts(c, law, self, ai, p, untaken)
+        }
+        fn election_stands(
+            &self,
+            c: &ciris_kernel::layers::Concluded<'_, crate::common::TRow>,
+            law: &ciris_kernel::seat::SeatLaw,
+            void: &std::collections::BTreeSet<usize>,
+            untaken: &std::collections::BTreeSet<String>,
+        ) -> Option<std::collections::BTreeSet<usize>> {
+            Some(ciris_kernel::seat::election_stands(c, law, self, void, untaken))
+        }
+        fn room_locked(
+            &self,
+            c: &ciris_kernel::layers::Concluded<'_, crate::common::TRow>,
+            law: &ciris_kernel::seat::SeatLaw,
+            obj: &ciris_kernel::seat::Obj<String, String>,
+            untaken: &std::collections::BTreeSet<String>,
+        ) -> bool {
+            ciris_kernel::seat::room_locked_in(c, law, self, obj, untaken)
+        }
+    };
+}
+#[allow(unused_imports)]
+pub(crate) use elect_hooks;

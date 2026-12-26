@@ -207,7 +207,126 @@ def row_enc(r):
     return {k: enc(v) for k, v in r.items() if k not in NOTES}
 
 
+# The lock and the early close a fixture group is MADE under, from its check modules' own statements (`LAW_LOCK[0] = "not_read"` at the top of
+# a check about the count on a roster; else the text's reading), never from what the process happened to hold after importing the checks
+# (CC 4.5.13). The group is generated with them in force, and the fixture states both (`lock`, `early_close`), which a replay reads and a
+# guard (tests/lock_stated.rs) holds. A group of several checks that differ is made under not_read where any says so (its count worlds).
+GROUP_CHECKS = {
+    "cut.json": ['check_cut'],
+    "retain.json": ['check_retain'],
+    "tables.json": ['check_rosters'],
+    "versions.json": ['check_count_heads'],
+    "key_end.json": ['check_key_end'],
+    "key_person.json": ['check_key_person', 'check_named_rows'],
+    "target_assent.json": ['check_target_assent'],
+    "lone_silence.json": ['check_lone_silence'],
+    "removal_audience.json": ['check_removal_audience'],
+    "window_person.json": ['check_window_person'],
+    "family_lone_admit.json": ['check_family_lone_admit'],
+    "author_device.json": ['check_author_device'],
+    "links.json": ['check_links'],
+    "node_claims.json": ['check_node_claims'],
+    "acts_person.json": ['check_acts_by_person'],
+    "founding.json": ['check_key_person'],
+    "founding_refusal.json": ['check_duty_seats'],
+    "signer_links.json": ['check_key_person'],
+    "device_list.json": ['check_device_list', 'check_key_person'],
+    "next_names.json": ['check_next_names'],
+    "owner_lane.json": ['check_owner_lane'],
+    "key_grant.json": ['check_key_grant'],
+    "key_grant_heads.json": ['check_key_grant'],
+    "regime.json": ['check_regime'],
+    "quarantine.json": ['check_quarantine'],
+    "one_chat.json": ['check_one_chat'],
+    "refused_peer.json": ['check_refused_peer'],
+    "contact_end.json": ['check_contact_end'],
+    "refused_peer_gather.json": ['check_refused_peer_gather'],
+    "half_binding.json": ['check_half_binding'],
+    "mls.json": ['check_mls'],
+    "mls_commit.json": ['check_commit'],
+    "mls_m2.json": ['check_commit'],
+    "mls_m11.json": ['check_commit'],
+    "mls_m13.json": ['check_commit'],
+    "location.json": ['check_location'],
+    "moderation.json": ['check_moderation'],
+    "key_end_counts.json": ['check_key_view'],
+    "acts.json": ['check_acts'],
+    "policy_spec.json": ['check_policy_spec'],
+    "window_bound.json": ['check_acts', 'check_policy_spec'],
+    "resignation.json": ['check_resignation'],
+    "audience.json": ['check_audience'],
+    "root_placement.json": ['check_root_placement'],
+    "conferral_content_worlds.json": ['check_conferral_content'],
+    "conferral_two.json": ['check_conferral_two'],
+    "admission.json": ['check_admission'],
+    "consent.json": ['check_consent'],
+    "withdraws.json": ['check_withdraws'],
+    "claims_withdrawn.json": ['check_claims'],
+    "revision.json": ['check_revision'],
+    "config.json": ['check_config'],
+    "consent_state.json": ['check_consent_state'],
+    "agent_consent.json": ['check_agent_consent'],
+    "signers.json": ['check_signers'],
+    "copy.json": ['check_copy'],
+    "planes.json": ['check_planes'],
+    "manifest.json": ['check_manifest'],
+    "manifest_ends.json": ['check_manifest_ends'],
+    "manifest_rows.json": ['check_manifest_rows'],
+    "root_descent.json": ['check_root_descent'],
+    "blind.json": ['check_blind'],
+    "blob.json": ['check_blob'],
+    "study.json": ['check_study'],
+    "revoke_all.json": ['check_revoke_all'],
+    "kept.json": ['check_kept'],
+    "erasure.json": ['check_erasure'],
+    "route_row.json": ['check_route_row'],
+    "route_row_worlds.json": ['check_route_row'],
+    "amendment_worlds.json": ['check_amendment'],
+    "charter.json": ['check_charter'],
+    "trust_rows.json": ['check_trust_rows'],
+    "root.json": ['check_root'],
+    "root_reader.json": ['check_root'],
+    "root_suites.json": ['check_root_suites'],
+    "roster_merge.json": ['check_roster_merge'],
+    "roster_change.json": ['check_roster_change'],
+    "epoch.json": ['check_epoch'],
+    "room_keys.json": ['check_room_keys'],
+}
+ONLY = {a.split("=", 1)[1] for a in sys.argv if a.startswith("--only=")}
+
+
+def stated_lock(module):
+    import glob
+    paths = glob.glob(os.path.join(ROOT, "models", "*", module + ".py"))
+    assert len(paths) == 1, "the check module %s is not found once under models/" % module
+    return "not_read" if 'LAW_LOCK[0] = "not_read"' in open(paths[0], encoding="utf-8").read() else "text"
+
+
+def group_lock(name):
+    return "not_read" if any(stated_lock(m) == "not_read" for m in GROUP_CHECKS.get(name, ())) else "text"
+
+
+def under(name, make):
+    """The fixture group `name`, made under the lock its checks state; `--only=a.json,b.json` makes only those (the others are None)."""
+    if ONLY and name not in ONLY:
+        return None
+    import seat as _ST
+    lock = group_lock(name)
+    _ST.LAW_LOCK.append(lock)
+    _ST.LAW_EARLY.append("on")
+    try:
+        obj = make()
+    finally:
+        _ST.LAW_EARLY.pop()
+        _ST.LAW_LOCK.pop()
+    if isinstance(obj, dict) and not name.startswith(".."):
+        obj = dict(obj, lock=lock, early_close="on")
+    return obj
+
+
 def dump(name, obj, out):
+    if obj is None or (ONLY and name not in ONLY):
+        return
     text = json.dumps(obj, sort_keys=True, separators=(",", ":")) + "\n"
     out[name] = text
 
@@ -1889,93 +2008,95 @@ def poll_cases():
 
 def main():
     out = {}
-    dump("lib.json", lib_cases(), out)
-    dump("reexpress.json", reexpress_cases(), out)
-    dump("causal.json", causal_cases(), out)
-    dump("cut.json", cut_cases(), out)
-    seat = seat_cases()
-    if seat["problems"]:
+    dump("lib.json", under("lib.json", lambda: lib_cases()), out)
+    dump("reexpress.json", under("reexpress.json", lambda: reexpress_cases()), out)
+    dump("causal.json", under("causal.json", lambda: causal_cases()), out)
+    dump("cut.json", under("cut.json", lambda: cut_cases()), out)
+    seat = under("seat.json", seat_cases)
+    if seat is not None and seat["problems"]:
         for p in seat["problems"]:
             print("problem:", p)
         return 1
     dump("seat.json", seat, out)
-    dump("poll_count.json", poll_cases(), out)
-    dump("purge.json", purge_cases(), out)
-    dump("retain.json", retain_cases(), out)
+    dump("poll_count.json", under("poll_count.json", lambda: poll_cases()), out)
+    dump("purge.json", under("purge.json", lambda: purge_cases()), out)
+    dump("retain.json", under("retain.json", lambda: retain_cases()), out)
     import seat as _ST
     with _ST.binding(False):   # the roster instances are not bound to acts (Spec.bound): this law carries no acts table
-        dump("tables.json", table_cases(), out)
-    dump("versions.json", versions_cases(), out)
-    dump("key_end.json", key_end_cases(), out)
-    dump("key_person.json", key_person_cases(), out)
-    dump("target_assent.json", target_assent_cases(), out)
-    dump("lone_silence.json", lone_silence_cases(), out)
-    dump("removal_audience.json", removal_audience_cases(), out)
-    dump("window_person.json", window_person_cases(), out)
-    dump("family_lone_admit.json", family_lone_admit_cases(), out)
-    dump("author_device.json", author_device_cases(), out)
-    dump("links.json", links_cases(), out)
-    dump("node_claims.json", node_claims_cases(), out)
-    dump("acts_person.json", acts_person_cases(), out)
-    dump("founding.json", founding_cases(), out)
-    dump("founding_refusal.json", founding_refusal_cases(), out)
-    dump("signer_links.json", signer_links_cases(), out)
-    dump("device_list.json", device_list_cases(), out)
-    dump("next_names.json", next_names_cases(), out)
-    dump("owner_lane.json", owner_lane_cases(), out)
-    dump("key_grant.json", key_grant_cases(), out)
-    dump("key_grant_heads.json", key_grant_heads_cases(), out)
-    dump("regime.json", regime_cases(), out)
+        dump("tables.json", under("tables.json", lambda: table_cases()), out)
+    dump("versions.json", under("versions.json", lambda: versions_cases()), out)
+    dump("key_end.json", under("key_end.json", lambda: key_end_cases()), out)
+    dump("key_person.json", under("key_person.json", lambda: key_person_cases()), out)
+    dump("target_assent.json", under("target_assent.json", lambda: target_assent_cases()), out)
+    dump("lone_silence.json", under("lone_silence.json", lambda: lone_silence_cases()), out)
+    dump("removal_audience.json", under("removal_audience.json", lambda: removal_audience_cases()), out)
+    dump("window_person.json", under("window_person.json", lambda: window_person_cases()), out)
+    dump("family_lone_admit.json", under("family_lone_admit.json", lambda: family_lone_admit_cases()), out)
+    dump("author_device.json", under("author_device.json", lambda: author_device_cases()), out)
+    dump("links.json", under("links.json", lambda: links_cases()), out)
+    dump("node_claims.json", under("node_claims.json", lambda: node_claims_cases()), out)
+    dump("acts_person.json", under("acts_person.json", lambda: acts_person_cases()), out)
+    dump("founding.json", under("founding.json", lambda: founding_cases()), out)
+    dump("founding_refusal.json", under("founding_refusal.json", lambda: founding_refusal_cases()), out)
+    dump("signer_links.json", under("signer_links.json", lambda: signer_links_cases()), out)
+    dump("device_list.json", under("device_list.json", lambda: device_list_cases()), out)
+    dump("next_names.json", under("next_names.json", lambda: next_names_cases()), out)
+    dump("owner_lane.json", under("owner_lane.json", lambda: owner_lane_cases()), out)
+    dump("key_grant.json", under("key_grant.json", lambda: key_grant_cases()), out)
+    dump("key_grant_heads.json", under("key_grant_heads.json", lambda: key_grant_heads_cases()), out)
+    dump("regime.json", under("regime.json", lambda: regime_cases()), out)
     import check_quarantine as QUC
-    dump("quarantine.json", QUC.fixture(with_refs), out)
+    dump("quarantine.json", under("quarantine.json", lambda: QUC.fixture(with_refs)), out)
     import check_one_chat as OCC
-    dump("one_chat.json", OCC.fixture(with_refs), out)
+    dump("one_chat.json", under("one_chat.json", lambda: OCC.fixture(with_refs)), out)
     import check_refused_peer as RPC
     import check_contact_end as CEC
     import check_refused_peer_gather as RGC
-    rp = RPC.fixture(lambda rows, table: with_refs(RGC.with_groups(rows), table))      # each row states its roster's name, as the gather asks it
-    for case, c in zip(rp["cases"], RPC.CASES):
-        case["trusted"] = sorted(c["facts"].get("trusted") or ())      # the host's own trust set (line 5): the model's fixture writes none
-    dump("refused_peer.json", rp, out)
-    dump("contact_end.json", CEC.fixture(with_refs), out)
-    dump("refused_peer_gather.json", RGC.fixture(with_refs), out)
+    def refused_peer_fixture():
+        rp = RPC.fixture(lambda rows, table: with_refs(RGC.with_groups(rows), table))      # each row states its roster's name, as the gather asks it
+        for case, c in zip(rp["cases"], RPC.CASES):
+            case["trusted"] = sorted(c["facts"].get("trusted") or ())      # the host's own trust set (line 5): the model's fixture writes none
+        return rp
+    dump("refused_peer.json", under("refused_peer.json", refused_peer_fixture), out)
+    dump("contact_end.json", under("contact_end.json", lambda: CEC.fixture(with_refs)), out)
+    dump("refused_peer_gather.json", under("refused_peer_gather.json", lambda: RGC.fixture(with_refs)), out)
     import check_half_binding as HBC
-    dump("half_binding.json", HBC.fixture(with_refs), out)
-    dump("mls.json", mls_cases(), out)
-    dump("mls_commit.json", mls_commit_cases(), out)
-    dump("mls_m2.json", mls_m2_cases(), out)
-    dump("mls_m11.json", mls_m11_cases(), out)
-    dump("mls_m13.json", mls_m13_cases(), out)
+    dump("half_binding.json", under("half_binding.json", lambda: HBC.fixture(with_refs)), out)
+    dump("mls.json", under("mls.json", lambda: mls_cases()), out)
+    dump("mls_commit.json", under("mls_commit.json", lambda: mls_commit_cases()), out)
+    dump("mls_m2.json", under("mls_m2.json", lambda: mls_m2_cases()), out)
+    dump("mls_m11.json", under("mls_m11.json", lambda: mls_m11_cases()), out)
+    dump("mls_m13.json", under("mls_m13.json", lambda: mls_m13_cases()), out)
 
 
-    dump("location.json", location_cases(), out)
-    dump("moderation.json", moderation_cases(), out)
-    dump("key_end_counts.json", key_view_cases(), out)
-    dump("acts.json", acts_cases(), out)
-    dump("policy_spec.json", policy_spec_cases(), out)
-    dump("law_tables.json", law_tables_cases(), out)
-    dump("window_bound.json", window_bound_cases(), out)
+    dump("location.json", under("location.json", lambda: location_cases()), out)
+    dump("moderation.json", under("moderation.json", lambda: moderation_cases()), out)
+    dump("key_end_counts.json", under("key_end_counts.json", lambda: key_view_cases()), out)
+    dump("acts.json", under("acts.json", lambda: acts_cases()), out)
+    dump("policy_spec.json", under("policy_spec.json", lambda: policy_spec_cases()), out)
+    dump("law_tables.json", under("law_tables.json", lambda: law_tables_cases()), out)
+    dump("window_bound.json", under("window_bound.json", lambda: window_bound_cases()), out)
     import check_policy_spec as PS
-    dump("../vectors/policy_dump.json", PS.dump(), out)
-    dump("resignation.json", resignation_cases(), out)
-    dump("audience.json", audience_cases(), out)
-    dump("root_placement.json", root_placement_cases(), out)
+    dump("../vectors/policy_dump.json", under("../vectors/policy_dump.json", lambda: PS.dump()), out)
+    dump("resignation.json", under("resignation.json", lambda: resignation_cases()), out)
+    dump("audience.json", under("audience.json", lambda: audience_cases()), out)
+    dump("root_placement.json", under("root_placement.json", lambda: root_placement_cases()), out)
     import conferral_end as CE
-    dump("conferral_end.json", CE.fixture(), out)
+    dump("conferral_end.json", under("conferral_end.json", lambda: CE.fixture()), out)
     out["conferral_end.tsv"] = CE.table()          # the same cases as a plain table, for the Constitution
     import conferral_content as CN
-    dump("conferral_content.json", CN.fixture(), out)
+    dump("conferral_content.json", under("conferral_content.json", lambda: CN.fixture()), out)
     import check_conferral_content as CK
-    dump("conferral_content_worlds.json", CK.worlds_fixture(), out)
+    dump("conferral_content_worlds.json", under("conferral_content_worlds.json", lambda: CK.worlds_fixture()), out)
     import check_conferral_two as C2
-    dump("conferral_two.json", C2.fixture(), out)
+    dump("conferral_two.json", under("conferral_two.json", lambda: C2.fixture()), out)
     # admission of a member, the owner a person, a resignation's target, two first key records (kernel 0.6, lane C)
     import check_admission as ADM
     ADM.ST.PRESENT.append(False)       # its cases state their own proposals, or their absence
     ADM.ST.LAW_LOCK.append("text")     # its rooms have a moderator and are read with the lock (the check reads it so, alone)
     try:
         adm = ADM.fixture(with_refs)
-        adm["lock"] = "text"           # the lock the cases were made under: the replay reads the same
+        adm["lock"], adm["early_close"] = "text", "on"      # the lock the cases were made under: the replay reads the same
         # a proposal's stated end (CC 3.1.3.2: "`expires_at` is REQUIRED on a proposal, after its `asserted_at` and at most 30
         # days later"): check_admission.py's expiry cases, in the same shapes (the model's instants are seconds: the replay's
         # law states one tick per second), and its states
@@ -2011,74 +2132,74 @@ def main():
     finally:
         ADM.ST.LAW_LOCK.pop()
         ADM.ST.PRESENT.pop()
-    dump("consent.json", consent_cases(), out)
+    dump("consent.json", under("consent.json", lambda: consent_cases()), out)
     import check_withdraws as WDC
-    dump("withdraws.json", WDC.fixture(), out)
+    dump("withdraws.json", under("withdraws.json", lambda: WDC.fixture()), out)
     import check_claims as CLC
-    dump("claims_withdrawn.json", CLC.fixture(), out)
+    dump("claims_withdrawn.json", under("claims_withdrawn.json", lambda: CLC.fixture()), out)
     import check_revision as RVC
-    dump("revision.json", RVC.fixture(), out)
+    dump("revision.json", under("revision.json", lambda: RVC.fixture()), out)
     import check_config as CFC
-    dump("config.json", CFC.fixture(), out)
+    dump("config.json", under("config.json", lambda: CFC.fixture()), out)
     import check_consent_state as CSC
-    dump("consent_state.json", CSC.fixture(), out)
-    dump("agent_consent.json", agent_consent_cases(), out)
+    dump("consent_state.json", under("consent_state.json", lambda: CSC.fixture()), out)
+    dump("agent_consent.json", under("agent_consent.json", lambda: agent_consent_cases()), out)
     import check_signers as SGC
-    dump("signers.json", SGC.fixture(), out)
+    dump("signers.json", under("signers.json", lambda: SGC.fixture()), out)
     import check_copy as CPC
-    dump("copy.json", CPC.fixture(), out)
+    dump("copy.json", under("copy.json", lambda: CPC.fixture()), out)
     import check_planes as PLC
-    dump("planes.json", PLC.fixture(), out)
+    dump("planes.json", under("planes.json", lambda: PLC.fixture()), out)
     import check_manifest as MFC
-    dump("manifest.json", MFC.fixture(), out)
+    dump("manifest.json", under("manifest.json", lambda: MFC.fixture()), out)
     import check_manifest_ends as MFE
-    dump("manifest_ends.json", MFE.fixture(), out)
+    dump("manifest_ends.json", under("manifest_ends.json", lambda: MFE.fixture()), out)
     import check_manifest_rows as MFR
-    dump("manifest_rows.json", MFR.fixture(), out)
+    dump("manifest_rows.json", under("manifest_rows.json", lambda: MFR.fixture()), out)
     import check_root_descent as CRD
-    dump("root_descent.json", CRD.fixture(), out)
+    dump("root_descent.json", under("root_descent.json", lambda: CRD.fixture()), out)
     import check_blind as BLC
-    dump("blind.json", BLC.fixture(), out)
+    dump("blind.json", under("blind.json", lambda: BLC.fixture()), out)
     import check_blob as BBC
-    dump("blob.json", BBC.fixture(), out)
+    dump("blob.json", under("blob.json", lambda: BBC.fixture()), out)
     import check_study as STC
-    dump("study.json", STC.fixture(), out)
+    dump("study.json", under("study.json", lambda: STC.fixture()), out)
     import check_revoke_all as RAC
-    dump("revoke_all.json", RAC.fixture(), out)
+    dump("revoke_all.json", under("revoke_all.json", lambda: RAC.fixture()), out)
     import check_kept as KPC
-    dump("kept.json", KPC.fixture(), out)
+    dump("kept.json", under("kept.json", lambda: KPC.fixture()), out)
     import check_erasure as ERC
-    dump("erasure.json", ERC.fixture(), out)
+    dump("erasure.json", under("erasure.json", lambda: ERC.fixture()), out)
     import check_route_row as RRC
     import route_row as RRM
-    dump("route_row.json", RRM.fixture(), out)
-    dump("route_row_worlds.json", RRC.worlds_fixture(3), out)
+    dump("route_row.json", under("route_row.json", lambda: RRM.fixture()), out)
+    dump("route_row_worlds.json", under("route_row_worlds.json", lambda: RRC.worlds_fixture(3)), out)
     import amendment as AMM
     import check_amendment as AMC
-    dump("amendment.json", AMM.fixture(), out)
-    dump("amendment_worlds.json", AMC.worlds_fixture(2), out)
+    dump("amendment.json", under("amendment.json", lambda: AMM.fixture()), out)
+    dump("amendment_worlds.json", under("amendment_worlds.json", lambda: AMC.worlds_fixture(2)), out)
     import check_charter as CHC
-    dump("charter.json", CHC.fixture(with_refs), out)
+    dump("charter.json", under("charter.json", lambda: CHC.fixture(with_refs)), out)
     import check_trust_rows as CTR
-    dump("trust_rows.json", CTR.fixture(lambda rows, refs: with_refs(rows, refs, REF_FIELDS + CTR.REF_FIELDS)), out)
+    dump("trust_rows.json", under("trust_rows.json", lambda: CTR.fixture(lambda rows, refs: with_refs(rows, refs, REF_FIELDS + CTR.REF_FIELDS))), out)
     sys.path.insert(0, os.path.join(ROOT, "models", "trust_root"))
     import check_root as CR
-    dump("root.json", CR.fixture(with_refs), out)
-    dump("root_reader.json", CR.reader_vectors(), out)
+    dump("root.json", under("root.json", lambda: CR.fixture(with_refs)), out)
+    dump("root_reader.json", under("root_reader.json", lambda: CR.reader_vectors()), out)
     import check_root_suites as CRS
-    dump("root_suites.json", CRS.fixture(), out)
+    dump("root_suites.json", under("root_suites.json", lambda: CRS.fixture()), out)
     import check_roster_merge as RM
-    dump("roster_merge.json", RM.fixture(with_refs), out)
+    dump("roster_merge.json", under("roster_merge.json", lambda: RM.fixture(with_refs)), out)
     # the kind of a concluded roster change (0.5.2): check_roster_change.py's cases and every set of its community rows
     import check_roster_change as RCH
-    dump("roster_change.json", RCH.fixture(with_refs), out)
+    dump("roster_change.json", under("roster_change.json", lambda: RCH.fixture(with_refs)), out)
     # a room's content epochs (0.5.2): check_epoch.py's cases
     import check_epoch as CEP
-    dump("epoch.json", CEP.fixture(), out)
+    dump("epoch.json", under("epoch.json", lambda: CEP.fixture()), out)
     # a private room's row door for a verifier (CIRISConstitution#224): the cases of room_key_vectors.py, each with its
     # row, the key records, the voice's roster view the kernel folds and the verdict
     import room_key_vectors as RKV
-    dump("room_keys.json", enc(RKV.fixture()), out)
+    dump("room_keys.json", under("room_keys.json", lambda: enc(RKV.fixture())), out)
     # a delegation chain from a root grant (check_delegation.py's ROOT_CASES): the seats under a root view
     import check_delegation as CD
     chains = []
@@ -2105,7 +2226,7 @@ def main():
                        "grants": [CR.genc(CD.GA)], "stands": [[k, sc, w] for (k, sc, _), w in zip(asks, got)]})
     dump("root_chains.json", {"about": "check_delegation.py's root chains: the seat a root grant gives, and the "
                                        "onward gate read from the charter in force", "cases": chains,
-                              "reread": reread}, out)
+                              "reread": reread, "lock": "text", "early_close": "on"}, out)
     if "--check" in sys.argv:
         bad = 0
         for name, text in out.items():

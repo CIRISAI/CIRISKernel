@@ -11,7 +11,7 @@ use ciris_kernel::layers::Concluded;
 use ciris_kernel::seat::{
     for_reader, room_removals, roster_change, roster_changes, roster_removals, Obj, RosterChange, Seats,
 };
-use common::{fixture, law_of, report, rows_with_refs, DictCut, J};
+use common::{fixture, report, rows_with_refs, seat_law, DictCut, J};
 use std::collections::{BTreeMap, BTreeSet};
 
 fn want_of(j: &J) -> Option<RosterChange<String>> {
@@ -31,7 +31,7 @@ fn want_of(j: &J) -> Option<RosterChange<String>> {
 #[test]
 fn roster_change_replay() {
     let fx = fixture("roster_change.json");
-    let law = law_of(fixture("seat.json").at("law"));
+    let law = seat_law(&fx);
     let (mut cases, mut bad) = (0usize, 0usize);
     for case in fx.at("cases").arr() {
         let name = case.at("name").s();

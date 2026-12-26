@@ -8,7 +8,7 @@ use ciris_kernel::charter::{charters, declared};
 use ciris_kernel::layers::{conclude, kept};
 use ciris_kernel::seat::{for_reader, seat_rule, Obj, Seats};
 use ciris_kernel::trust::{reaches, Accepts, Charters, HOP_CAP};
-use common::{fixture, law_of, report, rows_with_refs, DictCut, TRow, J};
+use common::{fixture, report, rows_with_refs, seat_law, DictCut, TRow, J};
 use std::collections::BTreeMap;
 
 fn refs_of(c: &J) -> BTreeMap<String, String> {
@@ -35,7 +35,7 @@ fn classes_of(j: &J) -> Option<Vec<String>> {
 #[test]
 fn charter_replay() {
     let fx = fixture("charter.json");
-    let law = law_of(fixture("seat.json").at("law"));
+    let law = seat_law(&fx);
     let spec = DictCut;
     let (mut cases, mut bad) = (0, 0);
     for c in fx.at("declared").arr() {

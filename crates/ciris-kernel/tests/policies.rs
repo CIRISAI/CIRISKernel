@@ -218,6 +218,7 @@ fn admits(
         depth: 5,
         roster_seats: s(&["member"]),
         lock: ciris_kernel::seat::LockLaw::NotRead,
+        early_close: ciris_kernel::seat::EarlyClose::On,
         ..Default::default()
     };
     law.holds.insert("founder".into(), s(&["member"]));

@@ -8,7 +8,7 @@ use ciris_kernel::cut::CutSpec;
 use ciris_kernel::layers::{conclude, kept, Past};
 use ciris_kernel::root::{Identity, Reader, Revocation, Root, RootBundle, RootGrant, RootReading, RootView};
 use ciris_kernel::seat::{recovery_verdict, root_reading, seat_rule, Obj, Seats};
-use common::{fixture, law_of, report, rows_with_refs, DictCut, TRow, J};
+use common::{fixture, report, rows_with_refs, seat_law, DictCut, TRow, J};
 use std::collections::{BTreeMap, BTreeSet};
 
 struct TB {
@@ -334,6 +334,7 @@ struct RootCut<'v>(Option<&'v dyn RootView<String, String, Obj<String, String>>>
 impl CutSpec<TRow> for RootCut<'_> {
     type Slot = J;
     type Say = J;
+    common::elect_hooks!();
     fn key_slot(&self, k: &String) -> J {
         DictCut.key_slot(k)
     }
@@ -363,7 +364,7 @@ impl CutSpec<TRow> for RootCut<'_> {
 #[test]
 fn stalled_recovery_replay() {
     let fx = fixture("root.json");
-    let law = law_of(fixture("seat.json").at("law"));
+    let law = seat_law(&fx);
     let (mut cases, mut bad) = (0, 0);
     for c in fx.at("recovery").arr() {
         let refs: BTreeMap<String, String> =
@@ -409,7 +410,7 @@ fn waits_replay() {
     use ciris_kernel::seat::seat_rule_why;
     use ciris_kernel::Wait;
     let fx = fixture("root.json");
-    let law = law_of(fixture("seat.json").at("law"));
+    let law = seat_law(&fx);
     let (mut cases, mut bad) = (0, 0);
     for c in fx.at("waits").arr() {
         let refs: BTreeMap<String, String> =
@@ -483,7 +484,7 @@ fn waits_replay() {
 fn root_chain_replay() {
     // the seat a root grant gives and the onward gate read from the charter in force (check_delegation.py ROOT_CASES)
     let fx = fixture("root_chains.json");
-    let law = law_of(fixture("seat.json").at("law"));
+    let law = seat_law(&fx);
     let (mut cases, mut bad) = (0, 0);
     for c in fx.at("cases").arr() {
         let refs: BTreeMap<String, String> =
@@ -551,7 +552,7 @@ fn root_chain_replay() {
 #[test]
 fn root_acceptance_is_the_owners() {
     let fx = fixture("root_chains.json");
-    let law = law_of(fixture("seat.json").at("law"));
+    let law = seat_law(&fx);
     let (mut cases, mut bad) = (0, 0);
     for c in fx.at("cases").arr() {
         let Some(why) = c.get("why").filter(|w| !w.is_null()) else { continue };

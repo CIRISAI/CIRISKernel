@@ -157,6 +157,7 @@ fn law() -> SeatLaw {
         depth: 5,
         roster_seats: s(&["member"]),
         lock: ciris_kernel::seat::LockLaw::NotRead,
+        early_close: ciris_kernel::seat::EarlyClose::On,
         ..Default::default()
     };
     law.policy.insert("maj".into(), Policy::Strict(1, 2));

@@ -22,6 +22,7 @@ struct KeyCut<'k> {
 impl CutSpec<TRow> for KeyCut<'_> {
     type Slot = J;
     type Say = J;
+    common::elect_hooks!();
     fn key_slot(&self, k: &String) -> J {
         DictCut.key_slot(k)
     }

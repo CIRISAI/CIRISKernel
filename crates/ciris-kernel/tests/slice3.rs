@@ -203,6 +203,7 @@ fn law() -> SeatLaw {
         roster_seats: vec!["member".into()],
         depth: 1,
         lock: ciris_kernel::seat::LockLaw::NotRead,
+        early_close: ciris_kernel::seat::EarlyClose::On,
         ..Default::default()
     }
 }

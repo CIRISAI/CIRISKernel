@@ -53,7 +53,7 @@ const ROW_FIELDS: &[&str] = &[
     "target",
     "to",
 ];
-const TOP_FIELDS: &[&str] = &["cases", "floor_secs", "law"];
+const TOP_FIELDS: &[&str] = &["cases", "early_close", "floor_secs", "law", "lock"];
 const WORDS: &[&str] = &["Seats", "Refused", "Contested", "Pending", "Nothing", "Waits"];
 const DAY: i64 = 86_400;
 
@@ -63,6 +63,7 @@ struct Plain;
 impl CutSpec<TRow> for Plain {
     type Slot = J;
     type Say = J;
+    common::elect_hooks!();
     fn key_slot(&self, k: &String) -> J {
         DictCut.key_slot(k)
     }
