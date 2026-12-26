@@ -41,6 +41,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.dont_write_bytecode = True
 sys.path.insert(0, HERE)
 import seat as ST  # noqa: E402
+ST.LAW_LOCK[0] = "not_read"      # law.lock: these worlds test the count on a roster; the lock has its own checks (check_election.py)
 import window as WN  # noqa: E402
 import key_end as KE  # noqa: E402
 
@@ -827,8 +828,8 @@ def run_rows(rows, qid, query, kept=None):
         S = ST.concluded_linked(CK.kept(list(rows)), RULE)
         by = {x["id"]: x for x in S.Cs}
         q = by.get("w")
-        return bool(q) and bool(ST.election_rows(q, ("x",), frozenset({"p1", "p2", "p3", "p4"}), by, S.Cs,
-                                                lambda a, b: a in S.anc.get(b, ()), "g", ()))
+        return bool(q) and bool(ST.election_row(q, ("x",), frozenset({"p1", "p2", "p3", "p4"}), by, S.Cs,
+                                                lambda a, b: a in S.anc.get(b, ()), "g"))
     if query == "holds_moderate":
         S = ST.concluded_linked(CK.kept(list(rows)), RULE)
         return "p3" in ST.Seats(S).holders("moderate", "g")

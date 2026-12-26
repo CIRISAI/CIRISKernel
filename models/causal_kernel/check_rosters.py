@@ -27,6 +27,7 @@ import time
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import election_worlds as EW  # noqa: E402
+import seat as _SEAT; _SEAT.LAW_LOCK[0] = "not_read"   # law.lock: these worlds test the count; the lock has its own checks (check_election.py)  # noqa: E402,E702
 sys.dont_write_bytecode = True
 import roster as RS   # noqa: E402
 

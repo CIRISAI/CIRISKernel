@@ -33,7 +33,7 @@ fn room_json(t: usize, steps: usize, prior: &[String]) -> (Vec<String>, Vec<Stri
     let names = |v: &[String]| v.iter().map(|x| format!("\"{x}\"")).collect::<Vec<_>>().join(",");
     let mut rows = vec![format!(
         "{{\"conf\":\"self\",\"consensus_protocol\":\"majority\",\"cosigners\":[\"{b}\",\"{c}\"],\
-         \"family\":\"offer\",\"id\":\"{g}\",\"kind\":\"offer\",\"names\":[{}],\"obj\":{obj},\
+         \"duty_holders\":[[\"moderate\",[\"{a}\"]]],\"family\":\"offer\",\"id\":\"{g}\",\"kind\":\"offer\",\"names\":[{}],\"obj\":{obj},\
          \"on\":[[\"seat\",\"{a}\",\"member\",\"{g}\"],[\"seat\",\"{b}\",\"member\",\"{g}\"],[\"seat\",\"{c}\",\"member\",\"{g}\"]],\
          \"scope\":\"member\",\"signer\":\"{a}\",\"to\":[\"{a}\",\"{b}\",\"{c}\"]}}",
         names(prior)
@@ -82,7 +82,10 @@ fn store(n: usize, steps: usize, linked: bool) -> (Vec<TRow>, String) {
 
 /// The members of `room` at its head, over `rows` concluded as one pass.
 fn members(rows: &[TRow], room: &str) -> BTreeSet<String> {
-    let law = law_of(fixture("seat.json").at("law"));
+    // hand-built rooms: the lock is read (each room has a moderator) and the early close is on, both stated
+    let mut law = law_of(fixture("seat.json").at("law"));
+    law.lock = ciris_kernel::seat::LockLaw::AsText;
+    law.early_close = ciris_kernel::seat::EarlyClose::On;
     let cc = conclude(rows.iter(), &law, &DictCut, &|_| true, None);
     Seats::new(&cc, &law, &DictCut, None).holders("member", &Obj::Row(room.to_string()), None)
 }
@@ -162,7 +165,10 @@ fn self_roster(n: usize, same: bool) -> (Vec<TRow>, String) {
 
 fn run_self(same: bool, ns: &[usize]) {
     let a = |s: &str| s.to_string();
-    let law = law_of(fixture("seat.json").at("law"));
+    // hand-built rooms: the lock is read (each room has a moderator) and the early close is on, both stated
+    let mut law = law_of(fixture("seat.json").at("law"));
+    law.lock = ciris_kernel::seat::LockLaw::AsText;
+    law.early_close = ciris_kernel::seat::EarlyClose::On;
     for &n in ns {
         let (rows, room) = self_roster(n, same);
         let t0 = Instant::now();

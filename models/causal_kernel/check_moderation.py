@@ -52,9 +52,14 @@ W = 60                 # the freshness window the caller supplies
 VOTE = [
     ("the keep count landed: for", "landed", "refused", "for"),
     ("the against count landed: against", "refused", "landed", "against"),
-    ("neither landed: none", "refused", "refused", "none"),
-    ("both landed (cannot be): none", "landed", "landed", "none"),
-    ("both open: none", "open", "open", "none"),
+    ("neither landed, no vote counted: none", "refused", "refused", "none", False),
+    ("neither landed, a vote counted: uncarried", "refused", "refused", "uncarried", True),
+    ("neither landed, the caller does not say whether a vote was counted: uncarried, never none", "refused", "refused", "uncarried"),
+    ("both landed (cannot be), votes counted: uncarried", "landed", "landed", "uncarried", True),
+    ("both open, no vote counted: none", "open", "open", "none", False),
+    ("both open, a vote counted: uncarried", "open", "open", "uncarried", True),
+    ("a landed keep where the caller states no vote counted: for (the count is the lane's)", "landed", "refused", "for", False),
+    ("contested, no vote counted: contested", "contested", "refused", "contested", False),
     ("contested outcomes: contested (two landings that stand state different outcomes, CC 4.5.13)", "contested", "contested", "contested"),
     ("the keep count contested, the against count open: contested", "contested", "open", "contested"),
     ("the keep count contested, the against count refused: contested", "contested", "refused", "contested"),
@@ -64,7 +69,7 @@ VOTE = [
     ("the keep count contested, the against count landed: contested (the text does not decide; nothing changes)", "contested", "landed",
      "contested"),
     ("a landed keep with the against count open: for", "landed", "open", "for"),
-    ("another outcome word is no landing", "carried", "refused", "none"),
+    ("another outcome word is no landing", "carried", "refused", "none", False),
 ]
 
 
@@ -102,6 +107,12 @@ REPORT = [
     ("a lift is gated after the close too (not removed)", R(lifted=True), CLOSE + 5, "gated"),
     ("a lift over an approve-to-keep is gated", R(lifted=True, keep=True), OPENED + 5, "gated"),
     ("a lift with no window opened is gated", R(lifted=True, opened=None), 5, "gated"),
+    ("votes counted, nothing carried: open inside the window", R(vote="uncarried"), CLOSE - 1, "open"),
+    ("votes counted, nothing carried: gated at the close, never removed", R(vote="uncarried"), CLOSE, "gated"),
+    ("votes counted, nothing carried: gated long after the close", R(vote="uncarried"), CLOSE + 10 ** 6, "gated"),
+    ("a moderator's keep over votes that carried nothing keeps", R(vote="uncarried", keep=True), CLOSE + 5, "keep"),
+    ("a takedown over votes that carried nothing is taken down", R(vote="uncarried", taken_down=True), CLOSE + 5, "taken_down"),
+    ("votes that carried nothing on a report filed privately: open", R(vote="uncarried", opened=None), CLOSE + 5, "open"),
     ("a contested vote is open inside the window", R(vote="contested"), OPENED + 10, "open"),
     ("a contested vote is open at the close: no tombstone", R(vote="contested"), CLOSE, "open"),
     ("a contested vote is open long after the close: the report is never removed", R(vote="contested"), CLOSE + 10 ** 6, "open"),
@@ -247,8 +258,8 @@ MISSING = [
 # ---- reading ---------------------------------------------------------------------------------------------------
 def answers():
     out = []
-    for _, k, a, _ in VOTE:
-        out.append(M.read_vote(k, a))
+    for _, k, a, _, *counted in VOTE:
+        out.append(M.read_vote(k, a, *counted))
     for _, r, now, _ in REPORT:
         out.append(M.report_state(SECS, r, now))
     for _, state, rows, viewer, _ in VIEW:
@@ -269,7 +280,7 @@ def names():
 
 
 def wants():
-    return [c[-1] for c in VOTE + REPORT + VIEW + LIFT + MISSING]
+    return [c[3] for c in VOTE] + [c[-1] for c in REPORT + VIEW + LIFT + MISSING]
 
 
 
@@ -321,6 +332,10 @@ ITEMS = [
     ("the members' lift ends it: the item is gated, never plain", IW + ILIFTED, "none",
      {"item": "gated", "flags": [], "needs": ["harm"]}, []),
     ("a vote against alone: gated", IW + [IC1], "against", {"item": "gated", "flags": [], "needs": ["reported"]}, []),
+    ("votes counted and nothing carried, the window closed: gated under the report's class", IW + [IC1, VC("v1", "p3", "reported")], "uncarried",
+     {"item": "gated", "flags": [], "needs": ["reported"]}, [("p3", "shown_by_choice"), ("p4", "held")], True),
+    ("votes counted and nothing carried, the window open: shown", IW + [IC1], "uncarried", SHOWN, [("p4", "shown")], False),
+    ("no vote counted, the window closed: the item read alone shows it (its removal is the report's)", IW + [IC1], "none", SHOWN, [], True),
     # CC 4.5.13 "No second bite" (ruled 2026-12-24: no member's row states new facts yet): the moderator whose act was lifted
     # takes no second act of the same kind on the same item. Another holder's flag after the lift holds; the same person's
     # concludes nothing (changed from the answer "a withhold signed after a lift ... holds again" for p1)
@@ -359,7 +374,7 @@ ITEMS = [
     ("an item with no withhold is shown to everyone", IW + [flag("f1", "p3", "reported")], "none", SHOWN, [("p4", "shown")]),
 ]
 ITEM_PLANTS = ["item_second_flag_ends", "item_lift_plain", "item_withdrawn_unread", "flag_stranger_withdraws", "item_vote_against_unread",
-               "item_class_merged", "withhold_head_unread", "withhold_duty_unread", "withhold_end_unread", "withhold_lift_unread"]
+               "item_class_merged", "item_uncarried_unread", "item_uncarried_open", "withhold_head_unread", "withhold_duty_unread", "withhold_end_unread", "withhold_lift_unread"]
 
 
 def item_conclude(rows):
@@ -369,9 +384,9 @@ def item_conclude(rows):
 
 def item_answers():
     out = []
-    for _, rows, vote, want, viewers in ITEMS:
+    for _, rows, vote, want, viewers, *closed in ITEMS:
         S = item_conclude(rows)
-        read = M.item_state(S, "c1", vote=vote)
+        read = M.item_state(S, "c1", vote=vote, window_closed=bool(closed and closed[0]))
         out.append((read, [(v, M.item_held_for(S, read, v, "c1")) for v, _ in viewers]))
     return out
 
@@ -386,7 +401,7 @@ def item_problems():
             out.append("ITEM ORDER: an answer differs with the rows in reverse")
     finally:
         REV[0] = False
-    for (n, _, _, want, viewers), (g, gv) in zip(ITEMS, fwd):
+    for (n, _, _, want, viewers, *_), (g, gv) in zip(ITEMS, fwd):
         if g != want or gv != list(viewers):
             out.append("item: %s: got %r %r, want %r %r" % (n, g, gv, want, viewers))
     return out
@@ -433,7 +448,8 @@ PLANTS = ["vote_against_deletes", "undefended_survives", "vote_reversed_by_close
           "class_unread", "removed_viewable", "author_objection_counts", "stale_objection_counts",
           "late_objection_counts", "floor_unread", "nonmember_objection_counts", "duplicate_counts",
           "half_is_majority", "window_open_unread", "unheard_author", "contested_as_none", "contested_removes",
-          "contested_beats_keep", "agent_lift_closes", "unstated_closes_not"]
+          "contested_beats_keep", "agent_lift_closes", "unstated_closes_not", "uncarried_removes", "uncarried_gates_open",
+          "uncarried_beats_keep", "counted_unread", "counted_unset_none"]
 
 
 def main():
@@ -464,8 +480,8 @@ def fixture(with_refs):
     """The fixture `moderation.json`."""
     out = {"secs": SECS, "fresh": W, "item": ITEM, "flag": FLAG, "vote": [], "report": [], "viewer": [], "lift": [],
            "missing": []}
-    for (name, k, a, want) in VOTE:
-        out["vote"].append({"name": name, "keep": k, "against": a, "want": want})
+    for (name, k, a, want, *counted) in VOTE:
+        out["vote"].append(dict({"name": name, "keep": k, "against": a, "want": want}, **({"counted": counted[0]} if counted else {})))
     for (name, r, now, want) in REPORT:
         out["report"].append({"name": name, "readings": r, "now": now, "want": want})
     for (name, state, rows, viewer, want) in VIEW:
@@ -474,10 +490,10 @@ def fixture(with_refs):
                               "viewer": viewer, "want": want})
 
     out["items"] = []
-    for (name, rows, vote, want, viewers) in ITEMS:
+    for (name, rows, vote, want, viewers, *closed) in ITEMS:
         refs = {}
         S = item_conclude(rows)
-        out["items"].append({"name": name, "rows": with_refs(rows, refs), "refs": refs, "vote": vote,
+        out["items"].append({"name": name, "rows": with_refs(rows, refs), "refs": refs, "vote": vote, "window_closed": bool(closed and closed[0]),
                              "concluded": sorted(r["id"] for r in rows if S.C.get(r["id"])),
                              "want": {"item": want["item"], "flags": [list(f) for f in want["flags"]], "needs": want["needs"]},
                              "viewers": [list(v) for v in viewers]})

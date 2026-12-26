@@ -93,6 +93,7 @@ pub mod moderation;
 pub mod one_chat;
 pub mod ops;
 pub mod planes;
+pub mod poll;
 pub mod quarantine;
 pub mod ranked;
 pub mod refused_peer;

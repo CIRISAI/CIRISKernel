@@ -1,6 +1,6 @@
 {
  "_meta": {
-  "policy_sha256": "85750784201150059aef28f3db8224deaf8f447f58c8adcce660759de12de99a",
+  "policy_sha256": "48f8195bfeef3f098cd1733d1165aef55ad36f9f329f6488bf983488539092d6",
   "count": 819,
   "rule_vector_count": 315,
   "target_voice": "on a row whose target_voice cell is yes, a vector's target_voice says whether the target's own yes is held: one voice toward the floor of two and toward the floor count, never a member and never part of the enact fraction; a vector without the field reads false",
@@ -14269,6 +14269,151 @@
    "votes": 1
   },
   {
+   "family": "family_lone_admit",
+   "cell": "enact",
+   "rule": {
+    "kind": "fraction",
+    "num": 1,
+    "den": 1
+   },
+   "base": 2,
+   "votes": 2
+  },
+  {
+   "family": "family_lone_admit",
+   "cell": "enact",
+   "rule": {
+    "kind": "fraction",
+    "num": 1,
+    "den": 1
+   },
+   "base": 3,
+   "votes": 3
+  },
+  {
+   "family": "family_lone_admit",
+   "cell": "enact",
+   "rule": {
+    "kind": "fraction",
+    "num": 1,
+    "den": 1
+   },
+   "base": 5,
+   "votes": 5
+  },
+  {
+   "family": "family_lone_admit",
+   "cell": "enact",
+   "rule": {
+    "kind": "fraction",
+    "num": 1,
+    "den": 1
+   },
+   "base": 9,
+   "votes": 9
+  },
+  {
+   "family": "family_lone_admit",
+   "cell": "enact",
+   "rule": {
+    "kind": "fraction",
+    "num": 1,
+    "den": 1
+   },
+   "base": 100,
+   "votes": 100
+  },
+  {
+   "family": "family_lone_admit",
+   "cell": "cancel",
+   "rule": {
+    "kind": "one_of_n"
+   },
+   "base": 2,
+   "votes": 1
+  },
+  {
+   "family": "family_lone_admit",
+   "cell": "cancel",
+   "rule": {
+    "kind": "one_of_n"
+   },
+   "base": 3,
+   "votes": 1
+  },
+  {
+   "family": "family_lone_admit",
+   "cell": "cancel",
+   "rule": {
+    "kind": "one_of_n"
+   },
+   "base": 5,
+   "votes": 1
+  },
+  {
+   "family": "family_lone_admit",
+   "cell": "cancel",
+   "rule": {
+    "kind": "one_of_n"
+   },
+   "base": 9,
+   "votes": 1
+  },
+  {
+   "family": "family_lone_admit",
+   "cell": "cancel",
+   "rule": {
+    "kind": "one_of_n"
+   },
+   "base": 100,
+   "votes": 1
+  },
+  {
+   "family": "family_lone_admit",
+   "cell": "floor",
+   "rule": {
+    "kind": "one_of_n"
+   },
+   "base": 2,
+   "votes": 1
+  },
+  {
+   "family": "family_lone_admit",
+   "cell": "floor",
+   "rule": {
+    "kind": "one_of_n"
+   },
+   "base": 3,
+   "votes": 1
+  },
+  {
+   "family": "family_lone_admit",
+   "cell": "floor",
+   "rule": {
+    "kind": "one_of_n"
+   },
+   "base": 5,
+   "votes": 1
+  },
+  {
+   "family": "family_lone_admit",
+   "cell": "floor",
+   "rule": {
+    "kind": "one_of_n"
+   },
+   "base": 9,
+   "votes": 1
+  },
+  {
+   "family": "family_lone_admit",
+   "cell": "floor",
+   "rule": {
+    "kind": "one_of_n"
+   },
+   "base": 100,
+   "votes": 1
+  },
+  {
    "family": "moderation_action",
    "cell": "enact",
    "rule": {
@@ -15560,146 +15705,6 @@
   },
   {
    "family": "moderator_election",
-   "cell": "floor",
-   "rule": {
-    "kind": "voices_or_roster",
-    "count": 2
-   },
-   "base": 100,
-   "votes": 2
-  },
-  {
-   "family": "election_open",
-   "cell": "enact",
-   "rule": {
-    "kind": "strict_majority"
-   },
-   "base": 2,
-   "votes": 2
-  },
-  {
-   "family": "election_open",
-   "cell": "enact",
-   "rule": {
-    "kind": "strict_majority"
-   },
-   "base": 3,
-   "votes": 2
-  },
-  {
-   "family": "election_open",
-   "cell": "enact",
-   "rule": {
-    "kind": "strict_majority"
-   },
-   "base": 5,
-   "votes": 3
-  },
-  {
-   "family": "election_open",
-   "cell": "enact",
-   "rule": {
-    "kind": "strict_majority"
-   },
-   "base": 9,
-   "votes": 5
-  },
-  {
-   "family": "election_open",
-   "cell": "enact",
-   "rule": {
-    "kind": "strict_majority"
-   },
-   "base": 100,
-   "votes": 51
-  },
-  {
-   "family": "election_open",
-   "cell": "cancel",
-   "rule": {
-    "kind": "none"
-   },
-   "base": 2,
-   "votes": null
-  },
-  {
-   "family": "election_open",
-   "cell": "cancel",
-   "rule": {
-    "kind": "none"
-   },
-   "base": 3,
-   "votes": null
-  },
-  {
-   "family": "election_open",
-   "cell": "cancel",
-   "rule": {
-    "kind": "none"
-   },
-   "base": 5,
-   "votes": null
-  },
-  {
-   "family": "election_open",
-   "cell": "cancel",
-   "rule": {
-    "kind": "none"
-   },
-   "base": 9,
-   "votes": null
-  },
-  {
-   "family": "election_open",
-   "cell": "cancel",
-   "rule": {
-    "kind": "none"
-   },
-   "base": 100,
-   "votes": null
-  },
-  {
-   "family": "election_open",
-   "cell": "floor",
-   "rule": {
-    "kind": "voices_or_roster",
-    "count": 2
-   },
-   "base": 2,
-   "votes": 2
-  },
-  {
-   "family": "election_open",
-   "cell": "floor",
-   "rule": {
-    "kind": "voices_or_roster",
-    "count": 2
-   },
-   "base": 3,
-   "votes": 2
-  },
-  {
-   "family": "election_open",
-   "cell": "floor",
-   "rule": {
-    "kind": "voices_or_roster",
-    "count": 2
-   },
-   "base": 5,
-   "votes": 2
-  },
-  {
-   "family": "election_open",
-   "cell": "floor",
-   "rule": {
-    "kind": "voices_or_roster",
-    "count": 2
-   },
-   "base": 9,
-   "votes": 2
-  },
-  {
-   "family": "election_open",
    "cell": "floor",
    "rule": {
     "kind": "voices_or_roster",

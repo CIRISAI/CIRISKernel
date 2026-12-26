@@ -1,21 +1,21 @@
 #!/usr/bin/env python3
 """
-check_election_close.py: the election close as ruled (the Constitution, 2026-11-28; review-49's r90, r91 and r93).
+check_election_close.py: how an election closes and which acceptance stands, as CC 4.5.13 ("One result on every node",
+"The clock of a window") states it. models/causal_kernel/ELECTION.md has the rules (R15 to R24) and the table of cases (E01 to
+E19, F01 to F13) with every answer derived by hand before this file ran.
 
-    1. ONE ELECTION PER SEAT END: the vacancy is the seat's end as the reader's roster takes it; two concurrent ends
-       are a fork and open nothing until a counted end the roster takes, with both in its past, resolves it (and is
-       the vacancy); a holder's own lay-down concurrent with a counted end of its seat is no fork.
-    2. An OPENING row (`election_open`) cites the seat end (in its past), names the newest counted changes, and is
-       counted by a strict majority of the members as persons at those heads, floor min(2, members), no window, no duty.
-    3. The ELECTORATE is the roster at the opening's heads.
-    4. Two openings for one seat are contested, neither in force, until an opening with both in its past is counted.
-    5. Departures are read as the reader's roster takes them.
-    6. A reader holding rival ends or openings its roster takes gets no closed answer (it waits).
-    7. Inputs: persons at each input's own past; an ended key's input only before its end (the key view); the winner's
-       acceptance through the key view; clean receipts only. The id is the opening's row id, named by ref.
-    8. The close base is (3)'s electorate; a seating names the opening and cites its ballots; the close takes a reader.
+Nothing signed opens an election and no receipt closes one. The 24 h ballot window and each candidate's grace close by two
+rows of one member of the roster the election names (`window:held` and `window:landed`, by that member's own two instants,
+no node's clock). An acceptance counts only where the node holds the landing that closes the ballot window; a candidate is
+passed over only by a held landing of its grace, and an acceptance concurrent with that landing is counted with it. The
+acceptance binds the set it counted: a set that leaves a row of the election out concludes nothing; among the valid
+acceptances held the larger set stands, two different sets of equal size seat nobody until an acceptance over their union.
 
-    python3 -I check_election_close.py
+Every case is read in every arrival order of its rows (all orders up to six rows above the first, forty fixed shuffles
+beyond), and a case that seats someone with each row of its acceptance's past left out in turn: a missing row waits and never
+seats. Each planted break (seat.MUT) must change a case's answer.
+
+    python3 -I check_election_close.py      exit 1 on any difference
 """
 import os
 import sys
@@ -23,286 +23,204 @@ import sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.dont_write_bytecode = True
 sys.path.insert(0, HERE)
-import seat as ST  # noqa: E402
-import key_end as KE  # noqa: E402
-import check_election as EL  # noqa: E402
-import check_key_person as KP  # noqa: E402
+import election_fixtures as FX  # noqa: E402
+from election_fixtures import (ST, T, F, OBJ, eid, E0, room, LM, G5, WIN, window, grace, held, land, MOD, NOMOD)  # noqa: E402
 
-CK, R, OBJ = ST.CK, ST.R, EL.OBJ
-RULE = EL.RULE
-T, F = True, False
-G5, LM = EL.G5, EL.LM
+CASES = []
 
 
-def OPEN(i, end, signers, heads=("g",)):
-    return ST.election_open(i, signers[0], OBJ, end, heads, cosigners=tuple(signers[1:]))
+def case(cid, name, rows, asks, rule, **fl):
+    CASES.append((cid, name, rows, asks, rule, fl))
 
 
-def B(i, k, ranking, op="op", names=()):
-    return R(i, "ballot", k, (op,) + tuple(names), ranking=tuple(ranking), of=op)
+wb = FX.ballot
+acc = FX.accept
+H5, IDS5 = FX.H5, FX.IDS5
 
 
-def SEAT(i, k, ballots, op="op", heads=("g",), signer=None):
-    return ST.offer(i, signer or k, k, "moderate", OBJ, "group", (op,) + tuple(ballots) + tuple(heads), head=tuple(heads),
-                    policy="moderator_election", of=op)
+def ids(rows):
+    return tuple(r["id"] for r in rows)
 
 
-ACK = EL.ack
-OP5 = OPEN("op", "lm", ("A", "B", "C"))
-H5 = [B("ba", "A", "B"), B("bb", "B", "B"), B("bc", "C", "C"), B("bd", "D", "C"), B("be", "E", "C")]
-IDS = tuple(b["id"] for b in H5)
-HONEST = [G5, LM, OP5] + H5 + [SEAT("ec", "C", IDS)]
+BASE = [G5, LM] + H5
+C_ACC = acc("ec", "C", IDS5)
+
+# E. the ballot window (R18, R19)
+case("E01", "no window row: the node does not hold the landing", BASE + [C_ACC], NOMOD("C"), "R19")
+case("E02", "landed at 86,400", BASE + [C_ACC] + WIN, MOD("C"), "R18")
+case("E03", "landed at 86,399: not run", BASE + [C_ACC] + window(at=86399), NOMOD("C"), "R18")
+case("E04", "the landing states no instant", BASE + [C_ACC] + window(at=None), NOMOD("C"), "R18")
+case("E05", "the held row states no instant", BASE + [C_ACC, held("wh", "A", E0, None), land("wl", "A", "wh")], NOMOD("C"), "R18")
+case("E06", "held by A, landed by B: not one member's own two instants",
+     BASE + [C_ACC, held("wh", "A"), land("wl", "B", "wh")], NOMOD("C"), "R18")
+case("E07", "held and landed by X, who is no member", BASE + [C_ACC] + window(signer="X"), NOMOD("C"), "R18")
+case("E08", "a held row and no landing", BASE + [C_ACC, held("wh", "A")], NOMOD("C"), "R18")
+case("E09", "window rows that name another election", BASE + [acc("ec", "C", IDS5, extra=("wl",))] + window(of=eid("zz")), NOMOD("C"), "R18")
+case("E10", "two held rows: one landed too early, the other at 86,400",
+     BASE + [C_ACC, held("wh1", "A"), land("wl1", "A", "wh1", 100), held("wh2", "B"), land("wl2", "B", "wh2")], MOD("C"), "R18")
+
+# E. the grace (R20, R21): B's acceptance follows C's silence
+EB = acc("eb", "B", IDS5, extra=("gl",))
+GR = BASE + WIN
+case("E11", "C silent past its grace: a held landing passes C over, B has the next count",
+     GR + grace("C") + [EB], MOD("B") + NOMOD("C"), "R20")
+case("E12", "no landing of C's grace: C is not passed over, B's acceptance is not the yield",
+     GR + [held("gh", "A", E0, 0, "C"), acc("eb", "B", IDS5, extra=("gh",))], NOMOD("B"), "R20")
+case("E13", "C's grace landed at 86,399: not run", GR + grace("C", at=86399) + [EB], NOMOD("B"), "R21")
+case("E14", "B's grace landed, C's not", GR + grace("B") + [EB], NOMOD("B"), "R20")
+case("E15", "C accepts concurrently with the landing: counted with it; C seated, B's acceptance is not the yield",
+     GR + grace("C") + [C_ACC, EB], MOD("C") + NOMOD("B"), "R20")
+case("E16", "C's acceptance has the landing in its past: it counts for nothing; B seated",
+     GR + grace("C") + [acc("ec", "C", IDS5, extra=("gl",)), EB], MOD("B") + NOMOD("C"), "R20")
+case("E16b", "C has two acceptances, one with the landing in its past: that one never stands, the other does",
+     GR + grace("C") + [acc("ec1", "C", IDS5, extra=("gl",)), acc("ec2", "C", IDS5)],
+     [("ec1", "stands", F), ("ec2", "stands", T)], "R20")
+case("E17", "a room whose record states `election_grace_secs` 3,600: landed at 3,600",
+     [room(5, election_grace_secs=3600), LM] + H5 + WIN + grace("C", at=3600) + [EB], MOD("B"), "R21")
+case("E18", "the same room, landed at 3,599", [room(5, election_grace_secs=3600), LM] + H5 + WIN + grace("C", at=3599) + [EB],
+     NOMOD("B"), "R21")
+case("E19", "C's grace held by A and landed by B", GR + grace("C", lander="B") + [EB], NOMOD("B"), "R18")
+
+# F. the set and which acceptance stands (R15, R16, R17, R23)
+_h = [wb("ba", "A", "B"), wb("bb", "B", "B"), wb("bc", "C", "C"), wb("bd", "D", "C", names=("lm", "ba")), wb("be", "E", "C")]
+case("F01", "a ballot of the election in its past that the set leaves out: concludes nothing",
+     [G5, LM] + _h + [acc("ec", "C", ("bb", "bc", "bd", "be"))] + WIN, NOMOD("C"), "R15 (E8)")
+_dB = FX.decline("dB", "B")
+case("F02", "a decline in its past that the set leaves out", BASE + [_dB, acc("ec", "C", IDS5, extra=("dB",))] + WIN, NOMOD("C"), "R15")
+_wD = ST.withdraw("wD", "D", "bd", ("bd",))
+case("F03", "a withdrawal in its past that the set leaves out", BASE + [_wD, acc("ec", "C", IDS5, extra=("wD",))] + WIN,
+     NOMOD("C"), "R15")
+case("F04", "a set that holds a row that is no row of the election", BASE + [acc("ec", "C", IDS5 + ("lm",))] + WIN, NOMOD("C"), "R15")
+case("F05", "its set names a ballot not held: it waits",
+     [r for r in BASE if r["id"] != "bd"] + [C_ACC] + WIN, NOMOD("C"), "R16")
+case("F06", "a late ballot, concurrent with the acceptance, is stored and is no row of its set",
+     BASE + [wb("bF", "E", "B"), C_ACC] + WIN, MOD("C"), "R7, R24")
+_bD2 = wb("bD2", "D", "B", names=("wD",))
+case("F07", "two acceptances, 5 rows and 7 rows: the larger set stands",
+     BASE + [_wD, _bD2, C_ACC, acc("eb", "B", IDS5 + ("wD", "bD2"))] + WIN, MOD("B") + NOMOD("C"), "R23")
+_s1 = [wb("ba", "A", "B"), wb("bb", "B", "B")]
+_s2 = [wb("bc", "C", "C"), wb("bd", "D", "C")]
+_be = wb("be", "E", "C")
+case("F08", "different sets of equal size are a tie: neither seats",
+     [G5, LM] + _s1 + _s2 + [_be, acc("eb", "B", ids(_s1)), acc("ec", "C", ids(_s2))] + WIN, NOMOD("B", "C"), "R23")
+case("F09", "an acceptance over the union ends the tie: C three of five",
+     [G5, LM] + _s1 + _s2 + [_be, acc("eb", "B", ids(_s1)), acc("ec", "C", ids(_s2)), acc("eu", "C", ids(_s1 + _s2) + ("be",))] + WIN,
+     MOD("C") + NOMOD("B"), "R23")
+_wDb = ST.withdraw("wD", "D", "bd", ("bd",))
+case("F10", "an acceptance that has a standing acceptance of its election in its past concludes nothing",
+     BASE + [_wDb, wb("bD2", "D", "B", names=("wD",)), C_ACC, acc("eb", "B", IDS5 + ("wD", "bD2"), head=("ec",), extra=("ec", "wl"))] + WIN,
+     MOD("C") + NOMOD("B"), "R17")
+case("F11", "two acceptances by C over one set are one seat", BASE + [C_ACC, acc("ec2", "C", IDS5)] + WIN, MOD("C"), "R23")
+case("F12", "an acceptance over a smaller set loses to the larger", BASE + [C_ACC, acc("eb", "B", ("ba", "bb"))] + WIN,
+     MOD("C") + NOMOD("B"), "R23")
+
+# G. the early close, `law.early_close` on (R19): where the set holds, from every person of the electorate, one ballot that counts,
+# the acceptance needs no landing of the ballot window
+_E = dict(early="on")
+_b = lambda i, k, r, **kw: wb(i, k, r, **kw)
+G1_, G2_, G3_ = room(1), room(2), room(3)
+_t3 = [_b("bA", "A", "B"), _b("bB", "B", "B"), _b("bC", "C", "C")]
+_wC = ST.withdraw("wC", "C", "bC", ("bC",))
+case("G01", "a room of one with its ballot: no window row", [G1_, LM, _b("bA", "A", "A"), acc("ec", "A", ("bA",))], MOD("A"), "R19 early", **_E)
+case("G02", "a room of two, both ballots: no window row",
+     [G2_, LM, _b("bA", "A", "B"), _b("bB", "B", "B"), acc("ec", "B", ("bA", "bB"))], MOD("B"), "R19 early", **_E)
+case("G03", "a room of two, one ballot: the electorate has not all voted, no window, nothing",
+     [G2_, LM, _b("bB", "B", "B"), acc("ec", "B", ("bB",))], NOMOD("B"), "R19 early", **_E)
+case("G04", "a room of three, every ballot", [G3_, LM] + _t3 + [acc("ec", "B", ids(_t3))], MOD("B"), "R19 early", **_E)
+case("G05", "a person whose two ballots disagree has none: the electorate has not all voted",
+     [G3_, LM] + _t3 + [_b("bC2", "C", "B"), acc("ec", "B", ids(_t3) + ("bC2",))], NOMOD("B"), "R19 early", **_E)
+case("G06", "a withdrawal in the set leaves C no ballot: not early (a landing seats)",
+     [G3_, LM] + _t3 + [_wC, acc("ec", "B", ids(_t3) + ("wC",))], NOMOD("B"), "R19 early", **_E)
+case("G07", "the same with the landing", [G3_, LM] + _t3 + [_wC, acc("ec", "B", ids(_t3) + ("wC",))] + WIN, MOD("B"), "R19 early", **_E)
+case("G08", "a withdrawal beside the acceptance: the early acceptance stands", [G3_, LM] + _t3 + [_wC, acc("ec", "B", ids(_t3))],
+     MOD("B"), "R19 early", **_E)
+case("G09", "a decline in the set: the decliner's ballot counts, early",
+     [G3_, LM, _b("bA", "A", "AB"), _b("bB", "B", "B"), _b("bC", "C", "CB"), FX.decline("dA", "A"), acc("ec", "B", ("bA", "bB", "bC", "dA"))],
+     MOD("B"), "R19 early", **_E)
+_rC = ST.resignation("rC", "C", "g", ("g",), names=("lm",))
+case("G10", "a resignation in the set shrinks the electorate: early",
+     [G3_, LM, _rC, _b("bA", "A", "B"), _b("bB", "B", "B"), acc("ec", "B", ("bA", "bB", "rC"))], MOD("B"), "R19 early", **_E)
+case("G11", "a resignation beside the acceptance: C has no ballot, not early",
+     [G3_, LM, _rC, _b("bA", "A", "B"), _b("bB", "B", "B"), acc("ec", "B", ("bA", "bB"))], NOMOD("B"), "R19 early", **_E)
+_wB = ST.withdraw("wB", "B", "bB", ("bB",))
+case("G12", "two early winners over different sets of equal size seat nobody",
+     [G3_, LM] + _t3 + [_wB, _b("bB2", "B", "C", names=("wB",)), acc("e1", "B", ids(_t3)), acc("e2", "C", ids(_t3) + ("wB", "bB2"))],
+     [("B", "moderate", F)], "R19 early", **_E)
+case("G13", "with the early close off the same room of two needs its landing",
+     [G2_, LM, _b("bA", "A", "B"), _b("bB", "B", "B"), acc("ec", "B", ("bA", "bB"))], NOMOD("B"), "R19 (default: off)")
 
 
-def answer(rows, sid, ask=("C", "moderate"), reader=None, keys=None, arrive=False):
-    """(the ask's standing, sid closed for the reader) with the key view over `keys` (key rows) where given."""
-    if keys is not None:
-        KS = KE.state(list(rows) + list(keys))
-        ST.KEY_VIEW.append(lambda rid, k: KE.counts_by(KS, rid, k))
-    else:
-        ST.KEY_VIEW.append(None)
-    try:
-        for m in ("_READER_MEMO", "_VOID_MEMO", "_EMEMO", "_SEATS_OF"): getattr(ST, m).clear()
-        S = CK.arrive(list(rows), RULE) if arrive else CK.concluded(CK.kept(list(rows)), RULE)
-        Q = ST.Seats(S, own=reader)
-        return Q.stands(ask[0], ask[1], OBJ), closed(S, sid, reader)
-    finally:
-        ST.KEY_VIEW.pop()
+# an acceptance that rests on the landing MUST name it: a landing in its causal past only through another row (a ballot that names it) is
+# not named, so the acceptance stands by the early close alone (CC 4.5.13)
+_bW = FX.ballot("bB", "B", "B", names=("wl",))
+case("G23", "the landing is in the acceptance's past through B's ballot, which names it, and the acceptance names none: concludes nothing",
+     [G2_, LM, _b("bA", "A", "B"), _bW, dict(acc("ec", "B", ("bA", "bB")), beside=True)] + window(signer="B"), NOMOD("B"), "R19 named")
+case("G23b", "the same acceptance naming the landing itself: seated",
+     [G2_, LM, _b("bA", "A", "B"), _bW, dict(acc("ec", "B", ("bA", "bB"), names=("wl",)), beside=True)] + window(signer="B"), MOD("B"), "R19 named")
 
+# the stale head that hides a voter: A the only moderator, B a member, A admits C and leaves; B accepts alone
+_SG = ST.found("g", "A", ("A", "B"), {"moderate": ("A",)}, cosigners=("B",))
+_AC = FX.admit("ac", "C", ("A", "B"), ("g",))
+_LMa = ST.withdraw("lm", "A", "g", ("g",), scope="moderate")
+_RA = ST.resignation("rA", "A", "g", ("g",), names=("lm",))
+_bB = _b("bB", "B", "B")
+case("G14", "B's acceptance leaves C's admission out of its past: its electorate is B alone, but the reader holds C's admission and "
+     "C has no ballot: the landing is needed", [_SG, _AC, _LMa, _RA, _bB, acc("ec", "B", ("bB", "rA"))], NOMOD("B"), "R19 early", **_E)
+case("G15", "the same with the landing only held beside the acceptance (it names none): not seated",
+     [_SG, _AC, _LMa, _RA, _bB, dict(acc("ec", "B", ("bB", "rA")), beside=True)] + window(signer="B"), NOMOD("B"), "R19 early", **_E)
+case("G15b", "and the winner signs again naming the landing: seated, the earlier one does not block it",
+     [_SG, _AC, _LMa, _RA, _bB, dict(acc("ec", "B", ("bB", "rA")), beside=True), acc("ec2", "B", ("bB", "rA"))] + window(signer="B"),
+     MOD("B"), "R19 early", **_E)
+case("G16", "no admission of C held anywhere: B alone, early", [_SG, _LMa, _RA, _bB, acc("ec", "B", ("bB", "rA"))], MOD("B"), "R19 early", **_E)
+_RM = FX.remove("rm", "C", ("A", "B"), ("ac",))
+_LM2 = ST.withdraw("lm", "A", "g", ("rm",), scope="moderate")
+_RAr = ST.resignation("rA", "A", "g", ("rm",), names=("lm",))
+case("G17", "C removed for real before the end, B's head names the removal: B alone is right, early",
+     [_SG, _AC, _RM, _LM2, _RAr, _bB, acc("ec", "B", ("bB", "rA"), head=("rm",))], MOD("B"), "R19 early", **_E)
+case("G18", "B's head is the one before C's admission and its past holds the admission: the head must be the newest, nothing",
+     [_SG, _AC, _LMa, _RA, _bB, acc("ec", "B", ("bB", "rA"), names=("lm", "ac"))] + window(signer="B"), NOMOD("B"), "R19 early (H1)", **_E)
 
-def closed(S, sid, reader):
-    """election_closed(S, sid, reader): the close read on the reader's line (its void and its seat ends)."""
-    return ST.election_closed(S, sid, reader)
+# a third member D votes; C is admitted beside B's acceptance and then leaves or is removed
+_TG = ST.found("g", "A", ("A", "B", "D"), {"moderate": ("A",)}, cosigners=("B", "D"))
+_TAC = FX.admit("ac", "C", ("A", "B", "D"), ("g",))
+_TRC = ST.resignation("rC", "C", "g", ("ac",))
+_TRM = FX.remove("rm", "C", ("B", "D"), ("ac",))
+_tb = [_b("bB", "B", "B"), _b("bD", "D", "B")]
+_tacc = acc("ec", "B", ("bB", "bD", "rA"))
+case("G19", "C admitted and resigns, the reader holds both, B's acceptance has neither in its past: C is not asked, B seated early",
+     [_TG, _TAC, _TRC, _LMa, _RA] + _tb + [_tacc], MOD("B"), "R19 early", **_E)
+case("G20", "C admitted and kept: C has no ballot, the landing is needed", [_TG, _TAC, _LMa, _RA] + _tb + [_tacc], NOMOD("B"), "R19 early", **_E)
+case("G21", "C admitted and removed by a count B has not seen: B's head is older than the removal's, so for a reader holding it the "
+     "acceptance is void (the roster's line rule), early or with the landing", [_TG, _TAC, _TRM, _LMa, _RA] + _tb + [_tacc] + window(signer="B"),
+     NOMOD("B"), "R19 early (line)", **_E)
+case("G22", "and made again naming the removal as its head, B is seated early",
+     [_TG, _TAC, _TRM, _LMa, _RA] + _tb + [acc("ec", "B", ("bB", "bD", "rA"), head=("rm",), extra=("rm",))], MOD("B"), "R19 early", **_E)
 
-
-RULE5 = HONEST + [ST.unseat("u1", "A", "D", "member", OBJ, "group", ("g",), head=("g",), policy="community_remove",
-                           cosigners=("B", "C")),
-                  ST.unseat("u2", "C", "A", "member", OBJ, "group", ("g",), head=("g",), policy="community_remove",
-                           cosigners=("D", "E")),
-                  ACK("k1", "A", "ec", ("u1", "u2")), ACK("k2", "B", "ec"), ACK("k4", "D", "ec", ("u1", "u2"))]
-# r103-49: the honest election in the seven-room (A lays down at aG; D, E, F, G open; all rank D; closed by A, E, F,
-# G), and two founders' stale rows at g; and the same founders running a whole election at g
-_LM7 = ST.withdraw("lm", "A", "g", ("aG",), scope="moderate")
-_OP7 = OPEN("op", "lm", ("D", "E", "F", "G"), ("aG",))
-_HB7 = [B("b" + k.lower(), k, "D", "op") for k in "ABCDEFG"]
-HON7 = EL.N1R + [_LM7, _OP7] + _HB7 + [SEAT("ed", "D", tuple(b["id"] for b in _HB7), heads=("aG",))] + \
-    [ACK("k" + k.lower(), k, "ed") for k in "AEFG"]
-RCG = ST.unseat("rcg", "B", "A", "moderate", OBJ, "group", ("g",), head=("g",), policy="moderator_recall", cosigners=("C",))
-OPG = OPEN("opg", "rcg", ("B", "C"), ("rcg",))
-ACKR = R("akR", "ack", "R", ("aG",), room=OBJ, head=("aG",))
-STALE = EL.N1R + [RCG, ST.unseat("xag", "B", "A", "member", OBJ, "group", ("rcg",), head=("rcg",), policy="community_remove",
-                                 cosigners=("C",)), OPG, B("yb", "B", "B", "opg"), B("yc", "C", "B", "opg"),
-                  SEAT("eb", "B", ("yb", "yc"), op="opg", heads=("rcg",)), ACK("jc", "C", "eb")]
-# r104-49: A lays the seat down with only g in its past (lm0, a stale device); D to G open at aG citing it and seat D
-_LM0 = ST.withdraw("lm0", "A", "g", ("g",), scope="moderate")
-_HB4 = [B("b" + k.lower(), k, "D", "op") for k in "DEFG"]
-H104 = EL.N1R + [_LM0, dict(OPEN("op", "lm0", ("D", "E", "F", "G"), ("aG",)), names=("lm0", "aG"))] + _HB4 + \
-    [SEAT("ed", "D", tuple(b["id"] for b in _HB4), op="op", heads=("aG",))] + [ACK("k" + k.lower(), k, "ed") for k in "BEFG"]
-ACKD = R("akD", "ack", "R", ("ed",), room=OBJ, head=("ed",))
-OPG2 = OPEN("opg2", "lm0", ("B", "C"), ("g",))
-_LM = ST.withdraw("lm", "A", "g", ("aG",), scope="moderate")
-H104L = EL.N1R + [_LM0, _LM, dict(OPEN("op", "lm", ("D", "E", "F", "G"), ("aG",)), names=("lm", "aG"))] + _HB4 + \
-    [SEAT("ed", "D", tuple(b["id"] for b in _HB4), op="op", heads=("aG",))] + [ACK("k" + k.lower(), k, "ed") for k in "BEFG"]
-_HA5 = [B("x" + k.lower(), k, "A") for k in "ABCDE"]
-TWO_STAYS = [G5, LM, OP5] + _HA5 + [SEAT("ea", "A", tuple(b["id"] for b in _HA5))]
-RECS = [KE.rec("k" + k, k, 0, None, typ="pseudonym") for k in "ABCDEFGX"]
-CASES = [
-    ("rule 2: the honest election: the opening (A, B, C of five) at g, C three to two; closed by A, B and D", 
-     HONEST + [ACK("k1", "A", "ec"), ACK("k2", "B", "ec"), ACK("k4", "D", "ec")], "ec", {}, (T, T)),
-    ("rule 2: an opening by two of five (A, B) concludes nothing, and nothing is seated",
-     [G5, LM, OPEN("op", "lm", ("A", "B"))] + H5 + [SEAT("ec", "C", IDS)], "ec", {}, (F, F)),
-    ("rule 2: a room of one opens and seats alone (floor min(2, members))",
-     [EL.G1, LM, OPEN("op", "lm", ("A",)), B("ba", "A", "A"), SEAT("ea", "A", ("ba",))], "ea",
-     {"ask": ("A", "moderate")}, (T, T)),
-    ("rule 2: an opening at an old head (it holds aX, X's admission after g, and names g as its head) concludes "
-     "nothing, and nothing is seated",
-     [G5, LM, EL.admit("ax", "X", tuple("ABCDE"), ("g",)), dict(OPEN("op", "lm", ("A", "B", "C"), ("g",)),
-                                                              names=("lm", "g", "ax"))]
-     + H5 + [SEAT("ec", "C", IDS, heads=("ax",))], "ec", {}, (F, F)),
-    ("rule 3: the electorate is the roster at the opening's heads: X, admitted after the opening, does not vote",
-     [G5, LM, OP5, EL.admit("ax", "X", tuple("ABCDE"), ("g",)), B("bx", "X", "B"), B("bx2", "D", "B")] +
-     [B("ba", "A", "B"), B("bc", "C", "C"), B("be", "E", "C"), B("bb", "B", "C")] +
-     [SEAT("ec", "C", ("bx", "bx2", "ba", "bc", "be", "bb"), heads=("ax",))], "ec", {}, (T, F)),
-    ("rule 1, one vacancy (the Constitution, 2026-11-28): two concurrent lay-downs of A's seat (lm and A's backdated "
-     "lm0) are one vacancy and no fork: the opening citing lm, holding both, seats C (no receipt: not closed)",
-     [G5, LM, ST.withdraw("lm0", "A", "g", ("g",), scope="moderate"), dict(OPEN("op", "lm", ("A", "B", "C")),
-                                                                          names=("lm", "lm0", "g"))] + H5 + [SEAT("ec", "C", IDS)],
-     "ec", {}, (T, F)),
-    ("rule 1: a holder's lay-down concurrent with a counted end (B, C, D recall A) is no fork: the recall is the end, "
-     "and the opening citing it seats C",
-     [G5, LM, ST.unseat("rc", "B", "A", "moderate", OBJ, "group", ("g",), head=("g",), policy="moderator_recall",
-                        cosigners=("C", "D")), OPEN("op", "rc", ("A", "B", "C"), ("rc",))] + H5 +
-     [SEAT("ec", "C", IDS, heads=("rc",))], "ec", {}, (T, F)),
-    ("rule 4: two openings for one end, neither in the other's past (A B C and C D E): contested, neither in force, "
-     "and no seating of either stands for a reader holding both",
-     [G5, LM, OP5, OPEN("op2", "lm", ("C", "D", "E"))] + H5 + [SEAT("ec", "C", IDS)] +
-     [B("b2" + k.lower(), k, "B", "op2") for k in "BDE"] + [SEAT("eb", "B", ("b2b", "b2d", "b2e"), op="op2")], "ec", {},
-     (F, F)),
-    ("rule 4: and an opening with both in its past resolves: it is the election, the rivals' ballots are void, and "
-     "the members vote again under it",
-     [G5, LM, OP5, OPEN("op2", "lm", ("C", "D", "E")), dict(OPEN("op3", "lm", ("A", "B", "D")), names=("lm", "g", "op", "op2"))]
-     + H5 + [B("c" + k.lower(), k, "C", "op3") for k in "ACD"] + [SEAT("ec3", "C", ("ca", "cc", "cd"), op="op3")],
-     "ec3", {}, (T, F)),
-    ("rule 6: a fresh reader (no acknowledgement) holding two rival openings gets no closed answer: it waits",
-     [G5, LM, OP5, OPEN("op2", "lm", ("C", "D", "E"))] + H5 + [SEAT("ec", "C", IDS), ACK("k1", "A", "ec"),
-                                                               ACK("k2", "B", "ec"), ACK("k4", "D", "ec")],
-     "ec", {}, (F, F)),
-    ("rule 7: one person, one say in the close: P's two devices (P1 genesis, C added) receipt once; A, B and the "
-     "person P (via C and P1) are three of four other: closed", None, "ec", {}, (T, T)),
-    ("rule 7: an ended key's receipt is no say: D revoked itself after 0, holding its founding signature and its "
-     "ballot, not its receipt: A and B are two of four: "
-     "not closed", HONEST + [ACK("k1", "A", "ec"), ACK("k2", "B", "ec"), ACK("k4", "D", "ec")], "ec",
-     {"keys": RECS + [KE.revoke("vD", "D", 0, names=("g", "bd"))]}, (T, F)),
-    ("rule 7: the winner's acceptance through the key view: C revoked itself after 0, holding its founding signature, "
-     "its cosign of the opening and its ballot, not its seating: C's seating concludes nothing", HONEST, "ec",
-     {"keys": RECS + [KE.revoke("vC", "C", 0, names=("g", "op", "bc"))]}, (F, F)),
-    ("rule 7: a ballot's withdrawal by an ended key is no withdrawal: D, revoked holding its founding signature and "
-     "its ballot, withdraws the ballot after: D's ballot counts, C three to two",
-     [G5, LM, OP5] + H5 + [ST.withdraw("wd", "D", "bd", ("bd",)), SEAT("ec", "C", IDS + ("wd",))], "ec",
-     {"keys": RECS + [KE.revoke("vD", "D", 0, names=("g", "bd"))]}, (T, F)),
-    ("rule 2: an opening citing no seat end (the founding row) concludes nothing",
-     [G5, LM, OPEN("op", "g", ("A", "B", "C"))] + H5 + [SEAT("ec", "C", IDS)], "ec", {}, (F, F)),
-    ("rule 7: a decline by an ended key is no decline: E, revoked holding its founding signature and its ballot, "
-     "declines after: C still wins",
-     [G5, LM, OP5] + H5 + [R("de", "decline", "E", ("op", "be"), of="op"), SEAT("ec", "C", IDS + ("de",))], "ec",
-     {"keys": RECS + [KE.revoke("vE", "E", 0, names=("g", "be"))]}, (T, F)),
-    ("rule 5: a removal the reader's roster does not take leaves the base unchanged: a counted removal of D signed by "
-     "A alone concludes nothing, and D's receipt still counts: closed",
-     HONEST + [ST.unseat("rd", "A", "D", "member", OBJ, "group", ("g",), head=("g",), policy="community_remove"),
-               ACK("k1", "A", "ec"), ACK("k2", "B", "ec"), ACK("k4", "D", "ec")], "ec", {}, (T, T)),
-    ("rule 7: an opening's voices through the key view: D, revoked holding its founding signature (not "
-     "the opening), cosigns the opening with A and B: D is no voice of it, A and B are two of five: it concludes "
-     "nothing, nothing is seated (D casts no ballot)",
-     [G5, LM, OPEN("op", "lm", ("A", "B", "D"))] + [B("ba", "A", "C"), B("bb", "B", "C"), B("bc", "C", "C"), B("be", "E", "B")]
-     + [SEAT("ec", "C", ("ba", "bb", "bc", "be"))], "ec", {"keys": RECS + [KE.revoke("vD", "D", 0, names=("g",))]}, (F, F)),
-    ("rule 2 by persons: the room seats A and both of person P's keys (P1 and its device C); an opening signed by P1 "
-     "and C is one person of two: concludes nothing, and nothing is seated", None, "open_persons", {}, (F, F)),
-    ("rule 5: a contested pair of counted removals (A, B, C remove D; C, D, E remove A, concurrently) is taken by no "
-     "roster: no departure and no fork of A's lay-down; A, B and D receipt C's seating: closed", RULE5,
-     "ec", {}, (T, T)),
-    ("r103 attack_block: two founders' stale recall of A at g (concluded, taken by no roster: S'' over the rows held) "
-     "forks nothing: the honest close holds, D moderates", HON7 + [RCG], "ed", {"ask": ("D", "moderate")}, (T, T)),
-    ("and for a reader that acknowledged aG", HON7 + [RCG, ACKR], "ed", {"ask": ("D", "moderate"), "reader": "R"}, (T, T)),
-    ("and with an opening citing the stale recall at g: still the honest close", HON7 + [RCG, OPG], "ed",
-     {"ask": ("D", "moderate")}, (T, T)),
-    ("a truly backdated opening (B and C open at g citing lm, which g does not hold) concludes nothing: the honest close "
-     "holds", HON7 + [dict(OPEN("opg", "lm", ("B", "C"), ("g",)), names=("lm", "g"))], "ed", {"ask": ("D", "moderate")},
-     (T, T)),
-    ("r103 attack_stale: B and C run a whole election at g (recall, removal of A, opening, ballots, B's seating, C's "
-     "receipt): taken by no roster: B is not moderator and the election is not closed, for a reader with no "
-     "acknowledgement", STALE, "eb", {"ask": ("B", "moderate")}, (F, F)),
-    ("and for a reader that acknowledged aG", STALE + [ACKR], "eb", {"ask": ("B", "moderate"), "reader": "R"}, (F, F)),
-    ("r104 one view of a seat end: A's stale lay-down lm0 (only g in its past) and the honest election at aG citing "
-     "it: for a reader with no acknowledgement, D moderates and ed is closed", H104, "ed", {"ask": ("D", "moderate")},
-     (T, T)),
-    ("and for a reader that acknowledged aG: lm0 is behind its line, so its roster takes it no more than its election "
-     "does: A keeps the seat for it, and ed is not closed for it", H104 + [ACKR], "ed",
-     {"ask": ("A", "moderate"), "reader": "R"}, (T, F)),
-    ("and once that reader acknowledges D's seating (built on lm0): lm0 is on its line: D moderates, ed is closed",
-     H104 + [ACKR, ACKD], "ed", {"ask": ("D", "moderate"), "reader": "R"}, (T, T)),
-    ("r106 (ii), the line between openings: after the honest close, B and C (two of three at g) write a stale opening "
-     "at g citing lm0: its heads are strictly in the past of the honest opening's: no rival: D keeps the seat",
-     H104 + [OPG2], "ed", {"ask": ("D", "moderate")}, (T, T)),
-    ("and for a reader that acknowledged ed", H104 + [ACKR, ACKD, OPG2], "ed", {"ask": ("D", "moderate"), "reader": "R"},
-     (T, T)),
-    ("one vacancy: A lays the seat down again at aG (lm), concurrent with lm0: the honest election citing lm seats D "
-     "for a fresh reader (it waits on nothing)", H104L, "ed", {"ask": ("D", "moderate")}, (T, T)),
-    ("and for a reader that acknowledged aG", H104L + [ACKR], "ed", {"ask": ("D", "moderate"), "reader": "R"}, (T, T)),
-    ("the stated residual beside H4 (r108-49 a'): A lays down again at aG (lm) and the honest election cites lm0: a "
-     "reader that acknowledged aG has lm on its line (A is out) and lm0 behind it (ed is not its election): an EMPTY "
-     "seat until it acknowledges ed",
-     H104 + [_LM, ACKR], "ed", {"ask": ("A", "moderate"), "reader": "R"}, (F, F)),
-    ("and once it acknowledges ed: D, closed", H104 + [_LM, ACKR, ACKD], "ed", {"ask": ("D", "moderate"), "reader": "R"},
-     (T, T)),
-    ("one vacancy, bound (2): an opening citing lm0 (A, B, C, E at aG) concurrent with the one citing lm: rivals for the "
-     "one vacancy, never two elections: contested, nothing is seated",
-     H104L + [dict(OPEN("op2", "lm0", ("A", "B", "C", "E"), ("aG",)), names=("lm0", "aG"))], "ed",
-     {"ask": ("D", "moderate")}, (F, F)),
-    ("one vacancy, bound (1): A, seated again by the election (ea), signs a lay-down of its first stay (the founding "
-     "row's seat) with ea in its past: it adds to the first vacancy and ends nothing of the second stay: A moderates",
-     TWO_STAYS + [ST.withdraw("lm2", "A", "g", ("ea",), scope="moderate")], "ea", {"ask": ("A", "moderate")}, (T, F)),
-    ("one vacancy, bound (3): two concurrent counted recalls of A (B, C, D and C, D, E) are a fork: an opening citing "
-     "one, holding both, concludes nothing, and nothing is seated",
-     [G5, ST.unseat("rc1", "B", "A", "moderate", OBJ, "group", ("g",), head=("g",), policy="moderator_recall",
-                    cosigners=("C", "D")),
-      ST.unseat("rc2", "C", "A", "moderate", OBJ, "group", ("g",), head=("g",), policy="moderator_recall",
-                cosigners=("D", "E")),
-      dict(OPEN("op", "rc1", ("B", "C", "D"), ("rc1", "rc2")), names=("rc1", "rc2"))] + H5 + [SEAT("ec", "C", IDS, heads=("rc1", "rc2"))],
-     "ec", {}, (F, F)),
-    ("G3c plus C (r90-49): A's backdated lay-down forks the end; C's receipt of B's seating closes nothing, and B is "
-     "not seated", EL.G3C + [ACK("jc", "C", "eb")], "eb", {"ask": ("B", "moderate")}, (F, F)),
+PLANTS = [
+    ("early_reader_unread", "early_reader_unread", "R19 the early close trusts the head and ignores a person the reader holds"),
+    ("landing_any_in_past", "landing_any_in_past", "R19 a landing reached only through another row counts as named"),
+    ("early_unread", "early_all_unread", "R19 early close read where not every person has a counted ballot"),
+    ("close_unread", "close_unread", "R19 the ballot window's landing not asked"),
+    ("window_any_signer", "window_any_signer", "R18 a held row and a landing by two members"),
+    ("window_non_member", "window_non_member", "R18 a window row by a non-member"),
+    ("window_instant_unread", "window_instant_unread", "R18 the window read as run"),
+    ("window_wrong_election", "window_wrong_election", "R18 a window row of another election"),
+    ("grace_clock_read", "grace_clock_read", "R20 a node's own clock passes a candidate over"),
+    ("concurrent_landing_passes", "concurrent_landing_passes", "R20 a concurrent acceptance not counted with the landing"),
+    ("grace_in_past_unread", "grace_in_past_unread", "R20 an acceptance with the landing in its past counts"),
+    ("pass_over_unread", "pass_over_unread", "R20 no candidate is passed over"),
+    ("grace_default_wrong", "grace_default_wrong", "R21 the grace default is not 86,400 s"),
+    ("window_secs_short", "window_secs_short", "R18 the ballot window shorter than 24 h"),
+    ("set_open", "set_open", "R15 a set that leaves a row out"),
+    ("set_unread", "set_unread", "R15 any set"),
+    ("larger_set_unread", "larger_set_unread", "R23 every valid acceptance stands"),
+    ("tie_picks", "tie_picks", "R23 a tie of equal sets seats both"),
+    ("standing_past_unread", ("standing_in_past_unread", "id_stated_unread", "lock_unread_election"), "R17 a standing acceptance in its past (also implied by its id and the lock)"),
 ]
 
 
-def person_world(device_opens=False):
-    if device_opens:
-        SP = [KP.found("SP", "P1"), KP.add("aC", "SP", "C", ("P1",), ("SP",))]
-        G = ST.found("g", "A", ("A", "P1", "C"), {"moderate": ("A",)}, cosigners=("P1", "C"))
-        op = dict(OPEN("op", "lm", ("P1", "C")), names=("lm", "g", "aC"))
-        return SP + [G, LM, op, B("bp", "P1", "A"), B("bc", "C", "A"), B("ba", "A", "A")] + \
-            [SEAT("eb", "A", ("bp", "bc", "ba"), signer="A")]
-    return _person_world()
-
-
-def _person_world():
-    """A five-room where C is a device of person P (P1 its genesis key, seated in the room as itself? no: P1 is the
-    member; C its device): the room seats A, B, D, E and P1; P1's self roster holds C."""
-    SP = [KP.found("SP", "P1"), KP.add("aC", "SP", "C", ("P1",), ("SP",))]
-    G = ST.found("g", "A", ("A", "B", "D", "E", "P1"), {"moderate": ("A",)}, cosigners=("B", "D", "E", "P1"))
-    hb = [B("ba", "A", "B"), B("bb", "B", "B", names=()), B("bd", "D", "B"), B("bp", "P1", "D"), B("be", "E", "D")]
-    op = OPEN("op", "lm", ("A", "B", "D"))
-    rows = SP + [G, LM, dict(op, names=tuple(op["names"]) + ("aC",))] + hb + [SEAT("eb", "B", tuple(b["id"] for b in hb), signer="B")]
-    rows += [ACK("k1", "A", "eb"), ACK("kp", "P1", "eb"), ACK("kc", "C", "eb", ("aC",)), ACK("kd", "D", "eb")]
-    return rows
-
-
-PLANTS = ("end_fork_unread", "open_old_heads", "open_by_key", "openings_both_stand",
-          "close_no_wait", "close_key_view_unread", "close_receipt_unclean",
-          "acceptance_key_view_unread", "inputs_key_view_unread", "rival_openings_read", "electorate_at_seating",
-          "departures_raw", "fork_untaken_end", "close_reads_concluded", "open_key_view_unread",
-          "laydown_roster_unread", "laydown_ack_unread", "openings_line_unread",
-          "holder_laydowns_fork", "laydown_off_line")
-
-
-def run():
-    bad = []
-    for name, rows, sid, kw, want in CASES:
-        if rows is None:
-            kw = dict(kw, ask=("A", "moderate") if sid == "open_persons" else ("B", "moderate"))
-            rows = person_world(sid == "open_persons"); sid = "eb"
-        got = answer(rows, sid, kw.get("ask", ("C", "moderate")), kw.get("reader"), kw.get("keys"))
-        if got != want: bad.append("%s: got %s" % (name, got))
-        if ORDERS[0]:
-            # every case in arrival orders of its rows above the founding one (a fixed sample)
-            for p in EL.orders(rows, ORDERS[0]):
-                ORDERS[1] += 1
-                if answer([rows[0]] + list(p), sid, kw.get("ask", ("C", "moderate")), kw.get("reader"), kw.get("keys"),
-                          arrive=True) != got:
-                    bad.append("%s: order %s differs" % (name, [r["id"] for r in p])); break
-    return bad
-
-
-ORDERS = [0, 0]                   # [orders a case, orders read]: set by main for the unplanted run
-
-
 def main():
-    ORDERS[0] = 12
-    bad = run()
-    ORDERS[0], n_orders = 0, ORDERS[1]
-    for b in bad: print(b)
-    missed = []
-    for p in PLANTS:
-        ST.MUT.add(p)
-        try:
-            hit = run()
-        finally:
-            ST.MUT.discard(p)
-        print("  plant %-28s %s" % (p, "caught by: " + hit[0][:80] if hit else "NOT CAUGHT"))
-        if not hit: missed.append(p)
-    ok = not bad and not missed
-    print("RESULT: %s: %d cases, %d arrival orders, %d of %d planted breaks caught" % (
-        "ok" if ok else "%d problems" % (len(bad) + len(missed)), len(CASES), n_orders, len(PLANTS) - len(missed), len(PLANTS)))
-    return 0 if ok else 1
+    return FX.run(CASES, PLANTS)
 
 
 if __name__ == "__main__":

@@ -87,7 +87,15 @@ step "check_duty_seats (on a member)"     dutyseat  python3 -I models/causal_ker
 step "check_readmit (re-admitted counts)" readmit   python3 -I models/causal_kernel/check_readmit.py
 step "check_recall (a recall)"            recall    python3 -I models/causal_kernel/check_recall.py
 step "check_ranked (ranked choice)"       ranked    python3 -I models/causal_kernel/check_ranked.py
-step "check_election (C1 to C5)"          election  python3 -I models/causal_kernel/check_election.py
+step "check_election (the count, the id, the lock)" election  python3 -I models/causal_kernel/check_election.py
+step "check_election_close (windows, which stands)" elclose python3 -I models/causal_kernel/check_election_close.py
+step "check_reader_alike (the election and the lock read alike for every reader)" readeralike python3 -I models/causal_kernel/check_reader_alike.py
+step "check_lock_shortcut (the lock's shortcut, read both ways)" lockshort python3 -I models/causal_kernel/check_lock_shortcut.py
+step "check_election_rows (the author's model)" elrows  python3 -I models/causal_kernel/check_election_rows.py
+step "check_lock_table (a family's lock)"  locktab   python3 -I models/causal_kernel/check_lock_table.py
+step "check_lock_classes (the seat model's classes)" lockcls python3 -I models/causal_kernel/check_lock_classes.py
+step "check_lock_worlds (ordinary rosters, locked)" lockwld python3 -I models/causal_kernel/check_lock_worlds.py
+step "poll_count (the count of a choice)"  pollcount python3 -I models/causal_kernel/poll_count.py
 step "check_acts (act to policy)"        acts      python3 -I models/causal_kernel/check_acts.py
 step "check_charter (licence classes)"   charter   python3 -I models/causal_kernel/check_charter.py
 step "check_lone_acts (quarantine, slash, takedown)" loneacts python3 -I models/causal_kernel/check_lone_acts.py

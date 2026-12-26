@@ -35,19 +35,7 @@ TABLE = {f["family"]: f for f in POL["families"]}
 # The reference's tables that no policy row is meant to give: tables built to reach a path (window.py says so)
 BUILT = {"ballot@once", "proposal@others", "holders@count"}
 
-# Each reference table that differs from its row's (in a clause, or in an outcome over a scenario), with what differs
-# and the side the table supports. The rows of policy pin 85750784 (CIRISConstitution 0e80f21), after the rulings of
-# 2026-11-27 and 2026-11-28 (policy pin 85750784, CIRISConstitution 0e80f21, carries them).
-BOUND_UNTIL_VENDORED = {
-    "bound, remove: false landing, stated falsely: the same landing naming the objections": "refused",
-    "bound, remove: a second landing naming both: after the thief's landing, the owner's second device lands 'refused', naming the landing and the objections": "refused",
-    "bound, remove: the others refuse with no landing: the thief proposes and the owner's two devices object": "refused",
-}
 DIFFERS = {
-    "self_roster_evict": "the target's voice: the vendored row still says `no` (the target's yes and objection are no voice); "
-                         "the ruling of 2026-12-16 makes the target's yes the default (`assent`: its yes counts as one voice, "
-                         "its objection does not and, as a row of the target, only stops the one-day path). Listed until the "
-                         "new policy row is vendored",
     "moderation_fallback": "the table before the ruling of 2026-11-28 (a moderator's `answered`, the members' `fallback`, "
                            "the default `lapsed`); the row's table is moderation_action, a moderator's ballot `for` "
                            "landed and `against` refused at once, two that disagree resolving nothing, the members' "
@@ -607,13 +595,6 @@ def main():
             S = CK.concluded(CK.kept(list(ref)), WN.rule)
             exp = WN.outcome(S, "p", "recount")
             ok = got[1] == exp
-            if name in BOUND_UNTIL_VENDORED:
-                # the stated difference of self_roster_evict (the target only says yes; its objection is no answer but stays in
-                # the base): the by-name table reads what the ruling gives, the vendored row still says `no`. No landing stands
-                # in either reading.
-                stands = bool(WN.ST.landed_evictions(S, S.Cs)) or exp == "landed"
-                ok = got[1] == BOUND_UNTIL_VENDORED[name] and exp in ("open", "contested") and not stands
-                exp = "%s by name, %s while the row says no" % (exp, BOUND_UNTIL_VENDORED[name])
         else:
             exp, ok = want, got[1] == want
         nb += 1

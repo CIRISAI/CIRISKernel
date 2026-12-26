@@ -301,6 +301,16 @@ bytes (the crate cannot see them; `key_end::bytes_retained` and `withdraws::kept
   lift, the election and a change of the record; `duty` for the duty holders' acts; `founder` in an infrastructure
   community; the accord's holders; a self roster's own seat. Any other `counted()`, or an `over()` naming another
   object, concludes nothing.
+- The row that ends one duty seat by a count, `duty_seat:end` (CC 3.1.3; CC 4.5.13 "Recall"; CC 4.5.4), is presented as
+  a `SeatRow` of kind `SeatKind::Unseat`: `obj()` the room, `to()` the one holder (the one key the wire row's `holder`
+  names), `scope()` the one duty (the wire row's `duty`), `head()` the newest counted roster heads the row names in
+  `refs.head`, and the policy the table gives the recall (`moderator_recall`) or none. The wire row has no target and
+  names no row that seated the holder, and none is to be derived from it: do not look up a conferral or a founding row
+  to name. The kernel ends the holder's seat for that duty however, and however many times, it was seated, the founding
+  record included, and ends nothing else (not the holder's member seat, not another duty, not the room). It judges the
+  row on both counts, the members' recall and the duty holders' withdrawal, and the end stands where either is met;
+  `counted()` is not read for it. A row naming two holders, or a duty not in force in the room, concludes nothing. Ends
+  concurrent at one head all stand and none forks the roster.
 - A weighted record's `weights()` name each key once.
 - The edge: two concurrent changes of a room's protocol that disagree leave no protocol in force, so removals wait
   until a change names both tips under the protocol the common members had (CC 2.7.8's wait, from the protocol
@@ -376,43 +386,18 @@ the seat: onward hops under it are ordinary `Conf::Seat` offers signed by the gr
 (`RootView::sub_delegation`), never the row's `sub` mark. The grantee does not accept the seat itself: the owner's acceptance
 is the consent (`seat::root_reading` is public, for the reason of a refusal).
 
-**The moderator election** (C1 to C5, E1 to E3, F1 to F4; CHANGELOG). Present:
-- each ballot as `SeatKind::Ballot`, its `ranking()` best first (up to three), `of()` its election's id row: the
-  room's founding row for the first election, then the seating of the one before; naming the end of the last
-  holder's seat it votes on;
-**The moderator election** (the ruled close, the Constitution 2026-11-28; CHANGELOG). Present:
-- each seat end as it happened: a holder's lay-down of `moderate` (its withdrawal of its own seat), a counted
-  recall, a leaving. Each is a roster change and names the newest heads (H4). A seat ends once: an end with an end
-  of the same seat in its past concludes nothing. A holder's own lay-downs of ONE stay, however many and at
-  whatever heads, are ONE vacancy and no fork. Two concurrent counted ends are a fork, which opens nothing until a
-  counted end with both in its past resolves it;
-- the opening as `SeatKind::ElectionOpen`: it cites the one seat end it opens for, names the newest counted heads
-  in its past, and is counted by a strict majority of the members, as persons, at those heads, never fewer than
-  min(2, members). The electorate is the roster at its heads. Two openings for one vacancy, neither in the other's
-  past, are contested, and neither is in force until an opening with both in its past is counted. A person
-  cosigning both has no say in either. An opening whose heads are all strictly in the past of a rival's heads is
-  behind it, and is no rival;
-- each ballot as `SeatKind::Ballot`, its `ranking()` best first (up to three), `of()` the opening;
-- RULE: each election row a key signs (ballot, withdrawal, decline, receipt, seating) builds on that key's earlier
-  rows of that election: a row that does not is the key saying two things, and the key is out of the election (a
-  device restored from an old backup included). The
-  fork is per verified signing key: return from `SeatRow::signing_key` the key whose signature the door verified
-  (the room key in a private room), never a client-supplied value; return `None` where the signer signed;
-- a decline as `SeatKind::Decline`, `of()` its election;
-- GUIDANCE (not a rule): build every other row a key signs on that key's own tips, so the rule above holds
-  whatever later becomes an election row;
-- the winner's own seating: an Offer of `moderate`, `Conf::Group`, policy `moderator_election`, signed by the
-  winner, `to()` the winner, `of()` the opening, citing its ballots. No `options()`;
-- each member's receipt of the seating as `SeatKind::Ack` with `of()` the seating: clean receipts by a strict
-  majority of the electorate, read as persons through the key view, the winner and the departed apart, close the
-  election. Departures are read as the reader's roster takes them.
-- The close takes a reader (`election_closed`): it reads the rows as that reader's roster TAKES them (its void, its
-  line, the removals it holds contested or out of force). A lay-down behind the reader's line ends no seat in its
-  roster and is no vacancy for its elections, until an act on its line is built on it. A reader holding rival ends
-  or openings its roster takes gets no closed answer: it waits.
-- **Residual, stated (beside H4):** when the election cites a holder's OLDER lay-down, a reader that acknowledged
-  only the newest head sees the seat empty (A out by the newer lay-down; the cited one is behind its line) until it
-  acknowledges the seating, and then it converges.
+**The moderator election and the lock** (CC 4.5.13 and CC 4.5.4 at `53f85465`, 0.13.0; `models/causal_kernel/ELECTION.md` holds each rule with its sentence and a case for it). Nothing signed opens an election, and nothing closes one. A community with no duty holder is LOCKED, from its founding where the founding seats nobody. Its election is named by what every node holds: the room and the latest seating rows that count, read in the causal past of the row that names it (`seat::ElectionId`: the host hashes it, the kernel never does). **Read this first: an adopter with its own `CutSpec` that does not answer `election_counts`, `election_stands` and `room_locked` gets rooms that can never elect, with no word** (the defaults fail closed: no acceptance concludes or stands, every room is locked). Run `seat::election_wiring(c, law, &your_spec, acceptance, &locked_room, &open_room)` once over a small world of your own rows (an acceptance that concludes and stands over a room locked in its past, and a room with a duty holder), the world concluded under your own spec: it returns the names of the answers your spec does not give like the kernel's, empty when wired (`tests/vote_wiring.rs`). Every wrapper in the crate (`WithOrder`, `WithRosters`) forwards all three. `SeatCut` cannot answer them (its rows are not `KeyEndRow`): wrap it, or implement the three over your row type.
+
+Present:
+- each ballot as `SeatKind::Ballot` (its `ranking()` best first, up to three; more is a void ballot), each decline as `SeatKind::Decline`, and both with `election_id()` the id they name; a withdrawal of a ballot or a decline as `SeatKind::Withdraw` with `target()`;
+- the acceptance as an Offer of `moderate`, `Conf::Group`, policy `moderator_election`, signed by the winner, `to()` the winner, `election_id()` the id, `head()` the heads whose roster elects, `set()` the ids of exactly the ballots, withdrawals, declines, resignations and the revocations and evictions that show a person has no key that stands, which it counted over. A set that is not exactly the rows of the election in its causal past concludes nothing;
+- the windows as `SeatKind::WindowHeld` (`window_cand()` the candidate whose grace it holds, none for the ballot window) and `SeatKind::WindowLanded` (`window_held()` the held row), both signed by one roster member, each at the signer's own instant (`asserted()`): the ballot window is 86 400 seconds, a candidate's grace the record's `election_grace_secs` (`SeatRow::election_grace_secs`) or 86 400. No node's clock is read. Where `law.early_close` is `On` (the default) an acceptance counted over one ballot of every person of the electorate needs no landing;
+- **no age row, no guardian's binding and no clock is read** (CC 4.5.13, ruled at pin rc24 53f85465): the count and the lock read neither a minor band nor an accountable root, and a duty seat's stated end does nothing until a landing closes it (no part of 0.13.0). A member in a minor band is barred at their own node: **your client must offer no acceptance of the election to a person whose own band is minor** (they may decline; the members may recall);
+- three answers the seat rule cannot give from `R: SeatRow` alone, which the adopter gives through the kernel (as it gives `landing_stands`): `CutSpec::election_counts` by `seat::election_counts` (does the acceptance conclude over its own causal past), `CutSpec::election_stands` by `seat::election_stands` (which acceptances stand: the larger set; two different sets of equal size stand for nobody; the early close and the landing as the rows held show them; a candidate's grace passed over), `CutSpec::room_locked` by `seat::room_locked_in` (is the room locked in a row's past). **The defaults fail closed**: no election concludes or stands, and a room is locked, until the adopter answers;
+- `law.lock` (`seat::LockLaw`, `AsText` the default: locked from the founding where the founding seats nobody; only `NotRead` unlocks) and `law.early_close`. **State both in a hand-built law.** What the lock stops is `seat::LOCK_CLASSES`, held to `data/lock_table.tsv` (`tests/lock_table.rs`): a counted act over a locked room, a proposal of an admission and every acceptance of one are stopped with the reason `community_locked`; a ballot, a decline, an acceptance, a window row, a resignation, a person's withdrawal of their own row, and a report, objection or vote on a moderation action are not. A post is the node's own door's matter, not the reading's;
+- `seat::room_answer(c, law, spec, room, heads)` answers a host's question for one room: whether it is locked there, where the lock comes from (`LockSince`: the founding, or the latest rows that end a seat: the rows to look at, not each a proof of the last holder's), and the id its election has there. A head not held or not concluded, or no head at all, is a `RoomWait`, never an answer over fewer rows.
+
+Who holds a duty is read by key. A key is no holder when its person has no key that stands (`Ctx::holder_stands`): a revoked key, a key whose revocation stands with no rotation of it, a rotated key whose successor is revoked; a revoked DEVICE key that held a duty is still a holder where the person whose own roster names it has another key that stands (CC 4.5.4). A registered agent holds no duty as a person.
 
 ## Re-asking
 
@@ -461,7 +446,7 @@ that waits on X, X arrives and it concludes; and rows that conclude nothing with
 ## A window's table from its policy row
 
 `window::spec_from_policy(row, table, active, seat, ticks_per_second)` builds a `WindowSpec` from one row of the Constitution's
-`manifests/governance_policy.json` (`families`; policy pin 85750784), so a store never writes a window's table itself.
+`manifests/governance_policy.json` (`families`; policy pin 48f8195b), so a store never writes a window's table itself.
 The caller decodes the row into `window::PolicyRow` unchanged (the crate reads no JSON; `tests/policy_spec.rs` shows
 the decoding), and the table's `min_count` and `window_classes` into `PolicyTable`. `active` is the base `active`
 where the row states no census: `Active::WithinK` (at most `base_law.k` members) or `Active::Census(n)`. `seat` is the
@@ -496,9 +481,10 @@ it with the reference's own tables.
 | `window_secs`, `window_class` | `secs`, in the caller's instant units: `window_secs` (seconds) times `ticks_per_second` (`1000` for the wire's millisecond `asserted_at`; overflow refused `Unknown`); the class must give the same length; `0` is refused, `NoWindow`. A length the caller's instant type `T` cannot hold is refused (`window_secs`, `Unknown`): a refusal of the crate alone, as `window.py` has no instant type |
 | `at_window`, `landed_means`, `refused_means`, `family`, `cc_ref`, `model`, `status`, `note` | carried; no spec cell (`at_window` is the text's description; the two `_means` say what a leaf means for the row) |
 
-At policy pin 85750784 (CIRISConstitution `v1.0-rc23-pre7`, `66bdf47`, unchanged since `v1.0-rc23-pre2`; the policy table is byte-identical to 0e80f21's) eight rows give a table: `default_content`, `default_standing`,
+At policy pin 48f8195b (CIRISConstitution rc24 `53f85465`) eight rows give a table: `default_content`, `default_standing`,
 `default_irreversible`, `community_invite`, `self_roster_add`, `self_roster_evict`, `moderation_action` and
-`moderation_overturn`. `accord_halt` is refused on its `local` concluder.
+`moderation_overturn`. `accord_halt` is refused on its `local` concluder, and `family_lone_admit` on its `cancel_rule`: the kernel
+builds that window itself, with the family's own length.
 
 Ruled 2026-11-28: `accord_halt`'s concluder is `local` (each node's own fuse, no landing; `window::rule` concludes
 no receipt and no landing of a table whose concluder is `local`), its opener_says `fires` (the halt is no confirming
@@ -769,7 +755,7 @@ community's record: a family's wire carries no `duty_holders` (its founders are 
   counted offer of a duty scope concludes nothing (CIRISConstitution#241): a members' admission count
   (`community_invite`, `counted()` `member`), a count under another policy, a count over another room. A
   counted unseat of a duty scope is likewise counted over the room (`over()` is read for no count). Where no
-  holder is left, present the election.
+  holder is left, the room is locked, and its election is the members' ballots and an acceptance (the section on the moderator election).
 - Every head a counted row names is a counted change over its own object, or its founding row (see "How a
   store presents a count" above). A count naming another room's row, or any other row, as a head concludes
   nothing.
@@ -850,7 +836,7 @@ community's record: a family's wire carries no `duty_holders` (its founders are 
   the bindings of the key, and the roster rows of the voices (the rooms of room keys) that own: before 0.12 a store had to leave
   the room keys' bindings out, because read together they were two owners and no owner. The crate now reads them apart. A room key
   speaks in its room only. The general owner (`live_owner`, `live_binding`, `live_binding_at`, `owner_at_rows`, `nodes_of`,
-  `Seats::owner`, and every caller that asks "who owns n" with no room) is read over the bindings whose owner is a person; where no
+  `Seats::owner`, and every caller that asks "who owns n" with no room; not `standing::answers`, see "Two bindings of one node") is read over the bindings whose owner is a person; where no
   person's binding was ever held, over the room-key bindings if they are all of one room (a key that lives in one room only), and
   never for a key bound in two rooms. A person's binding withdrawn does not let a room key answer in its place. The owner in one room
   (`live_owner_in`, `live_binding_in`, `owner_at_rows_in`, `Seats::owner_in`) is read over the bindings whose owner is a room key of a
@@ -1043,8 +1029,10 @@ Present one standing per call: its own room's rows, and only the Removals counte
 with `of` that act, all under the wire row's own id (`tests/conferral_end.rs`,
 `one_receipt_naming_several_acts`).
 
-**Two bindings of one node**, for `standing::answers`: present every binding of the node you hold, a re-binding
-with `on()` the binding it ends. Two bindings to different owners that do not name each other leave the node with
+**Two bindings of one node**, for `standing::answers` and `manifest::stands_held`: present every binding of the node you hold
+EXCEPT those whose owner is a room key, a re-binding with `on()` the binding it ends. A room key's binding is a row of its room
+and is read there alone (CC 3.2, "The owner of a room key"); a root's grant is outside every room. This reading does not tell the
+two kinds apart, so a room key's binding handed over is a second owner, and the node reads as having none. Two bindings to different owners that do not name each other leave the node with
 no owner (`Nobody::TwoOwners`) until a re-binding of one is in the act's past, also where one is in the other's
 past without re-binding it. `Nobody::TwoOwners` is a new variant: an exhaustive `match` adds the arm.
 
@@ -1397,7 +1385,7 @@ takes `seat::kind_of`'s answer through `OnBehalf`, and the host never passes its
 
 CC 4.5.13, "A moderator's withhold". Present each `content_class:{class}` row as a `seat::SeatRow` with `content_flag()` true (its object the room,
 its `head` the roster head it names) and a `moderation::ModerationRow` (`flag_class`, `flag_item`; a `withdraws` of a flag gives `flag_withdraws`),
-then call `moderation::item_state(&concluded, &law, &spec, &same_author, &item, own, vote, "reported")`. Answer: `Item::Held` (a withhold stands),
+then call `moderation::item_state(&concluded, &law, &spec, &same_author, &item, own, vote, window_closed, "reported")`. Answer: `Item::Held` (a withhold stands),
 `Item::Gated` (after a lift of a withhold, or where the members' vote went against), `Item::Shown`, with every withhold that stands (`flags`: row
 id, signer, class, ascending by id; "the flag" of a single display is the first) and the classes a reader's consent must answer (`needs`).
 - A WITHHOLD is a flag against the item whose signer holds `moderate` at the head the flag names. A flag that names no head, or whose signer
@@ -1543,6 +1531,42 @@ rotation of the key is a further end (the binding must be in its past, or held f
 **Where it differs from the owner reading**: `seat::live_owner` reads the NODE key by `key_end::revoked_at` before any binding, so a node whose key has any revocation owns
 nothing; `contact` reads the node key by the act rule too (as ruled), so a binding a bounded revocation of the node key spares (in its past, dated before the moment, or
 held first) stands here and not to `live_owner`. For the owner's statement key the two agree (`tests/contact_end.rs`).
+
+## A family's lone admission of a member whose keys are lost (`window::lone_admission`, 0.13.0): what a store presents and supplies
+
+CC 3.3.4 "A member whose keys are lost", CC 3.3.6.4, CC 4.5.13 (the policy row `family_lone_admit`); the rules page is `models/causal_kernel/FAMILY_LONE_ADMIT.md`.
+One member of a family proposes a person whose seat's keys are all lost, the person accepts, and after the family's window a landing seats them as a member, unless
+another member objected. The kernel builds the whole table and reads the whole window; **the caller supplies no table, no window name and no length**.
+
+**Rows to present** (every one is a row you already present):
+
+- the proposal: `SeatKind::Proposal` over the family (its `obj` a founding record whose `group_kind` is `family`), `to` the one person, `expires` and `asserted` stated, the
+  roster head it read in `head`. `win_kind()` stays `None` on it: nothing about it changes for an adapter;
+- the person's acceptance: `SeatKind::Accept`, `answers` the proposal;
+- the held row (`window:held`): `win_kind() == Some(WinKind::Receipt)`, `of` the proposal, signed by the PROPOSER, from any live device of theirs. It names no head;
+- the landing (`window:landed` or `window:refused`): `win_kind() == Some(WinKind::Landing)` and `landing()` (its `of` the proposal and `says` `landed` or
+  `refused`), `receipt()` its signer's own held row, signed by the SAME KEY that signed that held row, naming every row it counted (answers, the acceptance);
+- an objection (`objection:raised`): `win_kind() == Some(WinKind::Answer)`, `of` the proposal, `says` `raised`. A withdrawn objection still counts.
+
+A held row or a landing by another member concludes nothing, and so does a landing signed by another key than its held row's, though both are the proposer's.
+
+**What a store supplies**:
+
+- `SeatRow::asserted()` on the held row and the landing: the window is read by their own instants, in `SeatLaw::ticks_per_second` units. `WindowRow::at()` is not read for
+  this window. A missing instant never elapses;
+- `SeatRow::lone_admit_window()` on the family's founding record and on each change of the record: `LoneWindow::Secs(n)` where the record states the policy member
+  `lone_admit_window_secs` as a number, `LoneWindow::Unstated` where it is absent or is not a number. **The default is `LoneWindow::Unread`, and while it stands no lone
+  admission ever lands**: an unset fact never gives a shorter window. The length is the member of the record version in force at the head the proposal names, never
+  under 259 200 seconds (`LONE_ADMIT_FLOOR_SECS`); the landing must also come before the proposal's `expires_at`;
+- `CutSpec::family_lone_stands`: a spec that wraps `SeatCut` forwards it, as it forwards `landing_stands`; its default is `false`, and a spec that does not answer it
+  seats nobody by a lone admission;
+- the acts table: where `SeatLaw::acts` is bound, the row (admit, member, family) must list `family_lone_admit` or there is no such window (`data/governance_policy_acts.tsv` lists it from
+  this release; the Constitution's table from 44b18b82). With no acts bound the window is read.
+
+**Reading it**: `window::lone_admission(&concluded, &law, &spec, &proposal_id, &waiting)` answers `Seats(landing)`, `Refused`, `Contested`, `Pending`,
+`Nothing(reason)` or `Waits(row)`. `waiting` is what you cannot hold: each row offered and not held with the ids it lacks (what `Held::lacks` says); a waiting
+row of that proposal answers `Waits` with the least id it lacks. A seated person is a member through `Seats` and the proposal's state is `ProposalState::Joined(landing)`.
+The landing is a roster head: a counted row that names it counts the person, one naming the earlier head does not.
 
 ## The suites in force (`suites`, `Root::suites_in_force`, 0.8.0)
 
@@ -2467,12 +2491,15 @@ reading CC 4.5.13 states over it. `models/causal_kernel/moderation.py` is the re
   (`Vote::read` over two outcomes of the window lane, below). The order: `TakenDown`; `Gated` for a withhold or a lift
   ("An item restored by a lift returns consent-gated ... and is never restored to plain view"); `Open` with no window;
   `Keep` for an approve-to-keep or a carried vote-to-keep; `Gated` for a carried vote against ("auto-hidden behind an active
-  interstitial, and that vote never deletes it": no tombstone, and nothing later reverses it); `Removed` once the window has
+  interstitial, and that vote never deletes it": no tombstone, and nothing later reverses it); `Gated` once the window has closed on votes that carried
+  nothing (`Vote::Uncarried`: a tie, or one vote below the floor); `Removed` once the window has
   closed (`now - opened >= secs`, half-open) with none of these ("report undefended ... each node reads the removal from the
   closed window; content does not survive"; the tombstone names the proposal, the `content_class:reported` row); else `Open`.
   **The vote**: run `window::outcome_bound` over the proposal twice, with the `moderation_action` table and with its two
-  ballot words swapped (`ballot:moderation_action` `against` as the value); `Vote::read(&keep, &against)` is `For` when only
-  the first landed (`landed`), `Against` when only the second did, `None` otherwise. The window lane's strict majority of the
+  ballot words swapped (`ballot:moderation_action` `against` as the value); `Vote::read(&keep, &against, counted)` is `For` when only
+  the first landed (`landed`), `Against` when only the second did. Where neither did, `counted` decides: `Some(false)`, no vote
+  was counted, is `None`; `Some(true)`, and `None` where you cannot say, is `Uncarried`. Count a person's vote where the lane does:
+  not one by a key off the roster the proposal names, and not a person's disagreeing ballots. The window lane's strict majority of the
   voted with its floor of two voices is read there, not here.
 - **`moderation::held_for(&c, &same_author, state, &viewer, &item, class) -> Viewer::{Shown, Held, ShownByChoice}`** (#911).
   Present rows by `ModerationRow` (beside `Row`; every default fails closed): `is_view_consent`, `view_class` (the `{class}`,
@@ -2652,3 +2679,25 @@ person who joined the room.
   view from the first and the links from the second, makes one for each step.
 - A `CutSpec` that wraps another forwards `roster_memo()`, as it forwards every other method. `cut::WithRosters` wraps a spec and gives it a memo; several questions over one conclusion may share it.
 - All the key grants of one mint may be asked over one set, the room's rows and all of them, in place of a set for each grant.
+
+## Tips of a roster, and a key grant that names several heads (`seat`, 0.13.0; CC 2.7.8)
+
+**`head()` must return every head a row names.** `SeatRow::head()` is the slice `refs.head` followed by `refs.further_heads`, as one set. Its default is empty. A key grant, an
+audience's placement, an MLS Commit and every counted or lone act are read at the fold of all the heads `head()` returns (`members_at_row`, `members_at`); a host that returns
+`refs.head` alone reads a row at one head, and a grant between two members who were admitted concurrently concludes nothing.
+
+**Three items say what the record version states, for the comparison of tips.** Where a roster has several tips and the record versions in force at them differ in `consensus_protocol`,
+`consensus_protocol_entrenched`, `policy` or `membership`, the roster is the members common to them until a version names the tips. Each of the three is read on the record row, the founding
+record or a change of the record (a counted offer of scope `record` that states `consensus_protocol`):
+
+| Item | Return | Meaning |
+|---|---|---|
+| `regime_entrenched()` | `Fact<bool>` | `Stated(b)`: the record states the flag. `Unstated`: it states none, and reads false. |
+| `regime_policy()` | `Fact<&Word>` | `Stated(w)`: the record states a `policy`; `w` is any string that is equal exactly when two policy maps are equal, such as the hex of the SHA-256 of the member's canonical encoding. `Unstated`: the record carries none; it equals another absent one and nothing stated, a stated empty map included. |
+| `regime_membership()` | `Fact<bool>` | `Stated(true)`: private. `Stated(false)`: public. `Unstated`: the record states none; a change of the record then has the founding record's, and a founding record reads public. |
+
+- **The default of all three is `Fact::Unread`**: the host does not read the member. A fact the host does not give never makes two versions equal, so tips under two different record
+  versions wait at their common members. Two tips under one record version are equal whatever the version leaves unread.
+- Do not return the row's own `policy()`, the act's word, and do not return `private_room()` for `regime_membership()`: that reads the founding row only and cannot say it is unread.
+- Answer `protocol_entrenched()` and `regime_entrenched()` both. `protocol_entrenched()` is the flag the version states: `Some(true)`, or `None` where it states none (`Some(false)` and `None` are one act). A version that names an entrenched head and does not return `Some(true)` concludes nothing, so a host that does not read the flag sees its changes of an entrenched room stop, which is the safe side.
+- A host that answers all three from its rows gets the text's comparison; one that answers none gets the wait between record versions and no other change.

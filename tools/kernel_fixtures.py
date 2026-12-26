@@ -118,6 +118,10 @@ Sources (all under models/):
               voided by its statement key's own end. tests/contact_end.rs replays it through contact_end::contact.
     key_grant causal_kernel/check_key_grant.py (kernel 0.9.0, CC 3.3.2): does a key grant conclude: the legs, the signer's own end, a forward, the
               seat lane's out-of-force read. tests/key_grant.rs replays it through key_grant::concludes and key_grant::in_force_at.
+    key_grant_heads causal_kernel/check_key_grant.py (several heads; kernel 0.13.0, CC 2.7.8, CC 3.3.2): a key grant that names several roster heads is read at
+              their fold. tests/key_grant_heads.rs replays it in several arrival orders through key_grant::concludes and in_force_at.
+    regime    causal_kernel/check_regime.py (kernel 0.13.0, CC 2.7.8): tips compared by the protocol, the entrenched flag, the record's policy and
+              membership, a member the host does not read, two tips under one version. tests/regime.rs replays it through members_at_row.
     half_binding causal_kernel/check_half_binding.py (kernel 0.9.0, CC 3.2): a node with no binding in force has no standing of its own in a room, an
               audience or a count. tests/half_binding.rs replays it through the owner reads, copy::route and blob::may_receive.
     study     causal_kernel/check_study.py (kernel 0.9.0, CC 3.1.12): the study record read: a signer's group by (iss, dimension, record),
@@ -196,11 +200,133 @@ def enc(v):
     raise TypeError(type(v))
 
 
+NOTES = ("beside", "keep_head", "lockread")     # a case's notes to its own builder, no members of a row
+
+
 def row_enc(r):
-    return {k: enc(v) for k, v in r.items()}
+    return {k: enc(v) for k, v in r.items() if k not in NOTES}
+
+
+# The lock and the early close a fixture group is MADE under, from its check modules' own statements (`LAW_LOCK[0] = "not_read"` at the top of
+# a check about the count on a roster; else the text's reading), never from what the process happened to hold after importing the checks
+# (CC 4.5.13). The group is generated with them in force, and the fixture states both (`lock`, `early_close`), which a replay reads and a
+# guard (tests/lock_stated.rs) holds. A group of several checks that differ is made under not_read where any says so (its count worlds).
+GROUP_CHECKS = {
+    "cut.json": ['check_cut'],
+    "retain.json": ['check_retain'],
+    "tables.json": ['check_rosters'],
+    "versions.json": ['check_count_heads'],
+    "key_end.json": ['check_key_end'],
+    "key_person.json": ['check_key_person', 'check_named_rows'],
+    "target_assent.json": ['check_target_assent'],
+    "lone_silence.json": ['check_lone_silence'],
+    "removal_audience.json": ['check_removal_audience'],
+    "window_person.json": ['check_window_person'],
+    "family_lone_admit.json": ['check_family_lone_admit'],
+    "author_device.json": ['check_author_device'],
+    "links.json": ['check_links'],
+    "node_claims.json": ['check_node_claims'],
+    "acts_person.json": ['check_acts_by_person'],
+    "founding.json": ['check_key_person'],
+    "founding_refusal.json": ['check_duty_seats'],
+    "signer_links.json": ['check_key_person'],
+    "device_list.json": ['check_device_list', 'check_key_person'],
+    "next_names.json": ['check_next_names'],
+    "owner_lane.json": ['check_owner_lane'],
+    "key_grant.json": ['check_key_grant'],
+    "key_grant_heads.json": ['check_key_grant'],
+    "regime.json": ['check_regime'],
+    "quarantine.json": ['check_quarantine'],
+    "one_chat.json": ['check_one_chat'],
+    "refused_peer.json": ['check_refused_peer'],
+    "contact_end.json": ['check_contact_end'],
+    "refused_peer_gather.json": ['check_refused_peer_gather'],
+    "half_binding.json": ['check_half_binding'],
+    "mls.json": ['check_mls'],
+    "mls_commit.json": ['check_commit'],
+    "mls_m2.json": ['check_commit'],
+    "mls_m11.json": ['check_commit'],
+    "mls_m13.json": ['check_commit'],
+    "location.json": ['check_location'],
+    "moderation.json": ['check_moderation'],
+    "key_end_counts.json": ['check_key_view'],
+    "acts.json": ['check_acts'],
+    "policy_spec.json": ['check_policy_spec'],
+    "window_bound.json": ['check_acts', 'check_policy_spec'],
+    "resignation.json": ['check_resignation'],
+    "audience.json": ['check_audience'],
+    "root_placement.json": ['check_root_placement'],
+    "conferral_content_worlds.json": ['check_conferral_content'],
+    "conferral_two.json": ['check_conferral_two'],
+    "admission.json": ['check_admission'],
+    "consent.json": ['check_consent'],
+    "withdraws.json": ['check_withdraws'],
+    "claims_withdrawn.json": ['check_claims'],
+    "revision.json": ['check_revision'],
+    "config.json": ['check_config'],
+    "consent_state.json": ['check_consent_state'],
+    "agent_consent.json": ['check_agent_consent'],
+    "signers.json": ['check_signers'],
+    "copy.json": ['check_copy'],
+    "planes.json": ['check_planes'],
+    "manifest.json": ['check_manifest'],
+    "manifest_ends.json": ['check_manifest_ends'],
+    "manifest_rows.json": ['check_manifest_rows'],
+    "root_descent.json": ['check_root_descent'],
+    "blind.json": ['check_blind'],
+    "blob.json": ['check_blob'],
+    "study.json": ['check_study'],
+    "revoke_all.json": ['check_revoke_all'],
+    "kept.json": ['check_kept'],
+    "erasure.json": ['check_erasure'],
+    "route_row.json": ['check_route_row'],
+    "route_row_worlds.json": ['check_route_row'],
+    "amendment_worlds.json": ['check_amendment'],
+    "charter.json": ['check_charter'],
+    "trust_rows.json": ['check_trust_rows'],
+    "root.json": ['check_root'],
+    "root_reader.json": ['check_root'],
+    "root_suites.json": ['check_root_suites'],
+    "roster_merge.json": ['check_roster_merge'],
+    "roster_change.json": ['check_roster_change'],
+    "epoch.json": ['check_epoch'],
+    "room_keys.json": ['check_room_keys'],
+}
+ONLY = {a.split("=", 1)[1] for a in sys.argv if a.startswith("--only=")}
+
+
+def stated_lock(module):
+    import glob
+    paths = glob.glob(os.path.join(ROOT, "models", "*", module + ".py"))
+    assert len(paths) == 1, "the check module %s is not found once under models/" % module
+    return "not_read" if 'LAW_LOCK[0] = "not_read"' in open(paths[0], encoding="utf-8").read() else "text"
+
+
+def group_lock(name):
+    return "not_read" if any(stated_lock(m) == "not_read" for m in GROUP_CHECKS.get(name, ())) else "text"
+
+
+def under(name, make):
+    """The fixture group `name`, made under the lock its checks state; `--only=a.json,b.json` makes only those (the others are None)."""
+    if ONLY and name not in ONLY:
+        return None
+    import seat as _ST
+    lock = group_lock(name)
+    _ST.LAW_LOCK.append(lock)
+    _ST.LAW_EARLY.append("on")
+    try:
+        obj = make()
+    finally:
+        _ST.LAW_EARLY.pop()
+        _ST.LAW_LOCK.pop()
+    if isinstance(obj, dict) and not name.startswith(".."):
+        obj = dict(obj, lock=lock, early_close="on")
+    return obj
 
 
 def dump(name, obj, out):
+    if obj is None or (ONLY and name not in ONLY):
+        return
     text = json.dumps(obj, sort_keys=True, separators=(",", ":")) + "\n"
     out[name] = text
 
@@ -447,17 +573,25 @@ CHAIN = 32        # the lone removals in the seat fixture's chain
 
 
 def seat_cases():
+    import inspect
+    cur = {"law": None}
+
+    def lawof(mod):
+        """The law a check's worlds are read under: `not_read` where the module states it once at its top, else the text's."""
+        src = inspect.getsource(mod)
+        return {"lock": "not_read" if "LAW_LOCK[0] = \"not_read\"" in src else "text", "early_close": "on"}
     import attacks as A
     import seat as ST
     import window as WN
     import cut as CUT
     import checkpoint as CP
     import route as RT
-    import election_worlds as EW      # the worlds written before the opening row, read with their openings (2026-11-28)
+    import election_worlds as EW      # the worlds written before the election as it is now, read with its set, head and window
+    import election_fixtures as FX
     rules = {id(A.SEAT): "seat", id(A.WIN): "window", id(A.ROUTE): "route"}
     seen, scen, skipped = {}, [], {"rules": 0}
 
-    def record(rows, rule, asks=None, table=None, readers=(), closed=None, founders=(), in_force=(), members=()):
+    def record(rows, rule, asks=None, table=None, readers=(), closed=None, founders=(), in_force=(), members=(), law=None, facts=None):
         """`asks`: (key, scope, object) the scenario also states `stands` for. `table`: read under another HOLDS
         (check_duty_seats.py's `persist`); the scenario then carries its own `holds`. `readers`: the readers it is
         also read for. `closed`: a seating whose
@@ -469,16 +603,20 @@ def seat_cases():
             return
         rows = ST.present(rows)     # the rows the admission and owner rules need (seat.present)
         members = tuple((o, tuple(h), sc, tuple(sorted(w))) for o, h, sc, w in members)
-        key = (name, table, closed, tuple(founders), tuple(in_force), json.dumps([row_enc(r) for r in rows], sort_keys=True))
+        law = dict(law or cur["law"] or {"lock": "text", "early_close": "on"})
+        if any(r.get("lockread") for r in rows): law["lock"] = "text"
+        key = (name, table, closed, tuple(founders), tuple(in_force), json.dumps([row_enc(r) for r in rows], sort_keys=True),
+               json.dumps(law, sort_keys=True), json.dumps(enc(facts), sort_keys=True))
         if key not in seen:
             seen[key] = len(scen)
             scen.append((name, list(rows), list(asks or ()), table, tuple(readers), closed, tuple(founders),
-                         tuple(in_force), members))
+                         tuple(in_force), members, law, facts))
         elif readers or members:                     # the same rows named again with a reader or a question: read it too
-            n, r0, a0, t0, rd, cl, fo, inf, mem = scen[seen[key]]
+            n, r0, a0, t0, rd, cl, fo, inf, mem, lw, fc = scen[seen[key]]
             scen[seen[key]] = (n, r0, a0, t0, tuple(sorted(set(rd) | set(readers))), cl, fo, inf,
-                               mem + tuple(m for m in members if m not in mem))
+                               mem + tuple(m for m in members if m not in mem), lw, fc)
 
+    cur["law"] = lawof(A)
     orig_conc = A.conc
 
     def conc(rows, rule):
@@ -497,11 +635,13 @@ def seat_cases():
             record(rows, A.WIN)
     # a delegation chain from a counted grant: check_delegation.py's cases, under the seat rule
     import check_delegation as DG
+    cur["law"] = lawof(DG)
     for _name, rows, _asks in DG.CASES:
         record(rows, A.SEAT)
     # a duty seat stands only on a member: check_duty_seats.py's cases, under the seat rule, each with the standing
     # it asks for; the cases of persist's table carry that table
     import check_duty_seats as DS
+    cur["law"] = lawof(DS)
     for _name, rows, asks, tab in DS.CASES:
         record(EW.opened(rows), A.SEAT, [(k, sc, DS.OBJ) for k, sc, _ in asks], tab)
     # a later version of a community's record that carries `duty_holders`: concluded or refused (CC 4.5.4)
@@ -509,18 +649,22 @@ def seat_cases():
         record(EW.opened(rows), A.SEAT)
     # a member who left and was re-admitted counts: check_readmit.py's cases, under the seat rule
     import check_readmit as RA
+    cur["law"] = lawof(RA)
     for _name, rows, asks, _item in RA.CASES:
         record(rows, A.SEAT, [(k, sc, RA.OBJ) for k, sc, _ in asks])
     # the act-to-policy binding: check_acts.py's refusal cases and its tips across a change of protocol
     import check_acts as ACT
+    cur["law"] = lawof(ACT)
     for _name, rows, _rid, _wb, _wu in ACT.CONCLUDE:
         record(rows, A.SEAT)
     # the countersign of a one-seat affiliation's removal: check_charter.py's cases, under the seat rule
     import check_charter as CHC
+    cur["law"] = lawof(CHC)
     for _name, rows, _concl, asks in CHC.COUNTERSIGN:
         record(rows, A.SEAT, [(k, "member", o) for k, o, _ in asks])
     # a duty holder's lone acts and their ways back: check_lone_acts.py's cases, under the window rule
     import check_lone_acts as LA
+    cur["law"] = lawof(LA)
     for _name, rows, _concl, force in LA.CASES:
         record(rows, A.WIN, in_force=sorted(force))
     for _name, rows, asks in ACT.FOUNDERS:
@@ -530,36 +674,56 @@ def seat_cases():
     # the reader's line over a person's device list and a voice's list of room keys: check_self_line.py's cases, each
     # read by its reader, under the seat rule
     import check_self_line as SL
+    cur["law"] = lawof(SL)
     for _name, rows, own, _want in SL.CASES + SL.VOICE_CASES + SL.ROOM_CASES:
         record(EW.opened(rows), A.SEAT, readers=(own,) if own else ())
     # the members' recall of a duty holder: check_recall.py's cases, under the seat rule
     import check_recall as RC
+    cur["law"] = lawof(RC)
     for _name, rows, asks in RC.CASES:
         record(rows, A.SEAT, [(k, sc, RC.OBJ) for k, sc, _ in asks])
-    # the moderator election (C1 to C5): check_election.py's cases, its open cases, and those read with the open
-    # case's alternative on
+    # the moderator election as CC 4.5.13 states it: check_election.py's and check_election_close.py's cases (each with the law it is
+    # read under and the facts the caller states), the ordinary roster worlds read with the lock (check_lock_worlds.py)
     import check_election as EL
-    for _name, rows, asks, _item in EL.CASES:
-        record(EW.opened(rows), A.SEAT, [(k, sc, EL.OBJ) for k, sc, _ in asks])
-    for _name, rows, seating, _want in EL.CLOSE_CASES:
-        record(EW.opened(rows), A.SEAT, closed=seating)
-    for _name, rows, own, asks in EL.LINE_CASES:
-        record(EW.opened(rows), A.SEAT, [(k, sc, EL.OBJ) for k, sc, _ in asks], readers=(own,) if own else ())
-    for _name, rows, _rid, _want in EL.CONCL_CASES:
-        record(EW.opened(rows), A.SEAT)
+    import check_election_close as ELC
+    import check_lock_worlds as LKW
+    for mod in (EL, ELC):
+        for cid, _name, rows, asks, _rule, fl in mod.CASES:
+            if cid.startswith("L"): continue           # a private room's voices are keys that are also row ids: not a fixture shape
+            lw = {"lock": "text", "early_close": fl.get("early", "off")}      # the cases read the lock as the text has it; text_lock: early off unless stated
+            fc = {"election": True}      # the marker of an election or lock world: the scenario also dumps its standing and its rooms's locks
+            record(FX.name_landings(rows), A.SEAT, [(k, sc, FX.OBJ) for k, sc, _ in asks if sc not in ("stands", "concludes")],
+                   law=lw, facts=fc)
+    for name, rows, asks in LKW.WORLDS:                                         # the same worlds with a moderator and with none
+        if not rows or not ST.id_seats(rows[0]): continue
+        record(rows, A.SEAT, [(k, sc, "g") for k, sc, _ in asks], law={"lock": "not_read", "early_close": "on"})
+        record(rows, A.SEAT, [(k, sc, "g") for k, sc, _ in asks], law={"lock": "text", "early_close": "on"})
+        mem = LKW.member_only(rows)
+        if mem is not None: record(mem, A.SEAT, [(k, sc, "g") for k, sc, _ in asks], law={"lock": "text", "early_close": "on"})
+    # the election read alike for every reader, and one side of a fork for the reader who acknowledged it (check_reader_alike.py)
+    import check_reader_alike as CRA
+    for _cid, _name, rows, rdrs, _want in CRA.CASES:
+        record(FX.name_landings(rows), A.SEAT, [(k, "moderate", FX.OBJ) for k in "ABCD"], readers=tuple(r for r in rdrs if r),
+               law={"lock": "text", "early_close": "on"}, facts={"election": True})
+    # a conferral beside a newer counted change is void on the line: the lock's shortcut must not take its holder (check_lock_shortcut.py)
+    import check_lock_shortcut as LSC
+    record(LSC.CONCURRENT, A.SEAT, [(k, "moderate", "g") for k in "ABD"], law={"lock": "text", "early_close": "on"}, facts={"election": True})
     # a moderator's lone removal of an agent's key and the members' lift (CC 4.5.13): check_agent_removal.py's cases,
     # under the window rule (the removal is the opener of its own window; every other row goes to the seat rule)
     import check_agent_removal as AR
+    cur["law"] = lawof(AR)
     for _name, rows, _concl, _roster, _wins in AR.CASES:
         record(rows, A.WIN)
     # an AI agent's key has a seat of its own kind, on the roster and in no count (CC 4.5.13): check_agent_seat.py's
     # cases, under the window rule, each with the standing it asks for
     import check_agent_seat as AS
+    cur["law"] = lawof(AS)
     for _name, rows, _concl, _mem, _roster, asks, _wins in AS.CASES:
         record(rows, A.WIN, [(k, sc, AS.OBJ) for k, sc, _ in asks])
     # a count is read at the newest counted heads in its own past; one reader's line; the line before the cut:
     # check_count_heads.py's cases, under the seat rule (each reader an ack's signer)
     import check_count_heads as CH
+    cur["law"] = lawof(CH)
     for _rule, _name, rows, own, *_ in CH.CASES:
         record(EW.opened(rows), A.SEAT, readers=(own,) if own else ())
     # its openings of a window at the newest head and at an older one, under the window rule
@@ -573,17 +737,20 @@ def seat_cases():
         record(EW.opened(CH.members_rows(rows, names)), A.SEAT, members=[(obj, heads, scope, want)])
     # a moderator's lone removal is in force only while the end rule says so: check_removal_in_force.py's cases
     import check_removal_in_force as RF
+    cur["law"] = lawof(RF)
     for case in RF.CASES:
         _name, rows, _concl, _roster, asks = case[:5]           # (a sixth element, the reader, is read by the check)
         record(EW.opened(rows), A.WIN, [(k, sc, RF.OBJ) for k, sc, _ in asks])
     # the membership plane of a private room (CIRISConstitution#224): check_room_keys.py's cases and its OPEN rows,
     # each with the answer as built
     import check_room_keys as RKC
+    cur["law"] = lawof(RKC)
     for case in RKC.CASES + RKC.OPEN:
         record(case[2], A.WIN, [(k, sc, RKC.OBJ) for k, sc, _ in case[5]])
     # counts over persons (CIRISConstitution#224): check_key_person.py's window and ballot cases, a device key answering
     # a window and casting a ballot for its person (the window's outcome and the seating's conclusion are replayed)
     import check_key_person as KPC
+    cur["law"] = lawof(KPC)
     KPC.apply_one_head()   # the expectations the one-head reading sets (2026-12-18), as the check's main does
     for _name, rows, _want in KPC.WINDOW_CASES:
         record(EW.opened(rows), A.WIN)
@@ -591,6 +758,7 @@ def seat_cases():
         record(EW.opened(rows), A.SEAT)
     # what a withdrawal ends by who signed the row it withdraws: check_cosigner_end.py's founding records and counted rows
     import check_cosigner_end as CEC
+    cur["law"] = lawof(CEC)
     for _name, first, last, _members, _mods, _stand in CEC.CASES:
         record(EW.opened(CEC.BASE + first + last), A.SEAT)
     # the review r74's rows: a person seated by two keys, a revoked key and its devices, an agent's key of a person's
@@ -623,19 +791,31 @@ def seat_cases():
         record(rows, A.SEAT)
     rulefn = {"seat": A.SEAT, "window": A.WIN, "route": A.ROUTE}
     problems, out = [], []
-    for i, (name, rows, asks, tab, rdrs, closed, founders, in_force, members) in enumerate(scen):
+    for i, (name, rows, asks, tab, rdrs, closed, founders, in_force, members, lw, fc) in enumerate(scen):
         check_rows(rows, problems, "scenario %d" % i)
+        # the law the scenario is read under (`law.lock`, `law.early_close`); the crate replays each under the same law
+        ST.LAW_LOCK.append(lw["lock"]); ST.LAW_EARLY.append(lw["early_close"])
         with DS.table(tab):
+            ST.forget_memos()
             S = CK.concluded(CK.kept(list(rows)), rulefn[name])
             refs = {}
-            e = {"rule": name, "rows": with_refs(rows, refs), "refs": refs, "a": enc(seat_answers(S, ST, WN, CUT, CP, rdrs))}
+            e = {"rule": name, "rows": with_refs(rows, refs), "refs": refs, "law": dict(lw),
+                 "a": enc(seat_answers(S, ST, WN, CUT, CP, rdrs))}
+            if fc:
+                e["standing"] = sorted(ST.election_standing(S.Cs, lambda a, b: a in S.anc[b]))
+                e["locked"] = {o: ST.room_locked(list(S.Cs), o) for o in sorted({r["obj"] for r in S.Cs if isinstance(r.get("obj"), str)})}
+                # the host's answer per room (crate `room_answer`): where the lock comes from, and the id its election has here
+                pst = lambda a, b: a in S.anc[b]
+                nm = lambda x: refs.get(x, x)
+                e["lock_since"] = {o: (lambda v: None if v is None else [v[0]] + ([[nm(i) for i in v[1]]] if len(v) > 1 else []))(
+                    ST.lock_since(list(S.Cs), pst, o)) for o in e["locked"]}
+                e["election_tips"] = {o: (lambda v: None if v is None else [nm(i) for i in v[2]])(ST.election_id(list(S.Cs), pst, o))
+                                      for o in e["locked"]}
             if asks:
                 Q = ST.Seats(S)
                 e["stands"] = [[k, sc, o, Q.stands(k, sc, o)] for k, sc, o in asks]
             if tab:
                 e["holds"] = enc(ST.HOLDS)
-            if closed:
-                e["closed"] = [closed, EL.closed(rows, closed)]
             if founders:
                 e["founder"] = [[k, o, at, ST.is_founder(S, k, o, at)] for k, o, at in founders]
             if in_force:
@@ -646,11 +826,14 @@ def seat_cases():
                     got = sorted(CH.members_read(S, o, heads, sc))
                     assert got == list(want), ("members at", heads, sc, got, want)
                     e["members"].append([CH.ASKER, o, list(heads), sc, got])
+        ST.LAW_LOCK.pop(); ST.LAW_EARLY.pop()
         out.append(e)
     law = {"duties": list(ST.DUTIES), "holds": enc(ST.HOLDS), "confers": enc(ST.CONFERS), "ends": enc(ST.ENDS),
-           "final": list(ST.FINAL), "roster_seats": list(ST.ROSTER_SEATS), "depth": ST.DEPTH, "removal_floor": ST.REMOVAL_FLOOR,
+           "lock": ST.LAW_LOCK[-1], "early_close": ST.LAW_EARLY[-1], "final": list(ST.FINAL), "roster_seats": list(ST.ROSTER_SEATS), "depth": ST.DEPTH, "removal_floor": ST.REMOVAL_FLOOR,
            "policy": {k: list(v) for k, v in ST.POLICY.items()},
-           "acts": [[a, sc, kd, list(pol), ch] for a, sc, kd, pol, ch in ST.ACTS], "kinds": dict(ST.KINDS)}
+           "acts": [[a, sc, kd, list(pol), ch] for a, sc, kd, pol, ch in ST.ACTS], "kinds": dict(ST.KINDS),
+           "lock_classes": {k: [v[0], list(ST.LOCK_FAMILY[k]) if k in ST.LOCK_FAMILY else None] for k, v in sorted(ST.LOCK_TABLE.items())},
+           "lock_reason": "community_locked", "election_window_secs": ST.BALLOT_WINDOW_SECS, "grace_secs_default": ST.GRACE_SECS_DEFAULT}
     windows = {k: dict(enc(v), secs=WN.secs(k)) for k, v in WN.WINDOWS.items()}
     adversary = []
     for t in WN.adversary_table():
@@ -789,7 +972,7 @@ def table_cases():
                                "c": [S.C[r["id"]] for r in S.rows], "c_settled": [P.C[r["id"]] for r in P.rows],
                                "arrivals": arr, "d": enc(derived_of(P, ST, WN, CUT))})
     out["law"] = {"duties": list(ST.DUTIES), "holds": enc(ST.HOLDS), "confers": enc(ST.CONFERS), "ends": enc(ST.ENDS),
-                  "final": list(ST.FINAL), "roster_seats": list(ST.ROSTER_SEATS), "depth": ST.DEPTH,
+                  "lock": ST.LAW_LOCK[-1], "early_close": ST.LAW_EARLY[-1], "final": list(ST.FINAL), "roster_seats": list(ST.ROSTER_SEATS), "depth": ST.DEPTH,
                   "policy": {k: list(v) for k, v in ST.POLICY.items()}}
     out["windows"] = windows_now(WN)
     return out
@@ -900,9 +1083,11 @@ def key_view_cases():
         refs = {}
         cases.append(dict(c, rows=with_refs(c["rows"], refs), refs=refs, seat=seat_ids(c["rows"], set(c["seat"]))))
     law = {"duties": list(ST.DUTIES), "holds": enc(ST.HOLDS), "confers": enc(ST.CONFERS), "ends": enc(ST.ENDS),
-           "final": list(ST.FINAL), "roster_seats": list(ST.ROSTER_SEATS), "depth": ST.DEPTH, "removal_floor": ST.REMOVAL_FLOOR,
+           "lock": ST.LAW_LOCK[-1], "early_close": ST.LAW_EARLY[-1], "final": list(ST.FINAL), "roster_seats": list(ST.ROSTER_SEATS), "depth": ST.DEPTH, "removal_floor": ST.REMOVAL_FLOOR,
            "policy": {k: list(v) for k, v in ST.POLICY.items()},
-           "acts": [[a, sc, kd, list(pol), ch] for a, sc, kd, pol, ch in ST.ACTS], "kinds": dict(ST.KINDS)}
+           "acts": [[a, sc, kd, list(pol), ch] for a, sc, kd, pol, ch in ST.ACTS], "kinds": dict(ST.KINDS),
+           "lock_classes": {k: [v[0], list(ST.LOCK_FAMILY[k]) if k in ST.LOCK_FAMILY else None] for k, v in sorted(ST.LOCK_TABLE.items())},
+           "lock_reason": "community_locked", "election_window_secs": ST.BALLOT_WINDOW_SECS, "grace_secs_default": ST.GRACE_SECS_DEFAULT}
     direct = []
     for name, rows, rid, k, fin, want in KV.DIRECT:
         refs = {}
@@ -944,9 +1129,11 @@ def consent_cases():
         c["model_rows"] = with_refs(c["model_rows"], refs)
         c["refs"] = refs
     fx["law"] = {"duties": list(ST.DUTIES), "holds": enc(ST.HOLDS), "confers": enc(ST.CONFERS), "ends": enc(ST.ENDS),
-                 "final": list(ST.FINAL), "roster_seats": list(ST.ROSTER_SEATS), "depth": ST.DEPTH,
+                 "lock": ST.LAW_LOCK[-1], "early_close": ST.LAW_EARLY[-1], "final": list(ST.FINAL), "roster_seats": list(ST.ROSTER_SEATS), "depth": ST.DEPTH,
                  "removal_floor": ST.REMOVAL_FLOOR, "policy": {k: list(v) for k, v in ST.POLICY.items()},
-                 "acts": [[a, sc, kd, list(pol), ch] for a, sc, kd, pol, ch in ST.ACTS], "kinds": dict(ST.KINDS)}
+                 "acts": [[a, sc, kd, list(pol), ch] for a, sc, kd, pol, ch in ST.ACTS], "kinds": dict(ST.KINDS),
+           "lock_classes": {k: [v[0], list(ST.LOCK_FAMILY[k]) if k in ST.LOCK_FAMILY else None] for k, v in sorted(ST.LOCK_TABLE.items())},
+           "lock_reason": "community_locked", "election_window_secs": ST.BALLOT_WINDOW_SECS, "grace_secs_default": ST.GRACE_SECS_DEFAULT}
     return fx
 
 
@@ -971,10 +1158,12 @@ def election_close_cases():
                       "keys": keys is not None, "seating": sid,
                       "ask": [ask[0], ask[1], CC.OBJ], "reader": kw.get("reader"), "want": list(want)})
     law = {"duties": list(ST.DUTIES), "holds": enc(ST.HOLDS), "confers": enc(ST.CONFERS), "ends": enc(ST.ENDS),
-           "final": list(ST.FINAL), "roster_seats": list(ST.ROSTER_SEATS), "depth": ST.DEPTH,
+           "lock": ST.LAW_LOCK[-1], "early_close": ST.LAW_EARLY[-1], "final": list(ST.FINAL), "roster_seats": list(ST.ROSTER_SEATS), "depth": ST.DEPTH,
            "removal_floor": ST.REMOVAL_FLOOR,
            "policy": {k: list(v) for k, v in ST.POLICY.items()},
-           "acts": [[a, sc, kd, list(pol), ch] for a, sc, kd, pol, ch in ST.ACTS], "kinds": dict(ST.KINDS)}
+           "acts": [[a, sc, kd, list(pol), ch] for a, sc, kd, pol, ch in ST.ACTS], "kinds": dict(ST.KINDS),
+           "lock_classes": {k: [v[0], list(ST.LOCK_FAMILY[k]) if k in ST.LOCK_FAMILY else None] for k, v in sorted(ST.LOCK_TABLE.items())},
+           "lock_reason": "community_locked", "election_window_secs": ST.BALLOT_WINDOW_SECS, "grace_secs_default": ST.GRACE_SECS_DEFAULT}
     return {"about": "the ruled election close (check_election_close.py): per case the ask's standing and the "
                      "seating's election closed for the reader, the key view read over the seat and key rows where "
                      "the case has keys", "law": law, "cases": cases}
@@ -1017,10 +1206,12 @@ def seat_law_json():
     import seat as ST
     import window as WN
     law = {"duties": list(ST.DUTIES), "holds": enc(ST.HOLDS), "confers": enc(ST.CONFERS), "ends": enc(ST.ENDS),
-           "final": list(ST.FINAL), "roster_seats": list(ST.ROSTER_SEATS), "depth": ST.DEPTH,
+           "lock": ST.LAW_LOCK[-1], "early_close": ST.LAW_EARLY[-1], "final": list(ST.FINAL), "roster_seats": list(ST.ROSTER_SEATS), "depth": ST.DEPTH,
            "removal_floor": ST.REMOVAL_FLOOR,
            "policy": {k: list(v) for k, v in ST.POLICY.items()},
-           "acts": [[a, sc, kd, list(pol), ch] for a, sc, kd, pol, ch in ST.ACTS], "kinds": dict(ST.KINDS)}
+           "acts": [[a, sc, kd, list(pol), ch] for a, sc, kd, pol, ch in ST.ACTS], "kinds": dict(ST.KINDS),
+           "lock_classes": {k: [v[0], list(ST.LOCK_FAMILY[k]) if k in ST.LOCK_FAMILY else None] for k, v in sorted(ST.LOCK_TABLE.items())},
+           "lock_reason": "community_locked", "election_window_secs": ST.BALLOT_WINDOW_SECS, "grace_secs_default": ST.GRACE_SECS_DEFAULT}
     return {"law": law, "landed_windows": {k: dict(enc(v), secs=WN.secs(k)) for k, v in WN.WINDOWS.items()}}
 
 
@@ -1156,10 +1347,12 @@ def key_person_cases():
         refs = {}
         counts.append({"name": name, "rows": with_refs(rows, refs), "refs": refs, "row": rid, "concludes": concludes})
     law = {"duties": list(ST.DUTIES), "holds": enc(ST.HOLDS), "confers": enc(ST.CONFERS), "ends": enc(ST.ENDS),
-           "final": list(ST.FINAL), "roster_seats": list(ST.ROSTER_SEATS), "depth": ST.DEPTH,
+           "lock": ST.LAW_LOCK[-1], "early_close": ST.LAW_EARLY[-1], "final": list(ST.FINAL), "roster_seats": list(ST.ROSTER_SEATS), "depth": ST.DEPTH,
            "removal_floor": ST.REMOVAL_FLOOR,
            "policy": {k: list(v) for k, v in ST.POLICY.items()},
-           "acts": [[a, sc, kd, list(pol), ch] for a, sc, kd, pol, ch in ST.ACTS], "kinds": dict(ST.KINDS)}
+           "acts": [[a, sc, kd, list(pol), ch] for a, sc, kd, pol, ch in ST.ACTS], "kinds": dict(ST.KINDS),
+           "lock_classes": {k: [v[0], list(ST.LOCK_FAMILY[k]) if k in ST.LOCK_FAMILY else None] for k, v in sorted(ST.LOCK_TABLE.items())},
+           "lock_reason": "community_locked", "election_window_secs": ST.BALLOT_WINDOW_SECS, "grace_secs_default": ST.GRACE_SECS_DEFAULT}
     # the opener's own withdrawal (r78k, latent): a table entry of the case's own, its rows and the outcome
     import window as WN
     WN.WINDOWS[KP.LATENT] = KP.LATENT_SPEC
@@ -1489,9 +1682,11 @@ def window_bound_cases():
     import check_policy_spec as PS
     with ST.binding(True):
         law = {"duties": list(ST.DUTIES), "holds": enc(ST.HOLDS), "confers": enc(ST.CONFERS), "ends": enc(ST.ENDS),
-               "final": list(ST.FINAL), "roster_seats": list(ST.ROSTER_SEATS), "depth": ST.DEPTH,
+               "lock": ST.LAW_LOCK[-1], "early_close": ST.LAW_EARLY[-1], "final": list(ST.FINAL), "roster_seats": list(ST.ROSTER_SEATS), "depth": ST.DEPTH,
                "removal_floor": ST.REMOVAL_FLOOR, "policy": {k: list(v) for k, v in ST.POLICY.items()},
-               "acts": [[a, sc, kd, list(pol), ch] for a, sc, kd, pol, ch in ST.ACTS], "kinds": dict(ST.KINDS)}
+               "acts": [[a, sc, kd, list(pol), ch] for a, sc, kd, pol, ch in ST.ACTS], "kinds": dict(ST.KINDS),
+           "lock_classes": {k: [v[0], list(ST.LOCK_FAMILY[k]) if k in ST.LOCK_FAMILY else None] for k, v in sorted(ST.LOCK_TABLE.items())},
+           "lock_reason": "community_locked", "election_window_secs": ST.BALLOT_WINDOW_SECS, "grace_secs_default": ST.GRACE_SECS_DEFAULT}
         cases = []
         for name, rows, _, _ in PS.bound_cases():
             c, o = PS.run_bound(rows)
@@ -1530,6 +1725,27 @@ def key_grant_cases():
     import check_key_grant as KGC
     assert not KGC.problems_of_cases()
     out = KGC.fixture(with_refs)
+    out["law"] = key_person_cases()["law"]
+    return out
+
+
+def key_grant_heads_cases():
+    """check_key_grant.py's several-heads cases (CC 2.7.8, CC 3.3.2): a key grant that names several roster heads is read at their fold:
+    the legs read at the fold of the tips named, a tip left out, a tip not held, a forward, a device of the minter's person, and the seat
+    lane's read of a removal left out. tests/key_grant_heads.rs replays them in several arrival orders."""
+    import check_key_grant as KGC
+    assert not KGC.head_problems() and not KGC.union_problems()
+    out = KGC.heads_fixture(with_refs)
+    out["law"] = key_person_cases()["law"]
+    return out
+
+
+def regime_cases():
+    """check_regime.py's cases (CC 2.7.8): tips compared by the protocol, the entrenched flag, the record's policy and membership in force at
+    each; a member the host does not read; two tips under one version. tests/regime.rs reads the roster at a row naming the tips."""
+    import check_regime as RGC
+    assert not RGC.problems()
+    out = RGC.fixture(with_refs)
     out["law"] = key_person_cases()["law"]
     return out
 
@@ -1595,6 +1811,16 @@ def window_person_cases():
         allrows = WPC.ROOT + rows
         refs = {}
         out["cases"].append({"name": name, "rows": with_refs(allrows, refs), "refs": refs, "opener": "pz", "want": want})
+    return out
+
+
+def family_lone_admit_cases():
+    """check_family_lone_admit.py's cases: a family's lone admission of a member by its window (CC 3.3.4), the answer for
+    each proposal and the members afterwards, at a reader that holds every row."""
+    import check_family_lone_admit as FL
+    out = FL.fixture(with_refs)
+    # the law the cases are read under (the acts table lists `family_lone_admit` for `admit member family`), instants in seconds
+    out["law"] = seat_law_json()["law"]
     return out
 
 
@@ -1757,90 +1983,125 @@ def agent_consent_cases():
     return {"source": "models/causal_kernel/check_agent_consent.py", "cases": cases, "may_act": may}
 
 
+def poll_cases():
+    """The count of a choice, free of any row family (models/causal_kernel/poll_count.py): random polls, each with its ballots, its
+    tally, its winner under the rule, and the tally of two parts that sum to it."""
+    import random
+    import poll_count as PC
+    rnd = random.Random(13)
+    out = []
+    for n in range(300):
+        opts = ["a", "b", "c", "d"][: rnd.randint(2, 4)]
+        rule = rnd.choice(["majority", "ranked"])
+        people = ["p%d" % i for i in range(rnd.randint(0, 8))]
+        ballots = []
+        for p in people:
+            for _ in range(rnd.choice([1, 1, 1, 2])):          # a person's second ballot: agreeing or not
+                k = 1 if rule == "majority" else rnd.randint(1, 4)
+                ballots.append([p, rnd.sample(opts, min(k, len(opts)))])
+        cut = rnd.randint(0, len(ballots))
+        while 0 < cut < len(ballots) and ballots[cut - 1][0] == ballots[cut][0]: cut += 1      # a person's ballots stay in one part
+        b = [(p, tuple(c)) for p, c in ballots]
+        t = PC.tally(b, opts, rule)
+        parts = [PC.tally(b[:cut], opts, rule), PC.tally(b[cut:], opts, rule)]
+        enc_t = lambda t: sorted([list(k), v] for k, v in t.items())
+        out.append({"options": opts, "rule": rule, "ranks": PC.DEFAULT_RANKS, "floor": PC.FLOOR, "ballots": ballots,
+                    "tally": enc_t(t), "winner": PC.count(t, opts, rule), "parts": [enc_t(x) for x in parts],
+                    "parts_winner": PC.count(PC.add(*parts), opts, rule)})
+    return {"cases": out}
+
+
 def main():
     out = {}
-    dump("lib.json", lib_cases(), out)
-    dump("reexpress.json", reexpress_cases(), out)
-    dump("causal.json", causal_cases(), out)
-    dump("cut.json", cut_cases(), out)
-    seat = seat_cases()
-    if seat["problems"]:
+    dump("lib.json", under("lib.json", lambda: lib_cases()), out)
+    dump("reexpress.json", under("reexpress.json", lambda: reexpress_cases()), out)
+    dump("causal.json", under("causal.json", lambda: causal_cases()), out)
+    dump("cut.json", under("cut.json", lambda: cut_cases()), out)
+    seat = under("seat.json", seat_cases)
+    if seat is not None and seat["problems"]:
         for p in seat["problems"]:
             print("problem:", p)
         return 1
     dump("seat.json", seat, out)
-    dump("purge.json", purge_cases(), out)
-    dump("retain.json", retain_cases(), out)
+    dump("poll_count.json", under("poll_count.json", lambda: poll_cases()), out)
+    dump("purge.json", under("purge.json", lambda: purge_cases()), out)
+    dump("retain.json", under("retain.json", lambda: retain_cases()), out)
     import seat as _ST
     with _ST.binding(False):   # the roster instances are not bound to acts (Spec.bound): this law carries no acts table
-        dump("tables.json", table_cases(), out)
-    dump("versions.json", versions_cases(), out)
-    dump("key_end.json", key_end_cases(), out)
-    dump("key_person.json", key_person_cases(), out)
-    dump("target_assent.json", target_assent_cases(), out)
-    dump("lone_silence.json", lone_silence_cases(), out)
-    dump("removal_audience.json", removal_audience_cases(), out)
-    dump("window_person.json", window_person_cases(), out)
-    dump("author_device.json", author_device_cases(), out)
-    dump("links.json", links_cases(), out)
-    dump("node_claims.json", node_claims_cases(), out)
-    dump("acts_person.json", acts_person_cases(), out)
-    dump("founding.json", founding_cases(), out)
-    dump("founding_refusal.json", founding_refusal_cases(), out)
-    dump("signer_links.json", signer_links_cases(), out)
-    dump("device_list.json", device_list_cases(), out)
-    dump("next_names.json", next_names_cases(), out)
-    dump("owner_lane.json", owner_lane_cases(), out)
-    dump("key_grant.json", key_grant_cases(), out)
+        dump("tables.json", under("tables.json", lambda: table_cases()), out)
+    dump("versions.json", under("versions.json", lambda: versions_cases()), out)
+    dump("key_end.json", under("key_end.json", lambda: key_end_cases()), out)
+    dump("key_person.json", under("key_person.json", lambda: key_person_cases()), out)
+    dump("target_assent.json", under("target_assent.json", lambda: target_assent_cases()), out)
+    dump("lone_silence.json", under("lone_silence.json", lambda: lone_silence_cases()), out)
+    dump("removal_audience.json", under("removal_audience.json", lambda: removal_audience_cases()), out)
+    dump("window_person.json", under("window_person.json", lambda: window_person_cases()), out)
+    dump("family_lone_admit.json", under("family_lone_admit.json", lambda: family_lone_admit_cases()), out)
+    dump("author_device.json", under("author_device.json", lambda: author_device_cases()), out)
+    dump("links.json", under("links.json", lambda: links_cases()), out)
+    dump("node_claims.json", under("node_claims.json", lambda: node_claims_cases()), out)
+    dump("acts_person.json", under("acts_person.json", lambda: acts_person_cases()), out)
+    dump("founding.json", under("founding.json", lambda: founding_cases()), out)
+    dump("founding_refusal.json", under("founding_refusal.json", lambda: founding_refusal_cases()), out)
+    dump("signer_links.json", under("signer_links.json", lambda: signer_links_cases()), out)
+    dump("device_list.json", under("device_list.json", lambda: device_list_cases()), out)
+    dump("next_names.json", under("next_names.json", lambda: next_names_cases()), out)
+    dump("owner_lane.json", under("owner_lane.json", lambda: owner_lane_cases()), out)
+    dump("key_grant.json", under("key_grant.json", lambda: key_grant_cases()), out)
+    dump("key_grant_heads.json", under("key_grant_heads.json", lambda: key_grant_heads_cases()), out)
+    dump("regime.json", under("regime.json", lambda: regime_cases()), out)
     import check_quarantine as QUC
-    dump("quarantine.json", QUC.fixture(with_refs), out)
+    dump("quarantine.json", under("quarantine.json", lambda: QUC.fixture(with_refs)), out)
     import check_one_chat as OCC
-    dump("one_chat.json", OCC.fixture(with_refs), out)
+    dump("one_chat.json", under("one_chat.json", lambda: OCC.fixture(with_refs)), out)
     import check_refused_peer as RPC
     import check_contact_end as CEC
     import check_refused_peer_gather as RGC
-    rp = RPC.fixture(lambda rows, table: with_refs(RGC.with_groups(rows), table))      # each row states its roster's name, as the gather asks it
-    for case, c in zip(rp["cases"], RPC.CASES):
-        case["trusted"] = sorted(c["facts"].get("trusted") or ())      # the host's own trust set (line 5): the model's fixture writes none
-    dump("refused_peer.json", rp, out)
-    dump("contact_end.json", CEC.fixture(with_refs), out)
-    dump("refused_peer_gather.json", RGC.fixture(with_refs), out)
+    def refused_peer_fixture():
+        rp = RPC.fixture(lambda rows, table: with_refs(RGC.with_groups(rows), table))      # each row states its roster's name, as the gather asks it
+        for case, c in zip(rp["cases"], RPC.CASES):
+            case["trusted"] = sorted(c["facts"].get("trusted") or ())      # the host's own trust set (line 5): the model's fixture writes none
+        return rp
+    dump("refused_peer.json", under("refused_peer.json", refused_peer_fixture), out)
+    dump("contact_end.json", under("contact_end.json", lambda: CEC.fixture(with_refs)), out)
+    dump("refused_peer_gather.json", under("refused_peer_gather.json", lambda: RGC.fixture(with_refs)), out)
     import check_half_binding as HBC
-    dump("half_binding.json", HBC.fixture(with_refs), out)
-    dump("mls.json", mls_cases(), out)
-    dump("mls_commit.json", mls_commit_cases(), out)
-    dump("mls_m2.json", mls_m2_cases(), out)
-    dump("mls_m11.json", mls_m11_cases(), out)
-    dump("mls_m13.json", mls_m13_cases(), out)
+    dump("half_binding.json", under("half_binding.json", lambda: HBC.fixture(with_refs)), out)
+    dump("mls.json", under("mls.json", lambda: mls_cases()), out)
+    dump("mls_commit.json", under("mls_commit.json", lambda: mls_commit_cases()), out)
+    dump("mls_m2.json", under("mls_m2.json", lambda: mls_m2_cases()), out)
+    dump("mls_m11.json", under("mls_m11.json", lambda: mls_m11_cases()), out)
+    dump("mls_m13.json", under("mls_m13.json", lambda: mls_m13_cases()), out)
 
 
-    dump("location.json", location_cases(), out)
-    dump("moderation.json", moderation_cases(), out)
-    dump("key_end_counts.json", key_view_cases(), out)
-    dump("election_close.json", election_close_cases(), out)
-    dump("acts.json", acts_cases(), out)
-    dump("policy_spec.json", policy_spec_cases(), out)
-    dump("law_tables.json", law_tables_cases(), out)
-    dump("window_bound.json", window_bound_cases(), out)
+    dump("location.json", under("location.json", lambda: location_cases()), out)
+    dump("moderation.json", under("moderation.json", lambda: moderation_cases()), out)
+    dump("key_end_counts.json", under("key_end_counts.json", lambda: key_view_cases()), out)
+    dump("acts.json", under("acts.json", lambda: acts_cases()), out)
+    dump("policy_spec.json", under("policy_spec.json", lambda: policy_spec_cases()), out)
+    dump("law_tables.json", under("law_tables.json", lambda: law_tables_cases()), out)
+    dump("window_bound.json", under("window_bound.json", lambda: window_bound_cases()), out)
     import check_policy_spec as PS
-    dump("../vectors/policy_dump.json", PS.dump(), out)
-    dump("resignation.json", resignation_cases(), out)
-    dump("audience.json", audience_cases(), out)
-    dump("root_placement.json", root_placement_cases(), out)
+    dump("../vectors/policy_dump.json", under("../vectors/policy_dump.json", lambda: PS.dump()), out)
+    dump("resignation.json", under("resignation.json", lambda: resignation_cases()), out)
+    dump("audience.json", under("audience.json", lambda: audience_cases()), out)
+    dump("root_placement.json", under("root_placement.json", lambda: root_placement_cases()), out)
     import conferral_end as CE
-    dump("conferral_end.json", CE.fixture(), out)
+    dump("conferral_end.json", under("conferral_end.json", lambda: CE.fixture()), out)
     out["conferral_end.tsv"] = CE.table()          # the same cases as a plain table, for the Constitution
     import conferral_content as CN
-    dump("conferral_content.json", CN.fixture(), out)
+    dump("conferral_content.json", under("conferral_content.json", lambda: CN.fixture()), out)
     import check_conferral_content as CK
-    dump("conferral_content_worlds.json", CK.worlds_fixture(), out)
+    dump("conferral_content_worlds.json", under("conferral_content_worlds.json", lambda: CK.worlds_fixture()), out)
     import check_conferral_two as C2
-    dump("conferral_two.json", C2.fixture(), out)
+    dump("conferral_two.json", under("conferral_two.json", lambda: C2.fixture()), out)
     # admission of a member, the owner a person, a resignation's target, two first key records (kernel 0.6, lane C)
     import check_admission as ADM
     ADM.ST.PRESENT.append(False)       # its cases state their own proposals, or their absence
+    ADM.ST.LAW_LOCK.append("text")     # its rooms have a moderator and are read with the lock (the check reads it so, alone)
     try:
         adm = ADM.fixture(with_refs)
+        adm["lock"], adm["early_close"] = "text", "on"      # the lock the cases were made under: the replay reads the same
         # a proposal's stated end (CC 3.1.3.2: "`expires_at` is REQUIRED on a proposal, after its `asserted_at` and at most 30
         # days later"): check_admission.py's expiry cases, in the same shapes (the model's instants are seconds: the replay's
         # law states one tick per second), and its states
@@ -1874,75 +2135,76 @@ def main():
                 "nodes": {k: ("N" in ADM.ST.nodes_of(S, k)) for k in ("o1", "p1r", "p1s", "p2r", "p3r", "pu", "pv")}})
         dump("admission.json", adm, out)
     finally:
+        ADM.ST.LAW_LOCK.pop()
         ADM.ST.PRESENT.pop()
-    dump("consent.json", consent_cases(), out)
+    dump("consent.json", under("consent.json", lambda: consent_cases()), out)
     import check_withdraws as WDC
-    dump("withdraws.json", WDC.fixture(), out)
+    dump("withdraws.json", under("withdraws.json", lambda: WDC.fixture()), out)
     import check_claims as CLC
-    dump("claims_withdrawn.json", CLC.fixture(), out)
+    dump("claims_withdrawn.json", under("claims_withdrawn.json", lambda: CLC.fixture()), out)
     import check_revision as RVC
-    dump("revision.json", RVC.fixture(), out)
+    dump("revision.json", under("revision.json", lambda: RVC.fixture()), out)
     import check_config as CFC
-    dump("config.json", CFC.fixture(), out)
+    dump("config.json", under("config.json", lambda: CFC.fixture()), out)
     import check_consent_state as CSC
-    dump("consent_state.json", CSC.fixture(), out)
-    dump("agent_consent.json", agent_consent_cases(), out)
+    dump("consent_state.json", under("consent_state.json", lambda: CSC.fixture()), out)
+    dump("agent_consent.json", under("agent_consent.json", lambda: agent_consent_cases()), out)
     import check_signers as SGC
-    dump("signers.json", SGC.fixture(), out)
+    dump("signers.json", under("signers.json", lambda: SGC.fixture()), out)
     import check_copy as CPC
-    dump("copy.json", CPC.fixture(), out)
+    dump("copy.json", under("copy.json", lambda: CPC.fixture()), out)
     import check_planes as PLC
-    dump("planes.json", PLC.fixture(), out)
+    dump("planes.json", under("planes.json", lambda: PLC.fixture()), out)
     import check_manifest as MFC
-    dump("manifest.json", MFC.fixture(), out)
+    dump("manifest.json", under("manifest.json", lambda: MFC.fixture()), out)
     import check_manifest_ends as MFE
-    dump("manifest_ends.json", MFE.fixture(), out)
+    dump("manifest_ends.json", under("manifest_ends.json", lambda: MFE.fixture()), out)
     import check_manifest_rows as MFR
-    dump("manifest_rows.json", MFR.fixture(), out)
+    dump("manifest_rows.json", under("manifest_rows.json", lambda: MFR.fixture()), out)
     import check_root_descent as CRD
-    dump("root_descent.json", CRD.fixture(), out)
+    dump("root_descent.json", under("root_descent.json", lambda: CRD.fixture()), out)
     import check_blind as BLC
-    dump("blind.json", BLC.fixture(), out)
+    dump("blind.json", under("blind.json", lambda: BLC.fixture()), out)
     import check_blob as BBC
-    dump("blob.json", BBC.fixture(), out)
+    dump("blob.json", under("blob.json", lambda: BBC.fixture()), out)
     import check_study as STC
-    dump("study.json", STC.fixture(), out)
+    dump("study.json", under("study.json", lambda: STC.fixture()), out)
     import check_revoke_all as RAC
-    dump("revoke_all.json", RAC.fixture(), out)
+    dump("revoke_all.json", under("revoke_all.json", lambda: RAC.fixture()), out)
     import check_kept as KPC
-    dump("kept.json", KPC.fixture(), out)
+    dump("kept.json", under("kept.json", lambda: KPC.fixture()), out)
     import check_erasure as ERC
-    dump("erasure.json", ERC.fixture(), out)
+    dump("erasure.json", under("erasure.json", lambda: ERC.fixture()), out)
     import check_route_row as RRC
     import route_row as RRM
-    dump("route_row.json", RRM.fixture(), out)
-    dump("route_row_worlds.json", RRC.worlds_fixture(3), out)
+    dump("route_row.json", under("route_row.json", lambda: RRM.fixture()), out)
+    dump("route_row_worlds.json", under("route_row_worlds.json", lambda: RRC.worlds_fixture(3)), out)
     import amendment as AMM
     import check_amendment as AMC
-    dump("amendment.json", AMM.fixture(), out)
-    dump("amendment_worlds.json", AMC.worlds_fixture(2), out)
+    dump("amendment.json", under("amendment.json", lambda: AMM.fixture()), out)
+    dump("amendment_worlds.json", under("amendment_worlds.json", lambda: AMC.worlds_fixture(2)), out)
     import check_charter as CHC
-    dump("charter.json", CHC.fixture(with_refs), out)
+    dump("charter.json", under("charter.json", lambda: CHC.fixture(with_refs)), out)
     import check_trust_rows as CTR
-    dump("trust_rows.json", CTR.fixture(lambda rows, refs: with_refs(rows, refs, REF_FIELDS + CTR.REF_FIELDS)), out)
+    dump("trust_rows.json", under("trust_rows.json", lambda: CTR.fixture(lambda rows, refs: with_refs(rows, refs, REF_FIELDS + CTR.REF_FIELDS))), out)
     sys.path.insert(0, os.path.join(ROOT, "models", "trust_root"))
     import check_root as CR
-    dump("root.json", CR.fixture(with_refs), out)
-    dump("root_reader.json", CR.reader_vectors(), out)
+    dump("root.json", under("root.json", lambda: CR.fixture(with_refs)), out)
+    dump("root_reader.json", under("root_reader.json", lambda: CR.reader_vectors()), out)
     import check_root_suites as CRS
-    dump("root_suites.json", CRS.fixture(), out)
+    dump("root_suites.json", under("root_suites.json", lambda: CRS.fixture()), out)
     import check_roster_merge as RM
-    dump("roster_merge.json", RM.fixture(with_refs), out)
+    dump("roster_merge.json", under("roster_merge.json", lambda: RM.fixture(with_refs)), out)
     # the kind of a concluded roster change (0.5.2): check_roster_change.py's cases and every set of its community rows
     import check_roster_change as RCH
-    dump("roster_change.json", RCH.fixture(with_refs), out)
+    dump("roster_change.json", under("roster_change.json", lambda: RCH.fixture(with_refs)), out)
     # a room's content epochs (0.5.2): check_epoch.py's cases
     import check_epoch as CEP
-    dump("epoch.json", CEP.fixture(), out)
+    dump("epoch.json", under("epoch.json", lambda: CEP.fixture()), out)
     # a private room's row door for a verifier (CIRISConstitution#224): the cases of room_key_vectors.py, each with its
     # row, the key records, the voice's roster view the kernel folds and the verdict
     import room_key_vectors as RKV
-    dump("room_keys.json", enc(RKV.fixture()), out)
+    dump("room_keys.json", under("room_keys.json", lambda: enc(RKV.fixture())), out)
     # a delegation chain from a root grant (check_delegation.py's ROOT_CASES): the seats under a root view
     import check_delegation as CD
     chains = []
@@ -1969,7 +2231,7 @@ def main():
                        "grants": [CR.genc(CD.GA)], "stands": [[k, sc, w] for (k, sc, _), w in zip(asks, got)]})
     dump("root_chains.json", {"about": "check_delegation.py's root chains: the seat a root grant gives, and the "
                                        "onward gate read from the charter in force", "cases": chains,
-                              "reread": reread}, out)
+                              "reread": reread, "lock": "text", "early_close": "on"}, out)
     if "--check" in sys.argv:
         bad = 0
         for name, text in out.items():

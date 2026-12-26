@@ -1,5 +1,10 @@
 # The wire map: `ceg-row/2` to the crate's row views
 
+**The moderator election changed in 0.13.0, and this map's older entries for it are superseded** (sections and tables below that name
+an opening row, `ballot:moderator_opening`, `ElectionOpen`, `election_open`, a receipt of a seating or `seat::election_closed`: G12, G13, N1
+and N4 where they speak of an election). Nothing signed opens an election; a ballot, a decline and an acceptance state the election's id.
+Present these rows as [`ADOPTING.md`](ADOPTING.md), "The moderator election and the lock", says.
+
 This note maps each field a crate row view reads to the signed wire statement it comes from. A store builds
 exactly this map to present rows, and a minter reads it the other way, to turn a neutral case
 ([`VECTORS.md`](VECTORS.md)) into signed statements.
@@ -247,7 +252,6 @@ and the shape of `refs`. One wire row can be read by several views; each view's 
 | `act:ack:v1`, one voice | `Ack`, `of()` each act under `refs.also.ack` (one crate row per act named). An election's receipt names the seating under `refs.also.ack`, no head; its `of` is the seating; a key's receipts naming two seatings of one election make it no voice (names ruled 2026-11-29; in the registry with the rc23 text; a store keeps the close shut until then) | | `Other` | `Ack` |
 | `act:ack:v1`, counted (a body's receipt, `sub` the body's group id) | `Ack`, `Conf::Group`, `obj()` the body | | `Other` | `Ack` |
 | any row the reader signs over a room, naming `refs.head` | `Ack` with `room()` (the reader's acknowledgement) **D** [G11] | | `Ack` | `ReaderAck` |
-| `ballot:moderator_opening:v1` (a new leaf of the ballot family) | `ElectionOpen`: a counted row (no author) over the room, policy row `election_open`, statements by the room's members; `refs.head` and `refs.further_heads` the newest heads it is counted at; `refs.also.cites` exactly one row, the seat end it is of (`cites()`). The election's id is its row id (names ruled 2026-11-29; in the registry with the rc23 text; a store keeps the close shut until then) | | `Other` | `Act` |
 | `ballot:moderator:v1` | `Ballot`, `of()` the opening (`refs.answers`) (names ruled 2026-11-29; in the registry with the rc23 text; a store keeps the close shut until then) | `Answer` where a ranked window reads it | `Other` | `Answer` |
 | a ballot's withdrawal: a `withdraws` of the ballot (`refs.target`) | `Withdraw`, `target()` the ballot (names ruled 2026-11-29; in the registry with the rc23 text; a store keeps the close shut until then) | | `Other` | `Other` |
 | `ballot:moderator_acceptance:v1` (the winner's seating, the winner's own row) | `Offer`, scope `moderate`, `Conf::Group`, policy `moderator_election` **D**; `of()` the opening (`refs.answers`); it cites under `refs.also.cites` each ballot, withdrawal and decline it counts (read through `names()`) (names ruled 2026-11-29; in the registry with the rc23 text; a store keeps the close shut until then) | | `Head` | `Act` |

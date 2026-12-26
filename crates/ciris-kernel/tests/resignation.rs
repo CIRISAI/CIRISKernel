@@ -8,13 +8,13 @@
 mod common;
 use ciris_kernel::layers::{conclude, kept};
 use ciris_kernel::seat::{seat_rule, Obj, Seats};
-use common::{fixture, law_of, report, rows_with_refs, sorted_ids, DictCut};
+use common::{fixture, report, rows_with_refs, seat_law, sorted_ids, DictCut};
 use std::collections::BTreeMap;
 
 #[test]
 fn wrap_set_replay() {
     let fx = fixture("resignation.json");
-    let law = law_of(fixture("seat.json").at("law"));
+    let law = seat_law(&fx);
     let obj = Obj::Row(fx.at("obj").s().to_string());
     let (mut cases, mut bad) = (0, 0);
     for c in fx.at("cases").arr() {

@@ -53,8 +53,12 @@ use alloc::string::String;
 use alloc::vec::Vec;
 use core::cell::RefCell;
 
-mod election;
-pub use election::{election_closed, ELECTION_RANKS};
+mod vote;
+pub use vote::{
+    election_counts, election_stands, election_view_stop, election_wiring, room_answer, room_locked_in,
+    room_locked_in_full, LockClass, LockSince, RoomAnswer, RoomWait, LOCK_CLASSES,
+};
+pub use vote::{ViewStop, BALLOT_WINDOW_SECS, ELECTION_RANKS, GRACE_SECS_DEFAULT};
 
 /// What a seat is over: a row (a group is the row that founded it) or a key.
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
@@ -123,6 +127,90 @@ pub enum Conf {
     Root,
 }
 
+/// The least length of the window of a lone admission, in seconds: 72 hours (CC 4.5.13, "a family MAY set it longer and
+/// never shorter"). A record stating none, a value that is not a number, or one under this reads as this.
+pub const LONE_ADMIT_FLOOR_SECS: u64 = 259_200;
+
+/// What a family record says of the policy member `lone_admit_window_secs` ([`SeatRow::lone_admit_window`]).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[non_exhaustive]
+pub enum LoneWindow {
+    /// The adapter does not read the field. Nothing lands by a lone admission: the length is unknown, and an unset fact
+    /// never gives the shorter window.
+    #[default]
+    Unread,
+    /// The record states none: the field is absent, or is not a number. The window is [`LONE_ADMIT_FLOOR_SECS`].
+    Unstated,
+    /// The record states this many seconds. Under [`LONE_ADMIT_FLOOR_SECS`] it reads as the floor.
+    Secs(u64),
+}
+
+/// What a record row says of a member the tips of a roster are compared by (CC 2.7.8, "The protocol and policy in force at a
+/// head": `consensus_protocol_entrenched`, `policy`, `membership`, "compared by equality"). The one shape the host answers it in,
+/// with the default [`Fact::Unread`]: a fact the host does not give never makes two versions equal.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Fact<T> {
+    /// The host does not read the member. Two tips under different record versions that leave it unread wait at their common
+    /// members; two tips under one record version are equal without reading it.
+    #[default]
+    Unread,
+    /// The record states none: the member is absent. Its reading is the text's default (entrenched false, membership public)
+    /// and, for the record's `policy`, only absent.
+    Unstated,
+    /// The record states this value.
+    Stated(T),
+}
+
+/// What `law.lock` reads (CC 4.5.13: a community with no duty holder is locked, from its founding where the founding seats nobody).
+/// The default, and any setting a caller forgets, is [`LockLaw::AsText`]: it locks. Only a check about counting votes on a roster
+/// states [`LockLaw::NotRead`].
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum LockLaw {
+    /// The lock is read as the text has it.
+    #[default]
+    AsText,
+    /// The lock is not read: a room with no duty holder goes on as it does (the worlds that test the count).
+    NotRead,
+}
+
+/// What `law.early_close` reads (CC 4.5.13, as ruled): where the set holds, from every person of the electorate, one ballot that
+/// counts, the acceptance needs no landing of the ballot window. The default is [`EarlyClose::On`].
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum EarlyClose {
+    /// The early close is read.
+    #[default]
+    On,
+    /// The acceptance needs its landing always.
+    Off,
+}
+
+/// An election's id as the kernel names it (CC 4.5.13 "One result on every node"): the room and the ids of the latest seating
+/// rows that count, ascending; empty for a room never seated (the roster's genesis). The host hashes it; the kernel never does.
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub struct ElectionId<I, K> {
+    /// The room (community) the election is for.
+    pub room: Obj<I, K>,
+    /// The latest seating rows that count, in order of id; none for the genesis of the roster.
+    pub tips: Vec<I>,
+}
+
+/// How the regime of a tip holds one member: absent, a value, or unread by the version `I` (equal to nothing but itself).
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
+enum Held<V, I> {
+    Absent,
+    Val(V),
+    Unread(I),
+}
+
+/// The regime of a tip: the protocol, the entrenched flag, the record's policy, the membership, and a founders' seating.
+type Regime<'a, R> = (
+    Option<&'a <R as SeatRow>::Word>,
+    Held<bool, &'a <R as Row>::Id>,
+    Held<&'a <R as SeatRow>::Word, &'a <R as Row>::Id>,
+    Held<bool, &'a <R as Row>::Id>,
+    Option<usize>,
+);
+
 /// What a row is, as the seat reads it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum SeatKind {
@@ -163,11 +251,13 @@ pub enum SeatKind {
     /// The halt's confirmation (`accord:lifecycle:confirmed`): one cosigned row naming ([`SeatRow::cites`]) the halt,
     /// a strict majority of the standing holders; the halting holder signs it as anyone ([`Act::HaltConfirm`]).
     HaltConfirmed,
-    /// The opening of an election (act `election_open`, the Constitution's ruling of 2026-11-28): it cites the seat
-    /// end it opens for ([`SeatRow::cites`], in its past) and names the newest counted changes over the room as its
-    /// heads; counted by a strict majority of the members as persons at those heads, floor min(2, members). The
-    /// election's id is its row id: ballots, receipts, declines and the seating name it by [`SeatRow::of`].
-    ElectionOpen,
+    /// `window:held` of an election (CC 4.5.13): the held row of the ballot window (no candidate) or of a candidate's grace
+    /// ([`SeatRow::window_cand`]), naming the election ([`SeatRow::election_id`]), at the signer's own instant
+    /// ([`SeatRow::asserted`]).
+    WindowHeld,
+    /// `window:landed` of an election: a landing that names its held row ([`SeatRow::window_held`]), at the signer's own instant
+    /// ([`SeatRow::asserted`]); the signer is the held row's.
+    WindowLanded,
     /// A `membership:proposal:v1`: an invitation to one key ([`SeatRow::to`], exactly one) into the group
     /// [`SeatRow::obj`] names, with the role it offers ([`SeatRow::role`]), the roster head its emitter read
     /// ([`SeatRow::head`]) and a required end ([`SeatRow::expires`]). It seats no one: a widening that seats a key not
@@ -359,9 +449,11 @@ pub trait SeatRow: Row {
     fn target_key(&self) -> Option<&Self::Key> {
         None
     }
-    /// A group's record: `consensus_protocol_entrenched`, or `None` where the row states none (a change that
-    /// states none leaves the flag as it is). On the record in force, a change of its `consensus_protocol`, or of
-    /// this flag, concludes nothing (F5); every other amendment concludes under the protocol. Default `None`.
+    /// A group's record: `consensus_protocol_entrenched`, or `None` where the record states none. `None` is "the record states
+    /// none", and it reads false (CC 2.6.1): stating false and leaving it out are one act. A version that names an entrenched head
+    /// and does not state `true` concludes nothing (CC 3.3.4 "Consensus-protocol amendment", ruled 2026-12-25; F5), so a change
+    /// that states none no longer leaves the flag as it is. A host that does not read the flag at all returns `None` and sees its
+    /// changes of an entrenched room stop, the safe side. Default `None`.
     fn protocol_entrenched(&self) -> Option<bool> {
         None
     }
@@ -459,8 +551,7 @@ pub trait SeatRow: Row {
         None
     }
     /// The rows a row cites (the wire's `refs.also.cites`; the Constitution's G23, G24): a reconsideration its
-    /// takedown notice, a lift the act it lifts, an election's opening ([`SeatKind::ElectionOpen`]) the seat end it
-    /// opens for. Each cites one row. Default none. (A quarantine release is no citation: it names its
+    /// takedown notice, a lift the act it lifts. Each cites one row. Default none. (A quarantine release is no citation: it names its
     /// withhold by [`SeatRow::target`], G21.)
     fn cites(&self) -> &[Self::Id] {
         &[]
@@ -516,6 +607,29 @@ pub trait SeatRow: Row {
     fn ranking(&self) -> &[Self::Key] {
         &[]
     }
+    /// The election a ballot, a decline, an acceptance or a window row names (CC 4.5.13): the room and the latest seating rows. Default
+    /// `None`: a row that names none concludes nothing as an election's row.
+    fn election_id(&self) -> Option<ElectionId<Self::Id, Self::Key>> {
+        None
+    }
+    /// An acceptance's set: the ids of the ballots, withdrawals, declines, resignations and the rows showing a person has no key
+    /// that stands, which it was counted over (the digest's stand-in, [`SeatRow::election_id`] being the election). Default empty.
+    fn set(&self) -> &[Self::Id] {
+        &[]
+    }
+    /// A founding record's `election_grace_secs` (the policy member of the room's record): the seconds of a candidate's grace. Default
+    /// `None`: the record states none, and the grace is [`vote::GRACE_SECS_DEFAULT`] (86,400).
+    fn election_grace_secs(&self) -> Option<u64> {
+        None
+    }
+    /// A grace's held row names its candidate here; the ballot window's names none. Default `None`.
+    fn window_cand(&self) -> Option<&Self::Key> {
+        None
+    }
+    /// A window landing's held row. Default `None`: a landing naming none closes nothing.
+    fn window_held(&self) -> Option<&Self::Id> {
+        None
+    }
     /// A membership acceptance (or decline): the proposal it answers, under `refs.answers`, its whole binding to it.
     /// A widening seats a key not active in the group only through an acceptance that answers a proposal
     /// ([`SeatKind::Proposal`]) for that group ([`widening_enabled`]). Default `None`: an acceptance that answers none
@@ -533,6 +647,15 @@ pub trait SeatRow: Row {
     /// two and never converts them). Default `None`: a proposal stating none is refused, `expires_at` being required.
     fn expires(&self) -> Option<i64> {
         None
+    }
+    /// A family record's policy member `lone_admit_window_secs` (the length of the window of a lone admission of a member
+    /// whose keys are lost, CC 3.3.4, CC 4.5.13), read on the founding record and on a change of the record: whether the
+    /// adapter reads the field ([`LoneWindow::Unread`], the default: no window ever elapses, because a fact the caller did
+    /// not give must never give a shorter window), the record states none ([`LoneWindow::Unstated`]: the field is absent
+    /// or **not a number**), or states `n` seconds ([`LoneWindow::Secs`]). The crate reads at most this field, at the
+    /// record in force at the head the proposal names, and never less than [`LONE_ADMIT_FLOOR_SECS`].
+    fn lone_admit_window(&self) -> LoneWindow {
+        LoneWindow::Unread
     }
     /// The instant the row's signer states for it (`asserted_at`), in the unit of [`SeatRow::expires`]. A widening is
     /// read through its own stated instant against its proposal's end, never a clock (CC 3.1.3.2 Admission (3), (4)).
@@ -600,6 +723,28 @@ pub trait SeatRow: Row {
     /// found a new room). A seating finality refuses there is the text's `membership_room_key_ended`.
     fn private_room(&self) -> bool {
         false
+    }
+    /// The record version's `consensus_protocol_entrenched` as the tips of a roster are compared by it (CC 2.7.8; absent reads
+    /// false, CC 2.6.1). Not [`SeatRow::protocol_entrenched`], which the F5 rule reads and whose `None` cannot say whether the host
+    /// reads the flag. Default [`Fact::Unread`]: two tips under different record versions then wait at their common members.
+    /// [`Fact::Stated`] `(b)`: the record states `b`; [`Fact::Unstated`]: it states none.
+    fn regime_entrenched(&self) -> Fact<bool> {
+        Fact::Unread
+    }
+    /// The record version's `policy` member as the tips of a roster are compared by it (CC 2.7.8): an opaque word that is equal
+    /// exactly when the two policy maps are equal, such as the hex of the digest of the member's canonical encoding (the crate
+    /// compares it by equality and reads nothing in it). Not [`SeatRow::policy`], which is the act's own word. [`Fact::Unstated`]:
+    /// the record carries no `policy`, which equals only another absent one (no sentence gives it a value, so a stated empty map
+    /// differs from it). Default [`Fact::Unread`].
+    fn regime_policy(&self) -> Fact<&Self::Word> {
+        Fact::Unread
+    }
+    /// The record version's `membership` as the tips of a roster are compared by it (CC 2.7.8; [`Fact::Stated`] `(true)`: private).
+    /// Absent reads public (CC 2.6.1). A room is private or public by its founding record and no change moves it (CC 3.3.2), so a
+    /// change that states none ([`Fact::Unstated`]) has the founding record's. Not [`SeatRow::private_room`] (a plain bool read on the
+    /// founding row, which cannot say it is unread). Default [`Fact::Unread`].
+    fn regime_membership(&self) -> Fact<bool> {
+        Fact::Unread
     }
 }
 
@@ -779,11 +924,63 @@ pub struct SeatLaw {
     /// `duty`, and every scope the map does not name: a community). A key object is a self roster. An object with no
     /// founding row has no kind and no act.
     pub kinds: BTreeMap<String, CommunityKind>,
+    /// `law.lock` (CC 4.5.13). Built by hand it must be stated; left out it locks ([`LockLaw::default`]).
+    pub lock: LockLaw,
+    /// `law.early_close` (CC 4.5.13). Built by hand it must be stated; left out it is on ([`EarlyClose::default`]).
+    pub early_close: EarlyClose,
 }
 
 /// CC 3.1.3.2 "Decline, withdrawal, expiry": a proposal's `expires_at` is "at most 30 days" after its `asserted_at`.
 /// THE 30 days, stated once; [`proposal_expiry_valid`] turns it into the law's instant unit.
 pub const PROPOSAL_MAX_DAYS: i64 = 30;
+
+/// What a reading has judged of the landings of family lone admissions: whether landing `l` stands in a VIEW, kept by the
+/// landing's id and the view, never by the landing alone (whether an earlier landing stands depends on the rows in view: an
+/// objection concurrent with it counts again with it). A view is the ids of the concluded rows read, each with whether it
+/// counts under the cut in hand: two readers whose cuts differ never share an answer. A landing is judged over its own past,
+/// each landing of which is judged over its own, and so is every member list read at a head, so without it a chain of `n` lone
+/// admissions is read in time exponential in `n`. A clone is the same memo (`Rc`): every build below the one that made it
+/// shares it. It is not global. Pass it on where [`CutSpec::family_lone_stands`] hands it.
+#[derive(Debug)]
+pub struct LoneMemo<I> {
+    done: Rc<RefCell<LoneJudged<I>>>,
+}
+
+/// (landing, the view's rows and whether each counts) -> whether the landing stands.
+type LoneJudged<I> = BTreeMap<(I, Vec<(I, bool)>), bool>;
+
+impl<I> Default for LoneMemo<I> {
+    fn default() -> Self {
+        LoneMemo { done: Rc::new(RefCell::new(BTreeMap::new())) }
+    }
+}
+
+impl<I> Clone for LoneMemo<I> {
+    fn clone(&self) -> Self {
+        LoneMemo { done: Rc::clone(&self.done) }
+    }
+}
+
+impl<I: Ord + Clone> LoneMemo<I> {
+    /// What was judged of landing `l` in the view `view` (the rows read, ascending, each with whether it counts), if anything.
+    pub(crate) fn get(&self, l: &I, view: &[(I, bool)]) -> Option<bool> {
+        self.done.borrow().get(&(l.clone(), view.to_vec())).copied()
+    }
+
+    /// Keep that landing `l` stands, or does not, in the view `view`.
+    pub(crate) fn put(&self, l: &I, view: Vec<(I, bool)>, stands: bool) {
+        self.done.borrow_mut().insert((l.clone(), view), stands);
+    }
+}
+
+/// The law's instants in a second: [`SeatLaw::ticks_per_second`], 0 (unsaid) read as 1000 (the wire's milliseconds).
+pub(crate) fn ticks_per_second(law: &SeatLaw) -> i64 {
+    if law.ticks_per_second == 0 {
+        1000
+    } else {
+        i64::try_from(law.ticks_per_second).unwrap_or(i64::MAX)
+    }
+}
 
 /// Whether proposal `pr` states a valid end (CC 3.1.3.2: "`expires_at` is REQUIRED on a proposal, after its
 /// `asserted_at` and at most 30 days later"): both instants stated (a fact not given is a missing fact, never a
@@ -792,7 +989,7 @@ pub const PROPOSAL_MAX_DAYS: i64 = 30;
 /// ([`Refusal::ProposalExpiryInvalid`], [`ProposalState::Invalid`]). The Python twin is `seat.proposal_expiry_reason`.
 pub fn proposal_expiry_valid<R: SeatRow>(law: &SeatLaw, pr: &R) -> bool {
     let (Some(e), Some(a)) = (pr.expires(), pr.asserted()) else { return false };
-    let ticks = if law.ticks_per_second == 0 { 1000 } else { i64::try_from(law.ticks_per_second).unwrap_or(i64::MAX) };
+    let ticks = ticks_per_second(law);
     let max = PROPOSAL_MAX_DAYS.saturating_mul(86_400).saturating_mul(ticks);
     e > a && e.checked_sub(a).is_some_and(|d| d <= max)
 }
@@ -873,9 +1070,6 @@ words! {
         /// A steward purge: one `takedown_notice` cosigned under the trust root's protocol, counted over the holders
         /// of the bundle in force (CC 2.4.1.1, CC 3.3.2).
         Purge = "purge",
-        /// The members' opening of an election for an ended duty seat (CC 4.5.13). No row is this act yet: the
-        /// opening row's shape is the election's.
-        ElectionOpen = "election_open",
         /// An affiliation's quarantine of a member (CC 4.4.3.12). No row is this act yet.
         Quarantine = "quarantine",
         /// An affiliation's slashing verdict on a member (CC 4.4.3.12). No row is this act yet.
@@ -1319,6 +1513,33 @@ pub fn protocol_of<'a, R: SeatRow, S: CutSpec<R>>(
     protocol_record(p, law, spec, obj).and_then(|g| g.consensus_protocol())
 }
 
+/// The regime a record version `rec` puts a tip under (CC 2.7.8 "compared by equality"; the reference is `seat.regime_fields`): its
+/// protocol, its entrenched flag (absent reads false), its `policy` (absent equals only absent) and its `membership` (absent reads
+/// public; a change that states none has the `founding` record's). A member the host does not read is held as that version's own, equal
+/// to nothing but itself, so two different versions that leave it unread wait; two tips under one version hold the same value.
+fn record_regime<'a, R: SeatRow>(
+    rec: Option<&'a R>,
+    founding: Option<&'a R>,
+) -> (Option<&'a R::Word>, Held<bool, &'a R::Id>, Held<&'a R::Word, &'a R::Id>, Held<bool, &'a R::Id>) {
+    let Some(rec) = rec else { return (None, Held::Absent, Held::Absent, Held::Absent) };
+    let flag = |r: &'a R, f: Fact<bool>| match f {
+        Fact::Unread => Held::Unread(r.id()),
+        Fact::Unstated => Held::Val(false),
+        Fact::Stated(b) => Held::Val(b),
+    };
+    let entrenched = flag(rec, rec.regime_entrenched());
+    let policy = match rec.regime_policy() {
+        Fact::Unread => Held::Unread(rec.id()),
+        Fact::Unstated => Held::Absent,
+        Fact::Stated(w) => Held::Val(w),
+    };
+    let membership = match (rec.regime_membership(), founding) {
+        (Fact::Unstated, Some(f)) if f.id() != rec.id() => flag(f, f.regime_membership()),
+        (m, _) => flag(rec, m),
+    };
+    (rec.consensus_protocol(), entrenched, policy, membership)
+}
+
 /// The founders an infrastructure community's founding row seats: its distinct signers that are among its `to()` (a
 /// signer it does not name is seated in nothing, and no founder). The founding record's word is checked against their
 /// number; every later count reads the founder seats at its own heads (P1, Q5).
@@ -1527,9 +1748,11 @@ fn shape_word<R: SeatRow>(
     r: &R,
     pols: &[String],
 ) -> Option<&'static str> {
+    // a family's counted admission of a member reads as a community's does (the ruling of 2026-12-25): it states no word and
+    // is `cosigned_act`; the word `family_lone_admit` is the window's, never a counted row's ([`policy_in_force`])
     let widening = act == Act::Admit
         && matches!(sc, ScopeClass::Member | ScopeClass::Agent)
-        && kind == CommunityKind::Community
+        && matches!(kind, CommunityKind::Community | CommunityKind::Family)
         && !r.merge()
         && r.landing().is_none();
     (widening && pols.iter().any(|p| p == "cosigned_act")).then_some("cosigned_act")
@@ -1597,6 +1820,11 @@ fn policy_in_force<'a, R: SeatRow, S: CutSpec<R>>(
                         // the row's shape says its word ([`shape_word`]), whichever listed word it states (a stated
                         // `community_invite` on a counted widening is no input); a word the act may not take still
                         // concludes nothing (below); a merge states `cosigned_act` above
+                        // `family_lone_admit` is met only by the window, which lands through a landing and no counted row: a
+                        // counted row that states it seats nobody by its signatures
+                        if kind == CommunityKind::Family && stated == Some("family_lone_admit") {
+                            return Err(());
+                        }
                         if let Some(w) = shape_word(act, sc, kind, r, pols) {
                             if stated.is_none_or(|s| pols.iter().any(|p| p == s)) {
                                 word = Some(w);
@@ -1695,33 +1923,52 @@ fn policy_in_force<'a, R: SeatRow, S: CutSpec<R>>(
     Ok(out)
 }
 
-/// Whether change `r` of the record is allowed by its entrenchment (F5, the one place it is read): on a record in
-/// force ([`protocol_record`]) carrying [`SeatRow::protocol_entrenched`], a change stating another protocol, or one
-/// stating a protocol without the flag (a change of the flag), concludes nothing; a change that states no protocol (a
-/// rename, a role, metadata) is allowed. A record not entrenched allows every change.
+/// Whether change `r` of the record is allowed by its entrenchment (F5, the one place it is read; CC 3.3.4 "Consensus-protocol
+/// amendment", ruled 2026-12-25): a version that names an entrenched head concludes nothing unless it states
+/// [`SeatRow::protocol_entrenched`] `Some(true)`. Stating false and leaving it out are one act. A version that states a protocol
+/// states the protocol in force there (under `weighted`, its weights and threshold too); an infrastructure record's basis stays
+/// `founders`. Each head the version names is read in its own past, so a version naming two heads of which one is entrenched is under
+/// the entrenched one. Where none of them is, or it names none, the record in force in its own past is read, so naming an older head
+/// escapes nothing. A version of a record entrenched at neither is allowed whatever it states. The reference is `seat.entrenchment_allows`.
 fn entrenchment_allows<R: SeatRow, S: CutSpec<R>>(law: &SeatLaw, spec: &S, p: &Past<'_, '_, R>, r: &R) -> bool {
     let Some(obj) = r.obj() else { return true };
-    let Some(rec) = protocol_record(p, law, spec, &obj) else { return true };
-    if rec.protocol_entrenched() != Some(true) {
+    let entrenched = |rec: &R| rec.protocol_entrenched() == Some(true);
+    let g = p.graph();
+    let mut recs: Vec<&R> = Vec::new();
+    for h in r.head() {
+        let Some(hi) = g.idx(h).filter(|hi| p.ancestors().binary_search(hi).is_ok()) else { continue };
+        let mut anc = in_past_of(g, p.ancestors().iter().copied(), hi);
+        anc.push(hi);
+        anc.sort_unstable();
+        anc.dedup();
+        let ph = Past::new(g, hi, &anc);
+        if let Some(rec) = protocol_record(&ph, law, spec, &obj).filter(|x| entrenched(x)) {
+            recs.push(rec);
+        }
+    }
+    if recs.is_empty() {
+        recs.extend(protocol_record(p, law, spec, &obj).filter(|x| entrenched(x)));
+    }
+    if recs.is_empty() {
         return true;
+    }
+    if r.protocol_entrenched() != Some(true) {
+        return false;
     }
     if kind_of(law, &|i| p.get(i), &obj) == Some(CommunityKind::Infrastructure) {
         // an infrastructure record's entrenchment means no WEAKENING (CC 3.2): its basis stays `founders`, the flag
         // stays, and M is never lowered (the count checks M against the present one, with the founders it reads)
-        if r.admission_quorum_basis().is_some_and(|b| b.as_ref() != "founders") {
-            return false;
-        }
-        return r.consensus_protocol().is_none() || r.protocol_entrenched() == Some(true);
+        return r.admission_quorum_basis().is_none_or(|b| b.as_ref() == "founders");
     }
-    let Some(w) = r.consensus_protocol() else { return r.protocol_entrenched() != Some(false) };
+    let Some(w) = r.consensus_protocol() else { return true };
     // under `weighted`, the weights and threshold are the protocol: restating either is a change of it
     let set = |q: &R| q.weights().iter().map(|(k, n)| (k.clone(), *n)).collect::<BTreeSet<_>>();
-    let weighted =
-        rec.consensus_protocol().and_then(|x| RoomProtocol::parse(x.as_ref())) == Some(RoomProtocol::Weighted);
-    if weighted && (r.need() != rec.need() || set(r) != set(rec)) {
-        return false;
-    }
-    rec.consensus_protocol().map(|x| x.as_ref()) == Some(w.as_ref()) && r.protocol_entrenched() == Some(true)
+    recs.iter().all(|rec| {
+        let weighted =
+            rec.consensus_protocol().and_then(|x| RoomProtocol::parse(x.as_ref())) == Some(RoomProtocol::Weighted);
+        !(weighted && (r.need() != rec.need() || set(r) != set(rec)))
+            && rec.consensus_protocol().map(|x| x.as_ref()) == Some(w.as_ref())
+    })
 }
 
 /// A dissolution of the group: a counted offer of scope `record` carrying `dissolved_at` (the act dissolve).
@@ -2485,7 +2732,7 @@ pub fn content_withhold<R: SeatRow, S: CutSpec<R>>(
 
 /// The newest versions of `obj`'s record among `p`'s rows (its counted changes of scope `record`), or its founding
 /// row where there is none. Each version is a whole record.
-fn record_versions<'a, R: SeatRow, S: CutSpec<R>>(
+pub(crate) fn record_versions<'a, R: SeatRow, S: CutSpec<R>>(
     p: &Past<'_, 'a, R>,
     law: &SeatLaw,
     spec: &S,
@@ -3031,6 +3278,7 @@ fn recount_on_growth_c<R: SeatRow, S: CutSpec<R>>(
     let mut local = MembersAt::<R>::default();
     if let Some(c) = cache {
         local.regates = Rc::clone(&c.regates);
+        local.lone = c.lone.clone();
     }
     if lone {
         return authority_gate_at_c(law, spec, &past, Some(&local));
@@ -3667,6 +3915,16 @@ impl<R: crate::window::WindowRow> CutSpec<R> for SeatCut {
         cut_counts: &dyn Fn(usize) -> bool,
     ) -> bool {
         crate::window::self_roster_stands(c, law, self, l, cut_counts)
+    }
+    fn family_lone_stands(
+        &self,
+        c: &Concluded<'_, R>,
+        law: &SeatLaw,
+        l: usize,
+        memo: &LoneMemo<R::Id>,
+        cut_counts: &dyn Fn(usize) -> bool,
+    ) -> bool {
+        crate::window::family_lone_stands(c, law, self, l, memo, cut_counts)
     }
 }
 
@@ -4401,13 +4659,23 @@ pub(crate) fn resigned_stays_by<'a, R: SeatRow>(
     by.values()
         .copied()
         .filter(|o| {
-            o.seat_kind() == SeatKind::Offer
+            // a person a family's lone landing seated is a member by the landing: it is the seat their resignation ends
+            // (CC 3.3.4); the landing's proposal names the person, and the landing is a head or in a head's past
+            let by_landing = o.landing().is_some_and(|(op, says)| {
+                says.as_ref() == "landed"
+                    && by.get(op).is_some_and(|pr| {
+                        pr.seat_kind() == SeatKind::Proposal
+                            && pr.obj().as_ref() == Some(&obj)
+                            && sgw.iter().any(|k| pr.to().contains(k))
+                    })
+            });
+            let stay = o.seat_kind() == SeatKind::Offer
                 && o.obj().as_ref() == Some(&obj)
                 && o.scope().is_some_and(|s| s.as_ref() == "member" || s.as_ref() == AGENT)
-                && w.head().iter().any(|h| h == o.id() || in_past(o.id(), h))
                 && sgw
                     .iter()
-                    .any(|k| o.to().contains(k) && consented(by, o, k, &|a: &R| in_past(a.id(), w.id()), signs))
+                    .any(|k| o.to().contains(k) && consented(by, o, k, &|a: &R| in_past(a.id(), w.id()), signs));
+            (stay || by_landing) && w.head().iter().any(|h| h == o.id() || in_past(o.id(), h))
         })
         .collect()
 }
@@ -4556,7 +4824,7 @@ pub struct Seats<'c, 'a, R: SeatRow, S: CutSpec<R>> {
 impl<'c, 'a, R: SeatRow, S: CutSpec<R>> Seats<'c, 'a, R, S> {
     /// Walk the live seats.
     pub fn new(c: &'c Concluded<'a, R>, law: &'c SeatLaw, spec: &'c S, own: Option<&R::Key>) -> Self {
-        Self::build_r(c, law, spec, own, None, None, None, true)
+        Self::build_r(c, law, spec, own, None, None, None, true, true)
     }
 
     /// The reader's roster (the ruling of 2026-11-27): [`Seats::new`] over the rows as they conclude for reader
@@ -4569,14 +4837,14 @@ impl<'c, 'a, R: SeatRow, S: CutSpec<R>> Seats<'c, 'a, R, S> {
         own: &R::Key,
         reader: &BTreeSet<R::Id>,
     ) -> Self {
-        Self::build_r(c, law, spec, Some(own), None, None, Some(reader), true)
+        Self::build_r(c, law, spec, Some(own), None, None, Some(reader), true, true)
     }
 
     /// [`Seats::new`], with the lone removals out of force given (`drop`) instead of judged over `c`: a reading
     /// of one line of a larger set, or (`Some` of none) of the set with every removal taken as made. `cache`:
     /// the members at a head, kept for every build below this one (the heads' pasts are the same in each), so a
     /// chain of lone removals is read in polynomial time.
-    fn build(
+    pub(crate) fn build(
         c: &'c Concluded<'a, R>,
         law: &'c SeatLaw,
         spec: &'c S,
@@ -4584,7 +4852,26 @@ impl<'c, 'a, R: SeatRow, S: CutSpec<R>> Seats<'c, 'a, R, S> {
         drop: Option<&BTreeSet<R::Id>>,
         cache: Option<&MembersAt<R>>,
     ) -> Self {
-        Self::build_r(c, law, spec, own, drop, cache, None, false)
+        Self::build_r(c, law, spec, own, drop, cache, None, false, true)
+    }
+
+    /// [`Seats::build`] that reads no family's lone admission (a landing of [`SeatRow`] proposals over a family seats
+    /// nobody here). The persons a landing is judged by are read from seats built so ([`rosters_by_key`]): a landing does
+    /// not give the persons that judge it, so the reading cannot ask itself.
+    pub(crate) fn build_plain(
+        c: &'c Concluded<'a, R>,
+        law: &'c SeatLaw,
+        spec: &'c S,
+        own: Option<&R::Key>,
+        drop: Option<&BTreeSet<R::Id>>,
+        cache: Option<&MembersAt<R>>,
+    ) -> Self {
+        Self::build_r(c, law, spec, own, drop, cache, None, false, false)
+    }
+
+    /// [`Seats::build`] for a lone landing's own past, which shares `memo` with the reading that judges it.
+    pub(crate) fn build_lone(c: &'c Concluded<'a, R>, law: &'c SeatLaw, spec: &'c S, memo: &LoneMemo<R::Id>) -> Self {
+        Self::build(c, law, spec, None, None, Some(&MembersAt::with_lone(memo)))
     }
 
     #[allow(clippy::too_many_arguments)]
@@ -4597,7 +4884,16 @@ impl<'c, 'a, R: SeatRow, S: CutSpec<R>> Seats<'c, 'a, R, S> {
         cache: Option<&MembersAt<R>>,
         reader: Option<&BTreeSet<R::Id>>,
         roster: bool,
+        lone: bool,
     ) -> Self {
+        // what is judged of a family's lone landings is kept for this build and every build below it: where the caller gave
+        // no reading state and a landing is held, a fresh one carries it
+        let seeded = MembersAt::<R>::default();
+        let cache = cache.or_else(|| {
+            let landed = |&i: &usize| c.g.row(i).landing().is_some_and(|(_, says)| says.as_ref() == "landed");
+            c.cs().iter().any(landed).then_some(&seeded)
+        });
+        let judged: LoneMemo<R::Id> = cache.map(|m| m.lone.clone()).unwrap_or_default();
         // the reader's line is read before the cut: a counted act void for this reader (behind its line, or built
         // on such an act, every row taken as counting) cuts nothing for it (CC 2.7.8). A counted row the reader
         // signed acknowledges the changes in its past but those void for it ([`ack_void`]), and, over the rows
@@ -4687,15 +4983,14 @@ impl<'c, 'a, R: SeatRow, S: CutSpec<R>> Seats<'c, 'a, R, S> {
         let eq = |o: &R| duty_seat(law, &by, o);
         // the election (C4, C5): the seatings that do not stand, and per seating its twins (the seatings over its
         // set of its election: one seat, so its holder's withdrawal of any of them ends it)
-        let local_e = MembersAt::<R>::default();
-        let elections = cs.iter().any(|&i| election::is_election(law, g.row(i)));
+        let local_e = MembersAt::<R>::with_lone(&judged);
+        let elections = cs.iter().any(|&i| is_election(law, g.row(i)));
         // for a reader, the seat ends behind its line are no vacancy ends ([`reader_ends`])
         if let (true, Some(k)) = (elections, own) {
             *local_e.rends.borrow_mut() = if roster { re0.clone() } else { reader_ends(c, law, spec, k, reader) };
         }
         let memo_e = if own.is_some() { &local_e } else { cache.unwrap_or(&local_e) };
-        let ecx = election::Ctx { c, law, spec, memo: memo_e };
-        let twins = if elections { ecx.twins() } else { BTreeMap::new() };
+        let twins = if elections { vote::twins(c, law) } else { BTreeMap::new() };
         let twin_ids: BTreeMap<&R::Id, Vec<&R::Id>> = twins
             .iter()
             .map(|(&q, ts)| (g.row(q).id(), ts.iter().filter(|&&t| t != q).map(|&t| g.row(t).id()).collect()))
@@ -4741,7 +5036,15 @@ impl<'c, 'a, R: SeatRow, S: CutSpec<R>> Seats<'c, 'a, R, S> {
             })
             .collect();
         // a seating behind the reader's line does not stand for it and takes no part in C4
-        let mut beaten = if elections { ecx.beaten(&stale) } else { BTreeSet::new() };
+        let mut beaten = if elections {
+            // the acceptances that stand (CC 4.5.13), the adopter's answer: none, where it gives none
+            let mut untaken = memo_e.not_taken();
+            untaken.extend(stale.iter().map(|&i| g.row(i).id().clone()));
+            let stands = spec.election_stands(c, law, &stale, &untaken).unwrap_or_default();
+            cs.iter().copied().filter(|&i| is_election(law, g.row(i)) && !stands.contains(&i)).collect()
+        } else {
+            BTreeSet::new()
+        };
         // a self roster's counted change stands at this reading only where its count is met over the rows of the reading,
         // the answers among them ([`quorum_standing`], CC 3.3.6.4: "a strict majority of the roster approving gives
         // landed at once"); one that does not seats nothing and cuts nothing, and a row built on it is void with it
@@ -4847,7 +5150,7 @@ impl<'c, 'a, R: SeatRow, S: CutSpec<R>> Seats<'c, 'a, R, S> {
         };
         let mut regrown: BTreeSet<usize> = BTreeSet::new();
         // one gate memo for the re-counts of this build and of every build below them
-        let local_g = MembersAt::<R>::default();
+        let local_g = MembersAt::<R>::with_lone(&judged);
         let regate = cache.unwrap_or(&local_g);
         for _ in 0..=cand.len() {
             let mut vn: BTreeSet<usize> = stale.clone();
@@ -4878,7 +5181,7 @@ impl<'c, 'a, R: SeatRow, S: CutSpec<R>> Seats<'c, 'a, R, S> {
         }
         // a moderator's lone removal is an act under its `moderate` standing, live only while the end rule
         // says it is in force
-        let local = MembersAt::<R>::default();
+        let local = MembersAt::<R>::with_lone(&judged);
         let mut dropped = match drop {
             Some(d) => d.clone(),
             None => out_of_force(c, law, spec, own, &by, &unseats, cache.unwrap_or(&local)),
@@ -4955,6 +5258,12 @@ impl<'c, 'a, R: SeatRow, S: CutSpec<R>> Seats<'c, 'a, R, S> {
             })
             .map(|w| (w.at, alias_obj(&hm, w.obj.clone())))
             .collect();
+        // a family's lone admission that LANDED and stands seats its person as a member (CC 3.3.4): read only where a landing
+        // of a membership proposal is held (one cheap scan), and never inside a reading of the persons it is judged by
+        let family_win: Vec<LandedWindow<R>> =
+            if lone { family_lone_landings(c, law, spec, &stale, &judged, &|i| cut.counts(i)) } else { Vec::new() };
+        let mut lone_tips = lone_tips;
+        lone_tips.extend(family_win.iter().map(|w| (w.at, alias_obj(&hm, w.obj.clone()))));
         let landed = landed_evictions(c, law, spec, &landed_win);
         let unseated = |oi: usize, k: &R::Key, sc: Sc<'a, R::Word>| {
             if landed.iter().any(|e| {
@@ -5495,6 +5804,40 @@ impl<'c, 'a, R: SeatRow, S: CutSpec<R>> Seats<'c, 'a, R, S> {
                 }
             }
         }
+        // and the same ends reading ends it (a later counted or landed eviction, or a removal, with the landing in its past)
+        for w in family_win.iter() {
+            let (i, p) = (w.at, g.row(w.opener));
+            let [k] = p.to() else { continue };
+            let o = alias_obj(&hm, w.obj.clone());
+            // the person's own end of their stay (a resignation) with the landing in its past ends the seat as it ends any
+            let resigned = left.iter().any(|(wi, k2, room)| k2 == k && *room == o && g.in_past(i, *wi));
+            let ended = resigned
+                || unseats.iter().any(|(u, uo)| {
+                    let ur = g.row(*u);
+                    ur.to().contains(k)
+                        && uo.as_ref() == Some(&o)
+                        && ur.scope().is_some_and(|x| x.as_ref() == w.scope.as_ref())
+                        && g.in_past(i, *u)
+                })
+                || landed.iter().any(|e| {
+                    e.target == *k
+                        && alias_obj(&hm, e.obj.clone()) == o
+                        && e.scope.as_ref() == w.scope.as_ref()
+                        && g.in_past(i, e.at)
+                });
+            if !ended {
+                recs.push(Live {
+                    offer: g.row(i).id().clone(),
+                    k: k.clone(),
+                    scope: w.scope.clone(),
+                    obj: o.clone(),
+                    depth: 0,
+                    root: Root::Group(o.clone()),
+                    roots: BTreeSet::from([Root::Group(o.clone())]),
+                });
+                duty.push(false);
+            }
+        }
         Seats {
             c,
             cut,
@@ -5556,6 +5899,10 @@ impl<'c, 'a, R: SeatRow, S: CutSpec<R>> Seats<'c, 'a, R, S> {
     /// asks this: the pair is the contest, and a deciding row naming both ends it. `seat.Seats.contested`.
     pub fn contested(&self) -> &BTreeSet<(R::Id, R::Id)> {
         &self.contested
+    }
+    /// The ends this roster takes: (key, row, object) for each counted removal that stands and each key's own end of its stay.
+    pub(crate) fn ended(&self) -> &[(R::Key, usize, ObjOf<R>)] {
+        &self.ended
     }
     /// The counted acts that do not count for this reader.
     pub fn stale(&self) -> &BTreeSet<usize> {
@@ -6154,8 +6501,12 @@ impl<'c, 'a, R: SeatRow, S: CutSpec<R>> Seats<'c, 'a, R, S> {
     /// * A key some tip adds is in where the counted offer that adds it meets its count on the voices of keys
     ///   the fold seats, over the members at its heads that the fold seats: a least fixed point from the common
     ///   keys.
-    /// * Tips that differ in protocol or policy ([`SeatRow::regime`]) do not fold: the answer is then the keys
-    ///   common to them ([`Seats::tips_common`]).
+    /// * Tips that differ in protocol or policy do not fold: the answer is then the keys common to them. The regime of a tip
+    ///   is the record version in force there, compared on its `consensus_protocol`, [`SeatRow::regime_entrenched`],
+    ///   [`SeatRow::regime_policy`] and [`SeatRow::regime_membership`] (CC 2.7.8), and a founders' seating; with no acts
+    ///   table, the row's stated [`SeatRow::regime`]. Two tips under one record version are equal with nothing read; a
+    ///   member the host does not read ([`Fact::Unread`]) is equal to nothing but itself, so two versions that leave it
+    ///   unread wait.
     pub fn tips_fold(&self, s: &str, o: &ObjOf<R>) -> Option<BTreeSet<R::Key>> {
         let o = &self.al(o);
         let at = (String::from(s), o.clone());
@@ -6200,21 +6551,33 @@ impl<'c, 'a, R: SeatRow, S: CutSpec<R>> Seats<'c, 'a, R, S> {
                         && role_of(r).is_some_and(|x| x.as_ref() == "founder")
                         && !r.to().is_empty()))
         };
-        let regimes: BTreeSet<(Option<&R::Word>, Option<usize>)> = tp
+        let founding_row: Option<&R> = match o {
+            Obj::Row(i) => g.idx(i).map(|x| g.row(x)),
+            Obj::Key(_) => None,
+        };
+        let regimes: BTreeSet<Regime<'_, R>> = tp
             .iter()
             .map(|&t| {
                 let own = founders(t).then_some(t);
                 if self.law.acts.is_none() {
-                    return (g.row(t).regime(), own);
+                    return (g.row(t).regime(), Held::Absent, Held::Absent, Held::Absent, own);
                 }
                 // a tip that is itself a change of the record's protocol is under its NEW protocol, so tips on either
                 // side of the change are two regimes and wait (the text's wait rule, the ruling of 2026-11-27)
                 if is_amendment(g.row(t), o) {
-                    return (g.row(t).consensus_protocol(), own);
+                    let (p, e, po, m) = record_regime(Some(g.row(t)), founding_row);
+                    return (p, e, po, m, own);
                 }
-                let anc: Vec<usize> = in_past_of(g, self.c.cs().iter().copied(), t);
+                // the past as a roster reads it ([`head_anc`]): the founding records of one key are one genesis head, so a tip under
+                // any of them has the head's record in its past and is under the head's regime, not under none
+                let anc: Vec<usize> = if self.hm.is_empty() {
+                    in_past_of(g, self.c.cs().iter().copied(), t)
+                } else {
+                    head_anc(g, &self.hm, t).into_iter().filter(|&q| self.c.concluded(q)).collect()
+                };
                 let pt = Past::new(g, t, &anc);
-                (protocol_of(&pt, self.law, self.spec, o), own)
+                let (p, e, po, m) = record_regime(protocol_record(&pt, self.law, self.spec, o), founding_row);
+                (p, e, po, m, own)
             })
             .collect();
         if regimes.len() > 1 {
@@ -6269,7 +6632,23 @@ impl<'c, 'a, R: SeatRow, S: CutSpec<R>> Seats<'c, 'a, R, S> {
                 let Some(i) = g.idx(off) else { return false };
                 let r = g.row(i);
                 if r.conf() != Some(Conf::Group) {
-                    return seated.contains(r.signer()) || !union.contains(r.signer());
+                    // a family's lone landing is its proposer's, as a PERSON: the landing's signer is read as the person it
+                    // speaks for, so a counted removal of the proposer beside the landing holds the admitted person out
+                    // of the fold (CC 3.3.4, the ruling of 2026-12-25)
+                    let lone = r
+                        .landing()
+                        .and_then(|(op, _)| g.idx(op))
+                        .is_some_and(|x| g.row(x).seat_kind() == SeatKind::Proposal);
+                    let who: R::Key = if lone {
+                        let anc: Vec<usize> = in_past_of(g, self.c.cs().iter().copied(), i);
+                        let rows: Vec<&R> = anc.iter().map(|&q| g.row(q)).collect();
+                        Persons::over(&rows, self.law, self.spec, Some(o), kv_of::<R, _>(self.spec))
+                            .voice(r.signer())
+                            .unwrap_or_else(|| r.signer().clone())
+                    } else {
+                        r.signer().clone()
+                    };
+                    return seated.contains(&who) || !union.contains(&who);
                 }
                 // a vote is judged at the past of the row it is on (D11, R3b): a change of a device list or a voice's list of
                 // room keys that stands was counted there with its answers ([`quorum_standing`]) and is not counted again
@@ -7145,7 +7524,10 @@ pub(crate) fn object_of<'r, R: SeatRow + 'r>(r: &'r R, get: &dyn Fn(&R::Id) -> O
 /// The rows as a concluded set of their own (each taken as concluded), over the ancestry of the graph they come from: `order` is its
 /// extra ancestry ([`Graph::order`], [`Past::order`], [`CutSpec::order`]), so a rebuild keeps an order only an answer of a store states.
 /// Nothing is added that runs through a row left out.
-fn concluded_in<'a, R: Row>(order: &[(R::Id, R::Id)], rows: impl IntoIterator<Item = &'a R>) -> Concluded<'a, R> {
+pub(crate) fn concluded_in<'a, R: Row>(
+    order: &[(R::Id, R::Id)],
+    rows: impl IntoIterator<Item = &'a R>,
+) -> Concluded<'a, R> {
     Concluded::with(Graph::with_order(rows, order.iter().map(|(b, a)| (b, a))), None)
 }
 
@@ -7426,6 +7808,92 @@ fn landed_windows_over<R: SeatRow, S: CutSpec<R>>(
     head_current(c, law, spec, ws)
 }
 
+/// The length of the window of family proposal `o`, in the law's instant units ([`SeatLaw::ticks_per_second`]): the policy
+/// member `lone_admit_window_secs` of the family's record version in force at the head the proposal names (the founding
+/// record, or the newest change of the record in that head's past; versions that disagree read as none), never under
+/// [`LONE_ADMIT_FLOOR_SECS`]. `rows`: the concluded rows read (indices into `g`). `None`: no window ever elapses, because the
+/// length is not known: the adapter reads no such field ([`LoneWindow::Unread`]) in a version the reading depends on, a head
+/// is not held, or the length overflows an instant. A fact not given never gives the shorter window. The Python twin is
+/// `seat.lone_admit_secs`.
+pub(crate) fn lone_window_ticks<R: SeatRow, S: CutSpec<R>>(
+    g: &Graph<'_, R>,
+    rows: &[usize],
+    law: &SeatLaw,
+    spec: &S,
+    o: &R,
+) -> Option<i64> {
+    let obj = o.obj()?;
+    let hs: Vec<usize> = o.head().iter().map(|h| g.idx(h)).collect::<Option<Vec<usize>>>()?;
+    let anc: Vec<usize> = rows.iter().copied().filter(|&q| hs.iter().any(|&h| q == h || g.in_past(q, h))).collect();
+    let pp = Past::new(g, g.idx(o.id())?, &anc);
+    let versions = record_versions(&pp, law, spec, &obj);
+    let stated: Vec<LoneWindow> = versions.iter().map(|v| v.lone_admit_window()).collect();
+    if stated.is_empty() || stated.contains(&LoneWindow::Unread) {
+        return None;
+    }
+    // versions of the record that stand together at the head and differ (a fork of it) give the LONGEST window stated, an
+    // unstated one being the floor: a fork never gives a shorter window than either branch
+    let secs = stated
+        .iter()
+        .map(|w| match w {
+            LoneWindow::Secs(n) => (*n).max(LONE_ADMIT_FLOOR_SECS),
+            _ => LONE_ADMIT_FLOOR_SECS,
+        })
+        .max()
+        .unwrap_or(LONE_ADMIT_FLOOR_SECS);
+    i64::try_from(secs).ok()?.checked_mul(ticks_per_second(law))
+}
+
+/// Whether landing `landing` of a family's lone admission comes at least `window` after its held row `held`, by the two rows'
+/// own stated instants ([`SeatRow::asserted`]); either missing, no window known, or an overflow: not elapsed.
+pub(crate) fn lone_elapsed<R: SeatRow>(held: &R, landing: &R, window: Option<i64>) -> bool {
+    match (held.asserted(), landing.asserted(), window) {
+        (Some(a), Some(b), Some(w)) => b.checked_sub(a).is_some_and(|d| d >= w),
+        _ => false,
+    }
+}
+
+/// A family's lone admissions of a member that LANDED and stand (CC 3.3.4 "A member whose keys are lost", CC 3.3.6.4, CC 4.5.13;
+/// the Python twin is `seat.family_lone_landings`): each concluded landing outside `stale` that says `landed` of a concluded
+/// membership proposal ([`SeatKind::Proposal`]) and that [`CutSpec::family_lone_stands`] answers for (its window's outcome
+/// under the recount is `landed`, it is one of the landings that state it, and no line of the page gives a reason against it:
+/// [`crate::window::lone_reason`]). Its person is seated as a member by the landing, which is a roster head and ends no
+/// other seat. With no such landing held it is one scan of the concluded rows. The scope is `member`. A spec that does not
+/// answer [`CutSpec::family_lone_stands`] gets none.
+pub(crate) fn family_lone_landings<R: SeatRow, S: CutSpec<R>>(
+    c: &Concluded<'_, R>,
+    law: &SeatLaw,
+    spec: &S,
+    stale: &BTreeSet<usize>,
+    memo: &LoneMemo<R::Id>,
+    cut_counts: &dyn Fn(usize) -> bool,
+) -> Vec<LandedWindow<R>> {
+    let g = &c.g;
+    let lone_of = |i: usize| -> Option<usize> {
+        let (op, says) = g.row(i).landing()?;
+        let pi = g.idx(op)?;
+        (says.as_ref() == "landed" && g.row(pi).seat_kind() == SeatKind::Proposal).then_some(pi)
+    };
+    if !c.cs().iter().any(|&i| lone_of(i).is_some()) {
+        return Vec::new();
+    }
+    c.cs()
+        .iter()
+        .copied()
+        .filter(|i| !stale.contains(i))
+        .filter_map(|i| {
+            let pi = lone_of(i).filter(|&pi| c.concluded(pi))?;
+            let obj = g.row(pi).obj()?;
+            spec.family_lone_stands(c, law, i, memo, cut_counts).then(|| LandedWindow {
+                at: i,
+                opener: pi,
+                obj,
+                scope: R::word("member"),
+            })
+        })
+        .collect()
+}
+
 /// The landed windows whose change is still at the head it names (H1): a landing seats or ends only where the head its
 /// proposal names is the newest counted change over the roster in the landing's own past (not counting the proposal's own
 /// landings), and no other landing of the same roster at that head is concurrent with it: two changes at one head, neither
@@ -7685,7 +8153,10 @@ pub fn agent_keys<R: SeatRow, S: CutSpec<R>>(c: &Concluded<'_, R>, law: &SeatLaw
 /// ([`Persons`]) both read it. The room key of an agent's voice is an agent's too ([`agent_voice_founding`]: the mark
 /// on the voice's founding row; ruled 2026-11-30): seated and speaking, in no count. The reference is
 /// `seat.registered_agents` / `seat.agent_keys`.
-fn registered_agents<'r, R: SeatRow + 'r>(law: &SeatLaw, rows: impl IntoIterator<Item = &'r R>) -> BTreeSet<R::Key> {
+pub(crate) fn registered_agents<'r, R: SeatRow + 'r>(
+    law: &SeatLaw,
+    rows: impl IntoIterator<Item = &'r R>,
+) -> BTreeSet<R::Key> {
     let mut out = BTreeSet::new();
     for q in rows {
         if q.seat_kind() == SeatKind::Offer
@@ -7989,7 +8460,7 @@ fn rosters_read<R: SeatRow, S: CutSpec<R>>(rows: &[&R], law: &SeatLaw, spec: &S)
     let by: BTreeMap<&R::Id, &R> = rows.iter().map(|q| (q.id(), *q)).collect();
     let get = |i: &R::Id| by.get(i).copied();
     let sc = concluded_in(spec.order(), rows.iter().copied());
-    let seats = Seats::build(&sc, law, spec, None, None, None);
+    let seats = Seats::build_plain(&sc, law, spec, None, None, None);
     // the one agent recognition: an agent seat over any room, or an agent registration ([`registered_agents`])
     let agents: BTreeSet<R::Key> =
         agent_keys_of(law, rows.iter().copied(), seats.recs().iter().map(|x| (&x.k, x.scope.as_ref())));
@@ -8237,12 +8708,7 @@ pub(crate) fn key_row_class<R: SeatRow>(c: &Concluded<'_, R>, r: &R) -> Option<K
 pub(crate) fn is_voice_row<R: SeatRow>(r: &R) -> bool {
     match r.seat_kind() {
         SeatKind::Offer | SeatKind::Unseat => r.conf() == Some(Conf::Group),
-        SeatKind::Cosign
-        | SeatKind::Ballot
-        | SeatKind::Decline
-        | SeatKind::Answer
-        | SeatKind::ElectionOpen
-        | SeatKind::HaltConfirmed => true,
+        SeatKind::Cosign | SeatKind::Ballot | SeatKind::Decline | SeatKind::Answer | SeatKind::HaltConfirmed => true,
         SeatKind::Other => {
             r.key_revocation().is_none() && (r.of().is_some() || r.answers().is_some() || r.landing().is_some())
         }
@@ -8255,7 +8721,7 @@ pub(crate) fn is_voice_row<R: SeatRow>(r: &R) -> bool {
 pub(crate) fn is_counted_row<R: SeatRow>(r: &R) -> bool {
     match r.seat_kind() {
         SeatKind::Offer | SeatKind::Unseat => r.conf() == Some(Conf::Group),
-        SeatKind::ElectionOpen | SeatKind::HaltConfirmed => true,
+        SeatKind::HaltConfirmed => true,
         _ => r.landing().is_some(),
     }
 }
@@ -10820,6 +11286,12 @@ pub(crate) fn reader_ends<R: SeatRow, S: CutSpec<R>>(
     let g = &c.g;
     let by: BTreeMap<&R::Id, &R> = c.cs().iter().map(|&i| (g.row(i).id(), g.row(i))).collect();
     let hm = head_map(law, c.cs().iter().map(|&i| g.row(i)));
+    let all_rows: Vec<&R> = c.cs().iter().map(|&i| g.row(i)).collect();
+    let in_p = |a: &R::Id, b: &R::Id| match (g.idx(a), g.idx(b)) {
+        (Some(a), Some(b)) => g.in_past(a, b),
+        _ => false,
+    };
+    let sg = signs_by_past(&all_rows, &in_p, law, spec);
     let mut lines: BTreeMap<ObjOf<R>, Vec<usize>> = BTreeMap::new();
     let mut out = BTreeSet::new();
     for &w in c.cs() {
@@ -10833,6 +11305,18 @@ pub(crate) fn reader_ends<R: SeatRow, S: CutSpec<R>>(
         }
         let Some(room) = object_of(t, &|i| by.get(i).copied()) else { continue };
         if !community(&by, &room) {
+            continue;
+        }
+        // CC 4.5.13 (ruled, pin rc24 0e67aeec): an end a holder signs of their own seat binds every reader that holds it, whatever head the
+        // reader has acknowledged, as a resignation does: a withdrawal signed by the holder, or by a live device of the holder's person,
+        // of the holder's own seat is never behind a line. What stays is an end somebody else signs (a conferrer's withdrawal of the
+        // offer another holds the seat by).
+        let holders: BTreeSet<R::Key> = if t.seat_kind() == SeatKind::Offer {
+            t.to().iter().cloned().collect()
+        } else {
+            BTreeSet::from([t.signer().clone()])
+        };
+        if sg(wr).iter().any(|k| holders.contains(k)) {
             continue;
         }
         let line = lines.entry(room.clone()).or_insert_with(|| {
@@ -10903,6 +11387,22 @@ pub fn members_in_scopes<R: SeatRow, S: CutSpec<R>>(
     heads: &[R::Id],
     scopes: &[&str],
 ) -> Vec<BTreeSet<R::Key>> {
+    members_in_scopes_with(rows, past, law, spec, obj, heads, scopes, None)
+}
+
+/// [`members_in_scopes`], sharing what a reading has judged of a family's lone landings ([`LoneMemo`]).
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn members_in_scopes_with<R: SeatRow, S: CutSpec<R>>(
+    rows: &[&R],
+    past: &dyn Fn(&R::Id, &R::Id) -> bool,
+    law: &SeatLaw,
+    spec: &S,
+    obj: &ObjOf<R>,
+    heads: &[R::Id],
+    scopes: &[&str],
+    judged: Option<&LoneMemo<R::Id>>,
+) -> Vec<BTreeSet<R::Key>> {
+    let state = judged.map(MembersAt::with_lone);
     let heads = counted_heads(law, heads, &|h| rows.iter().copied().find(|q| q.id() == h), past);
     if heads.is_empty() || !heads.iter().all(|h| rows.iter().any(|q| q.id() == h)) {
         return scopes.iter().map(|_| BTreeSet::new()).collect();
@@ -10929,7 +11429,7 @@ pub fn members_in_scopes<R: SeatRow, S: CutSpec<R>>(
         .filter(|q| at(q) || q.seat_kind() == SeatKind::Withdraw || acc.contains(q.id()) || ans.contains(q.id()))
         .collect();
     let sc = concluded_in(spec.order(), sub);
-    let seats = Seats::build(&sc, law, spec, None, None, None);
+    let seats = Seats::build(&sc, law, spec, None, None, state.as_ref());
     scopes.iter().map(|scope| seats.holders(scope, obj, None)).collect()
 }
 
@@ -10957,7 +11457,8 @@ pub fn left_in_past_by<R: SeatRow, S: CutSpec<R>>(
         // signer signs as
         if w.target().is_none() && w.resigns() {
             let by: BTreeMap<&R::Id, &R> = p.rows().map(|q| (q.id(), q)).collect();
-            let ends = |m: &R| m.scope().is_some_and(|s| s.as_ref() == scope);
+            let ends =
+                |m: &R| m.scope().is_some_and(|s| s.as_ref() == scope) || (scope == "member" && m.landing().is_some());
             if w.obj().as_ref() == Some(obj)
                 && resigned_stays_by(&by, &|a, b| p.past(a, b), w, &sw, &sg).iter().any(|o| ends(o))
             {
@@ -11008,7 +11509,8 @@ pub fn left_in_past<R: SeatRow>(p: &Past<'_, '_, R>, obj: &ObjOf<R>, scope: &str
         // a resignation names no target: it leaves the member and agent seats the stays it ends give its signer
         if w.target().is_none() && w.resigns() {
             let by: BTreeMap<&R::Id, &R> = p.rows().map(|q| (q.id(), q)).collect();
-            let ends = |m: &R| m.scope().is_some_and(|s| s.as_ref() == scope);
+            let ends =
+                |m: &R| m.scope().is_some_and(|s| s.as_ref() == scope) || (scope == "member" && m.landing().is_some());
             if w.obj().as_ref() == Some(obj)
                 && resigned_stays(&by, &|a, b| p.past(a, b), w).iter().any(|o| ends(o))
                 && !seated_after(p, obj, w.signer(), w.id(), ends)
@@ -12469,7 +12971,7 @@ impl Refusal {
 /// Whether the reply `q` (an acceptance or a decline) is withdrawn among `rows`: a withdrawal row naming it as target,
 /// signed by the reply's own signer (CC 3.1.3.2: "K's withdrawal of one reply ends the difference"; #121). A stranger's
 /// withdrawal of it is none.
-fn reply_withdrawn<R: SeatRow>(g: &Graph<'_, R>, rows: &[usize], q: &R) -> bool {
+pub(crate) fn reply_withdrawn<R: SeatRow>(g: &Graph<'_, R>, rows: &[usize], q: &R) -> bool {
     rows.iter().any(|&w| {
         let w = g.row(w);
         w.seat_kind() == SeatKind::Withdraw && w.target() == Some(q.id()) && w.signer() == q.signer()
@@ -12479,7 +12981,7 @@ fn reply_withdrawn<R: SeatRow>(g: &Graph<'_, R>, rows: &[usize], q: &R) -> bool 
 /// Key `k`'s live replies of `kind` (an acceptance or a decline) to proposal `pid` among the concluded `rows`: the
 /// replies not withdrawn by `k` among those rows ([`reply_withdrawn`]), the ONE reading of a reply, for [`admission`] and
 /// [`proposal_state`]. A widening is judged over its own causal past, so `rows` there are that past.
-fn live_replies<'a, R: SeatRow, S: CutSpec<R>>(
+pub(crate) fn live_replies<'a, R: SeatRow, S: CutSpec<R>>(
     g: &'a Graph<'_, R>,
     rows: &'a [usize],
     law: &SeatLaw,
@@ -12541,7 +13043,7 @@ fn reply_held<R: SeatRow, S: CutSpec<R>>(
 
 /// Whether the proposal's emitter withdrew it (the ordinary `withdraws`: a concluded withdrawal naming it as target,
 /// signed by the proposal's own signer): the ONE reading, for [`admission`] and [`proposal_state`].
-fn proposal_withdrawn<R: SeatRow>(g: &Graph<'_, R>, rows: &[usize], pid: &R::Id, pr: &R) -> bool {
+pub(crate) fn proposal_withdrawn<R: SeatRow>(g: &Graph<'_, R>, rows: &[usize], pid: &R::Id, pr: &R) -> bool {
     rows.iter().any(|&q| {
         let q = g.row(q);
         q.seat_kind() == SeatKind::Withdraw && q.target() == Some(pid) && q.signer() == pr.signer()
@@ -12551,7 +13053,8 @@ fn proposal_withdrawn<R: SeatRow>(g: &Graph<'_, R>, rows: &[usize], pid: &R::Id,
 /// The vouch: the proposal `pr` (held at index `pi`) over group `obj` has its emitter an active member at the head it
 /// names (Q11: that head, no instant), or a founder where the group counts its founders ([`counted_body`]): the ONE
 /// reading, for [`admission`] and [`proposal_state`].
-fn proposal_vouched<R: SeatRow, S: CutSpec<R>>(
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn proposal_vouched<R: SeatRow, S: CutSpec<R>>(
     g: &Graph<'_, R>,
     rows: &[usize],
     law: &SeatLaw,
@@ -12559,11 +13062,13 @@ fn proposal_vouched<R: SeatRow, S: CutSpec<R>>(
     pi: usize,
     pr: &R,
     obj: &ObjOf<R>,
+    judged: Option<&LoneMemo<R::Id>>,
 ) -> bool {
+    let state = judged.map(MembersAt::with_lone);
     let anc: Vec<usize> = in_past_of(g, rows.iter().copied(), pi);
     let pp = Past::new(g, pi, &anc);
     counted_body(&pp, law, spec, pr).is_some_and(|sc| {
-        let members = members_at(&pp, law, spec, obj, pr.head(), sc);
+        let members = members_at_c(&pp, law, spec, obj, pr.head(), sc, state.as_ref());
         // a device key of a member's person emits for it: one voice per person, as every count
         let rows: Vec<&R> = pp.rows().collect();
         let emitter: BTreeSet<R::Key> = core::iter::once(pr.signer().clone()).collect();
@@ -12584,6 +13089,44 @@ fn admission<R: SeatRow, S: CutSpec<R>>(
     a: &R,
     widening: Option<&R>,
 ) -> Result<(), Refusal> {
+    let facts =
+        widening.map(|w| Widening { obj: w.obj(), role: role_of(w), at: w.asserted(), id: w.id(), judged: None });
+    admission_over(g, rows, law, spec, k, a, facts)
+}
+
+/// What [`admission`] reads of the row that cites the acceptance: its object, role, stated instant and id. A counted
+/// widening is such a row; so is the landing of a family's lone admission (CC 3.3.4), which states no object or role of
+/// its own, so its proposal's are given.
+pub(crate) struct Widening<'w, R: SeatRow> {
+    /// The group the row seats its key in.
+    pub obj: Option<ObjOf<R>>,
+    /// The role it states.
+    pub role: Option<&'w R::Word>,
+    /// Its stated instant (`asserted_at`).
+    pub at: Option<i64>,
+    /// Its id (a widening is not its own spend).
+    pub id: &'w R::Id,
+    /// What the reading in hand has judged of a family's lone landings ([`LoneMemo`]).
+    pub judged: Option<&'w LoneMemo<R::Id>>,
+}
+
+impl<R: SeatRow> Widening<'_, R> {
+    /// The row's stated instant, as [`SeatRow::asserted`] says it of a counted widening.
+    fn asserted(&self) -> Option<i64> {
+        self.at
+    }
+}
+
+/// [`admission`] over the facts of the citing row.
+pub(crate) fn admission_over<R: SeatRow, S: CutSpec<R>>(
+    g: &Graph<'_, R>,
+    rows: &[usize],
+    law: &SeatLaw,
+    spec: &S,
+    k: &R::Key,
+    a: &R,
+    widening: Option<Widening<'_, R>>,
+) -> Result<(), Refusal> {
     let Some(pid) = a.answers().filter(|_| a.seat_kind() == SeatKind::Accept && reply_by(g, rows, law, spec, a, k))
     else {
         return Err(Refusal::AcceptanceMismatch);
@@ -12598,7 +13141,7 @@ fn admission<R: SeatRow, S: CutSpec<R>>(
     if pr.to() != core::slice::from_ref(k) {
         return Err(Refusal::AcceptanceMismatch);
     }
-    if widening.is_some_and(|w| w.obj().as_ref() != Some(&obj) || (role_of(w).is_some() && role_of(w) != role_of(pr))) {
+    if widening.as_ref().is_some_and(|w| w.obj.as_ref() != Some(&obj) || (w.role.is_some() && w.role != role_of(pr))) {
         return Err(Refusal::AcceptanceMismatch);
     }
     // the proposal's stated end is no valid end: nothing rests on it, before any reply, withdrawal or time is read
@@ -12619,21 +13162,21 @@ fn admission<R: SeatRow, S: CutSpec<R>>(
     if proposal_withdrawn(g, rows, pid, pr) {
         return Err(Refusal::ProposalExpired);
     }
-    match (pr.expires(), widening) {
+    match (pr.expires(), widening.as_ref()) {
         (None, _) => return Err(Refusal::ProposalExpired),
         (Some(e), Some(w)) if w.asserted().is_none_or(|t| t >= e) => return Err(Refusal::ProposalExpired),
         _ => {}
     }
     // the vouch: its emitter an active member at the head it names (Q11: that head, no instant), or a founder where
     // the group counts its founders ([`counted_body`])
-    let vouched = proposal_vouched(g, rows, law, spec, pi, pr, &obj);
+    let vouched = proposal_vouched(g, rows, law, spec, pi, pr, &obj, widening.as_ref().and_then(|w| w.judged));
     if !vouched {
         return Err(Refusal::ProposalUnresolved);
     }
     // (5): the acceptance is unspent: no widening in the past already seated its key by it
     let spent = rows.iter().any(|&q| {
         let q = g.row(q);
-        widening.is_none_or(|w| q.id() != w.id())
+        widening.as_ref().is_none_or(|w| q.id() != w.id)
             && q.seat_kind() == SeatKind::Offer
             && q.conf() == Some(Conf::Group)
             && q.obj().as_ref() == Some(&obj)
@@ -12688,7 +13231,8 @@ pub enum ProposalState<I> {
     /// A concluded widening seats the invitee through this proposal: it cites an acceptance of the proposal, over the
     /// proposal's group, and is not one of a contested pair. Several can stand (two acceptances of one proposal, each
     /// spent by its own widening; a contest a deciding row ended): the id is the least, a listing choice, the state
-    /// the same whichever is named.
+    /// the same whichever is named. A family's lone admission that landed and stands ([`crate::window::lone_admission`]) is
+    /// also one: the id is its landing's (the least where several stand).
     Joined(I),
     /// The invitee's acceptance is held and admits ([`widening_enabled`]'s `Ok`: vouched, the proposal not withdrawn;
     /// or spent only by a contested pair of widenings, which seat no one): no concluded widening yet.
@@ -12752,7 +13296,7 @@ pub fn proposal_state<R: SeatRow, S: CutSpec<R>>(
     let (Some(obj), [k]) = (pr.obj().filter(|_| pr.seat_kind() == SeatKind::Proposal), pr.to()) else {
         return ProposalState::NotAProposal;
     };
-    if !proposal_vouched(g, rows, law, spec, pi, pr, &obj) {
+    if !proposal_vouched(g, rows, law, spec, pi, pr, &obj, None) {
         return ProposalState::NotAProposal;
     }
     if !proposal_expiry_valid(law, pr) {
@@ -12780,7 +13324,8 @@ pub fn proposal_state<R: SeatRow, S: CutSpec<R>>(
             })
     };
     // a widening of a contested pair seats nobody
-    let contested = Seats::new(c, law, spec, None).contested().clone();
+    let seats = Seats::new(c, law, spec, None);
+    let contested = seats.contested().clone();
     let joined = rows
         .iter()
         .map(|&q| g.row(q))
@@ -12789,6 +13334,16 @@ pub fn proposal_state<R: SeatRow, S: CutSpec<R>>(
         .min();
     if let Some(w) = joined {
         return ProposalState::Joined(w.clone());
+    }
+    // a family's lone admission that landed and stands seats the person too: joined, the landing its row (the least where
+    // several stand)
+    let lone = family_lone_landings(c, law, spec, &BTreeSet::new(), &LoneMemo::default(), &|i| seats.cut().counts(i))
+        .into_iter()
+        .filter(|w| g.row(w.opener).id() == proposal)
+        .map(|w| g.row(w.at).id())
+        .min();
+    if let Some(l) = lone {
+        return ProposalState::Joined(l.clone());
     }
     if proposal_withdrawn(g, rows, proposal, pr) {
         return ProposalState::Withdrawn;
@@ -13332,7 +13887,7 @@ pub fn conclude<'a, R: SeatRow, S: CutSpec<R>>(
 ///
 /// No memo here is keyed by the graph's extra ancestry ([`Graph::order`], [`CutSpec::order`]): a cache is made for one reading, over one
 /// spec and one graph, whose order is constant, and every rebuild of that reading hands the same order on ([`concluded_in`], [`Graph::sub`]).
-struct MembersAt<R: SeatRow> {
+pub(crate) struct MembersAt<R: SeatRow> {
     memo: RefCell<MembersMemo<R>>,
     // per (head, object, key, scope): the seats that give the key the removing standing at the head, and the duty holders
     // (a family's members) there
@@ -13341,15 +13896,14 @@ struct MembersAt<R: SeatRow> {
     // rows are concluded for ([`for_reader`])
     void: RefCell<Vec<BTreeSet<<R as Row>::Id>>>,
     rvoid: RefCell<BTreeSet<<R as Row>::Id>>,
-    // per election seating: its election's key, its electorate and its set, read over its own past
-    // keyed by the seating, the rows of its past, and the taken view it was read under (election::ViewKey): never
-    // by the seating alone, since one memo serves several readings (a reader's line, the roster's void, a sub-set)
-    views: RefCell<BTreeMap<election::ViewKey<R>, election::View<R>>>,
     // the concurrent founders' amendments the reader holds ([`held_pairs`]): each line's later founders' count reads
     // the founders common to the two (C2)
     rpairs: RefCell<Vec<HeldPair<R>>>,
     // the seat ends behind the reader's line ([`reader_ends`]): no vacancy end for it (H4, the election)
     pub(crate) rends: RefCell<BTreeSet<<R as Row>::Id>>,
+    // the lock's verdict on a room in one past, for the whole pass (`vote::lock_stops`): keyed by the rows of the past and the room, never
+    // by a digest. A MembersAt serves ONE reading with ONE spec, so the host's facts are the same for every entry
+    pub(crate) locks: RefCell<BTreeMap<(Vec<<R as Row>::Id>, ObjOf<R>), bool>>,
     // a roster merge's count on one named tip: the tip it is counted at (its heads read as that tip alone, and it
     // seats no key of its own there: counted as an admission at the tip is)
     merge_tip: RefCell<Option<<R as Row>::Id>>,
@@ -13375,6 +13929,8 @@ struct MembersAt<R: SeatRow> {
     // [`quorum_standing`] per self-roster change, the rows it is read over (its past and its answers) and the reading
     // state (as `gates`): the model's `_STAND_MEMO`
     stands: RefCell<BTreeMap<GateKey<R>, Quorum>>,
+    // what was judged of a family's lone landings ([`LoneMemo`]): shared by every build below the one that made it
+    lone: LoneMemo<<R as Row>::Id>,
 }
 
 /// What [`Persons`] reads of its rows: for each key the persons it is a live key of (the signer of each founding record),
@@ -13447,6 +14003,15 @@ type GateKey<R> = (
 type HeldPair<R> = (<R as Row>::Id, <R as Row>::Id, BTreeSet<<R as Row>::Key>, ObjOf<R>);
 
 impl<R: SeatRow> MembersAt<R> {
+    /// The rows the reader's roster does not TAKE: the roster's own S'' void, the reader's line void and the seat ends behind its
+    /// line, and what the reading left untaken (`seat.py` `taken`).
+    pub(crate) fn not_taken(&self) -> BTreeSet<R::Id> {
+        let mut v = self.untaken.borrow().clone();
+        v.extend(self.rvoid.borrow().iter().cloned());
+        v.extend(self.rends.borrow().iter().cloned());
+        v
+    }
+
     /// The changes void for the row being read: its own (S'') and its reader's.
     fn current_void(&self) -> BTreeSet<R::Id> {
         let mut v = self.void.borrow().last().cloned().unwrap_or_default();
@@ -13468,9 +14033,9 @@ impl<R: SeatRow> Default for MembersAt<R> {
             standing: RefCell::default(),
             void: RefCell::default(),
             rvoid: RefCell::default(),
-            views: RefCell::default(),
             rpairs: RefCell::default(),
             rends: RefCell::default(),
+            locks: RefCell::default(),
             merge_tip: RefCell::default(),
             recount_heads: RefCell::default(),
             untaken: RefCell::default(),
@@ -13479,11 +14044,17 @@ impl<R: SeatRow> Default for MembersAt<R> {
             persons: RefCell::default(),
             lone_acts: RefCell::default(),
             stands: RefCell::default(),
+            lone: LoneMemo::default(),
         }
     }
 }
 
 impl<R: SeatRow> MembersAt<R> {
+    /// A fresh reading state that keeps what is already judged of a family's lone landings.
+    pub(crate) fn with_lone(lone: &LoneMemo<R::Id>) -> Self {
+        MembersAt { lone: lone.clone(), ..Self::default() }
+    }
+
     /// The key a gate answer is kept under: `id`, `duty`, and every reading state a Seats build reads.
     fn gate_key(&self, id: &R::Id, duty: bool, past: Vec<R::Id>) -> GateKey<R> {
         (
@@ -13807,6 +14378,7 @@ fn change_h<R: SeatRow>(
 /// opener over `obj`, held in `p`.
 fn landed_change<R: SeatRow>(
     p: &Past<'_, '_, R>,
+    law: &SeatLaw,
     q: &R,
     obj: &ObjOf<R>,
     stands: &dyn Fn(&R) -> bool,
@@ -13815,7 +14387,12 @@ fn landed_change<R: SeatRow>(
     q.landing().is_some_and(|(op, says)| {
         says.as_ref() == "landed"
             && p.get(op).is_some_and(|o| {
-                (o.evicts().is_some() || o.adds().is_some())
+                // a family's lone admission is a counted change of it as well (CC 3.3.4): its landing is a roster head
+                (o.seat_kind() == SeatKind::Proposal
+                    && o.obj().as_ref() == Some(obj)
+                    && kind_of(law, &|i: &R::Id| p.get(i), obj) == Some(CommunityKind::Family)
+                    && force(q))
+                    || (o.evicts().is_some() || o.adds().is_some())
                     && o.obj().as_ref() == Some(obj)
                     // a proposal that landed by its count is the head, not its landing
                     && !(self_roster_change(o) && stands(o))
@@ -13831,7 +14408,16 @@ fn landed_change<R: SeatRow>(
 /// reader answers alike. The reference is `seat.landing_in_force`.
 fn landing_in_force<R: SeatRow, S: CutSpec<R>>(p: &Past<'_, '_, R>, law: &SeatLaw, spec: &S, l: &R) -> bool {
     let c = concluded_in(p.order(), p.rows());
-    c.g.idx(l.id()).is_none_or(|i| spec.landing_stands(&c, law, i, &|_| true))
+    c.g.idx(l.id()).is_none_or(|i| {
+        // a family's lone landing is in force only where the window stands for it and no line of the page is against it
+        let lone =
+            l.landing().and_then(|(op, _)| c.g.idx(op)).is_some_and(|x| c.g.row(x).seat_kind() == SeatKind::Proposal);
+        if lone {
+            spec.family_lone_stands(&c, law, i, &LoneMemo::default(), &|_| true)
+        } else {
+            spec.landing_stands(&c, law, i, &|_| true)
+        }
+    })
 }
 
 /// A one-key conferral of a duty over a room: an offer of `Conf::Own` or `Conf::Seat` over `obj`, not its founding
@@ -13928,7 +14514,7 @@ fn newer_head_in_past_g<R: SeatRow>(
         alias_obj(&hm, obj.clone()) != alias_obj(&hm, Obj::Row(h.clone()))
             && !p.get(h).is_some_and(|q| {
                 (change_h(law, q, obj, room.as_deref(), &hm) && stands(q))
-                    || landed_change(p, q, obj, stands, &|_| true)
+                    || landed_change(p, law, q, obj, stands, &|_| true)
             })
     }) {
         return true;
@@ -13941,7 +14527,7 @@ fn newer_head_in_past_g<R: SeatRow>(
     let list = !heads.is_empty() && is_self_kind(kind_of(law, &|i: &R::Id| p.get(i), obj));
     p.rows().any(|q| {
         ((change_h(law, q, obj, room.as_deref(), &hm) && stands(q))
-            || (lone && landed_change(p, q, obj, stands, force)))
+            || (lone && landed_change(p, law, q, obj, stands, force)))
             && !heads.iter().any(|&h| h == q.id() || p.past(q.id(), h))
             && (!list || heads.iter().any(|&h| p.past(h, q.id())))
             && !void.contains(q.id())
@@ -14121,7 +14707,16 @@ fn count_under<R: SeatRow, S: CutSpec<R>>(
     }
     if pol == Some(Policy::Ranked) {
         // the election's seating (C1 to C5): its electorate read at its election's vacancy, not at a head
-        return is_offer && election::count(p, law, spec, cache);
+        if !is_offer {
+            return false;
+        }
+        // the election's own rule, over the acceptance's concluded causal past alone (`vote`): the adopter answers it
+        let sub = concluded_in(p.order(), p.rows().chain(core::iter::once(r)));
+        let Some(ri) = sub.g.idx(r.id()) else { return false };
+        let past: Vec<usize> = sub.cs().iter().copied().filter(|&q| sub.g.in_past(q, ri)).collect();
+        // whether an acceptance concludes is read in its own causal past alone, alike on every node (CC 4.5.13, "One result on every node"):
+        // a reader's line, void and seat ends decide nothing here, so nothing is left untaken
+        return spec.election_counts(&sub, law, ri, &past, &BTreeSet::new());
     }
     let mut mem = count_members_in(p, law, spec, cache, f.body);
     if let Some((m, n)) = f.infra {
@@ -14360,10 +14955,6 @@ fn seat_rule_with<R: SeatRow, S: CutSpec<R>>(
     waits: Option<&RefCell<Option<R::Id>>>,
 ) -> bool {
     let r = p.row();
-    // an election's opening is counted by its own rule (rules 1 and 2 of the election close)
-    if r.seat_kind() == SeatKind::ElectionOpen {
-        return election::open_concludes(p, law, spec, cache);
-    }
     let by: BTreeMap<&R::Id, &R> = p.rows().map(|q| (q.id(), q)).collect();
     if end_of_ended(p, law, spec, &by, r) {
         return false; // (2): no second end of a seat
@@ -14507,6 +15098,11 @@ fn seat_rule_with<R: SeatRow, S: CutSpec<R>>(
                     if is_offer && !duty_gate(law, spec, &by, p, r) {
                         return false; // CC 4.5.4: a duty is placed by its holders' count or an election
                     }
+                    // CC 4.5.13: a locked room (no duty holder in the row's causal past) admits, removes and acts on nothing but what
+                    // `LOCK_CLASSES` exempts (the election's own rows, a resignation, a person's withdrawal of their own row)
+                    if vote::lock_stops(p, law, spec, cache, r) {
+                        return false; // `community_locked`
+                    }
                     // the changes void for this row (S'') are no heads of it and add nothing to its members; the
                     // pass's cache carries them down (a cache of its own where the caller gave none)
                     let local = MembersAt::<R>::default();
@@ -14559,6 +15155,8 @@ fn seat_rule_with<R: SeatRow, S: CutSpec<R>>(
         }
         // an offer is accepted by its invited person from any live device (R1): the signer signs as the person, read in the
         // acceptance's own past
+        // CC 4.5.13: the joiner's answer to an admission, and every acceptance of one, is stopped in a locked room (`community_locked`)
+        SeatKind::Accept | SeatKind::Proposal if vote::lock_stops(p, law, spec, cache, r) => false,
         SeatKind::Accept => match r.of() {
             None => true,
             Some(o) => by.get(o).is_some_and(|o| {

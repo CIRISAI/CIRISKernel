@@ -50,12 +50,12 @@ PA4 = ST.offer("pa4", "p1", "p3", "self", "PS", "group", ("pa2",), head=("pa2",)
                cosigners=("p3", "p2"))
 P4S = ST.offer("P4S", "p4", ("p4",), "self", "@", "self")
 TS = ST.offer("TS", "t1", ("t1",), "self", "@", "self")
-F = ST.found("f", "o1", ["o1", "p1"], cosigners=("p1",))                    # room f: o1 and p1
-G = ST.found("g", "p1", ["p1", "z"], cosigners=("z",))                      # room g: p1 and z; o1 is not in it
-F0 = ST.found("f0", "o1", ["o1"])                                           # room f0: o1, then p1
+F = ST.found("f", "o1", ["o1", "p1"], {"moderate": ("o1",)}, cosigners=("p1",))                    # room f: o1 and p1
+G = ST.found("g", "p1", ["p1", "z"], {"moderate": ("p1",)}, cosigners=("z",))                      # room g: p1 and z; o1 is not in it
+F0 = ST.found("f0", "o1", ["o1"], {"moderate": ("o1",)})                                           # room f0: o1, then p1
 ADD = ST.offer("addp", "o1", "p1", "member", "f0", "group", ("f0",), head=("f0",), cosigners=("p1", "o1"))
-FX = ST.found("fx", "o1", ["o1", "X", "p1"], cosigners=("X", "p1"))         # room fx: o1, the peer's node X, p1
-H = ST.found("H", "p1", ["p1", "z", "y"], cosigners=("z", "y"))             # room H: p1, z, y; o1 is not in it
+FX = ST.found("fx", "o1", ["o1", "X", "p1"], {"moderate": ("o1",)}, cosigners=("X", "p1"))         # room fx: o1, the peer's node X, p1
+H = ST.found("H", "p1", ["p1", "z", "y"], {"moderate": ("p1",)}, cosigners=("z", "y"))             # room H: p1, z, y; o1 is not in it
 BX = ST.offer("bX", "X", "p1", "owner", "X", "self", ("PS",), cosigners=("p1",))               # X is p1's node
 BX2 = ST.offer("bX2", "X", "t1", "owner", "X", "self", ("TS",), cosigners=("t1",))             # and t1's, as a second owner
 BXO = ST.offer("bXo", "X", "o1", "owner", "X", "self", ("OS",), cosigners=("o1",))             # and o1's
@@ -79,7 +79,7 @@ RB_X3 = ST.offer("rbx3", "X", "xk3", "owner", "X", "self", ("VXK3",), cosigners=
 RN, RN2, RN3 = [VK_, RB_N], [VK2, RB_N2], [VK3, RB_N3]
 RX, RX2, RX3 = [VXK, RB_X], [VXK2, RB_X2], [VXK3, RB_X3]
 BC = ST.offer("bc", "Y", "o1", "owner", "Y", "self", ("OS",), cosigners=("o1",), for_key="t1")        # a contact of o1's person: t1
-FT = ST.found("ft", "o1", ["o1", "t1"], cosigners=("t1",))                                          # a room o1 and t1 are in
+FT = ST.found("ft", "o1", ["o1", "t1"], {"moderate": ("o1",)}, cosigners=("t1",))                                          # a room o1 and t1 are in
 BASE = [OS, OA2, BN, PS, PA2, PA4, P4S, TS, F, G, F0, ADD, H]
 PAST = ("PS", "pa2", "pa4", "OS", "oa2", "bN", "TS")
 
@@ -120,7 +120,7 @@ def BR(for_key=None):
 
 VN, HEAD_N = RK.voice_rows("vN", ["dN0", "dN1"])
 VZ, HEAD_Z = RK.voice_rows("vZ", ["dZ0", "dZ1"])
-PG = ST.found("pg", "p1", ["p1"], membership="private")                           # a private room
+PG = ST.found("pg", "p1", ["p1"], {"moderate": ("p1",)}, membership="private")                           # a private room
 VM, HEAD_M = RK.voice_rows("vM", ["dM0", "dM1"])                                   # the same person's second voice (it started over)
 VOICE_N = {"voices": {"pg": "dN0"}}                                                 # the binding: N's person's voice in room pg (never a row)
 
@@ -308,13 +308,13 @@ CASES = [
          [REF, R("c0", "p1"), FT, R("h", "t1", ("TS", "ft"), extra=("c0",))], "c0", TAKEN, effects=[("known", "t1", True)]),
     case("5: a fresh key names the post: not taken", [REF, R("c0", "p1"), R("h", "fr", extra=("c0",))], "c0", NOT("rf1"), effects=[("known", "fr", False)]),
     case("5: the same fresh key, later seated in a room the node's person is in: taken",
-         [REF, R("c0", "p1"), ST.found("fz", "o1", ["o1", "fr"], cosigners=("fr",)), R("h", "fr", ("fz",), extra=("c0",))], "c0", TAKEN,
+         [REF, R("c0", "p1"), ST.found("fz", "o1", ["o1", "fr"], {"moderate": ("o1",)}, cosigners=("fr",)), R("h", "fr", ("fz",), extra=("c0",))], "c0", TAKEN,
          effects=[("known", "fr", True)]),
     case("5: the same fresh key, made a contact: taken",
          [REF, R("c0", "p1"), ST.offer("bcf", "Y", "o1", "owner", "Y", "self", ("OS",), cosigners=("o1",), for_key="fr"), R("h", "fr", extra=("c0",))],
          "c0", TAKEN, effects=[("known", "fr", True)]),
     case("5: a member who left the shared room no longer counts: not taken",
-         [REF, R("c0", "p1"), ST.found("ft", "o1", ["o1", "t1", "y"], cosigners=("t1", "y")),
+         [REF, R("c0", "p1"), ST.found("ft", "o1", ["o1", "t1", "y"], {"moderate": ("o1",)}, cosigners=("t1", "y")),
           ST.unseat("lv", "o1", "t1", "member", "ft", "group", ("ft",), head=("ft",), cosigners=("y",)),
           R("h", "t1", ("TS", "ft"), extra=("c0",))], "c0", NOT("rf1"), effects=[("known", "t1", False)]),
     case("5: a row of several voices names by each: one known voice is enough",

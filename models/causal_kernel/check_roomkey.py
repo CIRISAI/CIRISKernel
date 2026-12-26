@@ -31,6 +31,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 sys.dont_write_bytecode = True
 import roomkey as RK   # noqa: E402
+import seat as _SEAT; _SEAT.LAW_LOCK[0] = "not_read"   # law.lock: these worlds test the count; the lock has its own checks (check_election.py)  # noqa: E402,E702
 
 PROCS = 3
 UPTO = 17

@@ -847,20 +847,22 @@ CASES += [
 ]
 
 
-# E6 (charter, the ruling's reading 1): an election seating beside a conferral, in check_election_close's honest world
-import check_election_close as EC  # noqa: E402
+# E6 (charter, the ruling's reading 1): an election seating beside a conferral, in check_election's honest world (a world
+# written before the election as it is now, read with its set, its head and its window: election_worlds.opened)
+import check_election as EC  # noqa: E402
+import election_worlds as ELW  # noqa: E402
 _G5L = dict(EC.G5, licence_classes=((M, False),))
-_ELECT = [_G5L, EC.LM, EC.OP5] + EC.H5 + [EC.SEAT("ec", "C", EC.IDS)]   # A lays moderate down; C is elected
+_ELECT = [_G5L, EC.LM] + EC.H5 + [EC.elect("ec", "C", EC.IDS5)]   # A lays moderate down; C is elected
 _DB, _DBA = ST.offer("db", "A", "B", "moderate", "g", "self", ("g",)), ST.accept("dba", "B", "db")   # A seats B, beside lm
 _GLO_E6 = ST.offer("glo", "B", ("X",), "license", "g", "group", ("dba", "ec"), head=("db", "ec"), cosigners=("C",),
                    counted="duty")
 CASES += [
     ("E6 an election seating beside a conferral: A's lone conferral of B, beside A's lay-down, is void by the election's "
      "growth; B and C's conferral built on it is void with it (Seats over the reader's rows), not counted as C's alone",
-     _ELECT + [_DB, _DBA, _GLO_E6, GLA, A("e", "RD", "g"), _X], "RD", "l", None, NA),
+     ELW.opened(_ELECT + [_DB, _DBA, _GLO_E6, GLA, A("e", "RD", "g"), _X]), "RD", "l", None, NA),
     ("E2 the elected C's own conferral after its seating stands",
-     _ELECT + [ST.offer("glo", "C", ("X",), "license", "g", "group", ("ec",), head=("ec",), counted="duty"), GLA,
-               A("e", "RD", "g"), _X], "RD", "l", None, OK),
+     ELW.opened(_ELECT + [ST.offer("glo", "C", ("X",), "license", "g", "group", ("ec",), head=("ec",), counted="duty"), GLA,
+                          A("e", "RD", "g"), _X]), "RD", "l", None, OK),
 ]
 
 NOW = {"an edge whose term has ended at the caller's instant (150)": 150,
