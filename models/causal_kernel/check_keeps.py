@@ -141,6 +141,8 @@ CASES = [
     ("one end is cited and it never met its count: the row concludes, and adds nothing the end does not (A and C, the others, sign)",
      [G3, ST.unseat("xb", "A", "B", "member", OBJ, "group", ("g",), head=("g",), policy="community_remove"),
       keeps("k", "A", "B", "g", ("xb",), names=("xb",), cosigners=("C",))], "k", T),
+    ("an affiliation is not read in this release: it concludes nothing",
+     [ST.found("g", "A", ("A", "B"), None, cosigners=("B",), declared_cohort="affiliations"), RB, keeps("k", "A", "B", "g", ("rb",), names=("rb",))], "k", F),
     ("no end is cited (keeps_cites_no_end): it concludes nothing", [G2, RB, keeps("k", "A", "B", "g", (), names=("rb",))], "k", F),
     ("only another member's end is cited: it is no end of this member's seat", [G3, RB, RC, keeps("k", "A", "B", "g", ("rc",), names=("rb", "rc"))],
      "k", F),

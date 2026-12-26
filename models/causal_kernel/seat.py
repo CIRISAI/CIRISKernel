@@ -8339,6 +8339,7 @@ def keeps_counts(r, P, past=None, table=None):
     obj, by = r.get("obj"), {q["id"]: q for q in P}
     past = past or _past_in(P)
     if obj is None or keeps_end(r, P, past) is None: return False
+    if kind_of(by, obj) not in ("community", "family"): return False      # an affiliation and any other room are not read in this release
     # a counted row names the newest heads in its own past (H1), as every counted row does; none is no head
     heads = r.get("head", ())
     if "keeps_head_unread" not in MUT and (not heads or newer_head_in_past(heads, None, P, past, obj, signers(r))): return False

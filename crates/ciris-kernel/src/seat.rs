@@ -2101,6 +2101,10 @@ pub fn keeps_counts<'a, R: SeatRow + 'a, S: CutSpec<R>>(p: &Past<'_, 'a, R>, law
     if !community(&by, &obj) {
         return false;
     }
+    // an affiliation and any other room are not read in this release (the Python twin answers false for them too)
+    if !matches!(kind_of(law, &|i: &R::Id| p.get(i), &obj), Some(CommunityKind::Community) | Some(CommunityKind::Family)) {
+        return false;
+    }
     let pp = Persons::over_in(&rows, law, spec, Some(&obj), kv_of::<R, _>(spec), None);
     let persons = |ks: &[R::Key]| pp.base(&ks.iter().cloned().collect());
     let mine = persons(r.to());
@@ -2156,8 +2160,7 @@ pub fn keeps_counts<'a, R: SeatRow + 'a, S: CutSpec<R>>(p: &Past<'_, 'a, R>, law
             }
             let floor = match kind_of(law, &|i: &R::Id| p.get(i), &obj) {
                 Some(CommunityKind::Community) => community_floor(law),
-                Some(CommunityKind::Family) => FAMILY_REMOVAL_FLOOR,
-                _ => 0,
+                _ => FAMILY_REMOVAL_FLOOR,
             };
             yes.len() >= floor && declared_count(p, law, spec, &obj, &base, &yes)
         }
